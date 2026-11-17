@@ -4,6 +4,9 @@
     import { showDocTreeNativeMenu, lvLaunchpad } from "@/libs/lv-notice-kit";
     import { sql } from "@/core/siyuan";
     import { onDestroy } from "svelte";
+    // DL2 阶段3：空态吉祥物（mascot 偏好门控，关闭回退线性图标）
+    import { lvMascot } from "@/libs/ui/mascots";
+    import { resolveEffectiveMotion } from "@/libs/lv-ui-prefs";
     import type { ActivityRecord, ActivitySnapshot } from "@/core/activity";
     import { loadActivitySnapshot } from "@/core/activity";
     import type { HomePluginLike } from "@/types/plugin";
@@ -355,7 +358,13 @@
                     </div>
                 {/if}
                 <div class="lv-card {compact ? 'lv-empty-compact' : 'lv-empty'}" role="status">
-                    <div class={compact ? "eic-sm" : "eic"}><UiIcon name="calendar" size={compact ? 18 : 22} /></div>
+                    <div class={compact ? "eic-sm" : "eic"}>
+                        {#if !compact && resolveEffectiveMotion().mascot}
+                            {@html lvMascot("sleep", { class: "lv-empty-mascot" })}
+                        {:else}
+                            <UiIcon name="calendar" size={compact ? 18 : 22} />
+                        {/if}
+                    </div>
                     {#if compact}
                         <div class="lv-empty-compact__text">
                             <b>{query || moduleFilter !== "all" ? t("activity.noMatch") : t("activity.empty")}</b>

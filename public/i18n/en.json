@@ -11,6 +11,7 @@
   "hub.cacheSaveFailed": "The reminder action completed, but its cache could not be saved: ${msg}. The current view is kept; rescan later to sync it.",
   "tabModules": "Modules",
   "tabMembers": "Members",
+  "tabAppearance": "Appearance & Motion",
   "tabAbout": "About",
   "save": "Save",
   "settings.unsaved": "Unsaved changes",

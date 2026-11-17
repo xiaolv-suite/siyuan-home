@@ -11,6 +11,7 @@
   "hub.cacheSaveFailed": "提醒操作已完成，但状态缓存未能保存：${msg}。当前显示保留，稍后重新扫描即可同步。",
   "tabModules": "模块开关",
   "tabMembers": "家庭成员",
+  "tabAppearance": "外观与动效",
   "tabAbout": "关于",
   "save": "保存",
   "settings.unsaved": "有未保存更改",

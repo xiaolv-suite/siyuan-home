@@ -1322,6 +1322,10 @@ const STYLES = `
 .lv-conflict-tab.active{background:var(--lv-lp-accent-soft,rgba(37,99,235,.14));border-color:var(--lv-lp-accent,#2563eb);color:var(--lv-lp-accent,#2563eb)}
 .lv-diff-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .lv-conflict-tab-view{-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;touch-action:pan-y}
+.lv-reconcile-stat-chip{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:6px;background:var(--lv-lp-card-bg,#fff);border:1px solid var(--lv-lp-border,rgba(15,23,42,.1));font-size:11px;font-weight:600}
+.lv-reconcile-filter-chip{padding:3px 9px;border-radius:6px;border:1px solid var(--lv-lp-border,rgba(15,23,42,.12));background:var(--lv-lp-panel-bg,#f8fafc);color:var(--lv-lp-text-sub,#64748b);font-size:11px;font-weight:600;cursor:pointer;transition:all .15s ease}
+.lv-reconcile-filter-chip:hover{background:var(--lv-lp-accent-soft,rgba(37,99,235,.08));color:var(--lv-lp-accent,#2563eb)}
+.lv-reconcile-filter-chip.active{background:var(--lv-lp-accent-soft,rgba(37,99,235,.14));border-color:var(--lv-lp-accent,#2563eb);color:var(--lv-lp-accent,#2563eb)}
 @media (max-width:560px){
   .lv-diff-grid{grid-template-columns:1fr!important}
 }
@@ -1553,6 +1557,9 @@ function clearCategorySnoozeImpl(category: string): void {
 }
 
 function loadMuteUntilMap(): Record<string, number> {
+    if (!hasSyncedMuteFromDisk && typeof window !== "undefined") {
+        void syncMuteUntilFromDisk();
+    }
     const ls = getSafeLocalStorage();
     const now = Date.now();
     const active: Record<string, number> = {};
@@ -1580,14 +1587,88 @@ function loadMuteUntilMap(): Record<string, number> {
     return active;
 }
 
-function saveMuteUntilMap(map: Record<string, number>): void {
+const NOTICE_MUTE_FILE_PATH = "/data/storage/petal/xiaolv-suite/notice-mute.json";
+let hasSyncedMuteFromDisk = false;
+let isDiskMuteSyncInFlight = false;
+let diskMuteSyncTimer: any = null;
+
+/**
+ * 跨端口持久化拉取：从思源内核磁盘文件 (/data/storage/petal/xiaolv-suite/notice-mute.json) 拉取免打扰表。
+ * 彻底根治思源 Electron 桌面端随机端口导致 LocalStorage 隔离清空的系统级痛点。
+ */
+async function syncMuteUntilFromDisk(): Promise<void> {
+    if (typeof window === "undefined" || hasSyncedMuteFromDisk) return;
+    const g = globalThis as any;
+    if (typeof g.process !== "undefined" && (g.process.env?.NODE_ENV === "test" || g.process.env?.VITEST)) return;
+    hasSyncedMuteFromDisk = true;
+    try {
+        const res = await lvKernelPost("/api/file/getFile", { path: NOTICE_MUTE_FILE_PATH });
+        if (!res || res.code !== 0 || !res.data) return;
+        const text = typeof res.data === "string" ? res.data : JSON.stringify(res.data);
+        const parsed = JSON.parse(text);
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return;
+
+        const now = Date.now();
+        const map = loadMuteUntilMap();
+        let updated = false;
+
+        for (const [k, v] of Object.entries(parsed)) {
+            if (typeof v === "number" && Number.isFinite(v) && v > now) {
+                if (!map[k] || v > map[k]) {
+                    map[k] = v;
+                    updated = true;
+                }
+            }
+        }
+
+        if (updated) {
+            saveMuteUntilMap(map, false);
+        }
+    } catch {
+        /* 内核离线或轻量环境静默跳过 */
+    }
+}
+
+/**
+ * 异步防抖写盘：将免打扰表双写至思源持久化磁盘文件，确保重启与端口漂移后永久存留。
+ */
+function scheduleSaveMuteUntilToDisk(map: Record<string, number>): void {
+    if (typeof window === "undefined") return;
+    const g = globalThis as any;
+    if (typeof g.process !== "undefined" && (g.process.env?.NODE_ENV === "test" || g.process.env?.VITEST)) return;
+    if (diskMuteSyncTimer) clearTimeout(diskMuteSyncTimer);
+    diskMuteSyncTimer = setTimeout(async () => {
+        diskMuteSyncTimer = null;
+        if (isDiskMuteSyncInFlight) return;
+        isDiskMuteSyncInFlight = true;
+        try {
+            const bodyStr = JSON.stringify(map, null, 2);
+            if (typeof FormData !== "undefined" && typeof Blob !== "undefined" && typeof fetch === "function") {
+                const fd = new FormData();
+                fd.append("path", NOTICE_MUTE_FILE_PATH);
+                fd.append("file", new Blob([bodyStr], { type: "application/json" }), "notice-mute.json");
+                await fetch("/api/file/putFile", { method: "POST", body: fd });
+            }
+        } catch {
+            /* 磁盘写入降级 */
+        } finally {
+            isDiskMuteSyncInFlight = false;
+        }
+    }, 400);
+}
+
+function saveMuteUntilMap(map: Record<string, number>, persistToDisk = true): void {
     memoryMuteUntilCache = { ...map };
     if (typeof window !== "undefined") (window as any).__LV_MUTE_UNTIL_CACHE__ = memoryMuteUntilCache;
     const ls = getSafeLocalStorage();
-    if (!ls) return;
-    try {
-        ls.setItem(MUTE_UNTIL_STORAGE_KEY, JSON.stringify(map));
-    } catch { /* ignore */ }
+    if (ls) {
+        try {
+            ls.setItem(MUTE_UNTIL_STORAGE_KEY, JSON.stringify(map));
+        } catch { /* ignore */ }
+    }
+    if (persistToDisk) {
+        scheduleSaveMuteUntilToDisk(map);
+    }
 }
 
 function muteCategoryUntilImpl(category: string, untilTimestamp: number): void {
@@ -1705,7 +1786,9 @@ function getMutedCategoriesImpl(): Array<{ category: string; until: number; unti
     for (const [cat, until] of Object.entries(map)) {
         if (until > now) {
             const d = new Date(until);
-            const untilStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+            const untilStr = until >= now + 365 * 24 * 3600 * 1000
+                ? "永久免打扰"
+                : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
             out.push({ category: cat, until, untilStr });
         }
     }
@@ -2055,6 +2138,9 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
                         if (!resolvedSnoozeOpts.some(o => o.muteDays === 7)) {
                             resolvedSnoozeOpts.push({ label: "未来一周不通知", muteDays: 7 });
                         }
+                        if (!resolvedSnoozeOpts.some(o => (o.muteDays && o.muteDays >= 365) || (o as any).muteForever)) {
+                            resolvedSnoozeOpts.push({ label: "永久不再通知", muteDays: 3650 });
+                        }
                     }
                 }
 
@@ -2114,7 +2200,7 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
                             muteCategoryDaysImpl(packet.category, opt.muteDays);
                             if (typeof hub.muteDays === "function") hub.muteDays(packet.category, opt.muteDays);
                             hub.dismiss(packet.id);
-                            const desc = opt.muteDays === 7 ? "未来一周" : `未来 ${opt.muteDays} 天`;
+                            const desc = opt.muteDays >= 365 ? "永久" : opt.muteDays === 7 ? "未来一周" : `未来 ${opt.muteDays} 天`;
                             lvNotify.capsule({
                                 source: packet.source || "免打扰",
                                 message: `🔕 已关闭「${packet.title || packet.category}」提醒（${desc}不通知）`,
@@ -4277,6 +4363,12 @@ export interface LvConflictDocItem {
     title: string;
     updated: string;
     length?: number;
+    childCount?: number;
+    baseDocId?: string;
+    baseDocTitle?: string;
+    baseDocHPath?: string;
+    baseDocLength?: number;
+    baseDocUpdated?: string;
 }
 
 export interface LvDuplicateDocEntry {
@@ -4298,6 +4390,52 @@ export interface LvDuplicateDocGroup {
     /** 同名文档间正文内容是否完全不同（表明属于不同主题，不应合并或误删） */
     isContentDivergent?: boolean;
     divergenceReason?: string;
+    /** 是否已加入用户白名单（忽略此组同名） */
+    isIgnored?: boolean;
+    /** 是否包含 0 字且 0 子文档的误建空壳 */
+    hasEmptyShell?: boolean;
+    /** 是否属于疑似同目录版本分叉 */
+    isSuspectedFork?: boolean;
+}
+
+export const RECONCILIATION_WHITELIST_KEY = "lv_reconciliation_whitelist_v1";
+
+export function getReconciliationWhitelist(): Set<string> {
+    try {
+        const ls = getSafeLocalStorage();
+        const raw = ls?.getItem(RECONCILIATION_WHITELIST_KEY);
+        if (raw) {
+            const arr = JSON.parse(raw);
+            if (Array.isArray(arr)) return new Set(arr.map((s) => String(s).trim()).filter(Boolean));
+        }
+    } catch { /* ignore */ }
+    return new Set();
+}
+
+export function saveReconciliationWhitelist(set: Set<string>): void {
+    try {
+        const ls = getSafeLocalStorage();
+        ls?.setItem(RECONCILIATION_WHITELIST_KEY, JSON.stringify(Array.from(set)));
+    } catch { /* ignore */ }
+}
+
+export function addReconciliationWhitelist(title: string): void {
+    const trimmed = title.trim();
+    if (!trimmed) return;
+    const set = getReconciliationWhitelist();
+    set.add(trimmed);
+    saveReconciliationWhitelist(set);
+}
+
+export function removeReconciliationWhitelist(title: string): void {
+    const trimmed = title.trim();
+    const set = getReconciliationWhitelist();
+    set.delete(trimmed);
+    saveReconciliationWhitelist(set);
+}
+
+export function isReconciliationWhitelisted(title: string): boolean {
+    return getReconciliationWhitelist().has(title.trim());
 }
 
 export interface LvOrphanDailyNoteEntry {
@@ -4374,20 +4512,75 @@ export function isBenignHomonymTitle(title: string): boolean {
 }
 
 export const lvDeduplicator = {
-    /** 扫描全库因同步冲突产生的带 (冲突 或 conflict 字样的分叉文档 */
+    /** 扫描全库因同步冲突产生的带 (冲突 或 conflict 字样的分叉文档（并自动检索匹配原件真身） */
     async scanConflictDocs(): Promise<LvConflictDocItem[]> {
         try {
             const sql = `SELECT id, root_id, box, hpath, content, updated, length FROM blocks WHERE type='d' AND (content LIKE '%(冲突%' OR content LIKE '%_conflict_%' OR content LIKE '%conflict%') ORDER BY updated DESC LIMIT 50`;
             const res = await lvKernelPost("/api/query/sql", { stmt: sql });
             if (res.code === 0 && Array.isArray(res.data)) {
-                return res.data.map((row: any) => ({
-                    id: String(row.id || row.root_id),
-                    box: String(row.box || ""),
-                    hpath: String(row.hpath || ""),
-                    title: String(row.content || ""),
-                    updated: String(row.updated || ""),
-                    length: Number(row.length) || 0,
-                }));
+                const items: LvConflictDocItem[] = [];
+                for (const row of res.data) {
+                    const id = String(row.id || row.root_id);
+                    const box = String(row.box || "");
+                    const hpath = String(row.hpath || "");
+                    const title = String(row.content || "");
+                    const updated = String(row.updated || "");
+                    const length = Number(row.length) || 0;
+
+                    // 智能逆向推导原件标题（剥离 (冲突)、_conflict_ 等分叉标记）
+                    const cleanTitle = title
+                        .replace(/\s*[\(_（](?:冲突|conflict)[^\)）]*[\)）]/gi, "")
+                        .replace(/_conflict_\w+/gi, "")
+                        .replace(/_conflict/gi, "")
+                        .trim();
+
+                    let baseDocId: string | undefined;
+                    let baseDocTitle: string | undefined;
+                    let baseDocHPath: string | undefined;
+                    let baseDocLength: number | undefined;
+                    let baseDocUpdated: string | undefined;
+
+                    if (cleanTitle && cleanTitle !== title) {
+                        try {
+                            const baseSql = `SELECT id, box, hpath, content, updated, length FROM blocks WHERE type='d' AND content='${cleanTitle.replace(/'/g, "''")}' AND id != '${id}' LIMIT 1`;
+                            const baseRes = await lvKernelPost("/api/query/sql", { stmt: baseSql });
+                            if (baseRes.code === 0 && Array.isArray(baseRes.data) && baseRes.data[0]?.id) {
+                                const bRow = baseRes.data[0];
+                                baseDocId = String(bRow.id);
+                                baseDocTitle = String(bRow.content || cleanTitle);
+                                baseDocHPath = String(bRow.hpath || "");
+                                baseDocLength = Number(bRow.length) || 0;
+                                baseDocUpdated = String(bRow.updated || "");
+                            }
+                        } catch { /* ignore */ }
+                    }
+
+                    // 检索子文档数
+                    let childCount = 0;
+                    try {
+                        const childSql = `SELECT count(1) as cnt FROM blocks WHERE parent_id='${id.replace(/'/g, "''")}' AND type='d' LIMIT 1`;
+                        const cRes = await lvKernelPost("/api/query/sql", { stmt: childSql });
+                        if (cRes.code === 0 && Array.isArray(cRes.data) && cRes.data[0]?.cnt) {
+                            childCount = Number(cRes.data[0].cnt) || 0;
+                        }
+                    } catch { /* ignore */ }
+
+                    items.push({
+                        id,
+                        box,
+                        hpath,
+                        title,
+                        updated,
+                        length,
+                        childCount,
+                        baseDocId,
+                        baseDocTitle,
+                        baseDocHPath,
+                        baseDocLength,
+                        baseDocUpdated,
+                    });
+                }
+                return items;
             }
         } catch { /* ignore */ }
         return [];
@@ -4447,8 +4640,11 @@ export const lvDeduplicator = {
                     const recommendedKeepId = docs[0]?.id || "";
 
                     const isBenign = isBenignHomonymTitle(title);
+                    const isIgnored = isReconciliationWhitelisted(title);
+                    const hasEmptyShell = docs.some((d) => d.length === 0 && (d.childCount || 0) === 0);
                     let isContentDivergent = false;
                     let divergenceReason: string | undefined;
+                    let isSuspectedFork = false;
                     const parentPaths = new Set(docs.map((d) => d.hpath.split("/").slice(0, -1).join("/")));
                     if (parentPaths.size > 1) {
                         const minLen = Math.min(...docs.map((d) => d.length));
@@ -4457,6 +4653,8 @@ export const lvDeduplicator = {
                             isContentDivergent = true;
                             divergenceReason = "位于不同分类路径且内容体量不同，属于独立文档";
                         }
+                    } else if (!isBenign && docs.length > 1) {
+                        isSuspectedFork = true;
                     }
 
                     return {
@@ -4467,6 +4665,9 @@ export const lvDeduplicator = {
                         isBenign,
                         isContentDivergent,
                         divergenceReason,
+                        isIgnored,
+                        hasEmptyShell,
+                        isSuspectedFork,
                     };
                 });
             }
@@ -4926,6 +5127,212 @@ export const lvDeduplicator = {
         return lines.join("\n");
     },
 
+    /** 一键清理全库所有 0 字空壳同名副本（严格满足 length===0 且 childCount===0，且组内保留有实质内容的真身） */
+    async cleanAllEmptyShells(groups: LvDuplicateDocGroup[]): Promise<{ cleanedCount: number; affectedGroups: number }> {
+        let cleanedCount = 0;
+        let affectedGroups = 0;
+        try {
+            for (const g of groups) {
+                const realDocs = g.docs.filter((d) => d.length > 0 || (d.childCount || 0) > 0);
+                const keepId = realDocs[0]?.id || g.recommendedKeepId;
+                const toRecycle = g.docs.filter((d) => d.id !== keepId && d.length === 0 && (d.childCount || 0) === 0);
+                if (toRecycle.length > 0) {
+                    affectedGroups++;
+                    for (const d of toRecycle) {
+                        if (await this.safeRemoveDocToRecycle(d.id, d.box)) {
+                            cleanedCount++;
+                        }
+                    }
+                }
+            }
+        } catch { /* ignore */ }
+        return { cleanedCount, affectedGroups };
+    },
+
+    /** 安全重命名思源文档（自动按文档 ID 查询物理路径并调用 /api/filetree/renameDoc） */
+    async renameDoc(docId: string, newTitle: string, notebookId?: string): Promise<{ ok: boolean; error?: string }> {
+        const cleanTitle = newTitle.trim().replace(/[\r\n\t\/\\#]/g, " ");
+        if (!docId || !cleanTitle) return { ok: false, error: "标题或文档 ID 为空" };
+        try {
+            let nb = notebookId;
+            let path = "";
+            const sql = `SELECT path, box FROM blocks WHERE id='${docId.replace(/'/g, "''")}' LIMIT 1`;
+            const qRes = await lvKernelPost("/api/query/sql", { stmt: sql });
+            if (qRes.code === 0 && Array.isArray(qRes.data) && qRes.data[0]) {
+                nb = nb || qRes.data[0].box;
+                path = String(qRes.data[0].path || "");
+            }
+            if (!nb) {
+                const bRes = await lvKernelPost("/api/block/getBlockInfo", { id: docId });
+                nb = bRes?.data?.box;
+            }
+            if (!nb) return { ok: false, error: "无法解析笔记本 ID" };
+            if (!path) path = `/${docId}.sy`;
+            if (!path.endsWith(".sy")) path += ".sy";
+
+            const res = await lvKernelPost("/api/filetree/renameDoc", {
+                notebook: nb,
+                path,
+                title: cleanTitle,
+            });
+            return { ok: res.code === 0, error: res.msg };
+        } catch (e: any) {
+            return { ok: false, error: e?.message || String(e) };
+        }
+    },
+
+    /**
+     * 极度严谨的跨文档增量合并：
+     * 将 sourceDoc 中的新增实质段落增量追加至 targetDoc 文末，杜绝重复段落；
+     * 合并成功后可选软删除 sourceDoc 到回收站。
+     */
+    async mergeDocBlocks(targetDocId: string, sourceDocId: string, options?: { recycleSource?: boolean; sourceBox?: string }): Promise<{ ok: boolean; mergedCount: number; msg: string }> {
+        if (!targetDocId || !sourceDocId) return { ok: false, mergedCount: 0, msg: "目标或来源文档 ID 为空" };
+        if (targetDocId === sourceDocId) return { ok: false, mergedCount: 0, msg: "同一文档无需合并" };
+        try {
+            const sRes = await lvKernelPost("/api/query/sql", {
+                stmt: `SELECT id, type, content FROM blocks WHERE root_id='${sourceDocId.replace(/'/g, "''")}' AND type IN ('p','h','i','b','c') AND length(content) > 0 ORDER BY sort ASC LIMIT 2000`,
+            });
+            const sourceBlocks: Array<{ id?: string; type?: string; content?: string }> = (sRes.code === 0 && Array.isArray(sRes.data)) ? sRes.data : [];
+
+            const tRes = await lvKernelPost("/api/query/sql", {
+                stmt: `SELECT content FROM blocks WHERE root_id='${targetDocId.replace(/'/g, "''")}' AND type IN ('p','h','i','b','c') LIMIT 2000`,
+            });
+            const existingContents = new Set<string>();
+            if (tRes.code === 0 && Array.isArray(tRes.data)) {
+                for (const tb of tRes.data) {
+                    const c = (tb.content || "").replace(/[\r\n\t\s]+/g, " ").trim();
+                    if (c) existingContents.add(c);
+                }
+            }
+
+            const toMergeMarkdown: string[] = [];
+            for (const sb of sourceBlocks) {
+                const c = (sb.content || "").replace(/[\r\n\t\s]+/g, " ").trim();
+                if (!c) continue;
+                if (existingContents.has(c)) continue;
+                toMergeMarkdown.push(String(sb.content));
+            }
+
+            let mergedCount = 0;
+            if (toMergeMarkdown.length > 0) {
+                const payloadMd = toMergeMarkdown.join("\n\n");
+                const appendRes = await withDocLock(targetDocId, async () => {
+                    return await lvKernelPost("/api/block/appendBlock", {
+                        parentID: targetDocId,
+                        data: payloadMd,
+                        dataType: "markdown",
+                    });
+                });
+                if (appendRes.code !== 0) {
+                    return { ok: false, mergedCount: 0, msg: `追加内容失败: ${appendRes.msg || "未知错误"}` };
+                }
+                mergedCount = toMergeMarkdown.length;
+            }
+
+            if (options?.recycleSource !== false) {
+                await this.safeRemoveDocToRecycle(sourceDocId, options?.sourceBox);
+            }
+
+            return {
+                ok: true,
+                mergedCount,
+                msg: mergedCount > 0 ? `✓ 成功将 ${mergedCount} 处增量段落合并至真身，副本已安全归档` : "✓ 副本内容已完全包含在真身中，无新增段落，已直接归档副本",
+            };
+        } catch (e: any) {
+            return { ok: false, mergedCount: 0, msg: `合并异常: ${e?.message || String(e)}` };
+        }
+    },
+
+    /** 批量合并全库所有孤立日记至主日记 */
+    async batchMergeOrphanDailyNotes(): Promise<{ mergedTotal: number; cleanedTotal: number; count: number }> {
+        const orphans = await this.scanOrphanDailyNotes();
+        let mergedTotal = 0;
+        let cleanedTotal = 0;
+        for (const o of orphans) {
+            const res = await this.mergeOrphanDailyNote(o.id);
+            if (res.ok) {
+                if (res.mergedCount > 0) mergedTotal += res.mergedCount;
+                cleanedTotal++;
+            }
+        }
+        return { mergedTotal, cleanedTotal, count: orphans.length };
+    },
+
+    /** 全库对账宏观健康度诊断（AI 智能参谋 + 离线启发式高精度双引擎） */
+    async aiSummarizeVaultHealth(params: {
+        dupDocGroups: LvDuplicateDocGroup[];
+        conflictDocs: LvConflictDocItem[];
+        orphanDailyNotes: LvOrphanDailyNoteEntry[];
+        dupClips: LvDuplicateClipGroup[];
+    }): Promise<{
+        score: number;
+        level: "excellent" | "good" | "warning" | "danger";
+        summaryHtml: string;
+        recommendations: string[];
+    }> {
+        const totalGroups = params.dupDocGroups.length;
+        const emptyGroups = params.dupDocGroups.filter((g) => g.hasEmptyShell).length;
+        const benignGroups = params.dupDocGroups.filter((g) => g.isBenign).length;
+        const forkGroups = params.dupDocGroups.filter((g) => g.isSuspectedFork && !g.isBenign).length;
+        const conflictCount = params.conflictDocs.length;
+        const orphanCount = params.orphanDailyNotes.length;
+
+        let deduction = conflictCount * 12 + emptyGroups * 4 + forkGroups * 5 + orphanCount * 6;
+        let score = Math.max(30, Math.min(100, 100 - deduction));
+        let level: "excellent" | "good" | "warning" | "danger" = "good";
+        if (score >= 95) level = "excellent";
+        else if (score >= 80) level = "good";
+        else if (score >= 60) level = "warning";
+        else level = "danger";
+
+        const recs: string[] = [];
+        if (conflictCount > 0) recs.push(`优先治理 ${conflictCount} 篇同步冲突分叉，防止跨设备编辑丢失增量`);
+        if (emptyGroups > 0) recs.push(`一键清理 ${emptyGroups} 组误建的 0 字空壳，快速净化知识库树`);
+        if (forkGroups > 0) recs.push(`对 ${forkGroups} 组同目录疑似版本分叉执行【双栏对比与增量合并】`);
+        if (benignGroups > 0) recs.push(`已自动智能保护 ${benignGroups} 组月份/结构同名，避免误删`);
+        if (orphanCount > 0) recs.push(`建议一键将 ${orphanCount} 篇插件专属本误建日记无损迁移回主日记`);
+        if (recs.length === 0) recs.push("全库文档健康度极佳，无冗余分叉与空壳！");
+
+        let aiComment = "";
+        try {
+            const prompt = `你是一位知识库架构与数据健康诊断专家。根据以下思源笔记全库对账指标：
+- 全库同名文档组：${totalGroups} 组（其中合法时间结构 ${benignGroups} 组，含 0 字空壳 ${emptyGroups} 组，疑似分叉 ${forkGroups} 组）
+- 同步冲突文档：${conflictCount} 篇
+- 跨笔记本孤立日记：${orphanCount} 篇
+- 健康评分：${score} 分
+请用简练、专业、鼓励性的两句话（不超过80字）向用户给出宏观评价与处置重心：`;
+            const aiRes = await lvKernelPost("/api/ai/chatGPT", { msg: prompt });
+            if (aiRes.code === 0 && typeof aiRes.data === "string" && aiRes.data.trim()) {
+                aiComment = aiRes.data.trim();
+            } else if (aiRes.code === 0 && (aiRes.data as any)?.text) {
+                aiComment = String((aiRes.data as any).text).trim();
+            }
+        } catch { /* soft */ }
+
+        if (!aiComment) {
+            aiComment = score >= 90
+                ? "全库数据架构基本健康，仅有少量零星空壳或历史分叉，处置后即可达到极简纯净状态。"
+                : "检测到多端同步分叉或部分误建空壳，建议优先一键清理 0 字空壳，并对冲突文档执行增量合并。";
+        }
+
+        const summaryHtml = `
+            <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px;">
+                <div style="font-size:24px;font-weight:800;color:${score >= 85 ? "#10b981" : score >= 70 ? "#f59e0b" : "#ef4444"};">
+                    ${score}<span style="font-size:12px;font-weight:600;opacity:.8;">/100分</span>
+                </div>
+                <div style="flex:1;font-size:11.5px;color:var(--lv-lp-text);line-height:1.5;">
+                    <strong>AI 参谋综述：</strong>${escapeHtml(aiComment)}
+                </div>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;font-size:10.5px;">
+                ${recs.map(r => `<span style="padding:2px 8px;border-radius:5px;background:rgba(37,99,235,0.08);color:var(--lv-lp-accent,#2563eb);border:1px solid var(--lv-lp-border);">💡 ${escapeHtml(r)}</span>`).join("")}
+            </div>
+        `;
+
+        return { score, level, summaryHtml, recommendations: recs };
+    },
+
     /** 将审计报告安全落盘至「🐴 小驴生态」大本营 */
     async saveAuditReportToHub(mdContent: string): Promise<{ ok: boolean; path?: string; docId?: string }> {
         try {
@@ -4965,14 +5372,17 @@ export interface LvAiJudgeDocInfo {
 }
 
 export interface LvAiJudgeReport {
-    channel: "siyuan-ai" | "heuristic";
+    channel: "siyuan-ai" | "heuristic" | "siyuan" | "user_custom" | "ollama" | "public_free" | "rule_fallback";
+    latencyMs?: number;
+    fallbackTrace?: string;
     similarityPercent: number;
     category: "independent-topic" | "shell-and-content" | "version-fork" | "identical-duplicate";
     categoryLabel: string;
     categoryBadgeColor: string;
     keyDifferences: string[];
     recommendation: string;
-    suggestedAction: "keep-both" | "keep-first" | "keep-second" | "manual-review";
+    suggestedAction: "keep-both" | "keep-first" | "keep-second" | "merge-incremental" | "smart-rename" | "manual-review";
+    suggestedRenameTitle?: string;
     rawMarkdown: string;
 }
 
@@ -4994,7 +5404,7 @@ export const lvAiJudge = {
                     `文档 A（${docA.hpath}）为 0 字空占位文档`,
                     `文档 B（${docB.hpath}）包含 ${docB.length} 字实体正文`,
                 ],
-                recommendation: "检测到文档 A 为误建的空壳占位文档，文档 B 含有完整正文。建议保留实体文档 B，并清理空壳文档 A。",
+                recommendation: "检测到文档 A 为误建的空壳占位文档，文档 B 含有完整正文。建议点击【采纳建议：清理空壳】。",
                 suggestedAction: "keep-second",
                 rawMarkdown: "### 1. 关系定性与相似度\n- 定性：空壳与实体\n- 相似度：0%\n\n### 2. 核心信息差异\n- 文档 A 为 0 字空壳，文档 B 含有完整正文。\n\n### 3. 专家处置建议\n- 建议保留文档 B 并清理文档 A。",
             };
@@ -5010,7 +5420,7 @@ export const lvAiJudge = {
                     `文档 A（${docA.hpath}）包含 ${docA.length} 字实体正文`,
                     `文档 B（${docB.hpath}）为 0 字空占位文档`,
                 ],
-                recommendation: "检测到文档 B 为误建的空壳占位文档，文档 A 含有完整正文。建议保留实体文档 A，并清理空壳文档 B。",
+                recommendation: "检测到文档 B 为误建的空壳占位文档，文档 A 含有完整正文。建议点击【采纳建议：清理空壳】。",
                 suggestedAction: "keep-first",
                 rawMarkdown: "### 1. 关系定性与相似度\n- 定性：空壳与实体\n- 相似度：0%\n\n### 2. 核心信息差异\n- 文档 B 为 0 字空壳，文档 A 含有完整正文。\n\n### 3. 专家处置建议\n- 建议保留文档 A 并清理文档 B。",
             };
@@ -5020,6 +5430,11 @@ export const lvAiJudge = {
             const lenDiff = Math.abs(docA.length - docB.length);
             const maxLen = Math.max(docA.length, docB.length, 1);
             const ratio = lenDiff / maxLen;
+            const parentParts = parentB.split("/").filter(Boolean);
+            const lastPart = parentParts[parentParts.length - 1];
+            const folderTag = lastPart ? lastPart.replace(/^\d+[-_.]\s*/, "") : "副本";
+            const suggestedRenameTitle = `${docB.title} (${folderTag})`;
+
             return {
                 channel: "heuristic",
                 similarityPercent: Math.max(5, Math.round((1 - ratio) * 45)),
@@ -5030,9 +5445,10 @@ export const lvAiJudge = {
                     `文档 A 位于分类路径「${parentA || "/"}」，字数 ${docA.length}`,
                     `文档 B 位于分类路径「${parentB || "/"}」，字数 ${docB.length}`,
                 ],
-                recommendation: "两篇文档位于完全不同的分类路径下，属于独立业务主题。强烈建议【保留两者】，切勿随意合并或删除！",
+                recommendation: "两篇文档位于完全不同的分类路径下，属于独立业务主题。强烈建议【保留两者】；若担心混淆，可点击【采纳建议：区分改名】。",
                 suggestedAction: "keep-both",
-                rawMarkdown: "### 1. 关系定性与相似度\n- 定性：独立主题文档\n- 相似度评估：低于 30%\n\n### 2. 核心信息差异\n- 位于不同知识库分支，业务范畴互不重叠。\n\n### 3. 专家处置建议\n- 建议：保留两者（请勿合并或删除）。",
+                suggestedRenameTitle,
+                rawMarkdown: "### 1. 关系定性与相似度\n- 定性：独立主题文档\n- 相似度评估：低于 30%\n\n### 2. 核心信息差异\n- 位于不同知识库分支，业务范畴互不重叠。\n\n### 3. 专家处置建议\n- 建议：保留两者（请勿合并或删除），或点击区分改名。",
             };
         }
 
@@ -5047,9 +5463,9 @@ export const lvAiJudge = {
                 `文档 A 更新于 ${formatSyTimestamp(docA.updated)} (${docA.length} 字)`,
                 `文档 B 更新于 ${formatSyTimestamp(docB.updated)} (${docB.length} 字)`,
             ],
-            recommendation: "两篇文档位于同一目录下，疑似多设备同步分叉或重复创建。建议点击下方摘要对比正文，或保留更新时间更近的一份。",
-            suggestedAction: "manual-review",
-            rawMarkdown: "### 1. 关系定性与相似度\n- 定性：疑似版本分叉副本\n- 相似度评估：约 85%\n\n### 2. 核心信息差异\n- 处于同一目录，可能系多端并发同步分叉。\n\n### 3. 专家处置建议\n- 建议用户对照正文后，保留更新时间较新的一份。",
+            recommendation: "两篇文档位于同一目录下，疑似多设备同步分叉或重复创建。建议点击【采纳建议：智能合并增量】，自动将副本新增段落追加至真身并归档副本。",
+            suggestedAction: "merge-incremental",
+            rawMarkdown: "### 1. 关系定性与相似度\n- 定性：疑似版本分叉副本\n- 相似度评估：约 85%\n\n### 2. 核心信息差异\n- 处于同一目录，可能系多端并发同步分叉。\n\n### 3. 专家处置建议\n- 建议用户点击【增量合并】保留双方新增内容，或保留更新时间较新的一份。",
         };
     },
 
@@ -5079,7 +5495,8 @@ ${docB.snippet || "(无正文/空文档)"}
 【重要原则】
 1. 绝对严谨：重名不代表重复！如果两篇文档在不同分类目录且正文关注点不同，必须判定为“独立主题文档”，并建议“保留两者”，严防误删！
 2. 若一方为 0 字空占位而另一方有实质内容，请判定为“空壳与实体”。
-3. 严禁代替用户决策！只给出客观的差异对比和处置建议。
+3. 若两篇在同一目录且正文相似但有增量，请判定为“版本分叉”，建议“增量合并”。
+4. 严禁代替用户决策！如果建议区分改名，请给出【推荐新标题：XXX】。
 
 请直接以清晰的 Markdown 结构输出以下 3 项（请勿输出开场白或多余废话）：
 ### 1. 关系定性与相似度
@@ -5091,22 +5508,46 @@ ${docB.snippet || "(无正文/空文档)"}
 - 文档 B 独有特征：...
 
 ### 3. 专家处置建议
-- 建议：[保留两者 / 建议保留文档 A 并清理空壳 B / 建议保留较新的 B 等]
+- 建议：[保留两者 / 建议保留文档 A 并清理空壳 B / 建议增量合并等]
+- 推荐新标题：[如需改名请填新标题，否则填无]
 - 理由：...
 `;
-            const aiRes = await lvKernelPost("/api/ai/chatGPT", { msg: prompt });
             let rawText = "";
-            if (aiRes.code === 0 && typeof aiRes.data === "string" && aiRes.data.trim()) {
-                rawText = aiRes.data.trim();
-            } else if (aiRes.code === 0 && (aiRes.data as any)?.text) {
-                rawText = String((aiRes.data as any).text).trim();
+            let usedChannel: any = "siyuan-ai";
+            let latencyMs = 0;
+            let fallbackTrace: string | undefined;
+
+            const router = (typeof window !== "undefined" && (window as any).getSharedAiRouter)
+                ? (window as any).getSharedAiRouter()
+                : null;
+
+            if (router) {
+                const aiRes = await router.chat({
+                    messages: [{ role: "user", content: prompt }],
+                    taskType: "chat",
+                });
+                if (aiRes.ok && aiRes.content) {
+                    rawText = aiRes.content.trim();
+                    usedChannel = aiRes.provider;
+                    latencyMs = aiRes.latencyMs;
+                    if (aiRes.fallbackHistory && aiRes.fallbackHistory.length > 0) {
+                        fallbackTrace = aiRes.fallbackHistory.map((h: any) => `${h.provider}: ${h.error}`).join(" ➔ ");
+                    }
+                }
+            } else {
+                const aiRes = await lvKernelPost("/api/ai/chatGPT", { msg: prompt });
+                if (aiRes.code === 0 && typeof aiRes.data === "string" && aiRes.data.trim()) {
+                    rawText = aiRes.data.trim();
+                } else if (aiRes.code === 0 && (aiRes.data as any)?.text) {
+                    rawText = String((aiRes.data as any).text).trim();
+                }
             }
 
             if (rawText && rawText.length > 20) {
                 let category: "independent-topic" | "shell-and-content" | "version-fork" | "identical-duplicate" = "independent-topic";
                 let categoryLabel = "🟢 独立主题文档 (保留两者)";
                 let categoryBadgeColor = "var(--b3-theme-success,#059669)";
-                let suggestedAction: "keep-both" | "keep-first" | "keep-second" | "manual-review" = "keep-both";
+                let suggestedAction: "keep-both" | "keep-first" | "keep-second" | "merge-incremental" | "smart-rename" | "manual-review" = "keep-both";
 
                 if (/空壳|占位/i.test(rawText)) {
                     category = "shell-and-content";
@@ -5122,28 +5563,98 @@ ${docB.snippet || "(无正文/空文档)"}
                     category = "version-fork";
                     categoryLabel = "⚠️ 版本演进分叉";
                     categoryBadgeColor = "var(--b3-theme-warning,#d97706)";
-                    suggestedAction = "manual-review";
+                    suggestedAction = "merge-incremental";
                 }
 
                 let sim = 30;
                 const mSim = rawText.match(/(\d{1,3})%/);
                 if (mSim && mSim[1]) sim = Number(mSim[1]);
 
+                let suggestedRenameTitle: string | undefined;
+                const mTitle = rawText.match(/推荐新标题[：:]\s*([^\r\n]+)/);
+                if (mTitle && mTitle[1] && !/无|不改|原名/i.test(mTitle[1])) {
+                    suggestedRenameTitle = mTitle[1].replace(/[《》]/g, "").trim();
+                }
+
                 return {
-                    channel: "siyuan-ai",
+                    channel: usedChannel,
+                    latencyMs,
+                    fallbackTrace,
                     similarityPercent: sim,
                     category,
                     categoryLabel,
                     categoryBadgeColor,
                     keyDifferences: [],
-                    recommendation: "思源 AI 已生成专业研判建议。请查看下方详情并手动处置。",
+                    recommendation: "AI 智能参谋已生成专业研判建议。请查看下方详情并选择一键采纳或手动处置。",
                     suggestedAction,
+                    suggestedRenameTitle,
                     rawMarkdown: rawText,
                 };
             }
         } catch { /* soft fallback */ }
 
         return this.heuristicJudge(docA, docB);
+    },
+
+    /** 同步冲突文档专属智能研判 */
+    judgeConflictPair(conflictDoc: LvConflictDocItem): {
+        recommendation: string;
+        suggestedAction: "merge-incremental" | "keep-base" | "keep-conflict" | "rename-conflict";
+        suggestedTitle: string;
+        details: string[];
+    } {
+        const cleanTitle = conflictDoc.title
+            .replace(/\s*[\(_（](?:冲突|conflict)[^\)）]*[\)）]/gi, "")
+            .replace(/_conflict_\w+/gi, "")
+            .trim();
+        const baseDoc = conflictDoc.baseDocId ? {
+            id: conflictDoc.baseDocId,
+            title: conflictDoc.baseDocTitle || cleanTitle,
+            length: conflictDoc.baseDocLength || 0,
+            updated: conflictDoc.baseDocUpdated || "",
+        } : null;
+
+        const suggestedTitle = `${cleanTitle} (离线分叉-${(conflictDoc.updated || "").slice(0, 8) || "副本"})`;
+
+        if (!baseDoc) {
+            return {
+                recommendation: "全库未检索到对应的原件文档，可能原件已被重命名或移除。建议先点击【打开对比】查阅内容，或重命名为独立文档保留。",
+                suggestedAction: "rename-conflict",
+                suggestedTitle,
+                details: ["未匹配到同名基础文档", "建议保留或人工排查"],
+            };
+        }
+
+        const lenDiff = (conflictDoc.length || 0) - baseDoc.length;
+        if (lenDiff > 0) {
+            return {
+                recommendation: `冲突版本 (${conflictDoc.length}字) 比原件 (${baseDoc.length}字) 多 ${lenDiff} 字！疑似移动端离线新增了实质内容。强烈建议点击【🔄 增量合并进原件】，将离线增量无损追加回原件！`,
+                suggestedAction: "merge-incremental",
+                suggestedTitle,
+                details: [
+                    `冲突版字数：${conflictDoc.length || 0} 字`,
+                    `原件字数：${baseDoc.length} 字`,
+                    `更新时间：冲突版 ${formatSyTimestamp(conflictDoc.updated)} vs 原件 ${formatSyTimestamp(baseDoc.updated)}`,
+                ],
+            };
+        } else if (conflictDoc.length === 0) {
+            return {
+                recommendation: "冲突版为 0 字空文档，原件保留有实质正文。可安全点击【🗑️ 清理冲突版】将其移入回收站。",
+                suggestedAction: "keep-base",
+                suggestedTitle,
+                details: ["冲突版为 0 字空文档", "原件数据完整健康"],
+            };
+        }
+
+        return {
+            recommendation: `冲突版与原件内容量接近 (差额 ${Math.abs(lenDiff)} 字)。建议点击【🔄 增量合并】自动保留双方新内容，或【✏️ 规范改名】消除冲突红标。`,
+            suggestedAction: "merge-incremental",
+            suggestedTitle,
+            details: [
+                `冲突版：${conflictDoc.length || 0} 字 · ${formatSyTimestamp(conflictDoc.updated)}`,
+                `原件：${baseDoc.length} 字 · ${formatSyTimestamp(baseDoc.updated)}`,
+            ],
+        };
     },
 
     /** 日记孤立文档专属 AI 研判 */
@@ -8294,6 +8805,61 @@ export function buildLaunchpadPopoverHtml(
                   <div style="display:flex;flex-direction:column;gap:3px;">${mRows}</div>
                 `;
             })()}
+            ${(() => {
+                const aiCfg = typeof window !== "undefined" && (window as any).loadAiRouterConfig
+                    ? (window as any).loadAiRouterConfig()
+                    : {
+                        enableSiyuan: true,
+                        enableRuleFallback: true,
+                        publicFree: { enabled: true },
+                        ollama: { enabled: true, baseUrl: "http://127.0.0.1:11434" },
+                    };
+                const prefProvider = aiCfg.preferredProvider || "auto";
+                const custom = aiCfg.userCustom || {};
+                const ollama = aiCfg.ollama || {};
+                return `
+                  <div style="font-weight:700;font-size:12px;color:var(--lv-lp-accent,#2563eb);margin-top:6px;display:flex;align-items:center;justify-content:space-between;">
+                    <span>🤖 小驴全生态 AI 智能调度中枢</span>
+                    <button type="button" class="lv-pop-sub-btn lv-test-ai-btn" title="一键测试当前 AI 通道连通性与响应延迟" style="padding:1.5px 7px;font-size:10px;">🧪 一键测速</button>
+                  </div>
+                  <div style="background:rgba(124,58,237,0.06);border:1px solid rgba(124,58,237,0.18);padding:6px 10px;border-radius:6px;font-size:11px;line-height:1.45;color:var(--lv-lp-text);">
+                    💡 <strong>全家桶共享</strong>：在此配置一次，闪卡拟题、考试分析、打卡解析、罗盘对账等 8 大插件<strong>全域即刻生效</strong>。默认五级瀑布降级（思源 ➔ 用户Key ➔ 本地Ollama ➔ 免费通道 ➔ 离线规则）。
+                  </div>
+                  <div style="display:flex;flex-direction:column;gap:6px;padding:4px 0;border-bottom:1px dashed var(--lv-lp-border,rgba(15,23,42,0.08));">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                      <span style="font-size:11.5px;color:var(--lv-lp-text);">首选通道模式</span>
+                      <select class="lv-ai-pref-provider-select" style="background:var(--lv-lp-card-bg,#fff);border:1px solid var(--lv-lp-border-strong,rgba(15,23,42,0.14));color:var(--lv-lp-text,#0f172a);padding:3px 8px;border-radius:6px;font-size:11px;width:196px;cursor:pointer;">
+                        <option value="auto" ${prefProvider === "auto" ? "selected" : ""}>🌊 五级自适应瀑布流 (推荐)</option>
+                        <option value="siyuan" ${prefProvider === "siyuan" ? "selected" : ""}>🟢 优先思源内核智能体</option>
+                        <option value="user_custom" ${prefProvider === "user_custom" ? "selected" : ""}>🔵 优先自填 Key (OpenAI)</option>
+                        <option value="ollama" ${prefProvider === "ollama" ? "selected" : ""}>🟣 优先本地 Ollama (100%离线)</option>
+                        <option value="public_free" ${prefProvider === "public_free" ? "selected" : ""}>🌐 优先免密免费通道</option>
+                        <option value="rule_fallback" ${prefProvider === "rule_fallback" ? "selected" : ""}>⚡ 强制纯离线规则 (无网络)</option>
+                      </select>
+                    </div>
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                      <span style="font-size:11.5px;color:var(--lv-lp-text);">自定义 API 地址</span>
+                      <input type="text" class="lv-ai-custom-url-input b3-text-field" placeholder="https://api.siliconflow.cn/v1" value="${escapeHtml(custom.baseUrl || '')}" style="font-size:11px;padding:3px 8px;border-radius:6px;width:196px;background:var(--lv-lp-card-bg,#fff);border:1px solid var(--lv-lp-border-strong,rgba(15,23,42,0.14));color:var(--lv-lp-text,#0f172a);" />
+                    </div>
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                      <span style="font-size:11.5px;color:var(--lv-lp-text);">自定义 API Key</span>
+                      <input type="password" class="lv-ai-custom-key-input b3-text-field" placeholder="sk-..." value="${escapeHtml(custom.apiKey || '')}" style="font-size:11px;padding:3px 8px;border-radius:6px;width:196px;background:var(--lv-lp-card-bg,#fff);border:1px solid var(--lv-lp-border-strong,rgba(15,23,42,0.14));color:var(--lv-lp-text,#0f172a);" />
+                    </div>
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                      <span style="font-size:11.5px;color:var(--lv-lp-text);">自定义模型</span>
+                      <input type="text" class="lv-ai-custom-model-input b3-text-field" placeholder="Qwen/Qwen2.5-7B-Instruct" value="${escapeHtml(custom.model || '')}" style="font-size:11px;padding:3px 8px;border-radius:6px;width:196px;background:var(--lv-lp-card-bg,#fff);border:1px solid var(--lv-lp-border-strong,rgba(15,23,42,0.14));color:var(--lv-lp-text,#0f172a);" />
+                    </div>
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                      <span style="font-size:11.5px;color:var(--lv-lp-text);">本地 Ollama 服务</span>
+                      <input type="text" class="lv-ai-ollama-url-input b3-text-field" placeholder="http://127.0.0.1:11434" value="${escapeHtml(ollama.baseUrl || 'http://127.0.0.1:11434')}" style="font-size:11px;padding:3px 8px;border-radius:6px;width:196px;background:var(--lv-lp-card-bg,#fff);border:1px solid var(--lv-lp-border-strong,rgba(15,23,42,0.14));color:var(--lv-lp-text,#0f172a);" />
+                    </div>
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                      <span style="font-size:11px;color:var(--lv-lp-text-sub,#64748b);">🛡️ 本地 PII 隐私脱敏护盾：外发前纯本地抹除敏感字段 (已生效)</span>
+                      <span class="lv-ai-test-badge" style="font-size:10.5px;font-weight:600;white-space:nowrap;"></span>
+                    </div>
+                  </div>
+                `;
+            })()}
             <div style="font-weight:700;font-size:12px;color:var(--lv-lp-accent,#2563eb);margin-top:4px;">⚡ 跨插件智能自动化规则 (IFTTT)</div>
             <div style="display:flex;flex-direction:column;gap:5px;">${rulesHtml}</div>
           </div>
@@ -9115,14 +9681,91 @@ function openDesktopLaunchpadPopoverImpl(
                         if (nb && opt) opt.textContent = `📔 ${nb.name}`;
                     }).catch(() => { /* ignore */ });
                 }
-                flashSaveToast("✓ 日记本已保存");
-                return;
-            }
-        });
+                    flashSaveToast("✓ 日记本已保存");
+                    return;
+                }
 
-        popover.addEventListener("click", (e) => {
-            const target = e.target as HTMLElement;
-            if (!target || typeof target.closest !== "function") return;
+                const aiPrefSelect = target.closest<HTMLSelectElement>(".lv-ai-pref-provider-select");
+                const customUrlInput = target.closest<HTMLInputElement>(".lv-ai-custom-url-input");
+                const customKeyInput = target.closest<HTMLInputElement>(".lv-ai-custom-key-input");
+                const customModelInput = target.closest<HTMLInputElement>(".lv-ai-custom-model-input");
+                const ollamaUrlInput = target.closest<HTMLInputElement>(".lv-ai-ollama-url-input");
+                if (aiPrefSelect || customUrlInput || customKeyInput || customModelInput || ollamaUrlInput) {
+                    const loadFn = (window as any).loadAiRouterConfig;
+                    const saveFn = (window as any).saveAiRouterConfig;
+                    if (typeof loadFn === "function" && typeof saveFn === "function") {
+                        const current = loadFn();
+                        const prefVal = popover.querySelector<HTMLSelectElement>(".lv-ai-pref-provider-select")?.value || "auto";
+                        const cUrl = popover.querySelector<HTMLInputElement>(".lv-ai-custom-url-input")?.value.trim() || undefined;
+                        const cKey = popover.querySelector<HTMLInputElement>(".lv-ai-custom-key-input")?.value.trim() || undefined;
+                        const cModel = popover.querySelector<HTMLInputElement>(".lv-ai-custom-model-input")?.value.trim() || undefined;
+                        const oUrl = popover.querySelector<HTMLInputElement>(".lv-ai-ollama-url-input")?.value.trim() || undefined;
+
+                        current.preferredProvider = prefVal === "auto" ? undefined : (prefVal as any);
+                        current.userCustom = {
+                            ...(current.userCustom || {}),
+                            baseUrl: cUrl,
+                            apiKey: cKey,
+                            model: cModel,
+                        };
+                        current.ollama = {
+                            ...(current.ollama || {}),
+                            baseUrl: oUrl || "http://127.0.0.1:11434",
+                        };
+                        saveFn(current);
+                        flashSaveToast("✓ AI 调度配置已更新");
+                    }
+                    return;
+                }
+            });
+
+            popover.addEventListener("click", (e) => {
+                const target = e.target as HTMLElement;
+                if (!target || typeof target.closest !== "function") return;
+
+                const testAiBtn = target.closest<HTMLElement>(".lv-test-ai-btn");
+                if (testAiBtn) {
+                    e.stopPropagation();
+                    const badge = popover.querySelector<HTMLElement>(".lv-ai-test-badge");
+                    if (badge) {
+                        badge.textContent = "⏳ 测速中...";
+                        badge.style.color = "var(--lv-lp-accent,#2563eb)";
+                    }
+                    const router = (window as any).getSharedAiRouter ? (window as any).getSharedAiRouter() : null;
+                    if (!router) {
+                        if (badge) {
+                            badge.textContent = "未检测到调度中枢";
+                            badge.style.color = "#ef4444";
+                        }
+                        return;
+                    }
+                    void router.chat({
+                        messages: [{ role: "user", content: "ping" }],
+                        taskType: "chat",
+                        timeoutMs: 6000,
+                    }).then((res: any) => {
+                        if (badge) {
+                            if (res.ok) {
+                                const pName = res.provider === "siyuan" ? "思源智能体"
+                                    : res.provider === "user_custom" ? "自定义Key"
+                                    : res.provider === "ollama" ? "本地Ollama"
+                                    : res.provider === "public_free" ? "免费公用池"
+                                    : "离线规则";
+                                badge.textContent = `✓ ${pName} (${res.latencyMs}ms)`;
+                                badge.style.color = "#10b981";
+                            } else {
+                                badge.textContent = `✗ 测试失败: ${res.error || "超时"}`;
+                                badge.style.color = "#ef4444";
+                            }
+                        }
+                    }).catch((err: any) => {
+                        if (badge) {
+                            badge.textContent = `✗ 异常: ${err?.message || String(err)}`;
+                            badge.style.color = "#ef4444";
+                        }
+                    });
+                    return;
+                }
 
             const qnBtn = target.closest<HTMLElement>(".lv-quick-note-btn");
             if (qnBtn) {
@@ -12790,9 +13433,64 @@ function lvConfirm(title: string, message: string): Promise<boolean> {
     });
 }
 
+function lvPrompt(title: string, message: string, defaultValue = ""): Promise<string | null> {
+    if (typeof document === "undefined") return Promise.resolve(null);
+    return new Promise((resolve) => {
+        let settled = false;
+        const mask = document.createElement("div");
+        mask.className = "b3-dialog__container lv-dialog";
+        mask.style.zIndex = "3000";
+        mask.innerHTML = `
+            <div class="b3-dialog" style="max-width: 440px; width: 90vw;">
+                <div class="b3-dialog__header">
+                    <div class="b3-dialog__title">${escapeHtml(title)}</div>
+                    <button class="b3-dialog__close" type="button" aria-label="关闭"><svg><use xlink:href="#iconClose"></use></svg></button>
+                </div>
+                <div class="b3-dialog__content" style="padding: 16px 20px; line-height: 1.5; font-size: 12.5px; color: var(--b3-theme-on-surface);">
+                    <div style="margin-bottom: 8px;">${escapeHtml(message)}</div>
+                    <input type="text" class="b3-text-field fn__block" value="${escapeHtml(defaultValue)}" style="width: 100%; box-sizing: border-box; padding: 6px 10px; font-size: 13px;" />
+                </div>
+                <div class="b3-dialog__action">
+                    <button class="b3-button b3-button--cancel" type="button">取消</button>
+                    <button class="b3-button b3-button--text" type="button">确定</button>
+                </div>
+            </div>
+        `;
+        const input = mask.querySelector<HTMLInputElement>("input");
+        const close = (val: string | null) => {
+            if (settled) return;
+            settled = true;
+            document.removeEventListener("keydown", onKeyDown, true);
+            mask.remove();
+            resolve(val);
+        };
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === "Escape") {
+                e.preventDefault();
+                close(null);
+            } else if (e.key === "Enter") {
+                e.preventDefault();
+                close(input?.value.trim() ?? null);
+            }
+        };
+        document.addEventListener("keydown", onKeyDown, true);
+        mask.querySelector(".b3-dialog__close")?.addEventListener("click", () => close(null));
+        mask.querySelector(".b3-button--cancel")?.addEventListener("click", () => close(null));
+        mask.querySelector(".b3-button--text")?.addEventListener("click", () => close(input?.value.trim() ?? null));
+        mask.addEventListener("click", (e) => {
+            if (e.target === mask) close(null);
+        });
+        document.body.appendChild(mask);
+        setTimeout(() => {
+            input?.focus();
+            input?.select();
+        }, 50);
+    });
+}
+
 /** 全思源文档级查重、对账与同步冲突治理中枢 */
 export function openConflictResolverDialog(): void {
-    let activeTab: "doc-titles" | "doc-blocks" | "sync-conflict" = "doc-titles";
+    let activeTab: "doc-titles" | "doc-blocks" | "sync-conflict" | "whitelist" = "doc-titles";
     let dupDocGroups: LvDuplicateDocGroup[] = [];
     let conflictDocs: LvConflictDocItem[] = [];
     let dupLifeLogState: { removedCount: number; duplicateGroups: number; details: string[] } = { removedCount: 0, duplicateGroups: 0, details: [] };
@@ -12801,76 +13499,82 @@ export function openConflictResolverDialog(): void {
     let docDupBlocks: LvDocDuplicateBlockGroup[] = [];
     let searchKeyword = "";
     let currentMinLength = 6;
-    let filterOnlyEmpty = false;
+    let filterCategory: "all" | "empty" | "fork" = "all";
     let filterExcludeBenign = true;
+    let showIgnoredInList = false;
+    let aiHealthExpanded = false;
+    let aiHealthLoading = false;
+    let aiHealthData: { score: number; level: string; summaryHtml: string; recommendations: string[] } | null = null;
 
     const currentDoc = getCurrentOpenDocInfo();
 
     mountQuickModal({
         icon: "🧹",
         title: "全思源文档查重与对账治理",
-        badgeHtml: `<span class="lv-qw-badge">全库级自愈中枢</span>`,
+        badgeHtml: `<span class="lv-qw-badge">全库级自愈中枢 v3.0</span>`,
         bodyHtml: `
-            <div class="lv-conflict-tabs" style="display:flex;gap:6px;margin-bottom:10px;border-bottom:1px solid var(--lv-lp-border,rgba(15,23,42,0.08));padding-bottom:8px;align-items:center;">
-                <button type="button" class="lv-conflict-tab active" data-tab="doc-titles">📑 全库同名文档 <span class="lv-dup-tab-badge lv-dup-badge-titles" style="font-size:10px;padding:1px 5px;border-radius:10px;background:rgba(15,23,42,0.06);margin-left:2px;">...</span></button>
-                <button type="button" class="lv-conflict-tab" data-tab="doc-blocks">📝 当前文档排重 <span class="lv-dup-tab-badge lv-dup-badge-blocks" style="font-size:10px;padding:1px 5px;border-radius:10px;background:rgba(15,23,42,0.06);margin-left:2px;">...</span></button>
-                <button type="button" class="lv-conflict-tab" data-tab="sync-conflict">⚡ 同步冲突与对账 <span class="lv-dup-tab-badge lv-dup-badge-conflicts" style="font-size:10px;padding:1px 5px;border-radius:10px;background:rgba(15,23,42,0.06);margin-left:2px;">...</span></button>
-                <button type="button" class="lv-qw-tag-chip lv-export-audit-btn" style="margin-left:auto;padding:3px 9px;font-size:11px;color:var(--lv-lp-accent,#2563eb);background:var(--lv-lp-accent-soft,rgba(37,99,235,0.08));border:1px solid var(--lv-lp-border,rgba(15,23,42,0.12));">📄 导出对账单</button>
+            <div class="lv-conflict-top-bar" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid var(--lv-lp-border,rgba(15,23,42,0.08));">
+                <div class="lv-reconcile-stats" style="display:flex;align-items:center;flex-wrap:wrap;gap:6px;">
+                    <span class="lv-reconcile-stat-chip lv-stat-titles" title="全库检测到的同名文档组数">📑 同名文档: <b class="lv-stat-titles-val">...</b></span>
+                    <span class="lv-reconcile-stat-chip lv-stat-empty" style="color:#ef4444;" title="内容为 0 字且无子文档的误建空壳">⚪ 0字空壳: <b class="lv-stat-empty-val">...</b></span>
+                    <span class="lv-reconcile-stat-chip lv-stat-conflicts" style="color:#d97706;" title="多端同步冲突文档">⚡ 同步冲突: <b class="lv-stat-conflicts-val">...</b></span>
+                    <span class="lv-reconcile-stat-chip lv-stat-orphans" style="color:#2563eb;" title="误建在插件专属本的孤立日记">📅 孤立日记: <b class="lv-stat-orphans-val">...</b></span>
+                </div>
+                <div style="display:flex;gap:6px;align-items:center;">
+                    <button type="button" class="lv-qw-tag-chip lv-ai-health-btn" style="padding:3px 9px;font-size:11px;color:#7c3aed;background:rgba(124,58,237,0.08);border:1px solid rgba(124,58,237,0.25);font-weight:700;">🤖 AI 全景体检</button>
+                    <button type="button" class="lv-qw-tag-chip lv-export-audit-btn" style="padding:3px 9px;font-size:11px;color:var(--lv-lp-accent,#2563eb);background:var(--lv-lp-accent-soft,rgba(37,99,235,0.08));border:1px solid var(--lv-lp-border,rgba(15,23,42,0.12));">📄 导出对账单</button>
+                </div>
             </div>
-            <div class="lv-conflict-tab-view" style="min-height:200px;max-height:55vh;overflow-y:auto;display:flex;flex-direction:column;gap:8px;font-size:12px;">
+            <div class="lv-ai-health-container" style="display:none;margin-bottom:8px;padding:12px 14px;border-radius:10px;background:linear-gradient(135deg,rgba(124,58,237,0.05) 0%,rgba(37,99,235,0.05) 100%);border:1px solid rgba(124,58,237,0.2);"></div>
+            <div class="lv-conflict-tabs" style="display:flex;gap:6px;margin-bottom:8px;border-bottom:1px solid var(--lv-lp-border,rgba(15,23,42,0.08));padding-bottom:6px;align-items:center;overflow-x:auto;">
+                <button type="button" class="lv-conflict-tab active" data-tab="doc-titles">📑 全库同名文档 <span class="lv-dup-tab-badge lv-dup-badge-titles" style="font-size:10px;padding:1px 5px;border-radius:10px;background:rgba(15,23,42,0.06);margin-left:2px;">...</span></button>
+                <button type="button" class="lv-conflict-tab" data-tab="sync-conflict">⚡ 同步冲突与对账 <span class="lv-dup-tab-badge lv-dup-badge-conflicts" style="font-size:10px;padding:1px 5px;border-radius:10px;background:rgba(15,23,42,0.06);margin-left:2px;">...</span></button>
+                <button type="button" class="lv-conflict-tab" data-tab="doc-blocks">📝 当前文档排重 <span class="lv-dup-tab-badge lv-dup-badge-blocks" style="font-size:10px;padding:1px 5px;border-radius:10px;background:rgba(15,23,42,0.06);margin-left:2px;">...</span></button>
+                <button type="button" class="lv-conflict-tab" data-tab="whitelist">🛡️ 忽略白名单 <span class="lv-dup-tab-badge lv-dup-badge-whitelist" style="font-size:10px;padding:1px 5px;border-radius:10px;background:rgba(15,23,42,0.06);margin-left:2px;">0</span></button>
+            </div>
+            <div class="lv-conflict-tab-view" style="min-height:220px;max-height:60vh;overflow-y:auto;display:flex;flex-direction:column;gap:8px;font-size:12px;">
                 <div style="text-align:center;padding:28px;color:var(--lv-lp-text-sub,#64748b);">⏳ 正在深度检索思源全库…</div>
             </div>
             <div class="lv-conflict-result" style="display:none;margin-top:8px;padding:8px 12px;border-radius:8px;font-size:11.5px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.25);color:var(--lv-lp-text,#0f172a);"></div>
         `,
-        primaryLabel: "一键执行安全去重",
+        primaryLabel: "一键清理全库 0 字空壳",
         secondaryLabel: "重新检测",
         onSave: async (saveBtn, cleanup, continueMode) => {
             if (continueMode) {
                 void runScan();
                 return;
             }
-            const origLabel = saveBtn?.textContent || "一键执行安全去重";
-            if (saveBtn) saveBtn.textContent = "去重清洗中…";
+            const origLabel = saveBtn?.textContent || "一键安全治理";
+            if (saveBtn) saveBtn.textContent = "治理执行中…";
             try {
                 if (activeTab === "doc-titles") {
-                    // 全库同名文档：子文档级联安全拦截防线
-                    let totalChildInAllRecycle = 0;
-                    for (const g of dupDocGroups) {
-                        const toRecycle = g.docs.filter((d) => d.id !== g.recommendedKeepId);
-                        totalChildInAllRecycle += toRecycle.reduce((acc, cur) => acc + (cur.childCount || 0), 0);
+                    // 全库同名文档：一键清理所有 0 字空壳（保留实体真身，安全无损）
+                    const emptyDocsTotal = dupDocGroups.reduce((acc, g) => acc + g.docs.filter((d) => d.id !== g.recommendedKeepId && d.length === 0 && (d.childCount || 0) === 0).length, 0);
+                    if (emptyDocsTotal === 0) {
+                        lvNotify.capsule({ source: "查重对账", message: "全库暂无可安全清理的 0 字空壳同名副本", duration: 2500, level: "info", archive: false });
+                        if (saveBtn) saveBtn.textContent = origLabel;
+                        return;
                     }
-                    if (totalChildInAllRecycle > 0 && typeof window !== "undefined") {
-                        const ok = await lvConfirm(
-                            "⚠️ 全库批量清理安全拦截",
-                            `全库待清理的同名副本中，共包含 ${totalChildInAllRecycle} 篇受级联影响的子文档！\n\n为确保知识库层级安全，请确认是否一并移入废纸篓（可在思源回收站随时还原）？`
-                        );
-                        if (!ok) {
-                            if (saveBtn) saveBtn.textContent = origLabel;
-                            return;
-                        }
+                    const ok = await lvConfirm(
+                        "🧹 0字空壳安全清理",
+                        `系统检测到全库共有 ${emptyDocsTotal} 篇 0 字且无子文档的误建空壳副本！\n\n这些空壳通常因误触新建或大纲占位产生，清理后将移入废纸篓（可随时撤销还原），并完整保留已有正文的真身。\n\n确认立即清理？`
+                    );
+                    if (!ok) {
+                        if (saveBtn) saveBtn.textContent = origLabel;
+                        return;
                     }
-
-                    // 全库同名文档：将所有非真身副本安全移入思源废纸篓
-                    let recycledCount = 0;
-                    for (const g of dupDocGroups) {
-                        const toRecycle = g.docs.filter((d) => d.id !== g.recommendedKeepId);
-                        for (const d of toRecycle) {
-                            if (await lvDeduplicator.safeRemoveDocToRecycle(d.id, d.box)) {
-                                recycledCount++;
-                            }
-                        }
-                    }
+                    const res = await lvDeduplicator.cleanAllEmptyShells(dupDocGroups);
                     cleanup();
                     if (typeof window !== "undefined") {
                         try {
                             window.dispatchEvent(new CustomEvent("lv-dedup:reconciled", {
-                                detail: { mode: "doc-titles", count: recycledCount, at: new Date().toISOString() }
+                                detail: { mode: "doc-titles", count: res.cleanedCount, at: new Date().toISOString() }
                             }));
                         } catch { /* ignore */ }
                     }
                     lvNotify.capsule({
                         source: "文档查重",
-                        message: recycledCount > 0 ? `🧹 清理完成：已将 ${recycledCount} 篇冗余同名副本移入废纸篓（可随时撤销还原）` : "全库文档名称唯一，无需清理",
+                        message: res.cleanedCount > 0 ? `🧹 清理完成：已将 ${res.cleanedCount} 篇 0 字空壳副本移入废纸篓` : "全库文档名称唯一，无需清理",
                         duration: 3500,
                         level: "success",
                         archive: false,
@@ -12897,7 +13601,7 @@ export function openConflictResolverDialog(): void {
                         level: "success",
                         archive: false,
                     });
-                } else {
+                } else if (activeTab === "sync-conflict") {
                     // 同步冲突与日记：全方位一键治理
                     let cleanedConflict = 0;
                     for (const doc of conflictDocs) {
@@ -12932,6 +13636,8 @@ export function openConflictResolverDialog(): void {
                         level: "success",
                         archive: false,
                     });
+                } else {
+                    cleanup();
                 }
             } catch {
                 if (saveBtn) saveBtn.textContent = origLabel;
@@ -12941,21 +13647,82 @@ export function openConflictResolverDialog(): void {
     });
 
     const mask = typeof document !== "undefined" ? document.getElementById("lv-quick-workspace-mask") : null;
+    const card = mask?.querySelector<HTMLElement>(".lv-qw-card");
+    if (card) {
+        card.style.width = "min(1060px, 96vw)";
+        card.style.maxWidth = "1060px";
+    }
     const tabView = mask?.querySelector<HTMLElement>(".lv-conflict-tab-view");
     const saveBtn = mask?.querySelector<HTMLButtonElement>(".lv-qw-btn-primary");
+    const aiHealthContainer = mask?.querySelector<HTMLElement>(".lv-ai-health-container");
 
     const updateTabBadges = () => {
         const bTitles = mask?.querySelector<HTMLElement>(".lv-dup-badge-titles");
         const bBlocks = mask?.querySelector<HTMLElement>(".lv-dup-badge-blocks");
         const bConflicts = mask?.querySelector<HTMLElement>(".lv-dup-badge-conflicts");
-        if (bTitles) bTitles.textContent = String(dupDocGroups.filter(g => !g.isBenign).length);
+        const bWhitelist = mask?.querySelector<HTMLElement>(".lv-dup-badge-whitelist");
+        const whitelist = getReconciliationWhitelist();
+
+        const activeTitlesCount = dupDocGroups.filter((g) => !g.isBenign && !g.isIgnored).length;
+        if (bTitles) bTitles.textContent = String(activeTitlesCount);
         if (bBlocks) bBlocks.textContent = String(docDupBlocks.length);
         if (bConflicts) bConflicts.textContent = String(conflictDocs.length + dupLifeLogState.duplicateGroups + dupClips.length + orphanDailyNotes.length);
+        if (bWhitelist) bWhitelist.textContent = String(whitelist.size);
+
+        const emptyDocsTotal = dupDocGroups.reduce((acc, g) => acc + g.docs.filter((d) => d.id !== g.recommendedKeepId && d.length === 0 && (d.childCount || 0) === 0).length, 0);
+
+        const stTitles = mask?.querySelector<HTMLElement>(".lv-stat-titles-val");
+        const stEmpty = mask?.querySelector<HTMLElement>(".lv-stat-empty-val");
+        const stConflicts = mask?.querySelector<HTMLElement>(".lv-stat-conflicts-val");
+        const stOrphans = mask?.querySelector<HTMLElement>(".lv-stat-orphans-val");
+        if (stTitles) stTitles.textContent = `${dupDocGroups.length}组`;
+        if (stEmpty) stEmpty.textContent = `${emptyDocsTotal}篇`;
+        if (stConflicts) stConflicts.textContent = `${conflictDocs.length}篇`;
+        if (stOrphans) stOrphans.textContent = `${orphanDailyNotes.length}篇`;
+
+        if (saveBtn) {
+            if (activeTab === "doc-titles") {
+                saveBtn.textContent = emptyDocsTotal > 0 ? `🧹 一键清理全库 0 字空壳 (${emptyDocsTotal}篇)` : "全库同名状态受控";
+            } else if (activeTab === "sync-conflict") {
+                const hasC = conflictDocs.length > 0 || dupLifeLogState.duplicateGroups > 0 || dupClips.length > 0;
+                saveBtn.textContent = hasC ? "一键安全治理清洗" : "同步状态极佳";
+            } else if (activeTab === "doc-blocks") {
+                saveBtn.textContent = docDupBlocks.length > 0 ? `清理当前文档 ${docDupBlocks.length} 组重复` : "文档内容健康";
+            } else {
+                saveBtn.textContent = "完成";
+            }
+        }
+    };
+
+    const renderAiHealth = () => {
+        if (!aiHealthContainer) return;
+        if (!aiHealthExpanded) {
+            aiHealthContainer.style.display = "none";
+            return;
+        }
+        aiHealthContainer.style.display = "block";
+        if (aiHealthLoading) {
+            aiHealthContainer.innerHTML = `<div style="text-align:center;padding:12px;color:#7c3aed;">⏳ 正在调用 AI 智能诊断全库文档架构健康度…</div>`;
+            return;
+        }
+        if (aiHealthData) {
+            aiHealthContainer.innerHTML = `
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px;">
+                    <div style="display:flex;align-items:center;gap:6px;">
+                        <span style="font-weight:700;color:#7c3aed;">🤖 全库对账健康度 AI 诊断简报</span>
+                        <span style="font-size:10px;padding:1px 6px;border-radius:4px;background:rgba(124,58,237,0.1);color:#7c3aed;font-weight:600;">双引擎参谋</span>
+                    </div>
+                    <button type="button" class="lv-qw-tag-chip lv-close-health-btn" style="padding:1px 6px;font-size:10px;">收起</button>
+                </div>
+                ${aiHealthData.summaryHtml}
+            `;
+        }
     };
 
     const renderCurrentTab = () => {
         if (!tabView) return;
         updateTabBadges();
+        renderAiHealth();
         mask?.querySelectorAll(".lv-conflict-tab").forEach((btn) => {
             btn.classList.toggle("active", btn.getAttribute("data-tab") === activeTab);
         });
@@ -12963,68 +13730,105 @@ export function openConflictResolverDialog(): void {
         if (activeTab === "doc-titles") {
             if (dupDocGroups.length === 0) {
                 tabView.innerHTML = `<div style="text-align:center;padding:36px 16px;color:#10b981;font-weight:600;">🎉 全库检测通过：全库所有文档标题唯一，无任何同名重复分叉！</div>`;
-                if (saveBtn) saveBtn.textContent = "全库无同名文档";
                 return;
             }
-            if (saveBtn) saveBtn.textContent = `清理冗余副本 (保留真身)`;
             const kw = searchKeyword.trim().toLowerCase();
-            let filteredGroups = kw
-                ? dupDocGroups.filter(g => g.title.toLowerCase().includes(kw) || g.docs.some(d => d.hpath.toLowerCase().includes(kw)))
-                : dupDocGroups;
-            if (filterExcludeBenign) {
-                filteredGroups = filteredGroups.filter(g => !g.isBenign);
-            }
-            if (filterOnlyEmpty) {
-                filteredGroups = filteredGroups.filter(g => g.docs.some(d => d.length === 0));
+            let filteredGroups = dupDocGroups;
+
+            // 搜索过滤
+            if (kw) {
+                filteredGroups = filteredGroups.filter((g) => g.title.toLowerCase().includes(kw) || g.docs.some((d) => d.hpath.toLowerCase().includes(kw)));
             }
 
-            const benignCount = dupDocGroups.filter(g => g.isBenign).length;
+            // 白名单过滤
+            if (!showIgnoredInList) {
+                filteredGroups = filteredGroups.filter((g) => !g.isIgnored);
+            }
+
+            // 分类筛选
+            if (filterExcludeBenign) {
+                filteredGroups = filteredGroups.filter((g) => !g.isBenign);
+            }
+            if (filterCategory === "empty") {
+                filteredGroups = filteredGroups.filter((g) => g.hasEmptyShell);
+            } else if (filterCategory === "fork") {
+                filteredGroups = filteredGroups.filter((g) => g.isSuspectedFork);
+            }
+
+            const benignCount = dupDocGroups.filter((g) => g.isBenign).length;
+            const emptyGroupCount = dupDocGroups.filter((g) => g.hasEmptyShell).length;
+            const forkGroupCount = dupDocGroups.filter((g) => g.isSuspectedFork && !g.isBenign).length;
+            const ignoredCount = dupDocGroups.filter((g) => g.isIgnored).length;
 
             tabView.innerHTML = `
-                <div style="display:flex;gap:6px;margin-bottom:4px;align-items:center;">
-                    <input type="search" class="lv-dup-search-input" placeholder="🔍 快速过滤同名文档（输入标题或路径关键字）…" value="${escapeHtml(searchKeyword)}" style="flex:1;box-sizing:border-box;padding:6px 10px;border-radius:6px;border:1px solid var(--lv-lp-border,rgba(15,23,42,0.12));background:var(--lv-lp-card-bg,#fff);font-size:11.5px;color:var(--lv-lp-text,#0f172a);outline:none;">
-                    <button type="button" class="lv-qw-tag-chip lv-toggle-benign-filter-btn" style="padding:5px 9px;font-size:11px;white-space:nowrap;${filterExcludeBenign ? 'background:rgba(16,185,129,0.12);color:#059669;border-color:rgba(16,185,129,0.3);font-weight:700;' : ''}" title="点击切换是否显示月份（如11月）、年份（如2024）等合法同名结构">🟢 ${filterExcludeBenign ? `已排除 ${benignCount} 组时间/结构同名` : "显示全部 (含月份/年份)"}</button>
-                    <button type="button" class="lv-qw-tag-chip lv-toggle-empty-filter-btn" style="padding:5px 9px;font-size:11px;white-space:nowrap;${filterOnlyEmpty ? 'background:rgba(239,68,68,0.12);color:#ef4444;border-color:rgba(239,68,68,0.3);font-weight:700;' : ''}">⚪ 仅看含空壳组</button>
+                <div style="display:flex;gap:6px;margin-bottom:6px;align-items:center;flex-wrap:wrap;">
+                    <input type="search" class="lv-dup-search-input" placeholder="🔍 快速过滤同名文档（输入标题或路径关键字）…" value="${escapeHtml(searchKeyword)}" style="flex:1;min-width:200px;box-sizing:border-box;padding:6px 10px;border-radius:6px;border:1px solid var(--lv-lp-border,rgba(15,23,42,0.12));background:var(--lv-lp-card-bg,#fff);font-size:11.5px;color:var(--lv-lp-text,#0f172a);outline:none;">
+                    <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">
+                        <button type="button" class="lv-reconcile-filter-chip ${filterCategory === 'all' ? 'active' : ''}" data-cat="all">全部 (${dupDocGroups.length})</button>
+                        <button type="button" class="lv-reconcile-filter-chip ${filterCategory === 'empty' ? 'active' : ''}" data-cat="empty" style="${emptyGroupCount > 0 ? 'color:#ef4444;' : ''}">⚪ 仅看含空壳 (${emptyGroupCount})</button>
+                        <button type="button" class="lv-reconcile-filter-chip ${filterCategory === 'fork' ? 'active' : ''}" data-cat="fork" style="${forkGroupCount > 0 ? 'color:#d97706;' : ''}">⚠️ 仅看疑似分叉 (${forkGroupCount})</button>
+                        <button type="button" class="lv-qw-tag-chip lv-toggle-benign-filter-btn" style="padding:4px 9px;font-size:11px;white-space:nowrap;${filterExcludeBenign ? 'background:rgba(16,185,129,0.12);color:#059669;border-color:rgba(16,185,129,0.3);font-weight:700;' : ''}" title="点击切换是否隐藏月份（如11月）、年份（如2024）等合法同名结构">🟢 ${filterExcludeBenign ? `已排除 ${benignCount} 组时间/结构同名` : "显示全部 (含月份/年份)"}</button>
+                        ${ignoredCount > 0 ? `<button type="button" class="lv-qw-tag-chip lv-toggle-ignored-filter-btn" style="padding:4px 9px;font-size:11px;${showIgnoredInList ? 'background:rgba(37,99,235,0.1);color:#2563eb;font-weight:700;' : ''}">🛡️ ${showIgnoredInList ? '已显示白名单' : `查看已忽略 (${ignoredCount})`}</button>` : ""}
+                    </div>
                 </div>
-                <div class="lv-restore-warn" style="font-size:11px;margin-bottom:6px;">
-                    全库共发现 <strong>${dupDocGroups.length}</strong> 组同名文档${benignCount > 0 && filterExcludeBenign ? `（已智能保护并隐去 <strong>${benignCount}</strong> 组月份/年份/章节结构名）` : ""}。系统支持充分内容比对，独立主题请勿合并。
+                <div class="lv-restore-warn" style="font-size:11px;margin-bottom:6px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">
+                    <div>
+                        全库共发现 <strong>${dupDocGroups.length}</strong> 组同名文档${benignCount > 0 && filterExcludeBenign ? `（已智能保护并隐去 <strong>${benignCount}</strong> 组月份/年份/章节结构名）` : ""}。系统支持充分内容比对与增量合并，独立主题请勿误删。
+                    </div>
+                    <div style="font-size:10.5px;opacity:.8;">
+                        💡 提示：点击【⚖️ 双栏对比】或【🤖 AI 研判】可一键采纳合并/改名建议
+                    </div>
                 </div>
                 ${filteredGroups.length === 0 ? `
-                    <div style="text-align:center;padding:24px;color:var(--lv-lp-text-sub,#64748b);">当前视图下无匹配的疑似重复同名文档（合法时间归档已受保护）</div>
+                    <div style="text-align:center;padding:28px;color:var(--lv-lp-text-sub,#64748b);">当前筛选视图下无匹配的疑似重复同名文档</div>
                 ` : filteredGroups.map((g) => {
                     const safeId = escapeHtml(g.title).replace(/[^a-zA-Z0-9_\u4e00-\u9fa5]/g, "_");
+                    const emptyDocsInGroup = g.docs.filter((d) => d.id !== g.recommendedKeepId && d.length === 0 && (d.childCount || 0) === 0);
                     return `
-                        <div style="padding:8px 10px;border-radius:8px;background:var(--lv-lp-panel-bg,#f8fafc);border:1px solid var(--lv-lp-border,rgba(15,23,42,0.1));display:flex;flex-direction:column;gap:6px;">
-                            <div style="display:flex;align-items:center;justify-content:space-between;font-weight:600;">
-                                <div style="display:flex;align-items:center;gap:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
-                                    <span>《${escapeHtml(g.title)}》</span>
+                        <div style="padding:9px 12px;border-radius:9px;background:var(--lv-lp-panel-bg,#f8fafc);border:1px solid var(--lv-lp-border,rgba(15,23,42,0.1));display:flex;flex-direction:column;gap:7px;">
+                            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                                <div style="display:flex;align-items:center;gap:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:200px;">
+                                    <span style="font-weight:700;font-size:12.5px;color:var(--lv-lp-text);">《${escapeHtml(g.title)}》</span>
                                     <span style="font-size:10px;opacity:.75;padding:1px 6px;border-radius:4px;background:var(--lv-lp-accent-soft);color:var(--lv-lp-accent);">${g.count} 篇同名</span>
                                     ${g.isBenign ? `<span style="font-size:10px;padding:1px 6px;border-radius:4px;background:rgba(16,185,129,0.12);color:#059669;font-weight:600;">🟢 时间/结构目录（合法同名）</span>` : ""}
                                     ${g.isContentDivergent ? `<span style="font-size:10px;padding:1px 6px;border-radius:4px;background:rgba(245,158,11,0.12);color:#d97706;font-weight:600;" title="${escapeHtml(g.divergenceReason || '')}">💡 路径/内容独立 (建议保留两者)</span>` : ""}
+                                    ${g.hasEmptyShell ? `<span style="font-size:10px;padding:1px 6px;border-radius:4px;background:rgba(239,68,68,0.12);color:#ef4444;font-weight:600;">⚪ 含 0 字空壳</span>` : ""}
+                                    ${g.isSuspectedFork ? `<span style="font-size:10px;padding:1px 6px;border-radius:4px;background:rgba(217,119,6,0.12);color:#d97706;font-weight:600;">⚠️ 疑似版本分叉</span>` : ""}
+                                    ${g.isIgnored ? `<span style="font-size:10px;padding:1px 6px;border-radius:4px;background:rgba(100,116,139,0.12);color:#475569;font-weight:600;">🛡️ 已加白名单</span>` : ""}
                                 </div>
-                                <div style="display:flex;gap:4px;align-items:center;flex-shrink:0;">
-                                    <button type="button" class="lv-qw-tag-chip lv-group-diff-btn" data-group-title="${escapeHtml(g.title)}" style="padding:2px 8px;font-size:10.5px;color:var(--lv-lp-accent);background:var(--lv-lp-accent-soft);border:1px solid var(--lv-lp-border);">⚖️ 充分对比</button>
-                                    <button type="button" class="lv-qw-tag-chip lv-group-ai-judge-btn" data-group-title="${escapeHtml(g.title)}" style="padding:2px 8px;font-size:10.5px;color:#7c3aed;background:rgba(124,58,237,0.08);border:1px solid rgba(124,58,237,0.25);font-weight:700;" title="调动思源 AI 深入分析两篇文档的语义关系与处置建议（AI 仅供参谋，不擅自合并）">🤖 AI 研判</button>
+                                <div style="display:flex;gap:4px;align-items:center;flex-shrink:0;flex-wrap:wrap;">
+                                    <button type="button" class="lv-qw-tag-chip lv-group-diff-btn" data-group-title="${escapeHtml(g.title)}" style="padding:2px 8px;font-size:10.5px;color:var(--lv-lp-accent);background:var(--lv-lp-accent-soft);border:1px solid var(--lv-lp-border);">⚖️ 双栏对比</button>
+                                    <button type="button" class="lv-qw-tag-chip lv-group-ai-judge-btn" data-group-title="${escapeHtml(g.title)}" style="padding:2px 8px;font-size:10.5px;color:#7c3aed;background:rgba(124,58,237,0.08);border:1px solid rgba(124,58,237,0.25);font-weight:700;" title="调动 AI 深入分析语义关系并给出可一键采纳的处置方案">🤖 AI 研判</button>
+                                    ${g.isIgnored ? `
+                                        <button type="button" class="lv-qw-tag-chip lv-toggle-whitelist-group-btn" data-group-title="${escapeHtml(g.title)}" data-action="remove" style="padding:2px 8px;font-size:10.5px;color:#64748b;">↩️ 移出白名单</button>
+                                    ` : `
+                                        <button type="button" class="lv-qw-tag-chip lv-toggle-whitelist-group-btn" data-group-title="${escapeHtml(g.title)}" data-action="add" style="padding:2px 8px;font-size:10.5px;color:#475569;" title="将本组加入白名单，后续体检不再提示同名">🛡️ 保持现状(忽略)</button>
+                                    `}
+                                    ${emptyDocsInGroup.length > 0 ? `
+                                        <button type="button" class="lv-qw-tag-chip lv-clean-group-empty-btn" data-group-title="${escapeHtml(g.title)}" style="padding:2px 8px;font-size:10.5px;color:#ef4444;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.25);font-weight:700;">⚪ 清理本组空壳</button>
+                                    ` : ""}
                                     ${!g.isBenign ? `<button type="button" class="lv-qw-tag-chip lv-group-recycle-btn" data-group-title="${escapeHtml(g.title)}" style="padding:2px 8px;font-size:10.5px;color:#ef4444;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.2);">🧹 清理本组副本</button>` : ""}
                                 </div>
                             </div>
-                            <div class="lv-diff-drawer-${safeId}" style="display:none;padding:8px;border-radius:6px;background:var(--lv-lp-card-bg,#fff);border:1px dashed var(--lv-lp-accent);font-size:11px;"></div>
+                            <div class="lv-diff-drawer-${safeId}" style="display:none;padding:10px;border-radius:8px;background:var(--lv-lp-card-bg,#fff);border:1px dashed var(--lv-lp-accent);font-size:11px;"></div>
                             <div class="lv-ai-drawer-${safeId}" style="display:none;padding:10px 12px;border-radius:8px;background:var(--lv-lp-card-bg,#fff);border:1px solid rgba(124,58,237,0.3);font-size:11px;box-shadow:0 2px 10px rgba(124,58,237,0.06);"></div>
-                            <div style="display:flex;flex-direction:column;gap:4px;">
+                            <div style="display:flex;flex-direction:column;gap:5px;">
                                 ${g.docs.map((d) => {
                                     const isKeep = d.id === g.recommendedKeepId;
+                                    const isEmptyShell = d.length === 0 && (d.childCount || 0) === 0;
                                     return `
-                                        <div class="lv-doc-entry-row" data-doc-id="${d.id}" data-doc-box="${d.box}" style="display:flex;flex-direction:column;padding:5px 8px;border-radius:6px;background:var(--lv-lp-card-bg,#fff);border:1px solid ${isKeep && !g.isBenign ? "#10b981" : "var(--lv-lp-border)"};font-size:11px;">
-                                            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-                                                <div style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                                        <div class="lv-doc-entry-row" data-doc-id="${d.id}" data-doc-box="${d.box}" style="display:flex;flex-direction:column;padding:6px 9px;border-radius:6px;background:var(--lv-lp-card-bg,#fff);border:1px solid ${isKeep && !g.isBenign ? "#10b981" : "var(--lv-lp-border)"};font-size:11px;">
+                                            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+                                                <div style="flex:1;min-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
                                                     ${g.isBenign ? `<span style="color:#059669;font-weight:600;margin-right:4px;">[📁 目录节点]</span>` : isKeep ? `<span style="color:#10b981;font-weight:700;margin-right:4px;">[🌟 推荐真身]</span>` : `<span style="color:#94a3b8;margin-right:4px;">[副本]</span>`}
-                                                    <span style="opacity:.85;font-weight:500;" title="${escapeHtml(d.hpath)}">${escapeHtml(d.hpath || "/" + d.id)}</span>
+                                                    <span style="opacity:.85;font-weight:600;" title="${escapeHtml(d.hpath)}">${escapeHtml(d.hpath || "/" + d.id)}</span>
                                                     <span style="opacity:.55;margin-left:6px;font-size:10.5px;">(${d.length} 字 · ${formatSyTimestamp(d.updated)})</span>
-                                                    ${d.length === 0 ? `<span style="font-size:10px;padding:1px 5px;border-radius:4px;background:rgba(100,116,139,0.12);color:var(--lv-lp-text-sub,#94a3b8);font-weight:600;margin-left:4px;" title="此文档内容为空（0字），通常为误点新建产生的空壳">⚪ 0字空壳</span>` : ""}
+                                                    ${isEmptyShell ? `<span style="font-size:10px;padding:1px 5px;border-radius:4px;background:rgba(239,68,68,0.12);color:#ef4444;font-weight:700;margin-left:4px;" title="此文档内容为 0 字且无子文档，属于误建空壳">⚪ 0字空壳</span>` : ""}
                                                     ${(d.childCount || 0) > 0 ? `<span style="font-size:10px;padding:1px 5px;border-radius:4px;background:rgba(245,158,11,0.12);color:#d97706;font-weight:600;margin-left:4px;" title="此文档下含有 ${d.childCount} 篇子文档，移入回收站将同时级联移动！">📁 含 ${d.childCount} 篇子文档</span>` : ""}
                                                 </div>
                                                 <div style="display:flex;gap:4px;flex-shrink:0;">
                                                     ${!isKeep && !g.isBenign ? `<button type="button" class="lv-qw-tag-chip lv-set-keep-btn" data-group-title="${escapeHtml(g.title)}" data-doc-id="${d.id}" style="padding:2px 6px;font-size:10px;color:var(--lv-lp-accent);">设为真身</button>` : ""}
+                                                    <button type="button" class="lv-qw-tag-chip lv-rename-doc-btn" data-doc-id="${d.id}" data-doc-box="${d.box}" data-doc-title="${escapeHtml(g.title)}" style="padding:2px 6px;font-size:10px;color:#475569;" title="重命名此文档标题以消除同名混淆">✏️ 改名</button>
                                                     <button type="button" class="lv-qw-tag-chip lv-doc-snippet-btn" data-doc-id="${d.id}" style="padding:2px 7px;font-size:10.5px;">👁 摘要</button>
                                                     <button type="button" class="lv-qw-tag-chip lv-doc-jump-btn" data-doc-id="${d.id}" style="padding:2px 7px;font-size:10.5px;">打开</button>
                                                     <button type="button" class="lv-qw-tag-chip lv-doc-more-btn" data-doc-id="${d.id}" data-doc-box="${d.box}" style="padding:2px 6px;font-size:11px;" title="思源原生菜单 (右键/重命名/移动/历史/导出)">⋯</button>
@@ -13052,75 +13856,14 @@ export function openConflictResolverDialog(): void {
                     }
                 });
             }
-        } else if (activeTab === "doc-blocks") {
-            if (!currentDoc?.id) {
-                tabView.innerHTML = `
-                    <div style="text-align:center;padding:36px 16px;color:var(--lv-lp-text-sub,#64748b);">
-                        💡 请先在思源笔记中打开需要排重的长文档，然后再次点击查重对账。<br>
-                        <span style="font-size:11px;opacity:.75;margin-top:6px;display:inline-block;">支持扫描长文内重复粘贴的段落、列表、代码块并一键保留首块。</span>
-                    </div>
-                `;
-                if (saveBtn) saveBtn.textContent = "未打开目标文档";
-                return;
-            }
-            if (docDupBlocks.length === 0) {
-                tabView.innerHTML = `
-                    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;padding:6px 10px;border-radius:6px;background:var(--lv-lp-panel-bg);border:1px solid var(--lv-lp-border);font-size:11px;">
-                        <span style="color:var(--lv-lp-text-sub);">排重敏感度：</span>
-                        <div style="display:flex;gap:4px;">
-                            <button type="button" class="lv-qw-tag-chip lv-min-len-btn ${currentMinLength === 6 ? 'active' : ''}" data-len="6" style="padding:2px 7px;font-size:10.5px;${currentMinLength === 6 ? 'font-weight:700;color:var(--lv-lp-accent);background:var(--lv-lp-accent-soft);border-color:var(--lv-lp-accent);' : ''}">≥6字 (默认)</button>
-                            <button type="button" class="lv-qw-tag-chip lv-min-len-btn ${currentMinLength === 15 ? 'active' : ''}" data-len="15" style="padding:2px 7px;font-size:10.5px;${currentMinLength === 15 ? 'font-weight:700;color:var(--lv-lp-accent);background:var(--lv-lp-accent-soft);border-color:var(--lv-lp-accent);' : ''}">≥15字 (长句)</button>
-                            <button type="button" class="lv-qw-tag-chip lv-min-len-btn ${currentMinLength === 30 ? 'active' : ''}" data-len="30" style="padding:2px 7px;font-size:10.5px;${currentMinLength === 30 ? 'font-weight:700;color:var(--lv-lp-accent);background:var(--lv-lp-accent-soft);border-color:var(--lv-lp-accent);' : ''}">≥30字 (段落)</button>
-                        </div>
-                    </div>
-                    <div style="padding:10px 12px;border-radius:8px;background:var(--lv-lp-panel-bg);border:1px solid var(--lv-lp-border);margin-bottom:8px;">
-                        当前聚焦文档：<strong>《${escapeHtml(currentDoc.title)}》</strong>
-                    </div>
-                    <div style="text-align:center;padding:28px 16px;color:#10b981;font-weight:600;">
-                        🎉 文档内容健康度极佳！未检测到任何重复粘贴的段落或列表块（阈值 ≥${currentMinLength}字）。
-                    </div>
-                `;
-                if (saveBtn) saveBtn.textContent = "文档内容健康";
-                return;
-            }
-            if (saveBtn) saveBtn.textContent = `清理当前文档 ${docDupBlocks.length} 组重复内容`;
-            tabView.innerHTML = `
-                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;padding:6px 10px;border-radius:6px;background:var(--lv-lp-panel-bg);border:1px solid var(--lv-lp-border);font-size:11px;">
-                    <span style="color:var(--lv-lp-text-sub);">排重敏感度：</span>
-                    <div style="display:flex;gap:4px;">
-                        <button type="button" class="lv-qw-tag-chip lv-min-len-btn ${currentMinLength === 6 ? 'active' : ''}" data-len="6" style="padding:2px 7px;font-size:10.5px;${currentMinLength === 6 ? 'font-weight:700;color:var(--lv-lp-accent);background:var(--lv-lp-accent-soft);border-color:var(--lv-lp-accent);' : ''}">≥6字 (默认)</button>
-                        <button type="button" class="lv-qw-tag-chip lv-min-len-btn ${currentMinLength === 15 ? 'active' : ''}" data-len="15" style="padding:2px 7px;font-size:10.5px;${currentMinLength === 15 ? 'font-weight:700;color:var(--lv-lp-accent);background:var(--lv-lp-accent-soft);border-color:var(--lv-lp-accent);' : ''}">≥15字 (长句)</button>
-                        <button type="button" class="lv-qw-tag-chip lv-min-len-btn ${currentMinLength === 30 ? 'active' : ''}" data-len="30" style="padding:2px 7px;font-size:10.5px;${currentMinLength === 30 ? 'font-weight:700;color:var(--lv-lp-accent);background:var(--lv-lp-accent-soft);border-color:var(--lv-lp-accent);' : ''}">≥30字 (段落)</button>
-                    </div>
-                </div>
-                <div style="padding:8px 12px;border-radius:8px;background:var(--lv-lp-panel-bg);border:1px solid var(--lv-lp-border);font-size:11.5px;">
-                    目标文档：<strong>《${escapeHtml(currentDoc.title)}》</strong> · 发现 <strong>${docDupBlocks.length}</strong> 组重复块（预计可精简 <strong>${docDupBlocks.reduce((acc, b) => acc + (b.blockIds.length - 1), 0)}</strong> 处冗余，约 <strong>${docDupBlocks.reduce((acc, b) => acc + (b.blockIds.length - 1) * b.content.length, 0)}</strong> 字）：
-                </div>
-                ${docDupBlocks.map((b) => `
-                    <div style="padding:8px 10px;border-radius:8px;background:var(--lv-lp-panel-bg);border:1px solid var(--lv-lp-border);font-size:11px;display:flex;flex-direction:column;gap:5px;">
-                        <div style="display:flex;justify-content:space-between;align-items:center;">
-                            <span style="color:var(--lv-lp-accent);font-weight:600;">${formatBlockType(b.type)} · 重复出现 ${b.count} 次</span>
-                            <div style="display:flex;gap:4px;">
-                                <button type="button" class="lv-qw-tag-chip lv-block-single-dedup-btn" data-block-ids="${b.blockIds.join(",")}" style="padding:2px 8px;font-size:10.5px;color:var(--lv-lp-accent);">🧹 单组排重</button>
-                                <button type="button" class="lv-qw-tag-chip lv-block-locate-btn" data-block-id="${b.blockIds[0]}" data-root-id="${currentDoc.id}" style="padding:2px 7px;font-size:10.5px;">定位高亮</button>
-                            </div>
-                        </div>
-                        <div style="background:var(--lv-lp-card-bg);padding:6px 8px;border-radius:5px;border:1px solid var(--lv-lp-border);word-break:break-all;color:var(--lv-lp-text);font-family:monospace;font-size:10.5px;">
-                            ${escapeHtml(b.content.slice(0, 160))}${b.content.length > 160 ? "…" : ""}
-                        </div>
-                    </div>
-                `).join("")}
-            `;
-        } else {
-            // 同步冲突与日记
-            const hasConflict = conflictDocs.length > 0 || dupLifeLogState.duplicateGroups > 0 || dupClips.length > 0;
-            if (saveBtn) saveBtn.textContent = hasConflict ? "一键安全治理清洗" : "同步状态极佳";
+        } else if (activeTab === "sync-conflict") {
+            // 同步冲突与对账
             tabView.innerHTML = `
                 <div class="lv-restore-warn" style="font-size:11px;margin-bottom:6px;">
-                    💡 多端并发记事时，两端生成的 Block ID 独立，思源三向合并会自动保留双方内容，偶发重复追加。小驴对账中枢可在毫秒级定位分叉并保留首条真身。
+                    💡 多端并发记事时，两端生成的 Block ID 独立，思源三向合并会自动保留双方内容，偶发重复追加。小驴对账中枢可在毫秒级定位分叉，支持增量合并与智能规范改名。
                 </div>
                 <div style="padding:10px 12px;border-radius:9px;background:var(--lv-lp-panel-bg);border:1px solid var(--lv-lp-border);display:flex;flex-direction:column;gap:6px;">
-                    <div style="display:flex;align-items:center;justify-content:space-between;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">
                         <strong>1. 同步冲突分叉文档 (Conflict Docs)</strong>
                         <div style="display:flex;align-items:center;gap:6px;">
                             <span style="font-weight:600;color:${conflictDocs.length > 0 ? "#ef4444" : "#10b981"};">${conflictDocs.length > 0 ? `⚠️ 发现 ${conflictDocs.length} 篇` : "✓ 无冲突"}</span>
@@ -13130,27 +13873,87 @@ export function openConflictResolverDialog(): void {
                     ${conflictDocs.length === 0 ? `
                         <div style="font-size:11px;color:#10b981;">✓ 全库未检测到因同步分叉生成的带 (冲突) 后缀文档。</div>
                     ` : `
-                        <div style="display:flex;flex-direction:column;gap:4px;max-height:160px;overflow-y:auto;">
-                            ${conflictDocs.map((d) => `
-                                <div class="lv-doc-entry-row" data-doc-id="${d.id}" data-doc-box="${d.box}" style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 8px;border-radius:5px;background:var(--lv-lp-card-bg,#fff);border:1px solid rgba(239,68,68,0.2);font-size:11px;">
-                                    <div style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
-                                        <span style="color:#ef4444;font-weight:600;">[冲突]</span>
-                                        <span style="opacity:.85;" title="${escapeHtml(d.title)}">${escapeHtml(d.title)}</span>
-                                        <span style="opacity:.5;margin-left:6px;font-size:10.5px;">(${d.length || 0} 字 · ${formatSyTimestamp(d.updated)})</span>
+                        <div style="display:flex;flex-direction:column;gap:6px;max-height:260px;overflow-y:auto;">
+                            ${conflictDocs.map((d) => {
+                                const aiConflict = lvAiJudge.judgeConflictPair(d);
+                                return `
+                                <div class="lv-doc-entry-row" data-doc-id="${d.id}" data-doc-box="${d.box}" style="display:flex;flex-direction:column;gap:4px;padding:6px 9px;border-radius:6px;background:var(--lv-lp-card-bg,#fff);border:1px solid rgba(239,68,68,0.25);font-size:11px;">
+                                    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+                                        <div style="flex:1;min-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                                            <span style="color:#ef4444;font-weight:700;">[⚡ 冲突版]</span>
+                                            <span style="opacity:.85;font-weight:600;" title="${escapeHtml(d.title)}">${escapeHtml(d.title)}</span>
+                                            <span style="opacity:.5;margin-left:6px;font-size:10.5px;">(${d.length || 0} 字 · ${formatSyTimestamp(d.updated)})</span>
+                                        </div>
+                                        <div style="display:flex;gap:4px;flex-shrink:0;">
+                                            ${d.baseDocId ? `
+                                                <button type="button" class="lv-qw-tag-chip lv-conflict-merge-btn" data-conflict-id="${d.id}" data-base-id="${d.baseDocId}" style="padding:2px 8px;font-size:10.5px;color:#2563eb;background:rgba(37,99,235,0.08);border:1px solid rgba(37,99,235,0.25);font-weight:700;">🔄 增量合并进原件</button>
+                                            ` : ""}
+                                            <button type="button" class="lv-qw-tag-chip lv-conflict-rename-btn" data-doc-id="${d.id}" data-doc-box="${d.box}" data-suggested-title="${escapeHtml(aiConflict.suggestedTitle)}" style="padding:2px 7px;font-size:10.5px;color:#475569;">✏️ 规范改名</button>
+                                            <button type="button" class="lv-qw-tag-chip lv-doc-jump-btn" data-doc-id="${d.id}" style="padding:2px 7px;font-size:10.5px;">打开对比</button>
+                                            <button type="button" class="lv-qw-tag-chip lv-doc-more-btn" data-doc-id="${d.id}" data-doc-box="${d.box}" style="padding:2px 6px;font-size:11px;" title="思源原生菜单">⋯</button>
+                                            <button type="button" class="lv-qw-tag-chip lv-doc-recycle-btn" data-doc-id="${d.id}" data-doc-box="${d.box}" style="padding:2px 7px;font-size:10.5px;color:#ef4444;">移入回收站</button>
+                                        </div>
                                     </div>
-                                    <div style="display:flex;gap:4px;flex-shrink:0;">
-                                        <button type="button" class="lv-qw-tag-chip lv-doc-jump-btn" data-doc-id="${d.id}" style="padding:2px 7px;font-size:10.5px;">打开对比</button>
-                                        <button type="button" class="lv-qw-tag-chip lv-doc-more-btn" data-doc-id="${d.id}" data-doc-box="${d.box}" style="padding:2px 6px;font-size:11px;" title="思源原生菜单 (右键/重命名/移动/历史/导出)">⋯</button>
-                                        <button type="button" class="lv-qw-tag-chip lv-doc-recycle-btn" data-doc-id="${d.id}" data-doc-box="${d.box}" style="padding:2px 7px;font-size:10.5px;color:#ef4444;">移入回收站</button>
+                                    ${d.baseDocId ? `
+                                        <div style="font-size:10.5px;padding:3px 6px;border-radius:4px;background:rgba(16,185,129,0.06);color:#059669;display:flex;align-items:center;gap:6px;">
+                                            <span>✓ 已匹配原件真身：《${escapeHtml(d.baseDocTitle || "")}》(${d.baseDocLength || 0}字 · \`${escapeHtml(d.baseDocHPath || "")}\`)</span>
+                                            <button type="button" class="lv-qw-tag-chip lv-doc-jump-btn" data-doc-id="${d.baseDocId}" style="padding:1px 5px;font-size:9.5px;">打开原件</button>
+                                        </div>
+                                    ` : `
+                                        <div style="font-size:10px;color:var(--lv-lp-text-sub);">ℹ️ 全库未检索到同名原件文档（可能已被移动或改名），建议人工查阅</div>
+                                    `}
+                                    <div style="font-size:10px;padding:3px 6px;border-radius:4px;background:rgba(124,58,237,0.06);color:#6d28d9;">
+                                        🤖 <strong>AI 参谋建议：</strong>${escapeHtml(aiConflict.recommendation)}
                                     </div>
                                 </div>
-                            `).join("")}
+                            `;}).join("")}
+                        </div>
+                    `}
+                </div>
+                <div style="padding:10px 12px;border-radius:9px;background:var(--lv-lp-panel-bg);border:1px solid var(--lv-lp-border);display:flex;flex-direction:column;gap:6px;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">
+                        <strong>2. 跨笔记本分立孤立日记 (Orphan Daily Notes)</strong>
+                        <div style="display:flex;align-items:center;gap:6px;">
+                            <span style="font-weight:600;color:${orphanDailyNotes.length > 0 ? "#f59e0b" : "#10b981"};">${orphanDailyNotes.length > 0 ? `⚠️ 发现 ${orphanDailyNotes.length} 篇分立日记` : "✓ 无孤立日记"}</span>
+                            ${orphanDailyNotes.length > 1 ? `<button type="button" class="lv-qw-tag-chip lv-batch-merge-orphans-btn" style="padding:2px 8px;font-size:10.5px;color:#2563eb;background:rgba(37,99,235,0.08);border:1px solid rgba(37,99,235,0.25);font-weight:700;">🔄 一键归并所有孤立日记</button>` : ""}
+                        </div>
+                    </div>
+                    ${orphanDailyNotes.length === 0 ? `
+                        <div style="font-size:11px;color:#10b981;">✓ 全生态日记路径规范，无误建在插件专属本的孤立日记。</div>
+                    ` : `
+                        <div style="display:flex;flex-direction:column;gap:5px;max-height:200px;overflow-y:auto;">
+                            ${orphanDailyNotes.map((d) => {
+                                const aiAdv = lvAiJudge.judgeOrphanDailyNote(d);
+                                return `
+                                <div style="display:flex;flex-direction:column;gap:4px;padding:6px 8px;border-radius:6px;background:var(--lv-lp-card-bg,#fff);border:1px solid rgba(245,158,11,0.25);font-size:11px;">
+                                    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+                                        <div style="display:flex;align-items:center;gap:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:70%;">
+                                            <span style="font-weight:700;color:#d97706;">📅 ${escapeHtml(d.date)}</span>
+                                            <span style="font-size:10px;padding:1px 5px;border-radius:4px;background:rgba(100,116,139,0.12);color:#475569;">${escapeHtml(d.boxName)}</span>
+                                            ${d.isEmpty ? `<span style="font-size:10px;color:#94a3b8;">(0字空占位)</span>` : `<span style="font-size:10px;color:#059669;font-weight:600;">(含 ${d.pendingBlocksCount || 1} 笔流水 · ${d.length}字)</span>`}
+                                        </div>
+                                        <div style="display:flex;gap:4px;flex-shrink:0;">
+                                            <button type="button" class="lv-qw-tag-chip lv-doc-jump-btn" data-doc-id="${d.id}" style="padding:1px 5px;font-size:10px;">打开</button>
+                                            <button type="button" class="lv-qw-tag-chip lv-merge-orphan-daily-btn" data-orphan-id="${d.id}" style="padding:2px 8px;font-size:10.5px;color:#2563eb;background:rgba(37,99,235,0.08);border:1px solid rgba(37,99,235,0.25);font-weight:700;">${d.isEmpty ? "🧹 清理空占位" : "🔄 一键合并进主日记"}</button>
+                                        </div>
+                                    </div>
+                                    <div style="font-size:10.5px;color:var(--lv-lp-text-sub);background:rgba(15,23,42,0.02);padding:4px 6px;border-radius:4px;word-break:break-all;">
+                                        ${escapeHtml(d.snippet)}
+                                    </div>
+                                    <div style="font-size:10px;padding:3px 6px;border-radius:4px;background:rgba(124,58,237,0.06);color:#6d28d9;">
+                                        🤖 <strong>AI 参谋建议：</strong>${escapeHtml(aiAdv.recommendation)}
+                                    </div>
+                                    <div style="font-size:10px;color:${d.mainDocId ? "#10b981" : "#64748b"};display:flex;align-items:center;gap:4px;">
+                                        ${d.mainDocId ? `✓ 对应主日记已就绪 (${d.mainDocLength || 0}字)` : "ℹ️ 主日记尚未生成（合并时将自动初始化主日记）"}
+                                    </div>
+                                </div>
+                            `;}).join("")}
                         </div>
                     `}
                 </div>
                 <div style="padding:10px 12px;border-radius:9px;background:var(--lv-lp-panel-bg);border:1px solid var(--lv-lp-border);display:flex;flex-direction:column;gap:6px;">
                     <div style="display:flex;align-items:center;justify-content:space-between;">
-                        <strong>2. 今日日记重复 LifeLog 流水</strong>
+                        <strong>3. 今日日记重复 LifeLog 流水</strong>
                         <div style="display:flex;align-items:center;gap:6px;">
                             <span style="font-weight:600;color:${dupLifeLogState.duplicateGroups > 0 ? "#f59e0b" : "#10b981"};">${dupLifeLogState.duplicateGroups > 0 ? `⚠️ 发现 ${dupLifeLogState.duplicateGroups} 组重复` : "✓ 无重复"}</span>
                             ${dupLifeLogState.duplicateGroups > 0 ? `<button type="button" class="lv-qw-tag-chip lv-clean-lifelog-btn" style="padding:2px 8px;font-size:10.5px;color:var(--lv-lp-accent);background:var(--lv-lp-accent-soft);border:1px solid var(--lv-lp-border);">🧹 清洗重复流水</button>` : ""}
@@ -13160,7 +13963,7 @@ export function openConflictResolverDialog(): void {
                 </div>
                 <div style="padding:10px 12px;border-radius:9px;background:var(--lv-lp-panel-bg);border:1px solid var(--lv-lp-border);display:flex;flex-direction:column;gap:6px;">
                     <div style="display:flex;align-items:center;justify-content:space-between;">
-                        <strong>3. 读库重复网页剪藏 (Duplicate Clips)</strong>
+                        <strong>4. 读库重复网页剪藏 (Duplicate Clips)</strong>
                         <span style="font-weight:600;color:${dupClips.length > 0 ? "#f59e0b" : "#10b981"};">${dupClips.length > 0 ? `⚠️ 发现 ${dupClips.length} 组重复` : "✓ 无重复"}</span>
                     </div>
                     ${dupClips.length === 0 ? `
@@ -13189,49 +13992,92 @@ export function openConflictResolverDialog(): void {
                         </div>
                     `}
                 </div>
-                <div style="padding:10px 12px;border-radius:9px;background:var(--lv-lp-panel-bg);border:1px solid var(--lv-lp-border);display:flex;flex-direction:column;gap:6px;">
-                    <div style="display:flex;align-items:center;justify-content:space-between;">
-                        <strong>4. 跨笔记本分立孤立日记 (Orphan Daily Notes)</strong>
-                        <div style="display:flex;align-items:center;gap:6px;">
-                            <span style="font-weight:600;color:${orphanDailyNotes.length > 0 ? "#f59e0b" : "#10b981"};">${orphanDailyNotes.length > 0 ? `⚠️ 发现 ${orphanDailyNotes.length} 篇分立日记` : "✓ 无孤立日记"}</span>
+            `;
+        } else if (activeTab === "doc-blocks") {
+            // 当前文档排重
+            if (!currentDoc?.id) {
+                tabView.innerHTML = `
+                    <div style="text-align:center;padding:36px 16px;color:var(--lv-lp-text-sub,#64748b);">
+                        💡 请先在思源笔记中打开需要排重的长文档，然后再次点击查重对账。<br>
+                        <span style="font-size:11px;opacity:.75;margin-top:6px;display:inline-block;">支持扫描长文内重复粘贴的段落、列表、代码块并一键保留首块。</span>
+                    </div>
+                `;
+                return;
+            }
+            if (docDupBlocks.length === 0) {
+                tabView.innerHTML = `
+                    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;padding:6px 10px;border-radius:6px;background:var(--lv-lp-panel-bg);border:1px solid var(--lv-lp-border);font-size:11px;">
+                        <span style="color:var(--lv-lp-text-sub);">排重敏感度：</span>
+                        <div style="display:flex;gap:4px;">
+                            <button type="button" class="lv-qw-tag-chip lv-min-len-btn ${currentMinLength === 6 ? 'active' : ''}" data-len="6" style="padding:2px 7px;font-size:10.5px;${currentMinLength === 6 ? 'font-weight:700;color:var(--lv-lp-accent);background:var(--lv-lp-accent-soft);border-color:var(--lv-lp-accent);' : ''}">≥6字 (默认)</button>
+                            <button type="button" class="lv-qw-tag-chip lv-min-len-btn ${currentMinLength === 15 ? 'active' : ''}" data-len="15" style="padding:2px 7px;font-size:10.5px;${currentMinLength === 15 ? 'font-weight:700;color:var(--lv-lp-accent);background:var(--lv-lp-accent-soft);border-color:var(--lv-lp-accent);' : ''}">≥15字 (长句)</button>
+                            <button type="button" class="lv-qw-tag-chip lv-min-len-btn ${currentMinLength === 30 ? 'active' : ''}" data-len="30" style="padding:2px 7px;font-size:10.5px;${currentMinLength === 30 ? 'font-weight:700;color:var(--lv-lp-accent);background:var(--lv-lp-accent-soft);border-color:var(--lv-lp-accent);' : ''}">≥30字 (段落)</button>
                         </div>
                     </div>
-                    ${orphanDailyNotes.length === 0 ? `
-                        <div style="font-size:11px;color:#10b981;">✓ 全生态日记路径规范，无误建在插件专属本的孤立日记。</div>
-                    ` : `
-                        <div style="font-size:11px;color:var(--lv-lp-text-sub);margin-bottom:4px;">
-                            💡 检测到历史版本偶发将今日日记创建在了插件专属本（如管家/生态本）。点击【一键合并】可将未归并流水安全迁移回主日记并清理空文档。
-                        </div>
-                        <div style="display:flex;flex-direction:column;gap:5px;max-height:220px;overflow-y:auto;">
-                            ${orphanDailyNotes.map((d) => {
-                                const aiAdv = lvAiJudge.judgeOrphanDailyNote(d);
-                                return `
-                                <div style="display:flex;flex-direction:column;gap:4px;padding:6px 8px;border-radius:6px;background:var(--lv-lp-card-bg,#fff);border:1px solid rgba(245,158,11,0.25);font-size:11px;">
-                                    <div style="display:flex;justify-content:space-between;align-items:center;">
-                                        <div style="display:flex;align-items:center;gap:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:70%;">
-                                            <span style="font-weight:700;color:#d97706;">📅 ${escapeHtml(d.date)}</span>
-                                            <span style="font-size:10px;padding:1px 5px;border-radius:4px;background:rgba(100,116,139,0.12);color:#475569;">${escapeHtml(d.boxName)}</span>
-                                            ${d.isEmpty ? `<span style="font-size:10px;color:#94a3b8;">(0字空占位)</span>` : `<span style="font-size:10px;color:#059669;font-weight:600;">(含 ${d.pendingBlocksCount || 1} 笔流水 · ${d.length}字)</span>`}
-                                        </div>
-                                        <div style="display:flex;gap:4px;flex-shrink:0;">
-                                            <button type="button" class="lv-qw-tag-chip lv-doc-jump-btn" data-doc-id="${d.id}" style="padding:1px 5px;font-size:10px;">打开</button>
-                                            <button type="button" class="lv-qw-tag-chip lv-merge-orphan-daily-btn" data-orphan-id="${d.id}" style="padding:2px 8px;font-size:10.5px;color:#2563eb;background:rgba(37,99,235,0.08);border:1px solid rgba(37,99,235,0.25);font-weight:700;">${d.isEmpty ? "🧹 清理空占位" : "🔄 一键合并进主日记"}</button>
-                                        </div>
-                                    </div>
-                                    <div style="font-size:10.5px;color:var(--lv-lp-text-sub);background:rgba(15,23,42,0.02);padding:4px 6px;border-radius:4px;word-break:break-all;">
-                                        ${escapeHtml(d.snippet)}
-                                    </div>
-                                    <div style="font-size:10px;padding:3px 6px;border-radius:4px;background:rgba(124,58,237,0.06);color:#6d28d9;display:flex;align-items:center;gap:4px;">
-                                        <span>🤖 AI 参谋研判：</span><span>${escapeHtml(aiAdv.recommendation)}</span>
-                                    </div>
-                                    <div style="font-size:10px;color:${d.mainDocId ? "#10b981" : "#64748b"};display:flex;align-items:center;gap:4px;">
-                                        ${d.mainDocId ? `✓ 对应主日记已就绪 (${d.mainDocLength || 0}字)` : "ℹ️ 主日记尚未生成（合并时将自动初始化主日记）"}
-                                    </div>
-                                </div>
-                            `;}).join("")}
-                        </div>
-                    `}
+                    <div style="padding:10px 12px;border-radius:8px;background:var(--lv-lp-panel-bg);border:1px solid var(--lv-lp-border);margin-bottom:8px;">
+                        当前聚焦文档：<strong>《${escapeHtml(currentDoc.title)}》</strong>
+                    </div>
+                    <div style="text-align:center;padding:28px 16px;color:#10b981;font-weight:600;">
+                        🎉 文档内容健康度极佳！未检测到任何重复粘贴的段落或列表块（阈值 ≥${currentMinLength}字）。
+                    </div>
+                `;
+                return;
+            }
+            tabView.innerHTML = `
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;padding:6px 10px;border-radius:6px;background:var(--lv-lp-panel-bg);border:1px solid var(--lv-lp-border);font-size:11px;">
+                    <span style="color:var(--lv-lp-text-sub);">排重敏感度：</span>
+                    <div style="display:flex;gap:4px;">
+                        <button type="button" class="lv-qw-tag-chip lv-min-len-btn ${currentMinLength === 6 ? 'active' : ''}" data-len="6" style="padding:2px 7px;font-size:10.5px;${currentMinLength === 6 ? 'font-weight:700;color:var(--lv-lp-accent);background:var(--lv-lp-accent-soft);border-color:var(--lv-lp-accent);' : ''}">≥6字 (默认)</button>
+                        <button type="button" class="lv-qw-tag-chip lv-min-len-btn ${currentMinLength === 15 ? 'active' : ''}" data-len="15" style="padding:2px 7px;font-size:10.5px;${currentMinLength === 15 ? 'font-weight:700;color:var(--lv-lp-accent);background:var(--lv-lp-accent-soft);border-color:var(--lv-lp-accent);' : ''}">≥15字 (长句)</button>
+                        <button type="button" class="lv-qw-tag-chip lv-min-len-btn ${currentMinLength === 30 ? 'active' : ''}" data-len="30" style="padding:2px 7px;font-size:10.5px;${currentMinLength === 30 ? 'font-weight:700;color:var(--lv-lp-accent);background:var(--lv-lp-accent-soft);border-color:var(--lv-lp-accent);' : ''}">≥30字 (段落)</button>
+                    </div>
                 </div>
+                <div style="padding:8px 12px;border-radius:8px;background:var(--lv-lp-panel-bg);border:1px solid var(--lv-lp-border);font-size:11.5px;">
+                    目标文档：<strong>《${escapeHtml(currentDoc.title)}》</strong> · 发现 <strong>${docDupBlocks.length}</strong> 组重复块（预计可精简 <strong>${docDupBlocks.reduce((acc, b) => acc + (b.blockIds.length - 1), 0)}</strong> 处冗余，约 <strong>${docDupBlocks.reduce((acc, b) => acc + (b.blockIds.length - 1) * b.content.length, 0)}</strong> 字）：
+                </div>
+                ${docDupBlocks.map((b) => `
+                    <div style="padding:8px 10px;border-radius:8px;background:var(--lv-lp-panel-bg);border:1px solid var(--lv-lp-border);font-size:11px;display:flex;flex-direction:column;gap:5px;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;">
+                            <span style="color:var(--lv-lp-accent);font-weight:600;">${formatBlockType(b.type)} · 重复出现 ${b.count} 次</span>
+                            <div style="display:flex;gap:4px;">
+                                <button type="button" class="lv-qw-tag-chip lv-block-single-dedup-btn" data-block-ids="${b.blockIds.join(",")}" style="padding:2px 8px;font-size:10.5px;color:var(--lv-lp-accent);">🧹 单组排重</button>
+                                <button type="button" class="lv-qw-tag-chip lv-block-locate-btn" data-block-id="${b.blockIds[0]}" data-root-id="${currentDoc.id}" style="padding:2px 7px;font-size:10.5px;">定位高亮</button>
+                            </div>
+                        </div>
+                        <div style="background:var(--lv-lp-card-bg);padding:6px 8px;border-radius:5px;border:1px solid var(--lv-lp-border);word-break:break-all;color:var(--lv-lp-text);font-family:monospace;font-size:10.5px;">
+                            ${escapeHtml(b.content.slice(0, 160))}${b.content.length > 160 ? "…" : ""}
+                        </div>
+                    </div>
+                `).join("")}
+            `;
+        } else {
+            // 忽略白名单
+            const whitelist = Array.from(getReconciliationWhitelist());
+            tabView.innerHTML = `
+                <div class="lv-restore-warn" style="font-size:11px;margin-bottom:8px;">
+                    🛡️ 白名单中的同名文档组在全库体检中将保持现状并自动隐去，避免反复打扰。您可随时按需将其移出白名单恢复日常审计。
+                </div>
+                ${whitelist.length === 0 ? `
+                    <div style="text-align:center;padding:36px 16px;color:var(--lv-lp-text-sub,#64748b);">
+                        暂无白名单记录。在「全库同名文档」列表中点击【🛡️ 保持现状(忽略)】可将合法同名项加入此处。
+                    </div>
+                ` : `
+                    <div style="display:flex;flex-direction:column;gap:6px;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;">
+                            <span style="font-size:11.5px;font-weight:600;">当前已忽略同名文档 (${whitelist.length} 个标题)：</span>
+                            <button type="button" class="lv-qw-tag-chip lv-clear-whitelist-btn" style="padding:2px 8px;font-size:10.5px;color:#ef4444;">清空白名单</button>
+                        </div>
+                        ${whitelist.map((t) => `
+                            <div style="display:flex;align-items:center;justify-content:space-between;padding:6px 10px;border-radius:6px;background:var(--lv-lp-panel-bg);border:1px solid var(--lv-lp-border);font-size:11px;">
+                                <div style="display:flex;align-items:center;gap:6px;">
+                                    <span style="color:#059669;font-weight:700;">🛡️ 《${escapeHtml(t)}》</span>
+                                    <span style="font-size:10px;color:var(--lv-lp-text-sub);">已设为免打扰</span>
+                                </div>
+                                <button type="button" class="lv-qw-tag-chip lv-whitelist-remove-item-btn" data-title="${escapeHtml(t)}" style="padding:2px 7px;font-size:10px;color:#64748b;">移出白名单</button>
+                            </div>
+                        `).join("")}
+                    </div>
+                `}
             `;
         }
     };
@@ -13257,6 +14103,47 @@ export function openConflictResolverDialog(): void {
             hapticFeedback(6);
             activeTab = (tabBtn.getAttribute("data-tab") as any) || "doc-titles";
             renderCurrentTab();
+            return;
+        }
+
+        const filterChip = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>(".lv-reconcile-filter-chip");
+        if (filterChip) {
+            e.stopPropagation();
+            hapticFeedback(4);
+            filterCategory = (filterChip.getAttribute("data-cat") as any) || "all";
+            renderCurrentTab();
+            return;
+        }
+
+        const aiHealthBtn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>(".lv-ai-health-btn");
+        if (aiHealthBtn) {
+            e.stopPropagation();
+            hapticFeedback(6);
+            aiHealthExpanded = !aiHealthExpanded;
+            if (aiHealthExpanded && !aiHealthData) {
+                aiHealthLoading = true;
+                renderAiHealth();
+                void lvDeduplicator.aiSummarizeVaultHealth({
+                    dupDocGroups,
+                    conflictDocs,
+                    orphanDailyNotes,
+                    dupClips,
+                }).then((data) => {
+                    aiHealthData = data;
+                    aiHealthLoading = false;
+                    renderAiHealth();
+                });
+            } else {
+                renderAiHealth();
+            }
+            return;
+        }
+
+        const closeHealthBtn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>(".lv-close-health-btn");
+        if (closeHealthBtn) {
+            e.stopPropagation();
+            aiHealthExpanded = false;
+            renderAiHealth();
             return;
         }
 
@@ -13323,6 +14210,78 @@ export function openConflictResolverDialog(): void {
             return;
         }
 
+        // 区分改名
+        const renameBtn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>(".lv-rename-doc-btn");
+        if (renameBtn) {
+            e.stopPropagation();
+            hapticFeedback(4);
+            const docId = renameBtn.getAttribute("data-doc-id");
+            const box = renameBtn.getAttribute("data-doc-box");
+            const currentTitle = renameBtn.getAttribute("data-doc-title") || "";
+            if (docId && typeof window !== "undefined") {
+                const newTitle = await lvPrompt("✏️ 文档区分改名", `请输入《${currentTitle}》的新标题（消除同名混淆）：`, `${currentTitle} (区分)`);
+                if (newTitle && newTitle.trim() && newTitle.trim() !== currentTitle) {
+                    renameBtn.disabled = true;
+                    renameBtn.textContent = "改名中…";
+                    const res = await lvDeduplicator.renameDoc(docId, newTitle.trim(), box || undefined);
+                    if (res.ok) {
+                        lvNotify.capsule({ source: "对账改名", message: `✓ 已成功改名为《${newTitle.trim()}》`, duration: 2500, level: "success", archive: false });
+                        void runScan();
+                    } else {
+                        renameBtn.disabled = false;
+                        renameBtn.textContent = "✏️ 改名";
+                        lvNotify.capsule({ source: "对账改名", message: `改名失败: ${res.error || "未知错误"}`, duration: 2500, level: "error", archive: false });
+                    }
+                }
+            }
+            return;
+        }
+
+        // 白名单添加/移除
+        const toggleWhitelistBtn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>(".lv-toggle-whitelist-group-btn");
+        if (toggleWhitelistBtn) {
+            e.stopPropagation();
+            hapticFeedback(6);
+            const grpTitle = toggleWhitelistBtn.getAttribute("data-group-title");
+            const action = toggleWhitelistBtn.getAttribute("data-action");
+            if (grpTitle) {
+                if (action === "add") {
+                    addReconciliationWhitelist(grpTitle);
+                    lvNotify.capsule({ source: "对账白名单", message: `✓ 已将《${grpTitle}》加入白名单`, duration: 2200, level: "info", archive: false });
+                } else {
+                    removeReconciliationWhitelist(grpTitle);
+                    lvNotify.capsule({ source: "对账白名单", message: `✓ 已将《${grpTitle}》移出白名单`, duration: 2200, level: "info", archive: false });
+                }
+                const targetGroup = dupDocGroups.find((g) => g.title === grpTitle);
+                if (targetGroup) targetGroup.isIgnored = action === "add";
+                renderCurrentTab();
+            }
+            return;
+        }
+
+        // 清理单组空壳
+        const cleanGroupEmptyBtn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>(".lv-clean-group-empty-btn");
+        if (cleanGroupEmptyBtn) {
+            e.stopPropagation();
+            hapticFeedback(8);
+            const grpTitle = cleanGroupEmptyBtn.getAttribute("data-group-title");
+            const targetGroup = dupDocGroups.find((g) => g.title === grpTitle);
+            if (targetGroup) {
+                const emptyDocs = targetGroup.docs.filter((d) => d.id !== targetGroup.recommendedKeepId && d.length === 0 && (d.childCount || 0) === 0);
+                if (emptyDocs.length > 0) {
+                    cleanGroupEmptyBtn.textContent = "清理中…";
+                    let cleaned = 0;
+                    for (const d of emptyDocs) {
+                        if (await lvDeduplicator.safeRemoveDocToRecycle(d.id, d.box)) cleaned++;
+                    }
+                    lvNotify.capsule({ source: "查重对账", message: `✓ 已清理 ${cleaned} 篇 0 字空壳副本`, duration: 2500, level: "success", archive: false });
+                    void runScan();
+                }
+            }
+            return;
+        }
+
+        // 双栏对比
         const diffBtn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>(".lv-group-diff-btn");
         if (diffBtn) {
             e.stopPropagation();
@@ -13343,33 +14302,40 @@ export function openConflictResolverDialog(): void {
                             return;
                         }
                         void Promise.all([
-                            lvDeduplicator.getDocPreviewSnippet(keepDoc.id, 160),
-                            lvDeduplicator.getDocPreviewSnippet(candidateDoc.id, 160)
+                            lvDeduplicator.getDocPreviewSnippet(keepDoc.id, 240),
+                            lvDeduplicator.getDocPreviewSnippet(candidateDoc.id, 240)
                         ]).then(([keepSnippet, candSnippet]) => {
                             const wordDiff = candidateDoc.length - keepDoc.length;
                             const diffLabel = wordDiff === 0 ? "字数完全相同" : (wordDiff > 0 ? `副本多 ${wordDiff} 字` : `真身多 ${-wordDiff} 字`);
                             diffDrawer.innerHTML = `
-                                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-weight:600;color:var(--lv-lp-text);">
-                                    <span>⚖️ 《${escapeHtml(targetGroup.title)}》 差异对账</span>
-                                    <span style="font-size:10px;padding:1px 6px;border-radius:4px;background:rgba(15,23,42,0.06);color:var(--lv-lp-text-sub);">${diffLabel}</span>
+                                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-weight:600;color:var(--lv-lp-text);flex-wrap:wrap;gap:6px;">
+                                    <div style="display:flex;align-items:center;gap:6px;">
+                                        <span>⚖️ 《${escapeHtml(targetGroup.title)}》 差异对账</span>
+                                        <span style="font-size:10px;padding:1px 6px;border-radius:4px;background:rgba(15,23,42,0.06);color:var(--lv-lp-text-sub);">${diffLabel}</span>
+                                    </div>
+                                    <button type="button" class="lv-qw-tag-chip lv-merge-pair-btn" data-keep-id="${keepDoc.id}" data-candidate-id="${candidateDoc.id}" data-candidate-box="${candidateDoc.box}" style="padding:3px 10px;font-size:11px;color:#2563eb;background:rgba(37,99,235,0.08);border:1px solid rgba(37,99,235,0.25);font-weight:700;">🔄 增量合并进真身 (安全保留两方内容并归档副本)</button>
                                 </div>
                                 <div class="lv-diff-grid">
-                                    <div style="padding:6px;border-radius:5px;background:rgba(16,185,129,0.05);border:1px solid rgba(16,185,129,0.2);">
-                                        <div style="color:#10b981;font-weight:700;margin-bottom:2px;">🌟 推荐真身</div>
-                                        <div style="font-size:10px;color:var(--lv-lp-text-sub);">${escapeHtml(keepDoc.hpath || "/" + keepDoc.id)}</div>
-                                        <div style="margin:4px 0;font-size:10.5px;">${keepDoc.length} 字 · ${keepDoc.childCount ? `${keepDoc.childCount} 篇子文档 · ` : ""}${formatSyTimestamp(keepDoc.updated)}</div>
-                                        <div style="font-family:monospace;font-size:10px;color:var(--lv-lp-text);background:var(--lv-lp-card-bg);padding:4px 6px;border-radius:4px;border:1px solid var(--lv-lp-border);">${escapeHtml(keepSnippet || "（无段落正文）")}</div>
+                                    <div style="padding:8px 10px;border-radius:6px;background:rgba(16,185,129,0.05);border:1px solid rgba(16,185,129,0.25);">
+                                        <div style="color:#10b981;font-weight:700;margin-bottom:2px;display:flex;align-items:center;justify-content:space-between;">
+                                            <span>🌟 推荐真身</span>
+                                            <span style="font-size:10px;opacity:.7;">${keepDoc.length} 字</span>
+                                        </div>
+                                        <div style="font-size:10px;color:var(--lv-lp-text-sub);margin-bottom:4px;">${escapeHtml(keepDoc.hpath || "/" + keepDoc.id)}</div>
+                                        <div style="font-family:monospace;font-size:10.5px;color:var(--lv-lp-text);background:var(--lv-lp-card-bg);padding:6px 8px;border-radius:4px;border:1px solid var(--lv-lp-border);max-height:100px;overflow-y:auto;">${escapeHtml(keepSnippet || "（无段落正文）")}</div>
                                         <div style="margin-top:6px;display:flex;gap:4px;">
                                             <button type="button" class="lv-qw-tag-chip lv-doc-jump-btn" data-doc-id="${keepDoc.id}" style="padding:1px 6px;font-size:10px;">打开真身</button>
                                             <button type="button" class="lv-qw-tag-chip lv-doc-more-btn" data-doc-id="${keepDoc.id}" data-doc-box="${keepDoc.box}" style="padding:1px 6px;font-size:10px;" title="原生菜单">⋯</button>
                                         </div>
                                     </div>
-                                    <div style="padding:6px;border-radius:5px;background:rgba(15,23,42,0.03);border:1px solid var(--lv-lp-border);">
-                                        <div style="color:var(--lv-lp-text-sub,#94a3b8);font-weight:700;margin-bottom:2px;">📑 候选副本</div>
-                                        <div style="font-size:10px;color:var(--lv-lp-text-sub);">${escapeHtml(candidateDoc.hpath || "/" + candidateDoc.id)}</div>
-                                        <div style="margin:4px 0;font-size:10.5px;">${candidateDoc.length} 字 · ${candidateDoc.childCount ? `${candidateDoc.childCount} 篇子文档 · ` : ""}${formatSyTimestamp(candidateDoc.updated)}</div>
-                                        <div style="font-family:monospace;font-size:10px;color:var(--lv-lp-text);background:var(--lv-lp-card-bg);padding:4px 6px;border-radius:4px;border:1px solid var(--lv-lp-border);">${escapeHtml(candSnippet || "（无段落正文）")}</div>
-                                        <div style="margin-top:6px;display:flex;gap:4px;">
+                                    <div style="padding:8px 10px;border-radius:6px;background:rgba(15,23,42,0.03);border:1px solid var(--lv-lp-border);">
+                                        <div style="color:var(--lv-lp-text-sub,#94a3b8);font-weight:700;margin-bottom:2px;display:flex;align-items:center;justify-content:space-between;">
+                                            <span>📑 候选副本</span>
+                                            <span style="font-size:10px;opacity:.7;">${candidateDoc.length} 字</span>
+                                        </div>
+                                        <div style="font-size:10px;color:var(--lv-lp-text-sub);margin-bottom:4px;">${escapeHtml(candidateDoc.hpath || "/" + candidateDoc.id)}</div>
+                                        <div style="font-family:monospace;font-size:10.5px;color:var(--lv-lp-text);background:var(--lv-lp-card-bg);padding:6px 8px;border-radius:4px;border:1px solid var(--lv-lp-border);max-height:100px;overflow-y:auto;">${escapeHtml(candSnippet || "（无段落正文）")}</div>
+                                        <div style="margin-top:6px;display:flex;gap:4px;flex-wrap:wrap;">
                                             <button type="button" class="lv-qw-tag-chip lv-set-keep-btn" data-group-title="${escapeHtml(targetGroup.title)}" data-doc-id="${candidateDoc.id}" style="padding:1px 6px;font-size:10px;color:var(--lv-lp-accent);">设为真身</button>
                                             <button type="button" class="lv-qw-tag-chip lv-doc-jump-btn" data-doc-id="${candidateDoc.id}" style="padding:1px 6px;font-size:10px;">打开副本</button>
                                             <button type="button" class="lv-qw-tag-chip lv-doc-more-btn" data-doc-id="${candidateDoc.id}" data-doc-box="${candidateDoc.box}" style="padding:1px 6px;font-size:10px;" title="原生菜单">⋯</button>
@@ -13387,6 +14353,31 @@ export function openConflictResolverDialog(): void {
             return;
         }
 
+        // 双栏内一键增量合并
+        const mergePairBtn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>(".lv-merge-pair-btn");
+        if (mergePairBtn) {
+            e.stopPropagation();
+            hapticFeedback(8);
+            const keepId = mergePairBtn.getAttribute("data-keep-id");
+            const candId = mergePairBtn.getAttribute("data-candidate-id");
+            const candBox = mergePairBtn.getAttribute("data-candidate-box");
+            if (keepId && candId) {
+                mergePairBtn.disabled = true;
+                mergePairBtn.textContent = "合并中…";
+                const mRes = await lvDeduplicator.mergeDocBlocks(keepId, candId, { recycleSource: true, sourceBox: candBox || undefined });
+                lvNotify.capsule({
+                    source: "对账合并",
+                    message: mRes.msg,
+                    duration: 3500,
+                    level: mRes.ok ? "success" : "error",
+                    archive: false,
+                });
+                void runScan();
+            }
+            return;
+        }
+
+        // AI 研判
         const aiJudgeBtn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>(".lv-group-ai-judge-btn");
         if (aiJudgeBtn) {
             e.stopPropagation();
@@ -13402,7 +14393,7 @@ export function openConflictResolverDialog(): void {
                         aiDrawer.innerHTML = `
                             <div style="text-align:center;padding:16px;color:#7c3aed;display:flex;align-items:center;justify-content:center;gap:6px;">
                                 <span>⏳</span>
-                                <span>正在调动思源 AI 深入研判文档语义与知识库拓扑（AI 仅供参谋，不擅自合并）…</span>
+                                <span>正在调动 AI 深入研判文档语义与拓扑关系…</span>
                             </div>
                         `;
                         const doc1 = targetGroup.docs[0];
@@ -13438,9 +14429,16 @@ export function openConflictResolverDialog(): void {
                             aiDrawer.innerHTML = `
                                 <div style="display:flex;flex-direction:column;gap:8px;">
                                     <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(124,58,237,0.15);padding-bottom:6px;">
-                                        <div style="display:flex;align-items:center;gap:6px;">
+                                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                                             <span style="font-weight:700;color:#7c3aed;">🤖 AI 对账智能参谋研判</span>
-                                            <span style="font-size:10px;padding:1px 6px;border-radius:4px;background:rgba(124,58,237,0.1);color:#7c3aed;font-weight:600;">通道: ${report.channel === "siyuan-ai" ? "思源内置大模型" : "本地启发式引擎"}</span>
+                                            <span style="font-size:10px;padding:1px 6px;border-radius:4px;background:rgba(124,58,237,0.1);color:#7c3aed;font-weight:600;">${
+                                                report.channel === "siyuan" || report.channel === "siyuan-ai" ? "🟢 思源内核智能体"
+                                                : report.channel === "user_custom" ? "🔵 自定义 Key"
+                                                : report.channel === "ollama" ? "🟣 本地 Ollama"
+                                                : report.channel === "public_free" ? "🌐 免费公用通道 (已脱敏)"
+                                                : "⚡ 启发式离线引擎"
+                                            }${report.latencyMs ? ` · ${report.latencyMs}ms` : ""}</span>
+                                            ${report.fallbackTrace ? `<span style="font-size:9.5px;padding:1px 5px;border-radius:3px;background:rgba(245,158,11,0.15);color:#d97706;" title="降级链路: ${escapeHtml(report.fallbackTrace)}">⚠️ 自动降级</span>` : ""}
                                             <span style="font-size:10px;padding:1px 6px;border-radius:4px;background:rgba(15,23,42,0.06);color:var(--lv-lp-text-sub);">相似度: 约 ${report.similarityPercent}%</span>
                                         </div>
                                         <button type="button" class="lv-qw-tag-chip lv-close-ai-drawer-btn" data-drawer-id="${safeId}" style="padding:1px 6px;font-size:10px;">收起</button>
@@ -13458,10 +14456,19 @@ export function openConflictResolverDialog(): void {
                                         </div>
                                     </div>
                                     <div style="padding:8px 10px;border-radius:6px;background:rgba(124,58,237,0.04);border-left:3px solid #7c3aed;font-size:11px;line-height:1.55;color:var(--lv-lp-text);white-space:pre-wrap;">${escapeHtml(report.rawMarkdown)}</div>
-                                    <div style="display:flex;align-items:center;justify-content:space-between;padding-top:4px;border-top:1px dashed var(--lv-lp-border);">
-                                        <span style="font-size:10px;color:var(--lv-lp-text-sub);">🔒 严禁自动合并：决策权 100% 由您掌控，请按需选择手工操作：</span>
-                                        <div style="display:flex;gap:4px;">
-                                            <button type="button" class="lv-qw-tag-chip lv-close-ai-drawer-btn" data-drawer-id="${safeId}" style="padding:2px 8px;font-size:10.5px;color:#059669;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.3);font-weight:700;">🟢 保留两者 (推荐 · 不做修改)</button>
+                                    <div style="display:flex;align-items:center;justify-content:space-between;padding-top:4px;border-top:1px dashed var(--lv-lp-border);flex-wrap:wrap;gap:6px;">
+                                        <span style="font-size:10px;color:var(--lv-lp-text-sub);">🔒 决策权 100% 由您掌控：支持一键采纳 AI 方案或手动处置：</span>
+                                        <div style="display:flex;gap:4px;flex-wrap:wrap;">
+                                            ${report.suggestedAction === "merge-incremental" ? `
+                                                <button type="button" class="lv-qw-tag-chip lv-merge-pair-btn" data-keep-id="${doc1.id}" data-candidate-id="${doc2.id}" data-candidate-box="${doc2.box}" style="padding:2px 8px;font-size:10.5px;color:#2563eb;background:rgba(37,99,235,0.08);border:1px solid rgba(37,99,235,0.25);font-weight:700;">⚡ 采纳 AI：智能合并增量</button>
+                                            ` : report.suggestedAction === "keep-second" ? `
+                                                <button type="button" class="lv-qw-tag-chip lv-doc-recycle-btn" data-doc-id="${doc1.id}" data-doc-box="${doc1.box}" data-child-count="${doc1.childCount || 0}" data-doc-title="${escapeHtml(targetGroup.title)}" style="padding:2px 8px;font-size:10.5px;color:#ef4444;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.25);font-weight:700;">⚡ 采纳 AI：清理空壳 A</button>
+                                            ` : report.suggestedAction === "keep-first" ? `
+                                                <button type="button" class="lv-qw-tag-chip lv-doc-recycle-btn" data-doc-id="${doc2.id}" data-doc-box="${doc2.box}" data-child-count="${doc2.childCount || 0}" data-doc-title="${escapeHtml(targetGroup.title)}" style="padding:2px 8px;font-size:10.5px;color:#ef4444;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.25);font-weight:700;">⚡ 采纳 AI：清理空壳 B</button>
+                                            ` : report.suggestedRenameTitle ? `
+                                                <button type="button" class="lv-qw-tag-chip lv-adopt-rename-btn" data-doc-id="${doc2.id}" data-doc-box="${doc2.box}" data-new-title="${escapeHtml(report.suggestedRenameTitle)}" style="padding:2px 8px;font-size:10.5px;color:#059669;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.3);font-weight:700;">⚡ 采纳 AI：改名《${escapeHtml(report.suggestedRenameTitle)}》</button>
+                                            ` : ""}
+                                            <button type="button" class="lv-qw-tag-chip lv-toggle-whitelist-group-btn" data-group-title="${escapeHtml(targetGroup.title)}" data-action="add" style="padding:2px 8px;font-size:10.5px;color:#059669;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.3);font-weight:700;">🟢 保留两者(加白名单)</button>
                                             <button type="button" class="lv-qw-tag-chip lv-doc-recycle-btn" data-doc-id="${doc2.id}" data-doc-box="${doc2.box}" data-child-count="${doc2.childCount || 0}" data-doc-title="${escapeHtml(targetGroup.title)}" style="padding:2px 8px;font-size:10.5px;color:#ef4444;background:rgba(239,68,68,0.06);border:1px solid rgba(239,68,68,0.2);">仅保留 A (回收 B)</button>
                                             <button type="button" class="lv-qw-tag-chip lv-doc-recycle-btn" data-doc-id="${doc1.id}" data-doc-box="${doc1.box}" data-child-count="${doc1.childCount || 0}" data-doc-title="${escapeHtml(targetGroup.title)}" style="padding:2px 8px;font-size:10.5px;color:#ef4444;background:rgba(239,68,68,0.06);border:1px solid rgba(239,68,68,0.2);">仅保留 B (回收 A)</button>
                                         </div>
@@ -13472,6 +14479,29 @@ export function openConflictResolverDialog(): void {
                     } else {
                         aiDrawer.style.display = "none";
                     }
+                }
+            }
+            return;
+        }
+
+        // 采纳 AI 改名
+        const adoptRenameBtn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>(".lv-adopt-rename-btn");
+        if (adoptRenameBtn) {
+            e.stopPropagation();
+            hapticFeedback(6);
+            const docId = adoptRenameBtn.getAttribute("data-doc-id");
+            const box = adoptRenameBtn.getAttribute("data-doc-box");
+            const newTitle = adoptRenameBtn.getAttribute("data-new-title");
+            if (docId && newTitle) {
+                adoptRenameBtn.disabled = true;
+                adoptRenameBtn.textContent = "改名中…";
+                const res = await lvDeduplicator.renameDoc(docId, newTitle, box || undefined);
+                if (res.ok) {
+                    lvNotify.capsule({ source: "对账改名", message: `✓ 已成功改名为《${newTitle}》`, duration: 2500, level: "success", archive: false });
+                    void runScan();
+                } else {
+                    adoptRenameBtn.disabled = false;
+                    lvNotify.capsule({ source: "对账改名", message: `改名失败: ${res.error || "未知错误"}`, duration: 2500, level: "error", archive: false });
                 }
             }
             return;
@@ -13550,6 +14580,55 @@ export function openConflictResolverDialog(): void {
             return;
         }
 
+        // 冲突版增量合并
+        const confMergeBtn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>(".lv-conflict-merge-btn");
+        if (confMergeBtn) {
+            e.stopPropagation();
+            hapticFeedback(8);
+            const confId = confMergeBtn.getAttribute("data-conflict-id");
+            const baseId = confMergeBtn.getAttribute("data-base-id");
+            if (confId && baseId) {
+                confMergeBtn.disabled = true;
+                confMergeBtn.textContent = "合并中…";
+                const mRes = await lvDeduplicator.mergeDocBlocks(baseId, confId, { recycleSource: true });
+                lvNotify.capsule({
+                    source: "冲突合并",
+                    message: mRes.msg,
+                    duration: 3500,
+                    level: mRes.ok ? "success" : "error",
+                    archive: false,
+                });
+                void runScan();
+            }
+            return;
+        }
+
+        // 冲突版规范改名
+        const confRenameBtn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>(".lv-conflict-rename-btn");
+        if (confRenameBtn) {
+            e.stopPropagation();
+            hapticFeedback(4);
+            const docId = confRenameBtn.getAttribute("data-doc-id");
+            const box = confRenameBtn.getAttribute("data-doc-box");
+            const defaultTitle = confRenameBtn.getAttribute("data-suggested-title") || "分叉文档";
+            if (docId && typeof window !== "undefined") {
+                const newTitle = await lvPrompt("✏️ 冲突文档规范改名", "请为该冲突文档输入规范名称：", defaultTitle);
+                if (newTitle && newTitle.trim()) {
+                    confRenameBtn.disabled = true;
+                    confRenameBtn.textContent = "改名中…";
+                    const res = await lvDeduplicator.renameDoc(docId, newTitle.trim(), box || undefined);
+                    if (res.ok) {
+                        lvNotify.capsule({ source: "冲突改名", message: `✓ 已规范改名为《${newTitle.trim()}》`, duration: 2500, level: "success", archive: false });
+                        void runScan();
+                    } else {
+                        confRenameBtn.disabled = false;
+                        lvNotify.capsule({ source: "冲突改名", message: `改名失败: ${res.error || "未知错误"}`, duration: 2500, level: "error", archive: false });
+                    }
+                }
+            }
+            return;
+        }
+
         const recycleAllConfBtn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>(".lv-recycle-all-conflicts-btn");
         if (recycleAllConfBtn) {
             e.stopPropagation();
@@ -13575,11 +14654,11 @@ export function openConflictResolverDialog(): void {
             return;
         }
 
-        const emptyFilterBtn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>(".lv-toggle-empty-filter-btn");
-        if (emptyFilterBtn) {
+        const toggleIgnoredFilterBtn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>(".lv-toggle-ignored-filter-btn");
+        if (toggleIgnoredFilterBtn) {
             e.stopPropagation();
-            hapticFeedback(6);
-            filterOnlyEmpty = !filterOnlyEmpty;
+            hapticFeedback(4);
+            showIgnoredInList = !showIgnoredInList;
             renderCurrentTab();
             return;
         }
@@ -13663,6 +14742,55 @@ export function openConflictResolverDialog(): void {
                     });
                     void runScan();
                 });
+            }
+            return;
+        }
+
+        // 批量合并孤立日记
+        const batchMergeOrphansBtn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>(".lv-batch-merge-orphans-btn");
+        if (batchMergeOrphansBtn) {
+            e.stopPropagation();
+            hapticFeedback(8);
+            batchMergeOrphansBtn.disabled = true;
+            batchMergeOrphansBtn.textContent = "批量归并中…";
+            const bRes = await lvDeduplicator.batchMergeOrphanDailyNotes();
+            lvNotify.capsule({
+                source: "日记对账",
+                message: `✓ 批量治理完成：已归并 ${bRes.mergedTotal} 条流水，清理 ${bRes.cleanedTotal} 篇孤立文档`,
+                duration: 3800,
+                level: "success",
+                archive: false,
+            });
+            void runScan();
+            return;
+        }
+
+        // 白名单单个移除
+        const removeWhitelistItemBtn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>(".lv-whitelist-remove-item-btn");
+        if (removeWhitelistItemBtn) {
+            e.stopPropagation();
+            hapticFeedback(6);
+            const title = removeWhitelistItemBtn.getAttribute("data-title");
+            if (title) {
+                removeReconciliationWhitelist(title);
+                lvNotify.capsule({ source: "白名单", message: `✓ 已将《${title}》移出白名单`, duration: 2000, level: "info", archive: false });
+                renderCurrentTab();
+            }
+            return;
+        }
+
+        // 清空白名单
+        const clearWhitelistBtn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>(".lv-clear-whitelist-btn");
+        if (clearWhitelistBtn) {
+            e.stopPropagation();
+            hapticFeedback(8);
+            if (typeof window !== "undefined") {
+                const ok = await lvConfirm("🛡️ 清空白名单确认", "确认清空所有已忽略的白名单标题吗？\n\n清空后全库同名检测将重新提示这些文档。");
+                if (ok) {
+                    saveReconciliationWhitelist(new Set());
+                    lvNotify.capsule({ source: "白名单", message: "✓ 白名单已清空", duration: 2000, level: "info", archive: false });
+                    renderCurrentTab();
+                }
             }
             return;
         }

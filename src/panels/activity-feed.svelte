@@ -344,10 +344,10 @@
                     <span>{progress.total > 0 ? t("activity.progress").replace("${done}", String(progress.done)).replace("${total}", String(progress.total)) : t("activity.readingLedgers")}</span>
                 </div>
             {:else if loadError && !snapshot?.records.length}
-                <div class="lv-card lv-empty" role="alert">
-                    <div class="eic"><UiIcon name="alert" size={22} /></div>
-                    <b>{t("activity.failed")}</b><span>{loadError}</span>
-                    <button type="button" class="b3-button b3-button--outline lv-mt-8" disabled={loading} onclick={() => void refresh(true)}>{loading ? t("activity.loading") : t("activity.retry")}</button>
+                <div class="lvx-error" role="alert">
+                    <div class="lvx-error__icon"><UiIcon name="alert" size={22} /></div>
+                    <b class="lvx-error__title">{t("activity.failed")}</b><span class="lvx-error__desc">{loadError}</span>
+                    <span class="lvx-error__actions"><button type="button" class="b3-button b3-button--outline" disabled={loading} onclick={() => void refresh(true)}>{loading ? t("activity.loading") : t("activity.retry")}</button></span>
                 </div>
             {:else if records.length === 0}
                 {#if snapshot?.errors.length}

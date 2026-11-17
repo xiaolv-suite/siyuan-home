@@ -570,7 +570,7 @@
                 <div id={`lv-panel-${screen}`} class="lv-screen lv-anim" role="tabpanel" tabindex="0" aria-labelledby={`lv-tab-${screen}`}>
                     <ErrorBoundary {t} onretry={() => { /* screen switch resets naturally via {#key} */ }}>
                         {#if screenLoadError}
-                            <div class="lv-card lv-empty" role="alert"><b>{t("error.unknown")}</b><span>{screenLoadError}</span><button type="button" class="b3-button b3-button--outline" onclick={() => void loadScreen(screen)}>{t("error.retry")}</button></div>
+                            <div class="lvx-error" role="alert"><b class="lvx-error__title">{t("error.unknown")}</b><span class="lvx-error__desc">{screenLoadError}</span><span class="lvx-error__actions"><button type="button" class="b3-button b3-button--outline" onclick={() => void loadScreen(screen)}>{t("error.retry")}</button></span></div>
                         {:else if loadedScreen !== screen || !ScreenView}
                             <div class="lv-card lv-screen-loading" role="status" aria-live="polite" aria-busy="true" aria-label={t("activity.loading")}>
                                 <span class="lv-skel lv-skel--w42-h16" aria-hidden="true"></span>

@@ -21,6 +21,17 @@
 
 ---
 
+## 🚀 What's New in v0.5.198 (Cumulative Updates)
+
+- **Zero Typing Latency**: WebSocket listener front-line eliminates editor text `transactions`, eradicating background scans and CPU spikes during continuous writing;
+- **Eliminated SiYuan v3.8.10 Invalid ID Errors**: Completely eradicated custom dummy block IDs (`{: id="h2-pending-memos"}`) in Kramdown, migrating entirely to SiYuan kernel-native 22-character block IDs;
+- **Multi-Device Daily Note Sync Hardening**: Decoupled monolithic daily journal overwrites into LifeLog incremental appends into SiYuan's native today daily note with in-memory concurrency mutex and double conflict file filtering;
+- **Persistent Multi-Day Snooze**: Expiry reminders (certificates, insurance, medicine) integrated into unified notification center; "Do not disturb for 3 days / 1 week" strictly honored across restarts;
+- **Launchpad Anchor Stabilization**: Jitter-free topbar presence with instant Bento Launchpad access even in single-plugin installations;
+- **Settings UX & Low Power**: Form inputs aligned with `$ui-checker` 47-point standards, and background sentinel timers extended to 30s.
+
+---
+
 ## 💡 The Problem It Solves
 
 **Lv Home is a family and life management operating system built right into SiYuan Note. It consolidates scattered certificates, prescription medicine expiration dates, vehicle energy consumption, asset depreciation, recurring subscriptions, and family member profiles into native, local, searchable databases. More importantly, it derives multi-stage expiry alerts automatically from objective facts, preventing critical deadlines from slipping through the cracks.**

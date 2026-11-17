@@ -1,0 +1,583 @@
+/**
+ * 小驴 lv-ui 组件库 · v1 一致性核心 (Lv Design Language 2.0 UI Kit)
+ * DL2 Epoch · Protocol v1.0.0（DL2-PLAN §4.4 v1 18 组件）
+ *
+ * 形态（红线）：
+ * 1. 纯 CSS 类 + 零依赖 TS DOM 工厂，不用 Web Components；
+ * 2. 全部样式 scoped 在 [data-lv-ui] 根，绝不裸定义 --lv-*（与管家/拾遗/考试撞名）；
+ * 3. CSS 单一来源 = 本文件 LV_UI_CSS 字符串；lv-ui.css 是其逐字节导出副本
+ *    （供 Svelte/静态构建仓 import），两者由 suite.mjs check-kit 一致性校验守护；
+ * 4. b3 隔离罩（DL2-PLAN §4.3 白名单 7 项）：仅在 [data-lv-ui] 根作用域内
+ *    反向覆写被引用的 b3 色彩变量，主题独立；protyle 注入面与弹窗 scrim 不挂罩；
+ * 5. 对齐铁律：按钮/分段默认 flex 居中，左对齐必须显式 --row 变体；
+ * 6. 动效域白名单：加载/进度/危险警示动效不受偏好门控；装饰动效挂 data-lv-* 门。
+ *
+ * 根元素接入（样板间模式）：
+ *   el.dataset.lvUi = "1";                      // 挂隔离罩与 token
+ *   watchSiYuanTheme(el);                       // data-lv-theme="light|dark"（lv-theme.ts）
+ *   installLvUiPrefsAutoApply(el);              // data-lv-motion 等偏好属性（lv-ui-prefs.ts）
+ */
+
+/* ========================================================================= */
+/* 1. 设计 Token（一底两色一锚 + b3 隔离罩）                                  */
+/* ========================================================================= */
+
+export const LV_UI_CSS = `
+[data-lv-ui]{
+  /* ---- 画布与文字 ---- */
+  --lvx-canvas:#F4F5FB;
+  --lvx-surface:#FFFFFF;
+  --lvx-text:#26262E;
+  --lvx-text-muted:rgba(38,38,46,.62);
+  --lvx-text-faint:rgba(38,38,46,.42);
+  --lvx-border:rgba(28,27,38,.14);
+  --lvx-border-strong:rgba(28,27,38,.26);
+  /* ---- 主色：柔雾紫 ---- */
+  --lvx-brand:#6A6EE0;
+  --lvx-brand-strong:#585CC9;
+  --lvx-brand-soft:#A5A6F6;
+  --lvx-brand-tint:rgba(106,110,224,.10);
+  --lvx-on-brand:#FFFFFF;
+  /* ---- 能量色：暖橘 ---- */
+  --lvx-energy:#F59E0B;
+  --lvx-energy-strong:#D97706;
+  --lvx-energy-tint:rgba(245,158,11,.12);
+  /* ---- 墨色锚 ---- */
+  --lvx-ink:#1C1B26;
+  --lvx-ink-text:#F4F5FB;
+  --lvx-ink-muted:rgba(244,245,251,.64);
+  /* ---- 语义色 ---- */
+  --lvx-success:#2F9E68;
+  --lvx-success-tint:rgba(47,158,104,.12);
+  --lvx-warn:#D97706;
+  --lvx-warn-tint:rgba(217,119,6,.12);
+  --lvx-danger:#E5484D;
+  --lvx-danger-tint:rgba(229,72,77,.12);
+  /* ---- 形状与动效 ---- */
+  --lvx-r-sm:8px;--lvx-r-md:12px;--lvx-r-lg:16px;--lvx-r-hero:24px;--lvx-r-pill:999px;
+  --lvx-dur-1:.15s;--lvx-dur-2:.3s;--lvx-ease:cubic-bezier(.4,0,.2,1);
+  --lvx-focus-ring:0 0 0 3px rgba(106,110,224,.28);
+  --lvx-font-num:"SF Pro Display",-apple-system,"Segoe UI",system-ui,sans-serif;
+  /* ---- b3 隔离罩（白名单 7 项，色彩类；仅在 [data-lv-ui] 根内生效） ---- */
+  --b3-theme-primary:var(--lvx-brand);
+  --b3-theme-on-primary:var(--lvx-on-brand);
+  --b3-theme-primary-light:var(--lvx-brand-soft);
+  --b3-surface:var(--lvx-surface);
+  --b3-theme-on-surface:var(--lvx-text);
+  --b3-theme-on-surface-light:var(--lvx-text-muted);
+  --b3-border-color:var(--lvx-border);
+  --b3-theme-error:var(--lvx-danger);
+  --b3-theme-warning:var(--lvx-warn);
+  /* ---- 基础排版 ---- */
+  box-sizing:border-box;
+  color:var(--lvx-text);
+  font-size:14px;line-height:1.5;
+}
+[data-lv-ui] *,
+[data-lv-ui] *::before,
+[data-lv-ui] *::after{box-sizing:border-box;}
+[data-lv-ui][data-lv-theme="dark"]{
+  --lvx-canvas:#17181F;
+  --lvx-surface:#1F2029;
+  --lvx-text:#ECECF3;
+  --lvx-text-muted:rgba(236,236,243,.64);
+  --lvx-text-faint:rgba(236,236,243,.42);
+  --lvx-border:rgba(236,236,243,.16);
+  --lvx-border-strong:rgba(236,236,243,.30);
+  --lvx-brand:#9B9EF0;
+  --lvx-brand-strong:#B7B9F6;
+  --lvx-brand-soft:rgba(155,158,240,.30);
+  --lvx-brand-tint:rgba(155,158,240,.16);
+  --lvx-on-brand:#17181F;
+  --lvx-energy:#FBB254;
+  --lvx-energy-strong:#F59E0B;
+  --lvx-ink:#23242E;
+  --lvx-ink-text:#ECECF3;
+  --lvx-ink-muted:rgba(236,236,243,.64);
+  --lvx-focus-ring:0 0 0 3px rgba(155,158,240,.34);
+}
+
+/* ========================================================================= */
+/* 2. Button（默认居中；--row 左对齐行变体）                                  */
+/* ========================================================================= */
+
+[data-lv-ui] .lvx-btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  min-height:36px;padding:0 16px;border-radius:var(--lvx-r-pill);
+  border:1px solid transparent;cursor:pointer;user-select:none;
+  font:inherit;font-size:13px;font-weight:500;white-space:nowrap;
+  background:var(--lvx-surface);color:var(--lvx-text);
+  border-color:var(--lvx-border);
+  transition:background var(--lvx-dur-1) var(--lvx-ease),border-color var(--lvx-dur-1) var(--lvx-ease),color var(--lvx-dur-1) var(--lvx-ease),box-shadow var(--lvx-dur-1) var(--lvx-ease);
+}
+[data-lv-ui] .lvx-btn:hover{border-color:var(--lvx-border-strong);background:var(--lvx-brand-tint);}
+[data-lv-ui] .lvx-btn:focus-visible{outline:none;box-shadow:var(--lvx-focus-ring);}
+[data-lv-ui] .lvx-btn:active{transform:translateY(1px);}
+[data-lv-ui] .lvx-btn:disabled{opacity:.5;cursor:not-allowed;transform:none;}
+/* 左对齐行变体：设置行/列表行按钮，杜绝 b3-button 左对齐混用痛点 */
+[data-lv-ui] .lvx-btn--row{justify-content:flex-start;width:100%;text-align:left;}
+[data-lv-ui] .lvx-btn--primary{background:var(--lvx-brand);border-color:transparent;color:var(--lvx-on-brand);}
+[data-lv-ui] .lvx-btn--primary:hover{background:var(--lvx-brand-strong);border-color:transparent;}
+[data-lv-ui] .lvx-btn--ghost{background:transparent;border-color:transparent;color:var(--lvx-brand);}
+[data-lv-ui] .lvx-btn--ghost:hover{background:var(--lvx-brand-tint);}
+[data-lv-ui] .lvx-btn--danger{background:transparent;border-color:var(--lvx-danger);color:var(--lvx-danger);}
+[data-lv-ui] .lvx-btn--danger:hover{background:var(--lvx-danger-tint);}
+[data-lv-ui] .lvx-btn--sm{min-height:28px;padding:0 12px;font-size:12px;}
+[data-lv-ui] .lvx-btn--lg{min-height:44px;padding:0 22px;font-size:14px;}
+
+/* ========================================================================= */
+/* 3. IconButton                                                              */
+/* ========================================================================= */
+
+[data-lv-ui] .lvx-iconbtn{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:36px;height:36px;padding:0;border-radius:var(--lvx-r-pill);
+  border:1px solid transparent;background:transparent;color:inherit;cursor:pointer;
+  transition:background var(--lvx-dur-1) var(--lvx-ease);
+}
+[data-lv-ui] .lvx-iconbtn:hover{background:var(--lvx-brand-tint);}
+[data-lv-ui] .lvx-iconbtn:focus-visible{outline:none;box-shadow:var(--lvx-focus-ring);}
+[data-lv-ui] .lvx-iconbtn:disabled{opacity:.5;cursor:not-allowed;}
+[data-lv-ui] .lvx-iconbtn svg,[data-lv-ui] .lvx-iconbtn img{width:16px;height:16px;}
+
+/* ========================================================================= */
+/* 4. Chip / Tag / Badge / Avatar                                             */
+/* ========================================================================= */
+
+[data-lv-ui] .lvx-chip{
+  display:inline-flex;align-items:center;justify-content:center;gap:4px;
+  padding:2px 10px;border-radius:var(--lvx-r-pill);
+  font-size:12px;font-weight:500;line-height:1.6;white-space:nowrap;
+  background:var(--lvx-brand-tint);color:var(--lvx-brand);
+}
+[data-lv-ui] .lvx-chip--neutral{background:rgba(127,127,127,.12);color:var(--lvx-text-muted);}
+[data-lv-ui] .lvx-chip--energy{background:var(--lvx-energy-tint);color:var(--lvx-energy-strong);}
+[data-lv-ui] .lvx-chip--success{background:var(--lvx-success-tint);color:var(--lvx-success);}
+[data-lv-ui] .lvx-chip--warn{background:var(--lvx-warn-tint);color:var(--lvx-warn);}
+[data-lv-ui] .lvx-chip--danger{background:var(--lvx-danger-tint);color:var(--lvx-danger);}
+[data-lv-ui] .lvx-tag{
+  display:inline-flex;align-items:center;justify-content:center;
+  padding:1px 8px;border-radius:var(--lvx-r-sm);
+  font-size:11px;font-weight:500;background:rgba(127,127,127,.12);color:var(--lvx-text-muted);
+}
+[data-lv-ui] .lvx-badge{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-width:18px;height:18px;padding:0 5px;border-radius:var(--lvx-r-pill);
+  font-size:11px;font-weight:600;background:var(--lvx-brand);color:var(--lvx-on-brand);
+}
+[data-lv-ui] .lvx-badge--energy{background:var(--lvx-energy);color:#fff;}
+[data-lv-ui] .lvx-avatar{
+  display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;
+  width:40px;height:40px;border-radius:var(--lvx-r-pill);overflow:hidden;
+  background:var(--lvx-brand-tint);color:var(--lvx-brand);
+  font-size:15px;font-weight:600;user-select:none;
+}
+[data-lv-ui] .lvx-avatar img{width:100%;height:100%;object-fit:cover;}
+[data-lv-ui] .lvx-avatar--sm{width:28px;height:28px;font-size:12px;}
+[data-lv-ui] .lvx-avatar--lg{width:56px;height:56px;font-size:20px;}
+
+/* ========================================================================= */
+/* 5. Card / HeroNum（大数字主角）                                            */
+/* ========================================================================= */
+
+[data-lv-ui] .lvx-card{
+  background:var(--lvx-surface);
+  border:1px solid var(--lvx-border);
+  border-radius:var(--lvx-r-lg);
+  padding:16px;
+}
+[data-lv-ui] .lvx-card--flat{border-color:transparent;background:var(--lvx-canvas);}
+/* hero 深卡：每屏至多一块（DL2 §2 层次） */
+[data-lv-ui] .lvx-card--hero{
+  background:var(--lvx-ink);border-color:transparent;border-radius:var(--lvx-r-hero);
+  color:var(--lvx-ink-text);
+}
+[data-lv-ui] .lvx-herton{
+  font-family:var(--lvx-font-num);
+  font-size:44px;line-height:1.1;font-weight:750;
+  font-variant-numeric:tabular-nums;letter-spacing:-.5px;
+}
+[data-lv-ui] .lvx-herton--energy{color:var(--lvx-energy);}
+[data-lv-ui] .lvx-herton--brand{color:var(--lvx-brand);}
+[data-lv-ui] .lvx-card--hero .lvx-herton--brand{color:var(--lvx-brand-soft);}
+[data-lv-ui] .lvx-herton-label{font-size:12px;color:var(--lvx-text-muted);font-weight:500;}
+
+/* ========================================================================= */
+/* 6. Switch / Checkbox / Radio / Segmented                                   */
+/* ========================================================================= */
+
+[data-lv-ui] .lvx-switch{position:relative;display:inline-flex;width:38px;height:22px;flex-shrink:0;}
+[data-lv-ui] .lvx-switch input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;z-index:1;}
+[data-lv-ui] .lvx-switch__track{position:absolute;inset:0;border-radius:var(--lvx-r-pill);background:rgba(127,127,127,.30);transition:background var(--lvx-dur-1) var(--lvx-ease);pointer-events:none;}
+[data-lv-ui] .lvx-switch__knob{position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform var(--lvx-dur-1) var(--lvx-ease);pointer-events:none;}
+[data-lv-ui] .lvx-switch input:checked~.lvx-switch__track{background:var(--lvx-brand);}
+[data-lv-ui] .lvx-switch input:checked~.lvx-switch__knob{transform:translateX(16px);}
+[data-lv-ui] .lvx-switch input:focus-visible~.lvx-switch__track{outline:none;box-shadow:var(--lvx-focus-ring);}
+[data-lv-ui] .lvx-switch input:disabled{cursor:not-allowed;}
+[data-lv-ui] .lvx-switch.is-disabled{opacity:.45;}
+
+[data-lv-ui] .lvx-check,[data-lv-ui] .lvx-radio{position:relative;display:inline-flex;width:18px;height:18px;flex-shrink:0;}
+[data-lv-ui] .lvx-check input,[data-lv-ui] .lvx-radio input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;z-index:1;}
+[data-lv-ui] .lvx-check__box,[data-lv-ui] .lvx-radio__box{position:absolute;inset:0;border:1.5px solid var(--lvx-border-strong);background:var(--lvx-surface);transition:background var(--lvx-dur-1) var(--lvx-ease),border-color var(--lvx-dur-1) var(--lvx-ease);pointer-events:none;}
+[data-lv-ui] .lvx-check__box{border-radius:5px;}
+[data-lv-ui] .lvx-radio__box{border-radius:50%;}
+[data-lv-ui] .lvx-check__box::after{content:"";position:absolute;left:4.5px;top:1.5px;width:5px;height:9px;border:solid var(--lvx-on-brand);border-width:0 2px 2px 0;transform:rotate(45deg) scale(0);transition:transform var(--lvx-dur-1) var(--lvx-ease);}
+[data-lv-ui] .lvx-radio__box::after{content:"";position:absolute;inset:3.5px;border-radius:50%;background:var(--lvx-on-brand);transform:scale(0);transition:transform var(--lvx-dur-1) var(--lvx-ease);}
+[data-lv-ui] .lvx-check input:checked~.lvx-check__box{background:var(--lvx-brand);border-color:var(--lvx-brand);}
+[data-lv-ui] .lvx-check input:checked~.lvx-check__box::after{transform:rotate(45deg) scale(1);}
+[data-lv-ui] .lvx-radio input:checked~.lvx-radio__box{background:var(--lvx-brand);border-color:var(--lvx-brand);}
+[data-lv-ui] .lvx-radio input:checked~.lvx-radio__box::after{transform:scale(1);}
+[data-lv-ui] .lvx-check input:focus-visible~.lvx-check__box,[data-lv-ui] .lvx-radio input:focus-visible~.lvx-radio__box{outline:none;box-shadow:var(--lvx-focus-ring);}
+
+[data-lv-ui] .lvx-seg{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:var(--lvx-r-pill);background:rgba(127,127,127,.12);}
+[data-lv-ui] .lvx-seg__item{
+  display:inline-flex;align-items:center;justify-content:center;gap:4px;
+  min-height:28px;padding:0 14px;border-radius:var(--lvx-r-pill);
+  border:none;background:transparent;color:var(--lvx-text-muted);cursor:pointer;
+  font:inherit;font-size:12px;font-weight:500;white-space:nowrap;
+  transition:background var(--lvx-dur-1) var(--lvx-ease),color var(--lvx-dur-1) var(--lvx-ease);
+}
+[data-lv-ui] .lvx-seg__item[aria-pressed="true"],[data-lv-ui] .lvx-seg__item[aria-checked="true"]{background:var(--lvx-brand);color:var(--lvx-on-brand);}
+[data-lv-ui] .lvx-seg__item:focus-visible{outline:none;box-shadow:var(--lvx-focus-ring);}
+
+/* ========================================================================= */
+/* 7. Input / Textarea / Select / Field                                       */
+/* ========================================================================= */
+
+[data-lv-ui] .lvx-input,[data-lv-ui] .lvx-textarea,[data-lv-ui] .lvx-select{
+  width:100%;padding:0 12px;min-height:36px;
+  border-radius:var(--lvx-r-md);border:1px solid var(--lvx-border);
+  background:var(--lvx-surface);color:var(--lvx-text);font:inherit;font-size:13px;
+  transition:border-color var(--lvx-dur-1) var(--lvx-ease),box-shadow var(--lvx-dur-1) var(--lvx-ease);
+}
+[data-lv-ui] .lvx-textarea{padding:8px 12px;min-height:72px;resize:vertical;line-height:1.5;height:auto;}
+[data-lv-ui] .lvx-input:hover,[data-lv-ui] .lvx-textarea:hover,[data-lv-ui] .lvx-select:hover{border-color:var(--lvx-border-strong);}
+[data-lv-ui] .lvx-input:focus,[data-lv-ui] .lvx-textarea:focus,[data-lv-ui] .lvx-select:focus{outline:none;border-color:var(--lvx-brand);box-shadow:var(--lvx-focus-ring);}
+[data-lv-ui] .lvx-input::placeholder,[data-lv-ui] .lvx-textarea::placeholder{color:var(--lvx-text-faint);}
+[data-lv-ui] .lvx-input:disabled,[data-lv-ui] .lvx-textarea:disabled,[data-lv-ui] .lvx-select:disabled{opacity:.5;cursor:not-allowed;}
+[data-lv-ui] .lvx-input[aria-invalid="true"],[data-lv-ui] .lvx-textarea[aria-invalid="true"]{border-color:var(--lvx-danger);}
+[data-lv-ui] .lvx-select{appearance:none;-webkit-appearance:none;padding-right:30px;
+  background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 10px center;}
+[data-lv-ui] .lvx-field{display:flex;flex-direction:column;gap:6px;}
+[data-lv-ui] .lvx-field__label{font-size:13px;font-weight:500;color:var(--lvx-text);}
+[data-lv-ui] .lvx-field__label small{font-weight:400;color:var(--lvx-text-muted);margin-left:6px;}
+[data-lv-ui] .lvx-field__error{font-size:12px;color:var(--lvx-danger);display:none;}
+[data-lv-ui] .lvx-field.is-error .lvx-field__error{display:block;}
+[data-lv-ui] .lvx-field.is-error .lvx-input,[data-lv-ui] .lvx-field.is-error .lvx-textarea,[data-lv-ui] .lvx-field.is-error .lvx-select{border-color:var(--lvx-danger);}
+
+/* ========================================================================= */
+/* 8. Empty / Progress / DialogShell                                          */
+/* ========================================================================= */
+
+[data-lv-ui] .lvx-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:32px 16px;text-align:center;color:var(--lvx-text-muted);}
+[data-lv-ui] .lvx-empty__icon{font-size:34px;line-height:1;}
+[data-lv-ui] .lvx-empty__title{font-size:14px;font-weight:600;color:var(--lvx-text);}
+[data-lv-ui] .lvx-empty__desc{font-size:12px;max-width:280px;}
+[data-lv-ui] .lvx-empty__action{margin-top:6px;}
+
+[data-lv-ui] .lvx-progress{position:relative;width:100%;height:8px;border-radius:var(--lvx-r-pill);background:rgba(127,127,127,.16);overflow:hidden;}
+[data-lv-ui] .lvx-progress__bar{position:absolute;inset:0 auto 0 0;border-radius:var(--lvx-r-pill);background:var(--lvx-brand);transition:width var(--lvx-dur-2) var(--lvx-ease);}
+[data-lv-ui] .lvx-progress--energy .lvx-progress__bar{background:var(--lvx-energy);}
+/* 进度条属于进度域：reduced-motion 下仅去动画，宽度始终如实呈现（白名单：永不关） */
+@media (prefers-reduced-motion: reduce){
+  [data-lv-ui] .lvx-progress__bar{transition:none;}
+}
+[data-lv-ui] .lvx-dialog{
+  display:flex;flex-direction:column;
+  background:var(--lvx-surface);border-radius:var(--lvx-r-hero);
+  color:var(--lvx-text);max-height:100%;
+}
+[data-lv-ui] .lvx-dialog__head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:16px 20px 8px;font-size:15px;font-weight:600;}
+[data-lv-ui] .lvx-dialog__body{flex:1;overflow:auto;padding:8px 20px;}
+[data-lv-ui] .lvx-dialog__foot{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:12px 20px 16px;}
+[data-lv-ui] .lvx-dialog__foot--row{justify-content:space-between;}
+
+/* ========================================================================= */
+/* 9. 装饰动效偏好门控（data-lv-motion / data-lv-glow 由 lv-ui-prefs 写入）    */
+/* ========================================================================= */
+
+[data-lv-glow="off"] [data-lv-ui] .lvx-btn--primary:active,[data-lv-glow="off"] [data-lv-ui] .lvx-btn:active{transform:none;}
+[data-lv-motion="minimal"] [data-lv-ui] .lvx-btn,[data-lv-motion="off"] [data-lv-ui] .lvx-btn,
+[data-lv-motion="minimal"] [data-lv-ui] .lvx-switch__track,[data-lv-motion="off"] [data-lv-ui] .lvx-switch__track,
+[data-lv-motion="minimal"] [data-lv-ui] .lvx-switch__knob,[data-lv-motion="off"] [data-lv-ui] .lvx-switch__knob{transition:none;}
+@media (prefers-reduced-motion: reduce){
+  [data-lv-ui] .lvx-btn,[data-lv-ui] .lvx-switch__track,[data-lv-ui] .lvx-switch__knob{transition:none;}
+}
+
+/* ========================================================================= */
+/* 10. 移动端（390×844）适配                                                  */
+/* ========================================================================= */
+
+@media (pointer:coarse){
+  [data-lv-ui] .lvx-btn{min-height:44px;}
+  [data-lv-ui] .lvx-btn--sm{min-height:36px;}
+  [data-lv-ui] .lvx-iconbtn{width:44px;height:44px;}
+  [data-lv-ui] .lvx-input,[data-lv-ui] .lvx-select{min-height:44px;}
+  [data-lv-ui] .lvx-seg__item{min-height:36px;}
+}
+@media (max-width: 420px){
+  [data-lv-ui] .lvx-card{padding:14px;border-radius:var(--lvx-r-md);}
+  [data-lv-ui] .lvx-herton{font-size:40px;}
+  [data-lv-ui] .lvx-dialog{border-radius:var(--lvx-r-lg);}
+}
+`;
+
+/** 一次性把 lv-ui 样式注入 document（幂等；与 lv-ui-prefs 同模式） */
+export function ensureLvUiStyles(): void {
+    try {
+        if (typeof document === "undefined") return;
+        if (document.getElementById("lv-ui-styles")) return;
+        const style = document.createElement("style");
+        style.id = "lv-ui-styles";
+        style.textContent = LV_UI_CSS;
+        (document.head || document.documentElement).appendChild(style);
+    } catch {
+        // ignore
+    }
+}
+
+// 模块导入即注入：Svelte 仓与 Webpack 仓统一零接线生效
+if (typeof document !== "undefined") {
+    ensureLvUiStyles();
+}
+
+/* ========================================================================= */
+/* 11. 零依赖 DOM 工厂（服务 Webpack/TS 仓；Svelte 仓直接用 CSS 类）           */
+/* ========================================================================= */
+
+type LvUiChild = Node | string | null | undefined | false;
+
+function lvxH<K extends keyof HTMLElementTagNameMap>(
+    tag: K,
+    props?: Record<string, unknown> | null,
+    ...children: Array<LvUiChild | Array<LvUiChild>>
+): HTMLElementTagNameMap[K] {
+    const el = document.createElement(tag);
+    if (props) {
+        for (const [key, value] of Object.entries(props)) {
+            if (value === undefined || value === null || value === false) continue;
+            if (key === "class") el.className = String(value);
+            else if (key === "text") el.textContent = String(value);
+            else if (key === "html") el.innerHTML = String(value);
+            else if (key === "style" && typeof value === "object") Object.assign(el.style, value as Record<string, string>);
+            else if (key === "dataset" && typeof value === "object") Object.assign(el.dataset, value as Record<string, string>);
+            else if (key.startsWith("on") && typeof value === "function") el.addEventListener(key.slice(2).toLowerCase(), value as EventListener);
+            else if (value === true) el.setAttribute(key.replace(/[A-Z]/g, m => `-${m.toLowerCase()}`), "");
+            else el.setAttribute(key.replace(/[A-Z]/g, m => `-${m.toLowerCase()}`), String(value));
+        }
+    }
+    for (const child of children.flat()) {
+        if (child === null || child === undefined || child === false) continue;
+        el.appendChild(typeof child === "string" ? document.createTextNode(child) : child);
+    }
+    return el;
+}
+
+/** 把任意元素升级为 lv-ui 根（挂 token + b3 隔离罩；主题/偏好属性由 lv-theme/lv-ui-prefs 写入） */
+export function setupLvUiRoot<T extends HTMLElement>(el: T): T {
+    try {
+        el.setAttribute("data-lv-ui", "1");
+    } catch {
+        // ignore
+    }
+    return el;
+}
+
+export interface LvxButtonOptions {
+    label?: string;
+    variant?: "default" | "primary" | "ghost" | "danger";
+    /** 左对齐行变体（设置行/列表行；默认居中对齐） */
+    row?: boolean;
+    sm?: boolean;
+    lg?: boolean;
+    disabled?: boolean;
+    ariaLabel?: string;
+    type?: "button" | "submit";
+    onClick?: (ev: MouseEvent) => void;
+}
+
+export function lvxButton(opts: LvxButtonOptions): HTMLButtonElement {
+    const variant = opts.variant && opts.variant !== "default" ? ` lvx-btn--${opts.variant}` : "";
+    return lvxH("button", {
+        type: opts.type || "button",
+        class: `lvx-btn${variant}${opts.row ? " lvx-btn--row" : ""}${opts.sm ? " lvx-btn--sm" : ""}${opts.lg ? " lvx-btn--lg" : ""}`,
+        text: opts.label,
+        disabled: opts.disabled,
+        ariaLabel: opts.ariaLabel,
+        onclick: opts.onClick,
+    });
+}
+
+export function lvxIconButton(opts: { icon: string; label: string; disabled?: boolean; onClick?: (ev: MouseEvent) => void }): HTMLButtonElement {
+    const btn = lvxH("button", { type: "button", class: "lvx-iconbtn", ariaLabel: opts.label, disabled: opts.disabled, onclick: opts.onClick });
+    btn.innerHTML = opts.icon;
+    return btn;
+}
+
+export type LvxTone = "brand" | "neutral" | "energy" | "success" | "warn" | "danger";
+
+export function lvxChip(opts: { text: string; tone?: LvxTone }): HTMLSpanElement {
+    return lvxH("span", { class: `lvx-chip${opts.tone && opts.tone !== "brand" ? ` lvx-chip--${opts.tone}` : ""}`, text: opts.text });
+}
+
+export function lvxTag(text: string): HTMLSpanElement {
+    return lvxH("span", { class: "lvx-tag", text });
+}
+
+export function lvxBadge(opts: { text: string; tone?: "brand" | "energy" }): HTMLSpanElement {
+    return lvxH("span", { class: `lvx-badge${opts.tone === "energy" ? " lvx-badge--energy" : ""}`, text: opts.text });
+}
+
+export function lvxAvatar(opts: { src?: string; text?: string; size?: "sm" | "md" | "lg" }): HTMLSpanElement {
+    const size = opts.size && opts.size !== "md" ? ` lvx-avatar--${opts.size}` : "";
+    const el = lvxH("span", { class: `lvx-avatar${size}` });
+    if (opts.src) {
+        const img = lvxH("img", { src: opts.src, alt: opts.text || "" });
+        el.appendChild(img);
+    } else {
+        el.textContent = opts.text || "";
+    }
+    return el;
+}
+
+export function lvxCard(opts: { children?: Array<LvUiChild | Array<LvUiChild>>; hero?: boolean; flat?: boolean }): HTMLDivElement {
+    const mods = opts.hero ? " lvx-card--hero" : opts.flat ? " lvx-card--flat" : "";
+    return lvxH("div", { class: `lvx-card${mods}` }, ...opts.children || []);
+}
+
+/** 大数字主角块（40-48px/750 + 小标签灰阶在上层语义）；每屏 hero 深卡至多一块 */
+export function lvxHeroNum(opts: { value: string | number; label?: string; tone?: "brand" | "energy" }): HTMLDivElement {
+    return lvxH("div", { class: "lvx-hero" },
+        opts.label ? lvxH("span", { class: "lvx-herton-label", text: opts.label }) : null,
+        lvxH("div", { class: `lvx-herton${opts.tone ? ` lvx-herton--${opts.tone}` : ""}`, text: String(opts.value) }),
+    );
+}
+
+export function lvxSwitch(opts: { checked?: boolean; disabled?: boolean; ariaLabel: string; onChange?: (checked: boolean) => void }): HTMLLabelElement {
+    const input = lvxH("input", { type: "checkbox", "aria-label": opts.ariaLabel }) as HTMLInputElement;
+    input.checked = !!opts.checked;
+    input.disabled = !!opts.disabled;
+    if (opts.onChange) input.addEventListener("change", () => opts.onChange!(input.checked));
+    const wrap = lvxH("span", { class: `lvx-switch${opts.disabled ? " is-disabled" : ""}` },
+        input,
+        lvxH("span", { class: "lvx-switch__track" }),
+        lvxH("span", { class: "lvx-switch__knob" }),
+    );
+    return lvxH("label", { class: "lvx-field-switch" }, wrap);
+}
+
+export function lvxCheckbox(opts: { checked?: boolean; label?: string; disabled?: boolean; onChange?: (checked: boolean) => void }): HTMLLabelElement {
+    const input = lvxH("input", { type: "checkbox" }) as HTMLInputElement;
+    input.checked = !!opts.checked;
+    input.disabled = !!opts.disabled;
+    if (opts.onChange) input.addEventListener("change", () => opts.onChange!(input.checked));
+    return lvxH("label", { class: "lvx-row-check" },
+        lvxH("span", { class: "lvx-check" }, input, lvxH("span", { class: "lvx-check__box" })),
+        opts.label ? lvxH("span", { text: opts.label }) : null,
+    );
+}
+
+export function lvxRadio(opts: { checked?: boolean; name: string; label?: string; onChange?: (checked: boolean) => void }): HTMLLabelElement {
+    const input = lvxH("input", { type: "radio", name: opts.name }) as HTMLInputElement;
+    input.checked = !!opts.checked;
+    if (opts.onChange) input.addEventListener("change", () => opts.onChange!(input.checked));
+    return lvxH("label", { class: "lvx-row-check" },
+        lvxH("span", { class: "lvx-radio" }, input, lvxH("span", { class: "lvx-radio__box" })),
+        opts.label ? lvxH("span", { text: opts.label }) : null,
+    );
+}
+
+export interface LvxSegmentedOption { value: string; label: string }
+
+export function lvxSegmented(opts: { options: LvxSegmentedOption[]; value?: string; ariaLabel?: string; onChange?: (value: string) => void }): HTMLDivElement {
+    const seg = lvxH("div", { class: "lvx-seg", role: "group", ariaLabel: opts.ariaLabel });
+    const buttons: HTMLButtonElement[] = [];
+    for (const opt of opts.options) {
+        const btn = lvxH("button", {
+            type: "button",
+            class: "lvx-seg__item",
+            text: opt.label,
+            "aria-pressed": opts.value === opt.value ? "true" : "false",
+            onclick: () => {
+                for (const b of buttons) b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+                opts.onChange?.(opt.value);
+            },
+        });
+        buttons.push(btn);
+        seg.appendChild(btn);
+    }
+    return seg;
+}
+
+export function lvxInput(opts: { value?: string; placeholder?: string; type?: string; ariaLabel?: string; invalid?: boolean; onInput?: (value: string) => void }): HTMLInputElement {
+    const input = lvxH("input", { type: opts.type || "text", class: "lvx-input", placeholder: opts.placeholder, ariaLabel: opts.ariaLabel }) as HTMLInputElement;
+    if (opts.value !== undefined) input.value = opts.value;
+    if (opts.invalid) input.setAttribute("aria-invalid", "true");
+    if (opts.onInput) input.addEventListener("input", () => opts.onInput!(input.value));
+    return input;
+}
+
+export function lvxTextarea(opts: { value?: string; placeholder?: string; ariaLabel?: string; onInput?: (value: string) => void }): HTMLTextAreaElement {
+    const el = lvxH("textarea", { class: "lvx-textarea", placeholder: opts.placeholder, ariaLabel: opts.ariaLabel }) as HTMLTextAreaElement;
+    if (opts.value !== undefined) el.value = opts.value;
+    if (opts.onInput) el.addEventListener("input", () => opts.onInput!(el.value));
+    return el;
+}
+
+export function lvxSelect(opts: { options: LvxSegmentedOption[]; value?: string; ariaLabel?: string; onChange?: (value: string) => void }): HTMLSelectElement {
+    const select = lvxH("select", { class: "lvx-select", ariaLabel: opts.ariaLabel }) as HTMLSelectElement;
+    for (const opt of opts.options) {
+        const option = lvxH("option", { value: opt.value, text: opt.label }) as HTMLOptionElement;
+        select.appendChild(option);
+    }
+    if (opts.value !== undefined) select.value = opts.value;
+    if (opts.onChange) select.addEventListener("change", () => opts.onChange!(select.value));
+    return select;
+}
+
+/** 表单容器 Field：label + 控件 + 校验错误行（error 非空时进入 is-error 态） */
+export function lvxField(opts: { label: string; hint?: string; control: HTMLElement; error?: string }): HTMLDivElement {
+    const field = lvxH("div", { class: `lvx-field${opts.error ? " is-error" : ""}` },
+        lvxH("label", { class: "lvx-field__label", text: opts.label },
+            opts.hint ? lvxH("small", { text: opts.hint }) : null),
+        opts.control,
+        lvxH("span", { class: "lvx-field__error", text: opts.error || "" }),
+    );
+    return field;
+}
+
+export function lvxEmpty(opts: { icon?: string; mascot?: string; title: string; desc?: string; action?: HTMLElement }): HTMLDivElement {
+    return lvxH("div", { class: "lvx-empty" },
+        opts.mascot ? lvxH("span", { html: opts.mascot, class: "lvx-empty__mascot" }) : null,
+        !opts.mascot && opts.icon ? lvxH("span", { class: "lvx-empty__icon", text: opts.icon }) : null,
+        lvxH("span", { class: "lvx-empty__title", text: opts.title }),
+        opts.desc ? lvxH("span", { class: "lvx-empty__desc", text: opts.desc }) : null,
+        opts.action ? lvxH("span", { class: "lvx-empty__action" }, opts.action) : null,
+    );
+}
+
+/** 进度条（进度域动效：reduced-motion 只停过渡动画，宽度如实呈现，永不因偏好关闭） */
+export function lvxProgress(opts: { value: number; tone?: "brand" | "energy"; ariaLabel?: string }): HTMLDivElement {
+    const pct = Math.max(0, Math.min(100, Math.round(opts.value * 100)));
+    const bar = lvxH("div", { class: "lvx-progress__bar", style: { width: `${pct}%` } });
+    const el = lvxH("div", {
+        class: `lvx-progress${opts.tone === "energy" ? " lvx-progress--energy" : ""}`,
+        role: "progressbar",
+        ariaLabel: opts.ariaLabel,
+        "aria-valuemin": "0",
+        "aria-valuemax": "100",
+        "aria-valuenow": String(pct),
+    }, bar);
+    return el;
+}
+
+/** Dialog 布局壳：只提供 head/body/foot 结构与 lvx 视觉，不接管思源 Dialog 生命周期 */
+export function lvxDialogShell(opts: { title: string; body: Array<LvUiChild | Array<LvUiChild>>; footer?: HTMLElement[]; footerRow?: boolean; onClose?: () => void }): HTMLDivElement {
+    const closeBtn = lvxIconButton({ icon: "✕", label: "关闭", onClick: () => opts.onClose?.() });
+    return lvxH("div", { class: "lvx-dialog", role: "dialog", ariaLabel: opts.title },
+        lvxH("div", { class: "lvx-dialog__head" }, lvxH("span", { text: opts.title }), closeBtn),
+        lvxH("div", { class: "lvx-dialog__body" }, ...opts.body),
+        opts.footer?.length ? lvxH("div", { class: `lvx-dialog__foot${opts.footerRow ? " lvx-dialog__foot--row" : ""}` }, ...opts.footer) : null,
+    );
+}

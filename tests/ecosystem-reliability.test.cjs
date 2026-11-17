@@ -31,9 +31,12 @@ if (ts && typeof ts.transpileModule === 'function') {
 }
 const candidates = basename => [
     path.join(__dirname, basename),
+    path.join(__dirname, 'ui/', basename),
     path.join(repo, 'src/libs/', basename),
+    path.join(repo, 'src/libs/ui/', basename),
     path.join(repo, 'src/', basename),
     path.join(repo, 'src/render/', basename),
+    path.join(repo, 'src/render/ui/', basename),
     path.join(repo, 'src/api/', basename)
 ];
 const find = basename => {
@@ -1015,6 +1018,11 @@ test('ECO-020: Launchpad v2.6 in-place rerender, search UX, dark QuickModal toke
         assert.match(src, /judgeConflictPair/, 'Conflict doc AI advisor must be wired');
         assert.match(src, /lv-merge-pair-btn/, 'Side-by-side diff merge button must be wired');
         assert.match(src, /lv-conflict-merge-btn/, 'Conflict incremental merge button must be wired');
+        // Round-28 (20261118-03)：查重对账定位改 index 防失配与 getBlockInfo 真实路径删除
+        assert.match(src, /resolveTargetGroup/, 'Target group must be resolved safely by index');
+        assert.match(src, /lv-group-recycle-btn" data-group-index="\$\{gIdx\}"/, 'Group recycle button must carry group index');
+        assert.match(src, /safeRemoveDocToRecycle[\s\S]{0,800}\/api\/block\/getBlockInfo/, 'safeRemoveDocToRecycle must verify existence with getBlockInfo before removal');
+        assert.match(src, /safeRemoveDocToRecycle[\s\S]{0,1200}\/api\/filetree\/removeDocByID/, 'safeRemoveDocToRecycle must provide fallback to removeDocByID');
     } finally { c.close(); }
 });
 
@@ -1628,6 +1636,170 @@ test('ECO-029: UI prefs settings section renders, persists, and disables per mas
         assert.equal(eff.mascot, true);
         const celeWrap = findByClass(section, 'lv-uipref__switch');
         assert.equal(celeWrap.classList.contains('is-disabled'), true);
+    } finally { c.close(); }
+});
+
+test('ECO-030: 对账清理 safeRemoveDocToRecycle 真实路径删除与失效跳过机制', async () => {
+    const calls = [];
+    const mockSiyuan = {
+        fetchSyncPost: async (endpoint, payload) => {
+            calls.push({ endpoint, payload });
+            if (endpoint === '/api/block/getBlockInfo') {
+                if (payload.id === 'doc-missing') {
+                    return { code: -1, msg: 'block not found' };
+                }
+                if (payload.id === 'doc-nested') {
+                    return { code: 0, msg: '', data: { box: 'nb-1', path: '/p1/doc-nested.sy' } };
+                }
+                if (payload.id === 'doc-fallback') {
+                    return { code: 0, msg: '', data: { box: 'nb-2', path: '/doc-fallback.sy' } };
+                }
+            }
+            if (endpoint === '/api/filetree/removeDoc') {
+                if (payload.path === '/p1/doc-nested.sy') {
+                    return { code: 0, msg: '' };
+                }
+                // doc-fallback 模拟 removeDoc 报错
+                return { code: -1, msg: 'block not found' };
+            }
+            if (endpoint === '/api/filetree/removeDocByID') {
+                if (payload.id === 'doc-fallback') {
+                    return { code: 0, msg: '' };
+                }
+            }
+            return { code: 0, msg: '' };
+        },
+    };
+
+    const c = load('lv-notice-kit.ts', { __LV_HOST_API__: mockSiyuan }, { __LV_HOST_API__: mockSiyuan });
+    try {
+        const { lvDeduplicator } = c.api;
+        assert.ok(lvDeduplicator, 'lvDeduplicator must be exposed');
+
+        // ① 不存在的文档：getBlockInfo 报错，直接返回 false，且绝不尝试调用 removeDoc 产生思源原生弹窗
+        const missingRes = await lvDeduplicator.safeRemoveDocToRecycle('doc-missing');
+        assert.equal(missingRes, false, 'missing doc must safely return false');
+        const removeCallsForMissing = calls.filter(c => c.endpoint === '/api/filetree/removeDoc' && c.payload.path?.includes('doc-missing'));
+        assert.equal(removeCallsForMissing.length, 0, 'must not call removeDoc when getBlockInfo fails');
+
+        // ② 嵌套文档：使用 getBlockInfo 返回的真实 path 成功删除
+        const nestedRes = await lvDeduplicator.safeRemoveDocToRecycle('doc-nested', 'old-nb');
+        assert.equal(nestedRes, true, 'nested doc must safely remove');
+        const removeCallsForNested = calls.filter(c => c.endpoint === '/api/filetree/removeDoc');
+        assert.equal(removeCallsForNested[removeCallsForNested.length - 1].payload.path, '/p1/doc-nested.sy');
+        assert.equal(removeCallsForNested[removeCallsForNested.length - 1].payload.notebook, 'nb-1');
+
+        // ③ removeDoc 异常时，透明 fallback 到 removeDocByID 兜底并返回成功
+        const fallbackRes = await lvDeduplicator.safeRemoveDocToRecycle('doc-fallback');
+        assert.equal(fallbackRes, true, 'fallback to removeDocByID must succeed');
+        const byIdCalls = calls.filter(c => c.endpoint === '/api/filetree/removeDocByID');
+        assert.equal(byIdCalls.length, 1);
+        assert.equal(byIdCalls[0].payload.id, 'doc-fallback');
+    } finally {
+        c.close();
+    }
+});
+
+test('ECO-031: lv-ui v1 factory renders kit components with alignment iron rule and a11y contract', () => {
+    const byId = {};
+    const makeEl = tag => {
+        const listeners = {};
+        const classSet = new Set();
+        const el = {
+            tagName: tag, children: [], className: '', textContent: '', innerHTML: '', id: '',
+            type: '', value: '', checked: false, disabled: false, style: {}, dataset: {},
+            classList: {
+                add: c => classSet.add(c),
+                remove: c => classSet.delete(c),
+                contains: c => classSet.has(c),
+                toggle: (c, force) => { if (force === undefined ? !classSet.has(c) : force) classSet.add(c); else classSet.delete(c); },
+            },
+            setAttribute(k, v) { el[`attr:${k}`] = String(v); },
+            getAttribute(k) { return el[`attr:${k}`] !== undefined ? el[`attr:${k}`] : null; },
+            appendChild(child) { el.children.push(child); return child; },
+            querySelectorAll() { return []; },
+            addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
+            removeEventListener(type, fn) { const arr = listeners[type] || []; const i = arr.indexOf(fn); if (i >= 0) arr.splice(i, 1); },
+            dispatch(type, evt) { for (const fn of (listeners[type] || []).slice()) fn(evt || {}); },
+        };
+        return el;
+    };
+    const mockDoc = {
+        getElementById: id => byId[id] || null,
+        createElement: tag => makeEl(tag),
+        createTextNode: text => ({ nodeType: 3, textContent: String(text) }),
+        head: makeEl('head'),
+    };
+    const headAppend = mockDoc.head.appendChild.bind(mockDoc.head);
+    mockDoc.head.appendChild = child => { if (child && child.id) byId[child.id] = child; return headAppend(child); };
+    const findAll = (root, predicate) => {
+        const out = [];
+        const walk = el => {
+            if (predicate(el)) out.push(el);
+            for (const child of el.children || []) walk(child);
+        };
+        walk(root);
+        return out;
+    };
+    const c = load('lv-ui.ts', {}, { document: mockDoc });
+    try {
+        const api = c.api;
+        // 1. 根挂载 + 样式注入
+        const root = api.setupLvUiRoot(mockDoc.createElement('div'));
+        assert.equal(root.getAttribute('data-lv-ui'), '1');
+        assert.ok(mockDoc.getElementById('lv-ui-styles'), 'lv-ui styles injected');
+
+        // 2. Button 对齐铁律：默认居中类 lvx-btn；--row 显式左对齐变体
+        const btn = api.lvxButton({ label: '保存' });
+        assert.equal(btn.className, 'lvx-btn');
+        assert.equal(btn.getAttribute('type'), 'button');
+        const rowBtn = api.lvxButton({ label: '行按钮', row: true, variant: 'primary' });
+        assert.ok(rowBtn.className.includes('lvx-btn--row'), 'row variant forces left-aligned');
+        assert.ok(rowBtn.className.includes('lvx-btn--primary'));
+
+        // 3. Segmented：aria-pressed 翻转 + onChange 回调
+        let segValue = '';
+        const seg = api.lvxSegmented({ options: [{ value: 'a', label: '甲' }, { value: 'b', label: '乙' }], value: 'a', onChange: v => { segValue = v; } });
+        const segBtns = findAll(seg, el => el.className === 'lvx-seg__item');
+        assert.equal(segBtns.length, 2);
+        assert.deepEqual(segBtns.map(b => b.getAttribute('aria-pressed')), ['true', 'false']);
+        segBtns[1].dispatch('click');
+        assert.equal(segValue, 'b');
+        assert.deepEqual(segBtns.map(b => b.getAttribute('aria-pressed')), ['false', 'true']);
+
+        // 4. Switch：checked 透传 + change 回调带布尔
+        let switchState = null;
+        const sw = api.lvxSwitch({ checked: true, ariaLabel: '庆祝', onChange: v => { switchState = v; } });
+        const swInput = findAll(sw, el => el.tagName === 'input')[0];
+        assert.equal(swInput.checked, true);
+        swInput.checked = false;
+        swInput.dispatch('change');
+        assert.equal(switchState, false);
+
+        // 5. Progress：值钳制 + aria 进度语义（进度域不挂装饰门控）
+        const bar = api.lvxProgress({ value: 1.37, ariaLabel: '进度' });
+        assert.equal(bar.getAttribute('aria-valuenow'), '100');
+        const mid = api.lvxProgress({ value: 0.37, ariaLabel: '进度' });
+        assert.equal(mid.getAttribute('aria-valuenow'), '37');
+        assert.equal(mid.children[0].style.width, '37%');
+
+        // 6. Field 校验态 + HeroNum 主角结构
+        const field = api.lvxField({ label: '标题', hint: '必填', control: api.lvxInput({}), error: '标题不能为空' });
+        assert.equal(field.className, 'lvx-field is-error');
+        const hero = api.lvxHeroNum({ value: 21, label: '连续打卡', tone: 'energy' });
+        const heroNum = findAll(hero, el => el.className.split(/\s+/).includes('lvx-herton'))[0];
+        assert.equal(heroNum.textContent, '21');
+        assert.ok(heroNum.className.includes('lvx-herton--energy'));
+
+        // 7. DialogShell：head/body/foot 结构 + 关闭回调
+        let closed = false;
+        const dlg = api.lvxDialogShell({ title: '演示', body: ['内容'], footer: [api.lvxButton({ label: '好' })], onClose: () => { closed = true; } });
+        assert.equal(dlg.className, 'lvx-dialog');
+        const dlgBtns = findAll(dlg, el => el.tagName === 'button');
+        assert.equal(dlgBtns.length, 2, 'close + footer button');
+        const closeBtn = dlgBtns.find(b => b.getAttribute('aria-label') === '关闭');
+        closeBtn.dispatch('click');
+        assert.equal(closed, true);
     } finally { c.close(); }
 });
 

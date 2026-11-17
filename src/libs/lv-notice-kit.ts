@@ -4747,14 +4747,23 @@ export const lvDeduplicator = {
     async safeRemoveDocToRecycle(docId: string, notebookId?: string): Promise<boolean> {
         if (!docId) return false;
         try {
-            let nb = notebookId;
-            if (!nb) {
-                const bRes = await lvKernelPost("/api/block/getBlockInfo", { id: docId });
-                nb = bRes?.data?.box;
+            // 删除前必须通过 getBlockInfo 实时校验 docId 是否存在，并获取最新的 notebook box 与真实 storage path
+            const bRes = await lvKernelPost("/api/block/getBlockInfo", { id: docId });
+            if (bRes?.code !== 0 || !bRes?.data) {
+                // 文档已被删除或 ID 无效，安全跳过，避免触发思源原生 block not found 报错
+                return false;
             }
-            if (!nb) return false;
-            const res = await lvKernelPost("/api/filetree/removeDoc", { notebook: nb, path: `/${docId}.sy` });
-            return res.code === 0;
+            const nb = bRes.data.box || notebookId;
+            const realPath = bRes.data.path || `/${docId}.sy`;
+            if (!nb || !realPath) return false;
+
+            // 优先按真实物理路径移入废纸篓
+            const res = await lvKernelPost("/api/filetree/removeDoc", { notebook: nb, path: realPath });
+            if (res?.code === 0) return true;
+
+            // 若因路径变动或端点差异失败，安全回退到 removeDocByID 兜底
+            const fallbackRes = await lvKernelPost("/api/filetree/removeDocByID", { id: docId, notebook: nb });
+            return fallbackRes?.code === 0;
         } catch { return false; }
     },
 
@@ -13492,6 +13501,7 @@ function lvPrompt(title: string, message: string, defaultValue = ""): Promise<st
 export function openConflictResolverDialog(): void {
     let activeTab: "doc-titles" | "doc-blocks" | "sync-conflict" | "whitelist" = "doc-titles";
     let dupDocGroups: LvDuplicateDocGroup[] = [];
+    let currentFilteredGroups: LvDuplicateDocGroup[] = [];
     let conflictDocs: LvConflictDocItem[] = [];
     let dupLifeLogState: { removedCount: number; duplicateGroups: number; details: string[] } = { removedCount: 0, duplicateGroups: 0, details: [] };
     let dupClips: LvDuplicateClipGroup[] = [];
@@ -13760,6 +13770,8 @@ export function openConflictResolverDialog(): void {
             const forkGroupCount = dupDocGroups.filter((g) => g.isSuspectedFork && !g.isBenign).length;
             const ignoredCount = dupDocGroups.filter((g) => g.isIgnored).length;
 
+            currentFilteredGroups = filteredGroups;
+
             tabView.innerHTML = `
                 <div style="display:flex;gap:6px;margin-bottom:6px;align-items:center;flex-wrap:wrap;">
                     <input type="search" class="lv-dup-search-input" placeholder="🔍 快速过滤同名文档（输入标题或路径关键字）…" value="${escapeHtml(searchKeyword)}" style="flex:1;min-width:200px;box-sizing:border-box;padding:6px 10px;border-radius:6px;border:1px solid var(--lv-lp-border,rgba(15,23,42,0.12));background:var(--lv-lp-card-bg,#fff);font-size:11.5px;color:var(--lv-lp-text,#0f172a);outline:none;">
@@ -13781,8 +13793,8 @@ export function openConflictResolverDialog(): void {
                 </div>
                 ${filteredGroups.length === 0 ? `
                     <div style="text-align:center;padding:28px;color:var(--lv-lp-text-sub,#64748b);">当前筛选视图下无匹配的疑似重复同名文档</div>
-                ` : filteredGroups.map((g) => {
-                    const safeId = escapeHtml(g.title).replace(/[^a-zA-Z0-9_\u4e00-\u9fa5]/g, "_");
+                ` : filteredGroups.map((g, gIdx) => {
+                    const safeId = `g_${gIdx}_` + escapeHtml(g.title).replace(/[^a-zA-Z0-9_\u4e00-\u9fa5]/g, "_").slice(0, 32);
                     const emptyDocsInGroup = g.docs.filter((d) => d.id !== g.recommendedKeepId && d.length === 0 && (d.childCount || 0) === 0);
                     return `
                         <div style="padding:9px 12px;border-radius:9px;background:var(--lv-lp-panel-bg,#f8fafc);border:1px solid var(--lv-lp-border,rgba(15,23,42,0.1));display:flex;flex-direction:column;gap:7px;">
@@ -13797,17 +13809,17 @@ export function openConflictResolverDialog(): void {
                                     ${g.isIgnored ? `<span style="font-size:10px;padding:1px 6px;border-radius:4px;background:rgba(100,116,139,0.12);color:#475569;font-weight:600;">🛡️ 已加白名单</span>` : ""}
                                 </div>
                                 <div style="display:flex;gap:4px;align-items:center;flex-shrink:0;flex-wrap:wrap;">
-                                    <button type="button" class="lv-qw-tag-chip lv-group-diff-btn" data-group-title="${escapeHtml(g.title)}" style="padding:2px 8px;font-size:10.5px;color:var(--lv-lp-accent);background:var(--lv-lp-accent-soft);border:1px solid var(--lv-lp-border);">⚖️ 双栏对比</button>
-                                    <button type="button" class="lv-qw-tag-chip lv-group-ai-judge-btn" data-group-title="${escapeHtml(g.title)}" style="padding:2px 8px;font-size:10.5px;color:#7c3aed;background:rgba(124,58,237,0.08);border:1px solid rgba(124,58,237,0.25);font-weight:700;" title="调动 AI 深入分析语义关系并给出可一键采纳的处置方案">🤖 AI 研判</button>
+                                    <button type="button" class="lv-qw-tag-chip lv-group-diff-btn" data-group-index="${gIdx}" data-drawer-id="${safeId}" data-group-title="${escapeHtml(g.title)}" style="padding:2px 8px;font-size:10.5px;color:var(--lv-lp-accent);background:var(--lv-lp-accent-soft);border:1px solid var(--lv-lp-border);">⚖️ 双栏对比</button>
+                                    <button type="button" class="lv-qw-tag-chip lv-group-ai-judge-btn" data-group-index="${gIdx}" data-drawer-id="${safeId}" data-group-title="${escapeHtml(g.title)}" style="padding:2px 8px;font-size:10.5px;color:#7c3aed;background:rgba(124,58,237,0.08);border:1px solid rgba(124,58,237,0.25);font-weight:700;" title="调动 AI 深入分析语义关系并给出可一键采纳的处置方案">🤖 AI 研判</button>
                                     ${g.isIgnored ? `
-                                        <button type="button" class="lv-qw-tag-chip lv-toggle-whitelist-group-btn" data-group-title="${escapeHtml(g.title)}" data-action="remove" style="padding:2px 8px;font-size:10.5px;color:#64748b;">↩️ 移出白名单</button>
+                                        <button type="button" class="lv-qw-tag-chip lv-toggle-whitelist-group-btn" data-group-index="${gIdx}" data-group-title="${escapeHtml(g.title)}" data-action="remove" style="padding:2px 8px;font-size:10.5px;color:#64748b;">↩️ 移出白名单</button>
                                     ` : `
-                                        <button type="button" class="lv-qw-tag-chip lv-toggle-whitelist-group-btn" data-group-title="${escapeHtml(g.title)}" data-action="add" style="padding:2px 8px;font-size:10.5px;color:#475569;" title="将本组加入白名单，后续体检不再提示同名">🛡️ 保持现状(忽略)</button>
+                                        <button type="button" class="lv-qw-tag-chip lv-toggle-whitelist-group-btn" data-group-index="${gIdx}" data-group-title="${escapeHtml(g.title)}" data-action="add" style="padding:2px 8px;font-size:10.5px;color:#475569;" title="将本组加入白名单，后续体检不再提示同名">🛡️ 保持现状(忽略)</button>
                                     `}
                                     ${emptyDocsInGroup.length > 0 ? `
-                                        <button type="button" class="lv-qw-tag-chip lv-clean-group-empty-btn" data-group-title="${escapeHtml(g.title)}" style="padding:2px 8px;font-size:10.5px;color:#ef4444;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.25);font-weight:700;">⚪ 清理本组空壳</button>
+                                        <button type="button" class="lv-qw-tag-chip lv-clean-group-empty-btn" data-group-index="${gIdx}" data-group-title="${escapeHtml(g.title)}" style="padding:2px 8px;font-size:10.5px;color:#ef4444;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.25);font-weight:700;">⚪ 清理本组空壳</button>
                                     ` : ""}
-                                    ${!g.isBenign ? `<button type="button" class="lv-qw-tag-chip lv-group-recycle-btn" data-group-title="${escapeHtml(g.title)}" style="padding:2px 8px;font-size:10.5px;color:#ef4444;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.2);">🧹 清理本组副本</button>` : ""}
+                                    ${!g.isBenign ? `<button type="button" class="lv-qw-tag-chip lv-group-recycle-btn" data-group-index="${gIdx}" data-group-title="${escapeHtml(g.title)}" style="padding:2px 8px;font-size:10.5px;color:#ef4444;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.2);">🧹 清理本组副本</button>` : ""}
                                 </div>
                             </div>
                             <div class="lv-diff-drawer-${safeId}" style="display:none;padding:10px;border-radius:8px;background:var(--lv-lp-card-bg,#fff);border:1px dashed var(--lv-lp-accent);font-size:11px;"></div>
@@ -13827,7 +13839,7 @@ export function openConflictResolverDialog(): void {
                                                     ${(d.childCount || 0) > 0 ? `<span style="font-size:10px;padding:1px 5px;border-radius:4px;background:rgba(245,158,11,0.12);color:#d97706;font-weight:600;margin-left:4px;" title="此文档下含有 ${d.childCount} 篇子文档，移入回收站将同时级联移动！">📁 含 ${d.childCount} 篇子文档</span>` : ""}
                                                 </div>
                                                 <div style="display:flex;gap:4px;flex-shrink:0;">
-                                                    ${!isKeep && !g.isBenign ? `<button type="button" class="lv-qw-tag-chip lv-set-keep-btn" data-group-title="${escapeHtml(g.title)}" data-doc-id="${d.id}" style="padding:2px 6px;font-size:10px;color:var(--lv-lp-accent);">设为真身</button>` : ""}
+                                                    ${!isKeep && !g.isBenign ? `<button type="button" class="lv-qw-tag-chip lv-set-keep-btn" data-group-index="${gIdx}" data-group-title="${escapeHtml(g.title)}" data-doc-id="${d.id}" style="padding:2px 6px;font-size:10px;color:var(--lv-lp-accent);">设为真身</button>` : ""}
                                                     <button type="button" class="lv-qw-tag-chip lv-rename-doc-btn" data-doc-id="${d.id}" data-doc-box="${d.box}" data-doc-title="${escapeHtml(g.title)}" style="padding:2px 6px;font-size:10px;color:#475569;" title="重命名此文档标题以消除同名混淆">✏️ 改名</button>
                                                     <button type="button" class="lv-qw-tag-chip lv-doc-snippet-btn" data-doc-id="${d.id}" style="padding:2px 7px;font-size:10.5px;">👁 摘要</button>
                                                     <button type="button" class="lv-qw-tag-chip lv-doc-jump-btn" data-doc-id="${d.id}" style="padding:2px 7px;font-size:10.5px;">打开</button>
@@ -14096,6 +14108,22 @@ export function openConflictResolverDialog(): void {
         renderCurrentTab();
     };
 
+    const resolveTargetGroup = (btn: HTMLElement | null): LvDuplicateDocGroup | undefined => {
+        if (!btn) return undefined;
+        const gIdxStr = btn.getAttribute("data-group-index");
+        if (gIdxStr !== null) {
+            const idx = Number(gIdxStr);
+            if (!isNaN(idx) && idx >= 0 && idx < currentFilteredGroups.length) {
+                return currentFilteredGroups[idx];
+            }
+        }
+        const grpTitle = btn.getAttribute("data-group-title");
+        if (grpTitle) {
+            return currentFilteredGroups.find((g) => g.title === grpTitle) || dupDocGroups.find((g) => g.title === grpTitle);
+        }
+        return undefined;
+    };
+
     mask?.addEventListener("click", async (e) => {
         const tabBtn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>(".lv-conflict-tab");
         if (tabBtn) {
@@ -14200,9 +14228,8 @@ export function openConflictResolverDialog(): void {
         if (setKeepBtn) {
             e.stopPropagation();
             hapticFeedback(4);
-            const grpTitle = setKeepBtn.getAttribute("data-group-title");
+            const targetGroup = resolveTargetGroup(setKeepBtn);
             const targetDocId = setKeepBtn.getAttribute("data-doc-id");
-            const targetGroup = dupDocGroups.find((g) => g.title === grpTitle);
             if (targetGroup && targetDocId) {
                 targetGroup.recommendedKeepId = targetDocId;
                 renderCurrentTab();
@@ -14242,7 +14269,8 @@ export function openConflictResolverDialog(): void {
         if (toggleWhitelistBtn) {
             e.stopPropagation();
             hapticFeedback(6);
-            const grpTitle = toggleWhitelistBtn.getAttribute("data-group-title");
+            const targetGroup = resolveTargetGroup(toggleWhitelistBtn);
+            const grpTitle = targetGroup?.title || toggleWhitelistBtn.getAttribute("data-group-title");
             const action = toggleWhitelistBtn.getAttribute("data-action");
             if (grpTitle) {
                 if (action === "add") {
@@ -14252,7 +14280,6 @@ export function openConflictResolverDialog(): void {
                     removeReconciliationWhitelist(grpTitle);
                     lvNotify.capsule({ source: "对账白名单", message: `✓ 已将《${grpTitle}》移出白名单`, duration: 2200, level: "info", archive: false });
                 }
-                const targetGroup = dupDocGroups.find((g) => g.title === grpTitle);
                 if (targetGroup) targetGroup.isIgnored = action === "add";
                 renderCurrentTab();
             }
@@ -14264,17 +14291,29 @@ export function openConflictResolverDialog(): void {
         if (cleanGroupEmptyBtn) {
             e.stopPropagation();
             hapticFeedback(8);
-            const grpTitle = cleanGroupEmptyBtn.getAttribute("data-group-title");
-            const targetGroup = dupDocGroups.find((g) => g.title === grpTitle);
+            const targetGroup = resolveTargetGroup(cleanGroupEmptyBtn);
             if (targetGroup) {
                 const emptyDocs = targetGroup.docs.filter((d) => d.id !== targetGroup.recommendedKeepId && d.length === 0 && (d.childCount || 0) === 0);
                 if (emptyDocs.length > 0) {
+                    cleanGroupEmptyBtn.disabled = true;
                     cleanGroupEmptyBtn.textContent = "清理中…";
                     let cleaned = 0;
+                    let skipped = 0;
                     for (const d of emptyDocs) {
-                        if (await lvDeduplicator.safeRemoveDocToRecycle(d.id, d.box)) cleaned++;
+                        if (await lvDeduplicator.safeRemoveDocToRecycle(d.id, d.box)) {
+                            cleaned++;
+                        } else {
+                            skipped++;
+                        }
                     }
-                    lvNotify.capsule({ source: "查重对账", message: `✓ 已清理 ${cleaned} 篇 0 字空壳副本`, duration: 2500, level: "success", archive: false });
+                    const skipMsg = skipped > 0 ? `（${skipped} 篇已失效跳过）` : "";
+                    lvNotify.capsule({
+                        source: "查重对账",
+                        message: cleaned > 0 ? `✓ 已清理 ${cleaned} 篇 0 字空壳副本${skipMsg}` : "本组空壳已不存在或已清理",
+                        duration: 2500,
+                        level: cleaned > 0 ? "success" : "info",
+                        archive: false
+                    });
                     void runScan();
                 }
             }
@@ -14286,10 +14325,10 @@ export function openConflictResolverDialog(): void {
         if (diffBtn) {
             e.stopPropagation();
             hapticFeedback(6);
-            const grpTitle = diffBtn.getAttribute("data-group-title");
-            const targetGroup = dupDocGroups.find((g) => g.title === grpTitle);
+            const targetGroup = resolveTargetGroup(diffBtn);
             if (targetGroup) {
-                const safeId = escapeHtml(targetGroup.title).replace(/[^a-zA-Z0-9_\u4e00-\u9fa5]/g, "_");
+                const drawerId = diffBtn.getAttribute("data-drawer-id");
+                const safeId = drawerId || escapeHtml(targetGroup.title).replace(/[^a-zA-Z0-9_\u4e00-\u9fa5]/g, "_");
                 const diffDrawer = mask?.querySelector<HTMLElement>(`.lv-diff-drawer-${safeId}`);
                 if (diffDrawer) {
                     if (diffDrawer.style.display === "none") {
@@ -14382,10 +14421,10 @@ export function openConflictResolverDialog(): void {
         if (aiJudgeBtn) {
             e.stopPropagation();
             hapticFeedback(6);
-            const grpTitle = aiJudgeBtn.getAttribute("data-group-title");
-            const targetGroup = dupDocGroups.find((g) => g.title === grpTitle);
+            const targetGroup = resolveTargetGroup(aiJudgeBtn);
             if (targetGroup) {
-                const safeId = escapeHtml(targetGroup.title).replace(/[^a-zA-Z0-9_\u4e00-\u9fa5]/g, "_");
+                const drawerId = aiJudgeBtn.getAttribute("data-drawer-id");
+                const safeId = drawerId || escapeHtml(targetGroup.title).replace(/[^a-zA-Z0-9_\u4e00-\u9fa5]/g, "_");
                 const aiDrawer = mask?.querySelector<HTMLElement>(`.lv-ai-drawer-${safeId}`);
                 if (aiDrawer) {
                     if (aiDrawer.style.display === "none") {
@@ -14521,24 +14560,68 @@ export function openConflictResolverDialog(): void {
         const grpBtn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>(".lv-group-recycle-btn");
         if (grpBtn) {
             e.stopPropagation();
-            const grpTitle = grpBtn.getAttribute("data-group-title");
-            const targetGroup = dupDocGroups.find((g) => g.title === grpTitle);
-            if (targetGroup) {
-                const toRecycle = targetGroup.docs.filter((d) => d.id !== targetGroup.recommendedKeepId);
-                const totalChild = toRecycle.reduce((acc, cur) => acc + (cur.childCount || 0), 0);
-                if (totalChild > 0 && typeof window !== "undefined") {
-                    const ok = await lvConfirm(
-                        "⚠️ 安全拦截告警",
-                        `待清理的副本中含有目录父文档（共含 ${totalChild} 篇子文档）！\n继续清理将一并级联移入废纸篓。\n\n请确认是否继续清理？`
-                    );
-                    if (!ok) return;
+            const targetGroup = resolveTargetGroup(grpBtn);
+            if (!targetGroup) {
+                lvNotify.capsule({ source: "查重对账", message: "未定位到目标文档组，请刷新后重试", duration: 2500, level: "warn", archive: false });
+                return;
+            }
+            const toRecycle = targetGroup.docs.filter((d) => d.id !== targetGroup.recommendedKeepId);
+            if (toRecycle.length === 0) {
+                lvNotify.capsule({ source: "查重对账", message: "本组仅保留推荐真身，暂无可清理副本", duration: 2500, level: "info", archive: false });
+                return;
+            }
+            const totalChild = toRecycle.reduce((acc, cur) => acc + (cur.childCount || 0), 0);
+            if (totalChild > 0 && typeof window !== "undefined") {
+                const ok = await lvConfirm(
+                    "⚠️ 安全拦截告警",
+                    `待清理的副本中含有目录父文档（共含 ${totalChild} 篇子文档）！\n继续清理将一并级联移入废纸篓。\n\n请确认是否继续清理？`
+                );
+                if (!ok) return;
+            }
+            hapticFeedback(8);
+            grpBtn.disabled = true;
+            const originalText = grpBtn.textContent;
+            grpBtn.textContent = "清理中…";
+
+            try {
+                let cleanedCount = 0;
+                let skippedCount = 0;
+                for (const d of toRecycle) {
+                    const ok = await lvDeduplicator.safeRemoveDocToRecycle(d.id, d.box);
+                    if (ok) {
+                        cleanedCount++;
+                    } else {
+                        skippedCount++;
+                    }
                 }
-                hapticFeedback(8);
-                grpBtn.textContent = "清理中…";
-                void Promise.all(toRecycle.map((d) => lvDeduplicator.safeRemoveDocToRecycle(d.id, d.box))).then((res) => {
-                    const cnt = res.filter(Boolean).length;
-                    lvNotify.capsule({ source: "查重对账", message: `✓ 已将《${targetGroup.title}》的 ${cnt} 篇副本移入废纸篓`, duration: 2500, level: "success", archive: false });
-                    void runScan();
+                if (cleanedCount > 0) {
+                    const skipMsg = skippedCount > 0 ? `（${skippedCount} 篇已失效跳过）` : "";
+                    lvNotify.capsule({
+                        source: "查重对账",
+                        message: `✓ 已将《${targetGroup.title}》的 ${cleanedCount} 篇副本移入废纸篓${skipMsg}`,
+                        duration: 3000,
+                        level: "success",
+                        archive: false,
+                    });
+                } else {
+                    lvNotify.capsule({
+                        source: "查重对账",
+                        message: `本组 ${toRecycle.length} 篇副本已不存在或已被其他端清理，无需重复操作`,
+                        duration: 3000,
+                        level: "info",
+                        archive: false,
+                    });
+                }
+                void runScan();
+            } catch {
+                grpBtn.disabled = false;
+                grpBtn.textContent = originalText;
+                lvNotify.capsule({
+                    source: "查重对账",
+                    message: "清理副本过程中发生异常，请重试",
+                    duration: 3000,
+                    level: "error",
+                    archive: false,
                 });
             }
             return;

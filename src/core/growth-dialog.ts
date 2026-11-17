@@ -45,11 +45,11 @@ export function openGrowthChartDialog(options: GrowthChartDialogOptions): void {
     }
 
     const COLORS = [
-        "var(--b3-theme-primary, #60a5fa)",
-        "var(--b3-theme-error, #f87171)",
-        "var(--b3-theme-success, #34d399)",
+        "var(--lv-accent, #60a5fa)",
+        "var(--lv-danger, #f87171)",
+        "var(--lv-ok, #34d399)",
         "var(--b3-theme-info, #a78bfa)",
-        "var(--b3-theme-warning, #fbbf24)"
+        "var(--lv-warn, #fbbf24)"
     ];
     const NS = "http://www.w3.org/2000/svg";
     const el = (tag: string, attrs: Record<string, string | number>, textContent?: string) => {

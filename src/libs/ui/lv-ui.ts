@@ -330,6 +330,89 @@ export const LV_UI_CSS = `
 [data-lv-ui] .lvx-error--warn .lvx-error__icon,[data-lv-ui] .lvx-error--warn .lvx-error__title{color:var(--lvx-warn);}
 
 /* ========================================================================= */
+/* 8·五、v2 第一批：Alert / Divider / Tooltip / Tabs / Pagination / Breadcrumb */
+/* ========================================================================= */
+
+/* ---- Alert/Callout：信息条（四 tone，静态，无装饰动画） ---- */
+[data-lv-ui] .lvx-alert{
+  display:flex;align-items:flex-start;gap:10px;
+  padding:12px 14px;border-radius:var(--lvx-r-md);
+  border:1px solid var(--lvx-brand-tint);background:var(--lvx-brand-tint);
+  font-size:13px;color:var(--lvx-text);
+}
+[data-lv-ui] .lvx-alert__icon{flex-shrink:0;line-height:1.4;}
+[data-lv-ui] .lvx-alert__body{flex:1;min-width:0;}
+[data-lv-ui] .lvx-alert__title{font-weight:600;display:block;}
+[data-lv-ui] .lvx-alert__desc{display:block;font-size:12px;color:var(--lvx-text-muted);margin-top:2px;}
+[data-lv-ui] .lvx-alert--success{border-color:var(--lvx-success-tint);background:var(--lvx-success-tint);}
+[data-lv-ui] .lvx-alert--success .lvx-alert__icon{color:var(--lvx-success);}
+[data-lv-ui] .lvx-alert--warn{border-color:var(--lvx-warn-tint);background:var(--lvx-warn-tint);}
+[data-lv-ui] .lvx-alert--warn .lvx-alert__icon{color:var(--lvx-warn);}
+[data-lv-ui] .lvx-alert--danger{border-color:var(--lvx-danger-tint);background:var(--lvx-danger-tint);}
+[data-lv-ui] .lvx-alert--danger .lvx-alert__icon{color:var(--lvx-danger);}
+
+/* ---- Divider：分割线（水平/垂直 + 嵌字变体） ---- */
+[data-lv-ui] .lvx-divider{border:none;margin:12px 0;height:1px;background:var(--lvx-border);}
+[data-lv-ui] .lvx-divider--vertical{width:1px;height:auto;align-self:stretch;margin:0 12px;}
+[data-lv-ui] .lvx-divider--text{
+  display:flex;align-items:center;gap:12px;height:auto;background:none;
+  font-size:12px;color:var(--lvx-text-faint);white-space:nowrap;
+}
+[data-lv-ui] .lvx-divider--text::before,
+[data-lv-ui] .lvx-divider--text::after{content:"";flex:1;height:1px;background:var(--lvx-border);}
+
+/* ---- Tooltip：CSS-only（data-tip 属性；零 JS；focus-visible 可达） ---- */
+[data-lv-ui] .lvx-tooltip{position:relative;display:inline-flex;}
+[data-lv-ui] .lvx-tooltip::after{
+  content:attr(data-tip);
+  position:absolute;left:50%;bottom:calc(100% + 6px);transform:translateX(-50%);
+  padding:5px 10px;border-radius:var(--lvx-r-sm);
+  background:var(--lvx-ink);color:var(--lvx-ink-text);
+  font-size:11px;line-height:1.4;white-space:nowrap;
+  opacity:0;pointer-events:none;transition:opacity var(--lvx-dur-1) var(--lvx-ease);
+  z-index:10;
+}
+[data-lv-ui] .lvx-tooltip:hover::after,
+[data-lv-ui] .lvx-tooltip:focus-visible::after,
+[data-lv-ui] .lvx-tooltip:focus-within::after{opacity:1;}
+[data-lv-ui] .lvx-tooltip:focus-visible{outline:none;box-shadow:var(--lvx-focus-ring);}
+
+/* ---- Tabs：页签结构（选中态胶囊；面板逻辑由使用方绑定） ---- */
+[data-lv-ui] .lvx-tabs__list{display:inline-flex;gap:2px;padding:3px;border-radius:var(--lvx-r-pill);background:rgba(127,127,127,.10);}
+[data-lv-ui] .lvx-tabs__tab{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  min-height:30px;padding:0 16px;border-radius:var(--lvx-r-pill);
+  border:none;background:transparent;color:var(--lvx-text-muted);cursor:pointer;
+  font:inherit;font-size:13px;font-weight:500;white-space:nowrap;
+  transition:background var(--lvx-dur-1) var(--lvx-ease),color var(--lvx-dur-1) var(--lvx-ease);
+}
+[data-lv-ui] .lvx-tabs__tab[aria-selected="true"]{background:var(--lvx-brand);color:var(--lvx-on-brand);}
+[data-lv-ui] .lvx-tabs__tab:focus-visible{outline:none;box-shadow:var(--lvx-focus-ring);}
+[data-lv-ui] .lvx-tabs__panel{padding:12px 2px;}
+
+/* ---- Pagination：胶囊页码组 ---- */
+[data-lv-ui] .lvx-pagination{display:inline-flex;align-items:center;gap:4px;}
+[data-lv-ui] .lvx-pagination__page{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-width:30px;height:30px;padding:0 6px;border-radius:var(--lvx-r-pill);
+  border:none;background:transparent;color:var(--lvx-text);cursor:pointer;
+  font:inherit;font-size:12px;font-variant-numeric:tabular-nums;
+  transition:background var(--lvx-dur-1) var(--lvx-ease);
+}
+[data-lv-ui] .lvx-pagination__page:hover{background:var(--lvx-brand-tint);}
+[data-lv-ui] .lvx-pagination__page[aria-current="true"]{background:var(--lvx-brand);color:var(--lvx-on-brand);font-weight:600;}
+[data-lv-ui] .lvx-pagination__page:disabled{opacity:.4;cursor:not-allowed;}
+[data-lv-ui] .lvx-pagination__page:focus-visible{outline:none;box-shadow:var(--lvx-focus-ring);}
+[data-lv-ui] .lvx-pagination__ellipsis{padding:0 4px;color:var(--lvx-text-faint);font-size:12px;}
+
+/* ---- Breadcrumb：面包屑（分隔符自动注入；aria-current 尾项） ---- */
+[data-lv-ui] .lvx-breadcrumb{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:12px;color:var(--lvx-text-muted);}
+[data-lv-ui] .lvx-breadcrumb__item{color:var(--lvx-text-muted);text-decoration:none;}
+[data-lv-ui] .lvx-breadcrumb__item:hover{color:var(--lvx-brand);}
+[data-lv-ui] .lvx-breadcrumb__item[aria-current="true"]{color:var(--lvx-text);font-weight:500;}
+[data-lv-ui] .lvx-breadcrumb__item + .lvx-breadcrumb__item::before{content:"/";margin-right:6px;color:var(--lvx-text-faint);}
+
+/* ========================================================================= */
 /* 9. 装饰动效偏好门控（data-lv-motion / data-lv-glow 由 lv-ui-prefs 写入）    */
 /* ========================================================================= */
 
@@ -653,4 +736,94 @@ export function lvxErrorState(opts: { icon?: string; title?: string; desc?: stri
     if (opts.desc) el.appendChild(lvxH("span", { class: "lvx-error__desc", text: opts.desc }));
     if (opts.actions?.length) el.appendChild(lvxH("span", { class: "lvx-error__actions" }, ...opts.actions));
     return el;
+}
+
+/* ---- v2 第一批工厂 ---- */
+
+export type LvxAlertTone = "brand" | "success" | "warn" | "danger";
+
+/** 信息条（Alert/Callout；静态，无装饰动画） */
+export function lvxAlert(opts: { icon?: string; title: string; desc?: string; tone?: LvxAlertTone; ariaLabel?: string }): HTMLDivElement {
+    const tone = opts.tone && opts.tone !== "brand" ? ` lvx-alert--${opts.tone}` : "";
+    const el = lvxH("div", { class: `lvx-alert${tone}`, role: "status", ariaLabel: opts.ariaLabel });
+    el.appendChild(lvxH("span", { class: "lvx-alert__icon", text: opts.icon || (opts.tone === "success" ? "✓" : opts.tone === "warn" ? "⚠" : opts.tone === "danger" ? "✕" : "ℹ") }));
+    const body = lvxH("div", { class: "lvx-alert__body" },
+        lvxH("span", { class: "lvx-alert__title", text: opts.title }),
+        opts.desc ? lvxH("span", { class: "lvx-alert__desc", text: opts.desc }) : null);
+    el.appendChild(body);
+    return el;
+}
+
+/** 分割线；text 传入时渲染嵌字分割线 */
+export function lvxDivider(opts?: { vertical?: boolean; text?: string }): HTMLDivElement {
+    if (opts?.text) return lvxH("div", { class: "lvx-divider lvx-divider--text", role: "separator", text: opts.text });
+    return lvxH("div", { class: `lvx-divider${opts?.vertical ? " lvx-divider--vertical" : ""}`, role: "separator" });
+}
+
+/** Tooltip 包装器：包裹任意触发元素；data-tip 为提示文案（CSS-only，hover/focus 显形） */
+export function lvxTooltip(opts: { tip: string; trigger: HTMLElement }): HTMLSpanElement {
+    return lvxH("span", { class: "lvx-tooltip", "data-tip": opts.tip, tabIndex: 0 }, opts.trigger);
+}
+
+export interface LvxTabOption { id: string; label: string }
+
+/** 页签结构（aria-selected 语义；面板挂载与切换逻辑由使用方绑定 onChange） */
+export function lvxTabs(opts: { options: LvxTabOption[]; value?: string; ariaLabel?: string; onChange?: (id: string) => void }): HTMLDivElement {
+    const list = lvxH("div", { class: "lvx-tabs__list", role: "tablist", ariaLabel: opts.ariaLabel });
+    const buttons: HTMLButtonElement[] = [];
+    for (const opt of opts.options) {
+        const btn = lvxH("button", {
+            type: "button",
+            class: "lvx-tabs__tab",
+            role: "tab",
+            text: opt.label,
+            "aria-selected": opts.value === opt.id ? "true" : "false",
+            onclick: () => {
+                for (const b of buttons) b.setAttribute("aria-selected", b === btn ? "true" : "false");
+                opts.onChange?.(opt.id);
+            },
+        });
+        buttons.push(btn);
+        list.appendChild(btn);
+    }
+    return list;
+}
+
+export interface LvxPaginationPage { label: string; page?: number; current?: boolean; disabled?: boolean; ellipsis?: boolean }
+
+/** 页码组（aria-current 页语义；点击回调带页码，ellipsis 项不回调） */
+export function lvxPagination(opts: { pages: LvxPaginationPage[]; onChange?: (page: number) => void; ariaLabel?: string }): HTMLDivElement {
+    const nav = lvxH("div", { class: "lvx-pagination", role: "navigation", ariaLabel: opts.ariaLabel || "分页" });
+    for (const pg of opts.pages) {
+        if (pg.ellipsis) {
+            nav.appendChild(lvxH("span", { class: "lvx-pagination__ellipsis", text: pg.label || "…" }));
+            continue;
+        }
+        nav.appendChild(lvxH("button", {
+            type: "button",
+            class: "lvx-pagination__page",
+            text: pg.label,
+            disabled: pg.disabled,
+            "aria-current": pg.current ? "true" : undefined,
+            ariaLabel: pg.page !== undefined ? `第 ${pg.page} 页` : undefined,
+            onclick: () => { if (!pg.disabled && pg.page !== undefined) opts.onChange?.(pg.page); },
+        }));
+    }
+    return nav;
+}
+
+export interface LvxBreadcrumbItem { label: string; current?: boolean; onClick?: () => void }
+
+/** 面包屑（尾项 aria-current；分隔符由 CSS ::before 自动注入） */
+export function lvxBreadcrumb(opts: { items: LvxBreadcrumbItem[]; ariaLabel?: string }): HTMLElement {
+    const nav = lvxH("nav", { class: "lvx-breadcrumb", ariaLabel: opts.ariaLabel || "面包屑" });
+    for (const item of opts.items) {
+        nav.appendChild(lvxH(item.onClick ? "button" : "span", {
+            class: "lvx-breadcrumb__item",
+            text: item.label,
+            "aria-current": item.current ? "true" : undefined,
+            onclick: item.onClick,
+        }));
+    }
+    return nav;
 }

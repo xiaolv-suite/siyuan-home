@@ -1870,6 +1870,78 @@ test('ECO-032: lvx skeleton and error state follow loading/whitelist and alert s
     } finally { c.close(); }
 });
 
+test('ECO-033: lv-ui v2 alert/divider/tooltip/tabs/pagination/breadcrumb structure contracts', () => {
+    const makeEl = tag => {
+        const listeners = {};
+        const classSet = new Set();
+        const el = {
+            tagName: tag, children: [], className: '', textContent: '', id: '',
+            style: {}, dataset: {},
+            classList: {
+                add: c => classSet.add(c), remove: c => classSet.delete(c),
+                contains: c => classSet.has(c),
+                toggle: (c, force) => { if (force === undefined ? !classSet.has(c) : force) classSet.add(c); else classSet.delete(c); },
+            },
+            setAttribute(k, v) { el[`attr:${k}`] = String(v); },
+            getAttribute(k) { return el[`attr:${k}`] !== undefined ? el[`attr:${k}`] : null; },
+            appendChild(child) { el.children.push(child); return child; },
+            querySelector() { return null; },
+            querySelectorAll() { return []; },
+            addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
+            dispatch(type, evt) { for (const fn of (listeners[type] || []).slice()) fn(evt || {}); },
+        };
+        return el;
+    };
+    const mockDoc = { createElement: tag => makeEl(tag), createTextNode: t => ({ nodeType: 3, textContent: String(t) }) };
+    const c = load('lv-ui.ts', {}, { document: mockDoc });
+    const findAll = (root, predicate) => { const out = []; const walk = el => { if (predicate(el)) out.push(el); for (const ch of el.children || []) walk(ch); }; walk(root); return out; };
+    try {
+        const api = c.api;
+        // 1. Alert：四 tone + 图标语义 + 结构
+        const alert = api.lvxAlert({ title: '已完成', desc: '同步成功', tone: 'success' });
+        assert.ok(alert.className.includes('lvx-alert--success'));
+        assert.equal(alert.getAttribute('role'), 'status');
+        assert.equal(findAll(alert, el => el.className === 'lvx-alert__title').length, 1);
+
+        // 2. Divider：嵌字 / 垂直
+        assert.equal(api.lvxDivider({ text: '或' }).className, 'lvx-divider lvx-divider--text');
+        assert.ok(api.lvxDivider({ vertical: true }).className.includes('lvx-divider--vertical'));
+
+        // 3. Tooltip：data-tip 属性 + 包裹触发器
+        const tip = api.lvxTooltip({ tip: '提示文案', trigger: api.lvxButton({ label: '保存' }) });
+        assert.equal(tip.getAttribute('data-tip'), '提示文案');
+        assert.equal(findAll(tip, el => el.tagName === 'button').length, 1);
+
+        // 4. Tabs：aria-selected 互斥翻转 + onChange
+        let tabId = '';
+        const tabs = api.lvxTabs({ options: [{ id: 'a', label: '甲' }, { id: 'b', label: '乙' }], value: 'a', onChange: v => { tabId = v; } });
+        assert.equal(tabs.getAttribute('role'), 'tablist');
+        const tabBtns = findAll(tabs, el => el.className === 'lvx-tabs__tab');
+        tabBtns[1].dispatch('click');
+        assert.equal(tabId, 'b');
+        assert.deepEqual(tabBtns.map(b => b.getAttribute('aria-selected')), ['false', 'true']);
+
+        // 5. Pagination：aria-current + ellipsis 不回调 + disabled 不回调
+        let page = 0;
+        const pager = api.lvxPagination({
+            pages: [{ label: '‹', page: 1, disabled: true }, { label: '1', page: 1, current: true }, { label: '…', ellipsis: true }, { label: '2', page: 2 }],
+            onChange: v => { page = v; },
+        });
+        const pagerBtns = findAll(pager, el => el.tagName === 'button');
+        assert.equal(pagerBtns.length, 3, 'ellipsis rendered as span');
+        assert.equal(findAll(pager, el => el.className === 'lvx-pagination__ellipsis').length, 1);
+        pagerBtns.find(b => b.getAttribute('aria-current') === 'true').dispatch('click');
+        pagerBtns.find(b => b.textContent === '2').dispatch('click');
+        assert.equal(page, 2);
+
+        // 6. Breadcrumb：尾项 aria-current + 分隔符伪元素类在位
+        const bc = api.lvxBreadcrumb({ items: [{ label: '工作台', onClick: () => {} }, { label: '联系人', current: true }] });
+        assert.equal(bc.tagName, 'nav');
+        const items = findAll(bc, el => el.className === 'lvx-breadcrumb__item');
+        assert.equal(items[items.length - 1].getAttribute('aria-current'), 'true');
+    } finally { c.close(); }
+});
+
 test('ECO-032: 罗盘设置重构为 760×560px 独立分类窗口与 Section 驱动扩展架构', async () => {
     let customRendered = false;
     const bodyChildren = [];

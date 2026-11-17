@@ -306,6 +306,89 @@
 [data-lv-ui] .lvx-error--warn .lvx-error__icon,[data-lv-ui] .lvx-error--warn .lvx-error__title{color:var(--lvx-warn);}
 
 /* ========================================================================= */
+/* 8·五、v2 第一批：Alert / Divider / Tooltip / Tabs / Pagination / Breadcrumb */
+/* ========================================================================= */
+
+/* ---- Alert/Callout：信息条（四 tone，静态，无装饰动画） ---- */
+[data-lv-ui] .lvx-alert{
+  display:flex;align-items:flex-start;gap:10px;
+  padding:12px 14px;border-radius:var(--lvx-r-md);
+  border:1px solid var(--lvx-brand-tint);background:var(--lvx-brand-tint);
+  font-size:13px;color:var(--lvx-text);
+}
+[data-lv-ui] .lvx-alert__icon{flex-shrink:0;line-height:1.4;}
+[data-lv-ui] .lvx-alert__body{flex:1;min-width:0;}
+[data-lv-ui] .lvx-alert__title{font-weight:600;display:block;}
+[data-lv-ui] .lvx-alert__desc{display:block;font-size:12px;color:var(--lvx-text-muted);margin-top:2px;}
+[data-lv-ui] .lvx-alert--success{border-color:var(--lvx-success-tint);background:var(--lvx-success-tint);}
+[data-lv-ui] .lvx-alert--success .lvx-alert__icon{color:var(--lvx-success);}
+[data-lv-ui] .lvx-alert--warn{border-color:var(--lvx-warn-tint);background:var(--lvx-warn-tint);}
+[data-lv-ui] .lvx-alert--warn .lvx-alert__icon{color:var(--lvx-warn);}
+[data-lv-ui] .lvx-alert--danger{border-color:var(--lvx-danger-tint);background:var(--lvx-danger-tint);}
+[data-lv-ui] .lvx-alert--danger .lvx-alert__icon{color:var(--lvx-danger);}
+
+/* ---- Divider：分割线（水平/垂直 + 嵌字变体） ---- */
+[data-lv-ui] .lvx-divider{border:none;margin:12px 0;height:1px;background:var(--lvx-border);}
+[data-lv-ui] .lvx-divider--vertical{width:1px;height:auto;align-self:stretch;margin:0 12px;}
+[data-lv-ui] .lvx-divider--text{
+  display:flex;align-items:center;gap:12px;height:auto;background:none;
+  font-size:12px;color:var(--lvx-text-faint);white-space:nowrap;
+}
+[data-lv-ui] .lvx-divider--text::before,
+[data-lv-ui] .lvx-divider--text::after{content:"";flex:1;height:1px;background:var(--lvx-border);}
+
+/* ---- Tooltip：CSS-only（data-tip 属性；零 JS；focus-visible 可达） ---- */
+[data-lv-ui] .lvx-tooltip{position:relative;display:inline-flex;}
+[data-lv-ui] .lvx-tooltip::after{
+  content:attr(data-tip);
+  position:absolute;left:50%;bottom:calc(100% + 6px);transform:translateX(-50%);
+  padding:5px 10px;border-radius:var(--lvx-r-sm);
+  background:var(--lvx-ink);color:var(--lvx-ink-text);
+  font-size:11px;line-height:1.4;white-space:nowrap;
+  opacity:0;pointer-events:none;transition:opacity var(--lvx-dur-1) var(--lvx-ease);
+  z-index:10;
+}
+[data-lv-ui] .lvx-tooltip:hover::after,
+[data-lv-ui] .lvx-tooltip:focus-visible::after,
+[data-lv-ui] .lvx-tooltip:focus-within::after{opacity:1;}
+[data-lv-ui] .lvx-tooltip:focus-visible{outline:none;box-shadow:var(--lvx-focus-ring);}
+
+/* ---- Tabs：页签结构（选中态胶囊；面板逻辑由使用方绑定） ---- */
+[data-lv-ui] .lvx-tabs__list{display:inline-flex;gap:2px;padding:3px;border-radius:var(--lvx-r-pill);background:rgba(127,127,127,.10);}
+[data-lv-ui] .lvx-tabs__tab{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  min-height:30px;padding:0 16px;border-radius:var(--lvx-r-pill);
+  border:none;background:transparent;color:var(--lvx-text-muted);cursor:pointer;
+  font:inherit;font-size:13px;font-weight:500;white-space:nowrap;
+  transition:background var(--lvx-dur-1) var(--lvx-ease),color var(--lvx-dur-1) var(--lvx-ease);
+}
+[data-lv-ui] .lvx-tabs__tab[aria-selected="true"]{background:var(--lvx-brand);color:var(--lvx-on-brand);}
+[data-lv-ui] .lvx-tabs__tab:focus-visible{outline:none;box-shadow:var(--lvx-focus-ring);}
+[data-lv-ui] .lvx-tabs__panel{padding:12px 2px;}
+
+/* ---- Pagination：胶囊页码组 ---- */
+[data-lv-ui] .lvx-pagination{display:inline-flex;align-items:center;gap:4px;}
+[data-lv-ui] .lvx-pagination__page{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-width:30px;height:30px;padding:0 6px;border-radius:var(--lvx-r-pill);
+  border:none;background:transparent;color:var(--lvx-text);cursor:pointer;
+  font:inherit;font-size:12px;font-variant-numeric:tabular-nums;
+  transition:background var(--lvx-dur-1) var(--lvx-ease);
+}
+[data-lv-ui] .lvx-pagination__page:hover{background:var(--lvx-brand-tint);}
+[data-lv-ui] .lvx-pagination__page[aria-current="true"]{background:var(--lvx-brand);color:var(--lvx-on-brand);font-weight:600;}
+[data-lv-ui] .lvx-pagination__page:disabled{opacity:.4;cursor:not-allowed;}
+[data-lv-ui] .lvx-pagination__page:focus-visible{outline:none;box-shadow:var(--lvx-focus-ring);}
+[data-lv-ui] .lvx-pagination__ellipsis{padding:0 4px;color:var(--lvx-text-faint);font-size:12px;}
+
+/* ---- Breadcrumb：面包屑（分隔符自动注入；aria-current 尾项） ---- */
+[data-lv-ui] .lvx-breadcrumb{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:12px;color:var(--lvx-text-muted);}
+[data-lv-ui] .lvx-breadcrumb__item{color:var(--lvx-text-muted);text-decoration:none;}
+[data-lv-ui] .lvx-breadcrumb__item:hover{color:var(--lvx-brand);}
+[data-lv-ui] .lvx-breadcrumb__item[aria-current="true"]{color:var(--lvx-text);font-weight:500;}
+[data-lv-ui] .lvx-breadcrumb__item + .lvx-breadcrumb__item::before{content:"/";margin-right:6px;color:var(--lvx-text-faint);}
+
+/* ========================================================================= */
 /* 9. 装饰动效偏好门控（data-lv-motion / data-lv-glow 由 lv-ui-prefs 写入）    */
 /* ========================================================================= */
 

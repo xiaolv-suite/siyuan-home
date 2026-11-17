@@ -28,7 +28,7 @@ import { deliverPriorityReminderCard } from "@/core/hub/priority-reminder-delive
 import { searchMatch } from "@/core/pinyin";
 
 /** 版本显示（诊断/关于）：构建时由 vite define 从 plugin.json 注入（REL-01 版本单源，勿写字面量） */
-const PLUGIN_VERSION = typeof __PLUGIN_VERSION__ !== "undefined" ? __PLUGIN_VERSION__ : "0.5.197";
+const PLUGIN_VERSION = typeof __PLUGIN_VERSION__ !== "undefined" ? __PLUGIN_VERSION__ : "0.5.198";
 
 /**
  * 小驴管家（Lv Home）
@@ -278,6 +278,7 @@ export default class LvHomePlugin extends Plugin {
     async onLayoutReady() {
         try {
             await this.adoptHistoryLedgers();
+            await this.cleanupLegacyJournalDocs();
             await this.refreshHub(undefined, true);
             if (this.settings?.onboarded && this.app) {
                 import("@/core/doc-sync").then(({ syncRowLogsToSiYuanDocs }) => {
@@ -322,6 +323,16 @@ export default class LvHomePlugin extends Plugin {
             } catch { /* soft persist */ }
         }
         return report;
+    }
+
+    /** 自动检测并清理历史【日常流水与备忘】及多端同步产生的冲突文档，备忘全量迁移至思源当日日记 */
+    async cleanupLegacyJournalDocs(): Promise<{ cleanedCount: number }> {
+        try {
+            const { cleanupLegacyJournalDocs } = await import("@/core/doc-sync");
+            return await cleanupLegacyJournalDocs(this);
+        } catch {
+            return { cleanedCount: 0 };
+        }
     }
 
     /** members 先建（relation 目标），其余按需；幂等。启用模块才建库（P4）。
@@ -677,11 +688,7 @@ export default class LvHomePlugin extends Plugin {
     }
 
     private async syncJournalSafely(): Promise<void> {
-        if (!this.app) return;
-        try {
-            const { syncDailyJournalDoc } = await import("@/core/doc-sync");
-            await syncDailyJournalDoc(this);
-        } catch { /* soft */ }
+        // 全面消除独立日常流水与备忘文档，不再覆写任何集中式文档，彻底终结多端同步冲突
     }
 
     activeLedger = "certs";
@@ -812,7 +819,10 @@ export default class LvHomePlugin extends Plugin {
     async addMemo(title: string, due: string, options?: any) {
         await addMemo(this, title, due, options);
         await this.notifyHubChanged();
-        await this.syncJournalSafely();
+        try {
+            const { appendMemoToDailyNote } = await import("@/core/doc-sync");
+            await appendMemoToDailyNote(this, { title, dueDate: due, ...options });
+        } catch { /* soft */ }
     }
     async updateMemo(id: string, patch: { title?: string; dueDate?: string }) {
         await updateMemo(this, id, patch);
@@ -884,10 +894,6 @@ export default class LvHomePlugin extends Plugin {
             }
         }
         this.settings.onboarded = true;
-        try {
-            const { syncDailyJournalDoc } = await import("@/core/doc-sync");
-            await syncDailyJournalDoc(this);
-        } catch { /* soft */ }
         await saveSettings(this, this.settings);
         // C7c 收尾：建库失败浮出（此前只进诊断区，向导完成后用户无感）
         const failed = provisioning.issues.map(({ moduleId }) => this.i18nText(`module.${moduleId}`));
@@ -1014,9 +1020,8 @@ export default class LvHomePlugin extends Plugin {
                 this.openRemindersScreen();
                 break;
             case "批量归档已完成待办项": {
-                const { syncDailyJournalDoc } = await import("@/core/doc-sync");
-                await syncDailyJournalDoc(this);
-                homeNotify("已完成待办项批量归档与流水同步", 2500, "info");
+                // 已办结待办项在勾选完成时已自动写入当日日记，无需再全量覆写任何集中式文档
+                homeNotify("已完成待办项状态核验", 2500, "info");
                 break;
             }
             case "AI生活效期智能体检":
@@ -1049,7 +1054,7 @@ export default class LvHomePlugin extends Plugin {
   <button type="button" class="b3-button" id="lv-audit-copy">${this.i18nText("overview.aiAuditCopyBtn")}</button>
   <button type="button" class="b3-button b3-button--outline" id="lv-audit-journal">${this.i18nText("overview.aiAuditJournalBtn")}</button>
 </div>`,
-                width: "640px",
+                width: typeof window !== "undefined" && window.innerWidth < 640 ? "92vw" : "640px",
             });
 
             bindDialogA11y({ dlg });
@@ -1077,16 +1082,16 @@ export default class LvHomePlugin extends Plugin {
             const journalBtn = dlg.element.querySelector("#lv-audit-journal") as HTMLButtonElement | null;
             if (journalBtn) {
                 journalBtn.onclick = async () => {
-                    const docId = this.settings?.dbRefs?.adhoc?.docId;
-                    if (docId) {
-                        const { upsertDocSection } = await import("@/core/doc-sync");
-                        const { withDocLock } = await import("@/libs/notice");
-                        await withDocLock(docId, async () => {
-                            await upsertDocSection(docId, "life-health-audit", audit.reportText);
-                        });
-                        homeNotify(this.i18nText("overview.aiAuditJournalOk"), 2500, "info");
-                    } else {
-                        homeNotify(this.i18nText("overview.aiAuditJournalNotFound"), 3000, "info");
+                    try {
+                        const { appendMarkdownToDailyNote } = await import("@/libs/lv-notice-kit");
+                        const res = await appendMarkdownToDailyNote(`### 🏥 AI生活效期智能体检\n\n${audit.reportText}\n{: custom-lvhome="1" }`);
+                        if (res.ok) {
+                            homeNotify(this.i18nText("overview.aiAuditJournalOk"), 2500, "info");
+                        } else {
+                            homeNotify("写入今日日记失败", 3000, "info");
+                        }
+                    } catch {
+                        homeNotify("写入今日日记失败", 3000, "info");
                     }
                 };
             }

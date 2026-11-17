@@ -77,7 +77,9 @@ export async function runScan(
     );
 
     const byModule: ScanResult["byModule"] = {};
-    for (const [moduleId, list] of derivedByModule) {
+    const sortedModuleIds = Array.from(derivedByModule.keys()).sort();
+    for (const moduleId of sortedModuleIds) {
+        const list = derivedByModule.get(moduleId) ?? [];
         const at = atByModule.get(moduleId) ?? now;
         // 264 波：行数口径只属于本轮实扫成功的模块；沿用旧快照（失败/增量跳过）时
         // 旧口径随快照整体保留（H04 同策略，不冒充新扫描也不丢旧口径）
@@ -107,7 +109,11 @@ export async function runScan(
     for (const error of carriedErrors) errorsByModule.set(error.moduleId, error);
     for (const error of currentErrors) errorsByModule.set(error.moduleId, error);
     const errors = [...errorsByModule.values()];
-    const derived = [...derivedByModule.values()].flat();
+    // 模块间与模块内稳定排序，杜绝并发异步请求导致的顺序抖动与无谓写盘
+    const derived = sortedModuleIds.flatMap((id) => {
+        const items = derivedByModule.get(id) ?? [];
+        return [...items].sort((a, b) => a.id.localeCompare(b.id));
+    });
     const visible = applyRuntime(derived, rt, today);
     const counts = {
         overdue: visible.filter((r) => r.level === "overdue").length,

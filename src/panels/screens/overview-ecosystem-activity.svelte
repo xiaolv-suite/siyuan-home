@@ -2,7 +2,7 @@
     import { onMount } from "svelte";
     import UiIcon from "@/ui/icon.svelte";
     import type { UiIconName } from "@/ui/icons";
-    import { lvActivity, lvEcosystem, lvLaunchpad, type LvActivityRecord, type LvLaunchpadItem, withDocLock } from "@/libs/notice";
+    import { lvActivity, lvEcosystem, lvLaunchpad, type LvActivityRecord, type LvLaunchpadItem } from "@/libs/notice";
     import { homeNotify, homeInline } from "@/libs/notice";
     import type { HomePluginLike } from "@/types/plugin";
 
@@ -143,16 +143,9 @@
     async function handleAppendToJournal() {
         try {
             const md = lvActivity.formatAsMarkdown();
-            let docId = plugin.settings?.dbRefs?.adhoc?.docId;
-            if (!docId) {
-                const { ensureDailyJournalDoc } = await import("@/core/doc-sync");
-                docId = await ensureDailyJournalDoc(plugin);
-            }
-            if (docId) {
-                const { upsertDocSection } = await import("@/core/doc-sync");
-                await withDocLock(docId, async () => {
-                    await upsertDocSection(docId!, "ecosystem-activity", md);
-                });
+            const { appendMarkdownToDailyNote } = await import("@/libs/lv-notice-kit");
+            const res = await appendMarkdownToDailyNote(md);
+            if (res.ok) {
                 if (appendBtnEl) homeInline(appendBtnEl, t("overview.appendEcosystemDailyNoteOk"));
                 homeNotify(t("overview.appendEcosystemDailyNoteOk"), 2500, "info");
             } else {

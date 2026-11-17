@@ -302,6 +302,8 @@ body.theme--dark {
     flex: none;
     gap: var(--lv-space-1);
     overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x pan-y;
     padding-bottom: 4px;
     scrollbar-width: none;
 
@@ -486,6 +488,8 @@ body.theme--dark {
         flex-direction: row;
         overflow-x: auto;
         overflow-y: hidden;
+        -webkit-overflow-scrolling: touch;
+        touch-action: pan-x pan-y;
         scrollbar-width: none;
         margin-inline: -4px;
         padding: 0 4px 4px;
@@ -764,24 +768,9 @@ body.theme--dark {
     }
 }
 
-// 确保通知消息、临时消息与全局提示框永远在最上层，绝不被模态窗或全屏抽屉遮挡
-#message,
-#tempMessage,
-.b3-snackbar {
-    z-index: 99999 !important;
-}
-
-// 嵌套/子级弹窗与确认框：后插入的弹窗层级永远层叠在前置弹窗之上，彻底消除遮挡
-.b3-dialog ~ .b3-dialog {
-    z-index: 1050 !important;
-}
-.b3-dialog ~ .b3-dialog ~ .b3-dialog {
-    z-index: 1100 !important;
-}
-.b3-dialog:has(#confirmDialogConfirmBtn),
-.b3-dialog--confirm,
-.b3-dialog.lv-top-confirm {
-    z-index: 2000 !important;
+// 管家专属确认框样式（严格作用于管家自身的确认弹窗）
+.b3-dialog.lv-top-confirm,
+.b3-dialog:has(.lv-home-confirm) {
     .b3-dialog__container {
         border-radius: 14px;
         box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.25);
@@ -792,8 +781,9 @@ body.theme--dark {
 }
 
 // 只匹配管家专属内容，保持思源和其他插件的弹窗样式独立，绝不全局污染 .b3-dialog。
-.b3-dialog:has([id^="lv-"]):not(.lv-dialog):not(.lv-dialog .b3-dialog):not(.lv-exam-mobile-dialog):not(:has(.lv-cards-dialog-content, .lv-exam-tab, [class*="lv-exam-"], [class*="lv-cards"])),
+.b3-dialog:has([id^="lv-home-"]),
 .b3-dialog:has(.lv-home),
+.b3-dialog:has(.lv-butler),
 .b3-dialog--lvmobile,
 .lv-home-dialog {
     z-index: 1000 !important;

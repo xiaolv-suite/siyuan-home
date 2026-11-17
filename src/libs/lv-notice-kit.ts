@@ -1181,6 +1181,20 @@ const STYLES = `
 #lv-launchpad-mobile-ball.lv-ball-suppressed { display: none; }
 @keyframes lvSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
+/* ===== 全生态通用苏格拉底式 AI 思考感知卡片 (LvAiProgress) ===== */
+.lv-ai-thinking{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 16px;gap:12px;text-align:center;width:100%;box-sizing:border-box}
+.lv-ai-thinking__title{font-size:13px;font-weight:700;color:var(--b3-theme-on-surface,#0f172a);margin-bottom:2px}
+.lv-ai-thinking__glow{position:relative;width:52px;height:52px;border-radius:999px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--b3-theme-primary,#3b82f6) 12%,transparent);box-shadow:0 0 24px color-mix(in srgb,var(--b3-theme-primary,#3b82f6) 24%,transparent);animation:lvAiPulse 2s ease-in-out infinite}
+.lv-ai-thinking__icon{font-size:24px;line-height:1}
+.lv-ai-thinking__stage{font-size:13px;font-weight:600;color:var(--b3-theme-primary,#2563eb);min-height:20px;transition:color .2s ease;animation:lvAiFade .3s ease both}
+.lv-ai-thinking__timer{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;padding:3px 10px;border-radius:999px;background:color-mix(in srgb,var(--b3-theme-on-surface,#0f172a) 6%,transparent);color:var(--b3-theme-on-surface,#475569);font-variant-numeric:tabular-nums}
+.lv-ai-thinking__progress{width:min(260px,80%);height:4px;border-radius:999px;background:color-mix(in srgb,var(--b3-theme-primary,#3b82f6) 15%,transparent);overflow:hidden;position:relative}
+.lv-ai-thinking__bar{position:absolute;inset:0;width:40%;border-radius:999px;background:var(--b3-theme-primary,#2563eb);animation:lvAiIndeterminate 1.8s ease-in-out infinite}
+.lv-ai-thinking__cancel{margin-top:4px;font-size:11.5px}
+@keyframes lvAiPulse{0%,100%{transform:scale(1);opacity:.85}50%{transform:scale(1.08);opacity:1;box-shadow:0 0 32px color-mix(in srgb,var(--b3-theme-primary,#3b82f6) 38%,transparent)}}
+@keyframes lvAiIndeterminate{0%{left:-40%}100%{left:100%}}
+@keyframes lvAiFade{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
+
 /* ===== 极速工作台弹窗（一键记事 / LifeLog） ===== */
 .lv-qw-mask{
   --lv-lp-panel-bg:#f8fafc;--lv-lp-card-bg:#ffffff;--lv-lp-card-hover-bg:#f1f5f9;--lv-lp-border:rgba(15,23,42,.09);--lv-lp-border-strong:rgba(15,23,42,.15);--lv-lp-text:#0f172a;--lv-lp-text-sub:#64748b;--lv-lp-accent:#2563eb;--lv-lp-accent-soft:rgba(37,99,235,.1);
@@ -1391,11 +1405,13 @@ const STYLES = `
 /* Keep compact visuals while giving phone actions their own usable hit areas. */
 #lv-launchpad-sheet-mask button,
 #lv-launchpad-sheet-mask .lv-sheet-search {
-    min-height: 32px;
+    min-height: 40px;
 }
-#lv-launchpad-sheet-mask .lv-sheet-close { width: 38px; height: 38px; }
-#lv-launchpad-sheet-mask .lv-sheet-search { font-size: 16px; height: 36px; }
-#lv-launchpad-sheet-mask .lv-sheet-action-chip { min-width: 44px; }
+#lv-launchpad-sheet-mask .lv-sheet-close { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
+#lv-launchpad-sheet-mask .lv-sheet-moon { min-width: 40px; min-height: 40px; padding: 0 10px; }
+#lv-launchpad-sheet-mask .lv-sheet-search { font-size: 16px; height: 42px; }
+#lv-launchpad-sheet-mask .lv-sheet-action-chip { min-width: 44px; min-height: 40px; }
+#lv-launchpad-sheet-mask .lv-sheet-search-clear { width: 36px; height: 36px; min-height: 36px !important; }
 #lv-launchpad-sheet-mask .lv-sheet.lv-sheet-dragging { will-change: transform; }
 @media (max-width: 600px) {
     #lv-launchpad-sheet-mask select,
@@ -1404,6 +1420,19 @@ const STYLES = `
 @media (prefers-reduced-motion: reduce) {
     #lv-launchpad-mobile-ball { transition: none; }
 }
+
+.b3-menu__item svg {
+    max-width: 16px !important;
+    max-height: 16px !important;
+    flex-shrink: 0 !important;
+}
+.b3-menu__icon {
+    width: 14px !important;
+    height: 14px !important;
+    max-width: 16px !important;
+    max-height: 16px !important;
+    flex-shrink: 0 !important;
+}
 `;
 
 function ensureStyles(): void {
@@ -1411,14 +1440,14 @@ function ensureStyles(): void {
     const styleId = "lv-notice-styles";
     const existing = typeof document.getElementById === "function" ? document.getElementById(styleId) : null;
     if (existing) {
-        if (existing.getAttribute?.("data-lv-ver") === "2.9") return;
+        if (existing.getAttribute?.("data-lv-ver") === "3.0") return;
         existing.textContent = STYLES;
-        existing.setAttribute?.("data-lv-ver", "2.9");
+        existing.setAttribute?.("data-lv-ver", "3.0");
         return;
     }
     const styleEl = document.createElement("style");
     styleEl.id = styleId;
-    styleEl.setAttribute?.("data-lv-ver", "2.9");
+    styleEl.setAttribute?.("data-lv-ver", "3.0");
     styleEl.textContent = STYLES;
     document.head.appendChild(styleEl);
 }
@@ -2650,7 +2679,8 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
                             bridge.obs = null;
                         }
                     });
-                    bridge.obs.observe(document.body, { childList: true, subtree: true });
+                    // 性能护栏：仅监听 document.body 直接子节点变化（#message 为顶层容器），绝不开启 subtree: true
+                    bridge.obs.observe(document.body, { childList: true, subtree: false });
                 }
             } catch { /* ignore */ }
         }
@@ -3948,6 +3978,61 @@ const DIAG_ERROR_STACK_MAX = 600;
 export const LV_FEEDBACK_QQ_GROUP = "871707735";
 export const LV_FEEDBACK_EMAIL = "68298100@qq.com";
 
+/**
+ * 唤起腾讯 QQ 客户端申请加入小驴全家桶官方交流反馈群（871707735）并自动复制群号到剪贴板。
+ * 兼容 Desktop Electron 原生协议（shell.openExternal）、网页端跳转及无 QQ 环境自动复制兜底。
+ */
+export function openJoinQqGroup(): void {
+    const groupNum = LV_FEEDBACK_QQ_GROUP; // "871707735"
+    // 1. 自动写入系统剪贴板（保底：即使用户未装 QQ 客户端或协议唤起被拦截，群号已在剪贴板中）
+    try {
+        const nav = (typeof navigator !== "undefined" ? navigator : null) || (typeof window !== "undefined" ? (window as any).navigator : null);
+        if (nav && nav.clipboard && typeof nav.clipboard.writeText === "function") {
+            nav.clipboard.writeText(groupNum).catch(() => {});
+        }
+    } catch { /* 旁路 */ }
+
+    // 2. 腾讯 QQ 官方客户端深层加群协议 URL
+    // 经腾讯官方协议规范编码的标准载荷 {"groupUin":871707735}
+    const qqProtocolUrl = `tencent://groupwpa/?subcmd=all&param=7B2267726F757055696E223A3837313730373733352C2274696D655374616D70223A313533353435333830307D`;
+    const qqWebUrl = `https://qm.qq.com/cgi-bin/qm/qr?k=1&jump_from=webapi&authKey=1&group_code=${groupNum}`;
+
+    let launched = false;
+    try {
+        let electron = safeRequire<any>("electron");
+        if (!electron && typeof window !== "undefined" && (window as any).require) {
+            try { electron = (window as any).require("electron"); } catch { /* ignore */ }
+        }
+        const shell = electron?.shell || ((window as any)?.require ? (window as any).require("electron")?.shell : null);
+        if (shell && typeof shell.openExternal === "function") {
+            shell.openExternal(qqProtocolUrl).catch(() => {
+                shell.openExternal(qqWebUrl).catch(() => {});
+            });
+            launched = true;
+        }
+    } catch { /* ignore */ }
+
+    if (!launched && typeof window !== "undefined") {
+        try {
+            const ifr = document.createElement("iframe");
+            ifr.style.display = "none";
+            ifr.src = qqProtocolUrl;
+            document.body.appendChild(ifr);
+            setTimeout(() => { try { ifr.remove(); } catch { /* ignore */ } }, 2000);
+        } catch {
+            try { window.open(qqProtocolUrl, "_blank"); } catch { /* ignore */ }
+        }
+    }
+
+    lvNotify.capsule({
+        source: "小驴罗盘",
+        message: `✓ 已复制 QQ 群号 ${groupNum}，正在呼起 QQ 客户端申请加群…`,
+        duration: 3500,
+        level: "success",
+        archive: false,
+    });
+}
+
 function loadDiagRing(): LvDiagErrorEntry[] {
     if (typeof localStorage === "undefined") return [];
     try {
@@ -4208,6 +4293,27 @@ export interface LvDuplicateDocGroup {
     count: number;
     docs: LvDuplicateDocEntry[];
     recommendedKeepId: string;
+    /** 是否为合法的时间周期归档（如“11月”、“2025”）或通用结构章节名（非重复副本，建议保留两者） */
+    isBenign?: boolean;
+    /** 同名文档间正文内容是否完全不同（表明属于不同主题，不应合并或误删） */
+    isContentDivergent?: boolean;
+    divergenceReason?: string;
+}
+
+export interface LvOrphanDailyNoteEntry {
+    id: string;
+    box: string;
+    boxName: string;
+    hpath: string;
+    date: string; // YYYY-MM-DD
+    length: number;
+    updated: string;
+    mainDocId?: string;
+    mainDocBox?: string;
+    mainDocLength?: number;
+    snippet: string;
+    isEmpty: boolean;
+    pendingBlocksCount?: number;
 }
 
 export interface LvDocDuplicateBlockGroup {
@@ -4254,6 +4360,19 @@ export function formatBlockType(type?: string): string {
     }
 }
 
+export function isBenignHomonymTitle(title: string): boolean {
+    const trimmed = title.trim();
+    if (!trimmed) return true;
+    // 纯数字或月份（如 11, 10, 08, 11月, 2024, 2025, 2026, Q1-Q4）
+    if (/^(1[0-2]|0?[1-9])(月)?$/i.test(trimmed)) return true;
+    if (/^\d{4}(年)?$/i.test(trimmed)) return true;
+    if (/^Q[1-4]$/i.test(trimmed)) return true;
+    if (/^第[一二三四五六七八九十0-9]+[章节部分篇卷讲课]$/i.test(trimmed)) return true;
+    // 常见结构性目录与占位名
+    if (/^(未命名|未命名文档|Untitled|新建文档|新建笔记|首页|目录|概述|导言|学习闪卡|题库|知识点|笔记|临时)$/i.test(trimmed)) return true;
+    return false;
+}
+
 export const lvDeduplicator = {
     /** 扫描全库因同步冲突产生的带 (冲突 或 conflict 字样的分叉文档 */
     async scanConflictDocs(): Promise<LvConflictDocItem[]> {
@@ -4274,7 +4393,7 @@ export const lvDeduplicator = {
         return [];
     },
 
-    /** 扫描全库所有同名重复文档（毫秒级聚类，智能推荐真身与冗余副本，保护含子文档的目录树） */
+    /** 扫描全库所有同名重复文档（智能区分合法同名与重复副本，支持内容指纹深度比对） */
     async scanDuplicateDocTitles(limit = 40): Promise<LvDuplicateDocGroup[]> {
         try {
             const sql = `
@@ -4309,6 +4428,7 @@ export const lvDeduplicator = {
                 }
 
                 return res.data.map((row: any) => {
+                    const title = String(row.title);
                     const ids = String(row.ids || "").split("|||");
                     const boxes = String(row.boxes || "").split("|||");
                     const paths = String(row.paths || "").split("|||");
@@ -4325,11 +4445,28 @@ export const lvDeduplicator = {
                     // 智能排序：优先保留含有子文档的目录父节点，其次按字数更丰富、更新时间更近排序
                     docs.sort((a, b) => ((b.childCount || 0) - (a.childCount || 0)) || (b.length - a.length) || b.updated.localeCompare(a.updated));
                     const recommendedKeepId = docs[0]?.id || "";
+
+                    const isBenign = isBenignHomonymTitle(title);
+                    let isContentDivergent = false;
+                    let divergenceReason: string | undefined;
+                    const parentPaths = new Set(docs.map((d) => d.hpath.split("/").slice(0, -1).join("/")));
+                    if (parentPaths.size > 1) {
+                        const minLen = Math.min(...docs.map((d) => d.length));
+                        const maxLen = Math.max(...docs.map((d) => d.length));
+                        if (maxLen - minLen > 80 || minLen === 0) {
+                            isContentDivergent = true;
+                            divergenceReason = "位于不同分类路径且内容体量不同，属于独立文档";
+                        }
+                    }
+
                     return {
-                        title: String(row.title),
+                        title,
                         count: Number(row.cnt),
                         docs,
                         recommendedKeepId,
+                        isBenign,
+                        isContentDivergent,
+                        divergenceReason,
                     };
                 });
             }
@@ -4506,6 +4643,220 @@ export const lvDeduplicator = {
         return [];
     },
 
+    /**
+     * 扫描全库因历史版本误寻址在插件专属本中创建的孤立分立日记（Orphan Daily Notes）
+     * 严格比对日期、字数与主日记归属，杜绝将合法的常规文档误报为日记
+     */
+    async scanOrphanDailyNotes(): Promise<LvOrphanDailyNoteEntry[]> {
+        const results: LvOrphanDailyNoteEntry[] = [];
+        try {
+            const mainNbId = await resolveDailyNotebookId();
+            const openNbs = await listOpenNotebooks();
+            const nbMap = new Map<string, string>(openNbs.map((n) => [n.id, n.name]));
+
+            const sql = `
+                SELECT id, box, hpath, ial, updated, length
+                FROM blocks
+                WHERE type='d' 
+                  AND (ial LIKE '%custom-dailynote-%' OR hpath LIKE '%/daily note/%')
+                ORDER BY updated DESC
+                LIMIT 50
+            `;
+            const res = await lvKernelPost("/api/query/sql", { stmt: sql });
+            if (res.code === 0 && Array.isArray(res.data)) {
+                for (const row of res.data) {
+                    const box = String(row.box || "");
+                    if (box && mainNbId && box === mainNbId) continue;
+                    
+                    const ial = typeof row.ial === "string" ? row.ial : (row.ial && typeof row.ial === "object" ? JSON.stringify(row.ial) : String(row.ial || ""));
+                    const hpath = String(row.hpath || "");
+                    const id = String(row.id || "");
+                    
+                    let dateKey = "";
+                    const mAttr = ial.match(/custom-dailynote-(\d{8})/);
+                    if (mAttr && mAttr[1]) {
+                        const d = mAttr[1];
+                        dateKey = `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`;
+                    } else {
+                        const mPath = hpath.match(/(\d{4}[-/]\d{2}[-/]\d{2})/);
+                        if (mPath && mPath[1]) {
+                            dateKey = mPath[1].replace(/\//g, "-");
+                        }
+                    }
+                    if (!dateKey) continue;
+
+                    const ymdRaw = dateKey.replace(/-/g, "");
+                    let mainDocId: string | undefined;
+                    let mainDocLength: number | undefined;
+                    if (mainNbId) {
+                        try {
+                            const mainRes = await lvKernelPost("/api/query/sql", {
+                                stmt: `SELECT id, length FROM blocks WHERE type='d' AND box='${mainNbId.replace(/'/g, "''")}' AND (ial LIKE '%custom-dailynote-${ymdRaw}%' OR hpath LIKE '%${dateKey}%') LIMIT 1`,
+                            });
+                            if (mainRes.code === 0 && Array.isArray(mainRes.data) && mainRes.data[0]?.id) {
+                                mainDocId = String(mainRes.data[0].id);
+                                mainDocLength = Number(mainRes.data[0].length) || 0;
+                            }
+                        } catch { /* soft */ }
+                    }
+
+                    const snippet = await this.getDocPreviewSnippet(id, 120);
+                    const length = Number(row.length) || 0;
+                    const isEmpty = length === 0 || !snippet.trim();
+
+                    let pendingBlocksCount = 0;
+                    try {
+                        const bRes = await lvKernelPost("/api/query/sql", {
+                            stmt: `SELECT count(1) as cnt FROM blocks WHERE root_id='${id.replace(/'/g, "''")}' AND type IN ('p','h','i','b','c') AND length(content) > 0 LIMIT 1`,
+                        });
+                        if (bRes.code === 0 && Array.isArray(bRes.data) && bRes.data[0]?.cnt) {
+                            pendingBlocksCount = Number(bRes.data[0].cnt) || 0;
+                        }
+                    } catch { /* soft */ }
+
+                    results.push({
+                        id,
+                        box,
+                        boxName: nbMap.get(box) || "未知笔记本",
+                        hpath,
+                        date: dateKey,
+                        length,
+                        updated: String(row.updated || ""),
+                        mainDocId,
+                        mainDocBox: mainNbId,
+                        mainDocLength,
+                        snippet: snippet || "(空日记文档，无实质流水)",
+                        isEmpty,
+                        pendingBlocksCount,
+                    });
+                }
+            }
+        } catch { /* ignore */ }
+        return results;
+    },
+
+    /**
+     * 极度严谨的孤立日记无损合并：
+     * 1. 逐块比对孤立文档内容与主日记内容；
+     * 2. 仅增量追加主日记中不存在的记录（杜绝重复流水）；
+     * 3. 移入回收站软删除孤立文档；
+     * 4. 自动清洗上级空目录。
+     */
+    async mergeOrphanDailyNote(orphanDocId: string): Promise<{ ok: boolean; mergedCount: number; msg: string }> {
+        if (!orphanDocId) return { ok: false, mergedCount: 0, msg: "孤立文档 ID 为空" };
+        try {
+            const scanList: LvOrphanDailyNoteEntry[] = await this.scanOrphanDailyNotes();
+            const target: LvOrphanDailyNoteEntry | undefined = scanList.find((item: LvOrphanDailyNoteEntry) => item.id === orphanDocId);
+            if (!target) return { ok: false, mergedCount: 0, msg: "未找到该孤立日记记录" };
+
+            // 1. 若孤立日记无实质内容，直接软删除清理
+            if (target.isEmpty || (target.pendingBlocksCount || 0) === 0) {
+                const recOk = await this.safeRemoveDocToRecycle(orphanDocId, target.box);
+                if (recOk) {
+                    await this.cleanEmptyParentDocTree(orphanDocId, target.hpath, target.box);
+                    return { ok: true, mergedCount: 0, msg: "已安全清理空日记占位文档" };
+                }
+                return { ok: false, mergedCount: 0, msg: "清理空文档失败" };
+            }
+
+            // 2. 定位或创建主日记文档
+            let mainDocId = target.mainDocId;
+            const mainNbId = target.mainDocBox || await resolveDailyNotebookId();
+            if (!mainDocId && mainNbId) {
+                const createRes = await lvKernelPost("/api/filetree/createDailyNote", { notebook: mainNbId });
+                if (createRes.code === 0 && createRes.data?.id) {
+                    mainDocId = String(createRes.data.id);
+                }
+            }
+            if (!mainDocId) {
+                return { ok: false, mergedCount: 0, msg: "无法定位或创建主日记文档，暂停合并以保数据绝对安全" };
+            }
+
+            // 3. 读取孤立日记所有实质子块（显式 LIMIT 2000 防止内核 64 行默认截断）
+            const orphanBlocksRes = await lvKernelPost("/api/query/sql", {
+                stmt: `SELECT id, type, content FROM blocks WHERE root_id='${orphanDocId.replace(/'/g, "''")}' AND type IN ('p','h','i','b','c') AND length(content) > 0 ORDER BY sort ASC LIMIT 2000`,
+            });
+            const orphanBlocks: Array<{ id?: string; type?: string; content?: string }> = (orphanBlocksRes.code === 0 && Array.isArray(orphanBlocksRes.data)) ? orphanBlocksRes.data : [];
+
+            // 4. 读取主日记已有子块内容（建立去重集合，显式 LIMIT 2000 防止内核截断）
+            const mainBlocksRes = await lvKernelPost("/api/query/sql", {
+                stmt: `SELECT content FROM blocks WHERE root_id='${mainDocId.replace(/'/g, "''")}' AND type IN ('p','h','i','b','c') LIMIT 2000`,
+            });
+            const existingContents = new Set<string>();
+            if (mainBlocksRes.code === 0 && Array.isArray(mainBlocksRes.data)) {
+                for (const mb of (mainBlocksRes.data as Array<{ content?: string }>)) {
+                    const c = (mb.content || "").replace(/[\r\n\t\s]+/g, " ").trim();
+                    if (c) existingContents.add(c);
+                }
+            }
+
+            // 5. 过滤出主日记中尚未存在的增量内容
+            const toMergeMarkdownList: string[] = [];
+            for (const ob of orphanBlocks) {
+                const c = (ob.content || "").replace(/[\r\n\t\s]+/g, " ").trim();
+                if (!c) continue;
+                if (existingContents.has(c)) continue;
+
+                toMergeMarkdownList.push(String(ob.content));
+            }
+
+            // 6. 追加增量内容到主日记文档（使用 withDocLock 保护）
+            let mergedCount = 0;
+            if (toMergeMarkdownList.length > 0) {
+                const payloadMd = toMergeMarkdownList.join("\n\n");
+                const appendRes = await withDocLock(mainDocId, async () => {
+                    return await lvKernelPost("/api/block/appendBlock", {
+                        parentID: mainDocId,
+                        data: payloadMd,
+                        dataType: "markdown",
+                    });
+                });
+                if (appendRes.code !== 0) {
+                    return { ok: false, mergedCount: 0, msg: `追加到主日记失败: ${appendRes.msg || "未知错误"}` };
+                }
+                mergedCount = toMergeMarkdownList.length;
+            }
+
+            // 7. 软删除孤立日记文档
+            const recOk = await this.safeRemoveDocToRecycle(orphanDocId, target.box);
+            if (!recOk) {
+                return { ok: true, mergedCount, msg: `内容已成功合并至主日记（${mergedCount}条），但移入回收站失败，请手动删除该孤立文档` };
+            }
+
+            // 8. 自动清理父级空目录树
+            await this.cleanEmptyParentDocTree(orphanDocId, target.hpath, target.box);
+
+            return { ok: true, mergedCount, msg: `✓ 成功合并 ${mergedCount} 条流水至主日记，并已清理孤立文档` };
+        } catch (e: any) {
+            return { ok: false, mergedCount: 0, msg: `合并异常: ${e?.message || String(e)}` };
+        }
+    },
+
+    /** 递归清理孤立日记上级的空目录树（如 /daily note/2026/11 若已无子文档则自动移除） */
+    async cleanEmptyParentDocTree(docId: string, hpath: string, boxId: string): Promise<void> {
+        if (!hpath.includes("/daily note/")) return;
+        try {
+            const parts = hpath.split("/").filter(Boolean);
+            while (parts.length > 1) {
+                parts.pop();
+                const parentHPath = "/" + parts.join("/");
+                if (parentHPath === "/" || parentHPath === "") break;
+                const checkSql = `SELECT id FROM blocks WHERE box='${boxId.replace(/'/g, "''")}' AND hpath LIKE '${parentHPath}/%' AND id != '${docId}' LIMIT 1`;
+                const cRes = await lvKernelPost("/api/query/sql", { stmt: checkSql });
+                if (cRes.code === 0 && Array.isArray(cRes.data) && cRes.data.length === 0) {
+                    const pDocRes = await lvKernelPost("/api/query/sql", {
+                        stmt: `SELECT id FROM blocks WHERE type='d' AND box='${boxId.replace(/'/g, "''")}' AND hpath='${parentHPath}' LIMIT 1`,
+                    });
+                    if (pDocRes.code === 0 && Array.isArray(pDocRes.data) && pDocRes.data[0]?.id) {
+                        await this.safeRemoveDocToRecycle(String(pDocRes.data[0].id), boxId);
+                    }
+                } else {
+                    break;
+                }
+            }
+        } catch { /* soft */ }
+    },
+
     /** 生成全库对账审计 Markdown 报告文本 */
     generateAuditReportMarkdown(params: {
         dupDocGroups: LvDuplicateDocGroup[];
@@ -4595,6 +4946,224 @@ export const lvDeduplicator = {
             }
         } catch { /* ignore */ }
         return { ok: false };
+    }
+};
+
+/* ========================================================================= */
+/* 13.5 小驴对账 · 桌面端 AI 智能研判参谋引擎 (Lv AI Reconciliation Advisor)  */
+/* ========================================================================= */
+
+export interface LvAiJudgeDocInfo {
+    id: string;
+    title: string;
+    box: string;
+    boxName?: string;
+    hpath: string;
+    updated: string;
+    length: number;
+    snippet: string;
+}
+
+export interface LvAiJudgeReport {
+    channel: "siyuan-ai" | "heuristic";
+    similarityPercent: number;
+    category: "independent-topic" | "shell-and-content" | "version-fork" | "identical-duplicate";
+    categoryLabel: string;
+    categoryBadgeColor: string;
+    keyDifferences: string[];
+    recommendation: string;
+    suggestedAction: "keep-both" | "keep-first" | "keep-second" | "manual-review";
+    rawMarkdown: string;
+}
+
+export const lvAiJudge = {
+    /** 启发式离线规则研判引擎（零网络、零模型依赖的高速兜底） */
+    heuristicJudge(docA: LvAiJudgeDocInfo, docB: LvAiJudgeDocInfo): LvAiJudgeReport {
+        const parentA = docA.hpath.split("/").slice(0, -1).join("/");
+        const parentB = docB.hpath.split("/").slice(0, -1).join("/");
+        const sameParent = parentA === parentB && docA.box === docB.box;
+
+        if (docA.length === 0 && docB.length > 0) {
+            return {
+                channel: "heuristic",
+                similarityPercent: 0,
+                category: "shell-and-content",
+                categoryLabel: "⚪ 空壳与实质内容",
+                categoryBadgeColor: "var(--b3-theme-warning,#d97706)",
+                keyDifferences: [
+                    `文档 A（${docA.hpath}）为 0 字空占位文档`,
+                    `文档 B（${docB.hpath}）包含 ${docB.length} 字实体正文`,
+                ],
+                recommendation: "检测到文档 A 为误建的空壳占位文档，文档 B 含有完整正文。建议保留实体文档 B，并清理空壳文档 A。",
+                suggestedAction: "keep-second",
+                rawMarkdown: "### 1. 关系定性与相似度\n- 定性：空壳与实体\n- 相似度：0%\n\n### 2. 核心信息差异\n- 文档 A 为 0 字空壳，文档 B 含有完整正文。\n\n### 3. 专家处置建议\n- 建议保留文档 B 并清理文档 A。",
+            };
+        }
+        if (docB.length === 0 && docA.length > 0) {
+            return {
+                channel: "heuristic",
+                similarityPercent: 0,
+                category: "shell-and-content",
+                categoryLabel: "⚪ 空壳与实质内容",
+                categoryBadgeColor: "var(--b3-theme-warning,#d97706)",
+                keyDifferences: [
+                    `文档 A（${docA.hpath}）包含 ${docA.length} 字实体正文`,
+                    `文档 B（${docB.hpath}）为 0 字空占位文档`,
+                ],
+                recommendation: "检测到文档 B 为误建的空壳占位文档，文档 A 含有完整正文。建议保留实体文档 A，并清理空壳文档 B。",
+                suggestedAction: "keep-first",
+                rawMarkdown: "### 1. 关系定性与相似度\n- 定性：空壳与实体\n- 相似度：0%\n\n### 2. 核心信息差异\n- 文档 B 为 0 字空壳，文档 A 含有完整正文。\n\n### 3. 专家处置建议\n- 建议保留文档 A 并清理文档 B。",
+            };
+        }
+
+        if (!sameParent) {
+            const lenDiff = Math.abs(docA.length - docB.length);
+            const maxLen = Math.max(docA.length, docB.length, 1);
+            const ratio = lenDiff / maxLen;
+            return {
+                channel: "heuristic",
+                similarityPercent: Math.max(5, Math.round((1 - ratio) * 45)),
+                category: "independent-topic",
+                categoryLabel: "🟢 独立主题文档 (偶然同名)",
+                categoryBadgeColor: "var(--b3-theme-success,#059669)",
+                keyDifferences: [
+                    `文档 A 位于分类路径「${parentA || "/"}」，字数 ${docA.length}`,
+                    `文档 B 位于分类路径「${parentB || "/"}」，字数 ${docB.length}`,
+                ],
+                recommendation: "两篇文档位于完全不同的分类路径下，属于独立业务主题。强烈建议【保留两者】，切勿随意合并或删除！",
+                suggestedAction: "keep-both",
+                rawMarkdown: "### 1. 关系定性与相似度\n- 定性：独立主题文档\n- 相似度评估：低于 30%\n\n### 2. 核心信息差异\n- 位于不同知识库分支，业务范畴互不重叠。\n\n### 3. 专家处置建议\n- 建议：保留两者（请勿合并或删除）。",
+            };
+        }
+
+        return {
+            channel: "heuristic",
+            similarityPercent: 85,
+            category: "version-fork",
+            categoryLabel: "⚠️ 疑似同目录分叉副本",
+            categoryBadgeColor: "var(--b3-theme-error,#ef4444)",
+            keyDifferences: [
+                `两篇文档处于完全相同的父目录「${parentA || "/"}」`,
+                `文档 A 更新于 ${formatSyTimestamp(docA.updated)} (${docA.length} 字)`,
+                `文档 B 更新于 ${formatSyTimestamp(docB.updated)} (${docB.length} 字)`,
+            ],
+            recommendation: "两篇文档位于同一目录下，疑似多设备同步分叉或重复创建。建议点击下方摘要对比正文，或保留更新时间更近的一份。",
+            suggestedAction: "manual-review",
+            rawMarkdown: "### 1. 关系定性与相似度\n- 定性：疑似版本分叉副本\n- 相似度评估：约 85%\n\n### 2. 核心信息差异\n- 处于同一目录，可能系多端并发同步分叉。\n\n### 3. 专家处置建议\n- 建议用户对照正文后，保留更新时间较新的一份。",
+        };
+    },
+
+    /** 调动思源内置 AI 执行深度语义研判（失败时自动无缝降级到启发式规则） */
+    async judgeDocPair(docA: LvAiJudgeDocInfo, docB: LvAiJudgeDocInfo): Promise<LvAiJudgeReport> {
+        try {
+            const prompt = `你是一位知识库架构与数据治理专家。用户当前在思源笔记中发现两篇同名（或疑似冲突）的文档，需要你进行客观、专业的语义对账分析。
+
+【文档 A】
+- 标题：《${docA.title}》
+- 笔记本：${docA.boxName || docA.box}
+- 存储路径：${docA.hpath}
+- 更新时间：${formatSyTimestamp(docA.updated)}
+- 字数：${docA.length} 字
+- 正文摘录：
+${docA.snippet || "(无正文/空文档)"}
+
+【文档 B】
+- 标题：《${docB.title}》
+- 笔记本：${docB.boxName || docB.box}
+- 存储路径：${docB.hpath}
+- 更新时间：${formatSyTimestamp(docB.updated)}
+- 字数：${docB.length} 字
+- 正文摘录：
+${docB.snippet || "(无正文/空文档)"}
+
+【重要原则】
+1. 绝对严谨：重名不代表重复！如果两篇文档在不同分类目录且正文关注点不同，必须判定为“独立主题文档”，并建议“保留两者”，严防误删！
+2. 若一方为 0 字空占位而另一方有实质内容，请判定为“空壳与实体”。
+3. 严禁代替用户决策！只给出客观的差异对比和处置建议。
+
+请直接以清晰的 Markdown 结构输出以下 3 项（请勿输出开场白或多余废话）：
+### 1. 关系定性与相似度
+- 定性：[独立主题 / 空壳与实体 / 版本演进分叉 / 纯冗余副本]
+- 相似度评估：[约 XX%]
+
+### 2. 核心信息差异
+- 文档 A 独有特征：...
+- 文档 B 独有特征：...
+
+### 3. 专家处置建议
+- 建议：[保留两者 / 建议保留文档 A 并清理空壳 B / 建议保留较新的 B 等]
+- 理由：...
+`;
+            const aiRes = await lvKernelPost("/api/ai/chatGPT", { msg: prompt });
+            let rawText = "";
+            if (aiRes.code === 0 && typeof aiRes.data === "string" && aiRes.data.trim()) {
+                rawText = aiRes.data.trim();
+            } else if (aiRes.code === 0 && (aiRes.data as any)?.text) {
+                rawText = String((aiRes.data as any).text).trim();
+            }
+
+            if (rawText && rawText.length > 20) {
+                let category: "independent-topic" | "shell-and-content" | "version-fork" | "identical-duplicate" = "independent-topic";
+                let categoryLabel = "🟢 独立主题文档 (保留两者)";
+                let categoryBadgeColor = "var(--b3-theme-success,#059669)";
+                let suggestedAction: "keep-both" | "keep-first" | "keep-second" | "manual-review" = "keep-both";
+
+                if (/空壳|占位/i.test(rawText)) {
+                    category = "shell-and-content";
+                    categoryLabel = "⚪ 空壳与实质内容";
+                    categoryBadgeColor = "var(--b3-theme-warning,#d97706)";
+                    suggestedAction = docA.length === 0 ? "keep-second" : "keep-first";
+                } else if (/纯冗余|完全重复|多端重复/i.test(rawText)) {
+                    category = "identical-duplicate";
+                    categoryLabel = "🔴 纯冗余副本";
+                    categoryBadgeColor = "var(--b3-theme-error,#ef4444)";
+                    suggestedAction = "manual-review";
+                } else if (/分叉|版本/i.test(rawText)) {
+                    category = "version-fork";
+                    categoryLabel = "⚠️ 版本演进分叉";
+                    categoryBadgeColor = "var(--b3-theme-warning,#d97706)";
+                    suggestedAction = "manual-review";
+                }
+
+                let sim = 30;
+                const mSim = rawText.match(/(\d{1,3})%/);
+                if (mSim && mSim[1]) sim = Number(mSim[1]);
+
+                return {
+                    channel: "siyuan-ai",
+                    similarityPercent: sim,
+                    category,
+                    categoryLabel,
+                    categoryBadgeColor,
+                    keyDifferences: [],
+                    recommendation: "思源 AI 已生成专业研判建议。请查看下方详情并手动处置。",
+                    suggestedAction,
+                    rawMarkdown: rawText,
+                };
+            }
+        } catch { /* soft fallback */ }
+
+        return this.heuristicJudge(docA, docB);
+    },
+
+    /** 日记孤立文档专属 AI 研判 */
+    judgeOrphanDailyNote(orphan: LvOrphanDailyNoteEntry): { recommendation: string; details: string[]; safeToMerge: boolean } {
+        if (orphan.isEmpty || (orphan.pendingBlocksCount || 0) === 0) {
+            return {
+                safeToMerge: true,
+                recommendation: "此日记为 0 字空占位壳文档，无任何实质记事流水。点击【🧹 清理空占位】可安全移入回收站，不会对您的主日记产生任何影响。",
+                details: ["孤立日记内无有效段落流水", "主日记数据保持原样"],
+            };
+        }
+        return {
+            safeToMerge: true,
+            recommendation: `此孤立日记中包含 ${orphan.pendingBlocksCount || 1} 处记事流水（共 ${orphan.length} 字）。点击【🔄 一键合并】将采用增量幂等模式安全迁入主日记文末，主日记中已有记录将 100% 保留，绝不覆盖！`,
+            details: [
+                `待迁流水摘要：${orphan.snippet.slice(0, 80)}…`,
+                orphan.mainDocId ? `对应主日记已存在 (${orphan.mainDocLength || 0} 字)，合并后将追加于文末` : "对应主日记未初始化，合并时将自动创建",
+                "合并完成后孤立文档移入回收站，随时可撤销还原",
+            ],
+        };
     }
 };
 
@@ -4818,7 +5387,18 @@ function getLaunchpadHub(): LvLaunchpadHub {
             const item = reg.get(id);
             if (!item) return false;
             if (item.onAction) {
-                item.onAction(actionName);
+                // 插件侧常传入 sync 或 async handler；直接调用保证同步动作立即兑现，
+                // 同时统一兼顾同步异常抛出与异步 Promise rejection 兜底，杜绝浮空异常。
+                try {
+                    const res: unknown = item.onAction(actionName);
+                    if (res && typeof (res as Promise<unknown>).catch === "function") {
+                        (res as Promise<unknown>).catch((err: unknown) => {
+                            try { console.warn("[LvLaunchpad] 弹射坞动作处理器异常:", err); } catch { /* ignore */ }
+                        });
+                    }
+                } catch (err) {
+                    try { console.warn("[LvLaunchpad] 弹射坞动作处理器异常:", err); } catch { /* ignore */ }
+                }
                 return true;
             }
             item.onClick();
@@ -5004,13 +5584,20 @@ export const lvLaunchpad = {
         const wakeAndOpen = (fromGlobal = false) => {
             if (fromGlobal) {
                 try {
-                    const electron = safeRequire<any>("electron");
-                    const remote = electron?.remote || safeRequire<any>("@electron/remote");
+                    let electron = safeRequire<any>("electron");
+                    if (!electron && typeof window !== "undefined" && (window as any).require) {
+                        try { electron = (window as any).require("electron"); } catch { /* ignore */ }
+                    }
+                    const remote = electron?.remote || safeRequire<any>("@electron/remote") || ((window as any)?.require ? (window as any).require("@electron/remote") : null);
                     const win = remote?.getCurrentWindow?.();
                     if (win) {
                         if (typeof win.isMinimized === "function" && win.isMinimized()) win.restore();
                         if (typeof win.show === "function") win.show();
                         if (typeof win.focus === "function") win.focus();
+                        if (typeof win.setAlwaysOnTop === "function") {
+                            win.setAlwaysOnTop(true);
+                            setTimeout(() => { try { win.setAlwaysOnTop(false); } catch { /* ignore */ } }, 300);
+                        }
                     }
                 } catch { /* ignore */ }
                 try { window.focus?.(); } catch { /* ignore */ }
@@ -5041,8 +5628,14 @@ export const lvLaunchpad = {
         let urlCleanup: (() => void) | null = null;
         if (host?.eventBus && typeof host.eventBus.on === "function") {
             const onUrl = (event: CustomEvent<{ url?: string }>) => {
-                const rawUrl = event?.detail?.url;
-                if (typeof rawUrl === "string" && rawUrl.includes("lv-launchpad")) {
+                const rawUrl = String(event?.detail?.url || "");
+                if (
+                    rawUrl.includes("lv-launchpad") ||
+                    rawUrl.includes("launchpad") ||
+                    rawUrl.includes("luopan") ||
+                    rawUrl.includes("action=compass") ||
+                    rawUrl.includes("action=launchpad")
+                ) {
                     wakeAndOpen(true);
                 }
             };
@@ -5106,6 +5699,11 @@ export const lvLaunchpad = {
     /** 保存极速工作台配置 */
     saveQuickWorkspaceConfig(patch: Partial<LvQuickWorkspaceConfig>): void {
         saveQuickWorkspaceConfig(patch);
+    },
+
+    /** 唤起腾讯 QQ 客户端加入交流群并自动复制群号 */
+    openJoinQqGroup(): void {
+        openJoinQqGroup();
     },
 
     /** 唤醒移动端底部弹射坞（Bottom Sheet：磁贴网格 + 穿透搜索 + 长按展开二级行动） */
@@ -5591,7 +6189,7 @@ function buildMobileBallButton(): boolean {
     ball.addEventListener("click", () => {
         if (suppressClick) { suppressClick = false; return; } // 拖拽结束的合成 click 不开坞
         const now = Date.now();
-        if (now - lastBallClickTime < 320) {
+        if (now - lastBallClickTime < 240) {
             // 双击悬浮球：极速直达 LifeLog 流！
             lastBallClickTime = 0;
             if (ballSingleTimer !== undefined) {
@@ -5608,7 +6206,7 @@ function buildMobileBallButton(): boolean {
             hapticFeedback(8);
             openMobileSheet();
             scheduleBallIdle(ball, pos);
-        }, 280);
+        }, 180);
     });
     ball.addEventListener("contextmenu", (e) => {
         e.preventDefault();
@@ -5917,10 +6515,11 @@ function startMobileEntryHealSentinel(): void {
     if (typeof window.setInterval !== "function" || typeof window.clearInterval !== "function") return;
     mobileEntryHealTimer = Number(window.setInterval(() => {
         try {
+            if (typeof document !== "undefined" && document.hidden) return; // 页面隐藏失焦时杜绝空转开销
             if (getSharedMobileEntryOwners().size === 0) { stopMobileEntryHealSentinel(); return; }
             selfHealMobileEntryPlacement();
         } catch { /* ignore */ }
-    }, 5000));
+    }, 30000));
     w.__LV_MOBILE_ENTRY_HEAL__ = mobileEntryHealTimer;
 }
 function stopMobileEntryHealSentinel(): void {
@@ -6233,6 +6832,38 @@ export function resetLaunchpadRegistryForTesting(): void {
     resetTopBarConvergenceHysteresis();
 }
 
+function placeCompassInRightZone(toolbar: HTMLElement, btn: HTMLElement): void {
+    if (!toolbar || !btn) return;
+    // 优先锚定在 #barMore 之后：思源 3.8.x 顶栏重排 le() 会将 orders.topBar 的所有条目逐一 insertBefore 到 #barMore 之前。
+    // 将罗盘放在 #barMore 之后，思源重排所有有效条目都不会跨过罗盘，彻底免疫「拉锯推向最左侧 index 1」的横跳根因！
+    const barMore = toolbar.querySelector<HTMLElement>("#barMore");
+    if (barMore && barMore.parentElement === toolbar && barMore !== btn) {
+        if (typeof barMore.after === "function") {
+            barMore.after(btn);
+            return;
+        }
+        if (barMore.nextSibling) {
+            toolbar.insertBefore(btn, barMore.nextSibling);
+            return;
+        }
+        toolbar.insertBefore(btn, barMore);
+        return;
+    }
+    try {
+        const anchor = findDesktopRightAnchor(toolbar);
+        if (anchor && anchor.parentElement === toolbar && anchor !== btn) {
+            toolbar.insertBefore(btn, anchor);
+            return;
+        }
+    } catch { /* ignore */ }
+    const winCtrl = toolbar.querySelector<HTMLElement>("#windowControls");
+    if (winCtrl && winCtrl.parentElement === toolbar && winCtrl !== btn) {
+        toolbar.insertBefore(btn, winCtrl);
+        return;
+    }
+    toolbar.appendChild(btn);
+}
+
 function ensureCompassOnRightSide(toolbar: HTMLElement, btn: HTMLElement): void {
     try {
         if (!btn || btn.parentElement !== toolbar) return;
@@ -6251,11 +6882,8 @@ function ensureCompassOnRightSide(toolbar: HTMLElement, btn: HTMLElement): void 
         if (btnIdx === -1 || (dragIdx !== -1 && btnIdx < dragIdx)) {
             const now = Date.now();
             if (now - lastCompassMoveAt < 600) return;
-            const anchor = findDesktopRightAnchor(toolbar);
-            if (anchor && anchor.parentElement === toolbar && btn !== anchor) {
-                lastCompassMoveAt = now;
-                toolbar.insertBefore(btn, anchor);
-            }
+            lastCompassMoveAt = now;
+            placeCompassInRightZone(toolbar, btn);
         }
     } catch { /* ignore */ }
 }
@@ -6359,10 +6987,21 @@ function ensureDesktopStyles(): void {
     const existing = document.getElementById("lv-launchpad-desktop-styles");
     try {
         const style = existing ?? document.createElement("style");
-        if (existing && existing.getAttribute?.("data-lv-ver") === "3.0") return;
+        if (existing && existing.getAttribute?.("data-lv-ver") === "3.1") return;
         style.id = "lv-launchpad-desktop-styles";
-        style.setAttribute?.("data-lv-ver", "3.0");
+        style.setAttribute?.("data-lv-ver", "3.1");
         style.textContent = cssText + `
+#toolbar > :is([id^="plugin_siyuan-"], [id^="plugin_xiaolv-"]):not([data-lv-pinned="true"]):is(
+  [id*="checkin"], [id*="home"], [id*="contacts"], [id*="glean"],
+  [id*="lv-cards"], [id*="exam"], [id*="speed-switch"], [id*="common"]
+) {
+  display: none !important;
+}
+#lvLaunchpadDesktopEntry {
+  display: inline-flex !important;
+  position: relative;
+  flex-shrink: 0;
+}
 #lvLaunchpadDesktopEntry,
 #lvLaunchpadMobileEntry {
   transition: transform 0.14s ease, background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
@@ -7202,7 +7841,7 @@ function buildInboxDrawerHtml(
             }
             const levelIcon = packet.level === "error" ? "🛑" : (packet.level === "warn" ? "⚠️" : (packet.level === "success" ? "✅" : "ℹ️"));
             const repeatBadge = (packet.repeatCount || 1) > 1
-                ? `<span class="lv-inbox-repeat" style="font-size:10px;font-weight:700;padding:0.5px 5px;border-radius:999px;background:rgba(245,158,11,0.14);color:#b45309;">×${packet.repeatCount}</span>`
+                ? `<span class="lv-inbox-repeat" style="font-size:10px;font-weight:700;padding:0.5px 5px;border-radius:999px;background:rgba(245,158,11,0.14);color:var(--b3-theme-warning,#d97706);">×${packet.repeatCount}</span>`
                 : "";
             const sourceStyle = isSiyuan
                 ? "font-size:10px;font-weight:600;padding:1px 5px;border-radius:4px;background:rgba(100,116,139,0.14);color:var(--lv-lp-text-sub,#475569);"
@@ -7821,7 +8460,7 @@ export function buildLaunchpadPopoverHtml(
     } catch { /* ignore */ }
 
     const footerHtml = `
-      <div class="lv-pop-footer" style="display:flex;align-items:center;justify-content:space-between;padding:8px 16px;border-top:1px solid var(--lv-lp-border,rgba(15,23,42,0.08));background:var(--lv-lp-card-bg,#ffffff);border-radius:0 0 18px 18px;flex-shrink:0;font-size:11px;color:var(--lv-lp-text-sub,#64748b);">
+      <div class="lv-pop-footer" style="display:flex;align-items:center;justify-content:space-between;padding:8px 16px;border-top:1px solid var(--lv-lp-border,rgba(15,23,42,0.08));background:var(--lv-lp-card-bg,#ffffff);flex-shrink:0;font-size:11px;color:var(--lv-lp-text-sub,#64748b);">
         <div style="display:flex;align-items:center;gap:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
           <span class="lv-pop-pulse-dot"></span>
           <span>${items.length} 插件协同 · 今日活动 <strong style="color:var(--lv-lp-text,#0f172a);">${todayActCount} 项</strong> · P 键置顶</span>
@@ -7832,6 +8471,17 @@ export function buildLaunchpadPopoverHtml(
           <button type="button" class="lv-pop-sub-btn lv-pop-restore-btn" title="从备份文件恢复小驴全家桶数据（会覆盖当前数据）">♻ 恢复</button>
           <button type="button" class="lv-pop-sub-btn lv-pop-dedup-btn" title="全生态同步对账与多端重复内容治理 (快捷键 D)">🧹 对账 <span style="opacity:.6;font-size:10px;">D</span></button>
           <button type="button" class="lv-pop-close-btn" style="background:transparent;border:none;cursor:pointer;font-size:11px;font-weight:600;color:var(--lv-lp-accent,#2563eb);padding:2px 4px;">Esc</button>
+        </div>
+      </div>
+      <div class="lv-pop-community-bar" style="display:flex;align-items:center;justify-content:space-between;padding:5px 16px 7px;border-top:1px dashed var(--lv-lp-border,rgba(15,23,42,0.08));background:color-mix(in srgb, var(--lv-lp-card-bg,#ffffff) 88%, var(--lv-lp-accent-soft,rgba(37,99,235,0.06)));border-radius:0 0 18px 18px;flex-shrink:0;font-size:11px;color:var(--lv-lp-text-sub,#64748b);">
+        <div style="display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+          <span style="font-size:12px;">💬</span>
+          <span>官方交流与反馈 QQ 群：<strong style="color:var(--lv-lp-text,#0f172a);font-family:var(--lv-font-mono,monospace);font-weight:700;">${LV_FEEDBACK_QQ_GROUP}</strong>（开发者在线，欢迎反馈与交流）</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+          <button type="button" class="lv-pop-sub-btn lv-pop-join-qq-btn" style="background:var(--lv-lp-accent,#2563eb);color:#ffffff;border:none;border-radius:999px;padding:2px 10px;font-size:11px;font-weight:600;display:inline-flex;align-items:center;gap:4px;cursor:pointer;transition:transform 0.12s ease, background 0.15s ease;" title="点击一键唤起 QQ 客户端申请加群，并自动复制群号 ${LV_FEEDBACK_QQ_GROUP} 到剪贴板">
+            <span>🚀 一键加群</span>
+          </button>
         </div>
       </div>
     `;
@@ -8190,7 +8840,7 @@ function openDesktopLaunchpadPopoverImpl(
                     html += `
                       <button type="button" class="lv-pop-hit-item ${idx === omniFocusIndex ? "focused" : ""}" data-omni-idx="${idx}">
                         <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-                          <span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:4px;background:rgba(239,68,68,0.12);color:#ef4444;flex-shrink:0;">🧹 治理</span>
+                          <span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:4px;background:rgba(239,68,68,0.12);color:var(--b3-theme-error,#ef4444);flex-shrink:0;">🧹 治理</span>
                           <span style="font-size:12.5px;font-weight:700;color:var(--lv-lp-accent,#2563eb);white-space:nowrap;">全思源文档查重与对账治理工作室</span>
                           <span style="font-size:11px;color:var(--lv-lp-text-sub,#64748b);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">同名文档 · 段落去重 · 同步冲突与日记排重</span>
                         </div>
@@ -8235,8 +8885,8 @@ function openDesktopLaunchpadPopoverImpl(
                     html += `
                       <button type="button" class="lv-pop-hit-item ${idx === omniFocusIndex ? "focused" : ""}" data-omni-idx="${idx}">
                         <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-                          <span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:4px;background:rgba(16,185,129,0.14);color:#059669;flex-shrink:0;">⚡ ${escapeHtml(p.name)}</span>
-                          <span style="font-size:12.5px;font-weight:600;color:var(--lv-lp-text,#0f172a);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(action)}</span>
+                          <span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:4px;background:rgba(16,185,129,0.14);color:var(--b3-theme-success,#059669);flex-shrink:0;">⚡ ${escapeHtml(p.name)}</span>
+                          <span style="font-size:12.5px;font-weight:600;color:var(--lv-lp-text,var(--b3-theme-on-background,#0f172a));overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(action)}</span>
                         </div>
                         <span style="font-size:10.5px;font-weight:600;color:var(--lv-lp-accent,#2563eb);flex-shrink:0;">执行 ➔</span>
                       </button>
@@ -8824,6 +9474,13 @@ function openDesktopLaunchpadPopoverImpl(
                 return;
             }
 
+            const joinQqBtn = target.closest<HTMLElement>(".lv-pop-join-qq-btn");
+            if (joinQqBtn) {
+                e.stopPropagation();
+                openJoinQqGroup();
+                return;
+            }
+
             const toggleAllBtn = target.closest<HTMLElement>(".lv-pop-toggle-all-btn");
             if (toggleAllBtn) {
                 e.stopPropagation();
@@ -9202,6 +9859,16 @@ function wireDesktopGlobalHotkey(): void {
 
 function insertDesktopEntryButton(toolbar: HTMLElement, btn: HTMLElement): void {
     if (!toolbar || !btn) return;
+
+    // 关键门禁（Left-Edge Drift Guard）：若顶栏基础结构（#drag 或 #barMore）尚未就绪，绝不盲目 appendChild！
+    // 盲目 appendChild 会将罗盘暂时置于左侧 #barWorkspace 旁（index 1），在视觉上形成「先在左上角出现、稍后跳到右上角」的来回横跳！
+    const drag = toolbar.querySelector<HTMLElement>("#drag");
+    const barMore = toolbar.querySelector<HTMLElement>("#barMore");
+    const winCtrl = toolbar.querySelector<HTMLElement>("#windowControls");
+    if (!drag && !barMore && !winCtrl) {
+        return;
+    }
+
     // 关键防抖（Zero-Jitter Lock）：若罗盘按钮已经在顶栏 #drag 右侧系统功能区，直接锁定，严禁拔起重插
     if (btn.parentElement === toolbar && btn.isConnected) {
         const children = Array.from(toolbar.children || []);
@@ -9213,7 +9880,7 @@ function insertDesktopEntryButton(toolbar: HTMLElement, btn: HTMLElement): void 
     }
 
     // 关键排重：清理多插件并发装配时可能遗留的多余罗盘节点，严格保证顶栏只存活 1 个罗盘按钮
-    const duplicates = toolbar.querySelectorAll<HTMLElement>("#" + DESKTOP_ENTRY_ID);
+    const duplicates: HTMLElement[] = typeof toolbar.querySelectorAll === "function" ? Array.from(toolbar.querySelectorAll<HTMLElement>("#" + DESKTOP_ENTRY_ID)) : [];
     if (duplicates.length > 0) {
         let kept = false;
         duplicates.forEach((el) => {
@@ -9231,21 +9898,7 @@ function insertDesktopEntryButton(toolbar: HTMLElement, btn: HTMLElement): void 
         }
     }
 
-    try {
-        const anchor = findDesktopRightAnchor(toolbar);
-        if (anchor && anchor.parentElement === toolbar && anchor !== btn) {
-            toolbar.insertBefore(btn, anchor);
-            return;
-        }
-    } catch { /* ignore */ }
-
-    // 回退锚点：若未找到 #barMore 等，插入在 #windowControls 之前或直接追加
-    const winCtrl = toolbar.querySelector<HTMLElement>("#windowControls");
-    if (winCtrl && winCtrl.parentElement === toolbar && winCtrl !== btn) {
-        toolbar.insertBefore(btn, winCtrl);
-        return;
-    }
-    toolbar.appendChild(btn);
+    placeCompassInRightZone(toolbar, btn);
 }
 
 function buildDesktopEntryButton(forceRebuild = false): boolean {
@@ -9253,6 +9906,12 @@ function buildDesktopEntryButton(forceRebuild = false): boolean {
     const toolbar = document.getElementById("toolbar");
     if (!toolbar) return false;
     if (document.getElementById(DESKTOP_ENTRY_ID)) { refreshEntryBadgeDot(); scheduleTopBarConvergence(80); return true; }
+
+    // 顶栏未就绪保护：若顶栏还处于纯空白或仅有 #barWorkspace 状态，暂不插入，等待 observer 在 #drag 或 #barMore 挂载时就位
+    if (!toolbar.querySelector("#drag") && !toolbar.querySelector("#barMore") && !toolbar.querySelector("#windowControls")) {
+        wireDesktopToolbarObserver();
+        return false;
+    }
 
     // 全局防并发创建锁：8 仓并发启动时严禁重复 new 多个 button 实例
     const w = typeof window !== "undefined" ? (window as unknown as { __LV_DESKTOP_ENTRY_CREATING__?: boolean }) : null;
@@ -9337,6 +9996,7 @@ function startCompassKeepAlive(): void {
     if (typeof window.setInterval !== "function" || typeof window.clearInterval !== "function") return;
     const tick = () => {
         try {
+            if (typeof document !== "undefined" && document.hidden) return; // 页面隐藏失焦时杜绝空转开销
             if (getSharedDesktopEntryOwners().size === 0) { stopCompassKeepAlive(); return; }
             const btn = document.getElementById(DESKTOP_ENTRY_ID);
             if (!btn) {
@@ -9347,7 +10007,7 @@ function startCompassKeepAlive(): void {
             if (toolbar && btn.parentElement === toolbar) ensureCompassOnRightSide(toolbar, btn);
         } catch { /* ignore */ }
     };
-    compassKeepAliveTimer = Number(window.setInterval(tick, 5000));
+    compassKeepAliveTimer = Number(window.setInterval(tick, 30000));
     w.__LV_COMPASS_KEEPALIVE__ = compassKeepAliveTimer;
 }
 function stopCompassKeepAlive(): void {
@@ -9552,11 +10212,10 @@ function wireMobileSuppression(): void {
             }, 50));
         });
         try {
+            // 性能护栏：思源 Dialog、菜单与遮罩层均为 document.body 直接子节点，严格禁止 subtree: true 递归监听正文树
             ballDialogObserver.observe(document.body, {
                 childList: true,
-                subtree: true,
-                attributes: true,
-                attributeFilter: ["class", "style", "hidden"],
+                subtree: false,
             });
         } catch { /* ignore */ }
     }
@@ -9955,9 +10614,11 @@ function openMobileSheetImpl(): void {
     mask.setAttribute("role", "dialog");
     mask.setAttribute("aria-modal", "true");
     mask.setAttribute("aria-label", "小驴罗盘弹射坞");
+    mask.setAttribute("data-prevent-swipe", "true");
 
     const sheet = document.createElement("div");
     sheet.className = "lv-sheet";
+    sheet.setAttribute("data-prevent-swipe", "true");
     mask.appendChild(sheet);
 
     // 拖拽把手（下滑关闭手势热区）
@@ -10771,6 +11432,21 @@ function openMobileSheetImpl(): void {
     hint.textContent = "点击磁贴直达 · 长按展开行动 · 下滑 / 返回键 / 点空白关闭";
     sheet.appendChild(hint);
 
+    const communityRow = document.createElement("div");
+    communityRow.className = "lv-sheet-community-bar";
+    communityRow.style.cssText = "display:flex;align-items:center;justify-content:space-between;padding:8px 16px 12px;margin-top:6px;border-top:1px dashed var(--b3-theme-surface-lighter,rgba(15,23,42,0.08));font-size:11px;color:var(--b3-theme-on-surface);opacity:0.85;";
+    communityRow.innerHTML = `
+        <div style="display:flex;align-items:center;gap:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+            <span>💬 反馈群：<strong style="font-family:monospace;">${LV_FEEDBACK_QQ_GROUP}</strong></span>
+        </div>
+        <button type="button" class="lv-sheet-join-qq-btn" style="background:var(--b3-theme-primary);color:#fff;border:none;border-radius:999px;padding:3px 12px;font-size:11px;font-weight:600;cursor:pointer;">🚀 加群</button>
+    `;
+    communityRow.querySelector(".lv-sheet-join-qq-btn")?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        openJoinQqGroup();
+    });
+    sheet.appendChild(communityRow);
+
     mask.addEventListener("click", (ev) => {
         if (ev.target === mask) {
             const now = Date.now();
@@ -10963,19 +11639,25 @@ function safeRequire<T = any>(moduleName: string): T | null {
 }
 
 async function lvKernelPost(endpoint: string, payload: Record<string, unknown>): Promise<{ code: number; msg: string; data?: any }> {
-    try {
-        const hostApi = typeof window !== "undefined" ? (window as any).__LV_HOST_API__ : null;
-        if (hostApi && typeof hostApi.fetchSyncPost === "function") {
-            return await hostApi.fetchSyncPost(endpoint, payload);
-        }
-        if (typeof (globalThis as any).fetchSyncPost === "function") {
-            return await (globalThis as any).fetchSyncPost(endpoint, payload);
-        }
-        const sy = safeRequire("siyuan");
-        if (sy && typeof sy.fetchSyncPost === "function") {
-            return await sy.fetchSyncPost(endpoint, payload);
-        }
-    } catch { /* ignore */ }
+    // 关键优化：严禁对 AI 类长请求（如 /api/ai/chatGPT、/api/ai/*）调用 fetchSyncPost！
+    // 否则会触发思源官方前端的全屏阻塞遮罩「Requesting...」，导致界面假死、无法操作。
+    // 针对 AI 请求直接走异步 fetch，支持非阻塞并发与取消。
+    const isAi = endpoint.startsWith("/api/ai/") || endpoint.includes("/ai/chat");
+    if (!isAi) {
+        try {
+            const hostApi = typeof window !== "undefined" ? (window as any).__LV_HOST_API__ : null;
+            if (hostApi && typeof hostApi.fetchSyncPost === "function") {
+                return await hostApi.fetchSyncPost(endpoint, payload);
+            }
+            if (typeof (globalThis as any).fetchSyncPost === "function") {
+                return await (globalThis as any).fetchSyncPost(endpoint, payload);
+            }
+            const sy = safeRequire("siyuan");
+            if (sy && typeof sy.fetchSyncPost === "function") {
+                return await sy.fetchSyncPost(endpoint, payload);
+            }
+        } catch { /* ignore */ }
+    }
     try {
         const res = await fetch(endpoint, {
             method: "POST",
@@ -10988,6 +11670,227 @@ async function lvKernelPost(endpoint: string, payload: Record<string, unknown>):
         try { msg = err instanceof Error ? (err.message || "请求异常") : String(err); } catch { /* ignore */ }
         return { code: -1, msg };
     }
+}
+
+/**
+ * 专为 AI 场景设计的非阻塞异步请求函数（原生 fetch + AbortSignal 超时与取消，彻底杜绝 Requesting... 遮罩）
+ */
+export async function lvAiPost(
+    endpoint: string,
+    payload: Record<string, unknown>,
+    options?: { signal?: AbortSignal; timeoutMs?: number }
+): Promise<{ code: number; msg: string; data?: any }> {
+    const timeoutMs = options?.timeoutMs ?? 90000;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    const onAbort = () => ctrl.abort();
+    if (options?.signal) {
+        if (options.signal.aborted) ctrl.abort();
+        else options.signal.addEventListener("abort", onAbort, { once: true });
+    }
+    try {
+        const res = await fetch(endpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+            signal: ctrl.signal,
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return await res.json();
+    } catch (err: any) {
+        if (ctrl.signal.aborted && options?.signal?.aborted) {
+            throw new Error("AI request aborted");
+        }
+        if (ctrl.signal.aborted) {
+            throw new Error(`AI request timeout after ${timeoutMs}ms`);
+        }
+        throw err;
+    } finally {
+        clearTimeout(timer);
+        if (options?.signal) options.signal.removeEventListener("abort", onAbort);
+    }
+}
+
+/**
+ * 全生态通用的 AI 思考阶段感知与进度追踪控制器（Socratic AI Perception Pattern）
+ * 借鉴小驴考试苏格拉底导学设计：通过已耗时秒数动态推进思考阶段提示，
+ * 消除死等恐慌，提供秒级计时、阶梯文案与可取消的优雅交互。
+ */
+export interface LvAiStageDefinition {
+    /** 达到该秒数后激活此阶段（从 0 开始升序排列） */
+    afterSec: number;
+    /** 该阶段的文字描述（如「正在深入解析笔记上下文…」） */
+    text: string;
+    /** 该阶段的图标（如「🔍」、「💡」、「✍️」、「✨」） */
+    icon?: string;
+}
+
+export type LvAiPresetScenario = "socratic" | "question-gen" | "extract-contacts" | "transform" | "doc-judge" | "general";
+
+export function getLvAiPresetStages(scenario: LvAiPresetScenario): LvAiStageDefinition[] {
+    switch (scenario) {
+        case "socratic":
+            return [
+                { afterSec: 0, text: "🔍 正在深入解析本题考点与题干脉络…", icon: "🔍" },
+                { afterSec: 3, text: "💡 正在审视思维推导路径，构思启发引导切入点…", icon: "💡" },
+                { afterSec: 8, text: "✍️ 正在组织单步启发式提问（引导自主推导，绝不剧透）…", icon: "✍️" },
+                { afterSec: 16, text: "✨ 正在润色语言与排版格式，马上就来…", icon: "✨" },
+            ];
+        case "question-gen":
+            return [
+                { afterSec: 0, text: "📖 正在快速阅读与理解笔记素材上下文…", icon: "📖" },
+                { afterSec: 3, text: "🎯 正在提炼核心知识点与主动回忆记忆锚点…", icon: "🎯" },
+                { afterSec: 8, text: "✍️ 正在生成高质量问答题目或多维试题选项…", icon: "✍️" },
+                { afterSec: 16, text: "✨ 正在校验格式规范并优化语言表述，即将完成…", icon: "✨" },
+            ];
+        case "extract-contacts":
+            return [
+                { afterSec: 0, text: "🔍 正在通读上下文并识别文本段落…", icon: "🔍" },
+                { afterSec: 3, text: "👥 正在智能识别人名、企业职位、联系方式与称谓…", icon: "👥" },
+                { afterSec: 8, text: "🏷️ 正在归纳关键互动场景、约定事项与标签…", icon: "🏷️" },
+                { afterSec: 16, text: "✨ 正在结构化生成人脉候选卡片，马上就好…", icon: "✨" },
+            ];
+        case "transform":
+            return [
+                { afterSec: 0, text: "🔍 正在理解原文主旨与语境语调…", icon: "🔍" },
+                { afterSec: 3, text: "✍️ 正在按照要求进行深度重构与智能改写…", icon: "✍️" },
+                { afterSec: 8, text: "✨ 正在润色文字流程度与格式，即将完成…", icon: "✨" },
+            ];
+        case "doc-judge":
+            return [
+                { afterSec: 0, text: "⚖️ 正在深度对比两篇文档或提取网页核心正文…", icon: "⚖️" },
+                { afterSec: 3, text: "📊 正在多维度测算语义重合度与核心差异…", icon: "📊" },
+                { afterSec: 8, text: "💡 正在生成专家级研判结论与处置建议…", icon: "💡" },
+            ];
+        case "general":
+        default:
+            return [
+                { afterSec: 0, text: "🔍 正在解析任务输入与上下文信息…", icon: "🔍" },
+                { afterSec: 3, text: "💡 正在调用模型构思核心逻辑…", icon: "💡" },
+                { afterSec: 8, text: "✍️ 正在生成结构化内容…", icon: "✍️" },
+                { afterSec: 16, text: "✨ 正在完成最后润色，马上就来…", icon: "✨" },
+            ];
+    }
+}
+
+export interface LvAiProgressState {
+    elapsedSec: number;
+    stageText: string;
+    stageIcon: string;
+    busy: boolean;
+}
+
+export interface LvAiProgressTracker {
+    getElapsedSec: () => number;
+    getStageText: () => string;
+    getStageIcon: () => string;
+    getState: () => LvAiProgressState;
+    stop: () => void;
+    dispose: () => void;
+    renderThinkingCardHtml: (options?: {
+        title?: string;
+        cancelLabel?: string;
+        cancelBtnId?: string;
+        extraClass?: string;
+    }) => string;
+}
+
+export function createLvAiProgressTracker(options: {
+    scenario?: LvAiPresetScenario;
+    stages?: LvAiStageDefinition[];
+    defaultIcon?: string;
+    onUpdate?: (state: LvAiProgressState) => void;
+    onCancel?: () => void;
+}): LvAiProgressTracker {
+    const stages = (options.stages && options.stages.length > 0)
+        ? options.stages.slice().sort((a, b) => a.afterSec - b.afterSec)
+        : getLvAiPresetStages(options.scenario || "general");
+
+    let elapsedSec = 0;
+    let timer: any = null;
+    let disposed = false;
+
+    const resolveCurrentStage = (sec: number): { text: string; icon: string } => {
+        let active = stages[0] || { afterSec: 0, text: "正在思考…", icon: options.defaultIcon || "✨" };
+        for (const s of stages) {
+            if (sec >= s.afterSec) {
+                active = s;
+            } else {
+                break;
+            }
+        }
+        return {
+            text: active.text,
+            icon: active.icon || options.defaultIcon || "✨",
+        };
+    };
+
+    let current = resolveCurrentStage(0);
+
+    const tick = () => {
+        if (disposed) return;
+        elapsedSec += 1;
+        current = resolveCurrentStage(elapsedSec);
+        options.onUpdate?.({
+            elapsedSec,
+            stageText: current.text,
+            stageIcon: current.icon,
+            busy: true,
+        });
+        if (!disposed) {
+            timer = setTimeout(tick, 1000);
+        }
+    };
+
+    timer = setTimeout(tick, 1000);
+
+    const renderThinkingCardHtml = (cardOpts?: {
+        title?: string;
+        cancelLabel?: string;
+        cancelBtnId?: string;
+        extraClass?: string;
+    }): string => {
+        const titleHtml = cardOpts?.title ? `<div class="lv-ai-thinking__title">${escapeHtml(cardOpts.title)}</div>` : "";
+        const cancelBtnId = cardOpts?.cancelBtnId || "lv-ai-thinking-cancel-btn";
+        const cancelHtml = cardOpts?.cancelLabel
+            ? `<button type="button" class="b3-button b3-button--cancel lv-ai-thinking__cancel" id="${cancelBtnId}">${escapeHtml(cardOpts.cancelLabel)}</button>`
+            : "";
+        return [
+            `<div class="lv-ai-thinking ${cardOpts?.extraClass || ""}" role="status" aria-live="polite">`,
+            titleHtml,
+            `  <div class="lv-ai-thinking__glow">`,
+            `    <span class="lv-ai-thinking__icon">${current.icon}</span>`,
+            `  </div>`,
+            `  <div class="lv-ai-thinking__stage">${escapeHtml(current.text)}</div>`,
+            `  <div class="lv-ai-thinking__timer">已思考 <b>${elapsedSec}</b> 秒</div>`,
+            `  <div class="lv-ai-thinking__progress"><div class="lv-ai-thinking__bar"></div></div>`,
+            cancelHtml,
+            `</div>`,
+        ].join("\n");
+    };
+
+    return {
+        getElapsedSec: () => elapsedSec,
+        getStageText: () => current.text,
+        getStageIcon: () => current.icon,
+        getState: () => ({
+            elapsedSec,
+            stageText: current.text,
+            stageIcon: current.icon,
+            busy: !disposed,
+        }),
+        stop: () => {
+            disposed = true;
+            if (timer) clearTimeout(timer);
+            timer = null;
+        },
+        dispose: () => {
+            disposed = true;
+            if (timer) clearTimeout(timer);
+            timer = null;
+        },
+        renderThinkingCardHtml,
+    };
 }
 
 const CATEGORY_EMOJI_MAP: Record<string, string> = {
@@ -11051,7 +11954,9 @@ export async function resolveDailyNotebookId(): Promise<string> {
     try {
         if (typeof window !== "undefined") {
             const w = window as any;
-            const stored = w.siyuan?.storage?.["local-dailynoteid"] || (w.siyuan?.config?.general as any)?.dailyNote?.notebook;
+            const stored = w.siyuan?.storage?.["local-dailynoteid"]
+                || (w.siyuan?.config?.note as any)?.dailyNote?.notebook
+                || (w.siyuan?.config?.general as any)?.dailyNote?.notebook;
             if (stored && typeof stored === "string" && stored.trim()) {
                 cachedDailyNotebookId = stored.trim();
                 lastNotebookCheckTime = now;
@@ -11067,10 +11972,31 @@ export async function resolveDailyNotebookId(): Promise<string> {
         }
     } catch { /* ignore */ }
 
+    // 优先通过数据库查找用户已有日记正身所在笔记本（杜绝误创插件分立日记）
+    try {
+        const sqlRes = await lvKernelPost("/api/query/sql", {
+            stmt: "SELECT box FROM blocks WHERE type='d' AND (ial LIKE '%custom-dailynote-%' OR hpath LIKE '%/daily note/%' OR hpath LIKE '%/日记/%') AND box != '' AND content NOT LIKE '%(冲突%' AND content NOT LIKE '%conflict%' AND content NOT LIKE '%(Conflicted%' AND hpath NOT LIKE '%(冲突%' AND hpath NOT LIKE '%conflict%' AND hpath NOT LIKE '%(Conflicted%' ORDER BY updated DESC LIMIT 1",
+        });
+        if (sqlRes.code === 0 && Array.isArray(sqlRes.data) && sqlRes.data[0]?.box) {
+            const candidateBox = String(sqlRes.data[0].box).trim();
+            const openNbs = await listOpenNotebooks();
+            const match = openNbs.find((nb) => nb.id === candidateBox && !/管家|人脉|题库|闪卡|拾遗|生态|空间|exam|contacts|home|checkin|glean/i.test(nb.name));
+            if (match && match.id) {
+                cachedDailyNotebookId = match.id;
+                lastNotebookCheckTime = now;
+                return cachedDailyNotebookId;
+            }
+        }
+    } catch { /* ignore */ }
+
     try {
         const openNbs = await listOpenNotebooks();
         if (openNbs.length > 0) {
-            const preferred = openNbs.find((nb) => /日记|daily|journal|小驴/i.test(nb.name)) || openNbs[0];
+            // 严格排除插件专属账本（如“🏠 小驴管家”、“人脉”、“题库”），优先锁定主日记本或默认主笔记本
+            const preferred = openNbs.find((nb) => /^(日记|Daily|Journal|我的笔记|默认)/i.test(nb.name))
+                || openNbs.find((nb) => /日记|daily\s*note|journal/i.test(nb.name) && !/管家|人脉|题库|闪卡|拾遗|生态|空间|exam|contacts|home|checkin|glean/i.test(nb.name))
+                || openNbs.find((nb) => !/管家|人脉|题库|闪卡|拾遗|生态|空间|exam|contacts|home|checkin|glean/i.test(nb.name))
+                || openNbs[0];
             if (preferred && preferred.id) {
                 cachedDailyNotebookId = preferred.id;
                 lastNotebookCheckTime = now;
@@ -11817,6 +12743,53 @@ function openEcosystemRestoreDialog(): void {
     });
 }
 
+function lvConfirm(title: string, message: string): Promise<boolean> {
+    if (typeof document === "undefined") return Promise.resolve(false);
+    return new Promise((resolve) => {
+        let settled = false;
+        const mask = document.createElement("div");
+        mask.className = "b3-dialog__container lv-dialog";
+        mask.style.zIndex = "3000";
+        mask.innerHTML = `
+            <div class="b3-dialog" style="max-width: 420px; width: 90vw;">
+                <div class="b3-dialog__header">
+                    <div class="b3-dialog__title">${escapeHtml(title)}</div>
+                    <button class="b3-dialog__close" type="button" aria-label="关闭"><svg><use xlink:href="#iconClose"></use></svg></button>
+                </div>
+                <div class="b3-dialog__content" style="padding: 16px 20px; line-height: 1.6; font-size: 13px; color: var(--b3-theme-on-surface); white-space: pre-wrap;">${escapeHtml(message)}</div>
+                <div class="b3-dialog__action">
+                    <button class="b3-button b3-button--cancel" type="button">取消</button>
+                    <button class="b3-button b3-button--text" type="button">确认</button>
+                </div>
+            </div>
+        `;
+        const close = (result: boolean) => {
+            if (settled) return;
+            settled = true;
+            document.removeEventListener("keydown", onKeyDown, true);
+            mask.remove();
+            resolve(result);
+        };
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === "Escape") {
+                e.preventDefault();
+                close(false);
+            } else if (e.key === "Enter") {
+                e.preventDefault();
+                close(true);
+            }
+        };
+        document.addEventListener("keydown", onKeyDown, true);
+        mask.querySelector(".b3-dialog__close")?.addEventListener("click", () => close(false));
+        mask.querySelector(".b3-button--cancel")?.addEventListener("click", () => close(false));
+        mask.querySelector(".b3-button--text")?.addEventListener("click", () => close(true));
+        mask.addEventListener("click", (e) => {
+            if (e.target === mask) close(false);
+        });
+        document.body.appendChild(mask);
+    });
+}
+
 /** 全思源文档级查重、对账与同步冲突治理中枢 */
 export function openConflictResolverDialog(): void {
     let activeTab: "doc-titles" | "doc-blocks" | "sync-conflict" = "doc-titles";
@@ -11824,10 +12797,12 @@ export function openConflictResolverDialog(): void {
     let conflictDocs: LvConflictDocItem[] = [];
     let dupLifeLogState: { removedCount: number; duplicateGroups: number; details: string[] } = { removedCount: 0, duplicateGroups: 0, details: [] };
     let dupClips: LvDuplicateClipGroup[] = [];
+    let orphanDailyNotes: LvOrphanDailyNoteEntry[] = [];
     let docDupBlocks: LvDocDuplicateBlockGroup[] = [];
     let searchKeyword = "";
     let currentMinLength = 6;
     let filterOnlyEmpty = false;
+    let filterExcludeBenign = true;
 
     const currentDoc = getCurrentOpenDocInfo();
 
@@ -11865,7 +12840,10 @@ export function openConflictResolverDialog(): void {
                         totalChildInAllRecycle += toRecycle.reduce((acc, cur) => acc + (cur.childCount || 0), 0);
                     }
                     if (totalChildInAllRecycle > 0 && typeof window !== "undefined") {
-                        const ok = window.confirm(`⚠️ 全库批量清理安全拦截：\n\n全库待清理的同名副本中，共包含 ${totalChildInAllRecycle} 篇受级联影响的子文档！\n\n为确保知识库层级安全，请确认是否一并移入废纸篓（可在思源回收站随时还原）？`);
+                        const ok = await lvConfirm(
+                            "⚠️ 全库批量清理安全拦截",
+                            `全库待清理的同名副本中，共包含 ${totalChildInAllRecycle} 篇受级联影响的子文档！\n\n为确保知识库层级安全，请确认是否一并移入废纸篓（可在思源回收站随时还原）？`
+                        );
                         if (!ok) {
                             if (saveBtn) saveBtn.textContent = origLabel;
                             return;
@@ -11970,9 +12948,9 @@ export function openConflictResolverDialog(): void {
         const bTitles = mask?.querySelector<HTMLElement>(".lv-dup-badge-titles");
         const bBlocks = mask?.querySelector<HTMLElement>(".lv-dup-badge-blocks");
         const bConflicts = mask?.querySelector<HTMLElement>(".lv-dup-badge-conflicts");
-        if (bTitles) bTitles.textContent = String(dupDocGroups.length);
+        if (bTitles) bTitles.textContent = String(dupDocGroups.filter(g => !g.isBenign).length);
         if (bBlocks) bBlocks.textContent = String(docDupBlocks.length);
-        if (bConflicts) bConflicts.textContent = String(conflictDocs.length + dupLifeLogState.duplicateGroups + dupClips.length);
+        if (bConflicts) bConflicts.textContent = String(conflictDocs.length + dupLifeLogState.duplicateGroups + dupClips.length + orphanDailyNotes.length);
     };
 
     const renderCurrentTab = () => {
@@ -11993,51 +12971,64 @@ export function openConflictResolverDialog(): void {
             let filteredGroups = kw
                 ? dupDocGroups.filter(g => g.title.toLowerCase().includes(kw) || g.docs.some(d => d.hpath.toLowerCase().includes(kw)))
                 : dupDocGroups;
+            if (filterExcludeBenign) {
+                filteredGroups = filteredGroups.filter(g => !g.isBenign);
+            }
             if (filterOnlyEmpty) {
                 filteredGroups = filteredGroups.filter(g => g.docs.some(d => d.length === 0));
             }
 
+            const benignCount = dupDocGroups.filter(g => g.isBenign).length;
+
             tabView.innerHTML = `
                 <div style="display:flex;gap:6px;margin-bottom:4px;align-items:center;">
                     <input type="search" class="lv-dup-search-input" placeholder="🔍 快速过滤同名文档（输入标题或路径关键字）…" value="${escapeHtml(searchKeyword)}" style="flex:1;box-sizing:border-box;padding:6px 10px;border-radius:6px;border:1px solid var(--lv-lp-border,rgba(15,23,42,0.12));background:var(--lv-lp-card-bg,#fff);font-size:11.5px;color:var(--lv-lp-text,#0f172a);outline:none;">
+                    <button type="button" class="lv-qw-tag-chip lv-toggle-benign-filter-btn" style="padding:5px 9px;font-size:11px;white-space:nowrap;${filterExcludeBenign ? 'background:rgba(16,185,129,0.12);color:#059669;border-color:rgba(16,185,129,0.3);font-weight:700;' : ''}" title="点击切换是否显示月份（如11月）、年份（如2024）等合法同名结构">🟢 ${filterExcludeBenign ? `已排除 ${benignCount} 组时间/结构同名` : "显示全部 (含月份/年份)"}</button>
                     <button type="button" class="lv-qw-tag-chip lv-toggle-empty-filter-btn" style="padding:5px 9px;font-size:11px;white-space:nowrap;${filterOnlyEmpty ? 'background:rgba(239,68,68,0.12);color:#ef4444;border-color:rgba(239,68,68,0.3);font-weight:700;' : ''}">⚪ 仅看含空壳组</button>
                 </div>
                 <div class="lv-restore-warn" style="font-size:11px;margin-bottom:6px;">
-                    全库共发现 <strong>${dupDocGroups.length}</strong> 组同名文档${kw || filterOnlyEmpty ? `（当前匹配到 <strong>${filteredGroups.length}</strong> 组）` : ""}。系统自动优先推荐绿色【真身】（含子文档的目录树获最高保护权重），支持点击「设为真身」、「⚖️ 对比」或「清理本组副本」。
+                    全库共发现 <strong>${dupDocGroups.length}</strong> 组同名文档${benignCount > 0 && filterExcludeBenign ? `（已智能保护并隐去 <strong>${benignCount}</strong> 组月份/年份/章节结构名）` : ""}。系统支持充分内容比对，独立主题请勿合并。
                 </div>
                 ${filteredGroups.length === 0 ? `
-                    <div style="text-align:center;padding:24px;color:var(--lv-lp-text-sub,#64748b);">无匹配关键词或空壳条件的同名文档</div>
+                    <div style="text-align:center;padding:24px;color:var(--lv-lp-text-sub,#64748b);">当前视图下无匹配的疑似重复同名文档（合法时间归档已受保护）</div>
                 ` : filteredGroups.map((g) => {
                     const safeId = escapeHtml(g.title).replace(/[^a-zA-Z0-9_\u4e00-\u9fa5]/g, "_");
                     return `
                         <div style="padding:8px 10px;border-radius:8px;background:var(--lv-lp-panel-bg,#f8fafc);border:1px solid var(--lv-lp-border,rgba(15,23,42,0.1));display:flex;flex-direction:column;gap:6px;">
                             <div style="display:flex;align-items:center;justify-content:space-between;font-weight:600;">
-                                <span>《${escapeHtml(g.title)}》 <span style="font-size:10px;opacity:.75;padding:1px 6px;border-radius:4px;background:var(--lv-lp-accent-soft);color:var(--lv-lp-accent);">${g.count} 篇同名</span></span>
-                                <div style="display:flex;gap:4px;align-items:center;">
-                                    <button type="button" class="lv-qw-tag-chip lv-group-diff-btn" data-group-title="${escapeHtml(g.title)}" style="padding:2px 8px;font-size:10.5px;color:var(--lv-lp-accent);background:var(--lv-lp-accent-soft);border:1px solid var(--lv-lp-border);">⚖️ 对比</button>
-                                    <button type="button" class="lv-qw-tag-chip lv-group-recycle-btn" data-group-title="${escapeHtml(g.title)}" style="padding:2px 8px;font-size:10.5px;color:#ef4444;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.2);">🧹 清理本组副本</button>
+                                <div style="display:flex;align-items:center;gap:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                                    <span>《${escapeHtml(g.title)}》</span>
+                                    <span style="font-size:10px;opacity:.75;padding:1px 6px;border-radius:4px;background:var(--lv-lp-accent-soft);color:var(--lv-lp-accent);">${g.count} 篇同名</span>
+                                    ${g.isBenign ? `<span style="font-size:10px;padding:1px 6px;border-radius:4px;background:rgba(16,185,129,0.12);color:#059669;font-weight:600;">🟢 时间/结构目录（合法同名）</span>` : ""}
+                                    ${g.isContentDivergent ? `<span style="font-size:10px;padding:1px 6px;border-radius:4px;background:rgba(245,158,11,0.12);color:#d97706;font-weight:600;" title="${escapeHtml(g.divergenceReason || '')}">💡 路径/内容独立 (建议保留两者)</span>` : ""}
+                                </div>
+                                <div style="display:flex;gap:4px;align-items:center;flex-shrink:0;">
+                                    <button type="button" class="lv-qw-tag-chip lv-group-diff-btn" data-group-title="${escapeHtml(g.title)}" style="padding:2px 8px;font-size:10.5px;color:var(--lv-lp-accent);background:var(--lv-lp-accent-soft);border:1px solid var(--lv-lp-border);">⚖️ 充分对比</button>
+                                    <button type="button" class="lv-qw-tag-chip lv-group-ai-judge-btn" data-group-title="${escapeHtml(g.title)}" style="padding:2px 8px;font-size:10.5px;color:#7c3aed;background:rgba(124,58,237,0.08);border:1px solid rgba(124,58,237,0.25);font-weight:700;" title="调动思源 AI 深入分析两篇文档的语义关系与处置建议（AI 仅供参谋，不擅自合并）">🤖 AI 研判</button>
+                                    ${!g.isBenign ? `<button type="button" class="lv-qw-tag-chip lv-group-recycle-btn" data-group-title="${escapeHtml(g.title)}" style="padding:2px 8px;font-size:10.5px;color:#ef4444;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.2);">🧹 清理本组副本</button>` : ""}
                                 </div>
                             </div>
                             <div class="lv-diff-drawer-${safeId}" style="display:none;padding:8px;border-radius:6px;background:var(--lv-lp-card-bg,#fff);border:1px dashed var(--lv-lp-accent);font-size:11px;"></div>
+                            <div class="lv-ai-drawer-${safeId}" style="display:none;padding:10px 12px;border-radius:8px;background:var(--lv-lp-card-bg,#fff);border:1px solid rgba(124,58,237,0.3);font-size:11px;box-shadow:0 2px 10px rgba(124,58,237,0.06);"></div>
                             <div style="display:flex;flex-direction:column;gap:4px;">
                                 ${g.docs.map((d) => {
                                     const isKeep = d.id === g.recommendedKeepId;
                                     return `
-                                        <div class="lv-doc-entry-row" data-doc-id="${d.id}" data-doc-box="${d.box}" style="display:flex;flex-direction:column;padding:5px 8px;border-radius:6px;background:var(--lv-lp-card-bg,#fff);border:1px solid ${isKeep ? "#10b981" : "var(--lv-lp-border)"};font-size:11px;">
+                                        <div class="lv-doc-entry-row" data-doc-id="${d.id}" data-doc-box="${d.box}" style="display:flex;flex-direction:column;padding:5px 8px;border-radius:6px;background:var(--lv-lp-card-bg,#fff);border:1px solid ${isKeep && !g.isBenign ? "#10b981" : "var(--lv-lp-border)"};font-size:11px;">
                                             <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
                                                 <div style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
-                                                    ${isKeep ? `<span style="color:#10b981;font-weight:700;margin-right:4px;">[🌟 推荐真身]</span>` : `<span style="color:#94a3b8;margin-right:4px;">[副本]</span>`}
+                                                    ${g.isBenign ? `<span style="color:#059669;font-weight:600;margin-right:4px;">[📁 目录节点]</span>` : isKeep ? `<span style="color:#10b981;font-weight:700;margin-right:4px;">[🌟 推荐真身]</span>` : `<span style="color:#94a3b8;margin-right:4px;">[副本]</span>`}
                                                     <span style="opacity:.85;font-weight:500;" title="${escapeHtml(d.hpath)}">${escapeHtml(d.hpath || "/" + d.id)}</span>
                                                     <span style="opacity:.55;margin-left:6px;font-size:10.5px;">(${d.length} 字 · ${formatSyTimestamp(d.updated)})</span>
-                                                    ${d.length === 0 ? `<span style="font-size:10px;padding:1px 5px;border-radius:4px;background:rgba(100,116,139,0.12);color:#64748b;font-weight:600;margin-left:4px;" title="此文档内容为空（0字），通常为误点新建产生的空壳">⚪ 0字空壳</span>` : ""}
+                                                    ${d.length === 0 ? `<span style="font-size:10px;padding:1px 5px;border-radius:4px;background:rgba(100,116,139,0.12);color:var(--lv-lp-text-sub,#94a3b8);font-weight:600;margin-left:4px;" title="此文档内容为空（0字），通常为误点新建产生的空壳">⚪ 0字空壳</span>` : ""}
                                                     ${(d.childCount || 0) > 0 ? `<span style="font-size:10px;padding:1px 5px;border-radius:4px;background:rgba(245,158,11,0.12);color:#d97706;font-weight:600;margin-left:4px;" title="此文档下含有 ${d.childCount} 篇子文档，移入回收站将同时级联移动！">📁 含 ${d.childCount} 篇子文档</span>` : ""}
                                                 </div>
                                                 <div style="display:flex;gap:4px;flex-shrink:0;">
-                                                    ${!isKeep ? `<button type="button" class="lv-qw-tag-chip lv-set-keep-btn" data-group-title="${escapeHtml(g.title)}" data-doc-id="${d.id}" style="padding:2px 6px;font-size:10px;color:var(--lv-lp-accent);">设为真身</button>` : ""}
+                                                    ${!isKeep && !g.isBenign ? `<button type="button" class="lv-qw-tag-chip lv-set-keep-btn" data-group-title="${escapeHtml(g.title)}" data-doc-id="${d.id}" style="padding:2px 6px;font-size:10px;color:var(--lv-lp-accent);">设为真身</button>` : ""}
                                                     <button type="button" class="lv-qw-tag-chip lv-doc-snippet-btn" data-doc-id="${d.id}" style="padding:2px 7px;font-size:10.5px;">👁 摘要</button>
                                                     <button type="button" class="lv-qw-tag-chip lv-doc-jump-btn" data-doc-id="${d.id}" style="padding:2px 7px;font-size:10.5px;">打开</button>
                                                     <button type="button" class="lv-qw-tag-chip lv-doc-more-btn" data-doc-id="${d.id}" data-doc-box="${d.box}" style="padding:2px 6px;font-size:11px;" title="思源原生菜单 (右键/重命名/移动/历史/导出)">⋯</button>
-                                                    ${!isKeep ? `<button type="button" class="lv-qw-tag-chip lv-doc-recycle-btn" data-doc-id="${d.id}" data-doc-box="${d.box}" data-child-count="${d.childCount || 0}" data-doc-title="${escapeHtml(g.title)}" style="padding:2px 7px;font-size:10.5px;color:#ef4444;">移入回收站</button>` : ""}
+                                                    ${!g.isBenign ? `<button type="button" class="lv-qw-tag-chip lv-doc-recycle-btn" data-doc-id="${d.id}" data-doc-box="${d.box}" data-child-count="${d.childCount || 0}" data-doc-title="${escapeHtml(g.title)}" style="padding:2px 7px;font-size:10.5px;color:#ef4444;">移入回收站</button>` : ""}
                                                 </div>
                                             </div>
                                             <div class="lv-snippet-drawer-${d.id}" style="display:none;margin-top:5px;padding:5px 8px;border-radius:4px;background:rgba(15,23,42,0.03);font-size:10.5px;color:var(--lv-lp-text-sub,#64748b);border-left:2px solid var(--lv-lp-accent);word-break:break-all;"></div>
@@ -12198,6 +13189,49 @@ export function openConflictResolverDialog(): void {
                         </div>
                     `}
                 </div>
+                <div style="padding:10px 12px;border-radius:9px;background:var(--lv-lp-panel-bg);border:1px solid var(--lv-lp-border);display:flex;flex-direction:column;gap:6px;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;">
+                        <strong>4. 跨笔记本分立孤立日记 (Orphan Daily Notes)</strong>
+                        <div style="display:flex;align-items:center;gap:6px;">
+                            <span style="font-weight:600;color:${orphanDailyNotes.length > 0 ? "#f59e0b" : "#10b981"};">${orphanDailyNotes.length > 0 ? `⚠️ 发现 ${orphanDailyNotes.length} 篇分立日记` : "✓ 无孤立日记"}</span>
+                        </div>
+                    </div>
+                    ${orphanDailyNotes.length === 0 ? `
+                        <div style="font-size:11px;color:#10b981;">✓ 全生态日记路径规范，无误建在插件专属本的孤立日记。</div>
+                    ` : `
+                        <div style="font-size:11px;color:var(--lv-lp-text-sub);margin-bottom:4px;">
+                            💡 检测到历史版本偶发将今日日记创建在了插件专属本（如管家/生态本）。点击【一键合并】可将未归并流水安全迁移回主日记并清理空文档。
+                        </div>
+                        <div style="display:flex;flex-direction:column;gap:5px;max-height:220px;overflow-y:auto;">
+                            ${orphanDailyNotes.map((d) => {
+                                const aiAdv = lvAiJudge.judgeOrphanDailyNote(d);
+                                return `
+                                <div style="display:flex;flex-direction:column;gap:4px;padding:6px 8px;border-radius:6px;background:var(--lv-lp-card-bg,#fff);border:1px solid rgba(245,158,11,0.25);font-size:11px;">
+                                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                                        <div style="display:flex;align-items:center;gap:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:70%;">
+                                            <span style="font-weight:700;color:#d97706;">📅 ${escapeHtml(d.date)}</span>
+                                            <span style="font-size:10px;padding:1px 5px;border-radius:4px;background:rgba(100,116,139,0.12);color:#475569;">${escapeHtml(d.boxName)}</span>
+                                            ${d.isEmpty ? `<span style="font-size:10px;color:#94a3b8;">(0字空占位)</span>` : `<span style="font-size:10px;color:#059669;font-weight:600;">(含 ${d.pendingBlocksCount || 1} 笔流水 · ${d.length}字)</span>`}
+                                        </div>
+                                        <div style="display:flex;gap:4px;flex-shrink:0;">
+                                            <button type="button" class="lv-qw-tag-chip lv-doc-jump-btn" data-doc-id="${d.id}" style="padding:1px 5px;font-size:10px;">打开</button>
+                                            <button type="button" class="lv-qw-tag-chip lv-merge-orphan-daily-btn" data-orphan-id="${d.id}" style="padding:2px 8px;font-size:10.5px;color:#2563eb;background:rgba(37,99,235,0.08);border:1px solid rgba(37,99,235,0.25);font-weight:700;">${d.isEmpty ? "🧹 清理空占位" : "🔄 一键合并进主日记"}</button>
+                                        </div>
+                                    </div>
+                                    <div style="font-size:10.5px;color:var(--lv-lp-text-sub);background:rgba(15,23,42,0.02);padding:4px 6px;border-radius:4px;word-break:break-all;">
+                                        ${escapeHtml(d.snippet)}
+                                    </div>
+                                    <div style="font-size:10px;padding:3px 6px;border-radius:4px;background:rgba(124,58,237,0.06);color:#6d28d9;display:flex;align-items:center;gap:4px;">
+                                        <span>🤖 AI 参谋研判：</span><span>${escapeHtml(aiAdv.recommendation)}</span>
+                                    </div>
+                                    <div style="font-size:10px;color:${d.mainDocId ? "#10b981" : "#64748b"};display:flex;align-items:center;gap:4px;">
+                                        ${d.mainDocId ? `✓ 对应主日记已就绪 (${d.mainDocLength || 0}字)` : "ℹ️ 主日记尚未生成（合并时将自动初始化主日记）"}
+                                    </div>
+                                </div>
+                            `;}).join("")}
+                        </div>
+                    `}
+                </div>
             `;
         }
     };
@@ -12209,13 +13243,14 @@ export function openConflictResolverDialog(): void {
         conflictDocs = await lvDeduplicator.scanConflictDocs();
         dupLifeLogState = await lvDeduplicator.deduplicateDailyLifeLogs(undefined, true);
         dupClips = await lvDeduplicator.findDuplicateClips();
+        orphanDailyNotes = await lvDeduplicator.scanOrphanDailyNotes();
         if (currentDoc?.id) {
             docDupBlocks = await lvDeduplicator.scanDocDuplicateBlocks(currentDoc.id, currentMinLength);
         }
         renderCurrentTab();
     };
 
-    mask?.addEventListener("click", (e) => {
+    mask?.addEventListener("click", async (e) => {
         const tabBtn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>(".lv-conflict-tab");
         if (tabBtn) {
             e.stopPropagation();
@@ -12256,7 +13291,10 @@ export function openConflictResolverDialog(): void {
             const childCnt = Number(recycleBtn.getAttribute("data-child-count") || 0);
             if (childCnt > 0 && typeof window !== "undefined") {
                 const title = recycleBtn.getAttribute("data-doc-title") || "该文档";
-                const ok = window.confirm(`⚠️ 安全拦截告警：\n\n文档《${title}》下含有 ${childCnt} 篇子文档！\n移入废纸篓将同时级联移动这 ${childCnt} 篇子文档。\n\n请确认是否仍要移入回收站？`);
+                const ok = await lvConfirm(
+                    "⚠️ 安全拦截告警",
+                    `文档《${title}》下含有 ${childCnt} 篇子文档！\n移入废纸篓将同时级联移动这 ${childCnt} 篇子文档。\n\n请确认是否仍要移入回收站？`
+                );
                 if (!ok) return;
             }
             if (docId) {
@@ -12327,7 +13365,7 @@ export function openConflictResolverDialog(): void {
                                         </div>
                                     </div>
                                     <div style="padding:6px;border-radius:5px;background:rgba(15,23,42,0.03);border:1px solid var(--lv-lp-border);">
-                                        <div style="color:#64748b;font-weight:700;margin-bottom:2px;">📑 候选副本</div>
+                                        <div style="color:var(--lv-lp-text-sub,#94a3b8);font-weight:700;margin-bottom:2px;">📑 候选副本</div>
                                         <div style="font-size:10px;color:var(--lv-lp-text-sub);">${escapeHtml(candidateDoc.hpath || "/" + candidateDoc.id)}</div>
                                         <div style="margin:4px 0;font-size:10.5px;">${candidateDoc.length} 字 · ${candidateDoc.childCount ? `${candidateDoc.childCount} 篇子文档 · ` : ""}${formatSyTimestamp(candidateDoc.updated)}</div>
                                         <div style="font-family:monospace;font-size:10px;color:var(--lv-lp-text);background:var(--lv-lp-card-bg);padding:4px 6px;border-radius:4px;border:1px solid var(--lv-lp-border);">${escapeHtml(candSnippet || "（无段落正文）")}</div>
@@ -12349,6 +13387,107 @@ export function openConflictResolverDialog(): void {
             return;
         }
 
+        const aiJudgeBtn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>(".lv-group-ai-judge-btn");
+        if (aiJudgeBtn) {
+            e.stopPropagation();
+            hapticFeedback(6);
+            const grpTitle = aiJudgeBtn.getAttribute("data-group-title");
+            const targetGroup = dupDocGroups.find((g) => g.title === grpTitle);
+            if (targetGroup) {
+                const safeId = escapeHtml(targetGroup.title).replace(/[^a-zA-Z0-9_\u4e00-\u9fa5]/g, "_");
+                const aiDrawer = mask?.querySelector<HTMLElement>(`.lv-ai-drawer-${safeId}`);
+                if (aiDrawer) {
+                    if (aiDrawer.style.display === "none") {
+                        aiDrawer.style.display = "block";
+                        aiDrawer.innerHTML = `
+                            <div style="text-align:center;padding:16px;color:#7c3aed;display:flex;align-items:center;justify-content:center;gap:6px;">
+                                <span>⏳</span>
+                                <span>正在调动思源 AI 深入研判文档语义与知识库拓扑（AI 仅供参谋，不擅自合并）…</span>
+                            </div>
+                        `;
+                        const doc1 = targetGroup.docs[0];
+                        const doc2 = targetGroup.docs[1] || doc1;
+                        if (!doc1 || !doc2) {
+                            aiDrawer.style.display = "none";
+                            return;
+                        }
+                        void Promise.all([
+                            lvDeduplicator.getDocPreviewSnippet(doc1.id, 500),
+                            lvDeduplicator.getDocPreviewSnippet(doc2.id, 500),
+                        ]).then(async ([snip1, snip2]) => {
+                            const info1: LvAiJudgeDocInfo = {
+                                id: doc1.id,
+                                title: targetGroup.title,
+                                box: doc1.box,
+                                hpath: doc1.hpath,
+                                updated: doc1.updated,
+                                length: doc1.length,
+                                snippet: snip1,
+                            };
+                            const info2: LvAiJudgeDocInfo = {
+                                id: doc2.id,
+                                title: targetGroup.title,
+                                box: doc2.box,
+                                hpath: doc2.hpath,
+                                updated: doc2.updated,
+                                length: doc2.length,
+                                snippet: snip2,
+                            };
+                            const report = await lvAiJudge.judgeDocPair(info1, info2);
+
+                            aiDrawer.innerHTML = `
+                                <div style="display:flex;flex-direction:column;gap:8px;">
+                                    <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(124,58,237,0.15);padding-bottom:6px;">
+                                        <div style="display:flex;align-items:center;gap:6px;">
+                                            <span style="font-weight:700;color:#7c3aed;">🤖 AI 对账智能参谋研判</span>
+                                            <span style="font-size:10px;padding:1px 6px;border-radius:4px;background:rgba(124,58,237,0.1);color:#7c3aed;font-weight:600;">通道: ${report.channel === "siyuan-ai" ? "思源内置大模型" : "本地启发式引擎"}</span>
+                                            <span style="font-size:10px;padding:1px 6px;border-radius:4px;background:rgba(15,23,42,0.06);color:var(--lv-lp-text-sub);">相似度: 约 ${report.similarityPercent}%</span>
+                                        </div>
+                                        <button type="button" class="lv-qw-tag-chip lv-close-ai-drawer-btn" data-drawer-id="${safeId}" style="padding:1px 6px;font-size:10px;">收起</button>
+                                    </div>
+                                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                                        <div style="padding:6px 8px;border-radius:6px;background:rgba(15,23,42,0.02);border:1px solid var(--lv-lp-border);font-size:10.5px;">
+                                            <strong style="color:var(--lv-lp-text);">📄 文档 A (${doc1.length}字)</strong>
+                                            <div style="color:var(--lv-lp-text-sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escapeHtml(doc1.hpath)}">${escapeHtml(doc1.hpath || "/" + doc1.id)}</div>
+                                            <div style="margin-top:4px;color:var(--lv-lp-text);font-family:monospace;background:var(--lv-lp-card-bg);padding:4px 6px;border-radius:4px;border:1px solid var(--lv-lp-border);max-height:60px;overflow-y:auto;">${escapeHtml(snip1 || "(无正文)")}</div>
+                                        </div>
+                                        <div style="padding:6px 8px;border-radius:6px;background:rgba(15,23,42,0.02);border:1px solid var(--lv-lp-border);font-size:10.5px;">
+                                            <strong style="color:var(--lv-lp-text);">📄 文档 B (${doc2.length}字)</strong>
+                                            <div style="color:var(--lv-lp-text-sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escapeHtml(doc2.hpath)}">${escapeHtml(doc2.hpath || "/" + doc2.id)}</div>
+                                            <div style="margin-top:4px;color:var(--lv-lp-text);font-family:monospace;background:var(--lv-lp-card-bg);padding:4px 6px;border-radius:4px;border:1px solid var(--lv-lp-border);max-height:60px;overflow-y:auto;">${escapeHtml(snip2 || "(无正文)")}</div>
+                                        </div>
+                                    </div>
+                                    <div style="padding:8px 10px;border-radius:6px;background:rgba(124,58,237,0.04);border-left:3px solid #7c3aed;font-size:11px;line-height:1.55;color:var(--lv-lp-text);white-space:pre-wrap;">${escapeHtml(report.rawMarkdown)}</div>
+                                    <div style="display:flex;align-items:center;justify-content:space-between;padding-top:4px;border-top:1px dashed var(--lv-lp-border);">
+                                        <span style="font-size:10px;color:var(--lv-lp-text-sub);">🔒 严禁自动合并：决策权 100% 由您掌控，请按需选择手工操作：</span>
+                                        <div style="display:flex;gap:4px;">
+                                            <button type="button" class="lv-qw-tag-chip lv-close-ai-drawer-btn" data-drawer-id="${safeId}" style="padding:2px 8px;font-size:10.5px;color:#059669;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.3);font-weight:700;">🟢 保留两者 (推荐 · 不做修改)</button>
+                                            <button type="button" class="lv-qw-tag-chip lv-doc-recycle-btn" data-doc-id="${doc2.id}" data-doc-box="${doc2.box}" data-child-count="${doc2.childCount || 0}" data-doc-title="${escapeHtml(targetGroup.title)}" style="padding:2px 8px;font-size:10.5px;color:#ef4444;background:rgba(239,68,68,0.06);border:1px solid rgba(239,68,68,0.2);">仅保留 A (回收 B)</button>
+                                            <button type="button" class="lv-qw-tag-chip lv-doc-recycle-btn" data-doc-id="${doc1.id}" data-doc-box="${doc1.box}" data-child-count="${doc1.childCount || 0}" data-doc-title="${escapeHtml(targetGroup.title)}" style="padding:2px 8px;font-size:10.5px;color:#ef4444;background:rgba(239,68,68,0.06);border:1px solid rgba(239,68,68,0.2);">仅保留 B (回收 A)</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            `;
+                        });
+                    } else {
+                        aiDrawer.style.display = "none";
+                    }
+                }
+            }
+            return;
+        }
+
+        const closeAiDrawerBtn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>(".lv-close-ai-drawer-btn");
+        if (closeAiDrawerBtn) {
+            e.stopPropagation();
+            const drawerId = closeAiDrawerBtn.getAttribute("data-drawer-id");
+            if (drawerId) {
+                const drawer = mask?.querySelector<HTMLElement>(`.lv-ai-drawer-${drawerId}`);
+                if (drawer) drawer.style.display = "none";
+            }
+            return;
+        }
+
         const grpBtn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>(".lv-group-recycle-btn");
         if (grpBtn) {
             e.stopPropagation();
@@ -12358,7 +13497,10 @@ export function openConflictResolverDialog(): void {
                 const toRecycle = targetGroup.docs.filter((d) => d.id !== targetGroup.recommendedKeepId);
                 const totalChild = toRecycle.reduce((acc, cur) => acc + (cur.childCount || 0), 0);
                 if (totalChild > 0 && typeof window !== "undefined") {
-                    const ok = window.confirm(`⚠️ 安全拦截告警：\n\n待清理的副本中含有目录父文档（共含 ${totalChild} 篇子文档）！\n继续清理将一并级联移入废纸篓。\n\n请确认是否继续清理？`);
+                    const ok = await lvConfirm(
+                        "⚠️ 安全拦截告警",
+                        `待清理的副本中含有目录父文档（共含 ${totalChild} 篇子文档）！\n继续清理将一并级联移入废纸篓。\n\n请确认是否继续清理？`
+                    );
                     if (!ok) return;
                 }
                 hapticFeedback(8);
@@ -12490,6 +13632,37 @@ export function openConflictResolverDialog(): void {
             if (blockId) {
                 void openBlockById(blockId, rootId || undefined);
                 lvNotify.capsule({ source: "定位高亮", message: "已在编辑器高亮聚焦首块位置", duration: 2000, level: "info", archive: false });
+            }
+            return;
+        }
+
+        const toggleBenignBtn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>(".lv-toggle-benign-filter-btn");
+        if (toggleBenignBtn) {
+            e.stopPropagation();
+            hapticFeedback(6);
+            filterExcludeBenign = !filterExcludeBenign;
+            renderCurrentTab();
+            return;
+        }
+
+        const mergeOrphanBtn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>(".lv-merge-orphan-daily-btn");
+        if (mergeOrphanBtn) {
+            e.stopPropagation();
+            const orphanId = mergeOrphanBtn.getAttribute("data-orphan-id");
+            if (orphanId) {
+                hapticFeedback(8);
+                mergeOrphanBtn.disabled = true;
+                mergeOrphanBtn.textContent = "处理中…";
+                void lvDeduplicator.mergeOrphanDailyNote(orphanId).then((res) => {
+                    lvNotify.capsule({
+                        source: "日记对账",
+                        message: res.msg,
+                        duration: 3500,
+                        level: res.ok ? "success" : "error",
+                        archive: false,
+                    });
+                    void runScan();
+                });
             }
             return;
         }
@@ -12938,20 +14111,56 @@ function extractAppendIdsList(resData: any): { ids: string[]; docId?: string; bl
     return { ids: [] };
 }
 
+/** 并发建档互斥锁：防止多插件或多事件同一毫秒内并发调用 createDailyNote 产生竞态冲突 */
+let dailyNoteCreatingPromise: Promise<string> | null = null;
+let inMemoryTodayDailyNoteDocId: { date: string; docId: string } | null = null;
+
 /**
- * 探测今日日记文档 ID（只读探针模式，避让冲突副本，绝不主动创建文档）
+ * 强制使今日日记内存缓存失效（用于日记文档被删除或外部主动刷新时）
+ */
+export function invalidateTodayDailyNoteCache(): void {
+    inMemoryTodayDailyNoteDocId = null;
+}
+
+/**
+ * 探测今日日记文档 ID（多级只读探针模式，避让冲突副本，全库既有日记绝对优先，绝不主动盲建文档）
  */
 export async function findTodayDailyNoteDocId(notebook?: string): Promise<string | null> {
     try {
-        let nb = notebook?.trim() || "";
-        if (!nb) nb = await resolveDailyNotebookId();
         const d = new Date();
-        const yyyymmdd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
-        const boxClause = nb ? `AND box='${nb.replace(/'/g, "''")}'` : "";
-        const sql = `SELECT id FROM blocks WHERE type='d' ${boxClause} AND ial LIKE '%custom-dailynote-${yyyymmdd}%' AND content NOT LIKE '%(冲突%' AND content NOT LIKE '%conflict%' ORDER BY created ASC LIMIT 1`;
-        const res = await lvKernelPost("/api/query/sql", { stmt: sql });
-        if (res.code === 0 && Array.isArray(res.data) && res.data[0]?.id) {
-            return String(res.data[0].id);
+        const yyyy = d.getFullYear();
+        const mm = String(d.getMonth() + 1).padStart(2, "0");
+        const dd = String(d.getDate()).padStart(2, "0");
+        const yyyymmdd = `${yyyy}${mm}${dd}`;
+        const ymd = `${yyyy}-${mm}-${dd}`;
+
+        // 内存高速命中防线：规避 SQLite WAL 写入延迟与毫秒级高并发重复请求
+        if (inMemoryTodayDailyNoteDocId && inMemoryTodayDailyNoteDocId.date === yyyymmdd && inMemoryTodayDailyNoteDocId.docId) {
+            return inMemoryTodayDailyNoteDocId.docId;
+        }
+
+        const notConflict = "AND content NOT LIKE '%(冲突%' AND content NOT LIKE '%conflict%' AND content NOT LIKE '%(Conflicted%' AND hpath NOT LIKE '%(冲突%' AND hpath NOT LIKE '%conflict%' AND hpath NOT LIKE '%(Conflicted%'";
+        const dateFilter = `(ial LIKE '%custom-dailynote-${yyyymmdd}%' OR hpath LIKE '%/${ymd}%' OR hpath LIKE '%/${yyyymmdd}%' OR hpath LIKE '%/${yyyy}年${mm}月${dd}日%')`;
+
+        // 第一步：若指定了目标笔记本，优先在该笔记本内探查
+        let nb = notebook?.trim() || "";
+        if (nb) {
+            const sqlNb = `SELECT id FROM blocks WHERE type='d' AND box='${nb.replace(/'/g, "''")}' AND ${dateFilter} ${notConflict} ORDER BY created ASC LIMIT 1`;
+            const resNb = await lvKernelPost("/api/query/sql", { stmt: sqlNb });
+            if (resNb.code === 0 && Array.isArray(resNb.data) && resNb.data[0]?.id) {
+                const foundId = String(resNb.data[0].id);
+                inMemoryTodayDailyNoteDocId = { date: yyyymmdd, docId: foundId };
+                return foundId;
+            }
+        }
+
+        // 第二步（防冲突铁律）：全库探查是否已有今日日记（无论在哪个笔记本，只要用户/云端已创建，绝对复用，严禁新建）
+        const sqlGlobal = `SELECT id FROM blocks WHERE type='d' AND ${dateFilter} ${notConflict} ORDER BY created ASC LIMIT 1`;
+        const resGlobal = await lvKernelPost("/api/query/sql", { stmt: sqlGlobal });
+        if (resGlobal.code === 0 && Array.isArray(resGlobal.data) && resGlobal.data[0]?.id) {
+            const foundId = String(resGlobal.data[0].id);
+            inMemoryTodayDailyNoteDocId = { date: yyyymmdd, docId: foundId };
+            return foundId;
         }
     } catch { /* soft */ }
     return null;
@@ -12959,47 +14168,85 @@ export async function findTodayDailyNoteDocId(notebook?: string): Promise<string
 
 export async function appendMarkdownToDailyNote(markdown: string, notebook?: string): Promise<{ ok: boolean; msg?: string; docId?: string; blockId?: string; ids?: string[] }> {
     let nb = notebook?.trim() || "";
-    if (!nb) {
-        nb = await resolveDailyNotebookId();
+    // 专属本硬熔断拦截防线：严格禁止向插件专属本写入或创建日记
+    if (nb) {
+        try {
+            const openNbs = await listOpenNotebooks();
+            const curNb = openNbs.find(n => n.id === nb);
+            if (curNb && /管家|人脉|题库|闪卡|拾遗|生态|空间|exam|contacts|home|checkin|glean/i.test(curNb.name)) {
+                console.warn("[LvKit HardGuard] 拦截到向插件专属笔记本创建日记的非法调用，强制纠偏至主日记本:", curNb.name);
+                nb = "";
+            }
+        } catch { /* soft */ }
     }
-    const payload: Record<string, unknown> = { data: markdown, dataType: "markdown" };
-    if (nb) payload.notebook = nb;
 
-    // 1. 先尝试以只读探针查找今日已有日记正身（避开 (冲突 副本）
-    const existingDocId = await findTodayDailyNoteDocId(nb);
+    // 1. 深度只读探查：全库是否已经存在今日日记正身（避开冲突副本）
+    let existingDocId = await findTodayDailyNoteDocId(nb);
     if (existingDocId) {
         const aRes = await lvKernelPost("/api/block/appendBlock", { data: markdown, dataType: "markdown", parentID: existingDocId });
         if (aRes.code === 0) {
             const listed = extractAppendIdsList(aRes.data);
             return { ok: true, docId: listed.docId || existingDocId, blockId: listed.blockId, ids: listed.ids };
         }
+        // 若写入失败可能是由于文档被外部删除，清空缓存重试探测
+        inMemoryTodayDailyNoteDocId = null;
+        existingDocId = await findTodayDailyNoteDocId(nb);
     }
 
-    // 2. 若日记尚未创建，通过官方标准 createDailyNote 在目标笔记本明确创建今日日记文档（杜绝未公开接口遍历全库报错）
-    const createPayload: Record<string, unknown> = { app: (window as any)?.siyuan?.app?.id || "siyuan" };
-    if (nb) createPayload.notebook = nb;
-    const cRes = await lvKernelPost("/api/filetree/createDailyNote", createPayload);
-    let docId = (cRes.code === 0 && cRes.data?.id) ? String(cRes.data.id) : "";
+    // 2. 若全库尚无今日日记，进入单例并发保护锁，防止多任务同一秒内并发调用 createDailyNote
+    if (!existingDocId) {
+        if (!dailyNoteCreatingPromise) {
+            dailyNoteCreatingPromise = (async () => {
+                try {
+                    // 进入锁后再复查一次（可能排在前面的并发请求刚刚建完）
+                    const doubleCheck = await findTodayDailyNoteDocId(nb);
+                    if (doubleCheck) return doubleCheck;
 
-    // 3. 容错回退：若带 notebook 创建失败，尝试由思源原生配置默认笔记本创建
-    if (!docId) {
-        const cResFallback = await lvKernelPost("/api/filetree/createDailyNote", {});
-        if (cResFallback.code === 0 && cResFallback.data?.id) {
-            docId = String(cResFallback.data.id);
+                    // 优先让思源内核按原生默认日记本与配置创建（无参 {} 遵循思源原生设置中的默认笔记本与模板）
+                    const cResDefault = await lvKernelPost("/api/filetree/createDailyNote", {});
+                    if (cResDefault.code === 0 && cResDefault.data?.id) {
+                        return String(cResDefault.data.id);
+                    }
+
+                    // 回退：若无参创建失败且有指定/推导的笔记本，尝试显式传参
+                    if (!nb) nb = await resolveDailyNotebookId();
+                    if (nb) {
+                        const createPayload: Record<string, unknown> = {
+                            app: (window as any)?.siyuan?.app?.id || "siyuan",
+                            notebook: nb,
+                        };
+                        const cRes = await lvKernelPost("/api/filetree/createDailyNote", createPayload);
+                        if (cRes.code === 0 && cRes.data?.id) {
+                            return String(cRes.data.id);
+                        }
+                    }
+                } catch (e) {
+                    console.warn("[LvKit] createDailyNote 异常:", e);
+                }
+                return "";
+            })().finally(() => {
+                dailyNoteCreatingPromise = null;
+            });
+        }
+        existingDocId = await dailyNoteCreatingPromise;
+        if (existingDocId) {
+            const d = new Date();
+            const yyyymmdd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
+            inMemoryTodayDailyNoteDocId = { date: yyyymmdd, docId: existingDocId };
         }
     }
 
-    // 4. 若文档获取成功，统一调用公开稳定接口 appendBlock 追加 Markdown
-    if (docId) {
-        const aRes = await lvKernelPost("/api/block/appendBlock", { data: markdown, dataType: "markdown", parentID: docId });
+    // 3. 若文档获取成功，统一调用公开稳定接口 appendBlock 追加 Markdown
+    if (existingDocId) {
+        const aRes = await lvKernelPost("/api/block/appendBlock", { data: markdown, dataType: "markdown", parentID: existingDocId });
         if (aRes.code === 0) {
             const listed = extractAppendIdsList(aRes.data);
-            return { ok: true, docId: listed.docId || docId, blockId: listed.blockId, ids: listed.ids };
+            return { ok: true, docId: listed.docId || existingDocId, blockId: listed.blockId, ids: listed.ids };
         }
         return { ok: false, msg: aRes.msg || "追加块失败" };
     }
 
-    return { ok: false, msg: cRes.msg || "无法创建今日日记文档" };
+    return { ok: false, msg: "无法定位或创建今日日记文档" };
 }
 
 /**
@@ -13409,7 +14656,7 @@ export function openQuickNoteDialog(initialPrefix = ""): void {
         modal.innerHTML = `
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
                 <strong style="font-size:12px;color:var(--lv-lp-text);">🔍 选取指定目标文档</strong>
-                <button type="button" class="lv-qw-doc-picker-close" style="border:none;background:transparent;cursor:pointer;color:var(--lv-lp-text-sub);font-size:13px;">✕</button>
+                <button type="button" class="lv-qw-doc-picker-close" aria-label="关闭选取" title="关闭 (Esc)" style="border:none;background:transparent;cursor:pointer;color:var(--lv-lp-text-sub);font-size:14px;padding:4px 8px;min-width:32px;min-height:32px;border-radius:5px;">✕</button>
             </div>
             <input type="text" class="lv-qw-doc-search-input" placeholder="输入关键词搜索文档..." autofocus />
             <div class="lv-qw-doc-results"></div>
@@ -14036,7 +15283,7 @@ export function openLifeLogDialog(): void {
         modal.innerHTML = `
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
                 <strong style="font-size:12px;color:var(--lv-lp-text);">🔍 选取 LifeLog 指定目标文档</strong>
-                <button type="button" class="lv-qw-doc-picker-close" style="border:none;background:transparent;cursor:pointer;color:var(--lv-lp-text-sub);font-size:13px;">✕</button>
+                <button type="button" class="lv-qw-doc-picker-close" aria-label="关闭选取" title="关闭 (Esc)" style="border:none;background:transparent;cursor:pointer;color:var(--lv-lp-text-sub);font-size:14px;padding:4px 8px;min-width:32px;min-height:32px;border-radius:5px;">✕</button>
             </div>
             <input type="text" class="lv-qw-doc-search-input" placeholder="输入关键词搜索文档..." autofocus />
             <div class="lv-qw-doc-results"></div>
@@ -14296,7 +15543,7 @@ export function openLifeLogDialog(): void {
             const lb = document.createElement("div");
             lb.className = "lv-qw-lightbox";
             lb.style.cssText = "position:fixed;inset:0;z-index:1150;background:rgba(0,0,0,0.85);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;cursor:zoom-out;animation:lvNoticeFadeIn .15s ease-out;";
-            lb.innerHTML = `<img src="${escapeHtml(thumbImg.src)}" style="max-width:92vw;max-height:88vh;object-fit:contain;border-radius:8px;box-shadow:0 12px 36px rgba(0,0,0,0.5);" /><button type="button" style="position:absolute;top:16px;right:20px;font-size:24px;color:#fff;background:transparent;border:none;cursor:pointer;padding:8px;">✕</button>`;
+            lb.innerHTML = `<img src="${escapeHtml(thumbImg.src)}" style="max-width:92vw;max-height:88vh;object-fit:contain;border-radius:8px;box-shadow:0 12px 36px rgba(0,0,0,0.5);" /><button type="button" class="lv-qw-lightbox-close" aria-label="关闭图片" title="关闭 (Esc)" style="position:absolute;top:16px;right:20px;font-size:24px;color:#fff;background:transparent;border:none;cursor:pointer;padding:8px;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;">✕</button>`;
             const closeLb = () => { lb.remove(); };
             lb.addEventListener("click", closeLb);
             document.body.appendChild(lb);
@@ -14834,10 +16081,334 @@ export function isNativeDockVisible(dock: NativeDockDirection): boolean | null {
     return null;
 }
 
+/**
+ * 判断错误是否源于思源内核正在执行云同步（S3/WebDAV/官方云）或正在应用同步改动引起的文件/数据库锁
+ */
+export function isLvSyncLockError(err: unknown): boolean {
+    if (!err) return false;
+    let msg = "";
+    if (typeof err === "string") {
+        msg = err;
+    } else if (err instanceof Error) {
+        msg = `${err.message || ""} ${err.stack || ""}`;
+    } else if (typeof err === "object") {
+        const obj = err as Record<string, unknown>;
+        msg = `${String(obj.msg || "")} ${String(obj.message || "")} ${String(obj.data || "")}`;
+    }
+    const lower = msg.toLowerCase();
+    return (
+        msg.includes("正在应用同步改动") ||
+        msg.includes("同步过程中") ||
+        msg.includes("同步中止") ||
+        msg.includes("正在同步") ||
+        lower.includes("database is locked") ||
+        lower.includes("busy") ||
+        lower.includes("resource locked") ||
+        lower.includes("file is locked")
+    );
+}
+
+/**
+ * 带有思源同步锁自动退避重试的执行器（默认重试 3 次，间隔 500ms、1000ms、2000ms）
+ * 彻底解决多设备同步过程中，因内核短暂文件锁导致插件写入报错的问题。
+ */
+export async function lvWithSyncRetry<T>(
+    operation: () => Promise<T>,
+    options?: {
+        maxRetries?: number;
+        baseDelayMs?: number;
+        onRetry?: (attempt: number, delayMs: number, err: unknown) => void;
+    }
+): Promise<T> {
+    const maxRetries = options?.maxRetries ?? 3;
+    const baseDelay = options?.baseDelayMs ?? 500;
+    let lastError: unknown;
+    for (let attempt = 1; attempt <= maxRetries + 1; attempt += 1) {
+        try {
+            return await operation();
+        } catch (err) {
+            lastError = err;
+            if (attempt <= maxRetries && isLvSyncLockError(err)) {
+                const delayMs = Math.round(baseDelay * Math.pow(2, attempt - 1));
+                options?.onRetry?.(attempt, delayMs, err);
+                await new Promise((resolve) => setTimeout(resolve, delayMs));
+                continue;
+            }
+            throw err;
+        }
+    }
+    throw lastError;
+}
+
 export const lvHostBridge = {
     safeDocTitleFromHPath,
     showDocTreeNativeMenu,
     openNativeAssetPicker,
     toggleNativeDock,
     isNativeDockVisible,
+    lvAiPost,
+    createLvAiProgressTracker,
+    getLvAiPresetStages,
+    isLvSyncLockError,
+    lvWithSyncRetry,
+    openJoinQqGroup,
+};
+
+/* ========================================================================= */
+/* 15. 小驴全能块助手通用中枢 (Universal Block Assistant Hub · Protocol v1.9) */
+/* ========================================================================= */
+
+export interface UniversalBlockAction {
+    id: string;
+    group: "flashcard" | "native" | "knowledge" | "time" | "clipboard" | "community";
+    label: string;
+    subtitle?: string;
+    glyph: string;
+    featured?: boolean;
+    badgeText?: string;
+    sourcePlugin?: string;
+    destructive?: boolean;
+    supportsBatch?: boolean;
+    singleOnly?: boolean;
+    preferredBlockKinds?: string[];
+    isAvailable?: (snapshot: any) => boolean;
+    execute: (blockID: string, snapshot: any, batchIDs?: string[]) => void | Promise<void>;
+}
+
+export interface UniversalBlockAssistantHub {
+    version: string;
+    leaderPlugin: string | null;
+    register: (action: UniversalBlockAction) => () => void;
+    getActions: () => UniversalBlockAction[];
+    ensureLeader: (pluginId: string, openMenuFn?: (blockID: string, anchor: HTMLElement) => void) => () => void;
+    openMenu: (blockID: string, anchor: HTMLElement) => void;
+}
+
+let sharedBlockActions = new Map<string, UniversalBlockAction>();
+let blockAssistantLeader: string | null = null;
+let blockAssistantOpenFn: ((blockID: string, anchor: HTMLElement) => void) | null = null;
+const blockAssistantOpenFns = new Map<string, (blockID: string, anchor: HTMLElement) => void>();
+const blockAssistantOwners = new Set<string>();
+
+function getBlockAssistantHub(): UniversalBlockAssistantHub {
+    const w = typeof window !== "undefined" ? (window as unknown as { __LV_BLOCK_ASSISTANT_HUB__?: UniversalBlockAssistantHub }) : {};
+    if (w.__LV_BLOCK_ASSISTANT_HUB__) {
+        return w.__LV_BLOCK_ASSISTANT_HUB__;
+    }
+
+    // 默认注入思源原生高频神级动作
+    const initNativeActions = () => {
+        const nativeActions: UniversalBlockAction[] = [
+            {
+                id: "focus-block",
+                group: "native",
+                label: "聚焦当前块（沉浸专注）",
+                subtitle: "作为临时根文档展开，沉浸编辑当前分支",
+                glyph: "🔍",
+                singleOnly: true,
+                execute: (blockID) => {
+                    try {
+                        const win = window as any;
+                        if (win.siyuan?.ws?.send) {
+                            win.siyuan.ws.send("openFileById", { id: blockID, mode: 0 });
+                            showMessage("已进入当前块聚焦沉浸模式", 2000, "info", "块助手");
+                        } else {
+                            window.location.hash = `#${blockID}`;
+                        }
+                    } catch {
+                        showMessage("聚焦失败", 2000, "error", "块助手");
+                    }
+                },
+            },
+            {
+                id: "copy-embed-ref",
+                group: "native",
+                label: "复制为嵌入块",
+                subtitle: "生成 {{blockID}} 动态嵌入块语法",
+                glyph: "📦",
+                supportsBatch: true,
+                execute: async (blockID, _s, batchIDs) => {
+                    const ids = batchIDs && batchIDs.length > 1 ? batchIDs : [blockID];
+                    const embeds = ids.map(id => `{{${id}}}`).join("\n");
+                    try {
+                        await navigator.clipboard.writeText(embeds);
+                        showMessage(ids.length > 1 ? `已批量复制 ${ids.length} 个嵌入块语法` : "已复制嵌入块语法 {{id}}", 2000, "info", "块助手");
+                    } catch {
+                        showMessage("复制失败", 2000, "error", "块助手");
+                    }
+                },
+            },
+            {
+                id: "toggle-fold-block",
+                group: "native",
+                label: "折叠 / 展开子分支",
+                subtitle: "快速收起或展开该块下属的大纲与子节点",
+                glyph: "📂",
+                singleOnly: true,
+                execute: async (blockID) => {
+                    try {
+                        const el = document.querySelector(`.protyle-wysiwyg [data-node-id="${blockID}"]`) || document.querySelector(`[data-node-id="${blockID}"]`);
+                        const cur = el?.getAttribute("data-fold") === "1" || el?.getAttribute("fold") === "1";
+                        const next = cur ? "0" : "1";
+                        await lvKernelPost("/api/attr/setBlockAttrs", { id: blockID, attrs: { fold: next } });
+                        if (el) {
+                            el.setAttribute("data-fold", next);
+                            el.setAttribute("fold", next);
+                        }
+                        showMessage(next === "1" ? "已收起当前分支" : "已展开当前分支", 1800, "info", "块助手");
+                    } catch (e: any) {
+                        showMessage(`折叠切换失败: ${e?.message || "未知原因"}`, 2000, "error", "块助手");
+                    }
+                },
+            },
+            {
+                id: "copy-block-ref",
+                group: "clipboard",
+                label: "复制块引用",
+                subtitle: "生成 ((id '锚文本')) 语法，多选时输出多行引用",
+                glyph: "🔗",
+                supportsBatch: true,
+                execute: async (blockID, _s, batchIDs) => {
+                    const ids = batchIDs && batchIDs.length > 1 ? batchIDs : [blockID];
+                    const refs: string[] = [];
+                    for (const id of ids) {
+                        const el = document.querySelector(`[data-node-id="${id}"]`);
+                        const text = ((el?.textContent || "").split("\n")[0] ?? "").trim().slice(0, 24).replace(/'/g, "’");
+                        refs.push(text ? `((${id} '${text}'))` : `((${id}))`);
+                    }
+                    try {
+                        await navigator.clipboard.writeText(refs.join("\n"));
+                        showMessage(ids.length > 1 ? `已批量复制 ${ids.length} 个块引用` : "已复制块引用", 2000, "info", "块助手");
+                    } catch {
+                        showMessage("复制失败", 2000, "error", "块助手");
+                    }
+                },
+            },
+            {
+                id: "copy-plain-text",
+                group: "clipboard",
+                label: "复制纯文本",
+                subtitle: "剥离 Markdown 语法标记，提取干净文本至剪贴板",
+                glyph: "📋",
+                supportsBatch: true,
+                execute: async (blockID, _s, batchIDs) => {
+                    const ids = batchIDs && batchIDs.length > 1 ? batchIDs : [blockID];
+                    const texts: string[] = [];
+                    for (const id of ids) {
+                        const el = document.querySelector(`[data-node-id="${id}"]`);
+                        const t = (el?.textContent || "").trim();
+                        if (t) texts.push(t);
+                    }
+                    try {
+                        await navigator.clipboard.writeText(texts.join("\n\n"));
+                        showMessage(ids.length > 1 ? `已批量复制 ${texts.length} 个块的纯文本` : "已复制纯文本", 2000, "info", "块助手");
+                    } catch {
+                        showMessage("复制失败", 2000, "error", "块助手");
+                    }
+                },
+            },
+        ];
+        nativeActions.forEach(a => sharedBlockActions.set(a.id, a));
+    };
+    initNativeActions();
+
+    // 探查第三方社区插件联动插槽（如思源导图插件、日历插件）
+    const probeCommunityPlugins = () => {
+        try {
+            const w = window as any;
+            const plugins = w.siyuan?.ws?.app?.plugins;
+            if (Array.isArray(plugins)) {
+                // 社区思维导图插件联动
+                const hasMindmap = plugins.some((p: any) => /mindmap/i.test(p.name || p.displayName || ""));
+                if (hasMindmap && !sharedBlockActions.has("community-mindmap")) {
+                    sharedBlockActions.set("community-mindmap", {
+                        id: "community-mindmap",
+                        group: "community",
+                        label: "思维导图展开当前分支",
+                        subtitle: "联动社区导图插件渲染当前块及其子节点",
+                        glyph: "🗺️",
+                        sourcePlugin: "社区插件",
+                        singleOnly: true,
+                        execute: (blockID) => {
+                            try {
+                                const btn = document.querySelector(`[data-plugin-id*="mindmap"], [title*="思维导图"]`) as HTMLElement | null;
+                                if (btn) btn.click();
+                                else showMessage(`已选中块 ${blockID} 供导图插件读取`, 2000, "info", "块助手");
+                            } catch { /* ignore */ }
+                        },
+                    });
+                }
+            }
+        } catch { /* ignore */ }
+    };
+    probeCommunityPlugins();
+
+    const hub: UniversalBlockAssistantHub = {
+        version: "1.9.0",
+        get leaderPlugin() { return blockAssistantLeader; },
+        register(action: UniversalBlockAction): () => void {
+            sharedBlockActions.set(action.id, action);
+            return () => {
+                sharedBlockActions.delete(action.id);
+            };
+        },
+        getActions(): UniversalBlockAction[] {
+            probeCommunityPlugins();
+            return Array.from(sharedBlockActions.values());
+        },
+        ensureLeader(pluginId: string, openMenuFn?: (blockID: string, anchor: HTMLElement) => void): () => void {
+            blockAssistantOwners.add(pluginId);
+            if (openMenuFn) {
+                blockAssistantOpenFns.set(pluginId, openMenuFn);
+            }
+            if (!blockAssistantLeader) {
+                blockAssistantLeader = pluginId;
+                if (openMenuFn) blockAssistantOpenFn = openMenuFn;
+            }
+            return () => {
+                blockAssistantOwners.delete(pluginId);
+                blockAssistantOpenFns.delete(pluginId);
+                if (blockAssistantLeader === pluginId) {
+                    const nextLeader = blockAssistantOwners.values().next().value || null;
+                    blockAssistantLeader = nextLeader;
+                    blockAssistantOpenFn = nextLeader ? (blockAssistantOpenFns.get(nextLeader) || null) : null;
+                }
+            };
+        },
+        openMenu(blockID: string, anchor: HTMLElement): void {
+            if (blockAssistantOpenFn) {
+                blockAssistantOpenFn(blockID, anchor);
+            }
+        },
+    };
+
+    if (typeof window !== "undefined") {
+        (window as any).__LV_BLOCK_ASSISTANT_HUB__ = hub;
+        // 挂载全局开放接口，支持第三方开发者与用户脚本自由扩展
+        (window as any).LvBlockAssistant = {
+            registerAction: (action: UniversalBlockAction) => hub.register(action),
+            getActions: () => hub.getActions(),
+            version: hub.version,
+        };
+    }
+    return hub;
+}
+
+export const lvBlockAssistant = {
+    /** 向全生态块助手注册业务动作 */
+    registerAction(action: UniversalBlockAction): () => void {
+        return getBlockAssistantHub().register(action);
+    },
+    /** 获取当前全部已注册动作 */
+    getActions(): UniversalBlockAction[] {
+        return getBlockAssistantHub().getActions();
+    },
+    /** 插件启动时调用，参与 Leader 竞选；多插件共存时自动平滑仲裁 */
+    ensureLeader(pluginId: string, openMenuFn?: (blockID: string, anchor: HTMLElement) => void): () => void {
+        return getBlockAssistantHub().ensureLeader(pluginId, openMenuFn);
+    },
+    /** 打开块操作中心菜单 */
+    openMenu(blockID: string, anchor: HTMLElement): void {
+        getBlockAssistantHub().openMenu(blockID, anchor);
+    },
 };

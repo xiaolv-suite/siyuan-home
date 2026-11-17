@@ -233,7 +233,7 @@
     const SNIPPET_TAG_SUGGESTIONS = ["#备忘", "#待办", "#灵感", "#记账", "#家庭", "#日常"];
 
     const onEnter = (fn: () => void) => (e: KeyboardEvent) => {
-        if (e.key === "Enter" && !e.isComposing) void fn();
+        if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) void fn();
     };
 
     function appendSnippetTag(tag: string) {
@@ -874,7 +874,7 @@
     {:else if eventSub === "snippet"}
         <div class="lv-frow lv-col-stretch">
             <label for="lv-snip-text">{t("capture.actSnippet")} *</label>
-            <textarea id="lv-snip-text" class="b3-text-field" rows="3" placeholder={t("capture.phSnippet")} bind:value={quickSnippetText} disabled={saving} onkeydown={(e: KeyboardEvent) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void submitQuickSnippet(); } }}></textarea>
+            <textarea id="lv-snip-text" class="b3-text-field" rows="3" placeholder={t("capture.phSnippet")} bind:value={quickSnippetText} disabled={saving} onkeydown={(e: KeyboardEvent) => { if (e.isComposing || e.keyCode === 229) return; if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void submitQuickSnippet(); } }}></textarea>
         </div>
         <div class="lv-frow">
             <span class="lv-frow-label">{t("capture.snippetTag")}</span>

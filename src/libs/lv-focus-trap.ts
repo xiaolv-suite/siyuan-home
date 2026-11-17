@@ -7,6 +7,7 @@
  * 2. 支持弹窗关闭时自动毫秒级归还原先的触发元素焦点 (restoreFocus)。
  * 3. 支持多层弹窗/子面板的 LIFO 栈式激活与恢复。
  * 4. 零外部依赖，纯 TypeScript 实现，具备完善的环境探测与测试隔离。
+ * 5. 性能守卫：无泄漏断开观察器，严格限定在父容器 childList: false，杜绝全局 body 子树监听与打字卡顿。
  */
 
 export interface FocusTrapOptions {
@@ -77,6 +78,7 @@ export function createFocusTrap(
   let active = false;
   let paused = false;
   let previousActiveElement: HTMLElement | null = null;
+  let disconnectObserver: (() => void) | null = null;
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (!active || paused) return;
@@ -155,15 +157,15 @@ export function createFocusTrap(
 
       // 自动侦听容器脱离 DOM：若外部销毁未显式 release，由 MutationObserver 自动释放并清理栈
       if (typeof MutationObserver !== 'undefined' && container.parentNode) {
-        const observer = new MutationObserver(() => {
+        const obs = new MutationObserver(() => {
           if (!container.isConnected) {
             instance.release();
-            observer.disconnect();
           }
         });
-        const root = doc?.body || container.parentNode;
         try {
-          observer.observe(root, { childList: true, subtree: true });
+          // 性能护栏：仅监听直接父级容器 childList（subtree: false），绝不全局监听 body 子树，并在 release 时显式断开
+          obs.observe(container.parentNode, { childList: true, subtree: false });
+          disconnectObserver = () => obs.disconnect();
         } catch {
           // 降级兼容非标准 DOM 容器
         }
@@ -189,6 +191,12 @@ export function createFocusTrap(
       if (!active) return;
       active = false;
       paused = false;
+
+      // 性能护栏：显式断开 DOM 监听器，彻底消除残留常驻泄漏
+      if (disconnectObserver) {
+        disconnectObserver();
+        disconnectObserver = null;
+      }
 
       // 解绑键盘监听
       if (container && typeof container.removeEventListener === 'function') {

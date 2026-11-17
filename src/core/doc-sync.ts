@@ -12,20 +12,17 @@
 
 import {
     appendBlock,
-    createDocWithMd,
     foldBlock,
     getBlockKramdown,
-    getHPathByID,
     renderLedgerAll,
+    removeDoc,
     updateBlock,
     type AvRow,
 } from "./siyuan";
-import { ensureNotebook, findLedgerDoc, isDocMissingError, stableAvSeed } from "./provisioner";
+import { stableAvSeed } from "./provisioner";
 import { normalizeLifelogTime } from "./quick-actions";
 import { loadRowLogs, type LogKind, type RowLog, type RowLogs } from "./rowlog";
 import { withDocLock } from "@/libs/notice";
-import { pushDiagError } from "@/libs/lv-notice-kit";
-import { saveSettings } from "./settings";
 import type { FamilyMember } from "@/types";
 
 export const DAILY_JOURNAL_TITLE = "日常流水与备忘";
@@ -541,7 +538,7 @@ export function formatModuleRowLogsMarkdown(input: FormatModuleRowLogsInput): st
     }
 
     const journalDocRef = journalDocId
-        ? `，已与 ((${journalDocId} "📒 ${DAILY_JOURNAL_TITLE}")) 建立双向链接`
+        ? `，已与 ((${journalDocId} "📅 今日日记")) 建立双向链接`
         : "";
     return `## 📋 日常流水与附属记录（LifeLog）\n\n> 💡 以下记录采用标准 \`HH:mm 类型：内容\` LifeLog 段落格式，按日期倒序同步，可被 LifeLog 插件直接识别${journalDocRef}。\n\n${dayBlocks.join("\n\n")}`;
 }
@@ -679,54 +676,10 @@ export function formatDailyJournalMarkdown(input: FormatDailyJournalInput): stri
 }
 
 /**
- * 确保 `/📒 日常流水与备忘` 文档在目标笔记本中创建并登记到 `settings.dbRefs.adhoc`
+ * @deprecated 彻底废除独立日常流水与备忘文档，流水与待办已全部统一进入思源默认当日日记
  */
-export async function ensureDailyJournalDoc(plugin: any): Promise<string | undefined> {
-    if (!plugin?.settings?.dbRefs) return undefined;
-    const existing = plugin.settings.dbRefs.adhoc;
-    if (existing?.docId) {
-        try {
-            await getHPathByID(existing.docId);
-            return existing.docId;
-        } catch (e) {
-            if (!isDocMissingError(e)) return existing.docId;
-        }
-    }
-
-    try {
-        const preferredNb = existing?.notebook
-            || plugin.settings.dbRefs?.members?.notebook
-            || plugin.settings.dbRefs?.certs?.notebook;
-        const notebookId = await ensureNotebook(preferredNb, plugin.settings.targetNotebookId);
-        const rawRoot = typeof plugin.settings?.rootPath === "string" ? plugin.settings.rootPath.trim().replace(/\/+$/, "") : "";
-        const targetJournalHPath = rawRoot
-            ? `${rawRoot.startsWith("/") ? rawRoot : `/${rawRoot}`}${DAILY_JOURNAL_HPATH}`
-            : DAILY_JOURNAL_HPATH;
-        const found = await findLedgerDoc(notebookId, targetJournalHPath, "adhoc");
-        if (found?.id) {
-            plugin.settings.dbRefs.adhoc = {
-                ...existing,
-                docId: found.id,
-                notebook: found.box || notebookId,
-            };
-            try { await saveSettings(plugin, plugin.settings); } catch (e) { pushDiagError({ source: "小驴管家", message: `保存流水文档引用失败：${e instanceof Error ? e.message : String(e)}` }); }
-            return found.id;
-        }
-
-        const initMd = `> 🏠 **小驴管家 · ${DAILY_JOURNAL_TITLE}（LifeLog 标准时间线）**\n`;
-        const docId = await createDocWithMd(notebookId, targetJournalHPath, initMd, {
-            idempotencyKey: `provision:doc:adhoc:${notebookId}:${targetJournalHPath}`,
-            retries: 0,
-        });
-        plugin.settings.dbRefs.adhoc = {
-            docId,
-            notebook: notebookId,
-        };
-        try { await saveSettings(plugin, plugin.settings); } catch (e) { pushDiagError({ source: "小驴管家", message: `保存新建流水文档引用失败：${e instanceof Error ? e.message : String(e)}` }); }
-        return docId;
-    } catch {
-        return undefined;
-    }
+export async function ensureDailyJournalDoc(_plugin: any): Promise<string | undefined> {
+    return undefined;
 }
 
 /**
@@ -750,7 +703,13 @@ export async function syncModuleDocSection(
         const secId = sectionBlockId(ref.docId, "rowlogs");
         if (!hasModuleLogs && !hasRenews && !knownSectionIds.has(secId)) return;
 
-        const journalDocId = plugin.settings.dbRefs?.adhoc?.docId || (await ensureDailyJournalDoc(plugin));
+        // 流水反链优先尝试指向今日日记正身，绝不主动创建独立流水文档
+        let journalDocId: string | undefined;
+        try {
+            const { findTodayDailyNoteDocId } = await import("@/libs/lv-notice-kit");
+            journalDocId = (await findTodayDailyNoteDocId().catch(() => null)) || undefined;
+        } catch { /* soft */ }
+
         const membersDocId = plugin.settings.dbRefs?.members?.docId;
         const read = await renderLedgerAll(ref.avId);
         const modTitle = typeof plugin.i18nText === "function"
@@ -811,74 +770,17 @@ export function formatActiveMemosMarkdown(
 }
 
 /**
- * 确保 `/📌 生活待办与周期清单` 文档在目标笔记本中创建并登记到 `settings.dbRefs.activeMemos`
+ * @deprecated 待办已统一沉淀至思源当日日记，不再创建独立汇总待办文档
  */
-export async function ensureActiveMemosDoc(plugin: any): Promise<string | undefined> {
-    if (!plugin?.settings?.dbRefs) return undefined;
-    const existing = plugin.settings.dbRefs.activeMemos || plugin.settings.dbRefs.adhoc;
-    if (existing?.docId) {
-        try {
-            await getHPathByID(existing.docId);
-            return existing.docId;
-        } catch (e) {
-            if (!isDocMissingError(e)) return existing.docId;
-        }
-    }
-
-    try {
-        const preferredNb = existing?.notebook
-            || plugin.settings.dbRefs?.members?.notebook
-            || plugin.settings.dbRefs?.certs?.notebook
-            || plugin.settings.dbRefs?.adhoc?.notebook;
-        const notebookId = await ensureNotebook(preferredNb, plugin.settings.targetNotebookId);
-        const rawRoot = typeof plugin.settings?.rootPath === "string" ? plugin.settings.rootPath.trim().replace(/\/+$/, "") : "";
-        const targetHPath = rawRoot
-            ? `${rawRoot.startsWith("/") ? rawRoot : `/${rawRoot}`}${ACTIVE_MEMOS_HPATH}`
-            : ACTIVE_MEMOS_HPATH;
-        const found = await findLedgerDoc(notebookId, targetHPath, "activeMemos");
-        if (found?.id) {
-            plugin.settings.dbRefs.activeMemos = {
-                ...existing,
-                docId: found.id,
-                notebook: found.box || notebookId,
-            };
-            try { await saveSettings(plugin, plugin.settings); } catch {}
-            return found.id;
-        }
-
-        const initMd = `> 🏠 **小驴管家 · ${ACTIVE_MEMOS_TITLE}**\n`;
-        const docId = await createDocWithMd(notebookId, targetHPath, initMd, {
-            idempotencyKey: `provision:doc:memos:${notebookId}:${targetHPath}`,
-            retries: 0,
-        });
-        plugin.settings.dbRefs.activeMemos = {
-            docId,
-            notebook: notebookId,
-        };
-        try { await saveSettings(plugin, plugin.settings); } catch {}
-        return docId;
-    } catch {
-        return undefined;
-    }
+export async function ensureActiveMemosDoc(_plugin: any): Promise<string | undefined> {
+    return undefined;
 }
 
 /**
- * 同步活跃待办备忘轻量清单（只更新活跃待办，文件极小，速度极快且杜绝多端冲突）
+ * @deprecated 待办已统一沉淀至思源当日日记，不再覆写任何独立待办文档
  */
-export async function syncActiveMemosDoc(plugin: any): Promise<string | undefined> {
-    if (!plugin?.settings?.dbRefs) return undefined;
-    try {
-        const docId = await ensureActiveMemosDoc(plugin);
-        if (!docId) return undefined;
-        const activeMemos = (plugin.runtime?.memos ?? []).filter((m: any) => !m.doneAt);
-        const md = formatActiveMemosMarkdown(activeMemos, docId);
-        await withDocLock(docId, async () => {
-            await updateBlock(docId, md, { retries: 0 });
-        });
-        return docId;
-    } catch {
-        return undefined;
-    }
+export async function syncActiveMemosDoc(_plugin: any): Promise<string | undefined> {
+    return undefined;
 }
 
 /**
@@ -938,8 +840,8 @@ export async function appendRecentRowLogToDailyNote(
         const lineMd = `${lineText}\n{: custom-lifelog-type="${cleanLifelogType(linkedSpec.lifelogType)}" custom-lvhome="1" }`;
 
         const { appendMarkdownToDailyNote } = await import("@/libs/lv-notice-kit");
-        const targetNb = plugin?.settings?.targetNotebookId;
-        const res = await appendMarkdownToDailyNote(lineMd, targetNb);
+        // 铁律：日常流水日志一律落入思源原生默认当日日记，绝不传入管家专属笔记本
+        const res = await appendMarkdownToDailyNote(lineMd);
         return { ok: res.ok, line: lineText, docId: res.docId };
     } catch (e) {
         return { ok: false, error: e instanceof Error ? e.message : String(e) };
@@ -950,8 +852,8 @@ export async function appendRecentRowLogToDailyNote(
  * 当备忘被勾选办结时，自动将办结事实以标准 LifeLog 格式增量追加至今日日记
  */
 export async function appendDoneMemoToDailyNote(
-    plugin: any,
-    memoOrReminder: any,
+    _plugin?: any,
+    memoOrReminder?: any,
 ): Promise<{ ok: boolean; line?: string; docId?: string }> {
     try {
         const title = String(memoOrReminder.title || memoOrReminder.content || "生活备忘").trim();
@@ -963,8 +865,8 @@ export async function appendDoneMemoToDailyNote(
         const lineMd = `${lineText}\n{: custom-lifelog-type="备忘办结" custom-lvhome="1" }`;
 
         const { appendMarkdownToDailyNote } = await import("@/libs/lv-notice-kit");
-        const targetNb = plugin?.settings?.targetNotebookId;
-        const res = await appendMarkdownToDailyNote(lineMd, targetNb);
+        // 铁律：备忘办结日志一律落入思源原生默认当日日记，绝不传入管家专属笔记本
+        const res = await appendMarkdownToDailyNote(lineMd);
         return { ok: res.ok, line: lineText, docId: res.docId };
     } catch {
         return { ok: false };
@@ -972,169 +874,32 @@ export async function appendDoneMemoToDailyNote(
 }
 
 /**
- * 同步更新 `/📒 日常流水与备忘` 思源文档（按【年 ➔ 月 ➔ 日】倒序渲染标准 LifeLog 时间线、双向链接与待办备忘）
+ * @deprecated 彻底废除集中式独立日常流水与备忘文档覆写，所有流水与待办已统一汇入思源默认当日日记
  */
 export async function syncDailyJournalDoc(
-    plugin: any,
-    providedLogs?: RowLogs,
+    _plugin: any,
+    _providedLogs?: RowLogs,
 ): Promise<string | undefined> {
-    if (!plugin?.settings?.dbRefs) return undefined;
-    // 默认启用日记流模式：待办解耦至轻量清单，日常流水增量沉淀至当日日记（彻底杜绝大文档全量覆写冲突）
-    if (plugin.settings?.ledgerJournalMode !== "legacyDoc") {
-        return syncActiveMemosDoc(plugin);
-    }
-    try {
-        const docId = await ensureDailyJournalDoc(plugin);
-        if (!docId) return undefined;
-
-        const logs = providedLogs ?? (await loadRowLogs(plugin));
-        const memos = plugin.runtime?.memos ?? [];
-        const members: FamilyMember[] = plugin.settings.members ?? [];
-        const membersDocId = plugin.settings.dbRefs?.members?.docId;
-        const modLabel = (id: string) =>
-            typeof plugin.i18nText === "function"
-                ? plugin.i18nText(`module.${id}`)
-                : String(plugin.i18n?.[`module.${id}`] ?? id);
-
-        const avToModule = new Map<string, { moduleId: string; docId?: string; columns?: Record<string, string> }>();
-        for (const [mid, ref] of Object.entries(plugin.settings.dbRefs ?? {}) as Array<[string, any]>) {
-            if (ref?.avId) {
-                avToModule.set(ref.avId, { moduleId: mid, docId: ref.docId, columns: ref.columns });
-            }
-        }
-
-        const touchedAvIds = new Set<string>();
-        for (const key of Object.keys(logs)) {
-            const idx = key.indexOf("|");
-            if (idx > 0) touchedAvIds.add(key.slice(0, idx));
-        }
-
-        const rowsByAvId = new Map<string, Map<string, AvRow>>();
-        for (const avId of touchedAvIds) {
-            if (!avToModule.has(avId)) continue;
-            try {
-                const res = await renderLedgerAll(avId);
-                rowsByAvId.set(avId, new Map((res.rows ?? []).map((r) => [r.itemID, r])));
-            } catch { /* soft */ }
-        }
-
-        const flowItems: DailyJournalFlowItem[] = [];
-        const loggedQuickRowIds = new Set<string>();
-
-        for (const [key, grouped] of Object.entries(logs)) {
-            if (!grouped || typeof grouped !== "object") continue;
-            const idx = key.indexOf("|");
-            if (idx <= 0) continue;
-            const avId = key.slice(0, idx);
-            const rowId = key.slice(idx + 1);
-            const modInfo = avToModule.get(avId);
-            const moduleId = modInfo?.moduleId ?? "ledger";
-            const moduleTitle = modLabel(moduleId);
-            const row = rowsByAvId.get(avId)?.get(rowId);
-            const rowTitle = rowTitleFromCells(row, modInfo?.columns) || moduleTitle;
-            const memberRelIds = modInfo?.columns?.member ? row?.cells?.[modInfo.columns.member]?.relation?.blockIDs : undefined;
-            const rowMemberName = Array.isArray(memberRelIds) && memberRelIds[0]
-                ? memberNameById(members, memberRelIds[0])
-                : "";
-
-            for (const kind of ALL_LOG_KINDS) {
-                const rawList = grouped[kind] as unknown as Array<Record<string, unknown>> | undefined;
-                if (!Array.isArray(rawList) || rawList.length === 0) continue;
-                if (kind === "quickflows") loggedQuickRowIds.add(rowId);
-                const list = kind === "vitals" ? normalizeVitalsForLifelog(rawList) : rawList;
-                for (const entry of list) {
-                    if (!entry || typeof entry !== "object") continue;
-                    const linkedSpec = describeRowLogAsLifelog(kind, entry, members, rowTitle, {
-                        subjectDocId: modInfo?.docId,
-                        membersDocId,
-                        rowMemberName,
-                    });
-                    flowItems.push({
-                        idKey: buildFlowEntryIdKey(key, kind, entry, linkedSpec),
-                        date: linkedSpec.date,
-                        time: linkedSpec.time,
-                        sortKey: linkedSpec.sortKey,
-                        lifelogType: linkedSpec.lifelogType,
-                        detailText: linkedSpec.detailText,
-                        tags: linkedSpec.tags,
-                        docId: modInfo?.docId,
-                        moduleTitle: `台账 · ${moduleTitle}`,
-                    });
-                }
-            }
-        }
-
-        // 兼容历史已存在于 shopping/snippets 台账但尚未写 quickflows 时间戳的条目
-        const readQuickFallback = async (ref: any, mid: string, ltype: string, tag: string, getDetail: (r: any) => string) => {
-            if (!ref?.avId || !ref.columns?.name) return;
-            try {
-                const read = await renderLedgerAll(ref.avId);
-                for (const r of (read.rows ?? []).slice(0, 20)) {
-                    if (loggedQuickRowIds.has(r.itemID)) continue;
-                    const name = rowTitleFromCells(r, ref.columns);
-                    if (!name) continue;
-                    const m = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})/.exec(r.itemID);
-                    const dateStr = m ? `${m[1]}-${m[2]}-${m[3]}` : normalizeValidDate(undefined);
-                    const timeStr = m ? `${m[4]}:${m[5]}` : "09:00";
-                    flowItems.push({
-                        idKey: `${mid}:${r.itemID}`,
-                        date: dateStr,
-                        time: timeStr,
-                        sortKey: `${dateStr}T${timeStr}:${r.itemID}`,
-                        lifelogType: ltype,
-                        detailText: [name, getDetail(r)].filter(Boolean).join(" · "),
-                        tags: [tag],
-                        docId: ref.docId,
-                        moduleTitle: `台账 · ${modLabel(mid)}`,
-                    });
-                }
-            } catch { /* soft */ }
-        };
-        const shopRef = plugin.settings.dbRefs?.shopping;
-        await readQuickFallback(shopRef, "shopping", "待买清单", "#待买", (r) => {
-            const qty = shopRef?.columns?.qty ? r.cells?.[shopRef.columns.qty]?.number?.content : undefined;
-            return qty ? `数量 ${qty}` : "";
-        });
-        const snipRef = plugin.settings.dbRefs?.snippets;
-        await readQuickFallback(snipRef, "snippets", "随手便签", "#便签", (r) => {
-            const ck = snipRef?.columns?.content || snipRef?.columns?.note;
-            const b = ck ? String(r.cells?.[ck]?.text?.content ?? "").trim() : "";
-            return b && b !== rowTitleFromCells(r, snipRef?.columns) ? b.slice(0, 80) : "";
-        });
-
-        const md = formatDailyJournalMarkdown({
-            docId,
-            memos,
-            flowItems,
-        });
-        await replaceJournalDocPreservingFolds(docId, md);
-        return docId;
-    } catch {
-        return undefined;
-    }
+    return undefined;
 }
 
 /**
- * 打开流水与备忘文档（日记流模式打开轻量待办清单，兼容模式打开全量汇总文档）
+ * 打开日常流水与待办备忘对应的思源笔记文档 —— 一律直达思源笔记默认的当日日记！
  */
 export async function openDailyJournalDoc(plugin: any): Promise<boolean> {
     if (!plugin) return false;
-    if (plugin.settings?.ledgerJournalMode !== "legacyDoc") {
-        const docId = await ensureActiveMemosDoc(plugin);
-        if (docId && typeof plugin.showTabDocs === "function") {
-            plugin.showTabDocs(docId);
+    try {
+        const { openDiaryBottom, findTodayDailyNoteDocId } = await import("@/libs/lv-notice-kit");
+        const todayDocId = await findTodayDailyNoteDocId();
+        if (todayDocId && typeof plugin.showTabDocs === "function") {
+            plugin.showTabDocs(todayDocId);
             return true;
         }
-    }
-    let docId = plugin.settings?.dbRefs?.adhoc?.docId;
-    if (!docId) {
-        docId = await syncDailyJournalDoc(plugin);
-    }
-    if (docId && typeof plugin.showTabDocs === "function") {
-        plugin.showTabDocs(docId);
+        await openDiaryBottom();
         return true;
+    } catch {
+        return false;
     }
-    return false;
 }
 
 export async function openModuleOrJournalDoc(
@@ -1153,7 +918,7 @@ export async function openModuleOrJournalDoc(
 }
 
 /**
- * 当 rowlogs 发生变更时，自动将最新 LifeLog 流水同步至涉及的台账文档及轻量清单/日记
+ * 当 rowlogs 发生变更时，自动将最新 LifeLog 流水同步至涉及的台账文档
  */
 export async function syncRowLogsToSiYuanDocs(plugin: any, logs?: RowLogs): Promise<void> {
     if (!plugin?.settings?.dbRefs) return;
@@ -1169,12 +934,110 @@ export async function syncRowLogsToSiYuanDocs(plugin: any, logs?: RowLogs): Prom
                 await syncModuleDocSection(plugin, moduleId, resolvedLogs);
             }
         }
-        if (plugin.settings?.ledgerJournalMode === "legacyDoc") {
-            await syncDailyJournalDoc(plugin, resolvedLogs);
-        } else {
-            await syncActiveMemosDoc(plugin);
-        }
     } catch {
         /* ignore non-fatal doc sync errors */
     }
+}
+
+/**
+ * 新增待办备忘时，自动作为原生待办任务项增量追加至思源默认当日日记
+ */
+export async function appendMemoToDailyNote(
+    _plugin: any,
+    memo: { title: string; dueDate: string; priority?: string; category?: string; id?: string },
+): Promise<{ ok: boolean; line?: string; docId?: string }> {
+    try {
+        const title = String(memo.title || "生活备忘").trim();
+        const due = memo.dueDate ? ` · 到期 \`${memo.dueDate}\`` : "";
+        const cat = memo.category ? ` #${String(memo.category).replace(/\s+/g, "_")}` : "";
+        const pri = memo.priority === "high" ? " · 🔴 紧急" : memo.priority === "low" ? " · ⚪ 次要" : "";
+        const memoIdAttr = memo.id ? ` custom-lvhome-memo="${memo.id}"` : "";
+        const lineMd = `- [ ] **${title}**${due}${pri}${cat} #备忘\n{: custom-lvhome="1"${memoIdAttr} }`;
+
+        const { appendMarkdownToDailyNote } = await import("@/libs/lv-notice-kit");
+        // 铁律：待办备忘新建一律落入思源原生默认当日日记，绝不传入管家专属笔记本
+        const res = await appendMarkdownToDailyNote(lineMd);
+        return { ok: res.ok, line: lineMd, docId: res.docId };
+    } catch {
+        return { ok: false };
+    }
+}
+
+/**
+ * 自动检测并清理历史【日常流水与备忘】及多端同步产生的 Conflicted 冲突副本；
+ * 将尚未办结的待办项安全回收并迁移至思源当日日记与管家运行态，彻底终结多端冲突。
+ */
+export async function cleanupLegacyJournalDocs(plugin: any): Promise<{ cleanedCount: number }> {
+    let cleanedCount = 0;
+    try {
+        // 1. 清理 settings 中的旧引用
+        let settingsDirty = false;
+        if (plugin.settings?.dbRefs?.adhoc) {
+            delete plugin.settings.dbRefs.adhoc;
+            settingsDirty = true;
+        }
+        if (plugin.settings?.dbRefs?.activeMemos) {
+            delete plugin.settings.dbRefs.activeMemos;
+            settingsDirty = true;
+        }
+        if (plugin.settings?.ledgerJournalMode) {
+            delete plugin.settings.ledgerJournalMode;
+            settingsDirty = true;
+        }
+        if (settingsDirty) {
+            try {
+                const { saveSettings } = await import("./settings");
+                await saveSettings(plugin, plugin.settings);
+            } catch { /* soft */ }
+        }
+
+        // 2. 查询需要安全清理的历史文档
+        const { sql, getBlockKramdown } = await import("./siyuan");
+        const targetRows = await sql<{ id: string; content: string; hpath: string; box: string }>(
+            `SELECT id, content, hpath, box FROM blocks WHERE type='d' AND (content LIKE '%日常流水与备忘%' OR content LIKE '%生活待办与周期清单%' OR hpath LIKE '%日常流水与备忘%' OR hpath LIKE '%生活待办与周期清单%')`
+        );
+
+        if (Array.isArray(targetRows) && targetRows.length > 0) {
+            const currentMemos = plugin.runtime?.memos ?? [];
+            const memoTitles = new Set(currentMemos.map((m: any) => String(m.title || "").trim()));
+
+            for (const row of targetRows) {
+                try {
+                    const kdRes = await getBlockKramdown(row.id, { retries: 0 }).catch(() => null);
+                    const kramdown = kdRes?.kramdown ?? "";
+
+                    // 安全回收未记录的备忘待办
+                    const taskMatches = kramdown.matchAll(/- \[[ xX]\]\s+\*\*([^*]+)\*\*(?:[^\n]*?到期\s*`?([0-9-]+)`?)?/g);
+                    for (const match of taskMatches) {
+                        const title = (match[1] || "").trim();
+                        const due = match[2] || new Date().toISOString().slice(0, 10);
+                        if (title && !memoTitles.has(title)) {
+                            memoTitles.add(title);
+                            const { addMemo } = await import("./hub/actions");
+                            await addMemo(plugin, title, due);
+                        }
+                    }
+
+                    // 经思源内核原生 API 安全删除冲突副本与旧文档
+                    const nb = row.box;
+                    const docId = row.id;
+                    try {
+                        await removeDoc(nb, `/${docId}.sy`);
+                    } catch {
+                        const pRows = await sql<{ parent_id: string }>(`SELECT parent_id FROM blocks WHERE id='${docId}' LIMIT 1`).catch(() => []);
+                        const pid = pRows?.[0]?.parent_id;
+                        if (pid && pid !== docId) {
+                            await removeDoc(nb, `/${pid}/${docId}.sy`).catch(() => null);
+                        }
+                    }
+                    cleanedCount++;
+                } catch (err) {
+                    console.warn("[siyuan-home] cleanup doc item failed:", row.id, err);
+                }
+            }
+        }
+    } catch (e) {
+        console.warn("[siyuan-home] cleanupLegacyJournalDocs error:", e);
+    }
+    return { cleanedCount };
 }

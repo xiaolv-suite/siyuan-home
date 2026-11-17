@@ -248,8 +248,13 @@ export interface UtilityTiersDialogOptions {
 export function openUtilityTiersDialog(options: UtilityTiersDialogOptions): void {
     const { allHouseRows, currentLogs, ref, t, DialogCls, showMessageFn, cellTextFn, getEntriesFn } = options;
 
+    if (!allHouseRows || allHouseRows.length === 0) {
+        showMessageFn?.(t("ledger.utilityEmptyReadings"), 4000, "info");
+        return;
+    }
+
     let selectedType: UtilityType = "electricity";
-    let selectedRowId = allHouseRows[0].itemID;
+    let selectedRowId = allHouseRows[0]?.itemID || "";
 
     const dlg = new DialogCls({
         title: t("ledger.utilityTiersTitle"),

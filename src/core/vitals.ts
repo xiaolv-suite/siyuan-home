@@ -173,5 +173,5 @@ export function resolveDefaultVitalMember(members: any[], hour = new Date().getH
     }
     // 3. 默认优先本人或首个有效成员
     const self = pool.find((m) => m.role === "self");
-    return self?.avItemId || self?.id || pool[0].avItemId || pool[0].id || "";
+    return self?.avItemId || self?.id || pool[0]?.avItemId || pool[0]?.id || "";
 }

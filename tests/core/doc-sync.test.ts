@@ -154,8 +154,8 @@ describe("doc-sync (LifeLog 标准语法、年/月/日倒序可折叠大纲与�
             journalDocId,
             membersDocId,
         });
-        // 1. 头部双链指向《📒 日常流水与备忘》
-        expect(md).toContain(`((${journalDocId} "📒 日常流水与备忘"))`);
+        // 1. 头部双链指向《📅 今日日记》
+        expect(md).toContain(`((${journalDocId} "📅 今日日记"))`);
         // 2. 成员姓名自动转为指向成员台账的双链
         expect(md).toContain(`((${membersDocId} "小宝"))`);
         // 3. 用户在备注中手写的双链完整保留

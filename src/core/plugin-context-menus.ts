@@ -74,7 +74,7 @@ export function registerPluginContextMenus(options: PluginContextMenusOptions): 
 
         menu.addItem({
             icon: "iconLvHome",
-            label: "🏠 " + (i18n.butler ?? "小驴管家") + " · 收录本块",
+            label: "🏠 " + (i18n.butler ?? "小驴管家") + "：收录本块",
             submenu: ([
                 { id: "snippets", labelKey: "capture.toSnippets", icon: "iconPaperclip" },
                 { id: "address", labelKey: "capture.toAddress", icon: "iconLocation" },
@@ -155,20 +155,24 @@ export function registerPluginContextMenus(options: PluginContextMenusOptions): 
 
     // PF06/18 组：他端台账变更（websocket 主通道消息）→ 60 秒节流补扫
     const wsHandler = (event?: any) => {
-        const detail = event?.detail;
-        if (detail && typeof detail === "object") {
-            const cmd = detail.cmd;
-            if (cmd === "setAppStorage" || cmd === "push_reload") return;
-            if (detail.data) {
-                const dataStr = typeof detail.data === "string" ? detail.data : JSON.stringify(detail.data);
-                if (dataStr.includes("siyuan-home") || dataStr.includes("hub-runtime") || dataStr.includes("petal")) {
-                    return;
-                }
-            }
-            const isRelevant = cmd === "databaseIndexCommit" || cmd === "transactions" || cmd === "syncing" || cmd === "synced" || cmd === "dataChanges";
-            if (!isRelevant) return;
-        }
+        // 性能护栏 1：前置 60 秒节流防线，时间未到绝不解析或序列化数据
         if (Date.now() - lastWsRescan < WS_RESCAN_MIN_MS) return;
+
+        const detail = event?.detail;
+        if (!detail || typeof detail !== "object") return;
+        const cmd = detail.cmd;
+        // 性能护栏 2：正文打字输入产生的微事务 (transactions) 绝不触发全库台账重扫
+        // 铁律：正在云同步期间严禁触发写盘扫描（彻底根除 S3 同步中止: 检测到工作空间文件被修改）
+        if (cmd === "setAppStorage" || cmd === "push_reload" || cmd === "syncing" || cmd === "synced" || cmd === "transactions") return;
+        const isRelevant = cmd === "databaseIndexCommit" || cmd === "dataChanges";
+        if (!isRelevant) return;
+
+        if (detail.data) {
+            const dataStr = typeof detail.data === "string" ? detail.data : "";
+            if (dataStr && (dataStr.includes("siyuan-home") || dataStr.includes("hub-runtime") || dataStr.includes("petal"))) {
+                return;
+            }
+        }
         lastWsRescan = Date.now();
         refreshHub().catch((e: unknown) => console.warn("[LvHome] ws rescan failed:", e));
     };

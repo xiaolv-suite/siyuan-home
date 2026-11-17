@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { showMessage } from "@/libs/notice";
+    import { showMessage, homeNotify } from "@/libs/notice";
     import { parseQuickAdd } from "@/core/quick-add";
     import { parseQuickEntryWithAi } from "@/core/ai-nlp";
     import { localDateKey } from "@/core/hub/rule";
@@ -169,7 +169,8 @@
             memoTitle = "";
             memoDue = "";
             activeSyntaxMode = "none";
-            showMessage(t("memo.added"), 2500, "info");
+            // 2026-11-17 走查：微胶囊在总览面板遮挡区易被忽略，成功回执兜底思源原生 toast
+            homeNotify(t("memo.added"), 2500, "info", { fallbackToNative: true });
         } catch (e) {
             showMessage(t("ledger.saveFailed").replace("${msg}", e instanceof Error ? e.message : String(e)), 5000, "error");
         } finally {

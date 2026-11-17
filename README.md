@@ -8,10 +8,10 @@
 
 家庭私有资料沉淀 · 成员中心视角 · 客观规则衍生提醒 · 闭环业务办理
 
-**当前版本：v0.5.197** ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
+**当前版本：v0.5.198** ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v0.5.197-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v0.5.198-blue)](./CHANGELOG.md)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
 [![License: MIT](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
 
@@ -25,12 +25,12 @@
 
 ---
 
-## 🚀 本次更新要点（v0.5.197）
+## 🚀 本次更新要点（v0.5.198）
 
-- **根治思源 v3.8.10 非法 ID 报错**：彻底消除待办备忘在 Kramdown 中写入自定义假 ID (`{: id="h2-pending-memos"}`) 引发的内核解析异常，全面改用思源内核原生合规 22 位块 ID；
-- **日常流水防多端同步冲突**：将日常流水与备忘由集中式文档覆写解耦为按日记增量落地的 LifeLog 模式，从源头杜绝跨端大文档冲突与日记覆盖；
-- **重点到期提醒长效免打扰**：证件、保单、药品效期提醒全面接入统一通知体系，选择「未来3天不提醒」或「未来一周不提醒」跨会话跨重启严格静音；
-- **全生态罗盘顶栏常驻与防抖**：即使只启用小驴管家单插件，顶栏罗盘依然稳定常驻并可一键唤起全功能罗盘工作台，彻底根除启动期顶栏反复横跳拉锯。
+- **打字微事务过滤与输入零卡顿**：WebSocket 监听层前置彻底过滤编辑器普通文本输入微事务（`transactions`），杜绝打字过程中的全库台账重新扫描与 CPU 抖动；
+- **日记防冲突与归宿统一化**：日常流水、备忘办结完全解绑管家专属笔记本，日记一律安全汇入思源原生默认当日日记；接入单例内存互斥锁与冲突副本双重拦截防线，彻底杜绝同步产生冲突副本；
+- **设置页 UX 与设计令牌规范化**：依照 `$ui-checker` 47 项标准优化设置中心与各抽屉面板，控件高度收口至 38px，强化键盘聚焦指示；
+- **全生态罗盘与移动端入口保活定时器轻量化**：后台轮询间隔自适应延长至 30s，大幅减少休眠与打字期间的无谓唤醒。
 
 <details>
 <summary>展开查看历史版本更新记录（v0.5.196 及更早版本 · 完整记录见 CHANGELOG.md）</summary>

@@ -1070,3 +1070,152 @@ test('ECO-022: diagnostic error ring buffer (merge/cap/persist) and one-click di
         assert.match(src, /LV_FEEDBACK_EMAIL = "68298100@qq\.com"/, 'feedback email constant required');
     } finally { c.close(); }
 });
+
+test('ECO-023: Socratic AI progress tracker, stage presets, and non-blocking AI request guard', async () => {
+    const c = load('lv-notice-kit.ts');
+    try {
+        const { createLvAiProgressTracker, getLvAiPresetStages, lvHostBridge } = c.api;
+        assert.equal(typeof createLvAiProgressTracker, 'function', 'createLvAiProgressTracker must be exported');
+        assert.equal(typeof getLvAiPresetStages, 'function', 'getLvAiPresetStages must be exported');
+        assert.equal(typeof lvHostBridge.createLvAiProgressTracker, 'function', 'bridge must expose tracker');
+        assert.equal(typeof lvHostBridge.lvAiPost, 'function', 'bridge must expose lvAiPost');
+
+        // ① 阶段预设健全性
+        const socraticStages = getLvAiPresetStages('socratic');
+        assert.ok(socraticStages.length >= 4, 'socratic preset should have at least 4 stages');
+        assert.ok(socraticStages.some(s => s.text.includes('考点与题干')), 'socratic preset stage 1 text');
+
+        const qgenStages = getLvAiPresetStages('question-gen');
+        assert.ok(qgenStages.some(s => s.text.includes('阅读与理解笔记')), 'qgen preset stage 1 text');
+
+        // ② 状态追踪与阶段流转
+        const tracker = createLvAiProgressTracker({
+            scenario: 'question-gen',
+        });
+        assert.equal(tracker.getElapsedSec(), 0);
+        assert.ok(tracker.getStageText().includes('阅读与理解笔记'));
+        assert.equal(tracker.getStageIcon(), '📖');
+
+        // ③ HTML 卡片渲染生成（含呼吸动画与秒数计时槽）
+        const html = tracker.renderThinkingCardHtml({
+            title: '✨ 正在智能提炼问答',
+            cancelLabel: '取消并返回',
+        });
+        assert.ok(html.includes('lv-ai-thinking'), 'card must contain root class');
+        assert.ok(html.includes('正在智能提炼问答'), 'card must contain title');
+        assert.ok(html.includes('lv-ai-thinking__bar'), 'card must contain progress bar');
+        assert.ok(html.includes('已思考 <b>0</b> 秒'), 'card must contain timer pill');
+        assert.ok(html.includes('取消并返回'), 'card must render cancel button');
+
+        tracker.dispose();
+
+        // ④ 源码契约：全生态封杀 AI 端点的 fetchSyncPost 调用，杜绝全屏 Requesting... 遮罩
+        const src = fs.readFileSync(find('lv-notice-kit.ts'), 'utf8');
+        assert.match(src, /isAi = endpoint\.startsWith\("\/api\/ai\/"\) \|\| endpoint\.includes\("\/ai\/chat"\)/, 'lvKernelPost must identify AI endpoints');
+        assert.match(src, /!isAi[\s\S]{0,240}hostApi\.fetchSyncPost/, 'fetchSyncPost must be skipped for AI endpoints');
+        assert.match(src, /\.lv-ai-thinking/, 'universal thinking card CSS must be embedded');
+    } finally { c.close(); }
+});
+
+test('ECO-024: Sync lock error detection and resilient auto-retry executor (lvWithSyncRetry)', async () => {
+    const c = load('lv-notice-kit.ts');
+    try {
+        const { isLvSyncLockError, lvWithSyncRetry, lvHostBridge } = c.api;
+        assert.equal(typeof isLvSyncLockError, 'function', 'isLvSyncLockError must be exported');
+        assert.equal(typeof lvWithSyncRetry, 'function', 'lvWithSyncRetry must be exported');
+        assert.equal(typeof lvHostBridge.isLvSyncLockError, 'function', 'bridge must expose isLvSyncLockError');
+        assert.equal(typeof lvHostBridge.lvWithSyncRetry, 'function', 'bridge must expose lvWithSyncRetry');
+
+        // ① 准确识别思源各类同步锁与改动冲突报错
+        assert.equal(isLvSyncLockError("正在应用同步改动，处理或取消恢复结束后可继续编辑"), true);
+        assert.equal(isLvSyncLockError(new Error("同步失败：同步中止：同步过程中检测到工作空间文件被修改，请稍后重试")), true);
+        assert.equal(isLvSyncLockError({ msg: "sqlite: database is locked" }), true);
+        assert.equal(isLvSyncLockError(new Error("file is locked by kernel sync")), true);
+        assert.equal(isLvSyncLockError("普通参数校验失败"), false);
+        assert.equal(isLvSyncLockError(new Error("Network offline")), false);
+        assert.equal(isLvSyncLockError(null), false);
+        assert.equal(isLvSyncLockError(undefined), false);
+
+        // ② 首试成功无需重试
+        let calls = 0;
+        const res1 = await lvWithSyncRetry(async () => {
+            calls += 1;
+            return "ok-first-try";
+        }, { baseDelayMs: 5 });
+        assert.equal(res1, "ok-first-try");
+        assert.equal(calls, 1);
+
+        // ③ 遭遇同步改动锁时自动退避重试并在随后成功
+        let syncLockAttempts = 0;
+        const retryLogs = [];
+        const res2 = await lvWithSyncRetry(async () => {
+            syncLockAttempts += 1;
+            if (syncLockAttempts < 3) {
+                throw new Error("思源异常：正在应用同步改动，处理或取消恢复结束后可继续编辑 v3.8.10");
+            }
+            return "recovered-after-sync";
+        }, {
+            maxRetries: 3,
+            baseDelayMs: 5,
+            onRetry: (attempt, delayMs, err) => {
+                retryLogs.push({ attempt, delayMs, err: err.message });
+            },
+        });
+        assert.equal(res2, "recovered-after-sync");
+        assert.equal(syncLockAttempts, 3);
+        assert.equal(retryLogs.length, 2);
+        assert.equal(retryLogs[0].attempt, 1);
+        assert.equal(retryLogs[1].attempt, 2);
+
+        // ④ 非同步锁错误不盲目重试，立即向上抛出
+        let ordinaryAttempts = 0;
+        await assert.rejects(
+            async () => {
+                await lvWithSyncRetry(async () => {
+                    ordinaryAttempts += 1;
+                    throw new Error("普通语法错误不可重试");
+                }, { maxRetries: 3, baseDelayMs: 5 });
+            },
+            (err) => {
+                assert.match(err.message, /普通语法错误不可重试/);
+                return true;
+            }
+        );
+        assert.equal(ordinaryAttempts, 1, 'non-sync lock errors must fail immediately without retry');
+    } finally { c.close(); }
+});
+
+test('ECO-025: One-click join QQ group button, clipboard fallback, and Quicker background wake-up contract', async () => {
+    let clipboardText = '';
+    const fakeNav = {
+        clipboard: {
+            writeText: async (txt) => { clipboardText = txt; }
+        }
+    };
+    const c = load('lv-notice-kit.ts', { navigator: fakeNav });
+    try {
+        const { openJoinQqGroup, LV_FEEDBACK_QQ_GROUP, lvLaunchpad, lvHostBridge, buildLaunchpadPopoverHtml } = c.api;
+        assert.equal(LV_FEEDBACK_QQ_GROUP, '871707735', 'feedback QQ group must be 871707735');
+        assert.equal(typeof openJoinQqGroup, 'function', 'openJoinQqGroup must be exported');
+        assert.equal(typeof lvLaunchpad.openJoinQqGroup, 'function', 'lvLaunchpad must expose openJoinQqGroup');
+        assert.equal(typeof lvHostBridge.openJoinQqGroup, 'function', 'lvHostBridge must expose openJoinQqGroup');
+
+        // ① 一键加群：触发剪贴板复制群号与胶囊通知
+        openJoinQqGroup();
+        assert.equal(clipboardText, '871707735', 'openJoinQqGroup must copy QQ group number to clipboard');
+
+        // ② 罗盘弹窗底部必须呈现官方交流群引导语与一键加群按钮
+        const items = [{ id: 'siyuan-checkin', name: '打卡', fullName: '小驴打卡', desc: '习惯', state: 'docked', onClick() {} }];
+        const popHtml = buildLaunchpadPopoverHtml(items, false);
+        assert.ok(popHtml.includes('lv-pop-community-bar'), 'Launchpad popover must include bottom community bar');
+        assert.ok(popHtml.includes('871707735'), 'Launchpad popover must include QQ group number 871707735');
+        assert.ok(popHtml.includes('lv-pop-join-qq-btn'), 'Launchpad popover must include join QQ group button');
+
+        // ③ 源码契约：Quicker 唤醒路径必须支持全通道 URL（launchpad/luopan/compass）与窗口最小化唤醒前置
+        const src = fs.readFileSync(find('lv-notice-kit.ts'), 'utf8');
+        assert.match(src, /rawUrl\.includes\("lv-launchpad"\)[\s\S]{0,100}rawUrl\.includes\("launchpad"\)[\s\S]{0,100}rawUrl\.includes\("luopan"\)/, 'URL routing must match Quicker launchpad variants');
+        assert.match(src, /win\.isMinimized[\s\S]{0,120}win\.restore/, 'must restore minimized window on global wake');
+        assert.match(src, /tencent:\/\/groupwpa\/\?subcmd=all/, 'must invoke native QQ client deep protocol');
+    } finally { c.close(); }
+});
+

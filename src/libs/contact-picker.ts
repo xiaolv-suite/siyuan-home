@@ -70,7 +70,7 @@ export function openContactPicker(
         title: handle.t("ledger.pickContact"),
         content: `<div class="b3-dialog__content"><input class="b3-text-field fn__block" id="lv-pick-kw" placeholder="${handle.t("ledger.search")}"><div id="lv-pick-list" style="max-height:50vh;overflow:auto;margin-top:8px"></div></div>
 <div class="b3-dialog__action"><button class="b3-button b3-button--cancel" id="lv-pick-close">${handle.t("cancel")}</button></div>`,
-        width: "460px",
+        width: "min(460px, 92vw)",
     });
     const kw = dlg.element.querySelector("#lv-pick-kw") as HTMLInputElement;
     const list = dlg.element.querySelector("#lv-pick-list") as HTMLElement;

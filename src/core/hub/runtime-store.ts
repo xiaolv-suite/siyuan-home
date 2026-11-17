@@ -5,6 +5,7 @@
 import type { Plugin } from "siyuan";
 import type { Reminder } from "@/types";
 import type { HubRuntime, AdhocMemo, ReminderNamedView } from "./runtime";
+import { lvWithSyncRetry } from "@/libs/lv-notice-kit";
 
 export const RUNTIME_NAME = "hub-runtime.json";
 
@@ -270,10 +271,16 @@ export async function loadRuntime(plugin: Plugin): Promise<HubRuntime> {
 export function semanticRuntimeFingerprint(rt: HubRuntime): string {
     const byModuleFiltered = rt.cache?.byModule
         ? Object.fromEntries(
-            Object.entries(rt.cache.byModule).map(([k, v]) => [
-                k,
-                { reminders: v.reminders, rowCount: v.rowCount, memberCounts: v.memberCounts },
-            ]),
+            Object.entries(rt.cache.byModule)
+                .sort(([a], [b]) => a.localeCompare(b))
+                .map(([k, v]) => [
+                    k,
+                    {
+                        reminders: Array.isArray(v.reminders) ? [...v.reminders].sort((a, b) => a.id.localeCompare(b.id)) : [],
+                        rowCount: v.rowCount,
+                        memberCounts: v.memberCounts,
+                    },
+                ]),
         )
         : undefined;
 
@@ -293,10 +300,10 @@ export function semanticRuntimeFingerprint(rt: HubRuntime): string {
         namedViews: rt.namedViews,
         activeNamedViewId: rt.activeNamedViewId,
         cache: rt.cache ? {
-            reminders: rt.cache.reminders,
+            reminders: Array.isArray(rt.cache.reminders) ? [...rt.cache.reminders].sort((a, b) => a.id.localeCompare(b.id)) : [],
             counts: rt.cache.counts,
             errors: rt.cache.errors,
-            derived: rt.cache.derived,
+            derived: Array.isArray(rt.cache.derived) ? [...rt.cache.derived].sort((a, b) => a.id.localeCompare(b.id)) : [],
             byModule: byModuleFiltered,
         } : undefined,
         snoozed: rt.snoozed,
@@ -380,6 +387,6 @@ export async function persistRuntimeSnapshot(plugin: Plugin, snapshot: HubRuntim
     // Re-check after an earlier queued write: it may already have stored
     // this exact semantic state while this call was waiting.
     if (lastSerializedByPlugin.get(plugin) === fingerprint) return;
-    await plugin.saveData(RUNTIME_NAME, snapshot);
+    await lvWithSyncRetry(() => plugin.saveData(RUNTIME_NAME, snapshot));
     lastSerializedByPlugin.set(plugin, fingerprint);
 }

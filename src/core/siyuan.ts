@@ -87,6 +87,10 @@ export function getHPathByID(id: string, options?: RequestOptions): Promise<stri
     return post<string>("/api/filetree/getHPathByID", { id }, options);
 }
 
+export function removeDoc(notebook: string, path: string, options?: RequestOptions): Promise<void> {
+    return post("/api/filetree/removeDoc", { notebook, path }, options);
+}
+
 // ── 块与数据库（av）─────────────────────────────────────────
 
 export function getBlockKramdown(id: string, options?: RequestOptions): Promise<{ id: string; kramdown: string }> {

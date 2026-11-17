@@ -146,6 +146,8 @@
                 recurrenceAnchor: parsed.recurrenceAnchor,
             });
             memoTitle = "";
+            // 2026-11-17 走查：日历页添加备忘成功分支原本零反馈（真缺失点，与总览快速记录同族）
+            showMessage(t("memo.added"), 2500, "info");
         } catch (e) {
             showMessage(t("ledger.saveFailed").replace("${msg}", e instanceof Error ? e.message : String(e)), 5000, "error");
         } finally {

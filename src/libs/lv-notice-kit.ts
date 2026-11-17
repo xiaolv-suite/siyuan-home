@@ -355,6 +355,7 @@ interface LvLaunchpadHub {
     pasteToDailyNote?: () => void | Promise<void>;
     getQuickWorkspaceConfig?: () => LvQuickWorkspaceConfig;
     saveQuickWorkspaceConfig?: (patch: Partial<LvQuickWorkspaceConfig>) => void;
+    openQuickWorkspaceConfig?: (tab?: string) => void;
 }
 
 interface LvOmnisearchHub {
@@ -1331,6 +1332,18 @@ const STYLES = `
 }
 @media (max-width:600px){
   .lv-conflict-tab-view{max-height:calc(85dvh - 150px)!important}
+}
+.lv-cfg-container{display:flex;width:100%;height:100%;min-height:0}
+.lv-cfg-sidebar{width:184px;flex-shrink:0;border-right:1px solid var(--lv-lp-border,rgba(15,23,42,.08));background:var(--lv-lp-panel-bg,#f8fafc);display:flex;flex-direction:column;padding:10px 8px;gap:4px;overflow-y:auto;box-sizing:border-box}
+.lv-cfg-tab-btn{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:7px;font-size:12.5px;font-weight:500;color:var(--lv-lp-text-sub,#64748b);background:transparent;border:1px solid transparent;cursor:pointer;text-align:left;transition:all .15s ease;user-select:none;font-family:inherit}
+.lv-cfg-tab-btn:hover{background:var(--lv-lp-card-bg,#fff);color:var(--lv-lp-text,#0f172a);border-color:var(--lv-lp-border,rgba(15,23,42,.08))}
+.lv-cfg-tab-btn.active{background:var(--lv-lp-accent-soft,rgba(37,99,235,.12));color:var(--lv-lp-accent,#2563eb);font-weight:600;border-color:rgba(37,99,235,.2)}
+.lv-cfg-panel{flex:1 1 auto;min-width:0;min-height:0;padding:16px 22px;overflow-y:auto;display:flex;flex-direction:column;gap:12px;font-size:12.5px;color:var(--lv-lp-text,#0f172a);box-sizing:border-box}
+@media (max-width:600px){
+  .lv-cfg-container{flex-direction:column!important}
+  .lv-cfg-sidebar{width:100%!important;flex-direction:row!important;overflow-x:auto!important;border-right:none!important;border-bottom:1px solid var(--lv-lp-border,rgba(15,23,42,.08))!important;padding:6px!important;white-space:nowrap!important}
+  .lv-cfg-tab-btn{padding:6px 10px!important;font-size:12px!important}
+  .lv-cfg-panel{padding:12px 14px!important}
 }
 
 /* ===== 设备矩阵适配：平板 / 折叠屏内屏（≥600px）底部抽屉 → 居中悬浮卡片 ===== */
@@ -4511,6 +4524,190 @@ export function isBenignHomonymTitle(title: string): boolean {
     return false;
 }
 
+/* ========================================================================= */
+/* 10b. 双栏内容级 Diff 与 LCS 差异比对引擎                                   */
+/* ========================================================================= */
+
+export interface LvDocDiffResult {
+    totalBlocksA: number;
+    totalBlocksB: number;
+    identicalCount: number;
+    uniqueCountA: number;
+    uniqueCountB: number;
+    uniqueWordsA: number;
+    uniqueWordsB: number;
+    similarityPercent: number;
+    rows: Array<{
+        type: "identical" | "diff" | "unique_a" | "unique_b";
+        blockA?: { id: string; content: string; type: string; diffHtml?: string };
+        blockB?: { id: string; content: string; type: string; diffHtml?: string };
+    }>;
+}
+
+export function computeStringSimilarity(s1: string, s2: string): number {
+    if (s1 === s2) return 1;
+    const len1 = s1.length;
+    const len2 = s2.length;
+    if (len1 === 0 || len2 === 0) return 0;
+    const bigrams1 = new Set<string>();
+    for (let i = 0; i < len1 - 1; i++) bigrams1.add(s1.slice(i, i + 2));
+    let common = 0;
+    for (let i = 0; i < len2 - 1; i++) {
+        if (bigrams1.has(s2.slice(i, i + 2))) common++;
+    }
+    return (2 * common) / (Math.max(1, len1 - 1) + Math.max(1, len2 - 1));
+}
+
+export function computeInlineTokenDiff(textA: string, textB: string): { htmlA: string; htmlB: string } {
+    const tokensA = textA.match(/[\u4e00-\u9fa5]|[\w]+|[^\s\w\u4e00-\u9fa5]|\s+/g) || [textA];
+    const tokensB = textB.match(/[\u4e00-\u9fa5]|[\w]+|[^\s\w\u4e00-\u9fa5]|\s+/g) || [textB];
+    const maxT = 160;
+    const tA = tokensA.slice(0, maxT);
+    const tB = tokensB.slice(0, maxT);
+
+    const dp: number[][] = Array.from({ length: tA.length + 1 }, () => new Array<number>(tB.length + 1).fill(0));
+    for (let i = 1; i <= tA.length; i++) {
+        const row = dp[i]!;
+        const prevRow = dp[i - 1]!;
+        const tokA = tA[i - 1] || "";
+        for (let j = 1; j <= tB.length; j++) {
+            const tokB = tB[j - 1] || "";
+            if (tokA === tokB) {
+                row[j] = (prevRow[j - 1] || 0) + 1;
+            } else {
+                row[j] = Math.max(prevRow[j] || 0, row[j - 1] || 0);
+            }
+        }
+    }
+
+    let i = tA.length;
+    let j = tB.length;
+    const outA: string[] = [];
+    const outB: string[] = [];
+
+    while (i > 0 || j > 0) {
+        const tokA = tA[i - 1] || "";
+        const tokB = tB[j - 1] || "";
+        const curRow = dp[i];
+        const prevRow = dp[i - 1];
+
+        if (i > 0 && j > 0 && tokA === tokB) {
+            outA.push(escapeHtml(tokA));
+            outB.push(escapeHtml(tokB));
+            i--; j--;
+        } else if (j > 0 && (i === 0 || ((curRow?.[j - 1] ?? 0) >= (prevRow?.[j] ?? 0)))) {
+            outB.push(`<ins style="background:rgba(16,185,129,0.22);color:#059669;text-decoration:none;border-radius:2px;padding:0 2px;font-weight:600;">${escapeHtml(tokB)}</ins>`);
+            j--;
+        } else if (i > 0 && (j === 0 || ((curRow?.[j - 1] ?? 0) < (prevRow?.[j] ?? 0)))) {
+            outA.push(`<del style="background:rgba(239,68,68,0.2);color:#ef4444;text-decoration:none;border-radius:2px;padding:0 2px;font-weight:600;">${escapeHtml(tokA)}</del>`);
+            i--;
+        }
+    }
+    const rawA = outA.reverse().join("").replace(/<\/del><del[^>]*>/g, "");
+    const rawB = outB.reverse().join("").replace(/<\/ins><ins[^>]*>/g, "");
+    return { htmlA: rawA, htmlB: rawB };
+}
+
+export function computeBlockLevelLcsDiff(
+    blocksA: Array<{ id: string; content: string; type: string }>,
+    blocksB: Array<{ id: string; content: string; type: string }>
+): LvDocDiffResult {
+    const m = blocksA.length;
+    const n = blocksB.length;
+    const normA = blocksA.map(b => b.content.replace(/\s+/g, " ").trim());
+    const normB = blocksB.map(b => b.content.replace(/\s+/g, " ").trim());
+
+    const dp: number[][] = Array.from({ length: m + 1 }, () => new Array<number>(n + 1).fill(0));
+    for (let i = 1; i <= m; i++) {
+        const row = dp[i]!;
+        const prevRow = dp[i - 1]!;
+        const nA = normA[i - 1] || "";
+        for (let j = 1; j <= n; j++) {
+            const nB = normB[j - 1] || "";
+            if (nA === nB || computeStringSimilarity(nA, nB) >= 0.4) {
+                row[j] = (prevRow[j - 1] || 0) + 1;
+            } else {
+                row[j] = Math.max(prevRow[j] || 0, row[j - 1] || 0);
+            }
+        }
+    }
+
+    let i = m;
+    let j = n;
+    const alignedRev: LvDocDiffResult["rows"] = [];
+    let identicalCount = 0;
+    let uniqueCountA = 0;
+    let uniqueCountB = 0;
+    let uniqueWordsA = 0;
+    let uniqueWordsB = 0;
+
+    while (i > 0 || j > 0) {
+        const blkA = blocksA[i - 1];
+        const blkB = blocksB[j - 1];
+        const nA = normA[i - 1] || "";
+        const nB = normB[j - 1] || "";
+        const curRow = dp[i];
+        const prevRow = dp[i - 1];
+
+        if (i > 0 && j > 0 && blkA && blkB && nA === nB) {
+            alignedRev.push({
+                type: "identical",
+                blockA: blkA,
+                blockB: blkB,
+            });
+            identicalCount++;
+            i--;
+            j--;
+        } else if (i > 0 && j > 0 && blkA && blkB && computeStringSimilarity(nA, nB) >= 0.4) {
+            const inline = computeInlineTokenDiff(blkA.content, blkB.content);
+            alignedRev.push({
+                type: "diff",
+                blockA: { id: blkA.id, content: blkA.content, type: blkA.type, diffHtml: inline.htmlA },
+                blockB: { id: blkB.id, content: blkB.content, type: blkB.type, diffHtml: inline.htmlB },
+            });
+            i--;
+            j--;
+        } else if (j > 0 && (i === 0 || ((curRow?.[j - 1] ?? 0) >= (prevRow?.[j] ?? 0)))) {
+            if (blkB) {
+                alignedRev.push({
+                    type: "unique_b",
+                    blockB: blkB,
+                });
+                uniqueCountB++;
+                uniqueWordsB += blkB.content.length;
+            }
+            j--;
+        } else if (i > 0 && (j === 0 || ((curRow?.[j - 1] ?? 0) < (prevRow?.[j] ?? 0)))) {
+            if (blkA) {
+                alignedRev.push({
+                    type: "unique_a",
+                    blockA: blkA,
+                });
+                uniqueCountA++;
+                uniqueWordsA += blkA.content.length;
+            }
+            i--;
+        }
+    }
+
+    const rows = alignedRev.reverse();
+
+    const total = m + n;
+    const similarityPercent = total > 0 ? Math.min(100, Math.round(((identicalCount * 2) / total) * 100)) : 100;
+
+    return {
+        totalBlocksA: m,
+        totalBlocksB: n,
+        identicalCount,
+        uniqueCountA,
+        uniqueCountB,
+        uniqueWordsA,
+        uniqueWordsB,
+        similarityPercent,
+        rows,
+    };
+}
+
 export const lvDeduplicator = {
     /** 扫描全库因同步冲突产生的带 (冲突 或 conflict 字样的分叉文档（并自动检索匹配原件真身） */
     async scanConflictDocs(): Promise<LvConflictDocItem[]> {
@@ -4687,6 +4884,31 @@ export const lvDeduplicator = {
             }
         } catch { /* ignore */ }
         return "";
+    },
+
+    /** 块级拉取文档正文块列表（上限 200 块以保护性能） */
+    async getDocContentBlocks(docId: string, limit = 200): Promise<Array<{ id: string; content: string; type: string }>> {
+        if (!docId) return [];
+        try {
+            const sql = `SELECT id, content, type FROM blocks WHERE root_id = '${docId.replace(/'/g, "''")}' AND type IN ('p', 'h', 'b', 'i', 'c', 't', 'm', 'q') AND content != '' ORDER BY sort ASC LIMIT ${limit}`;
+            const res = await lvKernelPost("/api/query/sql", { stmt: sql });
+            if (res.code === 0 && Array.isArray(res.data)) {
+                return res.data.map((r: any) => ({
+                    id: String(r.id),
+                    content: String(r.content || "").replace(/[\r\n\t]+/g, " ").trim(),
+                    type: String(r.type || "p"),
+                })).filter((b: any) => b.content.length > 0);
+            }
+        } catch { /* ignore */ }
+        return [];
+    },
+
+    /** 对比两组文档块列表并产出 LCS 差异高亮与对账统计 */
+    computeBlockDiff(
+        blocksA: Array<{ id: string; content: string; type: string }>,
+        blocksB: Array<{ id: string; content: string; type: string }>
+    ): LvDocDiffResult {
+        return computeBlockLevelLcsDiff(blocksA, blocksB);
     },
 
     /** 扫描指定文档内部重复粘贴的段落/列表/代码块 (type IN p, h, b, i, c) */
@@ -5983,6 +6205,10 @@ function getLaunchpadHub(): LvLaunchpadHub {
 
         saveQuickWorkspaceConfig(patch: Partial<LvQuickWorkspaceConfig>): void {
             saveQuickWorkspaceConfig(patch);
+        },
+
+        openQuickWorkspaceConfig(tab?: string): void {
+            openQuickWorkspaceConfig(tab);
         }
     };
 
@@ -5992,12 +6218,18 @@ function getLaunchpadHub(): LvLaunchpadHub {
     (hub as any).openMobileSheet = () => openMobileSheet();
     (hub as any).closeMobileSheet = () => closeMobileSheet();
     (hub as any).openDesktopPopover = () => openDesktopLaunchpadPopover();
+    (hub as any).openQuickWorkspaceConfig = (tab?: string) => openQuickWorkspaceConfig(tab);
     window.__LV_LAUNCHPAD__ = hub;
     healMissingPluginsFromHost(sharedRegistry);
     return hub;
 }
 
 export const lvLaunchpad = {
+    /** 打开小驴罗盘与全生态统一设置中心（760×560px 独立分类窗口） */
+    openSettings(tab?: string): void {
+        openQuickWorkspaceConfig(tab);
+    },
+
     /** 向小驴罗盘注册插件入口（替代传统的 addTopBar，支持置顶/收敛/隐藏与二级行动） */
     register(item: LvLaunchpadItem): () => void {
         return getLaunchpadHub().register(item);
@@ -9986,9 +10218,8 @@ function openDesktopLaunchpadPopoverImpl(
             const prefBtn = target.closest<HTMLElement>(".lv-pop-pref-btn");
             if (prefBtn) {
                 e.stopPropagation();
-                showPrefDrawer = !showPrefDrawer;
-                if (showPrefDrawer) showInboxDrawer = false;
-                rerenderPopover();
+                closeDesktopLaunchpadPopover();
+                openQuickWorkspaceConfig();
                 return;
             }
 
@@ -11521,8 +11752,13 @@ function openMobileSheetImpl(): void {
                 ${qwConf.lifeLogNotebookId ? `<option value="${escapeHtml(qwConf.lifeLogNotebookId)}" selected>已选: ${escapeHtml(qwConf.lifeLogNotebookId)}</option>` : ""}
               </select>
             </div>
+            <button type="button" class="lv-sheet-action-chip lv-mobile-open-full-cfg-btn" style="margin-top:6px;width:100%;padding:6px;font-size:11.5px;color:var(--lv-lp-accent);background:var(--lv-lp-accent-soft);border:1px solid var(--lv-lp-border);border-radius:6px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:4px;">⚙️ 打开全功能分类设置中心 ➔</button>
           </div>
         `;
+        prefMobilePanel.querySelector(".lv-mobile-open-full-cfg-btn")?.addEventListener("click", () => {
+            closeMobileSheet();
+            openQuickWorkspaceConfig("workspace");
+        });
         const flashMobileSaved = (msg = "✓ 已保存") => {
             const el = prefMobilePanel.querySelector<HTMLElement>(".lv-mobile-pref-saved");
             if (!el) return;
@@ -14124,6 +14360,139 @@ export function openConflictResolverDialog(): void {
         return undefined;
     };
 
+    const renderGroupDiffContent = async (diffDrawer: HTMLElement, targetGroup: LvDuplicateDocGroup, safeId: string, selectedCandidateId?: string) => {
+        const keepDoc = targetGroup.docs.find(d => d.id === targetGroup.recommendedKeepId) || targetGroup.docs[0];
+        if (!keepDoc) {
+            diffDrawer.style.display = "none";
+            return;
+        }
+        const otherDocs = targetGroup.docs.filter(d => d.id !== keepDoc.id);
+        const candidateDoc = (selectedCandidateId ? otherDocs.find(d => d.id === selectedCandidateId) : null) || otherDocs[0] || targetGroup.docs[1] || keepDoc;
+
+        diffDrawer.innerHTML = `
+            <div style="text-align:center;padding:16px;color:var(--lv-lp-accent,#2563eb);display:flex;align-items:center;justify-content:center;gap:6px;">
+                <span>⏳</span>
+                <span>正在块级拉取两篇文档正文并进行 LCS 差异对账比对…</span>
+            </div>
+        `;
+
+        const [blocksA, blocksB] = await Promise.all([
+            lvDeduplicator.getDocContentBlocks(keepDoc.id, 200),
+            lvDeduplicator.getDocContentBlocks(candidateDoc.id, 200),
+        ]);
+
+        const diff = computeBlockLevelLcsDiff(blocksA, blocksB);
+        const gIdx = currentFilteredGroups.indexOf(targetGroup);
+
+        const candidateSelectHtml = otherDocs.length > 1 ? `
+            <div style="display:flex;align-items:center;gap:4px;">
+                <span style="font-size:11px;color:var(--lv-lp-text-sub,#64748b);">对比副本:</span>
+                <select class="lv-diff-cand-select" data-group-index="${gIdx}" data-drawer-id="${safeId}" style="background:var(--lv-lp-card-bg,#fff);border:1px solid var(--lv-lp-border-strong,rgba(15,23,42,0.15));padding:2px 6px;border-radius:4px;font-size:11px;color:var(--lv-lp-text,#0f172a);cursor:pointer;max-width:200px;">
+                    ${otherDocs.map(d => `<option value="${d.id}" ${d.id === candidateDoc.id ? 'selected' : ''}>${escapeHtml(d.hpath || d.id)} (${d.length}字)</option>`).join("")}
+                </select>
+            </div>
+        ` : "";
+
+        diffDrawer.innerHTML = `
+            <div style="display:flex;flex-direction:column;gap:8px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;padding-bottom:6px;border-bottom:1px solid var(--lv-lp-border,rgba(15,23,42,0.08));">
+                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                        <span style="font-weight:700;font-size:12px;color:var(--lv-lp-text);">⚖️ 《${escapeHtml(targetGroup.title)}》 差异对账 (LCS 块级比对)</span>
+                        <span style="font-size:10.5px;padding:1px 6px;border-radius:4px;background:rgba(37,99,235,0.08);color:var(--lv-lp-accent,#2563eb);font-weight:600;">相似度: ${diff.similarityPercent}%</span>
+                        <span style="font-size:10.5px;padding:1px 6px;border-radius:4px;background:rgba(16,185,129,0.1);color:#059669;font-weight:600;">🟢 真身独有 ${diff.uniqueCountA} 块 (${diff.uniqueWordsA}字)</span>
+                        <span style="font-size:10.5px;padding:1px 6px;border-radius:4px;background:rgba(245,158,11,0.1);color:#d97706;font-weight:600;">🟠 副本独有 ${diff.uniqueCountB} 块 (${diff.uniqueWordsB}字)</span>
+                        <span style="font-size:10.5px;padding:1px 6px;border-radius:4px;background:rgba(15,23,42,0.05);color:var(--lv-lp-text-sub,#64748b);">⚪ 相同 ${diff.identicalCount} 块</span>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:6px;">
+                        ${candidateSelectHtml}
+                        <button type="button" class="lv-qw-tag-chip lv-close-diff-drawer-btn" data-drawer-id="${safeId}" style="padding:1px 7px;font-size:10.5px;">收起</button>
+                    </div>
+                </div>
+
+                <div class="lv-diff-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                    <div style="padding:6px 8px;border-radius:6px;background:rgba(16,185,129,0.04);border:1px solid rgba(16,185,129,0.25);">
+                        <div style="display:flex;align-items:center;justify-content:space-between;">
+                            <strong style="color:#059669;font-size:11.5px;">🌟 推荐真身 (${keepDoc.length} 字 · ${blocksA.length} 块)</strong>
+                            <div style="display:flex;gap:4px;">
+                                <button type="button" class="lv-qw-tag-chip lv-doc-jump-btn" data-doc-id="${keepDoc.id}" style="padding:1px 5px;font-size:10px;">打开</button>
+                                <button type="button" class="lv-qw-tag-chip lv-doc-more-btn" data-doc-id="${keepDoc.id}" data-doc-box="${keepDoc.box}" style="padding:1px 5px;font-size:10px;" title="原生菜单">⋯</button>
+                            </div>
+                        </div>
+                        <div style="font-size:10px;color:var(--lv-lp-text-sub,#64748b);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px;" title="${escapeHtml(keepDoc.hpath)}">${escapeHtml(keepDoc.hpath || "/" + keepDoc.id)}</div>
+                    </div>
+                    <div style="padding:6px 8px;border-radius:6px;background:rgba(245,158,11,0.04);border:1px solid rgba(245,158,11,0.25);">
+                        <div style="display:flex;align-items:center;justify-content:space-between;">
+                            <strong style="color:#d97706;font-size:11.5px;">📑 候选副本 (${candidateDoc.length} 字 · ${blocksB.length} 块)</strong>
+                            <div style="display:flex;gap:4px;">
+                                <button type="button" class="lv-qw-tag-chip lv-doc-jump-btn" data-doc-id="${candidateDoc.id}" style="padding:1px 5px;font-size:10px;">打开</button>
+                                <button type="button" class="lv-qw-tag-chip lv-doc-more-btn" data-doc-id="${candidateDoc.id}" data-doc-box="${candidateDoc.box}" style="padding:1px 5px;font-size:10px;" title="原生菜单">⋯</button>
+                            </div>
+                        </div>
+                        <div style="font-size:10px;color:var(--lv-lp-text-sub,#64748b);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px;" title="${escapeHtml(candidateDoc.hpath)}">${escapeHtml(candidateDoc.hpath || "/" + candidateDoc.id)}</div>
+                    </div>
+                </div>
+
+                <div class="lv-diff-rows-container" style="max-height:260px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;padding:6px;background:rgba(15,23,42,0.02);border-radius:6px;border:1px solid var(--lv-lp-border,rgba(15,23,42,0.08));font-size:11px;">
+                    ${diff.rows.length === 0 ? `
+                        <div style="text-align:center;padding:16px;color:var(--lv-lp-text-sub,#64748b);">两篇文档当前均暂无正文段落（或均为 0 字空壳）</div>
+                    ` : diff.rows.map(r => {
+                        if (r.type === "identical") {
+                            return `
+                                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:3px 6px;border-radius:4px;background:rgba(15,23,42,0.02);opacity:0.65;font-size:10.5px;">
+                                    <div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escapeHtml(r.blockA!.content)}"><span style="color:#64748b;">[相同]</span> ${escapeHtml(r.blockA!.content)}</div>
+                                    <div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escapeHtml(r.blockB!.content)}"><span style="color:#64748b;">[相同]</span> ${escapeHtml(r.blockB!.content)}</div>
+                                </div>
+                            `;
+                        } else if (r.type === "diff") {
+                            return `
+                                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:4px 6px;border-radius:4px;background:rgba(15,23,42,0.03);">
+                                    <div style="padding:4px 6px;border-radius:4px;background:rgba(239,68,68,0.06);border-left:2px solid #ef4444;line-height:1.45;word-break:break-all;">
+                                        <div style="font-size:9.5px;color:#ef4444;font-weight:700;margin-bottom:2px;">真身原段 (${r.blockA!.type})</div>
+                                        ${r.blockA!.diffHtml || escapeHtml(r.blockA!.content)}
+                                    </div>
+                                    <div style="padding:4px 6px;border-radius:4px;background:rgba(16,185,129,0.06);border-left:2px solid #10b981;line-height:1.45;word-break:break-all;">
+                                        <div style="font-size:9.5px;color:#059669;font-weight:700;margin-bottom:2px;">副本修改 (${r.blockB!.type})</div>
+                                        ${r.blockB!.diffHtml || escapeHtml(r.blockB!.content)}
+                                    </div>
+                                </div>
+                            `;
+                        } else if (r.type === "unique_a") {
+                            return `
+                                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:4px 6px;border-radius:4px;background:rgba(15,23,42,0.03);">
+                                    <div style="padding:4px 6px;border-radius:4px;background:rgba(16,185,129,0.06);border-left:2px solid #10b981;line-height:1.45;word-break:break-all;">
+                                        <div style="font-size:9.5px;color:#059669;font-weight:700;margin-bottom:2px;">+ 仅真身含有 (${r.blockA!.type})</div>
+                                        ${escapeHtml(r.blockA!.content)}
+                                    </div>
+                                    <div style="padding:6px;color:var(--lv-lp-text-sub,#64748b);font-style:italic;opacity:0.4;display:flex;align-items:center;">(副本缺失此段)</div>
+                                </div>
+                            `;
+                        } else {
+                            return `
+                                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:4px 6px;border-radius:4px;background:rgba(15,23,42,0.03);">
+                                    <div style="padding:6px;color:var(--lv-lp-text-sub,#64748b);font-style:italic;opacity:0.4;display:flex;align-items:center;">(真身缺失此段)</div>
+                                    <div style="padding:4px 6px;border-radius:4px;background:rgba(245,158,11,0.06);border-left:2px solid #d97706;line-height:1.45;word-break:break-all;">
+                                        <div style="font-size:9.5px;color:#d97706;font-weight:700;margin-bottom:2px;">+ 仅副本含有 (${r.blockB!.type})</div>
+                                        ${escapeHtml(r.blockB!.content)}
+                                    </div>
+                                </div>
+                            `;
+                        }
+                    }).join("")}
+                </div>
+
+                <div style="display:flex;justify-content:space-between;align-items:center;padding-top:4px;border-top:1px dashed var(--lv-lp-border,rgba(15,23,42,0.08));flex-wrap:wrap;gap:6px;">
+                    <span style="font-size:10.5px;color:var(--lv-lp-text-sub,#64748b);">💡 快捷处置建议：若副本含独有内容，推荐【增量合并】；若属于冗余分叉，可直接【移入回收站】</span>
+                    <div style="display:flex;gap:4px;flex-wrap:wrap;">
+                        <button type="button" class="lv-qw-tag-chip lv-merge-pair-btn" data-keep-id="${keepDoc.id}" data-candidate-id="${candidateDoc.id}" data-candidate-box="${candidateDoc.box}" style="padding:3px 10px;font-size:11px;color:#2563eb;background:rgba(37,99,235,0.08);border:1px solid rgba(37,99,235,0.25);font-weight:700;">🔄 增量合并进真身</button>
+                        <button type="button" class="lv-qw-tag-chip lv-set-keep-btn" data-group-index="${gIdx}" data-group-title="${escapeHtml(targetGroup.title)}" data-doc-id="${candidateDoc.id}" style="padding:3px 8px;font-size:10.5px;color:var(--lv-lp-accent,#2563eb);">🔄 设为真身</button>
+                        <button type="button" class="lv-qw-tag-chip lv-rename-doc-btn" data-doc-id="${candidateDoc.id}" data-doc-box="${candidateDoc.box}" data-doc-title="${escapeHtml(targetGroup.title)}" style="padding:3px 8px;font-size:10.5px;color:#475569;">✏️ 改名</button>
+                        <button type="button" class="lv-qw-tag-chip lv-doc-recycle-btn" data-doc-id="${candidateDoc.id}" data-doc-box="${candidateDoc.box}" data-child-count="${candidateDoc.childCount || 0}" data-doc-title="${escapeHtml(targetGroup.title)}" style="padding:3px 8px;font-size:10.5px;color:#ef4444;background:rgba(239,68,68,0.06);border:1px solid rgba(239,68,68,0.2);">🧹 移入回收站</button>
+                    </div>
+                </div>
+            </div>
+        `;
+    };
+
     mask?.addEventListener("click", async (e) => {
         const tabBtn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>(".lv-conflict-tab");
         if (tabBtn) {
@@ -14331,62 +14700,12 @@ export function openConflictResolverDialog(): void {
                 const safeId = drawerId || escapeHtml(targetGroup.title).replace(/[^a-zA-Z0-9_\u4e00-\u9fa5]/g, "_");
                 const diffDrawer = mask?.querySelector<HTMLElement>(`.lv-diff-drawer-${safeId}`);
                 if (diffDrawer) {
-                    if (diffDrawer.style.display === "none") {
-                        diffDrawer.style.display = "block";
-                        diffDrawer.innerHTML = `<div style="text-align:center;padding:12px;color:var(--lv-lp-accent);">🔍 正在对比真身与副本差异…</div>`;
-                        const keepDoc = targetGroup.docs.find(d => d.id === targetGroup.recommendedKeepId) || targetGroup.docs[0];
-                        const candidateDoc = targetGroup.docs.find(d => d.id !== targetGroup.recommendedKeepId) || targetGroup.docs[1] || keepDoc;
-                        if (!keepDoc || !candidateDoc) {
-                            diffDrawer.style.display = "none";
-                            return;
-                        }
-                        void Promise.all([
-                            lvDeduplicator.getDocPreviewSnippet(keepDoc.id, 240),
-                            lvDeduplicator.getDocPreviewSnippet(candidateDoc.id, 240)
-                        ]).then(([keepSnippet, candSnippet]) => {
-                            const wordDiff = candidateDoc.length - keepDoc.length;
-                            const diffLabel = wordDiff === 0 ? "字数完全相同" : (wordDiff > 0 ? `副本多 ${wordDiff} 字` : `真身多 ${-wordDiff} 字`);
-                            diffDrawer.innerHTML = `
-                                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-weight:600;color:var(--lv-lp-text);flex-wrap:wrap;gap:6px;">
-                                    <div style="display:flex;align-items:center;gap:6px;">
-                                        <span>⚖️ 《${escapeHtml(targetGroup.title)}》 差异对账</span>
-                                        <span style="font-size:10px;padding:1px 6px;border-radius:4px;background:rgba(15,23,42,0.06);color:var(--lv-lp-text-sub);">${diffLabel}</span>
-                                    </div>
-                                    <button type="button" class="lv-qw-tag-chip lv-merge-pair-btn" data-keep-id="${keepDoc.id}" data-candidate-id="${candidateDoc.id}" data-candidate-box="${candidateDoc.box}" style="padding:3px 10px;font-size:11px;color:#2563eb;background:rgba(37,99,235,0.08);border:1px solid rgba(37,99,235,0.25);font-weight:700;">🔄 增量合并进真身 (安全保留两方内容并归档副本)</button>
-                                </div>
-                                <div class="lv-diff-grid">
-                                    <div style="padding:8px 10px;border-radius:6px;background:rgba(16,185,129,0.05);border:1px solid rgba(16,185,129,0.25);">
-                                        <div style="color:#10b981;font-weight:700;margin-bottom:2px;display:flex;align-items:center;justify-content:space-between;">
-                                            <span>🌟 推荐真身</span>
-                                            <span style="font-size:10px;opacity:.7;">${keepDoc.length} 字</span>
-                                        </div>
-                                        <div style="font-size:10px;color:var(--lv-lp-text-sub);margin-bottom:4px;">${escapeHtml(keepDoc.hpath || "/" + keepDoc.id)}</div>
-                                        <div style="font-family:monospace;font-size:10.5px;color:var(--lv-lp-text);background:var(--lv-lp-card-bg);padding:6px 8px;border-radius:4px;border:1px solid var(--lv-lp-border);max-height:100px;overflow-y:auto;">${escapeHtml(keepSnippet || "（无段落正文）")}</div>
-                                        <div style="margin-top:6px;display:flex;gap:4px;">
-                                            <button type="button" class="lv-qw-tag-chip lv-doc-jump-btn" data-doc-id="${keepDoc.id}" style="padding:1px 6px;font-size:10px;">打开真身</button>
-                                            <button type="button" class="lv-qw-tag-chip lv-doc-more-btn" data-doc-id="${keepDoc.id}" data-doc-box="${keepDoc.box}" style="padding:1px 6px;font-size:10px;" title="原生菜单">⋯</button>
-                                        </div>
-                                    </div>
-                                    <div style="padding:8px 10px;border-radius:6px;background:rgba(15,23,42,0.03);border:1px solid var(--lv-lp-border);">
-                                        <div style="color:var(--lv-lp-text-sub,#94a3b8);font-weight:700;margin-bottom:2px;display:flex;align-items:center;justify-content:space-between;">
-                                            <span>📑 候选副本</span>
-                                            <span style="font-size:10px;opacity:.7;">${candidateDoc.length} 字</span>
-                                        </div>
-                                        <div style="font-size:10px;color:var(--lv-lp-text-sub);margin-bottom:4px;">${escapeHtml(candidateDoc.hpath || "/" + candidateDoc.id)}</div>
-                                        <div style="font-family:monospace;font-size:10.5px;color:var(--lv-lp-text);background:var(--lv-lp-card-bg);padding:6px 8px;border-radius:4px;border:1px solid var(--lv-lp-border);max-height:100px;overflow-y:auto;">${escapeHtml(candSnippet || "（无段落正文）")}</div>
-                                        <div style="margin-top:6px;display:flex;gap:4px;flex-wrap:wrap;">
-                                            <button type="button" class="lv-qw-tag-chip lv-set-keep-btn" data-group-title="${escapeHtml(targetGroup.title)}" data-doc-id="${candidateDoc.id}" style="padding:1px 6px;font-size:10px;color:var(--lv-lp-accent);">设为真身</button>
-                                            <button type="button" class="lv-qw-tag-chip lv-doc-jump-btn" data-doc-id="${candidateDoc.id}" style="padding:1px 6px;font-size:10px;">打开副本</button>
-                                            <button type="button" class="lv-qw-tag-chip lv-doc-more-btn" data-doc-id="${candidateDoc.id}" data-doc-box="${candidateDoc.box}" style="padding:1px 6px;font-size:10px;" title="原生菜单">⋯</button>
-                                            <button type="button" class="lv-qw-tag-chip lv-doc-recycle-btn" data-doc-id="${candidateDoc.id}" data-doc-box="${candidateDoc.box}" data-child-count="${candidateDoc.childCount || 0}" data-doc-title="${escapeHtml(targetGroup.title)}" style="padding:1px 6px;font-size:10px;color:#ef4444;">移入回收站</button>
-                                        </div>
-                                    </div>
-                                </div>
-                            `;
-                        });
-                    } else {
+                    if (diffDrawer.style.display !== "none") {
                         diffDrawer.style.display = "none";
+                        return;
                     }
+                    diffDrawer.style.display = "block";
+                    void renderGroupDiffContent(diffDrawer, targetGroup, safeId);
                 }
             }
             return;
@@ -14552,6 +14871,17 @@ export function openConflictResolverDialog(): void {
             const drawerId = closeAiDrawerBtn.getAttribute("data-drawer-id");
             if (drawerId) {
                 const drawer = mask?.querySelector<HTMLElement>(`.lv-ai-drawer-${drawerId}`);
+                if (drawer) drawer.style.display = "none";
+            }
+            return;
+        }
+
+        const closeDiffDrawerBtn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>(".lv-close-diff-drawer-btn");
+        if (closeDiffDrawerBtn) {
+            e.stopPropagation();
+            const drawerId = closeDiffDrawerBtn.getAttribute("data-drawer-id");
+            if (drawerId) {
+                const drawer = mask?.querySelector<HTMLElement>(`.lv-diff-drawer-${drawerId}`);
                 if (drawer) drawer.style.display = "none";
             }
             return;
@@ -14931,6 +15261,21 @@ export function openConflictResolverDialog(): void {
                     position: { x: e.clientX, y: e.clientY },
                 });
             }
+        }
+    });
+
+    mask?.addEventListener("change", async (e) => {
+        const candSel = (e.target as HTMLElement | null)?.closest<HTMLSelectElement>(".lv-diff-cand-select");
+        if (candSel) {
+            e.stopPropagation();
+            const targetGroup = resolveTargetGroup(candSel);
+            const drawerId = candSel.getAttribute("data-drawer-id");
+            const safeId = drawerId || (targetGroup ? escapeHtml(targetGroup.title).replace(/[^a-zA-Z0-9_\u4e00-\u9fa5]/g, "_") : "");
+            const drawer = mask?.querySelector<HTMLElement>(`.lv-diff-drawer-${safeId}`);
+            if (targetGroup && drawer) {
+                void renderGroupDiffContent(drawer, targetGroup, safeId, candSel.value);
+            }
+            return;
         }
     });
 
@@ -17129,6 +17474,622 @@ export const lvAutomation = {
         getAutomationHub().toggleRule(ruleId, enabled);
     }
 };
+
+/* ========================================================================= */
+/* 13b. 小驴罗盘 · 独立分类设置窗口 (Section-Driven Launchpad Settings)       */
+/* ========================================================================= */
+
+export interface LvConfigSectionDef {
+    id: string;
+    title: string;
+    icon: string;
+    badge?: string;
+    render: (panel: HTMLElement, toast: (msg?: string) => void) => void;
+}
+
+const customConfigSections: LvConfigSectionDef[] = [];
+
+/**
+ * 允许生态其他插件在小驴罗盘设置中心注册自定义扩展配置分类 (Section 驱动未来扩展模型)
+ */
+export function registerQuickWorkspaceSection(section: LvConfigSectionDef): () => void {
+    customConfigSections.push(section);
+    return () => {
+        const idx = customConfigSections.indexOf(section);
+        if (idx >= 0) customConfigSections.splice(idx, 1);
+    };
+}
+
+/**
+ * 760×560px 独立分类设置窗口：小驴罗盘与全生态统一设置中心
+ * 架构：左侧分类 Tab 导航 + 右侧独立表单 + Section 驱动扩展架构 + 实时自动保存反馈
+ */
+export function openQuickWorkspaceConfig(initialTab = "topbar"): void {
+    if (typeof document === "undefined") return;
+    closeDesktopLaunchpadPopover();
+    closeMobileSheet();
+
+    let activeTabId = initialTab;
+
+    const mask = mountQuickModal({
+        icon: "⚙️",
+        title: "小驴罗盘与全生态统一设置",
+        badgeHtml: `<span class="lv-qw-badge">通用调度中枢</span>`,
+        bodyHtml: `
+            <div class="lv-cfg-container" style="display:flex;width:100%;height:100%;min-height:0;flex:1 1 auto;">
+                <div class="lv-cfg-sidebar"></div>
+                <div class="lv-cfg-panel"></div>
+            </div>
+        `,
+        primaryLabel: "保存并关闭",
+        onSave: async (_btn, cleanup) => {
+            cleanup();
+            lvNotify.capsule({ source: "罗盘设置", message: "✓ 设置已全部保存生效", duration: 2200, level: "success", archive: false });
+        },
+    });
+
+    if (!mask) return;
+    const card = mask.querySelector<HTMLElement>(".lv-qw-card");
+    if (card) {
+        card.style.width = "min(760px, 94vw)";
+        card.style.maxWidth = "760px";
+        card.style.height = "min(560px, 86vh)";
+        card.style.maxHeight = "560px";
+        card.style.display = "flex";
+        card.style.flexDirection = "column";
+    }
+    const body = mask.querySelector<HTMLElement>(".lv-qw-body");
+    if (body) {
+        body.style.flex = "1 1 auto";
+        body.style.minHeight = "0";
+        body.style.padding = "0";
+        body.style.display = "flex";
+        body.style.overflow = "hidden";
+    }
+
+    const tip = mask.querySelector<HTMLElement>(".lv-qw-tip");
+    const flashToast = (msg?: string) => {
+        if (!tip) return;
+        tip.textContent = msg || "✓ 已实时自动保存";
+        tip.style.color = "var(--lv-lp-accent, #2563eb)";
+        tip.style.fontWeight = "600";
+        window.setTimeout(() => {
+            if (tip) {
+                tip.textContent = isMobileFrontend() ? "点「保存并关闭」退出 · 修改已实时生效" : "修改实时生效 · Esc 或点「保存并关闭」退出";
+                tip.style.color = "";
+                tip.style.fontWeight = "";
+            }
+        }, 2200);
+    };
+
+    const builtinSections: LvConfigSectionDef[] = [
+        {
+            id: "topbar",
+            title: "顶栏与罗盘",
+            icon: "📌",
+            render: (panel, toast) => {
+                const hub = getLaunchpadHub();
+                const allItems = hub.getItems();
+                panel.innerHTML = `
+                    <div style="background:var(--lv-lp-accent-soft,rgba(37,99,235,0.08));border:1px solid rgba(37,99,235,0.2);padding:10px 14px;border-radius:8px;font-size:12px;line-height:1.6;color:var(--lv-lp-text,#0f172a);">
+                        👋 <strong>顶栏与罗盘主权管理</strong>：自主决定哪些生态插件<strong>常驻在思源顶栏</strong>，哪些<strong>仅在罗盘坞内收敛</strong>，哪些<strong>彻底隐藏</strong>（仅保留快捷键/穿透搜索唤醒）。
+                    </div>
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px;flex-wrap:wrap;">
+                        <div style="font-weight:700;font-size:12.5px;color:var(--lv-lp-accent,#2563eb);">📌 生态插件列表与驻留形态</div>
+                        <div style="display:flex;gap:6px;">
+                            <button type="button" class="lv-qw-tag-chip lv-cfg-all-pinned-btn" style="padding:3px 9px;font-size:11px;color:var(--lv-lp-accent);">📌 全部平铺到顶栏</button>
+                            <button type="button" class="lv-qw-tag-chip lv-cfg-all-docked-btn" style="padding:3px 9px;font-size:11px;color:var(--lv-lp-accent);">📥 全部收敛到罗盘</button>
+                        </div>
+                    </div>
+                    <div class="lv-cfg-plugins-list" style="display:flex;flex-direction:column;gap:6px;">
+                        ${allItems.map((p) => {
+                            const pId = escapeHtml(p.id);
+                            const pTitle = escapeHtml((p.fullName && !p.fullName.includes("<")) ? p.fullName : (p.name || p.id));
+                            const pColor = resolveSafeBrandColor(p.id, p.color);
+                            const pSvg = renderPluginLitheSvg(p.id, 16);
+                            return `
+                                <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 10px;border-radius:8px;background:var(--lv-lp-panel-bg,#f8fafc);border:1px solid var(--lv-lp-border,rgba(15,23,42,0.08));">
+                                    <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                                        <span style="color:${pColor};display:inline-flex;align-items:center;">${pSvg}</span>
+                                        <div style="display:flex;flex-direction:column;gap:1px;min-width:0;">
+                                            <strong style="font-size:13px;color:var(--lv-lp-text);">${pTitle}</strong>
+                                            <span style="font-size:11px;color:var(--lv-lp-text-sub,#64748b);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(p.desc || "")}</span>
+                                        </div>
+                                    </div>
+                                    <select class="lv-cfg-state-select" data-plugin-id="${pId}" style="background:var(--lv-lp-card-bg,#fff);border:1px solid var(--lv-lp-border-strong,rgba(15,23,42,0.14));color:var(--lv-lp-text,#0f172a);padding:4px 8px;border-radius:6px;font-size:12px;cursor:pointer;flex-shrink:0;">
+                                        <option value="docked" ${p.state === "docked" ? "selected" : ""}>📥 仅在罗盘坞内 (顶栏隐藏)</option>
+                                        <option value="pinned" ${p.state === "pinned" ? "selected" : ""}>📌 置顶在外 (顶栏+坞内同时显示)</option>
+                                        <option value="hidden" ${p.state === "hidden" ? "selected" : ""}>👁️ 彻底隐藏 (仅快捷键唤醒)</option>
+                                    </select>
+                                </div>
+                            `;
+                        }).join("")}
+                    </div>
+                `;
+
+                panel.querySelectorAll<HTMLSelectElement>(".lv-cfg-state-select").forEach((sel) => {
+                    sel.addEventListener("change", () => {
+                        const pid = sel.getAttribute("data-plugin-id");
+                        const val = sel.value as "pinned" | "docked" | "hidden";
+                        if (pid && (val === "pinned" || val === "docked" || val === "hidden")) {
+                            hub.setPluginState(pid, val);
+                            syncTopBarConvergence();
+                            toast("✓ 图标状态已更新");
+                        }
+                    });
+                });
+
+                panel.querySelector(".lv-cfg-all-pinned-btn")?.addEventListener("click", () => {
+                    hub.getItems().forEach((p) => hub.setPluginState(p.id, "pinned"));
+                    syncTopBarConvergence();
+                    builtinSections[0]?.render(panel, toast);
+                    toast("✓ 已全部平铺至顶栏");
+                });
+
+                panel.querySelector(".lv-cfg-all-docked-btn")?.addEventListener("click", () => {
+                    hub.getItems().forEach((p) => hub.setPluginState(p.id, "docked"));
+                    syncTopBarConvergence();
+                    builtinSections[0]?.render(panel, toast);
+                    toast("✓ 已全部收敛至罗盘");
+                });
+            },
+        },
+        {
+            id: "workspace",
+            title: "极速工作台",
+            icon: "⚡",
+            render: (panel, toast) => {
+                const conf = getQuickWorkspaceConfig();
+                const curMode = getMobileEntryMode();
+                const cats = conf.lifeLogCategories || DEFAULT_LIFELOG_CATEGORIES;
+                const quickPresets = ["日记", "工作", "家庭", "思考", "记录", "读书", "复盘", "灵感", "健康"];
+
+                panel.innerHTML = `
+                    <div style="background:var(--lv-lp-accent-soft,rgba(37,99,235,0.08));border:1px solid rgba(37,99,235,0.2);padding:10px 14px;border-radius:8px;font-size:12px;line-height:1.6;color:var(--lv-lp-text,#0f172a);">
+                        ⚡ <strong>极速工作台与随手记</strong>：全局快捷键 N (一键记事)、L (叶归 LifeLog)、V (剪贴入库) 以及手机端悬浮球的核心配置。
+                    </div>
+                    <div style="display:flex;flex-direction:column;gap:12px;">
+                        <div style="display:flex;flex-direction:column;gap:6px;">
+                            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                                <strong style="font-size:12.5px;color:var(--lv-lp-text);">LifeLog 分类流（逗号分隔）</strong>
+                                <span style="font-size:11px;color:var(--lv-lp-text-sub);">点击下方常用标签可直接追加</span>
+                            </div>
+                            <input type="text" class="lv-cfg-lifelog-cats b3-text-field" value="${escapeHtml(cats.join(', '))}" style="font-size:12px;padding:6px 10px;border-radius:6px;background:var(--lv-lp-card-bg,#fff);border:1px solid var(--lv-lp-border-strong,rgba(15,23,42,0.14));color:var(--lv-lp-text);" />
+                            <div class="lv-cfg-cat-chips" style="display:flex;gap:5px;flex-wrap:wrap;margin-top:2px;">
+                                ${quickPresets.map(cat => `<button type="button" class="lv-qw-tag-chip lv-cfg-add-cat-btn" data-cat="${escapeHtml(cat)}" style="padding:2px 7px;font-size:11px;${cats.includes(cat) ? 'background:var(--lv-lp-accent-soft);color:var(--lv-lp-accent);font-weight:600;' : ''}">${escapeHtml(cat)}</button>`).join("")}
+                            </div>
+                        </div>
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:8px;border-top:1px dashed var(--lv-lp-border,rgba(15,23,42,0.08));">
+                            <div>
+                                <strong style="font-size:12.5px;color:var(--lv-lp-text);display:block;">日记目标笔记本</strong>
+                                <span style="font-size:11px;color:var(--lv-lp-text-sub);">新写日记或追加 LifeLog 时默认定位的笔记本</span>
+                            </div>
+                            <select class="lv-cfg-nb-select" style="background:var(--lv-lp-card-bg,#fff);border:1px solid var(--lv-lp-border-strong,rgba(15,23,42,0.14));color:var(--lv-lp-text);padding:5px 10px;border-radius:6px;font-size:12px;cursor:pointer;max-width:240px;">
+                                <option value="">✨ 自动识别默认日记本</option>
+                                ${conf.lifeLogNotebookId ? `<option value="${escapeHtml(conf.lifeLogNotebookId)}" selected>📔 已选笔记本</option>` : ""}
+                            </select>
+                        </div>
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:8px;border-top:1px dashed var(--lv-lp-border,rgba(15,23,42,0.08));">
+                            <div>
+                                <strong style="font-size:12.5px;color:var(--lv-lp-text);display:block;">手机端罗盘入口形态</strong>
+                                <span style="font-size:11px;color:var(--lv-lp-text-sub);">移动端思源上的入口呈现（双击悬浮球可瞬发闪记）</span>
+                            </div>
+                            <select class="lv-cfg-mobile-mode-select" style="background:var(--lv-lp-card-bg,#fff);border:1px solid var(--lv-lp-border-strong,rgba(15,23,42,0.14));color:var(--lv-lp-text);padding:5px 10px;border-radius:6px;font-size:12px;cursor:pointer;max-width:240px;">
+                                <option value="both" ${curMode === "both" ? "selected" : ""}>🔘 悬浮球 + 顶栏按钮 (推荐)</option>
+                                <option value="ball" ${curMode === "ball" ? "selected" : ""}>🎯 仅悬浮球</option>
+                                <option value="topbar" ${curMode === "topbar" ? "selected" : ""}>📌 仅顶栏按钮</option>
+                                <option value="none" ${curMode === "none" ? "selected" : ""}>🙈 隐藏手机端入口</option>
+                            </select>
+                        </div>
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:8px;border-top:1px dashed var(--lv-lp-border,rgba(15,23,42,0.08));">
+                            <div>
+                                <strong style="font-size:12.5px;color:var(--lv-lp-text);display:block;">一键记事附件保存方式</strong>
+                                <span style="font-size:11px;color:var(--lv-lp-text-sub);">随手粘贴或拖入的截图与照片存储策略</span>
+                            </div>
+                            <select class="lv-cfg-attach-mode-select" style="background:var(--lv-lp-card-bg,#fff);border:1px solid var(--lv-lp-border-strong,rgba(15,23,42,0.14));color:var(--lv-lp-text);padding:5px 10px;border-radius:6px;font-size:12px;cursor:pointer;max-width:240px;">
+                                <option value="assets" ${conf.quickNoteAttachMode !== "local-link" ? "selected" : ""}>📁 统一存入思源 assets 资源库 (推荐)</option>
+                                <option value="local-link" ${conf.quickNoteAttachMode === "local-link" ? "selected" : ""}>🔗 本地相对文件链接</option>
+                            </select>
+                        </div>
+                    </div>
+                `;
+
+                const catsInput = panel.querySelector<HTMLInputElement>(".lv-cfg-lifelog-cats");
+                const saveCats = () => {
+                    if (!catsInput) return;
+                    const parsed = catsInput.value.split(/[,，]/).map(s => s.trim()).filter(Boolean);
+                    if (parsed.length > 0) {
+                        saveQuickWorkspaceConfig({ lifeLogCategories: parsed });
+                        toast("✓ 分类已保存");
+                    }
+                };
+                catsInput?.addEventListener("change", saveCats);
+
+                panel.querySelectorAll<HTMLButtonElement>(".lv-cfg-add-cat-btn").forEach(btn => {
+                    btn.addEventListener("click", () => {
+                        const cat = btn.getAttribute("data-cat");
+                        if (!cat || !catsInput) return;
+                        const currentList = catsInput.value.split(/[,，]/).map(s => s.trim()).filter(Boolean);
+                        if (!currentList.includes(cat)) {
+                            currentList.push(cat);
+                            catsInput.value = currentList.join(", ");
+                            saveCats();
+                            builtinSections[1]?.render(panel, toast);
+                        }
+                    });
+                });
+
+                const nbSel = panel.querySelector<HTMLSelectElement>(".lv-cfg-nb-select");
+                if (nbSel) {
+                    void listOpenNotebooks().then((nbs) => {
+                        if (!nbSel.isConnected || !nbs.length) return;
+                        nbSel.innerHTML = `<option value="">✨ 自动识别默认日记本</option>` + nbs.map((nb) =>
+                            `<option value="${escapeHtml(nb.id)}" ${nb.id === conf.lifeLogNotebookId ? "selected" : ""}>📔 ${escapeHtml(nb.name)}</option>`
+                        ).join("");
+                    }).catch(() => { /* ignore */ });
+
+                    nbSel.addEventListener("change", () => {
+                        const val = nbSel.value.trim();
+                        saveQuickWorkspaceConfig({
+                            lifeLogNotebookId: val || undefined,
+                            diaryNotebookId: val || undefined,
+                            quickNoteNotebookId: val || undefined,
+                        });
+                        toast("✓ 目标日记本已更新");
+                    });
+                }
+
+                panel.querySelector<HTMLSelectElement>(".lv-cfg-mobile-mode-select")?.addEventListener("change", (e) => {
+                    const val = (e.target as HTMLSelectElement).value as LvMobileEntryMode;
+                    if (val === "both" || val === "ball" || val === "topbar" || val === "none") {
+                        setMobileEntryMode(val);
+                        toast("✓ 手机端入口已保存");
+                    }
+                });
+
+                panel.querySelector<HTMLSelectElement>(".lv-cfg-attach-mode-select")?.addEventListener("change", (e) => {
+                    const val = (e.target as HTMLSelectElement).value as "assets" | "local-link";
+                    saveQuickWorkspaceConfig({ quickNoteAttachMode: val });
+                    toast("✓ 附件存储策略已保存");
+                });
+            },
+        },
+        {
+            id: "appearance",
+            title: "外观与动效",
+            icon: "🎨",
+            render: (panel) => {
+                panel.innerHTML = `
+                    <div style="background:var(--lv-lp-accent-soft,rgba(37,99,235,0.08));border:1px solid rgba(37,99,235,0.2);padding:10px 14px;border-radius:8px;font-size:12px;line-height:1.6;color:var(--lv-lp-text,#0f172a);margin-bottom:8px;">
+                        🎨 <strong>DL2 质感与护眼系统</strong>：自主调节庆祝特效、扫光与微光强度。小驴全生态色彩体系已与思源第三方主题彻底隔离，不论切换何种主题均保持高反差与可读性。
+                    </div>
+                    <div class="lv-cfg-uiprefs-mount"></div>
+                `;
+                const mountEl = panel.querySelector<HTMLElement>(".lv-cfg-uiprefs-mount");
+                const uiPrefsApi = (typeof window !== "undefined" && (window as any).LvUiPrefs) || null;
+                if (mountEl && uiPrefsApi && typeof uiPrefsApi.createLvUiPrefsSection === "function") {
+                    mountEl.appendChild(uiPrefsApi.createLvUiPrefsSection());
+                } else if (mountEl) {
+                    mountEl.innerHTML = `
+                        <div style="padding:16px;border-radius:8px;background:var(--lv-lp-panel-bg);border:1px solid var(--lv-lp-border);font-size:12px;color:var(--lv-lp-text-sub);">
+                            已接入全生态统一偏好键（lv_ui_prefs_v1），支持全动效/精简/关闭三档控制与庆祝效果自主配置。
+                        </div>
+                    `;
+                }
+            },
+        },
+        {
+            id: "ai",
+            title: "AI 调度中枢",
+            icon: "🤖",
+            render: (panel, toast) => {
+                const loadFn = (typeof window !== "undefined" && (window as any).loadAiRouterConfig) || null;
+                const saveFn = (typeof window !== "undefined" && (window as any).saveAiRouterConfig) || null;
+                const aiCfg = typeof loadFn === "function" ? loadFn() : {
+                    enableSiyuan: true,
+                    enableRuleFallback: true,
+                    publicFree: { enabled: true },
+                    ollama: { enabled: true, baseUrl: "http://127.0.0.1:11434" },
+                };
+                const prefProvider = aiCfg.preferredProvider || "auto";
+                const custom = aiCfg.userCustom || {};
+                const ollama = aiCfg.ollama || {};
+
+                panel.innerHTML = `
+                    <div style="background:rgba(124,58,237,0.06);border:1px solid rgba(124,58,237,0.2);padding:10px 14px;border-radius:8px;font-size:12px;line-height:1.6;color:var(--lv-lp-text);">
+                        🤖 <strong>全生态统一 AI 调度中枢</strong>：在此配置一次，闪卡拟题、考试分析、打卡解析、罗盘对账等 8 大官方插件<strong>全域即刻生效</strong>。默认五级自适应瀑布降级（思源内核智能体 ➔ 用户自填 Key ➔ 本地 Ollama ➔ 免费通道 ➔ 离线规则）。
+                    </div>
+                    <div style="display:flex;flex-direction:column;gap:10px;">
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+                            <div>
+                                <strong style="font-size:12.5px;color:var(--lv-lp-text);display:block;">首选通道模式</strong>
+                                <span style="font-size:11px;color:var(--lv-lp-text-sub);">优先尝试的 AI 推理后端，异常时自动按阶梯降级</span>
+                            </div>
+                            <select class="lv-cfg-ai-pref-provider" style="background:var(--lv-lp-card-bg,#fff);border:1px solid var(--lv-lp-border-strong,rgba(15,23,42,0.14));color:var(--lv-lp-text);padding:5px 10px;border-radius:6px;font-size:12px;cursor:pointer;max-width:240px;">
+                                <option value="auto" ${prefProvider === "auto" ? "selected" : ""}>🌊 五级自适应瀑布流 (推荐)</option>
+                                <option value="siyuan" ${prefProvider === "siyuan" ? "selected" : ""}>🟢 优先思源内核智能体</option>
+                                <option value="user_custom" ${prefProvider === "user_custom" ? "selected" : ""}>🔵 优先自填 Key (OpenAI兼容)</option>
+                                <option value="ollama" ${prefProvider === "ollama" ? "selected" : ""}>🟣 优先本地 Ollama (100%离线)</option>
+                                <option value="public_free" ${prefProvider === "public_free" ? "selected" : ""}>🌐 优先免密免费通道</option>
+                                <option value="rule_fallback" ${prefProvider === "rule_fallback" ? "selected" : ""}>⚡ 强制纯离线规则 (无网络)</option>
+                            </select>
+                        </div>
+                        <div style="padding:10px 12px;border-radius:8px;background:var(--lv-lp-panel-bg,#f8fafc);border:1px solid var(--lv-lp-border,rgba(15,23,42,0.08));display:flex;flex-direction:column;gap:8px;">
+                            <strong style="font-size:12px;color:var(--lv-lp-accent,#2563eb);">🔑 自填 OpenAI 兼容接口（如硅基流动 / DeepSeek / Moonshot 等）</strong>
+                            <div style="display:grid;grid-template-columns:100px 1fr;gap:8px;align-items:center;">
+                                <span style="font-size:11.5px;color:var(--lv-lp-text);">API 基础地址</span>
+                                <input type="text" class="lv-cfg-ai-custom-url b3-text-field" placeholder="https://api.siliconflow.cn/v1" value="${escapeHtml(custom.baseUrl || '')}" style="font-size:12px;padding:5px 8px;border-radius:6px;" />
+                            </div>
+                            <div style="display:grid;grid-template-columns:100px 1fr;gap:8px;align-items:center;">
+                                <span style="font-size:11.5px;color:var(--lv-lp-text);">API Key</span>
+                                <input type="password" class="lv-cfg-ai-custom-key b3-text-field" placeholder="sk-..." value="${escapeHtml(custom.apiKey || '')}" style="font-size:12px;padding:5px 8px;border-radius:6px;" />
+                            </div>
+                            <div style="display:grid;grid-template-columns:100px 1fr;gap:8px;align-items:center;">
+                                <span style="font-size:11.5px;color:var(--lv-lp-text);">模型名称</span>
+                                <input type="text" class="lv-cfg-ai-custom-model b3-text-field" placeholder="deepseek-ai/DeepSeek-V3" value="${escapeHtml(custom.model || '')}" style="font-size:12px;padding:5px 8px;border-radius:6px;" />
+                            </div>
+                        </div>
+                        <div style="padding:10px 12px;border-radius:8px;background:var(--lv-lp-panel-bg,#f8fafc);border:1px solid var(--lv-lp-border,rgba(15,23,42,0.08));display:flex;flex-direction:column;gap:8px;">
+                            <strong style="font-size:12px;color:var(--lv-lp-accent,#2563eb);">🟣 本地 Ollama 离线智能服务</strong>
+                            <div style="display:grid;grid-template-columns:100px 1fr;gap:8px;align-items:center;">
+                                <span style="font-size:11.5px;color:var(--lv-lp-text);">服务地址</span>
+                                <input type="text" class="lv-cfg-ai-ollama-url b3-text-field" placeholder="http://127.0.0.1:11434" value="${escapeHtml(ollama.baseUrl || 'http://127.0.0.1:11434')}" style="font-size:12px;padding:5px 8px;border-radius:6px;" />
+                            </div>
+                        </div>
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:4px;">
+                            <span style="font-size:11.5px;color:var(--lv-lp-text-sub);">🛡️ 本地 PII 隐私脱敏护盾：外发前纯本地抹除敏感字段 (已自动生效)</span>
+                            <div style="display:flex;align-items:center;gap:6px;">
+                                <span class="lv-cfg-ai-test-badge" style="font-size:11px;font-weight:600;"></span>
+                                <button type="button" class="lv-qw-tag-chip lv-cfg-test-ai-btn" style="padding:4px 10px;font-size:11.5px;color:var(--lv-lp-accent);background:var(--lv-lp-accent-soft);border:1px solid var(--lv-lp-border);font-weight:600;">🧪 一键测速</button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+
+                const saveAi = () => {
+                    if (typeof loadFn !== "function" || typeof saveFn !== "function") return;
+                    const cur = loadFn();
+                    const pref = panel.querySelector<HTMLSelectElement>(".lv-cfg-ai-pref-provider")?.value || "auto";
+                    const cUrl = panel.querySelector<HTMLInputElement>(".lv-cfg-ai-custom-url")?.value.trim() || undefined;
+                    const cKey = panel.querySelector<HTMLInputElement>(".lv-cfg-ai-custom-key")?.value.trim() || undefined;
+                    const cModel = panel.querySelector<HTMLInputElement>(".lv-cfg-ai-custom-model")?.value.trim() || undefined;
+                    const oUrl = panel.querySelector<HTMLInputElement>(".lv-cfg-ai-ollama-url")?.value.trim() || undefined;
+
+                    cur.preferredProvider = pref === "auto" ? undefined : (pref as any);
+                    cur.userCustom = { ...(cur.userCustom || {}), baseUrl: cUrl, apiKey: cKey, model: cModel };
+                    cur.ollama = { ...(cur.ollama || {}), baseUrl: oUrl };
+                    saveFn(cur);
+                    toast("✓ AI 调度配置已更新");
+                };
+
+                panel.querySelectorAll("input, select").forEach(el => el.addEventListener("change", saveAi));
+
+                panel.querySelector(".lv-cfg-test-ai-btn")?.addEventListener("click", () => {
+                    const badge = panel.querySelector<HTMLElement>(".lv-cfg-ai-test-badge");
+                    if (badge) {
+                        badge.textContent = "⏳ 测速中...";
+                        badge.style.color = "var(--lv-lp-accent,#2563eb)";
+                    }
+                    const router = (typeof window !== "undefined" && (window as any).getSharedAiRouter) ? (window as any).getSharedAiRouter() : null;
+                    if (!router) {
+                        if (badge) {
+                            badge.textContent = "✓ 基础路由就绪";
+                            badge.style.color = "#10b981";
+                        }
+                        return;
+                    }
+                    const t0 = Date.now();
+                    void router.complete({
+                        prompt: "hi",
+                        systemPrompt: "reply pong",
+                        temperature: 0.1,
+                        maxTokens: 5,
+                    }).then((res: any) => {
+                        const elapsed = Date.now() - t0;
+                        if (badge) {
+                            const pName = res.provider || "规则";
+                            badge.textContent = `✓ ${pName} (${elapsed}ms)`;
+                            badge.style.color = "#10b981";
+                        }
+                    }).catch((err: any) => {
+                        if (badge) {
+                            badge.textContent = `✗ 失败: ${err?.message || "网络错误"}`;
+                            badge.style.color = "#ef4444";
+                        }
+                    });
+                });
+            },
+        },
+        {
+            id: "notice",
+            title: "通知与免打扰",
+            icon: "🔕",
+            render: (panel, toast) => {
+                const focusActive = isNotifyFocusActive();
+                const focusUntil = getNotifyFocusUntil();
+                const mutedCats = lvNotify.getMutedCategories ? lvNotify.getMutedCategories() : [];
+                const history = lvNotify.getHistory();
+                const unreadCount = lvNotify.getUnreadCount();
+
+                panel.innerHTML = `
+                    <div style="background:var(--lv-lp-accent-soft,rgba(37,99,235,0.08));border:1px solid rgba(37,99,235,0.2);padding:10px 14px;border-radius:8px;font-size:12px;line-height:1.6;color:var(--lv-lp-text,#0f172a);">
+                        🔕 <strong>四级渐进降噪与长效免打扰</strong>：微动效 ➔ 瞬时微胶囊 ➔ 交互卡片 ➔ 静默留档。支持按分类长效静音或开启全局专注。
+                    </div>
+                    <div style="display:flex;flex-direction:column;gap:12px;">
+                        <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:8px;background:var(--lv-lp-panel-bg,#f8fafc);border:1px solid var(--lv-lp-border,rgba(15,23,42,0.08));">
+                            <div>
+                                <strong style="font-size:13px;color:var(--lv-lp-text);display:block;">🌙 全局专注模式</strong>
+                                <span style="font-size:11.5px;color:var(--lv-lp-text-sub);">${focusActive ? `当前处于专注模式（静音至 ${new Date(focusUntil).toTimeString().slice(0, 5)}）` : "开启后全生态交互卡片与微胶囊将静音留存至历史，不打扰沉浸思考"}</span>
+                            </div>
+                            <button type="button" class="lv-qw-tag-chip lv-cfg-toggle-focus-btn" style="padding:4px 12px;font-size:12px;font-weight:600;${focusActive ? 'color:#ef4444;background:rgba(239,68,68,0.08);' : 'color:var(--lv-lp-accent);background:var(--lv-lp-accent-soft);'}">
+                                ${focusActive ? "退出专注模式" : "开启专注模式"}
+                            </button>
+                        </div>
+                        <div style="display:flex;flex-direction:column;gap:6px;">
+                            <div style="display:flex;align-items:center;justify-content:space-between;">
+                                <strong style="font-size:12.5px;color:var(--lv-lp-text);">🔕 已设免打扰提醒分类 (${mutedCats.length})</strong>
+                                ${mutedCats.length > 0 ? `<button type="button" class="lv-qw-tag-chip lv-cfg-clear-all-mute-btn" style="padding:2px 8px;font-size:11px;color:#ef4444;">清空全部免打扰</button>` : ""}
+                            </div>
+                            ${mutedCats.length === 0 ? `
+                                <div style="padding:14px;border-radius:8px;background:var(--lv-lp-panel-bg,#f8fafc);border:1px dashed var(--lv-lp-border,rgba(15,23,42,0.1));font-size:12px;color:var(--lv-lp-text-sub);text-align:center;">当前无任何被静音的分类，所有生态提醒均正常送达。</div>
+                            ` : `
+                                <div style="display:flex;flex-direction:column;gap:4px;">
+                                    ${mutedCats.map(mc => `
+                                        <div style="display:flex;align-items:center;justify-content:space-between;padding:6px 10px;border-radius:6px;background:var(--lv-lp-panel-bg,#f8fafc);border:1px solid var(--lv-lp-border,rgba(15,23,42,0.08));font-size:12px;">
+                                            <div>
+                                                <strong style="color:var(--lv-lp-text);">${escapeHtml(mc.category)}</strong>
+                                                <span style="font-size:11px;color:var(--lv-lp-text-sub);margin-left:8px;">静音至 ${escapeHtml(mc.untilStr)}</span>
+                                            </div>
+                                            <button type="button" class="lv-qw-tag-chip lv-cfg-unmute-cat-btn" data-cat="${escapeHtml(mc.category)}" style="padding:2px 8px;font-size:11px;color:var(--lv-lp-accent);">解除静音</button>
+                                        </div>
+                                    `).join("")}
+                                </div>
+                            `}
+                        </div>
+                        <div style="display:flex;align-items:center;justify-content:space-between;padding-top:8px;border-top:1px dashed var(--lv-lp-border,rgba(15,23,42,0.08));">
+                            <div>
+                                <strong style="font-size:12.5px;color:var(--lv-lp-text);display:block;">通知中心收件箱历史</strong>
+                                <span style="font-size:11.5px;color:var(--lv-lp-text-sub);">已留存 ${history.length} 条通知记录 · 其中 ${unreadCount} 条未读</span>
+                            </div>
+                            <div style="display:flex;gap:6px;">
+                                <button type="button" class="lv-qw-tag-chip lv-cfg-mark-all-read-btn" style="padding:3px 9px;font-size:11.5px;color:var(--lv-lp-accent);">全部标记已读</button>
+                                <button type="button" class="lv-qw-tag-chip lv-cfg-clear-history-btn" style="padding:3px 9px;font-size:11.5px;color:#ef4444;">清空历史记录</button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+
+                panel.querySelector(".lv-cfg-toggle-focus-btn")?.addEventListener("click", () => {
+                    if (isNotifyFocusActive()) {
+                        clearNotifyFocus();
+                        hapticFeedback(8);
+                        toast("已退出专注模式");
+                    } else {
+                        const now = new Date();
+                        const until = new Date(now);
+                        until.setHours(23, 0, 0, 0);
+                        if (until.getTime() <= now.getTime()) until.setTime(now.getTime() + 2 * 3_600_000);
+                        setNotifyFocusUntil(until.getTime());
+                        hapticFeedback(10);
+                        toast(`已开启专注模式至 ${until.toTimeString().slice(0, 5)}`);
+                    }
+                    builtinSections[4]?.render(panel, toast);
+                    refreshEntryBadgeDot();
+                });
+
+                panel.querySelectorAll<HTMLButtonElement>(".lv-cfg-unmute-cat-btn").forEach(btn => {
+                    btn.addEventListener("click", () => {
+                        const cat = btn.getAttribute("data-cat");
+                        if (cat) {
+                            lvNotify.clearCategoryMute(cat);
+                            toast(`已恢复「${cat}」正常提醒`);
+                            builtinSections[4]?.render(panel, toast);
+                        }
+                    });
+                });
+
+                panel.querySelector(".lv-cfg-clear-all-mute-btn")?.addEventListener("click", () => {
+                    mutedCats.forEach(mc => lvNotify.clearCategoryMute(mc.category));
+                    toast("已清空全部免打扰设置");
+                    builtinSections[4]?.render(panel, toast);
+                });
+
+                panel.querySelector(".lv-cfg-mark-all-read-btn")?.addEventListener("click", () => {
+                    lvNotify.markAllRead();
+                    toast("已全部标为已读");
+                    builtinSections[4]?.render(panel, toast);
+                    refreshEntryBadgeDot();
+                });
+
+                panel.querySelector(".lv-cfg-clear-history-btn")?.addEventListener("click", () => {
+                    lvNotify.clearHistory();
+                    toast("已清空通知历史记录");
+                    builtinSections[4]?.render(panel, toast);
+                    refreshEntryBadgeDot();
+                });
+            },
+        },
+        {
+            id: "automation",
+            title: "自动化联动",
+            icon: "🔄",
+            render: (panel, toast) => {
+                const rules = lvAutomation.getRules();
+                panel.innerHTML = `
+                    <div style="background:var(--lv-lp-accent-soft,rgba(37,99,235,0.08));border:1px solid rgba(37,99,235,0.2);padding:10px 14px;border-radius:8px;font-size:12px;line-height:1.6;color:var(--lv-lp-text,#0f172a);">
+                        🔄 <strong>跨插件智能自动化规则 (IFTTT)</strong>：罗盘统一纳管各插件注册的跨插件联动事件。
+                    </div>
+                    <div style="display:flex;flex-direction:column;gap:8px;">
+                        ${rules.length === 0 ? `
+                            <div style="padding:20px;border-radius:8px;background:var(--lv-lp-panel-bg,#f8fafc);border:1px dashed var(--lv-lp-border,rgba(15,23,42,0.1));font-size:12px;color:var(--lv-lp-text-sub);text-align:center;">
+                                暂无活跃的跨插件自动化规则。<br><span style="font-size:11px;opacity:0.8;">打卡、闪卡、拾遗等插件在启动并开启对应联动时，规则将在此自动聚合管控。</span>
+                            </div>
+                        ` : rules.map(r => `
+                            <label style="padding:9px 12px;border-radius:8px;background:var(--lv-lp-panel-bg,#f8fafc);border:1px solid var(--lv-lp-border,rgba(15,23,42,0.08));display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;">
+                                <div style="display:flex;flex-direction:column;gap:2px;min-width:0;">
+                                    <strong style="font-size:13px;color:var(--lv-lp-text);">${escapeHtml(r.name)}</strong>
+                                    <span style="font-size:11px;color:var(--lv-lp-text-sub);">${escapeHtml(r.desc || `${r.triggerSource} ➔ ${r.actionPlugin}`)}</span>
+                                </div>
+                                <input type="checkbox" class="lv-cfg-rule-toggle" data-rule-id="${escapeHtml(r.id)}" ${r.enabled ? "checked" : ""} style="cursor:pointer;flex-shrink:0;width:18px;height:18px;" />
+                            </label>
+                        `).join("")}
+                    </div>
+                `;
+
+                panel.querySelectorAll<HTMLInputElement>(".lv-cfg-rule-toggle").forEach(chk => {
+                    chk.addEventListener("change", () => {
+                        const rid = chk.getAttribute("data-rule-id");
+                        if (rid) {
+                            lvAutomation.toggleRule(rid, Boolean(chk.checked));
+                            toast(chk.checked ? "✓ 规则已启用" : "✓ 规则已停用");
+                        }
+                    });
+                });
+            },
+        },
+    ];
+
+    const allSections = [...builtinSections, ...customConfigSections];
+    const initialSection = allSections.find(s => s.id === activeTabId) || allSections[0];
+    if (initialSection) activeTabId = initialSection.id;
+
+    const sidebarEl = mask.querySelector<HTMLElement>(".lv-cfg-sidebar");
+    const panelEl = mask.querySelector<HTMLElement>(".lv-cfg-panel");
+
+    const renderTabs = () => {
+        if (!sidebarEl) return;
+        sidebarEl.innerHTML = allSections.map(sec => `
+            <button type="button" class="lv-cfg-tab-btn ${sec.id === activeTabId ? 'active' : ''}" data-cfg-tab="${sec.id}">
+                <span>${sec.icon}</span>
+                <span>${escapeHtml(sec.title)}</span>
+                ${sec.badge ? `<span style="font-size:10px;padding:1px 5px;border-radius:10px;background:rgba(37,99,235,0.1);color:#2563eb;margin-left:auto;">${escapeHtml(sec.badge)}</span>` : ""}
+            </button>
+        `).join("");
+
+        sidebarEl.querySelectorAll<HTMLButtonElement>(".lv-cfg-tab-btn").forEach(btn => {
+            btn.addEventListener("click", () => {
+                const tid = btn.getAttribute("data-cfg-tab");
+                if (tid && tid !== activeTabId) {
+                    hapticFeedback(6);
+                    activeTabId = tid;
+                    renderTabs();
+                    renderActiveSection();
+                }
+            });
+        });
+    };
+
+    const renderActiveSection = () => {
+        if (!panelEl) return;
+        panelEl.innerHTML = "";
+        const sec = allSections.find(s => s.id === activeTabId) || allSections[0];
+        if (sec) sec.render(panelEl, flashToast);
+    };
+
+    renderTabs();
+    renderActiveSection();
+}
+
 
 /* ========================================================================= */
 /* 14. 思源宿主新特性适配桥接 (SiYuan Host Native Bridge · v3.8.10+)         */

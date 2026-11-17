@@ -1023,6 +1023,17 @@ test('ECO-020: Launchpad v2.6 in-place rerender, search UX, dark QuickModal toke
         assert.match(src, /lv-group-recycle-btn" data-group-index="\$\{gIdx\}"/, 'Group recycle button must carry group index');
         assert.match(src, /safeRemoveDocToRecycle[\s\S]{0,800}\/api\/block\/getBlockInfo/, 'safeRemoveDocToRecycle must verify existence with getBlockInfo before removal');
         assert.match(src, /safeRemoveDocToRecycle[\s\S]{0,1200}\/api\/filetree\/removeDocByID/, 'safeRemoveDocToRecycle must provide fallback to removeDocByID');
+        // Round-29 (20261118-01)：罗盘设置重构为 760×560px 独立分类窗口与 Section 驱动扩展架构
+        assert.match(src, /function openQuickWorkspaceConfig/, 'openQuickWorkspaceConfig must be defined');
+        assert.match(src, /function registerQuickWorkspaceSection/, 'registerQuickWorkspaceSection must be defined');
+        assert.match(src, /min\(760px,\s*94vw\)/, 'Settings modal must use 760px wide window');
+        assert.match(src, /lv-cfg-sidebar/, 'Settings dialog must have category navigation sidebar');
+        assert.match(src, /lv-cfg-panel/, 'Settings dialog must have dedicated form panel');
+        // Round-30 (20261118-04)：重复文档内容级嵌入式双栏 Diff 直观对比与 LCS 差异算法
+        assert.match(src, /function computeBlockLevelLcsDiff/, 'computeBlockLevelLcsDiff must be exported');
+        assert.match(src, /getDocContentBlocks/, 'getDocContentBlocks must be exposed on lvDeduplicator');
+        assert.match(src, /lv-diff-cand-select/, 'Candidate doc switcher must be wired');
+        assert.match(src, /lv-close-diff-drawer-btn/, 'Diff drawer close button must be wired');
     } finally { c.close(); }
 });
 
@@ -1801,5 +1812,189 @@ test('ECO-031: lv-ui v1 factory renders kit components with alignment iron rule 
         closeBtn.dispatch('click');
         assert.equal(closed, true);
     } finally { c.close(); }
+});
+
+test('ECO-032: lvx skeleton and error state follow loading/whitelist and alert semantics', () => {
+    const makeEl = tag => {
+        const listeners = {};
+        const classSet = new Set();
+        const el = {
+            tagName: tag, children: [], className: '', textContent: '', id: '',
+            style: {}, dataset: {},
+            classList: {
+                add: c => classSet.add(c), remove: c => classSet.delete(c),
+                contains: c => classSet.has(c),
+                toggle: (c, force) => { if (force === undefined ? !classSet.has(c) : force) classSet.add(c); else classSet.delete(c); },
+            },
+            setAttribute(k, v) { el[`attr:${k}`] = String(v); },
+            getAttribute(k) { return el[`attr:${k}`] !== undefined ? el[`attr:${k}`] : null; },
+            appendChild(child) { el.children.push(child); return child; },
+            addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
+            dispatch(type, evt) { for (const fn of (listeners[type] || []).slice()) fn(evt || {}); },
+        };
+        return el;
+    };
+    const mockDoc = { createElement: tag => makeEl(tag), createTextNode: t => ({ nodeType: 3, textContent: String(t) }) };
+    const c = load('lv-ui.ts', {}, { document: mockDoc });
+    const findAll = (root, predicate) => { const out = []; const walk = el => { if (predicate(el)) out.push(el); for (const ch of el.children || []) walk(ch); }; walk(root); return out; };
+    try {
+        const api = c.api;
+        // 1. Skeleton：多行 group + 末行收窄；加载指示域 role=status
+        const group = api.lvxSkeleton({ variant: 'text', lines: 3, ariaLabel: '加载中' });
+        assert.equal(group.className, 'lvx-skeleton-group');
+        const lines = findAll(group, el => el.className === 'lvx-skeleton lvx-skeleton--text');
+        assert.equal(lines.length, 3);
+        assert.equal(lines[2].style.width, '62%');
+        assert.equal(group.getAttribute('role'), 'status');
+        const rect = api.lvxSkeleton({ variant: 'rect', width: 160, height: 36 });
+        assert.equal(rect.style.width, '160px');
+        assert.ok(rect.className.includes('lvx-skeleton--rect'));
+
+        // 2. ErrorState：role=alert + 三段式结构 + warn 变体 + 操作行
+        let clicked = false;
+        const err = api.lvxErrorState({
+            icon: '⚠️', title: '加载失败', desc: '网络异常',
+            actions: [api.lvxButton({ label: '重试', variant: 'primary', sm: true, onClick: () => { clicked = true; } })],
+        });
+        assert.equal(err.getAttribute('role'), 'alert');
+        assert.ok(err.className.includes('lvx-error'));
+        assert.equal(err.children.length, 4, 'icon + title + desc + actions');
+        const retryBtn = findAll(err, el => el.tagName === 'button')[0];
+        retryBtn.dispatch('click');
+        assert.equal(clicked, true);
+        const warn = api.lvxErrorState({ title: '提示', tone: 'warn' });
+        assert.ok(warn.className.includes('lvx-error--warn'));
+        // 3. 错误警示域白名单语义：error 结构自身不携带装饰动效属性
+        const decorativeAttrs = Object.keys(err).filter(k => k.indexOf('attr:data-lv') === 0);
+        assert.equal(decorativeAttrs.length, 0);
+    } finally { c.close(); }
+});
+
+test('ECO-032: 罗盘设置重构为 760×560px 独立分类窗口与 Section 驱动扩展架构', async () => {
+    let customRendered = false;
+    const bodyChildren = [];
+    const elementsById = {};
+    const makeEl = (tag) => {
+        const classSet = new Set();
+        const listeners = {};
+        const el = {
+            tagName: tag,
+            children: [],
+            className: '',
+            textContent: '',
+            innerHTML: '',
+            style: {},
+            classList: {
+                add: c => classSet.add(c),
+                remove: c => classSet.delete(c),
+                contains: c => classSet.has(c),
+            },
+            setAttribute(k, v) { el[`attr:${k}`] = String(v); },
+            getAttribute(k) { return el[`attr:${k}`] !== undefined ? el[`attr:${k}`] : null; },
+            appendChild(child) { el.children.push(child); return child; },
+            querySelector(sel) {
+                if (sel === '.lv-qw-card') return makeEl('div');
+                if (sel === '.lv-qw-body') return makeEl('div');
+                if (sel === '.lv-qw-tip') return makeEl('span');
+                if (sel === '.lv-cfg-sidebar') return makeEl('div');
+                if (sel === '.lv-cfg-panel') return makeEl('div');
+                return null;
+            },
+            querySelectorAll(sel) { return []; },
+            addEventListener(t, fn) { (listeners[t] = listeners[t] || []).push(fn); },
+            remove() {},
+        };
+        return el;
+    };
+    const mockDoc = {
+        getElementById: id => elementsById[id] || null,
+        createElement: tag => makeEl(tag),
+        body: {
+            appendChild: child => { bodyChildren.push(child); return child; },
+            removeChild: () => {},
+        },
+        querySelectorAll: () => [],
+        querySelector: () => null,
+    };
+
+    const mockWin = {
+        document: mockDoc,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        setTimeout: (...args) => globalThis.setTimeout(...args),
+        clearTimeout: (...args) => globalThis.clearTimeout(...args),
+    };
+
+    const c = load('lv-notice-kit.ts', mockWin, { document: mockDoc });
+    try {
+        const { openQuickWorkspaceConfig, registerQuickWorkspaceSection, lvLaunchpad } = c.api;
+        assert.ok(typeof openQuickWorkspaceConfig === 'function', 'openQuickWorkspaceConfig must be exported');
+        assert.ok(typeof registerQuickWorkspaceSection === 'function', 'registerQuickWorkspaceSection must be exported');
+        assert.ok(typeof lvLaunchpad.openSettings === 'function', 'lvLaunchpad.openSettings must be wired');
+
+        // ① 注册自定义扩展 Section
+        const unregister = registerQuickWorkspaceSection({
+            id: 'custom-plugin-cfg',
+            title: '测试扩展',
+            icon: '🧪',
+            badge: '扩展',
+            render: (panel, toast) => {
+                customRendered = true;
+            },
+        });
+
+        // ② 打开设置中枢指定分类
+        openQuickWorkspaceConfig('custom-plugin-cfg');
+        assert.equal(customRendered, true, 'custom registered section must render upon opening');
+
+        // ③ 注销扩展 Section
+        unregister();
+    } finally {
+        c.close();
+    }
+});
+
+test('ECO-033: 重复文档内容级嵌入式双栏 Diff 直观对比与 LCS 差异算法', async () => {
+    const c = load('lv-notice-kit.ts');
+    try {
+        const { computeBlockLevelLcsDiff, lvDeduplicator } = c.api;
+        assert.ok(typeof computeBlockLevelLcsDiff === 'function', 'computeBlockLevelLcsDiff must be exported');
+        assert.ok(typeof lvDeduplicator.getDocContentBlocks === 'function', 'getDocContentBlocks must be wired');
+
+        // ① 完全相同的块比对
+        const blocksIdenticalA = [
+            { id: '1', content: '思源笔记是一款注重隐私的个人知识库', type: 'p' },
+            { id: '2', content: '小驴插件生态为思源笔记提供强大的记忆与复习能力', type: 'p' },
+        ];
+        const blocksIdenticalB = [
+            { id: '3', content: '思源笔记是一款注重隐私的个人知识库', type: 'p' },
+            { id: '4', content: '小驴插件生态为思源笔记提供强大的记忆与复习能力', type: 'p' },
+        ];
+        const diff1 = computeBlockLevelLcsDiff(blocksIdenticalA, blocksIdenticalB);
+        assert.equal(diff1.similarityPercent, 100);
+        assert.equal(diff1.identicalCount, 2);
+        assert.equal(diff1.uniqueCountA, 0);
+        assert.equal(diff1.uniqueCountB, 0);
+
+        // ② 包含增量独有块与微改动块的比对
+        const blocksA = [
+            { id: '1', content: '思源笔记知识管理系统', type: 'h' },
+            { id: '2', content: '核心特性包含双向链接与块级引用', type: 'p' },
+            { id: '3', content: '真身独有的一段补充备忘信息', type: 'p' },
+        ];
+        const blocksB = [
+            { id: '4', content: '思源笔记知识管理系统', type: 'h' },
+            { id: '5', content: '核心特性包含双向链接与强大的块级引用', type: 'p' },
+            { id: '6', content: '副本独有的临时笔记内容', type: 'p' },
+        ];
+        const diff2 = computeBlockLevelLcsDiff(blocksA, blocksB);
+        assert.ok(diff2.similarityPercent < 100);
+        assert.equal(diff2.identicalCount, 1);
+        assert.ok(diff2.rows.some(r => r.type === 'diff' && r.blockB?.diffHtml?.includes('<ins')));
+        assert.ok(diff2.rows.some(r => r.type === 'unique_a'));
+        assert.ok(diff2.rows.some(r => r.type === 'unique_b'));
+    } finally {
+        c.close();
+    }
 });
 

@@ -2647,6 +2647,14 @@ test('DL2-05: lvx deep-polish capabilities (button loading/icon, chip closable, 
 
         const lp = api.lvxLaunchpadCard({ plugins: [{ id: 'checkin', name: '打卡', icon: '🔥' }] });
         assert.equal(findAll(lp, el => el.className.includes('lvx-lpad__tile')).length, 1);
+        assert.equal(findAll(lp, el => el.className === 'lvx-compass__head').length, 1);
+        assert.equal(findAll(lp, el => el.className === 'lvx-compass__qpill').length, 8);
+        assert.equal(findAll(lp, el => el.className === 'lvx-compass__acts').length, 1);
+        const lpDock = api.lvxLaunchpadCard({ mode: 'dock', plugins: [{ id: 'cards', name: '闪卡', icon: 'x' }] });
+        assert.ok(lpDock.className.includes('lvx-compass--dock'));
+        assert.equal(findAll(lpDock, el => el.className === 'lvx-compass__qpill').length, 4);
+        const lpMini = api.lvxLaunchpadCard({ mode: 'mini', plugins: [{ id: 'cards', name: '闪卡', icon: 'x', badge: '3' }] });
+        assert.equal(findAll(lpMini, el => el.className === 'lvx-compass-mini__ball').length, 1);
 
         const ai = api.lvxAiThinkingCard({ activeTier: 'Tier 1', thinkingText: '思考中', tiers: [{ name: 'T1', status: 'ok' }] });
         assert.equal(findAll(ai, el => el.className === 'lvx-btn__spinner').length, 1);

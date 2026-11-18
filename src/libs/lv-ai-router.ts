@@ -94,6 +94,335 @@ export interface AiRouterConfig {
     maxTotalTimeoutMs?: number;
 }
 
+/* ------------------------------------------------------------------------- */
+/* 1.1 推荐厂商与分级说明元数据契约 (Referrals & Tier Metadata)               */
+/* ------------------------------------------------------------------------- */
+
+export interface AiVendorReferral {
+    id: string;
+    name: string;
+    shortName: string;
+    tagline: string;
+    freeQuotaHint: string;
+    costHint: string;
+    badgeText?: string;
+    badgeColor?: string;
+    baseUrl: string;
+    defaultModel: string;
+    recommendedModels: string[];
+    /** 邀请/推荐注册链接；若为空字符则在界面上隐藏跳转按钮 */
+    referralUrl?: string;
+    /** 官方文档或控制台链接 */
+    officialUrl?: string;
+    features: string[];
+}
+
+export interface AiTierDescription {
+    tier: 1 | 2 | 3 | 4 | 5;
+    provider: AiProviderType;
+    title: string;
+    shortTitle: string;
+    icon: string;
+    themeColor: string;
+    costText: string;
+    costTag: string;
+    privacyText: string;
+    privacyTag: string;
+    description: string;
+    bestFor: string;
+    setupGuide: string;
+}
+
+export interface TierProbeResult {
+    provider: AiProviderType;
+    tier: 1 | 2 | 3 | 4 | 5;
+    tierName: string;
+    ok: boolean;
+    latencyMs: number;
+    model?: string;
+    error?: string;
+    statusText: string;
+}
+
+/**
+ * 推荐厂商注册表：预留 SiliconFlow/DeepSeek/Bailian/Zhipu/Moonshot/OpenRouter/Groq
+ * 严格遵循：referralUrl 为空则隐藏注册跳转按钮
+ */
+export const AI_PROVIDER_REFERRALS: AiVendorReferral[] = [
+    {
+        id: "siliconflow",
+        name: "硅基流动 (SiliconFlow)",
+        shortName: "硅基流动",
+        tagline: "国产高可用云端中转 · 极低门槛与丰富前沿模型",
+        freeQuotaHint: "🎁 注册即送 2000 万 Token (¥14 额度)",
+        costHint: "免费额度极充裕 · 赠额耗尽后极低成本 (约 ¥0.001/千字)",
+        badgeText: "重点推荐",
+        badgeColor: "#10b981",
+        baseUrl: "https://api.siliconflow.cn/v1",
+        defaultModel: "deepseek-ai/DeepSeek-V3",
+        recommendedModels: [
+            "deepseek-ai/DeepSeek-V3",
+            "deepseek-ai/DeepSeek-R1",
+            "Qwen/Qwen2.5-7B-Instruct",
+            "THUDM/glm-4-9b-chat",
+        ],
+        referralUrl: "https://cloud.siliconflow.cn/i/eFm443fW",
+        officialUrl: "https://siliconflow.cn/",
+        features: [
+            "注册即送 ¥14 / 2000万 Token 体验金",
+            "DeepSeek-V3 / R1 满血版极速直连",
+            "标准 OpenAI 协议无缝兼容",
+            "千兆骨干专线，平均延迟仅两三百毫秒",
+        ],
+    },
+    {
+        id: "deepseek",
+        name: "DeepSeek 官方开放平台",
+        shortName: "DeepSeek",
+        tagline: "开源之光 · 业界顶尖推理模型与极致性价比",
+        freeQuotaHint: "新用户注册绑定即送 500 万 Token 体验包",
+        costHint: "价格极度亲民 (输入仅 ¥1/M · 输出 ¥2/M)",
+        badgeText: "旗舰推理",
+        badgeColor: "#3b82f6",
+        baseUrl: "https://api.deepseek.com/v1",
+        defaultModel: "deepseek-chat",
+        recommendedModels: ["deepseek-chat", "deepseek-reasoner"],
+        referralUrl: "",
+        officialUrl: "https://platform.deepseek.com/",
+        features: [
+            "DeepSeek-V3 全能大模型",
+            "DeepSeek-R1 深度长思维链",
+            "命中上下文缓存享 1 折优惠",
+            "官方原生直连 API 端点",
+        ],
+    },
+    {
+        id: "bailian",
+        name: "阿里云百炼 (通义千问)",
+        shortName: "阿里百炼",
+        tagline: "企业级安全合规 · 阿里通义主力大模型集群",
+        freeQuotaHint: "新开通百炼赠送千问主力模型 100~400 万免费 Token",
+        costHint: "按量计费 · 阿里云基础设施稳定不丢包",
+        badgeText: "企业级稳定",
+        badgeColor: "#ff6a00",
+        baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1",
+        defaultModel: "qwen-plus",
+        recommendedModels: ["qwen-plus", "qwen-turbo", "qwen-max"],
+        referralUrl: "",
+        officialUrl: "https://bailian.console.aliyun.com/",
+        features: [
+            "阿里通义千问 2.5 旗舰集群",
+            "OpenAI 兼容模式一键接入",
+            "金融级安全合规与高可用保障",
+            "大厂 SLA 服务保证不掉线",
+        ],
+    },
+    {
+        id: "zhipu",
+        name: "智谱清言 (BigModel GLM)",
+        shortName: "智谱清言",
+        tagline: "清华自研基座 · 中文常识与语义结构化特化",
+        freeQuotaHint: "新注册赠送 2500 万 Token 资源包",
+        costHint: "GLM-4-Flash 个人开发者永久免费调用",
+        badgeText: "中文特化",
+        badgeColor: "#6366f1",
+        baseUrl: "https://open.bigmodel.cn/api/paas/v4",
+        defaultModel: "glm-4-flash",
+        recommendedModels: ["glm-4-flash", "glm-4", "glm-4-air"],
+        referralUrl: "",
+        officialUrl: "https://open.bigmodel.cn/",
+        features: [
+            "GLM-4-Flash 个人永久免费",
+            "中文语境与知识结构化出色",
+            "支持 Function Calling / 深度拟题",
+        ],
+    },
+    {
+        id: "moonshot",
+        name: "月之暗面 Kimi (Moonshot)",
+        shortName: "Kimi",
+        tagline: "长文本理解先驱 · 超强长文摘要与考题拆解",
+        freeQuotaHint: "新注册赠送 ¥15 开发者体验金",
+        costHint: "长文本无损保持 · 阶梯式定价",
+        badgeText: "长文专家",
+        badgeColor: "#0ea5e9",
+        baseUrl: "https://api.moonshot.cn/v1",
+        defaultModel: "moonshot-v1-8k",
+        recommendedModels: ["moonshot-v1-8k", "moonshot-v1-32k", "moonshot-v1-128k"],
+        referralUrl: "",
+        officialUrl: "https://platform.moonshot.cn/",
+        features: [
+            "长达 128k/200k 超长上下文窗口",
+            "复杂笔记与大纲无损保持记忆",
+            "语义细节检索极其精准",
+        ],
+    },
+    {
+        id: "openrouter",
+        name: "OpenRouter (全球模型聚合)",
+        shortName: "OpenRouter",
+        tagline: "一处配置 · 随心调用全球主流开源与商业大模型",
+        freeQuotaHint: "内置数十款带有 :free 标签的永久 0 元开源模型",
+        costHint: "按 Token 实际成本扣费 · 支持单 Key 路由多模型",
+        badgeText: "全球聚合",
+        badgeColor: "#8b5cf6",
+        baseUrl: "https://openrouter.ai/api/v1",
+        defaultModel: "meta-llama/llama-3.1-70b-instruct",
+        recommendedModels: [
+            "meta-llama/llama-3.1-70b-instruct",
+            "google/gemini-flash-1.5",
+            "mistralai/mistral-7b-instruct:free",
+        ],
+        referralUrl: "",
+        officialUrl: "https://openrouter.ai/",
+        features: [
+            "聚合 Claude/GPT-4o/Llama/Gemini 全球模型",
+            "数十款 :free 社区开源模型 0 元免充值",
+            "统一 OpenAI 标准格式请求",
+        ],
+    },
+    {
+        id: "groq",
+        name: "Groq (极速推理引擎)",
+        shortName: "Groq",
+        tagline: "专用 LPU 硬件芯片 · 体验每秒 500+ 字闪电响应",
+        freeQuotaHint: "免费版提供充足的每分钟请求限制 (RPM/RPD)",
+        costHint: "超高吞吐 · 拟题与打卡闪念几乎 0 延迟秒出",
+        badgeText: "毫秒极速",
+        badgeColor: "#f43f5e",
+        baseUrl: "https://api.groq.com/openai/v1",
+        defaultModel: "llama-3.3-70b-versatile",
+        recommendedModels: [
+            "llama-3.3-70b-versatile",
+            "llama-3.1-8b-instant",
+            "mixtral-8x7b-32768",
+        ],
+        referralUrl: "",
+        officialUrl: "https://console.groq.com/",
+        features: [
+            "专用 LPU 芯片架构，500+ Token/s",
+            "流式输出几近无感知延迟",
+            "免费配额充裕，适合高速高频拟题",
+        ],
+    },
+];
+
+/**
+ * 五级自适应瀑布降级分级元数据
+ */
+export const AI_TIER_DESCRIPTIONS: AiTierDescription[] = [
+    {
+        tier: 1,
+        provider: "siyuan",
+        title: "Tier 1: 思源内核智能体 (Kernel Agent)",
+        shortTitle: "思源智能体",
+        icon: "🟢",
+        themeColor: "#10b981",
+        costTag: "由思源配置决定",
+        costText: "由思源笔记「设置 ➔ 智能体」中的官方服务商或自定义配置计费，小驴套件不收取任何额外费用。",
+        privacyTag: "思源内核代理",
+        privacyText: "直接经由思源本地内核 `/api/ai/chat` 转发，与思源笔记官方隐私及安全策略完全一致。",
+        description: "小驴全家桶无缝复用思源全局智能体配置，若您已在思源设置中配置了大模型，无需二次填写，自动优先调度。",
+        bestFor: "已在思源笔记中配好 AI 智能体的用户，零多余配置开箱即用。",
+        setupGuide: "在思源笔记主界面点击「设置」➔「智能体」启用并配置服务商即可。",
+    },
+    {
+        tier: 2,
+        provider: "user_custom",
+        title: "Tier 2: 用户自配商用 API (OpenAI 协议)",
+        shortTitle: "自配商用 Key",
+        icon: "🔵",
+        themeColor: "#3b82f6",
+        costTag: "低至 ¥0.001/千字 · 赠海量额度",
+        costText: "硅基流动/百炼/智谱等主流平台新用户注册即赠送数百万至两千万 Token，耗尽后极低成本按量扣费。",
+        privacyTag: "客户端直连 · 本地脱敏",
+        privacyText: "直连模型官方端点，绝无第三方中间服务截留；外发前纯本地执行 PII 隐私脱敏护盾清洗敏感信息。",
+        description: "最高质量与最快响应首选！支持 DeepSeek-V3/R1、Qwen2.5 等业界前沿大模型，拟题质量与逻辑深度最佳。",
+        bestFor: "追求题目拟制质量、高深度思维链反思与极致稳定性的日常高频用户。",
+        setupGuide: "在下方推荐厂商列表中点击「一键填入」，然后填写您在该平台申请的 API Key 即可。",
+    },
+    {
+        tier: 3,
+        provider: "ollama",
+        title: "Tier 3: 本地 Ollama 离线推理 (物理级绝对隐私)",
+        shortTitle: "本地 Ollama",
+        icon: "🟣",
+        themeColor: "#8b5cf6",
+        costTag: "0 元永久免费",
+        costText: "完全基于个人电脑显卡或 CPU 算力运行，无任何调用次数或 Token 消费限制。",
+        privacyTag: "100% 物理级绝对隐私",
+        privacyText: "数据永不出本地物理设备！纯离线局域推理，绝无任何外网传输风险。",
+        description: "自动感知本地已启动的 Ollama 守护进程 (默认 http://127.0.0.1:11434)，智能选取本机已下载的最优模型。",
+        bestFor: "断网离线环境、高度敏感个人笔记与重视数据主权的极客用户。",
+        setupGuide: "访问 https://ollama.com 安装后执行 ollama run qwen2.5:7b，小驴将自动即时感知。",
+    },
+    {
+        tier: 4,
+        provider: "public_free",
+        title: "Tier 4: 公开免密免费通道 (0 元免配置)",
+        shortTitle: "免费公用池",
+        icon: "🌐",
+        themeColor: "#f59e0b",
+        costTag: "0 元免密即用",
+        costText: "无需注册、无需绑定信用卡、无需填写任何 Key，小驴官方公用算力池与全球免密通道开箱即用。",
+        privacyTag: "强制前置 PII 隐私脱敏",
+        privacyText: "🛡️ 客户端强制过滤！外发前在浏览器内存自动剔除人名、电话、邮箱、身份证与私密数字。",
+        description: "即插即用的轻量推理通道，为新手提供零门槛快速体验，自动保障日常简单拟题与分类。",
+        bestFor: "刚刚安装插件的新手、不想折腾 API 账号的轻量体验用户。",
+        setupGuide: "默认已启用，在上方首选模式选择「五级自适应瀑布流」即可随时兜底。",
+    },
+    {
+        tier: 5,
+        provider: "rule_fallback",
+        title: "Tier 5: 本地规则离线兜底 (Heuristic Fallback)",
+        shortTitle: "离线规则兜底",
+        icon: "⚡",
+        themeColor: "#ec4899",
+        costTag: "0 成本 · 0 延迟",
+        costText: "纯前端 TypeScript 内置启发式语法分析器与反思模板，不消耗任何外部资源与网络流量。",
+        privacyTag: "100% 纯内存本地",
+        privacyText: "完全在本地浏览器内存中运行，不发起任何 HTTP 网络请求。",
+        description: "终极可靠性保护伞！当网络中断、API 欠费或超时时自动毫秒级接管，保障制卡与打卡解析绝不弹红报错。",
+        bestFor: "全场景故障防线，保障系统高可用性永不宕机。",
+        setupGuide: "系统内嵌守护，无需任何配置，自动默默守护。",
+    },
+];
+
+/**
+ * 安全呼起外部链接（优先通过 Electron shell.openExternal，降级使用 window.open）
+ */
+export function openExternalUrl(url: string): void {
+    if (!url) return;
+    let launched = false;
+    try {
+        let electron: any = null;
+        const globalReq = typeof window !== "undefined"
+            ? (window as any).require
+            : (typeof globalThis !== "undefined" ? (globalThis as any).require : null);
+        if (globalReq && typeof globalReq === "function") {
+            try { electron = globalReq("electron"); } catch { /* ignore */ }
+        }
+        const shell = electron?.shell || ((window as any)?.require ? (window as any).require("electron")?.shell : null);
+        if (shell && typeof shell.openExternal === "function") {
+            shell.openExternal(url).catch(() => {
+                if (typeof window !== "undefined") {
+                    window.open(url, "_blank", "noopener,noreferrer");
+                }
+            });
+            launched = true;
+        }
+    } catch {
+        // ignore
+    }
+    if (!launched && typeof window !== "undefined") {
+        try {
+            window.open(url, "_blank", "noopener,noreferrer");
+        } catch {
+            // ignore
+        }
+    }
+}
+
 /* ========================================================================= */
 /* 2. 隐私脱敏护盾 (Local PII Sanitizer)                                     */
 /* ========================================================================= */
@@ -375,6 +704,67 @@ export interface SiyuanFetchFunc {
 }
 
 /**
+ * 解析并提取思源内核 AI 智能体配置 (兼容 v3.8+ 多模型架构与 v3.0~v3.7 存量单配置架构)
+ */
+export function resolveSiyuanAiConfig(conf: any): {
+    available: boolean;
+    activeProvider?: any;
+    activeModel?: string;
+    isLegacy?: boolean;
+} {
+    const ai = conf?.ai;
+    if (!ai) return { available: false };
+
+    // 1. 优先探测思源 v3.8+ 新版多模型架构
+    if (Array.isArray(ai.providers) && ai.providers.length > 0) {
+        const targetModelId = ai.agent?.modelId || ai.editing?.modelId;
+        let candidateProvider: any = null;
+        let candidateModel = "";
+
+        for (const p of ai.providers) {
+            if (!p.enabled) continue;
+            const models = Array.isArray(p.models) ? p.models : [];
+            if (targetModelId) {
+                const matched = models.find((m: any) => m.enabled && (m.id === targetModelId || m.name === targetModelId));
+                if (matched) {
+                    return {
+                        available: true,
+                        activeProvider: p,
+                        activeModel: matched.displayName || matched.name,
+                        isLegacy: false,
+                    };
+                }
+            }
+            if (!candidateProvider && models.some((m: any) => m.enabled)) {
+                candidateProvider = p;
+                const m = models.find((x: any) => x.enabled);
+                candidateModel = m?.displayName || m?.name || "default";
+            }
+        }
+
+        if (candidateProvider) {
+            return {
+                available: true,
+                activeProvider: candidateProvider,
+                activeModel: candidateModel,
+                isLegacy: false,
+            };
+        }
+    }
+
+    // 2. 兼容思源 v3.0~v3.7 存量单配置架构
+    if (ai.enable && (ai.apiKey || ai.apiProxy)) {
+        return {
+            available: true,
+            activeModel: "siyuan-legacy-agent",
+            isLegacy: true,
+        };
+    }
+
+    return { available: false };
+}
+
+/**
  * Tier 1: 思源内核已配置智能体 Provider
  */
 export class SiyuanAiProvider {
@@ -393,10 +783,78 @@ export class SiyuanAiProvider {
             });
             if (!resp.ok) return false;
             const resJson = await resp.json();
-            const conf = resJson?.data?.conf;
-            return Boolean(conf?.ai?.enable && (conf?.ai?.apiKey || conf?.ai?.apiProxy));
+            return resolveSiyuanAiConfig(resJson?.data?.conf).available;
         } catch {
             return false;
+        }
+    }
+
+    async probe(): Promise<{ available: boolean; activeModel: string; latencyMs: number; error?: string }> {
+        const start = Date.now();
+        try {
+            const resp = await this.customFetch("/api/system/getConf", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({}),
+            });
+            if (!resp.ok) {
+                return { available: false, activeModel: "", latencyMs: Date.now() - start, error: `getConf 响应异常: ${resp.status}` };
+            }
+            const resJson = await resp.json();
+            const resolved = resolveSiyuanAiConfig(resJson?.data?.conf);
+            if (!resolved.available) {
+                return { available: false, activeModel: "", latencyMs: Date.now() - start, error: "思源中未启用智能体模型" };
+            }
+
+            const activeModel = resolved.activeModel || "siyuan-agent";
+
+            // 优先使用思源 v3.8+ /api/ai/testModel 极速探针测试连通性
+            if (resolved.activeProvider) {
+                try {
+                    const testResp = await this.customFetch("/api/ai/testModel", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            providerConfig: resolved.activeProvider,
+                            model: activeModel,
+                        }),
+                    });
+                    if (testResp.ok) {
+                        const testData = await testResp.json();
+                        const matched = testData?.data?.matched;
+                        if (matched === true || (testData?.code === 0 && Array.isArray(testData?.data?.available) && testData.data.available.length > 0)) {
+                            return {
+                                available: true,
+                                activeModel,
+                                latencyMs: Date.now() - start,
+                            };
+                        }
+                        if (testData?.data?.msg) {
+                            return {
+                                available: false,
+                                activeModel,
+                                latencyMs: Date.now() - start,
+                                error: testData.data.msg,
+                            };
+                        }
+                    }
+                } catch {
+                    // /api/ai/testModel 不可用时降级继续放行
+                }
+            }
+
+            return {
+                available: true,
+                activeModel,
+                latencyMs: Date.now() - start,
+            };
+        } catch (err: any) {
+            return {
+                available: false,
+                activeModel: "",
+                latencyMs: Date.now() - start,
+                error: err?.message || String(err),
+            };
         }
     }
 
@@ -410,26 +868,114 @@ export class SiyuanAiProvider {
             const systemMsg = payload.messages.find((m) => m.role === "system")?.content || "";
             const fullPrompt = systemMsg ? `${systemMsg}\n\n${lastMsg}` : lastMsg;
 
-            const resp = await this.customFetch("/api/ai/chat", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    prompt: fullPrompt,
-                    messages: payload.messages,
-                }),
-                signal: controller?.signal,
-            });
+            // 1. 优先调用思源 v3.8+ 官方 agent 接口 (/api/ai/agent/chat)，支持 SSE 流式推流
+            let resp: Response | null = null;
+            try {
+                resp = await this.customFetch("/api/ai/agent/chat", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        prompt: fullPrompt,
+                        messages: payload.messages,
+                    }),
+                    signal: controller?.signal,
+                });
+            } catch {
+                resp = null;
+            }
+
+            // 2. 若 404 则降级至旧版接口 (/api/ai/chat)
+            if (!resp || resp.status === 404) {
+                resp = await this.customFetch("/api/ai/chat", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        prompt: fullPrompt,
+                        messages: payload.messages,
+                    }),
+                    signal: controller?.signal,
+                });
+            }
 
             if (!resp.ok) {
                 throw new Error(`思源 AI 接口 HTTP 响应异常: ${resp.status}`);
             }
 
-            const data = await resp.json();
-            if (data.code !== 0) {
-                throw new Error(data.msg || "思源 AI 服务返回业务错误");
+            const contentType = resp.headers?.get?.("Content-Type") || "";
+            let content = "";
+
+            // 3. 处理 SSE 流式 (text/event-stream)
+            if (contentType.includes("text/event-stream") && resp.body && typeof (resp.body as any).getReader === "function") {
+                const reader = (resp.body as any).getReader();
+                const decoder = new TextDecoder("utf-8");
+                let buffer = "";
+                let currentEvent = "";
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    buffer += decoder.decode(value, { stream: true });
+                    const lines = buffer.split("\n");
+                    buffer = lines.pop() || "";
+                    for (const rawLine of lines) {
+                        const line = rawLine.trim();
+                        if (line.startsWith("event:")) {
+                            currentEvent = line.slice(6).trim();
+                        } else if (line.startsWith("data:")) {
+                            try {
+                                const dataObj = JSON.parse(line.slice(5).trim());
+                                if (currentEvent === "content" && dataObj.token) {
+                                    content += dataObj.token;
+                                    payload.onChunk?.(dataObj.token);
+                                }
+                            } catch { /* ignore parse error */ }
+                        }
+                    }
+                }
+            } else if (typeof (resp as any).json === "function" && typeof (resp as any).text !== "function") {
+                const data = await (resp as any).json();
+                if (data && data.code !== undefined && data.code !== 0) {
+                    throw new Error(data.msg || "思源 AI 服务返回业务错误");
+                }
+                content = String(data?.data?.content || data?.data || data?.content || "").trim();
+            } else {
+                // 4. 普通 JSON 或纯文本响应安全解析 (杜绝 Unexpected end of JSON input)
+                const rawText = typeof (resp as any).text === "function" ? await resp.text() : "";
+                try {
+                    const data = JSON.parse(rawText);
+                    if (data.code !== undefined && data.code !== 0) {
+                        throw new Error(data.msg || "思源 AI 服务返回业务错误");
+                    }
+                    content = String(data?.data?.content || data?.data || data?.content || "").trim();
+                } catch (parseErr: any) {
+                    if (parseErr.message && !parseErr.message.includes("JSON")) {
+                        throw parseErr;
+                    }
+                    // 若返回为缓冲型 SSE 文本流，抽取 token 拼接
+                    if (rawText.includes("event:") || rawText.includes("data:")) {
+                        const lines = rawText.split("\n");
+                        let currentEvent = "";
+                        let sseContent = "";
+                        for (const rawLine of lines) {
+                            const line = rawLine.trim();
+                            if (line.startsWith("event:")) {
+                                currentEvent = line.slice(6).trim();
+                            } else if (line.startsWith("data:")) {
+                                try {
+                                    const dataObj = JSON.parse(line.slice(5).trim());
+                                    if ((!currentEvent || currentEvent === "content") && dataObj.token) {
+                                        sseContent += dataObj.token;
+                                    }
+                                } catch {}
+                            }
+                        }
+                        if (sseContent) content = sseContent.trim();
+                    }
+                    if (!content) {
+                        content = rawText.trim();
+                    }
+                }
             }
 
-            const content = String(data.data?.content || data.data || "").trim();
             if (!content) {
                 throw new Error("思源 AI 返回内容为空");
             }
@@ -932,6 +1478,187 @@ export class LvAiRouter {
         };
     }
 
+    /** 探测 Tier 1: 思源智能体连通性 */
+    async probeTier1(_timeoutMs?: number): Promise<TierProbeResult> {
+        const start = Date.now();
+        try {
+            const probeRes = await this.siyuanProvider.probe();
+            if (!probeRes.available) {
+                return {
+                    provider: "siyuan",
+                    tier: 1,
+                    tierName: "思源内核智能体",
+                    ok: false,
+                    latencyMs: Date.now() - start,
+                    error: probeRes.error || "思源设置中未启用智能体或未配置Key",
+                    statusText: probeRes.error ? probeRes.error.slice(0, 24) : "未配置",
+                };
+            }
+            return {
+                provider: "siyuan",
+                tier: 1,
+                tierName: "思源内核智能体",
+                ok: true,
+                latencyMs: probeRes.latencyMs,
+                model: probeRes.activeModel || "siyuan-kernel-agent",
+                statusText: `${probeRes.activeModel} (${probeRes.latencyMs}ms)`,
+            };
+        } catch (err: any) {
+            return {
+                provider: "siyuan",
+                tier: 1,
+                tierName: "思源内核智能体",
+                ok: false,
+                latencyMs: Date.now() - start,
+                error: err?.message || String(err),
+                statusText: "探测失败",
+            };
+        }
+    }
+
+    /** 探测 Tier 2: 用户自配商用 Key */
+    async probeTier2(timeoutMs = 6000): Promise<TierProbeResult> {
+        const start = Date.now();
+        if (!this.userCustomProvider.isConfigured()) {
+            return {
+                provider: "user_custom",
+                tier: 2,
+                tierName: "自配商用 Key",
+                ok: false,
+                latencyMs: 0,
+                error: "未配置 API Key",
+                statusText: "未配置",
+            };
+        }
+        try {
+            const res = await this.userCustomProvider.call({ messages: [{ role: "user", content: "ping" }], taskType: "chat" }, timeoutMs);
+            return {
+                provider: "user_custom",
+                tier: 2,
+                tierName: "自配商用 Key",
+                ok: res.ok,
+                latencyMs: res.latencyMs,
+                model: res.model,
+                error: res.error,
+                statusText: res.ok ? `${res.latencyMs}ms` : (res.error || "连接失败"),
+            };
+        } catch (err: any) {
+            return {
+                provider: "user_custom",
+                tier: 2,
+                tierName: "自配商用 Key",
+                ok: false,
+                latencyMs: Date.now() - start,
+                error: err?.message || String(err),
+                statusText: "连接异常",
+            };
+        }
+    }
+
+    /** 探测 Tier 3: 本地 Ollama 引擎 */
+    async probeTier3(): Promise<TierProbeResult> {
+        const start = Date.now();
+        try {
+            const probeRes = await this.ollamaProvider.probe(true);
+            if (!probeRes.available) {
+                return {
+                    provider: "ollama",
+                    tier: 3,
+                    tierName: "本地 Ollama",
+                    ok: false,
+                    latencyMs: Date.now() - start,
+                    error: "本地 11434 端口未启动或未拉取模型",
+                    statusText: "离线未启动",
+                };
+            }
+            return {
+                provider: "ollama",
+                tier: 3,
+                tierName: "本地 Ollama",
+                ok: true,
+                latencyMs: Date.now() - start,
+                model: probeRes.activeModel,
+                statusText: `${probeRes.activeModel} (${Date.now() - start}ms)`,
+            };
+        } catch (err: any) {
+            return {
+                provider: "ollama",
+                tier: 3,
+                tierName: "本地 Ollama",
+                ok: false,
+                latencyMs: Date.now() - start,
+                error: err?.message || String(err),
+                statusText: "离线",
+            };
+        }
+    }
+
+    /** 探测 Tier 4: 公开免密免费通道 */
+    async probeTier4(timeoutMs = 6000): Promise<TierProbeResult> {
+        const start = Date.now();
+        if (this.config.publicFree?.enabled === false) {
+            return {
+                provider: "public_free",
+                tier: 4,
+                tierName: "免费公用池",
+                ok: false,
+                latencyMs: 0,
+                error: "已在设置中停用",
+                statusText: "已停用",
+            };
+        }
+        try {
+            const res = await this.publicFreeProvider.call({ messages: [{ role: "user", content: "ping" }], taskType: "chat" }, timeoutMs);
+            return {
+                provider: "public_free",
+                tier: 4,
+                tierName: "免费公用池",
+                ok: res.ok,
+                latencyMs: res.latencyMs,
+                model: res.model,
+                error: res.error,
+                statusText: res.ok ? `${res.latencyMs}ms` : (res.error || "网络波动"),
+            };
+        } catch (err: any) {
+            return {
+                provider: "public_free",
+                tier: 4,
+                tierName: "免费公用池",
+                ok: false,
+                latencyMs: Date.now() - start,
+                error: err?.message || String(err),
+                statusText: "异常",
+            };
+        }
+    }
+
+    /** 探测 Tier 5: 离线规则兜底 */
+    probeTier5(): TierProbeResult {
+        const start = Date.now();
+        this.ruleFallbackProvider.call({ messages: [{ role: "user", content: "ping" }], taskType: "chat" });
+        return {
+            provider: "rule_fallback",
+            tier: 5,
+            tierName: "离线规则兜底",
+            ok: true,
+            latencyMs: Date.now() - start,
+            model: "local-heuristic-engine",
+            statusText: "始终就绪 (1ms)",
+        };
+    }
+
+    /** 一键测试全部 5 级通道的连通性与响应延迟 */
+    async testAllTiers(timeoutMs = 6000): Promise<Record<AiProviderType, TierProbeResult>> {
+        const [siyuan, user_custom, ollama, public_free] = await Promise.all([
+            this.probeTier1(timeoutMs),
+            this.probeTier2(timeoutMs),
+            this.probeTier3(),
+            this.probeTier4(timeoutMs),
+        ]);
+        const rule_fallback = this.probeTier5();
+        return { siyuan, user_custom, ollama, public_free, rule_fallback };
+    }
+
     async chat(payload: AiChatPayload): Promise<AiChatResult> {
         const start = Date.now();
         const fallbackHistory: Array<{ provider: AiProviderType; error: string; latencyMs: number }> = [];
@@ -1129,4 +1856,7 @@ if (typeof window !== "undefined") {
     (window as any).getSharedAiRouter = getSharedAiRouter;
     (window as any).loadAiRouterConfig = loadAiRouterConfig;
     (window as any).saveAiRouterConfig = saveAiRouterConfig;
+    (window as any).AI_PROVIDER_REFERRALS = AI_PROVIDER_REFERRALS;
+    (window as any).AI_TIER_DESCRIPTIONS = AI_TIER_DESCRIPTIONS;
+    (window as any).openExternalUrl = openExternalUrl;
 }

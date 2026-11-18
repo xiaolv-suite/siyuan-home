@@ -1942,6 +1942,70 @@ test('ECO-033: lv-ui v2 alert/divider/tooltip/tabs/pagination/breadcrumb structu
     } finally { c.close(); }
 });
 
+test('DL2-01: lvx v2 batch2 result/drawer/popover/slider/menu structure contracts', () => {
+    const makeEl = tag => {
+        const listeners = {};
+        const el = {
+            tagName: tag, children: [], className: '', textContent: '', id: '',
+            style: {}, dataset: {}, value: '', disabled: false, min: '', max: '', step: '',
+            classList: {
+                add: c2 => el._cs.add(c2), remove: c2 => el._cs.delete(c2), contains: c2 => el._cs.has(c2),
+                toggle: (c2, force) => { if (force === undefined ? !el._cs.has(c2) : force) el._cs.add(c2); else el._cs.delete(c2); },
+            },
+            _cs: new Set(),
+            setAttribute(k, v) { el[`attr:${k}`] = String(v); },
+            getAttribute(k) { return el[`attr:${k}`] !== undefined ? el[`attr:${k}`] : null; },
+            appendChild(child) { el.children.push(child); return child; },
+            addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
+            dispatch(type, evt) { for (const fn of (listeners[type] || []).slice()) fn(evt || {}); },
+        };
+        return el;
+    };
+    const mockDoc = { createElement: tag => makeEl(tag), createTextNode: t => ({ nodeType: 3, textContent: String(t), className: '', children: [] }) };
+    const c = load('lv-ui.ts', {}, { document: mockDoc });
+    const findAll = (root, predicate) => { const out = []; const walk = el => { if (predicate(el)) out.push(el); for (const ch of el.children || []) walk(ch); }; walk(root); return out; };
+    try {
+        const api = c.api;
+        // 1. Result：tone 图标语义 + role=status
+        const ok = api.lvxResult({ tone: 'success', title: '已完成', desc: '全部写入' });
+        assert.ok(ok.className.includes('lvx-result--success'));
+        assert.equal(ok.getAttribute('role'), 'status');
+        assert.equal(findAll(ok, el => el.className === 'lvx-result__icon')[0].textContent, '✓');
+        // 2. Drawer：mask+panel 一体 + data-open 开合契约
+        const drawer = api.lvxDrawer({ title: '详情', body: ['内容'] });
+        assert.equal(drawer.getAttribute('data-open'), 'false');
+        assert.equal(findAll(drawer, el => el.className.includes('lvx-drawer__head')).length, 1);
+        drawer.setAttribute('data-open', 'true');
+        assert.equal(drawer.getAttribute('data-open'), 'true');
+        // 3. Popover：默认隐藏契约
+        const pop = api.lvxPopover({ content: ['气泡'] });
+        assert.equal(pop.getAttribute('data-open'), 'false');
+        // 4. Slider：range 透传 + onInput 数值回调
+        let sv = 0;
+        const slider = api.lvxSlider({ value: 72, min: 0, max: 100, ariaLabel: '进度', onInput: v => { sv = v; } });
+        assert.equal(slider.value, '72');
+        slider.value = '40';
+        slider.dispatch('input');
+        assert.equal(sv, 40);
+        // 5. Menu：divider/groupLabel/danger 三变体 + 点击回调
+        let menuClicked = false;
+        const menu = api.lvxMenu({ items: [
+            { groupLabel: '操作' },
+            { label: '编辑', icon: '✎', onClick: () => { menuClicked = true; } },
+            { divider: true },
+            { label: '删除', danger: true },
+        ] });
+        assert.equal(menu.getAttribute('role'), 'menu');
+        assert.equal(findAll(menu, el => el.className === 'lvx-menu__divider').length, 1);
+        assert.equal(findAll(menu, el => el.className === 'lvx-menu__label').length, 1);
+        const dangerItem = findAll(menu, el => el.className.includes('lvx-menu__item--danger'))[0];
+        assert.ok(dangerItem);
+        const editItem = findAll(menu, el => el.tagName === 'button' && !el.className.includes('danger'))[0];
+        editItem.dispatch('click');
+        assert.equal(menuClicked, true);
+    } finally { c.close(); }
+});
+
 test('ECO-032: 罗盘设置重构为 760×560px 独立分类窗口与 Section 驱动扩展架构', async () => {
     let customRendered = false;
     const bodyChildren = [];

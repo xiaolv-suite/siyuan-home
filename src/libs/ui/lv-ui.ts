@@ -405,6 +405,61 @@ export const LV_UI_CSS = `
 [data-lv-ui] .lvx-pagination__page:focus-visible{outline:none;box-shadow:var(--lvx-focus-ring);}
 [data-lv-ui] .lvx-pagination__ellipsis{padding:0 4px;color:var(--lvx-text-faint);font-size:12px;}
 
+/* ---- v2 第二批：Result / Drawer / Popover / Slider / Menu ---- */
+
+/* ---- Result：结果页（四 tone 大图标 + 标题 + 描述 + 操作） ---- */
+[data-lv-ui] .lvx-result{
+  display:flex;flex-direction:column;align-items:center;gap:10px;
+  padding:48px 24px;text-align:center;
+}
+[data-lv-ui] .lvx-result__icon{font-size:44px;line-height:1;}
+[data-lv-ui] .lvx-result--success .lvx-result__icon{color:var(--lvx-success);}
+[data-lv-ui] .lvx-result--error .lvx-result__icon{color:var(--lvx-danger);}
+[data-lv-ui] .lvx-result--warning .lvx-result__icon{color:var(--lvx-warn);}
+[data-lv-ui] .lvx-result--info .lvx-result__icon{color:var(--lvx-brand);}
+[data-lv-ui] .lvx-result__title{font-size:18px;font-weight:650;color:var(--lvx-text);}
+[data-lv-ui] .lvx-result__desc{font-size:13px;color:var(--lvx-text-muted);max-width:360px;}
+[data-lv-ui] .lvx-result__actions{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;justify-content:center;}
+
+/* ---- Drawer：抽屉容器（mask+panel 一体；开合由 [data-open] 控制，transition 为功能反馈） ---- */
+[data-lv-ui] .lvx-drawer-mask{position:fixed;inset:0;background:var(--lvx-ink);opacity:0;pointer-events:none;transition:opacity var(--lvx-dur-2) var(--lvx-ease);z-index:30;}
+[data-lv-ui] .lvx-drawer{position:fixed;top:0;right:0;bottom:0;width:360px;max-width:88vw;display:flex;flex-direction:column;background:var(--lvx-surface);box-shadow:-12px 0 40px rgba(0,0,0,.18);z-index:31;transform:translateX(100%);transition:transform var(--lvx-dur-2) var(--lvx-ease);}
+[data-lv-ui] .lvx-drawer--left{right:auto;left:0;transform:translateX(-100%);}
+[data-lv-ui][data-open="true"] .lvx-drawer-mask{opacity:.55;pointer-events:auto;}
+[data-lv-ui][data-open="true"] .lvx-drawer{transform:translateX(0);}
+[data-lv-ui] .lvx-drawer__head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:16px 20px 8px;font-size:15px;font-weight:600;}
+[data-lv-ui] .lvx-drawer__body{flex:1;overflow:auto;padding:8px 20px;}
+[data-lv-ui] .lvx-drawer__foot{display:flex;justify-content:flex-end;gap:8px;padding:12px 20px 16px;}
+@media (prefers-reduced-motion: reduce){
+  [data-lv-ui] .lvx-drawer,[data-lv-ui] .lvx-drawer-mask{transition:none;}
+}
+
+/* ---- Popover：气泡卡（定位与显隐由使用方控制；默认隐藏） ---- */
+[data-lv-ui] .lvx-popover{display:none;position:absolute;min-width:200px;padding:12px;border-radius:var(--lvx-r-lg);background:var(--lvx-surface);border:1px solid var(--lvx-border);box-shadow:var(--lvx-shadow-3);z-index:20;}
+[data-lv-ui] .lvx-popover[data-open="true"]{display:block;}
+
+/* ---- Slider：range 表单皮肤（拇指 accent；轨道由使用方按值填充可选） ---- */
+[data-lv-ui] .lvx-slider{-webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:var(--lvx-r-pill);background:rgba(127,127,127,.18);outline:none;cursor:pointer;}
+[data-lv-ui] .lvx-slider::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--lvx-brand);box-shadow:0 1px 4px rgba(0,0,0,.25);cursor:pointer;border:none;}
+[data-lv-ui] .lvx-slider::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--lvx-brand);box-shadow:0 1px 4px rgba(0,0,0,.25);cursor:pointer;border:none;}
+[data-lv-ui] .lvx-slider:focus-visible{outline:none;box-shadow:var(--lvx-focus-ring);}
+[data-lv-ui] .lvx-slider:disabled{opacity:.5;cursor:not-allowed;}
+
+/* ---- Menu：下拉/上下文菜单容器（divider/label/danger 变体；显隐由使用方控制） ---- */
+[data-lv-ui] .lvx-menu{min-width:180px;padding:6px;border-radius:var(--lvx-r-lg);background:var(--lvx-surface);border:1px solid var(--lvx-border);box-shadow:var(--lvx-shadow-3);}
+[data-lv-ui] .lvx-menu__item{
+  display:flex;align-items:center;gap:8px;width:100%;min-height:32px;padding:0 10px;
+  border-radius:var(--lvx-r-sm);border:none;background:transparent;color:var(--lvx-text);
+  cursor:pointer;font:inherit;font-size:13px;text-align:left;
+  transition:background var(--lvx-dur-1) var(--lvx-ease);
+}
+[data-lv-ui] .lvx-menu__item:hover{background:var(--lvx-brand-tint);}
+[data-lv-ui] .lvx-menu__item:focus-visible{outline:none;box-shadow:var(--lvx-focus-ring);}
+[data-lv-ui] .lvx-menu__item--danger{color:var(--lvx-danger);}
+[data-lv-ui] .lvx-menu__item--danger:hover{background:var(--lvx-danger-tint);}
+[data-lv-ui] .lvx-menu__divider{height:1px;margin:6px 4px;background:var(--lvx-border);}
+[data-lv-ui] .lvx-menu__label{padding:4px 10px;font-size:11px;color:var(--lvx-text-faint);}
+
 /* ---- Breadcrumb：面包屑（分隔符自动注入；aria-current 尾项） ---- */
 [data-lv-ui] .lvx-breadcrumb{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:12px;color:var(--lvx-text-muted);}
 [data-lv-ui] .lvx-breadcrumb__item{color:var(--lvx-text-muted);text-decoration:none;}
@@ -813,6 +868,84 @@ export function lvxPagination(opts: { pages: LvxPaginationPage[]; onChange?: (pa
 }
 
 export interface LvxBreadcrumbItem { label: string; current?: boolean; onClick?: () => void }
+
+/* ---- v2 第二批工厂 ---- */
+
+export type LvxResultTone = "success" | "error" | "warning" | "info";
+
+/** 结果页（大图标 + 标题 + 描述 + 操作；tone 决定图标语义色，icon 可覆盖） */
+export function lvxResult(opts: { tone?: LvxResultTone; icon?: string; title: string; desc?: string; actions?: HTMLElement[]; ariaLabel?: string }): HTMLDivElement {
+    const tone = opts.tone || "info";
+    const icon = opts.icon || ({ success: "✓", error: "✕", warning: "⚠", info: "ℹ" } as Record<LvxResultTone, string>)[tone];
+    return lvxH("div", { class: `lvx-result lvx-result--${tone}`, role: "status", ariaLabel: opts.ariaLabel },
+        lvxH("span", { class: "lvx-result__icon", text: icon }),
+        lvxH("span", { class: "lvx-result__title", text: opts.title }),
+        opts.desc ? lvxH("span", { class: "lvx-result__desc", text: opts.desc }) : null,
+        opts.actions?.length ? lvxH("span", { class: "lvx-result__actions" }, ...opts.actions) : null);
+}
+
+export interface LvxDrawerSection { title?: string; body: Array<LvUiChild | Array<LvUiChild>>; footer?: HTMLElement[]; onClose?: () => void }
+
+/**
+ * 抽屉（mask+panel 一体）：返回 mask 根；开合由使用方切换根的 data-open="true|false"。
+ * side="left" 时从左侧滑入（默认右侧）。
+ */
+export function lvxDrawer(opts: LvxDrawerSection & { side?: "right" | "left" }): HTMLDivElement {
+    const closeBtn = lvxIconButton({ icon: "✕", label: "关闭", onClick: () => opts.onClose?.() });
+    const mask = lvxH("div", { "data-open": "false", role: "dialog", ariaLabel: opts.title || "抽屉" },
+        lvxH("div", { class: `lvx-drawer${opts.side === "left" ? " lvx-drawer--left" : ""}` },
+            lvxH("div", { class: "lvx-drawer__head" }, lvxH("span", { text: opts.title || "" }), closeBtn),
+            lvxH("div", { class: "lvx-drawer__body" }, ...opts.body),
+            opts.footer?.length ? lvxH("div", { class: "lvx-drawer__foot" }, ...opts.footer) : null));
+    return mask;
+}
+
+/** 气泡卡（默认隐藏；使用方控制 data-open="true" 显隐与定位） */
+export function lvxPopover(opts: { content: Array<LvUiChild | Array<LvUiChild>>; ariaLabel?: string }): HTMLDivElement {
+    return lvxH("div", { class: "lvx-popover", "data-open": "false", role: "dialog", ariaLabel: opts.ariaLabel }, ...opts.content);
+}
+
+/** 滑杆（range 表单皮肤；value 填充效果可选由使用方以背景渐变增强） */
+export function lvxSlider(opts: { value?: number; min?: number; max?: number; step?: number; ariaLabel?: string; disabled?: boolean; onInput?: (value: number) => void }): HTMLInputElement {
+    const input = lvxH("input", {
+        type: "range",
+        class: "lvx-slider",
+        min: opts.min ?? 0,
+        max: opts.max ?? 100,
+        step: opts.step ?? 1,
+        ariaLabel: opts.ariaLabel,
+    }) as HTMLInputElement;
+    if (opts.value !== undefined) input.value = String(opts.value);
+    input.disabled = !!opts.disabled;
+    if (opts.onInput) input.addEventListener("input", () => opts.onInput!(Number(input.value)));
+    return input;
+}
+
+export interface LvxMenuItem { label?: string; icon?: string; danger?: boolean; divider?: boolean; groupLabel?: string; onClick?: () => void }
+
+/** 菜单（下拉/上下文通用；divider/groupLabel/danger 变体；显隐与定位由使用方控制） */
+export function lvxMenu(opts: { items: LvxMenuItem[]; ariaLabel?: string }): HTMLDivElement {
+    const menu = lvxH("div", { class: "lvx-menu", role: "menu", ariaLabel: opts.ariaLabel });
+    for (const item of opts.items) {
+        if (item.divider) {
+            menu.appendChild(lvxH("div", { class: "lvx-menu__divider", role: "separator" }));
+            continue;
+        }
+        if (item.groupLabel !== undefined) {
+            menu.appendChild(lvxH("span", { class: "lvx-menu__label", text: item.groupLabel }));
+            continue;
+        }
+        menu.appendChild(lvxH("button", {
+            type: "button",
+            class: `lvx-menu__item${item.danger ? " lvx-menu__item--danger" : ""}`,
+            role: "menuitem",
+            onclick: item.onClick,
+        },
+            item.icon ? lvxH("span", { text: item.icon }) : null,
+            lvxH("span", { text: item.label || "" })));
+    }
+    return menu;
+}
 
 /** 面包屑（尾项 aria-current；分隔符由 CSS ::before 自动注入） */
 export function lvxBreadcrumb(opts: { items: LvxBreadcrumbItem[]; ariaLabel?: string }): HTMLElement {

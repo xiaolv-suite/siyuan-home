@@ -312,11 +312,11 @@ max-width:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;
 display:inline-flex;align-items:center;justify-content:center;gap:5px;
 min-height:30px;padding:0 15px;border-radius:var(--lvx-r-pill);
 border:1px solid transparent;background:transparent;color:var(--lvx-text-muted);cursor:pointer;
-font:inherit;font-size:12.5px;font-weight:500;white-space:nowrap;
+font:inherit;font-size:13px;font-weight:500;white-space:nowrap;
 transition:all var(--lvx-dur-1) var(--lvx-ease);
 }
-[data-lv-ui] .lvx-seg--sm .lvx-seg__item{min-height:24px;padding:0 10px;font-size:11.5px;}
-[data-lv-ui] .lvx-seg--lg .lvx-seg__item{min-height:36px;padding:0 18px;font-size:13.5px;}
+[data-lv-ui] .lvx-seg--sm .lvx-seg__item{min-height:24px;padding:0 10px;font-size:12px;}
+[data-lv-ui] .lvx-seg--lg .lvx-seg__item{min-height:36px;padding:0 18px;font-size:14px;}
 [data-lv-ui] .lvx-seg__item:hover:not([aria-pressed="true"]):not([aria-checked="true"]){
 color:var(--lvx-text);background:var(--lvx-neutral-bg);
 }
@@ -586,14 +586,14 @@ display:inline-flex;align-items:center;flex-wrap:wrap;gap:2px;
 padding:4px 8px;border-radius:var(--lvx-r-pill);
 background:var(--lvx-surface);border:1px solid var(--lvx-border);
 box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-1);
-font-size:12.5px;color:var(--lvx-text-muted);width:fit-content;max-width:100%;
+font-size:13px;color:var(--lvx-text-muted);width:fit-content;max-width:100%;
 }
 [data-lv-ui] .lvx-breadcrumb--plain{background:transparent;border-color:transparent;box-shadow:none;padding:0;}
 [data-lv-ui] .lvx-breadcrumb__item{
 display:inline-flex;align-items:center;gap:4px;
 padding:3px 10px;border-radius:var(--lvx-r-pill);
 border:1px solid transparent;background:transparent;
-color:var(--lvx-text-muted);font:inherit;font-size:12.5px;font-weight:500;
+color:var(--lvx-text-muted);font:inherit;font-size:13px;font-weight:500;
 cursor:pointer;line-height:1.4;
 transition:all var(--lvx-dur-1) var(--lvx-ease);
 }
@@ -730,7 +730,7 @@ box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-2);
 }
 [data-lv-ui] .lvx-calendar--sm{width:224px;padding:10px;gap:6px;border-radius:var(--lvx-r-md);}
 [data-lv-ui] .lvx-calendar--lg{width:min(348px,100%);max-width:100%;padding:12px;gap:6px;border-radius:var(--lvx-r-hero);}
-[data-lv-ui] .lvx-calendar__head{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:13.5px;font-weight:700;color:var(--lvx-text);}
+[data-lv-ui] .lvx-calendar__head{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:14px;font-weight:700;color:var(--lvx-text);}
 [data-lv-ui] .lvx-calendar--sm .lvx-calendar__head{font-size:12px;}
 [data-lv-ui] .lvx-calendar--lg .lvx-calendar__head{font-size:15px;}
 [data-lv-ui] .lvx-calendar__weekdays{
@@ -748,11 +748,11 @@ box-shadow:var(--lvx-inner-recess);
 [data-lv-ui] .lvx-calendar__day{
 position:relative;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;
 height:34px;border-radius:var(--lvx-r-sm);border:1px solid transparent;background:transparent;
-color:var(--lvx-text);font:inherit;font-size:12.5px;font-weight:500;font-variant-numeric:tabular-nums;cursor:pointer;
+color:var(--lvx-text);font:inherit;font-size:13px;font-weight:500;font-variant-numeric:tabular-nums;cursor:pointer;
 transition:all var(--lvx-dur-1) var(--lvx-ease);
 }
 [data-lv-ui] .lvx-calendar--sm .lvx-calendar__day{height:26px;font-size:11px;border-radius:6px;}
-[data-lv-ui] .lvx-calendar--lg .lvx-calendar__day{height:42px;font-size:13.5px;border-radius:var(--lvx-r-md);}
+[data-lv-ui] .lvx-calendar--lg .lvx-calendar__day{height:42px;font-size:14px;border-radius:var(--lvx-r-md);}
 [data-lv-ui] .lvx-calendar__day:hover:not(.lvx-calendar__day--selected){background:var(--lvx-brand-tint);border-color:rgba(106,110,224,.18);color:var(--lvx-brand);}
 [data-lv-ui] .lvx-calendar__day--today{background:var(--lvx-brand-tint);border-color:var(--lvx-brand);font-weight:700;color:var(--lvx-brand);}
 [data-lv-ui] .lvx-calendar__day--selected{
@@ -996,7 +996,7 @@ transition:transform var(--lvx-dur-2) var(--lvx-ease);
 [data-lv-ui] .lvx-collapse__head:hover{background:var(--lvx-brand-tint);}
 [data-lv-ui] .lvx-collapse__arrow{font-size:12px;color:var(--lvx-text-muted);transition:transform var(--lvx-dur-1) var(--lvx-ease);}
 [data-lv-ui] .lvx-collapse__item[open] .lvx-collapse__arrow{transform:rotate(180deg);color:var(--lvx-brand);}
-[data-lv-ui] .lvx-collapse__body{padding:10px 14px 12px;border-top:1px solid var(--lvx-border);font-size:12.5px;color:var(--lvx-text-muted);background:var(--lvx-canvas);}
+[data-lv-ui] .lvx-collapse__body{padding:10px 14px 12px;border-top:1px solid var(--lvx-border);font-size:13px;color:var(--lvx-text-muted);background:var(--lvx-canvas);}
 [data-lv-ui] .lvx-weekstrip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;width:100%;}
 [data-lv-ui] .lvx-daychip{
 display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
@@ -1006,7 +1006,7 @@ box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-1);
 transition:all var(--lvx-dur-1) var(--lvx-ease);
 }
 [data-lv-ui] .lvx-daychip:hover{transform:translateY(-1px);border-color:var(--lvx-brand-soft);}
-[data-lv-ui] .lvx-daychip__wk{font-size:10.5px;color:var(--lvx-text-muted);}
+[data-lv-ui] .lvx-daychip__wk{font-size:11px;color:var(--lvx-text-muted);}
 [data-lv-ui] .lvx-daychip__num{font-family:var(--lvx-font-num);font-size:15px;font-weight:700;line-height:1.15;}
 [data-lv-ui] .lvx-daychip__dot{width:5px;height:5px;border-radius:50%;background:var(--lvx-neutral-bg-strong);margin-top:2px;}
 [data-lv-ui] .lvx-daychip--complete{background:var(--lvx-success-tint);border-color:rgba(47,158,104,.24);color:var(--lvx-success);}
@@ -1050,7 +1050,7 @@ background:var(--lvx-surface-sunken);border:1px solid var(--lvx-border);
 box-shadow:var(--lvx-inner-recess);
 }
 [data-lv-ui] .lvx-remstrip__body{display:flex;flex-direction:column;gap:8px;flex:1;min-width:200px;}
-[data-lv-ui] .lvx-remstrip__head{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:var(--lvx-text);}
+[data-lv-ui] .lvx-remstrip__head{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--lvx-text);}
 [data-lv-ui] .lvx-remstrip__chips{display:flex;flex-wrap:wrap;gap:6px;}
 [data-lv-ui] .lvx-remchip{
 display:inline-flex;align-items:center;gap:5px;padding:4px 10px;
@@ -1074,7 +1074,7 @@ box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-1);
 display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
 padding:8px 14px;border-radius:var(--lvx-r-pill);
 background:var(--lvx-ink);color:var(--lvx-ink-text);
-box-shadow:var(--lvx-shadow-2);font-size:12.5px;
+box-shadow:var(--lvx-shadow-2);font-size:13px;
 }
 [data-lv-ui] .lvx-bulkbar__actions{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;}
 [data-lv-ui] .lvx-habitcard{
@@ -1117,7 +1117,7 @@ background:var(--lvx-surface-sunken);border:1px solid var(--lvx-border);
 overflow:hidden;gap:2px;padding:1px;box-shadow:var(--lvx-inner-recess);
 }
 [data-lv-ui] .lvx-segbar__part{height:100%;border-radius:var(--lvx-r-pill);box-shadow:inset 0 1px 0 rgba(255,255,255,.32);transition:width var(--lvx-dur-2) var(--lvx-ease);}
-[data-lv-ui] .lvx-segbar__legend{display:flex;flex-wrap:wrap;gap:12px;font-size:11.5px;color:var(--lvx-text-muted);}
+[data-lv-ui] .lvx-segbar__legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--lvx-text-muted);}
 [data-lv-ui] .lvx-segbar__legitem{display:inline-flex;align-items:center;gap:5px;}
 [data-lv-ui] .lvx-segbar__dot{width:8px;height:8px;border-radius:50%;}
 [data-lv-ui] .lvx-statgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;width:100%;}
@@ -1126,7 +1126,7 @@ display:flex;flex-direction:column;gap:4px;padding:12px 14px;
 border-radius:var(--lvx-r-md);background:var(--lvx-surface);
 border:1px solid var(--lvx-border);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-1);
 }
-[data-lv-ui] .lvx-statcard__label{font-size:11.5px;color:var(--lvx-text-muted);}
+[data-lv-ui] .lvx-statcard__label{font-size:12px;color:var(--lvx-text-muted);}
 [data-lv-ui] .lvx-statcard__row{display:flex;align-items:baseline;justify-content:space-between;gap:6px;}
 [data-lv-ui] .lvx-statcard__val{font-family:var(--lvx-font-num);font-size:22px;font-weight:750;color:var(--lvx-text);font-variant-numeric:tabular-nums;display:inline-flex;align-items:baseline;gap:2px;}[data-lv-ui] .lvx-statcard__unit{font-size:12px;color:var(--lvx-text-muted);}
 [data-lv-ui] .lvx-desc{
@@ -1135,7 +1135,7 @@ border-radius:var(--lvx-r-md);border:1px solid var(--lvx-border);
 background:var(--lvx-surface);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-1);overflow:hidden;
 }
 [data-lv-ui] .lvx-desc--col1{grid-template-columns:1fr;}
-[data-lv-ui] .lvx-desc__cell{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 14px;border-bottom:1px solid var(--lvx-border);font-size:12.5px;}
+[data-lv-ui] .lvx-desc__cell{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 14px;border-bottom:1px solid var(--lvx-border);font-size:13px;}
 [data-lv-ui] .lvx-desc:not(.lvx-desc--col1) .lvx-desc__cell:nth-child(odd){border-right:1px solid var(--lvx-border);}
 @container (max-width:440px){[data-lv-ui] .lvx-desc{grid-template-columns:1fr;}[data-lv-ui] .lvx-desc .lvx-desc__cell{border-right:none!important;}}
 [data-lv-ui] .lvx-desc__label{color:var(--lvx-text-muted);flex-shrink:0;}
@@ -1148,7 +1148,7 @@ border:1px solid rgba(255,255,255,.1);box-shadow:var(--lvx-shadow-2);overflow:hi
 [data-lv-ui] .lvx-codeblock__head{
 display:flex;align-items:center;justify-content:space-between;gap:8px;
 padding:7px 12px;background:rgba(255,255,255,.05);border-bottom:1px solid rgba(255,255,255,.08);
-font-size:11.5px;color:var(--lvx-ink-muted);
+font-size:12px;color:var(--lvx-ink-muted);
 }
 [data-lv-ui] .lvx-codeblock__pre{margin:0;padding:12px 14px;font-family:"SF Mono",Consolas,monospace;font-size:12px;line-height:1.55;overflow-x:auto;white-space:pre;}
 [data-lv-ui] .lvx-heatmap{display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:var(--lvx-r-lg);background:var(--lvx-surface);border:1px solid var(--lvx-border);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-1);width:100%;}
@@ -1192,13 +1192,13 @@ font-size:11.5px;color:var(--lvx-ink-muted);
 [data-lv-ui] .lvx-alphabar__btn:hover{color:var(--lvx-text);background:var(--lvx-neutral-bg);}
 [data-lv-ui] .lvx-alphabar__btn[aria-pressed="true"]{background:linear-gradient(180deg,#787ceb 0%,var(--lvx-brand) 100%);color:var(--lvx-on-brand);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 1px 4px rgba(106,110,224,.30);}
 [data-lv-ui] .lvx-phrase{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:var(--lvx-r-md);background:var(--lvx-surface);border:1px solid var(--lvx-border);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-1);}
-[data-lv-ui] .lvx-tvar{display:inline-flex;padding:0 6px;margin:0 2px;border-radius:4px;background:var(--lvx-energy-tint);color:var(--lvx-energy-strong);font-family:"SF Mono",Consolas,monospace;font-size:11.5px;font-weight:600;}
+[data-lv-ui] .lvx-tvar{display:inline-flex;padding:0 6px;margin:0 2px;border-radius:4px;background:var(--lvx-energy-tint);color:var(--lvx-energy-strong);font-family:"SF Mono",Consolas,monospace;font-size:12px;font-weight:600;}
 [data-lv-ui] .lvx-compass{--cp-x:14px;container-type:inline-size;display:flex;flex-direction:column;width:100%;max-width:600px;margin:auto;border-radius:18px;background:var(--lvx-surface);border:1px solid var(--lvx-border-strong);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-3);overflow:hidden;color:var(--lvx-text);font-size:12px;}
 [data-lv-ui] .lvx-compass--dock{--cp-x:10px;max-width:300px;}
 [data-lv-ui] .lvx-compass__head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px var(--cp-x) 9px;border-bottom:1px solid var(--lvx-border);}
 [data-lv-ui] .lvx-compass__brand{display:inline-flex;align-items:center;gap:7px;min-width:0;font-size:14px;font-weight:700;white-space:nowrap;}
 [data-lv-ui] .lvx-compass__logo{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:8px;background:var(--lvx-brand-tint);color:var(--lvx-brand);flex-shrink:0;}
-[data-lv-ui] .lvx-compass__count{padding:1px 7px;border-radius:var(--lvx-r-pill);background:var(--lvx-brand-tint);color:var(--lvx-brand);font-size:10.5px;font-weight:600;}
+[data-lv-ui] .lvx-compass__count{padding:1px 7px;border-radius:var(--lvx-r-pill);background:var(--lvx-brand-tint);color:var(--lvx-brand);font-size:11px;font-weight:600;}
 [data-lv-ui] .lvx-compass__tools{display:inline-flex;align-items:center;gap:2px;flex-shrink:0;}
 [data-lv-ui] .lvx-compass__seg{display:inline-flex;padding:2px;margin-right:4px;border-radius:8px;background:var(--lvx-surface-sunken);}
 [data-lv-ui] .lvx-compass__seg button{padding:3px 9px;border:0;border-radius:6px;background:transparent;color:var(--lvx-text-muted);font:inherit;font-size:11px;cursor:pointer;}
@@ -1220,10 +1220,10 @@ font-size:11.5px;color:var(--lvx-ink-muted);
 [data-lv-ui] .lvx-compass__draft{width:6px;height:6px;border-radius:50%;background:var(--lvx-energy);flex-shrink:0;}
 [data-lv-ui] .lvx-compass__search{display:flex;align-items:center;gap:8px;height:34px;padding:0 10px;border:1px solid transparent;border-radius:10px;background:var(--lvx-surface-sunken);color:var(--lvx-text-faint);transition:all var(--lvx-dur-1) var(--lvx-ease);}
 [data-lv-ui] .lvx-compass__search:focus-within{border-color:var(--lvx-brand);background:var(--lvx-surface);box-shadow:var(--lvx-focus-ring);}
-[data-lv-ui] .lvx-compass__search input{flex:1;min-width:0;padding:0;border:0;outline:0;background:transparent;color:var(--lvx-text);font:inherit;font-size:12.5px;}
+[data-lv-ui] .lvx-compass__search input{flex:1;min-width:0;padding:0;border:0;outline:0;background:transparent;color:var(--lvx-text);font:inherit;font-size:13px;}
 [data-lv-ui] .lvx-compass__today{display:flex;align-items:center;gap:6px;overflow-x:auto;scrollbar-width:none;max-width:100%;}
 [data-lv-ui] .lvx-compass__today>span{margin-right:2px;color:var(--lvx-text-faint);font-size:11px;font-weight:600;white-space:nowrap;}
-[data-lv-ui] .lvx-compass__tk{display:inline-flex;align-items:center;gap:5px;padding:2px 9px 2px 8px;border:1px solid var(--lvx-border);border-radius:var(--lvx-r-pill);background:var(--lvx-surface);color:var(--lvx-text-muted);font:inherit;font-size:11.5px;white-space:nowrap;cursor:pointer;}
+[data-lv-ui] .lvx-compass__tk{display:inline-flex;align-items:center;gap:5px;padding:2px 9px 2px 8px;border:1px solid var(--lvx-border);border-radius:var(--lvx-r-pill);background:var(--lvx-surface);color:var(--lvx-text-muted);font:inherit;font-size:12px;white-space:nowrap;cursor:pointer;}
 [data-lv-ui] .lvx-compass__tk:hover{border-color:var(--c);color:var(--lvx-text);}
 [data-lv-ui] .lvx-compass__tk i{width:6px;height:6px;border-radius:50%;background:var(--c);}
 [data-lv-ui] .lvx-compass__tk b{color:var(--lvx-text);font-family:var(--lvx-font-num,inherit);font-variant-numeric:tabular-nums;}
@@ -1238,7 +1238,7 @@ font-size:11.5px;color:var(--lvx-ink-muted);
 [data-lv-ui] .lvx-lpad__st{position:absolute;top:-3px;right:-3px;width:9px;height:9px;border:2px solid var(--lvx-surface);border-radius:50%;background:var(--st);display:none;}
 [data-lv-ui] .lvx-lpad__name{max-width:100%;overflow:hidden;font-size:13px;font-weight:650;text-overflow:ellipsis;white-space:nowrap;}
 [data-lv-ui] .lvx-lpad__desc{max-width:100%;overflow:hidden;color:var(--lvx-text-muted);font-size:11px;text-overflow:ellipsis;white-space:nowrap;}
-[data-lv-ui] .lvx-lpad__badge{margin-top:5px;padding:1px 8px;border-radius:var(--lvx-r-pill);background:var(--lvx-brand-tint);color:var(--lvx-brand);font-size:10.5px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;}
+[data-lv-ui] .lvx-lpad__badge{margin-top:5px;padding:1px 8px;border-radius:var(--lvx-r-pill);background:var(--lvx-brand-tint);color:var(--lvx-brand);font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;}
 [data-lv-ui] .lvx-lpad__badge[data-tone="energy"]{background:var(--lvx-energy-tint);color:var(--lvx-energy-strong);}
 [data-lv-ui] .lvx-lpad__badge[data-tone="danger"]{background:var(--lvx-danger-tint);color:var(--lvx-danger);}
 [data-lv-ui] .lvx-lpad__badge[data-tone="success"]{background:var(--lvx-success-tint);color:var(--lvx-success);}
@@ -1256,7 +1256,7 @@ font-size:11.5px;color:var(--lvx-ink-muted);
 [data-lv-ui] .lvx-lpad--list .lvx-lpad__badge{margin:0;}
 [data-lv-ui] .lvx-lpad--list .lvx-lpad__key,[data-lv-ui] .lvx-lpad--list .lvx-lpad__pin{position:static;flex-shrink:0;}
 [data-lv-ui] .lvx-compass__acts{display:flex;flex-direction:column;gap:7px;padding:10px var(--cp-x) 12px;border-top:1px solid var(--lvx-border);background:var(--lvx-surface-sunken);}
-[data-lv-ui] .lvx-compass__acts-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;font-weight:650;}
+[data-lv-ui] .lvx-compass__acts-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;font-weight:650;}
 [data-lv-ui] .lvx-compass__acts-hd>span{display:inline-flex;align-items:center;gap:6px;min-width:0;}
 [data-lv-ui] .lvx-compass__acts-hd i{width:7px;height:7px;border-radius:50%;background:var(--c);}
 [data-lv-ui] .lvx-compass__more{padding:2px 4px;border:0;background:transparent;color:var(--lvx-text-muted);font:inherit;font-size:11px;cursor:pointer;}
@@ -1297,7 +1297,7 @@ font-size:11.5px;color:var(--lvx-ink-muted);
 [data-lv-ui] .lvx-aihub__node{display:flex;flex-direction:column;gap:4px;padding:10px;border-radius:var(--lvx-r-md);background:var(--lvx-surface-sunken);border:1px solid var(--lvx-border);font-size:12px;}
 [data-lv-ui] .lvx-aihub__node.is-active{border-color:var(--lvx-brand);background:var(--lvx-brand-tint);}
 [data-lv-ui] .lvx-toast{border-left:4px solid var(--lvx-brand);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-2);}
-[data-lv-ui] .lvx-seqcard__row{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:var(--lvx-r-sm);background:var(--lvx-surface-sunken);border:1px solid var(--lvx-border);font-size:12.5px;cursor:pointer;transition:all var(--lvx-dur-1) var(--lvx-ease);}
+[data-lv-ui] .lvx-seqcard__row{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:var(--lvx-r-sm);background:var(--lvx-surface-sunken);border:1px solid var(--lvx-border);font-size:13px;cursor:pointer;transition:all var(--lvx-dur-1) var(--lvx-ease);}
 [data-lv-ui] .lvx-seqcard__row[data-revealed="true"]{background:var(--lvx-surface);border-color:rgba(47,158,104,.28);box-shadow:var(--lvx-inner-sheen);}
 [data-lv-ui] .lvx-fsrsbar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;width:100%;}@container (max-width:340px){[data-lv-ui] .lvx-fsrsbar__btn strong{font-size:11px;}[data-lv-ui] .lvx-fsrsbar__btn .lvx-kbd{display:none;}}
 [data-lv-ui] .lvx-fsrsbar__btn{display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 8px;border-radius:var(--lvx-r-md);background:var(--lvx-surface);border:1px solid var(--lvx-border);border-top:3px solid var(--lvx-brand);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-1);cursor:pointer;transition:all var(--lvx-dur-1) var(--lvx-ease);}
@@ -3633,7 +3633,7 @@ export function lvxHabitCard(opts: {
             lvxH("span", { class: "lvx-habitcard__icon", text: opts.icon || "🎯" }),
             lvxH("div", { style: { display: "flex", flexDirection: "column", gap: "2px", minWidth: "0" } },
                 lvxH("strong", { text: opts.name, style: { fontSize: "14px", minWidth: "0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }),
-                lvxH("span", { text: opts.meta, style: { fontSize: "11.5px", color: "var(--lvx-text-muted)" } }),
+                lvxH("span", { text: opts.meta, style: { fontSize: "12px", color: "var(--lvx-text-muted)" } }),
             ),
         ),
         badges,
@@ -3821,7 +3821,7 @@ export function lvxHeatmap(opts: {
     const toneCls = opts.tone === "energy" ? " lvx-heatmap--energy" : "";
     const root = lvxH("div", { class: `lvx-heatmap${toneCls}`, role: "region", ariaLabel: opts.title || "年度热力图" });
     if (opts.title) {
-        const legend = lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "3px", fontSize: "10.5px", color: "var(--lvx-text-muted)" } },
+        const legend = lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "3px", fontSize: "11px", color: "var(--lvx-text-muted)" } },
             lvxH("span", { text: "Less" }),
             ...[0, 1, 2, 3, 4].map(lv => lvxH("span", { class: "lvx-heatmap__cell lvx-heatmap__legend-dot", "data-lv": String(lv), style: { width: "9px", height: "9px", borderRadius: "2px", cursor: "default" } })),
             lvxH("span", { text: "More" }),
@@ -3884,7 +3884,7 @@ export function lvxFlipCard(opts: {
         card.appendChild(qBox);
         if (isFlipped) {
             card.appendChild(lvxDivider());
-            card.appendChild(lvxH("div", { style: { fontSize: "12.5px", color: "var(--lvx-text-muted)" }, text: opts.answer }));
+            card.appendChild(lvxH("div", { style: { fontSize: "13px", color: "var(--lvx-text-muted)" }, text: opts.answer }));
             if (opts.fsrsMeta) {
                 card.appendChild(lvxH("div", { style: { fontSize: "11px", color: "var(--lvx-brand)", fontFamily: "var(--lvx-font-num)", fontWeight: "600" }, text: opts.fsrsMeta }));
             }
@@ -4043,7 +4043,7 @@ export function lvxHighlightCard(opts: {
     };
     renderSwatches();
     const top = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" } },
-        lvxH("span", { style: { fontSize: "11.5px", color: "var(--lvx-text-muted)", fontWeight: "600" }, text: `📑 ${opts.source}` }),
+        lvxH("span", { style: { fontSize: "12px", color: "var(--lvx-text-muted)", fontWeight: "600" }, text: `📑 ${opts.source}` }),
         swatches,
     );
     const qEl = lvxH("div", { style: { fontSize: "13px", fontWeight: "600", lineHeight: "1.55" }, text: `“${opts.quote}”` });
@@ -4135,7 +4135,7 @@ export function lvxPhraseCard(opts: {
             lvxButton({ label: "⚡ 一键上屏", variant: "primary", sm: true, onClick: () => opts.onPaste?.(opts.template) }),
         ),
     );
-    const body = lvxH("div", { style: { fontSize: "12.5px", color: "var(--lvx-text-muted)", lineHeight: "1.6" } });
+    const body = lvxH("div", { style: { fontSize: "13px", color: "var(--lvx-text-muted)", lineHeight: "1.6" } });
     const parts = opts.template.split(/(\{\{[^}]+\}\})/g);
     for (const p of parts) {
         if (p.startsWith("{{") && p.endsWith("}}")) {
@@ -4562,7 +4562,7 @@ export function lvxActivityStream(opts: {
     const root = lvxH("div", { class: "lvx-actstream", role: "region", ariaLabel: "跨插件今日动态流" });
     const head = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" } },
         lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "8px" } },
-            lvxH("strong", { style: { fontSize: "13.5px" }, text: "🌊 全生态今日动态流 (lvActivity)" }),
+            lvxH("strong", { style: { fontSize: "14px" }, text: "🌊 全生态今日动态流 (lvActivity)" }),
             opts.backupStatus ? lvxChip({ text: opts.backupStatus, tone: "success", size: "sm" }) : null,
         ),
         lvxH("div", { style: { display: "inline-flex", gap: "6px", flexWrap: "wrap" } },
@@ -4577,7 +4577,7 @@ export function lvxActivityStream(opts: {
             style: {
                 display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", flexWrap: "wrap",
                 padding: "8px 12px", borderRadius: "10px", background: "var(--lvx-surface-sunken)",
-                border: "1px solid var(--lvx-border)", fontSize: "12.5px",
+                border: "1px solid var(--lvx-border)", fontSize: "13px",
             },
         },
             lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "6px 8px", minWidth: "0", flexWrap: "wrap", flex: "1" } },
@@ -4609,11 +4609,11 @@ export function lvxToastCard(opts: {
         lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "6px", flex: "1 1 200px", minWidth: "0", flexWrap: "wrap" } },
             lvxChip({ text: opts.plugin, tone: "brand", size: "sm" }),
             lvxTag({ text: `${opts.level || "L2"} · 渐进降噪`, tone: "energy", size: "sm" }),
-            lvxH("strong", { style: { fontSize: "13.5px", minWidth: "0", wordBreak: "break-word" }, text: opts.title }),
+            lvxH("strong", { style: { fontSize: "14px", minWidth: "0", wordBreak: "break-word" }, text: opts.title }),
         ),
         opts.onDismiss ? lvxIconButton({ icon: "✕", label: "关闭通知", sm: true, variant: "ghost", onClick: opts.onDismiss }) : null,
     );
-    const msg = lvxH("div", { style: { fontSize: "12.5px", color: "var(--lvx-text-muted)" }, text: opts.message });
+    const msg = lvxH("div", { style: { fontSize: "13px", color: "var(--lvx-text-muted)" }, text: opts.message });
     const snoozeRow = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" } });
     const snWrap = lvxH("div", { style: { display: "inline-flex", gap: "6px", flexWrap: "wrap" } });
     for (const s of opts.snoozeOptions || ["⏳ 延后 1h", "🌙 今日分类免扰"]) {
@@ -4661,7 +4661,7 @@ export function lvxBlockActionCard(opts: {
             style: { padding: "8px 12px", justifyContent: "space-between" },
             onclick: () => opts.onTrigger?.(act.id),
         },
-            lvxH("span", { style: { display: "inline-flex", alignItems: "center", gap: "6px", fontWeight: "600", fontSize: "12.5px" } },
+            lvxH("span", { style: { display: "inline-flex", alignItems: "center", gap: "6px", fontWeight: "600", fontSize: "13px" } },
                 lvxH("span", { text: act.icon }),
                 lvxH("span", { text: act.label }),
             ),
@@ -4713,7 +4713,7 @@ export function lvxSequenceCard(opts: {
     };
 
     const head = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", width: "100%" } },
-        lvxH("strong", { style: { fontSize: "13.5px", minWidth: "0", flex: "1 1 160px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, text: `🪜 ${opts.title}` }),
+        lvxH("strong", { style: { fontSize: "14px", minWidth: "0", flex: "1 1 160px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, text: `🪜 ${opts.title}` }),
         statusChip,
     );
     const foot = lvxH("div", { style: { display: "flex", gap: "8px", flexWrap: "wrap", justifyContent: "flex-end" } },
@@ -4771,8 +4771,8 @@ export function lvxFsrsRatingBar(opts?: {
             style: { borderTopColor: borderColors[it.grade] || "var(--lvx-brand)" },
             onclick: () => opts?.onRate?.(it.grade),
         },
-            lvxH("span", { style: { fontSize: "11.5px", fontWeight: "700", color: borderColors[it.grade] }, text: `⏱ ${it.interval}` }),
-            lvxH("strong", { style: { fontSize: "12.5px", whiteSpace: "nowrap" }, text: it.label }),
+            lvxH("span", { style: { fontSize: "12px", fontWeight: "700", color: borderColors[it.grade] }, text: `⏱ ${it.interval}` }),
+            lvxH("strong", { style: { fontSize: "13px", whiteSpace: "nowrap" }, text: it.label }),
             lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "4px", marginTop: "2px" } },
                 lvxKbd(it.key),
                 it.stabilityDelta ? lvxH("span", { style: { fontSize: "11px", color: "var(--lvx-text-muted)" }, text: it.stabilityDelta }) : null,
@@ -4782,7 +4782,7 @@ export function lvxFsrsRatingBar(opts?: {
     }
     wrap.appendChild(bar);
     if (opts?.retention) {
-        wrap.appendChild(lvxH("div", { style: { fontSize: "11.5px", color: "var(--lvx-text-muted)", textAlign: "right" }, text: opts.retention }));
+        wrap.appendChild(lvxH("div", { style: { fontSize: "12px", color: "var(--lvx-text-muted)", textAlign: "right" }, text: opts.retention }));
     }
     return wrap;
 }
@@ -4838,7 +4838,7 @@ export function lvxPomodoroTimer(opts: {
         root.className = `lvx-pomo${curRatio === "1x1" ? " lvx-ratio--1x1" : ""}`;
 
         const headBar = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" } },
-            lvxH("strong", { style: { fontSize: "12.5px" }, text: `🍅 番茄专注 · ${opts.habitName}` }),
+            lvxH("strong", { style: { fontSize: "13px" }, text: `🍅 番茄专注 · ${opts.habitName}` }),
             lvxSegmented({
                 size: "sm",
                 options: [
@@ -4914,7 +4914,7 @@ export function lvxStreakRepairCard(opts: {
                 lvxChip({ text: "🎫 自律免死金牌 / 补卡礼券", tone: "energy", size: "sm" }),
                 lvxTag({ text: `本月额度 ${left}/${opts.ticketsMax ?? 2} 张`, tone: "brand", size: "sm" }),
             ),
-            lvxH("strong", { style: { fontSize: "14.5px" }, text: redeemed ? `✓ 已成功救赎「${opts.habitName}」(${opts.streakDays} 天连击已无缝接续)` : `昨日 (${opts.missedDate})「${opts.habitName}」漏签 · 待救赎 ${opts.streakDays} 天连击` }),
+            lvxH("strong", { style: { fontSize: "14px" }, text: redeemed ? `✓ 已成功救赎「${opts.habitName}」(${opts.streakDays} 天连击已无缝接续)` : `昨日 (${opts.missedDate})「${opts.habitName}」漏签 · 待救赎 ${opts.streakDays} 天连击` }),
             lvxH("span", { style: { fontSize: "12px", color: "var(--lvx-text-muted)" }, text: "启用补卡券后连胜纪录不断档，心流韧性指数按 EMA 80% 柔性保留。" }),
         );
         const stub = lvxH("div", { class: "lvx-ticket__stub" },
@@ -4953,7 +4953,7 @@ export function lvxAchievementWall(opts: {
             onclick: () => opts.onSelectBadge?.(b.id),
         },
             lvxH("span", { style: { fontSize: "26px" }, text: b.icon }),
-            lvxH("strong", { style: { fontSize: "12.5px" }, text: b.name }),
+            lvxH("strong", { style: { fontSize: "13px" }, text: b.name }),
             lvxTag({ text: b.category, tone: b.unlocked ? "energy" : "neutral", size: "sm" }),
             lvxH("span", { style: { fontSize: "11px", color: "var(--lvx-text-muted)" }, text: b.progress }),
         );
@@ -5035,7 +5035,7 @@ export function lvxBentoCountdownCard(opts: {
                 lvxCard({
                     children: [
                         lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" } },
-                            lvxH("span", { style: { fontSize: "12.5px", fontWeight: "600" }, text: `🌤 ${opts.weatherText}` }),
+                            lvxH("span", { style: { fontSize: "13px", fontWeight: "600" }, text: `🌤 ${opts.weatherText}` }),
                             lvxChip({ text: `家庭综合指数 ${opts.lifeIndexScore ?? 96} 分`, tone: "success", size: "sm" }),
                         ),
                     ],
@@ -5061,7 +5061,7 @@ export function lvxReciprocityLedger(opts: {
     const root = lvxH("div", { class: "lvx-reciprocity", role: "region", ariaLabel: "人情往来互惠天平" });
     const head = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" } },
         lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "8px" } },
-            lvxH("strong", { style: { fontSize: "13.5px" }, text: `⚖️ ${opts.personName} · 双向人情互惠天平` }),
+            lvxH("strong", { style: { fontSize: "14px" }, text: `⚖️ ${opts.personName} · 双向人情互惠天平` }),
             lvxChip({ text: `信诺履约 ${opts.fulfillmentRate || "100%"}`, tone: "success", size: "sm" }),
         ),
         lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "6px" } },
@@ -5140,7 +5140,7 @@ export function lvxInboxTriageCard(opts: {
         statusChip,
     );
     const titleEl = lvxH("strong", { style: { fontSize: "14px" }, text: opts.title });
-    const descEl = lvxH("div", { style: { fontSize: "12.5px", color: "var(--lvx-text-muted)" }, text: opts.excerpt });
+    const descEl = lvxH("div", { style: { fontSize: "13px", color: "var(--lvx-text-muted)" }, text: opts.excerpt });
     const actions: Array<{ id: "read" | "snooze" | "card" | "archive"; label: string; variant?: "primary" | "energy" | "default" }> = [
         { id: "read", label: "📖 开始精读", variant: "primary" },
         { id: "card", label: "✨ 提炼闪卡", variant: "energy" },
@@ -5208,7 +5208,7 @@ export function lvxTagMergeCard(opts: {
     };
     renderChips();
     root.appendChild(lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", width: "100%" } },
-        lvxH("strong", { style: { fontSize: "13.5px", minWidth: "0", flex: "1 1 180px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, text: `🏷️ AI 标签簇：${opts.clusterName}` }),
+        lvxH("strong", { style: { fontSize: "14px", minWidth: "0", flex: "1 1 180px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, text: `🏷️ AI 标签簇：${opts.clusterName}` }),
         mergeBtn,
     ));
     root.appendChild(chipsWrap);
@@ -5299,7 +5299,7 @@ export function lvxWrongQuestionCard(opts: {
         ),
         opts.onDrill ? lvxButton({ label: "✨ AI 变式题特训", variant: "primary", sm: true, onClick: opts.onDrill }) : null,
     );
-    const qEl = lvxH("strong", { style: { fontSize: "13.5px" }, text: opts.question });
+    const qEl = lvxH("strong", { style: { fontSize: "14px" }, text: opts.question });
     const ansRow = lvxH("div", { style: { display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" } },
         lvxChip({ text: `✕ 我的误选：${opts.myAnswer}`, tone: "danger" }),
         lvxChip({ text: `✓ 正确答案：${opts.rightAnswer}`, tone: "success" }),
@@ -5336,7 +5336,7 @@ export function lvxVariableFormCard(opts: {
     const previewBox = lvxH("div", {
         style: {
             padding: "10px 12px", borderRadius: "10px", background: "var(--lvx-surface-sunken)",
-            border: "1px solid var(--lvx-border)", fontSize: "12.5px", lineHeight: "1.6",
+            border: "1px solid var(--lvx-border)", fontSize: "13px", lineHeight: "1.6",
         },
     });
 
@@ -5365,14 +5365,14 @@ export function lvxVariableFormCard(opts: {
                 syncPreview();
             },
         });
-        inputsGrid.appendChild(lvxH("label", { style: { display: "flex", flexDirection: "column", gap: "4px", fontSize: "11.5px", fontWeight: "600" } },
+        inputsGrid.appendChild(lvxH("label", { style: { display: "flex", flexDirection: "column", gap: "4px", fontSize: "12px", fontWeight: "600" } },
             lvxH("span", { text: `${v.label} ({{${v.key}}})` }),
             inp,
         ));
     }
 
     const head = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", width: "100%" } },
-        lvxH("strong", { style: { fontSize: "13.5px", minWidth: "0", flex: "1 1 180px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, text: `🧩 动态变量填充台 · ${opts.templateName}` }),
+        lvxH("strong", { style: { fontSize: "14px", minWidth: "0", flex: "1 1 180px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, text: `🧩 动态变量填充台 · ${opts.templateName}` }),
         lvxButton({ label: "⚡ 插入展开文本", variant: "primary", sm: true, onClick: () => opts.onInsert?.(getExpanded()) }),
     );
     root.appendChild(head);
@@ -5411,7 +5411,7 @@ export function lvxPinboardCard(opts: {
                     lvxBadge({ text: isUsed ? "✓" : String(idx + 1), tone: isUsed ? "success" : "brand" }),
                     it.tag ? lvxTag({ text: it.tag, size: "sm" }) : null,
                 ),
-                lvxH("strong", { style: { fontSize: "12.5px" }, text: it.label }),
+                lvxH("strong", { style: { fontSize: "13px" }, text: it.label }),
                 lvxH("span", { style: { fontSize: "11px", color: "var(--lvx-text-muted)" }, text: it.snippet }),
             );
             grid.appendChild(tile);
@@ -5419,7 +5419,7 @@ export function lvxPinboardCard(opts: {
     };
 
     const head = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" } },
-        lvxH("strong", { style: { fontSize: "13.5px" }, text: `📌 ${opts.title}` }),
+        lvxH("strong", { style: { fontSize: "14px" }, text: `📌 ${opts.title}` }),
         lvxH("div", { style: { display: "inline-flex", gap: "6px", alignItems: "center" } },
             countBadge,
             lvxButton({ label: "重置进度", sm: true, onClick: () => { used.clear(); render(); } }),
@@ -5540,8 +5540,8 @@ export function lvxSettingsShell(opts: {
             for (const it of matchedItems) {
                 const row = lvxH("div", { class: "lvx-set-row" },
                     lvxH("div", { style: { display: "flex", flexDirection: "column", gap: "2px", flex: "1", minWidth: "150px" } },
-                        lvxH("strong", { style: { fontSize: "12.5px" }, text: it.title }),
-                        curLayout !== "dock" ? lvxH("span", { style: { fontSize: "11.5px", color: "var(--lvx-text-muted)" }, text: it.desc }) : null,
+                        lvxH("strong", { style: { fontSize: "13px" }, text: it.title }),
+                        curLayout !== "dock" ? lvxH("span", { style: { fontSize: "12px", color: "var(--lvx-text-muted)" }, text: it.desc }) : null,
                     ),
                 );
                 if (it.type === "switch") {
@@ -5623,7 +5623,7 @@ export function lvxSettingRow(opts: {
     const render = () => {
         root.innerHTML = "";
         const head = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" } },
-            lvxH("strong", { style: { fontSize: "13.5px" }, text: "🎛️ 复合设置控件行（双绑滑块数字框 / 模块特性卡 / 危险区）" }),
+            lvxH("strong", { style: { fontSize: "14px" }, text: "🎛️ 复合设置控件行（双绑滑块数字框 / 模块特性卡 / 危险区）" }),
             lvxSegmented({
                 size: "sm",
                 options: [
@@ -5649,7 +5649,7 @@ export function lvxSettingRow(opts: {
                     lvxH("strong", { style: { fontSize: curSize === "sm" ? "12px" : "13px" }, text: r.title }),
                     r.badge ? lvxChip({ text: r.badge, tone: r.badgeTone || "brand", size: "sm" }) : null,
                 ),
-                r.desc && curSize !== "sm" ? lvxH("span", { style: { fontSize: "11.5px", color: "var(--lvx-text-muted)" }, text: r.desc }) : null,
+                r.desc && curSize !== "sm" ? lvxH("span", { style: { fontSize: "12px", color: "var(--lvx-text-muted)" }, text: r.desc }) : null,
             );
             row.appendChild(left);
 
@@ -5727,7 +5727,7 @@ export function lvxHotkeyRecorder(opts: {
     const render = () => {
         root.innerHTML = "";
         const head = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" } },
-            lvxH("strong", { style: { fontSize: "13.5px" }, text: "⌨️ 交互式快捷键录制与冲突检测" }),
+            lvxH("strong", { style: { fontSize: "14px" }, text: "⌨️ 交互式快捷键录制与冲突检测" }),
             lvxSegmented({
                 size: "sm",
                 options: [
@@ -5747,7 +5747,7 @@ export function lvxHotkeyRecorder(opts: {
                 style: { borderColor: isRec ? "var(--lvx-brand)" : b.conflictWith ? "var(--lvx-danger)" : "var(--lvx-border)" },
             },
                 lvxH("div", { style: { display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" } },
-                    lvxH("strong", { style: { fontSize: "12.5px" }, text: b.label }),
+                    lvxH("strong", { style: { fontSize: "13px" }, text: b.label }),
                     b.conflictWith ? lvxChip({ text: `⚠️ 与「${b.conflictWith}」冲突`, tone: "danger", size: "sm" }) : null,
                 ),
                 lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "6px" } },
@@ -5825,7 +5825,7 @@ export function lvxAiRouterHub(opts: {
                     lvxTag({ text: t.tier, tone: t.status === "ready" ? "brand" : "neutral", size: "sm" }),
                     lvxChip({ text: t.latency, tone: t.status === "ready" ? "success" : "energy", size: "sm" }),
                 ),
-                lvxH("strong", { style: { fontSize: "12.5px", marginTop: "2px" }, text: t.name }),
+                lvxH("strong", { style: { fontSize: "13px", marginTop: "2px" }, text: t.name }),
             );
             wfGrid.appendChild(node);
         }
@@ -6074,7 +6074,7 @@ export function lvxNoticeInbox(opts: {
                 root.appendChild(lvxH("div", { class: "lvx-set-row" },
                     lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "8px" } },
                         lvxChip({ text: "🔕 已静音分类", tone: "energy", size: "sm" }),
-                        lvxH("strong", { style: { fontSize: "12.5px" }, text: m.category }),
+                        lvxH("strong", { style: { fontSize: "13px" }, text: m.category }),
                         lvxTag({ text: m.until, size: "sm" }),
                     ),
                     lvxButton({
@@ -6098,7 +6098,7 @@ export function lvxNoticeInbox(opts: {
                 lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "8px", flexWrap: "wrap" } },
                     n.unread ? lvxH("span", { style: { width: "8px", height: "8px", borderRadius: "50%", background: "var(--lvx-brand)" } }) : null,
                     lvxChip({ text: n.plugin, tone: n.level === "warn" ? "energy" : "brand", size: "sm" }),
-                    lvxH("strong", { style: { fontSize: "12.5px" }, text: n.title }),
+                    lvxH("strong", { style: { fontSize: "13px" }, text: n.title }),
                     n.repeat && n.repeat > 1 ? lvxTag({ text: `同类折叠 ×${n.repeat}`, tone: "energy", size: "sm" }) : null,
                 ),
                 lvxTag({ text: n.time, size: "sm" }),
@@ -6181,7 +6181,7 @@ export function lvxFloatingBallPod(opts: {
     const render = () => {
         root.innerHTML = "";
         const head = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" } },
-            lvxH("strong", { style: { fontSize: "13.5px" }, text: "🔮 跨端贴边悬浮球与四向划动轮盘（罗盘 & 雷切双球同源）" }),
+            lvxH("strong", { style: { fontSize: "14px" }, text: "🔮 跨端贴边悬浮球与四向划动轮盘（罗盘 & 雷切双球同源）" }),
             lvxSegmented({
                 size: "sm",
                 options: [
@@ -6261,7 +6261,7 @@ export function lvxProtyleContextStrip(opts: {
     const render = () => {
         root.innerHTML = "";
         const head = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" } },
-            lvxH("strong", { style: { fontSize: "13.5px" }, text: "📄 Protyle 文档内嵌上下文条 & 移动端拇指阅读栏" }),
+            lvxH("strong", { style: { fontSize: "14px" }, text: "📄 Protyle 文档内嵌上下文条 & 移动端拇指阅读栏" }),
             lvxSegmented({
                 size: "sm",
                 options: [
@@ -6294,7 +6294,7 @@ export function lvxProtyleContextStrip(opts: {
             );
             const line2 = lvxH("div", { style: { display: "flex", alignItems: "center", gap: "6px", width: "100%", minWidth: "0" } },
                 lvxH("span", {
-                    style: { fontSize: "11.5px", color: "var(--lvx-text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: "1", minWidth: "0" },
+                    style: { fontSize: "12px", color: "var(--lvx-text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: "1", minWidth: "0" },
                     text: opts.orgTitle || "🏛️ 清华大学智能产业研究院 · 首席研究员 · 6天前会面",
                 }),
             );
@@ -6332,7 +6332,7 @@ export function lvxProtyleContextStrip(opts: {
                 lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "6px" } },
                     lvxButton({ label: "A-", sm: true, onClick: () => { fontSize = Math.max(13, fontSize - 1); render(); } }),
                     lvxButton({ label: "A+", sm: true, onClick: () => { fontSize = Math.min(22, fontSize + 1); render(); } }),
-                    lvxH("span", { style: { fontSize: "11.5px", fontFamily: "var(--lvx-font-num)" }, text: `${fontSize}px` }),
+                    lvxH("span", { style: { fontSize: "12px", fontFamily: "var(--lvx-font-num)" }, text: `${fontSize}px` }),
                 ),
                 lvxH("div", { style: { display: "inline-flex", gap: "6px" } },
                     lvxButton({ label: "🖍 高亮", variant: "energy", sm: true, onClick: () => opts.onAction?.("highlight") }),
@@ -6362,7 +6362,7 @@ export function lvxOcclusionStudio(opts: {
         root.innerHTML = "";
         const head = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" } },
             lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "8px" } },
-                lvxH("strong", { style: { fontSize: "13.5px" }, text: `🖼️ 图像遮挡制卡工作室 · ${opts.imageTitle}` }),
+                lvxH("strong", { style: { fontSize: "14px" }, text: `🖼️ 图像遮挡制卡工作室 · ${opts.imageTitle}` }),
                 lvxChip({ text: `已揭晓 ${revealedSet.size}/${opts.masks.length} 处`, tone: "brand", size: "sm" }),
             ),
             lvxSegmented({
@@ -6398,7 +6398,7 @@ export function lvxOcclusionStudio(opts: {
                     border: isRev ? "2px dashed var(--lvx-success)" : "2px solid var(--lvx-energy-strong)",
                     background: isRev ? "var(--lvx-success-tint)" : "linear-gradient(135deg,#F59E0B 0%,#D97706 100%)",
                     color: isRev ? "var(--lvx-success)" : "#1C1B26",
-                    fontWeight: "700", fontSize: "11.5px", cursor: "pointer",
+                    fontWeight: "700", fontSize: "12px", cursor: "pointer",
                     boxShadow: "0 2px 8px rgba(0,0,0,0.12)",
                 },
                 text: isRev ? `✓ ${m.label}` : `🔒 #${idx + 1} 点击揭晓`,
@@ -6434,7 +6434,7 @@ export function lvxShareQuoteStudio(opts: {
     const render = () => {
         root.innerHTML = "";
         const head = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" } },
-            lvxH("strong", { style: { fontSize: "13.5px" }, text: "🎨 多画幅比例金句与片段分享卡工作室（拾遗 & 常用同源）" }),
+            lvxH("strong", { style: { fontSize: "14px" }, text: "🎨 多画幅比例金句与片段分享卡工作室（拾遗 & 常用同源）" }),
             lvxH("div", { style: { display: "inline-flex", gap: "6px", flexWrap: "wrap" } },
                 lvxSegmented({
                     size: "sm",
@@ -6478,7 +6478,7 @@ export function lvxShareQuoteStudio(opts: {
             },
         },
             lvxH("div", { style: { fontSize: "14px", fontWeight: "650", lineHeight: "1.6" }, text: `“${opts.quote}”` }),
-            lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "6px", fontSize: "11.5px", opacity: "0.86" } },
+            lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "6px", fontSize: "12px", opacity: "0.86" } },
                 lvxH("span", { style: { minWidth: "0", flex: "1 1 140px" }, text: `— ${opts.author} · 《${opts.sourceDoc}》` }),
                 lvxH("span", { style: { fontFamily: "var(--lvx-font-num)", fontWeight: "700", whiteSpace: "nowrap", flexShrink: "0" }, text: `🐴 小驴 DL2 · ${curRatio}` }),
             ),
@@ -6607,7 +6607,7 @@ export function lvxCallout(opts: {
         root.appendChild(head);
 
         if (expanded) {
-            root.appendChild(lvxH("div", { style: { fontSize: "12.5px", color: "var(--lvx-text-muted)", lineHeight: "1.6" }, text: opts.body }));
+            root.appendChild(lvxH("div", { style: { fontSize: "13px", color: "var(--lvx-text-muted)", lineHeight: "1.6" }, text: opts.body }));
             if (opts.actions?.length) {
                 const actRow = lvxH("div", { style: { display: "flex", gap: "6px", flexWrap: "wrap" } });
                 for (const a of opts.actions) {
@@ -6732,11 +6732,11 @@ export function lvxTransfer(opts: {
                 },
             });
             box.appendChild(lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" } },
-                lvxH("strong", { style: { fontSize: "12.5px" }, text: title }),
+                lvxH("strong", { style: { fontSize: "13px" }, text: title }),
                 lvxChip({ text: `${list.length} 项`, tone: toRight ? "neutral" : "brand", size: "sm" }),
             ));
             if (!list.length) {
-                box.appendChild(lvxH("div", { style: { margin: "auto 0", textAlign: "center", color: "var(--lvx-text-muted)", fontSize: "11.5px", padding: "18px 0" }, text: "暂无数据" }));
+                box.appendChild(lvxH("div", { style: { margin: "auto 0", textAlign: "center", color: "var(--lvx-text-muted)", fontSize: "12px", padding: "18px 0" }, text: "暂无数据" }));
             }
             for (const it of list) {
                 box.appendChild(lvxH("button", {
@@ -6778,7 +6778,7 @@ export function lvxWatermarkCard(opts: {
     const render = () => {
         root.innerHTML = "";
         const head = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" } },
-            lvxH("strong", { style: { fontSize: "13.5px" }, text: `🛡️ ${opts.title}` }),
+            lvxH("strong", { style: { fontSize: "14px" }, text: `🛡️ ${opts.title}` }),
             lvxSwitch({
                 checked: isDense,
                 sm: true,
@@ -6834,7 +6834,7 @@ export function lvxResizableSplit(opts: {
         root.innerHTML = "";
         const head = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" } },
             lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "8px" } },
-                lvxH("strong", { style: { fontSize: "13.5px" }, text: "📐 可调比例分栏面板 (ResizableSplit)" }),
+                lvxH("strong", { style: { fontSize: "14px" }, text: "📐 可调比例分栏面板 (ResizableSplit)" }),
                 lvxChip({ text: `当前比例 ${ratio}% : ${100 - ratio}%`, tone: "brand", size: "sm" }),
             ),
             lvxSegmented({
@@ -6863,7 +6863,7 @@ export function lvxResizableSplit(opts: {
         });
 
         const leftPane = lvxH("div", { class: "lvx-rsplit__pane", style: { padding: "12px", background: "var(--lvx-surface)" } },
-            lvxH("strong", { style: { display: "block", fontSize: "12.5px", color: "var(--lvx-brand)", marginBottom: "4px" }, text: opts.leftTitle }),
+            lvxH("strong", { style: { display: "block", fontSize: "13px", color: "var(--lvx-brand)", marginBottom: "4px" }, text: opts.leftTitle }),
             lvxH("span", { style: { fontSize: "12px", color: "var(--lvx-text-muted)" }, text: opts.leftBody }),
         );
         const handle = lvxH("button", {
@@ -6883,7 +6883,7 @@ export function lvxResizableSplit(opts: {
             },
         });
         const rightPane = lvxH("div", { class: "lvx-rsplit__pane", style: { padding: "12px", background: "var(--lvx-surface)" } },
-            lvxH("strong", { style: { display: "block", fontSize: "12.5px", color: "var(--lvx-energy-strong)", marginBottom: "4px" }, text: opts.rightTitle }),
+            lvxH("strong", { style: { display: "block", fontSize: "13px", color: "var(--lvx-energy-strong)", marginBottom: "4px" }, text: opts.rightTitle }),
             lvxH("span", { style: { fontSize: "12px", color: "var(--lvx-text-muted)" }, text: opts.rightBody }),
         );
 
@@ -6958,7 +6958,7 @@ export function lvxSelectionFloatBar(opts: {
             const btn = lvxH("button", {
                 type: "button",
                 class: "lvx-pill-btn",
-                style: { padding: "4px 8px", fontSize: "11.5px", gap: "4px" },
+                style: { padding: "4px 8px", fontSize: "12px", gap: "4px" },
                 title: `${a.label}${a.kbd ? ` (${a.kbd})` : ""}`,
                 onclick: () => opts.onAction?.(a.id),
             },
@@ -7039,12 +7039,12 @@ export function lvxMicroReflectionModal(opts: {
                     lvxH("span", { style: { fontSize: "12px", color: "var(--lvx-text-muted)" }, text: "一句话反思记录（自动与今日打卡事件关联）：" }),
                     lvxH("textarea", {
                         class: "lvx-input",
-                        style: { minHeight: "68px", resize: "vertical", fontSize: "12.5px", padding: "8px 10px" },
+                        style: { minHeight: "68px", resize: "vertical", fontSize: "13px", padding: "8px 10px" },
                         placeholder: "今天完成了这一步，有哪些意外收获或可以再微调的小阻力？",
                     }),
                 ),
                 lvxH("div", { style: { display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" } },
-                    lvxH("span", { style: { fontSize: "11.5px", color: "var(--lvx-text-muted)" }, text: "标签：" }),
+                    lvxH("span", { style: { fontSize: "12px", color: "var(--lvx-text-muted)" }, text: "标签：" }),
                     ...tags.map(t => lvxTag({
                         text: t,
                         tone: "brand",
@@ -7087,7 +7087,7 @@ export function lvxTaskDecompositionCard(opts: {
     const head = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" } },
         lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "8px" } },
             lvxChip({ text: "🧩 任务微分解", tone: "brand", size: "sm" }),
-            lvxH("strong", { style: { fontSize: "13.5px" }, text: opts.taskName }),
+            lvxH("strong", { style: { fontSize: "14px" }, text: opts.taskName }),
         ),
         lvxH("div", { style: { display: "inline-flex", gap: "6px", flexWrap: "wrap", justifyContent: "flex-end", flex: "1 1 auto" } },
             lvxTag({ text: `共 ${opts.steps.length} 步 · 约 ${totalMin} 分钟`, size: "sm" }),
@@ -7105,7 +7105,7 @@ export function lvxTaskDecompositionCard(opts: {
             lvxH("label", { style: { display: "inline-flex", alignItems: "center", gap: "8px", cursor: "pointer", minWidth: "0" } },
                 lvxCheckbox({ checked: Boolean(st.done), onChange: d => opts.onToggleStep?.(st.id, d) }),
                 lvxH("span", { style: { fontSize: "11px", color: "var(--lvx-brand)", fontWeight: "700" }, text: `第${idx + 1}步` }),
-                lvxH("strong", { style: { fontSize: "12.5px", textDecoration: st.done ? "line-through" : "none", opacity: st.done ? "0.6" : "1" }, text: st.title }),
+                lvxH("strong", { style: { fontSize: "13px", textDecoration: st.done ? "line-through" : "none", opacity: st.done ? "0.6" : "1" }, text: st.title }),
             ),
             lvxTag({ text: `⏱ ${st.minutes}m`, tone: "energy", size: "sm" }),
         );
@@ -7134,7 +7134,7 @@ export function lvxSessionReportCard(opts: {
             lvxH("span", { style: { fontSize: "20px" }, text: "🏆" }),
             lvxH("div", { style: { display: "flex", flexDirection: "column" } },
                 lvxH("strong", { style: { fontSize: "14px" }, text: opts.title }),
-                opts.subtitle ? lvxH("span", { style: { fontSize: "11.5px", color: "var(--lvx-text-muted)" }, text: opts.subtitle }) : null,
+                opts.subtitle ? lvxH("span", { style: { fontSize: "12px", color: "var(--lvx-text-muted)" }, text: opts.subtitle }) : null,
             ),
         ),
         lvxChip({ text: opts.deltaText || "🔥 达成今日最高心流指数", tone: "energy", size: "sm" }),
@@ -7158,7 +7158,7 @@ export function lvxSessionReportCard(opts: {
     root.appendChild(stats);
 
     const foot = lvxH("div", { style: { display: "flex", flexDirection: "column", gap: "8px", width: "100%", paddingTop: "4px" } },
-        lvxH("span", { style: { fontSize: "11.5px", color: "var(--lvx-text-muted)" }, text: "已自动沉淀至全生态活动流记录" }),
+        lvxH("span", { style: { fontSize: "12px", color: "var(--lvx-text-muted)" }, text: "已自动沉淀至全生态活动流记录" }),
         lvxH("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(85px, 1fr))", gap: "6px", width: "100%" } },
             opts.onRetry ? lvxButton({ label: "🔄 再来一组", sm: true, block: true, onClick: opts.onRetry }) : null,
             opts.onAppendDiary ? lvxButton({ label: "📝 记日记", sm: true, block: true, onClick: opts.onAppendDiary }) : null,
@@ -7247,7 +7247,7 @@ export function lvxGhostreaderPanel(opts: {
             ...actions.map(a => lvxH("button", {
                 type: "button",
                 class: `lvx-pill-btn${a.id === curAction ? " is-active" : ""}`,
-                style: { padding: "4px 8px", fontSize: "11.5px" },
+                style: { padding: "4px 8px", fontSize: "12px" },
                 onclick: () => { curAction = a.id as any; opts.onAction?.(a.id); },
             }, lvxH("span", { text: a.icon }), lvxH("span", { text: a.label }))),
         ),
@@ -7266,7 +7266,7 @@ export function lvxGhostreaderPanel(opts: {
     },
         lvxH("div", { style: { fontSize: "13px", lineHeight: "1.6" }, text: opts.answer || "✨ 用人话解释：把复杂的系统拓扑比作城市的地下排水网络，节点负责中转汇流，即使个别管道检修断开，全城生活用水依然零中断无感切换。" }),
         opts.evidence?.length ? lvxH("div", {
-            style: { fontSize: "11.5px", color: "var(--lvx-brand)", background: "var(--lvx-brand-tint)", padding: "4px 8px", borderRadius: "6px" },
+            style: { fontSize: "12px", color: "var(--lvx-brand)", background: "var(--lvx-brand-tint)", padding: "4px 8px", borderRadius: "6px" },
             text: `🔍 证据依据：${opts.evidence.join("；")}`,
         }) : null,
         lvxH("div", { style: { display: "flex", justifyContent: "flex-end", gap: "6px", paddingTop: "4px", flexWrap: "wrap", width: "100%" } },
@@ -7285,7 +7285,7 @@ export function lvxGhostreaderPanel(opts: {
             outlineBox.appendChild(lvxH("strong", { style: { fontSize: "12px", marginTop: "2px" }, text: sec.heading }));
             for (const it of sec.items) {
                 outlineBox.appendChild(lvxH("div", {
-                    style: { display: "flex", alignItems: "center", gap: "6px", paddingLeft: "12px", fontSize: "11.5px" },
+                    style: { display: "flex", alignItems: "center", gap: "6px", paddingLeft: "12px", fontSize: "12px" },
                 },
                     lvxH("span", { style: { width: "7px", height: "7px", borderRadius: "50%", background: colorHexMap[it.color] || "#F59E0B", flexShrink: "0" } }),
                     lvxH("span", { style: { minWidth: "0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, text: it.text }),
@@ -7322,16 +7322,16 @@ export function lvxVariantDrillStudio(opts: {
             lvxChip({ text: stagesMeta.label, tone: stagesMeta.tone, size: "sm" }),
             lvxTag({ text: `连对数 ${opts.streakCorrect ?? 1}/2`, tone: "brand", size: "sm" }),
         ),
-        lvxH("span", { style: { fontSize: "11.5px", color: "var(--lvx-text-muted)" }, text: stagesMeta.desc }),
+        lvxH("span", { style: { fontSize: "12px", color: "var(--lvx-text-muted)" }, text: stagesMeta.desc }),
     );
     root.appendChild(top);
 
     const seedBox = lvxH("div", {
-        style: { padding: "8px 10px", borderRadius: "8px", background: "var(--lvx-surface-sunken)", border: "1px solid var(--lvx-border)", fontSize: "12.5px" },
+        style: { padding: "8px 10px", borderRadius: "8px", background: "var(--lvx-surface-sunken)", border: "1px solid var(--lvx-border)", fontSize: "13px" },
     },
         lvxH("div", { style: { fontSize: "11px", fontWeight: "700", color: "var(--lvx-text-muted)", marginBottom: "4px" }, text: "🌱 错题原题种子" }),
         lvxH("strong", { text: opts.seedStem }),
-        lvxH("div", { style: { fontSize: "11.5px", color: "var(--lvx-success)", marginTop: "4px" }, text: `标准答案：${opts.seedAnswer}` }),
+        lvxH("div", { style: { fontSize: "12px", color: "var(--lvx-success)", marginTop: "4px" }, text: `标准答案：${opts.seedAnswer}` }),
     );
     root.appendChild(seedBox);
 
@@ -7342,7 +7342,7 @@ export function lvxVariantDrillStudio(opts: {
             lvxH("strong", { style: { fontSize: "13px" }, text: "⚡ AI 生成变式题（概念翻转逆向题）" }),
             lvxChip({ text: "难度自适应系数 1.25", tone: "brand", size: "sm" }),
         ),
-        lvxH("div", { style: { fontSize: "12.5px", lineHeight: "1.5" }, text: "【变式】设方阵 A 的每一列都是非零向量，若 A 的行列式 det(A) = 0，则下列结论必然正确的是？" }),
+        lvxH("div", { style: { fontSize: "13px", lineHeight: "1.5" }, text: "【变式】设方阵 A 的每一列都是非零向量，若 A 的行列式 det(A) = 0，则下列结论必然正确的是？" }),
         lvxH("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px" } },
             ...["A. A 的列向量组线性相关", "B. A 的行向量组线性无关", "C. 矩阵 A 可逆", "D. 矩阵秩 rank(A) = n"].map(opt => lvxH("button", {
                 type: "button",
@@ -7392,7 +7392,7 @@ export function lvxDualCoreSidebar(opts: {
             type: "button",
             class: "lvx-pill-btn",
             style: {
-                justifyContent: "space-between", padding: "5px 8px", fontSize: "11.5px",
+                justifyContent: "space-between", padding: "5px 8px", fontSize: "12px",
                 background: isAct ? "var(--lvx-brand)" : "transparent",
                 color: isAct ? "#fff" : "var(--lvx-text)",
                 borderColor: isAct ? "var(--lvx-brand)" : "transparent",
@@ -7413,10 +7413,10 @@ export function lvxDualCoreSidebar(opts: {
             style: { display: "flex", flexDirection: "column", gap: "4px", padding: "8px 10px", background: "var(--lvx-surface)" },
         },
             lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" } },
-                lvxH("strong", { style: { fontSize: "12.5px" }, text: p.title }),
+                lvxH("strong", { style: { fontSize: "13px" }, text: p.title }),
                 lvxButton({ label: "⚡ 上屏", variant: "primary", sm: true, onClick: () => opts.onInsert?.(p.id) }),
             ),
-            lvxH("span", { style: { fontSize: "11.5px", color: "var(--lvx-text-muted)" }, text: p.snippet }),
+            lvxH("span", { style: { fontSize: "12px", color: "var(--lvx-text-muted)" }, text: p.snippet }),
             p.vars?.length ? lvxH("div", { style: { display: "inline-flex", gap: "4px", flexWrap: "wrap", marginTop: "2px" } },
                 ...p.vars.map(v => lvxTag({ text: `{{${v}}}`, tone: "energy", size: "sm" })),
             ) : null,
@@ -7442,7 +7442,7 @@ export function lvxInteractiveQuizCard(opts: {
     const root = lvxH("div", { class: "lvx-quizcard", role: "region", ariaLabel: "闪卡交互答题卡" });
 
     const head = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "6px" } },
-        lvxH("span", { style: { fontSize: "11.5px", color: "var(--lvx-text-muted)", flex: "1 1 160px", minWidth: "0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, text: `📚 ${opts.breadcrumb || "分布式系统 · 共识算法"}` }),
+        lvxH("span", { style: { fontSize: "12px", color: "var(--lvx-text-muted)", flex: "1 1 160px", minWidth: "0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, text: `📚 ${opts.breadcrumb || "分布式系统 · 共识算法"}` }),
         opts.progress ? lvxH("div", { style: { display: "inline-flex", gap: "4px", flexShrink: "0" } },
             lvxChip({ text: `新 ${opts.progress.newCount}`, tone: "brand", size: "sm" }),
             lvxChip({ text: `学 ${opts.progress.learnCount}`, tone: "energy", size: "sm" }),
@@ -7452,7 +7452,7 @@ export function lvxInteractiveQuizCard(opts: {
     root.appendChild(head);
 
     const questionBox = lvxH("div", {
-        style: { padding: "12px", borderRadius: "10px", background: "var(--lvx-surface-sunken)", border: "1px solid var(--lvx-border)", fontSize: "13.5px", fontWeight: "650", lineHeight: "1.5" },
+        style: { padding: "12px", borderRadius: "10px", background: "var(--lvx-surface-sunken)", border: "1px solid var(--lvx-border)", fontSize: "14px", fontWeight: "650", lineHeight: "1.5" },
         text: opts.stem,
     });
     root.appendChild(questionBox);
@@ -7464,7 +7464,7 @@ export function lvxInteractiveQuizCard(opts: {
             type: "button",
             class: "lvx-list-item lvx-list-item--interactive",
             style: {
-                padding: "8px 12px", fontSize: "12.5px", justifyContent: "space-between",
+                padding: "8px 12px", fontSize: "13px", justifyContent: "space-between",
                 borderColor: isSel ? "var(--lvx-brand)" : "var(--lvx-border)",
                 background: isSel ? "var(--lvx-brand-tint)" : "var(--lvx-surface)",
             },
@@ -7488,7 +7488,7 @@ export function lvxInteractiveQuizCard(opts: {
 
     if (opts.memoCallout) {
         const memo = lvxH("div", {
-            style: { display: "flex", alignItems: "flex-start", gap: "8px", padding: "8px 10px", borderRadius: "8px", background: "var(--lvx-energy-tint)", border: "1px solid rgba(245,158,11,0.25)", fontSize: "11.5px", color: "var(--lvx-energy-strong)" },
+            style: { display: "flex", alignItems: "flex-start", gap: "8px", padding: "8px 10px", borderRadius: "8px", background: "var(--lvx-energy-tint)", border: "1px solid rgba(245,158,11,0.25)", fontSize: "12px", color: "var(--lvx-energy-strong)" },
         },
             lvxH("span", { text: "💡" }),
             lvxH("div", { text: opts.memoCallout }),
@@ -7616,7 +7616,7 @@ export function lvxReviewCramStudio(opts: {
     root.appendChild(head);
 
     const questionBox = lvxH("div", {
-        style: { padding: "14px", borderRadius: "10px", background: "var(--lvx-surface-sunken)", border: "1px solid var(--lvx-border)", fontSize: "13.5px", lineHeight: "1.55" },
+        style: { padding: "14px", borderRadius: "10px", background: "var(--lvx-surface-sunken)", border: "1px solid var(--lvx-border)", fontSize: "14px", lineHeight: "1.55" },
         text: "【急救突击题】HTTP 2.0 针对 HTTP 1.1 的队头阻塞（Head-of-Line Blocking）问题，核心采用了哪个多路复用抽象机制？",
     });
     root.appendChild(questionBox);
@@ -7659,7 +7659,7 @@ export function lvxPaperAssembleStudio(opts: {
             class: "lvx-statcard",
             style: { padding: "8px 10px" },
         },
-            lvxH("div", { style: { display: "flex", justifyContent: "space-between", fontSize: "11.5px", color: "var(--lvx-text-muted)" } },
+            lvxH("div", { style: { display: "flex", justifyContent: "space-between", fontSize: "12px", color: "var(--lvx-text-muted)" } },
                 lvxH("span", { text: p.type }),
                 lvxH("span", { text: `${p.pct}%` }),
             ),

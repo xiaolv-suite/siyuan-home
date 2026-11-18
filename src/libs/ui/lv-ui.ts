@@ -1282,7 +1282,7 @@ font-size:12px;color:var(--lvx-ink-muted);
 [data-lv-ui] .lvx-compass-mini__entry{position:relative;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;border-radius:7px;background:var(--lvx-brand-tint);color:var(--lvx-brand);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--lvx-brand) 30%,transparent);cursor:pointer;}
 [data-lv-ui] .lvx-compass-mini__ball{position:relative;display:inline-flex;align-items:center;justify-content:center;width:52px;height:52px;padding:0;border:0;border-radius:50%;background:linear-gradient(145deg,color-mix(in srgb,var(--lvx-brand) 78%,#fff),var(--lvx-brand));color:#fff;box-shadow:0 10px 24px -6px color-mix(in srgb,var(--lvx-brand) 60%,transparent),inset 0 1px 0 rgba(255,255,255,.35);cursor:pointer;}
 [data-lv-ui] .lvx-compass-mini__cap{color:var(--lvx-text-muted);font-size:11px;}
-[data-lv-ui] .lvx-actstream,[data-lv-ui] .lvx-toast,[data-lv-ui] .lvx-bact,[data-lv-ui] .lvx-seqcard,[data-lv-ui] .lvx-decktree,[data-lv-ui] .lvx-pomo,[data-lv-ui] .lvx-reciprocity,[data-lv-ui] .lvx-qinteract,[data-lv-ui] .lvx-triage,[data-lv-ui] .lvx-tagmerge,[data-lv-ui] .lvx-radar,[data-lv-ui] .lvx-wrongcard,[data-lv-ui] .lvx-varform,[data-lv-ui] .lvx-pinboard,[data-lv-ui] .lvx-set-shell,[data-lv-ui] .lvx-set-group,[data-lv-ui] .lvx-hotkey,[data-lv-ui] .lvx-aihub,[data-lv-ui] .lvx-backup,[data-lv-ui] .lvx-qcapture,[data-lv-ui] .lvx-inbox,[data-lv-ui] .lvx-reconcile,[data-lv-ui] .lvx-fball,[data-lv-ui] .lvx-docstrip,[data-lv-ui] .lvx-occlusion,[data-lv-ui] .lvx-sharecard,[data-lv-ui] .lvx-popconfirm,[data-lv-ui] .lvx-callout,[data-lv-ui] .lvx-togglegroup,[data-lv-ui] .lvx-transfer,[data-lv-ui] .lvx-watermark,[data-lv-ui] .lvx-rsplit,[data-lv-ui] .lvx-decomp,[data-lv-ui] .lvx-ghostreader,[data-lv-ui] .lvx-drill,[data-lv-ui] .lvx-dualcore,[data-lv-ui] .lvx-quizcard,[data-lv-ui] .lvx-funnel,[data-lv-ui] .lvx-slicing,[data-lv-ui] .lvx-cram,[data-lv-ui] .lvx-assemble{display:flex;flex-direction:column;gap:10px;padding:14px 16px;border-radius:var(--lvx-r-lg);background:var(--lvx-surface);border:1px solid var(--lvx-border);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-1);width:100%;}
+[data-lv-ui] .lvx-actstream,[data-lv-ui] .lvx-toast,[data-lv-ui] .lvx-bact,[data-lv-ui] .lvx-seqcard,[data-lv-ui] .lvx-decktree,[data-lv-ui] .lvx-pomo,[data-lv-ui] .lvx-reciprocity,[data-lv-ui] .lvx-qinteract,[data-lv-ui] .lvx-triage,[data-lv-ui] .lvx-tagmerge,[data-lv-ui] .lvx-radar,[data-lv-ui] .lvx-wrongcard,[data-lv-ui] .lvx-varform,[data-lv-ui] .lvx-pinboard,[data-lv-ui] .lvx-set-shell,[data-lv-ui] .lvx-set-group,[data-lv-ui] .lvx-hotkey,[data-lv-ui] .lvx-aihub,[data-lv-ui] .lvx-backup,[data-lv-ui] .lvx-qcapture,[data-lv-ui] .lvx-inbox,[data-lv-ui] .lvx-reconcile,[data-lv-ui] .lvx-fball,[data-lv-ui] .lvx-docstrip,[data-lv-ui] .lvx-occlusion,[data-lv-ui] .lvx-sharecard,[data-lv-ui] .lvx-popconfirm,[data-lv-ui] .lvx-callout,[data-lv-ui] .lvx-togglegroup,[data-lv-ui] .lvx-transfer,[data-lv-ui] .lvx-watermark,[data-lv-ui] .lvx-rsplit,[data-lv-ui] .lvx-decomp,[data-lv-ui] .lvx-ghostreader,[data-lv-ui] .lvx-drill,[data-lv-ui] .lvx-dualcore,[data-lv-ui] .lvx-quizcard,[data-lv-ui] .lvx-funnel,[data-lv-ui] .lvx-slicing,[data-lv-ui] .lvx-cram,[data-lv-ui] .lvx-assemble,[data-lv-ui] .lvx-beam,[data-lv-ui] .lvx-tracker,[data-lv-ui] .lvx-pinbox,[data-lv-ui] .lvx-spotlight{display:flex;flex-direction:column;gap:10px;padding:14px 16px;border-radius:var(--lvx-r-lg);background:var(--lvx-surface);border:1px solid var(--lvx-border);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-1);width:100%;}
 [data-lv-ui] .lvx-input-affix{display:inline-flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:0 10px;border-radius:var(--lvx-r-md);border:1px solid var(--lvx-border);background:var(--lvx-surface);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-1);transition:all var(--lvx-dur-1) var(--lvx-ease);}
 [data-lv-ui] .lvx-input-affix:focus-within{border-color:var(--lvx-brand);box-shadow:var(--lvx-focus-ring);}
 [data-lv-ui] .lvx-input-affix .lvx-input{flex:1;min-width:0;outline:0;border:none!important;box-shadow:none!important;background:transparent!important;padding:0!important;min-height:32px!important;}
@@ -7671,5 +7671,224 @@ export function lvxPaperAssembleStudio(opts: {
         propGrid.appendChild(card);
     }
     root.appendChild(propGrid);
+    return root;
+}
+
+/** 123. 边缘流动光束高亮主角卡 BorderBeamCard（对标 Magic UI / Aceternity Moving Border） */
+export function lvxBorderBeamCard(opts: {
+    title: string;
+    badgeText?: string;
+    body: string;
+    tone?: LvxTone;
+    footerAction?: { label: string; onClick?: () => void };
+}): HTMLDivElement {
+    const toneColor = opts.tone === "energy" ? "var(--lvx-energy)" : opts.tone === "success" ? "var(--lvx-success)" : "var(--lvx-brand)";
+    const root = lvxH("div", {
+        class: "lvx-beam",
+        role: "region",
+        ariaLabel: opts.title,
+        style: {
+            position: "relative",
+            border: `1.5px solid color-mix(in srgb, ${toneColor} 45%, var(--lvx-border))`,
+            background: `linear-gradient(135deg, color-mix(in srgb, ${toneColor} 8%, var(--lvx-surface)) 0%, color-mix(in srgb, ${toneColor} 2%, var(--lvx-surface)) 100%)`,
+            boxShadow: `var(--lvx-inner-sheen), 0 4px 20px -2px color-mix(in srgb, ${toneColor} 20%, transparent)`,
+        },
+    });
+    const top = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", flexWrap: "wrap", gap: "8px" } },
+        lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "8px" } },
+            lvxChip({ text: "✨ BorderBeam 核心高亮", tone: opts.tone || "brand", size: "sm" }),
+            opts.badgeText ? lvxTag({ text: opts.badgeText, size: "sm" }) : null,
+        ),
+        opts.footerAction ? lvxButton({ label: opts.footerAction.label, sm: true, variant: "primary", onClick: opts.footerAction.onClick }) : null,
+    );
+    const titleEl = lvxH("strong", { style: { fontSize: "14px", lineHeight: "1.4", wordBreak: "break-word" }, text: opts.title });
+    const bodyEl = lvxH("div", { style: { fontSize: "12px", color: "var(--lvx-text-muted)", lineHeight: "1.6" }, text: opts.body });
+    root.appendChild(top);
+    root.appendChild(titleEl);
+    root.appendChild(bodyEl);
+    return root;
+}
+
+/** 124. 30天连续状态与履约追踪轨 TrackerBar（对标 Tremor Tracker / GitHub Status） */
+export function lvxTrackerBar(opts: {
+    title?: string;
+    days?: Array<{ date: string; status: "success" | "partial" | "missed"; tooltip?: string }>;
+    uptime?: string;
+    onDayClick?: (day: any) => void;
+}): HTMLDivElement {
+    const days = opts.days || Array.from({ length: 30 }, (_, i) => ({
+        date: `11-${String(i + 1).padStart(2, "0")}`,
+        status: i % 7 === 0 ? "missed" : i % 5 === 0 ? "partial" : "success" as const,
+        tooltip: `11月${i + 1}日 · ${i % 7 === 0 ? "未打卡" : i % 5 === 0 ? "部分完成 2/3" : "全部达成 100%"}`,
+    }));
+    const root = lvxH("div", { class: "lvx-tracker", role: "region", ariaLabel: opts.title || "状态追踪轨" });
+    const tipBox = lvxH("div", { style: { fontSize: "11px", color: "var(--lvx-text-muted)", minHeight: "16px" }, text: "鼠标悬停查看每日履约详情" });
+
+    const head = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", flexWrap: "wrap", gap: "8px" } },
+        lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "8px" } },
+            lvxH("strong", { style: { fontSize: "14px" }, text: opts.title || "📊 近 30 天连续履约追踪轨" }),
+            lvxChip({ text: opts.uptime || "履约率 93.3%", tone: "success", size: "sm" }),
+        ),
+        tipBox,
+    );
+    root.appendChild(head);
+
+    const rail = lvxH("div", { style: { display: "flex", alignItems: "center", gap: "3px", width: "100%", padding: "6px 0", overflowX: "auto", scrollbarWidth: "none" } });
+    for (const d of days) {
+        const c = d.status === "success" ? "#10b981" : d.status === "partial" ? "#6a6ee0" : "var(--lvx-border-strong)";
+        const cell = lvxH("div", {
+            style: {
+                flex: "1", minWidth: "7px", height: "24px", borderRadius: "3px", background: c,
+                cursor: "pointer", transition: "transform 0.15s ease, filter 0.15s ease",
+            },
+            title: d.tooltip,
+            onmouseenter: () => {
+                cell.style.transform = "scaleY(1.25)";
+                cell.style.filter = "brightness(1.15)";
+                tipBox.textContent = d.tooltip || d.date;
+            },
+            onmouseleave: () => {
+                cell.style.transform = "none";
+                cell.style.filter = "none";
+            },
+            onclick: () => opts.onDayClick?.(d),
+        });
+        rail.appendChild(cell);
+    }
+    root.appendChild(rail);
+
+    const foot = lvxH("div", { style: { display: "flex", justifyContent: "space-between", fontSize: "11px", color: "var(--lvx-text-muted)", width: "100%" } },
+        lvxH("span", { text: "30 天前" }),
+        lvxH("div", { style: { display: "inline-flex", gap: "8px", alignItems: "center" } },
+            lvxH("span", { style: { display: "inline-flex", alignItems: "center", gap: "3px" } }, lvxH("span", { style: { width: "6px", height: "6px", borderRadius: "2px", background: "#10b981" } }), "达成"),
+            lvxH("span", { style: { display: "inline-flex", alignItems: "center", gap: "3px" } }, lvxH("span", { style: { width: "6px", height: "6px", borderRadius: "2px", background: "#6a6ee0" } }), "部分"),
+            lvxH("span", { style: { display: "inline-flex", alignItems: "center", gap: "3px" } }, lvxH("span", { style: { width: "6px", height: "6px", borderRadius: "2px", background: "var(--lvx-border-strong)" } }), "缺卡"),
+        ),
+        lvxH("span", { text: "今天" }),
+    );
+    root.appendChild(foot);
+    return root;
+}
+
+/** 125. 六位独立分段数字/密钥矩阵输入器 PinCodeInput（对标 Origin UI / Radix InputOTP） */
+export function lvxPinCodeInput(opts: {
+    length?: number;
+    label?: string;
+    mask?: boolean;
+    onComplete?: (code: string) => void;
+    onChange?: (code: string) => void;
+}): HTMLDivElement {
+    const len = opts.length || 6;
+    const root = lvxH("div", { class: "lvx-pinbox", role: "region", ariaLabel: opts.label || "矩阵验证码" });
+    if (opts.label) {
+        root.appendChild(lvxH("div", { style: { fontSize: "12px", fontWeight: "600", color: "var(--lvx-text-muted)", textAlign: "center" }, text: opts.label }));
+    }
+    const grid = lvxH("div", { style: { display: "flex", gap: "8px", justifyContent: "center", alignItems: "center", padding: "6px 0", flexWrap: "wrap" } });
+    const inputs: HTMLInputElement[] = [];
+
+    for (let i = 0; i < len; i++) {
+        const inp = lvxH("input", {
+            type: opts.mask ? "password" : "text",
+            maxLength: 1,
+            style: {
+                width: "36px", height: "42px", borderRadius: "8px", border: "1.5px solid var(--lvx-border-strong)",
+                background: "var(--lvx-surface)", textAlign: "center", fontSize: "18px", fontWeight: "700",
+                fontVariantNumeric: "tabular-nums", outline: "none", transition: "all 0.15s ease", color: "var(--lvx-text)",
+            },
+        }) as HTMLInputElement;
+
+        inp.addEventListener("focus", () => {
+            inp.style.borderColor = "var(--lvx-brand)";
+            inp.style.boxShadow = "var(--lvx-focus-ring)";
+            inp.select();
+        });
+        inp.addEventListener("blur", () => {
+            inp.style.borderColor = "var(--lvx-border-strong)";
+            inp.style.boxShadow = "none";
+        });
+        inp.addEventListener("input", () => {
+            const val = inp.value;
+            if (val && i < len - 1) {
+                inputs[i + 1]?.focus();
+            }
+            const fullCode = inputs.map(it => it.value).join("");
+            opts.onChange?.(fullCode);
+            if (fullCode.length === len) {
+                opts.onComplete?.(fullCode);
+            }
+        });
+        inp.addEventListener("keydown", (e: KeyboardEvent) => {
+            if (e.key === "Backspace" && !inp.value && i > 0) {
+                inputs[i - 1]?.focus();
+            }
+        });
+
+        inputs.push(inp);
+        grid.appendChild(inp);
+    }
+    root.appendChild(grid);
+    return root;
+}
+
+/** 126. 聚光灯跟随光微漫射卡片 SpotlightBentoCard（对标 Aceternity UI Spotlight Card） */
+export function lvxSpotlightBentoCard(opts: {
+    title: string;
+    desc: string;
+    badge?: string;
+    icon?: string;
+    actionText?: string;
+    spotlightColor?: string;
+    onClick?: () => void;
+}): HTMLDivElement {
+    const spotColor = opts.spotlightColor || "var(--lvx-brand)";
+    const root = lvxH("div", {
+        class: "lvx-spotlight",
+        role: "region",
+        ariaLabel: opts.title,
+        style: {
+            position: "relative",
+            cursor: "pointer",
+            transition: "border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease",
+            overflow: "hidden",
+        },
+    });
+
+    const applyBg = (x: number, y: number, alpha: number) => {
+        root.style.background = `radial-gradient(160px circle at ${x}% ${y}%, color-mix(in srgb, ${spotColor} ${alpha}%, transparent), transparent 75%) var(--lvx-surface)`;
+    };
+    applyBg(50, 50, 6);
+
+    root.addEventListener("pointermove", (ev: PointerEvent) => {
+        const rect = root.getBoundingClientRect();
+        const x = Math.round(((ev.clientX - rect.left) / rect.width) * 100);
+        const y = Math.round(((ev.clientY - rect.top) / rect.height) * 100);
+        applyBg(x, y, 14);
+        root.style.borderColor = `color-mix(in srgb, ${spotColor} 45%, var(--lvx-border))`;
+        root.style.boxShadow = `var(--lvx-inner-sheen), 0 6px 20px -4px color-mix(in srgb, ${spotColor} 22%, transparent)`;
+    });
+    root.addEventListener("pointerleave", () => {
+        applyBg(50, 50, 6);
+        root.style.borderColor = "var(--lvx-border)";
+        root.style.boxShadow = "var(--lvx-inner-sheen), var(--lvx-shadow-1)";
+    });
+    if (opts.onClick) {
+        root.addEventListener("click", opts.onClick);
+    }
+
+    const top = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", gap: "8px" } },
+        lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "8px" } },
+            lvxH("span", { style: { fontSize: "20px" }, text: opts.icon || "🔦" }),
+            lvxH("strong", { style: { fontSize: "14px" }, text: opts.title }),
+        ),
+        opts.badge ? lvxTag({ text: opts.badge, tone: "brand", size: "sm" }) : null,
+    );
+    const descEl = lvxH("div", { style: { fontSize: "12px", color: "var(--lvx-text-muted)", lineHeight: "1.55" }, text: opts.desc });
+    root.appendChild(top);
+    root.appendChild(descEl);
+    if (opts.actionText) {
+        root.appendChild(lvxH("div", { style: { display: "flex", justifyContent: "flex-end", marginTop: "4px" } },
+            lvxButton({ label: opts.actionText, sm: true, variant: "primary" }),
+        ));
+    }
     return root;
 }

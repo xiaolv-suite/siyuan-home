@@ -19348,7 +19348,7 @@ const blockAssistantOwners = new Set<string>();
 
 function getBlockAssistantHub(): UniversalBlockAssistantHub {
     const w = typeof window !== "undefined" ? (window as unknown as { __LV_BLOCK_ASSISTANT_HUB__?: UniversalBlockAssistantHub }) : {};
-    if (w.__LV_BLOCK_ASSISTANT_HUB__) {
+    if (w.__LV_BLOCK_ASSISTANT_HUB__ && typeof w.__LV_BLOCK_ASSISTANT_HUB__.getStoreConfig === "function" && w.__LV_BLOCK_ASSISTANT_HUB__.version >= "2.0.0") {
         return w.__LV_BLOCK_ASSISTANT_HUB__;
     }
 
@@ -20977,46 +20977,122 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
 export const lvBlockAssistant = {
     /** 向全生态块助手注册业务动作 */
     registerAction(action: UniversalBlockAction): () => void {
-        return getBlockAssistantHub().register(action);
+        try {
+            return getBlockAssistantHub().register(action);
+        } catch {
+            return () => {};
+        }
     },
     /** 获取当前全部已注册动作（包含内置目录、扩展动作与探测到的插件动作） */
     getActions(): UniversalBlockAction[] {
-        return getBlockAssistantHub().getActions();
+        try {
+            const hub = getBlockAssistantHub();
+            if (hub && typeof hub.getActions === "function") {
+                return hub.getActions();
+            }
+        } catch { /* ignore */ }
+        return Array.from(sharedBlockActions.values());
     },
     /** 获取可用的动作列表（经过用户块助手库 enabled 过滤） */
     getEnabledActions(): UniversalBlockAction[] {
-        return getBlockAssistantHub().getEnabledActions();
+        try {
+            const hub = getBlockAssistantHub();
+            if (hub && typeof hub.getEnabledActions === "function") {
+                return hub.getEnabledActions();
+            }
+        } catch { /* ignore */ }
+        const cfg = readStoreConfigFromStorage();
+        const enabledSet = new Set(cfg.enabledActionIds);
+        const all: UniversalBlockAction[] = lvBlockAssistant.getActions();
+        return all.filter((a: UniversalBlockAction) => enabledSet.has(a.id));
     },
     /** 获取用户置顶在常驻快捷栏的动作 (最多5个) */
     getPinnedActions(): UniversalBlockAction[] {
-        return getBlockAssistantHub().getPinnedActions();
+        try {
+            const hub = getBlockAssistantHub();
+            if (hub && typeof hub.getPinnedActions === "function") {
+                return hub.getPinnedActions();
+            }
+        } catch { /* ignore */ }
+        const cfg = readStoreConfigFromStorage();
+        const all: UniversalBlockAction[] = lvBlockAssistant.getActions();
+        return cfg.pinnedActionIds
+            .map(id => all.find((a: UniversalBlockAction) => a.id === id))
+            .filter((a): a is UniversalBlockAction => Boolean(a));
     },
     /** 插件启动时调用，参与 Leader 竞选；多插件共存时自动平滑仲裁 */
     ensureLeader(pluginId: string, openMenuFn?: (blockID: string, anchor: HTMLElement) => void): () => void {
-        return getBlockAssistantHub().ensureLeader(pluginId, openMenuFn);
+        try {
+            const hub = getBlockAssistantHub();
+            if (hub && typeof hub.ensureLeader === "function") {
+                return hub.ensureLeader(pluginId, openMenuFn);
+            }
+        } catch { /* ignore */ }
+        return () => {};
     },
     /** 打开块操作中心菜单 */
     openMenu(blockID: string, anchor: HTMLElement): void {
-        getBlockAssistantHub().openMenu(blockID, anchor);
+        try {
+            const hub = getBlockAssistantHub();
+            if (hub && typeof hub.openMenu === "function") {
+                hub.openMenu(blockID, anchor);
+            }
+        } catch { /* ignore */ }
     },
     /** 读取块助手库用户偏好配置 */
     getStoreConfig(): BlockActionStoreConfig {
-        return getBlockAssistantHub().getStoreConfig();
+        try {
+            const hub = getBlockAssistantHub();
+            if (hub && typeof hub.getStoreConfig === "function") {
+                return hub.getStoreConfig();
+            }
+        } catch { /* ignore */ }
+        return readStoreConfigFromStorage();
     },
     /** 保存块助手库用户偏好配置 */
     saveStoreConfig(cfg: BlockActionStoreConfig): void {
-        getBlockAssistantHub().saveStoreConfig(cfg);
+        try {
+            const hub = getBlockAssistantHub();
+            if (hub && typeof hub.saveStoreConfig === "function") {
+                hub.saveStoreConfig(cfg);
+                return;
+            }
+        } catch { /* ignore */ }
+        writeStoreConfigToStorage(cfg);
     },
     /** 重置为官方推荐默认配置 */
     resetStoreConfig(): BlockActionStoreConfig {
-        return getBlockAssistantHub().resetStoreConfig();
+        try {
+            const hub = getBlockAssistantHub();
+            if (hub && typeof hub.resetStoreConfig === "function") {
+                return hub.resetStoreConfig();
+            }
+        } catch { /* ignore */ }
+        const def: BlockActionStoreConfig = {
+            version: 1,
+            enabledActionIds: [...DEFAULT_ENABLED_ACTION_IDS],
+            pinnedActionIds: [...DEFAULT_PINNED_ACTION_IDS],
+        };
+        writeStoreConfigToStorage(def);
+        return def;
     },
     /** 打开「📦 块助手资产库 (Block Action Store)」交互配置工作台 */
     openStoreDialog(options?: { onConfigChange?: (config: BlockActionStoreConfig) => void }): void {
-        getBlockAssistantHub().openStoreDialog(options);
+        try {
+            const hub = getBlockAssistantHub();
+            if (hub && typeof hub.openStoreDialog === "function") {
+                hub.openStoreDialog(options);
+            }
+        } catch { /* ignore */ }
     },
     /** 手动触发已安装插件扫描 */
     scanInstalledPlugins(): UniversalBlockAction[] {
-        return getBlockAssistantHub().scanPlugins();
+        try {
+            const hub = getBlockAssistantHub();
+            if (hub && typeof hub.scanPlugins === "function") {
+                return hub.scanPlugins();
+            }
+        } catch { /* ignore */ }
+        return lvBlockAssistant.getActions();
     },
 };

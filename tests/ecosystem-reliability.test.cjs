@@ -2825,6 +2825,12 @@ test('DL2-05: lvx deep-polish capabilities (button loading/icon, chip closable, 
         assert.equal(api.lvxDocSlicingCard({ title: 'T', totalWords: 1000, slices: [] }).className, 'lvx-slicing');
         assert.equal(api.lvxReviewCramStudio({ cardCount: 10 }).className, 'lvx-cram');
         assert.equal(api.lvxPaperAssembleStudio({}).className, 'lvx-assemble');
+
+        // 15. 123..126 全球高标爆火设计库标杆组件契约 (流光边框 / 连续状态轨 / 分段跳格 / 聚光漫射)
+        assert.equal(api.lvxBorderBeamCard({ title: 'T', body: 'B' }).className, 'lvx-beam');
+        assert.equal(api.lvxTrackerBar({}).className, 'lvx-tracker');
+        assert.equal(api.lvxPinCodeInput({}).className, 'lvx-pinbox');
+        assert.equal(api.lvxSpotlightBentoCard({ title: 'T', desc: 'D' }).className, 'lvx-spotlight');
     } finally { c.close(); }
 });
 

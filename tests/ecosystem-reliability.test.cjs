@@ -2857,7 +2857,7 @@ test('DL2-MASCOT: 吉祥物微形态与低调纪律 (7 新姿态 + mini/badge/em
     const M = load('mascots.ts').api;
 
     // 1. 全部 12 形态均可渲染，且新 7 姿态非空
-    const poses = ['wave', 'study', 'celebrate', 'sleep', 'carry', 'peek', 'think', 'run', 'read', 'heart', 'rest', 'head'];
+    const poses = ['wave', 'study', 'celebrate', 'sleep', 'carry', 'peek', 'think', 'run', 'read', 'heart', 'rest', 'check', 'sync', 'alert', 'idea', 'write', 'search', 'head'];
     for (const pose of poses) {
         const svg = M.lvMascot(pose);
         assert.ok(svg.includes('class="lvx-mascot"'), `pose ${pose} renders base class`);

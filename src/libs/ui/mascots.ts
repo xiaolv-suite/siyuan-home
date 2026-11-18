@@ -1,5 +1,5 @@
 /**
- * 小驴吉祥物「小驴」· 12 形态内联 SVG (Lv Mascot Kit)
+ * 小驴吉祥物「小驴」· 18 形态内联 SVG (Lv Mascot Kit)
  * DL2 Epoch · Protocol v1.1.0（DL2-PLAN §4.5 · 微形态扩展）
  *
  * 形态分层：
@@ -16,6 +16,7 @@
 export type LvMascotPose =
     | "wave" | "study" | "celebrate" | "sleep" | "carry"
     | "peek" | "think" | "run" | "read" | "heart" | "rest"
+    | "check" | "sync" | "alert" | "idea" | "write" | "search"
     | "head";
 
 const SHADOW = `<ellipse cx="72" cy="119" rx="44" ry="6" fill="currentColor" opacity=".12"/>`;
@@ -230,6 +231,74 @@ const POSE_SVGS: Record<LvMascotPose, string> = {
         </g>
         <circle cx="30" cy="26" r="2.5" fill="currentColor" opacity=".5"/>`,
 
+    // 13. 校对达成：弯月笑眼 + 翠绿对勾圆盾（备份完成 / 同步校验 / 清单勾选）
+    check: `${SHADOW}
+        ${BODY()}
+        ${LEGS("check")}
+        ${HEAD({ happyEyes: true })}
+        <circle cx="116" cy="30" r="15" fill="#2F9E68"/>
+        <path d="M108 30 l6 6 l11 -13" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M22 26 l1.8 4 l4 1.8 l-4 1.8 l-1.8 4 l-1.8 -4 l-4 -1.8 l4 -1.8 z" fill="#F59E0B"/>`,
+
+    // 14. 同步流转：环形双弧箭头（灾备同步 / 多端流转中微状态）
+    sync: `${SHADOW}
+        ${BODY()}
+        ${LEGS("sync")}
+        ${HEAD()}
+        <g stroke="currentColor" stroke-width="3.2" fill="none" stroke-linecap="round" opacity=".85">
+            <path d="M126 20 a10 10 0 0 0 -14 4"/>
+            <path d="M112 40 a10 10 0 0 0 14 -4"/>
+        </g>
+        <path d="M110 24 l2 -8 l7 5 z" fill="#F59E0B"/>
+        <path d="M128 36 l-2 8 l-7 -5 z" fill="#F59E0B"/>`,
+
+    // 15. 警觉提醒：圆睁眼 + 红色感叹圆牌（冲突待处理 / 额度告急 / 锁降级提示）
+    alert: `${SHADOW}
+        ${BODY()}
+        ${LEGS("alert")}
+        ${HEAD()}
+        <circle cx="118" cy="24" r="13" fill="#E5484D"/>
+        <rect x="115.5" y="16.5" width="5" height="10" rx="2.5" fill="#FFFFFF"/>
+        <circle cx="118" cy="31" r="2.6" fill="#FFFFFF"/>
+        <path d="M22 30 l1.8 4 l4 1.8 l-4 1.8 l-1.8 4 l-1.8 -4 l-4 -1.8 l4 -1.8 z" fill="#F59E0B"/>`,
+
+    // 16. 灵光一现：暖橘灯泡与三线光芒（AI 洞察就绪 / 灵感捕捉时刻）
+    idea: `${SHADOW}
+        ${BODY()}
+        ${LEGS("idea")}
+        ${HEAD({ happyEyes: true })}
+        <g stroke="#F59E0B" stroke-width="2.4" stroke-linecap="round" opacity=".8">
+            <line x1="118" y1="8" x2="118" y2="13"/>
+            <line x1="106" y1="13" x2="109" y2="17"/>
+            <line x1="130" y1="13" x2="127" y2="17"/>
+        </g>
+        <circle cx="118" cy="26" r="10" fill="#F59E0B"/>
+        <rect x="114" y="36" width="8" height="6" rx="2.5" fill="#D97706"/>
+        <path d="M115 34.5 h6" stroke="#D97706" stroke-width="2" stroke-linecap="round"/>`,
+
+    // 17. 执笔记录：斜握钢笔与双行手稿线（拾遗摘录 / 日记落笔 / 批注中）
+    write: `${SHADOW}
+        ${BODY()}
+        ${LEGS("write")}
+        ${HEAD()}
+        <g transform="rotate(40 112 58)">
+            <rect x="108" y="34" width="8" height="34" rx="4" fill="#F59E0B"/>
+            <rect x="108" y="34" width="8" height="9" rx="4" fill="#1C1B26" opacity=".5"/>
+            <path d="M112 68 l-2 6 l6 -3 z" fill="#1C1B26" opacity=".7"/>
+        </g>
+        <path d="M84 92 h44" stroke="currentColor" stroke-width="3" stroke-linecap="round" opacity=".45"/>
+        <path d="M90 99 h30" stroke="#F59E0B" stroke-width="3" stroke-linecap="round" opacity=".6"/>`,
+
+    // 18. 侦查检索：放大镜与琥珀透镜（万物穿透搜索 / Omnisearch 微伴侣）
+    search: `${SHADOW}
+        ${BODY()}
+        ${LEGS("search")}
+        ${HEAD()}
+        <circle cx="114" cy="26" r="10" fill="#F59E0B" opacity=".14"/>
+        <circle cx="114" cy="26" r="10" fill="none" stroke="currentColor" stroke-width="3.6"/>
+        <path d="M122 34 l9 9" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"/>
+        <path d="M24 30 l1.8 4 l4 1.8 l-4 1.8 l-1.8 4 l-1.8 -4 l-4 -1.8 l4 -1.8 z" fill="#F59E0B"/>`,
+
     // 12. 头像微章：纯驴头特写，紧凑视箱（16~28px 徽章 / 分区标题角标）
     head: `${HEAD()}`,
 };
@@ -361,7 +430,7 @@ export function lvMascotWalker(opts?: { pose?: LvMascotPose; size?: number }): {
 /** 吉祥物配套样式（一次性注入；随 lv-ui.ts 的 ensureLvUiStyles 一并挂载） */
 export const LV_MASCOT_CSS = `
 [data-lv-ui] .lvx-mascot{color:var(--lvx-brand,#6A6EE0);display:block;filter:drop-shadow(0 4px 10px rgba(106,110,224,.14));}
-[data-lv-ui] .lvx-mascot--anim{animation:lvx-mascot-bounce 2.6s cubic-bezier(.4,0,.2,1) infinite;}
+[data-lv-ui] .lvx-mascot--anim{animation:lvx-mascot-bounce 3.4s cubic-bezier(.4,0,.2,1) infinite;}
 @keyframes lvx-mascot-bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
 /* 吉祥物动画 = 装饰动效：跟随偏好总闸与系统减弱动效 */
 [data-lv-motion="minimal"] [data-lv-ui] .lvx-mascot--anim,[data-lv-motion="off"] [data-lv-ui] .lvx-mascot--anim{animation:none;}

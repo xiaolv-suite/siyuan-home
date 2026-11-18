@@ -687,7 +687,7 @@ to{background-position:-100% 0}
 @keyframes lvxPulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--lvx-success) 32%,transparent)}
 50%{box-shadow:0 0 0 3.5px color-mix(in srgb,var(--lvx-success) 0%,transparent)}
 }
-[data-lv-ui] .lvx-compass__pulse{width:7px;height:7px;margin:0 6px 0 2px;border-radius:50%;background:var(--lvx-success);animation:lvxPulse 2.8s ease-in-out infinite;flex-shrink:0}
+[data-lv-ui] .lvx-compass__pulse{width:7px;height:7px;margin:0 6px 0 2px;border-radius:50%;background:var(--lvx-success);animation:lvxPulse 4.2s ease-in-out infinite;flex-shrink:0}
 [data-lv-ui] .lvx-compass__foot b{color:var(--lvx-text);font-variant-numeric:tabular-nums;display:inline-flex;align-items:baseline;gap:2px}
 
 [data-lv-ui] .lvx-compass__fb{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 7px;border:0;border-radius:7px;background:transparent;color:var(--lvx-text-muted);font:inherit;font-size:11px;white-space:nowrap;cursor:pointer}
@@ -1667,6 +1667,7 @@ export function lvxListItem(opts: LvxListItemOptions): HTMLElement {
         role: "listitem",
         ariaLabel: opts.ariaLabel,
         onclick: opts.onClick,
+        style: { textAlign: "left", width: "100%" },
     });
     if (opts.prefix) {
         const prefixEl = typeof opts.prefix === "string" ? lvxH("span", { class: "lvx-list-item__prefix", text: opts.prefix }) : lvxH("span", { class: "lvx-list-item__prefix" }, opts.prefix);
@@ -7558,6 +7559,16 @@ export function lvxShimmerButton(opts: {
         btn.style.backgroundImage = `linear-gradient(110deg,${cv} 0%,color-mix(in srgb,${cv} 72%,#000) 35%,color-mix(in srgb,${cv} 55%,#fff) 50%,color-mix(in srgb,${cv} 72%,#000) 65%,${cv} 100%)`;
         btn.style.borderColor = `color-mix(in srgb, ${cv} 60%, transparent)`;
         btn.style.color = tone === "neutral" ? "var(--lvx-text)" : "var(--lvx-on-brand)";
+    }
+    // 低频流光：28% 扫光 + 72% 静息（7.6s 周期），减弱动效偏好下完全静态
+    btn.style.animation = "none";
+    const shmRm = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!shmRm && typeof (btn as any).animate === "function") {
+        (btn as any).animate([
+            { backgroundPosition: "200% 0" },
+            { backgroundPosition: "-200% 0", offset: 0.28 },
+            { backgroundPosition: "-200% 0" },
+        ], { duration: 7600, iterations: Infinity, easing: "linear" });
     }
     if (opts.icon) {
         btn.appendChild(lvxH("span", { style: { fontSize: "16px", display: "inline-flex", alignItems: "center" } }, opts.icon));

@@ -3024,6 +3024,13 @@ test('ECO-034: 小驴全能块助手通用中枢与资产库 (Universal Block As
         assert.ok(mindmapAction, 'community-mindmap should exist');
         assert.equal(mindmapAction.installed, true, 'sy-mindmap is in plugins, installed should be true');
 
+        assert.ok(allActions.some(a => a.id === 'plugin-dailynote-append'));
+        assert.ok(allActions.some(a => a.id === 'plugin-table-format'));
+        assert.ok(allActions.some(a => a.id === 'plugin-code-run'));
+        assert.ok(allActions.some(a => a.id === 'plugin-image-tools'));
+        assert.ok(allActions.some(a => a.id === 'plugin-toc-locate'));
+        assert.ok(allActions.some(a => a.id === 'plugin-mermaid-zoom'));
+
         // ③ 任意第三方插件的动态命令反射嗅探
         const dynamicAction = allActions.find(a => a.id.includes('my-custom-plugin'));
         assert.ok(dynamicAction, 'dynamically discovered action should be registered');

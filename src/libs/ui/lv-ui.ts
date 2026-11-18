@@ -1674,33 +1674,38 @@ export function lvxInput(opts: {
     }) : null;
     if (countEl) wrap.appendChild(countEl);
 
+    let updateAffixState: (() => void) | undefined;
     if (opts.clearable) {
         const clrBtn = lvxH("button", {
             type: "button",
             class: "lvx-chip__close",
-            style: { width: "18px", height: "18px", fontSize: "11px" },
+            style: { width: "18px", height: "18px", fontSize: "11px", display: input.value ? "" : "none" },
             ariaLabel: "清空输入",
             text: "✕",
             onclick: () => {
                 input.value = "";
                 if (countEl && opts.maxLength) countEl.textContent = `0/${opts.maxLength}`;
+                clrBtn.style.display = "none";
+                input.focus();
                 opts.onInput?.("");
             },
         });
         wrap.appendChild(clrBtn);
+        updateAffixState = () => { clrBtn.style.display = input.value ? "" : "none"; };
     }
 
     if (opts.passwordToggle) {
         let shown = input.type !== "password";
+        const eyeIco = () => `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;fill:none;flex-shrink:0;"><path d="${shown ? 'M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24M1 1l22 22' : 'M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z'}"/></svg>`;
         const eyeBtn = lvxH("button", {
             type: "button",
-            style: { border: "none", background: "transparent", color: "var(--lvx-text-muted)", cursor: "pointer", fontSize: "12px", padding: "0 4px" },
+            style: { border: "none", background: "transparent", color: "var(--lvx-text-muted)", cursor: "pointer", display: "inline-flex", alignItems: "center", padding: "0 2px" },
             ariaLabel: "切换密码可见性",
-            text: shown ? "🙈" : "👁",
+            html: eyeIco(),
             onclick: () => {
                 shown = !shown;
                 input.type = shown ? "text" : "password";
-                eyeBtn.textContent = shown ? "🙈" : "👁";
+                eyeBtn.innerHTML = eyeIco();
             },
         });
         wrap.appendChild(eyeBtn);
@@ -1710,6 +1715,7 @@ export function lvxInput(opts: {
 
     input.addEventListener("input", () => {
         if (countEl && opts.maxLength) countEl.textContent = `${input.value.length}/${opts.maxLength}`;
+        updateAffixState?.();
         opts.onInput?.(input.value);
     });
 
@@ -2198,10 +2204,18 @@ export function lvxTable(opts: { columns: LvxTableColumn[]; rows: Array<Record<s
         if (col.sortable) style.cursor = "pointer";
         const th = lvxH("th", { text: col.sortable ? `${col.title} ⇅` : col.title, style });
         if (col.sortable) {
+            th.dataset.colKey = col.key;
+            th.dataset.colTitle = col.title;
             th.addEventListener("click", () => {
                 if (sortKey === col.key) sortDir = sortDir === "asc" ? "desc" : "asc";
                 else { sortKey = col.key; sortDir = "asc"; }
-                th.textContent = `${col.title} ${sortDir === "asc" ? "↑" : "↓"}`;
+                headerRow.querySelectorAll("th[data-col-key]").forEach((h: any) => {
+                    if (h.dataset.colKey === col.key) {
+                        h.textContent = `${col.title} ${sortDir === "asc" ? "↑" : "↓"}`;
+                    } else {
+                        h.textContent = `${h.dataset.colTitle} ⇅`;
+                    }
+                });
                 renderBody();
             });
         }
@@ -6484,19 +6498,23 @@ export function lvxTransfer(opts: {
 
         const makeCol = (title: string, list: typeof opts.items, toRight: boolean) => {
             const box = lvxH("div", {
+                class: "lvx-transfer__col",
                 style: {
                     display: "flex", flexDirection: "column", gap: "6px", padding: "10px",
-                    borderRadius: "12px", background: "var(--lvx-surface-sunken)", border: "1px solid var(--lvx-border)",
+                    borderRadius: "12px", background: "var(--lvx-surface-sunken)", border: "1px solid var(--lvx-border)", minHeight: "140px",
                 },
             });
             box.appendChild(lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" } },
                 lvxH("strong", { style: { fontSize: "12.5px" }, text: title }),
                 lvxChip({ text: `${list.length} 项`, tone: toRight ? "neutral" : "brand", size: "sm" }),
             ));
+            if (!list.length) {
+                box.appendChild(lvxH("div", { style: { margin: "auto 0", textAlign: "center", color: "var(--lvx-text-muted)", fontSize: "11.5px", padding: "18px 0" }, text: "暂无数据" }));
+            }
             for (const it of list) {
                 box.appendChild(lvxH("button", {
                     type: "button",
-                    class: "lvx-compass__qpill",
+                    class: "lvx-transfer__item lvx-compass__qpill",
                     onclick: () => {
                         if (toRight) targetSet.add(it.id);
                         else targetSet.delete(it.id);
@@ -6617,11 +6635,12 @@ export function lvxResizableSplit(opts: {
             },
         });
 
-        const leftPane = lvxH("div", { style: { padding: "12px", background: "var(--lvx-surface)" } },
+        const leftPane = lvxH("div", { class: "lvx-rsplit__pane", style: { padding: "12px", background: "var(--lvx-surface)" } },
             lvxH("strong", { style: { display: "block", fontSize: "12.5px", color: "var(--lvx-brand)", marginBottom: "4px" }, text: opts.leftTitle }),
             lvxH("span", { style: { fontSize: "12px", color: "var(--lvx-text-muted)" }, text: opts.leftBody }),
         );
         const handle = lvxH("button", {
+            class: "lvx-rsplit__handle",
             type: "button",
             title: "点击循环切换分栏比例 / 双击复位 50:50",
             style: {
@@ -6636,7 +6655,7 @@ export function lvxResizableSplit(opts: {
                 opts.onRatioChange?.(ratio);
             },
         });
-        const rightPane = lvxH("div", { style: { padding: "12px", background: "var(--lvx-surface)" } },
+        const rightPane = lvxH("div", { class: "lvx-rsplit__pane", style: { padding: "12px", background: "var(--lvx-surface)" } },
             lvxH("strong", { style: { display: "block", fontSize: "12.5px", color: "var(--lvx-energy-strong)", marginBottom: "4px" }, text: opts.rightTitle }),
             lvxH("span", { style: { fontSize: "12px", color: "var(--lvx-text-muted)" }, text: opts.rightBody }),
         );

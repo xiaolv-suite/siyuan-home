@@ -764,8 +764,8 @@ to{background-position:-100% 0}
 [data-lv-ui] .lvx-dialog{border-radius:var(--lvx-r-lg)}
 }
 [data-lv-ui] .lvx-selbar,[data-lv-ui] .lvx-batchbar,[data-lv-ui] .lvx-blockmenu{background:var(--lvx-surface-elevated);border:1px solid var(--lvx-border-strong);box-shadow:var(--lvx-shadow-3)}
-[data-lv-ui] .lvx-selbar{position:relative;display:inline-flex;align-items:center;gap:6px;padding:5px 8px;border-radius:var(--lvx-r-pill);z-index:40;flex-wrap:wrap}
-[data-lv-ui] .lvx-batchbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 16px;border-radius:var(--lvx-r-pill);width:100%;max-width:540px;flex-wrap:wrap;backdrop-filter:blur(14px)}
+[data-lv-ui] .lvx-selbar{position:relative;display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:var(--lvx-r-md);z-index:40;max-width:100%;backdrop-filter:blur(16px);width:fit-content;flex-wrap:wrap}
+[data-lv-ui] .lvx-batchbar{display:flex;flex-direction:column;gap:8px;padding:10px 14px;border-radius:var(--lvx-r-lg);width:100%;max-width:540px;backdrop-filter:blur(16px)}
 [data-lv-ui] .lvx-reportcard{display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:var(--lvx-r-lg);background:linear-gradient(180deg,var(--lvx-surface) 0%,var(--lvx-surface-sunken) 100%);border:1px solid var(--lvx-border);box-shadow:var(--lvx-shadow-2);width:100%}
 [data-lv-ui] .lvx-blockmenu{min-width:220px;padding:6px;border-radius:var(--lvx-r-md);display:flex;flex-direction:column;gap:2px}
 @keyframes lvx-shm{0%{background-position:200% 0}
@@ -783,7 +783,10 @@ to{background-position:-100% 0}
 [data-lv-ui] .lvx-orb__node{position:absolute;top:0;left:50%;transform:translate(-50%,-50%);cursor:pointer}
 [data-lv-ui] .lvx-orb__node>*{animation:lvx-orb-c 22s linear infinite}
 [data-lv-ui] .lvx-copybtn{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;font-size:12px;font-weight:500;border-radius:var(--lvx-r-sm);background:var(--lvx-surface);border:1px solid var(--lvx-border);color:var(--lvx-text);cursor:pointer;transition:all var(--lvx-dur-1) var(--lvx-ease)}
-[data-lv-ui] .lvx-copybtn[data-copied="true"]{background:var(--lvx-success-tint);border-color:color-mix(in srgb,var(--lvx-success) 40%,transparent);color:var(--lvx-success)}`;
+[data-lv-ui] .lvx-copybtn[data-copied="true"]{background:var(--lvx-success-tint);border-color:color-mix(in srgb,var(--lvx-success) 40%,transparent);color:var(--lvx-success)}
+@media (max-width:480px){[data-lv-ui] .lvx-selbar{flex-direction:column;align-items:stretch;width:100%}
+[data-lv-ui] .lvx-selbar .lvx-kbd{display:none}
+}`;
 
 /** 一次性把 lv-ui 样式注入 document（幂等；与 lv-ui-prefs 同模式） */
 export function ensureLvUiStyles(): void {
@@ -6374,48 +6377,130 @@ export function lvxSelectionFloatBar(opts: {
 
     const render = () => {
         root.innerHTML = "";
-        const pal = lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "4px" } });
+
+        // Tier 1: 5 Color squircle swatches + label
+        const palRow = lvxH("div", {
+            style: {
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: "8px",
+                flexWrap: "nowrap",
+            },
+        });
+
+        const label = lvxH("span", {
+            style: {
+                fontSize: "11px",
+                fontWeight: "600",
+                color: "var(--lvx-text-muted)",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "3px",
+                whiteSpace: "nowrap",
+            },
+            text: "🎨 批注色标",
+        });
+        palRow.appendChild(label);
+
+        const dotsWrap = lvxH("div", {
+            style: {
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "5px",
+                flexShrink: "0",
+            },
+        });
+
         for (const c of colors) {
             const isAct = c === curColor;
+            const checkIco = isAct ? `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>` : "";
+            const innerDot = lvxH("span", {
+                style: {
+                    width: "12px",
+                    height: "12px",
+                    borderRadius: "50%",
+                    background: c,
+                    boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.12)",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    flexShrink: "0",
+                },
+            });
+            if (isAct) {
+                innerDot.innerHTML = checkIco;
+            }
             const dot = lvxH("button", {
                 type: "button",
                 style: {
-                    display: "inline-flex", alignItems: "center", justifyContent: "center",
-                    width: "24px", height: "24px", borderRadius: "7px",
-                    border: isAct ? `1px solid color-mix(in srgb, ${c} 45%, transparent)` : "1px solid transparent",
-                    background: isAct ? `color-mix(in srgb, ${c} 14%, var(--lvx-surface))` : "transparent",
-                    boxShadow: isAct ? `0 2px 6px -1px color-mix(in srgb, ${c} 30%, transparent)` : "none",
-                    cursor: "pointer", padding: "0", transition: "all var(--lvx-dur-1) var(--lvx-ease)",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    width: "24px",
+                    height: "24px",
+                    borderRadius: "7px",
+                    border: isAct ? `1.5px solid ${c}` : "1.5px solid transparent",
+                    background: isAct ? `color-mix(in srgb, ${c} 16%, var(--lvx-surface))` : "var(--lvx-surface-sunken)",
+                    boxShadow: isAct ? `0 2px 8px -1px color-mix(in srgb, ${c} 35%, transparent)` : "none",
+                    cursor: "pointer",
+                    padding: "0",
+                    transition: "all var(--lvx-dur-1) var(--lvx-ease)",
+                    flexShrink: "0",
                 },
                 title: `批注颜色 ${c}`,
                 onclick: () => { curColor = c; render(); opts.onSelectColor?.(c); },
-            },
-                lvxH("span", {
-                    style: {
-                        width: "12px", height: "12px", borderRadius: "50%", background: c,
-                        boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.12)", flexShrink: "0",
-                    }
-                })
-            );
-            pal.appendChild(dot);
+            }, innerDot);
+            dotsWrap.appendChild(dot);
         }
-        root.appendChild(pal);
-        root.appendChild(lvxH("span", { style: { width: "1px", height: "18px", background: "var(--lvx-border)" } }));
+        palRow.appendChild(dotsWrap);
+        root.appendChild(palRow);
+
+        // Divider
+        const sep = lvxH("div", {
+            style: {
+                width: "1px",
+                height: "18px",
+                background: "var(--lvx-border-strong)",
+                flexShrink: "0",
+            },
+        });
+        root.appendChild(sep);
+
+        // Tier 2: Actions
+        const actRow = lvxH("div", {
+            style: {
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "5px",
+                flexWrap: "wrap",
+                flex: "1 1 auto",
+            },
+        });
 
         for (const a of actions) {
             const btn = lvxH("button", {
                 type: "button",
                 class: "lvx-pill-btn",
-                style: { padding: "4px 8px", fontSize: "12px", gap: "4px" },
+                style: {
+                    padding: "4px 8px",
+                    fontSize: "12px",
+                    gap: "4px",
+                    whiteSpace: "nowrap",
+                    flex: "1 1 auto",
+                    justifyContent: "center",
+                    minWidth: "0",
+                },
                 title: `${a.label}${a.kbd ? ` (${a.kbd})` : ""}`,
                 onclick: () => opts.onAction?.(a.id),
             },
-                lvxH("span", { text: a.icon }),
+                lvxH("span", { text: a.icon, style: { fontSize: "13px" } }),
                 lvxH("span", { text: a.label }),
                 a.kbd ? lvxKbd(a.kbd) : null,
             );
-            root.appendChild(btn);
+            actRow.appendChild(btn);
         }
+        root.appendChild(actRow);
     };
     render();
     return root;
@@ -6438,23 +6523,50 @@ export function lvxBatchActionBar(opts: {
     ];
     const root = lvxH("div", { class: "lvx-batchbar", role: "region", ariaLabel: "多选批量操作栏" });
 
-    const left = lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "8px" } },
-        lvxChip({ text: `✓ 已选 ${opts.selectedCount} 项${opts.totalCount ? ` / 共 ${opts.totalCount}` : ""}`, tone: "brand", size: "sm" }),
-        opts.onSelectAll ? lvxButton({ label: "全选", sm: true, variant: "ghost", onClick: opts.onSelectAll }) : null,
-        opts.onClear ? lvxButton({ label: "取消", sm: true, variant: "ghost", onClick: opts.onClear }) : null,
+    // Tier 1: Selection badge and Select-All / Clear buttons
+    const head = lvxH("div", {
+        style: {
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            width: "100%",
+            gap: "8px",
+            paddingBottom: "6px",
+            borderBottom: "1px solid var(--lvx-border)",
+        },
+    },
+        lvxChip({
+            text: `✓ 已选 ${opts.selectedCount} 项${opts.totalCount ? ` / 共 ${opts.totalCount}` : ""}`,
+            tone: "brand",
+            size: "sm",
+        }),
+        lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "6px", flexShrink: "0" } },
+            opts.onSelectAll ? lvxButton({ label: "全选", sm: true, variant: "ghost", onClick: opts.onSelectAll }) : null,
+            opts.onClear ? lvxButton({ label: "取消", sm: true, variant: "ghost", onClick: opts.onClear }) : null,
+        )
     );
-    root.appendChild(left);
+    root.appendChild(head);
 
-    const right = lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "6px", flexWrap: "wrap" } });
+    // Tier 2: Responsive action buttons grid
+    const actionsGrid = lvxH("div", {
+        style: {
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(84px, 1fr))",
+            gap: "6px",
+            width: "100%",
+        },
+    });
+
     for (const a of actions) {
-        right.appendChild(lvxButton({
+        actionsGrid.appendChild(lvxButton({
             label: a.label,
             variant: a.variant || "default",
             sm: true,
+            block: true,
             onClick: () => opts.onAction?.(a.id),
         }));
     }
-    root.appendChild(right);
+    root.appendChild(actionsGrid);
     return root;
 }
 
@@ -6818,11 +6930,14 @@ export function lvxDualCoreSidebar(opts: {
 
     const searchBox = lvxInput({ placeholder: "🔍 搜索话术正文/变量/标签...", size: "sm" });
     searchBox.style.flex = "1";
-    searchBox.style.minWidth = "180px";
-    const head = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", width: "100%" } },
-        lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "6px", flexWrap: "wrap" } },
-            lvxChip({ text: "📋 双核话术侧栏", tone: "brand", size: "sm" }),
-            lvxTag({ text: "秒级上屏", tone: "success", size: "sm" }),
+    searchBox.style.minWidth = "0";
+    searchBox.style.width = "100%";
+    const head = lvxH("div", { style: { display: "flex", flexDirection: "column", gap: "6px", width: "100%" } },
+        lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%" } },
+            lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "6px", flexWrap: "wrap" } },
+                lvxChip({ text: "📋 双核话术侧栏", tone: "brand", size: "sm" }),
+                lvxTag({ text: "秒级上屏", tone: "success", size: "sm" }),
+            ),
         ),
         searchBox,
     );

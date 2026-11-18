@@ -740,8 +740,8 @@ to{background-position:-100% 0}
 [data-lv-ui] .lvx-dialog{border-radius:var(--lvx-r-lg)}
 }
 [data-lv-ui] .lvx-selbar,[data-lv-ui] .lvx-batchbar,[data-lv-ui] .lvx-blockmenu{background:var(--lvx-surface-elevated);border:1px solid var(--lvx-border-strong);box-shadow:var(--lvx-shadow-3)}
-[data-lv-ui] .lvx-selbar{position:relative;display:inline-flex;align-items:center;gap:6px;padding:5px 8px;border-radius:var(--lvx-r-pill);z-index:40;flex-wrap:wrap}
-[data-lv-ui] .lvx-batchbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 16px;border-radius:var(--lvx-r-pill);width:100%;max-width:540px;flex-wrap:wrap;backdrop-filter:blur(14px)}
+[data-lv-ui] .lvx-selbar{position:relative;display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:var(--lvx-r-md);z-index:40;max-width:100%;backdrop-filter:blur(16px);width:fit-content;flex-wrap:wrap}
+[data-lv-ui] .lvx-batchbar{display:flex;flex-direction:column;gap:8px;padding:10px 14px;border-radius:var(--lvx-r-lg);width:100%;max-width:540px;backdrop-filter:blur(16px)}
 [data-lv-ui] .lvx-reportcard{display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:var(--lvx-r-lg);background:linear-gradient(180deg,var(--lvx-surface) 0%,var(--lvx-surface-sunken) 100%);border:1px solid var(--lvx-border);box-shadow:var(--lvx-shadow-2);width:100%}
 [data-lv-ui] .lvx-blockmenu{min-width:220px;padding:6px;border-radius:var(--lvx-r-md);display:flex;flex-direction:column;gap:2px}
 @keyframes lvx-shm{0%{background-position:200% 0}
@@ -760,3 +760,6 @@ to{background-position:-100% 0}
 [data-lv-ui] .lvx-orb__node>*{animation:lvx-orb-c 22s linear infinite}
 [data-lv-ui] .lvx-copybtn{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;font-size:12px;font-weight:500;border-radius:var(--lvx-r-sm);background:var(--lvx-surface);border:1px solid var(--lvx-border);color:var(--lvx-text);cursor:pointer;transition:all var(--lvx-dur-1) var(--lvx-ease)}
 [data-lv-ui] .lvx-copybtn[data-copied="true"]{background:var(--lvx-success-tint);border-color:color-mix(in srgb,var(--lvx-success) 40%,transparent);color:var(--lvx-success)}
+@media (max-width:480px){[data-lv-ui] .lvx-selbar{flex-direction:column;align-items:stretch;width:100%}
+[data-lv-ui] .lvx-selbar .lvx-kbd{display:none}
+}

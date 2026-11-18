@@ -10030,3 +10030,635 @@ export function lvxTokenInsertBar(opts: {
     }
     return root as HTMLDivElement;
 }
+
+
+/** 154. 自然语言解析回执条 NlpParsePreviewBar（来源：打卡 quick-entry / 管家 Quick-Add Magic 双插件三实现收敛） */
+export function lvxNlpParsePreviewBar(opts: {
+    tokens: Array<{ text: string; type: "date" | "num" | "tag" | "text"; value?: string }>;
+    summary?: string;
+    onApply?: (tokens: Array<{ text: string; type: string; value?: string }>) => void;
+    onCancelToken?: (index: number) => void;
+}): HTMLDivElement {
+    const typeTone: Record<string, string> = { date: "var(--lvx-brand)", num: "var(--lvx-energy)", tag: "var(--lvx-success)", text: "var(--lvx-text-muted)" };
+    const typeLabel: Record<string, string> = { date: "日期", num: "数值", tag: "标签", text: "文本" };
+    const kept = [...opts.tokens];
+    const root = lvxH("div", {
+        class: "lvx-nlpbar",
+        role: "status",
+        ariaLive: "polite",
+        style: {
+            display: "flex", flexDirection: "column", gap: "6px", width: "100%",
+            padding: "8px 12px", borderRadius: "var(--lvx-r-md)",
+            background: "color-mix(in srgb, var(--lvx-brand) 5%, var(--lvx-surface))",
+            border: "1px solid color-mix(in srgb, var(--lvx-brand) 22%, transparent)",
+        },
+    });
+
+    const render = () => {
+        root.innerHTML = "";
+        const chipRow = lvxH("div", { style: { display: "flex", flexWrap: "wrap", gap: "5px", width: "100%" } });
+        kept.forEach((t, i) => {
+            chipRow.appendChild(lvxH("span", {
+                style: {
+                    display: "inline-flex", alignItems: "center", gap: "4px", padding: "3px 6px 3px 9px",
+                    borderRadius: "var(--lvx-r-pill)", border: `1px solid color-mix(in srgb, ${typeTone[t.type] || "var(--lvx-text-muted)"} 30%, transparent)`,
+                    background: "var(--lvx-surface)", fontSize: "12px", flexShrink: "0", maxWidth: "220px",
+                },
+            },
+                lvxH("span", { text: typeLabel[t.type] || t.type, style: { fontSize: "10px", fontWeight: "700", color: typeTone[t.type] || "var(--lvx-text-muted)", flexShrink: "0" } }),
+                lvxH("span", { text: t.text, style: { fontWeight: "600", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }),
+                t.value ? lvxH("span", { text: `=${t.value}`, style: { color: "var(--lvx-text-muted)", fontSize: "11px" } }) : null,
+                lvxH("button", {
+                    type: "button", class: "lvx-chip__close", text: "✕",
+                    ariaLabel: `取消识别项 ${t.text}`,
+                    onclick: () => { kept.splice(i, 1); opts.onCancelToken?.(i); render(); },
+                }),
+            ));
+        });
+        if (!kept.length) chipRow.appendChild(lvxH("span", { text: "（无可识别内容）", style: { fontSize: "11px", color: "var(--lvx-text-muted)" } }));
+        root.appendChild(chipRow);
+
+        if (opts.summary) {
+            root.appendChild(lvxH("div", { style: { display: "flex", alignItems: "center", gap: "6px", width: "100%", flexWrap: "wrap" } },
+                lvxH("span", { text: `识别：${opts.summary}`, style: { fontSize: "12px", color: "var(--lvx-text-muted)", minWidth: "0" } }),
+                kept.length ? lvxButton({ label: "✓ 采用", sm: true, variant: "primary", onClick: () => opts.onApply?.(kept.map(k => ({ text: k.text, type: k.type, value: k.value }))) }) : null,
+            ));
+        }
+    };
+    render();
+    return root as HTMLDivElement;
+}
+
+/** 155. 懒加载折叠区 LazyAccordion（来源：打卡回顾页 13+ 处 fold / 管家模块分组——生态内最高频容器模式） */
+export function lvxLazyAccordion(opts: {
+    title: string;
+    count?: number;
+    badgeTone?: LvxTone;
+    open?: boolean;
+    render: () => Array<LvUiChild | Array<LvUiChild>>;
+    onToggle?: (open: boolean) => void;
+}): HTMLDetailsElement {
+    let built = false;
+    const bodyHolder = lvxH("div", { style: { display: "flex", flexDirection: "column", gap: "8px", paddingTop: "8px" } });
+    const chevron = lvxH("span", { text: "⌄", "aria-hidden": "true", style: { color: "var(--lvx-text-muted)", transition: "transform var(--lvx-dur-1) var(--lvx-ease)", flexShrink: "0" } });
+    const det = lvxH("details", {
+        class: "lvx-accordion",
+        open: opts.open ? true : undefined,
+        style: {
+            width: "100%", borderRadius: "var(--lvx-r-md)", border: "1px solid var(--lvx-border)",
+            background: "var(--lvx-surface)", boxShadow: "var(--lvx-inner-sheen), var(--lvx-shadow-1)",
+        },
+    } as any,
+        lvxH("summary", {
+            style: {
+                display: "flex", alignItems: "center", gap: "8px", padding: "10px 12px",
+                cursor: "pointer", listStyle: "none", userSelect: "none", minHeight: "36px",
+            },
+        },
+            chevron,
+            lvxH("strong", { text: opts.title, style: { fontSize: "13px", flex: "1", minWidth: "0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }),
+            opts.count !== undefined ? lvxTag({ text: String(opts.count), tone: opts.badgeTone || "neutral", size: "sm" }) : null,
+        ),
+        bodyHolder,
+    ) as HTMLDetailsElement;
+    const sync = () => {
+        chevron.style.transform = det.open ? "rotate(180deg)" : "none";
+        if (det.open && !built) {
+            built = true;
+            const parts = opts.render();
+            for (const part of parts.flat()) bodyHolder.appendChild(part as any);
+        }
+    };
+    det.addEventListener("toggle", () => { sync(); opts.onToggle?.(det.open); });
+    sync();
+    return det;
+}
+
+/** 156. 图标选择器 IconPicker（来源：打卡 editor.ts 完整参考实现——清单空白刚需件） */
+export function lvxIconPicker(opts: {
+    icons: Array<{ key: string; glyph: string; category?: string }>;
+    value?: string;
+    size?: number;
+    onPick?: (key: string) => void;
+}): HTMLDivElement {
+    let kw = "";
+    let cat = "全部";
+    let cur = opts.value;
+    const cats = ["全部", ...Array.from(new Set(opts.icons.map(i => i.category || "默认")))];
+    const size = opts.size || 34;
+    const root = lvxH("div", {
+        class: "lvx-iconpicker",
+        role: "group",
+        ariaLabel: "图标选择器",
+        style: { display: "flex", flexDirection: "column", gap: "8px", width: "100%" },
+    });
+
+    const render = () => {
+        root.innerHTML = "";
+        const search = lvxH("input", {
+            type: "text", class: "lvx-input",
+            placeholder: "🔍 搜索图标（关键词 / 分类）...",
+            ariaLabel: "搜索图标",
+            value: kw,
+            style: { width: "100%", minHeight: "34px" },
+            oninput: (e: Event) => { kw = (e.target as HTMLInputElement).value.trim(); render(); const inp = root.querySelector("input") as HTMLInputElement; inp?.focus(); inp?.setSelectionRange(kw.length, kw.length); },
+        }) as HTMLInputElement;
+        root.appendChild(search);
+
+        const catRow = lvxH("div", { role: "toolbar", ariaLabel: "图标分类", style: { display: "flex", flexWrap: "wrap", gap: "4px", width: "100%" } });
+        for (const c of cats) {
+            catRow.appendChild(lvxH("button", {
+                type: "button", class: "lvx-pill-btn", text: c,
+                ariaPressed: c === cat ? "true" : "false",
+                style: { fontSize: "11px", padding: "3px 9px" },
+                onclick: () => { cat = c; render(); },
+            }));
+        }
+        root.appendChild(catRow);
+
+        const kwLower = kw.toLowerCase();
+        const pool = opts.icons.filter(i =>
+            (cat === "全部" || (i.category || "默认") === cat) &&
+            (!kwLower || i.key.toLowerCase().includes(kwLower) || (i.category || "").toLowerCase().includes(kwLower)));
+        const grid = lvxH("div", {
+            role: "listbox",
+            ariaLabel: `图标网格（${pool.length} 个）`,
+            style: {
+                display: "grid", gridTemplateColumns: `repeat(auto-fill, minmax(${size + 10}px, 1fr))`,
+                gap: "4px", width: "100%", maxHeight: "168px", overflowY: "auto", padding: "2px",
+            },
+        });
+        for (const ic of pool) {
+            grid.appendChild(lvxH("button", {
+                type: "button",
+                role: "option",
+                ariaSelected: cur === ic.key ? "true" : "false",
+                ariaLabel: ic.key,
+                title: ic.key,
+                style: {
+                    display: "inline-flex", alignItems: "center", justifyContent: "center",
+                    width: `${size + 10}px`, height: `${size + 10}px`, fontSize: `${Math.round(size * 0.6)}px`,
+                    borderRadius: "var(--lvx-r-sm)", cursor: "pointer",
+                    background: cur === ic.key ? "var(--lvx-brand-tint)" : "var(--lvx-surface-sunken)",
+                    border: `1.5px solid ${cur === ic.key ? "var(--lvx-brand)" : "var(--lvx-border)"}`,
+                    font: "inherit", padding: "0",
+                },
+                onclick: () => { cur = ic.key; opts.onPick?.(ic.key); render(); },
+            }, ic.glyph));
+        }
+        if (!pool.length) grid.appendChild(lvxH("div", { text: "无匹配图标", style: { fontSize: "12px", color: "var(--lvx-text-muted)", padding: "8px" } }));
+        root.appendChild(grid);
+
+        root.appendChild(lvxH("div", { style: { display: "flex", alignItems: "center", gap: "8px", width: "100%" } },
+            lvxH("span", { text: "当前：", style: { fontSize: "11px", color: "var(--lvx-text-muted)", flexShrink: "0" } }),
+            cur ? lvxH("span", { text: opts.icons.find(i => i.key === cur)?.glyph || "", style: { fontSize: "18px" }, "aria-hidden": "true" }) : null,
+            lvxH("span", { text: cur || "（未选择）", style: { fontSize: "12px", color: "var(--lvx-text)" } }),
+            lvxH("span", { text: `${pool.length} 个可选`, style: { fontSize: "11px", color: "var(--lvx-text-muted)", marginLeft: "auto", fontVariantNumeric: "tabular-nums", flexShrink: "0" } }),
+        ));
+    };
+    render();
+    return root as HTMLDivElement;
+}
+
+/** 157. 三态补卡矩阵 MatrixBackfillGrid（来源：打卡 review.ts——Loop 式可写回月历，热力图/Calendar 均不等价） */
+export function lvxMatrixBackfillGrid(opts: {
+    days: Array<{ date: string; label?: string; state: 0 | 1 | 2 | 3 }>;
+    onChange?: (date: string, state: 0 | 1 | 2 | 3) => void;
+    onSubmit?: (changes: Array<{ date: string; state: 0 | 1 | 2 | 3 }>) => void;
+}): HTMLDivElement {
+    const stateGlyph = ["", "●", "◐", "✕"];
+    const stateText = ["未打卡", "已完成", "部分完成", "缺卡"];
+    const stateColor = ["var(--lvx-border-strong)", "var(--lvx-success)", "var(--lvx-energy)", "var(--lvx-danger)"];
+    const states = new Map<string, 0 | 1 | 2 | 3>(opts.days.map(d => [d.date, d.state]));
+    const dirty = new Map<string, 0 | 1 | 2 | 3>();
+    const root = lvxH("div", {
+        class: "lvx-matrix",
+        role: "group",
+        ariaLabel: "三态补卡矩阵",
+        style: { display: "flex", flexDirection: "column", gap: "8px", width: "100%" },
+    });
+
+    const render = () => {
+        root.innerHTML = "";
+        const grid = lvxH("div", {
+            style: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(40px, 1fr))", gap: "4px", width: "100%" },
+        });
+        for (const d of opts.days) {
+            const st = states.get(d.date) ?? 0;
+            const isDirty = dirty.has(d.date);
+            grid.appendChild(lvxH("button", {
+                type: "button",
+                ariaLabel: `${d.label || d.date} · ${stateText[st]}${isDirty ? "（已修改）" : ""}`,
+                ariaPressed: st !== 0 ? "true" : "false",
+                title: `${d.label || d.date} · ${stateText[st]}（点击切换）`,
+                style: {
+                    display: "inline-flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
+                    gap: "1px", minHeight: "40px", borderRadius: "var(--lvx-r-sm)", cursor: "pointer",
+                    background: isDirty ? "var(--lvx-brand-tint)" : "var(--lvx-surface-sunken)",
+                    border: `1px solid ${isDirty ? "var(--lvx-brand)" : "var(--lvx-border)"}`,
+                    font: "inherit", padding: "3px 0",
+                },
+                onclick: () => {
+                    const finalState = (st === 0 ? 1 : (st === 3 ? 0 : st + 1)) as 0 | 1 | 2 | 3;
+                    states.set(d.date, finalState);
+                    dirty.set(d.date, finalState);
+                    opts.onChange?.(d.date, finalState);
+                    render();
+                },
+            },
+                lvxH("span", { text: stateGlyph[st] || "·", style: { fontSize: "14px", color: st === 0 ? "var(--lvx-text-faint)" : stateColor[st], fontWeight: "800", lineHeight: "1" } }),
+                lvxH("span", { text: d.date.slice(-2), style: { fontSize: "9px", color: "var(--lvx-text-muted)", fontVariantNumeric: "tabular-nums" } }),
+            ));
+        }
+        root.appendChild(grid);
+
+        const legend = lvxH("div", { style: { display: "flex", flexWrap: "wrap", gap: "4px 12px", width: "100%" } },
+            ...stateText.map((t, i) => lvxH("span", { style: { display: "inline-flex", alignItems: "center", gap: "4px", fontSize: "11px", color: "var(--lvx-text-muted)" } },
+                lvxH("span", { text: stateGlyph[i] || "·", style: { color: stateColor[i], fontWeight: "800" }, "aria-hidden": "true" }),
+                lvxH("span", { text: t }),
+            )),
+        );
+        root.appendChild(legend);
+
+        root.appendChild(lvxH("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", width: "100%", flexWrap: "wrap" } },
+            lvxH("span", {
+                role: "status",
+                text: dirty.size ? `已修改 ${dirty.size} 天（未提交）` : "无修改",
+                style: { fontSize: "12px", color: dirty.size ? "var(--lvx-brand)" : "var(--lvx-text-muted)", fontWeight: dirty.size ? "650" : "500" },
+            }),
+            lvxH("div", { style: { display: "inline-flex", gap: "6px" } },
+                lvxButton({
+                    label: "撤销修改", sm: true, disabled: dirty.size === 0,
+                    onClick: () => {
+                        for (const [d, s] of opts.days.map(x => [x.date, x.state] as const)) states.set(d, s);
+                        dirty.clear(); render();
+                    },
+                }),
+                lvxButton({
+                    label: `✓ 提交 ${dirty.size} 项`, sm: true, variant: "primary", disabled: dirty.size === 0,
+                    onClick: () => {
+                        opts.onSubmit?.(Array.from(dirty.entries()).map(([date, state]) => ({ date, state })));
+                        dirty.clear(); render();
+                    },
+                }),
+            ),
+        ));
+    };
+    render();
+    return root as HTMLDivElement;
+}
+
+/** 158. 健康体检报告面板 HealthAuditPanel（来源：人脉 ReviewReport / 常用 HealthScan / 闪卡 hub 磁贴三插件收敛） */
+export function lvxHealthAuditPanel(opts: {
+    title?: string;
+    scanning?: boolean;
+    modules: Array<{ name: string; state: "ok" | "warn" | "error"; message?: string; onFix?: () => void }>;
+    onScan?: () => void;
+}): HTMLDivElement {
+    const stateText = { ok: "健康", warn: "警告", error: "错误" } as const;
+    const root = lvxH("div", {
+        class: "lvx-healthaudit",
+        role: "region",
+        ariaLabel: opts.title || "数据体检",
+        style: { display: "flex", flexDirection: "column", gap: "8px", width: "100%" },
+    });
+
+    const render = () => {
+        root.innerHTML = "";
+        const head = lvxH("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", width: "100%", flexWrap: "wrap" } },
+            lvxH("strong", { text: opts.title || "🩺 数据体检", style: { fontSize: "13px" } }),
+            lvxH("button", {
+                type: "button", class: "lvx-pill-btn",
+                text: opts.scanning ? "⏳ 扫描中..." : "🔍 立即扫描",
+                ariaBusy: opts.scanning ? "true" : undefined,
+                onclick: () => opts.onScan?.(),
+            }),
+        );
+        root.appendChild(head);
+
+        const n = { ok: 0, warn: 0, error: 0 };
+        for (const m of opts.modules) n[m.state]++;
+        const summary = lvxH("div", {
+            role: "status", ariaLive: "polite",
+            style: { display: "flex", flexWrap: "wrap", gap: "6px", width: "100%" },
+        },
+            lvxTag({ text: `✓ 健康 ${n.ok}`, tone: "success", size: "sm" }),
+            lvxTag({ text: `⚠ 警告 ${n.warn}`, tone: "energy", size: "sm" }),
+            lvxTag({ text: `✕ 错误 ${n.error}`, tone: "danger", size: "sm" }),
+        );
+        root.appendChild(summary);
+
+        const issues = opts.modules.filter(m => m.state !== "ok");
+        if (issues.length) {
+            const list = lvxH("div", { style: { display: "flex", flexDirection: "column", gap: "4px", width: "100%" } });
+            for (const m of issues) {
+                list.appendChild(lvxH("div", {
+                    ariaLabel: `${stateText[m.state]} · ${m.name} · ${m.message || ""}`,
+                    style: {
+                        display: "flex", alignItems: "center", gap: "8px", padding: "6px 10px",
+                        borderRadius: "var(--lvx-r-sm)", minWidth: "0",
+                        background: m.state === "error" ? "var(--lvx-danger-tint)" : "var(--lvx-energy-tint)",
+                        border: `1px solid color-mix(in srgb, ${m.state === "error" ? "var(--lvx-danger)" : "var(--lvx-energy)"} 28%, transparent)`,
+                    },
+                },
+                    lvxH("span", { text: m.state === "error" ? "✕" : "⚠", style: { color: m.state === "error" ? "var(--lvx-danger)" : "var(--lvx-energy)", fontWeight: "800", flexShrink: "0" }, "aria-hidden": "true" }),
+                    lvxH("div", { style: { display: "flex", flexDirection: "column", gap: "1px", flex: "1", minWidth: "0" } },
+                        lvxH("strong", { text: m.name, style: { fontSize: "12px" } }),
+                        m.message ? lvxH("span", { text: m.message, style: { fontSize: "11px", color: "var(--lvx-text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }) : null,
+                    ),
+                    m.onFix ? lvxH("button", { type: "button", class: "lvx-pill-btn", text: "修复", onclick: () => m.onFix?.() }) : null,
+                ));
+            }
+            root.appendChild(list);
+        } else if (!opts.scanning) {
+            root.appendChild(lvxH("div", { role: "status", text: "✓ 全部模块健康，无需处理", style: { fontSize: "12px", color: "var(--lvx-success)" } }));
+        }
+    };
+    render();
+    return root as HTMLDivElement;
+}
+
+/** 159. 一次性撤销状态条 UndoStrip（来源：雷切 snippet-stack / 人脉 DashboardView 撤销提示收敛） */
+export function lvxUndoStrip(opts: {
+    message: string;
+    durationMs?: number;
+    onUndo?: () => void;
+    onExpire?: () => void;
+}): HTMLDivElement & { dismiss: () => void } {
+    const root = lvxH("div", {
+        class: "lvx-undostrip",
+        role: "status",
+        ariaLive: "polite",
+        style: {
+            display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px",
+            width: "100%", padding: "7px 12px", borderRadius: "var(--lvx-r-md)",
+            background: "var(--lvx-ink)", color: "var(--lvx-ink-text)",
+            boxShadow: "var(--lvx-shadow-2)",
+        },
+    },
+        lvxH("span", { text: opts.message, style: { fontSize: "12px", minWidth: "0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }),
+        lvxH("button", {
+            type: "button",
+            text: "↶ 撤销",
+            ariaLabel: `撤销：${opts.message}`,
+            style: {
+                border: "1px solid rgba(255,255,255,0.25)", background: "rgba(255,255,255,0.08)", color: "#fff",
+                fontSize: "11px", fontWeight: "650", padding: "3px 10px", borderRadius: "var(--lvx-r-sm)",
+                cursor: "pointer", flexShrink: "0", font: "inherit",
+            },
+            onclick: () => { api.dismiss(); opts.onUndo?.(); },
+        }),
+    ) as HTMLDivElement & { dismiss: () => void };
+
+    const api = root;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const arm = () => {
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(() => {
+            if (!(root as any).isConnected) return;
+            api.dismiss();
+            opts.onExpire?.();
+        }, opts.durationMs ?? 6000);
+    };
+    api.dismiss = () => {
+        if (timer) clearTimeout(timer);
+        root.remove();
+    };
+    arm();
+    return api;
+}
+
+/** 160. 版本差异清单 VersionDiffList（来源：雷切 settings-sections 配置包差异——零 CSS 语义版） */
+export function lvxVersionDiffList(opts: {
+    added?: Array<{ label: string; meta?: string }>;
+    removed?: Array<{ label: string; meta?: string }>;
+    changed?: Array<{ label: string; from: string; to: string }>;
+    currentTitle?: string;
+    targetTitle?: string;
+    onRollback?: () => void;
+}): HTMLDivElement {
+    const root = lvxH("div", {
+        class: "lvx-verdiff",
+        role: "region",
+        ariaLabel: "版本差异清单",
+        style: { display: "flex", flexDirection: "column", gap: "8px", width: "100%" },
+    });
+
+    const section = (glyph: string, tone: string, label: string, rows: Array<{ text: string; meta?: string }> | undefined) => {
+        const list = rows || [];
+        if (!list.length) return null;
+        const box = lvxH("div", { style: { display: "flex", flexDirection: "column", gap: "4px", width: "100%" } },
+            lvxH("div", { style: { display: "flex", alignItems: "center", gap: "6px" } },
+                lvxH("strong", { text: `${glyph} ${label} · ${list.length}`, style: { fontSize: "12px", color: tone } }),
+            ),
+            ...list.map(r => lvxH("div", {
+                style: {
+                    display: "flex", alignItems: "center", gap: "8px", padding: "5px 10px",
+                    borderRadius: "var(--lvx-r-sm)", background: "var(--lvx-surface-sunken)", minWidth: "0",
+                },
+            },
+                lvxH("span", { text: r.text, style: { fontSize: "12px", flex: "1", minWidth: "0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }),
+                r.meta ? lvxH("span", { text: r.meta, style: { fontSize: "11px", color: "var(--lvx-text-muted)", flexShrink: "0", fontVariantNumeric: "tabular-nums" } }) : null,
+            )),
+        );
+        return box;
+    };
+
+    const nTotal = (opts.added?.length || 0) + (opts.removed?.length || 0) + (opts.changed?.length || 0);
+    root.appendChild(lvxH("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", width: "100%", flexWrap: "wrap" } },
+        lvxH("strong", { text: `版本差异（${nTotal} 项）`, style: { fontSize: "13px" } }),
+        lvxH("span", { text: `${opts.currentTitle || "当前"} → ${opts.targetTitle || "目标版本"}`, style: { fontSize: "11px", color: "var(--lvx-text-muted)", fontVariantNumeric: "tabular-nums" } }),
+        opts.onRollback ? lvxH("button", { type: "button", class: "lvx-pill-btn", text: "↩ 回滚到当前", onclick: () => opts.onRollback?.() }) : null,
+    ));
+
+    const g1 = section("+", "var(--lvx-success)", "新增", opts.added?.map(a => ({ text: a.label, meta: a.meta })));
+    const g2 = section("−", "var(--lvx-danger)", "移除", opts.removed?.map(a => ({ text: a.label, meta: a.meta })));
+    const g3 = section("~", "var(--lvx-energy)", "变更", opts.changed?.map(a => ({ text: a.label, meta: `${a.from} → ${a.to}` })));
+    if (g1) root.appendChild(g1);
+    if (g2) root.appendChild(g2);
+    if (g3) root.appendChild(g3);
+    if (!nTotal) root.appendChild(lvxH("div", { role: "status", text: "两个版本内容一致，无差异", style: { fontSize: "12px", color: "var(--lvx-text-muted)" } }));
+    return root as HTMLDivElement;
+}
+
+/** 161. 行前核对清单编辑器 ChecklistEditor（来源：人脉 PersonItinerary——零 CSS） */
+export function lvxChecklistEditor(opts: {
+    items?: Array<{ text: string; done?: boolean }>;
+    max?: number;
+    placeholder?: string;
+    onChange?: (items: Array<{ text: string; done: boolean }>) => void;
+}): HTMLDivElement {
+    let items = (opts.items || []).map(i => ({ text: i.text, done: !!i.done }));
+    const root = lvxH("div", {
+        class: "lvx-checklist",
+        role: "group",
+        ariaLabel: "核对清单",
+        style: { display: "flex", flexDirection: "column", gap: "5px", width: "100%" },
+    });
+
+    const emit = () => opts.onChange?.(items.map(i => ({ ...i })));
+    const render = () => {
+        root.innerHTML = "";
+        for (const [i, it] of items.entries()) {
+            root.appendChild(lvxH("div", {
+                style: {
+                    display: "flex", alignItems: "center", gap: "8px", padding: "5px 10px",
+                    borderRadius: "var(--lvx-r-sm)", background: "var(--lvx-surface)", border: "1px solid var(--lvx-border)", minWidth: "0",
+                },
+            },
+                lvxH("button", {
+                    type: "button",
+                    text: it.done ? "✓" : "○",
+                    ariaLabel: `${it.done ? "标记未完成" : "标记已完成"}：${it.text}`,
+                    ariaPressed: it.done ? "true" : "false",
+                    style: {
+                        border: "0", background: "transparent", cursor: "pointer", font: "inherit", padding: "0 2px",
+                        color: it.done ? "var(--lvx-success)" : "var(--lvx-text-muted)", fontWeight: "800", flexShrink: "0",
+                    },
+                    onclick: () => { items[i] = { ...it, done: !it.done }; emit(); render(); },
+                }),
+                lvxH("span", {
+                    text: it.text,
+                    style: {
+                        fontSize: "12px", flex: "1", minWidth: "0", wordBreak: "break-word",
+                        textDecoration: it.done ? "line-through" : "none", opacity: it.done ? ".6" : "1",
+                    },
+                }),
+                lvxH("button", {
+                    type: "button", class: "lvx-chip__close", text: "✕",
+                    ariaLabel: `删除：${it.text}`,
+                    onclick: () => { items.splice(i, 1); emit(); render(); },
+                }),
+            ));
+        }
+        const input = lvxH("input", {
+            type: "text", class: "lvx-input",
+            placeholder: opts.placeholder || "添加核对项，回车确认",
+            ariaLabel: "添加核对项",
+            style: { width: "100%", minHeight: "34px" },
+            onkeydown: (ev: KeyboardEvent) => {
+                if (ev.isComposing || ev.keyCode === 229) return;
+                if (ev.key === "Enter") {
+                    ev.preventDefault();
+                    const v = (ev.target as HTMLInputElement).value.trim();
+                    if (v && (!opts.max || items.length < opts.max)) {
+                        items.push({ text: v, done: false });
+                        (ev.target as HTMLInputElement).value = "";
+                        emit(); render();
+                        (root.querySelector("input") as HTMLInputElement)?.focus();
+                    }
+                }
+            },
+        }) as HTMLInputElement;
+        root.appendChild(input);
+        if (opts.max) {
+            root.appendChild(lvxH("span", { text: `${items.length}/${opts.max}`, style: { fontSize: "10px", color: "var(--lvx-text-muted)", fontVariantNumeric: "tabular-nums" } }));
+        }
+    };
+    render();
+    return root as HTMLDivElement;
+}
+
+/** 162. 列表密度切换 DensitySwitch（来源：常用 dialog.ts 舒适↔紧凑一键切换） */
+export function lvxDensitySwitch(opts: {
+    value?: "cozy" | "compact";
+    cozyLabel?: string;
+    compactLabel?: string;
+    onChange?: (v: "cozy" | "compact") => void;
+}): HTMLButtonElement {
+    let value = opts.value || "cozy";
+    const btn = lvxH("button", {
+        type: "button",
+        class: "lvx-density",
+        ariaPressed: value === "compact" ? "true" : "false",
+        ariaLabel: `列表密度：当前${value === "compact" ? "紧凑" : "舒适"}，点击切换`,
+        title: "切换列表密度（舒适 ↔ 紧凑）",
+        style: {
+            display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px",
+            borderRadius: "var(--lvx-r-sm)", background: "var(--lvx-surface)", border: "1px solid var(--lvx-border)",
+            cursor: "pointer", font: "inherit", fontSize: "12px", color: "var(--lvx-text)", flexShrink: "0",
+            transition: "all var(--lvx-dur-1) var(--lvx-ease)",
+        },
+        onclick: () => {
+            value = value === "cozy" ? "compact" : "cozy";
+            btn.setAttribute("aria-pressed", value === "compact" ? "true" : "false");
+            btn.setAttribute("aria-label", `列表密度：当前${value === "compact" ? "紧凑" : "舒适"}，点击切换`);
+            (btn.lastChild as HTMLElement).textContent = value === "compact" ? " compact" : " 舒适";
+            opts.onChange?.(value);
+        },
+    },
+        lvxH("span", { text: value === "compact" ? "☷" : "☰", "aria-hidden": "true" }),
+        lvxH("span", { text: value === "compact" ? " compact" : " 舒适" }),
+    ) as HTMLButtonElement;
+    return btn;
+}
+
+/** 163. 文内查找条 FindBar（来源：拾遗 ReaderSearch / 雷切 doc-preview-find 收敛） */
+export function lvxFindBar(opts: {
+    total?: number;
+    current?: number;
+    caseSensitive?: boolean;
+    placeholder?: string;
+    onQuery?: (q: string, caseSensitive: boolean) => void;
+    onNext?: () => void;
+    onPrev?: () => void;
+    onClose?: () => void;
+}): HTMLDivElement {
+    let q = "";
+    let cs = opts.caseSensitive ?? false;
+    const root = lvxH("div", {
+        class: "lvx-findbar",
+        role: "search",
+        ariaLabel: "文内查找",
+        style: {
+            display: "flex", alignItems: "center", flexWrap: "wrap", gap: "5px", width: "100%",
+            padding: "6px 10px", borderRadius: "var(--lvx-r-md)",
+            background: "var(--lvx-surface-elevated)", border: "1px solid var(--lvx-border-strong)",
+            boxShadow: "var(--lvx-shadow-2)",
+        },
+    });
+
+    const render = () => {
+        root.innerHTML = "";
+        const input = lvxH("input", {
+            type: "text", class: "lvx-input",
+            placeholder: opts.placeholder || "查找...",
+            ariaLabel: "查找关键词",
+            value: q,
+            style: { flex: "1", minWidth: "120px", minHeight: "32px" },
+            oninput: (e: Event) => { q = (e.target as HTMLInputElement).value; opts.onQuery?.(q, cs); },
+            onkeydown: (ev: KeyboardEvent) => {
+                if (ev.isComposing || ev.keyCode === 229) return;
+                if (ev.key === "Enter") { ev.preventDefault(); opts.onNext?.(); }
+                else if (ev.key === "Escape") { ev.preventDefault(); api.close(); }
+            },
+        }) as HTMLInputElement;
+
+        const count = lvxH("span", {
+            role: "status",
+            text: opts.total !== undefined && q ? `${opts.current ?? 0}/${opts.total}` : "",
+            style: { fontSize: "11px", color: opts.total ? "var(--lvx-text)" : "var(--lvx-text-muted)", fontVariantNumeric: "tabular-nums", flexShrink: "0", minWidth: "34px", textAlign: "center" },
+        });
+
+        root.appendChild(input);
+        root.appendChild(count);
+        root.appendChild(lvxH("button", {
+            type: "button", class: "lvx-pill-btn", text: "Aa",
+            ariaPressed: cs ? "true" : "false",
+            ariaLabel: "区分大小写",
+            title: "区分大小写",
+            onclick: () => { cs = !cs; opts.onQuery?.(q, cs); render(); const inp = root.querySelector("input") as HTMLInputElement; inp?.focus(); },
+        }));
+        root.appendChild(lvxH("button", { type: "button", class: "lvx-pill-btn", text: "↑", ariaLabel: "上一个命中", onclick: () => opts.onPrev?.() }));
+        root.appendChild(lvxH("button", { type: "button", class: "lvx-pill-btn", text: "↓", ariaLabel: "下一个命中", onclick: () => opts.onNext?.() }));
+        root.appendChild(lvxH("button", { type: "button", class: "lvx-chip__close", text: "✕", ariaLabel: "关闭查找", onclick: () => api.close() }));
+    };
+
+    const api = root as HTMLDivElement & { close: () => void };
+    api.close = () => {
+        api.remove();
+        opts.onClose?.();
+    };
+    render();
+    return api;
+}

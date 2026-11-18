@@ -1090,8 +1090,8 @@ transition:all var(--lvx-dur-1) var(--lvx-ease);
 }
 [data-lv-ui] .lvx-habitcard:hover{border-color:var(--lvx-brand-soft);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-2);}
 [data-lv-ui] .lvx-habitcard.is-complete{background:var(--lvx-success-tint);border-color:rgba(47,158,104,.24);}
-[data-lv-ui] .lvx-habitcard__top{display:flex;align-items:center;justify-content:space-between;gap:10px;}
-[data-lv-ui] .lvx-habitcard__main{display:flex;align-items:center;gap:10px;min-width:0;flex:1;}
+[data-lv-ui] .lvx-habitcard__top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:wrap;}
+[data-lv-ui] .lvx-habitcard__main{display:flex;align-items:center;gap:10px;min-width:0;flex:1 1 140px;}
 [data-lv-ui] .lvx-habitcard__icon{
 display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;
 width:40px;height:40px;border-radius:var(--lvx-r-md);
@@ -1135,7 +1135,7 @@ border:1px solid var(--lvx-border);box-shadow:var(--lvx-inner-sheen),var(--lvx-s
 [data-lv-ui] .lvx-statcard__row{display:flex;align-items:baseline;justify-content:space-between;gap:6px;}
 [data-lv-ui] .lvx-statcard__val{font-family:var(--lvx-font-num);font-size:22px;font-weight:750;color:var(--lvx-text);font-variant-numeric:tabular-nums;}
 [data-lv-ui] .lvx-desc{
-display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));
 border-radius:var(--lvx-r-md);border:1px solid var(--lvx-border);
 background:var(--lvx-surface);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-1);overflow:hidden;
 }
@@ -1300,7 +1300,7 @@ font-size:11.5px;color:var(--lvx-ink-muted);
 [data-lv-ui] .lvx-toast{border-left:4px solid var(--lvx-brand);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-2);}
 [data-lv-ui] .lvx-seqcard__row{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:var(--lvx-r-sm);background:var(--lvx-surface-sunken);border:1px solid var(--lvx-border);font-size:12.5px;cursor:pointer;transition:all var(--lvx-dur-1) var(--lvx-ease);}
 [data-lv-ui] .lvx-seqcard__row[data-revealed="true"]{background:var(--lvx-surface);border-color:rgba(47,158,104,.28);box-shadow:var(--lvx-inner-sheen);}
-[data-lv-ui] .lvx-fsrsbar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;width:100%;}
+[data-lv-ui] .lvx-fsrsbar{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px;width:100%;}
 [data-lv-ui] .lvx-fsrsbar__btn{display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 8px;border-radius:var(--lvx-r-md);background:var(--lvx-surface);border:1px solid var(--lvx-border);border-top:3px solid var(--lvx-brand);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-1);cursor:pointer;transition:all var(--lvx-dur-1) var(--lvx-ease);}
 [data-lv-ui] .lvx-fsrsbar__btn:hover{transform:translateY(-1px);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-2);}
 [data-lv-ui] .lvx-ticket{display:flex;align-items:stretch;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:14px 18px;border-radius:var(--lvx-r-lg);background:linear-gradient(135deg,var(--lvx-surface) 0%,var(--lvx-energy-tint) 100%);border:1px solid rgba(245,158,11,.32);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-2);width:100%;}
@@ -4586,7 +4586,7 @@ export function lvxFsrsRatingBar(opts?: {
             onclick: () => opts?.onRate?.(it.grade),
         },
             lvxH("span", { style: { fontSize: "11.5px", fontWeight: "700", color: borderColors[it.grade] }, text: `⏱ ${it.interval}` }),
-            lvxH("strong", { style: { fontSize: "13px" }, text: it.label }),
+            lvxH("strong", { style: { fontSize: "12.5px", whiteSpace: "nowrap" }, text: it.label }),
             lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "4px", marginTop: "2px" } },
                 lvxKbd(it.key),
                 it.stabilityDelta ? lvxH("span", { style: { fontSize: "10.5px", color: "var(--lvx-text-muted)" }, text: it.stabilityDelta }) : null,
@@ -4616,9 +4616,9 @@ export function lvxDeckTreeCard(opts: {
                 border: "1px solid var(--lvx-border)",
             },
         },
-            lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "8px" } },
+            lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "6px 8px", minWidth: "0", flex: "1 1 120px", flexWrap: "wrap" } },
                 lvxH("span", { text: d.depth ? "↳ 🗂" : "📚" }),
-                lvxH("strong", { style: { fontSize: "13px" }, text: d.name }),
+                lvxH("strong", { style: { fontSize: "13px", minWidth: "0" }, text: d.name }),
                 d.retention ? lvxTag({ text: `留存 ${d.retention}`, size: "sm" }) : null,
             ),
             lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "6px" } },

@@ -54,7 +54,7 @@ export interface LvIconOptions {
 /** 统一线性图标 SVG 工厂（aria-hidden 装饰件；语义入口由使用方 label 承担） */
 export function lvIcon(name: LvIconName, opts: LvIconOptions = {}): string {
     const cls = opts.className ? ` ${opts.className}` : "";
-    const sizeAttr = opts.size ? ` width="${opts.size}" height="${opts.size}"` : "";
+    const sz = opts.size ? String(opts.size) : "1em";
     const stroke = opts.strokeWidth ?? 1.7;
-    return `<svg class="lv-icon${cls}"${sizeAttr} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round" style="fill:none!important;stroke:currentColor;" aria-hidden="true" focusable="false"><path d="${LV_ICON_PATHS[name]}" fill="none" /></svg>`;
+    return `<svg class="lv-icon${cls}" width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round" style="fill:none!important;stroke:currentColor;flex-shrink:0;" aria-hidden="true" focusable="false"><path d="${LV_ICON_PATHS[name]}" fill="none" /></svg>`;
 }

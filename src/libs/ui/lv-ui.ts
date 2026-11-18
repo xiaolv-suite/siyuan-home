@@ -1065,7 +1065,8 @@ export const LV_UI_CSS = `
 /* ---- SwipeAction (Touch/Gesture)：左滑露出胶囊操作 ---- */
 [data-lv-ui] .lvx-swipe{
   position:relative;overflow:hidden;border-radius:var(--lvx-r-md);
-  border:1px solid var(--lvx-border);background:var(--lvx-canvas);user-select:none;
+  border:1px solid var(--lvx-border);background:var(--lvx-surface-sunken);
+  box-shadow:var(--lvx-inner-recess),var(--lvx-shadow-1);user-select:none;
 }
 [data-lv-ui] .lvx-swipe__actions{
   position:absolute;top:0;right:0;bottom:0;display:flex;align-items:center;gap:6px;padding:0 10px;
@@ -1073,9 +1074,217 @@ export const LV_UI_CSS = `
 [data-lv-ui] .lvx-swipe__front{
   position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;
   padding:12px 14px;background:var(--lvx-surface);
+  box-shadow:2px 0 12px rgba(28,27,38,.08);
   transition:transform var(--lvx-dur-2) var(--lvx-ease);
 }
 [data-lv-ui] .lvx-swipe[data-revealed="true"] .lvx-swipe__front{transform:translateX(-148px);}
+
+/* ========================================================================= */
+/* 8·十、v3 全生态实战复合组件扩展（ProgressRing / Collapse / WeekStrip /     */
+/*       ActionBanner / ReminderStrip / FilterBar / BulkBar / HabitCard /    */
+/*       MoodPicker / SegmentedBar / StatGrid / Descriptions / CodeBlock）   */
+/* ========================================================================= */
+
+/* ---- 全局线性图标尺寸防撑爆护栏 ---- */
+[data-lv-ui] .lv-icon{display:inline-block;width:1em;height:1em;vertical-align:-.125em;flex-shrink:0;}
+
+/* ---- ProgressRing：环形进度仪表盘（sm/md/lg 三尺寸 + 四色阶） ---- */
+[data-lv-ui] .lvx-ring{position:relative;display:inline-flex;align-items:center;justify-content:center;width:72px;height:72px;flex-shrink:0;}
+[data-lv-ui] .lvx-ring--sm{width:48px;height:48px;}
+[data-lv-ui] .lvx-ring--lg{width:96px;height:96px;}
+[data-lv-ui] .lvx-ring__svg{width:100%;height:100%;transform:rotate(-90deg);}
+[data-lv-ui] .lvx-ring__track{fill:none;stroke:var(--lvx-surface-sunken);stroke-width:6;}
+[data-lv-ui] .lvx-ring__bar{fill:none;stroke:var(--lvx-brand);stroke-width:6;stroke-linecap:round;transition:stroke-dashoffset var(--lvx-dur-2) var(--lvx-ease);}
+[data-lv-ui] .lvx-ring--energy .lvx-ring__bar{stroke:var(--lvx-energy);}
+[data-lv-ui] .lvx-ring--success .lvx-ring__bar{stroke:var(--lvx-success);}
+[data-lv-ui] .lvx-ring--danger .lvx-ring__bar{stroke:var(--lvx-danger);}
+[data-lv-ui] .lvx-ring__center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;line-height:1.1;}
+[data-lv-ui] .lvx-ring__val{font-family:var(--lvx-font-num);font-size:15px;font-weight:750;color:var(--lvx-text);}
+[data-lv-ui] .lvx-ring--sm .lvx-ring__val{font-size:11px;}
+[data-lv-ui] .lvx-ring--lg .lvx-ring__val{font-size:20px;}
+[data-lv-ui] .lvx-ring__sub{font-size:10px;color:var(--lvx-text-muted);margin-top:2px;}
+
+/* ---- Collapse / Accordion：折叠手风琴面板（原生 details/summary 无障碍） ---- */
+[data-lv-ui] .lvx-collapse{display:flex;flex-direction:column;gap:8px;width:100%;}
+[data-lv-ui] .lvx-collapse__item{border-radius:var(--lvx-r-md);border:1px solid var(--lvx-border);background:var(--lvx-surface);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-1);overflow:hidden;}
+[data-lv-ui] .lvx-collapse__head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;cursor:pointer;user-select:none;font-size:13px;font-weight:600;color:var(--lvx-text);list-style:none;transition:background var(--lvx-dur-1) var(--lvx-ease);}
+[data-lv-ui] .lvx-collapse__head::-webkit-details-marker{display:none;}
+[data-lv-ui] .lvx-collapse__head:hover{background:var(--lvx-brand-tint);}
+[data-lv-ui] .lvx-collapse__arrow{font-size:12px;color:var(--lvx-text-muted);transition:transform var(--lvx-dur-1) var(--lvx-ease);}
+[data-lv-ui] .lvx-collapse__item[open] .lvx-collapse__arrow{transform:rotate(180deg);color:var(--lvx-brand);}
+[data-lv-ui] .lvx-collapse__body{padding:10px 14px 12px;border-top:1px solid var(--lvx-border);font-size:12.5px;color:var(--lvx-text-muted);background:var(--lvx-canvas);}
+
+/* ---- WeekStrip：七日打卡状态胶片条 ---- */
+[data-lv-ui] .lvx-weekstrip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;width:100%;}
+[data-lv-ui] .lvx-daychip{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  padding:8px 4px;border-radius:var(--lvx-r-md);border:1px solid var(--lvx-border);
+  background:var(--lvx-surface);color:var(--lvx-text);cursor:pointer;
+  box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-1);
+  transition:transform var(--lvx-dur-1) var(--lvx-ease),border-color var(--lvx-dur-1) var(--lvx-ease),box-shadow var(--lvx-dur-1) var(--lvx-ease);
+}
+[data-lv-ui] .lvx-daychip:hover{transform:translateY(-1px);border-color:var(--lvx-brand-soft);}
+[data-lv-ui] .lvx-daychip__wk{font-size:10.5px;color:var(--lvx-text-muted);font-weight:500;}
+[data-lv-ui] .lvx-daychip__num{font-family:var(--lvx-font-num);font-size:15px;font-weight:700;line-height:1.15;}
+[data-lv-ui] .lvx-daychip__dot{width:5px;height:5px;border-radius:50%;background:var(--lvx-neutral-bg-strong);margin-top:2px;}
+[data-lv-ui] .lvx-daychip--complete{background:var(--lvx-success-tint);border-color:rgba(47,158,104,.24);color:var(--lvx-success);}
+[data-lv-ui] .lvx-daychip--complete .lvx-daychip__dot{background:var(--lvx-success);}
+[data-lv-ui] .lvx-daychip--partial{background:var(--lvx-brand-tint);border-color:rgba(106,110,224,.22);color:var(--lvx-brand);}
+[data-lv-ui] .lvx-daychip--partial .lvx-daychip__dot{background:var(--lvx-brand);}
+[data-lv-ui] .lvx-daychip--today{
+  background:linear-gradient(180deg,#787CEB 0%,var(--lvx-brand) 100%)!important;
+  border-color:rgba(255,255,255,.2)!important;color:var(--lvx-on-brand)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 4px 12px rgba(106,110,224,.34)!important;
+}
+[data-lv-ui] .lvx-daychip--today .lvx-daychip__wk{color:rgba(255,255,255,.82);}
+[data-lv-ui] .lvx-daychip--today .lvx-daychip__dot{background:#FFFFFF;}
+
+/* ---- ActionBanner：下一步行动领航条 & 免死金牌救赎横幅（含 SVG 图标尺寸锁） ---- */
+[data-lv-ui] .lvx-actbanner{
+  display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
+  padding:14px 18px;border-radius:var(--lvx-r-lg);
+  background:var(--lvx-surface);border:1px solid var(--lvx-border);
+  border-left:4px solid var(--lvx-brand);
+  box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-2);
+}
+[data-lv-ui] .lvx-actbanner--energy{background:var(--lvx-energy-tint);border-color:rgba(245,158,11,.28);border-left-color:var(--lvx-energy);}
+[data-lv-ui] .lvx-actbanner--success{background:var(--lvx-success-tint);border-color:rgba(47,158,104,.28);border-left-color:var(--lvx-success);}
+[data-lv-ui] .lvx-actbanner__main{display:flex;align-items:center;gap:12px;min-width:0;flex:1;}
+[data-lv-ui] .lvx-actbanner__icon{
+  display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;
+  width:42px;height:42px;border-radius:var(--lvx-r-md);
+  background:var(--lvx-brand-tint);color:var(--lvx-brand);font-size:20px;
+}
+[data-lv-ui] .lvx-actbanner--energy .lvx-actbanner__icon{background:rgba(245,158,11,.18);color:var(--lvx-energy-strong);}
+[data-lv-ui] .lvx-actbanner__info{display:flex;flex-direction:column;gap:2px;min-width:0;}
+[data-lv-ui] .lvx-actbanner__eyebrow{font-size:11px;font-weight:700;color:var(--lvx-brand);letter-spacing:.3px;text-transform:uppercase;}
+[data-lv-ui] .lvx-actbanner--energy .lvx-actbanner__eyebrow{color:var(--lvx-energy-strong);}
+[data-lv-ui] .lvx-actbanner__title{font-size:15px;font-weight:700;color:var(--lvx-text);line-height:1.3;}
+[data-lv-ui] .lvx-actbanner__desc{font-size:12px;color:var(--lvx-text-muted);}
+[data-lv-ui] .lvx-actbanner__actions{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;flex-shrink:0;}
+[data-lv-ui] .lvx-actbanner__actions svg{width:15px!important;height:15px!important;flex-shrink:0;}
+
+/* ---- ReminderStrip：日期提醒与可勾选待办速览横幅 ---- */
+[data-lv-ui] .lvx-remstrip{
+  display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  padding:12px 16px;border-radius:var(--lvx-r-lg);
+  background:var(--lvx-surface-sunken);border:1px solid var(--lvx-border);
+  box-shadow:var(--lvx-inner-recess);
+}
+[data-lv-ui] .lvx-remstrip__body{display:flex;flex-direction:column;gap:8px;flex:1;min-width:200px;}
+[data-lv-ui] .lvx-remstrip__head{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:var(--lvx-text);}
+[data-lv-ui] .lvx-remstrip__chips{display:flex;flex-wrap:wrap;gap:6px;}
+[data-lv-ui] .lvx-remchip{
+  display:inline-flex;align-items:center;gap:5px;padding:4px 10px;
+  border-radius:var(--lvx-r-pill);border:1px solid var(--lvx-border);
+  background:var(--lvx-surface);color:var(--lvx-text);font-size:12px;
+  box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-1);cursor:pointer;
+  transition:border-color var(--lvx-dur-1) var(--lvx-ease),transform var(--lvx-dur-1) var(--lvx-ease);
+}
+[data-lv-ui] .lvx-remchip:hover{border-color:var(--lvx-brand-soft);transform:translateY(-1px);}
+[data-lv-ui] .lvx-remchip.is-done{opacity:.58;text-decoration:line-through;background:var(--lvx-neutral-bg);}
+[data-lv-ui] .lvx-remchip__meta{font-size:11px;color:var(--lvx-brand);font-weight:600;}
+
+/* ---- FilterBar & BulkBar：搜索筛选整理栏 + 批量多选浮动工具栏 ---- */
+[data-lv-ui] .lvx-filterbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%;}
+[data-lv-ui] .lvx-filterbar__search{
+  display:flex;align-items:center;gap:8px;flex:1;min-width:180px;
+  min-height:36px;padding:0 12px;border-radius:var(--lvx-r-pill);
+  background:var(--lvx-surface);border:1px solid var(--lvx-border);
+  box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-1);
+}
+[data-lv-ui] .lvx-filterbar__search input{flex:1;border:none;background:transparent;color:var(--lvx-text);font:inherit;font-size:13px;outline:none;}
+[data-lv-ui] .lvx-bulkbar{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  padding:8px 14px;border-radius:var(--lvx-r-pill);
+  background:var(--lvx-ink);color:var(--lvx-ink-text);
+  box-shadow:var(--lvx-shadow-2);font-size:12.5px;
+}
+[data-lv-ui] .lvx-bulkbar__actions{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;}
+
+/* ---- HabitCard：全功能习惯打卡业务卡片 ---- */
+[data-lv-ui] .lvx-habitcard{
+  display:flex;flex-direction:column;gap:10px;padding:14px 16px;
+  border-radius:var(--lvx-r-lg);background:var(--lvx-surface);
+  border:1px solid var(--lvx-border);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-1);
+  transition:border-color var(--lvx-dur-1) var(--lvx-ease),box-shadow var(--lvx-dur-1) var(--lvx-ease),transform var(--lvx-dur-1) var(--lvx-ease);
+}
+[data-lv-ui] .lvx-habitcard:hover{border-color:var(--lvx-brand-soft);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-2);}
+[data-lv-ui] .lvx-habitcard.is-complete{background:var(--lvx-success-tint);border-color:rgba(47,158,104,.24);}
+[data-lv-ui] .lvx-habitcard__top{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+[data-lv-ui] .lvx-habitcard__main{display:flex;align-items:center;gap:10px;min-width:0;flex:1;}
+[data-lv-ui] .lvx-habitcard__icon{
+  display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;
+  width:40px;height:40px;border-radius:var(--lvx-r-md);
+  background:var(--lvx-brand-tint);color:var(--lvx-brand);font-size:18px;
+}
+[data-lv-ui] .lvx-habitcard__badges{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap;}
+[data-lv-ui] .lvx-habitcard__foot{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+
+/* ---- MoodPicker：五级精力/心流情绪选择器 ---- */
+[data-lv-ui] .lvx-mood{
+  display:inline-flex;align-items:center;gap:6px;padding:4px 8px;
+  border-radius:var(--lvx-r-pill);background:var(--lvx-surface-sunken);
+  border:1px solid var(--lvx-border);box-shadow:var(--lvx-inner-recess);flex-wrap:wrap;
+}
+[data-lv-ui] .lvx-mood__btn{
+  display:inline-flex;align-items:center;gap:4px;padding:4px 10px;
+  border-radius:var(--lvx-r-pill);border:1px solid transparent;background:transparent;
+  color:var(--lvx-text-muted);font-size:12px;font-weight:600;cursor:pointer;
+  transition:background var(--lvx-dur-1) var(--lvx-ease),transform var(--lvx-dur-1) var(--lvx-ease),box-shadow var(--lvx-dur-1) var(--lvx-ease);
+}
+[data-lv-ui] .lvx-mood__btn:hover{background:var(--lvx-neutral-bg);color:var(--lvx-text);transform:translateY(-1px);}
+[data-lv-ui] .lvx-mood__btn[aria-checked="true"]{
+  background:var(--lvx-surface-elevated);color:var(--lvx-brand);
+  border-color:var(--lvx-brand-soft);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-1);
+}
+
+/* ---- SegmentedBar：多色堆叠分段比例条 + 图例 ---- */
+[data-lv-ui] .lvx-segbar{display:flex;flex-direction:column;gap:8px;width:100%;}
+[data-lv-ui] .lvx-segbar__track{
+  display:flex;width:100%;height:10px;border-radius:var(--lvx-r-pill);
+  background:var(--lvx-surface-sunken);border:1px solid var(--lvx-border);
+  overflow:hidden;gap:2px;padding:1px;box-shadow:var(--lvx-inner-recess);
+}
+[data-lv-ui] .lvx-segbar__part{height:100%;border-radius:var(--lvx-r-pill);transition:width var(--lvx-dur-2) var(--lvx-ease);}
+[data-lv-ui] .lvx-segbar__legend{display:flex;flex-wrap:wrap;gap:12px;font-size:11.5px;color:var(--lvx-text-muted);}
+[data-lv-ui] .lvx-segbar__legitem{display:inline-flex;align-items:center;gap:5px;}
+[data-lv-ui] .lvx-segbar__dot{width:8px;height:8px;border-radius:50%;}
+
+/* ---- StatGrid：多维指标统计卡矩阵 ---- */
+[data-lv-ui] .lvx-statgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;width:100%;}
+[data-lv-ui] .lvx-statcard{
+  display:flex;flex-direction:column;gap:4px;padding:12px 14px;
+  border-radius:var(--lvx-r-md);background:var(--lvx-surface);
+  border:1px solid var(--lvx-border);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-1);
+}
+[data-lv-ui] .lvx-statcard__label{font-size:11.5px;color:var(--lvx-text-muted);font-weight:500;}
+[data-lv-ui] .lvx-statcard__row{display:flex;align-items:baseline;justify-content:space-between;gap:6px;}
+[data-lv-ui] .lvx-statcard__val{font-family:var(--lvx-font-num);font-size:22px;font-weight:750;color:var(--lvx-text);font-variant-numeric:tabular-nums;}
+
+/* ---- Descriptions：结构化键值属性描述表 ---- */
+[data-lv-ui] .lvx-desc{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  border-radius:var(--lvx-r-md);border:1px solid var(--lvx-border);
+  background:var(--lvx-surface);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-1);overflow:hidden;
+}
+[data-lv-ui] .lvx-desc--col1{grid-template-columns:1fr;}
+[data-lv-ui] .lvx-desc__cell{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 14px;border-bottom:1px solid var(--lvx-border);font-size:12.5px;}
+[data-lv-ui] .lvx-desc__label{color:var(--lvx-text-muted);font-weight:500;flex-shrink:0;}
+[data-lv-ui] .lvx-desc__val{color:var(--lvx-text);font-weight:600;text-align:right;min-width:0;overflow:hidden;text-overflow:ellipsis;}
+
+/* ---- CodeBlock：代码与常用短语片段预览卡 ---- */
+[data-lv-ui] .lvx-codeblock{
+  display:flex;flex-direction:column;border-radius:var(--lvx-r-md);
+  background:var(--lvx-ink);color:var(--lvx-ink-text);
+  border:1px solid rgba(255,255,255,.1);box-shadow:var(--lvx-shadow-2);overflow:hidden;
+}
+[data-lv-ui] .lvx-codeblock__head{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:7px 12px;background:rgba(255,255,255,.05);border-bottom:1px solid rgba(255,255,255,.08);
+  font-size:11.5px;color:var(--lvx-ink-muted);
+}
+[data-lv-ui] .lvx-codeblock__pre{margin:0;padding:12px 14px;font-family:"SF Mono",Consolas,monospace;font-size:12px;line-height:1.55;overflow-x:auto;white-space:pre;}
 
 /* ========================================================================= */
 /* 9. 装饰动效偏好门控（data-lv-motion / data-lv-glow 由 lv-ui-prefs 写入）    */
@@ -2863,3 +3072,442 @@ export function lvxSwipeAction(opts: {
     root.appendChild(front);
     return root;
 }
+
+/* ========================================================================= */
+/* 13. 全生态实战业务与高阶扩展组件工厂（补齐 13 项真实插件高频组件）           */
+/* ========================================================================= */
+
+/** 50. 环形进度仪表盘 ProgressRing（支持 sm/md/lg 多尺寸 + 四色阶） */
+export function lvxProgressRing(opts: {
+    value: number; // 0..1
+    size?: "sm" | "md" | "lg";
+    tone?: "brand" | "energy" | "success" | "danger";
+    label?: string;
+    sublabel?: string;
+    ariaLabel?: string;
+}): HTMLDivElement {
+    const pct = Math.max(0, Math.min(100, Math.round(opts.value * 100)));
+    const r = 30;
+    const c = Math.round(2 * Math.PI * r * 10) / 10;
+    const offset = Math.round(c * (1 - pct / 100) * 10) / 10;
+    const szCls = opts.size && opts.size !== "md" ? ` lvx-ring--${opts.size}` : "";
+    const toneCls = opts.tone && opts.tone !== "brand" ? ` lvx-ring--${opts.tone}` : "";
+    const svgHtml = `<svg class="lvx-ring__svg" viewBox="0 0 72 72" aria-hidden="true">
+        <circle class="lvx-ring__track" cx="36" cy="36" r="${r}"/>
+        <circle class="lvx-ring__bar" cx="36" cy="36" r="${r}" stroke-dasharray="${c}" stroke-dashoffset="${offset}"/>
+    </svg>`;
+    const wrap = lvxH("div", {
+        class: `lvx-ring${szCls}${toneCls}`,
+        role: "progressbar",
+        ariaLabel: opts.ariaLabel || "环形进度",
+        "aria-valuemin": "0",
+        "aria-valuemax": "100",
+        "aria-valuenow": String(pct),
+        html: svgHtml,
+    });
+    const center = lvxH("div", { class: "lvx-ring__center" },
+        lvxH("span", { class: "lvx-ring__val", text: opts.label ?? `${pct}%` }),
+        opts.sublabel ? lvxH("span", { class: "lvx-ring__sub", text: opts.sublabel }) : null,
+    );
+    wrap.appendChild(center);
+    return wrap;
+}
+
+export interface LvxCollapseItem {
+    id: string;
+    title: string;
+    badge?: string | number;
+    icon?: string;
+    open?: boolean;
+    content: HTMLElement | string;
+}
+
+/** 51. 折叠手风琴容器 Collapse / Accordion（原生 details/summary 无障碍披露面板） */
+export function lvxCollapse(opts: { items: LvxCollapseItem[]; ariaLabel?: string }): HTMLDivElement {
+    const root = lvxH("div", { class: "lvx-collapse", role: "region", ariaLabel: opts.ariaLabel || "折叠面板" });
+    for (const it of opts.items) {
+        const det = lvxH("details", { class: "lvx-collapse__item", open: it.open ? true : undefined });
+        const left = lvxH("span", { style: { display: "inline-flex", alignItems: "center", gap: "8px" } },
+            it.icon ? lvxH("span", { text: it.icon, "aria-hidden": "true" }) : null,
+            lvxH("span", { text: it.title }),
+            it.badge !== undefined ? lvxChip({ text: String(it.badge), tone: "brand" }) : null,
+        );
+        const sum = lvxH("summary", { class: "lvx-collapse__head" },
+            left,
+            lvxH("span", { class: "lvx-collapse__arrow", text: "⌄", "aria-hidden": "true" }),
+        );
+        const body = lvxH("div", { class: "lvx-collapse__body" });
+        if (typeof it.content === "string") body.textContent = it.content;
+        else body.appendChild(it.content);
+        det.appendChild(sum);
+        det.appendChild(body);
+        root.appendChild(det);
+    }
+    return root;
+}
+
+export interface LvxWeekStripDay {
+    date: string;
+    weekday: string;
+    dayNum: number | string;
+    status: "complete" | "partial" | "pending" | "empty";
+    today?: boolean;
+}
+
+/** 52. 七日打卡状态胶片条 WeekStrip（complete/partial/pending/today 四态） */
+export function lvxWeekStrip(opts: {
+    days: LvxWeekStripDay[];
+    ariaLabel?: string;
+    onSelect?: (date: string) => void;
+}): HTMLDivElement {
+    const strip = lvxH("div", { class: "lvx-weekstrip", role: "group", ariaLabel: opts.ariaLabel || "本周打卡进度条" });
+    const btns: HTMLButtonElement[] = [];
+    for (const d of opts.days) {
+        const stCls = d.status !== "empty" ? ` lvx-daychip--${d.status}` : "";
+        const tdCls = d.today ? " lvx-daychip--today" : "";
+        const btn = lvxH("button", {
+            type: "button",
+            class: `lvx-daychip${stCls}${tdCls}`,
+            "data-date": d.date,
+            onclick: () => {
+                btns.forEach(b => b.classList.toggle("lvx-daychip--today", b === btn));
+                opts.onSelect?.(d.date);
+            },
+        },
+            lvxH("span", { class: "lvx-daychip__wk", text: d.weekday }),
+            lvxH("strong", { class: "lvx-daychip__num", text: String(d.dayNum) }),
+            lvxH("span", { class: "lvx-daychip__dot", "aria-hidden": "true" }),
+        );
+        btns.push(btn);
+        strip.appendChild(btn);
+    }
+    return strip;
+}
+
+/** 53. 下一步行动领航条 & 连击救赎横幅 ActionBanner（含 SVG 图标尺寸锁，杜绝撑爆） */
+export function lvxActionBanner(opts: {
+    eyebrow?: string;
+    title: string;
+    desc?: string;
+    icon?: string;
+    tone?: "brand" | "energy" | "success";
+    actions?: HTMLElement[];
+    ariaLabel?: string;
+}): HTMLElement {
+    const toneCls = opts.tone && opts.tone !== "brand" ? ` lvx-actbanner--${opts.tone}` : "";
+    const info = lvxH("div", { class: "lvx-actbanner__info" },
+        opts.eyebrow ? lvxH("span", { class: "lvx-actbanner__eyebrow", text: opts.eyebrow }) : null,
+        lvxH("strong", { class: "lvx-actbanner__title", text: opts.title }),
+        opts.desc ? lvxH("span", { class: "lvx-actbanner__desc", text: opts.desc }) : null,
+    );
+    const main = lvxH("div", { class: "lvx-actbanner__main" },
+        lvxH("span", { class: "lvx-actbanner__icon", text: opts.icon || "🎯", "aria-hidden": "true" }),
+        info,
+    );
+    return lvxH("section", { class: `lvx-actbanner${toneCls}`, role: "region", ariaLabel: opts.ariaLabel || opts.title },
+        main,
+        opts.actions?.length ? lvxH("div", { class: "lvx-actbanner__actions" }, ...opts.actions) : null,
+    );
+}
+
+/** 54. 日期提醒与可勾选待办速览横幅 ReminderStrip */
+export function lvxReminderStrip(opts: {
+    title: string;
+    occasions?: Array<{ icon?: string; name: string; meta: string }>;
+    tasks?: Array<{ id: string; title: string; done?: boolean }>;
+    actions?: HTMLElement[];
+    onToggleTask?: (id: string, done: boolean) => void;
+}): HTMLElement {
+    const chipsWrap = lvxH("div", { class: "lvx-remstrip__chips" });
+    for (const oc of opts.occasions || []) {
+        chipsWrap.appendChild(lvxH("span", { class: "lvx-remchip" },
+            lvxH("span", { text: oc.icon || "🎂", "aria-hidden": "true" }),
+            lvxH("strong", { text: oc.name }),
+            lvxH("span", { class: "lvx-remchip__meta", text: oc.meta }),
+        ));
+    }
+    for (const t of opts.tasks || []) {
+        let done = !!t.done;
+        const boxIcon = lvxH("span", { text: done ? "☑" : "☐", style: { color: "var(--lvx-brand)", fontWeight: "700" } });
+        const chip = lvxH("button", {
+            type: "button",
+            class: `lvx-remchip${done ? " is-done" : ""}`,
+            onclick: () => {
+                done = !done;
+                boxIcon.textContent = done ? "☑" : "☐";
+                chip.classList.toggle("is-done", done);
+                opts.onToggleTask?.(t.id, done);
+            },
+        }, boxIcon, lvxH("span", { text: t.title }));
+        chipsWrap.appendChild(chip);
+    }
+    const body = lvxH("div", { class: "lvx-remstrip__body" },
+        lvxH("div", { class: "lvx-remstrip__head" },
+            lvxH("span", { text: "📅", "aria-hidden": "true" }),
+            lvxH("span", { text: opts.title }),
+        ),
+        chipsWrap,
+    );
+    return lvxH("section", { class: "lvx-remstrip", role: "region", ariaLabel: opts.title },
+        body,
+        opts.actions?.length ? lvxH("div", { style: { display: "inline-flex", gap: "6px", alignItems: "center" } }, ...opts.actions) : null,
+    );
+}
+
+/** 55. 搜索筛选与批量多选整理栏 FilterBar */
+export function lvxFilterBar(opts: {
+    placeholder?: string;
+    query?: string;
+    filters?: HTMLElement[];
+    bulkActive?: boolean;
+    onSearch?: (q: string) => void;
+    onToggleBulk?: (active: boolean) => void;
+}): HTMLDivElement {
+    let isBulk = !!opts.bulkActive;
+    const input = lvxH("input", {
+        type: "search",
+        placeholder: opts.placeholder || "筛选打卡项或搜索关键字...",
+        value: opts.query || "",
+        ariaLabel: opts.placeholder || "搜索筛选",
+    }) as HTMLInputElement;
+    input.addEventListener("input", () => opts.onSearch?.(input.value));
+    const searchBox = lvxH("label", { class: "lvx-filterbar__search" },
+        lvxH("span", { text: "⌕", style: { color: "var(--lvx-text-faint)", fontSize: "14px" } }),
+        input,
+    );
+    const bulkBtn = lvxButton({
+        label: isBulk ? "✓ 多选中" : "多选",
+        sm: true,
+        variant: isBulk ? "primary" : "default",
+        onClick: () => {
+            isBulk = !isBulk;
+            bulkBtn.textContent = isBulk ? "✓ 多选中" : "多选";
+            bulkBtn.className = `lvx-btn lvx-btn--sm${isBulk ? " lvx-btn--primary" : ""}`;
+            opts.onToggleBulk?.(isBulk);
+        },
+    });
+    return lvxH("div", { class: "lvx-filterbar", role: "toolbar", ariaLabel: "筛选工具栏" },
+        searchBox,
+        ...(opts.filters || []),
+        bulkBtn,
+    );
+}
+
+/** 56. 多选批量操作浮动栏 BulkBar */
+export function lvxBulkBar(opts: {
+    selectedCount: number;
+    actions: Array<{ label: string; danger?: boolean; primary?: boolean; onClick?: () => void }>;
+    onExit?: () => void;
+}): HTMLDivElement {
+    const actWrap = lvxH("div", { class: "lvx-bulkbar__actions" });
+    for (const a of opts.actions) {
+        actWrap.appendChild(lvxButton({
+            label: a.label,
+            sm: true,
+            variant: a.danger ? "danger" : a.primary ? "primary" : "default",
+            onClick: a.onClick,
+        }));
+    }
+    if (opts.onExit) {
+        actWrap.appendChild(lvxButton({ label: "退出多选", sm: true, variant: "ghost", onClick: opts.onExit }));
+    }
+    return lvxH("div", { class: "lvx-bulkbar", role: "toolbar", ariaLabel: "批量操作栏" },
+        lvxH("strong", { text: `已选 ${opts.selectedCount} 项` }),
+        actWrap,
+    );
+}
+
+/** 57. 全功能习惯打卡业务卡 HabitCard（含连胜火苗、心流韧性护盾、进度条、微反思与打卡交互） */
+export function lvxHabitCard(opts: {
+    name: string;
+    meta: string;
+    icon?: string;
+    percent: number;
+    streak?: number;
+    resilience?: number;
+    completed?: boolean;
+    onCheckin?: (done: boolean) => void;
+    onReflect?: () => void;
+}): HTMLElement {
+    let done = !!opts.completed;
+    let pct = done ? 100 : Math.max(0, Math.min(100, opts.percent));
+    const card = lvxH("article", { class: `lvx-habitcard${done ? " is-complete" : ""}` });
+    const pctChip = lvxTag({ text: `· ${pct}%`, tone: done ? "success" : "neutral" });
+    const badges = lvxH("div", { class: "lvx-habitcard__badges" },
+        opts.streak ? lvxChip({ text: `🔥 ${opts.streak}d`, tone: "energy" }) : null,
+        opts.resilience ? lvxChip({ text: `🛡️ ${opts.resilience}%`, tone: "success" }) : null,
+        pctChip,
+    );
+    const top = lvxH("div", { class: "lvx-habitcard__top" },
+        lvxH("div", { class: "lvx-habitcard__main" },
+            lvxH("span", { class: "lvx-habitcard__icon", text: opts.icon || "🎯" }),
+            lvxH("div", { style: { display: "flex", flexDirection: "column", gap: "2px", minWidth: "0" } },
+                lvxH("strong", { text: opts.name, style: { fontSize: "14px" } }),
+                lvxH("span", { text: opts.meta, style: { fontSize: "11.5px", color: "var(--lvx-text-muted)" } }),
+            ),
+        ),
+        badges,
+    );
+    const prog = lvxProgress({ value: pct / 100, tone: done ? "success" : "brand", size: "sm", ariaLabel: opts.name });
+    const chkBtn = lvxButton({
+        label: done ? "✓ 已打卡" : "打卡",
+        sm: true,
+        variant: done ? "default" : "primary",
+        onClick: () => {
+            done = !done;
+            pct = done ? 100 : opts.percent;
+            card.classList.toggle("is-complete", done);
+            chkBtn.textContent = done ? "✓ 已打卡" : "打卡";
+            chkBtn.className = `lvx-btn lvx-btn--sm${done ? "" : " lvx-btn--primary"}`;
+            pctChip.textContent = `· ${pct}%`;
+            const bar = prog.querySelector(".lvx-progress__bar") as HTMLElement | null;
+            if (bar) bar.style.width = `${pct}%`;
+            opts.onCheckin?.(done);
+        },
+    });
+    const foot = lvxH("div", { class: "lvx-habitcard__foot" },
+        lvxH("span", { style: { display: "inline-flex", gap: "4px" } },
+            lvxIconButton({ icon: "💭", label: "微反思", sm: true, variant: "surface", onClick: () => opts.onReflect?.() }),
+            lvxIconButton({ icon: "✎", label: "编辑", sm: true, variant: "surface" }),
+        ),
+        chkBtn,
+    );
+    card.appendChild(top);
+    card.appendChild(prog);
+    card.appendChild(foot);
+    return card;
+}
+
+/** 58. 五级精力/心流情绪选择器 MoodPicker */
+export function lvxMoodPicker(opts?: {
+    value?: number; // 1..5
+    onChange?: (level: number) => void;
+    ariaLabel?: string;
+}): HTMLDivElement {
+    let cur = opts?.value ?? 4;
+    const moods = [
+        { lvl: 1, icon: "😴", text: "疲惫 1" },
+        { lvl: 2, icon: "🥱", text: "困倦 2" },
+        { lvl: 3, icon: "😐", text: "平稳 3" },
+        { lvl: 4, icon: "😊", text: "充沛 4" },
+        { lvl: 5, icon: "🚀", text: "心流 5" },
+    ];
+    const wrap = lvxH("div", { class: "lvx-mood", role: "radiogroup", ariaLabel: opts?.ariaLabel || "精力等级选择" });
+    const btns: HTMLButtonElement[] = [];
+    for (const m of moods) {
+        const btn = lvxH("button", {
+            type: "button",
+            class: "lvx-mood__btn",
+            role: "radio",
+            "aria-checked": m.lvl === cur ? "true" : "false",
+            text: `${m.icon} ${m.text}`,
+            onclick: () => {
+                cur = m.lvl;
+                btns.forEach((b, i) => b.setAttribute("aria-checked", i + 1 === cur ? "true" : "false"));
+                opts?.onChange?.(cur);
+            },
+        });
+        btns.push(btn);
+        wrap.appendChild(btn);
+    }
+    return wrap;
+}
+
+/** 59. 多色堆叠分段比例条 SegmentedBar */
+export function lvxSegmentedBar(opts: {
+    segments: Array<{ label: string; value: number; tone?: "brand" | "energy" | "success" | "danger" | "neutral" }>;
+    unit?: string;
+    ariaLabel?: string;
+}): HTMLDivElement {
+    const total = Math.max(1, opts.segments.reduce((s, x) => s + x.value, 0));
+    const colorMap: Record<string, string> = {
+        brand: "var(--lvx-brand)",
+        energy: "var(--lvx-energy)",
+        success: "var(--lvx-success)",
+        danger: "var(--lvx-danger)",
+        neutral: "var(--lvx-text-faint)",
+    };
+    const track = lvxH("div", { class: "lvx-segbar__track" });
+    const legend = lvxH("div", { class: "lvx-segbar__legend" });
+    for (const seg of opts.segments) {
+        const pct = Math.round((seg.value / total) * 100);
+        const col = colorMap[seg.tone || "brand"] || colorMap.brand;
+        track.appendChild(lvxH("span", { class: "lvx-segbar__part", style: { width: `${pct}%`, background: col } }));
+        legend.appendChild(lvxH("span", { class: "lvx-segbar__legitem" },
+            lvxH("span", { class: "lvx-segbar__dot", style: { background: col } }),
+            lvxH("span", { text: `${seg.label} ${seg.value}${opts.unit || ""} (${pct}%)` }),
+        ));
+    }
+    return lvxH("div", { class: "lvx-segbar", role: "group", ariaLabel: opts.ariaLabel || "分段比例条" }, track, legend);
+}
+
+/** 60. 多维指标统计卡矩阵 StatGrid */
+export function lvxStatGrid(opts: {
+    items: Array<{ label: string; value: string | number; unit?: string; trend?: string; tone?: LvxTone }>;
+    ariaLabel?: string;
+}): HTMLDivElement {
+    const grid = lvxH("div", { class: "lvx-statgrid", role: "region", ariaLabel: opts.ariaLabel || "统计指标矩阵" });
+    for (const it of opts.items) {
+        const card = lvxH("div", { class: "lvx-statcard" },
+            lvxH("span", { class: "lvx-statcard__label", text: it.label }),
+            lvxH("div", { class: "lvx-statcard__row" },
+                lvxH("span", { class: "lvx-statcard__val", text: `${it.value}${it.unit || ""}` }),
+                it.trend ? lvxTag({ text: it.trend, tone: it.tone || "success" }) : null,
+            ),
+        );
+        grid.appendChild(card);
+    }
+    return grid;
+}
+
+/** 61. 结构化键值属性描述表 Descriptions */
+export function lvxDescriptions(opts: {
+    items: Array<{ label: string; value: string | HTMLElement }>;
+    cols?: 1 | 2;
+    ariaLabel?: string;
+}): HTMLDivElement {
+    const root = lvxH("div", {
+        class: `lvx-desc${opts.cols === 1 ? " lvx-desc--col1" : ""}`,
+        role: "list",
+        ariaLabel: opts.ariaLabel || "属性详情",
+    });
+    for (const it of opts.items) {
+        const valWrap = lvxH("span", { class: "lvx-desc__val" });
+        if (typeof it.value === "string") valWrap.textContent = it.value;
+        else valWrap.appendChild(it.value);
+        root.appendChild(lvxH("div", { class: "lvx-desc__cell", role: "listitem" },
+            lvxH("span", { class: "lvx-desc__label", text: it.label }),
+            valWrap,
+        ));
+    }
+    return root;
+}
+
+/** 62. 代码与常用短语片段预览卡 CodeBlock */
+export function lvxCodeBlock(opts: {
+    code: string;
+    lang?: string;
+    title?: string;
+    onCopy?: (code: string) => void;
+}): HTMLDivElement {
+    const copyBtn = lvxButton({
+        label: "复制代码",
+        sm: true,
+        variant: "ghost",
+        onClick: () => {
+            if (typeof navigator !== "undefined" && navigator.clipboard) {
+                navigator.clipboard.writeText(opts.code).catch(() => {});
+            }
+            copyBtn.textContent = "✓ 已复制";
+            opts.onCopy?.(opts.code);
+        },
+    });
+    copyBtn.style.color = "var(--lvx-brand-soft)";
+    const head = lvxH("div", { class: "lvx-codeblock__head" },
+        lvxH("span", { text: opts.title || opts.lang || "SNIPPET" }),
+        copyBtn,
+    );
+    const pre = lvxH("pre", { class: "lvx-codeblock__pre", text: opts.code });
+    return lvxH("div", { class: "lvx-codeblock", role: "region", ariaLabel: opts.title || "代码片段" }, head, pre);
+}
+

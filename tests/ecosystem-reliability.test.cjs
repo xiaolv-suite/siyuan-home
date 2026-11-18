@@ -1274,6 +1274,9 @@ test('ECO-026: LvAiRouter 5-tier waterfall scheduling, LRU cache, PII sanitizati
             loadAiRouterConfig,
             saveAiRouterConfig,
             LV_AI_ROUTER_STORAGE_KEY,
+            AI_PROVIDER_REFERRALS,
+            AI_TIER_DESCRIPTIONS,
+            openExternalUrl,
         } = c.api;
 
         assert.ok(LvAiRouter, 'LvAiRouter must be exported');
@@ -1281,6 +1284,9 @@ test('ECO-026: LvAiRouter 5-tier waterfall scheduling, LRU cache, PII sanitizati
         assert.ok(loadAiRouterConfig, 'loadAiRouterConfig must be exported');
         assert.ok(saveAiRouterConfig, 'saveAiRouterConfig must be exported');
         assert.equal(LV_AI_ROUTER_STORAGE_KEY, 'lv_ai_router_config_v1');
+        assert.ok(Array.isArray(AI_PROVIDER_REFERRALS), 'AI_PROVIDER_REFERRALS must be exported as array');
+        assert.ok(Array.isArray(AI_TIER_DESCRIPTIONS), 'AI_TIER_DESCRIPTIONS must be exported as array');
+        assert.equal(typeof openExternalUrl, 'function', 'openExternalUrl must be exported');
 
         // 1. Tier 1: 思源智能体优先
         const siyuanMockFetch = async (url) => {
@@ -1419,6 +1425,122 @@ test('ECO-026: LvAiRouter 5-tier waterfall scheduling, LRU cache, PII sanitizati
         const reloaded = loadAiRouterConfig();
         assert.equal(reloaded.preferredProvider, 'ollama');
     } finally { c.close(); }
+});
+
+test('ECO-034: LvAiRouter referrals registry, 5-tier metadata, testAllTiers concurrency, and Launchpad AI hub view', async () => {
+    const cRouter = load('lv-ai-router.ts');
+    try {
+        const {
+            LvAiRouter,
+            AI_PROVIDER_REFERRALS,
+            AI_TIER_DESCRIPTIONS,
+            openExternalUrl,
+        } = cRouter.api;
+
+        // 1. AI_PROVIDER_REFERRALS 完整性与推广链接规范
+        assert.ok(AI_PROVIDER_REFERRALS.length >= 7, 'Must register at least 7 vendors');
+        const sf = AI_PROVIDER_REFERRALS.find(v => v.id === 'siliconflow');
+        assert.ok(sf, 'SiliconFlow must be registered');
+        assert.match(sf.referralUrl, /^https:\/\//, 'SiliconFlow referral URL must be valid https link');
+        assert.match(sf.freeQuotaHint, /2000.*Token/, 'SiliconFlow must highlight 2000万 Token bonus');
+        assert.equal(sf.badgeText, '重点推荐');
+        assert.ok(sf.recommendedModels.length >= 2);
+
+        // 预留厂商推荐位：若 referralUrl 为空字符串，则契约要求界面隐藏跳转按钮
+        const deepseek = AI_PROVIDER_REFERRALS.find(v => v.id === 'deepseek');
+        assert.ok(deepseek, 'DeepSeek must be registered');
+        assert.equal(deepseek.referralUrl, '', 'DeepSeek referralUrl defaults to empty (hidden button)');
+        assert.equal(deepseek.baseUrl, 'https://api.deepseek.com/v1');
+
+        const bailian = AI_PROVIDER_REFERRALS.find(v => v.id === 'bailian');
+        assert.ok(bailian, 'Bailian must be registered');
+        assert.equal(bailian.referralUrl, '');
+
+        const zhipu = AI_PROVIDER_REFERRALS.find(v => v.id === 'zhipu');
+        assert.ok(zhipu, 'Zhipu must be registered');
+
+        const moonshot = AI_PROVIDER_REFERRALS.find(v => v.id === 'moonshot');
+        assert.ok(moonshot, 'Moonshot Kimi must be registered');
+
+        const openrouter = AI_PROVIDER_REFERRALS.find(v => v.id === 'openrouter');
+        assert.ok(openrouter, 'OpenRouter must be registered');
+
+        const groq = AI_PROVIDER_REFERRALS.find(v => v.id === 'groq');
+        assert.ok(groq, 'Groq must be registered');
+
+        // 2. 五级分级说明元数据完整性
+        assert.equal(AI_TIER_DESCRIPTIONS.length, 5, 'Must contain exactly 5 tiers');
+        const tiers = AI_TIER_DESCRIPTIONS.map(t => t.tier);
+        assert.deepEqual(plain(tiers), [1, 2, 3, 4, 5]);
+        const providers = AI_TIER_DESCRIPTIONS.map(t => t.provider);
+        assert.deepEqual(plain(providers), ['siyuan', 'user_custom', 'ollama', 'public_free', 'rule_fallback']);
+
+        // 3. testAllTiers 并发探测契约
+        const mockFetch = async (url) => {
+            if (url === '/api/ai/chat' || url.endsWith('/api/tags') || url.includes('/chat/completions')) {
+                return { ok: true, json: async () => ({ code: 0, choices: [{ message: { content: 'pong' } }], models: [{ name: 'qwen2.5:7b' }] }) };
+            }
+            return { ok: false, status: 404 };
+        };
+        const router = new LvAiRouter({
+            enableSiyuan: false,
+            userCustom: { baseUrl: 'https://api.siliconflow.cn/v1', apiKey: 'sk-test' },
+            ollama: { baseUrl: 'http://127.0.0.1:11434' },
+            publicFree: { enabled: true },
+            enableRuleFallback: true,
+        }, mockFetch);
+
+        const allResults = await router.testAllTiers();
+        assert.ok(allResults.siyuan, 'Must include Tier 1 result');
+        assert.ok(allResults.user_custom, 'Must include Tier 2 result');
+        assert.ok(allResults.ollama, 'Must include Tier 3 result');
+        assert.ok(allResults.public_free, 'Must include Tier 4 result');
+        assert.ok(allResults.rule_fallback, 'Must include Tier 5 result');
+
+        assert.equal(allResults.rule_fallback.ok, true);
+        assert.equal(allResults.rule_fallback.tier, 5);
+        assert.equal(typeof allResults.user_custom.latencyMs, 'number');
+
+        // 4. openExternalUrl 安全调用契约（空或无效链接不抛出未捕获异常）
+        assert.doesNotThrow(() => openExternalUrl(''));
+        assert.doesNotThrow(() => openExternalUrl('https://cloud.siliconflow.cn/'));
+    } finally { cRouter.close(); }
+
+    // 5. Launchpad 罗盘 AI 中枢视图构建（包含链路图、分级说明卡与推荐厂商）
+    const cNotice = load('lv-notice-kit.ts');
+    try {
+        const items = [{ id: 'siyuan-checkin', name: '打卡', fullName: '小驴打卡', desc: '习惯', state: 'docked', onClick() {} }];
+        const prefHtml = cNotice.api.buildLaunchpadPopoverHtml(items, false, { showPrefDrawer: true });
+
+        // 降级链路图
+        assert.ok(prefHtml.includes('lv-ai-waterfall-track'), 'Settings drawer must render 5-tier waterfall track');
+        assert.ok(prefHtml.includes('lv-ai-node-siyuan'), 'Must include Tier 1 node');
+        assert.ok(prefHtml.includes('lv-ai-node-user_custom'), 'Must include Tier 2 node');
+        assert.ok(prefHtml.includes('lv-ai-node-ollama'), 'Must include Tier 3 node');
+        assert.ok(prefHtml.includes('lv-ai-node-public_free'), 'Must include Tier 4 node');
+        assert.ok(prefHtml.includes('lv-ai-node-rule_fallback'), 'Must include Tier 5 node');
+
+        // 五张分级卡
+        assert.ok(prefHtml.includes('Tier 1 · 思源内核智能体'), 'Must include Tier 1 card');
+        assert.ok(prefHtml.includes('Tier 2 · 用户自配商用 API'), 'Must include Tier 2 card');
+        assert.ok(prefHtml.includes('Tier 3 · 本地 Ollama 离线推理'), 'Must include Tier 3 card');
+        assert.ok(prefHtml.includes('Tier 4 · 公开免密免费通道'), 'Must include Tier 4 card');
+        assert.ok(prefHtml.includes('Tier 5 · 本地轻量规则离线兜底'), 'Must include Tier 5 card');
+
+        // 推荐厂商注册与推广链接体系
+        assert.ok(prefHtml.includes('lv-ai-referrals-grid'), 'Must render referrals grid');
+        assert.ok(prefHtml.includes('硅基流动'), 'Must render SiliconFlow card');
+        assert.ok(prefHtml.includes('lv-ai-open-referral-btn'), 'Must render SiliconFlow referral button');
+        assert.ok(prefHtml.includes('https://cloud.siliconflow.cn/i/eFm443fW'), 'Must embed referral link');
+
+        // DeepSeek 推荐位：referralUrl 为空，不渲染 lv-ai-open-referral-btn 按钮
+        assert.ok(prefHtml.includes('DeepSeek 官方开放平台'), 'Must render DeepSeek vendor card');
+        assert.ok(prefHtml.includes('data-vendor-name="DeepSeek"'), 'Must have fill button for DeepSeek');
+
+        // 测速徽标与按钮
+        assert.ok(prefHtml.includes('lv-ai-test-all-btn'), 'Must include test all tiers button');
+        assert.ok(prefHtml.includes('lv-ai-test-tier-btn'), 'Must include individual test tier buttons');
+    } finally { cNotice.close(); }
 });
 
 test('ECO-027: UI prefs defaults, dirty normalization, broadcast, three-level gating, and reduced-motion cap', () => {
@@ -2447,6 +2569,47 @@ test('DL2-05: lvx deep-polish capabilities (button loading/icon, chip closable, 
 
         const spk = api.lvxSparkline({ data: [10, 20, 30], showSummary: true, unit: '%' });
         assert.equal(findAll(spk, el => el.className === 'lvx-sparkline__summary').length, 1);
+
+        // 7. v4 13 real-world composite & business components (50..62)
+        const ring = api.lvxProgressRing({ value: 0.75, size: 'lg', tone: 'energy', label: '3/4' });
+        assert.ok(ring.className.includes('lvx-ring--lg'));
+        assert.equal(ring.getAttribute('aria-valuenow'), '75');
+
+        const col = api.lvxCollapse({ items: [{ id: '1', title: '分组', open: true, content: '正文' }] });
+        assert.equal(findAll(col, el => el.tagName === 'details').length, 1);
+
+        const ws = api.lvxWeekStrip({ days: [{ date: '2026-11-18', weekday: '周三', dayNum: 18, status: 'partial', today: true }] });
+        assert.equal(findAll(ws, el => el.className.includes('lvx-daychip--today')).length, 1);
+
+        const ab = api.lvxActionBanner({ eyebrow: '下一步', title: '每日计划', tone: 'energy' });
+        assert.ok(ab.className.includes('lvx-actbanner--energy'));
+
+        const rs = api.lvxReminderStrip({ title: '日期提醒', tasks: [{ id: 't1', title: '待办1' }] });
+        assert.equal(findAll(rs, el => el.className.includes('lvx-remchip')).length, 1);
+
+        const fb = api.lvxFilterBar({ placeholder: '筛选' });
+        assert.equal(fb.className, 'lvx-filterbar');
+
+        const bb = api.lvxBulkBar({ selectedCount: 2, actions: [{ label: '完成', primary: true }] });
+        assert.equal(bb.className, 'lvx-bulkbar');
+
+        const hc = api.lvxHabitCard({ name: '早起', meta: '健康', percent: 47, streak: 21, resilience: 95 });
+        assert.ok(hc.className.includes('lvx-habitcard'));
+
+        const mp = api.lvxMoodPicker({ value: 5 });
+        assert.equal(findAll(mp, el => el.getAttribute('role') === 'radio').length, 5);
+
+        const sb = api.lvxSegmentedBar({ segments: [{ label: '已掌握', value: 60, tone: 'success' }, { label: '待复习', value: 40, tone: 'brand' }] });
+        assert.equal(findAll(sb, el => el.className === 'lvx-segbar__part').length, 2);
+
+        const sg = api.lvxStatGrid({ items: [{ label: '达成率', value: 94, unit: '%', trend: '+4%' }] });
+        assert.equal(findAll(sg, el => el.className === 'lvx-statcard').length, 1);
+
+        const desc = api.lvxDescriptions({ cols: 2, items: [{ label: '来源', value: '手动' }] });
+        assert.equal(findAll(desc, el => el.className === 'lvx-desc__cell').length, 1);
+
+        const cb = api.lvxCodeBlock({ title: 'CSS', code: '.a{color:red}' });
+        assert.equal(cb.className, 'lvx-codeblock');
     } finally { c.close(); }
 });
 

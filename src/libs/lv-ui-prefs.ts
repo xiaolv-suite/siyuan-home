@@ -308,20 +308,21 @@ const LV_UI_PREFS_STYLE_ID = "lv-uipref-styles";
 const LV_UI_PREFS_CSS = `
 .lv-uipref{font-size:13px;line-height:1.5;color:inherit;max-width:560px}
 .lv-uipref__title{font-size:14px;font-weight:600;margin:0 0 4px;display:flex;align-items:center;gap:6px}
-.lv-uipref__hint{font-size:12px;opacity:.62;margin:0 0 10px}
-.lv-uipref__card{border:1px solid rgba(127,127,127,.22);border-color:color-mix(in srgb,currentColor 14%,transparent);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px;background:rgba(127,127,127,.06);background:color-mix(in srgb,currentColor 4%,transparent)}
-.lv-uipref__row{display:flex;align-items:center;gap:10px;min-height:30px}
-.lv-uipref__row-label{flex:1}
-.lv-uipref__row-sub{font-size:11px;opacity:.6;display:block}
-.lv-uipref__seg{display:inline-flex;background:rgba(127,127,127,.14);background:color-mix(in srgb,currentColor 10%,transparent);border-radius:999px;padding:3px;gap:2px}
-.lv-uipref__seg-btn{border:none;background:transparent;color:inherit;font:inherit;font-size:12px;padding:4px 14px;border-radius:999px;cursor:pointer;transition:background .15s ease,color .15s ease}
-.lv-uipref__seg-btn[aria-pressed="true"]{background:var(--lvx-brand,#6A6EE0);color:#fff}
+.lv-uipref__hint{font-size:12px;opacity:.64;margin:0 0 10px}
+.lv-uipref__card{border:1px solid var(--lvx-border,rgba(52,55,86,.13));border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:12px;background:var(--lvx-surface,color-mix(in srgb,currentColor 4%,transparent));box-shadow:var(--lvx-inner-sheen,inset 0 1px 0 rgba(255,255,255,.65)),var(--lvx-shadow-1,0 1px 3px rgba(28,27,38,.06))}
+.lv-uipref__row{display:flex;align-items:center;gap:10px;min-height:32px}
+.lv-uipref__row-label{flex:1;font-weight:500}
+.lv-uipref__row-sub{font-size:11px;opacity:.62;display:block;font-weight:400}
+.lv-uipref__seg{display:inline-flex;background:var(--lvx-surface-sunken,color-mix(in srgb,currentColor 8%,transparent));border:1px solid var(--lvx-border,rgba(52,55,86,.13));box-shadow:var(--lvx-inner-recess,inset 0 1px 2px rgba(28,27,38,.08));border-radius:999px;padding:3px;gap:3px}
+.lv-uipref__seg-btn{border:none;background:transparent;color:inherit;font:inherit;font-size:12px;font-weight:500;padding:4px 14px;border-radius:999px;cursor:pointer;transition:background .15s ease,color .15s ease,box-shadow .15s ease}
+.lv-uipref__seg-btn:hover:not([aria-pressed="true"]){background:var(--lvx-neutral-bg,rgba(52,55,86,.08))}
+.lv-uipref__seg-btn[aria-pressed="true"]{background:linear-gradient(180deg,#787CEB 0%,var(--lvx-brand,#6A6EE0) 100%);color:#fff;font-weight:600;box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 2px 6px rgba(106,110,224,.30)}
 .lv-uipref__seg-btn:focus-visible{outline:2px solid var(--lvx-brand,#6A6EE0);outline-offset:1px}
-.lv-uipref__switch{position:relative;width:36px;height:20px;flex-shrink:0}
+.lv-uipref__switch{position:relative;width:38px;height:22px;flex-shrink:0}
 .lv-uipref__switch input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer;z-index:1}
-.lv-uipref__track{position:absolute;inset:0;border-radius:999px;background:rgba(127,127,127,.3);background:color-mix(in srgb,currentColor 26%,transparent);transition:background .15s ease;pointer-events:none}
-.lv-uipref__knob{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s ease;pointer-events:none}
-.lv-uipref__switch input:checked~.lv-uipref__track{background:var(--lvx-brand,#6A6EE0)}
+.lv-uipref__track{position:absolute;inset:0;border-radius:999px;background:var(--lvx-neutral-bg-strong,rgba(52,55,86,.14));border:1px solid var(--lvx-neutral-border,rgba(52,55,86,.15));box-shadow:var(--lvx-inner-recess,inset 0 1px 2px rgba(28,27,38,.08));transition:background .15s ease,border-color .15s ease;pointer-events:none}
+.lv-uipref__knob{position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.22),0 1px 1px rgba(0,0,0,.12);transition:transform .15s ease;pointer-events:none}
+.lv-uipref__switch input:checked~.lv-uipref__track{background:var(--lvx-brand,#6A6EE0);border-color:transparent}
 .lv-uipref__switch input:checked~.lv-uipref__knob{transform:translateX(16px)}
 .lv-uipref__switch input:focus-visible~.lv-uipref__track{outline:2px solid var(--lvx-brand,#6A6EE0);outline-offset:2px}
 .lv-uipref__switch.is-disabled{opacity:.45}

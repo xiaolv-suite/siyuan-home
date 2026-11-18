@@ -2430,9 +2430,20 @@ test('DL2-05: lvx deep-polish capabilities (button loading/icon, chip closable, 
         tabs.dispatch('keydown', { key: 'ArrowRight', preventDefault() {} });
         assert.equal(tabVal, 'b');
 
-        // 6. Calendar event dots + Sparkline summary
-        const cal = api.lvxCalendar({ year: 2026, month: 11, dots: { '2026-11-18': 'energy' } });
+        // 6. Calendar event dots & multi-size (sm/md/lg) + Segmented size/variant + Breadcrumb plain + Sparkline summary
+        const cal = api.lvxCalendar({ year: 2026, month: 11, size: 'lg', dots: { '2026-11-18': 'energy' } });
+        assert.ok(cal.className.includes('lvx-calendar--lg'));
+        assert.equal(findAll(cal, el => el.className.includes('lvx-calendar__weekdays')).length, 1);
         assert.equal(findAll(cal, el => el.className.includes('lvx-calendar__dot')).length, 1);
+        const calSm = api.lvxCalendar({ year: 2026, month: 11, size: 'sm' });
+        assert.ok(calSm.className.includes('lvx-calendar--sm'));
+
+        const segSurf = api.lvxSegmented({ options: [{ value: 'x', label: 'X' }], value: 'x', size: 'sm', variant: 'surface' });
+        assert.ok(segSurf.className.includes('lvx-seg--sm'));
+        assert.ok(segSurf.className.includes('lvx-seg--surface'));
+
+        const bcPlain = api.lvxBreadcrumb({ variant: 'plain', items: [{ label: '首页', onClick: () => {} }, { label: '详情', current: true }] });
+        assert.ok(bcPlain.className.includes('lvx-breadcrumb--plain'));
 
         const spk = api.lvxSparkline({ data: [10, 20, 30], showSummary: true, unit: '%' });
         assert.equal(findAll(spk, el => el.className === 'lvx-sparkline__summary').length, 1);

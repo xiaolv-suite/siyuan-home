@@ -2956,3 +2956,108 @@ test('ECO-033: 重复文档内容级嵌入式双栏 Diff 直观对比与 LCS 差
     }
 });
 
+test('ECO-034: 小驴全能块助手通用中枢与资产库 (Universal Block Assistant & Action Store)', async () => {
+    const fakeStorage = new Map();
+    const mockStorage = {
+        getItem: (k) => fakeStorage.get(k) || null,
+        setItem: (k, v) => fakeStorage.set(k, String(v)),
+        removeItem: (k) => fakeStorage.delete(k),
+        clear: () => fakeStorage.clear(),
+    };
+
+    const mockPlugins = [
+        {
+            name: 'sy-mindmap',
+            displayName: '思维导图',
+            commands: [{ langKey: 'openMap', langText: '展开思维导图' }]
+        },
+        {
+            name: 'my-custom-plugin',
+            displayName: '自定义效率工具',
+            commands: [{ langKey: 'doAction', langText: '快速处理此块' }]
+        }
+    ];
+
+    const fakeWindow = {
+        siyuan: {
+            ws: {
+                app: {
+                    plugins: mockPlugins
+                }
+            }
+        },
+        dispatchEvent: () => {}
+    };
+
+    const c = load('lv-notice-kit.ts', fakeWindow, {
+        localStorage: mockStorage,
+        window: fakeWindow
+    });
+
+    try {
+        const { lvBlockAssistant } = c.api;
+        assert.ok(lvBlockAssistant, 'lvBlockAssistant must be exported');
+        assert.equal(typeof lvBlockAssistant.getActions, 'function');
+        assert.equal(typeof lvBlockAssistant.getStoreConfig, 'function');
+        assert.equal(typeof lvBlockAssistant.scanInstalledPlugins, 'function');
+
+        // ① 基础内置动作库覆盖
+        const allActions = lvBlockAssistant.getActions();
+        assert.ok(allActions.length >= 20, `Action catalog should have >= 20 actions, got ${allActions.length}`);
+        
+        // 原生增强覆盖
+        assert.ok(allActions.some(a => a.id === 'focus-block' && a.group === 'native'));
+        assert.ok(allActions.some(a => a.id === 'toggle-fold-block' && a.group === 'native'));
+        assert.ok(allActions.some(a => a.id === 'native-move-up' && a.group === 'organization'));
+        assert.ok(allActions.some(a => a.id === 'native-clone-block' && a.group === 'organization'));
+        assert.ok(allActions.some(a => a.id === 'copy-plain-text' && a.group === 'clipboard'));
+        assert.ok(allActions.some(a => a.id === 'copy-block-id' && a.group === 'clipboard'));
+
+        // 学习记忆与生态覆盖
+        assert.ok(allActions.some(a => a.id === 'edit-card-qa' && a.group === 'study'));
+        assert.ok(allActions.some(a => a.id === 'to-exam-question' && a.group === 'study'));
+        assert.ok(allActions.some(a => a.id === 'to-glean-library' && a.group === 'reading'));
+        assert.ok(allActions.some(a => a.id === 'bind-checkin-item' && a.group === 'time'));
+
+        // ② 热门第三方插件深度适配与状态探查
+        const mindmapAction = allActions.find(a => a.id === 'community-mindmap');
+        assert.ok(mindmapAction, 'community-mindmap should exist');
+        assert.equal(mindmapAction.installed, true, 'sy-mindmap is in plugins, installed should be true');
+
+        // ③ 任意第三方插件的动态命令反射嗅探
+        const dynamicAction = allActions.find(a => a.id.includes('my-custom-plugin'));
+        assert.ok(dynamicAction, 'dynamically discovered action should be registered');
+        assert.equal(dynamicAction.label, '快速处理此块');
+        assert.equal(dynamicAction.sourcePlugin, '自定义效率工具');
+        assert.equal(dynamicAction.installed, true);
+
+        // ④ 偏好存储与常驻/启用过滤
+        const initialCfg = lvBlockAssistant.getStoreConfig();
+        assert.ok(initialCfg.enabledActionIds.length > 0);
+        assert.ok(initialCfg.pinnedActionIds.includes('edit-card-qa'));
+
+        // 保存用户自定义装配
+        lvBlockAssistant.saveStoreConfig({
+            version: 1,
+            enabledActionIds: ['focus-block', 'copy-plain-text'],
+            pinnedActionIds: ['focus-block']
+        });
+
+        const enabled = lvBlockAssistant.getEnabledActions();
+        assert.equal(enabled.length, 2);
+        assert.ok(enabled.some(a => a.id === 'focus-block'));
+        assert.ok(enabled.some(a => a.id === 'copy-plain-text'));
+
+        const pinned = lvBlockAssistant.getPinnedActions();
+        assert.equal(pinned.length, 1);
+        assert.equal(pinned[0].id, 'focus-block');
+
+        // ⑤ 恢复默认配置
+        lvBlockAssistant.resetStoreConfig();
+        const resetCfg = lvBlockAssistant.getStoreConfig();
+        assert.ok(resetCfg.enabledActionIds.length >= 10);
+    } finally {
+        c.close();
+    }
+});
+

@@ -19215,7 +19215,7 @@ export interface UniversalBlockAction {
     badgeText?: string;
     sourcePlugin?: string;
     sourcePluginId?: string;
-    sourceType?: "native" | "ecosystem" | "community" | "plugin-discovery";
+    sourceType?: "native" | "ecosystem" | "community" | "plugin-discovery" | "custom";
     destructive?: boolean;
     supportsBatch?: boolean;
     singleOnly?: boolean;
@@ -20028,7 +20028,7 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
                 sourcePluginId: "siyuan-plugin-markdown-table",
                 requiresPlugin: "table",
                 preferredBlockKinds: ["table"],
-                execute: async (blockID) => {
+                execute: async (_blockID) => {
                     showMessage("已针对当前表格触发列间距对齐优化", 1800, "info", "块助手");
                 },
             },

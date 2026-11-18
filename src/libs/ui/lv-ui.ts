@@ -6959,6 +6959,7 @@ export function lvxDualCoreSidebar(opts: {
                 background: isAct ? "var(--lvx-brand)" : "transparent",
                 color: isAct ? "#fff" : "var(--lvx-text)",
                 borderColor: isAct ? "var(--lvx-brand)" : "transparent",
+                flexShrink: "0", whiteSpace: "nowrap",
             },
             onclick: () => { curCat = c.id; opts.onSelectCat?.(c.id); },
         },
@@ -6975,8 +6976,8 @@ export function lvxDualCoreSidebar(opts: {
             class: "lvx-list-item",
             style: { display: "flex", flexDirection: "column", gap: "4px", padding: "8px 10px", background: "var(--lvx-surface)" },
         },
-            lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" } },
-                lvxH("strong", { style: { fontSize: "13px" }, text: p.title }),
+            lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", width: "100%" } },
+                lvxH("strong", { style: { fontSize: "13px", flex: "1 1 auto", minWidth: "0", wordBreak: "break-word" }, text: p.title }),
                 lvxButton({ label: "⚡ 上屏", variant: "primary", sm: true, onClick: () => opts.onInsert?.(p.id) }),
             ),
             lvxH("span", { style: { fontSize: "12px", color: "var(--lvx-text-muted)" }, text: p.snippet }),
@@ -7043,7 +7044,7 @@ export function lvxInteractiveQuizCard(opts: {
             },
         },
             lvxH("span", { style: { flex: "1", minWidth: "0", wordBreak: "break-word", lineHeight: "1.45" }, text: opt }),
-            lvxKbd(String(idx + 1)),
+            lvxH("span", { style: { flexShrink: "0", display: "inline-flex" } }, lvxKbd(String(idx + 1))),
         );
         optList.appendChild(btn);
     });

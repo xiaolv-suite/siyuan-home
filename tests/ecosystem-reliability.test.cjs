@@ -2214,6 +2214,143 @@ test('DL2-03: lvx v2 batch4 tree/calendar/timepicker contracts', () => {
     } finally { c.close(); }
 });
 
+test('DL2-04: lvx v3 11 special components structure and interaction contracts', () => {
+    const docAttrs = {};
+    const makeEl = tag => {
+        const listeners = {};
+        const el = {
+            tagName: tag, children: [], className: '', textContent: '', innerHTML: '', id: '',
+            style: { setProperty(k, v) { el.style[k] = v; } }, dataset: {}, value: '', disabled: false, placeholder: '', scrollTop: 0,
+            classList: {
+                add: c2 => el._cs.add(c2), remove: c2 => el._cs.delete(c2), contains: c2 => el._cs.has(c2),
+                toggle: (c2, force) => { if (force === undefined ? !el._cs.has(c2) : force) el._cs.add(c2); else el._cs.delete(c2); },
+            },
+            _cs: new Set(),
+            setAttribute(k, v) { el[`attr:${k}`] = String(v); },
+            getAttribute(k) { return el[`attr:${k}`] !== undefined ? el[`attr:${k}`] : null; },
+            appendChild(child) { el.children.push(child); return child; },
+            addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
+            dispatch(type, evt) { if (typeof el[`on${type}`] === 'function') el[`on${type}`](evt || {}); for (const fn of (listeners[type] || []).slice()) fn(evt || {}); },
+        };
+        return el;
+    };
+    const mockDoc = {
+        documentElement: {
+            setAttribute(k, v) { docAttrs[k] = String(v); },
+            getAttribute(k) { return docAttrs[k] ?? null; },
+        },
+        createElement: tag => makeEl(tag),
+        createTextNode: t => ({ nodeType: 3, textContent: String(t), className: '', children: [] }),
+    };
+    const c = load('lv-ui.ts', {}, { document: mockDoc });
+    const findAll = (root, predicate) => { const out = []; const walk = el => { if (predicate(el)) out.push(el); for (const ch of el.children || []) walk(ch); }; walk(root); return out; };
+    try {
+        const api = c.api;
+        // 1. Kbd：单键与组合键
+        const k1 = api.lvxKbd('ESC');
+        assert.equal(k1.className, 'lvx-kbd');
+        const k2 = api.lvxKbd(['Ctrl', 'K']);
+        assert.equal(findAll(k2, el => el.className === 'lvx-kbd').length, 2);
+
+        // 2. Rate：星级评分点击与分值更新
+        let rated = 0;
+        const rate = api.lvxRate({ value: 3, max: 5, onChange: v => { rated = v; } });
+        const stars = findAll(rate, el => el.getAttribute('role') === 'radio');
+        assert.equal(stars.length, 5);
+        stars[4].dispatch('click');
+        assert.equal(rated, 5);
+        assert.equal(stars[4].getAttribute('aria-checked'), 'true');
+
+        // 3. Stepper & Steps：步进器边界 + 步骤条状态
+        let stepVal = 25;
+        const stepper = api.lvxStepper({ value: 25, min: 5, max: 30, step: 5, unit: 'm', onChange: v => { stepVal = v; } });
+        const stepBtns = findAll(stepper, el => el.tagName === 'button');
+        stepBtns[1].dispatch('click');
+        assert.equal(stepVal, 30);
+        assert.equal(stepBtns[1].disabled, true);
+
+        const steps = api.lvxSteps({ steps: [{ title: '甲' }, { title: '乙' }, { title: '丙' }], current: 1 });
+        const stepItems = findAll(steps, el => el.className === 'lvx-steps__item');
+        assert.deepEqual(stepItems.map(el => el.getAttribute('data-state')), ['done', 'active', 'pending']);
+
+        // 4. Sparkline：虚线网格 + 曲线 + 当前时刻虚线
+        const spk = api.lvxSparkline({ data: [12, 18, 15, 26, 22, 31], labels: ['一', '日'], tone: 'energy', currentIndex: 4 });
+        assert.ok(spk.className.includes('lvx-sparkline--energy'));
+        assert.ok(spk.innerHTML.includes('lvx-sparkline__grid'));
+        assert.ok(spk.innerHTML.includes('lvx-sparkline__now'));
+        assert.ok(spk.innerHTML.includes('lvx-sparkline__dot--now'));
+
+        // 5. CommandPalette：过滤 + 键盘导航选中
+        let selectedCmd = '';
+        const cmdp = api.lvxCommandPalette({
+            items: [
+                { id: 'c1', label: '新建闪卡', group: '常用', shortcut: ['Ctrl', 'N'] },
+                { id: 'c2', label: '深浅主题切换', group: '外观' },
+            ],
+            onSelect: id => { selectedCmd = id; },
+        });
+        const cmdInput = findAll(cmdp, el => el.tagName === 'input')[0];
+        cmdInput.dispatch('keydown', { key: 'ArrowDown', preventDefault() {} });
+        cmdInput.dispatch('keydown', { key: 'Enter', preventDefault() {} });
+        assert.equal(selectedCmd, 'c2');
+
+        // 6. Tour：步骤推进与完成回调
+        let finished = false;
+        const tour = api.lvxTour({
+            steps: [{ title: '一', desc: 'A' }, { title: '二', desc: 'B' }],
+            onFinish: () => { finished = true; },
+        });
+        const tourBtns = findAll(tour, el => el.tagName === 'button');
+        tourBtns[1].dispatch('click'); // 到第二步
+        tourBtns[1].dispatch('click'); // 完成
+        assert.equal(finished, true);
+
+        // 7. VirtualList：长列表只渲染可见窗口切片
+        const bigItems = Array.from({ length: 1000 }, (_, i) => `Row #${i}`);
+        const vlist = api.lvxVirtualList({ items: bigItems, itemHeight: 40, height: 160, overscan: 1, renderItem: item => item });
+        const renderedRows = findAll(vlist, el => el.className === 'lvx-vlist__row');
+        assert.ok(renderedRows.length <= 8, 'virtual list only renders visible window');
+
+        // 8. DragSort：无障碍上下移重排
+        let order = [];
+        const dsort = api.lvxDragSort({
+            items: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }],
+            onReorder: ids => { order = ids; },
+        });
+        const downBtn = findAll(dsort, el => el.getAttribute('aria-label') === '下移')[0];
+        downBtn.dispatch('click');
+        assert.deepEqual(order, ['b', 'a']);
+
+        // 9. Image：点击缩放切换
+        const imgFig = api.lvxImage({ src: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=', caption: '示例图' });
+        const innerImg = findAll(imgFig, el => el.tagName === 'img')[0];
+        innerImg.dispatch('click');
+        assert.equal(imgFig.getAttribute('data-zoomed'), 'true');
+
+        // 10. Confetti：庆祝门控开闭验证
+        docAttrs['data-lv-celebration'] = 'on';
+        docAttrs['data-lv-motion'] = 'full';
+        const conf = api.lvxConfetti({ count: 10 });
+        assert.equal(conf.children.length, 10);
+        docAttrs['data-lv-celebration'] = 'off';
+        const gatedCount = api.triggerLvConfetti(conf, 10);
+        assert.equal(gatedCount, 0);
+
+        // 11. SwipeAction：展开与动作触发
+        let swiped = false;
+        const swipe = api.lvxSwipeAction({
+            title: '晨间打卡',
+            actions: [{ label: '完成', tone: 'energy', onClick: () => { swiped = true; } }],
+        });
+        const swipeBtns = findAll(swipe, el => el.tagName === 'button');
+        swipeBtns[1].dispatch('click'); // 展开
+        assert.equal(swipe.getAttribute('data-revealed'), 'true');
+        swipeBtns[0].dispatch('click'); // 点击完成动作
+        assert.equal(swiped, true);
+        assert.equal(swipe.getAttribute('data-revealed'), 'false');
+    } finally { c.close(); }
+});
+
 test('ECO-032: 罗盘设置重构为 760×560px 独立分类窗口与 Section 驱动扩展架构', async () => {
     let customRendered = false;
     const bodyChildren = [];

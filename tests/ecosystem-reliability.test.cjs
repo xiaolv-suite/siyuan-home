@@ -2837,6 +2837,12 @@ test('DL2-05: lvx deep-polish capabilities (button loading/icon, chip closable, 
         assert.equal(api.lvxNumberTicker({ value: 100 }).className, 'lvx-numticker');
         assert.equal(api.lvxOrbitingCircles({ centerIcon: '🚀', nodes: [] }).className, 'lvx-orb');
         assert.equal(api.lvxCopyFeedbackButton({ copyText: 'abc' }).className, 'lvx-copybtn');
+
+        // 17. 131..134 全球高标爆火设计库标杆组件第三波 (无限跑马灯 / 极坐标半环仪表盘 / 双栏对比视差滑块 / 灵动胶囊交互态)
+        assert.equal(api.lvxMarqueeTicker({ items: [] }).className, 'lvx-marquee-box');
+        assert.equal(api.lvxGaugeMeter({ value: 80, title: 'T' }).className, 'lvx-gauge');
+        assert.equal(api.lvxDiffCompareSlider({ beforeText: 'A', afterText: 'B' }).className, 'lvx-diffslider');
+        assert.equal(api.lvxDynamicCapsule({ compactText: 'C', expandedTitle: 'E' }).className, 'lvx-dyn-capsule');
     } finally { c.close(); }
 });
 

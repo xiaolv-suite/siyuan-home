@@ -7802,3 +7802,562 @@ export function lvxCopyFeedbackButton(opts: {
 
     return btn as HTMLButtonElement;
 }
+
+
+/** 131. 无缝无限水平滚动流 MarqueeTicker（对标 Magic UI Marquee） */
+export function lvxMarqueeTicker(opts: {
+    items: Array<{ icon?: string; text: string; badge?: string; onClick?: () => void }>;
+    speedSec?: number;
+    pauseOnHover?: boolean;
+    reverse?: boolean;
+    title?: string;
+}): HTMLDivElement {
+    const speed = opts.speedSec ?? 28;
+    const root = lvxH("div", {
+        class: "lvx-marquee-box",
+        role: "region",
+        ariaLabel: opts.title || "水平跑马灯滚动流",
+        style: {
+            display: "flex",
+            flexDirection: "column",
+            gap: "8px",
+            width: "100%",
+            overflow: "hidden",
+            padding: "8px 0",
+        },
+    });
+
+    if (opts.title) {
+        root.appendChild(lvxH("div", {
+            style: {
+                fontSize: "12px",
+                fontWeight: "600",
+                color: "var(--lvx-text-muted)",
+                padding: "0 10px",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "6px",
+            },
+        },
+            lvxH("span", { text: "🌊" }),
+            lvxH("span", { text: opts.title }),
+        ));
+    }
+
+    const scrollContainer = lvxH("div", {
+        style: {
+            display: "flex",
+            overflow: "hidden",
+            userSelect: "none",
+            gap: "10px",
+            width: "100%",
+            maskImage: "linear-gradient(to right, transparent, black 8%, black 92%, transparent)",
+            WebkitMaskImage: "linear-gradient(to right, transparent, black 8%, black 92%, transparent)",
+        },
+    });
+
+    const createTrack = () => {
+        const track = lvxH("div", {
+            style: {
+                display: "flex",
+                alignItems: "center",
+                gap: "10px",
+                flexShrink: "0",
+            },
+        });
+        for (const it of opts.items) {
+            const card = lvxH("div", {
+                style: {
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "6px",
+                    padding: "6px 12px",
+                    borderRadius: "var(--lvx-r-pill)",
+                    background: "var(--lvx-surface-elevated)",
+                    border: "1px solid var(--lvx-border)",
+                    boxShadow: "var(--lvx-shadow-1)",
+                    cursor: it.onClick ? "pointer" : "default",
+                    whiteSpace: "nowrap",
+                    fontSize: "12px",
+                    transition: "all 0.15s ease",
+                    flexShrink: "0",
+                },
+                onclick: it.onClick,
+                onmouseenter: (e: MouseEvent) => {
+                    (e.currentTarget as HTMLElement).style.borderColor = "var(--lvx-brand)";
+                    (e.currentTarget as HTMLElement).style.transform = "translateY(-1px)";
+                },
+                onmouseleave: (e: MouseEvent) => {
+                    (e.currentTarget as HTMLElement).style.borderColor = "var(--lvx-border)";
+                    (e.currentTarget as HTMLElement).style.transform = "none";
+                },
+            });
+            if (it.icon) card.appendChild(lvxH("span", { text: it.icon, style: { fontSize: "14px" } }));
+            card.appendChild(lvxH("span", { text: it.text }));
+            if (it.badge) card.appendChild(lvxTag({ text: it.badge, tone: "brand", size: "sm" }));
+            track.appendChild(card);
+        }
+        return track;
+    };
+
+    const track1 = createTrack();
+    const track2 = createTrack();
+    scrollContainer.appendChild(track1);
+    scrollContainer.appendChild(track2);
+    root.appendChild(scrollContainer);
+
+    if (typeof (scrollContainer as any).animate === "function") {
+        const keyframes = opts.reverse
+            ? [{ transform: "translateX(-100%)" }, { transform: "translateX(0%)" }]
+            : [{ transform: "translateX(0%)" }, { transform: "translateX(-100%)" }];
+
+        const anim1 = (track1 as any).animate(keyframes, { duration: speed * 1000, iterations: Infinity });
+        const anim2 = (track2 as any).animate(keyframes, { duration: speed * 1000, iterations: Infinity });
+
+        if (opts.pauseOnHover !== false) {
+            scrollContainer.addEventListener("mouseenter", () => {
+                anim1.pause();
+                anim2.pause();
+            });
+            scrollContainer.addEventListener("mouseleave", () => {
+                anim1.play();
+                anim2.play();
+            });
+        }
+    }
+
+    return root as HTMLDivElement;
+}
+
+/** 132. 极坐标半环健康仪表盘 GaugeMeter（对标 Tremor Gauge / Apple Health） */
+export function lvxGaugeMeter(opts: {
+    value: number;
+    title: string;
+    subtitle?: string;
+    unit?: string;
+    thresholds?: { warn?: number; good?: number };
+    color?: string;
+    size?: number;
+}): HTMLDivElement {
+    const val = Math.max(0, Math.min(100, opts.value));
+    const size = opts.size || 180;
+    const warnThresh = opts.thresholds?.warn ?? 60;
+    const goodThresh = opts.thresholds?.good ?? 80;
+    const activeColor = opts.color || (val >= goodThresh ? "var(--lvx-success)" : val >= warnThresh ? "var(--lvx-energy)" : "var(--lvx-danger)");
+
+    const root = lvxH("div", {
+        class: "lvx-gauge",
+        role: "meter",
+        ariaLabel: `${opts.title}: ${val}%`,
+        ariaValueNow: String(val),
+        style: {
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            padding: "14px 16px",
+            borderRadius: "var(--lvx-r-lg)",
+            background: "var(--lvx-surface)",
+            border: "1px solid var(--lvx-border)",
+            boxShadow: "var(--lvx-inner-sheen), var(--lvx-shadow-1)",
+            width: "100%",
+            maxWidth: "280px",
+            margin: "0 auto",
+            userSelect: "none",
+        },
+    });
+
+    const head = lvxH("div", {
+        style: {
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            width: "100%",
+            marginBottom: "6px",
+        },
+    },
+        lvxH("strong", { style: { fontSize: "13px" }, text: opts.title }),
+        opts.subtitle ? lvxTag({ text: opts.subtitle, size: "sm" }) : null
+    );
+    root.appendChild(head);
+
+    const r = 68;
+    const halfCirc = Math.PI * r;
+    const offset = halfCirc * (1 - val / 100);
+
+    const svgWrap = lvxH("div", {
+        style: {
+            position: "relative",
+            width: `${size}px`,
+            height: `${Math.round(size * 0.58)}px`,
+            display: "flex",
+            alignItems: "flex-end",
+            justifyContent: "center",
+        },
+    });
+
+    svgWrap.innerHTML = `
+        <svg viewBox="0 0 180 95" width="100%" height="100%" style="overflow: visible;">
+            <path d="M 22 80 A 68 68 0 0 1 158 80" fill="none" stroke="var(--lvx-surface-sunken)" stroke-width="12" stroke-linecap="round"/>
+            <path d="M 22 80 A 68 68 0 0 1 158 80" fill="none" stroke="${activeColor}" stroke-width="12" stroke-linecap="round"
+                stroke-dasharray="${halfCirc}" stroke-dashoffset="${offset}"
+                style="transition: stroke-dashoffset 0.8s cubic-bezier(0.16, 1, 0.3, 1), stroke 0.3s ease;"/>
+        </svg>
+    `;
+
+    const readout = lvxH("div", {
+        style: {
+            position: "absolute",
+            bottom: "0",
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            lineHeight: "1",
+        },
+    },
+        lvxH("div", {
+            style: {
+                fontFamily: "var(--lvx-font-num)",
+                fontSize: "26px",
+                fontWeight: "800",
+                color: activeColor,
+                fontVariantNumeric: "tabular-nums",
+            },
+        }, `${val}${opts.unit ?? "%"}`),
+        lvxH("span", {
+            style: {
+                fontSize: "11px",
+                color: "var(--lvx-text-muted)",
+                marginTop: "4px",
+                fontWeight: "500",
+            },
+        }, val >= goodThresh ? "状态极佳 · 健康" : val >= warnThresh ? "常规稳定 · 待巩固" : "急需复习 / 关注")
+    );
+
+    svgWrap.appendChild(readout);
+    root.appendChild(svgWrap);
+    return root as HTMLDivElement;
+}
+
+/** 133. 双栏对比视差滑块 DiffCompareSlider（对标 Aceternity / Origin UI Before-After） */
+export function lvxDiffCompareSlider(opts: {
+    beforeLabel?: string;
+    afterLabel?: string;
+    beforeText: string;
+    afterText: string;
+    title?: string;
+    defaultPosition?: number;
+}): HTMLDivElement {
+    let pos = opts.defaultPosition ?? 50;
+    const root = lvxH("div", {
+        class: "lvx-diffslider",
+        role: "region",
+        ariaLabel: opts.title || "前后效果双向对比滑块",
+        style: {
+            display: "flex",
+            flexDirection: "column",
+            gap: "8px",
+            width: "100%",
+            borderRadius: "var(--lvx-r-lg)",
+            background: "var(--lvx-surface)",
+            border: "1px solid var(--lvx-border)",
+            padding: "12px",
+            boxShadow: "var(--lvx-inner-sheen), var(--lvx-shadow-1)",
+            userSelect: "none",
+        },
+    });
+
+    if (opts.title) {
+        root.appendChild(lvxH("div", {
+            style: {
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                width: "100%",
+            },
+        },
+            lvxH("strong", { style: { fontSize: "13px" }, text: opts.title }),
+            lvxTag({ text: `对比分割点 ${pos}%`, size: "sm" })
+        ));
+    }
+
+    const stage = lvxH("div", {
+        style: {
+            position: "relative",
+            width: "100%",
+            minHeight: "110px",
+            borderRadius: "var(--lvx-r-md)",
+            overflow: "hidden",
+            border: "1px solid var(--lvx-border)",
+            background: "var(--lvx-surface-sunken)",
+        },
+    });
+
+    const beforeLayer = lvxH("div", {
+        style: {
+            position: "absolute",
+            inset: "0",
+            padding: "12px",
+            display: "flex",
+            flexDirection: "column",
+            gap: "6px",
+            background: "color-mix(in srgb, var(--lvx-danger) 4%, var(--lvx-surface))",
+        },
+    },
+        lvxH("div", { style: { display: "inline-flex" } },
+            lvxTag({ text: opts.beforeLabel || "改动前 (Original)", tone: "danger", size: "sm" })
+        ),
+        lvxH("div", { style: { fontSize: "12px", color: "var(--lvx-text-muted)", lineHeight: "1.5", wordBreak: "break-word" }, text: opts.beforeText })
+    );
+
+    const afterLayer = lvxH("div", {
+        style: {
+            position: "absolute",
+            inset: "0",
+            padding: "12px",
+            display: "flex",
+            flexDirection: "column",
+            gap: "6px",
+            background: "color-mix(in srgb, var(--lvx-success) 6%, var(--lvx-surface))",
+            clipPath: `inset(0 0 0 ${pos}%)`,
+            transition: "clip-path 0.05s ease-out",
+        },
+    },
+        lvxH("div", { style: { display: "inline-flex", justifyContent: "flex-end" } },
+            lvxTag({ text: opts.afterLabel || "AI 润色后 (Enhanced)", tone: "success", size: "sm" })
+        ),
+        lvxH("div", { style: { fontSize: "12px", color: "var(--lvx-text)", lineHeight: "1.5", wordBreak: "break-word" }, text: opts.afterText })
+    );
+
+    const divider = lvxH("div", {
+        style: {
+            position: "absolute",
+            top: "0",
+            bottom: "0",
+            left: `${pos}%`,
+            width: "2px",
+            background: "var(--lvx-brand)",
+            transform: "translateX(-50%)",
+            boxShadow: "0 0 8px rgba(106,110,224,0.5)",
+            pointerEvents: "none",
+        },
+    },
+        lvxH("div", {
+            style: {
+                position: "absolute",
+                top: "50%",
+                left: "50%",
+                transform: "translate(-50%, -50%)",
+                width: "24px",
+                height: "24px",
+                borderRadius: "50%",
+                background: "var(--lvx-brand)",
+                color: "#fff",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontSize: "11px",
+                fontWeight: "700",
+                boxShadow: "var(--lvx-shadow-2)",
+            },
+        }, "⇄")
+    );
+
+    const range = lvxH("input", {
+        type: "range",
+        min: "0",
+        max: "100",
+        value: String(pos),
+        style: {
+            position: "absolute",
+            inset: "0",
+            width: "100%",
+            height: "100%",
+            opacity: "0",
+            cursor: "ew-resize",
+            margin: "0",
+            zIndex: "10",
+        },
+    });
+
+    range.addEventListener("input", (e: Event) => {
+        pos = Number((e.target as HTMLInputElement).value);
+        afterLayer.style.clipPath = `inset(0 0 0 ${pos}%)`;
+        divider.style.left = `${pos}%`;
+    });
+
+    stage.appendChild(beforeLayer);
+    stage.appendChild(afterLayer);
+    stage.appendChild(divider);
+    stage.appendChild(range);
+    root.appendChild(stage);
+    return root as HTMLDivElement;
+}
+
+/** 134. 灵动胶囊交互态 DynamicCapsule（对标 Dynamic Island / Floating Activity） */
+export function lvxDynamicCapsule(opts: {
+    statusDotColor?: string;
+    compactText: string;
+    expandedTitle: string;
+    expandedSubtitle?: string;
+    actions?: Array<{ label: string; primary?: boolean; onClick?: () => void }>;
+    defaultExpanded?: boolean;
+}): HTMLDivElement {
+    let expanded = opts.defaultExpanded ?? false;
+    const dotColor = opts.statusDotColor || "var(--lvx-success)";
+
+    const root = lvxH("div", {
+        class: "lvx-dyn-capsule",
+        role: "status",
+        ariaLabel: opts.expandedTitle,
+        style: {
+            display: "inline-flex",
+            alignItems: "center",
+            padding: expanded ? "10px 14px" : "6px 12px",
+            borderRadius: expanded ? "var(--lvx-r-md)" : "var(--lvx-r-pill)",
+            background: "var(--lvx-ink)",
+            color: "var(--lvx-ink-text)",
+            border: "1px solid rgba(255,255,255,0.14)",
+            boxShadow: "0 8px 24px -4px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.18)",
+            cursor: "pointer",
+            transition: "all 0.25s cubic-bezier(0.16, 1, 0.3, 1)",
+            userSelect: "none",
+            maxWidth: "100%",
+        },
+    });
+
+    const render = () => {
+        root.innerHTML = "";
+        root.style.padding = expanded ? "10px 14px" : "6px 12px";
+        root.style.borderRadius = expanded ? "var(--lvx-r-md)" : "var(--lvx-r-pill)";
+
+        if (!expanded) {
+            const dot = lvxH("span", {
+                style: {
+                    width: "8px",
+                    height: "8px",
+                    borderRadius: "50%",
+                    background: dotColor,
+                    marginRight: "8px",
+                    flexShrink: "0",
+                    boxShadow: `0 0 8px ${dotColor}`,
+                },
+            });
+            const txt = lvxH("span", {
+                style: {
+                    fontSize: "12px",
+                    fontWeight: "550",
+                    letterSpacing: "0.2px",
+                    whiteSpace: "nowrap",
+                },
+                text: opts.compactText,
+            });
+            const chevron = lvxH("span", {
+                style: {
+                    fontSize: "10px",
+                    color: "var(--lvx-ink-muted)",
+                    marginLeft: "8px",
+                    flexShrink: "0",
+                },
+                text: "▾",
+            });
+            root.appendChild(dot);
+            root.appendChild(txt);
+            root.appendChild(chevron);
+        } else {
+            const col = lvxH("div", {
+                style: {
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "8px",
+                    width: "100%",
+                },
+            });
+
+            const topRow = lvxH("div", {
+                style: {
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: "10px",
+                },
+            },
+                lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "6px" } },
+                    lvxH("span", {
+                        style: {
+                            width: "8px",
+                            height: "8px",
+                            borderRadius: "50%",
+                            background: dotColor,
+                            boxShadow: `0 0 8px ${dotColor}`,
+                        },
+                    }),
+                    lvxH("strong", { style: { fontSize: "13px" }, text: opts.expandedTitle }),
+                ),
+                lvxH("span", {
+                    style: { fontSize: "11px", color: "var(--lvx-ink-muted)", cursor: "pointer" },
+                    text: "▴ 收起",
+                    onclick: (e: MouseEvent) => {
+                        e.stopPropagation();
+                        expanded = false;
+                        render();
+                    },
+                })
+            );
+            col.appendChild(topRow);
+
+            if (opts.expandedSubtitle) {
+                col.appendChild(lvxH("span", {
+                    style: {
+                        fontSize: "11px",
+                        color: "var(--lvx-ink-muted)",
+                        lineHeight: "1.4",
+                    },
+                    text: opts.expandedSubtitle,
+                }));
+            }
+
+            if (opts.actions?.length) {
+                const actRow = lvxH("div", {
+                    style: {
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "6px",
+                        marginTop: "2px",
+                        flexWrap: "wrap",
+                    },
+                });
+                for (const a of opts.actions) {
+                    const btn = lvxH("button", {
+                        type: "button",
+                        style: {
+                            padding: "4px 8px",
+                            fontSize: "11px",
+                            fontWeight: "550",
+                            borderRadius: "var(--lvx-r-sm)",
+                            border: a.primary ? "none" : "1px solid rgba(255,255,255,0.2)",
+                            background: a.primary ? "var(--lvx-brand)" : "rgba(255,255,255,0.08)",
+                            color: "#fff",
+                            cursor: "pointer",
+                            transition: "all 0.15s ease",
+                        },
+                        onclick: (e: MouseEvent) => {
+                            e.stopPropagation();
+                            a.onClick?.();
+                        },
+                    }, a.label);
+                    actRow.appendChild(btn);
+                }
+                col.appendChild(actRow);
+            }
+            root.appendChild(col);
+        }
+    };
+
+    root.addEventListener("click", () => {
+        expanded = !expanded;
+        render();
+    });
+
+    render();
+    return root as HTMLDivElement;
+}

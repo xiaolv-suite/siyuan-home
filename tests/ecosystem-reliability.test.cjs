@@ -2831,6 +2831,12 @@ test('DL2-05: lvx deep-polish capabilities (button loading/icon, chip closable, 
         assert.equal(api.lvxTrackerBar({}).className, 'lvx-tracker');
         assert.equal(api.lvxPinCodeInput({}).className, 'lvx-pinbox');
         assert.equal(api.lvxSpotlightBentoCard({ title: 'T', desc: 'D' }).className, 'lvx-spotlight');
+
+        // 16. 127..130 全球高标爆火设计库标杆组件第二波 (流光行动键 / 动效计数器 / 环轨生态圈 / 原位形态复制)
+        assert.ok(api.lvxShimmerButton({ text: 'T' }).className.includes('lvx-shm-btn'));
+        assert.equal(api.lvxNumberTicker({ value: 100 }).className, 'lvx-numticker');
+        assert.equal(api.lvxOrbitingCircles({ centerIcon: '🚀', nodes: [] }).className, 'lvx-orb');
+        assert.equal(api.lvxCopyFeedbackButton({ copyText: 'abc' }).className, 'lvx-copybtn');
     } finally { c.close(); }
 });
 

@@ -2843,6 +2843,12 @@ test('DL2-05: lvx deep-polish capabilities (button loading/icon, chip closable, 
         assert.equal(api.lvxGaugeMeter({ value: 80, title: 'T' }).className, 'lvx-gauge');
         assert.equal(api.lvxDiffCompareSlider({ beforeText: 'A', afterText: 'B' }).className, 'lvx-diffslider');
         assert.equal(api.lvxDynamicCapsule({ compactText: 'C', expandedTitle: 'E' }).className, 'lvx-dyn-capsule');
+
+        // 18. 135..138 全球高标爆火设计库标杆组件第四波 (头像堆叠 / 打字机逐字 / 评分分布直方条 / 分组快捷键速查)
+        assert.equal(api.lvxAvatarStack({ items: [{ name: 'Ab' }] }).className, 'lvx-avstack');
+        assert.equal(api.lvxTypewriterText({ text: 'hello' }).className, 'lvx-typewriter');
+        assert.equal(api.lvxRatingDistribution({ distribution: [5, 4, 3, 2, 1] }).className, 'lvx-rating-dist');
+        assert.equal(api.lvxShortcutGrid({ groups: [] }).className, 'lvx-shortcutgrid');
     } finally { c.close(); }
 });
 

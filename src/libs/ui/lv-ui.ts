@@ -8361,3 +8361,422 @@ export function lvxDynamicCapsule(opts: {
     render();
     return root as HTMLDivElement;
 }
+
+
+/** 135. 头像重叠堆叠组 AvatarStack（对标 Origin UI / shadcn Face Pile） */
+export function lvxAvatarStack(opts: {
+    items: Array<{ name?: string; emoji?: string; color?: string; image?: string; title?: string }>;
+    max?: number;
+    size?: number;
+    label?: string;
+    onOverflowClick?: () => void;
+}): HTMLDivElement {
+    const size = opts.size || 28;
+    const max = Math.max(1, opts.max ?? 4);
+    const root = lvxH("div", {
+        class: "lvx-avstack",
+        role: "group",
+        ariaLabel: opts.label || "成员头像堆叠",
+        style: {
+            display: "inline-flex",
+            alignItems: "center",
+            gap: "8px",
+            maxWidth: "100%",
+        },
+    });
+
+    const pile = lvxH("div", {
+        style: {
+            display: "inline-flex",
+            alignItems: "center",
+        },
+    });
+
+    const visible = opts.items.slice(0, max);
+    const overflow = opts.items.length - visible.length;
+
+    visible.forEach((it, i) => {
+        const bg = it.color || "var(--lvx-surface-elevated)";
+        const initials = (it.name || "").trim().slice(0, 2) || (it.emoji || "👤");
+        const av = lvxH("span", {
+            style: {
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                width: `${size}px`,
+                height: `${size}px`,
+                borderRadius: "50%",
+                background: bg,
+                color: it.emoji ? "inherit" : "#fff",
+                fontSize: it.emoji ? `${Math.round(size * 0.5)}px` : `${Math.round(size * 0.38)}px`,
+                fontWeight: "650",
+                border: "2px solid var(--lvx-surface)",
+                boxShadow: "var(--lvx-shadow-1)",
+                marginLeft: i === 0 ? "0" : `-${Math.round(size * 0.28)}px`,
+                zIndex: String(10 - i),
+                flexShrink: "0",
+                cursor: it.title ? "default" : "default",
+                transition: "transform var(--lvx-dur-1) var(--lvx-ease)",
+            },
+            title: it.title || it.name || "",
+            onmouseenter: (e: MouseEvent) => { (e.currentTarget as HTMLElement).style.transform = "translateY(-2px) scale(1.08)"; },
+            onmouseleave: (e: MouseEvent) => { (e.currentTarget as HTMLElement).style.transform = "none"; },
+        }, it.image ? "" : initials);
+        if (it.image) {
+            av.style.backgroundImage = `url("${it.image}")`;
+            av.style.backgroundSize = "cover";
+            av.style.backgroundPosition = "center";
+        }
+        pile.appendChild(av);
+    });
+
+    if (overflow > 0) {
+        const more = lvxH("button", {
+            type: "button",
+            style: {
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                minWidth: `${size}px`,
+                height: `${size}px`,
+                padding: "0 5px",
+                borderRadius: "var(--lvx-r-pill)",
+                background: "var(--lvx-brand-tint)",
+                color: "var(--lvx-brand)",
+                fontSize: `${Math.round(size * 0.36)}px`,
+                fontWeight: "700",
+                border: "2px solid var(--lvx-surface)",
+                boxShadow: "var(--lvx-shadow-1)",
+                marginLeft: `-${Math.round(size * 0.28)}px`,
+                cursor: "pointer",
+                flexShrink: "0",
+                transition: "all var(--lvx-dur-1) var(--lvx-ease)",
+            },
+            title: `还有 ${overflow} 位成员`,
+            onclick: () => opts.onOverflowClick?.(),
+        }, `+${overflow}`);
+        pile.appendChild(more);
+    }
+
+    root.appendChild(pile);
+    if (opts.label) {
+        root.appendChild(lvxH("span", {
+            style: {
+                fontSize: "11px",
+                color: "var(--lvx-text-muted)",
+                whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                minWidth: "0",
+            },
+            text: opts.label,
+        }));
+    }
+    return root as HTMLDivElement;
+}
+
+/** 136. 打字机逐字浮现文本 TypewriterText（对标 Magic UI Typing / Aceternity Type Animation） */
+export function lvxTypewriterText(opts: {
+    text: string;
+    speedMs?: number;
+    startDelayMs?: number;
+    cursor?: boolean;
+    fontSize?: string;
+    color?: string;
+    onComplete?: () => void;
+}): HTMLDivElement {
+    const speed = Math.max(8, opts.speedMs ?? 26);
+    const root = lvxH("div", {
+        class: "lvx-typewriter",
+        role: "text",
+        ariaLabel: opts.text,
+        style: {
+            display: "inline-flex",
+            alignItems: "baseline",
+            fontSize: opts.fontSize || "13px",
+            color: opts.color || "var(--lvx-text)",
+            lineHeight: "1.6",
+            maxWidth: "100%",
+            wordBreak: "break-word",
+        },
+    });
+
+    const body = lvxH("span", { style: { whiteSpace: "pre-wrap" } }, "");
+    const cursorEl = opts.cursor === false ? null : lvxH("span", {
+        style: {
+            display: "inline-block",
+            width: "2px",
+            height: "1em",
+            marginLeft: "2px",
+            background: "var(--lvx-brand)",
+            verticalAlign: "text-bottom",
+            opacity: "1",
+            transition: "opacity 0.12s steps(1)",
+        },
+        ariaHidden: "true",
+    }, "");
+
+    root.appendChild(body);
+    if (cursorEl) root.appendChild(cursorEl);
+
+    const full = String(opts.text ?? "");
+    const isLiveDom = typeof document !== "undefined" && typeof (root as any).isConnected === "boolean";
+
+    if (!isLiveDom) {
+        body.textContent = full;
+        if (cursorEl) cursorEl.style.display = "none";
+        return root as HTMLDivElement;
+    }
+
+    let idx = 0;
+    let startTimer: ReturnType<typeof setTimeout> | null = null;
+    let typeTimer: ReturnType<typeof setInterval> | null = null;
+    let blinkTimer: ReturnType<typeof setInterval> | null = null;
+
+    const stopAll = () => {
+        if (startTimer) clearTimeout(startTimer);
+        if (typeTimer) clearInterval(typeTimer);
+        if (blinkTimer) clearInterval(blinkTimer);
+        startTimer = null; typeTimer = null; blinkTimer = null;
+    };
+
+    if (cursorEl) {
+        blinkTimer = setInterval(() => {
+            if (!(root as any).isConnected) { stopAll(); return; }
+            cursorEl.style.opacity = cursorEl.style.opacity === "1" ? "0.15" : "1";
+        }, 480);
+    }
+
+    startTimer = setTimeout(() => {
+        typeTimer = setInterval(() => {
+            if (!(root as any).isConnected) { stopAll(); return; }
+            idx++;
+            body.textContent = full.slice(0, idx);
+            if (idx >= full.length) {
+                stopAll();
+                opts.onComplete?.();
+            }
+        }, speed);
+    }, 120);
+
+    return root as HTMLDivElement;
+}
+
+/** 137. 评分分布直方条 RatingDistribution（对标 Tremor Bar List / 应用商店评分） */
+export function lvxRatingDistribution(opts: {
+    title?: string;
+    distribution: number[];
+    total?: number;
+    tone?: "brand" | "success" | "energy";
+    onRowClick?: (starLevel: number) => void;
+}): HTMLDivElement {
+    const dist = Array.isArray(opts.distribution) ? opts.distribution : [];
+    const sum = (opts.total ?? dist.reduce((a, b) => a + (Number(b) || 0), 0)) || 1;
+    const barColor = opts.tone === "success" ? "var(--lvx-success)"
+        : opts.tone === "energy" ? "var(--lvx-energy)"
+        : "var(--lvx-brand)";
+
+    const root = lvxH("div", {
+        class: "lvx-rating-dist",
+        role: "group",
+        ariaLabel: opts.title || "评分分布",
+        style: {
+            display: "flex",
+            flexDirection: "column",
+            gap: "6px",
+            width: "100%",
+            padding: "12px 14px",
+            borderRadius: "var(--lvx-r-lg)",
+            background: "var(--lvx-surface)",
+            border: "1px solid var(--lvx-border)",
+            boxShadow: "var(--lvx-inner-sheen), var(--lvx-shadow-1)",
+        },
+    });
+
+    if (opts.title) {
+        root.appendChild(lvxH("div", {
+            style: { display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%" },
+        },
+            lvxH("strong", { style: { fontSize: "13px" }, text: opts.title }),
+            lvxTag({ text: `共 ${sum} 次评价`, size: "sm" }),
+        ));
+    }
+
+    const levels = [5, 4, 3, 2, 1];
+    levels.forEach((star, i) => {
+        const count = Number(dist[i]) || 0;
+        const pct = Math.round((count / sum) * 1000) / 10;
+        const row = lvxH("button", {
+            type: "button",
+            style: {
+                display: "flex",
+                alignItems: "center",
+                gap: "8px",
+                width: "100%",
+                padding: "3px 4px",
+                border: "0",
+                background: "transparent",
+                borderRadius: "var(--lvx-r-sm)",
+                cursor: opts.onRowClick ? "pointer" : "default",
+                transition: "background var(--lvx-dur-1) var(--lvx-ease)",
+                font: "inherit",
+            },
+            title: `${star} 星 · ${count} 次（${pct}%）`,
+            onclick: () => opts.onRowClick?.(star),
+            onmouseenter: (e: MouseEvent) => { if (opts.onRowClick) (e.currentTarget as HTMLElement).style.background = "var(--lvx-surface-sunken)"; },
+            onmouseleave: (e: MouseEvent) => { (e.currentTarget as HTMLElement).style.background = "transparent"; },
+        },
+            lvxH("span", {
+                style: {
+                    fontSize: "11px",
+                    fontWeight: "650",
+                    color: "var(--lvx-text-muted)",
+                    minWidth: "34px",
+                    textAlign: "right",
+                    flexShrink: "0",
+                    fontVariantNumeric: "tabular-nums",
+                },
+                text: `★ ${star}`,
+            }),
+            lvxH("div", {
+                style: {
+                    flex: "1",
+                    minWidth: "0",
+                    height: "8px",
+                    borderRadius: "var(--lvx-r-pill)",
+                    background: "var(--lvx-surface-sunken)",
+                    boxShadow: "var(--lvx-inner-recess)",
+                    overflow: "hidden",
+                },
+            },
+                lvxH("div", {
+                    style: {
+                        width: `${pct}%`,
+                        height: "100%",
+                        borderRadius: "var(--lvx-r-pill)",
+                        background: `linear-gradient(90deg, color-mix(in srgb, ${barColor} 72%, #fff), ${barColor})`,
+                        transition: "width 0.5s cubic-bezier(0.16, 1, 0.3, 1)",
+                    },
+                })
+            ),
+            lvxH("span", {
+                style: {
+                    fontSize: "11px",
+                    fontWeight: "600",
+                    color: "var(--lvx-text-muted)",
+                    minWidth: "44px",
+                    textAlign: "right",
+                    flexShrink: "0",
+                    fontVariantNumeric: "tabular-nums",
+                },
+                text: `${pct}%`,
+            }),
+        );
+        root.appendChild(row);
+    });
+
+    return root as HTMLDivElement;
+}
+
+/** 138. 分组快捷键速查网格 ShortcutGrid（对标 Linear / Raycast / GitHub 命令速查） */
+export function lvxShortcutGrid(opts: {
+    title?: string;
+    groups: Array<{ name: string; shortcuts: Array<{ keys: string[]; label: string }> }>;
+}): HTMLDivElement {
+    const root = lvxH("div", {
+        class: "lvx-shortcutgrid",
+        role: "region",
+        ariaLabel: opts.title || "键盘快捷键速查",
+        style: {
+            display: "flex",
+            flexDirection: "column",
+            gap: "10px",
+            width: "100%",
+        },
+    });
+
+    if (opts.title) {
+        root.appendChild(lvxH("div", {
+            style: { display: "flex", alignItems: "center", gap: "6px" },
+        },
+            lvxH("span", { text: "⌨️", style: { fontSize: "14px" } }),
+            lvxH("strong", { style: { fontSize: "13px" }, text: opts.title }),
+        ));
+    }
+
+    const grid = lvxH("div", {
+        style: {
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
+            gap: "8px",
+            width: "100%",
+        },
+    });
+
+    for (const g of opts.groups || []) {
+        const card = lvxH("div", {
+            style: {
+                display: "flex",
+                flexDirection: "column",
+                gap: "6px",
+                padding: "10px 12px",
+                borderRadius: "var(--lvx-r-md)",
+                background: "var(--lvx-surface)",
+                border: "1px solid var(--lvx-border)",
+                boxShadow: "var(--lvx-inner-sheen), var(--lvx-shadow-1)",
+                minWidth: "0",
+            },
+        },
+            lvxH("div", {
+                style: {
+                    fontSize: "11px",
+                    fontWeight: "700",
+                    color: "var(--lvx-brand)",
+                    textTransform: "uppercase",
+                    letterSpacing: "0.4px",
+                    whiteSpace: "nowrap",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                },
+                text: g.name,
+            })
+        );
+        for (const s of g.shortcuts || []) {
+            const row = lvxH("div", {
+                style: {
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: "8px",
+                    width: "100%",
+                },
+            },
+                lvxH("span", {
+                    style: {
+                        fontSize: "12px",
+                        color: "var(--lvx-text-muted)",
+                        flex: "1 1 auto",
+                        minWidth: "0",
+                        whiteSpace: "nowrap",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                    },
+                    text: s.label,
+                }),
+                lvxH("span", {
+                    style: {
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "3px",
+                        flexShrink: "0",
+                    },
+                }, ...(s.keys || []).map(k => lvxKbd(k)))
+            );
+            card.appendChild(row);
+        }
+        grid.appendChild(card);
+    }
+
+    root.appendChild(grid);
+    return root as HTMLDivElement;
+}

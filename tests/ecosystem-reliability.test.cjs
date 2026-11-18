@@ -2058,7 +2058,7 @@ test('ECO-033: lv-ui v2 alert/divider/tooltip/tabs/pagination/breadcrumb structu
         const pagerBtns = findAll(pager, el => el.tagName === 'button');
         assert.equal(pagerBtns.length, 3, 'ellipsis rendered as span');
         assert.equal(findAll(pager, el => el.className === 'lvx-pagination__ellipsis').length, 1);
-        pagerBtns.find(b => b.getAttribute('aria-current') === 'true').dispatch('click');
+        pagerBtns.find(b => b.getAttribute('aria-current') === 'page').dispatch('click');
         pagerBtns.find(b => b.textContent === '2').dispatch('click');
         assert.equal(page, 2);
 

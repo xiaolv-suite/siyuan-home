@@ -288,7 +288,7 @@ font-variant-numeric:tabular-nums;letter-spacing:-.8px;
 [data-lv-ui] .lvx-check input,[data-lv-ui] .lvx-radio input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;z-index:1;}
 [data-lv-ui] .lvx-check__box,[data-lv-ui] .lvx-radio__box{position:absolute;inset:0;border:1.5px solid var(--lvx-border-strong);background:var(--lvx-surface);box-shadow:var(--lvx-inner-recess);transition:all var(--lvx-dur-1) var(--lvx-ease);pointer-events:none;}
 [data-lv-ui] .lvx-check__box{border-radius:5px;}
-[data-lv-ui] .lvx-radio__box{border-radius:50%;}
+[data-lv-ui] .lvx-radio__box{border-radius:6px;}
 [data-lv-ui] .lvx-check__box::after{content:"";position:absolute;left:4.5px;top:1.5px;width:5px;height:9px;border:solid var(--lvx-on-brand);border-width:0 2px 2px 0;transform:rotate(45deg) scale(0);transition:transform var(--lvx-dur-1) var(--lvx-ease);}
 [data-lv-ui] .lvx-radio__box::after{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--lvx-brand);transform:scale(0);transition:transform var(--lvx-dur-1) var(--lvx-ease);}
 [data-lv-ui] .lvx-check input:checked~.lvx-check__box,[data-lv-ui] .lvx-check[data-indeterminate="true"] .lvx-check__box{background:linear-gradient(180deg,#787CEB 0%,var(--lvx-brand) 100%);border-color:var(--lvx-brand);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 1px 3px rgba(106,110,224,.28);}
@@ -3954,17 +3954,13 @@ export function lvxHighlightCard(opts: {
         swatches.innerHTML = "";
         for (const c of colors) {
             const isAct = c.id === curColor;
-            const checkIco = isAct ? lvxH("span", {
-                style: { display: "inline-flex", alignItems: "center", justifyContent: "center", color: "#fff", lineHeight: "0" },
-                html: '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
-            }) : null;
             swatches.appendChild(lvxH("button", {
                 type: "button",
                 class: "lvx-hlcard__dot",
                 style: {
-                    background: c.hex,
-                    boxShadow: isAct ? `0 2px 6px -1px color-mix(in srgb, ${c.hex} 48%, transparent), inset 0 0 0 1px rgba(255,255,255,0.3)` : "inset 0 0 0 1px rgba(0,0,0,0.12)",
-                    transform: isAct ? "scale(1.08)" : "none",
+                    border: isAct ? `1px solid color-mix(in srgb, ${c.hex} 45%, transparent)` : "1px solid transparent",
+                    background: isAct ? `color-mix(in srgb, ${c.hex} 14%, var(--lvx-surface))` : "transparent",
+                    boxShadow: isAct ? `0 2px 6px -1px color-mix(in srgb, ${c.hex} 30%, transparent)` : "none",
                 },
                 ariaLabel: `切换批注色 ${c.id}`,
                 onclick: () => {
@@ -3974,7 +3970,14 @@ export function lvxHighlightCard(opts: {
                     renderSwatches();
                     opts.onColorChange?.(curColor);
                 },
-            }, checkIco));
+            },
+                lvxH("span", {
+                    style: {
+                        width: "11px", height: "11px", borderRadius: "50%", background: c.hex,
+                        boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.12)", flexShrink: "0",
+                    }
+                })
+            ));
         }
     };
     renderSwatches();
@@ -6838,24 +6841,29 @@ export function lvxSelectionFloatBar(opts: {
 
     const render = () => {
         root.innerHTML = "";
-        const pal = lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "7px" } });
+        const pal = lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "4px" } });
         for (const c of colors) {
             const isAct = c === curColor;
-            const checkIco = isAct ? lvxH("span", {
-                style: { display: "inline-flex", alignItems: "center", justifyContent: "center", color: "#fff", lineHeight: "0" },
-                html: '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
-            }) : null;
             const dot = lvxH("button", {
                 type: "button",
                 style: {
                     display: "inline-flex", alignItems: "center", justifyContent: "center",
-                    width: "20px", height: "20px", borderRadius: "50%", background: c, border: "none", cursor: "pointer",
-                    boxShadow: isAct ? `0 2px 8px -1px color-mix(in srgb, ${c} 50%, transparent), inset 0 0 0 1px rgba(255,255,255,0.3)` : "inset 0 0 0 1px rgba(0,0,0,0.12)",
-                    transform: isAct ? "scale(1.08)" : "none", transition: "all var(--lvx-dur-1) var(--lvx-ease)",
+                    width: "24px", height: "24px", borderRadius: "7px",
+                    border: isAct ? `1px solid color-mix(in srgb, ${c} 45%, transparent)` : "1px solid transparent",
+                    background: isAct ? `color-mix(in srgb, ${c} 14%, var(--lvx-surface))` : "transparent",
+                    boxShadow: isAct ? `0 2px 6px -1px color-mix(in srgb, ${c} 30%, transparent)` : "none",
+                    cursor: "pointer", padding: "0", transition: "all var(--lvx-dur-1) var(--lvx-ease)",
                 },
                 title: `批注颜色 ${c}`,
                 onclick: () => { curColor = c; render(); opts.onSelectColor?.(c); },
-            }, checkIco);
+            },
+                lvxH("span", {
+                    style: {
+                        width: "12px", height: "12px", borderRadius: "50%", background: c,
+                        boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.12)", flexShrink: "0",
+                    }
+                })
+            );
             pal.appendChild(dot);
         }
         root.appendChild(pal);

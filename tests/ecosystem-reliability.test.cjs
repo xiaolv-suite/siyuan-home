@@ -2813,6 +2813,12 @@ test('DL2-05: lvx deep-polish capabilities (button loading/icon, chip closable, 
         assert.equal(api.lvxTaskDecompositionCard({ taskName: '拆解', steps: [{ id: '1', title: 'S1', minutes: 10 }] }).className, 'lvx-decomp');
         assert.equal(api.lvxSessionReportCard({ title: '战报', score: 95, accuracy: '90%', duration: '10m' }).className, 'lvx-reportcard');
         assert.equal(api.lvxBlockContextMenu({ blockType: '段落', blockId: 'b1', groups: [{ title: 'G1', items: [{ id: '1', label: 'L1', icon: '⚡' }] }] }).className, 'lvx-blockmenu');
+
+        // 13. 115..118 全生态最新特性演进组件契约 (Ghostreader伴读 / 错题变式阶梯 / 双核侧栏 / 交互答题)
+        assert.equal(api.lvxGhostreaderPanel({ answer: '解析' }).className, 'lvx-ghostreader');
+        assert.equal(api.lvxVariantDrillStudio({ seedStem: '原题', seedAnswer: 'A' }).className, 'lvx-drill');
+        assert.equal(api.lvxDualCoreSidebar({ categories: [{ id: '1', name: '常用', count: 5, icon: '📋' }], phrases: [] }).className, 'lvx-dualcore');
+        assert.equal(api.lvxInteractiveQuizCard({ stem: '题干', options: ['A', 'B'] }).className, 'lvx-quizcard');
     } finally { c.close(); }
 });
 

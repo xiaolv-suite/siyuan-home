@@ -449,6 +449,83 @@
 [data-lv-ui] .lvx-breadcrumb__item[aria-current="true"]{color:var(--lvx-text);font-weight:500;}
 [data-lv-ui] .lvx-breadcrumb__item + .lvx-breadcrumb__item::before{content:"/";margin-right:6px;color:var(--lvx-text-faint);}
 
+/* ---- Timeline：时间线（垂直轴线 + 节点 dot + 标题 + 内容；支持四 tone） ---- */
+[data-lv-ui] .lvx-timeline{display:flex;flex-direction:column;position:relative;padding:4px 0 4px 18px;margin:0;}
+[data-lv-ui] .lvx-timeline::before{content:"";position:absolute;left:5px;top:8px;bottom:8px;width:2px;background:var(--lvx-border);border-radius:var(--lvx-r-pill);}
+[data-lv-ui] .lvx-timeline__item{position:relative;padding-bottom:16px;display:flex;flex-direction:column;gap:4px;}
+[data-lv-ui] .lvx-timeline__item:last-child{padding-bottom:0;}
+[data-lv-ui] .lvx-timeline__dot{position:absolute;left:-18px;top:4px;width:12px;height:12px;border-radius:50%;background:var(--lvx-brand);border:2px solid var(--lvx-surface);box-shadow:0 0 0 1px var(--lvx-border);}
+[data-lv-ui] .lvx-timeline__dot--energy{background:var(--lvx-energy);}
+[data-lv-ui] .lvx-timeline__dot--success{background:var(--lvx-success);}
+[data-lv-ui] .lvx-timeline__dot--muted{background:var(--lvx-text-faint);}
+[data-lv-ui] .lvx-timeline__head{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--lvx-text);}
+[data-lv-ui] .lvx-timeline__time{font-size:11px;font-weight:normal;color:var(--lvx-text-muted);}
+[data-lv-ui] .lvx-timeline__content{font-size:12px;color:var(--lvx-text-muted);line-height:1.45;}
+
+/* ---- List / ListItem：通用列表容器与项 ---- */
+[data-lv-ui] .lvx-list{display:flex;flex-direction:column;gap:2px;width:100%;padding:0;margin:0;list-style:none;}
+[data-lv-ui] .lvx-list-item{
+  display:flex;align-items:center;gap:12px;
+  padding:10px 12px;border-radius:var(--lvx-r-md);
+  color:var(--lvx-text);font-size:13px;
+  transition:background var(--lvx-dur-1) var(--lvx-ease);
+}
+[data-lv-ui] .lvx-list-item--interactive{cursor:pointer;}
+[data-lv-ui] .lvx-list-item--interactive:hover{background:var(--lvx-brand-tint);}
+[data-lv-ui] .lvx-list-item--interactive:focus-visible{outline:none;box-shadow:var(--lvx-focus-ring);}
+[data-lv-ui] .lvx-list-item__prefix{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;}
+[data-lv-ui] .lvx-list-item__main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}
+[data-lv-ui] .lvx-list-item__title{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+[data-lv-ui] .lvx-list-item__desc{font-size:12px;color:var(--lvx-text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+[data-lv-ui] .lvx-list-item__suffix{display:inline-flex;align-items:center;gap:6px;flex-shrink:0;color:var(--lvx-text-muted);}
+
+/* ---- Table：数据表格（响应式包裹 + 双主题交替/悬浮行） ---- */
+[data-lv-ui] .lvx-table-wrap{width:100%;overflow-x:auto;border-radius:var(--lvx-r-lg);border:1px solid var(--lvx-border);}
+[data-lv-ui] .lvx-table{width:100%;border-collapse:collapse;font-size:13px;text-align:left;color:var(--lvx-text);}
+[data-lv-ui] .lvx-table th{
+  padding:10px 14px;font-weight:600;color:var(--lvx-text-muted);
+  background:rgba(127,127,127,.05);border-bottom:1px solid var(--lvx-border);
+  white-space:nowrap;
+}
+[data-lv-ui] .lvx-table td{
+  padding:10px 14px;border-bottom:1px solid var(--lvx-border);
+  transition:background var(--lvx-dur-1) var(--lvx-ease);
+}
+[data-lv-ui] .lvx-table tr:last-child td{border-bottom:none;}
+[data-lv-ui] .lvx-table tr:hover td{background:var(--lvx-brand-tint);}
+[data-lv-ui] .lvx-table--compact th,
+[data-lv-ui] .lvx-table--compact td{padding:6px 10px;font-size:12px;}
+
+/* ---- Combobox：组合下拉选择框（输入搜索 + 快捷选择） ---- */
+[data-lv-ui] .lvx-combobox{position:relative;display:inline-flex;align-items:center;width:100%;}
+[data-lv-ui] .lvx-combobox__input{
+  width:100%;min-height:36px;padding:0 32px 0 14px;
+  border-radius:var(--lvx-r-pill);border:1px solid var(--lvx-border);
+  background:var(--lvx-surface);color:var(--lvx-text);font:inherit;font-size:13px;
+  outline:none;transition:border-color var(--lvx-dur-1) var(--lvx-ease),box-shadow var(--lvx-dur-1) var(--lvx-ease);
+}
+[data-lv-ui] .lvx-combobox__input:focus{border-color:var(--lvx-brand);box-shadow:var(--lvx-focus-ring);}
+[data-lv-ui] .lvx-combobox__arrow{
+  position:absolute;right:12px;pointer-events:none;color:var(--lvx-text-faint);
+  font-size:11px;transition:transform var(--lvx-dur-1) var(--lvx-ease);
+}
+[data-lv-ui] .lvx-combobox[data-open="true"] .lvx-combobox__arrow{transform:rotate(180deg);}
+[data-lv-ui] .lvx-combobox__dropdown{
+  display:none;position:absolute;top:calc(100% + 4px);left:0;right:0;max-height:220px;
+  overflow-y:auto;background:var(--lvx-surface);border:1px solid var(--lvx-border);
+  border-radius:var(--lvx-r-lg);box-shadow:var(--lvx-shadow-3, 0 12px 32px rgba(0,0,0,.12));
+  z-index:25;padding:4px;
+}
+[data-lv-ui] .lvx-combobox[data-open="true"] .lvx-combobox__dropdown{display:block;}
+[data-lv-ui] .lvx-combobox__option{
+  display:flex;align-items:center;justify-content:space-between;width:100%;
+  padding:8px 10px;border-radius:var(--lvx-r-sm);border:none;background:transparent;
+  color:var(--lvx-text);font:inherit;font-size:13px;cursor:pointer;text-align:left;
+  transition:background var(--lvx-dur-1) var(--lvx-ease);
+}
+[data-lv-ui] .lvx-combobox__option:hover{background:var(--lvx-brand-tint);}
+[data-lv-ui] .lvx-combobox__option[aria-selected="true"]{color:var(--lvx-brand);font-weight:600;background:var(--lvx-brand-tint);}
+
 /* ========================================================================= */
 /* 9. 装饰动效偏好门控（data-lv-motion / data-lv-glow 由 lv-ui-prefs 写入）    */
 /* ========================================================================= */

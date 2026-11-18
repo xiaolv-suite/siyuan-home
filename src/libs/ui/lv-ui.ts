@@ -473,6 +473,83 @@ export const LV_UI_CSS = `
 [data-lv-ui] .lvx-breadcrumb__item[aria-current="true"]{color:var(--lvx-text);font-weight:500;}
 [data-lv-ui] .lvx-breadcrumb__item + .lvx-breadcrumb__item::before{content:"/";margin-right:6px;color:var(--lvx-text-faint);}
 
+/* ---- Timeline：时间线（垂直轴线 + 节点 dot + 标题 + 内容；支持四 tone） ---- */
+[data-lv-ui] .lvx-timeline{display:flex;flex-direction:column;position:relative;padding:4px 0 4px 18px;margin:0;}
+[data-lv-ui] .lvx-timeline::before{content:"";position:absolute;left:5px;top:8px;bottom:8px;width:2px;background:var(--lvx-border);border-radius:var(--lvx-r-pill);}
+[data-lv-ui] .lvx-timeline__item{position:relative;padding-bottom:16px;display:flex;flex-direction:column;gap:4px;}
+[data-lv-ui] .lvx-timeline__item:last-child{padding-bottom:0;}
+[data-lv-ui] .lvx-timeline__dot{position:absolute;left:-18px;top:4px;width:12px;height:12px;border-radius:50%;background:var(--lvx-brand);border:2px solid var(--lvx-surface);box-shadow:0 0 0 1px var(--lvx-border);}
+[data-lv-ui] .lvx-timeline__dot--energy{background:var(--lvx-energy);}
+[data-lv-ui] .lvx-timeline__dot--success{background:var(--lvx-success);}
+[data-lv-ui] .lvx-timeline__dot--muted{background:var(--lvx-text-faint);}
+[data-lv-ui] .lvx-timeline__head{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--lvx-text);}
+[data-lv-ui] .lvx-timeline__time{font-size:11px;font-weight:normal;color:var(--lvx-text-muted);}
+[data-lv-ui] .lvx-timeline__content{font-size:12px;color:var(--lvx-text-muted);line-height:1.45;}
+
+/* ---- List / ListItem：通用列表容器与项 ---- */
+[data-lv-ui] .lvx-list{display:flex;flex-direction:column;gap:2px;width:100%;padding:0;margin:0;list-style:none;}
+[data-lv-ui] .lvx-list-item{
+  display:flex;align-items:center;gap:12px;
+  padding:10px 12px;border-radius:var(--lvx-r-md);
+  color:var(--lvx-text);font-size:13px;
+  transition:background var(--lvx-dur-1) var(--lvx-ease);
+}
+[data-lv-ui] .lvx-list-item--interactive{cursor:pointer;}
+[data-lv-ui] .lvx-list-item--interactive:hover{background:var(--lvx-brand-tint);}
+[data-lv-ui] .lvx-list-item--interactive:focus-visible{outline:none;box-shadow:var(--lvx-focus-ring);}
+[data-lv-ui] .lvx-list-item__prefix{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;}
+[data-lv-ui] .lvx-list-item__main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}
+[data-lv-ui] .lvx-list-item__title{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+[data-lv-ui] .lvx-list-item__desc{font-size:12px;color:var(--lvx-text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+[data-lv-ui] .lvx-list-item__suffix{display:inline-flex;align-items:center;gap:6px;flex-shrink:0;color:var(--lvx-text-muted);}
+
+/* ---- Table：数据表格（响应式包裹 + 双主题交替/悬浮行） ---- */
+[data-lv-ui] .lvx-table-wrap{width:100%;overflow-x:auto;border-radius:var(--lvx-r-lg);border:1px solid var(--lvx-border);}
+[data-lv-ui] .lvx-table{width:100%;border-collapse:collapse;font-size:13px;text-align:left;color:var(--lvx-text);}
+[data-lv-ui] .lvx-table th{
+  padding:10px 14px;font-weight:600;color:var(--lvx-text-muted);
+  background:rgba(127,127,127,.05);border-bottom:1px solid var(--lvx-border);
+  white-space:nowrap;
+}
+[data-lv-ui] .lvx-table td{
+  padding:10px 14px;border-bottom:1px solid var(--lvx-border);
+  transition:background var(--lvx-dur-1) var(--lvx-ease);
+}
+[data-lv-ui] .lvx-table tr:last-child td{border-bottom:none;}
+[data-lv-ui] .lvx-table tr:hover td{background:var(--lvx-brand-tint);}
+[data-lv-ui] .lvx-table--compact th,
+[data-lv-ui] .lvx-table--compact td{padding:6px 10px;font-size:12px;}
+
+/* ---- Combobox：组合下拉选择框（输入搜索 + 快捷选择） ---- */
+[data-lv-ui] .lvx-combobox{position:relative;display:inline-flex;align-items:center;width:100%;}
+[data-lv-ui] .lvx-combobox__input{
+  width:100%;min-height:36px;padding:0 32px 0 14px;
+  border-radius:var(--lvx-r-pill);border:1px solid var(--lvx-border);
+  background:var(--lvx-surface);color:var(--lvx-text);font:inherit;font-size:13px;
+  outline:none;transition:border-color var(--lvx-dur-1) var(--lvx-ease),box-shadow var(--lvx-dur-1) var(--lvx-ease);
+}
+[data-lv-ui] .lvx-combobox__input:focus{border-color:var(--lvx-brand);box-shadow:var(--lvx-focus-ring);}
+[data-lv-ui] .lvx-combobox__arrow{
+  position:absolute;right:12px;pointer-events:none;color:var(--lvx-text-faint);
+  font-size:11px;transition:transform var(--lvx-dur-1) var(--lvx-ease);
+}
+[data-lv-ui] .lvx-combobox[data-open="true"] .lvx-combobox__arrow{transform:rotate(180deg);}
+[data-lv-ui] .lvx-combobox__dropdown{
+  display:none;position:absolute;top:calc(100% + 4px);left:0;right:0;max-height:220px;
+  overflow-y:auto;background:var(--lvx-surface);border:1px solid var(--lvx-border);
+  border-radius:var(--lvx-r-lg);box-shadow:var(--lvx-shadow-3, 0 12px 32px rgba(0,0,0,.12));
+  z-index:25;padding:4px;
+}
+[data-lv-ui] .lvx-combobox[data-open="true"] .lvx-combobox__dropdown{display:block;}
+[data-lv-ui] .lvx-combobox__option{
+  display:flex;align-items:center;justify-content:space-between;width:100%;
+  padding:8px 10px;border-radius:var(--lvx-r-sm);border:none;background:transparent;
+  color:var(--lvx-text);font:inherit;font-size:13px;cursor:pointer;text-align:left;
+  transition:background var(--lvx-dur-1) var(--lvx-ease);
+}
+[data-lv-ui] .lvx-combobox__option:hover{background:var(--lvx-brand-tint);}
+[data-lv-ui] .lvx-combobox__option[aria-selected="true"]{color:var(--lvx-brand);font-weight:600;background:var(--lvx-brand-tint);}
+
 /* ========================================================================= */
 /* 9. 装饰动效偏好门控（data-lv-motion / data-lv-glow 由 lv-ui-prefs 写入）    */
 /* ========================================================================= */
@@ -540,6 +617,7 @@ function lvxH<K extends keyof HTMLElementTagNameMap>(
             if (key === "class") el.className = String(value);
             else if (key === "text") el.textContent = String(value);
             else if (key === "html") el.innerHTML = String(value);
+            else if (key === "value") { (el as any).value = String(value); el.setAttribute("value", String(value)); }
             else if (key === "style" && typeof value === "object") Object.assign(el.style, value as Record<string, string>);
             else if (key === "dataset" && typeof value === "object") Object.assign(el.dataset, value as Record<string, string>);
             else if (key.startsWith("on") && typeof value === "function") el.addEventListener(key.slice(2).toLowerCase(), value as EventListener);
@@ -965,4 +1043,185 @@ export function lvxBreadcrumb(opts: { items: LvxBreadcrumbItem[]; ariaLabel?: st
         }));
     }
     return nav;
+}
+
+/* ---- v2 第三批工厂：Timeline / List / Table / Combobox ---- */
+
+export type LvxTimelineTone = "brand" | "energy" | "success" | "muted";
+export interface LvxTimelineItem {
+    title: string;
+    time?: string;
+    content?: string | HTMLElement;
+    tone?: LvxTimelineTone;
+}
+
+/** 时间线（垂直轴线 + 节点 dot + 标题 + 内容；支持四 tone） */
+export function lvxTimeline(opts: { items: LvxTimelineItem[]; ariaLabel?: string }): HTMLDivElement {
+    const list = lvxH("div", { class: "lvx-timeline", role: "list", ariaLabel: opts.ariaLabel });
+    for (const item of opts.items) {
+        const toneClass = item.tone && item.tone !== "brand" ? ` lvx-timeline__dot--${item.tone}` : "";
+        const dot = lvxH("span", { class: `lvx-timeline__dot${toneClass}`, "aria-hidden": "true" });
+        const head = lvxH("div", { class: "lvx-timeline__head" },
+            lvxH("span", { text: item.title }),
+            item.time ? lvxH("span", { class: "lvx-timeline__time", text: item.time }) : null);
+        let body: HTMLElement | null = null;
+        if (typeof item.content === "string") {
+            body = lvxH("div", { class: "lvx-timeline__content", text: item.content });
+        } else if (item.content) {
+            body = lvxH("div", { class: "lvx-timeline__content" }, item.content);
+        }
+        const itemEl = lvxH("div", { class: "lvx-timeline__item", role: "listitem" }, dot, head, body);
+        list.appendChild(itemEl);
+    }
+    return list;
+}
+
+export interface LvxListItemOptions {
+    title: string;
+    desc?: string;
+    prefix?: HTMLElement | string;
+    suffix?: HTMLElement | string;
+    interactive?: boolean;
+    onClick?: () => void;
+    ariaLabel?: string;
+}
+
+/** 列表项（通用前缀/主体/后缀结构；可交互变体 hover/active） */
+export function lvxListItem(opts: LvxListItemOptions): HTMLElement {
+    const interactive = opts.interactive || !!opts.onClick;
+    const tag = interactive ? "button" : "div";
+    const item = lvxH(tag, {
+        class: `lvx-list-item${interactive ? " lvx-list-item--interactive" : ""}`,
+        role: "listitem",
+        ariaLabel: opts.ariaLabel,
+        onclick: opts.onClick,
+    });
+    if (opts.prefix) {
+        const prefixEl = typeof opts.prefix === "string" ? lvxH("span", { class: "lvx-list-item__prefix", text: opts.prefix }) : lvxH("span", { class: "lvx-list-item__prefix" }, opts.prefix);
+        item.appendChild(prefixEl);
+    }
+    const main = lvxH("div", { class: "lvx-list-item__main" },
+        lvxH("span", { class: "lvx-list-item__title", text: opts.title }),
+        opts.desc ? lvxH("span", { class: "lvx-list-item__desc", text: opts.desc }) : null);
+    item.appendChild(main);
+    if (opts.suffix) {
+        const suffixEl = typeof opts.suffix === "string" ? lvxH("span", { class: "lvx-list-item__suffix", text: opts.suffix }) : lvxH("span", { class: "lvx-list-item__suffix" }, opts.suffix);
+        item.appendChild(suffixEl);
+    }
+    return item;
+}
+
+/** 列表容器（语义 role=list） */
+export function lvxList(opts: { items: HTMLElement[]; ariaLabel?: string }): HTMLDivElement {
+    return lvxH("div", { class: "lvx-list", role: "list", ariaLabel: opts.ariaLabel }, ...opts.items);
+}
+
+export interface LvxTableColumn {
+    key: string;
+    title: string;
+    width?: string | number;
+    align?: "left" | "center" | "right";
+}
+
+/** 数据表格（响应式包裹 + 双主题交替/悬浮行 + 紧凑变体） */
+export function lvxTable(opts: { columns: LvxTableColumn[]; rows: Array<Record<string, string | number | HTMLElement>>; compact?: boolean; ariaLabel?: string }): HTMLDivElement {
+    const wrap = lvxH("div", { class: "lvx-table-wrap" });
+    const table = lvxH("table", {
+        class: `lvx-table${opts.compact ? " lvx-table--compact" : ""}`,
+        ariaLabel: opts.ariaLabel,
+    });
+    const thead = lvxH("thead", {});
+    const headerRow = lvxH("tr", {});
+    for (const col of opts.columns) {
+        const style: Record<string, string> = {};
+        if (col.width) style.width = typeof col.width === "number" ? `${col.width}px` : col.width;
+        if (col.align) style.textAlign = col.align;
+        headerRow.appendChild(lvxH("th", { text: col.title, style }));
+    }
+    thead.appendChild(headerRow);
+    table.appendChild(thead);
+
+    const tbody = lvxH("tbody", {});
+    for (const rowData of opts.rows) {
+        const tr = lvxH("tr", {});
+        for (const col of opts.columns) {
+            const cellVal = rowData[col.key];
+            const td = lvxH("td", { style: col.align ? { textAlign: col.align } : undefined });
+            if (cellVal && typeof cellVal === "object" && ("nodeType" in (cellVal as any) || "tagName" in (cellVal as any))) {
+                td.appendChild(cellVal as HTMLElement);
+            } else {
+                td.textContent = cellVal !== undefined ? String(cellVal) : "";
+            }
+            tr.appendChild(td);
+        }
+        tbody.appendChild(tr);
+    }
+    table.appendChild(tbody);
+    wrap.appendChild(table);
+    return wrap;
+}
+
+export interface LvxComboboxOption {
+    value: string;
+    label: string;
+}
+
+/** 组合下拉选择框（输入搜索 + 快捷下拉选择） */
+export function lvxCombobox(opts: {
+    options: LvxComboboxOption[];
+    value?: string;
+    placeholder?: string;
+    ariaLabel?: string;
+    onChange?: (val: string) => void;
+}): HTMLDivElement {
+    const box = lvxH("div", { class: "lvx-combobox", "data-open": "false" });
+    const currentOpt = opts.options.find(o => o.value === opts.value);
+    const input = lvxH("input", {
+        type: "text",
+        class: "lvx-combobox__input",
+        placeholder: opts.placeholder || "请选择...",
+        ariaLabel: opts.ariaLabel,
+        value: currentOpt ? currentOpt.label : "",
+    }) as HTMLInputElement;
+
+    const arrow = lvxH("span", { class: "lvx-combobox__arrow", text: "▼", "aria-hidden": "true" });
+    const dropdown = lvxH("div", { class: "lvx-combobox__dropdown", role: "listbox" });
+
+    function renderOptions(filterText = "") {
+        dropdown.innerHTML = "";
+        const lower = filterText.toLowerCase();
+        const filtered = opts.options.filter(o => !lower || o.label.toLowerCase().includes(lower));
+        for (const opt of filtered) {
+            const btn = lvxH("button", {
+                type: "button",
+                class: "lvx-combobox__option",
+                role: "option",
+                "aria-selected": opt.value === opts.value ? "true" : "false",
+                text: opt.label,
+                onclick: () => {
+                    input.value = opt.label;
+                    box.setAttribute("data-open", "false");
+                    opts.value = opt.value;
+                    renderOptions();
+                    opts.onChange?.(opt.value);
+                },
+            });
+            dropdown.appendChild(btn);
+        }
+    }
+    renderOptions();
+
+    input.addEventListener("focus", () => {
+        box.setAttribute("data-open", "true");
+        renderOptions(input.value);
+    });
+    input.addEventListener("input", () => {
+        box.setAttribute("data-open", "true");
+        renderOptions(input.value);
+    });
+
+    box.appendChild(input);
+    box.appendChild(arrow);
+    box.appendChild(dropdown);
+    return box;
 }

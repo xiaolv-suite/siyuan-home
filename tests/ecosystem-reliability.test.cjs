@@ -2006,6 +2006,120 @@ test('DL2-01: lvx v2 batch2 result/drawer/popover/slider/menu structure contract
     } finally { c.close(); }
 });
 
+test('DL2-02: lvx v2 batch3 timeline/list/table/combobox contracts', () => {
+    const makeEl = tag => {
+        const listeners = {};
+        const el = {
+            tagName: tag, children: [], className: '', textContent: '', id: '',
+            style: {}, dataset: {}, value: '', disabled: false, placeholder: '',
+            classList: {
+                add: c2 => el._cs.add(c2), remove: c2 => el._cs.delete(c2), contains: c2 => el._cs.has(c2),
+                toggle: (c2, force) => { if (force === undefined ? !el._cs.has(c2) : force) el._cs.add(c2); else el._cs.delete(c2); },
+            },
+            _cs: new Set(),
+            setAttribute(k, v) { el[`attr:${k}`] = String(v); },
+            getAttribute(k) { return el[`attr:${k}`] !== undefined ? el[`attr:${k}`] : null; },
+            appendChild(child) { el.children.push(child); return child; },
+            addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
+            dispatch(type, evt) { for (const fn of (listeners[type] || []).slice()) fn(evt || {}); },
+        };
+        return el;
+    };
+    const mockDoc = {
+        createElement: tag => makeEl(tag),
+        createTextNode: t => ({ nodeType: 3, textContent: String(t), className: '', children: [] }),
+    };
+    const c = load('lv-ui.ts', {}, { document: mockDoc });
+    const findAll = (root, predicate) => { const out = []; const walk = el => { if (predicate(el)) out.push(el); for (const ch of el.children || []) walk(ch); }; walk(root); return out; };
+    try {
+        const api = c.api;
+        // 1. Timeline：role=list/listitem + dot tone 变体
+        const tl = api.lvxTimeline({
+            items: [
+                { title: '创建', time: '10:00', content: '初始化成功', tone: 'brand' },
+                { title: '执行', time: '11:00', content: '批处理完毕', tone: 'success' },
+            ],
+            ariaLabel: '流程时间线',
+        });
+        assert.equal(tl.getAttribute('role'), 'list');
+        assert.equal(tl.getAttribute('aria-label'), '流程时间线');
+        const tlItems = findAll(tl, el => el.getAttribute('role') === 'listitem');
+        assert.equal(tlItems.length, 2);
+        const dots = findAll(tl, el => el.className.includes('lvx-timeline__dot'));
+        assert.equal(dots.length, 2);
+        assert.ok(dots[1].className.includes('lvx-timeline__dot--success'));
+
+        // 2. List & ListItem：prefix/main/suffix + interactive 变体 + 点击回调
+        let itemClicked = false;
+        const li1 = api.lvxListItem({ title: '普通项', desc: '副文本' });
+        assert.equal(li1.tagName, 'div');
+        assert.equal(li1.getAttribute('role'), 'listitem');
+
+        const li2 = api.lvxListItem({
+            title: '操作项',
+            prefix: '📌',
+            suffix: '›',
+            interactive: true,
+            onClick: () => { itemClicked = true; },
+        });
+        assert.equal(li2.tagName, 'button');
+        assert.ok(li2.className.includes('lvx-list-item--interactive'));
+        li2.dispatch('click');
+        assert.equal(itemClicked, true);
+
+        const listWrap = api.lvxList({ items: [li1, li2], ariaLabel: '测试列表' });
+        assert.equal(listWrap.getAttribute('role'), 'list');
+        assert.equal(listWrap.children.length, 2);
+
+        // 3. Table：包裹层 + thead/tbody + compact 变体
+        const tbl = api.lvxTable({
+            columns: [
+                { key: 'name', title: '姓名', width: 120 },
+                { key: 'score', title: '得分', align: 'right' },
+            ],
+            rows: [
+                { name: '小驴', score: 100 },
+                { name: '小马', score: 95 },
+            ],
+            compact: true,
+            ariaLabel: '积分表',
+        });
+        assert.ok(tbl.className.includes('lvx-table-wrap'));
+        const innerTable = findAll(tbl, el => el.tagName === 'table')[0];
+        assert.ok(innerTable.className.includes('lvx-table--compact'));
+        const ths = findAll(tbl, el => el.tagName === 'th');
+        assert.equal(ths.length, 2);
+        assert.equal(ths[0].textContent, '姓名');
+        const tds = findAll(tbl, el => el.tagName === 'td');
+        assert.equal(tds.length, 4);
+        assert.equal(tds[0].textContent, '小驴');
+        assert.equal(tds[1].textContent, '100');
+
+        // 4. Combobox：input + dropdown options + onChange 回调
+        let cbVal = '';
+        const cb = api.lvxCombobox({
+            options: [
+                { value: 'all', label: '全部' },
+                { value: 'active', label: '进行中' },
+            ],
+            value: 'all',
+            onChange: v => { cbVal = v; },
+        });
+        assert.equal(cb.className, 'lvx-combobox');
+        assert.equal(cb.getAttribute('data-open'), 'false');
+        const inputEl = findAll(cb, el => el.tagName === 'input')[0];
+        assert.equal(inputEl.value, '全部');
+        const opts = findAll(cb, el => el.getAttribute('role') === 'option');
+        assert.equal(opts.length, 2);
+        assert.equal(opts[0].getAttribute('aria-selected'), 'true');
+        // 选择进行中
+        opts[1].dispatch('click');
+        assert.equal(cbVal, 'active');
+        assert.equal(inputEl.value, '进行中');
+        assert.equal(cb.getAttribute('data-open'), 'false');
+    } finally { c.close(); }
+});
+
 test('ECO-032: 罗盘设置重构为 760×560px 独立分类窗口与 Section 驱动扩展架构', async () => {
     let customRendered = false;
     const bodyChildren = [];

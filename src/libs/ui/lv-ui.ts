@@ -550,6 +550,75 @@ export const LV_UI_CSS = `
 [data-lv-ui] .lvx-combobox__option:hover{background:var(--lvx-brand-tint);}
 [data-lv-ui] .lvx-combobox__option[aria-selected="true"]{color:var(--lvx-brand);font-weight:600;background:var(--lvx-brand-tint);}
 
+/* ---- Tree：树形层级（缩进 + 展开箭头 + 选中高亮；role=tree） ---- */
+[data-lv-ui] .lvx-tree{display:flex;flex-direction:column;gap:1px;width:100%;padding:0;margin:0;list-style:none;}
+[data-lv-ui] .lvx-tree__node{
+  display:flex;align-items:center;gap:6px;width:100%;
+  min-height:30px;padding:4px 8px;border-radius:var(--lvx-r-sm);
+  color:var(--lvx-text);font-size:13px;border:none;background:transparent;
+  cursor:pointer;text-align:left;font:inherit;
+  transition:background var(--lvx-dur-1) var(--lvx-ease);
+}
+[data-lv-ui] .lvx-tree__node:hover{background:var(--lvx-brand-tint);}
+[data-lv-ui] .lvx-tree__node:focus-visible{outline:none;box-shadow:var(--lvx-focus-ring);}
+[data-lv-ui] .lvx-tree__node[aria-selected="true"]{background:var(--lvx-brand-tint);color:var(--lvx-brand);font-weight:600;}
+[data-lv-ui] .lvx-tree__arrow{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:16px;height:16px;font-size:10px;color:var(--lvx-text-faint);
+  transition:transform var(--lvx-dur-1) var(--lvx-ease);
+}
+[data-lv-ui] .lvx-tree__node[aria-expanded="true"] .lvx-tree__arrow{transform:rotate(90deg);}
+[data-lv-ui] .lvx-tree__icon{flex-shrink:0;font-size:14px;}
+[data-lv-ui] .lvx-tree__label{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+[data-lv-ui] .lvx-tree__badge{font-size:11px;color:var(--lvx-text-faint);margin-left:auto;}
+
+/* ---- Calendar / DatePicker：日历网格与日期选择 ---- */
+[data-lv-ui] .lvx-calendar{
+  display:inline-flex;flex-direction:column;gap:8px;
+  padding:12px;border-radius:var(--lvx-r-lg);background:var(--lvx-surface);
+  border:1px solid var(--lvx-border);width:260px;
+}
+[data-lv-ui] .lvx-calendar__head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;font-weight:600;}
+[data-lv-ui] .lvx-calendar__grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;}
+[data-lv-ui] .lvx-calendar__weekday{font-size:11px;font-weight:600;color:var(--lvx-text-muted);padding:4px 0;}
+[data-lv-ui] .lvx-calendar__day{
+  display:inline-flex;align-items:center;justify-content:center;
+  height:30px;border-radius:var(--lvx-r-sm);border:none;background:transparent;
+  color:var(--lvx-text);font:inherit;font-size:12px;cursor:pointer;
+  transition:background var(--lvx-dur-1) var(--lvx-ease);
+}
+[data-lv-ui] .lvx-calendar__day:hover{background:var(--lvx-brand-tint);}
+[data-lv-ui] .lvx-calendar__day--today{border:1px solid var(--lvx-brand);font-weight:600;color:var(--lvx-brand);}
+[data-lv-ui] .lvx-calendar__day--selected{background:var(--lvx-brand)!important;color:var(--lvx-on-brand)!important;font-weight:600;}
+[data-lv-ui] .lvx-calendar__day--outside{opacity:.35;pointer-events:none;}
+
+/* ---- TimePicker：时间选择器（时:分 快捷下拉） ---- */
+[data-lv-ui] .lvx-timepicker{display:inline-flex;align-items:center;gap:6px;position:relative;}
+[data-lv-ui] .lvx-timepicker__input{
+  width:96px;min-height:36px;padding:0 12px;text-align:center;
+  border-radius:var(--lvx-r-pill);border:1px solid var(--lvx-border);
+  background:var(--lvx-surface);color:var(--lvx-text);font:inherit;font-size:13px;
+  font-family:var(--lvx-font-num);outline:none;
+  transition:border-color var(--lvx-dur-1) var(--lvx-ease),box-shadow var(--lvx-dur-1) var(--lvx-ease);
+}
+[data-lv-ui] .lvx-timepicker__input:focus{border-color:var(--lvx-brand);box-shadow:var(--lvx-focus-ring);}
+[data-lv-ui] .lvx-timepicker__popover{
+  display:none;position:absolute;top:calc(100% + 4px);left:0;
+  display:flex;gap:4px;padding:6px;border-radius:var(--lvx-r-md);
+  background:var(--lvx-surface);border:1px solid var(--lvx-border);
+  box-shadow:var(--lvx-shadow-3, 0 12px 32px rgba(0,0,0,.12));z-index:25;
+}
+[data-lv-ui] .lvx-timepicker[data-open="false"] .lvx-timepicker__popover{display:none;}
+[data-lv-ui] .lvx-timepicker[data-open="true"] .lvx-timepicker__popover{display:flex;}
+[data-lv-ui] .lvx-timepicker__col{display:flex;flex-direction:column;max-height:160px;overflow-y:auto;width:48px;padding:2px;}
+[data-lv-ui] .lvx-timepicker__cell{
+  min-height:26px;padding:2px 0;border-radius:var(--lvx-r-sm);border:none;background:transparent;
+  color:var(--lvx-text);font:inherit;font-size:12px;font-family:var(--lvx-font-num);
+  cursor:pointer;text-align:center;
+}
+[data-lv-ui] .lvx-timepicker__cell:hover{background:var(--lvx-brand-tint);}
+[data-lv-ui] .lvx-timepicker__cell[aria-selected="true"]{background:var(--lvx-brand);color:var(--lvx-on-brand);font-weight:600;}
+
 /* ========================================================================= */
 /* 9. 装饰动效偏好门控（data-lv-motion / data-lv-glow 由 lv-ui-prefs 写入）    */
 /* ========================================================================= */
@@ -1224,4 +1293,234 @@ export function lvxCombobox(opts: {
     box.appendChild(arrow);
     box.appendChild(dropdown);
     return box;
+}
+
+/* ---- v2 第四批工厂：Tree / Calendar / TimePicker ---- */
+
+export interface LvxTreeNode {
+    id: string;
+    label: string;
+    icon?: string;
+    badge?: string | number;
+    children?: LvxTreeNode[];
+    expanded?: boolean;
+    selected?: boolean;
+}
+
+/** 树形层级（递归节点 + 展开/折叠 + 选中高亮；role=tree） */
+export function lvxTree(opts: {
+    nodes: LvxTreeNode[];
+    ariaLabel?: string;
+    onSelect?: (node: LvxTreeNode) => void;
+}): HTMLDivElement {
+    const root = lvxH("div", { class: "lvx-tree", role: "tree", ariaLabel: opts.ariaLabel });
+
+    function renderNode(node: LvxTreeNode, level = 0): HTMLElement[] {
+        const hasChildren = !!node.children?.length;
+        const btn = lvxH("button", {
+            type: "button",
+            class: "lvx-tree__node",
+            role: "treeitem",
+            style: { paddingLeft: `${8 + level * 16}px` },
+            "aria-expanded": hasChildren ? (node.expanded ? "true" : "false") : undefined,
+            "aria-selected": node.selected ? "true" : "false",
+        });
+
+        const arrow = lvxH("span", {
+            class: "lvx-tree__arrow",
+            text: hasChildren ? "▶" : "",
+            "aria-hidden": "true",
+        });
+        btn.appendChild(arrow);
+
+        if (node.icon) {
+            btn.appendChild(lvxH("span", { class: "lvx-tree__icon", text: node.icon }));
+        }
+        btn.appendChild(lvxH("span", { class: "lvx-label", text: node.label }));
+        if (node.badge !== undefined) {
+            btn.appendChild(lvxH("span", { class: "lvx-tree__badge", text: String(node.badge) }));
+        }
+
+        const childContainer = hasChildren ? lvxH("div", {
+            class: "lvx-tree__group",
+            role: "group",
+            style: { display: node.expanded ? "flex" : "none", flexDirection: "column", gap: "1px" },
+        }) : null;
+
+        btn.addEventListener("click", () => {
+            if (hasChildren) {
+                node.expanded = !node.expanded;
+                btn.setAttribute("aria-expanded", node.expanded ? "true" : "false");
+                if (childContainer) childContainer.style.display = node.expanded ? "flex" : "none";
+            }
+            opts.onSelect?.(node);
+        });
+
+        if (hasChildren && childContainer) {
+            for (const ch of node.children!) {
+                for (const el of renderNode(ch, level + 1)) {
+                    childContainer.appendChild(el);
+                }
+            }
+            return [btn, childContainer];
+        }
+        return [btn];
+    }
+
+    for (const n of opts.nodes) {
+        for (const el of renderNode(n, 0)) {
+            root.appendChild(el);
+        }
+    }
+    return root;
+}
+
+/** 日历网格（零依赖纯计算；月份翻页 + 今天标识 + 选中回调） */
+export function lvxCalendar(opts: {
+    year?: number;
+    month?: number; // 1-12
+    selectedDate?: string; // YYYY-MM-DD
+    ariaLabel?: string;
+    onSelectDate?: (dateStr: string) => void;
+}): HTMLDivElement {
+    const now = new Date();
+    let currentYear = opts.year || now.getFullYear();
+    let currentMonth = opts.month || (now.getMonth() + 1);
+    let selected = opts.selectedDate || "";
+
+    const card = lvxH("div", { class: "lvx-calendar", role: "region", ariaLabel: opts.ariaLabel || "日历" });
+    const head = lvxH("div", { class: "lvx-calendar__head" });
+    const prevBtn = lvxButton({ label: "‹", sm: true });
+    const title = lvxH("span", { text: "" });
+    const nextBtn = lvxButton({ label: "›", sm: true });
+    head.appendChild(prevBtn);
+    head.appendChild(title);
+    head.appendChild(nextBtn);
+    card.appendChild(head);
+
+    const weekdays = ["一", "二", "三", "四", "五", "六", "日"];
+    const weekRow = lvxH("div", { class: "lvx-calendar__grid" });
+    for (const w of weekdays) {
+        weekRow.appendChild(lvxH("span", { class: "lvx-calendar__weekday", text: w }));
+    }
+    card.appendChild(weekRow);
+
+    const grid = lvxH("div", { class: "lvx-calendar__grid" });
+    card.appendChild(grid);
+
+    function renderMonth() {
+        title.textContent = `${currentYear}年${currentMonth}月`;
+        grid.innerHTML = "";
+        const firstDay = new Date(currentYear, currentMonth - 1, 1);
+        let startDayOfWeek = firstDay.getDay(); // 0 is Sunday
+        if (startDayOfWeek === 0) startDayOfWeek = 7;
+        const totalDays = new Date(currentYear, currentMonth, 0).getDate();
+
+        // blanks for preceding days
+        for (let i = 1; i < startDayOfWeek; i++) {
+            grid.appendChild(lvxH("span", { class: "lvx-calendar__day lvx-calendar__day--outside", text: "" }));
+        }
+
+        const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+
+        for (let d = 1; d <= totalDays; d++) {
+            const dateStr = `${currentYear}-${String(currentMonth).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+            const isToday = dateStr === todayStr;
+            const isSelected = dateStr === selected;
+            let cls = "lvx-calendar__day";
+            if (isToday) cls += " lvx-calendar__day--today";
+            if (isSelected) cls += " lvx-calendar__day--selected";
+
+            const btn = lvxH("button", {
+                type: "button",
+                class: cls,
+                text: String(d),
+                onclick: () => {
+                    selected = dateStr;
+                    renderMonth();
+                    opts.onSelectDate?.(dateStr);
+                },
+            });
+            grid.appendChild(btn);
+        }
+    }
+
+    prevBtn.onclick = () => {
+        currentMonth--;
+        if (currentMonth < 1) { currentMonth = 12; currentYear--; }
+        renderMonth();
+    };
+    nextBtn.onclick = () => {
+        currentMonth++;
+        if (currentMonth > 12) { currentMonth = 1; currentYear++; }
+        renderMonth();
+    };
+
+    renderMonth();
+    return card;
+}
+
+/** 时间选择器（时:分 快捷面板与输入联动） */
+export function lvxTimePicker(opts: {
+    value?: string; // HH:mm
+    ariaLabel?: string;
+    onChange?: (timeStr: string) => void;
+}): HTMLDivElement {
+    const wrap = lvxH("div", { class: "lvx-timepicker", "data-open": "false" });
+    const input = lvxH("input", {
+        type: "text",
+        class: "lvx-timepicker__input",
+        placeholder: "00:00",
+        value: opts.value || "09:00",
+        ariaLabel: opts.ariaLabel || "时间",
+    }) as HTMLInputElement;
+
+    const popover = lvxH("div", { class: "lvx-timepicker__popover" });
+    const hourCol = lvxH("div", { class: "lvx-timepicker__col" });
+    const minCol = lvxH("div", { class: "lvx-timepicker__col" });
+
+    let [curH, curM] = (input.value || "09:00").split(":");
+    curH = curH || "09";
+    curM = curM || "00";
+
+    for (let h = 0; h < 24; h++) {
+        const hs = String(h).padStart(2, "0");
+        const cell = lvxH("button", {
+            type: "button",
+            class: "lvx-timepicker__cell",
+            text: hs,
+            "aria-selected": hs === curH ? "true" : "false",
+            onclick: () => {
+                curH = hs;
+                input.value = `${curH}:${curM}`;
+                opts.onChange?.(input.value);
+            },
+        });
+        hourCol.appendChild(cell);
+    }
+
+    for (let m = 0; m < 60; m += 5) {
+        const ms = String(m).padStart(2, "0");
+        const cell = lvxH("button", {
+            type: "button",
+            class: "lvx-timepicker__cell",
+            text: ms,
+            "aria-selected": ms === curM ? "true" : "false",
+            onclick: () => {
+                curM = ms;
+                input.value = `${curH}:${curM}`;
+                wrap.setAttribute("data-open", "false");
+                opts.onChange?.(input.value);
+            },
+        });
+        minCol.appendChild(cell);
+    }
+
+    input.addEventListener("focus", () => wrap.setAttribute("data-open", "true"));
+
+    popover.appendChild(hourCol);
+    popover.appendChild(minCol);
+    wrap.appendChild(input);
+    wrap.appendChild(popover);
+    return wrap;
 }

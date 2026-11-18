@@ -2120,6 +2120,100 @@ test('DL2-02: lvx v2 batch3 timeline/list/table/combobox contracts', () => {
     } finally { c.close(); }
 });
 
+test('DL2-03: lvx v2 batch4 tree/calendar/timepicker contracts', () => {
+    const makeEl = tag => {
+        const listeners = {};
+        const el = {
+            tagName: tag, children: [], className: '', textContent: '', id: '',
+            style: {}, dataset: {}, value: '', disabled: false, placeholder: '',
+            classList: {
+                add: c2 => el._cs.add(c2), remove: c2 => el._cs.delete(c2), contains: c2 => el._cs.has(c2),
+                toggle: (c2, force) => { if (force === undefined ? !el._cs.has(c2) : force) el._cs.add(c2); else el._cs.delete(c2); },
+            },
+            _cs: new Set(),
+            setAttribute(k, v) { el[`attr:${k}`] = String(v); },
+            getAttribute(k) { return el[`attr:${k}`] !== undefined ? el[`attr:${k}`] : null; },
+            appendChild(child) { el.children.push(child); return child; },
+            addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
+            dispatch(type, evt) { if (typeof el[`on${type}`] === 'function') el[`on${type}`](evt || {}); for (const fn of (listeners[type] || []).slice()) fn(evt || {}); },
+        };
+        return el;
+    };
+    const mockDoc = {
+        createElement: tag => makeEl(tag),
+        createTextNode: t => ({ nodeType: 3, textContent: String(t), className: '', children: [] }),
+    };
+    const c = load('lv-ui.ts', {}, { document: mockDoc });
+    const findAll = (root, predicate) => { const out = []; const walk = el => { if (predicate(el)) out.push(el); for (const ch of el.children || []) walk(ch); }; walk(root); return out; };
+    try {
+        const api = c.api;
+        // 1. Tree：role=tree/treeitem + aria-expanded 展开折叠 + onSelect
+        let selectedNodeId = '';
+        const tree = api.lvxTree({
+            nodes: [
+                {
+                    id: 'root-1',
+                    label: '研习',
+                    children: [
+                        { id: 'leaf-1', label: '背单词' },
+                        { id: 'leaf-2', label: '刷考卷' },
+                    ],
+                },
+                { id: 'root-2', label: '健康' },
+            ],
+            ariaLabel: '分类树',
+            onSelect: node => { selectedNodeId = node.id; },
+        });
+        assert.equal(tree.getAttribute('role'), 'tree');
+        const rootNodes = findAll(tree, el => el.getAttribute('role') === 'treeitem');
+        assert.equal(rootNodes.length, 4); // 2 roots + 2 leaves
+        assert.equal(rootNodes[0].getAttribute('aria-expanded'), 'false');
+        // 点击父节点展开
+        rootNodes[0].dispatch('click');
+        assert.equal(rootNodes[0].getAttribute('aria-expanded'), 'true');
+        assert.equal(selectedNodeId, 'root-1');
+
+        // 2. Calendar：月份标题 + 日期选择
+        let pickedDate = '';
+        const cal = api.lvxCalendar({
+            year: 2026,
+            month: 11,
+            selectedDate: '2026-11-18',
+            onSelectDate: d => { pickedDate = d; },
+        });
+        assert.ok(cal.className.includes('lvx-calendar'));
+        const headTitle = findAll(cal, el => el.tagName === 'span' && el.textContent.includes('2026年11月'))[0];
+        assert.ok(headTitle);
+        const days = findAll(cal, el => el.className.includes('lvx-calendar__day') && el.tagName === 'button');
+        assert.equal(days.length, 30); // 11月共 30 天
+        // 点击 20 号
+        const day20 = days.find(b => b.textContent === '20');
+        assert.ok(day20);
+        day20.dispatch('click');
+        assert.equal(pickedDate, '2026-11-20');
+
+        // 3. TimePicker：时分联动 + 快捷选择
+        let pickedTime = '';
+        const tp = api.lvxTimePicker({
+            value: '08:30',
+            onChange: t => { pickedTime = t; },
+        });
+        assert.ok(tp.className.includes('lvx-timepicker'));
+        const tpInput = findAll(tp, el => el.tagName === 'input')[0];
+        assert.equal(tpInput.value, '08:30');
+        assert.equal(tp.getAttribute('data-open'), 'false');
+        tpInput.dispatch('focus');
+        assert.equal(tp.getAttribute('data-open'), 'true');
+
+        // 选择 10 点
+        const hourBtns = findAll(tp, el => el.className.includes('lvx-timepicker__cell'));
+        const h10 = hourBtns.find(b => b.textContent === '10');
+        assert.ok(h10);
+        h10.dispatch('click');
+        assert.equal(pickedTime, '10:30');
+    } finally { c.close(); }
+});
+
 test('ECO-032: 罗盘设置重构为 760×560px 独立分类窗口与 Section 驱动扩展架构', async () => {
     let customRendered = false;
     const bodyChildren = [];

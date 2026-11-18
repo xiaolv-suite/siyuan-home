@@ -1283,7 +1283,7 @@ font-size:11.5px;color:var(--lvx-ink-muted);
 [data-lv-ui] .lvx-compass-mini__entry{position:relative;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;border-radius:7px;background:var(--lvx-brand-tint);color:var(--lvx-brand);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--lvx-brand) 30%,transparent);cursor:pointer;}
 [data-lv-ui] .lvx-compass-mini__ball{position:relative;display:inline-flex;align-items:center;justify-content:center;width:52px;height:52px;padding:0;border:0;border-radius:50%;background:linear-gradient(145deg,color-mix(in srgb,var(--lvx-brand) 78%,#fff),var(--lvx-brand));color:#fff;box-shadow:0 10px 24px -6px color-mix(in srgb,var(--lvx-brand) 60%,transparent),inset 0 1px 0 rgba(255,255,255,.35);cursor:pointer;}
 [data-lv-ui] .lvx-compass-mini__cap{color:var(--lvx-text-muted);font-size:11px;}
-[data-lv-ui] .lvx-actstream,[data-lv-ui] .lvx-toast,[data-lv-ui] .lvx-bact,[data-lv-ui] .lvx-seqcard,[data-lv-ui] .lvx-decktree,[data-lv-ui] .lvx-pomo,[data-lv-ui] .lvx-reciprocity,[data-lv-ui] .lvx-qinteract,[data-lv-ui] .lvx-triage,[data-lv-ui] .lvx-tagmerge,[data-lv-ui] .lvx-radar,[data-lv-ui] .lvx-wrongcard,[data-lv-ui] .lvx-varform,[data-lv-ui] .lvx-pinboard,[data-lv-ui] .lvx-set-shell,[data-lv-ui] .lvx-set-group,[data-lv-ui] .lvx-hotkey,[data-lv-ui] .lvx-aihub,[data-lv-ui] .lvx-backup,[data-lv-ui] .lvx-qcapture,[data-lv-ui] .lvx-inbox,[data-lv-ui] .lvx-reconcile,[data-lv-ui] .lvx-fball,[data-lv-ui] .lvx-docstrip,[data-lv-ui] .lvx-occlusion,[data-lv-ui] .lvx-sharecard,[data-lv-ui] .lvx-popconfirm,[data-lv-ui] .lvx-callout,[data-lv-ui] .lvx-togglegroup,[data-lv-ui] .lvx-transfer,[data-lv-ui] .lvx-watermark{position:relative;overflow:hidden;}[data-lv-ui] .lvx-watermark,[data-lv-ui] .lvx-rsplit{display:flex;flex-direction:column;gap:10px;padding:14px 16px;border-radius:var(--lvx-r-lg);background:var(--lvx-surface);border:1px solid var(--lvx-border);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-1);width:100%;}
+[data-lv-ui] .lvx-actstream,[data-lv-ui] .lvx-toast,[data-lv-ui] .lvx-bact,[data-lv-ui] .lvx-seqcard,[data-lv-ui] .lvx-decktree,[data-lv-ui] .lvx-pomo,[data-lv-ui] .lvx-reciprocity,[data-lv-ui] .lvx-qinteract,[data-lv-ui] .lvx-triage,[data-lv-ui] .lvx-tagmerge,[data-lv-ui] .lvx-radar,[data-lv-ui] .lvx-wrongcard,[data-lv-ui] .lvx-varform,[data-lv-ui] .lvx-pinboard,[data-lv-ui] .lvx-set-shell,[data-lv-ui] .lvx-set-group,[data-lv-ui] .lvx-hotkey,[data-lv-ui] .lvx-aihub,[data-lv-ui] .lvx-backup,[data-lv-ui] .lvx-qcapture,[data-lv-ui] .lvx-inbox,[data-lv-ui] .lvx-reconcile,[data-lv-ui] .lvx-fball,[data-lv-ui] .lvx-docstrip,[data-lv-ui] .lvx-occlusion,[data-lv-ui] .lvx-sharecard,[data-lv-ui] .lvx-popconfirm,[data-lv-ui] .lvx-callout,[data-lv-ui] .lvx-togglegroup,[data-lv-ui] .lvx-transfer,[data-lv-ui] .lvx-watermark{position:relative;overflow:hidden;}[data-lv-ui] .lvx-watermark,[data-lv-ui] .lvx-rsplit,[data-lv-ui] .lvx-decomp{display:flex;flex-direction:column;gap:10px;padding:14px 16px;border-radius:var(--lvx-r-lg);background:var(--lvx-surface);border:1px solid var(--lvx-border);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-1);width:100%;}
 [data-lv-ui] .lvx-input-affix{display:inline-flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:0 10px;border-radius:var(--lvx-r-md);border:1px solid var(--lvx-border);background:var(--lvx-surface);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-1);transition:all var(--lvx-dur-1) var(--lvx-ease);}
 [data-lv-ui] .lvx-input-affix:focus-within{border-color:var(--lvx-brand);box-shadow:var(--lvx-focus-ring);}
 [data-lv-ui] .lvx-input-affix .lvx-input{border:none!important;box-shadow:none!important;background:transparent!important;padding:0!important;min-height:32px!important;}
@@ -1331,7 +1331,11 @@ font-size:11.5px;color:var(--lvx-ink-muted);
 [data-lv-ui] .lvx-card{padding:14px;border-radius:var(--lvx-r-md);}
 [data-lv-ui] .lvx-herton{font-size:40px;}
 [data-lv-ui] .lvx-dialog{border-radius:var(--lvx-r-lg);}
-}`;
+}
+[data-lv-ui] .lvx-selbar{position:relative;display:inline-flex;align-items:center;gap:6px;padding:5px 8px;border-radius:var(--lvx-r-pill);background:var(--lvx-surface-elevated);border:1px solid var(--lvx-border-strong);box-shadow:var(--lvx-shadow-3);z-index:40;flex-wrap:wrap;}
+[data-lv-ui] .lvx-batchbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 16px;border-radius:var(--lvx-r-pill);background:var(--lvx-surface-elevated);border:1px solid var(--lvx-border-strong);box-shadow:var(--lvx-shadow-3);width:100%;max-width:540px;flex-wrap:wrap;}
+[data-lv-ui] .lvx-reportcard{display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:var(--lvx-r-lg);background:linear-gradient(180deg,var(--lvx-surface) 0%,var(--lvx-surface-sunken) 100%);border:1px solid var(--lvx-border);box-shadow:var(--lvx-shadow-2);width:100%;}
+[data-lv-ui] .lvx-blockmenu{min-width:220px;padding:6px;border-radius:var(--lvx-r-md);background:var(--lvx-surface-elevated);border:1px solid var(--lvx-border-strong);box-shadow:var(--lvx-shadow-3);display:flex;flex-direction:column;gap:2px;}`;
 
 /** 一次性把 lv-ui 样式注入 document（幂等；与 lv-ui-prefs 同模式） */
 export function ensureLvUiStyles(): void {
@@ -5619,7 +5623,7 @@ export function lvxAiRouterHub(opts: {
                 lvxH("strong", { style: { fontSize: "14px" }, text: "🤖 LvAiRouter 五级自适应瀑布流调度中枢" }),
                 lvxChip({ text: killSwitch ? "🛑 已紧急熔断" : "⚡ 自动降级保障中", tone: killSwitch ? "danger" : "success", size: "sm" }),
             ),
-            lvxH("div", { style: { display: "inline-flex", gap: "6px" } },
+            lvxH("div", { style: { display: "inline-flex", gap: "6px", flexWrap: "wrap", justifyContent: "flex-end", flex: "1 1 auto" } },
                 lvxButton({ label: "⚡ 一键全级测速", variant: "primary", sm: true, onClick: opts.onProbeAll }),
                 lvxButton({
                     label: killSwitch ? "恢复 AI 调度" : "🛑 紧急熔断 KillSwitch",
@@ -5861,7 +5865,7 @@ export function lvxNoticeInbox(opts: {
                 value: tab,
                 onChange: v => { tab = v; render(); },
             }),
-            lvxH("div", { style: { display: "inline-flex", gap: "6px" } },
+            lvxH("div", { style: { display: "inline-flex", gap: "6px", flexWrap: "wrap", justifyContent: "flex-end", flex: "1 1 auto" } },
                 lvxButton({ label: "🩺 一键复制诊断报告", sm: true, variant: "primary", onClick: opts.onDiagnose }),
             ),
         );
@@ -6092,7 +6096,7 @@ export function lvxProtyleContextStrip(opts: {
                     lvxTag({ text: opts.orgTitle || "🏛️ 清华大学智能产业研究院 · 首席研究员", size: "sm" }),
                     lvxChip({ text: "🟢 6天前会面 · 亲密度 92", tone: "success", size: "sm" }),
                 ),
-                lvxH("div", { style: { display: "inline-flex", gap: "6px" } },
+                lvxH("div", { style: { display: "inline-flex", gap: "6px", flexWrap: "wrap", justifyContent: "flex-end", flex: "1 1 auto" } },
                     lvxButton({ label: "+ 记互动", variant: "primary", sm: true, onClick: () => opts.onAction?.("interact") }),
                     lvxButton({ label: "🕸️ 关系图谱", sm: true, onClick: () => opts.onAction?.("graph") }),
                 ),
@@ -6106,7 +6110,7 @@ export function lvxProtyleContextStrip(opts: {
                     lvxChip({ text: `📖 渐进阅读 · ${opts.progress ?? 68}%`, tone: "brand", size: "sm" }),
                     lvxTag({ text: "已摘录 4 条高亮 · 2 张闪卡", tone: "energy", size: "sm" }),
                 ),
-                lvxH("div", { style: { display: "inline-flex", gap: "6px" } },
+                lvxH("div", { style: { display: "inline-flex", gap: "6px", flexWrap: "wrap", justifyContent: "flex-end", flex: "1 1 auto" } },
                     lvxButton({ label: "✂️ 章节切片规划", sm: true, onClick: () => opts.onAction?.("slice") }),
                     lvxButton({ label: "✨ 选区转闪卡", variant: "primary", sm: true, onClick: () => opts.onAction?.("card") }),
                 ),
@@ -6117,7 +6121,7 @@ export function lvxProtyleContextStrip(opts: {
                 style: { background: "var(--lvx-ink)", color: "var(--lvx-ink-text)", flexWrap: "wrap" },
             },
                 lvxH("span", { style: { fontSize: "12px", fontWeight: "600" }, text: `📱 拇指浮动栏 · 字号 ${fontSize}px · 进度 68%` }),
-                lvxH("div", { style: { display: "inline-flex", gap: "6px" } },
+                lvxH("div", { style: { display: "inline-flex", gap: "6px", flexWrap: "wrap", justifyContent: "flex-end", flex: "1 1 auto" } },
                     lvxButton({ label: "A-", sm: true, onClick: () => { fontSize = Math.max(13, fontSize - 1); render(); } }),
                     lvxButton({ label: "A+", sm: true, onClick: () => { fontSize = Math.min(22, fontSize + 1); render(); } }),
                     lvxButton({ label: "🖍 高亮", variant: "energy", sm: true, onClick: () => opts.onAction?.("highlight") }),
@@ -6479,7 +6483,7 @@ export function lvxTransfer(opts: {
                 ariaLabel: "搜索候选池",
                 onInput: v => { searchKw = v.trim(); render(); },
             }),
-            lvxH("div", { style: { display: "inline-flex", gap: "6px" } },
+            lvxH("div", { style: { display: "inline-flex", gap: "6px", flexWrap: "wrap", justifyContent: "flex-end", flex: "1 1 auto" } },
                 lvxButton({
                     label: "全部移入右侧 →",
                     sm: true,
@@ -6673,4 +6677,314 @@ export function lvxResizableSplit(opts: {
 
 
 
+
+
+/* ========================================================================= */
+/* 18. 全生态隐蔽高频微交互与弹窗组件（109 ~ 114 · 批注条/批量条/微反思/任务拆解/战报卡/块标菜单） */
+/* ========================================================================= */
+
+/** 109. 划词选区与五色批注悬浮工具条 SelectionFloatBar（拾遗/闪卡/人脉同源） */
+export function lvxSelectionFloatBar(opts: {
+    colors?: string[];
+    activeColor?: string;
+    actions?: Array<{ id: string; label: string; icon: string; kbd?: string }>;
+    onSelectColor?: (color: string) => void;
+    onAction?: (actionId: string) => void;
+}): HTMLDivElement {
+    let curColor = opts.activeColor || "#f59e0b";
+    const colors = opts.colors || ["#f59e0b", "#10b981", "#a855f7", "#3b82f6", "#ef4444"];
+    const actions = opts.actions || [
+        { id: "card", label: "提炼闪卡", icon: "⚡", kbd: "C" },
+        { id: "contact", label: "记人脉", icon: "👤", kbd: "P" },
+        { id: "copy", label: "双链引用", icon: "🔗", kbd: "L" },
+        { id: "note", label: "加批注", icon: "📝" },
+    ];
+    const root = lvxH("div", { class: "lvx-selbar", role: "toolbar", ariaLabel: "划词批注浮动工具条" });
+
+    const render = () => {
+        root.innerHTML = "";
+        const pal = lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "6px" } });
+        for (const c of colors) {
+            const isAct = c === curColor;
+            const dot = lvxH("button", {
+                type: "button",
+                style: {
+                    width: "16px", height: "16px", borderRadius: "50%", background: c, border: "none", cursor: "pointer",
+                    boxShadow: isAct ? `0 0 0 2px var(--lvx-surface), 0 0 0 4px ${c}` : "none",
+                    transform: isAct ? "scale(1.15)" : "none", transition: "all var(--lvx-dur-1) var(--lvx-ease)",
+                },
+                title: `批注颜色 ${c}`,
+                onclick: () => { curColor = c; render(); opts.onSelectColor?.(c); },
+            });
+            pal.appendChild(dot);
+        }
+        root.appendChild(pal);
+        root.appendChild(lvxH("span", { style: { width: "1px", height: "18px", background: "var(--lvx-border)" } }));
+
+        for (const a of actions) {
+            const btn = lvxH("button", {
+                type: "button",
+                class: "lvx-compass__qpill",
+                style: { padding: "4px 8px", fontSize: "11.5px", gap: "4px" },
+                title: `${a.label}${a.kbd ? ` (${a.kbd})` : ""}`,
+                onclick: () => opts.onAction?.(a.id),
+            },
+                lvxH("span", { text: a.icon }),
+                lvxH("span", { text: a.label }),
+                a.kbd ? lvxKbd(a.kbd) : null,
+            );
+            root.appendChild(btn);
+        }
+    };
+    render();
+    return root;
+}
+
+/** 110. 底部多选悬浮批量控制台 BatchActionBar（考试/拾遗/人脉/管家批量条） */
+export function lvxBatchActionBar(opts: {
+    selectedCount: number;
+    totalCount?: number;
+    actions?: Array<{ id: string; label: string; variant?: "default" | "primary" | "danger" }>;
+    onSelectAll?: () => void;
+    onClear?: () => void;
+    onAction?: (actionId: string) => void;
+}): HTMLDivElement {
+    const actions = opts.actions || [
+        { id: "export", label: "📦 批量导出" },
+        { id: "tag", label: "🏷️ 打标签" },
+        { id: "archive", label: "📁 归档" },
+        { id: "delete", label: "🗑️ 批量删除", variant: "danger" },
+    ];
+    const root = lvxH("div", { class: "lvx-batchbar", role: "region", ariaLabel: "多选批量操作栏" });
+
+    const left = lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "8px" } },
+        lvxChip({ text: `✓ 已选 ${opts.selectedCount} 项${opts.totalCount ? ` / 共 ${opts.totalCount}` : ""}`, tone: "brand", size: "sm" }),
+        opts.onSelectAll ? lvxH("button", {
+            type: "button",
+            style: { border: "none", background: "transparent", color: "var(--lvx-brand)", fontSize: "12px", cursor: "pointer", padding: "2px" },
+            text: "全选",
+            onclick: opts.onSelectAll,
+        }) : null,
+        opts.onClear ? lvxH("button", {
+            type: "button",
+            style: { border: "none", background: "transparent", color: "var(--lvx-text-muted)", fontSize: "12px", cursor: "pointer", padding: "2px" },
+            text: "取消",
+            onclick: opts.onClear,
+        }) : null,
+    );
+    root.appendChild(left);
+
+    const right = lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "6px", flexWrap: "wrap" } });
+    for (const a of actions) {
+        right.appendChild(lvxButton({
+            label: a.label,
+            variant: a.variant || "default",
+            sm: true,
+            onClick: () => opts.onAction?.(a.id),
+        }));
+    }
+    root.appendChild(right);
+    return root;
+}
+
+/** 111. 打卡与事项微反思沉浸弹窗 MicroReflectionModal（打卡/管家同源） */
+export function lvxMicroReflectionModal(opts: {
+    title?: string;
+    habitName: string;
+    defaultMood?: number;
+    tags?: string[];
+    onSave?: (data: { mood: number; reflection: string; appendDiary: boolean; tags: string[] }) => void;
+    onClose?: () => void;
+}): HTMLDivElement {
+    let curMood = opts.defaultMood ?? 4;
+    let append = true;
+    const tags = opts.tags || ["#心流心境", "#突破阻力", "#微习惯迭代"];
+    const chosenTags = new Set<string>();
+
+    const root = lvxDialogShell({
+        title: opts.title || `🌱 ${opts.habitName} · 微反思心得`,
+        onClose: opts.onClose,
+        body: [
+            lvxH("div", { style: { display: "flex", flexDirection: "column", gap: "10px" } },
+                lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "12px" } },
+                    lvxH("strong", { text: "当前精力与心流状态：" }),
+                    lvxMoodPicker({ value: curMood, onChange: m => { curMood = m; } }),
+                ),
+                lvxH("div", { style: { display: "flex", flexDirection: "column", gap: "4px" } },
+                    lvxH("span", { style: { fontSize: "12px", color: "var(--lvx-text-muted)" }, text: "一句话反思记录（自动与今日打卡事件关联）：" }),
+                    lvxH("textarea", {
+                        class: "lvx-input",
+                        style: { minHeight: "68px", resize: "vertical", fontSize: "12.5px", padding: "8px 10px" },
+                        placeholder: "今天完成了这一步，有哪些意外收获或可以再微调的小阻力？",
+                    }),
+                ),
+                lvxH("div", { style: { display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" } },
+                    lvxH("span", { style: { fontSize: "11.5px", color: "var(--lvx-text-muted)" }, text: "标签：" }),
+                    ...tags.map(t => lvxTag({
+                        text: t,
+                        tone: "brand",
+                        size: "sm",
+                    })),
+                ),
+                lvxH("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", padding: "6px 0", borderTop: "1px dashed var(--lvx-border)" } },
+                    lvxH("span", { style: { fontSize: "12px" }, text: "同步写入今日日记末尾 (Daily Note)" }),
+                    lvxSwitch({ checked: append, sm: true, ariaLabel: "写入今日日记", onChange: v => { append = v; } }),
+                ),
+            ),
+        ],
+        footer: [
+            lvxButton({ label: "稍后记录", sm: true, onClick: opts.onClose }),
+            lvxButton({
+                label: "✓ 保存微反思",
+                variant: "primary",
+                sm: true,
+                onClick: () => {
+                    const txt = root.querySelector("textarea")?.value || "";
+                    opts.onSave?.({ mood: curMood, reflection: txt, appendDiary: append, tags: [...chosenTags] });
+                },
+            }),
+        ],
+    });
+    return root;
+}
+
+/** 112. 复杂任务微分解向导卡 TaskDecompositionCard（管家/考试/常用同源） */
+export function lvxTaskDecompositionCard(opts: {
+    taskName: string;
+    steps: Array<{ id: string; title: string; minutes: number; done?: boolean }>;
+    onToggleStep?: (id: string, done: boolean) => void;
+    onAddStep?: () => void;
+    onSyncTodo?: () => void;
+}): HTMLDivElement {
+    const root = lvxH("div", { class: "lvx-decomp", role: "region", ariaLabel: "任务微分解向导" });
+    const totalMin = opts.steps.reduce((s, it) => s + it.minutes, 0);
+
+    const head = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" } },
+        lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "8px" } },
+            lvxChip({ text: "🧩 任务微分解", tone: "brand", size: "sm" }),
+            lvxH("strong", { style: { fontSize: "13.5px" }, text: opts.taskName }),
+        ),
+        lvxH("div", { style: { display: "inline-flex", gap: "6px", flexWrap: "wrap", justifyContent: "flex-end", flex: "1 1 auto" } },
+            lvxTag({ text: `共 ${opts.steps.length} 步 · 约 ${totalMin} 分钟`, size: "sm" }),
+            opts.onSyncTodo ? lvxButton({ label: "一键推入待办", variant: "primary", sm: true, onClick: opts.onSyncTodo }) : null,
+        ),
+    );
+    root.appendChild(head);
+
+    const list = lvxH("div", { style: { display: "flex", flexDirection: "column", gap: "6px" } });
+    opts.steps.forEach((st, idx) => {
+        const row = lvxH("div", {
+            class: "lvx-list-item",
+            style: { padding: "8px 10px", justifyContent: "space-between", background: st.done ? "var(--lvx-surface-sunken)" : "var(--lvx-surface)" },
+        },
+            lvxH("label", { style: { display: "inline-flex", alignItems: "center", gap: "8px", cursor: "pointer", minWidth: "0" } },
+                lvxCheckbox({ checked: Boolean(st.done), onChange: d => opts.onToggleStep?.(st.id, d) }),
+                lvxH("span", { style: { fontSize: "11px", color: "var(--lvx-brand)", fontWeight: "700" }, text: `第${idx + 1}步` }),
+                lvxH("strong", { style: { fontSize: "12.5px", textDecoration: st.done ? "line-through" : "none", opacity: st.done ? "0.6" : "1" }, text: st.title }),
+            ),
+            lvxTag({ text: `⏱ ${st.minutes}m`, tone: "energy", size: "sm" }),
+        );
+        list.appendChild(row);
+    });
+    root.appendChild(list);
+    return root;
+}
+
+/** 113. 刷题与复盘全景战报结算卡 SessionReportCard（考试/打卡/闪卡战绩看板） */
+export function lvxSessionReportCard(opts: {
+    title: string;
+    subtitle?: string;
+    score: string | number;
+    accuracy: string;
+    duration: string;
+    deltaText?: string;
+    onAppendDiary?: () => void;
+    onShare?: () => void;
+    onRetry?: () => void;
+}): HTMLDivElement {
+    const root = lvxH("div", { class: "lvx-reportcard", role: "region", ariaLabel: opts.title });
+
+    const top = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" } },
+        lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "8px" } },
+            lvxH("span", { style: { fontSize: "20px" }, text: "🏆" }),
+            lvxH("div", { style: { display: "flex", flexDirection: "column" } },
+                lvxH("strong", { style: { fontSize: "14px" }, text: opts.title }),
+                opts.subtitle ? lvxH("span", { style: { fontSize: "11.5px", color: "var(--lvx-text-muted)" }, text: opts.subtitle }) : null,
+            ),
+        ),
+        lvxChip({ text: opts.deltaText || "🔥 达成今日最高心流指数", tone: "energy", size: "sm" }),
+    );
+    root.appendChild(top);
+
+    const stats = lvxH("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(80px, 1fr))", gap: "8px" } },
+        lvxH("div", { style: { padding: "10px", borderRadius: "10px", background: "var(--lvx-surface)", border: "1px solid var(--lvx-border)", textAlign: "center" } },
+            lvxH("span", { style: { fontSize: "11px", color: "var(--lvx-text-muted)" }, text: "综合战绩得分" }),
+            lvxH("div", { style: { fontSize: "22px", fontWeight: "800", color: "var(--lvx-brand)", fontVariantNumeric: "tabular-nums" }, text: String(opts.score) }),
+        ),
+        lvxH("div", { style: { padding: "10px", borderRadius: "10px", background: "var(--lvx-surface)", border: "1px solid var(--lvx-border)", textAlign: "center" } },
+            lvxH("span", { style: { fontSize: "11px", color: "var(--lvx-text-muted)" }, text: "正确 / 达标率" }),
+            lvxH("div", { style: { fontSize: "22px", fontWeight: "800", color: "var(--lvx-success)", fontVariantNumeric: "tabular-nums" }, text: opts.accuracy }),
+        ),
+        lvxH("div", { style: { padding: "10px", borderRadius: "10px", background: "var(--lvx-surface)", border: "1px solid var(--lvx-border)", textAlign: "center" } },
+            lvxH("span", { style: { fontSize: "11px", color: "var(--lvx-text-muted)" }, text: "专注用时" }),
+            lvxH("div", { style: { fontSize: "22px", fontWeight: "800", color: "var(--lvx-text)", fontVariantNumeric: "tabular-nums" }, text: opts.duration }),
+        ),
+    );
+    root.appendChild(stats);
+
+    const foot = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", paddingTop: "4px" } },
+        lvxH("span", { style: { fontSize: "11.5px", color: "var(--lvx-text-muted)" }, text: "已自动沉淀至全生态活动流记录" }),
+        lvxH("div", { style: { display: "inline-flex", gap: "6px", flexWrap: "wrap", justifyContent: "flex-end", flex: "1 1 auto" } },
+            opts.onRetry ? lvxButton({ label: "🔄 再来一组", sm: true, onClick: opts.onRetry }) : null,
+            opts.onAppendDiary ? lvxButton({ label: "📝 写入日记", sm: true, onClick: opts.onAppendDiary }) : null,
+            opts.onShare ? lvxButton({ label: "✨ 生成战报海报", variant: "primary", sm: true, onClick: opts.onShare }) : null,
+        ),
+    );
+    root.appendChild(foot);
+    return root;
+}
+
+/** 114. 思源 Protyle 块标扩展下拉动作菜单 BlockContextMenu（闪卡/管家/拾遗块级右键同源） */
+export function lvxBlockContextMenu(opts: {
+    blockType: string;
+    blockId: string;
+    groups: Array<{
+        title: string;
+        items: Array<{ id: string; label: string; icon: string; kbd?: string; tone?: LvxTone }>;
+    }>;
+    onSelect?: (id: string) => void;
+}): HTMLDivElement {
+    const root = lvxH("div", { class: "lvx-blockmenu", role: "menu", ariaLabel: "Protyle 块动作菜单" });
+
+    const head = lvxH("div", {
+        style: {
+            display: "flex", justifyContent: "space-between", alignItems: "center",
+            padding: "4px 8px 6px", borderBottom: "1px solid var(--lvx-border)",
+        },
+    },
+        lvxChip({ text: `块 · ${opts.blockType}`, tone: "brand", size: "sm" }),
+        lvxH("span", { style: { fontSize: "10.5px", fontFamily: "var(--lvx-font-num,monospace)", color: "var(--lvx-text-muted)" }, text: opts.blockId.slice(0, 8) }),
+    );
+    root.appendChild(head);
+
+    for (const g of opts.groups) {
+        root.appendChild(lvxH("div", { style: { fontSize: "10.5px", fontWeight: "700", color: "var(--lvx-text-muted)", padding: "4px 8px 2px" }, text: g.title }));
+        for (const it of g.items) {
+            const row = lvxH("button", {
+                type: "button",
+                class: "lvx-list-item lvx-list-item--interactive",
+                style: { padding: "5px 8px", fontSize: "12px", justifyContent: "space-between" },
+                onclick: () => opts.onSelect?.(it.id),
+            },
+                lvxH("span", { style: { display: "inline-flex", alignItems: "center", gap: "6px" } },
+                    lvxH("span", { text: it.icon }),
+                    lvxH("span", { text: it.label }),
+                ),
+                it.kbd ? lvxKbd(it.kbd) : null,
+            );
+            root.appendChild(row);
+        }
+    }
+    return root;
+}
 

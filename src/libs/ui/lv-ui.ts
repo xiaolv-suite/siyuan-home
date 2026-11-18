@@ -57,7 +57,7 @@ export const LV_UI_CSS = `
   --lvx-danger-tint:rgba(229,72,77,.12);
     --lvx-r-sm:8px;--lvx-r-md:12px;--lvx-r-lg:16px;--lvx-r-hero:24px;--lvx-r-pill:999px;
   --lvx-dur-1:.15s;--lvx-dur-2:.3s;--lvx-ease:cubic-bezier(.4,0,.2,1);
-  --lvx-focus-ring:0 0 0 3px rgba(106,110,224,.28);
+  --lvx-focus-ring:0 0 0 2px var(--lvx-surface),0 0 0 4px var(--lvx-brand);
   --lvx-font-num:"SF Pro Display",-apple-system,"Segoe UI",system-ui,sans-serif;
   --lvx-shadow-1:0 1px 3px rgba(28,27,38,.06),0 1px 2px rgba(28,27,38,.04);
   --lvx-shadow-2:0 6px 16px rgba(28,27,38,.08),0 2px 4px rgba(28,27,38,.04);
@@ -87,7 +87,7 @@ export const LV_UI_CSS = `
   --lvx-neutral-bg:rgba(236,236,243,.09);
   --lvx-neutral-bg-strong:rgba(236,236,243,.16);
   --lvx-neutral-border:rgba(236,236,243,.18);
-  --lvx-inner-sheen:inset 0 1px 0 rgba(255,255,255,.07);
+  --lvx-inner-sheen:inset 0 1px 0 rgba(255,255,255,.10);
   --lvx-inner-recess:inset 0 1px 3px rgba(0,0,0,.45);
   --lvx-text:#ECECF3;
   --lvx-text-muted:rgba(236,236,243,.66);
@@ -104,7 +104,7 @@ export const LV_UI_CSS = `
   --lvx-ink:#23242E;
   --lvx-ink-text:#ECECF3;
   --lvx-ink-muted:rgba(236,236,243,.64);
-  --lvx-focus-ring:0 0 0 3px rgba(155,158,240,.34);
+  --lvx-focus-ring:0 0 0 2px var(--lvx-surface),0 0 0 4px var(--lvx-brand);
   --lvx-shadow-1:0 1px 3px rgba(0,0,0,.35),0 1px 2px rgba(0,0,0,.25);
   --lvx-shadow-2:0 6px 16px rgba(0,0,0,.48),0 2px 4px rgba(0,0,0,.30);
   --lvx-shadow-3:0 14px 34px rgba(0,0,0,.62),0 4px 10px rgba(0,0,0,.42);
@@ -288,7 +288,9 @@ export const LV_UI_CSS = `
 [data-lv-ui] .lvx-switch--lg{width:46px;height:26px;}
 [data-lv-ui] .lvx-switch input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;z-index:1;}
 [data-lv-ui] .lvx-switch__track{position:absolute;inset:0;border-radius:var(--lvx-r-pill);background:var(--lvx-neutral-bg-strong);border:1px solid var(--lvx-neutral-border);box-shadow:var(--lvx-inner-recess);transition:background var(--lvx-dur-1) var(--lvx-ease),border-color var(--lvx-dur-1) var(--lvx-ease);pointer-events:none;}
-[data-lv-ui] .lvx-switch__knob{position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(18,19,26,.24),0 1px 1px rgba(0,0,0,.14);transition:transform var(--lvx-dur-1) var(--lvx-ease);pointer-events:none;}
+[data-lv-ui] .lvx-switch__knob{position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(18,19,26,.24),0 1px 1px rgba(0,0,0,.14);transition:transform var(--lvx-dur-1) var(--lvx-ease),width var(--lvx-dur-1) var(--lvx-ease);pointer-events:none;}
+[data-lv-ui] .lvx-switch:active .lvx-switch__knob{width:21px;}
+[data-lv-ui] .lvx-switch input:checked:active~.lvx-switch__knob{transform:translateX(13px);}
 [data-lv-ui] .lvx-switch--sm .lvx-switch__knob{width:14px;height:14px;}
 [data-lv-ui] .lvx-switch--lg .lvx-switch__knob{width:22px;height:22px;}
 [data-lv-ui] .lvx-switch input:checked~.lvx-switch__track{background:linear-gradient(180deg,#787CEB 0%,var(--lvx-brand) 100%);border-color:transparent;box-shadow:inset 0 1px 1px rgba(0,0,0,.14),0 1px 4px rgba(106,110,224,.28);}
@@ -1281,7 +1283,10 @@ export const LV_UI_CSS = `
 [data-lv-ui] .lvx-compass__qpill:hover{background:var(--lvx-surface);border-color:var(--lvx-brand);color:var(--lvx-brand);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-1);}
 [data-lv-ui] .lvx-compass__drawer{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:var(--lvx-r-md);background:var(--lvx-surface-sunken);border:1px solid var(--lvx-border);box-shadow:var(--lvx-inner-recess);}
 
-[data-lv-ui] .lvx-actstream,[data-lv-ui] .lvx-toast,[data-lv-ui] .lvx-bact,[data-lv-ui] .lvx-seqcard,[data-lv-ui] .lvx-decktree,[data-lv-ui] .lvx-pomo,[data-lv-ui] .lvx-reciprocity,[data-lv-ui] .lvx-qinteract,[data-lv-ui] .lvx-triage,[data-lv-ui] .lvx-tagmerge,[data-lv-ui] .lvx-radar,[data-lv-ui] .lvx-wrongcard,[data-lv-ui] .lvx-varform,[data-lv-ui] .lvx-pinboard,[data-lv-ui] .lvx-set-shell,[data-lv-ui] .lvx-set-group,[data-lv-ui] .lvx-hotkey,[data-lv-ui] .lvx-aihub,[data-lv-ui] .lvx-backup,[data-lv-ui] .lvx-qcapture,[data-lv-ui] .lvx-inbox,[data-lv-ui] .lvx-reconcile,[data-lv-ui] .lvx-fball,[data-lv-ui] .lvx-docstrip,[data-lv-ui] .lvx-occlusion,[data-lv-ui] .lvx-sharecard{display:flex;flex-direction:column;gap:10px;padding:14px 16px;border-radius:var(--lvx-r-lg);background:var(--lvx-surface);border:1px solid var(--lvx-border);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-1);width:100%;}
+[data-lv-ui] .lvx-actstream,[data-lv-ui] .lvx-toast,[data-lv-ui] .lvx-bact,[data-lv-ui] .lvx-seqcard,[data-lv-ui] .lvx-decktree,[data-lv-ui] .lvx-pomo,[data-lv-ui] .lvx-reciprocity,[data-lv-ui] .lvx-qinteract,[data-lv-ui] .lvx-triage,[data-lv-ui] .lvx-tagmerge,[data-lv-ui] .lvx-radar,[data-lv-ui] .lvx-wrongcard,[data-lv-ui] .lvx-varform,[data-lv-ui] .lvx-pinboard,[data-lv-ui] .lvx-set-shell,[data-lv-ui] .lvx-set-group,[data-lv-ui] .lvx-hotkey,[data-lv-ui] .lvx-aihub,[data-lv-ui] .lvx-backup,[data-lv-ui] .lvx-qcapture,[data-lv-ui] .lvx-inbox,[data-lv-ui] .lvx-reconcile,[data-lv-ui] .lvx-fball,[data-lv-ui] .lvx-docstrip,[data-lv-ui] .lvx-occlusion,[data-lv-ui] .lvx-sharecard,[data-lv-ui] .lvx-popconfirm,[data-lv-ui] .lvx-callout,[data-lv-ui] .lvx-togglegroup,[data-lv-ui] .lvx-transfer,[data-lv-ui] .lvx-watermark,[data-lv-ui] .lvx-rsplit{display:flex;flex-direction:column;gap:10px;padding:14px 16px;border-radius:var(--lvx-r-lg);background:var(--lvx-surface);border:1px solid var(--lvx-border);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-1);width:100%;}
+[data-lv-ui] .lvx-input-affix{display:inline-flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:0 10px;border-radius:var(--lvx-r-md);border:1px solid var(--lvx-border);background:var(--lvx-surface);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-1);transition:border-color var(--lvx-dur-1) var(--lvx-ease),box-shadow var(--lvx-dur-1) var(--lvx-ease);}
+[data-lv-ui] .lvx-input-affix:focus-within{border-color:var(--lvx-brand);box-shadow:var(--lvx-focus-ring);}
+[data-lv-ui] .lvx-input-affix .lvx-input{border:none!important;box-shadow:none!important;background:transparent!important;padding:0!important;min-height:32px!important;}
 [data-lv-ui] .lvx-ratio--strip{flex-direction:row!important;align-items:center!important;justify-content:space-between!important;padding:6px 12px!important;border-radius:var(--lvx-r-pill)!important;gap:10px!important;}
 [data-lv-ui] .lvx-ratio--dock,[data-lv-ui] .lvx-ratio--1x1{max-width:290px;padding:12px!important;gap:8px!important;}
 [data-lv-ui] .lvx-set-body{display:grid;grid-template-columns:170px minmax(0,1fr);gap:14px;align-items:start;}
@@ -1397,6 +1402,8 @@ export function setupLvUiRoot<T extends HTMLElement>(el: T): T {
 export interface LvxButtonOptions {
     label?: string;
     icon?: string;
+    /** 右侧内嵌快捷键帽（Linear / Raycast 风格，如 "⌘S" / "Alt+1"） */
+    kbd?: string;
     variant?: "default" | "primary" | "energy" | "ghost" | "danger";
     /** 左对齐行变体（设置行/列表行；默认居中对齐） */
     row?: boolean;
@@ -1414,7 +1421,7 @@ export interface LvxButtonOptions {
 export function lvxButton(opts: LvxButtonOptions): HTMLButtonElement {
     const variant = opts.variant && opts.variant !== "default" ? ` lvx-btn--${opts.variant}` : "";
     const cls = `lvx-btn${variant}${opts.row ? " lvx-btn--row" : ""}${opts.block ? " lvx-btn--block" : ""}${opts.sm ? " lvx-btn--sm" : ""}${opts.lg ? " lvx-btn--lg" : ""}`;
-    if (!opts.icon && !opts.loading) {
+    if (!opts.icon && !opts.loading && !opts.kbd) {
         return lvxH("button", {
             type: opts.type || "button",
             class: cls,
@@ -1435,6 +1442,7 @@ export function lvxButton(opts: LvxButtonOptions): HTMLButtonElement {
     if (opts.loading) btn.appendChild(lvxH("span", { class: "lvx-btn__spinner", "aria-hidden": "true" }));
     else if (opts.icon) btn.appendChild(lvxH("span", { class: "lvx-btn__icon", html: opts.icon, "aria-hidden": "true" }));
     if (opts.label) btn.appendChild(lvxH("span", { text: opts.label }));
+    if (opts.kbd) btn.appendChild(lvxKbd(opts.kbd));
     return btn;
 }
 
@@ -1623,14 +1631,99 @@ export function lvxSegmented(opts: {
     return seg;
 }
 
-export function lvxInput(opts: { value?: string; placeholder?: string; type?: string; size?: "sm" | "md" | "lg"; ariaLabel?: string; invalid?: boolean; disabled?: boolean; readOnly?: boolean; onInput?: (value: string) => void }): HTMLInputElement {
+export function lvxInput(opts: {
+    value?: string;
+    placeholder?: string;
+    type?: string;
+    size?: "sm" | "md" | "lg";
+    ariaLabel?: string;
+    invalid?: boolean;
+    disabled?: boolean;
+    readOnly?: boolean;
+    /** 前缀图标/文本（Semi / AntD / shadcn 风格） */
+    prefix?: string;
+    /** 是否显示一键清空按钮 */
+    clearable?: boolean;
+    /** 密码框是否显示明暗文眼睛切换 */
+    passwordToggle?: boolean;
+    /** 右侧快捷键帽提示（如 "⌘K" / "/"） */
+    kbd?: string;
+    /** 最大字数计数提示 */
+    maxLength?: number;
+    onInput?: (value: string) => void;
+}): HTMLInputElement {
     const sz = opts.size && opts.size !== "md" ? ` lvx-input--${opts.size}` : "";
     const input = lvxH("input", { type: opts.type || "text", class: `lvx-input${sz}`, placeholder: opts.placeholder, ariaLabel: opts.ariaLabel, disabled: opts.disabled, readonly: opts.readOnly }) as HTMLInputElement;
     if (opts.value !== undefined) input.value = opts.value;
     if (opts.disabled) input.disabled = true;
     if (opts.invalid) input.setAttribute("aria-invalid", "true");
-    if (opts.onInput) input.addEventListener("input", () => opts.onInput!(input.value));
-    return input;
+    if (!opts.prefix && !opts.clearable && !opts.passwordToggle && !opts.kbd && !opts.maxLength) {
+        if (opts.onInput) input.addEventListener("input", () => opts.onInput!(input.value));
+        return input;
+    }
+
+    const wrap = lvxH("div", { class: "lvx-input-affix" }) as unknown as HTMLInputElement;
+    if (opts.prefix) {
+        const isSvg = opts.prefix.trim().startsWith("<");
+        wrap.appendChild(lvxH("span", {
+            style: { display: "inline-flex", alignItems: "center", color: "var(--lvx-text-muted)", flexShrink: "0" },
+            ...(isSvg ? { html: opts.prefix } : { text: opts.prefix }),
+        }));
+    }
+    wrap.appendChild(input);
+
+    const countEl = opts.maxLength ? lvxH("span", {
+        style: { fontSize: "11px", color: "var(--lvx-text-muted)", fontVariantNumeric: "tabular-nums", flexShrink: "0" },
+        text: `${(input.value || "").length}/${opts.maxLength}`,
+    }) : null;
+    if (countEl) wrap.appendChild(countEl);
+
+    if (opts.clearable) {
+        const clrBtn = lvxH("button", {
+            type: "button",
+            class: "lvx-chip__close",
+            style: { width: "18px", height: "18px", fontSize: "11px" },
+            ariaLabel: "清空输入",
+            text: "✕",
+            onclick: () => {
+                input.value = "";
+                if (countEl && opts.maxLength) countEl.textContent = `0/${opts.maxLength}`;
+                opts.onInput?.("");
+            },
+        });
+        wrap.appendChild(clrBtn);
+    }
+
+    if (opts.passwordToggle) {
+        let shown = input.type !== "password";
+        const eyeBtn = lvxH("button", {
+            type: "button",
+            style: { border: "none", background: "transparent", color: "var(--lvx-text-muted)", cursor: "pointer", fontSize: "12px", padding: "0 4px" },
+            ariaLabel: "切换密码可见性",
+            text: shown ? "🙈" : "👁",
+            onclick: () => {
+                shown = !shown;
+                input.type = shown ? "text" : "password";
+                eyeBtn.textContent = shown ? "🙈" : "👁";
+            },
+        });
+        wrap.appendChild(eyeBtn);
+    }
+
+    if (opts.kbd) wrap.appendChild(lvxKbd(opts.kbd));
+
+    input.addEventListener("input", () => {
+        if (countEl && opts.maxLength) countEl.textContent = `${input.value.length}/${opts.maxLength}`;
+        opts.onInput?.(input.value);
+    });
+
+    try {
+        Object.defineProperty(wrap, "value", {
+            get: () => input.value,
+            set: (v: string) => { input.value = v; },
+        });
+    } catch { /* ignore in mock DOM */ }
+    return wrap;
 }
 
 export function lvxTextarea(opts: { value?: string; placeholder?: string; rows?: number; disabled?: boolean; ariaLabel?: string; onInput?: (value: string) => void }): HTMLTextAreaElement {
@@ -2056,10 +2149,14 @@ export interface LvxTableColumn {
     title: string;
     width?: string | number;
     align?: "left" | "center" | "right";
+    /** 是否支持点击列头升/降序重排（AntD / TanStack Table 风格） */
+    sortable?: boolean;
 }
 
-/** 数据表格（响应式包裹 + 双主题交替/悬浮行 + 紧凑变体） */
+/** 数据表格（响应式包裹 + 双主题交替/悬浮行 + 紧凑变体 + 列头点击排序） */
 export function lvxTable(opts: { columns: LvxTableColumn[]; rows: Array<Record<string, string | number | HTMLElement>>; compact?: boolean; ariaLabel?: string }): HTMLDivElement {
+    let sortKey = "";
+    let sortDir: "asc" | "desc" = "asc";
     const wrap = lvxH("div", { class: "lvx-table-wrap" });
     const table = lvxH("table", {
         class: `lvx-table${opts.compact ? " lvx-table--compact" : ""}`,
@@ -2067,30 +2164,56 @@ export function lvxTable(opts: { columns: LvxTableColumn[]; rows: Array<Record<s
     });
     const thead = lvxH("thead", {});
     const headerRow = lvxH("tr", {});
+    const tbody = lvxH("tbody", {});
+
+    const renderBody = () => {
+        tbody.innerHTML = "";
+        const sorted = [...opts.rows];
+        if (sortKey) {
+            sorted.sort((a, b) => {
+                const va = a[sortKey];
+                const vb = b[sortKey];
+                const sa = typeof va === "number" ? va : parseFloat(String(va)) || String(va);
+                const sb = typeof vb === "number" ? vb : parseFloat(String(vb)) || String(vb);
+                const cmp = sa < sb ? -1 : sa > sb ? 1 : 0;
+                return sortDir === "asc" ? cmp : -cmp;
+            });
+        }
+        for (const rowData of sorted) {
+            const tr = lvxH("tr", {});
+            for (const col of opts.columns) {
+                const cellVal = rowData[col.key];
+                const td = lvxH("td", { style: col.align ? { textAlign: col.align, fontVariantNumeric: "tabular-nums" } : undefined });
+                if (cellVal && typeof cellVal === "object" && ("nodeType" in (cellVal as any) || "tagName" in (cellVal as any))) {
+                    td.appendChild(cellVal as HTMLElement);
+                } else {
+                    td.textContent = cellVal !== undefined ? String(cellVal) : "";
+                }
+                tr.appendChild(td);
+            }
+            tbody.appendChild(tr);
+        }
+    };
+
     for (const col of opts.columns) {
         const style: Record<string, string> = {};
         if (col.width) style.width = typeof col.width === "number" ? `${col.width}px` : col.width;
         if (col.align) style.textAlign = col.align;
-        headerRow.appendChild(lvxH("th", { text: col.title, style }));
+        if (col.sortable) style.cursor = "pointer";
+        const th = lvxH("th", { text: col.sortable ? `${col.title} ⇅` : col.title, style });
+        if (col.sortable) {
+            th.addEventListener("click", () => {
+                if (sortKey === col.key) sortDir = sortDir === "asc" ? "desc" : "asc";
+                else { sortKey = col.key; sortDir = "asc"; }
+                th.textContent = `${col.title} ${sortDir === "asc" ? "↑" : "↓"}`;
+                renderBody();
+            });
+        }
+        headerRow.appendChild(th);
     }
     thead.appendChild(headerRow);
     table.appendChild(thead);
-
-    const tbody = lvxH("tbody", {});
-    for (const rowData of opts.rows) {
-        const tr = lvxH("tr", {});
-        for (const col of opts.columns) {
-            const cellVal = rowData[col.key];
-            const td = lvxH("td", { style: col.align ? { textAlign: col.align } : undefined });
-            if (cellVal && typeof cellVal === "object" && ("nodeType" in (cellVal as any) || "tagName" in (cellVal as any))) {
-                td.appendChild(cellVal as HTMLElement);
-            } else {
-                td.textContent = cellVal !== undefined ? String(cellVal) : "";
-            }
-            tr.appendChild(td);
-        }
-        tbody.appendChild(tr);
-    }
+    renderBody();
     table.appendChild(tbody);
     wrap.appendChild(table);
     return wrap;
@@ -6168,6 +6291,393 @@ export function lvxShareQuoteStudio(opts: {
     render();
     return root;
 }
+
+/* ========================================================================= */
+/* 17. 对标国际顶尖组件库（AntD 5 / Semi / Radix / shadcn / Linear）高阶组件（103 ~ 108） */
+/* ========================================================================= */
+
+/** 103. 轻量气泡二次确认框（Ant Design / Semi Design Popconfirm · 免全屏弹窗就地确认危险操作） Popconfirm */
+export function lvxPopconfirm(opts: {
+    title: string;
+    desc?: string;
+    triggerLabel: string;
+    confirmLabel?: string;
+    cancelLabel?: string;
+    tone?: "danger" | "warn" | "brand";
+    defaultOpen?: boolean;
+    onConfirm?: () => void;
+    onCancel?: () => void;
+}): HTMLDivElement {
+    let isOpen = opts.defaultOpen ?? true;
+    let confirmed = false;
+    const root = lvxH("div", { class: "lvx-popconfirm", role: "region", ariaLabel: opts.title });
+
+    const render = () => {
+        root.innerHTML = "";
+        if (isOpen) {
+            const bubble = lvxH("div", {
+                style: {
+                    display: "flex", flexDirection: "column", gap: "8px", padding: "12px 14px",
+                    borderRadius: "12px", background: "var(--lvx-surface-elevated)",
+                    border: `1px solid ${opts.tone === "danger" ? "rgba(229,72,77,0.35)" : "var(--lvx-border-strong)"}`,
+                    boxShadow: "var(--lvx-shadow-2)", maxWidth: "360px",
+                },
+                role: "alertdialog",
+                ariaLabel: opts.title,
+            },
+                lvxH("div", { style: { display: "flex", alignItems: "flex-start", gap: "8px" } },
+                    lvxBadge({ text: "!", tone: opts.tone || "danger" }),
+                    lvxH("div", { style: { display: "flex", flexDirection: "column", gap: "2px" } },
+                        lvxH("strong", { style: { fontSize: "13px" }, text: opts.title }),
+                        opts.desc ? lvxH("span", { style: { fontSize: "12px", color: "var(--lvx-text-muted)" }, text: opts.desc }) : null,
+                    ),
+                ),
+                lvxH("div", { style: { display: "flex", justifyContent: "flex-end", gap: "6px" } },
+                    lvxButton({
+                        label: opts.cancelLabel || "取消",
+                        sm: true,
+                        onClick: () => { isOpen = false; render(); opts.onCancel?.(); },
+                    }),
+                    lvxButton({
+                        label: opts.confirmLabel || "确认执行",
+                        variant: opts.tone === "danger" ? "danger" : "primary",
+                        sm: true,
+                        onClick: () => { confirmed = true; isOpen = false; render(); opts.onConfirm?.(); },
+                    }),
+                ),
+            );
+            root.appendChild(bubble);
+        }
+
+        const triggerRow = lvxH("div", { style: { display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" } },
+            lvxButton({
+                label: opts.triggerLabel,
+                variant: "danger",
+                sm: true,
+                onClick: () => { isOpen = !isOpen; confirmed = false; render(); },
+            }),
+            confirmed ? lvxChip({ text: "✓ 已通过气泡二次确认安全执行", tone: "success", size: "sm" }) : lvxTag({ text: isOpen ? "👆 气泡已展开（无需全屏遮罩打断心流）" : "点击左侧按钮唤醒 Popconfirm", size: "sm" }),
+        );
+        root.appendChild(triggerRow);
+    };
+
+    render();
+    return root;
+}
+
+/** 104. 富文本高亮引述与可折叠提示块（Notion / Mintlify / Linear Callout） Callout */
+export function lvxCallout(opts: {
+    title: string;
+    body: string;
+    tone?: LvxTone;
+    icon?: string;
+    collapsible?: boolean;
+    defaultExpanded?: boolean;
+    actions?: Array<{ label: string; onClick?: () => void }>;
+}): HTMLDivElement {
+    let expanded = opts.defaultExpanded ?? true;
+    const toneColor = opts.tone === "energy" || opts.tone === "warn" ? "var(--lvx-energy)" : opts.tone === "success" ? "var(--lvx-success)" : opts.tone === "danger" ? "var(--lvx-danger)" : "var(--lvx-brand)";
+    const root = lvxH("div", {
+        class: "lvx-callout",
+        style: { borderLeft: `4px solid ${toneColor}` },
+        role: "note",
+        ariaLabel: opts.title,
+    });
+
+    const render = () => {
+        root.innerHTML = "";
+        const head = lvxH("div", {
+            style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", cursor: opts.collapsible ? "pointer" : "default" },
+            onclick: opts.collapsible ? () => { expanded = !expanded; render(); } : undefined,
+        },
+            lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "8px" } },
+                lvxChip({ text: opts.icon || "💡 知识引述 Callout", tone: opts.tone || "brand", size: "sm" }),
+                lvxH("strong", { style: { fontSize: "13.5px" }, text: opts.title }),
+            ),
+            opts.collapsible ? lvxTag({ text: expanded ? "▾ 收起详情" : "▸ 展开详情", size: "sm" }) : null,
+        );
+        root.appendChild(head);
+
+        if (expanded) {
+            root.appendChild(lvxH("div", { style: { fontSize: "12.5px", color: "var(--lvx-text-muted)", lineHeight: "1.6" }, text: opts.body }));
+            if (opts.actions?.length) {
+                const actRow = lvxH("div", { style: { display: "flex", gap: "6px", flexWrap: "wrap" } });
+                for (const a of opts.actions) {
+                    actRow.appendChild(lvxButton({ label: a.label, sm: true, onClick: a.onClick }));
+                }
+                root.appendChild(actRow);
+            }
+        }
+    };
+
+    render();
+    return root;
+}
+
+/** 105. 图标与文本多选/单选工具栏组（Radix UI / shadcn ToggleGroup · 富文本制卡/画板/格式工具条） ToggleGroup */
+export function lvxToggleGroup(opts: {
+    multiple?: boolean;
+    items: Array<{ id: string; label: string; kbd?: string; active?: boolean }>;
+    onChange?: (activeIds: string[]) => void;
+}): HTMLDivElement {
+    const activeSet = new Set<string>(opts.items.filter(i => i.active).map(i => i.id));
+    if (!activeSet.size && opts.items[0]) activeSet.add(opts.items[0].id);
+    const root = lvxH("div", { class: "lvx-togglegroup", role: "toolbar", ariaLabel: "工具栏切换组" });
+
+    const render = () => {
+        root.innerHTML = "";
+        const bar = lvxH("div", {
+            style: {
+                display: "inline-flex", flexWrap: "wrap", gap: "4px", padding: "4px",
+                borderRadius: "12px", background: "var(--lvx-surface-sunken)", border: "1px solid var(--lvx-border)",
+            },
+        });
+        for (const it of opts.items) {
+            const isAct = activeSet.has(it.id);
+            const btn = lvxH("button", {
+                type: "button",
+                class: "lvx-compass__qpill",
+                "aria-pressed": isAct ? "true" : "false",
+                style: {
+                    background: isAct ? "var(--lvx-surface)" : "transparent",
+                    color: isAct ? "var(--lvx-brand)" : "var(--lvx-text)",
+                    borderColor: isAct ? "var(--lvx-brand)" : "transparent",
+                    boxShadow: isAct ? "var(--lvx-shadow-1)" : "none",
+                },
+                onclick: () => {
+                    if (opts.multiple !== false) {
+                        if (activeSet.has(it.id)) activeSet.delete(it.id);
+                        else activeSet.add(it.id);
+                    } else {
+                        activeSet.clear();
+                        activeSet.add(it.id);
+                    }
+                    render();
+                    opts.onChange?.([...activeSet]);
+                },
+            },
+                lvxH("span", { text: it.label }),
+                it.kbd ? lvxKbd(it.kbd) : null,
+            );
+            bar.appendChild(btn);
+        }
+        root.appendChild(bar);
+    };
+
+    render();
+    return root;
+}
+
+/** 106. 双栏穿梭框选择器（Ant Design / Semi Design Transfer · 用于组卷选题/跨牌组抽卡/导出字段勾选） Transfer */
+export function lvxTransfer(opts: {
+    sourceTitle?: string;
+    targetTitle?: string;
+    items: Array<{ id: string; label: string; tag?: string; selected?: boolean }>;
+    onChange?: (targetIds: string[]) => void;
+}): HTMLDivElement {
+    const targetSet = new Set<string>(opts.items.filter(i => i.selected).map(i => i.id));
+    let searchKw = "";
+    const root = lvxH("div", { class: "lvx-transfer", role: "region", ariaLabel: "双栏穿梭框选择器" });
+
+    const render = () => {
+        root.innerHTML = "";
+        const srcItems = opts.items.filter(i => !targetSet.has(i.id) && (!searchKw || i.label.includes(searchKw)));
+        const tgtItems = opts.items.filter(i => targetSet.has(i.id));
+
+        const top = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" } },
+            lvxInput({
+                value: searchKw,
+                size: "sm",
+                placeholder: "🔍 搜索候选池条目...",
+                ariaLabel: "搜索候选池",
+                onInput: v => { searchKw = v.trim(); render(); },
+            }),
+            lvxH("div", { style: { display: "inline-flex", gap: "6px" } },
+                lvxButton({
+                    label: "全部移入右侧 →",
+                    sm: true,
+                    onClick: () => { opts.items.forEach(i => targetSet.add(i.id)); render(); opts.onChange?.([...targetSet]); },
+                }),
+                lvxButton({
+                    label: "← 清空已选",
+                    sm: true,
+                    onClick: () => { targetSet.clear(); render(); opts.onChange?.([]); },
+                }),
+            ),
+        );
+        root.appendChild(top);
+
+        const cols = lvxH("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))", gap: "10px" } });
+
+        const makeCol = (title: string, list: typeof opts.items, toRight: boolean) => {
+            const box = lvxH("div", {
+                style: {
+                    display: "flex", flexDirection: "column", gap: "6px", padding: "10px",
+                    borderRadius: "12px", background: "var(--lvx-surface-sunken)", border: "1px solid var(--lvx-border)",
+                },
+            });
+            box.appendChild(lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" } },
+                lvxH("strong", { style: { fontSize: "12.5px" }, text: title }),
+                lvxChip({ text: `${list.length} 项`, tone: toRight ? "neutral" : "brand", size: "sm" }),
+            ));
+            for (const it of list) {
+                box.appendChild(lvxH("button", {
+                    type: "button",
+                    class: "lvx-compass__qpill",
+                    onclick: () => {
+                        if (toRight) targetSet.add(it.id);
+                        else targetSet.delete(it.id);
+                        render();
+                        opts.onChange?.([...targetSet]);
+                    },
+                },
+                    lvxH("span", { text: it.label }),
+                    lvxTag({ text: toRight ? "移入 →" : "← 移除", tone: toRight ? "brand" : "energy", size: "sm" }),
+                ));
+            }
+            return box;
+        };
+
+        cols.appendChild(makeCol(opts.sourceTitle || "📥 候选来源池", srcItems, true));
+        cols.appendChild(makeCol(opts.targetTitle || "🎯 已选目标集", tgtItems, false));
+        root.appendChild(cols);
+    };
+
+    render();
+    return root;
+}
+
+/** 107. 防截屏斜向矩阵水印保护容器（Ant Design 5 Watermark · 用于管家敏感台账与考试真题版权保护） WatermarkCard */
+export function lvxWatermarkCard(opts: {
+    watermarkText: string;
+    title: string;
+    content: string;
+    dense?: boolean;
+}): HTMLDivElement {
+    let isDense = opts.dense ?? false;
+    const root = lvxH("div", { class: "lvx-watermark", role: "region", ariaLabel: opts.title });
+
+    const render = () => {
+        root.innerHTML = "";
+        const head = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" } },
+            lvxH("strong", { style: { fontSize: "13.5px" }, text: `🛡️ ${opts.title}` }),
+            lvxSwitch({
+                checked: isDense,
+                sm: true,
+                label: "高密防截屏矩阵水印",
+                ariaLabel: "高密水印开关",
+                onChange: v => { isDense = v; render(); },
+            }),
+        );
+        root.appendChild(head);
+
+        const stage = lvxH("div", {
+            style: {
+                position: "relative", overflow: "hidden", padding: "18px", borderRadius: "12px",
+                background: "var(--lvx-surface-sunken)", border: "1px solid var(--lvx-border)",
+            },
+        });
+        stage.appendChild(lvxH("div", { style: { position: "relative", zIndex: "1", fontSize: "13px", lineHeight: "1.6" }, text: opts.content }));
+
+        const wmLayer = lvxH("div", {
+            "aria-hidden": "true",
+            style: {
+                position: "absolute", inset: "-20px", pointerEvents: "none",
+                display: "grid", gridTemplateColumns: `repeat(${isDense ? 4 : 3}, 1fr)`, gap: "18px",
+                alignItems: "center", justifyItems: "center", transform: "rotate(-16deg)", opacity: isDense ? "0.18" : "0.11",
+                fontSize: "11px", fontWeight: "700", color: "var(--lvx-brand)", userSelect: "none",
+            },
+        });
+        const count = isDense ? 12 : 6;
+        for (let i = 0; i < count; i++) {
+            wmLayer.appendChild(lvxH("span", { text: opts.watermarkText }));
+        }
+        stage.appendChild(wmLayer);
+        root.appendChild(stage);
+    };
+
+    render();
+    return root;
+}
+
+/** 108. 可拖拽双栏分割工作台（shadcn/ui & VS Code ResizablePanelGroup · 支持实时比例调节与双击 50:50 复位） ResizableSplit */
+export function lvxResizableSplit(opts: {
+    leftTitle: string;
+    leftBody: string;
+    rightTitle: string;
+    rightBody: string;
+    initialRatio?: number;
+    onRatioChange?: (leftPct: number) => void;
+}): HTMLDivElement {
+    let ratio = opts.initialRatio ?? 50;
+    const root = lvxH("div", { class: "lvx-rsplit", role: "region", ariaLabel: "可调比例分栏工作台" });
+
+    const render = () => {
+        root.innerHTML = "";
+        const head = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" } },
+            lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "8px" } },
+                lvxH("strong", { style: { fontSize: "13.5px" }, text: "📐 可调比例分栏面板 (ResizableSplit)" }),
+                lvxChip({ text: `当前比例 ${ratio}% : ${100 - ratio}%`, tone: "brand", size: "sm" }),
+            ),
+            lvxSegmented({
+                size: "sm",
+                options: [
+                    { value: "30", label: "30 : 70 (窄纲宽卡)" },
+                    { value: "50", label: "50 : 50 (对等双栏)" },
+                    { value: "70", label: "70 : 30 (宽读窄批)" },
+                ],
+                value: String(ratio),
+                onChange: v => { ratio = Number(v); render(); opts.onRatioChange?.(ratio); },
+            }),
+        );
+        root.appendChild(head);
+
+        const splitBox = lvxH("div", {
+            style: {
+                display: "grid",
+                gridTemplateColumns: `minmax(90px, ${ratio}fr) 12px minmax(90px, ${100 - ratio}fr)`,
+                alignItems: "stretch",
+                borderRadius: "12px",
+                border: "1px solid var(--lvx-border-strong)",
+                overflow: "hidden",
+                background: "var(--lvx-surface-sunken)",
+            },
+        });
+
+        const leftPane = lvxH("div", { style: { padding: "12px", background: "var(--lvx-surface)" } },
+            lvxH("strong", { style: { display: "block", fontSize: "12.5px", color: "var(--lvx-brand)", marginBottom: "4px" }, text: opts.leftTitle }),
+            lvxH("span", { style: { fontSize: "12px", color: "var(--lvx-text-muted)" }, text: opts.leftBody }),
+        );
+        const handle = lvxH("button", {
+            type: "button",
+            title: "点击循环切换分栏比例 / 双击复位 50:50",
+            style: {
+                border: "none", borderLeft: "1px solid var(--lvx-border)", borderRight: "1px solid var(--lvx-border)",
+                background: "var(--lvx-surface-sunken)", color: "var(--lvx-text-muted)", cursor: "col-resize",
+                display: "flex", alignItems: "center", justifyContent: "center", fontSize: "10px", padding: "0",
+            },
+            text: "⋮",
+            onclick: () => {
+                ratio = ratio === 50 ? 35 : ratio === 35 ? 65 : 50;
+                render();
+                opts.onRatioChange?.(ratio);
+            },
+        });
+        const rightPane = lvxH("div", { style: { padding: "12px", background: "var(--lvx-surface)" } },
+            lvxH("strong", { style: { display: "block", fontSize: "12.5px", color: "var(--lvx-energy-strong)", marginBottom: "4px" }, text: opts.rightTitle }),
+            lvxH("span", { style: { fontSize: "12px", color: "var(--lvx-text-muted)" }, text: opts.rightBody }),
+        );
+
+        splitBox.appendChild(leftPane);
+        splitBox.appendChild(handle);
+        splitBox.appendChild(rightPane);
+        root.appendChild(splitBox);
+    };
+
+    render();
+    return root;
+}
+
 
 
 

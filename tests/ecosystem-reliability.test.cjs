@@ -32,11 +32,11 @@ if (ts && typeof ts.transpileModule === 'function') {
 const candidates = basename => [
     path.join(__dirname, basename),
     path.join(__dirname, 'ui/', basename),
-    path.join(repo, 'src/libs/', basename),
     path.join(repo, 'src/libs/ui/', basename),
-    path.join(repo, 'src/', basename),
-    path.join(repo, 'src/render/', basename),
+    path.join(repo, 'src/libs/', basename),
     path.join(repo, 'src/render/ui/', basename),
+    path.join(repo, 'src/render/', basename),
+    path.join(repo, 'src/', basename),
     path.join(repo, 'src/api/', basename)
 ];
 const find = basename => {
@@ -60,6 +60,7 @@ function load(name, window = {}, extra = {}) {
         exports: {}, window, console: { warn() {}, error() {}, log() {} },
         fetch: typeof globalThis.fetch === 'function' ? globalThis.fetch.bind(globalThis) : undefined,
         localStorage: defaultStorage,
+        require,
         setTimeout(fn, ms) { const timer = setTimeout(() => { timers.delete(timer); fn(); }, ms); timers.add(timer); return timer; },
         clearTimeout(timer) { timers.delete(timer); clearTimeout(timer); },
         CustomEvent: class { constructor(type, opts) { this.type = type; this.detail = opts?.detail; } },
@@ -2775,7 +2776,7 @@ test('DL2-05: lvx deep-polish capabilities (button loading/icon, chip closable, 
         });
         assert.equal(sq.className, 'lvx-sharecard');
 
-        // 11. SiYuan Litheness 72-icon kit & --lv-icon-sz sizing contract
+        // 11. SiYuan Litheness 72-icon kit & --lv-icon-sz sizing contract + 103..108 components
         const ic = load('ui/icons.ts', {}, {});
         try {
             const { LV_ICON_PATHS, LV_SIYUAN_SYMBOL_MAP, lvIcon } = ic.api;
@@ -2785,6 +2786,17 @@ test('DL2-05: lvx deep-polish capabilities (button loading/icon, chip closable, 
             const svg24 = lvIcon('calendar', { size: 'lg' });
             assert.ok(svg24.includes('--lv-icon-sz:24px;width:24px;height:24px;'));
         } finally { ic.close(); }
+
+        const adornedInput = api.lvxInput({ prefix: '🔍', value: 'abc', clearable: true, kbd: '⌘K', maxLength: 10 });
+        assert.equal(adornedInput.className, 'lvx-input-affix');
+        assert.equal(adornedInput.value, 'abc');
+
+        assert.equal(api.lvxPopconfirm({ title: '确认？', triggerLabel: '删除' }).className, 'lvx-popconfirm');
+        assert.equal(api.lvxCallout({ title: '提示', body: '内容' }).className, 'lvx-callout');
+        assert.equal(api.lvxToggleGroup({ items: [{ id: 'a', label: 'A' }] }).className, 'lvx-togglegroup');
+        assert.equal(api.lvxTransfer({ items: [{ id: '1', label: '项1', selected: true }] }).className, 'lvx-transfer');
+        assert.equal(api.lvxWatermarkCard({ watermarkText: 'WM', title: 'T', content: 'C' }).className, 'lvx-watermark');
+        assert.equal(api.lvxResizableSplit({ leftTitle: 'L', leftBody: 'A', rightTitle: 'R', rightBody: 'B' }).className, 'lvx-rsplit');
     } finally { c.close(); }
 });
 

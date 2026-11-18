@@ -10662,3 +10662,683 @@ export function lvxFindBar(opts: {
     render();
     return api;
 }
+
+
+/** 164. 命名筛选视图条 SavedViewBar（来源：人脉 PeopleView / 闪卡 manager / 管家 named-views / 打卡 review——四仓重复实现收敛） */
+export function lvxSavedViewBar(opts: {
+    views: Array<{ id: string; name: string }>;
+    active?: string;
+    saveLabel?: string;
+    canSave?: boolean;
+    onActivate?: (id: string) => void;
+    onSave?: (name: string) => void;
+    onDelete?: (id: string) => void;
+}): HTMLDivElement {
+    let saving = false;
+    let draft = "";
+    const root = lvxH("div", {
+        class: "lvx-savedviews",
+        role: "toolbar",
+        ariaLabel: "命名筛选视图",
+        style: { display: "flex", alignItems: "center", flexWrap: "wrap", gap: "5px", width: "100%" },
+    });
+
+    const render = () => {
+        root.innerHTML = "";
+        for (const v of opts.views) {
+            const isAct = opts.active === v.id;
+            root.appendChild(lvxH("span", {
+                style: {
+                    display: "inline-flex", alignItems: "center", gap: "4px", padding: "3px 6px 3px 10px",
+                    borderRadius: "var(--lvx-r-pill)", fontSize: "12px", flexShrink: "0", maxWidth: "180px",
+                    background: isAct ? "var(--lvx-brand)" : "var(--lvx-surface-sunken)",
+                    color: isAct ? "var(--lvx-on-brand)" : "var(--lvx-text)",
+                    border: `1px solid ${isAct ? "var(--lvx-brand)" : "var(--lvx-border)"}`,
+                },
+            },
+                lvxH("button", {
+                    type: "button", text: v.name,
+                    ariaPressed: isAct ? "true" : "false",
+                    style: { border: "0", background: "transparent", cursor: "pointer", font: "inherit", padding: "0", color: "inherit", fontWeight: isAct ? "700" : "500", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
+                    onclick: () => opts.onActivate?.(v.id),
+                }),
+                lvxH("button", {
+                    type: "button", class: "lvx-chip__close", text: "✕",
+                    ariaLabel: `删除视图 ${v.name}`,
+                    onclick: () => opts.onDelete?.(v.id),
+                }),
+            ));
+        }
+        if (saving) {
+            const input = lvxH("input", {
+                type: "text", class: "lvx-input", value: draft,
+                placeholder: "视图名称...",
+                ariaLabel: "新视图名称",
+                style: { width: "140px", minHeight: "30px", flexShrink: "0" },
+                oninput: (e: Event) => { draft = (e.target as HTMLInputElement).value; },
+                onkeydown: (ev: KeyboardEvent) => {
+                    if (ev.isComposing || ev.keyCode === 229) return;
+                    if (ev.key === "Enter") { ev.preventDefault(); if (draft.trim()) { opts.onSave?.(draft.trim()); saving = false; draft = ""; render(); } }
+                    else if (ev.key === "Escape") { saving = false; render(); }
+                },
+            }) as HTMLInputElement;
+            root.appendChild(input);
+            root.appendChild(lvxH("button", { type: "button", class: "lvx-pill-btn", text: "✓", ariaLabel: "确认保存视图", onclick: () => { if (draft.trim()) { opts.onSave?.(draft.trim()); saving = false; draft = ""; render(); } } }));
+            input.focus?.();
+        } else {
+            root.appendChild(lvxH("button", {
+                type: "button", class: "lvx-pill-btn", text: `＋ ${opts.saveLabel || "保存当前筛选"}`,
+                disabled: opts.canSave === false,
+                onclick: () => { saving = true; render(); },
+            }));
+        }
+    };
+    render();
+    return root as HTMLDivElement;
+}
+
+/** 165. AI 苏格拉底对话流 ChatThread（来源：考试 SocraticGuidanceModal × Vercel AI Elements Message/Reasoning 对标） */
+export function lvxChatThread(opts: {
+    title?: string;
+    messages: Array<{ role: "user" | "assistant"; text: string; reasoning?: string; ts?: string }>;
+    thinking?: boolean;
+    avatarGlyph?: string;
+    maxHeight?: number;
+}): HTMLDivElement {
+    const root = lvxH("div", {
+        class: "lvx-chatthread",
+        role: "log",
+        ariaLabel: opts.title || "AI 对话",
+        style: {
+            display: "flex", flexDirection: "column", gap: "10px", width: "100%",
+            maxHeight: `${opts.maxHeight || 320}px`, overflowY: "auto", padding: "4px 2px",
+        },
+    });
+
+    for (const m of opts.messages) {
+        const isUser = m.role === "user";
+        const row = lvxH("div", {
+            style: {
+                display: "flex", gap: "8px", width: "100%",
+                justifyContent: isUser ? "flex-end" : "flex-start",
+            },
+        },
+            !isUser ? lvxH("span", {
+                text: opts.avatarGlyph || "🦉", "aria-hidden": "true",
+                style: {
+                    width: "30px", height: "30px", borderRadius: "50%", flexShrink: "0",
+                    display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: "15px",
+                    background: "var(--lvx-brand-tint)", border: "1px solid var(--lvx-border)", boxShadow: "var(--lvx-inner-sheen)",
+                },
+            }) : null,
+            lvxH("div", {
+                style: {
+                    display: "flex", flexDirection: "column", gap: "4px", maxWidth: "82%",
+                    alignItems: isUser ? "flex-end" : "flex-start", minWidth: "0",
+                },
+            },
+                lvxH("div", {
+                    style: {
+                        padding: "8px 12px", borderRadius: isUser ? "var(--lvx-r-md) var(--lvx-r-md) var(--lvx-r-sm) var(--lvx-r-md)" : "var(--lvx-r-md) var(--lvx-r-md) var(--lvx-r-md) var(--lvx-r-sm)",
+                        background: isUser ? "var(--lvx-brand)" : "var(--lvx-surface-elevated)",
+                        color: isUser ? "var(--lvx-on-brand)" : "var(--lvx-text)",
+                        border: isUser ? "none" : "1px solid var(--lvx-border)",
+                        boxShadow: "var(--lvx-shadow-1)", fontSize: "13px", lineHeight: "1.55",
+                        wordBreak: "break-word", minWidth: "0",
+                    },
+                    text: m.text,
+                }),
+                m.reasoning ? (() => {
+                    const bodyHolder = lvxH("div", { style: { display: "flex", flexDirection: "column", gap: "4px" } });
+                    const chevron = lvxH("span", { text: "🧠 推理过程 ⌄", "aria-hidden": "true", style: { fontSize: "11px", color: "var(--lvx-text-muted)", cursor: "pointer", userSelect: "none" } });
+                    const det = lvxH("details", { style: { maxWidth: "100%" } },
+                        lvxH("summary", { style: { listStyle: "none", cursor: "pointer" } }, chevron),
+                        lvxH("div", {
+                            style: {
+                                fontSize: "11px", color: "var(--lvx-text-muted)", lineHeight: "1.5",
+                                padding: "6px 10px", borderRadius: "var(--lvx-r-sm)",
+                                background: "var(--lvx-surface-sunken)", border: "1px dashed var(--lvx-border)",
+                                whiteSpace: "pre-wrap",
+                            },
+                            text: m.reasoning,
+                        }),
+                    );
+                    det.addEventListener("toggle", () => { chevron.textContent = det.open ? "🧠 推理过程 ⌃" : "🧠 推理过程 ⌄"; });
+                    det.appendChild(bodyHolder);
+                    return det;
+                })() : null,
+                m.ts ? lvxH("span", { text: m.ts, style: { fontSize: "10px", color: "var(--lvx-text-faint)", fontVariantNumeric: "tabular-nums" } }) : null,
+            ),
+        );
+        root.appendChild(row);
+    }
+
+    if (opts.thinking) {
+        const dots = lvxH("div", {
+            style: { display: "flex", gap: "8px", alignItems: "center" },
+        },
+            lvxH("span", { text: opts.avatarGlyph || "🦉", "aria-hidden": "true", style: { width: "30px", height: "30px", borderRadius: "50%", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: "15px", background: "var(--lvx-brand-tint)", border: "1px solid var(--lvx-border)", flexShrink: "0" } }),
+            lvxH("div", {
+                style: {
+                    padding: "10px 14px", borderRadius: "var(--lvx-r-md) var(--lvx-r-md) var(--lvx-r-md) var(--lvx-r-sm)",
+                    background: "var(--lvx-surface-elevated)", border: "1px solid var(--lvx-border)",
+                    display: "inline-flex", gap: "4px", alignItems: "center",
+                },
+                role: "status", ariaLabel: "思考中",
+            },
+                ...[0, 1, 2].map((_i, idx) => lvxH("span", { dataset: { dotIdx: String(idx) },
+                    style: {
+                        width: "6px", height: "6px", borderRadius: "50%", background: "var(--lvx-brand-soft)",
+                    },
+                })),
+            ),
+        );
+        const thinkingDots = dots.querySelectorAll("span[style*='border-radius: 50%'], span[style*='border-radius:50%']");
+        const rm = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (!rm && typeof dots.animate === "function") {
+            thinkingDots.forEach((d) => {
+                (d as HTMLElement).animate(
+                    [{ opacity: 0.3 }, { opacity: 1 }, { opacity: 0.3 }],
+                    { duration: 1100, iterations: Infinity, delay: Number((d as HTMLElement).dataset.dotIdx || 0) * 180 },
+                );
+            });
+        } else {
+            thinkingDots.forEach(d => { (d as HTMLElement).style.opacity = "0.6"; });
+        }
+        root.appendChild(dots);
+    }
+
+    root.scrollTop = root.scrollHeight;
+    return root as HTMLDivElement;
+}
+
+/** 166. 阅读进度条 ReadingProgress（来源：拾遗 ReaderTab 顶部细进度条+剩余分钟 × Magic UI Scroll Progress 对标） */
+export function lvxReadingProgress(opts: {
+    container?: HTMLElement;
+    totalMinutes?: number;
+    height?: number;
+}): HTMLDivElement & { refresh: () => void } {
+    const height = opts.height || 3;
+    const bar = lvxH("div", {
+        class: "lvx-readingprogress__bar",
+        role: "progressbar",
+        ariaLabel: "阅读进度",
+        ariaValueMin: "0",
+        ariaValueMax: "100",
+        ariaValueNow: "0",
+        style: {
+            position: "fixed", top: "0", left: "0", right: "0", zIndex: "80",
+            height: `${height}px`, width: "0%",
+            background: "linear-gradient(90deg, var(--lvx-brand-soft), var(--lvx-brand))",
+            transition: "width 120ms linear", pointerEvents: "none",
+        },
+    }) as HTMLDivElement & { refresh: () => void };
+
+    const label = opts.totalMinutes !== undefined ? lvxH("div", {
+        style: {
+            position: "fixed", top: `${height + 6}px`, right: "10px", zIndex: "80",
+            padding: "2px 8px", borderRadius: "var(--lvx-r-pill)", pointerEvents: "none",
+            background: "var(--lvx-surface-elevated)", border: "1px solid var(--lvx-border)",
+            fontSize: "11px", color: "var(--lvx-text-muted)", fontVariantNumeric: "tabular-nums",
+            boxShadow: "var(--lvx-shadow-1)",
+        },
+    }) : null;
+
+    const rm = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (rm) bar.style.transition = "none";
+    const refresh = () => {
+        const el = opts.container || (typeof document !== "undefined" ? document.documentElement : null);
+        if (!el) return;
+        const scrollable = opts.container || (typeof document !== "undefined" ? document.scrollingElement : null);
+        if (!scrollable) return;
+        const total = scrollable.scrollHeight - scrollable.clientHeight;
+        const pct = total > 0 ? Math.min(100, Math.max(0, (scrollable.scrollTop / total) * 100)) : 0;
+        bar.style.width = `${pct}%`;
+        bar.setAttribute("ariaValueNow", String(Math.round(pct)));
+        if (label && opts.totalMinutes) {
+            const remainMin = Math.max(0, Math.round(opts.totalMinutes * (1 - pct / 100)));
+            label.textContent = remainMin > 0 ? `📄 剩余约 ${remainMin} 分钟` : "✓ 已读完";
+        }
+    };
+    bar.refresh = refresh;
+
+    const target: HTMLElement | Window = (opts.container || (typeof window !== "undefined" ? window : null)) as any;
+    if (target && typeof (target as any).addEventListener === "function") {
+        (target as any).addEventListener("scroll", refresh, { passive: true });
+    }
+    refresh();
+    const host = lvxH("div", { class: "lvx-readingprogress", style: { display: "contents" } }, bar, label || "");
+    (host as any).refresh = refresh;
+    return host as HTMLDivElement & { refresh: () => void };
+}
+
+/** 167. 头像裁剪编辑器 AvatarCropper（来源：打卡 avatar-editor / 管家 avatar-settings 双仓 canvas 实现收敛） */
+export function lvxAvatarCropper(opts: {
+    src: string;
+    size?: number;
+    outputSize?: number;
+    onConfirm?: (dataUrl: string) => void;
+    onCancel?: () => void;
+}): HTMLDivElement {
+    const view = opts.size || 160;
+    const out = opts.outputSize || 64;
+    const root = lvxH("div", {
+        class: "lvx-avatarcropper",
+        style: { display: "flex", flexDirection: "column", gap: "10px", width: "100%", alignItems: "center", userSelect: "none" },
+    });
+    let zoom = 1;
+    let offX = 0, offY = 0;
+    let img: HTMLImageElement | null = null;
+    let dragging = false;
+    let lastX = 0, lastY = 0;
+
+    const viewCanvas = document.createElement("canvas");
+    viewCanvas.width = view; viewCanvas.height = view;
+    viewCanvas.style.cssText = `width:${view}px;height:${view}px;border-radius:50%;border:1.5px solid var(--lvx-border-strong);cursor:grab;touch-action:none;box-shadow:var(--lvx-shadow-2);`;
+    viewCanvas.tabIndex = 0;
+    viewCanvas.setAttribute("role", "img");
+    viewCanvas.setAttribute("aria-label", "头像裁剪预览，拖动调整位置");
+
+    const previewCanvas = document.createElement("canvas");
+    previewCanvas.width = out; previewCanvas.height = out;
+    previewCanvas.style.cssText = `width:${out}px;height:${out}px;border-radius:50%;border:1px solid var(--lvx-border);`;
+
+    const ctx = viewCanvas.getContext("2d");
+    const pctx = previewCanvas.getContext("2d");
+
+    const draw = () => {
+        if (!ctx || !img) return;
+        ctx.clearRect(0, 0, view, view);
+        ctx.fillStyle = "var(--lvx-surface-sunken, #e8eaf6)";
+        ctx.fillRect(0, 0, view, view);
+        const scale = Math.max(view / img.width, view / img.height) * zoom;
+        const w = img.width * scale, h = img.height * scale;
+        ctx.drawImage(img, (view - w) / 2 + offX, (view - h) / 2 + offY, w, h);
+        if (pctx) {
+            pctx.clearRect(0, 0, out, out);
+            pctx.drawImage(viewCanvas, 0, 0, view, view, 0, 0, out, out);
+        }
+    };
+
+    const load = () => {
+        img = new Image();
+        img.onload = () => { zoom = 1; offX = 0; offY = 0; draw(); };
+        img.src = opts.src;
+    };
+    load();
+
+    viewCanvas.addEventListener("pointerdown", (ev) => {
+        dragging = true; lastX = ev.clientX; lastY = ev.clientY;
+        viewCanvas.style.cursor = "grabbing";
+        viewCanvas.setPointerCapture?.(ev.pointerId);
+    });
+    viewCanvas.addEventListener("pointermove", (ev) => {
+        if (!dragging) return;
+        offX += ev.clientX - lastX;
+        offY += ev.clientY - lastY;
+        lastX = ev.clientX; lastY = ev.clientY;
+        draw();
+    });
+    viewCanvas.addEventListener("pointerup", () => { dragging = false; viewCanvas.style.cursor = "grab"; });
+
+    const zoomSlider = lvxSlider({
+        value: 100, min: 100, max: 300,
+        ariaLabel: "缩放",
+        onInput: (v: number) => { zoom = v / 100; draw(); },
+    });
+    zoomSlider.style.width = "100%";
+
+    root.appendChild(viewCanvas);
+    root.appendChild(zoomSlider);
+    root.appendChild(lvxH("div", { style: { display: "flex", alignItems: "center", gap: "12px" } },
+        lvxH("div", { style: { display: "flex", flexDirection: "column", alignItems: "center", gap: "3px" } },
+            previewCanvas,
+            lvxH("span", { text: `${out}px 头像`, style: { fontSize: "10px", color: "var(--lvx-text-muted)" } }),
+        ),
+        lvxH("div", { style: { display: "flex", flexDirection: "column", gap: "6px" } },
+            lvxButton({ label: "↺ 重置", sm: true, onClick: () => { zoom = 1; offX = 0; offY = 0; draw(); } }),
+            lvxButton({
+                label: "✓ 确认裁剪", sm: true, variant: "primary",
+                onClick: () => opts.onConfirm?.(previewCanvas.toDataURL("image/png")),
+            }),
+            lvxButton({ label: "取消", sm: true, onClick: () => opts.onCancel?.() }),
+        ),
+    ));
+    root.appendChild(lvxH("span", { text: "拖动调整位置 · 滑杆缩放", style: { fontSize: "11px", color: "var(--lvx-text-muted)" } }));
+    return root as HTMLDivElement;
+}
+
+/** 168. 移动端底部导航栏 BottomTabBar（来源：闪卡 hub / 雷切 mobile-switcher / 考试 Rail——三仓收敛） */
+export function lvxBottomTabBar(opts: {
+    tabs: Array<{ key: string; label: string; icon: string; badge?: number }>;
+    active?: string;
+    onSelect?: (key: string) => void;
+}): HTMLElement {
+    const root = lvxH("nav", {
+        class: "lvx-bottomtabs",
+        ariaLabel: "底部导航",
+        style: {
+            position: "fixed", left: "0", right: "0", bottom: "0", zIndex: "70",
+            display: "flex", paddingBottom: "env(safe-area-inset-bottom, 0px)",
+            background: "var(--lvx-surface-elevated)", borderTop: "1px solid var(--lvx-border)",
+            boxShadow: "0 -4px 16px rgba(0,0,0,0.06)",
+        },
+    });
+    for (const t of opts.tabs) {
+        const isAct = opts.active === t.key;
+        root.appendChild(lvxH("button", {
+            type: "button",
+            ariaCurrent: isAct ? "page" : undefined,
+            ariaLabel: `${t.label}${t.badge ? `（${t.badge} 条待处理）` : ""}`,
+            style: {
+                flex: "1", display: "flex", flexDirection: "column", alignItems: "center", gap: "2px",
+                padding: "7px 0 6px", border: "0", background: "transparent", cursor: "pointer",
+                font: "inherit", minHeight: "48px", position: "relative", minWidth: "0",
+                color: isAct ? "var(--lvx-brand)" : "var(--lvx-text-muted)",
+            },
+            onclick: () => opts.onSelect?.(t.key),
+        },
+            lvxH("span", { text: t.icon, style: { fontSize: "19px", lineHeight: "1" }, "aria-hidden": "true" }),
+            lvxH("span", { text: t.label, style: { fontSize: "10px", fontWeight: isAct ? "700" : "500" } }),
+            t.badge ? lvxH("span", {
+                text: String(t.badge > 99 ? "99+" : t.badge),
+                style: {
+                    position: "absolute", top: "3px", right: "50%", transform: "translateX(14px)",
+                    minWidth: "16px", height: "16px", borderRadius: "var(--lvx-r-pill)", padding: "0 4px",
+                    background: "var(--lvx-danger)", color: "#fff", fontSize: "9px", fontWeight: "700",
+                    display: "inline-flex", alignItems: "center", justifyContent: "center",
+                    fontVariantNumeric: "tabular-nums", flexShrink: "0",
+                },
+                "aria-hidden": "true",
+            }) : null,
+            isAct ? lvxH("span", { style: { position: "absolute", top: "0", left: "50%", transform: "translateX(-50%)", width: "24px", height: "2.5px", borderRadius: "var(--lvx-r-pill)", background: "var(--lvx-brand)" }, "aria-hidden": "true" }) : null,
+        ));
+    }
+    return root;
+}
+
+/** 169. 二维码深链标签卡 QrCodeCard（来源：管家 core/qr 零依赖 QR + ledger-export 批量打印标签） */
+export function lvxQrCodeCard(opts: {
+    dataUrl: string;
+    label: string;
+    sublabel?: string;
+    tip?: string;
+    size?: number;
+}): HTMLDivElement {
+    const size = opts.size || 148;
+    const root = lvxH("div", {
+        class: "lvx-qrcard",
+        style: {
+            display: "inline-flex", flexDirection: "column", alignItems: "center", gap: "8px",
+            padding: "14px 18px", borderRadius: "var(--lvx-r-lg)",
+            background: "var(--lvx-surface)", border: "1px solid var(--lvx-border)",
+            boxShadow: "var(--lvx-inner-sheen), var(--lvx-shadow-1)", maxWidth: "100%",
+        },
+    },
+        lvxH("img", {
+            src: opts.dataUrl,
+            alt: `二维码：${opts.label}`,
+            style: { width: `${size}px`, height: `${size}px`, borderRadius: "var(--lvx-r-sm)", background: "#fff", padding: "4px", display: "block" },
+        }),
+        lvxH("strong", { text: opts.label, style: { fontSize: "13px", textAlign: "center", wordBreak: "break-word", maxWidth: `${size + 60}px` } }),
+        opts.sublabel ? lvxH("span", { text: opts.sublabel, style: { fontSize: "11px", color: "var(--lvx-text-muted)", textAlign: "center" } }) : null,
+        lvxH("span", { text: opts.tip || "📱 思源扫码直达 · 无需网络", style: { fontSize: "10px", color: "var(--lvx-text-faint)" } }),
+    );
+    return root as HTMLDivElement;
+}
+
+/** 170. 周览日程条 WeekGlanceStrip（来源：人脉 dashboard weekGlanceDays 周程览） */
+export function lvxWeekGlanceStrip(opts: {
+    days: Array<{ label: string; date?: string; isToday?: boolean; items: Array<{ time: string; title: string; tone?: "brand" | "energy" | "success" | "danger" }> }>;
+    onDayClick?: (index: number) => void;
+}): HTMLDivElement {
+    const toneBg: Record<string, string> = { brand: "var(--lvx-brand-tint)", energy: "var(--lvx-energy-tint)", success: "var(--lvx-success-tint)", danger: "var(--lvx-danger-tint)" };
+    const toneBorder: Record<string, string> = { brand: "var(--lvx-brand)", energy: "var(--lvx-energy)", success: "var(--lvx-success)", danger: "var(--lvx-danger)" };
+    const root = lvxH("div", {
+        class: "lvx-weekglance",
+        role: "region",
+        ariaLabel: "本周日程一览",
+        style: { display: "flex", gap: "6px", width: "100%", overflowX: "auto", scrollbarWidth: "none", paddingBottom: "2px" },
+    });
+    opts.days.forEach((day, i) => {
+        const strip = lvxH("button", {
+            type: "button",
+            style: {
+                display: "flex", flexDirection: "column", gap: "4px", flexShrink: "0",
+                width: "108px", padding: "8px", borderRadius: "var(--lvx-r-md)",
+                background: day.isToday ? "var(--lvx-brand-tint)" : "var(--lvx-surface)",
+                border: `1px solid ${day.isToday ? "var(--lvx-brand)" : "var(--lvx-border)"}`,
+                font: "inherit", cursor: "pointer", textAlign: "left", minWidth: "0",
+            },
+            ariaLabel: `${day.label}${day.date ? ` ${day.date}` : ""}，${day.items.length} 项日程${day.isToday ? "（今天）" : ""}`,
+            ariaPressed: day.isToday ? "true" : "false",
+            onclick: () => opts.onDayClick?.(i),
+        },
+            lvxH("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%" } },
+                lvxH("strong", { text: day.label, style: { fontSize: "12px", color: day.isToday ? "var(--lvx-brand)" : "var(--lvx-text)" } }),
+                day.date ? lvxH("span", { text: day.date, style: { fontSize: "10px", color: "var(--lvx-text-muted)", fontVariantNumeric: "tabular-nums" } }) : null,
+            ),
+            ...(day.items.length ? day.items.slice(0, 4).map(it => lvxH("div", {
+                style: {
+                    display: "flex", alignItems: "center", gap: "4px", padding: "3px 6px",
+                    borderRadius: "var(--lvx-r-sm)", fontSize: "10px", minWidth: "0",
+                    background: it.tone ? toneBg[it.tone] : "var(--lvx-surface-sunken)",
+                    border: it.tone ? `1px solid color-mix(in srgb, ${toneBorder[it.tone]} 30%, transparent)` : "1px solid var(--lvx-border)",
+                },
+            },
+                lvxH("span", { text: it.time, style: { fontWeight: "700", flexShrink: "0", fontVariantNumeric: "tabular-nums" } }),
+                lvxH("span", { text: it.title, style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: "0" } }),
+            )) : [lvxH("span", { text: "— 空闲 —", style: { fontSize: "10px", color: "var(--lvx-text-faint)" } })]),
+            day.items.length > 4 ? lvxH("span", { text: `+${day.items.length - 4} 更多`, style: { fontSize: "10px", color: "var(--lvx-text-muted)" } }) : null,
+        );
+        root.appendChild(strip);
+    });
+    return root as HTMLDivElement;
+}
+
+/** 171. 往日回忆卡 OnThisDayCard（来源：人脉 dashboard "X 年前" 历史今天） */
+export function lvxOnThisDayCard(opts: {
+    yearsAgo: number;
+    title: string;
+    excerpt?: string;
+    date?: string;
+    actionLabel?: string;
+    onAction?: () => void;
+}): HTMLDivElement {
+    const root = lvxH("div", {
+        class: "lvx-onthisday",
+        role: "region",
+        ariaLabel: `往日回忆：${opts.yearsAgo} 年前`,
+        style: {
+            display: "flex", flexDirection: "column", gap: "8px", width: "100%",
+            padding: "12px 14px", borderRadius: "var(--lvx-r-lg)",
+            background: "linear-gradient(135deg, color-mix(in srgb, var(--lvx-energy) 8%, var(--lvx-surface)) 0%, var(--lvx-surface) 100%)",
+            border: "1px solid color-mix(in srgb, var(--lvx-energy) 24%, transparent)",
+            boxShadow: "var(--lvx-inner-sheen), 0 2px 8px -2px color-mix(in srgb, var(--lvx-energy) 14%, transparent)",
+        },
+    },
+        lvxH("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", width: "100%", flexWrap: "wrap" } },
+            lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "6px" } },
+                lvxH("span", { text: "🕰️", "aria-hidden": "true" }),
+                lvxH("strong", { text: `${opts.yearsAgo} 年前的今天`, style: { fontSize: "13px" } }),
+            ),
+            opts.date ? lvxTag({ text: opts.date, size: "sm" }) : null,
+        ),
+        lvxH("strong", { text: opts.title, style: { fontSize: "14px", lineHeight: "1.45", wordBreak: "break-word" } }),
+        opts.excerpt ? lvxH("p", { text: opts.excerpt, style: { fontSize: "12px", color: "var(--lvx-text-muted)", lineHeight: "1.6", margin: "0", wordBreak: "break-word" } }) : null,
+        opts.actionLabel ? lvxH("div", { style: { display: "flex", width: "100%" } },
+            lvxButton({ label: opts.actionLabel, sm: true, variant: "primary", onClick: () => opts.onAction?.() }),
+        ) : null,
+    );
+    return root as HTMLDivElement;
+}
+
+/** 172. 未来 7 日负载预报柱 ForecastBars（来源：闪卡 dashboard 到期负载分段预报） */
+export function lvxForecastBars(opts: {
+    days: Array<{ label: string; isToday?: boolean; isTomorrow?: boolean; dueNew?: number; dueReview?: number }>;
+    cap?: number;
+    height?: number;
+}): HTMLDivElement {
+    const maxVal = Math.max(1, ...opts.days.map(d => (d.dueNew || 0) + (d.dueReview || 0)), opts.cap || 0);
+    const h = opts.height || 96;
+    const root = lvxH("div", {
+        class: "lvx-forecast",
+        role: "region",
+        ariaLabel: `未来 ${opts.days.length} 日复习负载预报`,
+        style: { display: "flex", flexDirection: "column", gap: "6px", width: "100%" },
+    });
+
+    const capLine = opts.cap ? lvxH("div", {
+        style: {
+            position: "relative", height: `${h}px`, display: "flex", alignItems: "flex-end", gap: "6px", width: "100%",
+        },
+    },
+        lvxH("div", {
+            style: {
+                position: "absolute", left: "0", right: "0",
+                bottom: `${(opts.cap / maxVal) * h}px`,
+                borderTop: "1.5px dashed var(--lvx-danger)",
+                opacity: ".55", pointerEvents: "none",
+            },
+            "aria-hidden": "true",
+        }),
+        ...opts.days.map(d => {
+            const total = (d.dueNew || 0) + (d.dueReview || 0);
+            const hPct = Math.min(100, (total / maxVal) * 100);
+            const newPct = total > 0 ? ((d.dueNew || 0) / total) * hPct : 0;
+            const revPct = hPct - newPct;
+            return lvxH("div", {
+                style: {
+                    flex: "1", display: "flex", flexDirection: "column", justifyContent: "flex-end",
+                    height: "100%", gap: "0", minWidth: "0", position: "relative",
+                },
+                title: `${d.label}：新卡 ${d.dueNew || 0} + 复习 ${d.dueReview || 0}${opts.cap ? ` / 上限 ${opts.cap}` : ""}`,
+            },
+                lvxH("div", {
+                    style: {
+                        height: `${newPct}%`, background: "var(--lvx-brand-soft)",
+                        borderRadius: "3px 3px 0 0", minHeight: (d.dueNew || 0) > 0 ? "3px" : "0",
+                    },
+                }),
+                lvxH("div", {
+                    style: {
+                        height: `${revPct}%`, background: "var(--lvx-brand)",
+                        borderRadius: newPct > 0 ? "0" : "3px 3px 0 0", minHeight: (d.dueReview || 0) > 0 ? "3px" : "0",
+                    },
+                }),
+            );
+        }),
+    ) : lvxH("div", { style: { display: "flex", alignItems: "flex-end", gap: "6px", height: `${h}px`, width: "100%" } },
+        ...opts.days.map(d => {
+            const total = (d.dueNew || 0) + (d.dueReview || 0);
+            const hPct = Math.min(100, (total / maxVal) * 100);
+            const newPct = total > 0 ? ((d.dueNew || 0) / total) * hPct : 0;
+            return lvxH("div", { style: { flex: "1", display: "flex", flexDirection: "column", justifyContent: "flex-end", height: "100%", minWidth: "0" }, title: `${d.label}：新卡 ${d.dueNew || 0} + 复习 ${d.dueReview || 0}` },
+                lvxH("div", { style: { height: `${newPct}%`, background: "var(--lvx-brand-soft)", borderRadius: "3px 3px 0 0", minHeight: (d.dueNew || 0) > 0 ? "3px" : "0" } }),
+                lvxH("div", { style: { height: `${hPct - newPct}%`, background: "var(--lvx-brand)", borderRadius: newPct > 0 ? "0" : "3px 3px 0 0", minHeight: (d.dueReview || 0) > 0 ? "3px" : "0" } }),
+            );
+        }),
+    );
+    root.appendChild(capLine);
+
+    const labels = lvxH("div", { style: { display: "flex", gap: "6px", width: "100%" } });
+    for (const d of opts.days) {
+        const tag = d.isToday ? "今天" : d.isTomorrow ? "明天" : d.label;
+        labels.appendChild(lvxH("div", { style: { flex: "1", textAlign: "center", minWidth: "0" } },
+            lvxH("div", {
+                text: String((d.dueNew || 0) + (d.dueReview || 0)),
+                style: { fontSize: "11px", fontWeight: "700", color: (d.dueNew || 0) + (d.dueReview || 0) > 0 ? "var(--lvx-text)" : "var(--lvx-text-faint)", fontVariantNumeric: "tabular-nums" },
+            }),
+            lvxH("div", {
+                text: tag,
+                style: {
+                    fontSize: "10px", fontWeight: d.isToday || d.isTomorrow ? "700" : "500",
+                    color: d.isToday ? "var(--lvx-brand)" : "var(--lvx-text-muted)",
+                },
+            }),
+        ));
+    }
+    root.appendChild(labels);
+
+    const legend = lvxH("div", { style: { display: "flex", gap: "12px", width: "100%" } },
+        lvxH("span", { style: { display: "inline-flex", alignItems: "center", gap: "4px", fontSize: "10px", color: "var(--lvx-text-muted)" } },
+            lvxH("span", { style: { width: "8px", height: "8px", borderRadius: "2px", background: "var(--lvx-brand-soft)" }, "aria-hidden": "true" }),
+            lvxH("span", { text: "新卡" }),
+        ),
+        lvxH("span", { style: { display: "inline-flex", alignItems: "center", gap: "4px", fontSize: "10px", color: "var(--lvx-text-muted)" } },
+            lvxH("span", { style: { width: "8px", height: "8px", borderRadius: "2px", background: "var(--lvx-brand)" }, "aria-hidden": "true" }),
+            lvxH("span", { text: "到期复习" }),
+        ),
+        opts.cap ? lvxH("span", { style: { display: "inline-flex", alignItems: "center", gap: "4px", fontSize: "10px", color: "var(--lvx-text-muted)" } },
+            lvxH("span", { style: { width: "14px", borderTop: "1.5px dashed var(--lvx-danger)" }, "aria-hidden": "true" }),
+            lvxH("span", { text: "每日上限" }),
+        ) : null,
+    );
+    root.appendChild(legend);
+    return root as HTMLDivElement;
+}
+
+/** 173. 双线留存曲线卡 LineCurveCard（来源：闪卡 dashboard 记忆留存曲线——实测 + 理论虚线 + 悬停点） */
+export function lvxLineCurveCard(opts: {
+    title: string;
+    actual: number[];
+    theoretical?: number[];
+    labels?: string[];
+    unit?: string;
+    height?: number;
+    subtitle?: string;
+}): HTMLDivElement {
+    const w = 240, h = opts.height || 110;
+    const padX = 10, padY = 12;
+    const all = [...(opts.actual || []), ...(opts.theoretical || [])];
+    const maxV = Math.max(1, ...all);
+    const toXY = (v: number, i: number, len: number) => {
+        const x = padX + (i / Math.max(1, len - 1)) * (w - padX * 2);
+        const y = padY + (1 - v / maxV) * (h - padY * 2);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+    };
+    const actualPts = (opts.actual || []).map((v, i) => toXY(v, i, opts.actual!.length));
+    const theoPts = (opts.theoretical || []).map((v, i) => toXY(v, i, opts.theoretical!.length));
+    const areaPath = `M ${actualPts[0] || "0,0"} ${actualPts.slice(1).map(p => `L ${p}`).join(" ")} L ${w - padX},${h - padY} L ${padX},${h - padY} Z`;
+
+    const root = lvxH("div", {
+        class: "lvx-linecurve",
+        role: "region",
+        ariaLabel: `${opts.title}：实测 ${opts.actual?.join(", ")}${opts.theoretical ? `；理论 ${opts.theoretical.join(", ")}` : ""}`,
+        style: {
+            display: "flex", flexDirection: "column", gap: "8px", width: "100%",
+            padding: "12px 14px", borderRadius: "var(--lvx-r-lg)",
+            background: "var(--lvx-surface)", border: "1px solid var(--lvx-border)",
+            boxShadow: "var(--lvx-inner-sheen), var(--lvx-shadow-1)",
+        },
+    },
+        lvxH("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", width: "100%", flexWrap: "wrap" } },
+            lvxH("strong", { text: opts.title, style: { fontSize: "13px" } }),
+            lvxH("div", { style: { display: "inline-flex", gap: "10px" } },
+                lvxH("span", { style: { display: "inline-flex", alignItems: "center", gap: "4px", fontSize: "10px", color: "var(--lvx-text-muted)" } },
+                    lvxH("span", { style: { width: "14px", height: "0", borderTop: "2px solid var(--lvx-brand)" }, "aria-hidden": "true" }),
+                    lvxH("span", { text: "实测" }),
+                ),
+                opts.theoretical ? lvxH("span", { style: { display: "inline-flex", alignItems: "center", gap: "4px", fontSize: "10px", color: "var(--lvx-text-muted)" } },
+                    lvxH("span", { style: { width: "14px", height: "0", borderTop: "2px dashed var(--lvx-brand-soft)" }, "aria-hidden": "true" }),
+                    lvxH("span", { text: "理论曲线" }),
+                ) : null,
+            ),
+        ),
+        (() => {
+            const wrap = lvxH("div", { style: { position: "relative", width: "100%" } });
+            wrap.innerHTML = `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" style="display:block;overflow:visible;" role="img" aria-hidden="true">
+                <path d="${areaPath}" fill="color-mix(in srgb, var(--lvx-brand) 10%, transparent)" stroke="none"/>
+                ${opts.theoretical ? `<polyline points="${theoPts.join(" ")}" fill="none" stroke="var(--lvx-brand-soft)" stroke-width="2" stroke-dasharray="4 3" stroke-linecap="round"/>` : ""}
+                <polyline points="${actualPts.join(" ")}" fill="none" stroke="var(--lvx-brand)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                ${(opts.actual || []).map((v, i) => `<circle cx="${(actualPts[i] || "").split(",")[0]}" cy="${(actualPts[i] || "").split(",")[1]}" r="3.5" fill="var(--lvx-surface)" stroke="var(--lvx-brand)" stroke-width="2"><title>${(opts.labels || [])[i] || `第 ${i + 1} 次`}: ${v}${opts.unit || ""}</title></circle>`).join("")}
+            </svg>`;
+            return wrap;
+        })(),
+        opts.labels ? lvxH("div", { style: { display: "flex", justifyContent: "space-between", width: "100%" } },
+            ...opts.labels.map(l => lvxH("span", { text: l, style: { fontSize: "10px", color: "var(--lvx-text-muted)" } })),
+        ) : null,
+        opts.subtitle ? lvxH("span", { text: opts.subtitle, style: { fontSize: "11px", color: "var(--lvx-text-muted)" } }) : null,
+    );
+    return root as HTMLDivElement;
+}

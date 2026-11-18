@@ -290,11 +290,11 @@ font-variant-numeric:tabular-nums;letter-spacing:-.8px;
 [data-lv-ui] .lvx-check__box{border-radius:5px;}
 [data-lv-ui] .lvx-radio__box{border-radius:50%;}
 [data-lv-ui] .lvx-check__box::after{content:"";position:absolute;left:4.5px;top:1.5px;width:5px;height:9px;border:solid var(--lvx-on-brand);border-width:0 2px 2px 0;transform:rotate(45deg) scale(0);transition:transform var(--lvx-dur-1) var(--lvx-ease);}
-[data-lv-ui] .lvx-radio__box::after{content:"";position:absolute;inset:3.5px;border-radius:50%;background:var(--lvx-on-brand);transform:scale(0);transition:transform var(--lvx-dur-1) var(--lvx-ease);}
+[data-lv-ui] .lvx-radio__box::after{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--lvx-brand);transform:scale(0);transition:transform var(--lvx-dur-1) var(--lvx-ease);}
 [data-lv-ui] .lvx-check input:checked~.lvx-check__box,[data-lv-ui] .lvx-check[data-indeterminate="true"] .lvx-check__box{background:linear-gradient(180deg,#787CEB 0%,var(--lvx-brand) 100%);border-color:var(--lvx-brand);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 1px 3px rgba(106,110,224,.28);}
 [data-lv-ui] .lvx-check input:checked~.lvx-check__box::after{transform:rotate(45deg) scale(1);}
 [data-lv-ui] .lvx-check[data-indeterminate="true"] .lvx-check__box::after{left:3px;top:6.5px;width:9px;height:2px;border:0;background:var(--lvx-on-brand);transform:scale(1);}
-[data-lv-ui] .lvx-radio input:checked~.lvx-radio__box{background:linear-gradient(180deg,#787CEB 0%,var(--lvx-brand) 100%);border-color:var(--lvx-brand);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 1px 3px rgba(106,110,224,.28);}
+[data-lv-ui] .lvx-radio input:checked~.lvx-radio__box{background:var(--lvx-surface);border-color:var(--lvx-brand);box-shadow:0 0 0 2px var(--lvx-brand-tint);}
 [data-lv-ui] .lvx-radio input:checked~.lvx-radio__box::after{transform:scale(1);}
 [data-lv-ui] .lvx-check input:focus-visible~.lvx-check__box,[data-lv-ui] .lvx-radio input:focus-visible~.lvx-radio__box{outline:0;box-shadow:var(--lvx-focus-ring);}
 [data-lv-ui] .lvx-seg{
@@ -1186,7 +1186,7 @@ font-size:11.5px;color:var(--lvx-ink-muted);
 [data-lv-ui] .lvx-hlcard[data-color="green"]{border-left-color:var(--lvx-success);}
 [data-lv-ui] .lvx-hlcard[data-color="red"]{border-left-color:var(--lvx-danger);}
 [data-lv-ui] .lvx-hlcard__swatches{display:inline-flex;gap:5px;}
-[data-lv-ui] .lvx-hlcard__dot{width:14px;height:14px;border-radius:50%;border:2px solid var(--lvx-surface);box-shadow:0 0 0 1px var(--lvx-border-strong);cursor:pointer;}
+[data-lv-ui] .lvx-hlcard__dot{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;border:0;cursor:pointer;transition:transform var(--lvx-dur-1) var(--lvx-ease);}
 [data-lv-ui] .lvx-alphabar{display:inline-flex;flex-wrap:wrap;gap:2px;padding:3px 6px;border-radius:var(--lvx-r-pill);background:var(--lvx-surface-sunken);border:1px solid var(--lvx-border);box-shadow:var(--lvx-inner-recess);}
 [data-lv-ui] .lvx-alphabar__btn{min-width:22px;height:22px;padding:0 4px;border-radius:var(--lvx-r-pill);border:0;background:transparent;color:var(--lvx-text-muted);font-family:var(--lvx-font-num);font-size:11px;font-weight:600;cursor:pointer;}
 [data-lv-ui] .lvx-alphabar__btn:hover{color:var(--lvx-text);background:var(--lvx-neutral-bg);}
@@ -3950,20 +3950,34 @@ export function lvxHighlightCard(opts: {
         { id: "green", hex: "#2F9E68" },
         { id: "red", hex: "#E5484D" },
     ];
-    for (const c of colors) {
-        swatches.appendChild(lvxH("button", {
-            type: "button",
-            class: "lvx-hlcard__dot",
-            style: { background: c.hex },
-            ariaLabel: `切换批注色 ${c.id}`,
-            onclick: () => {
-                curColor = c.id;
-                card.setAttribute("data-color", curColor);
-                applyHlStyle(curColor);
-                opts.onColorChange?.(curColor);
-            },
-        }));
-    }
+    const renderSwatches = () => {
+        swatches.innerHTML = "";
+        for (const c of colors) {
+            const isAct = c.id === curColor;
+            const checkIco = isAct ? lvxH("span", {
+                style: { display: "inline-flex", alignItems: "center", justifyContent: "center", color: "#fff", lineHeight: "0" },
+                html: '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
+            }) : null;
+            swatches.appendChild(lvxH("button", {
+                type: "button",
+                class: "lvx-hlcard__dot",
+                style: {
+                    background: c.hex,
+                    boxShadow: isAct ? `0 2px 6px -1px color-mix(in srgb, ${c.hex} 48%, transparent), inset 0 0 0 1px rgba(255,255,255,0.3)` : "inset 0 0 0 1px rgba(0,0,0,0.12)",
+                    transform: isAct ? "scale(1.08)" : "none",
+                },
+                ariaLabel: `切换批注色 ${c.id}`,
+                onclick: () => {
+                    curColor = c.id;
+                    card.setAttribute("data-color", curColor);
+                    applyHlStyle(curColor);
+                    renderSwatches();
+                    opts.onColorChange?.(curColor);
+                },
+            }, checkIco));
+        }
+    };
+    renderSwatches();
     const top = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" } },
         lvxH("span", { style: { fontSize: "11.5px", color: "var(--lvx-text-muted)", fontWeight: "600" }, text: `📑 ${opts.source}` }),
         swatches,
@@ -6824,19 +6838,24 @@ export function lvxSelectionFloatBar(opts: {
 
     const render = () => {
         root.innerHTML = "";
-        const pal = lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "6px" } });
+        const pal = lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "7px" } });
         for (const c of colors) {
             const isAct = c === curColor;
+            const checkIco = isAct ? lvxH("span", {
+                style: { display: "inline-flex", alignItems: "center", justifyContent: "center", color: "#fff", lineHeight: "0" },
+                html: '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
+            }) : null;
             const dot = lvxH("button", {
                 type: "button",
                 style: {
-                    width: "16px", height: "16px", borderRadius: "50%", background: c, border: "none", cursor: "pointer",
-                    boxShadow: isAct ? `0 0 0 2px var(--lvx-surface), 0 0 0 4px ${c}` : "none",
-                    transform: isAct ? "scale(1.15)" : "none", transition: "all var(--lvx-dur-1) var(--lvx-ease)",
+                    display: "inline-flex", alignItems: "center", justifyContent: "center",
+                    width: "20px", height: "20px", borderRadius: "50%", background: c, border: "none", cursor: "pointer",
+                    boxShadow: isAct ? `0 2px 8px -1px color-mix(in srgb, ${c} 50%, transparent), inset 0 0 0 1px rgba(255,255,255,0.3)` : "inset 0 0 0 1px rgba(0,0,0,0.12)",
+                    transform: isAct ? "scale(1.08)" : "none", transition: "all var(--lvx-dur-1) var(--lvx-ease)",
                 },
                 title: `批注颜色 ${c}`,
                 onclick: () => { curColor = c; render(); opts.onSelectColor?.(c); },
-            });
+            }, checkIco);
             pal.appendChild(dot);
         }
         root.appendChild(pal);
@@ -6845,7 +6864,7 @@ export function lvxSelectionFloatBar(opts: {
         for (const a of actions) {
             const btn = lvxH("button", {
                 type: "button",
-                class: "lvx-compass__qpill",
+                class: "lvx-pill-btn",
                 style: { padding: "4px 8px", fontSize: "11.5px", gap: "4px" },
                 title: `${a.label}${a.kbd ? ` (${a.kbd})` : ""}`,
                 onclick: () => opts.onAction?.(a.id),

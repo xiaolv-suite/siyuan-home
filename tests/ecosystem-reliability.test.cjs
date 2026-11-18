@@ -2849,6 +2849,15 @@ test('DL2-05: lvx deep-polish capabilities (button loading/icon, chip closable, 
         assert.equal(api.lvxTypewriterText({ text: 'hello' }).className, 'lvx-typewriter');
         assert.equal(api.lvxRatingDistribution({ distribution: [5, 4, 3, 2, 1] }).className, 'lvx-rating-dist');
         assert.equal(api.lvxShortcutGrid({ groups: [] }).className, 'lvx-shortcutgrid');
+
+        // 19. 139..145 全球高标爆火设计库标杆组件第五波 (密码强度分段仪表 / 悬浮快捷球 / 拖拽投放区 / 日期区间 / 标签输入器 / 环形占比图 / 数值滚动流)
+        assert.equal(api.lvxPasswordStrengthMeter({ showInput: false }).className, 'lvx-pwdmeter');
+        assert.equal(api.lvxSpeedDial({ actions: [] }).className, 'lvx-speeddial');
+        assert.equal(api.lvxFileDropzone({}).className, 'lvx-dropzone');
+        assert.equal(api.lvxDateRangePicker({}).className, 'lvx-daterange');
+        assert.equal(api.lvxTagsInput({}).className, 'lvx-tagsinput');
+        assert.equal(api.lvxDonutChart({ data: [{ label: 'A', value: 3 }, { label: 'B', value: 2 }] }).className, 'lvx-donut');
+        assert.equal(api.lvxNumberFlow({ value: 42 }).className, 'lvx-numflow');
     } finally { c.close(); }
 });
 

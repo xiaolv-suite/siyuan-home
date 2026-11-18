@@ -2865,6 +2865,63 @@ test('DL2-05: lvx deep-polish capabilities (button loading/icon, chip closable, 
         assert.equal(api.lvxMetricFilterBar({ metrics: [{ key: 'a', label: 'A', value: 3 }] }).className, 'lvx-metricbar');
         assert.equal(api.lvxPasteTrayBar({ items: [] }).className, 'lvx-tray');
         assert.equal(api.lvxTokenInsertBar({ tokens: [] }).className, 'lvx-tokenbar');
+
+        // 21. 154..163 逐页挖掘第七波 (NLP解析回执/懒折叠/图标选择器/三态补卡矩阵/健康体检/撤销条/版本差异/核对清单/密度切换/文内查找)
+        assert.equal(api.lvxNlpParsePreviewBar({ tokens: [] }).className, 'lvx-nlpbar');
+        assert.equal(api.lvxLazyAccordion({ title: 'T', render: () => [] }).className, 'lvx-accordion');
+        assert.equal(api.lvxIconPicker({ icons: [{ key: 'sun', glyph: '☀' }] }).className, 'lvx-iconpicker');
+        assert.equal(api.lvxMatrixBackfillGrid({ days: [] }).className, 'lvx-matrix');
+        assert.equal(api.lvxHealthAuditPanel({ modules: [] }).className, 'lvx-healthaudit');
+        assert.equal(api.lvxUndoStrip({ message: 'm' }).className, 'lvx-undostrip');
+        assert.equal(api.lvxVersionDiffList({}).className, 'lvx-verdiff');
+        assert.equal(api.lvxChecklistEditor({}).className, 'lvx-checklist');
+        assert.equal(api.lvxDensitySwitch({}).className, 'lvx-density');
+        assert.equal(api.lvxFindBar({}).className, 'lvx-findbar');
+
+        // 22. 164..173 第八波外调对标×内仓收敛 (命名视图/AI对话流/阅读进度/头像裁剪/底部导航/QR卡/周览条/往日回忆/负载预报/留存曲线)
+        assert.equal(api.lvxSavedViewBar({ views: [{ id: '1', name: 'V' }] }).className, 'lvx-savedviews');
+        assert.equal(api.lvxChatThread({ messages: [{ role: 'user', text: 'Q' }] }).className, 'lvx-chatthread');
+        assert.equal(api.lvxReadingProgress({}).className, 'lvx-readingprogress');
+        assert.equal(api.lvxBottomTabBar({ tabs: [{ key: 'a', label: 'A', icon: '🏠' }] }).className, 'lvx-bottomtabs');
+        assert.equal(api.lvxQrCodeCard({ dataUrl: 'data:image/png;base64,x', label: 'L' }).className, 'lvx-qrcard');
+        assert.equal(api.lvxWeekGlanceStrip({ days: [{ label: '周一', items: [] }] }).className, 'lvx-weekglance');
+        assert.equal(api.lvxOnThisDayCard({ yearsAgo: 1, title: 'T' }).className, 'lvx-onthisday');
+        assert.equal(api.lvxForecastBars({ days: [{ label: 'D1', dueNew: 2, dueReview: 3 }] }).className, 'lvx-forecast');
+        assert.equal(api.lvxLineCurveCard({ title: 'T', actual: [90, 92] }).className, 'lvx-linecurve');
+        assert.ok(typeof api.lvxAvatarCropper === 'function', 'AvatarCropper canvas factory present');
+
+        // 23. 174..183 第九波外调对标×内仓收敛 (AgentTrace/FlipPreview/AnswerSheet/Rubric/ConfidenceQuadrant/SaveStatePill/StickySaveBar/FacetRail/InlineDiff/HealthTile)
+        assert.equal(api.lvxAgentTrace({ steps: [{ label: 'L', status: 'done' }] }).className, 'lvx-agenttrace');
+        assert.equal(api.lvxFlipPreviewCard({ front: 'F', back: 'B' }).className, 'lvx-flipcard');
+        assert.equal(api.lvxAnswerSheetGrid({ questions: [{ id: '1', label: '1', state: 'unanswered' }] }).className, 'lvx-answersheet');
+        assert.equal(api.lvxRubricScoringCard({ title: 'T', levels: [{ key: 'a', label: 'A', score: 2 }] }).className, 'lvx-rubric');
+        assert.equal(api.lvxConfidenceQuadrant({ cells: [{ key: 'k', label: 'L', count: 1, tone: 'success' }] }).className, 'lvx-quadrantwrap');
+        assert.equal(api.lvxSaveStatePill({ state: 'saved' }).className, 'lvx-savestate');
+        assert.equal(api.lvxStickySaveBar({ dirty: true }).className, 'lvx-stickysave');
+        assert.equal(api.lvxFacetRail({ groups: [{ name: 'G', facets: [{ key: 'k', label: 'L', count: 1 }] }] }).className, 'lvx-facetrail');
+        assert.equal(api.lvxInlineDiff({ rows: [{ kind: 'add', text: 'x' }] }).className, 'lvx-inlinediff');
+        assert.equal(api.lvxHealthTile({ title: 'T', state: 'good', detail: 'D' }).className, 'lvx-healthtile');
+
+        // 24. 184..193 第十波AI Elements补齐+打卡管家独有 (PromptInput/ToolCall/AgentPlan/SourceList/WindowedDialog/PeriodCompare/SuggestionWorkflow/ColumnMapper/InlineCellEditor/LunarDateField)
+        assert.equal(api.lvxPromptInput({}).className, 'lvx-promptinput');
+        assert.equal(api.lvxToolCallCard({ toolName: 'T', status: 'running' }).className, 'lvx-toolcall');
+        assert.equal(api.lvxAgentPlanCard({ steps: [{ label: 'S' }] }).className, 'lvx-plan');
+        assert.equal(api.lvxSourceList({ sources: [{ title: 'S' }] }).className, 'lvx-sources');
+        assert.equal(api.lvxWindowedDialog({ title: 'W' }).className, 'lvx-windowed');
+        assert.equal(api.lvxPeriodCompareCard({ title: 'T', metrics: [{ label: 'L', current: 3, baseline: 1 }] }).className, 'lvx-periodcompare');
+        assert.equal(api.lvxSuggestionWorkflowCard({ changes: [{ field: 'f', before: 'a', after: 'b' }] }).className, 'lvx-suggestion');
+        assert.equal(api.lvxColumnMapperWizard({ columns: [{ key: 'k', label: 'L', sample: 'S' }], targets: [{ key: 't', label: 'T' }] }).className, 'lvx-colmapper');
+        assert.equal(api.lvxInlineCellEditor({ value: 'V' }).className, 'lvx-celledit');
+        assert.equal(api.lvxLunarDateField({}).className, 'lvx-lunardate');
+
+        // 25. 194..200 第十一波突破200组件大关 (要素就绪/语音波形/三数联动/智能抽取审阅/快捷预设/周负荷点阵/里程碑庆祝旗舰卡)
+        assert.equal(api.lvxReadinessCheckBar({ items: [] }).className, 'lvx-readiness');
+        assert.equal(api.lvxAudioWaveBar({ durationSec: 100 }).className, 'lvx-audiowave');
+        assert.equal(api.lvxLinkedCalcFields({ total: 100, quantity: 10, unitPrice: 10 }).className, 'lvx-linkedcalc');
+        assert.equal(api.lvxExtractionReviewList({ items: [] }).className, 'lvx-extraction');
+        assert.equal(api.lvxQuickPresetChips({ presets: [] }).className, 'lvx-presets');
+        assert.equal(api.lvxWeekLoadGrid({ items: [] }).className, 'lvx-weekload');
+        assert.equal(api.lvxMilestoneCelebrationCard({ title: 'T', heroMetric: '100' }).className, 'lvx-milestonecard');
     } finally { c.close(); }
 });
 

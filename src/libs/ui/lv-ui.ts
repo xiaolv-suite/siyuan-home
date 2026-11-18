@@ -12428,3 +12428,550 @@ export function lvxLunarDateField(opts: {
     root.appendChild(daySel);
     return root as HTMLDivElement;
 }
+
+
+/** 194. 要素就绪胶囊条 ReadinessCheckBar（来源：闪卡 quick-card 制卡要素就绪检查 / 考试 组卷预检） */
+export function lvxReadinessCheckBar(opts: {
+    items: Array<{ key: string; label: string; ready: boolean; optional?: boolean }>;
+    onFocusField?: (key: string) => void;
+}): HTMLDivElement {
+    const root = lvxH("div", {
+        class: "lvx-readiness",
+        role: "region",
+        ariaLabel: "要素就绪状态检查",
+        style: {
+            display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px", width: "100%",
+            padding: "6px 10px", borderRadius: "var(--lvx-r-md)",
+            background: "var(--lvx-surface-sunken)", border: "1px solid var(--lvx-border)",
+        },
+    });
+
+    const render = () => {
+        root.innerHTML = "";
+        const allReady = opts.items.filter(i => !i.optional).every(i => i.ready);
+        root.appendChild(lvxH("span", {
+            text: allReady ? "✓ 要素就绪" : "⚠ 待完善",
+            style: {
+                fontSize: "11px", fontWeight: "700",
+                color: allReady ? "var(--lvx-success)" : "var(--lvx-warn)",
+                marginRight: "4px", flexShrink: "0",
+            },
+        }));
+
+        for (const it of opts.items) {
+            const isOk = it.ready;
+            const btn = lvxH("button", {
+                type: "button",
+                class: "lvx-pill-btn",
+                style: {
+                    fontSize: "11px", padding: "2px 8px", gap: "4px",
+                    background: isOk ? "var(--lvx-success-tint)" : it.optional ? "var(--lvx-surface)" : "var(--lvx-danger-tint)",
+                    color: isOk ? "var(--lvx-success)" : it.optional ? "var(--lvx-text-muted)" : "var(--lvx-danger)",
+                    borderColor: isOk ? "color-mix(in srgb, var(--lvx-success) 35%, transparent)" : it.optional ? "var(--lvx-border)" : "color-mix(in srgb, var(--lvx-danger) 35%, transparent)",
+                    fontWeight: isOk ? "600" : "500",
+                },
+                ariaLabel: `${it.label}：${isOk ? "已就绪" : "待完善"}${opts.onFocusField ? "，点击跳转" : ""}`,
+                onclick: () => opts.onFocusField?.(it.key),
+            },
+                lvxH("span", { text: isOk ? "✓" : it.optional ? "○" : "✕", style: { fontWeight: "800" }, "aria-hidden": "true" }),
+                lvxH("span", { text: it.label }),
+            );
+            root.appendChild(btn);
+        }
+    };
+    render();
+    return root as HTMLDivElement;
+}
+
+/** 195. 语音/朗读波形控制条 AudioWaveBar（来源：拾遗 TTS 朗读 / 考试 听力口语 / 管家 语音备忘 · 对标 Magic UI Sound Wave） */
+export function lvxAudioWaveBar(opts: {
+    title?: string;
+    durationSec: number;
+    currentSec?: number;
+    isPlaying?: boolean;
+    speed?: number;
+    onPlayToggle?: (playing: boolean) => void;
+    onSeek?: (sec: number) => void;
+    onSpeedChange?: (speed: number) => void;
+}): HTMLDivElement {
+    let playing = opts.isPlaying ?? false;
+    let curSec = opts.currentSec ?? 0;
+    const durSec = Math.max(1, opts.durationSec);
+    let spd = opts.speed ?? 1.0;
+    const speeds = [1.0, 1.25, 1.5, 2.0];
+
+    const fmtTime = (s: number) => {
+        const m = Math.floor(s / 60);
+        const rem = Math.floor(s % 60);
+        return `${String(m).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
+    };
+
+    const root = lvxH("div", {
+        class: "lvx-audiowave",
+        role: "region",
+        ariaLabel: opts.title || "语音播放器",
+        style: {
+            display: "flex", alignItems: "center", gap: "10px", width: "100%",
+            padding: "8px 12px", borderRadius: "var(--lvx-r-lg)",
+            background: "var(--lvx-surface)", border: "1px solid var(--lvx-border)",
+            boxShadow: "var(--lvx-inner-sheen), var(--lvx-shadow-1)",
+        },
+    });
+
+    const playBtn = lvxH("button", {
+        type: "button",
+        ariaLabel: playing ? "暂停" : "播放",
+        style: {
+            width: "32px", height: "32px", borderRadius: "50%", border: "0", cursor: "pointer",
+            background: "var(--lvx-brand)", color: "var(--lvx-on-brand)",
+            display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: "14px",
+            boxShadow: "0 2px 8px -1px color-mix(in srgb, var(--lvx-brand) 45%, transparent)",
+            flexShrink: "0",
+        },
+        onclick: () => {
+            playing = !playing;
+            playBtn.textContent = playing ? "⏸" : "▶";
+            playBtn.setAttribute("aria-label", playing ? "暂停" : "播放");
+            opts.onPlayToggle?.(playing);
+            syncWaves();
+        },
+    }, playing ? "⏸" : "▶");
+    root.appendChild(playBtn);
+
+    // Waveform bars (14 vertical equalizer bars)
+    const waveWrap = lvxH("div", {
+        style: {
+            display: "flex", alignItems: "center", gap: "3px", height: "24px",
+            flex: "1", minWidth: "80px", cursor: "pointer", padding: "0 4px",
+        },
+        ariaLabel: "点击调节播放进度",
+        onclick: (e: MouseEvent) => {
+            const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+            const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+            curSec = Math.round(pct * durSec);
+            timeSpan.textContent = `${fmtTime(curSec)} / ${fmtTime(durSec)}`;
+            opts.onSeek?.(curSec);
+        },
+    });
+
+    const heights = [35, 60, 45, 85, 100, 65, 40, 75, 95, 50, 70, 80, 40, 60];
+    const waveElements: HTMLElement[] = [];
+    const rm = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    heights.forEach((h) => {
+        const bar = lvxH("span", {
+            style: {
+                width: "3px", height: `${h}%`, minHeight: "4px", borderRadius: "var(--lvx-r-pill)",
+                background: "var(--lvx-brand)", opacity: ".85",
+                transition: "height var(--lvx-dur-1) var(--lvx-ease)",
+                flexShrink: "0",
+            },
+        });
+        waveElements.push(bar);
+        waveWrap.appendChild(bar);
+    });
+    root.appendChild(waveWrap);
+
+    const syncWaves = () => {
+        if (rm || !playing) {
+            waveElements.forEach((el, idx) => {
+                el.style.height = `${heights[idx] ?? 50}%`;
+                el.style.opacity = playing ? "0.9" : "0.45";
+            });
+            return;
+        }
+        waveElements.forEach((el) => {
+            const rand = 30 + Math.round(Math.random() * 65);
+            el.style.height = `${rand}%`;
+            el.style.opacity = "1";
+        });
+    };
+
+    const timeSpan = lvxH("span", {
+        style: {
+            fontSize: "11px", fontWeight: "600", color: "var(--lvx-text-muted)",
+            fontFamily: "var(--lvx-font-num)", fontVariantNumeric: "tabular-nums",
+            flexShrink: "0", whiteSpace: "nowrap",
+        },
+        text: `${fmtTime(curSec)} / ${fmtTime(durSec)}`,
+    });
+    root.appendChild(timeSpan);
+
+    const speedBtn = lvxH("button", {
+        type: "button",
+        class: "lvx-pill-btn",
+        style: { fontSize: "10px", padding: "2px 6px", fontWeight: "700", flexShrink: "0" },
+        text: `${spd}x`,
+        ariaLabel: `切换倍速，当前 ${spd}x`,
+        onclick: () => {
+            const nextIdx = (speeds.indexOf(spd) + 1) % speeds.length;
+            spd = speeds[nextIdx] ?? 1.0;
+            speedBtn.textContent = `${spd}x`;
+            speedBtn.setAttribute("aria-label", `切换倍速，当前 ${spd}x`);
+            opts.onSpeedChange?.(spd);
+        },
+    });
+    root.appendChild(speedBtn);
+
+    return root as HTMLDivElement;
+}
+
+/** 196. 三数联动互算表单 LinkedCalcFields（来源：管家 quick-event-flow 记账金额↔数量↔单价联动） */
+export function lvxLinkedCalcFields(opts: {
+    total: number;
+    quantity: number;
+    unitPrice: number;
+    totalLabel?: string;
+    quantityLabel?: string;
+    unitPriceLabel?: string;
+    onChange?: (vals: { total: number; quantity: number; unitPrice: number }) => void;
+}): HTMLDivElement {
+    let tot = opts.total;
+    let qty = opts.quantity;
+    let pri = opts.unitPrice;
+
+    const root = lvxH("div", {
+        class: "lvx-linkedcalc",
+        role: "group",
+        ariaLabel: "数值互算表单",
+        style: {
+            display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(90px, 1fr))",
+            gap: "8px", width: "100%",
+        },
+    });
+
+    const createField = (label: string, getVal: () => number, onInputVal: (v: number) => void) => {
+        const wrap = lvxH("div", { style: { display: "flex", flexDirection: "column", gap: "2px", minWidth: "0" } });
+        wrap.appendChild(lvxH("span", { text: label, style: { fontSize: "11px", fontWeight: "600", color: "var(--lvx-text-muted)" } }));
+        const inp = lvxH("input", {
+            type: "number",
+            class: "lvx-input",
+            value: String(getVal() || ""),
+            style: { width: "100%", minHeight: "32px", fontSize: "13px", fontVariantNumeric: "tabular-nums" },
+            oninput: (e: Event) => {
+                const val = parseFloat((e.target as HTMLInputElement).value) || 0;
+                onInputVal(val);
+            },
+        }) as HTMLInputElement;
+        wrap.appendChild(inp);
+        return { wrap, inp };
+    };
+
+    const emit = () => opts.onChange?.({ total: tot, quantity: qty, unitPrice: pri });
+
+    const totalF = createField(opts.totalLabel || "总额 (¥)", () => tot, (v) => {
+        tot = v;
+        if (qty > 0) pri = Math.round((tot / qty) * 100) / 100;
+        priceF.inp.value = String(pri);
+        emit();
+    });
+
+    const qtyF = createField(opts.quantityLabel || "数量", () => qty, (v) => {
+        qty = v;
+        if (pri > 0) tot = Math.round((qty * pri) * 100) / 100;
+        else if (tot > 0 && qty > 0) pri = Math.round((tot / qty) * 100) / 100;
+        totalF.inp.value = String(tot);
+        priceF.inp.value = String(pri);
+        emit();
+    });
+
+    const priceF = createField(opts.unitPriceLabel || "单价 (¥)", () => pri, (v) => {
+        pri = v;
+        if (qty > 0) tot = Math.round((qty * pri) * 100) / 100;
+        totalF.inp.value = String(tot);
+        emit();
+    });
+
+    root.appendChild(totalF.wrap);
+    root.appendChild(qtyF.wrap);
+    root.appendChild(priceF.wrap);
+
+    return root as HTMLDivElement;
+}
+
+/** 197. 智能抽取回填审阅列表 ExtractionReviewList（来源：人脉 QuickFill / 拾遗 Formatting / 闪卡 AI 抽取确认） */
+export function lvxExtractionReviewList(opts: {
+    title?: string;
+    items: Array<{ key: string; label: string; value: string; original?: string; confidence?: "high" | "medium" | "low"; checked?: boolean }>;
+    onToggleCheck?: (key: string, checked: boolean) => void;
+    onApply?: (items: Array<{ key: string; value: string }>) => void;
+}): HTMLDivElement {
+    const checkedMap = new Map<string, boolean>(opts.items.map(it => [it.key, it.checked !== false]));
+    const confMeta = {
+        high: { label: "置信高", tone: "success" as LvxTone },
+        medium: { label: "需确认", tone: "energy" as LvxTone },
+        low: { label: "弱匹配", tone: "danger" as LvxTone },
+    };
+
+    const root = lvxH("div", {
+        class: "lvx-extraction",
+        role: "region",
+        ariaLabel: opts.title || "识别内容审阅",
+        style: {
+            display: "flex", flexDirection: "column", gap: "8px", width: "100%",
+            padding: "10px 12px", borderRadius: "var(--lvx-r-lg)",
+            background: "var(--lvx-surface)", border: "1px solid var(--lvx-border)",
+            boxShadow: "var(--lvx-inner-sheen), var(--lvx-shadow-1)",
+        },
+    });
+
+    const render = () => {
+        root.innerHTML = "";
+        const head = lvxH("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%" } },
+            lvxH("strong", { text: opts.title || "智能识别审阅", style: { fontSize: "13px" } }),
+            lvxTag({ text: `${Array.from(checkedMap.values()).filter(Boolean).length}/${opts.items.length} 选用`, tone: "brand", size: "sm" }),
+        );
+        root.appendChild(head);
+
+        const list = lvxH("div", { style: { display: "flex", flexDirection: "column", gap: "5px", width: "100%" } });
+        for (const it of opts.items) {
+            const isChecked = checkedMap.get(it.key) ?? true;
+            const cf = confMeta[it.confidence || "high"];
+            const row = lvxH("div", {
+                style: {
+                    display: "flex", alignItems: "center", gap: "8px", padding: "6px 8px",
+                    borderRadius: "var(--lvx-r-sm)", background: isChecked ? "var(--lvx-surface-elevated)" : "var(--lvx-surface-sunken)",
+                    border: `1px solid ${isChecked ? "var(--lvx-border-strong)" : "var(--lvx-border)"}`,
+                    opacity: isChecked ? "1" : ".6", transition: "all var(--lvx-dur-1) var(--lvx-ease)",
+                    minWidth: "0",
+                },
+            });
+
+            const chk = lvxH("input", {
+                type: "checkbox",
+                checked: isChecked,
+                ariaLabel: `选用字段：${it.label}`,
+                onchange: (e: Event) => {
+                    const st = (e.target as HTMLInputElement).checked;
+                    checkedMap.set(it.key, st);
+                    opts.onToggleCheck?.(it.key, st);
+                    render();
+                },
+            });
+            row.appendChild(chk);
+
+            row.appendChild(lvxH("span", {
+                text: it.label,
+                style: { fontSize: "11px", fontWeight: "700", color: "var(--lvx-text-muted)", width: "70px", flexShrink: "0" },
+            }));
+
+            const valWrap = lvxH("div", { style: { flex: "1", display: "flex", flexDirection: "column", minWidth: "0" } },
+                lvxH("span", { text: it.value, style: { fontSize: "12px", fontWeight: "600", color: "var(--lvx-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }),
+                it.original && it.original !== it.value ? lvxH("span", { text: `原：${it.original}`, style: { fontSize: "10px", color: "var(--lvx-text-faint)", textDecoration: "line-through" } }) : null,
+            );
+            row.appendChild(valWrap);
+
+            row.appendChild(lvxTag({ text: cf.label, tone: cf.tone, size: "sm" }));
+            list.appendChild(row);
+        }
+        root.appendChild(list);
+
+        const foot = lvxH("div", { style: { display: "flex", justifyContent: "flex-end", width: "100%", gap: "6px", paddingTop: "4px" } },
+            lvxButton({
+                label: "✓ 确认回填",
+                sm: true,
+                variant: "primary",
+                onClick: () => {
+                    const selected = opts.items.filter(i => checkedMap.get(i.key)).map(i => ({ key: i.key, value: i.value }));
+                    opts.onApply?.(selected);
+                },
+            }),
+        );
+        root.appendChild(foot);
+    };
+    render();
+    return root as HTMLDivElement;
+}
+
+/** 198. 快速预设快填条 QuickPresetChips（来源：管家 quick-event-flow 金额快填 / 常用 常用语预设） */
+export function lvxQuickPresetChips(opts: {
+    presets: Array<{ label: string; value: string | number }>;
+    value?: string | number;
+    customLabel?: string;
+    onSelect?: (val: string | number) => void;
+    onAddCustom?: (val: string) => void;
+}): HTMLDivElement {
+    let curVal = opts.value;
+    const root = lvxH("div", {
+        class: "lvx-presets",
+        role: "toolbar",
+        ariaLabel: "快捷预设",
+        style: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "5px", width: "100%" },
+    });
+
+    const render = () => {
+        root.innerHTML = "";
+        for (const p of opts.presets) {
+            const isAct = curVal === p.value;
+            const btn = lvxH("button", {
+                type: "button",
+                class: "lvx-pill-btn",
+                style: {
+                    fontSize: "11px", padding: "3px 9px", fontVariantNumeric: "tabular-nums",
+                    background: isAct ? "var(--lvx-brand)" : "var(--lvx-surface-sunken)",
+                    color: isAct ? "var(--lvx-on-brand)" : "var(--lvx-text)",
+                    borderColor: isAct ? "var(--lvx-brand)" : "var(--lvx-border)",
+                    fontWeight: isAct ? "700" : "500",
+                },
+                ariaPressed: isAct ? "true" : "false",
+                onclick: () => {
+                    curVal = p.value;
+                    opts.onSelect?.(p.value);
+                    render();
+                },
+            }, p.label);
+            root.appendChild(btn);
+        }
+
+        if (opts.onAddCustom) {
+            const addBtn = lvxH("button", {
+                type: "button",
+                class: "lvx-pill-btn",
+                style: { fontSize: "11px", padding: "3px 8px", color: "var(--lvx-brand)", borderColor: "color-mix(in srgb, var(--lvx-brand) 30%, transparent)" },
+                text: `+ ${opts.customLabel || "自定义"}`,
+                onclick: () => {
+                    const custom = window.prompt?.("输入自定义预设值：");
+                    if (custom && custom.trim()) opts.onAddCustom?.(custom.trim());
+                },
+            });
+            root.appendChild(addBtn);
+        }
+    };
+    render();
+    return root as HTMLDivElement;
+}
+
+/** 199. 周度负荷点阵规划卡 WeekLoadGrid（来源：打卡 fragments 习惯排期 / 考试 7日备考冲刺） */
+export function lvxWeekLoadGrid(opts: {
+    title?: string;
+    items: Array<{ name: string; days: boolean[] }>;
+    weekLabels?: string[];
+}): HTMLDivElement {
+    const labels = opts.weekLabels || ["一", "二", "三", "四", "五", "六", "日"];
+    const root = lvxH("div", {
+        class: "lvx-weekload",
+        role: "region",
+        ariaLabel: opts.title || "周度负荷点阵",
+        style: {
+            display: "flex", flexDirection: "column", gap: "8px", width: "100%",
+            padding: "10px 12px", borderRadius: "var(--lvx-r-lg)",
+            background: "var(--lvx-surface)", border: "1px solid var(--lvx-border)",
+            boxShadow: "var(--lvx-inner-sheen), var(--lvx-shadow-1)",
+        },
+    });
+
+    if (opts.title) {
+        root.appendChild(lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%" } },
+            lvxH("strong", { text: opts.title, style: { fontSize: "13px" } }),
+            lvxTag({ text: `${opts.items.length} 个规划项`, size: "sm" }),
+        ));
+    }
+
+    const grid = lvxH("div", { style: { display: "flex", flexDirection: "column", gap: "4px", width: "100%" } });
+    // Header row
+    const headRow = lvxH("div", { style: { display: "flex", alignItems: "center", gap: "4px", width: "100%", paddingBottom: "2px", borderBottom: "1px solid var(--lvx-border)" } },
+        lvxH("span", { text: "规划目标", style: { fontSize: "10px", fontWeight: "700", color: "var(--lvx-text-muted)", flex: "1", minWidth: "0" } }),
+        ...labels.map(l => lvxH("span", {
+            text: l,
+            style: { width: "18px", fontSize: "10px", fontWeight: "700", color: "var(--lvx-text-muted)", textAlign: "center", flexShrink: "0" },
+        })),
+    );
+    grid.appendChild(headRow);
+
+    for (const it of opts.items) {
+        const row = lvxH("div", { style: { display: "flex", alignItems: "center", gap: "4px", width: "100%", minWidth: "0" } },
+            lvxH("span", { text: it.name, style: { fontSize: "12px", fontWeight: "500", flex: "1", minWidth: "0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }),
+            ...it.days.slice(0, 7).map((on, di) => lvxH("span", {
+                text: on ? "●" : "·",
+                style: {
+                    width: "18px", height: "18px", display: "inline-flex", alignItems: "center", justifyContent: "center",
+                    fontSize: on ? "11px" : "16px", fontWeight: "800",
+                    color: on ? "var(--lvx-brand)" : "var(--lvx-text-faint)", flexShrink: "0",
+                },
+                title: `${it.name} · 周${labels[di]}：${on ? "已安排" : "空闲"}`,
+            })),
+        );
+        grid.appendChild(row);
+    }
+    root.appendChild(grid);
+
+    return root as HTMLDivElement;
+}
+
+/** 200. 里程碑达成庆祝主角卡 MilestoneCelebrationCard（200 号组件里程碑旗舰卡！对标 Magic UI Confetti Hero × Aceternity Glow Card） */
+export function lvxMilestoneCelebrationCard(opts: {
+    title: string;
+    subtitle?: string;
+    heroMetric: string;
+    targetMetric?: string;
+    unlockDate?: string;
+    tags?: string[];
+    onShare?: () => void;
+}): HTMLDivElement {
+    const root = lvxH("div", {
+        class: "lvx-milestonecard",
+        role: "region",
+        ariaLabel: `里程碑达成：${opts.title}`,
+        style: {
+            position: "relative", display: "flex", flexDirection: "column", alignItems: "center",
+            textAlign: "center", gap: "10px", width: "100%", padding: "20px 16px",
+            borderRadius: "var(--lvx-r-hero)",
+            background: "linear-gradient(145deg, color-mix(in srgb, var(--lvx-brand) 12%, var(--lvx-surface)) 0%, color-mix(in srgb, var(--lvx-energy) 10%, var(--lvx-surface)) 100%)",
+            border: "1.5px solid color-mix(in srgb, var(--lvx-brand) 40%, transparent)",
+            boxShadow: "var(--lvx-inner-sheen), 0 10px 30px -6px color-mix(in srgb, var(--lvx-brand) 28%, transparent)",
+            overflow: "hidden",
+        },
+    });
+
+    // Milestone Badge Circle with Celebration Glow
+    const trophy = lvxH("div", {
+        style: {
+            width: "56px", height: "56px", borderRadius: "50%",
+            background: "linear-gradient(135deg, var(--lvx-energy), var(--lvx-energy-strong))",
+            color: "#fff", display: "inline-flex", alignItems: "center", justifyContent: "center",
+            fontSize: "26px", lineHeight: "1", flexShrink: "0",
+            boxShadow: "0 6px 20px -2px color-mix(in srgb, var(--lvx-energy) 60%, transparent), inset 0 1px 0 rgba(255,255,255,0.45)",
+        },
+    }, "🏆");
+    root.appendChild(trophy);
+
+    const titleWrap = lvxH("div", { style: { display: "flex", flexDirection: "column", gap: "2px", width: "100%" } },
+        lvxH("strong", { text: opts.title, style: { fontSize: "16px", fontWeight: "750", color: "var(--lvx-text)", wordBreak: "break-word" } }),
+        opts.subtitle ? lvxH("span", { text: opts.subtitle, style: { fontSize: "12px", color: "var(--lvx-text-muted)" } }) : null,
+    );
+    root.appendChild(titleWrap);
+
+    // Hero Metric Pill
+    const heroBox = lvxH("div", {
+        style: {
+            display: "inline-flex", alignItems: "baseline", gap: "4px",
+            padding: "4px 14px", borderRadius: "var(--lvx-r-pill)",
+            background: "var(--lvx-surface-elevated)", border: "1px solid var(--lvx-border-strong)",
+            boxShadow: "var(--lvx-shadow-1)",
+        },
+    },
+        lvxH("span", { text: opts.heroMetric, style: { fontSize: "28px", fontWeight: "800", fontFamily: "var(--lvx-font-num)", fontVariantNumeric: "tabular-nums", color: "var(--lvx-brand)" } }),
+        opts.targetMetric ? lvxH("span", { text: ` / ${opts.targetMetric}`, style: { fontSize: "13px", fontWeight: "650", color: "var(--lvx-text-muted)" } }) : null,
+    );
+    root.appendChild(heroBox);
+
+    if (opts.tags?.length || opts.unlockDate) {
+        const metaRow = lvxH("div", { style: { display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: "5px" } },
+            opts.unlockDate ? lvxTag({ text: `📅 ${opts.unlockDate}`, tone: "neutral", size: "sm" }) : null,
+            ...(opts.tags || []).map(t => lvxTag({ text: t, tone: "brand", size: "sm" })),
+        );
+        root.appendChild(metaRow);
+    }
+
+    if (opts.onShare) {
+        const shareBtn = lvxButton({
+            label: "✨ 分享荣誉成就海报",
+            variant: "primary",
+            sm: true,
+            onClick: opts.onShare,
+        });
+        root.appendChild(shareBtn);
+    }
+
+    return root as HTMLDivElement;
+}

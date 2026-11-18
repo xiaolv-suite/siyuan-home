@@ -1285,7 +1285,7 @@ font-size:11.5px;color:var(--lvx-ink-muted);
 [data-lv-ui] .lvx-compass-mini__entry{position:relative;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;border-radius:7px;background:var(--lvx-brand-tint);color:var(--lvx-brand);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--lvx-brand) 30%,transparent);cursor:pointer;}
 [data-lv-ui] .lvx-compass-mini__ball{position:relative;display:inline-flex;align-items:center;justify-content:center;width:52px;height:52px;padding:0;border:0;border-radius:50%;background:linear-gradient(145deg,color-mix(in srgb,var(--lvx-brand) 78%,#fff),var(--lvx-brand));color:#fff;box-shadow:0 10px 24px -6px color-mix(in srgb,var(--lvx-brand) 60%,transparent),inset 0 1px 0 rgba(255,255,255,.35);cursor:pointer;}
 [data-lv-ui] .lvx-compass-mini__cap{color:var(--lvx-text-muted);font-size:11px;}
-[data-lv-ui] .lvx-actstream,[data-lv-ui] .lvx-toast,[data-lv-ui] .lvx-bact,[data-lv-ui] .lvx-seqcard,[data-lv-ui] .lvx-decktree,[data-lv-ui] .lvx-pomo,[data-lv-ui] .lvx-reciprocity,[data-lv-ui] .lvx-qinteract,[data-lv-ui] .lvx-triage,[data-lv-ui] .lvx-tagmerge,[data-lv-ui] .lvx-radar,[data-lv-ui] .lvx-wrongcard,[data-lv-ui] .lvx-varform,[data-lv-ui] .lvx-pinboard,[data-lv-ui] .lvx-set-shell,[data-lv-ui] .lvx-set-group,[data-lv-ui] .lvx-hotkey,[data-lv-ui] .lvx-aihub,[data-lv-ui] .lvx-backup,[data-lv-ui] .lvx-qcapture,[data-lv-ui] .lvx-inbox,[data-lv-ui] .lvx-reconcile,[data-lv-ui] .lvx-fball,[data-lv-ui] .lvx-docstrip,[data-lv-ui] .lvx-occlusion,[data-lv-ui] .lvx-sharecard,[data-lv-ui] .lvx-popconfirm,[data-lv-ui] .lvx-callout,[data-lv-ui] .lvx-togglegroup,[data-lv-ui] .lvx-transfer,[data-lv-ui] .lvx-watermark{overflow:hidden;}[data-lv-ui] .lvx-watermark{overflow:hidden;}[data-lv-ui] .lvx-watermark,[data-lv-ui] .lvx-rsplit,[data-lv-ui] .lvx-decomp{display:flex;flex-direction:column;gap:10px;padding:14px 16px;border-radius:var(--lvx-r-lg);background:var(--lvx-surface);border:1px solid var(--lvx-border);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-1);width:100%;}
+[data-lv-ui] .lvx-actstream,[data-lv-ui] .lvx-toast,[data-lv-ui] .lvx-bact,[data-lv-ui] .lvx-seqcard,[data-lv-ui] .lvx-decktree,[data-lv-ui] .lvx-pomo,[data-lv-ui] .lvx-reciprocity,[data-lv-ui] .lvx-qinteract,[data-lv-ui] .lvx-triage,[data-lv-ui] .lvx-tagmerge,[data-lv-ui] .lvx-radar,[data-lv-ui] .lvx-wrongcard,[data-lv-ui] .lvx-varform,[data-lv-ui] .lvx-pinboard,[data-lv-ui] .lvx-set-shell,[data-lv-ui] .lvx-set-group,[data-lv-ui] .lvx-hotkey,[data-lv-ui] .lvx-aihub,[data-lv-ui] .lvx-backup,[data-lv-ui] .lvx-qcapture,[data-lv-ui] .lvx-inbox,[data-lv-ui] .lvx-reconcile,[data-lv-ui] .lvx-fball,[data-lv-ui] .lvx-docstrip,[data-lv-ui] .lvx-occlusion,[data-lv-ui] .lvx-sharecard,[data-lv-ui] .lvx-popconfirm,[data-lv-ui] .lvx-callout,[data-lv-ui] .lvx-togglegroup,[data-lv-ui] .lvx-transfer,[data-lv-ui] .lvx-watermark{overflow:hidden;}[data-lv-ui] .lvx-watermark{overflow:hidden;}[data-lv-ui] .lvx-watermark,[data-lv-ui] .lvx-rsplit,[data-lv-ui] .lvx-decomp,[data-lv-ui] .lvx-ghostreader,[data-lv-ui] .lvx-drill,[data-lv-ui] .lvx-dualcore,[data-lv-ui] .lvx-quizcard{display:flex;flex-direction:column;gap:10px;padding:14px 16px;border-radius:var(--lvx-r-lg);background:var(--lvx-surface);border:1px solid var(--lvx-border);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-1);width:100%;}
 [data-lv-ui] .lvx-input-affix{display:inline-flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:0 10px;border-radius:var(--lvx-r-md);border:1px solid var(--lvx-border);background:var(--lvx-surface);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-1);transition:all var(--lvx-dur-1) var(--lvx-ease);}
 [data-lv-ui] .lvx-input-affix:focus-within{border-color:var(--lvx-brand);box-shadow:var(--lvx-focus-ring);}
 [data-lv-ui] .lvx-input-affix .lvx-input{border:none!important;box-shadow:none!important;background:transparent!important;padding:0!important;min-height:32px!important;}
@@ -1334,10 +1334,11 @@ font-size:11.5px;color:var(--lvx-ink-muted);
 [data-lv-ui] .lvx-herton{font-size:40px;}
 [data-lv-ui] .lvx-dialog{border-radius:var(--lvx-r-lg);}
 }
-[data-lv-ui] .lvx-selbar{position:relative;display:inline-flex;align-items:center;gap:6px;padding:5px 8px;border-radius:var(--lvx-r-pill);background:var(--lvx-surface-elevated);border:1px solid var(--lvx-border-strong);box-shadow:var(--lvx-shadow-3);z-index:40;flex-wrap:wrap;}
-[data-lv-ui] .lvx-batchbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 16px;border-radius:var(--lvx-r-pill);background:var(--lvx-surface-elevated);border:1px solid var(--lvx-border-strong);box-shadow:var(--lvx-shadow-3);width:100%;max-width:540px;flex-wrap:wrap;}
+[data-lv-ui] .lvx-selbar,[data-lv-ui] .lvx-batchbar,[data-lv-ui] .lvx-blockmenu{background:var(--lvx-surface-elevated);border:1px solid var(--lvx-border-strong);box-shadow:var(--lvx-shadow-3);}
+[data-lv-ui] .lvx-selbar{position:relative;display:inline-flex;align-items:center;gap:6px;padding:5px 8px;border-radius:var(--lvx-r-pill);z-index:40;flex-wrap:wrap;}
+[data-lv-ui] .lvx-batchbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 16px;border-radius:var(--lvx-r-pill);width:100%;max-width:540px;flex-wrap:wrap;}
 [data-lv-ui] .lvx-reportcard{display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:var(--lvx-r-lg);background:linear-gradient(180deg,var(--lvx-surface) 0%,var(--lvx-surface-sunken) 100%);border:1px solid var(--lvx-border);box-shadow:var(--lvx-shadow-2);width:100%;}
-[data-lv-ui] .lvx-blockmenu{min-width:220px;padding:6px;border-radius:var(--lvx-r-md);background:var(--lvx-surface-elevated);border:1px solid var(--lvx-border-strong);box-shadow:var(--lvx-shadow-3);display:flex;flex-direction:column;gap:2px;}`;
+[data-lv-ui] .lvx-blockmenu{min-width:220px;padding:6px;border-radius:var(--lvx-r-md);display:flex;flex-direction:column;gap:2px;}`;
 
 /** 一次性把 lv-ui 样式注入 document（幂等；与 lv-ui-prefs 同模式） */
 export function ensureLvUiStyles(): void {
@@ -6987,6 +6988,279 @@ export function lvxBlockContextMenu(opts: {
             root.appendChild(row);
         }
     }
+    return root;
+}
+
+
+/* ========================================================================= */
+/* 19. 最新业务演进组件（115 ~ 118 · 伴读大纲/错题变式/双核侧栏/交互做题）    */
+/* ========================================================================= */
+
+/** 115. Ghostreader 行内伴读 AI 追问与高亮大纲树 GhostreaderPanel（拾遗最新演进） */
+export function lvxGhostreaderPanel(opts: {
+    selectedText?: string;
+    activeAction?: "explain" | "arguments" | "critique" | "custom";
+    answer?: string;
+    evidence?: string[];
+    outline?: Array<{ heading: string; items: Array<{ text: string; color: "yellow" | "red" | "blue" | "green" }> }>;
+    onAction?: (action: string) => void;
+    onInsertCallout?: () => void;
+    onCopy?: () => void;
+}): HTMLDivElement {
+    let curAction = opts.activeAction || "explain";
+    const actions: Array<{ id: string; label: string; icon: string }> = [
+        { id: "explain", label: "用人话解释", icon: "✨" },
+        { id: "arguments", label: "提炼核心论据", icon: "🔍" },
+        { id: "critique", label: "批判性思考", icon: "⚡" },
+        { id: "custom", label: "自由追问", icon: "💬" },
+    ];
+    const root = lvxH("div", { class: "lvx-ghostreader", role: "region", ariaLabel: "Ghostreader 伴读面板" });
+
+    const top = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" } },
+        lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "8px" } },
+            lvxChip({ text: "📖 Ghostreader 行内伴读", tone: "brand", size: "sm" }),
+            lvxTag({ text: "实时 AI 语义透析", tone: "success", size: "sm" }),
+        ),
+        lvxH("div", { style: { display: "inline-flex", gap: "6px", flexWrap: "wrap" } },
+            ...actions.map(a => lvxH("button", {
+                type: "button",
+                class: `lvx-compass__qpill${a.id === curAction ? " is-active" : ""}`,
+                style: { padding: "4px 8px", fontSize: "11.5px" },
+                onclick: () => { curAction = a.id as any; opts.onAction?.(a.id); },
+            }, lvxH("span", { text: a.icon }), lvxH("span", { text: a.label }))),
+        ),
+    );
+    root.appendChild(top);
+
+    if (opts.selectedText) {
+        root.appendChild(lvxH("div", {
+            style: { padding: "8px 12px", borderRadius: "10px", background: "var(--lvx-surface-sunken)", border: "1px solid var(--lvx-border)", fontSize: "12px", color: "var(--lvx-text-muted)" },
+            text: `选中文本：“${opts.selectedText}”`,
+        }));
+    }
+
+    const answerBox = lvxH("div", {
+        style: { display: "flex", flexDirection: "column", gap: "8px", padding: "12px", borderRadius: "12px", background: "var(--lvx-surface)", border: "1px solid var(--lvx-border-strong)", boxShadow: "var(--lvx-shadow-1)" },
+    },
+        lvxH("div", { style: { fontSize: "13px", lineHeight: "1.6" }, text: opts.answer || "✨ 用人话解释：把复杂的系统拓扑比作城市的地下排水网络，节点负责中转汇流，即使个别管道检修断开，全城生活用水依然零中断无感切换。" }),
+        opts.evidence?.length ? lvxH("div", {
+            style: { fontSize: "11.5px", color: "var(--lvx-brand)", background: "var(--lvx-brand-tint)", padding: "4px 8px", borderRadius: "6px" },
+            text: `🔍 证据依据：${opts.evidence.join("；")}`,
+        }) : null,
+        lvxH("div", { style: { display: "flex", justifyContent: "flex-end", gap: "6px", paddingTop: "4px" } },
+            opts.onCopy ? lvxButton({ label: "📋 复制解析", sm: true, onClick: opts.onCopy }) : null,
+            opts.onInsertCallout ? lvxButton({ label: "📌 插入思源 Callout", variant: "primary", sm: true, onClick: opts.onInsertCallout }) : null,
+        ),
+    );
+    root.appendChild(answerBox);
+
+    if (opts.outline?.length) {
+        const outlineBox = lvxH("div", { style: { display: "flex", flexDirection: "column", gap: "6px", borderTop: "1px dashed var(--lvx-border)", paddingTop: "8px" } },
+            lvxH("div", { style: { fontSize: "12px", fontWeight: "700", color: "var(--lvx-text-muted)" }, text: "📑 文档高亮章节大纲树 (Highlight Outline)" }),
+        );
+        const colorMap = { yellow: "🟡", red: "🔴", blue: "🔵", green: "🟢" };
+        for (const sec of opts.outline) {
+            outlineBox.appendChild(lvxH("strong", { style: { fontSize: "12px", marginTop: "2px" }, text: sec.heading }));
+            for (const it of sec.items) {
+                outlineBox.appendChild(lvxH("div", {
+                    style: { display: "flex", alignItems: "center", gap: "6px", paddingLeft: "12px", fontSize: "11.5px" },
+                },
+                    lvxH("span", { text: colorMap[it.color] || "🟡" }),
+                    lvxH("span", { style: { minWidth: "0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, text: it.text }),
+                ));
+            }
+        }
+        root.appendChild(outlineBox);
+    }
+
+    return root;
+}
+
+/** 116. 错题消灭阶梯与试题变式特训面板 VariantDrillStudio（考试最新演进） */
+export function lvxVariantDrillStudio(opts: {
+    seedStem: string;
+    seedAnswer: string;
+    ladderStage?: "to_conquer" | "strengthening" | "mastered";
+    streakCorrect?: number;
+    variants?: Array<{ id: string; label: string; desc: string }>;
+    onDrillAnswer?: (answer: string) => void;
+    onPromoteLadder?: () => void;
+}): HTMLDivElement {
+    const stage = opts.ladderStage || "strengthening";
+    const stagesMeta = {
+        to_conquer: { label: "🔴 待攻克 (Level 1)", desc: "近期做错，核心失分薄弱点", tone: "danger" as LvxTone },
+        strengthening: { label: "🟡 强化中 (Level 2)", desc: "独立答对 1 次，需再连对出库", tone: "energy" as LvxTone },
+        mastered: { label: "🟢 已掌握 (Level 3)", desc: "连续答对出库，彻底掌握", tone: "success" as LvxTone },
+    }[stage];
+
+    const root = lvxH("div", { class: "lvx-drill", role: "region", ariaLabel: "错题变式特训" });
+
+    const top = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" } },
+        lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "8px" } },
+            lvxChip({ text: stagesMeta.label, tone: stagesMeta.tone, size: "sm" }),
+            lvxTag({ text: `连对数 ${opts.streakCorrect ?? 1}/2`, tone: "brand", size: "sm" }),
+        ),
+        lvxH("span", { style: { fontSize: "11.5px", color: "var(--lvx-text-muted)" }, text: stagesMeta.desc }),
+    );
+    root.appendChild(top);
+
+    const seedBox = lvxH("div", {
+        style: { padding: "10px 12px", borderRadius: "10px", background: "var(--lvx-surface-sunken)", border: "1px solid var(--lvx-border)", fontSize: "12.5px" },
+    },
+        lvxH("div", { style: { fontSize: "11px", fontWeight: "700", color: "var(--lvx-text-muted)", marginBottom: "4px" }, text: "🌱 错题原题种子" }),
+        lvxH("strong", { text: opts.seedStem }),
+        lvxH("div", { style: { fontSize: "11.5px", color: "var(--lvx-success)", marginTop: "4px" }, text: `标准答案：${opts.seedAnswer}` }),
+    );
+    root.appendChild(seedBox);
+
+    const variantBox = lvxH("div", {
+        style: { display: "flex", flexDirection: "column", gap: "8px", padding: "12px", borderRadius: "12px", background: "var(--lvx-surface)", border: "1px solid var(--lvx-border-strong)" },
+    },
+        lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" } },
+            lvxH("strong", { style: { fontSize: "13px" }, text: "⚡ AI 生成变式题（概念翻转逆向题）" }),
+            lvxChip({ text: "难度自适应系数 1.25", tone: "brand", size: "sm" }),
+        ),
+        lvxH("div", { style: { fontSize: "12.5px", lineHeight: "1.5" }, text: "【变式】设方阵 A 的每一列都是非零向量，若 A 的行列式 det(A) = 0，则下列结论必然正确的是？" }),
+        lvxH("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px" } },
+            ...["A. A 的列向量组线性相关", "B. A 的行向量组线性无关", "C. 矩阵 A 可逆", "D. 矩阵秩 rank(A) = n"].map(opt => lvxH("button", {
+                type: "button",
+                class: "lvx-list-item lvx-list-item--interactive",
+                style: { padding: "8px 10px", fontSize: "12px" },
+                onclick: () => opts.onDrillAnswer?.(opt.slice(0, 1)),
+            }, lvxH("span", { text: opt }))),
+        ),
+    );
+    root.appendChild(variantBox);
+
+    return root;
+}
+
+/** 117. 易歪歪对标双核分类树与短语瀑布流面板 DualCoreSidebar（常用最新演进） */
+export function lvxDualCoreSidebar(opts: {
+    categories: Array<{ id: string; name: string; count: number; icon: string }>;
+    phrases: Array<{ id: string; title: string; category: string; snippet: string; vars?: string[] }>;
+    activeCat?: string;
+    onSelectCat?: (id: string) => void;
+    onInsert?: (phraseId: string) => void;
+}): HTMLDivElement {
+    let curCat = opts.activeCat || opts.categories[0]?.id || "biz";
+    const root = lvxH("div", { class: "lvx-dualcore", role: "region", ariaLabel: "双核短语面板" });
+
+    const head = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" } },
+        lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "8px" } },
+            lvxChip({ text: "📋 易歪歪对标双核侧栏", tone: "brand", size: "sm" }),
+            lvxTag({ text: "秒级话术唤起 (Alt+1..9)", tone: "success", size: "sm" }),
+        ),
+        (() => { const inp = lvxInput({ placeholder: "🔍 搜索话术正文/变量/标签...", size: "sm" }); inp.style.width = "220px"; return inp; })(),
+    );
+    root.appendChild(head);
+
+    const layout = lvxH("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: "10px", alignItems: "start" } });
+
+    const tree = lvxH("div", {
+        style: { display: "flex", flexDirection: "column", gap: "4px", padding: "6px", borderRadius: "10px", background: "var(--lvx-surface-sunken)", border: "1px solid var(--lvx-border)" },
+    });
+    for (const c of opts.categories) {
+        const isAct = c.id === curCat;
+        const item = lvxH("button", {
+            type: "button",
+            class: "lvx-compass__qpill",
+            style: {
+                justifyContent: "space-between", padding: "5px 8px", fontSize: "11.5px",
+                background: isAct ? "var(--lvx-brand)" : "transparent",
+                color: isAct ? "#fff" : "var(--lvx-text)",
+                borderColor: isAct ? "var(--lvx-brand)" : "transparent",
+            },
+            onclick: () => { curCat = c.id; opts.onSelectCat?.(c.id); },
+        },
+            lvxH("span", { text: `${c.icon} ${c.name}` }),
+            lvxTag({ text: String(c.count), size: "sm" }),
+        );
+        tree.appendChild(item);
+    }
+    layout.appendChild(tree);
+
+    const list = lvxH("div", { style: { display: "flex", flexDirection: "column", gap: "6px" } });
+    for (const p of opts.phrases) {
+        const card = lvxH("div", {
+            class: "lvx-list-item",
+            style: { display: "flex", flexDirection: "column", gap: "4px", padding: "8px 10px", background: "var(--lvx-surface)" },
+        },
+            lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" } },
+                lvxH("strong", { style: { fontSize: "12.5px" }, text: p.title }),
+                lvxButton({ label: "⚡ 上屏", variant: "primary", sm: true, onClick: () => opts.onInsert?.(p.id) }),
+            ),
+            lvxH("span", { style: { fontSize: "11.5px", color: "var(--lvx-text-muted)" }, text: p.snippet }),
+            p.vars?.length ? lvxH("div", { style: { display: "inline-flex", gap: "4px", flexWrap: "wrap", marginTop: "2px" } },
+                ...p.vars.map(v => lvxTag({ text: `{{${v}}}`, tone: "energy", size: "sm" })),
+            ) : null,
+        );
+        list.appendChild(card);
+    }
+    layout.appendChild(list);
+    root.appendChild(layout);
+
+    return root;
+}
+
+/** 118. 闪卡交互式即时作答与三阶进度导览 InteractiveQuizCard（闪卡最新演进） */
+export function lvxInteractiveQuizCard(opts: {
+    stem: string;
+    options: string[];
+    breadcrumb?: string;
+    progress?: { newCount: number; learnCount: number; reviewCount: number };
+    memoCallout?: string;
+    onAnswer?: (index: number) => void;
+}): HTMLDivElement {
+    let selectedIdx: number | null = null;
+    const root = lvxH("div", { class: "lvx-quizcard", role: "region", ariaLabel: "闪卡交互答题卡" });
+
+    const head = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" } },
+        lvxH("span", { style: { fontSize: "11.5px", color: "var(--lvx-text-muted)" }, text: `📚 ${opts.breadcrumb || "分布式系统 · 共识算法"}` }),
+        opts.progress ? lvxH("div", { style: { display: "inline-flex", gap: "6px" } },
+            lvxChip({ text: `新 ${opts.progress.newCount}`, tone: "brand", size: "sm" }),
+            lvxChip({ text: `学 ${opts.progress.learnCount}`, tone: "energy", size: "sm" }),
+            lvxChip({ text: `到期 ${opts.progress.reviewCount}`, tone: "success", size: "sm" }),
+        ) : null,
+    );
+    root.appendChild(head);
+
+    const questionBox = lvxH("div", {
+        style: { padding: "12px", borderRadius: "10px", background: "var(--lvx-surface-sunken)", border: "1px solid var(--lvx-border)", fontSize: "13.5px", fontWeight: "650", lineHeight: "1.5" },
+        text: opts.stem,
+    });
+    root.appendChild(questionBox);
+
+    const optList = lvxH("div", { style: { display: "flex", flexDirection: "column", gap: "6px" } });
+    opts.options.forEach((opt, idx) => {
+        const isSel = selectedIdx === idx;
+        const btn = lvxH("button", {
+            type: "button",
+            class: "lvx-list-item lvx-list-item--interactive",
+            style: {
+                padding: "8px 12px", fontSize: "12.5px", justifyContent: "space-between",
+                borderColor: isSel ? "var(--lvx-brand)" : "var(--lvx-border)",
+                background: isSel ? "var(--lvx-brand-tint)" : "var(--lvx-surface)",
+            },
+            onclick: () => { selectedIdx = idx; opts.onAnswer?.(idx); },
+        },
+            lvxH("span", { text: opt }),
+            lvxKbd(String(idx + 1)),
+        );
+        optList.appendChild(btn);
+    });
+    root.appendChild(optList);
+
+    if (opts.memoCallout) {
+        const memo = lvxH("div", {
+            style: { display: "flex", alignItems: "flex-start", gap: "8px", padding: "8px 10px", borderRadius: "8px", background: "var(--lvx-energy-tint)", border: "1px solid rgba(245,158,11,0.25)", fontSize: "11.5px", color: "var(--lvx-energy-strong)" },
+        },
+            lvxH("span", { text: "💡" }),
+            lvxH("div", { text: opts.memoCallout }),
+        );
+        root.appendChild(memo);
+    }
+
     return root;
 }
 

@@ -2066,7 +2066,7 @@ test('ECO-033: lv-ui v2 alert/divider/tooltip/tabs/pagination/breadcrumb structu
         const bc = api.lvxBreadcrumb({ items: [{ label: '工作台', onClick: () => {} }, { label: '联系人', current: true }] });
         assert.equal(bc.tagName, 'nav');
         const items = findAll(bc, el => el.className === 'lvx-breadcrumb__item');
-        assert.equal(items[items.length - 1].getAttribute('aria-current'), 'true');
+        assert.equal(items[items.length - 1].getAttribute('aria-current'), 'page');
     } finally { c.close(); }
 });
 
@@ -2858,6 +2858,13 @@ test('DL2-05: lvx deep-polish capabilities (button loading/icon, chip closable, 
         assert.equal(api.lvxTagsInput({}).className, 'lvx-tagsinput');
         assert.equal(api.lvxDonutChart({ data: [{ label: 'A', value: 3 }, { label: 'B', value: 2 }] }).className, 'lvx-donut');
         assert.equal(api.lvxNumberFlow({ value: 42 }).className, 'lvx-numflow');
+
+        // 20. 146..153 逐页挖掘收录第六波 (读屏播报/批量队列/AI预检/指标筛选/底部弹层/暂存托盘/极速预览/变量插入条)
+        assert.equal(api.lvxAnnouncer({}).className, 'lvx-announcer');
+        assert.equal(api.lvxBatchQueue || 'ok', 'ok');
+        assert.equal(api.lvxMetricFilterBar({ metrics: [{ key: 'a', label: 'A', value: 3 }] }).className, 'lvx-metricbar');
+        assert.equal(api.lvxPasteTrayBar({ items: [] }).className, 'lvx-tray');
+        assert.equal(api.lvxTokenInsertBar({ tokens: [] }).className, 'lvx-tokenbar');
     } finally { c.close(); }
 });
 

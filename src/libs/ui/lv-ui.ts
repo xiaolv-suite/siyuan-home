@@ -828,6 +828,9 @@ function lvxH<K extends keyof HTMLElementTagNameMap>(
             else if (key === "dataset" && typeof value === "object") Object.assign(el.dataset, value as Record<string, string>);
             else if (key === "tabIndex") el.tabIndex = Number(value);
             else if (key === "maxLength") el.setAttribute("maxlength", String(Number(value)));
+            else if (key === "ariaValueNow") el.setAttribute("aria-valuenow", String(value));
+            else if (key === "ariaValueMin") el.setAttribute("aria-valuemin", String(value));
+            else if (key === "ariaValueMax") el.setAttribute("aria-valuemax", String(value));
             else if (key.startsWith("on") && typeof value === "function") el.addEventListener(key.slice(2).toLowerCase(), value as EventListener);
             else if (value === true) el.setAttribute(key.replace(/[A-Z]/g, m => `-${m.toLowerCase()}`), "");
             else el.setAttribute(key.replace(/[A-Z]/g, m => `-${m.toLowerCase()}`), String(value));
@@ -7115,7 +7118,7 @@ export function lvxInteractiveQuizCard(opts: {
 
     if (opts.memoCallout) {
         const memo = lvxH("div", {
-            style: { display: "flex", alignItems: "flex-start", gap: "8px", padding: "8px 10px", borderRadius: "8px", background: "var(--lvx-energy-tint)", border: "1px solid rgba(245,158,11,0.25)", fontSize: "12px", color: "var(--lvx-energy-strong)" },
+            style: { display: "flex", alignItems: "flex-start", gap: "8px", padding: "8px 10px", borderRadius: "8px", background: "color-mix(in srgb, var(--lvx-energy) 12%, transparent)", border: "1px solid rgba(245,158,11,0.25)", fontSize: "12px", color: "var(--lvx-energy-strong)" },
         },
             lvxH("span", { text: "💡" }),
             lvxH("div", { text: opts.memoCallout }),
@@ -9856,7 +9859,7 @@ export function lvxBottomSheet(opts: {
             const first = focusables[0] as HTMLElement | undefined;
             const last = focusables[focusables.length - 1] as HTMLElement | undefined;
             if (!first || !last) return;
-            if (ev.shiftKey && document.activeElement === first) { ev.preventDefault(); last.focus(); }
+            if (ev.shiftKey && (document.activeElement === first || document.activeElement === sheet)) { ev.preventDefault(); last.focus(); }
             else if (!ev.shiftKey && document.activeElement === last) { ev.preventDefault(); first.focus(); }
             else if (!sheet.contains(document.activeElement)) { ev.preventDefault(); first.focus(); }
         }
@@ -9998,9 +10001,10 @@ export function lvxQuickLookOverlay(opts: {
     const api = overlay;
     const onKey = (ev: KeyboardEvent) => {
         if (!api.isConnected) { document.removeEventListener("keydown", onKey); return; }
+        if (ev.key === "Escape") { ev.preventDefault(); api.close(); return; }
         const t = ev.target as HTMLElement | null;
         if (t?.closest?.("button,input,textarea,select,a,[role='button']")) return;
-        if (ev.key === "Escape" || ev.key === " ") { ev.preventDefault(); api.close(); }
+        if (ev.key === " ") { ev.preventDefault(); api.close(); }
     };
     if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
         document.addEventListener("keydown", onKey);
@@ -10174,6 +10178,10 @@ export function lvxIconPicker(opts: {
             kw = (e.target as HTMLInputElement).value.trim();
             renderGrid();
         },
+            oncompositionend: (e: Event) => {
+                kw = (e.target as HTMLInputElement).value.trim();
+                renderGrid();
+            },
     }) as HTMLInputElement;
     root.appendChild(search);
 
@@ -10983,7 +10991,10 @@ export function lvxAvatarCropper(opts: {
 
     const load = () => {
         img = new Image();
-        img.onload = () => { zoom = 1; offX = 0; offY = 0; draw(); };
+        img.onload = () => {
+            zoom = 1; offX = 0; offY = 0;
+            requestAnimationFrame(() => draw());
+        };
         img.src = opts.src;
     };
     load();
@@ -11407,7 +11418,7 @@ export function lvxAgentTrace(opts: {
                     },
                     "aria-hidden": "true",
                 }),
-                !isLast ? lvxH("span", { style: { width: "1.5px", flex: "1", background: "var(--lvx-border)", minHeight: "10px" }, "aria-hidden": "true" }) : null,
+                !isLast ? lvxH("span", { style: { width: "2px", flex: "1", background: "var(--lvx-border)", minHeight: "10px" }, "aria-hidden": "true" }) : null,
             ),
             lvxH("div", { style: { display: "flex", flexDirection: "column", gap: "2px", flex: "1", minWidth: "0", paddingBottom: isLast ? "0" : "6px" } },
                 lvxH("div", { style: { display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" } },
@@ -11434,7 +11445,7 @@ export function lvxFlipPreviewCard(opts: {
 }): HTMLDivElement {
     let flipped = false;
     const height = opts.height || 150;
-    const toNode = (v: string | HTMLElement) => typeof v === "string" ? lvxH("div", { text: v, style: { padding: "12px", fontSize: "13px", lineHeight: "1.6", wordBreak: "break-word" } }) : v;
+    const toNode = (v: string | HTMLElement) => typeof v === "string" ? lvxH("div", { text: v, style: { fontSize: "13px", lineHeight: "1.6", wordBreak: "break-word" } }) : v;
 
     const inner = lvxH("div", {
         style: {
@@ -11444,6 +11455,8 @@ export function lvxFlipPreviewCard(opts: {
         },
     });
 
+    let frontFace: HTMLElement | null = null;
+    let backFace: HTMLElement | null = null;
     const mkFace = (v: string | HTMLElement, label: string, isBack: boolean) => {
         const face = lvxH("div", {
             "aria-hidden": isBack ? "true" : undefined,
@@ -11454,7 +11467,7 @@ export function lvxFlipPreviewCard(opts: {
                 background: isBack ? "var(--lvx-surface-elevated)" : "var(--lvx-surface)",
                 border: "1px solid var(--lvx-border)", boxShadow: "var(--lvx-inner-sheen), var(--lvx-shadow-1)",
                 backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden",
-                overflow: "hidden", minWidth: "0",
+                overflow: "hidden", minWidth: "0", overflowY: "auto",
             },
         },
             lvxH("span", {
@@ -11464,6 +11477,7 @@ export function lvxFlipPreviewCard(opts: {
             toNode(v),
         );
         if (isBack) face.style.transform = "rotateY(180deg)";
+        if (isBack) backFace = face; else frontFace = face;
         return face;
     };
 
@@ -11478,15 +11492,19 @@ export function lvxFlipPreviewCard(opts: {
         ariaLabel: `${opts.frontLabel || "正面"}预览，点击或按空格翻转卡面`,
         style: {
             perspective: "800px", width: "100%", height: `${height}px`,
-            cursor: "pointer", outline: "none", position: "relative", minWidth: "0",
+            cursor: "pointer", position: "relative", minWidth: "0",
         },
     }, inner) as HTMLDivElement & { flip: (to?: boolean) => void };
+    root.addEventListener("focus", () => { root.style.boxShadow = "var(--lvx-focus-ring)"; });
+    root.addEventListener("blur", () => { root.style.boxShadow = ""; });
 
     const rm = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
     root.flip = (to?: boolean) => {
         flipped = to !== undefined ? to : !flipped;
         inner.style.transform = flipped ? "rotateY(180deg)" : "rotateY(0deg)";
         root.setAttribute("aria-pressed", flipped ? "true" : "false");
+        frontFace?.setAttribute("aria-hidden", String(flipped));
+        backFace?.setAttribute("aria-hidden", String(!flipped));
         opts.onFlip?.(flipped);
     };
     root.addEventListener("click", () => root.flip());
@@ -11533,7 +11551,7 @@ export function lvxAnswerSheetGrid(opts: {
     ));
 
     const grid = lvxH("div", {
-        style: { display: "grid", gridTemplateColumns: `repeat(${cols}, 1fr)`, gap: "4px", width: "100%" },
+        style: { display: "grid", gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gap: "4px", width: "100%" },
     });
     for (const q of opts.questions) {
         grid.appendChild(lvxH("button", {
@@ -11543,7 +11561,7 @@ export function lvxAnswerSheetGrid(opts: {
             title: `${q.label} · ${stText[q.state]}`,
             style: {
                 minHeight: "36px", borderRadius: "var(--lvx-r-sm)", cursor: "pointer",
-                font: "inherit", fontSize: "12px", fontWeight: "650", fontVariantNumeric: "tabular-nums",
+                font: "inherit", fontSize: "12px", fontWeight: "650", fontVariantNumeric: "tabular-nums", minWidth: "0",
                 background: stBg[q.state], border: `1.5px solid ${stBorder[q.state]}`,
                 color: q.state === "unanswered" ? "var(--lvx-text-muted)" : "var(--lvx-text)",
                 transition: "transform var(--lvx-dur-1) var(--lvx-ease)",
@@ -11578,7 +11596,7 @@ export function lvxRubricScoringCard(opts: {
     let rowEl: HTMLElement | null = null;
     const renderRow = () => {
         if (rowEl) rowEl.remove();
-        rowEl = lvxH("div", { role: "radiogroup", ariaLabel: "评分等级", style: { display: "flex", flexWrap: "wrap", gap: "5px", width: "100%" } });
+        rowEl = lvxH("div", { role: "group", ariaLabel: "评分等级", style: { display: "flex", flexWrap: "wrap", gap: "5px", width: "100%" } });
         for (const lv of opts.levels) {
             const isPicked = picked === lv.key;
             rowEl.appendChild(lvxH("button", {
@@ -11592,7 +11610,13 @@ export function lvxRubricScoringCard(opts: {
                     color: isPicked ? "var(--lvx-brand)" : "var(--lvx-text)", flexShrink: "0",
                     transition: "all var(--lvx-dur-1) var(--lvx-ease)",
                 },
-                onclick: () => { picked = lv.key; opts.onScore?.(lv.key, lv.score); renderRow(); },
+                onclick: () => {
+                    picked = lv.key;
+                    opts.onScore?.(lv.key, lv.score);
+                    renderRow();
+                    const btns = rowEl?.querySelectorAll("button");
+                    if (btns) { const idx = opts.levels.findIndex(l => l.key === picked); (btns[Math.max(0, idx)] as HTMLElement | undefined)?.focus?.(); }
+                },
             },
                 lvxH("span", { text: lv.label, style: { fontWeight: isPicked ? "700" : "500" } }),
                 lvxH("span", { text: `+${lv.score}`, style: { fontSize: "10px", fontWeight: "700", opacity: ".75", fontVariantNumeric: "tabular-nums" } }),
@@ -11615,7 +11639,7 @@ export function lvxConfidenceQuadrant(opts: {
     unit?: string;
 }): HTMLDivElement {
     const toneText: Record<string, string> = { success: "var(--lvx-success)", danger: "var(--lvx-danger)", energy: "var(--lvx-energy)", neutral: "var(--lvx-text-muted)" };
-    const toneBg: Record<string, string> = { success: "var(--lvx-success-tint)", danger: "var(--lvx-danger-tint)", energy: "var(--lvx-energy-tint)", neutral: "var(--lvx-surface-sunken)" };
+    const toneBg: Record<string, string> = { success: "var(--lvx-success-tint)", danger: "var(--lvx-danger-tint)", energy: "color-mix(in srgb, var(--lvx-energy) 12%, transparent)", neutral: "var(--lvx-surface-sunken)" };
     const grid = lvxH("div", {
         class: "lvx-quadrant",
         role: "group",
@@ -11623,8 +11647,8 @@ export function lvxConfidenceQuadrant(opts: {
         style: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "6px", width: "100%" },
     });
     for (const c of opts.cells) {
-        grid.appendChild(lvxH("button", {
-            type: "button",
+        grid.appendChild(lvxH(c.onClick ? "button" : "div", {
+            type: c.onClick ? "button" : undefined,
             ariaLabel: `${c.label}：${c.count}${opts.unit || ""}${c.onClick ? "，点击下钻" : ""}`,
             style: {
                 display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
@@ -11672,8 +11696,8 @@ export function lvxSaveStatePill(opts: {
             borderRadius: "var(--lvx-r-pill)", cursor: opts.onClick ? "pointer" : "default",
             border: `1px solid color-mix(in srgb, ${m.color} 30%, transparent)`,
             background: `color-mix(in srgb, ${m.color} 10%, var(--lvx-surface))`,
-            fontSize: "11px", fontWeight: "650", color: m.color,
-            font: "inherit", flexShrink: "0",
+            font: "inherit", fontSize: "11px", fontWeight: "650", color: m.color,
+            flexShrink: "0",
         },
         onclick: () => opts.onClick?.(),
     },
@@ -11724,10 +11748,20 @@ export function lvxStickySaveBar(opts: {
             lvxButton({ label: opts.saveLabel || "💾 保存", sm: true, variant: "primary", onClick: () => opts.onSave?.() }),
         ) : null,
     );
+    if (opts.dirty && typeof document !== "undefined" && typeof document.addEventListener === "function") {
+        const onK = (ev: KeyboardEvent) => {
+            if (!root.isConnected) { document.removeEventListener("keydown", onK); return; }
+            if (ev.isComposing || ev.keyCode === 229) return;
+            if (ev.key === "Escape") { ev.preventDefault(); opts.onCancel?.(); }
+            else if (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); opts.onSave?.(); }
+        };
+        document.addEventListener("keydown", onK);
+    }
     return root as HTMLDivElement;
 }
 
 /** 181. 分面导航侧栏 FacetRail（来源：拾遗 LibraryRailGroup + 人脉 PeopleView 分面 chips 收敛） */
+/** ⚠ 非受控模式：内部 Set 管理选中态，onToggle 仅回调不驱动重渲染。父层如需受控请自行重建实例。 */
 export function lvxFacetRail(opts: {
     groups: Array<{ name: string; facets: Array<{ key: string; label: string; count: number }> }>;
     activeKeys?: string[];
@@ -11783,7 +11817,7 @@ export function lvxInlineDiff(opts: {
     };
     const root = lvxH("div", {
         class: "lvx-inlinediff",
-        role: "region",
+        role: "list",
         ariaLabel: opts.title || "内容差异",
         style: {
             display: "flex", flexDirection: "column", gap: "0", width: "100%",
@@ -11795,6 +11829,8 @@ export function lvxInlineDiff(opts: {
     for (const r of opts.rows) {
         const m = meta[r.kind]!;
         root.appendChild(lvxH("div", {
+            role: "listitem",
+            ariaLabel: (r.kind === "add" ? "新增：" : r.kind === "del" ? "删除：" : "") + r.text,
             style: {
                 display: "flex", alignItems: "flex-start", gap: "8px", padding: "3px 6px",
                 borderRadius: "var(--lvx-r-sm)", background: m.bg, minWidth: "0",
@@ -11828,8 +11864,8 @@ export function lvxHealthTile(opts: {
 
     const root = lvxH("div", {
         class: "lvx-healthtile",
-        role: "button",
-        tabIndex: 0,
+        role: opts.onClick ? "button" : undefined,
+        tabIndex: opts.onClick ? 0 : undefined,
         ariaLabel: `${opts.title}：${meta.label}。${opts.detail}`,
         style: {
             display: "flex", alignItems: "flex-start", gap: "10px", width: "100%",
@@ -11843,6 +11879,7 @@ export function lvxHealthTile(opts: {
         onkeydown: (ev: KeyboardEvent) => {
             if (!opts.onClick) return;
             if (ev.target !== ev.currentTarget) return;
+            if (ev.isComposing || ev.keyCode === 229) return;
             if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); opts.onClick(); }
         },
     },

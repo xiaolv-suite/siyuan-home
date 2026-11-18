@@ -34,6 +34,9 @@
   --lvx-dur-1:.15s;--lvx-dur-2:.3s;--lvx-ease:cubic-bezier(.4,0,.2,1);
   --lvx-focus-ring:0 0 0 3px rgba(106,110,224,.28);
   --lvx-font-num:"SF Pro Display",-apple-system,"Segoe UI",system-ui,sans-serif;
+  --lvx-shadow-1:0 1px 3px rgba(0,0,0,.06),0 1px 2px rgba(0,0,0,.04);
+  --lvx-shadow-2:0 4px 12px rgba(0,0,0,.08),0 2px 4px rgba(0,0,0,.04);
+  --lvx-shadow-3:0 12px 32px rgba(0,0,0,.12),0 4px 8px rgba(0,0,0,.06);
   /* ---- b3 隔离罩（白名单 7 项，色彩类；仅在 [data-lv-ui] 根内生效） ---- */
   --b3-theme-primary:var(--lvx-brand);
   --b3-theme-on-primary:var(--lvx-on-brand);
@@ -71,6 +74,9 @@
   --lvx-ink-text:#ECECF3;
   --lvx-ink-muted:rgba(236,236,243,.64);
   --lvx-focus-ring:0 0 0 3px rgba(155,158,240,.34);
+  --lvx-shadow-1:0 1px 3px rgba(0,0,0,.35),0 1px 2px rgba(0,0,0,.25);
+  --lvx-shadow-2:0 4px 12px rgba(0,0,0,.45),0 2px 4px rgba(0,0,0,.30);
+  --lvx-shadow-3:0 12px 32px rgba(0,0,0,.60),0 4px 8px rgba(0,0,0,.40);
   --lvx-danger:#ff7a76;--lvx-danger-tint:rgba(255,122,118,.14);
   --lvx-warn:#f0b45c;--lvx-warn-tint:rgba(240,180,92,.14);
   --lvx-success:#34d399;--lvx-success-tint:rgba(52,211,153,.14);
@@ -411,7 +417,7 @@
 }
 
 /* ---- Popover：气泡卡（定位与显隐由使用方控制；默认隐藏） ---- */
-[data-lv-ui] .lvx-popover{display:none;position:absolute;min-width:200px;padding:12px;border-radius:var(--lvx-r-lg);background:var(--lvx-surface);border:1px solid var(--lvx-border);box-shadow:var(--lvx-shadow-3);z-index:20;}
+[data-lv-ui] .lvx-popover{display:none;position:absolute;min-width:200px;padding:12px;border-radius:var(--lvx-r-lg);background:var(--lvx-surface);border:1px solid var(--lvx-border);box-shadow:var(--lvx-shadow-3, 0 12px 32px rgba(0,0,0,.12));z-index:20;}
 [data-lv-ui] .lvx-popover[data-open="true"]{display:block;}
 
 /* ---- Slider：range 表单皮肤（拇指 accent；轨道由使用方按值填充可选） ---- */
@@ -422,7 +428,7 @@
 [data-lv-ui] .lvx-slider:disabled{opacity:.5;cursor:not-allowed;}
 
 /* ---- Menu：下拉/上下文菜单容器（divider/label/danger 变体；显隐由使用方控制） ---- */
-[data-lv-ui] .lvx-menu{min-width:180px;padding:6px;border-radius:var(--lvx-r-lg);background:var(--lvx-surface);border:1px solid var(--lvx-border);box-shadow:var(--lvx-shadow-3);}
+[data-lv-ui] .lvx-menu{min-width:180px;padding:6px;border-radius:var(--lvx-r-lg);background:var(--lvx-surface);border:1px solid var(--lvx-border);box-shadow:var(--lvx-shadow-3, 0 12px 32px rgba(0,0,0,.12));}
 [data-lv-ui] .lvx-menu__item{
   display:flex;align-items:center;gap:8px;width:100%;min-height:32px;padding:0 10px;
   border-radius:var(--lvx-r-sm);border:none;background:transparent;color:var(--lvx-text);

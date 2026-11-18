@@ -141,7 +141,7 @@ export const LV_UI_CSS = `
 [data-lv-ui] .lvx-btn--lg{min-height:44px;padding:0 22px;font-size:14px;}
 [data-lv-ui] .lvx-btn--block{width:100%;}
 [data-lv-ui] .lvx-btn__icon{display:inline-flex;align-items:center;justify-content:center;line-height:1;}
-[data-lv-ui] .lvx-btn__icon svg{width:15px;height:15px;}
+[data-lv-ui] .lvx-btn__icon svg{width:var(--lv-icon-sz,16px);height:var(--lv-icon-sz,16px);}
 [data-lv-ui] .lvx-btn__spinner{
   display:inline-block;width:13px;height:13px;border-radius:50%;
   border:2px solid currentColor;border-right-color:transparent;
@@ -171,7 +171,7 @@ export const LV_UI_CSS = `
 [data-lv-ui] .lvx-iconbtn--danger:hover{background:var(--lvx-danger);color:#fff;}
 [data-lv-ui] .lvx-iconbtn--sm{width:28px;height:28px;}
 [data-lv-ui] .lvx-iconbtn--lg{width:44px;height:44px;}
-[data-lv-ui] .lvx-iconbtn svg,[data-lv-ui] .lvx-iconbtn img{width:16px;height:16px;}
+[data-lv-ui] .lvx-iconbtn svg,[data-lv-ui] .lvx-iconbtn img{width:var(--lv-icon-sz,18px);height:var(--lv-icon-sz,18px);}
 
 
 [data-lv-ui] .lvx-chip{
@@ -1029,7 +1029,7 @@ export const LV_UI_CSS = `
 [data-lv-ui] .lvx-swipe[data-revealed="true"] .lvx-swipe__front{transform:translateX(-148px);}
 
 
-[data-lv-ui] .lv-icon{display:inline-block;width:1em;height:1em;vertical-align:-.125em;flex-shrink:0;}
+[data-lv-ui] .lv-icon{display:inline-block;width:var(--lv-icon-sz,18px);height:var(--lv-icon-sz,18px);vertical-align:-.18em;flex-shrink:0;}
 
 [data-lv-ui] .lvx-ring{position:relative;display:inline-flex;align-items:center;justify-content:center;width:72px;height:72px;flex-shrink:0;}
 [data-lv-ui] .lvx-ring--sm{width:48px;height:48px;}
@@ -4037,13 +4037,17 @@ export function lvxLaunchpadCard(opts: {
         const quickGrid = lvxH("div", { class: "lvx-compass__quick" });
         const visibleQuick = curMode === "dock" ? quickList.slice(0, 4) : quickList;
         for (const qa of visibleQuick) {
+            const isSvgQa = qa.icon.trim().startsWith("<");
             const qBtn = lvxH("button", {
                 type: "button",
                 class: "lvx-compass__qpill",
                 onclick: () => opts.onQuickAction?.(qa.id),
             },
-                lvxH("span", { style: { display: "inline-flex", alignItems: "center", gap: "4px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } },
-                    lvxH("span", { text: qa.icon }),
+                lvxH("span", { style: { display: "inline-flex", alignItems: "center", gap: "5px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } },
+                    lvxH("span", {
+                        style: { display: "inline-flex", alignItems: "center", color: "var(--lvx-brand)" },
+                        ...(isSvgQa ? { html: qa.icon } : { text: qa.icon }),
+                    }),
                     lvxH("span", { text: qa.label }),
                     qa.draft ? lvxH("span", { style: { width: "6px", height: "6px", borderRadius: "50%", background: "var(--lvx-energy)" }, title: "有未保存草稿" }) : null,
                 ),
@@ -4103,6 +4107,17 @@ export function lvxLaunchpadCard(opts: {
             const isPinned = pinnedSet.has(p.id);
             const badgeText = p.badge || meta.badge;
             const badgeTone = p.badgeTone || (badgeText.includes("到期") ? "danger" : badgeText.includes("待") || badgeText.includes("未读") ? "energy" : badgeText.includes("就绪") ? "success" : "neutral");
+            const isSvgIcon = p.icon.trim().startsWith("<");
+            const makeIconBadge = () => lvxH("span", {
+                style: {
+                    display: "inline-flex", alignItems: "center", justifyContent: "center",
+                    width: "30px", height: "30px", borderRadius: "9px",
+                    background: badgeTone === "energy" ? "var(--lvx-energy-tint)" : badgeTone === "danger" ? "var(--lvx-danger-tint)" : "var(--lvx-brand-tint)",
+                    color: badgeTone === "energy" ? "var(--lvx-energy-strong)" : badgeTone === "danger" ? "var(--lvx-danger)" : "var(--lvx-brand)",
+                    border: "1px solid var(--lvx-border)", fontSize: "17px", flexShrink: "0",
+                },
+                ...(isSvgIcon ? { html: p.icon } : { text: p.icon }),
+            });
 
             if (curMode === "list") {
                 const rowTile = lvxH("div", {
@@ -4113,7 +4128,7 @@ export function lvxLaunchpadCard(opts: {
                 },
                     lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "10px", minWidth: "0" } },
                         lvxKbd(String(p.digit ?? idx + 1)),
-                        lvxH("span", { style: { fontSize: "18px" }, text: p.icon }),
+                        makeIconBadge(),
                         lvxH("strong", { style: { fontSize: "13px" }, text: p.name }),
                         lvxH("span", { style: { fontSize: "12px", color: "var(--lvx-text-muted)" }, text: p.desc || meta.desc }),
                     ),
@@ -4133,7 +4148,7 @@ export function lvxLaunchpadCard(opts: {
                     lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%" } },
                         lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "6px" } },
                             lvxKbd(String(p.digit ?? idx + 1)),
-                            lvxH("span", { style: { fontSize: "18px" }, text: p.icon }),
+                            makeIconBadge(),
                         ),
                         lvxH("button", {
                             type: "button",

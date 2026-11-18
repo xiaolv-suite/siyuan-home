@@ -117,7 +117,7 @@
 [data-lv-ui] .lvx-btn--lg{min-height:44px;padding:0 22px;font-size:14px;}
 [data-lv-ui] .lvx-btn--block{width:100%;}
 [data-lv-ui] .lvx-btn__icon{display:inline-flex;align-items:center;justify-content:center;line-height:1;}
-[data-lv-ui] .lvx-btn__icon svg{width:15px;height:15px;}
+[data-lv-ui] .lvx-btn__icon svg{width:var(--lv-icon-sz,16px);height:var(--lv-icon-sz,16px);}
 [data-lv-ui] .lvx-btn__spinner{
   display:inline-block;width:13px;height:13px;border-radius:50%;
   border:2px solid currentColor;border-right-color:transparent;
@@ -147,7 +147,7 @@
 [data-lv-ui] .lvx-iconbtn--danger:hover{background:var(--lvx-danger);color:#fff;}
 [data-lv-ui] .lvx-iconbtn--sm{width:28px;height:28px;}
 [data-lv-ui] .lvx-iconbtn--lg{width:44px;height:44px;}
-[data-lv-ui] .lvx-iconbtn svg,[data-lv-ui] .lvx-iconbtn img{width:16px;height:16px;}
+[data-lv-ui] .lvx-iconbtn svg,[data-lv-ui] .lvx-iconbtn img{width:var(--lv-icon-sz,18px);height:var(--lv-icon-sz,18px);}
 
 
 [data-lv-ui] .lvx-chip{
@@ -1005,7 +1005,7 @@
 [data-lv-ui] .lvx-swipe[data-revealed="true"] .lvx-swipe__front{transform:translateX(-148px);}
 
 
-[data-lv-ui] .lv-icon{display:inline-block;width:1em;height:1em;vertical-align:-.125em;flex-shrink:0;}
+[data-lv-ui] .lv-icon{display:inline-block;width:var(--lv-icon-sz,18px);height:var(--lv-icon-sz,18px);vertical-align:-.18em;flex-shrink:0;}
 
 [data-lv-ui] .lvx-ring{position:relative;display:inline-flex;align-items:center;justify-content:center;width:72px;height:72px;flex-shrink:0;}
 [data-lv-ui] .lvx-ring--sm{width:48px;height:48px;}

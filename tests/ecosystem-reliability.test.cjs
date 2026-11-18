@@ -2774,6 +2774,17 @@ test('DL2-05: lvx deep-polish capabilities (button loading/icon, chip closable, 
             ratio: '16:9',
         });
         assert.equal(sq.className, 'lvx-sharecard');
+
+        // 11. SiYuan Litheness 72-icon kit & --lv-icon-sz sizing contract
+        const ic = load('ui/icons.ts', {}, {});
+        try {
+            const { LV_ICON_PATHS, LV_SIYUAN_SYMBOL_MAP, lvIcon } = ic.api;
+            assert.equal(Object.keys(LV_ICON_PATHS).length, 72);
+            assert.equal(LV_SIYUAN_SYMBOL_MAP.calendar, '#iconCalendar');
+            assert.equal(LV_SIYUAN_SYMBOL_MAP.checkin, '#iconLvCheckin');
+            const svg24 = lvIcon('calendar', { size: 'lg' });
+            assert.ok(svg24.includes('--lv-icon-sz:24px;width:24px;height:24px;'));
+        } finally { ic.close(); }
     } finally { c.close(); }
 });
 

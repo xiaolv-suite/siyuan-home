@@ -2819,6 +2819,12 @@ test('DL2-05: lvx deep-polish capabilities (button loading/icon, chip closable, 
         assert.equal(api.lvxVariantDrillStudio({ seedStem: '原题', seedAnswer: 'A' }).className, 'lvx-drill');
         assert.equal(api.lvxDualCoreSidebar({ categories: [{ id: '1', name: '常用', count: 5, icon: '📋' }], phrases: [] }).className, 'lvx-dualcore');
         assert.equal(api.lvxInteractiveQuizCard({ stem: '题干', options: ['A', 'B'] }).className, 'lvx-quizcard');
+
+        // 14. 119..122 全生态隐蔽业务旗舰组件契约 (人脉漏斗 / 长文切片 / 考前急救突击 / 组卷中枢)
+        assert.equal(api.lvxLifecycleFunnelCard({}).className, 'lvx-funnel');
+        assert.equal(api.lvxDocSlicingCard({ title: 'T', totalWords: 1000, slices: [] }).className, 'lvx-slicing');
+        assert.equal(api.lvxReviewCramStudio({ cardCount: 10 }).className, 'lvx-cram');
+        assert.equal(api.lvxPaperAssembleStudio({}).className, 'lvx-assemble');
     } finally { c.close(); }
 });
 

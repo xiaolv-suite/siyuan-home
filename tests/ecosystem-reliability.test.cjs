@@ -1237,17 +1237,22 @@ test('ECO-025: One-click join QQ group button, clipboard fallback, and Quicker b
         assert.equal(typeof openJoinQqGroup, 'function', 'openJoinQqGroup must be exported');
         assert.equal(typeof lvLaunchpad.openJoinQqGroup, 'function', 'lvLaunchpad must expose openJoinQqGroup');
         assert.equal(typeof lvHostBridge.openJoinQqGroup, 'function', 'lvHostBridge must expose openJoinQqGroup');
+        assert.equal(typeof c.api.openSponsorModal, 'function', 'openSponsorModal must be exported');
+        assert.equal(typeof lvLaunchpad.openSponsorModal, 'function', 'lvLaunchpad must expose openSponsorModal');
+        assert.equal(typeof lvHostBridge.openSponsorModal, 'function', 'lvHostBridge must expose openSponsorModal');
 
         // ① 一键加群：触发剪贴板复制群号与胶囊通知
         openJoinQqGroup();
         assert.equal(clipboardText, '871707735', 'openJoinQqGroup must copy QQ group number to clipboard');
 
-        // ② 罗盘弹窗底部必须呈现官方交流群引导语与一键加群按钮
+        // ② 罗盘弹窗底部必须呈现官方交流群引导语、一键加群按钮与投喂 Token 赞助入口
         const items = [{ id: 'siyuan-checkin', name: '打卡', fullName: '小驴打卡', desc: '习惯', state: 'docked', onClick() {} }];
         const popHtml = buildLaunchpadPopoverHtml(items, false);
         assert.ok(popHtml.includes('lv-pop-community-bar'), 'Launchpad popover must include bottom community bar');
         assert.ok(popHtml.includes('871707735'), 'Launchpad popover must include QQ group number 871707735');
         assert.ok(popHtml.includes('lv-pop-join-qq-btn'), 'Launchpad popover must include join QQ group button');
+        assert.ok(popHtml.includes('lv-pop-sponsor-btn'), 'Launchpad popover must include sponsor Token button');
+        assert.ok(popHtml.includes('投喂 Token'), 'Launchpad popover must include 投喂 Token text');
 
         // ③ 源码契约：Quicker 唤醒路径必须支持全通道 URL（launchpad/luopan/compass）与窗口最小化唤醒前置
         const src = fs.readFileSync(find('lv-notice-kit.ts'), 'utf8');
@@ -2644,6 +2649,65 @@ test('DL2-05: lvx deep-polish capabilities (button loading/icon, chip closable, 
 
         const ai = api.lvxAiThinkingCard({ activeTier: 'Tier 1', thinkingText: '思考中', tiers: [{ name: 'T1', status: 'ok' }] });
         assert.equal(findAll(ai, el => el.className === 'lvx-btn__spinner').length, 1);
+
+        // 9. v5 18 deep ecosystem components (73..90) + multi-size chip/tag/switch
+        assert.ok(api.lvxChip({ text: 'S', size: 'sm' }).className.includes('lvx-chip--sm'));
+        assert.ok(api.lvxTag({ text: 'L', size: 'lg' }).className.includes('lvx-tag--lg'));
+        assert.ok(findAll(api.lvxSwitch({ lg: true, ariaLabel: '大开关' }), el => el.className.includes('lvx-switch--lg')).length === 1);
+
+        const ast = api.lvxActivityStream({ records: [{ plugin: '打卡', time: '09:00', action: '早起' }], backupStatus: '已备份' });
+        assert.equal(ast.className, 'lvx-actstream');
+
+        const tst = api.lvxToastCard({ plugin: '闪卡', title: '到期提醒', message: '14张待复习' });
+        assert.equal(tst.className, 'lvx-toast');
+
+        const bac = api.lvxBlockActionCard({ blockType: '段落', blockId: 'b1', excerpt: '摘要', actions: [{ id: 'a1', label: '制卡', plugin: '闪卡', icon: '✨' }] });
+        assert.equal(bac.className, 'lvx-bact');
+
+        const seq = api.lvxSequenceCard({ title: '阶梯', steps: ['一', '二'], revealedCount: 1 });
+        assert.equal(findAll(seq, el => el.className === 'lvx-seqcard__row').length, 2);
+
+        const fsrs = api.lvxFsrsRatingBar({ retention: '94%' });
+        assert.equal(findAll(fsrs, el => el.className === 'lvx-fsrsbar__btn').length, 4);
+
+        const dt = api.lvxDeckTreeCard({ decks: [{ id: 'd1', name: 'CS', newCount: 5, learnCount: 2, reviewCount: 10 }] });
+        assert.equal(dt.className, 'lvx-decktree');
+
+        const pomo = api.lvxPomodoroTimer({ habitName: '深读', initialMinutes: 25 });
+        assert.equal(pomo.className, 'lvx-pomo');
+
+        const sr = api.lvxStreakRepairCard({ habitName: '早起', missedDate: '11-17', streakDays: 21, ticketsLeft: 2 });
+        assert.equal(sr.className, 'lvx-ticket');
+
+        const aw = api.lvxAchievementWall({ badges: [{ id: 'm1', icon: '🏆', name: '百日', category: '里程碑', progress: '100%', unlocked: true }] });
+        assert.equal(findAll(aw, el => el.className === 'lvx-medal').length, 1);
+
+        const bento = api.lvxBentoCountdownCard({ eventTitle: '续保', daysLeft: 2, targetDate: '11-20', lunarText: '十月十八', solarTerm: '立冬', weatherText: '16°C' });
+        assert.equal(bento.className, 'lvx-bento');
+
+        const rec = api.lvxReciprocityLedger({ personName: '林远舟', givenTotal: 1000, receivedTotal: 1800 });
+        assert.equal(rec.className, 'lvx-reciprocity');
+
+        const qi = api.lvxQuickInteractionComposer({ personName: '林远舟' });
+        assert.equal(qi.className, 'lvx-qinteract');
+
+        const tr = api.lvxInboxTriageCard({ title: '文章', excerpt: '内容', domain: 'arxiv.org', readTime: '5m' });
+        assert.equal(tr.className, 'lvx-triage');
+
+        const tm = api.lvxTagMergeCard({ clusterName: 'AI', variants: [{ tag: '#LLM', count: 10 }, { tag: '#大模型', count: 5 }] });
+        assert.equal(tm.className, 'lvx-tagmerge');
+
+        const rdr = api.lvxRadarChartCard({ title: '五维能力', dimensions: [{ label: 'A', score: 90 }, { label: 'B', score: 80 }, { label: 'C', score: 85 }] });
+        assert.equal(rdr.className, 'lvx-radar');
+
+        const wq = api.lvxWrongQuestionCard({ question: 'TCP?', myAnswer: 'A', rightAnswer: 'B' });
+        assert.equal(wq.className, 'lvx-wrongcard');
+
+        const vf = api.lvxVariableFormCard({ templateName: '回执', rawTemplate: '你好 {{name}}', vars: [{ key: 'name', label: '姓名', defaultValue: '小驴' }] });
+        assert.equal(vf.className, 'lvx-varform');
+
+        const pb = api.lvxPinboardCard({ title: '拼板', items: [{ id: 'p1', label: '片段1', snippet: 'abc' }] });
+        assert.equal(findAll(pb, el => el.className === 'lvx-pinboard__tile').length, 1);
     } finally { c.close(); }
 });
 

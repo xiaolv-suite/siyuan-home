@@ -3632,7 +3632,7 @@ export function lvxHabitCard(opts: {
         lvxH("div", { class: "lvx-habitcard__main" },
             lvxH("span", { class: "lvx-habitcard__icon", text: opts.icon || "🎯" }),
             lvxH("div", { style: { display: "flex", flexDirection: "column", gap: "2px", minWidth: "0" } },
-                lvxH("strong", { text: opts.name, style: { fontSize: "14px" } }),
+                lvxH("strong", { text: opts.name, style: { fontSize: "14px", minWidth: "0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }),
                 lvxH("span", { text: opts.meta, style: { fontSize: "11.5px", color: "var(--lvx-text-muted)" } }),
             ),
         ),
@@ -3971,7 +3971,7 @@ export function lvxDiffView(opts: {
         ));
     }
     if (opts.onKeepLeft || opts.onRecycleRight) {
-        const foot = lvxH("div", { style: { display: "flex", justifyContent: "flex-end", gap: "8px", padding: "8px 12px", background: "var(--lvx-surface)" } },
+        const foot = lvxH("div", { style: { display: "flex", justifyContent: "flex-end", gap: "8px", padding: "8px 12px", background: "var(--lvx-surface)", flexWrap: "wrap", width: "100%" } },
             opts.onKeepLeft ? lvxButton({ label: "保留主文档", sm: true, onClick: opts.onKeepLeft }) : null,
             opts.onRecycleRight ? lvxButton({ label: "副本移入回收站", variant: "primary", sm: true, onClick: opts.onRecycleRight }) : null,
         );
@@ -4103,7 +4103,7 @@ export function lvxContactCard(opts: {
                 lvxH("div", { style: { display: "flex", gap: "12px", alignItems: "center" } },
                     lvxAvatar({ text: opts.name.slice(0, 1), size: "lg", tone: "energy", status: "online" }),
                     lvxH("div", { style: { display: "flex", flexDirection: "column", gap: "2px" } },
-                        lvxH("strong", { style: { fontSize: "15px" }, text: `${opts.name} · ${opts.role}` }),
+                        lvxH("strong", { style: { fontSize: "15px", minWidth: "0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, text: `${opts.name} · ${opts.role}` }),
                         lvxH("span", { style: { fontSize: "12px", color: "var(--lvx-text-muted)" }, text: opts.org }),
                     ),
                 ),
@@ -4605,11 +4605,11 @@ export function lvxToastCard(opts: {
     onDismiss?: () => void;
 }): HTMLDivElement {
     const root = lvxH("div", { class: "lvx-toast", role: "status", ariaLabel: opts.title });
-    const top = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" } },
-        lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "6px" } },
+    const top = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", width: "100%" } },
+        lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "6px", flex: "1 1 200px", minWidth: "0", flexWrap: "wrap" } },
             lvxChip({ text: opts.plugin, tone: "brand", size: "sm" }),
-            lvxTag({ text: `${opts.level || "L2"} · 渐进降噪通知`, tone: "energy", size: "sm" }),
-            lvxH("strong", { style: { fontSize: "13.5px" }, text: opts.title }),
+            lvxTag({ text: `${opts.level || "L2"} · 渐进降噪`, tone: "energy", size: "sm" }),
+            lvxH("strong", { style: { fontSize: "13.5px", minWidth: "0", wordBreak: "break-word" }, text: opts.title }),
         ),
         opts.onDismiss ? lvxIconButton({ icon: "✕", label: "关闭通知", sm: true, variant: "ghost", onClick: opts.onDismiss }) : null,
     );
@@ -4712,8 +4712,8 @@ export function lvxSequenceCard(opts: {
         });
     };
 
-    const head = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" } },
-        lvxH("strong", { style: { fontSize: "13.5px" }, text: `🪜 ${opts.title}` }),
+    const head = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", width: "100%" } },
+        lvxH("strong", { style: { fontSize: "13.5px", minWidth: "0", flex: "1 1 160px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, text: `🪜 ${opts.title}` }),
         statusChip,
     );
     const foot = lvxH("div", { style: { display: "flex", gap: "8px", flexWrap: "wrap", justifyContent: "flex-end" } },
@@ -5132,8 +5132,8 @@ export function lvxInboxTriageCard(opts: {
     let statusText = "";
     const root = lvxH("div", { class: "lvx-triage", role: "region", ariaLabel: opts.title });
     const statusChip = lvxChip({ text: "📥 待分拣碎片", tone: "energy", size: "sm" });
-    const top = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" } },
-        lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "6px" } },
+    const top = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", width: "100%" } },
+        lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "6px", flexWrap: "wrap" } },
             lvxTag({ text: `🌐 ${opts.domain}`, size: "sm" }),
             lvxTag({ text: `⏱ 约 ${opts.readTime}`, tone: "brand", size: "sm" }),
         ),
@@ -5207,8 +5207,8 @@ export function lvxTagMergeCard(opts: {
         }
     };
     renderChips();
-    root.appendChild(lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" } },
-        lvxH("strong", { style: { fontSize: "13.5px" }, text: `🏷️ AI 同义标签簇识别：${opts.clusterName}` }),
+    root.appendChild(lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", width: "100%" } },
+        lvxH("strong", { style: { fontSize: "13.5px", minWidth: "0", flex: "1 1 180px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, text: `🏷️ AI 标签簇：${opts.clusterName}` }),
         mergeBtn,
     ));
     root.appendChild(chipsWrap);
@@ -5371,8 +5371,8 @@ export function lvxVariableFormCard(opts: {
         ));
     }
 
-    const head = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" } },
-        lvxH("strong", { style: { fontSize: "13.5px" }, text: `🧩 动态变量填充台 · ${opts.templateName}` }),
+    const head = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", width: "100%" } },
+        lvxH("strong", { style: { fontSize: "13.5px", minWidth: "0", flex: "1 1 180px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, text: `🧩 动态变量填充台 · ${opts.templateName}` }),
         lvxButton({ label: "⚡ 插入展开文本", variant: "primary", sm: true, onClick: () => opts.onInsert?.(getExpanded()) }),
     );
     root.appendChild(head);
@@ -6485,8 +6485,8 @@ export function lvxShareQuoteStudio(opts: {
         );
         root.appendChild(poster);
 
-        const foot = lvxH("div", { style: { display: "flex", justifyContent: "flex-end", gap: "8px" } },
-            lvxButton({ label: `📸 导出 ${curRatio} 高清 PNG`, variant: "primary", sm: true, onClick: () => opts.onExportPng?.(curRatio, curTheme) }),
+        const foot = lvxH("div", { style: { display: "flex", justifyContent: "flex-end", gap: "8px", flexWrap: "wrap", width: "100%" } },
+            lvxButton({ label: `📸 导出 ${curRatio} 高清 PNG`, variant: "primary", sm: true, block: true, onClick: () => opts.onExportPng?.(curRatio, curTheme) }),
         );
         root.appendChild(foot);
     };
@@ -7269,7 +7269,7 @@ export function lvxGhostreaderPanel(opts: {
             style: { fontSize: "11.5px", color: "var(--lvx-brand)", background: "var(--lvx-brand-tint)", padding: "4px 8px", borderRadius: "6px" },
             text: `🔍 证据依据：${opts.evidence.join("；")}`,
         }) : null,
-        lvxH("div", { style: { display: "flex", justifyContent: "flex-end", gap: "6px", paddingTop: "4px" } },
+        lvxH("div", { style: { display: "flex", justifyContent: "flex-end", gap: "6px", paddingTop: "4px", flexWrap: "wrap", width: "100%" } },
             opts.onCopy ? lvxButton({ label: "📋 复制解析", sm: true, onClick: opts.onCopy }) : null,
             opts.onInsertCallout ? lvxButton({ label: "📌 插入思源 Callout", variant: "primary", sm: true, onClick: opts.onInsertCallout }) : null,
         ),

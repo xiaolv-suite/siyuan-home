@@ -383,10 +383,10 @@ export function lvMascotEmpty(
     opts: { title: string; hint?: string; size?: number },
 ): HTMLDivElement {
     const root = document.createElement("div");
-    root.setAttribute("aria-hidden", "true");
     root.style.cssText = "display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;max-width:340px;margin:0 auto;padding:18px 12px;text-align:center;user-select:none;";
     if (isLvMascotEnabled()) {
         const holder = document.createElement("div");
+        holder.setAttribute("aria-hidden", "true");
         holder.style.cssText = "line-height:0;pointer-events:none;";
         holder.innerHTML = lvMascotMini(pose, { size: opts.size ?? 36, breath: true });
         root.appendChild(holder);
@@ -415,6 +415,9 @@ export function lvMascotWalker(opts?: { pose?: LvMascotPose; size?: number }): {
     const el = document.createElement("span");
     el.className = "lvx-mascot-walker";
     el.setAttribute("aria-hidden", "true");
+    if (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        el.style.transition = "none";
+    }
     if (isLvMascotEnabled()) {
         el.innerHTML = lvMascotMini(opts?.pose ?? "run", { size: opts?.size ?? 18, breath: true });
     }

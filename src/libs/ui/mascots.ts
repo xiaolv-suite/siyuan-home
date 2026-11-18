@@ -1,14 +1,22 @@
 /**
- * 小驴吉祥物「小驴」· 5 姿态内联 SVG (Lv Mascot Kit)
- * DL2 Epoch · Protocol v1.0.0（DL2-PLAN §4.5）
+ * 小驴吉祥物「小驴」· 12 形态内联 SVG (Lv Mascot Kit)
+ * DL2 Epoch · Protocol v1.1.0（DL2-PLAN §4.5 · 微形态扩展）
+ *
+ * 形态分层：
+ * - 大形态（96px 级）：wave / study / celebrate / sleep / carry —— 每屏至多 1 个；
+ * - 微形态（16~36px 级）：peek / think / run / read / heart / rest / head ——
+ *   低调陪伴，单屏至多 2 处，pointer-events 永不拦截，进度随行者随条而动。
  *
  * 设计约束：
  * 1. 扁平几何小毛驴，内联 SVG（离线安全），主形用 currentColor 主题化；
- * 2. 每屏至多一个吉祥物；受 mascot 偏好门控（关闭回退中性线性图标）；
- * 3. 装饰性动画类（lvx-mascot--anim）挂 data-lv-motion 门控，由使用方决定。
+ * 2. 受 mascot 偏好门控（data-lv-mascot="off" 时微形态 API 返回零占位空壳）；
+ * 3. 装饰性动画类（lvx-mascot--anim / --breath）挂 data-lv-motion 与系统减弱动效门控。
  */
 
-export type LvMascotPose = "wave" | "study" | "celebrate" | "sleep" | "carry";
+export type LvMascotPose =
+    | "wave" | "study" | "celebrate" | "sleep" | "carry"
+    | "peek" | "think" | "run" | "read" | "heart" | "rest"
+    | "head";
 
 const SHADOW = `<ellipse cx="72" cy="119" rx="44" ry="6" fill="currentColor" opacity=".12"/>`;
 
@@ -147,6 +155,88 @@ const POSE_SVGS: Record<LvMascotPose, string> = {
         ${BODY(`<rect x="69" y="60" width="6" height="44" fill="#D97706" opacity=".45"/>`)}
         ${LEGS("carry")}
         ${HEAD()}`,
+
+    // 6. 低调探头：沿口探出驴头与扒边前蹄（空态 / 面板底部彩蛋，永不剧透内容）
+    peek: `<g>
+        <rect x="8" y="94" width="128" height="16" rx="8" fill="currentColor" opacity=".18"/>
+        <rect x="8" y="94" width="128" height="4" rx="2" fill="currentColor" opacity=".3"/>
+        <rect x="46" y="58" width="52" height="42" rx="20" fill="currentColor"/>
+        <rect x="52" y="86" width="10" height="12" rx="5" fill="currentColor"/>
+        <rect x="82" y="86" width="10" height="12" rx="5" fill="currentColor"/>
+        ${HEAD()}
+    </g>
+    <path d="M124 26 l2 4.5 l4.5 2 l-4.5 2 l-2 4.5 l-2 -4.5 l-4.5 -2 l4.5 -2 z" fill="#F59E0B" opacity=".8"/>
+    <circle cx="20" cy="40" r="2.5" fill="currentColor" opacity=".5"/>`,
+
+    // 7. 沉思求解：头顶思考气泡与问号（AI 伴读 / Socratic 追问微状态）
+    think: `${SHADOW}
+        ${BODY()}
+        ${LEGS("think")}
+        ${HEAD({
+            extra: `<circle cx="114" cy="16" r="8" fill="none" stroke="currentColor" stroke-width="2.4" opacity=".85"/>
+                <text x="114" y="21" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" font-weight="800" fill="#F59E0B">?</text>
+                <circle cx="103" cy="28" r="3.2" fill="currentColor" opacity=".5"/>
+                <circle cx="96" cy="36" r="2" fill="currentColor" opacity=".3"/>`,
+        })}`,
+
+    // 8. 奔跑冲刺：四蹄飞奔 + 暖橘速度线与尘土（进度条随行微伴侣）
+    run: `<ellipse cx="84" cy="118" rx="36" ry="5" fill="currentColor" opacity=".1"/>
+        <path d="M6 56 H32" stroke="#F59E0B" stroke-width="4.5" stroke-linecap="round" opacity=".8"/>
+        <path d="M2 72 H26" stroke="currentColor" stroke-width="4" stroke-linecap="round" opacity=".4"/>
+        <path d="M10 88 H30" stroke="#F59E0B" stroke-width="3.5" stroke-linecap="round" opacity=".5"/>
+        ${BODY()}
+        <g transform="rotate(-34 94 78)"><rect x="90" y="60" width="11" height="27" rx="5.5" fill="currentColor"/></g>
+        <g transform="rotate(-12 76 82)"><rect x="72" y="66" width="11" height="25" rx="5.5" fill="currentColor"/></g>
+        <g transform="rotate(26 52 80)"><rect x="46" y="64" width="11" height="27" rx="5.5" fill="currentColor"/></g>
+        <g transform="rotate(10 66 84)"><rect x="60" y="70" width="11" height="25" rx="5.5" fill="currentColor"/></g>
+        ${HEAD()}
+        <circle cx="26" cy="108" r="4" fill="currentColor" opacity=".2"/>
+        <circle cx="15" cy="113" r="2.6" fill="currentColor" opacity=".14"/>`,
+
+    // 9. 静读时光：身前摊开双页书卷（拾遗渐进阅读 / 沉浸模式微伴侣）
+    read: `${SHADOW}
+        ${BODY()}
+        ${LEGS("read")}
+        ${HEAD()}
+        <g transform="translate(0, 3)">
+            <path d="M42 66 Q57 59 72 66 Q87 59 102 66 L102 94 Q87 101 72 94 Q57 101 42 94 Z" fill="#F4F5FB" stroke="currentColor" stroke-width="2.4"/>
+            <path d="M72 66 L72 94" stroke="currentColor" stroke-width="2" opacity=".55"/>
+            <path d="M50 74 H64" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" opacity=".6"/>
+            <path d="M50 81 H64" stroke="#F59E0B" stroke-width="2.2" stroke-linecap="round" opacity=".8"/>
+            <path d="M80 74 H94" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" opacity=".6"/>
+            <path d="M80 81 H94" stroke="#F59E0B" stroke-width="2.2" stroke-linecap="round" opacity=".8"/>
+        </g>`,
+
+    // 10. 比心收藏：弯月笑眼 + 上扬双蹄 + 悬浮红心（收藏 / 点赞时刻）
+    heart: `${SHADOW}
+        ${BODY(`<g transform="rotate(-42 36 68)"><rect x="18" y="42" width="11" height="26" rx="5.5" fill="currentColor"/></g>
+                <g transform="rotate(42 108 68)"><rect x="115" y="42" width="11" height="26" rx="5.5" fill="currentColor"/></g>`)}
+        ${LEGS("heart")}
+        ${HEAD({ happyEyes: true })}
+        <path d="M110 30 C113.5 22 126 23.5 126 32 C126 39.5 118 44.5 110 50 C102 44.5 94 39.5 94 32 C94 23.5 106.5 22 110 30 Z" fill="#E5484D"/>
+        <path d="M28 24 l1.8 4 l4 1.8 l-4 1.8 l-1.8 4 l-1.8 -4 l-4 -1.8 l4 -1.8 z" fill="#F59E0B"/>
+        <circle cx="24" cy="44" r="2.6" fill="#E5484D" opacity=".7"/>`,
+
+    // 11. 小憩咖啡：弯月笑眼 + 悬浮拿铁与袅袅热气（番茄钟休息 / 完成一轮微状态）
+    rest: `${SHADOW}
+        ${BODY()}
+        ${LEGS("rest")}
+        ${HEAD({ happyEyes: true })}
+        <g>
+            <path d="M112 62 q3 -5 0 -9 M119 64 q3 -6 0 -11" fill="none" stroke="#F59E0B" stroke-width="2.2" stroke-linecap="round" opacity=".75"/>
+            <rect x="104" y="68" width="22" height="16" rx="4.5" fill="#F4F5FB" stroke="currentColor" stroke-width="2.2"/>
+            <path d="M126 72 q9 1.5 0 9" fill="none" stroke="currentColor" stroke-width="2.2"/>
+            <rect x="106" y="70" width="9" height="3" rx="1.5" fill="#D97706" opacity=".8"/>
+        </g>
+        <circle cx="30" cy="26" r="2.5" fill="currentColor" opacity=".5"/>`,
+
+    // 12. 头像微章：纯驴头特写，紧凑视箱（16~28px 徽章 / 分区标题角标）
+    head: `${HEAD()}`,
+};
+
+/** 特殊姿态视箱（head 收紧画布，微尺寸下更饱满） */
+const POSE_VIEWBOX: Partial<Record<LvMascotPose, string>> = {
+    head: "34 0 76 70",
 };
 
 /**
@@ -154,10 +244,118 @@ const POSE_SVGS: Record<LvMascotPose, string> = {
  * @param pose 姿态：wave 迎新 / study 学习 / celebrate 庆祝 / sleep 睡觉 / carry 驮箱
  * @param opts.class 附加类名（如 lvx-mascot--anim 启用装饰动效，受偏好门控）
  */
-export function lvMascot(pose: LvMascotPose, opts?: { class?: string }): string {
+export function lvMascot(pose: LvMascotPose, opts?: { class?: string; size?: number }): string {
     const body = POSE_SVGS[pose] ?? POSE_SVGS.wave;
     const cls = opts?.class ? ` ${opts.class}` : "";
-    return `<svg class="lvx-mascot${cls}" viewBox="0 0 144 128" width="96" height="85" role="img" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">${body}</svg>`;
+    const vb = POSE_VIEWBOX[pose] ?? "0 0 144 128";
+    let dim = 'width="96" height="85"';
+    if (opts?.size && opts.size > 0) {
+        const parts = vb.split(" ").map(Number);
+        const vw = parts[2] ?? 144;
+        const vh = parts[3] ?? 128;
+        dim = ` width="${opts.size}" height="${Math.round((opts.size * vh) / vw)}"`;
+    }
+    return `<svg class="lvx-mascot${cls}" viewBox="${vb}" ${dim} role="img" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">${body}</svg>`;
+}
+
+/**
+ * 偏好门控：读取 data-lv-mascot（与 lv-ui-prefs 的 LV_MASCOT_ATTR 契约一致，硬编码避免循环依赖）。
+ * 缺省视为开启；document 不可用（Node 单测环境）返回 false，微形态 API 自然降级为空壳。
+ */
+export function isLvMascotEnabled(): boolean {
+    try {
+        if (typeof document === "undefined") return false;
+        return document.documentElement.getAttribute("data-lv-mascot") !== "off";
+    } catch {
+        return true;
+    }
+}
+
+/**
+ * 微形态 SVG 字符串：16~36px 低调尺寸（默认 20px）。
+ * 呼吸动效 breath 受偏好与系统减弱动效双门控；仅装饰，读屏不可见。
+ */
+export function lvMascotMini(
+    pose: LvMascotPose,
+    opts?: { size?: number; breath?: boolean; class?: string },
+): string {
+    const size = opts?.size ?? 20;
+    const extra = [
+        "lvx-mascot--mini",
+        opts?.breath ? "lvx-mascot--breath" : "",
+        opts?.class || "",
+    ].filter(Boolean).join(" ");
+    return lvMascot(pose, { class: extra, size });
+}
+
+/**
+ * 低调徽章：行内微驴（标题栏 / Chip / 分区头角标）。
+ * 纪律：pointer-events:none 永不拦截交互；关闭 mascot 偏好时返回空壳（零占位）。
+ */
+export function lvMascotBadge(
+    pose: LvMascotPose,
+    opts?: { size?: number; breath?: boolean; class?: string },
+): HTMLSpanElement {
+    const span = document.createElement("span");
+    span.setAttribute("aria-hidden", "true");
+    span.style.cssText = "display:inline-flex;align-items:center;justify-content:center;line-height:0;pointer-events:none;flex-shrink:0;";
+    if (isLvMascotEnabled()) {
+        span.innerHTML = lvMascotMini(pose, opts);
+    }
+    return span;
+}
+
+/**
+ * 静谧空态：微驴 + 弱化文案（列表 / 队列空态低调陪伴）。
+ * 关闭 mascot 偏好时仅保留文案层，布局节奏不变。
+ */
+export function lvMascotEmpty(
+    pose: LvMascotPose,
+    opts: { title: string; hint?: string; size?: number },
+): HTMLDivElement {
+    const root = document.createElement("div");
+    root.setAttribute("aria-hidden", "true");
+    root.style.cssText = "display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;max-width:340px;margin:0 auto;padding:18px 12px;text-align:center;user-select:none;";
+    if (isLvMascotEnabled()) {
+        const holder = document.createElement("div");
+        holder.style.cssText = "line-height:0;pointer-events:none;";
+        holder.innerHTML = lvMascotMini(pose, { size: opts.size ?? 36, breath: true });
+        root.appendChild(holder);
+    }
+    const t = document.createElement("div");
+    t.style.cssText = "font-size:12px;font-weight:600;color:var(--lvx-text-muted,rgba(38,38,46,.64));";
+    t.textContent = opts.title;
+    root.appendChild(t);
+    if (opts.hint) {
+        const h = document.createElement("div");
+        h.style.cssText = "font-size:11px;color:var(--lvx-text-faint,rgba(38,38,46,.44));line-height:1.5;";
+        h.textContent = opts.hint;
+        root.appendChild(h);
+    }
+    return root;
+}
+
+/**
+ * 进度随行者：18px 奔跑小驴骑在调用方进度条上沿（容器需 position:relative）。
+ * setProgress(0~100) 自动钳制；关闭 mascot 偏好时空壳不出现，进度条本体不受影响。
+ */
+export function lvMascotWalker(opts?: { pose?: LvMascotPose; size?: number }): {
+    el: HTMLSpanElement;
+    setProgress: (pct: number) => void;
+} {
+    const el = document.createElement("span");
+    el.className = "lvx-mascot-walker";
+    el.setAttribute("aria-hidden", "true");
+    if (isLvMascotEnabled()) {
+        el.innerHTML = lvMascotMini(opts?.pose ?? "run", { size: opts?.size ?? 18, breath: true });
+    }
+    return {
+        el,
+        setProgress(pct: number) {
+            const v = Math.max(0, Math.min(100, Number(pct) || 0));
+            el.style.left = `${Math.round(v * 10) / 10}%`;
+        },
+    };
 }
 
 /** 吉祥物配套样式（一次性注入；随 lv-ui.ts 的 ensureLvUiStyles 一并挂载） */
@@ -168,6 +366,13 @@ export const LV_MASCOT_CSS = `
 /* 吉祥物动画 = 装饰动效：跟随偏好总闸与系统减弱动效 */
 [data-lv-motion="minimal"] [data-lv-ui] .lvx-mascot--anim,[data-lv-motion="off"] [data-lv-ui] .lvx-mascot--anim{animation:none;}
 @media (prefers-reduced-motion: reduce){[data-lv-ui] .lvx-mascot--anim{animation:none;}}
+/* 微形态：低调常驻、永不拦截指针；呼吸动效同样受偏好与系统减弱动效门控 */
+[data-lv-ui] .lvx-mascot--mini{pointer-events:none;opacity:.92;filter:none;}
+[data-lv-ui] .lvx-mascot--breath{animation:lvx-mascot-breath 3.4s ease-in-out infinite;}
+@keyframes lvx-mascot-breath{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.5px)}}
+[data-lv-ui] .lvx-mascot-walker{position:absolute;bottom:calc(100% - 2px);transform:translateX(-50%);pointer-events:none;line-height:0;transition:left .45s cubic-bezier(.16,1,.3,1);z-index:2;}
+[data-lv-motion="minimal"] [data-lv-ui] .lvx-mascot--breath,[data-lv-motion="off"] [data-lv-ui] .lvx-mascot--breath{animation:none;}
+@media (prefers-reduced-motion: reduce){[data-lv-ui] .lvx-mascot--breath{animation:none;}}
 `;
 
 /** 一次性注入吉祥物配套样式（幂等；与 lv-ui.ts 注入互不依赖） */

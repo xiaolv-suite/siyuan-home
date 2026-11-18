@@ -2852,6 +2852,97 @@ test('DL2-05: lvx deep-polish capabilities (button loading/icon, chip closable, 
     } finally { c.close(); }
 });
 
+test('DL2-MASCOT: 吉祥物微形态与低调纪律 (7 新姿态 + mini/badge/empty/walker + data-lv-mascot 门控)', () => {
+    // 纯字符串层：无 document 上下文（模块级样式注入自动跳过）
+    const M = load('mascots.ts').api;
+
+    // 1. 全部 12 形态均可渲染，且新 7 姿态非空
+    const poses = ['wave', 'study', 'celebrate', 'sleep', 'carry', 'peek', 'think', 'run', 'read', 'heart', 'rest', 'head'];
+    for (const pose of poses) {
+        const svg = M.lvMascot(pose);
+        assert.ok(svg.includes('class="lvx-mascot"'), `pose ${pose} renders base class`);
+        assert.ok(svg.includes('aria-hidden="true"'), `pose ${pose} stays decorative`);
+    }
+
+    // 2. head 特殊紧凑视箱 + size 按视箱比例换算
+    assert.ok(M.lvMascot('head').includes('viewBox="34 0 76 70"'));
+    assert.ok(M.lvMascot('head', { size: 24 }).includes('width="24"'));
+    assert.ok(M.lvMascot('wave', { size: 64 }).includes('height="57"')); // 64 * 128/144 = 56.9 -> 57
+
+    // 3. 微形态 mini：默认 20px + --mini 类；breath 挂双门控类
+    const mini = M.lvMascotMini('run', { size: 18, breath: true });
+    assert.ok(mini.includes('width="18"'), 'mini size respected');
+    assert.ok(mini.includes('lvx-mascot--mini'), 'mini class');
+    assert.ok(mini.includes('lvx-mascot--breath'), 'breath class');
+    assert.ok(!M.lvMascotMini('peek').includes('lvx-mascot--breath'), 'breath opt-in only');
+
+    // 4. DOM 微形态工厂：mock document（on / off 两种偏好）
+    const mkDoc = (mascotAttr) => {
+        const els = [];
+        const mk = (tag) => {
+            const el = {
+                tagName: tag.toUpperCase(), children: [], style: {}, _html: '', _cls: '', textContent: '',
+                set innerHTML(v) { this._html = v; }, get innerHTML() { return this._html; },
+                set className(v) { this._cls = v; }, get className() { return this._cls; },
+                appendChild(ch) { this.children.push(ch); return ch; },
+                setAttribute(k, v) { this['attr:' + k] = v; },
+                getAttribute(k) { return this['attr:' + k] === undefined ? null : this['attr:' + k]; },
+            };
+            els.push(el);
+            return el;
+        };
+        const doc = {
+            documentElement: { getAttribute: () => mascotAttr },
+            createElement: mk,
+            getElementById: () => null,
+            head: { appendChild() {} },
+        };
+        doc.documentElement.appendChild = () => {};
+        return { doc, els };
+    };
+
+    // 4a. 偏好开启：badge 渲染微驴 + pointer-events 纪律
+    const onCtx = mkDoc('on');
+    const MOn = load('mascots.ts', {}, { document: onCtx.doc }).api;
+    const badge = MOn.lvMascotBadge('head', { size: 20 });
+    assert.equal(badge.tagName, 'SPAN');
+    assert.ok(badge._html.includes('lvx-mascot--mini'), 'badge renders mini mascot');
+    assert.ok(badge.style.cssText.includes('pointer-events:none'), 'badge never intercepts pointer');
+    assert.ok(badge.getAttribute('aria-hidden') === 'true', 'badge decorative for a11y');
+
+    // 4b. 偏好关闭：badge/empty/walker 返回零占位空壳
+    const offCtx = mkDoc('off');
+    const MOff = load('mascots.ts', {}, { document: offCtx.doc }).api;
+    assert.equal(MOff.lvMascotBadge('peek')._html, '', 'badge gated to empty shell');
+    const emptyOff = MOff.lvMascotEmpty('sleep', { title: '暂无数据', hint: 'x' });
+    assert.equal(emptyOff.children.length, 2, 'gated empty keeps text layers only');
+    const walkerOff = MOff.lvMascotWalker();
+    assert.equal(walkerOff.el._html, '', 'walker gated to empty shell');
+
+    // 4c. empty：开启时 微驴 + 标题 + 提示 三层结构
+    const emptyOn = MOn.lvMascotEmpty('peek', { title: '暂无待复习卡片', hint: '休息一会儿也不错' });
+    assert.equal(emptyOn.children.length, 3, 'empty: holder + title + hint');
+    assert.ok(emptyOn.children[0]._html.includes('lvx-mascot--breath'), 'empty mascot breathes');
+    assert.equal(emptyOn.children[1].textContent, '暂无待复习卡片');
+    assert.equal(emptyOn.children[2].textContent, '休息一会儿也不错');
+
+    // 4d. walker：setProgress 钳制到 0~100 并写入 left
+    const walker = MOn.lvMascotWalker({ pose: 'run', size: 18 });
+    assert.ok(walker.el.className === 'lvx-mascot-walker', 'walker class');
+    assert.ok(walker.el._html.includes('lvx-mascot--mini'), 'walker mounts runner');
+    walker.setProgress(58);
+    assert.equal(walker.el.style.left, '58%');
+    walker.setProgress(150);
+    assert.equal(walker.el.style.left, '100%');
+    walker.setProgress(-7);
+    assert.equal(walker.el.style.left, '0%');
+
+    // 5. 低调纪律 CSS：pointer-events 锁定 + 双重动效门控随形态下发
+    assert.ok(M.LV_MASCOT_CSS.includes('.lvx-mascot--mini{pointer-events:none'), 'mini pointer lock');
+    assert.ok(M.LV_MASCOT_CSS.includes('[data-lv-motion="minimal"] [data-lv-ui] .lvx-mascot--breath'), 'breath gated by motion pref');
+    assert.ok(M.LV_MASCOT_CSS.includes('.lvx-mascot-walker{position:absolute'), 'walker positioning');
+});
+
 test('ECO-032: 罗盘设置重构为 760×560px 独立分类窗口与 Section 驱动扩展架构', async () => {
     let customRendered = false;
     const bodyChildren = [];

@@ -11899,3 +11899,532 @@ export function lvxHealthTile(opts: {
     ) as HTMLDivElement;
     return root;
 }
+
+
+/** 184. AI 提示输入端 PromptInput（对标 shadcn AI Elements Prompt Input × 管家 Quick-Add Magic） */
+export function lvxPromptInput(opts: {
+    placeholder?: string;
+    models?: Array<{ key: string; label: string }>;
+    model?: string;
+    canAttach?: boolean;
+    disabled?: boolean;
+    onSend?: (text: string, model: string) => void;
+    onAttach?: () => void;
+}): HTMLDivElement {
+    let text = "";
+    let model = opts.model || opts.models?.[0]?.key || "";
+    let busy = false;
+    const root = lvxH("div", {
+        class: "lvx-promptinput",
+        role: "region",
+        ariaLabel: "AI 输入",
+        style: {
+            display: "flex", flexDirection: "column", gap: "6px", width: "100%",
+            padding: "8px 10px", borderRadius: "var(--lvx-r-lg)",
+            background: "var(--lvx-surface)", border: "1px solid var(--lvx-border)",
+            boxShadow: "var(--lvx-inner-sheen), var(--lvx-shadow-1)",
+        },
+    });
+
+    const sendBtn = lvxH("button", {
+        type: "button", class: "lvx-pill-btn",
+        text: "⚡ 发送", ariaLabel: "发送",
+        disabled: true,
+        style: { flexShrink: "0", fontWeight: "700" },
+        onclick: () => { if (text.trim() && !busy) { opts.onSend?.(text.trim(), model); text = ""; ta.value = ""; syncBtn(); } },
+    });
+
+    const ta = lvxH("textarea", {
+        class: "lvx-input",
+        placeholder: opts.placeholder || "输入提示词...",
+        ariaLabel: "提示词输入",
+        style: { width: "100%", minHeight: "52px", resize: "none", fontSize: "13px", lineHeight: "1.5" },
+        oninput: (e: Event) => { text = (e.target as HTMLTextAreaElement).value; syncBtn(); },
+        onkeydown: (ev: KeyboardEvent) => {
+            if (ev.isComposing || ev.keyCode === 229) return;
+            if (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); if (text.trim()) sendBtn.click(); }
+        },
+    }) as HTMLTextAreaElement;
+
+    const syncBtn = () => {
+        sendBtn.disabled = !text.trim() || busy;
+        sendBtn.textContent = busy ? "⏳ 生成中..." : "⚡ 发送";
+    };
+
+    const bottomRow = lvxH("div", { style: { display: "flex", alignItems: "center", gap: "6px", width: "100%" } });
+    if (opts.models?.length) {
+        const sel = lvxH("select", {
+            class: "lvx-select",
+            ariaLabel: "选择模型",
+            style: { flex: "1", minWidth: "0", minHeight: "30px", fontSize: "12px" },
+            onchange: (e: Event) => { model = (e.target as HTMLSelectElement).value; },
+        }) as HTMLSelectElement;
+        for (const m of opts.models) sel.appendChild(lvxH("option", { value: m.key, text: m.label }));
+        if (model) sel.value = model;
+        bottomRow.appendChild(sel);
+    }
+    if (opts.canAttach) {
+        bottomRow.appendChild(lvxH("button", {
+            type: "button", class: "lvx-pill-btn", text: "📎",
+            ariaLabel: "附加文件",
+            onclick: () => opts.onAttach?.(),
+        }));
+    }
+    bottomRow.appendChild(sendBtn);
+
+    root.appendChild(ta);
+    root.appendChild(bottomRow);
+    return root as HTMLDivElement;
+}
+
+/** 185. AI 工具调用卡 ToolCallCard（对标 shadcn AI Elements「Tool」× 闪卡 AI 断言核验收敛） */
+export function lvxToolCallCard(opts: {
+    toolName: string;
+    argsPreview?: string;
+    resultPreview?: string;
+    status: "running" | "success" | "failed";
+    duration?: string;
+}): HTMLDivElement {
+    const m = {
+        running: { glyph: "◐", color: "var(--lvx-brand)", label: "执行中" },
+        success: { glyph: "✓", color: "var(--lvx-success)", label: "成功" },
+        failed: { glyph: "✕", color: "var(--lvx-danger)", label: "失败" },
+    }[opts.status];
+    const root = lvxH("div", {
+        class: "lvx-toolcall",
+        role: "region",
+        ariaLabel: `工具调用：${opts.toolName} · ${m.label}`,
+        style: {
+            display: "flex", flexDirection: "column", gap: "5px", width: "100%",
+            padding: "8px 12px", borderRadius: "var(--lvx-r-md)",
+            background: "var(--lvx-surface-sunken)", border: `1px solid color-mix(in srgb, ${m.color} 25%, transparent)`,
+        },
+    },
+        lvxH("div", { style: { display: "flex", alignItems: "center", gap: "6px", width: "100%", flexWrap: "wrap" } },
+            lvxH("span", { text: m.glyph, style: { color: m.color, fontWeight: "800", flexShrink: "0" }, "aria-hidden": "true" }),
+            lvxH("strong", { text: opts.toolName, style: { fontSize: "12px", fontFamily: "var(--lvx-font-num)", minWidth: "0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }),
+            lvxH("span", { text: m.label, style: { fontSize: "10px", fontWeight: "700", color: m.color, flexShrink: "0" } }),
+            opts.duration ? lvxH("span", { text: opts.duration, style: { fontSize: "10px", color: "var(--lvx-text-muted)", fontVariantNumeric: "tabular-nums", flexShrink: "0", marginLeft: "auto" } }) : null,
+        ),
+        opts.argsPreview ? lvxH("div", { style: { display: "flex", gap: "4px", alignItems: "baseline", width: "100%", minWidth: "0" } },
+            lvxH("span", { text: "参数", style: { fontSize: "10px", color: "var(--lvx-text-faint)", flexShrink: "0", fontWeight: "650" } }),
+            lvxH("code", { text: opts.argsPreview, style: { fontSize: "11px", fontFamily: "var(--lvx-font-num)", color: "var(--lvx-text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: "0", flex: "1" } }),
+        ) : null,
+        opts.resultPreview ? lvxH("div", { style: { display: "flex", gap: "4px", alignItems: "baseline", width: "100%", minWidth: "0" } },
+            lvxH("span", { text: "结果", style: { fontSize: "10px", color: "var(--lvx-text-faint)", flexShrink: "0", fontWeight: "650" } }),
+            lvxH("code", { text: opts.resultPreview, style: { fontSize: "11px", fontFamily: "var(--lvx-font-num)", color: "var(--lvx-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: "0", flex: "1" } }),
+        ) : null,
+    );
+    return root as HTMLDivElement;
+}
+
+/** 186. Agent 计划审批卡 AgentPlanCard（对标 shadcn AI Elements「Plan」） */
+export function lvxAgentPlanCard(opts: {
+    title?: string;
+    steps: Array<{ label: string; detail?: string }>;
+    onApprove?: () => void;
+    onReject?: () => void;
+}): HTMLDivElement {
+    let decided = false;
+    const root = lvxH("div", {
+        class: "lvx-plan",
+        role: "region",
+        ariaLabel: opts.title || "Agent 执行计划",
+        style: {
+            display: "flex", flexDirection: "column", gap: "8px", width: "100%",
+            padding: "10px 14px", borderRadius: "var(--lvx-r-lg)",
+            background: "var(--lvx-surface)", border: "1px solid var(--lvx-border)",
+            boxShadow: "var(--lvx-inner-sheen), var(--lvx-shadow-1)",
+        },
+    });
+    root.appendChild(lvxH("div", { style: { display: "flex", alignItems: "center", gap: "6px" } },
+        lvxH("span", { text: "📋", "aria-hidden": "true" }),
+        lvxH("strong", { text: opts.title || "Agent 执行计划", style: { fontSize: "13px" } }),
+        lvxTag({ text: `${opts.steps.length} 步`, tone: "brand", size: "sm" }),
+    ));
+    const ol = lvxH("ol", { role: "list", style: { display: "flex", flexDirection: "column", gap: "5px", width: "100%", margin: "0", paddingLeft: "0", listStyle: "none" } });
+    opts.steps.forEach((s, i) => {
+        ol.appendChild(lvxH("li", { role: "listitem", style: { display: "flex", alignItems: "flex-start", gap: "8px", minWidth: "0" } },
+            lvxH("span", { text: `${i + 1}`, style: { width: "18px", height: "18px", borderRadius: "50%", background: "var(--lvx-brand-tint)", color: "var(--lvx-brand)", fontSize: "10px", fontWeight: "700", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: "0", marginTop: "1px", fontVariantNumeric: "tabular-nums" } }),
+            lvxH("div", { style: { display: "flex", flexDirection: "column", gap: "1px", flex: "1", minWidth: "0" } },
+                lvxH("span", { text: s.label, style: { fontSize: "12px", fontWeight: "600", color: "var(--lvx-text)" } }),
+                s.detail ? lvxH("span", { text: s.detail, style: { fontSize: "11px", color: "var(--lvx-text-muted)", lineHeight: "1.4" } }) : null,
+            ),
+        ));
+    });
+    root.appendChild(ol);
+    root.appendChild(lvxH("div", { style: { display: "flex", gap: "6px", width: "100%", justifyContent: "flex-end" } },
+        lvxButton({ label: "✗ 取消", sm: true, disabled: decided, onClick: () => { decided = true; opts.onReject?.(); } }),
+        lvxButton({ label: "✓ 批准执行", sm: true, variant: "primary", disabled: decided, onClick: () => { decided = true; opts.onApprove?.(); } }),
+    ));
+    return root as HTMLDivElement;
+}
+
+/** 187. AI 来源引用列表 SourceList（对标 shadcn AI Elements Sources） */
+export function lvxSourceList(opts: {
+    sources: Array<{ title: string; url?: string; snippet?: string }>;
+    title?: string;
+}): HTMLDivElement {
+    const root = lvxH("div", {
+        class: "lvx-sources",
+        role: "region",
+        ariaLabel: opts.title || "引用来源",
+        style: { display: "flex", flexDirection: "column", gap: "5px", width: "100%" },
+    });
+    root.appendChild(lvxH("div", { style: { display: "flex", alignItems: "center", gap: "5px" } },
+        lvxH("span", { text: "📚", "aria-hidden": "true" }),
+        lvxH("strong", { text: `${opts.title || "引用来源"} · ${opts.sources.length}`, style: { fontSize: "12px" } }),
+    ));
+    for (const s of opts.sources) {
+        root.appendChild(lvxH("div", {
+            role: "listitem",
+            style: {
+                display: "flex", flexDirection: "column", gap: "2px", padding: "6px 10px",
+                borderRadius: "var(--lvx-r-sm)", background: "var(--lvx-surface-sunken)",
+                border: "1px solid var(--lvx-border)", minWidth: "0",
+            },
+        },
+            lvxH("div", { style: { display: "flex", alignItems: "center", gap: "5px", minWidth: "0" } },
+                lvxH("strong", { text: s.title, style: { fontSize: "12px", minWidth: "0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }),
+                s.url ? lvxH("a", { href: s.url, target: "_blank", rel: "noopener", text: "↗", ariaLabel: `打开 ${s.title}`, style: { fontSize: "11px", color: "var(--lvx-brand)", textDecoration: "none", flexShrink: "0" } }) : null,
+            ),
+            s.snippet ? lvxH("span", { text: s.snippet, style: { fontSize: "11px", color: "var(--lvx-text-muted)", lineHeight: "1.4", overflow: "hidden", display: "-webkit-box", WebkitLineClamp: "2", WebkitBoxOrient: "vertical" } }) : null,
+        ));
+    }
+    return root as HTMLDivElement;
+}
+
+/** 188. 窗口化弹窗 WindowedDialog（来源：打卡 quick-dialog 八向缩放 + 标题拖动 + 双击最大化） */
+export function lvxWindowedDialog(opts: {
+    title: string;
+    width?: number;
+    height?: number;
+    content?: Array<LvUiChild | Array<LvUiChild>>;
+    onClose?: () => void;
+}): HTMLDivElement {
+    let x = 0, y = 0, w = opts.width || 480, h = opts.height || 360;
+    let maximized = false;
+    const root = lvxH("div", {
+        class: "lvx-windowed",
+        role: "dialog",
+        ariaModal: "true",
+        ariaLabel: opts.title,
+        style: {
+            position: "fixed", width: `${w}px`, height: `${h}px`,
+            background: "var(--lvx-surface)", border: "1px solid var(--lvx-border-strong)",
+            borderRadius: "var(--lvx-r-lg)", boxShadow: "var(--lvx-shadow-3)",
+            display: "flex", flexDirection: "column", overflow: "hidden", zIndex: "85",
+            userSelect: "none",
+        },
+    });
+
+    const titleBar = lvxH("div", {
+        style: {
+            display: "flex", alignItems: "center", justifyContent: "space-between", gap: "6px",
+            padding: "6px 10px", background: "var(--lvx-surface-elevated)",
+            borderBottom: "1px solid var(--lvx-border)", cursor: "move", flexShrink: "0",
+        },
+    },
+        lvxH("strong", { text: opts.title, style: { fontSize: "12px", minWidth: "0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }),
+        lvxH("div", { style: { display: "inline-flex", gap: "3px", flexShrink: "0" } },
+            lvxH("button", {
+                type: "button", text: maximized ? "🗗" : "最大化",
+                ariaLabel: maximized ? "还原" : "最大化",
+                onclick: () => { maximized = !maximized; applySize(); },
+            }),
+            lvxIconButton({ icon: "✕", label: "关闭", onClick: () => { root.remove(); opts.onClose?.(); } }),
+        ),
+    );
+    const body = lvxH("div", { style: { flex: "1", overflow: "auto", padding: "10px" } }, ...(opts.content || []) as any[]);
+    root.appendChild(titleBar);
+    root.appendChild(body);
+
+    const applySize = () => {
+        if (maximized) {
+            root.style.cssText += `left:0;top:0;width:100vw;height:100vh;border-radius:0;`;
+        } else {
+            root.style.left = `${x}px`; root.style.top = `${y}px`;
+            root.style.width = `${w}px`; root.style.height = `${h}px`;
+        }
+    };
+    applySize();
+
+    let dragOn = false, dx = 0, dy = 0;
+    titleBar.addEventListener("pointerdown", (ev) => {
+        if ((ev.target as HTMLElement).closest("button")) return;
+        dragOn = true; dx = ev.clientX - x; dy = ev.clientY - y;
+        titleBar.setPointerCapture?.(ev.pointerId);
+    });
+    titleBar.addEventListener("pointermove", (ev) => {
+        if (!dragOn || maximized) return;
+        x = Math.max(0, ev.clientX - dx); y = Math.max(0, ev.clientY - dy);
+        applySize();
+    });
+    titleBar.addEventListener("pointerup", () => { dragOn = false; });
+    titleBar.addEventListener("dblclick", () => { maximized = !maximized; applySize(); });
+
+    return root as HTMLDivElement;
+}
+
+/** 189. 周期环比对比卡 PeriodCompareCard（来源：打卡 review-compare 当期 vs 基线双条+差值） */
+export function lvxPeriodCompareCard(opts: {
+    title: string;
+    metrics: Array<{ label: string; current: number; baseline: number; unit?: string; higherBetter?: boolean }>;
+}): HTMLDivElement {
+    const root = lvxH("div", {
+        class: "lvx-periodcompare",
+        role: "region",
+        ariaLabel: opts.title,
+        style: { display: "flex", flexDirection: "column", gap: "8px", width: "100%" },
+    });
+    root.appendChild(lvxH("strong", { text: opts.title, style: { fontSize: "13px" } }));
+
+    const maxV = Math.max(1, ...opts.metrics.map(m => Math.max(m.current, m.baseline)));
+    for (const m of opts.metrics) {
+        const delta = m.current - m.baseline;
+        const better = m.higherBetter !== false ? delta >= 0 : delta <= 0;
+        const neutral = delta === 0;
+        const dColor = neutral ? "var(--lvx-text-muted)" : better ? "var(--lvx-success)" : "var(--lvx-danger)";
+        const dGlyph = neutral ? "→" : delta > 0 ? "↑" : "↓";
+        const bw = Math.min(100, (m.baseline / maxV) * 100);
+
+        root.appendChild(lvxH("div", { style: { display: "flex", flexDirection: "column", gap: "4px", width: "100%" } },
+            lvxH("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "6px", width: "100%" } },
+                lvxH("span", { text: m.label, style: { fontSize: "12px", fontWeight: "600", color: "var(--lvx-text)", minWidth: "0" } }),
+                lvxH("span", {
+                    text: `${dGlyph} ${delta >= 0 ? "+" : ""}${delta}${m.unit || ""}`,
+                    style: { fontSize: "11px", fontWeight: "700", color: dColor, fontVariantNumeric: "tabular-nums", flexShrink: "0" },
+                }),
+            ),
+            lvxH("div", { style: { display: "flex", flexDirection: "column", gap: "2px", width: "100%" } },
+                lvxH("div", { style: { display: "flex", alignItems: "center", gap: "4px" } },
+                    lvxH("span", { text: "当期", style: { fontSize: "10px", color: "var(--lvx-brand)", width: "28px", flexShrink: "0" } }),
+                    lvxH("div", { style: { flex: "1", height: "7px", borderRadius: "var(--lvx-r-pill)", background: "var(--lvx-brand)", minWidth: "0" }, "aria-hidden": "true" }),
+                    lvxH("span", { text: `${m.current}${m.unit || ""}`, style: { fontSize: "11px", fontWeight: "700", color: "var(--lvx-brand)", fontVariantNumeric: "tabular-nums", flexShrink: "0" } }),
+                ),
+                lvxH("div", { style: { display: "flex", alignItems: "center", gap: "4px" } },
+                    lvxH("span", { text: "基线", style: { fontSize: "10px", color: "var(--lvx-text-muted)", width: "28px", flexShrink: "0" } }),
+                    lvxH("div", { style: { width: `${bw}%`, height: "5px", borderRadius: "var(--lvx-r-pill)", background: "var(--lvx-border-strong)", minWidth: "0" }, "aria-hidden": "true" }),
+                    lvxH("span", { text: `${m.baseline}${m.unit || ""}`, style: { fontSize: "11px", color: "var(--lvx-text-muted)", fontVariantNumeric: "tabular-nums", flexShrink: "0" } }),
+                ),
+            ),
+        ));
+    }
+    return root as HTMLDivElement;
+}
+
+/** 190. AI 建议变更审阅卡 SuggestionWorkflowCard（来源：打卡 suggestion-workflow before→after 变更表） */
+export function lvxSuggestionWorkflowCard(opts: {
+    title?: string;
+    changes: Array<{ field: string; before: string; after: string }>;
+    onConfirm?: () => void;
+    onCancel?: () => void;
+}): HTMLDivElement {
+    const root = lvxH("div", {
+        class: "lvx-suggestion",
+        role: "region",
+        ariaLabel: opts.title || "AI 变更审阅",
+        style: { display: "flex", flexDirection: "column", gap: "6px", width: "100%" },
+    });
+    root.appendChild(lvxH("div", { style: { display: "flex", alignItems: "center", gap: "6px" } },
+        lvxH("span", { text: "🔄", "aria-hidden": "true" }),
+        lvxH("strong", { text: opts.title || "AI 变更审阅", style: { fontSize: "13px" } }),
+        lvxTag({ text: `${opts.changes.length} 项变更`, tone: "brand", size: "sm" }),
+    ));
+    const rows = lvxH("div", { style: { display: "flex", flexDirection: "column", gap: "4px", width: "100%" } });
+    for (const c of opts.changes) {
+        rows.appendChild(lvxH("div", {
+            style: {
+                display: "flex", alignItems: "flex-start", gap: "8px", padding: "5px 8px",
+                borderRadius: "var(--lvx-r-sm)", background: "var(--lvx-surface-sunken)", minWidth: "0",
+            },
+        },
+            lvxH("code", { text: c.field, style: { fontSize: "11px", fontWeight: "700", color: "var(--lvx-brand)", flexShrink: "0", fontFamily: "var(--lvx-font-num)" } }),
+            lvxH("span", { text: "→", style: { color: "var(--lvx-text-faint)", flexShrink: "0", fontSize: "11px" }, "aria-hidden": "true" }),
+            lvxH("span", { text: c.after, style: { fontSize: "12px", color: "var(--lvx-text)", flex: "1", minWidth: "0", wordBreak: "break-word" } }),
+        ));
+    }
+    root.appendChild(rows);
+    root.appendChild(lvxH("div", { style: { display: "flex", gap: "6px", width: "100%", justifyContent: "flex-end" } },
+        lvxButton({ label: "✗ 放弃", sm: true, onClick: () => opts.onCancel?.() }),
+        lvxButton({ label: "✓ 确认变更", sm: true, variant: "primary", onClick: () => opts.onConfirm?.() }),
+    ));
+    return root as HTMLDivElement;
+}
+
+/** 191. CSV 列映射向导 ColumnMapperWizard（来源：常用 csv-tsv-wizard 字段映射网格） */
+export function lvxColumnMapperWizard(opts: {
+    columns: Array<{ key: string; label: string; sample: string }>;
+    targets: Array<{ key: string; label: string }>;
+    mapped?: Record<string, string>;
+    onChange?: (mapping: Record<string, string>) => void;
+    onImport?: (mapping: Record<string, string>) => void;
+}): HTMLDivElement {
+    const mapping: Record<string, string> = { ...(opts.mapped || {}) };
+    const root = lvxH("div", {
+        class: "lvx-colmapper",
+        role: "region",
+        ariaLabel: "CSV 列映射",
+        style: { display: "flex", flexDirection: "column", gap: "6px", width: "100%" },
+    });
+
+    const render = () => {
+        root.innerHTML = "";
+        root.appendChild(lvxH("div", { style: { display: "flex", alignItems: "center", gap: "5px" } },
+            lvxH("span", { text: "🗂️", "aria-hidden": "true" }),
+            lvxH("strong", { text: `列映射 · ${opts.columns.length} 列`, style: { fontSize: "13px" } }),
+        ));
+        const grid = lvxH("div", { style: { display: "flex", flexDirection: "column", gap: "5px", width: "100%" } });
+        for (const col of opts.columns) {
+            const sel = lvxH("select", {
+                class: "lvx-select", ariaLabel: `映射列「${col.label}」到目标字段`,
+                style: { flex: "1", minWidth: "0", minHeight: "30px", fontSize: "12px" },
+                onchange: (e: Event) => { mapping[col.key] = (e.target as HTMLSelectElement).value; opts.onChange?.({ ...mapping }); render(); },
+            }) as HTMLSelectElement;
+            sel.appendChild(lvxH("option", { value: "", text: "（跳过）" }));
+            for (const tg of opts.targets) {
+                sel.appendChild(lvxH("option", { value: tg.key, text: tg.label }));
+            }
+            const mVal = mapping[col.key];
+            if (mVal) sel.value = mVal;
+            grid.appendChild(lvxH("div", { style: { display: "flex", alignItems: "center", gap: "8px", padding: "4px 8px", borderRadius: "var(--lvx-r-sm)", background: "var(--lvx-surface-sunken)", minWidth: "0" } },
+                lvxH("div", { style: { display: "flex", flexDirection: "column", gap: "0", flexShrink: "0", width: "100px", minWidth: "0" } },
+                    lvxH("strong", { text: col.label, style: { fontSize: "11px", fontWeight: "700" } }),
+                    lvxH("span", { text: col.sample, style: { fontSize: "10px", color: "var(--lvx-text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "100px" } }),
+                ),
+                lvxH("span", { text: "→", style: { color: "var(--lvx-text-faint)", flexShrink: "0" }, "aria-hidden": "true" }),
+                sel,
+            ));
+        }
+        root.appendChild(grid);
+        const mappedCount = Object.values(mapping).filter(Boolean).length;
+        root.appendChild(lvxH("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", width: "100%" } },
+            lvxH("span", { text: `已映射 ${mappedCount}/${opts.columns.length} 列`, style: { fontSize: "11px", color: mappedCount > 0 ? "var(--lvx-success)" : "var(--lvx-text-muted)", fontVariantNumeric: "tabular-nums" } }),
+            lvxButton({ label: "📥 开始导入", sm: true, variant: "primary", disabled: mappedCount === 0, onClick: () => opts.onImport?.({ ...mapping }) }),
+        ));
+    };
+    render();
+    return root as HTMLDivElement;
+}
+
+/** 192. 行内单元格编辑器 InlineCellEditor（来源：管家 inline-edit input/select/textarea/switch 就地编辑） */
+export function lvxInlineCellEditor(opts: {
+    value: string;
+    type?: "text" | "textarea";
+    placeholder?: string;
+    onSave?: (v: string) => void;
+    onCancel?: () => void;
+}): HTMLDivElement {
+    let editing = false;
+    let draft = opts.value;
+    const root = lvxH("div", {
+        class: "lvx-celledit",
+        style: { display: "inline-flex", alignItems: "center", gap: "4px", minWidth: "0", maxWidth: "100%" },
+    });
+
+    const render = () => {
+        root.innerHTML = "";
+        if (!editing) {
+            root.appendChild(lvxH("button", {
+                type: "button",
+                text: draft || opts.placeholder || "（空）",
+                ariaLabel: `编辑：${draft || "空"}`,
+                style: {
+                    border: "1px solid transparent", background: "transparent", cursor: "pointer",
+                    font: "inherit", fontSize: "12px", color: draft ? "var(--lvx-text)" : "var(--lvx-text-muted)",
+                    padding: "2px 4px", borderRadius: "var(--lvx-r-sm)", textAlign: "left",
+                    minWidth: "0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "100%",
+                    transition: "all var(--lvx-dur-1) var(--lvx-ease)",
+                },
+                onclick: () => { editing = true; render(); (root.querySelector("input,textarea") as HTMLElement | null)?.focus?.(); },
+            }));
+        } else {
+            const editor = opts.type === "textarea"
+                ? lvxH("textarea", { class: "lvx-input", value: draft, ariaLabel: "编辑值", style: { flex: "1", minWidth: "80px", minHeight: "48px", fontSize: "12px" } })
+                : lvxH("input", { type: "text", class: "lvx-input", value: draft, ariaLabel: "编辑值", style: { flex: "1", minWidth: "80px", minHeight: "28px", fontSize: "12px" } });
+            root.appendChild(editor as HTMLElement);
+            root.appendChild(lvxH("button", {
+                type: "button", class: "lvx-pill-btn", text: "✓",
+                ariaLabel: "保存",
+                onclick: () => { editing = false; opts.onSave?.(draft); render(); },
+            }));
+            root.appendChild(lvxH("button", {
+                type: "button", class: "lvx-pill-btn", text: "✕",
+                ariaLabel: "取消编辑",
+                onclick: () => { editing = false; draft = opts.value; render(); },
+            }));
+            (editor as HTMLInputElement).addEventListener?.("input", (e: Event) => { draft = (e.target as HTMLInputElement).value; });
+            (editor as HTMLElement).addEventListener?.("keydown", (ev: KeyboardEvent) => {
+                if (ev.isComposing || ev.keyCode === 229) return;
+                if (ev.key === "Enter" && opts.type !== "textarea") { ev.preventDefault(); editing = false; opts.onSave?.(draft); render(); }
+                else if (ev.key === "Escape") { ev.preventDefault(); editing = false; draft = opts.value; render(); }
+            });
+        }
+    };
+    render();
+    return root as HTMLDivElement;
+}
+
+/** 193. 公农历日期域 LunarDateField（来源：人脉 BirthdayField 公/农历切换 + 三 select 农历） */
+export function lvxLunarDateField(opts: {
+    label?: string;
+    isLunar?: boolean;
+    year?: number;
+    month?: number;
+    day?: number;
+    onChange?: (v: { isLunar: boolean; year?: number; month?: number; day?: number }) => void;
+}): HTMLDivElement {
+    let isLunar = opts.isLunar ?? false;
+    let year = opts.year;
+    let month = opts.month;
+    let day = opts.day;
+    const root = lvxH("div", {
+        class: "lvx-lunardate",
+        role: "group",
+        ariaLabel: opts.label || "日期（公/农历）",
+        style: { display: "flex", alignItems: "center", flexWrap: "wrap", gap: "6px", width: "100%" },
+    });
+
+    const calType = lvxH("div", { style: { display: "inline-flex", gap: "0", borderRadius: "var(--lvx-r-pill)", overflow: "hidden", border: "1px solid var(--lvx-border)", flexShrink: "0" } });
+    const renderCalType = () => {
+        calType.innerHTML = "";
+        for (const [label, v] of [["公历", false], ["农历", true]] as Array<[string, boolean]>) {
+            calType.appendChild(lvxH("button", {
+                type: "button",
+                text: label,
+                ariaPressed: isLunar === v ? "true" : "false",
+                style: {
+                    padding: "4px 10px", border: "0", cursor: "pointer", font: "inherit", fontSize: "11px",
+                    fontWeight: isLunar === v ? "700" : "500",
+                    background: isLunar === v ? "var(--lvx-brand)" : "transparent",
+                    color: isLunar === v ? "var(--lvx-on-brand)" : "var(--lvx-text-muted)",
+                },
+                onclick: () => { isLunar = v; emit(); render(); },
+            }));
+        }
+    };
+
+    const mkSel = (label: string, items: Array<{ v: number; t: string }>, cur: number | undefined, onCh: (v: number) => void) => {
+        const sel = lvxH("select", {
+            class: "lvx-select", ariaLabel: label,
+            style: { minHeight: "30px", fontSize: "12px", minWidth: "0", flex: "1" },
+            onchange: (e: Event) => { onCh(Number((e.target as HTMLSelectElement).value)); emit(); },
+        }) as HTMLSelectElement;
+        sel.appendChild(lvxH("option", { value: "", text: label }));
+        for (const it of items) sel.appendChild(lvxH("option", { value: String(it.v), text: it.t, selected: cur === it.v ? "" : undefined }));
+        return sel;
+    };
+
+    const yearSel = mkSel("年", Array.from({ length: 100 }, (_, i) => ({ v: new Date().getFullYear() - i, t: `${new Date().getFullYear() - i}年` })), year, v => { year = v; });
+    const monthSel = mkSel("月", Array.from({ length: 12 }, (_, i) => ({ v: i + 1, t: `${i + 1}月` })), month, v => { month = v; });
+    const daySel = mkSel("日", Array.from({ length: 31 }, (_, i) => ({ v: i + 1, t: `${i + 1}日` })), day, v => { day = v; });
+
+    const emit = () => opts.onChange?.({ isLunar, year, month, day });
+    const render = () => { renderCalType(); };
+    render();
+    root.appendChild(calType);
+    root.appendChild(yearSel);
+    root.appendChild(monthSel);
+    root.appendChild(daySel);
+    return root as HTMLDivElement;
+}

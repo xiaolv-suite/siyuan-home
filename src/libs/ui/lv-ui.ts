@@ -1128,7 +1128,7 @@ border:1px solid var(--lvx-border);box-shadow:var(--lvx-inner-sheen),var(--lvx-s
 }
 [data-lv-ui] .lvx-statcard__label{font-size:11.5px;color:var(--lvx-text-muted);}
 [data-lv-ui] .lvx-statcard__row{display:flex;align-items:baseline;justify-content:space-between;gap:6px;}
-[data-lv-ui] .lvx-statcard__val{font-family:var(--lvx-font-num);font-size:22px;font-weight:750;color:var(--lvx-text);font-variant-numeric:tabular-nums;}
+[data-lv-ui] .lvx-statcard__val{font-family:var(--lvx-font-num);font-size:22px;font-weight:750;color:var(--lvx-text);font-variant-numeric:tabular-nums;display:inline-flex;align-items:baseline;gap:2px;}[data-lv-ui] .lvx-statcard__unit{font-size:12px;color:var(--lvx-text-muted);}
 [data-lv-ui] .lvx-desc{
 display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));
 border-radius:var(--lvx-r-md);border:1px solid var(--lvx-border);
@@ -1269,7 +1269,7 @@ font-size:11.5px;color:var(--lvx-ink-muted);
 [data-lv-ui] .lvx-compass__foot>div{display:inline-flex;align-items:center;gap:2px;min-width:0;white-space:nowrap;}
 @keyframes lvxPulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--lvx-success) 32%,transparent);}50%{box-shadow:0 0 0 3.5px color-mix(in srgb,var(--lvx-success) 0%,transparent);}}
 [data-lv-ui] .lvx-compass__pulse{width:7px;height:7px;margin:0 6px 0 2px;border-radius:50%;background:var(--lvx-success);animation:lvxPulse 2.8s ease-in-out infinite;flex-shrink:0;}
-[data-lv-ui] .lvx-compass__foot b{color:var(--lvx-text);font-variant-numeric:tabular-nums;}
+[data-lv-ui] .lvx-compass__foot b{color:var(--lvx-text);font-variant-numeric:tabular-nums;display:inline-flex;align-items:baseline;gap:2px;}[data-lv-ui] .lvx-statcard__unit{font-size:12px;color:var(--lvx-text-muted);}
 [data-lv-ui] .lvx-compass__fb{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 7px;border:0;border-radius:7px;background:transparent;color:var(--lvx-text-muted);font:inherit;font-size:11px;white-space:nowrap;cursor:pointer;}
 [data-lv-ui] .lvx-compass__fb:hover{background:var(--lvx-surface-sunken);color:var(--lvx-text);}
 [data-lv-ui] .lvx-compass__fb--qq{margin-left:4px;background:var(--lvx-brand-tint);color:var(--lvx-brand);font-weight:600;}
@@ -1397,6 +1397,66 @@ export function setupLvUiRoot<T extends HTMLElement>(el: T): T {
         // ignore
     }
     return el;
+}
+
+function setupOverlayDismiss(
+    container: HTMLElement,
+    onClose: () => void,
+    ignoreElements: Array<HTMLElement | null | undefined> = []
+): { open: () => void; close: () => void } {
+    let isOpen = false;
+    const doc = container.ownerDocument || (typeof document !== "undefined" ? document : null);
+
+    const onPointerDown = (ev: Event) => {
+        if (!isOpen) return;
+        const target = (ev as any).target as Node | null;
+        if (!target) return;
+        if (container.contains(target)) return;
+        for (const el of ignoreElements) {
+            if (el && el.contains(target)) return;
+        }
+        close();
+    };
+
+    const onKeyDown = (ev: Event) => {
+        if (!isOpen) return;
+        if ((ev as any).key === "Escape") {
+            ev.preventDefault();
+            ev.stopPropagation();
+            close();
+        }
+    };
+
+    const open = () => {
+        if (isOpen) return;
+        isOpen = true;
+        container.setAttribute("data-open", "true");
+        if (doc && typeof (doc as any).addEventListener === "function") {
+            (doc as any).addEventListener("pointerdown", onPointerDown, true);
+            (doc as any).addEventListener("keydown", onKeyDown, true);
+        }
+    };
+
+    const close = () => {
+        if (!isOpen) return;
+        isOpen = false;
+        container.setAttribute("data-open", "false");
+        if (doc && typeof (doc as any).removeEventListener === "function") {
+            (doc as any).removeEventListener("pointerdown", onPointerDown, true);
+            (doc as any).removeEventListener("keydown", onKeyDown, true);
+        }
+        onClose();
+    };
+
+    return { open, close };
+}
+
+function splitNumAndUnit(val: string | number, explicitUnit?: string): { num: string; unit: string } {
+    if (explicitUnit !== undefined) return { num: String(val), unit: explicitUnit };
+    const str = String(val).trim();
+    const match = str.match(/^([+-]?[\d,.]+)\s*(.*)$/);
+    if (match && match[2]) return { num: match[1] || "", unit: match[2] || "" };
+    return { num: str, unit: "" };
 }
 
 export interface LvxButtonOptions {
@@ -1549,10 +1609,14 @@ export function lvxCard(opts: { children?: Array<LvUiChild | Array<LvUiChild>>; 
 }
 
 /** 大数字主角块（40-48px/750 + 小标签灰阶在上层语义）；每屏 hero 深卡至多一块 */
-export function lvxHeroNum(opts: { value: string | number; label?: string; tone?: "brand" | "energy" }): HTMLDivElement {
+export function lvxHeroNum(opts: { value: string | number; unit?: string; label?: string; tone?: "brand" | "energy" }): HTMLDivElement {
+    const { num, unit } = splitNumAndUnit(opts.value, opts.unit);
+    const valEl = lvxH("div", { class: `lvx-herton${opts.tone ? ` lvx-herton--${opts.tone}` : ""}`, text: num },
+        unit ? lvxH("span", { class: "lvx-herton__unit", text: unit }) : null,
+    );
     return lvxH("div", { class: "lvx-hero" },
         opts.label ? lvxH("span", { class: "lvx-herton-label", text: opts.label }) : null,
-        lvxH("div", { class: `lvx-herton${opts.tone ? ` lvx-herton--${opts.tone}` : ""}`, text: String(opts.value) }),
+        valEl,
     );
 }
 
@@ -2288,12 +2352,19 @@ export function lvxCombobox(opts: {
     }
     renderOptions();
 
+    const dismissCtrl = setupOverlayDismiss(box, () => {
+        if (!input.value && opts.value) {
+            const cur = opts.options.find(o => o.value === opts.value);
+            if (cur) input.value = cur.label;
+        }
+    }, [input, arrow]);
+
     input.addEventListener("focus", () => {
-        box.setAttribute("data-open", "true");
+        dismissCtrl.open();
         renderOptions();
     });
     input.addEventListener("input", () => {
-        box.setAttribute("data-open", "true");
+        dismissCtrl.open();
         renderOptions(input.value);
     });
 
@@ -2559,7 +2630,7 @@ export function lvxTimePicker(opts: {
                 curM = ms;
                 for (const b of minBtns) b.setAttribute("aria-selected", b === cell ? "true" : "false");
                 input.value = `${curH}:${curM}`;
-                wrap.setAttribute("data-open", "false");
+                dismissCtrl.close();
                 opts.onChange?.(input.value);
             },
         });
@@ -2567,10 +2638,11 @@ export function lvxTimePicker(opts: {
         minCol.appendChild(cell);
     }
 
-    input.addEventListener("focus", () => wrap.setAttribute("data-open", "true"));
+    const dismissCtrl = setupOverlayDismiss(wrap, () => {}, [input]);
+    input.addEventListener("focus", () => dismissCtrl.open());
     input.addEventListener("click", () => {
-        const open = wrap.getAttribute("data-open") === "true";
-        wrap.setAttribute("data-open", open ? "false" : "true");
+        if (wrap.getAttribute("data-open") === "true") dismissCtrl.close();
+        else dismissCtrl.open();
     });
 
     colsWrap.appendChild(hourCol);
@@ -3611,10 +3683,14 @@ export function lvxStatGrid(opts: {
 }): HTMLDivElement {
     const grid = lvxH("div", { class: "lvx-statgrid", role: "region", ariaLabel: opts.ariaLabel || "统计指标矩阵" });
     for (const it of opts.items) {
+        const { num, unit } = splitNumAndUnit(it.value, it.unit);
         const card = lvxH("div", { class: "lvx-statcard" },
             lvxH("span", { class: "lvx-statcard__label", text: it.label }),
             lvxH("div", { class: "lvx-statcard__row" },
-                lvxH("span", { class: "lvx-statcard__val", text: `${it.value}${it.unit || ""}` }),
+                lvxH("span", { class: "lvx-statcard__val" },
+                    lvxH("span", { class: "lvx-statcard__num", text: num }),
+                    unit ? lvxH("span", { class: "lvx-statcard__unit", text: unit }) : null,
+                ),
                 it.trend ? lvxTag({ text: it.trend, tone: it.tone || "success" }) : null,
             ),
         );
@@ -3853,7 +3929,20 @@ export function lvxHighlightCard(opts: {
     onMakeCard?: () => void;
 }): HTMLDivElement {
     let curColor = opts.color || "amber";
+    const colorVarMap: Record<string, string> = {
+        amber: "var(--lvx-energy)",
+        purple: "var(--lvx-brand)",
+        green: "var(--lvx-success)",
+        red: "var(--lvx-danger)",
+    };
+    const applyHlStyle = (c: string) => {
+        const cVar = colorVarMap[c] || "var(--lvx-energy)";
+        card.style.background = `linear-gradient(135deg, color-mix(in srgb, ${cVar} 7%, var(--lvx-surface)) 0%, color-mix(in srgb, ${cVar} 2%, var(--lvx-surface)) 100%)`;
+        card.style.borderLeftColor = cVar;
+        card.style.borderColor = `color-mix(in srgb, ${cVar} 20%, var(--lvx-border))`;
+    };
     const card = lvxH("div", { class: "lvx-hlcard", "data-color": curColor });
+    applyHlStyle(curColor);
     const swatches = lvxH("div", { class: "lvx-hlcard__swatches" });
     const colors: Array<{ id: "amber" | "purple" | "green" | "red"; hex: string }> = [
         { id: "amber", hex: "#F59E0B" },
@@ -3870,6 +3959,7 @@ export function lvxHighlightCard(opts: {
             onclick: () => {
                 curColor = c.id;
                 card.setAttribute("data-color", curColor);
+                applyHlStyle(curColor);
                 opts.onColorChange?.(curColor);
             },
         }));
@@ -5062,29 +5152,38 @@ export function lvxRadarChartCard(opts: {
         { label: "跨科迁移", score: 88 },
     ];
     const n = dims.length;
-    const cx = 110;
-    const cy = 95;
-    const rMax = 64;
+    const cx = 130;
+    const cy = 105;
+    const rMax = 62;
     const strokeCol = opts.tone === "energy" ? "#F59E0B" : "#6A6EE0";
     const fillCol = opts.tone === "energy" ? "rgba(245,158,11,0.24)" : "rgba(106,110,224,0.24)";
 
     const ptAt = (idx: number, radius: number) => {
         const angle = -Math.PI / 2 + (idx * 2 * Math.PI) / n;
-        return `${Math.round(cx + Math.cos(angle) * radius)},${Math.round(cy + Math.sin(angle) * radius)}`;
+        const x = Math.round(cx + Math.cos(angle) * radius);
+        const y = Math.round(cy + Math.sin(angle) * radius);
+        return { x, y, str: `${x},${y}` };
     };
 
     const webs = [0.35, 0.68, 1].map(scale => {
-        const pts = dims.map((_, i) => ptAt(i, rMax * scale)).join(" ");
+        const pts = dims.map((_, i) => ptAt(i, rMax * scale).str).join(" ");
         return `<polygon points="${pts}" fill="none" stroke="var(--lvx-border-strong)" stroke-dasharray="2 2" stroke-width="1"/>`;
     }).join("");
 
-    const dataPts = dims.map((d, i) => ptAt(i, (Math.max(10, Math.min(100, d.score)) / 100) * rMax)).join(" ");
+    const dataPts = dims.map((d, i) => {
+        const val = Math.max(10, Math.min(100, d.score));
+        return ptAt(i, (val / 100) * rMax).str;
+    }).join(" ");
+
     const labelsSvg = dims.map((d, i) => {
-        const [lx, ly] = ptAt(i, rMax + 18).split(",");
-        return `<text x="${lx}" y="${ly}" text-anchor="middle" dominant-baseline="middle" fill="var(--lvx-text)" font-size="10.5" font-weight="600">${d.label} ${d.score}</text>`;
+        const p = ptAt(i, rMax + 14);
+        let anchor = "middle";
+        if (p.x < cx - 12) anchor = "end";
+        else if (p.x > cx + 12) anchor = "start";
+        return `<text x="${p.x}" y="${p.y}" text-anchor="${anchor}" dominant-baseline="central" fill="var(--lvx-text)" font-size="10.5" font-weight="600">${d.label} ${d.score}</text>`;
     }).join("");
 
-    const svgHtml = `<svg viewBox="0 0 220 190" style="width:200px;height:172px;flex-shrink:0;" role="img" aria-label="${opts.title}">
+    const svgHtml = `<svg viewBox="0 0 260 210" style="width:230px;height:186px;max-width:100%;flex-shrink:0;overflow:visible;" role="img" aria-label="${opts.title}">
         ${webs}
         <polygon points="${dataPts}" fill="${fillCol}" stroke="${strokeCol}" stroke-width="2.2"/>
         ${labelsSvg}
@@ -6382,7 +6481,12 @@ export function lvxCallout(opts: {
     const toneColor = opts.tone === "energy" || opts.tone === "warn" ? "var(--lvx-energy)" : opts.tone === "success" ? "var(--lvx-success)" : opts.tone === "danger" ? "var(--lvx-danger)" : "var(--lvx-brand)";
     const root = lvxH("div", {
         class: "lvx-callout",
-        style: { borderLeft: `4px solid ${toneColor}` },
+        style: {
+            borderLeft: `4px solid ${toneColor}`,
+            background: `linear-gradient(135deg, color-mix(in srgb, ${toneColor} 7%, var(--lvx-surface)) 0%, color-mix(in srgb, ${toneColor} 2%, var(--lvx-surface)) 100%)`,
+            borderColor: `color-mix(in srgb, ${toneColor} 20%, var(--lvx-border))`,
+            boxShadow: `var(--lvx-inner-sheen), 0 2px 8px -2px color-mix(in srgb, ${toneColor} 14%, transparent)`,
+        },
         role: "note",
         ariaLabel: opts.title,
     });

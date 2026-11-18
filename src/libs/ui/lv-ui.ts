@@ -186,13 +186,12 @@ export const LV_UI_CSS = `[data-lv-ui]{--lvx-canvas:#f4f5fb;--lvx-surface:#fff;-
 [data-lv-ui] .lvx-progress{position:relative;width:100%;height:8px;border-radius:var(--lvx-r-pill);background:var(--lvx-surface-sunken);border:1px solid var(--lvx-border);box-shadow:var(--lvx-inner-recess);overflow:hidden}
 [data-lv-ui] .lvx-progress--sm{height:5px}
 [data-lv-ui] .lvx-progress--lg{height:12px}
-[data-lv-ui] .lvx-progress__bar{position:absolute;inset:0 auto 0 0;border-radius:var(--lvx-r-pill);background:linear-gradient(90deg,var(--lvx-brand) 0%,#8387ee 100%);box-shadow:inset 0 1px 0 #ffffff57;}
+[data-lv-ui] .lvx-progress__bar{position:absolute;inset:0 auto 0 0;border-radius:var(--lvx-r-pill);background:linear-gradient(90deg,var(--lvx-brand) 0%,#8387ee 100%);box-shadow:inset 0 1px 0 #ffffff57}
 [data-lv-ui] .lvx-progress--energy .lvx-progress__bar{background:linear-gradient(90deg,var(--lvx-energy) 0%,#fbb254 100%)}
 [data-lv-ui] .lvx-progress--success .lvx-progress__bar{background:linear-gradient(90deg,var(--lvx-success) 0%,#45b77e 100%)}
 [data-lv-ui] .lvx-progress--warn .lvx-progress__bar{background:var(--lvx-warn)}
 [data-lv-ui] .lvx-progress--danger .lvx-progress__bar{background:var(--lvx-danger)}
-@media (prefers-reduced-motion:reduce){[data-lv-ui] .lvx-progress__bar{transition:none}
-}
+
 [data-lv-ui] .lvx-dialog{display:flex;flex-direction:column;background:var(--lvx-surface);border-radius:var(--lvx-r-hero);border:1px solid var(--lvx-border);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-3);color:var(--lvx-text);max-height:100%;overflow:hidden}
 [data-lv-ui] .lvx-dialog__head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 20px;border-bottom:1px solid var(--lvx-border);background:linear-gradient(180deg,var(--lvx-surface-elevated) 0%,var(--lvx-surface) 100%);font-size:15px;font-weight:650}
 [data-lv-ui] .lvx-dialog__body{flex:1;overflow:auto;padding:14px 20px}
@@ -207,8 +206,7 @@ export const LV_UI_CSS = `[data-lv-ui]{--lvx-canvas:#f4f5fb;--lvx-surface:#fff;-
 @keyframes lvx-shimmer{from{background-position:100% 0}
 to{background-position:-100% 0}
 }
-@media (prefers-reduced-motion:reduce){[data-lv-ui] .lvx-skeleton{animation:none;opacity:.55}
-}
+
 [data-lv-ui] .lvx-error{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:26px 20px;text-align:center;border:1px solid color-mix(in srgb,var(--lvx-danger) 28%,transparent);border-left:4px solid var(--lvx-danger);border-radius:var(--lvx-r-lg);background:linear-gradient(180deg,var(--lvx-surface) 0%,var(--lvx-danger-tint) 100%);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-1)}
 [data-lv-ui] .lvx-error__icon{display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:14px;background:var(--lvx-danger-tint);border:1px solid color-mix(in srgb,var(--lvx-danger) 24%,transparent);box-shadow:var(--lvx-inner-sheen);font-size:24px;line-height:1;color:var(--lvx-danger)}
 [data-lv-ui] .lvx-error__title{font-size:14px;font-weight:650;color:var(--lvx-danger)}
@@ -276,9 +274,8 @@ to{background-position:-100% 0}
 [data-lv-ui] .lvx-drawer__head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:16px 20px 8px;font-size:15px;font-weight:600}
 [data-lv-ui] .lvx-drawer__body{flex:1;overflow:auto;padding:8px 20px}
 [data-lv-ui] .lvx-drawer__foot{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;padding:12px 20px 16px}
-@media (prefers-reduced-motion:reduce){[data-lv-ui] .lvx-drawer,[data-lv-ui] .lvx-drawer-mask{transition:none}
-}
-[data-lv-ui] .lvx-popover{display:none;position:absolute;min-width:200px;padding:12px;border-radius:var(--lvx-r-lg);background:var(--lvx-surface);border:1px solid var(--lvx-border);box-shadow:var(--lvx-shadow-3);z-index:40;}
+
+[data-lv-ui] .lvx-popover{display:none;position:absolute;min-width:200px;padding:12px;border-radius:var(--lvx-r-lg);background:var(--lvx-surface);border:1px solid var(--lvx-border);box-shadow:var(--lvx-shadow-3);z-index:41}
 [data-lv-ui] .lvx-popover[data-open="true"]{display:block;opacity:1;transform:translateY(0)}
 [data-lv-ui] .lvx-slider{width:100%;height:7px;border-radius:var(--lvx-r-pill);background:linear-gradient(90deg,var(--lvx-brand) 0%,var(--lvx-brand) var(--lvx-slider-pct,50%),var(--lvx-surface-sunken) var(--lvx-slider-pct,50%),var(--lvx-surface-sunken) 100%);box-shadow:var(--lvx-inner-recess);outline:0;cursor:pointer}
 [data-lv-ui] .lvx-slider::-webkit-slider-thumb{width:18px;height:18px;border-radius:50%;background:#fff;border:3px solid var(--lvx-brand);box-shadow:0 1px 4px #00000038;cursor:pointer;transition:all var(--lvx-dur-1) var(--lvx-ease)}
@@ -464,8 +461,7 @@ to{background-position:-100% 0}
 100%{opacity:0;transform:translate(var(--tx,24px),var(--ty,-36px)) scale(1) rotate(var(--rot,140deg))}
 }
 [data-lv-celebration="off"] [data-lv-ui] .lvx-confetti__piece,[data-lv-motion="off"] [data-lv-ui] .lvx-confetti__piece,[data-lv-motion="minimal"] [data-lv-ui] .lvx-confetti__piece{display:none!important;animation:none!important}
-@media (prefers-reduced-motion:reduce){[data-lv-ui] .lvx-confetti__piece{display:none!important;animation:none!important}
-}
+
 [data-lv-ui] .lvx-swipe{position:relative;overflow:hidden;border-radius:var(--lvx-r-md);border:1px solid var(--lvx-border);background:var(--lvx-surface-sunken);box-shadow:var(--lvx-inner-recess),var(--lvx-shadow-1)}
 [data-lv-ui] .lvx-swipe__actions{position:absolute;top:0;right:0;bottom:0;display:flex;align-items:center;gap:6px;padding:0 10px}
 [data-lv-ui] .lvx-swipe__front{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;background:var(--lvx-surface);box-shadow:2px 0 12px #1c1b2614;transition:transform var(--lvx-dur-2) var(--lvx-ease)}
@@ -751,8 +747,7 @@ to{background-position:-100% 0}
 [data-lv-ui] .lvx-pinboard__tile[data-used="true"]{background:var(--lvx-success-tint);border-color:color-mix(in srgb,var(--lvx-success) 32%,transparent);color:var(--lvx-success)}
 [data-lv-glow="off"] [data-lv-ui] .lvx-btn--primary:active,[data-lv-glow="off"] [data-lv-ui] .lvx-btn:active{transform:none}
 [data-lv-motion="minimal"] [data-lv-ui] .lvx-btn,[data-lv-motion="off"] [data-lv-ui] .lvx-btn,[data-lv-motion="minimal"] [data-lv-ui] .lvx-switch__track,[data-lv-motion="off"] [data-lv-ui] .lvx-switch__track,[data-lv-motion="minimal"] [data-lv-ui] .lvx-switch__knob,[data-lv-motion="off"] [data-lv-ui] .lvx-switch__knob{transition:none}
-@media (prefers-reduced-motion:reduce){[data-lv-ui] .lvx-btn,[data-lv-ui] .lvx-switch__track,[data-lv-ui] .lvx-switch__knob{transition:none}
-}
+
 @media (pointer:coarse){[data-lv-ui] .lvx-btn{min-height:44px}[data-lv-ui] .lvx-pagination__page{min-width:36px;height:36px}[data-lv-ui] .lvx-timepicker__cell{min-height:32px}
 [data-lv-ui] .lvx-btn--sm{min-height:36px}
 [data-lv-ui] .lvx-iconbtn{width:44px;height:44px}
@@ -788,7 +783,7 @@ to{background-position:-100% 0}
 [data-lv-ui] .lvx-selbar .lvx-kbd{display:none}
 }
 [data-lv-ui] :is(.lvx-pill-btn,.lvx-calendar__day,.lvx-chip__close,.lvx-alert__close,.lvx-combobox__option,.lvx-medal,.lvx-seqcard__row,.lvx-pinboard__tile,.lvx-fsrsbar__btn):focus-visible{outline:0;box-shadow:var(--lvx-focus-ring)}
-@media (prefers-reduced-motion: reduce){[data-lv-ui] :is(.lvx-shm-btn,.lvx-orb__track,.lvx-orb__node>*,.lvx-medal,.lvx-seqcard__row,.lvx-pinboard__tile,.lvx-pill-btn,.lvx-fsrsbar__btn,.lvx-remchip){animation:none;transition:none}}
+@media (prefers-reduced-motion:reduce){[data-lv-ui] .lvx-progress__bar{transition:none}[data-lv-ui] .lvx-skeleton{animation:none;opacity:.55}[data-lv-ui] .lvx-drawer,[data-lv-ui] .lvx-drawer-mask{transition:none}[data-lv-ui] .lvx-confetti__piece{display:none!important;animation:none!important}[data-lv-ui] .lvx-btn,[data-lv-ui] .lvx-switch__track,[data-lv-ui] .lvx-switch__knob{transition:none}[data-lv-ui] :is(.lvx-shm-btn,.lvx-orb__track,.lvx-orb__node>*,.lvx-medal,.lvx-seqcard__row,.lvx-pinboard__tile,.lvx-pill-btn,.lvx-fsrsbar__btn,.lvx-remchip){animation:none;transition:none}}
 `;
 
 /** 一次性把 lv-ui 样式注入 document（幂等；与 lv-ui-prefs 同模式） */
@@ -832,6 +827,7 @@ function lvxH<K extends keyof HTMLElementTagNameMap>(
             else if (key === "style" && typeof value === "object") Object.assign(el.style, value as Record<string, string>);
             else if (key === "dataset" && typeof value === "object") Object.assign(el.dataset, value as Record<string, string>);
             else if (key === "tabIndex") el.tabIndex = Number(value);
+            else if (key === "maxLength") el.setAttribute("maxlength", String(Number(value)));
             else if (key.startsWith("on") && typeof value === "function") el.addEventListener(key.slice(2).toLowerCase(), value as EventListener);
             else if (value === true) el.setAttribute(key.replace(/[A-Z]/g, m => `-${m.toLowerCase()}`), "");
             else el.setAttribute(key.replace(/[A-Z]/g, m => `-${m.toLowerCase()}`), String(value));
@@ -9351,7 +9347,7 @@ export function lvxTagsInput(opts: {
                 lvxH("button", {
                     type: "button", class: "lvx-chip__close", text: "✕",
                     ariaLabel: `移除标签 ${t}`,
-                    onclick: (ev: MouseEvent) => { ev.stopPropagation(); tags = tags.filter(x => x !== t); opts.onChange?.([...tags]); render(); },
+                    onclick: (ev: MouseEvent) => { ev.stopPropagation(); tags = tags.filter(x => x !== t); opts.onChange?.([...tags]); render(); (root.querySelector(".lvx-tagsinput__field") as HTMLInputElement | null)?.focus(); },
                 }),
             ));
         }
@@ -9393,7 +9389,7 @@ export function lvxTagsInput(opts: {
             sug.appendChild(lvxH("button", {
                 type: "button", class: "lvx-pill-btn", text: `+ ${s}`,
                 style: { fontSize: "11px", padding: "3px 8px" },
-                onclick: () => { if (!tags.includes(s) && (!opts.max || tags.length < opts.max)) { tags = [...tags, s]; opts.onChange?.([...tags]); render(); } },
+                onclick: () => { if (!tags.includes(s) && (!opts.max || tags.length < opts.max)) { tags = [...tags, s]; opts.onChange?.([...tags]); render(); (root.querySelector(".lvx-tagsinput__field") as HTMLInputElement | null)?.focus(); } },
             }));
         }
     };
@@ -9678,8 +9674,15 @@ export function lvxAiPreflightCard(opts: {
         },
     });
 
+    const confirmBtn = lvxH("button", {
+        type: "button", class: "lvx-pill-btn", text: "✓ 确认发送",
+        disabled: !consented,
+        style: { flexShrink: "0" },
+        onclick: () => opts.onConfirm?.(),
+    });
     const render = () => {
         root.innerHTML = "";
+        confirmBtn.disabled = !consented;
         root.appendChild(lvxH("div", { style: { display: "flex", alignItems: "center", gap: "6px", width: "100%" } },
             lvxH("span", { text: "🛰️", "aria-hidden": "true" }),
             lvxH("strong", { text: "AI 请求预检确认", style: { fontSize: "13px" } }),
@@ -9728,18 +9731,12 @@ export function lvxAiPreflightCard(opts: {
             }),
         ));
 
-        const confirmBtn = lvxH("button", {
-            type: "button", class: "lvx-pill-btn", text: "✓ 确认发送",
-            disabled: !consented,
-            style: { flexShrink: "0" },
-            onclick: () => opts.onConfirm?.(),
-        });
         root.appendChild(lvxH("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", width: "100%", flexWrap: "wrap" } },
             lvxH("label", { style: { display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "12px", minWidth: "0", flex: "1" } },
                 lvxH("input", {
                     type: "checkbox",
                     ariaLabel: opts.consentText || "我已知晓上述内容将发送至外部服务",
-                    onchange: (ev: Event) => { consented = (ev.target as HTMLInputElement).checked; render(); },
+                    onchange: (ev: Event) => { consented = (ev.target as HTMLInputElement).checked; confirmBtn.disabled = !consented; },
                 }),
                 lvxH("span", { text: opts.consentText || "我已知晓上述内容将发送至外部服务", style: { minWidth: "0" } }),
             ),
@@ -9781,7 +9778,7 @@ export function lvxMetricFilterBar(opts: {
                     cursor: "pointer", font: "inherit", minWidth: "0", flexShrink: "0",
                     borderRadius: "var(--lvx-r-sm)",
                 },
-                onclick: () => { active = isAct ? null : m.key; opts.onChange?.(active); render(); },
+                onclick: () => { active = isAct ? null : m.key; opts.onChange?.(active); render(); (root.children[i] as HTMLElement | undefined)?.focus?.(); },
             },
                 lvxH("span", {
                     text: `${m.value}${m.unit || ""}`,
@@ -9816,6 +9813,7 @@ export function lvxBottomSheet(opts: {
     const sheet = lvxH("div", {
         class: "lvx-sheet",
         role: "dialog",
+        tabIndex: -1,
         ariaModal: "true",
         ariaLabel: opts.title,
         style: {
@@ -9850,7 +9848,18 @@ export function lvxBottomSheet(opts: {
 
     const onKey = (ev: KeyboardEvent) => {
         if (!api.isConnected) { document.removeEventListener("keydown", onKey); return; }
-        if (ev.key === "Escape") { ev.preventDefault(); api.close(); }
+        if (ev.key === "Escape") { ev.preventDefault(); api.close(); return; }
+        if (ev.key === "Tab") {
+            const focusables = Array.from(sheet.querySelectorAll<HTMLElement>("button, input, select, textarea, a[href], [tabindex]:not([tabindex='-1'])"))
+                .filter(el => !el.hasAttribute("disabled") && el.offsetParent !== null);
+            if (!focusables.length) return;
+            const first = focusables[0] as HTMLElement | undefined;
+            const last = focusables[focusables.length - 1] as HTMLElement | undefined;
+            if (!first || !last) return;
+            if (ev.shiftKey && document.activeElement === first) { ev.preventDefault(); last.focus(); }
+            else if (!ev.shiftKey && document.activeElement === last) { ev.preventDefault(); first.focus(); }
+            else if (!sheet.contains(document.activeElement)) { ev.preventDefault(); first.focus(); }
+        }
     };
     if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
         document.addEventListener("keydown", onKey);
@@ -9928,7 +9937,7 @@ export function lvxPasteTrayBar(opts: {
                 text: s === "\n" ? "⏎ 换行" : s === "\n\n" ? "⏎⏎ 空行" : s,
                 ariaPressed: s === sep ? "true" : "false",
                 style: { fontSize: "11px", padding: "2px 7px", flexShrink: "0" },
-                onclick: () => { sep = s; opts.onChangeSeparator?.(s); render(); },
+                onclick: () => { sep = s; opts.onChangeSeparator?.(s); render(); (Array.from(root.querySelectorAll(".lvx-pill-btn")).find(b => b.getAttribute("aria-pressed") === "true") as HTMLElement | undefined)?.focus?.(); },
             }));
         }
         root.appendChild(lvxH("button", {
@@ -9981,7 +9990,7 @@ export function lvxQuickLookOverlay(opts: {
                 style: { overflowY: "auto", minHeight: "0", flex: "1", fontSize: "13px", lineHeight: "1.6", color: "var(--lvx-text)" },
             }, typeof opts.body === "string" ? [opts.body] : [opts.body] as any),
             lvxH("div", { style: { display: "flex", alignItems: "center", gap: "6px", justifyContent: "center", flexShrink: "0" } },
-                lvxH("span", { text: opts.hint || "Space / Esc 关闭　Enter 确认", style: { fontSize: "11px", color: "var(--lvx-text-muted)" } }),
+                lvxH("span", { text: opts.hint || "Space / Esc 关闭", style: { fontSize: "11px", color: "var(--lvx-text-muted)" } }),
             ),
         ),
     ) as HTMLDivElement & { close: () => void };
@@ -9989,6 +9998,8 @@ export function lvxQuickLookOverlay(opts: {
     const api = overlay;
     const onKey = (ev: KeyboardEvent) => {
         if (!api.isConnected) { document.removeEventListener("keydown", onKey); return; }
+        const t = ev.target as HTMLElement | null;
+        if (t?.closest?.("button,input,textarea,select,a,[role='button']")) return;
         if (ev.key === "Escape" || ev.key === " ") { ev.preventDefault(); api.close(); }
     };
     if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
@@ -10044,8 +10055,6 @@ export function lvxNlpParsePreviewBar(opts: {
     const kept = [...opts.tokens];
     const root = lvxH("div", {
         class: "lvx-nlpbar",
-        role: "status",
-        ariaLive: "polite",
         style: {
             display: "flex", flexDirection: "column", gap: "6px", width: "100%",
             padding: "8px 12px", borderRadius: "var(--lvx-r-md)",
@@ -10079,7 +10088,7 @@ export function lvxNlpParsePreviewBar(opts: {
         root.appendChild(chipRow);
 
         if (opts.summary) {
-            root.appendChild(lvxH("div", { style: { display: "flex", alignItems: "center", gap: "6px", width: "100%", flexWrap: "wrap" } },
+            root.appendChild(lvxH("div", { role: "status", ariaLive: "polite", style: { display: "flex", alignItems: "center", gap: "6px", width: "100%", flexWrap: "wrap" } },
                 lvxH("span", { text: `识别：${opts.summary}`, style: { fontSize: "12px", color: "var(--lvx-text-muted)", minWidth: "0" } }),
                 kept.length ? lvxButton({ label: "✓ 采用", sm: true, variant: "primary", onClick: () => opts.onApply?.(kept.map(k => ({ text: k.text, type: k.type, value: k.value }))) }) : null,
             ));
@@ -10144,7 +10153,7 @@ export function lvxIconPicker(opts: {
     let kw = "";
     let cat = "全部";
     let cur = opts.value;
-    const cats = ["全部", ...Array.from(new Set(opts.icons.map(i => i.category || "默认")))];
+    const cats = ["全部", ...Array.from(new Set(opts.icons.map(ic => ic.category || "默认")))];
     const size = opts.size || 34;
     const root = lvxH("div", {
         class: "lvx-iconpicker",
@@ -10153,46 +10162,49 @@ export function lvxIconPicker(opts: {
         style: { display: "flex", flexDirection: "column", gap: "8px", width: "100%" },
     });
 
-    const render = () => {
-        root.innerHTML = "";
-        const search = lvxH("input", {
-            type: "text", class: "lvx-input",
-            placeholder: "🔍 搜索图标（关键词 / 分类）...",
-            ariaLabel: "搜索图标",
-            value: kw,
-            style: { width: "100%", minHeight: "34px" },
-            oninput: (e: Event) => { kw = (e.target as HTMLInputElement).value.trim(); render(); const inp = root.querySelector("input") as HTMLInputElement; inp?.focus(); inp?.setSelectionRange(kw.length, kw.length); },
-        }) as HTMLInputElement;
-        root.appendChild(search);
+    // 搜索框持久化（不随过滤重建）：IME 组合输入不被打断
+    const search = lvxH("input", {
+        type: "text", class: "lvx-input",
+        placeholder: "🔍 搜索图标（关键词 / 分类）...",
+        ariaLabel: "搜索图标",
+        style: { width: "100%", minHeight: "34px" },
+        oninput: (e: Event) => {
+            const ie = e as any;
+            if (ie.isComposing || ie.keyCode === 229) return;
+            kw = (e.target as HTMLInputElement).value.trim();
+            renderGrid();
+        },
+    }) as HTMLInputElement;
+    root.appendChild(search);
 
-        const catRow = lvxH("div", { role: "toolbar", ariaLabel: "图标分类", style: { display: "flex", flexWrap: "wrap", gap: "4px", width: "100%" } });
+    const catRow = lvxH("div", { role: "toolbar", ariaLabel: "图标分类", style: { display: "flex", flexWrap: "wrap", gap: "4px", width: "100%" } });
+    const grid = lvxH("div", { role: "group", ariaLabel: "图标网格", style: { display: "grid", gridTemplateColumns: `repeat(auto-fill, minmax(${size + 10}px, 1fr))`, gap: "4px", width: "100%", maxHeight: "168px", overflowY: "auto", padding: "2px" } });
+    const footer = lvxH("div", { style: { display: "flex", alignItems: "center", gap: "8px", width: "100%" } });
+    root.appendChild(catRow);
+    root.appendChild(grid);
+    root.appendChild(footer);
+
+    const renderGrid = () => {
+        catRow.innerHTML = "";
+        grid.innerHTML = "";
+        footer.innerHTML = "";
         for (const c of cats) {
             catRow.appendChild(lvxH("button", {
                 type: "button", class: "lvx-pill-btn", text: c,
                 ariaPressed: c === cat ? "true" : "false",
                 style: { fontSize: "11px", padding: "3px 9px" },
-                onclick: () => { cat = c; render(); },
+                onclick: () => { cat = c; renderGrid(); },
             }));
         }
-        root.appendChild(catRow);
 
         const kwLower = kw.toLowerCase();
-        const pool = opts.icons.filter(i =>
-            (cat === "全部" || (i.category || "默认") === cat) &&
-            (!kwLower || i.key.toLowerCase().includes(kwLower) || (i.category || "").toLowerCase().includes(kwLower)));
-        const grid = lvxH("div", {
-            role: "listbox",
-            ariaLabel: `图标网格（${pool.length} 个）`,
-            style: {
-                display: "grid", gridTemplateColumns: `repeat(auto-fill, minmax(${size + 10}px, 1fr))`,
-                gap: "4px", width: "100%", maxHeight: "168px", overflowY: "auto", padding: "2px",
-            },
-        });
+        const pool = opts.icons.filter(ic =>
+            (cat === "全部" || (ic.category || "默认") === cat) &&
+            (!kwLower || ic.key.toLowerCase().includes(kwLower) || (ic.category || "").toLowerCase().includes(kwLower)));
         for (const ic of pool) {
             grid.appendChild(lvxH("button", {
                 type: "button",
-                role: "option",
-                ariaSelected: cur === ic.key ? "true" : "false",
+                ariaPressed: cur === ic.key ? "true" : "false",
                 ariaLabel: ic.key,
                 title: ic.key,
                 style: {
@@ -10203,20 +10215,20 @@ export function lvxIconPicker(opts: {
                     border: `1.5px solid ${cur === ic.key ? "var(--lvx-brand)" : "var(--lvx-border)"}`,
                     font: "inherit", padding: "0",
                 },
-                onclick: () => { cur = ic.key; opts.onPick?.(ic.key); render(); },
+                onclick: () => { cur = ic.key; opts.onPick?.(ic.key); renderGrid(); },
             }, ic.glyph));
         }
         if (!pool.length) grid.appendChild(lvxH("div", { text: "无匹配图标", style: { fontSize: "12px", color: "var(--lvx-text-muted)", padding: "8px" } }));
-        root.appendChild(grid);
 
-        root.appendChild(lvxH("div", { style: { display: "flex", alignItems: "center", gap: "8px", width: "100%" } },
+        footer.appendChild(lvxH("div", { style: { display: "flex", alignItems: "center", gap: "8px", width: "100%" } },
             lvxH("span", { text: "当前：", style: { fontSize: "11px", color: "var(--lvx-text-muted)", flexShrink: "0" } }),
-            cur ? lvxH("span", { text: opts.icons.find(i => i.key === cur)?.glyph || "", style: { fontSize: "18px" }, "aria-hidden": "true" }) : null,
+            cur ? lvxH("span", { text: opts.icons.find(ic => ic.key === cur)?.glyph || "", style: { fontSize: "18px" }, "aria-hidden": "true" }) : null,
             lvxH("span", { text: cur || "（未选择）", style: { fontSize: "12px", color: "var(--lvx-text)" } }),
             lvxH("span", { text: `${pool.length} 个可选`, style: { fontSize: "11px", color: "var(--lvx-text-muted)", marginLeft: "auto", fontVariantNumeric: "tabular-nums", flexShrink: "0" } }),
         ));
     };
-    render();
+
+    renderGrid();
     return root as HTMLDivElement;
 }
 
@@ -10261,9 +10273,11 @@ export function lvxMatrixBackfillGrid(opts: {
                 onclick: () => {
                     const finalState = (st === 0 ? 1 : (st === 3 ? 0 : st + 1)) as 0 | 1 | 2 | 3;
                     states.set(d.date, finalState);
-                    dirty.set(d.date, finalState);
+                    const origin = opts.days.find(x => x.date === d.date)?.state ?? 0;
+                    if (finalState === origin) dirty.delete(d.date); else dirty.set(d.date, finalState);
                     opts.onChange?.(d.date, finalState);
                     render();
+                    (root.querySelector(`[aria-label^="${d.label || d.date}"]`) as HTMLElement | null)?.focus?.();
                 },
             },
                 lvxH("span", { text: stateGlyph[st] || "·", style: { fontSize: "14px", color: st === 0 ? "var(--lvx-text-faint)" : stateColor[st], fontWeight: "800", lineHeight: "1" } }),
@@ -10350,9 +10364,10 @@ export function lvxHealthAuditPanel(opts: {
 
         const issues = opts.modules.filter(m => m.state !== "ok");
         if (issues.length) {
-            const list = lvxH("div", { style: { display: "flex", flexDirection: "column", gap: "4px", width: "100%" } });
+            const list = lvxH("div", { role: "list", style: { display: "flex", flexDirection: "column", gap: "4px", width: "100%" } });
             for (const m of issues) {
                 list.appendChild(lvxH("div", {
+                    role: "listitem",
                     ariaLabel: `${stateText[m.state]} · ${m.name} · ${m.message || ""}`,
                     style: {
                         display: "flex", alignItems: "center", gap: "8px", padding: "6px 10px",
@@ -10415,8 +10430,8 @@ export function lvxUndoStrip(opts: {
     const arm = () => {
         if (timer) clearTimeout(timer);
         timer = setTimeout(() => {
-            if (!(root as any).isConnected) return;
-            api.dismiss();
+            const gone = !(root as any).isConnected;
+            if (!gone) root.remove();
             opts.onExpire?.();
         }, opts.durationMs ?? 6000);
     };
@@ -10515,7 +10530,7 @@ export function lvxChecklistEditor(opts: {
                         border: "0", background: "transparent", cursor: "pointer", font: "inherit", padding: "0 2px",
                         color: it.done ? "var(--lvx-success)" : "var(--lvx-text-muted)", fontWeight: "800", flexShrink: "0",
                     },
-                    onclick: () => { items[i] = { ...it, done: !it.done }; emit(); render(); },
+                    onclick: () => { items[i] = { ...it, done: !it.done }; emit(); render(); (root.children[i]?.querySelector("button") as HTMLElement | undefined)?.focus?.(); },
                 }),
                 lvxH("span", {
                     text: it.text,
@@ -10527,7 +10542,7 @@ export function lvxChecklistEditor(opts: {
                 lvxH("button", {
                     type: "button", class: "lvx-chip__close", text: "✕",
                     ariaLabel: `删除：${it.text}`,
-                    onclick: () => { items.splice(i, 1); emit(); render(); },
+                    onclick: () => { items.splice(i, 1); emit(); render(); (root.children[Math.min(i, items.length - 1)]?.querySelector("button") as HTMLElement | undefined)?.focus?.(); },
                 }),
             ));
         }
@@ -10606,6 +10621,7 @@ export function lvxFindBar(opts: {
 }): HTMLDivElement {
     let q = "";
     let cs = opts.caseSensitive ?? false;
+    let countEl: HTMLSpanElement | null = null;
     const root = lvxH("div", {
         class: "lvx-findbar",
         role: "search",
@@ -10637,8 +10653,10 @@ export function lvxFindBar(opts: {
         const count = lvxH("span", {
             role: "status",
             text: opts.total !== undefined && q ? `${opts.current ?? 0}/${opts.total}` : "",
+            // countEl 引用在下方赋值（mock DOM 无 querySelector）
             style: { fontSize: "11px", color: opts.total ? "var(--lvx-text)" : "var(--lvx-text-muted)", fontVariantNumeric: "tabular-nums", flexShrink: "0", minWidth: "34px", textAlign: "center" },
         });
+        countEl = count as HTMLSpanElement;
 
         root.appendChild(input);
         root.appendChild(count);
@@ -10654,10 +10672,13 @@ export function lvxFindBar(opts: {
         root.appendChild(lvxH("button", { type: "button", class: "lvx-chip__close", text: "✕", ariaLabel: "关闭查找", onclick: () => api.close() }));
     };
 
-    const api = root as HTMLDivElement & { close: () => void };
+    const api = root as HTMLDivElement & { close: () => void; setCounts: (cur: number, tot: number) => void };
     api.close = () => {
         api.remove();
         opts.onClose?.();
+    };
+    api.setCounts = (cur: number, tot: number) => {
+        if (countEl) countEl.textContent = tot > 0 ? `${cur}/${tot}` : "";
     };
     render();
     return api;
@@ -10833,7 +10854,7 @@ export function lvxChatThread(opts: {
                 })),
             ),
         );
-        const thinkingDots = dots.querySelectorAll("span[style*='border-radius: 50%'], span[style*='border-radius:50%']");
+        const thinkingDots = dots.querySelectorAll("span[data-dot-idx]");
         const rm = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
         if (!rm && typeof dots.animate === "function") {
             thinkingDots.forEach((d) => {
@@ -10887,14 +10908,13 @@ export function lvxReadingProgress(opts: {
     const rm = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (rm) bar.style.transition = "none";
     const refresh = () => {
-        const el = opts.container || (typeof document !== "undefined" ? document.documentElement : null);
-        if (!el) return;
+        if (!(bar as any).isConnected) { (target as any)?.removeEventListener?.("scroll", refresh); return; }
         const scrollable = opts.container || (typeof document !== "undefined" ? document.scrollingElement : null);
         if (!scrollable) return;
         const total = scrollable.scrollHeight - scrollable.clientHeight;
         const pct = total > 0 ? Math.min(100, Math.max(0, (scrollable.scrollTop / total) * 100)) : 0;
         bar.style.width = `${pct}%`;
-        bar.setAttribute("ariaValueNow", String(Math.round(pct)));
+        bar.setAttribute("aria-value-now", String(Math.round(pct)));
         if (label && opts.totalMinutes) {
             const remainMin = Math.max(0, Math.round(opts.totalMinutes * (1 - pct / 100)));
             label.textContent = remainMin > 0 ? `📄 剩余约 ${remainMin} 分钟` : "✓ 已读完";
@@ -10949,7 +10969,8 @@ export function lvxAvatarCropper(opts: {
     const draw = () => {
         if (!ctx || !img) return;
         ctx.clearRect(0, 0, view, view);
-        ctx.fillStyle = "var(--lvx-surface-sunken, #e8eaf6)";
+        const sunken = getComputedStyle(root).getPropertyValue("--lvx-surface-sunken").trim() || "#e8eaf6";
+        ctx.fillStyle = sunken;
         ctx.fillRect(0, 0, view, view);
         const scale = Math.max(view / img.width, view / img.height) * zoom;
         const w = img.width * scale, h = img.height * scale;
@@ -10980,6 +11001,12 @@ export function lvxAvatarCropper(opts: {
         draw();
     });
     viewCanvas.addEventListener("pointerup", () => { dragging = false; viewCanvas.style.cursor = "grab"; });
+    viewCanvas.addEventListener("keydown", (ev: KeyboardEvent) => {
+        const step = ev.shiftKey ? 16 : 8;
+        const moves: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+        const mv = moves[ev.key];
+        if (mv) { ev.preventDefault(); offX += mv[0]; offY += mv[1]; draw(); }
+    });
 
     const zoomSlider = lvxSlider({
         value: 100, min: 100, max: 300,
@@ -11039,7 +11066,7 @@ export function lvxBottomTabBar(opts: {
             onclick: () => opts.onSelect?.(t.key),
         },
             lvxH("span", { text: t.icon, style: { fontSize: "19px", lineHeight: "1" }, "aria-hidden": "true" }),
-            lvxH("span", { text: t.label, style: { fontSize: "10px", fontWeight: isAct ? "700" : "500" } }),
+            lvxH("span", { text: t.label, style: { fontSize: "10px", fontWeight: isAct ? "700" : "500", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" } }),
             t.badge ? lvxH("span", {
                 text: String(t.badge > 99 ? "99+" : t.badge),
                 style: {
@@ -11111,7 +11138,7 @@ export function lvxWeekGlanceStrip(opts: {
                 font: "inherit", cursor: "pointer", textAlign: "left", minWidth: "0",
             },
             ariaLabel: `${day.label}${day.date ? ` ${day.date}` : ""}，${day.items.length} 项日程${day.isToday ? "（今天）" : ""}`,
-            ariaPressed: day.isToday ? "true" : "false",
+            ariaCurrent: day.isToday ? "date" : undefined,
             onclick: () => opts.onDayClick?.(i),
         },
             lvxH("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%" } },
@@ -11299,7 +11326,9 @@ export function lvxLineCurveCard(opts: {
     };
     const actualPts = (opts.actual || []).map((v, i) => toXY(v, i, opts.actual!.length));
     const theoPts = (opts.theoretical || []).map((v, i) => toXY(v, i, opts.theoretical!.length));
-    const areaPath = `M ${actualPts[0] || "0,0"} ${actualPts.slice(1).map(p => `L ${p}`).join(" ")} L ${w - padX},${h - padY} L ${padX},${h - padY} Z`;
+    const areaPath = (opts.actual?.length || 0) > 1
+        ? `M ${actualPts[0]} ${actualPts.slice(1).map(p => `L ${p}`).join(" ")} L ${w - padX},${h - padY} L ${padX},${h - padY} Z`
+        : "";
 
     const root = lvxH("div", {
         class: "lvx-linecurve",
@@ -11328,7 +11357,7 @@ export function lvxLineCurveCard(opts: {
         (() => {
             const wrap = lvxH("div", { style: { position: "relative", width: "100%" } });
             wrap.innerHTML = `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" style="display:block;overflow:visible;" role="img" aria-hidden="true">
-                <path d="${areaPath}" fill="color-mix(in srgb, var(--lvx-brand) 10%, transparent)" stroke="none"/>
+                ${areaPath ? `<path d="${areaPath}" fill="color-mix(in srgb, var(--lvx-brand) 10%, transparent)" stroke="none"/>` : ""}
                 ${opts.theoretical ? `<polyline points="${theoPts.join(" ")}" fill="none" stroke="var(--lvx-brand-soft)" stroke-width="2" stroke-dasharray="4 3" stroke-linecap="round"/>` : ""}
                 <polyline points="${actualPts.join(" ")}" fill="none" stroke="var(--lvx-brand)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
                 ${(opts.actual || []).map((v, i) => `<circle cx="${(actualPts[i] || "").split(",")[0]}" cy="${(actualPts[i] || "").split(",")[1]}" r="3.5" fill="var(--lvx-surface)" stroke="var(--lvx-brand)" stroke-width="2"><title>${(opts.labels || [])[i] || `第 ${i + 1} 次`}: ${v}${opts.unit || ""}</title></circle>`).join("")}

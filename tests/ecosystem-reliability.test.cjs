@@ -2351,6 +2351,94 @@ test('DL2-04: lvx v3 11 special components structure and interaction contracts',
     } finally { c.close(); }
 });
 
+test('DL2-05: lvx deep-polish capabilities (button loading/icon, chip closable, badge dot, avatar status, checkbox indeterminate, tooltip placement, tabs keyboard/badge, calendar dots)', () => {
+    const makeEl = tag => {
+        const listeners = {};
+        const el = {
+            tagName: tag, children: [], className: '', textContent: '', innerHTML: '', id: '',
+            style: { setProperty(k, v) { el.style[k] = v; } }, dataset: {}, value: '', disabled: false,
+            classList: {
+                add: c2 => el._cs.add(c2), remove: c2 => el._cs.delete(c2), contains: c2 => el._cs.has(c2),
+                toggle: (c2, force) => { if (force === undefined ? !el._cs.has(c2) : force) el._cs.add(c2); else el._cs.delete(c2); },
+            },
+            _cs: new Set(),
+            setAttribute(k, v) { el[`attr:${k}`] = String(v); },
+            getAttribute(k) { return el[`attr:${k}`] !== undefined ? el[`attr:${k}`] : null; },
+            appendChild(child) { el.children.push(child); return child; },
+            addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
+            dispatch(type, evt) { if (typeof el[`on${type}`] === 'function') el[`on${type}`](evt || {}); for (const fn of (listeners[type] || []).slice()) fn(evt || {}); },
+        };
+        return el;
+    };
+    const mockDoc = {
+        createElement: tag => makeEl(tag),
+        createTextNode: t => ({ nodeType: 3, textContent: String(t), className: '', children: [] }),
+    };
+    const c = load('lv-ui.ts', {}, { document: mockDoc });
+    const findAll = (root, predicate) => { const out = []; const walk = el => { if (predicate(el)) out.push(el); for (const ch of el.children || []) walk(ch); }; walk(root); return out; };
+    try {
+        const api = c.api;
+        // 1. Button loading + block + icon
+        const lBtn = api.lvxButton({ label: '同步中', loading: true, block: true, variant: 'primary' });
+        assert.ok(lBtn.className.includes('lvx-btn--block'));
+        assert.equal(lBtn.getAttribute('aria-busy'), 'true');
+        assert.equal(findAll(lBtn, el => el.className === 'lvx-btn__spinner').length, 1);
+
+        // 2. Chip closable + Tag tone + Badge dot + Avatar status
+        let chipClosed = false;
+        const chip = api.lvxChip({ text: '筛选条件', tone: 'energy', closable: true, onClose: () => { chipClosed = true; } });
+        const closeBtn = findAll(chip, el => el.className === 'lvx-chip__close')[0];
+        closeBtn.dispatch('click', { stopPropagation() {} });
+        assert.equal(chipClosed, true);
+
+        const tagTone = api.lvxTag({ text: 'P0', tone: 'danger' });
+        assert.ok(tagTone.className.includes('lvx-tag--danger'));
+
+        const dotBadge = api.lvxBadge({ dot: true, tone: 'success' });
+        assert.ok(dotBadge.className.includes('lvx-badge--dot'));
+        assert.ok(dotBadge.className.includes('lvx-badge--success'));
+
+        const av = api.lvxAvatar({ text: '驴', status: 'online', tone: 'energy' });
+        assert.ok(av.className.includes('lvx-avatar--energy'));
+        assert.equal(findAll(av, el => el.className.includes('lvx-avatar__status')).length, 1);
+
+        // 3. Checkbox indeterminate -> change clears indeterminate
+        const chk = api.lvxCheckbox({ indeterminate: true, label: '全选' });
+        const chkWrap = findAll(chk, el => el.className === 'lvx-check')[0];
+        assert.equal(chkWrap.getAttribute('data-indeterminate'), 'true');
+        const chkInput = findAll(chk, el => el.tagName === 'input')[0];
+        chkInput.dispatch('change');
+        assert.equal(chkWrap.getAttribute('data-indeterminate'), 'false');
+
+        // 4. Tooltip placement + Alert closable
+        const tipRight = api.lvxTooltip({ tip: '右侧提示', placement: 'right', trigger: api.lvxButton({ label: 'B' }) });
+        assert.ok(tipRight.className.includes('lvx-tooltip--right'));
+
+        let alertClosed = false;
+        const al = api.lvxAlert({ title: '提示', closable: true, onClose: () => { alertClosed = true; } });
+        findAll(al, el => el.className === 'lvx-alert__close')[0].dispatch('click');
+        assert.equal(alertClosed, true);
+
+        // 5. Tabs keyboard navigation + badge
+        let tabVal = 'a';
+        const tabs = api.lvxTabs({
+            options: [{ id: 'a', label: '甲', badge: 5 }, { id: 'b', label: '乙', icon: '★' }],
+            value: 'a',
+            onChange: id => { tabVal = id; },
+        });
+        assert.equal(findAll(tabs, el => el.className === 'lvx-tabs__badge').length, 1);
+        tabs.dispatch('keydown', { key: 'ArrowRight', preventDefault() {} });
+        assert.equal(tabVal, 'b');
+
+        // 6. Calendar event dots + Sparkline summary
+        const cal = api.lvxCalendar({ year: 2026, month: 11, dots: { '2026-11-18': 'energy' } });
+        assert.equal(findAll(cal, el => el.className.includes('lvx-calendar__dot')).length, 1);
+
+        const spk = api.lvxSparkline({ data: [10, 20, 30], showSummary: true, unit: '%' });
+        assert.equal(findAll(spk, el => el.className === 'lvx-sparkline__summary').length, 1);
+    } finally { c.close(); }
+});
+
 test('ECO-032: 罗盘设置重构为 760×560px 独立分类窗口与 Section 驱动扩展架构', async () => {
     let customRendered = false;
     const bodyChildren = [];

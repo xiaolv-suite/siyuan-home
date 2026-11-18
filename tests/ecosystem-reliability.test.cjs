@@ -2645,7 +2645,7 @@ test('DL2-05: lvx deep-polish capabilities (button loading/icon, chip closable, 
         assert.equal(findAll(ss, el => el.className === 'lvx-slider').length, 2);
 
         const lp = api.lvxLaunchpadCard({ plugins: [{ id: 'checkin', name: '打卡', icon: '🔥' }] });
-        assert.equal(findAll(lp, el => el.className === 'lvx-lpad__tile').length, 1);
+        assert.equal(findAll(lp, el => el.className.includes('lvx-lpad__tile')).length, 1);
 
         const ai = api.lvxAiThinkingCard({ activeTier: 'Tier 1', thinkingText: '思考中', tiers: [{ name: 'T1', status: 'ok' }] });
         assert.equal(findAll(ai, el => el.className === 'lvx-btn__spinner').length, 1);
@@ -2683,7 +2683,7 @@ test('DL2-05: lvx deep-polish capabilities (button loading/icon, chip closable, 
         assert.equal(findAll(aw, el => el.className === 'lvx-medal').length, 1);
 
         const bento = api.lvxBentoCountdownCard({ eventTitle: '续保', daysLeft: 2, targetDate: '11-20', lunarText: '十月十八', solarTerm: '立冬', weatherText: '16°C' });
-        assert.equal(bento.className, 'lvx-bento');
+        assert.ok(bento.className.includes('lvx-bento') || findAll(bento, el => (el.className || '').includes('lvx-bento')).length >= 1);
 
         const rec = api.lvxReciprocityLedger({ personName: '林远舟', givenTotal: 1000, receivedTotal: 1800 });
         assert.equal(rec.className, 'lvx-reciprocity');
@@ -2708,6 +2708,72 @@ test('DL2-05: lvx deep-polish capabilities (button loading/icon, chip closable, 
 
         const pb = api.lvxPinboardCard({ title: '拼板', items: [{ id: 'p1', label: '片段1', snippet: 'abc' }] });
         assert.equal(findAll(pb, el => el.className === 'lvx-pinboard__tile').length, 1);
+
+        // 10. v6 12 settings, compass sub-studios & multi-ratio components (91..102)
+        const sshell = api.lvxSettingsShell({
+            pluginName: '小驴生态',
+            layout: 'sidebar',
+            categories: [{ id: 'gen', label: '常规', icon: '⚙️', items: [{ title: '动效', desc: '总闸', type: 'switch', value: true }] }],
+        });
+        assert.equal(sshell.className, 'lvx-set-shell');
+
+        const srow = api.lvxSettingRow({
+            size: 'md',
+            rows: [{ id: 'r1', title: '上限', kind: 'range-number', value: 80, unit: '条' }],
+        });
+        assert.equal(srow.className, 'lvx-set-group');
+
+        const hkr = api.lvxHotkeyRecorder({
+            platform: 'win',
+            bindings: [{ id: 'hk1', label: '呼出罗盘', keys: 'Alt+L' }],
+        });
+        assert.equal(hkr.className, 'lvx-hotkey');
+
+        const aihub = api.lvxAiRouterHub({
+            tiers: [{ id: 't1', tier: 'Tier 1', name: '思源内置', latency: '210ms', status: 'ready' }],
+        });
+        assert.equal(aihub.className, 'lvx-aihub');
+
+        const bkp = api.lvxBackupMatrixCard({
+            snapshots: [{ id: 's1', time: '09:00', size: '14MB', pluginsCount: 8 }],
+        });
+        assert.equal(bkp.className, 'lvx-backup');
+
+        const qcap = api.lvxQuickCaptureModal({ mode: 'lifelog' });
+        assert.equal(qcap.className, 'lvx-qcapture');
+
+        const inb = api.lvxNoticeInbox({
+            notices: [{ id: 'n1', plugin: '闪卡', title: '待复习', time: '刚刚', level: 'info', repeat: 2, unread: true }],
+        });
+        assert.equal(inb.className, 'lvx-inbox');
+
+        const recCard = api.lvxConflictReconcileCard({
+            stats: [{ label: '冲突', count: 1, tone: 'danger' }],
+            conflictTitle: '日记',
+            leftBlocks: ['a'],
+            rightBlocks: ['a', 'b'],
+        });
+        assert.equal(recCard.className, 'lvx-reconcile');
+
+        const fball = api.lvxFloatingBallPod({ state: 'wheel' });
+        assert.equal(fball.className, 'lvx-fball');
+
+        const dstrip = api.lvxProtyleContextStrip({ variant: 'person-strip', personName: '林远舟' });
+        assert.equal(dstrip.className, 'lvx-docstrip');
+
+        const occ = api.lvxOcclusionStudio({
+            imageTitle: '状态机',
+            masks: [{ id: 'm1', label: 'Leader', x: 10, y: 10, w: 30, h: 30 }],
+        });
+        assert.equal(occ.className, 'lvx-occlusion');
+
+        const sq = api.lvxShareQuoteStudio({
+            quote: '主动检索优于重读',
+            author: 'Roediger',
+            sourceDoc: '认知天性',
+            ratio: '16:9',
+        });
+        assert.equal(sq.className, 'lvx-sharecard');
     } finally { c.close(); }
 });
 

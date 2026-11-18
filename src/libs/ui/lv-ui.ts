@@ -9736,7 +9736,11 @@ export function lvxAiPreflightCard(opts: {
         });
         root.appendChild(lvxH("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", width: "100%", flexWrap: "wrap" } },
             lvxH("label", { style: { display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "12px", minWidth: "0", flex: "1" } },
-                lvxInput({ type: "checkbox", ariaLabel: opts.consentText || "我已知晓上述内容将发送至外部服务", onChange: v => { consented = v; render(); } } as any),
+                lvxH("input", {
+                    type: "checkbox",
+                    ariaLabel: opts.consentText || "我已知晓上述内容将发送至外部服务",
+                    onchange: (ev: Event) => { consented = (ev.target as HTMLInputElement).checked; render(); },
+                }),
                 lvxH("span", { text: opts.consentText || "我已知晓上述内容将发送至外部服务", style: { minWidth: "0" } }),
             ),
             lvxH("div", { style: { display: "inline-flex", gap: "6px", flexShrink: "0" } },

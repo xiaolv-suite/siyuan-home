@@ -19176,24 +19176,51 @@ export const lvHostBridge = {
 };
 
 /* ========================================================================= */
-/* 15. 小驴全能块助手通用中枢 (Universal Block Assistant Hub · Protocol v1.9) */
+/* 15. 小驴全能块助手通用中枢与资产库 (Universal Block Assistant & Action Store) */
 /* ========================================================================= */
+
+export type UniversalBlockActionCategory =
+    | "flashcard"
+    | "study"
+    | "reading"
+    | "native"
+    | "organization"
+    | "time"
+    | "clipboard"
+    | "community"
+    | "plugin";
 
 export interface UniversalBlockAction {
     id: string;
-    group: "flashcard" | "native" | "knowledge" | "time" | "clipboard" | "community";
+    group: string; // group / category
     label: string;
     subtitle?: string;
     glyph: string;
     featured?: boolean;
     badgeText?: string;
     sourcePlugin?: string;
+    sourcePluginId?: string;
+    sourceType?: "native" | "ecosystem" | "community" | "plugin-discovery";
     destructive?: boolean;
     supportsBatch?: boolean;
     singleOnly?: boolean;
     preferredBlockKinds?: string[];
+    excludedBlockKinds?: string[];
+    tags?: string[];
+    installed?: boolean;
+    requiresPlugin?: string;
+    enabledByDefault?: boolean;
+    isPinnedByDefault?: boolean;
     isAvailable?: (snapshot: any) => boolean;
-    execute: (blockID: string, snapshot: any, batchIDs?: string[]) => void | Promise<void>;
+    execute: (blockID: string, snapshot?: any, batchIDs?: string[]) => void | Promise<void>;
+}
+
+export interface BlockActionStoreConfig {
+    version: number;
+    enabledActionIds: string[];
+    pinnedActionIds: string[];
+    customSortOrder?: string[];
+    updatedAt?: number;
 }
 
 export interface UniversalBlockAssistantHub {
@@ -19201,8 +19228,67 @@ export interface UniversalBlockAssistantHub {
     leaderPlugin: string | null;
     register: (action: UniversalBlockAction) => () => void;
     getActions: () => UniversalBlockAction[];
+    getEnabledActions: () => UniversalBlockAction[];
+    getPinnedActions: () => UniversalBlockAction[];
     ensureLeader: (pluginId: string, openMenuFn?: (blockID: string, anchor: HTMLElement) => void) => () => void;
     openMenu: (blockID: string, anchor: HTMLElement) => void;
+    getStoreConfig: () => BlockActionStoreConfig;
+    saveStoreConfig: (config: BlockActionStoreConfig) => void;
+    resetStoreConfig: () => BlockActionStoreConfig;
+    openStoreDialog: (options?: { onConfigChange?: (config: BlockActionStoreConfig) => void }) => void;
+    scanPlugins: () => UniversalBlockAction[];
+}
+
+const BLOCK_ACTION_STORE_STORAGE_KEY = "lv_block_assistant_store_v1";
+
+const DEFAULT_PINNED_ACTION_IDS: string[] = [
+    "edit-card-qa",     // 编辑问答 (Alt+Q)
+    "focus-block",      // 聚焦当前块
+    "copy-plain-text",  // 复制纯文本
+];
+
+const DEFAULT_ENABLED_ACTION_IDS: string[] = [
+    // 学习记忆
+    "edit-card-qa", "make-cloze", "make-occlusion", "add-to-deck", "to-exam-question", "exam-ai-generate",
+    // 思源原生
+    "focus-block", "copy-embed-ref", "toggle-fold-block", "morph-block-type", "native-clone-block", "native-move-up", "native-move-down",
+    // 复制引用
+    "copy-block-ref", "copy-plain-text", "copy-block-id",
+    // 阅读研读
+    "to-glean-library", "ghostreader-explain", "capture-quote-common", "contacts-interaction",
+    // 时间打卡
+    "bind-checkin-item", "add-memo", "speedswitch-workbench",
+    // 常用社区插件
+    "community-mindmap", "plugin-pangu-spacing", "plugin-convert-punctuation", "plugin-calendar-event", "plugin-database-attr", "plugin-kanban-card", "plugin-wordcount"
+];
+
+function readStoreConfigFromStorage(): BlockActionStoreConfig {
+    try {
+        if (typeof localStorage === "undefined") {
+            return { version: 1, enabledActionIds: [...DEFAULT_ENABLED_ACTION_IDS], pinnedActionIds: [...DEFAULT_PINNED_ACTION_IDS] };
+        }
+        const raw = localStorage.getItem(BLOCK_ACTION_STORE_STORAGE_KEY);
+        if (!raw) {
+            return { version: 1, enabledActionIds: [...DEFAULT_ENABLED_ACTION_IDS], pinnedActionIds: [...DEFAULT_PINNED_ACTION_IDS] };
+        }
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.enabledActionIds) && Array.isArray(parsed.pinnedActionIds)) {
+            return parsed;
+        }
+    } catch { /* ignore */ }
+    return { version: 1, enabledActionIds: [...DEFAULT_ENABLED_ACTION_IDS], pinnedActionIds: [...DEFAULT_PINNED_ACTION_IDS] };
+}
+
+function writeStoreConfigToStorage(cfg: BlockActionStoreConfig): void {
+    try {
+        if (typeof localStorage !== "undefined") {
+            cfg.updatedAt = Date.now();
+            localStorage.setItem(BLOCK_ACTION_STORE_STORAGE_KEY, JSON.stringify(cfg));
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("lv-block-action-store-updated", { detail: cfg }));
+            }
+        }
+    } catch { /* ignore */ }
 }
 
 let sharedBlockActions = new Map<string, UniversalBlockAction>();
@@ -19217,16 +19303,20 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
         return w.__LV_BLOCK_ASSISTANT_HUB__;
     }
 
-    // 默认注入思源原生高频神级动作
-    const initNativeActions = () => {
-        const nativeActions: UniversalBlockAction[] = [
+    const initCuratedActions = () => {
+        const catalog: UniversalBlockAction[] = [
+            // ── 思源原生增强 ─────────────────────────────────────────
             {
                 id: "focus-block",
                 group: "native",
                 label: "聚焦当前块（沉浸专注）",
                 subtitle: "作为临时根文档展开，沉浸编辑当前分支",
                 glyph: "🔍",
+                sourceType: "native",
+                sourcePlugin: "思源原生",
                 singleOnly: true,
+                installed: true,
+                preferredBlockKinds: ["heading", "paragraph", "quote", "code"],
                 execute: (blockID) => {
                     try {
                         const win = window as any;
@@ -19247,7 +19337,11 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
                 label: "复制为嵌入块",
                 subtitle: "生成 {{blockID}} 动态嵌入块语法",
                 glyph: "📦",
+                sourceType: "native",
+                sourcePlugin: "思源原生",
                 supportsBatch: true,
+                installed: true,
+                preferredBlockKinds: ["paragraph", "heading", "table"],
                 execute: async (blockID, _s, batchIDs) => {
                     const ids = batchIDs && batchIDs.length > 1 ? batchIDs : [blockID];
                     const embeds = ids.map(id => `{{${id}}}`).join("\n");
@@ -19265,7 +19359,11 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
                 label: "折叠 / 展开子分支",
                 subtitle: "快速收起或展开该块下属的大纲与子节点",
                 glyph: "📂",
+                sourceType: "native",
+                sourcePlugin: "思源原生",
                 singleOnly: true,
+                installed: true,
+                preferredBlockKinds: ["heading", "list", "quote"],
                 execute: async (blockID) => {
                     try {
                         const el = document.querySelector(`.protyle-wysiwyg [data-node-id="${blockID}"]`) || document.querySelector(`[data-node-id="${blockID}"]`);
@@ -19283,12 +19381,122 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
                 },
             },
             {
+                id: "morph-block-type",
+                group: "native",
+                label: "快捷转换块类型",
+                subtitle: "在段落与待办任务复选框之间互转",
+                glyph: "🔄",
+                sourceType: "native",
+                sourcePlugin: "思源原生",
+                singleOnly: true,
+                installed: true,
+                preferredBlockKinds: ["paragraph", "task"],
+                execute: async (blockID) => {
+                    try {
+                        const el = document.querySelector(`[data-node-id="${blockID}"]`) as HTMLElement | null;
+                        const isTask = el?.classList.contains("protyle-action--task") || Boolean(el?.querySelector(".protyle-action--task"));
+                        const text = (el?.textContent || "").trim();
+                        const nextMd = isTask ? text.replace(/^\[[ xX]\]\s*/, "") : `* [ ] ${text}`;
+                        await lvKernelPost("/api/block/updateBlock", { id: blockID, dataType: "markdown", data: nextMd });
+                        showMessage(isTask ? "已转为段落" : "已转为待办复选框", 1800, "info", "块助手");
+                    } catch (e: any) {
+                        showMessage(`转换失败: ${e?.message || "未知原因"}`, 2000, "error", "块助手");
+                    }
+                },
+            },
+            {
+                id: "native-move-up",
+                group: "organization",
+                label: "上移一块（同级排序）",
+                subtitle: "将当前块向上移动一行，重新编排顺序",
+                glyph: "⬆️",
+                sourceType: "native",
+                sourcePlugin: "思源原生",
+                singleOnly: true,
+                installed: true,
+                execute: async (blockID) => {
+                    try {
+                        const el = document.querySelector(`[data-node-id="${blockID}"]`);
+                        const prev = el?.previousElementSibling;
+                        const prevId = prev?.getAttribute("data-node-id");
+                        if (prev && prevId) {
+                            const prevPrevId = prev.previousElementSibling?.getAttribute("data-node-id") || "";
+                            const parentId = el.parentElement?.closest("[data-node-id]")?.getAttribute("data-node-id") || "";
+                            await lvKernelPost("/api/block/moveBlock", { id: blockID, previousID: prevPrevId, parentID: parentId });
+                            showMessage("已上移当前块", 1500, "info", "块助手");
+                        } else {
+                            showMessage("已处于同级最上方", 1500, "info", "块助手");
+                        }
+                    } catch (e: any) {
+                        showMessage(`上移失败: ${e?.message || "未知"}`, 2000, "error", "块助手");
+                    }
+                },
+            },
+            {
+                id: "native-move-down",
+                group: "organization",
+                label: "下移一块（同级排序）",
+                subtitle: "将当前块向下移动一行，重新编排顺序",
+                glyph: "⬇️",
+                sourceType: "native",
+                sourcePlugin: "思源原生",
+                singleOnly: true,
+                installed: true,
+                execute: async (blockID) => {
+                    try {
+                        const el = document.querySelector(`[data-node-id="${blockID}"]`);
+                        const next = el?.nextElementSibling;
+                        const nextId = next?.getAttribute("data-node-id");
+                        if (next && nextId) {
+                            const parentId = el.parentElement?.closest("[data-node-id]")?.getAttribute("data-node-id") || "";
+                            await lvKernelPost("/api/block/moveBlock", { id: blockID, previousID: nextId, parentID: parentId });
+                            showMessage("已下移当前块", 1500, "info", "块助手");
+                        } else {
+                            showMessage("已处于同级最下方", 1500, "info", "块助手");
+                        }
+                    } catch (e: any) {
+                        showMessage(`下移失败: ${e?.message || "未知"}`, 2000, "error", "块助手");
+                    }
+                },
+            },
+            {
+                id: "native-clone-block",
+                group: "organization",
+                label: "原地克隆副本",
+                subtitle: "紧随当前块下方复制插入一个完全相同的副本",
+                glyph: "📑",
+                sourceType: "native",
+                sourcePlugin: "思源原生",
+                singleOnly: true,
+                installed: true,
+                execute: async (blockID) => {
+                    try {
+                        const res = await lvKernelPost("/api/block/getDom", { id: blockID });
+                        const dom = res?.data?.dom;
+                        if (dom) {
+                            await lvKernelPost("/api/block/insertBlock", { dataType: "dom", data: dom, previousID: blockID });
+                            showMessage("已原地克隆副本", 1800, "info", "块助手");
+                        } else {
+                            showMessage("获取块数据失败", 2000, "error", "块助手");
+                        }
+                    } catch (e: any) {
+                        showMessage(`克隆失败: ${e?.message || "未知"}`, 2000, "error", "块助手");
+                    }
+                },
+            },
+
+            // ── 复制与引用 ─────────────────────────────────────────────
+            {
                 id: "copy-block-ref",
                 group: "clipboard",
                 label: "复制块引用",
                 subtitle: "生成 ((id '锚文本')) 语法，多选时输出多行引用",
                 glyph: "🔗",
+                sourceType: "native",
+                sourcePlugin: "思源原生",
                 supportsBatch: true,
+                installed: true,
+                preferredBlockKinds: ["heading", "paragraph", "table"],
                 execute: async (blockID, _s, batchIDs) => {
                     const ids = batchIDs && batchIDs.length > 1 ? batchIDs : [blockID];
                     const refs: string[] = [];
@@ -19311,7 +19519,11 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
                 label: "复制纯文本",
                 subtitle: "剥离 Markdown 语法标记，提取干净文本至剪贴板",
                 glyph: "📋",
+                sourceType: "native",
+                sourcePlugin: "思源原生",
                 supportsBatch: true,
+                installed: true,
+                preferredBlockKinds: ["code", "paragraph"],
                 execute: async (blockID, _s, batchIDs) => {
                     const ids = batchIDs && batchIDs.length > 1 ? batchIDs : [blockID];
                     const texts: string[] = [];
@@ -19328,44 +19540,918 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
                     }
                 },
             },
-        ];
-        nativeActions.forEach(a => sharedBlockActions.set(a.id, a));
-    };
-    initNativeActions();
+            {
+                id: "copy-block-id",
+                group: "clipboard",
+                label: "复制纯块 ID",
+                subtitle: "提取思源标准 22 位唯一块标识符至剪贴板",
+                glyph: "🆔",
+                sourceType: "native",
+                sourcePlugin: "思源原生",
+                supportsBatch: true,
+                installed: true,
+                execute: async (blockID, _s, batchIDs) => {
+                    const ids = batchIDs && batchIDs.length > 1 ? batchIDs : [blockID];
+                    try {
+                        await navigator.clipboard.writeText(ids.join("\n"));
+                        showMessage(ids.length > 1 ? `已复制 ${ids.length} 个块 ID` : `已复制块 ID: ${blockID}`, 1800, "info", "块助手");
+                    } catch {
+                        showMessage("复制失败", 2000, "error", "块助手");
+                    }
+                },
+            },
 
-    // 探查第三方社区插件联动插槽（如思源导图插件、日历插件）
-    const probeCommunityPlugins = () => {
+            // ── 学习与记忆（小驴闪卡与考试） ─────────────────────────────
+            {
+                id: "edit-card-qa",
+                group: "study",
+                label: "编辑问答（问题 · 答案）",
+                subtitle: "零污染属性提问 · 主动回忆大工作台",
+                glyph: "✏️",
+                sourceType: "ecosystem",
+                sourcePlugin: "小驴闪卡",
+                sourcePluginId: "siyuan-lv-cards",
+                requiresPlugin: "siyuan-lv-cards",
+                featured: true,
+                badgeText: "推荐 · Alt+Q",
+                singleOnly: true,
+                preferredBlockKinds: ["paragraph", "quote"],
+                execute: async (blockID) => {
+                    const hub = getBlockAssistantHub();
+                    hub.openMenu(blockID, document.querySelector(`[data-node-id="${blockID}"]`) as HTMLElement || document.body);
+                },
+            },
+            {
+                id: "make-cloze",
+                group: "study",
+                label: "挖空制卡",
+                subtitle: "基于正文选中文本一键制作填空闪卡",
+                glyph: "🎯",
+                sourceType: "ecosystem",
+                sourcePlugin: "小驴闪卡",
+                sourcePluginId: "siyuan-lv-cards",
+                requiresPlugin: "siyuan-lv-cards",
+                singleOnly: true,
+                execute: async (blockID) => {
+                    const hub = getBlockAssistantHub();
+                    hub.openMenu(blockID, document.querySelector(`[data-node-id="${blockID}"]`) as HTMLElement || document.body);
+                },
+            },
+            {
+                id: "make-occlusion",
+                group: "study",
+                label: "制作遮挡卡",
+                subtitle: "在图片区域标记并生成遮挡记忆卡",
+                glyph: "🖼️",
+                sourceType: "ecosystem",
+                sourcePlugin: "小驴闪卡",
+                sourcePluginId: "siyuan-lv-cards",
+                requiresPlugin: "siyuan-lv-cards",
+                singleOnly: true,
+                execute: async (blockID) => {
+                    const hub = getBlockAssistantHub();
+                    hub.openMenu(blockID, document.querySelector(`[data-node-id="${blockID}"]`) as HTMLElement || document.body);
+                },
+            },
+            {
+                id: "add-to-deck",
+                group: "study",
+                label: "加入卡组",
+                subtitle: "收录入指定卡包并开启间隔重复复习",
+                glyph: "📚",
+                sourceType: "ecosystem",
+                sourcePlugin: "小驴闪卡",
+                sourcePluginId: "siyuan-lv-cards",
+                requiresPlugin: "siyuan-lv-cards",
+                supportsBatch: true,
+                execute: async (blockID) => {
+                    const hub = getBlockAssistantHub();
+                    hub.openMenu(blockID, document.querySelector(`[data-node-id="${blockID}"]`) as HTMLElement || document.body);
+                },
+            },
+            {
+                id: "to-exam-question",
+                group: "study",
+                label: "转为小驴试题",
+                subtitle: "提取至小驴考试制卡与出题工坊",
+                glyph: "📝",
+                sourceType: "ecosystem",
+                sourcePlugin: "小驴考试",
+                sourcePluginId: "siyuan-exam",
+                requiresPlugin: "siyuan-exam",
+                supportsBatch: true,
+                preferredBlockKinds: ["table", "paragraph", "code"],
+                execute: async (blockID) => {
+                    const hub = getBlockAssistantHub();
+                    hub.openMenu(blockID, document.querySelector(`[data-node-id="${blockID}"]`) as HTMLElement || document.body);
+                },
+            },
+            {
+                id: "exam-ai-generate",
+                group: "study",
+                label: "AI 智能拟题",
+                subtitle: "苏格拉底导学 AI 深度提炼知识点生成测试",
+                glyph: "🧠",
+                sourceType: "ecosystem",
+                sourcePlugin: "小驴考试",
+                sourcePluginId: "siyuan-exam",
+                requiresPlugin: "siyuan-exam",
+                singleOnly: true,
+                execute: async (blockID) => {
+                    const hub = getBlockAssistantHub();
+                    hub.openMenu(blockID, document.querySelector(`[data-node-id="${blockID}"]`) as HTMLElement || document.body);
+                },
+            },
+
+            // ── 阅读与研读（小驴拾遗与常用） ─────────────────────────────
+            {
+                id: "to-glean-library",
+                group: "reading",
+                label: "加入拾遗读库",
+                subtitle: "作为精选文献素材存入小驴拾遗剪藏知识库",
+                glyph: "📖",
+                sourceType: "ecosystem",
+                sourcePlugin: "小驴拾遗",
+                sourcePluginId: "siyuan-glean",
+                requiresPlugin: "siyuan-glean",
+                singleOnly: true,
+                preferredBlockKinds: ["quote", "paragraph"],
+                execute: async (blockID) => {
+                    const hub = getBlockAssistantHub();
+                    hub.openMenu(blockID, document.querySelector(`[data-node-id="${blockID}"]`) as HTMLElement || document.body);
+                },
+            },
+            {
+                id: "ghostreader-explain",
+                group: "reading",
+                label: "Ghostreader 伴读解读",
+                subtitle: "启动小驴拾遗 AI 行内伴读深度拆解当前段落",
+                glyph: "✨",
+                sourceType: "ecosystem",
+                sourcePlugin: "小驴拾遗",
+                sourcePluginId: "siyuan-glean",
+                requiresPlugin: "siyuan-glean",
+                singleOnly: true,
+                execute: async (blockID) => {
+                    const hub = getBlockAssistantHub();
+                    hub.openMenu(blockID, document.querySelector(`[data-node-id="${blockID}"]`) as HTMLElement || document.body);
+                },
+            },
+            {
+                id: "capture-quote-common",
+                group: "reading",
+                label: "存为金句资产",
+                subtitle: "沉淀为常用模块台账，可在罗盘随时引用",
+                glyph: "💡",
+                sourceType: "ecosystem",
+                sourcePlugin: "小驴常用",
+                sourcePluginId: "xiaolv-common",
+                requiresPlugin: "xiaolv-common",
+                preferredBlockKinds: ["quote", "paragraph"],
+                execute: async (blockID) => {
+                    const hub = getBlockAssistantHub();
+                    hub.openMenu(blockID, document.querySelector(`[data-node-id="${blockID}"]`) as HTMLElement || document.body);
+                },
+            },
+            {
+                id: "contacts-interaction",
+                group: "reading",
+                label: "记一笔人脉互动",
+                subtitle: "关联至人脉档案追加交往与跟进记录",
+                glyph: "👤",
+                sourceType: "ecosystem",
+                sourcePlugin: "小驴人脉",
+                sourcePluginId: "siyuan-contacts",
+                requiresPlugin: "siyuan-contacts",
+                execute: async (blockID) => {
+                    const hub = getBlockAssistantHub();
+                    hub.openMenu(blockID, document.querySelector(`[data-node-id="${blockID}"]`) as HTMLElement || document.body);
+                },
+            },
+
+            // ── 时间与打卡（小驴打卡与管家） ─────────────────────────────
+            {
+                id: "bind-checkin-item",
+                group: "time",
+                label: "设为打卡项",
+                subtitle: "双向绑定笔记锚点，纳入每日打卡习惯追踪",
+                glyph: "⏱️",
+                sourceType: "ecosystem",
+                sourcePlugin: "小驴打卡",
+                sourcePluginId: "siyuan-checkin",
+                requiresPlugin: "siyuan-checkin",
+                supportsBatch: true,
+                preferredBlockKinds: ["task", "paragraph"],
+                execute: async (blockID) => {
+                    const hub = getBlockAssistantHub();
+                    hub.openMenu(blockID, document.querySelector(`[data-node-id="${blockID}"]`) as HTMLElement || document.body);
+                },
+            },
+            {
+                id: "add-memo",
+                group: "time",
+                label: "记为日常备忘",
+                subtitle: "沉淀为小驴管家日程，在工作台及时提醒",
+                glyph: "⏰",
+                sourceType: "ecosystem",
+                sourcePlugin: "小驴管家",
+                sourcePluginId: "siyuan-home",
+                requiresPlugin: "siyuan-home",
+                singleOnly: true,
+                preferredBlockKinds: ["task", "paragraph"],
+                execute: async (blockID) => {
+                    const hub = getBlockAssistantHub();
+                    hub.openMenu(blockID, document.querySelector(`[data-node-id="${blockID}"]`) as HTMLElement || document.body);
+                },
+            },
+            {
+                id: "speedswitch-workbench",
+                group: "native",
+                label: "雷切极速工作台",
+                subtitle: "在雷切闪电面板中检索并即时查看代码上下文",
+                glyph: "⚡",
+                sourceType: "ecosystem",
+                sourcePlugin: "小驴雷切",
+                sourcePluginId: "siyuan-speed-switch",
+                requiresPlugin: "siyuan-speed-switch",
+                preferredBlockKinds: ["code"],
+                execute: async (blockID) => {
+                    const hub = getBlockAssistantHub();
+                    hub.openMenu(blockID, document.querySelector(`[data-node-id="${blockID}"]`) as HTMLElement || document.body);
+                },
+            },
+
+            // ── 热门第三方社区插件标杆收录 ─────────────────────────────
+            {
+                id: "community-mindmap",
+                group: "community",
+                label: "思维导图展开当前分支",
+                subtitle: "联动社区导图插件以此块为根节点展开",
+                glyph: "🗺️",
+                sourceType: "community",
+                sourcePlugin: "思维导图",
+                sourcePluginId: "sy-mindmap",
+                requiresPlugin: "mindmap",
+                singleOnly: true,
+                execute: (blockID) => {
+                    try {
+                        const btn = document.querySelector(`[data-plugin-id*="mindmap"], [title*="思维导图"]`) as HTMLElement | null;
+                        if (btn) btn.click();
+                        else showMessage(`已选定块 ${blockID} 供导图插件读取`, 2000, "info", "块助手");
+                    } catch { /* ignore */ }
+                },
+            },
+            {
+                id: "plugin-pangu-spacing",
+                group: "organization",
+                label: "中英文加空格（盘古排版）",
+                subtitle: "规范段落排版，中西文混排自动补齐空格",
+                glyph: "␣",
+                sourceType: "community",
+                sourcePlugin: "增强编辑",
+                sourcePluginId: "siyuan-plugin-enhanced-editing",
+                requiresPlugin: "enhanced-editing",
+                supportsBatch: true,
+                execute: async (blockID) => {
+                    try {
+                        const el = document.querySelector(`[data-node-id="${blockID}"]`) as HTMLElement | null;
+                        const text = (el?.textContent || "").trim();
+                        // 简易盘古空格正则替换
+                        const spaced = text
+                            .replace(/([\u4e00-\u9fa5])([a-zA-Z0-9])/g, "$1 $2")
+                            .replace(/([a-zA-Z0-9])([\u4e00-\u9fa5])/g, "$1 $2");
+                        if (spaced !== text) {
+                            await lvKernelPost("/api/block/updateBlock", { id: blockID, dataType: "markdown", data: spaced });
+                            showMessage("排版优化：已补充中英文空格", 1800, "info", "块助手");
+                        } else {
+                            showMessage("当前文本排版已非常规范，无需加空格", 1500, "info", "块助手");
+                        }
+                    } catch (e: any) {
+                        showMessage(`排版失败: ${e?.message || "未知"}`, 2000, "error", "块助手");
+                    }
+                },
+            },
+            {
+                id: "plugin-convert-punctuation",
+                group: "organization",
+                label: "标点符号全半角纠错",
+                subtitle: "将中文语境中的半角逗号句号自动修正为全角",
+                glyph: "，",
+                sourceType: "community",
+                sourcePlugin: "增强编辑",
+                sourcePluginId: "siyuan-plugin-enhanced-editing",
+                requiresPlugin: "enhanced-editing",
+                supportsBatch: true,
+                execute: async (blockID) => {
+                    try {
+                        const el = document.querySelector(`[data-node-id="${blockID}"]`) as HTMLElement | null;
+                        const text = (el?.textContent || "").trim();
+                        const corrected = text
+                            .replace(/([\u4e00-\u9fa5]),/g, "$1，")
+                            .replace(/([\u4e00-\u9fa5])\./g, "$1。")
+                            .replace(/([\u4e00-\u9fa5]);/g, "$1；")
+                            .replace(/([\u4e00-\u9fa5]):/g, "$1：");
+                        if (corrected !== text) {
+                            await lvKernelPost("/api/block/updateBlock", { id: blockID, dataType: "markdown", data: corrected });
+                            showMessage("已完成标点符号全角规范化", 1800, "info", "块助手");
+                        } else {
+                            showMessage("当前段落标点符号已符合中文规范", 1500, "info", "块助手");
+                        }
+                    } catch (e: any) {
+                        showMessage(`标点纠错失败: ${e?.message || "未知"}`, 2000, "error", "块助手");
+                    }
+                },
+            },
+            {
+                id: "plugin-calendar-event",
+                group: "time",
+                label: "关联至日历日程",
+                subtitle: "以该块内容与思源锚点在日历中建立关联事项",
+                glyph: "📅",
+                sourceType: "community",
+                sourcePlugin: "日历插件",
+                sourcePluginId: "siyuan-calendar",
+                requiresPlugin: "calendar",
+                execute: (blockID) => {
+                    showMessage(`已提取块锚点 ((${blockID}))，可在日历中粘贴关联`, 2200, "info", "块助手");
+                },
+            },
+            {
+                id: "plugin-database-attr",
+                group: "organization",
+                label: "编辑结构化属性",
+                subtitle: "查看并快速调整当前块的原生自定义属性与标签",
+                glyph: "🏷️",
+                sourceType: "community",
+                sourcePlugin: "属性增强",
+                sourcePluginId: "siyuan-database",
+                requiresPlugin: "database",
+                execute: async (blockID) => {
+                    try {
+                        const res = await lvKernelPost("/api/attr/getBlockAttrs", { id: blockID });
+                        const keys = Object.keys(res?.data || {});
+                        showMessage(`块包含 ${keys.length} 项属性（点击属性栏可深度编辑）`, 2200, "info", "块助手");
+                    } catch {
+                        showMessage("查询属性失败", 2000, "error", "块助手");
+                    }
+                },
+            },
+            {
+                id: "plugin-card-toolbox-qa",
+                group: "study",
+                label: "闪卡工具箱问答属性",
+                subtitle: "写入 custom-riff-title 属性，双向兼容闪卡工具箱",
+                glyph: "🎴",
+                sourceType: "community",
+                sourcePlugin: "闪卡工具箱",
+                sourcePluginId: "sy-flashcard-toolbox-plugin",
+                requiresPlugin: "flashcard-toolbox",
+                execute: async (blockID) => {
+                    const hub = getBlockAssistantHub();
+                    hub.openMenu(blockID, document.querySelector(`[data-node-id="${blockID}"]`) as HTMLElement || document.body);
+                },
+            },
+            {
+                id: "plugin-kanban-card",
+                group: "organization",
+                label: "放入看板泳道",
+                subtitle: "将当前块作为独立任务卡片推送至看板",
+                glyph: "📊",
+                sourceType: "community",
+                sourcePlugin: "看板插件",
+                sourcePluginId: "siyuan-kanban",
+                requiresPlugin: "kanban",
+                execute: (blockID) => {
+                    showMessage(`已复制块锚点 ((${blockID})) 供看板引入`, 2000, "info", "块助手");
+                },
+            },
+            {
+                id: "plugin-wordcount",
+                group: "organization",
+                label: "统计当前块与子块字数",
+                subtitle: "计算当前块及所属下级的所有中英文字数与字符数",
+                glyph: "🔢",
+                sourceType: "community",
+                sourcePlugin: "字数统计",
+                sourcePluginId: "siyuan-wordcount",
+                requiresPlugin: "wordcount",
+                supportsBatch: true,
+                execute: (blockID) => {
+                    const el = document.querySelector(`[data-node-id="${blockID}"]`);
+                    const text = (el?.textContent || "").replace(/\s+/g, "");
+                    showMessage(`当前块共 ${text.length} 字符`, 2200, "info", "块助手");
+                },
+            },
+        ];
+
+        catalog.forEach(a => sharedBlockActions.set(a.id, a));
+    };
+
+    initCuratedActions();
+
+    /** 扫描宿主中所有已加载的插件并进行能力反射 */
+    const scanPlugins = (): UniversalBlockAction[] => {
         try {
-            const w = window as any;
-            const plugins = w.siyuan?.ws?.app?.plugins;
+            const w = typeof window !== "undefined" ? (window as any) : null;
+            const plugins = w?.siyuan?.ws?.app?.plugins;
+            const installedPluginIds = new Set<string>();
+
             if (Array.isArray(plugins)) {
-                // 社区思维导图插件联动
-                const hasMindmap = plugins.some((p: any) => /mindmap/i.test(p.name || p.displayName || ""));
-                if (hasMindmap && !sharedBlockActions.has("community-mindmap")) {
-                    sharedBlockActions.set("community-mindmap", {
-                        id: "community-mindmap",
-                        group: "community",
-                        label: "思维导图展开当前分支",
-                        subtitle: "联动社区导图插件渲染当前块及其子节点",
-                        glyph: "🗺️",
-                        sourcePlugin: "社区插件",
-                        singleOnly: true,
-                        execute: (blockID) => {
-                            try {
-                                const btn = document.querySelector(`[data-plugin-id*="mindmap"], [title*="思维导图"]`) as HTMLElement | null;
-                                if (btn) btn.click();
-                                else showMessage(`已选中块 ${blockID} 供导图插件读取`, 2000, "info", "块助手");
-                            } catch { /* ignore */ }
-                        },
-                    });
+                for (const p of plugins) {
+                    const pid = String(p.name || p.id || "");
+                    if (pid) installedPluginIds.add(pid);
+                }
+            }
+
+            // 更新已知目录动作的 installed 状态
+            for (const action of sharedBlockActions.values()) {
+                if (action.sourceType === "native") {
+                    action.installed = true;
+                } else if (action.sourceType === "ecosystem") {
+                    const req = action.requiresPlugin || action.sourcePluginId;
+                    action.installed = req ? installedPluginIds.has(req) : true;
+                } else if (action.sourceType === "community") {
+                    const req = action.requiresPlugin || action.sourcePluginId || "";
+                    if (req) {
+                        const regex = new RegExp(req.replace(/siyuan-plugin-|sy-/g, ""), "i");
+                        action.installed = Array.from(installedPluginIds).some(p => regex.test(p));
+                    }
+                }
+            }
+
+            // 动态反射任意第三方插件的 commands
+            if (Array.isArray(plugins)) {
+                for (const p of plugins) {
+                    const pid = String(p.name || p.id || "");
+                    const displayName = String(p.displayName || p.name || pid);
+                    // 忽略小驴自身生态，避免与生态动作重复
+                    if (/^(siyuan-(lv-cards|exam|glean|checkin|home|contacts|speed-switch)|xiaolv-common)$/.test(pid)) {
+                        continue;
+                    }
+                    if (Array.isArray(p.commands)) {
+                        for (const cmd of p.commands) {
+                            if (!cmd || !cmd.langKey) continue;
+                            const key = String(cmd.langKey).toLowerCase();
+                            if (/setting|config|reload|about|version|theme/i.test(key)) continue;
+                            const actionId = `plugin-cmd:${pid}:${cmd.langKey}`;
+                            if (!sharedBlockActions.has(actionId)) {
+                                const dynamicAction: UniversalBlockAction = {
+                                    id: actionId,
+                                    group: "community",
+                                    label: cmd.langText || cmd.langKey,
+                                    subtitle: `[${displayName}] 快捷命令`,
+                                    glyph: "🔌",
+                                    sourcePlugin: displayName,
+                                    sourcePluginId: pid,
+                                    sourceType: "plugin-discovery",
+                                    installed: true,
+                                    enabledByDefault: false,
+                                    isPinnedByDefault: false,
+                                    execute: async (blockID) => {
+                                        try {
+                                            if (typeof cmd.callback === "function") {
+                                                cmd.callback(blockID);
+                                            } else {
+                                                showMessage(`已触发插件【${displayName}】命令: ${cmd.langText || cmd.langKey}`, 2000, "info", "块助手");
+                                            }
+                                        } catch (e: any) {
+                                            showMessage(`执行插件命令失败: ${e?.message || "未知"}`, 2000, "error", "块助手");
+                                        }
+                                    }
+                                };
+                                sharedBlockActions.set(actionId, dynamicAction);
+                            } else {
+                                const existing = sharedBlockActions.get(actionId);
+                                if (existing) existing.installed = true;
+                            }
+                        }
+                    }
                 }
             }
         } catch { /* ignore */ }
+
+        return Array.from(sharedBlockActions.values());
     };
-    probeCommunityPlugins();
+
+    scanPlugins();
+
+    /** 弹窗构建：全能块助手资产库 (Block Action Store) */
+    const openStoreDialog = (options?: { onConfigChange?: (config: BlockActionStoreConfig) => void }): void => {
+        if (typeof document === "undefined") return;
+        const existing = document.getElementById("lv-block-action-store-mask");
+        if (existing) {
+            try { existing.remove(); } catch { /* ignore */ }
+        }
+
+        scanPlugins();
+        let cfg = readStoreConfigFromStorage();
+        let enabledSet = new Set(cfg.enabledActionIds);
+        let pinnedList = [...cfg.pinnedActionIds];
+        let currentTab: string = "all";
+        let keyword: string = "";
+
+        const allActions = Array.from(sharedBlockActions.values());
+
+        const mask = document.createElement("div");
+        mask.id = "lv-block-action-store-mask";
+        mask.style.cssText = `
+            position: fixed;
+            inset: 0;
+            z-index: 99999;
+            background: rgba(15, 23, 42, 0.65);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            box-sizing: border-box;
+            animation: lvNoticeFadeIn 0.16s ease-out both;
+        `;
+
+        const modal = document.createElement("div");
+        modal.className = "lv-action-store-modal";
+        modal.style.cssText = `
+            position: relative;
+            background: var(--b3-theme-surface, #ffffff);
+            border: 1px solid var(--b3-theme-surface-lighter, rgba(15, 23, 42, 0.12));
+            border-radius: 16px;
+            box-shadow: 0 24px 60px -12px rgba(15, 23, 42, 0.35);
+            width: min(94vw, 880px);
+            max-height: min(88vh, 840px);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            color: var(--b3-theme-on-surface, #1e293b);
+            font-family: var(--b3-font-family, sans-serif);
+        `;
+
+        // 顶部 Header
+        const header = document.createElement("div");
+        header.style.cssText = `
+            padding: 18px 24px 14px;
+            border-bottom: 1px solid var(--b3-theme-surface-lighter, rgba(0,0,0,0.06));
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: color-mix(in srgb, var(--b3-theme-surface) 95%, var(--b3-theme-primary) 5%);
+        `;
+        header.innerHTML = `
+            <div>
+                <div style="font-size: 17px; font-weight: 700; display: flex; align-items: center; gap: 8px;">
+                    <span>📦 块助手资产库</span>
+                    <span style="font-size: 11px; padding: 2px 7px; border-radius: 9999px; background: rgba(99, 102, 241, 0.12); color: #6366f1; font-weight: 600;">Block Action Store</span>
+                </div>
+                <div style="font-size: 12px; color: var(--b3-theme-on-surface-light, #64748b); margin-top: 4px;">
+                    自由挑选装配块级能力 · 动态嗅探已装插件 · 设置 3~5 项常驻快捷槽，绝不臃肿
+                </div>
+            </div>
+            <button class="lv-store-close-btn" style="border: none; background: transparent; cursor: pointer; font-size: 20px; line-height: 1; color: var(--b3-theme-on-surface-light, #94a3b8); padding: 6px; border-radius: 8px;">✕</button>
+        `;
+
+        // 搜索与过滤栏
+        const filterBar = document.createElement("div");
+        filterBar.style.cssText = `
+            padding: 12px 24px;
+            border-bottom: 1px solid var(--b3-theme-surface-lighter, rgba(0,0,0,0.06));
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            background: var(--b3-theme-surface);
+        `;
+
+        const searchBox = document.createElement("div");
+        searchBox.style.cssText = `
+            position: relative;
+            display: flex;
+            align-items: center;
+        `;
+        searchBox.innerHTML = `
+            <span style="position: absolute; left: 12px; font-size: 14px; opacity: 0.6;">🔍</span>
+            <input type="text" class="lv-store-search-input" placeholder="快速搜索动作名称、拼音缩写、功能介绍或插件来源..." style="
+                width: 100%;
+                padding: 8px 12px 8px 36px;
+                border-radius: 8px;
+                border: 1px solid var(--b3-theme-surface-lighter, #cbd5e1);
+                background: var(--b3-theme-background, #f8fafc);
+                color: var(--b3-theme-on-background, #0f172a);
+                font-size: 13px;
+                outline: none;
+                transition: border-color 0.15s;
+            "/>
+        `;
+
+        const tabsBox = document.createElement("div");
+        tabsBox.className = "lv-store-tabs";
+        tabsBox.style.cssText = `
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            overflow-x: auto;
+            padding-bottom: 2px;
+        `;
+
+        const TABS = [
+            { id: "all", label: "全部", glyph: "📦" },
+            { id: "pinned", label: "常驻快捷", glyph: "⭐" },
+            { id: "study", label: "学习记忆", glyph: "🧠" },
+            { id: "reading", label: "阅读研读", glyph: "✍️" },
+            { id: "native", label: "思源原生", glyph: "🏛️" },
+            { id: "organization", label: "组织结构", glyph: "⚡" },
+            { id: "time", label: "时间打卡", glyph: "⏱️" },
+            { id: "clipboard", label: "复制引用", glyph: "📋" },
+            { id: "community", label: "插件能力", glyph: "🔌" },
+        ];
+
+        // 列表区
+        const contentBox = document.createElement("div");
+        contentBox.className = "lv-store-content";
+        contentBox.style.cssText = `
+            flex: 1;
+            overflow-y: auto;
+            padding: 18px 24px;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            gap: 12px;
+            align-content: start;
+        `;
+
+        // 底部状态栏
+        const footer = document.createElement("div");
+        footer.style.cssText = `
+            padding: 12px 24px;
+            border-top: 1px solid var(--b3-theme-surface-lighter, rgba(0,0,0,0.06));
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: color-mix(in srgb, var(--b3-theme-surface) 95%, var(--b3-theme-primary) 5%);
+        `;
+        footer.innerHTML = `
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <button class="lv-store-scan-btn" style="padding: 6px 12px; border-radius: 6px; border: 1px solid var(--b3-theme-surface-lighter, #cbd5e1); background: var(--b3-theme-surface); cursor: pointer; font-size: 12px; color: var(--b3-theme-on-surface);">🔍 重新扫描插件</button>
+                <button class="lv-store-reset-btn" style="padding: 6px 12px; border-radius: 6px; border: 1px solid var(--b3-theme-surface-lighter, #cbd5e1); background: var(--b3-theme-surface); cursor: pointer; font-size: 12px; color: var(--b3-theme-on-surface);">♻️ 恢复推荐预设</button>
+            </div>
+            <div class="lv-store-summary-text" style="font-size: 12px; color: var(--b3-theme-on-surface-light, #64748b);">
+                已启用 ${enabledSet.size} 项 · 常驻 ${pinnedList.length}/5 项
+            </div>
+            <button class="lv-store-save-btn" style="padding: 7px 18px; border-radius: 6px; border: none; background: #6366f1; color: #ffffff; cursor: pointer; font-weight: 600; font-size: 13px;">完成并生效</button>
+        `;
+
+        // 渲染函数
+        const renderGrid = () => {
+            contentBox.innerHTML = "";
+
+            const q = keyword.trim().toLowerCase();
+            const filtered = allActions.filter(action => {
+                // Tab 过滤
+                if (currentTab === "pinned") {
+                    if (!pinnedList.includes(action.id)) return false;
+                } else if (currentTab !== "all") {
+                    const grp = action.group;
+                    if (currentTab === "study" && grp !== "study" && grp !== "flashcard") return false;
+                    if (currentTab === "reading" && grp !== "reading" && grp !== "knowledge") return false;
+                    if (currentTab === "community" && grp !== "community" && grp !== "plugin") return false;
+                    if (currentTab !== "study" && currentTab !== "reading" && currentTab !== "community" && grp !== currentTab) return false;
+                }
+
+                // 搜索关键词过滤
+                if (q) {
+                    const matchText = `${action.label} ${action.subtitle || ""} ${action.sourcePlugin || ""} ${action.id}`.toLowerCase();
+                    if (!matchText.includes(q)) return false;
+                }
+                return true;
+            });
+
+            if (filtered.length === 0) {
+                contentBox.innerHTML = `
+                    <div style="grid-column: 1 / -1; padding: 48px 16px; text-align: center; color: var(--b3-theme-on-surface-light, #94a3b8); font-size: 13px;">
+                        未找到匹配的块动作 · 试试其他关键词或重置筛选
+                    </div>
+                `;
+                return;
+            }
+
+            filtered.forEach(action => {
+                const isEnabled = enabledSet.has(action.id);
+                const isPinned = pinnedList.includes(action.id);
+                const isInstalled = action.installed !== false;
+
+                const card = document.createElement("div");
+                card.className = "lv-action-store-card";
+                card.style.cssText = `
+                    background: ${isEnabled ? "color-mix(in srgb, var(--b3-theme-surface) 97%, var(--b3-theme-primary) 3%)" : "var(--b3-theme-surface)"};
+                    border: 1px solid ${isEnabled ? "rgba(99, 102, 241, 0.35)" : "var(--b3-theme-surface-lighter, rgba(0,0,0,0.08))"};
+                    border-radius: 12px;
+                    padding: 12px 14px;
+                    display: flex;
+                    flex-direction: column;
+                    gap: 8px;
+                    transition: all 0.15s ease-out;
+                `;
+
+                // 来源标签
+                let sourceBadgeHtml = `<span style="font-size: 10.5px; padding: 1px 6px; border-radius: 4px; background: rgba(99, 102, 241, 0.08); color: #6366f1;">${action.sourcePlugin || "小驴生态"}</span>`;
+                if (action.sourceType === "native") {
+                    sourceBadgeHtml = `<span style="font-size: 10.5px; padding: 1px 6px; border-radius: 4px; background: rgba(14, 165, 233, 0.08); color: #0284c7;">思源原生</span>`;
+                } else if (action.sourceType === "community" || action.sourceType === "plugin-discovery") {
+                    sourceBadgeHtml = `<span style="font-size: 10.5px; padding: 1px 6px; border-radius: 4px; background: rgba(245, 158, 11, 0.08); color: #d97706;">${action.sourcePlugin || "第三方插件"}</span>`;
+                }
+
+                // 就绪状态徽标
+                const statusBadgeHtml = isInstalled
+                    ? `<span style="font-size: 10.5px; color: #10b981; display: flex; align-items: center; gap: 3px;">● 已就绪</span>`
+                    : `<span style="font-size: 10.5px; color: #94a3b8; display: flex; align-items: center; gap: 3px;" title="未检测到对应插件运行">○ 未安装</span>`;
+
+                card.innerHTML = `
+                    <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;">
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <div style="width: 28px; height: 28px; border-radius: 7px; background: rgba(99, 102, 241, 0.1); display: flex; align-items: center; justify-content: center; font-size: 15px; flex-shrink: 0;">
+                                ${action.glyph}
+                            </div>
+                            <div>
+                                <div style="font-size: 13px; font-weight: 600; line-height: 1.3;">${action.label}</div>
+                                <div style="display: flex; align-items: center; gap: 6px; margin-top: 3px;">
+                                    ${sourceBadgeHtml}
+                                    ${statusBadgeHtml}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div style="font-size: 11.5px; color: var(--b3-theme-on-surface-light, #64748b); line-height: 1.4; min-height: 32px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">
+                        ${action.subtitle || "高效块级动作"}
+                    </div>
+                    <div style="display: flex; align-items: center; justify-content: space-between; margin-top: auto; padding-top: 8px; border-top: 1px solid var(--b3-theme-surface-lighter, rgba(0,0,0,0.05));">
+                        <label style="display: flex; align-items: center; gap: 5px; font-size: 12px; cursor: pointer; user-select: none;">
+                            <input type="checkbox" class="lv-store-enable-chk" data-action-id="${action.id}" ${isEnabled ? "checked" : ""} style="cursor: pointer;" />
+                            <span>加入块助手</span>
+                        </label>
+                        <button class="lv-store-pin-btn" data-action-id="${action.id}" style="
+                            border: 1px solid ${isPinned ? "#f59e0b" : "var(--b3-theme-surface-lighter, #cbd5e1)"};
+                            background: ${isPinned ? "rgba(245, 158, 11, 0.12)" : "transparent"};
+                            color: ${isPinned ? "#d97706" : "var(--b3-theme-on-surface-light, #64748b)"};
+                            padding: 2px 7px;
+                            border-radius: 6px;
+                            cursor: pointer;
+                            font-size: 11px;
+                            display: flex;
+                            align-items: center;
+                            gap: 3px;
+                            font-weight: ${isPinned ? "600" : "normal"};
+                        " title="${isPinned ? "已常驻在快捷栏，点击取消" : "放入胶囊常驻快捷栏 (最多5个)"}">
+                            <span>⭐</span>
+                            <span>${isPinned ? "已常驻" : "常驻"}</span>
+                        </button>
+                    </div>
+                `;
+
+                // 事件绑定
+                const chk = card.querySelector(".lv-store-enable-chk") as HTMLInputElement;
+                chk.addEventListener("change", () => {
+                    if (chk.checked) {
+                        enabledSet.add(action.id);
+                    } else {
+                        enabledSet.delete(action.id);
+                        // 若取消启用，同步从置顶中移除
+                        const pIdx = pinnedList.indexOf(action.id);
+                        if (pIdx !== -1) pinnedList.splice(pIdx, 1);
+                    }
+                    updateSummary();
+                    renderGrid();
+                });
+
+                const pinBtn = card.querySelector(".lv-store-pin-btn") as HTMLElement;
+                pinBtn.addEventListener("click", () => {
+                    const pIdx = pinnedList.indexOf(action.id);
+                    if (pIdx !== -1) {
+                        pinnedList.splice(pIdx, 1);
+                    } else {
+                        if (pinnedList.length >= 5) {
+                            showMessage("最多仅允许常驻 5 个快捷动作，请先取消其他常驻项", 2200, "info", "块助手");
+                            return;
+                        }
+                        pinnedList.push(action.id);
+                        // 置顶动作自动保证启用
+                        enabledSet.add(action.id);
+                    }
+                    updateSummary();
+                    renderGrid();
+                });
+
+                contentBox.appendChild(card);
+            });
+        };
+
+        const updateSummary = () => {
+            const summaryEl = footer.querySelector(".lv-store-summary-text");
+            if (summaryEl) {
+                summaryEl.textContent = `已启用 ${enabledSet.size} 项 · 常驻 ${pinnedList.length}/5 项`;
+            }
+            renderTabs();
+        };
+
+        const renderTabs = () => {
+            tabsBox.innerHTML = "";
+            TABS.forEach(tab => {
+                let count = 0;
+                if (tab.id === "all") count = allActions.length;
+                else if (tab.id === "pinned") count = pinnedList.length;
+                else {
+                    count = allActions.filter(a => {
+                        if (tab.id === "study") return a.group === "study" || a.group === "flashcard";
+                        if (tab.id === "reading") return a.group === "reading" || a.group === "knowledge";
+                        if (tab.id === "community") return a.group === "community" || a.group === "plugin";
+                        return a.group === tab.id;
+                    }).length;
+                }
+
+                const btn = document.createElement("button");
+                const isActive = currentTab === tab.id;
+                btn.style.cssText = `
+                    padding: 4px 10px;
+                    border-radius: 6px;
+                    border: 1px solid ${isActive ? "#6366f1" : "transparent"};
+                    background: ${isActive ? "rgba(99, 102, 241, 0.1)" : "transparent"};
+                    color: ${isActive ? "#6366f1" : "var(--b3-theme-on-surface-light, #64748b)"};
+                    cursor: pointer;
+                    font-size: 12px;
+                    display: flex;
+                    align-items: center;
+                    gap: 4px;
+                    white-space: nowrap;
+                    font-weight: ${isActive ? "600" : "normal"};
+                `;
+                btn.innerHTML = `<span>${tab.glyph}</span><span>${tab.label}</span><span style="font-size: 10px; opacity: 0.7;">(${count})</span>`;
+                btn.addEventListener("click", () => {
+                    currentTab = tab.id;
+                    renderTabs();
+                    renderGrid();
+                });
+                tabsBox.appendChild(btn);
+            });
+        };
+
+        // 组装模态框
+        modal.appendChild(header);
+        filterBar.appendChild(searchBox);
+        filterBar.appendChild(tabsBox);
+        modal.appendChild(filterBar);
+        modal.appendChild(contentBox);
+        modal.appendChild(footer);
+        mask.appendChild(modal);
+
+        // 关闭事件
+        const closeModal = () => {
+            try { mask.remove(); } catch { /* ignore */ }
+        };
+        header.querySelector(".lv-store-close-btn")?.addEventListener("click", closeModal);
+        mask.addEventListener("click", (e) => {
+            if (e.target === mask) closeModal();
+        });
+
+        // 搜索框响应
+        const searchInput = searchBox.querySelector(".lv-store-search-input") as HTMLInputElement;
+        searchInput.addEventListener("input", () => {
+            keyword = searchInput.value;
+            renderGrid();
+        });
+
+        // 重新扫描插件
+        footer.querySelector(".lv-store-scan-btn")?.addEventListener("click", () => {
+            scanPlugins();
+            showMessage(`已重新探测运行环境，当前可用动作总数: ${sharedBlockActions.size}`, 2000, "info", "块助手");
+            renderTabs();
+            renderGrid();
+        });
+
+        // 恢复推荐预设
+        footer.querySelector(".lv-store-reset-btn")?.addEventListener("click", () => {
+            enabledSet = new Set(DEFAULT_ENABLED_ACTION_IDS);
+            pinnedList = [...DEFAULT_PINNED_ACTION_IDS];
+            updateSummary();
+            renderGrid();
+            showMessage("已恢复推荐默认预设", 1800, "info", "块助手");
+        });
+
+        // 完成保存
+        footer.querySelector(".lv-store-save-btn")?.addEventListener("click", () => {
+            const newCfg: BlockActionStoreConfig = {
+                version: 1,
+                enabledActionIds: Array.from(enabledSet),
+                pinnedActionIds: pinnedList,
+            };
+            writeStoreConfigToStorage(newCfg);
+            options?.onConfigChange?.(newCfg);
+            closeModal();
+            showMessage(`块助手资产库配置已保存（已启用 ${enabledSet.size} 项，常驻 ${pinnedList.length} 项）`, 2200, "info", "块助手");
+        });
+
+        document.body.appendChild(mask);
+        renderTabs();
+        renderGrid();
+    };
 
     const hub: UniversalBlockAssistantHub = {
-        version: "1.9.0",
+        version: "2.0.0",
         get leaderPlugin() { return blockAssistantLeader; },
         register(action: UniversalBlockAction): () => void {
             sharedBlockActions.set(action.id, action);
@@ -19374,8 +20460,21 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
             };
         },
         getActions(): UniversalBlockAction[] {
-            probeCommunityPlugins();
+            scanPlugins();
             return Array.from(sharedBlockActions.values());
+        },
+        getEnabledActions(): UniversalBlockAction[] {
+            scanPlugins();
+            const cfg = readStoreConfigFromStorage();
+            const enabledSet = new Set(cfg.enabledActionIds);
+            return Array.from(sharedBlockActions.values()).filter(a => enabledSet.has(a.id));
+        },
+        getPinnedActions(): UniversalBlockAction[] {
+            scanPlugins();
+            const cfg = readStoreConfigFromStorage();
+            return cfg.pinnedActionIds
+                .map(id => sharedBlockActions.get(id))
+                .filter((a): a is UniversalBlockAction => Boolean(a));
         },
         ensureLeader(pluginId: string, openMenuFn?: (blockID: string, anchor: HTMLElement) => void): () => void {
             blockAssistantOwners.add(pluginId);
@@ -19401,6 +20500,23 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
                 blockAssistantOpenFn(blockID, anchor);
             }
         },
+        getStoreConfig(): BlockActionStoreConfig {
+            return readStoreConfigFromStorage();
+        },
+        saveStoreConfig(config: BlockActionStoreConfig): void {
+            writeStoreConfigToStorage(config);
+        },
+        resetStoreConfig(): BlockActionStoreConfig {
+            const def: BlockActionStoreConfig = {
+                version: 1,
+                enabledActionIds: [...DEFAULT_ENABLED_ACTION_IDS],
+                pinnedActionIds: [...DEFAULT_PINNED_ACTION_IDS],
+            };
+            writeStoreConfigToStorage(def);
+            return def;
+        },
+        openStoreDialog,
+        scanPlugins,
     };
 
     if (typeof window !== "undefined") {
@@ -19409,6 +20525,11 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
         (window as any).LvBlockAssistant = {
             registerAction: (action: UniversalBlockAction) => hub.register(action),
             getActions: () => hub.getActions(),
+            getEnabledActions: () => hub.getEnabledActions(),
+            getPinnedActions: () => hub.getPinnedActions(),
+            openStoreDialog: (opts?: any) => hub.openStoreDialog(opts),
+            getStoreConfig: () => hub.getStoreConfig(),
+            scanPlugins: () => hub.scanPlugins(),
             version: hub.version,
         };
     }
@@ -19420,9 +20541,17 @@ export const lvBlockAssistant = {
     registerAction(action: UniversalBlockAction): () => void {
         return getBlockAssistantHub().register(action);
     },
-    /** 获取当前全部已注册动作 */
+    /** 获取当前全部已注册动作（包含内置目录、扩展动作与探测到的插件动作） */
     getActions(): UniversalBlockAction[] {
         return getBlockAssistantHub().getActions();
+    },
+    /** 获取可用的动作列表（经过用户块助手库 enabled 过滤） */
+    getEnabledActions(): UniversalBlockAction[] {
+        return getBlockAssistantHub().getEnabledActions();
+    },
+    /** 获取用户置顶在常驻快捷栏的动作 (最多5个) */
+    getPinnedActions(): UniversalBlockAction[] {
+        return getBlockAssistantHub().getPinnedActions();
     },
     /** 插件启动时调用，参与 Leader 竞选；多插件共存时自动平滑仲裁 */
     ensureLeader(pluginId: string, openMenuFn?: (blockID: string, anchor: HTMLElement) => void): () => void {
@@ -19431,5 +20560,25 @@ export const lvBlockAssistant = {
     /** 打开块操作中心菜单 */
     openMenu(blockID: string, anchor: HTMLElement): void {
         getBlockAssistantHub().openMenu(blockID, anchor);
+    },
+    /** 读取块助手库用户偏好配置 */
+    getStoreConfig(): BlockActionStoreConfig {
+        return getBlockAssistantHub().getStoreConfig();
+    },
+    /** 保存块助手库用户偏好配置 */
+    saveStoreConfig(cfg: BlockActionStoreConfig): void {
+        getBlockAssistantHub().saveStoreConfig(cfg);
+    },
+    /** 重置为官方推荐默认配置 */
+    resetStoreConfig(): BlockActionStoreConfig {
+        return getBlockAssistantHub().resetStoreConfig();
+    },
+    /** 打开「📦 块助手资产库 (Block Action Store)」交互配置工作台 */
+    openStoreDialog(options?: { onConfigChange?: (config: BlockActionStoreConfig) => void }): void {
+        getBlockAssistantHub().openStoreDialog(options);
+    },
+    /** 手动触发已安装插件扫描 */
+    scanInstalledPlugins(): UniversalBlockAction[] {
+        return getBlockAssistantHub().scanPlugins();
     },
 };

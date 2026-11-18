@@ -2610,6 +2610,40 @@ test('DL2-05: lvx deep-polish capabilities (button loading/icon, chip closable, 
 
         const cb = api.lvxCodeBlock({ title: 'CSS', code: '.a{color:red}' });
         assert.equal(cb.className, 'lvx-codeblock');
+
+        // 8. v4 10 flagship plugin-specific components (63..72)
+        const hm = api.lvxHeatmap({ weeks: 4, tone: 'energy', title: '热力图' });
+        assert.ok(hm.className.includes('lvx-heatmap--energy'));
+        assert.equal(findAll(hm, el => el.className === 'lvx-heatmap__cell').length, 28);
+
+        const fc = api.lvxFlipCard({ deck: '牌组', question: 'Q', clozeWord: 'A', answer: '解析' });
+        assert.equal(fc.getAttribute('data-flipped'), 'false');
+        fc.dispatch('click');
+        assert.equal(fc.getAttribute('data-flipped'), 'true');
+
+        const qs = api.lvxQuestionSheet({ total: 10, current: 2, doneList: [1], flaggedList: [3], timerText: '40:00' });
+        assert.equal(findAll(qs, el => el.className === 'lvx-qsheet__btn').length, 10);
+
+        const dv = api.lvxDiffView({ leftTitle: 'A', rightTitle: 'B', similarity: '99%', lines: [{ type: 'del', text: 'x' }, { type: 'add', text: 'y' }] });
+        assert.equal(findAll(dv, el => el.className.includes('lvx-diff__line')).length, 2);
+
+        const hl = api.lvxHighlightCard({ quote: '引文', source: '来源', color: 'purple' });
+        assert.equal(hl.getAttribute('data-color'), 'purple');
+
+        const cc = api.lvxContactCard({ name: '张三', role: '导师', org: '清华', tags: ['导师'], lastContactDays: 10, letters: ['A', 'Z'] });
+        assert.equal(findAll(cc, el => el.className === 'lvx-alphabar__btn').length, 2);
+
+        const pc = api.lvxPhraseCard({ title: '模板', category: '常用', template: '你好 {{date}}', shortcut: 'Alt+1' });
+        assert.equal(findAll(pc, el => el.className === 'lvx-tvar').length, 1);
+
+        const ss = api.lvxSnippetStudio({ snippetName: '调校', initialRadius: 16, initialFontSize: 14 });
+        assert.equal(findAll(ss, el => el.className === 'lvx-slider').length, 2);
+
+        const lp = api.lvxLaunchpadCard({ plugins: [{ id: 'checkin', name: '打卡', icon: '🔥' }] });
+        assert.equal(findAll(lp, el => el.className === 'lvx-lpad__tile').length, 1);
+
+        const ai = api.lvxAiThinkingCard({ activeTier: 'Tier 1', thinkingText: '思考中', tiers: [{ name: 'T1', status: 'ok' }] });
+        assert.equal(findAll(ai, el => el.className === 'lvx-btn__spinner').length, 1);
     } finally { c.close(); }
 });
 

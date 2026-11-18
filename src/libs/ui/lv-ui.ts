@@ -24,8 +24,7 @@
 
 export const LV_UI_CSS = `
 [data-lv-ui]{
-  /* ---- 画布与文字（雾紫微染中性色阶，杜绝死灰） ---- */
-  --lvx-canvas:#F4F5FB;
+    --lvx-canvas:#F4F5FB;
   --lvx-surface:#FFFFFF;
   --lvx-surface-elevated:#FFFFFF;
   --lvx-surface-sunken:#E8EAF6;
@@ -39,37 +38,31 @@ export const LV_UI_CSS = `
   --lvx-text-faint:rgba(38,38,46,.44);
   --lvx-border:rgba(52,55,86,.13);
   --lvx-border-strong:rgba(52,55,86,.24);
-  /* ---- 主色：柔雾紫 ---- */
-  --lvx-brand:#6A6EE0;
+    --lvx-brand:#6A6EE0;
   --lvx-brand-strong:#585CC9;
   --lvx-brand-soft:#A5A6F6;
   --lvx-brand-tint:rgba(106,110,224,.10);
   --lvx-on-brand:#FFFFFF;
-  /* ---- 能量色：暖橘 ---- */
-  --lvx-energy:#F59E0B;
+    --lvx-energy:#F59E0B;
   --lvx-energy-strong:#D97706;
   --lvx-energy-tint:rgba(245,158,11,.12);
-  /* ---- 墨色锚 ---- */
-  --lvx-ink:#1C1B26;
+    --lvx-ink:#1C1B26;
   --lvx-ink-text:#F4F5FB;
   --lvx-ink-muted:rgba(244,245,251,.64);
-  /* ---- 语义色 ---- */
-  --lvx-success:#2F9E68;
+    --lvx-success:#2F9E68;
   --lvx-success-tint:rgba(47,158,104,.12);
   --lvx-warn:#D97706;
   --lvx-warn-tint:rgba(217,119,6,.12);
   --lvx-danger:#E5484D;
   --lvx-danger-tint:rgba(229,72,77,.12);
-  /* ---- 形状与动效 ---- */
-  --lvx-r-sm:8px;--lvx-r-md:12px;--lvx-r-lg:16px;--lvx-r-hero:24px;--lvx-r-pill:999px;
+    --lvx-r-sm:8px;--lvx-r-md:12px;--lvx-r-lg:16px;--lvx-r-hero:24px;--lvx-r-pill:999px;
   --lvx-dur-1:.15s;--lvx-dur-2:.3s;--lvx-ease:cubic-bezier(.4,0,.2,1);
   --lvx-focus-ring:0 0 0 3px rgba(106,110,224,.28);
   --lvx-font-num:"SF Pro Display",-apple-system,"Segoe UI",system-ui,sans-serif;
   --lvx-shadow-1:0 1px 3px rgba(28,27,38,.06),0 1px 2px rgba(28,27,38,.04);
   --lvx-shadow-2:0 6px 16px rgba(28,27,38,.08),0 2px 4px rgba(28,27,38,.04);
   --lvx-shadow-3:0 14px 34px rgba(28,27,38,.13),0 4px 10px rgba(28,27,38,.06);
-  /* ---- b3 隔离罩（白名单 7 项，色彩类；仅在 [data-lv-ui] 根内生效） ---- */
-  --b3-theme-primary:var(--lvx-brand);
+    --b3-theme-primary:var(--lvx-brand);
   --b3-theme-on-primary:var(--lvx-on-brand);
   --b3-theme-primary-light:var(--lvx-brand-soft);
   --b3-surface:var(--lvx-surface);
@@ -78,8 +71,7 @@ export const LV_UI_CSS = `
   --b3-border-color:var(--lvx-border);
   --b3-theme-error:var(--lvx-danger);
   --b3-theme-warning:var(--lvx-warn);
-  /* ---- 基础排版 ---- */
-  box-sizing:border-box;
+    box-sizing:border-box;
   color:var(--lvx-text);
   font-size:14px;line-height:1.5;
 }
@@ -121,9 +113,6 @@ export const LV_UI_CSS = `
   --lvx-success:#34d399;--lvx-success-tint:rgba(52,211,153,.14);
 }
 
-/* ========================================================================= */
-/* 2. Button（默认居中；--row 左对齐行变体）                                  */
-/* ========================================================================= */
 
 [data-lv-ui] .lvx-btn{
   display:inline-flex;align-items:center;justify-content:center;gap:6px;
@@ -138,7 +127,6 @@ export const LV_UI_CSS = `
 [data-lv-ui] .lvx-btn:focus-visible{outline:none;box-shadow:var(--lvx-focus-ring);}
 [data-lv-ui] .lvx-btn:active{transform:translateY(1px);}
 [data-lv-ui] .lvx-btn:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none;}
-/* 左对齐行变体：设置行/列表行按钮，杜绝 b3-button 左对齐混用痛点 */
 [data-lv-ui] .lvx-btn--row{justify-content:flex-start;width:100%;text-align:left;}
 [data-lv-ui] .lvx-btn--primary{background:linear-gradient(180deg,#787CEB 0%,var(--lvx-brand) 100%);border-color:rgba(88,92,201,.38);color:var(--lvx-on-brand);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 2px 8px rgba(106,110,224,.28);}
 [data-lv-ui] .lvx-btn--primary:hover{background:var(--lvx-brand-strong);border-color:transparent;box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 4px 12px rgba(106,110,224,.36);}
@@ -154,7 +142,6 @@ export const LV_UI_CSS = `
 [data-lv-ui] .lvx-btn--block{width:100%;}
 [data-lv-ui] .lvx-btn__icon{display:inline-flex;align-items:center;justify-content:center;line-height:1;}
 [data-lv-ui] .lvx-btn__icon svg{width:15px;height:15px;}
-/* 加载指示域白名单：按钮内联加载环永不因偏好关闭 */
 [data-lv-ui] .lvx-btn__spinner{
   display:inline-block;width:13px;height:13px;border-radius:50%;
   border:2px solid currentColor;border-right-color:transparent;
@@ -162,9 +149,6 @@ export const LV_UI_CSS = `
 }
 @keyframes lvx-spin{to{transform:rotate(360deg)}}
 
-/* ========================================================================= */
-/* 3. IconButton                                                              */
-/* ========================================================================= */
 
 [data-lv-ui] .lvx-iconbtn{
   display:inline-flex;align-items:center;justify-content:center;
@@ -187,9 +171,6 @@ export const LV_UI_CSS = `
 [data-lv-ui] .lvx-iconbtn--lg{width:44px;height:44px;}
 [data-lv-ui] .lvx-iconbtn svg,[data-lv-ui] .lvx-iconbtn img{width:16px;height:16px;}
 
-/* ========================================================================= */
-/* 4. Chip / Tag / Badge / Avatar                                             */
-/* ========================================================================= */
 
 [data-lv-ui] .lvx-chip{
   display:inline-flex;align-items:center;justify-content:center;gap:5px;
@@ -256,9 +237,6 @@ export const LV_UI_CSS = `
 [data-lv-ui] .lvx-avatar__status--away{background:var(--lvx-energy);}
 [data-lv-ui] .lvx-avatar__status--offline{background:var(--lvx-text-faint);}
 
-/* ========================================================================= */
-/* 5. Card / HeroNum（大数字主角）                                            */
-/* ========================================================================= */
 
 [data-lv-ui] .lvx-card{
   background:var(--lvx-surface);
@@ -271,7 +249,6 @@ export const LV_UI_CSS = `
 [data-lv-ui] .lvx-card--interactive{cursor:pointer;}
 [data-lv-ui] .lvx-card--interactive:hover{border-color:var(--lvx-brand-soft);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-2, 0 4px 12px rgba(0,0,0,.08));transform:translateY(-1px);}
 [data-lv-ui] .lvx-card--flat{border-color:var(--lvx-neutral-border);background:var(--lvx-surface-sunken);box-shadow:var(--lvx-inner-recess);}
-/* hero 深卡：每屏至多一块（DL2 §2 层次） */
 [data-lv-ui] .lvx-card--hero{
   position:relative;overflow:hidden;
   background:var(--lvx-ink);border:1px solid rgba(255,255,255,.08);border-radius:var(--lvx-r-hero);
@@ -296,9 +273,6 @@ export const LV_UI_CSS = `
 [data-lv-ui] .lvx-herton-label{font-size:12px;color:var(--lvx-text-muted);font-weight:500;}
 [data-lv-ui] .lvx-card--hero .lvx-herton-label{color:var(--lvx-ink-muted);}
 
-/* ========================================================================= */
-/* 6. Switch / Checkbox / Radio / Segmented                                   */
-/* ========================================================================= */
 
 [data-lv-ui] .lvx-field-switch{display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;color:var(--lvx-text);user-select:none;}
 [data-lv-ui] .lvx-row-check{display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;color:var(--lvx-text);user-select:none;}
@@ -335,6 +309,7 @@ export const LV_UI_CSS = `
   background:var(--lvx-surface-sunken);
   border:1px solid var(--lvx-border);
   box-shadow:var(--lvx-inner-recess);
+  width:fit-content;max-width:100%;flex-wrap:wrap;
 }
 [data-lv-ui] .lvx-seg--sm{padding:2px;gap:2px;}
 [data-lv-ui] .lvx-seg--lg{padding:5px;gap:4px;}
@@ -368,9 +343,6 @@ export const LV_UI_CSS = `
 }
 [data-lv-ui] .lvx-seg__item:focus-visible{outline:none;box-shadow:var(--lvx-focus-ring);}
 
-/* ========================================================================= */
-/* 7. Input / Textarea / Select / Field                                       */
-/* ========================================================================= */
 
 [data-lv-ui] .lvx-input,[data-lv-ui] .lvx-textarea,[data-lv-ui] .lvx-select{
   width:100%;padding:0 12px;min-height:36px;
@@ -397,9 +369,6 @@ export const LV_UI_CSS = `
 [data-lv-ui] .lvx-field.is-error .lvx-field__error{display:block;}
 [data-lv-ui] .lvx-field.is-error .lvx-input,[data-lv-ui] .lvx-field.is-error .lvx-textarea,[data-lv-ui] .lvx-field.is-error .lvx-select{border-color:var(--lvx-danger);}
 
-/* ========================================================================= */
-/* 8. Empty / Progress / DialogShell                                          */
-/* ========================================================================= */
 
 [data-lv-ui] .lvx-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:32px 16px;text-align:center;color:var(--lvx-text-muted);}
 [data-lv-ui] .lvx-empty__icon{font-size:34px;line-height:1;}
@@ -415,7 +384,6 @@ export const LV_UI_CSS = `
 [data-lv-ui] .lvx-progress--success .lvx-progress__bar{background:linear-gradient(90deg,var(--lvx-success) 0%,#45B77E 100%);}
 [data-lv-ui] .lvx-progress--warn .lvx-progress__bar{background:var(--lvx-warn);}
 [data-lv-ui] .lvx-progress--danger .lvx-progress__bar{background:var(--lvx-danger);}
-/* 进度条属于进度域：reduced-motion 下仅去动画，宽度始终如实呈现（白名单：永不关） */
 @media (prefers-reduced-motion: reduce){
   [data-lv-ui] .lvx-progress__bar{transition:none;}
 }
@@ -429,8 +397,6 @@ export const LV_UI_CSS = `
 [data-lv-ui] .lvx-dialog__foot{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:12px 20px 16px;}
 [data-lv-ui] .lvx-dialog__foot--row{justify-content:space-between;}
 
-/* ---- Skeleton（加载占位；v3 组件提前产出）----
-   加载指示域 = 白名单：永不因外观偏好关闭，仅系统减弱动效时静态化（占位如实呈现） */
 [data-lv-ui] .lvx-skeleton{
   border-radius:var(--lvx-r-md);
   background:linear-gradient(90deg,var(--lvx-surface-sunken) 25%,var(--lvx-brand-tint) 37%,var(--lvx-surface-sunken) 63%);
@@ -448,8 +414,6 @@ export const LV_UI_CSS = `
   [data-lv-ui] .lvx-skeleton{animation:none;opacity:.55;}
 }
 
-/* ---- ErrorState（错误态；v3 组件提前产出）----
-   错误警示域 = 白名单语义：本体静态无装饰动画，role=alert 由使用方或工厂补足 */
 [data-lv-ui] .lvx-error{
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
   padding:32px 20px;text-align:center;
@@ -463,11 +427,7 @@ export const LV_UI_CSS = `
 [data-lv-ui] .lvx-error--warn{border-color:var(--lvx-warn-tint);background:var(--lvx-warn-tint);}
 [data-lv-ui] .lvx-error--warn .lvx-error__icon,[data-lv-ui] .lvx-error--warn .lvx-error__title{color:var(--lvx-warn);}
 
-/* ========================================================================= */
-/* 8·五、v2 第一批：Alert / Divider / Tooltip / Tabs / Pagination / Breadcrumb */
-/* ========================================================================= */
 
-/* ---- Alert/Callout：信息条（四 tone，静态，无装饰动画） ---- */
 [data-lv-ui] .lvx-alert{
   display:flex;align-items:flex-start;gap:10px;
   padding:12px 14px;border-radius:var(--lvx-r-md);
@@ -492,7 +452,6 @@ export const LV_UI_CSS = `
 [data-lv-ui] .lvx-alert--danger{border-color:var(--lvx-danger-tint);background:var(--lvx-danger-tint);}
 [data-lv-ui] .lvx-alert--danger .lvx-alert__icon{color:var(--lvx-danger);}
 
-/* ---- Divider：分割线（水平/垂直 + 嵌字变体） ---- */
 [data-lv-ui] .lvx-divider{border:none;margin:12px 0;height:1px;background:var(--lvx-border);}
 [data-lv-ui] .lvx-divider--vertical{width:1px;height:auto;align-self:stretch;margin:0 12px;}
 [data-lv-ui] .lvx-divider--text{
@@ -502,7 +461,6 @@ export const LV_UI_CSS = `
 [data-lv-ui] .lvx-divider--text::before,
 [data-lv-ui] .lvx-divider--text::after{content:"";flex:1;height:1px;background:var(--lvx-border);}
 
-/* ---- Tooltip：CSS-only（data-tip 属性；四向定位 + 菱形小箭头；零 JS） ---- */
 [data-lv-ui] .lvx-tooltip{position:relative;display:inline-flex;}
 [data-lv-ui] .lvx-tooltip::after{
   content:attr(data-tip);
@@ -522,7 +480,6 @@ export const LV_UI_CSS = `
 [data-lv-ui] .lvx-tooltip:focus-within::after{opacity:1;}
 [data-lv-ui] .lvx-tooltip:focus-visible{outline:none;box-shadow:var(--lvx-focus-ring);}
 
-/* ---- Tabs：页签结构（选中态胶囊；支持图标与计数角标） ---- */
 [data-lv-ui] .lvx-tabs__list{
   display:inline-flex;gap:3px;padding:4px;border-radius:var(--lvx-r-pill);
   background:var(--lvx-surface-sunken);border:1px solid var(--lvx-border);
@@ -553,7 +510,6 @@ export const LV_UI_CSS = `
 [data-lv-ui] .lvx-tabs__tab[aria-selected="true"] .lvx-tabs__badge{background:rgba(255,255,255,.24);color:var(--lvx-on-brand);}
 [data-lv-ui] .lvx-tabs__panel{padding:12px 2px;}
 
-/* ---- Pagination：胶囊页码组 ---- */
 [data-lv-ui] .lvx-pagination{
   display:inline-flex;align-items:center;gap:4px;
   padding:4px 6px;border-radius:var(--lvx-r-pill);
@@ -577,9 +533,7 @@ export const LV_UI_CSS = `
 [data-lv-ui] .lvx-pagination__page:focus-visible{outline:none;box-shadow:var(--lvx-focus-ring);}
 [data-lv-ui] .lvx-pagination__ellipsis{padding:0 4px;color:var(--lvx-text-faint);font-size:12px;}
 
-/* ---- v2 第二批：Result / Drawer / Popover / Slider / Menu ---- */
 
-/* ---- Result：结果页（四 tone 大图标 + 标题 + 描述 + 操作） ---- */
 [data-lv-ui] .lvx-result{
   display:flex;flex-direction:column;align-items:center;gap:10px;
   padding:48px 24px;text-align:center;
@@ -593,7 +547,6 @@ export const LV_UI_CSS = `
 [data-lv-ui] .lvx-result__desc{font-size:13px;color:var(--lvx-text-muted);max-width:360px;}
 [data-lv-ui] .lvx-result__actions{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;justify-content:center;}
 
-/* ---- Drawer：抽屉容器（mask+panel 一体；开合由 [data-open] 控制，transition 为功能反馈） ---- */
 [data-lv-ui] .lvx-drawer-mask{position:fixed;inset:0;background:var(--lvx-ink);opacity:0;pointer-events:none;transition:opacity var(--lvx-dur-2) var(--lvx-ease);z-index:30;}
 [data-lv-ui] .lvx-drawer{position:fixed;top:0;right:0;bottom:0;width:360px;max-width:88vw;display:flex;flex-direction:column;background:var(--lvx-surface);box-shadow:-12px 0 40px rgba(0,0,0,.18);z-index:31;transform:translateX(100%);transition:transform var(--lvx-dur-2) var(--lvx-ease);}
 [data-lv-ui] .lvx-drawer--left{right:auto;left:0;transform:translateX(-100%);}
@@ -606,11 +559,9 @@ export const LV_UI_CSS = `
   [data-lv-ui] .lvx-drawer,[data-lv-ui] .lvx-drawer-mask{transition:none;}
 }
 
-/* ---- Popover：气泡卡（定位与显隐由使用方控制；默认隐藏） ---- */
 [data-lv-ui] .lvx-popover{display:none;position:absolute;min-width:200px;padding:12px;border-radius:var(--lvx-r-lg);background:var(--lvx-surface);border:1px solid var(--lvx-border);box-shadow:var(--lvx-shadow-3, 0 12px 32px rgba(0,0,0,.12));z-index:20;}
 [data-lv-ui] .lvx-popover[data-open="true"]{display:block;}
 
-/* ---- Slider：range 表单皮肤（拇指 accent；轨道按 --lvx-slider-pct 自动填充） ---- */
 [data-lv-ui] .lvx-slider{
   -webkit-appearance:none;appearance:none;width:100%;height:7px;border-radius:var(--lvx-r-pill);
   background:linear-gradient(90deg,var(--lvx-brand) 0%,var(--lvx-brand) var(--lvx-slider-pct, 50%),var(--lvx-surface-sunken) var(--lvx-slider-pct, 50%),var(--lvx-surface-sunken) 100%);
@@ -632,7 +583,6 @@ export const LV_UI_CSS = `
 [data-lv-ui] .lvx-slider:focus-visible{outline:none;box-shadow:var(--lvx-focus-ring);}
 [data-lv-ui] .lvx-slider:disabled{opacity:.5;cursor:not-allowed;}
 
-/* ---- Menu：下拉/上下文菜单容器（divider/label/danger 变体；显隐由使用方控制） ---- */
 [data-lv-ui] .lvx-menu{min-width:180px;padding:6px;border-radius:var(--lvx-r-lg);background:var(--lvx-surface);border:1px solid var(--lvx-border);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-3, 0 12px 32px rgba(0,0,0,.12));}
 [data-lv-ui] .lvx-menu__item{
   display:flex;align-items:center;gap:8px;width:100%;min-height:32px;padding:0 10px;
@@ -647,7 +597,6 @@ export const LV_UI_CSS = `
 [data-lv-ui] .lvx-menu__divider{height:1px;margin:6px 4px;background:var(--lvx-border);}
 [data-lv-ui] .lvx-menu__label{padding:4px 10px;font-size:11px;font-weight:600;color:var(--lvx-text-faint);}
 
-/* ---- Breadcrumb：面包屑（胶囊导航壳 + 彻底重置 button 灰底 + 尾项胶囊高亮） ---- */
 [data-lv-ui] .lvx-breadcrumb{
   display:inline-flex;align-items:center;flex-wrap:wrap;gap:2px;
   padding:4px 8px;border-radius:var(--lvx-r-pill);
@@ -675,7 +624,6 @@ export const LV_UI_CSS = `
   content:"/";margin-right:6px;margin-left:-2px;color:var(--lvx-text-faint);font-weight:400;
 }
 
-/* ---- Timeline：时间线（垂直轴线 + 节点 dot + 标题 + 内容；支持四 tone） ---- */
 [data-lv-ui] .lvx-timeline{
   display:flex;flex-direction:column;position:relative;
   padding:14px 16px 14px 32px;margin:0;
@@ -694,7 +642,6 @@ export const LV_UI_CSS = `
 [data-lv-ui] .lvx-timeline__time{font-size:11px;font-weight:500;font-family:var(--lvx-font-num);color:var(--lvx-text-muted);padding:1px 8px;border-radius:var(--lvx-r-pill);background:var(--lvx-surface-sunken);border:1px solid var(--lvx-border);}
 [data-lv-ui] .lvx-timeline__content{font-size:12px;color:var(--lvx-text-muted);line-height:1.45;}
 
-/* ---- List / ListItem：通用列表容器与项（独立浮起卡片行 + 彻底重置 button 灰底） ---- */
 [data-lv-ui] .lvx-list{display:flex;flex-direction:column;gap:8px;width:100%;padding:0;margin:0;list-style:none;}
 [data-lv-ui] .lvx-list-item{
   display:flex;align-items:center;gap:12px;width:100%;text-align:left;
@@ -719,7 +666,6 @@ export const LV_UI_CSS = `
 [data-lv-ui] .lvx-list-item__desc{font-size:12px;color:var(--lvx-text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 [data-lv-ui] .lvx-list-item__suffix{display:inline-flex;align-items:center;gap:6px;flex-shrink:0;color:var(--lvx-text-muted);}
 
-/* ---- Table：数据表格（响应式包裹 + 双主题交替/悬浮行） ---- */
 [data-lv-ui] .lvx-table-wrap{width:100%;overflow-x:auto;border-radius:var(--lvx-r-lg);border:1px solid var(--lvx-border);background:var(--lvx-surface);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-1);}
 [data-lv-ui] .lvx-table{width:100%;border-collapse:collapse;font-size:13px;text-align:left;color:var(--lvx-text);}
 [data-lv-ui] .lvx-table th{
@@ -736,7 +682,6 @@ export const LV_UI_CSS = `
 [data-lv-ui] .lvx-table--compact th,
 [data-lv-ui] .lvx-table--compact td{padding:6px 10px;font-size:12px;}
 
-/* ---- Combobox：组合下拉选择框（输入搜索 + 快捷选择） ---- */
 [data-lv-ui] .lvx-combobox{position:relative;display:inline-flex;align-items:center;width:100%;}
 [data-lv-ui] .lvx-combobox__input{
   width:100%;min-height:36px;padding:0 32px 0 14px;
@@ -774,7 +719,6 @@ export const LV_UI_CSS = `
 [data-lv-ui] .lvx-combobox__clear:hover{background:var(--lvx-neutral-bg-strong);color:var(--lvx-text);}
 [data-lv-ui] .lvx-combobox__empty{padding:12px;text-align:center;font-size:12px;color:var(--lvx-text-faint);}
 
-/* ---- Tree：树形层级（缩进 + 展开箭头 + 选中高亮；role=tree） ---- */
 [data-lv-ui] .lvx-tree{display:flex;flex-direction:column;gap:2px;width:100%;padding:0;margin:0;list-style:none;}
 [data-lv-ui] .lvx-tree__node{
   display:flex;align-items:center;gap:6px;width:100%;
@@ -799,7 +743,6 @@ export const LV_UI_CSS = `
   padding:1px 6px;border-radius:var(--lvx-r-pill);background:var(--lvx-neutral-bg);margin-left:auto;
 }
 
-/* ---- Calendar / DatePicker：日历网格与日期选择（支持 sm/md/lg 多尺寸） ---- */
 [data-lv-ui] .lvx-calendar{
   display:inline-flex;flex-direction:column;gap:8px;
   padding:14px;border-radius:var(--lvx-r-lg);background:var(--lvx-surface);
@@ -849,7 +792,6 @@ export const LV_UI_CSS = `
 [data-lv-ui] .lvx-calendar__dot--success{background:var(--lvx-success);}
 [data-lv-ui] .lvx-calendar__day--selected .lvx-calendar__dot{background:#FFFFFF;box-shadow:0 0 0 1px rgba(0,0,0,.15);}
 
-/* ---- TimePicker：时间选择器（时:分 快捷下拉） ---- */
 [data-lv-ui] .lvx-timepicker{display:inline-flex;align-items:center;gap:6px;position:relative;}
 [data-lv-ui] .lvx-timepicker__input{
   width:108px;min-height:36px;padding:0 12px;text-align:center;
@@ -879,12 +821,7 @@ export const LV_UI_CSS = `
 [data-lv-ui] .lvx-timepicker__cell[aria-selected="true"]{background:var(--lvx-brand);color:var(--lvx-on-brand);font-weight:600;}
 [data-lv-ui] .lvx-timepicker__foot{display:flex;justify-content:space-between;gap:4px;padding-top:4px;border-top:1px solid var(--lvx-border);}
 
-/* ========================================================================= */
-/* 8·九、v3 生态专项：Kbd / Rate / Stepper / Sparkline / CommandPalette /     */
-/*       Tour / VirtualList / DragSort / Image / Confetti / SwipeAction      */
-/* ========================================================================= */
 
-/* ---- Kbd：机械立体感按键标签 ---- */
 [data-lv-ui] .lvx-kbd-group{display:inline-flex;align-items:center;gap:4px;}
 [data-lv-ui] .lvx-kbd-plus{font-size:11px;color:var(--lvx-text-faint);}
 [data-lv-ui] .lvx-kbd{
@@ -896,7 +833,6 @@ export const LV_UI_CSS = `
   box-shadow:var(--lvx-inner-sheen),0 1px 2px rgba(28,27,38,.06);user-select:none;
 }
 
-/* ---- Rate：暖橘能量星级评分 ---- */
 [data-lv-ui] .lvx-rate{display:inline-flex;align-items:center;gap:4px;}
 [data-lv-ui] .lvx-rate__star{
   display:inline-flex;align-items:center;justify-content:center;
@@ -910,7 +846,6 @@ export const LV_UI_CSS = `
 [data-lv-ui] .lvx-rate__star:focus-visible{outline:none;box-shadow:var(--lvx-focus-ring);}
 [data-lv-ui] .lvx-rate__score{font-family:var(--lvx-font-num);font-size:13px;font-weight:700;color:var(--lvx-energy-strong);margin-left:6px;}
 
-/* ---- Stepper & Steps：数值步进器 + 流程步骤条 ---- */
 [data-lv-ui] .lvx-stepper{
   display:inline-flex;align-items:center;gap:2px;padding:3px;
   border-radius:var(--lvx-r-pill);border:1px solid var(--lvx-border);background:var(--lvx-surface);
@@ -948,7 +883,6 @@ export const LV_UI_CSS = `
 [data-lv-ui] .lvx-steps__item[data-state="active"] .lvx-steps__idx{background:var(--lvx-brand);color:var(--lvx-on-brand);}
 [data-lv-ui] .lvx-steps__line{flex:1;min-width:14px;height:1.5px;background:var(--lvx-border);}
 
-/* ---- Sparkline/Chart：虚线网格 + 柔和曲线 + 圆点节点 + 虚线当前时刻竖线（DL2 §2 第五维度） ---- */
 [data-lv-ui] .lvx-sparkline{
   display:flex;flex-direction:column;gap:6px;width:100%;
   padding:12px 14px;border-radius:var(--lvx-r-lg);
@@ -967,7 +901,6 @@ export const LV_UI_CSS = `
 [data-lv-ui] .lvx-sparkline__labels{display:flex;justify-content:space-between;font-size:11px;color:var(--lvx-text-faint);font-family:var(--lvx-font-num);}
 [data-lv-ui] .lvx-sparkline__summary{display:flex;justify-content:space-between;gap:8px;padding-top:6px;border-top:1px dashed var(--lvx-border);font-size:11px;color:var(--lvx-text-muted);font-family:var(--lvx-font-num);}
 
-/* ---- CommandPalette：命令面板（快捷搜索 + 分组列表 + 键盘导航） ---- */
 [data-lv-ui] .lvx-cmdp{
   display:flex;flex-direction:column;width:100%;max-width:480px;
   border-radius:var(--lvx-r-lg);background:var(--lvx-surface);
@@ -992,7 +925,6 @@ export const LV_UI_CSS = `
 }
 [data-lv-ui] .lvx-cmdp__item:hover,[data-lv-ui] .lvx-cmdp__item[aria-selected="true"]{background:var(--lvx-brand-tint);color:var(--lvx-brand);font-weight:500;}
 
-/* ---- Tour：新手引导聚光灯卡（步骤胶囊点 + 吉祥物插槽 + 上下步切换） ---- */
 [data-lv-ui] .lvx-tour{
   display:flex;flex-direction:column;gap:10px;padding:18px 20px;
   border-radius:var(--lvx-r-hero);background:var(--lvx-surface);
@@ -1006,7 +938,6 @@ export const LV_UI_CSS = `
 [data-lv-ui] .lvx-tour__dot{width:7px;height:7px;border-radius:var(--lvx-r-pill);background:var(--lvx-border-strong);transition:width var(--lvx-dur-1) var(--lvx-ease),background var(--lvx-dur-1) var(--lvx-ease);}
 [data-lv-ui] .lvx-tour__dot[aria-current="step"]{width:20px;background:var(--lvx-brand);}
 
-/* ---- VirtualList：高性能虚拟滚动容器 ---- */
 [data-lv-ui] .lvx-vlist{
   position:relative;overflow-y:auto;width:100%;
   border-radius:var(--lvx-r-lg);border:1px solid var(--lvx-border);background:var(--lvx-surface);
@@ -1021,7 +952,6 @@ export const LV_UI_CSS = `
 }
 [data-lv-ui] .lvx-vlist__row:hover{background:var(--lvx-brand-tint);}
 
-/* ---- DragSort：拖拽重排列表（手柄 + 键盘上下移） ---- */
 [data-lv-ui] .lvx-dragsort{display:flex;flex-direction:column;gap:8px;width:100%;}
 [data-lv-ui] .lvx-dragsort__item{
   display:flex;align-items:center;gap:10px;padding:10px 12px;
@@ -1036,7 +966,6 @@ export const LV_UI_CSS = `
 [data-lv-ui] .lvx-dragsort__label{flex:1;min-width:0;font-weight:600;}
 [data-lv-ui] .lvx-dragsort__actions{display:inline-flex;gap:4px;}
 
-/* ---- Image：懒加载/骨架占位/放大预览卡片 ---- */
 [data-lv-ui] .lvx-image{
   position:relative;display:inline-flex;flex-direction:column;overflow:hidden;
   border-radius:var(--lvx-r-lg);border:1px solid var(--lvx-border);background:var(--lvx-surface);margin:0;
@@ -1045,7 +974,6 @@ export const LV_UI_CSS = `
 [data-lv-ui] .lvx-image[data-zoomed="true"] .lvx-image__img{transform:scale(1.08);cursor:zoom-out;}
 [data-lv-ui] .lvx-image__caption{padding:6px 12px;font-size:12px;color:var(--lvx-text-muted);background:var(--lvx-surface);border-top:1px solid var(--lvx-border);}
 
-/* ---- Confetti：庆祝纸屑动效件（严格挂 data-lv-celebration & data-lv-motion 门控） ---- */
 [data-lv-ui] .lvx-confetti{position:relative;display:inline-flex;align-items:center;justify-content:center;overflow:visible;}
 [data-lv-ui] .lvx-confetti__piece{
   position:absolute;width:7px;height:7px;border-radius:2px;pointer-events:none;
@@ -1062,7 +990,6 @@ export const LV_UI_CSS = `
   [data-lv-ui] .lvx-confetti__piece{display:none!important;animation:none!important;}
 }
 
-/* ---- SwipeAction (Touch/Gesture)：左滑露出胶囊操作 ---- */
 [data-lv-ui] .lvx-swipe{
   position:relative;overflow:hidden;border-radius:var(--lvx-r-md);
   border:1px solid var(--lvx-border);background:var(--lvx-surface-sunken);
@@ -1079,16 +1006,9 @@ export const LV_UI_CSS = `
 }
 [data-lv-ui] .lvx-swipe[data-revealed="true"] .lvx-swipe__front{transform:translateX(-148px);}
 
-/* ========================================================================= */
-/* 8·十、v3 全生态实战复合组件扩展（ProgressRing / Collapse / WeekStrip /     */
-/*       ActionBanner / ReminderStrip / FilterBar / BulkBar / HabitCard /    */
-/*       MoodPicker / SegmentedBar / StatGrid / Descriptions / CodeBlock）   */
-/* ========================================================================= */
 
-/* ---- 全局线性图标尺寸防撑爆护栏 ---- */
 [data-lv-ui] .lv-icon{display:inline-block;width:1em;height:1em;vertical-align:-.125em;flex-shrink:0;}
 
-/* ---- ProgressRing：环形进度仪表盘（sm/md/lg 三尺寸 + 四色阶） ---- */
 [data-lv-ui] .lvx-ring{position:relative;display:inline-flex;align-items:center;justify-content:center;width:72px;height:72px;flex-shrink:0;}
 [data-lv-ui] .lvx-ring--sm{width:48px;height:48px;}
 [data-lv-ui] .lvx-ring--lg{width:96px;height:96px;}
@@ -1104,7 +1024,6 @@ export const LV_UI_CSS = `
 [data-lv-ui] .lvx-ring--lg .lvx-ring__val{font-size:20px;}
 [data-lv-ui] .lvx-ring__sub{font-size:10px;color:var(--lvx-text-muted);margin-top:2px;}
 
-/* ---- Collapse / Accordion：折叠手风琴面板（原生 details/summary 无障碍） ---- */
 [data-lv-ui] .lvx-collapse{display:flex;flex-direction:column;gap:8px;width:100%;}
 [data-lv-ui] .lvx-collapse__item{border-radius:var(--lvx-r-md);border:1px solid var(--lvx-border);background:var(--lvx-surface);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-1);overflow:hidden;}
 [data-lv-ui] .lvx-collapse__head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;cursor:pointer;user-select:none;font-size:13px;font-weight:600;color:var(--lvx-text);list-style:none;transition:background var(--lvx-dur-1) var(--lvx-ease);}
@@ -1114,7 +1033,6 @@ export const LV_UI_CSS = `
 [data-lv-ui] .lvx-collapse__item[open] .lvx-collapse__arrow{transform:rotate(180deg);color:var(--lvx-brand);}
 [data-lv-ui] .lvx-collapse__body{padding:10px 14px 12px;border-top:1px solid var(--lvx-border);font-size:12.5px;color:var(--lvx-text-muted);background:var(--lvx-canvas);}
 
-/* ---- WeekStrip：七日打卡状态胶片条 ---- */
 [data-lv-ui] .lvx-weekstrip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;width:100%;}
 [data-lv-ui] .lvx-daychip{
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
@@ -1139,7 +1057,6 @@ export const LV_UI_CSS = `
 [data-lv-ui] .lvx-daychip--today .lvx-daychip__wk{color:rgba(255,255,255,.82);}
 [data-lv-ui] .lvx-daychip--today .lvx-daychip__dot{background:#FFFFFF;}
 
-/* ---- ActionBanner：下一步行动领航条 & 免死金牌救赎横幅（含 SVG 图标尺寸锁） ---- */
 [data-lv-ui] .lvx-actbanner{
   display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
   padding:14px 18px;border-radius:var(--lvx-r-lg);
@@ -1164,7 +1081,6 @@ export const LV_UI_CSS = `
 [data-lv-ui] .lvx-actbanner__actions{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;flex-shrink:0;}
 [data-lv-ui] .lvx-actbanner__actions svg{width:15px!important;height:15px!important;flex-shrink:0;}
 
-/* ---- ReminderStrip：日期提醒与可勾选待办速览横幅 ---- */
 [data-lv-ui] .lvx-remstrip{
   display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;
   padding:12px 16px;border-radius:var(--lvx-r-lg);
@@ -1185,7 +1101,6 @@ export const LV_UI_CSS = `
 [data-lv-ui] .lvx-remchip.is-done{opacity:.58;text-decoration:line-through;background:var(--lvx-neutral-bg);}
 [data-lv-ui] .lvx-remchip__meta{font-size:11px;color:var(--lvx-brand);font-weight:600;}
 
-/* ---- FilterBar & BulkBar：搜索筛选整理栏 + 批量多选浮动工具栏 ---- */
 [data-lv-ui] .lvx-filterbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%;}
 [data-lv-ui] .lvx-filterbar__search{
   display:flex;align-items:center;gap:8px;flex:1;min-width:180px;
@@ -1202,7 +1117,6 @@ export const LV_UI_CSS = `
 }
 [data-lv-ui] .lvx-bulkbar__actions{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;}
 
-/* ---- HabitCard：全功能习惯打卡业务卡片 ---- */
 [data-lv-ui] .lvx-habitcard{
   display:flex;flex-direction:column;gap:10px;padding:14px 16px;
   border-radius:var(--lvx-r-lg);background:var(--lvx-surface);
@@ -1221,7 +1135,6 @@ export const LV_UI_CSS = `
 [data-lv-ui] .lvx-habitcard__badges{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap;}
 [data-lv-ui] .lvx-habitcard__foot{display:flex;align-items:center;justify-content:space-between;gap:10px;}
 
-/* ---- MoodPicker：五级精力/心流情绪选择器 ---- */
 [data-lv-ui] .lvx-mood{
   display:inline-flex;align-items:center;gap:6px;padding:4px 8px;
   border-radius:var(--lvx-r-pill);background:var(--lvx-surface-sunken);
@@ -1239,7 +1152,6 @@ export const LV_UI_CSS = `
   border-color:var(--lvx-brand-soft);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-1);
 }
 
-/* ---- SegmentedBar：多色堆叠分段比例条 + 图例 ---- */
 [data-lv-ui] .lvx-segbar{display:flex;flex-direction:column;gap:8px;width:100%;}
 [data-lv-ui] .lvx-segbar__track{
   display:flex;width:100%;height:10px;border-radius:var(--lvx-r-pill);
@@ -1251,7 +1163,6 @@ export const LV_UI_CSS = `
 [data-lv-ui] .lvx-segbar__legitem{display:inline-flex;align-items:center;gap:5px;}
 [data-lv-ui] .lvx-segbar__dot{width:8px;height:8px;border-radius:50%;}
 
-/* ---- StatGrid：多维指标统计卡矩阵 ---- */
 [data-lv-ui] .lvx-statgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;width:100%;}
 [data-lv-ui] .lvx-statcard{
   display:flex;flex-direction:column;gap:4px;padding:12px 14px;
@@ -1262,7 +1173,6 @@ export const LV_UI_CSS = `
 [data-lv-ui] .lvx-statcard__row{display:flex;align-items:baseline;justify-content:space-between;gap:6px;}
 [data-lv-ui] .lvx-statcard__val{font-family:var(--lvx-font-num);font-size:22px;font-weight:750;color:var(--lvx-text);font-variant-numeric:tabular-nums;}
 
-/* ---- Descriptions：结构化键值属性描述表 ---- */
 [data-lv-ui] .lvx-desc{
   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
   border-radius:var(--lvx-r-md);border:1px solid var(--lvx-border);
@@ -1273,7 +1183,6 @@ export const LV_UI_CSS = `
 [data-lv-ui] .lvx-desc__label{color:var(--lvx-text-muted);font-weight:500;flex-shrink:0;}
 [data-lv-ui] .lvx-desc__val{color:var(--lvx-text);font-weight:600;text-align:right;min-width:0;overflow:hidden;text-overflow:ellipsis;}
 
-/* ---- CodeBlock：代码与常用短语片段预览卡 ---- */
 [data-lv-ui] .lvx-codeblock{
   display:flex;flex-direction:column;border-radius:var(--lvx-r-md);
   background:var(--lvx-ink);color:var(--lvx-ink-text);
@@ -1286,9 +1195,57 @@ export const LV_UI_CSS = `
 }
 [data-lv-ui] .lvx-codeblock__pre{margin:0;padding:12px 14px;font-family:"SF Mono",Consolas,monospace;font-size:12px;line-height:1.55;overflow-x:auto;white-space:pre;}
 
-/* ========================================================================= */
-/* 9. 装饰动效偏好门控（data-lv-motion / data-lv-glow 由 lv-ui-prefs 写入）    */
-/* ========================================================================= */
+[data-lv-ui] .lvx-heatmap{display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:var(--lvx-r-lg);background:var(--lvx-surface);border:1px solid var(--lvx-border);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-1);width:100%;}
+[data-lv-ui] .lvx-heatmap__grid{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:4px;}
+[data-lv-ui] .lvx-heatmap__col{display:grid;grid-template-rows:repeat(7,1fr);gap:4px;}
+[data-lv-ui] .lvx-heatmap__cell{aspect-ratio:1;min-height:11px;border-radius:3px;background:var(--lvx-surface-sunken);border:1px solid var(--lvx-border);cursor:pointer;transition:transform var(--lvx-dur-1) var(--lvx-ease);}
+[data-lv-ui] .lvx-heatmap__cell:hover{transform:scale(1.22);border-color:var(--lvx-brand);}
+[data-lv-ui] .lvx-heatmap__cell[data-lv="1"]{background:rgba(106,110,224,.24);}
+[data-lv-ui] .lvx-heatmap__cell[data-lv="2"]{background:rgba(106,110,224,.48);}
+[data-lv-ui] .lvx-heatmap__cell[data-lv="3"]{background:rgba(106,110,224,.74);}
+[data-lv-ui] .lvx-heatmap__cell[data-lv="4"]{background:var(--lvx-brand);}
+[data-lv-ui] .lvx-heatmap--energy .lvx-heatmap__cell[data-lv="1"]{background:rgba(245,158,11,.24);}
+[data-lv-ui] .lvx-heatmap--energy .lvx-heatmap__cell[data-lv="2"]{background:rgba(245,158,11,.48);}
+[data-lv-ui] .lvx-heatmap--energy .lvx-heatmap__cell[data-lv="3"]{background:rgba(245,158,11,.74);}
+[data-lv-ui] .lvx-heatmap--energy .lvx-heatmap__cell[data-lv="4"]{background:var(--lvx-energy);}
+
+[data-lv-ui] .lvx-flip{display:flex;flex-direction:column;gap:12px;padding:18px 20px;border-radius:var(--lvx-r-hero);background:var(--lvx-surface);border:1.5px solid var(--lvx-border);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-2);cursor:pointer;transition:border-color var(--lvx-dur-1) var(--lvx-ease),transform var(--lvx-dur-1) var(--lvx-ease);}
+[data-lv-ui] .lvx-flip:hover{border-color:var(--lvx-brand-soft);}
+[data-lv-ui] .lvx-flip[data-flipped="true"]{border-color:var(--lvx-brand);background:linear-gradient(180deg,var(--lvx-surface) 0%,var(--lvx-brand-tint) 100%);}
+[data-lv-ui] .lvx-cloze{display:inline-flex;align-items:center;padding:1px 8px;margin:0 2px;border-radius:6px;background:var(--lvx-brand-tint);border:1px dashed var(--lvx-brand);color:var(--lvx-brand);font-weight:700;}
+[data-lv-ui] .lvx-flip[data-flipped="true"] .lvx-cloze{background:var(--lvx-success-tint);border-style:solid;border-color:var(--lvx-success);color:var(--lvx-success);}
+
+[data-lv-ui] .lvx-qsheet{display:flex;flex-direction:column;gap:10px;padding:14px 16px;border-radius:var(--lvx-r-lg);background:var(--lvx-surface);border:1px solid var(--lvx-border);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-1);}
+[data-lv-ui] .lvx-qsheet__grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(32px,1fr));gap:6px;}
+[data-lv-ui] .lvx-qsheet__btn{height:32px;border-radius:var(--lvx-r-sm);border:1px solid var(--lvx-border);background:var(--lvx-surface-sunken);color:var(--lvx-text-muted);font-family:var(--lvx-font-num);font-size:12px;font-weight:600;cursor:pointer;transition:all var(--lvx-dur-1) var(--lvx-ease);}
+[data-lv-ui] .lvx-qsheet__btn[data-state="done"]{background:var(--lvx-success-tint);border-color:rgba(47,158,104,.28);color:var(--lvx-success);}
+[data-lv-ui] .lvx-qsheet__btn[data-state="flagged"]{background:var(--lvx-energy-tint);border-color:rgba(245,158,11,.32);color:var(--lvx-energy-strong);}
+[data-lv-ui] .lvx-qsheet__btn[data-state="current"]{background:var(--lvx-brand);border-color:var(--lvx-brand);color:var(--lvx-on-brand);box-shadow:0 2px 6px rgba(106,110,224,.32);}
+
+[data-lv-ui] .lvx-diff{display:flex;flex-direction:column;border-radius:var(--lvx-r-lg);border:1px solid var(--lvx-border);background:var(--lvx-surface);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-1);overflow:hidden;font-size:12px;}
+[data-lv-ui] .lvx-diff__head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 14px;background:var(--lvx-surface-sunken);border-bottom:1px solid var(--lvx-border);font-weight:600;}
+[data-lv-ui] .lvx-diff__line{display:flex;gap:10px;padding:4px 12px;font-family:"SF Mono",Consolas,monospace;border-bottom:1px solid var(--lvx-border);}
+[data-lv-ui] .lvx-diff__line--del{background:var(--lvx-danger-tint);color:var(--lvx-danger);}
+[data-lv-ui] .lvx-diff__line--add{background:var(--lvx-success-tint);color:var(--lvx-success);}
+
+[data-lv-ui] .lvx-hlcard{display:flex;flex-direction:column;gap:8px;padding:12px 14px 12px 16px;border-radius:var(--lvx-r-md);background:var(--lvx-surface);border:1px solid var(--lvx-border);border-left:4px solid var(--lvx-energy);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-1);}
+[data-lv-ui] .lvx-hlcard[data-color="purple"]{border-left-color:var(--lvx-brand);}
+[data-lv-ui] .lvx-hlcard[data-color="green"]{border-left-color:var(--lvx-success);}
+[data-lv-ui] .lvx-hlcard[data-color="red"]{border-left-color:var(--lvx-danger);}
+[data-lv-ui] .lvx-hlcard__swatches{display:inline-flex;gap:5px;}
+[data-lv-ui] .lvx-hlcard__dot{width:14px;height:14px;border-radius:50%;border:2px solid var(--lvx-surface);box-shadow:0 0 0 1px var(--lvx-border-strong);cursor:pointer;}
+
+[data-lv-ui] .lvx-alphabar{display:inline-flex;flex-wrap:wrap;gap:2px;padding:3px 6px;border-radius:var(--lvx-r-pill);background:var(--lvx-surface-sunken);border:1px solid var(--lvx-border);}
+[data-lv-ui] .lvx-alphabar__btn{min-width:22px;height:22px;padding:0 4px;border-radius:var(--lvx-r-pill);border:none;background:transparent;color:var(--lvx-text-muted);font-family:var(--lvx-font-num);font-size:11px;font-weight:600;cursor:pointer;}
+[data-lv-ui] .lvx-alphabar__btn[aria-pressed="true"]{background:var(--lvx-brand);color:var(--lvx-on-brand);}
+
+[data-lv-ui] .lvx-phrase{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:var(--lvx-r-md);background:var(--lvx-surface);border:1px solid var(--lvx-border);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-1);}
+[data-lv-ui] .lvx-tvar{display:inline-flex;padding:0 6px;margin:0 2px;border-radius:4px;background:var(--lvx-energy-tint);color:var(--lvx-energy-strong);font-family:"SF Mono",Consolas,monospace;font-size:11.5px;font-weight:600;}
+
+[data-lv-ui] .lvx-lpad{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;width:100%;}
+[data-lv-ui] .lvx-lpad__tile{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px;border-radius:var(--lvx-r-md);background:var(--lvx-surface);border:1px solid var(--lvx-border);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-1);cursor:pointer;text-align:center;transition:all var(--lvx-dur-1) var(--lvx-ease);}
+[data-lv-ui] .lvx-lpad__tile:hover{border-color:var(--lvx-brand);background:var(--lvx-brand-tint);transform:translateY(-1px);}
+
 
 [data-lv-glow="off"] [data-lv-ui] .lvx-btn--primary:active,[data-lv-glow="off"] [data-lv-ui] .lvx-btn:active{transform:none;}
 [data-lv-motion="minimal"] [data-lv-ui] .lvx-btn,[data-lv-motion="off"] [data-lv-ui] .lvx-btn,
@@ -1298,9 +1255,6 @@ export const LV_UI_CSS = `
   [data-lv-ui] .lvx-btn,[data-lv-ui] .lvx-switch__track,[data-lv-ui] .lvx-switch__knob{transition:none;}
 }
 
-/* ========================================================================= */
-/* 10. 移动端（390×844）适配                                                  */
-/* ========================================================================= */
 
 @media (pointer:coarse){
   [data-lv-ui] .lvx-btn{min-height:44px;}
@@ -1782,7 +1736,8 @@ export function lvxTabs(opts: { options: LvxTabOption[]; value?: string; ariaLab
         if (idx < 0 || idx >= buttons.length) return;
         activeIdx = idx;
         buttons.forEach((b, i) => b.setAttribute("aria-selected", i === idx ? "true" : "false"));
-        opts.onChange?.(opts.options[idx].id);
+        const targetOpt = opts.options[idx];
+        if (targetOpt) opts.onChange?.(targetOpt.id);
     };
 
     opts.options.forEach((opt, idx) => {
@@ -2612,18 +2567,19 @@ export function lvxSparkline(opts: {
     });
 
     // 构建平滑三次贝塞尔路径
-    let dPath = `M ${coords[0].x} ${coords[0].y}`;
+    const firstCoord = coords[0] || { x: padX, y: h / 2, v: 0 };
+    let dPath = `M ${firstCoord.x} ${firstCoord.y}`;
     for (let i = 0; i < coords.length - 1; i++) {
-        const p0 = coords[i];
-        const p1 = coords[i + 1];
+        const p0 = coords[i]!;
+        const p1 = coords[i + 1]!;
         const cx = Math.round(((p0.x + p1.x) / 2) * 10) / 10;
         dPath += ` C ${cx} ${p0.y}, ${cx} ${p1.y}, ${p1.x} ${p1.y}`;
     }
-    const last = coords[coords.length - 1];
-    const areaPath = `${dPath} L ${last.x} ${h - padY} L ${coords[0].x} ${h - padY} Z`;
+    const last = coords[coords.length - 1] || firstCoord;
+    const areaPath = `${dPath} L ${last.x} ${h - padY} L ${firstCoord.x} ${h - padY} Z`;
 
     const nowIdx = opts.currentIndex ?? coords.length - 1;
-    const nowPt = coords[Math.max(0, Math.min(coords.length - 1, nowIdx))];
+    const nowPt = coords[Math.max(0, Math.min(coords.length - 1, nowIdx))] || firstCoord;
     const strokeColor = opts.tone === "energy" ? "#F59E0B" : opts.tone === "success" ? "#2F9E68" : "#6A6EE0";
     const gradId = `lvx-spk-grad-${opts.tone || "brand"}`;
 
@@ -2795,7 +2751,7 @@ export function lvxTour(opts: {
     const nextBtn = lvxButton({ label: "下一步", variant: "primary", sm: true });
 
     const sync = () => {
-        const st = steps[cur];
+        const st = steps[cur] || { title: "", desc: "", badge: undefined };
         badgeEl.textContent = st.badge || `步骤 ${cur + 1} / ${steps.length}`;
         titleEl.textContent = st.title;
         descEl.textContent = st.desc;
@@ -2862,7 +2818,9 @@ export function lvxVirtualList<T>(opts: {
         const endIdx = Math.min(opts.items.length, startIdx + visibleCount);
         viewport.style.transform = `translateY(${startIdx * rowH}px)`;
         for (let i = startIdx; i < endIdx; i++) {
-            const content = opts.renderItem(opts.items[i], i);
+            const itm = opts.items[i];
+            if (itm === undefined) continue;
+            const content = opts.renderItem(itm, i);
             const row = lvxH("div", {
                 class: "lvx-vlist__row",
                 role: "listitem",
@@ -2894,7 +2852,9 @@ export function lvxDragSort(opts: {
 
     const moveItem = (from: number, to: number) => {
         if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length) return;
-        const [moved] = list.splice(from, 1);
+        const moved = list[from];
+        if (!moved) return;
+        list.splice(from, 1);
         list.splice(to, 0, moved);
         render();
         opts.onReorder?.(list.map(x => x.id));
@@ -3510,4 +3470,452 @@ export function lvxCodeBlock(opts: {
     const pre = lvxH("pre", { class: "lvx-codeblock__pre", text: opts.code });
     return lvxH("div", { class: "lvx-codeblock", role: "region", ariaLabel: opts.title || "代码片段" }, head, pre);
 }
+
+/* ========================================================================= */
+/* 14. 八大插件与基座专属核心组件工厂（63 ~ 72 · 达 72 组件满编）               */
+/* ========================================================================= */
+
+/** 63. 年度打卡/闪卡复习热力图网格 Heatmap（GitHub 风格 5 阶贡献格） */
+export function lvxHeatmap(opts: {
+    weeks?: number;
+    tone?: "brand" | "energy";
+    title?: string;
+    onSelectCell?: (weekIdx: number, dayIdx: number, level: number) => void;
+}): HTMLDivElement {
+    const weeks = opts.weeks ?? 16;
+    const toneCls = opts.tone === "energy" ? " lvx-heatmap--energy" : "";
+    const root = lvxH("div", { class: `lvx-heatmap${toneCls}`, role: "region", ariaLabel: opts.title || "年度热力图" });
+    if (opts.title) {
+        const head = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "12px", fontWeight: "600" } },
+            lvxH("span", { text: opts.title }),
+            lvxH("span", { style: { fontSize: "11px", color: "var(--lvx-text-muted)" }, text: "Less ▫ ▫ ▪ ◼ More" }),
+        );
+        root.appendChild(head);
+    }
+    const grid = lvxH("div", { class: "lvx-heatmap__grid" });
+    for (let w = 0; w < weeks; w++) {
+        const col = lvxH("div", { class: "lvx-heatmap__col" });
+        for (let d = 0; d < 7; d++) {
+            const lv = (w * 3 + d * 2 + (w > 10 ? 2 : 0)) % 5;
+            const cell = lvxH("span", {
+                class: "lvx-heatmap__cell",
+                "data-lv": String(lv),
+                title: `第 ${w + 1} 周 · 星期${["一", "二", "三", "四", "五", "六", "日"][d]} · 强度 Lv.${lv}`,
+                onclick: () => opts.onSelectCell?.(w, d, lv),
+            });
+            col.appendChild(cell);
+        }
+        grid.appendChild(col);
+    }
+    root.appendChild(grid);
+    return root;
+}
+
+/** 64. 闪卡正反双面翻转问答卡 FlipCard（含 Cloze 挖空遮罩揭示与 FSRS 参数） */
+export function lvxFlipCard(opts: {
+    deck: string;
+    question: string;
+    clozeWord: string;
+    answer: string;
+    fsrsMeta?: string;
+    flipped?: boolean;
+    onFlip?: (flipped: boolean) => void;
+}): HTMLDivElement {
+    let isFlipped = !!opts.flipped;
+    const card = lvxH("div", {
+        class: "lvx-flip",
+        "data-flipped": isFlipped ? "true" : "false",
+        role: "button",
+        tabIndex: 0,
+        ariaLabel: "点击翻转闪卡",
+    });
+    const render = () => {
+        card.innerHTML = "";
+        card.setAttribute("data-flipped", isFlipped ? "true" : "false");
+        const top = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" } },
+            lvxChip({ text: opts.deck, tone: "brand" }),
+            lvxTag({ text: isFlipped ? "背面 · 答案已揭示" : "正面 · 点击卡片翻面", tone: isFlipped ? "success" : "neutral" }),
+        );
+        const qBox = lvxH("div", { style: { fontSize: "14px", fontWeight: "650", lineHeight: "1.6" } },
+            document.createTextNode(opts.question + " "),
+            lvxH("span", { class: "lvx-cloze", text: isFlipped ? opts.clozeWord : "[ ... 挖空待回忆 ... ]" }),
+        );
+        card.appendChild(top);
+        card.appendChild(qBox);
+        if (isFlipped) {
+            card.appendChild(lvxDivider());
+            card.appendChild(lvxH("div", { style: { fontSize: "12.5px", color: "var(--lvx-text-muted)" }, text: opts.answer }));
+            if (opts.fsrsMeta) {
+                card.appendChild(lvxH("div", { style: { fontSize: "11px", color: "var(--lvx-brand)", fontFamily: "var(--lvx-font-num)", fontWeight: "600" }, text: opts.fsrsMeta }));
+            }
+        }
+    };
+    card.addEventListener("click", () => {
+        isFlipped = !isFlipped;
+        render();
+        opts.onFlip?.(isFlipped);
+    });
+    render();
+    return card;
+}
+
+/** 65. 考试题号答题卡矩阵 + 倒计时器 QuestionSheet */
+export function lvxQuestionSheet(opts: {
+    total: number;
+    current: number; // 1-based
+    doneList?: number[];
+    flaggedList?: number[];
+    timerText?: string;
+    onSelectQuestion?: (qNum: number) => void;
+}): HTMLDivElement {
+    let cur = opts.current;
+    const doneSet = new Set(opts.doneList || []);
+    const flagSet = new Set(opts.flaggedList || []);
+    const root = lvxH("div", { class: "lvx-qsheet", role: "region", ariaLabel: "答题卡矩阵" });
+    const head = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" } },
+        lvxH("strong", { style: { fontSize: "13px" }, text: `📋 答题卡矩阵 (${doneSet.size}/${opts.total} 已答)` }),
+        opts.timerText ? lvxChip({ text: `⏱ 剩余 ${opts.timerText}`, tone: "energy" }) : null,
+    );
+    const grid = lvxH("div", { class: "lvx-qsheet__grid" });
+    const btns: HTMLButtonElement[] = [];
+
+    const sync = () => {
+        btns.forEach((b, i) => {
+            const q = i + 1;
+            const st = q === cur ? "current" : flagSet.has(q) ? "flagged" : doneSet.has(q) ? "done" : "pending";
+            b.setAttribute("data-state", st);
+        });
+    };
+
+    for (let i = 1; i <= opts.total; i++) {
+        const btn = lvxH("button", {
+            type: "button",
+            class: "lvx-qsheet__btn",
+            text: flagSet.has(i) ? `${i}🚩` : String(i),
+            onclick: () => {
+                cur = i;
+                sync();
+                opts.onSelectQuestion?.(i);
+            },
+        });
+        btns.push(btn);
+        grid.appendChild(btn);
+    }
+    sync();
+    root.appendChild(head);
+    root.appendChild(grid);
+    return root;
+}
+
+/** 66. 管家重复文档 LCS Diff 对比器 DiffView */
+export function lvxDiffView(opts: {
+    leftTitle: string;
+    rightTitle: string;
+    similarity: string;
+    lines: Array<{ type: "same" | "del" | "add"; text: string }>;
+    onKeepLeft?: () => void;
+    onRecycleRight?: () => void;
+}): HTMLDivElement {
+    const root = lvxH("div", { class: "lvx-diff", role: "region", ariaLabel: "文档差异对比" });
+    const head = lvxH("div", { class: "lvx-diff__head" },
+        lvxH("span", { text: `${opts.leftTitle} ↔ ${opts.rightTitle}` }),
+        lvxChip({ text: `相似度 ${opts.similarity}`, tone: "warn" }),
+    );
+    root.appendChild(head);
+    for (const ln of opts.lines) {
+        const cls = ln.type === "del" ? " lvx-diff__line--del" : ln.type === "add" ? " lvx-diff__line--add" : "";
+        const prefix = ln.type === "del" ? "−" : ln.type === "add" ? "+" : " ";
+        root.appendChild(lvxH("div", { class: `lvx-diff__line${cls}` },
+            lvxH("span", { text: prefix, style: { fontWeight: "700", width: "12px" } }),
+            lvxH("span", { text: ln.text }),
+        ));
+    }
+    if (opts.onKeepLeft || opts.onRecycleRight) {
+        const foot = lvxH("div", { style: { display: "flex", justifyContent: "flex-end", gap: "8px", padding: "8px 12px", background: "var(--lvx-surface)" } },
+            opts.onKeepLeft ? lvxButton({ label: "保留主文档", sm: true, onClick: opts.onKeepLeft }) : null,
+            opts.onRecycleRight ? lvxButton({ label: "副本移入回收站", variant: "primary", sm: true, onClick: opts.onRecycleRight }) : null,
+        );
+        root.appendChild(foot);
+    }
+    return root;
+}
+
+/** 67. 拾遗五色高亮批注引文卡 HighlightCard */
+export function lvxHighlightCard(opts: {
+    quote: string;
+    note?: string;
+    source: string;
+    color?: "amber" | "purple" | "green" | "red";
+    onColorChange?: (color: string) => void;
+    onMakeCard?: () => void;
+}): HTMLDivElement {
+    let curColor = opts.color || "amber";
+    const card = lvxH("div", { class: "lvx-hlcard", "data-color": curColor });
+    const swatches = lvxH("div", { class: "lvx-hlcard__swatches" });
+    const colors: Array<{ id: "amber" | "purple" | "green" | "red"; hex: string }> = [
+        { id: "amber", hex: "#F59E0B" },
+        { id: "purple", hex: "#6A6EE0" },
+        { id: "green", hex: "#2F9E68" },
+        { id: "red", hex: "#E5484D" },
+    ];
+    for (const c of colors) {
+        swatches.appendChild(lvxH("button", {
+            type: "button",
+            class: "lvx-hlcard__dot",
+            style: { background: c.hex },
+            ariaLabel: `切换批注色 ${c.id}`,
+            onclick: () => {
+                curColor = c.id;
+                card.setAttribute("data-color", curColor);
+                opts.onColorChange?.(curColor);
+            },
+        }));
+    }
+    const top = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" } },
+        lvxH("span", { style: { fontSize: "11.5px", color: "var(--lvx-text-muted)", fontWeight: "600" }, text: `📑 ${opts.source}` }),
+        swatches,
+    );
+    const qEl = lvxH("div", { style: { fontSize: "13px", fontWeight: "600", lineHeight: "1.55" }, text: `“${opts.quote}”` });
+    card.appendChild(top);
+    card.appendChild(qEl);
+    if (opts.note) {
+        card.appendChild(lvxH("div", { style: { fontSize: "12px", color: "var(--lvx-text-muted)", background: "var(--lvx-surface-sunken)", padding: "6px 10px", borderRadius: "8px" }, text: `💭 批注：${opts.note}` }));
+    }
+    if (opts.onMakeCard) {
+        const foot = lvxH("div", { style: { display: "flex", justifyContent: "flex-end" } },
+            lvxButton({ label: "✨ 提炼为问答闪卡", sm: true, variant: "primary", onClick: opts.onMakeCard }),
+        );
+        card.appendChild(foot);
+    }
+    return card;
+}
+
+/** 68. 人脉 CRM 档案名片 + A-Z 索引条 ContactCard */
+export function lvxContactCard(opts: {
+    name: string;
+    role: string;
+    org: string;
+    tags: string[];
+    lastContactDays: number;
+    letters?: string[];
+    activeLetter?: string;
+    onSelectLetter?: (letter: string) => void;
+    onLogContact?: () => void;
+}): HTMLDivElement {
+    const wrap = lvxH("div", { style: { display: "flex", flexDirection: "column", gap: "10px", width: "100%" } });
+    if (opts.letters?.length) {
+        const bar = lvxH("div", { class: "lvx-alphabar", role: "group", ariaLabel: "拼音首字母索引" });
+        const btns: HTMLButtonElement[] = [];
+        for (const lt of opts.letters) {
+            const b = lvxH("button", {
+                type: "button",
+                class: "lvx-alphabar__btn",
+                text: lt,
+                "aria-pressed": lt === (opts.activeLetter || opts.letters[0]) ? "true" : "false",
+                onclick: () => {
+                    btns.forEach(x => x.setAttribute("aria-pressed", x === b ? "true" : "false"));
+                    opts.onSelectLetter?.(lt);
+                },
+            });
+            btns.push(b);
+            bar.appendChild(b);
+        }
+        wrap.appendChild(bar);
+    }
+    const tagRow = lvxH("div", { style: { display: "flex", gap: "6px", flexWrap: "wrap" } });
+    for (const t of opts.tags) tagRow.appendChild(lvxChip({ text: t, tone: "brand" }));
+    tagRow.appendChild(lvxTag({ text: `⏱ 距上次联络 ${opts.lastContactDays} 天`, tone: opts.lastContactDays > 14 ? "warn" : "success" }));
+
+    const card = lvxCard({
+        children: [
+            lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", flexWrap: "wrap" } },
+                lvxH("div", { style: { display: "flex", gap: "12px", alignItems: "center" } },
+                    lvxAvatar({ text: opts.name.slice(0, 1), size: "lg", tone: "energy", status: "online" }),
+                    lvxH("div", { style: { display: "flex", flexDirection: "column", gap: "2px" } },
+                        lvxH("strong", { style: { fontSize: "15px" }, text: `${opts.name} · ${opts.role}` }),
+                        lvxH("span", { style: { fontSize: "12px", color: "var(--lvx-text-muted)" }, text: opts.org }),
+                    ),
+                ),
+                opts.onLogContact ? lvxButton({ label: "+ 记录今日联络", variant: "primary", sm: true, onClick: opts.onLogContact }) : null,
+            ),
+            lvxH("div", { style: { marginTop: "10px" } }, tagRow),
+        ],
+    });
+    wrap.appendChild(card);
+    return wrap;
+}
+
+/** 69. 常用话术模板卡（自动高亮 {{动态变量}} 胶囊 + 一键上屏）PhraseCard */
+export function lvxPhraseCard(opts: {
+    title: string;
+    category: string;
+    template: string;
+    shortcut?: string;
+    onPaste?: (text: string) => void;
+}): HTMLDivElement {
+    const card = lvxH("div", { class: "lvx-phrase" });
+    const head = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" } },
+        lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "6px" } },
+            lvxChip({ text: opts.category, tone: "brand" }),
+            lvxH("strong", { style: { fontSize: "13px" }, text: opts.title }),
+        ),
+        lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "6px" } },
+            opts.shortcut ? lvxKbd(opts.shortcut.split("+")) : null,
+            lvxButton({ label: "⚡ 一键上屏", variant: "primary", sm: true, onClick: () => opts.onPaste?.(opts.template) }),
+        ),
+    );
+    const body = lvxH("div", { style: { fontSize: "12.5px", color: "var(--lvx-text-muted)", lineHeight: "1.6" } });
+    const parts = opts.template.split(/(\{\{[^}]+\}\})/g);
+    for (const p of parts) {
+        if (p.startsWith("{{") && p.endsWith("}}")) {
+            body.appendChild(lvxH("span", { class: "lvx-tvar", text: p }));
+        } else if (p) {
+            body.appendChild(document.createTextNode(p));
+        }
+    }
+    card.appendChild(head);
+    card.appendChild(body);
+    return card;
+}
+
+/** 70. 雷切 CSS/JS 片段实时调校沙盒 SnippetStudio */
+export function lvxSnippetStudio(opts: {
+    snippetName: string;
+    initialRadius?: number;
+    initialFontSize?: number;
+    onChange?: (radius: number, fontSize: number) => void;
+}): HTMLDivElement {
+    let rad = opts.initialRadius ?? 16;
+    let fz = opts.initialFontSize ?? 14;
+    const wrap = lvxH("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: "12px", width: "100%" } });
+
+    const previewBox = lvxH("div", {
+        style: {
+            padding: "16px",
+            borderRadius: `${rad}px`,
+            fontSize: `${fz}px`,
+            background: "var(--lvx-surface)",
+            border: "2px solid var(--lvx-brand)",
+            boxShadow: "var(--lvx-shadow-2)",
+            display: "flex",
+            flexDirection: "column",
+            justifyContent: "center",
+            gap: "6px",
+            transition: "border-radius .1s ease, font-size .1s ease",
+        },
+    });
+    const updatePreview = () => {
+        previewBox.style.borderRadius = `${rad}px`;
+        previewBox.style.fontSize = `${fz}px`;
+        previewBox.innerHTML = `<strong style="color:var(--lvx-brand)">⚡ 实时靶向元素预览区</strong><span style="color:var(--lvx-text-muted)">当前圆角: ${rad}px · 字号: ${fz}px</span>`;
+    };
+    updatePreview();
+
+    const ctrlCard = lvxCard({
+        children: [
+            lvxH("div", { style: { display: "flex", flexDirection: "column", gap: "10px" } },
+                lvxH("strong", { style: { fontSize: "13px" }, text: `🎛️ ${opts.snippetName}` }),
+                lvxH("div", { style: { fontSize: "12px", color: "var(--lvx-text-muted)" }, text: "拖动滑杆实时改变右侧预览沙盒：" }),
+                lvxSlider({
+                    value: rad,
+                    min: 0,
+                    max: 32,
+                    ariaLabel: "圆角半径",
+                    onInput: (v) => {
+                        rad = v;
+                        updatePreview();
+                        opts.onChange?.(rad, fz);
+                    },
+                }),
+                lvxSlider({
+                    value: fz,
+                    min: 12,
+                    max: 20,
+                    ariaLabel: "正文字号",
+                    onInput: (v) => {
+                        fz = v;
+                        updatePreview();
+                        opts.onChange?.(rad, fz);
+                    },
+                }),
+            ),
+        ],
+    });
+    wrap.appendChild(ctrlCard);
+    wrap.appendChild(previewBox);
+    return wrap;
+}
+
+/** 71. 全生态极速罗盘 8 插件矩阵 + 通知折叠抽屉 LaunchpadCard */
+export function lvxLaunchpadCard(opts: {
+    plugins: Array<{ id: string; name: string; icon: string; badge?: string }>;
+    onSelectPlugin?: (id: string) => void;
+    onJoinQq?: () => void;
+}): HTMLDivElement {
+    const wrap = lvxH("div", { style: { display: "flex", flexDirection: "column", gap: "10px", width: "100%" } });
+    const grid = lvxH("div", { class: "lvx-lpad" });
+    for (const p of opts.plugins) {
+        const tile = lvxH("button", {
+            type: "button",
+            class: "lvx-lpad__tile",
+            onclick: () => opts.onSelectPlugin?.(p.id),
+        },
+            lvxH("span", { style: { fontSize: "20px" }, text: p.icon }),
+            lvxH("strong", { style: { fontSize: "12px" }, text: p.name }),
+            p.badge ? lvxTag({ text: p.badge, tone: "brand" }) : null,
+        );
+        grid.appendChild(tile);
+    }
+    const foot = lvxH("div", {
+        style: {
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            padding: "8px 12px",
+            borderRadius: "12px",
+            background: "var(--lvx-surface-sunken)",
+            border: "1px solid var(--lvx-border)",
+            fontSize: "12px",
+        },
+    },
+        lvxH("span", { text: "💬 小驴插件官方交流 QQ 群：871707735" }),
+        lvxButton({ label: "一键复制群号", sm: true, variant: "primary", onClick: opts.onJoinQq }),
+    );
+    wrap.appendChild(grid);
+    wrap.appendChild(foot);
+    return wrap;
+}
+
+/** 72. LvAiRouter 五级瀑布流通道状态 + 流式思考微光卡 AiThinkingCard */
+export function lvxAiThinkingCard(opts: {
+    activeTier: string;
+    thinkingText: string;
+    tiers?: Array<{ name: string; status: "ok" | "standby" | "fallback"; latency?: string }>;
+}): HTMLDivElement {
+    const wrap = lvxH("div", { style: { display: "flex", flexDirection: "column", gap: "10px", width: "100%" } });
+    const thinkCard = lvxCard({
+        children: [
+            lvxH("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px" } },
+                lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "8px" } },
+                    lvxH("span", { class: "lvx-btn__spinner", style: { color: "var(--lvx-brand)" } }),
+                    lvxH("strong", { style: { fontSize: "13px" }, text: opts.thinkingText }),
+                ),
+                lvxChip({ text: opts.activeTier, tone: "brand" }),
+            ),
+        ],
+    });
+    wrap.appendChild(thinkCard);
+    if (opts.tiers?.length) {
+        const row = lvxH("div", { style: { display: "flex", gap: "6px", flexWrap: "wrap" } });
+        for (const t of opts.tiers) {
+            row.appendChild(lvxChip({
+                text: `${t.name}${t.latency ? ` (${t.latency})` : ""}`,
+                tone: t.status === "ok" ? "success" : t.status === "standby" ? "brand" : "energy",
+            }));
+        }
+        wrap.appendChild(row);
+    }
+    return wrap;
+}
+
 

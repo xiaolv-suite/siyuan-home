@@ -65,6 +65,8 @@ export const DEFAULT_LV_UI_PREFS: LvUiPrefs = {
     glowEffects: true,
 };
 
+let inMemoryPrefsCache: LvUiPrefs | null = null;
+
 function getSafeStorage(): any {
     try {
         if (typeof window !== "undefined" && window.localStorage) return window.localStorage;
@@ -96,18 +98,21 @@ export function loadLvUiPrefs(): LvUiPrefs {
         if (storage) {
             const raw = storage.getItem(LV_UI_PREFS_STORAGE_KEY);
             if (raw) {
-                return normalizeLvUiPrefs(JSON.parse(raw));
+                const parsed = normalizeLvUiPrefs(JSON.parse(raw));
+                inMemoryPrefsCache = parsed;
+                return parsed;
             }
         }
     } catch {
         // ignore
     }
-    return { ...DEFAULT_LV_UI_PREFS };
+    return inMemoryPrefsCache ? { ...inMemoryPrefsCache } : { ...DEFAULT_LV_UI_PREFS };
 }
 
 /** 保存全生态统一外观偏好到 localStorage，并向当前窗口广播变更事件 */
 export function saveLvUiPrefs(prefs: LvUiPrefs): void {
     const normalized = normalizeLvUiPrefs(prefs);
+    inMemoryPrefsCache = normalized;
     try {
         const storage = getSafeStorage();
         if (storage) {
@@ -306,14 +311,14 @@ export interface LvUiPrefsSectionOptions {
 const LV_UI_PREFS_STYLE_ID = "lv-uipref-styles";
 
 const LV_UI_PREFS_CSS = `
-.lv-uipref{font-size:13px;line-height:1.5;color:inherit;max-width:560px}
+.lv-uipref{font-size:13px;line-height:1.5;color:inherit;max-width:560px;width:100%;box-sizing:border-box}
 .lv-uipref__title{font-size:14px;font-weight:600;margin:0 0 4px;display:flex;align-items:center;gap:6px}
-.lv-uipref__hint{font-size:12px;opacity:.64;margin:0 0 10px}
-.lv-uipref__card{border:1px solid var(--lvx-border,rgba(52,55,86,.13));border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:12px;background:var(--lvx-surface,color-mix(in srgb,currentColor 4%,transparent));box-shadow:var(--lvx-inner-sheen,inset 0 1px 0 rgba(255,255,255,.65)),var(--lvx-shadow-1,0 1px 3px rgba(28,27,38,.06))}
-.lv-uipref__row{display:flex;align-items:center;gap:10px;min-height:32px}
-.lv-uipref__row-label{flex:1;font-weight:500}
-.lv-uipref__row-sub{font-size:11px;opacity:.62;display:block;font-weight:400}
-.lv-uipref__seg{display:inline-flex;background:var(--lvx-surface-sunken,color-mix(in srgb,currentColor 8%,transparent));border:1px solid var(--lvx-border,rgba(52,55,86,.13));box-shadow:var(--lvx-inner-recess,inset 0 1px 2px rgba(28,27,38,.08));border-radius:999px;padding:3px;gap:3px}
+.lv-uipref__hint{font-size:12px;opacity:.64;margin:0 0 10px;line-height:1.5}
+.lv-uipref__card{border:1px solid var(--lvx-border,rgba(52,55,86,.13));border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:12px;background:var(--lvx-surface,color-mix(in srgb,currentColor 4%,transparent));box-shadow:var(--lvx-inner-sheen,inset 0 1px 0 rgba(255,255,255,.65)),var(--lvx-shadow-1,0 1px 3px rgba(28,27,38,.06));box-sizing:border-box;width:100%}
+.lv-uipref__row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px;min-height:36px}
+.lv-uipref__row-label{flex:1 1 140px;min-width:0;font-weight:500}
+.lv-uipref__row-sub{font-size:11px;opacity:.62;display:block;font-weight:400;margin-top:2px}
+.lv-uipref__seg{display:inline-flex;flex-shrink:0;background:var(--lvx-surface-sunken,color-mix(in srgb,currentColor 8%,transparent));border:1px solid var(--lvx-border,rgba(52,55,86,.13));box-shadow:var(--lvx-inner-recess,inset 0 1px 2px rgba(28,27,38,.08));border-radius:999px;padding:3px;gap:3px;max-width:100%}
 .lv-uipref__seg-btn{border:none;background:transparent;color:inherit;font:inherit;font-size:12px;font-weight:500;padding:4px 14px;border-radius:999px;cursor:pointer;transition:background .15s ease,color .15s ease,box-shadow .15s ease}
 .lv-uipref__seg-btn:hover:not([aria-pressed="true"]){background:var(--lvx-neutral-bg,rgba(52,55,86,.08))}
 .lv-uipref__seg-btn[aria-pressed="true"]{background:linear-gradient(180deg,#787CEB 0%,var(--lvx-brand,#6A6EE0) 100%);color:#fff;font-weight:600;box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 2px 6px rgba(106,110,224,.30)}
@@ -444,15 +449,35 @@ export function createLvUiPrefsSection(options: LvUiPrefsSectionOptions = {}): H
         seg.appendChild(btn);
         segButtons.push({ btn, level });
     }
+    seg.addEventListener("keydown", (e: KeyboardEvent) => {
+        const curIdx = segButtons.findIndex(b => b.btn.getAttribute("aria-pressed") === "true");
+        if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+            e.preventDefault();
+            const nextIdx = (curIdx + 1) % segButtons.length;
+            const next = segButtons[nextIdx];
+            if (next) {
+                saveLvUiPrefs({ ...loadLvUiPrefs(), effectLevel: next.level });
+                next.btn.focus();
+            }
+        } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+            e.preventDefault();
+            const prevIdx = (curIdx - 1 + segButtons.length) % segButtons.length;
+            const prev = segButtons[prevIdx];
+            if (prev) {
+                saveLvUiPrefs({ ...loadLvUiPrefs(), effectLevel: prev.level });
+                prev.btn.focus();
+            }
+        }
+    });
     segRow.appendChild(segLabel);
     segRow.appendChild(seg);
     card.appendChild(segRow);
 
     // 三个细分开关
     const defaultSwitchTexts = {
-        celebration: { text: "庆祝效果", sub: "纸屑、庆祝卡、满分撒花" },
-        mascot: { text: "吉祥物「小驴」", sub: "关闭时回退中性线性图标" },
-        glowEffects: { text: "装饰光效", sub: "扫光、脉冲、辉光、微光" },
+        celebration: { text: "庆祝效果", sub: "纸屑、成就卡、满分撒花特效" },
+        mascot: { text: "吉祥物「小驴」", sub: "开启低调微形态陪伴，关闭回退中性图标" },
+        glowEffects: { text: "装饰光效", sub: "平缓呼吸追光、极光微波与按键流光" },
     } as const;
     const rows = (["celebration", "mascot", "glowEffects"] as const).map(key => ({
         key,

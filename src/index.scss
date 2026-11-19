@@ -1969,3 +1969,54 @@ body.theme--dark :is(.b3-dialog:has([id^="lv-"]):not(.lv-dialog):not(.lv-dialog 
         display: none !important;
     }
 }
+
+
+/* ============================================================
+   DL2 深度现代视觉注入引擎 (XiaoLv Design Language 2.0 Injected Layer)
+   ============================================================ */
+@import "./libs/ui/lv-ui.css";
+
+// 1. 模态弹窗与大视窗毛玻璃质感
+.b3-dialog__container:has(.lv-home),
+.b3-dialog__container:has([data-lv-ui]),
+.lv-modal[role="dialog"] {
+  border-radius: var(--lvx-r-xl, 16px) !important;
+  border: 1px solid var(--lvx-border, rgba(52, 55, 86, 0.12)) !important;
+  box-shadow: 0 16px 48px -8px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
+  backdrop-filter: blur(28px) saturate(190%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(190%) !important;
+  overflow: hidden !important;
+}
+
+// 2. 管家便当卡与资产卡片现代圆角矩形 (Squircle Bento Cards)
+.lv-home .lv-card,
+.lv-home .lv-bento-tile,
+.lv-home .lv-member-card,
+.lv-home .lv-ledger-table-wrap {
+  border-radius: 14px !important;
+  border: 1px solid var(--lvx-border, rgba(52, 55, 86, 0.1)) !important;
+  box-shadow: var(--lvx-shadow-1, 0 1px 3px rgba(0,0,0,0.06)), var(--lvx-inner-sheen) !important;
+  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.18s cubic-bezier(0.16, 1, 0.3, 1) !important;
+
+  &:hover {
+    transform: translateY(-2px) !important;
+    box-shadow: var(--lvx-shadow-2, 0 6px 16px rgba(0,0,0,0.08)), var(--lvx-inner-sheen) !important;
+  }
+}
+
+// 3. 现代化药丸按钮 (Pill Action Buttons)
+.lv-home .b3-button--text,
+.lv-home .lv-btn--primary {
+  border-radius: 9999px !important;
+  font-weight: 600 !important;
+  background: linear-gradient(180deg, #6366f1 0%, #4f46e5 100%) !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 6px rgba(79, 70, 229, 0.3) !important;
+  transition: all 0.16s cubic-bezier(0.16, 1, 0.3, 1) !important;
+
+  &:hover {
+    filter: brightness(1.08) !important;
+    box-shadow: 0 4px 12px rgba(79, 70, 229, 0.4) !important;
+    transform: translateY(-1px) !important;
+  }
+}

@@ -849,39 +849,297 @@ function lvxH<K extends keyof HTMLElementTagNameMap>(
  * 为任意挂载了 data-lv-ui 的容器无感重定向 8 仓旧主色与背景变量，
  * 使旧页面即使未改动任何业务代码，只要挂上罩子即可一键继承 DL2 的品牌色调。
  */
-export function applyLegacyTokenBridge(el: HTMLElement): void {
+export function ensureLegacyTokenBridgeStyle(): void {
+    try {
+        if (typeof document === "undefined" || !document.head) return;
+        const BRIDGE_ID = "lvx-legacy-token-bridge";
+        if (document.getElementById(BRIDGE_ID)) return;
+        const style = document.createElement("style");
+        style.id = BRIDGE_ID;
+        style.textContent = `
+/* DL2 全生态高质感视觉升级引擎 (DL2 Modern Visual Engine) */
+[data-lv-ui], [data-lv-ui] * {
+    /* 1. 小驴打卡真实变量重定向 */
+    --lc-checkin-accent: var(--lvx-brand) !important;
+    --lc-checkin-accent-strong: var(--lvx-brand-deep, #4338ca) !important;
+    --lc-checkin-accent-soft: var(--lvx-brand-tint) !important;
+    --lc-checkin-accent-text: var(--lvx-on-brand, #ffffff) !important;
+    --lc-checkin-surface: var(--lvx-surface) !important;
+    --lc-checkin-canvas: var(--lvx-canvas) !important;
+    --lc-checkin-card-bg: var(--lvx-surface) !important;
+    --lc-checkin-border: var(--lvx-border) !important;
+    --lc-checkin-border-strong: var(--lvx-border-strong) !important;
+    --lc-checkin-text: var(--lvx-text) !important;
+    --lc-checkin-muted: var(--lvx-text-muted) !important;
+    --lc-checkin-muted-surface: var(--lvx-surface-sunken) !important;
+
+    /* 2. 小驴常用真实变量重定向 */
+    --xlc-accent: var(--lvx-brand) !important;
+    --xlc-brand: var(--lvx-brand) !important;
+    --xlc-surface: var(--lvx-surface) !important;
+    --xlc-canvas: var(--lvx-canvas) !important;
+    --xlc-soft: var(--lvx-surface-sunken) !important;
+    --xlc-raised: var(--lvx-surface-elevated) !important;
+    --xlc-ink: var(--lvx-text) !important;
+    --xlc-muted: var(--lvx-text-muted) !important;
+    --xlc-line: var(--lvx-border) !important;
+    --xlc-line-strong: var(--lvx-border-strong) !important;
+
+    /* 3. 小驴管家真实变量重定向 */
+    --lv-accent: var(--lvx-brand) !important;
+    --lv-surface: var(--lvx-surface) !important;
+    --lv-surface-2: var(--lvx-surface-elevated) !important;
+    --lv-line: var(--lvx-border) !important;
+    --lv-line-strong: var(--lvx-border-strong) !important;
+    --lv-tx: var(--lvx-text) !important;
+    --lv-tx-2: var(--lvx-text-muted) !important;
+    --lv-tx-3: var(--lvx-text-dim) !important;
+    --lv-accent-soft: var(--lvx-brand-tint) !important;
+    --home-primary: var(--lvx-brand) !important;
+    --home-bg: var(--lvx-canvas) !important;
+    --home-card-bg: var(--lvx-surface) !important;
+
+    /* 4. 小驴雷切真实变量重定向 */
+    --sw-color-accent: var(--lvx-brand) !important;
+    --sw-platform-accent: var(--lvx-brand) !important;
+    --sw-color-surface: var(--lvx-surface) !important;
+    --sw-card-float-bg: var(--lvx-surface-elevated) !important;
+    --sw-color-line: var(--lvx-border) !important;
+    --sw-color-line-soft: var(--lvx-border-subtle) !important;
+    --sw-color-bg: var(--lvx-canvas) !important;
+
+    /* 5. 小驴人脉真实变量重定向 */
+    --lvct-accent: var(--lvx-brand) !important;
+    --lvct-bg-surface: var(--lvx-surface) !important;
+    --lvct-border-subtle: var(--lvx-border) !important;
+    --lvct-text-1: var(--lvx-text) !important;
+    --lvct-text-2: var(--lvx-text-muted) !important;
+    --lvct-text-3: var(--lvx-text-dim) !important;
+
+    /* 6. 小驴拾遗真实变量重定向 */
+    --glean-color-action: var(--lvx-brand) !important;
+    --glean-card-surface: var(--lvx-surface) !important;
+    --glean-inset-surface: var(--lvx-surface-sunken) !important;
+    --glean-border-soft: var(--lvx-border) !important;
+    --glean-border: var(--lvx-border) !important;
+    --glean-ink-1: var(--lvx-text) !important;
+    --glean-ink-2: var(--lvx-text-muted) !important;
+
+    /* 7. 小驴闪卡与考试真实变量重定向 */
+    --lv-color-brand: var(--lvx-brand) !important;
+    --lv-color-surface: var(--lvx-surface) !important;
+    --lv-border: var(--lvx-border) !important;
+    --lv-color-text: var(--lvx-text) !important;
+    --lv-color-text-muted: var(--lvx-text-muted) !important;
+    --card-surface: var(--lvx-surface) !important;
+    --exam-primary: var(--lvx-brand) !important;
+    --exam-surface: var(--lvx-surface) !important;
+
+    /* 8. 全家桶罗盘与通知 */
+    --lv-lp-accent: var(--lvx-brand) !important;
+    --lv-lp-border: var(--lvx-border) !important;
+    --lv-lp-card-bg: var(--lvx-surface) !important;
+}
+
+/* DL2 现代毛玻璃弹窗容器 (Modern Frosted Glass Dialogs) */
+[data-lv-ui] .b3-dialog__container,
+[data-lv-ui].b3-dialog__container,
+.b3-dialog__container[data-lv-ui] {
+    border-radius: var(--lvx-r-xl, 16px) !important;
+    border: 1px solid var(--lvx-border) !important;
+    box-shadow: var(--lvx-shadow-3), var(--lvx-inner-sheen) !important;
+    backdrop-filter: blur(24px) saturate(180%) !important;
+    -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
+    overflow: hidden !important;
+}
+
+/* DL2 高质感药丸主按钮 (Modern Pill Buttons) */
+[data-lv-ui] .b3-button--text,
+[data-lv-ui] .xlc-btn--primary,
+[data-lv-ui] .sw__btn--primary,
+[data-lv-ui] .lc-checkin__btn--primary {
+    border-radius: var(--lvx-r-pill, 9999px) !important;
+    font-weight: 600 !important;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--lvx-brand) 88%, #fff 12%) 0%, var(--lvx-brand) 100%) !important;
+    color: var(--lvx-on-brand, #ffffff) !important;
+    border: 1px solid color-mix(in srgb, var(--lvx-brand) 60%, transparent) !important;
+    box-shadow: 0 1px 3px color-mix(in srgb, var(--lvx-brand) 28%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.28) !important;
+    transition: all 0.16s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+[data-lv-ui] .b3-button--text:hover,
+[data-lv-ui] .xlc-btn--primary:hover,
+[data-lv-ui] .sw__btn--primary:hover,
+[data-lv-ui] .lc-checkin__btn--primary:hover {
+    filter: brightness(1.06) !important;
+    box-shadow: 0 3px 8px color-mix(in srgb, var(--lvx-brand) 38%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
+    transform: translateY(-1px) !important;
+}
+
+/* DL2 次级与轮廓按钮 */
+[data-lv-ui] .b3-button--cancel,
+[data-lv-ui] .b3-button--outline {
+    border-radius: var(--lvx-r-pill, 9999px) !important;
+    border: 1px solid var(--lvx-border) !important;
+    background: var(--lvx-surface-elevated) !important;
+    color: var(--lvx-text) !important;
+    box-shadow: var(--lvx-shadow-1), var(--lvx-inner-sheen) !important;
+    transition: all 0.16s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+[data-lv-ui] .b3-button--cancel:hover,
+[data-lv-ui] .b3-button--outline:hover {
+    background: var(--lvx-surface) !important;
+    border-color: var(--lvx-border-strong) !important;
+    transform: translateY(-1px) !important;
+}
+
+/* DL2 沉浸式搜索输入框 (Pill Search Inputs) */
+[data-lv-ui] input[type="text"],
+[data-lv-ui] input[type="search"],
+[data-lv-ui] .b3-text-field,
+[data-lv-ui] .sw__search,
+[data-lv-ui] .xlc-search-input {
+    border-radius: var(--lvx-r-pill, 9999px) !important;
+    border: 1px solid var(--lvx-border) !important;
+    background: var(--lvx-surface-sunken) !important;
+    box-shadow: var(--lvx-inner-recess) !important;
+    transition: border-color 0.16s ease, box-shadow 0.16s ease !important;
+}
+[data-lv-ui] input[type="text"]:focus,
+[data-lv-ui] input[type="search"]:focus,
+[data-lv-ui] .b3-text-field:focus,
+[data-lv-ui] .sw__search:focus,
+[data-lv-ui] .xlc-search-input:focus {
+    border-color: var(--lvx-brand) !important;
+    box-shadow: 0 0 0 3px var(--lvx-brand-tint), var(--lvx-inner-recess) !important;
+    outline: none !important;
+}
+
+/* DL2 圆角矩形卡片与列表行 (Squircle Cards & List Items) */
+[data-lv-ui] .b3-card,
+[data-lv-ui] .xlc-item,
+[data-lv-ui] .sw__card,
+[data-lv-ui] .lc-checkin__card,
+[data-lv-ui] .lv-card,
+[data-lv-ui] .lvct-card {
+    border-radius: var(--lvx-r-lg, 12px) !important;
+    border: 1px solid var(--lvx-border) !important;
+    box-shadow: var(--lvx-shadow-1), var(--lvx-inner-sheen) !important;
+    transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.18s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.18s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+[data-lv-ui] .xlc-item:hover,
+[data-lv-ui] .sw__card:hover,
+[data-lv-ui] .lc-checkin__card:hover {
+    box-shadow: var(--lvx-shadow-2), var(--lvx-inner-sheen) !important;
+    border-color: color-mix(in srgb, var(--lvx-brand) 30%, var(--lvx-border)) !important;
+    transform: translateY(-1px) !important;
+}
+[data-lv-ui] .xlc-item.selected,
+[data-lv-ui] .xlc-item--active,
+[data-lv-ui] .sw__card--active,
+[data-lv-ui] .sw__card.active {
+    background: var(--lvx-brand-tint) !important;
+    border-color: var(--lvx-brand) !important;
+    box-shadow: 0 0 0 1px var(--lvx-brand), var(--lvx-shadow-1) !important;
+}
+
+/* DL2 极简发丝滚动条 (Sleek Scrollbars) */
+[data-lv-ui] ::-webkit-scrollbar {
+    width: 6px !important;
+    height: 6px !important;
+}
+[data-lv-ui] ::-webkit-scrollbar-thumb {
+    background: var(--lvx-border-strong) !important;
+    border-radius: 9999px !important;
+}
+[data-lv-ui] ::-webkit-scrollbar-track {
+    background: transparent !important;
+}
+`;
+        document.head.appendChild(style);
+    } catch {
+        // ignore in mock environments
+    }
+}
+
+function applyLegacyTokenBridge(el: HTMLElement): void {
     if (!el || !el.style || typeof el.style.setProperty !== "function") return;
+    ensureLegacyTokenBridgeStyle();
     const aliases: Record<string, string> = {
-        // 小驴管家 (siyuan-home)
+        // 小驴打卡
+        "--lc-checkin-accent": "var(--lvx-brand)",
+        "--lc-checkin-surface": "var(--lvx-surface)",
+        "--lc-checkin-canvas": "var(--lvx-canvas)",
+        "--lc-checkin-card-bg": "var(--lvx-surface)",
+        "--lc-checkin-border": "var(--lvx-border)",
+        "--lc-checkin-border-strong": "var(--lvx-border-strong)",
+        "--lc-checkin-accent-soft": "var(--lvx-brand-tint)",
+        "--lc-checkin-muted-surface": "var(--lvx-surface-sunken)",
+        "--lc-checkin-text": "var(--lvx-text)",
+        "--lc-checkin-muted": "var(--lvx-text-muted)",
+        // 小驴常用
+        "--xlc-accent": "var(--lvx-brand)",
+        "--xlc-brand": "var(--lvx-brand)",
+        "--xlc-surface": "var(--lvx-surface)",
+        "--xlc-canvas": "var(--lvx-canvas)",
+        "--xlc-soft": "var(--lvx-surface-sunken)",
+        "--xlc-raised": "var(--lvx-surface-elevated)",
+        "--xlc-ink": "var(--lvx-text)",
+        "--xlc-muted": "var(--lvx-text-muted)",
+        "--xlc-line": "var(--lvx-border)",
+        "--xlc-line-strong": "var(--lvx-border-strong)",
+        // 小驴管家
+        "--lv-accent": "var(--lvx-brand)",
+        "--lv-surface": "var(--lvx-surface)",
+        "--lv-surface-2": "var(--lvx-surface-elevated)",
+        "--lv-line": "var(--lvx-border)",
+        "--lv-line-strong": "var(--lvx-border-strong)",
+        "--lv-tx": "var(--lvx-text)",
+        "--lv-tx-2": "var(--lvx-text-muted)",
+        "--lv-tx-3": "var(--lvx-text-dim)",
+        "--lv-accent-soft": "var(--lvx-brand-tint)",
         "--home-primary": "var(--lvx-brand)",
         "--home-bg": "var(--lvx-canvas)",
         "--home-card-bg": "var(--lvx-surface)",
-        "--home-text": "var(--lvx-text)",
-        "--home-muted": "var(--lvx-text-muted)",
-        "--home-border": "var(--lvx-border)",
-        // 小驴人脉 (siyuan-contacts)
+        // 小驴雷切
+        "--switch-primary": "var(--lvx-brand)",
+        "--sw-color-accent": "var(--lvx-brand)",
+        "--sw-platform-accent": "var(--lvx-brand)",
+        "--sw-color-surface": "var(--lvx-surface)",
+        "--sw-card-float-bg": "var(--lvx-surface-elevated)",
+        "--sw-color-line": "var(--lvx-border)",
+        "--sw-color-line-soft": "var(--lvx-border-subtle)",
+        "--sw-color-bg": "var(--lvx-canvas)",
+        // 小驴人脉
         "--contacts-primary": "var(--lvx-brand)",
         "--contacts-orange": "var(--lvx-energy)",
-        "--contacts-surface": "var(--lvx-surface)",
-        "--contacts-text": "var(--lvx-text)",
-        // 小驴常用 (xiaolv-common)
-        "--common-primary": "var(--lvx-brand)",
-        "--common-surface": "var(--lvx-surface)",
-        "--common-bg": "var(--lvx-canvas)",
-        // 小驴拾遗 (siyuan-glean)
+        "--lvct-accent": "var(--lvx-brand)",
+        "--lvct-bg-surface": "var(--lvx-surface)",
+        "--lvct-border-subtle": "var(--lvx-border)",
+        "--lvct-text-1": "var(--lvx-text)",
+        "--lvct-text-2": "var(--lvx-text-muted)",
+        "--lvct-text-3": "var(--lvx-text-dim)",
+        // 小驴拾遗
+        "--glean-color-action": "var(--lvx-brand)",
+        "--glean-card-surface": "var(--lvx-surface)",
+        "--glean-inset-surface": "var(--lvx-surface-sunken)",
+        "--glean-border-soft": "var(--lvx-border)",
+        "--glean-border": "var(--lvx-border)",
+        "--glean-ink-1": "var(--lvx-text)",
+        "--glean-ink-2": "var(--lvx-text-muted)",
         "--glean-primary": "var(--lvx-brand)",
-        "--glean-teal": "var(--lvx-brand)",
-        "--glean-surface": "var(--lvx-surface)",
-        // 小驴闪卡 (siyuan-lv-cards)
-        "--riff-primary": "var(--lvx-brand)",
+        // 小驴闪卡与考试
+        "--lv-color-brand": "var(--lvx-brand)",
+        "--lv-color-surface": "var(--lvx-surface)",
+        "--lv-border": "var(--lvx-border)",
+        "--lv-color-text": "var(--lvx-text)",
+        "--lv-color-text-muted": "var(--lvx-text-muted)",
         "--card-surface": "var(--lvx-surface)",
-        // 小驴考试 (siyuan-exam)
         "--exam-primary": "var(--lvx-brand)",
         "--exam-surface": "var(--lvx-surface)",
-        // 小驴打卡 (siyuan-checkin)
-        "--checkin-primary": "var(--lvx-brand)",
-        // 小驴雷切 (siyuan-speed-switch)
-        "--switch-primary": "var(--lvx-brand)",
+        // 全家桶罗盘
+        "--lv-lp-accent": "var(--lvx-brand)",
+        "--lv-lp-border": "var(--lvx-border)",
+        "--lv-lp-card-bg": "var(--lvx-surface)",
     };
     for (const [key, val] of Object.entries(aliases)) {
         el.style.setProperty(key, val);

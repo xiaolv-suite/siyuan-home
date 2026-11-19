@@ -4078,3 +4078,134 @@ test('DL2-13: 269~278 全球高星前沿开源标杆组件契约测试 (Animated
         c.close();
     }
 });
+
+test('DL2-GLUE: Svelte 5 胶水指令 (use:lvxAction / use:lvxAutoRoot) 与四大宿主表面脚手架契约测试', () => {
+    const makeEl = tag => {
+        const listeners = {};
+        const el = {
+            tagName: tag, children: [], className: '', textContent: '', innerHTML: '', id: '',
+            style: {
+                _props: {},
+                setProperty(k, v) { el.style._props[k] = String(v); el.style[k] = String(v); },
+                getPropertyValue(k) { return el.style._props[k] || ''; },
+            },
+            dataset: {}, value: '', disabled: false,
+            classList: {
+                add: c2 => el._cs.add(c2), remove: c2 => el._cs.delete(c2), contains: c2 => el._cs.has(c2),
+                toggle: (c2, force) => { if (force === undefined ? !el._cs.has(c2) : force) el._cs.add(c2); else el._cs.delete(c2); },
+            },
+            _cs: new Set(),
+            setAttribute(k, v) { el[`attr:${k}`] = String(v); if (k.startsWith('data-')) el.dataset[k.slice(5).replace(/-([a-z])/g, (_, g) => g.toUpperCase())] = String(v); },
+            getAttribute(k) { return el[`attr:${k}`] !== undefined ? el[`attr:${k}`] : null; },
+            removeAttribute(k) { delete el[`attr:${k}`]; },
+            appendChild(child) { child.parentNode = el; el.children.push(child); return child; },
+            removeChild(child) {
+                const idx = el.children.indexOf(child);
+                if (idx !== -1) { el.children.splice(idx, 1); child.parentNode = null; }
+                return child;
+            },
+            getBoundingClientRect() { return { left: 0, top: 0, width: 200, height: 100 }; },
+            addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
+            removeEventListener(type, fn) {},
+            dispatch(type, evt) { if (typeof el[`on${type}`] === 'function') el[`on${type}`](evt || {}); for (const fn of (listeners[type] || []).slice()) fn(evt || {}); },
+        };
+        return el;
+    };
+    const mockDoc = {
+        createElement: tag => makeEl(tag),
+        createElementNS: (ns, tag) => makeEl(tag),
+        createTextNode: t => ({ nodeType: 3, textContent: String(t), className: '', children: [] }),
+    };
+
+    // 1. 测试 lv-ui.ts 中的四大宿主表面脚手架与历史变量重定向
+    const cUi = load('lv-ui.ts', {}, { document: mockDoc });
+    const apiUi = cUi.api;
+
+    try {
+        // 1.1 setupLvUiRoot & applyLegacyTokenBridge
+        const rootDiv = mockDoc.createElement('div');
+        apiUi.setupLvUiRoot(rootDiv);
+        assert.equal(rootDiv.getAttribute('data-lv-ui'), '1');
+        assert.equal(rootDiv.style.getPropertyValue('--home-primary'), 'var(--lvx-brand)');
+        assert.equal(rootDiv.style.getPropertyValue('--contacts-orange'), 'var(--lvx-energy)');
+        assert.equal(rootDiv.style.getPropertyValue('--switch-primary'), 'var(--lvx-brand)');
+
+        // 1.2 mountLvDockSurface
+        const dockEl = mockDoc.createElement('div');
+        const dockHandle = apiUi.mountLvDockSurface({ container: dockEl, padding: '10px' });
+        assert.equal(dockEl.getAttribute('data-lv-surface'), 'dock');
+        assert.equal(dockEl.getAttribute('data-lv-ui'), '1');
+        dockHandle.unmount();
+        assert.equal(dockEl.getAttribute('data-lv-surface'), null);
+
+        // 1.3 mountLvTabSurface
+        const tabEl = mockDoc.createElement('div');
+        const tabHandle = apiUi.mountLvTabSurface({ container: tabEl });
+        assert.equal(tabEl.getAttribute('data-lv-surface'), 'tab');
+        assert.equal(tabEl.getAttribute('data-lv-ui'), '1');
+        tabHandle.unmount();
+        assert.equal(tabEl.getAttribute('data-lv-surface'), null);
+
+        // 1.4 mountLvPopoverSurface
+        const popEl = mockDoc.createElement('div');
+        const popHandle = apiUi.mountLvPopoverSurface({ container: popEl });
+        assert.equal(popEl.getAttribute('data-lv-surface'), 'popover');
+        popHandle.unmount();
+
+        // 1.5 mountLvDrawerSurface
+        const drawEl = mockDoc.createElement('div');
+        const drawHandle = apiUi.mountLvDrawerSurface({ container: drawEl, side: 'bottom' });
+        assert.equal(drawEl.getAttribute('data-lv-surface'), 'drawer');
+        drawHandle.unmount();
+    } finally {
+        cUi.close();
+    }
+
+    // 2. 测试 svelte-action.ts 中的声明式 use:lvxAction 与 use:lvxAutoRoot
+    const cAction = load('ui/svelte-action.ts', {}, { document: mockDoc });
+    const apiAct = cAction.api;
+
+    try {
+        // 2.1 use:lvxAutoRoot
+        const autoRootDiv = mockDoc.createElement('div');
+        const rootRes = apiAct.lvxAutoRoot(autoRootDiv, { surface: 'dock' });
+        assert.equal(autoRootDiv.getAttribute('data-lv-ui'), '1');
+        assert.equal(autoRootDiv.getAttribute('data-lv-surface'), 'dock');
+        assert.equal(autoRootDiv.style.getPropertyValue('--home-primary'), 'var(--lvx-brand)');
+        rootRes.destroy();
+
+        // 2.2 use:lvxAction 挂载与响应式更新
+        const hostDiv = mockDoc.createElement('div');
+        let factoryCalls = 0;
+        const dummyFactory = opts => {
+            factoryCalls++;
+            const el = mockDoc.createElement('span');
+            el.textContent = opts.text;
+            return el;
+        };
+
+        const actionInstance = apiAct.lvxAction(hostDiv, {
+            factory: dummyFactory,
+            options: { text: 'Hello DL2' },
+        });
+
+        assert.equal(factoryCalls, 1);
+        assert.equal(hostDiv.children.length, 1);
+        assert.equal(hostDiv.children[0].textContent, 'Hello DL2');
+
+        // 测试 update 响应式更新
+        actionInstance.update({
+            factory: dummyFactory,
+            options: { text: 'Updated DL2' },
+        });
+        assert.equal(factoryCalls, 2);
+        assert.equal(hostDiv.children.length, 1);
+        assert.equal(hostDiv.children[0].textContent, 'Updated DL2');
+
+        // 测试 destroy 销毁
+        actionInstance.destroy();
+        assert.equal(hostDiv.children.length, 0);
+    } finally {
+        cAction.close();
+    }
+});

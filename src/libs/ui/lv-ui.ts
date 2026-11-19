@@ -844,14 +844,162 @@ function lvxH<K extends keyof HTMLElementTagNameMap>(
     return el;
 }
 
-/** 把任意元素升级为 lv-ui 根（挂 token + b3 隔离罩；主题/偏好属性由 lv-theme/lv-ui-prefs 写入） */
+/**
+ * 历史变量别名桥接表（Legacy Token Bridge）
+ * 为任意挂载了 data-lv-ui 的容器无感重定向 8 仓旧主色与背景变量，
+ * 使旧页面即使未改动任何业务代码，只要挂上罩子即可一键继承 DL2 的品牌色调。
+ */
+export function applyLegacyTokenBridge(el: HTMLElement): void {
+    if (!el || !el.style || typeof el.style.setProperty !== "function") return;
+    const aliases: Record<string, string> = {
+        // 小驴管家 (siyuan-home)
+        "--home-primary": "var(--lvx-brand)",
+        "--home-bg": "var(--lvx-canvas)",
+        "--home-card-bg": "var(--lvx-surface)",
+        "--home-text": "var(--lvx-text)",
+        "--home-muted": "var(--lvx-text-muted)",
+        "--home-border": "var(--lvx-border)",
+        // 小驴人脉 (siyuan-contacts)
+        "--contacts-primary": "var(--lvx-brand)",
+        "--contacts-orange": "var(--lvx-energy)",
+        "--contacts-surface": "var(--lvx-surface)",
+        "--contacts-text": "var(--lvx-text)",
+        // 小驴常用 (xiaolv-common)
+        "--common-primary": "var(--lvx-brand)",
+        "--common-surface": "var(--lvx-surface)",
+        "--common-bg": "var(--lvx-canvas)",
+        // 小驴拾遗 (siyuan-glean)
+        "--glean-primary": "var(--lvx-brand)",
+        "--glean-teal": "var(--lvx-brand)",
+        "--glean-surface": "var(--lvx-surface)",
+        // 小驴闪卡 (siyuan-lv-cards)
+        "--riff-primary": "var(--lvx-brand)",
+        "--card-surface": "var(--lvx-surface)",
+        // 小驴考试 (siyuan-exam)
+        "--exam-primary": "var(--lvx-brand)",
+        "--exam-surface": "var(--lvx-surface)",
+        // 小驴打卡 (siyuan-checkin)
+        "--checkin-primary": "var(--lvx-brand)",
+        // 小驴雷切 (siyuan-speed-switch)
+        "--switch-primary": "var(--lvx-brand)",
+    };
+    for (const [key, val] of Object.entries(aliases)) {
+        el.style.setProperty(key, val);
+    }
+}
+
+/** 把任意元素升级为 lv-ui 根（挂 token + b3 隔离罩 + 历史变量桥接；主题/偏好属性由 lv-theme/lv-ui-prefs 写入） */
 export function setupLvUiRoot<T extends HTMLElement>(el: T): T {
     try {
         el.setAttribute("data-lv-ui", "1");
+        applyLegacyTokenBridge(el);
     } catch {
         // ignore
     }
     return el;
+}
+
+/**
+ * 宿主表面脚手架 1：侧边 Dock 面板容器
+ */
+export function mountLvDockSurface(opts: {
+    container: HTMLElement;
+    padding?: string;
+}): { unmount: () => void } {
+    const el = opts.container;
+    setupLvUiRoot(el);
+    el.setAttribute("data-lv-surface", "dock");
+    el.style.width = "100%";
+    el.style.maxWidth = "100%";
+    el.style.boxSizing = "border-box";
+    el.style.overflowX = "hidden";
+    el.style.overflowY = "auto";
+    if (opts.padding) el.style.padding = opts.padding;
+
+    return {
+        unmount: () => {
+            el.removeAttribute("data-lv-surface");
+        },
+    };
+}
+
+/**
+ * 宿主表面脚手架 2：主工作区独占 Tab 页面容器
+ */
+export function mountLvTabSurface(opts: {
+    container: HTMLElement;
+    padding?: string;
+}): { unmount: () => void } {
+    const el = opts.container;
+    setupLvUiRoot(el);
+    el.setAttribute("data-lv-surface", "tab");
+    el.style.width = "100%";
+    el.style.height = "100%";
+    el.style.boxSizing = "border-box";
+    el.style.overflowY = "auto";
+    el.style.background = "var(--lvx-canvas)";
+    el.style.color = "var(--lvx-text)";
+    if (opts.padding) el.style.padding = opts.padding;
+
+    return {
+        unmount: () => {
+            el.removeAttribute("data-lv-surface");
+        },
+    };
+}
+
+/**
+ * 宿主表面脚手架 3：顶栏/悬浮 Popover 气泡容器
+ */
+export function mountLvPopoverSurface(opts: {
+    container: HTMLElement;
+    maxWidth?: string;
+}): { unmount: () => void } {
+    const el = opts.container;
+    setupLvUiRoot(el);
+    el.setAttribute("data-lv-surface", "popover");
+    el.style.background = "color-mix(in srgb, var(--lvx-surface) 86%, transparent)";
+    el.style.backdropFilter = "blur(16px) saturate(180%)";
+    (el.style as any).WebkitBackdropFilter = "blur(16px) saturate(180%)";
+    el.style.border = "1px solid var(--lvx-border-strong)";
+    el.style.borderRadius = "var(--lvx-r-lg)";
+    el.style.boxShadow = "var(--lvx-inner-sheen), var(--lvx-shadow-3)";
+    el.style.boxSizing = "border-box";
+    if (opts.maxWidth) el.style.maxWidth = opts.maxWidth;
+
+    return {
+        unmount: () => {
+            el.removeAttribute("data-lv-surface");
+        },
+    };
+}
+
+/**
+ * 宿主表面脚手架 4：移动端/抽屉 Drawer 容器
+ */
+export function mountLvDrawerSurface(opts: {
+    container: HTMLElement;
+    side?: "left" | "right" | "bottom";
+}): { unmount: () => void } {
+    const el = opts.container;
+    setupLvUiRoot(el);
+    el.setAttribute("data-lv-surface", "drawer");
+    el.style.background = "var(--lvx-surface-elevated)";
+    el.style.boxShadow = "var(--lvx-inner-sheen), var(--lvx-shadow-3)";
+    el.style.boxSizing = "border-box";
+    const side = opts.side || "bottom";
+    if (side === "bottom") {
+        el.style.borderTopLeftRadius = "var(--lvx-r-hero)";
+        el.style.borderTopRightRadius = "var(--lvx-r-hero)";
+        el.style.borderTop = "1px solid var(--lvx-border-strong)";
+        el.style.paddingBottom = "calc(16px + env(safe-area-inset-bottom, 0px))";
+    }
+
+    return {
+        unmount: () => {
+            el.removeAttribute("data-lv-surface");
+        },
+    };
 }
 
 function setupOverlayDismiss(

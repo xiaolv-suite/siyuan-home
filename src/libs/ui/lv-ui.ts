@@ -13163,7 +13163,7 @@ export function lvxSwatchPicker(opts: {
         { id: "brand", label: "小驴蓝", hex: "var(--lvx-brand)" },
     ];
     const swatches = opts.swatches || DEFAULT_SWATCHES;
-    let currentHex = opts.value || swatches[0].hex;
+    let currentHex = opts.value || swatches[0]?.hex || "#f43f5e";
 
     const root = lvxH("div", {
         class: "lvx-swatch-picker",
@@ -13535,7 +13535,7 @@ export function lvxStreakRepairWizard(opts: {
 
     const top = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "6px" } },
         lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "6px" } },
-            lvxTag({ text: "⚡ 连击救赎向导", tone: isExhausted ? "default" : "warn" }),
+            lvxTag({ text: "⚡ 连击救赎向导", tone: isExhausted ? undefined : "warn" }),
             lvxH("span", { style: { fontSize: "11px", color: "var(--lvx-text-muted)" }, text: `本月额度 ${opts.monthlyRepairsUsed}/${opts.monthlyRepairsMax}` }),
         ),
         opts.onClose ? lvxIconButton({ icon: "✕", label: "关闭", onClick: () => opts.onClose?.() }) : null,
@@ -13762,7 +13762,7 @@ export function lvxFutureLoadHistogram(opts: {
         lvxH("strong", { style: { fontSize: "14px", color: "var(--lvx-text)" }, text: opts.title || "📅 未来 7 日到期负荷预测" }),
         opts.onToggleSmooth ? lvxButton({
             label: opts.smoothed ? "已平摊削峰" : "开启削峰填谷",
-            variant: opts.smoothed ? "primary" : "secondary",
+            variant: opts.smoothed ? "primary" : "default",
             sm: true,
             onClick: () => opts.onToggleSmooth?.(!opts.smoothed),
         }) : null,

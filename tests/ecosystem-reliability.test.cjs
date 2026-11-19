@@ -3667,3 +3667,88 @@ test('DL2-09: 229~238 八大插件深度业务组件契约测试 (ScheduleProjec
         c.close();
     }
 });
+
+test('DL2-10: 239~248 全球高星前沿开源标杆组件契约测试 (SnippetCapsule/ElasticAccordion/AuroraContainer/SegmentedRing/WeightedCloud/StackedToast/SnapDrawer/RadioCardGroup/HotkeyTooltip/SnapRangeSlider)', () => {
+    const makeEl = tag => {
+        const listeners = {};
+        const el = {
+            tagName: tag, children: [], className: '', textContent: '', innerHTML: '', id: '',
+            style: { setProperty(k, v) { el.style[k] = v; } }, dataset: {}, value: '', disabled: false,
+            classList: {
+                add: c2 => el._cs.add(c2), remove: c2 => el._cs.delete(c2), contains: c2 => el._cs.has(c2),
+                toggle: (c2, force) => { if (force === undefined ? !el._cs.has(c2) : force) el._cs.add(c2); else el._cs.delete(c2); },
+            },
+            _cs: new Set(),
+            setAttribute(k, v) { el[`attr:${k}`] = String(v); },
+            getAttribute(k) { return el[`attr:${k}`] !== undefined ? el[`attr:${k}`] : null; },
+            appendChild(child) { el.children.push(child); return child; },
+            addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
+            dispatch(type, evt) { if (typeof el[`on${type}`] === 'function') el[`on${type}`](evt || {}); for (const fn of (listeners[type] || []).slice()) fn(evt || {}); },
+        };
+        return el;
+    };
+    const mockDoc = {
+        createElement: tag => makeEl(tag),
+        createTextNode: t => ({ nodeType: 3, textContent: String(t), className: '', children: [] }),
+    };
+    const c = load('lv-ui.ts', {}, { document: mockDoc });
+    const api = c.api;
+
+    try {
+        // 239. SnippetCapsule
+        const sc = api.lvxSnippetCapsule({ text: "pnpm test:fast", symbol: "$" });
+        assert.equal(sc.getAttribute('role'), 'region');
+
+        // 240. ElasticAccordion
+        const ea = api.lvxElasticAccordion({
+            items: [{ id: "i1", title: "题解", content: "详细解析..." }]
+        });
+        assert.equal(ea.getAttribute('role'), 'region');
+
+        // 241. AuroraContainer
+        const ac = api.lvxAuroraContainer({ title: "极光底座", children: "高价值内容" });
+        assert.equal(ac.getAttribute('role'), 'region');
+
+        // 242. SegmentedMetricRing
+        const smr = api.lvxSegmentedMetricRing({
+            segments: [
+                { id: "s1", label: "早读", value: 30, colorToken: "var(--lvx-brand)" },
+                { id: "s2", label: "刷题", value: 70, colorToken: "var(--lvx-energy)" }
+            ]
+        });
+        assert.equal(smr.getAttribute('role'), 'progressbar');
+
+        // 243. WeightedTagCloud
+        const wtc = api.lvxWeightedTagCloud({
+            items: [{ id: "t1", label: "分布式共识", weight: 85 }]
+        });
+        assert.equal(wtc.getAttribute('role'), 'group');
+
+        // 244. StackedToastQueue
+        const stq = api.lvxStackedToastQueue();
+        assert.equal(stq.getAttribute('role'), 'region');
+        assert.equal(typeof stq.addToast, 'function');
+
+        // 245. SnapDrawer
+        const sd = api.lvxSnapDrawer({ title: "吸附抽屉", content: [] });
+        assert.equal(sd.getAttribute('role'), 'dialog');
+
+        // 246. RadioCardGroup
+        const rcg = api.lvxRadioCardGroup({
+            name: "algo",
+            options: [{ value: "fsrs", title: "FSRS 记忆模型" }]
+        });
+        assert.equal(rcg.getAttribute('role'), 'radiogroup');
+
+        // 247. HotkeyTooltip
+        const ht = api.lvxHotkeyTooltip({ label: "保存", hotkey: "mod+s" });
+        assert.equal(ht.getAttribute('role'), 'tooltip');
+
+        // 248. SnapRangeSlider
+        const srs = api.lvxSnapRangeSlider({ min: 0, max: 100, value: [20, 80] });
+        assert.equal(srs.getAttribute('role'), 'group');
+
+    } finally {
+        c.close();
+    }
+});

@@ -10432,7 +10432,8 @@ export function lvxUndoStrip(opts: {
             display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px",
             width: "100%", padding: "7px 12px", borderRadius: "var(--lvx-r-md)",
             background: "var(--lvx-ink)", color: "var(--lvx-ink-text)",
-            boxShadow: "var(--lvx-shadow-2)",
+            border: "1px solid var(--lvx-border-strong)",
+            boxShadow: "var(--lvx-inner-sheen), var(--lvx-shadow-2)",
         },
     },
         lvxH("span", { text: opts.message, style: { fontSize: "12px", minWidth: "0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }),
@@ -10441,10 +10442,18 @@ export function lvxUndoStrip(opts: {
             text: "↶ 撤销",
             ariaLabel: `撤销：${opts.message}`,
             style: {
-                border: "1px solid rgba(255,255,255,0.25)", background: "rgba(255,255,255,0.08)", color: "#fff",
-                fontSize: "11px", fontWeight: "650", padding: "3px 10px", borderRadius: "var(--lvx-r-sm)",
+                border: "1px solid var(--lvx-border-strong)",
+                background: "color-mix(in srgb, var(--lvx-surface) 14%, transparent)",
+                color: "var(--lvx-ink-text)",
+                fontSize: "11px", fontWeight: "650", padding: "4px 10px", borderRadius: "var(--lvx-r-sm)",
                 cursor: "pointer", flexShrink: "0", font: "inherit",
+                boxShadow: "var(--lvx-inner-sheen)",
+                transition: "all var(--lvx-dur-1) var(--lvx-ease)",
             },
+            onmouseenter: (e: MouseEvent) => { (e.currentTarget as HTMLElement).style.background = "color-mix(in srgb, var(--lvx-surface) 24%, transparent)"; },
+            onmouseleave: (e: MouseEvent) => { (e.currentTarget as HTMLElement).style.background = "color-mix(in srgb, var(--lvx-surface) 14%, transparent)"; },
+            onfocus: (e: FocusEvent) => { (e.currentTarget as HTMLElement).style.boxShadow = "var(--lvx-focus-ring)"; },
+            onblur: (e: FocusEvent) => { (e.currentTarget as HTMLElement).style.boxShadow = "var(--lvx-inner-sheen)"; },
             onclick: () => { api.dismiss(); opts.onUndo?.(); },
         }),
     ) as HTMLDivElement & { dismiss: () => void };
@@ -11074,8 +11083,11 @@ export function lvxBottomTabBar(opts: {
         style: {
             position: "fixed", left: "0", right: "0", bottom: "0", zIndex: "70",
             display: "flex", paddingBottom: "env(safe-area-inset-bottom, 0px)",
-            background: "var(--lvx-surface-elevated)", borderTop: "1px solid var(--lvx-border)",
-            boxShadow: "0 -4px 16px rgba(0,0,0,0.06)",
+            background: "color-mix(in srgb, var(--lvx-surface-elevated) 86%, transparent)",
+            backdropFilter: "blur(16px) saturate(180%)",
+            WebkitBackdropFilter: "blur(16px) saturate(180%)",
+            borderTop: "1px solid var(--lvx-border)",
+            boxShadow: "var(--lvx-inner-sheen), var(--lvx-shadow-2)",
         },
     });
     for (const t of opts.tabs) {
@@ -11099,9 +11111,12 @@ export function lvxBottomTabBar(opts: {
                 style: {
                     position: "absolute", top: "3px", right: "50%", transform: "translateX(14px)",
                     minWidth: "16px", height: "16px", borderRadius: "var(--lvx-r-pill)", padding: "0 4px",
-                    background: "var(--lvx-danger)", color: "#fff", fontSize: "9px", fontWeight: "700",
+                    background: "var(--lvx-danger)", color: "var(--lvx-ink-text)",
+                    fontSize: "9px", fontWeight: "750",
+                    fontFamily: "var(--lvx-font-num)", fontVariantNumeric: "tabular-nums",
+                    boxShadow: "0 0 0 2px var(--lvx-surface-elevated)",
                     display: "inline-flex", alignItems: "center", justifyContent: "center",
-                    fontVariantNumeric: "tabular-nums", flexShrink: "0",
+                    flexShrink: "0",
                 },
                 "aria-hidden": "true",
             }) : null,
@@ -11301,7 +11316,11 @@ export function lvxForecastBars(opts: {
         labels.appendChild(lvxH("div", { style: { flex: "1", textAlign: "center", minWidth: "0" } },
             lvxH("div", {
                 text: String((d.dueNew || 0) + (d.dueReview || 0)),
-                style: { fontSize: "11px", fontWeight: "700", color: (d.dueNew || 0) + (d.dueReview || 0) > 0 ? "var(--lvx-text)" : "var(--lvx-text-faint)", fontVariantNumeric: "tabular-nums" },
+                style: {
+                    fontSize: "11px", fontWeight: "750",
+                    color: (d.dueNew || 0) + (d.dueReview || 0) > 0 ? "var(--lvx-text)" : "var(--lvx-text-faint)",
+                    fontFamily: "var(--lvx-font-num)", fontVariantNumeric: "tabular-nums",
+                },
             }),
             lvxH("div", {
                 text: tag,
@@ -11314,7 +11333,7 @@ export function lvxForecastBars(opts: {
     }
     root.appendChild(labels);
 
-    const legend = lvxH("div", { style: { display: "flex", gap: "12px", width: "100%" } },
+    const legend = lvxH("div", { style: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 14px", width: "100%" } },
         lvxH("span", { style: { display: "inline-flex", alignItems: "center", gap: "4px", fontSize: "10px", color: "var(--lvx-text-muted)" } },
             lvxH("span", { style: { width: "8px", height: "8px", borderRadius: "2px", background: "var(--lvx-brand-soft)" }, "aria-hidden": "true" }),
             lvxH("span", { text: "新卡" }),
@@ -11738,13 +11757,14 @@ export function lvxStickySaveBar(opts: {
         ariaLabel: "保存操作",
         style: {
             display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap",
-            gap: "8px", width: "100%", padding: "10px 14px",
-            borderRadius: "var(--lvx-r-md)", border: `1px solid ${opts.dirty ? "color-mix(in srgb, var(--lvx-energy) 35%, transparent)" : "var(--lvx-border)"}`,
-            background: opts.dirty ? "color-mix(in srgb, var(--lvx-energy) 8%, var(--lvx-surface))" : "var(--lvx-surface-sunken)",
-            boxShadow: "var(--lvx-shadow-2)",
+            gap: "8px 12px", width: "100%", padding: "10px 14px",
+            borderRadius: "var(--lvx-r-md)",
+            border: `1px solid ${opts.dirty ? "color-mix(in srgb, var(--lvx-energy) 40%, transparent)" : "var(--lvx-border)"}`,
+            background: opts.dirty ? "color-mix(in srgb, var(--lvx-energy) 9%, var(--lvx-surface))" : "var(--lvx-surface-sunken)",
+            boxShadow: "var(--lvx-inner-sheen), var(--lvx-shadow-2)",
         },
     },
-        lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "7px", minWidth: "0" } },
+        lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "8px", minWidth: "0", flex: "1" } },
             lvxH("span", {
                 style: {
                     width: "8px", height: "8px", borderRadius: "50%", flexShrink: "0",
@@ -11755,7 +11775,11 @@ export function lvxStickySaveBar(opts: {
             }),
             lvxH("span", {
                 text: opts.dirty ? (opts.message || "有未保存的更改") : "所有更改已保存",
-                style: { fontSize: "12px", fontWeight: opts.dirty ? "650" : "500", color: opts.dirty ? "var(--lvx-text)" : "var(--lvx-text-muted)" },
+                style: {
+                    fontSize: "12px", fontWeight: opts.dirty ? "650" : "500",
+                    color: opts.dirty ? "var(--lvx-text)" : "var(--lvx-text-muted)",
+                    minWidth: "0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+                },
             }),
             opts.dirty ? lvxH("span", { text: "Esc 取消 · Ctrl+Enter 保存", style: { fontSize: "10px", color: "var(--lvx-text-faint)" } }) : null,
         ),
@@ -12010,9 +12034,11 @@ export function lvxToolCallCard(opts: {
         role: "region",
         ariaLabel: `工具调用：${opts.toolName} · ${m.label}`,
         style: {
-            display: "flex", flexDirection: "column", gap: "5px", width: "100%",
+            display: "flex", flexDirection: "column", gap: "6px", width: "100%",
             padding: "8px 12px", borderRadius: "var(--lvx-r-md)",
-            background: "var(--lvx-surface-sunken)", border: `1px solid color-mix(in srgb, ${m.color} 25%, transparent)`,
+            background: "var(--lvx-surface)",
+            border: `1px solid color-mix(in srgb, ${m.color} 30%, var(--lvx-border))`,
+            boxShadow: "var(--lvx-inner-sheen), var(--lvx-shadow-1)",
         },
     },
         lvxH("div", { style: { display: "flex", alignItems: "center", gap: "6px", width: "100%", flexWrap: "wrap" } },
@@ -12021,13 +12047,29 @@ export function lvxToolCallCard(opts: {
             lvxH("span", { text: m.label, style: { fontSize: "10px", fontWeight: "700", color: m.color, flexShrink: "0" } }),
             opts.duration ? lvxH("span", { text: opts.duration, style: { fontSize: "10px", color: "var(--lvx-text-muted)", fontVariantNumeric: "tabular-nums", flexShrink: "0", marginLeft: "auto" } }) : null,
         ),
-        opts.argsPreview ? lvxH("div", { style: { display: "flex", gap: "4px", alignItems: "baseline", width: "100%", minWidth: "0" } },
-            lvxH("span", { text: "参数", style: { fontSize: "10px", color: "var(--lvx-text-faint)", flexShrink: "0", fontWeight: "650" } }),
-            lvxH("code", { text: opts.argsPreview, style: { fontSize: "11px", fontFamily: "var(--lvx-font-num)", color: "var(--lvx-text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: "0", flex: "1" } }),
+        opts.argsPreview ? lvxH("div", { style: { display: "flex", gap: "6px", alignItems: "baseline", width: "100%", minWidth: "0" } },
+            lvxH("span", { text: "参数", style: { fontSize: "10px", color: "var(--lvx-text-faint)", flexShrink: "0", fontWeight: "700" } }),
+            lvxH("code", {
+                text: opts.argsPreview,
+                style: {
+                    fontSize: "11px",
+                    fontFamily: "ui-monospace, 'SF Mono', Monaco, Consolas, monospace",
+                    color: "var(--lvx-text-muted)",
+                    overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: "0", flex: "1",
+                },
+            }),
         ) : null,
-        opts.resultPreview ? lvxH("div", { style: { display: "flex", gap: "4px", alignItems: "baseline", width: "100%", minWidth: "0" } },
-            lvxH("span", { text: "结果", style: { fontSize: "10px", color: "var(--lvx-text-faint)", flexShrink: "0", fontWeight: "650" } }),
-            lvxH("code", { text: opts.resultPreview, style: { fontSize: "11px", fontFamily: "var(--lvx-font-num)", color: "var(--lvx-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: "0", flex: "1" } }),
+        opts.resultPreview ? lvxH("div", { style: { display: "flex", gap: "6px", alignItems: "baseline", width: "100%", minWidth: "0" } },
+            lvxH("span", { text: "结果", style: { fontSize: "10px", color: "var(--lvx-text-faint)", flexShrink: "0", fontWeight: "700" } }),
+            lvxH("code", {
+                text: opts.resultPreview,
+                style: {
+                    fontSize: "11px",
+                    fontFamily: "ui-monospace, 'SF Mono', Monaco, Consolas, monospace",
+                    color: "var(--lvx-text)",
+                    overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: "0", flex: "1",
+                },
+            }),
         ) : null,
     );
     return root as HTMLDivElement;
@@ -12190,9 +12232,14 @@ export function lvxPeriodCompareCard(opts: {
         class: "lvx-periodcompare",
         role: "region",
         ariaLabel: opts.title,
-        style: { display: "flex", flexDirection: "column", gap: "8px", width: "100%" },
+        style: {
+            display: "flex", flexDirection: "column", gap: "10px", width: "100%",
+            padding: "12px 14px", borderRadius: "var(--lvx-r-lg)",
+            background: "var(--lvx-surface)", border: "1px solid var(--lvx-border)",
+            boxShadow: "var(--lvx-inner-sheen), var(--lvx-shadow-1)",
+        },
     });
-    root.appendChild(lvxH("strong", { text: opts.title, style: { fontSize: "13px" } }));
+    root.appendChild(lvxH("strong", { text: opts.title, style: { fontSize: "13px", color: "var(--lvx-text)" } }));
 
     const maxV = Math.max(1, ...opts.metrics.map(m => Math.max(m.current, m.baseline)));
     for (const m of opts.metrics) {
@@ -12201,26 +12248,31 @@ export function lvxPeriodCompareCard(opts: {
         const neutral = delta === 0;
         const dColor = neutral ? "var(--lvx-text-muted)" : better ? "var(--lvx-success)" : "var(--lvx-danger)";
         const dGlyph = neutral ? "→" : delta > 0 ? "↑" : "↓";
-        const bw = Math.min(100, (m.baseline / maxV) * 100);
+        const cw = Math.min(100, Math.max(0, (m.current / maxV) * 100));
+        const bw = Math.min(100, Math.max(0, (m.baseline / maxV) * 100));
 
         root.appendChild(lvxH("div", { style: { display: "flex", flexDirection: "column", gap: "4px", width: "100%" } },
             lvxH("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "6px", width: "100%" } },
                 lvxH("span", { text: m.label, style: { fontSize: "12px", fontWeight: "600", color: "var(--lvx-text)", minWidth: "0" } }),
                 lvxH("span", {
                     text: `${dGlyph} ${delta >= 0 ? "+" : ""}${delta}${m.unit || ""}`,
-                    style: { fontSize: "11px", fontWeight: "700", color: dColor, fontVariantNumeric: "tabular-nums", flexShrink: "0" },
+                    style: { fontSize: "11px", fontWeight: "750", color: dColor, fontFamily: "var(--lvx-font-num)", fontVariantNumeric: "tabular-nums", flexShrink: "0" },
                 }),
             ),
-            lvxH("div", { style: { display: "flex", flexDirection: "column", gap: "2px", width: "100%" } },
-                lvxH("div", { style: { display: "flex", alignItems: "center", gap: "4px" } },
+            lvxH("div", { style: { display: "flex", flexDirection: "column", gap: "4px", width: "100%" } },
+                lvxH("div", { style: { display: "flex", alignItems: "center", gap: "6px" } },
                     lvxH("span", { text: "当期", style: { fontSize: "10px", color: "var(--lvx-brand)", width: "28px", flexShrink: "0" } }),
-                    lvxH("div", { style: { flex: "1", height: "7px", borderRadius: "var(--lvx-r-pill)", background: "var(--lvx-brand)", minWidth: "0" }, "aria-hidden": "true" }),
-                    lvxH("span", { text: `${m.current}${m.unit || ""}`, style: { fontSize: "11px", fontWeight: "700", color: "var(--lvx-brand)", fontVariantNumeric: "tabular-nums", flexShrink: "0" } }),
+                    lvxH("div", { style: { flex: "1", height: "7px", borderRadius: "var(--lvx-r-pill)", background: "var(--lvx-surface-sunken)", overflow: "hidden", minWidth: "0" }, "aria-hidden": "true" },
+                        lvxH("div", { style: { width: `${cw}%`, height: "100%", borderRadius: "var(--lvx-r-pill)", background: "var(--lvx-brand)" } }),
+                    ),
+                    lvxH("span", { text: `${m.current}${m.unit || ""}`, style: { fontSize: "11px", fontWeight: "750", color: "var(--lvx-brand)", fontFamily: "var(--lvx-font-num)", fontVariantNumeric: "tabular-nums", minWidth: "36px", textAlign: "right", flexShrink: "0" } }),
                 ),
-                lvxH("div", { style: { display: "flex", alignItems: "center", gap: "4px" } },
+                lvxH("div", { style: { display: "flex", alignItems: "center", gap: "6px" } },
                     lvxH("span", { text: "基线", style: { fontSize: "10px", color: "var(--lvx-text-muted)", width: "28px", flexShrink: "0" } }),
-                    lvxH("div", { style: { width: `${bw}%`, height: "5px", borderRadius: "var(--lvx-r-pill)", background: "var(--lvx-border-strong)", minWidth: "0" }, "aria-hidden": "true" }),
-                    lvxH("span", { text: `${m.baseline}${m.unit || ""}`, style: { fontSize: "11px", color: "var(--lvx-text-muted)", fontVariantNumeric: "tabular-nums", flexShrink: "0" } }),
+                    lvxH("div", { style: { flex: "1", height: "5px", borderRadius: "var(--lvx-r-pill)", background: "var(--lvx-surface-sunken)", overflow: "hidden", minWidth: "0" }, "aria-hidden": "true" },
+                        lvxH("div", { style: { width: `${bw}%`, height: "100%", borderRadius: "var(--lvx-r-pill)", background: "var(--lvx-border-strong)" } }),
+                    ),
+                    lvxH("span", { text: `${m.baseline}${m.unit || ""}`, style: { fontSize: "11px", color: "var(--lvx-text-muted)", fontFamily: "var(--lvx-font-num)", fontVariantNumeric: "tabular-nums", minWidth: "36px", textAlign: "right", flexShrink: "0" } }),
                 ),
             ),
         ));
@@ -18737,11 +18789,15 @@ export function lvxAnimatedListStream(opts: {
         ));
     }
 
+    const rmMotion = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
     const streamBox = lvxH("div", {
+        role: "feed",
+        ariaLive: "polite",
         style: { display: "flex", flexDirection: "column", gap: "6px", width: "100%" },
     });
 
-    opts.items.slice(0, maxVis).forEach((it) => {
+    opts.items.slice(0, maxVis).forEach((it, idx) => {
         const toneColor = it.tone ? `var(--lvx-${it.tone})` : "var(--lvx-brand)";
         const card = lvxH("div", {
             role: "button",
@@ -18750,7 +18806,9 @@ export function lvxAnimatedListStream(opts: {
                 display: "flex", alignItems: "center", gap: "10px", padding: "10px 12px",
                 borderRadius: "var(--lvx-r-md)", background: "var(--lvx-surface-sunken)",
                 border: "1px solid var(--lvx-border)", cursor: "pointer",
-                transition: "transform .2s var(--lvx-ease), box-shadow .2s var(--lvx-ease)",
+                transition: "transform .2s var(--lvx-ease), box-shadow .2s var(--lvx-ease), opacity .25s ease",
+                opacity: rmMotion ? "1" : "0",
+                transform: rmMotion ? "none" : "translateY(-6px)",
             },
             onclick: () => opts.onItemClick?.(it),
             onkeydown: (e: KeyboardEvent) => {
@@ -18791,6 +18849,17 @@ export function lvxAnimatedListStream(opts: {
                 text: it.time,
             }) : null,
         );
+        if (!rmMotion && typeof requestAnimationFrame === "function") {
+            requestAnimationFrame(() => {
+                setTimeout(() => {
+                    card.style.opacity = "1";
+                    card.style.transform = "translateY(0)";
+                }, idx * 50);
+            });
+        } else {
+            card.style.opacity = "1";
+            card.style.transform = "none";
+        }
         streamBox.appendChild(card);
     });
 
@@ -18839,16 +18908,34 @@ export function lvxCursorGlowBentoCard(opts: {
     });
     card.appendChild(glowSheen);
 
-    card.onmousemove = (e: MouseEvent) => {
+    const updateGlowPos = (clientX: number, clientY: number) => {
         const rect = card.getBoundingClientRect();
-        const x = e.clientX - rect.left;
-        const y = e.clientY - rect.top;
+        const x = clientX - rect.left;
+        const y = clientY - rect.top;
         glowSheen.style.background = `radial-gradient(180px circle at ${x}px ${y}px, color-mix(in srgb, ${glowColor} 20%, transparent), transparent 75%)`;
         glowSheen.style.opacity = "1";
     };
-    card.onmouseleave = () => {
-        glowSheen.style.opacity = "0";
+
+    card.onmousemove = (e: MouseEvent) => updateGlowPos(e.clientX, e.clientY);
+    card.onmouseleave = () => { glowSheen.style.opacity = "0"; };
+
+    card.ontouchstart = (e: TouchEvent) => {
+        if (e.touches.length > 0 && e.touches[0]) updateGlowPos(e.touches[0].clientX, e.touches[0].clientY);
     };
+    card.ontouchmove = (e: TouchEvent) => {
+        if (e.touches.length > 0 && e.touches[0]) updateGlowPos(e.touches[0].clientX, e.touches[0].clientY);
+    };
+    card.ontouchend = () => { glowSheen.style.opacity = "0"; };
+    card.ontouchcancel = () => { glowSheen.style.opacity = "0"; };
+
+    if (opts.onClick) {
+        card.onkeydown = (e: KeyboardEvent) => {
+            if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                opts.onClick?.();
+            }
+        };
+    }
 
     const head = lvxH("div", {
         style: {
@@ -18942,13 +19029,17 @@ export function lvxScrambleDecryptText(opts: {
             }
             textSpan.textContent = out;
 
-            if (progress < 1) {
+            if (progress < 1 && typeof requestAnimationFrame === "function") {
                 requestAnimationFrame(tick);
             } else {
                 textSpan.textContent = target;
             }
         };
-        requestAnimationFrame(tick);
+        if (typeof requestAnimationFrame === "function") {
+            requestAnimationFrame(tick);
+        } else {
+            textSpan.textContent = target;
+        }
     };
 
     const triggerBtn = lvxButton({
@@ -19017,12 +19108,21 @@ export function lvxDockMagnificationPod(opts: {
         itemBtns.push({ el: btn, id: it.id });
     });
 
-    root.onmousemove = (e: MouseEvent) => {
-        const mouseX = e.clientX;
+    const rmMotion = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    const handlePointerPos = (clientX: number | null) => {
+        if (rmMotion) return;
+        if (clientX === null) {
+            itemBtns.forEach(({ el }) => {
+                el.style.width = `${baseSize}px`;
+                el.style.height = `${baseSize}px`;
+            });
+            return;
+        }
         itemBtns.forEach(({ el }) => {
             const rect = el.getBoundingClientRect();
             const center = rect.left + rect.width / 2;
-            const dist = Math.abs(mouseX - center);
+            const dist = Math.abs(clientX - center);
             if (dist < distance) {
                 const norm = dist / (distance * 0.5);
                 const scale = Math.exp(-0.5 * norm * norm);
@@ -19036,12 +19136,17 @@ export function lvxDockMagnificationPod(opts: {
         });
     };
 
-    root.onmouseleave = () => {
-        itemBtns.forEach(({ el }) => {
-            el.style.width = `${baseSize}px`;
-            el.style.height = `${baseSize}px`;
-        });
+    root.onmousemove = (e: MouseEvent) => handlePointerPos(e.clientX);
+    root.onmouseleave = () => handlePointerPos(null);
+
+    root.ontouchstart = (e: TouchEvent) => {
+        if (e.touches.length > 0 && e.touches[0]) handlePointerPos(e.touches[0].clientX);
     };
+    root.ontouchmove = (e: TouchEvent) => {
+        if (e.touches.length > 0 && e.touches[0]) handlePointerPos(e.touches[0].clientX);
+    };
+    root.ontouchend = () => handlePointerPos(null);
+    root.ontouchcancel = () => handlePointerPos(null);
 
     return root as HTMLDivElement;
 }
@@ -19088,10 +19193,13 @@ export function lvxMorphingDialogCard(opts: {
 
     const detailsBox = lvxH("div", {
         style: {
-            display: "none", flexDirection: "column", gap: "6px", marginTop: "4px",
-            padding: "10px 12px", borderRadius: "var(--lvx-r-md)", background: "var(--lvx-surface-sunken)",
+            display: "flex", flexDirection: "column", gap: "6px",
+            maxHeight: "0px", opacity: "0", overflow: "hidden",
+            padding: "0 12px", borderRadius: "var(--lvx-r-md)", background: "var(--lvx-surface-sunken)",
             fontSize: "12px", color: "var(--lvx-text)", lineHeight: "1.6",
             borderLeft: "3px solid var(--lvx-brand)", wordBreak: "break-word",
+            transition: "max-height .3s var(--lvx-ease), opacity .25s ease, padding .3s ease, margin .3s ease",
+            margin: "0",
         },
         text: opts.details,
     });
@@ -19103,11 +19211,16 @@ export function lvxMorphingDialogCard(opts: {
         variant: "ghost",
         onClick: () => {
             isOpen = !isOpen;
-            detailsBox.style.display = isOpen ? "flex" : "none";
+            toggleBtn.setAttribute("aria-expanded", String(isOpen));
+            detailsBox.style.maxHeight = isOpen ? "500px" : "0px";
+            detailsBox.style.opacity = isOpen ? "1" : "0";
+            detailsBox.style.padding = isOpen ? "10px 12px" : "0 12px";
+            detailsBox.style.marginTop = isOpen ? "4px" : "0";
             toggleBtn.textContent = isOpen ? "收起简报 ↑" : "展开全屏详情 ↓";
             opts.onToggle?.(isOpen);
         },
     });
+    toggleBtn.setAttribute("aria-expanded", "false");
     root.appendChild(toggleBtn);
 
     return root as HTMLDivElement;
@@ -19187,16 +19300,26 @@ export function lvxCategorySegmentBar(opts: {
 
     // 图例栏
     const legend = lvxH("div", {
-        style: { display: "flex", flexWrap: "wrap", gap: "10px", fontSize: "11px", color: "var(--lvx-text-muted)" },
+        style: { display: "flex", flexWrap: "wrap", gap: "8px 12px", fontSize: "11px", color: "var(--lvx-text-muted)", width: "100%" },
     });
 
     opts.segments.forEach(seg => {
         const pct = Math.round((seg.value / total) * 100);
         const toneColor = seg.tone ? `var(--lvx-${seg.tone})` : "var(--lvx-brand)";
-        const item = lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "5px" } },
-            lvxH("span", { style: { width: "7px", height: "7px", borderRadius: "50%", background: toneColor } }),
-            lvxH("span", { style: { color: "var(--lvx-text)", fontWeight: "500" }, text: seg.label }),
-            lvxH("span", { style: { fontFamily: "var(--lvx-font-num)", fontVariantNumeric: "tabular-nums", color: "var(--lvx-text-faint)" }, text: `${pct}%` }),
+        const item = lvxH("div", {
+            style: { display: "inline-flex", alignItems: "center", gap: "5px", minWidth: "0", maxWidth: "100%" },
+            title: `${seg.label}: ${seg.value} (${pct}%)`,
+        },
+            lvxH("span", { style: { width: "7px", height: "7px", borderRadius: "50%", background: toneColor, flexShrink: "0" } }),
+            lvxH("span", {
+                style: {
+                    color: "var(--lvx-text)", fontWeight: "500",
+                    minWidth: "0", maxWidth: "110px", overflow: "hidden",
+                    textOverflow: "ellipsis", whiteSpace: "nowrap",
+                },
+                text: seg.label,
+            }),
+            lvxH("span", { style: { fontFamily: "var(--lvx-font-num)", fontVariantNumeric: "tabular-nums", color: "var(--lvx-text-faint)", flexShrink: "0" }, text: `${pct}%` }),
         );
         legend.appendChild(item);
     });
@@ -19252,26 +19375,32 @@ export function lvxInteractiveSpoilerCard(opts: {
     });
     root.appendChild(body);
 
-    const mask = lvxH("div", {
-        style: {
-            position: "absolute", bottom: "0", left: "0", right: "0", height: "64px",
-            background: "linear-gradient(180deg, transparent 0%, var(--lvx-surface) 80%)",
-            backdropFilter: "blur(4px)", WebkitBackdropFilter: "blur(4px)",
-            display: "flex", alignItems: "flex-end", justifyContent: "center", paddingBottom: "8px",
-        },
-    });
-
     const toggleBtn = lvxButton({
         label: "揭晓答案 👁",
         sm: true,
         variant: "ghost",
         onClick: () => {
             expanded = !expanded;
+            toggleBtn.setAttribute("aria-expanded", String(expanded));
             body.style.maxHeight = expanded ? "600px" : `${maxH}px`;
             mask.style.background = expanded ? "transparent" : "linear-gradient(180deg, transparent 0%, var(--lvx-surface) 80%)";
             mask.style.backdropFilter = expanded ? "none" : "blur(4px)";
             toggleBtn.textContent = expanded ? "收起遮罩 ▴" : "揭晓答案 👁";
             opts.onToggle?.(expanded);
+        },
+    });
+    toggleBtn.setAttribute("aria-expanded", "false");
+
+    const mask = lvxH("div", {
+        style: {
+            position: "absolute", bottom: "0", left: "0", right: "0", height: "64px",
+            background: "linear-gradient(180deg, transparent 0%, var(--lvx-surface) 80%)",
+            backdropFilter: "blur(4px)", WebkitBackdropFilter: "blur(4px)",
+            display: "flex", alignItems: "flex-end", justifyContent: "center", paddingBottom: "8px",
+            cursor: "pointer",
+        },
+        onclick: (e: MouseEvent) => {
+            if (e.target !== toggleBtn) toggleBtn.click();
         },
     });
     mask.appendChild(toggleBtn);
@@ -19341,17 +19470,34 @@ export function lvxKeyValueTileList(opts: {
                         fontFamily: "var(--lvx-font-num)", fontVariantNumeric: "tabular-nums",
                         fontWeight: "650", color: it.badgeTone ? `var(--lvx-${it.badgeTone})` : "var(--lvx-brand)",
                         background: "var(--lvx-brand-tint)", padding: "1px 6px", borderRadius: "var(--lvx-r-sm)",
+                        maxWidth: "140px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
                     },
                     text: String(it.value),
+                    title: String(it.value),
                 }),
-                lvxButton({
-                    label: "复制",
-                    sm: true,
-                    variant: "ghost",
-                    onClick: () => {
-                        opts.onCopy?.(it);
-                    },
-                }),
+                (() => {
+                    const copyBtn = lvxButton({
+                        label: "复制",
+                        sm: true,
+                        variant: "ghost",
+                        onClick: async () => {
+                            try {
+                                if (typeof navigator !== "undefined" && navigator.clipboard) {
+                                    await navigator.clipboard.writeText(String(it.value));
+                                }
+                            } catch (_) {}
+                            opts.onCopy?.(it);
+                            const origText = copyBtn.textContent;
+                            copyBtn.textContent = "已复制 ✓";
+                            copyBtn.style.color = "var(--lvx-success)";
+                            setTimeout(() => {
+                                copyBtn.textContent = origText;
+                                copyBtn.style.color = "";
+                            }, 1500);
+                        },
+                    });
+                    return copyBtn;
+                })(),
             ),
         );
         listWrap.appendChild(row);
@@ -19376,10 +19522,15 @@ export function lvxMultiSegmentGaugeDial(opts: {
     const pct = clamped / maxVal;
     const angle = Math.round(-90 + pct * 180);
 
+    const rmMotion = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
     const root = lvxH("div", {
         class: "lvx-gauge-dial",
-        role: "region",
+        role: "meter",
         ariaLabel: opts.title,
+        ariaValueNow: clamped,
+        ariaValueMin: 0,
+        ariaValueMax: maxVal,
         style: {
             display: "flex", flexDirection: "column", alignItems: "center", width: "100%",
             maxWidth: "260px", padding: "14px 16px", borderRadius: "var(--lvx-r-lg)",
@@ -19411,12 +19562,25 @@ export function lvxMultiSegmentGaugeDial(opts: {
     activeArc.setAttribute("fill", "none");
     activeArc.setAttribute("stroke", pct >= 0.8 ? "var(--lvx-success)" : pct >= 0.5 ? "var(--lvx-brand)" : "var(--lvx-energy)");
     activeArc.setAttribute("stroke-width", "12");
-    activeArc.setAttribute("stroke-dasharray", `${Math.round(pct * 251.2)} 251.2`);
     activeArc.setAttribute("stroke-linecap", "round");
+    activeArc.style.transition = rmMotion ? "none" : "stroke-dasharray .7s cubic-bezier(0.16, 1, 0.3, 1)";
+    activeArc.setAttribute("stroke-dasharray", rmMotion ? `${Math.round(pct * 251.2)} 251.2` : "0 251.2");
     svg.appendChild(activeArc);
 
     const needleG = document.createElementNS("http://www.w3.org/2000/svg", "g");
-    needleG.setAttribute("transform", `translate(100, 100) rotate(${angle})`);
+    needleG.style.transformOrigin = "100px 100px";
+    needleG.style.transition = rmMotion ? "none" : "transform .7s cubic-bezier(0.34, 1.56, 0.64, 1)";
+    needleG.setAttribute("transform", rmMotion ? `translate(100, 100) rotate(${angle})` : "translate(100, 100) rotate(-90)");
+
+    if (!rmMotion && typeof requestAnimationFrame === "function") {
+        requestAnimationFrame(() => {
+            activeArc.setAttribute("stroke-dasharray", `${Math.round(pct * 251.2)} 251.2`);
+            needleG.setAttribute("transform", `translate(100, 100) rotate(${angle})`);
+        });
+    } else {
+        activeArc.setAttribute("stroke-dasharray", `${Math.round(pct * 251.2)} 251.2`);
+        needleG.setAttribute("transform", `translate(100, 100) rotate(${angle})`);
+    }
     needleG.innerHTML = `
         <line x1="0" y1="0" x2="0" y2="-68" stroke="var(--lvx-text)" stroke-width="3" stroke-linecap="round"/>
         <circle cx="0" cy="0" r="5" fill="var(--lvx-brand)" stroke="var(--lvx-surface)" stroke-width="2"/>
@@ -19483,9 +19647,17 @@ export function lvxExpandableSearchInput(opts: {
         },
     });
 
+    const updateExpanded = (state: boolean) => {
+        expanded = state;
+        triggerBtn.setAttribute("aria-expanded", String(expanded));
+        body.style.width = expanded ? "180px" : "32px";
+        body.style.borderColor = expanded ? "var(--lvx-brand)" : "var(--lvx-border)";
+    };
+
     const triggerBtn = lvxH("button", {
         type: "button",
-        ariaLabel: "展开搜索",
+        ariaLabel: "展开或收起搜索",
+        ariaExpanded: "false",
         style: {
             width: "30px", height: "30px", border: "none", background: "transparent",
             cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center",
@@ -19494,14 +19666,33 @@ export function lvxExpandableSearchInput(opts: {
         text: "🔍",
         onclick: () => {
             if (!expanded) {
-                expanded = true;
-                body.style.width = "180px";
-                body.style.borderColor = "var(--lvx-brand)";
+                updateExpanded(true);
                 input.focus();
+            } else if (!input.value) {
+                updateExpanded(false);
             }
         },
     });
     body.appendChild(triggerBtn);
+
+    const clearBtn = lvxH("button", {
+        type: "button",
+        ariaLabel: "清除搜索内容",
+        style: {
+            display: "none", width: "20px", height: "20px", border: "none",
+            background: "transparent", cursor: "pointer", alignItems: "center",
+            justifyContent: "center", fontSize: "11px", color: "var(--lvx-text-muted)",
+            padding: "0", flexShrink: "0",
+        },
+        text: "✕",
+        onpointerdown: (e: PointerEvent) => e.preventDefault(),
+        onclick: () => {
+            input.value = "";
+            clearBtn.style.display = "none";
+            opts.onClear?.();
+            input.focus();
+        },
+    });
 
     const input = lvxH("input", {
         type: "text",
@@ -19510,25 +19701,26 @@ export function lvxExpandableSearchInput(opts: {
             border: "none", outline: "none", background: "transparent", fontSize: "12px",
             color: "var(--lvx-text)", width: "100%", minWidth: "0", padding: "0 4px",
         },
-        oninput: () => opts.onSearch?.(input.value),
+        oninput: () => {
+            clearBtn.style.display = input.value ? "inline-flex" : "none";
+            opts.onSearch?.(input.value);
+        },
         onblur: () => {
             if (!input.value) {
-                expanded = false;
-                body.style.width = "32px";
-                body.style.borderColor = "var(--lvx-border)";
+                updateExpanded(false);
             }
         },
         onkeydown: (e: KeyboardEvent) => {
             if (e.key === "Escape") {
                 input.value = "";
-                expanded = false;
-                body.style.width = "32px";
-                body.style.borderColor = "var(--lvx-border)";
+                clearBtn.style.display = "none";
+                updateExpanded(false);
                 opts.onClear?.();
             }
         },
     }) as HTMLInputElement;
     body.appendChild(input);
+    body.appendChild(clearBtn);
 
     root.appendChild(body);
     return root as HTMLDivElement;

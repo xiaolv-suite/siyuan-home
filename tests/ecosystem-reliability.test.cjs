@@ -4066,7 +4066,7 @@ test('DL2-13: 269~278 全球高星前沿开源标杆组件契约测试 (Animated
             value: 85,
             statusLabel: "良好"
         });
-        assert.equal(msgd.getAttribute('role'), 'region');
+        assert.equal(msgd.getAttribute('role'), 'meter');
 
         // 278. ExpandableSearchInput
         const esi = api.lvxExpandableSearchInput({

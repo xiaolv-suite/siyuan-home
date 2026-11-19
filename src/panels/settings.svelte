@@ -429,11 +429,9 @@
             demoAction = null;
         });
     };
-
-    import { lvxAutoRoot } from "@/libs/ui/svelte-action";
 </script>
 
-<div class="lv-home lv-settings" use:lvxAutoRoot bind:this={settingsRootEl}>
+<div class="lv-home lv-settings" bind:this={settingsRootEl}>
     <!-- 左侧主分类；模块和提醒等复杂页面在右侧继续细分。 -->
     <nav class="lv-setnav" aria-label={t("settingsTitle")} inert={saving || migrationBusy || demoBusy}>
         <div class="lv-setnav__brand"><span class="lv-setnav__brand-mark" aria-hidden="true"><UiIcon name="home" size={16} /></span><div><b>{t("butler")}</b><span>LV HOME</span></div></div>

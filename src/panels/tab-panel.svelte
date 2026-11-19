@@ -490,11 +490,9 @@
             window.removeEventListener("siyuan-home:settings-replaced", onSettingsReplaced);
         };
     });
-
-    import { lvxAutoRoot } from "@/libs/ui/svelte-action";
 </script>
 
-<div class="lv-home lv-tab" use:lvxAutoRoot={{ surface: "tab" }} bind:this={homeEl}>
+<div class="lv-home lv-tab" bind:this={homeEl}>
     <div class="lv-shell-frame">
         <!-- 1. 左侧极窄导航栏（Rail Navigation） -->
         <TabRailNav

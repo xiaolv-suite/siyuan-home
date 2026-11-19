@@ -539,7 +539,7 @@ to{background-position:-100% 0}
 [data-lv-ui] .lvx-desc__val{color:var(--lvx-text);font-weight:600;text-align:right;min-width:0;overflow:hidden;text-overflow:ellipsis}
 [data-lv-ui] .lvx-codeblock{color-scheme:dark;display:flex;flex-direction:column;border-radius:var(--lvx-r-md);background:var(--lvx-ink);color:var(--lvx-ink-text);border:1px solid #ffffff14;box-shadow:var(--lvx-shadow-2);overflow:hidden}
 [data-lv-ui] .lvx-codeblock__head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 12px;background:#ffffff0d;border-bottom:1px solid #ffffff14;font-size:12px;color:var(--lvx-ink-muted)}
-[data-lv-ui] .lvx-codeblock__pre{margin:0;padding:12px 14px;font-family:ui-monospace,monospace;font-size:12px;line-height:1.55;overflow-x:auto;white-space:pre}
+[data-lv-ui] .lvx-codeblock__pre{margin:0;padding:12px 14px;font-family:"SF Mono",Consolas,monospace;font-size:12px;line-height:1.55;overflow-x:auto;white-space:pre}
 [data-lv-ui] .lvx-heatmap{display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:var(--lvx-r-lg);background:var(--lvx-surface);border:1px solid var(--lvx-border);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-1);width:100%}
 [data-lv-ui] .lvx-heatmap__grid{display:flex;gap:4px;overflow-x:auto;scrollbar-width:thin;padding-bottom:2px}
 [data-lv-ui] .lvx-heatmap__col{display:grid;grid-template-rows:repeat(7,1fr);gap:4px;flex-shrink:0;width:13px}
@@ -567,7 +567,7 @@ to{background-position:-100% 0}
 [data-lv-ui] .lvx-qsheet__btn[data-state="current"]{background:linear-gradient(180deg,#787ceb 0%,var(--lvx-brand) 100%);border-color:var(--lvx-brand);color:var(--lvx-on-brand);box-shadow:inset 0 1px 0 #ffffff47,0 2px 6px color-mix(in srgb,var(--lvx-brand) 32%,transparent)}
 [data-lv-ui] .lvx-diff{display:flex;flex-direction:column;border-radius:var(--lvx-r-lg);border:1px solid var(--lvx-border);background:var(--lvx-surface);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-1);overflow:hidden;font-size:12px}
 [data-lv-ui] .lvx-diff__head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 14px;background:var(--lvx-surface-sunken);border-bottom:1px solid var(--lvx-border);font-weight:600}
-[data-lv-ui] .lvx-diff__line{display:flex;gap:10px;padding:4px 12px;font-family:ui-monospace,monospace;border-bottom:1px solid var(--lvx-border)}
+[data-lv-ui] .lvx-diff__line{display:flex;gap:10px;padding:4px 12px;font-family:"SF Mono",Consolas,monospace;border-bottom:1px solid var(--lvx-border)}
 [data-lv-ui] .lvx-diff__line--del{background:var(--lvx-danger-tint);color:var(--lvx-danger)}
 [data-lv-ui] .lvx-diff__line--add{background:var(--lvx-success-tint);color:var(--lvx-success)}
 [data-lv-ui] .lvx-hlcard{display:flex;flex-direction:column;gap:8px;padding:12px 14px 12px 16px;border-radius:var(--lvx-r-md);background:var(--lvx-surface);border:1px solid var(--lvx-border);border-left:4px solid var(--lvx-energy);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-1)}
@@ -581,7 +581,7 @@ to{background-position:-100% 0}
 [data-lv-ui] .lvx-alphabar__btn:hover{color:var(--lvx-text);background:var(--lvx-neutral-bg)}
 [data-lv-ui] .lvx-alphabar__btn[aria-pressed="true"]{background:linear-gradient(180deg,#787ceb 0%,var(--lvx-brand) 100%);color:var(--lvx-on-brand);box-shadow:inset 0 1px 0 #ffffff47,0 1px 4px color-mix(in srgb,var(--lvx-brand) 30%,transparent)}
 [data-lv-ui] .lvx-phrase{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:var(--lvx-r-md);background:var(--lvx-surface);border:1px solid var(--lvx-border);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-1)}
-[data-lv-ui] .lvx-tvar{display:inline-flex;padding:0 6px;margin:0 2px;border-radius:4px;background:var(--lvx-energy-tint);color:var(--lvx-energy-strong);font-family:ui-monospace,monospace;font-size:12px;font-weight:600}
+[data-lv-ui] .lvx-tvar{display:inline-flex;padding:0 6px;margin:0 2px;border-radius:4px;background:var(--lvx-energy-tint);color:var(--lvx-energy-strong);font-family:"SF Mono",Consolas,monospace;font-size:12px;font-weight:600}
 [data-lv-ui] .lvx-compass{--cp-x:14px;container-type:inline-size;display:flex;flex-direction:column;width:100%;max-width:600px;margin:auto;border-radius:18px;background:var(--lvx-surface);border:1px solid var(--lvx-border-strong);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-3);overflow:hidden;color:var(--lvx-text);font-size:12px}
 [data-lv-ui] .lvx-compass--dock{--cp-x:10px;max-width:300px}
 [data-lv-ui] .lvx-compass__head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px var(--cp-x) 9px;border-bottom:1px solid var(--lvx-border)}
@@ -615,7 +615,7 @@ to{background-position:-100% 0}
 [data-lv-ui] .lvx-compass__tk{display:inline-flex;align-items:center;gap:5px;padding:2px 9px 2px 8px;border:1px solid var(--lvx-border);border-radius:var(--lvx-r-pill);background:var(--lvx-surface);color:var(--lvx-text-muted);font:inherit;font-size:12px;white-space:nowrap;cursor:pointer}
 [data-lv-ui] .lvx-compass__tk:hover{border-color:var(--c);color:var(--lvx-text)}
 [data-lv-ui] .lvx-compass__tk i{width:6px;height:6px;border-radius:50%;background:var(--c)}
-[data-lv-ui] .lvx-compass__tk b{color:var(--lvx-text);font-family:var(--lvx-font-num);font-variant-numeric:tabular-nums}
+[data-lv-ui] .lvx-compass__tk b{color:var(--lvx-text);font-family:var(--lvx-font-num,inherit);font-variant-numeric:tabular-nums}
 [data-lv-ui] .lvx-lpad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 [data-lv-ui] .lvx-lpad__tile{--c:var(--lvx-brand);position:relative;display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0;padding:11px 8px 9px;border:1px solid var(--lvx-border);border-radius:14px;background:radial-gradient(120px circle at 86% 0%,color-mix(in srgb,var(--c) 10%,transparent),transparent 70%) var(--lvx-surface);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-1);text-align:center;cursor:pointer;outline:0;transition:all var(--lvx-dur-2) var(--lvx-ease)}
 [data-lv-ui] .lvx-lpad__tile:hover,[data-lv-ui] .lvx-lpad__tile.is-active{border-color:color-mix(in srgb,var(--c) 38%,transparent);box-shadow:var(--lvx-inner-sheen),0 6px 16px -4px color-mix(in srgb,var(--c) 20%,transparent),0 0 0 1px color-mix(in srgb,var(--c) 28%,transparent);transform:translateY(-2px)}

@@ -3752,3 +3752,98 @@ test('DL2-10: 239~248 全球高星前沿开源标杆组件契约测试 (SnippetC
         c.close();
     }
 });
+
+test('DL2-11: 249~258 全球高星前沿开源标杆组件契约测试 (NumberFlow/DivergentBar/ConnectorTree/BrushTimeline/NestedRadial/LinearWizard/DualConverter/AudioScrubber/BlockLineage/CriteriaMatrix)', () => {
+    const makeEl = tag => {
+        const listeners = {};
+        const el = {
+            tagName: tag, children: [], className: '', textContent: '', innerHTML: '', id: '',
+            style: { setProperty(k, v) { el.style[k] = v; } }, dataset: {}, value: '', disabled: false,
+            classList: {
+                add: c2 => el._cs.add(c2), remove: c2 => el._cs.delete(c2), contains: c2 => el._cs.has(c2),
+                toggle: (c2, force) => { if (force === undefined ? !el._cs.has(c2) : force) el._cs.add(c2); else el._cs.delete(c2); },
+            },
+            _cs: new Set(),
+            setAttribute(k, v) { el[`attr:${k}`] = String(v); },
+            getAttribute(k) { return el[`attr:${k}`] !== undefined ? el[`attr:${k}`] : null; },
+            appendChild(child) { el.children.push(child); return child; },
+            addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
+            dispatch(type, evt) { if (typeof el[`on${type}`] === 'function') el[`on${type}`](evt || {}); for (const fn of (listeners[type] || []).slice()) fn(evt || {}); },
+        };
+        return el;
+    };
+    const mockDoc = {
+        createElement: tag => makeEl(tag),
+        createTextNode: t => ({ nodeType: 3, textContent: String(t), className: '', children: [] }),
+    };
+    const c = load('lv-ui.ts', {}, { document: mockDoc });
+    const api = c.api;
+
+    try {
+        // 249. MorphingNumberFlow
+        const mnf = api.lvxMorphingNumberFlow({ value: 100, prefix: "🔥 ", suffix: " 天" });
+        assert.equal(mnf.getAttribute('role'), 'status');
+
+        // 250. DivergentBarChart
+        const dbc = api.lvxDivergentBarChart({
+            title: "月度收支差额",
+            items: [{ id: "i1", label: "储蓄", value: 500 }, { id: "i2", label: "餐饮", value: -200 }]
+        });
+        assert.equal(dbc.getAttribute('role'), 'region');
+
+        // 251. ConnectorTreeView
+        const ctv = api.lvxConnectorTreeView({
+            title: "题库树",
+            nodes: [{ id: "n1", label: "微积分", children: [{ id: "n2", label: "定积分" }] }]
+        });
+        assert.equal(ctv.getAttribute('role'), 'tree');
+
+        // 252. BrushTimelineSlider
+        const bts = api.lvxBrushTimelineSlider({
+            title: "时序聚焦",
+            points: [{ label: "1月", value: 30 }, { label: "2月", value: 60 }]
+        });
+        assert.equal(bts.getAttribute('role'), 'region');
+
+        // 253. NestedRadialGauge
+        const nrg = api.lvxNestedRadialGauge({
+            rings: [{ id: "r1", label: "总预算", value: 80, colorToken: "var(--lvx-brand)" }]
+        });
+        assert.equal(nrg.getAttribute('role'), 'region');
+
+        // 254. LinearWizard
+        const lw = api.lvxLinearWizard({
+            steps: [{ id: "s1", title: "选择题库" }, { id: "s2", title: "配置规则" }],
+            currentStepIndex: 0
+        });
+        assert.equal(lw.getAttribute('role'), 'navigation');
+
+        // 255. DualUnitConverter
+        const duc = api.lvxDualUnitConverter({
+            units: [{ id: "cny", label: "人民币", symbol: "¥", rate: 1 }, { id: "usd", label: "美元", symbol: "$", rate: 7.2 }],
+            defaultSourceId: "cny",
+            defaultTargetId: "usd"
+        });
+        assert.equal(duc.getAttribute('role'), 'group');
+
+        // 256. AudioWaveScrubber
+        const aws = api.lvxAudioWaveScrubber({ duration: 180, currentTime: 45 });
+        assert.equal(aws.getAttribute('role'), 'slider');
+
+        // 257. BlockGenealogyLineage
+        const bgl = api.lvxBlockGenealogyLineage({
+            rootNode: { id: "b1", type: "root", title: "Raft 论文" }
+        });
+        assert.equal(bgl.getAttribute('role'), 'tree');
+
+        // 258. MultiCriteriaMatrix
+        const mcm = api.lvxMultiCriteriaMatrix({
+            title: "论述题量规",
+            criteria: [{ id: "c1", label: "逻辑性", weight: 0.5, maxScore: 5, currentScore: 4 }]
+        });
+        assert.equal(mcm.getAttribute('role'), 'region');
+
+    } finally {
+        c.close();
+    }
+});

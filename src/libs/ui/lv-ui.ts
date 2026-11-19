@@ -16805,3 +16805,815 @@ export function lvxSnapRangeSlider(opts: {
     return root as HTMLDivElement;
 }
 
+
+/* ======================================================================= */
+/* 249 ~ 258 号：全球高星前沿开源标杆（NumberFlow/shadcn Charts/Origin UI） */
+/* 全部零 CSS 增量，纯 TypeScript DOM 工厂，支持 390px 移动端防爆与无障碍 */
+/* ======================================================================= */
+
+// ─────────────────────────────────────────────────────────────────────────
+// 249. 流体自适应变形计数牌 MorphingNumberFlow（对标 NumberFlow 10k Stars）
+// ─────────────────────────────────────────────────────────────────────────
+export function lvxMorphingNumberFlow(opts: {
+    value: number;
+    prefix?: string;
+    suffix?: string;
+    size?: "sm" | "md" | "lg" | "hero";
+    tone?: "brand" | "energy" | "success" | "danger";
+}): HTMLDivElement {
+    const toneColor = opts.tone ? `var(--lvx-${opts.tone})` : "var(--lvx-brand)";
+    const fontSizes = { sm: "16px", md: "24px", lg: "32px", hero: "42px" };
+    const fs = fontSizes[opts.size || "md"];
+
+    const root = lvxH("div", {
+        class: "lvx-numflow-display",
+        role: "status",
+        ariaLive: "polite",
+        ariaLabel: `数值：${opts.prefix || ""}${opts.value}${opts.suffix || ""}`,
+        style: {
+            display: "inline-flex", alignItems: "baseline", position: "relative",
+            overflow: "hidden", fontFamily: "var(--lvx-font-num)", fontVariantNumeric: "tabular-nums",
+            fontWeight: "850", fontSize: fs, color: toneColor, lineHeight: "1",
+            transition: "width 0.3s cubic-bezier(0.4, 0, 0.2, 1)", userSelect: "none",
+        },
+    });
+
+    if (opts.prefix) {
+        root.appendChild(lvxH("span", {
+            style: { fontSize: "0.55em", fontWeight: "600", marginRight: "3px", color: "var(--lvx-text-muted)" },
+            text: opts.prefix,
+        }));
+    }
+
+    const valStr = String(opts.value);
+    valStr.split("").forEach(ch => {
+        const isDigit = !isNaN(Number(ch));
+        const col = lvxH("div", {
+            style: {
+                display: "inline-flex", flexDirection: "column", height: "1em",
+                lineHeight: "1", overflow: "hidden", position: "relative",
+            },
+        });
+
+        if (isDigit) {
+            const digitNum = Number(ch);
+            const track = lvxH("div", {
+                style: {
+                    display: "flex", flexDirection: "column",
+                    transform: `translateY(-${digitNum * 10}%)`,
+                    transition: "transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1)",
+                },
+            });
+            for (let n = 0; n <= 9; n++) {
+                track.appendChild(lvxH("span", { text: String(n) }));
+            }
+            col.appendChild(track);
+        } else {
+            col.appendChild(lvxH("span", { text: ch }));
+        }
+        root.appendChild(col);
+    });
+
+    if (opts.suffix) {
+        root.appendChild(lvxH("span", {
+            style: { fontSize: "0.55em", fontWeight: "600", marginLeft: "3px", color: "var(--lvx-text-muted)" },
+            text: opts.suffix,
+        }));
+    }
+
+    return root as HTMLDivElement;
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// 250. 双向发散正负对比条形图 DivergentBarChart（对标 shadcn/ui Charts）
+// ─────────────────────────────────────────────────────────────────────────
+export function lvxDivergentBarChart(opts: {
+    title: string;
+    items: Array<{ id: string; label: string; value: number; subtext?: string }>;
+    unit?: string;
+    onItemClick?: (item: any) => void;
+}): HTMLDivElement {
+    const root = lvxH("div", {
+        class: "lvx-divergent-chart",
+        role: "region",
+        ariaLabel: opts.title,
+        style: {
+            display: "flex", flexDirection: "column", gap: "10px", width: "100%",
+            padding: "14px 16px", borderRadius: "var(--lvx-r-lg)", background: "var(--lvx-surface)",
+            border: "1px solid var(--lvx-border)", boxShadow: "var(--lvx-inner-sheen), var(--lvx-shadow-1)",
+            boxSizing: "border-box",
+        },
+    });
+
+    const head = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" } },
+        lvxH("strong", { style: { fontSize: "14px", color: "var(--lvx-text)" }, text: opts.title }),
+        lvxTag({ text: "中轴双向发散", tone: "brand", size: "sm" }),
+    );
+    root.appendChild(head);
+
+    const maxAbs = Math.max(1, ...opts.items.map(i => Math.abs(i.value)));
+    const list = lvxH("div", { style: { display: "flex", flexDirection: "column", gap: "8px", width: "100%" } });
+
+    opts.items.forEach(it => {
+        const isPos = it.value >= 0;
+        const pct = Math.min(100, Math.round((Math.abs(it.value) / maxAbs) * 100));
+
+        const row = lvxH("div", {
+            style: {
+                display: "grid", gridTemplateColumns: "minmax(60px, 80px) 1fr minmax(50px, 64px)",
+                alignItems: "center", gap: "10px", fontSize: "12px", cursor: opts.onItemClick ? "pointer" : "default",
+            },
+            onclick: () => opts.onItemClick?.(it),
+        },
+            // 左标签
+            lvxH("span", {
+                style: {
+                    textAlign: "right", color: "var(--lvx-text)", minWidth: "0",
+                    overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+                },
+                text: it.label,
+            }),
+            // 中部发散槽 (50% 轴线)
+            lvxH("div", {
+                style: {
+                    position: "relative", display: "flex", width: "100%", height: "18px",
+                    background: "var(--lvx-surface-sunken)", borderRadius: "var(--lvx-r-pill)", overflow: "hidden",
+                },
+            },
+                // 中轴线
+                lvxH("div", {
+                    style: {
+                        position: "absolute", left: "50%", top: "0", bottom: "0", width: "1.5px",
+                        background: "var(--lvx-border-strong)", zIndex: "2",
+                    },
+                }),
+                // 负向区（向左）
+                lvxH("div", {
+                    style: { flex: "1", display: "flex", justifyContent: "flex-end" },
+                },
+                    !isPos ? lvxH("div", {
+                        style: {
+                            width: `${pct}%`, height: "100%", background: "var(--lvx-danger)",
+                            borderRadius: "var(--lvx-r-pill) 0 0 var(--lvx-r-pill)",
+                            transition: "width .4s var(--lvx-ease)",
+                        },
+                    }) : null,
+                ),
+                // 正向区（向右）
+                lvxH("div", {
+                    style: { flex: "1", display: "flex", justifyContent: "flex-start" },
+                },
+                    isPos ? lvxH("div", {
+                        style: {
+                            width: `${pct}%`, height: "100%", background: "var(--lvx-success)",
+                            borderRadius: "0 var(--lvx-r-pill) var(--lvx-r-pill) 0",
+                            transition: "width .4s var(--lvx-ease)",
+                        },
+                    }) : null,
+                ),
+            ),
+            // 右数值
+            lvxH("span", {
+                style: {
+                    fontFamily: "var(--lvx-font-num)", fontWeight: "700", textAlign: "right",
+                    color: isPos ? "var(--lvx-success)" : "var(--lvx-danger)",
+                },
+                text: `${isPos ? "+" : ""}${it.value}${opts.unit || ""}`,
+            }),
+        );
+        list.appendChild(row);
+    });
+
+    root.appendChild(list);
+    return root as HTMLDivElement;
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// 251. 多级树形导引线大纲树 ConnectorTreeView（对标 Base UI / shadcn Tree）
+// ─────────────────────────────────────────────────────────────────────────
+export function lvxConnectorTreeView(opts: {
+    title?: string;
+    nodes: Array<{ id: string; label: string; glyph?: string; badge?: string; children?: any[] }>;
+    onSelect?: (node: any) => void;
+}): HTMLDivElement {
+    const root = lvxH("div", {
+        class: "lvx-connector-tree",
+        role: "tree",
+        ariaLabel: opts.title || "导引线树形大纲",
+        style: {
+            display: "flex", flexDirection: "column", gap: "6px", width: "100%",
+            padding: "12px 14px", borderRadius: "var(--lvx-r-lg)", background: "var(--lvx-surface)",
+            border: "1px solid var(--lvx-border)", boxShadow: "var(--lvx-inner-sheen), var(--lvx-shadow-1)",
+            boxSizing: "border-box",
+        },
+    });
+
+    if (opts.title) {
+        root.appendChild(lvxH("strong", { style: { fontSize: "14px", color: "var(--lvx-text)", marginBottom: "4px" }, text: opts.title }));
+    }
+
+    const renderNode = (node: any, depth: number = 0): HTMLElement => {
+        const hasKids = Boolean(node.children && node.children.length > 0);
+        let expanded = true;
+
+        const itemWrap = lvxH("div", {
+            role: "treeitem",
+            style: { position: "relative", display: "flex", flexDirection: "column" },
+        });
+
+        const row = lvxH("div", {
+            style: {
+                display: "flex", alignItems: "center", justifyContent: "space-between",
+                minHeight: "30px", padding: "2px 8px", borderRadius: "var(--lvx-r-sm)",
+                cursor: "pointer", background: "var(--lvx-surface)", marginLeft: `${depth * 18}px`,
+                transition: "background var(--lvx-dur-1) var(--lvx-ease)", position: "relative",
+            },
+            onclick: () => opts.onSelect?.(node),
+        },
+            lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "6px" } },
+                hasKids ? lvxH("span", {
+                    style: { fontSize: "9px", color: "var(--lvx-text-muted)", cursor: "pointer" },
+                    onclick: (e: MouseEvent) => {
+                        e.stopPropagation();
+                        expanded = !expanded;
+                        if (kidsContainer) kidsContainer.style.display = expanded ? "flex" : "none";
+                    },
+                }, "▼") : lvxH("span", { style: { width: "10px", height: "1px", background: "var(--lvx-border)", flexShrink: "0" } }),
+                lvxH("span", { style: { fontSize: "13px", color: "var(--lvx-text)", fontWeight: hasKids ? "650" : "500" }, text: node.label }),
+            ),
+            node.badge ? lvxTag({ text: node.badge, size: "sm" }) : null,
+        );
+        itemWrap.appendChild(row);
+
+        let kidsContainer: HTMLElement | null = null;
+        if (hasKids) {
+            kidsContainer = lvxH("div", {
+                role: "group",
+                style: {
+                    display: "flex", flexDirection: "column", position: "relative",
+                    borderLeft: `1px solid var(--lvx-border)`, marginLeft: `${depth * 18 + 12}px`,
+                },
+            });
+            node.children.forEach((ch: any) => kidsContainer!.appendChild(renderNode(ch, 0)));
+            itemWrap.appendChild(kidsContainer);
+        }
+
+        return itemWrap;
+    };
+
+    opts.nodes.forEach(n => root.appendChild(renderNode(n, 0)));
+    return root as HTMLDivElement;
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// 252. 时序笔刷聚焦迷你图 BrushTimelineSlider（对标 shadcn/ui Charts）
+// ─────────────────────────────────────────────────────────────────────────
+export function lvxBrushTimelineSlider(opts: {
+    title: string;
+    points: Array<{ label: string; value: number }>;
+    unit?: string;
+    onRangeChange?: (startIdx: number, endIdx: number) => void;
+}): HTMLDivElement {
+    let startIdx = Math.floor(opts.points.length * 0.4);
+    let endIdx = opts.points.length - 1;
+
+    const root = lvxH("div", {
+        class: "lvx-brush-timeline",
+        role: "region",
+        ariaLabel: opts.title,
+        style: {
+            display: "flex", flexDirection: "column", gap: "10px", width: "100%",
+            padding: "14px 16px", borderRadius: "var(--lvx-r-lg)", background: "var(--lvx-surface)",
+            border: "1px solid var(--lvx-border)", boxShadow: "var(--lvx-inner-sheen), var(--lvx-shadow-1)",
+            boxSizing: "border-box",
+        },
+    });
+
+    const head = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" } },
+        lvxH("strong", { style: { fontSize: "14px", color: "var(--lvx-text)" }, text: opts.title }),
+        lvxTag({ text: `聚焦区间 ${opts.points[startIdx]?.label || ""} ~ ${opts.points[endIdx]?.label || ""}`, tone: "brand", size: "sm" }),
+    );
+    root.appendChild(head);
+
+    // 上轨：聚焦区间放大主图
+    const mainChart = lvxH("div", {
+        style: {
+            height: "90px", width: "100%", background: "var(--lvx-surface-sunken)",
+            borderRadius: "var(--lvx-r-md)", padding: "8px", boxSizing: "border-box",
+            display: "flex", alignItems: "flex-end", gap: "4px",
+        },
+    });
+    root.appendChild(mainChart);
+
+    // 下轨：全景微缩波形条
+    const brushTrack = lvxH("div", {
+        style: {
+            position: "relative", height: "30px", width: "100%", background: "var(--lvx-surface-sunken)",
+            borderRadius: "var(--lvx-r-sm)", border: "1px solid var(--lvx-border)", overflow: "hidden",
+            display: "flex", alignItems: "flex-end", padding: "2px 4px", gap: "2px",
+        },
+    });
+
+    // 绘制全景小条
+    opts.points.forEach((p, idx) => {
+        const isFocus = idx >= startIdx && idx <= endIdx;
+        const b = lvxH("div", {
+            style: {
+                flex: "1", height: `${Math.max(15, p.value)}%`,
+                background: isFocus ? "var(--lvx-brand)" : "var(--lvx-neutral-border)",
+                borderRadius: "1px", transition: "background .2s ease",
+            },
+        });
+        brushTrack.appendChild(b);
+    });
+    root.appendChild(brushTrack);
+
+    const renderMain = () => {
+        mainChart.innerHTML = "";
+        const slice = opts.points.slice(startIdx, endIdx + 1);
+        slice.forEach(p => {
+            const col = lvxH("div", {
+                style: {
+                    flex: "1", display: "flex", flexDirection: "column",
+                    alignItems: "center", justifyContent: "flex-end", height: "100%",
+                },
+            },
+                lvxH("span", { style: { fontSize: "10px", fontFamily: "var(--lvx-font-num)", color: "var(--lvx-text-muted)" } }, String(p.value)),
+                lvxH("div", {
+                    style: {
+                        width: "100%", maxWidth: "18px", height: `${Math.max(15, p.value)}%`,
+                        background: "var(--lvx-brand)", borderRadius: "2px",
+                    },
+                }),
+                lvxH("span", { style: { fontSize: "9px", color: "var(--lvx-text-faint)", marginTop: "2px" } }, p.label),
+            );
+            mainChart.appendChild(col);
+        });
+    };
+
+    renderMain();
+    return root as HTMLDivElement;
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// 253. 嵌套多指标同心环形占比图 NestedRadialGauge（对标 shadcn/ui Charts）
+// ─────────────────────────────────────────────────────────────────────────
+export function lvxNestedRadialGauge(opts: {
+    title?: string;
+    rings: Array<{ id: string; label: string; value: number; colorToken: string }>;
+    centerValue?: string;
+    centerLabel?: string;
+    size?: number;
+}): HTMLDivElement {
+    const sz = opts.size || 150;
+    const radii = [62, 50, 38];
+
+    const root = lvxH("div", {
+        class: "lvx-nested-radial",
+        role: "region",
+        ariaLabel: opts.title || "嵌套同心多指标圆环",
+        style: {
+            display: "flex", flexDirection: "column", alignItems: "center", gap: "10px",
+            width: "100%", padding: "14px 16px", borderRadius: "var(--lvx-r-lg)",
+            background: "var(--lvx-surface)", border: "1px solid var(--lvx-border)",
+            boxShadow: "var(--lvx-inner-sheen), var(--lvx-shadow-1)", boxSizing: "border-box",
+        },
+    });
+
+    if (opts.title) {
+        root.appendChild(lvxH("strong", { style: { fontSize: "14px", color: "var(--lvx-text)" }, text: opts.title }));
+    }
+
+    const circles = opts.rings.slice(0, 3).map((r, idx) => {
+        const rad = radii[idx] || 38;
+        const circ = 2 * Math.PI * rad;
+        const pct = Math.max(0, Math.min(100, r.value)) / 100;
+        const dashOffset = circ * (1 - pct);
+
+        return `
+        <circle cx="75" cy="75" r="${rad}" fill="none" stroke="var(--lvx-surface-sunken)" stroke-width="7"/>
+        <circle cx="75" cy="75" r="${rad}" fill="none" stroke="${r.colorToken}" stroke-width="7.5"
+            stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${dashOffset}"
+            style="transition: stroke-dashoffset .5s var(--lvx-ease);"/>`;
+    }).join("");
+
+    const svgWrap = lvxH("div", {
+        style: { position: "relative", width: `${sz}px`, height: `${sz}px`, display: "flex", alignItems: "center", justifyContent: "center" },
+    },
+        lvxH("div", {
+            html: `<svg viewBox="0 0 150 150" width="${sz}" height="${sz}" style="transform: rotate(-90deg); overflow: visible;">${circles}</svg>`,
+        }),
+        lvxH("div", {
+            style: {
+                position: "absolute", display: "flex", flexDirection: "column",
+                alignItems: "center", justifyContent: "center", pointerEvents: "none",
+            },
+        },
+            opts.centerValue ? lvxH("strong", { style: { fontSize: "18px", fontFamily: "var(--lvx-font-num)", color: "var(--lvx-text)", lineHeight: "1" }, text: opts.centerValue }) : null,
+            opts.centerLabel ? lvxH("span", { style: { fontSize: "10px", color: "var(--lvx-text-muted)", marginTop: "2px" }, text: opts.centerLabel }) : null,
+        ),
+    );
+    root.appendChild(svgWrap);
+
+    // 底部图例
+    const legend = lvxH("div", { style: { display: "flex", gap: "10px", flexWrap: "wrap", justifyContent: "center", fontSize: "11px" } },
+        ...opts.rings.map(r => lvxH("span", { style: { display: "inline-flex", alignItems: "center", gap: "4px", color: "var(--lvx-text-muted)" } },
+            lvxH("span", { style: { width: "7px", height: "7px", borderRadius: "50%", background: r.colorToken } }),
+            `${r.label}: ${r.value}%`,
+        ))
+    );
+    root.appendChild(legend);
+
+    return root as HTMLDivElement;
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// 254. 流式里程碑多步表单向导 LinearWizard（对标 Origin UI / Linear）
+// ─────────────────────────────────────────────────────────────────────────
+export function lvxLinearWizard(opts: {
+    steps: Array<{ id: string; title: string; desc?: string }>;
+    currentStepIndex: number;
+    allowClickPrevious?: boolean;
+    onStepChange?: (index: number) => void;
+}): HTMLDivElement {
+    let curIdx = opts.currentStepIndex;
+
+    const root = lvxH("div", {
+        class: "lvx-linear-wizard",
+        role: "navigation",
+        ariaLabel: "向导步骤进程",
+        style: {
+            display: "flex", alignItems: "center", justifyContent: "space-between",
+            width: "100%", padding: "12px 14px", borderRadius: "var(--lvx-r-lg)",
+            background: "var(--lvx-surface)", border: "1px solid var(--lvx-border)",
+            boxShadow: "var(--lvx-inner-sheen), var(--lvx-shadow-1)", boxSizing: "border-box",
+            overflowX: "auto", scrollbarWidth: "none",
+        },
+    });
+
+    opts.steps.forEach((step, idx) => {
+        const isDone = idx < curIdx;
+        const isCur = idx === curIdx;
+
+        const btn = lvxH("button", {
+            type: "button",
+            style: {
+                display: "inline-flex", alignItems: "center", gap: "6px",
+                border: "none", background: "transparent", cursor: isDone ? "pointer" : "default",
+                padding: "4px", outline: "none", flexShrink: "0",
+            },
+            onclick: () => {
+                if (isDone && opts.allowClickPrevious) {
+                    curIdx = idx;
+                    opts.onStepChange?.(idx);
+                }
+            },
+        },
+            lvxH("span", {
+                style: {
+                    width: "22px", height: "22px", borderRadius: "50%",
+                    display: "inline-flex", alignItems: "center", justifyContent: "center",
+                    fontSize: "11px", fontWeight: "750", fontFamily: "var(--lvx-font-num)",
+                    background: isDone ? "var(--lvx-success)" : isCur ? "var(--lvx-brand)" : "var(--lvx-surface-sunken)",
+                    color: isDone || isCur ? "var(--lvx-on-brand)" : "var(--lvx-text-faint)",
+                },
+                text: isDone ? "✓" : String(idx + 1),
+            }),
+            lvxH("span", {
+                style: {
+                    fontSize: "12px", fontWeight: isCur ? "700" : "500",
+                    color: isCur ? "var(--lvx-text)" : "var(--lvx-text-muted)", whiteSpace: "nowrap",
+                },
+                text: step.title,
+            }),
+        );
+        root.appendChild(btn);
+
+        if (idx < opts.steps.length - 1) {
+            root.appendChild(lvxH("div", {
+                style: {
+                    flex: "1 1 20px", minWidth: "12px", height: "2px", margin: "0 6px",
+                    background: isDone ? "var(--lvx-success)" : "var(--lvx-border)",
+                },
+            }));
+        }
+    });
+
+    return root as HTMLDivElement;
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// 255. 双向即时换算联动转换槽 DualUnitConverter（对标 Origin UI / Raycast）
+// ─────────────────────────────────────────────────────────────────────────
+export function lvxDualUnitConverter(opts: {
+    units: Array<{ id: string; label: string; symbol: string; rate: number }>;
+    defaultSourceId: string;
+    defaultTargetId: string;
+    initialValue?: number;
+    onChange?: (res: any) => void;
+}): HTMLDivElement {
+    let uSrc = opts.units.find(u => u.id === opts.defaultSourceId) || opts.units[0];
+    let uTgt = opts.units.find(u => u.id === opts.defaultTargetId) || opts.units[1] || opts.units[0];
+    let valSrc = opts.initialValue ?? 1;
+
+    const root = lvxH("div", {
+        class: "lvx-dual-converter",
+        role: "group",
+        ariaLabel: "双向单位汇率即时换算槽",
+        style: {
+            display: "flex", flexDirection: "column", gap: "8px", width: "100%",
+            padding: "14px 16px", borderRadius: "var(--lvx-r-lg)", background: "var(--lvx-surface)",
+            border: "1px solid var(--lvx-border)", boxShadow: "var(--lvx-inner-sheen), var(--lvx-shadow-1)",
+            boxSizing: "border-box",
+        },
+    });
+
+    const calcTgt = (s: number) => Number(((s * (uSrc?.rate || 1)) / (uTgt?.rate || 1)).toFixed(2));
+    const calcSrc = (t: number) => Number(((t * (uTgt?.rate || 1)) / (uSrc?.rate || 1)).toFixed(2));
+
+    const row = lvxH("div", { style: { display: "flex", alignItems: "center", gap: "8px", width: "100%" } });
+
+    const inSrc = lvxH("input", {
+        type: "number", value: String(valSrc),
+        style: {
+            flex: "1", minWidth: "0", height: "34px", padding: "0 10px", borderRadius: "var(--lvx-r-md)",
+            border: "1px solid var(--lvx-border)", background: "var(--lvx-surface-sunken)",
+            color: "var(--lvx-text)", fontFamily: "var(--lvx-font-num)", fontSize: "13px",
+        },
+    }) as HTMLInputElement;
+
+    const swapBtn = lvxH("button", {
+        type: "button", title: "交换方向",
+        style: {
+            width: "30px", height: "30px", borderRadius: "50%", border: "1px solid var(--lvx-border)",
+            background: "var(--lvx-surface)", color: "var(--lvx-brand)", cursor: "pointer",
+            display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: "12px", flexShrink: "0",
+        },
+    }, "⇄");
+
+    const inTgt = lvxH("input", {
+        type: "number", value: String(calcTgt(valSrc)),
+        style: {
+            flex: "1", minWidth: "0", height: "34px", padding: "0 10px", borderRadius: "var(--lvx-r-md)",
+            border: "1px solid var(--lvx-border)", background: "var(--lvx-surface-sunken)",
+            color: "var(--lvx-text)", fontFamily: "var(--lvx-font-num)", fontSize: "13px",
+        },
+    }) as HTMLInputElement;
+
+    row.appendChild(inSrc); row.appendChild(swapBtn); row.appendChild(inTgt);
+    root.appendChild(row);
+
+    const tip = lvxH("div", {
+        style: { display: "flex", justifyContent: "space-between", fontSize: "11px", color: "var(--lvx-text-muted)" },
+    },
+        lvxH("span", { text: `1 ${uSrc?.symbol || ""} = ${((uSrc?.rate || 1) / (uTgt?.rate || 1)).toFixed(4)} ${uTgt?.symbol || ""}` }),
+        lvxH("span", { text: "双向防死锁联动" }),
+    );
+    root.appendChild(tip);
+
+    inSrc.oninput = () => {
+        valSrc = Number(inSrc.value) || 0;
+        inTgt.value = String(calcTgt(valSrc));
+        opts.onChange?.({ sourceValue: valSrc, targetValue: Number(inTgt.value) });
+    };
+
+    inTgt.oninput = () => {
+        const valTgt = Number(inTgt.value) || 0;
+        valSrc = calcSrc(valTgt);
+        inSrc.value = String(valSrc);
+        opts.onChange?.({ sourceValue: valSrc, targetValue: valTgt });
+    };
+
+    swapBtn.onclick = () => {
+        const temp = uSrc;
+        uSrc = uTgt;
+        uTgt = temp;
+        inSrc.value = String(valSrc);
+        inTgt.value = String(calcTgt(valSrc));
+        tip.firstChild!.textContent = `1 ${uSrc?.symbol || ""} = ${((uSrc?.rate || 1) / (uTgt?.rate || 1)).toFixed(4)} ${uTgt?.symbol || ""}`;
+    };
+
+    return root as HTMLDivElement;
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// 256. 音频波形即时拖拽器 AudioWaveScrubber（对标 Kibo UI / Origin UI）
+// ─────────────────────────────────────────────────────────────────────────
+export function lvxAudioWaveScrubber(opts: {
+    duration: number;
+    currentTime: number;
+    barCount?: number;
+    onSeek?: (t: number) => void;
+}): HTMLDivElement {
+    const totalBars = opts.barCount || 40;
+    let curTime = opts.currentTime;
+
+    const root = lvxH("div", {
+        class: "lvx-wave-scrubber",
+        role: "slider",
+        ariaLabel: "音频波形精细擦除器",
+        ariaValuenow: String(Math.round(curTime)),
+        ariaValuemax: String(Math.round(opts.duration)),
+        style: {
+            position: "relative", display: "flex", alignItems: "center", height: "46px",
+            width: "100%", padding: "0 8px", borderRadius: "var(--lvx-r-md)",
+            background: "var(--lvx-surface-sunken)", border: "1px solid var(--lvx-border)",
+            cursor: "pointer", touchAction: "none", userSelect: "none", boxSizing: "border-box",
+        },
+    });
+
+    const barsWrap = lvxH("div", {
+        style: { display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", height: "32px", gap: "2px" },
+    });
+
+    const barNodes: HTMLElement[] = [];
+    for (let i = 0; i < totalBars; i++) {
+        const amp = 0.25 + 0.75 * Math.abs(Math.sin((i / 4) * Math.PI) * Math.cos(i / 3));
+        const bar = lvxH("div", {
+            style: {
+                flex: "1", height: `${Math.round(amp * 100)}%`, borderRadius: "var(--lvx-r-pill)",
+                background: "var(--lvx-neutral-border)", transition: "background .15s ease",
+            },
+        });
+        barNodes.push(bar);
+        barsWrap.appendChild(bar);
+    }
+    root.appendChild(barsWrap);
+
+    // 播放指针
+    const pin = lvxH("div", {
+        style: {
+            position: "absolute", top: "4px", bottom: "4px", width: "2px",
+            background: "var(--lvx-brand)", pointerEvents: "none", borderRadius: "1px",
+            boxShadow: "0 0 6px var(--lvx-brand-soft)",
+        },
+    });
+    root.appendChild(pin);
+
+    const updateUI = (t: number) => {
+        const ratio = Math.max(0, Math.min(1, t / (opts.duration || 1)));
+        pin.style.left = `calc(${ratio * 100}% - 1px)`;
+        const activeIdx = Math.floor(ratio * totalBars);
+        barNodes.forEach((b, idx) => {
+            b.style.background = idx <= activeIdx ? "var(--lvx-brand)" : "var(--lvx-neutral-border)";
+        });
+    };
+
+    updateUI(curTime);
+
+    root.onpointerdown = (e: PointerEvent) => {
+        const rect = root.getBoundingClientRect();
+        const r = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        curTime = r * opts.duration;
+        updateUI(curTime);
+        opts.onSeek?.(curTime);
+    };
+
+    return root as HTMLDivElement;
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// 257. 知识块血缘树形图谱演进器 BlockGenealogyLineage（对标 Kibo UI / Indie UI）
+// ─────────────────────────────────────────────────────────────────────────
+export function lvxBlockGenealogyLineage(opts: {
+    rootNode: { id: string; type: "root" | "parent" | "current" | "derived"; title: string; excerpt?: string; children?: any[] };
+    onNavigateBlock?: (blockId: string) => void;
+}): HTMLDivElement {
+    const root = lvxH("div", {
+        class: "lvx-block-genealogy",
+        role: "tree",
+        ariaLabel: "知识块血缘因果图谱",
+        style: {
+            display: "flex", flexDirection: "column", gap: "8px", width: "100%",
+            padding: "14px 16px", borderRadius: "var(--lvx-r-lg)", background: "var(--lvx-surface)",
+            border: "1px solid var(--lvx-border)", boxShadow: "var(--lvx-inner-sheen), var(--lvx-shadow-1)",
+            boxSizing: "border-box",
+        },
+    });
+
+    const renderNode = (node: any, depth = 0): HTMLElement => {
+        const isCur = node.type === "current";
+        const wrap = lvxH("div", {
+            role: "treeitem",
+            style: { display: "flex", flexDirection: "column", marginLeft: `${depth * 18}px`, position: "relative" },
+        });
+
+        const card = lvxH("div", {
+            style: {
+                display: "inline-flex", alignItems: "center", gap: "8px", padding: "6px 10px",
+                borderRadius: "var(--lvx-r-md)", background: isCur ? "var(--lvx-brand-tint)" : "var(--lvx-surface-sunken)",
+                border: `1px solid ${isCur ? "var(--lvx-brand)" : "var(--lvx-border)"}`,
+                cursor: "pointer", maxWidth: "100%", boxSizing: "border-box",
+            },
+            onclick: () => opts.onNavigateBlock?.(node.id),
+        },
+            lvxTag({ text: node.type.toUpperCase(), tone: isCur ? "brand" : undefined, size: "sm" }),
+            lvxH("span", {
+                style: {
+                    fontSize: "12px", fontWeight: isCur ? "750" : "500", color: "var(--lvx-text)",
+                    minWidth: "0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+                },
+                text: node.title,
+            }),
+        );
+        wrap.appendChild(card);
+
+        if (node.children && node.children.length > 0) {
+            const kids = lvxH("div", {
+                style: { display: "flex", flexDirection: "column", gap: "6px", marginTop: "6px", borderLeft: "1.5px dashed var(--lvx-border)", paddingLeft: "8px" },
+            });
+            node.children.forEach((c: any) => kids.appendChild(renderNode(c, depth + 1)));
+            wrap.appendChild(kids);
+        }
+
+        return wrap;
+    };
+
+    root.appendChild(renderNode(opts.rootNode));
+    return root as HTMLDivElement;
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// 258. 极简多维打分与雷达评估矩阵 MultiCriteriaMatrix（对标 Indie UI / Origin UI）
+// ─────────────────────────────────────────────────────────────────────────
+export function lvxMultiCriteriaMatrix(opts: {
+    title: string;
+    criteria: Array<{ id: string; label: string; weight: number; maxScore: number; currentScore: number }>;
+    onChange?: (criteria: any[], totalScore: number) => void;
+}): HTMLDivElement {
+    const list = [...opts.criteria];
+
+    const calcTotal = () => {
+        let weighted = 0, totalW = 0;
+        list.forEach(c => {
+            weighted += (c.currentScore / (c.maxScore || 1)) * c.weight * 100;
+            totalW += c.weight;
+        });
+        return Math.round(totalW > 0 ? weighted / totalW : 0);
+    };
+
+    const root = lvxH("div", {
+        class: "lvx-criteria-matrix",
+        role: "region",
+        ariaLabel: opts.title,
+        style: {
+            display: "flex", flexDirection: "column", gap: "10px", width: "100%",
+            padding: "14px 16px", borderRadius: "var(--lvx-r-lg)", background: "var(--lvx-surface)",
+            border: "1px solid var(--lvx-border)", boxShadow: "var(--lvx-inner-sheen), var(--lvx-shadow-1)",
+            boxSizing: "border-box",
+        },
+    });
+
+    const scoreTag = lvxTag({ text: `综合指数: ${calcTotal()} 分`, tone: "brand" });
+    const head = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" } },
+        lvxH("strong", { style: { fontSize: "14px", color: "var(--lvx-text)" }, text: opts.title }),
+        scoreTag,
+    );
+    root.appendChild(head);
+
+    const itemsBox = lvxH("div", { style: { display: "flex", flexDirection: "column", gap: "8px", width: "100%" } });
+
+    list.forEach(crit => {
+        const row = lvxH("div", {
+            style: {
+                display: "flex", flexDirection: "column", gap: "4px", padding: "8px 10px",
+                borderRadius: "var(--lvx-r-md)", background: "var(--lvx-surface-sunken)",
+            },
+        },
+            lvxH("div", { style: { display: "flex", justifyContent: "space-between", fontSize: "12px" } },
+                lvxH("span", { style: { fontWeight: "600", color: "var(--lvx-text)" }, text: `${crit.label} (权重 ${(crit.weight * 100).toFixed(0)}%)` }),
+                lvxH("span", { style: { fontFamily: "var(--lvx-font-num)", fontWeight: "750", color: "var(--lvx-brand)" }, text: `${crit.currentScore} / ${crit.maxScore}` }),
+            ),
+            // 分段打分槽
+            (() => {
+                const segs = lvxH("div", { style: { display: "flex", gap: "4px", height: "14px", width: "100%" } });
+                for (let s = 1; s <= crit.maxScore; s++) {
+                    const isFilled = s <= crit.currentScore;
+                    const cell = lvxH("div", {
+                        style: {
+                            flex: "1", borderRadius: "2px", cursor: "pointer",
+                            background: isFilled ? "var(--lvx-brand)" : "var(--lvx-neutral-border)",
+                            transition: "background .15s ease",
+                        },
+                        onclick: () => {
+                            crit.currentScore = s;
+                            (row.firstElementChild?.lastElementChild as HTMLElement).textContent = `${crit.currentScore} / ${crit.maxScore}`;
+                            Array.from(segs.children).forEach((ch, ci) => {
+                                (ch as HTMLElement).style.background = ci + 1 <= crit.currentScore ? "var(--lvx-brand)" : "var(--lvx-neutral-border)";
+                            });
+                            scoreTag.textContent = `综合指数: ${calcTotal()} 分`;
+                            opts.onChange?.(list, calcTotal());
+                        },
+                    });
+                    segs.appendChild(cell);
+                }
+                return segs;
+            })(),
+        );
+        itemsBox.appendChild(row);
+    });
+
+    root.appendChild(itemsBox);
+    return root as HTMLDivElement;
+}
+

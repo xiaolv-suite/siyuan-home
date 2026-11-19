@@ -18698,3 +18698,838 @@ export function lvxMiniNoticeTray(opts: {
 
     return root as HTMLDivElement;
 }
+
+
+// ─────────────────────────────────────────────────────────────────────────
+// 269. 弹性流式进场通知队列 AnimatedListStream（对标 Magic UI 14.8k+ Stars）
+// ─────────────────────────────────────────────────────────────────────────
+export interface LvxAnimatedListItem {
+    id: string;
+    title: string;
+    detail?: string;
+    tone?: "brand" | "success" | "warn" | "danger" | "energy";
+    time?: string;
+}
+
+export function lvxAnimatedListStream(opts: {
+    items: LvxAnimatedListItem[];
+    maxVisible?: number;
+    title?: string;
+    onItemClick?: (item: LvxAnimatedListItem) => void;
+}): HTMLDivElement {
+    const maxVis = opts.maxVisible ?? 4;
+    const root = lvxH("div", {
+        class: "lvx-animated-list",
+        role: "region",
+        ariaLabel: opts.title || "活动通知流",
+        style: {
+            display: "flex", flexDirection: "column", gap: "8px", width: "100%",
+            padding: "14px 16px", borderRadius: "var(--lvx-r-lg)", background: "var(--lvx-surface)",
+            border: "1px solid var(--lvx-border)", boxShadow: "var(--lvx-inner-sheen), var(--lvx-shadow-1)",
+            boxSizing: "border-box", overflow: "hidden",
+        },
+    });
+
+    if (opts.title) {
+        root.appendChild(lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" } },
+            lvxH("strong", { style: { fontSize: "14px", color: "var(--lvx-text)" }, text: opts.title }),
+            lvxTag({ text: `${opts.items.length} 条动态`, tone: "brand", size: "sm" }),
+        ));
+    }
+
+    const streamBox = lvxH("div", {
+        style: { display: "flex", flexDirection: "column", gap: "6px", width: "100%" },
+    });
+
+    opts.items.slice(0, maxVis).forEach((it) => {
+        const toneColor = it.tone ? `var(--lvx-${it.tone})` : "var(--lvx-brand)";
+        const card = lvxH("div", {
+            role: "button",
+            tabIndex: 0,
+            style: {
+                display: "flex", alignItems: "center", gap: "10px", padding: "10px 12px",
+                borderRadius: "var(--lvx-r-md)", background: "var(--lvx-surface-sunken)",
+                border: "1px solid var(--lvx-border)", cursor: "pointer",
+                transition: "transform .2s var(--lvx-ease), box-shadow .2s var(--lvx-ease)",
+            },
+            onclick: () => opts.onItemClick?.(it),
+            onkeydown: (e: KeyboardEvent) => {
+                if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    opts.onItemClick?.(it);
+                }
+            },
+        },
+            lvxH("span", {
+                "aria-hidden": "true",
+                style: {
+                    width: "8px", height: "8px", borderRadius: "50%", background: toneColor,
+                    boxShadow: `0 0 6px ${toneColor}`, flexShrink: "0",
+                },
+            }),
+            lvxH("div", { style: { display: "flex", flexDirection: "column", gap: "2px", minWidth: "0", flex: "1 1 auto" } },
+                lvxH("span", {
+                    style: {
+                        fontSize: "12px", fontWeight: "650", color: "var(--lvx-text)",
+                        minWidth: "0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+                    },
+                    text: it.title,
+                }),
+                it.detail ? lvxH("span", {
+                    style: {
+                        fontSize: "11px", color: "var(--lvx-text-muted)",
+                        minWidth: "0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+                    },
+                    text: it.detail,
+                }) : null,
+            ),
+            it.time ? lvxH("span", {
+                style: {
+                    fontSize: "10px", color: "var(--lvx-text-faint)", flexShrink: "0",
+                    fontFamily: "var(--lvx-font-num)", fontVariantNumeric: "tabular-nums",
+                },
+                text: it.time,
+            }) : null,
+        );
+        streamBox.appendChild(card);
+    });
+
+    root.appendChild(streamBox);
+    return root as HTMLDivElement;
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// 270. 光感跟随外发光便当卡 CursorGlowBentoCard（对标 Aceternity UI 16.2k+ Stars）
+// ─────────────────────────────────────────────────────────────────────────
+export function lvxCursorGlowBentoCard(opts: {
+    title: string;
+    subtitle?: string;
+    tag?: string;
+    tagTone?: "brand" | "energy" | "success" | "warn";
+    snippet?: string;
+    glowColor?: string;
+    onClick?: () => void;
+}): HTMLDivElement {
+    const glowColor = opts.glowColor || "var(--lvx-brand)";
+
+    const card = lvxH("div", {
+        class: "lvx-cursor-glow-card",
+        role: opts.onClick ? "button" : "region",
+        tabIndex: opts.onClick ? 0 : undefined,
+        ariaLabel: opts.title,
+        style: {
+            position: "relative", borderRadius: "var(--lvx-r-lg)",
+            background: "var(--lvx-surface)", border: "1px solid var(--lvx-border)",
+            boxShadow: "var(--lvx-inner-sheen), var(--lvx-shadow-1)",
+            padding: "16px 18px", boxSizing: "border-box", overflow: "hidden",
+            cursor: opts.onClick ? "pointer" : "default", width: "100%",
+            transition: "border-color .2s var(--lvx-ease), box-shadow .2s var(--lvx-ease)",
+        },
+        onclick: opts.onClick,
+    });
+
+    const glowSheen = lvxH("div", {
+        "aria-hidden": "true",
+        style: {
+            position: "absolute", inset: "0", pointerEvents: "none", userSelect: "none",
+            borderRadius: "inherit", opacity: "0",
+            transition: "opacity .2s var(--lvx-ease)",
+            background: `radial-gradient(180px circle at 50% 50%, color-mix(in srgb, ${glowColor} 18%, transparent), transparent 75%)`,
+        },
+    });
+    card.appendChild(glowSheen);
+
+    card.onmousemove = (e: MouseEvent) => {
+        const rect = card.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        glowSheen.style.background = `radial-gradient(180px circle at ${x}px ${y}px, color-mix(in srgb, ${glowColor} 20%, transparent), transparent 75%)`;
+        glowSheen.style.opacity = "1";
+    };
+    card.onmouseleave = () => {
+        glowSheen.style.opacity = "0";
+    };
+
+    const head = lvxH("div", {
+        style: {
+            position: "relative", zIndex: "1", display: "flex", justifyContent: "space-between",
+            alignItems: "center", gap: "8px", flexWrap: "wrap", marginBottom: "8px",
+        },
+    },
+        lvxH("div", { style: { display: "flex", flexDirection: "column", gap: "2px", minWidth: "0", flex: "1 1 auto" } },
+            lvxH("strong", { style: { fontSize: "14px", color: "var(--lvx-text)", minWidth: "0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, text: opts.title }),
+            opts.subtitle ? lvxH("span", { style: { fontSize: "11px", color: "var(--lvx-text-muted)" }, text: opts.subtitle }) : null,
+        ),
+        opts.tag ? lvxTag({ text: opts.tag, tone: opts.tagTone || "brand", size: "sm" }) : null,
+    );
+    card.appendChild(head);
+
+    if (opts.snippet) {
+        card.appendChild(lvxH("p", {
+            style: {
+                position: "relative", zIndex: "1", margin: "0", fontSize: "12px",
+                color: "var(--lvx-text-muted)", lineHeight: "1.5",
+            },
+            text: opts.snippet,
+        }));
+    }
+
+    return card as HTMLDivElement;
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// 271. 字符矩阵解密渲染文本 ScrambleDecryptText（对标 React Bits 8.8k+ Stars）
+// ─────────────────────────────────────────────────────────────────────────
+export function lvxScrambleDecryptText(opts: {
+    text: string;
+    label?: string;
+    duration?: number;
+    cipherChars?: string;
+    autoTrigger?: boolean;
+}): HTMLDivElement {
+    const cipherChars = opts.cipherChars || "!<>-_\\/[]{}—=+*^?#";
+    const duration = opts.duration || 450;
+    const rmMotion = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    const root = lvxH("div", {
+        class: "lvx-scramble-text-box",
+        role: "region",
+        ariaLabel: opts.label || "字符矩阵解密组件",
+        style: {
+            display: "inline-flex", alignItems: "center", gap: "8px", padding: "6px 10px",
+            borderRadius: "var(--lvx-r-md)", background: "var(--lvx-surface-sunken)",
+            border: "1px solid var(--lvx-border)", boxSizing: "border-box", maxWidth: "100%",
+        },
+    });
+
+    if (opts.label) {
+        root.appendChild(lvxH("span", { style: { fontSize: "11px", color: "var(--lvx-text-muted)", flexShrink: "0" }, text: opts.label }));
+    }
+
+    const textSpan = lvxH("span", {
+        style: {
+            fontFamily: "var(--lvx-font-num), monospace", fontVariantNumeric: "tabular-nums",
+            fontSize: "13px", fontWeight: "700", color: "var(--lvx-brand)",
+            letterSpacing: "0.2px", minWidth: "0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+        },
+        text: opts.text,
+    });
+    root.appendChild(textSpan);
+
+    const runDecrypt = () => {
+        if (rmMotion) {
+            textSpan.textContent = opts.text;
+            return;
+        }
+        const target = opts.text;
+        const len = target.length;
+        const startTime = Date.now();
+
+        const tick = () => {
+            const elapsed = Date.now() - startTime;
+            const progress = Math.min(1, elapsed / duration);
+            const resolvedCount = Math.floor(progress * len);
+
+            let out = "";
+            for (let i = 0; i < len; i++) {
+                if (target[i] === " " || target[i] === "\n") {
+                    out += target[i];
+                } else if (i < resolvedCount) {
+                    out += target[i];
+                } else {
+                    out += cipherChars[Math.floor(Math.random() * cipherChars.length)] || "*";
+                }
+            }
+            textSpan.textContent = out;
+
+            if (progress < 1) {
+                requestAnimationFrame(tick);
+            } else {
+                textSpan.textContent = target;
+            }
+        };
+        requestAnimationFrame(tick);
+    };
+
+    const triggerBtn = lvxButton({
+        label: "解密揭示",
+        sm: true,
+        variant: "ghost",
+        onClick: runDecrypt,
+    });
+    root.appendChild(triggerBtn);
+
+    if (opts.autoTrigger) {
+        runDecrypt();
+    }
+
+    return root as HTMLDivElement;
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// 272. 流体放大磁吸浮动胶囊 DockMagnificationPod（对标 React Bits / Indie UI 8.8k+ Stars）
+// ─────────────────────────────────────────────────────────────────────────
+export function lvxDockMagnificationPod(opts: {
+    items: Array<{ id: string; label: string; iconText?: string; tone?: "brand" | "energy" | "success" | "danger"; onClick: () => void }>;
+    baseSize?: number;
+    maxSize?: number;
+}): HTMLDivElement {
+    const baseSize = opts.baseSize || 36;
+    const maxSize = opts.maxSize || 50;
+    const distance = 90;
+
+    const root = lvxH("div", {
+        class: "lvx-dock-pod",
+        role: "toolbar",
+        ariaLabel: "浮动快捷操作舱",
+        style: {
+            display: "inline-flex", alignItems: "flex-end", gap: "6px", padding: "6px 10px",
+            borderRadius: "var(--lvx-r-pill)",
+            background: "color-mix(in srgb, var(--lvx-surface) 82%, transparent)",
+            backdropFilter: "blur(16px)", WebkitBackdropFilter: "blur(16px)",
+            border: "1px solid var(--lvx-border-strong)",
+            boxShadow: "var(--lvx-inner-sheen), var(--lvx-shadow-3)",
+            userSelect: "none", boxSizing: "border-box", maxWidth: "100%", overflowX: "auto",
+        },
+    });
+
+    const itemBtns: Array<{ el: HTMLButtonElement; id: string }> = [];
+
+    opts.items.forEach(it => {
+        const toneColor = it.tone ? `var(--lvx-${it.tone})` : "var(--lvx-brand)";
+        const btn = lvxH("button", {
+            type: "button",
+            ariaLabel: it.label,
+            title: it.label,
+            style: {
+                width: `${baseSize}px`, height: `${baseSize}px`, borderRadius: "var(--lvx-r-pill)",
+                border: "1px solid var(--lvx-border)", background: "var(--lvx-surface-elevated)",
+                color: toneColor, cursor: "pointer", display: "inline-flex",
+                alignItems: "center", justifyContent: "center", fontSize: "14px", fontWeight: "700",
+                padding: "0", outline: "none", flexShrink: "0",
+                transition: "width .15s ease-out, height .15s ease-out, transform .15s ease-out",
+            },
+            onclick: it.onClick,
+            text: it.iconText || it.label.slice(0, 1),
+        }) as HTMLButtonElement;
+
+        root.appendChild(btn);
+        itemBtns.push({ el: btn, id: it.id });
+    });
+
+    root.onmousemove = (e: MouseEvent) => {
+        const mouseX = e.clientX;
+        itemBtns.forEach(({ el }) => {
+            const rect = el.getBoundingClientRect();
+            const center = rect.left + rect.width / 2;
+            const dist = Math.abs(mouseX - center);
+            if (dist < distance) {
+                const norm = dist / (distance * 0.5);
+                const scale = Math.exp(-0.5 * norm * norm);
+                const s = Math.round(baseSize + (maxSize - baseSize) * scale);
+                el.style.width = `${s}px`;
+                el.style.height = `${s}px`;
+            } else {
+                el.style.width = `${baseSize}px`;
+                el.style.height = `${baseSize}px`;
+            }
+        });
+    };
+
+    root.onmouseleave = () => {
+        itemBtns.forEach(({ el }) => {
+            el.style.width = `${baseSize}px`;
+            el.style.height = `${baseSize}px`;
+        });
+    };
+
+    return root as HTMLDivElement;
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// 273. 变形展开原位弹窗卡 MorphingDialogCard（对标 Magic UI / Motion Primitives 14.8k+ Stars）
+// ─────────────────────────────────────────────────────────────────────────
+export function lvxMorphingDialogCard(opts: {
+    title: string;
+    subtitle?: string;
+    tag?: string;
+    summary: string;
+    details: string;
+    onToggle?: (open: boolean) => void;
+}): HTMLDivElement {
+    let isOpen = false;
+
+    const root = lvxH("div", {
+        class: "lvx-morphing-card",
+        role: "article",
+        ariaLabel: opts.title,
+        style: {
+            display: "flex", flexDirection: "column", gap: "8px", width: "100%",
+            padding: "16px", borderRadius: "var(--lvx-r-lg)", background: "var(--lvx-surface)",
+            border: "1px solid var(--lvx-border)", boxShadow: "var(--lvx-inner-sheen), var(--lvx-shadow-1)",
+            boxSizing: "border-box", transition: "all .25s var(--lvx-ease)",
+        },
+    });
+
+    const head = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" } },
+        lvxH("div", { style: { display: "flex", flexDirection: "column", gap: "2px", minWidth: "0", flex: "1 1 auto" } },
+            lvxH("strong", { style: { fontSize: "14px", color: "var(--lvx-text)", minWidth: "0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, text: opts.title }),
+            opts.subtitle ? lvxH("span", { style: { fontSize: "11px", color: "var(--lvx-text-muted)" }, text: opts.subtitle }) : null,
+        ),
+        opts.tag ? lvxTag({ text: opts.tag, tone: "brand", size: "sm" }) : null,
+    );
+    root.appendChild(head);
+
+    const summaryText = lvxH("p", {
+        style: { margin: "0", fontSize: "12px", color: "var(--lvx-text-muted)", lineHeight: "1.5" },
+        text: opts.summary,
+    });
+    root.appendChild(summaryText);
+
+    const detailsBox = lvxH("div", {
+        style: {
+            display: "none", flexDirection: "column", gap: "6px", marginTop: "4px",
+            padding: "10px 12px", borderRadius: "var(--lvx-r-md)", background: "var(--lvx-surface-sunken)",
+            fontSize: "12px", color: "var(--lvx-text)", lineHeight: "1.6",
+            borderLeft: "3px solid var(--lvx-brand)", wordBreak: "break-word",
+        },
+        text: opts.details,
+    });
+    root.appendChild(detailsBox);
+
+    const toggleBtn = lvxButton({
+        label: "展开全屏详情 ↓",
+        sm: true,
+        variant: "ghost",
+        onClick: () => {
+            isOpen = !isOpen;
+            detailsBox.style.display = isOpen ? "flex" : "none";
+            toggleBtn.textContent = isOpen ? "收起简报 ↑" : "展开全屏详情 ↓";
+            opts.onToggle?.(isOpen);
+        },
+    });
+    root.appendChild(toggleBtn);
+
+    return root as HTMLDivElement;
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// 274. 多分类比例分段条形图 CategorySegmentBar（对标 Tremor Raw 16.8k+ Stars）
+// ─────────────────────────────────────────────────────────────────────────
+export interface LvxCategorySegment {
+    id: string;
+    label: string;
+    value: number;
+    tone?: "brand" | "energy" | "success" | "warn" | "danger" | "neutral";
+}
+
+export function lvxCategorySegmentBar(opts: {
+    title: string;
+    segments: LvxCategorySegment[];
+    markerPercentage?: number;
+    markerLabel?: string;
+}): HTMLDivElement {
+    const total = Math.max(1, opts.segments.reduce((acc, s) => acc + s.value, 0));
+
+    const root = lvxH("div", {
+        class: "lvx-category-bar",
+        role: "region",
+        ariaLabel: opts.title,
+        style: {
+            display: "flex", flexDirection: "column", gap: "10px", width: "100%",
+            padding: "14px 16px", borderRadius: "var(--lvx-r-lg)", background: "var(--lvx-surface)",
+            border: "1px solid var(--lvx-border)", boxShadow: "var(--lvx-inner-sheen), var(--lvx-shadow-1)",
+            boxSizing: "border-box",
+        },
+    });
+
+    const head = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" } },
+        lvxH("strong", { style: { fontSize: "14px", color: "var(--lvx-text)" }, text: opts.title }),
+        lvxTag({ text: `总计: ${total}`, tone: "brand", size: "sm" }),
+    );
+    root.appendChild(head);
+
+    // 水平分段槽轨道
+    const trackWrap = lvxH("div", {
+        style: {
+            position: "relative", display: "flex", gap: "2px", width: "100%", height: "12px",
+            borderRadius: "var(--lvx-r-pill)", overflow: "hidden", background: "var(--lvx-surface-sunken)",
+            boxShadow: "var(--lvx-inner-recess)",
+        },
+    });
+
+    opts.segments.forEach(seg => {
+        const pct = Math.round((seg.value / total) * 100);
+        const toneColor = seg.tone ? `var(--lvx-${seg.tone})` : "var(--lvx-brand)";
+        const bar = lvxH("div", {
+            style: {
+                flex: String(Math.max(1, seg.value)), height: "100%", background: toneColor,
+                transition: "opacity .15s ease",
+            },
+            title: `${seg.label}: ${seg.value} (${pct}%)`,
+        });
+        trackWrap.appendChild(bar);
+    });
+
+    if (opts.markerPercentage !== undefined) {
+        const marker = lvxH("div", {
+            "aria-hidden": "true",
+            title: opts.markerLabel || `标杆: ${opts.markerPercentage}%`,
+            style: {
+                position: "absolute", left: `${opts.markerPercentage}%`, top: "-2px", bottom: "-2px",
+                width: "2px", background: "var(--lvx-text)", zIndex: "2", transform: "translateX(-50%)",
+                boxShadow: "0 0 3px rgba(0,0,0,0.4)",
+            },
+        });
+        trackWrap.appendChild(marker);
+    }
+    root.appendChild(trackWrap);
+
+    // 图例栏
+    const legend = lvxH("div", {
+        style: { display: "flex", flexWrap: "wrap", gap: "10px", fontSize: "11px", color: "var(--lvx-text-muted)" },
+    });
+
+    opts.segments.forEach(seg => {
+        const pct = Math.round((seg.value / total) * 100);
+        const toneColor = seg.tone ? `var(--lvx-${seg.tone})` : "var(--lvx-brand)";
+        const item = lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "5px" } },
+            lvxH("span", { style: { width: "7px", height: "7px", borderRadius: "50%", background: toneColor } }),
+            lvxH("span", { style: { color: "var(--lvx-text)", fontWeight: "500" }, text: seg.label }),
+            lvxH("span", { style: { fontFamily: "var(--lvx-font-num)", fontVariantNumeric: "tabular-nums", color: "var(--lvx-text-faint)" }, text: `${pct}%` }),
+        );
+        legend.appendChild(item);
+    });
+    root.appendChild(legend);
+
+    return root as HTMLDivElement;
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// 275. 雾面防剧透折叠遮罩卡 InteractiveSpoilerCard（对标 Mantine / Telegram 26.5k+ Stars）
+// ─────────────────────────────────────────────────────────────────────────
+export function lvxInteractiveSpoilerCard(opts: {
+    title: string;
+    content: string;
+    badge?: string;
+    maxHeight?: number;
+    onToggle?: (expanded: boolean) => void;
+}): HTMLDivElement {
+    let expanded = false;
+    const maxH = opts.maxHeight || 90;
+
+    const root = lvxH("div", {
+        class: "lvx-spoiler-card",
+        role: "region",
+        ariaLabel: opts.title,
+        style: {
+            position: "relative", width: "100%", border: "1px solid var(--lvx-border)",
+            borderRadius: "var(--lvx-r-lg)", background: "var(--lvx-surface)",
+            boxShadow: "var(--lvx-inner-sheen), var(--lvx-shadow-1)", overflow: "hidden",
+            boxSizing: "border-box",
+        },
+    });
+
+    const head = lvxH("div", {
+        style: {
+            display: "flex", justifyContent: "space-between", alignItems: "center",
+            padding: "8px 12px", borderBottom: "1px solid var(--lvx-border)",
+            background: "var(--lvx-surface-elevated)",
+        },
+    },
+        lvxTag({ text: opts.badge || "核心解析", tone: "brand", size: "sm" }),
+        lvxH("span", { style: { fontSize: "11px", color: "var(--lvx-text-muted)" }, text: "主动回忆 · 防剧透" }),
+    );
+    root.appendChild(head);
+
+    const body = lvxH("div", {
+        style: {
+            padding: "12px 14px", fontSize: "13px", lineHeight: "1.6", color: "var(--lvx-text)",
+            maxHeight: `${maxH}px`, overflow: "hidden", transition: "max-height .3s var(--lvx-ease)",
+            wordBreak: "break-word",
+        },
+        text: opts.content,
+    });
+    root.appendChild(body);
+
+    const mask = lvxH("div", {
+        style: {
+            position: "absolute", bottom: "0", left: "0", right: "0", height: "64px",
+            background: "linear-gradient(180deg, transparent 0%, var(--lvx-surface) 80%)",
+            backdropFilter: "blur(4px)", WebkitBackdropFilter: "blur(4px)",
+            display: "flex", alignItems: "flex-end", justifyContent: "center", paddingBottom: "8px",
+        },
+    });
+
+    const toggleBtn = lvxButton({
+        label: "揭晓答案 👁",
+        sm: true,
+        variant: "ghost",
+        onClick: () => {
+            expanded = !expanded;
+            body.style.maxHeight = expanded ? "600px" : `${maxH}px`;
+            mask.style.background = expanded ? "transparent" : "linear-gradient(180deg, transparent 0%, var(--lvx-surface) 80%)";
+            mask.style.backdropFilter = expanded ? "none" : "blur(4px)";
+            toggleBtn.textContent = expanded ? "收起遮罩 ▴" : "揭晓答案 👁";
+            opts.onToggle?.(expanded);
+        },
+    });
+    mask.appendChild(toggleBtn);
+    root.appendChild(mask);
+
+    return root as HTMLDivElement;
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// 276. 结构化键值参数精炼卡 KeyValueTileList（对标 DaisyUI 5 / Tremor Raw 35k+ Stars）
+// ─────────────────────────────────────────────────────────────────────────
+export interface LvxKeyValueItem {
+    key: string;
+    label: string;
+    value: string | number;
+    badgeTone?: "brand" | "energy" | "success" | "warn" | "danger";
+}
+
+export function lvxKeyValueTileList(opts: {
+    title: string;
+    items: LvxKeyValueItem[];
+    onCopy?: (item: LvxKeyValueItem) => void;
+}): HTMLDivElement {
+    const root = lvxH("div", {
+        class: "lvx-kv-list",
+        role: "region",
+        ariaLabel: opts.title,
+        style: {
+            display: "flex", flexDirection: "column", width: "100%",
+            borderRadius: "var(--lvx-r-lg)", background: "var(--lvx-surface)",
+            border: "1px solid var(--lvx-border)", boxShadow: "var(--lvx-inner-sheen), var(--lvx-shadow-1)",
+            overflow: "hidden", boxSizing: "border-box",
+        },
+    });
+
+    const head = lvxH("div", {
+        style: {
+            display: "flex", justifyContent: "space-between", alignItems: "center",
+            padding: "8px 12px", borderBottom: "1px solid var(--lvx-border)",
+            background: "var(--lvx-surface-elevated)",
+        },
+    },
+        lvxH("strong", { style: { fontSize: "13px", color: "var(--lvx-text)" }, text: opts.title }),
+        lvxTag({ text: `${opts.items.length} 项参数`, tone: "brand", size: "sm" }),
+    );
+    root.appendChild(head);
+
+    const listWrap = lvxH("div", { style: { display: "flex", flexDirection: "column", width: "100%" } });
+
+    opts.items.forEach((it, idx) => {
+        const isStriped = idx % 2 === 1;
+        const row = lvxH("div", {
+            style: {
+                display: "flex", justifyContent: "space-between", alignItems: "center",
+                padding: "8px 12px", borderBottom: "1px solid var(--lvx-border)",
+                background: isStriped ? "var(--lvx-surface-sunken)" : "transparent",
+                fontSize: "12px", gap: "8px",
+            },
+        },
+            lvxH("span", {
+                style: { fontWeight: "500", color: "var(--lvx-text-muted)", minWidth: "0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
+                text: it.label,
+            }),
+            lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "6px", flexShrink: "0" } },
+                lvxH("code", {
+                    style: {
+                        fontFamily: "var(--lvx-font-num)", fontVariantNumeric: "tabular-nums",
+                        fontWeight: "650", color: it.badgeTone ? `var(--lvx-${it.badgeTone})` : "var(--lvx-brand)",
+                        background: "var(--lvx-brand-tint)", padding: "1px 6px", borderRadius: "var(--lvx-r-sm)",
+                    },
+                    text: String(it.value),
+                }),
+                lvxButton({
+                    label: "复制",
+                    sm: true,
+                    variant: "ghost",
+                    onClick: () => {
+                        opts.onCopy?.(it);
+                    },
+                }),
+            ),
+        );
+        listWrap.appendChild(row);
+    });
+
+    root.appendChild(listWrap);
+    return root as HTMLDivElement;
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// 277. 多区间半圆仪表面板 MultiSegmentGaugeDial（对标 Tremor Raw / Mantine 26.5k+ Stars）
+// ─────────────────────────────────────────────────────────────────────────
+export function lvxMultiSegmentGaugeDial(opts: {
+    title: string;
+    value: number;
+    max?: number;
+    unit?: string;
+    statusLabel?: string;
+}): HTMLDivElement {
+    const maxVal = opts.max || 100;
+    const clamped = Math.min(maxVal, Math.max(0, opts.value));
+    const pct = clamped / maxVal;
+    const angle = Math.round(-90 + pct * 180);
+
+    const root = lvxH("div", {
+        class: "lvx-gauge-dial",
+        role: "region",
+        ariaLabel: opts.title,
+        style: {
+            display: "flex", flexDirection: "column", alignItems: "center", width: "100%",
+            maxWidth: "260px", padding: "14px 16px", borderRadius: "var(--lvx-r-lg)",
+            background: "var(--lvx-surface)", border: "1px solid var(--lvx-border)",
+            boxShadow: "var(--lvx-inner-sheen), var(--lvx-shadow-1)", boxSizing: "border-box",
+        },
+    });
+
+    root.appendChild(lvxH("strong", { style: { fontSize: "13px", color: "var(--lvx-text-muted)", marginBottom: "4px" }, text: opts.title }));
+
+    const dialWrap = lvxH("div", {
+        style: { position: "relative", width: "180px", height: "105px", display: "flex", justifyContent: "center" },
+    });
+
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 200 115");
+    svg.style.cssText = "width:100%;height:100%;overflow:visible;";
+
+    const bgArc = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    bgArc.setAttribute("d", "M 20 100 A 80 80 0 0 1 180 100");
+    bgArc.setAttribute("fill", "none");
+    bgArc.setAttribute("stroke", "var(--lvx-surface-sunken)");
+    bgArc.setAttribute("stroke-width", "12");
+    bgArc.setAttribute("stroke-linecap", "round");
+    svg.appendChild(bgArc);
+
+    const activeArc = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    activeArc.setAttribute("d", "M 20 100 A 80 80 0 0 1 180 100");
+    activeArc.setAttribute("fill", "none");
+    activeArc.setAttribute("stroke", pct >= 0.8 ? "var(--lvx-success)" : pct >= 0.5 ? "var(--lvx-brand)" : "var(--lvx-energy)");
+    activeArc.setAttribute("stroke-width", "12");
+    activeArc.setAttribute("stroke-dasharray", `${Math.round(pct * 251.2)} 251.2`);
+    activeArc.setAttribute("stroke-linecap", "round");
+    svg.appendChild(activeArc);
+
+    const needleG = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    needleG.setAttribute("transform", `translate(100, 100) rotate(${angle})`);
+    needleG.innerHTML = `
+        <line x1="0" y1="0" x2="0" y2="-68" stroke="var(--lvx-text)" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="0" cy="0" r="5" fill="var(--lvx-brand)" stroke="var(--lvx-surface)" stroke-width="2"/>
+    `;
+    svg.appendChild(needleG);
+    dialWrap.appendChild(svg);
+
+    const centerVal = lvxH("div", {
+        style: {
+            position: "absolute", bottom: "0", left: "0", right: "0",
+            display: "flex", flexDirection: "column", alignItems: "center",
+        },
+    },
+        lvxH("span", {
+            style: { fontFamily: "var(--lvx-font-num)", fontVariantNumeric: "tabular-nums", fontSize: "28px", fontWeight: "850", color: "var(--lvx-text)", lineHeight: "1" },
+            text: `${opts.value}${opts.unit || ""}`,
+        }),
+        opts.statusLabel ? lvxH("span", { style: { fontSize: "11px", color: "var(--lvx-brand)", fontWeight: "600", marginTop: "2px" }, text: opts.statusLabel }) : null,
+    );
+    dialWrap.appendChild(centerVal);
+    root.appendChild(dialWrap);
+
+    const footRange = lvxH("div", {
+        style: {
+            display: "flex", justifyContent: "space-between", width: "100%", marginTop: "6px",
+            fontSize: "10px", color: "var(--lvx-text-faint)", fontVariantNumeric: "tabular-nums",
+        },
+    },
+        lvxH("span", { text: `0${opts.unit || ""}` }),
+        lvxH("span", { text: `${maxVal}${opts.unit || ""}` }),
+    );
+    root.appendChild(footRange);
+
+    return root as HTMLDivElement;
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// 278. 弹性横向展开微型搜索槽 ExpandableSearchInput（对标 Origin UI / Linear 5k+ Stars）
+// ─────────────────────────────────────────────────────────────────────────
+export function lvxExpandableSearchInput(opts: {
+    placeholder?: string;
+    onSearch?: (query: string) => void;
+    onClear?: () => void;
+}): HTMLDivElement {
+    let expanded = false;
+
+    const root = lvxH("div", {
+        class: "lvx-expand-search",
+        role: "search",
+        ariaLabel: "微型快速搜索",
+        style: {
+            position: "relative", display: "inline-flex", alignItems: "center", height: "32px",
+            boxSizing: "border-box",
+        },
+    });
+
+    const body = lvxH("div", {
+        style: {
+            display: "flex", alignItems: "center", width: "32px", height: "32px",
+            borderRadius: "var(--lvx-r-pill)", border: "1px solid var(--lvx-border)",
+            background: "var(--lvx-surface-sunken)", boxShadow: "var(--lvx-inner-sheen)",
+            overflow: "hidden", boxSizing: "border-box",
+            transition: "width .24s cubic-bezier(0.16, 1, 0.3, 1), border-color .15s ease",
+        },
+    });
+
+    const triggerBtn = lvxH("button", {
+        type: "button",
+        ariaLabel: "展开搜索",
+        style: {
+            width: "30px", height: "30px", border: "none", background: "transparent",
+            cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center",
+            fontSize: "13px", color: "var(--lvx-text-muted)", flexShrink: "0", padding: "0",
+        },
+        text: "🔍",
+        onclick: () => {
+            if (!expanded) {
+                expanded = true;
+                body.style.width = "180px";
+                body.style.borderColor = "var(--lvx-brand)";
+                input.focus();
+            }
+        },
+    });
+    body.appendChild(triggerBtn);
+
+    const input = lvxH("input", {
+        type: "text",
+        placeholder: opts.placeholder || "搜索...",
+        style: {
+            border: "none", outline: "none", background: "transparent", fontSize: "12px",
+            color: "var(--lvx-text)", width: "100%", minWidth: "0", padding: "0 4px",
+        },
+        oninput: () => opts.onSearch?.(input.value),
+        onblur: () => {
+            if (!input.value) {
+                expanded = false;
+                body.style.width = "32px";
+                body.style.borderColor = "var(--lvx-border)";
+            }
+        },
+        onkeydown: (e: KeyboardEvent) => {
+            if (e.key === "Escape") {
+                input.value = "";
+                expanded = false;
+                body.style.width = "32px";
+                body.style.borderColor = "var(--lvx-border)";
+                opts.onClear?.();
+            }
+        },
+    }) as HTMLInputElement;
+    body.appendChild(input);
+
+    root.appendChild(body);
+    return root as HTMLDivElement;
+}

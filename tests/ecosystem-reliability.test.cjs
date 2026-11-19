@@ -3962,3 +3962,119 @@ test('DL2-12: 259~268 全球高星前沿开源标杆组件契约测试 (TracingB
         c.close();
     }
 });
+
+test('DL2-13: 269~278 全球高星前沿开源标杆组件契约测试 (AnimatedListStream/CursorGlowBentoCard/ScrambleDecryptText/DockMagnificationPod/MorphingDialogCard/CategorySegmentBar/InteractiveSpoilerCard/KeyValueTileList/MultiSegmentGaugeDial/ExpandableSearchInput)', () => {
+    const makeEl = tag => {
+        const listeners = {};
+        const el = {
+            tagName: tag, children: [], className: '', textContent: '', innerHTML: '', id: '',
+            style: { setProperty(k, v) { el.style[k] = v; } }, dataset: {}, value: '', disabled: false,
+            classList: {
+                add: c2 => el._cs.add(c2), remove: c2 => el._cs.delete(c2), contains: c2 => el._cs.has(c2),
+                toggle: (c2, force) => { if (force === undefined ? !el._cs.has(c2) : force) el._cs.add(c2); else el._cs.delete(c2); },
+            },
+            _cs: new Set(),
+            setAttribute(k, v) { el[`attr:${k}`] = String(v); },
+            getAttribute(k) { return el[`attr:${k}`] !== undefined ? el[`attr:${k}`] : null; },
+            appendChild(child) { el.children.push(child); return child; },
+            insertBefore(newChild, refChild) {
+                const idx = el.children.indexOf(refChild);
+                if (idx !== -1) el.children.splice(idx, 0, newChild);
+                else el.children.push(newChild);
+                return newChild;
+            },
+            removeChild(child) {
+                const idx = el.children.indexOf(child);
+                if (idx !== -1) el.children.splice(idx, 1);
+                return child;
+            },
+            getBoundingClientRect() { return { left: 100, top: 100, width: 200, height: 100 }; },
+            addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
+            dispatch(type, evt) { if (typeof el[`on${type}`] === 'function') el[`on${type}`](evt || {}); for (const fn of (listeners[type] || []).slice()) fn(evt || {}); },
+        };
+        return el;
+    };
+    const mockDoc = {
+        createElement: tag => makeEl(tag),
+        createElementNS: (ns, tag) => makeEl(tag),
+        createTextNode: t => ({ nodeType: 3, textContent: String(t), className: '', children: [] }),
+    };
+    const c = load('lv-ui.ts', {}, { document: mockDoc });
+    const api = c.api;
+
+    try {
+        // 269. AnimatedListStream
+        const als = api.lvxAnimatedListStream({
+            title: "活动通知流",
+            items: [{ id: "i1", title: "剪藏入库", time: "1m前" }]
+        });
+        assert.equal(als.getAttribute('role'), 'region');
+
+        // 270. CursorGlowBentoCard
+        const cgc = api.lvxCursorGlowBentoCard({
+            title: "旗舰指标便当卡",
+            subtitle: "小驴管家",
+            snippet: "资产负债率 24.5%"
+        });
+        assert.equal(cgc.getAttribute('role'), 'region');
+
+        // 271. ScrambleDecryptText
+        const sdt = api.lvxScrambleDecryptText({
+            label: "卡片答案",
+            text: "FSRS-5 双向记忆留存率"
+        });
+        assert.equal(sdt.getAttribute('role'), 'region');
+
+        // 272. DockMagnificationPod
+        const dmp = api.lvxDockMagnificationPod({
+            items: [{ id: "a1", label: "搜索", onClick: () => {} }]
+        });
+        assert.equal(dmp.getAttribute('role'), 'toolbar');
+
+        // 273. MorphingDialogCard
+        const mdc = api.lvxMorphingDialogCard({
+            title: "人脉档案",
+            summary: "张总 · 战略投资部",
+            details: "上次联络 2026-11-15，达成战略合作意向。"
+        });
+        assert.equal(mdc.getAttribute('role'), 'article');
+
+        // 274. CategorySegmentBar
+        const csb = api.lvxCategorySegmentBar({
+            title: "题型分布",
+            segments: [{ id: "s1", label: "单选", value: 40 }, { id: "s2", label: "多选", value: 60 }]
+        });
+        assert.equal(csb.getAttribute('role'), 'region');
+
+        // 275. InteractiveSpoilerCard
+        const isc = api.lvxInteractiveSpoilerCard({
+            title: "题目思路防剧透",
+            content: "利用拉格朗日乘数法构造辅助函数求极值..."
+        });
+        assert.equal(isc.getAttribute('role'), 'region');
+
+        // 276. KeyValueTileList
+        const kvl = api.lvxKeyValueTileList({
+            title: "FSRS 参数矩阵",
+            items: [{ key: "r", label: "目标留存", value: "0.90" }]
+        });
+        assert.equal(kvl.getAttribute('role'), 'region');
+
+        // 277. MultiSegmentGaugeDial
+        const msgd = api.lvxMultiSegmentGaugeDial({
+            title: "备考掌握度指数",
+            value: 85,
+            statusLabel: "良好"
+        });
+        assert.equal(msgd.getAttribute('role'), 'region');
+
+        // 278. ExpandableSearchInput
+        const esi = api.lvxExpandableSearchInput({
+            placeholder: "快速过滤指令..."
+        });
+        assert.equal(esi.getAttribute('role'), 'search');
+
+    } finally {
+        c.close();
+    }
+});

@@ -3257,6 +3257,7 @@ export function lvxDescriptions(opts: {
         class: `lvx-desc${opts.cols === 1 ? " lvx-desc--col1" : ""}`,
         role: "list",
         ariaLabel: opts.ariaLabel || "属性详情",
+        style: { containerType: "inline-size" },
     });
     for (const it of opts.items) {
         const valWrap = lvxH("span", { class: "lvx-desc__val" });
@@ -4258,7 +4259,7 @@ export function lvxFsrsRatingBar(opts?: {
         4: "var(--lvx-success)",
     };
     const wrap = lvxH("div", { style: { display: "flex", flexDirection: "column", gap: "8px", width: "100%" } });
-    const bar = lvxH("div", { class: "lvx-fsrsbar", role: "group", ariaLabel: "FSRS 四档评分栏" });
+    const bar = lvxH("div", { class: "lvx-fsrsbar", role: "group", ariaLabel: "FSRS 四档评分栏", style: { containerType: "inline-size" } });
     for (const it of items) {
         const btn = lvxH("button", {
             type: "button",
@@ -11965,7 +11966,7 @@ export function lvxPromptInput(opts: {
         sendBtn.textContent = busy ? "⏳ 生成中..." : "⚡ 发送";
     };
 
-    const bottomRow = lvxH("div", { style: { display: "flex", alignItems: "center", gap: "6px", width: "100%" } });
+    const bottomRow = lvxH("div", { style: { display: "flex", alignItems: "center", flexWrap: "wrap", gap: "6px", width: "100%" } });
     if (opts.models?.length) {
         const sel = lvxH("select", {
             class: "lvx-select",
@@ -15881,7 +15882,7 @@ export function lvxDocCalloutReportCard(opts: {
         style: {
             display: "flex", flexDirection: "column", gap: "10px", width: "100%",
             borderRadius: "var(--lvx-r-lg)", background: "var(--lvx-surface)",
-            border: "1px solid var(--lvx-border)", borderLeft: "4px solid var(--lvx-brand)", padding: "14px 16px",
+            border: "1px solid var(--lvx-border)", borderLeft: "3.5px solid color-mix(in srgb, var(--lvx-brand) 85%, transparent)", padding: "14px 16px",
             boxShadow: "var(--lvx-inner-sheen), var(--lvx-shadow-1)", boxSizing: "border-box",
         },
     });
@@ -16297,7 +16298,7 @@ export function lvxAuroraContainer(opts: {
         ariaLabel: opts.title || "极光微光环境卡片",
         style: {
             position: "relative", borderRadius: "var(--lvx-r-lg)",
-            border: "1px solid var(--lvx-border)", background: "var(--lvx-surface)",
+            border: "1px solid var(--lvx-border)", background: "transparent",
             overflow: "hidden", boxShadow: "var(--lvx-shadow-2)", boxSizing: "border-box", width: "100%",
         },
     });
@@ -16775,7 +16776,7 @@ export function lvxSnapRangeSlider(opts: {
     root.appendChild(top);
 
     // 双输入联动行
-    const inputsRow = lvxH("div", { style: { display: "flex", alignItems: "center", gap: "8px", width: "100%" } },
+    const inputsRow = lvxH("div", { style: { display: "flex", alignItems: "center", flexWrap: "wrap", gap: "8px", width: "100%" } },
         lvxH("span", { style: { fontSize: "11px", color: "var(--lvx-text-muted)" }, text: "下限：" }),
         lvxH("input", {
             type: "range", min: String(opts.min), max: String(opts.max), step: String(step), value: String(vMin),

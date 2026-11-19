@@ -490,18 +490,30 @@ export function createLvUiPrefsSection(options: LvUiPrefsSectionOptions = {}): H
         section.setAttribute("data-lv-theme", detectHostDarkMode() ? "dark" : "light");
     };
     refresh();
-    subscribeLvUiPrefs(() => refresh());
+    const unsubPrefs = subscribeLvUiPrefs(() => refresh());
+    let unsubMedia: () => void = () => { /* noop */ };
     try {
         const w = typeof window !== "undefined" ? window : undefined;
         if (w && typeof w.matchMedia === "function") {
             const mql = w.matchMedia("(prefers-reduced-motion: reduce)");
             const handler = () => refresh();
-            if (typeof mql.addEventListener === "function") mql.addEventListener("change", handler);
-            else if (typeof (mql as any).addListener === "function") (mql as any).addListener(handler);
+            if (typeof mql.addEventListener === "function") {
+                mql.addEventListener("change", handler);
+                unsubMedia = () => mql.removeEventListener("change", handler);
+            } else if (typeof (mql as any).addListener === "function") {
+                (mql as any).addListener(handler);
+                unsubMedia = () => (mql as any).removeListener(handler);
+            }
         }
     } catch {
         // ignore
     }
+    const destroy = () => {
+        unsubPrefs();
+        unsubMedia();
+    };
+    (section as any).destroy = destroy;
+    (section as any).__lvDestroy = destroy;
     return section;
 }
 

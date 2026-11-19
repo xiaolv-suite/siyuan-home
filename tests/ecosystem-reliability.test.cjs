@@ -3256,3 +3256,116 @@ test('ECO-034: 小驴全能块助手通用中枢与资产库 (Universal Block As
     }
 });
 
+
+test('DL2-06: 201~210 全球标杆模式与8仓深度组件契约测试 (WordDiff/SwatchPicker/ShortcutSheet/AnimatedCounter/ScoreGauge/StreakWizard/WrongLadder/BudgetGauge/LoadHistogram/CoolingCadence)', () => {
+    const makeEl = tag => {
+        const listeners = {};
+        const el = {
+            tagName: tag, children: [], className: '', textContent: '', innerHTML: '', id: '',
+            style: { setProperty(k, v) { el.style[k] = v; } }, dataset: {}, value: '', disabled: false,
+            classList: {
+                add: c2 => el._cs.add(c2), remove: c2 => el._cs.delete(c2), contains: c2 => el._cs.has(c2),
+                toggle: (c2, force) => { if (force === undefined ? !el._cs.has(c2) : force) el._cs.add(c2); else el._cs.delete(c2); },
+            },
+            _cs: new Set(),
+            setAttribute(k, v) { el[`attr:${k}`] = String(v); },
+            getAttribute(k) { return el[`attr:${k}`] !== undefined ? el[`attr:${k}`] : null; },
+            appendChild(child) { el.children.push(child); return child; },
+            addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
+            dispatch(type, evt) { if (typeof el[`on${type}`] === 'function') el[`on${type}`](evt || {}); for (const fn of (listeners[type] || []).slice()) fn(evt || {}); },
+        };
+        return el;
+    };
+    const mockDoc = {
+        createElement: tag => makeEl(tag),
+        createTextNode: t => ({ nodeType: 3, textContent: String(t), className: '', children: [] }),
+    };
+    const c = load('lv-ui.ts', {}, { document: mockDoc });
+    const M = load('mascots.ts', {}, { document: mockDoc });
+    const api = c.api;
+    const mApi = M.api;
+
+    try {
+        // 201. WordDiffCard
+        const wd = api.lvxWordDiffCard({
+            originalText: "分布式共识 Raft 协议",
+            modifiedText: "分布式共识 Raft 租约读协议",
+        });
+        assert.equal(wd.getAttribute('role'), 'region');
+
+        // 202. SwatchPicker
+        let picked = null;
+        const sp = api.lvxSwatchPicker({
+            onChange: (id, hex) => { picked = id; }
+        });
+        assert.equal(sp.getAttribute('role'), 'radiogroup');
+
+        // 203. ShortcutCheatSheet
+        const sc = api.lvxShortcutCheatSheet({
+            shortcuts: [
+                { keys: ['ctrl', 'k'], description: '全局搜索', category: '导航' }
+            ]
+        });
+        assert.equal(sc.getAttribute('role'), 'dialog');
+
+        // 204. AnimatedCounter
+        const ac = api.lvxAnimatedCounter({ value: 100, initialValue: 0 });
+        assert.ok(ac.element.style.fontFamily.includes('font-num'));
+        assert.equal(typeof ac.updateTarget, 'function');
+        assert.equal(typeof ac.cancel, 'function');
+
+        // 205. ScoreGauge
+        const sg = api.lvxScoreGauge({ value: 85, maxValue: 100, title: '综合得分' });
+        assert.equal(sg.getAttribute('role'), 'meter');
+        assert.equal(sg.getAttribute('aria-valuenow'), '85');
+
+        // 206. StreakRepairWizard
+        const rw = api.lvxStreakRepairWizard({
+            itemName: '晨读',
+            missedDate: '2026-11-18',
+            monthlyRepairsUsed: 1,
+            monthlyRepairsMax: 2
+        });
+        assert.equal(rw.getAttribute('role'), 'dialog');
+
+        // 207. WrongEliminationLadder
+        const wel = api.lvxWrongEliminationLadder({
+            ladder: { toConquer: 10, strengthening: 5, eliminated: 25 },
+            weightedProgressPercent: 78
+        });
+        assert.equal(wel.getAttribute('role'), 'region');
+
+        // 208. BudgetThresholdGauge
+        const bg = api.lvxBudgetThresholdGauge({ spent: 850, limit: 1000 });
+        assert.equal(bg.getAttribute('role'), 'region');
+
+        // 209. FutureLoadHistogram
+        const flh = api.lvxFutureLoadHistogram({
+            days: [
+                { date: '2026-11-19', primaryCount: 15, label: '今天' },
+                { date: '2026-11-20', primaryCount: 22, label: '明天' },
+            ]
+        });
+        assert.equal(flh.getAttribute('role'), 'region');
+
+        // 210. CoolingCadenceCard
+        const cc = api.lvxCoolingCadenceCard({
+            entityId: 'e-1',
+            title: '架构师张工',
+            level: 'cool',
+            daysInactive: 24
+        });
+        assert.equal(cc.getAttribute('role'), 'region');
+
+        // Mascot micro-helpers
+        const peek = mApi.lvMascotCornerPeek();
+        assert.equal(peek.getAttribute('aria-hidden'), 'true');
+
+        const tip = mApi.lvMascotInlineTip({ message: '专注时长已满 25 分钟，小驴建议休息 5 分钟' });
+        assert.equal(tip.getAttribute('role'), 'note');
+
+    } finally {
+        c.close();
+        M.close();
+    }
+});

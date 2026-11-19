@@ -430,6 +430,51 @@ export function lvMascotWalker(opts?: { pose?: LvMascotPose; size?: number }): {
     };
 }
 
+/**
+ * 幽默角落探头：面板/抽屉/卡片右下或右上角的极低调微探头（默认 28px，opacity 0.28，永不拦截点击）。
+ */
+export function lvMascotCornerPeek(opts?: { position?: "bottom-right" | "top-right"; pose?: LvMascotPose; size?: number }): HTMLDivElement {
+    const el = document.createElement("div");
+    el.setAttribute("aria-hidden", "true");
+    const pos = opts?.position ?? "bottom-right";
+    const isBottom = pos === "bottom-right";
+    el.style.cssText = `position:absolute;${isBottom ? "bottom:2px" : "top:2px"};right:4px;line-height:0;pointer-events:none;opacity:0.28;transition:opacity .2s ease;z-index:1;`;
+    if (isLvMascotEnabled()) {
+        el.innerHTML = lvMascotMini(opts?.pose ?? "peek", { size: opts?.size ?? 28 });
+    }
+    return el;
+}
+
+/**
+ * 柔和伴读行内提示：小驴微头像 + 亲切辅助建议文案（比 Alert 更轻量，适用于学习/习惯建议）。
+ */
+export function lvMascotInlineTip(opts: { message: string; submessage?: string; pose?: LvMascotPose }): HTMLDivElement {
+    const root = document.createElement("div");
+    root.setAttribute("role", "note");
+    root.style.cssText = "display:flex;align-items:flex-start;gap:8px;padding:8px 12px;border-radius:var(--lvx-r-md,12px);background:var(--lvx-brand-tint,rgba(106,110,224,0.1));border:1px solid color-mix(in srgb,var(--lvx-brand,#6a6ee0) 18%,transparent);color:var(--lvx-text,#26262e);font-size:12px;line-height:1.5;width:100%;box-sizing:border-box;";
+    if (isLvMascotEnabled()) {
+        const iconWrap = document.createElement("span");
+        iconWrap.setAttribute("aria-hidden", "true");
+        iconWrap.style.cssText = "line-height:0;pointer-events:none;flex-shrink:0;margin-top:2px;";
+        iconWrap.innerHTML = lvMascotMini(opts.pose ?? "idea", { size: 20 });
+        root.appendChild(iconWrap);
+    }
+    const textWrap = document.createElement("div");
+    textWrap.style.cssText = "flex:1;min-width:0;word-break:break-word;";
+    const m = document.createElement("div");
+    m.style.cssText = "font-weight:600;color:var(--lvx-brand,#6a6ee0);";
+    m.textContent = opts.message;
+    textWrap.appendChild(m);
+    if (opts.submessage) {
+        const sub = document.createElement("div");
+        sub.style.cssText = "font-size:11px;color:var(--lvx-text-muted,rgba(38,38,46,0.65));margin-top:2px;";
+        sub.textContent = opts.submessage;
+        textWrap.appendChild(sub);
+    }
+    root.appendChild(textWrap);
+    return root;
+}
+
 /** 吉祥物配套样式（一次性注入；随 lv-ui.ts 的 ensureLvUiStyles 一并挂载） */
 export const LV_MASCOT_CSS = `
 [data-lv-ui] .lvx-mascot{color:var(--lvx-brand,#6A6EE0);display:block;filter:drop-shadow(0 4px 10px rgba(106,110,224,.14));}

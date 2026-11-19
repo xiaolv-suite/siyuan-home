@@ -4209,3 +4209,118 @@ test('DL2-GLUE: Svelte 5 胶水指令 (use:lvxAction / use:lvxAutoRoot) 与四�
         cAction.close();
     }
 });
+
+test('DL2-14: 279~288 全球高星与深层业务标杆组件契约测试 (OcclusionEditor/StashDrawer/RegionDispatcher/PrintPreflight/OmniSearchBoard/RadialWheel/TokenGauge/AudioWave/RubricSheet/GanttStrip)', () => {
+    const makeEl = tag => {
+        const listeners = {};
+        const el = {
+            tagName: tag, children: [], className: '', textContent: '', innerHTML: '', id: '',
+            style: {
+                _props: {},
+                setProperty(k, v) { el.style._props[k] = String(v); el.style[k] = String(v); },
+                getPropertyValue(k) { return el.style._props[k] || ''; },
+            },
+            dataset: {}, value: '', disabled: false,
+            classList: {
+                add: c2 => el._cs.add(c2), remove: c2 => el._cs.delete(c2), contains: c2 => el._cs.has(c2),
+                toggle: (c2, force) => { if (force === undefined ? !el._cs.has(c2) : force) el._cs.add(c2); else el._cs.delete(c2); },
+            },
+            _cs: new Set(),
+            setAttribute(k, v) { el[`attr:${k}`] = String(v); },
+            getAttribute(k) { return el[`attr:${k}`] !== undefined ? el[`attr:${k}`] : null; },
+            removeAttribute(k) { delete el[`attr:${k}`]; },
+            appendChild(child) { child.parentNode = el; el.children.push(child); return child; },
+            removeChild(child) {
+                const idx = el.children.indexOf(child);
+                if (idx !== -1) { el.children.splice(idx, 1); child.parentNode = null; }
+                return child;
+            },
+            getBoundingClientRect() { return { left: 0, top: 0, width: 200, height: 100 }; },
+            addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
+            removeEventListener(type, fn) {},
+            dispatch(type, evt) { if (typeof el[`on${type}`] === 'function') el[`on${type}`](evt || {}); for (const fn of (listeners[type] || []).slice()) fn(evt || {}); },
+        };
+        return el;
+    };
+    const mockDoc = {
+        createElement: tag => makeEl(tag),
+        createElementNS: (ns, tag) => makeEl(tag),
+        createTextNode: t => ({ nodeType: 3, textContent: String(t), className: '', children: [] }),
+    };
+
+    const c = load('lv-ui.ts', {}, { document: mockDoc });
+    const api = c.api;
+
+    try {
+        // 279. OcclusionEditor
+        const ioe = api.lvxInteractiveOcclusionEditor({
+            title: "图像遮挡标注",
+            initialRects: [{ id: "r1", x: 10, y: 10, w: 20, h: 20 }]
+        });
+        assert.equal(ioe.getAttribute('role'), 'dialog');
+
+        // 280. SelectiveStashDrawer
+        const ssd = api.lvxSelectiveStashDrawer({
+            title: "切片篮",
+            items: [{ id: "c1", sourceTitle: "体系结构", previewFront: "指令流水线" }]
+        });
+        assert.equal(ssd.getAttribute('role'), 'region');
+
+        // 281. RegionExplorerDispatcher
+        const red = api.lvxRegionExplorerDispatcher({
+            title: "差旅调度",
+            entities: [{ id: "p1", name: "张总", city: "北京" }]
+        });
+        assert.equal(red.getAttribute('role'), 'region');
+
+        // 282. PaperPrintLayoutPreflight
+        const ppl = api.lvxPaperPrintLayoutPreflight({
+            title: "打印预检",
+            totalCount: 45
+        });
+        assert.equal(ppl.getAttribute('role'), 'region');
+
+        // 283. OmniPenetrationSearchBoard
+        const ops = api.lvxOmniPenetrationSearchBoard({});
+        assert.equal(ops.getAttribute('role'), 'region');
+
+        // 284. RadialWheelActionMenu
+        const rwm = api.lvxRadialWheelActionMenu({
+            items: [{ id: "w1", label: "制卡", onClick: () => {} }]
+        });
+        assert.equal(rwm.getAttribute('role'), 'region');
+
+        // 285. AiTokenBudgetGauge
+        const atb = api.lvxAiTokenBudgetGauge({
+            modelName: "DeepSeek-V3",
+            contextLimit: 32768,
+            segments: [{ label: "系统", tokens: 2048, colorVar: "var(--lvx-brand)" }]
+        });
+        assert.equal(atb.getAttribute('role'), 'region');
+
+        // 286. AudioWaveVisualizerBar
+        const awv = api.lvxAudioWaveVisualizerBar({
+            title: "TTS 语音朗读",
+            barCount: 16
+        });
+        assert.equal(awv.getAttribute('role'), 'region');
+
+        // 287. InteractiveRubricSheet
+        const irs = api.lvxInteractiveRubricSheet({
+            title: "主观题综合量规",
+            criteria: [{ id: "c1", dimension: "逻辑严密性", weight: 0.5, levels: [{ score: 4, label: "卓越" }] }]
+        });
+        assert.equal(irs.getAttribute('role'), 'region');
+
+        // 288. TimelineGanttMiniStrip
+        const tgm = api.lvxTimelineGanttMiniStrip({
+            title: "30天排期",
+            totalDays: 30,
+            milestones: [{ id: "m1", title: "第一周基础", startDay: 1, endDay: 7 }]
+        });
+        assert.equal(tgm.getAttribute('role'), 'region');
+
+    } finally {
+        c.close();
+    }
+});

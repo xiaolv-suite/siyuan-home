@@ -3369,3 +3369,107 @@ test('DL2-06: 201~210 全球标杆模式与8仓深度组件契约测试 (WordDif
         M.close();
     }
 });
+
+test('DL2-07: 211~220 八大插件独有深度业务组件契约测试 (OccasionCadence/PreMeeting/Commitments/Resurface/Questionnaire/SprintTriage/Scratchpad/StagingStack/PairingDrill/DualMacro)', () => {
+    const makeEl = tag => {
+        const listeners = {};
+        const el = {
+            tagName: tag, children: [], className: '', textContent: '', innerHTML: '', id: '',
+            style: { setProperty(k, v) { el.style[k] = v; } }, dataset: {}, value: '', disabled: false,
+            classList: {
+                add: c2 => el._cs.add(c2), remove: c2 => el._cs.delete(c2), contains: c2 => el._cs.has(c2),
+                toggle: (c2, force) => { if (force === undefined ? !el._cs.has(c2) : force) el._cs.add(c2); else el._cs.delete(c2); },
+            },
+            _cs: new Set(),
+            setAttribute(k, v) { el[`attr:${k}`] = String(v); },
+            getAttribute(k) { return el[`attr:${k}`] !== undefined ? el[`attr:${k}`] : null; },
+            appendChild(child) { el.children.push(child); return child; },
+            addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
+            dispatch(type, evt) { if (typeof el[`on${type}`] === 'function') el[`on${type}`](evt || {}); for (const fn of (listeners[type] || []).slice()) fn(evt || {}); },
+        };
+        return el;
+    };
+    const mockDoc = {
+        createElement: tag => makeEl(tag),
+        createTextNode: t => ({ nodeType: 3, textContent: String(t), className: '', children: [] }),
+    };
+    const c = load('lv-ui.ts', {}, { document: mockDoc });
+    const api = c.api;
+
+    try {
+        // 211. OccasionCadenceCard
+        const occ = api.lvxOccasionCadenceCard({
+            title: "公司周年庆",
+            category: "anniversary",
+            recurrenceDescription: "每年 10-24",
+            nextDate: "2027-10-24",
+            daysRemaining: 338,
+            progressPercent: 8
+        });
+        assert.equal(occ.getAttribute('role'), 'region');
+
+        // 212. PreMeetingBriefingCard
+        const pmb = api.lvxPreMeetingBriefingCard({
+            personName: "李总",
+            roleOrOrg: "开源基金会",
+            taboos: ["海鲜过敏"],
+            preferences: ["偏好普洱茶"]
+        });
+        assert.equal(pmb.getAttribute('role'), 'region');
+
+        // 213. ReciprocalCommitmentsLedger
+        const rcl = api.lvxReciprocalCommitmentsLedger({
+            records: [
+                { id: "p1", direction: "i_promised", title: "交付初稿", dueOn: "2026-11-25", status: "pending" }
+            ]
+        });
+        assert.equal(rcl.getAttribute('role'), 'region');
+
+        // 214. ResurfaceTriageCard
+        const rtc = api.lvxResurfaceTriageCard({
+            title: "分布式共识原理解析",
+            reasons: ["沉睡45天", "五星精选"]
+        });
+        assert.equal(rtc.getAttribute('role'), 'region');
+
+        // 215. QuestionnaireBuilder
+        const qb = api.lvxQuestionnaireBuilder({
+            templateName: "晨间日记",
+            questions: [{ id: "q1", text: "今日三只青蛙是什么？", type: "textarea", required: true }]
+        });
+        assert.equal(qb.getAttribute('role'), 'region');
+
+        // 216. SprintTriageModal
+        const stm = api.lvxSprintTriageModal({
+            remainSeconds: 180,
+            items: [{ id: "i1", index: 14, stem: "Raft 算法中领导者选举超时时间通常是多少？", type: "choice", isFlagged: true }]
+        });
+        assert.equal(stm.getAttribute('role'), 'dialog');
+
+        // 217. DualModeScratchpad
+        const dms = api.lvxDualModeScratchpad({ title: "演算推导纸" });
+        assert.equal(dms.getAttribute('role'), 'region');
+
+        // 218. FragmentStagingStack
+        const fss = api.lvxFragmentStagingStack({
+            slices: [{ id: "s1", title: "租约读优化", raw: "在租约期内 Leader 无需日志复制", pinned: true }]
+        });
+        assert.equal(fss.getAttribute('role'), 'region');
+
+        // 219. PairingChallengeDrill
+        const pcd = api.lvxPairingChallengeDrill({
+            pairs: [{ id: "pair-1", prompt: "分布式系统可用性与一致性权衡", answer: "CAP 定理" }]
+        });
+        assert.equal(pcd.getAttribute('role'), 'region');
+
+        // 220. DualMacroLivePreview
+        const dml = api.lvxDualMacroLivePreview({
+            rawTemplate: "今天是 {{date}}，剪贴板内容：{{clipboard}}",
+            expandedEffect: "今天是 2026-11-19，剪贴板内容：Raft Consensus"
+        });
+        assert.equal(dml.getAttribute('role'), 'region');
+
+    } finally {
+        c.close();
+    }
+});

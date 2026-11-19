@@ -3558,3 +3558,112 @@ test('DL2-08: 221~228 全球高星开源标杆组件契约测试 (SteppedSlider/
         c.close();
     }
 });
+
+test('DL2-09: 229~238 八大插件深度业务组件契约测试 (ScheduleProjection/BatchWorkbench/EmergencyMedical/RotationArbitrator/KinshipTree/MobileReadingBar/DocCalloutReport/ImmersiveHeader/WeakSpotDiagnostic/PlatformMetrics)', () => {
+    const makeEl = tag => {
+        const listeners = {};
+        const el = {
+            tagName: tag, children: [], className: '', textContent: '', innerHTML: '', id: '',
+            style: { setProperty(k, v) { el.style[k] = v; } }, dataset: {}, value: '', disabled: false,
+            classList: {
+                add: c2 => el._cs.add(c2), remove: c2 => el._cs.delete(c2), contains: c2 => el._cs.has(c2),
+                toggle: (c2, force) => { if (force === undefined ? !el._cs.has(c2) : force) el._cs.add(c2); else el._cs.delete(c2); },
+            },
+            _cs: new Set(),
+            setAttribute(k, v) { el[`attr:${k}`] = String(v); },
+            getAttribute(k) { return el[`attr:${k}`] !== undefined ? el[`attr:${k}`] : null; },
+            appendChild(child) { el.children.push(child); return child; },
+            addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
+            dispatch(type, evt) { if (typeof el[`on${type}`] === 'function') el[`on${type}`](evt || {}); for (const fn of (listeners[type] || []).slice()) fn(evt || {}); },
+        };
+        return el;
+    };
+    const mockDoc = {
+        createElement: tag => makeEl(tag),
+        createTextNode: t => ({ nodeType: 3, textContent: String(t), className: '', children: [] }),
+    };
+    const c = load('lv-ui.ts', {}, { document: mockDoc });
+    const api = c.api;
+
+    try {
+        // 229. ScheduleProjectionCalendar
+        const spc = api.lvxScheduleProjectionCalendar({
+            ruleDescription: "工作日执行",
+            startDate: "2026-11-19",
+            days: [{ date: "2026-11-19", scheduled: true }]
+        });
+        assert.equal(spc.getAttribute('role'), 'region');
+
+        // 230. BatchRecordWorkbench
+        const brw = api.lvxBatchRecordWorkbench({
+            targetDate: "2026-11-18",
+            items: [{ id: "i1", name: "晨读", state: "ready", kind: "binary" }]
+        });
+        assert.equal(brw.getAttribute('role'), 'region');
+
+        // 231. EmergencyMedicalCard
+        const emc = api.lvxEmergencyMedicalCard({
+            emergencyKitLocation: "客厅电视柜抽屉",
+            members: [{ name: "张三", role: "户主", bloodType: "O", allergies: ["海鲜"] }]
+        });
+        assert.equal(emc.getAttribute('role'), 'region');
+
+        // 232. RotationArbitrator
+        const ra = api.lvxRotationArbitrator({
+            title: "周末扫除轮值",
+            roster: [{ id: "m1", name: "妈妈" }, { id: "m2", name: "爸爸" }],
+            nextAssignee: { id: "m1", name: "妈妈", daysSince: 7 },
+            recentLogs: [{ memberName: "爸爸", date: "2026-11-12", points: 10 }]
+        });
+        assert.equal(ra.getAttribute('role'), 'region');
+
+        // 233. KinshipGenerationalTree
+        const kgt = api.lvxKinshipGenerationalTree({
+            personName: "张三",
+            groups: [{ role: "parent", title: "父母长辈", members: [{ id: "p1", name: "张父", relationLabel: "父亲" }] }]
+        });
+        assert.equal(kgt.getAttribute('role'), 'region');
+
+        // 234. MobileReadingFloatingBar
+        const mrf = api.lvxMobileReadingFloatingBar({
+            status: "reading",
+            progressRatio: 0.42
+        });
+        assert.equal(mrf.getAttribute('role'), 'toolbar');
+
+        // 235. DocCalloutReportCard
+        const dcr = api.lvxDocCalloutReportCard({
+            title: "今日闪卡战报",
+            date: "2026-11-19",
+            totalCount: 42,
+            metrics: { success: 35, warning: 5, danger: 2, retentionRate: 91 }
+        });
+        assert.equal(dcr.getAttribute('role'), 'region');
+
+        // 236. ImmersiveSessionHeader
+        const ish = api.lvxImmersiveSessionHeader({
+            scopeName: "高频考点特训",
+            current: 8,
+            total: 25,
+            successCount: 7,
+            failCount: 1,
+            remainingSeconds: 600
+        });
+        assert.equal(ish.getAttribute('role'), 'toolbar');
+
+        // 237. WeakSpotDiagnosticCard
+        const wsd = api.lvxWeakSpotDiagnosticCard({
+            weakRank: [{ rank: 1, tagName: "租约读心跳", accuracy: 0.35, totalCount: 12, isHighRisk: true }]
+        });
+        assert.equal(wsd.getAttribute('role'), 'region');
+
+        // 238. PlatformMetricsBar
+        const pmb = api.lvxPlatformMetricsBar({
+            items: [{ key: "rtt", label: "内核延时", value: "12ms", latencyMs: 12 }]
+        });
+        assert.equal(pmb.getAttribute('role'), 'toolbar');
+
+    } finally {
+        c.close();
+    }
+});

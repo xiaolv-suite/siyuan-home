@@ -6964,7 +6964,7 @@ export function lvxVariantDrillStudio(opts: {
             lvxChip({ text: "难度自适应系数 1.25", tone: "brand", size: "sm" }),
         ),
         lvxH("div", { style: { fontSize: "13px", lineHeight: "1.5" }, text: "【变式】设方阵 A 的每一列都是非零向量，若 A 的行列式 det(A) = 0，则下列结论必然正确的是？" }),
-        lvxH("div", { style: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "6px" } },
+        lvxH("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "6px" } },
             ...["A. A 的列向量组线性相关", "B. A 的行向量组线性无关", "C. 矩阵 A 可逆", "D. 矩阵秩 rank(A) = n"].map(opt => lvxH("button", {
                 type: "button",
                 class: "lvx-list-item lvx-list-item--interactive",
@@ -15303,9 +15303,22 @@ export function lvxStackedCardDeck(opts: {
         );
         root.appendChild(head);
 
-        // 卡片内容展示
+        // 卡片内容展示（带物理层叠阴影）
+        const stackWrap = lvxH("div", { style: { position: "relative", width: "100%" } });
+        if (remain.length > 1) {
+            stackWrap.appendChild(lvxH("div", {
+                style: {
+                    position: "absolute", inset: "0", transform: "scale(0.96) translateY(6px)",
+                    borderRadius: "var(--lvx-r-md)", background: "var(--lvx-surface-sunken)",
+                    border: "1px solid var(--lvx-border)", zIndex: "0", opacity: ".7",
+                },
+                "aria-hidden": "true",
+            }));
+        }
+
         const cardBox = lvxH("div", {
             style: {
+                position: "relative", zIndex: "1",
                 padding: "16px", borderRadius: "var(--lvx-r-md)", background: "var(--lvx-surface-elevated)",
                 border: "1px solid var(--lvx-border-strong)", boxShadow: "var(--lvx-shadow-2)",
                 minHeight: "100px", display: "flex", flexDirection: "column", gap: "6px",
@@ -15315,7 +15328,8 @@ export function lvxStackedCardDeck(opts: {
             topCard.subtitle ? lvxH("span", { style: { fontSize: "12px", color: "var(--lvx-text-muted)" }, text: topCard.subtitle }) : null,
             lvxH("p", { style: { margin: "0", fontSize: "13px", color: "var(--lvx-text)", lineHeight: "1.6", wordBreak: "break-word" }, text: topCard.content }),
         );
-        root.appendChild(cardBox);
+        stackWrap.appendChild(cardBox);
+        root.appendChild(stackWrap);
 
         // 左右滑动手势动作栏
         const actions = lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "4px" } },
@@ -16849,6 +16863,7 @@ export function lvxMorphingNumberFlow(opts: {
     valStr.split("").forEach(ch => {
         const isDigit = !isNaN(Number(ch));
         const col = lvxH("div", {
+            "aria-hidden": "true",
             style: {
                 display: "inline-flex", flexDirection: "column", height: "1em",
                 lineHeight: "1", overflow: "hidden", position: "relative",
@@ -17414,6 +17429,21 @@ export function lvxAudioWaveScrubber(opts: {
         ariaLabel: "音频波形精细擦除器",
         ariaValuenow: String(Math.round(curTime)),
         ariaValuemax: String(Math.round(opts.duration)),
+        tabIndex: 0,
+        onkeydown: (ev: KeyboardEvent) => {
+            const step = 5;
+            if (ev.key === "ArrowLeft" || ev.key === "ArrowDown") {
+                ev.preventDefault();
+                curTime = Math.max(0, curTime - step);
+                updateUI(curTime);
+                opts.onSeek?.(curTime);
+            } else if (ev.key === "ArrowRight" || ev.key === "ArrowUp") {
+                ev.preventDefault();
+                curTime = Math.min(opts.duration, curTime + step);
+                updateUI(curTime);
+                opts.onSeek?.(curTime);
+            }
+        },
         style: {
             position: "relative", display: "flex", alignItems: "center", height: "46px",
             width: "100%", padding: "0 8px", borderRadius: "var(--lvx-r-md)",
@@ -17589,11 +17619,15 @@ export function lvxMultiCriteriaMatrix(opts: {
                 const segs = lvxH("div", { style: { display: "flex", gap: "4px", height: "14px", width: "100%" } });
                 for (let s = 1; s <= crit.maxScore; s++) {
                     const isFilled = s <= crit.currentScore;
-                    const cell = lvxH("div", {
+                    const cell = lvxH("button", {
+                        type: "button",
+                        role: "radio",
+                        ariaChecked: isFilled ? "true" : "false",
+                        ariaLabel: `${crit.label} ${s}分`,
                         style: {
-                            flex: "1", borderRadius: "2px", cursor: "pointer",
+                            flex: "1", borderRadius: "2px", cursor: "pointer", border: "none", padding: "0",
                             background: isFilled ? "var(--lvx-brand)" : "var(--lvx-neutral-border)",
-                            transition: "background .15s ease",
+                            transition: "background .15s ease", outline: "none",
                         },
                         onclick: () => {
                             crit.currentScore = s;

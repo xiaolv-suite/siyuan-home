@@ -12156,23 +12156,51 @@ export function lvxWindowedDialog(opts: {
     title: string;
     width?: number;
     height?: number;
+    position?: "fixed" | "absolute";
     content?: Array<LvUiChild | Array<LvUiChild>>;
     onClose?: () => void;
 }): HTMLDivElement {
     let x = 0, y = 0, w = opts.width || 480, h = opts.height || 360;
     let maximized = false;
+    const posType = opts.position || "absolute";
     const root = lvxH("div", {
         class: "lvx-windowed",
         role: "dialog",
         ariaModal: "true",
         ariaLabel: opts.title,
         style: {
-            position: "fixed", width: `${w}px`, height: `${h}px`,
+            position: posType, width: `${w}px`, height: `${h}px`,
             background: "var(--lvx-surface)", border: "1px solid var(--lvx-border-strong)",
             borderRadius: "var(--lvx-r-lg)", boxShadow: "var(--lvx-shadow-3)",
             display: "flex", flexDirection: "column", overflow: "hidden", zIndex: "85",
-            userSelect: "none",
+            userSelect: "none", boxSizing: "border-box",
         },
+    });
+
+    const applySize = () => {
+        if (maximized) {
+            root.style.left = "0"; root.style.top = "0";
+            root.style.width = "100%"; root.style.height = "100%";
+            root.style.borderRadius = "0";
+        } else {
+            root.style.left = `${x}px`; root.style.top = `${y}px`;
+            root.style.width = `${w}px`; root.style.height = `${h}px`;
+            root.style.borderRadius = "var(--lvx-r-lg)";
+        }
+    };
+
+    const toggleMaximize = () => {
+        maximized = !maximized;
+        applySize();
+        maxBtn.textContent = maximized ? "🗗" : "🗖";
+        maxBtn.setAttribute("aria-label", maximized ? "还原窗口" : "最大化窗口");
+        maxBtn.title = maximized ? "还原窗口" : "最大化窗口";
+    };
+
+    const maxBtn = lvxIconButton({
+        icon: maximized ? "🗗" : "🗖",
+        label: maximized ? "还原窗口" : "最大化窗口",
+        onClick: toggleMaximize,
     });
 
     const titleBar = lvxH("div", {
@@ -12183,27 +12211,14 @@ export function lvxWindowedDialog(opts: {
         },
     },
         lvxH("strong", { text: opts.title, style: { fontSize: "12px", minWidth: "0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }),
-        lvxH("div", { style: { display: "inline-flex", gap: "3px", flexShrink: "0" } },
-            lvxH("button", {
-                type: "button", text: maximized ? "🗗" : "最大化",
-                ariaLabel: maximized ? "还原" : "最大化",
-                onclick: () => { maximized = !maximized; applySize(); },
-            }),
+        lvxH("div", { style: { display: "inline-flex", gap: "4px", flexShrink: "0" } },
+            maxBtn,
             lvxIconButton({ icon: "✕", label: "关闭", onClick: () => { root.remove(); opts.onClose?.(); } }),
         ),
     );
     const body = lvxH("div", { style: { flex: "1", overflow: "auto", padding: "10px" } }, ...(opts.content || []) as any[]);
     root.appendChild(titleBar);
     root.appendChild(body);
-
-    const applySize = () => {
-        if (maximized) {
-            root.style.cssText += `left:0;top:0;width:100vw;height:100vh;border-radius:0;`;
-        } else {
-            root.style.left = `${x}px`; root.style.top = `${y}px`;
-            root.style.width = `${w}px`; root.style.height = `${h}px`;
-        }
-    };
     applySize();
 
     let dragOn = false, dx = 0, dy = 0;
@@ -12218,7 +12233,7 @@ export function lvxWindowedDialog(opts: {
         applySize();
     });
     titleBar.addEventListener("pointerup", () => { dragOn = false; });
-    titleBar.addEventListener("dblclick", () => { maximized = !maximized; applySize(); });
+    titleBar.addEventListener("dblclick", toggleMaximize);
 
     return root as HTMLDivElement;
 }

@@ -1,3 +1,6 @@
+import { setupLvUiRoot } from "../libs/ui/lv-ui";
+import { watchSiYuanTheme } from "../libs/lv-theme";
+import { installLvUiPrefsAutoApply } from "../libs/lv-ui-prefs";
 /**
  * 管家命令式弹窗底座：src/core 下用 DOM 字符串拼的业务弹窗统一从这里开。
  *
@@ -90,6 +93,21 @@ export function openModalShell(opts: ModalShellOptions): ModalShell {
         }
     }
     bindDialogA11y({ dlg, defaultFocus: opts.defaultFocus ?? null, onClose: opts.onClose });
+
+    const targetRoot = dlg.element.querySelector<HTMLElement>(".b3-dialog__container") || dlg.element;
+    if (targetRoot && !targetRoot.dataset.lvUi) {
+        setupLvUiRoot(targetRoot);
+        const unwatchTheme = watchSiYuanTheme(targetRoot);
+        const unPrefs = installLvUiPrefsAutoApply(targetRoot);
+        const origDestroy = dlg.destroy?.bind(dlg);
+        if (origDestroy) {
+            dlg.destroy = () => {
+                unwatchTheme?.();
+                unPrefs?.();
+                origDestroy();
+            };
+        }
+    }
 
     const busy = new Set<string>();
     return {

@@ -539,6 +539,7 @@ export function createLvUiPrefsSection(options: LvUiPrefsSectionOptions = {}): H
     };
     (section as any).destroy = destroy;
     (section as any).__lvDestroy = destroy;
+    (section as any).__lv_destroy = destroy;
     return section;
 }
 
@@ -563,13 +564,17 @@ export function mountLvUiPrefsSection(container: any, options?: LvUiPrefsSection
 if (typeof document !== "undefined") {
     try {
         applyLvUiPrefs();
-        subscribeLvUiPrefs(() => {
-            try {
-                applyLvUiPrefs();
-            } catch {
-                // ignore
-            }
-        });
+        const win = typeof window !== "undefined" ? (window as any) : null;
+        if (win && !win.__LV_UI_PREFS_BOOTSTRAPPED__) {
+            win.__LV_UI_PREFS_BOOTSTRAPPED__ = true;
+            subscribeLvUiPrefs(() => {
+                try {
+                    applyLvUiPrefs();
+                } catch {
+                    // ignore
+                }
+            });
+        }
     } catch {
         // ignore
     }

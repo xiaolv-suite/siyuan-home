@@ -16317,35 +16317,47 @@ export function lvxAuroraContainer(opts: {
         },
     });
 
+    const toneMap = {
+        brand: { primary: "var(--lvx-brand)", secondary: "var(--lvx-energy)" },
+        energy: { primary: "var(--lvx-energy)", secondary: "var(--lvx-danger)" },
+        emerald: { primary: "var(--lvx-success)", secondary: "var(--lvx-brand)" },
+        violet: { primary: "#8b5cf6", secondary: "var(--lvx-brand)" },
+    };
+    const { primary, secondary } = toneMap[opts.tone || "brand"];
+
     // 多点极光漫射背景
     const mesh = lvxH("div", {
         style: {
-            position: "absolute", inset: "-20px", pointerEvents: "none",
-            filter: "blur(40px)", opacity: "0.22", zIndex: "0",
+            position: "absolute", inset: "-30px", pointerEvents: "none",
+            filter: "blur(48px)", opacity: "0.36", zIndex: "0",
         },
         "aria-hidden": "true",
     },
         lvxH("div", {
             style: {
-                position: "absolute", width: "160px", height: "160px", borderRadius: "50%",
-                background: "var(--lvx-brand)", top: "-20%", left: "-10%",
+                position: "absolute", width: "200px", height: "200px", borderRadius: "50%",
+                background: `radial-gradient(circle, ${primary} 0%, transparent 70%)`,
+                top: "-15%", left: "-10%",
             },
         }),
         lvxH("div", {
             style: {
-                position: "absolute", width: "180px", height: "180px", borderRadius: "50%",
-                background: "var(--lvx-energy)", bottom: "-20%", right: "-10%",
+                position: "absolute", width: "220px", height: "220px", borderRadius: "50%",
+                background: `radial-gradient(circle, ${secondary} 0%, transparent 70%)`,
+                bottom: "-15%", right: "-10%",
             },
         }),
     );
     root.appendChild(mesh);
 
-    // 半透明毛玻璃前景
+    // 半透明高质感磨砂玻璃前景（75% 微透表面 + 内发光高光）
     const surface = lvxH("div", {
         style: {
             position: "relative", zIndex: "1", padding: "16px",
-            background: "color-mix(in srgb, var(--lvx-surface) 84%, transparent)",
-            backdropFilter: "blur(16px)", WebkitBackdropFilter: "blur(16px)",
+            background: "color-mix(in srgb, var(--lvx-surface) 75%, transparent)",
+            backdropFilter: "blur(20px) saturate(180%)",
+            WebkitBackdropFilter: "blur(20px) saturate(180%)",
+            boxShadow: "var(--lvx-inner-sheen)",
         },
     });
 

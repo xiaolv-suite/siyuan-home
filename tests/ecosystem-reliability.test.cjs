@@ -3473,3 +3473,88 @@ test('DL2-07: 211~220 八大插件独有深度业务组件契约测试 (Occasion
         c.close();
     }
 });
+
+test('DL2-08: 221~228 全球高星开源标杆组件契约测试 (SteppedSlider/FloatingPillTabs/GlassMetricTile/ReadingFocus/FilterMatrix/AnnotationPopover/StackedDeck/RollingTicker)', () => {
+    const makeEl = tag => {
+        const listeners = {};
+        const el = {
+            tagName: tag, children: [], className: '', textContent: '', innerHTML: '', id: '',
+            style: { setProperty(k, v) { el.style[k] = v; } }, dataset: {}, value: '', disabled: false,
+            classList: {
+                add: c2 => el._cs.add(c2), remove: c2 => el._cs.delete(c2), contains: c2 => el._cs.has(c2),
+                toggle: (c2, force) => { if (force === undefined ? !el._cs.has(c2) : force) el._cs.add(c2); else el._cs.delete(c2); },
+            },
+            _cs: new Set(),
+            setAttribute(k, v) { el[`attr:${k}`] = String(v); },
+            getAttribute(k) { return el[`attr:${k}`] !== undefined ? el[`attr:${k}`] : null; },
+            appendChild(child) { el.children.push(child); return child; },
+            addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
+            dispatch(type, evt) { if (typeof el[`on${type}`] === 'function') el[`on${type}`](evt || {}); for (const fn of (listeners[type] || []).slice()) fn(evt || {}); },
+        };
+        return el;
+    };
+    const mockDoc = {
+        createElement: tag => makeEl(tag),
+        createTextNode: t => ({ nodeType: 3, textContent: String(t), className: '', children: [] }),
+    };
+    const c = load('lv-ui.ts', {}, { document: mockDoc });
+    const api = c.api;
+
+    try {
+        // 221. SteppedSlider
+        const ss = api.lvxSteppedSlider({
+            value: 85, min: 0, max: 100, step: 5,
+            marks: [{ value: 0 }, { value: 50 }, { value: 100 }]
+        });
+        assert.equal(ss.getAttribute('role'), 'group');
+
+        // 222. FloatingPillTabs
+        const fpt = api.lvxFloatingPillTabs({
+            items: [
+                { id: "all", label: "全部", count: 12 },
+                { id: "due", label: "今日到期", count: 3 }
+            ]
+        });
+        assert.equal(fpt.getAttribute('role'), 'tablist');
+
+        // 223. GlassMetricTile
+        const gmt = api.lvxGlassMetricTile({
+            title: "连续复盘", value: 42, unit: "天", trendText: "+14.2%"
+        });
+        assert.equal(gmt.getAttribute('role'), 'region');
+
+        // 224. ReadingFocusMask
+        const rfm = api.lvxReadingFocusMask({ title: "单段聚焦", progressText: "3/18" });
+        assert.equal(rfm.getAttribute('role'), 'region');
+
+        // 225. FilterChipMatrix
+        const fcm = api.lvxFilterChipMatrix({
+            groups: [
+                { key: "tier", title: "记忆等级", options: [{ id: "l1", label: "核心重点" }] }
+            ]
+        });
+        assert.equal(fcm.getAttribute('role'), 'region');
+
+        // 226. InlineAnnotationPopover
+        const iap = api.lvxInlineAnnotationPopover({
+            quoteText: "分布式共识协议",
+            initialComment: "需注意网络分区脑裂场景"
+        });
+        assert.equal(iap.getAttribute('role'), 'dialog');
+
+        // 227. StackedCardDeck
+        const scd = api.lvxStackedCardDeck({
+            cards: [
+                { id: "c1", title: "Raft 租约读", content: "通过租约减少多数派确认轮次" }
+            ]
+        });
+        assert.equal(scd.getAttribute('role'), 'region');
+
+        // 228. RollingTicker
+        const rt = api.lvxRollingTicker({ value: 1420, prefix: "累计 ", suffix: " 张" });
+        assert.equal(rt.getAttribute('role'), 'status');
+
+    } finally {
+        c.close();
+    }
+});

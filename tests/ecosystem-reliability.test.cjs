@@ -3847,3 +3847,118 @@ test('DL2-11: 249~258 全球高星前沿开源标杆组件契约测试 (NumberFl
         c.close();
     }
 });
+
+test('DL2-12: 259~268 全球高星前沿开源标杆组件契约测试 (TracingBeam/TargetThresholdBar/RadarBeaconBadge/PinAnchorCard/FunnelStageBar/TagComboboxInput/PresetDateTimePicker/ActionableEmptyState/ParamCompareMatrix/MiniNoticeTray)', () => {
+    const makeEl = tag => {
+        const listeners = {};
+        const el = {
+            tagName: tag, children: [], className: '', textContent: '', innerHTML: '', id: '',
+            style: { setProperty(k, v) { el.style[k] = v; } }, dataset: {}, value: '', disabled: false,
+            classList: {
+                add: c2 => el._cs.add(c2), remove: c2 => el._cs.delete(c2), contains: c2 => el._cs.has(c2),
+                toggle: (c2, force) => { if (force === undefined ? !el._cs.has(c2) : force) el._cs.add(c2); else el._cs.delete(c2); },
+            },
+            _cs: new Set(),
+            setAttribute(k, v) { el[`attr:${k}`] = String(v); },
+            getAttribute(k) { return el[`attr:${k}`] !== undefined ? el[`attr:${k}`] : null; },
+            appendChild(child) { el.children.push(child); return child; },
+            insertBefore(newChild, refChild) {
+                const idx = el.children.indexOf(refChild);
+                if (idx !== -1) el.children.splice(idx, 0, newChild);
+                else el.children.push(newChild);
+                return newChild;
+            },
+            removeChild(child) {
+                const idx = el.children.indexOf(child);
+                if (idx !== -1) el.children.splice(idx, 1);
+                return child;
+            },
+            addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
+            dispatch(type, evt) { if (typeof el[`on${type}`] === 'function') el[`on${type}`](evt || {}); for (const fn of (listeners[type] || []).slice()) fn(evt || {}); },
+        };
+        return el;
+    };
+    const mockDoc = {
+        createElement: tag => makeEl(tag),
+        createTextNode: t => ({ nodeType: 3, textContent: String(t), className: '', children: [] }),
+    };
+    const c = load('lv-ui.ts', {}, { document: mockDoc });
+    const api = c.api;
+
+    try {
+        // 259. TracingBeam
+        const tb = api.lvxTracingBeam({
+            title: "阅读进度",
+            items: [{ id: "i1", title: "第一章", active: true }, { id: "i2", title: "第二章" }]
+        });
+        assert.equal(tb.getAttribute('role'), 'region');
+
+        // 260. TargetThresholdBar
+        const ttb = api.lvxTargetThresholdBar({
+            title: "打卡月目标",
+            current: 24,
+            target: 30,
+            unit: "天"
+        });
+        assert.equal(ttb.getAttribute('role'), 'region');
+
+        // 261. RadarBeaconBadge
+        const rbb = api.lvxRadarBeaconBadge({
+            label: "后台自检活跃",
+            tone: "brand"
+        });
+        assert.equal(rbb.getAttribute('role'), 'status');
+
+        // 262. PinAnchorCard
+        const pac = api.lvxPinAnchorCard({
+            title: "FSRS 参数定义",
+            blockRef: "20261119-block-001",
+            snippet: "通过双向间隔衰减函数推导下次复习时间..."
+        });
+        assert.equal(pac.getAttribute('role'), 'article');
+
+        // 263. FunnelStageBar
+        const fsb = api.lvxFunnelStageBar({
+            title: "试卷通过漏斗",
+            stages: [{ id: "s1", name: "参考", count: 100 }, { id: "s2", name: "及格", count: 75 }]
+        });
+        assert.equal(fsb.getAttribute('role'), 'region');
+
+        // 264. TagComboboxInput
+        const tci = api.lvxTagComboboxInput({
+            options: [{ id: "t1", label: "重点" }, { id: "t2", label: "待整理" }],
+            value: ["t1"]
+        });
+        assert.equal(tci.getAttribute('role'), 'region');
+
+        // 265. PresetDateTimePicker
+        const pdtp = api.lvxPresetDateTimePicker({});
+        assert.equal(pdtp.getAttribute('role'), 'region');
+
+        // 266. ActionableEmptyState
+        const aes = api.lvxActionableEmptyState({
+            title: "暂无待复习闪卡",
+            description: "全部牌组均已完成今日计划",
+            actions: [{ id: "a1", title: "快速制卡", description: "从文档划词制卡", onClick: () => {} }]
+        });
+        assert.equal(aes.getAttribute('role'), 'region');
+
+        // 267. ParamCompareMatrix
+        const pcm = api.lvxParamCompareMatrix({
+            title: "参数差异比对",
+            leftHeader: { label: "当前参数" },
+            rightHeader: { label: "导入配置" },
+            rows: [{ key: "r1", label: "记忆留存率", leftValue: "0.85", rightValue: "0.90" }]
+        });
+        assert.equal(pcm.getAttribute('role'), 'region');
+
+        // 268. MiniNoticeTray
+        const mnt = api.lvxMiniNoticeTray({
+            items: [{ id: "n1", title: "闪卡到期", time: "10m前", unread: true }]
+        });
+        assert.equal(mnt.getAttribute('role'), 'region');
+
+    } finally {
+        c.close();
+    }
+});

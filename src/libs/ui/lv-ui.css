@@ -62,9 +62,9 @@
 [data-lv-ui] .lvx-tag--danger{background:var(--lvx-danger-tint);color:var(--lvx-danger);border-color:color-mix(in srgb,var(--lvx-danger) 26%,transparent)}
 [data-lv-ui] .lvx-badge{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:18px;height:18px;padding:0 6px;border-radius:var(--lvx-r-pill);font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;background:linear-gradient(180deg,#787ceb 0%,var(--lvx-brand) 100%);color:var(--lvx-on-brand);box-shadow:inset 0 1px 0 #ffffff42,0 1px 3px color-mix(in srgb,var(--lvx-brand) 24%,transparent)}
 [data-lv-ui] .lvx-badge--energy{background:linear-gradient(180deg,#fbb02e 0%,var(--lvx-energy) 100%);color:#1c1b26;box-shadow:inset 0 1px 0 #ffffff47,0 1px 3px color-mix(in srgb,var(--lvx-energy) 26%,transparent)}
-[data-lv-ui] .lvx-badge--success{background:var(--lvx-success);color:#1c1b26;box-shadow:inset 0 1px 0 #ffffff3d}
+[data-lv-ui] .lvx-badge--success{background:var(--lvx-success);color:#fff;box-shadow:inset 0 1px 0 #ffffff3d}
 [data-lv-ui] .lvx-badge--warn{background:var(--lvx-warn);color:#1c1b26;box-shadow:inset 0 1px 0 #ffffff3d}
-[data-lv-ui] .lvx-badge--danger{background:var(--lvx-danger);color:#1c1b26;box-shadow:inset 0 1px 0 #ffffff3d}
+[data-lv-ui] .lvx-badge--danger{background:var(--lvx-danger);color:#fff;box-shadow:inset 0 1px 0 #ffffff3d}
 [data-lv-ui] .lvx-badge--neutral{background:var(--lvx-neutral-bg-strong);color:var(--lvx-text);border:1px solid var(--lvx-neutral-border);box-shadow:var(--lvx-inner-sheen)}
 [data-lv-ui] .lvx-badge--dot{min-width:8px;width:8px;height:8px;padding:0;border-radius:50%;box-shadow:0 0 0 2px var(--lvx-surface)}
 [data-lv-ui] .lvx-avatar{position:relative;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;width:40px;height:40px;border-radius:var(--lvx-r-pill);background:var(--lvx-brand-tint);color:var(--lvx-brand);border:1px solid color-mix(in srgb,var(--lvx-brand) 20%,transparent);box-shadow:var(--lvx-inner-sheen),0 2px 5px #1c1b2614;font-size:15px;font-weight:600}
@@ -537,7 +537,7 @@ to{background-position:-100% 0}
 }
 [data-lv-ui] .lvx-desc__label{color:var(--lvx-text-muted);flex-shrink:0}
 [data-lv-ui] .lvx-desc__val{color:var(--lvx-text);font-weight:600;text-align:right;min-width:0;overflow:hidden;text-overflow:ellipsis}
-[data-lv-ui] .lvx-codeblock{color-scheme:dark;display:flex;flex-direction:column;border-radius:var(--lvx-r-md);background:var(--lvx-ink);color:var(--lvx-ink-text);border:1px solid #ffffff03;box-shadow:var(--lvx-shadow-2);overflow:hidden}
+[data-lv-ui] .lvx-codeblock{color-scheme:dark;display:flex;flex-direction:column;border-radius:var(--lvx-r-md);background:var(--lvx-ink);color:var(--lvx-ink-text);border:1px solid #ffffff14;box-shadow:var(--lvx-shadow-2);overflow:hidden}
 [data-lv-ui] .lvx-codeblock__head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 12px;background:#ffffff0d;border-bottom:1px solid #ffffff14;font-size:12px;color:var(--lvx-ink-muted)}
 [data-lv-ui] .lvx-codeblock__pre{margin:0;padding:12px 14px;font-family:"SF Mono",Consolas,monospace;font-size:12px;line-height:1.55;overflow-x:auto;white-space:pre}
 [data-lv-ui] .lvx-heatmap{display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:var(--lvx-r-lg);background:var(--lvx-surface);border:1px solid var(--lvx-border);box-shadow:var(--lvx-inner-sheen),var(--lvx-shadow-1);width:100%}
@@ -738,7 +738,7 @@ to{background-position:-100% 0}
 [data-lv-ui] .lvx-selbar{position:relative;display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:var(--lvx-r-md);z-index:40;max-width:100%;backdrop-filter:blur(16px);width:fit-content;flex-wrap:wrap}
 [data-lv-ui] .lvx-batchbar{display:flex;flex-direction:column;gap:8px;padding:10px 14px;border-radius:var(--lvx-r-lg);width:100%;max-width:540px;backdrop-filter:blur(16px)}
 [data-lv-ui] .lvx-reportcard{display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:var(--lvx-r-lg);background:linear-gradient(180deg,var(--lvx-surface) 0%,var(--lvx-surface-sunken) 100%);border:1px solid var(--lvx-border);box-shadow:var(--lvx-shadow-2);width:100%}
-[data-lv-ui] .lvx-blockmenu{min-width:220px;padding:6px;border-radius:var(--lvx-r-md);display:flex;flex-direction:column;gap:2px}
+[data-lv-ui] .lvx-blockmenu{min-width:220px;padding:6px;border-radius:var(--lvx-r-md);display:flex;flex-direction:column;gap:2px;backdrop-filter:blur(16px)}
 @keyframes lvx-shm{0%{background-position:200% 0}
 28%{background-position:-200% 0}
 100%{background-position:-200% 0}

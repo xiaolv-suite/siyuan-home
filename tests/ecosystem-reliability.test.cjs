@@ -3256,6 +3256,165 @@ test('ECO-034: 小驴全能块助手通用中枢与资产库 (Universal Block As
     }
 });
 
+test('ECO-036: Universal Block Assistant 第三方插件 commands 扫描有界 TTL 缓存与失效机制 (OPT-01)', async () => {
+    let mockTime = 100000;
+    const MockDate = class extends Date {
+        static now() { return mockTime; }
+    };
+
+    const mockPlugins = [
+        {
+            name: 'sy-mindmap',
+            displayName: '思维导图',
+            commands: [{ langKey: 'openMap', langText: '展开思维导图' }]
+        },
+        {
+            name: 'custom-reader',
+            displayName: '阅读辅助',
+            commands: [{ langKey: 'formatParagraph', langText: '段落精排' }]
+        }
+    ];
+
+    const fakeWindow = {
+        siyuan: {
+            ws: {
+                app: {
+                    plugins: mockPlugins
+                }
+            }
+        },
+        dispatchEvent: () => {}
+    };
+
+    const fakeStorage = new Map();
+    const mockStorage = {
+        getItem: (k) => fakeStorage.get(k) || null,
+        setItem: (k, v) => fakeStorage.set(k, String(v)),
+        removeItem: (k) => fakeStorage.delete(k),
+        clear: () => fakeStorage.clear(),
+    };
+
+    const c = load('lv-notice-kit.ts', fakeWindow, {
+        localStorage: mockStorage,
+        window: fakeWindow,
+        Date: MockDate,
+    });
+
+    try {
+        const { lvBlockAssistant } = c.api;
+        assert.ok(lvBlockAssistant, 'lvBlockAssistant must be exported');
+
+        // ① 初次加载：冷启动首次扫描，验证初始状态
+        const status0 = lvBlockAssistant.getScanCacheStatus();
+        assert.equal(status0.scanCount, 1, 'Initial load should perform exactly 1 scan');
+        assert.equal(status0.lastScanTime, 100000);
+        assert.equal(status0.ttlMs, 5000);
+        assert.equal(status0.fingerprint, 'sy-mindmap|custom-reader');
+
+        const initialActions = lvBlockAssistant.getActions();
+        assert.ok(initialActions.some(a => a.id === 'plugin-cmd:custom-reader:formatParagraph'));
+
+        // ② 缓存窗口内重复 hover / 读取不重复扫（TTL 5s 内）
+        mockTime = 102000; // 前进 2 秒 (< 5s)
+        // 模拟外部插件在此期间动态加了命令
+        mockPlugins[1].commands.push({ langKey: 'selectWord', langText: '词汇高亮' });
+
+        for (let i = 0; i < 10; i++) {
+            lvBlockAssistant.getPinnedActions();
+            lvBlockAssistant.getEnabledActions();
+            lvBlockAssistant.getActions();
+        }
+
+        const status1 = lvBlockAssistant.getScanCacheStatus();
+        assert.equal(status1.scanCount, 1, 'Within 5s TTL window, 30 repeated reads must NOT re-scan');
+        assert.equal(lvBlockAssistant.getActions().some(a => a.id === 'plugin-cmd:custom-reader:selectWord'), false, 'Cached result does not expose new command until refresh');
+
+        // ③ 强制刷新立即刷新（用户主动打开/刷新块助手资产库）
+        const forcedActions = lvBlockAssistant.scanInstalledPlugins(true);
+        const status2 = lvBlockAssistant.getScanCacheStatus();
+        assert.equal(status2.scanCount, 2, 'scanInstalledPlugins(true) must increment scanCount');
+        assert.equal(status2.lastScanTime, 102000);
+        assert.ok(forcedActions.some(a => a.id === 'plugin-cmd:custom-reader:selectWord'), 'Force refresh discovers dynamically added command');
+
+        // ④ TTL 到期自动刷新
+        mockPlugins[1].commands.push({ langKey: 'transQuote', langText: '转换引述' });
+        mockTime = 104000; // 距离上次强制扫描仅 2s，依然命中缓存
+        assert.equal(lvBlockAssistant.getActions().some(a => a.id === 'plugin-cmd:custom-reader:transQuote'), false);
+        assert.equal(lvBlockAssistant.getScanCacheStatus().scanCount, 2);
+
+        mockTime = 107500; // 距离上次强制扫描 5.5s (> 5s TTL)，应该自动刷新
+        const refreshedActions = lvBlockAssistant.getActions();
+        const status3 = lvBlockAssistant.getScanCacheStatus();
+        assert.equal(status3.scanCount, 3, 'Expired TTL must trigger auto-refresh on read');
+        assert.equal(status3.lastScanTime, 107500);
+        assert.ok(refreshedActions.some(a => a.id === 'plugin-cmd:custom-reader:transQuote'));
+
+        // ⑤ 插件数/集合变化立即刷新（即使在 TTL 窗口内）
+        mockTime = 108000; // 仅过 500ms，在 TTL 窗口内
+        mockPlugins.push({
+            name: 'sy-ocr-block',
+            displayName: '文字识别',
+            commands: [{ langKey: 'ocrExtractText', langText: '提取文字' }]
+        });
+        // 插件集合由 2 个变为 3 个，指纹变化
+        const pluginChangeActions = lvBlockAssistant.getActions();
+        const status4 = lvBlockAssistant.getScanCacheStatus();
+        assert.equal(status4.scanCount, 4, 'Plugin list change must invalidate cache immediately even inside TTL');
+        assert.equal(status4.fingerprint, 'sy-mindmap|custom-reader|sy-ocr-block');
+        assert.ok(pluginChangeActions.some(a => a.id === 'plugin-cmd:sy-ocr-block:ocrExtractText'));
+
+        // ⑥ 扫描失败可安全恢复（异常隔离与自愈：真实抛错注入）
+        const preErrorStatus = lvBlockAssistant.getScanCacheStatus();
+        assert.equal(preErrorStatus.scanCount, 4);
+        assert.equal(preErrorStatus.lastScanTime, 108000);
+
+        // 构造真实数组，其中一个插件的 commands getter 真实抛出异常
+        let errorInjected = true;
+        const explosivePlugin = {
+            name: 'sy-explosive-plugin',
+            displayName: '故障插件',
+            get commands() {
+                if (errorInjected) {
+                    throw new Error('Simulated transient IPC failure during command scan');
+                }
+                return [{ langKey: 'selectRecoveredBlock', langText: '选择自愈块' }];
+            }
+        };
+
+        // 真实数组：Array.isArray(plugins) 为 true，确保进入扫描内部执行
+        fakeWindow.siyuan.ws.app.plugins = [...mockPlugins, explosivePlugin];
+        mockTime = 120000; // TTL 过期时间
+
+        // 强制触发扫描，此时必定在遍历 commands 时真实抛出异常并由 catch 兜底
+        const fallbackActions = lvBlockAssistant.scanInstalledPlugins(true);
+
+        // 断言：异常被安全捕获，未崩退抛出，返回现有可用动作
+        assert.ok(Array.isArray(fallbackActions));
+        assert.ok(fallbackActions.length > 0);
+
+        // 核心契约：异常时 scanCount 与 lastScanTime 绝对未更新！
+        const postErrorStatus = lvBlockAssistant.getScanCacheStatus();
+        assert.equal(postErrorStatus.scanCount, 4, 'Failed scan must NOT increment scanCount');
+        assert.equal(postErrorStatus.lastScanTime, 108000, 'Failed scan must NOT update lastScanTime');
+        assert.notEqual(postErrorStatus.lastScanTime, 120000, 'Failed scan must NOT commit the error timestamp');
+
+        // 恢复正常宿主环境：解除故障注入
+        errorInjected = false;
+        mockTime = 125000;
+
+        // 恢复后下一次自然扫描（因为 lastScanTime 停留在 108000，125000 - 108000 = 17s > 5s TTL）能自动触发重扫
+        const recoveredActions = lvBlockAssistant.getActions();
+        const postRecoveryStatus = lvBlockAssistant.getScanCacheStatus();
+
+        // 核心契约：恢复后扫描成功，scanCount 增至 5，lastScanTime 更新为 125000
+        assert.equal(postRecoveryStatus.scanCount, 5, 'Subsequent scan after error recovery must succeed and increment scanCount');
+        assert.equal(postRecoveryStatus.lastScanTime, 125000, 'Subsequent scan after error recovery must update lastScanTime');
+        assert.ok(recoveredActions.some(a => a.id === 'plugin-cmd:sy-explosive-plugin:selectRecoveredBlock'), 'Recovered scan must discover actions from the recovered plugin');
+    } finally {
+        c.close();
+    }
+});
+
 
 test('DL2-06: 201~210 全球标杆模式与8仓深度组件契约测试 (WordDiff/SwatchPicker/ShortcutSheet/AnimatedCounter/ScoreGauge/StreakWizard/WrongLadder/BudgetGauge/LoadHistogram/CoolingCadence)', () => {
     const makeEl = tag => {
@@ -4320,6 +4479,97 @@ test('DL2-14: 279~288 全球高星与深层业务标杆组件契约测试 (Occlu
         });
         assert.equal(tgm.getAttribute('role'), 'region');
 
+    } finally {
+        c.close();
+    }
+});
+
+test('ECO-035: Universal block type morphing engine (extractCoreMarkdown/BLOCK_MORPH_TARGETS/morphBlockTypeTo/openBlockTypeMorphPicker)', async () => {
+    const c = load('lv-notice-kit.ts');
+    try {
+        const {
+            BLOCK_MORPH_TARGETS,
+            extractCoreMarkdown,
+            detectCurrentBlockType,
+            morphBlockTypeTo,
+            openBlockTypeMorphPicker,
+            lvBlockAssistant,
+        } = c.api;
+
+        // 1. BLOCK_MORPH_TARGETS 契约完整性
+        assert.ok(Array.isArray(BLOCK_MORPH_TARGETS), 'BLOCK_MORPH_TARGETS must be an array');
+        assert.ok(BLOCK_MORPH_TARGETS.length >= 14, 'must support at least 14 core block types');
+        const targetIds = BLOCK_MORPH_TARGETS.map(t => t.id);
+        assert.ok(targetIds.includes('paragraph'), 'must support paragraph');
+        assert.ok(targetIds.includes('task'), 'must support task');
+        assert.ok(targetIds.includes('list'), 'must support bullet list');
+        assert.ok(targetIds.includes('ordered-list'), 'must support ordered list');
+        assert.ok(targetIds.includes('h1'), 'must support h1');
+        assert.ok(targetIds.includes('h2'), 'must support h2');
+        assert.ok(targetIds.includes('h3'), 'must support h3');
+        assert.ok(targetIds.includes('quote'), 'must support quote');
+        assert.ok(targetIds.includes('callout'), 'must support callout');
+        assert.ok(targetIds.includes('code'), 'must support code');
+        assert.ok(targetIds.includes('math'), 'must support math');
+
+        // 2. extractCoreMarkdown 正则无损抽取算法
+        assert.equal(extractCoreMarkdown('这是一个普通段落 {: id="2026"}'), '这是一个普通段落');
+        assert.equal(extractCoreMarkdown('## 章节标题 {: id="2026"}'), '章节标题');
+        assert.equal(extractCoreMarkdown('* [ ] 待办任务项'), '待办任务项');
+        assert.equal(extractCoreMarkdown('- [x] 已完成待办项'), '已完成待办项');
+        assert.equal(extractCoreMarkdown('* 项目符号列表'), '项目符号列表');
+        assert.equal(extractCoreMarkdown('1. 有序数字列表'), '有序数字列表');
+        assert.equal(extractCoreMarkdown('> 引用名言语句\n> 第二行引用'), '引用名言语句\n第二行引用');
+        assert.equal(extractCoreMarkdown('> [!NOTE]\n> 核心提示高亮内容'), '核心提示高亮内容');
+        assert.equal(extractCoreMarkdown('```typescript\nconst x = 42;\n```'), 'const x = 42;');
+        assert.equal(extractCoreMarkdown('$$\n\\int e^x dx = e^x\n$$'), '\\int e^x dx = e^x');
+
+        // 3. detectCurrentBlockType 智能探测
+        assert.equal(detectCurrentBlockType(null, '### 三级标题'), 'h3');
+        assert.equal(detectCurrentBlockType(null, '* [ ] 今日任务'), 'task');
+        assert.equal(detectCurrentBlockType(null, '> 引述文字'), 'quote');
+        assert.equal(detectCurrentBlockType(null, '> [!NOTE]\n> 提示文字'), 'callout');
+        assert.equal(detectCurrentBlockType(null, '```python\nprint(1)\n```'), 'code');
+        assert.equal(detectCurrentBlockType(null, '普通正文内容'), 'paragraph');
+
+        // 4. morphBlockTypeTo 调度转换
+        let updatedPayload = null;
+        const mockUpdateBlock = async (dataType, data, id) => {
+            updatedPayload = { dataType, data, id };
+            return { code: 0 };
+        };
+        const mockShowMessage = (msg, timeout, type) => {};
+
+        // 将段落转为待办任务
+        const okTask = await morphBlockTypeTo('b-test-1', 'task', {
+            readMarkdownFn: async () => '需要准备会议纪要',
+            updateBlockFn: mockUpdateBlock,
+            showMessageFn: mockShowMessage,
+        });
+        assert.equal(okTask, true);
+        assert.deepEqual(updatedPayload, {
+            dataType: 'markdown',
+            data: '* [ ] 需要准备会议纪要',
+            id: 'b-test-1',
+        });
+
+        // 将待办任务转为二级标题
+        const okH2 = await morphBlockTypeTo('b-test-2', 'h2', {
+            readMarkdownFn: async () => '* [ ] 核心架构设计 {: id="b-test-2"}',
+            updateBlockFn: mockUpdateBlock,
+            showMessageFn: mockShowMessage,
+        });
+        assert.equal(okH2, true);
+        assert.deepEqual(updatedPayload, {
+            dataType: 'markdown',
+            data: '## 核心架构设计',
+            id: 'b-test-2',
+        });
+
+        // 5. lvBlockAssistant 全局门面透出
+        assert.equal(typeof lvBlockAssistant.openTypePicker, 'function');
+        assert.equal(typeof lvBlockAssistant.morphType, 'function');
+        assert.ok(Array.isArray(lvBlockAssistant.morphTargets));
     } finally {
         c.close();
     }

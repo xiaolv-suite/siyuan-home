@@ -128,5 +128,18 @@ describe("core/budget-limit 家庭月度预算分类限额与超限告警（315�
             const text = formatBudgetLimitReport(emptyRes);
             expect(text).toContain("本月暂无支出记录或未设置分类预算限额");
         });
+
+        it("支持负数金额（退款/冲销）抵扣当月分类支出，防止虚假超支告警", () => {
+            const entriesWithRefund = [
+                { date: "2026-10-01", amount: 1000, category: "shopping" },
+                { date: "2026-10-05", amount: -300, category: "shopping" }, // 退款 300
+            ];
+            const res = evaluateBudgetUsage(entriesWithRefund, { shopping: 1000 }, "2026-10");
+            const s = res.categories.find((c) => c.category === "shopping")!;
+            expect(s.spent).toBe(700);
+            expect(s.ratio).toBe(0.7);
+            expect(s.status).toBe("safe");
+            expect(res.totalSpent).toBe(700);
+        });
     });
 });

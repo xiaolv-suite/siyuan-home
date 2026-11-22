@@ -88,6 +88,7 @@ export function openGrowthChartDialog(options: GrowthChartDialogOptions): void {
             panel.appendChild(head);
             const W = 500, H = 170, PAD = 40;
             const all = ss.flatMap((s) => s.points.map((p, pi) => ({ x: p.ageMonths ?? pi, y: p.value })));
+            if (!all.length) continue;
             const xs = all.map((p) => p.x), ys = all.map((p) => p.y);
             const xMin = Math.min(...xs), xMax = Math.max(...xs);
             let yMin = Math.min(...ys), yMax = Math.max(...ys);

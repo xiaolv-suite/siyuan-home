@@ -212,11 +212,11 @@ describe("时间回拨与跨天容错（§15/194 波：due 计算幂等）", () 
         expect(localDateKey(a!)).toBe(localDateKey(b!));
     });
 
-    it("anniversary 2/29（决策 09）：平年 2/28；已过则明年；回拨回 2/28 当天即当天", async () => {
+    it("anniversary 2/29（决策 09）：平年 2/28；已过则明年（闰年为 2/29）；回拨回 2/28 当天即当天", async () => {
         const ruleAnn = { key: "birthday", field: "birthday", kind: "anniversary" as const, leadDays: 7 };
         const feb29: LedgerRowDates = { rowId: "r", title: "t", fieldValue: "2000-02-29" };
         expect(localDateKey((await nextOccurrence(ruleAnn, feb29, new Date(2027, 1, 20)))!)).toBe("2027-02-28");
-        expect(localDateKey((await nextOccurrence(ruleAnn, feb29, new Date(2027, 2, 1)))!)).toBe("2028-02-28");
+        expect(localDateKey((await nextOccurrence(ruleAnn, feb29, new Date(2027, 2, 1)))!)).toBe("2028-02-29");
         expect(localDateKey((await nextOccurrence(ruleAnn, feb29, new Date(2027, 1, 28)))!)).toBe("2027-02-28");
     });
 

@@ -706,6 +706,16 @@ export interface SiyuanFetchFunc {
 /**
  * 解析并提取思源内核 AI 智能体配置 (兼容 v3.8+ 多模型架构与 v3.0~v3.7 存量单配置架构)
  */
+/** 2026-11-21 走查修复：AI 响应内容串化收敛。原 `String(data?.data?.content || data?.data || ...)`
+ *  在 data.data 为无 content 字段的对象时输出 "[object Object]" 并被当作有效回复返回。 */
+function pickAiResponseContent(data: any): string {
+    const d = data?.data;
+    if (typeof d === "string") return d;
+    if (d && typeof d === "object" && typeof (d as any).content === "string") return (d as any).content;
+    if (typeof data?.content === "string") return data.content;
+    return "";
+}
+
 export function resolveSiyuanAiConfig(conf: any): {
     available: boolean;
     activeProvider?: any;
@@ -936,7 +946,7 @@ export class SiyuanAiProvider {
                 if (data && data.code !== undefined && data.code !== 0) {
                     throw new Error(data.msg || "思源 AI 服务返回业务错误");
                 }
-                content = String(data?.data?.content || data?.data || data?.content || "").trim();
+                content = pickAiResponseContent(data).trim();
             } else {
                 // 4. 普通 JSON 或纯文本响应安全解析 (杜绝 Unexpected end of JSON input)
                 const rawText = typeof (resp as any).text === "function" ? await resp.text() : "";
@@ -945,7 +955,7 @@ export class SiyuanAiProvider {
                     if (data.code !== undefined && data.code !== 0) {
                         throw new Error(data.msg || "思源 AI 服务返回业务错误");
                     }
-                    content = String(data?.data?.content || data?.data || data?.content || "").trim();
+                    content = pickAiResponseContent(data).trim();
                 } catch (parseErr: any) {
                     if (parseErr.message && !parseErr.message.includes("JSON")) {
                         throw parseErr;
@@ -1360,7 +1370,9 @@ export class RuleFallbackProvider {
         }
 
         const defSentence = sentences.find((s) => /是指|定义为|被称为|核心特征是|主要包括/.test(s)) || sentences[0] || clean;
-        const match = defSentence.match(/^([^，。:：是]{2,12})[是|是指|定义为]/);
+        // 2026-11-21 走查修复：原 `[是|是指|定义为]` 是单字符集合（{是,|,指,定,义,为}）而非多字交替，
+        // 含 `|` 的句子会被误判为定义句。改分组交替。
+        const match = defSentence.match(/^([^，。:：是]{2,12})(?:是指|定义为|被称为)/);
         if (match && match[1]) {
             const subject = match[1].trim();
             return `[问] 什么是「${subject}」？其核心定义与特征是什么？\n[答] ${defSentence}`;
@@ -1374,7 +1386,9 @@ export class RuleFallbackProvider {
         const freqMatch = rawText.match(/(每天|每日|每周|每月|工作日|隔天)/);
 
         const extracted: Record<string, any> = {
-            title: rawText.replace(/[0-9\s毫升ml分钟min次个页小时hkg斤公里km每天每日每周每月工作日隔天]/gi, "").trim() || rawText,
+            // 2026-11-21 走查修复：原字符类把多字单位拆成单字符集合，英文单词（Hello/AI 等）被逐字符撕碎。
+            // 改分组交替，仅剥完整的数字+单位短语。
+            title: rawText.replace(/(?:\d+(?:\.\d+)?\s*)?(?:毫升|ml|分钟|min|次|个|页|小时|h|kg|斤|公里|km|每天|每日|每周|每月|工作日|隔天)/gi, "").trim() || rawText,
             frequency: freqMatch ? freqMatch[1] : "每天",
             target: numMatch && numMatch[1] ? parseFloat(numMatch[1]) : 1,
             unit: numMatch && numMatch[2] ? numMatch[2] : "次",

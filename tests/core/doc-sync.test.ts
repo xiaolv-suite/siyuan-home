@@ -8,6 +8,8 @@ import {
     formatActiveMemosMarkdown,
     upsertDocSection,
     replaceJournalDocPreservingFolds,
+    markMemoDoneInDailyNote,
+    deleteMemoFromDailyNote,
 } from "@/core/doc-sync";
 import { setTransport } from "@/core/siyuan";
 import { projectRowLogActivities } from "@/core/activity";
@@ -389,5 +391,59 @@ describe("doc-sync (LifeLog 标准语法、年/月/日倒序可折叠大纲与�
         expect(rawMd).not.toContain('id="');
         expect(rawMd).toContain('custom-lvhome="1"');
         expect(rawMd).toContain('custom-lvhome-memo="memo-test-1"');
+    });
+
+    it("markMemoDoneInDailyNote 优先将原日记任务块原地更新为 - [x] 已办结", async () => {
+        const calls: Array<{ url: string; body: any }> = [];
+        setTransport(async (url, body) => {
+            calls.push({ url, body });
+            if (url === "/api/query/sql") {
+                return {
+                    code: 0,
+                    data: [
+                        {
+                            id: "20261119000000-memoblk",
+                            root_id: "20261119000000-dailydoc",
+                            markdown: "- [ ] **缴交物业费** · 到期 `2026-11-20` #备忘\n{: custom-lvhome=\"1\" custom-lvhome-memo=\"m-12345\" }",
+                        },
+                    ],
+                };
+            }
+            if (url === "/api/block/updateBlock") {
+                return { code: 0, data: [] };
+            }
+            return { code: 0, data: null };
+        });
+
+        const res = await markMemoDoneInDailyNote({}, { id: "adhoc::m-12345", title: "缴交物业费" });
+        expect(res.ok).toBe(true);
+        expect(res.docId).toBe("20261119000000-dailydoc");
+        const updateCall = calls.find((c) => c.url === "/api/block/updateBlock");
+        expect(updateCall).toBeDefined();
+        expect(updateCall?.body.id).toBe("20261119000000-memoblk");
+        expect(updateCall?.body.data.startsWith("- [x] **缴交物业费**")).toBe(true);
+    });
+
+    it("deleteMemoFromDailyNote 能够反查并删除日记中的孤立任务块", async () => {
+        const calls: Array<{ url: string; body: any }> = [];
+        setTransport(async (url, body) => {
+            calls.push({ url, body });
+            if (url === "/api/query/sql") {
+                return {
+                    code: 0,
+                    data: [{ id: "20261119000000-delblk", root_id: "20261119000000-dailydoc" }],
+                };
+            }
+            if (url === "/api/block/deleteBlock") {
+                return { code: 0, data: [] };
+            }
+            return { code: 0, data: null };
+        });
+
+        const ok = await deleteMemoFromDailyNote({}, "m-del999");
+        expect(ok).toBe(true);
+        const delCall = calls.find((c) => c.url === "/api/block/deleteBlock");
+        expect(delCall).toBeDefined();
+        expect(delCall?.body.id).toBe("20261119000000-delblk");
     });
 });

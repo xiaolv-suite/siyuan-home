@@ -40,6 +40,8 @@ describe("parseNaturalDate（214 波）", () => {
         expect(parse("10月15日换证")?.date).toBe("2026-10-15");
         expect(parse("3月1日体检")?.date).toBe("2027-03-01");
         expect(parse("2月30日交表")).toBeNull();
+        // 2月29日：在非闰年（2026）自动寻找下一个存在 2/29 的闰年（2028），绝不静默漂移至 3月1日
+        expect(parse("2月29日过生日")?.date).toBe("2028-02-29");
     });
 
     it("ISO 透传（- 与 /）", () => {

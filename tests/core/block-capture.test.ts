@@ -185,5 +185,15 @@ describe("core/block-capture 思源块内容与笔记智能速记（301波）", 
                 "- [ ] 缴纳车险 · 车辆档案 {: custom-status=\"todo\" custom-priority=\"high\" custom-completion-time=\"2026-11-20\" custom-remark=\"(( row-veh-123 '缴纳车险' ))\" }"
             );
         });
+
+        it("防范标题包含单双引号破坏 IAL 属性与块引用语法", () => {
+            const task = formatAsTaskBlock("购买 15\" \"苹果\" 笔记本 & What's New", "2026-11-20", "row-veh-456", {
+                moduleName: "设备清单",
+                priority: "medium",
+            });
+            expect(task).toBe(
+                "- [ ] 购买 15\" \"苹果\" 笔记本 & What's New · 设备清单 {: custom-status=\"todo\" custom-priority=\"medium\" custom-completion-time=\"2026-11-20\" custom-remark=\"(( row-veh-456 '购买 15” ”苹果” 笔记本 & What’s New' ))\" }"
+            );
+        });
     });
 });

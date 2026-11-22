@@ -307,8 +307,10 @@
     $effect(() => {
         const onKey = (e: KeyboardEvent) => {
             const el = e.target as HTMLElement | null;
-            // 任意宿主弹窗、插件弹窗或生活检索打开时不响应快捷键，杜绝多层抢键与重复弹窗堆叠
-            if (document.querySelector("dialog[open], .b3-dialog, .lv-modal.open, .lv-spotlight-dialog-body")) return;
+            // 任意宿主弹窗、插件弹窗或生活检索打开时不响应快捷键，杜绝多层抢键与重复弹窗堆叠。
+            // 2026-11-21 走查修复：移动宿主本身就是一个 .b3-dialog（b3-dialog--lvmobile），恒命中导致
+            // 带物理键盘设备（平板/折叠屏）在移动宿主内快捷键永久失效——排除自身宿主。
+            if (document.querySelector("dialog[open], .b3-dialog:not(.b3-dialog--lvmobile), .lv-modal.open, .lv-spotlight-dialog-body")) return;
             if ((e.ctrlKey || e.metaKey) && (e.key === "k" || e.key === "K")) {
                 // 仅当焦点落在小驴管家宿主容器内部且非编辑器内部时响应，避免抢占思源官方插入超链接快捷键
                 if (homeEl && homeEl.contains(el) && !el?.isContentEditable) {

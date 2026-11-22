@@ -91,6 +91,15 @@ describe("retirement.calculateRetirement（法定与渐进式延迟退休测算�
         expect(res?.targetRetireDate).toBe("2055-01");
         expect(res?.delayedMonths).toBe(0);
         expect(res?.ruleType).toBe("custom");
+
+        // 31 日出生者在小月退休时自动截断为 30 日（绝不产生 04-31 非法日期）
+        const endOfMonth = calculateRetirement({
+            birthday: "1990-01-31",
+            sex: "male",
+            customRetireAge: 60.25, // 60 岁零 3 个月 -> 4 月
+            today: "2026-10-19",
+        });
+        expect(endOfMonth?.targetRetireFullDate).toBe("2050-04-30");
     });
 
     it("非法生日输入返回 null", () => {

@@ -276,8 +276,8 @@
                                         <button
                                             type="button"
                                             class="b3-button b3-button--text lv-activity-doc-btn"
-                                            title="跳转思源块"
-                                            aria-label="跳转思源块"
+                                            title={t("act.jumpToBlock")}
+                                            aria-label={t("act.jumpToBlock")}
                                             onclick={() => openBlock(item.linkBlockId)}
                                         >
                                             <UiIcon name="folder" size={13} />

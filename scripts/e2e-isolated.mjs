@@ -840,7 +840,11 @@ async function main() {
         const confirmBtn = page.locator(".b3-dialog").last().locator(".b3-dialog__action button:not(.b3-button--cancel)");
         await confirmBtn.waitFor({ state: "visible", timeout: 5000 });
         await confirmBtn.click();
-        await sleep(1800);
+        for (let i = 0; i < 20; i++) {
+            await sleep(300);
+            const count = await page.locator("tr.lv-row-link").count();
+            if (count === beforeDelCount - 1) break;
+        }
         const afterDelCount = await page.locator("tr.lv-row-link").count();
         assert.equal(afterDelCount, beforeDelCount - 1, "删除后囤货台账行数应减 1");
 

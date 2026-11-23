@@ -1810,37 +1810,53 @@ async function main() {
         assert.ok((await page.locator(".lv-home").count()) >= 1, "Playwright 真实点击小驴罗盘主卡必须在思源中成功打开管家工作台");
         await page.screenshot({ path: path.join(SHOT_DIR, "21a-launchpad-opened-home.png") });
 
-        // 5. 真实宿主 API /api/setting/setAppearance 切换深浅模式 (mode 1 ↔ 0) 冒烟实测
-        // 切换至深色模式 (mode: 1)
-        await api("/api/setting/setAppearance", { mode: 1 });
+        // 5. 真实宿主 API /api/setting/setAppearance 切换深浅模式 (mode 1: Dark ↔ mode 0: Light)
+        // 确保桌面工作台处于可见状态
+        const desktopPanel = page.locator(".lv-home").first();
+        await desktopPanel.waitFor({ state: "attached", timeout: 10000 });
+
+        // 切至深色主题 (mode: 1)
+        await api("/api/setting/setAppearance", { mode: 1, modeOS: false });
+        for (let i = 0; i < 40; i++) {
+            const isDark = await page.evaluate(() => {
+                return document.body.classList.contains("b3-theme-dark") ||
+                       document.body.classList.contains("body--dark") ||
+                       document.body.classList.contains("theme--dark") ||
+                       document.documentElement.getAttribute("data-theme-mode") === "dark" ||
+                       document.documentElement.classList.contains("dark");
+            });
+            if (isDark) break;
+            await sleep(200);
+        }
         await sleep(800);
-        await page.evaluate(() => {
-            document.body.classList.remove("theme--light");
-            document.body.classList.add("theme--dark");
-            window.dispatchEvent(new CustomEvent("theme-change", { detail: { mode: "dark" } }));
+        const darkHostBg = await page.evaluate(() => window.getComputedStyle(document.body).backgroundColor);
+        const darkPanelBg = await page.evaluate(() => {
+            const p = document.querySelector(".lv-home");
+            return p ? window.getComputedStyle(p).backgroundColor : "";
         });
-        await sleep(500);
-        const isDark = await page.evaluate(() => {
-            const body = document.body;
-            return body.classList.contains("theme--dark") || document.documentElement.classList.contains("dark") || window.getComputedStyle(body).backgroundColor.includes("rgb(2");
-        });
-        assert.ok(isDark, "经真实宿主 API setAppearance(mode:1) 切换后必须呈现深色主题");
         await page.screenshot({ path: path.join(SHOT_DIR, "21b-dark-theme-smoke.png") });
 
-        // 切换回浅色模式 (mode: 0)
-        await api("/api/setting/setAppearance", { mode: 0 });
+        // 切回浅色主题 (mode: 0)
+        await api("/api/setting/setAppearance", { mode: 0, modeOS: false });
+        for (let i = 0; i < 40; i++) {
+            const isLight = await page.evaluate(() => {
+                return !document.body.classList.contains("b3-theme-dark") &&
+                       !document.body.classList.contains("body--dark") &&
+                       !document.body.classList.contains("theme--dark") &&
+                       (document.documentElement.getAttribute("data-theme-mode") === "light" ||
+                        !document.documentElement.classList.contains("dark"));
+            });
+            if (isLight) break;
+            await sleep(200);
+        }
         await sleep(800);
-        await page.evaluate(() => {
-            document.body.classList.remove("theme--dark");
-            document.body.classList.add("theme--light");
-            window.dispatchEvent(new CustomEvent("theme-change", { detail: { mode: "light" } }));
+        const lightHostBg = await page.evaluate(() => window.getComputedStyle(document.body).backgroundColor);
+        const lightPanelBg = await page.evaluate(() => {
+            const p = document.querySelector(".lv-home");
+            return p ? window.getComputedStyle(p).backgroundColor : "";
         });
-        await sleep(500);
-        const isLight = await page.evaluate(() => {
-            const body = document.body;
-            return body.classList.contains("theme--light") || !body.classList.contains("theme--dark");
-        });
-        assert.ok(isLight, "经真实宿主 API setAppearance(mode:0) 切换后必须呈现浅色主题");
+        assert.notEqual(darkHostBg, lightHostBg, `经 /api/setting/setAppearance 切换深浅主题后宿主背景色计算样式必须发生变化 (dark=${darkHostBg}, light=${lightHostBg})`);
+        assert.notEqual(darkPanelBg, lightPanelBg, `经 /api/setting/setAppearance 切换深浅主题后管家面板背景色计算样式必须发生变化 (dark=${darkPanelBg}, light=${lightPanelBg})`);
         await page.screenshot({ path: path.join(SHOT_DIR, "21c-light-theme-smoke.png") });
 
         // 6. 390×844 真实访问隔离内核原生移动端 /stage/build/mobile/ 冒烟走查
@@ -1851,12 +1867,12 @@ async function main() {
             locale: "zh-CN",
         });
         const mobilePage = await mobileCtx.newPage();
-        mobilePage.on("pageerror", (e) => pageErrors.push(String(e)));
+        mobilePage.on("pageerror", (e) => pageErrors.push(`[mobile] ${String(e)}`));
         mobilePage.on("console", (msg) => {
             if (msg.type() === "error") {
                 const text = msg.text();
                 if (!text.includes("bazaar") && !text.includes("favicon") && !text.includes("checkUpdate") && !text.includes("net::ERR_CONNECTION_REFUSED")) {
-                    consoleErrors.push(text);
+                    consoleErrors.push(`[mobile] ${text}`);
                 }
             }
         });
@@ -1881,23 +1897,32 @@ async function main() {
             await sleep(500);
         }
 
-        // 移动端唤起管家工作台
+        const mobilePluginState = await mobilePage.evaluate(() => {
+            const p = window.siyuan?.ws?.app?.plugins?.find((x) => x.name === "siyuan-home");
+            return {
+                found: Boolean(p),
+                loaded: Boolean(p?.loaded),
+                isMobile: typeof p?.isMobileView === "function" ? p.isMobileView() : Boolean(p?.isMobile),
+            };
+        });
+        assert.ok(mobilePluginState.found && mobilePluginState.loaded, "原生移动前端必须成功装载 siyuan-home 插件");
+        assert.ok(mobilePluginState.isMobile, "原生移动前端下插件必须走 isMobileView()===true 移动分支");
+
+        // 移动端唤起管家工作台全屏面板
         await mobilePage.evaluate(() => {
             const p = window.siyuan?.ws?.app?.plugins?.find((x) => x.name === "siyuan-home");
-            if (p) {
-                p.showTab?.();
-            }
+            p?.showTab?.();
         });
-        await sleep(1500);
+        await sleep(2000);
 
-        const mobileHomeLoc = mobilePage.locator(".lv-mobile-host .lv-home, .lv-mobile-host, .lv-home").first();
-        await mobileHomeLoc.waitFor({ state: "attached", timeout: 15000 });
+        const mobileHomeLoc = mobilePage.locator(".lv-mobile-host .lv-home").first();
+        await mobileHomeLoc.waitFor({ state: "visible", timeout: 15000 });
         const box = await mobileHomeLoc.boundingBox();
-        assert.ok(box && box.width > 0 && box.height > 0, "移动端 /stage/build/mobile/ 下管家工作台必须可见且 boundingBox > 0");
+        assert.ok(box && box.width > 0 && box.height > 0, `390×844 原生移动前端下管家工作台必须真实可见且 boundingBox > 0 (width=${box?.width}, height=${box?.height})`);
         await mobilePage.screenshot({ path: path.join(SHOT_DIR, "21d-native-mobile-workbench.png") });
 
         const mobileUnhandled = await mobilePage.evaluate(() => window.__unhandledRejections || []);
-        assert.equal(mobileUnhandled.length, 0, `移动端下不得发生任何 unhandledRejections: ${mobileUnhandled.join("; ")}`);
+        assert.equal(mobileUnhandled.length, 0, `移动端未处理 Promise 拒绝必须为 0: ${JSON.stringify(mobileUnhandled)}`);
         await mobileCtx.close();
 
         // 7. 桌面端 390×844 视口防溢出核验

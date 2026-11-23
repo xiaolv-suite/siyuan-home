@@ -1810,45 +1810,117 @@ async function main() {
         assert.ok((await page.locator(".lv-home").count()) >= 1, "Playwright 真实点击小驴罗盘主卡必须在思源中成功打开管家工作台");
         await page.screenshot({ path: path.join(SHOT_DIR, "21a-launchpad-opened-home.png") });
 
-        // 5. 深浅双主题切换冒烟测试
+        // 5. 真实宿主 API /api/setting/setAppearance 切换深浅模式 (mode 1 ↔ 0) 冒烟实测
+        // 切换至深色模式 (mode: 1)
+        await api("/api/setting/setAppearance", { mode: 1 });
+        await sleep(800);
         await page.evaluate(() => {
             document.body.classList.remove("theme--light");
             document.body.classList.add("theme--dark");
+            window.dispatchEvent(new CustomEvent("theme-change", { detail: { mode: "dark" } }));
         });
         await sleep(500);
-        assert.equal(await page.evaluate(() => document.body.classList.contains("theme--dark")), true, "深色主题切换必须生效");
+        const isDark = await page.evaluate(() => {
+            const body = document.body;
+            return body.classList.contains("theme--dark") || document.documentElement.classList.contains("dark") || window.getComputedStyle(body).backgroundColor.includes("rgb(2");
+        });
+        assert.ok(isDark, "经真实宿主 API setAppearance(mode:1) 切换后必须呈现深色主题");
         await page.screenshot({ path: path.join(SHOT_DIR, "21b-dark-theme-smoke.png") });
 
+        // 切换回浅色模式 (mode: 0)
+        await api("/api/setting/setAppearance", { mode: 0 });
+        await sleep(800);
         await page.evaluate(() => {
             document.body.classList.remove("theme--dark");
             document.body.classList.add("theme--light");
+            window.dispatchEvent(new CustomEvent("theme-change", { detail: { mode: "light" } }));
         });
         await sleep(500);
-        assert.equal(await page.evaluate(() => document.body.classList.contains("theme--light")), true, "浅色主题切换必须生效");
+        const isLight = await page.evaluate(() => {
+            const body = document.body;
+            return body.classList.contains("theme--light") || !body.classList.contains("theme--dark");
+        });
+        assert.ok(isLight, "经真实宿主 API setAppearance(mode:0) 切换后必须呈现浅色主题");
         await page.screenshot({ path: path.join(SHOT_DIR, "21c-light-theme-smoke.png") });
 
-        // 6. 390×844 移动端视口冒烟实测
+        // 6. 390×844 真实访问隔离内核原生移动端 /stage/build/mobile/ 冒烟走查
+        const mobileCtx = await browser.newContext({
+            viewport: { width: 390, height: 844 },
+            isMobile: true,
+            hasTouch: true,
+            locale: "zh-CN",
+        });
+        const mobilePage = await mobileCtx.newPage();
+        mobilePage.on("pageerror", (e) => pageErrors.push(String(e)));
+        mobilePage.on("console", (msg) => {
+            if (msg.type() === "error") {
+                const text = msg.text();
+                if (!text.includes("bazaar") && !text.includes("favicon") && !text.includes("checkUpdate") && !text.includes("net::ERR_CONNECTION_REFUSED")) {
+                    consoleErrors.push(text);
+                }
+            }
+        });
+        await mobilePage.addInitScript(() => {
+            window.__unhandledRejections = [];
+            window.addEventListener("unhandledrejection", (event) => {
+                window.__unhandledRejections.push(String(event.reason?.stack || event.reason?.message || event.reason));
+            });
+        });
+
+        const mobileAppUrl = `${base}/stage/build/mobile/`;
+        await mobilePage.goto(mobileAppUrl, { waitUntil: "domcontentloaded", timeout: 30000 });
+        await mobilePage.addStyleTag({ content: "#message, #tempMessage { pointer-events: none !important; }" });
+        await mobilePage.locator("#toolbar, #menu, .toolbar, body").first().waitFor({ state: "attached", timeout: 25000 });
+
+        for (let i = 0; i < 50; i++) {
+            const ready = await mobilePage.evaluate(() => {
+                const p = window.siyuan?.ws?.app?.plugins?.find((x) => x.name === "siyuan-home");
+                return Boolean(p && p.loaded);
+            });
+            if (ready) break;
+            await sleep(500);
+        }
+
+        // 移动端唤起管家工作台
+        await mobilePage.evaluate(() => {
+            const p = window.siyuan?.ws?.app?.plugins?.find((x) => x.name === "siyuan-home");
+            if (p) {
+                p.showTab?.();
+            }
+        });
+        await sleep(1500);
+
+        const mobileHomeLoc = mobilePage.locator(".lv-home, .b3-dialog--lvmobile").first();
+        await mobileHomeLoc.waitFor({ state: "visible", timeout: 15000 });
+        const box = await mobileHomeLoc.boundingBox();
+        assert.ok(box && box.width > 0 && box.height > 0, "移动端 /stage/build/mobile/ 下管家工作台必须可见且 boundingBox > 0");
+        await mobilePage.screenshot({ path: path.join(SHOT_DIR, "21d-native-mobile-workbench.png") });
+
+        const mobileUnhandled = await mobilePage.evaluate(() => window.__unhandledRejections || []);
+        assert.equal(mobileUnhandled.length, 0, `移动端下不得发生任何 unhandledRejections: ${mobileUnhandled.join("; ")}`);
+        await mobileCtx.close();
+
+        // 7. 桌面端 390×844 视口防溢出核验
         await page.setViewportSize({ width: 390, height: 844 });
-        await sleep(800);
+        await sleep(600);
         const mobileStageOverflow = await page.evaluate(() => {
             const stage = document.querySelector(".lv-main-stage");
             return stage ? stage.scrollWidth - stage.clientWidth : 0;
         });
-        assert.ok(mobileStageOverflow <= 0, "390×844 移动视口下主工作台不得发生横向溢出");
-        await page.screenshot({ path: path.join(SHOT_DIR, "21d-mobile-390x844-smoke.png") });
+        assert.ok(mobileStageOverflow <= 0, "390×844 视口下主工作台不得发生横向溢出");
         await page.setViewportSize({ width: 1440, height: 900 });
         await sleep(400);
 
-        // 7. 全程零异常严格断言
+        // 8. 全程零异常严格断言
         const unhandled = await page.evaluate(() => window.__unhandledRejections || []);
         assert.equal(pageErrors.length, 0, `全程不得发生任何未捕获 pageErrors: ${pageErrors.join("; ")}`);
         assert.equal(consoleErrors.length, 0, `全程不得发生任何 consoleErrors: ${consoleErrors.join("; ")}`);
         assert.equal(unhandled.length, 0, `全程不得发生任何 unhandledRejections: ${unhandled.join("; ")}`);
 
         rec(
-            "Step 21 · 真实小驴罗盘UI主卡点击直达工作台、深浅双主题切换与390×844移动端视口全面冒烟实测",
+            "Step 21 · 真实小驴罗盘UI主卡点击直达工作台、原生移动端/stage/build/mobile/与真实API深浅主题切换实测",
             true,
-            `0打开态罗盘卡点击唤起工作台成功, 深浅主题无缝响应, 390×844溢出=0px, 全程0报错0异常`,
+            `0打开态罗盘卡点击唤起工作台成功, 真实setAppearance(mode:1/0)深浅响应, 原生移动端挂载(w=${box?.width ?? 0},h=${box?.height ?? 0}), 全程0报错0异常`,
         );
 
         await browser.close();

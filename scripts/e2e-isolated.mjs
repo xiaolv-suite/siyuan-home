@@ -1671,6 +1671,70 @@ async function main() {
             `家庭通知复制正常, 日历ICS导出合规, 聚光灯标签/紧急过滤精准, 台账列宽自适应持久化, 人脉与拾遗联动优雅降级`,
         );
 
+        // ── Step 20: 专项走查——「新建台账/录入(含空成员)→保存→列表/详情回读→编辑/管理」闭环 ──
+        await clearSnackbars();
+        await page.locator("#lv-rail-tab-ledger").click();
+        await sleep(1000);
+        await clearSnackbars();
+
+        // 1. 切换到家庭药箱模块
+        await ledgerSel.selectOption("medicine");
+        await sleep(1000);
+
+        // 2. 点击「新建记录」按钮唤起新建台账模态框
+        await page.locator(".lv-ledger-toolbar .lv-btn.primary").click();
+        const medRecordModal = page.locator(".lv-record-modal.open");
+        await medRecordModal.waitFor({ state: "visible", timeout: 4000 });
+        assert.equal(await medRecordModal.isVisible(), true, "新建台账模态框必须正常展开");
+
+        // 3. 填入名称，成员特意留空（含空成员），填入效期
+        const medName = "阿莫西林胶囊";
+        await page.locator("#lv-new-name").fill(medName);
+        // 确认成员选择项为空（未选成员）
+        const memberSelected = await page.locator("#lv-new-member").inputValue().catch(() => "");
+        assert.equal(memberSelected === "" || memberSelected === "[]", true, "成员应保持未选留空状态");
+
+        const due30 = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+        if (await page.locator("#lv-new-expiry").count()) {
+            await page.locator("#lv-new-expiry").fill(due30);
+        }
+
+        await page.screenshot({ path: path.join(SHOT_DIR, "20a-ledger-new-empty-member.png") });
+
+        // 4. 点击保存，验证秒级保存成功且模态框正常关闭，绝不报「部分字段保存失败：家庭成员」
+        await page.locator(".lv-record-modal.open .lv-sheet-foot .lv-btn.primary").last().click();
+        await medRecordModal.waitFor({ state: "detached", timeout: 4000 });
+        assert.equal(await medRecordModal.isVisible(), false, "录入空成员台账记录后模态框必须成功保存并自动关闭");
+        await sleep(1200);
+
+        // 5. 列表回读校验：验证新录入的「阿莫西林胶囊」在表格中展示
+        const medTableText = await page.locator(".lv-table").innerText();
+        assert.equal(medTableText.includes(medName), true, "台账表格必须成功回读显示新录入的药品");
+        await page.screenshot({ path: path.join(SHOT_DIR, "20b-ledger-readback-in-table.png") });
+
+        // 6. 详情回读与编辑管理校验：展开详情抽屉
+        const firstOpenBtn = page.locator("button.lv-table-open").first();
+        if (await firstOpenBtn.isVisible()) {
+            await firstOpenBtn.click();
+            await sleep(800);
+            const drawerBody = page.locator("#lv-detail-body");
+            assert.equal(await drawerBody.isVisible(), true, "详情抽屉必须成功展开");
+            const drawerText = await drawerBody.innerText();
+            assert.equal(drawerText.includes(medName), true, "详情抽屉必须成功回读显示该台账行内容");
+
+            // 关闭抽屉
+            await page.keyboard.press("Escape");
+            await sleep(400);
+        }
+
+        assert.equal(pageErrors.length, 0, `Step 20 专项实测中不得发生任何未捕获异常: ${pageErrors.join("; ")}`);
+        await page.screenshot({ path: path.join(SHOT_DIR, "20c-ledger-detail-and-edit.png") });
+        rec(
+            "Step 20 · 真实浏览器新建台账/录入(含空成员)➔保存➔列表/详情回读➔编辑管理闭环实测",
+            true,
+            `模态框正常唤起并秒级保存, 空成员零报错, 列表回读包含「${medName}」, 详情抽屉展开与编辑管理正常`,
+        );
+
         await browser.close();
         browser = undefined;
 

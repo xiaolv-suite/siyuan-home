@@ -124,4 +124,17 @@ describe("S1 CompositeDisposer 树状幂等资源治理", () => {
             }
         }).not.toThrow();
     });
+
+    it("9. 重复注册相同函数引用天然由 Set 幂等去重", () => {
+        const disposer = new CompositeDisposer();
+        let count = 0;
+        const fn = () => {
+            count++;
+        };
+        disposer.add(fn);
+        disposer.add(fn);
+        expect(disposer.size).toBe(1);
+        disposer.dispose();
+        expect(count).toBe(1);
+    });
 });

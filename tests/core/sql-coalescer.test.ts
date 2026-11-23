@@ -167,4 +167,39 @@ describe("S2 SQLQueryCoalescer 微任务合并、短缓存与熔断降级", () =
         expect(mockExecutor).toHaveBeenCalledTimes(1);
         expect(executedQueries[0]).toBe("SELECT id FROM blocks WHERE id IN ('b-exists','b-missing')");
     });
+
+    it("7. 包含单引号的 ID 严格进行 SQL 双单引号安全转义", async () => {
+        const mockExecutor = vi.fn(async <T>(stmt: string): Promise<T[]> => {
+            executedQueries.push(stmt);
+            return [{ id: "doc'quoted'id", box: "box-quoted" }] as T[];
+        });
+
+        const coalescer = new SQLQueryCoalescer({ sqlExecutor: mockExecutor });
+
+        const result = await coalescer.queryDocBox("doc'quoted'id");
+        expect(result).toBe("box-quoted");
+        expect(mockExecutor).toHaveBeenCalledTimes(1);
+        expect(executedQueries[0]).toBe("SELECT id, box FROM blocks WHERE id IN ('doc''quoted''id')");
+    });
+
+    it("8. 超过 100 项的大批次自动分块查询 (MAX_BATCH_SIZE 守护)", async () => {
+        const mockExecutor = vi.fn(async <T>(stmt: string): Promise<T[]> => {
+            executedQueries.push(stmt);
+            return [] as T[];
+        });
+
+        const coalescer = new SQLQueryCoalescer({ sqlExecutor: mockExecutor });
+
+        const promises: Promise<string>[] = [];
+        for (let i = 0; i < 150; i++) {
+            promises.push(coalescer.queryDocBox(`doc-bulk-${i}`));
+        }
+
+        await Promise.all(promises);
+
+        // 150 项分成了 2 批 (100 + 50)
+        expect(mockExecutor).toHaveBeenCalledTimes(2);
+        expect(executedQueries[0]).toContain("WHERE id IN (");
+        expect(executedQueries[1]).toContain("WHERE id IN (");
+    });
 });

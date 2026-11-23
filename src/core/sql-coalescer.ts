@@ -23,6 +23,9 @@ interface Waiter<T> {
 }
 
 export class SQLQueryCoalescer {
+    static readonly MAX_BATCH_SIZE = 100;
+    private static readonly FALLBACK_CONCURRENCY = 10;
+
     private readonly sqlExecutor: <T = any>(stmt: string) => Promise<T[]>;
     private readonly timeoutMs: number;
     private readonly cacheTTL: number;
@@ -51,6 +54,14 @@ export class SQLQueryCoalescer {
     clearCache(): void {
         this.docBoxCache.clear();
         this.blockExistsCache.clear();
+    }
+
+    private chunkArray<T>(items: T[], size: number): T[][] {
+        const chunks: T[][] = [];
+        for (let i = 0; i < items.length; i += size) {
+            chunks.push(items.slice(i, i + size));
+        }
+        return chunks;
     }
 
     private withTimeout<T>(promise: Promise<T>, ms: number, errMsg: string): Promise<T> {
@@ -114,14 +125,20 @@ export class SQLQueryCoalescer {
             if (batch.length === 0) return;
 
             try {
-                // 1. 自动将 N 次单行查询合并为 1 次 IN 查询
-                const inList = batch.map((id) => `'${id.replace(/'/g, "''")}'`).join(",");
-                const stmt = `SELECT id, box FROM blocks WHERE id IN (${inList})`;
-                const rows = await this.withTimeout(
-                    this.sqlExecutor<{ id: string; box: string }>(stmt),
-                    this.timeoutMs,
-                    `[SQLQueryCoalescer] queryDocBox batch timed out after ${this.timeoutMs}ms`
-                );
+                // 1. 自动将 N 次单行查询分批合并为批量 IN 查询（大批次自动按 MAX_BATCH_SIZE 分块）
+                const chunks = this.chunkArray(batch, SQLQueryCoalescer.MAX_BATCH_SIZE);
+                const chunkPromises = chunks.map(async (chunk) => {
+                    const inList = chunk.map((id) => `'${id.replace(/'/g, "''")}'`).join(",");
+                    const stmt = `SELECT id, box FROM blocks WHERE id IN (${inList})`;
+                    return this.withTimeout(
+                        this.sqlExecutor<{ id: string; box: string }>(stmt),
+                        this.timeoutMs,
+                        `[SQLQueryCoalescer] queryDocBox batch timed out after ${this.timeoutMs}ms`
+                    );
+                });
+
+                const chunkResults = await Promise.all(chunkPromises);
+                const rows = chunkResults.flat();
 
                 const boxMap = new Map<string, string>();
                 if (Array.isArray(rows)) {
@@ -141,26 +158,31 @@ export class SQLQueryCoalescer {
                     }
                 }
             } catch (batchErr) {
-                // 2. 批量失败/超时降级：逐项单行重试
+                // 2. 批量失败/超时降级：按有界并发逐项单行重试
                 console.warn("[SQLQueryCoalescer] queryDocBox batch failed, falling back to individual queries:", batchErr);
-                for (const id of batch) {
-                    const waiters = this.docBoxWaiters.get(id);
-                    this.docBoxWaiters.delete(id);
-                    if (!waiters || waiters.length === 0) continue;
+                for (let i = 0; i < batch.length; i += SQLQueryCoalescer.FALLBACK_CONCURRENCY) {
+                    const slice = batch.slice(i, i + SQLQueryCoalescer.FALLBACK_CONCURRENCY);
+                    await Promise.allSettled(
+                        slice.map(async (id) => {
+                            const waiters = this.docBoxWaiters.get(id);
+                            this.docBoxWaiters.delete(id);
+                            if (!waiters || waiters.length === 0) return;
 
-                    try {
-                        const singleStmt = `SELECT box FROM blocks WHERE id = '${id.replace(/'/g, "''")}' LIMIT 1`;
-                        const singleRows = await this.withTimeout(
-                            this.sqlExecutor<{ box: string }>(singleStmt),
-                            this.timeoutMs,
-                            `[SQLQueryCoalescer] individual queryDocBox timed out for ${id}`
-                        );
-                        const box = singleRows?.[0]?.box || "";
-                        this.docBoxCache.set(id, { box, expireAt: Date.now() + this.cacheTTL });
-                        for (const w of waiters) w.resolve(box);
-                    } catch (singleErr) {
-                        for (const w of waiters) w.reject(singleErr);
-                    }
+                            try {
+                                const singleStmt = `SELECT box FROM blocks WHERE id = '${id.replace(/'/g, "''")}' LIMIT 1`;
+                                const singleRows = await this.withTimeout(
+                                    this.sqlExecutor<{ box: string }>(singleStmt),
+                                    this.timeoutMs,
+                                    `[SQLQueryCoalescer] individual queryDocBox timed out for ${id}`
+                                );
+                                const box = singleRows?.[0]?.box || "";
+                                this.docBoxCache.set(id, { box, expireAt: Date.now() + this.cacheTTL });
+                                for (const w of waiters) w.resolve(box);
+                            } catch (singleErr) {
+                                for (const w of waiters) w.reject(singleErr);
+                            }
+                        })
+                    );
                 }
             }
         });
@@ -198,14 +220,20 @@ export class SQLQueryCoalescer {
             if (batch.length === 0) return;
 
             try {
-                // 1. 批量合并查询
-                const inList = batch.map((id) => `'${id.replace(/'/g, "''")}'`).join(",");
-                const stmt = `SELECT id FROM blocks WHERE id IN (${inList})`;
-                const rows = await this.withTimeout(
-                    this.sqlExecutor<{ id: string }>(stmt),
-                    this.timeoutMs,
-                    `[SQLQueryCoalescer] checkBlockExists batch timed out after ${this.timeoutMs}ms`
-                );
+                // 1. 批量合并查询（支持 MAX_BATCH_SIZE 分块）
+                const chunks = this.chunkArray(batch, SQLQueryCoalescer.MAX_BATCH_SIZE);
+                const chunkPromises = chunks.map(async (chunk) => {
+                    const inList = chunk.map((id) => `'${id.replace(/'/g, "''")}'`).join(",");
+                    const stmt = `SELECT id FROM blocks WHERE id IN (${inList})`;
+                    return this.withTimeout(
+                        this.sqlExecutor<{ id: string }>(stmt),
+                        this.timeoutMs,
+                        `[SQLQueryCoalescer] checkBlockExists batch timed out after ${this.timeoutMs}ms`
+                    );
+                });
+
+                const chunkResults = await Promise.all(chunkPromises);
+                const rows = chunkResults.flat();
 
                 const foundIds = new Set<string>();
                 if (Array.isArray(rows)) {
@@ -225,26 +253,31 @@ export class SQLQueryCoalescer {
                     }
                 }
             } catch (batchErr) {
-                // 2. 批量失败/超时降级：逐项单行重试
+                // 2. 批量失败/超时降级：按有界并发逐项单行重试
                 console.warn("[SQLQueryCoalescer] checkBlockExists batch failed, falling back to individual queries:", batchErr);
-                for (const id of batch) {
-                    const waiters = this.blockExistsWaiters.get(id);
-                    this.blockExistsWaiters.delete(id);
-                    if (!waiters || waiters.length === 0) continue;
+                for (let i = 0; i < batch.length; i += SQLQueryCoalescer.FALLBACK_CONCURRENCY) {
+                    const slice = batch.slice(i, i + SQLQueryCoalescer.FALLBACK_CONCURRENCY);
+                    await Promise.allSettled(
+                        slice.map(async (id) => {
+                            const waiters = this.blockExistsWaiters.get(id);
+                            this.blockExistsWaiters.delete(id);
+                            if (!waiters || waiters.length === 0) return;
 
-                    try {
-                        const singleStmt = `SELECT id FROM blocks WHERE id = '${id.replace(/'/g, "''")}' LIMIT 1`;
-                        const singleRows = await this.withTimeout(
-                            this.sqlExecutor<{ id: string }>(singleStmt),
-                            this.timeoutMs,
-                            `[SQLQueryCoalescer] individual checkBlockExists timed out for ${id}`
-                        );
-                        const exists = Boolean(singleRows && singleRows.length > 0);
-                        this.blockExistsCache.set(id, { exists, expireAt: Date.now() + this.cacheTTL });
-                        for (const w of waiters) w.resolve(exists);
-                    } catch (singleErr) {
-                        for (const w of waiters) w.reject(singleErr);
-                    }
+                            try {
+                                const singleStmt = `SELECT id FROM blocks WHERE id = '${id.replace(/'/g, "''")}' LIMIT 1`;
+                                const singleRows = await this.withTimeout(
+                                    this.sqlExecutor<{ id: string }>(singleStmt),
+                                    this.timeoutMs,
+                                    `[SQLQueryCoalescer] individual checkBlockExists timed out for ${id}`
+                                );
+                                const exists = Boolean(singleRows && singleRows.length > 0);
+                                this.blockExistsCache.set(id, { exists, expireAt: Date.now() + this.cacheTTL });
+                                for (const w of waiters) w.resolve(exists);
+                            } catch (singleErr) {
+                                for (const w of waiters) w.reject(singleErr);
+                            }
+                        })
+                    );
                 }
             }
         });

@@ -8,7 +8,7 @@ import { svelteDialog } from "@/libs/dialog";
 import { loadSettings, saveSettings } from "@/core/settings";
 import { loadRuntime, saveRuntime, purgeHandled, listHandled, type HubRuntime } from "@/core/hub/runtime";
 import { localDateKey } from "@/core/hub/rule";
-import { runScan, deriveVisible, type ScanResult } from "@/core/hub/scanner";
+import { runScan, type ScanResult } from "@/core/hub/scanner";
 import { buildScanProviders } from "@/core/hub/registry";
 import { dailyDigest, markNotified, inSilentHours, weeklyPreview, markWeeklyNotified } from "@/core/hub/notify";
 import { complete, snooze, mute, unmute, renew, restore, addMemo, removeMemo, updateMemo } from "@/core/hub/actions";
@@ -28,6 +28,11 @@ import { deliverPriorityReminderCard } from "@/core/hub/priority-reminder-delive
 import { searchMatch } from "@/core/pinyin";
 import { CompositeDisposer } from "@/core/disposer";
 import { DeferredWarmupScheduler } from "@/core/hub/deferred-warmup-scheduler";
+import {
+    createRuntimeCacheSnapshot,
+    restoreScanFromCache,
+    applyRuntimeActionToSnapshot,
+} from "@/core/hub/runtime-snapshot";
 
 /** 版本显示（诊断/关于）：构建时由 vite define 从 plugin.json 注入（REL-01 版本单源，勿写字面量） */
 const PLUGIN_VERSION = typeof __PLUGIN_VERSION__ !== "undefined" ? __PLUGIN_VERSION__ : "0.5.199";
@@ -149,38 +154,13 @@ export default class LvHomePlugin extends Plugin {
      * 消除 onLayoutReady 阶段的全库 SQL 强扫，启动关键路径 0 全库 SQL。
      */
     initScanFromCache(): void {
-        const cache = this.runtime?.cache;
-        if (cache) {
-            const rawDerived = cache.derived ?? cache.reminders ?? [];
-            const { reminders, counts } = deriveVisible(
-                rawDerived,
-                this.settings,
-                this.runtime,
-                new Date(),
-            );
-            this.scan = {
-                reminders,
-                counts,
-                scannedAt: this.runtime.scannedAt ?? new Date().toISOString(),
-                errors: cache.errors ?? [],
-                stale: false,
-                derived: rawDerived,
-                byModule: cache.byModule ?? {},
-            };
-            const todayDue = reminders.filter((r) => r.daysLeft <= 0).length;
-            this.updateStatusbar(todayDue);
-        } else {
-            this.scan = {
-                reminders: [],
-                counts: { overdue: 0, soon: 0, lead: 0 },
-                scannedAt: new Date().toISOString(),
-                errors: [],
-                stale: false,
-                derived: [],
-                byModule: {},
-            };
-            this.updateStatusbar(0);
-        }
+        const { scan, todayDueCount } = restoreScanFromCache(
+            this.runtime?.cache,
+            this.settings,
+            this.runtime,
+        );
+        this.scan = scan;
+        this.updateStatusbar(todayDueCount);
     }
 
     /** i18n 取值（1.2.8 起 i18n 为 JSONValue，字符串位置统一转 string） */
@@ -560,13 +540,7 @@ export default class LvHomePlugin extends Plugin {
         // H11：扫描期间已有更新的扫描启动（或手动动作已改运行态）→ 旧结果丢弃，不落盘不广播
         if (seq !== this.scanSeq) return scan;
         this.scan = scan;
-        this.runtime.cache = {
-            reminders: scan.reminders,
-            counts: scan.counts,
-            errors: scan.errors,
-            derived: scan.derived,
-            byModule: scan.byModule,
-        };
+        this.runtime.cache = createRuntimeCacheSnapshot(scan);
         this.runtime.scannedAt = scan.scannedAt;
         // 摘要与逾期提示只在全量扫描时评估（PF06 增量扫描的数据是部分的，少报会压制当天真实提醒）
         if (!onlySet) {
@@ -676,26 +650,14 @@ export default class LvHomePlugin extends Plugin {
      * 动作只改运行态，不回写台账（renew 除外——走 refreshHub 全量扫描）。
      */
     async notifyHubChanged(): Promise<void> {
-        const { reminders, counts } = deriveVisible(
-            this.runtime.cache?.derived ?? [],
+        const { scan, nextCache, todayDueCount } = applyRuntimeActionToSnapshot(
+            this.runtime.cache,
             this.settings,
             this.runtime,
+            this.scan,
         );
-        this.scan = {
-            ...(this.scan ?? {
-                reminders, counts, scannedAt: this.runtime.scannedAt ?? new Date().toISOString(),
-                errors: [], stale: false, derived: this.runtime.cache?.derived ?? [], byModule: this.runtime.cache?.byModule ?? {},
-            }),
-            reminders,
-            counts,
-        };
-        this.runtime.cache = {
-            reminders,
-            counts,
-            errors: this.runtime.cache?.errors ?? [],
-            derived: this.runtime.cache?.derived ?? [],
-            byModule: this.runtime.cache?.byModule ?? {},
-        };
+        this.scan = scan;
+        this.runtime.cache = nextCache;
         try {
             await saveRuntime(this, this.runtime);
         } catch (e) {
@@ -708,7 +670,7 @@ export default class LvHomePlugin extends Plugin {
             this.scan = { ...this.scan, stale: true, errors: [...(this.scan.errors ?? []), { moduleId: "runtime", message: detail }] };
             homeNotify(message, 6500, "error");
         }
-        this.updateStatusbar(reminders.filter((r) => r.daysLeft <= 0).length);
+        this.updateStatusbar(todayDueCount);
         this.emitHubChanged();
         this.registerLaunchpadEntry();
     }

@@ -9,18 +9,18 @@
     import TabGuestBanner from "./tab-guest-banner.svelte";
     import UiIcon from "@/ui/icon.svelte";
     import type { UiIconName } from "@/ui/icons";
-    import type { HomePluginLike } from "@/types/plugin";
+    import type { HomePluginLike, IHomeUIContext } from "@/types/plugin";
     import type { ActivityTarget } from "@/core/activity";
     import { formatLocalTime } from "@/core/date-display";
     import { panelSession, type PluginScreen } from "./panel-session";
 
-    let { plugin, onMobileClose }: { plugin: HomePluginLike; onMobileClose?: () => void } = $props();
+    let { plugin, onMobileClose }: { plugin: IHomeUIContext; onMobileClose?: () => void } = $props();
     // i18n 取值统一转 string（1.2.8 起 JSONValue；screens 以 props 接收 string 返回的 t）
     const t = (key: string) => String(plugin.i18n[key] ?? key);
 
     type ScreenId = PluginScreen;
     type ScreenProps = {
-        plugin: HomePluginLike;
+        plugin: IHomeUIContext;
         t: (key: string) => string;
         version?: number;
         initialScanError?: string;
@@ -28,7 +28,7 @@
         onCapture?: (moduleId?: string) => void;
         onGoto?: (screen: ScreenId) => void;
     };
-    type CaptureProps = { plugin: HomePluginLike; t: (key: string) => string; version?: number; open?: boolean; onClose?: () => void };
+    type CaptureProps = { plugin: IHomeUIContext; t: (key: string) => string; version?: number; open?: boolean; onClose?: () => void };
     type ScreenComponent = Component<ScreenProps>;
     // The plugin instance is stable for the lifetime of this panel; the
     // session store is intentionally keyed to that initial instance.
@@ -371,7 +371,7 @@
         try {
             plugin.runtime.guestModeActive = next;
             const { saveRuntime } = await import("@/core/hub/runtime");
-            await saveRuntime(plugin, plugin.runtime);
+            await saveRuntime(plugin as any, plugin.runtime);
             version += 1;
             plugin.emitHubChanged?.();
             showMessage(t(next ? "guest.modeActive" : "guest.modeInactive"), 3000, "info");

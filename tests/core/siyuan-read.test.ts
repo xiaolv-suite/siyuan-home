@@ -502,7 +502,7 @@ describe("addDetachedRow 身份确认（D02）", () => {
         handler = (endpoint, payload) => {
             if (endpoint === ADD) {
                 expect(payload.srcs[0].isDetached).toBe(true);
-                return { code: 0, msg: "", data: { operations: [{ rowID: "new-1" }] } };
+                return { code: 0, msg: "", data: { doOperations: [{ action: "insertAttrViewBlock", id: "new-1" }] } };
             }
             return renderRows(1)(payload);
         };

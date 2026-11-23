@@ -14,8 +14,8 @@ describe("台账全链路新建与录入真实生产路径回归测试", () => {
         const identity: DetachedRowIdentity = { avID: "av-test", desiredItemID: "", before: [], submitted: false };
         setTransport(async (endpoint, payload: any) => {
             if (endpoint === "/api/av/addAttributeViewBlocks") {
-                // 可信响应凭据：思源内核在返回中明确提供本次操作分配的 rowID
-                return { code: 0, msg: "", data: { operations: [{ rowID: "kernel-allocated-row-1" }] } };
+                // 可信响应凭据：思源内核在返回中明确提供本次操作分配的 insertAttrViewBlock 操作行 ID
+                return { code: 0, msg: "", data: { doOperations: [{ action: "insertAttrViewBlock", id: "kernel-allocated-row-1" }] } };
             }
             if (endpoint === "/api/av/renderAttributeView") {
                 return { code: 0, msg: "", data: { view: { rows: [{ id: "old-row" }] } } };
@@ -93,13 +93,13 @@ describe("台账全链路新建与录入真实生产路径回归测试", () => {
         expect(writeCalls.length).toBe(0);
     });
 
-    it("1d. writeLedgerRow 共享写入入口防线: 前置快照无他人行、加行丢失后才出现他人行时抛出 RowIdentityPendingError，且 0 次 setCell 写入", async () => {
+    it("1d. writeLedgerRow 共享写入入口防线: transport 抛出网络丢失异常且前置快照无他人行时抛出 RowIdentityPendingError，且 0 次 setCell 写入", async () => {
         const writeCalls: any[] = [];
         let renderCalls = 0;
         setTransport(async (endpoint, payload: any) => {
             if (endpoint === "/api/av/addAttributeViewBlocks") {
-                // 响应丢失/未知
-                return { code: 0, msg: "", data: null };
+                // 真实网络中断/超时异常（捕获进入 recovery 分支）
+                throw new TypeError("network response lost");
             }
             if (endpoint === "/api/av/renderAttributeView") {
                 renderCalls++;
@@ -107,7 +107,7 @@ describe("台账全链路新建与录入真实生产路径回归测试", () => {
                 if (renderCalls === 1) {
                     return { code: 0, msg: "", data: { view: { rows: [] } } };
                 }
-                // 请求丢失后才出现他人新建的行
+                // 请求丢失后恢复查询才出现他人新建的行
                 return { code: 0, msg: "", data: { view: { rows: [{ id: "foreign-row-999" }] } } };
             }
             if (endpoint === "/api/av/setAttributeViewBlockAttr") {
@@ -125,16 +125,15 @@ describe("台账全链路新建与录入真实生产路径回归测试", () => {
             fields: { spec: "10g*9袋" },
         })).rejects.toBeInstanceOf(RowIdentityPendingError);
 
-        // 共享写入入口铁律：在身份未确立时，绝对不得向他人行调用 setCell！
+        // 共享写入入口铁律：在连接丢失且仅有他人行时，绝对不得向他人行调用 setCell！
         expect(writeCalls.length).toBe(0);
     });
 
-    it("1e. writeLedgerRow 泛化操作响应防线: 收到 {operations:['unrelated-operation']} 响应时拒绝当作行 ID，抛出 RowIdentityPendingError 且 0 次 setCell 写入", async () => {
+    it("1e. writeLedgerRow 负例防线1: 收到 operations 下 updateAttrViewBlock 时坚决拒绝当作行 ID，抛错且 0 次 setCell", async () => {
         const writeCalls: any[] = [];
         setTransport(async (endpoint, payload: any) => {
             if (endpoint === "/api/av/addAttributeViewBlocks") {
-                // 响应返回泛化 operations 数组（非行 ID）
-                return { code: 0, msg: "", data: { operations: ["unrelated-operation"] } };
+                return { code: 0, msg: "", data: { operations: [{ action: "updateAttrViewBlock", rowID: "foreign-row-999" }] } };
             }
             if (endpoint === "/api/av/renderAttributeView") {
                 return { code: 0, msg: "", data: { view: { rows: [] } } };
@@ -154,7 +153,60 @@ describe("台账全链路新建与录入真实生产路径回归测试", () => {
             fields: { spec: "10g*9袋" },
         })).rejects.toBeInstanceOf(RowIdentityPendingError);
 
-        // 绝不可将泛化 operation ID 当作行 ID 调用 setCell！
+        expect(writeCalls.length).toBe(0);
+    });
+
+    it("1f. writeLedgerRow 负例防线2: 收到 doOperations 下非 insert 操作(如 updateAttrViewBlock)时坚决拒绝，抛错且 0 次 setCell", async () => {
+        const writeCalls: any[] = [];
+        setTransport(async (endpoint, payload: any) => {
+            if (endpoint === "/api/av/addAttributeViewBlocks") {
+                return { code: 0, msg: "", data: { doOperations: [{ action: "updateAttrViewBlock", rowID: "foreign-row-999" }] } };
+            }
+            if (endpoint === "/api/av/renderAttributeView") {
+                return { code: 0, msg: "", data: { view: { rows: [] } } };
+            }
+            if (endpoint === "/api/av/setAttributeViewBlockAttr") {
+                writeCalls.push(payload);
+                return { code: 0, msg: "", data: {} };
+            }
+            return { code: 0, msg: "", data: {} };
+        });
+
+        const { writeLedgerRow } = await import("@/core/ledger-writer");
+        await expect(writeLedgerRow({
+            moduleId: "medicine",
+            target: { avId: "av-test", columns: { name: "c_name", spec: "c_spec" } },
+            name: "感冒灵",
+            fields: { spec: "10g*9袋" },
+        })).rejects.toBeInstanceOf(RowIdentityPendingError);
+
+        expect(writeCalls.length).toBe(0);
+    });
+
+    it("1g. writeLedgerRow 负例防线3: 收到无类型顶层字符串数组时坚决拒绝采纳，抛错且 0 次 setCell", async () => {
+        const writeCalls: any[] = [];
+        setTransport(async (endpoint, payload: any) => {
+            if (endpoint === "/api/av/addAttributeViewBlocks") {
+                return { code: 0, msg: "", data: ["foreign-row-999"] };
+            }
+            if (endpoint === "/api/av/renderAttributeView") {
+                return { code: 0, msg: "", data: { view: { rows: [] } } };
+            }
+            if (endpoint === "/api/av/setAttributeViewBlockAttr") {
+                writeCalls.push(payload);
+                return { code: 0, msg: "", data: {} };
+            }
+            return { code: 0, msg: "", data: {} };
+        });
+
+        const { writeLedgerRow } = await import("@/core/ledger-writer");
+        await expect(writeLedgerRow({
+            moduleId: "medicine",
+            target: { avId: "av-test", columns: { name: "c_name", spec: "c_spec" } },
+            name: "感冒灵",
+            fields: { spec: "10g*9袋" },
+        })).rejects.toBeInstanceOf(RowIdentityPendingError);
+
         expect(writeCalls.length).toBe(0);
     });
 

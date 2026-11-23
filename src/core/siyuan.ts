@@ -257,7 +257,7 @@ export class RowIdentityPendingError extends Error {
     }
 }
 
-/** 从 addAttributeViewBlocks 响应收集可信的新行 ID（仅采信明确行字段或经核实的 insertAttrViewBlock 操作行 ID） */
+/** 从 addAttributeViewBlocks 响应收集可信的新行 ID（仅采信明确 rowID/itemID 字段或经核实的 insertAttrViewBlock 操作行 ID） */
 function rowIDsFromAddResponse(d: any): string[] {
     const out: string[] = [];
     const pushStringId = (v: any) => {
@@ -268,30 +268,29 @@ function rowIDsFromAddResponse(d: any): string[] {
         }
     };
 
-    if (Array.isArray(d)) {
-        d.forEach(pushStringId);
-    } else if (d && typeof d === "object") {
+    if (d && typeof d === "object" && !Array.isArray(d)) {
+        if (typeof d.rowID === "string") pushStringId(d.rowID);
+        if (typeof d.itemID === "string") pushStringId(d.itemID);
         if (Array.isArray(d.rowIDs)) d.rowIDs.forEach(pushStringId);
         if (Array.isArray(d.itemIDs)) d.itemIDs.forEach(pushStringId);
         if (Array.isArray(d.doOperations)) {
             for (const op of d.doOperations) {
-                if (op && typeof op === "object") {
-                    if (op.action === "insertAttrViewBlock" && typeof op.id === "string") pushStringId(op.id);
-                    if (typeof op.rowID === "string") pushStringId(op.rowID);
-                    if (typeof op.itemID === "string") pushStringId(op.itemID);
+                if (op && typeof op === "object" && op.action === "insertAttrViewBlock") {
+                    const rowId = op.rowID || op.itemID || op.id;
+                    if (typeof rowId === "string") pushStringId(rowId);
                 }
             }
         }
         if (Array.isArray(d.operations)) {
             for (const op of d.operations) {
                 if (op && typeof op === "object") {
-                    if (typeof op.rowID === "string") pushStringId(op.rowID);
-                    if (typeof op.itemID === "string") pushStringId(op.itemID);
+                    // 绝不采信非插入操作（如 updateAttrViewBlock 等）的 rowID
+                    if (op.action && op.action !== "insertAttrViewBlock") continue;
+                    const rowId = op.rowID || op.itemID;
+                    if (typeof rowId === "string") pushStringId(rowId);
                 }
             }
         }
-        if (typeof d.rowID === "string") pushStringId(d.rowID);
-        if (typeof d.itemID === "string") pushStringId(d.itemID);
     }
     return out;
 }

@@ -41,7 +41,7 @@ function fakeAv() {
                 const id = `row-${++seq}`;
                 rows.set(id, {});
                 // D02：响应直接携带新行 ID
-                return { code: 0, msg: "", data: { operations: [{ rowID: id }] } };
+                return { code: 0, msg: "", data: { doOperations: [{ action: "insertAttrViewBlock", id }] } };
             }
             case "/api/av/setAttributeViewBlockAttr": {
                 // 217 波：单数文档化端点 { avID, keyID, itemID, value }（原 batch 的 values[0] 形状废弃）

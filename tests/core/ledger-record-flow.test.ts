@@ -210,6 +210,60 @@ describe("台账全链路新建与录入真实生产路径回归测试", () => {
         expect(writeCalls.length).toBe(0);
     });
 
+    it("1h. writeLedgerRow 负例防线4: 收到 operations 下缺失 action 的 rowID 时坚决拒绝，抛错且 0 次 setCell", async () => {
+        const writeCalls: any[] = [];
+        setTransport(async (endpoint, payload: any) => {
+            if (endpoint === "/api/av/addAttributeViewBlocks") {
+                return { code: 0, msg: "", data: { operations: [{ rowID: "foreign-row-999" }] } };
+            }
+            if (endpoint === "/api/av/renderAttributeView") {
+                return { code: 0, msg: "", data: { view: { rows: [] } } };
+            }
+            if (endpoint === "/api/av/setAttributeViewBlockAttr") {
+                writeCalls.push(payload);
+                return { code: 0, msg: "", data: {} };
+            }
+            return { code: 0, msg: "", data: {} };
+        });
+
+        const { writeLedgerRow } = await import("@/core/ledger-writer");
+        await expect(writeLedgerRow({
+            moduleId: "medicine",
+            target: { avId: "av-test", columns: { name: "c_name", spec: "c_spec" } },
+            name: "感冒灵",
+            fields: { spec: "10g*9袋" },
+        })).rejects.toBeInstanceOf(RowIdentityPendingError);
+
+        expect(writeCalls.length).toBe(0);
+    });
+
+    it("1i. writeLedgerRow 负例防线5: 收到 operations 下 action='' 的 itemID 时坚决拒绝，抛错且 0 次 setCell", async () => {
+        const writeCalls: any[] = [];
+        setTransport(async (endpoint, payload: any) => {
+            if (endpoint === "/api/av/addAttributeViewBlocks") {
+                return { code: 0, msg: "", data: { operations: [{ action: "", itemID: "foreign-row-999" }] } };
+            }
+            if (endpoint === "/api/av/renderAttributeView") {
+                return { code: 0, msg: "", data: { view: { rows: [] } } };
+            }
+            if (endpoint === "/api/av/setAttributeViewBlockAttr") {
+                writeCalls.push(payload);
+                return { code: 0, msg: "", data: {} };
+            }
+            return { code: 0, msg: "", data: {} };
+        });
+
+        const { writeLedgerRow } = await import("@/core/ledger-writer");
+        await expect(writeLedgerRow({
+            moduleId: "medicine",
+            target: { avId: "av-test", columns: { name: "c_name", spec: "c_spec" } },
+            name: "感冒灵",
+            fields: { spec: "10g*9袋" },
+        })).rejects.toBeInstanceOf(RowIdentityPendingError);
+
+        expect(writeCalls.length).toBe(0);
+    });
+
     it("2. executeLedgerRecordSave: 空成员选择时（[] 或空）不应将家庭成员列标记为 failedFields 导致录入失败", async () => {
         const identity: DetachedRowIdentity = { avID: "av-certs", desiredItemID: "", before: [], submitted: false };
         const writes: any[] = [];

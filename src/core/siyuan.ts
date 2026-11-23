@@ -275,7 +275,8 @@ function rowIDsFromAddResponse(d: any): string[] {
         if (Array.isArray(d.itemIDs)) d.itemIDs.forEach(pushStringId);
         if (Array.isArray(d.doOperations)) {
             for (const op of d.doOperations) {
-                if (op && typeof op === "object" && op.action === "insertAttrViewBlock") {
+                if (op && typeof op === "object") {
+                    if (op.action !== "insertAttrViewBlock") continue;
                     const rowId = op.rowID || op.itemID || op.id;
                     if (typeof rowId === "string") pushStringId(rowId);
                 }
@@ -284,8 +285,8 @@ function rowIDsFromAddResponse(d: any): string[] {
         if (Array.isArray(d.operations)) {
             for (const op of d.operations) {
                 if (op && typeof op === "object") {
-                    // 绝不采信非插入操作（如 updateAttrViewBlock 等）的 rowID
-                    if (op.action && op.action !== "insertAttrViewBlock") continue;
+                    // 严格要求 action === "insertAttrViewBlock"，缺少 action、action="" 或非插入操作一律坚决不采信
+                    if (op.action !== "insertAttrViewBlock") continue;
                     const rowId = op.rowID || op.itemID;
                     if (typeof rowId === "string") pushStringId(rowId);
                 }

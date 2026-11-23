@@ -190,7 +190,7 @@ describe("台账录入与数据呈现端到端 (E2E) 验证", () => {
             if (endpoint === "/api/av/addAttributeViewBlocks") {
                 expect(payload.srcs[0].content).toBe("家庭药箱新记录");
                 added = true;
-                return { code: 0, msg: "", data: { operations: [{ rowID: "row-med-1" }] } };
+                return { code: 0, msg: "", data: { doOperations: [{ action: "insertAttrViewBlock", id: "row-med-1" }] } };
             }
             if (endpoint === "/api/av/renderAttributeView") {
                 return {

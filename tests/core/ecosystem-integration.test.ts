@@ -69,4 +69,47 @@ describe("ecosystem-integration (小驴生态深度集成与雷切联动控制�
 
         ctrl.dispose();
     });
+
+    it("挂载并验证 window.LvHome 四大别名协商协议及安全注销", () => {
+        const ctrl = initEcosystemIntegration({
+            plugin: mockPlugin,
+            t: (k: string) => k,
+            showTab: vi.fn(),
+            openRemindersScreen: vi.fn(),
+            openModuleTab: vi.fn(),
+            addMemo: vi.fn().mockResolvedValue(undefined),
+            complete: vi.fn().mockResolvedValue(undefined),
+            markReminderDoneByBlockId: vi.fn().mockResolvedValue(true),
+            emitHubChanged: vi.fn(),
+        });
+
+        const w = window as any;
+        // 验证 4 大别名全部挂载且指向同一桥实例
+        expect(w.LvHome).toBeDefined();
+        expect(w.siyuanHome).toBe(w.LvHome);
+        expect(w.xiaolvHome).toBe(w.LvHome);
+        expect(w.lvHome).toBe(w.LvHome);
+
+        // 协议版本与能力查询
+        expect(w.LvHome.protocol).toBe(1);
+        expect(w.LvHome.hasCapability("whenReady")).toBe(true);
+        expect(w.LvHome.hasCapability("summary")).toBe(true);
+        expect(w.LvHome.hasCapability("getOverview")).toBe(true);
+
+        const summary = w.LvHome.summary();
+        expect(summary.overdue).toBe(1);
+        expect(summary.soon).toBe(1);
+        expect(summary.today).toBe(1);
+
+        const overview = w.LvHome.getOverview();
+        expect(overview.protocol).toBe(1);
+        expect(overview.enabledModules).toEqual(["certs", "members"]);
+
+        // 注销后 4 大别名全部清除
+        ctrl.dispose();
+        expect(w.LvHome).toBeUndefined();
+        expect(w.siyuanHome).toBeUndefined();
+        expect(w.xiaolvHome).toBeUndefined();
+        expect(w.lvHome).toBeUndefined();
+    });
 });

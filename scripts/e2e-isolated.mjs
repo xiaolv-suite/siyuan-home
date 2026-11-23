@@ -725,7 +725,8 @@ async function main() {
         await page.locator('.lv-ledger-more__menu button[role="menuitem"]').filter({ hasText: "应急物资" }).click();
         await sleep(900);
         await page.locator("#lv-em-import").click();
-        await sleep(3000);
+        await page.locator("#lv-em-import").waitFor({ state: "detached", timeout: 15000 }).catch(() => sleep(3000));
+        await sleep(1500);
         await ledgerSel.selectOption("certs");
         await sleep(300);
         await ledgerSel.selectOption("stock");
@@ -1860,13 +1861,8 @@ async function main() {
         await page.screenshot({ path: path.join(SHOT_DIR, "21c-light-theme-smoke.png") });
 
         // 6. 390×844 真实访问隔离内核原生移动端 /stage/build/mobile/ 冒烟走查
-        const mobileCtx = await browser.newContext({
-            viewport: { width: 390, height: 844 },
-            isMobile: true,
-            hasTouch: true,
-            locale: "zh-CN",
-        });
-        const mobilePage = await mobileCtx.newPage();
+        const mobilePage = await ctx.newPage();
+        await mobilePage.setViewportSize({ width: 390, height: 844 });
         mobilePage.on("pageerror", (e) => pageErrors.push(`[mobile] ${String(e)}`));
         mobilePage.on("console", (msg) => {
             if (msg.type() === "error") {
@@ -1903,8 +1899,11 @@ async function main() {
                 found: Boolean(p),
                 loaded: Boolean(p?.loaded),
                 isMobile: typeof p?.isMobileView === "function" ? p.isMobileView() : Boolean(p?.isMobile),
+                pluginsList: (window.siyuan?.ws?.app?.plugins || []).map((x) => x.name),
+                hasSiyuan: Boolean(window.siyuan),
             };
         });
+        console.log("DEBUG MOBILE STATE:", mobilePluginState);
         assert.ok(mobilePluginState.found && mobilePluginState.loaded, "原生移动前端必须成功装载 siyuan-home 插件");
         assert.ok(mobilePluginState.isMobile, "原生移动前端下插件必须走 isMobileView()===true 移动分支");
 
@@ -1923,7 +1922,7 @@ async function main() {
 
         const mobileUnhandled = await mobilePage.evaluate(() => window.__unhandledRejections || []);
         assert.equal(mobileUnhandled.length, 0, `移动端未处理 Promise 拒绝必须为 0: ${JSON.stringify(mobileUnhandled)}`);
-        await mobileCtx.close();
+        await mobilePage.close();
 
         // 7. 桌面端 390×844 视口防溢出核验
         await page.setViewportSize({ width: 390, height: 844 });

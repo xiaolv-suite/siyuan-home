@@ -257,23 +257,31 @@ export class RowIdentityPendingError extends Error {
     }
 }
 
-/** 从 addAttributeViewBlocks 响应收集可能的行 ID（响应形态随版本变化，仅认已知键） */
+/** 从 addAttributeViewBlocks 响应收集可信的新行 ID（缩窄解析，严禁将通用 blockID/泛化操作/回显 srcs 误当新建行 ID） */
 function rowIDsFromAddResponse(d: any): string[] {
     const out: string[] = [];
     const push = (v: any) => {
-        if (typeof v === "string" && v) out.push(v);
-        else if (v && typeof v === "object") {
-            const id = v.rowID || v.blockID || v.id || v.itemID;
-            if (typeof id === "string" && id) out.push(id);
+        if (typeof v === "string" && v && !out.includes(v)) {
+            if (/^\d{14}-[0-9a-z]{7}$/i.test(v) || /^[a-z0-9_-]{5,}$/i.test(v)) out.push(v);
+        } else if (v && typeof v === "object" && !Array.isArray(v)) {
+            // 仅认明确指明为 rowID 或 itemID 的字段
+            const specificId = v.rowID || v.itemID;
+            if (typeof specificId === "string" && specificId && !out.includes(specificId)) {
+                out.push(specificId);
+            }
+            // doOperations 中 action 为 insertAttrViewBlock 的明确操作 ID
+            if (v.action === "insertAttrViewBlock" && typeof v.id === "string" && !out.includes(v.id)) {
+                out.push(v.id);
+            }
         }
     };
-    if (typeof d === "string" && d) push(d);
-    if (Array.isArray(d)) d.forEach(push);
-    if (d && typeof d === "object" && !Array.isArray(d)) {
-        push(d);
-        for (const k of ["rowIDs", "blockIDs", "ids", "blocks", "operations", "doOperations", "rows", "srcs"] as const) {
+    if (Array.isArray(d)) {
+        d.forEach(push);
+    } else if (d && typeof d === "object") {
+        for (const k of ["rowIDs", "itemIDs", "doOperations", "operations", "rows"] as const) {
             if (Array.isArray(d[k])) d[k].forEach(push);
         }
+        push(d);
     }
     return out;
 }
@@ -320,7 +328,8 @@ export async function addDetachedRow(avID: string, content: string, options?: Re
     const before = new Set(await renderRowIDs(avID, queryOptions));
     const desiredItemID = identity?.desiredItemID || newSiYuanId();
     if (identity) Object.assign(identity, { avID, desiredItemID, before: [...before] });
-    const findHit = (list: string[]) => list.includes(desiredItemID) ? desiredItemID : !identity && list.length === 1 ? list[0] : "";
+    // 无论是否显式传递 identity，底层均强制要求期望 ID 匹配（彻底消除盲认领他人唯一新增行漏洞）
+    const findHit = (list: string[]) => list.includes(desiredItemID) ? desiredItemID : "";
     let d: any;
     try {
         if (identity) identity.submitted = true;

@@ -93,6 +93,36 @@ describe("台账全链路新建与录入真实生产路径回归测试", () => {
         expect(writeCalls.length).toBe(0);
     });
 
+    it("1d. writeLedgerRow 共享写入入口防线: 未知响应仅见他人行时抛出 RowIdentityPendingError，且 0 次 setCell 写入", async () => {
+        const writeCalls: any[] = [];
+        setTransport(async (endpoint, payload: any) => {
+            if (endpoint === "/api/av/addAttributeViewBlocks") {
+                // 响应丢失/未知
+                return { code: 0, msg: "", data: null };
+            }
+            if (endpoint === "/api/av/renderAttributeView") {
+                // 仅看到他人先建的行
+                return { code: 0, msg: "", data: { view: { rows: [{ id: "foreign-row-999" }] } } };
+            }
+            if (endpoint === "/api/av/setAttributeViewBlockAttr") {
+                writeCalls.push(payload);
+                return { code: 0, msg: "", data: {} };
+            }
+            return { code: 0, msg: "", data: {} };
+        });
+
+        const { writeLedgerRow } = await import("@/core/ledger-writer");
+        await expect(writeLedgerRow({
+            moduleId: "medicine",
+            target: { avId: "av-test", columns: { name: "c_name", spec: "c_spec" } },
+            name: "感冒灵",
+            fields: { spec: "10g*9袋" },
+        })).rejects.toBeInstanceOf(RowIdentityPendingError);
+
+        // 共享写入入口铁律：在身份未确立时，绝对不得向他人行调用 setCell！
+        expect(writeCalls.length).toBe(0);
+    });
+
     it("2. executeLedgerRecordSave: 空成员选择时（[] 或空）不应将家庭成员列标记为 failedFields 导致录入失败", async () => {
         const identity: DetachedRowIdentity = { avID: "av-certs", desiredItemID: "", before: [], submitted: false };
         const writes: any[] = [];

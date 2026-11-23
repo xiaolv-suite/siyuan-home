@@ -370,10 +370,10 @@
     async function applyGuestMode(next: boolean) {
         try {
             plugin.runtime.guestModeActive = next;
-            const { saveRuntime } = await import("@/core/hub/runtime");
-            await saveRuntime(plugin as any, plugin.runtime);
             version += 1;
             plugin.emitHubChanged?.();
+            const { saveRuntime } = await import("@/core/hub/runtime");
+            await saveRuntime(plugin as any, plugin.runtime);
             showMessage(t(next ? "guest.modeActive" : "guest.modeInactive"), 3000, "info");
         } catch {
             showMessage(t("ledger.saveFailed"), 4000, "error");

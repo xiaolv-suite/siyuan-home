@@ -278,12 +278,55 @@ function rowIDsFromAddResponse(d: any): string[] {
     return out;
 }
 
+export interface RenderedRowSnapshot {
+    id: string;
+    content: string;
+}
+
+function extractRowContent(r: any): string {
+    const cells = Array.isArray(r?.cells) ? r.cells : Object.values(r?.cells ?? {});
+    for (const c of cells) {
+        const txt = c?.value?.text?.content
+            ?? c?.text?.content
+            ?? c?.value?.content
+            ?? c?.content
+            ?? c?.block?.content
+            ?? "";
+        if (typeof txt === "string" && txt.trim()) return txt.trim();
+    }
+    return "";
+}
+
+function findRowHit(
+    newRows: RenderedRowSnapshot[],
+    desiredItemID: string,
+    trimmedContent: string,
+    hasIdentity: boolean,
+): string {
+    const list = newRows.map((r) => r.id);
+    if (list.includes(desiredItemID)) return desiredItemID;
+
+    if (!hasIdentity) {
+        return list.length === 1 ? list[0] : "";
+    }
+
+    // 当传有追踪身份时，只有当本次加行期间恰好仅出现唯一一个新增行，且该行的 content 与期望 content 严格一致时，
+    // 方可确认采纳（若存在任何并发交错他人行、无内容匹配或多候选冲突，一律维持待确认错误）。
+    if (list.length === 1 && trimmedContent) {
+        const contentMatches = newRows.filter((r) => r.content === trimmedContent);
+        if (contentMatches.length === 1) {
+            return contentMatches[0].id;
+        }
+    }
+    return "";
+}
+
 /**
  * 加 detached 行，返回新行 itemID（D02）：
  * 1) 显式注入客户端自造 itemID（F4 端点候选强化，杜绝无脑猜 ID）；
  * 2) 响应直接携带且不在加行前集合中的 ID 唯一 → 确认；
  * 3) 短轮询对比加行前后 render row 集合（退避等待内核 SQLite 异步事务写入）；
- * 4) 确认到目标行或唯一新增行即刻返回，消除假性待确认死锁。
+ * 4) 严格基于期望 ID 与唯一 content 强关联确认新行（严禁盲认他人并发新增行），否则维持待确认错误。
  */
 export async function addDetachedRow(avID: string, content: string, options?: RequestOptions & { rowIdentity?: DetachedRowIdentity }): Promise<string> {
     const queryOptions: RequestOptions = { ...options, idempotencyKey: undefined };
@@ -298,10 +341,11 @@ export async function addDetachedRow(avID: string, content: string, options?: Re
         if (current.includes(identity.desiredItemID) && !identity.before.includes(identity.desiredItemID)) return identity.desiredItemID;
         throw new RowIdentityPendingError(current.filter((id) => !identity.before.includes(id)));
     }
-    const before = new Set(await renderRowIDs(avID, queryOptions));
+    const beforeSnapshots = await renderRowSnapshots(avID, queryOptions);
+    const before = new Set(beforeSnapshots.map((s) => s.id));
     const desiredItemID = identity?.desiredItemID || newSiYuanId();
+    const trimmedContent = String(content ?? "").trim();
     if (identity) Object.assign(identity, { avID, desiredItemID, before: [...before] });
-    const findHit = (list: string[]) => list.includes(desiredItemID) ? desiredItemID : !identity && list.length === 1 ? list[0] : "";
     let d: any;
     try {
         if (identity) identity.submitted = true;
@@ -318,13 +362,13 @@ export async function addDetachedRow(avID: string, content: string, options?: Re
         const recoveryOptions = { timeoutMs: options?.timeoutMs, retries: 0, idempotencyKey: undefined };
         await new Promise((resolve) => setTimeout(resolve, 300));
         try {
-            const recovered = (await renderRowIDs(avID, recoveryOptions)).filter((id) => !before.has(id));
-            const hit = findHit(recovered) || (recovered.length === 1 ? recovered[0] : "");
+            const recoveredSnapshots = (await renderRowSnapshots(avID, recoveryOptions)).filter((r) => !before.has(r.id));
+            const hit = findRowHit(recoveredSnapshots, desiredItemID, trimmedContent, Boolean(identity));
             if (hit) {
                 if (identity) identity.desiredItemID = hit;
                 return hit;
             }
-            throw new RowIdentityPendingError(Array.from(new Set(recovered)));
+            throw new RowIdentityPendingError(recoveredSnapshots.map((r) => r.id));
         } catch (recoveryError) {
             if (recoveryError instanceof RowIdentityPendingError) throw recoveryError;
             throw new RowIdentityPendingError([]);
@@ -333,7 +377,7 @@ export async function addDetachedRow(avID: string, content: string, options?: Re
     const fromResponse = rowIDsFromAddResponse(d).filter((id) => !before.has(id));
     // A unique ID in this add request's own response is direct identity
     // evidence, including kernels that allocate their own row ID.
-    const hitResp = findHit(fromResponse) || (fromResponse.length === 1 ? fromResponse[0] : "");
+    const hitResp = fromResponse.includes(desiredItemID) ? desiredItemID : (fromResponse.length === 1 ? fromResponse[0] : "");
     if (hitResp) {
         if (identity) identity.desiredItemID = hitResp;
         return hitResp;
@@ -344,17 +388,44 @@ export async function addDetachedRow(avID: string, content: string, options?: Re
     for (let attempt = 0; attempt < 6; attempt++) {
         await new Promise((r) => setTimeout(r, 150 + attempt * 150));
         try {
-            added = (await renderRowIDs(avID, queryOptions)).filter((id) => !before.has(id));
-            const hit = findHit(added) || (added.length === 1 ? added[0] : "");
+            const addedSnapshots = (await renderRowSnapshots(avID, queryOptions)).filter((r) => !before.has(r.id));
+            const hit = findRowHit(addedSnapshots, desiredItemID, trimmedContent, Boolean(identity));
             if (hit) {
                 if (identity) identity.desiredItemID = hit;
                 return hit;
             }
+            added = addedSnapshots.map((r) => r.id);
             if (added.length > 1) break; // 多候选时立即退出轮询交由人工确认
         } catch { /* soft retry */ }
     }
 
     throw new RowIdentityPendingError(added.length ? Array.from(new Set(added)) : fromResponse);
+}
+
+async function renderRowSnapshots(avID: string, options?: RequestOptions): Promise<RenderedRowSnapshot[]> {
+    const queryOptions: RequestOptions = { ...options, idempotencyKey: undefined };
+    const first = await post<any>("/api/av/renderAttributeView", { id: avID, pageSize: 200, page: 1 }, queryOptions);
+    const rawRows = first?.view?.rows ?? [];
+    const rows: RenderedRowSnapshot[] = rawRows.map((r: any) => ({
+        id: String(r?.id ?? ""),
+        content: extractRowContent(r),
+    })).filter((r: RenderedRowSnapshot) => Boolean(r.id));
+    const rowCount = typeof first?.view?.rowCount === "number" ? first.view.rowCount : rows.length;
+    if (rowCount <= 200) return rows;
+
+    const all = [...rows];
+    const totalPages = Math.min(50, Math.ceil(rowCount / 200));
+    for (let p = 2; p <= totalPages; p++) {
+        const next = await post<any>("/api/av/renderAttributeView", { id: avID, pageSize: 200, page: p }, queryOptions).catch(() => null);
+        const nextRaw = next?.view?.rows ?? [];
+        const nextRows: RenderedRowSnapshot[] = nextRaw.map((r: any) => ({
+            id: String(r?.id ?? ""),
+            content: extractRowContent(r),
+        })).filter((r: RenderedRowSnapshot) => Boolean(r.id));
+        all.push(...nextRows);
+        if (nextRows.length < 200) break;
+    }
+    return all;
 }
 
 /**
@@ -363,21 +434,7 @@ export async function addDetachedRow(avID: string, content: string, options?: Re
  * 而非 getAttributeViewPrimaryKeyValues 返回的 PK value ID（两者是不同 ID 空间）。
  */
 async function renderRowIDs(avID: string, options?: RequestOptions): Promise<string[]> {
-    const queryOptions: RequestOptions = { ...options, idempotencyKey: undefined };
-    const first = await post<any>("/api/av/renderAttributeView", { id: avID, pageSize: 200, page: 1 }, queryOptions);
-    const rows = (first?.view?.rows ?? []).map((r: any) => r.id);
-    const rowCount = typeof first?.view?.rowCount === "number" ? first.view.rowCount : rows.length;
-    if (rowCount <= 200) return rows;
-
-    const allIds = [...rows];
-    const totalPages = Math.min(50, Math.ceil(rowCount / 200));
-    for (let p = 2; p <= totalPages; p++) {
-        const next = await post<any>("/api/av/renderAttributeView", { id: avID, pageSize: 200, page: p }, queryOptions).catch(() => null);
-        const nextRows = (next?.view?.rows ?? []).map((r: any) => r.id);
-        allIds.push(...nextRows);
-        if (nextRows.length < 200) break;
-    }
-    return Array.from(new Set(allIds));
+    return (await renderRowSnapshots(avID, options)).map((r) => r.id);
 }
 
 /** 删除 av 行（detached 行删除路径；2026-10-03 真机确认参数名为 srcIDs） */

@@ -35,12 +35,14 @@ export class SQLQueryCoalescer {
     private docBoxPending = new Set<string>();
     private docBoxCache = new Map<string, { box: string; expireAt: number }>();
     private docBoxScheduled = false;
+    private docBoxEpochs = new Map<string, number>();
 
     // checkBlockExists 状态
     private blockExistsWaiters = new Map<string, Array<Waiter<boolean>>>();
     private blockExistsPending = new Set<string>();
     private blockExistsCache = new Map<string, { exists: boolean; expireAt: number }>();
     private blockExistsScheduled = false;
+    private blockExistsEpochs = new Map<string, number>();
 
     constructor(options?: SQLQueryCoalescerOptions) {
         this.sqlExecutor = options?.sqlExecutor ?? ((stmt) => sql(stmt));
@@ -54,15 +56,20 @@ export class SQLQueryCoalescer {
     clearCache(): void {
         this.docBoxCache.clear();
         this.blockExistsCache.clear();
+        this.docBoxEpochs.clear();
+        this.blockExistsEpochs.clear();
     }
 
     /**
      * 单项或多项驱逐缓存（当块/文档创建、修改或删除时调用）
+     * 具备代际 epoch 保护：递增代际编号，阻止在途异步查询完成后回写脏缓存。
      */
     invalidate(id: string): void {
         if (!id) return;
         this.docBoxCache.delete(id);
         this.blockExistsCache.delete(id);
+        this.docBoxEpochs.set(id, (this.docBoxEpochs.get(id) ?? 0) + 1);
+        this.blockExistsEpochs.set(id, (this.blockExistsEpochs.get(id) ?? 0) + 1);
     }
 
     private chunkArray<T>(items: T[], size: number): T[][] {
@@ -133,6 +140,9 @@ export class SQLQueryCoalescer {
             this.docBoxPending.clear();
             if (batch.length === 0) return;
 
+            // 记录批次在途启动时的代际快照
+            const startEpochs = new Map(batch.map((id) => [id, this.docBoxEpochs.get(id) ?? 0]));
+
             try {
                 // 1. 自动将 N 次单行查询分批合并为批量 IN 查询（大批次自动按 MAX_BATCH_SIZE 分块）
                 const chunks = this.chunkArray(batch, SQLQueryCoalescer.MAX_BATCH_SIZE);
@@ -159,7 +169,9 @@ export class SQLQueryCoalescer {
                 const now = Date.now();
                 for (const id of batch) {
                     const box = boxMap.get(id) || "";
-                    if (box) {
+                    const currentEpoch = this.docBoxEpochs.get(id) ?? 0;
+                    // 代际防护：仅当在途期间该 id 未被 invalidate 递增代际时，方可安全回写正向缓存
+                    if (box && currentEpoch === startEpochs.get(id)) {
                         this.docBoxCache.set(id, { box, expireAt: now + this.cacheTTL });
                     }
                     const waiters = this.docBoxWaiters.get(id);
@@ -187,7 +199,8 @@ export class SQLQueryCoalescer {
                                     `[SQLQueryCoalescer] individual queryDocBox timed out for ${id}`
                                 );
                                 const box = singleRows?.[0]?.box || "";
-                                if (box) {
+                                const currentEpoch = this.docBoxEpochs.get(id) ?? 0;
+                                if (box && currentEpoch === startEpochs.get(id)) {
                                     this.docBoxCache.set(id, { box, expireAt: Date.now() + this.cacheTTL });
                                 }
                                 for (const w of waiters) w.resolve(box);
@@ -232,6 +245,9 @@ export class SQLQueryCoalescer {
             this.blockExistsPending.clear();
             if (batch.length === 0) return;
 
+            // 记录批次在途启动时的代际快照
+            const startEpochs = new Map(batch.map((id) => [id, this.blockExistsEpochs.get(id) ?? 0]));
+
             try {
                 // 1. 批量合并查询（支持 MAX_BATCH_SIZE 分块）
                 const chunks = this.chunkArray(batch, SQLQueryCoalescer.MAX_BATCH_SIZE);
@@ -258,7 +274,9 @@ export class SQLQueryCoalescer {
                 const now = Date.now();
                 for (const id of batch) {
                     const exists = foundIds.has(id);
-                    if (exists) {
+                    const currentEpoch = this.blockExistsEpochs.get(id) ?? 0;
+                    // 代际防护：仅当在途期间该 id 未被 invalidate 递增代际时，方可安全回写正向缓存
+                    if (exists && currentEpoch === startEpochs.get(id)) {
                         this.blockExistsCache.set(id, { exists: true, expireAt: now + this.cacheTTL });
                     }
                     const waiters = this.blockExistsWaiters.get(id);
@@ -286,7 +304,8 @@ export class SQLQueryCoalescer {
                                     `[SQLQueryCoalescer] individual checkBlockExists timed out for ${id}`
                                 );
                                 const exists = Boolean(singleRows && singleRows.length > 0);
-                                if (exists) {
+                                const currentEpoch = this.blockExistsEpochs.get(id) ?? 0;
+                                if (exists && currentEpoch === startEpochs.get(id)) {
                                     this.blockExistsCache.set(id, { exists: true, expireAt: Date.now() + this.cacheTTL });
                                 }
                                 for (const w of waiters) w.resolve(exists);

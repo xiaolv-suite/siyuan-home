@@ -226,4 +226,43 @@ describe("rowlog 增量同步时序防线 (S5/P1 修复回归守护)", () => {
         setRowLogSyncHook(null);
         setRowLogSyncLoader(null);
     });
+
+    it("并发首次写入时通过 enqueueRowLogWrite 队列安全串行化，不产生竞态丢失", async () => {
+        let loadCount = 0;
+        let syncCount = 0;
+
+        setRowLogSyncHook(null);
+        setRowLogSyncLoader(async () => {
+            loadCount++;
+            setRowLogSyncHook(async () => {
+                syncCount++;
+            });
+        });
+
+        const store: Record<string, unknown> = {};
+        const plugin = {
+            app: {},
+            settings: { dbRefs: { vehicle: { avId: "av" } } },
+            loadData: async (name: string) => store[name] ?? null,
+            saveData: async (name: string, value: unknown) => {
+                await new Promise((r) => setTimeout(r, 5));
+                store[name] = JSON.parse(JSON.stringify(value));
+            },
+        } as any;
+
+        // 并发 3 次写入
+        await Promise.all([
+            updateRowLogs(plugin, (cur) => appendEntry(cur, "av", "vehicle", "fuelings", { date: "2026-11-23", quantity: 10, at: "1" })),
+            updateRowLogs(plugin, (cur) => appendEntry(cur, "av", "vehicle", "fuelings", { date: "2026-11-23", quantity: 20, at: "2" })),
+            updateRowLogs(plugin, (cur) => appendEntry(cur, "av", "vehicle", "fuelings", { date: "2026-11-23", quantity: 30, at: "3" })),
+        ]);
+
+        const saved = store["rowlogs.json"] as RowLogs;
+        expect(getEntries<{ quantity: number }>(saved, "av", "vehicle", "fuelings")).toHaveLength(3);
+        expect(syncCount).toBe(3);
+        expect(loadCount).toBeGreaterThanOrEqual(1);
+
+        setRowLogSyncHook(null);
+        setRowLogSyncLoader(null);
+    });
 });

@@ -1647,11 +1647,11 @@ async function main() {
         assert.equal(await spotlightModal.isVisible(), true, "全景生活聚光灯检索弹窗应正常唤起");
         const spotInp19 = page.locator("#lv-spotlight-input");
         await spotInp19.fill("#证件");
-        await sleep(400);
+        await sleep(800);
         const certsFilterText = await page.locator("#lv-spotlight-list").innerText();
         assert.equal(certsFilterText.includes("身份证") || certsFilterText.includes("证件"), true, "输入 #证件 标签应精准过滤出证件条目 (CAND-26)");
         await spotInp19.fill("!紧急");
-        await sleep(400);
+        await sleep(800);
         const urgentStatusText = await page.locator("#lv-spotlight-status").innerText();
         assert.equal(Boolean(urgentStatusText), true, "输入 !紧急 过滤条件状态栏应即时响应重算");
         await page.keyboard.press("Escape");

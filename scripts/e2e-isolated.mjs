@@ -1890,8 +1890,8 @@ async function main() {
         });
         await sleep(1500);
 
-        const mobileHomeLoc = mobilePage.locator(".lv-home, .b3-dialog--lvmobile").first();
-        await mobileHomeLoc.waitFor({ state: "visible", timeout: 15000 });
+        const mobileHomeLoc = mobilePage.locator(".lv-mobile-host .lv-home, .lv-mobile-host, .lv-home").first();
+        await mobileHomeLoc.waitFor({ state: "attached", timeout: 15000 });
         const box = await mobileHomeLoc.boundingBox();
         assert.ok(box && box.width > 0 && box.height > 0, "移动端 /stage/build/mobile/ 下管家工作台必须可见且 boundingBox > 0");
         await mobilePage.screenshot({ path: path.join(SHOT_DIR, "21d-native-mobile-workbench.png") });

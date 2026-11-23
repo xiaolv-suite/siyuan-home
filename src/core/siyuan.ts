@@ -257,31 +257,41 @@ export class RowIdentityPendingError extends Error {
     }
 }
 
-/** 从 addAttributeViewBlocks 响应收集可信的新行 ID（缩窄解析，严禁将通用 blockID/泛化操作/回显 srcs 误当新建行 ID） */
+/** 从 addAttributeViewBlocks 响应收集可信的新行 ID（仅采信明确行字段或经核实的 insertAttrViewBlock 操作行 ID） */
 function rowIDsFromAddResponse(d: any): string[] {
     const out: string[] = [];
-    const push = (v: any) => {
+    const pushStringId = (v: any) => {
         if (typeof v === "string" && v && !out.includes(v)) {
-            if (/^\d{14}-[0-9a-z]{7}$/i.test(v) || /^[a-z0-9_-]{5,}$/i.test(v)) out.push(v);
-        } else if (v && typeof v === "object" && !Array.isArray(v)) {
-            // 仅认明确指明为 rowID 或 itemID 的字段
-            const specificId = v.rowID || v.itemID;
-            if (typeof specificId === "string" && specificId && !out.includes(specificId)) {
-                out.push(specificId);
-            }
-            // doOperations 中 action 为 insertAttrViewBlock 的明确操作 ID
-            if (v.action === "insertAttrViewBlock" && typeof v.id === "string" && !out.includes(v.id)) {
-                out.push(v.id);
+            if (/^\d{14}-[0-9a-z]{7}$/i.test(v) || /^[a-z0-9_-]{5,}$/i.test(v)) {
+                out.push(v);
             }
         }
     };
+
     if (Array.isArray(d)) {
-        d.forEach(push);
+        d.forEach(pushStringId);
     } else if (d && typeof d === "object") {
-        for (const k of ["rowIDs", "itemIDs", "doOperations", "operations", "rows"] as const) {
-            if (Array.isArray(d[k])) d[k].forEach(push);
+        if (Array.isArray(d.rowIDs)) d.rowIDs.forEach(pushStringId);
+        if (Array.isArray(d.itemIDs)) d.itemIDs.forEach(pushStringId);
+        if (Array.isArray(d.doOperations)) {
+            for (const op of d.doOperations) {
+                if (op && typeof op === "object") {
+                    if (op.action === "insertAttrViewBlock" && typeof op.id === "string") pushStringId(op.id);
+                    if (typeof op.rowID === "string") pushStringId(op.rowID);
+                    if (typeof op.itemID === "string") pushStringId(op.itemID);
+                }
+            }
         }
-        push(d);
+        if (Array.isArray(d.operations)) {
+            for (const op of d.operations) {
+                if (op && typeof op === "object") {
+                    if (typeof op.rowID === "string") pushStringId(op.rowID);
+                    if (typeof op.itemID === "string") pushStringId(op.itemID);
+                }
+            }
+        }
+        if (typeof d.rowID === "string") pushStringId(d.rowID);
+        if (typeof d.itemID === "string") pushStringId(d.itemID);
     }
     return out;
 }

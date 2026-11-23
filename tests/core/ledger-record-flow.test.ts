@@ -93,15 +93,21 @@ describe("台账全链路新建与录入真实生产路径回归测试", () => {
         expect(writeCalls.length).toBe(0);
     });
 
-    it("1d. writeLedgerRow 共享写入入口防线: 未知响应仅见他人行时抛出 RowIdentityPendingError，且 0 次 setCell 写入", async () => {
+    it("1d. writeLedgerRow 共享写入入口防线: 前置快照无他人行、加行丢失后才出现他人行时抛出 RowIdentityPendingError，且 0 次 setCell 写入", async () => {
         const writeCalls: any[] = [];
+        let renderCalls = 0;
         setTransport(async (endpoint, payload: any) => {
             if (endpoint === "/api/av/addAttributeViewBlocks") {
                 // 响应丢失/未知
                 return { code: 0, msg: "", data: null };
             }
             if (endpoint === "/api/av/renderAttributeView") {
-                // 仅看到他人先建的行
+                renderCalls++;
+                // 前置快照：无他人行
+                if (renderCalls === 1) {
+                    return { code: 0, msg: "", data: { view: { rows: [] } } };
+                }
+                // 请求丢失后才出现他人新建的行
                 return { code: 0, msg: "", data: { view: { rows: [{ id: "foreign-row-999" }] } } };
             }
             if (endpoint === "/api/av/setAttributeViewBlockAttr") {
@@ -120,6 +126,35 @@ describe("台账全链路新建与录入真实生产路径回归测试", () => {
         })).rejects.toBeInstanceOf(RowIdentityPendingError);
 
         // 共享写入入口铁律：在身份未确立时，绝对不得向他人行调用 setCell！
+        expect(writeCalls.length).toBe(0);
+    });
+
+    it("1e. writeLedgerRow 泛化操作响应防线: 收到 {operations:['unrelated-operation']} 响应时拒绝当作行 ID，抛出 RowIdentityPendingError 且 0 次 setCell 写入", async () => {
+        const writeCalls: any[] = [];
+        setTransport(async (endpoint, payload: any) => {
+            if (endpoint === "/api/av/addAttributeViewBlocks") {
+                // 响应返回泛化 operations 数组（非行 ID）
+                return { code: 0, msg: "", data: { operations: ["unrelated-operation"] } };
+            }
+            if (endpoint === "/api/av/renderAttributeView") {
+                return { code: 0, msg: "", data: { view: { rows: [] } } };
+            }
+            if (endpoint === "/api/av/setAttributeViewBlockAttr") {
+                writeCalls.push(payload);
+                return { code: 0, msg: "", data: {} };
+            }
+            return { code: 0, msg: "", data: {} };
+        });
+
+        const { writeLedgerRow } = await import("@/core/ledger-writer");
+        await expect(writeLedgerRow({
+            moduleId: "medicine",
+            target: { avId: "av-test", columns: { name: "c_name", spec: "c_spec" } },
+            name: "感冒灵",
+            fields: { spec: "10g*9袋" },
+        })).rejects.toBeInstanceOf(RowIdentityPendingError);
+
+        // 绝不可将泛化 operation ID 当作行 ID 调用 setCell！
         expect(writeCalls.length).toBe(0);
     });
 

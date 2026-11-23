@@ -10,31 +10,15 @@ afterEach(() => {
 });
 
 describe("台账全链路新建与录入真实生产路径回归测试", () => {
-    it("1. addDetachedRow: 当内核响应无 rowID 仅返回 null/空时，通过唯一 content 强关联成功确认新增行", async () => {
+    it("1. addDetachedRow: 当内核响应直接包含可信 rowID 时，安全确认该行并记录期望身份", async () => {
         const identity: DetachedRowIdentity = { avID: "av-test", desiredItemID: "", before: [], submitted: false };
-        let renderCalls = 0;
-        setTransport(async (endpoint) => {
+        setTransport(async (endpoint, payload: any) => {
             if (endpoint === "/api/av/addAttributeViewBlocks") {
-                // 真实思源内核在添加 detached 行时通常返回 data: null
-                return { code: 0, msg: "", data: null };
+                // 可信响应凭据：思源内核在返回中明确提供本次操作分配的 rowID
+                return { code: 0, msg: "", data: { operations: [{ rowID: "kernel-allocated-row-1" }] } };
             }
             if (endpoint === "/api/av/renderAttributeView") {
-                renderCalls++;
-                // 第一次加行前：只有旧行 old-row
-                if (renderCalls === 1) {
-                    return { code: 0, msg: "", data: { view: { rows: [{ id: "old-row", cells: [{ value: { text: { content: "旧记录" } } }] }] } } };
-                }
-                // 第二次轮询加行后：内核异步写入成功，出现新增行 kernel-allocated-row-1，且包含 content 强关联
-                return {
-                    code: 0, msg: "", data: {
-                        view: {
-                            rows: [
-                                { id: "old-row", cells: [{ value: { text: { content: "旧记录" } } }] },
-                                { id: "kernel-allocated-row-1", cells: [{ value: { text: { content: "新增证件" } } }] },
-                            ],
-                        },
-                    },
-                };
+                return { code: 0, msg: "", data: { view: { rows: [{ id: "old-row" }] } } };
             }
             return { code: 0, msg: "", data: {} };
         });
@@ -44,11 +28,12 @@ describe("台账全链路新建与录入真实生产路径回归测试", () => {
         expect(identity.desiredItemID).toBe("kernel-allocated-row-1");
     });
 
-    it("1b. addDetachedRow 并发交错防线: 若轮询到的唯一新增行为其他并发窗口创建的不同内容行，坚决拒绝采纳并维持 RowIdentityPendingError", async () => {
-        const identity: DetachedRowIdentity = { avID: "av-test", desiredItemID: "", before: [], submitted: false };
+    it("1b. addDetachedRow 同名并发先可见防线: 两窗口并发录入同名记录，他人同名行先可见且无专属凭据时坚决拒绝冒认并维持 RowIdentityPendingError", async () => {
+        const identityA: DetachedRowIdentity = { avID: "av-test", desiredItemID: "", before: [], submitted: false };
         let renderCalls = 0;
         setTransport(async (endpoint) => {
             if (endpoint === "/api/av/addAttributeViewBlocks") {
+                // A 窗口发送插入，但响应丢失或返回未知无凭据
                 return { code: 0, msg: "", data: null };
             }
             if (endpoint === "/api/av/renderAttributeView") {
@@ -56,13 +41,13 @@ describe("台账全链路新建与录入真实生产路径回归测试", () => {
                 if (renderCalls === 1) {
                     return { code: 0, msg: "", data: { view: { rows: [{ id: "old-row" }] } } };
                 }
-                // 另一个窗口并发插入了 "其他窗口的记录"，本次插入由于异步尚未就绪
+                // B 窗口录入了同名记录 "阿莫西林胶囊" 且先可见，其分配的 ID 为 row-of-window-B
                 return {
                     code: 0, msg: "", data: {
                         view: {
                             rows: [
                                 { id: "old-row" },
-                                { id: "foreign-window-row", cells: [{ value: { text: { content: "其他窗口的记录" } } }] },
+                                { id: "row-of-window-B", cells: [{ value: { text: { content: "阿莫西林胶囊" } } }] },
                             ],
                         },
                     },
@@ -71,10 +56,41 @@ describe("台账全链路新建与录入真实生产路径回归测试", () => {
             return { code: 0, msg: "", data: {} };
         });
 
-        // 期待坚决拒绝冒认他人行，抛出 RowIdentityPendingError 保护数据完整性
-        await expect(addDetachedRow("av-test", "我的重要护照", { rowIdentity: identity })).rejects.toBeInstanceOf(RowIdentityPendingError);
-        // identity.desiredItemID 绝不可被篡改为 foreign-window-row
-        expect(identity.desiredItemID).not.toBe("foreign-window-row");
+        // A 窗口即使也是新建同名药品，也绝不能凭借内容同名将 B 的行认领为自己的！
+        await expect(addDetachedRow("av-test", "阿莫西林胶囊", { rowIdentity: identityA })).rejects.toBeInstanceOf(RowIdentityPendingError);
+        expect(identityA.desiredItemID).not.toBe("row-of-window-B");
+    });
+
+    it("1c. executeLedgerRecordSave: 在 addDetachedRow 身份未确认(未知响应/超时)时，严格硬抛异常且零后续 cell 写入", async () => {
+        const identity: DetachedRowIdentity = { avID: "av-test", desiredItemID: "", before: [], submitted: false };
+        const writeCalls: any[] = [];
+        setTransport(async (endpoint, payload: any) => {
+            if (endpoint === "/api/av/addAttributeViewBlocks") {
+                return { code: 0, msg: "", data: null };
+            }
+            if (endpoint === "/api/av/renderAttributeView") {
+                return { code: 0, msg: "", data: { view: { rows: [] } } };
+            }
+            if (endpoint === "/api/av/setAttributeViewBlockAttr") {
+                writeCalls.push(payload);
+                return { code: 0, msg: "", data: {} };
+            }
+            return { code: 0, msg: "", data: {} };
+        });
+
+        const plugin = { settings: { dbRefs: { medicine: { avId: "av-test", columns: { name: "c_name", expiry: "c_exp" } } } } };
+        await expect(executeLedgerRecordSave({
+            plugin: plugin as any,
+            active: "medicine",
+            ref: { avId: "av-test", columns: { name: "c_name", expiry: "c_exp" } },
+            form: { name: "阿莫西林胶囊", expiry: "2026-12-31" },
+            supportableCols: [{ key: "name", type: "text" }, { key: "expiry", type: "date" }],
+            rowIdentity: identity,
+            t: (k) => k,
+        })).rejects.toBeInstanceOf(RowIdentityPendingError);
+
+        // 核心铁律断言：在身份未确立时，绝对不得向任何行写入表单单元格！
+        expect(writeCalls.length).toBe(0);
     });
 
     it("2. executeLedgerRecordSave: 空成员选择时（[] 或空）不应将家庭成员列标记为 failedFields 导致录入失败", async () => {

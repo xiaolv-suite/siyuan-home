@@ -297,36 +297,12 @@ function extractRowContent(r: any): string {
     return "";
 }
 
-function findRowHit(
-    newRows: RenderedRowSnapshot[],
-    desiredItemID: string,
-    trimmedContent: string,
-    hasIdentity: boolean,
-): string {
-    const list = newRows.map((r) => r.id);
-    if (list.includes(desiredItemID)) return desiredItemID;
-
-    if (!hasIdentity) {
-        return list.length === 1 ? list[0] : "";
-    }
-
-    // 当传有追踪身份时，只有当本次加行期间恰好仅出现唯一一个新增行，且该行的 content 与期望 content 严格一致时，
-    // 方可确认采纳（若存在任何并发交错他人行、无内容匹配或多候选冲突，一律维持待确认错误）。
-    if (list.length === 1 && trimmedContent) {
-        const contentMatches = newRows.filter((r) => r.content === trimmedContent);
-        if (contentMatches.length === 1) {
-            return contentMatches[0].id;
-        }
-    }
-    return "";
-}
-
 /**
  * 加 detached 行，返回新行 itemID（D02）：
  * 1) 显式注入客户端自造 itemID（F4 端点候选强化，杜绝无脑猜 ID）；
- * 2) 响应直接携带且不在加行前集合中的 ID 唯一 → 确认；
+ * 2) 响应直接携带且不在加行前集合中的 ID 唯一 → 确认（本次请求专属可信响应凭据）；
  * 3) 短轮询对比加行前后 render row 集合（退避等待内核 SQLite 异步事务写入）；
- * 4) 严格基于期望 ID 与唯一 content 强关联确认新行（严禁盲认他人并发新增行），否则维持待确认错误。
+ * 4) 严格基于期望 ID 或本次请求可信响应 ID 强关联确认新行（绝不以同名内容冒认他人并发新增行），否则维持待确认错误。
  */
 export async function addDetachedRow(avID: string, content: string, options?: RequestOptions & { rowIdentity?: DetachedRowIdentity }): Promise<string> {
     const queryOptions: RequestOptions = { ...options, idempotencyKey: undefined };
@@ -341,11 +317,10 @@ export async function addDetachedRow(avID: string, content: string, options?: Re
         if (current.includes(identity.desiredItemID) && !identity.before.includes(identity.desiredItemID)) return identity.desiredItemID;
         throw new RowIdentityPendingError(current.filter((id) => !identity.before.includes(id)));
     }
-    const beforeSnapshots = await renderRowSnapshots(avID, queryOptions);
-    const before = new Set(beforeSnapshots.map((s) => s.id));
+    const before = new Set(await renderRowIDs(avID, queryOptions));
     const desiredItemID = identity?.desiredItemID || newSiYuanId();
-    const trimmedContent = String(content ?? "").trim();
     if (identity) Object.assign(identity, { avID, desiredItemID, before: [...before] });
+    const findHit = (list: string[]) => list.includes(desiredItemID) ? desiredItemID : !identity && list.length === 1 ? list[0] : "";
     let d: any;
     try {
         if (identity) identity.submitted = true;
@@ -362,13 +337,13 @@ export async function addDetachedRow(avID: string, content: string, options?: Re
         const recoveryOptions = { timeoutMs: options?.timeoutMs, retries: 0, idempotencyKey: undefined };
         await new Promise((resolve) => setTimeout(resolve, 300));
         try {
-            const recoveredSnapshots = (await renderRowSnapshots(avID, recoveryOptions)).filter((r) => !before.has(r.id));
-            const hit = findRowHit(recoveredSnapshots, desiredItemID, trimmedContent, Boolean(identity));
+            const recovered = (await renderRowIDs(avID, recoveryOptions)).filter((id) => !before.has(id));
+            const hit = findHit(recovered);
             if (hit) {
                 if (identity) identity.desiredItemID = hit;
                 return hit;
             }
-            throw new RowIdentityPendingError(recoveredSnapshots.map((r) => r.id));
+            throw new RowIdentityPendingError(Array.from(new Set(recovered)));
         } catch (recoveryError) {
             if (recoveryError instanceof RowIdentityPendingError) throw recoveryError;
             throw new RowIdentityPendingError([]);
@@ -388,13 +363,12 @@ export async function addDetachedRow(avID: string, content: string, options?: Re
     for (let attempt = 0; attempt < 6; attempt++) {
         await new Promise((r) => setTimeout(r, 150 + attempt * 150));
         try {
-            const addedSnapshots = (await renderRowSnapshots(avID, queryOptions)).filter((r) => !before.has(r.id));
-            const hit = findRowHit(addedSnapshots, desiredItemID, trimmedContent, Boolean(identity));
+            added = (await renderRowIDs(avID, queryOptions)).filter((id) => !before.has(id));
+            const hit = findHit(added);
             if (hit) {
                 if (identity) identity.desiredItemID = hit;
                 return hit;
             }
-            added = addedSnapshots.map((r) => r.id);
             if (added.length > 1) break; // 多候选时立即退出轮询交由人工确认
         } catch { /* soft retry */ }
     }

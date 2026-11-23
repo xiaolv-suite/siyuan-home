@@ -27,6 +27,7 @@ import { homeNotify } from "@/libs/notice";
 import { deliverPriorityReminderCard } from "@/core/hub/priority-reminder-delivery";
 import { searchMatch } from "@/core/pinyin";
 import { CompositeDisposer } from "@/core/disposer";
+import { DeferredWarmupScheduler } from "@/core/hub/deferred-warmup-scheduler";
 
 /** 版本显示（诊断/关于）：构建时由 vite define 从 plugin.json 注入（REL-01 版本单源，勿写字面量） */
 const PLUGIN_VERSION = typeof __PLUGIN_VERSION__ !== "undefined" ? __PLUGIN_VERSION__ : "0.5.199";
@@ -47,16 +48,61 @@ export default class LvHomePlugin extends Plugin {
         derived: [],
         byModule: {},
     };
-    /** 延迟预热定时器（45 秒最小静默期） */
-    private deferredWarmupTimer?: number;
-    /** 延迟预热空闲回调 ID（45 秒到期后的空闲帧调度） */
-    private deferredWarmupIdleId?: number;
-    /** 进行中的后台预热 Promise（单飞守卫） */
-    private deferredWarmupPromise?: Promise<void> | null;
-    /** 后台预热是否已完成 */
-    private deferredWarmupCompleted = false;
+    /** 45s 静默期延迟预热调度器 */
+    private readonly warmupScheduler = new DeferredWarmupScheduler({
+        isUnloading: () => this.isUnloading,
+        scheduleTimeout: (cb, delay) => this.scheduleTimeout(cb, delay),
+        clearTimeout: (timer) => {
+            window.clearTimeout(timer);
+            this.timeoutIds.delete(timer);
+        },
+        trigger: () => this.triggerDeferredWarmup(),
+        runWarmupTasks: async () => {
+            await this.adoptHistoryLedgers();
+            if (this.isUnloading) return;
+            await this.cleanupLegacyJournalDocs();
+            if (this.isUnloading) return;
+            await this.refreshHub(undefined, true, { internalWarmup: true });
+            if (this.isUnloading) return;
+            if (this.settings?.onboarded && this.app) {
+                const { syncRowLogsToSiYuanDocs, autoHealMemosFromDailyNote } = await import("@/core/doc-sync");
+                if (this.isUnloading) return;
+                syncRowLogsToSiYuanDocs(this);
+                autoHealMemosFromDailyNote(this);
+            }
+        },
+    });
+
+    get deferredWarmupTimer(): number | undefined {
+        return this.warmupScheduler.timerId;
+    }
+    set deferredWarmupTimer(v: number | undefined) {
+        this.warmupScheduler.timerId = v;
+    }
+
+    get deferredWarmupIdleId(): number | undefined {
+        return this.warmupScheduler.idleId;
+    }
+    set deferredWarmupIdleId(v: number | undefined) {
+        this.warmupScheduler.idleId = v;
+    }
+
+    get deferredWarmupPromise(): Promise<void> | null {
+        return this.warmupScheduler.inFlightPromise;
+    }
+    set deferredWarmupPromise(v: Promise<void> | null) {
+        this.warmupScheduler.inFlightPromise = v;
+    }
+
+    get deferredWarmupCompleted(): boolean {
+        return this.warmupScheduler.isCompleted;
+    }
+    set deferredWarmupCompleted(v: boolean) {
+        this.warmupScheduler.isCompleted = v;
+    }
+
     /** 默认后台全量预热延迟时间（45 秒，避开冷启动峰值） */
-    private static DEFERRED_WARMUP_DELAY_MS = 45 * 1000;
+    static readonly DEFERRED_WARMUP_DELAY_MS = DeferredWarmupScheduler.DEFAULT_DELAY_MS;
     /** 树状幂等生命周期管理 (DisposerTree / CompositeDisposer) */
     private readonly disposer = new CompositeDisposer();
     /** 罗盘入口独立子作用域（支持刷新重建） */
@@ -193,6 +239,7 @@ export default class LvHomePlugin extends Plugin {
             },
         });
         this.disposer.add(this.entrypointsController);
+        this.disposer.add(this.warmupScheduler);
 
         this.settings = await loadSettings(this);
         this.runtime = await loadRuntime(this);
@@ -364,17 +411,7 @@ export default class LvHomePlugin extends Plugin {
      * 取消挂起的延迟预热调度（同时清理最小静默期定时器与空闲帧回调）
      */
     private cancelDeferredWarmupSchedule(): void {
-        if (this.deferredWarmupTimer !== undefined && this.deferredWarmupTimer !== null) {
-            window.clearTimeout(this.deferredWarmupTimer);
-            this.timeoutIds.delete(this.deferredWarmupTimer);
-            this.deferredWarmupTimer = undefined;
-        }
-        if (this.deferredWarmupIdleId !== undefined && this.deferredWarmupIdleId !== null) {
-            if (typeof window !== "undefined" && typeof (window as any).cancelIdleCallback === "function") {
-                try { (window as any).cancelIdleCallback(this.deferredWarmupIdleId); } catch { /* ignore */ }
-            }
-            this.deferredWarmupIdleId = undefined;
-        }
+        this.warmupScheduler.cancel();
     }
 
     /**
@@ -382,32 +419,8 @@ export default class LvHomePlugin extends Plugin {
      * 先通过 setTimeout 建立 45 秒最小静默窗口，确保不抢占冷启动 CPU 与 IPC；
      * 45 秒静默期满后，若存在 requestIdleCallback 则转入空闲帧软调度触发，平滑执行。
      */
-    scheduleDeferredWarmup(delayMs = LvHomePlugin.DEFERRED_WARMUP_DELAY_MS): void {
-        if (this.isUnloading || this.deferredWarmupCompleted || this.deferredWarmupPromise) return;
-        this.cancelDeferredWarmupSchedule();
-
-        const run = () => {
-            if (this.isUnloading || this.deferredWarmupCompleted || this.deferredWarmupPromise) return;
-            void this.triggerDeferredWarmup();
-        };
-
-        this.deferredWarmupTimer = this.scheduleTimeout(() => {
-            this.deferredWarmupTimer = undefined;
-            if (this.isUnloading || this.deferredWarmupCompleted || this.deferredWarmupPromise) return;
-
-            if (typeof window !== "undefined" && typeof (window as any).requestIdleCallback === "function") {
-                try {
-                    this.deferredWarmupIdleId = (window as any).requestIdleCallback(() => {
-                        this.deferredWarmupIdleId = undefined;
-                        run();
-                    });
-                    return;
-                } catch {
-                    // 回退到普通直接执行
-                }
-            }
-            run();
-        }, delayMs);
+    scheduleDeferredWarmup(delayMs = DeferredWarmupScheduler.DEFAULT_DELAY_MS): void {
+        this.warmupScheduler.schedule(delayMs);
     }
 
     /**
@@ -415,46 +428,7 @@ export default class LvHomePlugin extends Plugin {
      * 具备 in-flight Promise 单飞守卫，多次调用复用同一 Promise，执行完成后标记完成。
      */
     triggerDeferredWarmup(): Promise<void> {
-        if (this.isUnloading) return Promise.resolve();
-        if (this.deferredWarmupCompleted) return Promise.resolve();
-        if (this.deferredWarmupPromise) return this.deferredWarmupPromise;
-
-        this.cancelDeferredWarmupSchedule();
-
-        if (typeof performance !== "undefined" && typeof performance.mark === "function") {
-            performance.mark("lvhome-deferred-warmup-start");
-        }
-
-        const task = (async () => {
-            try {
-                await this.adoptHistoryLedgers();
-                if (this.isUnloading) return;
-                await this.cleanupLegacyJournalDocs();
-                if (this.isUnloading) return;
-                await this.refreshHub(undefined, true, { internalWarmup: true });
-                if (this.isUnloading) return;
-                if (this.settings?.onboarded && this.app) {
-                    const { syncRowLogsToSiYuanDocs, autoHealMemosFromDailyNote } = await import("@/core/doc-sync");
-                    if (this.isUnloading) return;
-                    syncRowLogsToSiYuanDocs(this);
-                    autoHealMemosFromDailyNote(this);
-                }
-                this.deferredWarmupCompleted = true;
-            } catch (e) {
-                console.warn("[LvHome] deferred background warmup failed:", e instanceof Error ? e.message : e);
-            } finally {
-                this.deferredWarmupPromise = null;
-                if (typeof performance !== "undefined" && typeof performance.mark === "function") {
-                    performance.mark("lvhome-deferred-warmup-end");
-                    try {
-                        performance.measure("lvhome-deferred-warmup", "lvhome-deferred-warmup-start", "lvhome-deferred-warmup-end");
-                    } catch { /* performance measure */ }
-                }
-            }
-        })();
-
-        this.deferredWarmupPromise = task;
-        return task;
+        return this.warmupScheduler.trigger();
     }
 
     /**

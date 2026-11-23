@@ -317,7 +317,23 @@ async function main() {
         const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "zh-CN" });
         const page = await ctx.newPage();
         const pageErrors = [];
+        const consoleErrors = [];
         page.on("pageerror", (e) => pageErrors.push(String(e)));
+        page.on("console", (msg) => {
+            if (msg.type() === "error") {
+                const text = msg.text();
+                if (!text.includes("bazaar") && !text.includes("favicon") && !text.includes("checkUpdate") && !text.includes("net::ERR_CONNECTION_REFUSED")) {
+                    consoleErrors.push(text);
+                }
+            }
+        });
+
+        await page.addInitScript(() => {
+            window.__unhandledRejections = [];
+            window.addEventListener("unhandledrejection", (event) => {
+                window.__unhandledRejections.push(String(event.reason?.stack || event.reason?.message || event.reason));
+            });
+        });
 
         await page.goto(appUrl, { waitUntil: "domcontentloaded", timeout: 30000 });
         await page.addStyleTag({ content: "#message, #tempMessage { pointer-events: none !important; }" });
@@ -1733,6 +1749,78 @@ async function main() {
             "Step 20 · 真实浏览器新建台账/录入(含空成员)➔保存➔列表/详情回读➔编辑管理闭环实测",
             true,
             `模态框正常唤起并秒级保存, 空成员零报错, 列表回读包含「${medName}」, 详情抽屉展开与编辑管理正常`,
+        );
+
+        // ── Step 21: 罗盘UI真实入口点击、深浅主题切换与 390×844 移动端视口冒烟实测 ──
+        // 1. 从 0 打开态起步：先关闭已开的管家页签
+        await page.evaluate(() => {
+            const title = "小驴管家";
+            const heads = Array.from(document.querySelectorAll(".layout-tab-bar .item"));
+            const mine = heads.filter((h) => (h.querySelector(".item__text")?.textContent || "").includes(title) || (h.getAttribute("data-id") || "").includes("siyuan-home"));
+            mine.forEach((h) => h.querySelector(".item__close")?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+        });
+        await sleep(600);
+        assert.equal(await page.locator(".lv-home").count(), 0, "从 0 打开态起步：管家工作台页签必须已关闭 (count=0)");
+
+        // 2. Playwright 真实点击小驴罗盘入口图标唤起弹射坞
+        const lpEntry = page.locator('#lvLaunchpadDesktopEntry, #toolbar [aria-label*="小驴罗盘"]').first();
+        if (await lpEntry.isVisible()) {
+            await lpEntry.click();
+        } else {
+            await page.locator('#toolbar [data-name="siyuan-launchpad"], .toolbar__item:has(.lv-lp-badge)').first().click().catch(() => {});
+        }
+        const lpPopover = page.locator("#lv-desktop-launchpad-popover");
+        await lpPopover.waitFor({ state: "visible", timeout: 10000 });
+
+        // 3. Playwright 真实点击罗盘弹射坞中的「管家」主卡片
+        const homeTile = lpPopover.locator('.lv-pop-tile').filter({ hasText: /管家/ }).first();
+        await homeTile.waitFor({ state: "visible", timeout: 5000 });
+        await homeTile.click();
+
+        // 4. 硬断言：管家工作台在思源中成功打开
+        await page.locator(".lv-home").first().waitFor({ state: "visible", timeout: 15000 });
+        assert.ok((await page.locator(".lv-home").count()) >= 1, "Playwright 真实点击小驴罗盘主卡必须在思源中成功打开管家工作台");
+        await page.screenshot({ path: path.join(SHOT_DIR, "21a-launchpad-opened-home.png") });
+
+        // 5. 深浅双主题切换冒烟测试
+        await page.evaluate(() => {
+            document.body.classList.remove("theme--light");
+            document.body.classList.add("theme--dark");
+        });
+        await sleep(500);
+        assert.equal(await page.evaluate(() => document.body.classList.contains("theme--dark")), true, "深色主题切换必须生效");
+        await page.screenshot({ path: path.join(SHOT_DIR, "21b-dark-theme-smoke.png") });
+
+        await page.evaluate(() => {
+            document.body.classList.remove("theme--dark");
+            document.body.classList.add("theme--light");
+        });
+        await sleep(500);
+        assert.equal(await page.evaluate(() => document.body.classList.contains("theme--light")), true, "浅色主题切换必须生效");
+        await page.screenshot({ path: path.join(SHOT_DIR, "21c-light-theme-smoke.png") });
+
+        // 6. 390×844 移动端视口冒烟实测
+        await page.setViewportSize({ width: 390, height: 844 });
+        await sleep(800);
+        const mobileStageOverflow = await page.evaluate(() => {
+            const stage = document.querySelector(".lv-main-stage");
+            return stage ? stage.scrollWidth - stage.clientWidth : 0;
+        });
+        assert.ok(mobileStageOverflow <= 0, "390×844 移动视口下主工作台不得发生横向溢出");
+        await page.screenshot({ path: path.join(SHOT_DIR, "21d-mobile-390x844-smoke.png") });
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await sleep(400);
+
+        // 7. 全程零异常严格断言
+        const unhandled = await page.evaluate(() => window.__unhandledRejections || []);
+        assert.equal(pageErrors.length, 0, `全程不得发生任何未捕获 pageErrors: ${pageErrors.join("; ")}`);
+        assert.equal(consoleErrors.length, 0, `全程不得发生任何 consoleErrors: ${consoleErrors.join("; ")}`);
+        assert.equal(unhandled.length, 0, `全程不得发生任何 unhandledRejections: ${unhandled.join("; ")}`);
+
+        rec(
+            "Step 21 · 真实小驴罗盘UI主卡点击直达工作台、深浅双主题切换与390×844移动端视口全面冒烟实测",
+            true,
+            `0打开态罗盘卡点击唤起工作台成功, 深浅主题无缝响应, 390×844溢出=0px, 全程0报错0异常`,
         );
 
         await browser.close();

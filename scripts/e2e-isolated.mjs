@@ -337,14 +337,28 @@ async function main() {
 
         await page.goto(appUrl, { waitUntil: "domcontentloaded", timeout: 30000 });
         await page.addStyleTag({ content: "#message, #tempMessage { pointer-events: none !important; }" });
-        await page.locator('#toolbar [data-name="siyuan-home"], #toolbar [aria-label*="小驴管家"]').first().waitFor({ state: "attached", timeout: 25000 });
-        await sleep(1500);
+        await page.locator("#toolbar").first().waitFor({ state: "attached", timeout: 25000 });
+        for (let i = 0; i < 50; i++) {
+            const ready = await page.evaluate(() => {
+                const p = window.siyuan?.ws?.app?.plugins?.find((x) => x.name === "siyuan-home");
+                const tb = document.getElementById("toolbar");
+                const el = tb?.querySelector('[data-id="siyuan-home-topbar"], [id*="siyuan-home"], [aria-label*="小驴管家"]');
+                return Boolean(p && (el || p.topBarElement));
+            });
+            if (ready) break;
+            await sleep(500);
+        }
+        await sleep(1000);
 
         // 打开小驴管家主面板
         await page.evaluate(() => {
+            const p = window.siyuan?.ws?.app?.plugins?.find((x) => x.name === "siyuan-home");
+            if (p?.topBarElement) {
+                p.topBarElement.click();
+                return;
+            }
             const tb = document.getElementById("toolbar");
-            const el = tb?.querySelector('[data-name="siyuan-home"]')
-                ?? Array.from(tb?.children ?? []).find((c) => (c.getAttribute("aria-label") || "").includes("小驴管家"));
+            const el = tb?.querySelector('[data-id="siyuan-home-topbar"], [id*="siyuan-home"], [aria-label*="小驴管家"]');
             el?.click();
         });
         await page.locator(".lv-home").first().waitFor({ state: "visible", timeout: 20000 });
@@ -865,13 +879,27 @@ async function main() {
 
         // ── Step 12: 浏览器整页刷新（F5 重载）持久化存活验证 ──
         await page.reload({ waitUntil: "domcontentloaded", timeout: 30000 });
-        await page.locator('#toolbar [data-name="siyuan-home"], #toolbar [aria-label*="小驴管家"]').first().waitFor({ state: "attached", timeout: 25000 });
-        await sleep(2000);
+        await page.locator("#toolbar").first().waitFor({ state: "attached", timeout: 25000 });
+        for (let i = 0; i < 50; i++) {
+            const ready = await page.evaluate(() => {
+                const p = window.siyuan?.ws?.app?.plugins?.find((x) => x.name === "siyuan-home");
+                const tb = document.getElementById("toolbar");
+                const el = tb?.querySelector('[data-id="siyuan-home-topbar"], [id*="siyuan-home"], [aria-label*="小驴管家"]');
+                return Boolean(p && (el || p.topBarElement));
+            });
+            if (ready) break;
+            await sleep(500);
+        }
+        await sleep(1500);
         if ((await page.locator(".lv-home").count()) === 0) {
             await page.evaluate(() => {
+                const p = window.siyuan?.ws?.app?.plugins?.find((x) => x.name === "siyuan-home");
+                if (p?.topBarElement) {
+                    p.topBarElement.click();
+                    return;
+                }
                 const tb = document.getElementById("toolbar");
-                const el = tb?.querySelector('[data-name="siyuan-home"]')
-                    ?? Array.from(tb?.children ?? []).find((c) => (c.getAttribute("aria-label") || "").includes("小驴管家"));
+                const el = tb?.querySelector('[data-id="siyuan-home-topbar"], [id*="siyuan-home"], [aria-label*="小驴管家"]');
                 el?.click();
             });
             await page.locator(".lv-home").first().waitFor({ state: "visible", timeout: 20000 });

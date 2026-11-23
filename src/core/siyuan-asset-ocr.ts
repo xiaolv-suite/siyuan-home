@@ -18,7 +18,7 @@ import {
     looksLikeAuthFailure,
     dispatchAuthExpired,
     post,
-} from "./siyuan";
+} from "./siyuan-transport";
 
 export type UploadTransport = (formData: FormData, options?: TransportOptions) => Promise<IRawResponse>;
 

@@ -153,7 +153,7 @@ export async function executeQuickCaptureSave(options: ExecuteQuickCaptureSaveOp
         let keyID = r.columns?.[key];
         if (!keyID) {
             try {
-                const { healColumnMapping } = await import("@/core/provisioner");
+                const { healColumnMapping } = await import("@/core/provision-adoption");
                 keyID = await healColumnMapping(plugin, moduleId, key);
             } catch { /* soft */ }
         }
@@ -166,7 +166,7 @@ export async function executeQuickCaptureSave(options: ExecuteQuickCaptureSaveOp
                 const msg = err instanceof Error ? err.message : String(err);
                 if (msg.includes("key not found")) {
                     try {
-                        const { healColumnMapping } = await import("@/core/provisioner");
+                        const { healColumnMapping } = await import("@/core/provision-adoption");
                         const healedId = await healColumnMapping(plugin, moduleId, key);
                         if (healedId && healedId !== keyID) {
                             keyID = healedId;

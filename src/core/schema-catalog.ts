@@ -4,7 +4,7 @@
  */
 
 import type { ReminderRuleSpec } from "@/types";
-import type { ColumnDef, ViewDef, ModuleSchema } from "./schema";
+import type { ColumnDef, ViewDef, ModuleSchema } from "./schema-types";
 import { CERTIFICATE_CATEGORY_OPTIONS, CERT_PROFILE_COLUMNS } from "./certificate-profiles";
 
 // ── 字段定义与声明工厂函数 ────────────────────────────────────

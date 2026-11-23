@@ -435,7 +435,7 @@ export default class LvHomePlugin extends Plugin {
 
     /** 智能扫描并找回思源中已有的全部历史台账（老版本平滑升级匹配） */
     async adoptHistoryLedgers() {
-        const { discoverAndAdoptAllLedgers } = await import("@/core/provisioner");
+        const { discoverAndAdoptAllLedgers } = await import("@/core/provision-adoption");
         const resolveName = (key: string) => String(this.i18n[`field.${key}`] ?? this.i18nText(key));
         const report = await discoverAndAdoptAllLedgers(this.settings, this.schemaCatalog, resolveName);
         if (report.adoptedCount > 0) {

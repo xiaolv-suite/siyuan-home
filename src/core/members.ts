@@ -44,7 +44,7 @@ async function writeMemberCells(plugin: any, ref: DbRef, itemID: string, m: Fami
         let keyId = c[colKey];
         if (!keyId && plugin) {
             try {
-                const { healColumnMapping } = await import("./provisioner");
+                const { healColumnMapping } = await import("./provision-adoption");
                 keyId = await healColumnMapping(plugin, "members", colKey);
             } catch { /* soft */ }
         }
@@ -55,7 +55,7 @@ async function writeMemberCells(plugin: any, ref: DbRef, itemID: string, m: Fami
             const errStr = String(err?.message || err || "");
             if (errStr.includes("key not found") && plugin) {
                 try {
-                    const { healColumnMapping } = await import("./provisioner");
+                    const { healColumnMapping } = await import("./provision-adoption");
                     const healedId = await healColumnMapping(plugin, "members", colKey);
                     if (healedId) {
                         c[colKey] = healedId;

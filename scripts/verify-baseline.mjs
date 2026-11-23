@@ -36,20 +36,16 @@ console.log(`✓ 测试统计: ${testsFiles} 文件, ${testsLines} LF 行`);
 const indexLines = fs.readFileSync("src/index.ts", "utf-8").match(/\n/g)?.length || 0;
 console.log(`✓ src/index.ts 行数: ${indexLines}`);
 
-// 4. 验证循环依赖上限 <= 9
+// 4. 验证循环依赖上限必须严格为 0 (S5 闭环锁定)
 try {
     const madgeOut = cp.execSync("npx madge --circular --extensions ts,js,svelte src/", { encoding: "utf8" });
-    console.log("✓ madge 检测无循环依赖");
+    console.log("✓ madge 检测通过: 0 处循环依赖 (DAG 100% 达成)");
 } catch (e) {
     const output = (e.stdout || "") + (e.stderr || "") + (e.message || "");
     const match = output.match(/Found (\d+) circular/);
     const count = match ? parseInt(match[1], 10) : 999;
-    if (count <= 9) {
-        console.log(`✓ madge 循环依赖受控: ${count} 处拓扑环 (基线 <= 9)`);
-    } else {
-        console.error(`❌ madge 循环依赖恶化: ${count} 处拓扑环 (基准上限为 9)`);
-        process.exit(1);
-    }
+    console.error(`❌ madge 检测到循环依赖: ${count} 处拓扑环 (S5 门禁锁定为 0)`);
+    process.exit(1);
 }
 
 console.log("=== [S0] 基准固化校验全部合格 ===");

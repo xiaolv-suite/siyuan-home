@@ -138,7 +138,7 @@ export async function executeLedgerRecordSave(options: SaveLedgerRecordOptions):
         let currentKey = keyId;
         if (!currentKey) {
             try {
-                const { healColumnMapping } = await import("./provisioner");
+                const { healColumnMapping } = await import("./provision-adoption");
                 currentKey = await healColumnMapping(plugin, active, colKey);
             } catch { /* soft */ }
         }
@@ -151,7 +151,7 @@ export async function executeLedgerRecordSave(options: SaveLedgerRecordOptions):
             const msg = err instanceof Error ? err.message : String(err);
             if (msg.includes("key not found")) {
                 try {
-                    const { healColumnMapping } = await import("./provisioner");
+                    const { healColumnMapping } = await import("./provision-adoption");
                     const healedKey = await healColumnMapping(plugin, active, colKey);
                     if (healedKey && healedKey !== currentKey) {
                         try {

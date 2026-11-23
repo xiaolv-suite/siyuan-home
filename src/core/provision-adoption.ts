@@ -23,7 +23,7 @@ import {
     findAvBlockInDoc,
     ensureColumns,
     stableAvSeed,
-} from "./provisioner";
+} from "./provision-common";
 
 export interface DuplicateFinding {
     hpath: string;

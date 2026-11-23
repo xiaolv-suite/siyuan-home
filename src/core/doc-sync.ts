@@ -20,8 +20,8 @@ import {
     type AvRow,
 } from "./siyuan";
 import { stableAvSeed } from "./provisioner";
-import { normalizeLifelogTime } from "./quick-actions";
-import { loadRowLogs, type LogKind, type RowLog, type RowLogs } from "./rowlog";
+import { normalizeLifelogTime } from "./format";
+import { loadRowLogs, setRowLogSyncHook, type LogKind, type RowLog, type RowLogs } from "./rowlog";
 import { localDateKey } from "./hub/rule";
 import { withDocLock } from "@/libs/notice";
 import type { FamilyMember } from "@/types";
@@ -1181,3 +1181,37 @@ export async function cleanupLegacyJournalDocs(plugin: any): Promise<{ cleanedCo
     }
     return { cleanedCount };
 }
+
+// 注册 rowlog 写盘后的自动同步钩子，打破 rowlog -> doc-sync 双向强耦合
+setRowLogSyncHook(async (plugin, next, previous) => {
+    await syncRowLogsToSiYuanDocs(plugin, next);
+    if (previous) {
+        const countEntries = (log?: RowLog): number => {
+            if (!log) return 0;
+            let sum = 0;
+            for (const v of Object.values(log)) {
+                if (Array.isArray(v)) sum += v.length;
+            }
+            return sum;
+        };
+        const countTotal = (logs: RowLogs): number => {
+            let sum = 0;
+            for (const log of Object.values(logs)) sum += countEntries(log);
+            return sum;
+        };
+        const currentCount = countTotal(previous);
+        const nextCount = countTotal(next);
+        if (nextCount > currentCount) {
+            for (const [key, val] of Object.entries(next)) {
+                const prevVal = previous[key];
+                if (!prevVal || countEntries(val) > countEntries(prevVal)) {
+                    const avId = key.split("|")[0];
+                    const matchedMod = Object.entries((plugin as any).settings?.dbRefs ?? {}).find(([, ref]: any) => ref?.avId === avId)?.[0];
+                    if (matchedMod) {
+                        await appendRecentRowLogToDailyNote(plugin, matchedMod, next).catch(() => undefined);
+                    }
+                }
+            }
+        }
+    }
+});

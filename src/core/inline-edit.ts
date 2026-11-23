@@ -130,7 +130,7 @@ export function beginInlineEdit(options: InlineEditOptions): void {
             } catch (err) {
                 const msg = err instanceof Error ? err.message : String(err);
                 if (msg.includes("key not found")) {
-                    const { healColumnMapping } = await import("./provisioner");
+                    const { healColumnMapping } = await import("./provision-adoption");
                     const healedKey = await healColumnMapping(ref, active, col.key);
                     if (healedKey && healedKey !== writeKey) {
                         writeKey = healedKey;

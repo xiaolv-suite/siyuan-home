@@ -350,7 +350,7 @@ export function renderDrawerEditMode(options: RenderDrawerEditModeOptions): void
                         const msg = errMsg(err);
                         if (msg.includes("key not found")) {
                             try {
-                                const { healColumnMapping } = await import("./provisioner");
+                                const { healColumnMapping } = await import("./provision-adoption");
                                 const healedKey = await healColumnMapping(plugin, active, e.colKey);
                                 if (healedKey && healedKey !== e.keyID) {
                                     const { cellValue } = await import("./avcell");

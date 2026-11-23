@@ -353,8 +353,8 @@ async function main() {
         // 打开小驴管家主面板
         await page.evaluate(() => {
             const p = window.siyuan?.ws?.app?.plugins?.find((x) => x.name === "siyuan-home");
-            if (p?.topBarElement) {
-                p.topBarElement.click();
+            if (p?.showTab) {
+                p.showTab();
                 return;
             }
             const tb = document.getElementById("toolbar");
@@ -894,8 +894,8 @@ async function main() {
         if ((await page.locator(".lv-home").count()) === 0) {
             await page.evaluate(() => {
                 const p = window.siyuan?.ws?.app?.plugins?.find((x) => x.name === "siyuan-home");
-                if (p?.topBarElement) {
-                    p.topBarElement.click();
+                if (p?.showTab) {
+                    p.showTab();
                     return;
                 }
                 const tb = document.getElementById("toolbar");

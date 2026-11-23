@@ -26,6 +26,7 @@ import { lvNotify, lvTicker, lvActivity, lvBackup, lvLaunchpad, lvOmnisearch, lv
 import { homeNotify } from "@/libs/notice";
 import { deliverPriorityReminderCard } from "@/core/hub/priority-reminder-delivery";
 import { searchMatch } from "@/core/pinyin";
+import { CompositeDisposer } from "@/core/disposer";
 
 /** 版本显示（诊断/关于）：构建时由 vite define 从 plugin.json 注入（REL-01 版本单源，勿写字面量） */
 const PLUGIN_VERSION = typeof __PLUGIN_VERSION__ !== "undefined" ? __PLUGIN_VERSION__ : "0.5.199";
@@ -56,20 +57,12 @@ export default class LvHomePlugin extends Plugin {
     private deferredWarmupCompleted = false;
     /** 默认后台全量预热延迟时间（45 秒，避开冷启动峰值） */
     private static DEFERRED_WARMUP_DELAY_MS = 45 * 1000;
-    /** 小驴生态全局后台心跳订阅清理器 (Epoch 7 Phase 2: lvTicker 统一节拍) */
-    private tickerUnsubscribe?: () => void;
-    /** 零点跨日刷新订阅清理器 */
-    private dateCrossUnsubscribe?: () => void;
+    /** 树状幂等生命周期管理 (DisposerTree / CompositeDisposer) */
+    private readonly disposer = new CompositeDisposer();
+    /** 罗盘入口独立子作用域（支持刷新重建） */
+    private launchpadScope?: CompositeDisposer;
     /** 所有延迟回调统一登记，确保卸载时没有匿名计时器继续访问插件实例。 */
     private readonly timeoutIds = new Set<number>();
-    /** 小驴全生态统一通知注销回调 (Epoch 7) */
-    private noticeHubCleaner?: () => void;
-    /** 全生态联合灾备切面注销器 (Epoch 7 Phase 4) */
-    private backupCleaner?: () => void;
-    /** 小驴罗盘注销回调 (Epoch 7 Phase 5: lvLaunchpad) */
-    private launchpadCleaner?: () => void;
-    /** 全生态万物穿透检索注销器 (Epoch 7 Phase 7: lvOmnisearch) */
-    private omnisearchCleaner?: () => void;
     /** moduleId → schema 目录（193 波收口为 SCHEMA_CATALOG 单源；UI 按需读取列定义/枚举，与 ensureCoreLedgers 同源） */
     schemaCatalog: Record<string, any> = SCHEMA_CATALOG;
     /** Tab 面板刷新回调（支持多实例，33.1：所有打开的管家面板同步刷新） */
@@ -89,10 +82,6 @@ export default class LvHomePlugin extends Plugin {
     private isUnloading = false;
     /** 思源 UI 同步入口控制器（顶栏、页签、命令面板、状态栏、斜杠指令及存活守护） */
     private entrypointsController?: PluginEntrypointsController;
-    /** 移动端统一罗盘与悬浮球入口清理器 */
-    private mobileEntryCleaner?: () => void;
-    /** 全局遮罩点击即关清理器 */
-    private scrimClickCleaner?: () => void;
     /** 内核鉴权失效、权限拦截与会话恢复守护控制器 */
     private authGuardController?: PluginAuthGuardController;
     /** 原生菜单联动控制器（块菜单、块图标菜单、自定义 URL、AV 右键菜单、WS 同步监听） */
@@ -203,6 +192,7 @@ export default class LvHomePlugin extends Plugin {
                 };
             },
         });
+        this.disposer.add(this.entrypointsController);
 
         this.settings = await loadSettings(this);
         this.runtime = await loadRuntime(this);
@@ -215,11 +205,12 @@ export default class LvHomePlugin extends Plugin {
             scheduleTimeout: (fn, delay) => this.scheduleTimeout(fn, delay),
             showTab: () => this.showTab(),
         });
+        this.disposer.add(this.authGuardController);
         this.authGuardController.checkRestoredAuth();
 
         // 全端入口接入小驴罗盘统一管理（Protocol v1.7.5 Unified Entry 顶栏+悬浮球收敛）
         try {
-            this.mobileEntryCleaner = lvLaunchpad.ensureUnifiedEntry(this);
+            this.disposer.add(lvLaunchpad.ensureUnifiedEntry(this));
             lvLaunchpad.registerHostApi({ openTab, openMobileFileById, app: this.app });
         } catch { /* 容错降级 */ }
 
@@ -238,7 +229,7 @@ export default class LvHomePlugin extends Plugin {
             }
         };
         window.addEventListener("click", onHomeScrimClick, true);
-        this.scrimClickCleaner = () => window.removeEventListener("click", onHomeScrimClick, true);
+        this.disposer.add(() => window.removeEventListener("click", onHomeScrimClick, true));
 
         // 309 波：页签/顶栏/命令/图标的注册已全部移到 registerEntrypoints()，
         // 在 onload 的首个 await 之前同步完成（宿主装配窗口内）——此处不再重复登记。
@@ -271,17 +262,17 @@ export default class LvHomePlugin extends Plugin {
         }
 
         // 接入小驴生态全局后台心跳主时钟 (lvTicker)：失焦自动降频至 60s 节电，对齐后台节拍
-        this.tickerUnsubscribe = lvTicker.subscribe("siyuan-home", 30 * 60 * 1000, () => {
+        this.disposer.add(lvTicker.subscribe("siyuan-home", 30 * 60 * 1000, () => {
             this.refreshHub()
                 .catch((e) => console.warn("[LvHome] heartbeat scan failed:", e));
-        });
+        }));
 
         // 零点跨日精准广播刷新：00:00 准点重算到期事项与待办，免去轮询日期
-        this.dateCrossUnsubscribe = lvTicker.onDateCross("siyuan-home", (todayKey) => {
+        this.disposer.add(lvTicker.onDateCross("siyuan-home", (todayKey) => {
             this.refreshHub(undefined, true)
                 .then(() => console.debug("[LvHome] date-cross-refresh:", todayKey))
                 .catch((e) => console.warn("[LvHome] date cross refresh failed:", e));
-        });
+        }));
 
         // 注册思源原生菜单与事件监听（块菜单、块图标菜单、自定义 URL、AV 属性视图菜单、WS 变更节流同步与休眠唤醒补扫）
         this.contextMenusController = registerPluginContextMenus({
@@ -296,6 +287,7 @@ export default class LvHomePlugin extends Plugin {
             setActiveLedger: (mod) => this.setActiveLedger(mod),
             refreshHub: (only, force) => this.refreshHub(only, force),
         });
+        this.disposer.add(this.contextMenusController);
 
         // 初始化小驴生态深度联动（雷切快捷动作与小组件、服务桥 window.LvHome、打卡/考试/闪卡/任务事件）
         this.ecosystemController = initEcosystemIntegration({
@@ -309,19 +301,20 @@ export default class LvHomePlugin extends Plugin {
             markReminderDoneByBlockId: (bId: string) => this.markReminderDoneByBlockId(bId),
             emitHubChanged: () => this.emitHubChanged(),
         });
+        this.disposer.add(this.ecosystemController);
 
         // 注册小驴全生态统一通知中心 (Epoch 7 Protocol v1.0.0)
         try {
-            this.noticeHubCleaner = lvNotify.registerPlugin("siyuan-home");
+            this.disposer.add(lvNotify.registerPlugin("siyuan-home"));
         } catch { /* 容错 */ }
 
         // 注册全生态一键联合灾备切面 (Epoch 7 Phase 4: lvBackup)
         try {
-            this.backupCleaner = lvBackup.register(
+            this.disposer.add(lvBackup.register(
                 "siyuan-home",
                 async () => this.dumpEcosystemBackupData(),
                 async (data) => this.restoreEcosystemBackupData(data)
-            );
+            ));
         } catch { /* 容错 */ }
 
         // 注册小驴罗盘极速弹射坞入口与二级行动 (Epoch 7 Phase 5: lvLaunchpad)
@@ -329,10 +322,10 @@ export default class LvHomePlugin extends Plugin {
 
         // 注册全生态万物穿透检索切面 (Epoch 7 Phase 7: lvOmnisearch)
         try {
-            this.omnisearchCleaner = lvOmnisearch.registerProvider(
+            this.disposer.add(lvOmnisearch.registerProvider(
                 "siyuan-home",
                 (keyword) => this.searchHomeItems(keyword)
-            );
+            ));
         } catch { /* 容错 */ }
 
         if (typeof performance !== "undefined" && typeof performance.mark === "function") {
@@ -1309,9 +1302,10 @@ export default class LvHomePlugin extends Plugin {
      */
     registerLaunchpadEntry(): void {
         try {
-            this.launchpadCleaner?.();
+            this.launchpadScope?.dispose();
+            this.launchpadScope = this.disposer.createChildScope();
             const expiring = this.getExpiringCount();
-            this.launchpadCleaner = lvLaunchpad.register({
+            const cleaner = lvLaunchpad.register({
                 id: "siyuan-home",
                 name: "管家",
                 fullName: "小驴管家",
@@ -1331,6 +1325,7 @@ export default class LvHomePlugin extends Plugin {
                 onClick: () => this.openDashboard(),
                 onAction: (action) => this.handleQuickAction(action),
             });
+            this.launchpadScope.add(cleaner);
         } catch { /* 容错降级 */ }
     }
 
@@ -1443,30 +1438,15 @@ export default class LvHomePlugin extends Plugin {
     }
 
     onunload() {
-        this.scrimClickCleaner?.();
-        this.scrimClickCleaner = undefined;
-        this.mobileEntryCleaner?.();
-        this.mobileEntryCleaner = undefined;
-        this.omnisearchCleaner?.();
-        this.omnisearchCleaner = undefined;
-        this.launchpadCleaner?.();
-        this.launchpadCleaner = undefined;
-        this.backupCleaner?.();
-        this.backupCleaner = undefined;
-        this.noticeHubCleaner?.();
-        this.noticeHubCleaner = undefined;
-        this.tickerUnsubscribe?.();
-        this.tickerUnsubscribe = undefined;
-        this.dateCrossUnsubscribe?.();
-        this.dateCrossUnsubscribe = undefined;
-        this.cancelDeferredWarmupSchedule();
         this.isUnloading = true;
+        this.cancelDeferredWarmupSchedule();
+        for (const timer of this.timeoutIds) window.clearTimeout(timer);
+        this.timeoutIds.clear();
+        this.disposer.dispose();
         this.entrypointsController?.dispose();
         this.entrypointsController = undefined;
         this.authGuardController?.dispose();
         this.authGuardController = undefined;
-        for (const timer of this.timeoutIds) window.clearTimeout(timer);
-        this.timeoutIds.clear();
         this.contextMenusController?.dispose();
         this.contextMenusController = undefined;
         this.ecosystemController?.dispose();

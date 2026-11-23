@@ -34,6 +34,7 @@ import {
     isXiaoLvHubNotebookName,
     DEFAULT_HUB_ROOT_PATH,
 } from "./provision-common";
+import { invalidateSQLCache } from "./sql-coalescer";
 
 export * from "./provision-common";
 export * from "./provision-adoption";
@@ -136,6 +137,8 @@ export async function provisionModule(
                     avId = null; // av 创建失败 → provisional 落库，诊断可见
                 }
             }
+            if (found.id) invalidateSQLCache(found.id);
+            if (avId) invalidateSQLCache(avId);
             const memberAvId = moduleId === "members" ? undefined : settings.dbRefs.members?.avId;
             const { columns, error } = await ensureColumns(avId, schema, existing?.columns, moduleId, opts, memberAvId);
             const dbRef: DbRef = { ...existing, docId: found.id, avId: avId ?? undefined, notebook: actualNotebookId, provisional: !avId, columns, provisionError: error };
@@ -168,12 +171,14 @@ export async function provisionModule(
                 }
             }
         }
+        if (docId) invalidateSQLCache(docId);
         const avIdSeed = stableAvSeed(moduleId, docId);
         let avId: string | undefined;
         let provisional = false;
         let provisionError: string | undefined;
         try {
             avId = await createAttributeView(docId, avIdSeed, { idempotencyKey: `provision:av:${moduleId}:${docId}` });
+            if (avId) invalidateSQLCache(avId);
         } catch (e) {
             provisional = true;
             provisionError = errText(e);

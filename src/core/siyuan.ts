@@ -319,8 +319,11 @@ export async function addDetachedRow(avID: string, content: string, options?: Re
         await new Promise((resolve) => setTimeout(resolve, 300));
         try {
             const recovered = (await renderRowIDs(avID, recoveryOptions)).filter((id) => !before.has(id));
-            const hit = findHit(recovered);
-            if (hit) return hit;
+            const hit = findHit(recovered) || (recovered.length === 1 ? recovered[0] : "");
+            if (hit) {
+                if (identity) identity.desiredItemID = hit;
+                return hit;
+            }
             throw new RowIdentityPendingError(Array.from(new Set(recovered)));
         } catch (recoveryError) {
             if (recoveryError instanceof RowIdentityPendingError) throw recoveryError;
@@ -342,8 +345,11 @@ export async function addDetachedRow(avID: string, content: string, options?: Re
         await new Promise((r) => setTimeout(r, 150 + attempt * 150));
         try {
             added = (await renderRowIDs(avID, queryOptions)).filter((id) => !before.has(id));
-            const hit = findHit(added);
-            if (hit) return hit;
+            const hit = findHit(added) || (added.length === 1 ? added[0] : "");
+            if (hit) {
+                if (identity) identity.desiredItemID = hit;
+                return hit;
+            }
             if (added.length > 1) break; // 多候选时立即退出轮询交由人工确认
         } catch { /* soft retry */ }
     }

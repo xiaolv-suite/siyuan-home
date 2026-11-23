@@ -222,7 +222,7 @@ export async function healColumnMapping(
         const colAliases = new Set([colName, colKey, ...(COMMON_COLUMN_ALIASES[colKey] ?? [])]);
 
         // 1. 尝试在思源当前真实列中通过别名匹配已有列
-        const matched = knownColumns.find((c: any) => colAliases.has(c?.name) || colAliases.has(c?.keyName));
+        const matched = knownColumns.find((c: any) => colAliases.has(c?.name) || colAliases.has(c?.keyName) || (colKey === "name" && c?.type === "block"));
         if (matched?.id) {
             const realId = String(matched.id);
             ref.columns = { ...(ref.columns ?? {}), [colKey]: realId };

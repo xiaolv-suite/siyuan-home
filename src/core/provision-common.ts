@@ -379,7 +379,7 @@ export async function ensureColumns(
                 lastKeyID = columns[col.key];
                 continue;
             }
-            const match = knownColumns.find((c: any) => colAliases.has(c?.name) || colAliases.has(c?.keyName));
+            const match = knownColumns.find((c: any) => colAliases.has(c?.name) || colAliases.has(c?.keyName) || (col.key === "name" && c?.type === "block"));
             if (match?.id) {
                 columns[col.key] = String(match.id);
                 lastKeyID = columns[col.key];
@@ -389,7 +389,7 @@ export async function ensureColumns(
         }
         const keyID = newSiYuanId();
         const usedColIds = new Set(Object.values(columns).filter(Boolean));
-        const currentMatches = knownColumns.filter((c: any) => !usedColIds.has(String(c?.id)) && (c?.id === keyID || colAliases.has(c?.name) || colAliases.has(c?.keyName)));
+        const currentMatches = knownColumns.filter((c: any) => !usedColIds.has(String(c?.id)) && (c?.id === keyID || colAliases.has(c?.name) || colAliases.has(c?.keyName) || (col.key === "name" && c?.type === "block")));
         if (currentMatches.length >= 1 && currentMatches[0]?.id) {
             columns[col.key] = String(currentMatches[0].id);
             lastKeyID = columns[col.key];
@@ -418,7 +418,7 @@ export async function ensureColumns(
                 try {
                     const recoveredView = await renderLedger(avId);
                     const matches = (recoveredView.columns ?? []).filter((candidate: any) =>
-                        candidate?.id === keyID || colAliases.has(candidate?.name) || colAliases.has(candidate?.keyName),
+                        candidate?.id === keyID || colAliases.has(candidate?.name) || colAliases.has(candidate?.keyName) || (col.key === "name" && candidate?.type === "block"),
                     );
                     if (matches.length >= 1) {
                         recovered = matches[0];

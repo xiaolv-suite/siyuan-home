@@ -56,6 +56,15 @@ export class SQLQueryCoalescer {
         this.blockExistsCache.clear();
     }
 
+    /**
+     * 单项或多项驱逐缓存（当块/文档创建、修改或删除时调用）
+     */
+    invalidate(id: string): void {
+        if (!id) return;
+        this.docBoxCache.delete(id);
+        this.blockExistsCache.delete(id);
+    }
+
     private chunkArray<T>(items: T[], size: number): T[][] {
         const chunks: T[][] = [];
         for (let i = 0; i < items.length; i += size) {
@@ -150,7 +159,9 @@ export class SQLQueryCoalescer {
                 const now = Date.now();
                 for (const id of batch) {
                     const box = boxMap.get(id) || "";
-                    this.docBoxCache.set(id, { box, expireAt: now + this.cacheTTL });
+                    if (box) {
+                        this.docBoxCache.set(id, { box, expireAt: now + this.cacheTTL });
+                    }
                     const waiters = this.docBoxWaiters.get(id);
                     this.docBoxWaiters.delete(id);
                     if (waiters) {
@@ -176,7 +187,9 @@ export class SQLQueryCoalescer {
                                     `[SQLQueryCoalescer] individual queryDocBox timed out for ${id}`
                                 );
                                 const box = singleRows?.[0]?.box || "";
-                                this.docBoxCache.set(id, { box, expireAt: Date.now() + this.cacheTTL });
+                                if (box) {
+                                    this.docBoxCache.set(id, { box, expireAt: Date.now() + this.cacheTTL });
+                                }
                                 for (const w of waiters) w.resolve(box);
                             } catch (singleErr) {
                                 for (const w of waiters) w.reject(singleErr);
@@ -245,7 +258,9 @@ export class SQLQueryCoalescer {
                 const now = Date.now();
                 for (const id of batch) {
                     const exists = foundIds.has(id);
-                    this.blockExistsCache.set(id, { exists, expireAt: now + this.cacheTTL });
+                    if (exists) {
+                        this.blockExistsCache.set(id, { exists: true, expireAt: now + this.cacheTTL });
+                    }
                     const waiters = this.blockExistsWaiters.get(id);
                     this.blockExistsWaiters.delete(id);
                     if (waiters) {
@@ -271,7 +286,9 @@ export class SQLQueryCoalescer {
                                     `[SQLQueryCoalescer] individual checkBlockExists timed out for ${id}`
                                 );
                                 const exists = Boolean(singleRows && singleRows.length > 0);
-                                this.blockExistsCache.set(id, { exists, expireAt: Date.now() + this.cacheTTL });
+                                if (exists) {
+                                    this.blockExistsCache.set(id, { exists: true, expireAt: Date.now() + this.cacheTTL });
+                                }
                                 for (const w of waiters) w.resolve(exists);
                             } catch (singleErr) {
                                 for (const w of waiters) w.reject(singleErr);
@@ -295,4 +312,9 @@ export function queryDocBox(docId: string): Promise<string> {
 /** 快捷方法：检查块是否存在 */
 export function checkBlockExists(blockId: string): Promise<boolean> {
     return sqlCoalescer.checkBlockExists(blockId);
+}
+
+/** 快捷方法：驱逐指定块/文档在合并器中的缓存 */
+export function invalidateSQLCache(id: string): void {
+    sqlCoalescer.invalidate(id);
 }

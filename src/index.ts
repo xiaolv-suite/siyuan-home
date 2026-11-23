@@ -14,7 +14,7 @@ import { dailyDigest, markNotified, inSilentHours, weeklyPreview, markWeeklyNoti
 import { complete, snooze, mute, unmute, renew, restore, addMemo, removeMemo, updateMemo } from "@/core/hub/actions";
 import { getProvisioningReport, provisionModule, type ProvisioningReport } from "@/core/provisioner";
 import { createSingleFlightUntilStable } from "@/core/single-flight";
-import { loadRowLogs } from "@/core/rowlog";
+import { loadRowLogs, setRowLogSyncLoader } from "@/core/rowlog";
 import { logCheckinEventSafely } from "@/libs/ecosystem-bridge-kit";
 import { initEcosystemIntegration, type EcosystemController } from "@/core/ecosystem-integration";
 import { registerPluginContextMenus, type PluginContextMenusController } from "@/core/plugin-context-menus";
@@ -220,6 +220,10 @@ export default class LvHomePlugin extends Plugin {
         });
         this.disposer.add(this.entrypointsController);
         this.disposer.add(this.warmupScheduler);
+
+        // 注册 rowlog 增量保存时的惰性同步加载器（零冷启动开销，首次保存时自动触发同步）
+        setRowLogSyncLoader(() => import("@/core/doc-sync"));
+        this.disposer.add(() => setRowLogSyncLoader(null));
 
         this.settings = await loadSettings(this);
         this.runtime = await loadRuntime(this);

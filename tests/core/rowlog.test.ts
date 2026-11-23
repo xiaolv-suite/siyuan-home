@@ -6,7 +6,7 @@ import {
     logKey, getValuations, appendValuation, removeValuation, removeRowLog,
     getEntries, appendEntry, removeEntry,
     getMeterReadings, appendMeterReading, removeMeterReading,
-    updateRowLogs,
+    updateRowLogs, saveRowLogs, setRowLogSyncHook, setRowLogSyncLoader,
     type RowLogs,
 } from "@/core/rowlog";
 
@@ -152,5 +152,78 @@ describe("rowlog 抄表（16 组/187 波：house 水电煤）", () => {
         expect(getMeterReadings(logs, "av1", "r1")).toHaveLength(1);
         logs = removeMeterReading(logs, "av1", "r1", "2026-02-01");
         expect(logs[logKey("av1", "r1")]).toBeUndefined();
+    });
+});
+
+describe("rowlog 增量同步时序防线 (S5/P1 修复回归守护)", () => {
+    it("未预热且未显式加载 doc-sync 时，注册的 loader 会在首次 updateRowLogs 时被调用并顺利执行同步", async () => {
+        let loaderCalled = false;
+        let syncHookCalled = false;
+        let syncedSnapshot: RowLogs | null = null;
+
+        // 重置 hook
+        setRowLogSyncHook(null);
+
+        // 注册惰性 loader（模拟 index.ts 在 onload 时注册的 () => import("@/core/doc-sync")）
+        setRowLogSyncLoader(async () => {
+            loaderCalled = true;
+            // 模拟 doc-sync 加载时调用 setRowLogSyncHook
+            setRowLogSyncHook(async (_plugin, snapshot) => {
+                syncHookCalled = true;
+                syncedSnapshot = snapshot;
+            });
+        });
+
+        const store: Record<string, unknown> = {};
+        const plugin = {
+            app: {},
+            settings: { dbRefs: { vehicle: { avId: "av" } } },
+            loadData: async (name: string) => store[name] ?? null,
+            saveData: async (name: string, value: unknown) => {
+                store[name] = JSON.parse(JSON.stringify(value));
+            },
+        } as any;
+
+        // 首次写入：此时尚未预热，doc-sync 尚未加载
+        await updateRowLogs(plugin, (current) => appendEntry(current, "av", "vehicle", "fuelings", { date: "2026-11-23", quantity: 50, at: "now" }));
+
+        expect(loaderCalled).toBe(true);
+        expect(syncHookCalled).toBe(true);
+        expect(syncedSnapshot).toBeDefined();
+
+        // 清理
+        setRowLogSyncHook(null);
+        setRowLogSyncLoader(null);
+    });
+
+    it("未预热且未显式加载 doc-sync 时，saveRowLogs 同样会惰性加载并执行同步", async () => {
+        let loaderCalled = false;
+        let syncHookCalled = false;
+
+        setRowLogSyncHook(null);
+        setRowLogSyncLoader(async () => {
+            loaderCalled = true;
+            setRowLogSyncHook(async () => {
+                syncHookCalled = true;
+            });
+        });
+
+        const store: Record<string, unknown> = {};
+        const plugin = {
+            app: {},
+            settings: { dbRefs: { vehicle: { avId: "av" } } },
+            loadData: async (name: string) => store[name] ?? null,
+            saveData: async (name: string, value: unknown) => {
+                store[name] = JSON.parse(JSON.stringify(value));
+            },
+        } as any;
+
+        await saveRowLogs(plugin, { "av|vehicle": { fuelings: [] } });
+
+        expect(loaderCalled).toBe(true);
+        expect(syncHookCalled).toBe(true);
+
+        setRowLogSyncHook(null);
+        setRowLogSyncLoader(null);
     });
 });

@@ -837,11 +837,11 @@ export default class LvHomePlugin extends Plugin {
                 openMobileFileById(this.app, primaryTarget, action);
             }
             if (blockId && resolvedDocId && blockId !== resolvedDocId && typeof openMobileFileById === "function") {
-                import("@/core/siyuan").then(({ sql }) =>
-                    sql<{ id: string }>(`SELECT id FROM blocks WHERE id='${blockId.replace(/'/g, "''")}' LIMIT 1`)
-                ).then((rows) => {
+                import("@/core/sql-coalescer").then(({ checkBlockExists }) =>
+                    checkBlockExists(blockId)
+                ).then((exists) => {
                     // 即使 SQLite 异步索引延迟尚未入表，只要传入了有效 blockId 仍交由宿主聚焦定位
-                    if ((rows && rows.length > 0) || /^[0-9]{14}-[a-z0-9]{7}$/i.test(blockId)) {
+                    if (exists || /^[0-9]{14}-[a-z0-9]{7}$/i.test(blockId)) {
                         openMobileFileById(this.app, blockId, ["cb-get-focus", "cb-get-hl"]);
                     }
                 }).catch(() => undefined);
@@ -861,10 +861,10 @@ export default class LvHomePlugin extends Plugin {
             keepCursor: false,
         });
         if (blockId && resolvedDocId && blockId !== resolvedDocId) {
-            import("@/core/siyuan").then(({ sql }) =>
-                sql<{ id: string }>(`SELECT id FROM blocks WHERE id='${blockId.replace(/'/g, "''")}' LIMIT 1`)
-            ).then((rows) => {
-                if (rows && rows.length > 0) {
+            import("@/core/sql-coalescer").then(({ checkBlockExists }) =>
+                checkBlockExists(blockId)
+            ).then((exists) => {
+                if (exists) {
                     openTab({
                         app: this.app,
                         doc: { id: blockId, action: ["cb-get-focus", "cb-get-hl"] },

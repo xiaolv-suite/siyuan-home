@@ -435,11 +435,11 @@ export function renderDrawerDocTemplates(options: RenderDrawerDocTemplatesOption
         btn.onclick = async () => {
             try {
                 const { getTemplate, renderTemplate, sanitizeDocTitle } = await import("./templates");
-                const { sql, createDocWithMd } = await import("./siyuan");
+                const { createDocWithMd } = await import("./siyuan");
+                const { queryDocBox } = await import("./sql-coalescer");
                 const file = getTemplate(tp.file);
                 if (!file) throw new Error("template missing: " + tp.file);
-                const rows = await sql<{ box: string }>(`SELECT box FROM blocks WHERE id='${ref.docId!.replace(/'/g, "''")}' LIMIT 1`);
-                const notebook = rows[0]?.box;
+                const notebook = await queryDocBox(ref.docId!);
                 if (!notebook) throw new Error("notebook not found for " + ref.docId);
                 const vars: Record<string, string> = { name: String(cellTextFn(row.cells[ref.columns!.name])), date: localDateKey(new Date()) };
                 for (const c of schemaCols) vars[c.key] = cellTextFn(row.cells[ref.columns![c.key]]);

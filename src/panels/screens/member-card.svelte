@@ -3,7 +3,7 @@
     import type { HomePluginLike } from "@/types/plugin";
     import { Menu } from "siyuan";
     import { showDocTreeNativeMenu } from "@/libs/lv-notice-kit";
-    import { sql } from "@/core/siyuan";
+    import { queryDocBox } from "@/core/sql-coalescer";
     import { memberHue } from "@/core/format";
     import { calculateRetirement } from "@/core/retirement";
     import { getContactsBridge } from "@/libs/contact-picker";
@@ -102,8 +102,7 @@
                         let notebookId = plugin.settings?.dbRefs?.members?.notebook;
                         if (!notebookId) {
                             try {
-                                const rows = await sql<any>(`SELECT box FROM blocks WHERE id = '${docId.replace(/'/g, "''")}' LIMIT 1`);
-                                if (rows && rows[0]?.box) notebookId = rows[0].box;
+                                notebookId = await queryDocBox(docId);
                             } catch {}
                         }
                         if (notebookId) {

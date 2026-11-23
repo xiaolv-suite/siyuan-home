@@ -2,7 +2,7 @@
     import { fade } from "svelte/transition";
     import { homeNotify as showMessage } from "@/libs/notice";
     import { lvLaunchpad, showDocTreeNativeMenu } from "@/libs/lv-notice-kit";
-    import { sql } from "@/core/siyuan";
+    import { queryDocBox } from "@/core/sql-coalescer";
     import UiIcon from "@/ui/icon.svelte";
     import { moduleUiIcon } from "@/ui/icons";
     import { memberHue } from "@/core/format";
@@ -106,8 +106,7 @@
             : (plugin.settings?.dbRefs?.[r.moduleId]?.notebook);
         if (!notebookId) {
             try {
-                const rows = await sql<any>(`SELECT box FROM blocks WHERE id = '${docId.replace(/'/g, "''")}' LIMIT 1`);
-                if (rows && rows[0]?.box) notebookId = rows[0].box;
+                notebookId = await queryDocBox(docId);
             } catch {}
         }
         if (notebookId) {

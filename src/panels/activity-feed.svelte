@@ -2,7 +2,7 @@
     import { Dialog } from "siyuan";
     import { homeNotify as showMessage, homeInline } from "@/libs/notice";
     import { showDocTreeNativeMenu, lvLaunchpad } from "@/libs/lv-notice-kit";
-    import { sql } from "@/core/siyuan";
+    import { queryDocBox } from "@/core/sql-coalescer";
     import { onDestroy } from "svelte";
     // DL2 阶段3：空态吉祥物（mascot 偏好门控，关闭回退线性图标）
     import { lvMascot } from "@/libs/ui/mascots";
@@ -413,8 +413,7 @@
                                                 if (docId) {
                                                     if (!notebookId) {
                                                         try {
-                                                            const rows = await sql<any>(`SELECT box FROM blocks WHERE id = '${docId.replace(/'/g, "''")}' LIMIT 1`);
-                                                            if (rows && rows[0]?.box) notebookId = rows[0].box;
+                                                            notebookId = await queryDocBox(docId);
                                                         } catch {}
                                                     }
                                                     if (notebookId) {

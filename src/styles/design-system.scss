@@ -5000,8 +5000,8 @@ body.theme--dark .lv-home {
     }
   }
 
-  // 命令式弹窗（无 .lv-home 包裹，如废弃物/家务/体征录入等）：限制最大宽为 94vw 并自动居中，防止窄屏横向溢出
-  .b3-dialog__container:is(:has(.lv-dialog-scroll-body), :has([id^="lv-"]), :has([data-lv-action])):not(:has(.lv-home)) {
+  // 命令式弹窗（无 .lv-home 包裹，如废弃物/家务/体征录入等）：限制最大宽为 94vw 并自动居中，防止窄屏横向溢出（仅限管家专属弹窗）
+  :is(.lv-home-dialog .b3-dialog__container, .b3-dialog__container:is(:has([id^="lv-home-"]), :has(#lv-detail-body), :has(.lv-butler))):not(:has(.lv-home)) {
     width: min(94vw, 560px) !important;
     max-width: 94vw !important;
     margin: auto !important;

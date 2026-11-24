@@ -1951,6 +1951,133 @@ async function main() {
             `0打开态罗盘卡点击唤起工作台成功, 真实setAppearance(mode:1/0)深浅响应, 原生移动端挂载(w=${box?.width ?? 0},h=${box?.height ?? 0}), 全程0报错0异常`,
         );
 
+        // ── Step 22: Batch A P1 实机隔离回归：今日日记单写(不双写) / 单键 N 不劫持他区 / 弹窗样式不污染他仓 / 生态备份挂载 ──
+        // 22a. 确保管家处于关闭快速记录状态，测试容器外按 N 不劫持
+        while ((await page.locator(".lv-modal.open").count()) > 0) {
+            await page.keyboard.press("Escape");
+            await sleep(250);
+        }
+        await page.evaluate(() => {
+            const other = document.createElement("div");
+            other.id = "mock-other-plugin-surface";
+            other.tabIndex = 0;
+            other.textContent = "Other Plugin Surface";
+            document.body.appendChild(other);
+            other.focus();
+        });
+        await page.keyboard.press("n");
+        await sleep(350);
+        const hijackedOutside = await page.locator(".lv-modal.open").count();
+        assert.equal(hijackedOutside, 0, "焦点在管家容器外按 N 绝不能劫持弹出快速记录");
+        await page.evaluate(() => document.getElementById("mock-other-plugin-surface")?.remove());
+
+        // 22b. 焦点在管家容器 .lv-home 非输入区按 N 正常弹出快速记录，且保存待买流水后今日日记严格只写入 1 条（绝不双写）
+        await page.locator(".lv-home").first().click({ position: { x: 20, y: 20 } });
+        await sleep(200);
+        await page.keyboard.press("n");
+        await page.locator(".lv-modal.open").first().waitFor({ state: "visible", timeout: 5000 });
+        await page.locator(".lv-modal.open .lv-capture-mode-btn").first().click();
+        await sleep(200);
+        await page.locator(".lv-modal.open .lv-event-subbtn").filter({ hasText: "待买" }).click();
+        await sleep(300);
+        const uniqueItem = `单写验真有机鸡蛋_${Date.now()}`;
+        await page.locator("#lv-shop-name").fill(uniqueItem);
+        // 在输入框内按 n 仅输入字符，不得触发快捷键拦截
+        await page.keyboard.press("n");
+        const valWithN = await page.locator("#lv-shop-name").inputValue();
+        assert.equal(valWithN, `${uniqueItem}n`, "输入框内按 n 必须正常输入而非被快捷键劫持");
+        await page.locator(".lv-modal.open[aria-labelledby='lv-capture-title'] .lv-sheet-foot .lv-btn.primary").click();
+        await sleep(2000);
+
+        // 等待今日日记落盘并索引完成，然后静默复查确认不会延迟双写
+        let dailyDocId = "";
+        let matchList = [];
+        for (let attempt = 0; attempt < 20; attempt++) {
+            const dnRes = await api("/api/query/sql", {
+                stmt: "SELECT id FROM blocks WHERE type='d' AND ial LIKE '%custom-dailynote-%' ORDER BY created ASC LIMIT 1",
+            });
+            dailyDocId = dnRes?.data?.[0]?.id || "";
+            if (dailyDocId) {
+                const todayNoteMatches = await api("/api/query/sql", {
+                    stmt: `SELECT id, content, root_id FROM blocks WHERE root_id='${dailyDocId}' AND type='p' AND content LIKE '%${uniqueItem}%'`,
+                });
+                matchList = Array.isArray(todayNoteMatches?.data) ? todayNoteMatches.data : [];
+                if (matchList.length > 0) break;
+            }
+            await sleep(400);
+        }
+        // 再等待 1.5s 确认没有异步微任务延迟双写
+        await sleep(1500);
+        const recheckMatches = dailyDocId
+            ? await api("/api/query/sql", {
+                stmt: `SELECT id, content, root_id FROM blocks WHERE root_id='${dailyDocId}' AND type='p' AND content LIKE '%${uniqueItem}%'`,
+            })
+            : { data: [] };
+        matchList = Array.isArray(recheckMatches?.data) ? recheckMatches.data : [];
+        assert.equal(matchList.length, 1, `快速流水单次保存今日日记必须严格只写入 1 条（实测 ${matchList.length} 条, dailyDocId=${dailyDocId}）`);
+
+        // 22c. 注入 7 个兄弟插件典型弹窗节点，验证在桌面与 390px 移动视口下均不被管家样式污染
+        await page.setViewportSize({ width: 390, height: 844 });
+        await sleep(300);
+        const siblingLeakFindings = await page.evaluate(() => {
+            const siblings = [
+                { cls: "lv-exam-tab", id: "lv-exam-box" },
+                { cls: "lv-cards-dialog-content", id: "lv-cards-box" },
+                { cls: "lc-checkin-dialog", id: "lc-box" },
+                { cls: "lvct-mobile-dialog", id: "lvct-box" },
+                { cls: "glean-dialog", id: "glean-box" },
+                { cls: "xlc-sheet", id: "xlc-box" },
+                { cls: "sw-dialog", id: "sw-box" },
+            ];
+            const leaks = [];
+            for (const s of siblings) {
+                const dlg = document.createElement("div");
+                dlg.className = "b3-dialog b3-dialog--open";
+                dlg.innerHTML = `<div class="b3-dialog__container" style="max-width:600px"><div class="b3-dialog__content"><div id="${s.id}" class="${s.cls}"><button class="b3-button">Test</button></div></div><div class="b3-dialog__action"><button class="b3-button">OK</button></div></div>`;
+                document.body.appendChild(dlg);
+                const container = dlg.querySelector(".b3-dialog__container");
+                const btn = dlg.querySelector(".b3-dialog__action .b3-button");
+                const cStyle = window.getComputedStyle(container);
+                const bStyle = window.getComputedStyle(btn);
+                // 管家样式若污染会强加 max-width: 94vw (366.6px) / 100vw (390px) 或 min-height: 36px/40px
+                if (cStyle.maxWidth !== "600px") {
+                    leaks.push(`${s.cls}:container.maxWidth=${cStyle.maxWidth}`);
+                }
+                if (bStyle.minHeight === "36px" || bStyle.minHeight === "40px") {
+                    leaks.push(`${s.cls}:btn.minHeight=${bStyle.minHeight}`);
+                }
+                dlg.remove();
+            }
+            return leaks;
+        });
+        assert.deepEqual(siblingLeakFindings, [], `管家样式绝不能污染兄弟插件弹窗: ${siblingLeakFindings.join(", ")}`);
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await sleep(300);
+
+        // 22d. 设置 -> 数据与帮助 -> 生态联动 -> 确认恢复全生态备份按钮对应的 <input> 已挂载在 DOM 中
+        await page.locator(".lv-rail-nav__foot button").last().click();
+        await sleep(500);
+        await page.locator(".lv-setnav__item").filter({ hasText: /数据|帮助/ }).click();
+        await sleep(300);
+        await page.locator(".lv-settings__subnav button").filter({ hasText: /生态/ }).click();
+        await sleep(300);
+        const ecoInputExists = await page.evaluate(() => Boolean(document.querySelector('.lv-settings__scroll input[type="file"][aria-label*="生态"]')));
+        assert.equal(ecoInputExists, true, "切到设置「生态联动」子页后 ecoImportInput 文件输入必须保持挂载可触发");
+        while ((await page.locator(".lv-modal.open, .b3-dialog").count()) > 0) {
+            await page.keyboard.press("Escape");
+            await sleep(250);
+        }
+
+        const unhandled22 = await page.evaluate(() => window.__unhandledRejections || []);
+        assert.equal(pageErrors.length, 0, `Step22 pageErrors 必须为 0: ${pageErrors.join("; ")}`);
+        assert.equal(consoleErrors.length, 0, `Step22 consoleErrors 必须为 0: ${consoleErrors.join("; ")}`);
+        assert.equal(unhandled22.length, 0, `Step22 unhandledRejections 必须为 0: ${unhandled22.join("; ")}`);
+        rec(
+            "Step 22 · 今日日记单写防双写 / 单键 N 焦点边界 / 7仓弹窗CSS零污染 / 生态恢复挂载",
+            true,
+            `今日日记匹配=${matchList.length}条, 容器外N拦截=true, 7仓样式泄露=0, ecoImportInput挂载=true`,
+        );
+
         await browser.close();
         browser = undefined;
 

@@ -153,6 +153,7 @@
 </div>`,
                 width: "600px",
             });
+            dlg.element?.classList?.add?.("lv-home-dialog");
             const pre = dlg.element.querySelector("pre");
             if (pre) pre.textContent = text;
             (dlg.element.querySelector(".b3-button--cancel") as HTMLButtonElement).onclick = () => dlg.destroy();

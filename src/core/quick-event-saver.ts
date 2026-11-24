@@ -25,16 +25,9 @@ export async function ensureModuleTargetRef(plugin: any, mod: string): Promise<a
     return r;
 }
 
-export function dispatchBackgroundSync(plugin: any, mod: string, nextLogs: any): void {
+export function dispatchBackgroundSync(plugin: any, mod: string, _nextLogs?: any): void {
     queueMicrotask(async () => {
-        try {
-            const { syncModuleDocSection, appendRecentRowLogToDailyNote } = await import("./doc-sync");
-            if (mod !== "shopping" && mod !== "snippets") {
-                await syncModuleDocSection(plugin, mod, nextLogs);
-            }
-            // 所有日常流水统一作为标准 LifeLog 增量写入思源默认当日日记，彻底规避独立大文档冲突
-            await appendRecentRowLogToDailyNote(plugin, mod, nextLogs);
-        } catch { /* soft */ }
+        // updateRowLogs() 已通过 rowLogSyncHook 完成台账文档同步与今日日记单一增量写入，此处仅刷新中枢视图
         try { await plugin.refreshHub?.([mod], true); } catch { /* soft */ }
     });
 }

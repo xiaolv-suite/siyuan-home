@@ -14,6 +14,7 @@ export interface InlineEditOptions {
     row: any;
     ref: { avId?: string; columns?: Record<string, string> };
     active: string;
+    plugin?: any;
     t: (k: string) => string;
     rawFromValueFn: (type: string, cell: any) => any;
     showMessageFn: (msg: string, timeout?: number, type?: string) => void;
@@ -24,7 +25,7 @@ export interface InlineEditOptions {
 
 export function beginInlineEdit(options: InlineEditOptions): void {
     if (typeof document === "undefined") return;
-    const { col, keyID, line, valueEl, row, ref, active, t, rawFromValueFn, showMessageFn, hasContactsBridge, onPickContact, onSaveSuccess } = options;
+    const { col, keyID, line, valueEl, row, ref, active, plugin, t, rawFromValueFn, showMessageFn, hasContactsBridge, onPickContact, onSaveSuccess } = options;
     const EDITABLE = new Set(["text", "number", "date", "checkbox", "select", "url"]);
     if (!EDITABLE.has(col.type) || line.dataset.lvEditing === "true") return;
 
@@ -131,8 +132,9 @@ export function beginInlineEdit(options: InlineEditOptions): void {
                 const msg = err instanceof Error ? err.message : String(err);
                 if (msg.includes("key not found")) {
                     const { healColumnMapping } = await import("./provision-adoption");
-                    const healedKey = await healColumnMapping(ref, active, col.key);
+                    const healedKey = plugin ? await healColumnMapping(plugin, active, col.key) : undefined;
                     if (healedKey && healedKey !== writeKey) {
+                        ref.columns = { ...(ref.columns ?? {}), [col.key]: healedKey };
                         writeKey = healedKey;
                         await setCell(ref.avId!, writeKey, row.itemID, nextCell, {
                             idempotencyKey: `ledger:inline:${row.itemID}:${writeKey}:healed:${Date.now()}`,

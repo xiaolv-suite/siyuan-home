@@ -19,6 +19,7 @@ import { bindDialogA11y } from "./dialog-a11y";
 
 export interface OpenLedgerDetailDrawerOptions {
     row: any;
+    rows?: any[];
     vehicleAction?: "fuel" | "charging" | "maintenance" | "edit";
     activityTarget?: ActivityTarget;
     ref: { avId?: string; docId?: string; columns?: Record<string, string> };
@@ -137,6 +138,7 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
                 row,
                 ref,
                 active,
+                plugin,
                 t,
                 rawFromValueFn: rawFromValue,
                 showMessageFn,
@@ -146,8 +148,9 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
                     await onReload();
                     try { await plugin.refreshHub([active]); } catch { /* soft */ }
                     dlg.destroy();
-                    const fresh = (await renderLedgerAllFn(ref.avId!)).rows.find((entry) => entry.itemID === row.itemID);
-                    if (fresh) void openLedgerDetailDrawer({ ...options, row: fresh });
+                    const allRows = (await renderLedgerAllFn(ref.avId!)).rows;
+                    const fresh = allRows.find((entry) => entry.itemID === row.itemID);
+                    if (fresh) void openLedgerDetailDrawer({ ...options, row: fresh, rows: allRows });
                 },
             });
         });
@@ -442,7 +445,7 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
             showMessageFn,
         });
 
-        import("./drawer-sections").then(({
+        import("./drawer-sections").then(async ({
             renderRxToMedicineButton,
             renderStockInButton,
             renderShoppingToAssetButton,
@@ -452,10 +455,15 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
             renderRxToMedicineButton({ body, row, ref, active, plugin, t, showMessageFn, cellTextFn });
             renderStockInButton({ body, row, ref, active, plugin, t, DialogCls, showMessageFn, cellTextFn });
             renderShoppingToAssetButton({ body, row, ref, active, plugin, t, DialogCls, showMessageFn, cellTextFn });
+            const certRows = active === "certs" && ref.columns?.renewed_to
+                ? (Array.isArray(options.rows) && options.rows.length > 0
+                    ? options.rows
+                    : ((await renderLedgerAllFn(ref.avId!).catch(() => ({ rows: [] }))).rows ?? []))
+                : [];
             renderRenewChainSection({
                 body,
                 row,
-                rows: [],
+                rows: certRows,
                 ref,
                 active,
                 t,
@@ -465,8 +473,10 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
                 onChainUpdated: async (targetRowId: string) => {
                     await onReload();
                     try { await plugin.refreshHub([active]); } catch { /* ignore */ }
-                    const fresh = (await renderLedgerAllFn(ref.avId!)).rows.find((x) => x.itemID === targetRowId);
-                    if (fresh) void openLedgerDetailDrawer({ ...options, row: fresh });
+                    dlg.destroy();
+                    const allRows = (await renderLedgerAllFn(ref.avId!)).rows;
+                    const fresh = allRows.find((x) => x.itemID === targetRowId);
+                    if (fresh) void openLedgerDetailDrawer({ ...options, row: fresh, rows: allRows });
                 },
             });
 

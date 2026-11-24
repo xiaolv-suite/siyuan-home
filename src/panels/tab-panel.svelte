@@ -313,7 +313,7 @@
             if (document.querySelector("dialog[open], .b3-dialog:not(.b3-dialog--lvmobile), .lv-modal.open, .lv-spotlight-dialog-body")) return;
             if ((e.ctrlKey || e.metaKey) && (e.key === "k" || e.key === "K")) {
                 // 仅当焦点落在小驴管家宿主容器内部且非编辑器内部时响应，避免抢占思源官方插入超链接快捷键
-                if (homeEl && homeEl.contains(el) && !el?.isContentEditable) {
+                if (homeEl && homeEl.contains(el) && !homeEl.closest(".fn__none") && !el?.isContentEditable && !el?.closest?.("[contenteditable='true']")) {
                     e.preventDefault();
                     void openSpotlight();
                     return;
@@ -323,7 +323,9 @@
             if (captureOpen) return;
             if (e.key !== "n" && e.key !== "N") return;
             if (e.isComposing || e.metaKey || e.ctrlKey || e.altKey) return;
-            if (el && (["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName) || el.isContentEditable)) return;
+            // 严格限定焦点在小驴管家容器内且不在输入元素内才触发单键 N，绝不劫持思源其他区域或兄弟插件
+            if (!homeEl || !homeEl.contains(el) || homeEl.closest(".fn__none")) return;
+            if (el && (["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName) || el.isContentEditable || el.closest?.("[contenteditable='true']"))) return;
             e.preventDefault();
             openCapture();
         };
@@ -494,7 +496,7 @@
     });
 </script>
 
-<div class="lv-home lv-tab" bind:this={homeEl}>
+<div class="lv-home lv-tab" bind:this={homeEl} tabindex="-1">
     <div class="lv-shell-frame">
         <!-- 1. 左侧极窄导航栏（Rail Navigation） -->
         <TabRailNav

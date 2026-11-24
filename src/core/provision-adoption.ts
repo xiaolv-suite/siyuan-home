@@ -128,6 +128,7 @@ export async function discoverAndAdoptAllLedgers(
     settings: HomeSettings,
     schemaCatalog: Record<string, ModuleSchema>,
     resolveName: (k: string) => string = (k) => k,
+    resolveModuleTitle?: (moduleId: string) => string,
 ): Promise<AdoptionReport> {
     const report: AdoptionReport = {
         adoptedCount: 0,
@@ -156,7 +157,12 @@ export async function discoverAndAdoptAllLedgers(
         }
 
         // 尝试自动找回
-        const titleI18n = resolveName(`module.${moduleId}`);
+        const resolvedByKey = resolveName(`module.${moduleId}`);
+        const titleI18n = resolveModuleTitle
+            ? resolveModuleTitle(moduleId)
+            : (resolvedByKey && !resolvedByKey.startsWith("field.") && resolvedByKey !== `module.${moduleId}`
+                ? resolvedByKey
+                : moduleId);
         const hpath = ledgerHPath(titleI18n);
         const found = await findLedgerDoc(existing?.notebook || defaultNbId, hpath, moduleId);
 

@@ -219,9 +219,13 @@ export default class LvHomePlugin extends Plugin {
     triggerDeferredWarmup(): Promise<void> { return this.warmupScheduler.trigger(); }
 
     async adoptHistoryLedgers() {
-        const resolveName = (key: string) => String(this.i18n[`field.${key}`] ?? key);
+        const resolveName = (key: string) =>
+            key.startsWith("module.")
+                ? this.i18nText(key)
+                : String(this.i18n?.[`field.${key}`] ?? key);
+        const resolveModuleTitle = (moduleId: string) => this.i18nText(`module.${moduleId}`);
         const { discoverAndAdoptAllLedgers } = await import("@/core/provision-adoption");
-        return discoverAndAdoptAllLedgers(this.settings, this.schemaCatalog, resolveName);
+        return discoverAndAdoptAllLedgers(this.settings, this.schemaCatalog, resolveName, resolveModuleTitle);
     }
 
     async cleanupLegacyJournalDocs() {

@@ -106,6 +106,9 @@
     <button type="button" class="lv-setnav__item {dataSection === 'shortcuts' ? 'on' : ''}" aria-current={dataSection === 'shortcuts' ? 'true' : undefined} onclick={() => (dataSection = "shortcuts")}>{t("faq.shortcuts")}</button>
 </nav>
 <div class="lv-settings__scroll">
+<input type="file" accept="application/json,.json" class="fn__none"
+    aria-label={t("settings.importEcoFull")}
+    bind:this={ecoImportInput} onchange={(e) => handleImportEcoFull(e)} />
 {#if dataSection === "migration"}
     <div class="lv-card lv-setcard">
         <div class="lv-setcard__title">{t("settings.targetNotebook")}</div>
@@ -194,9 +197,6 @@
                 bind:this={importInput} onchange={(e) => onImportSettings(e)} />
             <button type="button" class="b3-button b3-button--outline" disabled={migrationBusy || saving || ecoBackupBusy} onclick={handleExportEcoFull}>🐴 {t("settings.exportEcoFull")}</button>
             <button type="button" class="b3-button b3-button--outline" disabled={migrationBusy || saving || ecoBackupBusy} onclick={() => ecoImportInput?.click()}>🐴 {t("settings.importEcoFull")}</button>
-            <input type="file" accept="application/json,.json" class="fn__none"
-                aria-label={t("settings.importEcoFull")}
-                bind:this={ecoImportInput} onchange={(e) => handleImportEcoFull(e)} />
             {#if preImportBackupExists}
                 <button type="button" class="b3-button b3-button--outline" disabled={migrationBusy || saving} onclick={onRestorePreImport}>{migrationAction === "restore" ? t("ledger.saving") : t("settings.restoreBtn")}</button>
             {/if}

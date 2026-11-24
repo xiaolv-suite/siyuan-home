@@ -23,7 +23,7 @@ export function initPluginBootstrap(plugin: any): void {
         const target = e.target as HTMLElement | null;
         if (target && target.classList?.contains("b3-dialog__scrim")) {
             const dialogEl = target.closest(".b3-dialog");
-            if (dialogEl && dialogEl.querySelector('[id^="lv-"], .lv-home, .dialog-content')) {
+            if (dialogEl && (dialogEl.classList.contains("lv-home-dialog") || dialogEl.querySelector('[id^="lv-home-"], #lv-detail-body, .lv-home, .lv-butler'))) {
                 const closeBtn = dialogEl.querySelector<HTMLElement>(
                     ".b3-dialog__close, [data-action='close'], .b3-button--cancel",
                 );

@@ -588,6 +588,7 @@
         if (!ref?.columns) return;
         await openLedgerDetailDrawer({
             row,
+            rows,
             vehicleAction,
             activityTarget,
             ref: ref!,

@@ -3212,12 +3212,15 @@ test('ECO-034: 小驴全能块助手通用中枢与资产库 (Universal Block As
         assert.ok(mindmapAction, 'community-mindmap should exist');
         assert.equal(mindmapAction.installed, true, 'sy-mindmap is in plugins, installed should be true');
 
-        assert.ok(allActions.some(a => a.id === 'plugin-dailynote-append'));
+        assert.equal(lvBlockAssistant.hotkey, 'Alt+B');
+        assert.ok(allActions.some(a => a.id === 'copy-code-for-snippet'));
         assert.ok(allActions.some(a => a.id === 'plugin-table-format'));
-        assert.ok(allActions.some(a => a.id === 'plugin-code-run'));
-        assert.ok(allActions.some(a => a.id === 'plugin-image-tools'));
         assert.ok(allActions.some(a => a.id === 'plugin-toc-locate'));
         assert.ok(allActions.some(a => a.id === 'plugin-mermaid-zoom'));
+        // Wave 1C 强制清退的高危/空壳动作绝不暴露
+        for (const droppedId of ['plugin-code-run', 'plugin-calendar-event', 'plugin-kanban-card', 'plugin-card-toolbox-qa', 'plugin-dailynote-append', 'plugin-image-tools']) {
+            assert.equal(allActions.some(a => a.id === droppedId), false, `${droppedId} must be retired in Wave 1C`);
+        }
 
         // ③ 任意第三方插件的动态命令反射嗅探
         const dynamicAction = allActions.find(a => a.id.includes('my-custom-plugin'));

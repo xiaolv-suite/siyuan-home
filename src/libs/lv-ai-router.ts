@@ -321,10 +321,10 @@ export const AI_TIER_DESCRIPTIONS: AiTierDescription[] = [
         costTag: "由思源配置决定",
         costText: "由思源笔记「设置 ➔ 智能体」中的官方服务商或自定义配置计费，小驴套件不收取任何额外费用。",
         privacyTag: "思源内核代理",
-        privacyText: "直接经由思源本地内核 `/api/ai/chat` 转发，与思源笔记官方隐私及安全策略完全一致。",
-        description: "小驴全家桶无缝复用思源全局智能体配置，若您已在思源设置中配置了大模型，无需二次填写，自动优先调度。",
-        bestFor: "已在思源笔记中配好 AI 智能体的用户，零多余配置开箱即用。",
-        setupGuide: "在思源笔记主界面点击「设置」➔「智能体」启用并配置服务商即可。",
+        privacyText: "直接经由思源本地内核 `/api/ai/editor/chat` SSE 主链转发，与思源笔记官方隐私及安全策略完全一致。",
+        description: "小驴全家桶无缝复用思源全局模型配置，若您已在思源设置中配置了大模型，无需二次填写，自动优先调度。",
+        bestFor: "已在思源笔记中配好 AI 模型的用户，零多余配置开箱即用。",
+        setupGuide: "在思源笔记主界面点击「设置」➔「AI」启用并配置服务商即可。",
     },
     {
         tier: 2,
@@ -367,9 +367,9 @@ export const AI_TIER_DESCRIPTIONS: AiTierDescription[] = [
         costText: "无需注册、无需绑定信用卡、无需填写任何 Key，小驴官方公用算力池与全球免密通道开箱即用。",
         privacyTag: "强制前置 PII 隐私脱敏",
         privacyText: "🛡️ 客户端强制过滤！外发前在浏览器内存自动剔除人名、电话、邮箱、身份证与私密数字。",
-        description: "即插即用的轻量推理通道，为新手提供零门槛快速体验，自动保障日常简单拟题与分类。",
-        bestFor: "刚刚安装插件的新手、不想折腾 API 账号的轻量体验用户。",
-        setupGuide: "默认已启用，在上方首选模式选择「五级自适应瀑布流」即可随时兜底。",
+        description: "即插即用的轻量推理通道（Tier 4 Gate A 默认关闭，需在设置中显式开启并知晓外发脱敏边界）。",
+        bestFor: "显式授权开启公用体验池的轻量体验场景。",
+        setupGuide: "默认关闭；需在设置中心显式勾选「允许使用外部免费公用池」后启用。",
     },
     {
         tier: 5,
@@ -878,15 +878,21 @@ export class SiyuanAiProvider {
             const systemMsg = payload.messages.find((m) => m.role === "system")?.content || "";
             const fullPrompt = systemMsg ? `${systemMsg}\n\n${lastMsg}` : lastMsg;
 
-            // 1. 优先调用思源 v3.8+ 官方 agent 接口 (/api/ai/agent/chat)，支持 SSE 流式推流
+            // 1. 唯一首选流式 SSE 主链：POST /api/ai/editor/chat (v3.8.12 原生接口，支持 start/reasoning/content/truncated/error/done)
             let resp: Response | null = null;
             try {
-                resp = await this.customFetch("/api/ai/agent/chat", {
+                resp = await this.customFetch("/api/ai/editor/chat", {
                     method: "POST",
-                    headers: { "Content-Type": "application/json" },
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Accept": "text/event-stream",
+                    },
                     body: JSON.stringify({
-                        prompt: fullPrompt,
-                        messages: payload.messages,
+                        taskID: `lv-router-${start}`,
+                        ids: [],
+                        history: [],
+                        input: fullPrompt,
+                        action: payload.taskType || "chat",
                     }),
                     signal: controller?.signal,
                 });
@@ -894,8 +900,8 @@ export class SiyuanAiProvider {
                 resp = null;
             }
 
-            // 2. 若 404 则降级至旧版接口 (/api/ai/chat)
-            if (!resp || resp.status === 404) {
+            // 2. 仅当 404/405 老宿主时回退至 /api/ai/chat
+            if (!resp || resp.status === 404 || resp.status === 405) {
                 resp = await this.customFetch("/api/ai/chat", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
@@ -924,20 +930,28 @@ export class SiyuanAiProvider {
                     const { done, value } = await reader.read();
                     if (done) break;
                     buffer += decoder.decode(value, { stream: true });
-                    const lines = buffer.split("\n");
+                    const lines = buffer.split(/\r?\n/);
                     buffer = lines.pop() || "";
                     for (const rawLine of lines) {
                         const line = rawLine.trim();
-                        if (line.startsWith("event:")) {
+                        if (!line) {
+                            currentEvent = "";
+                        } else if (line.startsWith("event:")) {
                             currentEvent = line.slice(6).trim();
                         } else if (line.startsWith("data:")) {
+                            const rawData = line.slice(5).trim();
+                            if (rawData === "[DONE]") continue;
                             try {
-                                const dataObj = JSON.parse(line.slice(5).trim());
-                                if (currentEvent === "content" && dataObj.token) {
+                                const dataObj = JSON.parse(rawData);
+                                if ((currentEvent === "content" || !currentEvent) && dataObj.token) {
                                     content += dataObj.token;
                                     payload.onChunk?.(dataObj.token);
+                                } else if (currentEvent === "error" && (dataObj.msg || dataObj.message)) {
+                                    throw new Error(String(dataObj.msg || dataObj.message));
                                 }
-                            } catch { /* ignore parse error */ }
+                            } catch (sseErr: any) {
+                                if (currentEvent === "error" && sseErr?.message) throw sseErr;
+                            }
                         }
                     }
                 }
@@ -1439,6 +1453,8 @@ export class LvAiRouter {
     private ruleFallbackProvider: RuleFallbackProvider;
     private cache: AiResponseCache;
 
+    private customFetchRef?: typeof fetch;
+
     constructor(config: AiRouterConfig = {}, fetchFunc?: typeof fetch) {
         this.config = {
             enableSiyuan: true,
@@ -1446,14 +1462,71 @@ export class LvAiRouter {
             defaultTimeoutMs: 12000,
             maxTotalTimeoutMs: 25000,
             ...config,
+            publicFree: { enabled: false, ...config.publicFree },
         };
-
+        this.customFetchRef = fetchFunc;
         this.siyuanProvider = new SiyuanAiProvider(fetchFunc as any);
         this.userCustomProvider = new UserCustomAiProvider(config.userCustom, fetchFunc);
         this.ollamaProvider = new OllamaAiProvider(config.ollama, fetchFunc);
         this.publicFreeProvider = new PublicFreeAiProvider(config.publicFree, fetchFunc);
         this.ruleFallbackProvider = new RuleFallbackProvider();
         this.cache = new AiResponseCache();
+    }
+
+    /** 委托复用 Wave 1B lv-ai-hub.ts 统一中枢实例（向后兼容降级本地通道） */
+    getHubDelegate(): any {
+        const g = typeof globalThis !== "undefined" ? (globalThis as any) : null;
+        if (g?.__LV_AI_HUB__) return g.__LV_AI_HUB__;
+        if (typeof window !== "undefined" && (window as any).__LV_AI_HUB__) return (window as any).__LV_AI_HUB__;
+        try {
+            const dynRequire = g && typeof g.require === "function" ? g.require : null;
+            if (dynRequire) {
+                const hubSpec = "./core/" + "lv-ai-hub.ts";
+                const mod = dynRequire(hubSpec);
+                if (mod && typeof mod.createLvAiHub === "function") {
+                    return mod.createLvAiHub({
+                        fetchFn: this.customFetchRef,
+                        enableSiyuan: this.config.enableSiyuan,
+                        enableRuleFallback: this.config.enableRuleFallback,
+                        userCustom: this.config.userCustom,
+                        ollama: this.config.ollama,
+                        publicFree: this.config.publicFree,
+                    });
+                }
+            }
+        } catch { /* standalone single-file fallback */ }
+        return null;
+    }
+
+    async runTask(hubPayload: any, validator?: (raw: string) => any): Promise<any> {
+        const hub = this.getHubDelegate();
+        if (hub && typeof hub.runTask === "function") {
+            return hub.runTask(hubPayload, validator);
+        }
+        const chatRes = await this.chat({
+            messages: [{ role: "user", content: String(hubPayload?.context?.focusBlockContent || "") }],
+            taskType: hubPayload?.taskType === "block_skill" ? "chat" : hubPayload?.taskType,
+            onChunk: hubPayload?.onChunk,
+        });
+        return {
+            templateId: "T6",
+            headline: (chatRes.content || "").slice(0, 40),
+            state: chatRes.ok ? "done" : "failedFallback",
+            controls: { canStop: false, canBackground: false, canRetry: true },
+            evidence: [],
+            blocks: chatRes.content ? [{ type: "markdown", text: chatRes.content }] : [],
+            actions: [],
+            meta: {
+                provider: chatRes.provider === "siyuan" ? "siyuan_editor" : chatRes.provider,
+                model: chatRes.model,
+                promptId: hubPayload?.promptId || "legacy",
+                promptVersion: hubPayload?.promptVersion || 1,
+                generatedAt: new Date().toISOString(),
+                sourceHash: "",
+                aiSourceAttr: "editor",
+            },
+            parsed: validator && chatRes.content ? validator(chatRes.content) : undefined,
+        };
     }
 
     static cleanAndParseJson = cleanAndParseJson;
@@ -1607,18 +1680,18 @@ export class LvAiRouter {
         }
     }
 
-    /** 探测 Tier 4: 公开免密免费通道 */
+    /** 探测 Tier 4: 公开免密免费通道（默认关闭，需显式开启） */
     async probeTier4(timeoutMs = 6000): Promise<TierProbeResult> {
         const start = Date.now();
-        if (this.config.publicFree?.enabled === false) {
+        if (this.config.publicFree?.enabled !== true) {
             return {
                 provider: "public_free",
                 tier: 4,
                 tierName: "免费公用池",
                 ok: false,
                 latencyMs: 0,
-                error: "已在设置中停用",
-                statusText: "已停用",
+                error: "默认关闭（Tier 4 Gate A）",
+                statusText: "默认关闭",
             };
         }
         try {
@@ -1718,7 +1791,7 @@ export class LvAiRouter {
             pipeline.push("ollama");
         }
 
-        if (this.config.publicFree?.enabled !== false && payload.preferredProvider !== "public_free") {
+        if (this.config.publicFree?.enabled === true && payload.preferredProvider !== "public_free") {
             pipeline.push("public_free");
         }
 
@@ -1829,7 +1902,7 @@ export function loadAiRouterConfig(): AiRouterConfig {
         enableRuleFallback: true,
         defaultTimeoutMs: 12000,
         maxTotalTimeoutMs: 25000,
-        publicFree: { enabled: true },
+        publicFree: { enabled: false },
         ollama: { enabled: true, baseUrl: "http://127.0.0.1:11434" },
     };
 }

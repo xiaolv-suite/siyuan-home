@@ -226,4 +226,52 @@ describe("migration-v2：8态无损迁移、断点续传、30天回滚与零全�
         const manifest = JSON.parse(files.get("/data/storage/petal/siyuan-home/migration-manifest.json")!);
         expect(manifest.state).toBe("COMMITTED_SCHEMA_V2");
     });
+
+    it("7. 负例（msg#3546-1）：可见文本不变但嵌入 <strong> 格式编辑时必须保护保留，绝不删除", async () => {
+        const { transport, blocks } = makeMigTransport();
+        const rows = extractLegacyMigrationRows({
+            rowlogs: { "av-1|r-1": { fuelings: [{ date: "2026-11-01", totalCost: 100, note: "95#加油" }] } } as any,
+        });
+        await runEightStateMigration(transport, {
+            deviceId: "devA",
+            ensureDiaryDoc: async () => "doc-1",
+            backupFiles: { "rowlogs.json": { ok: true } },
+            rows,
+        });
+        const [blkId, blk] = [...blocks.entries()][0];
+        // 可见文本依然完全是 "2026-11-01 [fuelings] 95#加油 ¥100.00"，仅加粗 "95#加油"
+        blk.dom = `<div data-type="NodeListItem" data-node-id="${blkId}"><div data-type="NodeParagraph"><div contenteditable="true">2026-11-01 [fuelings] <strong>95#加油</strong> ¥100.00</div></div></div>`;
+
+        const rb = await rollbackFromMigration(transport);
+        expect(rb.state).toBe("ROLLBACK_RESTORED");
+        expect(rb.deletedUnmodifiedCount).toBe(0);
+        expect(rb.preservedUserEdited).toHaveLength(1);
+        expect(blocks.has(blkId)).toBe(true);
+        expect(blocks.get(blkId)?.attrs["custom-lv-idempotency"]).toBeUndefined();
+    });
+
+    it("8. 负例（msg#3546-2）：getBlockDOM 返回错误 block id 时必须 Fail-Closed 拒宣 ROLLBACK_RESTORED", async () => {
+        const { transport, blocks, files } = makeMigTransport();
+        const rows = extractLegacyMigrationRows({
+            rowlogs: { "av-1|r-1": { fuelings: [{ date: "2026-11-01", totalCost: 100, note: "错ID测试" }] } } as any,
+        });
+        await runEightStateMigration(transport, {
+            deviceId: "devA",
+            ensureDiaryDoc: async () => "doc-1",
+            backupFiles: { "rowlogs.json": { ok: true } },
+            rows,
+        });
+        expect(blocks.size).toBe(1);
+
+        const origGetDom = transport.getBlockDOM.bind(transport);
+        transport.getBlockDOM = async (id) => {
+            const real = await origGetDom(id);
+            return real ? { id: "wrong-other-block-id", dom: real.dom } : null;
+        };
+
+        await expect(rollbackFromMigration(transport)).rejects.toThrow(RollbackFailClosedError);
+        expect(blocks.size).toBe(1);
+        const manifest = JSON.parse(files.get("/data/storage/petal/siyuan-home/migration-manifest.json")!);
+        expect(manifest.state).toBe("COMMITTED_SCHEMA_V2");
+    });
 });

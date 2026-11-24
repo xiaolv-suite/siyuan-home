@@ -196,6 +196,69 @@ export function deterministicMigrationBlockId(row: MigrationRowInput, tsPrefix =
     return `${tsPrefix}-${suffix}`;
 }
 
+function escapeHtmlTextNode(value: string): string {
+    return String(value)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+}
+
+/**
+ * 保守计算块内容规范化结构指纹：
+ * - 仅剥离 SiYuan 自动附加的节点级元数据包装（NodeList / NodeListItem / 单层 NodeParagraph + contenteditable / .protyle-attr / \u200b）；
+ * - 完整保留所有行内格式标签（<strong>、<em>、<span>、<code>、<mark> 等）及多段/子块结构；
+ * - 任何可见文本不变但格式/结构被用户修改的块，指纹必然不一致并受保护不被删除！
+ */
+export function computeCanonicalDomFingerprint(domHtml: string): {
+    canonicalBody: string;
+    hash: string;
+    displayText: string;
+} {
+    const raw = String(domHtml || "").replace(/\u200b/g, "");
+    const displayText = extractLiveTextFromDom(raw);
+
+    // 剥离 protyle-attr 元数据徽章
+    let inner = raw.replace(/<div\b[^>]*class="[^"]*protyle-attr[^"]*"[^>]*>[\s\S]*?<\/div>/gi, "").trim();
+
+    // 剥离可选的外层 NodeList 包装
+    const listMatch = inner.match(/^<div\b[^>]*data-type="NodeList"[^>]*>([\s\S]*)<\/div>$/i);
+    if (listMatch) inner = listMatch[1].trim();
+
+    // 剥离 NodeListItem 包装
+    const itemMatch = inner.match(/^<div\b[^>]*data-type="NodeListItem"[^>]*>([\s\S]*)<\/div>$/i);
+    if (itemMatch) inner = itemMatch[1].trim();
+
+    // 剥离单层 NodeParagraph 包装
+    const paraMatch = inner.match(/^<div\b[^>]*data-type="NodeParagraph"[^>]*>([\s\S]*)<\/div>$/i);
+    if (paraMatch && !/<div\b[^>]*data-type="Node/i.test(paraMatch[1])) {
+        inner = paraMatch[1].trim();
+    }
+
+    // 剥离单个 contenteditable="true" 容器（仅当内部没有任何子标签且只有 1 个 contenteditable 块时视为纯文本）
+    const ceMatches = [...inner.matchAll(/<div\b[^>]*contenteditable="true"[^>]*>([\s\S]*?)<\/div>/gi)];
+    let canonicalBody = inner;
+    if (ceMatches.length === 1 && ceMatches[0][0].trim() === inner.trim()) {
+        const ceInner = ceMatches[0][1].trim();
+        if (!/<[a-z!/]/i.test(ceInner)) {
+            canonicalBody = ceInner
+                .replace(/&quot;/g, '"')
+                .replace(/&#39;/g, "'")
+                .trim();
+        } else {
+            // 包含 <strong> / <em> / <span> 等格式标签：绝不剥标签，保留完整内层 HTML 结构！
+            canonicalBody = `__RICH__:${ceInner}`;
+        }
+    } else if (ceMatches.length > 0) {
+        canonicalBody = `__STRUCT__:${inner}`;
+    }
+
+    return {
+        canonicalBody,
+        hash: sha256Hex(canonicalBody),
+        displayText,
+    };
+}
+
 export function buildMigratedDiaryItemDom(params: {
     blockId: string;
     eventId: string;
@@ -221,10 +284,11 @@ export function buildMigratedDiaryItemDom(params: {
     const attrStr = Object.entries(attrs)
         .map(([k, v]) => `${k}="${escapeXmlAttr(v)}"`)
         .join(" ");
+    const dom = `<div data-type="NodeList" data-subtype="u"><div data-type="NodeListItem" data-subtype="u" data-node-id="${escapeXmlAttr(blockId)}" ${attrStr}><div data-type="NodeParagraph"><div contenteditable="true">${escapeHtmlTextNode(text)}</div></div></div></div>`;
     return {
         text,
-        textHash: sha256Hex(text),
-        dom: `<div data-type="NodeList" data-subtype="u"><div data-type="NodeListItem" data-subtype="u" data-node-id="${escapeXmlAttr(blockId)}" ${attrStr}><div data-type="NodeParagraph"><div contenteditable="true">${escapeXmlAttr(text)}</div></div></div></div>`,
+        textHash: computeCanonicalDomFingerprint(dom).hash,
+        dom,
     };
 }
 
@@ -686,10 +750,21 @@ export async function rollbackFromMigration(
             }
             domRes = null;
         }
-        if (!domRes || !domRes.id || domRes.id !== blockId) continue;
+        if (domRes === null || domRes === undefined) continue;
+        if (
+            typeof domRes !== "object" ||
+            typeof domRes.id !== "string" ||
+            !domRes.id ||
+            domRes.id !== blockId ||
+            typeof domRes.dom !== "string" ||
+            !domRes.dom.trim()
+        ) {
+            throw new RollbackFailClosedError(
+                `Live block DOM ID/payload mismatch: expected=${blockId}, actual=${String((domRes as any)?.id ?? "")}`,
+            );
+        }
 
-        const liveText = extractLiveTextFromDom(domRes.dom);
-        const currentHash = sha256Hex(liveText);
+        const { hash: currentHash, displayText: liveText } = computeCanonicalDomFingerprint(domRes.dom);
 
         if (expectedHash && currentHash === expectedHash) {
             await transport.deleteBlock(blockId);

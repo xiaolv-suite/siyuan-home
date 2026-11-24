@@ -16,6 +16,7 @@ import {
     deleteBlock,
     getBlockDOM,
     getFileText,
+    KernelError,
     putFileText,
     sql,
 } from "./siyuan";
@@ -71,6 +72,7 @@ export interface MigrationManifest {
         start: number;
         end: number;
         deterministicIds: string[];
+        candidates?: Array<{ eventId: string; blockId: string; textHash: string }>;
     } | null;
     migratedBlockIds: Record<string, string>;
     migratedBlockHashes: Record<string, string>;
@@ -445,7 +447,13 @@ export async function runEightStateMigration(
         const end = Math.min(options.rows.length, start + MIGRATION_BATCH_SIZE);
         const batchRows = options.rows.slice(start, end);
         const deterministicIds = batchRows.map((r) => deterministicLegacyEventId(r));
-        manifest.pendingCursor = { start, end, deterministicIds };
+        const candidates = batchRows.map((row, idx) => {
+            const eventId = deterministicIds[idx];
+            const blockId = deterministicMigrationBlockId(row);
+            const built = buildMigratedDiaryItemDom({ blockId, eventId, row });
+            return { eventId, blockId, textHash: built.textHash };
+        });
+        manifest.pendingCursor = { start, end, deterministicIds, candidates };
         await store.putJson("migration-manifest.json", manifest);
 
         const legacyShard: Array<{ eventId: string; blockId: string; amount: number; bizDate: string }> = [];
@@ -597,18 +605,91 @@ export async function rollbackFromMigration(
     const preservedUserEdited: Array<{ eventId: string; blockId: string; content: string }> = [];
     const attrsToStrip: Array<{ id: string; attrs: Record<string, string | null> }> = [];
 
+    const isConfirmedAbsentError = (err: unknown): boolean => {
+        if (err instanceof KernelError) {
+            return err.code === 404 || /not found|不存在/i.test(err.kernelMsg);
+        }
+        return false;
+    };
+
+    // 汇集所有待回滚候选块：1) manifest.migratedBlockIds；2) 未完成批次 pendingCursor.candidates/deterministicIds；3) SQL 中残留的 custom-lv-idempotency 块
+    const candidateMap = new Map<string, { eventId: string; blockId: string; expectedHash?: string }>();
     for (const [eventId, blockId] of Object.entries(manifest.migratedBlockIds || {})) {
+        if (!blockId) continue;
+        candidateMap.set(blockId, {
+            eventId,
+            blockId,
+            expectedHash: manifest.migratedBlockHashes?.[eventId],
+        });
+    }
+    if (manifest.pendingCursor) {
+        for (const cand of manifest.pendingCursor.candidates ?? []) {
+            if (!cand.blockId || candidateMap.has(cand.blockId)) continue;
+            candidateMap.set(cand.blockId, {
+                eventId: cand.eventId,
+                blockId: cand.blockId,
+                expectedHash: cand.textHash,
+            });
+        }
+        for (const eventId of manifest.pendingCursor.deterministicIds ?? []) {
+            const alreadyMapped = [...candidateMap.values()].some((c) => c.eventId === eventId);
+            if (alreadyMapped) continue;
+            let sqlRows: Array<Record<string, unknown>>;
+            try {
+                sqlRows = await transport.sql(
+                    `SELECT b.id FROM attributes a JOIN blocks b ON b.id=a.block_id WHERE a.name='custom-lv-idempotency' AND a.value='${escapeSqlLiteral(eventId)}' LIMIT 10`,
+                );
+            } catch (err) {
+                throw new RollbackFailClosedError(
+                    `SQL lookup failed for pending migration event ${eventId}: ${err instanceof Error ? err.message : String(err)}`,
+                );
+            }
+            for (const row of sqlRows ?? []) {
+                const bid = String(row.id || "");
+                if (bid && !candidateMap.has(bid)) {
+                    candidateMap.set(bid, {
+                        eventId,
+                        blockId: bid,
+                        expectedHash: manifest.migratedBlockHashes?.[eventId],
+                    });
+                }
+            }
+        }
+    }
+    let allIdempotencyRows: { rows: Array<{ id: string; eventId: string; amount: string }> };
+    try {
+        allIdempotencyRows = await reconcileMigratedBlocksPaginated(transport, 100);
+    } catch (err) {
+        throw new RollbackFailClosedError(
+            `Failed to audit migrated blocks via SQL during rollback: ${err instanceof Error ? err.message : String(err)}`,
+        );
+    }
+    for (const row of allIdempotencyRows.rows) {
+        if (row.id && !candidateMap.has(row.id)) {
+            candidateMap.set(row.id, {
+                eventId: row.eventId,
+                blockId: row.id,
+                expectedHash: manifest.migratedBlockHashes?.[row.eventId],
+            });
+        }
+    }
+
+    for (const { eventId, blockId, expectedHash } of candidateMap.values()) {
         let domRes: { id: string; dom: string } | null = null;
         try {
             domRes = await transport.getBlockDOM(blockId);
-        } catch {
+        } catch (err) {
+            if (!isConfirmedAbsentError(err)) {
+                throw new RollbackFailClosedError(
+                    `Live block DOM check failed for ${blockId}: ${err instanceof Error ? err.message : String(err)}`,
+                );
+            }
             domRes = null;
         }
-        if (!domRes || domRes.id !== blockId) continue;
+        if (!domRes || !domRes.id || domRes.id !== blockId) continue;
 
         const liveText = extractLiveTextFromDom(domRes.dom);
         const currentHash = sha256Hex(liveText);
-        const expectedHash = manifest.migratedBlockHashes[eventId];
 
         if (expectedHash && currentHash === expectedHash) {
             await transport.deleteBlock(blockId);
@@ -638,6 +719,9 @@ export async function rollbackFromMigration(
 
     manifest.schemaVersion = 1;
     manifest.state = "ROLLBACK_RESTORED";
+    manifest.pendingCursor = null;
+    manifest.migratedBlockIds = {};
+    manifest.migratedBlockHashes = {};
     manifest.rolledBackAt = new Date(now).toISOString();
     await store.putJson("migration-manifest.json", manifest);
 

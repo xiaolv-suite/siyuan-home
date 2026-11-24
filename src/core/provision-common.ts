@@ -16,7 +16,7 @@ import {
     parseDataAvIdFromDom,
     AvBindingMismatchError,
     addAttributeViewColumn,
-    appendAttributeViewDetachedBlocksWithValues,
+    idempotentAppendDetachedRows,
     buildPrimaryBlockCell,
     isWriteResultUnknown,
 } from "./siyuan";
@@ -426,30 +426,40 @@ export async function reconcileTornAvRef(ref: DbRef): Promise<{ migratedRows: nu
             if (match?.id) colIdMap.set(oCol.id, match.id);
         }
 
-        const pendingBatches: Array<Array<Record<string, unknown>>> = [];
+        const orphanItems: Array<{ extKey: string; cells: Array<Record<string, unknown>> }> = [];
         for (const oRow of orphan.rows) {
             if (visibleIds.has(oRow.itemID)) continue;
             const rowCells: Array<Record<string, unknown>> = [];
+            let rowName = "";
             for (const [oldColId, cell] of Object.entries(oRow.cells)) {
                 const targetKeyId = colIdMap.get(oldColId) ?? (pkCol?.id && cell?.type === "block" ? pkCol.id : undefined);
                 if (!targetKeyId || !cell) continue;
                 if (pkCol && targetKeyId === pkCol.id) {
-                    const text = String(cell?.block?.content ?? cell?.text?.content ?? "").trim() || "未命名";
-                    rowCells.push(buildPrimaryBlockCell({ keyID: pkCol.id, itemID: oRow.itemID, content: text, includeRichNull: true }));
+                    rowName = String(cell?.block?.content ?? cell?.text?.content ?? "").trim() || "未命名";
+                    rowCells.push(buildPrimaryBlockCell({ keyID: pkCol.id, itemID: oRow.itemID, content: rowName, includeRichNull: true }));
                 } else {
                     rowCells.push({ ...cell, keyID: targetKeyId, itemID: oRow.itemID });
                 }
             }
-            if (rowCells.length === 0 && pkCol?.id) {
-                rowCells.push(buildPrimaryBlockCell({ keyID: pkCol.id, itemID: oRow.itemID, content: "未命名", includeRichNull: true }));
+            if (pkCol?.id && !rowCells.some((c) => c.keyID === pkCol.id)) {
+                rowName = rowName || "未命名";
+                rowCells.unshift(buildPrimaryBlockCell({ keyID: pkCol.id, itemID: oRow.itemID, content: rowName, includeRichNull: true }));
             }
-            if (rowCells.length > 0) pendingBatches.push(rowCells);
+            if (rowCells.length > 0 && pkCol?.id) {
+                orphanItems.push({ extKey: rowName || oRow.itemID, cells: rowCells });
+            }
         }
 
-        for (let i = 0; i < pendingBatches.length; i += 20) {
-            const chunk = pendingBatches.slice(i, i + 20);
-            await appendAttributeViewDetachedBlocksWithValues(live.avId, chunk);
-            migratedRows += chunk.length;
+        if (orphanItems.length > 0 && pkCol?.id) {
+            const batchRes = await idempotentAppendDetachedRows({
+                dbRef: { avId: live.avId, avBlockId: live.avBlockId, docId: ref.docId },
+                extKeyID: pkCol.id,
+                primaryKeyID: pkCol.id,
+                rows: orphanItems,
+                getExternalKey: (item) => item.extKey,
+                toCells: (item) => item.cells,
+            });
+            migratedRows = batchRes.inserted;
         }
     } catch { /* 如果孤立表已不可读，仍重绑到文档可见 AV */ }
 

@@ -178,4 +178,52 @@ describe("migration-v2：8态无损迁移、断点续传、30天回滚与零全�
         const compiled = sass.compile(path.resolve(__dirname, "../../src/index.scss")).css;
         expect(compiled).not.toMatch(/(?:^|\}|\s):root(?:\[[^\]]*\])?\s*\{[^}]*--lv-/);
     });
+
+    it("5. 负例（msg#3534-1）：appendBlock 已写入但返回错误（仅存 pendingCursor）时回滚必须清掉未完成批次残留块，remaining === 0", async () => {
+        const { transport, blocks } = makeMigTransport();
+        const origAppend = transport.appendBlock.bind(transport);
+        transport.appendBlock = async (parentID, data, dataType) => {
+            await origAppend(parentID, data, dataType);
+            throw new Error("response lost after append committed");
+        };
+        const rows = extractLegacyMigrationRows({
+            rowlogs: { "av-1|r-1": { fuelings: [{ date: "2026-11-01", totalCost: 100, note: "残留块" }] } } as any,
+        });
+        await expect(
+            runEightStateMigration(transport, {
+                deviceId: "devA",
+                ensureDiaryDoc: async () => "doc-1",
+                backupFiles: { "rowlogs.json": { ok: true } },
+                rows,
+            }),
+        ).rejects.toThrow("response lost");
+        expect(blocks.size).toBe(1);
+
+        const rb = await rollbackFromMigration(transport);
+        expect(rb.state).toBe("ROLLBACK_RESTORED");
+        expect(rb.deletedUnmodifiedCount).toBe(1);
+        expect(blocks.size).toBe(0);
+    });
+
+    it("6. 负例（msg#3534-2）：已完成迁移的块遇暂时 getBlockDOM 抛错必须 Fail-Closed 拒绝回滚完成且保留原块", async () => {
+        const { transport, blocks, files } = makeMigTransport();
+        const rows = extractLegacyMigrationRows({
+            rowlogs: { "av-1|r-1": { fuelings: [{ date: "2026-11-01", totalCost: 100, note: "正常块" }] } } as any,
+        });
+        await runEightStateMigration(transport, {
+            deviceId: "devA",
+            ensureDiaryDoc: async () => "doc-1",
+            backupFiles: { "rowlogs.json": { ok: true } },
+            rows,
+        });
+        expect(blocks.size).toBe(1);
+
+        transport.getBlockDOM = async () => {
+            throw new Error("transient DOM read error");
+        };
+        await expect(rollbackFromMigration(transport)).rejects.toThrow(RollbackFailClosedError);
+        expect(blocks.size).toBe(1);
+        const manifest = JSON.parse(files.get("/data/storage/petal/siyuan-home/migration-manifest.json")!);
+        expect(manifest.state).toBe("COMMITTED_SCHEMA_V2");
+    });
 });

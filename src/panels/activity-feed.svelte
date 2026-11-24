@@ -85,7 +85,7 @@
         activeController?.abort();
         activeController = undefined;
     });
-    const pageSize = $derived(compact ? 3 : 8);
+    const pageSize = $derived(compact ? 3 : 20);
 
     const records = $derived.by(() => {
         void version;
@@ -215,6 +215,10 @@
     });
 
     function open(record: ActivityRecord) {
+        if (record.source === "diary" && record.diaryDocId && plugin.showTabDocs) {
+            plugin.showTabDocs(record.diaryDocId, record.diaryBlockId);
+            return;
+        }
         if (!plugin.openActivityTarget) {
             showMessage(t("activity.navigationUnavailable"), 4000, "error");
             return;
@@ -222,7 +226,7 @@
         plugin.openActivityTarget({
             moduleId: record.moduleId,
             rowId: record.rowId,
-            source: record.source,
+            source: record.source === "diary" ? "rowlog" : record.source,
             logKind: record.logKind,
             entryAt: record.recordedAt,
             eventDate: record.eventDate,
@@ -295,7 +299,9 @@
     }
 </script>
 
-    <section class="lv-activity" aria-labelledby={memberId ? `lv-activity-${memberId}` : "lv-activity-title"}>
+    <section class="lv-activity" aria-labelledby={memberId ? `lv-activity-${memberId}` : "lv-activity-title"}
+        data-covered={snapshot ? JSON.stringify(snapshot.coveredModules) : ""}
+        data-errors={snapshot?.errors?.length ? JSON.stringify(snapshot.errors) : ""}>
     <div class="lv-activity-head">
         <div class="lv-activity-heading">
             <h2 id={memberId ? `lv-activity-${memberId}` : "lv-activity-title"} class="lv-title-sec">{memberId ? t("activity.memberTimeline") : t("activity.title")}</h2>
@@ -401,6 +407,17 @@
                                         <b>{record.title || t("ledger.unnamed")}</b>
                                         <span class="lv-activity-module">{t(`module.${record.moduleId}`)}{record.memberId ? ` · ${memberName(record.memberId)}` : ` · ${t("members.unassigned")}`}</span>
                                     </button>
+                                    {#if record.sourceInvalidated}
+                                        <span class="lv-badge amber lv-badge--xs">{t("activity.sourceInvalidated")}</span>
+                                    {/if}
+                                    {#if record.diaryDocId && record.diaryBlockId && plugin.showTabDocs}
+                                        <button type="button" class="b3-button b3-button--text lv-activity-doc-btn"
+                                            title={t("activity.jumpDiary")}
+                                            aria-label={t("activity.jumpDiary")}
+                                            onclick={() => plugin.showTabDocs?.(record.diaryDocId, record.diaryBlockId)}>
+                                            <UiIcon name="note" size={13} />
+                                        </button>
+                                    {/if}
                                     {#if plugin.settings?.dbRefs?.[record.moduleId]?.docId}
                                         <button type="button" class="b3-button b3-button--text lv-activity-doc-btn"
                                             title={`${t("ledger.openDoc")}（右键打开原生文档树菜单）`}

@@ -234,6 +234,23 @@ export async function renew(
         await setCell(dbRef.avId, targetKey, r.rowId, nextCell, {
             idempotencyKey: `renew:${r.rowId}:${targetKey}:${newDueISO}`,
         });
+        // v4：同步写入当日日记证件换证/续期事件（保留 AV renewed_to 链，不再依赖私有 runtime.renewHistory）
+        try {
+            const { recordHighFrequencyDiaryEvent } = await import("../diary-envelope");
+            await recordHighFrequencyDiaryEvent(plugin, {
+                module: r.moduleId,
+                action: "renew",
+                target: r.rowId,
+                avId: dbRef.avId,
+                bizDate: localDateKey(),
+                recordedAt: new Date().toISOString(),
+                text: `🪪 证件续期：${r.title} (${r.dueDate} → ${newDueISO}) #证件 #续期`,
+                extraAttrs: {
+                    "custom-lv-from-date": r.dueDate,
+                    "custom-lv-to-date": newDueISO,
+                },
+            });
+        } catch { /* soft: diary failure does not roll back AV renew */ }
         return await withRuntime(plugin, (rt) => {
             delete rt.snoozed[r.id];
             delete rt.muted[r.id];

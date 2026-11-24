@@ -19,14 +19,16 @@ import type { ModuleSchema } from "./schema";
 import { errText } from "./settings";
 import {
     listNotebooks, openNotebook, createDocWithMd, getHPathByID, sql,
-    createAttributeView, KernelError,
+    createAndBindAttributeView, AvBindingMismatchError, KernelError,
 } from "./siyuan";
 import {
     ensureNotebook,
     ledgerHPath,
     stableAvSeed,
     findLedgerDoc,
-    findAvBlockInDoc,
+    findAvBlockRefInDoc,
+    verifyAvRefBound,
+    reconcileTornAvRef,
     type FoundLedgerDoc,
     type ProvisionResult,
     type ProvisionOptions,
@@ -101,10 +103,36 @@ export async function provisionModule(
                 }
             } catch { /* soft heal */ }
 
+            // 强校验 dbRefs[mod].avId === 文档内真实 data-av-id；若发现撕裂则走恢复/合并路径，绝不盲写
+            try {
+                await verifyAvRefBound(existing);
+            } catch (bindErr) {
+                if (bindErr instanceof AvBindingMismatchError) {
+                    if (opts.reconcileGhostColumns) {
+                        await reconcileTornAvRef(existing).catch(() => null);
+                    } else {
+                        const dbRef: DbRef = {
+                            ...existing,
+                            notebook: actualNotebook,
+                            provisionError: errText(bindErr),
+                        };
+                        settings.dbRefs[moduleId] = dbRef;
+                        return { dbRef, created: false };
+                    }
+                }
+            }
+
             // D08：复用原库 + 补列续跑（成功后清除旧 provisionError）
             const memberAvId = moduleId === "members" ? undefined : settings.dbRefs.members?.avId;
             const { columns, error } = await ensureColumns(existing.avId, schema, existing.columns, moduleId, opts, memberAvId);
-            const dbRef: DbRef = { ...existing, notebook: actualNotebook, columns, provisionError: error };
+            const dbRef: DbRef = {
+                ...existing,
+                notebook: actualNotebook,
+                schema: existing.schema ?? "home-ledger-v2",
+                schemaVersion: existing.schemaVersion ?? 2,
+                columns,
+                provisionError: error,
+            };
             settings.dbRefs[moduleId] = dbRef;
             return { dbRef, created: false };
         }
@@ -128,20 +156,37 @@ export async function provisionModule(
             try {
                 await openNotebook(actualNotebookId, { retries: 1 });
             } catch { /* ignore */ }
-            // 补登记：优先找回文档内既有 av 块（D08），找不回才建新库
-            let avId = await findAvBlockInDoc(found.id);
-            if (!avId) {
+            // 补登记：优先找回文档内既有 av 块真实 data-av-id（D08），找不回才走 dom 建新库
+            let avRef = await findAvBlockRefInDoc(found.id);
+            if (!avRef) {
                 try {
-                    avId = await createAttributeView(found.id, stableAvSeed(moduleId, found.id), { idempotencyKey: `provision:av:${moduleId}:${found.id}` });
+                    const bound = await createAndBindAttributeView(found.id, stableAvSeed(moduleId, found.id), {
+                        idempotencyKey: `provision:av:${moduleId}:${found.id}`,
+                        schema: "home-ledger-v2",
+                    });
+                    avRef = { avId: bound.avId, avBlockId: bound.avBlockId, fromLiveDom: true };
                 } catch {
-                    avId = null; // av 创建失败 → provisional 落库，诊断可见
+                    avRef = null; // av 创建失败 → provisional 落库，诊断可见
                 }
             }
+            const avId = avRef?.avId;
+            const avBlockId = avRef?.avBlockId;
             if (found.id) invalidateSQLCache(found.id);
             if (avId) invalidateSQLCache(avId);
             const memberAvId = moduleId === "members" ? undefined : settings.dbRefs.members?.avId;
             const { columns, error } = await ensureColumns(avId, schema, existing?.columns, moduleId, opts, memberAvId);
-            const dbRef: DbRef = { ...existing, docId: found.id, avId: avId ?? undefined, notebook: actualNotebookId, provisional: !avId, columns, provisionError: error };
+            const dbRef: DbRef = {
+                ...existing,
+                docId: found.id,
+                avId: avId ?? undefined,
+                avBlockId: avBlockId ?? existing?.avBlockId,
+                schema: "home-ledger-v2",
+                schemaVersion: 2,
+                notebook: actualNotebookId,
+                provisional: !avId,
+                columns,
+                provisionError: error,
+            };
             settings.dbRefs[moduleId] = dbRef;
             return { dbRef, created: false };
         }
@@ -174,10 +219,16 @@ export async function provisionModule(
         if (docId) invalidateSQLCache(docId);
         const avIdSeed = stableAvSeed(moduleId, docId);
         let avId: string | undefined;
+        let avBlockId: string | undefined;
         let provisional = false;
         let provisionError: string | undefined;
         try {
-            avId = await createAttributeView(docId, avIdSeed, { idempotencyKey: `provision:av:${moduleId}:${docId}` });
+            const bound = await createAndBindAttributeView(docId, avIdSeed, {
+                idempotencyKey: `provision:av:${moduleId}:${docId}`,
+                schema: "home-ledger-v2",
+            });
+            avId = bound.avId;
+            avBlockId = bound.avBlockId;
             if (avId) invalidateSQLCache(avId);
         } catch (e) {
             provisional = true;
@@ -186,7 +237,17 @@ export async function provisionModule(
         }
         const memberAvId = moduleId === "members" ? undefined : settings.dbRefs.members?.avId;
         const { columns, error } = await ensureColumns(avId, schema, undefined, moduleId, opts, memberAvId);
-        const dbRef: DbRef = { docId, avId, notebook: notebookId, provisional, columns, provisionError: provisionError ?? error };
+        const dbRef: DbRef = {
+            docId,
+            avId,
+            avBlockId,
+            schema: "home-ledger-v2",
+            schemaVersion: 2,
+            notebook: notebookId,
+            provisional,
+            columns,
+            provisionError: provisionError ?? error,
+        };
         settings.dbRefs[moduleId] = dbRef;
         return { dbRef, created: true };
     } catch (e) {

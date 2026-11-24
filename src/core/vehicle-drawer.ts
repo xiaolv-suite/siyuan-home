@@ -7,6 +7,7 @@
  */
 
 import { loadRowLogs, updateRowLogs, getEntries, appendEntry, removeEntry } from "./rowlog";
+import { recordHighFrequencyDiaryEvent, deleteDiaryEventWithTombstone } from "./diary-envelope";
 import { bindDialogA11y } from "./dialog-a11y";
 import type { EnergyRecord } from "./fuel";
 import { renderVehicleEnergySection } from "./vehicle-energy-section";
@@ -276,9 +277,24 @@ export async function renderVehicleDetailSections(options: VehicleDetailDrawerOp
                     ...(value("note") ? { note: value("note") } : {}),
                 };
                 try {
+                    let diaryMeta: Record<string, string> = {};
+                    try {
+                        const res = await recordHighFrequencyDiaryEvent(plugin, {
+                            module: "vehicles",
+                            action: "maintenance",
+                            target: row.itemID,
+                            avId: ref.avId,
+                            bizDate: date,
+                            recordedAt: new Date().toISOString(),
+                            text: `🔧 车辆维保：${categoryLabel(category)} · ${odometer}km${costText ? ` · ¥${costText}` : ""}${value("shop") ? ` · ${value("shop")}` : ""} #车辆 #维保`,
+                            amount: costText || undefined,
+                            odometer,
+                        });
+                        diaryMeta = { diaryEventId: res.eventId, diaryBlockId: res.blockId, diaryDocId: res.docId };
+                    } catch { /* soft */ }
                     const next = await updateRowLogs(plugin, (latest) => {
                         const base = existing ? removeEntry(latest, ref.avId!, row.itemID, "maintenance", existing as unknown as Record<string, unknown>) : latest;
-                        return appendEntry(base, ref.avId!, row.itemID, "maintenance", { ...entry, at: new Date().toISOString() });
+                        return appendEntry(base, ref.avId!, row.itemID, "maintenance", { ...entry, ...diaryMeta, at: new Date().toISOString() });
                     });
                     records = getEntries<MaintenanceRecord>(next, ref.avId!, row.itemID, "maintenance");
                     dialog.destroy(); render();
@@ -340,6 +356,17 @@ export async function renderVehicleDetailSections(options: VehicleDetailDrawerOp
                 del.onclick = () => confirm(t("vehicle.maintenance.delete"), t("vehicle.maintenance.deleteConfirm"), async () => {
                     del.disabled = true;
                     try {
+                        const rawRec = entry as unknown as Record<string, any>;
+                        if (rawRec.diaryEventId && rawRec.diaryBlockId) {
+                            await deleteDiaryEventWithTombstone(plugin, {
+                                eventId: String(rawRec.diaryEventId),
+                                blockId: String(rawRec.diaryBlockId),
+                                module: "vehicles",
+                                action: "maintenance",
+                                target: row.itemID,
+                                bizDate: entry.date,
+                            }).catch(() => undefined);
+                        }
                         const next = await updateRowLogs(plugin, (latest) => removeEntry(latest, ref.avId!, row.itemID, "maintenance", entry as unknown as Record<string, unknown>));
                         records = getEntries<MaintenanceRecord>(next, ref.avId!, row.itemID, "maintenance");
                         render();

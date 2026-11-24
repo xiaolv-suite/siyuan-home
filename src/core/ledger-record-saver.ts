@@ -4,7 +4,8 @@
  * 解耦自 ledger-record-modal.svelte，实现表现层与事务持久化彻底分离
  */
 
-import { addDetachedRow, setCell, RowIdentityPendingError, type DetachedRowIdentity } from "./siyuan";
+import { addDetachedRow, setCell, buildPrimaryBlockCell, RowIdentityPendingError, type DetachedRowIdentity } from "./siyuan";
+import { verifyAvRefBound } from "./provision-common";
 import { selectCellValue } from "./avcell";
 import { smartExtractFieldsFromTitle } from "./block-capture";
 
@@ -12,8 +13,17 @@ export function fileFingerprint(file: { name: string; size: number; lastModified
     return `${file.name}:${file.size}:${file.lastModified ?? 0}`;
 }
 
-export function convertFormCellValue(type: string, v: any, members?: any[]): unknown | null {
+export function convertFormCellValue(type: string, v: any, members?: any[], ctx?: { itemID?: string; keyID?: string }): unknown | null {
     switch (type) {
+        case "block": {
+            if (!ctx?.itemID) return { type: "text", text: { content: String(v ?? "") } };
+            return buildPrimaryBlockCell({
+                keyID: ctx.keyID,
+                itemID: ctx.itemID,
+                content: String(v ?? ""),
+                includeRichNull: true,
+            });
+        }
         case "select": return selectCellValue(v);
         case "mSelect": {
             const list = (Array.isArray(v) ? v : [v]).map((item) => String(item ?? "").trim()).filter(Boolean);
@@ -120,6 +130,7 @@ export async function executeLedgerRecordSave(options: SaveLedgerRecordOptions):
     if (missingSchemaCols.length > 0 && ref.avId) {
         try { await plugin.repairModule?.(active); } catch { /* soft heal */ }
     }
+    await verifyAvRefBound(ref as any);
 
     let recordOperationKey = initialOpKey;
     if (!recordOperationKey) {
@@ -186,7 +197,16 @@ export async function executeLedgerRecordSave(options: SaveLedgerRecordOptions):
         if (e.key !== "name" && (v === undefined || v === "" || v === false || (Array.isArray(v) && v.length === 0))) continue;
         if (e.key === "name" && !(v && String(v).trim()) && initialPendingID) continue;
         if (e.type === "number" && (v === undefined || isNaN(Number(v)))) continue;
-        await tryCell(t(`field.${e.key}`), e.key, cols[e.key], convertFormCellValue(e.type, e.key === "name" ? String(v ?? "").trim() : v, members));
+        const effectiveType = e.key === "name" ? "block" : e.type;
+        await tryCell(
+            t(`field.${e.key}`),
+            e.key,
+            cols[e.key],
+            convertFormCellValue(effectiveType, e.key === "name" ? String(v ?? "").trim() : v, members, {
+                itemID: itemID!,
+                keyID: cols[e.key],
+            }),
+        );
     }
 
     for (const e of certificateScalarCols) {

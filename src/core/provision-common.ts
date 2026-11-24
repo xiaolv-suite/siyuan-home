@@ -11,7 +11,13 @@ import {
     createNotebook,
     openNotebook,
     renderLedger,
+    renderLedgerAll,
+    getBlockDOM,
+    parseDataAvIdFromDom,
+    AvBindingMismatchError,
     addAttributeViewColumn,
+    appendAttributeViewDetachedBlocksWithValues,
+    buildPrimaryBlockCell,
     isWriteResultUnknown,
 } from "./siyuan";
 import { errText } from "./settings";
@@ -219,8 +225,20 @@ export interface FoundLedgerDoc {
     box: string;
 }
 
+export interface FoundAvBlockRef {
+    avId: string;
+    avBlockId: string;
+    fromLiveDom: boolean;
+}
+
+function isConflictDocRow(r: { hpath?: string; content?: string }): boolean {
+    return /[（(]冲突/.test(String(r.hpath ?? "")) || /[（(]冲突/.test(String(r.content ?? ""));
+}
+
+const CONFLICT_SQL_FILTER = "AND hpath NOT LIKE '%(冲突%' AND hpath NOT LIKE '%（冲突%' AND (content IS NULL OR (content NOT LIKE '%(冲突%' AND content NOT LIKE '%（冲突%'))";
+
 /**
- * 健壮找回台账文档：
+ * 健壮找回台账文档（严格排除多端同步冲突副本）：
  * 1. 优先在指定的 notebookId 找精确 hpath；
  * 2. 如果同一笔记本内有多份同名文档，优先选取包含已有 av 块的文档，次选最新修改的文档；
  * 3. 如果指定笔记本没有找到，按模块历史别名扩展查找；
@@ -231,9 +249,10 @@ export async function findLedgerDoc(notebookId: string, hpath: string, moduleId?
         const escapedHpath = hpath.replace(/'/g, "''");
         const leafSegment = `/${hpath.split("/").filter(Boolean).pop() || ""}`.replace(/'/g, "''");
         const escapedBox = notebookId.replace(/'/g, "''");
-        const rows = await sql<{ id: string; box: string; updated: string }>(
-            `SELECT id, box, updated FROM blocks WHERE type='d' AND box='${escapedBox}' AND (hpath='${escapedHpath}' OR hpath LIKE '%${escapedHpath}' OR hpath='${leafSegment}' OR hpath LIKE '%${leafSegment}') ORDER BY updated DESC LIMIT 5`,
+        const rawRows = await sql<{ id: string; box: string; updated: string; hpath?: string; content?: string }>(
+            `SELECT id, box, updated, hpath, content FROM blocks WHERE type='d' AND box='${escapedBox}' ${CONFLICT_SQL_FILTER} AND (hpath='${escapedHpath}' OR hpath LIKE '%${escapedHpath}' OR hpath='${leafSegment}' OR hpath LIKE '%${leafSegment}') ORDER BY updated DESC LIMIT 8`,
         );
+        const rows = rawRows.filter((r) => !isConflictDocRow(r));
         if (rows.length === 1) return { id: rows[0].id, box: rows[0].box || notebookId };
         if (rows.length > 1) {
             for (const r of rows) {
@@ -246,16 +265,18 @@ export async function findLedgerDoc(notebookId: string, hpath: string, moduleId?
         if (moduleId && MODULE_TITLE_ALIASES[moduleId]) {
             for (const alias of MODULE_TITLE_ALIASES[moduleId]) {
                 const aliasHpath = `/${DOC_TITLE_PREFIX}${alias}`.replace(/'/g, "''");
-                const aliasRows = await sql<{ id: string; box: string }>(
-                    `SELECT id, box FROM blocks WHERE type='d' AND box='${escapedBox}' AND (hpath='${aliasHpath}' OR hpath LIKE '%${aliasHpath}') ORDER BY updated DESC LIMIT 2`,
+                const rawAlias = await sql<{ id: string; box: string; hpath?: string; content?: string }>(
+                    `SELECT id, box, hpath, content FROM blocks WHERE type='d' AND box='${escapedBox}' ${CONFLICT_SQL_FILTER} AND (hpath='${aliasHpath}' OR hpath LIKE '%${aliasHpath}') ORDER BY updated DESC LIMIT 4`,
                 );
+                const aliasRows = rawAlias.filter((r) => !isConflictDocRow(r));
                 if (aliasRows.length > 0) return { id: aliasRows[0].id, box: aliasRows[0].box || notebookId };
             }
         }
 
-        const globalRows = await sql<{ id: string; box: string }>(
-            `SELECT id, box FROM blocks WHERE type='d' AND (hpath='${escapedHpath}' OR hpath LIKE '%${escapedHpath}') ORDER BY updated DESC LIMIT 5`,
+        const rawGlobal = await sql<{ id: string; box: string; hpath?: string; content?: string }>(
+            `SELECT id, box, hpath, content FROM blocks WHERE type='d' ${CONFLICT_SQL_FILTER} AND (hpath='${escapedHpath}' OR hpath LIKE '%${escapedHpath}') ORDER BY updated DESC LIMIT 8`,
         );
+        const globalRows = rawGlobal.filter((r) => !isConflictDocRow(r));
         if (globalRows.length > 0) {
             for (const r of globalRows) {
                 const av = await findAvBlockInDoc(r.id);
@@ -266,9 +287,10 @@ export async function findLedgerDoc(notebookId: string, hpath: string, moduleId?
 
         if (moduleId && MODULE_TITLE_ALIASES[moduleId]) {
             for (const alias of MODULE_TITLE_ALIASES[moduleId]) {
-                const globalAliasRows = await sql<{ id: string; box: string }>(
-                    `SELECT id, box FROM blocks WHERE type='d' AND hpath LIKE '%${alias.replace(/'/g, "''")}%' ORDER BY updated DESC LIMIT 3`,
+                const rawGlobalAlias = await sql<{ id: string; box: string; hpath?: string; content?: string }>(
+                    `SELECT id, box, hpath, content FROM blocks WHERE type='d' ${CONFLICT_SQL_FILTER} AND hpath LIKE '%${alias.replace(/'/g, "''")}%' ORDER BY updated DESC LIMIT 5`,
                 );
+                const globalAliasRows = rawGlobalAlias.filter((r) => !isConflictDocRow(r));
                 if (globalAliasRows.length > 0) {
                     for (const r of globalAliasRows) {
                         const av = await findAvBlockInDoc(r.id);
@@ -282,24 +304,161 @@ export async function findLedgerDoc(notebookId: string, hpath: string, moduleId?
     return null;
 }
 
-export async function findAvBlockInDoc(docId: string): Promise<string | null> {
+/**
+ * 在文档内解析 NodeAttributeView 块及其真实 data-av-id（绝不把 blocks.id 误当 avId）。
+ */
+export async function findAvBlockRefInDoc(docId: string): Promise<FoundAvBlockRef | null> {
     try {
         const escapedDocId = docId.replace(/'/g, "''");
-        const rows = await sql<{ id: string }>(
-            `SELECT id FROM blocks WHERE (type='av' OR markdown LIKE '%data-type="NodeAttributeView"%') AND root_id='${escapedDocId}' LIMIT 3`,
+        const rows = await sql<{ id: string; markdown?: string }>(
+            `SELECT id, markdown FROM blocks WHERE (type='av' OR markdown LIKE '%data-type="NodeAttributeView"%') AND root_id='${escapedDocId}' LIMIT 5`,
         );
-        if (rows.length === 1) return rows[0].id;
-        if (rows.length > 1) {
-            for (const r of rows) {
+        if (!Array.isArray(rows) || rows.length === 0) return null;
+
+        const candidates: FoundAvBlockRef[] = [];
+        for (const r of rows) {
+            let liveDomAvId: string | null = null;
+            let gotDom = false;
+            try {
+                const domRes = await getBlockDOM(r.id);
+                if (domRes && typeof domRes.dom === "string" && domRes.dom.trim().length > 0) {
+                    gotDom = true;
+                    liveDomAvId = parseDataAvIdFromDom(domRes.dom);
+                }
+            } catch { /* fallback to markdown/mock */ }
+
+            if (gotDom) {
+                if (liveDomAvId) {
+                    candidates.push({ avId: liveDomAvId, avBlockId: r.id, fromLiveDom: true });
+                }
+                continue;
+            }
+            const mdAvId = parseDataAvIdFromDom(r.markdown);
+            candidates.push({ avId: mdAvId || r.id, avBlockId: r.id, fromLiveDom: Boolean(mdAvId) });
+        }
+
+        if (candidates.length === 1) return candidates[0];
+        if (candidates.length > 1) {
+            for (const c of candidates) {
                 try {
-                    const view = await renderLedger(r.id);
-                    if (view && view.columns && view.columns.length > 0) return r.id;
+                    const view = await renderLedger(c.avId, undefined, undefined, { blockID: c.avBlockId });
+                    if (view && view.columns && view.columns.length > 0) return c;
                 } catch { /* soft */ }
             }
-            return rows[0].id;
+            return candidates[0];
         }
     } catch { /* soft */ }
     return null;
+}
+
+export async function findAvBlockInDoc(docId: string): Promise<string | null> {
+    const found = await findAvBlockRefInDoc(docId);
+    return found ? found.avId : null;
+}
+
+/**
+ * 强校验 dbRef.avId === 文档内真实 data-av-id；
+ * 若发现撕裂（dbRefs.avId !== data-av-id），立即抛出 AvBindingMismatchError 阻断盲写。
+ * 若原 ref 缺 avBlockId 但 data-av-id 校验一致，自动补全 avBlockId。
+ */
+export async function verifyAvRefBound(ref: DbRef | undefined): Promise<void> {
+    if (!ref?.avId) return;
+    if (ref.avBlockId) {
+        let domRes: { id: string; dom: string } | null = null;
+        try {
+            domRes = await getBlockDOM(ref.avBlockId);
+        } catch {
+            return; // 网络或最小 mock 无此端点时不误杀；有返回才严格校验
+        }
+        if (domRes && typeof domRes.dom === "string" && domRes.dom.trim().length > 0) {
+            const actualDataAvId = parseDataAvIdFromDom(domRes.dom);
+            if (!actualDataAvId) {
+                throw new AvBindingMismatchError(
+                    `AV container block ${ref.avBlockId} has no data-av-id attribute`,
+                );
+            }
+            if (actualDataAvId !== ref.avId) {
+                throw new AvBindingMismatchError(
+                    `dbRefs.avId (${ref.avId}) !== live data-av-id (${actualDataAvId}) on block ${ref.avBlockId}`,
+                );
+            }
+            ref.schema = ref.schema || "home-ledger-v2";
+            ref.schemaVersion = ref.schemaVersion || 2;
+        }
+        return;
+    }
+
+    if (ref.docId) {
+        const live = await findAvBlockRefInDoc(ref.docId);
+        if (live && live.fromLiveDom) {
+            if (live.avId !== ref.avId) {
+                throw new AvBindingMismatchError(
+                    `dbRefs.avId (${ref.avId}) !== doc(${ref.docId}) live data-av-id (${live.avId})`,
+                );
+            }
+            ref.avBlockId = live.avBlockId;
+            ref.schema = ref.schema || "home-ledger-v2";
+            ref.schemaVersion = ref.schemaVersion || 2;
+        }
+    }
+}
+
+/**
+ * 撕裂恢复/合并路径：当旧 dbRef.avId 指向孤立 AV 而文档可见块为 live data-av-id 时，
+ * 将孤立 AV 中尚未存在于文档可见 AV 的行通过 appendAttributeViewDetachedBlocksWithValues 迁入可见 AV，
+ * 并重绑 dbRef 到文档真实 data-av-id 与 avBlockId。
+ */
+export async function reconcileTornAvRef(ref: DbRef): Promise<{ migratedRows: number; newAvId: string; newAvBlockId: string } | null> {
+    if (!ref.docId || !ref.avId) return null;
+    const live = await findAvBlockRefInDoc(ref.docId);
+    if (!live || live.avId === ref.avId) return null;
+
+    let migratedRows = 0;
+    try {
+        const orphan = await renderLedgerAll(ref.avId, 100);
+        const visible = await renderLedgerAll(live.avId, 100, { blockID: live.avBlockId });
+        const pkCol = visible.columns.find((c: any) => c.type === "block") || visible.columns[0];
+        const visibleIds = new Set(visible.rows.map((r) => r.itemID));
+
+        const colIdMap = new Map<string, string>();
+        for (const oCol of orphan.columns) {
+            const match = visible.columns.find((vCol: any) => vCol.id === oCol.id || (vCol.name && vCol.name === oCol.name));
+            if (match?.id) colIdMap.set(oCol.id, match.id);
+        }
+
+        const pendingBatches: Array<Array<Record<string, unknown>>> = [];
+        for (const oRow of orphan.rows) {
+            if (visibleIds.has(oRow.itemID)) continue;
+            const rowCells: Array<Record<string, unknown>> = [];
+            for (const [oldColId, cell] of Object.entries(oRow.cells)) {
+                const targetKeyId = colIdMap.get(oldColId) ?? (pkCol?.id && cell?.type === "block" ? pkCol.id : undefined);
+                if (!targetKeyId || !cell) continue;
+                if (pkCol && targetKeyId === pkCol.id) {
+                    const text = String(cell?.block?.content ?? cell?.text?.content ?? "").trim() || "未命名";
+                    rowCells.push(buildPrimaryBlockCell({ keyID: pkCol.id, itemID: oRow.itemID, content: text, includeRichNull: true }));
+                } else {
+                    rowCells.push({ ...cell, keyID: targetKeyId, itemID: oRow.itemID });
+                }
+            }
+            if (rowCells.length === 0 && pkCol?.id) {
+                rowCells.push(buildPrimaryBlockCell({ keyID: pkCol.id, itemID: oRow.itemID, content: "未命名", includeRichNull: true }));
+            }
+            if (rowCells.length > 0) pendingBatches.push(rowCells);
+        }
+
+        for (let i = 0; i < pendingBatches.length; i += 20) {
+            const chunk = pendingBatches.slice(i, i + 20);
+            await appendAttributeViewDetachedBlocksWithValues(live.avId, chunk);
+            migratedRows += chunk.length;
+        }
+    } catch { /* 如果孤立表已不可读，仍重绑到文档可见 AV */ }
+
+    ref.avId = live.avId;
+    ref.avBlockId = live.avBlockId;
+    ref.schema = "home-ledger-v2";
+    ref.schemaVersion = 2;
+    ref.provisionError = undefined;
+    return { migratedRows, newAvId: live.avId, newAvBlockId: live.avBlockId };
 }
 
 export interface ProvisionResult {

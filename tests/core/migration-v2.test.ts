@@ -1,0 +1,181 @@
+import { describe, it, expect } from "vitest";
+import * as fs from "node:fs";
+import * as path from "node:path";
+import * as sass from "sass";
+import {
+    runEightStateMigration,
+    rollbackFromMigration,
+    exportDrBundleV2,
+    verifyDrBundleV2,
+    extractLegacyMigrationRows,
+    RollbackFailClosedError,
+    type SiyuanMigrationTransport,
+} from "@/core/migration-v2";
+
+function makeMigTransport() {
+    const files = new Map<string, string>();
+    const blocks = new Map<string, { id: string; dom: string; text: string; attrs: Record<string, string> }>();
+
+    const transport: SiyuanMigrationTransport = {
+        async getFileText(filePath) {
+            const v = files.get(filePath);
+            if (v === undefined) throw new Error("404");
+            return v;
+        },
+        async putFile(filePath, contentString) {
+            files.set(filePath, contentString);
+        },
+        async sql(stmt) {
+            if (stmt.includes("custom-lv-idempotency") && stmt.includes("custom-lv-amount")) {
+                return [...blocks.values()]
+                    .filter((b) => Boolean(b.attrs["custom-lv-idempotency"]))
+                    .sort((a, b) => a.id.localeCompare(b.id))
+                    .map((b) => ({
+                        id: b.id,
+                        eventId: b.attrs["custom-lv-idempotency"],
+                        amount: b.attrs["custom-lv-amount"] || "0",
+                    }));
+            }
+            if (stmt.includes("custom-lv-idempotency")) {
+                const val = stmt.match(/a\.value='([^']*)'/)?.[1];
+                return [...blocks.values()]
+                    .filter((b) => b.attrs["custom-lv-idempotency"] === val)
+                    .map((b) => ({ id: b.id }));
+            }
+            return [];
+        },
+        async appendBlock(_parentID, data) {
+            const mId = data.match(/data-node-id="([^"]+)"[^>]*data-type="NodeListItem"/i) ||
+                data.match(/data-type="NodeListItem"[^>]*data-node-id="([^"]+)"/i);
+            const id = mId ? mId[1] : `blk-${blocks.size + 1}`;
+            const attrs: Record<string, string> = {};
+            for (const m of data.matchAll(/(custom-[a-z0-9-]+)="([^"]*)"/g)) {
+                attrs[m[1]] = m[2];
+            }
+            const mText = data.match(/contenteditable="true"[^>]*>([\s\S]*?)<\/div>/i);
+            blocks.set(id, { id, dom: data, text: mText ? mText[1] : "", attrs });
+            return [{ doOperations: [{ id, data }] }];
+        },
+        async deleteBlock(id) {
+            blocks.delete(id);
+        },
+        async getBlockDOM(id) {
+            const b = blocks.get(id);
+            return b ? { id: b.id, dom: b.dom } : null;
+        },
+        async batchSetBlockAttrs(blockAttrs) {
+            for (const item of blockAttrs) {
+                const b = blocks.get(item.id);
+                if (!b) continue;
+                for (const [k, v] of Object.entries(item.attrs)) {
+                    if (v === null) delete b.attrs[k];
+                    else b.attrs[k] = v;
+                }
+            }
+        },
+    };
+    return { transport, files, blocks };
+}
+
+describe("migration-v2：8态无损迁移、断点续传、30天回滚与零全局CSS污染 (Wave 2 Pilot 1)", () => {
+    it("1. 8态全流程迁移 + 断点崩溃续跑（0重复0漏数）+ 异端 SKIP_ALREADY_V2 + 保护用户手工编辑块回滚", async () => {
+        const { transport, files, blocks } = makeMigTransport();
+        const rowlogs = {
+            "av-veh|car-1": {
+                fuelings: [
+                    { date: "2026-10-01", totalCost: 300, note: "95#加油", at: "2026-10-01T08:00:00Z" },
+                    { date: "2026-10-15", totalCost: 220, note: "95#补油", at: "2026-10-15T09:00:00Z" },
+                ],
+            },
+        };
+        const rows = extractLegacyMigrationRows({
+            rowlogs: rowlogs as any,
+            settings: { dbRefs: { vehicles: { avId: "av-veh" } } } as any,
+        });
+        expect(rows).toHaveLength(2);
+
+        // 模拟写块后在更新 cursor 前崩溃
+        await expect(
+            runEightStateMigration(transport, {
+                deviceId: "devA",
+                ensureDiaryDoc: async () => "doc-1",
+                backupFiles: { "rowlogs.json": rowlogs },
+                rows,
+                onBeforeCursorPersist: () => {
+                    throw new Error("simulated crash before cursor persist");
+                },
+            }),
+        ).rejects.toThrow("simulated crash");
+
+        // 重跑：应通过 custom-lv-idempotency 跳过已写块，0 重复、0 漏数
+        const committed = await runEightStateMigration(transport, {
+            deviceId: "devA",
+            ensureDiaryDoc: async () => "doc-1",
+            backupFiles: { "rowlogs.json": rowlogs },
+            rows,
+            nowMs: Date.parse("2026-11-25T00:00:00Z"),
+        });
+        expect(committed.action).toBe("COMMITTED_SCHEMA_V2");
+        expect(committed.skippedExistingCount).toBe(2);
+        expect(committed.reconcile?.actualCount).toBe(2);
+        expect(committed.reconcile?.actualTotalAmount).toBe(520);
+
+        // B 端见到 COMMITTED_SCHEMA_V2 直接 SKIP_ALREADY_V2
+        const devB = await runEightStateMigration(transport, {
+            deviceId: "devB",
+            ensureDiaryDoc: async () => "doc-1",
+            backupFiles: { "rowlogs.json": rowlogs },
+            rows,
+        });
+        expect(devB.action).toBe("SKIP_ALREADY_V2");
+
+        // 提交后用户手工修改第 1 块正文
+        const allBlockIds = [...blocks.keys()];
+        const editedId = allBlockIds[0];
+        const editedBlk = blocks.get(editedId)!;
+        editedBlk.dom = `<div data-type="NodeListItem" data-node-id="${editedId}"><div contenteditable="true">用户手工修改后的加油备注</div></div>`;
+
+        // 30 天内回滚：未改块删除，手改块100%保留且仅剥离 custom-lv-idempotency
+        const rb = await rollbackFromMigration(transport, {
+            nowMs: Date.parse("2026-11-26T00:00:00Z"),
+        });
+        expect(rb.state).toBe("ROLLBACK_RESTORED");
+        expect(rb.deletedUnmodifiedCount).toBe(1);
+        expect(rb.preservedUserEdited).toHaveLength(1);
+        expect(rb.preservedUserEdited[0].content).toBe("用户手工修改后的加油备注");
+        expect(blocks.get(editedId)?.attrs["custom-lv-idempotency"]).toBeUndefined();
+        expect(JSON.parse(files.get("/data/storage/petal/siyuan-home/rowlogs.json")!)).toEqual(rowlogs);
+    });
+
+    it("2. 备份校验损坏或缺失时 Fail-Closed 阻断回滚", async () => {
+        const { transport, files } = makeMigTransport();
+        const rows = extractLegacyMigrationRows({
+            rowlogs: { "av-1|r-1": { fuelings: [{ date: "2026-11-01", totalCost: 100 }] } } as any,
+        });
+        await runEightStateMigration(transport, {
+            deviceId: "devA",
+            ensureDiaryDoc: async () => "doc-1",
+            backupFiles: { "rowlogs.json": { ok: true } },
+            rows,
+        });
+        files.set("/data/storage/petal/siyuan-home/rowlogs.json.migrated.bak", '{"tampered":true}');
+        await expect(rollbackFromMigration(transport)).rejects.toThrow(RollbackFailClosedError);
+    });
+
+    it("3. DR v2 导出严格剥离明文密钥并校验 bundleSha256", async () => {
+        const { transport } = makeMigTransport();
+        const { bundleJson } = await exportDrBundleV2(transport, {
+            configuredSecretSlots: ["lv_ai_secret_tier2_apikey"],
+            plugins: {
+                "siyuan-home": { settings: { apiKey: "sk-SECRET-1234567890", enabledModules: ["vehicles"] } },
+            },
+        });
+        expect(bundleJson).not.toContain("sk-SECRET");
+        expect(verifyDrBundleV2(bundleJson).schemaVersion).toBe(2);
+    });
+
+    it("4. S0 样式隔离门禁：编译后 index.scss 零全局 :root { --lv-* } 污染", () => {
+        const compiled = sass.compile(path.resolve(__dirname, "../../src/index.scss")).css;
+        expect(compiled).not.toMatch(/(?:^|\}|\s):root(?:\[[^\]]*\])?\s*\{[^}]*--lv-/);
+    });
+});

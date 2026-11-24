@@ -856,12 +856,40 @@ export async function appendRecentRowLogToDailyNote(
         const tag = linkedSpec.tags?.length ? ` ${linkedSpec.tags.join(" ")}` : "";
         const refLink = ref.docId ? ` ((${ref.docId} "台账 · ${modTitle}"))` : "";
         const lineText = buildLifelogLine(linkedSpec.time, linkedSpec.lifelogType, `${linkedSpec.detailText}${tag}${refLink}`);
-        const lineMd = `${lineText}\n{: custom-lifelog-type="${cleanLifelogType(linkedSpec.lifelogType)}" custom-lvhome="1" }`;
 
-        const { appendMarkdownToDailyNote } = await import("@/libs/lv-notice-kit");
-        // 铁律：日常流水日志一律落入思源原生默认当日日记，绝不传入管家专属笔记本
-        const res = await appendMarkdownToDailyNote(lineMd);
-        return { ok: res.ok, line: lineText, docId: res.docId };
+        const {
+            createSiyuanDiaryTransport,
+            writeDiaryEnvelopeDom,
+            resolveTargetDailyNoteDoc,
+        } = await import("./diary-envelope");
+        const { newSiYuanId } = await import("./siyuan");
+        const transport = createSiyuanDiaryTransport(plugin);
+        const { docId: targetDocId } = await resolveTargetDailyNoteDoc(linkedSpec.date, { transport });
+        const eventId = typeof (latestEntry as any).diaryEventId === "string" && (latestEntry as any).diaryEventId
+            ? String((latestEntry as any).diaryEventId)
+            : `evt-${newSiYuanId()}`;
+        const blockId = newSiYuanId();
+
+        await writeDiaryEnvelopeDom(transport, {
+            docId: targetDocId,
+            blockId,
+            text: lineText,
+            attrs: {
+                "custom-lv-source": "siyuan-home",
+                "custom-lv-schema": "home-event-v2",
+                "custom-lv-event-id": eventId,
+                "custom-lv-revision": "1",
+                "custom-lv-type": "event-log",
+                "custom-lv-module": moduleId,
+                "custom-lv-action": String(latestKind),
+                "custom-lv-target": String(matchedKeys[0]?.split("|")[1] || ""),
+                "custom-lv-biz-date": linkedSpec.date,
+                "custom-lv-recorded-at": String((latestEntry as any).at || new Date().toISOString()),
+                "custom-lifelog-type": cleanLifelogType(linkedSpec.lifelogType),
+                "custom-lvhome": "1",
+            },
+        });
+        return { ok: true, line: lineText, docId: targetDocId };
     } catch (e) {
         return { ok: false, error: e instanceof Error ? e.message : String(e) };
     }
@@ -1182,9 +1210,8 @@ export async function cleanupLegacyJournalDocs(plugin: any): Promise<{ cleanedCo
     return { cleanedCount };
 }
 
-// 注册 rowlog 写盘后的自动同步钩子，打破 rowlog -> doc-sync 双向强耦合
+// 注册 rowlog 写盘后的自动同步钩子（v4：彻底关闭旧 doc-sync 尾部追写，仅对未直接落盘日记信封的兼容条目增量写入）
 setRowLogSyncHook(async (plugin, next, previous) => {
-    await syncRowLogsToSiYuanDocs(plugin, next);
     if (previous) {
         const countEntries = (log?: RowLog): number => {
             if (!log) return 0;
@@ -1205,6 +1232,19 @@ setRowLogSyncHook(async (plugin, next, previous) => {
             for (const [key, val] of Object.entries(next)) {
                 const prevVal = previous[key];
                 if (!prevVal || countEntries(val) > countEntries(prevVal)) {
+                    // 若新增条目已由 quick-event-saver / diary-envelope 直接写入当日日记，绝不重复双写
+                    let alreadyWrittenToDiary = false;
+                    for (const kind of ALL_LOG_KINDS) {
+                        const nextList = (val[kind] as Array<Record<string, unknown>> | undefined) ?? [];
+                        const prevList = (prevVal?.[kind] as Array<Record<string, unknown>> | undefined) ?? [];
+                        if (nextList.length > prevList.length) {
+                            const newest = nextList[nextList.length - 1];
+                            if (newest && typeof newest.diaryEventId === "string" && newest.diaryEventId) {
+                                alreadyWrittenToDiary = true;
+                            }
+                        }
+                    }
+                    if (alreadyWrittenToDiary) continue;
                     const avId = key.split("|")[0];
                     const matchedMod = Object.entries((plugin as any).settings?.dbRefs ?? {}).find(([, ref]: any) => ref?.avId === avId)?.[0];
                     if (matchedMod) {

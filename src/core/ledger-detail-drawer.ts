@@ -81,7 +81,7 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
     const activeCertFields = active === "certs" ? new Set(getCertificateProfile(rowCategory).fieldKeys) : null;
     const schemaCols: any[] = (plugin.schemaCatalog?.[active]?.columns ?? []).filter((col: any) =>
         active !== "certs" || !String(col.key).startsWith("x_cert_") || activeCertFields?.has(col.key));
-    const EDITABLE = new Set(["text", "number", "date", "select", "url", "checkbox"]);
+    const EDITABLE = new Set(["text", "number", "date", "select", "url", "checkbox", "block"]);
     const colLabel = (col: any) => (t(`field.${col.key}`) !== `field.${col.key}` ? t(`field.${col.key}`) : col.key);
 
     function labelSpan(col: any) {
@@ -98,6 +98,7 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
 
     function rawFromValue(type: string, v: any): any {
         switch (type) {
+            case "block": return v?.block?.content ?? v?.text?.content ?? "";
             case "number": return v?.number?.isNotEmpty && typeof v.number.content === "number" ? v.number.content : "";
             case "date": {
                 if (!v?.date || v.date.isNotEmpty === false || !v.date.content) return "";

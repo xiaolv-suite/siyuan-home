@@ -115,6 +115,7 @@ export const simpleDialog = (args: {
     };
     try {
         dialog.element?.classList?.add?.("lv-home-dialog");
+        dialog.element?.setAttribute?.("data-lv-ui", "v2");
         dialog.element?.querySelector?.(".b3-dialog")?.classList?.add?.("lv-home-dialog");
         // 移动端软键盘视口守卫：挂在弹窗根节点上，CSS 按 --lv-vv-h 收缩高度
         bindKeyboardViewport(dialog.element);

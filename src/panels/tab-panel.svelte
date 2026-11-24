@@ -170,6 +170,7 @@
         }
     }
     onMount(() => {
+        homeEl?.setAttribute("data-lv-ui", "v2");
         void loadScreen(screen);
         if (!historyScreen(history.state)) writeScreenHistory(screen, "replace");
         const onPopState = (event: PopStateEvent) => {
@@ -610,10 +611,10 @@
                 <span class="lv-mob-nav-icon">
                     <UiIcon name={s.icon} size={20} />
                     {#if s.id === "reminders" && pendingTotal > 0}
-                        <span class="lv-mob-badge">{pendingTotal > 99 ? "99+" : pendingTotal}</span>
+                        <span class="lv-mob-badge" aria-hidden="true"></span>
                     {/if}
                 </span>
-                <span class="lv-mob-nav-label">{t(s.mobileKey)}</span>
+                <span class="lv-mob-nav-label">{t(s.mobileKey)}{s.id === "reminders" && pendingTotal > 0 ? ` · ${pendingTotal > 99 ? "99+" : pendingTotal}` : ""}</span>
             </button>
         {/each}
     </nav>

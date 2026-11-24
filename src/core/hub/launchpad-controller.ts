@@ -119,11 +119,25 @@ export class LaunchpadController {
             if (journalBtn) {
                 journalBtn.onclick = async () => {
                     try {
-                        const { appendMarkdownToDailyNote } = await import("@/libs/lv-notice-kit");
-                        const res = await appendMarkdownToDailyNote(
-                            `### 🏥 AI生活效期智能体检\n\n${audit.reportText}\n{: custom-lvhome="1" }`,
-                        );
-                        if (res.ok) {
+                        const { recordHighFrequencyDiaryEvent } = await import("@/core/diary-envelope");
+                        const res = await recordHighFrequencyDiaryEvent(this.plugin, {
+                            module: "health",
+                            action: "ai-audit",
+                            target: "household",
+                            bizDate: audit.auditDate,
+                            recordedAt: new Date().toISOString(),
+                            text: `🏥 AI生活效期体检 (${audit.auditDate}) · 紧急 ${audit.urgentCount} 项 · 临期 ${audit.upcomingCount} 项\n${audit.reportText}`,
+                            extraAttrs: {
+                                "custom-sy-ai-source": "editor",
+                                "custom-lv-ai-task": "life-health-audit",
+                                "custom-lv-ai-generated": String(audit.isAiGenerated),
+                                "custom-lv-ai-urgent": String(audit.urgentCount),
+                                "custom-lv-ai-upcoming": String(audit.upcomingCount),
+                                "custom-lv-ai-date": audit.auditDate,
+                                "custom-lv-ai-version": "v2",
+                            },
+                        });
+                        if (res.blockId) {
                             homeNotify(this.plugin.i18nText("overview.aiAuditJournalOk"), 2500, "info");
                         } else {
                             homeNotify("写入今日日记失败", 3000, "info");

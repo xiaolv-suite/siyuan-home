@@ -59,9 +59,59 @@ export function cellContentText(cell: AvCellLike | undefined | null): string {
     return "";
 }
 
+/** 构造 Format 17 KeyTypeBlock 主键单元格（覆写时默认带 rich: null） */
+export function blockCellValue(
+    itemID: string,
+    content: string,
+    opts?: { keyID?: string; isDetached?: boolean; includeRichNull?: boolean },
+): {
+    type: "block";
+    keyID?: string;
+    isDetached?: boolean;
+    itemID: string;
+    block: { id: string; content: string };
+    rich?: null;
+} {
+    const cell: {
+        type: "block";
+        keyID?: string;
+        isDetached?: boolean;
+        itemID: string;
+        block: { id: string; content: string };
+        rich?: null;
+    } = {
+        type: "block",
+        itemID,
+        isDetached: opts?.isDetached ?? true,
+        block: {
+            id: itemID,
+            content: String(content ?? ""),
+        },
+    };
+    if (opts?.keyID) cell.keyID = opts.keyID;
+    if (opts?.includeRichNull !== false) cell.rich = null;
+    return cell;
+}
+
 /** 构造思源单元格写入值对象 */
-export function cellValue(type: string, v: unknown): unknown | null {
+export function cellValue(type: string, v: unknown, ctx?: { itemID?: string; keyID?: string }): unknown | null {
     switch (type) {
+        case "block": {
+            if (v && typeof v === "object" && "block" in (v as Record<string, unknown>)) {
+                const raw = v as { block?: { id?: string; content?: string }; keyID?: string; isDetached?: boolean };
+                const itemID = raw.block?.id || ctx?.itemID || "";
+                return blockCellValue(itemID, String(raw.block?.content ?? ""), {
+                    keyID: raw.keyID ?? ctx?.keyID,
+                    isDetached: raw.isDetached,
+                    includeRichNull: true,
+                });
+            }
+            if (v === undefined || v === null) return null;
+            return blockCellValue(ctx?.itemID || "", String(v), {
+                keyID: ctx?.keyID,
+                includeRichNull: true,
+            });
+        }
         case "select":
             return typeof v === "string" ? selectCellValue(v) : null;
         case "checkbox":

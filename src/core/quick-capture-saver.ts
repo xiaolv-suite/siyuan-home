@@ -1,5 +1,6 @@
 import { showMessage } from "@/libs/notice";
-import { addDetachedRow, setCell, RowIdentityPendingError, type DetachedRowIdentity } from "@/core/siyuan";
+import { addDetachedRow, setCell, buildPrimaryBlockCell, RowIdentityPendingError, type DetachedRowIdentity } from "@/core/siyuan";
+import { verifyAvRefBound } from "@/core/provision-common";
 import { saveRuntime } from "@/core/hub/runtime";
 import { captureCellValue, validateCaptureInput } from "@/core/capture";
 import type { ColumnDef } from "@/core/schema";
@@ -87,6 +88,7 @@ export async function executeQuickCaptureSave(options: ExecuteQuickCaptureSaveOp
     }
 
     let r = await ensureTargetRef(moduleId);
+    await verifyAvRefBound(r);
     let missingColumn = captureFields.find((field) => {
         const value = values[field.key];
         const hasValue = field.key === "name" || (value !== undefined && value !== null && value !== "" && value !== false);
@@ -181,7 +183,12 @@ export async function executeQuickCaptureSave(options: ExecuteQuickCaptureSaveOp
     };
 
     if (r.columns?.["name"]) {
-        await setCellSafe("name", { type: "text", text: { content: title } });
+        await setCellSafe("name", buildPrimaryBlockCell({
+            keyID: r.columns["name"],
+            itemID: itemID!,
+            content: title,
+            includeRichNull: true,
+        }));
     }
     for (const f of captureFields) {
         if (f.key === "name") continue;

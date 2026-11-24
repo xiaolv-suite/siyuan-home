@@ -82,9 +82,9 @@ export default class LvHomePlugin extends Plugin {
             await this.refreshHub(undefined, true, { internalWarmup: true });
             if (this.isUnloading) return;
             if (this.settings?.onboarded && this.app) {
-                const { syncRowLogsToSiYuanDocs, autoHealMemosFromDailyNote } = await import("@/core/doc-sync");
+                const { autoHealMemosFromDailyNote } = await import("@/core/doc-sync");
                 if (this.isUnloading) return;
-                syncRowLogsToSiYuanDocs(this);
+                // v4：停用旧 doc-sync 尾部 ## 历史记录与流水 追写，改为日记 dom 原子信封写
                 autoHealMemosFromDailyNote(this);
             }
         },
@@ -233,13 +233,53 @@ export default class LvHomePlugin extends Plugin {
         return cleanupLegacyJournalDocs(this);
     }
 
-    async onDataChanged() {
+    async onDataChanged(reason?: string) {
         const prev = this.settings;
         try {
+            // B4：读取前主动清除 this.data 内存缓存，避免思源远端删文件或同步后仍读旧内存
+            if (this.data && typeof this.data === "object") {
+                for (const key of Object.keys(this.data)) {
+                    delete this.data[key];
+                }
+            }
             const next = await loadSettings(this);
-            if (JSON.stringify(prev) !== JSON.stringify(next)) {
+            const changed = JSON.stringify(prev) !== JSON.stringify(next);
+            if (changed) {
                 this.settings = next;
                 this.emitHubChanged();
+            }
+            if (reason === "overwrite") {
+                // overwrite 仅清本地缓存刷界面，绝不反向补写日记
+                if (changed) await this.refreshHub(undefined, true);
+                return;
+            }
+            if (reason === "sync") {
+                // sync 模式下检查设备写月分片自愈对账（仅当存在当前写月分片时按水位对账）
+                try {
+                    const {
+                        createReconcileEngineState,
+                        createSiyuanDiaryTransport,
+                        getOrCreateDeviceId,
+                        HOME_STORAGE_PREFIX,
+                        reconcileDeviceShard,
+                        resolveTargetDailyNoteDoc,
+                    } = await import("@/core/diary-envelope");
+                    const now = new Date();
+                    const shardMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+                    const transport = createSiyuanDiaryTransport(this);
+                    const state = createReconcileEngineState({ autoBackfillOnMissing: false });
+                    await reconcileDeviceShard(state, transport, {
+                        storagePrefix: HOME_STORAGE_PREFIX,
+                        deviceId: getOrCreateDeviceId(),
+                        shardMonth,
+                        ensureDiaryDoc: async (bizDate) => {
+                            const { docId } = await resolveTargetDailyNoteDoc(bizDate, { transport });
+                            return docId;
+                        },
+                    }).catch(() => undefined);
+                } catch { /* soft sync reconcile */ }
+            }
+            if (changed) {
                 await this.refreshHub(undefined, true);
             }
         } catch (e) {

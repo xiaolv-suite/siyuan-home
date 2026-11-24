@@ -101,7 +101,10 @@ function memoryPlugin() {
     };
 }
 
-const text = (av: ReturnType<typeof fakeAv>, itemID: string, key: string) => av.rows.get(itemID)?.[COLS[key]]?.text?.content;
+const text = (av: ReturnType<typeof fakeAv>, itemID: string, key: string) => {
+    const cell = av.rows.get(itemID)?.[COLS[key]];
+    return cell?.block?.content ?? cell?.text?.content;
+};
 const dateVal = (av: ReturnType<typeof fakeAv>, itemID: string, key: string) => av.rows.get(itemID)?.[COLS[key]]?.date;
 
 beforeEach(() => fakeAv());

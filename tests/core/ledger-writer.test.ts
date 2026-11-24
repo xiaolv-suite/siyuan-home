@@ -41,7 +41,14 @@ describe("ledger-writer 写入网关", () => {
         });
         expect(result).toEqual({ itemID: "row-1", failed: [] });
         const byKey = Object.fromEntries(writes);
-        expect(byKey["k-name"]).toEqual({ type: "text", text: { content: "小明家务积分兑换零花钱" } });
+        expect(byKey["k-name"]).toEqual({
+            type: "block",
+            keyID: "k-name",
+            isDetached: true,
+            itemID: "row-1",
+            block: { id: "row-1", content: "小明家务积分兑换零花钱" },
+            rich: null,
+        });
         expect(byKey["k-amount"]).toEqual({ type: "number", number: { content: 3.5 } });
         expect((byKey["k-date"] as any).date.content).toBeTypeOf("number");
         expect(byKey["k-member"]).toEqual({ type: "relation", relation: { blockIDs: ["av-kid"], contents: null } });

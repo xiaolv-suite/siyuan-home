@@ -43,6 +43,7 @@ describe("Batch A 独立审核 7 项 P1 缺陷全链路回归守卫", () => {
             "av-snip": [],
         };
 
+        const dailyBlocks = new Map<string, { dom: string; attrs: Record<string, string> }>();
         const kernelHandler = async (url: string, body: any) => {
             if (url === "/api/query/sql") {
                 const stmt = String(body?.stmt ?? "");
@@ -90,11 +91,27 @@ describe("Batch A 独立审核 7 项 P1 缺陷全链路回归守卫", () => {
             if (url === "/api/block/getBlockKramdown") {
                 return { code: -1, msg: "not found", data: null };
             }
+            if (url === "/api/block/getBlockDOM") {
+                const hit = dailyBlocks.get(String(body?.id ?? ""));
+                return hit ? { code: 0, msg: "", data: { id: body.id, dom: hit.dom } } : { code: -1, msg: "not found", data: null };
+            }
+            if (url === "/api/attr/getBlockAttrs") {
+                const hit = dailyBlocks.get(String(body?.id ?? ""));
+                return { code: 0, msg: "", data: hit?.attrs ?? {} };
+            }
             if (url === "/api/block/appendBlock") {
-                if (body?.parentID === dailyDocId) {
-                    appendDailyCalls.push({ parentID: body.parentID, data: String(body.data ?? "") });
+                const dataStr = String(body?.data ?? "");
+                const nodeIdMatch = dataStr.match(/data-node-id="([^"]+)"/);
+                const blkId = nodeIdMatch?.[1] || `20261124120000-blk000${appendDailyCalls.length + 1}`;
+                const attrs: Record<string, string> = {};
+                for (const m of dataStr.matchAll(/(custom-[a-z0-9-]+)="([^"]*)"/g)) {
+                    attrs[m[1]] = m[2];
                 }
-                return { code: 0, msg: "", data: [{ doOperations: [{ id: "20261124120000-blk0001" }] }] };
+                dailyBlocks.set(blkId, { dom: dataStr, attrs });
+                if (body?.parentID === dailyDocId) {
+                    appendDailyCalls.push({ parentID: body.parentID, data: dataStr });
+                }
+                return { code: 0, msg: "", data: [{ doOperations: [{ id: blkId, data: dataStr }] }] };
             }
             return { code: 0, msg: "", data: {} };
         };

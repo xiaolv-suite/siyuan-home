@@ -26,7 +26,7 @@ export interface InlineEditOptions {
 export function beginInlineEdit(options: InlineEditOptions): void {
     if (typeof document === "undefined") return;
     const { col, keyID, line, valueEl, row, ref, active, plugin, t, rawFromValueFn, showMessageFn, hasContactsBridge, onPickContact, onSaveSuccess } = options;
-    const EDITABLE = new Set(["text", "number", "date", "checkbox", "select", "url"]);
+    const EDITABLE = new Set(["text", "number", "date", "checkbox", "select", "url", "block"]);
     if (!EDITABLE.has(col.type) || line.dataset.lvEditing === "true") return;
 
     valueEl.setAttribute("aria-hidden", "true");
@@ -121,7 +121,8 @@ export function beginInlineEdit(options: InlineEditOptions): void {
         cancel.disabled = true;
         control.disabled = true;
         try {
-            const nextCell = cellValue(col.type, value);
+            const effectiveType = col.key === "name" ? "block" : col.type;
+            const nextCell = cellValue(effectiveType, value, { itemID: row.itemID, keyID });
             let writeKey = keyID;
             try {
                 await setCell(ref.avId!, writeKey, row.itemID, nextCell, {

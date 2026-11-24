@@ -7,6 +7,59 @@ import { parseQuickAdd, type QuickAddResult } from "./quick-add";
 import { localDateKey } from "./hub/rule";
 import type { Reminder } from "@/types";
 
+async function requestSseEditorChat(messages: Array<{ role: string; content: string }>, signal?: AbortSignal): Promise<string | null> {
+    if (typeof fetch !== "function") return null;
+    try {
+        const w = (typeof window !== "undefined" ? window : {}) as Record<string, any>;
+        if (w.lvAiHub && typeof w.lvAiHub.runTask === "function") {
+            const res = await w.lvAiHub.runTask({
+                capability: "L2",
+                taskType: "extract",
+                messages,
+                signal,
+            });
+            if (res?.content && typeof res.content === "string") return res.content.trim();
+        }
+        // 思源 v3.8.12 原生 SSE AI 端点（仅在真机浏览器同源环境尝试）
+        if (typeof location !== "undefined" && location.protocol?.startsWith("http")) {
+            const res = await fetch("/api/ai/editor/chat", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ messages, stream: false }),
+                signal,
+            });
+            if (res.ok) {
+                const ct = res.headers.get("content-type") || "";
+                if (ct.includes("application/json")) {
+                    const j = await res.json();
+                    const text = j?.data?.content ?? j?.content;
+                    if (typeof text === "string" && text.trim()) return text.trim();
+                } else {
+                    const text = await res.text();
+                    if (text && !text.startsWith("<!DOCTYPE") && text.trim()) return text.trim();
+                }
+            }
+        }
+    } catch { /* fallback to lvAi.chat / local rule */ }
+    return null;
+}
+
+async function runUnifiedAiPrompt(
+    messages: Array<{ role: "system" | "user" | "assistant"; content: string }>,
+    options?: { temperature?: number; signal?: AbortSignal },
+): Promise<{ content: string } | null> {
+    const sseText = await requestSseEditorChat(messages, options?.signal);
+    if (sseText) return { content: sseText };
+    const response = await lvAi.chat({
+        source: "管家",
+        messages,
+        temperature: options?.temperature ?? 0.2,
+        priority: "high",
+        signal: options?.signal,
+    });
+    return response?.content ? { content: response.content } : null;
+}
+
 export interface ParsedAiQuickEntry extends QuickAddResult {
     /** 是否成功由大语言模型增强解析（false 为本地规则引擎回退） */
     isAiParsed: boolean;
@@ -63,16 +116,13 @@ JSON 字段规范：
 }
 当前基准日期为：${todayISO}。输入语句："${raw}"`;
 
-        const response = await lvAi.chat({
-            source: "管家",
-            messages: [
+        const response = await runUnifiedAiPrompt(
+            [
                 { role: "system", content: systemPrompt },
                 { role: "user", content: raw },
             ],
-            temperature: 0.2,
-            priority: "high",
-            signal: options?.signal,
-        });
+            { temperature: 0.2, signal: options?.signal },
+        );
 
         const content = response?.content ? response.content.trim() : "";
         const jsonMatch = content.match(/\{[\s\S]*\}/);
@@ -165,16 +215,13 @@ export async function auditLifeHealthWithAi(
 3. 💡 专业办事与保障避坑建议（如护照出入境建议6个月以上有效期、提前续保优惠等）
 字数控制在 280 字以内，语气亲切务实，条理清晰。`;
 
-        const res = await lvAi.chat({
-            source: "管家",
-            messages: [
+        const res = await runUnifiedAiPrompt(
+            [
                 { role: "system", content: systemPrompt },
                 { role: "user", content: JSON.stringify(summary) },
             ],
-            temperature: 0.3,
-            priority: "high",
-            signal: options?.signal,
-        });
+            { temperature: 0.3, signal: options?.signal },
+        );
 
         if (res?.content && res.content.trim()) {
             return {

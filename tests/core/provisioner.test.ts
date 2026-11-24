@@ -96,31 +96,46 @@ function fakeKernel() {
                 const box = stmt.match(/box='([^']*)'/)?.[1];
                 const rootId = stmt.match(/root_id='([^']*)'/)?.[1];
                 const avSeed = stmt.match(/markdown LIKE '%([^%]+)%'/)?.[1];
-                if (avSeed && stmt.includes("type='av'")) {
-                    const matches = s.avBlocks.filter((b) => b.root_id === rootId && b.seed === avSeed);
-                    return { code: 0, msg: "", data: matches.map((b) => ({ id: b.id })) };
+                const isAvQuery = stmt.includes("type='av'");
+                if (isAvQuery && rootId) {
+                    const byRoot = s.avBlocks.filter((b) => b.root_id === rootId);
+                    if (avSeed && !avSeed.includes("NodeAttributeView")) {
+                        const matches = byRoot.filter((b) => b.seed === avSeed);
+                        return { code: 0, msg: "", data: matches.map((b) => ({ id: b.id, markdown: `<div data-type="NodeAttributeView" data-av-id="${b.seed || b.id}"></div>` })) };
+                    }
+                    return { code: 0, msg: "", data: byRoot.map((b) => ({ id: b.id, markdown: `<div data-type="NodeAttributeView" data-av-id="${b.seed || b.id}"></div>` })) };
                 }
-                if (stmt.includes("type='av' AND root_id=")) {
-                    return { code: 0, msg: "", data: s.avBlocks.filter((b) => b.root_id === rootId).map((b) => ({ id: b.id })) };
-                }
-                if (stmt.includes("type='av'")) {
+                if (isAvQuery) {
                     return { code: 0, msg: "", data: s.avBlocks.map((b) => ({ id: b.id })) };
                 }
                 return {
                     code: 0, msg: "",
-                    data: s.docs.filter((d) => (!box || d.box === box) && (!hpath || d.hpath === hpath)).map((d) => ({ id: d.id })),
+                    data: s.docs.filter((d) => (!box || d.box === box) && (!hpath || d.hpath === hpath) && !/[（(]冲突/.test(d.hpath)).map((d) => ({ id: d.id, box: d.box, hpath: d.hpath })),
                 };
             }
+            case "/api/block/getBlockDOM": {
+                const b = s.avBlocks.find((x) => x.id === payload.id);
+                if (!b) return { code: -1, msg: "block not found", data: null };
+                const dataAvId = b.seed || b.id;
+                return {
+                    code: 0,
+                    msg: "",
+                    data: {
+                        id: b.id,
+                        dom: `<div data-type="NodeAttributeView" data-av-id="${dataAvId}" data-av-type="table" data-node-id="${b.id}" custom-lv-schema="home-ledger-v2"></div>`,
+                    },
+                };
+            }
+            case "/api/block/appendBlock":
             case "/api/block/insertBlock": {
-                // createAttributeView 的 div 插入：登记一个 av 块（parentID=文档）
-                const avId = `av-${s.avBlocks.length + 1}`;
+                const blockId = `av-blk-${s.avBlocks.length + 1}`;
                 const seed = String(payload.data).match(/data-av-id="([^"]+)"/)?.[1] ?? "";
-                s.avBlocks.push({ id: avId, root_id: payload.parentID, seed });
+                s.avBlocks.push({ id: blockId, root_id: payload.parentID, seed });
                 if (s.avInsertResponseLostOnce) {
                     s.avInsertResponseLostOnce = false;
                     throw new TypeError("response lost after attribute view commit");
                 }
-                return { code: 0, msg: "", data: [] };
+                return { code: 0, msg: "", data: [{ doOperations: [{ id: blockId, data: String(payload.data) }] }] };
             }
             case "/api/av/renderAttributeView":
                 return { code: 0, msg: "", data: { view: { columns: s.avColumns, rows: [], rowCount: 0 } } };
@@ -318,7 +333,8 @@ describe("provisionModule（D07/D08）", () => {
         s.notebooks = [NB];
         s.avInsertResponseLostOnce = true;
         const res = await provisionModule(settings({}), "certs", schema, "证件", opts);
-        expect(res.dbRef.avId).toBe("av-1");
+        expect(res.dbRef.avId).toBe(s.avBlocks[0].seed);
+        expect(res.dbRef.avBlockId).toBe("av-blk-1");
         expect(s.avBlocks).toHaveLength(1);
     });
 
@@ -326,12 +342,13 @@ describe("provisionModule（D07/D08）", () => {
         const s = fakeKernel();
         s.notebooks = [NB];
         s.docs = [{ id: "doc-exist", box: NB_ID, hpath: "/台账 · 证件" }];
-        s.avBlocks = [{ id: "av-exist", root_id: "doc-exist" }];
+        s.avBlocks = [{ id: "av-blk-exist", root_id: "doc-exist", seed: "av-exist" }];
         const st = settings({});
         const res = await provisionModule(st, "certs", schema, "证件", opts);
         expect(res.created).toBe(false);
         expect(res.dbRef.docId).toBe("doc-exist");
-        expect(res.dbRef.avId).toBe("av-exist"); // 复用原库，不是新建
+        expect(res.dbRef.avId).toBe("av-exist"); // 复用真实 data-av-id，绝不误取 blocks.id
+        expect(res.dbRef.avBlockId).toBe("av-blk-exist");
         expect(s.docCreated).toHaveLength(0);
         expect(s.columnsAdded).toHaveLength(2);
     });
@@ -343,7 +360,8 @@ describe("provisionModule（D07/D08）", () => {
         const st = settings({});
         const res = await provisionModule(st, "certs", schema, "证件", opts);
         expect(res.dbRef.docId).toBe("doc-exist");
-        expect(res.dbRef.avId).toBe("av-1"); // insertBlock 后找到新 av 块
+        expect(res.dbRef.avId).toBe(s.avBlocks[0].seed);
+        expect(res.dbRef.avBlockId).toBe("av-blk-1");
         expect(res.dbRef.provisional).toBe(false);
     });
 
@@ -354,7 +372,8 @@ describe("provisionModule（D07/D08）", () => {
         const res = await provisionModule(st, "certs", schema, "证件", opts);
         expect(res.created).toBe(true);
         expect(s.docCreated).toHaveLength(1);
-        expect(res.dbRef.avId).toBe("av-1");
+        expect(res.dbRef.avId).toBe(s.avBlocks[0].seed);
+        expect(res.dbRef.avBlockId).toBe("av-blk-1");
 
         setTransport(async () => { throw new TypeError("kernel unreachable"); });
         const res2 = await provisionModule(st, "medicine", schema, "药箱", opts);

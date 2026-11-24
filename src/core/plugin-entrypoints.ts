@@ -97,6 +97,40 @@ export function registerPluginEntrypoints(options: PluginEntrypointsOptions): Pl
         },
     });
 
+    // v3.8.12 移动端原生 #mobileBottomBar 接入：支持将小驴管家钉入原生底栏
+    if (typeof plugin.addDock === "function") {
+        try {
+            plugin.addDock({
+                config: {
+                    position: "RightBottom",
+                    size: { width: 340, height: 0 },
+                    icon: "iconLvHome",
+                    title: String(i18n.butler ?? "小驴管家"),
+                },
+                data: {},
+                type: "lv-home-dock",
+                init(dock: { element: HTMLElement }) {
+                    if (mountTab && dock?.element) {
+                        const um = mountTab(dock.element);
+                        if (um) unmounts.set(dock.element, um);
+                    }
+                },
+                destroy() {
+                    /* dock unmount handled by WeakMap when element removed */
+                },
+                mobileModel(element: Element) {
+                    const um = mountTab ? mountTab(element) : undefined;
+                    return {
+                        element,
+                        destroy: () => {
+                            try { um?.(); } catch { /* soft */ }
+                        },
+                    } as any;
+                },
+            });
+        } catch { /* fallback to mobileController */ }
+    }
+
     // 启动前排查并清除任何残留的历史顶栏与状态栏节点，确保全局唯一
     if (typeof document !== "undefined") {
         const staleIcons = document.querySelectorAll(

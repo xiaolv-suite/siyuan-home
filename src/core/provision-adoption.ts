@@ -8,7 +8,7 @@ import type { ModuleSchema } from "./schema";
 import {
     sql,
     getHPathByID,
-    createAttributeView,
+    createAndBindAttributeView,
     openNotebook,
 } from "./siyuan";
 import { errText } from "./settings";
@@ -20,7 +20,8 @@ import {
     ensureNotebook,
     ledgerHPath,
     findLedgerDoc,
-    findAvBlockInDoc,
+    findAvBlockRefInDoc,
+    verifyAvRefBound,
     ensureColumns,
     stableAvSeed,
 } from "./provision-common";
@@ -82,24 +83,32 @@ export async function bindExistingDoc(
     const notebookRows = await sql<{ box: string }>(`SELECT box FROM blocks WHERE id='${docId.replace(/'/g, "''")}' LIMIT 1`);
     const notebookId = notebookRows[0]?.box;
 
-    let avId = await findAvBlockInDoc(docId);
+    let avRef = await findAvBlockRefInDoc(docId);
     let provisional = false;
     let provisionError: string | undefined;
 
-    if (!avId) {
+    if (!avRef) {
         try {
-            avId = await createAttributeView(docId, stableAvSeed(moduleId, docId), { idempotencyKey: `bind:av:${moduleId}:${docId}` });
+            const bound = await createAndBindAttributeView(docId, stableAvSeed(moduleId, docId), {
+                idempotencyKey: `bind:av:${moduleId}:${docId}`,
+                schema: "home-ledger-v2",
+            });
+            avRef = { avId: bound.avId, avBlockId: bound.avBlockId, fromLiveDom: true };
         } catch (e) {
             provisional = true;
             provisionError = errText(e);
         }
     }
 
+    const avId = avRef?.avId;
     const memberAvId = moduleId === "members" ? undefined : settings.dbRefs.members?.avId;
     const { columns, error } = await ensureColumns(avId, schema, undefined, moduleId, opts, memberAvId);
     const dbRef: DbRef = {
         docId,
         avId: avId ?? undefined,
+        avBlockId: avRef?.avBlockId,
+        schema: "home-ledger-v2",
+        schemaVersion: 2,
         notebook: notebookId,
         provisional,
         columns,
@@ -146,6 +155,7 @@ export async function discoverAndAdoptAllLedgers(
             try {
                 const hp = await getHPathByID(existing.docId);
                 if (hp) {
+                    await verifyAvRefBound(existing);
                     const memberAvId = moduleId === "members" ? undefined : settings.dbRefs.members?.avId;
                     const { columns, error } = await ensureColumns(existing.avId, schema, existing.columns, moduleId, { resolveName }, memberAvId);
                     existing.columns = columns;
@@ -153,7 +163,7 @@ export async function discoverAndAdoptAllLedgers(
                     report.alreadyReadyCount++;
                     continue;
                 }
-            } catch { /* doc missing or invalid */ }
+            } catch { /* doc missing or binding torn */ }
         }
 
         // 尝试自动找回
@@ -172,22 +182,28 @@ export async function discoverAndAdoptAllLedgers(
                 await openNotebook(actualNb, { retries: 1 });
             } catch { /* ignore */ }
 
-            let avId = await findAvBlockInDoc(found.id);
-            if (!avId) {
+            let avRef = await findAvBlockRefInDoc(found.id);
+            if (!avRef) {
                 try {
-                    avId = await createAttributeView(found.id, stableAvSeed(moduleId, found.id), {
+                    const bound = await createAndBindAttributeView(found.id, stableAvSeed(moduleId, found.id), {
                         idempotencyKey: `adopt:av:${moduleId}:${found.id}`,
+                        schema: "home-ledger-v2",
                     });
+                    avRef = { avId: bound.avId, avBlockId: bound.avBlockId, fromLiveDom: true };
                 } catch {
                     // provisional
                 }
             }
+            const avId = avRef?.avId;
             const memberAvId = moduleId === "members" ? undefined : settings.dbRefs.members?.avId;
             const { columns, error } = await ensureColumns(avId, schema, existing?.columns, moduleId, { resolveName }, memberAvId);
             settings.dbRefs[moduleId] = {
                 ...existing,
                 docId: found.id,
                 avId: avId ?? undefined,
+                avBlockId: avRef?.avBlockId ?? existing?.avBlockId,
+                schema: "home-ledger-v2",
+                schemaVersion: 2,
                 notebook: actualNb,
                 columns,
                 provisional: !avId,

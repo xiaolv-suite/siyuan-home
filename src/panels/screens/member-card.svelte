@@ -4,7 +4,6 @@
     import { Menu } from "siyuan";
     import { showDocTreeNativeMenu } from "@/libs/lv-notice-kit";
     import { queryDocBox } from "@/core/sql-coalescer";
-    import { memberHue } from "@/core/format";
     import { calculateRetirement } from "@/core/retirement";
     import { getContactsBridge } from "@/libs/contact-picker";
     import ActivityFeed from "../activity-feed.svelte";
@@ -151,7 +150,7 @@
                 <img class="lv-avatar lg lv-person-avatar-image" src={new URL(avatarPath, location.origin).href}
                     alt={m.name} width="44" height="44" decoding="async" loading="lazy" />
             {:else}
-                <span class="lv-avatar lg lv-person-avatar-fallback" style="background:linear-gradient(135deg, hsl({memberHue(m.id)} 62% 52%), hsl({(memberHue(m.id) + 42) % 360} 62% 40%))">{m.name.slice(0, 1)}</span>
+                <span class="lv-avatar lg lv-person-avatar-fallback">{m.name.slice(0, 1)}</span>
             {/if}
             <div class="lv-person-name">
                 <b>{m.name}</b>

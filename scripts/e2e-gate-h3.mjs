@@ -103,7 +103,7 @@ async function waitKernelReady(api) {
     throw new Error("Kernel boot timeout");
 }
 
-async function waitAndRegisterChromePids({ run, shared, registerBrowserPid, markBrowserUnverified }) {
+async function waitAndRegisterChromePids({ run, shared, registerBrowserPid, markBrowserRegistrationComplete, markBrowserUnverified }) {
     const deadline = Date.now() + 2500;
     let pids = [];
     let lastErr = null;
@@ -129,6 +129,7 @@ async function waitAndRegisterChromePids({ run, shared, registerBrowserPid, mark
     for (const pid of pids) {
         registerBrowserPid(pid);
     }
+    markBrowserRegistrationComplete();
     return pids;
 }
 
@@ -149,6 +150,7 @@ async function main() {
             startKernel,
             stopAndVerifyKernel,
             markBrowserLaunchStarted,
+            markBrowserRegistrationComplete,
             markBrowserUnverified,
             markBrowserCloseError,
             registerBrowserPid,
@@ -192,6 +194,7 @@ async function main() {
                     run,
                     shared,
                     registerBrowserPid,
+                    markBrowserRegistrationComplete,
                     markBrowserUnverified,
                 });
                 step("0b. 受管 Chrome PID 归属核验登记", registeredPids.length > 0, `pids=${JSON.stringify(registeredPids)}`);
@@ -301,6 +304,7 @@ async function main() {
                 await sleep(600);
                 await page.screenshot({ path: path.join(SHOT_DIR, "gate-h3-overview-light.png"), fullPage: false });
 
+                // ── 4a. 产品 UI 写入路径：在台账视图新建「理想L7」与「比亚迪汉EV-待删」 ──
                 await page.evaluate(() => {
                     const p = window.siyuan.ws.app.plugins.find((x) => x.name === "siyuan-home");
                     p.openModuleTab("vehicles");
@@ -308,17 +312,78 @@ async function main() {
                 await page.locator("#lv-panel-ledger").first().waitFor({ state: "visible", timeout: 15000 });
                 await sleep(800);
 
-                await page.locator("#lv-panel-ledger .lv-ledger-new-btn").first().click();
-                await page.locator("#lv-new-name").first().waitFor({ state: "visible", timeout: 10000 });
-                await sleep(300);
+                const addVehicleViaUi = async (name, plate, mileage) => {
+                    await page.locator("#lv-panel-ledger .lv-ledger-new-btn").first().click();
+                    await page.locator("#lv-new-name").first().waitFor({ state: "visible", timeout: 10000 });
+                    await sleep(250);
+                    await page.locator("#lv-new-name").fill(name);
+                    if (await page.locator("#lv-new-plate").count()) await page.locator("#lv-new-plate").fill(plate);
+                    if (await page.locator("#lv-new-mileage").count()) await page.locator("#lv-new-mileage").fill(mileage);
+                    await page.locator(".lv-sheet .lv-btn.primary, .lv-modal .lv-btn.primary").first().click();
+                    await sleep(1500);
+                };
 
-                await page.locator("#lv-new-name").fill("理想L7");
-                if (await page.locator("#lv-new-plate").count()) await page.locator("#lv-new-plate").fill("苏A·88L21");
-                if (await page.locator("#lv-new-mileage").count()) await page.locator("#lv-new-mileage").fill("38400");
+                await addVehicleViaUi("理想L7", "苏A·88L21", "38400");
+                await addVehicleViaUi("比亚迪汉EV-待删", "苏A·99999", "12000");
 
-                await page.locator(".lv-sheet .lv-btn.primary, .lv-modal .lv-btn.primary").first().click();
+                const uiLedgerRows = await page.locator("#lv-panel-ledger").innerText();
+                step(
+                    "4a. 产品 UI 写入路径：台账弹窗新建「理想L7」与「比亚迪汉EV-待删」成功落库回显",
+                    uiLedgerRows.includes("理想L7") && uiLedgerRows.includes("比亚迪汉EV-待删"),
+                );
+
+                // ── 4b. 产品 UI 写入路径：经「快速记录 · 日常流水（加油/充电）」记入当日日记 ──
+                await page.evaluate(() => {
+                    const p = window.siyuan.ws.app.plugins.find((x) => x.name === "siyuan-home");
+                    p.panelScreenSwitch?.("overview");
+                });
+                await page.locator("#lv-panel-overview").first().waitFor({ state: "visible", timeout: 10000 });
+                await sleep(500);
+
+                await page.locator('.lv-quick-flow-grid .lv-flow-btn:has-text("加油/充电")').first().click();
+                await page.locator("#lv-fuel-veh").first().waitFor({ state: "visible", timeout: 10000 });
+                await sleep(350);
+
+                // 选择「比亚迪汉EV-待删」并录入加油 ¥260.00 / 32.5L / 12500km
+                const delVehicleOptVal = await page.evaluate(() => {
+                    const sel = document.querySelector("#lv-fuel-veh");
+                    const opt = Array.from(sel?.options || []).find((o) => o.textContent?.includes("比亚迪汉EV-待删"));
+                    return opt?.value || "";
+                });
+                assert.ok(delVehicleOptVal, "比亚迪汉EV-待删未出现在快速加油车辆下拉中");
+                await page.locator("#lv-fuel-veh").selectOption(delVehicleOptVal);
+                await page.locator("#lv-fuel-liters").fill("32.5");
+                await page.locator("#lv-fuel-amount").fill("260");
+                await page.locator("#lv-fuel-mileage").fill("12500");
+                await page.locator(".lv-sheet-foot .lv-btn.primary").first().click();
                 await sleep(1800);
 
+                // 轮询等待 SiYuan SQLite 属性索引落库（最长 6s）
+                let uiDiaryBlockInfo = null;
+                for (let attempt = 0; attempt < 24 && !uiDiaryBlockInfo; attempt++) {
+                    uiDiaryBlockInfo = await page.evaluate(async (targetId) => {
+                        const sqlRes = await (await fetch("/api/query/sql", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                                stmt: `SELECT b.id, b.root_id, b.content, b.ial FROM attributes a JOIN blocks b ON b.id=a.block_id WHERE a.name='custom-lv-target' AND a.value='${targetId.replace(/'/g, "''")}' LIMIT 5`,
+                            }),
+                        })).json();
+                        const row = (sqlRes?.data || [])[0];
+                        const amtMatch = String(row?.ial || "").match(/custom-lv-amount="([^"]+)"/);
+                        return row
+                            ? { blockId: row.id, dailyDocId: row.root_id, content: row.content, ial: row.ial, amount: amtMatch?.[1] || "" }
+                            : null;
+                    }, delVehicleOptVal);
+                    if (!uiDiaryBlockInfo) await sleep(250);
+                }
+                step(
+                    "4b. 产品 UI 写入路径：快速加油流水经 diary-envelope 真实落盘今日日记",
+                    Boolean(uiDiaryBlockInfo?.blockId && uiDiaryBlockInfo?.dailyDocId && uiDiaryBlockInfo?.amount),
+                    JSON.stringify(uiDiaryBlockInfo),
+                );
+
+                // ── 4c. API 50 行批写与 rich:null Format 17 文档渲染压测（据实标记为 API 造数验证） ──
                 const batchSummary = await page.evaluate(async () => {
                     const p = window.siyuan.ws.app.plugins.find((x) => x.name === "siyuan-home");
                     const ref = p.settings.dbRefs.vehicles;
@@ -327,7 +392,6 @@ async function main() {
                     const plateKeyID = ref.columns.plate;
                     const mileageKeyID = ref.columns.mileage;
 
-                    const delCarId = "20261125013000-delcar1";
                     const makeBatch = (arr) =>
                         arr.map((r) => [
                             { keyID: pkKeyID, isDetached: true, itemID: r.id, type: "block", block: { id: r.id, content: r.name }, rich: null },
@@ -335,15 +399,12 @@ async function main() {
                             ...(mileageKeyID ? [{ keyID: mileageKeyID, type: "number", number: { content: r.mileage, isNotEmpty: true } }] : []),
                         ]);
 
-                    const fifty = [
-                        { id: delCarId, name: "比亚迪汉EV-待删", plate: "苏A·99999", mileage: 12000 },
-                        ...Array.from({ length: 49 }, (_, i) => ({
-                            id: `20261125013001-b${String(i + 1).padStart(6, "0")}`,
-                            name: `测试车队-${String(i + 1).padStart(2, "0")}`,
-                            plate: `苏A·T${String(i + 1).padStart(4, "0")}`,
-                            mileage: 1000 + i * 100,
-                        })),
-                    ];
+                    const fifty = Array.from({ length: 50 }, (_, i) => ({
+                        id: `20261125013001-b${String(i + 1).padStart(6, "0")}`,
+                        name: `测试车队-${String(i + 1).padStart(2, "0")}`,
+                        plate: `苏A·T${String(i + 1).padStart(4, "0")}`,
+                        mileage: 1000 + i * 100,
+                    }));
                     for (let i = 0; i < fifty.length; i += 20) {
                         const res = await fetch("/api/av/appendAttributeViewDetachedBlocksWithValues", {
                             method: "POST",
@@ -366,8 +427,6 @@ async function main() {
                         return c?.value?.block?.content ?? c?.value?.text?.content ?? "";
                     };
                     const targetRow = rows.find((r) => cellTextOf(r) === "测试车队-01") || rows[0];
-                    const delRow = rows.find((r) => cellTextOf(r) === "比亚迪汉EV-待删") || rows[1];
-                    const realDelCarId = delRow?.id || delCarId;
                     const pkCell = targetRow.cells.find((c) => c.value?.keyID === pkKeyID);
                     const updRes = await fetch("/api/av/setAttributeViewBlockAttr", {
                         method: "POST",
@@ -385,12 +444,11 @@ async function main() {
 
                     return {
                         rowCount: renderJson.data.view.rowCount,
-                        delCarId: realDelCarId,
                         docId: ref.docId,
                         avId,
                     };
                 });
-                step("4. 真实录入 + 50行批写 + rich:null 主键覆写", batchSummary.rowCount >= 51, `rowCount=${batchSummary.rowCount}`);
+                step("4c. API 50行批写造数 + rich:null 主键覆写", batchSummary.rowCount >= 52, `rowCount=${batchSummary.rowCount}`);
 
                 await page.evaluate((docId) => {
                     const p = window.siyuan.ws.app.plugins.find((x) => x.name === "siyuan-home");
@@ -410,7 +468,7 @@ async function main() {
                     );
                     const allText = avNode.textContent || "";
                     return {
-                        ok: domAvId === expectedAvId && rows.length > 0 && allText.includes("理想L7") && allText.includes("测试车队-01(已校准)"),
+                        ok: domAvId === expectedAvId && rows.length > 0 && allText.includes("理想L7") && allText.includes("比亚迪汉EV-待删") && allText.includes("测试车队-01(已校准)"),
                         domAvId,
                         renderedRowsCount: rows.length,
                         hasIdealL7: allText.includes("理想L7"),
@@ -419,67 +477,58 @@ async function main() {
                     };
                 }, batchSummary.avId);
                 step(
-                    "5. Gate-H3 核心门禁：真实台账文档正文 AV 表格 DOM 100% 渲染新行与列值",
+                    "5. Gate-H3 核心门禁：真实台账文档正文 AV 表格 DOM 100% 渲染产品 UI 新行与 50 行批写列值",
                     avDocAssert.ok,
                     `domAvId=${avDocAssert.domAvId}, rows=${avDocAssert.renderedRowsCount}, sample=${JSON.stringify(avDocAssert.sampleRows)}`,
                 );
 
                 await page.screenshot({ path: path.join(SHOT_DIR, "gate-h3-doc-av-table.png"), fullPage: false });
 
-                const diaryCheck = await page.evaluate(async (delCarId) => {
-                    const p = window.siyuan.ws.app.plugins.find((x) => x.name === "siyuan-home");
-                    const today = new Date();
-                    const ymd = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-                    const nbRes = await (await fetch("/api/notebook/lsNotebooks", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })).json();
-                    const dailyNb = nbRes.data.notebooks.find((n) => n.name === "日常笔记") || nbRes.data.notebooks[0];
-                    const dnRes = await (await fetch("/api/filetree/createDailyNote", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ notebook: dailyNb.id }),
-                    })).json();
-                    const dailyDocId = dnRes.data?.id || dnRes.data;
-
-                    const blockId = "20261125014000-gateh3f";
-                    const dom = `<div data-type="NodeList" data-subtype="u"><div data-type="NodeListItem" data-subtype="u" data-node-id="${blockId}" custom-lv-source="siyuan-home" custom-lv-schema="home-event-v2" custom-lv-event-id="evt-gate-h3-fuel" custom-lv-revision="1" custom-lv-type="event-log" custom-lv-module="vehicles" custom-lv-action="fuel" custom-lv-avid="${p.settings.dbRefs.vehicles.avId}" custom-lv-target="${delCarId}" custom-lv-biz-date="${ymd}" custom-lv-recorded-at="${ymd}T10:30:00+08:00" custom-lv-amount="260.00" custom-lv-quantity="32.5" custom-lv-odometer="12500"><div data-type="NodeParagraph"><div contenteditable="true">10:30 🚗 车辆加油：比亚迪汉EV-待删 · 32.5L · ¥260.00 (12,500km) #车辆 #加油</div></div></div></div>`;
-                    await fetch("/api/block/appendBlock", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ dataType: "dom", parentID: dailyDocId, data: dom }),
-                    });
-
-                    await fetch("/api/av/removeAttributeViewBlocks", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ avID: p.settings.dbRefs.vehicles.avId, srcIDs: [delCarId] }),
-                    });
-                    return { dailyDocId, blockId };
-                }, batchSummary.delCarId);
-
+                // ── 6. 打开真实今日日记文档，验证产品 UI 写入的流水块在正文 DOM 可读且含完整 custom-lv-* ──
                 await page.evaluate((docId) => {
                     const p = window.siyuan.ws.app.plugins.find((x) => x.name === "siyuan-home");
                     p.showTabDocs(docId);
-                }, diaryCheck.dailyDocId);
+                }, uiDiaryBlockInfo.dailyDocId);
                 await sleep(1000);
 
-                const dailyDomAssert = await page.evaluate((blockId) => {
+                const dailyDomAssert = await page.evaluate(({ blockId, expectedAmt }) => {
                     const blk = document.querySelector(`.protyle-wysiwyg [data-node-id="${blockId}"]`);
                     const text = blk?.textContent || "";
                     return {
                         found: Boolean(blk),
-                        hasText: text.includes("¥260.00") && text.includes("车辆加油"),
+                        hasText: text.includes(expectedAmt) && text.includes("车辆加油"),
                         attrSource: blk?.getAttribute("custom-lv-source"),
                         attrEventId: blk?.getAttribute("custom-lv-event-id"),
+                        text,
                     };
-                }, diaryCheck.blockId);
+                }, { blockId: uiDiaryBlockInfo.blockId, expectedAmt: uiDiaryBlockInfo.amount });
                 step(
                     "6. 当日日记文档 DOM 流水落盘可读 + custom-lv-* 完整保留",
                     dailyDomAssert.found && dailyDomAssert.hasText && dailyDomAssert.attrSource === "siyuan-home",
                     JSON.stringify(dailyDomAssert),
                 );
 
+                // ── 7a. 产品 UI 删除「比亚迪汉EV-待删」──
                 await page.evaluate(() => {
                     const p = window.siyuan.ws.app.plugins.find((x) => x.name === "siyuan-home");
                     p.showTab();
+                    p.openModuleTab("vehicles");
+                });
+                await page.locator("#lv-panel-ledger").first().waitFor({ state: "visible", timeout: 15000 });
+                await sleep(800);
+
+                await page.locator('#lv-panel-ledger .lv-vehicle-card:has-text("比亚迪汉EV-待删") .lv-vehicle-title').first().click();
+                await page.locator("#lv-detail-del").first().waitFor({ state: "visible", timeout: 10000 });
+                await page.locator("#lv-detail-del").click();
+                await sleep(400);
+                const confirmDelBtn = page.locator(".b3-dialog").last().locator(".b3-dialog__action button:not(.b3-button--cancel)");
+                await confirmDelBtn.waitFor({ state: "visible", timeout: 5000 });
+                await confirmDelBtn.click();
+                await sleep(1500);
+
+                // ── 7b. 切回总览最近记录，验证 Gate-4「来源已失效」+ 历史花费零丢失 ──
+                await page.evaluate(() => {
+                    const p = window.siyuan.ws.app.plugins.find((x) => x.name === "siyuan-home");
                     p.panelScreenSwitch?.("overview");
                 });
                 await page.locator(".lv-home").first().waitFor({ state: "visible", timeout: 15000 });
@@ -495,9 +544,9 @@ async function main() {
 
                 const gate4Text = await activitySec.innerText();
                 step(
-                    "7. Gate-4 删车后聚合视图显示「来源已失效」且 ¥260.00 花费零丢失",
-                    gate4Text.includes("来源已失效") && gate4Text.includes("260"),
-                    `hasSourceInvalidated=${gate4Text.includes("来源已失效")}, hasAmount=${gate4Text.includes("260")}`,
+                    `7. Gate-4 产品 UI 删车后聚合视图显示「来源已失效」且 ¥${uiDiaryBlockInfo.amount} 花费零丢失`,
+                    gate4Text.includes("来源已失效") && gate4Text.includes(uiDiaryBlockInfo.amount),
+                    `hasSourceInvalidated=${gate4Text.includes("来源已失效")}, hasAmount=${gate4Text.includes(uiDiaryBlockInfo.amount)}`,
                 );
 
                 for (const screenId of ["reminders", "ledger", "members", "overview"]) {

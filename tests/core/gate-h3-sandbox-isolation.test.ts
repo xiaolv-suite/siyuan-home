@@ -146,10 +146,11 @@ describe("Gate-H3 隔离沙箱 Fail-Closed 与受管 Chrome 负例回归", () =>
         await expect(
             runInGateH3Sandbox(
                 { port: 32462, shared: mockShared, registerSignals: false, releaseWaitMs: 50 },
-                async ({ startKernel, markBrowserLaunchStarted, registerBrowserPid, markBrowserCloseError }) => {
+                async ({ startKernel, markBrowserLaunchStarted, registerBrowserPid, markBrowserRegistrationComplete, markBrowserCloseError }) => {
                     await startKernel();
                     markBrowserLaunchStarted();
                     registerBrowserPid(9991);
+                    markBrowserRegistrationComplete();
                     markBrowserCloseError(new Error("close failed"));
                 },
             ),
@@ -269,5 +270,99 @@ describe("Gate-H3 隔离沙箱 Fail-Closed 与受管 Chrome 负例回归", () =>
         expect(safeDeleteSpy).not.toHaveBeenCalled();
         expect(fs.existsSync(run.runDir)).toBe(true);
         expect(fs.existsSync(path.join(run.runDir, ".xiaolv-sandbox.json"))).toBe(true);
+    });
+
+    it("7. 负例（真实信号 + 纯函数）：部分浏览器 PID 登记后遇归属拒绝触发 SIGTERM（browserRegistrationComplete=false），只清退已核验部分 PID 与内核并保留沙箱目录与 marker", async () => {
+        const realShared = await loadSharedSandbox();
+        const run = makeFakeRun(32465);
+        const emergencyReports: any[] = [];
+        const emergencyCalls: any[] = [];
+        let exitCode: number | null = null;
+        const safeDeleteSpy = vi.fn(() => true);
+
+        const mockShared = {
+            ...realShared,
+            assertValidPort: vi.fn(),
+            getListeningPids: vi.fn(() => new Set()),
+            captureHostConfigHashes: vi.fn(() => ({ workspaceJson: "h1", portJson: "h2" })),
+            assertHostUnchanged: vi.fn(() => ({ ok: true })),
+            createSandboxRun: vi.fn(() => run),
+            startIsolatedKernel: vi.fn(async ({ onSpawn }) => {
+                const info = { child: null, pid: 77705, port: 32465, expectedMarker: { kernelPid: 77705, kernelCreatedAtMs: null } };
+                onSpawn?.(info);
+                return info;
+            }),
+            inspectProcessIdentity: vi.fn((pid) => {
+                if (pid === 44551 || pid === 44552) {
+                    return { pid, name: "chrome.exe", executablePath: realShared.CHROME_PATH, creationTimeMs: 1700000000000, commandLine: `--user-data-dir="${run.browserProfileDir}"` };
+                }
+                return null;
+            }),
+            verifyBrowserProcessOwnership: vi.fn((proc) => {
+                if (proc?.pid === 44551) return { owned: true, reason: "verified" };
+                return { owned: false, reason: "browser_user_data_dir_mismatch:wrong-profile" };
+            }),
+            cleanupVerifiedBrowserPids: vi.fn(async (entries) => entries.map((e: any) => ({ pid: e.pid, released: true }))),
+            stopIsolatedKernel: vi.fn(async () => ({ httpExitSent: true, probeError: null })),
+            waitForPortFree: vi.fn(async () => true),
+            emergencyCleanupSandbox: vi.fn((args) => {
+                emergencyCalls.push({ runDir: args.run.runDir, browserEntries: [...args.browserEntries], spawnedPid: args.spawned?.pid });
+                return realShared.emergencyCleanupSandbox(args);
+            }),
+            safeDeleteSandboxRun: safeDeleteSpy,
+        };
+
+        await expect(
+            runInGateH3Sandbox(
+                {
+                    port: 32465,
+                    shared: mockShared,
+                    registerSignals: true,
+                    releaseWaitMs: 50,
+                    onEmergencyCleanup: (rep) => emergencyReports.push(rep),
+                    exitFn: (code) => { exitCode = code; },
+                },
+                async ({ startKernel, markBrowserLaunchStarted, registerBrowserPid }) => {
+                    await startKernel();
+                    markBrowserLaunchStarted();
+                    registerBrowserPid(44551);
+                    try {
+                        registerBrowserPid(44552);
+                    } catch (err) {
+                        process.emit("SIGTERM", "SIGTERM");
+                        throw err;
+                    }
+                },
+            ),
+        ).rejects.toThrow(/SANDBOX-BROWSER-UNVERIFIED/);
+
+        expect(exitCode).toBe(143);
+        expect(emergencyCalls).toHaveLength(1);
+        expect(emergencyCalls[0].runDir).toBe("");
+        expect(emergencyCalls[0].browserEntries.map((b: any) => b.pid)).toEqual([44551]);
+        expect(emergencyCalls[0].spawnedPid).toBe(77705);
+        expect(emergencyReports[0]).toMatchObject({
+            browsersCleared: false,
+            dirDeleted: false,
+            preservedForDoctor: true,
+        });
+        expect(safeDeleteSpy).not.toHaveBeenCalled();
+        expect(fs.existsSync(run.runDir)).toBe(true);
+        expect(fs.existsSync(path.join(run.runDir, ".xiaolv-sandbox.json"))).toBe(true);
+
+        // 纯函数直接复测：部分登记（1 个 PID 在列但 browserRegistrationComplete=false）也必须保留目录
+        const partialDirect = performEmergencyCleanup({
+            shared: mockShared,
+            run,
+            spawned: null,
+            browserEntries: [{ pid: 44551, createdAtMs: 1700000000000 }],
+            browserLaunchStarted: true,
+            browserRegistrationComplete: false,
+            releaseWaitMs: 50,
+        });
+        expect(partialDirect.dirDeleted).toBe(false);
+        expect(partialDirect.preservedForDoctor).toBe(true);
+        expect(partialDirect.preserveReason).toBe("browser_pid_registration_incomplete");
+        expect(fs.existsSync(run.runDir)).toBe(true);
     });
 });

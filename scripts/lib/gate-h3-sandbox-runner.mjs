@@ -144,12 +144,13 @@ export function performEmergencyCleanup({
     spawned = null,
     browserEntries = [],
     browserLaunchStarted = false,
+    browserRegistrationComplete = false,
     browserUnverifiedReason = null,
     browserCloseError = null,
     releaseWaitMs = 2000,
 }) {
     const browserStateUncertain = Boolean(
-        (browserLaunchStarted && (!Array.isArray(browserEntries) || browserEntries.length === 0))
+        (browserLaunchStarted && (!browserRegistrationComplete || !Array.isArray(browserEntries) || browserEntries.length === 0))
         || browserUnverifiedReason
         || browserCloseError,
     );
@@ -176,7 +177,7 @@ export function performEmergencyCleanup({
         preserveReason:
             browserUnverifiedReason
             || browserCloseError
-            || "browser_launch_started_without_verified_pids",
+            || (!browserRegistrationComplete ? "browser_pid_registration_incomplete" : "browser_launch_started_without_verified_pids"),
     };
 }
 
@@ -283,6 +284,7 @@ export async function runInGateH3Sandbox(
         shared: injectedShared = null,
         registerSignals = true,
         onEmergencyCleanup = null,
+        exitFn = (code) => process.exit(code),
     } = {},
     fn,
 ) {
@@ -303,6 +305,7 @@ export async function runInGateH3Sandbox(
     let bodyThrew = false;
     const browserEntries = [];
     let browserLaunchStarted = false;
+    let browserRegistrationComplete = false;
     let browserUnverifiedReason = null;
     let browserCloseError = null;
     const cleanupErrors = [];
@@ -316,6 +319,7 @@ export async function runInGateH3Sandbox(
                 spawned,
                 browserEntries,
                 browserLaunchStarted,
+                browserRegistrationComplete,
                 browserUnverifiedReason,
                 browserCloseError,
                 releaseWaitMs,
@@ -323,21 +327,23 @@ export async function runInGateH3Sandbox(
             onEmergencyCleanup?.(out);
             return out;
         } catch {
-            return { dirDeleted: false, preservedForDoctor: true };
+            const fallback = { dirDeleted: false, preservedForDoctor: true };
+            onEmergencyCleanup?.(fallback);
+            return fallback;
         }
     };
 
     const onSigInt = () => {
         emergencyCleanup();
-        process.exit(130);
+        exitFn(130);
     };
     const onSigBreak = () => {
         emergencyCleanup();
-        process.exit(131);
+        exitFn(131);
     };
     const onSigTerm = () => {
         emergencyCleanup();
-        process.exit(143);
+        exitFn(143);
     };
     const onUncaught = (err) => {
         emergencyCleanup();
@@ -385,10 +391,16 @@ export async function runInGateH3Sandbox(
 
         const markBrowserLaunchStarted = () => {
             browserLaunchStarted = true;
+            browserRegistrationComplete = false;
+        };
+
+        const markBrowserRegistrationComplete = () => {
+            browserRegistrationComplete = true;
         };
 
         const markBrowserUnverified = (reason) => {
             browserUnverifiedReason = String(reason || "browser_unverified");
+            browserRegistrationComplete = false;
         };
 
         const markBrowserCloseError = (err) => {
@@ -398,6 +410,7 @@ export async function runInGateH3Sandbox(
         const registerBrowserPid = (p) => {
             if (!Number.isInteger(p) || p < 1) {
                 browserUnverifiedReason = `invalid_browser_pid:${String(p)}`;
+                browserRegistrationComplete = false;
                 throw new Error(`[SANDBOX-BROWSER-UNVERIFIED] ${browserUnverifiedReason}`);
             }
             let proc = null;
@@ -405,11 +418,13 @@ export async function runInGateH3Sandbox(
                 proc = shared.inspectProcessIdentity(p);
             } catch (err) {
                 browserUnverifiedReason = `browser_inspect_failed:${err instanceof Error ? err.message : String(err)}`;
+                browserRegistrationComplete = false;
                 throw err;
             }
             const own = shared.verifyBrowserProcessOwnership(proc, run, proc?.creationTimeMs);
             if (!own.owned) {
                 browserUnverifiedReason = `browser_ownership_failed:${own.reason}`;
+                browserRegistrationComplete = false;
                 throw new Error(`[SANDBOX-BROWSER-UNVERIFIED] ${browserUnverifiedReason}`);
             }
             if (!browserEntries.some((b) => b.pid === p)) {
@@ -424,6 +439,7 @@ export async function runInGateH3Sandbox(
             startKernel,
             stopAndVerifyKernel,
             markBrowserLaunchStarted,
+            markBrowserRegistrationComplete,
             markBrowserUnverified,
             markBrowserCloseError,
             registerBrowserPid,
@@ -465,6 +481,12 @@ export async function runInGateH3Sandbox(
                             `[SANDBOX-CLEANUP-UNVERIFIED] Browser launch started but 0 verified PIDs registered (${browserUnverifiedReason || "unverified"})`,
                         ),
                     );
+                } else if (!browserRegistrationComplete) {
+                    cleanupErrors.push(
+                        new Error(
+                            `[SANDBOX-CLEANUP-UNVERIFIED] Browser PID registration incomplete (${browserUnverifiedReason || "partial_registration"})`,
+                        ),
+                    );
                 } else if (browserUnverifiedReason) {
                     cleanupErrors.push(
                         new Error(`[SANDBOX-CLEANUP-UNVERIFIED] Browser verification failed: ${browserUnverifiedReason}`),
@@ -476,6 +498,7 @@ export async function runInGateH3Sandbox(
                 }
                 browsersCleared = Boolean(
                     browserEntries.length > 0
+                    && browserRegistrationComplete
                     && !browserUnverifiedReason
                     && !browserCloseError
                     && allReleased,

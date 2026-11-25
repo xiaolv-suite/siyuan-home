@@ -3,6 +3,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { verifySandboxOwnership, sweepOrphans } from "../../scripts/lib/smoke-kernel.mjs";
+import { createSandboxRun } from "../../../scripts/e2e/shared/hermetic-sandbox.mjs";
 
 const tempDirs: string[] = [];
 
@@ -187,5 +188,51 @@ describe("smoke-kernel verifySandboxOwnership & sweepOrphans 靶场归属绑定�
         });
         expect(await sweepOrphans(m.api, { base: "http://127.0.0.1:19387" })).toBe(false);
         expect(m.removed).toEqual([]);
+    });
+
+    it("6. 真实 hermetic-sandbox createSandboxRun 契约：仅当 basename(ws)===ws 且 port+wsDir 精确绑定时允许自动发现与显式传入", async () => {
+        const runsRoot = makeTempDir("lvh-hermetic-runs-");
+        const run = createSandboxRun({ runsRoot, runId: "synthetic-marker-producer", port: 32187 });
+        const producerMarker = path.join(run.runDir, ".xiaolv-sandbox.json");
+
+        // 正向自动发现（<run>/ws 无 marker，由 <run>/.xiaolv-sandbox.json 且 wsDir===run.wsDir 精确绑定）
+        const mAuto = makeMockApi({ workspaceDir: run.wsDir });
+        expect(await sweepOrphans(mAuto.api, { base: run.baseURL })).toBe(true);
+        expect(mAuto.removed).toEqual(["scratch-1"]);
+
+        // 正向显式传入 producerMarker
+        const mExplicit = makeMockApi({ workspaceDir: run.wsDir });
+        expect(await sweepOrphans(mExplicit.api, { base: run.baseURL, markerPath: producerMarker })).toBe(true);
+        expect(mExplicit.removed).toEqual(["scratch-1"]);
+
+        // 负向：未绑定外置 marker（即使在 runsRoot 下）一律拒绝
+        const exteriorMarker = path.join(runsRoot, "incomplete-marker.json");
+        fs.writeFileSync(exteriorMarker, JSON.stringify({ marker: "xiaolv-wave0-sandbox" }));
+        const mExt = makeMockApi({ workspaceDir: run.wsDir });
+        expect(await sweepOrphans(mExt.api, { base: run.baseURL, markerPath: exteriorMarker })).toBe(false);
+        expect(mExt.removed).toEqual([]);
+
+        // 负向：同名父目录 marker 但 wsDir 指向另一个目录（伪冒绑定的其它 ws）→ 拒绝
+        const otherRun = createSandboxRun({ runsRoot, runId: "other-run", port: 32188 });
+        const forgedRunDir = makeTempDir("lvh-forged-run-");
+        const forgedWs = path.join(forgedRunDir, "ws");
+        fs.mkdirSync(forgedWs, { recursive: true });
+        fs.writeFileSync(
+            path.join(forgedRunDir, ".xiaolv-sandbox.json"),
+            JSON.stringify({ marker: "xiaolv-wave0-sandbox", port: 32189, wsDir: otherRun.wsDir }),
+        );
+        const mForged = makeMockApi({ workspaceDir: forgedWs });
+        expect(await sweepOrphans(mForged.api, { base: "http://127.0.0.1:32189" })).toBe(false);
+        expect(mForged.removed).toEqual([]);
+
+        // 负向：marker 缺 marker==="xiaolv-wave0-sandbox"（仅 owner 字段）→ 拒绝
+        const ownerOnlyWs = makeTempDir("lvh-owner-only-");
+        fs.writeFileSync(
+            path.join(ownerOnlyWs, ".xiaolv-sandbox.json"),
+            JSON.stringify({ owner: "xiaolv-sandbox", port: 32190, workspaceDir: ownerOnlyWs }),
+        );
+        const mOwnerOnly = makeMockApi({ workspaceDir: ownerOnlyWs });
+        expect(await sweepOrphans(mOwnerOnly.api, { base: "http://127.0.0.1:32190" })).toBe(false);
+        expect(mOwnerOnly.removed).toEqual([]);
     });
 });

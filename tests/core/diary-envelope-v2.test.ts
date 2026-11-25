@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import {
     DiaryAttributeValidationError,
     DiaryReadbackVerificationError,
@@ -108,6 +108,8 @@ function makeMemoryDiaryTransport() {
 describe("diary-envelope v2：DOM 原子写、Fail-Closed、分片 Tombstone 自愈与 Gate-4 (Wave 2 Pilot 1)", () => {
     afterEach(() => {
         setTransport(null);
+        vi.unstubAllGlobals();
+        vi.resetModules();
     });
 
     it("1. dataType:'dom' 单次原子写 + 全小写连字符 IAL 校验 + 违法大写/下划线拦截", async () => {
@@ -429,5 +431,160 @@ describe("diary-envelope v2：DOM 原子写、Fail-Closed、分片 Tombstone 自
         const saved = JSON.parse(files.get("/data/storage/petal/siyuan-home/events/devConcurrent-2026-11.json")!);
         expect(saved).toHaveLength(5);
         expect(saved.map((x: any) => x.eventId)).toEqual(["evt-c-1", "evt-c-2", "evt-c-3", "evt-c-4", "evt-c-5"]);
+    });
+
+    it("7a. 回归（终审HOLD-2）：无 Web Locks 时双独立 JS realm 共享同一分片 barrier 竞争，写后冲突重读合并重试使两条事件 100% 落盘", async () => {
+        vi.stubGlobal("navigator", {});
+        const { transport, files } = makeMemoryDiaryTransport();
+        const shardPath = "/data/storage/petal/siyuan-home/events/devDual-2026-11.json";
+
+        vi.resetModules();
+        const realm1 = await import("@/core/diary-envelope");
+        vi.resetModules();
+        const realm2 = await import("@/core/diary-envelope");
+
+        const origGet = transport.getFileText.bind(transport);
+        const origPut = transport.putFile.bind(transport);
+        let initialReads = 0;
+        let releaseInitialReads!: () => void;
+        const initialReadBarrier = new Promise<void>((res) => {
+            releaseInitialReads = res;
+        });
+        let putCount = 0;
+        let releaseFirstPut!: () => void;
+        const secondPutGate = new Promise<void>((res) => {
+            releaseFirstPut = res;
+        });
+
+        transport.getFileText = async (p) => {
+            if (p === shardPath && initialReads < 2) {
+                initialReads++;
+                if (initialReads === 2) releaseInitialReads();
+                else await initialReadBarrier;
+            }
+            return origGet(p);
+        };
+        transport.putFile = async (p, c) => {
+            putCount++;
+            if (putCount === 1) {
+                await origPut(p, c);
+                // 在 realm1 完成 putFile 后、readback 前，先放行 realm2 覆写同一分片以制造真实跨 realm 写冲突
+                await secondPutGate;
+                return;
+            }
+            await origPut(p, c);
+            if (putCount === 2) releaseFirstPut();
+        };
+
+        const [r1, r2] = await Promise.all([
+            realm1.appendShardRecord(transport, "/data/storage/petal/siyuan-home", "devDual", {
+                eventId: "evt-realm-1",
+                revision: 1,
+                op: "upsert",
+                bizDate: "2026-11-25",
+                recordedAt: "2026-11-25T11:10:00+08:00",
+                updatedAt: "2026-11-25T11:10:00+08:00",
+                module: "vehicles",
+                action: "fuel",
+                target: "car-1",
+                blockId: "20261125111000-bk00001",
+                managedTextHash: sha256Hex("r1"),
+            }),
+            realm2.appendShardRecord(transport, "/data/storage/petal/siyuan-home", "devDual", {
+                eventId: "evt-realm-2",
+                revision: 1,
+                op: "upsert",
+                bizDate: "2026-11-25",
+                recordedAt: "2026-11-25T11:11:00+08:00",
+                updatedAt: "2026-11-25T11:11:00+08:00",
+                module: "vehicles",
+                action: "fuel",
+                target: "car-1",
+                blockId: "20261125111100-bk00002",
+                managedTextHash: sha256Hex("r2"),
+            }),
+        ]);
+
+        expect(r1.count).toBeGreaterThanOrEqual(1);
+        expect(r2.count).toBeGreaterThanOrEqual(1);
+        const finalRecords = JSON.parse(files.get(shardPath)!);
+        expect(finalRecords).toHaveLength(2);
+        const finalEventIds = finalRecords.map((x: any) => x.eventId).sort();
+        expect(finalEventIds).toEqual(["evt-realm-1", "evt-realm-2"]);
+    });
+
+    it("7b. 回归（终审HOLD-2）：同源 Web Locks 排队串行，双独立 realm 零冲突落盘且 seq 严格递增", async () => {
+        vi.resetModules();
+        const realm1 = await import("@/core/diary-envelope");
+        vi.resetModules();
+        const realm2 = await import("@/core/diary-envelope");
+
+        const envLocks = makeMemoryDiaryTransport();
+        const lockShardPath = "/data/storage/petal/siyuan-home/events/devWebLock-2026-11.json";
+        await Promise.all([
+            realm1.appendShardRecord(envLocks.transport, "/data/storage/petal/siyuan-home", "devWebLock", {
+                eventId: "evt-wl-1",
+                revision: 1,
+                op: "upsert",
+                bizDate: "2026-11-25",
+                recordedAt: "2026-11-25T11:12:00+08:00",
+                updatedAt: "2026-11-25T11:12:00+08:00",
+                module: "vehicles",
+                action: "fuel",
+                target: "car-1",
+                blockId: "20261125111200-bk00001",
+                managedTextHash: sha256Hex("wl1"),
+            }),
+            realm2.appendShardRecord(envLocks.transport, "/data/storage/petal/siyuan-home", "devWebLock", {
+                eventId: "evt-wl-2",
+                revision: 1,
+                op: "upsert",
+                bizDate: "2026-11-25",
+                recordedAt: "2026-11-25T11:13:00+08:00",
+                updatedAt: "2026-11-25T11:13:00+08:00",
+                module: "vehicles",
+                action: "fuel",
+                target: "car-1",
+                blockId: "20261125111300-bk00002",
+                managedTextHash: sha256Hex("wl2"),
+            }),
+        ]);
+        const wlFinal = JSON.parse(envLocks.files.get(lockShardPath)!);
+        expect(wlFinal).toHaveLength(2);
+        expect(wlFinal.map((x: any) => x.seq)).toEqual([1, 2]);
+    });
+
+    it("7c. 回归（终审HOLD-2）：写后冲突重读合并重试超过 3 次上限严格 Fail-Closed 抛 DiaryReadbackVerificationError", async () => {
+        vi.stubGlobal("navigator", {});
+        const { transport, files } = makeMemoryDiaryTransport();
+        const shardPath = "/data/storage/petal/siyuan-home/events/devRetryCap-2026-11.json";
+        let n = 0;
+        const origPut = transport.putFile.bind(transport);
+        transport.putFile = async (p, c) => {
+            await origPut(p, c);
+            n++;
+            // 每次写入后都被持续的并发外来事件覆写
+            files.set(
+                shardPath,
+                JSON.stringify([{ eventId: `evt-interfering-${n}`, revision: 1, seq: n, op: "upsert" }], null, 2),
+            );
+        };
+
+        await expect(
+            appendShardRecord(transport, "/data/storage/petal/siyuan-home", "devRetryCap", {
+                eventId: "evt-target-cap",
+                revision: 1,
+                op: "upsert",
+                bizDate: "2026-11-25",
+                recordedAt: "2026-11-25T11:14:00+08:00",
+                updatedAt: "2026-11-25T11:14:00+08:00",
+                module: "vehicles",
+                action: "fuel",
+                target: "car-1",
+                blockId: "20261125111400-bk00003",
+                managedTextHash: sha256Hex("cap"),
+            }),
+        ).rejects.toThrow(DiaryReadbackVerificationError);
+        expect(n).toBe(3);
     });
 });

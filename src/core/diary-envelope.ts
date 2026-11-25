@@ -498,18 +498,34 @@ export function getWriteShardMonth(recordedAt: string): string {
 }
 
 const shardWriteLocks = new Map<string, Promise<unknown>>();
+const MAX_SHARD_APPEND_ATTEMPTS = 3;
 
 function withShardWriteLock<T>(shardPath: string, fn: () => Promise<T>): Promise<T> {
-    const prev = shardWriteLocks.get(shardPath) ?? Promise.resolve();
-    const next = prev.catch(() => undefined).then(fn);
-    const marker = next.catch(() => undefined);
-    shardWriteLocks.set(shardPath, marker);
-    void marker.finally(() => {
-        if (shardWriteLocks.get(shardPath) === marker) {
-            shardWriteLocks.delete(shardPath);
-        }
-    });
-    return next;
+    const runInModuleQueue = (): Promise<T> => {
+        const prev = shardWriteLocks.get(shardPath) ?? Promise.resolve();
+        const next = prev.catch(() => undefined).then(fn);
+        const marker = next.catch(() => undefined);
+        shardWriteLocks.set(shardPath, marker);
+        void marker.finally(() => {
+            if (shardWriteLocks.get(shardPath) === marker) {
+                shardWriteLocks.delete(shardPath);
+            }
+        });
+        return next;
+    };
+
+    const navLocks =
+        typeof navigator !== "undefined"
+            ? (navigator as Navigator & {
+                  locks?: {
+                      request: <R>(name: string, cb: (lock: unknown) => Promise<R> | R) => Promise<R>;
+                  };
+              }).locks
+            : undefined;
+    if (navLocks && typeof navLocks.request === "function") {
+        return navLocks.request(`xiaolv-home-diary:${shardPath}`, () => runInModuleQueue());
+    }
+    return runInModuleQueue();
 }
 
 export function isConfirmedFileNotFoundError(err: unknown): boolean {
@@ -544,45 +560,79 @@ export async function appendShardRecord(
     const timestamp = record.recordedAt || record.deletedAt || record.updatedAt;
     const shardMonth = getWriteShardMonth(timestamp);
     const shardPath = `${storagePrefix}/events/${deviceId}-${shardMonth}.json`;
+    const eventKeyOf = (r: { eventId?: string; revision?: number; op?: string }) =>
+        `${String(r.eventId || "")}::${Number(r.revision || 0)}::${String(r.op || "")}`;
 
     return withShardWriteLock(shardPath, async () => {
-        let records: ShardEventRecord[] = [];
-        try {
-            const txt = await transport.getFileText(shardPath);
-            const parsed = JSON.parse(txt);
-            if (!Array.isArray(parsed)) {
-                throw new Error(`[DIARY-SHARD-CORRUPT] Shard ${shardPath} is not a JSON array`);
+        for (let attempt = 1; attempt <= MAX_SHARD_APPEND_ATTEMPTS; attempt++) {
+            let records: ShardEventRecord[] = [];
+            try {
+                const txt = await transport.getFileText(shardPath);
+                const parsed = JSON.parse(txt);
+                if (!Array.isArray(parsed)) {
+                    throw new Error(`[DIARY-SHARD-CORRUPT] Shard ${shardPath} is not a JSON array`);
+                }
+                records = parsed as ShardEventRecord[];
+            } catch (err) {
+                if (!isConfirmedFileNotFoundError(err)) {
+                    throw err instanceof Error ? err : new Error(String(err));
+                }
+                // 仅确认 404 / ENOENT / 不存在时视作新空分片，其余瞬时 I/O、权限或 JSON 损坏一律 Fail-Closed 抛错保留原文件
+                records = [];
             }
-            records = parsed as ShardEventRecord[];
-        } catch (err) {
-            if (!isConfirmedFileNotFoundError(err)) {
-                throw err instanceof Error ? err : new Error(String(err));
+
+            const prevCount = records.length;
+            const prevKeys = new Set(records.map((r) => eventKeyOf(r)));
+            const targetKey = eventKeyOf(record);
+
+            let fullRecord: ShardEventRecord | undefined = records.find((r) => eventKeyOf(r) === targetKey);
+            let seq: number;
+            if (fullRecord) {
+                seq = Number(fullRecord.seq || 0);
+            } else {
+                const maxSeq = records.reduce((m, r) => Math.max(m, Number(r.seq || 0)), 0);
+                seq = record.seq && record.seq > 0 ? record.seq : maxSeq + 1;
+                fullRecord = { ...record, seq } as ShardEventRecord;
+                records.push(fullRecord);
             }
-            // 仅确认 404 / ENOENT / 不存在时视作新空分片，其余瞬时 I/O、权限或 JSON 损坏一律 Fail-Closed 抛错保留原文件
-            records = [];
+
+            const serialized = JSON.stringify(records, null, 2);
+            const expectedHash = sha256Hex(serialized);
+            await transport.putFile(shardPath, serialized);
+
+            // 写后读回校验：确保分片真实落盘；若检测到跨 realm 并发覆写冲突，有界重读合并重试（最多 3 次）
+            const readBack = await transport.getFileText(shardPath);
+            if (sha256Hex(readBack) === expectedHash) {
+                return {
+                    shardPath,
+                    shardMonth,
+                    fileHash: expectedHash,
+                    count: records.length,
+                    seq,
+                };
+            }
+
+            let readBackRecords: ShardEventRecord[] | null = null;
+            try {
+                const parsedRb = JSON.parse(readBack);
+                if (Array.isArray(parsedRb)) readBackRecords = parsedRb as ShardEventRecord[];
+            } catch {
+                readBackRecords = null;
+            }
+
+            const hasConcurrentExternalWrite =
+                readBackRecords !== null &&
+                readBackRecords.length >= prevCount &&
+                readBackRecords.some((r) => {
+                    const k = eventKeyOf(r);
+                    return !prevKeys.has(k) && k !== targetKey;
+                });
+
+            if (!hasConcurrentExternalWrite || attempt >= MAX_SHARD_APPEND_ATTEMPTS) {
+                throw new DiaryReadbackVerificationError(`Shard readback hash mismatch for ${shardPath}`);
+            }
         }
-
-        const maxSeq = records.reduce((m, r) => Math.max(m, Number(r.seq || 0)), 0);
-        const seq = record.seq && record.seq > 0 ? record.seq : maxSeq + 1;
-        const fullRecord: ShardEventRecord = { ...record, seq } as ShardEventRecord;
-        records.push(fullRecord);
-        const serialized = JSON.stringify(records, null, 2);
-        const expectedHash = sha256Hex(serialized);
-        await transport.putFile(shardPath, serialized);
-
-        // 写后读回校验：确保分片真实落盘且未遭截断或并发覆盖
-        const readBack = await transport.getFileText(shardPath);
-        if (sha256Hex(readBack) !== expectedHash) {
-            throw new DiaryReadbackVerificationError(`Shard readback hash mismatch for ${shardPath}`);
-        }
-
-        return {
-            shardPath,
-            shardMonth,
-            fileHash: expectedHash,
-            count: records.length,
-            seq,
-        };
+        throw new DiaryReadbackVerificationError(`Shard append exceeded max conflict retries (${MAX_SHARD_APPEND_ATTEMPTS}) for ${shardPath}`);
     });
 }
 

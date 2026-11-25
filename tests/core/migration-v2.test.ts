@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as sass from "sass";
@@ -80,6 +80,10 @@ function makeMigTransport() {
 }
 
 describe("migration-v2：8态无损迁移、断点续传、30天回滚与零全局CSS污染 (Wave 2 Pilot 1)", () => {
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        vi.resetModules();
+    });
     it("1. 8态全流程迁移 + 断点崩溃续跑（0重复0漏数）+ 异端 SKIP_ALREADY_V2 + 保护用户手工编辑块回滚", async () => {
         const { transport, files, blocks } = makeMigTransport();
         const rowlogs = {
@@ -336,5 +340,164 @@ describe("migration-v2：8态无损迁移、断点续传、30天回滚与零全�
                 },
             }),
         ).rejects.toThrow(MigrationLockError);
+    });
+
+    it("10a. 回归（终审HOLD-1a）：相同 deviceId 双独立实例经同源 Web Locks 竞争仅一方放行、另一方稳定拒入", async () => {
+        const { transport, blocks } = makeMigTransport();
+        const rows = extractLegacyMigrationRows({
+            rowlogs: { "av-1|r-1": { fuelings: [{ date: "2026-11-01", totalCost: 100, note: "同设备并发" }] } } as any,
+        });
+
+        vi.resetModules();
+        const mod1 = await import("@/core/migration-v2");
+        vi.resetModules();
+        const mod2 = await import("@/core/migration-v2");
+
+        let releaseBarrier!: () => void;
+        const enteredBarrier = new Promise<void>((resolve) => {
+            releaseBarrier = resolve;
+        });
+        let notifyEntered!: () => void;
+        const waitEntered = new Promise<void>((resolve) => {
+            notifyEntered = resolve;
+        });
+
+        const p1 = mod1.runEightStateMigration(transport, {
+            deviceId: "devSame",
+            ensureDiaryDoc: async () => "doc-1",
+            backupFiles: { "rowlogs.json": { ok: true } },
+            rows,
+            onBeforeChunkRow: async () => {
+                notifyEntered();
+                await enteredBarrier;
+            },
+        });
+
+        await Promise.race([waitEntered, p1]);
+        await expect(
+            mod2.runEightStateMigration(transport, {
+                deviceId: "devSame",
+                ensureDiaryDoc: async () => "doc-1",
+                backupFiles: { "rowlogs.json": { ok: true } },
+                rows,
+            }),
+        ).rejects.toThrow(mod2.MigrationLockError);
+
+        releaseBarrier();
+        const res1 = await p1;
+        expect(res1.action).toBe("COMMITTED_SCHEMA_V2");
+        expect(blocks.size).toBe(1);
+    });
+
+    it("10b. 回归（终审HOLD-1a）：无 Web Locks 降级下，相同 deviceId 双独立实例 barrier 控制读后写竞争绝不双认领", async () => {
+        vi.stubGlobal("navigator", {});
+        const envB = makeMigTransport();
+        const rows = extractLegacyMigrationRows({
+            rowlogs: { "av-1|r-1": { fuelings: [{ date: "2026-11-01", totalCost: 100, note: "同设备无锁竞争" }] } } as any,
+        });
+        vi.resetModules();
+        const r1 = await import("@/core/migration-v2");
+        vi.resetModules();
+        const r2 = await import("@/core/migration-v2");
+
+        const origGet = envB.transport.getFileText.bind(envB.transport);
+        let initialReads = 0;
+        let releaseInitialRead!: () => void;
+        const initialBarrier = new Promise<void>((res) => {
+            releaseInitialRead = res;
+        });
+        envB.transport.getFileText = async (filePath) => {
+            if (filePath.endsWith("migration-manifest.json") && initialReads < 2) {
+                initialReads++;
+                if (initialReads === 2) releaseInitialRead();
+                else await initialBarrier;
+            }
+            return origGet(filePath);
+        };
+
+        const outcomes = await Promise.allSettled([
+            r1.runEightStateMigration(envB.transport, {
+                deviceId: "devSame",
+                ensureDiaryDoc: async () => "doc-1",
+                backupFiles: { "rowlogs.json": { ok: true } },
+                rows,
+            }),
+            r2.runEightStateMigration(envB.transport, {
+                deviceId: "devSame",
+                ensureDiaryDoc: async () => "doc-1",
+                backupFiles: { "rowlogs.json": { ok: true } },
+                rows,
+            }),
+        ]);
+        const fulfilled = outcomes.filter((o) => o.status === "fulfilled");
+        const rejected = outcomes.filter((o) => o.status === "rejected");
+        expect(fulfilled).toHaveLength(1);
+        expect(rejected).toHaveLength(1);
+        expect((rejected[0] as PromiseRejectedResult).reason).toBeInstanceOf(
+            outcomes[0].status === "rejected" ? r1.MigrationLockError : r2.MigrationLockError,
+        );
+        expect(envB.blocks.size).toBe(1);
+    });
+
+    it("11. 回归（终审HOLD-1b）：回滚自身认领互斥 lockToken，回滚进行中拒绝并发迁移与二次交错回滚", async () => {
+        vi.stubGlobal("navigator", {});
+        const { transport, files } = makeMigTransport();
+        const rows = extractLegacyMigrationRows({
+            rowlogs: { "av-1|r-1": { fuelings: [{ date: "2026-11-01", totalCost: 100, note: "回滚互斥" }] } } as any,
+        });
+
+        await runEightStateMigration(transport, {
+            deviceId: "devA",
+            ensureDiaryDoc: async () => "doc-1",
+            backupFiles: { "rowlogs.json": { ok: true } },
+            rows,
+        });
+
+        vi.resetModules();
+        const modMigrate = await import("@/core/migration-v2");
+        vi.resetModules();
+        const modRollback2 = await import("@/core/migration-v2");
+
+        let releaseRollback!: () => void;
+        const rollbackBarrier = new Promise<void>((res) => {
+            releaseRollback = res;
+        });
+        let notifyRollbackLocked!: () => void;
+        const waitRollbackLocked = new Promise<void>((res) => {
+            notifyRollbackLocked = res;
+        });
+
+        const rbPromise = rollbackFromMigration(transport, {
+            onBeforeDestructiveRollback: async () => {
+                notifyRollbackLocked();
+                await rollbackBarrier;
+            },
+        });
+
+        await waitRollbackLocked;
+        const midManifest = JSON.parse(files.get("/data/storage/petal/siyuan-home/migration-manifest.json")!);
+        expect(midManifest.lockOwnerDeviceId).toBe("rollback");
+        expect(typeof midManifest.lockOwnerToken).toBe("string");
+        expect(midManifest.lockOwnerToken.startsWith("rollback:")).toBe(true);
+
+        // 回滚进行中，独立实例发起迁移或二次回滚都必须被拒
+        await expect(
+            modMigrate.runEightStateMigration(transport, {
+                deviceId: "devA",
+                ensureDiaryDoc: async () => "doc-1",
+                backupFiles: { "rowlogs.json": { ok: true } },
+                rows,
+            }),
+        ).rejects.toThrow(modMigrate.MigrationLockError);
+
+        await expect(modRollback2.rollbackFromMigration(transport)).rejects.toThrow(
+            modRollback2.RollbackFailClosedError,
+        );
+
+        releaseRollback();
+        const rbRes = await rbPromise;
+        expect(rbRes.state).toBe("ROLLBACK_RESTORED");
+        const finalManifest = JSON.parse(files.get("/data/storage/petal/siyuan-home/migration-manifest.json")!);
+        expect(finalManifest.lockOwnerToken).toBeNull();
     });
 });

@@ -67,6 +67,7 @@ export interface MigrationManifest {
     schemaVersion: 1 | 2;
     state: MigrationState;
     lockOwnerDeviceId: string | null;
+    lockOwnerToken?: string | null;
     lockLeaseExpiresAt: number;
     cursor: number;
     pendingCursor?: {
@@ -151,6 +152,71 @@ const ACTIVE_MIGRATION_STATES = new Set<MigrationState>([
     "MIGRATING_CHUNK",
     "VERIFIED",
 ]);
+
+const MIGRATION_WEB_LOCK_NAME = "xiaolv-home-migration-v2";
+const activeInProcessMigrationPrefixes = new Set<string>();
+
+function createUniqueLockToken(prefix: string): string {
+    const clean = String(prefix || "unknown").replace(/[^a-zA-Z0-9_-]/g, "_");
+    const rand =
+        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+            ? crypto.randomUUID()
+            : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+    return `${clean}:${rand}`;
+}
+
+/**
+ * 跨窗口 Web Locks（同源浏览器多页签/多窗口互斥）+ 单进程防重入守卫。
+ * 注：跨物理机无服务端 CAS 时，受限于 SiYuan `/api/file/putFile` 语义，采用同源 Web Locks + 唯一 `lockToken` + fresh-read 双重防线。
+ */
+async function withMigrationExclusiveLock<T>(
+    storagePrefix: string,
+    mode: "migration" | "rollback",
+    fn: () => Promise<T>,
+): Promise<T> {
+    const key = storagePrefix.replace(/\/+$/, "");
+    const makeBusyError = (msg: string) =>
+        mode === "rollback"
+            ? new RollbackFailClosedError(`[MIGRATION-LOCK-BUSY] ${msg}`)
+            : new MigrationLockError(msg);
+
+    const runWithInProcessGuard = async (): Promise<T> => {
+        if (activeInProcessMigrationPrefixes.has(key)) {
+            throw makeBusyError("Another migration/rollback operation is already running in this JS context");
+        }
+        activeInProcessMigrationPrefixes.add(key);
+        try {
+            return await fn();
+        } finally {
+            activeInProcessMigrationPrefixes.delete(key);
+        }
+    };
+
+    const navLocks =
+        typeof navigator !== "undefined"
+            ? (navigator as Navigator & {
+                  locks?: {
+                      request: <R>(
+                          name: string,
+                          options: { ifAvailable?: boolean },
+                          cb: (lock: unknown | null) => Promise<R> | R,
+                      ) => Promise<R>;
+                  };
+              }).locks
+            : undefined;
+
+    if (navLocks && typeof navLocks.request === "function") {
+        return navLocks.request(MIGRATION_WEB_LOCK_NAME, { ifAvailable: true }, async (lock) => {
+            if (!lock) {
+                throw makeBusyError(
+                    "Same-origin Web Lock (xiaolv-home-migration-v2) held by another window/instance",
+                );
+            }
+            return runWithInProcessGuard();
+        });
+    }
+    return runWithInProcessGuard();
+}
 
 export class MigrationReconcileError extends Error {
     constructor(message: string) {
@@ -429,10 +495,13 @@ export async function runEightStateMigration(
         actualTotalAmount: number;
     };
 }> {
+    const resolvedPrefix = options.storagePrefix ?? HOME_STORAGE_PREFIX;
+    return withMigrationExclusiveLock(resolvedPrefix, "migration", async () => {
     const store = new MigrationStorageStore(transport, options.storagePrefix);
     const currentNow = () => options.nowMs ?? Date.now();
     const now = currentNow();
     const leaseMs = options.leaseDurationMs ?? 120_000;
+    const runToken = createUniqueLockToken(options.deviceId);
 
     let manifest: MigrationManifest;
     try {
@@ -453,6 +522,7 @@ export async function runEightStateMigration(
             schemaVersion: 1,
             state: "IDLE",
             lockOwnerDeviceId: null,
+            lockOwnerToken: null,
             lockLeaseExpiresAt: 0,
             cursor: 0,
             pendingCursor: null,
@@ -466,6 +536,21 @@ export async function runEightStateMigration(
         };
     }
 
+    const hasForeignOrActiveLease = (m: MigrationManifest, checkAt: number): boolean => {
+        if (!Number.isFinite(m.lockLeaseExpiresAt) || m.lockLeaseExpiresAt <= checkAt) return false;
+        if (m.lockOwnerToken && m.lockOwnerToken !== runToken) return true;
+        if (m.lockOwnerDeviceId && (m.lockOwnerToken !== runToken) && (ACTIVE_MIGRATION_STATES.has(m.state) || m.lockOwnerDeviceId === "rollback")) {
+            return true;
+        }
+        return false;
+    };
+
+    if (hasForeignOrActiveLease(manifest, now)) {
+        throw new MigrationLockError(
+            `Migration lock held by device ${manifest.lockOwnerDeviceId ?? "unknown"} (token=${manifest.lockOwnerToken ?? "legacy"}) in state ${manifest.state} until ${new Date(manifest.lockLeaseExpiresAt).toISOString()}`,
+        );
+    }
+
     if (manifest.state === "COMMITTED_SCHEMA_V2" && manifest.committedByDeviceId !== options.deviceId) {
         return {
             action: "SKIP_ALREADY_V2",
@@ -473,18 +558,6 @@ export async function runEightStateMigration(
             skippedExistingCount: 0,
             newlyWrittenCount: 0,
         };
-    }
-
-    if (
-        manifest.lockOwnerDeviceId &&
-        manifest.lockOwnerDeviceId !== options.deviceId &&
-        Number.isFinite(manifest.lockLeaseExpiresAt) &&
-        manifest.lockLeaseExpiresAt > now &&
-        ACTIVE_MIGRATION_STATES.has(manifest.state)
-    ) {
-        throw new MigrationLockError(
-            `Migration lock held by device ${manifest.lockOwnerDeviceId} in state ${manifest.state} until ${new Date(manifest.lockLeaseExpiresAt).toISOString()}`,
-        );
     }
 
     const assertOwnedLeaseFresh = async (stage: string): Promise<MigrationManifest> => {
@@ -496,26 +569,40 @@ export async function runEightStateMigration(
             typeof obj !== "object" ||
             Array.isArray(obj) ||
             obj.lockOwnerDeviceId !== options.deviceId ||
+            obj.lockOwnerToken !== runToken ||
             !Number.isFinite(obj.lockLeaseExpiresAt) ||
             obj.lockLeaseExpiresAt <= checkNow
         ) {
             throw new MigrationLockError(
-                `Migration lock lost or expired at ${stage} (owner=${obj?.lockOwnerDeviceId ?? "none"})`,
+                `Migration lock lost or expired at ${stage} (owner=${obj?.lockOwnerDeviceId ?? "none"}, token=${obj?.lockOwnerToken ?? "none"})`,
             );
         }
         return obj;
     };
 
     const acquireAndVerifyLease = async (nextState?: MigrationState): Promise<void> => {
+        // 认领前再次确认无其他活跃租约，防止同 deviceId 第二实例或并发者抢占
+        try {
+            const preCheck = (await store.getJsonFresh<MigrationManifest>("migration-manifest.json")).obj;
+            if (preCheck && typeof preCheck === "object" && hasForeignOrActiveLease(preCheck, currentNow())) {
+                throw new MigrationLockError(
+                    `Migration lock busy before acquire (owner=${preCheck.lockOwnerDeviceId ?? "none"}, token=${preCheck.lockOwnerToken ?? "none"})`,
+                );
+            }
+        } catch (err) {
+            if (err instanceof MigrationLockError) throw err;
+            if (!isConfirmedFileNotFoundError(err)) throw err;
+        }
         const leaseTs = currentNow() + leaseMs;
         if (nextState) manifest.state = nextState;
         manifest.lockOwnerDeviceId = options.deviceId;
+        manifest.lockOwnerToken = runToken;
         manifest.lockLeaseExpiresAt = leaseTs;
         await store.putJson("migration-manifest.json", manifest);
         const confirmed = await assertOwnedLeaseFresh(`acquire-${manifest.state}`);
-        if (confirmed.lockLeaseExpiresAt !== leaseTs) {
+        if (confirmed.lockLeaseExpiresAt !== leaseTs || confirmed.lockOwnerToken !== runToken) {
             throw new MigrationLockError(
-                `Migration lock lease mismatch after write: expected=${leaseTs}, actual=${confirmed.lockLeaseExpiresAt}`,
+                `Migration lock lease mismatch after write: expectedToken=${runToken}, actualToken=${confirmed.lockOwnerToken ?? "none"}`,
             );
         }
     };
@@ -525,7 +612,7 @@ export async function runEightStateMigration(
         await acquireAndVerifyLease("PREFLIGHT_LOCK_CHECK");
         lockAcquired = true;
     } else if (manifest.state !== "COMMITTED_SCHEMA_V2") {
-        // 断点续跑或接管已过期租约：写入我方租约并 fresh-read 确认归属后才可推进状态机
+        // 断点续跑或接管已过期租约：写入唯一 lockToken 并 fresh-read 确认归属后才可推进状态机
         await acquireAndVerifyLease();
         lockAcquired = true;
     }
@@ -549,6 +636,7 @@ export async function runEightStateMigration(
             manifest.migratedBlockHashes = {};
             manifest.state = "BACKUP_CREATED";
             await store.putJson("migration-manifest.json", manifest);
+            await assertOwnedLeaseFresh("after-backup");
         }
 
         if (manifest.state === "BACKUP_CREATED") {
@@ -559,6 +647,7 @@ export async function runEightStateMigration(
 
         if (options.dryRunOnly) {
             manifest.lockOwnerDeviceId = null;
+            manifest.lockOwnerToken = null;
             manifest.lockLeaseExpiresAt = 0;
             await store.putJson("migration-manifest.json", manifest);
             lockAcquired = false;
@@ -592,6 +681,7 @@ export async function runEightStateMigration(
             });
             manifest.pendingCursor = { start, end, deterministicIds, candidates };
             await store.putJson("migration-manifest.json", manifest);
+            await assertOwnedLeaseFresh(`after-pending-cursor-${batchNum}`);
 
             const legacyShard: Array<{ eventId: string; blockId: string; amount: number; bizDate: string }> = [];
             for (let offset = 0; offset < batchRows.length; offset++) {
@@ -658,14 +748,17 @@ export async function runEightStateMigration(
             );
         }
 
+        await assertOwnedLeaseFresh("before-verified");
         manifest.state = "VERIFIED";
         await store.putJson("migration-manifest.json", manifest);
+        await assertOwnedLeaseFresh("before-commit");
 
         manifest.schemaVersion = 2;
         manifest.state = "COMMITTED_SCHEMA_V2";
         manifest.committedByDeviceId = options.deviceId;
         manifest.committedAt = new Date(now).toISOString();
         manifest.lockOwnerDeviceId = null;
+        manifest.lockOwnerToken = null;
         manifest.lockLeaseExpiresAt = 0;
         await store.putJson("migration-manifest.json", manifest);
         lockAcquired = false;
@@ -686,8 +779,9 @@ export async function runEightStateMigration(
         if (lockAcquired && !(err instanceof MigrationLockError)) {
             try {
                 const latest = (await store.getJsonFresh<MigrationManifest>("migration-manifest.json")).obj;
-                if (latest && latest.lockOwnerDeviceId === options.deviceId) {
+                if (latest && latest.lockOwnerToken === runToken) {
                     latest.lockOwnerDeviceId = null;
+                    latest.lockOwnerToken = null;
                     latest.lockLeaseExpiresAt = 0;
                     await store.putJson("migration-manifest.json", latest);
                 }
@@ -695,6 +789,7 @@ export async function runEightStateMigration(
         }
         throw err;
     }
+    });
 }
 
 /**
@@ -706,6 +801,8 @@ export async function rollbackFromMigration(
         storagePrefix?: string;
         retentionDays?: number;
         nowMs?: number;
+        leaseDurationMs?: number;
+        onBeforeDestructiveRollback?: () => Promise<void> | void;
     },
 ): Promise<{
     state: "ROLLBACK_RESTORED";
@@ -713,9 +810,14 @@ export async function rollbackFromMigration(
     preservedUserEdited: Array<{ eventId: string; blockId: string; content: string }>;
     restoredFiles: string[];
 }> {
+    const resolvedPrefix = options?.storagePrefix ?? HOME_STORAGE_PREFIX;
+    return withMigrationExclusiveLock(resolvedPrefix, "rollback", async () => {
     const store = new MigrationStorageStore(transport, options?.storagePrefix);
     const retentionDays = options?.retentionDays ?? DEFAULT_ROLLBACK_RETENTION_DAYS;
-    const now = options?.nowMs ?? Date.now();
+    const currentNow = () => options?.nowMs ?? Date.now();
+    const now = currentNow();
+    const leaseMs = options?.leaseDurationMs ?? 120_000;
+    const rollbackToken = createUniqueLockToken("rollback");
 
     let manifest: MigrationManifest;
     try {
@@ -729,19 +831,20 @@ export async function rollbackFromMigration(
         throw new RollbackFailClosedError(`Missing or unreadable migration-manifest.json: ${(err as Error).message}`);
     }
 
-    const assertNoActiveMigrationLease = (m: MigrationManifest) => {
-        if (
-            m.lockOwnerDeviceId &&
-            Number.isFinite(m.lockLeaseExpiresAt) &&
-            m.lockLeaseExpiresAt > now &&
-            ACTIVE_MIGRATION_STATES.has(m.state)
-        ) {
+    const assertNoActiveMigrationLease = (m: MigrationManifest, checkAt: number) => {
+        if (!Number.isFinite(m.lockLeaseExpiresAt) || m.lockLeaseExpiresAt <= checkAt) return;
+        if (m.lockOwnerToken && m.lockOwnerToken !== rollbackToken) {
+            throw new RollbackFailClosedError(
+                `[MIGRATION-LOCK-BUSY] Active migration/rollback lease held by ${m.lockOwnerDeviceId ?? "unknown"} (token=${m.lockOwnerToken}) in state ${m.state} until ${new Date(m.lockLeaseExpiresAt).toISOString()}`,
+            );
+        }
+        if (m.lockOwnerDeviceId && m.lockOwnerToken !== rollbackToken && ACTIVE_MIGRATION_STATES.has(m.state)) {
             throw new RollbackFailClosedError(
                 `[MIGRATION-LOCK-BUSY] Active migration lease held by device ${m.lockOwnerDeviceId} in state ${m.state} until ${new Date(m.lockLeaseExpiresAt).toISOString()}`,
             );
         }
     };
-    assertNoActiveMigrationLease(manifest);
+    assertNoActiveMigrationLease(manifest, now);
 
     if (manifest.committedAt) {
         const committedMs = Date.parse(manifest.committedAt);
@@ -757,6 +860,44 @@ export async function rollbackFromMigration(
     if (checksumEntries.length === 0) {
         throw new RollbackFailClosedError("No backup checksums recorded in manifest");
     }
+
+    // 回滚自身认领互斥 lockToken 并 fresh-read 确认归属（保持原 state 不变直到校验全通过才提交 ROLLBACK_RESTORED）
+    let rollbackLockAcquired = false;
+    const rollbackLeaseTs = currentNow() + leaseMs;
+    manifest.lockOwnerDeviceId = "rollback";
+    manifest.lockOwnerToken = rollbackToken;
+    manifest.lockLeaseExpiresAt = rollbackLeaseTs;
+    await store.putJson("migration-manifest.json", manifest);
+    const confirmedRollbackLock = (await store.getJsonFresh<MigrationManifest>("migration-manifest.json")).obj;
+    if (
+        !confirmedRollbackLock ||
+        confirmedRollbackLock.lockOwnerToken !== rollbackToken ||
+        confirmedRollbackLock.lockLeaseExpiresAt !== rollbackLeaseTs
+    ) {
+        throw new RollbackFailClosedError(
+            `[MIGRATION-LOCK-BUSY] Rollback lock ownership verification failed (actualToken=${confirmedRollbackLock?.lockOwnerToken ?? "none"})`,
+        );
+    }
+    rollbackLockAcquired = true;
+
+    try {
+    const assertOwnedRollbackLeaseFresh = async (stage: string) => {
+        const recheck = (await store.getJsonFresh<MigrationManifest>("migration-manifest.json")).obj;
+        const checkAt = currentNow();
+        if (!recheck || typeof recheck !== "object") {
+            throw new RollbackFailClosedError(`Missing manifest at rollback ${stage}`);
+        }
+        assertNoActiveMigrationLease(recheck, checkAt);
+        if (
+            recheck.lockOwnerToken !== rollbackToken ||
+            !Number.isFinite(recheck.lockLeaseExpiresAt) ||
+            recheck.lockLeaseExpiresAt <= checkAt
+        ) {
+            throw new RollbackFailClosedError(
+                `[MIGRATION-LOCK-BUSY] Rollback lock lost or expired at ${stage} (actualToken=${recheck.lockOwnerToken ?? "none"})`,
+            );
+        }
+    };
 
     const restoredPayloads: Record<string, unknown> = {};
     for (const [bakName, expectedSha] of checksumEntries) {
@@ -847,16 +988,12 @@ export async function rollbackFromMigration(
         }
     }
 
-    // 执行破坏性回滚删块前再次 fresh-read 核验互斥租约，防止并发迁移在校验窗口期抢锁启动
-    try {
-        const recheck = (await store.getJsonFresh<MigrationManifest>("migration-manifest.json")).obj;
-        if (recheck && typeof recheck === "object") {
-            assertNoActiveMigrationLease(recheck);
-        }
-    } catch (err) {
-        if (err instanceof RollbackFailClosedError) throw err;
-        throw new RollbackFailClosedError(`Failed to re-verify migration lock before rollback: ${(err as Error).message}`);
+    if (options?.onBeforeDestructiveRollback) {
+        await options.onBeforeDestructiveRollback();
     }
+
+    // 执行破坏性回滚删块前再次 fresh-read 核验我方回滚 lockToken 仍有效
+    await assertOwnedRollbackLeaseFresh("before-delete");
 
     for (const { eventId, blockId, expectedHash } of candidateMap.values()) {
         let domRes: { id: string; dom: string } | null = null;
@@ -912,15 +1049,18 @@ export async function rollbackFromMigration(
         restoredFiles.push(origName);
     }
 
+    await assertOwnedRollbackLeaseFresh("before-commit");
     manifest.schemaVersion = 1;
     manifest.state = "ROLLBACK_RESTORED";
     manifest.lockOwnerDeviceId = null;
+    manifest.lockOwnerToken = null;
     manifest.lockLeaseExpiresAt = 0;
     manifest.pendingCursor = null;
     manifest.migratedBlockIds = {};
     manifest.migratedBlockHashes = {};
     manifest.rolledBackAt = new Date(now).toISOString();
     await store.putJson("migration-manifest.json", manifest);
+    rollbackLockAcquired = false;
 
     return {
         state: "ROLLBACK_RESTORED",
@@ -928,6 +1068,21 @@ export async function rollbackFromMigration(
         preservedUserEdited,
         restoredFiles,
     };
+    } catch (err) {
+        if (rollbackLockAcquired) {
+            try {
+                const latest = (await store.getJsonFresh<MigrationManifest>("migration-manifest.json")).obj;
+                if (latest && latest.lockOwnerToken === rollbackToken) {
+                    latest.lockOwnerDeviceId = null;
+                    latest.lockOwnerToken = null;
+                    latest.lockLeaseExpiresAt = 0;
+                    await store.putJson("migration-manifest.json", latest);
+                }
+            } catch { /* preserve original error */ }
+        }
+        throw err;
+    }
+    });
 }
 
 /** 将存量 rowlogs.json + hub-runtime.renewHistory 展平为确定性迁移行输入 */

@@ -407,14 +407,96 @@ declare global {
 /* ========================================================================= */
 
 const STYLES = `
-:root {
+:is(
+    [data-lv-ui],
+    #lv-notice-host,
+    #lv-launchpad-sheet-mask,
+    #lv-launchpad-mobile-ball,
+    #lvLaunchpadDesktopEntry,
+    #lvLaunchpadMobileEntry,
+    #lv-desktop-launchpad-popover,
+    .lv-desktop-launchpad-popover,
+    #lv-quick-workspace-mask,
+    .lv-qw-mask,
+    #lv-block-assistant-portal,
+    #lv-shared-block-capsule,
+    .lv-shared-ba-capsule,
+    #lv-block-ai-result-card,
+    #lv-block-type-picker-root,
+    #lv-block-action-store-mask,
+    #lv-ai-tier4-confirm-mask,
+    .lv-bam,
+    .lv-bam-mobile-mask,
+    .lv-floating-note,
+    .lv-toast,
+    .lv-mobile-host,
+    .b3-dialog.xlc-sovereign-dialog,
+    .b3-dialog.glean-dialog-host,
+    .b3-dialog.sw-dialog-host,
+    .b3-dialog.lvct-dialog-host
+) {
     --lv-safe-surface: #ffffff;
     --lv-safe-surface-sub: #f8fafc;
     --lv-safe-text: #0f172a;
     --lv-safe-text-muted: #64748b;
     --lv-safe-border: rgba(0, 0, 0, 0.08);
 }
-:is([data-theme-mode="dark"], [data-appearance="dark"], body.body--dark, body.theme--dark, html.dark, body.dark) {
+:is([data-theme-mode="dark"], [data-appearance="dark"], body.body--dark, body.theme--dark, html.dark, body.dark) :is(
+    [data-lv-ui],
+    #lv-notice-host,
+    #lv-launchpad-sheet-mask,
+    #lv-launchpad-mobile-ball,
+    #lvLaunchpadDesktopEntry,
+    #lvLaunchpadMobileEntry,
+    #lv-desktop-launchpad-popover,
+    .lv-desktop-launchpad-popover,
+    #lv-quick-workspace-mask,
+    .lv-qw-mask,
+    #lv-block-assistant-portal,
+    #lv-shared-block-capsule,
+    .lv-shared-ba-capsule,
+    #lv-block-ai-result-card,
+    #lv-block-type-picker-root,
+    #lv-block-action-store-mask,
+    #lv-ai-tier4-confirm-mask,
+    .lv-bam,
+    .lv-bam-mobile-mask,
+    .lv-floating-note,
+    .lv-toast,
+    .lv-mobile-host,
+    .b3-dialog.xlc-sovereign-dialog,
+    .b3-dialog.glean-dialog-host,
+    .b3-dialog.sw-dialog-host,
+    .b3-dialog.lvct-dialog-host
+),
+:is(
+    [data-lv-ui],
+    #lv-notice-host,
+    #lv-launchpad-sheet-mask,
+    #lv-launchpad-mobile-ball,
+    #lvLaunchpadDesktopEntry,
+    #lvLaunchpadMobileEntry,
+    #lv-desktop-launchpad-popover,
+    .lv-desktop-launchpad-popover,
+    #lv-quick-workspace-mask,
+    .lv-qw-mask,
+    #lv-block-assistant-portal,
+    #lv-shared-block-capsule,
+    .lv-shared-ba-capsule,
+    #lv-block-ai-result-card,
+    #lv-block-type-picker-root,
+    #lv-block-action-store-mask,
+    #lv-ai-tier4-confirm-mask,
+    .lv-bam,
+    .lv-bam-mobile-mask,
+    .lv-floating-note,
+    .lv-toast,
+    .lv-mobile-host,
+    .b3-dialog.xlc-sovereign-dialog,
+    .b3-dialog.glean-dialog-host,
+    .b3-dialog.sw-dialog-host,
+    .b3-dialog.lvct-dialog-host
+)[data-lv-theme="dark"] {
     --lv-safe-surface: #1e222b;
     --lv-safe-surface-sub: #272c37;
     --lv-safe-text: #f1f5f9;
@@ -1548,7 +1630,7 @@ html[data-lv-motion="off"] #lv-launchpad-mobile-ball {
 }
 `;
 
-const STYLES_VERSION = "3.4";
+const STYLES_VERSION = "3.5";
 
 function ensureStyles(): void {
     if (typeof document === "undefined" || !document.head || typeof document.createElement !== "function") return;

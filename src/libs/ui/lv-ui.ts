@@ -3939,7 +3939,7 @@ export function lvxLaunchpadCard(opts: {
 
     const brandColors: Record<string, string> = {
         checkin: "#F59E0B", raikiri: "#38BDF8", speed: "#38BDF8", home: "#10B981", glean: "#A855F7",
-        exam: "#3B82F6", cards: "#F43F5E", contacts: "#F97316", common: "#14B8A6", exoskeleton: "#64748B",
+        exam: "#3B82F6", cards: "#F43F5E", contacts: "#F97316", common: "#14B8A6",
     };
     const defaultMeta: Record<string, { desc: string; actions: string[] }> = {
         checkin: { desc: "习惯打卡 · 连击指数", actions: ["立即打卡全部待办", "查看今日待办", "快速记录一条", "启动番茄专注", "使用连击补卡券", "本周连击复盘"] },
@@ -3950,7 +3950,6 @@ export function lvxLaunchpadCard(opts: {
         cards: { desc: "间隔复习 · 记忆曲线", actions: ["复习到期闪卡", "从当前文档制卡", "阶梯序列卡特训", "牌组树管理"] },
         contacts: { desc: "关系图谱 · 联络提醒", actions: ["快速记录一次互动", "打开人脉图谱", "人情往来对账", "近期生日与纪念日"] },
         common: { desc: "常用片段 · 宏模版", actions: ["打开双核短语侧栏", "动态变量模版填充", "连环取用拼板", "隐私脱敏导出"] },
-        exoskeleton: { desc: "桌面穿透 · 全局速记", actions: ["唤醒全局速记浮窗", "屏幕区域截图入库", "剪贴板历史穿透"] },
     };
     if (defaultMeta.raikiri) {
         defaultMeta.speed = defaultMeta.raikiri;
@@ -5589,7 +5588,7 @@ export function lvxQuickCaptureModal(opts: {
     const offsets = ["现在", "-5分", "-15分", "-30分", "-1时"];
     let curOffset = "现在";
     let attachMode: "assets" | "local-link" = "assets";
-    let textVal = "完成了小驴 DL2 组件库罗盘与设置体系全量打磨";
+    let textVal = "完成了小驴生态组件库罗盘与设置体系全量打磨";
 
     const root = lvxH("div", { class: "lvx-qcapture", role: "region", ariaLabel: "一键记事与 LifeLog 极速流工作台" });
 
@@ -6144,7 +6143,7 @@ export function lvxShareQuoteStudio(opts: {
             lvxH("div", { style: { fontSize: "14px", fontWeight: "650", lineHeight: "1.6" }, text: `“${opts.quote}”` }),
             lvxH("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "6px", fontSize: "12px", opacity: "0.86" } },
                 lvxH("span", { style: { minWidth: "0", flex: "1 1 140px" }, text: `— ${opts.author} · 《${opts.sourceDoc}》` }),
-                lvxH("span", { style: { fontFamily: "var(--lvx-font-num)", fontWeight: "700", whiteSpace: "nowrap", flexShrink: "0" }, text: `🐴 小驴 DL2 · ${curRatio}` }),
+                lvxH("span", { style: { fontFamily: "var(--lvx-font-num)", fontWeight: "700", whiteSpace: "nowrap", flexShrink: "0" }, text: `🐴 小驴生态 · ${curRatio}` }),
             ),
         );
         root.appendChild(poster);

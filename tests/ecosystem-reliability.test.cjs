@@ -2796,11 +2796,13 @@ test('DL2-05: lvx deep-polish capabilities (button loading/icon, chip closable, 
         });
         assert.equal(sq.className, 'lvx-sharecard');
 
-        // 11. SiYuan Litheness 72-icon kit & --lv-icon-sz sizing contract + 103..108 components
+        // 11. SiYuan Litheness 71-icon kit (exoskeleton retired) & --lv-icon-sz sizing contract + 103..108 components
         const ic = load('ui/icons.ts', {}, {});
         try {
             const { LV_ICON_PATHS, LV_SIYUAN_SYMBOL_MAP, lvIcon } = ic.api;
-            assert.equal(Object.keys(LV_ICON_PATHS).length, 72);
+            assert.equal(Object.keys(LV_ICON_PATHS).length, 71);
+            assert.equal('exoskeleton' in LV_ICON_PATHS, false);
+            assert.equal('exoskeleton' in LV_SIYUAN_SYMBOL_MAP, false);
             assert.equal(LV_SIYUAN_SYMBOL_MAP.calendar, '#iconCalendar');
             assert.equal(LV_SIYUAN_SYMBOL_MAP.checkin, '#iconLvCheckin');
             const svg24 = lvIcon('calendar', { size: 'lg' });

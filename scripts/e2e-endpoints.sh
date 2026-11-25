@@ -13,16 +13,19 @@
 #  - sy 包装器对大响应（>~64KB）静默截断 → render/PK 等大响应用原始 curl；MSYS 禁转换下
 #    curl 的 -o/-F 文件参数需 cygpath 转 Windows 路径
 LOG=/tmp/lvh-e2e.log
-sy="C:\Users\sunku\.zcode\skills\siyuan-kernel-api\scripts\sy"
-# 靶场参数化（约定 1）：SIYUAN_BASE_URL / SIYUAN_TOKEN 环境变量优先，缺 token 明确 SKIP；
-# sy 包装器同样优先读 SIYUAN_URL/SIYUAN_TOKEN 环境变量（缺省回落 env 文件）
-TOKEN="${SIYUAN_TOKEN:-$(grep SIYUAN_TOKEN "$APPDATA/siyuan/env" 2>/dev/null | cut -d= -f2)}"
-BASE="${SIYUAN_BASE_URL:-${SIYUAN_URL:-http://127.0.0.1:6806}}"
-export SIYUAN_URL="$BASE" SIYUAN_TOKEN="$TOKEN"
-if [ -z "$TOKEN" ]; then
-  echo "SKIP：缺 SIYUAN_TOKEN（靶场 token 从该实例 设置→关于 获取）；绝不使用默认凭据"
+sy="${SIYUAN_SY:-$(command -v sy 2>/dev/null || true)}"
+# 必须显式提供隔离靶场 URL 与 TOKEN（严禁回落宿主 $APPDATA/siyuan/env 或 127.0.0.1:6806）
+TOKEN="${SIYUAN_TOKEN:-}"
+BASE="${SIYUAN_BASE_URL:-${SIYUAN_URL:-}}"
+if [ -z "$BASE" ] || [ -z "$TOKEN" ]; then
+  echo "SKIP：必须显式设置隔离靶场 SIYUAN_BASE_URL（或 SIYUAN_URL）与 SIYUAN_TOKEN；禁止回落宿主 env 或 127.0.0.1:6806"
   exit 0
 fi
+if [ -z "$sy" ] || [ ! -e "$sy" ]; then
+  echo "SKIP：未找到 sy 包装器，请通过 SIYUAN_SY 环境变量传入可执行路径"
+  exit 0
+fi
+export SIYUAN_URL="$BASE" SIYUAN_TOKEN="$TOKEN"
 SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
 echo "=== $(date '+%H:%M:%S') start" >> "$LOG"
 

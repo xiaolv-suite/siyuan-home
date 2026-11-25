@@ -10,6 +10,9 @@ import {
 } from "@/core/vehicle-summary-sync";
 import { saveQuickFuelingRecord, saveQuickSnippetRecord } from "@/core/quick-event-saver";
 import { buildVehicleDiarySqlSectionMarkdown, syncModuleDocSection } from "@/core/doc-sync";
+import { provisionModule } from "@/core/provisioner";
+import { defaultSettings } from "@/core/settings";
+import { updateRowLogs, appendEntry } from "@/core/rowlog";
 
 const ROOT = path.resolve(__dirname, "../..");
 
@@ -348,5 +351,181 @@ describe("老板 msg#3880：汽车台账与快速记录方案 A + 方案 C 联�
         const stored = [...docBlocks.values()][0];
         expect(stored).toContain("{{SELECT");
         expect(stored).toContain('custom-lvhome-sec="vehicle-diary-sql"');
+    });
+
+    it("R10-A 回归：provisionModule 建库/复用汽车台账与保存加油/速记/rowlog 均自动落盘方案 C 动态 SQL 块", async () => {
+        const docBlocks = new Map<string, { rootId: string; content: string }>();
+        const avCols: { id: string; name: string }[] = [];
+        const files = new Map<string, string>();
+        const diaryBlocks = new Map<string, { dom: string; attrs: Record<string, string> }>();
+        let docSeq = 0;
+        let avBlkSeq = 0;
+        const avSeeds = new Map<string, string>();
+        const snipRows: any[] = [];
+
+        setTransport(async (url, body: any) => {
+            if (url === "/api/notebook/lsNotebooks") {
+                return { code: 0, msg: "", data: { notebooks: [{ id: "nb-home", name: "🏠 小驴管家", closed: false }] } };
+            }
+            if (url === "/api/notebook/openNotebook") return { code: 0, msg: "", data: null };
+            if (url === "/api/filetree/getHPathByID") return { code: 0, msg: "", data: "/台账 · 车辆档案" };
+            if (url === "/api/filetree/createDocWithMd") {
+                docSeq++;
+                return { code: 0, msg: "", data: `20261126010000-docveh${docSeq}` };
+            }
+            if (url === "/api/query/sql") {
+                const stmt = String(body?.stmt ?? "");
+                if (stmt.includes("custom-dailynote")) return { code: 0, msg: "", data: [{ id: "doc-today", box: "nb-home" }] };
+                return { code: 0, msg: "", data: [] };
+            }
+            if (url === "/api/block/getBlockKramdown") {
+                const blk = docBlocks.get(body.id);
+                return blk ? { code: 0, msg: "", data: { id: body.id, kramdown: blk.content } } : { code: -1, msg: "not found", data: null };
+            }
+            if (url === "/api/block/updateBlock") {
+                const existing = docBlocks.get(body.id);
+                if (!existing) return { code: -1, msg: "block not found", data: null };
+                docBlocks.set(body.id, { rootId: existing.rootId, content: body.data });
+                return { code: 0, msg: "", data: [{ doOperations: [{ id: body.id }] }] };
+            }
+            if (url === "/api/block/appendBlock" || url === "/api/block/insertBlock") {
+                const raw = String(body.data || "");
+                if (raw.includes("NodeAttributeView")) {
+                    avBlkSeq++;
+                    const id = `20261126010001-avblk${avBlkSeq}`;
+                    const seed = raw.match(/data-av-id="([^"]+)"/)?.[1] || id;
+                    avSeeds.set(id, seed);
+                    return { code: 0, msg: "", data: [{ doOperations: [{ id, data: raw }] }] };
+                }
+                if (raw.includes("vehicle-diary-sql") || raw.includes("custom-lvhome-sec")) {
+                    const secId = raw.match(/id="([^"]+)"/)?.[1] || `sec-${docBlocks.size + 1}`;
+                    docBlocks.set(secId, { rootId: body.parentID, content: raw });
+                    return { code: 0, msg: "", data: [{ doOperations: [{ id: secId }] }] };
+                }
+                const id = raw.match(/data-node-id="([^"]+)"/)?.[1] || `blk-${diaryBlocks.size + 1}`;
+                const attrs: Record<string, string> = {};
+                for (const m of raw.matchAll(/(custom-[a-z0-9-]+)="([^"]*)"/g)) attrs[m[1]] = m[2];
+                diaryBlocks.set(id, { dom: raw, attrs });
+                return { code: 0, msg: "", data: [{ doOperations: [{ id, data: raw }] }] };
+            }
+            if (url === "/api/block/getBlockDOM") {
+                if (diaryBlocks.has(body.id)) return { code: 0, msg: "", data: { id: body.id, dom: diaryBlocks.get(body.id)!.dom } };
+                const dataAvId = avSeeds.get(body.id) || body.id;
+                return {
+                    code: 0,
+                    msg: "",
+                    data: {
+                        id: body.id,
+                        dom: `<div data-type="NodeAttributeView" data-av-id="${dataAvId}" data-av-type="table" data-node-id="${body.id}" custom-lv-schema="home-ledger-v2"></div>`,
+                    },
+                };
+            }
+            if (url === "/api/attr/getBlockAttrs") return { code: 0, msg: "", data: diaryBlocks.get(body.id)?.attrs ?? {} };
+            if (url === "/api/block/getChildBlocks") return { code: 0, msg: "", data: [] };
+            if (url === "/api/av/renderAttributeView") {
+                return {
+                    code: 0,
+                    msg: "",
+                    data: {
+                        id: body.id,
+                        view: {
+                            columns: body.id === "av-snip" ? [{ id: "c-name", name: "名称", type: "block" }] : avCols,
+                            rows: body.id === "av-snip" ? snipRows : [],
+                            rowCount: body.id === "av-snip" ? snipRows.length : 0,
+                        },
+                    },
+                };
+            }
+            if (url === "/api/av/addAttributeViewKey") {
+                avCols.push({ id: body.keyID, name: body.keyName });
+                return { code: 0, msg: "", data: null };
+            }
+            if (url === "/api/av/addAttributeViewBlocks") {
+                const src = body?.srcs?.[0] ?? {};
+                const rowId = src.itemID || src.id || "snip-row-1";
+                snipRows.push({ id: rowId, cells: [{ keyID: "c-name", value: { type: "block", block: { id: rowId, content: src.content || "" } } }] });
+                return { code: 0, msg: "", data: [{ doOperations: [{ id: rowId, rowID: rowId, action: "insert", avID: body?.avID }] }] };
+            }
+            if (url === "/api/av/appendAttributeViewDetachedBlocksWithValues") {
+                const rowId = body?.blocksValues?.[0]?.[0]?.block?.id || "snip-row-1";
+                const content = body?.blocksValues?.[0]?.[0]?.block?.content || "";
+                snipRows.push({ id: rowId, cells: [{ keyID: "c-name", value: { type: "block", block: { id: rowId, content } } }] });
+                return { code: 0, msg: "", data: [{ doOperations: [{ id: rowId, action: "insert", avID: "av-snip" }] }] };
+            }
+            if (url === "/api/av/setAttributeViewBlockAttr") return { code: 0, msg: "", data: null };
+            if (url === "/api/file/getFile") return { code: 0, msg: "", data: files.get(body.path) ?? null };
+            if (url === "/api/file/putFile") { files.set(body.path, body.content); return { code: 0, msg: "", data: null }; }
+            return { code: 0, msg: "", data: {} };
+        });
+
+        const settings = defaultSettings();
+        settings.targetNotebookId = "nb-home";
+        const prov1 = await provisionModule(settings, "vehicles", VEHICLES_SCHEMA, "车辆管理", {
+            resolveName: (k) => k,
+        });
+        expect(prov1.created).toBe(true);
+        const vehDocId = prov1.dbRef.docId!;
+        expect(vehDocId).toBeTruthy();
+
+        const sqlSecsAfterProv1 = [...docBlocks.values()].filter(
+            (b) => b.rootId === vehDocId && b.content.includes("日记车务动态流水（实时 SQL 聚合）"),
+        );
+        expect(sqlSecsAfterProv1).toHaveLength(1);
+        expect(sqlSecsAfterProv1[0].content).toContain("{{SELECT");
+
+        // 再次初始化（复用既有文档）幂等不重复追加
+        await provisionModule(settings, "vehicles", VEHICLES_SCHEMA, "车辆管理", { resolveName: (k) => k });
+        expect([...docBlocks.values()].filter((b) => b.content.includes("vehicle-diary-sql"))).toHaveLength(1);
+
+        // 清空文档区块后，模拟通过 saveQuickFuelingRecord / saveQuickSnippetRecord / updateRowLogs 保存涉车记录均会自动补落 SQL 块
+        docBlocks.clear();
+        const store: Record<string, any> = {};
+        const plugin: any = {
+            app: {},
+            loadData: async (k: string) => store[k] ?? null,
+            saveData: async (k: string, v: any) => { store[k] = v; },
+            settings: {
+                dbRefs: {
+                    vehicles: prov1.dbRef,
+                    snippets: { avId: "av-snip", docId: "doc-snip", columns: { name: "c-name" } },
+                },
+            },
+        };
+
+        await saveQuickFuelingRecord({
+            plugin,
+            date: "2026-11-26",
+            time: "08:30",
+            vehicleId: "veh-l7",
+            kind: "fuel",
+            amount: 300,
+            liters: 38,
+            mileage: 12000,
+            isFull: true,
+        });
+        expect([...docBlocks.values()].some((b) => b.rootId === vehDocId && b.content.includes("{{SELECT"))).toBe(true);
+
+        docBlocks.clear();
+        await saveQuickSnippetRecord({
+            plugin,
+            date: "2026-11-26",
+            time: "09:00",
+            text: "理想L7 玻璃水补充",
+            tag: "#备忘",
+            linkedVehicleId: "veh-l7",
+            linkedVehicleName: "理想L7",
+        });
+        expect([...docBlocks.values()].some((b) => b.rootId === vehDocId && b.content.includes("{{SELECT"))).toBe(true);
+
+        docBlocks.clear();
+        await updateRowLogs(plugin, (cur) =>
+            appendEntry(cur, prov1.dbRef.avId!, "veh-l7", "maintenance", {
+                category: "routine",
+                date: "2026-11-26",
+                odometer: 12000,
+                diaryEventId: "evt-maint-sql-1",
+            }),
+        );
+        expect([...docBlocks.values()].some((b) => b.rootId === vehDocId && b.content.includes("{{SELECT"))).toBe(true);
     });
 });

@@ -4487,11 +4487,11 @@ body.theme--dark .lv-home {
   .lv-settings .b3-button--text,
   .lv-sheet-foot .b3-button--text { min-height: 34px; }
 
-  // 成员编辑行信息量大时，控件跟随行宽换行，避免挤成窄竖条。
-  &.lv-settings .lv-settings__member :is(.b3-text-field, .b3-select),
-  .lv-settings__member :is(.b3-text-field, .b3-select) {
-    min-width: 130px;
-    flex: 1 1 130px;
+  // 成员编辑行信息量大时，控件跟随行宽自适应，避免挤出窄容器。
+  &.lv-settings .lv-settings-member :is(.b3-text-field, .b3-select),
+  .lv-settings-member :is(.b3-text-field, .b3-select) {
+    min-width: 0;
+    width: 100%;
   }
   .lv-settings__label {
     min-width: 180px;

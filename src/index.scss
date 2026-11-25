@@ -427,13 +427,13 @@
     }
 }
 
-.lv-settings__member {
+.lv-settings-member {
     align-items: center;
     // 255 波：控件多时允许折行；「农历」label 不收缩、文字不折行（此前被挤成竖排）
     flex-wrap: wrap;
     row-gap: 6px;
 
-    label.fn__flex {
+    .lv-settings-member__calendar {
         flex: none;
         gap: 6px;
         align-items: center;
@@ -458,9 +458,9 @@
         white-space: normal;
         overflow-wrap: anywhere;
     }
-    .lv-settings__member > .b3-text-field,
-    .lv-settings__member > .b3-select { flex: 1 1 130px; width: auto !important; }
-    .lv-settings__member > input[type="date"] { flex-basis: 145px; }
+    .lv-settings-member__fields { grid-template-columns: minmax(0, 1fr); }
+    .lv-settings-member .b3-text-field,
+    .lv-settings-member .b3-select { width: 100%; min-width: 0; }
 }
 
 // 侧栏/分屏中浏览器 viewport 可能仍很宽，改用 .lv-home 的 inline-size 容器查询
@@ -510,16 +510,16 @@
         white-space: normal;
         overflow-wrap: anywhere;
     }
-    .lv-settings .lv-settings__member > .b3-text-field,
-    .lv-settings .lv-settings__member > .b3-select {
-        flex: 1 1 130px;
-        width: auto !important;
+    .lv-settings .lv-settings-member .b3-text-field,
+    .lv-settings .lv-settings-member .b3-select {
+        width: 100%;
+        min-width: 0;
     }
-    .lv-settings .lv-settings__member > input[type="date"] { flex-basis: 145px; }
 }
 
 @container lv-home (max-width: 400px) {
     .lv-settings { gap: var(--lv-space-2); }
+    .lv-settings .lv-settings-member__fields { grid-template-columns: minmax(0, 1fr); }
     .lv-settings .lv-setnav .lv-setnav__item { padding: 6px 8px; font-size: 12px; }
     .lv-settings .lv-settings__row {
         flex-direction: column;

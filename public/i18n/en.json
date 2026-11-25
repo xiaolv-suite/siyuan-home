@@ -584,7 +584,7 @@
   "act.snoozeN": "in ${n} days",
   "diag.title": "Diagnostics",
   "diag.ok": "OK",
-  "diag.provisional": "provisional (AV pending)",
+  "diag.provisional": "provisional (syncing)",
   "diag.missing": "not provisioned",
   "diag.columns": "columns",
   "diag.backfill": "Backfill member links",

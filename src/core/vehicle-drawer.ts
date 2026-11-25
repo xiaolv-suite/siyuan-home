@@ -296,6 +296,9 @@ export async function renderVehicleDetailSections(options: VehicleDetailDrawerOp
                         const base = existing ? removeEntry(latest, ref.avId!, row.itemID, "maintenance", existing as unknown as Record<string, unknown>) : latest;
                         return appendEntry(base, ref.avId!, row.itemID, "maintenance", { ...entry, ...diaryMeta, at: new Date().toISOString() });
                     });
+                    await import("./doc-sync")
+                        .then(({ syncModuleDocSection }) => syncModuleDocSection(plugin, "vehicles", next))
+                        .catch(() => undefined);
                     records = getEntries<MaintenanceRecord>(next, ref.avId!, row.itemID, "maintenance");
                     dialog.destroy(); render();
                     if (onLogUpdated) await onLogUpdated();

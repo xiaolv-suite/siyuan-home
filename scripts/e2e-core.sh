@@ -5,22 +5,17 @@
 # 结果：vitest 退出码直通；测试数据落在专用笔记本 siyuan-home-smoke-真机批 内，跑完自清理。
 set -u
 export MSYS2_ARG_CONV_EXCL="*"
-# Keep explicit variables authoritative, then fall back to the standard env file.
-ENVF="${SIYUAN_CONF:-${APPDATA:+$APPDATA/siyuan/env}}"
-_URL="${SIYUAN_URL:-}"
-_TOKEN="${SIYUAN_TOKEN:-}"
-[ -n "$ENVF" ] && [ -f "$ENVF" ] && . "$ENVF"
-[ -n "$_URL" ] && SIYUAN_URL="$_URL"
-[ -n "$_TOKEN" ] && SIYUAN_TOKEN="$_TOKEN"
-: "${SIYUAN_URL:=}"
-: "${SIYUAN_TOKEN:=}"
+# 必须显式传入隔离靶场凭据（禁止回落宿主 ~/.config/siyuan/env 或默认端口 6806）
+SIYUAN_URL="${SIYUAN_BASE_URL:-${SIYUAN_URL:-}}"
+SIYUAN_TOKEN="${SIYUAN_TOKEN:-}"
+if [ -z "$SIYUAN_URL" ] || [ -z "$SIYUAN_TOKEN" ]; then
+    echo "SKIP：必须显式设置隔离靶场 SIYUAN_BASE_URL（或 SIYUAN_URL）与 SIYUAN_TOKEN"
+    exit 0
+fi
 export SIYUAN_URL SIYUAN_TOKEN
-# 靶场参数化（约定 1）：SIYUAN_BASE_URL / SIYUAN_TOKEN 环境变量优先于 env 文件
-export SIYUAN_URL="${SIYUAN_BASE_URL:-$SIYUAN_URL}"
 
-sy="${SIYUAN_SY:-C:\Users\sunku\.zcode\skills\siyuan-kernel-api\scripts\sy}"
 echo "== 门禁（单次探测）=="
-v=$("$sy" /api/notebook/lsNotebooks -d '{}' 2>/dev/null | head -c 20)
+v=$(curl -sS --max-time 5 -X POST "$SIYUAN_URL/api/notebook/lsNotebooks" -H "Authorization: Token $SIYUAN_TOKEN" -H "Content-Type: application/json" -d '{}' 2>/dev/null | head -c 20)
 if [ -z "$v" ]; then
     echo "SKIP：工作区不可用（401 外来工作区 / 429 鉴权锁定 / 内核未启动）——稍后重跑，严禁循环重试"
     exit 0

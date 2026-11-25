@@ -19,7 +19,7 @@ import {
     updateBlock,
     type AvRow,
 } from "./siyuan";
-import { stableAvSeed } from "./provisioner";
+import { stableAvSeed } from "./provision-common";
 import { normalizeLifelogTime } from "./format";
 import { loadRowLogs, setRowLogSyncHook, type LogKind, type RowLog, type RowLogs } from "./rowlog";
 import { localDateKey } from "./hub/rule";
@@ -731,7 +731,7 @@ export async function syncModuleDocSection(
             await upsertDocSection(ref.docId, "vehicle-diary-sql", buildVehicleDiarySqlSectionMarkdown());
         }
 
-        const logs = providedLogs ?? (await loadRowLogs(plugin));
+        const logs = providedLogs ?? (typeof plugin?.loadData === "function" ? await loadRowLogs(plugin) : {});
         const renewHistory = plugin.runtime?.renewHistory ?? {};
         const prefix = `${ref.avId}|`;
         const hasModuleLogs = Object.keys(logs).some((k) => k.startsWith(prefix));
@@ -1280,6 +1280,11 @@ setRowLogSyncHook(async (plugin, next, previous) => {
             for (const [key, val] of Object.entries(next)) {
                 const prevVal = previous[key];
                 if (!prevVal || countEntries(val) > countEntries(prevVal)) {
+                    const avId = key.split("|")[0];
+                    const matchedMod = Object.entries((plugin as any).settings?.dbRefs ?? {}).find(([, ref]: any) => ref?.avId === avId)?.[0];
+                    if (matchedMod === "vehicles") {
+                        await syncModuleDocSection(plugin, "vehicles", next).catch(() => undefined);
+                    }
                     // 若新增条目已由 quick-event-saver / diary-envelope 直接写入当日日记，绝不重复双写
                     let alreadyWrittenToDiary = false;
                     for (const kind of ALL_LOG_KINDS) {
@@ -1293,8 +1298,6 @@ setRowLogSyncHook(async (plugin, next, previous) => {
                         }
                     }
                     if (alreadyWrittenToDiary) continue;
-                    const avId = key.split("|")[0];
-                    const matchedMod = Object.entries((plugin as any).settings?.dbRefs ?? {}).find(([, ref]: any) => ref?.avId === avId)?.[0];
                     if (matchedMod) {
                         await appendRecentRowLogToDailyNote(plugin, matchedMod, next).catch(() => undefined);
                     }

@@ -17,6 +17,7 @@ import { appendEntry, updateRowLogs } from "./rowlog";
 import { saveQuickDefaults } from "./quick-defaults";
 import { writeLedgerRow } from "./ledger-writer";
 import { syncVehicleSummaryToAv } from "./vehicle-summary-sync";
+import { syncModuleDocSection } from "./doc-sync";
 import { homeNotify } from "@/libs/notice";
 
 async function recordDiarySafely(
@@ -120,6 +121,7 @@ export async function saveQuickFuelingRecord(params: QuickFuelingSaveParams): Pr
         mileage: mileage || undefined,
         vRef,
     });
+    await syncModuleDocSection(plugin, "vehicles", nextLogs).catch(() => undefined);
 
     saveQuickDefaults(plugin, {
         fuelVehicleId: vehicleId,
@@ -476,6 +478,9 @@ export async function saveQuickSnippetRecord(params: QuickSnippetSaveParams): Pr
         }
         return updated;
     });
+    if (isLinkedToVehicle) {
+        await syncModuleDocSection(plugin, "vehicles", nextLogs).catch(() => undefined);
+    }
 
     saveQuickDefaults(plugin, {
         snippetTag: tag,

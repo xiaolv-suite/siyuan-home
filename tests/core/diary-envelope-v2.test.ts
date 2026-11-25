@@ -587,4 +587,127 @@ describe("diary-envelope v2：DOM 原子写、Fail-Closed、分片 Tombstone 自
         ).rejects.toThrow(DiaryReadbackVerificationError);
         expect(n).toBe(3);
     });
+
+    it("8. 回归（R10-B）：reconcileDeviceShard upsert 与 patch 补写分支均先走 ensureXiaolvDiaryZone 落入折叠区，不裸调根末尾 appendBlock", async () => {
+        const blocks = new Map<string, { id: string; rootId: string; type?: string; subType?: string; dom: string; text: string; attrs: Record<string, string>; afterId?: string }>();
+        const files = new Map<string, string>();
+        const insertedAfterIds: Array<{ previousID: string; blockId: string; op: string }> = [];
+        const rootAppendedIds: string[] = [];
+
+        const transport: SiyuanDiaryTransport = {
+            async getChildBlocks(docId) {
+                return [...blocks.values()]
+                    .filter((b) => b.rootId === docId)
+                    .map((b) => ({
+                        id: b.id,
+                        type: b.type || "l",
+                        subType: b.subType || "u",
+                        content: b.text,
+                        ial: `{: ${Object.entries(b.attrs).map(([k, v]) => `${k}="${v}"`).join(" ")} }`,
+                    }));
+            },
+            async insertBlock(previousID, data, _dataType, parentID) {
+                const mId = data.match(/data-node-id="([^"]+)"/)?.[1] || `blk-${blocks.size + 1}`;
+                const attrs: Record<string, string> = {};
+                for (const m of data.matchAll(/(custom-[a-z0-9-]+)="([^"]*)"/g)) attrs[m[1]] = m[2];
+                const mText = data.match(/contenteditable="true"[^>]*>([\s\S]*?)<\/div>/i);
+                blocks.set(mId, {
+                    id: mId,
+                    rootId: parentID || "doc-today",
+                    dom: data,
+                    text: mText ? mText[1] : "",
+                    attrs,
+                    afterId: previousID,
+                });
+                insertedAfterIds.push({ previousID, blockId: mId, op: "insert" });
+                return [{ doOperations: [{ id: mId, data }] }];
+            },
+            async appendBlock(parentID, data) {
+                if (data.includes("小驴记录")) {
+                    const zid = "20261126000000-zonehd1";
+                    blocks.set(zid, {
+                        id: zid,
+                        rootId: parentID,
+                        type: "h",
+                        subType: "h4",
+                        dom: `<div data-type="NodeHeading" data-node-id="${zid}" custom-lv-diary-zone="1" fold="1"><div contenteditable="true">🐴 小驴记录</div></div>`,
+                        text: "🐴 小驴记录",
+                        attrs: { "custom-lv-diary-zone": "1", fold: "1" },
+                    });
+                    return [{ doOperations: [{ id: zid, data }] }];
+                }
+                const mId = data.match(/data-node-id="([^"]+)"/)?.[1] || `blk-root-${blocks.size + 1}`;
+                rootAppendedIds.push(mId);
+                return [{ doOperations: [{ id: mId, data }] }];
+            },
+            async updateBlock() {},
+            async deleteBlock() {},
+            async getBlockDOM(id) {
+                const b = blocks.get(id);
+                return b ? { id: b.id, dom: b.dom } : null;
+            },
+            async getBlockAttrs(id) {
+                const b = blocks.get(id);
+                return b ? { ...b.attrs } : null;
+            },
+            async setBlockAttrs(id, attrs) {
+                const b = blocks.get(id);
+                if (!b) return;
+                for (const [k, v] of Object.entries(attrs)) {
+                    if (v === null) delete b.attrs[k];
+                    else b.attrs[k] = v;
+                }
+            },
+            async sql() { return []; },
+            async getFileText(path) {
+                const v = files.get(path);
+                if (v === undefined) throw new Error("404");
+                return v;
+            },
+            async putFile(path, content) { files.set(path, content); },
+        };
+
+        await appendShardRecord(transport, "/data/storage/petal/siyuan-home", "devZone", {
+            eventId: "evt-zone-upsert",
+            revision: 1,
+            op: "upsert",
+            bizDate: "2026-11-26",
+            recordedAt: "2026-11-26T08:00:00+08:00",
+            updatedAt: "2026-11-26T08:00:00+08:00",
+            module: "vehicles",
+            action: "fuel",
+            target: "car-1",
+            blockId: "20261126080000-zup0001",
+            managedText: "08:00 🚗 加油 ¥300",
+            managedTextHash: sha256Hex("08:00 🚗 加油 ¥300"),
+        });
+        await appendShardRecord(transport, "/data/storage/petal/siyuan-home", "devZone", {
+            eventId: "evt-zone-patch",
+            revision: 2,
+            op: "patch",
+            bizDate: "2026-11-26",
+            recordedAt: "2026-11-26T08:05:00+08:00",
+            updatedAt: "2026-11-26T08:05:00+08:00",
+            module: "vehicles",
+            action: "fuel",
+            target: "car-1",
+            blockId: "20261126080500-zpa0002",
+            managedText: "08:05 🚗 补记加油 ¥280",
+            managedTextHash: sha256Hex("08:05 🚗 补记加油 ¥280"),
+        });
+
+        const state = createReconcileEngineState({ autoBackfillOnMissing: false });
+        const rec = await reconcileDeviceShard(state, transport, {
+            storagePrefix: "/data/storage/petal/siyuan-home",
+            deviceId: "devZone",
+            shardMonth: "2026-11",
+            ensureDiaryDoc: async () => "doc-today",
+        });
+
+        expect(rec.processed).toBe(2);
+        expect(rootAppendedIds).toEqual([]);
+        expect(blocks.get("20261126000000-zonehd1")?.attrs["custom-lv-diary-zone"]).toBe("1");
+        expect(insertedAfterIds.map((x) => x.blockId)).toEqual(["20261126080000-zup0001", "20261126080500-zpa0002"]);
+        expect(insertedAfterIds[0].previousID).toBe("20261126000000-zonehd1");
+    });
 });

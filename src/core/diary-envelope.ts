@@ -484,6 +484,40 @@ function buildDiaryZonePostFn(transport: SiyuanDiaryTransport) {
     };
 }
 
+async function appendDomInDiaryZone(
+    transport: SiyuanDiaryTransport,
+    docId: string,
+    dom: string,
+    useDiaryZone = true,
+): Promise<{ txRes?: AppendTransactionResult[]; zoneHeadingId?: string }> {
+    let txRes: AppendTransactionResult[] | undefined;
+    let zoneHeadingId: string | undefined;
+    if (
+        useDiaryZone &&
+        typeof transport.insertBlock === "function" &&
+        typeof transport.getChildBlocks === "function"
+    ) {
+        try {
+            const zone = await ensureXiaolvDiaryZone(docId, { postFn: buildDiaryZonePostFn(transport) });
+            zoneHeadingId = zone.zoneHeadingId;
+            const inserted = (await transport.insertBlock(zone.anchorBlockId, dom, "dom", docId)) as
+                | AppendTransactionResult[]
+                | undefined;
+            if (Array.isArray(inserted) && inserted[0]?.doOperations?.length) {
+                txRes = inserted;
+            }
+        } catch {
+            // 单测传输层未完整实现 insertBlock/getChildBlocks 时安全回退 appendBlock
+        }
+    }
+    if (!txRes) {
+        txRes = (await transport.appendBlock(docId, dom, "dom")) as
+            | AppendTransactionResult[]
+            | undefined;
+    }
+    return { txRes, zoneHeadingId };
+}
+
 /**
  * 原子写入单条日记信封（dataType: "dom" NodeListItem），自动落入「#### 🐴 小驴记录」折叠区，并读回 live .sy 与属性核验 100% 一致
  */
@@ -503,31 +537,12 @@ export async function writeDiaryEnvelopeDom(
         text: params.text,
         attrs: validAttrs,
     });
-    let txRes: AppendTransactionResult[] | undefined;
-    let zoneHeadingId: string | undefined;
-    if (
-        params.useDiaryZone !== false &&
-        typeof transport.insertBlock === "function" &&
-        typeof transport.getChildBlocks === "function"
-    ) {
-        try {
-            const zone = await ensureXiaolvDiaryZone(params.docId, { postFn: buildDiaryZonePostFn(transport) });
-            zoneHeadingId = zone.zoneHeadingId;
-            const inserted = (await transport.insertBlock(zone.anchorBlockId, dom, "dom", params.docId)) as
-                | AppendTransactionResult[]
-                | undefined;
-            if (Array.isArray(inserted) && inserted[0]?.doOperations?.length) {
-                txRes = inserted;
-            }
-        } catch {
-            // 单测传输层未完整实现 insertBlock/getChildBlocks 时安全回退 appendBlock
-        }
-    }
-    if (!txRes) {
-        txRes = (await transport.appendBlock(params.docId, dom, "dom")) as
-            | AppendTransactionResult[]
-            | undefined;
-    }
+    const { txRes, zoneHeadingId } = await appendDomInDiaryZone(
+        transport,
+        params.docId,
+        dom,
+        params.useDiaryZone !== false,
+    );
     const firstOp = Array.isArray(txRes) ? txRes?.[0]?.doOperations?.[0] : undefined;
     const listBlockId = firstOp?.id || null;
     const itemBlockId = extractListItemIdFromOpData(firstOp) || params.blockId;
@@ -968,7 +983,7 @@ export async function reconcileDeviceShard(
                         text: rec.managedText || "",
                         attrs,
                     });
-                    await transport.appendBlock(docId, dom, "dom");
+                    await appendDomInDiaryZone(transport, docId, dom, true);
 
                     if (simulateReadbackFail) {
                         throw new DiaryReadbackVerificationError(
@@ -1031,7 +1046,7 @@ export async function reconcileDeviceShard(
                         text: rec.managedText || "",
                         attrs,
                     });
-                    await transport.appendBlock(docId, listDom, "dom");
+                    await appendDomInDiaryZone(transport, docId, listDom, true);
                 }
                 if (simulateReadbackFail) {
                     throw new DiaryReadbackVerificationError(

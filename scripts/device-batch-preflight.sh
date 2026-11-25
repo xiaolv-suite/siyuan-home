@@ -3,30 +3,29 @@
 # 全绿即可按 runbook 六阶段开跑；任一 FAIL 先按提示修复。
 # 依赖：sy 包装器（kernel-api skill）、curl、Git Bash（MSYS2_ARG_CONV_EXCL 由脚本内部设置）。
 export MSYS2_ARG_CONV_EXCL="*"
-SY="${SIYUAN_SY:-C:\Users\sunku\.zcode\skills\siyuan-kernel-api\scripts\sy}"
-ENVF="${SIYUAN_CONF:-${APPDATA:+$APPDATA/siyuan/env}}"
-[ -n "$ENVF" ] || ENVF="${HOME:+$HOME/.config/siyuan/env}"
+SY="${SIYUAN_SY:-$(command -v sy 2>/dev/null || true)}"
 BASE=/data/plugins/siyuan-home
 TMPBASE="${TMPDIR:-${TMP:-${TEMP:-/tmp}}}"
 PASS=0; FAIL=0
 ok()   { echo "  PASS  $1"; PASS=$((PASS+1)); }
 bad()  { echo "  FAIL  $1"; FAIL=$((FAIL+1)); }
 
-# Preserve explicitly supplied credentials; fall back to the standard env file.
-_URL="${SIYUAN_URL:-}"
-_TOKEN="${SIYUAN_TOKEN:-}"
-[ -f "$ENVF" ] && . "$ENVF" 2>/dev/null
-[ -n "$_URL" ] && SIYUAN_URL="$_URL"
-[ -n "$_TOKEN" ] && SIYUAN_TOKEN="$_TOKEN"
+# 必须显式传入隔离靶场凭据（禁止回落宿主 ~/.config/siyuan/env 或默认端口 6806）
+SIYUAN_URL="${SIYUAN_BASE_URL:-${SIYUAN_URL:-}}"
+SIYUAN_TOKEN="${SIYUAN_TOKEN:-}"
+if [ -z "$SIYUAN_URL" ] || [ -z "$SIYUAN_TOKEN" ]; then
+  echo "SKIP：必须显式设置隔离靶场环境变量 SIYUAN_BASE_URL（或 SIYUAN_URL）与 SIYUAN_TOKEN"
+  exit 0
+fi
 export SIYUAN_URL SIYUAN_TOKEN
 
 echo "== 1. 内核与工作区（带鉴权探测，token 只对本工作区有效）="
-if [ ! -f "$SY" ]; then
-  bad "缺 sy 包装器：$SY（可设置 SIYUAN_SY 指向可执行脚本）"
-else
+if [ -n "$SY" ] && [ -f "$SY" ]; then
   NB=$("$SY" /api/notebook/lsNotebooks -d '{}' --max 50000 2>/dev/null | node -e "try{const d=JSON.parse(require('fs').readFileSync(0,'utf8'));const l=(d.data&&d.data.notebooks)||(d.notebooks)||[];console.log(l.length)}catch(e){console.log('0')}")
-  if [ "${NB:-0}" -ge 1 ] 2>/dev/null; then ok "工作区在线，笔记本可见（$NB 个）"; else bad "工作区不可用或 token 失效（外来工作区/实例未启动）"; fi
+else
+  NB=$(curl -sS --max-time 10 -X POST "$SIYUAN_URL/api/notebook/lsNotebooks" -H "Authorization: Token $SIYUAN_TOKEN" -H "Content-Type: application/json" -d '{}' 2>/dev/null | node -e "try{const d=JSON.parse(require('fs').readFileSync(0,'utf8'));const l=(d.data&&d.data.notebooks)||(d.notebooks)||[];console.log(l.length)}catch(e){console.log('0')}")
 fi
+if [ "${NB:-0}" -ge 1 ] 2>/dev/null; then ok "工作区在线，笔记本可见（$NB 个）"; else bad "工作区不可用或 token 失效（外来工作区/实例未启动）"; fi
 
 echo "== 2. 环境凭据 ="
 if [ -n "$SIYUAN_TOKEN" ] && [ -n "$SIYUAN_URL" ]; then ok "SIYUAN_URL/TOKEN 已加载"; else bad "env 缺 SIYUAN_URL/TOKEN"; fi

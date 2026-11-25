@@ -224,6 +224,9 @@ export async function renderVehicleEnergySection(options: VehicleEnergySectionOp
                     vRef: ref,
                     mileage: Number.isFinite(odometer) && (!Number.isFinite(currentOdometer) || odometer > currentOdometer) ? odometer : undefined,
                 }).catch(() => undefined);
+                await import("./doc-sync")
+                    .then(({ syncModuleDocSection }) => syncModuleDocSection(plugin, "vehicles", next))
+                    .catch(() => undefined);
                 dialog.destroy();
                 renderEnergy();
                 if (onLogUpdated) await onLogUpdated();

@@ -66,6 +66,16 @@ export function getProvisioningReport(settings: Pick<HomeSettings, "enabledModul
     return { issues };
 }
 
+async function syncVehicleDiarySqlIfNeeded(settings: HomeSettings, moduleId: string, dbRef: DbRef): Promise<void> {
+    if (moduleId !== "vehicles" || !dbRef.docId || !dbRef.avId || dbRef.provisional) return;
+    try {
+        const { syncModuleDocSection } = await import("./doc-sync");
+        await syncModuleDocSection({ settings }, "vehicles", {});
+    } catch {
+        /* 方案 C 动态 SQL 聚合块同步失败不阻断建库事务 */
+    }
+}
+
 /**
  * 为模块创建台账文档 + 数据库 + 全部列。幂等：
  * ① dbRefs 有效且非 provisional → 校验文档在（瞬态错误不重建）→ 补列续跑 → 清除旧错误；
@@ -134,6 +144,7 @@ export async function provisionModule(
                 provisionError: error,
             };
             settings.dbRefs[moduleId] = dbRef;
+            await syncVehicleDiarySqlIfNeeded(settings, moduleId, dbRef);
             return { dbRef, created: false };
         }
     }
@@ -188,6 +199,7 @@ export async function provisionModule(
                 provisionError: error,
             };
             settings.dbRefs[moduleId] = dbRef;
+            await syncVehicleDiarySqlIfNeeded(settings, moduleId, dbRef);
             return { dbRef, created: false };
         }
         let docId: string;
@@ -249,6 +261,7 @@ export async function provisionModule(
             provisionError: provisionError ?? error,
         };
         settings.dbRefs[moduleId] = dbRef;
+        await syncVehicleDiarySqlIfNeeded(settings, moduleId, dbRef);
         return { dbRef, created: true };
     } catch (e) {
         // D07：笔记本/文档创建失败（含瞬态）→ 记录，不向上抛（不中断其他模块建库）

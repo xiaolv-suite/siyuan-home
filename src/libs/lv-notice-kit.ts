@@ -21113,6 +21113,7 @@ export function openQuickWorkspaceConfig(initialTab = "topbar"): void {
             title: "AI 调度中枢",
             icon: "🤖",
             render: (panel, toast) => {
+                try { getAiHub().getConfig(); } catch {}
                 const loadFn = (typeof window !== "undefined" && (window as any).loadAiRouterConfig) || null;
                 const saveFn = (typeof window !== "undefined" && (window as any).saveAiRouterConfig) || null;
                 const aiCfg = typeof loadFn === "function" ? loadFn() : {
@@ -27243,6 +27244,16 @@ function ensureBlockAssistantAltBFallback(): void {
 
         const hub = getBlockAssistantHub();
         if (!hub.leaderPlugin && blockAssistantOwners.size === 0) return;
+        // 若小驴闪卡已作为 Leader 通过宿主 addCommand('⌥B') 接管，或宿主原生反向链接正占用 ⌥B，绝不抢占/双重触发
+        if (hub.leaderPlugin === "siyuan-lv-cards") return;
+        try {
+            const wAny = window as any;
+            const hostBl = wAny?.siyuan?.config?.keymap?.editor?.general?.backlinks;
+            if (hostBl) {
+                const activeHotkey = typeof hostBl.custom === "string" ? hostBl.custom : hostBl.default;
+                if (activeHotkey === "⌥B") return;
+            }
+        } catch { /* ignore */ }
 
         const evTarget = e.target as Element | null;
         if (evTarget && isInsidePluginReviewOrPreviewSubtree(evTarget)) return;

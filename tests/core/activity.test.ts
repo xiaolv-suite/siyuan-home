@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
-import { projectLedgerActivity, projectRowLogActivities } from "@/core/activity";
-import { HEALTH_SCHEMA, type ModuleSchema, validateSchema } from "@/core/schema";
+import { describe, expect, it, vi, afterEach } from "vitest";
+import { loadActivitySnapshot, projectDiaryActivities, projectLedgerActivity, projectRowLogActivities, invalidateActivitySnapshot } from "@/core/activity";
+import { setTransport } from "@/core/siyuan";
+import { HEALTH_SCHEMA, VEHICLES_SCHEMA, type ModuleSchema, validateSchema } from "@/core/schema";
 import type { RowLogs } from "@/core/rowlog";
 
 describe("活动记录投影", () => {
@@ -113,5 +114,80 @@ describe("活动记录投影", () => {
         expect(projected.records[1]?.recordedAt).toBeUndefined();
         expect(projected.records[1]?.eventDate).toBe("2026-05-07");
         expect(projected.orphaned).toBe(1);
+    });
+
+    it("Gate-4 活动排序：projectDiaryActivities 优先按真实 recordedAt 排序，同日流水(diary/rowlog)优先于批量静态台账行(ledger)", async () => {
+        const afternoonIso = "2026-11-25T08:49:20.000Z"; // UTC+8 16:49:20（晚于当日 12:00）
+        const [diaryRec] = projectDiaryActivities({
+            events: [{
+                blockId: "blk-fuel-1",
+                docId: "doc-today",
+                content: "16:49 🚗 车辆加油 ¥260.00",
+                eventId: "evt-fuel-1",
+                module: "vehicles",
+                action: "fuel",
+                target: "veh-deleted",
+                avId: "av-veh",
+                bizDate: "2026-11-25",
+                recordedAt: afternoonIso,
+                amount: 260,
+                sign: 1,
+                attrs: {},
+            }],
+            liveRowIdsByModule: new Map([["vehicles", new Set(["veh-1"])]]),
+        });
+        expect(diaryRec.sortAt).toBe(new Date(afternoonIso).getTime());
+        expect(diaryRec.sourceInvalidated).toBe(true);
+
+        // 同日稍后批量建 5 条静态车辆行（16:49:22），loadActivitySnapshot 仍应让当天真实流水与 sourceInvalidated 排在最前
+        const batchCreatedMs = new Date("2026-11-25T08:49:22.000Z").getTime();
+        const mockRows = Array.from({ length: 5 }, (_, i) => ({
+            id: `veh-${i + 1}`,
+            cells: [{ keyID: "c-name", value: { type: "block", createdAt: batchCreatedMs + i, block: { id: `veh-${i + 1}`, content: `车队-${i + 1}` } } }],
+        }));
+        setTransport(async (url, body) => {
+            if (url === "/api/query/sql") {
+                const stmt = String(body?.stmt ?? "");
+                if (stmt.includes("custom-lv-source") && !stmt.includes("b.id > 'blk-fuel-1'")) {
+                    return {
+                        code: 0,
+                        msg: "",
+                        data: [{
+                            id: "blk-fuel-1",
+                            root_id: "doc-today",
+                            content: "16:49 🚗 车辆加油 ¥260.00",
+                            ial: `{: id="blk-fuel-1" custom-lv-source="siyuan-home" custom-lv-schema="home-event-v2" custom-lv-type="event-log" custom-lv-event-id="evt-fuel-1" custom-lv-module="vehicles" custom-lv-action="fuel" custom-lv-target="veh-deleted" custom-lv-avid="av-veh" custom-lv-biz-date="2026-11-25" custom-lv-recorded-at="${afternoonIso}" custom-lv-amount="260.00" }`,
+                        }],
+                    };
+                }
+                return { code: 0, msg: "", data: [] };
+            }
+            if (url === "/api/block/getBlockDOM") {
+                return { code: 0, msg: "", data: { id: body.id, dom: `<div data-node-id="${body.id}"><div contenteditable="true">16:49 🚗 车辆加油 ¥260.00</div></div>` } };
+            }
+            if (url === "/api/av/renderAttributeView") {
+                return { code: 0, msg: "", data: { id: "av-veh", view: { columns: [{ id: "c-name", name: "名称", type: "block" }], rows: mockRows } } };
+            }
+            return { code: 0, msg: "", data: {} };
+        });
+
+        const fakePlugin: any = {
+            loadData: vi.fn().mockResolvedValue({}),
+            settings: {
+                enabledModules: ["vehicles"],
+                members: [],
+                dbRefs: { vehicles: { avId: "av-veh", columns: { name: "c-name" } } },
+            },
+            schemaCatalog: { vehicles: VEHICLES_SCHEMA },
+        };
+        try {
+            const snap = await loadActivitySnapshot(fakePlugin, { force: true });
+            expect(snap.records[0].id).toBe("diary|evt-fuel-1");
+            expect(snap.records[0].sourceInvalidated).toBe(true);
+            expect(snap.records[0].amount).toBe(260);
+        } finally {
+            invalidateActivitySnapshot(fakePlugin);
+            setTransport(undefined);
+        }
     });
 });

@@ -306,7 +306,7 @@ export function projectDiaryActivities(input: {
         const sourceInvalidated = Boolean(ev.target && liveSet && !liveSet.has(ev.target));
         const eventDate = validDate(ev.bizDate) || validDate(ev.recordedAt);
         const recordedAt = normalizedTimestamp(ev.recordedAt);
-        const sortAt = eventTimestamp(eventDate) ?? (recordedAt ? new Date(recordedAt).getTime() : Date.now());
+        const sortAt = recordedAt ? new Date(recordedAt).getTime() : (eventTimestamp(eventDate) ?? Date.now());
         const resolvedTitle =
             (ev.target ? input.rowTitleById?.get(ev.target) : undefined) ||
             ev.content.replace(/^\[补记\s+\d{4}-\d{2}-\d{2}\]\s*/, "").slice(0, 60) ||
@@ -485,7 +485,18 @@ export async function loadActivitySnapshot(plugin: HomePluginLike, options: { fo
             });
             records.push(...diaryRecords);
         }
-        records.sort((a, b) => b.sortAt - a.sortAt || b.id.localeCompare(a.id));
+        const dayKey = (ts: number) => {
+            const d = new Date(ts);
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+        };
+        const sourceWeight = (s: ActivityRecord["source"]) => (s === "diary" || s === "rowlog" ? 1 : 0);
+        records.sort((a, b) => {
+            const dayCmp = dayKey(b.sortAt).localeCompare(dayKey(a.sortAt));
+            if (dayCmp !== 0) return dayCmp;
+            const srcCmp = sourceWeight(b.source) - sourceWeight(a.source);
+            if (srcCmp !== 0) return srcCmp;
+            return b.sortAt - a.sortAt || b.id.localeCompare(a.id);
+        });
         return { records, errors, coveredModules, eligibleModules: eligible.length, orphanedRowLogs, loadedAt: new Date().toISOString() };
     })();
     cache.inFlight.set(revision, promise);

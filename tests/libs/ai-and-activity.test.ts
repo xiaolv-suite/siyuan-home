@@ -69,7 +69,10 @@ describe("lvAi & lvActivity (Epoch 7 Phase 3: AI 网关与今日活动流测试)
         lvAi.setConfig(sampleConfig);
         const stored = lvAi.getConfig();
         expect(stored?.endpoint).toBe("https://api.deepseek.com/v1");
-        expect(stored?.apiKey).toBe("sk-mock-test-key-12345");
+        expect(stored?.apiKey).toBeUndefined();
+        expect(stored?.hasSecret).toBe(true);
+        expect(stored?.secretSlot).toBe("lv_ai_secret_tier2_apikey");
         expect(stored?.model).toBe("deepseek-chat");
+        expect(localStorage.getItem("lv_ai_shared_config") || "").not.toContain("sk-mock-test-key-12345");
     });
 });

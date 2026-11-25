@@ -1367,13 +1367,14 @@ test('ECO-026: LvAiRouter 5-tier waterfall scheduling, LRU cache, PII sanitizati
         assert.equal(pRes.provider, 'public_free');
         assert.ok(interceptedBody.messages[0].content.includes('138****5678'), 'PII must be masked before sending to public tier');
 
-        // 5. Tier 5: 离线规则兜底
+        // 5. Tier 5: 离线规则兜底（严禁冒充真实 AI ok: true，必须标记 isFallback: true 且 ok: false）
         const rProvider = new RuleFallbackProvider();
         const rRes = rProvider.call({
             messages: [{ role: 'user', content: '小驴闪卡是指基于间隔重复算法的记忆辅助系统。' }],
             taskType: 'question_gen',
         });
-        assert.equal(rRes.ok, true);
+        assert.equal(rRes.ok, false);
+        assert.equal(rRes.isFallback, true);
         assert.equal(rRes.provider, 'rule_fallback');
         assert.ok(rRes.content.includes('[问] 什么是「小驴闪卡」？'));
 
@@ -1401,7 +1402,7 @@ test('ECO-026: LvAiRouter 5-tier waterfall scheduling, LRU cache, PII sanitizati
         assert.equal(parsed.status, 'success');
         assert.equal(parsed.count, 42);
 
-        // 9. 全流程瀑布调度器测试
+        // 9. 全流程瀑布调度器测试（兜底必须诚实标记 ok: false + isFallback: true）
         const router = new LvAiRouter({
             enableSiyuan: false,
             ollama: { enabled: false },
@@ -1412,15 +1413,16 @@ test('ECO-026: LvAiRouter 5-tier waterfall scheduling, LRU cache, PII sanitizati
             messages: [{ role: 'user', content: '今天跑步5公里30分钟' }],
             taskType: 'extract',
         });
-        assert.equal(routerRes.ok, true);
+        assert.equal(routerRes.ok, false);
+        assert.equal(routerRes.isFallback, true);
         assert.equal(routerRes.provider, 'rule_fallback');
         const extracted = JSON.parse(routerRes.content);
         assert.equal(extracted.target, 5);
         assert.equal(extracted.unit, '公里');
 
-        // 10. testChannel 测速契约
+        // 10. testChannel 测速契约（rule_fallback 返回 isFallback: true）
         const testRes = await router.testChannel('rule_fallback');
-        assert.equal(testRes.ok, true);
+        assert.equal(testRes.ok, false);
         assert.equal(typeof testRes.latencyMs, 'number');
 
         // 11. 配置加载与保存契约

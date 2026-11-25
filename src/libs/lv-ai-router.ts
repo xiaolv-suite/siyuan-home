@@ -49,6 +49,8 @@ export interface AiChatPayload {
 
 export interface AiChatResult {
     ok: boolean;
+    /** 是否为本地离线规则兜底结果（严禁冒充真实在线 AI 成功） */
+    isFallback?: boolean;
     content: string;
     provider: AiProviderType;
     model: string;
@@ -61,7 +63,12 @@ export interface AiChatResult {
 export interface UserCustomConfig {
     enabled?: boolean;
     baseUrl?: string;    // 如 "https://api.siliconflow.cn/v1" 或 "https://api.deepseek.com/v1"
+    /** 仅允许在内存/运行时传入；持久化到 localStorage 前必须剥离并通过 /api/setting/setSecrets 存入思源密钥库 */
     apiKey?: string;
+    /** 脱敏状态标记：密钥是否已安全存入思源密钥库 */
+    hasSecret?: boolean;
+    /** 对应的思源密钥库槽位名 */
+    secretSlot?: string;
     model?: string;      // 如 "Qwen/Qwen2.5-7B-Instruct" 或 "deepseek-chat"
 }
 
@@ -1029,6 +1036,113 @@ export class SiyuanAiProvider {
 /**
  * Tier 2: 用户自配 API Key Provider (兼容 OpenAI 规范)
  */
+export const LV_AI_TIER2_SECRET_SLOT = "lv_ai_secret_tier2_apikey";
+let inMemoryTier2ApiKey = "";
+let secretWriteQueue: Promise<unknown> = Promise.resolve();
+
+export function resolveTier2ApiKey(explicitKey?: string): string {
+    const direct = typeof explicitKey === "string" ? explicitKey.trim() : "";
+    if (direct) return direct;
+    if (inMemoryTier2ApiKey && inMemoryTier2ApiKey.trim()) return inMemoryTier2ApiKey.trim();
+    try {
+        const w = typeof window !== "undefined" ? (window as any) : (typeof globalThis !== "undefined" ? (globalThis as any) : null);
+        const pluginReader = w?.__LV_SECRET_PLUGIN__ || w?.__LV_HOST_API__?.plugin;
+        if (pluginReader && typeof pluginReader.getSecret === "function") {
+            const val = String(pluginReader.getSecret(LV_AI_TIER2_SECRET_SLOT) || "").trim();
+            if (val) return val;
+        }
+        const items = w?.siyuan?.config?.secrets?.items;
+        if (Array.isArray(items)) {
+            const hit = items.find((it: any) => it && (it.name === LV_AI_TIER2_SECRET_SLOT || it.key === LV_AI_TIER2_SECRET_SLOT));
+            if (hit && typeof hit.value === "string" && hit.value.trim()) {
+                return hit.value.trim();
+            }
+        }
+    } catch { /* ignore */ }
+    return "";
+}
+
+export function hasTier2SecretConfigured(explicitKey?: string): boolean {
+    if (resolveTier2ApiKey(explicitKey).length > 3) return true;
+    try {
+        const cfg = loadAiRouterConfig();
+        return Boolean(cfg.userCustom?.hasSecret);
+    } catch {
+        return false;
+    }
+}
+
+export async function saveTier2SecretToHost(
+    value: string,
+    fetchFunc?: typeof fetch
+): Promise<{ ok: boolean; reason?: string; readOnlyFallback?: boolean }> {
+    const trimmed = typeof value === "string" ? value.trim() : "";
+    inMemoryTier2ApiKey = trimmed;
+    const w = typeof window !== "undefined" ? (window as any) : (typeof globalThis !== "undefined" ? (globalThis as any) : null);
+    const isReadOnly =
+        w?.siyuan?.isReadOnly === true ||
+        w?.isReadOnly === true ||
+        w?.isAdmin === false;
+    if (isReadOnly) {
+        return { ok: false, readOnlyFallback: true, reason: "readonly_or_non_admin" };
+    }
+    const fetchImpl = getSafeFetch(fetchFunc);
+    if (!fetchImpl) {
+        return { ok: false, readOnlyFallback: true, reason: "fetch_unavailable" };
+    }
+    const task = secretWriteQueue.catch(() => {}).then(async () => {
+        try {
+            const existingItems: Array<{ name: string; value: string; allowedHosts?: string[] | null }> = Array.isArray(w?.siyuan?.config?.secrets?.items)
+                ? w.siyuan.config.secrets.items.filter(Boolean).map((it: any) => ({
+                    name: it.name || it.key || "",
+                    value: String(it.value ?? ""),
+                    allowedHosts: it.allowedHosts ?? null,
+                }))
+                : [];
+            const idx = existingItems.findIndex((it) => it.name === LV_AI_TIER2_SECRET_SLOT);
+            const nextEntry = {
+                name: LV_AI_TIER2_SECRET_SLOT,
+                value: trimmed,
+                allowedHosts: idx >= 0 ? existingItems[idx]?.allowedHosts ?? null : null,
+            };
+            if (idx >= 0) existingItems[idx] = nextEntry;
+            else existingItems.push(nextEntry);
+
+            const resp = await fetchImpl("/api/setting/setSecrets", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ items: existingItems }),
+            });
+            if (resp.status === 401 || resp.status === 403) {
+                return { ok: false, readOnlyFallback: true, reason: `http_${resp.status}` };
+            }
+            if (!resp.ok) {
+                return { ok: false, reason: `http_${resp.status}` };
+            }
+            try {
+                const json = await resp.json();
+                if (typeof json?.code === "number" && json.code !== 0) {
+                    return { ok: false, reason: json.msg || `code_${json.code}` };
+                }
+                if (w?.siyuan?.config) {
+                    if (!w.siyuan.config.secrets) w.siyuan.config.secrets = { items: [] };
+                    w.siyuan.config.secrets.items = Array.isArray(json?.data?.items) ? json.data.items : existingItems;
+                }
+            } catch {
+                if (w?.siyuan?.config) {
+                    if (!w.siyuan.config.secrets) w.siyuan.config.secrets = { items: [] };
+                    w.siyuan.config.secrets.items = existingItems;
+                }
+            }
+            return { ok: true };
+        } catch (err: any) {
+            return { ok: false, reason: err?.message || "setSecrets_error" };
+        }
+    });
+    secretWriteQueue = task;
+    return task;
+}
+
 export class UserCustomAiProvider {
     private config: UserCustomConfig;
     private customFetch: typeof fetch;
@@ -1043,12 +1157,13 @@ export class UserCustomAiProvider {
     }
 
     isConfigured(): boolean {
-        return Boolean(this.config.apiKey && this.config.apiKey.trim().length > 3);
+        return resolveTier2ApiKey(this.config.apiKey).length > 3;
     }
 
     async call(payload: AiChatPayload, timeoutMs = 15000): Promise<AiChatResult> {
         const start = Date.now();
-        if (!this.isConfigured()) {
+        const resolvedKey = resolveTier2ApiKey(this.config.apiKey);
+        if (resolvedKey.length <= 3) {
             return {
                 ok: false,
                 content: "",
@@ -1081,7 +1196,7 @@ export class UserCustomAiProvider {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
-                    "Authorization": `Bearer ${this.config.apiKey?.trim()}`,
+                    "Authorization": `Bearer ${resolvedKey}`,
                 },
                 body: JSON.stringify(reqBody),
                 signal: controller?.signal,
@@ -1368,11 +1483,13 @@ export class RuleFallbackProvider {
         }
 
         return {
-            ok: true,
+            ok: false,
+            isFallback: true,
             content: fallbackText,
             provider: "rule_fallback",
             model: "local-heuristic-engine",
             latencyMs: Date.now() - start,
+            error: "offline_rule_fallback",
         };
     }
 
@@ -1473,11 +1590,13 @@ export class LvAiRouter {
         this.cache = new AiResponseCache();
     }
 
-    /** 委托复用 Wave 1B lv-ai-hub.ts 统一中枢实例（向后兼容降级本地通道） */
+    /** 委托复用 Wave 1B lv-ai-hub.ts 统一中枢实例（在浏览器打包环境自动挂载内建兼容 Hub） */
     getHubDelegate(): any {
         const g = typeof globalThis !== "undefined" ? (globalThis as any) : null;
-        if (g?.__LV_AI_HUB__) return g.__LV_AI_HUB__;
-        if (typeof window !== "undefined" && (window as any).__LV_AI_HUB__) return (window as any).__LV_AI_HUB__;
+        if (!this.customFetchRef) {
+            if (g?.__LV_AI_HUB__) return g.__LV_AI_HUB__;
+            if (typeof window !== "undefined" && (window as any).__LV_AI_HUB__) return (window as any).__LV_AI_HUB__;
+        }
         try {
             const dynRequire = g && typeof g.require === "function" ? g.require : null;
             if (dynRequire) {
@@ -1495,7 +1614,98 @@ export class LvAiRouter {
                 }
             }
         } catch { /* standalone single-file fallback */ }
-        return null;
+        return this.createBuiltinHubAdapter();
+    }
+
+    private createBuiltinHubAdapter(): any {
+        const routerRef = this;
+        const stats = {
+            activeRequests: 0,
+            totalRequests: 0,
+            fallbackCount: 0,
+        };
+        const runTask = async (hubPayload: any, validator?: (raw: string) => any): Promise<any> => {
+            stats.activeRequests++;
+            stats.totalRequests++;
+            try {
+                const text = String(hubPayload?.context?.focusBlockContent || "");
+                const piiPolicy = hubPayload?.piiPolicy || "standard";
+                const safeText = piiPolicy === "none" ? text : maskPiiText(text);
+                const taskType: AiTaskType = hubPayload?.taskType === "block_skill" ? "chat" : (hubPayload?.taskType || "chat");
+                const allowFree = hubPayload?.allowFreePool === true && routerRef.config.publicFree?.enabled === true;
+                const prevPublicFree = routerRef.config.publicFree;
+                if (!allowFree && routerRef.config.publicFree?.enabled) {
+                    routerRef.updateConfig({ publicFree: { ...routerRef.config.publicFree, enabled: false } });
+                }
+                let chatRes: AiChatResult;
+                try {
+                    chatRes = await routerRef.chat({
+                        messages: [{ role: "user", content: safeText }],
+                        taskType,
+                        preferredProvider: hubPayload?.preferredTier === "siyuan_editor" ? "siyuan" : undefined,
+                        onChunk: hubPayload?.onChunk,
+                    });
+                } finally {
+                    if (prevPublicFree && routerRef.config.publicFree !== prevPublicFree) {
+                        routerRef.updateConfig({ publicFree: prevPublicFree });
+                    }
+                }
+                const isRealSuccess = Boolean(chatRes.ok && !chatRes.isFallback && chatRes.provider !== "rule_fallback");
+                if (!isRealSuccess) stats.fallbackCount++;
+                let parsed: any;
+                if (validator && chatRes.content && isRealSuccess) {
+                    parsed = validator(chatRes.content);
+                }
+                return {
+                    templateId: "T6",
+                    headline: (isRealSuccess ? (chatRes.content || "AI 已完成") : `离线/未配置 (${chatRes.error || "未配置模型"})`).slice(0, 40),
+                    state: isRealSuccess ? "done" : "failedFallback",
+                    controls: { canStop: false, canBackground: false, canRetry: !isRealSuccess },
+                    evidence: [],
+                    blocks: chatRes.content ? [{ type: "markdown", text: chatRes.content }] : [],
+                    actions: isRealSuccess ? [] : [{ id: "copy", label: "仅复制初稿（未保存）", kind: "copy", needsConfirm: false }],
+                    meta: {
+                        provider: chatRes.provider === "siyuan" ? "siyuan_editor" : chatRes.provider,
+                        model: chatRes.model,
+                        promptId: hubPayload?.promptId || "legacy",
+                        promptVersion: hubPayload?.promptVersion || 1,
+                        generatedAt: new Date().toISOString(),
+                        sourceHash: "",
+                        aiSourceAttr: "editor",
+                        offlineDegraded: !isRealSuccess,
+                        savedToDisk: false,
+                        errorReason: isRealSuccess ? undefined : (chatRes.error || "offline_or_unconfigured"),
+                    },
+                    parsed,
+                };
+            } finally {
+                stats.activeRequests = Math.max(0, stats.activeRequests - 1);
+            }
+        };
+        const api = {
+            protocol: 200,
+            runTask,
+            runBlockSkill: async (skillOpts: any) => runTask({
+                requestId: `blk-${skillOpts?.blockId || "0"}-${Date.now()}`,
+                generationNonce: 1,
+                sourcePlugin: skillOpts?.sourcePlugin || "lv-block-assistant",
+                capability: skillOpts?.capability || "L3",
+                taskType: "block_skill",
+                promptId: `block-skill:${skillOpts?.skillId || "default"}`,
+                promptVersion: 1,
+                context: {
+                    focusBlockContent: skillOpts?.focusBlockContent || "",
+                    docAttributes: { blockId: skillOpts?.blockId, blockType: skillOpts?.blockType },
+                },
+                piiPolicy: "standard",
+                allowFreePool: false,
+                signal: skillOpts?.signal,
+            }),
+            probeAllTiers: () => routerRef.testAllTiers(),
+            getStats: () => ({ ...stats }),
+            updateOptions: (patch: Partial<AiRouterConfig>) => routerRef.updateConfig(patch),
+        };
+        return api;
     }
 
     async runTask(hubPayload: any, validator?: (raw: string) => any): Promise<any> {
@@ -1535,13 +1745,13 @@ export class LvAiRouter {
     updateConfig(newConfig: Partial<AiRouterConfig>): void {
         this.config = { ...this.config, ...newConfig };
         if (newConfig.userCustom) {
-            this.userCustomProvider = new UserCustomAiProvider(this.config.userCustom);
+            this.userCustomProvider = new UserCustomAiProvider(this.config.userCustom, this.customFetchRef);
         }
         if (newConfig.ollama) {
-            this.ollamaProvider = new OllamaAiProvider(this.config.ollama);
+            this.ollamaProvider = new OllamaAiProvider(this.config.ollama, this.customFetchRef);
         }
         if (newConfig.publicFree) {
-            this.publicFreeProvider = new PublicFreeAiProvider(this.config.publicFree);
+            this.publicFreeProvider = new PublicFreeAiProvider(this.config.publicFree, this.customFetchRef);
         }
     }
 
@@ -1765,6 +1975,14 @@ export class LvAiRouter {
         // 2. 若用户指定首选通道，优先调度
         if (payload.preferredProvider) {
             const res = await this.invokeSingleProvider(payload.preferredProvider, payload, singleTimeout);
+            if (payload.preferredProvider === "rule_fallback") {
+                return {
+                    ...res,
+                    ok: false,
+                    isFallback: true,
+                    fallbackHistory,
+                };
+            }
             if (res.ok) {
                 this.cache.set(cacheKey, res);
                 return res;
@@ -1818,19 +2036,24 @@ export class LvAiRouter {
             });
         }
 
-        // 4. 终极兜底：本地轻量规则引擎（保证业务永不白屏报错）
+        // 4. 终极兜底：本地轻量规则引擎（显式标记 isFallback: true 且 ok: false，绝不冒充真实 AI 成功）
         if (this.config.enableRuleFallback !== false) {
             const fallbackRes = this.ruleFallbackProvider.call(payload);
             const finalResult: AiChatResult = {
                 ...fallbackRes,
+                ok: false,
+                isFallback: true,
+                error: fallbackHistory.length > 0
+                    ? `在线通道不可用 (${fallbackHistory.map((h) => `[${h.provider}]: ${h.error}`).join("; ")})，已生成本地离线初稿`
+                    : "offline_rule_fallback",
                 fallbackHistory,
             };
-            payload.onChunk?.(fallbackRes.content);
             return finalResult;
         }
 
         return {
             ok: false,
+            isFallback: false,
             content: "",
             provider: "rule_fallback",
             model: "none",
@@ -1881,7 +2104,28 @@ function getSafeStorage(): any {
     return null;
 }
 
-/** 从 localStorage 读取全生态统一配置（无配置时返回默认五级自适应参数） */
+function sanitizeAiRouterConfigForStorage(config: AiRouterConfig): AiRouterConfig {
+    const out: AiRouterConfig = {
+        ...config,
+        publicFree: {
+            enabled: config.publicFree?.enabled === true,
+            ...(config.publicFree?.endpoint ? { endpoint: config.publicFree.endpoint } : {}),
+            ...(config.publicFree?.fallbackModel ? { fallbackModel: config.publicFree.fallbackModel } : {}),
+        },
+    };
+    if (config.userCustom) {
+        const rawKey = typeof config.userCustom.apiKey === "string" ? config.userCustom.apiKey.trim() : "";
+        const { apiKey: _stripped, ...restCustom } = config.userCustom;
+        out.userCustom = {
+            ...restCustom,
+            hasSecret: Boolean(rawKey.length > 0 || config.userCustom.hasSecret || resolveTier2ApiKey().length > 0),
+            secretSlot: LV_AI_TIER2_SECRET_SLOT,
+        };
+    }
+    return out;
+}
+
+/** 从 localStorage 读取全生态统一配置（自动清洗历史明文 apiKey，默认 Tier 4 关闭） */
 export function loadAiRouterConfig(): AiRouterConfig {
     try {
         const storage = getSafeStorage();
@@ -1890,6 +2134,20 @@ export function loadAiRouterConfig(): AiRouterConfig {
             if (raw) {
                 const parsed = JSON.parse(raw);
                 if (parsed && typeof parsed === "object") {
+                    const legacyKey = typeof parsed.userCustom?.apiKey === "string" ? parsed.userCustom.apiKey.trim() : "";
+                    if (legacyKey) {
+                        inMemoryTier2ApiKey = legacyKey;
+                        const cleaned = sanitizeAiRouterConfigForStorage(parsed);
+                        try {
+                            storage.setItem(LV_AI_ROUTER_STORAGE_KEY, JSON.stringify(cleaned));
+                        } catch { /* ignore */ }
+                        return cleaned;
+                    }
+                    if (!parsed.publicFree || typeof parsed.publicFree !== "object") {
+                        parsed.publicFree = { enabled: false };
+                    } else if (parsed.publicFree.enabled !== true) {
+                        parsed.publicFree.enabled = false;
+                    }
                     return parsed;
                 }
             }
@@ -1907,21 +2165,26 @@ export function loadAiRouterConfig(): AiRouterConfig {
     };
 }
 
-/** 保存全生态统一配置到 localStorage，并向当前窗口广播配置变更事件 */
+/** 保存全生态统一配置到 localStorage（严禁写入明文 apiKey），并向当前窗口广播配置变更事件 */
 export function saveAiRouterConfig(config: AiRouterConfig): void {
+    const rawKey = typeof config?.userCustom?.apiKey === "string" ? config.userCustom.apiKey.trim() : "";
+    if (rawKey) {
+        inMemoryTier2ApiKey = rawKey;
+    }
+    const sanitized = sanitizeAiRouterConfigForStorage(config || {});
     try {
         const storage = getSafeStorage();
         if (storage) {
-            storage.setItem(LV_AI_ROUTER_STORAGE_KEY, JSON.stringify(config));
+            storage.setItem(LV_AI_ROUTER_STORAGE_KEY, JSON.stringify(sanitized));
         }
         if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
-            window.dispatchEvent(new CustomEvent("lv-ai-router-config-updated", { detail: config }));
+            window.dispatchEvent(new CustomEvent("lv-ai-router-config-updated", { detail: sanitized }));
         }
     } catch {
         // ignore
     }
     if (sharedRouterInstance) {
-        sharedRouterInstance.updateConfig(config);
+        sharedRouterInstance.updateConfig(sanitized);
     }
 }
 
@@ -1937,13 +2200,34 @@ export function getSharedAiRouter(config?: AiRouterConfig): LvAiRouter {
     return sharedRouterInstance;
 }
 
+export function ensureSharedAiHubMounted(): any {
+    const g = typeof globalThis !== "undefined" ? (globalThis as any) : null;
+    if (g?.__LV_AI_HUB__) return g.__LV_AI_HUB__;
+    if (typeof window !== "undefined" && (window as any).__LV_AI_HUB__) return (window as any).__LV_AI_HUB__;
+    try {
+        const hub = getSharedAiRouter().getHubDelegate();
+        if (hub) {
+            if (g) g.__LV_AI_HUB__ = hub;
+            if (typeof window !== "undefined") (window as any).__LV_AI_HUB__ = hub;
+        }
+        return hub;
+    } catch {
+        return null;
+    }
+}
+
 // 自动挂载至全局 window，供小驴全家桶任意插件与罗盘免 import 无缝复用
 if (typeof window !== "undefined") {
     (window as any).LvAiRouter = LvAiRouter;
     (window as any).getSharedAiRouter = getSharedAiRouter;
     (window as any).loadAiRouterConfig = loadAiRouterConfig;
     (window as any).saveAiRouterConfig = saveAiRouterConfig;
+    (window as any).saveTier2SecretToHost = saveTier2SecretToHost;
+    (window as any).resolveTier2ApiKey = resolveTier2ApiKey;
+    (window as any).hasTier2SecretConfigured = hasTier2SecretConfigured;
+    (window as any).ensureSharedAiHubMounted = ensureSharedAiHubMounted;
     (window as any).AI_PROVIDER_REFERRALS = AI_PROVIDER_REFERRALS;
     (window as any).AI_TIER_DESCRIPTIONS = AI_TIER_DESCRIPTIONS;
     (window as any).openExternalUrl = openExternalUrl;
+    ensureSharedAiHubMounted();
 }

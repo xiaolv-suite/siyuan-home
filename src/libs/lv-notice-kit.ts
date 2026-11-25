@@ -234,7 +234,10 @@ export interface LvEcosystemDiagnostics {
 
 export interface LvAiConfig {
     endpoint: string;    // e.g. "https://api.deepseek.com/v1" or "https://dashscope.aliyuncs.com/compatible-mode/v1"
-    apiKey: string;      // 共享 Key
+    /** 仅允许在内存/单次请求中使用；持久化前必须剥离并存入思源密钥库 */
+    apiKey?: string;
+    hasSecret?: boolean;
+    secretSlot?: string;
     model: string;       // e.g. "deepseek-chat" or "qwen-plus"
     temperature?: number;
     maxTokens?: number;
@@ -440,6 +443,7 @@ const STYLES = `
     position: fixed;
     right: max(20px, env(safe-area-inset-right, 0px));
     bottom: max(38px, calc(var(--b3-toolbar-height, 0px) + 12px + env(safe-area-inset-bottom, 0px)));
+    transition: bottom 0.16s ease;
     z-index: 999;
     pointer-events: none;
     font-family: var(--b3-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
@@ -1460,6 +1464,16 @@ const STYLES = `
     max-height: 16px !important;
     flex-shrink: 0 !important;
 }
+html[data-lv-motion="off"] #lv-notice-host,
+html[data-lv-motion="off"] #lv-notice-host *,
+html[data-lv-motion="off"] #lv-quick-workspace-mask,
+html[data-lv-motion="off"] #lv-quick-workspace-mask *,
+html[data-lv-motion="off"] #lv-launchpad-sheet-mask,
+html[data-lv-motion="off"] #lv-launchpad-sheet-mask *,
+html[data-lv-motion="off"] #lv-launchpad-mobile-ball {
+    animation: none !important;
+    transition: none !important;
+}
 `;
 
 function ensureStyles(): void {
@@ -1467,14 +1481,14 @@ function ensureStyles(): void {
     const styleId = "lv-notice-styles";
     const existing = typeof document.getElementById === "function" ? document.getElementById(styleId) : null;
     if (existing) {
-        if (existing.getAttribute?.("data-lv-ver") === "3.0") return;
+        if (existing.getAttribute?.("data-lv-ver") === "3.1") return;
         existing.textContent = STYLES;
-        existing.setAttribute?.("data-lv-ver", "3.0");
+        existing.setAttribute?.("data-lv-ver", "3.1");
         return;
     }
     const styleEl = document.createElement("style");
     styleEl.id = styleId;
-    styleEl.setAttribute?.("data-lv-ver", "3.0");
+    styleEl.setAttribute?.("data-lv-ver", "3.1");
     styleEl.textContent = STYLES;
     document.head.appendChild(styleEl);
 }
@@ -2131,8 +2145,62 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
 
     // 接入统一浮层栈 Esc 秒关（动态同步：仅当真正存在活动卡片时入栈，卡片清空时出栈）
     let unregisterNoticeSurface: (() => void) | null = null;
+    let avoidanceTimer: number | null = null;
+
+    function syncNoticeHostAvoidance() {
+        if (!hostEl || typeof document === "undefined" || typeof document.querySelectorAll !== "function") return;
+        try {
+            const vw = typeof window !== "undefined" ? (window.innerWidth || 1440) : 1440;
+            const vh = typeof window !== "undefined" ? (window.innerHeight || 900) : 900;
+            const candidates = document.querySelectorAll<HTMLElement>(
+                ".lv-bam, .b3-dialog.xlc-dialog--pinned, .xlc-dialog--pinned, .xlc-dialog--mini, .sw-floating-ball"
+            );
+            let avoidBottom = 0;
+            candidates.forEach((node) => {
+                if (!node) return;
+                if (typeof node.closest === "function" && node.closest(".fn__none")) return;
+                const rect = typeof node.getBoundingClientRect === "function" ? node.getBoundingClientRect() : null;
+                if (rect && (rect.width > 0 || rect.height > 0)) {
+                    // 检测是否位于右下角通知区域（右侧 460px、底部 420px 范围）
+                    if (rect.right > vw - 460 && rect.bottom > vh - 420) {
+                        const neededBottom = Math.max(120, Math.round(vh - rect.top + 14));
+                        avoidBottom = Math.max(avoidBottom, Math.min(neededBottom, Math.max(180, vh - 160)));
+                    }
+                } else {
+                    // 非浏览器几何桩环境：只要存在 .lv-bam 或 .xlc-dialog--pinned 即触发避让
+                    avoidBottom = Math.max(avoidBottom, 220);
+                }
+            });
+            if (avoidBottom > 0) {
+                hostEl.style.bottom = `${avoidBottom}px`;
+                hostEl.setAttribute?.("data-lv-avoiding", "true");
+            } else {
+                if (hostEl.style.bottom) hostEl.style.bottom = "";
+                hostEl.removeAttribute?.("data-lv-avoiding");
+            }
+        } catch { /* ignore */ }
+    }
+
     function syncNoticeSurface() {
         const hasVisible = activePackets.length > 0;
+        const canPollAvoidance = typeof window !== "undefined"
+            && typeof window.setInterval === "function"
+            && typeof window.getComputedStyle === "function"
+            && typeof document !== "undefined"
+            && typeof document.querySelectorAll === "function";
+        if (hasVisible && !avoidanceTimer && canPollAvoidance) {
+            avoidanceTimer = window.setInterval(() => {
+                if (activePackets.length === 0 || (hostEl && hostEl.isConnected === false)) {
+                    if (avoidanceTimer) { window.clearInterval(avoidanceTimer); avoidanceTimer = null; }
+                    return;
+                }
+                syncNoticeHostAvoidance();
+            }, 250);
+            try { (avoidanceTimer as any)?.unref?.(); } catch { /* ignore */ }
+        } else if (!hasVisible && avoidanceTimer && typeof window !== "undefined") {
+            window.clearInterval(avoidanceTimer);
+            avoidanceTimer = null;
+        }
         if (hasVisible && !unregisterNoticeSurface) {
             unregisterNoticeSurface = lvSurfaceStack.push({
                 id: "lv-notice-active-card",
@@ -2160,6 +2228,7 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
         syncNoticeSurface();
         if (!hostEl) return;
         if (activePackets.length > 0) ensureStyles();
+        syncNoticeHostAvoidance();
         // 动态提升 z-index，保障通知全局浮于所有弹窗/抽屉/蒙层之上
         try {
             const currentZ = typeof window !== "undefined" && (window as any).siyuan?.zIndex;
@@ -3789,6 +3858,77 @@ export const lvNotify = {
 /* ========================================================================= */
 
 let fallbackAiConfig: LvAiConfig | null = null;
+const SHARED_SECRET_SLOT = "lv_ai_secret_tier2_apikey";
+let inMemorySharedApiKey = "";
+let sharedSecretQueue: Promise<unknown> = Promise.resolve();
+
+function resolveSharedSecretFromHost(): string {
+    if (inMemorySharedApiKey && inMemorySharedApiKey.trim()) return inMemorySharedApiKey.trim();
+    try {
+        const w = typeof window !== "undefined" ? (window as any) : (typeof globalThis !== "undefined" ? (globalThis as any) : null);
+        if (typeof w?.resolveTier2ApiKey === "function") {
+            const k = String(w.resolveTier2ApiKey() || "").trim();
+            if (k) return k;
+        }
+        const pluginReader = w?.__LV_SECRET_PLUGIN__ || w?.__LV_HOST_API__?.plugin;
+        if (pluginReader && typeof pluginReader.getSecret === "function") {
+            const k = String(pluginReader.getSecret(SHARED_SECRET_SLOT) || "").trim();
+            if (k) return k;
+        }
+        const items = w?.siyuan?.config?.secrets?.items;
+        if (Array.isArray(items)) {
+            const hit = items.find((it: any) => it && (it.name === SHARED_SECRET_SLOT || it.key === SHARED_SECRET_SLOT));
+            if (hit && typeof hit.value === "string" && hit.value.trim()) return hit.value.trim();
+        }
+    } catch { /* ignore */ }
+    return "";
+}
+
+function persistSecretToSiyuanSlot(val: string): Promise<{ ok: boolean; reason?: string }> {
+    const trimmed = val.trim();
+    inMemorySharedApiKey = trimmed;
+    const w = typeof window !== "undefined" ? (window as any) : null;
+    if (w && typeof w.saveTier2SecretToHost === "function") {
+        return w.saveTier2SecretToHost(trimmed);
+    }
+    if (typeof fetch !== "function" || w?.siyuan?.isReadOnly === true || w?.isReadOnly === true || w?.isAdmin === false) {
+        return Promise.resolve({ ok: false, reason: "readonly_or_no_fetch" });
+    }
+    const task = sharedSecretQueue.catch(() => {}).then(async () => {
+        try {
+            const existingItems: Array<{ name: string; value: string; allowedHosts?: string[] | null }> = Array.isArray(w?.siyuan?.config?.secrets?.items)
+                ? w.siyuan.config.secrets.items.filter(Boolean).map((it: any) => ({
+                    name: it.name || it.key || "",
+                    value: String(it.value ?? ""),
+                    allowedHosts: it.allowedHosts ?? null,
+                }))
+                : [];
+            const idx = existingItems.findIndex((it) => it.name === SHARED_SECRET_SLOT);
+            const nextEntry = { name: SHARED_SECRET_SLOT, value: trimmed, allowedHosts: idx >= 0 ? existingItems[idx]?.allowedHosts ?? null : null };
+            if (idx >= 0) existingItems[idx] = nextEntry;
+            else existingItems.push(nextEntry);
+            const resp = await fetch("/api/setting/setSecrets", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ items: existingItems }),
+            });
+            if (!resp.ok) return { ok: false, reason: `http_${resp.status}` };
+            const json = await resp.json().catch((): any => null);
+            if (json && typeof json.code === "number" && json.code !== 0) {
+                return { ok: false, reason: json.msg || `code_${json.code}` };
+            }
+            if (w?.siyuan?.config) {
+                if (!w.siyuan.config.secrets) w.siyuan.config.secrets = { items: [] };
+                w.siyuan.config.secrets.items = Array.isArray(json?.data?.items) ? json.data.items : existingItems;
+            }
+            return { ok: true };
+        } catch (err: any) {
+            return { ok: false, reason: err?.message || "setSecrets_failed" };
+        }
+    });
+    sharedSecretQueue = task;
+    return task;
+}
 
 function getAiHub(): LvAiGatewayHub {
     if (typeof window === "undefined") {
@@ -3825,7 +3965,7 @@ function getAiHub(): LvAiGatewayHub {
     }
 
     async function executeChatRequest(cfg: LvAiConfig | null, opts: LvAiRequestOptions): Promise<LvAiResponse> {
-        const apiKey = opts.apiKey || cfg?.apiKey;
+        const apiKey = opts.apiKey || resolveSharedSecretFromHost() || cfg?.apiKey;
         if (!apiKey) {
             throw new Error("[LvAiGateway] 未配置共享 API Key（请在任意小驴插件设置中配置）");
         }
@@ -3896,8 +4036,19 @@ function getAiHub(): LvAiGatewayHub {
         version: PROTOCOL_VERSION,
         setConfig(cfg: LvAiConfig) {
             try {
+                const rawKey = typeof cfg?.apiKey === "string" ? cfg.apiKey.trim() : "";
+                if (rawKey) {
+                    inMemorySharedApiKey = rawKey;
+                    void persistSecretToSiyuanSlot(rawKey);
+                }
+                const { apiKey: _stripped, ...rest } = cfg || ({} as LvAiConfig);
+                const sanitized: LvAiConfig = {
+                    ...rest,
+                    hasSecret: Boolean(rawKey || cfg?.hasSecret || resolveSharedSecretFromHost()),
+                    secretSlot: SHARED_SECRET_SLOT,
+                };
                 if (typeof localStorage !== "undefined") {
-                    localStorage.setItem(AI_STORAGE_KEY, JSON.stringify(cfg));
+                    localStorage.setItem(AI_STORAGE_KEY, JSON.stringify(sanitized));
                 }
             } catch { /* storage fallback */ }
         },
@@ -3905,7 +4056,20 @@ function getAiHub(): LvAiGatewayHub {
             try {
                 if (typeof localStorage !== "undefined") {
                     const raw = localStorage.getItem(AI_STORAGE_KEY);
-                    if (raw) return JSON.parse(raw);
+                    if (raw) {
+                        const parsed = JSON.parse(raw);
+                        if (parsed && typeof parsed === "object") {
+                            const legacyKey = typeof parsed.apiKey === "string" ? parsed.apiKey.trim() : "";
+                            if (legacyKey) {
+                                inMemorySharedApiKey = legacyKey;
+                                const { apiKey: _stripped, ...rest } = parsed;
+                                const cleaned = { ...rest, hasSecret: true, secretSlot: SHARED_SECRET_SLOT };
+                                try { localStorage.setItem(AI_STORAGE_KEY, JSON.stringify(cleaned)); } catch { /* ignore */ }
+                                return cleaned as LvAiConfig;
+                            }
+                            return parsed as LvAiConfig;
+                        }
+                    }
                 }
             } catch { /* fallback */ }
             return null;
@@ -4573,7 +4737,7 @@ export const lvEcosystem = {
             coordinatorHost: noticeHub?.hostPlugin ?? "none",
             registeredPlugins: registered,
             todayActivitiesCount: activities.length,
-            hasSharedAiConfig: Boolean(aiCfg?.apiKey),
+            hasSharedAiConfig: Boolean(aiCfg?.apiKey || aiCfg?.hasSecret || (typeof window !== "undefined" && (window as any).hasTier2SecretConfigured?.())),
             sharedAiModel: aiCfg?.model,
             recentErrorCount: getRecentDiagErrors().length,
         };
@@ -6459,20 +6623,39 @@ function saveLaunchpadStates(states: Record<string, "pinned" | "docked" | "hidde
     } catch { /* ignore */ }
 }
 
+function filterRetiredCompassActions(actions?: string[]): string[] | undefined {
+    if (!Array.isArray(actions)) return actions;
+    return actions.filter((act) => {
+        const s = String(act || "").trim();
+        return s.length > 0 && !/开关动作悬浮球|动作悬浮球|floatingball|exoskeleton|外骨骼/i.test(s);
+    });
+}
+
 function getLaunchpadHub(): LvLaunchpadHub {
     if (typeof window === "undefined") {
         return {
             version: PROTOCOL_VERSION,
             register: (item) => {
-                launchpadRegistry.set(item.id, item);
+                const normId = String(item?.id || "").trim().toLowerCase();
+                if (!normId || normId === "siyuan-exoskeleton" || normId === "exoskeleton" || normId === "siyuan-quickgate" || normId === "quickgate") {
+                    return () => {};
+                }
+                const sanitized = { ...item, actions: filterRetiredCompassActions(item.actions) };
+                launchpadRegistry.set(item.id, sanitized);
                 return () => launchpadRegistry.delete(item.id);
             },
             getItems: () => {
                 const states = getLaunchpadStates();
-                return Array.from(launchpadRegistry.values()).map(item => ({
-                    ...item,
-                    state: states[item.id] || "docked",
-                }));
+                return Array.from(launchpadRegistry.values())
+                    .filter((item) => {
+                        const normId = String(item?.id || "").trim().toLowerCase();
+                        return normId !== "siyuan-exoskeleton" && normId !== "exoskeleton" && normId !== "siyuan-quickgate" && normId !== "quickgate";
+                    })
+                    .map(item => ({
+                        ...item,
+                        actions: filterRetiredCompassActions(item.actions),
+                        state: states[item.id] || "docked",
+                    }));
             },
             setPluginState: (id, state) => {
                 const states = getLaunchpadStates();
@@ -6482,7 +6665,8 @@ function getLaunchpadHub(): LvLaunchpadHub {
             updateItem: (id, patch) => {
                 const item = launchpadRegistry.get(id);
                 if (item) {
-                    Object.assign(item, patch);
+                    const nextPatch = patch.actions !== undefined ? { ...patch, actions: filterRetiredCompassActions(patch.actions) } : patch;
+                    Object.assign(item, nextPatch);
                     refreshEntryBadgeDot();
                     syncTopBarConvergence();
                 }
@@ -6507,7 +6691,7 @@ function getLaunchpadHub(): LvLaunchpadHub {
                 for (const prev of prevItems) {
                     if (prev && prev.id && !sharedRegistry.has(prev.id)) {
                         const { state: _st, ...rest } = prev;
-                        sharedRegistry.set(prev.id, rest);
+                        sharedRegistry.set(prev.id, { ...rest, actions: filterRetiredCompassActions(rest.actions) });
                     }
                 }
             }
@@ -6522,12 +6706,16 @@ function getLaunchpadHub(): LvLaunchpadHub {
             if (!normId || normId === "siyuan-exoskeleton" || normId === "exoskeleton" || normId === "siyuan-quickgate" || normId === "quickgate") {
                 return () => {};
             }
+            const sanitized: LvLaunchpadItem = {
+                ...item,
+                actions: filterRetiredCompassActions(item.actions),
+            };
             const reg = getSharedLaunchpadRegistry();
-            reg.set(item.id, item);
+            reg.set(item.id, sanitized);
             maybeShowOnboardingCard();
             scheduleTopBarConvergence(60);
             return () => {
-                if (reg.get(item.id) === item) reg.delete(item.id);
+                if (reg.get(item.id) === sanitized) reg.delete(item.id);
                 scheduleTopBarConvergence(60);
             };
         },
@@ -6543,6 +6731,7 @@ function getLaunchpadHub(): LvLaunchpadHub {
                 })
                 .map(item => ({
                     ...item,
+                    actions: filterRetiredCompassActions(item.actions),
                     state: states[item.id] || "docked",
                 }));
             list.sort((a, b) => (a.digit ?? 99) - (b.digit ?? 99));
@@ -6560,7 +6749,8 @@ function getLaunchpadHub(): LvLaunchpadHub {
             const reg = getSharedLaunchpadRegistry();
             const item = reg.get(id);
             if (item) {
-                Object.assign(item, patch);
+                const nextPatch = patch.actions !== undefined ? { ...patch, actions: filterRetiredCompassActions(patch.actions) } : patch;
+                Object.assign(item, nextPatch);
                 refreshEntryBadgeDot();
                 syncTopBarConvergence();
             }
@@ -6824,10 +7014,13 @@ export const lvLaunchpad = {
             if (isMobileFrontend()) openMobileSheet();
             else toggleDesktopLaunchpadPopover();
         };
+        let didRegisterLaunchpadCommand = false;
         if (host && typeof host.addCommand === "function") {
-            const w = typeof window !== "undefined" ? (window as unknown as { __LV_LAUNCHPAD_CMD_REGISTERED__?: boolean }) : {};
+            const w = typeof window !== "undefined" ? (window as unknown as { __LV_LAUNCHPAD_CMD_REGISTERED__?: boolean; __LV_LAUNCHPAD_CMD_OWNER__?: unknown }) : {};
             if (!w.__LV_LAUNCHPAD_CMD_REGISTERED__) {
                 w.__LV_LAUNCHPAD_CMD_REGISTERED__ = true;
+                w.__LV_LAUNCHPAD_CMD_OWNER__ = host;
+                didRegisterLaunchpadCommand = true;
                 try {
                     host.addCommand({
                         langKey: "openLaunchpad",
@@ -6836,7 +7029,11 @@ export const lvLaunchpad = {
                         callback: () => wakeAndOpen(false),
                         globalCallback: () => wakeAndOpen(true),
                     });
-                } catch { /* ignore */ }
+                } catch {
+                    w.__LV_LAUNCHPAD_CMD_REGISTERED__ = false;
+                    w.__LV_LAUNCHPAD_CMD_OWNER__ = undefined;
+                    didRegisterLaunchpadCommand = false;
+                }
             }
         }
         let urlCleanup: (() => void) | null = null;
@@ -6862,6 +7059,13 @@ export const lvLaunchpad = {
             cleanM();
             cleanD();
             urlCleanup?.();
+            if (didRegisterLaunchpadCommand && typeof window !== "undefined") {
+                const w = window as unknown as { __LV_LAUNCHPAD_CMD_REGISTERED__?: boolean; __LV_LAUNCHPAD_CMD_OWNER__?: unknown };
+                if (w.__LV_LAUNCHPAD_CMD_OWNER__ === host) {
+                    w.__LV_LAUNCHPAD_CMD_REGISTERED__ = false;
+                    w.__LV_LAUNCHPAD_CMD_OWNER__ = undefined;
+                }
+            }
         };
     },
 
@@ -8030,11 +8234,19 @@ export function syncTopBarConvergence(opts?: { ignoreHysteresis?: boolean }): vo
                 }
             }
             if (el && typeof el === "object" && "style" in el && el.style) {
-                const targetDisplay = needConverge
-                    ? (item.state === "pinned" ? "" : "none")
-                    : (item.state === "hidden" ? "none" : "");
+                const isPinned = needConverge ? item.state === "pinned" : item.state !== "hidden";
+                const targetDisplay = isPinned ? "" : "none";
                 if (el.style.display !== targetDisplay) {
                     el.style.display = targetDisplay;
+                }
+                if (isPinned) {
+                    if (typeof el.getAttribute !== "function" || el.getAttribute("data-lv-pinned") !== "true") {
+                        el.setAttribute?.("data-lv-pinned", "true");
+                    }
+                } else {
+                    if (typeof el.hasAttribute !== "function" || el.hasAttribute("data-lv-pinned")) {
+                        el.removeAttribute?.("data-lv-pinned");
+                    }
                 }
             }
         }
@@ -8217,15 +8429,22 @@ function ensureDesktopStyles(): void {
     const existing = document.getElementById("lv-launchpad-desktop-styles");
     try {
         const style = existing ?? document.createElement("style");
-        if (existing && existing.getAttribute?.("data-lv-ver") === "3.1") return;
+        if (existing && existing.getAttribute?.("data-lv-ver") === "3.2") return;
         style.id = "lv-launchpad-desktop-styles";
-        style.setAttribute?.("data-lv-ver", "3.1");
+        style.setAttribute?.("data-lv-ver", "3.2");
         style.textContent = cssText + `
 #toolbar > :is([id^="plugin_siyuan-"], [id^="plugin_xiaolv-"]):not([data-lv-pinned="true"]):is(
   [id*="checkin"], [id*="home"], [id*="contacts"], [id*="glean"],
   [id*="lv-cards"], [id*="exam"], [id*="speed-switch"], [id*="common"]
 ) {
   display: none !important;
+}
+html[data-lv-motion="off"] .lv-desktop-launchpad-popover,
+html[data-lv-motion="off"] .lv-desktop-launchpad-popover *,
+html[data-lv-motion="off"] #lvLaunchpadDesktopEntry,
+html[data-lv-motion="off"] #lvLaunchpadMobileEntry {
+  animation: none !important;
+  transition: none !important;
 }
 #lvLaunchpadDesktopEntry {
   display: inline-flex !important;
@@ -8289,8 +8508,8 @@ body:has(.b3-dialog--open) #lvLaunchpadMobileEntry {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 10px 14px 9px;
+  gap: 6px;
+  padding: 10px 12px 9px;
   border-bottom: 1px solid var(--lv-lp-border);
   background: var(--lv-lp-card-bg);
   flex-shrink: 0;
@@ -8307,7 +8526,7 @@ body:has(.b3-dialog--open) #lvLaunchpadMobileEntry {
   background: transparent;
   color: var(--lv-lp-text-sub);
   font-size: 11px;
-  padding: 2.5px 8px;
+  padding: 2.5px 6px;
   border-radius: 5px;
   cursor: pointer;
   font-family: inherit;
@@ -8323,7 +8542,7 @@ body:has(.b3-dialog--open) #lvLaunchpadMobileEntry {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 3.5px 8.5px;
+  padding: 3.5px 7px;
   border-radius: 7px;
   font-size: 11px;
   font-weight: 500;
@@ -8335,6 +8554,13 @@ body:has(.b3-dialog--open) #lvLaunchpadMobileEntry {
   font-family: inherit;
   transition: transform 0.14s ease, background 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, color 0.14s ease;
   user-select: none;
+}
+.lv-pop-header .lv-pop-sub-btn {
+  padding: 3px 6px;
+}
+.lv-pop-footer .lv-pop-sub-btn {
+  padding: 3px 6px;
+  gap: 3px;
 }
 .lv-pop-sub-btn:hover,
 .lv-pop-sub-btn.active {
@@ -9788,6 +10014,13 @@ function buildAiReferralVendorsHtml(): string {
 function buildAiTierCardsHtml(aiCfg: any, _isCompact = false): string {
     const custom = aiCfg.userCustom || {};
     const ollama = aiCfg.ollama || {};
+    const publicFreeEnabled = aiCfg?.publicFree?.enabled === true;
+    const hasSecret = Boolean(
+        custom.hasSecret ||
+        custom.apiKey ||
+        (typeof window !== "undefined" && (window as any).hasTier2SecretConfigured?.())
+    );
+    const keyPlaceholder = hasSecret ? "•••••••• (已安全存入思源密钥库，留空保持不变)" : "sk-...";
 
     return `
       <div style="display:flex;flex-direction:column;gap:10px;">
@@ -9815,15 +10048,15 @@ function buildAiTierCardsHtml(aiCfg: any, _isCompact = false): string {
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
               <strong style="font-size:12.5px;color:var(--lv-lp-text,#0f172a);">🔵 Tier 2 · 用户自配商用 API (OpenAI 协议)</strong>
               <span class="lv-ai-chip success">赠海量免费额度</span>
-              <span class="lv-ai-chip accent">直连端点 · 本地脱敏</span>
+              <span class="lv-ai-chip accent">直连端点 · 思源密钥库</span>
             </div>
             <div style="display:flex;align-items:center;gap:6px;">
-              <span class="lv-ai-status-badge lv-ai-tier-badge-user_custom lv-ai-probe-user_custom">未配置</span>
+              <span class="lv-ai-status-badge lv-ai-tier-badge-user_custom lv-ai-probe-user_custom">${hasSecret ? "密钥已配置" : "未配置"}</span>
               <button type="button" class="lv-pop-sub-btn lv-ai-test-tier-btn" data-provider="user_custom" style="padding:1.5px 7px;font-size:10px;">🧪 测速</button>
             </div>
           </div>
           <div style="font-size:11.5px;line-height:1.5;color:var(--lv-lp-text-sub,#64748b);">
-            💡 <strong>机制与品质</strong>：直连云端商业大模型（支持 DeepSeek-V3/R1、Qwen2.5 等满血版）。新用户注册主流平台免费赠送数百万至两千万 Token，耗尽后每千字仅几厘钱，生成质量与思维链最佳。
+            💡 <strong>机制与品质</strong>：直连云端商业大模型（支持 DeepSeek-V3/R1、Qwen2.5 等满血版）。密钥通过思源官方 <code>setSecrets</code> 加密槽位保存，绝不明文落盘或暴露于 DOM。
           </div>
           ${buildAiReferralVendorsHtml()}
           <div style="display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-radius:8px;background:var(--lv-lp-panel-bg,#f8fafc);border:1px solid var(--lv-lp-border,rgba(15,23,42,0.08));">
@@ -9833,7 +10066,7 @@ function buildAiTierCardsHtml(aiCfg: any, _isCompact = false): string {
             </div>
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
               <span style="font-size:11.5px;color:var(--lv-lp-text,#0f172a);font-weight:600;">API Key</span>
-              <input type="password" class="lv-cfg-ai-custom-key lv-ai-custom-key-input b3-text-field" placeholder="sk-..." value="${escapeHtml(custom.apiKey || '')}" style="font-size:11px;padding:4px 8px;border-radius:6px;width:240px;background:var(--lv-lp-card-bg,#fff);border:1px solid var(--lv-lp-border-strong,rgba(15,23,42,0.14));color:var(--lv-lp-text,#0f172a);" />
+              <input type="password" class="lv-cfg-ai-custom-key lv-ai-custom-key-input b3-text-field" autocomplete="new-password" data-has-secret="${hasSecret ? "true" : "false"}" placeholder="${escapeHtml(keyPlaceholder)}" value="" style="font-size:11px;padding:4px 8px;border-radius:6px;width:240px;background:var(--lv-lp-card-bg,#fff);border:1px solid var(--lv-lp-border-strong,rgba(15,23,42,0.14));color:var(--lv-lp-text,#0f172a);" />
             </div>
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
               <span style="font-size:11.5px;color:var(--lv-lp-text,#0f172a);font-weight:600;">模型名称</span>
@@ -9871,17 +10104,23 @@ function buildAiTierCardsHtml(aiCfg: any, _isCompact = false): string {
         <div class="lv-ai-tier-card" data-tier="4">
           <div class="lv-ai-tier-header">
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-              <strong style="font-size:12.5px;color:var(--lv-lp-text,#0f172a);">🌐 Tier 4 · 公开免密免费通道 (0 元免配置)</strong>
+              <strong style="font-size:12.5px;color:var(--lv-lp-text,#0f172a);">🌐 Tier 4 · 公开免密免费通道 (默认关闭)</strong>
               <span class="lv-ai-chip success">0 元免密即用</span>
               <span class="lv-ai-chip accent">强制前置 PII 脱敏</span>
             </div>
             <div style="display:flex;align-items:center;gap:6px;">
-              <span class="lv-ai-status-badge lv-ai-tier-badge-public_free lv-ai-probe-public_free">就绪</span>
+              <span class="lv-ai-status-badge lv-ai-tier-badge-public_free lv-ai-probe-public_free">${publicFreeEnabled ? "已开启" : "默认关闭"}</span>
               <button type="button" class="lv-pop-sub-btn lv-ai-test-tier-btn" data-provider="public_free" style="padding:1.5px 7px;font-size:10px;">🧪 测速</button>
             </div>
           </div>
           <div style="font-size:11.5px;line-height:1.5;color:var(--lv-lp-text-sub,#64748b);">
-            💡 <strong>机制与脱敏安全</strong>：开箱即用，无需申请任何 Key 或绑定手机。🛡️ <strong>本地 PII 隐私脱敏护盾自动生效</strong>：数据外发前纯本地抹除人名、电话、邮箱、身份证与内网 IP，绝不泄露个人隐私。
+            💡 <strong>机制与脱敏安全</strong>：默认处于关闭状态以严防数据意外出域；仅在您显式开启并完成外发确认后可用。🛡️ <strong>本地 PII 隐私脱敏护盾自动生效</strong>：外发前纯本地抹除人名、电话、邮箱、身份证与内网 IP。
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border-radius:8px;background:var(--lv-lp-panel-bg,#f8fafc);border:1px solid var(--lv-lp-border,rgba(15,23,42,0.08));">
+            <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;font-size:11.5px;font-weight:600;color:var(--lv-lp-text,#0f172a);user-select:none;">
+              <input type="checkbox" class="lv-cfg-ai-public-free-toggle lv-ai-public-free-toggle" ${publicFreeEnabled ? "checked" : ""} />
+              <span>启用公开免密免费通道（需二次确认数据出域）</span>
+            </label>
           </div>
         </div>
 
@@ -9899,7 +10138,7 @@ function buildAiTierCardsHtml(aiCfg: any, _isCompact = false): string {
             </div>
           </div>
           <div style="font-size:11.5px;line-height:1.5;color:var(--lv-lp-text-sub,#64748b);">
-            💡 <strong>可靠性终极防线</strong>：内置纯 TypeScript 启发式语法分词与反思模板。当所有外部 API 离线或欠费时自动毫秒级接管，保障制卡、试卷解析绝不白屏报错。
+            💡 <strong>可靠性终极防线</strong>：内置纯 TypeScript 启发式语法分词与反思模板。当所有外部 API 离线或未配置时仅作离线初稿兜底（绝不冒充在线大模型成功）。
           </div>
         </div>
       </div>
@@ -9927,6 +10166,40 @@ function updateTierStatusBadge(container: HTMLElement, provider: string, res: an
     });
 }
 
+function openTier4OutboundConfirmModal(onConfirm: () => void, onCancel: () => void): void {
+    if (typeof document === "undefined" || !document.body) {
+        onCancel();
+        return;
+    }
+    try { document.getElementById("lv-ai-tier4-confirm-mask")?.remove(); } catch { /* ignore */ }
+    const mask = document.createElement("div");
+    mask.id = "lv-ai-tier4-confirm-mask";
+    mask.style.cssText = "position:fixed;inset:0;z-index:100020;background:rgba(15,23,42,0.45);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;";
+    mask.innerHTML = `
+      <div style="width:min(92vw,420px);background:var(--b3-theme-surface,#fff);color:var(--b3-theme-on-surface,#0f172a);border:1px solid var(--b3-theme-surface-lighter,rgba(15,23,42,0.14));border-radius:14px;padding:18px 20px;box-shadow:0 24px 60px rgba(15,23,42,0.3);display:flex;flex-direction:column;gap:12px;">
+        <div style="font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px;">
+          <span>🌐</span><span>确认开启公开免密免费通道 (Tier 4)？</span>
+        </div>
+        <div style="font-size:12.5px;line-height:1.6;color:var(--b3-theme-on-surface-light,#475569);">
+          开启后，当思源智能体、自填 Key 与本地 Ollama 均不可用时，请求内容将在本地 PII 脱敏后外发至第三方公开免密接口。请勿在涉密或敏感文档场景下开启。
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
+          <button type="button" class="lv-tier4-cancel-btn b3-button b3-button--outline" style="padding:6px 14px;border-radius:8px;cursor:pointer;">取消（保持关闭）</button>
+          <button type="button" class="lv-tier4-confirm-btn b3-button" style="padding:6px 14px;border-radius:8px;background:var(--b3-theme-primary,#2563eb);color:#fff;border:none;cursor:pointer;font-weight:600;">确认外发并开启</button>
+        </div>
+      </div>
+    `;
+    const close = (confirmed: boolean) => {
+        try { mask.remove(); } catch { /* ignore */ }
+        if (confirmed) onConfirm();
+        else onCancel();
+    };
+    mask.querySelector(".lv-tier4-cancel-btn")?.addEventListener("click", () => close(false));
+    mask.querySelector(".lv-tier4-confirm-btn")?.addEventListener("click", () => close(true));
+    mask.addEventListener("click", (e) => { if (e.target === mask) close(false); });
+    document.body.appendChild(mask);
+}
+
 function attachAiHubEventListeners(
     root: HTMLElement,
     onSaveCallback?: () => void,
@@ -9944,6 +10217,39 @@ function attachAiHubEventListeners(
     };
 
     root.querySelectorAll("input, select").forEach((el) => {
+        if ((el as HTMLElement).classList?.contains("lv-cfg-ai-public-free-toggle") || (el as HTMLElement).classList?.contains("lv-ai-public-free-toggle")) {
+            el.addEventListener("change", () => {
+                const cb = el as HTMLInputElement;
+                const badge = root.querySelector<HTMLElement>(".lv-ai-tier-badge-public_free, .lv-ai-probe-public_free");
+                if (cb.checked) {
+                    cb.checked = false;
+                    openTier4OutboundConfirmModal(
+                        () => {
+                            cb.checked = true;
+                            if (badge) {
+                                badge.textContent = "已开启";
+                                badge.style.color = "#10b981";
+                            }
+                            triggerSave();
+                        },
+                        () => {
+                            cb.checked = false;
+                            if (badge) {
+                                badge.textContent = "默认关闭";
+                                badge.style.color = "";
+                            }
+                        }
+                    );
+                } else {
+                    if (badge) {
+                        badge.textContent = "默认关闭";
+                        badge.style.color = "";
+                    }
+                    triggerSave();
+                }
+            });
+            return;
+        }
         el.addEventListener("change", triggerSave);
     });
 
@@ -10128,12 +10434,12 @@ export function buildLaunchpadPopoverHtml(
     const focusLabel = focusActive ? `🌙 至${new Date(focusUntil).toTimeString().slice(0, 5)}` : "🌙 专注";
     const headerHtml = `
       <div class="lv-pop-header">
-        <div style="display:flex;align-items:center;gap:7px;min-width:0;">
+        <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
           <span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:7px;background:var(--lv-lp-accent-soft,rgba(37,99,235,0.1));color:var(--lv-lp-accent,#2563eb);flex-shrink:0;">${COMPASS_SVG}</span>
-          <span style="font-weight:700;font-size:14px;color:var(--lv-lp-text,#0f172a);white-space:nowrap;letter-spacing:-0.01em;">小驴罗盘</span>
-          <span style="font-size:10.5px;font-weight:600;padding:1.5px 7px;border-radius:999px;background:var(--lv-lp-accent-soft,rgba(37,99,235,0.1));color:var(--lv-lp-accent,#2563eb);white-space:nowrap;" title="当前接入小驴罗盘的插件数量（数字键 1-8 可瞬发对应磁贴）">${items.length} 联结</span>
+          <span style="font-weight:700;font-size:13.5px;color:var(--lv-lp-text,#0f172a);white-space:nowrap;letter-spacing:-0.01em;">小驴罗盘</span>
+          <span style="font-size:10.5px;font-weight:600;padding:1.5px 6.5px;border-radius:999px;background:var(--lv-lp-accent-soft,rgba(37,99,235,0.1));color:var(--lv-lp-accent,#2563eb);white-space:nowrap;flex-shrink:0;" title="当前接入小驴罗盘的插件数量（数字键 1-8 可瞬发对应磁贴）">${items.length} 联结</span>
         </div>
-        <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+        <div style="display:flex;align-items:center;gap:3px;flex-shrink:0;">
           <div class="lv-pop-view-tabs" role="tablist" aria-label="视图切换">
             <button type="button" role="tab" aria-selected="${view === "grid"}" class="lv-pop-view-tab ${view === "grid" ? "active" : ""}" data-view="grid">九宫格</button>
             <button type="button" role="tab" aria-selected="${view === "list"}" class="lv-pop-view-tab ${view === "list" ? "active" : ""}" data-view="list">列表</button>
@@ -10142,7 +10448,7 @@ export function buildLaunchpadPopoverHtml(
           <button type="button" class="lv-pop-sub-btn lv-pop-inbox-btn ${showInbox ? "active" : ""}" aria-label="通知中心" title="全生态通知中心历史（${unreadCount} 未读）">🔔${unreadCount > 0 ? `<span class="lv-pop-inbox-badge">${unreadCount}</span>` : ""}</button>
           <button type="button" class="lv-pop-sub-btn lv-pop-pref-btn ${showPref ? "active" : ""}" aria-label="设置" title="顶栏与罗盘坞内显隐及跨插件联动设置">⚙ 设置</button>
           <button type="button" class="lv-pop-sub-btn lv-pop-toggle-all-btn" title="${toggleAllTitle}">${pinSvg}<span>${toggleAllText}</span></button>
-          <button type="button" class="lv-pop-sub-btn lv-pop-close-btn" aria-label="关闭" title="关闭 (Esc)" style="padding:3.5px 7px;">✕</button>
+          <button type="button" class="lv-pop-sub-btn lv-pop-close-btn" aria-label="关闭" title="关闭 (Esc)" style="padding:3px 6px;">✕</button>
         </div>
       </div>
     `;
@@ -10252,7 +10558,7 @@ export function buildLaunchpadPopoverHtml(
                     : {
                         enableSiyuan: true,
                         enableRuleFallback: true,
-                        publicFree: { enabled: true },
+                        publicFree: { enabled: false },
                         ollama: { enabled: true, baseUrl: "http://127.0.0.1:11434" },
                     };
                 const prefProvider = aiCfg.preferredProvider || "auto";
@@ -10445,24 +10751,23 @@ export function buildLaunchpadPopoverHtml(
     } catch { /* ignore */ }
 
     const footerHtml = `
-      <div class="lv-pop-footer" style="display:flex;align-items:center;justify-content:space-between;padding:8px 16px;border-top:1px solid var(--lv-lp-border,rgba(15,23,42,0.08));background:var(--lv-lp-card-bg,#ffffff);flex-shrink:0;font-size:11px;color:var(--lv-lp-text-sub,#64748b);">
-        <div style="display:flex;align-items:center;gap:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+      <div class="lv-pop-footer" style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 12px;border-top:1px solid var(--lv-lp-border,rgba(15,23,42,0.08));background:var(--lv-lp-card-bg,#ffffff);flex-shrink:0;font-size:11px;color:var(--lv-lp-text-sub,#64748b);">
+        <div style="display:flex;align-items:center;gap:4px;white-space:nowrap;flex-shrink:0;" title="${items.length} 插件协同 · 今日活动 ${todayActCount} 项 · P 键置顶">
           <span class="lv-pop-pulse-dot"></span>
-          <span>${items.length} 插件协同 · 今日活动 <strong style="color:var(--lv-lp-text,#0f172a);">${todayActCount} 项</strong> · P 键置顶</span>
+          <span>${items.length}协同 · 活动<strong style="color:var(--lv-lp-text,#0f172a);">${todayActCount}</strong>项</span>
         </div>
-        <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
-          <button type="button" class="lv-pop-sub-btn lv-pop-store-btn" title="打开全能块助手资产库，分类装配块级能力与快捷栏">📦 块助手库</button>
-          <button type="button" class="lv-pop-sub-btn lv-pop-diary-btn" title="将今日全生态活动汇总写入日记或复制">📝 今日回顾</button>
-          <button type="button" class="lv-pop-sub-btn lv-pop-backup-btn" title="一键导出小驴全家桶联合灾备包">💾 联合备份</button>
+        <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+          <button type="button" class="lv-pop-sub-btn lv-pop-store-btn" title="打开全能块助手资产库，分类装配块级能力与快捷栏">📦 块助手</button>
+          <button type="button" class="lv-pop-sub-btn lv-pop-diary-btn" title="将今日全生态活动汇总写入日记或复制">📝 回顾</button>
+          <button type="button" class="lv-pop-sub-btn lv-pop-backup-btn" title="一键导出小驴全家桶联合灾备包">💾 备份</button>
           <button type="button" class="lv-pop-sub-btn lv-pop-restore-btn" title="从备份文件恢复小驴全家桶数据（会覆盖当前数据）">♻ 恢复</button>
-          <button type="button" class="lv-pop-sub-btn lv-pop-dedup-btn" title="全生态同步对账与多端重复内容治理 (快捷键 D)">🧹 对账 <span style="opacity:.6;font-size:10px;">D</span></button>
-          <button type="button" class="lv-pop-close-btn" style="background:transparent;border:none;cursor:pointer;font-size:11px;font-weight:600;color:var(--lv-lp-accent,#2563eb);padding:2px 4px;">Esc</button>
+          <button type="button" class="lv-pop-sub-btn lv-pop-dedup-btn" title="全生态同步对账与多端重复内容治理 (快捷键 D)">🧹 对账</button>
         </div>
       </div>
-      <div class="lv-pop-community-bar" style="display:flex;align-items:center;justify-content:space-between;padding:5px 16px 7px;border-top:1px dashed var(--lv-lp-border,rgba(15,23,42,0.08));background:color-mix(in srgb, var(--lv-lp-card-bg,#ffffff) 88%, var(--lv-lp-accent-soft,rgba(37,99,235,0.06)));border-radius:0 0 18px 18px;flex-shrink:0;font-size:11px;color:var(--lv-lp-text-sub,#64748b);">
-        <div style="display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+      <div class="lv-pop-community-bar" style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 12px 7px;border-top:1px dashed var(--lv-lp-border,rgba(15,23,42,0.08));background:color-mix(in srgb, var(--lv-lp-card-bg,#ffffff) 88%, var(--lv-lp-accent-soft,rgba(37,99,235,0.06)));border-radius:0 0 18px 18px;flex-shrink:0;font-size:11px;color:var(--lv-lp-text-sub,#64748b);">
+        <div style="display:flex;align-items:center;gap:5px;white-space:nowrap;flex-shrink:0;">
           <span style="font-size:12px;">💬</span>
-          <span>官方交流与反馈 QQ 群：<strong style="color:var(--lv-lp-text,#0f172a);font-family:var(--lv-font-mono,monospace);font-weight:700;">${LV_FEEDBACK_QQ_GROUP}</strong>（开发者在线，欢迎反馈与交流）</span>
+          <span>QQ 群 <strong style="color:var(--lv-lp-text,#0f172a);font-family:var(--lv-font-mono,monospace);font-weight:700;">${LV_FEEDBACK_QQ_GROUP}</strong></span>
         </div>
         <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
           <button type="button" class="lv-pop-sub-btn lv-pop-sponsor-btn" style="background:rgba(234, 179, 8, 0.12);color:#b45309;border:1px solid rgba(234, 179, 8, 0.35);border-radius:999px;padding:2px 10px;font-size:11px;font-weight:600;display:inline-flex;align-items:center;gap:3px;cursor:pointer;transition:transform 0.12s ease, background 0.15s ease;" title="为小驴投喂 Token 算力，支持生态持续进化">
@@ -10664,24 +10969,44 @@ function openDesktopLaunchpadPopoverImpl(
     const savePopAi = () => {
         const loadFn = (typeof window !== "undefined" && (window as any).loadAiRouterConfig) || null;
         const saveFn = (typeof window !== "undefined" && (window as any).saveAiRouterConfig) || null;
+        const saveSecretFn = (typeof window !== "undefined" && (window as any).saveTier2SecretToHost) || null;
         if (typeof loadFn === "function" && typeof saveFn === "function") {
             const current = loadFn();
             const prefVal = popover.querySelector<HTMLSelectElement>(".lv-ai-pref-provider-select")?.value || "auto";
             const cUrl = popover.querySelector<HTMLInputElement>(".lv-ai-custom-url-input")?.value.trim() || undefined;
-            const cKey = popover.querySelector<HTMLInputElement>(".lv-ai-custom-key-input")?.value.trim() || undefined;
+            const keyInput = popover.querySelector<HTMLInputElement>(".lv-ai-custom-key-input");
+            const cKey = keyInput?.value.trim() || "";
             const cModel = popover.querySelector<HTMLInputElement>(".lv-ai-custom-model-input")?.value.trim() || undefined;
             const oUrl = popover.querySelector<HTMLInputElement>(".lv-ai-ollama-url-input")?.value.trim() || undefined;
+            const publicFreeEnabled = Boolean(popover.querySelector<HTMLInputElement>(".lv-ai-public-free-toggle")?.checked);
 
+            if (cKey) {
+                if (typeof saveSecretFn === "function") void saveSecretFn(cKey);
+                else void persistSecretToSiyuanSlot(cKey);
+                if (keyInput) {
+                    keyInput.value = "";
+                    keyInput.placeholder = "•••••••• (已安全存入思源密钥库，留空保持不变)";
+                    keyInput.setAttribute("data-has-secret", "true");
+                }
+            }
+
+            const prevHasSecret = Boolean(current.userCustom?.hasSecret || (typeof window !== "undefined" && (window as any).hasTier2SecretConfigured?.()));
             current.preferredProvider = prefVal === "auto" ? undefined : (prefVal as any);
             current.userCustom = {
                 ...(current.userCustom || {}),
                 baseUrl: cUrl,
-                apiKey: cKey,
                 model: cModel,
+                hasSecret: Boolean(cKey || prevHasSecret),
+                secretSlot: "lv_ai_secret_tier2_apikey",
             };
+            delete current.userCustom.apiKey;
             current.ollama = {
                 ...(current.ollama || {}),
                 baseUrl: oUrl || "http://127.0.0.1:11434",
+            };
+            current.publicFree = {
+                ...(current.publicFree || {}),
+                enabled: publicFreeEnabled,
             };
             saveFn(current);
             flashSaveToast("✓ AI 调度配置已更新");
@@ -11152,30 +11477,7 @@ function openDesktopLaunchpadPopoverImpl(
                 const customModelInput = target.closest<HTMLInputElement>(".lv-ai-custom-model-input");
                 const ollamaUrlInput = target.closest<HTMLInputElement>(".lv-ai-ollama-url-input");
                 if (aiPrefSelect || customUrlInput || customKeyInput || customModelInput || ollamaUrlInput) {
-                    const loadFn = (window as any).loadAiRouterConfig;
-                    const saveFn = (window as any).saveAiRouterConfig;
-                    if (typeof loadFn === "function" && typeof saveFn === "function") {
-                        const current = loadFn();
-                        const prefVal = popover.querySelector<HTMLSelectElement>(".lv-ai-pref-provider-select")?.value || "auto";
-                        const cUrl = popover.querySelector<HTMLInputElement>(".lv-ai-custom-url-input")?.value.trim() || undefined;
-                        const cKey = popover.querySelector<HTMLInputElement>(".lv-ai-custom-key-input")?.value.trim() || undefined;
-                        const cModel = popover.querySelector<HTMLInputElement>(".lv-ai-custom-model-input")?.value.trim() || undefined;
-                        const oUrl = popover.querySelector<HTMLInputElement>(".lv-ai-ollama-url-input")?.value.trim() || undefined;
-
-                        current.preferredProvider = prefVal === "auto" ? undefined : (prefVal as any);
-                        current.userCustom = {
-                            ...(current.userCustom || {}),
-                            baseUrl: cUrl,
-                            apiKey: cKey,
-                            model: cModel,
-                        };
-                        current.ollama = {
-                            ...(current.ollama || {}),
-                            baseUrl: oUrl || "http://127.0.0.1:11434",
-                        };
-                        saveFn(current);
-                        flashSaveToast("✓ AI 调度配置已更新");
-                    }
+                    savePopAi();
                     return;
                 }
             });
@@ -11665,23 +11967,54 @@ function openDesktopLaunchpadPopoverImpl(
             }
         });
 
+        let hoverIntentTimer: number | null = null;
+        let hoverIntentTargetIdx = -1;
+        const clearHoverIntent = () => {
+            if (hoverIntentTimer !== null) {
+                try { clearTimeout(hoverIntentTimer); } catch { /* ignore */ }
+                hoverIntentTimer = null;
+            }
+            hoverIntentTargetIdx = -1;
+        };
+
         popover.addEventListener("mousemove", (e) => {
             // 当鼠标进入二级抽屉时锁定当前插件，杜绝斜滑经过其他卡片时发生意外跳变
-            if (isDrawerHovered) return;
+            if (isDrawerHovered) {
+                clearHoverIntent();
+                return;
+            }
             const target = e.target as HTMLElement;
             if (!target || typeof target.closest !== "function") return;
+            if (target.closest(".lv-pop-actions-drawer")) {
+                clearHoverIntent();
+                return;
+            }
             const tile = target.closest<HTMLElement>(".lv-pop-tile");
             if (tile) {
                 const idxStr = tile.getAttribute("data-idx");
                 if (idxStr !== null) {
                     const idx = parseInt(idxStr, 10);
                     if (idx >= 0 && idx < items.length && idx !== currentFocusIndex) {
-                        currentFocusIndex = idx;
-                        updateFocusHighlight();
+                        if (hoverIntentTargetIdx === idx && hoverIntentTimer !== null) return;
+                        clearHoverIntent();
+                        hoverIntentTargetIdx = idx;
+                        const setT = typeof window !== "undefined" && typeof window.setTimeout === "function" ? window.setTimeout.bind(window) : setTimeout;
+                        hoverIntentTimer = Number(setT(() => {
+                            hoverIntentTimer = null;
+                            if (!isDrawerHovered && popover.isConnected && idx !== currentFocusIndex) {
+                                currentFocusIndex = idx;
+                                updateFocusHighlight();
+                            }
+                        }, 80));
+                    } else if (idx === currentFocusIndex) {
+                        clearHoverIntent();
                     }
                 }
+            } else {
+                clearHoverIntent();
             }
         });
+        popover.addEventListener("mouseleave", clearHoverIntent);
 
         // 磁贴右键就地聚焦二级菜单：右键点击磁贴立即高亮并锁定其二级行动
         popover.addEventListener("contextmenu", (e) => {
@@ -13335,13 +13668,34 @@ function openMobileSheetImpl(): void {
                     const missing = bundle.failed?.length ?? 0;
                     const okCount = Object.keys(bundle.plugins || {}).length;
                     if (isMobileFrontend()) {
-                        // 移动 WebView 没有可靠的 blob 下载通道：写入工作空间 temp 目录，桌面端可取出另存
-                        const nodeBuf = (globalThis as any).Buffer;
-                        const b64 = nodeBuf?.from ? String(nodeBuf.from(json, "utf8").toString("base64")) : "";
-                        if (!b64) throw new Error("no buffer available");
+                        // 移动 WebView 没有可靠的 blob 下载通道：使用纯浏览器 TextEncoder + 分块 Base64 / FormData 写入工作空间 temp 目录
                         const backupPath = `/temp/xiaolv-backup-${getTodayKey()}.json`;
-                        const put = await lvKernelPost("/api/file/putFile", { path: backupPath, file: b64, isDir: false });
-                        if (put.code !== 0) throw new Error(put.msg || "putFile failed");
+                        const encodeUtf8ToBase64 = (text: string): string => {
+                            const bytes = new TextEncoder().encode(text);
+                            let binary = "";
+                            const chunkSize = 0x8000;
+                            for (let i = 0; i < bytes.length; i += chunkSize) {
+                                const sub = bytes.subarray(i, i + chunkSize);
+                                let part = "";
+                                for (let j = 0; j < sub.length; j++) {
+                                    part += String.fromCharCode(sub[j]!);
+                                }
+                                binary += part;
+                            }
+                            return btoa(binary);
+                        };
+                        const b64 = encodeUtf8ToBase64(json);
+                        if (!b64) throw new Error("base64 encode failed");
+                        if (typeof FormData !== "undefined" && typeof Blob !== "undefined" && typeof fetch === "function") {
+                            const fd = new FormData();
+                            fd.append("path", backupPath);
+                            fd.append("isDir", "false");
+                            fd.append("file", new Blob([json], { type: "application/json;charset=utf-8" }), `xiaolv-backup-${getTodayKey()}.json`);
+                            await putFileFormDataChecked(fd);
+                        } else {
+                            const put = await lvKernelPost("/api/file/putFile", { path: backupPath, file: b64, isDir: false });
+                            if (put.code !== 0) throw new Error(put.msg || "putFile failed");
+                        }
                         lvNotify.capsule({
                             source: "罗盘",
                             message: `💾 备份已写入工作空间 ${backupPath}${missing > 0 ? `（${okCount} 项成功，${missing} 项失败）` : ""}`,
@@ -14332,17 +14686,14 @@ export async function openDiaryBottom(): Promise<void> {
             let nb = conf.diaryNotebookId?.trim() || "";
             if (!nb) nb = await resolveDailyNotebookId();
             docId = (await findTodayDailyNoteDocId(nb)) || "";
-            if (!docId) {
-                const createPayload: Record<string, unknown> = { app: (window as any)?.siyuan?.app?.id || "siyuan" };
-                if (nb) createPayload.notebook = nb;
+            if (!docId && nb) {
+                const createPayload: Record<string, unknown> = {
+                    app: (window as any)?.siyuan?.app?.id || "siyuan",
+                    notebook: nb,
+                };
                 const res = await lvKernelPost("/api/filetree/createDailyNote", createPayload);
                 if (res.code === 0 && res.data?.id) {
                     docId = String(res.data.id);
-                } else {
-                    const fallbackRes = await lvKernelPost("/api/filetree/createDailyNote", {});
-                    if (fallbackRes.code === 0 && fallbackRes.data?.id) {
-                        docId = String(fallbackRes.data.id);
-                    }
                 }
             }
         } catch (err) {
@@ -16575,6 +16926,7 @@ function openClipPreviewModal(rawText: string, timeStr: string, opts?: { manual?
         badgeHtml: `${manual ? "" : `${rawText.length} 字 · `}<button type="button" class="lv-qw-badge lv-qw-badge-btn lv-qw-clip-target-btn" title="点击切换存储目标（今日日记 / 当前文档 / 指定文档）">${escapeHtml(getBadgeLabel())}</button>`,
         bodyHtml: `<textarea class="lv-qw-textarea b3-text-field" placeholder="${manual ? (isMobileFrontend() ? "当前环境无法自动读取剪贴板，请长按屏幕粘贴内容到这里..." : "当前环境无法自动读取剪贴板，请长按 / Ctrl+V 粘贴内容到这里...") : "确认或编辑剪贴内容后入库..."}" rows="8"></textarea><div class="lv-qw-preview-tag lv-qw-clip-hint" style="margin-top:6px;">${escapeHtml(getHintText())}</div>`,
         primaryLabel: "保存入库",
+        showCharCount: true,
         onSave: async (saveBtn, cleanup) => {
             const ta = typeof document !== "undefined"
                 ? document.querySelector<HTMLTextAreaElement>("#lv-quick-workspace-mask textarea")
@@ -17029,13 +17381,7 @@ export async function appendMarkdownToDailyNote(markdown: string, notebook?: str
                     const doubleCheck = await findTodayDailyNoteDocId(nb);
                     if (doubleCheck) return doubleCheck;
 
-                    // 优先让思源内核按原生默认日记本与配置创建（无参 {} 遵循思源原生设置中的默认笔记本与模板）
-                    const cResDefault = await lvKernelPost("/api/filetree/createDailyNote", {});
-                    if (cResDefault.code === 0 && cResDefault.data?.id) {
-                        return String(cResDefault.data.id);
-                    }
-
-                    // 回退：若无参创建失败且有指定/推导的笔记本，尝试显式传参
+                    // 先解析用户配置或首个未关闭笔记本 ID，再传 { notebook } 调用 createDailyNote（彻底消除 Field [notebook] is required 红错）
                     if (!nb) nb = await resolveDailyNotebookId();
                     if (nb) {
                         const createPayload: Record<string, unknown> = {
@@ -17101,6 +17447,7 @@ function mountQuickModal(opts: {
     bodyHtml: string;
     primaryLabel: string;
     secondaryLabel?: string;
+    showCharCount?: boolean;
     onSave: (saveBtn: HTMLButtonElement | null, cleanup: () => void, continueMode: boolean) => Promise<void>;
 }): HTMLElement | null {
     if (typeof document === "undefined") return null;
@@ -17116,7 +17463,8 @@ function mountQuickModal(opts: {
     const secondaryBtnHtml = opts.secondaryLabel
         ? `<button type="button" class="lv-qw-btn lv-qw-btn-secondary" title="Ctrl+Shift+Enter">${escapeHtml(opts.secondaryLabel)}</button>`
         : "";
-    mask.innerHTML = `<div class="lv-qw-card"><div class="lv-qw-head"><div class="lv-qw-title-wrap"><span class="lv-qw-icon">${opts.icon}</span><span class="lv-qw-title">${escapeHtml(opts.title)}</span>${opts.badgeHtml}</div><button type="button" class="lv-qw-close" aria-label="关闭">✕</button></div><div class="lv-qw-body">${opts.bodyHtml}</div><div class="lv-qw-foot"><div class="lv-qw-tip-wrap"><span class="lv-qw-tip">${opts.secondaryLabel ? (isMobileFrontend() ? `点「${escapeHtml(opts.secondaryLabel)}」可连续记录` : "Ctrl+Enter/S 保存 · Ctrl+Shift+Enter 续记 · Esc") : (isMobileFrontend() ? "点「保存」入库 · 点 ✕ 关闭" : "Ctrl+Enter/S 保存 · Esc 取消")}</span><span class="lv-qw-char-count">0 字</span></div><div class="lv-qw-actions"><button type="button" class="lv-qw-btn lv-qw-btn-cancel">取消</button>${secondaryBtnHtml}<button type="button" class="lv-qw-btn lv-qw-btn-primary">${escapeHtml(opts.primaryLabel)}</button></div></div></div>`;
+    const charCountHtml = opts.showCharCount ? `<span class="lv-qw-char-count">0 字</span>` : "";
+    mask.innerHTML = `<div class="lv-qw-card"><div class="lv-qw-head"><div class="lv-qw-title-wrap"><span class="lv-qw-icon">${opts.icon}</span><span class="lv-qw-title">${escapeHtml(opts.title)}</span>${opts.badgeHtml}</div><button type="button" class="lv-qw-close" aria-label="关闭">✕</button></div><div class="lv-qw-body">${opts.bodyHtml}</div><div class="lv-qw-foot"><div class="lv-qw-tip-wrap"><span class="lv-qw-tip">${opts.secondaryLabel ? (isMobileFrontend() ? `点「${escapeHtml(opts.secondaryLabel)}」可连续记录` : "Ctrl+Enter/S 保存 · Ctrl+Shift+Enter 续记 · Esc") : (isMobileFrontend() ? "点「保存」入库 · 点 ✕ 关闭" : "Ctrl+Enter/S 保存 · Esc 取消")}</span>${charCountHtml}</div><div class="lv-qw-actions"><button type="button" class="lv-qw-btn lv-qw-btn-cancel">取消</button>${secondaryBtnHtml}<button type="button" class="lv-qw-btn lv-qw-btn-primary">${escapeHtml(opts.primaryLabel)}</button></div></div></div>`;
 
     let isSaving = false;
     let vvCleanup: (() => void) | undefined;
@@ -17262,6 +17610,7 @@ export function openQuickNoteDialog(initialPrefix = ""): void {
     const mask = mountQuickModal({
         icon: "⚡",
         title: "一键记事",
+        showCharCount: true,
         badgeHtml: `<button type="button" class="lv-qw-badge lv-qw-badge-btn" title="点击切换存储目标（今日日记 / 当前文档 / 指定文档）">${escapeHtml(getBadgeLabel())}</button>`,
         bodyHtml: `
             <div class="lv-qw-nb-row" style="${targetMode === "daily" ? "" : "display:none;"}">
@@ -17841,6 +18190,7 @@ export function openLifeLogDialog(): void {
     const mask = mountQuickModal({
         icon: "📒",
         title: "LifeLog 流",
+        showCharCount: true,
         badgeHtml: `<button type="button" class="lv-qw-badge lv-qw-badge-btn lv-qw-ll-badge-target" title="点击切换存储目标（今日日记 / 当前文档 / 指定文档）">${escapeHtml(getBadgeLabel())}</button>`,
         bodyHtml: `
             <div class="lv-qw-nb-row" style="${targetMode === "daily" ? "" : "display:none;"}">
@@ -18861,9 +19211,20 @@ export function openQuickWorkspaceConfig(initialTab = "topbar"): void {
             render: (panel, toast) => {
                 const hub = getLaunchpadHub();
                 const allItems = hub.getItems();
+                const baEnabled = lvBlockAssistant.isEnabled();
                 panel.innerHTML = `
                     <div style="background:var(--lv-lp-accent-soft,rgba(37,99,235,0.08));border:1px solid rgba(37,99,235,0.2);padding:10px 14px;border-radius:8px;font-size:12px;line-height:1.6;color:var(--lv-lp-text,#0f172a);">
                         👋 <strong>顶栏与罗盘主权管理</strong>：自主决定哪些生态插件<strong>常驻在思源顶栏</strong>，哪些<strong>仅在罗盘坞内收敛</strong>，哪些<strong>彻底隐藏</strong>（仅保留快捷键/穿透搜索唤醒）。
+                    </div>
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:8px;background:var(--lv-lp-panel-bg,#f8fafc);border:1px solid var(--lv-lp-border,rgba(15,23,42,0.08));">
+                        <div>
+                            <strong style="font-size:12.5px;color:var(--lv-lp-text);display:block;">🧩 启用块助手（编辑器右缘浮标与 Alt+B 菜单）</strong>
+                            <span style="font-size:11px;color:var(--lv-lp-text-sub,#64748b);">关闭后立即移除页面胶囊与浮层，且 Alt+B 不再弹出；可随时在此或块助手资产库重新开启</span>
+                        </div>
+                        <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;flex-shrink:0;font-size:12px;font-weight:600;color:var(--lv-lp-text);">
+                            <input type="checkbox" class="lv-cfg-block-assistant-toggle" ${baEnabled ? "checked" : ""} />
+                            <span class="lv-cfg-block-assistant-state">${baEnabled ? "已启用" : "已停用"}</span>
+                        </label>
                     </div>
                     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px;flex-wrap:wrap;">
                         <div style="font-weight:700;font-size:12.5px;color:var(--lv-lp-accent,#2563eb);">📌 生态插件列表与驻留形态</div>
@@ -18897,6 +19258,30 @@ export function openQuickWorkspaceConfig(initialTab = "topbar"): void {
                         }).join("")}
                     </div>
                 `;
+
+                const baToggle = panel.querySelector<HTMLInputElement>(".lv-cfg-block-assistant-toggle");
+                const baStateLabel = panel.querySelector<HTMLElement>(".lv-cfg-block-assistant-state");
+                const syncBaStateUi = (enabled: boolean) => {
+                    if (baToggle) baToggle.checked = enabled;
+                    if (baStateLabel) baStateLabel.textContent = enabled ? "已启用" : "已停用";
+                };
+                baToggle?.addEventListener("change", () => {
+                    const next = Boolean(baToggle.checked);
+                    lvBlockAssistant.setEnabled(next);
+                    syncBaStateUi(next);
+                    toast(next ? "✓ 已启用块助手" : "✓ 已停用并清理块助手");
+                });
+                if (typeof window !== "undefined") {
+                    const onBaToggle = (ev: Event) => {
+                        if (!panel.isConnected) {
+                            window.removeEventListener("lv-block-assistant-toggle", onBaToggle);
+                            return;
+                        }
+                        const detailEnabled = (ev as CustomEvent<{ enabled?: boolean }>)?.detail?.enabled;
+                        syncBaStateUi(typeof detailEnabled === "boolean" ? detailEnabled : lvBlockAssistant.isEnabled());
+                    };
+                    window.addEventListener("lv-block-assistant-toggle", onBaToggle);
+                }
 
                 panel.querySelectorAll<HTMLSelectElement>(".lv-cfg-state-select").forEach((sel) => {
                     sel.addEventListener("change", () => {
@@ -19052,7 +19437,7 @@ export function openQuickWorkspaceConfig(initialTab = "topbar"): void {
             render: (panel) => {
                 panel.innerHTML = `
                     <div style="background:var(--lv-lp-accent-soft,rgba(37,99,235,0.08));border:1px solid rgba(37,99,235,0.2);padding:10px 14px;border-radius:8px;font-size:12px;line-height:1.6;color:var(--lv-lp-text,#0f172a);margin-bottom:8px;">
-                        🎨 <strong>DL2 质感与护眼系统</strong>：自主调节庆祝特效、扫光与微光强度。小驴全生态色彩体系已与思源第三方主题彻底隔离，不论切换何种主题均保持高反差与可读性。
+                        🎨 <strong>小驴质感与护眼系统</strong>：自主调节庆祝特效、扫光与微光强度。小驴全生态色彩体系已与思源第三方主题彻底隔离，不论切换何种主题均保持高反差与可读性。
                     </div>
                     <div class="lv-cfg-uiprefs-mount"></div>
                 `;
@@ -19079,7 +19464,7 @@ export function openQuickWorkspaceConfig(initialTab = "topbar"): void {
                 const aiCfg = typeof loadFn === "function" ? loadFn() : {
                     enableSiyuan: true,
                     enableRuleFallback: true,
-                    publicFree: { enabled: true },
+                    publicFree: { enabled: false },
                     ollama: { enabled: true, baseUrl: "http://127.0.0.1:11434" },
                 };
                 const prefProvider = aiCfg.preferredProvider || "auto";
@@ -19113,13 +19498,35 @@ export function openQuickWorkspaceConfig(initialTab = "topbar"): void {
                     const cur = loadFn();
                     const pref = panel.querySelector<HTMLSelectElement>(".lv-cfg-ai-pref-provider")?.value || "auto";
                     const cUrl = panel.querySelector<HTMLInputElement>(".lv-cfg-ai-custom-url")?.value.trim() || undefined;
-                    const cKey = panel.querySelector<HTMLInputElement>(".lv-cfg-ai-custom-key")?.value.trim() || undefined;
+                    const keyInput = panel.querySelector<HTMLInputElement>(".lv-cfg-ai-custom-key");
+                    const cKey = keyInput?.value.trim() || "";
                     const cModel = panel.querySelector<HTMLInputElement>(".lv-cfg-ai-custom-model")?.value.trim() || undefined;
                     const oUrl = panel.querySelector<HTMLInputElement>(".lv-cfg-ai-ollama-url")?.value.trim() || undefined;
+                    const publicFreeEnabled = Boolean(panel.querySelector<HTMLInputElement>(".lv-cfg-ai-public-free-toggle")?.checked);
 
+                    if (cKey) {
+                        const saveSecretFn = (typeof window !== "undefined" && (window as any).saveTier2SecretToHost) || null;
+                        if (typeof saveSecretFn === "function") void saveSecretFn(cKey);
+                        else void persistSecretToSiyuanSlot(cKey);
+                        if (keyInput) {
+                            keyInput.value = "";
+                            keyInput.placeholder = "•••••••• (已安全存入思源密钥库，留空保持不变)";
+                            keyInput.setAttribute("data-has-secret", "true");
+                        }
+                    }
+
+                    const prevHasSecret = Boolean(cur.userCustom?.hasSecret || (typeof window !== "undefined" && (window as any).hasTier2SecretConfigured?.()));
                     cur.preferredProvider = pref === "auto" ? undefined : (pref as any);
-                    cur.userCustom = { ...(cur.userCustom || {}), baseUrl: cUrl, apiKey: cKey, model: cModel };
+                    cur.userCustom = {
+                        ...(cur.userCustom || {}),
+                        baseUrl: cUrl,
+                        model: cModel,
+                        hasSecret: Boolean(cKey || prevHasSecret),
+                        secretSlot: "lv_ai_secret_tier2_apikey",
+                    };
+                    delete cur.userCustom.apiKey;
                     cur.ollama = { ...(cur.ollama || {}), baseUrl: oUrl };
+                    cur.publicFree = { ...(cur.publicFree || {}), enabled: publicFreeEnabled };
                     saveFn(cur);
                 };
 
@@ -19671,6 +20078,7 @@ export interface UniversalBlockAssistantHub {
     getStoreConfig: () => BlockActionStoreConfig;
     saveStoreConfig: (config: BlockActionStoreConfig) => void;
     resetStoreConfig: () => BlockActionStoreConfig;
+    onDisable?: (cb: () => void) => () => void;
     openStoreDialog: (options?: { onConfigChange?: (config: BlockActionStoreConfig) => void }) => void;
     scanPlugins: (force?: boolean) => UniversalBlockAction[];
     getScanCacheStatus?: () => {
@@ -19765,6 +20173,147 @@ let blockAssistantLeader: string | null = null;
 let blockAssistantOpenFn: ((blockID: string, anchor: HTMLElement) => void) | null = null;
 const blockAssistantOpenFns = new Map<string, (blockID: string, anchor: HTMLElement) => void>();
 const blockAssistantOwners = new Set<string>();
+const blockAssistantDisableHooks = new Set<() => void>();
+
+function ensureNoticeKitAiHubMounted(): any {
+    const g = typeof globalThis !== "undefined" ? (globalThis as any) : null;
+    const w = typeof window !== "undefined" ? (window as any) : null;
+    if (w?.__LV_AI_HUB__) return w.__LV_AI_HUB__;
+    if (g?.__LV_AI_HUB__) {
+        if (w) w.__LV_AI_HUB__ = g.__LV_AI_HUB__;
+        return g.__LV_AI_HUB__;
+    }
+    try {
+        if (typeof w?.ensureSharedAiHubMounted === "function") {
+            const hub = w.ensureSharedAiHubMounted();
+            if (hub) return hub;
+        }
+        if (typeof w?.getSharedAiRouter === "function") {
+            const router = w.getSharedAiRouter();
+            const hub = router?.getHubDelegate?.();
+            if (hub) {
+                if (w) w.__LV_AI_HUB__ = hub;
+                if (g) g.__LV_AI_HUB__ = hub;
+                return hub;
+            }
+        }
+    } catch { /* fallback to built-in adapter */ }
+
+    const stats = { activeRequests: 0, totalRequests: 0, fallbackCount: 0 };
+    const runTask = async (hubPayload: any): Promise<any> => {
+        stats.activeRequests++;
+        stats.totalRequests++;
+        try {
+            const text = String(hubPayload?.context?.focusBlockContent || "");
+            const router = typeof w?.getSharedAiRouter === "function" ? w.getSharedAiRouter() : null;
+            if (router && typeof router.chat === "function") {
+                const chatRes = await router.chat({
+                    messages: [{ role: "user", content: text }],
+                    taskType: hubPayload?.taskType === "block_skill" ? "chat" : (hubPayload?.taskType || "chat"),
+                    onChunk: hubPayload?.onChunk,
+                });
+                const isReal = Boolean(chatRes?.ok && !chatRes?.isFallback && chatRes?.provider !== "rule_fallback");
+                if (!isReal) stats.fallbackCount++;
+                return {
+                    templateId: "T6",
+                    headline: (isReal ? (chatRes.content || "AI 已完成") : `离线/未配置 (${chatRes?.error || "未配置模型"})`).slice(0, 40),
+                    state: isReal ? "done" : "failedFallback",
+                    controls: { canStop: false, canBackground: false, canRetry: !isReal },
+                    evidence: [],
+                    blocks: chatRes?.content ? [{ type: "markdown", text: chatRes.content }] : [],
+                    actions: isReal ? [] : [{ id: "copy", label: "仅复制初稿（未保存）", kind: "copy", needsConfirm: false }],
+                    meta: {
+                        provider: chatRes?.provider === "siyuan" ? "siyuan_editor" : (chatRes?.provider || "rule_fallback"),
+                        model: chatRes?.model || "local-heuristic-engine",
+                        promptId: hubPayload?.promptId || "legacy",
+                        promptVersion: hubPayload?.promptVersion || 1,
+                        generatedAt: new Date().toISOString(),
+                        sourceHash: "",
+                        aiSourceAttr: "editor",
+                        offlineDegraded: !isReal,
+                        savedToDisk: false,
+                    },
+                };
+            }
+            const reply = await lvEditorChatFallback(text);
+            if (reply) {
+                return {
+                    templateId: "T6",
+                    headline: reply.slice(0, 40),
+                    state: "done",
+                    controls: { canStop: false, canBackground: false, canRetry: false },
+                    evidence: [],
+                    blocks: [{ type: "markdown", text: reply }],
+                    actions: [],
+                    meta: {
+                        provider: "siyuan_editor",
+                        model: "siyuan-editor-chat",
+                        promptId: hubPayload?.promptId || "legacy",
+                        promptVersion: hubPayload?.promptVersion || 1,
+                        generatedAt: new Date().toISOString(),
+                        sourceHash: "",
+                        aiSourceAttr: "editor",
+                        offlineDegraded: false,
+                        savedToDisk: false,
+                    },
+                };
+            }
+            stats.fallbackCount++;
+            return {
+                templateId: "T6",
+                headline: "未配置可用在线 AI 模型",
+                state: "failedFallback",
+                controls: { canStop: false, canBackground: false, canRetry: true },
+                evidence: [],
+                blocks: [],
+                actions: [],
+                meta: {
+                    provider: "rule_fallback",
+                    model: "none",
+                    promptId: hubPayload?.promptId || "legacy",
+                    promptVersion: hubPayload?.promptVersion || 1,
+                    generatedAt: new Date().toISOString(),
+                    sourceHash: "",
+                    aiSourceAttr: "editor",
+                    offlineDegraded: true,
+                    savedToDisk: false,
+                    errorReason: "offline_or_unconfigured",
+                },
+            };
+        } finally {
+            stats.activeRequests = Math.max(0, stats.activeRequests - 1);
+        }
+    };
+    const api = {
+        protocol: 200,
+        runTask,
+        runBlockSkill: async (skillOpts: any) => runTask({
+            requestId: `blk-${skillOpts?.blockId || "0"}-${Date.now()}`,
+            generationNonce: 1,
+            sourcePlugin: skillOpts?.sourcePlugin || "lv-block-assistant",
+            capability: skillOpts?.capability || "L3",
+            taskType: "block_skill",
+            promptId: `block-skill:${skillOpts?.skillId || "default"}`,
+            promptVersion: 1,
+            context: {
+                focusBlockContent: skillOpts?.focusBlockContent || "",
+                docAttributes: { blockId: skillOpts?.blockId, blockType: skillOpts?.blockType },
+            },
+            piiPolicy: "standard",
+            allowFreePool: false,
+            signal: skillOpts?.signal,
+        }),
+        probeAllTiers: async () => {
+            const router = typeof w?.getSharedAiRouter === "function" ? w.getSharedAiRouter() : null;
+            return router?.testAllTiers ? router.testAllTiers() : {};
+        },
+        getStats: () => ({ ...stats }),
+        updateOptions: () => {},
+    };
+    if (w) w.__LV_AI_HUB__ = api;
+    if (g) g.__LV_AI_HUB__ = api;
+    return api;
+}
 
 /** 纯净提取块文本（彻底排除 .protyle-attr 属性栏与胶囊按钮的文字污染） */
 /**
@@ -19810,16 +20359,17 @@ export function sanitizeHPath(rawPath: string, fallback = "/未命名"): string 
 
 export function getCleanBlockText(el: HTMLElement | null | undefined): string {
     if (!el) return "";
+    const stripZws = (s: string) => s.replace(/[\u200B-\u200D\uFEFF]/g, "").trim();
     const edit = el.querySelector<HTMLElement>(':scope > [contenteditable="true"]')
         || el.querySelector<HTMLElement>('[contenteditable="true"]');
     if (edit) {
         const clone = edit.cloneNode(true) as HTMLElement;
-        clone.querySelectorAll(".protyle-attr, .protyle-action, .protyle-gutters, .lv-card-badge-pill").forEach(n => n.remove());
-        return (clone.textContent || "").trim();
+        clone.querySelectorAll(".protyle-attr, .protyle-action, .protyle-gutters, .lv-card-badge-pill, .protyle-action__drag, .protyle-action__menu").forEach(n => n.remove());
+        return stripZws(clone.textContent || "");
     }
     const clone = el.cloneNode(true) as HTMLElement;
-    clone.querySelectorAll(".protyle-attr, .protyle-action, .protyle-gutters, .lv-card-badge-pill").forEach(n => n.remove());
-    return (clone.textContent || "").trim();
+    clone.querySelectorAll(".protyle-attr, .protyle-action, .protyle-gutters, .lv-card-badge-pill, .protyle-action__drag, .protyle-action__menu").forEach(n => n.remove());
+    return stripZws(clone.textContent || "");
 }
 
 /**
@@ -20911,13 +21461,15 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
                             const resDom = await lvKernelPost("/api/block/getBlockDOM", { id: blockID });
                             const rawDom = resDom?.data?.dom;
                             if (typeof rawDom === "string" && rawDom.trim()) {
-                                domData = rawDom.replace(/\sdata-node-id="[^"]*"/i, "");
+                                domData = rawDom.replace(/\s+data-node-id=(?:"[^"]*"|'[^']*')/gi, "");
                             }
                         } catch { /* ignore */ }
                         if (domData) {
-                            await lvKernelPost("/api/block/insertBlock", { dataType: "dom", data: domData, previousID: blockID });
-                            showMessage("已原地克隆副本 (dom)", 1800, "info", "块助手");
-                            return;
+                            const insRes = await lvKernelPost("/api/block/insertBlock", { dataType: "dom", data: domData, previousID: blockID });
+                            if (insRes.code === 0) {
+                                showMessage("已原地克隆副本 (dom)", 1800, "info", "块助手");
+                                return;
+                            }
                         }
                         let md = "";
                         try {
@@ -20989,6 +21541,10 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
                         const el = queryBlockElementById(id) as HTMLElement | null;
                         const t = getCleanBlockText(el);
                         if (t) texts.push(t);
+                    }
+                    if (texts.length === 0) {
+                        showMessage("当前块无纯文本内容可复制（图片块请使用块引用或遮挡制卡）", 2200, "info", "块助手");
+                        return;
                     }
                     const ok = await lvSafeCopyToClipboard(texts.join("\n\n"));
                     if (ok) {
@@ -21255,24 +21811,121 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
 	                    const win = window as any;
 	                    const el = queryBlockElementById(blockID) as HTMLElement | null;
 	                    const text = getCleanBlockText(el);
-	                    const aiHub = win.__LV_AI_HUB__ || (typeof globalThis !== "undefined" ? (globalThis as any).__LV_AI_HUB__ : null);
-	                    if (aiHub && typeof aiHub.runBlockSkill === "function" && text) {
-	                        try {
-	                            const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-	                            await aiHub.runBlockSkill({
-	                                blockId: blockID,
-	                                blockType: el?.getAttribute("data-type") || "NodeParagraph",
-	                                skillId: "ghostreader-explain",
-	                                focusBlockContent: text,
-	                                sourcePlugin: "siyuan-glean",
-	                                signal: controller ? controller.signal : (undefined as any),
+	                    const showBlockAiResultCard = (opts: {
+	                        title: string;
+	                        statusText: string;
+	                        bodyText: string;
+	                        isFallbackOrEmpty: boolean;
+	                    }) => {
+	                        if (typeof document === "undefined" || !document.body) return;
+	                        try { document.getElementById("lv-block-ai-result-card")?.remove(); } catch { /* ignore */ }
+	                        const card = document.createElement("div");
+	                        card.id = "lv-block-ai-result-card";
+	                        card.className = "lv-block-ai-result-card";
+	                        card.setAttribute("role", "dialog");
+	                        card.style.cssText = "position:fixed;right:24px;bottom:72px;z-index:99998;width:min(92vw,420px);max-height:70vh;display:flex;flex-direction:column;background:var(--b3-theme-surface,#fff);color:var(--b3-theme-on-surface,#0f172a);border:1px solid var(--b3-theme-surface-lighter,rgba(15,23,42,0.16));border-radius:14px;box-shadow:0 20px 50px rgba(15,23,42,0.28);overflow:hidden;font-family:var(--b3-font-family,sans-serif);";
+	                        card.innerHTML = `
+	                          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px;border-bottom:1px solid var(--b3-theme-surface-lighter,rgba(15,23,42,0.08));background:color-mix(in srgb,var(--b3-theme-primary,#2563eb) 8%,var(--b3-theme-surface));">
+	                            <div style="display:flex;align-items:center;gap:6px;min-width:0;">
+	                              <span style="font-size:14px;">✨</span>
+	                              <strong style="font-size:13.5px;white-space:nowrap;">${escapeHtml(opts.title)}</strong>
+	                              <span style="font-size:10.5px;padding:1px 7px;border-radius:999px;background:${opts.isFallbackOrEmpty ? "rgba(245,158,11,0.14)" : "rgba(16,185,129,0.14)"};color:${opts.isFallbackOrEmpty ? "#b45309" : "#047857"};font-weight:600;white-space:nowrap;">${escapeHtml(opts.statusText)}</span>
+	                            </div>
+	                            <button type="button" class="lv-bai-close-btn" aria-label="关闭" style="border:none;background:transparent;cursor:pointer;font-size:15px;color:var(--b3-theme-on-surface-light,#64748b);width:26px;height:26px;border-radius:50%;">✕</button>
+	                          </div>
+	                          <div class="lv-bai-body" style="padding:12px 14px;overflow-y:auto;font-size:12.5px;line-height:1.65;white-space:pre-wrap;word-break:break-word;">${escapeHtml(opts.bodyText)}</div>
+	                          <div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:10px 14px;border-top:1px solid var(--b3-theme-surface-lighter,rgba(15,23,42,0.08));">
+	                            ${opts.isFallbackOrEmpty ? `<button type="button" class="lv-bai-settings-btn b3-button b3-button--outline" style="padding:4px 10px;font-size:11.5px;border-radius:7px;cursor:pointer;">⚙ 配置 AI 模型</button>` : ""}
+	                            ${opts.bodyText ? `<button type="button" class="lv-bai-copy-btn b3-button b3-button--outline" style="padding:4px 10px;font-size:11.5px;border-radius:7px;cursor:pointer;">📋 复制内容</button>` : ""}
+	                            <button type="button" class="lv-bai-done-btn b3-button" style="padding:4px 12px;font-size:11.5px;border-radius:7px;cursor:pointer;background:var(--b3-theme-primary,#2563eb);color:#fff;border:none;">关闭</button>
+	                          </div>
+	                        `;
+	                        const closeCard = () => { try { card.remove(); } catch { /* ignore */ } };
+	                        card.querySelector(".lv-bai-close-btn")?.addEventListener("click", closeCard);
+	                        card.querySelector(".lv-bai-done-btn")?.addEventListener("click", closeCard);
+	                        card.querySelector(".lv-bai-copy-btn")?.addEventListener("click", () => {
+	                            void lvSafeCopyToClipboard(opts.bodyText).then((ok) => {
+	                                if (ok) showMessage("已复制 AI 伴读内容", 1600, "info", "块助手");
 	                            });
-	                            showMessage("已通过 lv-ai-hub 完成伴读解读", 2000, "info", "块助手");
-	                            return;
-	                        } catch { /* fallback */ }
+	                        });
+	                        card.querySelector(".lv-bai-settings-btn")?.addEventListener("click", () => {
+	                            closeCard();
+	                            openQuickWorkspaceConfig("ai");
+	                        });
+	                        document.body.appendChild(card);
+	                    };
+
+	                    if (!text) {
+	                        showBlockAiResultCard({
+	                            title: "AI 伴读解读",
+	                            statusText: "无正文内容",
+	                            bodyText: "当前选中的块暂未提取到可解读的正文文本（如纯图片或空块），请在包含文字的段落或标题块中使用「AI 伴读解读」。",
+	                            isFallbackOrEmpty: true,
+	                        });
+	                        return;
 	                    }
-	                    const hub = getBlockAssistantHub();
-	                    hub.openMenu(blockID, el || document.body);
+
+	                    const aiHub = win.__LV_AI_HUB__
+	                        || (typeof globalThis !== "undefined" ? (globalThis as any).__LV_AI_HUB__ : null)
+	                        || ensureNoticeKitAiHubMounted();
+
+	                    if (!aiHub || typeof aiHub.runBlockSkill !== "function") {
+	                        showBlockAiResultCard({
+	                            title: "AI 伴读解读",
+	                            statusText: "未配置中枢",
+	                            bodyText: "尚未检测到可用的在线 AI 模型配置。请前往「小驴罗盘 → ⚙ 设置 → 🤖 AI 调度中枢」配置思源内核智能体、自填 API Key 或本地 Ollama。",
+	                            isFallbackOrEmpty: true,
+	                        });
+	                        return;
+	                    }
+
+	                    showBlockAiResultCard({
+	                        title: "AI 伴读解读",
+	                        statusText: "思考中…",
+	                        bodyText: "正在通过全生态 AI 调度中枢拆解当前段落，请稍候…",
+	                        isFallbackOrEmpty: false,
+	                    });
+
+	                    try {
+	                        const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+	                        const cardRes = await aiHub.runBlockSkill({
+	                            blockId: blockID,
+	                            blockType: el?.getAttribute("data-type") || "NodeParagraph",
+	                            skillId: "ghostreader-explain",
+	                            focusBlockContent: text,
+	                            sourcePlugin: "siyuan-glean",
+	                            signal: controller ? controller.signal : (undefined as any),
+	                        });
+	                        const mdBlock = Array.isArray(cardRes?.blocks)
+	                            ? cardRes.blocks.find((b: any) => b && typeof b.text === "string" && b.text.trim())
+	                            : null;
+	                        const contentText = (mdBlock?.text || cardRes?.headline || "").trim();
+	                        if (cardRes?.state === "done" && contentText) {
+	                            const modelInfo = cardRes?.meta?.model || cardRes?.meta?.provider || "AI 已完成";
+	                            showBlockAiResultCard({
+	                                title: "AI 伴读解读",
+	                                statusText: String(modelInfo),
+	                                bodyText: contentText,
+	                                isFallbackOrEmpty: false,
+	                            });
+	                        } else {
+	                            const guideMsg = "当前未配置可用在线 AI 模型（或处于离线状态），以下为未落盘的本地启发式参考提要：\n\n"
+	                                + (contentText || "暂未生成解读内容，请在「AI 调度中枢」完成模型配置后重试。");
+	                            showBlockAiResultCard({
+	                                title: "AI 伴读解读",
+	                                statusText: "未配置/离线",
+	                                bodyText: guideMsg,
+	                                isFallbackOrEmpty: true,
+	                            });
+	                        }
+	                    } catch (err: any) {
+	                        showBlockAiResultCard({
+	                            title: "AI 伴读解读",
+	                            statusText: "调用失败",
+	                            bodyText: `AI 伴读未能完成（${err?.message || "请检查模型配置或网络连接"}）。可点击下方「⚙ 配置 AI 模型」检查渠道设置。`,
+	                            isFallbackOrEmpty: true,
+	                        });
+	                    }
 	                },
 	            },
             {
@@ -21475,8 +22128,8 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
 		                sourcePluginId: "siyuan-plugin-enhanced-editing",
 		                requiresPlugin: "enhanced-editing",
 		                supportsBatch: true,
-		                excludedBlockKinds: ["code", "math"],
-		                isAvailable: (s) => s?.blockKind !== "code" && s?.blockKind !== "math" && !s?.hasImage,
+		                excludedBlockKinds: ["code", "math", "table"],
+		                isAvailable: (s) => s?.blockKind !== "code" && s?.blockKind !== "math" && s?.blockKind !== "table" && !s?.hasImage,
 			                execute: async (blockID, _s, batchIDs) => {
 		                    const ids = batchIDs && batchIDs.length > 1 ? batchIDs : [blockID];
 		                    let modifiedCount = 0;
@@ -21484,7 +22137,7 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
 		                        for (const id of ids) {
 		                            const el = queryBlockElementById(id) as HTMLElement | null;
 		                            const type = el?.getAttribute("data-type");
-		                            if (type === "NodeCodeBlock" || type === "NodeMathBlock" || type === "NodeHTMLBlock") continue;
+		                            if (type === "NodeCodeBlock" || type === "NodeMathBlock" || type === "NodeHTMLBlock" || type === "NodeTable") continue;
 		                            const md = await getPureBlockMarkdown(id, el);
 		                            if (!md) continue;
 		                            const spaced = safeTransformBlockMarkdown(md, (text) =>
@@ -21520,8 +22173,8 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
 			                sourcePluginId: "siyuan-plugin-enhanced-editing",
 			                requiresPlugin: "enhanced-editing",
 			                supportsBatch: true,
-			                excludedBlockKinds: ["code", "math"],
-			                isAvailable: (s) => s?.blockKind !== "code" && s?.blockKind !== "math" && !s?.hasImage,
+			                excludedBlockKinds: ["code", "math", "table"],
+			                isAvailable: (s) => s?.blockKind !== "code" && s?.blockKind !== "math" && s?.blockKind !== "table" && !s?.hasImage,
 			                execute: async (blockID, _s, batchIDs) => {
 		                    const ids = batchIDs && batchIDs.length > 1 ? batchIDs : [blockID];
 		                    let modifiedCount = 0;
@@ -21529,7 +22182,7 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
 		                        for (const id of ids) {
 		                            const el = queryBlockElementById(id) as HTMLElement | null;
 		                            const type = el?.getAttribute("data-type");
-		                            if (type === "NodeCodeBlock" || type === "NodeMathBlock" || type === "NodeHTMLBlock") continue;
+		                            if (type === "NodeCodeBlock" || type === "NodeMathBlock" || type === "NodeHTMLBlock" || type === "NodeTable") continue;
 		                            const md = await getPureBlockMarkdown(id, el);
 		                            if (!md) continue;
 		                            const corrected = safeTransformBlockMarkdown(md, (text) =>
@@ -21683,13 +22336,35 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
                 id: "plugin-mermaid-zoom",
                 group: "organization",
                 label: "查看与导出图表",
-                subtitle: "以高清矢量模式浏览并导出当前 Mermaid 关系图",
+                subtitle: "以高清矢量模式浏览并导出当前 Mermaid / 图表代码块",
                 glyph: "📊",
                 sourceType: "community",
                 sourcePlugin: "图表增强",
                 sourcePluginId: "siyuan-mermaid",
                 requiresPlugin: "mermaid",
-                isAvailable: (s) => s?.blockKind === "math" || Boolean(s?.hasMermaid || s?.hasSvg),
+                isAvailable: (s) => {
+                    if (s?.blockKind === "math") return false;
+                    if (s?.hasMermaid) return true;
+                    const blockId = s?.blockId || s?.id;
+                    if (blockId && typeof document !== "undefined") {
+                        const el = queryBlockElementById(String(blockId));
+                        if (el) {
+                            const dt = el.getAttribute("data-type");
+                            if (dt === "NodeMathBlock") return false;
+                            const subtype = (el.getAttribute("data-subtype") || "").toLowerCase();
+                            if (/^(mermaid|echarts|graphviz|plantuml)$/i.test(subtype)) return true;
+                            if (dt === "NodeCodeBlock") {
+                                const langText = (el.querySelector(".protyle-action__language")?.textContent || el.textContent || "").trim().toLowerCase();
+                                if (/^(mermaid|echarts|graphviz|plantuml)\b/.test(langText)) return true;
+                            }
+                            if (el.querySelector('[data-subtype="mermaid"], [data-subtype="echarts"], [data-subtype="graphviz"], [data-subtype="plantuml"], .language-mermaid, .language-echarts, .language-graphviz, .language-plantuml')) {
+                                return true;
+                            }
+                        }
+                    }
+                    if (s?.hasSvg && s?.blockKind === "code") return true;
+                    return false;
+                },
                 execute: async (blockID) => {
                     const el = queryBlockElementById(blockID) as HTMLElement | null;
                     const svg = el?.querySelector("svg") as SVGElement | null;
@@ -21999,11 +22674,13 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
             display: flex;
             align-items: center;
             justify-content: space-between;
+            gap: 12px;
             background: linear-gradient(135deg, color-mix(in srgb, var(--b3-theme-primary, #6366f1) 9%, var(--b3-theme-surface)) 0%, var(--b3-theme-surface) 100%);
         `;
+        const masterEnabledInit = readBlockAssistantEnabled();
         header.innerHTML = `
-            <div>
-                <div style="font-size: 18px; font-weight: 700; display: flex; align-items: center; gap: 8px;">
+            <div style="min-width:0;">
+                <div style="font-size: 18px; font-weight: 700; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                     <span>📦 块助手资产库</span>
                     <span style="font-size: 11px; padding: 2px 9px; border-radius: 9999px; background: color-mix(in srgb, var(--b3-theme-primary, #6366f1) 15%, transparent); color: var(--b3-theme-primary, #6366f1); font-weight: 600; letter-spacing: 0.3px;">Block Action Store</span>
                 </div>
@@ -22011,8 +22688,38 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
                     精选块级专属能力 · 自由装配 1~5 项优先常驻槽 · 一键剔除无关杂项
                 </div>
             </div>
-            <button class="lv-store-close-btn" style="border: none; background: transparent; cursor: pointer; font-size: 18px; line-height: 1; color: var(--b3-theme-on-surface-light, #94a3b8); width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; transition: all 0.15s ease;" title="关闭 (Esc)">✕</button>
+            <div style="display:flex;align-items:center;gap:10px;flex-shrink:0;">
+                <label class="lv-store-master-toggle" style="display:inline-flex;align-items:center;gap:7px;padding:5px 12px;border-radius:9999px;border:1px solid var(--b3-theme-surface-lighter, rgba(148,163,184,0.32));background:var(--b3-theme-surface,#fff);cursor:pointer;font-size:12px;font-weight:600;color:var(--b3-theme-on-surface,#1e293b);user-select:none;" title="开启或彻底停用编辑器块助手胶囊与 Alt+B 菜单">
+                    <input type="checkbox" class="lv-store-master-checkbox" ${masterEnabledInit ? "checked" : ""} />
+                    <span>启用块助手</span>
+                    <span class="lv-store-master-state" style="font-size:11px;opacity:0.75;">(${masterEnabledInit ? "已启用" : "已停用"})</span>
+                </label>
+                <button class="lv-store-close-btn" style="border: none; background: transparent; cursor: pointer; font-size: 18px; line-height: 1; color: var(--b3-theme-on-surface-light, #94a3b8); width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; transition: all 0.15s ease;" title="关闭 (Esc)">✕</button>
+            </div>
         `;
+        const storeMasterCheckbox = header.querySelector<HTMLInputElement>(".lv-store-master-checkbox");
+        const storeMasterState = header.querySelector<HTMLElement>(".lv-store-master-state");
+        const syncStoreMasterUi = (enabled: boolean) => {
+            if (storeMasterCheckbox) storeMasterCheckbox.checked = enabled;
+            if (storeMasterState) storeMasterState.textContent = enabled ? "(已启用)" : "(已停用)";
+        };
+        storeMasterCheckbox?.addEventListener("change", () => {
+            const next = Boolean(storeMasterCheckbox.checked);
+            setBlockAssistantEnabledInternal(next, { keepStoreDialog: true });
+            syncStoreMasterUi(next);
+            showMessage(next ? "已启用全生态块助手" : "已停用全生态块助手（Alt+B 与右缘胶囊已关闭）", 2000, "info", "块助手");
+        });
+        const onStoreToggleSync = (ev: Event) => {
+            if (!mask.isConnected) {
+                if (typeof window !== "undefined") window.removeEventListener("lv-block-assistant-toggle", onStoreToggleSync);
+                return;
+            }
+            const detailEnabled = (ev as CustomEvent<{ enabled?: boolean }>)?.detail?.enabled;
+            syncStoreMasterUi(typeof detailEnabled === "boolean" ? detailEnabled : readBlockAssistantEnabled());
+        };
+        if (typeof window !== "undefined") {
+            window.addEventListener("lv-block-assistant-toggle", onStoreToggleSync);
+        }
 
         // ⭐ 顶部优先常驻快捷槽面板 (Top Priority Bento 5-Slot Dock)
         const pinnedDock = document.createElement("div");
@@ -22710,8 +23417,11 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
 
         // 关闭事件
         const closeModal = () => {
-            if (typeof window !== "undefined" && window.visualViewport) {
-                window.visualViewport.removeEventListener("resize", onVisualViewportResize);
+            if (typeof window !== "undefined") {
+                if (window.visualViewport) {
+                    window.visualViewport.removeEventListener("resize", onVisualViewportResize);
+                }
+                window.removeEventListener("lv-block-assistant-toggle", onStoreToggleSync);
             }
             if (typeof document !== "undefined") {
                 document.removeEventListener("keydown", onDialogKeyDown, true);
@@ -23089,12 +23799,41 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
         renderGrid();
     };
 
-    const disposeBlockAssistantUi = () => {
+    const disposeBlockAssistantUi = (opts?: { keepStoreDialog?: boolean }) => {
         if (typeof document !== "undefined") {
             try { document.getElementById("lv-block-type-picker-root")?.remove?.(); } catch { /* ignore */ }
-            try { document.getElementById("lv-block-action-store-mask")?.remove?.(); } catch { /* ignore */ }
+            if (!opts?.keepStoreDialog) {
+                try { document.getElementById("lv-block-action-store-mask")?.remove?.(); } catch { /* ignore */ }
+            }
             try { document.getElementById("lv-block-assistant-portal")?.remove?.(); } catch { /* ignore */ }
+            try { document.getElementById("lv-block-ai-result-card")?.remove?.(); } catch { /* ignore */ }
+            try {
+                document.querySelectorAll?.(".lv-card-badge-pill, .lv-bam, .lv-bam-mobile-mask")?.forEach((el) => {
+                    try { el.remove(); } catch { /* ignore */ }
+                });
+            } catch { /* ignore */ }
+            try {
+                document.querySelectorAll?.("[data-lv-selected]")?.forEach((el) => {
+                    try { el.removeAttribute("data-lv-selected"); } catch { /* ignore */ }
+                });
+            } catch { /* ignore */ }
         }
+        for (const hook of Array.from(blockAssistantDisableHooks)) {
+            try { hook(); } catch { /* ignore */ }
+        }
+    };
+
+    const setBlockAssistantEnabledInternal = (next: boolean, opts?: { keepStoreDialog?: boolean }): void => {
+        const enabled = Boolean(next);
+        writeBlockAssistantEnabled(enabled);
+        if (!enabled) {
+            disposeBlockAssistantUi(opts);
+        }
+        try {
+            if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
+                window.dispatchEvent(new CustomEvent("lv-block-assistant-toggle", { detail: { enabled } }));
+            }
+        } catch { /* ignore */ }
     };
 
     const hub: UniversalBlockAssistantHub = {
@@ -23105,13 +23844,17 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
             return readBlockAssistantEnabled();
         },
         setEnabled(next: boolean): void {
-            writeBlockAssistantEnabled(Boolean(next));
-            if (!next) {
-                disposeBlockAssistantUi();
-            }
+            setBlockAssistantEnabledInternal(next);
         },
         dispose(): void {
             disposeBlockAssistantUi();
+        },
+        onDisable(cb: () => void): () => void {
+            if (typeof cb !== "function") return () => {};
+            blockAssistantDisableHooks.add(cb);
+            return () => {
+                blockAssistantDisableHooks.delete(cb);
+            };
         },
         register(action: UniversalBlockAction): () => void {
             sharedBlockActions.set(action.id, action);
@@ -23156,6 +23899,7 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
             };
         },
         openMenu(blockID: string, anchor: HTMLElement): void {
+            if (!readBlockAssistantEnabled()) return;
             if (blockAssistantOpenFn) {
                 blockAssistantOpenFn(blockID, anchor);
             }
@@ -23221,6 +23965,7 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
             isEnabled: () => hub.isEnabled(),
             setEnabled: (next: boolean) => hub.setEnabled(next),
             dispose: () => hub.dispose(),
+            onDisable: (cb: () => void) => hub.onDisable ? hub.onDisable(cb) : () => {},
             version: hub.version,
         };
     }
@@ -23241,12 +23986,31 @@ export const lvBlockAssistant = {
             getBlockAssistantHub().setEnabled(next);
             return;
         } catch { /* ignore */ }
-        writeBlockAssistantEnabled(Boolean(next));
+        const enabled = Boolean(next);
+        writeBlockAssistantEnabled(enabled);
+        try {
+            if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
+                window.dispatchEvent(new CustomEvent("lv-block-assistant-toggle", { detail: { enabled } }));
+            }
+        } catch { /* ignore */ }
     },
     dispose(): void {
         try {
             getBlockAssistantHub().dispose();
         } catch { /* ignore */ }
+    },
+    onDisable(cb: () => void): () => void {
+        try {
+            const hub = getBlockAssistantHub();
+            if (hub && typeof hub.onDisable === "function") {
+                return hub.onDisable(cb);
+            }
+        } catch { /* ignore */ }
+        if (typeof cb === "function") {
+            blockAssistantDisableHooks.add(cb);
+            return () => { blockAssistantDisableHooks.delete(cb); };
+        }
+        return () => {};
     },
     /** 向全生态块助手注册业务动作 */
     registerAction(action: UniversalBlockAction): () => void {
@@ -23395,3 +24159,7 @@ export const lvBlockAssistant = {
         return BLOCK_MORPH_TARGETS;
     },
 };
+
+if (typeof window !== "undefined") {
+    ensureNoticeKitAiHubMounted();
+}

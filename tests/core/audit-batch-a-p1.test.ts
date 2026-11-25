@@ -525,9 +525,11 @@ describe("Batch A 独立审核 7 项 P1 缺陷全链路回归守卫", () => {
         expect(compiledIndex).not.toMatch(/\.b3-dialog[^{]*\[class\*=["']?lv-["']?\]/);
         expect(compiledIndex).not.toMatch(/\.b3-dialog__container[^{]*\[id\^=["']?lv-["']?\]/);
 
-        // 必须包含管家专属弹窗标识
+        // 必须包含管家专属弹窗标识且彻底清零 :has()
         expect(compiledIndex).toContain(".lv-home-dialog");
-        expect(compiledIndex).toMatch(/id\^=["']?lv-home-["']?/);
+        expect(compiledIndex).toContain(".lv-home-detail-dialog");
+        expect(compiledIndex).toContain(".lv-home-panel-dialog");
+        expect(compiledIndex).not.toContain(":has(");
 
         // 确保不会出现宽泛 :has([id^="lv-"]) 误伤闪卡/考试/人脉/常用/打卡/拾遗/雷切弹窗
         const siblingMarkers = [

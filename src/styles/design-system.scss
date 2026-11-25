@@ -1421,7 +1421,7 @@
     .lv-drawer-foot { display: flex; gap: var(--lv-space-2); padding: var(--lv-space-4) 22px; border-top: 1px solid var(--lv-line); } }
 }
 
-:is(.lv-home, .lv-home-dialog, .lv-energy-dialog, :where(.b3-dialog:has(#lv-detail-body))) {
+:is(.lv-home, .lv-home-dialog, .lv-home-detail-dialog, .lv-energy-dialog) {
   .lv-detail-actions {
     display: flex;
     align-items: center;
@@ -1535,7 +1535,7 @@
   }
 }
 
-:is(.lv-home, .lv-home-dialog, .lv-energy-dialog, :where(.b3-dialog:has(#lv-detail-body))) {
+:is(.lv-home, .lv-home-dialog, .lv-home-detail-dialog, .lv-energy-dialog) {
   .lv-form-group {
     display: flex;
     flex-direction: column;
@@ -4457,7 +4457,7 @@ body.theme--dark .lv-home {
 // ── 18. 录入与设置细节收口（2026-10）──────────────────────
 // 生产页面同时使用 lv-* 原语和思源 b3 原生控件。这里把两类控件收敛到
 // 同一触控高度/表面语言，避免设置页与新建记录出现一高一矮的“拼装感”。
-:is(.lv-home, .lv-home-dialog, .lv-energy-dialog, :where(.b3-dialog:has(#lv-detail-body))) {
+:is(.lv-home, .lv-home-dialog, .lv-home-detail-dialog, .lv-energy-dialog) {
   &.lv-settings,
   .lv-settings {
     // 设置页的工作区本身不再透出灰色画布，滚动只发生在内容列。
@@ -4996,7 +4996,7 @@ body.theme--dark .lv-home {
 }
 
 @media (max-width: 680px) {
-  .b3-dialog__container:has(.lv-home) {
+  .lv-home-panel-dialog .b3-dialog__container {
     width: 100vw !important;
     max-width: 100vw !important;
     height: 100dvh !important;
@@ -5042,7 +5042,7 @@ body.theme--dark .lv-home {
   }
 
   // 命令式弹窗（无 .lv-home 包裹，如废弃物/家务/体征录入等）：限制最大宽为 94vw 并自动居中，防止窄屏横向溢出（仅限管家专属弹窗）
-  :is(.lv-home-dialog .b3-dialog__container, .b3-dialog__container:is(:has([id^="lv-home-"]), :has(#lv-detail-body), :has(.lv-butler))):not(:has(.lv-home)) {
+  .lv-home-dialog:not(.lv-home-panel-dialog) .b3-dialog__container {
     width: min(94vw, 560px) !important;
     max-width: 94vw !important;
     margin: auto !important;

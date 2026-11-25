@@ -5,11 +5,7 @@
 // 严格零 :root 全局污染：所有 --lv-* 令牌收敛在管家容器与专属弹窗作用域内
 .lv-home,
 .lv-home-dialog,
-.b3-dialog:has([id^="lv-home-"]),
-.b3-dialog:has(#lv-detail-body),
-.b3-dialog:has(.lv-settings),
-.b3-dialog:has(.lv-home),
-.b3-dialog:has(.lv-butler),
+.lv-home-detail-dialog,
 .b3-dialog--lvmobile,
 .lv-energy-dialog {
     @include design-system.light-surfaces;
@@ -27,11 +23,7 @@
 :is(html[data-theme-mode="dark"], body[data-theme-mode="dark"], [data-theme-mode="dark"], [data-appearance="dark"], html[data-theme="midnight"], body.body--dark, html.dark, body.dark, body.theme--dark) {
     .lv-home,
     .lv-home-dialog,
-    .b3-dialog:has([id^="lv-home-"]),
-    .b3-dialog:has(#lv-detail-body),
-    .b3-dialog:has(.lv-settings),
-    .b3-dialog:has(.lv-home),
-    .b3-dialog:has(.lv-butler),
+    .lv-home-detail-dialog,
     .b3-dialog--lvmobile,
     .lv-energy-dialog {
         @include design-system.dark-surfaces;
@@ -52,11 +44,7 @@
     html:not([data-theme-mode="light"]) {
         .lv-home,
         .lv-home-dialog,
-        .b3-dialog:has([id^="lv-home-"]),
-        .b3-dialog:has(#lv-detail-body),
-        .b3-dialog:has(.lv-settings),
-        .b3-dialog:has(.lv-home),
-        .b3-dialog:has(.lv-butler),
+        .lv-home-detail-dialog,
         .b3-dialog--lvmobile,
         .lv-energy-dialog {
             @include design-system.dark-surfaces;
@@ -431,7 +419,7 @@
 
 // 251 波：开关行的 switch 移到行尾（对齐原型 .togglerow 形态）——
 // 仅反转"switch 为直接子元素"的行；成员/提前量等输入行不受影响（switch 在 label 内）
-.lv-settings__row:has(> input.b3-switch) {
+.lv-settings__row.lv-settings__row--toggle {
     flex-direction: row-reverse;
 
     > .fn__flex-column {
@@ -765,7 +753,7 @@
 // 269 波：svelteDialog 宿主的 .dialog-content 是 display:flex（row），而 .lv-home 带
 // container-type:inline-size（尺寸包含）——flex item 无法从内容推导宽度，设置面板
 // 塌缩成 226px 竖条（真机审计截图实锤）。显式撑满：flex 拉伸 + 宽度 100%
-.dialog-content:has(.lv-home) {
+.dialog-content.lv-dialog-content--home {
     container: lv-home / inline-size;
     min-width: 0;
     width: 100%;
@@ -778,7 +766,7 @@
 
 // 管家专属确认框样式（严格作用于管家自身的确认弹窗）
 .b3-dialog.lv-top-confirm,
-.b3-dialog:has(.lv-home-confirm) {
+.b3-dialog.lv-home-confirm-dialog {
     .b3-dialog__container {
         border-radius: 14px;
         box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.25);
@@ -789,10 +777,8 @@
 }
 
 // 只匹配管家专属内容，保持思源和其他插件的弹窗样式独立，绝不全局污染 .b3-dialog。
-.b3-dialog:has([id^="lv-home-"]),
-.b3-dialog:has(.lv-home),
-.b3-dialog:has(.lv-butler),
 .b3-dialog--lvmobile,
+.lv-home-detail-dialog,
 .lv-home-dialog {
     z-index: 1000 !important;
 
@@ -935,9 +921,8 @@
 
 @media (max-width: 768px), (pointer: coarse) {
     .b3-dialog--lvmobile :is(.b3-text-field:not([type="checkbox"]):not([type="radio"]):not([type="file"]), .b3-select, textarea),
-    .lv-home-dialog :is(.b3-text-field:not([type="checkbox"]):not([type="radio"]):not([type="file"]), .b3-select, textarea),
-    .b3-dialog:has([id^="lv-home-"], #lv-detail-body) :is(.b3-text-field:not([type="checkbox"]):not([type="radio"]):not([type="file"]), .b3-select, textarea),
-    .b3-dialog:has(.lv-home) :is(.b3-text-field:not([type="checkbox"]):not([type="radio"]):not([type="file"]), .b3-select, textarea) {
+    .lv-home-detail-dialog :is(.b3-text-field:not([type="checkbox"]):not([type="radio"]):not([type="file"]), .b3-select, textarea),
+    .lv-home-dialog :is(.b3-text-field:not([type="checkbox"]):not([type="radio"]):not([type="file"]), .b3-select, textarea) {
         font-size: 16px !important;
     }
 }
@@ -953,7 +938,7 @@
     }
 }
 
-:root[data-theme-mode="light"] :is(.lv-home-dialog, .b3-dialog:has([id^="lv-home-"], #lv-detail-body), .b3-dialog:has(.lv-home), .b3-dialog--lvmobile) {
+:root[data-theme-mode="light"] :is(.lv-home-dialog, .lv-home-detail-dialog, .b3-dialog--lvmobile) {
     @include design-system.light-surfaces;
     // 原生 Dialog 和内联统计块仍消费 b3 表面变量；别名限定在当前插件弹窗。
     --b3-theme-background: var(--lv-surface);
@@ -966,7 +951,7 @@
     .b3-dialog__container { box-shadow: var(--lv-shadow-3); }
 }
 
-:is(:root[data-theme-mode="dark"], html[data-theme-mode="dark"], body[data-theme-mode="dark"], [data-theme-mode="dark"], [data-appearance="dark"], html[data-theme="midnight"], body.body--dark, html.dark, body.dark, body.theme--dark) :is(.b3-dialog:has([id^="lv-home-"], #lv-detail-body), .b3-dialog:has(.lv-home), .b3-dialog:has(.lv-settings), .b3-dialog:has(.lv-butler), .b3-dialog--lvmobile, .lv-energy-dialog, .lv-home-dialog) {
+:is(:root[data-theme-mode="dark"], html[data-theme-mode="dark"], body[data-theme-mode="dark"], [data-theme-mode="dark"], [data-appearance="dark"], html[data-theme="midnight"], body.body--dark, html.dark, body.dark, body.theme--dark) :is(.b3-dialog--lvmobile, .lv-energy-dialog, .lv-home-detail-dialog, .lv-home-dialog) {
     @include design-system.dark-surfaces;
     color-scheme: dark;
     --b3-theme-background: var(--lv-canvas);
@@ -990,7 +975,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-    html:not([data-theme-mode="light"]) :is(.b3-dialog:has([id^="lv-home-"], #lv-detail-body), .b3-dialog:has(.lv-home), .b3-dialog:has(.lv-settings), .b3-dialog:has(.lv-butler), .b3-dialog--lvmobile, .lv-energy-dialog, .lv-home-dialog) {
+    html:not([data-theme-mode="light"]) :is(.b3-dialog--lvmobile, .lv-energy-dialog, .lv-home-detail-dialog, .lv-home-dialog) {
         @include design-system.dark-surfaces;
         color-scheme: dark;
         --b3-theme-background: var(--lv-canvas);
@@ -1024,7 +1009,7 @@
 
 // 详情采用居中窗口：标题与底栏留在 flex 流中，仅详情主体滚动。
 // 尺寸随视口和安全区收缩；表面、弱描边与留白保持和工作台相同的层级。
-.b3-dialog:has(#lv-detail-body) {
+.b3-dialog.lv-home-detail-dialog {
     justify-content: center;
     align-items: center;
     box-sizing: border-box;
@@ -1181,11 +1166,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .b3-dialog:has(#lv-detail-body) .b3-dialog__container { animation: none !important; }
+    .b3-dialog.lv-home-detail-dialog .b3-dialog__container { animation: none !important; }
 }
 
 @media (max-width: 620px) {
-    .b3-dialog:has(#lv-detail-body) {
+    .b3-dialog.lv-home-detail-dialog {
         .b3-dialog__container {
             width: 100% !important;
             max-height: calc(100dvh - max(12px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom))) !important;
@@ -1205,13 +1190,9 @@
 @media print {
     // 269 波（审计发现）：打印时仅隐藏管家自身弹窗/蒙层/操作栏，绝不污染思源宿主全局 button / .b3-dialog / .b3-mask / .b3-snackbar
     .lv-home-dialog,
+    .lv-home-detail-dialog,
     .b3-dialog--lvmobile,
-    .lv-energy-dialog,
-    .b3-dialog:has([id^="lv-home-"]),
-    .b3-dialog:has(#lv-detail-body),
-    .b3-dialog:has(.lv-settings),
-    .b3-dialog:has(.lv-home),
-    .b3-dialog:has(.lv-butler) {
+    .lv-energy-dialog {
         display: none !important;
     }
 
@@ -1587,8 +1568,7 @@
 // 详情、油耗、购物等弹窗挂在 body，无法消费 .lv-home 内的控件原语；
 // 与内嵌录入弹层保持同一触控高度，移动端也不再出现过矮的操作按钮。
 .lv-home-dialog,
-.b3-dialog:has([id^="lv-home-"], #lv-detail-body),
-.b3-dialog:has(.lv-home) {
+.lv-home-detail-dialog {
     :is(.b3-button, .lv-btn) {
         min-height: var(--lv-control-md);
         border-radius: 10px;
@@ -1604,8 +1584,7 @@
 
 @media (max-width: 480px) {
     .lv-home-dialog,
-    .b3-dialog:has([id^="lv-home-"], #lv-detail-body),
-    .b3-dialog:has(.lv-home) {
+    .lv-home-detail-dialog {
         .b3-dialog__header { padding: 12px 14px; }
         .b3-dialog__action { padding: 10px 12px; }
         .b3-dialog__action > :is(.b3-button, .lv-btn) {
@@ -1620,8 +1599,7 @@
 // ── 19. body 级插件弹窗高对比度与无障碍加固 (Epoch 5) ──────────────
 @media (forced-colors: active) {
     .lv-home-dialog,
-    .b3-dialog:has([id^="lv-home-"], #lv-detail-body),
-    .b3-dialog:has(.lv-home),
+    .lv-home-detail-dialog,
     .b3-dialog--lvmobile,
     .lv-energy-dialog {
         --lv-surface: Canvas;
@@ -1708,8 +1686,7 @@
 
 @media (prefers-contrast: more) {
     .lv-home-dialog,
-    .b3-dialog:has([id^="lv-home-"], #lv-detail-body),
-    .b3-dialog:has(.lv-home),
+    .lv-home-detail-dialog,
     .b3-dialog--lvmobile,
     .lv-energy-dialog {
         .b3-dialog__container {
@@ -1728,7 +1705,7 @@
 // 指标卡四列网格在 ≤480px（手机竖屏）降级为两列，避免文字挤压换行溢出；
 // 弹窗宽度硬编码 px 在窄屏自适应收窄。
 @media (max-width: 480px) {
-    :is(.lv-home, .lv-home-dialog, .lv-energy-dialog, :where(.b3-dialog:has(#lv-detail-body))) {
+    :is(.lv-home, .lv-home-dialog, .lv-home-detail-dialog, .lv-energy-dialog) {
         .lv-metric-grid-4 {
             grid-template-columns: repeat(2, minmax(0, 1fr));
         }
@@ -1775,8 +1752,7 @@
 // body 级业务弹窗（#lv-detail-body / #lv-triage / #lv-digest-body 等）不含 .lv-home 祖先，
 // 此处补齐其内部消费的表单行、附件行、报告预格式化与徽章/按钮原语。
 .lv-home-dialog,
-.b3-dialog:has([id^="lv-home-"], #lv-detail-body),
-.b3-dialog:has(.lv-home),
+.lv-home-detail-dialog,
 .lv-energy-dialog {
     .lv-report-pre {
         white-space: pre-wrap;
@@ -1874,9 +1850,7 @@
 // 在 ≤640px 移动视口下强制自适应贴合视口，避免横向截断（仅限管家自身弹窗，绝不命中他仓弹窗）。
 @media (max-width: 640px) {
     .lv-home-dialog:not(.b3-dialog--lvmobile):not(.b3-dialog--lvmobile .b3-dialog),
-    .b3-dialog:not(.b3-dialog--lvmobile):not(.b3-dialog--lvmobile .b3-dialog):has([id^="lv-home-"]),
-    .b3-dialog:not(.b3-dialog--lvmobile):not(.b3-dialog--lvmobile .b3-dialog):has(.lv-home),
-    .b3-dialog:not(.b3-dialog--lvmobile):not(.b3-dialog--lvmobile .b3-dialog):has(#lv-detail-body) {
+    .lv-home-detail-dialog:not(.b3-dialog--lvmobile):not(.b3-dialog--lvmobile .b3-dialog) {
         padding: 0 !important;
         align-items: stretch !important;
         .b3-dialog__container {
@@ -1922,9 +1896,7 @@
 
 @media (max-height: 500px) {
     .lv-home-dialog:not(.b3-dialog--lvmobile),
-    .b3-dialog:not(.b3-dialog--lvmobile):has([id^="lv-home-"]),
-    .b3-dialog:not(.b3-dialog--lvmobile):has(.lv-home),
-    .b3-dialog:not(.b3-dialog--lvmobile):has(#lv-detail-body) {
+    .lv-home-detail-dialog:not(.b3-dialog--lvmobile) {
         .b3-dialog__header { padding: 8px 12px !important; }
         .b3-dialog__content,
         #lv-detail-body {
@@ -2017,7 +1989,7 @@
 
 /* ══════════ 移动端软键盘弹起：弹窗随 visualViewport 收缩，输入框不被遮挡 ══════════ */
 @media (max-width: 680px) {
-    :is(.lv-home-dialog, .b3-dialog:has([id^="lv-home-"], #lv-detail-body, .lv-butler)):not(.b3-dialog--lvmobile) .b3-dialog__container {
+    :is(.lv-home-dialog, .lv-home-detail-dialog):not(.b3-dialog--lvmobile) .b3-dialog__container {
         max-width: 94vw !important;
         box-sizing: border-box !important;
     }

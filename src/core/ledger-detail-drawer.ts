@@ -64,6 +64,8 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
         width: "min(520px, 94vw)",
     });
 
+    dlg.element?.classList?.add?.("lv-home-detail-dialog");
+    dlg.element?.querySelector?.(".b3-dialog")?.classList?.add?.("lv-home-detail-dialog");
     const body = dlg.element.querySelector("#lv-detail-body") as HTMLElement;
     bindDialogA11y({ dlg, defaultFocus: "#lv-detail-close" });
     const vehicleActionQueue = createVehicleActionQueue();

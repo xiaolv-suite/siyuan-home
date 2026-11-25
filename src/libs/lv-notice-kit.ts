@@ -425,6 +425,8 @@ const STYLES = `
     #lv-block-type-picker-root,
     #lv-block-action-store-mask,
     #lv-ai-tier4-confirm-mask,
+    #lv-ai-wait-overlay-mask,
+    .lv-ai-wait-mask,
     .lv-bam,
     .lv-bam-mobile-mask,
     .lv-floating-note,
@@ -459,6 +461,8 @@ const STYLES = `
     #lv-block-type-picker-root,
     #lv-block-action-store-mask,
     #lv-ai-tier4-confirm-mask,
+    #lv-ai-wait-overlay-mask,
+    .lv-ai-wait-mask,
     .lv-bam,
     .lv-bam-mobile-mask,
     .lv-floating-note,
@@ -487,6 +491,8 @@ const STYLES = `
     #lv-block-type-picker-root,
     #lv-block-action-store-mask,
     #lv-ai-tier4-confirm-mask,
+    #lv-ai-wait-overlay-mask,
+    .lv-ai-wait-mask,
     .lv-bam,
     .lv-bam-mobile-mask,
     .lv-floating-note,
@@ -1284,18 +1290,47 @@ const STYLES = `
 @keyframes lvSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
 /* ===== 全生态通用苏格拉底式 AI 思考感知卡片 (LvAiProgress) ===== */
-.lv-ai-thinking{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 16px;gap:12px;text-align:center;width:100%;box-sizing:border-box}
-.lv-ai-thinking__title{font-size:13px;font-weight:700;color:var(--b3-theme-on-surface,#0f172a);margin-bottom:2px}
-.lv-ai-thinking__glow{position:relative;width:52px;height:52px;border-radius:999px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--b3-theme-primary,#3b82f6) 12%,transparent);box-shadow:0 0 24px color-mix(in srgb,var(--b3-theme-primary,#3b82f6) 24%,transparent);animation:lvAiPulse 2s ease-in-out infinite}
+.lv-ai-thinking{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 16px;gap:12px;text-align:center;width:100%;box-sizing:border-box;white-space:normal}
+.lv-ai-thinking--compact{padding:14px 12px;gap:8px}
+.lv-ai-thinking--compact .lv-ai-thinking__glow{width:40px;height:40px}
+.lv-ai-thinking--compact .lv-ai-thinking__icon{font-size:20px}
+.lv-ai-thinking__title{font-size:13.5px;font-weight:700;color:var(--b3-theme-on-surface,var(--lv-safe-text,#0f172a));margin-bottom:2px;line-height:1.4}
+.lv-ai-thinking__subtitle{font-size:11.5px;color:var(--b3-theme-on-surface-light,var(--lv-safe-text-muted,#64748b));margin-top:-6px;line-height:1.45;max-width:340px}
+.lv-ai-thinking__glow{position:relative;width:52px;height:52px;border-radius:999px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--b3-theme-primary,#3b82f6) 12%,transparent);box-shadow:0 0 24px color-mix(in srgb,var(--b3-theme-primary,#3b82f6) 24%,transparent);animation:lvAiPulse 2s ease-in-out infinite;flex-shrink:0}
 .lv-ai-thinking__icon{font-size:24px;line-height:1}
-.lv-ai-thinking__stage{font-size:13px;font-weight:600;color:var(--b3-theme-primary,#2563eb);min-height:20px;transition:color .2s ease;animation:lvAiFade .3s ease both}
-.lv-ai-thinking__timer{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;padding:3px 10px;border-radius:999px;background:color-mix(in srgb,var(--b3-theme-on-surface,#0f172a) 6%,transparent);color:var(--b3-theme-on-surface,#475569);font-variant-numeric:tabular-nums}
-.lv-ai-thinking__progress{width:min(260px,80%);height:4px;border-radius:999px;background:color-mix(in srgb,var(--b3-theme-primary,#3b82f6) 15%,transparent);overflow:hidden;position:relative}
+.lv-ai-thinking__stage{font-size:13px;font-weight:600;color:var(--b3-theme-primary,#2563eb);min-height:20px;line-height:1.45;transition:color .2s ease;animation:lvAiFade .3s ease both}
+.lv-ai-thinking__timer{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;padding:3px 10px;border-radius:999px;background:color-mix(in srgb,var(--b3-theme-on-surface,#0f172a) 6%,transparent);color:var(--b3-theme-on-surface,var(--lv-safe-text-muted,#475569));font-variant-numeric:tabular-nums}
+.lv-ai-thinking__progress{width:min(260px,84%);height:4px;border-radius:999px;background:color-mix(in srgb,var(--b3-theme-primary,#3b82f6) 15%,transparent);overflow:hidden;position:relative}
 .lv-ai-thinking__bar{position:absolute;inset:0;width:40%;border-radius:999px;background:var(--b3-theme-primary,#2563eb);animation:lvAiIndeterminate 1.8s ease-in-out infinite}
-.lv-ai-thinking__cancel{margin-top:4px;font-size:11.5px}
+.lv-ai-thinking__cancel{margin-top:4px;font-size:11.5px;padding:5px 14px;min-height:30px;border-radius:999px;border:1px solid var(--b3-theme-surface-lighter,rgba(15,23,42,.16));background:transparent;color:var(--b3-theme-on-surface-light,var(--lv-safe-text-muted,#475569));cursor:pointer;font-family:inherit;transition:background-color .15s ease,color .15s ease,border-color .15s ease}
+.lv-ai-thinking__cancel:hover{background:rgba(239,68,68,.1);color:#ef4444;border-color:rgba(239,68,68,.35)}
+.lv-ai-thinking__cancel:focus-visible{outline:2px solid var(--b3-theme-primary,#2563eb);outline-offset:2px}
+:is([data-theme-mode="dark"],[data-appearance="dark"],body.body--dark,body.theme--dark,html.dark,body.dark) .lv-ai-thinking__title{color:var(--b3-theme-on-surface,#f1f5f9)}
+:is([data-theme-mode="dark"],[data-appearance="dark"],body.body--dark,body.theme--dark,html.dark,body.dark) .lv-ai-thinking__subtitle{color:var(--b3-theme-on-surface-light,#94a3b8)}
+:is([data-theme-mode="dark"],[data-appearance="dark"],body.body--dark,body.theme--dark,html.dark,body.dark) .lv-ai-thinking__stage{color:var(--b3-theme-primary,#60a5fa)}
+:is([data-theme-mode="dark"],[data-appearance="dark"],body.body--dark,body.theme--dark,html.dark,body.dark) .lv-ai-thinking__timer{background:rgba(255,255,255,.08);color:var(--b3-theme-on-surface,#cbd5e1)}
+:is([data-theme-mode="dark"],[data-appearance="dark"],body.body--dark,body.theme--dark,html.dark,body.dark) .lv-ai-thinking__cancel{border-color:rgba(255,255,255,.16);color:#cbd5e1}
 @keyframes lvAiPulse{0%,100%{transform:scale(1);opacity:.85}50%{transform:scale(1.08);opacity:1;box-shadow:0 0 32px color-mix(in srgb,var(--b3-theme-primary,#3b82f6) 38%,transparent)}}
 @keyframes lvAiIndeterminate{0%{left:-40%}100%{left:100%}}
 @keyframes lvAiFade{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
+
+/* ===== 全生态非阻塞 AI 等待浮层 (withLvAiWait / openLvAiWaitOverlay) ===== */
+.lv-ai-wait-mask{position:fixed;inset:0;z-index:1120;background:rgba(15,23,42,.38);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:16px max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));box-sizing:border-box;animation:lvSheetMaskIn 180ms ease both}
+.lv-ai-wait-card{position:relative;width:min(420px,calc(100vw - 24px));max-height:85dvh;overflow-y:auto;background:var(--b3-theme-surface,var(--lv-safe-surface,#fff));color:var(--b3-theme-on-surface,var(--lv-safe-text,#0f172a));border:1px solid var(--b3-theme-surface-lighter,var(--lv-safe-border,rgba(15,23,42,.12)));border-radius:16px;box-shadow:0 20px 48px -10px rgba(15,23,42,.26),0 0 0 1px rgba(255,255,255,.08) inset;padding:8px 12px 12px;box-sizing:border-box;font-family:var(--b3-font-family,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif);animation:lvSheetCenter 200ms cubic-bezier(.22,1,.36,1) both}
+.lv-ai-wait-card__close{position:absolute;top:10px;right:10px;width:28px;height:28px;border-radius:8px;border:none;background:transparent;color:var(--b3-theme-on-surface-light,var(--lv-safe-text-muted,#64748b));cursor:pointer;font-size:14px;display:inline-flex;align-items:center;justify-content:center;transition:background-color .14s ease,color .14s ease}
+.lv-ai-wait-card__close:hover{background:rgba(15,23,42,.06);color:var(--b3-theme-on-surface,var(--lv-safe-text,#0f172a))}
+.lv-ai-wait-card__close:focus-visible{outline:2px solid var(--b3-theme-primary,#2563eb);outline-offset:2px}
+.lv-ai-wait-card__body{width:100%;box-sizing:border-box}
+:is([data-theme-mode="dark"],[data-appearance="dark"],body.body--dark,body.theme--dark,html.dark,body.dark) .lv-ai-wait-mask{background:rgba(0,0,0,.56)}
+:is([data-theme-mode="dark"],[data-appearance="dark"],body.body--dark,body.theme--dark,html.dark,body.dark) .lv-ai-wait-card{background:var(--b3-theme-surface,#1e2433);color:var(--b3-theme-on-surface,#f1f5f9);border-color:rgba(255,255,255,.14);box-shadow:0 24px 54px -10px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.06) inset}
+:is([data-theme-mode="dark"],[data-appearance="dark"],body.body--dark,body.theme--dark,html.dark,body.dark) .lv-ai-wait-card__close{color:#94a3b8}
+:is([data-theme-mode="dark"],[data-appearance="dark"],body.body--dark,body.theme--dark,html.dark,body.dark) .lv-ai-wait-card__close:hover{background:rgba(255,255,255,.08);color:#f8fafc}
+@media (max-width:600px){
+  .lv-ai-wait-card{width:min(366px,calc(100vw - 24px));border-radius:14px;padding:8px 10px 10px}
+  .lv-ai-thinking{padding:18px 12px;gap:10px}
+  .lv-ai-thinking__cancel{min-height:38px;padding:7px 16px;font-size:12.5px}
+  .lv-ai-wait-card__close{width:34px;height:34px}
+}
 
 /* ===== 极速工作台弹窗（一键记事 / LifeLog） ===== */
 .lv-qw-mask{
@@ -1557,6 +1592,12 @@ html[data-lv-motion="off"] #lv-quick-workspace-mask,
 html[data-lv-motion="off"] #lv-quick-workspace-mask *,
 html[data-lv-motion="off"] #lv-launchpad-sheet-mask,
 html[data-lv-motion="off"] #lv-launchpad-sheet-mask *,
+html[data-lv-motion="off"] #lv-ai-wait-overlay-mask,
+html[data-lv-motion="off"] #lv-ai-wait-overlay-mask *,
+html[data-lv-motion="off"] .lv-ai-wait-mask,
+html[data-lv-motion="off"] .lv-ai-wait-mask *,
+html[data-lv-motion="off"] .lv-ai-thinking,
+html[data-lv-motion="off"] .lv-ai-thinking *,
 html[data-lv-motion="off"] #lv-launchpad-mobile-ball {
     animation: none !important;
     transition: none !important;
@@ -1616,6 +1657,8 @@ html[data-lv-motion="off"] #lv-launchpad-mobile-ball {
     #lv-block-type-picker-root,
     #lv-block-action-store-mask,
     #lv-ai-tier4-confirm-mask,
+    #lv-ai-wait-overlay-mask,
+    .lv-ai-wait-mask,
     .lv-bam,
     .lv-bam-mobile-mask,
     .lv-card-badge-pill,
@@ -1630,7 +1673,7 @@ html[data-lv-motion="off"] #lv-launchpad-mobile-ball {
 }
 `;
 
-const STYLES_VERSION = "3.5";
+const STYLES_VERSION = "3.6";
 
 function ensureStyles(): void {
     if (typeof document === "undefined" || !document.head || typeof document.createElement !== "function") return;
@@ -6423,12 +6466,15 @@ export const lvDeduplicator = {
         conflictDocs: LvConflictDocItem[];
         orphanDailyNotes: LvOrphanDailyNoteEntry[];
         dupClips: LvDuplicateClipGroup[];
-    }): Promise<{
+    }, options?: { signal?: AbortSignal }): Promise<{
         score: number;
         level: "excellent" | "good" | "warning" | "danger";
         summaryHtml: string;
         recommendations: string[];
     }> {
+        if (options?.signal?.aborted) {
+            throw new Error("AI request aborted");
+        }
         const totalGroups = params.dupDocGroups.length;
         const emptyGroups = params.dupDocGroups.filter((g) => g.hasEmptyShell).length;
         const benignGroups = params.dupDocGroups.filter((g) => g.isBenign).length;
@@ -6466,15 +6512,25 @@ export const lvDeduplicator = {
                 const outcome = await router.chat({
                     messages: [{ role: "user", content: prompt }],
                     taskType: "summary",
+                    signal: options?.signal,
                 });
+                if (options?.signal?.aborted) {
+                    throw new Error("AI request aborted");
+                }
                 if (outcome.ok && outcome.content) {
                     aiComment = outcome.content.trim();
                 }
             }
-            if (!aiComment) {
-                aiComment = await lvEditorChatFallback(prompt);
+            if (!aiComment && !options?.signal?.aborted) {
+                aiComment = await lvEditorChatFallback(prompt, options?.signal);
             }
-        } catch { /* soft */ }
+        } catch (err) {
+            if (options?.signal?.aborted) throw err;
+            /* soft */
+        }
+        if (options?.signal?.aborted) {
+            throw new Error("AI request aborted");
+        }
 
         if (!aiComment) {
             aiComment = score >= 90
@@ -6636,7 +6692,14 @@ export const lvAiJudge = {
     },
 
     /** 调动思源内置 AI 执行深度语义研判（失败时自动无缝降级到启发式规则） */
-    async judgeDocPair(docA: LvAiJudgeDocInfo, docB: LvAiJudgeDocInfo): Promise<LvAiJudgeReport> {
+    async judgeDocPair(
+        docA: LvAiJudgeDocInfo,
+        docB: LvAiJudgeDocInfo,
+        options?: { signal?: AbortSignal }
+    ): Promise<LvAiJudgeReport> {
+        if (options?.signal?.aborted) {
+            throw new Error("AI request aborted");
+        }
         try {
             const prompt = `你是一位知识库架构与数据治理专家。用户当前在思源笔记中发现两篇同名（或疑似冲突）的文档，需要你进行客观、专业的语义对账分析。
 
@@ -6691,7 +6754,11 @@ ${docB.snippet || "(无正文/空文档)"}
                 const aiRes = await router.chat({
                     messages: [{ role: "user", content: prompt }],
                     taskType: "chat",
+                    signal: options?.signal,
                 });
+                if (options?.signal?.aborted) {
+                    throw new Error("AI request aborted");
+                }
                 if (aiRes.ok && aiRes.content) {
                     rawText = aiRes.content.trim();
                     usedChannel = aiRes.provider;
@@ -6701,7 +6768,10 @@ ${docB.snippet || "(无正文/空文档)"}
                     }
                 }
             } else {
-                rawText = await lvEditorChatFallback(prompt);
+                rawText = await lvEditorChatFallback(prompt, options?.signal);
+            }
+            if (options?.signal?.aborted) {
+                throw new Error("AI request aborted");
             }
 
             if (rawText && rawText.length > 20) {
@@ -6752,7 +6822,13 @@ ${docB.snippet || "(无正文/空文档)"}
                     rawMarkdown: rawText,
                 };
             }
-        } catch { /* soft fallback */ }
+        } catch (err) {
+            if (options?.signal?.aborted) throw err;
+            /* soft fallback */
+        }
+        if (options?.signal?.aborted) {
+            throw new Error("AI request aborted");
+        }
 
         return this.heuristicJudge(docA, docB);
     },
@@ -14921,7 +14997,9 @@ export function createLvAiProgressTracker(options: {
     defaultIcon?: string;
     onUpdate?: (state: LvAiProgressState) => void;
     onCancel?: () => void;
-}): LvAiProgressTracker {
+} = {}): LvAiProgressTracker {
+    // 根治独立调用场景下样式未注入导致 .lv-ai-thinking 退化为无样式纯 HTML 的隐患
+    ensureStyles();
     const stages = (options.stages && options.stages.length > 0)
         ? options.stages.slice().sort((a, b) => a.afterSec - b.afterSec)
         : getLvAiPresetStages(options.scenario || "general");
@@ -15011,6 +15089,543 @@ export function createLvAiProgressTracker(options: {
         },
         renderThinkingCardHtml,
     };
+}
+
+export interface LvAiThinkingMountOptions {
+    /** 预设场景（socratic | question-gen | extract-contacts | transform | doc-judge | general） */
+    scenario?: LvAiPresetScenario;
+    /** 自定义阶段列表（可选，覆盖 scenario 预设） */
+    stages?: LvAiStageDefinition[];
+    /** 默认图标（可选） */
+    defaultIcon?: string;
+    /** 卡片主标题 */
+    title?: string;
+    /** 副标题或补充说明（可选） */
+    subtitle?: string;
+    /** 取消按钮文案；传 false 可隐藏按钮，默认 "⏹ 取消生成" */
+    cancelLabel?: string | false;
+    /** 紧凑模式（适合抽屉、列表项或窄侧栏） */
+    compact?: boolean;
+    /** 附加 CSS 类名 */
+    extraClass?: string;
+    /** 外部 AbortSignal（外部中止时自动同步中止内部信号并停表） */
+    signal?: AbortSignal;
+    /** 取消回调（点击取消按钮、点击浮层关闭或按 Esc 触发） */
+    onCancel?: () => void;
+    /** 挂载前是否清空 container 原有内容（默认 true） */
+    replaceContent?: boolean;
+}
+
+export interface LvAiThinkingCardHandle {
+    /** 动态更新标题、副标题、阶段文案、图标或取消按钮文字 */
+    update: (patch: {
+        title?: string;
+        subtitle?: string;
+        stageText?: string;
+        stageIcon?: string;
+        cancelLabel?: string;
+    }) => void;
+    /** 正常完成或收尾清理（停止计时器并默认移除思考卡；传 keepDom:true 可保留 DOM） */
+    done: (opts?: { keepDom?: boolean }) => void;
+    /** 立即销毁卡片 DOM 与定时器（不触发 onCancel） */
+    destroy: () => void;
+    /** 手动触发取消（中止 signal、停表并执行 onCancel） */
+    cancel: () => void;
+    /** 透传给 AI / fetch 请求的取消信号 */
+    readonly signal: AbortSignal;
+    /** 是否已被取消 */
+    readonly aborted: boolean;
+    /** 挂载的 .lv-ai-thinking 根元素 */
+    readonly element: HTMLElement | null;
+    /** 底层进度追踪器 */
+    readonly tracker: LvAiProgressTracker;
+}
+
+export interface LvAiWaitOverlayOptions extends Omit<LvAiThinkingMountOptions, "replaceContent" | "compact"> {
+    /** Esc 键是否取消并关闭浮层（默认 true） */
+    closeOnEsc?: boolean;
+    /** 点击遮罩空白区域是否取消（默认 false，防止误触中断长任务） */
+    closeOnMaskClick?: boolean;
+    /** 是否在右上角显示关闭按钮（默认 true） */
+    showCloseButton?: boolean;
+    /** 自定义浮层根元素 ID（默认 #lv-ai-wait-overlay-mask） */
+    id?: string;
+}
+
+export interface LvAiWaitOverlayHandle extends LvAiThinkingCardHandle {
+    /** 居中等待浮层遮罩元素 */
+    readonly mask: HTMLElement | null;
+}
+
+let aiThinkingMountSeq = 0;
+
+function createSafeAbortController(): AbortController {
+    if (typeof AbortController !== "undefined") {
+        return new AbortController();
+    }
+    const listeners = new Set<() => void>();
+    const fakeSignal: any = {
+        aborted: false,
+        reason: undefined,
+        addEventListener(_type: string, fn: any) {
+            if (typeof fn === "function") listeners.add(fn);
+        },
+        removeEventListener(_type: string, fn: any) {
+            listeners.delete(fn);
+        },
+        dispatchEvent() { return true; },
+        onabort: null,
+        throwIfAborted() {
+            if (fakeSignal.aborted) throw fakeSignal.reason ?? new Error("Aborted");
+        },
+    };
+    return {
+        signal: fakeSignal as AbortSignal,
+        abort(reason?: any) {
+            if (fakeSignal.aborted) return;
+            fakeSignal.aborted = true;
+            fakeSignal.reason = reason;
+            listeners.forEach((fn) => { try { fn(); } catch { /* ignore */ } });
+            if (typeof fakeSignal.onabort === "function") {
+                try { fakeSignal.onabort(); } catch { /* ignore */ }
+            }
+        },
+    } as AbortController;
+}
+
+function safeRemoveElement(el: HTMLElement | null | undefined): void {
+    if (!el) return;
+    try {
+        if (typeof el.remove === "function") {
+            el.remove();
+        } else if (el.parentNode && typeof el.parentNode.removeChild === "function") {
+            el.parentNode.removeChild(el);
+        }
+    } catch { /* ignore */ }
+}
+
+/**
+ * 零样板通用 AI 思考卡内联挂载器：
+ * 在指定 DOM 容器内原地渲染设计态 `.lv-ai-thinking` 卡片（脉冲光环 + 动态阶段 + 秒计时 + 流光条 + 可取消 AbortSignal），
+ * 并以细粒度 DOM 更新保持 CSS 动画流畅不中断。
+ */
+export function mountLvAiThinkingCard(
+    container: HTMLElement | null | undefined,
+    options: LvAiThinkingMountOptions = {}
+): LvAiThinkingCardHandle {
+    ensureStyles();
+    const ctrl = createSafeAbortController();
+    let cancelled = false;
+    let destroyed = false;
+    let customStageText: string | null = null;
+    let customStageIcon: string | null = null;
+
+    let cardEl: HTMLElement | null = null;
+    let titleEl: HTMLElement | null = null;
+    let subtitleEl: HTMLElement | null = null;
+    let iconEl: HTMLElement | null = null;
+    let stageEl: HTMLElement | null = null;
+    let timerEl: HTMLElement | null = null;
+    let cancelBtnEl: HTMLButtonElement | null = null;
+
+    const detachExternalAbort = () => {
+        if (options.signal) {
+            try { options.signal.removeEventListener("abort", onExternalAbort); } catch { /* ignore */ }
+        }
+    };
+
+    const tracker = createLvAiProgressTracker({
+        scenario: options.scenario,
+        stages: options.stages,
+        defaultIcon: options.defaultIcon,
+        onUpdate: (state) => {
+            if (destroyed || cancelled) return;
+            if (iconEl) iconEl.textContent = customStageIcon ?? state.stageIcon;
+            if (stageEl) stageEl.textContent = customStageText ?? state.stageText;
+            if (timerEl) timerEl.innerHTML = `已思考 <b>${state.elapsedSec}</b> 秒`;
+        },
+        onCancel: options.onCancel,
+    });
+
+    const onExternalAbort = () => {
+        if (cancelled || destroyed) return;
+        cancelled = true;
+        tracker.stop();
+        try { ctrl.abort(options.signal?.reason ?? new DOMException("Aborted", "AbortError")); } catch { ctrl.abort(); }
+    };
+
+    if (options.signal) {
+        if (options.signal.aborted) {
+            cancelled = true;
+            tracker.stop();
+            try { ctrl.abort(options.signal.reason ?? new DOMException("Aborted", "AbortError")); } catch { ctrl.abort(); }
+        } else {
+            try { options.signal.addEventListener("abort", onExternalAbort, { once: true }); } catch { /* ignore */ }
+        }
+    }
+
+    const triggerCancel = () => {
+        if (cancelled || destroyed) return;
+        cancelled = true;
+        tracker.stop();
+        detachExternalAbort();
+        try { ctrl.abort(new DOMException("User cancelled", "AbortError")); } catch { ctrl.abort(); }
+        try { options.onCancel?.(); } catch { /* ignore */ }
+    };
+
+    if (!container || typeof document === "undefined" || typeof document.createElement !== "function") {
+        tracker.dispose();
+        return {
+            update() {},
+            done() {
+                destroyed = true;
+                detachExternalAbort();
+                tracker.dispose();
+            },
+            destroy() {
+                destroyed = true;
+                detachExternalAbort();
+                tracker.dispose();
+            },
+            cancel: triggerCancel,
+            get signal() { return ctrl.signal; },
+            get aborted() { return ctrl.signal.aborted; },
+            get element() { return null; },
+            tracker,
+        };
+    }
+
+    cardEl = document.createElement("div");
+    cardEl.className = [
+        "lv-ai-thinking",
+        options.compact ? "lv-ai-thinking--compact" : "",
+        options.extraClass || "",
+    ].filter(Boolean).join(" ");
+    cardEl.setAttribute("role", "status");
+    cardEl.setAttribute("aria-live", "polite");
+
+    if (options.title) {
+        titleEl = document.createElement("div");
+        titleEl.className = "lv-ai-thinking__title";
+        titleEl.textContent = options.title;
+        cardEl.appendChild(titleEl);
+    }
+
+    if (options.subtitle) {
+        subtitleEl = document.createElement("div");
+        subtitleEl.className = "lv-ai-thinking__subtitle";
+        subtitleEl.textContent = options.subtitle;
+        cardEl.appendChild(subtitleEl);
+    }
+
+    const glowEl = document.createElement("div");
+    glowEl.className = "lv-ai-thinking__glow";
+    iconEl = document.createElement("span");
+    iconEl.className = "lv-ai-thinking__icon";
+    iconEl.textContent = tracker.getStageIcon();
+    glowEl.appendChild(iconEl);
+    cardEl.appendChild(glowEl);
+
+    stageEl = document.createElement("div");
+    stageEl.className = "lv-ai-thinking__stage";
+    stageEl.textContent = tracker.getStageText();
+    cardEl.appendChild(stageEl);
+
+    timerEl = document.createElement("div");
+    timerEl.className = "lv-ai-thinking__timer";
+    timerEl.innerHTML = `已思考 <b>${tracker.getElapsedSec()}</b> 秒`;
+    cardEl.appendChild(timerEl);
+
+    const progressEl = document.createElement("div");
+    progressEl.className = "lv-ai-thinking__progress";
+    const barEl = document.createElement("div");
+    barEl.className = "lv-ai-thinking__bar";
+    progressEl.appendChild(barEl);
+    cardEl.appendChild(progressEl);
+
+    if (options.cancelLabel !== false) {
+        cancelBtnEl = document.createElement("button");
+        cancelBtnEl.type = "button";
+        cancelBtnEl.id = `lv-ai-thinking-cancel-${++aiThinkingMountSeq}`;
+        cancelBtnEl.className = "b3-button b3-button--cancel lv-ai-thinking__cancel";
+        cancelBtnEl.textContent = options.cancelLabel || "⏹ 取消生成";
+        cancelBtnEl.addEventListener("click", (e) => {
+            try { e.stopPropagation?.(); } catch { /* ignore */ }
+            triggerCancel();
+        });
+        cardEl.appendChild(cancelBtnEl);
+    }
+
+    if (options.replaceContent !== false) {
+        try { container.innerHTML = ""; } catch { /* ignore */ }
+    }
+    container.appendChild(cardEl);
+
+    const destroy = () => {
+        if (destroyed) return;
+        destroyed = true;
+        detachExternalAbort();
+        tracker.dispose();
+        safeRemoveElement(cardEl);
+        cardEl = null;
+    };
+
+    const done = (doneOpts?: { keepDom?: boolean }) => {
+        if (destroyed) return;
+        destroyed = true;
+        detachExternalAbort();
+        tracker.dispose();
+        if (!doneOpts?.keepDom) {
+            safeRemoveElement(cardEl);
+            cardEl = null;
+        }
+    };
+
+    const update: LvAiThinkingCardHandle["update"] = (patch) => {
+        if (destroyed || !cardEl) return;
+        if (patch.title !== undefined) {
+            if (!titleEl) {
+                titleEl = document.createElement("div");
+                titleEl.className = "lv-ai-thinking__title";
+                if (cardEl.children[0]) {
+                    try { (cardEl as any).insertBefore?.(titleEl, cardEl.children[0]); } catch { cardEl.appendChild(titleEl); }
+                } else {
+                    cardEl.appendChild(titleEl);
+                }
+            }
+            titleEl.textContent = patch.title;
+        }
+        if (patch.subtitle !== undefined) {
+            if (!subtitleEl) {
+                subtitleEl = document.createElement("div");
+                subtitleEl.className = "lv-ai-thinking__subtitle";
+                cardEl.appendChild(subtitleEl);
+            }
+            subtitleEl.textContent = patch.subtitle;
+        }
+        if (patch.stageText !== undefined) {
+            customStageText = patch.stageText || null;
+            if (stageEl) stageEl.textContent = customStageText ?? tracker.getStageText();
+        }
+        if (patch.stageIcon !== undefined) {
+            customStageIcon = patch.stageIcon || null;
+            if (iconEl) iconEl.textContent = customStageIcon ?? tracker.getStageIcon();
+        }
+        if (patch.cancelLabel !== undefined && cancelBtnEl) {
+            cancelBtnEl.textContent = patch.cancelLabel;
+        }
+    };
+
+    return {
+        update,
+        done,
+        destroy,
+        cancel: triggerCancel,
+        get signal() { return ctrl.signal; },
+        get aborted() { return ctrl.signal.aborted; },
+        get element() { return cardEl; },
+        tracker,
+    };
+}
+
+/**
+ * 为无内联容器的触发点（顶部按钮、右键菜单、OCR、体检/汇总/快捷指令等）
+ * 弹出非阻塞、设计态 `.lv-ai-thinking` 居中轻浮层等待卡（支持 Esc/点击取消立即中止 `AbortSignal`）。
+ */
+export function openLvAiWaitOverlay(options: LvAiWaitOverlayOptions = {}): LvAiWaitOverlayHandle {
+    ensureStyles();
+    const maskId = options.id || "lv-ai-wait-overlay-mask";
+
+    if (typeof document === "undefined" || !document.body || typeof document.createElement !== "function") {
+        const inert = mountLvAiThinkingCard(null, options);
+        return {
+            ...inert,
+            get mask() { return null; },
+        };
+    }
+
+    try {
+        const prev = typeof document.getElementById === "function" ? document.getElementById(maskId) : null;
+        safeRemoveElement(prev);
+        lvSurfaceStack.pop(maskId);
+    } catch { /* ignore */ }
+
+    // 若外部传入的 signal 在挂载前已处于 aborted，直接安全返回且不挂载任何节点/栈登记
+    if (options.signal?.aborted) {
+        const inert = mountLvAiThinkingCard(null, options);
+        return {
+            ...inert,
+            get mask() { return null; },
+        };
+    }
+
+    const mask = document.createElement("div");
+    mask.id = maskId;
+    mask.className = "lv-ai-wait-mask";
+    mask.setAttribute("role", "dialog");
+    mask.setAttribute("aria-modal", "true");
+    mask.setAttribute("aria-label", options.title || "AI 正在处理");
+
+    const card = document.createElement("div");
+    card.className = "lv-ai-wait-card";
+
+    const body = document.createElement("div");
+    body.className = "lv-ai-wait-card__body";
+    card.appendChild(body);
+    mask.appendChild(card);
+
+    let cleaned = false;
+    let cancelNotified = false;
+    let unregisterSurface: (() => void) | null = null;
+    let extSignal: AbortSignal | undefined = options.signal;
+    let cardHandle: LvAiThinkingCardHandle | null = null;
+
+    const notifyCancelOnce = () => {
+        if (cancelNotified) return;
+        cancelNotified = true;
+        try { options.onCancel?.(); } catch { /* ignore */ }
+    };
+
+    const onOverlayExternalAbort = () => {
+        cleanupOverlay();
+        cardHandle?.destroy();
+        notifyCancelOnce();
+    };
+
+    const detachOverlayExternalAbort = () => {
+        if (extSignal) {
+            try { extSignal.removeEventListener("abort", onOverlayExternalAbort); } catch { /* ignore */ }
+            extSignal = undefined;
+        }
+    };
+
+    const cleanupOverlay = () => {
+        if (cleaned) return;
+        cleaned = true;
+        detachOverlayExternalAbort();
+        if (unregisterSurface) {
+            try { unregisterSurface(); } catch { /* ignore */ }
+            unregisterSurface = null;
+        }
+        try { lvSurfaceStack.pop(maskId); } catch { /* ignore */ }
+        safeRemoveElement(mask);
+    };
+
+    const mountedHandle = mountLvAiThinkingCard(body, {
+        scenario: options.scenario,
+        stages: options.stages,
+        defaultIcon: options.defaultIcon,
+        title: options.title,
+        subtitle: options.subtitle,
+        cancelLabel: options.cancelLabel === false ? false : (options.cancelLabel || "⏹ 取消生成"),
+        extraClass: options.extraClass,
+        signal: options.signal,
+        onCancel: () => {
+            cleanupOverlay();
+            notifyCancelOnce();
+        },
+        replaceContent: true,
+    });
+    cardHandle = mountedHandle;
+
+    if (options.showCloseButton !== false) {
+        const closeBtn = document.createElement("button");
+        closeBtn.type = "button";
+        closeBtn.className = "lv-ai-wait-card__close";
+        closeBtn.setAttribute("aria-label", "取消并关闭");
+        closeBtn.setAttribute("title", "取消 (Esc)");
+        closeBtn.textContent = "✕";
+        closeBtn.addEventListener("click", (e) => {
+            try { e.stopPropagation?.(); } catch { /* ignore */ }
+            mountedHandle.cancel();
+            cleanupOverlay();
+        });
+        card.appendChild(closeBtn);
+    }
+
+    if (options.closeOnMaskClick === true) {
+        mask.addEventListener("click", (e) => {
+            if (e.target === mask) {
+                mountedHandle.cancel();
+                cleanupOverlay();
+            }
+        });
+    }
+
+    try {
+        unregisterSurface = lvSurfaceStack.push({
+            id: maskId,
+            dismiss: () => {
+                if (options.closeOnEsc === false) return "keep";
+                mountedHandle.cancel();
+                cleanupOverlay();
+                return true;
+            },
+        });
+    } catch { /* ignore */ }
+
+    document.body.appendChild(mask);
+
+    if (extSignal) {
+        if (extSignal.aborted) {
+            onOverlayExternalAbort();
+        } else {
+            try { extSignal.addEventListener("abort", onOverlayExternalAbort, { once: true }); } catch { /* ignore */ }
+        }
+    }
+
+    // 若外部传入的 signal 在挂载期间已处于 aborted，确保立即自动关闭并不残留节点
+    if (mountedHandle.aborted) {
+        cleanupOverlay();
+        mountedHandle.destroy();
+    }
+
+    return {
+        update: mountedHandle.update,
+        done: (doneOpts) => {
+            mountedHandle.done(doneOpts);
+            cleanupOverlay();
+        },
+        destroy: () => {
+            mountedHandle.destroy();
+            cleanupOverlay();
+        },
+        cancel: () => {
+            mountedHandle.cancel();
+            cleanupOverlay();
+        },
+        get signal() { return mountedHandle.signal; },
+        get aborted() { return mountedHandle.aborted; },
+        get element() { return mountedHandle.element; },
+        get mask() { return cleaned ? null : mask; },
+        tracker: mountedHandle.tracker,
+    };
+}
+
+/**
+ * 零样板 AI 等待包装器：
+ * 自动挂载设计态 `.lv-ai-thinking` 等待浮层（或传入 `container` 时原地内联挂载），
+ * 向 `taskFn(signal, controls)` 注入 `AbortSignal`，并在任务结束或异常时通过 `finally` 自动销毁清理。
+ */
+export async function withLvAiWait<T>(
+    options: LvAiWaitOverlayOptions & {
+        /** 可选内联挂载容器；省略时弹出非阻塞居中等待浮层 */
+        container?: HTMLElement | null;
+        /** 内联挂载时使用紧凑样式 */
+        compact?: boolean;
+        /** 内联挂载时是否替换容器原有内容（默认 true） */
+        replaceContent?: boolean;
+    },
+    taskFn: (signal: AbortSignal, controls: LvAiThinkingCardHandle) => Promise<T>
+): Promise<T> {
+    const handle: LvAiThinkingCardHandle = options?.container
+        ? mountLvAiThinkingCard(options.container, options)
+        : openLvAiWaitOverlay(options);
+    try {
+        return await taskFn(handle.signal, handle);
+    } finally {
+        handle.done();
+    }
 }
 
 const CATEGORY_EMOJI_MAP: Record<string, string> = {
@@ -15996,6 +16611,25 @@ export function openConflictResolverDialog(): void {
     let aiHealthExpanded = false;
     let aiHealthLoading = false;
     let aiHealthData: { score: number; level: string; summaryHtml: string; recommendations: string[] } | null = null;
+    let aiHealthAbortCtrl: AbortController | null = null;
+    let aiHealthThinkingHandle: LvAiThinkingCardHandle | null = null;
+    const activeAiJudgeTasks = new Map<string, { ctrl: AbortController | null; handle: LvAiThinkingCardHandle | null }>();
+
+    const cancelAiHealthTask = () => {
+        try { aiHealthAbortCtrl?.abort(); } catch { /* ignore */ }
+        aiHealthAbortCtrl = null;
+        try { aiHealthThinkingHandle?.destroy(); } catch { /* ignore */ }
+        aiHealthThinkingHandle = null;
+        aiHealthLoading = false;
+    };
+
+    const cancelAllAiJudgeTasks = () => {
+        for (const task of activeAiJudgeTasks.values()) {
+            try { task.ctrl?.abort(); } catch { /* ignore */ }
+            try { task.handle?.destroy(); } catch { /* ignore */ }
+        }
+        activeAiJudgeTasks.clear();
+    };
 
     const currentDoc = getCurrentOpenDocInfo();
 
@@ -16003,6 +16637,10 @@ export function openConflictResolverDialog(): void {
         icon: "🧹",
         title: "全思源文档查重与对账治理",
         badgeHtml: `<span class="lv-qw-badge">全库级自愈中枢 v3.0</span>`,
+        onBeforeClose: () => {
+            cancelAiHealthTask();
+            cancelAllAiJudgeTasks();
+        },
         bodyHtml: `
             <div class="lv-conflict-top-bar" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid var(--lv-lp-border,rgba(15,23,42,0.08));">
                 <div class="lv-reconcile-stats" style="display:flex;align-items:center;flex-wrap:wrap;gap:6px;">
@@ -16193,9 +16831,25 @@ export function openConflictResolverDialog(): void {
         }
         aiHealthContainer.style.display = "block";
         if (aiHealthLoading) {
-            aiHealthContainer.innerHTML = `<div style="text-align:center;padding:12px;color:#7c3aed;">⏳ 正在调用 AI 智能诊断全库文档架构健康度…</div>`;
+            if (!aiHealthThinkingHandle || aiHealthThinkingHandle.element?.parentElement !== aiHealthContainer) {
+                aiHealthThinkingHandle?.destroy();
+                aiHealthThinkingHandle = mountLvAiThinkingCard(aiHealthContainer, {
+                    scenario: "doc-judge",
+                    compact: true,
+                    title: "🤖 AI 全库文档架构健康度诊断中",
+                    cancelLabel: "⏹ 取消诊断",
+                    signal: aiHealthAbortCtrl?.signal,
+                    onCancel: () => {
+                        cancelAiHealthTask();
+                        aiHealthExpanded = false;
+                        renderAiHealth();
+                    },
+                });
+            }
             return;
         }
+        aiHealthThinkingHandle?.destroy();
+        aiHealthThinkingHandle = null;
         if (aiHealthData) {
             aiHealthContainer.innerHTML = `
                 <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px;">
@@ -16212,6 +16866,7 @@ export function openConflictResolverDialog(): void {
 
     const renderCurrentTab = () => {
         if (!tabView) return;
+        cancelAllAiJudgeTasks();
         updateTabBadges();
         renderAiHealth();
         mask?.querySelectorAll(".lv-conflict-tab").forEach((btn) => {
@@ -16762,7 +17417,15 @@ export function openConflictResolverDialog(): void {
             e.stopPropagation();
             hapticFeedback(6);
             aiHealthExpanded = !aiHealthExpanded;
+            if (!aiHealthExpanded && aiHealthLoading) {
+                cancelAiHealthTask();
+                renderAiHealth();
+                return;
+            }
             if (aiHealthExpanded && !aiHealthData) {
+                cancelAiHealthTask();
+                const ctrl = createSafeAbortController();
+                aiHealthAbortCtrl = ctrl;
                 aiHealthLoading = true;
                 renderAiHealth();
                 void lvDeduplicator.aiSummarizeVaultHealth({
@@ -16770,9 +17433,18 @@ export function openConflictResolverDialog(): void {
                     conflictDocs,
                     orphanDailyNotes,
                     dupClips,
-                }).then((data) => {
+                }, { signal: ctrl.signal }).then((data) => {
+                    if (ctrl.signal.aborted || aiHealthAbortCtrl !== ctrl || !mask?.isConnected) return;
+                    aiHealthAbortCtrl = null;
+                    aiHealthThinkingHandle?.destroy();
+                    aiHealthThinkingHandle = null;
                     aiHealthData = data;
                     aiHealthLoading = false;
+                    renderAiHealth();
+                }).catch(() => {
+                    if (ctrl.signal.aborted || aiHealthAbortCtrl !== ctrl) return;
+                    cancelAiHealthTask();
+                    aiHealthExpanded = false;
                     renderAiHealth();
                 });
             } else {
@@ -16784,6 +17456,7 @@ export function openConflictResolverDialog(): void {
         const closeHealthBtn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>(".lv-close-health-btn");
         if (closeHealthBtn) {
             e.stopPropagation();
+            cancelAiHealthTask();
             aiHealthExpanded = false;
             renderAiHealth();
             return;
@@ -16992,23 +17665,40 @@ export function openConflictResolverDialog(): void {
                 const aiDrawer = mask?.querySelector<HTMLElement>(`.lv-ai-drawer-${safeId}`);
                 if (aiDrawer) {
                     if (aiDrawer.style.display === "none") {
-                        aiDrawer.style.display = "block";
-                        aiDrawer.innerHTML = `
-                            <div style="text-align:center;padding:16px;color:#7c3aed;display:flex;align-items:center;justify-content:center;gap:6px;">
-                                <span>⏳</span>
-                                <span>正在调动 AI 深入研判文档语义与拓扑关系…</span>
-                            </div>
-                        `;
+                        const prevTask = activeAiJudgeTasks.get(safeId);
+                        if (prevTask) {
+                            try { prevTask.ctrl?.abort(); } catch { /* ignore */ }
+                            try { prevTask.handle?.destroy(); } catch { /* ignore */ }
+                            activeAiJudgeTasks.delete(safeId);
+                        }
                         const doc1 = targetGroup.docs[0];
                         const doc2 = targetGroup.docs[1] || doc1;
                         if (!doc1 || !doc2) {
                             aiDrawer.style.display = "none";
                             return;
                         }
+                        const ctrl = createSafeAbortController();
+                        aiDrawer.style.display = "block";
+                        const thinkingHandle = mountLvAiThinkingCard(aiDrawer, {
+                            scenario: "doc-judge",
+                            compact: true,
+                            title: `🤖 AI 双文档语义研判 · 《${targetGroup.title}》`,
+                            cancelLabel: "⏹ 取消研判",
+                            signal: ctrl.signal,
+                            onCancel: () => {
+                                try { ctrl.abort(new DOMException("User cancelled", "AbortError")); } catch { ctrl.abort(); }
+                                activeAiJudgeTasks.delete(safeId);
+                                thinkingHandle.destroy();
+                                aiDrawer.style.display = "none";
+                            },
+                        });
+                        activeAiJudgeTasks.set(safeId, { ctrl, handle: thinkingHandle });
+
                         void Promise.all([
                             lvDeduplicator.getDocPreviewSnippet(doc1.id, 500),
                             lvDeduplicator.getDocPreviewSnippet(doc2.id, 500),
                         ]).then(async ([snip1, snip2]) => {
+                            if (ctrl.signal.aborted || activeAiJudgeTasks.get(safeId)?.ctrl !== ctrl || !aiDrawer.isConnected) return;
                             const info1: LvAiJudgeDocInfo = {
                                 id: doc1.id,
                                 title: targetGroup.title,
@@ -17027,7 +17717,10 @@ export function openConflictResolverDialog(): void {
                                 length: doc2.length,
                                 snippet: snip2,
                             };
-                            const report = await lvAiJudge.judgeDocPair(info1, info2);
+                            const report = await lvAiJudge.judgeDocPair(info1, info2, { signal: ctrl.signal });
+                            if (ctrl.signal.aborted || activeAiJudgeTasks.get(safeId)?.ctrl !== ctrl || !aiDrawer.isConnected) return;
+                            thinkingHandle.destroy();
+                            activeAiJudgeTasks.delete(safeId);
 
                             aiDrawer.innerHTML = `
                                 <div style="display:flex;flex-direction:column;gap:8px;">
@@ -17078,8 +17771,19 @@ export function openConflictResolverDialog(): void {
                                     </div>
                                 </div>
                             `;
+                        }).catch(() => {
+                            if (ctrl.signal.aborted || activeAiJudgeTasks.get(safeId)?.ctrl !== ctrl) return;
+                            thinkingHandle.destroy();
+                            activeAiJudgeTasks.delete(safeId);
+                            aiDrawer.style.display = "none";
                         });
                     } else {
+                        const prevTask = activeAiJudgeTasks.get(safeId);
+                        if (prevTask) {
+                            try { prevTask.ctrl?.abort(); } catch { /* ignore */ }
+                            try { prevTask.handle?.destroy(); } catch { /* ignore */ }
+                            activeAiJudgeTasks.delete(safeId);
+                        }
                         aiDrawer.style.display = "none";
                     }
                 }
@@ -17115,6 +17819,12 @@ export function openConflictResolverDialog(): void {
             e.stopPropagation();
             const drawerId = closeAiDrawerBtn.getAttribute("data-drawer-id");
             if (drawerId) {
+                const activeTask = activeAiJudgeTasks.get(drawerId);
+                if (activeTask) {
+                    try { activeTask.ctrl?.abort(); } catch { /* ignore */ }
+                    try { activeTask.handle?.destroy(); } catch { /* ignore */ }
+                    activeAiJudgeTasks.delete(drawerId);
+                }
                 const drawer = mask?.querySelector<HTMLElement>(`.lv-ai-drawer-${drawerId}`);
                 if (drawer) drawer.style.display = "none";
             }
@@ -21717,6 +22427,9 @@ export const lvHostBridge = {
     lvAiPost,
     createLvAiProgressTracker,
     getLvAiPresetStages,
+    mountLvAiThinkingCard,
+    openLvAiWaitOverlay,
+    withLvAiWait,
     isLvSyncLockError,
     lvWithSyncRetry,
     openJoinQqGroup,
@@ -22280,6 +22993,7 @@ function ensureNoticeKitAiHubMounted(): any {
             piiPolicy: "standard",
             allowFreePool: false,
             signal: skillOpts?.signal,
+            onChunk: skillOpts?.onChunk,
         }),
         probeAllTiers: async () => {
             const router = typeof w?.getSharedAiRouter === "function" ? w.getSharedAiRouter() : null;
@@ -24036,14 +24750,22 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
 	                    const el = queryBlockElementById(blockID) as HTMLElement | null;
 	                    const text = getCleanBlockText(el);
 	                    let closedByUser = false;
+	                    let activeThinkingHandle: LvAiThinkingCardHandle | null = null;
+	                    const stopActiveThinking = () => {
+	                        if (activeThinkingHandle) {
+	                            try { activeThinkingHandle.destroy(); } catch { /* ignore */ }
+	                            activeThinkingHandle = null;
+	                        }
+	                    };
 	                    const showBlockAiResultCard = (opts: {
 	                        title: string;
 	                        statusText: string;
 	                        bodyText: string;
 	                        isFallbackOrEmpty: boolean;
 	                        onCancel?: (() => void) | null;
-	                    }) => {
-	                        if (typeof document === "undefined" || !document.body) return;
+	                    }): { card: HTMLElement; bodyEl: HTMLElement | null; statusEl: HTMLElement | null } | null => {
+	                        if (typeof document === "undefined" || !document.body) return null;
+	                        stopActiveThinking();
 	                        try { document.getElementById("lv-block-ai-result-card")?.remove(); } catch { /* ignore */ }
 	                        const card = document.createElement("div");
 	                        card.id = "lv-block-ai-result-card";
@@ -24055,7 +24777,7 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
 	                            <div style="display:flex;align-items:center;gap:6px;min-width:0;">
 	                              <span style="font-size:14px;">✨</span>
 	                              <strong style="font-size:13.5px;white-space:nowrap;">${escapeHtml(opts.title)}</strong>
-	                              <span style="font-size:10.5px;padding:1px 7px;border-radius:999px;background:${opts.isFallbackOrEmpty ? "rgba(245,158,11,0.14)" : "rgba(16,185,129,0.14)"};color:${opts.isFallbackOrEmpty ? "#b45309" : "#047857"};font-weight:600;white-space:nowrap;">${escapeHtml(opts.statusText)}</span>
+	                              <span class="lv-bai-status" style="font-size:10.5px;padding:1px 7px;border-radius:999px;background:${opts.isFallbackOrEmpty ? "rgba(245,158,11,0.14)" : "rgba(16,185,129,0.14)"};color:${opts.isFallbackOrEmpty ? "#b45309" : "#047857"};font-weight:600;white-space:nowrap;">${escapeHtml(opts.statusText)}</span>
 	                            </div>
 	                            <button type="button" class="lv-bai-close-btn" aria-label="关闭" style="border:none;background:transparent;cursor:pointer;font-size:15px;color:var(--b3-theme-on-surface-light,#64748b);width:26px;height:26px;border-radius:50%;">✕</button>
 	                          </div>
@@ -24069,6 +24791,7 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
 	                        `;
 	                        const closeCard = () => {
 	                            closedByUser = true;
+	                            stopActiveThinking();
 	                            try { opts.onCancel?.(); } catch { /* ignore */ }
 	                            try { card.remove(); } catch { /* ignore */ }
 	                        };
@@ -24087,6 +24810,11 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
 	                            openQuickWorkspaceConfig("ai");
 	                        });
 	                        document.body.appendChild(card);
+	                        return {
+	                            card,
+	                            bodyEl: card.querySelector<HTMLElement>(".lv-bai-body"),
+	                            statusEl: card.querySelector<HTMLElement>(".lv-bai-status"),
+	                        };
 	                    };
 
 	                    if (!text) {
@@ -24115,8 +24843,10 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
 
 	                    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
 	                    let cancelledViaButton = false;
+	                    let streamedBody = "";
 	                    const cancelGeneration = () => {
 	                        cancelledViaButton = true;
+	                        stopActiveThinking();
 	                        try { controller?.abort(new DOMException("User cancelled", "AbortError")); } catch { controller?.abort(); }
 	                        if (!closedByUser) {
 	                            showBlockAiResultCard({
@@ -24128,13 +24858,23 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
 	                        }
 	                    };
 
-	                    showBlockAiResultCard({
+	                    const loadingCardView = showBlockAiResultCard({
 	                        title: "AI 伴读解读",
-	                        statusText: "思考中…",
-	                        bodyText: "正在通过全生态 AI 调度中枢拆解当前段落，请稍候…",
+	                        statusText: "伴读分析中",
+	                        bodyText: "",
 	                        isFallbackOrEmpty: false,
 	                        onCancel: cancelGeneration,
 	                    });
+	                    if (loadingCardView?.bodyEl) {
+	                        activeThinkingHandle = mountLvAiThinkingCard(loadingCardView.bodyEl, {
+	                            scenario: "socratic",
+	                            compact: true,
+	                            title: "✨ 正在通过全生态 AI 调度中枢拆解当前段落",
+	                            cancelLabel: false,
+	                            signal: controller ? controller.signal : undefined,
+	                            onCancel: cancelGeneration,
+	                        });
+	                    }
 
 	                    try {
 	                        const cardRes = await aiHub.runBlockSkill({
@@ -24144,7 +24884,15 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
 	                            focusBlockContent: text,
 	                            sourcePlugin: "siyuan-glean",
 	                            signal: controller ? controller.signal : (undefined as any),
+	                            onChunk: (chunk: string) => {
+	                                if (!chunk || closedByUser || cancelledViaButton || controller?.signal?.aborted) return;
+	                                stopActiveThinking();
+	                                streamedBody += chunk;
+	                                if (loadingCardView?.statusEl) loadingCardView.statusEl.textContent = "流式生成中";
+	                                if (loadingCardView?.bodyEl) loadingCardView.bodyEl.textContent = streamedBody;
+	                            },
 	                        });
+	                        stopActiveThinking();
 	                        if (closedByUser || cancelledViaButton || controller?.signal?.aborted || cardRes?.outcome?.cancelReason || cardRes?.meta?.errorReason === "aborted") {
 	                            if (!closedByUser && !cancelledViaButton) {
 	                                showBlockAiResultCard({
@@ -24159,7 +24907,7 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
 	                        const mdBlock = Array.isArray(cardRes?.blocks)
 	                            ? cardRes.blocks.find((b: any) => b && typeof b.text === "string" && b.text.trim())
 	                            : null;
-	                        const contentText = (mdBlock?.text || cardRes?.headline || "").trim();
+	                        const contentText = (mdBlock?.text || streamedBody || cardRes?.headline || "").trim();
 	                        if (cardRes?.state === "done" && contentText) {
 	                            const modelInfo = cardRes?.meta?.model || cardRes?.meta?.provider || "AI 已完成";
 	                            showBlockAiResultCard({
@@ -24179,6 +24927,7 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
 	                            });
 	                        }
 	                    } catch (err: any) {
+	                        stopActiveThinking();
 	                        if (closedByUser) return;
 	                        if (cancelledViaButton || controller?.signal?.aborted) {
 	                            showBlockAiResultCard({

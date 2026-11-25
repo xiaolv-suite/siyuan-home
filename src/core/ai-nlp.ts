@@ -251,6 +251,12 @@ export async function parseQuickEntryWithAi(
 
     // 先做一次本地基础解析作为保底
     const fallback = parseQuickAdd(raw, now);
+    if (options?.signal?.aborted) {
+        return {
+            ...fallback,
+            isAiParsed: false,
+        };
+    }
 
     try {
         const systemPrompt = `你是一个家庭生活管家 AI 助理。请从用户的日常一句话输入中，提取结构化生活备忘或记账数据。
@@ -357,6 +363,9 @@ export async function auditLifeHealthWithAi(
     };
 
     try {
+        if (options?.signal?.aborted) {
+            throw new DOMException("Aborted", "AbortError");
+        }
         const systemPrompt = `你是一位严谨专业、贴心细致的家庭生活与效期健康顾问。
 基于家庭证件、药品、保单与生活待办的效期清单，生成一份高信噪比的【小驴管家 · 生活效期全局体检洞察报告】。
 请采用 Markdown 格式，包含：

@@ -19,6 +19,7 @@
     let activities = $state<LvActivityRecord[]>([]);
     let launchpadItems = $state<LvLaunchpadItem[]>([]);
     let collapsed = $state(false);
+    let auditRunning = $state(false);
     let copyBtnEl = $state<HTMLButtonElement | undefined>();
     let appendBtnEl = $state<HTMLButtonElement | undefined>();
 
@@ -197,7 +198,17 @@
             <button
                 type="button"
                 class="b3-button b3-button--text"
-                onclick={() => void plugin.runLifeHealthAudit?.()}
+                disabled={auditRunning}
+                aria-busy={auditRunning}
+                onclick={async () => {
+                    if (auditRunning) return;
+                    auditRunning = true;
+                    try {
+                        await plugin.runLifeHealthAudit?.();
+                    } finally {
+                        auditRunning = false;
+                    }
+                }}
                 title={t("overview.aiAudit")}
             >
                 <UiIcon name="sparkle" size={13} /> {t("overview.aiAudit")}

@@ -3,7 +3,7 @@
  * 从 index.ts 上帝类中剥离的罗盘动作、全局万物检索、数据灾备快照与向导初始化逻辑。
  */
 
-import { lvLaunchpad, type LvSearchResultItem } from "@/libs/lv-notice-kit";
+import { lvLaunchpad, mountLvAiThinkingCard, type LvAiThinkingCardHandle, type LvSearchResultItem } from "@/libs/lv-notice-kit";
 import { homeNotify } from "@/libs/notice";
 import { searchMatch } from "@/core/pinyin";
 import { saveSettings } from "@/core/settings";
@@ -14,6 +14,7 @@ const PLUGIN_VERSION = typeof __PLUGIN_VERSION__ !== "undefined" ? __PLUGIN_VERS
 
 export class LaunchpadController {
     private readonly plugin: any;
+    private lifeHealthAuditRunning = false;
 
     constructor(plugin: any) {
         this.plugin = plugin;
@@ -75,82 +76,150 @@ export class LaunchpadController {
     }
 
     async runLifeHealthAudit(): Promise<void> {
-        await this.plugin.refreshHub(undefined, true);
-        const { auditLifeHealthWithAi } = await import("@/core/ai-nlp");
-        const audit = await auditLifeHealthWithAi(this.plugin);
+        if (this.lifeHealthAuditRunning) return;
+        this.lifeHealthAuditRunning = true;
+
+        let dlg: any = null;
+        let thinkingHandle: LvAiThinkingCardHandle | null = null;
+        let auditCompleted = false;
+        let thinkingHost: HTMLElement | null = null;
+        let pre: HTMLPreElement | null = null;
+        let copyBtn: HTMLButtonElement | null = null;
+        let journalBtn: HTMLButtonElement | null = null;
 
         try {
-            const { Dialog } = await import("siyuan");
-            const { bindDialogA11y } = await import("@/core/dialog-a11y");
-            const dlg = new Dialog({
-                title: `🐴 ${this.plugin.i18nText("overview.aiAuditTitle")}`,
-                content: `<div class="b3-dialog__content lv-dialog-scroll-body"><pre class="lv-caption lv-report-pre" style="white-space:pre-wrap; line-height:1.6; font-size:12.5px; margin:0;"></pre></div>
+            try {
+                const { Dialog } = await import("siyuan");
+                const { bindDialogA11y } = await import("@/core/dialog-a11y");
+                dlg = new Dialog({
+                    title: `🐴 ${this.plugin.i18nText("overview.aiAuditTitle")}`,
+                    content: `<div class="b3-dialog__content lv-dialog-scroll-body"><div id="lv-audit-thinking-host"></div><pre class="lv-caption lv-report-pre" style="white-space:pre-wrap; line-height:1.6; font-size:12.5px; margin:0; display:none;"></pre></div>
 <div class="b3-dialog__action">
   <button type="button" class="b3-button b3-button--cancel">${this.plugin.i18nText("cancel") || "关闭"}</button>
-  <button type="button" class="b3-button" id="lv-audit-copy">${this.plugin.i18nText("overview.aiAuditCopyBtn")}</button>
-  <button type="button" class="b3-button" id="lv-audit-journal">${this.plugin.i18nText("overview.aiAuditJournalBtn")}</button>
+  <button type="button" class="b3-button" id="lv-audit-copy" disabled>${this.plugin.i18nText("overview.aiAuditCopyBtn")}</button>
+  <button type="button" class="b3-button" id="lv-audit-journal" disabled>${this.plugin.i18nText("overview.aiAuditJournalBtn")}</button>
 </div>`,
-                width: typeof window !== "undefined" && window.innerWidth < 640 ? "92vw" : "640px",
+                    width: typeof window !== "undefined" && window.innerWidth < 640 ? "92vw" : "640px",
+                });
+
+                thinkingHost = dlg.element?.querySelector?.("#lv-audit-thinking-host") as HTMLElement | null;
+                pre = dlg.element?.querySelector?.("pre") as HTMLPreElement | null;
+                copyBtn = dlg.element?.querySelector?.("#lv-audit-copy") as HTMLButtonElement | null;
+                journalBtn = dlg.element?.querySelector?.("#lv-audit-journal") as HTMLButtonElement | null;
+
+                thinkingHandle = mountLvAiThinkingCard(thinkingHost, {
+                    scenario: "doc-judge",
+                    title: this.plugin.i18nText("overview.aiAuditTitle") || "AI 生活效期智能体检",
+                    subtitle: "正在汇总全屋证件、药品、保单与生活待办效期…",
+                    stages: [
+                        { afterSec: 0, text: "正在同步全屋台账与效期扫描数据…", icon: "🔎" },
+                        { afterSec: 3, text: "正在调用 AI 专家研判临期风险与续办顺序…", icon: "🏥" },
+                        { afterSec: 8, text: "正在生成结构化生活效期体检洞察报告…", icon: "📋" },
+                        { afterSec: 16, text: "报告内容较多，仍在深度分析中…", icon: "⏳" },
+                    ],
+                    cancelLabel: "⏹ 取消体检",
+                    onCancel: () => {
+                        dlg?.destroy?.();
+                    },
+                });
+
+                bindDialogA11y({
+                    dlg,
+                    onClose: () => {
+                        if (!auditCompleted) {
+                            thinkingHandle?.cancel();
+                        }
+                        thinkingHandle?.done();
+                    },
+                });
+
+                const cancelBtn = dlg.element?.querySelector?.(".b3-dialog__action .b3-button--cancel") as HTMLButtonElement | null;
+                if (cancelBtn) cancelBtn.onclick = () => dlg.destroy();
+            } catch {
+                dlg = null;
+                thinkingHandle = null;
+            }
+
+            await this.plugin.refreshHub(undefined, true);
+            if (thinkingHandle?.aborted) return;
+
+            thinkingHandle?.update({
+                subtitle: "正在智能分析临期证件、药品与保单风险…",
             });
 
-            bindDialogA11y({ dlg });
+            const { auditLifeHealthWithAi } = await import("@/core/ai-nlp");
+            const audit = await auditLifeHealthWithAi(this.plugin, { signal: thinkingHandle?.signal });
+            if (thinkingHandle?.aborted) return;
 
-            const pre = dlg.element.querySelector("pre");
-            if (pre) pre.textContent = audit.reportText;
+            auditCompleted = true;
+            thinkingHandle?.done();
+            if (thinkingHost) thinkingHost.style.display = "none";
 
-            const cancelBtn = dlg.element.querySelector(".b3-button--cancel") as HTMLButtonElement | null;
-            if (cancelBtn) cancelBtn.onclick = () => dlg.destroy();
+            if (dlg?.element) {
+                if (pre) {
+                    pre.textContent = audit.reportText;
+                    pre.style.display = "";
+                }
 
-            const copyBtn = dlg.element.querySelector("#lv-audit-copy") as HTMLButtonElement | null;
-            if (copyBtn) {
-                copyBtn.onclick = async () => {
-                    try {
-                        if (!navigator.clipboard?.writeText) throw new Error("clipboard unavailable");
-                        await navigator.clipboard.writeText(audit.reportText);
-                        homeNotify(this.plugin.i18nText("overview.aiAuditCopyOk"), 2500, "info");
-                    } catch (err) {
-                        console.warn("[siyuan-home] audit copy failed", err);
-                        homeNotify(this.plugin.i18nText("overview.aiAuditCopyFail"), 3200, "error");
-                    }
-                };
-            }
+                if (copyBtn) {
+                    copyBtn.disabled = false;
+                    copyBtn.onclick = async () => {
+                        try {
+                            if (!navigator.clipboard?.writeText) throw new Error("clipboard unavailable");
+                            await navigator.clipboard.writeText(audit.reportText);
+                            homeNotify(this.plugin.i18nText("overview.aiAuditCopyOk"), 2500, "info");
+                        } catch (err) {
+                            console.warn("[siyuan-home] audit copy failed", err);
+                            homeNotify(this.plugin.i18nText("overview.aiAuditCopyFail"), 3200, "error");
+                        }
+                    };
+                }
 
-            const journalBtn = dlg.element.querySelector("#lv-audit-journal") as HTMLButtonElement | null;
-            if (journalBtn) {
-                journalBtn.onclick = async () => {
-                    try {
-                        const { recordHighFrequencyDiaryEvent } = await import("@/core/diary-envelope");
-                        const res = await recordHighFrequencyDiaryEvent(this.plugin, {
-                            module: "health",
-                            action: "ai-audit",
-                            target: "household",
-                            bizDate: audit.auditDate,
-                            recordedAt: new Date().toISOString(),
-                            text: `🏥 AI生活效期体检 (${audit.auditDate}) · 紧急 ${audit.urgentCount} 项 · 临期 ${audit.upcomingCount} 项\n${audit.reportText}`,
-                            extraAttrs: {
-                                ...(audit.isAiGenerated
-                                    ? { "custom-sy-ai-source": "editor" }
-                                    : { "custom-lv-ai-source": "offline-rule" }),
-                                "custom-lv-ai-task": "life-health-audit",
-                                "custom-lv-ai-generated": String(audit.isAiGenerated),
-                                "custom-lv-ai-urgent": String(audit.urgentCount),
-                                "custom-lv-ai-upcoming": String(audit.upcomingCount),
-                                "custom-lv-ai-date": audit.auditDate,
-                                "custom-lv-ai-version": "v2",
-                            },
-                        });
-                        if (res.blockId) {
-                            homeNotify(this.plugin.i18nText("overview.aiAuditJournalOk"), 2500, "info");
-                        } else {
+                if (journalBtn) {
+                    journalBtn.disabled = false;
+                    journalBtn.onclick = async () => {
+                        try {
+                            const { recordHighFrequencyDiaryEvent } = await import("@/core/diary-envelope");
+                            const res = await recordHighFrequencyDiaryEvent(this.plugin, {
+                                module: "health",
+                                action: "ai-audit",
+                                target: "household",
+                                bizDate: audit.auditDate,
+                                recordedAt: new Date().toISOString(),
+                                text: `🏥 AI生活效期体检 (${audit.auditDate}) · 紧急 ${audit.urgentCount} 项 · 临期 ${audit.upcomingCount} 项\n${audit.reportText}`,
+                                extraAttrs: {
+                                    ...(audit.isAiGenerated
+                                        ? { "custom-sy-ai-source": "editor" }
+                                        : { "custom-lv-ai-source": "offline-rule" }),
+                                    "custom-lv-ai-task": "life-health-audit",
+                                    "custom-lv-ai-generated": String(audit.isAiGenerated),
+                                    "custom-lv-ai-urgent": String(audit.urgentCount),
+                                    "custom-lv-ai-upcoming": String(audit.upcomingCount),
+                                    "custom-lv-ai-date": audit.auditDate,
+                                    "custom-lv-ai-version": "v2",
+                                },
+                            });
+                            if (res.blockId) {
+                                homeNotify(this.plugin.i18nText("overview.aiAuditJournalOk"), 2500, "info");
+                            } else {
+                                homeNotify("写入今日日记失败", 3000, "info");
+                            }
+                        } catch {
                             homeNotify("写入今日日记失败", 3000, "info");
                         }
-                    } catch {
-                        homeNotify("写入今日日记失败", 3000, "info");
-                    }
-                };
+                    };
+                }
+            } else {
+                homeNotify(audit.reportText.slice(0, 100), 5000, "info");
             }
-        } catch {
-            homeNotify(audit.reportText.slice(0, 100), 5000, "info");
+        } catch (err) {
+            if (!thinkingHandle?.aborted) {
+                homeNotify(err instanceof Error ? err.message : String(err), 4000, "error");
+                dlg?.destroy?.();
+            }
+        } finally {
+            thinkingHandle?.done();
+            this.lifeHealthAuditRunning = false;
         }
     }
 

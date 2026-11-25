@@ -123,12 +123,18 @@ export function hasCustomTransport(): boolean {
     return transport !== null;
 }
 
+const NON_BLOCKING_FETCH_ENDPOINTS = new Set([
+    "/api/av/renderAttributeView",
+    "/api/asset/ocr",
+]);
+
 async function defaultTransport(endpoint: string, payload: object, options?: TransportOptions): Promise<IRawResponse> {
     // 思源 v3.8.12 的 fetchSyncPost 对 /api/av/renderAttributeView 会触发 beginTemplateHTTPRequest：
-    // 若对应文档页签切到后台 (.fn__none)，内核前端会自动 abort 该请求并报 net::ERR_ABORTED。
-    // 在浏览器同源环境中，直接走原生 fetch 读取 AV 视图可彻底避开后台页签误杀。
+    // 若对应文档页签切到后台 (.fn__none)，内核前端会自动 abort 该请求并报 net::ERR_ABORTED；
+    // 对耗时较长的 /api/asset/ocr 会触发思源原生全屏 "Requesting..." 阻塞遮罩。
+    // 在浏览器同源环境中，白名单端点直接走原生 fetch 并透传 AbortSignal，彻底避开误杀与全屏遮罩。
     if (
-        endpoint === "/api/av/renderAttributeView" &&
+        NON_BLOCKING_FETCH_ENDPOINTS.has(endpoint) &&
         typeof fetch === "function" &&
         typeof location !== "undefined" &&
         location.protocol?.startsWith("http")

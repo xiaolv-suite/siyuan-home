@@ -16,7 +16,13 @@
 // CLI 用法（bash 脚本集成）：node scripts/lib/smoke-kernel.mjs [base] [token]
 //   执行 清扫残留 + 防呆守卫；通过退出 0，拒绝退出 1。
 // ============================================================
+import fs from "node:fs";
+import path from "node:path";
 import { pathToFileURL } from "node:url";
+
+const SANDBOX_MARKER_FILENAME = ".xiaolv-sandbox.json";
+const SANDBOX_MARKER_NAME = "xiaolv-wave0-sandbox";
+const FORBIDDEN_HOST_WORKSPACES = ["d:/siyuan", "c:/siyuan"];
 
 /** 历来所有冒烟临时笔记本前缀/名称（新脚本一律用 siyuan-home-smoke-；旧名保留供清扫） */
 export const SCRATCH_PREFIXES = [
@@ -29,10 +35,16 @@ export function isScratchName(name) {
     return SCRATCH_PREFIXES.some((p) => name.startsWith(p));
 }
 
-/** 目标解析：argv > SIYUAN_BASE_URL > SIYUAN_URL（env 文件惯例）> 默认端口；token 缺失返回 null（不使用默认凭据） */
+/** 目标解析：argv > SIYUAN_BASE_URL > SIYUAN_URL；缺失 base 或 token 均显式退出（禁止回落 6806 或默认凭据） */
 export function resolveTarget({ baseArg, tokenArg } = {}) {
-    const base = String(baseArg ?? process.env.SIYUAN_BASE_URL ?? process.env.SIYUAN_URL ?? "http://127.0.0.1:6806").replace(/\/+$/, "");
+    const rawBase = baseArg ?? process.env.SIYUAN_BASE_URL ?? process.env.SIYUAN_URL ?? "";
+    const base = String(rawBase).trim().replace(/\/+$/, "");
     const token = tokenArg ?? process.env.SIYUAN_TOKEN ?? "";
+    if (!base) {
+        console.error("✗ 缺少思源目标地址：请传入第一个参数或设置 SIYUAN_BASE_URL / SIYUAN_URL；禁止默认回落 6806");
+        process.exitCode = 1;
+        return null;
+    }
     if (!token) {
         console.error("✗ 缺少思源 token：请传入第二个参数或设置 SIYUAN_TOKEN；不会使用默认 token");
         process.exitCode = 1;
@@ -70,8 +82,109 @@ async function listNotebooks(api) {
     return r.data?.notebooks ?? [];
 }
 
-/** 清扫上次崩溃残留的临时笔记本（只动前缀注册表内的，绝不碰用户数据） */
-export async function sweepOrphans(api) {
+function normalizeFsPath(p) {
+    return path.resolve(String(p || "")).toLowerCase().replace(/\\/g, "/");
+}
+
+function isForbiddenHostWorkspace(workspaceDir) {
+    if (!workspaceDir) return true;
+    const norm = normalizeFsPath(workspaceDir);
+    if (FORBIDDEN_HOST_WORKSPACES.some((root) => norm === root || norm.startsWith(`${root}/`))) return true;
+    if (norm.includes("/.config/siyuan")) return true;
+    return false;
+}
+
+/**
+ * 核对沙箱 owner marker 与非共享内核归属（Fail-Closed）：
+ * 1) 必须能通过 /api/system/getConf 拿到工作区目录，且不得指向宿主在用工作区；
+ * 2) 必须不存在任何非冒烟前缀笔记本（即便设置 SIYUAN_E2E_ALLOW_SHARED=1 也不允许把共享内核当作独占沙箱清扫）；
+ * 3) 必须存在并匹配 .xiaolv-sandbox.json owner marker（含 marker 标识与端口/工作区归属）。
+ */
+export async function verifySandboxOwnership(api, { base, markerPath } = {}) {
+    const notebooks = await listNotebooks(api);
+    const foreign = notebooks.filter((n) => !isScratchName(n.name));
+    if (foreign.length > 0) {
+        console.error(
+            `✗ 拒绝清扫残留库：目标内核 ${base || "(unknown)"} 存在 ${foreign.length} 个非冒烟笔记本（如「${foreign[0].name}」），不属于独占沙箱。`,
+        );
+        process.exitCode = 1;
+        return false;
+    }
+
+    const confRes = await api("/api/system/getConf", {}).catch(() => null);
+    const workspaceDir = String(confRes?.data?.conf?.system?.workspaceDir ?? confRes?.data?.system?.workspaceDir ?? "").trim();
+    if (!workspaceDir || isForbiddenHostWorkspace(workspaceDir)) {
+        console.error(`✗ 拒绝清扫残留库：无法确认隔离沙箱 workspaceDir（actual="${workspaceDir || "missing"}"）。`);
+        process.exitCode = 1;
+        return false;
+    }
+
+    const candidates = [
+        markerPath,
+        process.env.XIAOLV_SANDBOX_MARKER_PATH,
+        path.join(workspaceDir, SANDBOX_MARKER_FILENAME),
+        path.join(path.dirname(workspaceDir), SANDBOX_MARKER_FILENAME),
+    ].filter(Boolean);
+
+    let matchedMarker = null;
+    let matchedPath = "";
+    for (const candidate of candidates) {
+        try {
+            if (!fs.existsSync(candidate)) continue;
+            const parsed = JSON.parse(fs.readFileSync(candidate, "utf8"));
+            if (parsed && (parsed.marker === SANDBOX_MARKER_NAME || parsed.owner === "xiaolv-sandbox")) {
+                matchedMarker = parsed;
+                matchedPath = candidate;
+                break;
+            }
+        } catch {
+            // 继续检查候选路径，全部不通过时 Fail-Closed 拒绝
+        }
+    }
+
+    if (!matchedMarker) {
+        console.error(
+            `✗ 拒绝清扫残留库：未找到有效沙箱 owner marker（${SANDBOX_MARKER_FILENAME}），禁止对未验明归属的内核删库。`,
+        );
+        process.exitCode = 1;
+        return false;
+    }
+
+    if (base && matchedMarker.port !== undefined) {
+        let targetPort = "";
+        try {
+            targetPort = new URL(base).port;
+        } catch {
+            targetPort = "";
+        }
+        if (targetPort && String(matchedMarker.port) !== String(targetPort)) {
+            console.error(
+                `✗ 拒绝清扫残留库：owner marker (${matchedPath}) 端口 ${matchedMarker.port} 与目标 ${targetPort} 不一致。`,
+            );
+            process.exitCode = 1;
+            return false;
+        }
+    }
+
+    if (matchedMarker.workspaceDir) {
+        const expectedWs = normalizeFsPath(matchedMarker.workspaceDir);
+        const actualWs = normalizeFsPath(workspaceDir);
+        if (expectedWs !== actualWs) {
+            console.error(
+                `✗ 拒绝清扫残留库：owner marker (${matchedPath}) 工作区 ${expectedWs} 与目标内核 ${actualWs} 不一致。`,
+            );
+            process.exitCode = 1;
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/** 清扫上次崩溃残留的临时笔记本（必须先核对沙箱 owner marker 与非共享内核归属，绝不碰未验明内核或用户数据） */
+export async function sweepOrphans(api, { base, markerPath } = {}) {
+    const owned = await verifySandboxOwnership(api, { base, markerPath });
+    if (!owned) return false;
     const orphans = (await listNotebooks(api)).filter((n) => isScratchName(n.name));
     for (const n of orphans) {
         try {
@@ -81,6 +194,7 @@ export async function sweepOrphans(api) {
             console.log(`  ⚠ 残留清理失败（不影响本次运行）：${n.name} — ${String(e).slice(0, 60)}`);
         }
     }
+    return true;
 }
 
 /** 共享内核防呆：存在任何非冒烟前缀的笔记本即拒跑写型冒烟。通过/豁免返回 true，拒绝返回 false（exitCode=1） */
@@ -102,7 +216,7 @@ export async function guardScratch(api, { base } = {}) {
     return false;
 }
 
-// CLI 模式（bash 脚本集成入口）：清扫残留 + 防呆，通过 0 / 拒绝 1
+// CLI 模式（bash 脚本集成入口）：先防呆与核对沙箱 owner marker，确认非共享归属后再清扫残留
 // 注意：不用 process.exit()——Node/Windows 下带未排空的 fetch keep-alive 句柄会触发
 // libuv 断言崩溃（exit 127）；用 exitCode + 自然排空（keep-alive 空闲数秒后自行退出）
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -110,9 +224,14 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     if (target) {
         const api = makeApi(target.base, target.token);
         try {
-            await sweepOrphans(api);
             const ok = await guardScratch(api, { base: target.base });
-            if (ok) console.log(`靶场守卫通过：${target.base}`);
+            if (ok) {
+                const owned = await verifySandboxOwnership(api, { base: target.base });
+                if (owned) {
+                    await sweepOrphans(api, { base: target.base });
+                    console.log(`靶场守卫通过：${target.base}`);
+                }
+            }
         } catch (e) {
             console.error(`✗ 靶场守卫失败（${target.base}）：${e instanceof Error ? e.message : e}`);
             process.exitCode = 1;

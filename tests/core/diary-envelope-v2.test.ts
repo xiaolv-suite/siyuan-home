@@ -710,4 +710,286 @@ describe("diary-envelope v2：DOM 原子写、Fail-Closed、分片 Tombstone 自
         expect(insertedAfterIds.map((x) => x.blockId)).toEqual(["20261126080000-zup0001", "20261126080500-zpa0002"]);
         expect(insertedAfterIds[0].previousID).toBe("20261126000000-zonehd1");
     });
+
+    it("9a. 回归（msg#4208 HOLD）：折叠区 insertBlock 拒绝时严禁降级根末尾 appendBlock，且不推进 processed/appliedRevisions/syncCursors", async () => {
+        const blocks = new Map<string, { id: string; rootId: string; type?: string; subType?: string; dom: string; text: string; attrs: Record<string, string> }>();
+        const files = new Map<string, string>();
+        const rejectedInserts: Array<{ previousID: string; data: string }> = [];
+        const rootAppendedIds: string[] = [];
+
+        const transport: SiyuanDiaryTransport = {
+            async getChildBlocks(docId) {
+                return [...blocks.values()]
+                    .filter((b) => b.rootId === docId)
+                    .map((b) => ({
+                        id: b.id,
+                        type: b.type || "l",
+                        subType: b.subType || "u",
+                        content: b.text,
+                        ial: `{: ${Object.entries(b.attrs).map(([k, v]) => `${k}="${v}"`).join(" ")} }`,
+                    }));
+            },
+            async insertBlock(previousID, data) {
+                rejectedInserts.push({ previousID, data });
+                throw new Error("synthetic insert rejection");
+            },
+            async appendBlock(parentID, data) {
+                if (data.includes("小驴记录")) {
+                    const zid = "20261126000000-zonehd9a";
+                    blocks.set(zid, {
+                        id: zid,
+                        rootId: parentID,
+                        type: "h",
+                        subType: "h4",
+                        dom: `<div data-type="NodeHeading" data-node-id="${zid}" custom-lv-diary-zone="1" fold="1"><div contenteditable="true">🐴 小驴记录</div></div>`,
+                        text: "🐴 小驴记录",
+                        attrs: { "custom-lv-diary-zone": "1", fold: "1" },
+                    });
+                    return [{ doOperations: [{ id: zid, data }] }];
+                }
+                const mId = data.match(/data-node-id="([^"]+)"/)?.[1] || `blk-root-${blocks.size + 1}`;
+                const attrs = Object.fromEntries([...data.matchAll(/(custom-[a-z0-9-]+)="([^"]*)"/g)].map((m) => [m[1], m[2]]));
+                blocks.set(mId, { id: mId, rootId: parentID, dom: data, text: "", attrs });
+                rootAppendedIds.push(mId);
+                return [{ doOperations: [{ id: mId, data }] }];
+            },
+            async updateBlock() {},
+            async deleteBlock() {},
+            async getBlockDOM(id) {
+                const b = blocks.get(id);
+                return b ? { id: b.id, dom: b.dom } : null;
+            },
+            async getBlockAttrs(id) {
+                const b = blocks.get(id);
+                return b ? { ...b.attrs } : null;
+            },
+            async setBlockAttrs(id, attrs) {
+                const b = blocks.get(id);
+                if (!b) return;
+                for (const [k, v] of Object.entries(attrs)) {
+                    if (v === null) delete b.attrs[k];
+                    else b.attrs[k] = v;
+                }
+            },
+            async sql() { return []; },
+            async getFileText(path) {
+                const v = files.get(path);
+                if (v === undefined) throw new Error("404");
+                return v;
+            },
+            async putFile(path, content) { files.set(path, content); },
+        };
+
+        await appendShardRecord(transport, "/data/storage/petal/siyuan-home", "devZoneReject", {
+            eventId: "evt-zone-reject-upsert",
+            revision: 1,
+            op: "upsert",
+            bizDate: "2026-11-26",
+            recordedAt: "2026-11-26T08:10:00+08:00",
+            updatedAt: "2026-11-26T08:10:00+08:00",
+            module: "vehicles",
+            action: "fuel",
+            target: "car-1",
+            blockId: "20261126081000-zrj0001",
+            managedText: "08:10 🚗 拒绝测试 ¥100",
+            managedTextHash: sha256Hex("08:10 🚗 拒绝测试 ¥100"),
+        });
+
+        const state = createReconcileEngineState({ autoBackfillOnMissing: false });
+        await expect(
+            reconcileDeviceShard(state, transport, {
+                storagePrefix: "/data/storage/petal/siyuan-home",
+                deviceId: "devZoneReject",
+                shardMonth: "2026-11",
+                ensureDiaryDoc: async () => "doc-today",
+            }),
+        ).rejects.toThrow(DiaryReadbackVerificationError);
+
+        expect(rejectedInserts).toHaveLength(1);
+        expect(rootAppendedIds).toEqual([]);
+        expect(state.appliedRevisions.size).toBe(0);
+        expect(state.syncCursors["devZoneReject"]?.["2026-11"]).toBeUndefined();
+        expect(blocks.has("20261126081000-zrj0001")).toBe(false);
+
+        // patch 缺块补写分支同样在 insertBlock 返回非零码时禁止落根
+        transport.insertBlock = async (previousID, data) => {
+            rejectedInserts.push({ previousID, data });
+            return { code: -1, msg: "kernel rejected" };
+        };
+        await appendShardRecord(transport, "/data/storage/petal/siyuan-home", "devZoneRejectPatch", {
+            eventId: "evt-zone-reject-patch",
+            revision: 2,
+            op: "patch",
+            bizDate: "2026-11-26",
+            recordedAt: "2026-11-26T08:12:00+08:00",
+            updatedAt: "2026-11-26T08:12:00+08:00",
+            module: "vehicles",
+            action: "fuel",
+            target: "car-1",
+            blockId: "20261126081200-zrj0002",
+            managedText: "08:12 🚗 补写拒绝 ¥120",
+            managedTextHash: sha256Hex("08:12 🚗 补写拒绝 ¥120"),
+        });
+        await expect(
+            reconcileDeviceShard(state, transport, {
+                storagePrefix: "/data/storage/petal/siyuan-home",
+                deviceId: "devZoneRejectPatch",
+                shardMonth: "2026-11",
+                ensureDiaryDoc: async () => "doc-today",
+            }),
+        ).rejects.toThrow(DiaryReadbackVerificationError);
+        expect(rootAppendedIds).toEqual([]);
+        expect(state.appliedRevisions.size).toBe(0);
+        expect(state.syncCursors["devZoneRejectPatch"]?.["2026-11"]).toBeUndefined();
+    });
+
+    it("9b. 回归（msg#4208 HOLD）：回执缺 ID 且区内无块时显式失败不落根；区内已成块时按事件核对复用不双写，且保留 useDiaryZone=false 传统路径", async () => {
+        const blocks = new Map<string, { id: string; rootId: string; type?: string; subType?: string; dom: string; text: string; attrs: Record<string, string> }>();
+        const files = new Map<string, string>();
+        const rootAppendedIds: string[] = [];
+        let insertAttempts = 0;
+        let commitEvenWithoutReceipt = false;
+
+        const transport: SiyuanDiaryTransport = {
+            async getChildBlocks(docId) {
+                return [...blocks.values()]
+                    .filter((b) => b.rootId === docId)
+                    .map((b) => ({
+                        id: b.id,
+                        type: b.type || "l",
+                        subType: b.subType || "u",
+                        content: b.text,
+                        ial: `{: ${Object.entries(b.attrs).map(([k, v]) => `${k}="${v}"`).join(" ")} }`,
+                    }));
+            },
+            async insertBlock(_previousID, data, _dataType, parentID) {
+                insertAttempts++;
+                if (commitEvenWithoutReceipt) {
+                    const mId = data.match(/data-node-id="([^"]+)"/)?.[1] || `blk-${blocks.size + 1}`;
+                    const attrs = Object.fromEntries([...data.matchAll(/(custom-[a-z0-9-]+)="([^"]*)"/g)].map((m) => [m[1], m[2]]));
+                    const mText = data.match(/contenteditable="true"[^>]*>([\s\S]*?)<\/div>/i);
+                    blocks.set(mId, {
+                        id: mId,
+                        rootId: parentID || "doc-today",
+                        dom: data,
+                        text: mText ? mText[1] : "",
+                        attrs,
+                    });
+                }
+                // 模拟内核回执缺失 ID（空数组）
+                return [];
+            },
+            async appendBlock(parentID, data) {
+                if (data.includes("小驴记录")) {
+                    const zid = "20261126000000-zonehd9b";
+                    blocks.set(zid, {
+                        id: zid,
+                        rootId: parentID,
+                        type: "h",
+                        subType: "h4",
+                        dom: `<div data-type="NodeHeading" data-node-id="${zid}" custom-lv-diary-zone="1" fold="1"><div contenteditable="true">🐴 小驴记录</div></div>`,
+                        text: "🐴 小驴记录",
+                        attrs: { "custom-lv-diary-zone": "1", fold: "1" },
+                    });
+                    return [{ doOperations: [{ id: zid, data }] }];
+                }
+                const mId = data.match(/data-node-id="([^"]+)"/)?.[1] || `blk-root-${blocks.size + 1}`;
+                const attrs = Object.fromEntries([...data.matchAll(/(custom-[a-z0-9-]+)="([^"]*)"/g)].map((m) => [m[1], m[2]]));
+                blocks.set(mId, { id: mId, rootId: parentID, dom: data, text: "", attrs });
+                rootAppendedIds.push(mId);
+                return [{ doOperations: [{ id: mId, data }] }];
+            },
+            async updateBlock() {},
+            async deleteBlock() {},
+            async getBlockDOM(id) {
+                const b = blocks.get(id);
+                return b ? { id: b.id, dom: b.dom } : null;
+            },
+            async getBlockAttrs(id) {
+                const b = blocks.get(id);
+                return b ? { ...b.attrs } : null;
+            },
+            async setBlockAttrs(id, attrs) {
+                const b = blocks.get(id);
+                if (!b) return;
+                for (const [k, v] of Object.entries(attrs)) {
+                    if (v === null) delete b.attrs[k];
+                    else b.attrs[k] = v;
+                }
+            },
+            async sql() { return []; },
+            async getFileText(path) {
+                const v = files.get(path);
+                if (v === undefined) throw new Error("404");
+                return v;
+            },
+            async putFile(path, content) { files.set(path, content); },
+        };
+
+        await appendShardRecord(transport, "/data/storage/petal/siyuan-home", "devReceipt", {
+            eventId: "evt-receipt-missing",
+            revision: 1,
+            op: "upsert",
+            bizDate: "2026-11-26",
+            recordedAt: "2026-11-26T08:20:00+08:00",
+            updatedAt: "2026-11-26T08:20:00+08:00",
+            module: "vehicles",
+            action: "fuel",
+            target: "car-1",
+            blockId: "20261126082000-zrc0001",
+            managedText: "08:20 🚗 回执不明 ¥180",
+            managedTextHash: sha256Hex("08:20 🚗 回执不明 ¥180"),
+        });
+
+        // 情形 1：回执缺 ID 且区内无块 → 抛错且绝不落根、不提交进度
+        const state = createReconcileEngineState({ autoBackfillOnMissing: false });
+        await expect(
+            reconcileDeviceShard(state, transport, {
+                storagePrefix: "/data/storage/petal/siyuan-home",
+                deviceId: "devReceipt",
+                shardMonth: "2026-11",
+                ensureDiaryDoc: async () => "doc-today",
+            }),
+        ).rejects.toThrow(DiaryReadbackVerificationError);
+        expect(rootAppendedIds).toEqual([]);
+        expect(state.appliedRevisions.size).toBe(0);
+        expect(state.syncCursors["devReceipt"]?.["2026-11"]).toBeUndefined();
+
+        // 情形 2：回执缺 ID 但块已实际落入折叠区 → 按事件核对确认复用，不双写不落根，正常推进进度
+        commitEvenWithoutReceipt = true;
+        const recOk = await reconcileDeviceShard(state, transport, {
+            storagePrefix: "/data/storage/petal/siyuan-home",
+            deviceId: "devReceipt",
+            shardMonth: "2026-11",
+            ensureDiaryDoc: async () => "doc-today",
+        });
+        expect(recOk.processed).toBe(1);
+        expect(rootAppendedIds).toEqual([]);
+        expect(state.appliedRevisions.get("evt-receipt-missing")?.blockId).toBe("20261126082000-zrc0001");
+        expect(state.syncCursors["devReceipt"]?.["2026-11"]?.ackedSeq).toBe(1);
+
+        // 情形 3：显式 useDiaryZone: false 保留传统 appendBlock 路径，不触碰 insertBlock
+        const beforeInserts = insertAttempts;
+        const legacyRes = await writeDiaryEnvelopeDom(transport, {
+            docId: "doc-today",
+            blockId: "20261126082500-zlg0001",
+            text: "08:25 🚗 传统路径 ¥90",
+            attrs: {
+                "custom-lv-source": "siyuan-home",
+                "custom-lv-schema": "home-event-v2",
+                "custom-lv-event-id": "evt-legacy-path",
+                "custom-lv-revision": "1",
+                "custom-lv-type": "event-log",
+                "custom-lv-module": "vehicles",
+                "custom-lv-action": "fuel",
+                "custom-lv-target": "car-1",
+                "custom-lv-biz-date": "2026-11-26",
+                "custom-lv-recorded-at": "2026-11-26T08:25:00+08:00",
+            },
+            useDiaryZone: false,
+        });
+        expect(insertAttempts).toBe(beforeInserts);
+        expect(legacyRes.zoneHeadingId).toBeUndefined();
+        expect(rootAppendedIds).toContain("20261126082500-zlg0001");
+    });
 });

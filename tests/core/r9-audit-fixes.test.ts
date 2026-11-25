@@ -329,16 +329,42 @@ describe("R9 全生态盲区补查 — 小驴管家全量修复回归守卫", ()
         expect(deletedIds).toEqual([]);
 
         // appendRecentRowLogToDailyNote 走 appendShardRecord 并透传错误
-        const recentBlocks = new Map<string, { dom: string; attrs: Record<string, string> }>();
+        const recentBlocks = new Map<string, { rootId: string; type?: string; subType?: string; dom: string; attrs: Record<string, string> }>();
         setTransport(async (url, body) => {
-            if (url === "/api/query/sql") return { code: 0, msg: "", data: [{ id: "doc-today", box: "nb-1" }] };
+            if (url === "/api/query/sql") {
+                const stmt = String(body?.stmt ?? "");
+                if (stmt.includes("custom-dailynote")) return { code: 0, msg: "", data: [{ id: "doc-today", box: "nb-1" }] };
+                return { code: 0, msg: "", data: [] };
+            }
             if (url === "/api/notebook/lsNotebooks") return { code: 0, msg: "", data: { notebooks: [{ id: "nb-1", name: "日记", closed: false }] } };
-            if (url === "/api/block/appendBlock") {
-                const id = body.data.match(/data-node-id="([^"]+)"/)?.[1] || "blk-r1";
-                const attrs: Record<string, string> = {};
-                for (const m of body.data.matchAll(/(custom-[a-z0-9-]+)="([^"]*)"/g)) attrs[m[1]] = m[2];
-                recentBlocks.set(id, { dom: body.data, attrs });
-                return { code: 0, msg: "", data: [{ doOperations: [{ id, data: body.data }] }] };
+            if (url === "/api/block/getChildBlocks") {
+                return {
+                    code: 0,
+                    msg: "",
+                    data: [...recentBlocks.entries()]
+                        .filter(([, b]) => b.rootId === body.id)
+                        .map(([id, b]) => ({
+                            id,
+                            type: b.type || "l",
+                            subType: b.subType || "u",
+                            content: b.dom,
+                            ial: `{: ${Object.entries(b.attrs).map(([k, v]) => `${k}="${v}"`).join(" ")} }`,
+                        })),
+                };
+            }
+            if (url === "/api/block/appendBlock" || url === "/api/block/insertBlock") {
+                const raw = String(body.data || "");
+                const isZone = raw.includes("小驴记录");
+                const id = isZone ? "blk-zone-r1" : (raw.match(/data-node-id="([^"]+)"/)?.[1] || `blk-r${recentBlocks.size + 1}`);
+                const attrs: Record<string, string> = isZone ? { "custom-lv-diary-zone": "1", fold: "1" } : {};
+                for (const m of raw.matchAll(/(custom-[a-z0-9-]+)="([^"]*)"/g)) attrs[m[1]] = m[2];
+                recentBlocks.set(id, { rootId: body.parentID || "doc-today", type: isZone ? "h" : "l", subType: isZone ? "h4" : "u", dom: raw, attrs });
+                return { code: 0, msg: "", data: [{ doOperations: [{ id, data: raw }] }] };
+            }
+            if (url === "/api/attr/setBlockAttrs") {
+                const b = recentBlocks.get(body.id);
+                if (b && body?.attrs) Object.assign(b.attrs, body.attrs);
+                return { code: 0, msg: "", data: null };
             }
             if (url === "/api/block/getBlockDOM") return { code: 0, msg: "", data: recentBlocks.has(body.id) ? { id: body.id, dom: recentBlocks.get(body.id)!.dom } : null };
             if (url === "/api/attr/getBlockAttrs") return { code: 0, msg: "", data: recentBlocks.get(body.id)?.attrs ?? {} };
@@ -603,7 +629,7 @@ describe("R9 全生态盲区补查 — 小驴管家全量修复回归守卫", ()
         // 5. 体征打卡桥接 occurredAt 转换本地时间为准确 UTC ISO（不再硬拼 Z）
         let capturedOccurredAt = "";
         const vitalFiles = new Map<string, string>();
-        const vitalBlocks = new Map<string, { dom: string; attrs: Record<string, string> }>();
+        const vitalBlocks = new Map<string, { rootId: string; type?: string; subType?: string; dom: string; attrs: Record<string, string> }>();
         (globalThis as any).fetchSyncPost = async () => ({ code: 0, msg: "", data: {} });
         setTransport(async (url, body) => {
             if (url === "/api/av/renderAttributeView") {
@@ -624,13 +650,39 @@ describe("R9 全生态盲区补查 — 小驴管家全量修复回归守卫", ()
                 return { code: 0, msg: "", data: [{ doOperations: [{ action: "insert", rowID: itemID, id: itemID }] }] };
             }
             if (url === "/api/notebook/lsNotebooks") return { code: 0, msg: "", data: { notebooks: [{ id: "nb-1", name: "日记", closed: false }] } };
-            if (url === "/api/query/sql") return { code: 0, msg: "", data: [{ id: "doc-today", box: "nb-1" }] };
-            if (url === "/api/block/appendBlock") {
-                const id = body.data.match(/data-node-id="([^"]+)"/)?.[1] || "b-1";
-                const attrs: Record<string, string> = {};
-                for (const m of body.data.matchAll(/(custom-[a-z0-9-]+)="([^"]*)"/g)) attrs[m[1]] = m[2];
-                vitalBlocks.set(id, { dom: body.data, attrs });
-                return { code: 0, msg: "", data: [{ doOperations: [{ id, data: body.data }] }] };
+            if (url === "/api/query/sql") {
+                const stmt = String(body?.stmt ?? "");
+                if (stmt.includes("custom-dailynote")) return { code: 0, msg: "", data: [{ id: "doc-today", box: "nb-1" }] };
+                return { code: 0, msg: "", data: [] };
+            }
+            if (url === "/api/block/getChildBlocks") {
+                return {
+                    code: 0,
+                    msg: "",
+                    data: [...vitalBlocks.entries()]
+                        .filter(([, b]) => b.rootId === body.id)
+                        .map(([id, b]) => ({
+                            id,
+                            type: b.type || "l",
+                            subType: b.subType || "u",
+                            content: b.dom,
+                            ial: `{: ${Object.entries(b.attrs).map(([k, v]) => `${k}="${v}"`).join(" ")} }`,
+                        })),
+                };
+            }
+            if (url === "/api/block/appendBlock" || url === "/api/block/insertBlock") {
+                const raw = String(body.data || "");
+                const isZone = raw.includes("小驴记录");
+                const id = isZone ? "b-zone-1" : (raw.match(/data-node-id="([^"]+)"/)?.[1] || `b-${vitalBlocks.size + 1}`);
+                const attrs: Record<string, string> = isZone ? { "custom-lv-diary-zone": "1", fold: "1" } : {};
+                for (const m of raw.matchAll(/(custom-[a-z0-9-]+)="([^"]*)"/g)) attrs[m[1]] = m[2];
+                vitalBlocks.set(id, { rootId: body.parentID || "doc-today", type: isZone ? "h" : "l", subType: isZone ? "h4" : "u", dom: raw, attrs });
+                return { code: 0, msg: "", data: [{ doOperations: [{ id, data: raw }] }] };
+            }
+            if (url === "/api/attr/setBlockAttrs") {
+                const b = vitalBlocks.get(body.id);
+                if (b && body?.attrs) Object.assign(b.attrs, body.attrs);
+                return { code: 0, msg: "", data: null };
             }
             if (url === "/api/block/getBlockDOM") return { code: 0, msg: "", data: vitalBlocks.has(body.id) ? { id: body.id, dom: vitalBlocks.get(body.id)!.dom } : null };
             if (url === "/api/attr/getBlockAttrs") return { code: 0, msg: "", data: vitalBlocks.get(body.id)?.attrs ?? {} };

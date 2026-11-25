@@ -144,18 +144,44 @@ describe("老板 msg#3880：汽车台账与快速记录方案 A + 方案 C 联�
 
     it("方案 A1-快速加油联动：saveQuickFuelingRecord 同步回写里程与汽车主表汇总列", async () => {
         const files = new Map<string, string>();
-        const blocks = new Map<string, { dom: string; attrs: Record<string, string> }>();
+        const blocks = new Map<string, { rootId: string; type?: string; subType?: string; dom: string; attrs: Record<string, string> }>();
         const writtenCells: Array<{ keyID: string; value: any }> = [];
 
         setTransport(async (url, body) => {
             if (url === "/api/notebook/lsNotebooks") return { code: 0, msg: "", data: { notebooks: [{ id: "nb-1", name: "日记", closed: false }] } };
-            if (url === "/api/query/sql") return { code: 0, msg: "", data: [{ id: "doc-today", box: "nb-1" }] };
-            if (url === "/api/block/appendBlock") {
-                const id = body.data.match(/data-node-id="([^"]+)"/)?.[1] || "blk-1";
-                const attrs: Record<string, string> = {};
-                for (const m of body.data.matchAll(/(custom-[a-z0-9-]+)="([^"]*)"/g)) attrs[m[1]] = m[2];
-                blocks.set(id, { dom: body.data, attrs });
-                return { code: 0, msg: "", data: [{ doOperations: [{ id, data: body.data }] }] };
+            if (url === "/api/query/sql") {
+                const stmt = String(body?.stmt ?? "");
+                if (stmt.includes("custom-dailynote")) return { code: 0, msg: "", data: [{ id: "doc-today", box: "nb-1" }] };
+                return { code: 0, msg: "", data: [] };
+            }
+            if (url === "/api/block/getChildBlocks") {
+                return {
+                    code: 0,
+                    msg: "",
+                    data: [...blocks.entries()]
+                        .filter(([, b]) => b.rootId === body.id)
+                        .map(([id, b]) => ({
+                            id,
+                            type: b.type || "l",
+                            subType: b.subType || "u",
+                            content: b.dom,
+                            ial: `{: ${Object.entries(b.attrs).map(([k, v]) => `${k}="${v}"`).join(" ")} }`,
+                        })),
+                };
+            }
+            if (url === "/api/block/appendBlock" || url === "/api/block/insertBlock") {
+                const raw = String(body.data || "");
+                const isZone = raw.includes("小驴记录");
+                const id = isZone ? "blk-zone-a1" : (raw.match(/data-node-id="([^"]+)"/)?.[1] || `blk-${blocks.size + 1}`);
+                const attrs: Record<string, string> = isZone ? { "custom-lv-diary-zone": "1", fold: "1" } : {};
+                for (const m of raw.matchAll(/(custom-[a-z0-9-]+)="([^"]*)"/g)) attrs[m[1]] = m[2];
+                blocks.set(id, { rootId: body.parentID || "doc-today", type: isZone ? "h" : "l", subType: isZone ? "h4" : "u", dom: raw, attrs });
+                return { code: 0, msg: "", data: [{ doOperations: [{ id, data: raw }] }] };
+            }
+            if (url === "/api/attr/setBlockAttrs") {
+                const b = blocks.get(body.id);
+                if (b && body?.attrs) Object.assign(b.attrs, body.attrs);
+                return { code: 0, msg: "", data: null };
             }
             if (url === "/api/block/getBlockDOM") return { code: 0, msg: "", data: blocks.has(body.id) ? { id: body.id, dom: blocks.get(body.id)!.dom } : null };
             if (url === "/api/attr/getBlockAttrs") return { code: 0, msg: "", data: blocks.get(body.id)?.attrs ?? {} };
@@ -402,11 +428,17 @@ describe("老板 msg#3880：汽车台账与快速记录方案 A + 方案 C 联�
                     docBlocks.set(secId, { rootId: body.parentID, content: raw });
                     return { code: 0, msg: "", data: [{ doOperations: [{ id: secId }] }] };
                 }
-                const id = raw.match(/data-node-id="([^"]+)"/)?.[1] || `blk-${diaryBlocks.size + 1}`;
-                const attrs: Record<string, string> = {};
+                const isZone = raw.includes("小驴记录");
+                const id = isZone ? `blk-zone-${diaryBlocks.size + 1}` : (raw.match(/data-node-id="([^"]+)"/)?.[1] || `blk-${diaryBlocks.size + 1}`);
+                const attrs: Record<string, string> = isZone ? { "custom-lv-diary-zone": "1", fold: "1" } : {};
                 for (const m of raw.matchAll(/(custom-[a-z0-9-]+)="([^"]*)"/g)) attrs[m[1]] = m[2];
-                diaryBlocks.set(id, { dom: raw, attrs });
+                diaryBlocks.set(id, { dom: raw, attrs, rootId: body.parentID || "doc-today", type: isZone ? "h" : "l", subType: isZone ? "h4" : "u" } as any);
                 return { code: 0, msg: "", data: [{ doOperations: [{ id, data: raw }] }] };
+            }
+            if (url === "/api/attr/setBlockAttrs") {
+                const b = diaryBlocks.get(body.id);
+                if (b && body?.attrs) Object.assign(b.attrs, body.attrs);
+                return { code: 0, msg: "", data: null };
             }
             if (url === "/api/block/getBlockDOM") {
                 if (diaryBlocks.has(body.id)) return { code: 0, msg: "", data: { id: body.id, dom: diaryBlocks.get(body.id)!.dom } };
@@ -421,7 +453,21 @@ describe("老板 msg#3880：汽车台账与快速记录方案 A + 方案 C 联�
                 };
             }
             if (url === "/api/attr/getBlockAttrs") return { code: 0, msg: "", data: diaryBlocks.get(body.id)?.attrs ?? {} };
-            if (url === "/api/block/getChildBlocks") return { code: 0, msg: "", data: [] };
+            if (url === "/api/block/getChildBlocks") {
+                return {
+                    code: 0,
+                    msg: "",
+                    data: [...diaryBlocks.entries()]
+                        .filter(([, b]: any) => (b.rootId || "doc-today") === body.id)
+                        .map(([id, b]: any) => ({
+                            id,
+                            type: b.type || "l",
+                            subType: b.subType || "u",
+                            content: b.dom,
+                            ial: `{: ${Object.entries(b.attrs).map(([k, v]) => `${k}="${v}"`).join(" ")} }`,
+                        })),
+                };
+            }
             if (url === "/api/av/renderAttributeView") {
                 return {
                     code: 0,

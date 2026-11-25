@@ -484,38 +484,210 @@ function buildDiaryZonePostFn(transport: SiyuanDiaryTransport) {
     };
 }
 
+async function listDiaryZoneChildren(
+    transport: SiyuanDiaryTransport,
+    docId: string,
+    zoneHeadingId: string,
+    headingLevel: number,
+): Promise<Array<{ id: string; type?: string; subType?: string; subtype?: string; content?: string; markdown?: string; ial?: string }>> {
+    if (typeof transport.getChildBlocks !== "function") return [];
+    const children = (await transport.getChildBlocks(docId)) || [];
+    const zoneIdx = children.findIndex((c) => c?.id === zoneHeadingId);
+    if (zoneIdx < 0) return [];
+    const inZone: Array<{ id: string; type?: string; subType?: string; subtype?: string; content?: string; markdown?: string; ial?: string }> = [];
+    for (let i = zoneIdx + 1; i < children.length; i++) {
+        const ch = children[i];
+        if (!ch) continue;
+        const sub = String(ch.subType || ch.subtype || "");
+        if (ch.type === "h" || /^h[1-6]$/i.test(sub)) {
+            const m = sub.match(/^h([1-6])$/i);
+            const lvl = m ? Number(m[1]) : 6;
+            if (lvl <= headingLevel) break;
+        }
+        inZone.push(ch);
+    }
+    return inZone;
+}
+
+async function findConfirmedBlockInDiaryZone(
+    transport: SiyuanDiaryTransport,
+    docId: string,
+    zone: { zoneHeadingId: string; headingLevel: number },
+    opts: { receiptId?: string; blockId?: string; eventId?: string },
+): Promise<{ confirmed: boolean; zoneChildId?: string; matchedBlockId?: string }> {
+    const zoneChildren = await listDiaryZoneChildren(transport, docId, zone.zoneHeadingId, zone.headingLevel);
+    if (zoneChildren.length === 0) return { confirmed: false };
+    const zoneIds = new Set(zoneChildren.map((c) => String(c.id || "")).filter(Boolean));
+
+    if (opts.receiptId) {
+        if (zoneIds.has(opts.receiptId)) {
+            return { confirmed: true, zoneChildId: opts.receiptId, matchedBlockId: opts.blockId || opts.receiptId };
+        }
+        return { confirmed: false };
+    }
+
+    for (const ch of zoneChildren) {
+        const chId = String(ch.id || "");
+        if (!chId) continue;
+        if (opts.blockId && chId === opts.blockId) {
+            return { confirmed: true, zoneChildId: chId, matchedBlockId: chId };
+        }
+        if (opts.eventId) {
+            const ialAttrs = parseIalAttributes(ch.ial);
+            if (ialAttrs["custom-lv-event-id"] === opts.eventId) {
+                return { confirmed: true, zoneChildId: chId, matchedBlockId: chId };
+            }
+        }
+    }
+
+    // 真实 SiYuan 内核下 NodeList 包裹 NodeListItem：检查列表子块或父块是否在折叠区内
+    if (opts.blockId) {
+        const liveDom = await transport.getBlockDOM(opts.blockId).catch(() => null);
+        if (liveDom && liveDom.id === opts.blockId) {
+            const rows = await transport
+                .sql(`SELECT id, parent_id, root_id FROM blocks WHERE id = '${escapeSqlLiteral(opts.blockId)}' LIMIT 1`)
+                .catch(() => []);
+            const parentId = rows?.[0]?.parent_id ? String(rows[0].parent_id) : "";
+            if (parentId && zoneIds.has(parentId)) {
+                return { confirmed: true, zoneChildId: parentId, matchedBlockId: opts.blockId };
+            }
+            for (let i = zoneChildren.length - 1; i >= 0; i--) {
+                const chId = String(zoneChildren[i].id || "");
+                if (!chId) continue;
+                const chDom = await transport.getBlockDOM(chId).catch(() => null);
+                if (chDom?.dom && chDom.dom.includes(`data-node-id="${opts.blockId}"`)) {
+                    return { confirmed: true, zoneChildId: chId, matchedBlockId: opts.blockId };
+                }
+            }
+        }
+    }
+
+    if (opts.eventId) {
+        const liveByEvent = await findLiveBlocksByEventId(transport, opts.eventId).catch(() => []);
+        for (const row of liveByEvent) {
+            if (zoneIds.has(row.id)) {
+                return { confirmed: true, zoneChildId: row.id, matchedBlockId: row.id };
+            }
+            const rows = await transport
+                .sql(`SELECT parent_id FROM blocks WHERE id = '${escapeSqlLiteral(row.id)}' LIMIT 1`)
+                .catch(() => []);
+            const parentId = rows?.[0]?.parent_id ? String(rows[0].parent_id) : "";
+            if (parentId && zoneIds.has(parentId)) {
+                return { confirmed: true, zoneChildId: parentId, matchedBlockId: row.id };
+            }
+            for (let i = zoneChildren.length - 1; i >= 0; i--) {
+                const chId = String(zoneChildren[i].id || "");
+                if (!chId) continue;
+                const chDom = await transport.getBlockDOM(chId).catch(() => null);
+                if (chDom?.dom && (chDom.dom.includes(`data-node-id="${row.id}"`) || chDom.dom.includes(`custom-lv-event-id="${opts.eventId}"`))) {
+                    return { confirmed: true, zoneChildId: chId, matchedBlockId: row.id };
+                }
+            }
+        }
+    }
+
+    return { confirmed: false };
+}
+
 async function appendDomInDiaryZone(
     transport: SiyuanDiaryTransport,
     docId: string,
     dom: string,
     useDiaryZone = true,
+    meta?: { blockId?: string; eventId?: string },
 ): Promise<{ txRes?: AppendTransactionResult[]; zoneHeadingId?: string }> {
-    let txRes: AppendTransactionResult[] | undefined;
-    let zoneHeadingId: string | undefined;
-    if (
-        useDiaryZone &&
-        typeof transport.insertBlock === "function" &&
-        typeof transport.getChildBlocks === "function"
-    ) {
-        try {
-            const zone = await ensureXiaolvDiaryZone(docId, { postFn: buildDiaryZonePostFn(transport) });
-            zoneHeadingId = zone.zoneHeadingId;
-            const inserted = (await transport.insertBlock(zone.anchorBlockId, dom, "dom", docId)) as
-                | AppendTransactionResult[]
-                | undefined;
-            if (Array.isArray(inserted) && inserted[0]?.doOperations?.length) {
-                txRes = inserted;
-            }
-        } catch {
-            // 单测传输层未完整实现 insertBlock/getChildBlocks 时安全回退 appendBlock
+    if (!useDiaryZone) {
+        const txRes = (await transport.appendBlock(docId, dom, "dom")) as AppendTransactionResult[] | undefined;
+        return { txRes, zoneHeadingId: undefined };
+    }
+
+    // 极简内存单测传输层未实现 insertBlock/getChildBlocks 时保留传统路径
+    if (typeof transport.insertBlock !== "function" || typeof transport.getChildBlocks !== "function") {
+        const txRes = (await transport.appendBlock(docId, dom, "dom")) as AppendTransactionResult[] | undefined;
+        return { txRes, zoneHeadingId: undefined };
+    }
+
+    const targetBlockId =
+        meta?.blockId ||
+        dom.match(/data-node-id="([^"]+)"[^>]*data-type="NodeListItem"/i)?.[1] ||
+        dom.match(/data-type="NodeListItem"[^>]*data-node-id="([^"]+)"/i)?.[1] ||
+        dom.match(/data-node-id="([^"]+)"/i)?.[1];
+    const targetEventId = meta?.eventId || dom.match(/custom-lv-event-id="([^"]*)"/)?.[1];
+
+    const zone = await ensureXiaolvDiaryZone(docId, { postFn: buildDiaryZonePostFn(transport) });
+    const zoneHeadingId = zone.zoneHeadingId;
+
+    // 幂等预检：若该事件/块已确认落于折叠区内（如上次重试回执丢失），直接复用，严禁双写
+    if (targetEventId || targetBlockId) {
+        const existingInZone = await findConfirmedBlockInDiaryZone(transport, docId, zone, {
+            blockId: targetBlockId,
+            eventId: targetEventId,
+        });
+        if (existingInZone.confirmed && existingInZone.zoneChildId) {
+            return {
+                txRes: [{ doOperations: [{ id: existingInZone.zoneChildId, data: dom }] }],
+                zoneHeadingId,
+            };
         }
     }
-    if (!txRes) {
-        txRes = (await transport.appendBlock(docId, dom, "dom")) as
-            | AppendTransactionResult[]
-            | undefined;
+
+    let inserted: unknown;
+    let insertErr: unknown = null;
+    try {
+        inserted = await transport.insertBlock(zone.anchorBlockId, dom, "dom", docId);
+    } catch (err) {
+        insertErr = err;
     }
-    return { txRes, zoneHeadingId };
+
+    if (!insertErr && inserted && typeof inserted === "object" && !Array.isArray(inserted)) {
+        const code = (inserted as { code?: unknown }).code;
+        if (typeof code === "number" && code !== 0) {
+            insertErr = new DiaryReadbackVerificationError(
+                `insertBlock into diary zone ${zoneHeadingId} rejected with code=${code}`,
+            );
+        }
+    }
+
+    const firstOp = Array.isArray(inserted) ? (inserted as AppendTransactionResult[])[0]?.doOperations?.[0] : undefined;
+    const receiptId = firstOp?.id ? String(firstOp.id) : undefined;
+
+    if (!insertErr && receiptId) {
+        const verified = await findConfirmedBlockInDiaryZone(transport, docId, zone, {
+            receiptId,
+            blockId: targetBlockId,
+            eventId: targetEventId,
+        });
+        if (verified.confirmed) {
+            return {
+                txRes: inserted as AppendTransactionResult[],
+                zoneHeadingId,
+            };
+        }
+        throw new DiaryReadbackVerificationError(
+            `insertBlock returned ${receiptId}, but block is not inside diary zone ${zoneHeadingId} of ${docId}; refusing root fallback`,
+        );
+    }
+
+    // 回执缺 ID 或异常不明时先核对是否已实际落入折叠区内（防双写）；无法确认则显式失败抛出，绝不回落根末尾 appendBlock
+    const recovered = await findConfirmedBlockInDiaryZone(transport, docId, zone, {
+        blockId: targetBlockId,
+        eventId: targetEventId,
+    });
+    if (recovered.confirmed && recovered.zoneChildId) {
+        return {
+            txRes: [{ doOperations: [{ id: recovered.zoneChildId, data: dom }] }],
+            zoneHeadingId,
+        };
+    }
+
+    const reason = insertErr instanceof Error
+        ? insertErr.message
+        : receiptId
+          ? `unconfirmed zone placement for ${receiptId}`
+          : "insertBlock receipt missing block ID and block not found in diary zone";
+    throw new DiaryReadbackVerificationError(
+        `Diary zone insert failed/unconfirmed in ${docId} (zone=${zoneHeadingId}): ${reason}; refusing root appendBlock fallback`,
+    );
 }
 
 /**
@@ -542,6 +714,7 @@ export async function writeDiaryEnvelopeDom(
         params.docId,
         dom,
         params.useDiaryZone !== false,
+        { blockId: params.blockId, eventId: validAttrs["custom-lv-event-id"] },
     );
     const firstOp = Array.isArray(txRes) ? txRes?.[0]?.doOperations?.[0] : undefined;
     const listBlockId = firstOp?.id || null;
@@ -983,7 +1156,10 @@ export async function reconcileDeviceShard(
                         text: rec.managedText || "",
                         attrs,
                     });
-                    await appendDomInDiaryZone(transport, docId, dom, true);
+                    await appendDomInDiaryZone(transport, docId, dom, true, {
+                        blockId: rec.blockId,
+                        eventId: rec.eventId,
+                    });
 
                     if (simulateReadbackFail) {
                         throw new DiaryReadbackVerificationError(
@@ -1046,7 +1222,10 @@ export async function reconcileDeviceShard(
                         text: rec.managedText || "",
                         attrs,
                     });
-                    await appendDomInDiaryZone(transport, docId, listDom, true);
+                    await appendDomInDiaryZone(transport, docId, listDom, true, {
+                        blockId: targetId,
+                        eventId: rec.eventId,
+                    });
                 }
                 if (simulateReadbackFail) {
                     throw new DiaryReadbackVerificationError(

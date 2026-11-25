@@ -122,7 +122,7 @@ export function beginInlineEdit(options: InlineEditOptions): void {
         control.disabled = true;
         try {
             const effectiveType = col.key === "name" ? "block" : col.type;
-            const nextCell = cellValue(effectiveType, value, { itemID: row.itemID, keyID });
+            const nextCell = cellValue(effectiveType, value, { itemID: row.itemID, keyID, allowEmptyNumber: true });
             let writeKey = keyID;
             try {
                 await setCell(ref.avId!, writeKey, row.itemID, nextCell, {

@@ -98,6 +98,7 @@ export function registerPluginEntrypoints(options: PluginEntrypointsOptions): Pl
     });
 
     // v3.8.12 移动端原生 #mobileBottomBar 接入：支持将小驴管家钉入原生底栏
+    let dockElement: HTMLElement | undefined;
     if (typeof plugin.addDock === "function") {
         try {
             plugin.addDock({
@@ -111,12 +112,21 @@ export function registerPluginEntrypoints(options: PluginEntrypointsOptions): Pl
                 type: "lv-home-dock",
                 init(dock: { element: HTMLElement }) {
                     if (mountTab && dock?.element) {
+                        dockElement = dock.element;
                         const um = mountTab(dock.element);
                         if (um) unmounts.set(dock.element, um);
                     }
                 },
-                destroy() {
-                    /* dock unmount handled by WeakMap when element removed */
+                destroy(this: { element?: HTMLElement }) {
+                    const targetEl = this?.element ?? dockElement;
+                    if (targetEl) {
+                        const um = unmounts.get(targetEl);
+                        if (um) {
+                            unmounts.delete(targetEl);
+                            try { um(); } catch { /* soft unmount */ }
+                        }
+                        if (targetEl === dockElement) dockElement = undefined;
+                    }
                 },
                 mobileModel(element: Element) {
                     const um = mountTab ? mountTab(element) : undefined;
@@ -256,7 +266,7 @@ export function registerPluginEntrypoints(options: PluginEntrypointsOptions): Pl
     plugin.addCommand({
         langKey: "openButler",
         langText: `${butlerLabel}：${t("openButler")}`,
-        hotkey: "Ctrl+Alt+H",
+        hotkey: "⌥⌘H",
         callback: () => showTab(),
     });
 
@@ -392,6 +402,15 @@ export function registerPluginEntrypoints(options: PluginEntrypointsOptions): Pl
         if (typeof document !== "undefined") {
             document.querySelectorAll(".lv-statusbar").forEach((el) => el.remove());
         }
+        if (dockElement) {
+            const um = unmounts.get(dockElement);
+            if (um) {
+                unmounts.delete(dockElement);
+                try { um(); } catch { /* soft cleanup */ }
+            }
+            dockElement = undefined;
+        }
+        plugin.protyleSlash = [];
         mobileController?.dispose();
     }
 

@@ -301,26 +301,57 @@ export class LaunchpadController {
 
     async restoreEcosystemBackupData(data: Record<string, unknown>): Promise<boolean> {
         try {
-            if (!data || typeof data !== "object") return false;
-            if (data.settings && typeof data.settings === "object") {
-                const incoming = data.settings as Partial<HomeSettings>;
+            if (!data || typeof data !== "object" || Array.isArray(data)) return false;
+            const hasSettings = Boolean(data.settings && typeof data.settings === "object" && !Array.isArray(data.settings));
+            const hasRuntime = Boolean(data.runtime && typeof data.runtime === "object" && !Array.isArray(data.runtime));
+            if (!hasSettings && !hasRuntime) return false;
+
+            const settingsObj = hasSettings ? (data.settings as Record<string, unknown>) : undefined;
+            const runtimeObj = hasRuntime ? (data.runtime as Record<string, unknown>) : undefined;
+            const hasKnownSettingsField = Boolean(
+                settingsObj && (
+                    Array.isArray(settingsObj.enabledModules) ||
+                    Array.isArray(settingsObj.members) ||
+                    (settingsObj.dbRefs && typeof settingsObj.dbRefs === "object") ||
+                    typeof settingsObj.onboarded === "boolean"
+                ),
+            );
+            const hasKnownRuntimeField = Boolean(
+                runtimeObj && (
+                    Array.isArray(runtimeObj.memos) ||
+                    (runtimeObj.handled && typeof runtimeObj.handled === "object") ||
+                    (runtimeObj.handledYear && typeof runtimeObj.handledYear === "object") ||
+                    (runtimeObj.handledUntil && typeof runtimeObj.handledUntil === "object") ||
+                    (runtimeObj.monthlyCompletions && typeof runtimeObj.monthlyCompletions === "object")
+                ),
+            );
+            if (!hasKnownSettingsField && !hasKnownRuntimeField) return false;
+
+            if (hasSettings && settingsObj) {
+                const incoming = settingsObj as Partial<HomeSettings>;
                 this.plugin.settings = { ...this.plugin.settings, ...incoming };
                 await saveSettings(this.plugin, this.plugin.settings);
             }
-            if (data.runtime && typeof data.runtime === "object") {
-                const rt = data.runtime as any;
+            if (hasRuntime && runtimeObj) {
+                const rt = runtimeObj as any;
                 if (!this.plugin.runtime) {
                     this.plugin.runtime = await loadRuntime(this.plugin);
                 }
                 if (Array.isArray(rt.memos)) this.plugin.runtime.memos = rt.memos;
-                if (rt.handled && typeof rt.handled === "object") {
+                if (rt.handled && typeof rt.handled === "object" && !Array.isArray(rt.handled)) {
                     this.plugin.runtime.handled = { ...(this.plugin.runtime.handled ?? {}), ...rt.handled };
                 }
-                if (rt.handledYear && typeof rt.handledYear === "object") {
+                if (rt.handledYear && typeof rt.handledYear === "object" && !Array.isArray(rt.handledYear)) {
                     this.plugin.runtime.handledYear = { ...(this.plugin.runtime.handledYear ?? {}), ...rt.handledYear };
                 }
-                if (rt.handledUntil && typeof rt.handledUntil === "object") {
+                if (rt.handledUntil && typeof rt.handledUntil === "object" && !Array.isArray(rt.handledUntil)) {
                     this.plugin.runtime.handledUntil = { ...(this.plugin.runtime.handledUntil ?? {}), ...rt.handledUntil };
+                }
+                if (rt.monthlyCompletions && typeof rt.monthlyCompletions === "object" && !Array.isArray(rt.monthlyCompletions)) {
+                    this.plugin.runtime.monthlyCompletions = {
+                        ...(this.plugin.runtime.monthlyCompletions ?? {}),
+                        ...rt.monthlyCompletions,
+                    };
                 }
                 await saveRuntime(this.plugin, this.plugin.runtime);
             }

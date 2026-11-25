@@ -328,14 +328,21 @@ export async function ensureTodayDailyNoteForMemo(
     today = new Date(),
 ): Promise<{ docId: string; notebookId: string } | null> {
     const todayCompact = localDateKey(today).replace(/-/g, "");
+    const notebooks = await listNotebooks().catch(() => []);
+    const openIds = new Set(notebooks.filter((nb) => !nb.closed).map((nb) => nb.id));
+    const nonPluginIds = new Set(notebooks.filter((nb) => !nb.closed && !PLUGIN_NOTEBOOK_NAME_RE.test(nb.name)).map((nb) => nb.id));
+    const hasNbCatalog = notebooks.length > 0;
     try {
         const existing = await sql<{ id?: string; box?: string }>(
-            `SELECT DISTINCT b.id, b.box FROM attributes a JOIN blocks b ON b.id = a.block_id WHERE a.name = 'custom-dailynote-${todayCompact}' AND b.type = 'd' LIMIT 1`,
+            `SELECT DISTINCT b.id, b.box FROM attributes a JOIN blocks b ON b.id = a.block_id WHERE a.name = 'custom-dailynote-${todayCompact}' AND b.type='d' ORDER BY b.created ASC, b.id ASC`,
         );
-        const row = Array.isArray(existing) ? existing[0] : undefined;
-        if (row?.id) {
-            const notebookId = row.box || (await resolveOpenNotebookForMemo(preferredNotebook)) || "";
-            return { docId: String(row.id), notebookId };
+        if (Array.isArray(existing) && existing.length > 0) {
+            const validRows = existing.filter((r) => r?.id && (!hasNbCatalog || !r.box || openIds.has(String(r.box))));
+            const preferred = validRows.find((r) => !hasNbCatalog || !r.box || nonPluginIds.has(String(r.box))) ?? validRows[0];
+            if (preferred?.id) {
+                const notebookId = preferred.box || (await resolveOpenNotebookForMemo(preferredNotebook)) || "";
+                return { docId: String(preferred.id), notebookId };
+            }
         }
     } catch {
         /* fallback to notebook probe */

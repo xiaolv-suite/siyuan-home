@@ -338,7 +338,7 @@ export function renderDrawerEditMode(options: RenderDrawerEditModeOptions): void
                     try {
                         const { cellValue } = await import("./avcell");
                         const { setCell } = await import("./siyuan");
-                        const nextCell = cellValue(e.type, v);
+                        const nextCell = cellValue(e.type, v, { allowEmptyNumber: true });
                         await setCell(ref.avId!, e.keyID, row.itemID, nextCell, {
                             idempotencyKey: `ledger:detail-edit:${row.itemID}:${e.keyID}:${JSON.stringify(nextCell)}`,
                             retries: 1,
@@ -355,7 +355,7 @@ export function renderDrawerEditMode(options: RenderDrawerEditModeOptions): void
                                 if (healedKey && healedKey !== e.keyID) {
                                     const { cellValue } = await import("./avcell");
                                     const { setCell } = await import("./siyuan");
-                                    const nextCell = cellValue(e.type, v);
+                                    const nextCell = cellValue(e.type, v, { allowEmptyNumber: true });
                                     await setCell(ref.avId!, healedKey, row.itemID, nextCell, {
                                         idempotencyKey: `ledger:detail-edit:${row.itemID}:${healedKey}:${JSON.stringify(nextCell)}`,
                                         retries: 1,

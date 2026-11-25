@@ -551,7 +551,7 @@ export async function runEightStateMigration(
         );
     }
 
-    if (manifest.state === "COMMITTED_SCHEMA_V2" && manifest.committedByDeviceId !== options.deviceId) {
+    if (manifest.state === "COMMITTED_SCHEMA_V2") {
         return {
             action: "SKIP_ALREADY_V2",
             manifest,
@@ -611,7 +611,7 @@ export async function runEightStateMigration(
     if (manifest.state === "IDLE" || manifest.state === "ROLLBACK_RESTORED") {
         await acquireAndVerifyLease("PREFLIGHT_LOCK_CHECK");
         lockAcquired = true;
-    } else if (manifest.state !== "COMMITTED_SCHEMA_V2") {
+    } else {
         // 断点续跑或接管已过期租约：写入唯一 lockToken 并 fresh-read 确认归属后才可推进状态机
         await acquireAndVerifyLease();
         lockAcquired = true;

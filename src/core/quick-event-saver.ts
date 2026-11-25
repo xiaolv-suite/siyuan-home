@@ -5,7 +5,7 @@
 
 import { renderLedgerAll, newSiYuanId } from "./siyuan";
 import { verifyAvRefBound } from "./provision-common";
-import { recordHighFrequencyDiaryEvent } from "./diary-envelope";
+import { DiaryShardWriteError, recordHighFrequencyDiaryEvent, type RecordDiaryEventInput } from "./diary-envelope";
 import {
     buildChoreLog,
     buildFuelingLog,
@@ -16,6 +16,25 @@ import type { EnergyKind } from "./fuel";
 import { appendEntry, updateRowLogs } from "./rowlog";
 import { saveQuickDefaults } from "./quick-defaults";
 import { writeLedgerRow } from "./ledger-writer";
+import { syncVehicleSummaryToAv } from "./vehicle-summary-sync";
+import { homeNotify } from "@/libs/notice";
+
+async function recordDiarySafely(
+    plugin: any,
+    input: RecordDiaryEventInput,
+): Promise<{ eventId: string; blockId: string; docId: string } | undefined> {
+    try {
+        return await recordHighFrequencyDiaryEvent(plugin, input);
+    } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        console.warn("[LvHome] recordHighFrequencyDiaryEvent failed:", msg);
+        if (err instanceof DiaryShardWriteError && err.blockId && err.eventId && err.docId) {
+            try { homeNotify(`日记块已写入，但同步分片写入失败：${msg}`, 5000, "error"); } catch { /* ignore */ }
+            return { eventId: err.eventId, blockId: err.blockId, docId: err.docId };
+        }
+        return undefined;
+    }
+}
 
 export async function ensureModuleTargetRef(plugin: any, mod: string): Promise<any> {
     let r = plugin.settings.dbRefs?.[mod];
@@ -75,23 +94,20 @@ export async function saveQuickFuelingRecord(params: QuickFuelingSaveParams): Pr
     const fullText = isFull ? (isCharging ? "已充满" : "已加满") : "";
     const lineText = `${time || "00:00"} ${isCharging ? "🚗 车辆充电" : "🚗 车辆加油"}：${liters}${isCharging ? "kWh" : "L"}${amount !== undefined ? ` · ¥${amount.toFixed(2)}` : ""}${fullText ? ` · ${fullText}` : ""} (${mileage}km) #车辆 #${isCharging ? "充电" : "加油"}`;
 
-    let diaryRes: { eventId: string; blockId: string; docId: string } | undefined;
-    try {
-        diaryRes = await recordHighFrequencyDiaryEvent(plugin, {
-            eventId: diaryEventId,
-            module: "vehicles",
-            action: isCharging ? "charging" : "fuel",
-            target: vehicleId,
-            avId: vRef.avId,
-            bizDate: date,
-            recordedAt: new Date().toISOString(),
-            text: lineText,
-            amount: amount !== undefined ? amount.toFixed(2) : undefined,
-            quantity: liters,
-            odometer: mileage,
-            createHistoryDiaryDoc,
-        });
-    } catch { /* soft fallback to rowLogSyncHook */ }
+    const diaryRes = await recordDiarySafely(plugin, {
+        eventId: diaryEventId,
+        module: "vehicles",
+        action: isCharging ? "charging" : "fuel",
+        target: vehicleId,
+        avId: vRef.avId,
+        bizDate: date,
+        recordedAt: new Date().toISOString(),
+        text: lineText,
+        amount: amount !== undefined ? amount.toFixed(2) : undefined,
+        quantity: liters,
+        odometer: mileage,
+        createHistoryDiaryDoc,
+    });
 
     const logWithDiary: Record<string, unknown> = {
         ...(log as unknown as Record<string, unknown>),
@@ -100,15 +116,10 @@ export async function saveQuickFuelingRecord(params: QuickFuelingSaveParams): Pr
     const nextLogs = await updateRowLogs(plugin, (cur) =>
         appendEntry(cur, vRef.avId!, vehicleId, isCharging ? "chargings" : "fuelings", logWithDiary));
 
-    if (mileage) {
-        await writeLedgerRow({
-            moduleId: "vehicles",
-            target: vRef,
-            itemId: vehicleId,
-            name: "",
-            fields: { mileage },
-        });
-    }
+    await syncVehicleSummaryToAv(plugin, vehicleId, nextLogs, {
+        mileage: mileage || undefined,
+        vRef,
+    });
 
     saveQuickDefaults(plugin, {
         fuelVehicleId: vehicleId,
@@ -205,18 +216,15 @@ export async function saveQuickVitalRecord(params: QuickVitalSaveParams): Promis
         });
     }
 
-    let vitalDiaryRes: { eventId: string; blockId: string; docId: string } | undefined;
-    try {
-        vitalDiaryRes = await recordHighFrequencyDiaryEvent(plugin, {
-            module: "health",
-            action: `vital-${metricType}`,
-            target: row.itemID,
-            avId: healthRef.avId,
-            bizDate: date,
-            recordedAt: new Date().toISOString(),
-            text: `${time || "00:00"} 🩺 ${memberName} · ${summaryDiag} #健康 #体征`,
-        });
-    } catch { /* soft */ }
+    const vitalDiaryRes = await recordDiarySafely(plugin, {
+        module: "health",
+        action: `vital-${metricType}`,
+        target: row.itemID,
+        avId: healthRef.avId,
+        bizDate: date,
+        recordedAt: new Date().toISOString(),
+        text: `${time || "00:00"} 🩺 ${memberName} · ${summaryDiag} #健康 #体征`,
+    });
 
     const nextLogs = await updateRowLogs(plugin, (cur) => readings.reduce(
         (acc, reading) => appendEntry(acc, healthRef.avId!, row!.itemID, "vitals", {
@@ -245,7 +253,7 @@ export async function saveQuickVitalRecord(params: QuickVitalSaveParams): Promis
                 unit: metricType === "weight" ? "kg" : metricType === "glucose" ? "mmol/L" : "次",
                 externalRef: `home:health:${row?.itemID || "vital"}:${date}`,
                 note: `${memberName} ${summaryDiag}`,
-                occurredAt: `${date}T${time || "08:00"}:00.000Z`,
+                occurredAt: composeLifelogIsoAt(date, time || "08:00"),
             });
         } catch { /* 优雅降级 */ }
     });
@@ -278,18 +286,15 @@ export async function saveQuickChoreRecord(params: QuickChoreSaveParams): Promis
         .map((m: any) => m.name);
     const whoSummary = whoNames.length > 0 ? whoNames.join("、") : "";
 
-    let choreDiaryRes: { eventId: string; blockId: string; docId: string } | undefined;
-    try {
-        choreDiaryRes = await recordHighFrequencyDiaryEvent(plugin, {
-            module: "chores",
-            action: "chore-done",
-            target: choreRowId,
-            avId: choreRef.avId,
-            bizDate: date,
-            recordedAt: new Date().toISOString(),
-            text: `${time || "00:00"} 🧹 家务打卡${whoSummary ? ` · ${whoSummary}` : ""}${points ? ` · +${points}积分` : ""}${note ? ` (${note})` : ""} #家务`,
-        });
-    } catch { /* soft */ }
+    const choreDiaryRes = await recordDiarySafely(plugin, {
+        module: "chores",
+        action: "chore-done",
+        target: choreRowId,
+        avId: choreRef.avId,
+        bizDate: date,
+        recordedAt: new Date().toISOString(),
+        text: `${time || "00:00"} 🧹 家务打卡${whoSummary ? ` · ${whoSummary}` : ""}${points ? ` · +${points}积分` : ""}${note ? ` (${note})` : ""} #家务`,
+    });
 
     const nextLogs = await updateRowLogs(plugin, (cur) =>
         appendEntry(cur, choreRef.avId!, choreRowId, "chexecs", {
@@ -363,20 +368,17 @@ export async function saveQuickShoppingRecord(params: QuickShoppingSaveParams): 
             ...(price ? { price } : {}),
         },
     });
-    let shopDiaryRes: { eventId: string; blockId: string; docId: string } | undefined;
-    try {
-        shopDiaryRes = await recordHighFrequencyDiaryEvent(plugin, {
-            module: "shopping",
-            action: "quick-shop",
-            target: itemID,
-            avId: shopRef.avId,
-            bizDate: date,
-            recordedAt: new Date().toISOString(),
-            text: `${time || "00:00"} 🛒 待买清单：${name} ×${qty || 1}${price ? ` · ¥${price}` : ""} #购物`,
-            amount: price ? String(price) : undefined,
-            quantity: qty || 1,
-        });
-    } catch { /* soft */ }
+    const shopDiaryRes = await recordDiarySafely(plugin, {
+        module: "shopping",
+        action: "quick-shop",
+        target: itemID,
+        avId: shopRef.avId,
+        bizDate: date,
+        recordedAt: new Date().toISOString(),
+        text: `${time || "00:00"} 🛒 待买清单：${name} ×${qty || 1}${price ? ` · ¥${price}` : ""} #购物`,
+        amount: price ? String(price) : undefined,
+        quantity: qty || 1,
+    });
     const nextLogs = await updateRowLogs(plugin, (cur) => appendEntry(cur, shopRef.avId!, itemID, "quickflows", {
         kind: "shopping",
         date,
@@ -402,10 +404,12 @@ export interface QuickSnippetSaveParams {
     time: string;
     text: string;
     tag: string;
+    linkedVehicleId?: string;
+    linkedVehicleName?: string;
 }
 
 export async function saveQuickSnippetRecord(params: QuickSnippetSaveParams): Promise<any> {
-    const { plugin, date, time, text, tag } = params;
+    const { plugin, date, time, text, tag, linkedVehicleId, linkedVehicleName } = params;
     const snipRef = await ensureModuleTargetRef(plugin, "snippets");
     const title = text.slice(0, 30);
     const { itemID } = await writeLedgerRow({
@@ -416,31 +420,62 @@ export async function saveQuickSnippetRecord(params: QuickSnippetSaveParams): Pr
         fields: {
             content: text,
             category: "other_sn",
-            note: text,
+            note: linkedVehicleName ? `[关联车辆: ${linkedVehicleName}] ${text}` : text,
         },
     });
-    let snipDiaryRes: { eventId: string; blockId: string; docId: string } | undefined;
-    try {
-        snipDiaryRes = await recordHighFrequencyDiaryEvent(plugin, {
-            module: "snippets",
-            action: "memo",
-            target: itemID,
-            avId: snipRef.avId,
-            bizDate: date,
-            recordedAt: new Date().toISOString(),
-            text: `${time || "00:00"} 📎 ${text} ${tag || "#随手记"}`,
+
+    const trimmedVehicleId = linkedVehicleId?.trim() || "";
+    const vRef = trimmedVehicleId ? (plugin.settings?.dbRefs?.vehicles ?? await ensureModuleTargetRef(plugin, "vehicles").catch(() => undefined)) : undefined;
+    const isLinkedToVehicle = Boolean(trimmedVehicleId);
+    const baseTag = (tag || "#随手记").trim();
+    const vehicleTagNeeded = isLinkedToVehicle && !text.includes("#车辆") && !baseTag.includes("#车辆");
+    const effectiveTag = vehicleTagNeeded ? `${baseTag} #车辆`.trim() : baseTag;
+    const vehiclePrefix = isLinkedToVehicle && linkedVehicleName ? `${linkedVehicleName} · ` : "";
+    const diaryText = isLinkedToVehicle
+        ? `${time || "00:00"} 🚗 ${vehiclePrefix}${text} ${effectiveTag}`
+        : `${time || "00:00"} 📎 ${text} ${effectiveTag}`;
+
+    const snipDiaryRes = await recordDiarySafely(plugin, {
+        module: isLinkedToVehicle ? "vehicles" : "snippets",
+        action: isLinkedToVehicle ? "note" : "memo",
+        target: isLinkedToVehicle ? trimmedVehicleId : itemID,
+        avId: isLinkedToVehicle ? (vRef?.avId ?? snipRef.avId) : snipRef.avId,
+        bizDate: date,
+        recordedAt: new Date().toISOString(),
+        text: diaryText,
+        ...(isLinkedToVehicle ? { extraAttrs: { "custom-lv-linked-from": "snippets" } } : {}),
+    });
+
+    const at = composeLifelogIsoAt(date, time);
+    const diaryMeta = snipDiaryRes
+        ? { diaryEventId: snipDiaryRes.eventId, diaryBlockId: snipDiaryRes.blockId, diaryDocId: snipDiaryRes.docId }
+        : {};
+    const nextLogs = await updateRowLogs(plugin, (cur) => {
+        let updated = appendEntry(cur, snipRef.avId!, itemID, "quickflows", {
+            kind: "snippet",
+            date,
+            time,
+            title,
+            detail: text,
+            tag: effectiveTag,
+            ...(isLinkedToVehicle ? { linkedVehicleId: trimmedVehicleId, linkedVehicleName } : {}),
+            at,
+            ...diaryMeta,
         });
-    } catch { /* soft */ }
-    const nextLogs = await updateRowLogs(plugin, (cur) => appendEntry(cur, snipRef.avId!, itemID, "quickflows", {
-        kind: "snippet",
-        date,
-        time,
-        title,
-        detail: text,
-        tag,
-        at: composeLifelogIsoAt(date, time),
-        ...(snipDiaryRes ? { diaryEventId: snipDiaryRes.eventId, diaryBlockId: snipDiaryRes.blockId, diaryDocId: snipDiaryRes.docId } : {}),
-    }));
+        if (isLinkedToVehicle && vRef?.avId) {
+            updated = appendEntry(updated, vRef.avId, trimmedVehicleId, "quickflows", {
+                kind: "vehicle-note",
+                date,
+                time,
+                title,
+                detail: text,
+                tag: effectiveTag,
+                at,
+                ...diaryMeta,
+            });
+        }
+        return updated;
+    });
 
     saveQuickDefaults(plugin, {
         snippetTag: tag,

@@ -45,6 +45,27 @@ export class DiaryReadbackVerificationError extends Error {
     }
 }
 
+export class DiaryShardWriteError extends Error {
+    readonly blockId?: string;
+    readonly eventId?: string;
+    readonly docId?: string;
+    readonly op: "upsert" | "tombstone";
+    readonly cause?: unknown;
+
+    constructor(
+        message: string,
+        meta: { blockId?: string; eventId?: string; docId?: string; op: "upsert" | "tombstone"; cause?: unknown },
+    ) {
+        super(message);
+        this.name = "DiaryShardWriteError";
+        this.blockId = meta.blockId;
+        this.eventId = meta.eventId;
+        this.docId = meta.docId;
+        this.op = meta.op;
+        this.cause = meta.cause;
+    }
+}
+
 export interface BlockDomResult {
     id: string;
     dom: string;
@@ -1033,19 +1054,37 @@ export async function resolveTargetDailyNoteDoc(
     const today = localYmdToday();
     const targetYmd = bizDate.replace(/-/g, "");
     const sqlFn = options?.transport?.sql ?? ((stmt: string) => sql(stmt));
+    const notebooks = await listNotebooks().catch(() => []);
+    const openNotebookIds = new Set(notebooks.filter((nb) => !nb.closed).map((nb) => nb.id));
+    const nonPluginOpenIds = new Set(
+        notebooks.filter((nb) => !nb.closed && !/小驴|管家|人脉|题库|闪卡|拾遗|生态|exam|contacts|home|checkin|glean/i.test(nb.name)).map((nb) => nb.id),
+    );
+    const hasNbCatalog = notebooks.length > 0;
+    const pickDiaryDocFromRows = (rows: unknown): string => {
+        if (!Array.isArray(rows) || rows.length === 0) return "";
+        const validRows = rows.filter((r: any) => {
+            if (!r?.id) return false;
+            if (!hasNbCatalog || !r.box) return true;
+            return openNotebookIds.has(String(r.box));
+        });
+        if (validRows.length === 0) return "";
+        const preferred = validRows.find((r: any) => !hasNbCatalog || !r.box || nonPluginOpenIds.has(String(r.box)));
+        return String((preferred ?? validRows[0]).id);
+    };
 
-    // 先查目标日期是否已有思源日记
+    // 先查目标日期是否已有思源日记（排除已关闭笔记本，按创建时间升序稳定选择）
     try {
         const existingRows = await sqlFn(
-            `SELECT DISTINCT b.id, b.root_id FROM attributes a JOIN blocks b ON b.id = a.block_id WHERE a.name = 'custom-dailynote-${escapeSqlLiteral(targetYmd)}' AND b.type = 'd' LIMIT 1`,
+            `SELECT DISTINCT b.id, b.root_id, b.box FROM attributes a JOIN blocks b ON b.id = a.block_id WHERE a.name = 'custom-dailynote-${escapeSqlLiteral(targetYmd)}' AND b.type='d' ORDER BY b.created ASC, b.id ASC`,
         );
-        if (Array.isArray(existingRows) && existingRows[0]?.id) {
-            return { docId: String(existingRows[0].id), isBackdateToToday: false };
+        const picked = pickDiaryDocFromRows(existingRows);
+        if (picked) {
+            return { docId: picked, isBackdateToToday: false };
         }
     } catch { /* ignore */ }
 
     if (bizDate !== today && options?.createHistoryDiaryDoc) {
-        const nbs = await listNotebooks();
+        const nbs = hasNbCatalog ? notebooks : await listNotebooks();
         const openNb = nbs.find((nb) => !nb.closed && !/小驴/.test(nb.name)) || nbs.find((nb) => !nb.closed);
         if (openNb) {
             const [y, m] = bizDate.split("-");
@@ -1055,25 +1094,38 @@ export async function resolveTargetDailyNoteDoc(
         }
     }
 
-    // 写入默认当日日记（优先复用 lv-notice-kit，降级手动定位/建日记）
+    // 写入默认当日日记（优先复用 lv-notice-kit，但需实库核验未删除且不在已关闭/插件专属本，防删日记缓存滞留）
     let todayDocId = "";
     try {
         const { findTodayDailyNoteDocId } = await import("@/libs/lv-notice-kit");
-        todayDocId = (await findTodayDailyNoteDocId().catch(() => null)) || "";
+        const candidate = (await findTodayDailyNoteDocId().catch(() => null)) || "";
+        if (candidate) {
+            const liveCheck = await sqlFn(
+                `SELECT id, box FROM blocks WHERE id = '${escapeSqlLiteral(candidate)}' AND type='d' LIMIT 1`,
+            ).catch(() => null);
+            if (Array.isArray(liveCheck) && liveCheck[0]?.id) {
+                const box = String(liveCheck[0].box ?? "");
+                if (!hasNbCatalog || !box || openNotebookIds.has(box)) {
+                    todayDocId = String(liveCheck[0].id);
+                }
+            } else if (!Array.isArray(liveCheck)) {
+                todayDocId = candidate;
+            }
+        }
     } catch { /* ignore */ }
 
     if (!todayDocId) {
         const todayCompact = today.replace(/-/g, "");
         try {
             const rows = await sqlFn(
-                `SELECT b.id FROM attributes a JOIN blocks b ON b.id = a.block_id WHERE a.name = 'custom-dailynote-${escapeSqlLiteral(todayCompact)}' AND b.type = 'd' LIMIT 1`,
+                `SELECT DISTINCT b.id, b.box FROM attributes a JOIN blocks b ON b.id = a.block_id WHERE a.name = 'custom-dailynote-${escapeSqlLiteral(todayCompact)}' AND b.type='d' ORDER BY b.created ASC, b.id ASC`,
             );
-            if (Array.isArray(rows) && rows[0]?.id) todayDocId = String(rows[0].id);
+            todayDocId = pickDiaryDocFromRows(rows);
         } catch { /* ignore */ }
     }
 
     if (!todayDocId) {
-        const nbs = await listNotebooks().catch(() => []);
+        const nbs = hasNbCatalog ? notebooks : await listNotebooks().catch(() => []);
         const openNb = nbs.find((nb) => !nb.closed && !/小驴/.test(nb.name)) || nbs.find((nb) => !nb.closed);
         if (openNb) {
             const { post } = await import("./siyuan-transport");
@@ -1163,23 +1215,35 @@ export async function recordHighFrequencyDiaryEvent(
     });
 
     const deviceId = getOrCreateDeviceId();
-    const shardRes = await appendShardRecord(transport, HOME_STORAGE_PREFIX, deviceId, {
-        eventId,
-        revision: 1,
-        op: "upsert",
-        bizDate,
-        recordedAt,
-        updatedAt: recordedAt,
-        module: input.module,
-        action: input.action,
-        target: input.target,
-        avId: input.avId,
-        amount: amountStr,
-        blockId: writeRes.blockId,
-        managedText: finalText,
-        managedTextHash: sha256Hex(finalText.trim()),
-        extraAttrs,
-    }).catch(() => ({ shardPath: "", shardMonth: "", fileHash: "", count: 0, seq: 0 }));
+    let shardRes: { shardPath: string; shardMonth: string; fileHash: string; count: number; seq: number };
+    try {
+        shardRes = await appendShardRecord(transport, HOME_STORAGE_PREFIX, deviceId, {
+            eventId,
+            revision: 1,
+            op: "upsert",
+            bizDate,
+            recordedAt,
+            updatedAt: recordedAt,
+            module: input.module,
+            action: input.action,
+            target: input.target,
+            avId: input.avId,
+            amount: amountStr,
+            blockId: writeRes.blockId,
+            managedText: finalText,
+            managedTextHash: sha256Hex(finalText.trim()),
+            extraAttrs,
+        });
+    } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        throw new DiaryShardWriteError(`日记事件分片写入失败：${msg}`, {
+            blockId: writeRes.blockId,
+            eventId,
+            docId,
+            op: "upsert",
+            cause: err,
+        });
+    }
 
     return {
         eventId,
@@ -1215,20 +1279,30 @@ export async function deleteDiaryEventWithTombstone(
     const liveText = extractLiveTextFromDom(liveDom?.dom);
     const expectedHash = sha256Hex((params.expectedText ?? liveText).trim());
 
-    await appendShardRecord(transport, HOME_STORAGE_PREFIX, deviceId, {
-        eventId: params.eventId,
-        revision: (params.prevRevision ?? 1) + 1,
-        op: "tombstone",
-        bizDate: params.bizDate,
-        recordedAt: nowIso,
-        deletedAt: nowIso,
-        updatedAt: nowIso,
-        module: params.module,
-        action: params.action,
-        target: params.target,
-        blockId: params.blockId,
-        managedTextHash: expectedHash,
-    }).catch(() => undefined);
+    try {
+        await appendShardRecord(transport, HOME_STORAGE_PREFIX, deviceId, {
+            eventId: params.eventId,
+            revision: (params.prevRevision ?? 1) + 1,
+            op: "tombstone",
+            bizDate: params.bizDate,
+            recordedAt: nowIso,
+            deletedAt: nowIso,
+            updatedAt: nowIso,
+            module: params.module,
+            action: params.action,
+            target: params.target,
+            blockId: params.blockId,
+            managedTextHash: expectedHash,
+        });
+    } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        throw new DiaryShardWriteError(`删除墓碑分片写入失败，已中止删块以防多端复活：${msg}`, {
+            blockId: params.blockId,
+            eventId: params.eventId,
+            op: "tombstone",
+            cause: err,
+        });
+    }
 
     if (!liveDom || liveDom.id !== params.blockId) {
         return { deleted: false, protectedByUserEdit: false };

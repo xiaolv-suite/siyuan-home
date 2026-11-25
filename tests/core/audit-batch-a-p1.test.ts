@@ -44,7 +44,18 @@ describe("Batch A 独立审核 7 项 P1 缺陷全链路回归守卫", () => {
         };
 
         const dailyBlocks = new Map<string, { dom: string; attrs: Record<string, string> }>();
+        const files = new Map<string, string>();
         const kernelHandler = async (url: string, body: any) => {
+            if (url === "/api/file/getFile") {
+                const filePath = String(body?.path ?? "");
+                if (files.has(filePath)) return { code: 0, msg: "", data: files.get(filePath) };
+                return { code: 0, msg: "", data: null };
+            }
+            if (url === "/api/file/putFile") {
+                const filePath = String(body?.path ?? "");
+                if (filePath) files.set(filePath, String(body?.content ?? ""));
+                return { code: 0, msg: "", data: null };
+            }
             if (url === "/api/query/sql") {
                 const stmt = String(body?.stmt ?? "");
                 if (stmt.includes("type='d'") && stmt.includes("custom-dailynote")) {

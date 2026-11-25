@@ -7,7 +7,7 @@
  */
 
 import { loadRowLogs, updateRowLogs, getEntries, appendEntry, removeEntry } from "./rowlog";
-import { recordHighFrequencyDiaryEvent, deleteDiaryEventWithTombstone } from "./diary-envelope";
+import { recordHighFrequencyDiaryEvent, deleteDiaryEventWithTombstone, queryDiaryEventsFromSql } from "./diary-envelope";
 import { bindDialogA11y } from "./dialog-a11y";
 import type { EnergyRecord } from "./fuel";
 import { renderVehicleEnergySection } from "./vehicle-energy-section";
@@ -365,7 +365,7 @@ export async function renderVehicleDetailSections(options: VehicleDetailDrawerOp
                                 action: "maintenance",
                                 target: row.itemID,
                                 bizDate: entry.date,
-                            }).catch(() => undefined);
+                            });
                         }
                         const next = await updateRowLogs(plugin, (latest) => removeEntry(latest, ref.avId!, row.itemID, "maintenance", entry as unknown as Record<string, unknown>));
                         records = getEntries<MaintenanceRecord>(next, ref.avId!, row.itemID, "maintenance");
@@ -412,4 +412,66 @@ export async function renderVehicleDetailSections(options: VehicleDetailDrawerOp
     } catch (error) {
         failVehicleActions(["maintenance"], error);
     }
+
+    // 4. 关联随手记与车务日记时间轴（方案 A：自由随手记可选挂车辆 + 车辆相关日记流聚合）
+    try {
+        const notesWrap = document.createElement("section");
+        notesWrap.id = "lv-vehicle-notes";
+        notesWrap.className = "lv-detail-section lv-domain-sec";
+        body.appendChild(notesWrap);
+        notesWrap.appendChild(mk("h3", "lv-h3-title", t("vehicle.notes.title")));
+
+        const logs = await loadRowLogs(plugin);
+        const quickNotes = getEntries<Record<string, any>>(logs, ref.avId!, row.itemID, "quickflows");
+        const sqlNotes = await queryDiaryEventsFromSql(undefined, { moduleId: "vehicles", targetId: row.itemID }).catch(() => []);
+
+        const merged: Array<{
+            key: string;
+            date: string;
+            summary: string;
+            docId?: string;
+            blockId?: string;
+        }> = [];
+        const seen = new Set<string>();
+        for (const n of [...quickNotes].reverse()) {
+            const key = String(n.diaryEventId || n.diaryBlockId || `${n.date}:${n.detail || n.title || ""}`);
+            if (seen.has(key)) continue;
+            seen.add(key);
+            merged.push({
+                key,
+                date: String(n.date || ""),
+                summary: `${n.date || ""}${n.time ? ` ${n.time}` : ""} · ${n.detail || n.title || ""}${n.tag ? ` ${n.tag}` : ""}`.trim(),
+                docId: n.diaryDocId,
+                blockId: n.diaryBlockId,
+            });
+        }
+        for (const ev of sqlNotes) {
+            const key = String(ev.eventId || ev.blockId);
+            if (seen.has(key)) continue;
+            seen.add(key);
+            merged.push({
+                key,
+                date: ev.bizDate || "",
+                summary: `${ev.bizDate ? `${ev.bizDate} · ` : ""}${ev.content || ""}`.trim(),
+                docId: ev.docId,
+                blockId: ev.blockId,
+            });
+        }
+        merged.sort((a, b) => b.date.localeCompare(a.date));
+
+        if (merged.length === 0) {
+            notesWrap.appendChild(mk("div", "ft__on-surface lv-caption", t("vehicle.notes.empty")));
+        } else {
+            for (const item of merged.slice(0, 10)) {
+                const line = mk("div", "lv-vehicle-log-row");
+                line.appendChild(mk("span", "lv-flex-wrap-anywhere", item.summary));
+                if (item.docId && typeof plugin.showTabDocs === "function") {
+                    const jumpBtn = mk("button", "b3-button b3-button--text lv-btn-text-sm", t("vehicle.notes.openDiary")) as HTMLButtonElement;
+                    jumpBtn.onclick = () => plugin.showTabDocs(item.docId, item.blockId);
+                    line.appendChild(jumpBtn);
+                }
+                notesWrap.appendChild(line);
+            }
+        }
+    } catch { /* soft */ }
 }

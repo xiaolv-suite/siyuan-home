@@ -1203,32 +1203,39 @@
 //   边界=打印输出，注释在此声明）；③ button 一刀切隐藏会连日历格（.lv-cal-cell 本身
 //   是 button）一起杀掉，补豁免。
 @media print {
-    // 269 波（审计发现）：打印时 body 级弹窗/蒙层/通知会一起打进纸——打印只关心面板内容
-    .b3-dialog,
-    .b3-mask,
-    .b3-snackbar,
-    .lv-mask,
-    .lv-modal,
-    .lv-drawer {
+    // 269 波（审计发现）：打印时仅隐藏管家自身弹窗/蒙层/操作栏，绝不污染思源宿主全局 button / .b3-dialog / .b3-mask / .b3-snackbar
+    .lv-home-dialog,
+    .b3-dialog--lvmobile,
+    .lv-energy-dialog,
+    .b3-dialog:has([id^="lv-home-"]),
+    .b3-dialog:has(#lv-detail-body),
+    .b3-dialog:has(.lv-settings),
+    .b3-dialog:has(.lv-home),
+    .b3-dialog:has(.lv-butler) {
         display: none !important;
     }
 
-    .lv-tabbar,
-    .filters,
-    .lv-toolbar,
-    .lv-rem-ops,
-    .lv-qbtn,
-    .lv-memo,
-    .lv-settings__footer,
-    .b3-text-field,
-    .b3-select,
-    button {
-        display: none !important;
-    }
+    .lv-home {
+        .lv-mask,
+        .lv-modal,
+        .lv-drawer,
+        .lv-tabbar,
+        .filters,
+        .lv-toolbar,
+        .lv-rem-ops,
+        .lv-qbtn,
+        .lv-memo,
+        .lv-settings__footer,
+        .b3-text-field,
+        .b3-select,
+        button {
+            display: none !important;
+        }
 
-    // 日历格豁免（见上）：格子是可点 button，打印需保留网格
-    .lv-cal-cell {
-        display: flex !important;
+        // 日历格豁免（见上）：格子是可点 button，打印需保留网格
+        .lv-cal-cell {
+            display: flex !important;
+        }
     }
 
     .lv-home {
@@ -1250,15 +1257,15 @@
         &::after {
             display: none !important;
         }
-    }
 
-    .lv-card {
-        border: 1px solid #d0d7de !important;
-        break-inside: avoid;
-    }
+        .lv-card {
+            border: 1px solid #d0d7de !important;
+            break-inside: avoid;
+        }
 
-    .lv-hero h1 {
-        font-size: 1.2rem;
+        .lv-hero h1 {
+            font-size: 1.2rem;
+        }
     }
 }
 
@@ -1721,6 +1728,36 @@
 // 指标卡四列网格在 ≤480px（手机竖屏）降级为两列，避免文字挤压换行溢出；
 // 弹窗宽度硬编码 px 在窄屏自适应收窄。
 @media (max-width: 480px) {
+    :is(.lv-home, .lv-home-dialog, .lv-energy-dialog, :where(.b3-dialog:has(#lv-detail-body))) {
+        .lv-metric-grid-4 {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .lv-metric-grid-3 {
+            grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+        }
+
+        .lv-life-dim-grid,
+        .lv-dialog-grid-cards {
+            grid-template-columns: 1fr;
+        }
+
+        .lv-csv-map-line {
+            flex-wrap: wrap;
+            .b3-select {
+                width: 100%;
+            }
+        }
+
+        .lv-broken-link-row,
+        .lv-waste-item,
+        .lv-life-hero-card,
+        .lv-rewards-hero-card {
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+    }
+
     .lv-dialog-scroll-body {
         [style*="grid-template-columns:repeat(4, 1fr)"],
         [style*="grid-template-columns:repeat(3, 1fr)"] {

@@ -1419,7 +1419,9 @@
     .lv-drawer-body { padding: 20px 22px; overflow: auto; flex: 1; display: flex; flex-direction: column;
       gap: 20px; scrollbar-width: thin; scrollbar-color: var(--lv-line-strong) transparent; }
     .lv-drawer-foot { display: flex; gap: var(--lv-space-2); padding: var(--lv-space-4) 22px; border-top: 1px solid var(--lv-line); } }
+}
 
+:is(.lv-home, .lv-home-dialog, .lv-energy-dialog, :where(.b3-dialog:has(#lv-detail-body))) {
   .lv-detail-actions {
     display: flex;
     align-items: center;
@@ -1468,6 +1470,9 @@
     gap: 3px;
     .b3-button { justify-content: flex-start; text-align: left; width: 100%; min-height: 32px; font-size: 12px; border-radius: var(--lv-r-1); }
   }
+}
+
+.lv-home {
   .lv-modal { position: absolute; inset: 0; display: grid; place-items: center; z-index: var(--lv-z-modal);
     pointer-events: none;
     // 267 波：关闭态藏出可交互树（配合 inert），visibility 延迟切换保住出场动画
@@ -1528,6 +1533,9 @@
     &:hover { background: var(--lv-accent-soft); border-color: var(--lv-accent); color: var(--lv-accent); }
     &.active { background: var(--lv-accent); color: var(--lv-on-accent); border-color: var(--lv-accent); font-weight: 500; }
   }
+}
+
+:is(.lv-home, .lv-home-dialog, .lv-energy-dialog, :where(.b3-dialog:has(#lv-detail-body))) {
   .lv-form-group {
     display: flex;
     flex-direction: column;
@@ -2080,6 +2088,9 @@
     font-size: 11.5px;
     color: var(--lv-tx-3);
   }
+}
+
+.lv-home {
   .lv-preset-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
   .lv-preset-tag {
     display: inline-flex; align-items: center; min-height: 28px;
@@ -4446,7 +4457,7 @@ body.theme--dark .lv-home {
 // ── 18. 录入与设置细节收口（2026-10）──────────────────────
 // 生产页面同时使用 lv-* 原语和思源 b3 原生控件。这里把两类控件收敛到
 // 同一触控高度/表面语言，避免设置页与新建记录出现一高一矮的“拼装感”。
-.lv-home {
+:is(.lv-home, .lv-home-dialog, .lv-energy-dialog, :where(.b3-dialog:has(#lv-detail-body))) {
   &.lv-settings,
   .lv-settings {
     // 设置页的工作区本身不再透出灰色画布，滚动只发生在内容列。

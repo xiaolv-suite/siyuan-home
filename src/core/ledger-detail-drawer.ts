@@ -99,7 +99,7 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
     function rawFromValue(type: string, v: any): any {
         switch (type) {
             case "block": return v?.block?.content ?? v?.text?.content ?? "";
-            case "number": return v?.number?.isNotEmpty && typeof v.number.content === "number" ? v.number.content : "";
+            case "number": return v?.number?.isNotEmpty !== false && typeof v?.number?.content === "number" ? v.number.content : "";
             case "date": {
                 if (!v?.date || v.date.isNotEmpty === false || !v.date.content) return "";
                 const num = Number(v.date.content);

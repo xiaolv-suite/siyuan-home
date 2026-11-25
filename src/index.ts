@@ -46,7 +46,7 @@ export default class LvHomePlugin extends Plugin {
     };
 
     /** 树状幂等生命周期管理 (CompositeDisposer) */
-    readonly disposer = new CompositeDisposer();
+    disposer = new CompositeDisposer();
     launchpadScope?: CompositeDisposer;
     readonly timeoutIds = new Set<number>();
     schemaCatalog: Record<string, any> = SCHEMA_CATALOG;
@@ -142,6 +142,13 @@ export default class LvHomePlugin extends Plugin {
     updateStatusbar(count: number): void { this.entrypointsController?.updateStatusbar(count); }
 
     async onload() {
+        this.isUnloading = false;
+        this.disposer.dispose();
+        this.disposer = new CompositeDisposer();
+        this.launchpadScope = undefined;
+        this.warmupScheduler.cancel();
+        this.warmupScheduler.isCompleted = false;
+
         if (typeof performance !== "undefined" && typeof performance.mark === "function") {
             performance.mark("lvhome-onload-start");
         }
@@ -372,6 +379,8 @@ export default class LvHomePlugin extends Plugin {
         this.cancelDeferredWarmupSchedule();
         for (const timer of this.timeoutIds) window.clearTimeout(timer);
         this.timeoutIds.clear();
+        this.launchpadScope?.dispose();
+        this.launchpadScope = undefined;
         this.disposer.dispose();
         this.entrypointsController?.dispose();
         this.entrypointsController = undefined;
@@ -383,5 +392,17 @@ export default class LvHomePlugin extends Plugin {
         this.ecosystemController = undefined;
         this.hubListeners.clear();
         this.scanSeq++;
+    }
+
+    async uninstall(): Promise<void> {
+        this.onunload();
+        try {
+            if (typeof localStorage !== "undefined") {
+                localStorage.removeItem("lv_home_device_id_v1");
+                localStorage.removeItem("siyuan_home_quick_defaults");
+            }
+        } catch {
+            /* soft cleanup */
+        }
     }
 }

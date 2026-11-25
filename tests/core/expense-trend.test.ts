@@ -72,15 +72,22 @@ describe("core/expense-trend 家庭支出趋势与异常波动监测（305波）
             expect(r.spikes).toHaveLength(0);
         });
 
-        it("过滤无效金额与非法日期，空数组稳健返回", () => {
+        it("过滤零元与非法日期，支持负数退款抵扣，空数组稳健返回", () => {
             const r = calculateExpenseTrend([
-                { date: "2026-01", amount: -5 },
+                { date: "2026-01", amount: 0 },
                 { date: "bad", amount: 100 },
                 { date: "2026-02", amount: Number.NaN },
             ]);
             expect(r.months).toHaveLength(0);
             expect(r.totalAll).toBe(0);
             expect(r.latestMoM).toBeNull();
+
+            const refunded = calculateExpenseTrend([
+                { date: "2026-01-01", amount: 1000 },
+                { date: "2026-01-05", amount: -250 },
+            ]);
+            expect(refunded.months).toEqual([{ month: "2026-01", total: 750, count: 2 }]);
+            expect(refunded.totalAll).toBe(750);
 
             const empty = calculateExpenseTrend([]);
             expect(empty.months).toEqual([]);

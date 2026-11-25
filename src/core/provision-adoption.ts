@@ -239,8 +239,14 @@ export async function healColumnMapping(
         const { renderLedger, addAttributeViewColumn } = await import("./siyuan");
         const av = await renderLedger(ref.avId);
         const knownColumns: any[] = av?.columns ?? [];
-        const schemaCol = plugin.schemaCatalog?.[moduleId]?.columns?.find((c: any) => c.key === colKey);
-        const colName = (plugin.i18n?.[`field.${colKey}`] ?? schemaCol?.name ?? colKey) as string;
+        const { SCHEMA_CATALOG } = await import("./schema-catalog");
+        const schemaCol = (plugin.schemaCatalog?.[moduleId] ?? SCHEMA_CATALOG[moduleId])?.columns?.find((c: any) => c.key === colKey);
+        const i18nKey = `field.${colKey}`;
+        const fromI18n = plugin.i18n?.[i18nKey] ?? (typeof plugin.i18nText === "function" ? plugin.i18nText(i18nKey) : undefined);
+        const colName = (fromI18n && fromI18n !== i18nKey ? fromI18n : undefined)
+            ?? COMMON_COLUMN_ALIASES[colKey]?.[0]
+            ?? schemaCol?.name
+            ?? colKey;
         const colAliases = new Set([colName, colKey, ...(COMMON_COLUMN_ALIASES[colKey] ?? [])]);
 
         // 1. 尝试在思源当前真实列中通过别名匹配已有列

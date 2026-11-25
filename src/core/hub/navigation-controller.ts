@@ -5,6 +5,7 @@
 
 import { openTab, openMobileFileById, getFrontend, type TProtyleAction } from "siyuan";
 import { lvLaunchpad } from "@/libs/lv-notice-kit";
+import { homeNotify } from "@/libs/notice";
 import { TAB_TYPE } from "@/core/plugin-entrypoints";
 
 export class NavigationController {
@@ -100,16 +101,30 @@ export class NavigationController {
         if (this.isMobileView()) {
             const action: TProtyleAction[] | undefined = primaryTarget === blockId && blockId ? ["cb-get-focus", "cb-get-hl"] : undefined;
             if (typeof openMobileFileById === "function") {
-                openMobileFileById(this.plugin.app, primaryTarget, action);
-            }
-            if (blockId && resolvedDocId && blockId !== resolvedDocId && typeof openMobileFileById === "function") {
-                import("@/core/sql-coalescer").then(({ checkBlockExists }) =>
-                    checkBlockExists(blockId)
-                ).then((exists) => {
-                    if (exists || /^[0-9]{14}-[a-z0-9]{7}$/i.test(blockId)) {
-                        openMobileFileById(this.plugin.app, blockId, ["cb-get-focus", "cb-get-hl"]);
+                if (!resolvedDocId && blockId) {
+                    import("@/core/sql-coalescer").then(({ checkBlockExists }) =>
+                        checkBlockExists(blockId)
+                    ).then((exists) => {
+                        if (exists) {
+                            openMobileFileById(this.plugin.app, blockId, ["cb-get-focus", "cb-get-hl"]);
+                        } else {
+                            homeNotify(this.plugin.i18nText?.("ledger.detachedRowOpenedDoc") || "对应记录在思源中暂无独立块，已取消跳转", 2500, "info");
+                        }
+                    }).catch(() => undefined);
+                } else {
+                    openMobileFileById(this.plugin.app, primaryTarget, action);
+                    if (blockId && resolvedDocId && blockId !== resolvedDocId) {
+                        import("@/core/sql-coalescer").then(({ checkBlockExists }) =>
+                            checkBlockExists(blockId)
+                        ).then((exists) => {
+                            if (exists) {
+                                openMobileFileById(this.plugin.app, blockId, ["cb-get-focus", "cb-get-hl"]);
+                            } else {
+                                homeNotify(this.plugin.i18nText?.("ledger.detachedRowOpenedDoc") || "已打开台账所在文档（该数据行无独立块锚点）", 2500, "info");
+                            }
+                        }).catch(() => undefined);
                     }
-                }).catch(() => undefined);
+                }
             }
             try {
                 this.plugin.entrypointsController?.getMobileController()?.closeMobilePanel();

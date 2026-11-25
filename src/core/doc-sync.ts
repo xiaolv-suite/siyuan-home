@@ -701,6 +701,20 @@ export async function ensureDailyJournalDoc(_plugin: any): Promise<string | unde
 }
 
 /**
+ * 生成汽车台账文档底部的思源原生动态 SQL 嵌入查询块（方案 C：零重复存储、实时汇聚各日日记中的车务记录）
+ */
+export function buildVehicleDiarySqlSectionMarkdown(): string {
+    const sqlStmt = `SELECT b.* FROM blocks b WHERE (instr(b.ial, 'custom-lv-module="vehicles"') > 0 OR instr(b.content, '#车辆') > 0) AND b.type IN ('p', 'i') ORDER BY b.created DESC LIMIT 50`;
+    return [
+        `## 🚗 日记车务动态流水（实时 SQL 聚合）`,
+        ``,
+        `> 💡 自动汇聚散落在每日日记中的车辆加油、充电、维保与关联随手记，点击条目可直达原日记块。`,
+        ``,
+        `{{${sqlStmt}}}`,
+    ].join("\n");
+}
+
+/**
  * 将指定模块的 rowlogs 与续期历史按标准 LifeLog 格式同步写入对应 `/台账 · XXX` 思源文档底部
  */
 export async function syncModuleDocSection(
@@ -713,6 +727,10 @@ export async function syncModuleDocSection(
     if (!ref?.docId || !ref?.avId) return;
 
     try {
+        if (moduleId === "vehicles") {
+            await upsertDocSection(ref.docId, "vehicle-diary-sql", buildVehicleDiarySqlSectionMarkdown());
+        }
+
         const logs = providedLogs ?? (await loadRowLogs(plugin));
         const renewHistory = plugin.runtime?.renewHistory ?? {};
         const prefix = `${ref.avId}|`;
@@ -859,37 +877,32 @@ export async function appendRecentRowLogToDailyNote(
 
         const {
             createSiyuanDiaryTransport,
-            writeDiaryEnvelopeDom,
-            resolveTargetDailyNoteDoc,
+            recordHighFrequencyDiaryEvent,
         } = await import("./diary-envelope");
         const { newSiYuanId } = await import("./siyuan");
         const transport = createSiyuanDiaryTransport(plugin);
-        const { docId: targetDocId } = await resolveTargetDailyNoteDoc(linkedSpec.date, { transport });
         const eventId = typeof (latestEntry as any).diaryEventId === "string" && (latestEntry as any).diaryEventId
             ? String((latestEntry as any).diaryEventId)
             : `evt-${newSiYuanId()}`;
         const blockId = newSiYuanId();
 
-        await writeDiaryEnvelopeDom(transport, {
-            docId: targetDocId,
+        const res = await recordHighFrequencyDiaryEvent(plugin, {
+            eventId,
             blockId,
+            module: moduleId,
+            action: String(latestKind),
+            target: String(matchedKeys[0]?.split("|")[1] || ""),
+            avId: ref.avId,
+            bizDate: linkedSpec.date,
+            recordedAt: String((latestEntry as any).at || new Date().toISOString()),
             text: lineText,
-            attrs: {
-                "custom-lv-source": "siyuan-home",
-                "custom-lv-schema": "home-event-v2",
-                "custom-lv-event-id": eventId,
-                "custom-lv-revision": "1",
-                "custom-lv-type": "event-log",
-                "custom-lv-module": moduleId,
-                "custom-lv-action": String(latestKind),
-                "custom-lv-target": String(matchedKeys[0]?.split("|")[1] || ""),
-                "custom-lv-biz-date": linkedSpec.date,
-                "custom-lv-recorded-at": String((latestEntry as any).at || new Date().toISOString()),
+            extraAttrs: {
                 "custom-lifelog-type": cleanLifelogType(linkedSpec.lifelogType),
                 "custom-lvhome": "1",
             },
+            transport,
         });
-        return { ok: true, line: lineText, docId: targetDocId };
+        return { ok: true, line: lineText, docId: res.docId };
     } catch (e) {
         return { ok: false, error: e instanceof Error ? e.message : String(e) };
     }

@@ -507,6 +507,10 @@ export const COMMON_COLUMN_ALIASES: Record<string, string[]> = {
     violations: ["违章记录", "违章", "违章处罚", "violations"],
     vin: ["车架号", "车辆识别代码", "vin"],
     color: ["颜色", "车身颜色", "外观颜色", "color"],
+    last_fuel_date: ["最近补能日", "最近加油日", "last_fuel_date"],
+    total_fuel_cost: ["累计油电费", "累计油费/电费", "累计油费", "total_fuel_cost"],
+    yearly_fuel_cost: ["本年油电费", "本年油费/电费", "本年油费", "yearly_fuel_cost"],
+    avg_consumption: ["综合油耗/能耗", "综合油耗", "平均油耗", "avg_consumption"],
 };
 
 export interface ProvisionOptions {

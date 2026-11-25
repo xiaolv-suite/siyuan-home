@@ -94,24 +94,33 @@ export interface AiDecompositionOptions {
     reminder: Reminder;
     signal?: AbortSignal;
     chatImpl?: (opts: any) => Promise<{ content: string }>;
-    getConfigImpl?: () => { apiKey?: string; [key: string]: any } | null;
+    getConfigImpl?: () => { apiKey?: string; hasSecret?: boolean; publicFreeEnabled?: boolean; [key: string]: any } | null;
 }
 
 /**
  * 检查是否具备可用 AI 通道（小驴共享 AI / LvAiRouter / lvAiHub / 思源同源 AI）
  */
-export function isAiConfigured(getConfigImpl?: () => { apiKey?: string; [key: string]: any } | null): boolean {
+export function isAiConfigured(
+    getConfigImpl?: () => { apiKey?: string; hasSecret?: boolean; publicFreeEnabled?: boolean; [key: string]: any } | null,
+): boolean {
     try {
         if (getConfigImpl) {
             const cfg = getConfigImpl();
-            return Boolean(cfg?.apiKey && cfg.apiKey.trim().length > 0);
+            return Boolean(
+                cfg?.hasSecret === true ||
+                cfg?.publicFreeEnabled === true ||
+                (cfg?.apiKey && cfg.apiKey.trim().length > 0),
+            );
         }
-        const cfg = lvAi.getConfig();
-        if (cfg?.apiKey && cfg.apiKey.trim().length > 0) return true;
+        const cfg = lvAi.getConfig() as { apiKey?: string; hasSecret?: boolean; publicFreeEnabled?: boolean } | null;
+        if (cfg?.hasSecret === true || cfg?.publicFreeEnabled === true || (cfg?.apiKey && cfg.apiKey.trim().length > 0)) {
+            return true;
+        }
         const w = (typeof window !== "undefined" ? window : {}) as Record<string, any>;
         if ((w.LvAiRouter && typeof w.LvAiRouter.chat === "function") ||
             (w.__LV_AI_ROUTER__ && typeof w.__LV_AI_ROUTER__.chat === "function") ||
-            (w.lvAiHub && typeof w.lvAiHub.runTask === "function")) {
+            (w.lvAiHub && typeof w.lvAiHub.runTask === "function") ||
+            (Array.isArray(w.siyuan?.config?.secrets?.items) && w.siyuan.config.secrets.items.length > 0)) {
             return true;
         }
         return false;

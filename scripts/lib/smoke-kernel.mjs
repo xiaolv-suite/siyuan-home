@@ -101,6 +101,20 @@ function isForbiddenHostWorkspace(workspaceDir) {
  * 3) 必须存在并匹配 .xiaolv-sandbox.json owner marker（含 marker 标识与端口/工作区归属）。
  */
 export async function verifySandboxOwnership(api, { base, markerPath } = {}) {
+    let targetPort = "";
+    if (base) {
+        try {
+            targetPort = new URL(base).port;
+        } catch {
+            targetPort = "";
+        }
+    }
+    if (!targetPort || !/^\d+$/.test(targetPort)) {
+        console.error(`✗ 拒绝清扫残留库：目标地址 ${base || "(missing)"} 缺少有效端口，禁止清扫。`);
+        process.exitCode = 1;
+        return false;
+    }
+
     const notebooks = await listNotebooks(api);
     const foreign = notebooks.filter((n) => !isScratchName(n.name));
     if (foreign.length > 0) {
@@ -119,63 +133,141 @@ export async function verifySandboxOwnership(api, { base, markerPath } = {}) {
         return false;
     }
 
-    const candidates = [
-        markerPath,
-        process.env.XIAOLV_SANDBOX_MARKER_PATH,
-        path.join(workspaceDir, SANDBOX_MARKER_FILENAME),
-        path.join(path.dirname(workspaceDir), SANDBOX_MARKER_FILENAME),
-    ].filter(Boolean);
-
-    let matchedMarker = null;
-    let matchedPath = "";
-    for (const candidate of candidates) {
-        try {
-            if (!fs.existsSync(candidate)) continue;
-            const parsed = JSON.parse(fs.readFileSync(candidate, "utf8"));
-            if (parsed && (parsed.marker === SANDBOX_MARKER_NAME || parsed.owner === "xiaolv-sandbox")) {
-                matchedMarker = parsed;
-                matchedPath = candidate;
-                break;
-            }
-        } catch {
-            // 继续检查候选路径，全部不通过时 Fail-Closed 拒绝
+    let workspaceReal = "";
+    try {
+        const wsStat = fs.lstatSync(workspaceDir);
+        if (!wsStat.isDirectory() || wsStat.isSymbolicLink()) {
+            console.error(`✗ 拒绝清扫残留库：workspaceDir (${workspaceDir}) 非真实目录或含符号链接。`);
+            process.exitCode = 1;
+            return false;
         }
+        workspaceReal = fs.realpathSync(workspaceDir);
+    } catch {
+        console.error(`✗ 拒绝清扫残留库：workspaceDir (${workspaceDir}) 不存在或无法解析真实路径。`);
+        process.exitCode = 1;
+        return false;
     }
 
-    if (!matchedMarker) {
+    if (normalizeFsPath(workspaceReal) !== normalizeFsPath(workspaceDir) || isForbiddenHostWorkspace(workspaceReal)) {
         console.error(
-            `✗ 拒绝清扫残留库：未找到有效沙箱 owner marker（${SANDBOX_MARKER_FILENAME}），禁止对未验明归属的内核删库。`,
+            `✗ 拒绝清扫残留库：workspaceDir (${workspaceDir}) 存在重解析点或指向禁止工作区 (${workspaceReal})。`,
         );
         process.exitCode = 1;
         return false;
     }
 
-    if (base && matchedMarker.port !== undefined) {
-        let targetPort = "";
+    const expectedMarkerPath = path.join(workspaceReal, SANDBOX_MARKER_FILENAME);
+    const expectedMarkerNorm = normalizeFsPath(expectedMarkerPath);
+    const explicitMarker = markerPath ?? process.env.XIAOLV_SANDBOX_MARKER_PATH;
+    if (explicitMarker) {
         try {
-            targetPort = new URL(base).port;
+            const expStat = fs.lstatSync(explicitMarker);
+            if (!expStat.isFile() || expStat.isSymbolicLink()) {
+                console.error(`✗ 拒绝清扫残留库：显式 marker (${explicitMarker}) 不是常规文件或含符号链接。`);
+                process.exitCode = 1;
+                return false;
+            }
+            const expReal = fs.realpathSync(explicitMarker);
+            if (normalizeFsPath(explicitMarker) !== expectedMarkerNorm || normalizeFsPath(expReal) !== expectedMarkerNorm) {
+                console.error(
+                    `✗ 拒绝清扫残留库：owner marker (${explicitMarker}) 不在目标工作区自身 (${expectedMarkerPath})。`,
+                );
+                process.exitCode = 1;
+                return false;
+            }
         } catch {
-            targetPort = "";
-        }
-        if (targetPort && String(matchedMarker.port) !== String(targetPort)) {
-            console.error(
-                `✗ 拒绝清扫残留库：owner marker (${matchedPath}) 端口 ${matchedMarker.port} 与目标 ${targetPort} 不一致。`,
-            );
+            console.error(`✗ 拒绝清扫残留库：显式 marker (${explicitMarker}) 不可读取或不在目标工作区。`);
             process.exitCode = 1;
             return false;
         }
     }
 
-    if (matchedMarker.workspaceDir) {
-        const expectedWs = normalizeFsPath(matchedMarker.workspaceDir);
-        const actualWs = normalizeFsPath(workspaceDir);
-        if (expectedWs !== actualWs) {
-            console.error(
-                `✗ 拒绝清扫残留库：owner marker (${matchedPath}) 工作区 ${expectedWs} 与目标内核 ${actualWs} 不一致。`,
-            );
+    let matchedMarker = null;
+    try {
+        const markerStat = fs.lstatSync(expectedMarkerPath);
+        if (!markerStat.isFile() || markerStat.isSymbolicLink()) {
+            console.error(`✗ 拒绝清扫残留库：owner marker (${expectedMarkerPath}) 不是常规文件或含符号链接。`);
             process.exitCode = 1;
             return false;
         }
+        const markerReal = fs.realpathSync(expectedMarkerPath);
+        if (
+            normalizeFsPath(markerReal) !== expectedMarkerNorm ||
+            normalizeFsPath(fs.realpathSync(path.dirname(markerReal))) !== normalizeFsPath(workspaceReal)
+        ) {
+            console.error(`✗ 拒绝清扫残留库：owner marker (${expectedMarkerPath}) 路径校验存在重解析点。`);
+            process.exitCode = 1;
+            return false;
+        }
+        const parsed = JSON.parse(fs.readFileSync(markerReal, "utf8"));
+        if (parsed && (parsed.marker === SANDBOX_MARKER_NAME || parsed.owner === "xiaolv-sandbox")) {
+            matchedMarker = parsed;
+        }
+    } catch {
+        matchedMarker = null;
+    }
+
+    if (!matchedMarker) {
+        console.error(
+            `✗ 拒绝清扫残留库：目标工作区内未找到有效沙箱 owner marker（${expectedMarkerPath}），禁止对未验明归属的内核删库。`,
+        );
+        process.exitCode = 1;
+        return false;
+    }
+
+    const rawMarkerPort = matchedMarker.port;
+    const markerPortStr = rawMarkerPort === undefined || rawMarkerPort === null ? "" : String(rawMarkerPort).trim();
+    const markerPortNum = Number(markerPortStr);
+    if (
+        !markerPortStr ||
+        !Number.isInteger(markerPortNum) ||
+        markerPortNum < 1 ||
+        markerPortNum > 65535 ||
+        String(markerPortNum) !== markerPortStr ||
+        String(markerPortNum) !== String(Number(targetPort))
+    ) {
+        console.error(
+            `✗ 拒绝清扫残留库：owner marker (${expectedMarkerPath}) 端口无效或与目标 ${targetPort} 不一致（actual="${markerPortStr || "missing"}"）。`,
+        );
+        process.exitCode = 1;
+        return false;
+    }
+
+    const rawMarkerWs = typeof matchedMarker.workspaceDir === "string" ? matchedMarker.workspaceDir.trim() : "";
+    if (!rawMarkerWs || isForbiddenHostWorkspace(rawMarkerWs)) {
+        console.error(
+            `✗ 拒绝清扫残留库：owner marker (${expectedMarkerPath}) 缺少合法 workspaceDir（actual="${rawMarkerWs || "missing"}"）。`,
+        );
+        process.exitCode = 1;
+        return false;
+    }
+
+    let markerWsReal = rawMarkerWs;
+    try {
+        if (fs.existsSync(rawMarkerWs)) {
+            const mWsStat = fs.lstatSync(rawMarkerWs);
+            if (!mWsStat.isDirectory() || mWsStat.isSymbolicLink()) {
+                console.error(`✗ 拒绝清扫残留库：owner marker workspaceDir (${rawMarkerWs}) 非真实目录。`);
+                process.exitCode = 1;
+                return false;
+            }
+            markerWsReal = fs.realpathSync(rawMarkerWs);
+        }
+    } catch {
+        console.error(`✗ 拒绝清扫残留库：owner marker workspaceDir (${rawMarkerWs}) 校验失败。`);
+        process.exitCode = 1;
+        return false;
+    }
+
+    if (
+        normalizeFsPath(rawMarkerWs) !== normalizeFsPath(workspaceReal) ||
+        normalizeFsPath(markerWsReal) !== normalizeFsPath(workspaceReal)
+    ) {
+        console.error(
+            `✗ 拒绝清扫残留库：owner marker (${expectedMarkerPath}) 工作区 ${normalizeFsPath(rawMarkerWs)} 与目标内核 ${normalizeFsPath(workspaceReal)} 不一致。`,
+        );
+        process.exitCode = 1;
+        return false;
     }
 
     return true;

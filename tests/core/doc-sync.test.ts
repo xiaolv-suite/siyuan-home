@@ -10,6 +10,7 @@ import {
     replaceJournalDocPreservingFolds,
     markMemoDoneInDailyNote,
     deleteMemoFromDailyNote,
+    appendMemoToDailyNote,
 } from "@/core/doc-sync";
 import { setTransport } from "@/core/siyuan";
 import { projectRowLogActivities } from "@/core/activity";
@@ -445,5 +446,52 @@ describe("doc-sync (LifeLog 标准语法、年/月/日倒序可折叠大纲与�
         const delCall = calls.find((c) => c.url === "/api/block/deleteBlock");
         expect(delCall).toBeDefined();
         expect(delCall?.body.id).toBe("20261119000000-delblk");
+    });
+
+    it("回归（P1）：未初始化当日日记时 appendMemoToDailyNote 自动探测开放笔记本传 { notebook }，绝不空参调用报 Field [notebook] is required", async () => {
+        const calls: Array<{ url: string; body: any }> = [];
+        setTransport(async (url, body) => {
+            calls.push({ url, body });
+            if (url === "/api/query/sql") return { code: 0, data: [] };
+            if (url === "/api/notebook/lsNotebooks") {
+                return {
+                    code: 0,
+                    data: {
+                        notebooks: [
+                            { id: "nb-home-closed", name: "小驴管家", closed: false },
+                            { id: "nb-main-open", name: "日常笔记", closed: false },
+                        ],
+                    },
+                };
+            }
+            if (url === "/api/filetree/createDailyNote") {
+                if (!body?.notebook) throw new Error("Field [notebook] is required");
+                return { code: 0, data: { id: "20261125000000-newdaily" } };
+            }
+            if (url === "/api/block/appendBlock") {
+                return { code: 0, data: [{ doOperations: [{ id: "20261125000001-memo1" }] }] };
+            }
+            return { code: 0, data: null };
+        });
+
+        const res = await appendMemoToDailyNote({}, { title: "预约洗牙", dueDate: "2026-11-26", id: "m-1" });
+        expect(res.ok).toBe(true);
+        expect(res.docId).toBe("20261125000000-newdaily");
+        const createCall = calls.find((c) => c.url === "/api/filetree/createDailyNote");
+        expect(createCall?.body).toEqual({ notebook: "nb-main-open" });
+    });
+
+    it("回归（P1）：工作区无开放笔记本时 appendMemoToDailyNote 优雅降级返回 ok=false，绝不空参触发红错", async () => {
+        const calls: Array<{ url: string; body: any }> = [];
+        setTransport(async (url, body) => {
+            calls.push({ url, body });
+            if (url === "/api/query/sql") return { code: 0, data: [] };
+            if (url === "/api/notebook/lsNotebooks") return { code: 0, data: { notebooks: [] } };
+            return { code: 0, data: null };
+        });
+
+        const res = await appendMemoToDailyNote({}, { title: "无本测试", dueDate: "2026-11-26" });
+        expect(res.ok).toBe(false);
+        expect(calls.some((c) => c.url === "/api/filetree/createDailyNote")).toBe(false);
     });
 });

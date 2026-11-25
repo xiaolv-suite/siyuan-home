@@ -9,7 +9,8 @@
  */
 import type { Plugin } from "siyuan";
 import type { Reminder } from "@/types";
-import { setCell } from "../siyuan";
+import { listNotebooks, setCell, sql } from "../siyuan";
+import { post } from "../siyuan-transport";
 import { addDays, calculateNextRecurrenceDate, localDateKey, parseDate } from "./rule";
 import { loadRuntime, persistRuntimeUnderLock, withRuntimeSaveLock, reminderKind, toggleReminderPinInRuntime, type HubRuntime, type HandledRecord } from "./runtime";
 
@@ -297,6 +298,58 @@ export interface AddMemoOptions {
     category?: string;
     recurrenceAnchor?: "due" | "completion";
     cycle?: string;
+    notebook?: string;
+}
+
+const PLUGIN_NOTEBOOK_NAME_RE = /小驴|管家|人脉|题库|闪卡|拾遗|生态|空间|exam|contacts|home|checkin|glean/i;
+
+/**
+ * 自动探测可用于创建/定位今日日记的开放笔记本 ID（规避未初始化笔记本首调 createDailyNote({}) 报 Field [notebook] is required）。
+ */
+export async function resolveOpenNotebookForMemo(preferredNotebook?: string): Promise<string | undefined> {
+    const notebooks = await listNotebooks().catch(() => []);
+    if (!Array.isArray(notebooks) || notebooks.length === 0) return undefined;
+    const open = notebooks.filter((nb) => !nb.closed);
+    if (open.length === 0) return undefined;
+    const preferred = preferredNotebook?.trim();
+    if (preferred) {
+        const hit = open.find((nb) => nb.id === preferred && !PLUGIN_NOTEBOOK_NAME_RE.test(nb.name));
+        if (hit) return hit.id;
+    }
+    const primary = open.find((nb) => !PLUGIN_NOTEBOOK_NAME_RE.test(nb.name)) ?? open[0];
+    return primary?.id;
+}
+
+/**
+ * 确保今日日记存在；新建时显式传入 `{ notebook }`，避免空参触发 `Field [notebook] is required`。
+ */
+export async function ensureTodayDailyNoteForMemo(
+    preferredNotebook?: string,
+    today = new Date(),
+): Promise<{ docId: string; notebookId: string } | null> {
+    const todayCompact = localDateKey(today).replace(/-/g, "");
+    try {
+        const existing = await sql<{ id?: string; box?: string }>(
+            `SELECT DISTINCT b.id, b.box FROM attributes a JOIN blocks b ON b.id = a.block_id WHERE a.name = 'custom-dailynote-${todayCompact}' AND b.type = 'd' LIMIT 1`,
+        );
+        const row = Array.isArray(existing) ? existing[0] : undefined;
+        if (row?.id) {
+            const notebookId = row.box || (await resolveOpenNotebookForMemo(preferredNotebook)) || "";
+            return { docId: String(row.id), notebookId };
+        }
+    } catch {
+        /* fallback to notebook probe */
+    }
+    const notebookId = await resolveOpenNotebookForMemo(preferredNotebook);
+    if (!notebookId) return null;
+    try {
+        const created = await post<{ id?: string } | string>("/api/filetree/createDailyNote", { notebook: notebookId });
+        const docId = typeof created === "string" ? created : String(created?.id ?? "");
+        if (!docId) return null;
+        return { docId, notebookId };
+    } catch {
+        return null;
+    }
 }
 
 export async function addMemo(

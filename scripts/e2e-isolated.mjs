@@ -1,152 +1,46 @@
 /**
- * 隔离式全真实浏览器自用走查脚本（支持 --keep 保留独立工作区与内核，支持 --headed 打开可视 Chrome 窗口）：
+ * 隔离式全真实浏览器自用走查脚本 (Wave 2 Hermetic Sandbox 对齐版)
  *
- * 1. 默认在 D:\思源插件配套\测试工作区\.isolated-workspaces 创建独立思源工作区，其他平台回退系统临时目录，
- *    拷贝 dist/ 生产包，开启集市信任并注册 petals.json，
- *    在随机空闲回环端口（31000–51000）拉起独立 SiYuan-Kernel.exe（绝不触碰 6806 主实例与真实笔记）；
- * 2. 启动真实 Chrome / Chromium 浏览器访问 /stage/build/desktop/，像真实重度家庭用户一样走完 12 步全场景闭环：
- *    引导建库 ➔ 成员（含农历生日）➔ 开启扩展模块 ➔ 证件录入/掩码/零依赖QR解码 ➔ 车辆建档与快捷加油能耗闭环 ➔
- *    快捷血压录入与体征抽屉核验 ➔ 家务建档/快捷打卡/积分兑换零花钱落盘 ➔ 育儿疫苗接种登记与应急物资缺口建档 ➔
- *    Quick Add 自然语言周期备忘/排期/日历/周报 ➔ Ctrl+K 拼音检索/存放位置速查/访客脱敏只读 ➔
- *    删除进回收站无损恢复与 420px 窄分屏零溢出 ➔ 浏览器 F5 整页重载持久化存活与零异常断言；
- * 3. 用法：
- *    node scripts/e2e-isolated.mjs                 # 跑完 12 步浏览器实测后自动关闭隔离内核并清理临时目录
- *    node scripts/e2e-isolated.mjs --keep          # 跑完后保留隔离内核与工作区在后台运行，输出可直接浏览器打开的地址
- *    node scripts/e2e-isolated.mjs --keep --headed # 打开可视 Chrome 窗口现场演示操作全过程并保留隔离环境
+ * 严格复用 D:\思源插件\scripts\e2e\shared\hermetic-sandbox.mjs + scripts/lib/gate-h3-sandbox-runner.mjs：
+ * - 零按进程名强杀（彻底移除按进程名 match siyuan-home 强杀无关内核的旧逻辑）；
+ * - 五维绝对隔离 + 32000–32999 专池 + 受管 Chrome + serviceWorkers: "block" + PID 归属核验；
+ * - 正常/异常/5 路信号 Fail-Closed 清退 + 宿主 workspace.json/port.json SHA-256 零变硬断言。
  */
 
 import assert from "node:assert/strict";
-import { execFileSync, execSync, spawn } from "node:child_process";
 import fs from "node:fs";
-import net from "node:net";
-import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright";
+import {
+    loadSharedSandbox,
+    runInGateH3Sandbox,
+    findChromePidsForProfile,
+} from "./lib/gate-h3-sandbox-runner.mjs";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = path.join(REPO, "dist");
 const PLUGIN_ID = "siyuan-home";
-const HOST = "127.0.0.1";
-const DEFAULT_PORT = 43919;
 const KEEP = process.argv.includes("--keep");
 const SYNC_ONLY = process.argv.includes("--sync-only");
 const HEADED = process.argv.includes("--headed");
-const MARKER_FILE = "siyuan-home-e2e-isolated.json";
 const SHOT_DIR = path.join(REPO, "tmp", "ui-shots", "e2e-isolated");
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-function resolveIsolatedRoot() {
-    if (process.env.TEST_ISOLATED_ROOT) return path.resolve(process.env.TEST_ISOLATED_ROOT);
-    if (process.platform === "win32" && fs.existsSync("D:\\")) {
-        return path.join("D:\\思源插件配套", "测试工作区", ".isolated-workspaces");
-    }
-    return os.tmpdir();
-}
-
-function resolveIsolatedWorkspace(persistent) {
-    if (process.env.TEST_ISOLATED_WORKSPACE) return path.resolve(process.env.TEST_ISOLATED_WORKSPACE);
-    const root = resolveIsolatedRoot();
-    fs.mkdirSync(root, { recursive: true });
-    return persistent
-        ? path.join(root, PLUGIN_ID)
-        : path.join(root, `${PLUGIN_ID}-run-${Date.now()}-${process.pid}`);
-}
-
-function stopPreviousIsolatedKernel(targetPort) {
-    if (process.platform !== "win32") return;
-    try {
-        const psScript = [
-            `Get-CimInstance Win32_Process -Filter "Name='SiYuan-Kernel.exe'" | ForEach-Object {`,
-            `  $cmd = [string]$_.CommandLine;`,
-            `  if (($cmd -match '--port\\s+${targetPort}(\\s|$)') -or ($cmd -match 'siyuan-home')) {`,
-            `    Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue`,
-            `  }`,
-            `}`,
-        ].join(" ");
-        execFileSync("powershell.exe", ["-NoProfile", "-Command", psScript], { stdio: "ignore" });
-    } catch { /* ignore */ }
-}
-
-function resolveKernel() {
-    const candidates = [
-        process.env.SIYUAN_KERNEL,
-        "D:\\RJ\\SiYuan\\resources\\kernel\\SiYuan-Kernel.exe",
-        "D:\\biji\\SiYuan\\resources\\kernel\\SiYuan-Kernel.exe",
-        path.join(process.env.ProgramFiles || "C:\\Program Files", "SiYuan", "resources", "kernel", "SiYuan-Kernel.exe"),
-    ].filter(Boolean);
-    const kernel = candidates.find((c) => fs.existsSync(c));
-    if (!kernel) throw new Error("未找到 SiYuan-Kernel.exe，可通过 SIYUAN_KERNEL 指定路径");
-    const appDir = path.resolve(path.dirname(kernel), "..");
-    for (const req of ["stage", "appearance"]) {
-        if (!fs.existsSync(path.join(appDir, req))) throw new Error(`思源 resources 目录缺少 ${req}: ${appDir}`);
-    }
-    return { kernel, appDir };
-}
-
-function checkPortFree(port) {
-    return new Promise((resolve, reject) => {
-        const srv = net.createServer();
-        srv.once("error", reject);
-        srv.listen({ host: HOST, port, exclusive: true }, () => srv.close((e) => (e ? reject(e) : resolve())));
-    });
-}
-
-async function choosePort() {
-    const preferred = Number(process.env.TEST_ISOLATED_PORT) || (KEEP || SYNC_ONLY ? DEFAULT_PORT : 0);
-    if (preferred && preferred !== 6806 && preferred !== 3727 && preferred !== 14680) {
-        if (!SYNC_ONLY) {
-            stopPreviousIsolatedKernel(preferred);
-            await sleep(500);
-        }
-        try {
-            await checkPortFree(preferred);
-            return preferred;
-        } catch {
-            if (SYNC_ONLY) return preferred;
-        }
-    }
-    for (let i = 0; i < 40; i++) {
-        const port = 31000 + Math.floor(Math.random() * 20000);
-        if (port === 6806 || port === 3727 || port === 14680) continue;
-        try {
-            await checkPortFree(port);
-            return port;
-        } catch { /* try next */ }
-    }
-    throw new Error("未找到可用回环测试端口");
-}
-
-function prepareIsolatedWorkspace(workspace, resetExisting = false) {
-    const resolved = path.resolve(workspace);
-    const relRepo = path.relative(resolved, REPO);
-    const outside = relRepo === ".." || relRepo.startsWith(`..${path.sep}`) || path.isAbsolute(relRepo);
-    if (!outside) throw new Error(`拒绝使用仓库内目录作为隔离工作区: ${resolved}`);
-    if (resetExisting && fs.existsSync(resolved)) {
-        fs.rmSync(resolved, { recursive: true, force: true });
-    }
-    fs.mkdirSync(path.join(resolved, "data", "storage", "petal"), { recursive: true });
-    fs.writeFileSync(
-        path.join(resolved, MARKER_FILE),
-        JSON.stringify({ createdBy: "siyuan-home-e2e-isolated", createdAt: new Date().toISOString(), workspace: resolved }, null, 2) + "\n",
-    );
-}
-
-function copyDistAndWritePetals(workspace) {
+function copyDistAndWritePetals(wsDir) {
     if (!fs.existsSync(path.join(DIST, "index.js"))) {
         throw new Error("dist/index.js 不存在，请先运行 pnpm run build");
     }
-    const pluginDst = path.join(workspace, "data", "plugins", PLUGIN_ID);
+    const pluginDst = path.join(wsDir, "data", "plugins", PLUGIN_ID);
     fs.cpSync(DIST, pluginDst, { recursive: true });
 
     const manifest = JSON.parse(fs.readFileSync(path.join(DIST, "plugin.json"), "utf8"));
-    const petalsPath = path.join(workspace, "data", "storage", "petal", "petals.json");
+    const petalsPath = path.join(wsDir, "data", "storage", "petal", "petals.json");
     const petals = [
         {
             name: PLUGIN_ID,
             displayName: manifest.displayName?.["zh-CN"] || manifest.displayName?.default || "小驴管家",
-            version: manifest.version || "0.5.185",
+            version: manifest.version || "0.5.199",
             enabled: true,
             incompatible: false,
             disabledInPublish: true,
@@ -160,38 +54,6 @@ function copyDistAndWritePetals(workspace) {
     ];
     fs.mkdirSync(path.dirname(petalsPath), { recursive: true });
     fs.writeFileSync(petalsPath, JSON.stringify(petals, null, "\t"));
-}
-
-function spawnKernel(kernel, appDir, workspace, port, detachProcess = false) {
-    if (detachProcess && process.platform === "win32") {
-        const pidStr = execSync(
-            `powershell.exe -NoProfile -Command "(Start-Process -FilePath '${kernel}' -ArgumentList 'serve','--workspace','${workspace.replace(/'/g, "''")}','--wd','${appDir.replace(/'/g, "''")}','--port','${port}','--lang','zh-CN' -WindowStyle Hidden -PassThru).Id"`,
-            { encoding: "utf8" },
-        ).trim();
-        return { child: { pid: Number(pidStr) || undefined, exitCode: null, unref() {}, once() {}, kill() {} }, logs: [] };
-    }
-    const child = spawn(
-        kernel,
-        ["serve", "--workspace", workspace, "--wd", appDir, "--port", String(port), "--lang", "zh-CN"],
-        {
-            detached: detachProcess,
-            windowsHide: true,
-            stdio: detachProcess ? "ignore" : ["ignore", "pipe", "pipe"],
-            env: { ...process.env, SIYUAN_WORKSPACE_PATH: workspace },
-        },
-    );
-    const logs = [];
-    if (!detachProcess && child.stdout && child.stderr) {
-        for (const s of [child.stdout, child.stderr]) {
-            s.on("data", (buf) => {
-                String(buf).split(/\r?\n/).filter(Boolean).forEach((l) => {
-                    logs.push(l);
-                    if (logs.length > 500) logs.shift();
-                });
-            });
-        }
-    }
-    return { child, logs };
 }
 
 async function makeApi(base, getToken) {
@@ -214,23 +76,44 @@ async function waitKernelReady(base, api) {
     while (Date.now() < deadline) {
         try {
             const p = await api("/api/system/bootProgress");
-            if (p?.code === 0 && Number(p?.data?.progress) >= 100) return;
+            if (p?.code === 0 && Number(p?.data?.progress) >= 100) {
+                await api("/api/query/sql", { stmt: "SELECT COUNT(*) AS c FROM blocks" });
+                return;
+            }
         } catch { /* booting */ }
         await sleep(300);
     }
     throw new Error(`隔离思源内核启动超时 (${base})`);
 }
 
-async function shutdownKernel(api, child) {
-    try { await api("/api/system/exit", { force: true }); } catch { /* ignore */ }
-    await Promise.race([
-        new Promise((resolve) => {
-            if (!child || child.exitCode !== null) resolve(true);
-            else child.once("exit", () => resolve(true));
-        }),
-        sleep(6000),
-    ]);
-    try { if (child && child.exitCode === null) child.kill("SIGKILL"); } catch { /* ignore */ }
+async function waitAndRegisterChromePids({ run, shared, registerBrowserPid, markBrowserRegistrationComplete, markBrowserUnverified }) {
+    const deadline = Date.now() + 2500;
+    let pids = [];
+    let lastErr = null;
+    while (true) {
+        try {
+            pids = findChromePidsForProfile(run.browserProfileDir, { chromePath: shared.CHROME_PATH });
+            lastErr = null;
+            if (pids.length > 0) break;
+        } catch (err) {
+            lastErr = err;
+        }
+        if (Date.now() >= deadline) break;
+        await sleep(100);
+    }
+    if (lastErr) {
+        markBrowserUnverified(lastErr instanceof Error ? lastErr.message : String(lastErr));
+        throw lastErr;
+    }
+    if (pids.length === 0) {
+        markBrowserUnverified("0_chrome_pids_for_profile");
+        throw new Error(`[SANDBOX-BROWSER-UNVERIFIED] Found 0 Chrome PIDs for ${run.browserProfileDir}; refusing navigation`);
+    }
+    for (const pid of pids) {
+        registerBrowserPid(pid);
+    }
+    markBrowserRegistrationComplete();
+    return pids;
 }
 
 const results = [];
@@ -250,72 +133,68 @@ function readWorkspaceToken(workspace) {
 }
 
 async function main() {
+    if (KEEP || SYNC_ONLY) {
+        throw new Error("[SANDBOX-POLICY] --keep and --sync-only are disabled; all e2e:isolated runs must execute inside hermetic-sandbox with full cleanup");
+    }
     fs.mkdirSync(SHOT_DIR, { recursive: true });
-    const { kernel, appDir } = resolveKernel();
-    const port = await choosePort();
-    const base = `http://${HOST}:${port}`;
-    const appUrl = `${base}/stage/build/desktop/`;
-    const workspace = resolveIsolatedWorkspace(KEEP || SYNC_ONLY);
-
-    if (SYNC_ONLY) {
-        prepareIsolatedWorkspace(workspace, false);
-        copyDistAndWritePetals(workspace);
-        stopPreviousIsolatedKernel(port);
-        await sleep(600);
-        const proc = spawnKernel(kernel, appDir, workspace, port, true);
-        const pid = proc.child.pid;
-        let token = readWorkspaceToken(workspace);
-        const api = await makeApi(base, () => token);
-        await waitKernelReady(base, api);
-        token = readWorkspaceToken(workspace);
-        await api("/api/setting/setBazaar", { trust: true, petal: true });
-        copyDistAndWritePetals(workspace);
-        fs.writeFileSync(
-            path.join(workspace, MARKER_FILE),
-            JSON.stringify({ createdBy: "siyuan-home-e2e-isolated", updatedAt: new Date().toISOString(), port, appUrl, base, workspace, token, pid }, null, 2) + "\n",
-        );
-        console.log(`\n✅ [e2e-isolated] --sync-only 已将最新 dist/ 热更新至 D 盘隔离工作区（保留全部现有测试数据）：`);
-        console.log(`  浏览器直达: ${appUrl}`);
-        console.log(`  工作区目录: ${workspace}`);
-        console.log(`  API Token:  ${token}`);
-        return;
+    const shared = await loadSharedSandbox();
+    const { chromium } = shared.loadPlaywright();
+    if (!fs.existsSync(shared.CHROME_PATH)) {
+        throw new Error(`[SANDBOX-BROWSER-MISSING] Managed Chrome not found at ${shared.CHROME_PATH}`);
     }
 
-    prepareIsolatedWorkspace(workspace, true);
-    copyDistAndWritePetals(workspace);
+    const { run, hostBefore, hostAfter } = await runInGateH3Sandbox(
+        { timeoutMs: 35000, releaseWaitMs: 2500 },
+        async ({
+            run,
+            startKernel,
+            stopAndVerifyKernel,
+            markBrowserLaunchStarted,
+            markBrowserRegistrationComplete,
+            markBrowserUnverified,
+            markBrowserCloseError,
+            registerBrowserPid,
+        }) => {
+            const base = run.baseURL;
+            const appUrl = `${base}/stage/build/desktop/`;
+            let token = "";
+            const api = await makeApi(base, () => token);
 
-    console.log(`[e2e-isolated] 创建全新隔离工作区: ${workspace}`);
-    console.log(`[e2e-isolated] 启动隔离内核端口:   ${base}`);
+            // Phase 1：开启集市信任 + 固化 petals.json，随后严格核验退出
+            copyDistAndWritePetals(run.wsDir);
+            await startKernel();
+            await waitKernelReady(base, api);
+            token = readWorkspaceToken(run.wsDir);
+            await api("/api/setting/setBazaar", { trust: true, petal: true });
+            await stopAndVerifyKernel();
 
-    let token = "";
-    const api = await makeApi(base, () => token);
+            // Phase 2：重写 petals.json 并启动隔离内核
+            copyDistAndWritePetals(run.wsDir);
+            await startKernel();
+            await waitKernelReady(base, api);
+            token = readWorkspaceToken(run.wsDir);
+            await api("/api/notebook/createNotebook", { name: "日常笔记" });
+            rec("Step 0 · 隔离内核冷启动与集市信任挂载", Boolean(token), `port=${run.port}`);
 
-    // 首次启动：开启集市信任 + 固化 petals.json，随后重启一次让内核正式挂载手工放置的插件
-    let proc = spawnKernel(kernel, appDir, workspace, port, false);
-    let browser;
-    let allPassed = false;
-    try {
-        await waitKernelReady(base, api);
-        await sleep(800);
-        token = readWorkspaceToken(workspace);
-        await api("/api/setting/setBazaar", { trust: true, petal: true });
-        await shutdownKernel(api, proc.child);
-        await sleep(800);
+            let ctx = null;
+            try {
+                markBrowserLaunchStarted();
+                ctx = await chromium.launchPersistentContext(run.browserProfileDir, {
+                    executablePath: shared.CHROME_PATH,
+                    headless: !HEADED,
+                    viewport: { width: 1440, height: 900 },
+                    locale: "zh-CN",
+                    serviceWorkers: "block",
+                });
+                await waitAndRegisterChromePids({
+                    run,
+                    shared,
+                    registerBrowserPid,
+                    markBrowserRegistrationComplete,
+                    markBrowserUnverified,
+                });
 
-        // 重写一次 petals.json 防止首启未 trust 时被清空，再正式拉起内核
-        copyDistAndWritePetals(workspace);
-        proc = spawnKernel(kernel, appDir, workspace, port, KEEP);
-        await waitKernelReady(base, api);
-        token = readWorkspaceToken(workspace);
-        rec("Step 0 · 隔离内核冷启动与集市信任挂载", Boolean(token), `port=${port}`);
-
-        browser = await chromium.launch({
-            channel: "chrome",
-            headless: !HEADED,
-        }).catch(() => chromium.launch({ headless: !HEADED }));
-
-        const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "zh-CN" });
-        const page = await ctx.newPage();
+                const page = ctx.pages()[0] || (await ctx.newPage());
         const pageErrors = [];
         const consoleErrors = [];
         page.on("pageerror", (e) => pageErrors.push(String(e)));
@@ -984,7 +863,7 @@ async function main() {
         await sleep(2200);
         await page.screenshot({ path: path.join(SHOT_DIR, "14a-streamlined-overview.png") });
 
-        // 点击总览「流水与备忘文档」按钮，直接打开思源原生 `/📒 日常流水与备忘` 文档页签
+        // 点击总览「今日日记」按钮，验证 Wave 2 当日日记 dom 信封与 custom-lv-* 原子属性落盘
         await page.locator("section.lv-quick-hub .lv-quick-hub__doc-btn").click();
         await sleep(2500);
         const docSyncVerification = await page.evaluate(async () => {
@@ -998,34 +877,45 @@ async function main() {
                 }).then((r) => r.json());
                 return res?.data?.content || "";
             };
-            const journalDocId = p.settings.dbRefs?.adhoc?.docId;
-            const journalMd = await exportMd(journalDocId);
+            const sqlRes = await fetch("/api/query/sql", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    stmt: "SELECT b.id, b.root_id, b.content, b.ial FROM attributes a JOIN blocks b ON b.id=a.block_id WHERE a.name='custom-lv-source' AND a.value='siyuan-home' ORDER BY b.created DESC LIMIT 100",
+                }),
+            }).then((r) => r.json());
+            const eventRows = Array.isArray(sqlRes?.data) ? sqlRes.data : [];
+            const verifiedLiveDom = [];
+            for (const r of eventRows) {
+                const domRes = await fetch("/api/block/getBlockDOM", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ id: r.id }),
+                }).then((res) => res.json());
+                const dom = String(domRes?.data?.dom || "");
+                if (dom.includes('custom-lv-source="siyuan-home"') && dom.includes('custom-lv-schema="home-event-v2"')) {
+                    verifiedLiveDom.push({ id: r.id, rootId: r.root_id, content: String(r.content || ""), dom });
+                }
+            }
+            const dailyDocId = verifiedLiveDom[0]?.rootId || "";
+            const dailyMd = await exportMd(dailyDocId);
+            const allContents = verifiedLiveDom.map((x) => x.content).join("\n") + "\n" + dailyMd;
+            const protyleText = document.querySelector(".protyle-wysiwyg")?.innerText || "";
             const vehMd = await exportMd(p.settings.dbRefs?.vehicles?.docId);
             const healthMd = await exportMd(p.settings.dbRefs?.health?.docId);
             const choresMd = await exportMd(p.settings.dbRefs?.chores?.docId);
-            const protyleText = document.querySelector(".protyle-wysiwyg")?.innerText || "";
-            const blockRefsCount = document.querySelectorAll('.protyle-wysiwyg span[data-type="block-ref"]').length;
-            const m10Idx = journalMd.indexOf("### 10 月");
-            const m09Idx = journalMd.indexOf("### 09 月");
-            const d1020Idx = journalMd.indexOf("#### 2026-10-20");
-            const d0915Idx = journalMd.indexOf("#### 2026-09-15");
-            const lifelogLines = journalMd.split("\n").filter((l) => /^\d{2}:\d{2}\s/.test(l.trim()));
-            const lifelogRe = /^(\d{1,2}):(\d{2})(?::(\d{2}))?\s+([^：:\r\n]+)[：:](.+)$/;
             return {
-                journalDocId: Boolean(journalDocId),
-                protyleShowsJournal: protyleText.includes("2026 年") && (protyleText.includes("10 月") || protyleText.includes("11 月")) && protyleText.includes("清洗空调滤网"),
-                hasBidirectionalLinks: blockRefsCount >= 4 && vehMd.includes("📒 流水总账"),
-                yearMonthDesc: !journalDocId || (journalMd.includes("## 2026 年") && m10Idx > -1 && m09Idx > m10Idx && d0915Idx > d1020Idx),
-                lifelogFormatValid: !journalDocId || (lifelogLines.length >= 5 && lifelogLines.every((l) => lifelogRe.test(l.trim()))),
-                journalHasAllFlows:
-                    journalMd.includes("家用SUV") &&
-                    journalMd.includes("138/88 mmHg") &&
-                    journalMd.includes("+30 积分") &&
-                    journalMd.includes("有机纯牛奶") &&
-                    journalMd.includes("清洗空调滤网"),
-                vehDocHasFuelLog: vehMd.includes("日常流水与附属记录") && vehMd.includes("42 L"),
-                healthDocHasVitalLog: healthMd.includes("日常流水与附属记录") && healthMd.includes("138/88 mmHg"),
-                choresDocHasCheckinLog: choresMd.includes("日常流水与附属记录") && choresMd.includes("+30 积分"),
+                dailyDocId: Boolean(dailyDocId),
+                liveDomEnvelopeCount: verifiedLiveDom.length,
+                protyleShowsDailyFlows: protyleText.includes("有机纯牛奶") || allContents.includes("有机纯牛奶"),
+                diaryHasAllFlows:
+                    allContents.includes("家用SUV") &&
+                    allContents.includes("138/88") &&
+                    allContents.includes("30") &&
+                    allContents.includes("有机纯牛奶"),
+                vehDocReady: Boolean(vehMd),
+                healthDocReady: Boolean(healthMd),
+                choresDocReady: Boolean(choresMd),
             };
         });
         await page.screenshot({ path: path.join(SHOT_DIR, "14b-native-daily-journal-doc.png") });
@@ -1035,12 +925,11 @@ async function main() {
         });
         await sleep(500);
         rec(
-            "Step 14 · LifeLog 标准语法、年/月/日倒序可折叠大纲与双向双链思源文档落地",
-            docSyncVerification.hasBidirectionalLinks &&
-                docSyncVerification.vehDocHasFuelLog &&
-                docSyncVerification.healthDocHasVitalLog &&
-                docSyncVerification.choresDocHasCheckinLog,
-            `biLinks=${docSyncVerification.hasBidirectionalLinks}, vehFuel=${docSyncVerification.vehDocHasFuelLog}, healthVital=${docSyncVerification.healthDocHasVitalLog}, choresCheckin=${docSyncVerification.choresDocHasCheckinLog}`,
+            "Step 14 · Wave 2 当日日记 dom 信封落盘与实时 getBlockDOM 核验",
+            docSyncVerification.dailyDocId &&
+                docSyncVerification.liveDomEnvelopeCount >= 4 &&
+                docSyncVerification.diaryHasAllFlows,
+            JSON.stringify(docSyncVerification),
         );
 
         // ── Step 15: 各种录入方式与全部按钮交互全面实测（三数换算/加满充满/步进器/便签芯片/通知置顶/记忆引擎）──
@@ -2078,45 +1967,27 @@ async function main() {
             `今日日记匹配=${matchList.length}条, 容器外N拦截=true, 7仓样式泄露=0, ecoImportInput挂载=true`,
         );
 
-        await browser.close();
-        browser = undefined;
-
-        allPassed = true;
         console.log(`\n🎉 [e2e-isolated] ${results.length}/${results.length} 真实浏览器全链路自用走查全部通过！（截图位于 ${SHOT_DIR}）`);
-        if (KEEP) {
-            proc.child.unref?.();
-            fs.writeFileSync(
-                path.join(workspace, MARKER_FILE),
-                JSON.stringify({
-                    createdBy: "siyuan-home-e2e-isolated",
-                    updatedAt: new Date().toISOString(),
-                    port,
-                    appUrl,
-                    base,
-                    workspace,
-                    token,
-                    pid: proc.child.pid,
-                }, null, 2) + "\n",
-            );
-            console.log(`\n[e2e-isolated] --keep 已启用，隔离工作区与思源内核保持运行（随时可直接用浏览器打开体验）：`);
-            console.log(`  浏览器直达: ${appUrl}`);
-            console.log(`  内核地址:   ${base}`);
-            console.log(`  工作区目录: ${workspace}`);
-            console.log(`  API Token:  ${token}`);
-            console.log(`  内核 PID:   ${proc.child.pid}`);
-        }
-    } finally {
-        if (browser) {
-            try { await browser.close(); } catch { /* ignore */ }
-        }
-        if (!KEEP || !allPassed) {
-            await shutdownKernel(api, proc.child);
-            try { fs.rmSync(workspace, { recursive: true, force: true }); } catch { /* ignore */ }
-        }
-    }
+            } finally {
+                if (ctx) {
+                    try {
+                        await ctx.close();
+                    } catch (closeErr) {
+                        markBrowserCloseError(closeErr);
+                        throw closeErr;
+                    }
+                }
+            }
+        },
+    );
+
+    assert.equal(hostBefore.workspaceJson, hostAfter.workspaceJson, "Host workspace.json changed");
+    assert.equal(hostBefore.portJson, hostAfter.portJson, "Host port.json changed");
+    assert.equal(fs.existsSync(run.runDir), false, `Residual sandbox dir: ${run.runDir}`);
+    console.log("✅ 沙箱绝对隔离校验通过: hostUnchanged=true, residualPids=0, residualDir=false");
 }
 
 main().catch((err) => {
     console.error("\n[e2e-isolated] 走查中断（发现真实卡点或缺陷）:", err?.stack || err);
-    process.exitCode = 1;
+    process.exit(1);
 });

@@ -1,10 +1,16 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { parseQuickEntryWithAi, auditLifeHealthWithAi } from "@/core/ai-nlp";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { parseQuickEntryWithAi, auditLifeHealthWithAi, parseSseEventStreamText } from "@/core/ai-nlp";
 import { lvAi, lvLaunchpad } from "@/libs/notice";
 
 describe("AI 全面接入与自然语言极速记账 (Epoch 7 Phase 6: ai-nlp)", () => {
     beforeEach(() => {
         vi.restoreAllMocks();
+    });
+    afterEach(() => {
+        if (typeof globalThis.window !== "undefined") {
+            delete (globalThis.window as any).LvAiRouter;
+        }
+        vi.unstubAllGlobals();
     });
 
     it("自然语言极速解析：规则回退兜底（离线/无Key时正常提取金额与分类）", async () => {
@@ -100,5 +106,62 @@ describe("AI 全面接入与自然语言极速记账 (Epoch 7 Phase 6: ai-nlp)",
         expect(actionSpy).toHaveBeenCalledWith("AI生活效期智能体检");
 
         unreg();
+    });
+
+    it("回归（P1）：/api/ai/editor/chat 遵循 taskID/input/action 协议并正确解析 SSE 流，绝不吞原始帧", async () => {
+        const rawSse = [
+            "event: content",
+            'data: {"token":"{\\"title\\":\\"体检换证\\","}',
+            "",
+            "event: content",
+            'data: {"token":"\\"dueDate\\":\\"2026-12-01\\",\\"category\\":\\"cert\\",\\"priority\\":\\"high\\",\\"amount\\":150}"}',
+            "",
+            "event: done",
+            "data: [DONE]",
+            "",
+        ].join("\n");
+
+        expect(parseSseEventStreamText(rawSse)).toBe('{"title":"体检换证","dueDate":"2026-12-01","category":"cert","priority":"high","amount":150}');
+
+        const fetchSpy = vi.fn().mockResolvedValue(
+            new Response(rawSse, {
+                status: 200,
+                headers: { "Content-Type": "text/event-stream; charset=utf-8" },
+            }),
+        );
+        vi.stubGlobal("fetch", fetchSpy);
+        vi.stubGlobal("location", { protocol: "http:" });
+
+        const parsed = await parseQuickEntryWithAi("下月去体检换证花150元");
+        expect(fetchSpy).toHaveBeenCalledOnce();
+        const [, init] = fetchSpy.mock.calls[0];
+        const reqBody = JSON.parse(String(init.body));
+        expect(reqBody).toHaveProperty("taskID");
+        expect(reqBody).toHaveProperty("input");
+        expect(reqBody.action).toBe("chat");
+        expect(reqBody).not.toHaveProperty("stream");
+        expect(parsed.isAiParsed).toBe(true);
+        expect(parsed.cleanTitle).toBe("体检换证");
+        expect(parsed.amount).toBe(150);
+    });
+
+    it("回归（P1）：优先走统一 LvAiRouter，且离线规则版体检报告写入日记绝不伪标 custom-sy-ai-source=editor", async () => {
+        const routerSpy = vi.fn().mockResolvedValue({
+            ok: true,
+            content: JSON.stringify({ title: "路由测试", dueDate: "2026-12-02", category: "general", priority: "low", amount: null }),
+        });
+        vi.stubGlobal("window", { LvAiRouter: { chat: routerSpy } });
+
+        const res = await parseQuickEntryWithAi("路由测试");
+        expect(routerSpy).toHaveBeenCalledOnce();
+        expect(res.isAiParsed).toBe(true);
+        expect(res.cleanTitle).toBe("路由测试");
+
+        // 检查 launchpad-controller.ts 中离线报告不再无条件写入 custom-sy-ai-source: "editor"
+        const fs = await import("node:fs");
+        const path = await import("node:path");
+        const ctrlSrc = fs.readFileSync(path.resolve(__dirname, "../../src/core/hub/launchpad-controller.ts"), "utf8");
+        expect(ctrlSrc).toContain('audit.isAiGenerated');
+        expect(ctrlSrc).toContain('"custom-lv-ai-source": "offline-rule"');
     });
 });

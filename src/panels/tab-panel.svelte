@@ -170,7 +170,6 @@
         }
     }
     onMount(() => {
-        homeEl?.setAttribute("data-lv-ui", "v2");
         void loadScreen(screen);
         if (!historyScreen(history.state)) writeScreenHistory(screen, "replace");
         const onPopState = (event: PopStateEvent) => {

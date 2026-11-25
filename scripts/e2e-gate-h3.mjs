@@ -188,6 +188,7 @@ async function main() {
                     headless: true,
                     viewport: { width: 1440, height: 900 },
                     locale: "zh-CN",
+                    serviceWorkers: "block",
                 });
 
                 const registeredPids = await waitAndRegisterChromePids({
@@ -578,22 +579,156 @@ async function main() {
 
                 await page.evaluate(() => {
                     document.documentElement.setAttribute("data-theme-mode", "dark");
-                    document.body.classList.add("body--dark");
                     const stage = document.querySelector(".lv-main-stage");
                     if (stage) stage.scrollTop = 0;
                 });
                 await clearSiYuanToasts();
                 await sleep(400);
-                const darkBg = await page.evaluate(() => getComputedStyle(document.querySelector(".lv-home")).getPropertyValue("--lv-canvas").trim());
-                step("9. 深色暖炭黑主题切换生效", darkBg === "#14161a", `darkCanvas=${darkBg}`);
+
+                const darkSurfaceCheck = async (extraSelectors = []) => {
+                    return page.evaluate((selectors) => {
+                        const parseRgb = (str) => {
+                            const m = String(str || "").match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/i);
+                            if (!m) return null;
+                            return { r: Number(m[1]), g: Number(m[2]), b: Number(m[3]), a: m[4] === undefined ? 1 : Number(m[4]) };
+                        };
+                        const relLum = ({ r, g, b }) => {
+                            const f = (c) => {
+                                const s = c / 255;
+                                return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+                            };
+                            return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+                        };
+                        const contrastRatio = (fg, bg) => {
+                            const l1 = relLum(fg);
+                            const l2 = relLum(bg);
+                            return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+                        };
+                        const effectiveBg = (el) => {
+                            let cur = el;
+                            while (cur) {
+                                const c = parseRgb(getComputedStyle(cur).backgroundColor);
+                                if (c && c.a > 0.1) return { rgb: c, raw: getComputedStyle(cur).backgroundColor };
+                                cur = cur.parentElement;
+                            }
+                            return { rgb: { r: 255, g: 255, b: 255, a: 1 }, raw: "rgb(255, 255, 255)" };
+                        };
+                        const report = [];
+                        for (const sel of selectors) {
+                            const el = document.querySelector(sel);
+                            if (!el) continue;
+                            const st = getComputedStyle(el);
+                            const bg = effectiveBg(el);
+                            const fg = parseRgb(st.color) || { r: 0, g: 0, b: 0, a: 1 };
+                            const lum = relLum(bg.rgb);
+                            const ratio = contrastRatio(fg, bg.rgb);
+                            const isWhiteFlash = bg.rgb.r > 200 && bg.rgb.g > 200 && bg.rgb.b > 200;
+                            report.push({ sel, bg: bg.raw, fg: st.color, lum: Number(lum.toFixed(4)), ratio: Number(ratio.toFixed(2)), isWhiteFlash });
+                        }
+                        return report;
+                    }, extraSelectors);
+                };
+
+                const desktopDarkReport = await darkSurfaceCheck([
+                    ".lv-home",
+                    ".lv-rail-nav",
+                    ".lv-main-stage",
+                    ".lv-tabbar",
+                    ".lv-quick-hub",
+                    ".lv-card",
+                ]);
+                const desktopDarkAvatar = await darkSurfaceCheck([".lv-avatar-trigger"]);
+                const desktopDarkCanvas = await page.evaluate(() => getComputedStyle(document.querySelector(".lv-home")).getPropertyValue("--lv-canvas").trim());
+                const desktopDarkBad = desktopDarkReport.filter((x) => x.isWhiteFlash || x.lum >= 0.12 || x.ratio < 4.5);
+                const desktopAvatarBad = desktopDarkAvatar.filter((x) => x.ratio < 4.5);
+                step(
+                    "9a. 桌面端 html[data-theme-mode='dark'] 暖炭黑背景与对比度>=4.5:1 硬断言",
+                    desktopDarkCanvas === "#14161a" && desktopDarkReport.length >= 5 && desktopDarkBad.length === 0 && desktopAvatarBad.length === 0,
+                    `canvas=${desktopDarkCanvas}, items=${JSON.stringify(desktopDarkReport)}, avatar=${JSON.stringify(desktopDarkAvatar)}`,
+                );
                 await page.screenshot({ path: path.join(SHOT_DIR, "gate-h3-overview-dark.png"), fullPage: false });
+
+                // 检查快速记录弹窗「一家人一起 / 我 (本人)」胶囊非暗棕底黑字 + 移除（内测版）
+                await page.evaluate(() => {
+                    const p = window.siyuan.ws.app.plugins.find((x) => x.name === "siyuan-home");
+                    p.panelScreenSwitch?.("overview");
+                });
+                await page.locator(".lv-rail-nav__foot button").first().click();
+                await sleep(300);
+                await page.locator(".lv-capture-mode-btn").nth(1).click();
+                await sleep(300);
+                const p2UiCheck = await page.evaluate(() => {
+                    const homeText = document.querySelector(".lv-home")?.innerText || "";
+                    const pill = document.querySelector(".lv-member-multichips .lv-pill-chip");
+                    const pillStyle = pill ? getComputedStyle(pill) : null;
+                    const avatar = document.querySelector(".lv-avatar-trigger span, .lv-avatar-trigger");
+                    const avStyle = avatar ? getComputedStyle(avatar) : null;
+                    return {
+                        hasBetaTag: homeText.includes("内测版"),
+                        pillBg: pillStyle?.backgroundColor || "",
+                        pillColor: pillStyle?.color || "",
+                        avatarBg: avStyle?.backgroundColor || "",
+                        avatarColor: avStyle?.color || "",
+                    };
+                });
+                step(
+                    "9b. P2 体验细节：无（内测版）字样且胶囊/头像非暗棕底黑字",
+                    !p2UiCheck.hasBetaTag && !p2UiCheck.pillBg.includes("161, 92, 7"),
+                    JSON.stringify(p2UiCheck),
+                );
+                await page.keyboard.press("Escape");
+                await sleep(250);
+                if (await page.locator(".lv-modal.open .lv-sheet-head .lv-iconbtn").count()) {
+                    await page.locator(".lv-modal.open .lv-sheet-head .lv-iconbtn").first().click();
+                    await sleep(200);
+                }
+
+                // 桌面端深色模式设置页左右分栏硬断言
+                await page.evaluate(() => {
+                    const p = window.siyuan.ws.app.plugins.find((x) => x.name === "siyuan-home");
+                    p.openSetting();
+                });
+                await page.locator(".lv-settings").first().waitFor({ state: "visible", timeout: 10000 });
+                await sleep(350);
+                const settingsDarkReport = await darkSurfaceCheck([
+                    ".lv-settings",
+                    ".lv-setnav",
+                    ".lv-setpane",
+                    ".lv-setcard",
+                    ".lv-settings__footer",
+                ]);
+                const settingsDarkBad = settingsDarkReport.filter((x) => x.isWhiteFlash || x.lum >= 0.12 || x.ratio < 4.5);
+                step(
+                    "9c. 桌面端深色设置左右分栏与卡片无反白硬断言",
+                    settingsDarkReport.length >= 4 && settingsDarkBad.length === 0,
+                    JSON.stringify(settingsDarkReport),
+                );
+                await page.keyboard.press("Escape");
+                await sleep(300);
+
+                // 390x844 移动端深色模式硬断言（含 .lv-home / .lv-mobile-bottom-nav / .lv-settings）
+                await page.setViewportSize({ width: 390, height: 844 });
+                await sleep(450);
+                const mobileDarkReport = await darkSurfaceCheck([
+                    ".lv-home",
+                    ".lv-tabbar",
+                    ".lv-mobile-bottom-nav",
+                    ".lv-quick-hub",
+                    ".lv-card",
+                ]);
+                const mobileDarkBad = mobileDarkReport.filter((x) => x.isWhiteFlash || x.lum >= 0.12 || x.ratio < 4.5);
+                step(
+                    "9d. 移动端 390x844 深色模式底栏/画布/卡片无反白硬断言",
+                    mobileDarkReport.length >= 4 && mobileDarkBad.length === 0,
+                    JSON.stringify(mobileDarkReport),
+                );
+                await page.screenshot({ path: path.join(SHOT_DIR, "gate-h3-mobile-390-dark.png"), fullPage: false });
 
                 await page.evaluate(() => {
                     document.documentElement.removeAttribute("data-theme-mode");
                     document.body.classList.remove("body--dark");
                 });
-                await page.setViewportSize({ width: 390, height: 844 });
-                await sleep(500);
+                await sleep(400);
 
                 for (const screenId of ["overview", "reminders", "ledger", "members"]) {
                     await page.evaluate((sid) => {

@@ -113,6 +113,7 @@
   --lv-on-accent: #0f1722;
   --lv-accent-soft: rgba(122, 167, 214, .15);
   --lv-accent-glow: rgba(122, 167, 214, .22);
+  --lv-aura: var(--lv-accent-glow);
   --lv-accent-line: rgba(122, 167, 214, .30);
   --lv-data-accent: #6ee7b7;
   --lv-data-2: #34d399;
@@ -127,7 +128,8 @@
   --lv-tx: #eceff4;
   --lv-tx-1: #eceff4;
   --lv-tx-2: #b4bac5;
-  --lv-tx-3: #838a97;
+  --lv-tx-3: #9098a6;
+  --lv-tx-muted: var(--lv-tx-3);
   --lv-warn: #eab364;
   --lv-warn-soft: rgba(234, 179, 100, .13);
   --lv-amber: #eab364;
@@ -2789,7 +2791,12 @@
     &:hover { border-color: var(--lv-accent); background: var(--lv-surface); }
     &.active { background: var(--lv-accent); color: var(--lv-on-accent, #ffffff); border-color: var(--lv-accent); box-shadow: 0 1px 3px rgba(13, 148, 136, 0.25); } }
   .lv-pill-chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-  .lv-pill-chip { cursor: pointer; padding: 2px 10px; min-height: 28px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; border-radius: 999px; user-select: none; touch-action: manipulation;
+  .lv-pill-chip { cursor: pointer; padding: 3px 11px; min-height: 28px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; border-radius: 999px; user-select: none; touch-action: manipulation;
+    background: var(--lv-surface-2); color: var(--lv-tx); border: 1px solid var(--lv-line-strong); font-weight: 500;
+    transition: background var(--lv-t-fast) var(--lv-ease), border-color var(--lv-t-fast) var(--lv-ease), color var(--lv-t-fast) var(--lv-ease);
+    &:hover { background: var(--lv-surface-hover, var(--lv-surface)); border-color: var(--lv-accent-line); color: var(--lv-tx); }
+    &.b3-chip--secondary { background: var(--lv-surface-2); color: var(--lv-tx-2); border: 1px solid var(--lv-line-strong); }
+    &.b3-chip--primary, &.is-active { background: var(--lv-accent-soft); color: var(--lv-accent); border: 1px solid var(--lv-accent); font-weight: 600; }
     @media (max-width: 640px) {
       min-height: 38px;
       padding: 6px 14px;
@@ -2799,14 +2806,18 @@
   .lv-member-chip-all { font-weight: 600; }
   .lv-member-multichips { width: 100%; min-width: 0; }
   .lv-checkbox-label { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; user-select: none; input[type="checkbox"] { cursor: pointer; width: 16px; height: 16px; } }
-  .lv-calc-tip { display: flex; align-items: center; gap: 6px; padding: 5px 8px; margin: 2px 0 8px; background: var(--lv-surface-2, #f8fafc); border-radius: var(--lv-r-2, 6px); font-size: 11px; color: var(--lv-tx-3, #64748b); }
+  .lv-calc-tip { display: flex; align-items: center; gap: 6px; padding: 5px 8px; margin: 2px 0 8px; background: var(--lv-surface-2); border-radius: var(--lv-r-2, 6px); font-size: 11px; color: var(--lv-tx-3); }
   .lv-datetime-col { display: flex; flex-direction: column; gap: 5px; flex: 1; min-width: 0; }
   .lv-datetime-pair { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; }
   .lv-date-field { flex: 1.3 1 120px !important; min-width: 0 !important; }
   .lv-time-field { flex: 1 1 95px !important; min-width: 0 !important; }
   .lv-snap-now-btn { flex: 0 0 auto !important; min-height: 30px !important; padding: 0 8px !important; font-size: 12px !important; display: inline-flex !important; align-items: center !important; gap: 4px !important; white-space: nowrap !important; touch-action: manipulation !important; }
   .lv-dt-quick-bar { display: flex; align-items: center; gap: 6px; }
-  .lv-dt-chip { cursor: pointer; padding: 2px 8px; min-height: 26px; font-size: 11.5px; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; touch-action: manipulation;
+  .lv-dt-chip { cursor: pointer; padding: 2px 9px; min-height: 26px; font-size: 11.5px; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; touch-action: manipulation;
+    background: var(--lv-surface-2); color: var(--lv-tx-2); border: 1px solid var(--lv-line);
+    &:hover { background: var(--lv-surface-hover, var(--lv-surface)); border-color: var(--lv-accent-line); color: var(--lv-tx); }
+    &.b3-chip--secondary { background: var(--lv-surface-2); color: var(--lv-tx-2); border: 1px solid var(--lv-line); }
+    &.b3-chip--primary, &.is-active { background: var(--lv-accent-soft); color: var(--lv-accent); border: 1px solid var(--lv-accent); font-weight: 600; }
     @media (max-width: 640px) {
       min-height: 38px;
       padding: 6px 12px;
@@ -2954,11 +2965,11 @@
 
   .lv-avatar-trigger { width: 32px; height: 32px; min-width: 32px; min-height: 32px; margin: 0; padding: 0; box-sizing: border-box;
     display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; overflow: hidden;
-    border: 1.5px solid var(--lv-line-strong); border-radius: 50%; background: var(--lv-surface-2); color: var(--lv-accent);
-    font-size: 13px; font-weight: 650; cursor: pointer; line-height: 1; transition: border-color var(--lv-t-med) var(--lv-ease), transform var(--lv-t-med) var(--lv-ease);
-    &:hover { border-color: var(--lv-accent); transform: translateY(-1px); }
+    border: 1.5px solid var(--lv-accent); border-radius: 50%; background: var(--lv-accent); color: var(--lv-on-accent);
+    font-size: 13px; font-weight: 700; cursor: pointer; line-height: 1; transition: border-color var(--lv-t-med) var(--lv-ease), transform var(--lv-t-med) var(--lv-ease), filter var(--lv-t-med) var(--lv-ease);
+    &:hover { filter: brightness(1.08); transform: translateY(-1px); }
     img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
-    span { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; border-radius: 50%; background: var(--lv-accent-soft); line-height: 1; text-align: center; } }
+    span { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; border-radius: 50%; background: var(--lv-accent); color: var(--lv-on-accent); font-weight: 700; line-height: 1; text-align: center; } }
   .lv-avatar-dialog { width: min(460px, calc(100vw - 28px)); max-height: min(680px, calc(100dvh - 28px)); overflow: auto; padding: 20px;
     border: 1px solid var(--lv-line-strong); border-radius: var(--lv-r-3); background: var(--lv-surface); color: var(--lv-tx);
     box-shadow: var(--lv-shadow-3);
@@ -2994,6 +3005,15 @@
     input { grid-column: 1 / -1; width: 100%; accent-color: var(--lv-accent); } }
   @media (max-width: 460px) { .lv-avatar-dialog { padding: 16px; } .lv-avatar-trigger { width: 30px; height: 30px; } }
 
+  .lvx-error {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+    padding: 20px 16px; text-align: center; border-radius: var(--lv-r-card);
+    background: var(--lv-surface); border: 1px solid var(--lv-danger); color: var(--lv-tx);
+    .lvx-error__icon { color: var(--lv-danger); }
+    .lvx-error__title { font-size: 14px; font-weight: 600; color: var(--lv-tx); }
+    .lvx-error__desc { font-size: 12.5px; color: var(--lv-tx-2); max-width: 420px; overflow-wrap: anywhere; }
+    .lvx-error__actions { margin-top: 4px; }
+  }
   .lv-alert-banner { display: flex; align-items: center; gap: 12px; padding: 12px 16px; }
   .lv-alert-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
   .lv-quick-expand-icon { font-size: 15px; font-weight: 600; }
@@ -4373,8 +4393,12 @@
 :root[data-theme-mode="dark"] .lv-home,
 html[data-theme-mode="dark"] .lv-home,
 body[data-theme-mode="dark"] .lv-home,
+[data-theme-mode="dark"] .lv-home,
+[data-appearance="dark"] .lv-home,
+html[data-theme="midnight"] .lv-home,
 body.body--dark .lv-home,
 html.dark .lv-home,
+body.dark .lv-home,
 body.theme--dark .lv-home {
   @include dark-surfaces;
   color-scheme: dark;
@@ -5055,7 +5079,7 @@ body.theme--dark .lv-home {
   --b3-theme-success: var(--lv-ok);
   --b3-theme-warning: var(--lv-warn);
   --b3-theme-info: var(--lv-info);
-  --b3-theme-secondary: var(--lv-amber);
+  --b3-theme-secondary: var(--lv-surface-2);
   --b3-list-hover: var(--lv-surface-2);
   --b3-list-icon-hover: var(--lv-surface-2);
 }
@@ -5063,11 +5087,24 @@ body.theme--dark .lv-home {
 :root[data-theme-mode="dark"] .lv-home-dialog,
 html[data-theme-mode="dark"] .lv-home-dialog,
 body[data-theme-mode="dark"] .lv-home-dialog,
+[data-theme-mode="dark"] .lv-home-dialog,
+[data-appearance="dark"] .lv-home-dialog,
+html[data-theme="midnight"] .lv-home-dialog,
 body.body--dark .lv-home-dialog,
 html.dark .lv-home-dialog,
+body.dark .lv-home-dialog,
 body.theme--dark .lv-home-dialog {
   @include dark-surfaces;
   color-scheme: dark;
+  --b3-theme-background: var(--lv-canvas);
+  --b3-theme-surface: var(--lv-surface);
+  --b3-theme-surface-light: var(--lv-surface-2);
+  --b3-theme-surface-lighter: var(--lv-surface-2);
+  --b3-theme-on-background: var(--lv-tx);
+  --b3-theme-on-surface: var(--lv-tx-2);
+  --b3-theme-on-surface-light: var(--lv-tx-3);
+  --b3-border-color: var(--lv-line);
+  --b3-theme-secondary: var(--lv-surface-2);
 }
 
 /* ══════════ 按钮专项：按压反馈 / 忙碌态拦截 / 文字显示 ══════════ */

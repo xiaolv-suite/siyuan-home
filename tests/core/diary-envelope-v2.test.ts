@@ -1,6 +1,7 @@
 import { describe, it, expect, afterEach } from "vitest";
 import {
     DiaryAttributeValidationError,
+    DiaryReadbackVerificationError,
     writeDiaryEnvelopeDom,
     recoverTwoStepIntent,
     appendShardRecord,
@@ -318,5 +319,115 @@ describe("diary-envelope v2：DOM 原子写、Fail-Closed、分片 Tombstone 自
         expect(vehRecords.every((r) => r.sourceInvalidated === true)).toBe(true);
         // 350 - 50 退款 = 300.00（1000 账户互转 flowScope='neutral' 严格过滤不虚增收支！）
         expect(computeNetExpenseTotal(records)).toBe(300);
+    });
+
+    it("5. 回归（P1）：分片瞬时 I/O 或 JSON 损坏一律 Fail-Closed 抛错保留原分片，绝不以 [] 覆盖旧事件", async () => {
+        const { transport, files } = makeMemoryDiaryTransport();
+        const shardPath = "/data/storage/petal/siyuan-home/events/devA-2026-11.json";
+        const original = JSON.stringify([{ eventId: "evt-old-1", seq: 1, op: "upsert" }], null, 2);
+        files.set(shardPath, original);
+
+        // 5a. 模拟瞬时 I/O / 权限错误
+        const origGet = transport.getFileText.bind(transport);
+        transport.getFileText = async () => {
+            throw new Error("EACCES: permission denied");
+        };
+        await expect(
+            appendShardRecord(transport, "/data/storage/petal/siyuan-home", "devA", {
+                eventId: "evt-new-2",
+                revision: 1,
+                op: "upsert",
+                bizDate: "2026-11-25",
+                recordedAt: "2026-11-25T10:00:00+08:00",
+                updatedAt: "2026-11-25T10:00:00+08:00",
+                module: "vehicles",
+                action: "fuel",
+                target: "car-1",
+                blockId: "20261125100000-bk00002",
+                managedTextHash: sha256Hex("new"),
+            }),
+        ).rejects.toThrow("EACCES");
+        expect(files.get(shardPath)).toBe(original);
+
+        // 5b. 模拟 JSON 损坏
+        transport.getFileText = async () => "{corrupt-json";
+        await expect(
+            appendShardRecord(transport, "/data/storage/petal/siyuan-home", "devA", {
+                eventId: "evt-new-3",
+                revision: 1,
+                op: "upsert",
+                bizDate: "2026-11-25",
+                recordedAt: "2026-11-25T10:01:00+08:00",
+                updatedAt: "2026-11-25T10:01:00+08:00",
+                module: "vehicles",
+                action: "fuel",
+                target: "car-1",
+                blockId: "20261125100100-bk00003",
+                managedTextHash: sha256Hex("new3"),
+            }),
+        ).rejects.toThrow();
+        expect(files.get(shardPath)).toBe(original);
+
+        // 5c. 写后读回校验失败抛出 DiaryReadbackVerificationError
+        transport.getFileText = origGet;
+        let reads = 0;
+        transport.getFileText = async (p) => {
+            reads++;
+            if (reads === 2) return "[]"; // 读回陈旧/被篡改内容
+            return origGet(p);
+        };
+        await expect(
+            appendShardRecord(transport, "/data/storage/petal/siyuan-home", "devA", {
+                eventId: "evt-new-4",
+                revision: 1,
+                op: "upsert",
+                bizDate: "2026-11-25",
+                recordedAt: "2026-11-25T10:02:00+08:00",
+                updatedAt: "2026-11-25T10:02:00+08:00",
+                module: "vehicles",
+                action: "fuel",
+                target: "car-1",
+                blockId: "20261125100200-bk00004",
+                managedTextHash: sha256Hex("new4"),
+            }),
+        ).rejects.toThrow(DiaryReadbackVerificationError);
+    });
+
+    it("6. 回归（P1）：同分片 5 路并发 appendShardRecord 串行互斥锁不丢失、seq 严格递增", async () => {
+        const { transport, files } = makeMemoryDiaryTransport();
+        const origGet = transport.getFileText.bind(transport);
+        const origPut = transport.putFile.bind(transport);
+        // 人为放大异步 I/O 窗口，无锁必丢写
+        transport.getFileText = async (p) => {
+            await new Promise((r) => setTimeout(r, 5));
+            return origGet(p);
+        };
+        transport.putFile = async (p, c) => {
+            await new Promise((r) => setTimeout(r, 5));
+            return origPut(p, c);
+        };
+
+        const results = await Promise.all(
+            Array.from({ length: 5 }, (_, idx) =>
+                appendShardRecord(transport, "/data/storage/petal/siyuan-home", "devConcurrent", {
+                    eventId: `evt-c-${idx + 1}`,
+                    revision: 1,
+                    op: "upsert",
+                    bizDate: "2026-11-25",
+                    recordedAt: `2026-11-25T11:0${idx}:00+08:00`,
+                    updatedAt: `2026-11-25T11:0${idx}:00+08:00`,
+                    module: "vehicles",
+                    action: "fuel",
+                    target: "car-1",
+                    blockId: `2026112511000${idx}-bk0000${idx}`,
+                    managedTextHash: sha256Hex(`c-${idx + 1}`),
+                }),
+            ),
+        );
+
+        expect(results.map((r) => r.seq)).toEqual([1, 2, 3, 4, 5]);
+        const saved = JSON.parse(files.get("/data/storage/petal/siyuan-home/events/devConcurrent-2026-11.json")!);
+        expect(saved).toHaveLength(5);
+        expect(saved.map((x: any) => x.eventId)).toEqual(["evt-c-1", "evt-c-2", "evt-c-3", "evt-c-4", "evt-c-5"]);
     });
 });

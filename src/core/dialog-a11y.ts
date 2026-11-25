@@ -16,7 +16,6 @@ export interface DialogA11yOptions {
 export function bindDialogA11y(options: DialogA11yOptions): { restoreFocus: () => void; destroy: () => void } {
     const { dlg, defaultFocus, onClose, trapFocus = true } = options;
     dlg.element?.classList?.add?.("lv-home-dialog");
-    dlg.element?.setAttribute?.("data-lv-ui", "v2");
     const triggerEl = (typeof document !== "undefined" ? document.activeElement : null) as HTMLElement | null;
 
     const restoreFocus = () => {

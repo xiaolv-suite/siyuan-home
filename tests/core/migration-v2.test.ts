@@ -9,6 +9,8 @@ import {
     verifyDrBundleV2,
     extractLegacyMigrationRows,
     RollbackFailClosedError,
+    MigrationLockError,
+    MigrationManifestError,
     type SiyuanMigrationTransport,
 } from "@/core/migration-v2";
 
@@ -273,5 +275,66 @@ describe("migration-v2：8态无损迁移、断点续传、30天回滚与零全�
         expect(blocks.size).toBe(1);
         const manifest = JSON.parse(files.get("/data/storage/petal/siyuan-home/migration-manifest.json")!);
         expect(manifest.state).toBe("COMMITTED_SCHEMA_V2");
+    });
+
+    it("9. 回归（P1）：manifest 损坏/非404读取异常 Fail-Closed + 锁抢占中断 + 活跃迁移租约拒绝交错回滚", async () => {
+        const { transport, files } = makeMigTransport();
+        const rows = extractLegacyMigrationRows({
+            rowlogs: { "av-1|r-1": { fuelings: [{ date: "2026-11-01", totalCost: 100 }] } } as any,
+        });
+
+        // 9a. manifest JSON 损坏必须 Fail-Closed 抛 MigrationManifestError，绝不当作 IDLE 覆盖
+        files.set("/data/storage/petal/siyuan-home/migration-manifest.json", "{broken-json");
+        await expect(
+            runEightStateMigration(transport, {
+                deviceId: "devA",
+                ensureDiaryDoc: async () => "doc-1",
+                backupFiles: { "rowlogs.json": { ok: true } },
+                rows,
+            }),
+        ).rejects.toThrow(MigrationManifestError);
+        expect(files.get("/data/storage/petal/siyuan-home/migration-manifest.json")).toBe("{broken-json");
+
+        // 9b. 活跃迁移租约（PREFLIGHT_LOCK_CHECK / MIGRATING_CHUNK）期间拒绝另一端迁移与交错回滚
+        files.delete("/data/storage/petal/siyuan-home/migration-manifest.json");
+        let sawLockRejectionDuringChunk = false;
+        let sawRollbackRejectionDuringChunk = false;
+        await runEightStateMigration(transport, {
+            deviceId: "devA",
+            ensureDiaryDoc: async () => "doc-1",
+            backupFiles: { "rowlogs.json": { ok: true } },
+            rows,
+            onBeforeChunkRow: async () => {
+                await expect(
+                    runEightStateMigration(transport, {
+                        deviceId: "devB",
+                        ensureDiaryDoc: async () => "doc-1",
+                        backupFiles: { "rowlogs.json": { ok: true } },
+                        rows,
+                    }),
+                ).rejects.toThrow(MigrationLockError);
+                sawLockRejectionDuringChunk = true;
+                await expect(rollbackFromMigration(transport)).rejects.toThrow(RollbackFailClosedError);
+                sawRollbackRejectionDuringChunk = true;
+            },
+        });
+        expect(sawLockRejectionDuringChunk).toBe(true);
+        expect(sawRollbackRejectionDuringChunk).toBe(true);
+
+        // 9c. 批次内租约被另一端篡夺时，cursor 落盘前复验必须 Fail-Closed 抛 MigrationLockError
+        files.delete("/data/storage/petal/siyuan-home/migration-manifest.json");
+        await expect(
+            runEightStateMigration(transport, {
+                deviceId: "devA",
+                ensureDiaryDoc: async () => "doc-1",
+                backupFiles: { "rowlogs.json": { ok: true } },
+                rows,
+                onBeforeCursorPersist: async () => {
+                    const m = JSON.parse(files.get("/data/storage/petal/siyuan-home/migration-manifest.json")!);
+                    m.lockOwnerDeviceId = "devRogue";
+                    files.set("/data/storage/petal/siyuan-home/migration-manifest.json", JSON.stringify(m));
+                },
+            }),
+        ).rejects.toThrow(MigrationLockError);
     });
 });

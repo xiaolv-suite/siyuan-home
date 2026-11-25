@@ -98,7 +98,10 @@ export function renderAttachmentDrawerSection(options: AttachmentDrawerSectionOp
                 await new Promise<void>((resolve) => {
                     confirm(
                         t("ledger.ocrAIConfirmTitle"),
-                        t("ledger.ocrAIConfirmBody").replace("${engine}", model.name || provider),
+                        t("ledger.ocrAIConfirmBody")
+                            .replace("${provider}", provider || "AI")
+                            .replace("${model}", model.name || model.id || provider || "AI")
+                            .replace("${engine}", model.name || provider || "AI"),
                         async () => {
                             try {
                                 await runRecognition();

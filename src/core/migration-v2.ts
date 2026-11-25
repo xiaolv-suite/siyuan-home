@@ -26,6 +26,7 @@ import {
     extractLiveTextFromDom,
     getOrCreateDeviceId,
     HOME_STORAGE_PREFIX,
+    isConfirmedFileNotFoundError,
     resolveTargetDailyNoteDoc,
     sha256Hex,
 } from "./diary-envelope";
@@ -135,6 +136,21 @@ export class MigrationLockError extends Error {
         this.name = "MigrationLockError";
     }
 }
+
+export class MigrationManifestError extends Error {
+    constructor(message: string) {
+        super(`[MIGRATION-MANIFEST-FAIL-CLOSED] ${message}`);
+        this.name = "MigrationManifestError";
+    }
+}
+
+const ACTIVE_MIGRATION_STATES = new Set<MigrationState>([
+    "PREFLIGHT_LOCK_CHECK",
+    "BACKUP_CREATED",
+    "DRY_RUN_PREVIEWED",
+    "MIGRATING_CHUNK",
+    "VERIFIED",
+]);
 
 export class MigrationReconcileError extends Error {
     constructor(message: string) {
@@ -414,13 +430,25 @@ export async function runEightStateMigration(
     };
 }> {
     const store = new MigrationStorageStore(transport, options.storagePrefix);
-    const now = options.nowMs ?? Date.now();
+    const currentNow = () => options.nowMs ?? Date.now();
+    const now = currentNow();
     const leaseMs = options.leaseDurationMs ?? 120_000;
 
     let manifest: MigrationManifest;
     try {
-        manifest = (await store.getJsonFresh<MigrationManifest>("migration-manifest.json")).obj;
-    } catch {
+        const fresh = await store.getJsonFresh<MigrationManifest>("migration-manifest.json");
+        if (!fresh.obj || typeof fresh.obj !== "object" || Array.isArray(fresh.obj)) {
+            throw new MigrationManifestError("migration-manifest.json is not a valid JSON object");
+        }
+        manifest = fresh.obj;
+    } catch (err) {
+        if (!isConfirmedFileNotFoundError(err)) {
+            throw err instanceof MigrationManifestError
+                ? err
+                : new MigrationManifestError(
+                    `Failed to read migration-manifest.json: ${err instanceof Error ? err.message : String(err)}`,
+                );
+        }
         manifest = {
             schemaVersion: 1,
             state: "IDLE",
@@ -450,161 +478,223 @@ export async function runEightStateMigration(
     if (
         manifest.lockOwnerDeviceId &&
         manifest.lockOwnerDeviceId !== options.deviceId &&
+        Number.isFinite(manifest.lockLeaseExpiresAt) &&
         manifest.lockLeaseExpiresAt > now &&
-        manifest.state === "MIGRATING_CHUNK"
+        ACTIVE_MIGRATION_STATES.has(manifest.state)
     ) {
         throw new MigrationLockError(
-            `Migration lock held by device ${manifest.lockOwnerDeviceId} until ${new Date(manifest.lockLeaseExpiresAt).toISOString()}`,
+            `Migration lock held by device ${manifest.lockOwnerDeviceId} in state ${manifest.state} until ${new Date(manifest.lockLeaseExpiresAt).toISOString()}`,
         );
     }
 
-    if (manifest.state === "IDLE" || manifest.state === "ROLLBACK_RESTORED") {
-        manifest.state = "PREFLIGHT_LOCK_CHECK";
-        manifest.lockOwnerDeviceId = options.deviceId;
-        manifest.lockLeaseExpiresAt = now + leaseMs;
-        await store.putJson("migration-manifest.json", manifest);
-    }
-
-    if (!manifest.checksums || Object.keys(manifest.checksums).length === 0 || manifest.state === "PREFLIGHT_LOCK_CHECK") {
-        const checksums: Record<string, string> = {};
-        for (const [fileName, data] of Object.entries(options.backupFiles)) {
-            const bakName = fileName.endsWith(".migrated.bak") ? fileName : `${fileName}.migrated.bak`;
-            const res = await store.putJson(bakName, data);
-            checksums[bakName] = res.sha256;
-        }
-        manifest.checksums = checksums;
-        manifest.expectedTotals = {
-            count: options.rows.length,
-            totalAmount: Number(options.rows.reduce((s, r) => s + r.amount, 0).toFixed(2)),
-        };
-        manifest.cursor = 0;
-        manifest.migratedBlockIds = {};
-        manifest.migratedBlockHashes = {};
-        manifest.state = "BACKUP_CREATED";
-        await store.putJson("migration-manifest.json", manifest);
-    }
-
-    if (manifest.state === "BACKUP_CREATED") {
-        manifest.state = "DRY_RUN_PREVIEWED";
-        await store.putJson("migration-manifest.json", manifest);
-    }
-
-    if (options.dryRunOnly) {
-        return {
-            action: "DRY_RUN_PREVIEWED",
-            manifest,
-            skippedExistingCount: 0,
-            newlyWrittenCount: 0,
-        };
-    }
-
-    manifest.state = "MIGRATING_CHUNK";
-    manifest.lockOwnerDeviceId = options.deviceId;
-    manifest.lockLeaseExpiresAt = now + leaseMs;
-
-    let batchNum = Math.floor(manifest.cursor / MIGRATION_BATCH_SIZE);
-    let skippedExistingCount = 0;
-    let newlyWrittenCount = 0;
-
-    while (manifest.cursor < options.rows.length) {
-        const start = manifest.cursor;
-        const end = Math.min(options.rows.length, start + MIGRATION_BATCH_SIZE);
-        const batchRows = options.rows.slice(start, end);
-        const deterministicIds = batchRows.map((r) => deterministicLegacyEventId(r));
-        const candidates = batchRows.map((row, idx) => {
-            const eventId = deterministicIds[idx];
-            const blockId = deterministicMigrationBlockId(row);
-            const built = buildMigratedDiaryItemDom({ blockId, eventId, row });
-            return { eventId, blockId, textHash: built.textHash };
-        });
-        manifest.pendingCursor = { start, end, deterministicIds, candidates };
-        await store.putJson("migration-manifest.json", manifest);
-
-        const legacyShard: Array<{ eventId: string; blockId: string; amount: number; bizDate: string }> = [];
-        for (let offset = 0; offset < batchRows.length; offset++) {
-            const i = start + offset;
-            if (options.onBeforeChunkRow) {
-                await options.onBeforeChunkRow({ index: i, cursor: manifest.cursor, manifest });
-            }
-            const row = batchRows[offset];
-            const eventId = deterministicIds[offset];
-            const blockId = deterministicMigrationBlockId(row);
-            const built = buildMigratedDiaryItemDom({ blockId, eventId, row });
-
-            const existingId = await existsIdempotencyBlock(transport, eventId, blockId);
-            if (existingId) {
-                skippedExistingCount++;
-                manifest.migratedBlockIds[eventId] = existingId;
-                manifest.migratedBlockHashes[eventId] = built.textHash;
-                legacyShard.push({ eventId, blockId: existingId, amount: row.amount, bizDate: row.bizDate });
-                continue;
-            }
-
-            const docId = await options.ensureDiaryDoc(row.bizDate);
-            await transport.appendBlock(docId, built.dom, "dom");
-            newlyWrittenCount++;
-            manifest.migratedBlockIds[eventId] = blockId;
-            manifest.migratedBlockHashes[eventId] = built.textHash;
-            legacyShard.push({ eventId, blockId, amount: row.amount, bizDate: row.bizDate });
-        }
-
-        await store.putJson(`events/legacy-batch-${batchNum}.json`, legacyShard);
-
-        if (options.onBeforeCursorPersist) {
-            await options.onBeforeCursorPersist({ batchNum, endCursor: end, manifest });
-        }
-
-        manifest.cursor = end;
-        manifest.pendingCursor = null;
-        await store.putJson("migration-manifest.json", manifest);
-        batchNum++;
-    }
-
-    const maxAttempts = Math.max(1, options.reconcileMaxAttempts ?? 30);
-    const pollIntervalMs = Math.max(10, options.reconcilePollIntervalMs ?? 200);
-    let reconcile = await reconcileMigratedBlocksPaginated(transport, 100);
-    for (let attempt = 1; attempt < maxAttempts; attempt++) {
+    const assertOwnedLeaseFresh = async (stage: string): Promise<MigrationManifest> => {
+        const fresh = await store.getJsonFresh<MigrationManifest>("migration-manifest.json");
+        const obj = fresh.obj;
+        const checkNow = currentNow();
         if (
-            reconcile.actualCount >= manifest.expectedTotals.count &&
-            reconcile.actualTotalAmount === manifest.expectedTotals.totalAmount
+            !obj ||
+            typeof obj !== "object" ||
+            Array.isArray(obj) ||
+            obj.lockOwnerDeviceId !== options.deviceId ||
+            !Number.isFinite(obj.lockLeaseExpiresAt) ||
+            obj.lockLeaseExpiresAt <= checkNow
         ) {
-            break;
+            throw new MigrationLockError(
+                `Migration lock lost or expired at ${stage} (owner=${obj?.lockOwnerDeviceId ?? "none"})`,
+            );
         }
-        await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
-        reconcile = await reconcileMigratedBlocksPaginated(transport, 100);
-    }
-    if (
-        reconcile.actualCount !== manifest.expectedTotals.count ||
-        reconcile.actualTotalAmount !== manifest.expectedTotals.totalAmount
-    ) {
-        throw new MigrationReconcileError(
-            `expected=${JSON.stringify(manifest.expectedTotals)}, actual=${reconcile.actualCount}/${reconcile.actualTotalAmount}`,
-        );
-    }
-
-    manifest.state = "VERIFIED";
-    await store.putJson("migration-manifest.json", manifest);
-
-    manifest.schemaVersion = 2;
-    manifest.state = "COMMITTED_SCHEMA_V2";
-    manifest.committedByDeviceId = options.deviceId;
-    manifest.committedAt = new Date(now).toISOString();
-    manifest.lockOwnerDeviceId = null;
-    manifest.lockLeaseExpiresAt = 0;
-    await store.putJson("migration-manifest.json", manifest);
-
-    return {
-        action: "COMMITTED_SCHEMA_V2",
-        manifest,
-        skippedExistingCount,
-        newlyWrittenCount,
-        reconcile: {
-            expectedCount: manifest.expectedTotals.count,
-            actualCount: reconcile.actualCount,
-            expectedTotalAmount: manifest.expectedTotals.totalAmount,
-            actualTotalAmount: reconcile.actualTotalAmount,
-        },
+        return obj;
     };
+
+    const acquireAndVerifyLease = async (nextState?: MigrationState): Promise<void> => {
+        const leaseTs = currentNow() + leaseMs;
+        if (nextState) manifest.state = nextState;
+        manifest.lockOwnerDeviceId = options.deviceId;
+        manifest.lockLeaseExpiresAt = leaseTs;
+        await store.putJson("migration-manifest.json", manifest);
+        const confirmed = await assertOwnedLeaseFresh(`acquire-${manifest.state}`);
+        if (confirmed.lockLeaseExpiresAt !== leaseTs) {
+            throw new MigrationLockError(
+                `Migration lock lease mismatch after write: expected=${leaseTs}, actual=${confirmed.lockLeaseExpiresAt}`,
+            );
+        }
+    };
+
+    let lockAcquired = false;
+    if (manifest.state === "IDLE" || manifest.state === "ROLLBACK_RESTORED") {
+        await acquireAndVerifyLease("PREFLIGHT_LOCK_CHECK");
+        lockAcquired = true;
+    } else if (manifest.state !== "COMMITTED_SCHEMA_V2") {
+        // 断点续跑或接管已过期租约：写入我方租约并 fresh-read 确认归属后才可推进状态机
+        await acquireAndVerifyLease();
+        lockAcquired = true;
+    }
+
+    try {
+        if (!manifest.checksums || Object.keys(manifest.checksums).length === 0 || manifest.state === "PREFLIGHT_LOCK_CHECK") {
+            await assertOwnedLeaseFresh("before-backup");
+            const checksums: Record<string, string> = {};
+            for (const [fileName, data] of Object.entries(options.backupFiles)) {
+                const bakName = fileName.endsWith(".migrated.bak") ? fileName : `${fileName}.migrated.bak`;
+                const res = await store.putJson(bakName, data);
+                checksums[bakName] = res.sha256;
+            }
+            manifest.checksums = checksums;
+            manifest.expectedTotals = {
+                count: options.rows.length,
+                totalAmount: Number(options.rows.reduce((s, r) => s + r.amount, 0).toFixed(2)),
+            };
+            manifest.cursor = 0;
+            manifest.migratedBlockIds = {};
+            manifest.migratedBlockHashes = {};
+            manifest.state = "BACKUP_CREATED";
+            await store.putJson("migration-manifest.json", manifest);
+        }
+
+        if (manifest.state === "BACKUP_CREATED") {
+            await assertOwnedLeaseFresh("before-dry-run-preview");
+            manifest.state = "DRY_RUN_PREVIEWED";
+            await store.putJson("migration-manifest.json", manifest);
+        }
+
+        if (options.dryRunOnly) {
+            manifest.lockOwnerDeviceId = null;
+            manifest.lockLeaseExpiresAt = 0;
+            await store.putJson("migration-manifest.json", manifest);
+            lockAcquired = false;
+            return {
+                action: "DRY_RUN_PREVIEWED",
+                manifest,
+                skippedExistingCount: 0,
+                newlyWrittenCount: 0,
+            };
+        }
+
+        await acquireAndVerifyLease("MIGRATING_CHUNK");
+        lockAcquired = true;
+
+        let batchNum = Math.floor(manifest.cursor / MIGRATION_BATCH_SIZE);
+        let skippedExistingCount = 0;
+        let newlyWrittenCount = 0;
+
+        while (manifest.cursor < options.rows.length) {
+            await assertOwnedLeaseFresh(`before-batch-${batchNum}`);
+
+            const start = manifest.cursor;
+            const end = Math.min(options.rows.length, start + MIGRATION_BATCH_SIZE);
+            const batchRows = options.rows.slice(start, end);
+            const deterministicIds = batchRows.map((r) => deterministicLegacyEventId(r));
+            const candidates = batchRows.map((row, idx) => {
+                const eventId = deterministicIds[idx];
+                const blockId = deterministicMigrationBlockId(row);
+                const built = buildMigratedDiaryItemDom({ blockId, eventId, row });
+                return { eventId, blockId, textHash: built.textHash };
+            });
+            manifest.pendingCursor = { start, end, deterministicIds, candidates };
+            await store.putJson("migration-manifest.json", manifest);
+
+            const legacyShard: Array<{ eventId: string; blockId: string; amount: number; bizDate: string }> = [];
+            for (let offset = 0; offset < batchRows.length; offset++) {
+                const i = start + offset;
+                if (options.onBeforeChunkRow) {
+                    await options.onBeforeChunkRow({ index: i, cursor: manifest.cursor, manifest });
+                }
+                const row = batchRows[offset];
+                const eventId = deterministicIds[offset];
+                const blockId = deterministicMigrationBlockId(row);
+                const built = buildMigratedDiaryItemDom({ blockId, eventId, row });
+
+                const existingId = await existsIdempotencyBlock(transport, eventId, blockId);
+                if (existingId) {
+                    skippedExistingCount++;
+                    manifest.migratedBlockIds[eventId] = existingId;
+                    manifest.migratedBlockHashes[eventId] = built.textHash;
+                    legacyShard.push({ eventId, blockId: existingId, amount: row.amount, bizDate: row.bizDate });
+                    continue;
+                }
+
+                const docId = await options.ensureDiaryDoc(row.bizDate);
+                await transport.appendBlock(docId, built.dom, "dom");
+                newlyWrittenCount++;
+                manifest.migratedBlockIds[eventId] = blockId;
+                manifest.migratedBlockHashes[eventId] = built.textHash;
+                legacyShard.push({ eventId, blockId, amount: row.amount, bizDate: row.bizDate });
+            }
+
+            await store.putJson(`events/legacy-batch-${batchNum}.json`, legacyShard);
+
+            if (options.onBeforeCursorPersist) {
+                await options.onBeforeCursorPersist({ batchNum, endCursor: end, manifest });
+            }
+
+            await assertOwnedLeaseFresh(`before-cursor-persist-${batchNum}`);
+            manifest.cursor = end;
+            manifest.pendingCursor = null;
+            manifest.lockLeaseExpiresAt = currentNow() + leaseMs;
+            await store.putJson("migration-manifest.json", manifest);
+            await assertOwnedLeaseFresh(`after-batch-${batchNum}`);
+            batchNum++;
+        }
+
+        const maxAttempts = Math.max(1, options.reconcileMaxAttempts ?? 30);
+        const pollIntervalMs = Math.max(10, options.reconcilePollIntervalMs ?? 200);
+        let reconcile = await reconcileMigratedBlocksPaginated(transport, 100);
+        for (let attempt = 1; attempt < maxAttempts; attempt++) {
+            if (
+                reconcile.actualCount >= manifest.expectedTotals.count &&
+                reconcile.actualTotalAmount === manifest.expectedTotals.totalAmount
+            ) {
+                break;
+            }
+            await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
+            reconcile = await reconcileMigratedBlocksPaginated(transport, 100);
+        }
+        if (
+            reconcile.actualCount !== manifest.expectedTotals.count ||
+            reconcile.actualTotalAmount !== manifest.expectedTotals.totalAmount
+        ) {
+            throw new MigrationReconcileError(
+                `expected=${JSON.stringify(manifest.expectedTotals)}, actual=${reconcile.actualCount}/${reconcile.actualTotalAmount}`,
+            );
+        }
+
+        manifest.state = "VERIFIED";
+        await store.putJson("migration-manifest.json", manifest);
+
+        manifest.schemaVersion = 2;
+        manifest.state = "COMMITTED_SCHEMA_V2";
+        manifest.committedByDeviceId = options.deviceId;
+        manifest.committedAt = new Date(now).toISOString();
+        manifest.lockOwnerDeviceId = null;
+        manifest.lockLeaseExpiresAt = 0;
+        await store.putJson("migration-manifest.json", manifest);
+        lockAcquired = false;
+
+        return {
+            action: "COMMITTED_SCHEMA_V2",
+            manifest,
+            skippedExistingCount,
+            newlyWrittenCount,
+            reconcile: {
+                expectedCount: manifest.expectedTotals.count,
+                actualCount: reconcile.actualCount,
+                expectedTotalAmount: manifest.expectedTotals.totalAmount,
+                actualTotalAmount: reconcile.actualTotalAmount,
+            },
+        };
+    } catch (err) {
+        if (lockAcquired && !(err instanceof MigrationLockError)) {
+            try {
+                const latest = (await store.getJsonFresh<MigrationManifest>("migration-manifest.json")).obj;
+                if (latest && latest.lockOwnerDeviceId === options.deviceId) {
+                    latest.lockOwnerDeviceId = null;
+                    latest.lockLeaseExpiresAt = 0;
+                    await store.putJson("migration-manifest.json", latest);
+                }
+            } catch { /* preserve original error */ }
+        }
+        throw err;
+    }
 }
 
 /**
@@ -629,10 +719,29 @@ export async function rollbackFromMigration(
 
     let manifest: MigrationManifest;
     try {
-        manifest = (await store.getJsonFresh<MigrationManifest>("migration-manifest.json")).obj;
+        const freshManifest = await store.getJsonFresh<MigrationManifest>("migration-manifest.json");
+        if (!freshManifest.obj || typeof freshManifest.obj !== "object" || Array.isArray(freshManifest.obj)) {
+            throw new RollbackFailClosedError("Invalid migration-manifest.json format");
+        }
+        manifest = freshManifest.obj;
     } catch (err) {
-        throw new RollbackFailClosedError(`Missing migration-manifest.json: ${(err as Error).message}`);
+        if (err instanceof RollbackFailClosedError) throw err;
+        throw new RollbackFailClosedError(`Missing or unreadable migration-manifest.json: ${(err as Error).message}`);
     }
+
+    const assertNoActiveMigrationLease = (m: MigrationManifest) => {
+        if (
+            m.lockOwnerDeviceId &&
+            Number.isFinite(m.lockLeaseExpiresAt) &&
+            m.lockLeaseExpiresAt > now &&
+            ACTIVE_MIGRATION_STATES.has(m.state)
+        ) {
+            throw new RollbackFailClosedError(
+                `[MIGRATION-LOCK-BUSY] Active migration lease held by device ${m.lockOwnerDeviceId} in state ${m.state} until ${new Date(m.lockLeaseExpiresAt).toISOString()}`,
+            );
+        }
+    };
+    assertNoActiveMigrationLease(manifest);
 
     if (manifest.committedAt) {
         const committedMs = Date.parse(manifest.committedAt);
@@ -738,6 +847,17 @@ export async function rollbackFromMigration(
         }
     }
 
+    // 执行破坏性回滚删块前再次 fresh-read 核验互斥租约，防止并发迁移在校验窗口期抢锁启动
+    try {
+        const recheck = (await store.getJsonFresh<MigrationManifest>("migration-manifest.json")).obj;
+        if (recheck && typeof recheck === "object") {
+            assertNoActiveMigrationLease(recheck);
+        }
+    } catch (err) {
+        if (err instanceof RollbackFailClosedError) throw err;
+        throw new RollbackFailClosedError(`Failed to re-verify migration lock before rollback: ${(err as Error).message}`);
+    }
+
     for (const { eventId, blockId, expectedHash } of candidateMap.values()) {
         let domRes: { id: string; dom: string } | null = null;
         try {
@@ -794,6 +914,8 @@ export async function rollbackFromMigration(
 
     manifest.schemaVersion = 1;
     manifest.state = "ROLLBACK_RESTORED";
+    manifest.lockOwnerDeviceId = null;
+    manifest.lockLeaseExpiresAt = 0;
     manifest.pendingCursor = null;
     manifest.migratedBlockIds = {};
     manifest.migratedBlockHashes = {};

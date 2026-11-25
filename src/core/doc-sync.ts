@@ -1112,7 +1112,7 @@ export async function syncRowLogsToSiYuanDocs(plugin: any, logs?: RowLogs): Prom
  */
 export async function appendMemoToDailyNote(
     _plugin: any,
-    memo: { title: string; dueDate: string; priority?: string; category?: string; id?: string },
+    memo: { title: string; dueDate: string; priority?: string; category?: string; id?: string; notebook?: string },
 ): Promise<{ ok: boolean; line?: string; docId?: string; blockId?: string }> {
     try {
         const title = String(memo.title || "生活备忘").replace(/[\r\n]+/g, " ").trim();
@@ -1122,10 +1122,15 @@ export async function appendMemoToDailyNote(
         const memoIdAttr = memo.id ? ` custom-lvhome-memo="${memo.id}"` : "";
         const lineMd = `- [ ] **${title}**${due}${pri}${cat} #备忘\n{: custom-lvhome="1"${memoIdAttr} }`;
 
-        const { appendMarkdownToDailyNote } = await import("@/libs/lv-notice-kit");
-        // 铁律：待办备忘新建一律落入思源原生默认当日日记，绝不传入管家专属笔记本
-        const res = await appendMarkdownToDailyNote(lineMd);
-        return { ok: res.ok, line: lineMd, docId: res.docId, blockId: res.blockId };
+        const { ensureTodayDailyNoteForMemo } = await import("./hub/actions");
+        const ensured = await ensureTodayDailyNoteForMemo(memo.notebook);
+        if (!ensured?.docId) {
+            return { ok: false, line: lineMd };
+        }
+
+        // 铁律：待办备忘新建一律落入思源原生默认当日日记，先探测开放笔记本并显式传 { notebook } 建日记再直接追加，绝不空参调用 createDailyNote({})
+        const blockId = await appendBlock(ensured.docId, lineMd);
+        return { ok: true, line: lineMd, docId: ensured.docId, blockId: blockId || undefined };
     } catch {
         return { ok: false };
     }

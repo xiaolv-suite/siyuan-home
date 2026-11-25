@@ -128,7 +128,9 @@ export class LaunchpadController {
                             recordedAt: new Date().toISOString(),
                             text: `🏥 AI生活效期体检 (${audit.auditDate}) · 紧急 ${audit.urgentCount} 项 · 临期 ${audit.upcomingCount} 项\n${audit.reportText}`,
                             extraAttrs: {
-                                "custom-sy-ai-source": "editor",
+                                ...(audit.isAiGenerated
+                                    ? { "custom-sy-ai-source": "editor" }
+                                    : { "custom-lv-ai-source": "offline-rule" }),
                                 "custom-lv-ai-task": "life-health-audit",
                                 "custom-lv-ai-generated": String(audit.isAiGenerated),
                                 "custom-lv-ai-urgent": String(audit.urgentCount),
@@ -336,7 +338,11 @@ export class LaunchpadController {
         this.plugin.settings.enabledModules = Array.from(new Set([...this.plugin.settings.enabledModules, ...moduleIds]));
         const shouldInitMembers = !this.plugin.settings.members || this.plugin.settings.members.length === 0;
 
-        homeNotify(this.plugin.i18nText("wiz.provisioning").replace("${n}", String(moduleIds.length)), 4000, "info");
+        if (moduleIds.length > 0) {
+            homeNotify(this.plugin.i18nText("wiz.provisioning").replace("${n}", String(moduleIds.length)), 4000, "info");
+        } else {
+            homeNotify(this.plugin.i18nText("wiz.provisioningBase"), 3000, "info");
+        }
         const provisioning = await this.plugin.ensureCoreLedgers();
         if (!this.plugin.settings.dbRefs?.members?.avId) {
             try {
@@ -393,8 +399,10 @@ export class LaunchpadController {
                 8000,
                 "error",
             );
-        } else {
+        } else if (moduleIds.length > 0) {
             homeNotify(this.plugin.i18nText("wiz.provisioned").replace("${n}", String(moduleIds.length)), 3000, "info");
+        } else {
+            homeNotify(this.plugin.i18nText("wiz.provisionedBase"), 3000, "info");
         }
 
         await this.plugin.refreshHub(undefined, true);

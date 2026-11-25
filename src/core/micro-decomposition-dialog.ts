@@ -56,12 +56,12 @@ export function openMicroDecompositionDialog(options: OpenMicroDecompositionDial
             </div>
 
             <div class="lv-stale-ai-bar" style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
-                <button type="button" id="lv-stale-ai-btn" class="b3-button b3-button--outline lv-btn-ai-decompose" ${aiReady ? "" : "disabled"} style="display: inline-flex; align-items: center; gap: 6px;">
+                <button type="button" id="lv-stale-ai-btn" class="b3-button b3-button--outline lv-btn-ai-decompose" style="display: inline-flex; align-items: center; gap: 6px;">
                     <span>🤖</span>
                     <span id="lv-stale-ai-label">${esc(t("stale.aiDecompose") || "AI 帮我拆解")}</span>
                 </button>
                 <span id="lv-stale-ai-tip" class="lv-caption" style="font-size: 11.5px; color: var(--lv-tx-3);">
-                    ${aiReady ? (t("stale.aiReadyHint") || "小驴 AI 专家一键解析为 3 条极小微行动") : (t("stale.aiNotConfigured") || "未配置小驴共享 AI，可在设置中配置（手动拆解随时可用）")}
+                    ${aiReady ? (t("stale.aiReadyHint") || "小驴 AI 专家一键解析为 3 条极小微行动") : (t("stale.aiNotConfigured") || "未检测到独立 AI 密钥时将自动尝试思源/共享 AI 路由（点击查看引导，手动拆解随时可用）")}
                 </span>
             </div>
 
@@ -121,8 +121,8 @@ export function openMicroDecompositionDialog(options: OpenMicroDecompositionDial
 
     cancelBtn.onclick = () => dlg.destroy();
 
-    // AI 帮拆逻辑
-    if (aiBtn && aiReady) {
+    // AI 帮拆逻辑（不永久禁用按钮；未配置时点击给出清晰中文引导）
+    if (aiBtn) {
         aiBtn.onclick = async () => {
             if (aiBtn.disabled) return;
             aiBtn.disabled = true;
@@ -141,10 +141,15 @@ export function openMicroDecompositionDialog(options: OpenMicroDecompositionDial
                     errEl.textContent = t("stale.aiEmptyTip") || "AI 未返回有效步骤，可直接在下方手动输入";
                 }
             } catch (err) {
-                const isNoCfg = err instanceof Error && err.message.includes("AI_NOT_CONFIGURED");
+                const msg = err instanceof Error ? err.message : String(err);
+                const isNoCfg = msg.includes("AI_NOT_CONFIGURED") || /未配置.*API\s*Key|未配置可用\s*AI/i.test(msg);
+                const guideMsg = "尚未配置可用 AI 服务：请在「小驴罗盘 → AI 设置」或「思源设置 → AI」配置模型与密钥后重试（当前可直接在下方手动填写 1～3 步微行动）";
                 errEl.textContent = isNoCfg
-                    ? (t("stale.aiNotConfigured") || "未配置 AI 凭据")
-                    : (t("stale.aiFailed") || `AI 请求失败: ${err instanceof Error ? err.message : String(err)}`);
+                    ? guideMsg
+                    : (t("stale.aiFailed") !== "stale.aiFailed" && t("stale.aiFailed") ? t("stale.aiFailed") : `AI 请求失败: ${err instanceof Error ? err.message : String(err)}`);
+                if (isNoCfg && aiTip) {
+                    aiTip.textContent = "可在小驴罗盘 AI 设置中一键配置，或直接手动拆解";
+                }
             } finally {
                 aiBtn.disabled = false;
                 aiLabel.textContent = t("stale.aiDecompose") || "AI 帮我拆解";

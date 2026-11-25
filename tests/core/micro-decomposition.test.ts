@@ -277,5 +277,52 @@ describe("micro-decomposition (顽固事项 5 分钟微拆解核心套件)", () 
                 expect.objectContaining({ priority: "high", category: "微拆解" }),
             );
         });
+
+        it("回归（P1）：未配置 lvAi 时 #lv-stale-ai-btn 不得永久禁用，点击给出清晰中文配置引导", async () => {
+            const { openMicroDecompositionDialog } = await import("@/core/micro-decomposition-dialog");
+            const { lvAi } = await import("@/libs/notice");
+            vi.spyOn(lvAi, "getConfig").mockReturnValue({ apiKey: "" } as any);
+
+            let capturedHtml = "";
+            const mockElements: Record<string, any> = {
+                "#lv-stale-step-1": { value: "", focus: vi.fn() },
+                "#lv-stale-step-2": { value: "", focus: vi.fn() },
+                "#lv-stale-step-3": { value: "", focus: vi.fn() },
+                "#lv-stale-ai-btn": { disabled: false, onclick: null },
+                "#lv-stale-ai-label": { textContent: "" },
+                "#lv-stale-ai-tip": { textContent: "" },
+                "#lv-stale-err": { textContent: "" },
+                "#lv-stale-cancel": { onclick: null },
+                "#lv-stale-submit": { disabled: false, onclick: null },
+            };
+
+            class MockDialog {
+                element = {
+                    classList: { add: vi.fn(), contains: vi.fn() },
+                    querySelector: (sel: string) => mockElements[sel] ?? null,
+                    querySelectorAll: () => [],
+                    addEventListener: vi.fn(),
+                    removeEventListener: vi.fn(),
+                };
+                destroy = vi.fn();
+                constructor(opts: { content: string }) {
+                    capturedHtml = opts.content;
+                }
+            }
+
+            openMicroDecompositionDialog({
+                plugin: { showMessage: vi.fn() },
+                reminder: mockReminder,
+                t: (k) => k,
+                DialogCls: MockDialog,
+            });
+
+            expect(capturedHtml).not.toMatch(/id="lv-stale-ai-btn"[^>]*\bdisabled\b/);
+            expect(typeof mockElements["#lv-stale-ai-btn"].onclick).toBe("function");
+
+            await mockElements["#lv-stale-ai-btn"].onclick();
+            expect(mockElements["#lv-stale-err"].textContent).toContain("尚未配置可用 AI 服务");
+            expect(mockElements["#lv-stale-ai-btn"].disabled).toBe(false);
+        });
     });
 });

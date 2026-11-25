@@ -24,6 +24,7 @@ import {
     newSiYuanId,
     listNotebooks,
     createDocWithMd,
+    KernelError,
 } from "./siyuan";
 
 export const CUSTOM_IAL_NAME_REGEX = /^custom-[a-z][a-z0-9-]*$/;
@@ -496,6 +497,44 @@ export function getWriteShardMonth(recordedAt: string): string {
     return m[1];
 }
 
+const shardWriteLocks = new Map<string, Promise<unknown>>();
+
+function withShardWriteLock<T>(shardPath: string, fn: () => Promise<T>): Promise<T> {
+    const prev = shardWriteLocks.get(shardPath) ?? Promise.resolve();
+    const next = prev.catch(() => undefined).then(fn);
+    const marker = next.catch(() => undefined);
+    shardWriteLocks.set(shardPath, marker);
+    void marker.finally(() => {
+        if (shardWriteLocks.get(shardPath) === marker) {
+            shardWriteLocks.delete(shardPath);
+        }
+    });
+    return next;
+}
+
+export function isConfirmedFileNotFoundError(err: unknown): boolean {
+    if (err instanceof KernelError) {
+        return (
+            err.code === 404 ||
+            /\b(?:404|ENOENT)\b|file\s+not\s+found|no\s+such\s+file|does\s+not\s+exist|not\s+exist|not\s*found|不存在|找不到/i.test(
+                err.kernelMsg,
+            )
+        );
+    }
+    if (err && typeof err === "object") {
+        const rec = err as { code?: unknown; status?: unknown };
+        if (rec.code === "ENOENT" || rec.code === 404 || rec.status === 404) {
+            return true;
+        }
+    }
+    if (err instanceof Error && !(err instanceof SyntaxError)) {
+        return /^(?:404|ENOENT)$|\bHTTP\s*404\b|\bENOENT\b|file\s+not\s+found|no\s+such\s+file|does\s+not\s+exist|not\s+exist|不存在|找不到/i.test(
+            err.message,
+        );
+    }
+    return false;
+}
+
 export async function appendShardRecord(
     transport: SiyuanDiaryTransport,
     storagePrefix: string,
@@ -505,27 +544,46 @@ export async function appendShardRecord(
     const timestamp = record.recordedAt || record.deletedAt || record.updatedAt;
     const shardMonth = getWriteShardMonth(timestamp);
     const shardPath = `${storagePrefix}/events/${deviceId}-${shardMonth}.json`;
-    let records: ShardEventRecord[] = [];
-    try {
-        const txt = await transport.getFileText(shardPath);
-        const parsed = JSON.parse(txt);
-        if (Array.isArray(parsed)) records = parsed as ShardEventRecord[];
-    } catch {
-        // 新分片文件
-    }
-    const maxSeq = records.reduce((m, r) => Math.max(m, Number(r.seq || 0)), 0);
-    const seq = record.seq && record.seq > 0 ? record.seq : maxSeq + 1;
-    const fullRecord: ShardEventRecord = { ...record, seq } as ShardEventRecord;
-    records.push(fullRecord);
-    const serialized = JSON.stringify(records, null, 2);
-    await transport.putFile(shardPath, serialized);
-    return {
-        shardPath,
-        shardMonth,
-        fileHash: sha256Hex(serialized),
-        count: records.length,
-        seq,
-    };
+
+    return withShardWriteLock(shardPath, async () => {
+        let records: ShardEventRecord[] = [];
+        try {
+            const txt = await transport.getFileText(shardPath);
+            const parsed = JSON.parse(txt);
+            if (!Array.isArray(parsed)) {
+                throw new Error(`[DIARY-SHARD-CORRUPT] Shard ${shardPath} is not a JSON array`);
+            }
+            records = parsed as ShardEventRecord[];
+        } catch (err) {
+            if (!isConfirmedFileNotFoundError(err)) {
+                throw err instanceof Error ? err : new Error(String(err));
+            }
+            // 仅确认 404 / ENOENT / 不存在时视作新空分片，其余瞬时 I/O、权限或 JSON 损坏一律 Fail-Closed 抛错保留原文件
+            records = [];
+        }
+
+        const maxSeq = records.reduce((m, r) => Math.max(m, Number(r.seq || 0)), 0);
+        const seq = record.seq && record.seq > 0 ? record.seq : maxSeq + 1;
+        const fullRecord: ShardEventRecord = { ...record, seq } as ShardEventRecord;
+        records.push(fullRecord);
+        const serialized = JSON.stringify(records, null, 2);
+        const expectedHash = sha256Hex(serialized);
+        await transport.putFile(shardPath, serialized);
+
+        // 写后读回校验：确保分片真实落盘且未遭截断或并发覆盖
+        const readBack = await transport.getFileText(shardPath);
+        if (sha256Hex(readBack) !== expectedHash) {
+            throw new DiaryReadbackVerificationError(`Shard readback hash mismatch for ${shardPath}`);
+        }
+
+        return {
+            shardPath,
+            shardMonth,
+            fileHash: expectedHash,
+            count: records.length,
+            seq,
+        };
+    });
 }
 
 export async function readShardFresh(

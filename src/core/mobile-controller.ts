@@ -113,7 +113,6 @@ export function createMobileController(options: MobileControllerOptions): Mobile
         }
 
         dialog.element.classList.add("b3-dialog--lvmobile", "lv-home-dialog");
-        dialog.element.setAttribute("data-lv-ui", "v2");
         dialog.element.querySelector?.(".b3-dialog")?.classList.add("b3-dialog--lvmobile", "lv-home-dialog");
 
         // visualViewport 动态高度与软键盘自适应监听

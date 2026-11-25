@@ -208,7 +208,7 @@ export async function quickAdjustRowQty(options: QuickAdjustRowQtyOptions): Prom
     }
     const next = Math.max(0, cur + delta);
     try {
-        await setCell(ref.avId, colId, row.itemID, { type: "number", number: { content: next } });
+        await setCell(ref.avId, colId, row.itemID, { type: "number", number: { content: next, isNotEmpty: true } });
         if (!row.cells[colId]) row.cells[colId] = { type: "number", number: {} };
         row.cells[colId].number = { content: next, isNotEmpty: true };
         showMessageFn(`${delta > 0 ? "+1" : "-1"} (${next})`, 1500, "info");

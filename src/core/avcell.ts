@@ -142,12 +142,12 @@ export function cellValue(
             return { type: "checkbox", checkbox: { checked: Boolean(v) } };
         case "number": {
             if (typeof v === "number" && Number.isFinite(v)) {
-                return { type: "number", number: { content: v } };
+                return { type: "number", number: { content: v, isNotEmpty: true } };
             }
             if (typeof v === "string" && v.trim() !== "") {
                 const num = Number(v.trim());
                 if (Number.isFinite(num)) {
-                    return { type: "number", number: { content: num } };
+                    return { type: "number", number: { content: num, isNotEmpty: true } };
                 }
             }
             if (ctx?.allowEmptyNumber && (v === "" || v === null || v === undefined)) {

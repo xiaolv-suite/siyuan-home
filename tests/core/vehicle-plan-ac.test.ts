@@ -137,9 +137,9 @@ describe("老板 msg#3880：汽车台账与快速记录方案 A + 方案 C 联�
             "yearly_fuel_cost",
             "avg_consumption",
         ]));
-        expect(writtenCells.find((w) => w.keyID === "col-mileage")?.value).toEqual({ type: "number", number: { content: 1500 } });
-        expect(writtenCells.find((w) => w.keyID === cols.total_fuel_cost)?.value).toEqual({ type: "number", number: { content: 580 } });
-        expect(writtenCells.find((w) => w.keyID === cols.avg_consumption)?.value).toEqual({ type: "number", number: { content: 7 } });
+        expect(writtenCells.find((w) => w.keyID === "col-mileage")?.value).toEqual({ type: "number", number: { content: 1500, isNotEmpty: true } });
+        expect(writtenCells.find((w) => w.keyID === cols.total_fuel_cost)?.value).toEqual({ type: "number", number: { content: 580, isNotEmpty: true } });
+        expect(writtenCells.find((w) => w.keyID === cols.avg_consumption)?.value).toEqual({ type: "number", number: { content: 7, isNotEmpty: true } });
     });
 
     it("方案 A1-快速加油联动：saveQuickFuelingRecord 同步回写里程与汽车主表汇总列", async () => {
@@ -229,9 +229,9 @@ describe("老板 msg#3880：汽车台账与快速记录方案 A + 方案 C 联�
             isFull: true,
         });
 
-        expect(writtenCells.find((w) => w.keyID === "c-mileage")?.value).toEqual({ type: "number", number: { content: 20000 } });
-        expect(writtenCells.find((w) => w.keyID === "c-total")?.value).toEqual({ type: "number", number: { content: 320 } });
-        expect(writtenCells.find((w) => w.keyID === "c-year")?.value).toEqual({ type: "number", number: { content: 320 } });
+        expect(writtenCells.find((w) => w.keyID === "c-mileage")?.value).toEqual({ type: "number", number: { content: 20000, isNotEmpty: true } });
+        expect(writtenCells.find((w) => w.keyID === "c-total")?.value).toEqual({ type: "number", number: { content: 320, isNotEmpty: true } });
+        expect(writtenCells.find((w) => w.keyID === "c-year")?.value).toEqual({ type: "number", number: { content: 320, isNotEmpty: true } });
         expect(writtenCells.find((w) => w.keyID === "c-last")?.value?.date?.isNotEmpty).toBe(true);
     });
 

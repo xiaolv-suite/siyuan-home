@@ -791,6 +791,17 @@ export async function setCell(avID: string, keyID: string, itemID: string, value
         };
     }
 
+    if (payloadValue && typeof payloadValue === "object" && (payloadValue as { type?: string }).type === "number") {
+        const rawNum = (payloadValue as { number?: { content?: unknown; isNotEmpty?: boolean } }).number;
+        if (rawNum && rawNum.isNotEmpty === undefined && typeof rawNum.content === "number" && Number.isFinite(rawNum.content)) {
+            payloadValue = {
+                ...(payloadValue as Record<string, unknown>),
+                type: "number",
+                number: { ...rawNum, isNotEmpty: true },
+            };
+        }
+    }
+
     await post("/api/av/setAttributeViewBlockAttr", { avID, keyID, itemID, value: payloadValue }, requestOptions);
 }
 

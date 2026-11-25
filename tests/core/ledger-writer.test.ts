@@ -20,7 +20,7 @@ describe("ledger-writer 写入网关", () => {
         const date = toLedgerCell("date", "2026-10-31") as { date: { content: number; isNotEmpty: boolean } };
         expect(typeof date.date.content).toBe("number");
         expect(date.date.isNotEmpty).toBe(true);
-        expect(toLedgerCell("number", "12.5")).toEqual({ type: "number", number: { content: 12.5 } });
+        expect(toLedgerCell("number", "12.5")).toEqual({ type: "number", number: { content: 12.5, isNotEmpty: true } });
         expect(toLedgerCell("number", "abc")).toBeNull();
         expect(toLedgerCell("relation", "m-kid", members)).toEqual({ type: "relation", relation: { blockIDs: ["av-kid"], contents: null } });
         expect(toLedgerCell("relation", "m-unlinked", members)).toBeNull();
@@ -49,7 +49,7 @@ describe("ledger-writer 写入网关", () => {
             block: { id: "row-1", content: "小明家务积分兑换零花钱" },
             rich: null,
         });
-        expect(byKey["k-amount"]).toEqual({ type: "number", number: { content: 3.5 } });
+        expect(byKey["k-amount"]).toEqual({ type: "number", number: { content: 3.5, isNotEmpty: true } });
         expect((byKey["k-date"] as any).date.content).toBeTypeOf("number");
         expect(byKey["k-member"]).toEqual({ type: "relation", relation: { blockIDs: ["av-kid"], contents: null } });
         expect((byKey["k-cat"] as any).mSelect).toEqual([{ content: "reward" }]);

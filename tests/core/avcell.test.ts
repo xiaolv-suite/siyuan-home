@@ -49,12 +49,12 @@ describe("avcell 内核兼容层（R8 select 写读双形态）", () => {
             expect(emptyDate.date.isNotEmpty).toBe(false);
         });
 
-        it("正确构造数字单元格（兼容 number 及字符串数字）", () => {
+        it("正确构造数字单元格（兼容 number 及字符串数字，且强制携带 isNotEmpty: true）", () => {
             const numCell = cellValue("number", 100) as any;
-            expect(numCell).toEqual({ type: "number", number: { content: 100 } });
+            expect(numCell).toEqual({ type: "number", number: { content: 100, isNotEmpty: true } });
 
             const strNumCell = cellValue("number", " 99.5 ") as any;
-            expect(strNumCell).toEqual({ type: "number", number: { content: 99.5 } });
+            expect(strNumCell).toEqual({ type: "number", number: { content: 99.5, isNotEmpty: true } });
 
             expect(cellValue("number", "")).toBeNull();
             expect(cellValue("number", "abc")).toBeNull();

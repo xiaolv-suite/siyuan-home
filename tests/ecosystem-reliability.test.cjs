@@ -1528,12 +1528,12 @@ test('ECO-034: LvAiRouter referrals registry, 5-tier metadata, testAllTiers conc
         assert.ok(prefHtml.includes('lv-ai-node-public_free'), 'Must include Tier 4 node');
         assert.ok(prefHtml.includes('lv-ai-node-rule_fallback'), 'Must include Tier 5 node');
 
-        // 五张分级卡
-        assert.ok(prefHtml.includes('Tier 1 · 思源内核智能体'), 'Must include Tier 1 card');
-        assert.ok(prefHtml.includes('Tier 2 · 用户自配商用 API'), 'Must include Tier 2 card');
-        assert.ok(prefHtml.includes('Tier 3 · 本地 Ollama 离线推理'), 'Must include Tier 3 card');
-        assert.ok(prefHtml.includes('Tier 4 · 公开免密免费通道'), 'Must include Tier 4 card');
-        assert.ok(prefHtml.includes('Tier 5 · 本地轻量规则离线兜底'), 'Must include Tier 5 card');
+        // 五张分级卡（直白中文命名，零开发黑话）
+        assert.ok(prefHtml.includes('第 1 级 · 思源内置智能体'), 'Must include Tier 1 card');
+        assert.ok(prefHtml.includes('第 2 级 · 自配商用 API'), 'Must include Tier 2 card');
+        assert.ok(prefHtml.includes('第 3 级 · 本地 Ollama 离线推理'), 'Must include Tier 3 card');
+        assert.ok(prefHtml.includes('第 4 级 · 公开免密免费通道'), 'Must include Tier 4 card');
+        assert.ok(prefHtml.includes('第 5 级 · 本地轻量规则离线保底'), 'Must include Tier 5 card');
 
         // 推荐厂商注册与推广链接体系
         assert.ok(prefHtml.includes('lv-ai-referrals-grid'), 'Must render referrals grid');
@@ -1692,7 +1692,7 @@ test('ECO-029: UI prefs settings section renders, persists, and disables per mas
         const listeners = {};
         const classSet = new Set();
         const el = {
-            tagName: tag, children: [], className: '', textContent: '', id: '',
+            tagName: tag, children: [], className: '', textContent: '', id: '', style: {},
             type: '', checked: false, disabled: false,
             classList: {
                 add: c => classSet.add(c),
@@ -1740,13 +1740,24 @@ test('ECO-029: UI prefs settings section renders, persists, and disables per mas
         assert.equal(mockDoc.documentElement.getAttribute('data-lv-mascot'), 'on');
         const { createLvUiPrefsSection, loadLvUiPrefs, resolveEffectiveMotion, LV_UI_PREFS_STORAGE_KEY, LV_UI_PREFS_EVENT } = c.api;
 
-        // 1. 结构：标题 + 三档 segmented + 三开关；默认 full 全开可用
-        const section = createLvUiPrefsSection();
-        assert.equal(findByClass(section, 'lv-uipref__title').textContent, '外观与动效');
+        // 1. Ruling 1 (msg#4009): 默认/单插件调用收敛为隐藏空节点；仅 scope === 'ecosystem' 渲染唯一完整卡（精简为动效总档 + 庆祝效果）
+        const hiddenDefault = createLvUiPrefsSection();
+        assert.equal(hiddenDefault.style.display, 'none', 'default/plugin scope must collapse to display:none');
+        assert.equal(hiddenDefault.getAttribute('hidden'), 'true');
+        assert.equal(hiddenDefault.children.length, 0);
+        hiddenDefault.destroy();
+
+        const hiddenPlugin = createLvUiPrefsSection({ scope: 'plugin' });
+        assert.equal(hiddenPlugin.style.display, 'none', 'explicit plugin scope must collapse to display:none');
+        assert.equal(hiddenPlugin.children.length, 0);
+
+        const section = createLvUiPrefsSection({ scope: 'ecosystem' });
+        assert.equal(findByClass(section, 'lv-uipref__title').textContent, '动态与庆祝效果');
         const segBtns = findAll(section, el => el.className === 'lv-uipref__seg-btn');
         assert.equal(segBtns.length, 3);
         const inputs = findAll(section, el => el.tagName === 'input');
-        assert.equal(inputs.length, 3);
+        assert.equal(inputs.length, 1, 'only celebration switch should be rendered (mascot & glow removed per Ruling 1)');
+        assert.equal(inputs[0].getAttribute('aria-label'), '庆祝效果');
         assert.deepEqual(segBtns.map(b => b.getAttribute('aria-pressed')), ['true', 'false', 'false']);
         for (const input of inputs) {
             assert.equal(input.checked, true);
@@ -1754,11 +1765,11 @@ test('ECO-029: UI prefs settings section renders, persists, and disables per mas
         }
         assert.ok(mockDoc.getElementById('lv-uipref-styles'), 'scoped styles injected once');
 
-        // 2. 点「关闭」→ 生态键持久化 + 控件态即时刷新 + 全部开关禁用
+        // 2. 点「关闭」→ 生态键持久化 + 控件态即时刷新 + 庆祝开关禁用
         segBtns.find(b => b.textContent === '关闭').dispatch('click');
         assert.equal(JSON.parse(w.localStorage.getItem(LV_UI_PREFS_STORAGE_KEY)).effectLevel, 'off');
         assert.deepEqual(segBtns.map(b => b.getAttribute('aria-pressed')), ['false', 'false', 'true']);
-        for (const input of inputs) assert.equal(input.disabled, true, 'off gate disables every sub switch');
+        for (const input of inputs) assert.equal(input.disabled, true, 'off gate disables celebration switch');
 
         // 3. 回 full 后取消庆祝 → 持久化且生效决议关闭
         segBtns.find(b => b.textContent === '完整').dispatch('click');
@@ -1768,13 +1779,12 @@ test('ECO-029: UI prefs settings section renders, persists, and disables per mas
         assert.equal(JSON.parse(w.localStorage.getItem(LV_UI_PREFS_STORAGE_KEY)).celebration, false);
         assert.equal(resolveEffectiveMotion(loadLvUiPrefs()).celebration, false);
 
-        // 4. 精简档：庆祝/光效禁用、吉祥物可用（静态）、决议强制收敛
+        // 4. 精简档：庆祝禁用、决议强制收敛
         segBtns.find(b => b.textContent === '精简').dispatch('click');
         const eff = resolveEffectiveMotion(loadLvUiPrefs());
         assert.equal(eff.motion, 'minimal');
         assert.equal(eff.celebration, false);
         assert.equal(eff.glowEffects, false);
-        assert.equal(eff.mascot, true);
         const celeWrap = findByClass(section, 'lv-uipref__switch');
         assert.equal(celeWrap.classList.contains('is-disabled'), true);
     } finally { c.close(); }
@@ -3234,7 +3244,8 @@ test('ECO-034: 小驴全能块助手通用中枢与资产库 (Universal Block As
         // ④ 偏好存储与常驻/启用过滤
         const initialCfg = lvBlockAssistant.getStoreConfig();
         assert.ok(initialCfg.enabledActionIds.length > 0);
-        assert.ok(initialCfg.pinnedActionIds.includes('edit-card-qa'));
+        assert.equal(initialCfg.pinnedActionIds[0], 'morph-block-type');
+        assert.equal(initialCfg.doubleClickActionId, 'morph-block-type');
 
         // 保存用户自定义装配
         lvBlockAssistant.saveStoreConfig({

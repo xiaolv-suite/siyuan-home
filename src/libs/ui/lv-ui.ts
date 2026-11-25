@@ -798,6 +798,7 @@ to{background-position:-100% 0}
 }
 [data-lv-ui] :is(.lvx-pill-btn,.lvx-calendar__day,.lvx-chip__close,.lvx-alert__close,.lvx-combobox__option,.lvx-medal,.lvx-seqcard__row,.lvx-pinboard__tile,.lvx-fsrsbar__btn):focus-visible{outline:0;box-shadow:var(--lvx-focus-ring)}
 @media (prefers-reduced-motion:reduce){[data-lv-ui] .lvx-progress__bar{transition:none}[data-lv-ui] .lvx-skeleton{animation:none;opacity:.55}[data-lv-ui] .lvx-drawer,[data-lv-ui] .lvx-drawer-mask{transition:none}[data-lv-ui] .lvx-confetti__piece{display:none!important;animation:none!important}[data-lv-ui] .lvx-btn,[data-lv-ui] .lvx-switch__track,[data-lv-ui] .lvx-switch__knob{transition:none}[data-lv-ui] :is(.lvx-shm-btn,.lvx-orb__track,.lvx-orb__node>*,.lvx-medal,.lvx-seqcard__row,.lvx-pinboard__tile,.lvx-pill-btn,.lvx-fsrsbar__btn,.lvx-remchip,.lvx-compass__pulse){animation:none;transition:none}}
+@media print{#lvLaunchpadDesktopEntry,#lvLaunchpadMobileEntry,#lv-desktop-launchpad-popover,#lv-launchpad-sheet-mask,#lv-launchpad-mobile-ball,#lv-notice-host,#lv-quick-workspace-mask,#lv-block-assistant-portal,#lv-shared-block-capsule,#lv-block-ai-result-card,#lv-block-type-picker-root,#lv-block-action-store-mask,#lv-ai-tier4-confirm-mask,.lv-bam,.lv-bam-mobile-mask,.lv-card-badge-pill,.lv-shared-ba-capsule,.lv-toast,.lv-floating-note,.lv-qw-mask,.lv-desktop-launchpad-popover,[data-lv-ui] .lvx-toast,[data-lv-ui] .lvx-fball,[data-lv-ui] .lvx-selbar,[data-lv-ui] .lvx-batchbar,[data-lv-ui] .lvx-blockmenu,[data-lv-ui] .lvx-drawer-mask,[data-lv-ui] .lvx-drawer,[data-lv-ui] .lvx-compass-mini{display:none!important;visibility:hidden!important}}
 `;
 
 /** 一次性把 lv-ui 样式注入 document（幂等；与 lv-ui-prefs 同模式） */
@@ -2626,6 +2627,7 @@ export function lvxCommandPalette(opts: {
 
     input.addEventListener("input", () => renderList(input.value));
     input.addEventListener("keydown", (ev: KeyboardEvent) => {
+        if (ev.isComposing || ev.keyCode === 229) return;
         if (!currentBtns.length) return;
         if (ev.key === "ArrowDown") {
             ev.preventDefault?.();
@@ -5658,6 +5660,7 @@ export function lvxQuickCaptureModal(opts: {
             },
         });
         input.addEventListener("keydown", (e: KeyboardEvent) => {
+            if (e.isComposing || e.keyCode === 229) return;
             if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
                 e.preventDefault();
                 opts.onSubmit?.({ target: targets[targetIdx] || "", category: curCat, offset: curOffset, text: textVal, attachMode });
@@ -13066,6 +13069,7 @@ function lvxPromptDialog(title: string, placeholder = ""): Promise<string | null
             resolve(val);
         };
         const onKeyDown = (e: KeyboardEvent) => {
+            if (e.isComposing || e.keyCode === 229) return;
             if (e.key === "Escape") { e.preventDefault(); close(null); }
             else if (e.key === "Enter") { e.preventDefault(); close(input?.value.trim() ?? null); }
         };

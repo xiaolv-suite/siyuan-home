@@ -1043,11 +1043,17 @@ export async function appendDoneMemoToDailyNote(
         const timeStr = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
         const cat = memoOrReminder.category ? ` #${String(memoOrReminder.category).replace(/\s+/g, "_")}` : "";
         const lineText = buildLifelogLine(timeStr, "备忘办结", `${title}${cat} #备忘`);
-        const lineMd = `${lineText}\n{: custom-lifelog-type="备忘办结" custom-lvhome="1" }`;
 
-        const { appendMarkdownToDailyNote } = await import("@/libs/lv-notice-kit");
-        // 铁律：备忘办结日志一律落入思源原生默认当日日记，绝不传入管家专属笔记本
-        const res = await appendMarkdownToDailyNote(lineMd);
+        const { appendXiaolvLifeLogToDailyNote } = await import("@/libs/lv-notice-kit");
+        // 铁律：备忘办结日志一律落入思源原生默认当日日记「#### 🐴 小驴记录」折叠区并附统一 LifeLog 属性
+        const res = await appendXiaolvLifeLogToDailyNote({
+            time: timeStr,
+            type: "备忘办结",
+            body: `${title}${cat} #备忘`,
+            source: "siyuan-home",
+            module: "memos",
+            extraAttrs: { "custom-lvhome": "1" },
+        });
         return { ok: res.ok, line: lineText, docId: res.docId };
     } catch {
         return { ok: false };
@@ -1141,8 +1147,32 @@ export async function appendMemoToDailyNote(
             return { ok: false, line: lineMd };
         }
 
-        // 铁律：待办备忘新建一律落入思源原生默认当日日记，先探测开放笔记本并显式传 { notebook } 建日记再直接追加，绝不空参调用 createDailyNote({})
-        const blockId = await appendBlock(ensured.docId, lineMd);
+        // 铁律：待办备忘新建一律落入思源原生默认当日日记「#### 🐴 小驴记录」折叠区
+        let blockId = "";
+        try {
+            const { ensureXiaolvDiaryZone } = await import("@/libs/lv-notice-kit");
+            const { post } = await import("./siyuan-transport");
+            const zonePostFn = async (endpoint: string, payload: Record<string, unknown>) => {
+                try {
+                    const data = await post(endpoint, payload, { retries: 0 });
+                    return { code: 0, data };
+                } catch (err) {
+                    return { code: -1, msg: err instanceof Error ? err.message : String(err) };
+                }
+            };
+            const zone = await ensureXiaolvDiaryZone(ensured.docId, { postFn: zonePostFn });
+            const insData = await post<any>("/api/block/insertBlock", {
+                dataType: "markdown",
+                previousID: zone.anchorBlockId,
+                parentID: ensured.docId,
+                data: lineMd,
+            }, { retries: 0 });
+            const opId = Array.isArray(insData) ? insData?.[0]?.doOperations?.[0]?.id : undefined;
+            if (typeof opId === "string" && opId) blockId = opId;
+        } catch { /* fallback to appendBlock */ }
+        if (!blockId) {
+            blockId = await appendBlock(ensured.docId, lineMd);
+        }
         return { ok: true, line: lineMd, docId: ensured.docId, blockId: blockId || undefined };
     } catch {
         return { ok: false };

@@ -485,7 +485,31 @@ async function main() {
 
                 await page.screenshot({ path: path.join(SHOT_DIR, "gate-h3-doc-av-table.png"), fullPage: false });
 
-                // ── 6. 打开真实今日日记文档，验证产品 UI 写入的流水块在正文 DOM 可读且含完整 custom-lv-* ──
+                // ── 6. 打开真实今日日记文档，验证默认折叠区「#### 🐴 小驴记录」存在且展开后流水块 DOM 可读 + custom-lv-* 完整保留 ──
+                await page.evaluate((docId) => {
+                    const p = window.siyuan.ws.app.plugins.find((x) => x.name === "siyuan-home");
+                    p.showTabDocs(docId);
+                }, uiDiaryBlockInfo.dailyDocId);
+                await sleep(1000);
+
+                const zoneHeadingInfo = await page.evaluate(() => {
+                    const h = document.querySelector('.protyle-wysiwyg [custom-lv-diary-zone="1"]');
+                    return {
+                        found: Boolean(h),
+                        id: h?.getAttribute("data-node-id") || "",
+                        subtype: h?.getAttribute("data-subtype") || "",
+                        fold: h?.getAttribute("fold") || "",
+                        text: (h?.textContent || "").trim(),
+                    };
+                });
+                step(
+                    "6a. 当日日记自动生成默认折叠四级区「#### 🐴 小驴记录」",
+                    zoneHeadingInfo.found && zoneHeadingInfo.subtype === "h4" && zoneHeadingInfo.fold === "1" && zoneHeadingInfo.text.includes("小驴记录"),
+                    JSON.stringify(zoneHeadingInfo),
+                );
+
+                // 展开折叠区（模拟用户点击折叠标题展开查阅，或调用内核 unfoldBlock 并刷新页签）
+                await api("/api/block/unfoldBlock", { id: zoneHeadingInfo.id });
                 await page.evaluate((docId) => {
                     const p = window.siyuan.ws.app.plugins.find((x) => x.name === "siyuan-home");
                     p.showTabDocs(docId);
@@ -500,12 +524,13 @@ async function main() {
                         hasText: text.includes(expectedAmt) && text.includes("车辆加油"),
                         attrSource: blk?.getAttribute("custom-lv-source"),
                         attrEventId: blk?.getAttribute("custom-lv-event-id"),
+                        attrLifelog: blk?.getAttribute("custom-lv-lifelog"),
                         text,
                     };
                 }, { blockId: uiDiaryBlockInfo.blockId, expectedAmt: uiDiaryBlockInfo.amount });
                 step(
                     "6. 当日日记文档 DOM 流水落盘可读 + custom-lv-* 完整保留",
-                    dailyDomAssert.found && dailyDomAssert.hasText && dailyDomAssert.attrSource === "siyuan-home",
+                    dailyDomAssert.found && dailyDomAssert.hasText && dailyDomAssert.attrSource === "siyuan-home" && dailyDomAssert.attrLifelog === "1",
                     JSON.stringify(dailyDomAssert),
                 );
 

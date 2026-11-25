@@ -58,21 +58,33 @@ describe("lvAi & lvActivity (Epoch 7 Phase 3: AI 网关与今日活动流测试)
         expect(md).toContain("英语单词打卡 20 词");
     });
 
-    it("lvAi 支持读取与保存共享全局凭据配置", () => {
-        const sampleConfig = {
-            endpoint: "https://api.deepseek.com/v1",
-            apiKey: "sk-mock-test-key-12345",
-            model: "deepseek-chat",
-            temperature: 0.7,
+    it("lvAi 支持读取与保存共享全局凭据配置", async () => {
+        const origFetch = globalThis.fetch;
+        (globalThis as any).fetch = async (url: string) => {
+            if (String(url).includes("/api/setting/setSecrets")) {
+                return { ok: true, status: 200, json: async () => ({ code: 0, data: {} }) };
+            }
+            return { ok: true, status: 200, json: async () => ({ code: 0, data: {} }) };
         };
+        try {
+            const sampleConfig = {
+                endpoint: "https://api.deepseek.com/v1",
+                apiKey: "sk-mock-test-key-12345",
+                model: "deepseek-chat",
+                temperature: 0.7,
+            };
 
-        lvAi.setConfig(sampleConfig);
-        const stored = lvAi.getConfig();
-        expect(stored?.endpoint).toBe("https://api.deepseek.com/v1");
-        expect(stored?.apiKey).toBeUndefined();
-        expect(stored?.hasSecret).toBe(true);
-        expect(stored?.secretSlot).toBe("lv_ai_secret_tier2_apikey");
-        expect(stored?.model).toBe("deepseek-chat");
-        expect(localStorage.getItem("lv_ai_shared_config") || "").not.toContain("sk-mock-test-key-12345");
+            lvAi.setConfig(sampleConfig);
+            await new Promise((r) => setTimeout(r, 20));
+            const stored = lvAi.getConfig();
+            expect(stored?.endpoint).toBe("https://api.deepseek.com/v1");
+            expect(stored?.apiKey).toBeUndefined();
+            expect(stored?.hasSecret).toBe(true);
+            expect(stored?.secretSlot).toBe("lv_ai_secret_tier2_apikey");
+            expect(stored?.model).toBe("deepseek-chat");
+            expect(localStorage.getItem("lv_ai_shared_config") || "").not.toContain("sk-mock-test-key-12345");
+        } finally {
+            globalThis.fetch = origFetch;
+        }
     });
 });

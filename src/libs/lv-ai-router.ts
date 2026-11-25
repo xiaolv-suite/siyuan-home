@@ -45,6 +45,12 @@ export interface AiChatPayload {
     taskType?: AiTaskType;
     /** 用户或调用方指定首选通道（可选，若不指定则自动按最优层级瀑布降级） */
     preferredProvider?: AiProviderType;
+    /** 透传自 AI 中枢的通道层级标识（用于缓存隔离与首选映射） */
+    preferredTier?: string;
+    /** 单次请求级免费公用池开关（隔离并发请求，不修改全局单例配置） */
+    allowPublicFree?: boolean;
+    /** 外部取消信号 */
+    signal?: AbortSignal;
 }
 
 export interface AiChatResult {
@@ -85,6 +91,8 @@ export interface PublicFreeConfig {
 }
 
 export interface AiRouterConfig {
+    /** 首选通道模式（可选） */
+    preferredProvider?: AiProviderType;
     /** 是否启用思源内核智能体探测（默认 true） */
     enableSiyuan?: boolean;
     /** 用户自填配置 */
@@ -321,14 +329,14 @@ export const AI_TIER_DESCRIPTIONS: AiTierDescription[] = [
     {
         tier: 1,
         provider: "siyuan",
-        title: "Tier 1: 思源内核智能体 (Kernel Agent)",
+        title: "第 1 级：思源内置智能体",
         shortTitle: "思源智能体",
         icon: "🟢",
         themeColor: "#10b981",
         costTag: "由思源配置决定",
-        costText: "由思源笔记「设置 ➔ 智能体」中的官方服务商或自定义配置计费，小驴套件不收取任何额外费用。",
-        privacyTag: "思源内核代理",
-        privacyText: "直接经由思源本地内核 `/api/ai/editor/chat` SSE 主链转发，与思源笔记官方隐私及安全策略完全一致。",
+        costText: "由思源笔记「设置 ➔ AI」中的官方服务商或自定义配置计费，小驴套件不收取任何额外费用。",
+        privacyTag: "思源本地通道",
+        privacyText: "直接经由思源本地内置流式通道转发，与思源笔记官方隐私及安全策略完全一致。",
         description: "小驴全家桶无缝复用思源全局模型配置，若您已在思源设置中配置了大模型，无需二次填写，自动优先调度。",
         bestFor: "已在思源笔记中配好 AI 模型的用户，零多余配置开箱即用。",
         setupGuide: "在思源笔记主界面点击「设置」➔「AI」启用并配置服务商即可。",
@@ -336,61 +344,61 @@ export const AI_TIER_DESCRIPTIONS: AiTierDescription[] = [
     {
         tier: 2,
         provider: "user_custom",
-        title: "Tier 2: 用户自配商用 API (OpenAI 协议)",
+        title: "第 2 级：自配商用 API",
         shortTitle: "自配商用 Key",
         icon: "🔵",
         themeColor: "#3b82f6",
         costTag: "低至 ¥0.001/千字 · 赠海量额度",
-        costText: "硅基流动/百炼/智谱等主流平台新用户注册即赠送数百万至两千万 Token，耗尽后极低成本按量扣费。",
-        privacyTag: "客户端直连 · 本地脱敏",
-        privacyText: "直连模型官方端点，绝无第三方中间服务截留；外发前纯本地执行 PII 隐私脱敏护盾清洗敏感信息。",
+        costText: "硅基流动/百炼/智谱等主流平台新用户注册即赠送数百万至两千万额度，耗尽后极低成本按量扣费。",
+        privacyTag: "直连官方 · 自动脱敏",
+        privacyText: "直连模型官方服务地址，绝无第三方中间服务截留；外发前先在本地自动屏蔽手机号、身份证等敏感隐私信息。",
         description: "最高质量与最快响应首选！支持 DeepSeek-V3/R1、Qwen2.5 等业界前沿大模型，拟题质量与逻辑深度最佳。",
-        bestFor: "追求题目拟制质量、高深度思维链反思与极致稳定性的日常高频用户。",
-        setupGuide: "在下方推荐厂商列表中点击「一键填入」，然后填写您在该平台申请的 API Key 即可。",
+        bestFor: "追求题目拟制质量、高深度思考与稳定响应的日常高频用户。",
+        setupGuide: "在下方推荐服务商列表中点击「一键填入配置」，然后填写您在该平台申请的 API Key 即可。",
     },
     {
         tier: 3,
         provider: "ollama",
-        title: "Tier 3: 本地 Ollama 离线推理 (物理级绝对隐私)",
+        title: "第 3 级：本地 Ollama 离线推理",
         shortTitle: "本地 Ollama",
         icon: "🟣",
         themeColor: "#8b5cf6",
         costTag: "0 元永久免费",
-        costText: "完全基于个人电脑显卡或 CPU 算力运行，无任何调用次数或 Token 消费限制。",
-        privacyTag: "100% 物理级绝对隐私",
-        privacyText: "数据永不出本地物理设备！纯离线局域推理，绝无任何外网传输风险。",
-        description: "自动感知本地已启动的 Ollama 守护进程 (默认 http://127.0.0.1:11434)，智能选取本机已下载的最优模型。",
-        bestFor: "断网离线环境、高度敏感个人笔记与重视数据主权的极客用户。",
-        setupGuide: "访问 https://ollama.com 安装后执行 ollama run qwen2.5:7b，小驴将自动即时感知。",
+        costText: "完全基于个人电脑显卡或 CPU 算力运行，无任何调用次数或额度限制。",
+        privacyTag: "100% 本地绝对隐私",
+        privacyText: "数据永不出本地设备！纯离线局域推理，绝无任何外网传输风险。",
+        description: "自动识别本地已启动的 Ollama 服务 (默认 http://127.0.0.1:11434)，智能选取本机已下载的最优模型。",
+        bestFor: "断网离线环境、高度私密笔记与重视数据主权的用户。",
+        setupGuide: "访问 https://ollama.com 安装后执行 ollama run qwen2.5:7b，小驴将自动即时识别。",
     },
     {
         tier: 4,
         provider: "public_free",
-        title: "Tier 4: 公开免密免费通道 (0 元免配置)",
+        title: "第 4 级：公开免密免费通道",
         shortTitle: "免费公用池",
         icon: "🌐",
         themeColor: "#f59e0b",
         costTag: "0 元免密即用",
-        costText: "无需注册、无需绑定信用卡、无需填写任何 Key，小驴官方公用算力池与全球免密通道开箱即用。",
-        privacyTag: "强制前置 PII 隐私脱敏",
-        privacyText: "🛡️ 客户端强制过滤！外发前在浏览器内存自动剔除人名、电话、邮箱、身份证与私密数字。",
-        description: "即插即用的轻量推理通道（Tier 4 Gate A 默认关闭，需在设置中显式开启并知晓外发脱敏边界）。",
-        bestFor: "显式授权开启公用体验池的轻量体验场景。",
-        setupGuide: "默认关闭；需在设置中心显式勾选「允许使用外部免费公用池」后启用。",
+        costText: "无需注册、无需绑定银行卡、无需填写任何密钥，即开即用公共免费通道。",
+        privacyTag: "强制本地隐私脱敏",
+        privacyText: "🛡️ 自动屏蔽敏感信息！外发前在本地自动遮盖人名、电话、邮箱、身份证与银行卡号。",
+        description: "即插即用的轻量通道（默认关闭，需在设置中手动开启并确认外发隐私提示后方可使用）。",
+        bestFor: "手动开启后用于轻量尝鲜与应急体验场景。",
+        setupGuide: "默认关闭；需在设置中心手动勾选开启「公开免密免费通道」并确认提示后生效。",
     },
     {
         tier: 5,
         provider: "rule_fallback",
-        title: "Tier 5: 本地规则离线兜底 (Heuristic Fallback)",
-        shortTitle: "离线规则兜底",
+        title: "第 5 级：本地规则离线保底",
+        shortTitle: "离线规则保底",
         icon: "⚡",
         themeColor: "#ec4899",
         costTag: "0 成本 · 0 延迟",
-        costText: "纯前端 TypeScript 内置启发式语法分析器与反思模板，不消耗任何外部资源与网络流量。",
-        privacyTag: "100% 纯内存本地",
-        privacyText: "完全在本地浏览器内存中运行，不发起任何 HTTP 网络请求。",
-        description: "终极可靠性保护伞！当网络中断、API 欠费或超时时自动毫秒级接管，保障制卡与打卡解析绝不弹红报错。",
-        bestFor: "全场景故障防线，保障系统高可用性永不宕机。",
+        costText: "纯本地内置规则与模板引擎，不消耗任何外部资源与网络流量。",
+        privacyTag: "100% 纯本地运行",
+        privacyText: "完全在本地内存中运行，不发起任何网络请求。",
+        description: "终极可靠性保底！当网络中断、额度耗尽或超时时自动毫秒级接管，给出离线参考初稿。",
+        bestFor: "全场景断网防线，保障基础辅助能力随时可用。",
         setupGuide: "系统内嵌守护，无需任何配置，自动默默守护。",
     },
 ];
@@ -570,9 +578,22 @@ export class AiResponseCache {
 
     /**
      * 生成请求缓存键 (FNV-1a 极速哈希)
+     * 纳入 preferredProvider / preferredTier / model / allowPublicFree 维度，防止切换渠道/模型后串缓存。
      */
-    static computeKey(taskType: string = "chat", messages: Array<{ role: string; content: string }>): string {
-        const str = `${taskType}::` + messages.map((m) => `${m.role}:${m.content}`).join("||");
+    static computeKey(
+        taskType: string = "chat",
+        messages: Array<{ role: string; content: string }>,
+        options?: {
+            preferredProvider?: string;
+            preferredTier?: string;
+            model?: string;
+            allowPublicFree?: boolean;
+        }
+    ): string {
+        const scope = options
+            ? `${options.preferredProvider || ""}|${options.preferredTier || ""}|${options.model || ""}|${options.allowPublicFree === undefined ? "" : String(options.allowPublicFree)}::`
+            : "";
+        const str = `${taskType}::${scope}` + messages.map((m) => `${m.role}:${m.content}`).join("||");
         let hash = 2166136261;
         for (let i = 0; i < str.length; i++) {
             hash ^= str.charCodeAt(i);
@@ -704,6 +725,43 @@ function getSafeFetch(fetchFunc?: any): any {
         return (globalThis as any).fetch.bind(globalThis);
     }
     return async () => { throw new Error("fetch is not available in current environment"); };
+}
+
+function createLinkedAbortController(
+    timeoutMs: number,
+    externalSignal?: AbortSignal
+): { controller: AbortController | null; cleanup: () => void } {
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    if (!controller) {
+        return { controller: null, cleanup: () => {} };
+    }
+    const timer = setTimeout(() => {
+        try { controller.abort(new DOMException("Timeout", "AbortError")); } catch { controller.abort(); }
+    }, timeoutMs);
+    const onExternalAbort = () => {
+        try { controller.abort(externalSignal?.reason ?? new DOMException("Aborted", "AbortError")); } catch { controller.abort(); }
+    };
+    if (externalSignal) {
+        if (externalSignal.aborted) {
+            onExternalAbort();
+        } else if (typeof externalSignal.addEventListener === "function") {
+            externalSignal.addEventListener("abort", onExternalAbort, { once: true });
+        }
+    }
+    const cleanup = () => {
+        clearTimeout(timer);
+        if (externalSignal && typeof externalSignal.removeEventListener === "function") {
+            externalSignal.removeEventListener("abort", onExternalAbort);
+        }
+    };
+    return { controller, cleanup };
+}
+
+function isAbortLikeError(err: unknown, controller?: AbortController | null, externalSignal?: AbortSignal): boolean {
+    if (externalSignal?.aborted || controller?.signal?.aborted) return true;
+    const e = err as { name?: string; message?: string } | null | undefined;
+    if (!e) return false;
+    return e.name === "AbortError" || /aborted|abort/i.test(String(e.message || ""));
 }
 
 export interface SiyuanFetchFunc {
@@ -877,8 +935,17 @@ export class SiyuanAiProvider {
 
     async call(payload: AiChatPayload, timeoutMs = 15000): Promise<AiChatResult> {
         const start = Date.now();
-        const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-        const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+        if (payload.signal?.aborted) {
+            return {
+                ok: false,
+                content: "",
+                provider: "siyuan",
+                model: "siyuan-kernel-agent",
+                latencyMs: 0,
+                error: "aborted",
+            };
+        }
+        const { controller, cleanup } = createLinkedAbortController(timeoutMs, payload.signal);
 
         try {
             const lastMsg = payload.messages[payload.messages.length - 1]?.content || "";
@@ -903,12 +970,18 @@ export class SiyuanAiProvider {
                     }),
                     signal: controller?.signal,
                 });
-            } catch {
+            } catch (err: any) {
+                if (isAbortLikeError(err, controller, payload.signal)) {
+                    throw err;
+                }
                 resp = null;
             }
 
-            // 2. 仅当 404/405 老宿主时回退至 /api/ai/chat
+            // 2. 仅当 404/405 老宿主时回退至 /api/ai/chat（取消/超时绝不继续请求 /api/ai/chat）
             if (!resp || resp.status === 404 || resp.status === 405) {
+                if (controller?.signal?.aborted || payload.signal?.aborted) {
+                    throw new DOMException("The operation was aborted", "AbortError");
+                }
                 resp = await this.customFetch("/api/ai/chat", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
@@ -1025,10 +1098,10 @@ export class SiyuanAiProvider {
                 provider: "siyuan",
                 model: "siyuan-kernel-agent",
                 latencyMs: Date.now() - start,
-                error: err?.message || String(err),
+                error: isAbortLikeError(err, controller, payload.signal) ? "aborted" : (err?.message || String(err)),
             };
         } finally {
-            if (timer) clearTimeout(timer);
+            cleanup();
         }
     }
 }
@@ -1062,14 +1135,29 @@ export function resolveTier2ApiKey(explicitKey?: string): string {
     return "";
 }
 
-export function hasTier2SecretConfigured(explicitKey?: string): boolean {
-    if (resolveTier2ApiKey(explicitKey).length > 3) return true;
+export function hasPersistedTier2SecretInHost(): boolean {
     try {
-        const cfg = loadAiRouterConfig();
-        return Boolean(cfg.userCustom?.hasSecret);
-    } catch {
-        return false;
-    }
+        const w = typeof window !== "undefined" ? (window as any) : (typeof globalThis !== "undefined" ? (globalThis as any) : null);
+        const pluginReader = w?.__LV_SECRET_PLUGIN__ || w?.__LV_HOST_API__?.plugin;
+        if (pluginReader && typeof pluginReader.getSecret === "function") {
+            const val = String(pluginReader.getSecret(LV_AI_TIER2_SECRET_SLOT) || "").trim();
+            if (val.length > 3) return true;
+        }
+        const items = w?.siyuan?.config?.secrets?.items;
+        if (Array.isArray(items)) {
+            const hit = items.find((it: any) => it && (it.name === LV_AI_TIER2_SECRET_SLOT || it.key === LV_AI_TIER2_SECRET_SLOT));
+            if (hit && typeof hit.value === "string" && hit.value.trim().length > 3) {
+                return true;
+            }
+        }
+    } catch { /* ignore */ }
+    return false;
+}
+
+export function hasTier2SecretConfigured(explicitKey?: string): boolean {
+    const direct = typeof explicitKey === "string" ? explicitKey.trim() : "";
+    if (direct.length > 3) return true;
+    return hasPersistedTier2SecretInHost();
 }
 
 export async function saveTier2SecretToHost(
@@ -1174,8 +1262,18 @@ export class UserCustomAiProvider {
             };
         }
 
-        const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-        const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+        if (payload.signal?.aborted) {
+            return {
+                ok: false,
+                content: "",
+                provider: "user_custom",
+                model: this.config.model || "unknown",
+                latencyMs: 0,
+                error: "aborted",
+            };
+        }
+
+        const { controller, cleanup } = createLinkedAbortController(timeoutMs, payload.signal);
 
         try {
             let baseUrl = (this.config.baseUrl || "https://api.siliconflow.cn/v1").replace(/\/+$/, "");
@@ -1229,10 +1327,10 @@ export class UserCustomAiProvider {
                 provider: "user_custom",
                 model: this.config.model || "unknown",
                 latencyMs: Date.now() - start,
-                error: err?.message || String(err),
+                error: isAbortLikeError(err, controller, payload.signal) ? "aborted" : (err?.message || String(err)),
             };
         } finally {
-            if (timer) clearTimeout(timer);
+            cleanup();
         }
     }
 }
@@ -1298,6 +1396,16 @@ export class OllamaAiProvider {
 
     async call(payload: AiChatPayload, timeoutMs = 30000): Promise<AiChatResult> {
         const start = Date.now();
+        if (payload.signal?.aborted) {
+            return {
+                ok: false,
+                content: "",
+                provider: "ollama",
+                model: this.specifiedModel || "ollama",
+                latencyMs: 0,
+                error: "aborted",
+            };
+        }
         const probeRes = await this.probe();
         if (!probeRes.available) {
             return {
@@ -1311,8 +1419,7 @@ export class OllamaAiProvider {
         }
 
         const targetModel = probeRes.activeModel;
-        const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-        const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+        const { controller, cleanup } = createLinkedAbortController(timeoutMs, payload.signal);
 
         try {
             const resp = await this.customFetch(`${this.baseUrl}/api/chat`, {
@@ -1355,10 +1462,10 @@ export class OllamaAiProvider {
                 provider: "ollama",
                 model: targetModel,
                 latencyMs: Date.now() - start,
-                error: err?.message || String(err),
+                error: isAbortLikeError(err, controller, payload.signal) ? "aborted" : (err?.message || String(err)),
             };
         } finally {
-            if (timer) clearTimeout(timer);
+            cleanup();
         }
     }
 }
@@ -1378,14 +1485,33 @@ export class PublicFreeAiProvider {
 
     async call(payload: AiChatPayload, timeoutMs = 10000): Promise<AiChatResult> {
         const start = Date.now();
+        if (payload.signal?.aborted) {
+            return {
+                ok: false,
+                content: "",
+                provider: "public_free",
+                model: "pollinations-public-tier",
+                latencyMs: 0,
+                error: "aborted",
+            };
+        }
         // 关键守卫：外发到公开免费端点前，强制在纯本地执行 PII 隐私脱敏！
         const safeMessages = sanitizeMessages(payload.messages);
 
         let lastError = "";
 
         for (const endpoint of this.endpoints) {
-            const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-            const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+            if (payload.signal?.aborted) {
+                return {
+                    ok: false,
+                    content: "",
+                    provider: "public_free",
+                    model: "pollinations-public-tier",
+                    latencyMs: Date.now() - start,
+                    error: "aborted",
+                };
+            }
+            const { controller, cleanup } = createLinkedAbortController(timeoutMs, payload.signal);
 
             try {
                 const body = {
@@ -1436,9 +1562,10 @@ export class PublicFreeAiProvider {
                     latencyMs: Date.now() - start,
                 };
             } catch (err: any) {
-                lastError = err?.message || String(err);
+                lastError = isAbortLikeError(err, controller, payload.signal) ? "aborted" : (err?.message || String(err));
+                if (payload.signal?.aborted) break;
             } finally {
-                if (timer) clearTimeout(timer);
+                cleanup();
             }
         }
 
@@ -1561,6 +1688,43 @@ export class RuleFallbackProvider {
 /* 7. 全生态调度中枢核心类 (LvAiRouter)                                       */
 /* ========================================================================= */
 
+function buildHubContextInput(context: any, piiPolicy: string = "standard", maxChars = 12000): string {
+    const applyMask = (s: string) => (piiPolicy === "none" ? s : maskPiiText(s));
+    const headParts: string[] = [];
+    const tailParts: string[] = [];
+    const heading = typeof context?.parentOutlineHeading === "string" ? context.parentOutlineHeading.trim() : "";
+    if (heading) headParts.push(`[大纲] ${applyMask(heading).slice(0, 300)}`);
+    const prev = typeof context?.siblingContext?.prev === "string" ? context.siblingContext.prev.trim() : "";
+    if (prev) headParts.push(`[上文] ${applyMask(prev).slice(0, 400)}`);
+    const next = typeof context?.siblingContext?.next === "string" ? context.siblingContext.next.trim() : "";
+    if (next) tailParts.push(`[下文] ${applyMask(next).slice(0, 400)}`);
+    if (Array.isArray(context?.referenceLinks) && context.referenceLinks.length > 0) {
+        const refs = context.referenceLinks
+            .slice(0, 8)
+            .map((r: unknown) => applyMask(String(r || "").trim()))
+            .filter(Boolean);
+        if (refs.length > 0) tailParts.push(`[引用] ${refs.join(" | ").slice(0, 600)}`);
+    }
+    const overhead = [...headParts, ...tailParts].reduce((acc, s) => acc + s.length + 2, 0);
+    const focusRaw = applyMask(String(context?.focusBlockContent || ""));
+    const focusBudget = Math.max(128, maxChars - overhead);
+    const focus = focusRaw.length <= focusBudget
+        ? focusRaw
+        : `${focusRaw.slice(0, Math.max(0, focusBudget - 1))}…`;
+    const joined = [...headParts, ...(focus ? [focus] : []), ...tailParts].join("\n\n");
+    if (joined.length <= maxChars) return joined;
+    return `${joined.slice(0, Math.max(0, maxChars - 1))}…`;
+}
+
+function mapPreferredTierToProvider(preferredTier?: string): AiProviderType | undefined {
+    if (!preferredTier) return undefined;
+    if (preferredTier === "siyuan_editor" || preferredTier === "siyuan_legacy" || preferredTier === "siyuan") return "siyuan";
+    if (preferredTier === "user_custom" || preferredTier === "ollama" || preferredTier === "public_free" || preferredTier === "rule_fallback") {
+        return preferredTier;
+    }
+    return undefined;
+}
+
 export class LvAiRouter {
     private config: AiRouterConfig;
     private siyuanProvider: SiyuanAiProvider;
@@ -1628,28 +1792,73 @@ export class LvAiRouter {
             stats.activeRequests++;
             stats.totalRequests++;
             try {
-                const text = String(hubPayload?.context?.focusBlockContent || "");
                 const piiPolicy = hubPayload?.piiPolicy || "standard";
-                const safeText = piiPolicy === "none" ? text : maskPiiText(text);
+                const safeText = buildHubContextInput(hubPayload?.context, piiPolicy, 12000);
                 const taskType: AiTaskType = hubPayload?.taskType === "block_skill" ? "chat" : (hubPayload?.taskType || "chat");
                 const allowFree = hubPayload?.allowFreePool === true && routerRef.config.publicFree?.enabled === true;
-                const prevPublicFree = routerRef.config.publicFree;
-                if (!allowFree && routerRef.config.publicFree?.enabled) {
-                    routerRef.updateConfig({ publicFree: { ...routerRef.config.publicFree, enabled: false } });
+                const preferredProvider = mapPreferredTierToProvider(hubPayload?.preferredTier);
+
+                if (hubPayload?.signal?.aborted) {
+                    return {
+                        templateId: "T6",
+                        headline: "已取消，未发起写回",
+                        state: "done",
+                        outcome: { cancelReason: hubPayload?.cancelReasonHint || "user", completeness: 0 },
+                        controls: { canStop: false, canBackground: false, canRetry: true },
+                        evidence: [],
+                        blocks: [],
+                        actions: [],
+                        meta: {
+                            provider: preferredProvider === "siyuan" ? "siyuan_editor" : (preferredProvider || "siyuan_editor"),
+                            model: "aborted",
+                            promptId: hubPayload?.promptId || "legacy",
+                            promptVersion: hubPayload?.promptVersion || 1,
+                            generatedAt: new Date().toISOString(),
+                            sourceHash: "",
+                            aiSourceAttr: "editor",
+                            offlineDegraded: false,
+                            savedToDisk: false,
+                            errorReason: "aborted",
+                        },
+                    };
                 }
-                let chatRes: AiChatResult;
-                try {
-                    chatRes = await routerRef.chat({
-                        messages: [{ role: "user", content: safeText }],
-                        taskType,
-                        preferredProvider: hubPayload?.preferredTier === "siyuan_editor" ? "siyuan" : undefined,
-                        onChunk: hubPayload?.onChunk,
-                    });
-                } finally {
-                    if (prevPublicFree && routerRef.config.publicFree !== prevPublicFree) {
-                        routerRef.updateConfig({ publicFree: prevPublicFree });
-                    }
+
+                // 单次请求级传入 allowPublicFree 与 signal，绝不改写全局单例 routerRef.config.publicFree
+                const chatRes: AiChatResult = await routerRef.chat({
+                    messages: [{ role: "user", content: safeText }],
+                    taskType,
+                    preferredProvider,
+                    preferredTier: hubPayload?.preferredTier,
+                    allowPublicFree: allowFree,
+                    signal: hubPayload?.signal,
+                    onChunk: hubPayload?.onChunk,
+                });
+
+                if (hubPayload?.signal?.aborted || chatRes.error === "aborted") {
+                    return {
+                        templateId: "T6",
+                        headline: "已取消，未发起写回",
+                        state: "done",
+                        outcome: { cancelReason: hubPayload?.cancelReasonHint || "user", completeness: 0 },
+                        controls: { canStop: false, canBackground: false, canRetry: true },
+                        evidence: [],
+                        blocks: [],
+                        actions: [],
+                        meta: {
+                            provider: chatRes.provider === "siyuan" ? "siyuan_editor" : chatRes.provider,
+                            model: chatRes.model || "aborted",
+                            promptId: hubPayload?.promptId || "legacy",
+                            promptVersion: hubPayload?.promptVersion || 1,
+                            generatedAt: new Date().toISOString(),
+                            sourceHash: "",
+                            aiSourceAttr: "editor",
+                            offlineDegraded: false,
+                            savedToDisk: false,
+                            errorReason: "aborted",
+                        },
+                    };
                 }
+
                 const isRealSuccess = Boolean(chatRes.ok && !chatRes.isFallback && chatRes.provider !== "rule_fallback");
                 if (!isRealSuccess) stats.fallbackCount++;
                 let parsed: any;
@@ -1713,9 +1922,16 @@ export class LvAiRouter {
         if (hub && typeof hub.runTask === "function") {
             return hub.runTask(hubPayload, validator);
         }
+        const piiPolicy = hubPayload?.piiPolicy || "standard";
+        const safeText = buildHubContextInput(hubPayload?.context, piiPolicy, 12000);
+        const allowFree = hubPayload?.allowFreePool === true && this.config.publicFree?.enabled === true;
         const chatRes = await this.chat({
-            messages: [{ role: "user", content: String(hubPayload?.context?.focusBlockContent || "") }],
+            messages: [{ role: "user", content: safeText }],
             taskType: hubPayload?.taskType === "block_skill" ? "chat" : hubPayload?.taskType,
+            preferredProvider: mapPreferredTierToProvider(hubPayload?.preferredTier),
+            preferredTier: hubPayload?.preferredTier,
+            allowPublicFree: allowFree,
+            signal: hubPayload?.signal,
             onChunk: hubPayload?.onChunk,
         });
         return {
@@ -1890,7 +2106,7 @@ export class LvAiRouter {
         }
     }
 
-    /** 探测 Tier 4: 公开免密免费通道（默认关闭，需显式开启） */
+    /** 探测第 4 级: 公开免密免费通道（默认关闭，需手动开启） */
     async probeTier4(timeoutMs = 6000): Promise<TierProbeResult> {
         const start = Date.now();
         if (this.config.publicFree?.enabled !== true) {
@@ -1900,7 +2116,7 @@ export class LvAiRouter {
                 tierName: "免费公用池",
                 ok: false,
                 latencyMs: 0,
-                error: "默认关闭（Tier 4 Gate A）",
+                error: "默认关闭（需在设置中手动开启）",
                 statusText: "默认关闭",
             };
         }
@@ -1961,9 +2177,36 @@ export class LvAiRouter {
         const fallbackHistory: Array<{ provider: AiProviderType; error: string; latencyMs: number }> = [];
         const singleTimeout = payload.timeoutMs || this.config.defaultTimeoutMs || 12000;
         const maxTotalTime = this.config.maxTotalTimeoutMs || 25000;
+        const effectivePreferred = payload.preferredProvider || this.config.preferredProvider;
+        const allowPublicFreeForReq = payload.allowPublicFree !== undefined
+            ? (payload.allowPublicFree === true && this.config.publicFree?.enabled === true)
+            : (this.config.publicFree?.enabled === true);
 
-        // 1. 尝试从 LRU 内存缓存中读取（仅针对非流式且未禁缓存的请求）
-        const cacheKey = AiResponseCache.computeKey(payload.taskType, payload.messages);
+        if (payload.signal?.aborted) {
+            return {
+                ok: false,
+                isFallback: false,
+                content: "",
+                provider: effectivePreferred || "siyuan",
+                model: "aborted",
+                latencyMs: 0,
+                error: "aborted",
+                fallbackHistory,
+            };
+        }
+
+        // 1. 尝试从 LRU 内存缓存中读取（仅针对非流式且未禁缓存的请求；按渠道/模型/层级隔离）
+        const activeModelHint =
+            effectivePreferred === "user_custom" ? (this.config.userCustom?.model || "") :
+            effectivePreferred === "ollama" ? (this.config.ollama?.model || "") :
+            effectivePreferred === "public_free" ? (this.config.publicFree?.fallbackModel || "") :
+            `${this.config.userCustom?.model || ""}|${this.config.ollama?.model || ""}|${effectivePreferred || ""}`;
+        const cacheKey = AiResponseCache.computeKey(payload.taskType, payload.messages, {
+            preferredProvider: effectivePreferred || "auto",
+            preferredTier: payload.preferredTier || "",
+            model: activeModelHint,
+            allowPublicFree: allowPublicFreeForReq,
+        });
         if (!payload.stream) {
             const cached = this.cache.get(cacheKey);
             if (cached) {
@@ -1973,53 +2216,97 @@ export class LvAiRouter {
         }
 
         // 2. 若用户指定首选通道，优先调度
-        if (payload.preferredProvider) {
-            const res = await this.invokeSingleProvider(payload.preferredProvider, payload, singleTimeout);
-            if (payload.preferredProvider === "rule_fallback") {
-                return {
-                    ...res,
-                    ok: false,
-                    isFallback: true,
-                    fallbackHistory,
-                };
+        if (effectivePreferred) {
+            if (effectivePreferred === "public_free" && !allowPublicFreeForReq) {
+                fallbackHistory.push({
+                    provider: "public_free",
+                    error: "免费公用池默认关闭",
+                    latencyMs: 0,
+                });
+            } else {
+                const res = await this.invokeSingleProvider(effectivePreferred, payload, singleTimeout);
+                if (payload.signal?.aborted) {
+                    return {
+                        ok: false,
+                        isFallback: false,
+                        content: "",
+                        provider: effectivePreferred,
+                        model: res.model || "aborted",
+                        latencyMs: Date.now() - start,
+                        error: "aborted",
+                        fallbackHistory,
+                    };
+                }
+                if (effectivePreferred === "rule_fallback") {
+                    return {
+                        ...res,
+                        ok: false,
+                        isFallback: true,
+                        fallbackHistory,
+                    };
+                }
+                if (res.ok) {
+                    this.cache.set(cacheKey, res);
+                    return res;
+                }
+                fallbackHistory.push({
+                    provider: effectivePreferred,
+                    error: res.error || "指定通道调用失败",
+                    latencyMs: res.latencyMs,
+                });
             }
-            if (res.ok) {
-                this.cache.set(cacheKey, res);
-                return res;
-            }
-            fallbackHistory.push({
-                provider: payload.preferredProvider,
-                error: res.error || "指定通道调用失败",
-                latencyMs: res.latencyMs,
-            });
         }
 
         // 3. 构建默认瀑布流队列
         const pipeline: AiProviderType[] = [];
 
-        if (this.config.enableSiyuan !== false && payload.preferredProvider !== "siyuan") {
+        if (this.config.enableSiyuan !== false && effectivePreferred !== "siyuan") {
             pipeline.push("siyuan");
         }
 
-        if (this.userCustomProvider.isConfigured() && payload.preferredProvider !== "user_custom") {
+        if (this.userCustomProvider.isConfigured() && effectivePreferred !== "user_custom") {
             pipeline.push("user_custom");
         }
 
-        if (this.config.ollama?.enabled !== false && payload.preferredProvider !== "ollama") {
+        if (this.config.ollama?.enabled !== false && effectivePreferred !== "ollama") {
             pipeline.push("ollama");
         }
 
-        if (this.config.publicFree?.enabled === true && payload.preferredProvider !== "public_free") {
+        if (allowPublicFreeForReq && effectivePreferred !== "public_free") {
             pipeline.push("public_free");
         }
 
         // 依次执行瀑布降级
         for (const providerType of pipeline) {
+            if (payload.signal?.aborted) {
+                return {
+                    ok: false,
+                    isFallback: false,
+                    content: "",
+                    provider: providerType,
+                    model: "aborted",
+                    latencyMs: Date.now() - start,
+                    error: "aborted",
+                    fallbackHistory,
+                };
+            }
             if (Date.now() - start > maxTotalTime) {
                 break;
             }
 
             const res = await this.invokeSingleProvider(providerType, payload, singleTimeout);
+            if (payload.signal?.aborted) {
+                return {
+                    ok: false,
+                    isFallback: false,
+                    content: "",
+                    provider: providerType,
+                    model: res.model || "aborted",
+                    latencyMs: Date.now() - start,
+                    error: "aborted",
+                    fallbackHistory,
+                };
+            }
             if (res.ok) {
                 const finalResult: AiChatResult = {
                     ...res,
@@ -2034,6 +2321,19 @@ export class LvAiRouter {
                 error: res.error || "未知异常",
                 latencyMs: res.latencyMs,
             });
+        }
+
+        if (payload.signal?.aborted) {
+            return {
+                ok: false,
+                isFallback: false,
+                content: "",
+                provider: effectivePreferred || "siyuan",
+                model: "aborted",
+                latencyMs: Date.now() - start,
+                error: "aborted",
+                fallbackHistory,
+            };
         }
 
         // 4. 终极兜底：本地轻量规则引擎（显式标记 isFallback: true 且 ok: false，绝不冒充真实 AI 成功）
@@ -2104,7 +2404,7 @@ function getSafeStorage(): any {
     return null;
 }
 
-function sanitizeAiRouterConfigForStorage(config: AiRouterConfig): AiRouterConfig {
+function sanitizeAiRouterConfigForStorage(config: AiRouterConfig, preservedLegacyKey = ""): AiRouterConfig {
     const out: AiRouterConfig = {
         ...config,
         publicFree: {
@@ -2113,19 +2413,82 @@ function sanitizeAiRouterConfigForStorage(config: AiRouterConfig): AiRouterConfi
             ...(config.publicFree?.fallbackModel ? { fallbackModel: config.publicFree.fallbackModel } : {}),
         },
     };
-    if (config.userCustom) {
-        const rawKey = typeof config.userCustom.apiKey === "string" ? config.userCustom.apiKey.trim() : "";
-        const { apiKey: _stripped, ...restCustom } = config.userCustom;
+    const hostHasSecret = hasPersistedTier2SecretInHost();
+    if (config.userCustom || preservedLegacyKey) {
+        const rawKey = typeof config.userCustom?.apiKey === "string" ? config.userCustom.apiKey.trim() : "";
+        const { apiKey: _stripped, ...restCustom } = config.userCustom || {};
         out.userCustom = {
             ...restCustom,
-            hasSecret: Boolean(rawKey.length > 0 || config.userCustom.hasSecret || resolveTier2ApiKey().length > 0),
+            // 若调用方未显式覆写 apiKey，且本地仍存在未确认迁入 setSecrets 的旧明文 Key，必须保留等待迁移成功后再剥离
+            ...(!rawKey && preservedLegacyKey ? { apiKey: preservedLegacyKey } : {}),
+            // hasSecret 只能由宿主真实持久凭据决定，绝不由内存 Key 推导
+            hasSecret: hostHasSecret,
             secretSlot: LV_AI_TIER2_SECRET_SLOT,
         };
     }
     return out;
 }
 
-/** 从 localStorage 读取全生态统一配置（自动清洗历史明文 apiKey，默认 Tier 4 关闭） */
+let pendingLegacyRouterMigration: { key: string; promise: Promise<{ ok: boolean; reason?: string }> } | null = null;
+
+export async function waitForLegacyAiRouterSecretMigration(): Promise<void> {
+    if (pendingLegacyRouterMigration) {
+        try {
+            await pendingLegacyRouterMigration.promise;
+        } catch { /* ignore */ }
+    }
+}
+
+function scheduleLegacyRouterSecretMigration(legacyKey: string, storage: any): void {
+    if (!legacyKey) return;
+    if (pendingLegacyRouterMigration && pendingLegacyRouterMigration.key === legacyKey) {
+        return;
+    }
+    const promise = (async () => {
+        const res = await saveTier2SecretToHost(legacyKey);
+        if (res.ok && storage) {
+            try {
+                const latestRaw = storage.getItem(LV_AI_ROUTER_STORAGE_KEY);
+                if (latestRaw) {
+                    const latestParsed = JSON.parse(latestRaw);
+                    if (latestParsed && typeof latestParsed === "object") {
+                        const latestLegacy = typeof latestParsed.userCustom?.apiKey === "string" ? latestParsed.userCustom.apiKey.trim() : "";
+                        // 仅当该 legacyKey 对应的 setSecrets 确认成功，且重新核对 localStorage 仍为同一 legacyKey 时才执行剥离并置 hasSecret: true
+                        if (latestLegacy === legacyKey) {
+                            const { apiKey: _stripped, ...restCustom } = latestParsed.userCustom || {};
+                            const cleaned: AiRouterConfig = {
+                                ...latestParsed,
+                                publicFree: (!latestParsed.publicFree || typeof latestParsed.publicFree !== "object")
+                                    ? { enabled: false }
+                                    : { ...latestParsed.publicFree, enabled: latestParsed.publicFree.enabled === true },
+                                userCustom: {
+                                    ...restCustom,
+                                    hasSecret: true,
+                                    secretSlot: LV_AI_TIER2_SECRET_SLOT,
+                                },
+                            };
+                            storage.setItem(LV_AI_ROUTER_STORAGE_KEY, JSON.stringify(cleaned));
+                            if (sharedRouterInstance) {
+                                sharedRouterInstance.updateConfig(cleaned);
+                            }
+                            if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
+                                window.dispatchEvent(new CustomEvent("lv-ai-router-config-updated", { detail: cleaned }));
+                            }
+                        }
+                    }
+                }
+            } catch { /* ignore */ }
+        }
+        return res;
+    })().finally(() => {
+        if (pendingLegacyRouterMigration?.promise === promise) {
+            pendingLegacyRouterMigration = null;
+        }
+    });
+    pendingLegacyRouterMigration = { key: legacyKey, promise };
+}
+
+/** 从 localStorage 读取全生态统一配置（检测到老版本明文 apiKey 时先异步迁入 setSecrets，仅成功后才剥离写回，绝不丢 Key） */
 export function loadAiRouterConfig(): AiRouterConfig {
     try {
         const storage = getSafeStorage();
@@ -2134,19 +2497,25 @@ export function loadAiRouterConfig(): AiRouterConfig {
             if (raw) {
                 const parsed = JSON.parse(raw);
                 if (parsed && typeof parsed === "object") {
-                    const legacyKey = typeof parsed.userCustom?.apiKey === "string" ? parsed.userCustom.apiKey.trim() : "";
-                    if (legacyKey) {
-                        inMemoryTier2ApiKey = legacyKey;
-                        const cleaned = sanitizeAiRouterConfigForStorage(parsed);
-                        try {
-                            storage.setItem(LV_AI_ROUTER_STORAGE_KEY, JSON.stringify(cleaned));
-                        } catch { /* ignore */ }
-                        return cleaned;
-                    }
                     if (!parsed.publicFree || typeof parsed.publicFree !== "object") {
                         parsed.publicFree = { enabled: false };
                     } else if (parsed.publicFree.enabled !== true) {
                         parsed.publicFree.enabled = false;
+                    }
+                    const legacyKey = typeof parsed.userCustom?.apiKey === "string" ? parsed.userCustom.apiKey.trim() : "";
+                    if (legacyKey) {
+                        inMemoryTier2ApiKey = legacyKey;
+                        // 严禁先剥离 localStorage 或假置 hasSecret: true；仅当 setSecrets 真实落盘成功后再剥离
+                        scheduleLegacyRouterSecretMigration(legacyKey, storage);
+                        const { apiKey: _omitPlaintext, ...restCustom } = parsed.userCustom || {};
+                        return {
+                            ...parsed,
+                            userCustom: {
+                                ...restCustom,
+                                hasSecret: hasPersistedTier2SecretInHost(),
+                                secretSlot: LV_AI_TIER2_SECRET_SLOT,
+                            },
+                        };
                     }
                     return parsed;
                 }
@@ -2165,26 +2534,43 @@ export function loadAiRouterConfig(): AiRouterConfig {
     };
 }
 
-/** 保存全生态统一配置到 localStorage（严禁写入明文 apiKey），并向当前窗口广播配置变更事件 */
+/** 保存全生态统一配置到 localStorage（严禁写入新明文 apiKey，同时在旧明文 Key 迁移未落盘前保留原旧 Key 不丢失），并向当前窗口广播配置变更事件 */
 export function saveAiRouterConfig(config: AiRouterConfig): void {
     const rawKey = typeof config?.userCustom?.apiKey === "string" ? config.userCustom.apiKey.trim() : "";
     if (rawKey) {
         inMemoryTier2ApiKey = rawKey;
     }
-    const sanitized = sanitizeAiRouterConfigForStorage(config || {});
+    const storage = getSafeStorage();
+    let existingLegacyKey = "";
+    if (!rawKey && storage) {
+        try {
+            const prevRaw = storage.getItem(LV_AI_ROUTER_STORAGE_KEY);
+            if (prevRaw) {
+                const prevParsed = JSON.parse(prevRaw);
+                if (prevParsed && typeof prevParsed === "object" && typeof prevParsed.userCustom?.apiKey === "string") {
+                    existingLegacyKey = prevParsed.userCustom.apiKey.trim();
+                }
+            }
+        } catch { /* ignore */ }
+    }
+    const toPersist = sanitizeAiRouterConfigForStorage(config || {}, existingLegacyKey);
+    const runtimeView = sanitizeAiRouterConfigForStorage(config || {});
     try {
-        const storage = getSafeStorage();
         if (storage) {
-            storage.setItem(LV_AI_ROUTER_STORAGE_KEY, JSON.stringify(sanitized));
+            storage.setItem(LV_AI_ROUTER_STORAGE_KEY, JSON.stringify(toPersist));
+            if (existingLegacyKey) {
+                inMemoryTier2ApiKey = existingLegacyKey;
+                scheduleLegacyRouterSecretMigration(existingLegacyKey, storage);
+            }
         }
         if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
-            window.dispatchEvent(new CustomEvent("lv-ai-router-config-updated", { detail: sanitized }));
+            window.dispatchEvent(new CustomEvent("lv-ai-router-config-updated", { detail: runtimeView }));
         }
     } catch {
         // ignore
     }
     if (sharedRouterInstance) {
-        sharedRouterInstance.updateConfig(sanitized);
+        sharedRouterInstance.updateConfig(runtimeView);
     }
 }
 
@@ -2225,6 +2611,7 @@ if (typeof window !== "undefined") {
     (window as any).saveTier2SecretToHost = saveTier2SecretToHost;
     (window as any).resolveTier2ApiKey = resolveTier2ApiKey;
     (window as any).hasTier2SecretConfigured = hasTier2SecretConfigured;
+    (window as any).waitForLegacyAiRouterSecretMigration = waitForLegacyAiRouterSecretMigration;
     (window as any).ensureSharedAiHubMounted = ensureSharedAiHubMounted;
     (window as any).AI_PROVIDER_REFERRALS = AI_PROVIDER_REFERRALS;
     (window as any).AI_TIER_DESCRIPTIONS = AI_TIER_DESCRIPTIONS;

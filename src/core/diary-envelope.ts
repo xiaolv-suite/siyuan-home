@@ -26,6 +26,7 @@ import {
     createDocWithMd,
     KernelError,
 } from "./siyuan";
+import { ensureXiaolvDiaryZone } from "@/libs/lv-notice-kit";
 
 export const CUSTOM_IAL_NAME_REGEX = /^custom-[a-z][a-z0-9-]*$/;
 export const DEFAULT_SQL_PAGE_SIZE = 100;
@@ -87,6 +88,15 @@ export interface SiyuanDiaryTransport {
         data: string,
         dataType: "dom" | "markdown",
     ) => Promise<AppendTransactionResult[] | unknown>;
+    insertBlock?: (
+        previousID: string,
+        data: string,
+        dataType: "dom" | "markdown",
+        parentID?: string,
+    ) => Promise<AppendTransactionResult[] | unknown>;
+    getChildBlocks?: (
+        id: string,
+    ) => Promise<Array<{ id: string; type?: string; subType?: string; subtype?: string; content?: string; markdown?: string; ial?: string }>>;
     updateBlock: (id: string, data: string, dataType: "dom") => Promise<unknown>;
     deleteBlock: (id: string) => Promise<unknown>;
     getBlockDOM: (id: string) => Promise<BlockDomResult | null>;
@@ -395,7 +405,26 @@ export function createSiyuanDiaryTransport(plugin?: { data?: Record<string, unkn
         appendBlock: (parentID, data, dataType) =>
             dataType === "dom"
                 ? appendBlockDom(parentID, data)
-                : import("./siyuan").then((m) => m.appendBlock(parentID, data)),
+                : import("./siyuan-transport").then((m) =>
+                      m.post<any>("/api/block/appendBlock", { dataType: "markdown", parentID, data }, { retries: 0 }),
+                  ),
+        insertBlock: (previousID, data, dataType, parentID) =>
+            import("./siyuan-transport").then((m) =>
+                m.post<any>(
+                    "/api/block/insertBlock",
+                    {
+                        dataType: dataType === "dom" ? "dom" : "markdown",
+                        previousID,
+                        ...(parentID ? { parentID } : {}),
+                        data,
+                    },
+                    { retries: 0 },
+                ),
+            ),
+        getChildBlocks: (id) =>
+            import("./siyuan-transport").then((m) =>
+                m.post<any>("/api/block/getChildBlocks", { id }, { retries: 0 }).then((d) => (Array.isArray(d) ? d : [])),
+            ),
         updateBlock: (id, data) => updateBlockDom(id, data),
         deleteBlock: (id) => deleteBlock(id),
         getBlockDOM: (id) => getBlockDOM(id),
@@ -416,8 +445,47 @@ export function createSiyuanDiaryTransport(plugin?: { data?: Record<string, unkn
     };
 }
 
+function buildDiaryZonePostFn(transport: SiyuanDiaryTransport) {
+    return async (endpoint: string, payload: Record<string, unknown>): Promise<{ code: number; msg?: string; data?: any }> => {
+        try {
+            if (endpoint === "/api/block/getChildBlocks") {
+                const data = transport.getChildBlocks ? await transport.getChildBlocks(String(payload.id || "")) : [];
+                return { code: 0, data };
+            }
+            if (endpoint === "/api/query/sql") {
+                const data = await transport.sql(String(payload.stmt || ""));
+                return { code: 0, data };
+            }
+            if (endpoint === "/api/block/getBlockDOM") {
+                const data = await transport.getBlockDOM(String(payload.id || ""));
+                return { code: 0, data };
+            }
+            if (endpoint === "/api/attr/getBlockAttrs") {
+                const data = await transport.getBlockAttrs(String(payload.id || ""));
+                return { code: 0, data };
+            }
+            if (endpoint === "/api/attr/setBlockAttrs") {
+                await transport.setBlockAttrs(String(payload.id || ""), (payload.attrs || {}) as Record<string, string | null>);
+                return { code: 0, data: null };
+            }
+            if (endpoint === "/api/block/appendBlock") {
+                const raw = await transport.appendBlock(
+                    String(payload.parentID || ""),
+                    String(payload.data || ""),
+                    payload.dataType === "dom" ? "dom" : "markdown",
+                );
+                const data = typeof raw === "string" && raw ? [{ doOperations: [{ id: raw }] }] : raw;
+                return { code: 0, data };
+            }
+            return { code: -1, msg: `unsupported endpoint ${endpoint}` };
+        } catch (err) {
+            return { code: -1, msg: err instanceof Error ? err.message : String(err) };
+        }
+    };
+}
+
 /**
- * 原子写入单条日记信封（dataType: "dom" NodeListItem），并读回 live .sy 与属性核验 100% 一致
+ * 原子写入单条日记信封（dataType: "dom" NodeListItem），自动落入「#### 🐴 小驴记录」折叠区，并读回 live .sy 与属性核验 100% 一致
  */
 export async function writeDiaryEnvelopeDom(
     transport: SiyuanDiaryTransport,
@@ -426,17 +494,40 @@ export async function writeDiaryEnvelopeDom(
         blockId: string;
         text: string;
         attrs: Record<string, string>;
+        useDiaryZone?: boolean;
     },
-): Promise<{ blockId: string; listBlockId: string | null; verifiedAttrs: Record<string, string> }> {
+): Promise<{ blockId: string; listBlockId: string | null; verifiedAttrs: Record<string, string>; zoneHeadingId?: string }> {
     const validAttrs = validateCustomAttrs(params.attrs);
     const dom = buildDiaryListDom({
         blockId: params.blockId,
         text: params.text,
         attrs: validAttrs,
     });
-    const txRes = (await transport.appendBlock(params.docId, dom, "dom")) as
-        | AppendTransactionResult[]
-        | undefined;
+    let txRes: AppendTransactionResult[] | undefined;
+    let zoneHeadingId: string | undefined;
+    if (
+        params.useDiaryZone !== false &&
+        typeof transport.insertBlock === "function" &&
+        typeof transport.getChildBlocks === "function"
+    ) {
+        try {
+            const zone = await ensureXiaolvDiaryZone(params.docId, { postFn: buildDiaryZonePostFn(transport) });
+            zoneHeadingId = zone.zoneHeadingId;
+            const inserted = (await transport.insertBlock(zone.anchorBlockId, dom, "dom", params.docId)) as
+                | AppendTransactionResult[]
+                | undefined;
+            if (Array.isArray(inserted) && inserted[0]?.doOperations?.length) {
+                txRes = inserted;
+            }
+        } catch {
+            // 单测传输层未完整实现 insertBlock/getChildBlocks 时安全回退 appendBlock
+        }
+    }
+    if (!txRes) {
+        txRes = (await transport.appendBlock(params.docId, dom, "dom")) as
+            | AppendTransactionResult[]
+            | undefined;
+    }
     const firstOp = Array.isArray(txRes) ? txRes?.[0]?.doOperations?.[0] : undefined;
     const listBlockId = firstOp?.id || null;
     const itemBlockId = extractListItemIdFromOpData(firstOp) || params.blockId;
@@ -454,7 +545,7 @@ export async function writeDiaryEnvelopeDom(
             );
         }
     }
-    return { blockId: itemBlockId, listBlockId, verifiedAttrs: actualAttrs };
+    return { blockId: itemBlockId, listBlockId, verifiedAttrs: actualAttrs, zoneHeadingId };
 }
 
 /**
@@ -772,6 +863,8 @@ export function buildRecordAttrs(rec: {
     const attrs: Record<string, string> = {
         "custom-lv-source": "siyuan-home",
         "custom-lv-schema": "home-event-v2",
+        "custom-lv-lifelog": "1",
+        "custom-lifelog-type": (rec.extraAttrs?.["custom-lifelog-type"] || rec.action || "日常记录").replace(/[：:]/g, "-").trim() || "日常记录",
         "custom-lv-event-id": rec.eventId,
         "custom-lv-revision": String(rec.revision),
         "custom-lv-type": "event-log",

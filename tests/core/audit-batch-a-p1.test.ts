@@ -110,16 +110,40 @@ describe("Batch A 独立审核 7 项 P1 缺陷全链路回归守卫", () => {
                 const hit = dailyBlocks.get(String(body?.id ?? ""));
                 return { code: 0, msg: "", data: hit?.attrs ?? {} };
             }
-            if (url === "/api/block/appendBlock") {
+            if (url === "/api/block/getChildBlocks") {
+                const list = [...dailyBlocks.entries()].map(([id, b]) => ({
+                    id,
+                    type: b.attrs["custom-lv-diary-zone"] === "1" ? "h" : "l",
+                    subType: b.attrs["custom-lv-diary-zone"] === "1" ? "h4" : "u",
+                    content: b.dom,
+                    ial: Object.entries(b.attrs).map(([k, v]) => `${k}="${v}"`).join(" "),
+                }));
+                return { code: 0, msg: "", data: list };
+            }
+            if (url === "/api/block/insertBlock") {
                 const dataStr = String(body?.data ?? "");
                 const nodeIdMatch = dataStr.match(/data-node-id="([^"]+)"/);
-                const blkId = nodeIdMatch?.[1] || `20261124120000-blk000${appendDailyCalls.length + 1}`;
+                const blkId = nodeIdMatch?.[1] || `20261124120000-ins000${appendDailyCalls.length + 1}`;
                 const attrs: Record<string, string> = {};
                 for (const m of dataStr.matchAll(/(custom-[a-z0-9-]+)="([^"]*)"/g)) {
                     attrs[m[1]] = m[2];
                 }
                 dailyBlocks.set(blkId, { dom: dataStr, attrs });
-                if (body?.parentID === dailyDocId) {
+                if (body?.parentID === dailyDocId && attrs["custom-lv-diary-zone"] !== "1") {
+                    appendDailyCalls.push({ parentID: body.parentID, data: dataStr });
+                }
+                return { code: 0, msg: "", data: [{ doOperations: [{ id: blkId, data: dataStr }] }] };
+            }
+            if (url === "/api/block/appendBlock") {
+                const dataStr = String(body?.data ?? "");
+                const nodeIdMatch = dataStr.match(/data-node-id="([^"]+)"/);
+                const blkId = nodeIdMatch?.[1] || `20261124120000-blk000${dailyBlocks.size + 1}`;
+                const attrs: Record<string, string> = {};
+                for (const m of dataStr.matchAll(/(custom-[a-z0-9-]+)="([^"]*)"/g)) {
+                    attrs[m[1]] = m[2];
+                }
+                dailyBlocks.set(blkId, { dom: dataStr, attrs });
+                if (body?.parentID === dailyDocId && attrs["custom-lv-diary-zone"] !== "1") {
                     appendDailyCalls.push({ parentID: body.parentID, data: dataStr });
                 }
                 return { code: 0, msg: "", data: [{ doOperations: [{ id: blkId, data: dataStr }] }] };

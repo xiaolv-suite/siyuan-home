@@ -233,8 +233,21 @@ describe("老板 msg#3880：汽车台账与快速记录方案 A + 方案 C 联�
                 return { code: 0, msg: "", data: [{ doOperations: [{ id: rowId, action: "insert", avID: "av-snip" }] }] };
             }
             if (url === "/api/av/renderAttributeView") return { code: 0, msg: "", data: { id: "av-snip", view: { columns: [{ id: "c-name", name: "名称", type: "block" }], rows: snipRows } } };
-            if (url === "/api/block/appendBlock") {
-                const id = body.data.match(/data-node-id="([^"]+)"/)?.[1] || "blk-snip-1";
+            if (url === "/api/block/getChildBlocks") {
+                return {
+                    code: 0,
+                    msg: "",
+                    data: [...blocks.entries()].map(([id, b]) => ({
+                        id,
+                        type: b.attrs["custom-lv-diary-zone"] === "1" ? "h" : "l",
+                        subType: b.attrs["custom-lv-diary-zone"] === "1" ? "h4" : "u",
+                        content: b.dom,
+                        ial: Object.entries(b.attrs).map(([k, v]) => `${k}="${v}"`).join(" "),
+                    })),
+                };
+            }
+            if (url === "/api/block/insertBlock" || url === "/api/block/appendBlock") {
+                const id = body.data.match(/data-node-id="([^"]+)"/)?.[1] || `blk-snip-${blocks.size + 1}`;
                 const attrs: Record<string, string> = {};
                 for (const m of body.data.matchAll(/(custom-[a-z0-9-]+)="([^"]*)"/g)) attrs[m[1]] = m[2];
                 blocks.set(id, { dom: body.data, attrs });
@@ -269,7 +282,8 @@ describe("老板 msg#3880：汽车台账与快速记录方案 A + 方案 C 联�
             linkedVehicleName: "家用SUV",
         });
 
-        const diaryBlock = [...blocks.values()][0];
+        const diaryBlock = [...blocks.values()].find((b) => b.attrs["custom-lv-source"] === "siyuan-home")!;
+        expect(diaryBlock).toBeDefined();
         expect(diaryBlock.attrs["custom-lv-module"]).toBe("vehicles");
         expect(diaryBlock.attrs["custom-lv-target"]).toBe("veh-suv-1");
         expect(diaryBlock.dom).toContain("#车辆");

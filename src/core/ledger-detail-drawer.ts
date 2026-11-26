@@ -111,6 +111,10 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
             }
             case "checkbox": return !!v?.checkbox?.checked;
             case "select": return selectCellContent(v) ?? "";
+            case "mSelect":
+                return Array.isArray(v?.mSelect)
+                    ? v.mSelect.map((o: any) => String(o?.content ?? "").trim()).filter(Boolean)
+                    : [];
             case "url": return v?.url?.content ?? "";
             default: return v?.text?.content ?? "";
         }
@@ -184,6 +188,7 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
                 ref,
                 row,
                 active,
+                plugin,
                 t,
                 DialogCls,
                 showMessageFn,
@@ -469,6 +474,7 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
                 rows: certRows,
                 ref,
                 active,
+                plugin,
                 t,
                 DialogCls,
                 showMessageFn,

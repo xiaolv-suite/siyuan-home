@@ -520,6 +520,7 @@ export async function openCsvImportModal(ctx: LedgerModalContext): Promise<void>
             active,
             ref,
             schemaCols,
+            plugin,
             t,
             DialogCls,
             showMessageFn,

@@ -2,8 +2,8 @@
  * 表格行批量改派成员与存放位置弹窗（解耦抽取自 ledger.svelte，促进大文件瘦身）
  */
 
-import { setCell } from "./siyuan";
-import type { FamilyMember } from "@/types";
+import { setCellResilient } from "./siyuan";
+import type { FamilyMember, DbRef } from "@/types";
 import { bindDialogA11y } from "./dialog-a11y";
 
 export interface BatchMemberDialogOptions {
@@ -11,6 +11,10 @@ export interface BatchMemberDialogOptions {
     membersList: FamilyMember[];
     selectedItemIds: string[];
     avId: string;
+    plugin?: any;
+    moduleId?: string;
+    ref?: DbRef;
+    colKey?: string;
     t: (k: string) => string;
     DialogCls: any;
     showMessageFn: (msg: string, timeout?: number, type?: string) => void;
@@ -19,7 +23,7 @@ export interface BatchMemberDialogOptions {
 
 export function openBatchMemberDialog(options: BatchMemberDialogOptions): void {
     if (typeof document === "undefined") return;
-    const { targetCol, membersList, selectedItemIds, avId, t, DialogCls, showMessageFn, onBatchSuccess } = options;
+    const { targetCol, membersList, selectedItemIds, avId, plugin, moduleId, ref, colKey = "member", t, DialogCls, showMessageFn, onBatchSuccess } = options;
     if (!membersList.length || !selectedItemIds.length || !avId) return;
 
     const dlg = new DialogCls({
@@ -50,8 +54,20 @@ export function openBatchMemberDialog(options: BatchMemberDialogOptions): void {
             const count = selectedItemIds.length;
             showMessageFn(t("ledger.saving"), 2000, "info");
             try {
+                let currentCol = targetCol;
                 for (const rowId of selectedItemIds) {
-                    await setCell(avId, targetCol, rowId, { type: "relation", relation: { blockIDs: [memId] } });
+                    const res = await setCellResilient({
+                        avID: avId,
+                        keyID: currentCol,
+                        itemID: rowId,
+                        value: { type: "relation", relation: { blockIDs: [memId] } },
+                        plugin,
+                        moduleId,
+                        colKey,
+                        ref,
+                        schemaCol: { key: colKey, type: "relation" },
+                    });
+                    currentCol = res.keyID;
                 }
                 showMessageFn(t("ledger.batchMember") + ` (${count})`, 3000, "info");
                 if (onBatchSuccess) await onBatchSuccess(count);
@@ -67,6 +83,10 @@ export interface BatchLocationDialogOptions {
     selectedItemIds: string[];
     locOptions: string[];
     avId: string;
+    plugin?: any;
+    moduleId?: string;
+    ref?: DbRef;
+    colKey?: string;
     t: (k: string) => string;
     DialogCls: any;
     showMessageFn: (msg: string, timeout?: number, type?: string) => void;
@@ -75,7 +95,7 @@ export interface BatchLocationDialogOptions {
 
 export function openBatchLocationDialog(options: BatchLocationDialogOptions): void {
     if (typeof document === "undefined") return;
-    const { targetCol, selectedItemIds, locOptions, avId, t, DialogCls, showMessageFn, onBatchSuccess } = options;
+    const { targetCol, selectedItemIds, locOptions, avId, plugin, moduleId, ref, colKey = "location", t, DialogCls, showMessageFn, onBatchSuccess } = options;
     if (!selectedItemIds.length || !avId) return;
 
     const dlg = new DialogCls({
@@ -125,8 +145,20 @@ export function openBatchLocationDialog(options: BatchLocationDialogOptions): vo
             this.disabled = true;
             try {
                 const count = selectedItemIds.length;
+                let currentCol = targetCol;
                 for (const rowId of selectedItemIds) {
-                    await setCell(avId, targetCol, rowId, { type: "text", text: { content: locVal } });
+                    const res = await setCellResilient({
+                        avID: avId,
+                        keyID: currentCol,
+                        itemID: rowId,
+                        value: { type: "text", text: { content: locVal } },
+                        plugin,
+                        moduleId,
+                        colKey,
+                        ref,
+                        schemaCol: { key: colKey, type: "text" },
+                    });
+                    currentCol = res.keyID;
                 }
                 dlg.destroy();
                 showMessageFn(t("ledger.batchLocation") + ` (${count})`, 3000, "info");

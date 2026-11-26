@@ -128,14 +128,22 @@ export function openTriageToLedgerDialog(options: OpenTriageToLedgerDialogOption
             }
         }
         const setCellSafe = async (key: string, value: unknown) => {
-            const keyID = ref.columns?.[key];
-            if (!keyID) return;
+            const { setCellResilient } = await import("./siyuan");
             for (let attempt = 0; ; attempt++) {
                 try {
-                    const { setCell } = await import("./siyuan");
-                    await setCell(ref.avId, keyID, itemID, value, {
-                        idempotencyKey: `${operationKey}:cell:${keyID}`,
-                        retries: 1,
+                    await setCellResilient({
+                        avID: ref.avId,
+                        keyID: ref.columns?.[key],
+                        itemID,
+                        value,
+                        plugin,
+                        moduleId: mod,
+                        colKey: key,
+                        ref,
+                        requestOptions: {
+                            idempotencyKey: `${operationKey}:cell:${key}`,
+                            retries: 1,
+                        },
                     });
                     return;
                 }

@@ -7,6 +7,7 @@
 
 import { extractBlockId, parseBlockToLedgerRow, formatBlockIngestSnippet } from "./block-ingest";
 import { bindDialogA11y } from "./dialog-a11y";
+import { setCellResilient } from "./siyuan";
 import { uiIcon } from "@/ui/icons";
 
 export interface BlockIngestDialogOptions {
@@ -142,15 +143,50 @@ export function openBlockIngestDialog(opts: BlockIngestDialogOptions): void {
             if (!rowId) throw new Error("Failed to create ledger row");
 
             if (res.rowPayload.date) {
-                const dateKey = dbRef.columns.expiry || dbRef.columns.date || dbRef.columns.due;
-                if (dateKey) await setCellFn(dbRef.avId, dateKey, rowId, { type: "date", date: { content: new Date(`${res.rowPayload.date}T00:00:00`).getTime(), isNotEmpty: true } });
+                const dateColKey = dbRef.columns.expiry ? "expiry" : dbRef.columns.date ? "date" : dbRef.columns.due ? "due" : "date";
+                const dateKey = dbRef.columns[dateColKey];
+                await setCellResilient({
+                    avID: dbRef.avId,
+                    keyID: dateKey,
+                    itemID: rowId,
+                    value: { type: "date", date: { content: new Date(`${res.rowPayload.date}T00:00:00`).getTime(), isNotEmpty: true } },
+                    plugin,
+                    moduleId: targetMod,
+                    colKey: dateColKey,
+                    ref: dbRef as any,
+                    schemaCol: { key: dateColKey, type: "date" },
+                    setCellFn,
+                });
             }
             if (res.rowPayload.amount !== undefined) {
-                const amtKey = dbRef.columns.amount || dbRef.columns.deposit || dbRef.columns.premium;
-                if (amtKey) await setCellFn(dbRef.avId, amtKey, rowId, { type: "number", number: { content: res.rowPayload.amount, isNotEmpty: true } });
+                const amtColKey = dbRef.columns.amount ? "amount" : dbRef.columns.deposit ? "deposit" : dbRef.columns.premium ? "premium" : "amount";
+                const amtKey = dbRef.columns[amtColKey];
+                await setCellResilient({
+                    avID: dbRef.avId,
+                    keyID: amtKey,
+                    itemID: rowId,
+                    value: { type: "number", number: { content: res.rowPayload.amount, isNotEmpty: true } },
+                    plugin,
+                    moduleId: targetMod,
+                    colKey: amtColKey,
+                    ref: dbRef as any,
+                    schemaCol: { key: amtColKey, type: "number" },
+                    setCellFn,
+                });
             }
-            if (res.rowPayload.note && dbRef.columns.note) {
-                await setCellFn(dbRef.avId, dbRef.columns.note, rowId, { type: "text", text: { content: res.rowPayload.note } });
+            if (res.rowPayload.note) {
+                await setCellResilient({
+                    avID: dbRef.avId,
+                    keyID: dbRef.columns.note,
+                    itemID: rowId,
+                    value: { type: "text", text: { content: res.rowPayload.note } },
+                    plugin,
+                    moduleId: targetMod,
+                    colKey: "note",
+                    ref: dbRef as any,
+                    schemaCol: { key: "note", type: "text" },
+                    setCellFn,
+                });
             }
 
             // 复制反向收录标注

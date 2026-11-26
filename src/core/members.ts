@@ -7,7 +7,7 @@
  */
 import type { Plugin } from "siyuan";
 import type { FamilyMember, HomeSettings, DbRef, MemberRowCreatePending } from "@/types";
-import { addDetachedRow, newSiYuanId, setCell, renderLedgerAll, RowIdentityPendingError } from "./siyuan";
+import { addDetachedRow, newSiYuanId, setCellResilient, renderLedgerAll, RowIdentityPendingError } from "./siyuan";
 import { saveSettings, errText } from "./settings";
 import { selectCellValue, blockCellValue } from "./avcell";
 
@@ -41,31 +41,18 @@ async function writeMemberCells(plugin: any, ref: DbRef, itemID: string, m: Fami
     const c = ref.columns ?? {};
 
     async function setMemberCellWithHeal(colKey: string, val: unknown) {
-        let keyId = c[colKey];
-        if (!keyId && plugin) {
-            try {
-                const { healColumnMapping } = await import("./provision-adoption");
-                keyId = await healColumnMapping(plugin, "members", colKey);
-            } catch { /* soft */ }
-        }
-        if (!keyId) return;
-        try {
-            await setCell(ref.avId!, keyId, itemID, val, { idempotencyKey: `${operationKey}:${colKey}`, retries: 1 });
-        } catch (err: any) {
-            const errStr = String(err?.message || err || "");
-            if (errStr.includes("key not found") && plugin) {
-                try {
-                    const { healColumnMapping } = await import("./provision-adoption");
-                    const healedId = await healColumnMapping(plugin, "members", colKey);
-                    if (healedId) {
-                        c[colKey] = healedId;
-                        await setCell(ref.avId!, healedId, itemID, val, { idempotencyKey: `${operationKey}:${colKey}:healed`, retries: 1 });
-                        return;
-                    }
-                } catch { /* soft fallback */ }
-            }
-            throw err;
-        }
+        if (!c[colKey] && !plugin) return;
+        await setCellResilient({
+            avID: ref.avId!,
+            keyID: c[colKey],
+            itemID,
+            value: val,
+            plugin,
+            moduleId: "members",
+            colKey,
+            ref,
+            requestOptions: { idempotencyKey: `${operationKey}:${colKey}`, retries: 1 },
+        });
     }
 
     if (m.name) await setMemberCellWithHeal("name", blockCellValue(itemID, m.name, { keyID: c["name"], includeRichNull: true }));
@@ -549,12 +536,22 @@ export async function reassignMemberRows(
 
                     if (matches && currentBlockId !== toAvItemId) {
                         try {
-                            await setCell(ref.avId, memberKey, row.itemID, {
-                                type: "relation",
-                                relation: { blockIDs: [toAvItemId] },
-                            }, {
-                                idempotencyKey: `reassign:${ref.avId}:${memberKey}:${row.itemID}:${toAvItemId}`,
-                                retries: 1,
+                            await setCellResilient({
+                                avID: ref.avId,
+                                keyID: memberKey,
+                                itemID: row.itemID,
+                                value: {
+                                    type: "relation",
+                                    relation: { blockIDs: [toAvItemId] },
+                                },
+                                plugin,
+                                moduleId,
+                                colKey: "member",
+                                ref,
+                                requestOptions: {
+                                    idempotencyKey: `reassign:${ref.avId}:${memberKey}:${row.itemID}:${toAvItemId}`,
+                                    retries: 1,
+                                },
                             });
                             result.updated++;
                             touchedModules.add(moduleId);

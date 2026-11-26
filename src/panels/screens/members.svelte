@@ -4,7 +4,7 @@
     import { homeNotify as showMessage } from "@/libs/notice";
     import { confirm } from "@/libs/dialog";
     import { removeMember } from "@/core/members";
-    import { renderLedgerAll, setCell, uploadAsset } from "@/core/siyuan";
+    import { renderLedgerAll, setCellResilient, uploadAsset } from "@/core/siyuan";
     import { openNativeAssetPicker } from "@/libs/lv-notice-kit";
     import type { HomePluginLike } from "@/types/plugin";
     import { saveRuntime } from "@/core/hub/runtime";
@@ -98,9 +98,19 @@
         })();
         try {
             const { name, path } = await uploadAsset(file, "/assets/siyuan-home/", { idempotencyKey: `${operationKey}:upload`, retries: 1 });
-            await setCell(ref.avId, avatarKey, m.avItemId, { type: "mAsset", mAsset: [{ content: path, name }] }, {
-                idempotencyKey: `${operationKey}:cell`,
-                retries: 1,
+            await setCellResilient({
+                avID: ref.avId,
+                keyID: avatarKey,
+                itemID: m.avItemId,
+                value: { type: "mAsset", mAsset: [{ content: path, name }] },
+                plugin,
+                moduleId: "members",
+                colKey: "avatar",
+                ref,
+                requestOptions: {
+                    idempotencyKey: `${operationKey}:cell`,
+                    retries: 1,
+                },
             });
             avatars = { ...avatars, [m.id]: path };
             showMessage(t("members.avatarUploaded").replace("${name}", m.name), 2500, "info");
@@ -129,9 +139,19 @@
             catch { return `member-avatar:${Date.now().toString(36)}:${Math.random().toString(36).slice(2)}`; }
         })();
         try {
-            await setCell(ref.avId, avatarKey, m.avItemId, { type: "mAsset", mAsset: [{ content: path, name }] }, {
-                idempotencyKey: `${operationKey}:cell`,
-                retries: 1,
+            await setCellResilient({
+                avID: ref.avId,
+                keyID: avatarKey,
+                itemID: m.avItemId,
+                value: { type: "mAsset", mAsset: [{ content: path, name }] },
+                plugin,
+                moduleId: "members",
+                colKey: "avatar",
+                ref,
+                requestOptions: {
+                    idempotencyKey: `${operationKey}:cell`,
+                    retries: 1,
+                },
             });
             avatars = { ...avatars, [m.id]: path };
             showMessage(t("members.avatarUploaded").replace("${name}", m.name), 2500, "info");

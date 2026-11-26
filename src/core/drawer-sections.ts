@@ -4,7 +4,7 @@ const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").
  * 包含：证件换证链 (Certs Renew Chain)、人情转人脉 (Favors to Contacts)、购物转资产 (Shopping to Asset)
  */
 
-import { setCell } from "./siyuan";
+import { setCellResilient } from "./siyuan";
 import { bindDialogA11y } from "./dialog-a11y";
 import { saveRuntime } from "./hub/runtime";
 import { blockDeepLink, generateQRDataUrl } from "./qr";
@@ -23,6 +23,7 @@ export interface RenewChainSectionOptions {
     rows: any[];
     ref: { avId?: string; columns?: Record<string, string> };
     active: string;
+    plugin?: any;
     t: (k: string) => string;
     DialogCls: any;
     showMessageFn: (msg: string, timeout?: number, type?: string) => void;
@@ -32,7 +33,7 @@ export interface RenewChainSectionOptions {
 
 export function renderRenewChainSection(options: RenewChainSectionOptions): void {
     if (typeof document === "undefined") return;
-    const { body, row, rows, ref, active, t, DialogCls, showMessageFn, cellTextFn, onChainUpdated } = options;
+    const { body, row, rows, ref, active, plugin, t, DialogCls, showMessageFn, cellTextFn, onChainUpdated } = options;
     if (active !== "certs" || !ref.columns) return;
     const relKey = ref.columns.renewed_to;
     if (!relKey) return;
@@ -68,9 +69,20 @@ export function renderRenewChainSection(options: RenewChainSectionOptions): void
                 b.onclick = async () => {
                     b.disabled = true;
                     try {
-                        await setCell(ref.avId!, relKey, row.itemID, { type: "relation", relation: { blockIDs: [r.itemID], contents: null } }, {
-                            idempotencyKey: `ledger:renew-link:${row.itemID}:${r.itemID}`,
-                            retries: 1,
+                        await setCellResilient({
+                            avID: ref.avId!,
+                            keyID: relKey,
+                            itemID: row.itemID,
+                            value: { type: "relation", relation: { blockIDs: [r.itemID], contents: null } },
+                            plugin,
+                            moduleId: active,
+                            colKey: "renewed_to",
+                            ref,
+                            schemaCol: { key: "renewed_to", type: "relation" },
+                            requestOptions: {
+                                idempotencyKey: `ledger:renew-link:${row.itemID}:${r.itemID}`,
+                                retries: 1,
+                            },
                         });
                         picker.destroy();
                         showMessageFn(t("ledger.linked").replace("${name}", String(cellTextFn(r.cells[ref.columns!.name]))), 2500, "info");

@@ -332,40 +332,35 @@ export function renderDrawerEditMode(options: RenderDrawerEditModeOptions): void
                 for (const e of inputs) {
                     const v = e.get();
                     const orig = rawFromValueFn(e.type, row.cells[e.keyID]);
-                    const same = e.type === "checkbox" ? v === orig : String(v) === String(orig);
+                    const same = e.type === "checkbox"
+                        ? v === orig
+                        : e.type === "mSelect"
+                            ? JSON.stringify(Array.isArray(v) ? v : []) === JSON.stringify(Array.isArray(orig) ? orig : [])
+                            : String(v) === String(orig);
                     if (same) continue;
 
                     try {
                         const { cellValue } = await import("./avcell");
-                        const { setCell } = await import("./siyuan");
+                        const { setCellResilient } = await import("./siyuan");
                         const nextCell = cellValue(e.type, v, { allowEmptyNumber: true });
-                        await setCell(ref.avId!, e.keyID, row.itemID, nextCell, {
-                            idempotencyKey: `ledger:detail-edit:${row.itemID}:${e.keyID}:${JSON.stringify(nextCell)}`,
-                            retries: 1,
+                        const writeRes = await setCellResilient({
+                            avID: ref.avId!,
+                            keyID: e.keyID,
+                            itemID: row.itemID,
+                            value: nextCell,
+                            plugin,
+                            moduleId: active,
+                            colKey: e.colKey,
+                            ref: ref as any,
+                            requestOptions: {
+                                idempotencyKey: `ledger:detail-edit:${row.itemID}:${e.keyID}:${JSON.stringify(nextCell)}`,
+                                retries: 1,
+                            },
                         });
-                        row.cells[e.keyID] = nextCell;
+                        row.cells[writeRes.keyID] = nextCell;
                         changed++;
-                        if (personKeyID && e.keyID === personKeyID) personChanged = true;
-                    } catch (err) {
-                        const msg = errMsg(err);
-                        if (msg.includes("key not found")) {
-                            try {
-                                const { healColumnMapping } = await import("./provision-adoption");
-                                const healedKey = await healColumnMapping(plugin, active, e.colKey);
-                                if (healedKey && healedKey !== e.keyID) {
-                                    const { cellValue } = await import("./avcell");
-                                    const { setCell } = await import("./siyuan");
-                                    const nextCell = cellValue(e.type, v, { allowEmptyNumber: true });
-                                    await setCell(ref.avId!, healedKey, row.itemID, nextCell, {
-                                        idempotencyKey: `ledger:detail-edit:${row.itemID}:${healedKey}:${JSON.stringify(nextCell)}`,
-                                        retries: 1,
-                                    });
-                                    row.cells[healedKey] = nextCell;
-                                    changed++;
-                                    continue;
-                                }
-                            } catch { /* fail to failed.push */ }
-                        }
+                        if (personKeyID && (e.keyID === personKeyID || writeRes.keyID === personKeyID)) personChanged = true;
+                    } catch {
                         failed.push(e.label);
                     }
                 }

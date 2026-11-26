@@ -145,6 +145,16 @@ export interface HubState {
 
 // ── 设置（docs/design/01 ADR-7：只放设置与运行态）───────────
 
+export interface SchemaColumnIssue {
+    moduleId: string;
+    colKey: string;
+    expectedType: string;
+    actualType: string;
+    liveColumnId?: string;
+    liveColumnName?: string;
+    guidance: string;
+}
+
 /** 模块台账落点映射（provisioner 维护，幂等）；provisional=等 Spike 的占位建库（C7） */
 export interface DbRef {
     docId?: string;
@@ -162,6 +172,8 @@ export interface DbRef {
     columns?: Record<string, string>;
     /** 最近一次建库/补列失败的摘要（33.2 journal 最小版；成功后清除） */
     provisionError?: string;
+    /** 真实 AV 列与 schema 不一致的告警（如列类型漂移；绝不覆盖用户原列） */
+    schemaIssues?: SchemaColumnIssue[];
 }
 
 /** 插件设置（持久化到 data/storage/petal/siyuan-home/settings.json） */

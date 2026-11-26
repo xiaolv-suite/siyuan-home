@@ -1,5 +1,5 @@
 import { showMessage } from "@/libs/notice";
-import { addDetachedRow, setCell, buildPrimaryBlockCell, RowIdentityPendingError, uploadAsset, type DetachedRowIdentity } from "@/core/siyuan";
+import { addDetachedRow, setCellResilient, buildPrimaryBlockCell, RowIdentityPendingError, uploadAsset, type DetachedRowIdentity } from "@/core/siyuan";
 import { verifyAvRefBound } from "@/core/provision-common";
 import { saveRuntime } from "@/core/hub/runtime";
 import { captureCellValue, getCaptureAssetFields, validateCaptureInput } from "@/core/capture";
@@ -154,29 +154,24 @@ export async function executeQuickCaptureSave(options: ExecuteQuickCaptureSaveOp
     }
 
     const setCellSafe = async (key: string, value: unknown) => {
-        let keyID = r.columns?.[key];
-        if (!keyID) {
-            try {
-                const { healColumnMapping } = await import("@/core/provision-adoption");
-                keyID = await healColumnMapping(plugin, moduleId, key);
-            } catch { /* soft */ }
-        }
-        if (!keyID) throw new Error(t("capture.missingColumn").replace("${field}", fieldLabel(captureFields.find((field) => field.key === key) ?? { key, type: "text" })));
         for (let attempt = 0; ; attempt++) {
             try {
-                await setCell(r.avId, keyID, itemID!, value, { idempotencyKey: `${saveOperationKey}:cell:${key}` });
+                await setCellResilient({
+                    avID: r.avId,
+                    keyID: r.columns?.[key],
+                    itemID: itemID!,
+                    value,
+                    plugin,
+                    moduleId,
+                    colKey: key,
+                    ref: r as any,
+                    requestOptions: { idempotencyKey: `${saveOperationKey}:cell:${key}` },
+                });
                 return;
             } catch (err) {
                 const msg = err instanceof Error ? err.message : String(err);
-                if (/(key not found|key not exist|not found|not exist|不存在)/i.test(msg)) {
-                    try {
-                        const { healColumnMapping } = await import("@/core/provision-adoption");
-                        const healedId = await healColumnMapping(plugin, moduleId, key);
-                        if (healedId && healedId !== keyID) {
-                            keyID = healedId;
-                            continue;
-                        }
-                    } catch { /* soft */ }
+                if (/missing column mapping/i.test(msg)) {
+                    throw new Error(t("capture.missingColumn").replace("${field}", fieldLabel(captureFields.find((field) => field.key === key) ?? { key, type: "text" })));
                 }
                 if (attempt >= 2) throw err;
                 await new Promise((res) => setTimeout(res, 400));

@@ -1,7 +1,7 @@
 /**
  * 台账安全回收站管理与一键恢复引擎
  */
-import { addDetachedRow, newSiYuanId, setCell, RowIdentityPendingError } from "./siyuan";
+import { addDetachedRow, newSiYuanId, setCellResilient, RowIdentityPendingError } from "./siyuan";
 import { saveRuntime, type HubRuntime } from "./hub/runtime";
 
 export interface TrashItem {
@@ -53,12 +53,22 @@ export async function restoreTrashItem(
             rowIdentity: { avID: dbRef.avId, desiredItemID: newSiYuanId(), before: [], submitted: false },
         });
 
-        // 将原单元格数据逐一写回新行
+        // 将原单元格数据逐一写回新行（支持列缺失时通过 colKey 自愈补列与重试）
         const originalCells = item.rowSnapshot?.cells ?? {};
         for (const [colId, cellVal] of Object.entries(originalCells)) {
             if (!cellVal) continue;
+            const colKey = Object.entries(dbRef.columns ?? {}).find(([, id]) => id === colId)?.[0];
             try {
-                await setCell(dbRef.avId, colId, newRowId, cellVal as any);
+                await setCellResilient({
+                    avID: dbRef.avId,
+                    keyID: colId,
+                    itemID: newRowId,
+                    value: cellVal as any,
+                    plugin,
+                    moduleId: item.moduleId,
+                    colKey,
+                    ref: dbRef,
+                });
             } catch {
                 // 部分单列写入失败不中断整行还原
             }

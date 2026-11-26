@@ -1215,7 +1215,7 @@
   "ledger.savedTo": "Saved to \"${module}\"",
   "settings.ecoTitle": "Lv plugin family (ecosystem)",
   "settings.ecoHint": "Cross-plugin integrations land from v0.3; placeholders shown here.",
-  "settings.ecoPlanned": "Planned",
+  "settings.ecoPlanned": "Available on demand",
   "eco.qiandao": "Lv Check-in (habits)",
   "eco.contacts": "Lv Contacts (people)",
   "eco.glean": "Lv Glean (clippings)",

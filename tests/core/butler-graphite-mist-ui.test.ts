@@ -130,11 +130,16 @@ describe("小驴管家「风格 A · 石墨清雾」三层减负 UI 重构专项
         expect(searchGroups).toHaveLength(1);
         expect(searchGroups[0].modules.map((m) => m.id)).toContain("medicine");
 
-        // 去除内部开发状态术语
-        expect(zh.ready).not.toContain("核心成熟");
-        expect(zh.skeleton).not.toContain("开发中");
-        expect(zh.planned).not.toContain("规划中");
-        expect(en.skeleton).not.toBe("WIP");
+        // 去除内部开发状态术语（含设置页生态联动 badge 文案）
+        const userStatusKeys = ["ready", "skeleton", "planned", "status.planned", "status.skeleton", "settings.ecoPlanned"];
+        for (const key of userStatusKeys) {
+            expect(zh[key], `zh[${key}]`).toBeTruthy();
+            expect(en[key], `en[${key}]`).toBeTruthy();
+            expect(zh[key], `zh[${key}]`).not.toMatch(/核心成熟|开发中|规划中/);
+            expect(en[key], `en[${key}]`).not.toMatch(/\b(Planned|WIP)\b/i);
+        }
+        expect(zh["settings.ecoPlanned"]).toBe("按需开启");
+        expect(en["settings.ecoPlanned"]).toBe("Available on demand");
     });
 
     it("4. 首页 65/35 区块分桶（已临期/14天内 vs 本月到期）与真实财务资产汇总", async () => {

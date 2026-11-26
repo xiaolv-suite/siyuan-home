@@ -1215,7 +1215,7 @@
   "ledger.savedTo": "已保存到「${module}」",
   "settings.ecoTitle": "小驴系列联动（生态）",
   "settings.ecoHint": "与系列插件的联动能力，v0.3 起按模块接线；此处为占位展示。",
-  "settings.ecoPlanned": "规划中",
+  "settings.ecoPlanned": "按需开启",
   "eco.qiandao": "小驴打卡（习惯打卡联动）",
   "eco.contacts": "小驴人脉（联系人关联）",
   "eco.glean": "小驴拾遗（剪藏归档）",

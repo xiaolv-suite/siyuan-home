@@ -1,12 +1,16 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
+import ts from "typescript";
 import { setTransport, request, isRequestAborted } from "@/core/siyuan-transport";
 import { recognizeAsset } from "@/core/siyuan-asset-ocr";
 import { renderAttachmentDrawerSection } from "@/core/attachment-drawer";
 import { LaunchpadController } from "@/core/hub/launchpad-controller";
 import { openMicroDecompositionDialog } from "@/core/micro-decomposition-dialog";
 import { lvAi } from "@/libs/notice";
+import { mountLvAiThinkingCard } from "@/libs/lv-notice-kit";
+import { localDateKey } from "@/core/hub/rule";
+import { parseQuickAdd } from "@/core/quick-add";
 
 function createFakeDomEnv() {
     class FakeEl {
@@ -395,7 +399,211 @@ describe("小驴管家 · AI 等待页统一与非阻塞 OCR 回归测试", () =
         expect(svelteSrc).toContain("mountLvAiThinkingCard(aiThinkingHost");
         expect(svelteSrc).toContain("compact: true");
         expect(svelteSrc).toContain("parseQuickEntryWithAi(memoTitle, { signal: handle.signal })");
-        expect(svelteSrc).toContain("if (handle.aborted) return;");
+        expect(svelteSrc).toContain("if (handle.aborted");
         expect(svelteSrc).toContain("bind:this={aiThinkingHost}");
+    });
+
+    function createQuickMemoHarness(deps: {
+        plugin: any;
+        parseQuickEntryWithAi: (text: string, opts?: { signal?: AbortSignal }) => Promise<any>;
+        host: any;
+        showMessage?: (msg: string, timeout?: number, type?: string) => void;
+        homeNotify?: (msg: string, timeout?: number, type?: string, opts?: any) => void;
+    }) {
+        const svelteSrc = fs.readFileSync(
+            path.resolve(import.meta.dirname, "../../src/panels/screens/overview-quick-memo.svelte"),
+            "utf8",
+        );
+        const match = svelteSrc.match(/<script lang="ts">([\s\S]*?)<\/script>/);
+        expect(match).toBeTruthy();
+        const scriptBody = match![1]
+            .replace(/^\s*import\s+[\s\S]*?from\s+["'][^"']+["'];?\s*$/gm, "")
+            .replace(/^\s*import\s+["'][^"']+["'];?\s*$/gm, "");
+        const wrappedTs = `
+            ${scriptBody}
+            return {
+                addMemo,
+                triggerAiParse,
+                setHost: (h: any) => { aiThinkingHost = h; },
+                setTitle: (v: string) => { memoTitle = v; },
+                setDue: (v: string) => { memoDue = v; },
+                getState: () => ({
+                    memoTitle,
+                    memoDue,
+                    savingMemo,
+                    aiParsing,
+                    persistingMemo,
+                    activeThinkingHandle,
+                }),
+                destroy: () => {
+                    for (const fn of __destroyCallbacks) fn();
+                },
+            };
+        `;
+        const compiled = ts.transpileModule(wrappedTs, {
+            compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+        }).outputText;
+
+        const __destroyCallbacks: Array<() => void> = [];
+        const onDestroy = (fn: () => void) => {
+            __destroyCallbacks.push(fn);
+        };
+        const $props = () => ({ plugin: deps.plugin, t: (k: string) => k, embedded: false });
+        const $state = <T>(v?: T): T => v as T;
+        const $derived: any = <T>(v: T): T => v;
+        $derived.by = <T>(fn: () => T): T => fn();
+
+        const factory = new Function(
+            "onDestroy",
+            "$props",
+            "$state",
+            "$derived",
+            "showMessage",
+            "homeNotify",
+            "mountLvAiThinkingCard",
+            "parseQuickAdd",
+            "parseQuickEntryWithAi",
+            "localDateKey",
+            "lvLaunchpad",
+            "UiIcon",
+            compiled,
+        );
+        const harness = factory(
+            onDestroy,
+            $props,
+            $state,
+            $derived,
+            deps.showMessage ?? vi.fn(),
+            deps.homeNotify ?? vi.fn(),
+            mountLvAiThinkingCard,
+            parseQuickAdd,
+            deps.parseQuickEntryWithAi,
+            localDateKey,
+            { haptic: vi.fn() },
+            {},
+        );
+        harness.setHost(deps.host);
+        return harness;
+    }
+
+    it("6. 延迟 addMemo 回归：AI 解析完成后立即撤除等待卡与取消按钮，savingMemo 保持锁定直到入库回执", async () => {
+        const { FakeEl, doc } = createFakeDomEnv();
+        (globalThis as any).document = doc;
+
+        const host = new FakeEl("div") as any;
+        let resolveAi!: (val: any) => void;
+        let resolveAddMemo!: () => void;
+        const addMemoCalls: Array<{ title: string; due: string }> = [];
+        const homeNotifySpy = vi.fn();
+
+        const harness = createQuickMemoHarness({
+            host,
+            homeNotify: homeNotifySpy,
+            parseQuickEntryWithAi: () =>
+                new Promise((resolve) => {
+                    resolveAi = resolve;
+                }),
+            plugin: {
+                runtime: { guestModeActive: false },
+                addMemo: vi.fn((title: string, due: string) => {
+                    addMemoCalls.push({ title, due });
+                    return new Promise<void>((resolve) => {
+                        resolveAddMemo = resolve;
+                    });
+                }),
+            },
+        });
+
+        harness.setTitle("明天交电费 120");
+        const firstSubmit = harness.addMemo();
+
+        // AI 解析阶段：思考卡与取消按钮可见，savingMemo 锁定
+        expect(harness.getState().savingMemo).toBe(true);
+        expect(host.querySelectorAll(".lv-ai-thinking")).toHaveLength(1);
+        expect(host.querySelectorAll(".lv-ai-thinking__cancel")).toHaveLength(1);
+        const handleDuringAi = harness.getState().activeThinkingHandle;
+        expect(handleDuringAi).toBeTruthy();
+
+        // AI 解析结束，进入延迟中的 plugin.addMemo 持久化阶段
+        resolveAi({ cleanTitle: "交电费", dueDate: "2026-11-27", priority: "medium", category: "财务", amount: 120 });
+        await new Promise((r) => setTimeout(r, 10));
+
+        // 此时 plugin.addMemo 仍在途：等待卡与取消按钮已立即撤除，但 savingMemo 必须保持锁定
+        expect(addMemoCalls).toHaveLength(1);
+        expect(host.querySelectorAll(".lv-ai-thinking")).toHaveLength(0);
+        expect(host.querySelectorAll(".lv-ai-thinking__cancel")).toHaveLength(0);
+        expect(harness.getState().activeThinkingHandle).toBeNull();
+        expect(harness.getState().savingMemo).toBe(true);
+        expect(harness.getState().persistingMemo).toBe(true);
+
+        // 即使旧句柄被误调用 cancel()，也绝不能把 savingMemo 清零
+        handleDuringAi.cancel();
+        expect(harness.getState().savingMemo).toBe(true);
+
+        // 在 addMemo 在途期间再次触发 addMemo() 必须被锁拦截，绝不重复提交
+        await harness.addMemo();
+        expect(addMemoCalls).toHaveLength(1);
+        expect(harness.getState().savingMemo).toBe(true);
+
+        // 最终入库回执返回：清空当次草稿并解锁 savingMemo
+        resolveAddMemo();
+        await firstSubmit;
+        expect(harness.getState().savingMemo).toBe(false);
+        expect(harness.getState().persistingMemo).toBe(false);
+        expect(harness.getState().memoTitle).toBe("");
+        expect(homeNotifySpy).toHaveBeenCalledTimes(1);
+    });
+
+    it("7. AI 解析阶段取消并输入新草稿重提后，旧 AI 回执晚归不得解锁新提交或清掉新草稿", async () => {
+        const { FakeEl, doc } = createFakeDomEnv();
+        (globalThis as any).document = doc;
+
+        const host = new FakeEl("div") as any;
+        const aiResolvers: Array<(val: any) => void> = [];
+        const addMemoCalls: string[] = [];
+
+        const harness = createQuickMemoHarness({
+            host,
+            parseQuickEntryWithAi: () =>
+                new Promise((resolve) => {
+                    aiResolvers.push(resolve);
+                }),
+            plugin: {
+                runtime: { guestModeActive: false },
+                addMemo: vi.fn(async (title: string) => {
+                    addMemoCalls.push(title);
+                }),
+            },
+        });
+
+        // 第一次提交并在 AI 解析中取消
+        harness.setTitle("旧草稿待办");
+        const run1 = harness.addMemo();
+        expect(harness.getState().savingMemo).toBe(true);
+        const cancelBtn = host.querySelector(".lv-ai-thinking__cancel");
+        expect(cancelBtn).toBeTruthy();
+        cancelBtn.click();
+        expect(harness.getState().savingMemo).toBe(false);
+        expect(host.querySelectorAll(".lv-ai-thinking")).toHaveLength(0);
+
+        // 用户立即录入新草稿并再次提交
+        harness.setTitle("新草稿待办");
+        const run2 = harness.addMemo();
+        expect(harness.getState().savingMemo).toBe(true);
+        expect(aiResolvers).toHaveLength(2);
+
+        // 旧 AI 解析请求晚归结算：不得解锁 savingMemo，不得写入旧草稿，不得清空新草稿
+        aiResolvers[0]({ cleanTitle: "旧草稿待办" });
+        await run1;
+        expect(harness.getState().savingMemo).toBe(true);
+        expect(harness.getState().memoTitle).toBe("新草稿待办");
+        expect(addMemoCalls).toEqual([]);
+
+        // 新请求正常完成入库
+        aiResolvers[1]({ cleanTitle: "新草稿待办" });
+        await run2;
+        expect(addMemoCalls).toEqual(["新草稿待办"]);
+        expect(harness.getState().savingMemo).toBe(false);
+        expect(harness.getState().memoTitle).toBe("");
     });
 });

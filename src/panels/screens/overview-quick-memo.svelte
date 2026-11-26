@@ -25,6 +25,8 @@
     let savingMemo = $state(false);
     let aiParsing = $state(false);
     let activeThinkingHandle: LvAiThinkingCardHandle | null = null;
+    let activeAddMemoSeq = 0;
+    let persistingMemo = false;
 
     onDestroy(() => {
         activeThinkingHandle?.cancel();
@@ -176,6 +178,8 @@
             return;
         }
 
+        const mySeq = ++activeAddMemoSeq;
+        persistingMemo = false;
         savingMemo = true;
         activeThinkingHandle?.destroy();
         const handle = mountLvAiThinkingCard(aiThinkingHost, {
@@ -189,11 +193,12 @@
             compact: true,
             cancelLabel: "⏹ 取消",
             onCancel: () => {
+                if (persistingMemo || activeAddMemoSeq !== mySeq) return;
                 handle.done();
                 if (activeThinkingHandle === handle) {
                     activeThinkingHandle = null;
-                    savingMemo = false;
                 }
+                savingMemo = false;
             },
         });
         activeThinkingHandle = handle;
@@ -205,14 +210,19 @@
             }
             // 自然语言智能极速解析（大模型优先，本地规则兜底）
             const parsed = await parseQuickEntryWithAi(memoTitle, { signal: handle.signal });
-            if (handle.aborted) return;
-            handle.update({ stageText: "正在保存至管家待办…", stageIcon: "💾" });
+            if (handle.aborted || activeAddMemoSeq !== mySeq) return;
             let title = parsed.cleanTitle || memoTitle.trim();
             let due = memoDue || parsed.dueDate;
             if (parsed.dueDate && !memoDue) {
                 showMessage(t("memo.dateParsed").replace("${d}", parsed.dueDate), 2500, "info");
             }
             if (!title) return;
+            // AI 解析结束、即将进入持久化写入：立即撤除等待卡与取消按钮，保持 savingMemo 锁定直到 addMemo 真正 settle
+            persistingMemo = true;
+            handle.done();
+            if (activeThinkingHandle === handle) {
+                activeThinkingHandle = null;
+            }
             // 默认到期日走本地时区（33.3：禁 toISOString，UTC+8 夜间会偏一天）
             const d = due || localDateKey(new Date(Date.now() + 3 * 86400000));
 
@@ -229,13 +239,16 @@
             // 2026-11-17 走查：微胶囊在总览面板遮挡区易被忽略，成功回执兜底思源原生 toast
             homeNotify(t("memo.added"), 2500, "info", { fallbackToNative: true });
         } catch (e) {
-            if (!handle.aborted) {
+            if ((!handle.aborted || persistingMemo) && activeAddMemoSeq === mySeq) {
                 showMessage(t("ledger.saveFailed").replace("${msg}", e instanceof Error ? e.message : String(e)), 5000, "error");
             }
         } finally {
             handle.done();
             if (activeThinkingHandle === handle) {
                 activeThinkingHandle = null;
+            }
+            if (activeAddMemoSeq === mySeq) {
+                persistingMemo = false;
                 savingMemo = false;
             }
         }

@@ -15671,35 +15671,57 @@ let lastNotebookCheckTime = 0;
 let cachedOpenNotebooks: Array<{ id: string; name: string }> = [];
 let lastNotebooksFetchTime = 0;
 
-async function listOpenNotebooks(force = false): Promise<Array<{ id: string; name: string }>> {
-    const now = Date.now();
-    if (!force && cachedOpenNotebooks.length > 0 && now - lastNotebooksFetchTime < 30_000) {
-        return cachedOpenNotebooks;
-    }
-    try {
-        const res = await lvKernelPost("/api/notebook/lsNotebooks", {});
-        const nbs = res?.data?.notebooks;
-        if (Array.isArray(nbs) && nbs.length > 0) {
-            cachedOpenNotebooks = nbs
-                .filter((nb: any) => nb && nb.id && !nb.closed)
-                .map((nb: any) => ({ id: String(nb.id).trim(), name: String(nb.name || nb.id) }));
-            lastNotebooksFetchTime = now;
-            return cachedOpenNotebooks;
-        }
-    } catch { /* ignore */ }
-    return cachedOpenNotebooks;
+export type LvDailyNotePostFn = (
+    endpoint: string,
+    payload: Record<string, unknown>
+) => Promise<{ code?: number; msg?: string; data?: any }>;
+
+export interface LvDailyNoteResolveOptions {
+    date?: Date;
+    postFn?: LvDailyNotePostFn;
+    getNow?: () => Date;
+    strictNotebook?: boolean;
+    strictSprig?: boolean;
+    skipNormalize?: boolean;
+    cacheScope?: object;
 }
 
-export async function resolveDailyNotebookId(): Promise<string> {
+export interface LvDailyNoteFindOrCreateOptions extends LvDailyNoteResolveOptions {
+    skipPreLockProbe?: boolean;
+    expectedNotebookId?: string;
+    expectedYmd?: string;
+}
+
+async function listOpenNotebooks(force = false, postFn?: LvDailyNotePostFn): Promise<Array<{ id: string; name: string }>> {
+    const now = Date.now();
+    if (!force && !postFn && cachedOpenNotebooks.length > 0 && now - lastNotebooksFetchTime < 30_000) {
+        return cachedOpenNotebooks;
+    }
+    const post = postFn ?? lvKernelPost;
+    try {
+        const res = await post("/api/notebook/lsNotebooks", {});
+        const nbs = res?.data?.notebooks;
+        if (Array.isArray(nbs) && nbs.length > 0) {
+            const list = nbs
+                .filter((nb: any) => nb && nb.id && !nb.closed)
+                .map((nb: any) => ({ id: String(nb.id).trim(), name: String(nb.name || nb.id) }));
+            if (!postFn) {
+                cachedOpenNotebooks = list;
+                lastNotebooksFetchTime = now;
+            }
+            return list;
+        }
+    } catch { /* ignore */ }
+    return postFn ? [] : cachedOpenNotebooks;
+}
+
+export async function resolveDailyNotebookId(postFn?: LvDailyNotePostFn): Promise<string> {
     const conf = getQuickWorkspaceConfig();
     const explicit = conf.lifeLogNotebookId?.trim() || conf.diaryNotebookId?.trim() || conf.quickNoteNotebookId?.trim();
     if (explicit) return explicit;
 
+    const post = postFn ?? lvKernelPost;
     const now = Date.now();
-    if (cachedDailyNotebookId && now - lastNotebookCheckTime < 60000) {
-        return cachedDailyNotebookId;
-    }
-
     try {
         if (typeof window !== "undefined") {
             const w = window as any;
@@ -15707,39 +15729,49 @@ export async function resolveDailyNotebookId(): Promise<string> {
                 || (w.siyuan?.config?.note as any)?.dailyNote?.notebook
                 || (w.siyuan?.config?.general as any)?.dailyNote?.notebook;
             if (stored && typeof stored === "string" && stored.trim()) {
-                cachedDailyNotebookId = stored.trim();
-                lastNotebookCheckTime = now;
-                return cachedDailyNotebookId;
+                if (!postFn) {
+                    cachedDailyNotebookId = stored.trim();
+                    lastNotebookCheckTime = now;
+                }
+                return stored.trim();
             }
             const ls = getSafeLocalStorage();
             const lsId = ls?.getItem("local-dailynoteid");
             if (lsId && typeof lsId === "string" && lsId.trim()) {
-                cachedDailyNotebookId = lsId.trim();
-                lastNotebookCheckTime = now;
-                return cachedDailyNotebookId;
+                if (!postFn) {
+                    cachedDailyNotebookId = lsId.trim();
+                    lastNotebookCheckTime = now;
+                }
+                return lsId.trim();
             }
         }
     } catch { /* ignore */ }
 
+    if (!postFn && cachedDailyNotebookId && now - lastNotebookCheckTime < 60000) {
+        return cachedDailyNotebookId;
+    }
+
     // 优先通过数据库查找用户已有日记正身所在笔记本（杜绝误创插件分立日记）
     try {
-        const sqlRes = await lvKernelPost("/api/query/sql", {
+        const sqlRes = await post("/api/query/sql", {
             stmt: "SELECT box FROM blocks WHERE type='d' AND (ial LIKE '%custom-dailynote-%' OR hpath LIKE '%/daily note/%' OR hpath LIKE '%/日记/%') AND box != '' AND content NOT LIKE '%(冲突%' AND content NOT LIKE '%conflict%' AND content NOT LIKE '%(Conflicted%' AND hpath NOT LIKE '%(冲突%' AND hpath NOT LIKE '%conflict%' AND hpath NOT LIKE '%(Conflicted%' ORDER BY updated DESC LIMIT 1",
         });
         if (sqlRes.code === 0 && Array.isArray(sqlRes.data) && sqlRes.data[0]?.box) {
             const candidateBox = String(sqlRes.data[0].box).trim();
-            const openNbs = await listOpenNotebooks();
+            const openNbs = await listOpenNotebooks(false, postFn);
             const match = openNbs.find((nb) => nb.id === candidateBox && !/管家|人脉|题库|闪卡|拾遗|生态|空间|exam|contacts|home|checkin|glean/i.test(nb.name));
             if (match && match.id) {
-                cachedDailyNotebookId = match.id;
-                lastNotebookCheckTime = now;
-                return cachedDailyNotebookId;
+                if (!postFn) {
+                    cachedDailyNotebookId = match.id;
+                    lastNotebookCheckTime = now;
+                }
+                return match.id;
             }
         }
     } catch { /* ignore */ }
 
     try {
-        const openNbs = await listOpenNotebooks();
+        const openNbs = await listOpenNotebooks(false, postFn);
         if (openNbs.length > 0) {
             // 严格排除插件专属账本（如“🏠 小驴管家”、“人脉”、“题库”），优先锁定主日记本或默认主笔记本
             const preferred = openNbs.find((nb) => /^(日记|Daily|Journal|我的笔记|默认)/i.test(nb.name))
@@ -15747,9 +15779,11 @@ export async function resolveDailyNotebookId(): Promise<string> {
                 || openNbs.find((nb) => !/管家|人脉|题库|闪卡|拾遗|生态|空间|exam|contacts|home|checkin|glean/i.test(nb.name))
                 || openNbs[0];
             if (preferred && preferred.id) {
-                cachedDailyNotebookId = preferred.id;
-                lastNotebookCheckTime = now;
-                return cachedDailyNotebookId;
+                if (!postFn) {
+                    cachedDailyNotebookId = preferred.id;
+                    lastNotebookCheckTime = now;
+                }
+                return preferred.id;
             }
         }
     } catch { /* ignore */ }
@@ -15919,19 +15953,8 @@ export async function openDiaryBottom(): Promise<void> {
     try {
         let docId = "";
         try {
-            let nb = conf.diaryNotebookId?.trim() || "";
-            if (!nb) nb = await resolveDailyNotebookId();
-            docId = (await findTodayDailyNoteDocId(nb)) || "";
-            if (!docId && nb) {
-                const createPayload: Record<string, unknown> = {
-                    app: (window as any)?.siyuan?.app?.id || "siyuan",
-                    notebook: nb,
-                };
-                const res = await lvKernelPost("/api/filetree/createDailyNote", createPayload);
-                if (res.code === 0 && res.data?.id) {
-                    docId = String(res.data.id);
-                }
-            }
+            const nb = conf.diaryNotebookId?.trim() || "";
+            docId = (await findOrCreateTodayDailyNoteDocId(nb || undefined)) || "";
         } catch (err) {
             console.warn("[LvLaunchpad] createDailyNote API error:", err);
         }
@@ -18623,59 +18646,690 @@ function extractAppendIdsList(resData: any): { ids: string[]; docId?: string; bl
     return { ids: [] };
 }
 
-/** 并发建档互斥锁：防止多插件或多事件同一毫秒内并发调用 createDailyNote 产生竞态冲突 */
-let dailyNoteCreatingPromise: Promise<string> | null = null;
-let inMemoryTodayDailyNoteDocId: { date: string; docId: string } | null = null;
+/** 并发建档互斥锁：防止多插件或多事件同一毫秒内并发调用 createDailyNote 产生竞态冲突（严格绑定 ymd + notebookId） */
+interface DailyNoteSingleFlightResult {
+    docId: string;
+    ymd: string;
+    notebookId: string;
+}
+
+interface DailyNoteCacheBucket {
+    ymd: string;
+    notebookId: string;
+    docId: { date: string; ymd: string; notebookId: string; docId: string } | null;
+    flightMap: Map<string, Promise<DailyNoteSingleFlightResult | null>>;
+}
+
+const dailyNoteCreatingMap = new Map<string, Promise<DailyNoteSingleFlightResult | null>>();
+const defaultDailyNoteBucket: DailyNoteCacheBucket = {
+    ymd: "",
+    notebookId: "",
+    docId: null,
+    flightMap: dailyNoteCreatingMap,
+};
+const scopedDailyNoteBuckets = new WeakMap<object, DailyNoteCacheBucket>();
+
+function getDailyNoteBucket(cacheScope?: object): DailyNoteCacheBucket {
+    if (!cacheScope) return defaultDailyNoteBucket;
+    let bucket = scopedDailyNoteBuckets.get(cacheScope);
+    if (!bucket) {
+        bucket = {
+            ymd: "",
+            notebookId: "",
+            docId: null,
+            flightMap: new Map<string, Promise<DailyNoteSingleFlightResult | null>>(),
+        };
+        scopedDailyNoteBuckets.set(cacheScope, bucket);
+    }
+    return bucket;
+}
+
+export type DailyNoteProbeResult =
+    | { status: "found"; docId: string }
+    | { status: "confirmed-missing"; notebookId: string; ymd: string }
+    | { status: "unknown"; reason: string };
+
+function getLocalYmd(d: Date = new Date()): string {
+    return formatTodayDateParts(d).ymd;
+}
+
+function doesDocIdMatchYmdIfDated(docId: string, ymd: string): boolean {
+    const trimmed = String(docId || "").trim();
+    if (!trimmed) return false;
+    const m = trimmed.match(/^(20\d{2})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])(?:\d{6})?(?:[-_]|$)/);
+    if (!m) return true;
+    return `${m[1]}-${m[2]}-${m[3]}` === ymd;
+}
+
+function clearDailyNoteCacheUnlessDifferentValidDay(
+    boundYmd: string,
+    docId?: string,
+    opts?: { cacheScope?: object; now?: Date }
+): void {
+    const bucket = getDailyNoteBucket(opts?.cacheScope);
+    if (!bucket.docId && !bucket.ymd) return;
+    const curYmd = getLocalYmd(opts?.now);
+    if (
+        bucket.ymd !== curYmd
+        || bucket.ymd === boundYmd
+        || (docId && bucket.docId?.docId === docId)
+    ) {
+        invalidateTodayDailyNoteCache(opts?.cacheScope);
+    }
+}
+
+function getValidCachedTodayDailyNoteDocId(targetYmd: string, explicitNb?: string, cacheScope?: object): string | null {
+    const bucket = getDailyNoteBucket(cacheScope);
+    if (
+        !bucket.docId
+        || !bucket.docId.docId
+        || bucket.ymd !== targetYmd
+        || bucket.docId.ymd !== targetYmd
+    ) {
+        return null;
+    }
+    if (!doesDocIdMatchYmdIfDated(bucket.docId.docId, targetYmd)) {
+        return null;
+    }
+    const trimmedExplicit = String(explicitNb || "").trim();
+    const expectedNb = trimmedExplicit || peekCurrentDailyNotebookSetting();
+    const cachedNb = bucket.notebookId || bucket.docId.notebookId;
+    if (expectedNb && cachedNb && expectedNb !== cachedNb) {
+        return null;
+    }
+    if (trimmedExplicit && !cachedNb) {
+        return null;
+    }
+    return bucket.docId.docId;
+}
+
+function commitTodayDailyNoteCache(
+    docId: string,
+    boundYmd: string,
+    notebookId: string,
+    opts?: { cacheScope?: object; now?: Date }
+): boolean {
+    const trimmedDocId = String(docId || "").trim();
+    const trimmedYmd = String(boundYmd || "").trim();
+    const trimmedNb = String(notebookId || "").trim();
+    if (!trimmedDocId || !trimmedYmd) return false;
+    const currentYmd = getLocalYmd(opts?.now);
+    if (currentYmd !== trimmedYmd) {
+        clearDailyNoteCacheUnlessDifferentValidDay(trimmedYmd, trimmedDocId, opts);
+        return false;
+    }
+    if (!doesDocIdMatchYmdIfDated(trimmedDocId, trimmedYmd)) {
+        clearDailyNoteCacheUnlessDifferentValidDay(trimmedYmd, trimmedDocId, opts);
+        return false;
+    }
+    const bucket = getDailyNoteBucket(opts?.cacheScope);
+    bucket.ymd = trimmedYmd;
+    bucket.notebookId = trimmedNb;
+    bucket.docId = {
+        date: trimmedYmd.replace(/-/g, ""),
+        ymd: trimmedYmd,
+        notebookId: trimmedNb,
+        docId: trimmedDocId,
+    };
+    return true;
+}
 
 /**
  * 强制使今日日记内存缓存失效（用于日记文档被删除或外部主动刷新时）
  */
-export function invalidateTodayDailyNoteCache(): void {
-    inMemoryTodayDailyNoteDocId = null;
+export function invalidateTodayDailyNoteCache(cacheScope?: object): void {
+    const bucket = getDailyNoteBucket(cacheScope);
+    bucket.ymd = "";
+    bucket.notebookId = "";
+    bucket.docId = null;
+}
+
+function formatTodayDateParts(d: Date = new Date()): { yyyy: string; mm: string; dd: string; yyyymmdd: string; ymd: string } {
+    const yyyy = String(d.getFullYear());
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const dd = String(d.getDate()).padStart(2, "0");
+    return {
+        yyyy,
+        mm,
+        dd,
+        yyyymmdd: `${yyyy}${mm}${dd}`,
+        ymd: `${yyyy}-${mm}-${dd}`,
+    };
+}
+
+function normalizeDailyHPath(rawPath: string): string {
+    const collapsed = String(rawPath || "")
+        .trim()
+        .replace(/\\+/g, "/")
+        .replace(/\/+/g, "/")
+        .replace(/\/+$/, "");
+    if (!collapsed) return "";
+    const withLeading = collapsed.startsWith("/") ? collapsed : `/${collapsed}`;
+    return withLeading === "/" ? "" : withLeading;
+}
+
+const STRICT_GO_DATE_LAYOUT_RE = /^(?:2006|01|02|[-_./ \u4e00-\u9fff])+$/;
+const STRICT_SPRIG_NOW_DATE_RE = /^now\s*\|\s*date\s*(?:"([^"]*)"|'([^']*)')$/;
+
+function renderDailyNoteSavePathFallback(pathTemplate: string, d: Date): string | null {
+    const raw = String(pathTemplate || "").trim();
+    if (!raw) return null;
+    const { yyyy, mm, dd } = formatTodayDateParts(d);
+    let hasUnsupportedSyntax = false;
+    const rendered = raw.replace(/\{\{([\s\S]*?)\}\}/g, (_all: string, expr: string): string => {
+        const trimmedExpr = expr.trim();
+        const sprigMatch = trimmedExpr.match(STRICT_SPRIG_NOW_DATE_RE);
+        const layout = sprigMatch ? (sprigMatch[1] ?? sprigMatch[2] ?? "") : "";
+        if (
+            !sprigMatch
+            || !layout
+            || !STRICT_GO_DATE_LAYOUT_RE.test(layout)
+            || !/(?:2006|01|02)/.test(layout)
+            || /_2/.test(layout)
+        ) {
+            hasUnsupportedSyntax = true;
+            return "";
+        }
+        return layout.replace(/2006|01|02/g, (tok: string): string => {
+            if (tok === "2006") return yyyy;
+            if (tok === "01") return mm;
+            if (tok === "02") return dd;
+            return tok;
+        });
+    });
+    if (hasUnsupportedSyntax || rendered.includes("{") || rendered.includes("}")) {
+        return null;
+    }
+    const normalized = normalizeDailyHPath(rendered);
+    return normalized || null;
+}
+
+function peekCurrentDailyNotebookSetting(): string {
+    const conf = getQuickWorkspaceConfig();
+    const explicit = conf.lifeLogNotebookId?.trim() || conf.diaryNotebookId?.trim() || conf.quickNoteNotebookId?.trim();
+    if (explicit) return explicit;
+    try {
+        if (typeof window !== "undefined") {
+            const w = window as any;
+            const stored = w.siyuan?.storage?.["local-dailynoteid"]
+                || (w.siyuan?.config?.note as any)?.dailyNote?.notebook
+                || (w.siyuan?.config?.general as any)?.dailyNote?.notebook;
+            if (stored && typeof stored === "string" && stored.trim()) {
+                return stored.trim();
+            }
+            const ls = getSafeLocalStorage();
+            const lsId = ls?.getItem("local-dailynoteid");
+            if (lsId && typeof lsId === "string" && lsId.trim()) {
+                return lsId.trim();
+            }
+        }
+    } catch { /* ignore */ }
+    return "";
+}
+
+function pickEarliestDailyNoteDocId(ids: unknown[]): string {
+    if (!Array.isArray(ids) || ids.length === 0) return "";
+    const valid = ids
+        .filter((id: unknown): id is string => typeof id === "string" && id.trim().length > 0)
+        .map((id: string): string => id.trim());
+    if (valid.length === 0) return "";
+    if (valid.length === 1) return valid[0]!;
+    const siyuanIdRe = /^(\d{14})-[a-z0-9]+$/i;
+    const indexed = valid.map((id: string, index: number): { id: string; ts: string | null; index: number } => {
+        const m = id.match(siyuanIdRe);
+        return { id, ts: m && m[1] ? m[1] : null, index };
+    });
+    indexed.sort((a, b): number => {
+        if (a.ts && b.ts) {
+            if (a.ts !== b.ts) return a.ts < b.ts ? -1 : 1;
+        } else if (a.ts && !b.ts) {
+            return -1;
+        } else if (!a.ts && b.ts) {
+            return 1;
+        }
+        return a.index - b.index;
+    });
+    return indexed[0]!.id;
+}
+
+async function normalizeDailyNotebookTarget(notebook?: string, postFn?: LvDailyNotePostFn): Promise<string> {
+    let nb = notebook?.trim() || "";
+    // 专属本硬熔断拦截防线：严格禁止向插件专属本写入或创建日记
+    if (nb) {
+        try {
+            const openNbs = await listOpenNotebooks(false, postFn);
+            const curNb = openNbs.find((n: { id: string; name: string }): boolean => n.id === nb);
+            if (curNb && /管家|人脉|题库|闪卡|拾遗|生态|空间|exam|contacts|home|checkin|glean/i.test(curNb.name)) {
+                console.warn("[LvKit HardGuard] 拦截到向插件专属笔记本创建日记的非法调用，强制纠偏至主日记本:", curNb.name);
+                nb = "";
+            }
+        } catch { /* soft */ }
+    }
+    return nb;
+}
+
+async function findTodayDailyNoteDocIdByFileTree(
+    notebook: string,
+    d: Date = new Date(),
+    opts?: { postFn?: LvDailyNotePostFn; strictSprig?: boolean }
+): Promise<DailyNoteProbeResult> {
+    const targetNb = String(notebook || "").trim();
+    if (!targetNb) {
+        return { status: "unknown", reason: "missing-notebook-id" };
+    }
+    const post = opts?.postFn ?? lvKernelPost;
+
+    let pathTemplate = "";
+    try {
+        const confRes = await post("/api/notebook/getNotebookConf", { notebook: targetNb });
+        if (!confRes || confRes.code !== 0 || !confRes.data || typeof confRes.data !== "object") {
+            return { status: "unknown", reason: `getNotebookConf-failed(code=${String(confRes?.code ?? "unknown")})` };
+        }
+        const dataObj = confRes.data as { conf?: { dailyNoteSavePath?: unknown }; dailyNoteSavePath?: unknown };
+        const rawTpl = dataObj.conf?.dailyNoteSavePath ?? dataObj.dailyNoteSavePath;
+        if (typeof rawTpl === "string" && rawTpl.trim()) {
+            pathTemplate = rawTpl.trim();
+        }
+    } catch {
+        return { status: "unknown", reason: "getNotebookConf-error" };
+    }
+    if (!pathTemplate) {
+        return { status: "unknown", reason: "empty-dailyNoteSavePath" };
+    }
+
+    let renderedHPath = "";
+    let sprigExplicitFailure = false;
+    try {
+        const sprigRes = await post("/api/template/renderSprig", { template: pathTemplate });
+        if (sprigRes && sprigRes.code === 0 && typeof sprigRes.data === "string") {
+            const candidate = sprigRes.data.trim();
+            if (candidate.startsWith("/") && !candidate.includes("{{") && !candidate.includes("}}")) {
+                renderedHPath = normalizeDailyHPath(candidate);
+            }
+        } else if (opts?.strictSprig && sprigRes && typeof sprigRes.code === "number" && sprigRes.code !== 0) {
+            sprigExplicitFailure = true;
+        }
+    } catch { /* fallback to local date parser */ }
+
+    if (sprigExplicitFailure) {
+        return { status: "unknown", reason: "renderSprig-failed" };
+    }
+    if (!renderedHPath) {
+        const fallback = renderDailyNoteSavePathFallback(pathTemplate, d);
+        if (fallback === null) {
+            return { status: "unknown", reason: "unsupported-template" };
+        }
+        renderedHPath = fallback;
+    }
+    if (!renderedHPath) {
+        return { status: "unknown", reason: "unresolved-dailyNoteSavePath" };
+    }
+
+    const { ymd } = formatTodayDateParts(d);
+    try {
+        const treeRes = await post("/api/filetree/getIDsByHPath", {
+            notebook: targetNb,
+            path: renderedHPath,
+        });
+        if (!treeRes || treeRes.code !== 0 || !Array.isArray(treeRes.data)) {
+            return { status: "unknown", reason: `getIDsByHPath-failed(code=${String(treeRes?.code ?? "unknown")})` };
+        }
+        if (treeRes.data.length === 0) {
+            return { status: "confirmed-missing", notebookId: targetNb, ymd };
+        }
+        const picked = pickEarliestDailyNoteDocId(treeRes.data as unknown[]);
+        if (picked) {
+            return { status: "found", docId: picked };
+        }
+        return { status: "unknown", reason: "invalid-hpath-data" };
+    } catch {
+        return { status: "unknown", reason: "getIDsByHPath-error" };
+    }
 }
 
 /**
- * 探测今日日记文档 ID（多级只读探针模式，避让冲突副本，全库既有日记绝对优先，绝不主动盲建文档）
+ * 三态探测今日日记文档（found | confirmed-missing | unknown）：
+ * 仅当 SQL（code===0 且空数组）与实时文件树 getIDsByHPath（code===0 且空数组）均明确确认缺失时返回 confirmed-missing；
+ * 任一探查失败、超时或路径模板无法解析时返回 unknown（fail-closed，严禁盲建）。
  */
-export async function findTodayDailyNoteDocId(notebook?: string): Promise<string | null> {
+export async function findTodayDailyNoteProbe(
+    notebook?: string,
+    opts?: LvDailyNoteResolveOptions
+): Promise<DailyNoteProbeResult> {
     try {
-        const d = new Date();
-        const yyyy = d.getFullYear();
-        const mm = String(d.getMonth() + 1).padStart(2, "0");
-        const dd = String(d.getDate()).padStart(2, "0");
-        const yyyymmdd = `${yyyy}${mm}${dd}`;
-        const ymd = `${yyyy}-${mm}-${dd}`;
+        const getNow = opts?.getNow ?? (() => new Date());
+        const d = opts?.date ? new Date(opts.date.getTime()) : new Date(getNow().getTime());
+        const { yyyy, mm, dd, yyyymmdd, ymd } = formatTodayDateParts(d);
+        const nb = notebook?.trim() || "";
+        const post = opts?.postFn ?? lvKernelPost;
+        const cacheOpts = { cacheScope: opts?.cacheScope, now: getNow() };
 
-        // 内存高速命中防线：规避 SQLite WAL 写入延迟与毫秒级高并发重复请求
-        if (inMemoryTodayDailyNoteDocId && inMemoryTodayDailyNoteDocId.date === yyyymmdd && inMemoryTodayDailyNoteDocId.docId) {
-            return inMemoryTodayDailyNoteDocId.docId;
+        // 内存高速命中防线：规避 SQLite WAL 写入延迟与毫秒级高并发重复请求（严格校验日期一致且所属笔记本未漂移）
+        if (ymd === getLocalYmd(getNow())) {
+            const cachedDocId = getValidCachedTodayDailyNoteDocId(ymd, nb, opts?.cacheScope);
+            if (cachedDocId) {
+                return { status: "found", docId: cachedDocId };
+            }
         }
 
         const notConflict = "AND content NOT LIKE '%(冲突%' AND content NOT LIKE '%conflict%' AND content NOT LIKE '%(Conflicted%' AND hpath NOT LIKE '%(冲突%' AND hpath NOT LIKE '%conflict%' AND hpath NOT LIKE '%(Conflicted%'";
         const dateFilter = `(ial LIKE '%custom-dailynote-${yyyymmdd}%' OR ial LIKE '%custom-dailynote-${ymd}%' OR ial LIKE '%custom-dailynote="${yyyymmdd}"%' OR ial LIKE '%custom-dailynote="${ymd}"%' OR hpath LIKE '%/${ymd}%' OR hpath LIKE '%/${yyyymmdd}%' OR hpath LIKE '%/${yyyy}/${mm}/${dd}%' OR hpath LIKE '%/${yyyy}/${mm}/${ymd}%' OR hpath LIKE '%/${yyyy}年${mm}月${dd}日%')`;
 
+        let sqlConfirmedEmpty = true;
+        let sqlFailureReason = "";
+
         // 第一步：若指定了目标笔记本，优先在该笔记本内探查
-        let nb = notebook?.trim() || "";
         if (nb) {
-            const sqlNb = `SELECT id FROM blocks WHERE type='d' AND box='${nb.replace(/'/g, "''")}' AND ${dateFilter} ${notConflict} ORDER BY created ASC LIMIT 1`;
-            const resNb = await lvKernelPost("/api/query/sql", { stmt: sqlNb });
-            if (resNb.code === 0 && Array.isArray(resNb.data) && resNb.data[0]?.id) {
-                const foundId = String(resNb.data[0].id);
-                inMemoryTodayDailyNoteDocId = { date: yyyymmdd, docId: foundId };
-                return foundId;
+            try {
+                const sqlNb = `SELECT id FROM blocks WHERE type='d' AND box='${nb.replace(/'/g, "''")}' AND ${dateFilter} ${notConflict} ORDER BY created ASC LIMIT 1`;
+                const resNb = await post("/api/query/sql", { stmt: sqlNb });
+                if (!resNb || resNb.code !== 0 || !Array.isArray(resNb.data)) {
+                    sqlConfirmedEmpty = false;
+                    sqlFailureReason = `sql-nb-failed(code=${String(resNb?.code ?? "unknown")})`;
+                } else if (resNb.data[0]?.id) {
+                    const foundId = String(resNb.data[0].id).trim();
+                    if (foundId) {
+                        commitTodayDailyNoteCache(foundId, ymd, nb, cacheOpts);
+                        return { status: "found", docId: foundId };
+                    }
+                    sqlConfirmedEmpty = false;
+                    sqlFailureReason = "sql-nb-empty-id";
+                } else if (resNb.data.length > 0) {
+                    sqlConfirmedEmpty = false;
+                    sqlFailureReason = "sql-nb-invalid-row";
+                }
+            } catch {
+                sqlConfirmedEmpty = false;
+                sqlFailureReason = "sql-nb-error";
             }
         }
 
         // 第二步（防冲突铁律）：全库探查是否已有今日日记（无论在哪个笔记本，只要用户/云端已创建，绝对复用，严禁新建）
-        const sqlGlobal = `SELECT id FROM blocks WHERE type='d' AND ${dateFilter} ${notConflict} ORDER BY created ASC LIMIT 1`;
-        const resGlobal = await lvKernelPost("/api/query/sql", { stmt: sqlGlobal });
-        if (resGlobal.code === 0 && Array.isArray(resGlobal.data) && resGlobal.data[0]?.id) {
-            const foundId = String(resGlobal.data[0].id);
-            inMemoryTodayDailyNoteDocId = { date: yyyymmdd, docId: foundId };
-            return foundId;
+        if (!(opts?.strictNotebook && nb)) {
+            try {
+                const sqlGlobal = `SELECT id, box FROM blocks WHERE type='d' AND ${dateFilter} ${notConflict} ORDER BY created ASC LIMIT 1`;
+                const resGlobal = await post("/api/query/sql", { stmt: sqlGlobal });
+                if (!resGlobal || resGlobal.code !== 0 || !Array.isArray(resGlobal.data)) {
+                    sqlConfirmedEmpty = false;
+                    if (!sqlFailureReason) {
+                        sqlFailureReason = `sql-global-failed(code=${String(resGlobal?.code ?? "unknown")})`;
+                    }
+                } else if (resGlobal.data[0]?.id) {
+                    const foundId = String(resGlobal.data[0].id).trim();
+                    if (foundId) {
+                        const foundBox = String(resGlobal.data[0]?.box || "").trim() || nb || peekCurrentDailyNotebookSetting();
+                        commitTodayDailyNoteCache(foundId, ymd, foundBox, cacheOpts);
+                        return { status: "found", docId: foundId };
+                    }
+                    sqlConfirmedEmpty = false;
+                    if (!sqlFailureReason) sqlFailureReason = "sql-global-empty-id";
+                } else if (resGlobal.data.length > 0) {
+                    sqlConfirmedEmpty = false;
+                    if (!sqlFailureReason) sqlFailureReason = "sql-global-invalid-row";
+                }
+            } catch {
+                sqlConfirmedEmpty = false;
+                if (!sqlFailureReason) sqlFailureReason = "sql-global-error";
+            }
         }
-    } catch { /* soft */ }
-    return null;
+
+        // 第三步（实时内存文件树防线）：SQL 未命中时，通过 getNotebookConf -> renderSprig/日期解析 -> getIDsByHPath 实时复核文件树
+        const treeTargetNb = nb || await resolveDailyNotebookId(post);
+        if (!treeTargetNb) {
+            return { status: "unknown", reason: sqlFailureReason || "missing-target-notebook" };
+        }
+        const treeProbe = await findTodayDailyNoteDocIdByFileTree(treeTargetNb, d, {
+            postFn: post,
+            strictSprig: opts?.strictSprig,
+        });
+        if (treeProbe.status === "found") {
+            commitTodayDailyNoteCache(treeProbe.docId, ymd, treeTargetNb, {
+                cacheScope: opts?.cacheScope,
+                now: getNow(),
+            });
+            return treeProbe;
+        }
+        if (!sqlConfirmedEmpty) {
+            return { status: "unknown", reason: sqlFailureReason || "sql-not-confirmed-empty" };
+        }
+        if (treeProbe.status === "unknown") {
+            return treeProbe;
+        }
+        return {
+            status: "confirmed-missing",
+            notebookId: treeProbe.notebookId,
+            ymd: treeProbe.ymd,
+        };
+    } catch {
+        return { status: "unknown", reason: "probe-exception" };
+    }
+}
+
+/**
+ * 探测今日日记文档 ID（多级只读探针模式 + 实时文件树复核，避让冲突副本，全库既有日记绝对优先，绝不主动盲建文档）
+ */
+export async function findTodayDailyNoteDocId(
+    notebook?: string,
+    opts?: LvDailyNoteResolveOptions
+): Promise<string | null> {
+    const nb = notebook?.trim() || "";
+    const getNow = opts?.getNow ?? (() => new Date());
+    const todayYmd = getLocalYmd(getNow());
+    const cachedDocId = getValidCachedTodayDailyNoteDocId(todayYmd, nb, opts?.cacheScope);
+    if (cachedDocId) {
+        return cachedDocId;
+    }
+    const probe = await findTodayDailyNoteProbe(nb, opts);
+    return probe.status === "found" ? probe.docId : null;
+}
+
+/**
+ * 统一查找或创建今日日记文档 ID（SQL 探查 + 实时文件树三态复核 + dailyNoteCreatingMap 单飞互斥锁；unknown 状态 fail-closed 返回 null）
+ */
+export async function findOrCreateTodayDailyNoteDocId(
+    notebook?: string,
+    opts?: LvDailyNoteFindOrCreateOptions
+): Promise<string | null> {
+    const getNow = opts?.getNow ?? (() => new Date());
+    const post = opts?.postFn ?? lvKernelPost;
+    const bucket = getDailyNoteBucket(opts?.cacheScope);
+    const entryYmd = getLocalYmd(getNow());
+    const nb = opts?.skipNormalize
+        ? (notebook?.trim() || "")
+        : await normalizeDailyNotebookTarget(notebook, post);
+    const postNormYmd = getLocalYmd(getNow());
+    let expectedNotebookId = opts?.expectedNotebookId?.trim() || "";
+    let expectedYmd = opts?.expectedYmd?.trim() || "";
+
+    if (postNormYmd !== entryYmd || (expectedYmd && expectedYmd !== postNormYmd)) {
+        console.warn("[LvKit] 建档准备期间日期已跨午夜，拒绝盲建:", expectedYmd || entryYmd, "->", postNormYmd);
+        return null;
+    }
+
+    const cachedDocId = getValidCachedTodayDailyNoteDocId(postNormYmd, nb, opts?.cacheScope);
+    if (cachedDocId) {
+        return cachedDocId;
+    }
+
+    if (!opts?.skipPreLockProbe) {
+        const preProbe = await findTodayDailyNoteProbe(nb, opts);
+        if (preProbe.status === "found") {
+            return preProbe.docId;
+        }
+        if (preProbe.status === "unknown") {
+            console.warn("[LvKit] 今日日记探查状态未知，拒绝盲建:", preProbe.reason);
+            return null;
+        }
+        if (!expectedNotebookId) expectedNotebookId = preProbe.notebookId;
+        if (!expectedYmd) expectedYmd = preProbe.ymd;
+    }
+
+    const syncNb = nb || expectedNotebookId || peekCurrentDailyNotebookSetting();
+    const targetNbForFlight = syncNb || await resolveDailyNotebookId(post);
+    const lockDate = new Date(getNow().getTime());
+    const { ymd: lockYmd } = formatTodayDateParts(lockDate);
+    if (!targetNbForFlight) {
+        console.warn("[LvKit] 单飞锁前未解析到目标笔记本，拒绝盲建");
+        return null;
+    }
+    if (lockYmd !== postNormYmd || (expectedYmd && expectedYmd !== lockYmd)) {
+        console.warn("[LvKit] 单飞锁前日期已跨日，拒绝向未核验日期建档:", expectedYmd || postNormYmd, "->", lockYmd);
+        return null;
+    }
+    if (expectedNotebookId && expectedNotebookId !== targetNbForFlight) {
+        console.warn("[LvKit] 单飞锁前目标笔记本已切换，拒绝向未核验目标建档:", expectedNotebookId, "->", targetNbForFlight);
+        return null;
+    }
+
+    // 单飞互斥锁按 `${lockYmd}::${boundNb}` 键控：不同日期/不同笔记本独立入表，互不覆盖、互不阻塞；次日绝不复用前一日在途 Promise
+    const boundNb = targetNbForFlight;
+    const flightKey = `${lockYmd}::${boundNb}`;
+    let activePromise = bucket.flightMap.get(flightKey);
+    if (!activePromise) {
+        const p: Promise<DailyNoteSingleFlightResult | null> = (async (): Promise<DailyNoteSingleFlightResult | null> => {
+            try {
+                if (expectedNotebookId && expectedNotebookId !== boundNb) {
+                    console.warn("[LvKit] 单飞锁内目标笔记本已切换，拒绝向未核验目标建档:", expectedNotebookId, "->", boundNb);
+                    return null;
+                }
+                if (expectedYmd && expectedYmd !== lockYmd) {
+                    console.warn("[LvKit] 单飞锁内日期已跨日，拒绝向未核验日期建档:", expectedYmd, "->", lockYmd);
+                    return null;
+                }
+
+                const doubleCheckProbe = await findTodayDailyNoteProbe(boundNb, { ...opts, date: lockDate });
+                if (doubleCheckProbe.status === "found") {
+                    if (getLocalYmd(getNow()) !== lockYmd || !doesDocIdMatchYmdIfDated(doubleCheckProbe.docId, lockYmd)) {
+                        clearDailyNoteCacheUnlessDifferentValidDay(lockYmd, doubleCheckProbe.docId, {
+                            cacheScope: opts?.cacheScope,
+                            now: getNow(),
+                        });
+                        return null;
+                    }
+                    commitTodayDailyNoteCache(doubleCheckProbe.docId, lockYmd, boundNb, {
+                        cacheScope: opts?.cacheScope,
+                        now: getNow(),
+                    });
+                    return {
+                        docId: doubleCheckProbe.docId,
+                        ymd: lockYmd,
+                        notebookId: boundNb,
+                    };
+                }
+                if (doubleCheckProbe.status !== "confirmed-missing") {
+                    console.warn("[LvKit] 单飞锁内今日日记核验状态未知，拒绝盲建:", doubleCheckProbe.reason);
+                    return null;
+                }
+
+                // 严格校验建档目标与已核验 (probe.notebookId, probe.ymd) 完全一致，且运行期默认配置未在探测窗口内漂移、未跨午夜
+                const curYmd = getLocalYmd(getNow());
+                if (
+                    !doubleCheckProbe.notebookId
+                    || doubleCheckProbe.notebookId !== boundNb
+                    || doubleCheckProbe.ymd !== lockYmd
+                    || doubleCheckProbe.ymd !== curYmd
+                ) {
+                    console.warn("[LvKit] 今日日记探查绑定目标不一致或已跨日，拒绝盲建:", doubleCheckProbe, { lockYmd, curYmd });
+                    return null;
+                }
+                if (!nb && !opts?.strictNotebook) {
+                    const liveSettingNb = peekCurrentDailyNotebookSetting();
+                    if (liveSettingNb && liveSettingNb !== doubleCheckProbe.notebookId) {
+                        console.warn(
+                            "[LvKit] 探测期间默认日记本设置发生漂移，拒绝向未核验目标建档:",
+                            doubleCheckProbe.notebookId,
+                            "->",
+                            liveSettingNb
+                        );
+                        return null;
+                    }
+                }
+
+                // 发 /api/filetree/createDailyNote 前再次校验 getLocalYmd() === lockYmd（已跨日则中止返回 null）
+                if (getLocalYmd(getNow()) !== lockYmd) {
+                    console.warn("[LvKit] 发起 createDailyNote 前检测到已跨午夜，中止建档:", lockYmd, "->", getLocalYmd(getNow()));
+                    return null;
+                }
+
+                // 只有当 SQL 与实时文件树均明确返回 confirmed-missing 时，才允许直接向已核验的 doubleCheckProbe.notebookId 建档
+                const targetNb = doubleCheckProbe.notebookId;
+                const createPayload: Record<string, unknown> = {
+                    app: (typeof window !== "undefined" ? (window as any)?.siyuan?.app?.id : "") || "siyuan",
+                    notebook: targetNb,
+                };
+                const cRes = await post("/api/filetree/createDailyNote", createPayload);
+                const createdId = cRes && cRes.code === 0 && cRes.data?.id ? String(cRes.data.id).trim() : "";
+                if (createdId) {
+                    if (!doesDocIdMatchYmdIfDated(createdId, lockYmd)) {
+                        clearDailyNoteCacheUnlessDifferentValidDay(lockYmd, createdId, {
+                            cacheScope: opts?.cacheScope,
+                            now: getNow(),
+                        });
+                        return null;
+                    }
+                    commitTodayDailyNoteCache(createdId, lockYmd, targetNb, {
+                        cacheScope: opts?.cacheScope,
+                        now: getNow(),
+                    });
+                    return {
+                        docId: createdId,
+                        ymd: lockYmd,
+                        notebookId: targetNb,
+                    };
+                }
+                if (getLocalYmd(getNow()) !== lockYmd) {
+                    clearDailyNoteCacheUnlessDifferentValidDay(lockYmd, undefined, {
+                        cacheScope: opts?.cacheScope,
+                        now: getNow(),
+                    });
+                    return null;
+                }
+                const afterCheck = await findTodayDailyNoteProbe(targetNb, { ...opts, date: lockDate });
+                if (
+                    afterCheck.status === "found"
+                    && getLocalYmd(getNow()) === lockYmd
+                    && doesDocIdMatchYmdIfDated(afterCheck.docId, lockYmd)
+                ) {
+                    commitTodayDailyNoteCache(afterCheck.docId, lockYmd, targetNb, {
+                        cacheScope: opts?.cacheScope,
+                        now: getNow(),
+                    });
+                    return {
+                        docId: afterCheck.docId,
+                        ymd: lockYmd,
+                        notebookId: targetNb,
+                    };
+                }
+            } catch (e) {
+                console.warn("[LvKit] createDailyNote 异常:", e);
+            }
+            return null;
+        })().finally((): void => {
+            if (bucket.flightMap.get(flightKey) === p) {
+                bucket.flightMap.delete(flightKey);
+            }
+        });
+        bucket.flightMap.set(flightKey, p);
+        activePromise = p;
+    }
+
+    const resolved = await activePromise;
+    if (!resolved || !resolved.docId) {
+        return null;
+    }
+    if (getLocalYmd(getNow()) !== resolved.ymd) {
+        // 回执时已跨午夜：严禁使用回执时刻日期覆写次日缓存，清空确保次日调用必须重新查询/核验
+        clearDailyNoteCacheUnlessDifferentValidDay(resolved.ymd, resolved.docId, {
+            cacheScope: opts?.cacheScope,
+            now: getNow(),
+        });
+        return resolved.ymd === postNormYmd ? resolved.docId : null;
+    }
+    commitTodayDailyNoteCache(resolved.docId, resolved.ymd, resolved.notebookId, {
+        cacheScope: opts?.cacheScope,
+        now: getNow(),
+    });
+    return resolved.docId;
 }
 
 export const XIAOLV_DIARY_ZONE_ATTR = "custom-lv-diary-zone";
@@ -19291,18 +19945,7 @@ export async function appendMarkdownToDailyNote(
     notebook?: string,
     opts?: { useDiaryZone?: boolean; attrs?: Record<string, string> }
 ): Promise<{ ok: boolean; msg?: string; docId?: string; blockId?: string; ids?: string[]; zoneHeadingId?: string }> {
-    let nb = notebook?.trim() || "";
-    // 专属本硬熔断拦截防线：严格禁止向插件专属本写入或创建日记
-    if (nb) {
-        try {
-            const openNbs = await listOpenNotebooks();
-            const curNb = openNbs.find(n => n.id === nb);
-            if (curNb && /管家|人脉|题库|闪卡|拾遗|生态|空间|exam|contacts|home|checkin|glean/i.test(curNb.name)) {
-                console.warn("[LvKit HardGuard] 拦截到向插件专属笔记本创建日记的非法调用，强制纠偏至主日记本:", curNb.name);
-                nb = "";
-            }
-        } catch { /* soft */ }
-    }
+    const nb = await normalizeDailyNotebookTarget(notebook);
 
     const writeIntoDoc = async (docId: string): Promise<{ ok: boolean; msg?: string; docId?: string; blockId?: string; ids?: string[]; zoneHeadingId?: string }> => {
         if (opts?.useDiaryZone !== false) {
@@ -19346,7 +19989,12 @@ export async function appendMarkdownToDailyNote(
     };
 
     // 1. 深度只读探查：全库是否已经存在今日日记正身（避开冲突副本）
-    let existingDocId = await findTodayDailyNoteDocId(nb);
+    const initialProbe = await findTodayDailyNoteProbe(nb);
+    let existingDocId: string | null = initialProbe.status === "found" ? initialProbe.docId : null;
+    let confirmedMissingProbe: { notebookId: string; ymd: string } | null =
+        initialProbe.status === "confirmed-missing"
+            ? { notebookId: initialProbe.notebookId, ymd: initialProbe.ymd }
+            : null;
     if (existingDocId) {
         try {
             const wr = await writeIntoDoc(existingDocId);
@@ -19354,45 +20002,27 @@ export async function appendMarkdownToDailyNote(
         } catch {
             // 若写入失败可能是由于文档被外部删除，清空缓存重试探测
         }
-        inMemoryTodayDailyNoteDocId = null;
-        existingDocId = await findTodayDailyNoteDocId(nb);
+        invalidateTodayDailyNoteCache();
+        const retryProbe = await findTodayDailyNoteProbe(nb);
+        if (retryProbe.status === "found") {
+            existingDocId = retryProbe.docId;
+        } else if (retryProbe.status === "unknown") {
+            return { ok: false, msg: `无法确认今日日记状态（${retryProbe.reason}），已中止自动创建以防重复` };
+        } else {
+            existingDocId = null;
+            confirmedMissingProbe = { notebookId: retryProbe.notebookId, ymd: retryProbe.ymd };
+        }
+    } else if (initialProbe.status === "unknown") {
+        return { ok: false, msg: `无法确认今日日记状态（${initialProbe.reason}），已中止自动创建以防重复` };
     }
 
-    // 2. 若全库尚无今日日记，进入单例并发保护锁，防止多任务同一秒内并发调用 createDailyNote
+    // 2. 若全库明确查空 (confirmed-missing)，进入单例并发保护锁 + 实时文件树二次复核，防止多任务同一秒内并发调用 createDailyNote
     if (!existingDocId) {
-        if (!dailyNoteCreatingPromise) {
-            dailyNoteCreatingPromise = (async () => {
-                try {
-                    // 进入锁后再复查一次（可能排在前面的并发请求刚刚建完）
-                    const doubleCheck = await findTodayDailyNoteDocId(nb);
-                    if (doubleCheck) return doubleCheck;
-
-                    // 先解析用户配置或首个未关闭笔记本 ID，再传 { notebook } 调用 createDailyNote（彻底消除 Field [notebook] is required 红错）
-                    if (!nb) nb = await resolveDailyNotebookId();
-                    if (nb) {
-                        const createPayload: Record<string, unknown> = {
-                            app: (window as any)?.siyuan?.app?.id || "siyuan",
-                            notebook: nb,
-                        };
-                        const cRes = await lvKernelPost("/api/filetree/createDailyNote", createPayload);
-                        if (cRes.code === 0 && cRes.data?.id) {
-                            return String(cRes.data.id);
-                        }
-                    }
-                } catch (e) {
-                    console.warn("[LvKit] createDailyNote 异常:", e);
-                }
-                return "";
-            })().finally(() => {
-                dailyNoteCreatingPromise = null;
-            });
-        }
-        existingDocId = await dailyNoteCreatingPromise;
-        if (existingDocId) {
-            const d = new Date();
-            const yyyymmdd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
-            inMemoryTodayDailyNoteDocId = { date: yyyymmdd, docId: existingDocId };
-        }
+        existingDocId = await findOrCreateTodayDailyNoteDocId(nb, {
+            skipPreLockProbe: true,
+            expectedNotebookId: confirmedMissingProbe?.notebookId,
+            expectedYmd: confirmedMissingProbe?.ymd,
+        });
     }
 
     // 3. 若文档获取成功，统一写入当日日记折叠区（或显式关闭分区时 appendBlock）

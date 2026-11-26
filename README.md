@@ -8,10 +8,10 @@
 
 家庭私有资料沉淀 · 成员中心视角 · 客观规则衍生提醒 · 闭环业务办理
 
-**当前版本：v0.5.199** ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
+**当前版本：v0.5.200** ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v0.5.199-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v0.5.200-blue)](./CHANGELOG.md)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
 [![License: MIT](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
 
@@ -25,16 +25,18 @@
 
 ---
 
-## 🚀 本次更新要点（v0.5.199 · 累积迭代汇总）
+## 🚀 本次更新要点（v0.5.200 · 2026-11-26 里程碑正式版）
 
+- **全生态共享中枢与四级折叠日记区**：深度融合小驴罗盘、全生态 AI 路由、块助手 1–8 原生底座与自定义双击触发、活动流及联合灾备；日常流水与备忘统一按标准 LifeLog 落盘至思源默认当日日记 `#### 🐴 小驴记录` 四级折叠区（严守区内写入边界与多端防冲突互斥锁）；
 - **汽车台账 A+C 全链路联动**：加油/充电/维保流水自动同步回写汽车主表汇总列（最近补能日、累计油电费、本年油电费、综合油耗/能耗），并在汽车台账文档底部生成零重复的动态日记车务流水聚合区；
 - **全入口拍照留存与本地上传**：快速录入、完整台账新建/编辑弹窗（实物资产/囤货/证件/药品/车辆等）与详情抽屉统一接入「📷 拍照 + 本地上传 + 思源资源库选取」，拍摄照片自动压缩至 ≤300KB；
-- **统一 AI / OCR 非阻塞等待体验**：极速记事、AI 生活效期全局体检、顽固事项 5 分钟微步骤拆解与附件图片 OCR 统一采用渐进式思考进度卡（实时计时 + 随时取消信号，写入期保存锁防误解与重复提交）；
-- **四级折叠日记区 `#### 🐴 小驴记录` 与三大中枢融合**：日常流水与备忘统一按标准 LifeLog 落盘至思源默认当日日记四级折叠区，严守区内写入边界与多端防冲突互斥锁，与小驴罗盘、全生态活动流、联合灾备及统一通知中枢深度协同；
-- **零 `:has()` 极速性能与多端精细打磨**：全面消除 CSS `:has()` 选择器与冗余外观页签，完善 `390×844` 移动端设置直达入口、成员字段单列折行与深浅双色主题对比度，消除后台区块探测对宿主弹窗的干扰提示。
+- **统一 AI / OCR 非阻塞等待体验 (`.lv-ai-thinking`)**：极速记事、AI 生活效期全局体检、顽固事项 5 分钟微步骤拆解与附件图片 OCR 统一采用渐进式思考进度卡（实时计时 + `AbortSignal` 随时取消，写入期保存锁防误触重复提交）；
+- **零 `:has()` / 零高模糊 60fps 极速性能**：全面消除 CSS `:has()` 与高模糊（`>=15px`）开销，`.lv-home` 独立层叠隔离避免顶栏遮挡宿主弹窗，完善 `390×844` 移动端设置直达入口、成员字段单列折行与深浅双色主题对比度。
 
 <details>
-<summary>展开查看历史版本更新记录（v0.5.198 及更早版本 · 完整记录见 CHANGELOG.md）</summary>
+<summary>展开查看历史版本更新记录（v0.5.199 及更早版本 · 完整记录见 CHANGELOG.md）</summary>
+
+- **v0.5.199**：汽车台账 A+C 联动、全入口拍照上传、`.lv-ai-thinking` 等待卡与无 `:has()` 优化。
 
 - **v0.5.198**：打字微事务过滤与输入零卡顿、日记防冲突统一落盘、设置页设计令牌与控件高度规范化。
 - **v0.5.197**：根治思源 v3.8.10+ 非法块 ID 报错、重点到期提醒跨重启长效免打扰、罗盘顶栏常驻防抖。

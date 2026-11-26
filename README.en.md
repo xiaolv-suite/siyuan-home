@@ -1,4 +1,4 @@
-> **Production Readiness**: **v0.5.199** is guarded by 230+ test suites (1,470+ automated tests) and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
+> **Production Readiness**: **v0.5.200** is guarded by 230+ test suites (1,470+ automated tests) and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
 
 <div align="center">
 
@@ -8,7 +8,7 @@
 **Private Family Archive · Member-Centric Perspective · Fact-Derived Expiry Reminders · Closed-Loop Action Workflow**
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v0.5.199-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v0.5.200-blue)](./CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-1273%20passed-brightgreen)](./CHANGELOG.md)
 [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
 
@@ -20,13 +20,13 @@
 
 ---
 
-## 🚀 What's New in v0.5.199 (Cumulative Updates)
+## 🚀 What's New in v0.5.200 (2026-11-26 Milestone Release)
 
-- **Vehicle Ledger A+C Synergy**: Fuel, charging, and maintenance logs automatically sync back to the vehicle master table summary columns (last refill date, total cost, yearly cost, combined consumption) and embed a dynamic diary vehicle-log feed at the bottom of the vehicle ledger document without duplication;
-- **Universal Camera Capture & Local Upload**: Quick Capture, full ledger create/edit modals (physical assets, stock, certificates, medicine, vehicles, etc.), and detail drawers all support **📷 Take Photo + Local Upload + SiYuan Asset Picker** with automatic ≤300KB compression;
-- **Unified Non-Blocking AI / OCR Waiting Experience**: Quick Memo AI parsing, AI Life Health Audit, 5-minute micro-step decomposition, and attachment OCR now mount unified `.lv-ai-thinking` progress cards with elapsed timer, `AbortSignal` cancellation, and write-phase save locks;
-- **4-Level Collapsible Diary Zone (`#### 🐴 小驴记录`) & Ecosystem Hubs**: Daily flows and memos write cleanly into SiYuan's native today daily note folded zone with strict zone-boundary checks and multi-device conflict locks, deeply integrated with Launchpad, Ecosystem Activity Feed, Backup/Restore, and Notice Center;
-- **Zero `:has()` Performance & Mobile Refinement**: Eliminated all CSS `:has()` selectors and duplicate Appearance tabs; refined `390×844` mobile topbar Settings access, member field single-column wrapping, light/dark theme contrast, and silent block existence checks.
+- **Shared Ecosystem Hubs & Block Assistant**: Deeply integrated with Launchpad, unified AI router, Block Assistant 1–8 native base + custom double-click, Ecosystem Activity Feed, Backup/Restore, and Notice Center; daily flows write strictly inside `#### 🐴 小驴记录` 4-level collapsible diary zone with multi-device conflict locks;
+- **Vehicle Ledger A+C Synergy**: Fuel, charging, and maintenance logs automatically sync back to the vehicle master table summary columns and embed a dynamic diary vehicle-log feed without duplication;
+- **Universal Camera Capture & Local Upload**: Quick Capture, full ledger create/edit modals, and detail drawers support **📷 Take Photo + Local Upload + SiYuan Asset Picker** with automatic ≤300KB compression;
+- **Unified `.lv-ai-thinking` AI / OCR Waiting Experience**: Quick Memo AI parsing, AI Life Health Audit, 5-minute micro-step decomposition, and attachment OCR mount unified `.lv-ai-thinking` progress cards with elapsed timer, `AbortSignal` cancellation, and write-phase save locks;
+- **60fps Zero `:has()` / Zero Heavy-Blur & Stacking Isolation**: Eliminated CSS `:has()` selectors and `blur(>=15px)`, isolated `.lv-home` stacking context so topbars never overlap host dialogs, and refined `390×844` mobile & light/dark contrast.
 
 ---
 
@@ -195,7 +195,8 @@ Click the gear icon (⚙) in the topbar to configure Lv Home:
 
 ## 📝 Changelog
 
-- **v0.5.199 (2026-11-26)**: Vehicle Ledger A+C summary sync & dynamic diary log section; universal Camera Capture + Local Upload across all entry points; unified `.lv-ai-thinking` AI/OCR waiting cards with `AbortSignal` & save locks (fixed CJS `Dialog` import in Life Health Audit); 4-level collapsible `#### 🐴 小驴记录` diary zone & 3-hub integration; zero CSS `:has()` selectors, duplicate Appearance tab removal, mobile Settings access & `.lv-settings-member` responsive wrapping, and `getBlockKramdown` toast elimination.
+- **v0.5.200 (2026-11-26)**: Milestone release with shared Launchpad/AI Router/Block Assistant 1–8 hubs, `#### 🐴 小驴记录` 4-level diary zone, `.lv-ai-thinking` AI/OCR waiting cards, Vehicle Ledger A+C sync, universal camera capture, `.lv-home` stacking isolation, and zero `:has()` / zero heavy-blur 60fps polish.
+- **v0.5.199 (2026-11-26)**: Vehicle Ledger A+C summary sync & dynamic diary log section; universal Camera Capture + Local Upload; unified `.lv-ai-thinking` AI/OCR waiting cards; 4-level collapsible `#### 🐴 小驴记录` diary zone; zero CSS `:has()` selectors & mobile refinements.
 - **v0.5.198 / v0.5.197 / v0.5.196**: WebSocket typing micro-transaction filter, SiYuan v3.8.10+ native asset picker & doc tree menu, LifeLog photo stream & atomic undo, Launchpad topbar debounce, and full-ecosystem disaster recovery.
 
 <details>

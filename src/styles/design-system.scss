@@ -472,7 +472,7 @@
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28); }
   .lv-logo-mark { display: block; transform: translateY(-1px); font-size: 20px; line-height: 1; font-weight: 500; }
   .lv-appbrand-t { display: flex; flex-direction: column; justify-content: center; min-width: 0; line-height: 1.18;
-    // 品牌名来自插件标题/内测标记，窄面板下允许它收缩，避免挤压页签和右侧动作。
+    // 品牌名来自插件标题，窄面板下允许它收缩，避免挤压页签和右侧动作。
     b { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
       font-size: 14px; font-weight: 600; letter-spacing: 0; }
     span { font-size: 10.5px; font-weight: 600; letter-spacing: .16em; color: var(--lv-tx-3); } }
@@ -3290,7 +3290,7 @@
   }
   // 26.7 超窄屏（<400px）：页签等分收窄
   @media (max-width: 400px) {
-    // 内测版中文全名在 320px 下会挤压三枚操作按钮；品牌独占首行，
+    // 中文品牌全名在 320px 下会挤压三枚操作按钮；品牌独占首行，
     // 状态与操作并列，页签保持第三行，保证标题完整且每个入口都可点。
     .lv-tabbar { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "brand brand" "status actions" "tabs tabs"; }
     .lv-hubstatus { justify-self: start; }

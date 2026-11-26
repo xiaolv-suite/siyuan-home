@@ -3,7 +3,9 @@
  * 从 index.ts 上帝类中剥离的罗盘动作、全局万物检索、数据灾备快照与向导初始化逻辑。
  */
 
+import { Dialog } from "siyuan";
 import { lvLaunchpad, mountLvAiThinkingCard, type LvAiThinkingCardHandle, type LvSearchResultItem } from "@/libs/lv-notice-kit";
+import { bindDialogA11y } from "@/core/dialog-a11y";
 import { homeNotify } from "@/libs/notice";
 import { searchMatch } from "@/core/pinyin";
 import { saveSettings } from "@/core/settings";
@@ -89,8 +91,6 @@ export class LaunchpadController {
 
         try {
             try {
-                const { Dialog } = await import("siyuan");
-                const { bindDialogA11y } = await import("@/core/dialog-a11y");
                 dlg = new Dialog({
                     title: `🐴 ${this.plugin.i18nText("overview.aiAuditTitle")}`,
                     content: `<div class="b3-dialog__content lv-dialog-scroll-body"><div id="lv-audit-thinking-host"></div><pre class="lv-caption lv-report-pre" style="white-space:pre-wrap; line-height:1.6; font-size:12.5px; margin:0; display:none;"></pre></div>

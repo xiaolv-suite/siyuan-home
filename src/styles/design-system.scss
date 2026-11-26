@@ -3606,8 +3606,8 @@
       gap: 4px;
       height: 34px;
       margin-left: auto;
-      /* 手机端保留搜索、隐私盾与关闭按钮，隐藏与首屏/底部“我的”重复的快捷记录与设置图标 */
-      .lv-rail-dup ~ .lv-rail-dup {
+      /* 手机端保留搜索、隐私盾、设置与关闭按钮，仅隐藏与首屏重复的快捷记录图标 */
+      .lv-rail-dup--capture {
         display: none !important;
       }
       .lv-iconbtn {
@@ -4548,7 +4548,7 @@ body.theme--dark .lv-home {
     gap: 6px;
   }
   .lv-select-wide {
-    max-width: 360px;
+    max-width: min(100%, 480px);
     width: 100%;
   }
   .lv-p-tight {

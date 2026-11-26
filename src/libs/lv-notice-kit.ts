@@ -15290,7 +15290,7 @@ export function mountLvAiThinkingCard(
             cancel: triggerCancel,
             get signal() { return ctrl.signal; },
             get aborted() { return ctrl.signal.aborted; },
-            get element() { return null; },
+            get element(): HTMLElement | null { return null; },
             tracker,
         };
     }
@@ -15440,7 +15440,7 @@ export function openLvAiWaitOverlay(options: LvAiWaitOverlayOptions = {}): LvAiW
         const inert = mountLvAiThinkingCard(null, options);
         return {
             ...inert,
-            get mask() { return null; },
+            get mask(): HTMLElement | null { return null; },
         };
     }
 
@@ -15455,7 +15455,7 @@ export function openLvAiWaitOverlay(options: LvAiWaitOverlayOptions = {}): LvAiW
         const inert = mountLvAiThinkingCard(null, options);
         return {
             ...inert,
-            get mask() { return null; },
+            get mask(): HTMLElement | null { return null; },
         };
     }
 

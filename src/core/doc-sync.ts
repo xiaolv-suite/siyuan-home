@@ -16,6 +16,7 @@ import {
     getBlockKramdown,
     renderLedgerAll,
     removeDoc,
+    sql,
     updateBlock,
     type AvRow,
 } from "./siyuan";
@@ -122,8 +123,11 @@ export async function upsertDocSection(
             let exists = knownSectionIds.has(secId);
             if (!exists) {
                 try {
-                    const res = await getBlockKramdown(secId, { retries: 0 });
-                    exists = !!res?.id;
+                    const rows = await sql<{ id: string }>(
+                        `SELECT id FROM blocks WHERE id='${secId.replace(/'/g, "''")}' LIMIT 1`,
+                        { retries: 0 },
+                    );
+                    exists = Array.isArray(rows) && rows.length > 0;
                 } catch {
                     exists = false;
                 }
@@ -706,7 +710,7 @@ export async function ensureDailyJournalDoc(_plugin: any): Promise<string | unde
 export function buildVehicleDiarySqlSectionMarkdown(): string {
     const sqlStmt = `SELECT b.* FROM blocks b WHERE (instr(b.ial, 'custom-lv-module="vehicles"') > 0 OR instr(b.content, '#车辆') > 0) AND b.type IN ('p', 'i') ORDER BY b.created DESC LIMIT 50`;
     return [
-        `## 🚗 日记车务动态流水（实时 SQL 聚合）`,
+        `## 🚗 日记车务动态流水（自动聚合）`,
         ``,
         `> 💡 自动汇聚散落在每日日记中的车辆加油、充电、维保与关联随手记，点击条目可直达原日记块。`,
         ``,

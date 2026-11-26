@@ -606,4 +606,10 @@ describe("小驴管家 · AI 等待页统一与非阻塞 OCR 回归测试", () =
         expect(harness.getState().savingMemo).toBe(false);
         expect(harness.getState().memoTitle).toBe("");
     });
+
+    it("8. 回归守卫：launchpad-controller 严禁动态 import('siyuan') 导致 CJS 评估环境弹窗静默降级为 toast", () => {
+        const src = fs.readFileSync(path.resolve(import.meta.dirname, "../../src/core/hub/launchpad-controller.ts"), "utf8");
+        expect(src).not.toMatch(/import\s*\(\s*["']siyuan["']\s*\)/);
+        expect(src).toMatch(/import\s+\{[^}]*\bDialog\b[^}]*\}\s+from\s+["']siyuan["']/);
+    });
 });

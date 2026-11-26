@@ -514,7 +514,7 @@ describe("老板 msg#3880：汽车台账与快速记录方案 A + 方案 C 联�
         expect(vehDocId).toBeTruthy();
 
         const sqlSecsAfterProv1 = [...docBlocks.values()].filter(
-            (b) => b.rootId === vehDocId && b.content.includes("日记车务动态流水（实时 SQL 聚合）"),
+            (b) => b.rootId === vehDocId && b.content.includes("日记车务动态流水（自动聚合）"),
         );
         expect(sqlSecsAfterProv1).toHaveLength(1);
         expect(sqlSecsAfterProv1[0].content).toContain("{{SELECT");

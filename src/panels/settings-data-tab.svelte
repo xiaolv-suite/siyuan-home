@@ -180,7 +180,7 @@
                         showMessage(String(err instanceof Error ? err.message : err), 4000, "error");
                     }
                 }}>
-                <option value="">🏠 {t("settings.targetNotebookHint")}</option>
+                <option value="">🏠 {t("butler")}</option>
                 {#each notebookList as nb (nb.id)}
                     <option value={nb.id}>📚 {nb.name}</option>
                 {/each}

@@ -137,6 +137,7 @@ export function openMicroDecompositionDialog(options: OpenMicroDecompositionDial
             if (aiBtn.disabled) return;
             aiBtn.disabled = true;
             aiLabel.textContent = t("stale.aiDecomposing") || "AI 正在敏捷拆解中...";
+            if (aiTip) aiTip.textContent = "正在连接 AI 拆解为 3 个 5 分钟微步骤…";
             errEl.textContent = "";
 
             if (thinkingHost) thinkingHost.style.display = "block";

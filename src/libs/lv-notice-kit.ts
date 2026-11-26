@@ -1161,10 +1161,16 @@ const STYLES = `
     border-radius: 12px;
     padding: 8px 5px 7px;
     cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
     -webkit-tap-highlight-color: transparent;
     position: relative;
     min-width: 0;
     transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.lv-sheet-tile:focus-visible {
+    outline: 2px solid var(--lv-lp-accent, #2563eb);
+    outline-offset: 2px;
 }
 .lv-sheet-tile:active {
     transform: scale(0.96);
@@ -1565,6 +1571,13 @@ const STYLES = `
 #lv-launchpad-sheet-mask .lv-sheet-search { font-size: 16px; height: 42px; }
 #lv-launchpad-sheet-mask .lv-sheet-action-chip { min-width: 44px; min-height: 40px; }
 #lv-launchpad-sheet-mask .lv-sheet-search-clear { width: 36px; height: 36px; min-height: 36px !important; }
+#lv-launchpad-sheet-mask .lv-sheet-inbox-panel select,
+#lv-launchpad-sheet-mask .lv-sheet-inbox-panel input,
+#lv-launchpad-sheet-mask .lv-sheet-inbox-panel button,
+#lv-launchpad-sheet-mask .lv-sheet-community-bar button {
+    min-height: 44px;
+    box-sizing: border-box;
+}
 #lv-launchpad-sheet-mask .lv-sheet.lv-sheet-dragging { will-change: transform; }
 @media (max-width: 600px) {
     #lv-launchpad-sheet-mask select,
@@ -1653,6 +1666,174 @@ html[data-lv-motion="off"] #lv-launchpad-mobile-ball {
 #lv-shared-block-capsule.lv-shared-ba-capsule[data-readonly="true"] {
     border-color: rgba(245, 158, 11, 0.42);
 }
+.lv-bam-mobile-mask {
+    position: fixed;
+    inset: 0;
+    z-index: 99996;
+    background: rgba(15, 23, 42, 0.28);
+    touch-action: none;
+}
+.lv-bam-group-header {
+    padding: 6px 10px 3px;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: var(--lv-safe-text-muted, #64748b);
+    user-select: none;
+}
+.lv-bam-group-header--danger {
+    color: var(--b3-theme-error, #ef4444);
+}
+.lv-bam-divider {
+    height: 1px;
+    margin: 5px 6px;
+    background: var(--lv-safe-border, rgba(15, 23, 42, 0.12));
+    flex-shrink: 0;
+}
+.lv-bam-badge--pinned {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgba(245, 158, 11, 0.16);
+    color: #d97706;
+    flex-shrink: 0;
+}
+.lv-bam .lv-bam-item:hover,
+.lv-bam .lv-bam-item:focus-visible {
+    background: color-mix(in srgb, var(--b3-theme-primary, #6366f1) 10%, transparent);
+    outline: none;
+}
+.lv-bam .lv-bam-item--danger:hover,
+.lv-bam .lv-bam-item--danger:focus-visible {
+    background: rgba(239, 68, 68, 0.1);
+}
+@media (max-width: 640px), (pointer: coarse) {
+    .lv-bam {
+        max-width: calc(100vw - 24px) !important;
+        max-height: 70dvh !important;
+    }
+    .lv-bam .lv-bam-item,
+    .lv-bam .lv-bam-store-btn {
+        min-height: 44px !important;
+        padding: 8px 12px !important;
+        font-size: 13px !important;
+    }
+    #lv-shared-block-capsule.lv-shared-ba-capsule {
+        padding: 3px 6px;
+        gap: 4px;
+    }
+    #lv-shared-block-capsule .lv-shared-ba-capsule__trigger,
+    #lv-shared-block-capsule .lv-shared-ba-capsule__quick-btn {
+        min-height: 44px;
+        min-width: 44px;
+        justify-content: center;
+        padding: 6px 10px;
+        font-size: 12.5px;
+    }
+}
+@media (max-width: 640px) {
+    #lv-block-action-store-mask .lv-action-store-modal {
+        width: calc(100vw - 12px) !important;
+        max-width: calc(100vw - 12px) !important;
+        max-height: 94dvh !important;
+        border-radius: 14px !important;
+        overflow-x: hidden !important;
+    }
+    #lv-block-action-store-mask .lv-store-header,
+    #lv-block-action-store-mask .lv-store-dblclick-bar,
+    #lv-block-action-store-mask .lv-store-pinned-dock,
+    #lv-block-action-store-mask .lv-store-filter-bar,
+    #lv-block-action-store-mask .lv-store-content,
+    #lv-block-action-store-mask .lv-store-footer {
+        padding-left: 14px !important;
+        padding-right: 14px !important;
+        box-sizing: border-box !important;
+        max-width: 100% !important;
+    }
+    #lv-block-action-store-mask .lv-store-header {
+        flex-wrap: wrap !important;
+        gap: 8px !important;
+        padding-top: 12px !important;
+        padding-bottom: 10px !important;
+    }
+    #lv-block-action-store-mask .lv-store-close-btn {
+        min-width: 44px !important;
+        min-height: 44px !important;
+    }
+    #lv-block-action-store-mask .lv-store-dblclick-select {
+        width: 100% !important;
+        min-width: 0 !important;
+        max-width: 100% !important;
+        min-height: 40px !important;
+    }
+    #lv-block-action-store-mask .lv-store-dock-slots {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+    #lv-block-action-store-mask .lv-store-search-row {
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 8px !important;
+    }
+    #lv-block-action-store-mask .lv-store-search-input {
+        min-height: 40px !important;
+        font-size: 16px !important;
+        box-sizing: border-box !important;
+    }
+    #lv-block-action-store-mask .lv-store-status-pills {
+        width: 100% !important;
+        flex-wrap: wrap !important;
+    }
+    #lv-block-action-store-mask .lv-store-status-btn {
+        flex: 1 1 auto !important;
+        min-height: 36px !important;
+        text-align: center !important;
+    }
+    #lv-block-action-store-mask .lv-store-custom-row-main,
+    #lv-block-action-store-mask .lv-store-custom-row-type {
+        grid-template-columns: 1fr !important;
+    }
+    #lv-block-action-store-mask .lv-custom-param-box {
+        flex-direction: column !important;
+    }
+    #lv-block-action-store-mask .lv-store-custom-drawer input,
+    #lv-block-action-store-mask .lv-store-custom-drawer select {
+        width: 100% !important;
+        min-width: 0 !important;
+        max-width: 100% !important;
+        box-sizing: border-box !important;
+        min-height: 40px !important;
+        font-size: 16px !important;
+    }
+    #lv-block-action-store-mask .lv-store-content {
+        grid-template-columns: 1fr !important;
+        padding-top: 12px !important;
+        padding-bottom: 12px !important;
+    }
+    #lv-block-action-store-mask .lv-action-store-card {
+        min-width: 0 !important;
+        max-width: 100% !important;
+        box-sizing: border-box !important;
+    }
+    #lv-block-action-store-mask .lv-store-footer {
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 8px !important;
+    }
+    #lv-block-action-store-mask .lv-store-footer > div {
+        flex-wrap: wrap !important;
+        justify-content: space-between !important;
+    }
+    #lv-block-action-store-mask .lv-store-scan-btn,
+    #lv-block-action-store-mask .lv-store-reset-btn {
+        flex: 1 1 auto !important;
+        min-height: 40px !important;
+    }
+    #lv-block-action-store-mask .lv-store-save-btn {
+        width: 100% !important;
+        min-height: 44px !important;
+    }
+}
 @media print {
     #lvLaunchpadDesktopEntry,
     #lvLaunchpadMobileEntry,
@@ -1683,7 +1864,7 @@ html[data-lv-motion="off"] #lv-launchpad-mobile-ball {
 }
 `;
 
-const STYLES_VERSION = "3.7";
+const STYLES_VERSION = "3.8";
 
 function ensureStyles(): void {
     if (typeof document === "undefined" || !document.head || typeof document.createElement !== "function") return;
@@ -13613,9 +13794,10 @@ function dismissActiveMobilePluginDialogs(): void {
 /** 长按展开二级行动的磁贴渲染（返回磁贴根元素） */
 function buildSheetTile(item: LvLaunchpadItem & { state: "pinned" | "docked" | "hidden" }): HTMLElement | null {
     if (typeof document === "undefined") return null;
-    const tile = document.createElement("button");
-    tile.type = "button";
+    const tile = document.createElement("div");
     tile.className = "lv-sheet-tile";
+    tile.setAttribute("role", "button");
+    tile.setAttribute("tabindex", "0");
     tile.setAttribute("aria-label", item.fullName || item.name);
     tile.setAttribute("aria-expanded", "false");
     // 优先渲染插件真实 sprite 图标（kebab/camel 双形态探测）；再回退内置 24x24 litheness 线性图标，最终回退品牌色圆点
@@ -13661,11 +13843,25 @@ function buildSheetTile(item: LvLaunchpadItem & { state: "pinned" | "docked" | "
     }
     let isLongPressTriggered = false;
     let longPressResetTimer: number | undefined;
+    const clearLongPressResetTimer = () => {
+        if (longPressResetTimer !== undefined) {
+            window.clearTimeout(longPressResetTimer);
+            longPressResetTimer = undefined;
+        }
+    };
+    const armLongPressFallbackReset = () => {
+        clearLongPressResetTimer();
+        longPressResetTimer = window.setTimeout(() => {
+            isLongPressTriggered = false;
+            longPressResetTimer = undefined;
+        }, 1500);
+    };
 
     // 主点击：唤起插件主界面（长按展开二级行动后阻断合成 click，杜绝松手误关）
     tile.addEventListener("click", (ev) => {
         if (isLongPressTriggered) {
             isLongPressTriggered = false;
+            clearLongPressResetTimer();
             ev.preventDefault();
             ev.stopPropagation();
             return;
@@ -13677,17 +13873,17 @@ function buildSheetTile(item: LvLaunchpadItem & { state: "pinned" | "docked" | "
         try { item.onClick(); } catch (e) { console.warn("[LvLaunchpad] 磁贴唤起失败:", e); }
     });
 
+    tile.addEventListener("keydown", (ev) => {
+        const kev = ev as KeyboardEvent;
+        if (kev.target !== tile) return;
+        if (kev.key === "Enter" || kev.key === " ") {
+            kev.preventDefault();
+            tile.click();
+        }
+    });
+
     // 展开二级行动直达芯片（触屏长按 500ms / 桌面右键 contextmenu 统一展开）
     const expandTile = () => {
-        isLongPressTriggered = true;
-        if (longPressResetTimer !== undefined) {
-            window.clearTimeout(longPressResetTimer);
-        }
-        longPressResetTimer = window.setTimeout(() => {
-            isLongPressTriggered = false;
-            longPressResetTimer = undefined;
-        }, 400);
-
         hapticFeedback(14);
         const mask = document.getElementById(MOBILE_SHEET_ID);
         if (!mask) return;
@@ -13700,6 +13896,13 @@ function buildSheetTile(item: LvLaunchpadItem & { state: "pinned" | "docked" | "
             return;
         }
 
+        const actions = Array.isArray(item.actions)
+            ? item.actions.filter((act): act is string => typeof act === "string" && act.trim() !== "")
+            : [];
+        if (actions.length === 0) {
+            return;
+        }
+
         mask.querySelectorAll(".lv-sheet-tile--expanded").forEach((el) => {
             el.classList.remove("lv-sheet-tile--expanded");
             el.setAttribute("aria-expanded", "false");
@@ -13709,7 +13912,7 @@ function buildSheetTile(item: LvLaunchpadItem & { state: "pinned" | "docked" | "
         mask.querySelectorAll(".lv-sheet-tile-actions").forEach((el) => el.remove());
         const actWrap = document.createElement("span");
         actWrap.className = "lv-sheet-tile-actions";
-        for (const actName of item.actions || []) {
+        for (const actName of actions) {
             const chip = document.createElement("button");
             chip.type = "button";
             chip.className = "lv-sheet-action-chip";
@@ -13735,16 +13938,28 @@ function buildSheetTile(item: LvLaunchpadItem & { state: "pinned" | "docked" | "
 
     let pressTimer: number | undefined;
     tile.addEventListener("touchstart", () => {
+        isLongPressTriggered = false;
+        clearLongPressResetTimer();
+        if (pressTimer !== undefined) {
+            window.clearTimeout(pressTimer);
+        }
         pressTimer = window.setTimeout(() => {
             pressTimer = undefined;
+            isLongPressTriggered = true;
             expandTile();
         }, 500);
     }, { passive: true });
-    tile.addEventListener("touchend", () => { if (pressTimer !== undefined) { window.clearTimeout(pressTimer); pressTimer = undefined; } }, { passive: true });
+    tile.addEventListener("touchend", () => {
+        if (pressTimer !== undefined) { window.clearTimeout(pressTimer); pressTimer = undefined; }
+        if (isLongPressTriggered) armLongPressFallbackReset();
+    }, { passive: true });
     tile.addEventListener("touchmove", () => { if (pressTimer !== undefined) { window.clearTimeout(pressTimer); pressTimer = undefined; } }, { passive: true });
     // 2026-11-21 走查修复：触摸被系统手势取消（下拉通知/边缘返回）时也须清定时器，
     // 否则 500ms 后仍误触发二级行动 chips 展开
-    tile.addEventListener("touchcancel", () => { if (pressTimer !== undefined) { window.clearTimeout(pressTimer); pressTimer = undefined; } }, { passive: true });
+    tile.addEventListener("touchcancel", () => {
+        if (pressTimer !== undefined) { window.clearTimeout(pressTimer); pressTimer = undefined; }
+        if (isLongPressTriggered) armLongPressFallbackReset();
+    }, { passive: true });
     return tile;
 }
 
@@ -14026,7 +14241,7 @@ function openMobileSheetImpl(): void {
           <div style="display:flex;flex-direction:column;gap:8px;padding:6px 0;font-size:12px;">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;">
               <span style="flex-shrink:0;">罗盘入口形态</span>
-              <select class="lv-mobile-pref-mode" style="min-height:34px;max-width:58%;min-width:0;padding:4px 8px;border-radius:8px;border:1px solid var(--lv-lp-border-strong);background:var(--lv-lp-card-bg);color:var(--lv-lp-text);font-size:12px;box-sizing:border-box;">
+              <select class="lv-mobile-pref-mode" style="min-height:44px;max-width:58%;min-width:0;padding:4px 8px;border-radius:8px;border:1px solid var(--lv-lp-border-strong);background:var(--lv-lp-card-bg);color:var(--lv-lp-text);font-size:12px;box-sizing:border-box;">
                 <option value="both" ${curMode === "both" ? "selected" : ""}>悬浮球 + 顶栏按钮</option>
                 <option value="ball" ${curMode === "ball" ? "selected" : ""}>仅悬浮球</option>
                 <option value="topbar" ${curMode === "topbar" ? "selected" : ""}>仅顶栏按钮</option>
@@ -14035,16 +14250,16 @@ function openMobileSheetImpl(): void {
             </div>
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;">
               <span style="flex-shrink:0;">LifeLog 分类</span>
-              <input type="text" class="lv-mobile-pref-cats b3-text-field" value="${escapeHtml(qwConf.lifeLogCategories.join(', '))}" style="width:min(185px,58%);min-width:0;min-height:34px;font-size:12px;padding:4px 8px;border-radius:8px;box-sizing:border-box;text-overflow:ellipsis;" />
+              <input type="text" class="lv-mobile-pref-cats b3-text-field" value="${escapeHtml(qwConf.lifeLogCategories.join(', '))}" style="width:min(185px,58%);min-width:0;min-height:44px;font-size:12px;padding:4px 8px;border-radius:8px;box-sizing:border-box;text-overflow:ellipsis;" />
             </div>
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;">
               <span style="flex-shrink:0;">日记笔记本</span>
-              <select class="lv-mobile-pref-nb-select" style="width:min(185px,58%);min-width:0;min-height:34px;padding:4px 8px;border-radius:8px;border:1px solid var(--lv-lp-border-strong);background:var(--lv-lp-card-bg);color:var(--lv-lp-text);font-size:12px;box-sizing:border-box;text-overflow:ellipsis;">
+              <select class="lv-mobile-pref-nb-select" style="width:min(185px,58%);min-width:0;min-height:44px;padding:4px 8px;border-radius:8px;border:1px solid var(--lv-lp-border-strong);background:var(--lv-lp-card-bg);color:var(--lv-lp-text);font-size:12px;box-sizing:border-box;text-overflow:ellipsis;">
                 <option value="">✨ 自动识别默认日记本</option>
                 ${qwConf.lifeLogNotebookId ? `<option value="${escapeHtml(qwConf.lifeLogNotebookId)}" selected>已选: ${escapeHtml(qwConf.lifeLogNotebookId)}</option>` : ""}
               </select>
             </div>
-            <button type="button" class="lv-sheet-action-chip lv-mobile-open-full-cfg-btn" style="margin-top:6px;width:100%;padding:6px;font-size:11.5px;color:var(--lv-lp-accent);background:var(--lv-lp-accent-soft);border:1px solid var(--lv-lp-border);border-radius:6px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:4px;">⚙️ 打开全功能分类设置中心 ➔</button>
+            <button type="button" class="lv-sheet-action-chip lv-mobile-open-full-cfg-btn" style="margin-top:6px;width:100%;min-height:44px;padding:6px 10px;font-size:11.5px;color:var(--lv-lp-accent);background:var(--lv-lp-accent-soft);border:1px solid var(--lv-lp-border);border-radius:6px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:4px;">⚙️ 打开全功能分类设置中心 ➔</button>
           </div>
         `;
         prefMobilePanel.querySelector(".lv-mobile-open-full-cfg-btn")?.addEventListener("click", () => {
@@ -14590,6 +14805,39 @@ function openMobileSheetImpl(): void {
         }, 85);
     });
 
+    // 最近使用快捷行（复用 getRecentTileIds 与 .lv-sheet-recent 样式，与桌面弹层体验拉齐）
+    const recentItems = getRecentTileIds()
+        .map((id) => items.find((it) => it.id === id))
+        .filter((it): it is (typeof items)[number] => Boolean(it));
+    if (recentItems.length > 0) {
+        const recentRow = document.createElement("div");
+        recentRow.className = "lv-sheet-recent";
+        const recentLabel = document.createElement("span");
+        recentLabel.className = "lv-sheet-recent-label";
+        recentLabel.textContent = "最近使用";
+        recentRow.appendChild(recentLabel);
+        for (const rItem of recentItems.slice(0, 4)) {
+            const chip = document.createElement("button");
+            chip.type = "button";
+            chip.className = "lv-sheet-recent-chip";
+            chip.setAttribute("data-recent-id", rItem.id);
+            chip.style.display = "inline-flex";
+            chip.style.alignItems = "center";
+            chip.style.gap = "5px";
+            const safeColor = resolveSafeBrandColor(rItem.id, rItem.color);
+            chip.innerHTML = `<span class="lv-sheet-ticker-dot" style="background:${safeColor};"></span><span>${escapeHtml(rItem.name || rItem.fullName || rItem.id)}</span>`;
+            chip.addEventListener("click", () => {
+                hapticFeedback(8);
+                pushRecentTileId(rItem.id);
+                closeMobileSheet();
+                dismissActiveMobilePluginDialogs();
+                try { rItem.onClick(); } catch (e) { console.warn("[LvLaunchpad] 最近使用唤起失败:", e); }
+            });
+            recentRow.appendChild(chip);
+        }
+        sheet.appendChild(recentRow);
+    }
+
     const grid = document.createElement("div");
     grid.className = items.length > 0 && items.length <= 2 ? "lv-sheet-grid lv-sheet-grid--sparse" : "lv-sheet-grid";
     for (const item of items) {
@@ -14635,15 +14883,15 @@ function openMobileSheetImpl(): void {
 
     const communityRow = document.createElement("div");
     communityRow.className = "lv-sheet-community-bar";
-    communityRow.style.cssText = "display:flex;align-items:center;justify-content:space-between;padding:8px 16px 12px;margin-top:6px;border-top:1px dashed var(--b3-theme-surface-lighter,rgba(15,23,42,0.08));font-size:11px;color:var(--b3-theme-on-surface);opacity:0.85;";
+    communityRow.style.cssText = "display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:8px 16px 12px;margin-top:6px;border-top:1px dashed var(--b3-theme-surface-lighter,rgba(15,23,42,0.08));font-size:11px;color:var(--b3-theme-on-surface);opacity:0.85;";
     communityRow.innerHTML = `
         <div style="display:flex;align-items:center;gap:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
             <span>💬 反馈群：<strong style="font-family:monospace;">${LV_FEEDBACK_QQ_GROUP}</strong></span>
         </div>
-        <div style="display:flex;align-items:center;gap:6px;">
-            <button type="button" class="lv-sheet-store-btn" style="background:rgba(99, 102, 241, 0.15);color:#4f46e5;border:1px solid rgba(99, 102, 241, 0.35);border-radius:999px;padding:3px 10px;font-size:11px;font-weight:600;cursor:pointer;">📦 块助手</button>
-            <button type="button" class="lv-sheet-sponsor-btn" style="background:rgba(234, 179, 8, 0.15);color:#b45309;border:1px solid rgba(234, 179, 8, 0.35);border-radius:999px;padding:3px 10px;font-size:11px;font-weight:600;cursor:pointer;">⚡ 投喂 Token</button>
-            <button type="button" class="lv-sheet-join-qq-btn" style="background:var(--b3-theme-primary);color:#fff;border:none;border-radius:999px;padding:3px 12px;font-size:11px;font-weight:600;cursor:pointer;">🚀 加群</button>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="lv-sheet-store-btn" style="min-height:44px;background:rgba(99, 102, 241, 0.15);color:#4f46e5;border:1px solid rgba(99, 102, 241, 0.35);border-radius:999px;padding:6px 12px;font-size:11.5px;font-weight:600;cursor:pointer;">📦 块助手</button>
+            <button type="button" class="lv-sheet-sponsor-btn" style="min-height:44px;background:rgba(234, 179, 8, 0.15);color:#b45309;border:1px solid rgba(234, 179, 8, 0.35);border-radius:999px;padding:6px 12px;font-size:11.5px;font-weight:600;cursor:pointer;">⚡ 投喂 Token</button>
+            <button type="button" class="lv-sheet-join-qq-btn" style="min-height:44px;background:var(--b3-theme-primary);color:#fff;border:none;border-radius:999px;padding:6px 14px;font-size:11.5px;font-weight:600;cursor:pointer;">🚀 加群</button>
         </div>
     `;
     communityRow.querySelector(".lv-sheet-store-btn")?.addEventListener("click", (e) => {
@@ -23126,6 +23374,7 @@ export interface UniversalBlockAction {
     enabledByDefault?: boolean;
     isPinnedByDefault?: boolean;
     readOnlySafe?: boolean;
+    getDynamicLabel?: (snapshot?: any) => string;
     isAvailable?: (snapshot: any) => boolean;
     execute: (blockID: string, snapshot?: any, batchIDs?: string[]) => void | Promise<void>;
 }
@@ -23254,14 +23503,14 @@ const DEFAULT_PINNED_ACTION_IDS: string[] = [
     "morph-block-type",   // 默认主动作 & 常驻第 1 位：转换块类型
     "focus-block",        // 聚焦当前块
     "copy-block-ref",     // 复制块引用
-    "toggle-fold-block",  // 折叠 / 展开子分支
-    "native-clone-block", // 原地克隆副本
+    "toggle-block-fold",  // 折叠 / 展开子分支
+    "duplicate-block",    // 制作副本
 ];
 
 const DEFAULT_ENABLED_ACTION_IDS: string[] = [
-    // 思源原生增强（1–8 任意组合原生底座打底）
-    "morph-block-type", "focus-block", "copy-embed-ref", "toggle-fold-block", "toggle-block-fold",
-    "native-clone-block", "duplicate-block", "native-move-up", "native-move-down",
+    // 思源原生增强（1–8 任意组合原生底座打底；去重保留标准 ID）
+    "morph-block-type", "focus-block", "copy-embed-ref", "toggle-block-fold",
+    "duplicate-block", "native-move-up", "native-move-down",
     "insert-block-above", "insert-block-below", "cut-block", "delete-block",
     // 复制引用
     "copy-block-content", "copy-block-ref", "copy-plain-text", "copy-block-id",
@@ -23300,7 +23549,7 @@ function normalizeDoubleClickActionId(raw: unknown): string {
         return DOUBLE_CLICK_ACTION_DISABLED;
     }
     const id = normalizeBlockActionId(s);
-    if (!id || RETIRED_BLOCK_ACTION_ID_SET.has(id) || id === "delete-block") {
+    if (!id || RETIRED_BLOCK_ACTION_ID_SET.has(id) || id === "delete-block" || id === "cut-block") {
         return DEFAULT_DOUBLE_CLICK_ACTION_ID;
     }
     return id;
@@ -23787,6 +24036,7 @@ export interface BlockSnapshot {
     hasAv?: boolean;
     hasCloze?: boolean;
     hasQaPattern?: boolean;
+    isFolded?: boolean;
     isReadOnly?: boolean;
 }
 
@@ -23886,6 +24136,11 @@ export function buildBlockSnapshot(blockID: string, el?: HTMLElement | null): Bl
     const hasSvg = Boolean(targetEl?.querySelector?.("svg"));
     const hasMermaid = Boolean(/^(mermaid|echarts|graphviz|plantuml)$/i.test(subtype) || targetEl?.querySelector?.('[data-subtype="mermaid"], .language-mermaid'));
     const isCard = isFlashcardBlockElement(targetEl);
+    const isFolded = Boolean(
+        targetEl?.getAttribute?.("fold") === "1"
+        || targetEl?.getAttribute?.("data-fold") === "1"
+        || targetEl?.classList?.contains?.("protyle-wysiwyg--fold")
+    );
     const protyle = (targetEl?.closest?.(".protyle") as HTMLElement | null) || queryActiveProtyle();
     const docId = protyle?.querySelector?.(".protyle-wysiwyg")?.getAttribute?.("data-doc-id") || undefined;
     return {
@@ -23902,6 +24157,7 @@ export function buildBlockSnapshot(blockID: string, el?: HTMLElement | null): Bl
         isDocument: rawType === "NodeDocument",
         isCard,
         isAv: blockKind === "av",
+        isFolded,
         isReadOnly: isBlockOrProtyleReadOnly(blockID, targetEl),
     };
 }
@@ -25288,7 +25544,7 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
             {
                 id: "copy-block-content",
                 group: "clipboard",
-                label: "复制内容",
+                label: "复制 Markdown",
                 subtitle: "获取干净 Markdown（剥离尾行 IAL）写入剪贴板，只读文档安全可用",
                 glyph: "📄",
                 sourceType: "native",
@@ -25306,12 +25562,12 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
                         }
                         const ok = await lvSafeCopyToClipboard(content);
                         if (ok) {
-                            showMessage("已复制块内容", 1800, "info", "块助手");
+                            showMessage("已复制 Markdown", 1800, "info", "块助手");
                         } else {
                             showMessage("复制失败", 2000, "error", "块助手");
                         }
                     } catch (e: any) {
-                        showMessage(`复制内容失败: ${e?.message || "未知"}`, 2000, "error", "块助手");
+                        showMessage(`复制 Markdown 失败: ${e?.message || "未知"}`, 2000, "error", "块助手");
                     }
                 },
             },
@@ -25325,6 +25581,7 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
                 sourcePlugin: "思源原生",
                 singleOnly: true,
                 readOnlySafe: false,
+                destructive: true,
                 installed: true,
                 isAvailable: (s) => !s?.isDocument && !s?.isReadOnly,
                 execute: async (blockID, snapshot) => {
@@ -25452,16 +25709,18 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
             {
                 id: "toggle-block-fold",
                 group: "native",
-                label: "折叠 / 展开",
-                subtitle: "通过官方内核折叠/展开标题、列表、引述、超级块与代码块",
+                label: "折叠 / 展开子分支",
+                subtitle: "仅对标题、列表与超级块可用，排除引述/段落避免写脏 fold 属性",
                 glyph: "📂",
                 sourceType: "native",
                 sourcePlugin: "思源原生",
                 singleOnly: true,
                 readOnlySafe: false,
                 installed: true,
-                preferredBlockKinds: ["heading", "list", "task", "ordered-list", "quote", "superblock", "code"],
-                isAvailable: (s) => !s?.isDocument && !s?.isReadOnly && ["heading", "list", "task", "ordered-list", "quote", "superblock", "code"].includes(s?.blockKind || "paragraph"),
+                preferredBlockKinds: ["heading", "list", "task", "ordered-list", "superblock"],
+                excludedBlockKinds: ["quote", "paragraph", "code", "table", "math"],
+                getDynamicLabel: (s?: BlockSnapshot | null) => (s?.isFolded ? "展开子分支" : "折叠子分支"),
+                isAvailable: (s) => !s?.isDocument && !s?.isReadOnly && ["heading", "list", "task", "ordered-list", "superblock"].includes(s?.blockKind || "paragraph"),
                 execute: async (blockID) => {
                     try {
                         const el = queryBlockElementById(blockID) as HTMLElement | null;
@@ -26654,6 +26913,7 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
     /** 弹窗构建：全能块助手资产库 (Block Action Store) - 现代 Bento 质感架构 */
     const openStoreDialog = (options?: { onConfigChange?: (config: BlockActionStoreConfig) => void }): void => {
         if (typeof document === "undefined") return;
+        ensureStyles();
         removeDetachedBodyPortalById("lv-block-action-store-mask");
 
         scanPlugins(true); // 打开资产库工作台时强制突破缓存刷新
@@ -26759,12 +27019,14 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
 
         // 顶部 Header（现代轻量质感）
         const header = document.createElement("div");
+        header.className = "lv-store-header";
         header.style.cssText = `
             padding: 16px 24px 14px;
             border-bottom: 1px solid var(--b3-theme-surface-lighter, rgba(0,0,0,0.06));
             display: flex;
             align-items: center;
             justify-content: space-between;
+            flex-wrap: wrap;
             gap: 12px;
             background: linear-gradient(135deg, color-mix(in srgb, var(--b3-theme-primary, #6366f1) 9%, var(--b3-theme-surface)) 0%, var(--b3-theme-surface) 100%);
         `;
@@ -26877,8 +27139,8 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
 
         const renderPinnedDock = () => {
             pinnedDock.innerHTML = `
-                <div style="font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: space-between;">
-                    <span style="display: flex; align-items: center; gap: 6px;">
+                <div style="font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px;">
+                    <span style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0;">
                         <span style="color: #f59e0b; font-size: 14px;">⭐</span>
                         <span>块助手优先常驻功能 (${pinnedList.length}/5 槽位)</span>
                         <span style="font-size: 11px; font-weight: normal; opacity: 0.72;">· 在块菜单顶端优先展示，支持点击 ← → 调序</span>
@@ -26887,7 +27149,7 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
                         ${pinnedList.length > 0 ? `<button type="button" class="lv-dock-clear-all" style="border:none;background:transparent;cursor:pointer;font-size:11.5px;color:var(--b3-theme-on-surface-light,#64748b);padding:2px 8px;border-radius:4px;transition:all .12s;" title="清空全部常驻槽位">清空全部</button>` : ""}
                     </div>
                 </div>
-                <div class="lv-store-dock-slots" style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px;"></div>
+                <div class="lv-store-dock-slots" style="display: grid; grid-template-columns: repeat(${isMobileScreen ? 2 : 5}, minmax(0, 1fr)); gap: 8px;"></div>
             `;
             const slotsContainer = pinnedDock.querySelector(".lv-store-dock-slots");
             if (!slotsContainer) return;
@@ -27004,6 +27266,7 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
 
         // 搜索与过滤工具栏
         const filterBar = document.createElement("div");
+        filterBar.className = "lv-store-filter-bar";
         filterBar.style.cssText = `
             padding: 12px 24px 10px;
             border-bottom: 1px solid var(--b3-theme-surface-lighter, rgba(0,0,0,0.06));
@@ -27014,7 +27277,8 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
         `;
 
         const searchRow = document.createElement("div");
-        searchRow.style.cssText = "display: flex; align-items: center; gap: 10px;";
+        searchRow.className = "lv-store-search-row";
+        searchRow.style.cssText = "display: flex; align-items: center; flex-wrap: wrap; gap: 10px;";
         searchRow.innerHTML = `
             <div style="position: relative; flex: 1; display: flex; align-items: center;">
                 <span style="position: absolute; left: 12px; font-size: 14px; opacity: 0.6; pointer-events: none;">🔍</span>
@@ -27096,10 +27360,10 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
                 <span>🛠️ 新建自定义块级动作</span>
                 <button type="button" class="lv-custom-close-btn" style="border:none;background:transparent;cursor:pointer;font-size:14px;opacity:0.6;">✕</button>
             </div>
-            <div style="display: grid; grid-template-columns: 1fr 60px 140px; gap: 8px;">
-                <input type="text" class="lv-custom-name" placeholder="动作名称 (如: 设为待办)" style="padding: 6px 9px; border-radius: 6px; border: 1px solid var(--b3-theme-surface-lighter, rgba(148, 163, 184, 0.25)); background: var(--b3-theme-surface); color: inherit; font-size: 12px;" />
-                <input type="text" class="lv-custom-glyph" placeholder="图标" value="⚡" style="padding: 6px 9px; text-align: center; border-radius: 6px; border: 1px solid var(--b3-theme-surface-lighter, rgba(148, 163, 184, 0.25)); background: var(--b3-theme-surface); color: inherit; font-size: 12px;" />
-                <select class="lv-custom-group" style="padding: 6px 9px; border-radius: 6px; border: 1px solid var(--b3-theme-surface-lighter, rgba(148, 163, 184, 0.25)); background: var(--b3-theme-surface); color: inherit; font-size: 12px;">
+            <div class="lv-store-custom-row-main" style="display: grid; grid-template-columns: ${isMobileScreen ? "1fr" : "1fr 60px 140px"}; gap: 8px;">
+                <input type="text" class="lv-custom-name" placeholder="动作名称 (如: 设为待办)" style="min-width: 0; padding: 6px 9px; border-radius: 6px; border: 1px solid var(--b3-theme-surface-lighter, rgba(148, 163, 184, 0.25)); background: var(--b3-theme-surface); color: inherit; font-size: 12px;" />
+                <input type="text" class="lv-custom-glyph" placeholder="图标" value="⚡" style="min-width: 0; padding: 6px 9px; text-align: center; border-radius: 6px; border: 1px solid var(--b3-theme-surface-lighter, rgba(148, 163, 184, 0.25)); background: var(--b3-theme-surface); color: inherit; font-size: 12px;" />
+                <select class="lv-custom-group" style="min-width: 0; padding: 6px 9px; border-radius: 6px; border: 1px solid var(--b3-theme-surface-lighter, rgba(148, 163, 184, 0.25)); background: var(--b3-theme-surface); color: inherit; font-size: 12px;">
                     <option value="organization">⚡ 结构排版</option>
                     <option value="native">🏛️ 思源原生</option>
                     <option value="study">🧠 学习记忆</option>
@@ -27109,15 +27373,15 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
                     <option value="community">🔌 扩展工具</option>
                 </select>
             </div>
-            <input type="text" class="lv-custom-subtitle" placeholder="动作副标题说明 (如: 在段落首尾快速添加标记)" style="padding: 6px 9px; border-radius: 6px; border: 1px solid var(--b3-theme-surface-lighter, rgba(148, 163, 184, 0.25)); background: var(--b3-theme-surface); color: inherit; font-size: 12px;" />
-            <div style="display: grid; grid-template-columns: 120px 1fr; gap: 8px;">
-                <select class="lv-custom-type" style="padding: 6px 9px; border-radius: 6px; border: 1px solid var(--b3-theme-surface-lighter, rgba(148, 163, 184, 0.25)); background: var(--b3-theme-surface); color: inherit; font-size: 12px;">
+            <input type="text" class="lv-custom-subtitle" placeholder="动作副标题说明 (如: 在段落首尾快速添加标记)" style="min-width: 0; padding: 6px 9px; border-radius: 6px; border: 1px solid var(--b3-theme-surface-lighter, rgba(148, 163, 184, 0.25)); background: var(--b3-theme-surface); color: inherit; font-size: 12px;" />
+            <div class="lv-store-custom-row-type" style="display: grid; grid-template-columns: ${isMobileScreen ? "1fr" : "120px 1fr"}; gap: 8px;">
+                <select class="lv-custom-type" style="min-width: 0; padding: 6px 9px; border-radius: 6px; border: 1px solid var(--b3-theme-surface-lighter, rgba(148, 163, 184, 0.25)); background: var(--b3-theme-surface); color: inherit; font-size: 12px;">
                     <option value="prefix-suffix">前后缀拼接</option>
                     <option value="attr">写入块属性</option>
                 </select>
-                <div class="lv-custom-param-box" style="display: flex; gap: 6px;">
-                    <input type="text" class="lv-custom-prefix" placeholder="前缀 (如: * [ ] )" style="flex: 1; padding: 6px 9px; border-radius: 6px; border: 1px solid var(--b3-theme-surface-lighter, rgba(148, 163, 184, 0.25)); background: var(--b3-theme-surface); color: inherit; font-size: 12px;" />
-                    <input type="text" class="lv-custom-suffix" placeholder="后缀" style="flex: 1; padding: 6px 9px; border-radius: 6px; border: 1px solid var(--b3-theme-surface-lighter, rgba(148, 163, 184, 0.25)); background: var(--b3-theme-surface); color: inherit; font-size: 12px;" />
+                <div class="lv-custom-param-box" style="display: flex; gap: 6px; min-width: 0; flex-wrap: wrap;">
+                    <input type="text" class="lv-custom-prefix" placeholder="前缀 (如: * [ ] )" style="flex: 1 1 120px; min-width: 0; padding: 6px 9px; border-radius: 6px; border: 1px solid var(--b3-theme-surface-lighter, rgba(148, 163, 184, 0.25)); background: var(--b3-theme-surface); color: inherit; font-size: 12px;" />
+                    <input type="text" class="lv-custom-suffix" placeholder="后缀" style="flex: 1 1 120px; min-width: 0; padding: 6px 9px; border-radius: 6px; border: 1px solid var(--b3-theme-surface-lighter, rgba(148, 163, 184, 0.25)); background: var(--b3-theme-surface); color: inherit; font-size: 12px;" />
                 </div>
             </div>
             <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px;">
@@ -27156,19 +27420,22 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
             overflow-y: auto;
             padding: 16px 24px;
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(${isMobileScreen ? "280px" : "270px"}, 1fr));
+            grid-template-columns: ${isMobileScreen ? "1fr" : "repeat(auto-fill, minmax(270px, 1fr))"};
             gap: 12px;
             align-content: start;
         `;
 
         // 底部 Footer
         const footer = document.createElement("div");
+        footer.className = "lv-store-footer";
         footer.style.cssText = `
             padding: 12px 24px;
             border-top: 1px solid var(--b3-theme-surface-lighter, rgba(0,0,0,0.06));
             display: flex;
             align-items: center;
             justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
             background: color-mix(in srgb, var(--b3-theme-surface) 95%, var(--b3-theme-primary) 5%);
         `;
         footer.innerHTML = `
@@ -27667,12 +27934,12 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
             },
             writing: {
                 label: "写作研读",
-                enabled: ["focus-block", "copy-embed-ref", "toggle-fold-block", "morph-block-type", "copy-block-ref", "copy-plain-text", "to-glean-library", "capture-quote-common", "plugin-pangu-spacing", "plugin-convert-punctuation"],
+                enabled: ["focus-block", "copy-embed-ref", "toggle-block-fold", "morph-block-type", "copy-block-ref", "copy-plain-text", "to-glean-library", "capture-quote-common", "plugin-pangu-spacing", "plugin-convert-punctuation"],
                 pinned: ["focus-block", "capture-quote-common", "copy-plain-text"],
             },
             org: {
                 label: "结构排版",
-                enabled: ["copy-embed-ref", "toggle-fold-block", "native-move-up", "native-move-down", "native-clone-block", "community-mindmap", "plugin-table-format"],
+                enabled: ["copy-embed-ref", "toggle-block-fold", "native-move-up", "native-move-down", "duplicate-block", "community-mindmap", "plugin-table-format"],
                 pinned: ["copy-embed-ref", "native-move-up", "native-move-down"],
             },
             minimal: {
@@ -28130,6 +28397,9 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
         if (!act || act.installed === false) {
             return { ok: false, status: "action_unavailable_or_uninstalled", actionId };
         }
+        if (act.destructive || act.id === "delete-block" || act.id === "cut-block") {
+            return { ok: false, status: "destructive_blocked", actionId };
+        }
         if (snap.isReadOnly && !isReadOnlySafeBlockAction(act)) {
             showMessage("当前文档处于只读状态，已拦截写入操作", 1800, "info", "块助手");
             return { ok: false, status: "readonly_blocked", actionId };
@@ -28277,7 +28547,7 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
         capsule.setAttribute("data-readonly", snap.isReadOnly ? "true" : "false");
         capsule.setAttribute("data-is-card", snap.isCard ? "true" : "false");
 
-        const nextSignature = `${snap.isReadOnly ? "1" : "0"}|${snap.isCard ? "1" : "0"}|${dblHint}|${pinned.map((a) => a.id).join(",")}`;
+        const nextSignature = `${snap.isReadOnly ? "1" : "0"}|${snap.isCard ? "1" : "0"}|${snap.isFolded ? "1" : "0"}|${dblHint}|${pinned.map((a) => a.id).join(",")}`;
         if (sharedCapsuleRenderedSignature !== nextSignature) {
             sharedCapsuleRenderedSignature = nextSignature;
             if (sharedCapsuleTriggerBtn) {
@@ -28297,11 +28567,12 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
             }
             sharedCapsuleQuickBtns = [];
             for (const pAct of pinned) {
+                const pLabel = typeof pAct.getDynamicLabel === "function" ? pAct.getDynamicLabel(snap) : pAct.label;
                 const qBtn = document.createElement("button");
                 qBtn.type = "button";
                 qBtn.className = "lv-shared-ba-capsule__quick-btn";
                 qBtn.setAttribute("data-action-id", pAct.id);
-                qBtn.setAttribute("title", pAct.label);
+                qBtn.setAttribute("title", pLabel);
                 qBtn.textContent = pAct.glyph || "⚡";
                 qBtn.addEventListener("mousedown", (e) => {
                     e.preventDefault();
@@ -28358,7 +28629,14 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
             left = clamp(normRect.right - capsuleW, 8, maxLeft);
             if (isMobileOrNarrow) {
                 const aboveTop = normRect.top - capsuleH - 6;
-                top = aboveTop >= 8 ? aboveTop : Math.max(8, normRect.top - 2);
+                const belowTop = normRect.bottom + 6;
+                if (aboveTop >= 8) {
+                    top = aboveTop;
+                } else if (belowTop + capsuleH <= winH - 8) {
+                    top = belowTop;
+                } else {
+                    top = Math.max(8, normRect.top - 2);
+                }
             } else {
                 top = normRect.top - 2;
             }
@@ -28632,31 +28910,50 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
             : (queryBlockElementById(blockID) || anchor);
         if (targetEl && isInsidePluginReviewOrPreviewSubtree(targetEl)) return;
 
-        removeDetachedBodyPortalsBySelector(".lv-bam");
+        ensureStyles();
+        removeDetachedBodyPortalsBySelector(".lv-bam, .lv-bam-mobile-mask");
 
         const snapshot = buildBlockSnapshot(blockID, targetEl as HTMLElement | null);
-        const pinnedActions = hub.getPinnedActions(false, snapshot).filter((a) => a.installed !== false);
-        const pinnedIdSet = new Set(pinnedActions.map((a) => a.id));
-        const otherActions = hub.getEnabledActions(false, snapshot).filter((a) => a.installed !== false && !pinnedIdSet.has(a.id));
-        const actions = [...pinnedActions, ...otherActions];
+        const rawPinned = hub.getPinnedActions(false, snapshot).filter((a) => a.installed !== false);
+        const rawPinnedIds = new Set(rawPinned.map((a) => a.id));
+        const rawOther = hub.getEnabledActions(false, snapshot).filter((a) => a.installed !== false && !rawPinnedIds.has(a.id));
+        const combined = [...rawPinned, ...rawOther];
+        const hasNewFold = combined.some((a) => a.id === "toggle-block-fold");
+        const hasNewDup = combined.some((a) => a.id === "duplicate-block");
+        const deduped = combined.filter((a) => {
+            if (hasNewFold && a.id === "toggle-fold-block") return false;
+            if (hasNewDup && a.id === "native-clone-block") return false;
+            return true;
+        });
+
+        const pinnedIdSet = new Set(deduped.filter((a) => rawPinnedIds.has(a.id) && !a.destructive).map((a) => a.id));
+        const pinnedSafe = deduped.filter((a) => pinnedIdSet.has(a.id));
+        const dangerActions = deduped.filter((a) => a.destructive === true);
+        const nonPinnedSafe = deduped.filter((a) => !pinnedIdSet.has(a.id) && !a.destructive);
+        const nativeSafe = nonPinnedSafe.filter(
+            (a) => a.sourceType === "native" || a.group === "native" || a.group === "organization" || a.group === "clipboard"
+        );
+        const ecoSafe = nonPinnedSafe.filter(
+            (a) => !(a.sourceType === "native" || a.group === "native" || a.group === "organization" || a.group === "clipboard")
+        );
+
+        const winW = typeof window !== "undefined" ? (window.innerWidth || 1200) : 1200;
+        const winH = typeof window !== "undefined" ? (window.innerHeight || 800) : 800;
+        let isCoarsePointer = false;
+        try {
+            isCoarsePointer = typeof window !== "undefined" && typeof window.matchMedia === "function"
+                ? Boolean(window.matchMedia("(pointer: coarse)")?.matches)
+                : false;
+        } catch { /* ignore */ }
+        const useMobileBackdrop = winW <= 640 || isCoarsePointer || isMobileFrontend();
+
+        let mobileMask: HTMLElement | null = null;
         const menu = document.createElement("div");
         menu.className = "lv-bam";
         menu.setAttribute("role", "menu");
         menu.setAttribute("data-block-id", blockID);
         menu.setAttribute("data-readonly", snapshot.isReadOnly ? "true" : "false");
-        menu.style.cssText = "position:fixed;z-index:99997;min-width:220px;max-width:300px;max-height:60vh;overflow-y:auto;padding:6px;border-radius:10px;background:var(--b3-theme-surface,#fff);color:var(--b3-theme-on-surface,#0f172a);border:1px solid var(--b3-theme-surface-lighter,rgba(15,23,42,0.14));box-shadow:0 16px 40px rgba(15,23,42,0.22);display:flex;flex-direction:column;gap:2px;font-family:var(--b3-font-family,sans-serif);";
-
-        let top = 80;
-        let left = 80;
-        try {
-            if (targetEl && typeof targetEl.getBoundingClientRect === "function") {
-                const rect = targetEl.getBoundingClientRect();
-                top = Math.max(12, Math.min((window?.innerHeight || 800) - 240, rect.bottom + 6));
-                left = Math.max(12, Math.min((window?.innerWidth || 1200) - 260, rect.left));
-            }
-        } catch { /* ignore */ }
-        menu.style.top = `${top}px`;
-        menu.style.left = `${left}px`;
+        menu.style.cssText = "position:fixed;z-index:99997;min-width:228px;max-width:300px;max-height:65vh;overflow-y:auto;padding:6px;border-radius:10px;background:var(--b3-theme-surface,#fff);color:var(--b3-theme-on-surface,#0f172a);border:1px solid var(--b3-theme-surface-lighter,rgba(15,23,42,0.14));box-shadow:0 16px 40px rgba(15,23,42,0.22);display:flex;flex-direction:column;gap:2px;font-family:var(--b3-font-family,sans-serif);";
 
         const header = document.createElement("div");
         header.style.cssText = "display:flex;align-items:center;justify-content:space-between;padding:4px 8px 6px;border-bottom:1px solid var(--b3-theme-surface-lighter,rgba(15,23,42,0.08));font-size:11.5px;font-weight:700;";
@@ -28665,6 +28962,7 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
 
         const closeMenu = () => {
             try { menu.remove(); } catch { /* ignore */ }
+            try { mobileMask?.remove(); } catch { /* ignore */ }
             if (typeof document !== "undefined") {
                 document.removeEventListener("keydown", onEsc, true);
                 document.removeEventListener("mousedown", onOutside, true);
@@ -28682,29 +28980,88 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
             }
         };
 
-        for (const act of actions) {
+        if (useMobileBackdrop) {
+            mobileMask = document.createElement("div");
+            mobileMask.className = "lv-bam-mobile-mask";
+            mobileMask.setAttribute("aria-hidden", "true");
+            const swallowAndClose = (e: Event) => {
+                e.preventDefault();
+                e.stopPropagation();
+                closeMenu();
+            };
+            mobileMask.addEventListener("mousedown", swallowAndClose);
+            mobileMask.addEventListener("touchend", swallowAndClose);
+            mobileMask.addEventListener("click", swallowAndClose);
+        }
+
+        const appendGroupHeader = (label: string, groupKey: string, isDanger = false) => {
+            const gh = document.createElement("div");
+            gh.className = isDanger ? "lv-bam-group-header lv-bam-group-header--danger" : "lv-bam-group-header";
+            gh.setAttribute("data-group", groupKey);
+            gh.textContent = label;
+            menu.appendChild(gh);
+        };
+
+        const appendActionBtn = (act: UniversalBlockAction, isPinned: boolean) => {
             const btn = document.createElement("button");
             btn.type = "button";
             btn.className = act.destructive ? "lv-bam-item lv-bam-item--danger" : "lv-bam-item";
             btn.setAttribute("data-action-id", act.id);
             if (act.destructive) btn.setAttribute("data-danger", "true");
-            if (pinnedIdSet.has(act.id)) btn.setAttribute("data-pinned", "true");
+            if (isPinned) btn.setAttribute("data-pinned", "true");
             const itemColor = act.destructive ? "var(--b3-theme-error,#ef4444)" : "inherit";
+            const displayLabel = typeof act.getDynamicLabel === "function" ? act.getDynamicLabel(snapshot) : act.label;
             btn.style.cssText = `display:flex;align-items:center;gap:8px;padding:6px 8px;border:none;background:transparent;color:${itemColor};border-radius:6px;cursor:pointer;text-align:left;font-size:12px;width:100%;box-sizing:border-box;`;
-            btn.innerHTML = `<span>${escapeHtml(act.glyph || "⚡")}</span><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(act.label)}</span>`;
+            const badgeHtml = isPinned
+                ? `<span class="lv-bam-badge lv-bam-badge--pinned">⭐ 优先</span>`
+                : (act.badgeText ? `<span class="lv-bam-badge" style="font-size:10px;opacity:0.72;flex-shrink:0;">${escapeHtml(act.badgeText)}</span>` : "");
+            btn.innerHTML = `<span>${escapeHtml(act.glyph || "⚡")}</span><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(displayLabel)}</span>${badgeHtml}`;
             btn.addEventListener("click", (e) => {
                 e.stopPropagation();
                 closeMenu();
                 void Promise.resolve(act.execute(blockID, snapshot)).catch(() => { /* ignore */ });
             });
             menu.appendChild(btn);
+        };
+
+        if (pinnedSafe.length > 0) {
+            appendGroupHeader("⭐ 优先常驻", "pinned");
+            for (const act of pinnedSafe) appendActionBtn(act, true);
+        }
+        if (nativeSafe.length > 0) {
+            if (pinnedSafe.length > 0) {
+                const div = document.createElement("div");
+                div.className = "lv-bam-divider";
+                div.setAttribute("role", "separator");
+                menu.appendChild(div);
+            }
+            appendGroupHeader("🏛️ 原生块操作", "native");
+            for (const act of nativeSafe) appendActionBtn(act, false);
+        }
+        if (ecoSafe.length > 0) {
+            if (pinnedSafe.length > 0 || nativeSafe.length > 0) {
+                const div = document.createElement("div");
+                div.className = "lv-bam-divider";
+                div.setAttribute("role", "separator");
+                menu.appendChild(div);
+            }
+            appendGroupHeader("✨ 生态增强", "ecosystem");
+            for (const act of ecoSafe) appendActionBtn(act, false);
+        }
+        if (dangerActions.length > 0) {
+            const dangerDiv = document.createElement("div");
+            dangerDiv.className = "lv-bam-divider lv-bam-divider--danger";
+            dangerDiv.setAttribute("role", "separator");
+            menu.appendChild(dangerDiv);
+            appendGroupHeader("⚠️ 危险操作", "danger", true);
+            for (const act of dangerActions) appendActionBtn(act, false);
         }
 
         const storeFooterBtn = document.createElement("button");
         storeFooterBtn.type = "button";
         storeFooterBtn.className = "lv-bam-store-btn";
-        storeFooterBtn.style.cssText = "margin-top:4px;padding:5px 8px;border:none;border-top:1px solid var(--b3-theme-surface-lighter,rgba(15,23,42,0.08));background:transparent;color:var(--b3-theme-on-surface-light,#64748b);cursor:pointer;text-align:left;font-size:11px;width:100%;box-sizing:border-box;";
-        storeFooterBtn.textContent = "⚙️ 定制动作与双击快捷操作…";
+        storeFooterBtn.style.cssText = "margin-top:4px;padding:6px 8px;border:none;border-top:1px solid var(--b3-theme-surface-lighter,rgba(15,23,42,0.08));background:transparent;color:var(--b3-theme-on-surface-light,#64748b);cursor:pointer;text-align:left;font-size:11px;width:100%;box-sizing:border-box;display:flex;align-items:center;gap:6px;";
+        storeFooterBtn.textContent = "📦 资产库 · 定制动作与双击快捷操作…";
         storeFooterBtn.addEventListener("click", (e) => {
             e.stopPropagation();
             closeMenu();
@@ -28716,7 +29073,32 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
             document.addEventListener("keydown", onEsc, true);
             document.addEventListener("mousedown", onOutside, true);
         }
+        if (mobileMask) {
+            document.body.appendChild(mobileMask);
+        }
         document.body.appendChild(menu);
+
+        let top = 80;
+        let left = 80;
+        const menuW = Math.max(228, Math.min(300, Number((menu as any).offsetWidth) || 268));
+        const menuH = Math.max(180, Math.min(Math.round(winH * 0.65), Number((menu as any).offsetHeight) || 320));
+        try {
+            if (targetEl && typeof targetEl.getBoundingClientRect === "function") {
+                const rect = targetEl.getBoundingClientRect();
+                const preferRightAligned = rect.left + menuW > winW - 12;
+                const rawLeft = preferRightAligned ? (rect.right - menuW) : rect.left;
+                left = Math.max(12, Math.min(winW - menuW - 12, rawLeft));
+                if (rect.bottom + 6 + menuH <= winH - 12) {
+                    top = Math.max(12, rect.bottom + 6);
+                } else if (rect.top - menuH - 6 >= 12) {
+                    top = rect.top - menuH - 6;
+                } else {
+                    top = Math.max(12, Math.min(winH - menuH - 12, rect.bottom + 6));
+                }
+            }
+        } catch { /* ignore */ }
+        menu.style.top = `${Math.round(top)}px`;
+        menu.style.left = `${Math.round(left)}px`;
     };
 
     const resolveBlockSnapshot = (blockIDOrSnapshot?: BlockSnapshot | string | null): BlockSnapshot | null => {

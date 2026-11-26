@@ -772,10 +772,10 @@ to{background-position:-100% 0}
 [data-lv-ui] .lvx-dialog{border-radius:var(--lvx-r-lg)}
 }
 [data-lv-ui] :is(.lvx-selbar,.lvx-batchbar,.lvx-blockmenu){background:color-mix(in srgb,var(--lvx-surface-elevated) 82%,transparent);border:1px solid var(--lvx-border-strong);box-shadow:var(--lvx-shadow-3)}
-[data-lv-ui] .lvx-selbar{position:relative;display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:var(--lvx-r-md);z-index:40;max-width:100%;backdrop-filter:blur(16px);width:fit-content;flex-wrap:wrap}
-[data-lv-ui] .lvx-batchbar{display:flex;flex-direction:column;gap:8px;padding:10px 14px;border-radius:var(--lvx-r-lg);width:100%;max-width:540px;backdrop-filter:blur(16px)}
+[data-lv-ui] .lvx-selbar{position:relative;display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:var(--lvx-r-md);z-index:40;max-width:100%;backdrop-filter:blur(12px);width:fit-content;flex-wrap:wrap}
+[data-lv-ui] .lvx-batchbar{display:flex;flex-direction:column;gap:8px;padding:10px 14px;border-radius:var(--lvx-r-lg);width:100%;max-width:540px;backdrop-filter:blur(12px)}
 [data-lv-ui] .lvx-reportcard{display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:var(--lvx-r-lg);background:linear-gradient(180deg,var(--lvx-surface) 0%,var(--lvx-surface-sunken) 100%);border:1px solid var(--lvx-border);box-shadow:var(--lvx-shadow-2);width:100%}
-[data-lv-ui] .lvx-blockmenu{min-width:220px;padding:6px;border-radius:var(--lvx-r-md);display:flex;flex-direction:column;gap:2px;backdrop-filter:blur(16px)}
+[data-lv-ui] .lvx-blockmenu{min-width:220px;padding:6px;border-radius:var(--lvx-r-md);display:flex;flex-direction:column;gap:2px;backdrop-filter:blur(12px)}
 @keyframes lvx-shm{0%{background-position:200% 0}
 28%{background-position:-200% 0}
 100%{background-position:-200% 0}
@@ -973,8 +973,8 @@ export function mountLvPopoverSurface(opts: {
     setupLvUiRoot(el);
     el.setAttribute("data-lv-surface", "popover");
     el.style.background = "color-mix(in srgb, var(--lvx-surface) 86%, transparent)";
-    el.style.backdropFilter = "blur(16px) saturate(180%)";
-    (el.style as any).WebkitBackdropFilter = "blur(16px) saturate(180%)";
+    el.style.backdropFilter = "blur(12px) saturate(180%)";
+    (el.style as any).WebkitBackdropFilter = "blur(12px) saturate(180%)";
     el.style.border = "1px solid var(--lvx-border-strong)";
     el.style.borderRadius = "var(--lvx-r-lg)";
     el.style.boxShadow = "var(--lvx-inner-sheen), var(--lvx-shadow-3)";
@@ -5989,7 +5989,7 @@ export function lvxProtyleContextStrip(opts: {
                 style: {
                     display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 12px",
                     borderRadius: "12px", background: "color-mix(in srgb, var(--lvx-surface) 92%, transparent)",
-                    backdropFilter: "blur(16px)", border: "1px solid var(--lvx-border)", width: "100%", flexWrap: "wrap", gap: "6px",
+                    backdropFilter: "blur(12px)", border: "1px solid var(--lvx-border)", width: "100%", flexWrap: "wrap", gap: "6px",
                 },
             },
                 lvxH("div", { style: { display: "inline-flex", alignItems: "center", gap: "6px" } },
@@ -11252,8 +11252,8 @@ export function lvxBottomTabBar(opts: {
             position: "fixed", left: "0", right: "0", bottom: "0", zIndex: "70",
             display: "flex", paddingBottom: "env(safe-area-inset-bottom, 0px)",
             background: "color-mix(in srgb, var(--lvx-surface-elevated) 86%, transparent)",
-            backdropFilter: "blur(16px) saturate(180%)",
-            WebkitBackdropFilter: "blur(16px) saturate(180%)",
+            backdropFilter: "blur(12px) saturate(180%)",
+            WebkitBackdropFilter: "blur(12px) saturate(180%)",
             borderTop: "1px solid var(--lvx-border)",
             boxShadow: "var(--lvx-inner-sheen), var(--lvx-shadow-2)",
         },
@@ -16106,7 +16106,7 @@ export function lvxMobileReadingFloatingBar(opts: {
             display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap",
             gap: "8px", width: "100%", padding: "8px 12px", borderRadius: "var(--lvx-r-pill)",
             background: "color-mix(in srgb, var(--lvx-surface) 80%, transparent)",
-            backdropFilter: "blur(16px)", WebkitBackdropFilter: "blur(16px)",
+            backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)",
             border: "1px solid var(--lvx-border-strong)", boxShadow: "var(--lvx-shadow-3)",
             boxSizing: "border-box", fontSize: "12px",
         },
@@ -16614,7 +16614,7 @@ export function lvxAuroraContainer(opts: {
     const mesh = lvxH("div", {
         style: {
             position: "absolute", inset: "-30px", pointerEvents: "none",
-            filter: "blur(48px)", opacity: "0.36", zIndex: "0",
+            filter: "blur(12px)", opacity: "0.36", zIndex: "0",
         },
         "aria-hidden": "true",
     },
@@ -16640,8 +16640,8 @@ export function lvxAuroraContainer(opts: {
         style: {
             position: "relative", zIndex: "1", padding: "16px",
             background: "color-mix(in srgb, var(--lvx-surface) 75%, transparent)",
-            backdropFilter: "blur(20px) saturate(180%)",
-            WebkitBackdropFilter: "blur(20px) saturate(180%)",
+            backdropFilter: "blur(12px) saturate(180%)",
+            WebkitBackdropFilter: "blur(12px) saturate(180%)",
             boxShadow: "var(--lvx-inner-sheen)",
         },
     });
@@ -19316,7 +19316,7 @@ export function lvxDockMagnificationPod(opts: {
             display: "inline-flex", alignItems: "flex-end", gap: "6px", padding: "6px 10px",
             borderRadius: "var(--lvx-r-pill)",
             background: "color-mix(in srgb, var(--lvx-surface) 82%, transparent)",
-            backdropFilter: "blur(16px)", WebkitBackdropFilter: "blur(16px)",
+            backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)",
             border: "1px solid var(--lvx-border-strong)",
             boxShadow: "var(--lvx-inner-sheen), var(--lvx-shadow-3)",
             userSelect: "none", boxSizing: "border-box", maxWidth: "100%", overflowX: "auto",

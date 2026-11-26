@@ -6153,13 +6153,26 @@ export const lvDeduplicator = {
                 return { ok: false, mergedCount: 0, msg: "清理空文档失败" };
             }
 
-            // 2. 定位或创建主日记文档
+            // 2. 定位或创建主日记文档（严格走统一防重建档入口，绝不直调原始 createDailyNote 旁路）
             let mainDocId = target.mainDocId;
             const mainNbId = target.mainDocBox || await resolveDailyNotebookId();
             if (!mainDocId && mainNbId) {
-                const createRes = await lvKernelPost("/api/filetree/createDailyNote", { notebook: mainNbId });
-                if (createRes.code === 0 && createRes.data?.id) {
-                    mainDocId = String(createRes.data.id);
+                const todayYmd = getLocalYmd();
+                if (target.date === todayYmd) {
+                    const resolvedId = await findOrCreateTodayDailyNoteDocId(mainNbId, {
+                        strictNotebook: true,
+                        expectedNotebookId: mainNbId,
+                        expectedYmd: todayYmd,
+                    });
+                    if (resolvedId) {
+                        mainDocId = resolvedId;
+                    }
+                } else {
+                    return {
+                        ok: false,
+                        mergedCount: 0,
+                        msg: `未找到 ${target.date} 对应的主日记文档，为避免跨日错并，暂停合并以保数据绝对安全`,
+                    };
                 }
             }
             if (!mainDocId) {
@@ -23795,18 +23808,23 @@ export function isBlockOrProtyleReadOnly(blockID?: string, el?: HTMLElement | nu
             if ((protyle as any)?.model?.editor?.protyle?.disabled === true) return true;
             if (protyle.getAttribute?.("data-readonly") === "true" || protyle.classList?.contains?.("protyle--readonly")) return true;
         }
+        const isReadOnlyAttr = (node: HTMLElement | null | undefined): boolean => {
+            if (!node) return false;
+            for (const attr of ["custom-sy-readonly", "custom-siyuan-readonly"]) {
+                const ro = node.getAttribute?.(attr);
+                if (ro === "true" || ro === "1") return true;
+            }
+            return false;
+        };
         const wysiwyg = (targetEl?.closest?.(".protyle-wysiwyg") as HTMLElement | null)
             || (protyle?.querySelector?.(".protyle-wysiwyg") as HTMLElement | null);
         if (wysiwyg) {
             if (wysiwyg.getAttribute?.("contenteditable") === "false") return true;
-            const roW = wysiwyg.getAttribute?.("custom-siyuan-readonly");
-            if (roW && roW !== "false" && roW !== "0") return true;
+            if (isReadOnlyAttr(wysiwyg)) return true;
         }
         const titleEl = protyle?.querySelector?.(".protyle-title") as HTMLElement | null;
         for (const node of [targetEl, protyle, titleEl]) {
-            if (!node) continue;
-            const ro = node.getAttribute?.("custom-siyuan-readonly");
-            if (ro && ro !== "false" && ro !== "0") return true;
+            if (isReadOnlyAttr(node)) return true;
         }
         if (targetEl?.getAttribute?.("contenteditable") === "false") return true;
     } catch { /* ignore */ }

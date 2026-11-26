@@ -147,6 +147,7 @@
 
 .lv-home {
   position: relative;
+  isolation: isolate;
   container: lv-home / inline-size;
   scroll-padding-block: 72px;
   @include light-surfaces;

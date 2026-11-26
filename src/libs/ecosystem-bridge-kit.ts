@@ -368,7 +368,7 @@ export interface CommonBridgeApi {
     }): Promise<ActionResult<{ id?: string }>>;
 }
 
-// --- ⑨ 思源雷切命令画板（已撤除外骨骼入口，兼容旧类型别名） ---
+// --- ⑨ 思源雷切命令画板（已撤除外骨骼入口） ---
 export interface SpeedSwitchCommandBridgeApi {
     readonly protocol: number;
     readonly capabilities?: readonly string[];
@@ -380,8 +380,6 @@ export interface SpeedSwitchCommandBridgeApi {
     openCommandPalette?(focusSearch?: boolean): void;
     getEditorContext?(): ActionResult<{ blockId: string; docId: string; selectedText: string }>;
 }
-/** @deprecated 已退役，兼容旧类型别名 */
-export type QuickGateBridgeApi = SpeedSwitchCommandBridgeApi;
 
 // --- ⑩ Task Horizon 任务视界 (siyuan-plugin-task-horizon) ---
 export interface TaskHorizonItem {

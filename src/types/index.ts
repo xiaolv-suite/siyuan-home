@@ -229,6 +229,8 @@ export interface HomeSettings {
     ledgerColumnWidths?: Record<string, Record<string, number>>;
     /** 流水与备忘落地存储模式："dailyNote"（默认推荐 · 写入日记模式，彻底杜绝多端冲突） | "legacyDoc"（旧版兼容 · 集中独立文档） */
     ledgerJournalMode?: "dailyNote" | "legacyDoc";
+    /** 左侧导航「我的常用」置顶台账 id 列表（undefined 表示使用系统默认推荐；空数组表示用户显式取消全部置顶） */
+    pinnedLedgers?: string[];
 }
 
 /** EC09：打卡绑定。metric 显式区分（不把次数当体重）；itemName 为绑定时点快照（展示用） */

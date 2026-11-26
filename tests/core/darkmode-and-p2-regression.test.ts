@@ -24,17 +24,17 @@ describe("P1/P2 回归：深色模式根治、e2e-isolated 沙箱改造与体验
         }
     });
 
-    it("2. 编译后 index.scss 在 midnight(html[data-theme-mode='dark']) 下覆盖桌面/设置/移动底栏且对齐 doc#22 v2 暖炭黑", () => {
+    it("2. 编译后 index.scss 在 midnight(html[data-theme-mode='dark']) 下覆盖桌面/设置/移动底栏且对齐风格 A 石墨清雾深炭", () => {
         const compiled = sass.compile(path.join(ROOT, "src/index.scss")).css;
-        expect(compiled).toContain("--lv-canvas: #14161a");
-        expect(compiled).toContain("--lv-surface: #1c1f25");
-        expect(compiled).toContain("--lv-surface-2: #23272f");
-        expect(compiled).toContain("--lv-tx: #eceff4");
+        expect(compiled).toContain("--lv-canvas: #14161b");
+        expect(compiled).toContain("--lv-surface: #1c1f26");
+        expect(compiled).toContain("--lv-surface-2: #1f242e");
+        expect(compiled).toContain("--lv-tx: #eef0f4");
         expect(compiled).toContain("--b3-theme-secondary: var(--lv-surface-2)");
         expect(compiled).not.toContain("--b3-theme-secondary: var(--lv-amber)");
         // 确保 .b3-dialog--lvmobile 暗色规则在源码顺序上位于普通 .b3-dialog 之后（不被 light-surfaces 反向覆盖）
-        const lastLightIdx = compiled.lastIndexOf("--lv-canvas: #f6f7f9");
-        const lastDarkIdx = compiled.lastIndexOf("--lv-canvas: #14161a");
+        const lastLightIdx = compiled.lastIndexOf("--lv-canvas: #f7f8fa");
+        const lastDarkIdx = compiled.lastIndexOf("--lv-canvas: #14161b");
         expect(lastDarkIdx).toBeGreaterThan(lastLightIdx);
     });
 

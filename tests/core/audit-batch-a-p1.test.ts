@@ -339,7 +339,13 @@ describe("Batch A 独立审核 7 项 P1 缺陷全链路回归守卫", () => {
             // 等待 async import("./drawer-sections") 完成
             await new Promise((r) => setTimeout(r, 30));
 
-            const htmlText = detailBody.children.map((c: any) => c.innerHTML || c.textContent || "").join("\n");
+            const collectText = (node: any): string => {
+                if (!node) return "";
+                const own = [node.innerHTML || "", node.textContent || ""].join("\n");
+                const sub = Array.isArray(node.children) ? node.children.map(collectText).join("\n") : "";
+                return own + "\n" + sub;
+            };
+            const htmlText = collectText(detailBody);
             expect(htmlText).toContain("新版电子护照");
             expect(htmlText).toContain("旧版护照");
             expect(htmlText).not.toContain(">? (");

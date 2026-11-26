@@ -10,8 +10,7 @@
 //     .lv-* 组件用于面板内自有 UI，R54 的白面与描边语言映射为管家冷雾蓝色板。
 // ============================================================
 
-// 白卡 + 冷雾蓝画布，与小驴打卡的淡紫色系区分。只影响插件自身。
-// 弹窗挂载在 body 下时也复用这组 token，避免主面板白卡、详情仍是灰底。
+// 风格 A · 石墨清雾（Graphite Mist）：纯白画布 + 极浅冷雾底 + 静谧侧栏 + 沉静石墨黑主钮 + 柔雾靛青微点缀
 @mixin light-surfaces {
   --lv-space-1: 4px; --lv-space-2: 8px; --lv-space-3: 12px; --lv-space-4: 16px;
   --lv-space-5: 20px; --lv-space-6: 24px; --lv-space-7: 32px; --lv-space-8: 40px;
@@ -21,62 +20,65 @@
   --lv-leading-tight: 1.25; --lv-leading-body: 1.6; --lv-leading-relaxed: 1.7;
   --lv-weight-regular: 400; --lv-weight-medium: 500; --lv-weight-semibold: 600;
   --lv-control-sm: 32px; --lv-control-md: 36px; --lv-control-lg: 40px;
-  // doc#22 v2 克制精修浅色：温润纸白画布 + 纯白卡片 + 1px 柔和细边
-  --lv-canvas: #f6f7f9;
+  --lv-canvas: #f7f8fa;
   --lv-surface: #ffffff;
-  --lv-surface-2: #f1f3f6;
-  --lv-surface-hover: #eef1f5;
+  --lv-rail: #fafbfd;
+  --lv-surface-2: #f1f3f7;
+  --lv-surface-hover: #f5f7fa;
   --lv-r-1: 6px;
   --lv-r-2: 8px;
-  --lv-r-3: 12px;
-  --lv-r-4: 14px;
-  --lv-r-card: 12px;
-  --lv-r-inner: 10px;
-  --lv-r-control: 8px;
+  --lv-r-3: 10px;
+  --lv-r-4: 12px;
+  --lv-r-card: 10px;
+  --lv-r-inner: 8px;
+  --lv-r-control: 7px;
   --lv-r-full: 999px;
-  --lv-line: rgba(15, 23, 42, 0.08);
-  --lv-line-strong: rgba(15, 23, 42, 0.14);
+  --lv-line: #e8ebf0;
+  --lv-line-strong: #d6dce6;
   --lv-inset: rgba(255, 255, 255, .9);
-  --lv-shadow-1: 0 1px 2px rgba(15, 23, 42, .04);
-  --lv-shadow-2: 0 2px 8px rgba(15, 23, 42, .05), 0 1px 2px rgba(15, 23, 42, .03);
-  --lv-shadow-3: 0 12px 32px rgba(15, 23, 42, .10), 0 2px 8px rgba(15, 23, 42, .05);
-  --lv-shadow-pop: 0 4px 12px -2px rgba(44, 85, 128, 0.16), 0 10px 24px -4px rgba(44, 85, 128, 0.10);
-  // 克制单一思源蓝主色
-  --lv-accent: #2c5580;
-  --lv-accent-2: #214366;
+  --lv-shadow-1: none;
+  --lv-shadow-2: 0 1px 3px rgba(22, 24, 29, .05);
+  --lv-shadow-3: 0 10px 28px rgba(22, 24, 29, .10), 0 2px 6px rgba(22, 24, 29, .04);
+  --lv-shadow-pop: 0 4px 14px -2px rgba(22, 24, 29, 0.12);
+  --lv-primary-bg: #1e2430;
+  --lv-primary-fg: #ffffff;
+  --lv-primary-hover: #2c3445;
+  --lv-accent: #5b6ad0;
+  --lv-accent-2: #4756bc;
   --lv-on-accent: #ffffff;
-  --lv-accent-soft: rgba(44, 85, 128, .09);
-  --lv-accent-glow: rgba(44, 85, 128, .15);
-  --lv-aura: var(--lv-accent-glow);
+  --lv-accent-soft: #eef0fd;
+  --lv-accent-glow: rgba(91, 106, 208, .14);
+  --lv-aura: transparent;
   --lv-tx-muted: var(--lv-tx-3);
-  --lv-accent-line: rgba(44, 85, 128, .24);
-  --lv-data-accent: #166534;
-  --lv-data-2: #14532d;
+  --lv-accent-line: #d7dcf9;
+  --lv-data-accent: #2a7a56;
+  --lv-data-2: #1f5e42;
   --lv-on-data: #ffffff;
-  --lv-data-soft: rgba(22, 101, 52, .09);
-  --lv-data-glow: rgba(22, 101, 52, .16);
-  --lv-data-line: rgba(22, 101, 52, .24);
-  --lv-surface-accent-dark: #1e293b;
-  --lv-surface-accent-dark-2: #263347;
-  --lv-tx-on-dark: #f8fafc;
-  --lv-tx-on-dark-sub: #cbd5e1;
-  --lv-tx: #181a1f;
-  --lv-tx-1: #181a1f;
-  --lv-tx-2: #4b5563;
-  --lv-tx-3: #717885;
-  --lv-warn: #a15c07;
-  --lv-warn-soft: rgba(217, 119, 6, .09);
-  --lv-amber: #a15c07;
-  --lv-amber-soft: rgba(217, 119, 6, .09);
-  --lv-amber-line: rgba(217, 119, 6, .24);
-  --lv-ok: #166534;
-  --lv-ok-soft: rgba(22, 101, 52, .09);
-  --lv-danger: #b91c1c;
-  --lv-danger-soft: rgba(185, 28, 28, .09);
-  --lv-info: #2c5580;
-  --lv-info-2: #214366;
-  --lv-info-soft: rgba(44, 85, 128, .09);
-  --lv-info-line: rgba(44, 85, 128, .22);
+  --lv-data-soft: #edf7f2;
+  --lv-data-glow: rgba(42, 122, 86, .14);
+  --lv-data-line: #cbe2da;
+  --lv-surface-accent-dark: #1e2430;
+  --lv-surface-accent-dark-2: #2c3445;
+  --lv-tx-on-dark: #eef0f4;
+  --lv-tx-on-dark-sub: #b9c0ce;
+  --lv-tx: #16181d;
+  --lv-tx-1: #16181d;
+  --lv-tx-2: #4a505e;
+  --lv-tx-3: #798193;
+  --lv-faint: #a1a8b8;
+  --lv-warn: #9c6a22;
+  --lv-warn-soft: #fcf6eb;
+  --lv-amber: #9c6a22;
+  --lv-amber-soft: #fcf6eb;
+  --lv-amber-line: rgba(156, 106, 34, .24);
+  --lv-ok: #2a7a56;
+  --lv-ok-soft: #edf7f2;
+  --lv-danger: #b43c32;
+  --lv-danger-soft: rgba(180, 60, 50, .09);
+  --lv-info: #5b6ad0;
+  --lv-info-2: #4756bc;
+  --lv-info-soft: #eef0fd;
+  --lv-info-line: #d7dcf9;
 }
 
 @mixin dark-surfaces {
@@ -88,61 +90,66 @@
   --lv-leading-tight: 1.25; --lv-leading-body: 1.6; --lv-leading-relaxed: 1.7;
   --lv-weight-regular: 400; --lv-weight-medium: 500; --lv-weight-semibold: 600;
   --lv-control-sm: 32px; --lv-control-md: 36px; --lv-control-lg: 40px;
-  // doc#22 v2 暖炭黑护眼深色层次
-  --lv-canvas: #14161a;
-  --lv-surface: #1c1f25;
-  --lv-surface-2: #23272f;
-  --lv-surface-hover: #2a2f38;
+  // 风格 A · 石墨清雾 深色：护眼深炭层次 + 高对比清晰文字
+  --lv-canvas: #14161b;
+  --lv-surface: #1c1f26;
+  --lv-rail: #181b22;
+  --lv-surface-2: #1f242e;
+  --lv-surface-hover: #242934;
   --lv-r-1: 6px;
   --lv-r-2: 8px;
-  --lv-r-3: 12px;
-  --lv-r-4: 14px;
-  --lv-r-card: 12px;
-  --lv-r-inner: 10px;
-  --lv-r-control: 8px;
+  --lv-r-3: 10px;
+  --lv-r-4: 12px;
+  --lv-r-card: 10px;
+  --lv-r-inner: 8px;
+  --lv-r-control: 7px;
   --lv-r-full: 999px;
-  --lv-line: rgba(255, 255, 255, 0.08);
-  --lv-line-strong: rgba(255, 255, 255, 0.14);
+  --lv-line: #252a35;
+  --lv-line-strong: #323846;
   --lv-inset: rgba(255, 255, 255, .05);
-  --lv-shadow-1: 0 1px 2px rgba(0, 0, 0, .24);
-  --lv-shadow-2: 0 2px 10px rgba(0, 0, 0, .28);
-  --lv-shadow-3: 0 14px 36px rgba(0, 0, 0, .45);
-  --lv-shadow-pop: 0 8px 24px -2px rgba(0, 0, 0, 0.45);
-  --lv-accent: #7aa7d6;
-  --lv-accent-2: #93b9e2;
-  --lv-on-accent: #0f1722;
-  --lv-accent-soft: rgba(122, 167, 214, .15);
-  --lv-accent-glow: rgba(122, 167, 214, .22);
-  --lv-aura: var(--lv-accent-glow);
-  --lv-accent-line: rgba(122, 167, 214, .30);
-  --lv-data-accent: #6ee7b7;
-  --lv-data-2: #34d399;
+  --lv-shadow-1: none;
+  --lv-shadow-2: 0 1px 4px rgba(0, 0, 0, .28);
+  --lv-shadow-3: 0 12px 32px rgba(0, 0, 0, .45);
+  --lv-shadow-pop: 0 6px 20px -2px rgba(0, 0, 0, 0.45);
+  --lv-primary-bg: #eef0f4;
+  --lv-primary-fg: #14171d;
+  --lv-primary-hover: #ffffff;
+  --lv-accent: #8492ea;
+  --lv-accent-2: #9aa6f0;
+  --lv-on-accent: #14171d;
+  --lv-accent-soft: rgba(91, 106, 208, .16);
+  --lv-accent-glow: rgba(132, 146, 234, .20);
+  --lv-aura: transparent;
+  --lv-accent-line: rgba(132, 146, 234, .30);
+  --lv-data-accent: #55bd8d;
+  --lv-data-2: #63b49d;
   --lv-on-data: #062e23;
-  --lv-data-soft: rgba(110, 231, 183, .12);
-  --lv-data-glow: rgba(110, 231, 183, .20);
-  --lv-data-line: rgba(110, 231, 183, .28);
+  --lv-data-soft: rgba(85, 189, 141, .14);
+  --lv-data-glow: rgba(85, 189, 141, .20);
+  --lv-data-line: rgba(99, 180, 157, .32);
   --lv-surface-accent-dark: #232a36;
   --lv-surface-accent-dark-2: #2b3342;
-  --lv-tx-on-dark: #f1f5f9;
-  --lv-tx-on-dark-sub: #94a3b8;
-  --lv-tx: #eceff4;
-  --lv-tx-1: #eceff4;
-  --lv-tx-2: #b4bac5;
-  --lv-tx-3: #9098a6;
+  --lv-tx-on-dark: #eef0f4;
+  --lv-tx-on-dark-sub: #848c9e;
+  --lv-tx: #eef0f4;
+  --lv-tx-1: #eef0f4;
+  --lv-tx-2: #b9c0ce;
+  --lv-tx-3: #848c9e;
+  --lv-faint: #5b6273;
   --lv-tx-muted: var(--lv-tx-3);
-  --lv-warn: #eab364;
-  --lv-warn-soft: rgba(234, 179, 100, .13);
-  --lv-amber: #eab364;
-  --lv-amber-soft: rgba(234, 179, 100, .13);
-  --lv-amber-line: rgba(234, 179, 100, .28);
-  --lv-ok: #6ee7b7;
-  --lv-ok-soft: rgba(110, 231, 183, .12);
-  --lv-danger: #fca5a5;
-  --lv-danger-soft: rgba(252, 165, 165, .14);
-  --lv-info: #7aa7d6;
-  --lv-info-2: #93b9e2;
-  --lv-info-soft: rgba(122, 167, 214, .14);
-  --lv-info-line: rgba(122, 167, 214, .28);
+  --lv-warn: #dfa953;
+  --lv-warn-soft: rgba(223, 169, 83, .14);
+  --lv-amber: #dfa953;
+  --lv-amber-soft: rgba(223, 169, 83, .14);
+  --lv-amber-line: rgba(223, 169, 83, .28);
+  --lv-ok: #55bd8d;
+  --lv-ok-soft: rgba(85, 189, 141, .14);
+  --lv-danger: #f08a80;
+  --lv-danger-soft: rgba(240, 138, 128, .14);
+  --lv-info: #8492ea;
+  --lv-info-2: #9aa6f0;
+  --lv-info-soft: rgba(91, 106, 208, .16);
+  --lv-info-line: rgba(132, 146, 234, .30);
 }
 
 .lv-home {
@@ -176,25 +183,18 @@
   .lv-screen {
     box-sizing: border-box;
     width: 100%;
-    max-width: 1160px;
+    max-width: 1180px;
     margin-inline: auto;
-    padding-inline: clamp(14px, 2.5vw, 24px);
-    padding-bottom: 28px;
+    padding: 16px clamp(16px, 2.4vw, 24px) 28px;
   }
-  // 台账页面支持多列密集数据，在超宽屏下自适应放宽以充分利用视野
-  .lv-screen.lv-panel-ledger { max-width: min(1680px, 96%); padding-inline: clamp(10px, 1.8vw, 18px); }
+  .lv-screen.lv-panel-ledger { max-width: min(1680px, 98%); padding-inline: clamp(12px, 1.8vw, 20px); }
 
-  // 容器顶部环境辉光（对齐原型 ambient 光层：主色晕 + 顶部高光带，胶片颗粒仅 Tab 全高容器启用，见 08 §7）
-  // 252 波：max-width 封顶——窄面板（移动/分屏 <1000px）下 980px 椭圆会把横向可滚动区
-  // 撑到 643px（右缘 -337+980），产生幽灵横向滚动
   &::before {
-    content: ""; position: absolute; top: -160px; left: 50%; transform: translateX(-50%);
-    width: 980px; max-width: 100%; height: 460px; border-radius: 50%; pointer-events: none;
-    background: radial-gradient(closest-side, var(--lv-aura), transparent 72%);
+    content: ""; position: absolute; inset: 0; pointer-events: none; display: none;
   }
   &::after {
     content: ""; position: absolute; top: 0; left: 0; right: 0; height: 1px; pointer-events: none;
-    background: linear-gradient(90deg, transparent, var(--lv-line-strong) 30%, var(--lv-line-strong) 70%, transparent);
+    background: var(--lv-line);
   }
 
   ::selection { background: var(--lv-accent-soft); }
@@ -279,108 +279,243 @@
     margin: 0 auto;
   }
 
-  // 1. 左侧极窄导航栏（Rail Navigation）
+  // 1. 左侧统一扁平导航栏（风格 A · 石墨清雾：顶部快捷录入/今日管家 + 我的常用 + 按生活场景 + 台账库）
   .lv-rail-nav {
-    width: 64px;
+    width: 222px;
     flex: none;
     display: flex;
     flex-direction: column;
-    align-items: center;
-    padding: 14px 6px 18px;
+    gap: 2px;
+    padding: 14px 10px 12px;
     background: var(--lv-surface);
     border-right: 1px solid var(--lv-line);
     box-sizing: border-box;
     user-select: none;
+    overflow-y: auto;
     z-index: 10;
 
     &__brand {
-      width: 40px;
-      height: 40px;
-      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      width: 100%;
+      padding: 4px 8px 12px;
+      margin-bottom: 6px;
+      border: 0;
+      border-bottom: 1px solid var(--lv-line);
+      background: transparent;
+      color: var(--lv-tx);
+      text-align: left;
+      cursor: pointer;
+    }
+
+    &__brand-mark {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
       display: grid;
       place-items: center;
-      background: var(--lv-accent);
-      color: var(--lv-on-accent);
-      margin-bottom: 16px;
-      box-shadow: var(--lv-shadow-pop);
+      background: var(--lv-primary-bg);
+      color: var(--lv-primary-fg);
+      font-size: 12px;
+      font-weight: 650;
+      flex-shrink: 0;
+    }
+
+    &__brand-text {
+      min-width: 0;
+      b { display: block; font-size: 13px; font-weight: 650; color: var(--lv-tx); line-height: 1.2; }
+      small { display: block; font-size: 11px; color: var(--lv-tx-3); margin-top: 1px; }
+    }
+
+    &__quick-btn {
+      appearance: none;
+      border: 0;
+      background: var(--lv-primary-bg);
+      color: var(--lv-primary-fg);
+      font: 550 12.5px/1.2 inherit;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 10px;
+      min-height: 34px;
+      border-radius: 8px;
       cursor: pointer;
-      transition: transform var(--lv-t-fast) var(--lv-ease);
-      &:hover { transform: scale(1.05); }
+      width: 100%;
+      margin: 4px 0 8px;
+      transition: background var(--lv-t-fast) var(--lv-ease);
+      &:hover { background: var(--lv-primary-hover); }
     }
 
     &__menu {
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 2px;
       width: 100%;
-      align-items: center;
       flex: 1;
+      min-height: 0;
     }
 
     &__item {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 3px;
-      width: 54px;
-      height: 52px;
-      border-radius: var(--lv-r-inner);
-      border: none;
+      appearance: none;
+      border: 0;
       background: transparent;
       color: var(--lv-tx-2);
-      font-size: 11px;
-      font-weight: 500;
+      font: 500 12.5px/1.3 inherit;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 7px 9px;
+      min-height: 32px;
+      border-radius: 7px;
       cursor: pointer;
+      text-align: left;
+      width: 100%;
       position: relative;
-      transition: transform var(--lv-t-fast) var(--lv-ease), background var(--lv-t-fast) var(--lv-ease), border-color var(--lv-t-fast) var(--lv-ease), box-shadow var(--lv-t-fast) var(--lv-ease), color var(--lv-t-fast) var(--lv-ease), opacity var(--lv-t-fast) var(--lv-ease);
+      transition: background var(--lv-t-fast) var(--lv-ease), color var(--lv-t-fast) var(--lv-ease);
 
       &:hover {
-        background: var(--lv-surface-2);
+        background: var(--lv-surface-hover);
         color: var(--lv-tx);
       }
 
       &.on {
         background: var(--lv-accent-soft);
-        color: var(--lv-accent);
+        color: var(--lv-accent-2);
         font-weight: 600;
-        box-shadow: 0 1px 3px rgba(49, 83, 114, 0.08);
       }
 
       .lv-dot {
-        position: absolute;
-        top: 6px;
-        right: 10px;
         width: 6px;
         height: 6px;
         border-radius: 50%;
         background: var(--lv-danger);
-        box-shadow: 0 0 0 2px var(--lv-surface);
+        flex-shrink: 0;
       }
     }
+
+    &__item-main {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      overflow: hidden;
+      > span {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+    }
+
+    &__count {
+      font-size: 11px;
+      color: var(--lv-tx-3);
+      flex-shrink: 0;
+      font-variant-numeric: tabular-nums;
+    }
+    &__item.on &__count { color: var(--lv-accent-2); }
+
+    &__sec-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 9px 4px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--lv-tx-3);
+    }
+
+    &__sec-link {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--lv-accent-2);
+      font: 500 11px/1.2 inherit;
+      padding: 2px 5px;
+      border-radius: 4px;
+      cursor: pointer;
+      &:hover { background: var(--lv-accent-soft); }
+    }
+
+    &__scene-group { margin-top: 2px; }
+
+    &__scene-toggle {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--lv-tx-3);
+      font: 500 12px/1.3 inherit;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      padding: 5px 9px;
+      border-radius: 6px;
+      cursor: pointer;
+      &:hover { background: var(--lv-surface-hover); color: var(--lv-tx); }
+    }
+
+    &__scene-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    &__scene-items {
+      padding-left: 14px;
+      display: grid;
+      gap: 1px;
+    }
+
+    &__sub-btn {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--lv-tx-2);
+      font: 450 12px/1.3 inherit;
+      padding: 5px 8px;
+      border-radius: 6px;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      width: 100%;
+      &:hover { background: var(--lv-surface-hover); color: var(--lv-tx); }
+      &.on { background: var(--lv-accent-soft); color: var(--lv-accent-2); font-weight: 550; }
+    }
+
+    &__store-entry {
+      appearance: none;
+      border: 1px dashed var(--lv-line-strong);
+      background: var(--lv-rail);
+      color: var(--lv-tx-2);
+      font: 500 12px/1.3 inherit;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 9px;
+      border-radius: 7px;
+      cursor: pointer;
+      margin-top: 8px;
+      width: 100%;
+      &:hover, &.on { border-color: var(--lv-accent); color: var(--lv-accent-2); background: var(--lv-accent-soft); }
+    }
+
+    &__spacer { flex: 1; min-height: 10px; }
 
     &__foot {
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 2px;
       width: 100%;
-      align-items: center;
-      padding: 12px 0 4px;
+      padding-top: 8px;
+      margin-top: 6px;
       border-top: 1px solid var(--lv-line);
-      .lv-iconbtn {
-        width: 34px;
-        height: 34px;
-        border-radius: var(--lv-r-2);
-        display: grid;
-        place-items: center;
-        background: var(--lv-surface);
-        border: 1px solid var(--lv-line);
-        color: var(--lv-tx-2);
-        cursor: pointer;
-        transition: transform var(--lv-t-fast) var(--lv-ease), background var(--lv-t-fast) var(--lv-ease), border-color var(--lv-t-fast) var(--lv-ease), color var(--lv-t-fast) var(--lv-ease);
-        &:hover { background: var(--lv-surface-hover, var(--lv-surface-2)); color: var(--lv-tx); }
-        &.is-primary { background: var(--lv-accent); border-color: var(--lv-accent); color: var(--lv-on-accent); box-shadow: none; }
-      }
     }
   }
 
@@ -874,11 +1009,11 @@
     // 状态 7: 加载中 (Loading)
     &[aria-busy="true"], &.is-loading { opacity: .75; cursor: wait; pointer-events: none; }
     
-    // 一级主操作 (Primary)
-    &.primary { background: var(--lv-accent); border-color: transparent; color: var(--lv-on-accent);
-      font-weight: 600; box-shadow: 0 2px 6px var(--lv-accent-glow);
-      &:hover { background: var(--lv-accent); color: var(--lv-on-accent); border-color: transparent; filter: brightness(1.08); box-shadow: 0 4px 12px var(--lv-accent-glow); transform: translateY(-1px); }
-      &:active { transform: translateY(0) scale(.98); box-shadow: 0 1px 3px var(--lv-accent-glow); }
+    // 一级主操作 (Primary · 石墨黑沉静主钮)
+    &.primary { background: var(--lv-primary-bg); border-color: var(--lv-primary-bg); color: var(--lv-primary-fg);
+      font-weight: 600; box-shadow: none;
+      &:hover { background: var(--lv-primary-hover); color: var(--lv-primary-fg); border-color: var(--lv-primary-hover); box-shadow: none; transform: none; }
+      &:active { transform: scale(.98); }
       &:focus-visible { outline: 2px solid var(--lv-accent); outline-offset: 2px; } }
     // 三级幽灵操作 (Ghost)
     &.ghost { border-color: transparent; box-shadow: none; color: var(--lv-tx-2); padding: 0 12px; background: transparent;
@@ -3359,13 +3494,28 @@
     .lv-tabbar-actions .lv-iconbtn { width: 44px; height: 44px; }
   }
 
-  // 宽屏有左侧导航栏：顶栏不再重复一套页签和搜索/快速记录/设置按钮
+  // 宽屏统一使用左侧单一导航：顶栏收口为极简工具条，窄屏自动切回移动顶栏与底栏
   @container lv-home (min-width: 901px) {
     .lv-tabbar > .lv-tabs,
-    .lv-tabbar-actions .lv-rail-dup { display: none; }
+    .lv-tabbar-actions .lv-rail-dup,
+    .lv-filter-bar .lv-rail-dup { display: none; }
+    .lv-tabbar--slim {
+      min-height: 44px;
+      padding: 6px 16px;
+      margin-bottom: 0;
+      border-radius: 0;
+      border-left: 0;
+      border-right: 0;
+      border-top: 0;
+      box-shadow: none;
+      background: var(--lv-surface);
+      max-width: none;
+    }
+    .lv-tabbar--slim .lv-appbrand { display: none; }
   }
 
   @container lv-home (max-width: 900px) {
+    .lv-rail-dup-hide { display: none; }
     .lv-shell-frame { border-radius: 0; border: none; box-shadow: none; min-height: auto; }
     .lv-rail-nav { display: none; }
     .lv-kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 0; }
@@ -3518,6 +3668,15 @@
     .lv-onboarding .lv-wiz__actions .lv-btn { justify-content: center; }
     .lv-onboarding .lv-wiz__actions--split { flex-wrap: wrap; }
     .lv-onboarding .lv-wiz__actions--split .lv-wiz__error { flex-basis: 100%; order: 3; }
+    .lv-metric-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .lv-metric-cell:nth-child(2n) { border-right: 0; }
+    .lv-metric-cell:nth-child(-n+2) { border-bottom: 1px solid var(--lv-line); }
+    .lv-home-sheet { grid-template-columns: minmax(0, 1fr); }
+    .lv-home-main { padding: 14px; gap: 16px; }
+    .lv-home-rail { padding: 14px; border-left: 0; border-top: 1px solid var(--lv-line); }
+    .lv-pinned-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .lv-lib-group-body { grid-template-columns: minmax(0, 1fr); }
+    .lv-lib-mod-row { border-right: 0; }
   }
 
   @container lv-home (max-width: 480px) {
@@ -4945,6 +5104,248 @@ body.theme--dark .lv-home {
     font-size: 14px;
     margin: 0 0 6px;
     font-weight: 600;
+  }
+
+  // ── 石墨清雾：今日管家 65/35 与台账库扁平工作纸 ───────────
+  .lv-pill-badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 11.5px; font-weight: 550; padding: 2px 8px;
+    border-radius: 999px; background: var(--lv-surface-2); color: var(--lv-tx-2); white-space: nowrap;
+    &--warn { background: var(--lv-warn-soft); color: var(--lv-warn); }
+    &--danger { background: var(--lv-danger-soft); color: var(--lv-danger); }
+    &--fresh { background: var(--lv-ok-soft); color: var(--lv-ok); }
+    &--accent { background: var(--lv-accent-soft); color: var(--lv-accent-2); }
+  }
+
+  .lv-home-top {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 10px 14px; margin-bottom: 14px;
+    h1 { margin: 0; font-size: 19px; font-weight: 650; letter-spacing: -0.015em; color: var(--lv-tx); line-height: 1.3; }
+    p { margin: 2px 0 0; font-size: 12.5px; color: var(--lv-tx-3); }
+  }
+  .lv-home-top__right {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  }
+  .lv-member-pills {
+    display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px;
+  }
+  .lv-m-pill {
+    appearance: none; border: 1px solid var(--lv-line); background: var(--lv-surface);
+    color: var(--lv-tx-2); font: 500 12px/1.2 inherit; padding: 5px 10px;
+    min-height: 30px; border-radius: 999px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+    &:hover { background: var(--lv-surface-hover); color: var(--lv-tx); }
+    &.on { background: var(--lv-accent-soft); border-color: var(--lv-accent-line); color: var(--lv-accent-2); font-weight: 600; }
+  }
+
+  .lv-tools-popover { position: relative; }
+  .lv-tools-popover > .lv-hero-tools-toggle { display: inline-flex; }
+  .lv-tools-popover__menu {
+    position: absolute; right: 0; top: calc(100% + 6px); z-index: 40;
+    min-width: 164px; padding: 6px; border: 1px solid var(--lv-line-strong); border-radius: 10px;
+    background: var(--lv-surface); box-shadow: var(--lv-shadow-3);
+    display: grid; gap: 2px;
+    .lv-btn.ghost { justify-content: flex-start; width: 100%; font-size: 12px; min-height: 32px; }
+  }
+
+  // 顶部 1px 分割 4 格指标带
+  .lv-metric-strip {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+    background: var(--lv-surface); border: 1px solid var(--lv-line);
+    border-radius: 10px; margin-bottom: 14px; overflow: hidden;
+  }
+  .lv-metric-cell {
+    appearance: none; border: 0; border-right: 1px solid var(--lv-line);
+    background: transparent; text-align: left; padding: 12px 15px; min-width: 0;
+    display: flex; flex-direction: column; cursor: default;
+    &:last-child { border-right: 0; }
+    &.is-clickable { cursor: pointer; &:hover { background: var(--lv-surface-hover); } }
+    span { display: block; font-size: 11.5px; color: var(--lv-tx-3); }
+    b { display: block; font-size: 20px; font-weight: 650; color: var(--lv-tx); margin: 2px 0; line-height: 1.25; font-variant-numeric: tabular-nums; }
+    small { display: block; font-size: 11.5px; color: var(--lv-tx-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  }
+
+  // 65 / 35 主次双栏工作纸
+  .lv-home-sheet {
+    background: var(--lv-surface); border: 1px solid var(--lv-line); border-radius: 10px;
+    overflow: hidden; display: grid; grid-template-columns: minmax(0, 65fr) minmax(0, 35fr); align-items: stretch;
+  }
+  .lv-home-main {
+    padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 20px; min-width: 0;
+  }
+  .lv-home-rail {
+    padding: 18px 18px 20px; background: var(--lv-rail); border-left: 1px solid var(--lv-line);
+    display: flex; flex-direction: column; gap: 18px; min-width: 0;
+  }
+  .lv-sec-head {
+    display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+    gap: 4px 10px; margin-bottom: 10px;
+  }
+  .lv-sec-head__left {
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-width: 0;
+    b { font-size: 13.5px; font-weight: 620; color: var(--lv-tx); white-space: nowrap; }
+    span { font-size: 12px; color: var(--lv-tx-3); }
+  }
+  .lv-sec-head__actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .lv-tier-label {
+    font-size: 11px; font-weight: 600; color: var(--lv-tx-3); margin: 8px 0 4px;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .lv-todo-rows { border-top: 1px solid var(--lv-line); }
+  .lv-todo-row {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 8px 12px; padding: 10px 2px; border-bottom: 1px solid var(--lv-line);
+  }
+  .lv-todo-left { display: flex; align-items: flex-start; gap: 10px; min-width: 0; flex: 1 1 200px; }
+  .lv-todo-check {
+    appearance: none; width: 18px; height: 18px; margin-top: 2px; border-radius: 999px;
+    border: 1.5px solid var(--lv-line-strong); background: var(--lv-surface);
+    display: grid; place-items: center; cursor: pointer; flex-shrink: 0; color: transparent;
+    &:hover { border-color: var(--lv-accent); color: var(--lv-accent); }
+    &:disabled { opacity: 0.45; cursor: wait; }
+  }
+  .lv-todo-body { min-width: 0; flex: 1; }
+  .lv-todo-title { font-size: 13.5px; font-weight: 560; color: var(--lv-tx); line-height: 1.4; overflow-wrap: anywhere; }
+  .lv-todo-meta { font-size: 12px; color: var(--lv-tx-3); margin-top: 3px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .lv-todo-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+
+  .lv-home-pinned-sec { padding-top: 16px; border-top: 1px solid var(--lv-line); }
+  .lv-pinned-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .lv-pinned-card {
+    appearance: none; border: 1px solid var(--lv-line); background: var(--lv-surface);
+    border-radius: 9px; padding: 11px 12px; text-align: left; cursor: pointer;
+    display: flex; flex-direction: column; gap: 6px; min-width: 0;
+    transition: border-color 0.14s ease, background 0.14s ease;
+    &:hover { border-color: var(--lv-line-strong); background: var(--lv-rail); }
+    &--add {
+      border-style: dashed; border-color: var(--lv-line-strong); background: var(--lv-rail);
+      justify-content: center; align-items: flex-start; color: var(--lv-tx-3);
+      &:hover { border-color: var(--lv-accent); color: var(--lv-accent-2); background: var(--lv-accent-soft); }
+    }
+    b { font-size: 13px; font-weight: 600; color: var(--lv-tx); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    small { font-size: 11.5px; color: var(--lv-tx-3); display: block; }
+  }
+  .lv-pinned-card--add b { color: inherit; }
+  .lv-pinned-card__top { display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%; }
+  .lv-pinned-ic {
+    width: 26px; height: 26px; border-radius: 7px; background: var(--lv-surface-2); color: var(--lv-tx-2);
+    display: grid; place-items: center; flex-shrink: 0;
+  }
+
+  .lv-rail-block + .lv-rail-block { padding-top: 16px; border-top: 1px solid var(--lv-line); }
+  .lv-rail-title {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px;
+    b { font-size: 12.5px; font-weight: 620; color: var(--lv-tx); }
+    span { font-size: 11.5px; color: var(--lv-tx-3); }
+  }
+  .lv-quick-mode-tabs { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px; }
+  .lv-q-tab {
+    appearance: none; border: 1px solid var(--lv-line); background: var(--lv-surface);
+    color: var(--lv-tx-2); font: 500 11.5px/1.2 inherit; padding: 5px 9px; border-radius: 6px; cursor: pointer;
+    &:hover { background: var(--lv-surface-hover); color: var(--lv-tx); }
+    &.on { background: var(--lv-accent-soft); border-color: var(--lv-accent-line); color: var(--lv-accent-2); font-weight: 600; }
+  }
+  .lv-quick-form { display: grid; gap: 8px; }
+  .lv-st-input {
+    width: 100%; min-width: 0; border: 1px solid var(--lv-line-strong); background: var(--lv-surface);
+    color: var(--lv-tx); border-radius: 7px; padding: 7px 10px; font: 12.5px/1.35 inherit; outline: none;
+    &:focus { border-color: var(--lv-accent); }
+    &::placeholder { color: var(--lv-faint); }
+    &:disabled { opacity: 0.55; cursor: not-allowed; }
+  }
+  .lv-quick-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  .lv-quick-toast { font-size: 12px; color: var(--lv-ok); background: var(--lv-ok-soft); padding: 6px 9px; border-radius: 6px; }
+  .lv-spend-list { display: grid; gap: 9px; }
+  .lv-spend-item { display: grid; gap: 4px; }
+  .lv-spend-row { display: flex; align-items: baseline; justify-content: space-between; font-size: 12.5px; span { color: var(--lv-tx-2); } b { font-weight: 600; color: var(--lv-tx); font-variant-numeric: tabular-nums; } }
+  .lv-bar-track { height: 4px; border-radius: 999px; background: var(--lv-surface-2); overflow: hidden; }
+  .lv-bar-fill { height: 100%; border-radius: 999px; background: var(--lv-accent); &--muted { background: var(--lv-faint); } }
+
+  // ── 台账库 · 按需开启（Library Screen）────────────────────
+  .lv-lib-head {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px;
+    h1 { margin: 0; font-size: 18px; font-weight: 650; color: var(--lv-tx); }
+    p { margin: 2px 0 0; font-size: 12.5px; color: var(--lv-tx-3); }
+  }
+  .lv-pinned-strip {
+    background: var(--lv-surface); border: 1px solid var(--lv-line); border-radius: 10px;
+    padding: 13px 15px; margin-bottom: 14px;
+  }
+  .lv-pinned-strip__head {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 10px;
+    b { font-size: 13px; font-weight: 620; color: var(--lv-tx); }
+    span { font-size: 12px; color: var(--lv-tx-3); }
+  }
+  .lv-pinned-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+  .lv-pin-chip {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+    background: var(--lv-accent-soft); border: 1px solid var(--lv-accent-line);
+    color: var(--lv-accent-2); font-size: 12px; font-weight: 550;
+    button { appearance: none; border: 0; background: transparent; color: var(--lv-accent-2); cursor: pointer; padding: 2px; display: inline-flex; align-items: center; }
+  }
+  .lv-lib-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+  .lv-search-field {
+    flex: 1 1 210px; display: flex; align-items: center; gap: 8px; padding: 7px 11px;
+    background: var(--lv-surface); border: 1px solid var(--lv-line-strong); border-radius: 8px; color: var(--lv-tx-3);
+    input { border: 0; outline: none; background: transparent; color: var(--lv-tx); font: 12.5px/1.3 inherit; width: 100%; min-width: 0; }
+    input::placeholder { color: var(--lv-faint); }
+  }
+  .lv-seg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; background: var(--lv-surface-2); border-radius: 8px; }
+  .lv-seg-btn {
+    appearance: none; border: 1px solid transparent; background: transparent; color: var(--lv-tx-3);
+    font: 550 12px/1.2 inherit; padding: 6px 11px; border-radius: 6px; cursor: pointer; white-space: nowrap;
+    &:hover { color: var(--lv-tx); }
+    &.on { background: var(--lv-surface); color: var(--lv-tx); border-color: var(--lv-line); }
+  }
+  .lv-lib-groups { display: grid; gap: 10px; }
+  .lv-lib-group { background: var(--lv-surface); border: 1px solid var(--lv-line); border-radius: 10px; overflow: hidden; }
+  .lv-lib-group__head {
+    appearance: none; border: 0; background: var(--lv-rail); width: 100%; padding: 11px 15px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; text-align: left;
+    border-bottom: 1px solid var(--lv-line);
+    &.is-collapsed { border-bottom: 0; }
+  }
+  .lv-lib-group__left { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; b { font-size: 13.5px; font-weight: 600; color: var(--lv-tx); } span { font-size: 12px; color: var(--lv-tx-3); } }
+  .lv-lib-group-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lv-lib-mod-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 11px 15px; border-bottom: 1px solid var(--lv-line); border-right: 1px solid var(--lv-line);
+    &:nth-child(2n) { border-right: 0; }
+  }
+  .lv-lib-mod-info { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+  .lv-lib-mod-text { min-width: 0; b { display: block; font-size: 13px; font-weight: 600; color: var(--lv-tx); } small { display: block; font-size: 11.5px; color: var(--lv-tx-3); line-height: 1.45; margin-top: 2px; } }
+  .lv-lib-mod-ctrl { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .lv-pin-btn {
+    appearance: none; border: 1px solid var(--lv-line); background: transparent; color: var(--lv-tx-3);
+    font: 500 11.5px/1.2 inherit; padding: 4px 8px; border-radius: 6px; cursor: pointer; white-space: nowrap;
+    &:hover { color: var(--lv-tx); background: var(--lv-surface-2); }
+    &.on { background: var(--lv-accent-soft); border-color: var(--lv-accent-line); color: var(--lv-accent-2); }
+  }
+  .lv-switch-btn {
+    appearance: none; width: 34px; height: 20px; border-radius: 999px; border: 1px solid var(--lv-line-strong);
+    background: var(--lv-surface-2); position: relative; cursor: pointer; flex-shrink: 0;
+    transition: background 0.14s ease, border-color 0.14s ease;
+    &::after {
+      content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px;
+      border-radius: 999px; background: var(--lv-surface); border: 1px solid var(--lv-line-strong);
+      transition: transform 0.14s ease;
+    }
+    &.on {
+      background: var(--lv-primary-bg); border-color: var(--lv-primary-bg);
+      &::after { transform: translateX(14px); border-color: transparent; }
+    }
+  }
+
+  @container lv-home (max-width: 680px) {
+    .lv-home-top { align-items: flex-start; }
+    .lv-metric-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .lv-metric-cell:nth-child(2n) { border-right: 0; }
+    .lv-metric-cell:nth-child(-n+2) { border-bottom: 1px solid var(--lv-line); }
+    .lv-home-sheet { grid-template-columns: minmax(0, 1fr); }
+    .lv-home-main { padding: 14px; gap: 16px; }
+    .lv-home-rail { padding: 14px; border-left: 0; border-top: 1px solid var(--lv-line); }
+    .lv-pinned-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .lv-lib-group-body { grid-template-columns: minmax(0, 1fr); }
+    .lv-lib-mod-row { border-right: 0; }
   }
 
   // 设置页保存栏是固定的工作区底栏，使用白卡表面更接近 v5 的层级。

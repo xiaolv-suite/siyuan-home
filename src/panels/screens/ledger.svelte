@@ -41,6 +41,7 @@
     import { onDestroy, untrack } from "svelte";
     import { panelSession, type TableDensity } from "../panel-session";
     import { getGroupedModules } from "@/core/modules";
+    import { resolvePinnedLedgers } from "@/core/navigation-prefs";
     import { createDefaultGuestConfig, filterGuestVisibleModules } from "@/core/guest-mode";
     import { getQuickTemplates } from "@/core/quick-templates";
 
@@ -164,6 +165,7 @@
     const session = panelSession(plugin);
     let filterMemberId = $state(session.ledgerFilterMemberId ?? "");
     let filterCategory = $state(session.ledgerFilterCategory ?? "");
+    let filterStatus = $state<"all" | "soon" | "ok">("all");
     let selectedItemIds = $state<string[]>([]);
 
     $effect(() => {
@@ -223,6 +225,13 @@
             list = list.filter((r) => {
                 const c = selectCellContent(r.cells?.[categoryCol]);
                 return c === filterCategory;
+            });
+        }
+        if (filterStatus !== "all") {
+            list = list.filter((r) => {
+                const tone = calculateLedgerTone(r, ref?.columns, warnDays);
+                const isSoon = tone === "warn" || tone === "danger";
+                return filterStatus === "soon" ? isSoon : !isSoon;
             });
         }
         if (q) {
@@ -286,8 +295,10 @@
         }
     }
 
-    const PINNED_MODULES = ["certs", "medicine", "vehicles", "stock", "shopping", "house", "contracts", "health"];
-    const pinnedLedgers = $derived(PINNED_MODULES.filter((id) => ledgers.some((l) => l.id === id)).slice(0, 5));
+    const pinnedLedgers = $derived.by(() => {
+        void version;
+        return resolvePinnedLedgers(plugin.settings, ledgers.map((l) => l.id)).slice(0, 5);
+    });
 
     function switchLedgerTo(next: string) {
         if (next !== active && newRecordOpen) {
@@ -298,6 +309,7 @@
         active = next;
         filterMemberId = "";
         filterCategory = "";
+        filterStatus = "all";
         selectedItemIds = [];
         plugin.activeLedger = active;
         searchText = "";
@@ -624,6 +636,7 @@
     {categoryCol}
     {availableCategories}
     bind:filterCategory
+    bind:filterStatus
     {exporting}
     {printing}
     {schemaKeys}

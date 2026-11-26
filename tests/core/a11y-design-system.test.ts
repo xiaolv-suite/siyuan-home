@@ -87,12 +87,13 @@ describe('Design System A11y & High-Contrast Contracts (Epoch 5)', () => {
     expect(scssContent).toMatch(/\.lv-hub-batchbar\s*\{[^}]*flex-wrap:\s*wrap;/);
   });
 
-  it('tab-panel 顶栏主页签左右两侧具备对称弹性占位，实现完美水平居中', () => {
+  it('tab-panel 消除桌面端双重重复导航，统一为单一左侧导航 + 顶部极简工具条', () => {
     const tabPanelPath = path.resolve(__dirname, '../../src/panels/tab-panel.svelte');
     const tabPanelContent = fs.readFileSync(tabPanelPath, 'utf8');
-    // 品牌区与 tabs 之间有 fn__flex-1 弹性占位，tabs 与右侧 actions 之间也有 fn__flex-1
-    expect(tabPanelContent).toMatch(/<\/div>\s*<span class="fn__flex-1"[^>]*><\/span>\s*<div class="lv-tabs"/);
-    expect(tabPanelContent).toMatch(/<\/div>\s*<span class="fn__flex-1"><\/span>\s*<!--/);
+    expect(tabPanelContent).not.toContain('class="lv-tabs"');
+    expect(tabPanelContent).toContain('<TabRailNav');
+    expect(tabPanelContent).toContain('lv-tabbar--slim');
+    expect(tabPanelContent).toContain('lv-mobile-bottom-nav');
   });
 
   it('交互控件声明 touch-action: manipulation 消除触控设备 300ms 点击延迟', () => {

@@ -69,15 +69,15 @@
     const permissionDenied = $derived((plugin.scan?.errors ?? []).some((error) => error.moduleId === "permission"));
     // C3d：筛选持久化（runtime.hubFilter）——初始快照为设计意图
     // svelte-ignore state_referenced_locally
-    let filter = $state(plugin.runtime.hubFilter ?? "all");
+    let filter = $state(plugin.runtime.hubFilter || "all");
     // C3a 成员/模块筛选（H16：成员删除后由成员页复位持久化值；本地 $state 驱动，runtime 只作持久化）
     // svelte-ignore state_referenced_locally
-    let filterMember = $state<string | undefined>(plugin.runtime.hubMemberId);
+    let filterMember = $state<string | undefined>(plugin.runtime.hubMemberId || undefined);
     // svelte-ignore state_referenced_locally
-    let filterModule = $state<string | undefined>(plugin.runtime.hubModuleId);
+    let filterModule = $state<string | undefined>(plugin.runtime.hubModuleId || undefined);
     // C3a 时间窗：all=不限 / 0=今天 / 7 / 30（含逾期）
     // svelte-ignore state_referenced_locally
-    let dueWithin = $state<string>(plugin.runtime.hubDueWithin ?? "all");
+    let dueWithin = $state<string>(plugin.runtime.hubDueWithin || "all");
 
     // 双日期模式（§17/284波 Things 3 印证）：计划处理日 (planDate) 与客观截止日 (deadline/dueDate) 分离
     const planDates = $derived.by(() => {

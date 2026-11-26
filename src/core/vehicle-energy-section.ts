@@ -3,7 +3,8 @@
  * 解耦自 vehicle-drawer.ts，提升模块可维护度
  */
 
-import { loadRowLogs, updateRowLogs, getEntries, appendEntry, removeEntry } from "./rowlog";
+import { loadRowLogs, updateRowLogs, getEntries, appendEntry, removeEntry, type RowLogs } from "./rowlog";
+import { deleteDiaryEventWithTombstone, recordHighFrequencyDiaryEvent } from "./diary-envelope";
 import { syncVehicleSummaryToAv } from "./vehicle-summary-sync";
 import { bindDialogA11y } from "./dialog-a11y";
 import { calculateEnergyStats, type EnergyKind, type EnergyRecord } from "./fuel";
@@ -31,7 +32,7 @@ export interface VehicleEnergySectionOptions {
         fail: (action: VehicleQuickAction, error: string) => boolean;
         request: (action: VehicleQuickAction) => { status: "ready" | "queued" | "failed"; error?: string };
     };
-    onLogUpdated?: () => Promise<void>;
+    onLogUpdated?: (logs?: RowLogs) => Promise<void>;
 }
 
 export async function renderVehicleEnergySection(options: VehicleEnergySectionOptions): Promise<void> {
@@ -213,10 +214,50 @@ export async function renderVehicleEnergySection(options: VehicleEnergySectionOp
                     ...((controls.station as HTMLInputElement).value.trim() ? { station: (controls.station as HTMLInputElement).value.trim() } : {}),
                     ...((controls.note as HTMLInputElement).value.trim() ? { note: (controls.note as HTMLInputElement).value.trim() } : {}),
                 };
+                const rawExisting = existing as unknown as Record<string, any> | undefined;
+                let diaryMeta: Record<string, string> = rawExisting?.diaryBlockId
+                    ? {
+                        ...(rawExisting.diaryEventId ? { diaryEventId: String(rawExisting.diaryEventId) } : {}),
+                        diaryBlockId: String(rawExisting.diaryBlockId),
+                        ...(rawExisting.diaryDocId ? { diaryDocId: String(rawExisting.diaryDocId) } : {}),
+                    }
+                    : {};
+                try {
+                    if (rawExisting?.diaryBlockId) {
+                        await deleteDiaryEventWithTombstone(plugin, {
+                            eventId: String(rawExisting.diaryEventId || rawExisting.diaryBlockId),
+                            blockId: String(rawExisting.diaryBlockId),
+                            module: "vehicles",
+                            action: String(rawExisting.kind || kind),
+                            target: row.itemID,
+                            bizDate: existing!.date,
+                        });
+                        diaryMeta = {};
+                    }
+                    const effectiveAmount = totalCost !== undefined
+                        ? totalCost
+                        : (unitPrice !== undefined ? quantity * unitPrice : undefined);
+                    const fullText = full.checked ? (isFuel ? "已加满" : "已充满") : "";
+                    const stationText = entry.station ? ` · ${entry.station}` : "";
+                    const diaryText = `${isFuel ? "🚗 车辆加油" : "🚗 车辆充电"}：${quantity}${isFuel ? "L" : "kWh"}${effectiveAmount !== undefined ? ` · ¥${effectiveAmount.toFixed(2)}` : ""}${fullText ? ` · ${fullText}` : ""} (${odometer}km)${stationText} #车辆 #${isFuel ? "加油" : "充电"}`;
+                    const res = await recordHighFrequencyDiaryEvent(plugin, {
+                        module: "vehicles",
+                        action: kind,
+                        target: row.itemID,
+                        avId: ref.avId,
+                        bizDate: date,
+                        recordedAt: new Date().toISOString(),
+                        text: diaryText,
+                        amount: effectiveAmount !== undefined ? effectiveAmount.toFixed(2) : undefined,
+                        quantity,
+                        odometer,
+                    });
+                    diaryMeta = { diaryEventId: res.eventId, diaryBlockId: res.blockId, diaryDocId: res.docId };
+                } catch { /* soft */ }
                 const logKind = kind === "fuel" ? "fuelings" : "chargings";
                 const next = await updateRowLogs(plugin, (latest) => {
                     const base = existing ? removeEntry(latest, ref.avId!, row.itemID, logKind, existing as unknown as Record<string, unknown>) : latest;
-                    return appendEntry(base, ref.avId!, row.itemID, logKind, { ...entry, at: new Date().toISOString() });
+                    return appendEntry(base, ref.avId!, row.itemID, logKind, { ...entry, ...diaryMeta, at: new Date().toISOString() });
                 });
                 logs = next;
                 await syncVehicleSummaryToAv(plugin, row.itemID, next, {
@@ -229,7 +270,7 @@ export async function renderVehicleEnergySection(options: VehicleEnergySectionOp
                     .catch(() => undefined);
                 dialog.destroy();
                 renderEnergy();
-                if (onLogUpdated) await onLogUpdated();
+                if (onLogUpdated) await onLogUpdated(next);
                 showMessageFn(t(existing ? "fuel.updated" : "fuel.saved"), 2500, "info");
             } catch (error) {
                 showMessageFn(t("ledger.logSaveFailed").replace("${msg}", error instanceof Error ? error.message : String(error)), 6000, "error");
@@ -385,6 +426,17 @@ export async function renderVehicleEnergySection(options: VehicleEnergySectionOp
                 del.onclick = () => confirm(t("fuel.deleteEntry"), t("fuel.deleteEntryConfirm"), async () => {
                     del.disabled = true;
                     try {
+                        const rawRec = entry as unknown as Record<string, any>;
+                        if (rawRec.diaryBlockId) {
+                            await deleteDiaryEventWithTombstone(plugin, {
+                                eventId: String(rawRec.diaryEventId || rawRec.diaryBlockId),
+                                blockId: String(rawRec.diaryBlockId),
+                                module: "vehicles",
+                                action: String(rawRec.kind || kind),
+                                target: row.itemID,
+                                bizDate: entry.date,
+                            });
+                        }
                         const next = await updateRowLogs(plugin, (latest) => removeEntry(latest, ref.avId!, row.itemID, kind === "fuel" ? "fuelings" : "chargings", entry as unknown as Record<string, unknown>));
                         logs = next;
                         await syncVehicleSummaryToAv(plugin, row.itemID, next, {
@@ -392,7 +444,7 @@ export async function renderVehicleEnergySection(options: VehicleEnergySectionOp
                             vRef: ref,
                         }).catch(() => undefined);
                         renderEnergy();
-                        if (onLogUpdated) await onLogUpdated();
+                        if (onLogUpdated) await onLogUpdated(next);
                     } catch (error) {
                         del.disabled = false;
                         showMessageFn(t("ledger.logDeleteFailed").replace("${msg}", error instanceof Error ? error.message : String(error)), 5000, "error");

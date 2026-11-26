@@ -117,8 +117,29 @@ export async function saveQuickFuelingRecord(params: QuickFuelingSaveParams): Pr
     const nextLogs = await updateRowLogs(plugin, (cur) =>
         appendEntry(cur, vRef.avId!, vehicleId, isCharging ? "chargings" : "fuelings", logWithDiary));
 
+    let currentMileage: number | undefined;
+    if (vRef.avId && vRef.columns?.mileage) {
+        try {
+            const allVehicles = await renderLedgerAll(vRef.avId);
+            const currentRow = allVehicles.rows.find((r) => r.itemID === vehicleId);
+            const mileageCell = currentRow?.cells?.[vRef.columns.mileage];
+            if (
+                mileageCell?.number?.isNotEmpty !== false &&
+                typeof mileageCell?.number?.content === "number" &&
+                Number.isFinite(mileageCell.number.content)
+            ) {
+                currentMileage = mileageCell.number.content;
+            }
+        } catch { /* soft */ }
+    }
+    const shouldWriteMileage =
+        typeof mileage === "number" &&
+        Number.isFinite(mileage) &&
+        mileage > 0 &&
+        (currentMileage === undefined || mileage > currentMileage);
+
     await syncVehicleSummaryToAv(plugin, vehicleId, nextLogs, {
-        mileage: mileage || undefined,
+        mileage: shouldWriteMileage ? mileage : undefined,
         vRef,
     });
     await syncModuleDocSection(plugin, "vehicles", nextLogs).catch(() => undefined);

@@ -6,7 +6,7 @@
  * 3. 维护保养/维修记录、分类支出统计与到期提醒 (addVehicleMaintenanceSection)
  */
 
-import { loadRowLogs, updateRowLogs, getEntries, appendEntry, removeEntry } from "./rowlog";
+import { loadRowLogs, updateRowLogs, getEntries, appendEntry, removeEntry, type RowLogs } from "./rowlog";
 import { recordHighFrequencyDiaryEvent, deleteDiaryEventWithTombstone, queryDiaryEventsFromSql } from "./diary-envelope";
 import { bindDialogA11y } from "./dialog-a11y";
 import type { EnergyRecord } from "./fuel";
@@ -101,25 +101,35 @@ export async function renderVehicleDetailSections(options: VehicleDetailDrawerOp
     };
 
     // 1. 车辆全寿命费用总览
-    async function addVehicleCostSummarySection() {
-        const wrap = document.createElement("section");
-        wrap.className = "lv-detail-section lv-domain-sec";
-        body.appendChild(wrap);
-        const logs = await loadRowLogs(plugin);
+    const costSummaryWrap = document.createElement("section");
+    costSummaryWrap.id = "lv-vehicle-cost-summary";
+    costSummaryWrap.className = "lv-detail-section lv-domain-sec";
+    body.appendChild(costSummaryWrap);
+
+    async function renderCostSummary(providedLogs?: RowLogs) {
+        const logs = providedLogs ?? (await loadRowLogs(plugin));
         const fuelRecords = getEntries<EnergyRecord>(logs, ref.avId!, row.itemID, "fuelings");
         const chargingRecords = getEntries<EnergyRecord>(logs, ref.avId!, row.itemID, "chargings");
         const maintenanceRecords = getEntries<MaintenanceRecord>(logs, ref.avId!, row.itemID, "maintenance");
-        const currentOdometer = Number(cellTextFn(row.cells[ref.columns!.mileage ?? ""], "mileage"));
+        const rowOdometer = Number(cellTextFn(row.cells[ref.columns!.mileage ?? ""], "mileage"));
+        let effectiveOdometer = Number.isFinite(rowOdometer) ? rowOdometer : undefined;
+        for (const rec of [...fuelRecords, ...chargingRecords, ...maintenanceRecords]) {
+            if (typeof rec.odometer === "number" && Number.isFinite(rec.odometer)) {
+                effectiveOdometer = effectiveOdometer === undefined ? rec.odometer : Math.max(effectiveOdometer, rec.odometer);
+            }
+        }
         const summary = calculateVehicleCostSummary(
             fuelRecords,
             chargingRecords,
             maintenanceRecords,
             localDateKey(),
-            Number.isFinite(currentOdometer) ? currentOdometer : undefined
+            effectiveOdometer,
         );
 
-        wrap.appendChild(mk("h3", "lv-h3-title", t("vehicle.summary.title")));
-        wrap.appendChild(mk("div", "ft__on-surface lv-caption lv-mb-10", t("vehicle.summary.hint")));
+        const nodes: HTMLElement[] = [
+            mk("h3", "lv-h3-title", t("vehicle.summary.title")),
+            mk("div", "ft__on-surface lv-caption lv-mb-10", t("vehicle.summary.hint")),
+        ];
 
         const grid = mk("div", "lv-diag-grid");
         const metric = (label: string, value: string) => {
@@ -139,10 +149,10 @@ export async function renderVehicleDetailSections(options: VehicleDetailDrawerOp
         metric(t("vehicle.summary.maintenanceCost"), costLabel(summary.maintenance.recordCount, summary.maintenance.costRecordCount, summary.maintenanceCost));
         metric(t("vehicle.summary.eventCount"), String(summary.eventCount));
         metric(t("vehicle.summary.latestEvent"), summary.latestDate ?? "—");
-        wrap.appendChild(grid);
+        nodes.push(grid);
 
         if (summary.eventCount && !summary.costComplete) {
-            wrap.appendChild(mk("div", "ft__on-surface lv-caption lv-mt-6", t("vehicle.summary.incomplete")));
+            nodes.push(mk("div", "ft__on-surface lv-caption lv-mt-6", t("vehicle.summary.incomplete")));
         }
 
         const reminders: string[] = [];
@@ -151,9 +161,20 @@ export async function renderVehicleDetailSections(options: VehicleDetailDrawerOp
         if (summary.maintenance.overdueDate) reminders.push(`${t("vehicle.maintenance.overdueDate")} ${summary.maintenance.overdueDate}`);
         if (summary.maintenance.overdueOdometer !== undefined) reminders.push(`${t("vehicle.maintenance.overdueOdometer")} ${formatAmount(summary.maintenance.overdueOdometer)} ${t("fuel.km")}`);
         if (reminders.length) {
-            wrap.appendChild(mk("div", "lv-record-next lv-caption lv-mt-6", `${t("vehicle.summary.nextAction")}：${reminders.join(" · ")}`));
+            nodes.push(mk("div", "lv-record-next lv-caption lv-mt-6", `${t("vehicle.summary.nextAction")}：${reminders.join(" · ")}`));
+        }
+
+        if (typeof costSummaryWrap.replaceChildren === "function") {
+            costSummaryWrap.replaceChildren(...nodes);
+        } else {
+            for (const n of nodes) costSummaryWrap.appendChild(n);
         }
     }
+
+    const handleLogsUpdated = async (latestLogs?: RowLogs) => {
+        await renderCostSummary(latestLogs);
+        if (onLogUpdated) await onLogUpdated();
+    };
 
     // 3. 维护保养板块
     async function addVehicleMaintenanceSection() {
@@ -277,8 +298,26 @@ export async function renderVehicleDetailSections(options: VehicleDetailDrawerOp
                     ...(value("note") ? { note: value("note") } : {}),
                 };
                 try {
-                    let diaryMeta: Record<string, string> = {};
+                    const rawExisting = existing as unknown as Record<string, any> | undefined;
+                    let diaryMeta: Record<string, string> = rawExisting?.diaryBlockId
+                        ? {
+                            ...(rawExisting.diaryEventId ? { diaryEventId: String(rawExisting.diaryEventId) } : {}),
+                            diaryBlockId: String(rawExisting.diaryBlockId),
+                            ...(rawExisting.diaryDocId ? { diaryDocId: String(rawExisting.diaryDocId) } : {}),
+                        }
+                        : {};
                     try {
+                        if (rawExisting?.diaryBlockId) {
+                            await deleteDiaryEventWithTombstone(plugin, {
+                                eventId: String(rawExisting.diaryEventId || rawExisting.diaryBlockId),
+                                blockId: String(rawExisting.diaryBlockId),
+                                module: "vehicles",
+                                action: "maintenance",
+                                target: row.itemID,
+                                bizDate: existing!.date,
+                            });
+                            diaryMeta = {};
+                        }
                         const res = await recordHighFrequencyDiaryEvent(plugin, {
                             module: "vehicles",
                             action: "maintenance",
@@ -301,7 +340,7 @@ export async function renderVehicleDetailSections(options: VehicleDetailDrawerOp
                         .catch(() => undefined);
                     records = getEntries<MaintenanceRecord>(next, ref.avId!, row.itemID, "maintenance");
                     dialog.destroy(); render();
-                    if (onLogUpdated) await onLogUpdated();
+                    await handleLogsUpdated(next);
                     showMessageFn(t(existing ? "vehicle.maintenance.updated" : "vehicle.maintenance.saved"), 2500, "info");
                 } catch (error) {
                     showMessageFn(t("ledger.logSaveFailed").replace("${msg}", error instanceof Error ? error.message : String(error)), 5000, "error");
@@ -360,9 +399,9 @@ export async function renderVehicleDetailSections(options: VehicleDetailDrawerOp
                     del.disabled = true;
                     try {
                         const rawRec = entry as unknown as Record<string, any>;
-                        if (rawRec.diaryEventId && rawRec.diaryBlockId) {
+                        if (rawRec.diaryBlockId) {
                             await deleteDiaryEventWithTombstone(plugin, {
-                                eventId: String(rawRec.diaryEventId),
+                                eventId: String(rawRec.diaryEventId || rawRec.diaryBlockId),
                                 blockId: String(rawRec.diaryBlockId),
                                 module: "vehicles",
                                 action: "maintenance",
@@ -373,7 +412,7 @@ export async function renderVehicleDetailSections(options: VehicleDetailDrawerOp
                         const next = await updateRowLogs(plugin, (latest) => removeEntry(latest, ref.avId!, row.itemID, "maintenance", entry as unknown as Record<string, unknown>));
                         records = getEntries<MaintenanceRecord>(next, ref.avId!, row.itemID, "maintenance");
                         render();
-                        if (onLogUpdated) await onLogUpdated();
+                        await handleLogsUpdated(next);
                     } catch (error) {
                         del.disabled = false;
                         showMessageFn(t("ledger.logDeleteFailed").replace("${msg}", error instanceof Error ? error.message : String(error)), 5000, "error");
@@ -387,7 +426,7 @@ export async function renderVehicleDetailSections(options: VehicleDetailDrawerOp
     }
 
     try {
-        await addVehicleCostSummarySection();
+        await renderCostSummary();
     } catch (error) {
         showVehicleActionError(error instanceof Error ? error.message : String(error));
     }
@@ -405,7 +444,7 @@ export async function renderVehicleDetailSections(options: VehicleDetailDrawerOp
             rawFromValueFn,
             activityTarget,
             vehicleActionQueue,
-            onLogUpdated,
+            onLogUpdated: handleLogsUpdated,
         });
     } catch (error) {
         failVehicleActions(["fuel", "charging"], error);

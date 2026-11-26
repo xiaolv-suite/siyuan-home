@@ -60,7 +60,7 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
     const dlg = new DialogCls({
         title: detailTitle,
         content: `<div class="b3-dialog__content b3-dialog__content--wrap lv-dialog-scroll-body" id="lv-detail-body"></div>
-<div class="b3-dialog__action lv-detail-actions"><button class="b3-button b3-button--text ft__error lv-detail-del-btn" id="lv-detail-del">${t("delete")}</button>${dBtn("lv-detail-duplicate", t("ledger.duplicateRow"), uiIcon("copy", "", 13))}${dBtn("lv-detail-open-direct", t("ledger.openDoc"), uiIcon("folder", "", 13))}<span class="fn__flex-1"></span><details class="lv-detail-more"><summary class="b3-button b3-button--outline">${t("ledger.detailMore")}</summary><div class="lv-detail-more-menu">${dBtn("lv-detail-card-copy", t("ledger.copyAsImage"))}${dBtn("lv-detail-card-png", t("ledger.downloadPng"))}${dBtn("lv-detail-card-text", t("ledger.copyAsText"))}${dBtn("lv-detail-card-masked-text", t("ledger.copyAsMaskedText"))}${dBtn("lv-detail-copy-ref", t("ledger.copyBlockRef"), uiIcon("link", "", 13))}${dBtn("lv-detail-copy-embed", t("ledger.copyBlockEmbed"), uiIcon("paperclip", "", 13))}${dBtn("lv-detail-copy-task", t("ledger.copyAsTaskBlock"), uiIcon("checkCircle", "", 13))}${dBtn("lv-detail-record-contact", t("ledger.recordContactInteraction"), uiIcon("users", "", 13))}${dBtn("lv-detail-push-glean", t("ledger.pushToGlean"), uiIcon("note", "", 13))}${dBtn("lv-detail-open", `${t("ledger.openDoc")} ${uiIcon("forward", "", 12)}`)}</div></details><button class="b3-button b3-button--cancel" id="lv-detail-close">${t("close")}</button><button class="b3-button lv-btn primary" id="lv-detail-edit">${t("ledger.detailEditAll")}</button></div>`,
+<div class="b3-dialog__action lv-detail-actions"><button class="b3-button b3-button--text ft__error lv-detail-del-btn" id="lv-detail-del">${t("delete")}</button>${dBtn("lv-detail-duplicate", t("ledger.duplicateRow"), uiIcon("copy", "", 13))}${dBtn("lv-detail-open-direct", t("ledger.openDoc"), uiIcon("folder", "", 13))}<span class="fn__flex-1"></span><details class="lv-detail-more"><summary class="b3-button b3-button--outline">${t("ledger.detailMore")}</summary><div class="lv-detail-more-menu" aria-label="${t("ledger.detailMore")}">${dBtn("lv-detail-card-copy", t("ledger.copyAsImage"))}${dBtn("lv-detail-card-png", t("ledger.downloadPng"))}${dBtn("lv-detail-card-text", t("ledger.copyAsText"))}${dBtn("lv-detail-card-masked-text", t("ledger.copyAsMaskedText"))}${dBtn("lv-detail-copy-ref", t("ledger.copyBlockRef"), uiIcon("link", "", 13))}${dBtn("lv-detail-copy-embed", t("ledger.copyBlockEmbed"), uiIcon("paperclip", "", 13))}${dBtn("lv-detail-copy-task", t("ledger.copyAsTaskBlock"), uiIcon("checkCircle", "", 13))}${dBtn("lv-detail-record-contact", t("ledger.recordContactInteraction"), uiIcon("users", "", 13))}${dBtn("lv-detail-push-glean", t("ledger.pushToGlean"), uiIcon("note", "", 13))}${dBtn("lv-detail-open", `${t("ledger.openDoc")} ${uiIcon("forward", "", 12)}`)}</div></details><button class="b3-button b3-button--cancel" id="lv-detail-close">${t("close")}</button><button class="b3-button lv-btn primary" id="lv-detail-edit">${t("ledger.detailEditAll")}</button></div>`,
         width: "min(520px, 94vw)",
     });
 
@@ -546,6 +546,15 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
             requestAnimationFrame(() => requestVehicleAction(vehicleAction));
         }
     }
+
+    const moreDetails = dlg.element?.querySelector?.(".lv-detail-more") as HTMLDetailsElement | null;
+    dlg.element?.addEventListener?.("click", (event: Event) => {
+        if (!moreDetails?.open) return;
+        const target = event.target as Node | null;
+        if (target && typeof moreDetails.contains === "function" && !moreDetails.contains(target)) {
+            moreDetails.open = false;
+        }
+    });
 
     (dlg.element.querySelector("#lv-detail-close") as HTMLButtonElement).onclick = () => dlg.destroy();
     (dlg.element.querySelector("#lv-detail-edit") as HTMLButtonElement).onclick = () => buildEdit();

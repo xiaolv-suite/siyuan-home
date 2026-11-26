@@ -3,6 +3,7 @@
     import Onboarding from "../onboarding.svelte";
     import type { HomePluginLike } from "@/types/plugin";
     import { saveRuntime } from "@/core/hub/runtime";
+    import { applyExpiringRemindersFilter, applyRemindersDrillFilter } from "@/core/reminders-view-model";
     import { formatLocalTime } from "@/core/date-display";
     import { Dialog } from "siyuan";
     import { homeNotify as showMessage, homeInline } from "@/libs/notice";
@@ -234,10 +235,11 @@
     const dateLine = $derived(`${new Date().toLocaleDateString([], { month: "long", day: "numeric", weekday: "long" })} · ${t("dash.stripSnapshot")} ${snapshotLabel}`);
     const lunarText = $derived(getLunarDisplay());
 
-    // 17 组/196 波：统计卡下钻——待办徽章点击 → 提醒页并预筛选该模块（runtime.hubModuleId 为提醒页筛选持久态）
+    // 17 组/196 波：统计卡下钻——待办徽章点击 → 提醒页并预筛选该模块（复位历史残留筛选，防跳入空列表）
     function drillReminders(mid: string) {
-        plugin.runtime.hubModuleId = mid;
+        applyRemindersDrillFilter(plugin.runtime, mid);
         onGoto("reminders");
+        void saveRuntime(plugin, plugin.runtime).catch(() => undefined);
     }
 
     async function copyAsTaskBlock(r: Reminder, e?: MouseEvent) {
@@ -268,6 +270,7 @@
         plugin.runtime.hubMemberId = undefined;
         plugin.runtime.hubModuleId = undefined;
         plugin.runtime.hubDueWithin = "all";
+        plugin.runtime.activeNamedViewId = undefined;
         onGoto("reminders");
         try {
             await saveRuntime(plugin, plugin.runtime);
@@ -479,8 +482,9 @@
                 class="b3-button b3-button--text lv-expiring-all-btn"
                 onclick={() => {
                     try { lvLaunchpad.haptic(10); } catch { /* soft */ }
-                    plugin.runtime.hubModuleId = "certs";
+                    applyExpiringRemindersFilter(plugin.runtime);
                     onGoto("reminders");
+                    void saveRuntime(plugin, plugin.runtime).catch(() => undefined);
                 }}
             >
                 <span>{t("overview.viewAllExpiring")}</span> <UiIcon name="forward" size={11} />
@@ -585,6 +589,7 @@
         plugin.runtime.hubDueWithin = "7";
         plugin.runtime.hubMemberId = memberFilter;
         plugin.runtime.hubModuleId = undefined;
+        plugin.runtime.activeNamedViewId = undefined;
         onGoto("reminders");
     }}
 />

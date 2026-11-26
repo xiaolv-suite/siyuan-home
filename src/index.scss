@@ -1121,13 +1121,15 @@
     }
     .lv-detail-more > summary::-webkit-details-marker { display: none; }
     .lv-detail-more[open] > summary { background: var(--lv-surface-2); }
+    .lv-detail-more:not([open]) > .lv-detail-more-menu { display: none; }
+    .lv-detail-more[open] > .lv-detail-more-menu { display: grid; }
     .lv-detail-more-menu {
         position: absolute;
         z-index: 3;
         right: 0;
         bottom: calc(100% + 8px);
-        display: flex;
-        flex-direction: column;
+        display: none;
+        grid-template-columns: 1fr;
         gap: 2px;
         min-width: 150px;
         max-width: calc(100vw - 48px);
@@ -1141,6 +1143,35 @@
         box-shadow: var(--lv-shadow-2, 0 12px 28px rgba(0, 0, 0, .16));
     }
     .lv-detail-more-menu .b3-button { justify-content: flex-start; text-align: left; white-space: nowrap; }
+    @media (max-width: 640px) {
+        .lv-detail-more-menu {
+            position: fixed;
+            top: auto;
+            left: 12px;
+            right: 12px;
+            bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+            z-index: 120;
+            width: auto;
+            min-width: 0;
+            max-width: none;
+            max-height: min(420px, calc(100dvh - 140px));
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 6px;
+            padding: 10px;
+            box-sizing: border-box;
+        }
+        .lv-detail-more-menu .b3-button {
+            min-height: 44px;
+            min-width: 0;
+            width: 100%;
+            justify-content: center;
+            text-align: center;
+            white-space: normal;
+            overflow-wrap: anywhere;
+            font-size: 12.5px;
+            padding: 6px 8px;
+        }
+    }
     .lv-detail-value:hover { background: var(--lv-surface-2); }
     .lv-detail-value:focus-visible {
         background: var(--lv-surface-2);
@@ -1884,11 +1915,18 @@
             flex-wrap: wrap;
             gap: 6px;
             padding: 10px 12px;
-            .b3-button {
+            > .fn__flex-1 { display: none; }
+            > .b3-button {
                 flex: 1 1 calc(50% - 6px);
                 min-height: 40px;
                 justify-content: center;
                 box-sizing: border-box;
+            }
+            .lv-detail-more > summary {
+                min-height: 44px;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
             }
         }
     }

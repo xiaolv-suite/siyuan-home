@@ -429,15 +429,21 @@
                 vehiclesList = (res.rows ?? []).map((r) => {
                     const name = String(r.cells?.[vRef.columns!.name]?.text?.content ?? r.cells?.[vRef.columns!.name]?.block?.content ?? t("module.vehicles")).trim();
                     const plate = String(r.cells?.[vRef.columns!.plate ?? ""]?.text?.content ?? "").trim();
-                    const mileage = Number(r.cells?.[vRef.columns!.mileage ?? ""]?.number?.content);
-                    return { itemID: r.itemID, name, plate, mileage: isNaN(mileage) ? undefined : mileage };
+                    const mileageCell = r.cells?.[vRef.columns!.mileage ?? ""]?.number;
+                    const rawMileage = mileageCell?.isNotEmpty !== false && mileageCell?.content !== undefined && mileageCell?.content !== null
+                        ? Number(mileageCell.content)
+                        : NaN;
+                    return { itemID: r.itemID, name, plate, mileage: Number.isFinite(rawMileage) ? rawMileage : undefined };
                 });
                 if (vehiclesList.length > 0) {
+                    const prevSelected = selectedVehicleId;
                     if (!selectedVehicleId || !vehiclesList.some((v) => v.itemID === selectedVehicleId)) {
                         selectedVehicleId = vehiclesList[0].itemID;
                     }
                     const curVeh = vehiclesList.find((v) => v.itemID === selectedVehicleId);
-                    if (curVeh?.mileage && fuelingMileage === undefined) {
+                    if (selectedVehicleId !== prevSelected) {
+                        fuelingMileage = curVeh?.mileage ?? undefined;
+                    } else if (curVeh?.mileage !== undefined && fuelingMileage === undefined) {
                         fuelingMileage = curVeh.mileage;
                     }
                 }
@@ -536,7 +542,7 @@
                 <label for="lv-fuel-veh">{t("capture.selectVehicle")}</label>
                 <select id="lv-fuel-veh" class="b3-select" bind:value={selectedVehicleId} disabled={saving} onchange={(e) => {
                     const sel = vehiclesList.find((v) => v.itemID === (e.currentTarget as HTMLSelectElement).value);
-                    if (sel?.mileage) fuelingMileage = sel.mileage;
+                    fuelingMileage = sel?.mileage ?? undefined;
                 }}>
                     {#each vehiclesList as v (v.itemID)}
                         <option value={v.itemID}>{v.name} {v.plate ? `(${v.plate})` : ""}</option>

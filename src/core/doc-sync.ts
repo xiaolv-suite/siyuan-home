@@ -14,6 +14,7 @@ import {
     appendBlock,
     foldBlock,
     getBlockKramdown,
+    getChildBlocks,
     renderLedgerAll,
     removeDoc,
     sql,
@@ -117,30 +118,81 @@ export async function upsertDocSection(
 ): Promise<string> {
     const secId = sectionBlockId(docId, sectionKey);
     const wrapped = `{{{row\n${markdownBody.trim()}\n}}}\n{: id="${secId}" custom-lvhome-sec="${sectionKey}"}`;
+    const isBlockNotFoundError = (err: unknown): boolean => {
+        const msg = err instanceof Error ? err.message.toLowerCase() : String(err ?? "").toLowerCase();
+        return (
+            msg.includes("not found") ||
+            msg.includes("invalid id") ||
+            msg.includes("未找到") ||
+            msg.includes("不存在")
+        );
+    };
 
     return withDocLock(docId, () =>
         enqueueSectionWrite(secId, async () => {
             let exists = knownSectionIds.has(secId);
+            let liveConfirmedMissing = false;
+
+            // 1. SQL 快速路径：仅当 SQL 明确命中时直接判定存在；未命中或异常绝不直接视作不存在
             if (!exists) {
                 try {
                     const rows = await sql<{ id: string }>(
                         `SELECT id FROM blocks WHERE id='${secId.replace(/'/g, "''")}' LIMIT 1`,
                         { retries: 0 },
                     );
-                    exists = Array.isArray(rows) && rows.length > 0;
+                    if (Array.isArray(rows) && rows.length > 0) {
+                        exists = true;
+                    }
                 } catch {
-                    exists = false;
+                    /* SQL 查询异常时交由实时文档子块核验 */
                 }
             }
+
+            // 2. 实时文档子块核验（查询 docId 避免触发思源原生 block not found toast）
+            if (!exists) {
+                try {
+                    const children = await getChildBlocks(docId, { retries: 0 });
+                    if (Array.isArray(children)) {
+                        exists = children.some((c) => c?.id === secId);
+                        if (!exists) {
+                            liveConfirmedMissing = true;
+                        }
+                    }
+                } catch {
+                    /* getChildBlocks 不可用时交由保守核验，绝不盲目追加 */
+                }
+            }
+
+            // 3. 当 SQL 与 getChildBlocks 均未能确凿确认（如接口失败或返回非数组）时，退回保守 getBlockKramdown 核验
+            if (!exists && !liveConfirmedMissing) {
+                try {
+                    const res = await getBlockKramdown(secId, { retries: 0 });
+                    if (res?.id) {
+                        exists = true;
+                    } else {
+                        liveConfirmedMissing = true;
+                    }
+                } catch (err) {
+                    if (!isBlockNotFoundError(err)) {
+                        throw err;
+                    }
+                    liveConfirmedMissing = true;
+                }
+            }
+
             if (exists) {
                 try {
                     await updateBlock(secId, wrapped, { retries: 0 });
                     knownSectionIds.add(secId);
                     return secId;
-                } catch {
+                } catch (err) {
                     knownSectionIds.delete(secId);
+                    if (!isBlockNotFoundError(err)) {
+                        throw err;
+                    }
                 }
             }
+
             await appendBlock(docId, wrapped, { retries: 0 });
             knownSectionIds.add(secId);
             return secId;

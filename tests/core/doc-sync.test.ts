@@ -494,4 +494,106 @@ describe("doc-sync (LifeLog 标准语法、年/月/日倒序可折叠大纲与�
         expect(res.ok).toBe(false);
         expect(calls.some((c) => c.url === "/api/filetree/createDailyNote")).toBe(false);
     });
+
+    it("回归（P0）：upsertDocSection 在 SQL 索引滞后返回空，但文档实时子块已存在 stableId 时必须走 updateBlock、0 次 appendBlock 且不触发 getBlockKramdown", async () => {
+        const calls: Array<{ url: string; body: any }> = [];
+        const docId = "20261126091800-lagdoc1";
+        const secKey = "vehicle-diary-sql-lag";
+        const stableId = sectionBlockId(docId, secKey);
+
+        setTransport(async (url, body) => {
+            calls.push({ url, body });
+            if (url === "/api/query/sql") {
+                return { code: 0, msg: "", data: [] };
+            }
+            if (url === "/api/block/getChildBlocks") {
+                return {
+                    code: 0,
+                    msg: "",
+                    data: [
+                        { id: "20261126091800-avblk01", type: "av" },
+                        { id: stableId, type: "s", ial: `{: id="${stableId}" custom-lvhome-sec="${secKey}"}` },
+                    ],
+                };
+            }
+            if (url === "/api/block/updateBlock") {
+                return { code: 0, msg: "", data: [{ doOperations: [{ id: body.id }] }] };
+            }
+            if (url === "/api/block/appendBlock") {
+                return { code: 0, msg: "", data: [{ doOperations: [{ id: stableId }] }] };
+            }
+            return { code: 0, msg: "", data: null };
+        });
+
+        const returnedId = await upsertDocSection(docId, secKey, "## 🚗 日记车务动态流水（自动聚合）");
+        expect(returnedId).toBe(stableId);
+        expect(calls.filter((c) => c.url === "/api/block/updateBlock")).toHaveLength(1);
+        expect(calls.filter((c) => c.url === "/api/block/appendBlock")).toHaveLength(0);
+        expect(calls.filter((c) => c.url === "/api/block/getBlockKramdown")).toHaveLength(0);
+    });
+
+    it("回归（P0）：upsertDocSection 在 SQL 查询抛错且文档实时子块已存在 stableId 时走 updateBlock、0 次 appendBlock", async () => {
+        const calls: Array<{ url: string; body: any }> = [];
+        const docId = "20261126091801-errdoc2";
+        const secKey = "rowlogs-sql-err";
+        const stableId = sectionBlockId(docId, secKey);
+
+        setTransport(async (url, body) => {
+            calls.push({ url, body });
+            if (url === "/api/query/sql") {
+                throw new Error("sqlite busy");
+            }
+            if (url === "/api/block/getChildBlocks") {
+                return {
+                    code: 0,
+                    msg: "",
+                    data: [{ id: stableId, type: "s" }],
+                };
+            }
+            if (url === "/api/block/updateBlock") {
+                return { code: 0, msg: "", data: [{ doOperations: [{ id: body.id }] }] };
+            }
+            return { code: 0, msg: "", data: null };
+        });
+
+        const returnedId = await upsertDocSection(docId, secKey, "## 📋 日常流水");
+        expect(returnedId).toBe(stableId);
+        expect(calls.filter((c) => c.url === "/api/block/updateBlock")).toHaveLength(1);
+        expect(calls.filter((c) => c.url === "/api/block/appendBlock")).toHaveLength(0);
+    });
+
+    it("回归（P0）：upsertDocSection 在 SQL 滞后且 getChildBlocks 亦失败时拒绝盲目 appendBlock（若 getBlockKramdown 仍存在则走 update，若网络失败则抛错）", async () => {
+        const callsA: Array<{ url: string; body: any }> = [];
+        const docIdA = "20261126091802-fback01";
+        const secKeyA = "fallback-live-hit";
+        const stableIdA = sectionBlockId(docIdA, secKeyA);
+
+        setTransport(async (url, body) => {
+            callsA.push({ url, body });
+            if (url === "/api/query/sql") return { code: 0, msg: "", data: [] };
+            if (url === "/api/block/getChildBlocks") return { code: -1, msg: "kernel temporary error", data: null };
+            if (url === "/api/block/getBlockKramdown") return { code: 0, msg: "", data: { id: stableIdA, kramdown: "{{{row\nold\n}}}" } };
+            if (url === "/api/block/updateBlock") return { code: 0, msg: "", data: [{ doOperations: [{ id: body.id }] }] };
+            return { code: 0, msg: "", data: null };
+        });
+
+        await upsertDocSection(docIdA, secKeyA, "## 兜底命中");
+        expect(callsA.filter((c) => c.url === "/api/block/updateBlock")).toHaveLength(1);
+        expect(callsA.filter((c) => c.url === "/api/block/appendBlock")).toHaveLength(0);
+
+        const callsB: Array<{ url: string; body: any }> = [];
+        const docIdB = "20261126091803-fback02";
+        const secKeyB = "fallback-refuse-blind-append";
+
+        setTransport(async (url, body) => {
+            callsB.push({ url, body });
+            if (url === "/api/query/sql") return { code: 0, msg: "", data: [] };
+            if (url === "/api/block/getChildBlocks") throw new Error("network timeout");
+            if (url === "/api/block/getBlockKramdown") throw new Error("network timeout");
+            return { code: 0, msg: "", data: null };
+        });
+
+        await expect(upsertDocSection(docIdB, secKeyB, "## 不可盲追加")).rejects.toThrow("network timeout");
+        expect(callsB.filter((c) => c.url === "/api/block/appendBlock")).toHaveLength(0);
+    });
 });

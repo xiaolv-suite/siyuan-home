@@ -120,6 +120,20 @@ export function getBlockDOM(id: string, options?: RequestOptions): Promise<{ id:
     return post<{ id: string; dom: string } | null>("/api/block/getBlockDOM", { id }, options);
 }
 
+export interface ChildBlockInfo {
+    id: string;
+    type?: string;
+    subType?: string;
+    subtype?: string;
+    content?: string;
+    markdown?: string;
+    ial?: string;
+}
+
+export function getChildBlocks(id: string, options?: RequestOptions): Promise<ChildBlockInfo[]> {
+    return post<ChildBlockInfo[]>("/api/block/getChildBlocks", { id }, options);
+}
+
 export function getBlockAttrs(id: string, options?: RequestOptions): Promise<Record<string, string> | null> {
     return post<Record<string, string> | null>("/api/attr/getBlockAttrs", { id }, options);
 }

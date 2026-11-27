@@ -37,7 +37,18 @@ async function recordDiarySafely(
     }
 }
 
-export async function ensureModuleTargetRef(plugin: any, mod: string): Promise<any> {
+export async function ensureModuleTargetRef(
+    plugin: any,
+    mod: string,
+    options: { autoEnable?: boolean } = {},
+): Promise<any> {
+    if (options.autoEnable && Array.isArray(plugin.settings?.enabledModules) && !plugin.settings.enabledModules.includes(mod)) {
+        plugin.settings.enabledModules = [...plugin.settings.enabledModules, mod];
+        try {
+            const { saveSettings } = await import("./settings");
+            await saveSettings(plugin, plugin.settings);
+        } catch { /* soft */ }
+    }
     let r = plugin.settings.dbRefs?.[mod];
     if (!r?.avId) {
         await plugin.repairModule?.(mod);
@@ -62,19 +73,20 @@ export interface QuickFuelingSaveParams {
     vehicleId: string;
     kind: EnergyKind;
     amount?: number;
-    liters: number;
-    mileage: number;
+    liters?: number;
+    mileage?: number;
     unitPrice?: number;
     isFull?: boolean;
     fuelGrade?: string;
     chargingMode?: string;
+    note?: string;
     createHistoryDiaryDoc?: boolean;
 }
 
 export async function saveQuickFuelingRecord(params: QuickFuelingSaveParams): Promise<any> {
     const {
-        plugin, date, time, vehicleId, kind, amount, liters,
-        mileage, unitPrice, isFull = false, fuelGrade, chargingMode,
+        plugin, date, time, vehicleId, kind, amount, liters = 0,
+        mileage = 0, unitPrice, isFull = false, fuelGrade, chargingMode, note,
         createHistoryDiaryDoc,
     } = params;
     const isCharging = kind === "charging";
@@ -89,11 +101,17 @@ export async function saveQuickFuelingRecord(params: QuickFuelingSaveParams): Pr
         full: isFull,
         fuelGrade: !isCharging ? fuelGrade : undefined,
         chargingMode: isCharging ? chargingMode : undefined,
+        note,
     });
-    const vRef = await ensureModuleTargetRef(plugin, "vehicles");
+    const vRef = await ensureModuleTargetRef(plugin, "vehicles", { autoEnable: true });
     const diaryEventId = `evt-${newSiYuanId()}`;
     const fullText = isFull ? (isCharging ? "已充满" : "已加满") : "";
-    const lineText = `${time || "00:00"} ${isCharging ? "🚗 车辆充电" : "🚗 车辆加油"}：${liters}${isCharging ? "kWh" : "L"}${amount !== undefined ? ` · ¥${amount.toFixed(2)}` : ""}${fullText ? ` · ${fullText}` : ""} (${mileage}km) #车辆 #${isCharging ? "充电" : "加油"}`;
+    const qtyPart = liters > 0 ? `${liters}${isCharging ? "kWh" : "L"}` : "";
+    const amtPart = amount !== undefined ? `¥${amount.toFixed(2)}` : "";
+    const milePart = mileage > 0 ? `(${mileage}km)` : "";
+    const notePart = note?.trim() ? note.trim() : "";
+    const detailParts = [qtyPart, amtPart, fullText, notePart].filter(Boolean).join(" · ");
+    const lineText = `${time || "00:00"} ${isCharging ? "🚗 车辆充电" : "🚗 车辆加油"}${detailParts ? `：${detailParts}` : ""}${milePart ? ` ${milePart}` : ""} #车辆 #${isCharging ? "充电" : "加油"}`;
 
     const diaryRes = await recordDiarySafely(plugin, {
         eventId: diaryEventId,
@@ -105,8 +123,8 @@ export async function saveQuickFuelingRecord(params: QuickFuelingSaveParams): Pr
         recordedAt: new Date().toISOString(),
         text: lineText,
         amount: amount !== undefined ? amount.toFixed(2) : undefined,
-        quantity: liters,
-        odometer: mileage,
+        quantity: liters > 0 ? liters : undefined,
+        odometer: mileage > 0 ? mileage : undefined,
         createHistoryDiaryDoc,
     });
 
@@ -205,7 +223,8 @@ export async function saveQuickVitalRecord(params: QuickVitalSaveParams): Promis
     const targetMember = plugin.settings.members?.find((m: any) => m.avItemId === memberId || m.id === memberId);
     const memberName = targetMember ? `${targetMember.name}健康档案` : "家庭健康档案";
 
-    const summaryDiag = metricType === "bp" ? `血压 ${sys}/${dia} mmHg${pulse ? ` · 心率 ${pulse} bpm` : ""}`
+    const bpText = sys && dia ? `${sys}/${dia}` : sys ? `${sys}` : dia ? `${dia}` : "";
+    const summaryDiag = metricType === "bp" ? `血压 ${bpText} mmHg${pulse ? ` · 心率 ${pulse} bpm` : ""}`
         : metricType === "glucose" ? `${timing === "postprandial" ? "餐后" : "空腹"}血糖 ${glucose} mmol/L`
         : metricType === "weight" ? `体重 ${weight} kg`
         : `体温 ${temp} ℃`;

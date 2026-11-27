@@ -53,9 +53,10 @@
     let quickSub = $state("");
     let quickSaving = $state(false);
     let quickToast = $state("");
+    let quickError = $state("");
     let quickToastTimer: ReturnType<typeof setTimeout> | undefined;
     let quickTitleInput = $state<HTMLInputElement | undefined>(undefined);
-    let quickAmountInput = $state<HTMLInputElement | undefined>(undefined);
+    let financialRefreshSeq = $state(0);
     let showToolsMenu = $state(false);
     let toolsPopoverEl = $state<HTMLDivElement | undefined>(undefined);
     let toolsToggleEl = $state<HTMLButtonElement | undefined>(undefined);
@@ -149,6 +150,7 @@
     let financialSummary = $state(emptyOverviewFinancialSummary());
     $effect(() => {
         void version;
+        void financialRefreshSeq;
         if (!onboarded) return;
         let cancelled = false;
         void computeOverviewFinancialSummary(plugin).then((res) => {
@@ -337,9 +339,10 @@
     });
 
     function showQuickFeedback(msg: string) {
+        quickError = "";
         quickToast = msg;
         if (quickToastTimer) clearTimeout(quickToastTimer);
-        quickToastTimer = setTimeout(() => { quickToast = ""; }, 2800);
+        quickToastTimer = setTimeout(() => { quickToast = ""; }, 3200);
     }
 
     onDestroy(() => {
@@ -364,38 +367,45 @@
 
     async function submitQuickAdd() {
         if (quickSaving) return;
-        if (isGuest) {
+        if (isGuest || plugin.runtime?.guestModeActive) {
             showMessage(t("guest.writeBlocked"), 3500, "info");
             return;
         }
         const rawTitle = quickTitle.trim();
         if (!rawTitle) {
+            quickToast = "";
+            quickError = t("home.quickTitleRequired");
             quickTitleInput?.focus();
             showMessage(t("home.quickTitleRequired"), 2600, "info");
             return;
         }
 
+        quickToast = "";
+        quickError = "";
+        const parsedFromTitle = parseQuickAdd(rawTitle);
         const parsedAmount = Number(quickAmount.trim().replace(/[^\d.]/g, ""));
-        const validAmount = quickAmount.trim() !== "" && Number.isFinite(parsedAmount) && parsedAmount > 0 ? parsedAmount : undefined;
+        const validAmount = quickAmount.trim() !== "" && Number.isFinite(parsedAmount) && parsedAmount > 0
+            ? parsedAmount
+            : parsedFromTitle.amount;
         const subText = quickSub.trim();
         const today = localDateKey(new Date());
 
         quickSaving = true;
         try {
             if (quickMode === "memo") {
-                const parsed = parseQuickAdd(rawTitle);
-                const title = parsed.cleanTitle || rawTitle;
-                const due = parsed.dueDate || localDateKey(new Date(Date.now() + 3 * 86400000));
+                const title = parsedFromTitle.cleanTitle || rawTitle;
+                const due = parsedFromTitle.dueDate || localDateKey(new Date(Date.now() + 3 * 86400000));
                 await plugin.addMemo(title, due, {
-                    priority: parsed.priority,
-                    category: parsed.category,
-                    cycle: parsed.cycle,
-                    recurrenceAnchor: parsed.recurrenceAnchor,
-                    amount: parsed.amount ?? validAmount,
+                    priority: parsedFromTitle.priority,
+                    category: parsedFromTitle.category,
+                    cycle: parsedFromTitle.cycle,
+                    recurrenceAnchor: parsedFromTitle.recurrenceAnchor,
+                    amount: validAmount,
                 });
                 quickTitle = "";
                 quickAmount = "";
                 quickSub = "";
+                financialRefreshSeq += 1;
                 showQuickFeedback(t("home.quickAdded").replace("${target}", t("adhoc.name")).replace("${title}", title));
                 return;
             }
@@ -403,19 +413,21 @@
             if (quickMode === "fuel") {
                 const parsedMileage = Number(subText.replace(/[^\d.]/g, ""));
                 const hasMileage = subText !== "" && Number.isFinite(parsedMileage) && parsedMileage > 0;
-                if (validAmount === undefined && !hasMileage) {
-                    quickAmountInput?.focus();
-                    showMessage(t("home.quickFuelRequired"), 3000, "info");
-                    return;
+                const vRef = await ensureModuleTargetRef(plugin, "vehicles", { autoEnable: true });
+                let vRows = vRef?.avId ? ((await renderLedgerAll(vRef.avId)).rows ?? []) : [];
+                let targetVehicleId = vRows[0]?.itemID as string | undefined;
+                if (!targetVehicleId) {
+                    const created = await writeLedgerRow({
+                        moduleId: "vehicles",
+                        target: vRef,
+                        name: t("module.vehicles"),
+                        plugin,
+                        members: plugin.settings.members,
+                        operationKey: `home-quick:vehicles:init:${Date.now()}:${Math.random().toString(36).slice(2, 7)}`,
+                        fields: hasMileage ? { mileage: parsedMileage } : {},
+                    });
+                    targetVehicleId = created.itemID;
                 }
-                const vRef = await ensureModuleTargetRef(plugin, "vehicles");
-                const vRows = vRef?.avId ? ((await renderLedgerAll(vRef.avId)).rows ?? []) : [];
-                if (!vRows.length) {
-                    showMessage(t("home.quickNoVehicle"), 3200, "info");
-                    openQuickEvent("fuel");
-                    return;
-                }
-                const targetVehicle = vRows[0];
                 const isCharging = /电|kwh|充电/i.test(rawTitle);
                 const mileage = hasMileage ? parsedMileage : 0;
                 const unitPrice = isCharging ? 1.2 : 8.2;
@@ -424,18 +436,25 @@
                     plugin,
                     date: today,
                     time: currentLocalHHMM(),
-                    vehicleId: targetVehicle.itemID,
+                    vehicleId: targetVehicleId,
                     kind: isCharging ? "charging" : "fuel",
                     amount: validAmount,
                     liters,
                     mileage,
                     unitPrice,
+                    note: rawTitle,
                 });
                 await plugin.refreshHub?.(["vehicles"], true).catch(() => undefined);
+                financialRefreshSeq += 1;
+                plugin.emitHubChanged?.();
                 quickTitle = "";
                 quickAmount = "";
                 quickSub = "";
-                showQuickFeedback(t("home.quickAdded").replace("${target}", t("module.vehicles")).replace("${title}", rawTitle));
+                showQuickFeedback(
+                    t("home.quickAdded")
+                        .replace("${target}", t("module.vehicles"))
+                        .replace("${title}", rawTitle + (validAmount !== undefined ? ` · ¥${validAmount}` : "")),
+                );
                 return;
             }
 
@@ -450,7 +469,7 @@
                 }
                 : buildOverviewQuickRepairPlan(rawTitle, validAmount, subText, today);
             const targetMod = targetPlan.moduleId;
-            const targetRef = await ensureModuleTargetRef(plugin, targetMod);
+            const targetRef = await ensureModuleTargetRef(plugin, targetMod, { autoEnable: true });
             await writeLedgerRow({
                 moduleId: targetMod,
                 target: targetRef,
@@ -461,6 +480,8 @@
                 fields: targetPlan.fields,
             });
             await plugin.refreshHub?.([targetMod], true).catch(() => undefined);
+            financialRefreshSeq += 1;
+            plugin.emitHubChanged?.();
             quickTitle = "";
             quickAmount = "";
             quickSub = "";
@@ -470,7 +491,9 @@
                     .replace("${title}", rawTitle + (validAmount !== undefined ? ` · ¥${validAmount}` : "")),
             );
         } catch (err) {
-            showMessage(t("ledger.saveFailed").replace("${msg}", err instanceof Error ? err.message : String(err)), 5000, "error");
+            const msg = t("ledger.saveFailed").replace("${msg}", err instanceof Error ? err.message : String(err));
+            quickError = msg;
+            showMessage(msg, 5000, "error");
         } finally {
             quickSaving = false;
         }
@@ -888,7 +911,7 @@
                         class:on={quickMode === "fuel"}
                         role="tab"
                         aria-selected={quickMode === "fuel"}
-                        onclick={() => (quickMode = "fuel")}
+                        onclick={() => { quickMode = "fuel"; quickError = ""; }}
                     >
                         {t("home.quickModeFuel")}
                     </button>
@@ -898,7 +921,7 @@
                         class:on={quickMode === "asset"}
                         role="tab"
                         aria-selected={quickMode === "asset"}
-                        onclick={() => (quickMode = "asset")}
+                        onclick={() => { quickMode = "asset"; quickError = ""; }}
                     >
                         {t("home.quickModeAsset")}
                     </button>
@@ -908,7 +931,7 @@
                         class:on={quickMode === "repair"}
                         role="tab"
                         aria-selected={quickMode === "repair"}
-                        onclick={() => (quickMode = "repair")}
+                        onclick={() => { quickMode = "repair"; quickError = ""; }}
                     >
                         {t("home.quickModeRepair")}
                     </button>
@@ -918,7 +941,7 @@
                         class:on={quickMode === "memo"}
                         role="tab"
                         aria-selected={quickMode === "memo"}
-                        onclick={() => (quickMode = "memo")}
+                        onclick={() => { quickMode = "memo"; quickError = ""; }}
                     >
                         {t("home.quickModeMemo")}
                     </button>
@@ -933,6 +956,7 @@
                         placeholder={isGuest ? t("guest.writeBlocked") : quickModeConfig.phTitle}
                         aria-label={quickModeConfig.phTitle}
                         disabled={quickSaving || isGuest}
+                        oninput={() => { if (quickError) quickError = ""; }}
                         onkeydown={(e: KeyboardEvent) => {
                             if (e.key === "Enter" && !e.isComposing) void submitQuickAdd();
                         }}
@@ -940,13 +964,15 @@
                     {#if quickModeConfig.hasExtra}
                         <div class="lv-quick-form-row">
                             <input
-                                bind:this={quickAmountInput}
                                 type="text"
                                 class="lv-st-input"
                                 bind:value={quickAmount}
                                 placeholder={quickModeConfig.phAmt}
                                 aria-label={quickModeConfig.phAmt}
                                 disabled={quickSaving || isGuest}
+                                onkeydown={(e: KeyboardEvent) => {
+                                    if (e.key === "Enter" && !e.isComposing) void submitQuickAdd();
+                                }}
                             />
                             <input
                                 type="text"
@@ -955,6 +981,9 @@
                                 placeholder={quickModeConfig.phSub}
                                 aria-label={quickModeConfig.phSub}
                                 disabled={quickSaving || isGuest}
+                                onkeydown={(e: KeyboardEvent) => {
+                                    if (e.key === "Enter" && !e.isComposing) void submitQuickAdd();
+                                }}
                             />
                         </div>
                     {/if}
@@ -967,6 +996,9 @@
                     >
                         {quickSaving ? t("ledger.saving") : `${t("home.quickSubmitPrefix")}「${quickModeConfig.targetLabel}」`}
                     </button>
+                    {#if quickError}
+                        <div class="lv-quick-error" role="alert">{quickError}</div>
+                    {/if}
                     {#if quickToast}
                         <div class="lv-quick-toast" role="status">{quickToast}</div>
                     {/if}

@@ -272,8 +272,8 @@
                 vehicleId: selectedVehicleId,
                 kind: fuelingKind,
                 amount: fuelingAmount,
-                liters: fuelingLiters!,
-                mileage: fuelingMileage!,
+                liters: fuelingLiters ?? 0,
+                mileage: fuelingMileage ?? 0,
                 unitPrice,
                 isFull: isEnergyFull,
                 fuelGrade: !isCharging ? fuelGrade : undefined,
@@ -290,10 +290,6 @@
 
     async function submitQuickVital(continueAfter = false) {
         if (saving) return;
-        if (!vitalMemberId) {
-            saveError = t("members.reassignSelectTo");
-            return;
-        }
         const missing = validateVitalInput({
             metricType: vitalMetricType,
             systolic: vitalSys,
@@ -313,7 +309,7 @@
                 plugin,
                 date: eventDate,
                 time: eventTime,
-                memberId: vitalMemberId,
+                memberId: vitalMemberId || "",
                 metricType: vitalMetricType,
                 sys: vitalSys,
                 dia: vitalDia,
@@ -622,7 +618,7 @@
             </div>
 
             <div class="lv-frow">
-                <label for="lv-fuel-amount">{t("capture.amountCny")} *</label>
+                <label for="lv-fuel-amount">{t("capture.amountCny")}</label>
                 <div class="lv-col-stretch" style="width: 100%;">
                     <input
                         id="lv-fuel-amount"
@@ -656,7 +652,7 @@
             </div>
 
             <div class="lv-frow">
-                <label for="lv-fuel-liters">{t("capture.fuelLiters")} *</label>
+                <label for="lv-fuel-liters">{t("capture.fuelLiters")}</label>
                 <input
                     id="lv-fuel-liters"
                     class="b3-text-field"
@@ -664,7 +660,6 @@
                     inputMode="numeric"
                     min="0"
                     step="any"
-                    required
                     placeholder={t("capture.phQuantity")}
                     value={fuelingLiters}
                     oninput={(e) => onLitersInput(Number(e.currentTarget.value) || undefined)}
@@ -694,7 +689,7 @@
             </div>
 
             <div class="lv-frow">
-                <label for="lv-fuel-mileage">{t("capture.currentMileage")} *</label>
+                <label for="lv-fuel-mileage">{t("capture.currentMileage")}</label>
                 <div class="lv-col-stretch" style="width: 100%;">
                     <input
                         id="lv-fuel-mileage"
@@ -702,7 +697,6 @@
                         type="number"
                         inputMode="numeric"
                         min="0"
-                        required
                         placeholder={t("capture.phMileage")}
                         bind:value={fuelingMileage}
                         disabled={saving}
@@ -727,6 +721,7 @@
         <div class="lv-frow">
             <label for="lv-vital-mem">{t("field.member")}</label>
             <select id="lv-vital-mem" class="b3-select" bind:value={vitalMemberId} disabled={saving}>
+                <option value="">{t("members.unassigned")}</option>
                 {#each plugin.settings.members ?? [] as m (m.avItemId ?? m.id)}
                     <option value={m.avItemId ?? m.id}>{m.name}</option>
                 {/each}
@@ -748,7 +743,7 @@
                 <input id="lv-vital-sys" class="b3-text-field" type="number" inputMode="numeric" min="40" max="250" placeholder={t("capture.phSystolic")} bind:value={vitalSys} disabled={saving} onkeydown={onEnter(submitQuickVital)} />
             </div>
             <div class="lv-frow">
-                <label for="lv-vital-dia">{t("capture.diastolic")} *</label>
+                <label for="lv-vital-dia">{t("capture.diastolic")}</label>
                 <input id="lv-vital-dia" class="b3-text-field" type="number" inputMode="numeric" min="30" max="150" placeholder={t("capture.phDiastolic")} bind:value={vitalDia} disabled={saving} onkeydown={onEnter(submitQuickVital)} />
             </div>
             <div class="lv-frow">

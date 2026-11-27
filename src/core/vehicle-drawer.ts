@@ -261,16 +261,15 @@ export async function renderVehicleDetailSections(options: VehicleDetailDrawerOp
                     control.removeAttribute("aria-describedby");
                     fieldErrors[key]?.replaceChildren();
                 }
-                const category = value("category");
-                const date = value("date");
-                const odometer = Number(value("odometer"));
+                const category = value("category") || "routine";
+                const date = value("date") || localDateKey(new Date());
+                const odometerText = value("odometer");
+                const odometer = odometerText ? Number(odometerText) : 0;
                 const costText = value("cost");
                 const nextDate = value("nextDate");
                 const nextOdometerText = value("nextOdometer");
                 const invalid: string[] = [];
-                if (!category) invalid.push("category");
-                if (!date) invalid.push("date");
-                if (!Number.isFinite(odometer) || !(odometer > 0)) invalid.push("odometer");
+                if (odometerText !== "" && (!Number.isFinite(odometer) || odometer < 0)) invalid.push("odometer");
                 if (costText !== "" && (!Number.isFinite(Number(costText)) || Number(costText) < 0)) invalid.push("cost");
                 if (nextDate && !/^\d{4}-\d{2}-\d{2}$/.test(nextDate)) invalid.push("nextDate");
                 if (nextOdometerText !== "" && (!Number.isFinite(Number(nextOdometerText)) || !(Number(nextOdometerText) > 0))) invalid.push("nextOdometer");

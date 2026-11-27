@@ -314,11 +314,6 @@
             showMessage(saveError, 4000, "error");
             return;
         }
-        if (active === "certs" && !String(form.category ?? "").trim()) {
-            saveError = t("ledger.categoryRequired");
-            showMessage(saveError, 4000, "info");
-            return;
-        }
         if (active === "certs" && form.x_cert_id_number && idcardCheck && !idcardCheck.ok) {
             saveError = t("ledger.idcardBad").replace("${reason}", t(`ledger.idcardReason.${idcardCheck.reason ?? "format"}`));
             focusCaptureField("x_cert_id_number");

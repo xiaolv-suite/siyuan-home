@@ -25,10 +25,12 @@ describe("core/quick-actions 快速生活流水与抽屉同结构", () => {
         expect(normalizeEnergyRecords([log], "charging")).toHaveLength(1);
     });
 
-    it("加油校验：里程与升数必填，金额可空但不能为负", () => {
+    it("加油校验：里程、油量、金额三选一即可，不可为负", () => {
         expect(validateFuelingInput({ mileage: 100, quantity: 10 })).toEqual([]);
-        expect(validateFuelingInput({ quantity: 10 })).toEqual(["mileage"]);
-        expect(validateFuelingInput({ mileage: 100, quantity: 0, amount: -1 })).toEqual(["quantity", "amount"]);
+        expect(validateFuelingInput({ quantity: 10 })).toEqual([]);
+        expect(validateFuelingInput({ amount: 200 })).toEqual([]);
+        expect(validateFuelingInput({})).toEqual(["amount", "quantity", "mileage"]);
+        expect(validateFuelingInput({ mileage: 100, quantity: 0, amount: -1 })).toEqual(["amount"]);
     });
 
     it("血压读数即 VitalReading，附带脉搏时额外记一条心率", () => {
@@ -44,8 +46,9 @@ describe("core/quick-actions 快速生活流水与抽屉同结构", () => {
         expect(reading).toMatchObject({ type: "bg", val1: 7.2, val2: 1 });
     });
 
-    it("体征校验：空读数不能提交", () => {
-        expect(validateVitalInput({ metricType: "bp" })).toEqual(["systolic", "diastolic"]);
+    it("体征校验：空读数不能提交，血压填高压即可", () => {
+        expect(validateVitalInput({ metricType: "bp" })).toEqual(["systolic"]);
+        expect(validateVitalInput({ metricType: "bp", systolic: 120 })).toEqual([]);
         expect(validateVitalInput({ metricType: "bp", systolic: 120, diastolic: 80 })).toEqual([]);
         expect(validateVitalInput({ metricType: "glucose" })).toEqual(["glucose"]);
         expect(buildVitalLog({ date: "2026-10-21", metricType: "bp" })).toEqual([]);

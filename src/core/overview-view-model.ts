@@ -188,7 +188,9 @@ export async function computeOverviewFinancialSummary(
                     for (const entry of list) {
                         const d = String(entry?.date ?? "");
                         if (d.startsWith(monthPrefix)) {
-                            const amt = Number(entry?.amount ?? entry?.cost ?? 0);
+                            const rawAmt = entry?.totalCost ?? entry?.amount ?? entry?.cost
+                                ?? (typeof entry?.unitPrice === "number" && typeof entry?.quantity === "number" ? entry.unitPrice * entry.quantity : 0);
+                            const amt = Number(rawAmt);
                             if (Number.isFinite(amt) && amt > 0) vehicleMonthCost += amt;
                         }
                     }

@@ -81,13 +81,12 @@ export function canSubmitRecord(
     saving: boolean,
     formName: any,
     hasInput: boolean,
-    active: string,
-    formCategory: any,
+    _active: string,
+    _formCategory: any,
 ): boolean {
     if (saving) return false;
     const nameMissing = hasInput && !(formName && String(formName).trim());
     if (nameMissing) return false;
-    if (active === "certs" && !formCategory) return false;
     return true;
 }
 

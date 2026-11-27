@@ -290,10 +290,10 @@ export function openMemoEditDialog(options: OpenMemoEditDialogOptions): void {
         if (saving) return;
         const rawTitle = titleInput.value.trim();
         if (!rawTitle) { err.textContent = t("ledger.nameRequired"); titleInput.focus(); return; }
-        if (!dateInput.value) { err.textContent = t("form.required"); dateInput.focus(); return; }
         const parsed = parseQuickAdd(rawTitle);
         const title = parsed.cleanTitle || rawTitle;
-        const dueDate = (dateInput.value === r.dueDate && parsed.dueDate) ? parsed.dueDate : dateInput.value;
+        const effectiveDate = dateInput.value || r.dueDate || localDateKey(new Date(Date.now() + 3 * 86400000));
+        const dueDate = (effectiveDate === r.dueDate && parsed.dueDate) ? parsed.dueDate : effectiveDate;
         saving = true;
         save.disabled = true;
         try {

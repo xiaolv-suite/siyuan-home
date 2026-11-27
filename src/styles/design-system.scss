@@ -1000,8 +1000,7 @@
     // 半透明底 + 背景模糊盖住滚过的行（处理方式优于原型静态组头，记录在案）
     position: sticky; top: 0; z-index: 5;
     padding: 5px 0;
-    background: color-mix(in srgb, var(--lv-canvas) 96%, transparent);
-    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+    background: var(--lv-canvas); }
 
   // ── 4. 卡片与容器（双层白卡浮起 + 嵌套圆角阶梯）───────
   .lv-card { background: var(--lv-surface);
@@ -1573,10 +1572,12 @@
   &.lv-scroll-locked { overflow: hidden !important; }
 
   // ── 10. 抽屉 / 蒙层 / 弹层 ─────────────────────────────
-  .lv-mask { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.4); opacity: 0;
-    backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
-    pointer-events: none; transition: opacity var(--lv-t-slow) var(--lv-ease); z-index: var(--lv-z-mask);
-    &.open { opacity: 1; pointer-events: auto; } }
+  .lv-mask { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.36); opacity: 0;
+    visibility: hidden; pointer-events: none;
+    transition: opacity var(--lv-t-slow) var(--lv-ease), visibility 0s var(--lv-t-slow);
+    z-index: var(--lv-z-mask);
+    &.open { opacity: 1; visibility: visible; pointer-events: auto;
+      transition: opacity var(--lv-t-slow) var(--lv-ease), visibility 0s; } }
   .lv-drawer { position: fixed; inset: 0; margin: auto; width: min(720px, 94%); height: min(760px, 88%); max-width: 94%; z-index: var(--lv-z-drawer);
     background: var(--lv-surface); border: 1px solid var(--lv-line); border-radius: var(--lv-r-4); box-shadow: var(--lv-shadow-3);
     transform: translateY(8px) scale(.985); opacity: 0; pointer-events: none;
@@ -1688,9 +1689,9 @@
     &.open { pointer-events: auto;
       .lv-sheet { opacity: 1; transform: none; } }
     .lv-sheet-confirm-mask {
-      position: absolute; inset: 0; background: rgba(15, 23, 42, 0.4);
-      backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center;
-      padding: 16px; z-index: 25; border-radius: var(--lv-r-4); animation: lvFadeIn 0.15s ease;
+      position: absolute; inset: 0; background: rgba(15, 23, 42, 0.36);
+      display: flex; align-items: center; justify-content: center;
+      padding: 16px; z-index: 25; border-radius: var(--lv-r-4);
     }
     .lv-sheet-confirm-card {
       width: min(380px, 92%); background: var(--lv-surface);
@@ -2308,8 +2309,7 @@
     position: sticky; bottom: 16px; margin: 16px auto 0;
     width: fit-content; max-width: calc(100% - 32px);
     display: flex; align-items: center; gap: 8px; padding: 6px 16px;
-    background: color-mix(in srgb, var(--lv-surface) 85%, transparent);
-    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    background: var(--lv-surface);
     border: 1px solid var(--lv-line-strong);
     border-radius: var(--lv-r-full, 999px);
     box-shadow: 0 8px 24px -4px rgba(0, 0, 0, 0.16), 0 2px 8px -2px rgba(0, 0, 0, 0.08);
@@ -3182,7 +3182,7 @@
   .lv-avatar-dialog { width: min(460px, calc(100vw - 28px)); max-height: min(680px, calc(100dvh - 28px)); overflow: auto; padding: 20px;
     border: 1px solid var(--lv-line-strong); border-radius: var(--lv-r-3); background: var(--lv-surface); color: var(--lv-tx);
     box-shadow: var(--lv-shadow-3);
-    &::backdrop { background: var(--b3-mask-background, rgba(15, 23, 42, 0.48)); backdrop-filter: blur(6px); }
+    &::backdrop { background: var(--b3-mask-background, rgba(15, 23, 42, 0.42)); }
     .lv-avatar-status { margin: 9px 0 0; color: var(--lv-tx-3); font-size: 12px; } }
   .lv-avatar-head { display: flex; align-items: flex-start; gap: 12px;
     h2 { margin: 0; font-size: 16px; font-weight: 650; }
@@ -3326,23 +3326,10 @@
     .lv-person-alert { font-size: 12px; color: var(--lv-warn); display: flex; align-items: center; gap: 6px; } }
 
   // ── 14. 入场编排 / 动效降级 / 响应式 ───────────────────
-  @keyframes lv-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  @keyframes lv-rise { from { transform: translateY(4px); } to { transform: none; } }
   @keyframes lv-breath { 0%, 100% { transform: scale(.8); opacity: .55; } 55% { transform: scale(1.5); opacity: 0; } }
   @keyframes lv-pulse-skel { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
-  .lv-anim.lv-screen > * { animation: lv-rise var(--lv-t-slow) var(--lv-ease) backwards; }
-  .lv-anim.lv-screen > *:nth-child(2) { animation-delay: 30ms; }
-  .lv-anim.lv-screen > *:nth-child(3) { animation-delay: 60ms; }
-  .lv-anim.lv-screen > *:nth-child(4) { animation-delay: 75ms; }
-  .lv-anim.lv-screen > *:nth-child(5) { animation-delay: 90ms; }
-  .lv-anim.lv-screen > *:nth-child(6) { animation-delay: 105ms; }
-  .lv-anim.lv-screen > *:nth-child(7) { animation-delay: 120ms; }
-  .lv-anim.lv-screen > *:nth-child(8) { animation-delay: 135ms; }
-  .lv-anim .lv-mod:nth-child(2) { animation: lv-rise var(--lv-t-slow) var(--lv-ease) 40ms backwards; }
-  .lv-anim .lv-mod:nth-child(3) { animation: lv-rise var(--lv-t-slow) var(--lv-ease) 80ms backwards; }
-  .lv-anim .lv-mod:nth-child(4) { animation: lv-rise var(--lv-t-slow) var(--lv-ease) 120ms backwards; }
-  .lv-anim .lv-mod:nth-child(5) { animation: lv-rise var(--lv-t-slow) var(--lv-ease) 160ms backwards; }
-  .lv-anim .lv-mod:nth-child(6) { animation: lv-rise var(--lv-t-slow) var(--lv-ease) 200ms backwards; }
-  .lv-anim .lv-mod:nth-child(7) { animation: lv-rise var(--lv-t-slow) var(--lv-ease) 240ms backwards; }
+  .lv-anim.lv-screen > * { animation: none; }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
   }
@@ -5288,6 +5275,7 @@ body.theme--dark .lv-home {
   }
   .lv-quick-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
   .lv-quick-toast { font-size: 12px; color: var(--lv-ok); background: var(--lv-ok-soft); padding: 6px 9px; border-radius: 6px; }
+  .lv-quick-error { font-size: 12px; color: var(--lv-danger); background: var(--lv-danger-soft); padding: 6px 9px; border-radius: 6px; }
   .lv-spend-list { display: grid; gap: 9px; }
   .lv-spend-item { display: grid; gap: 4px; }
   .lv-spend-row { display: flex; align-items: baseline; justify-content: space-between; font-size: 13px; span { color: var(--lv-tx-2); } b { font-weight: 600; color: var(--lv-tx); font-variant-numeric: tabular-nums; } }
@@ -5612,13 +5600,8 @@ body.theme--dark .lv-home-dialog {
   --b3-theme-secondary: var(--lv-surface-2);
 }
 
-/* ══════════ 按钮专项：按压反馈 / 忙碌态拦截 / 文字显示 ══════════ */
+/* ══════════ 按钮专项：忙碌态拦截 / 文字显示 ══════════ */
 :is(.lv-home, .lv-home-dialog, .lv-settings) {
-    /* 主次按钮按压反馈（禁用态不响应） */
-    :is(.lv-btn, .lv-iconbtn, .b3-button, button):not(:disabled):not([aria-busy="true"]):active {
-        transform: scale(0.97);
-    }
-
     /* 忙碌态：拦截连点 + 视觉降透明（saving/migrationBusy 等已同时 disabled 双保险） */
     button[aria-busy="true"] {
         pointer-events: none;

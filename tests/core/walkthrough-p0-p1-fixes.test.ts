@@ -231,7 +231,7 @@ describe("小驴管家真核走查 P0/P1 专项回归", () => {
         expect(overviewSrc).toContain('role="menuitem"');
         expect(overviewSrc).toContain("handleToolsKeydown");
         expect(overviewSrc).toContain("handleToolsPointerDown");
-        expect(overviewSrc).toContain('t("home.quickFuelRequired")');
+        expect(overviewSrc).toContain('t("home.quickTitleRequired")');
         expect(overviewSrc).not.toContain('ensureModuleTargetRef(plugin, "vehicles").catch(() => undefined)');
         expect(overviewSrc).toContain("onDestroy(");
 

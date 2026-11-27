@@ -47,7 +47,12 @@
     import { createDefaultGuestConfig, filterGuestVisibleModules } from "@/core/guest-mode";
     import { getQuickTemplates } from "@/core/quick-templates";
 
-    let { plugin, t, version }: { plugin: HomePluginLike; t: (k: string) => string; version?: number } = $props();
+    let { plugin, t, version, activeLedger: propActiveLedger }: {
+        plugin: HomePluginLike;
+        t: (k: string) => string;
+        version?: number;
+        activeLedger?: string;
+    } = $props();
     const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
     // Ledger module selector includes provisioned and enabled-but-unprovisioned modules.
@@ -63,7 +68,7 @@
     });
     // 初始快照为设计意图（activeLedger 由模块卡/快速记录预选）
     // svelte-ignore state_referenced_locally
-    let active = $state(plugin.activeLedger ?? "certs");
+    let active = $state(propActiveLedger ?? plugin.activeLedger ?? "certs");
     let rows: any[] = $state([]);
     // Preserve raw columns created directly in the host database view.
     let avCols: any[] = $state([]);
@@ -260,9 +265,12 @@
     // Resolve only enabled modules. A disabled module may still have an old
     // dbRef in settings; exposing that ref here would show stale rows after a
     // settings change and make the empty-state actions misleading.
+    let colVisTick = $state(0);
     const schemaKeys = $derived<string[]>(ref?.columns ? Object.keys(ref.columns) : []);
     const defaultTableKeys = $derived(computeTableKeys(schemaKeys, plugin.schemaCatalog?.[active]?.columns));
     const tableKeys = $derived.by(() => {
+        void version;
+        void colVisTick;
         const custom = plugin.settings?.columnVisibility?.[active];
         if (Array.isArray(custom) && custom.length > 0) {
             const filtered = custom.filter((k) => schemaKeys.includes(k));
@@ -286,12 +294,14 @@
             next = [...current, k];
         }
         plugin.settings.columnVisibility[active] = next;
+        colVisTick += 1;
         await saveSettings(plugin, plugin.settings);
     }
 
     async function handleResetColumns() {
         if (plugin.settings?.columnVisibility?.[active]) {
             delete plugin.settings.columnVisibility[active];
+            colVisTick += 1;
             await saveSettings(plugin, plugin.settings);
             showMessage(t("ledger.columnResetSuccess"), 2000, "info");
         }
@@ -302,7 +312,7 @@
         return resolvePinnedLedgers(plugin.settings, ledgers.map((l) => l.id)).slice(0, 5);
     });
 
-    function switchLedgerTo(next: string) {
+    function switchLedgerTo(next: string, notifyHost = true) {
         if (next !== active && newRecordOpen) {
             showMessage(t("ledger.draftModuleSwitchBlocked"), 5000, "info");
             return;
@@ -315,6 +325,7 @@
         selectedItemIds = [];
         plugin.activeLedger = active;
         searchText = "";
+        if (notifyHost) plugin.emitHubChanged?.();
     }
 
     async function runExport(action: "csv" | "archive" | "print" | "ics") {
@@ -449,9 +460,16 @@
     }
     let lastLoadedActive = "";
     $effect(() => {
+        const externalTarget = propActiveLedger || plugin.activeLedger;
+        if (externalTarget && externalTarget !== active && ledgers.some((entry) => entry.id === externalTarget)) {
+            untrack(() => switchLedgerTo(externalTarget, false));
+        }
+    });
+    $effect(() => {
         void version;
         void plugin.scan?.scannedAt;
         void ref?.avId;
+        void plugin.pendingActivityTarget?.requestId;
         const currentActive = active;
         const isSwitch = currentActive !== lastLoadedActive;
         lastLoadedActive = currentActive;
@@ -460,11 +478,6 @@
         untrack(() => {
             void load(isSwitch);
         });
-    });
-    $effect(() => {
-        const handler = () => void handleToolbarModal("location-index");
-        window.addEventListener("siyuan-home:open-location", handler);
-        return () => window.removeEventListener("siyuan-home:open-location", handler);
     });
 
     const missingSchemaCols = $derived(computeMissingSchemaColumns(ref?.columns, avCols, plugin.schemaCatalog?.[active]?.columns));

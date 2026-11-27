@@ -181,20 +181,25 @@ export async function renderVehicleEnergySection(options: VehicleEnergySectionOp
         cancel.onclick = () => dialog.destroy();
         save.onclick = async () => {
             clearFieldErrors();
-            const date = (controls.date as HTMLInputElement).value;
-            const odometer = Number((controls.odometer as HTMLInputElement).value);
-            const quantity = Number((controls.quantity as HTMLInputElement).value);
+            const date = (controls.date as HTMLInputElement).value || localDateKey(new Date());
+            const odometerText = (controls.odometer as HTMLInputElement).value.trim();
+            const quantityText = (controls.quantity as HTMLInputElement).value.trim();
+            const odometer = odometerText ? Number(odometerText) : 0;
+            const quantity = quantityText ? Number(quantityText) : 0;
             const priceText = (controls.unitPrice as HTMLInputElement).value.trim();
             const costText = (controls.totalCost as HTMLInputElement).value.trim();
             const unitPrice = priceText ? Number(priceText) : undefined;
             const totalCost = costText ? Number(costText) : undefined;
 
             const invalid: string[] = [];
-            if (!date) invalid.push("date");
-            if (!Number.isFinite(odometer) || odometer <= 0) invalid.push("odometer");
-            if (!Number.isFinite(quantity) || quantity <= 0) invalid.push("quantity");
+            if (odometerText !== "" && (!Number.isFinite(odometer) || odometer < 0)) invalid.push("odometer");
+            if (quantityText !== "" && (!Number.isFinite(quantity) || quantity < 0)) invalid.push("quantity");
             if (unitPrice !== undefined && (!Number.isFinite(unitPrice) || unitPrice < 0)) invalid.push("unitPrice");
             if (totalCost !== undefined && (!Number.isFinite(totalCost) || totalCost < 0)) invalid.push("totalCost");
+            const hasAnyMeasurement = odometer > 0 || quantity > 0 || (totalCost !== undefined && totalCost > 0);
+            if (!hasAnyMeasurement && invalid.length === 0) {
+                invalid.push("quantity");
+            }
             if (invalid.length) {
                 const first = invalid[0];
                 for (const key of invalid) markFieldError(key, t("fuel.invalidField").replace("${field}", t(`fuel.field.${key}`)));
@@ -236,10 +241,14 @@ export async function renderVehicleEnergySection(options: VehicleEnergySectionOp
                     }
                     const effectiveAmount = totalCost !== undefined
                         ? totalCost
-                        : (unitPrice !== undefined ? quantity * unitPrice : undefined);
+                        : (unitPrice !== undefined && quantity > 0 ? quantity * unitPrice : undefined);
                     const fullText = full.checked ? (isFuel ? "已加满" : "已充满") : "";
-                    const stationText = entry.station ? ` · ${entry.station}` : "";
-                    const diaryText = `${isFuel ? "🚗 车辆加油" : "🚗 车辆充电"}：${quantity}${isFuel ? "L" : "kWh"}${effectiveAmount !== undefined ? ` · ¥${effectiveAmount.toFixed(2)}` : ""}${fullText ? ` · ${fullText}` : ""} (${odometer}km)${stationText} #车辆 #${isFuel ? "加油" : "充电"}`;
+                    const qtyPart = quantity > 0 ? `${quantity}${isFuel ? "L" : "kWh"}` : "";
+                    const amtPart = effectiveAmount !== undefined ? `¥${effectiveAmount.toFixed(2)}` : "";
+                    const stationText = entry.station ? `${entry.station}` : "";
+                    const details = [qtyPart, amtPart, fullText, stationText].filter(Boolean).join(" · ");
+                    const milePart = odometer > 0 ? ` (${odometer}km)` : "";
+                    const diaryText = `${isFuel ? "🚗 车辆加油" : "🚗 车辆充电"}${details ? `：${details}` : ""}${milePart} #车辆 #${isFuel ? "加油" : "充电"}`;
                     const res = await recordHighFrequencyDiaryEvent(plugin, {
                         module: "vehicles",
                         action: kind,
@@ -249,8 +258,8 @@ export async function renderVehicleEnergySection(options: VehicleEnergySectionOp
                         recordedAt: new Date().toISOString(),
                         text: diaryText,
                         amount: effectiveAmount !== undefined ? effectiveAmount.toFixed(2) : undefined,
-                        quantity,
-                        odometer,
+                        quantity: quantity > 0 ? quantity : undefined,
+                        odometer: odometer > 0 ? odometer : undefined,
                     });
                     diaryMeta = { diaryEventId: res.eventId, diaryBlockId: res.blockId, diaryDocId: res.docId };
                 } catch { /* soft */ }
@@ -415,10 +424,12 @@ export async function renderVehicleEnergySection(options: VehicleEnergySectionOp
                 line.dataset.lvActivityId = rowLogActivityId(active, row.itemID, kind === "fuel" ? "fuelings" : "chargings", entry as unknown as Record<string, unknown>);
                 if (line.dataset.lvActivityId === activityTarget?.activityId) markActivityLine(line);
 
-                const volume = `${compactNumber(entry.quantity)} ${unit}`;
+                const volume = entry.quantity > 0 ? `${compactNumber(entry.quantity)} ${unit}` : "";
                 const type = isFuel ? (entry.fuelGrade ? t(`fuel.option.${entry.fuelGrade}`) : "") : (entry.chargingMode ? t(`fuel.option.${entry.chargingMode}`) : "");
+                const odoStr = entry.odometer > 0 ? `${formatAmount(entry.odometer)} ${t("fuel.km")}` : "";
                 const price = typeof entry.totalCost === "number" ? `${formatAmount(entry.totalCost)} ${t("fuel.currency")}` : typeof entry.unitPrice === "number" ? `${compactNumber(entry.unitPrice)} ${t("fuel.unitPrice")}` : t("fuel.costUnknown");
-                const descText = `${entry.date} · ${volume}${type ? ` · ${type}` : ""} · ${formatAmount(entry.odometer)} ${t("fuel.km")}${entry.full ? ` · ${t(isFuel ? "fuel.fullTankShort" : "fuel.fullChargeShort")}` : ""} · ${price}${entry.station ? ` · ${entry.station}` : ""}`;
+                const fullStr = entry.full ? t(isFuel ? "fuel.fullTankShort" : "fuel.fullChargeShort") : "";
+                const descText = [entry.date, volume, type, odoStr, fullStr, price, entry.station].filter(Boolean).join(" · ");
                 const desc = mk("span", "lv-flex-wrap-anywhere", descText);
                 const del = mk("button", "b3-button b3-button--text lv-btn-text-sm", t("delete")) as HTMLButtonElement;
                 const edit = mk("button", "b3-button b3-button--text lv-btn-text-sm", t("members.edit")) as HTMLButtonElement;

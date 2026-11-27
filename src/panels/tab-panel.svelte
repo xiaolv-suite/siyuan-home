@@ -23,6 +23,7 @@
         plugin: IHomeUIContext;
         t: (key: string) => string;
         version?: number;
+        activeLedger?: string;
         initialScanError?: string;
         onRetryScan?: () => void;
         onCapture?: (moduleId?: string) => void;
@@ -37,6 +38,7 @@
     let homeEl: HTMLElement;
     let mainStageEl: HTMLElement;
     let restoreTimers: number[] = [];
+    const screenCache = new Map<ScreenId, ScreenComponent>();
     // In Svelte 5 runes mode a capitalized component reference is dynamic by
     // default. Keeping this reference capitalized avoids the deprecated
     // <svelte:component> wrapper while preserving lazy loading behavior.
@@ -127,6 +129,13 @@
     async function loadScreen(target: ScreenId): Promise<void> {
         const request = ++screenLoadRequest;
         screenLoadError = "";
+        const cached = screenCache.get(target);
+        if (cached) {
+            ScreenView = cached;
+            loadedScreen = target;
+            if (screen === target) restoreScroll(target);
+            return;
+        }
         try {
             const module = target === "overview"
                 ? await import("./screens/overview.svelte")
@@ -137,8 +146,10 @@
                         : target === "library"
                             ? await import("./screens/module-library.svelte")
                             : await import("./screens/members.svelte");
+            const comp = module.default as unknown as ScreenComponent;
+            screenCache.set(target, comp);
             if (request !== screenLoadRequest) return;
-            ScreenView = module.default as unknown as ScreenComponent;
+            ScreenView = comp;
             loadedScreen = target;
             // Browser back/forward changes `screen` through popstate without
             // going through gotoScreen. Re-apply restoration after the lazy
@@ -189,13 +200,8 @@
     function openLedger(moduleId: string) {
         activeLedger = moduleId;
         plugin.setActiveLedger(moduleId);
-        if (screen === "ledger") {
-            // Re-trigger ledger screen active module sync cleanly
-            screen = "overview";
-            requestAnimationFrame(() => gotoScreen("ledger"));
-            return;
-        }
-        gotoScreen("ledger");
+        version += 1;
+        if (screen !== "ledger") gotoScreen("ledger");
     }
 
     function openActivityTarget(target: Omit<ActivityTarget, "requestId">) {
@@ -206,21 +212,10 @@
         const requestId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
         session.scrollTop.ledger = 0;
         activeLedger = target.moduleId;
-        if (screen === "ledger") {
-            // Recreate Ledger so its local selected module follows activeLedger
-            // and its successful load can consume the new one-shot target.
-            screen = "overview";
-            writeScreenHistory("overview", "replace");
-            requestAnimationFrame(() => {
-                plugin.pendingActivityTarget = { ...target, requestId };
-                plugin.setActiveLedger(target.moduleId);
-                gotoScreen("ledger");
-            });
-            return;
-        }
         plugin.pendingActivityTarget = { ...target, requestId };
         plugin.setActiveLedger(target.moduleId);
-        gotoScreen("ledger");
+        version += 1;
+        if (screen !== "ledger") gotoScreen("ledger");
     }
     // R6（2026-10-09）：对外入口（状态栏角标/服务桥 openReminders/命令面板）在面板已挂载时
     // 直切页签——pendingScreen 只在挂载时消费，SiYuan 恢复的旧页签路径永远走不到挂载消费
@@ -229,9 +224,7 @@
             if (isScreen(s)) {
                 gotoScreen(s);
             } else {
-                activeLedger = s;
-                plugin.setActiveLedger(s);
-                gotoScreen("ledger");
+                openLedger(s);
             }
         };
         plugin.panelScreenSwitch = switchScreen;
@@ -298,8 +291,16 @@
             }
         };
         const storeHandler = () => {
-            plugin.setActiveLedger?.("stock");
-            gotoScreen("ledger");
+            openLedger("stock");
+        };
+        const locationHandler = async () => {
+            try {
+                const { openLocationSearchModal } = await import("@/core/overview-modals");
+                const allReminders = plugin.scan?.reminders ?? plugin.runtime?.cache?.reminders ?? [];
+                await openLocationSearchModal({ plugin, allReminders, t, DialogCls: Dialog, showMessageFn: showMessage });
+            } catch (err) {
+                console.error("[siyuan-home] failed to open location index modal", err);
+            }
         };
         const events = [
             ["siyuan-home:open-capture", captureHandler],
@@ -307,6 +308,7 @@
             ["siyuan-home:open-emergency", emergencyHandler],
             ["siyuan-home:open-life-index", lifeIndexHandler],
             ["siyuan-home:open-store", storeHandler],
+            ["siyuan-home:open-location", locationHandler],
         ] as const;
         for (const [e, fn] of events) window.addEventListener(e, fn as any);
         return () => { for (const [e, fn] of events) window.removeEventListener(e, fn as any); };
@@ -562,7 +564,7 @@
                                 <span class="lv-skel lv-skel--w64-h12" aria-hidden="true"></span>
                             </div>
                         {:else}
-                            <ScreenView {plugin} {t} {version} {initialScanError} onRetryScan={() => refreshInitialScan(true)} onCapture={(moduleId?: string) => openCapture(moduleId)} onGoto={(s: ScreenId) => gotoScreen(s)} />
+                            <ScreenView {plugin} {t} {version} {activeLedger} {initialScanError} onRetryScan={() => refreshInitialScan(true)} onCapture={(moduleId?: string) => openCapture(moduleId)} onGoto={(s: ScreenId) => gotoScreen(s)} />
                         {/if}
                     </ErrorBoundary>
                 </div>

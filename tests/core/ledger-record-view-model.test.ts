@@ -79,8 +79,8 @@ describe("ledger-record-view-model (台账录入视图模型与字段校验)", (
         // 保存中禁止重复点击
         expect(canSubmitRecord(true, "证件", true, "certs", "id")).toBe(false);
 
-        // 证件台账未选分类禁止提交
-        expect(canSubmitRecord(false, "证件", true, "certs", "")).toBe(false);
+        // 证件台账未选分类也允许提交（精简必填项，仅保留名称必填）
+        expect(canSubmitRecord(false, "证件", true, "certs", "")).toBe(true);
 
         // 有输入但缺失名称禁止提交
         expect(canSubmitRecord(false, "", true, "certs", "id")).toBe(false);

@@ -177,6 +177,18 @@
 
 <svelte:window onpointerdowncapture={handleWindowPointerDown} onkeydown={handleWindowKeydown} />
 
+<div class="lv-ledger-head">
+    <div>
+        <h1>{ledgers.length > 0 ? t(`module.${active}`) : t("tab.ledger")}</h1>
+        <p>{ledgers.length > 0 && t(`module.${active}.desc`) !== `module.${active}.desc` ? t(`module.${active}.desc`) : t("ledger.subtitle")}</p>
+    </div>
+    {#if ledgers.length > 0 && ref?.avId}
+        <span class="lv-pill-badge lv-num">
+            {filteredRowsCount} {t("mod.records")}
+        </span>
+    {/if}
+</div>
+
 <div class="lv-toolbar lv-ledger-toolbar" class:is-mobile-filter-open={mobileFilterOpen}>
     {#if ledgers.length > 0}
         <select class="b3-select lv-ledger-mod-select" value={active} onchange={handleSwitchLedger} aria-label={t("ledger.switchLedger")}>
@@ -194,7 +206,6 @@
             <button type="button" class="b3-button b3-button--outline" onclick={() => plugin.openSetting()}>{t("startGuide.openSettings")}</button>
         </div>
     {/if}
-    <span class="fn__flex-1"></span>
     {#if rebuilding}
         <span class="lv-caption">{t("diag.rebuilding")}</span>
     {:else if ledgers.length === 0}

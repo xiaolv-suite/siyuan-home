@@ -8,8 +8,8 @@ import { confirm } from "@/libs/dialog";
 import { selectCellContent } from "./avcell";
 import { localDateKey, parseDate } from "./hub/rule";
 import { saveSettings } from "./settings";
-import { saveRuntime } from "./hub/runtime";
 import { homeInline } from "@/libs/notice";
+import { renderEditableFormFields } from "./record-form";
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -290,117 +290,123 @@ export function renderDrawerEditMode(options: RenderDrawerEditModeOptions): void
         more.hidden = true;
     }
 
-    import("./record-form").then(({ renderEditableFormFields }) => {
-        const inputs = renderEditableFormFields({
-            container: body,
-            schemaCols,
-            columns: ref.columns!,
-            rowCells: row.cells,
-            t,
-            rawFromValueFn,
-            hasContactsBridge: true,
-            onPickContact: pickFromContactsFn,
-        });
+    const inputs = renderEditableFormFields({
+        container: body,
+        schemaCols,
+        columns: ref.columns!,
+        rowCells: row.cells,
+        t,
+        rawFromValueFn,
+        hasContactsBridge: true,
+        onPickContact: pickFromContactsFn,
+    });
 
-        const errorBox = document.createElement("div");
-        errorBox.className = "lv-record-error";
-        errorBox.setAttribute("role", "alert");
-        errorBox.style.display = "none";
-        body.appendChild(errorBox);
+    const errorBox = document.createElement("div");
+    errorBox.className = "lv-record-error";
+    errorBox.setAttribute("role", "alert");
+    errorBox.style.display = "none";
+    body.appendChild(errorBox);
 
-        const save = dlg.element.querySelector("#lv-detail-edit") as HTMLButtonElement | null;
-        if (save) save.textContent = t("save");
-        const cancel = dlg.element.querySelector("#lv-detail-close") as HTMLButtonElement | null;
-        if (cancel) {
-            cancel.textContent = t("cancel");
-            cancel.onclick = () => onCancel();
+    const save = dlg.element.querySelector("#lv-detail-edit") as HTMLButtonElement | null;
+    if (save) save.textContent = t("save");
+    const cancel = dlg.element.querySelector("#lv-detail-close") as HTMLButtonElement | null;
+    if (cancel) {
+        cancel.textContent = t("cancel");
+        cancel.onclick = () => onCancel();
+    }
+
+    if (!save) return;
+    save.onclick = async () => {
+        if (save.disabled) return;
+        if (plugin.runtime?.guestModeActive) {
+            showMessageFn(t("guest.writeBlocked"), 3500, "info");
+            return;
         }
+        save.disabled = true;
+        if (cancel) cancel.disabled = true;
+        errorBox.style.display = "none";
+        const failed: string[] = [];
+        let changed = 0;
+        let personChanged = false;
+        const personKeyID = ref.columns?.person;
+        const previousFavorSync = plugin.runtime?.favorSyncs?.[row.itemID];
+        const submitNonce = (() => {
+            try { return crypto.randomUUID(); }
+            catch { return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`; }
+        })();
 
-        if (!save) return;
-        save.onclick = async () => {
-            if (save.disabled) return;
-            save.disabled = true;
-            if (cancel) cancel.disabled = true;
-            errorBox.style.display = "none";
-            const failed: string[] = [];
-            let changed = 0;
-            let personChanged = false;
-            const personKeyID = ref.columns?.person;
-            const previousFavorSync = plugin.runtime?.favorSyncs?.[row.itemID];
+        try {
+            for (const e of inputs) {
+                const v = e.get();
+                const orig = rawFromValueFn(e.type, row.cells[e.keyID]);
+                const same = e.type === "checkbox"
+                    ? v === orig
+                    : e.type === "mSelect"
+                        ? JSON.stringify(Array.isArray(v) ? v : []) === JSON.stringify(Array.isArray(orig) ? orig : [])
+                        : String(v) === String(orig);
+                if (same) continue;
 
-            try {
-                for (const e of inputs) {
-                    const v = e.get();
-                    const orig = rawFromValueFn(e.type, row.cells[e.keyID]);
-                    const same = e.type === "checkbox"
-                        ? v === orig
-                        : e.type === "mSelect"
-                            ? JSON.stringify(Array.isArray(v) ? v : []) === JSON.stringify(Array.isArray(orig) ? orig : [])
-                            : String(v) === String(orig);
-                    if (same) continue;
-
-                    try {
-                        const { cellValue } = await import("./avcell");
-                        const { setCellResilient } = await import("./siyuan");
-                        const nextCell = cellValue(e.type, v, { allowEmptyNumber: true });
-                        const writeRes = await setCellResilient({
-                            avID: ref.avId!,
-                            keyID: e.keyID,
-                            itemID: row.itemID,
-                            value: nextCell,
-                            plugin,
-                            moduleId: active,
-                            colKey: e.colKey,
-                            ref: ref as any,
-                            requestOptions: {
-                                idempotencyKey: `ledger:detail-edit:${row.itemID}:${e.keyID}:${JSON.stringify(nextCell)}`,
-                                retries: 1,
-                            },
-                        });
-                        row.cells[writeRes.keyID] = nextCell;
-                        changed++;
-                        if (personKeyID && (e.keyID === personKeyID || writeRes.keyID === personKeyID)) personChanged = true;
-                    } catch {
-                        failed.push(e.label);
-                    }
+                try {
+                    const { cellValue } = await import("./avcell");
+                    const { setCellResilient } = await import("./siyuan");
+                    const nextCell = cellValue(e.type, v, { allowEmptyNumber: true });
+                    const writeRes = await setCellResilient({
+                        avID: ref.avId!,
+                        keyID: e.keyID,
+                        itemID: row.itemID,
+                        value: nextCell,
+                        plugin,
+                        moduleId: active,
+                        colKey: e.colKey,
+                        ref: ref as any,
+                        requestOptions: {
+                            idempotencyKey: `ledger:detail-edit:${row.itemID}:${e.keyID}:${submitNonce}`,
+                            retries: 1,
+                        },
+                    });
+                    row.cells[writeRes.keyID] = nextCell;
+                    changed++;
+                    if (personKeyID && (e.keyID === personKeyID || writeRes.keyID === personKeyID)) personChanged = true;
+                } catch {
+                    failed.push(e.label);
                 }
+            }
 
-                if (personChanged && previousFavorSync) {
-                    delete plugin.runtime.favorSyncs[row.itemID];
-                    try {
-                        const { saveRuntime } = await import("./hub/runtime");
-                        await saveRuntime(plugin, plugin.runtime);
-                    } catch (err) {
-                        plugin.runtime.favorSyncs = { ...(plugin.runtime.favorSyncs ?? {}), [row.itemID]: previousFavorSync };
-                        showMessageFn(t("ledger.saveFailed").replace("${msg}", errMsg(err)), 6000, "error");
-                    }
+            if (personChanged && previousFavorSync) {
+                delete plugin.runtime.favorSyncs[row.itemID];
+                try {
+                    const { saveRuntime } = await import("./hub/runtime");
+                    await saveRuntime(plugin, plugin.runtime);
+                } catch (err) {
+                    plugin.runtime.favorSyncs = { ...(plugin.runtime.favorSyncs ?? {}), [row.itemID]: previousFavorSync };
+                    showMessageFn(t("ledger.saveFailed").replace("${msg}", errMsg(err)), 6000, "error");
                 }
+            }
 
-                if (failed.length > 0) {
-                    if (changed > 0) {
-                        await onReload();
-                        try { await plugin.refreshHub?.([active]); } catch { /* soft */ }
-                    }
-                    errorBox.textContent = t("ledger.editSavePartial").replace("${fields}", failed.join(", "));
-                    errorBox.style.display = "block";
-                    save.disabled = false;
-                    if (cancel) cancel.disabled = false;
-                    return;
-                }
-
-                dlg.destroy();
+            if (failed.length > 0) {
                 if (changed > 0) {
                     await onReload();
                     try { await plugin.refreshHub?.([active]); } catch { /* soft */ }
                 }
-                showMessageFn(t("ledger.editSaved"), 2500, "info");
-            } catch (err) {
-                showMessageFn(t("ledger.saveFailed").replace("${msg}", errMsg(err)), 6000, "error");
+                errorBox.textContent = t("ledger.editSavePartial").replace("${fields}", failed.join(", "));
+                errorBox.style.display = "block";
                 save.disabled = false;
                 if (cancel) cancel.disabled = false;
+                return;
             }
-        };
-    });
+
+            dlg.destroy();
+            if (changed > 0) {
+                await onReload();
+                try { await plugin.refreshHub?.([active]); } catch { /* soft */ }
+            }
+            showMessageFn(t("ledger.editSaved"), 2500, "info");
+        } catch (err) {
+            showMessageFn(t("ledger.saveFailed").replace("${msg}", errMsg(err)), 6000, "error");
+            save.disabled = false;
+            if (cancel) cancel.disabled = false;
+        }
+    };
 }
 
 export interface RenderDrawerDocTemplatesOptions {
@@ -527,23 +533,11 @@ export function bindDrawerRowOperations(options: BindDrawerRowOperationsOptions)
                 return;
             }
             confirm(t("ledger.delTitle"), t("ledger.delBody").replace("${name}", (ref.columns?.name && cellTextFn(row.cells?.[ref.columns.name])) || t("ledger.detail")), async () => {
+                const deletedTitle = (ref.columns?.name && cellTextFn(row.cells?.[ref.columns.name])) || t("ledger.detail");
                 try {
-                    // 安全回收站快照留存：先入回收站再行物理删除
-                    if (plugin.runtime) {
-                        const trashList = plugin.runtime.trash ?? [];
-                        trashList.unshift({
-                            id: row.itemID,
-                            moduleId: active,
-                            title: (ref.columns?.name && cellTextFn(row.cells?.[ref.columns.name])) || t("ledger.detail"),
-                            deletedAt: new Date().toISOString(),
-                            rowSnapshot: JSON.parse(JSON.stringify(row)),
-                        });
-                        if (trashList.length > 50) trashList.length = 50; // 滚动上限 50 条
-                        plugin.runtime.trash = trashList;
-                    }
                     const { removeLedgerRows } = await import("./siyuan");
                     await removeLedgerRows(ref.avId!, [row.itemID], {
-                        idempotencyKey: `ledger:delete:${ref.avId!}:${row.itemID}`,
+                        idempotencyKey: `ledger:delete:${ref.avId!}:${row.itemID}:${Date.now()}`,
                         retries: 1,
                     });
                 } catch (e) {
@@ -571,8 +565,21 @@ export function bindDrawerRowOperations(options: BindDrawerRowOperationsOptions)
                 }
                 try {
                     const { cleanupRowRuntimeData } = await import("./hub/runtime");
-                    cleanupRowRuntimeData(plugin.runtime, row.itemID);
-                    await saveRuntime(plugin, plugin.runtime);
+                    const { withRuntime } = await import("./hub/actions");
+                    const rowSnapshot = JSON.parse(JSON.stringify(row));
+                    await withRuntime(plugin, (rt) => {
+                        const trashList = rt.trash ?? [];
+                        trashList.unshift({
+                            id: row.itemID,
+                            moduleId: active,
+                            title: deletedTitle,
+                            deletedAt: new Date().toISOString(),
+                            rowSnapshot,
+                        });
+                        if (trashList.length > 200) trashList.length = 200;
+                        rt.trash = trashList;
+                        cleanupRowRuntimeData(rt, row.itemID);
+                    });
                 } catch (e) {
                     followupErrors.push(errMsg(e));
                 }

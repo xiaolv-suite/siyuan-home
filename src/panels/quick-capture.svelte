@@ -16,6 +16,7 @@
     import type { HomeSettings } from "@/types";
     import UiIcon from "@/ui/icon.svelte";
     import type { ParsedCaptureResult } from "@/core/block-capture";
+    import { hasBlockingDialogAbove } from "@/core/dialog-a11y";
 
     interface ICapturePluginLike {
         i18n: Record<string, unknown>;
@@ -75,10 +76,12 @@
     }
     let pendingModuleId = $state<string | undefined>();
     let pendingRowId = $state<string | undefined>();
+    let modalEl = $state<HTMLDivElement | undefined>();
     let wasOpen = false;
     $effect(() => {
         if (open && !wasOpen) {
             wasOpen = true;
+            document.querySelector(".lv-main-stage")?.classList.add("lv-scroll-locked");
             document.querySelector(".lv-home")?.classList.add("lv-scroll-locked");
             const reqMode = plugin.runtime?.hubQuickMode;
             const reqSub = plugin.runtime?.hubQuickEventSub;
@@ -97,6 +100,7 @@
                 : (modules[0] ?? "");
         } else if (!open) {
             wasOpen = false;
+            document.querySelector(".lv-main-stage")?.classList.remove("lv-scroll-locked");
             document.querySelector(".lv-home")?.classList.remove("lv-scroll-locked");
         } else if (!identityPending && !pendingRowId && moduleId && !modules.includes(moduleId)) {
             const last = plugin.runtime?.hubQuickModule;
@@ -133,6 +137,12 @@
         if (!moduleId) return;
         if (!currentModuleId || currentModuleId !== moduleId) {
             if (currentModuleId) valuesByModule = { ...valuesByModule, [currentModuleId]: { ...values } };
+            if (currentModuleId && !pendingRowId) {
+                rowIdentity = undefined;
+                saveOperationKey = undefined;
+                identityPending = false;
+                pendingModuleId = undefined;
+            }
             currentModuleId = moduleId;
             values = { ...(valuesByModule[moduleId] ?? {}) };
             initSmartDefaults();
@@ -194,8 +204,16 @@
     }
     function onWindowKeydown(e: KeyboardEvent) {
         if (!open) return;
+        if (e.isComposing || e.keyCode === 229) return;
+        if (hasBlockingDialogAbove(modalEl)) return;
         if (showDiscardConfirm) {
-            if (e.key === "Escape") { e.preventDefault(); showDiscardConfirm = false; return; }
+            if (e.key === "Escape") {
+                e.preventDefault();
+                e.stopPropagation();
+                e.stopImmediatePropagation?.();
+                showDiscardConfirm = false;
+                return;
+            }
             if (e.key === "Tab") {
                 const card = document.querySelector(".lv-sheet-confirm-card");
                 if (card) {
@@ -216,7 +234,14 @@
             return;
         }
         if (saving) return;
-        if (e.key === "Escape") { e.preventDefault(); close(); return; }
+        if (e.key === "Escape") {
+            if (e.defaultPrevented) return;
+            e.preventDefault();
+            e.stopPropagation();
+            e.stopImmediatePropagation?.();
+            close();
+            return;
+        }
         if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
             e.preventDefault();
             if (captureTab === "event") {
@@ -279,6 +304,12 @@
         }
         const vv = window.visualViewport;
         const onResize = () => {
+            const hostVvEl = modalEl?.closest<HTMLElement>(".b3-dialog--lvmobile, .lv-mobile-host");
+            const hostHandlesVv = Boolean(hostVvEl?.style?.getPropertyValue("--lv-vv-h"));
+            if (hostHandlesVv) {
+                keyboardOffset = 0;
+                return;
+            }
             const heightDiff = window.innerHeight - vv.height;
             keyboardOffset = heightDiff > 120 ? Math.max(0, heightDiff - 20) : 0;
         };
@@ -344,6 +375,7 @@
             });
 
             if (!result.success) {
+                if (result.pendingRowId) pendingRowId = result.pendingRowId;
                 if (result.pendingModuleId) pendingModuleId = result.pendingModuleId;
                 if (result.fieldErrors) fieldErrors = result.fieldErrors;
                 if (result.error) saveError = result.error;
@@ -438,7 +470,7 @@
 
 <!-- 267 波：.lv-mask/.lv-modal（07 §10）首次投产；常驻挂载 + .open 切换保住出入场过渡与草稿 -->
 <div class="lv-mask" class:open aria-hidden="true" onclick={close}></div>
-<div class="lv-modal" class:open role="dialog" aria-modal="true" aria-labelledby="lv-capture-title" aria-busy={saving} tabindex="-1" inert={!open}>
+<div bind:this={modalEl} class="lv-modal" class:open role="dialog" aria-modal="true" aria-labelledby="lv-capture-title" aria-busy={saving} tabindex="-1" inert={!open}>
     <div class="lv-sheet" style={keyboardOffset > 0 ? `transform:translateY(-${Math.min(keyboardOffset, 160)}px); max-height: calc(100% - ${Math.min(keyboardOffset, 160)}px);` : undefined}>
         {#if showDiscardConfirm}
             <QuickCaptureConfirm

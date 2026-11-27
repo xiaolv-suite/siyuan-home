@@ -6,6 +6,7 @@
 import type { AvRow } from "./siyuan";
 import type { AvCellLike } from "./avcell";
 import { bindDialogA11y } from "./dialog-a11y";
+import { escapeHtml } from "./modal-shell";
 
 const mk = (t: string, c = "", s = "") => {
     const el = document.createElement(t);
@@ -450,7 +451,7 @@ export function openMealPlanDialog(options: MealPlanDialogOptions): void {
         const metrics = mk("div", "lv-metric-grid-4");
         const makeBox = (cap: string, v: string | number, sub?: string, colorClass?: string) => {
             const d = mk("div", "lv-metric-item");
-            d.innerHTML = `<span class="lv-caption">${cap}</span><b class="lv-num lv-metric-val${colorClass ? ` ${colorClass}` : ""}">${v}</b>${sub ? `<span class="lv-caption">${sub}</span>` : ""}`;
+            d.innerHTML = `<span class="lv-caption">${escapeHtml(cap)}</span><b class="lv-num lv-metric-val${colorClass ? ` ${escapeHtml(colorClass)}` : ""}">${escapeHtml(v)}</b>${sub ? `<span class="lv-caption">${escapeHtml(sub)}</span>` : ""}`;
             return d;
         };
 
@@ -479,8 +480,9 @@ export function openMealPlanDialog(options: MealPlanDialogOptions): void {
             );
 
             const right = mk("div", "lv-dialog-row__right");
-            const deficitInfo = item.deficitQty > 0 ? `<b class="lv-tx-warn">缺 ${item.deficitQty}${item.unit}</b> · ` : "";
-            right.innerHTML = `<span class="lv-caption">${deficitInfo}需 ${item.requiredQty}${item.unit} / 存 ${item.stockQty}${item.unit}</span>`;
+            const safeUnit = escapeHtml(item.unit);
+            const deficitInfo = item.deficitQty > 0 ? `<b class="lv-tx-warn">缺 ${escapeHtml(item.deficitQty)}${safeUnit}</b> · ` : "";
+            right.innerHTML = `<span class="lv-caption">${deficitInfo}需 ${escapeHtml(item.requiredQty)}${safeUnit} / 存 ${escapeHtml(item.stockQty)}${safeUnit}</span>`;
 
             row.append(left, right);
             listSec.appendChild(row);

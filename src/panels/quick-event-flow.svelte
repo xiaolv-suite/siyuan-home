@@ -108,23 +108,34 @@
     // 补能三数联动自动计算（图1需求：油价相对固定，填价格自动算升数；修改升数按固定油价变动价格；修改油价变动价格）
     const currentPrice = () => (fuelingKind === "charging" ? chargePrice : fuelPrice);
 
+    function parseOptionalNumber(raw: string): number | undefined {
+        if (raw.trim() === "") return undefined;
+        const n = Number(raw);
+        return Number.isFinite(n) ? n : undefined;
+    }
+
     function onAmountInput(val?: number) {
         fuelingAmount = val;
         const p = currentPrice();
-        fuelingLiters = val && p ? Number((val / p).toFixed(2)) : undefined;
+        if (val === undefined) fuelingLiters = undefined;
+        else if (val > 0 && p !== undefined && p > 0) fuelingLiters = Number((val / p).toFixed(2));
     }
 
     function onLitersInput(val?: number) {
         fuelingLiters = val;
         const p = currentPrice();
-        fuelingAmount = val && p ? Number((val * p).toFixed(2)) : undefined;
+        if (val === undefined) fuelingAmount = undefined;
+        else if (p !== undefined && p >= 0) fuelingAmount = Number((val * p).toFixed(2));
     }
 
     function onPriceInput(val?: number) {
         if (fuelingKind === "charging") chargePrice = val;
         else fuelPrice = val;
-        if (val && fuelingLiters) fuelingAmount = Number((fuelingLiters * val).toFixed(2));
-        else if (val && fuelingAmount) fuelingLiters = Number((fuelingAmount / val).toFixed(2));
+        if (val !== undefined && val >= 0 && fuelingLiters !== undefined && fuelingLiters > 0) {
+            fuelingAmount = Number((fuelingLiters * val).toFixed(2));
+        } else if (val !== undefined && val > 0 && fuelingAmount !== undefined && fuelingAmount > 0) {
+            fuelingLiters = Number((fuelingAmount / val).toFixed(2));
+        }
     }
 
     const currentPresetAmounts = $derived.by(() => {
@@ -612,7 +623,7 @@
                     step="0.01"
                     placeholder={fuelingKind === "fuel" ? t("capture.phUnitPrice") : t("capture.phChargeUnitPrice")}
                     value={fuelingKind === "charging" ? chargePrice : fuelPrice}
-                    oninput={(e) => onPriceInput(Number(e.currentTarget.value) || undefined)}
+                    oninput={(e) => onPriceInput(parseOptionalNumber(e.currentTarget.value))}
                     disabled={saving}
                 />
             </div>
@@ -629,7 +640,7 @@
                         step="any"
                         placeholder={t("capture.phAmount")}
                         value={fuelingAmount}
-                        oninput={(e) => onAmountInput(Number(e.currentTarget.value) || undefined)}
+                        oninput={(e) => onAmountInput(parseOptionalNumber(e.currentTarget.value))}
                         disabled={saving}
                         onkeydown={onEnter(submitQuickFueling)}
                     />
@@ -662,7 +673,7 @@
                     step="any"
                     placeholder={t("capture.phQuantity")}
                     value={fuelingLiters}
-                    oninput={(e) => onLitersInput(Number(e.currentTarget.value) || undefined)}
+                    oninput={(e) => onLitersInput(parseOptionalNumber(e.currentTarget.value))}
                     disabled={saving}
                     onkeydown={onEnter(submitQuickFueling)}
                 />

@@ -69,6 +69,10 @@ export interface OverviewFinancialSummary {
     insuranceMonthCost: number;
     /** 本月车耗与固定订阅合计（元） */
     monthlyVehicleAndSubTotal: number;
+    /** 读取失败的模块标识（如 assets-real / vehicles / rowlogs） */
+    failedModules: string[];
+    /** 尚未启用或未建库的模块标识 */
+    unavailableModules: string[];
 }
 
 export function emptyOverviewFinancialSummary(): OverviewFinancialSummary {
@@ -82,6 +86,8 @@ export function emptyOverviewFinancialSummary(): OverviewFinancialSummary {
         subscriptionMonthCost: 0,
         insuranceMonthCost: 0,
         monthlyVehicleAndSubTotal: 0,
+        failedModules: [],
+        unavailableModules: [],
     };
 }
 
@@ -127,11 +133,15 @@ export async function computeOverviewFinancialSummary(
     const logsFn = options.loadRowLogsFn ?? loadRowLogs;
     const dbRefs = plugin.settings?.dbRefs ?? {};
 
+    const failedModules: string[] = [];
+    const unavailableModules: string[] = [];
+
     let rowLogs: any = {};
     try {
         rowLogs = await logsFn(plugin);
     } catch {
         rowLogs = {};
+        failedModules.push("rowlogs");
     }
 
     let assetTotalAmount = 0;
@@ -140,10 +150,15 @@ export async function computeOverviewFinancialSummary(
     if (assetsRef?.avId && assetsRef.columns) {
         try {
             const res = await renderFn(assetsRef.avId);
+            if ((res as any)?.complete === false) failedModules.push("assets-real");
             const report = calculateAssetValuationStats(res.rows ?? [], assetsRef.columns, rowLogs, assetsRef.avId);
             assetTotalAmount = Math.round(report.totalCurrentValuation * 100) / 100;
             assetCount = report.activeItems;
-        } catch { /* soft fallback */ }
+        } catch {
+            failedModules.push("assets-real");
+        }
+    } else {
+        unavailableModules.push("assets-real");
     }
 
     let subscriptionMonthCost = 0;
@@ -151,9 +166,14 @@ export async function computeOverviewFinancialSummary(
     if (memRef?.avId && memRef.columns) {
         try {
             const res = await renderFn(memRef.avId);
+            if ((res as any)?.complete === false) failedModules.push("memberships");
             const report = calculateSubscriptionStats(res.rows ?? [], memRef.columns);
             subscriptionMonthCost = Math.round(report.totalMonthlyCost * 100) / 100;
-        } catch { /* soft fallback */ }
+        } catch {
+            failedModules.push("memberships");
+        }
+    } else {
+        unavailableModules.push("memberships");
     }
 
     let insuranceCount = 0;
@@ -162,6 +182,7 @@ export async function computeOverviewFinancialSummary(
     if (insRef?.avId && insRef.columns) {
         try {
             const res = await renderFn(insRef.avId);
+            if ((res as any)?.complete === false) failedModules.push("insurance");
             const rows = res.rows ?? [];
             for (const row of rows) {
                 const status = readStr(row.cells?.[insRef.columns.status ?? ""]);
@@ -174,7 +195,11 @@ export async function computeOverviewFinancialSummary(
                 }
             }
             insuranceMonthCost = Math.round(insuranceMonthCost * 100) / 100;
-        } catch { /* soft fallback */ }
+        } catch {
+            failedModules.push("insurance");
+        }
+    } else {
+        unavailableModules.push("insurance");
     }
 
     let vehicleMonthCost = 0;
@@ -182,6 +207,7 @@ export async function computeOverviewFinancialSummary(
     if (vehRef?.avId) {
         try {
             const res = await renderFn(vehRef.avId);
+            if ((res as any)?.complete === false) failedModules.push("vehicles");
             for (const row of res.rows ?? []) {
                 for (const kind of ["fuelings", "chargings", "maintenance"] as const) {
                     const list = getEntries<any>(rowLogs, vehRef.avId, row.itemID, kind);
@@ -197,7 +223,11 @@ export async function computeOverviewFinancialSummary(
                 }
             }
             vehicleMonthCost = Math.round(vehicleMonthCost * 100) / 100;
-        } catch { /* soft fallback */ }
+        } catch {
+            failedModules.push("vehicles");
+        }
+    } else {
+        unavailableModules.push("vehicles");
     }
 
     let houseMonthCost = 0;
@@ -205,6 +235,7 @@ export async function computeOverviewFinancialSummary(
     if (houseRef?.avId && houseRef.columns) {
         try {
             const res = await renderFn(houseRef.avId);
+            if ((res as any)?.complete === false) failedModules.push("house");
             for (const row of res.rows ?? []) {
                 let amt = readNum(row.cells?.[houseRef.columns.amount ?? ""]);
                 if (amt <= 0 && houseRef.columns.note) {
@@ -225,7 +256,11 @@ export async function computeOverviewFinancialSummary(
                 }
             }
             houseMonthCost = Math.round(houseMonthCost * 100) / 100;
-        } catch { /* soft fallback */ }
+        } catch {
+            failedModules.push("house");
+        }
+    } else {
+        unavailableModules.push("house");
     }
 
     return {
@@ -238,6 +273,8 @@ export async function computeOverviewFinancialSummary(
         subscriptionMonthCost,
         insuranceMonthCost,
         monthlyVehicleAndSubTotal: Math.round((vehicleMonthCost + subscriptionMonthCost) * 100) / 100,
+        failedModules,
+        unavailableModules,
     };
 }
 

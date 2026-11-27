@@ -169,25 +169,31 @@
             ? financialSummary.insuranceCount
             : (rowCountOf("insurance") ?? 0),
     );
+    const failedFinancialSet = $derived(new Set(financialSummary.failedModules ?? []));
     const assetMetricMain = $derived(
-        financialSummary.assetTotalAmount > 0
-            ? formatCnyCompact(financialSummary.assetTotalAmount)
-            : `${assetDisplayCount} 件`,
+        failedFinancialSet.has("assets-real")
+            ? "—"
+            : (financialSummary.assetTotalAmount > 0
+                ? formatCnyCompact(financialSummary.assetTotalAmount)
+                : `${assetDisplayCount} 件`),
     );
 
     const spendBars = $derived.by(() => {
         const items = [
-            { label: t("home.spendVehicle"), amount: financialSummary.vehicleMonthCost, muted: false },
-            { label: t("home.spendHouse"), amount: financialSummary.houseMonthCost, muted: false },
-            { label: t("home.spendSub"), amount: financialSummary.subscriptionMonthCost, muted: false },
-            { label: t("home.spendInsurance"), amount: financialSummary.insuranceMonthCost, muted: true },
+            { id: "vehicles", label: t("home.spendVehicle"), amount: financialSummary.vehicleMonthCost, muted: false },
+            { id: "house", label: t("home.spendHouse"), amount: financialSummary.houseMonthCost, muted: false },
+            { id: "memberships", label: t("home.spendSub"), amount: financialSummary.subscriptionMonthCost, muted: false },
+            { id: "insurance", label: t("home.spendInsurance"), amount: financialSummary.insuranceMonthCost, muted: true },
         ];
         const maxAmt = Math.max(...items.map((x) => x.amount), 1);
-        return items.map((x) => ({
-            ...x,
-            pct: x.amount > 0 ? Math.max(8, Math.round((x.amount / maxAmt) * 100)) : 0,
-            formatted: formatCnyCompact(x.amount),
-        }));
+        return items.map((x) => {
+            const failed = failedFinancialSet.has(x.id) || (x.id === "vehicles" && failedFinancialSet.has("rowlogs"));
+            return {
+                ...x,
+                pct: failed ? 0 : (x.amount > 0 ? Math.max(8, Math.round((x.amount / maxAmt) * 100)) : 0),
+                formatted: failed ? "—" : formatCnyCompact(x.amount),
+            };
+        });
     });
 
     const currentMonthNum = new Date().getMonth() + 1;
@@ -426,6 +432,9 @@
                         operationKey: `home-quick:vehicles:init:${Date.now()}:${Math.random().toString(36).slice(2, 7)}`,
                         fields: hasMileage ? { mileage: parsedMileage } : {},
                     });
+                    if (created.failed.length > 0) {
+                        showMessage(t("ledger.savePartial").replace("${fields}", created.failed.join(", ")), 5000, "error");
+                    }
                     targetVehicleId = created.itemID;
                 }
                 const isCharging = /电|kwh|充电/i.test(rawTitle);
@@ -470,7 +479,7 @@
                 : buildOverviewQuickRepairPlan(rawTitle, validAmount, subText, today);
             const targetMod = targetPlan.moduleId;
             const targetRef = await ensureModuleTargetRef(plugin, targetMod, { autoEnable: true });
-            await writeLedgerRow({
+            const writeRes = await writeLedgerRow({
                 moduleId: targetMod,
                 target: targetRef,
                 name: rawTitle,
@@ -485,11 +494,15 @@
             quickTitle = "";
             quickAmount = "";
             quickSub = "";
-            showQuickFeedback(
-                t("home.quickAdded")
-                    .replace("${target}", t(`module.${targetMod}`))
-                    .replace("${title}", rawTitle + (validAmount !== undefined ? ` · ¥${validAmount}` : "")),
-            );
+            if (writeRes.failed.length > 0) {
+                showMessage(t("ledger.savePartial").replace("${fields}", writeRes.failed.join(", ")), 6000, "error");
+            } else {
+                showQuickFeedback(
+                    t("home.quickAdded")
+                        .replace("${target}", t(`module.${targetMod}`))
+                        .replace("${title}", rawTitle + (validAmount !== undefined ? ` · ¥${validAmount}` : "")),
+                );
+            }
         } catch (err) {
             const msg = t("ledger.saveFailed").replace("${msg}", err instanceof Error ? err.message : String(err));
             quickError = msg;

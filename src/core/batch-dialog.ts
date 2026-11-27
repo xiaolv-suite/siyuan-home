@@ -5,6 +5,7 @@
 import { setCellResilient } from "./siyuan";
 import type { FamilyMember, DbRef } from "@/types";
 import { bindDialogA11y } from "./dialog-a11y";
+import { escapeHtml } from "./modal-shell";
 
 export interface BatchMemberDialogOptions {
     targetCol: string;
@@ -30,13 +31,13 @@ export function openBatchMemberDialog(options: BatchMemberDialogOptions): void {
         title: t("ledger.batchMemberTitle"),
         content: `
             <div class="b3-dialog__content lv-dialog-col" id="lv-batch-member-dialog">
-                <label class="lv-caption">${t("ledger.batchMemberTitle")}：</label>
+                <label class="lv-caption">${escapeHtml(t("ledger.batchMemberTitle"))}：</label>
                 <div class="lv-chips-wrap">
-                    ${membersList.map((m) => `<button type="button" class="lv-preset-tag lv-batch-mem-tag" data-id="${m.avItemId}">${m.name}</button>`).join("")}
+                    ${membersList.map((m) => `<button type="button" class="lv-preset-tag lv-batch-mem-tag" data-id="${escapeHtml(m.avItemId)}">${escapeHtml(m.name)}</button>`).join("")}
                 </div>
             </div>
             <div class="b3-dialog__action">
-                <button class="b3-button b3-button--cancel">${t("cancel")}</button>
+                <button class="b3-button b3-button--cancel">${escapeHtml(t("cancel"))}</button>
             </div>
         `,
         width: "min(380px, 94vw)",
@@ -102,15 +103,15 @@ export function openBatchLocationDialog(options: BatchLocationDialogOptions): vo
         title: t("ledger.batchLocationTitle"),
         content: `
             <div class="b3-dialog__content lv-dialog-col" id="lv-batch-loc-dialog">
-                <label class="lv-caption">${t("ledger.batchLocationTitle")}：</label>
-                <input class="b3-text-field fn__block" id="lv-batch-loc-input" placeholder="${t("capture.presetLocations")}" />
+                <label class="lv-caption">${escapeHtml(t("ledger.batchLocationTitle"))}：</label>
+                <input class="b3-text-field fn__block" id="lv-batch-loc-input" placeholder="${escapeHtml(t("capture.presetLocations"))}" />
                 <div class="lv-chips-wrap">
-                    ${locOptions.map((loc) => `<button type="button" class="lv-preset-tag lv-batch-loc-tag" data-loc="${loc}">${loc}</button>`).join("")}
+                    ${locOptions.map((loc) => `<button type="button" class="lv-preset-tag lv-batch-loc-tag" data-loc="${escapeHtml(loc)}">${escapeHtml(loc)}</button>`).join("")}
                 </div>
             </div>
             <div class="b3-dialog__action">
-                <button class="b3-button b3-button--cancel">${t("cancel")}</button>
-                <button class="b3-button" id="lv-batch-loc-ok">${t("save")}</button>
+                <button class="b3-button b3-button--cancel">${escapeHtml(t("cancel"))}</button>
+                <button class="b3-button" id="lv-batch-loc-ok">${escapeHtml(t("save"))}</button>
             </div>
         `,
         width: "min(420px, 94vw)",

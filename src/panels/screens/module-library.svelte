@@ -234,7 +234,7 @@
                                 .replace("${total}", String(grp.totalCount))}
                         </span>
                     </span>
-                    <span class="lv-caption" style="display:inline-flex;align-items:center;gap:4px;">
+                    <span class="lv-caption lv-lib-group__toggle" style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap;flex-shrink:0;">
                         <span>{isOpen ? t("lib.collapse") : t("lib.expand")}</span>
                         <UiIcon name={isOpen ? "chevronUp" : "chevronDown"} size={12} />
                     </span>

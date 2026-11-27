@@ -20,6 +20,13 @@ import { syncVehicleSummaryToAv } from "./vehicle-summary-sync";
 import { syncModuleDocSection } from "./doc-sync";
 import { homeNotify } from "@/libs/notice";
 
+function warnIfPartialFields(failed: string[], context: string): void {
+    if (!failed || failed.length === 0) return;
+    try {
+        homeNotify(`${context}：行已保存，但部分字段写入失败（${failed.join(", ")}）`, 5000, "error");
+    } catch { /* ignore */ }
+}
+
 async function recordDiarySafely(
     plugin: any,
     input: RecordDiaryEventInput,
@@ -238,24 +245,29 @@ export async function saveQuickVitalRecord(params: QuickVitalSaveParams): Promis
     };
 
     if (!row) {
-        const { itemID } = await writeLedgerRow({
+        const writeRes = await writeLedgerRow({
             moduleId: "health",
             target: healthRef,
             name: memberName,
-            members: plugin.settings.members,
+            plugin,
+            members: plugin.settings?.members,
             operationKey: `vital:init:${memberId || "default"}:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`,
             fields: vitalFields,
         });
-        row = { itemID, cells: {} };
+        warnIfPartialFields(writeRes.failed, "健康体征");
+        row = { itemID: writeRes.itemID, cells: {} };
     } else {
-        await writeLedgerRow({
+        const writeRes = await writeLedgerRow({
             moduleId: "health",
             target: healthRef,
             itemId: row.itemID,
             name: "",
-            members: plugin.settings.members,
+            plugin,
+            members: plugin.settings?.members,
+            operationKey: `vital:upd:${row.itemID}:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`,
             fields: vitalFields,
         });
+        warnIfPartialFields(writeRes.failed, "健康体征");
     }
 
     const vitalDiaryRes = await recordDiarySafely(plugin, {
@@ -344,16 +356,20 @@ export async function saveQuickChoreRecord(params: QuickChoreSaveParams): Promis
             ...(choreDiaryRes ? { diaryEventId: choreDiaryRes.eventId, diaryBlockId: choreDiaryRes.blockId, diaryDocId: choreDiaryRes.docId } : {}),
         }));
 
-    await writeLedgerRow({
+    const choreWriteRes = await writeLedgerRow({
         moduleId: "chores",
         target: choreRef,
         itemId: choreRowId,
         name: "",
+        plugin,
+        members: plugin.settings?.members,
+        operationKey: `quick:chore:${choreRowId}:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`,
         fields: {
             date,
             member: memberIds.length > 1 ? memberIds : (memberIds[0] || ""),
         },
     });
+    warnIfPartialFields(choreWriteRes.failed, "家务打卡");
 
     saveQuickDefaults(plugin, {
         choreRowId,
@@ -398,18 +414,21 @@ export async function saveQuickShoppingRecord(params: QuickShoppingSaveParams): 
     const { plugin, date, time, name, qty, price, category } = params;
     const normalizedCategory = category === "food" ? "food_sh" : category === "other" ? "other_sh" : (category || "daily");
     const shopRef = await ensureModuleTargetRef(plugin, "shopping");
-    const { itemID } = await writeLedgerRow({
+    const { itemID, failed: shopFailed } = await writeLedgerRow({
         moduleId: "shopping",
         target: shopRef,
         name,
+        plugin,
+        members: plugin.settings?.members,
         operationKey: `quick:shop:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`,
         fields: {
             qty: qty || 1,
             date,
             category: normalizedCategory,
-            ...(price ? { price } : {}),
+            ...(price !== undefined && price !== null ? { price } : {}),
         },
     });
+    warnIfPartialFields(shopFailed, "待买清单");
     const shopDiaryRes = await recordDiarySafely(plugin, {
         module: "shopping",
         action: "quick-shop",
@@ -454,10 +473,12 @@ export async function saveQuickSnippetRecord(params: QuickSnippetSaveParams): Pr
     const { plugin, date, time, text, tag, linkedVehicleId, linkedVehicleName } = params;
     const snipRef = await ensureModuleTargetRef(plugin, "snippets");
     const title = text.slice(0, 30);
-    const { itemID } = await writeLedgerRow({
+    const { itemID, failed: snipFailed } = await writeLedgerRow({
         moduleId: "snippets",
         target: snipRef,
         name: title,
+        plugin,
+        members: plugin.settings?.members,
         operationKey: `quick:snip:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`,
         fields: {
             content: text,
@@ -465,6 +486,7 @@ export async function saveQuickSnippetRecord(params: QuickSnippetSaveParams): Pr
             note: linkedVehicleName ? `[关联车辆: ${linkedVehicleName}] ${text}` : text,
         },
     });
+    warnIfPartialFields(snipFailed, "随手便签");
 
     const trimmedVehicleId = linkedVehicleId?.trim() || "";
     const vRef = trimmedVehicleId ? (plugin.settings?.dbRefs?.vehicles ?? await ensureModuleTargetRef(plugin, "vehicles").catch(() => undefined)) : undefined;

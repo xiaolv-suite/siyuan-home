@@ -258,6 +258,18 @@
     // 以便图片卡片按批次进入 DOM，避免首次进入触发大量资源解码。
     const visibleRows = $derived(active === "vehicles" ? filteredRows.slice(0, renderLimit) : filteredRows);
 
+    // 筛选/搜索/重载后同步按当前可见结果集裁剪已勾选 ID，杜绝隐藏行被批量误删
+    $effect(() => {
+        const visibleIds = new Set(filteredRows.map((r) => r.itemID));
+        untrack(() => {
+            if (selectedItemIds.length === 0) return;
+            const pruned = selectedItemIds.filter((id) => visibleIds.has(id));
+            if (pruned.length !== selectedItemIds.length) {
+                selectedItemIds = pruned;
+            }
+        });
+    });
+
     function rowMatchesSearch(row: any, q: string, columns?: Record<string, string>) {
         return matchLedgerRowSearch(row, q, columns, cellText);
     }
@@ -383,17 +395,25 @@
     async function rebuildLedger() {
         rebuilding = true;
         try {
+            let provisionErr = "";
             if (typeof plugin.repairModule === "function") {
-                await plugin.repairModule(active);
+                const res = await plugin.repairModule(active);
+                provisionErr = res?.dbRef?.provisionError || plugin.settings?.dbRefs?.[active]?.provisionError || "";
             } else {
                 await plugin.adoptHistoryLedgers?.();
-                await plugin.ensureCoreLedgers();
+                const report = await plugin.ensureCoreLedgers();
+                const modIssue = report?.issues?.find?.((it: any) => it.moduleId === active);
+                provisionErr = modIssue?.message || plugin.settings?.dbRefs?.[active]?.provisionError || "";
                 try {
                     await plugin.refreshHub(undefined, true);
                 } catch { /* soft */ }
             }
             await load(); // 立即重新拉取当前模块的数据
-            showMessage(t("ledger.rebuildDone"), 3000, "info");
+            if (provisionErr) {
+                showMessage(t("ledger.rebuildFailed").replace("${msg}", provisionErr), 6000, "error");
+            } else {
+                showMessage(t("ledger.rebuildDone"), 3000, "info");
+            }
         } catch (e) {
             showMessage(t("ledger.rebuildFailed").replace("${msg}", errText(e)), 6000, "error");
         } finally {
@@ -599,28 +619,29 @@
         const rowTitle = (nameCol && cellText(r.cells?.[nameCol])) || t("ledger.detail");
         confirm(t("ledger.delTitle"), t("ledger.delBody").replace("${name}", rowTitle), async () => {
             try {
-                if (plugin.runtime) {
-                    const trashList = plugin.runtime.trash ?? [];
+                const { removeLedgerRows } = await import("@/core/siyuan");
+                const { cleanupRowRuntimeData } = await import("@/core/hub/runtime");
+                const { withRuntime } = await import("@/core/hub/actions");
+                const { updateRowLogs, removeRowLog } = await import("@/core/rowlog");
+                await removeLedgerRows(ref!.avId!, [r.itemID], {
+                    idempotencyKey: `ledger:delete:${ref!.avId!}:${r.itemID}:${Date.now()}`,
+                    retries: 1,
+                });
+                const rowSnapshot = JSON.parse(JSON.stringify(r));
+                await withRuntime(plugin as any, (rt) => {
+                    const trashList = rt.trash ?? [];
                     trashList.unshift({
                         id: r.itemID,
                         moduleId: active,
                         title: rowTitle,
                         deletedAt: new Date().toISOString(),
-                        rowSnapshot: JSON.parse(JSON.stringify(r)),
+                        rowSnapshot,
                     });
-                    if (trashList.length > 50) trashList.length = 50;
-                    plugin.runtime.trash = trashList;
-                }
-                const { removeLedgerRows } = await import("@/core/siyuan");
-                const { cleanupRowRuntimeData, saveRuntime } = await import("@/core/hub/runtime");
-                const { updateRowLogs, removeRowLog } = await import("@/core/rowlog");
-                await removeLedgerRows(ref!.avId!, [r.itemID], {
-                    idempotencyKey: `ledger:delete:${ref!.avId!}:${r.itemID}`,
-                    retries: 1,
+                    if (trashList.length > 200) trashList.length = 200;
+                    rt.trash = trashList;
+                    cleanupRowRuntimeData(rt, r.itemID);
                 });
                 await updateRowLogs(plugin, (logs) => removeRowLog(logs, ref!.avId!, r.itemID)).catch(() => undefined);
-                cleanupRowRuntimeData(plugin.runtime, r.itemID);
-                await saveRuntime(plugin, plugin.runtime);
                 showMessage(t("ledger.delDone"), 2500, "info");
                 await load();
                 try { await plugin.refreshHub?.([active]); } catch { /* ignore */ }
@@ -731,12 +752,14 @@
     {columnSuggestions}
     {currentLedgerTemplates}
     {t}
-    onRecordSaved={async ({ docId, name, module }) => {
-        savedRecordName = name;
-        savedDocId = docId ?? "";
-        savedModule = module;
-        if (savedDismissTimer) clearTimeout(savedDismissTimer);
-        savedDismissTimer = setTimeout(() => { savedModule = ""; }, 8000);
+    onRecordSaved={async ({ docId, name, module, discarded }) => {
+        if (!discarded) {
+            savedRecordName = name;
+            savedDocId = docId ?? "";
+            savedModule = module;
+            if (savedDismissTimer) clearTimeout(savedDismissTimer);
+            savedDismissTimer = setTimeout(() => { savedModule = ""; }, 8000);
+        }
         await load();
         try { await plugin.refreshHub([active]); } catch { /* soft */ }
     }}
@@ -831,6 +854,7 @@
         {ref}
         bind:selectedItemIds
         {rows}
+        {filteredRows}
         {dynamicLocations}
         {memberCol}
         {cellText}

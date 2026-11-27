@@ -16,6 +16,7 @@ import { uiIcon } from "@/ui/icons";
 import { renderRowLogSection, renderDrawerQrSection } from "./drawer-sections";
 import { renderDrawerDocTemplates, bindDrawerRowOperations } from "./drawer-actions";
 import { bindDialogA11y } from "./dialog-a11y";
+import { escapeHtml } from "./modal-shell";
 import { calculateLedgerTone } from "./ledger-view-model";
 
 export function isDrawerFieldEmpty(displayText: string, emptyPlaceholder: string): boolean {
@@ -62,13 +63,22 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
 
     if (!ref?.columns) return;
     const detailTitle = (ref.columns.name && cellTextFn(row.cells?.[ref.columns.name], "name")) || t("ledger.detail");
-    const dBtn = (id: string, text: string, ic = "") => `<button class="b3-button b3-button--text" id="${id}">${ic ? ic + " " : ""}${text}</button>`;
+    const dBtn = (id: string, text: string, ic = "") => `<button class="b3-button b3-button--text" id="${escapeHtml(id)}">${ic ? ic + " " : ""}${escapeHtml(text)}</button>`;
     const dlg = new DialogCls({
-        title: detailTitle,
+        title: escapeHtml(detailTitle),
         content: `<div class="b3-dialog__content b3-dialog__content--wrap lv-dialog-scroll-body" id="lv-detail-body"></div>
-<div class="b3-dialog__action lv-detail-actions"><button class="b3-button b3-button--text ft__error lv-detail-del-btn" id="lv-detail-del">${t("delete")}</button>${dBtn("lv-detail-duplicate", t("ledger.duplicateRow"), uiIcon("copy", "", 13))}${dBtn("lv-detail-open-direct", t("ledger.openDoc"), uiIcon("folder", "", 13))}<span class="fn__flex-1"></span><details class="lv-detail-more"><summary class="b3-button b3-button--outline">${t("ledger.detailMore")}</summary><div class="lv-detail-more-menu" aria-label="${t("ledger.detailMore")}">${dBtn("lv-detail-card-copy", t("ledger.copyAsImage"))}${dBtn("lv-detail-card-png", t("ledger.downloadPng"))}${dBtn("lv-detail-card-text", t("ledger.copyAsText"))}${dBtn("lv-detail-card-masked-text", t("ledger.copyAsMaskedText"))}${dBtn("lv-detail-copy-ref", t("ledger.copyBlockRef"), uiIcon("link", "", 13))}${dBtn("lv-detail-copy-embed", t("ledger.copyBlockEmbed"), uiIcon("paperclip", "", 13))}${dBtn("lv-detail-copy-task", t("ledger.copyAsTaskBlock"), uiIcon("checkCircle", "", 13))}${dBtn("lv-detail-record-contact", t("ledger.recordContactInteraction"), uiIcon("users", "", 13))}${dBtn("lv-detail-push-glean", t("ledger.pushToGlean"), uiIcon("note", "", 13))}${dBtn("lv-detail-open", `${t("ledger.openDoc")} ${uiIcon("forward", "", 12)}`)}</div></details><button class="b3-button b3-button--cancel" id="lv-detail-close" data-lv-skip-auto-close="1">${t("close")}</button><button class="b3-button lv-btn primary" id="lv-detail-edit">${t("ledger.detailEditAll")}</button></div>`,
+<div class="b3-dialog__action lv-detail-actions"><button class="b3-button b3-button--text ft__error lv-detail-del-btn" id="lv-detail-del">${escapeHtml(t("delete"))}</button>${dBtn("lv-detail-duplicate", t("ledger.duplicateRow"), uiIcon("copy", "", 13))}${dBtn("lv-detail-open-direct", t("ledger.openDoc"), uiIcon("folder", "", 13))}<span class="fn__flex-1"></span><details class="lv-detail-more"><summary class="b3-button b3-button--outline">${escapeHtml(t("ledger.detailMore"))}</summary><div class="lv-detail-more-menu" aria-label="${escapeHtml(t("ledger.detailMore"))}">${dBtn("lv-detail-card-copy", t("ledger.copyAsImage"))}${dBtn("lv-detail-card-png", t("ledger.downloadPng"))}${dBtn("lv-detail-card-text", t("ledger.copyAsText"))}${dBtn("lv-detail-card-masked-text", t("ledger.copyAsMaskedText"))}${dBtn("lv-detail-copy-ref", t("ledger.copyBlockRef"), uiIcon("link", "", 13))}${dBtn("lv-detail-copy-embed", t("ledger.copyBlockEmbed"), uiIcon("paperclip", "", 13))}${dBtn("lv-detail-copy-task", t("ledger.copyAsTaskBlock"), uiIcon("checkCircle", "", 13))}${dBtn("lv-detail-record-contact", t("ledger.recordContactInteraction"), uiIcon("users", "", 13))}${dBtn("lv-detail-push-glean", t("ledger.pushToGlean"), uiIcon("note", "", 13))}${dBtn("lv-detail-open", t("ledger.openDoc"), uiIcon("forward", "", 12))}</div></details><button class="b3-button b3-button--cancel" id="lv-detail-close" data-lv-skip-auto-close="1">${escapeHtml(t("close"))}</button><button class="b3-button lv-btn primary" id="lv-detail-edit">${escapeHtml(t("ledger.detailEditAll"))}</button></div>`,
         width: "min(520px, 94vw)",
     });
+
+    let drawerClosed = false;
+    const rawDestroy = dlg.destroy?.bind(dlg);
+    if (rawDestroy) {
+        dlg.destroy = () => {
+            drawerClosed = true;
+            rawDestroy();
+        };
+    }
 
     dlg.element?.classList?.add?.("lv-home-detail-dialog");
     dlg.element?.querySelector?.(".b3-dialog")?.classList?.add?.("lv-home-detail-dialog");
@@ -158,24 +168,26 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
                 hasContactsBridge: true,
                 onPickContact: pickFromContacts,
                 onSaveSuccess: async () => {
+                    const stillOpenBeforeReload = !drawerClosed && dlg.element?.isConnected !== false;
                     await onReload();
                     try { await plugin.refreshHub([active]); } catch { /* soft */ }
+                    if (!stillOpenBeforeReload || drawerClosed || dlg.element?.isConnected === false) return;
                     dlg.destroy();
                     const allRows = (await renderLedgerAllFn(ref.avId!)).rows;
                     const fresh = allRows.find((entry) => entry.itemID === row.itemID);
-                    if (fresh) void openLedgerDetailDrawer({ ...options, row: fresh, rows: allRows });
+                    if (fresh && !plugin.isUnloading) void openLedgerDetailDrawer({ ...options, row: fresh, rows: allRows });
                 },
             });
         });
     }
 
-    let cardRows: { key?: string; label: string; value: string }[] = [];
+    const cardRows: { key?: string; label: string; value: string }[] = [];
     let activeTab: "core" | "history" = (vehicleAction || activityTarget) ? "history" : "core";
     let emptyFieldsExpanded = false;
 
     function buildView() {
         body.innerHTML = "";
-        cardRows = [];
+        cardRows.length = 0;
         const editAction = dlg.element.querySelector("#lv-detail-edit") as HTMLButtonElement;
         const closeAction = dlg.element.querySelector("#lv-detail-close") as HTMLButtonElement;
         editAction.textContent = t("ledger.detailEditAll");
@@ -511,7 +523,7 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
             for (const h of history) {
                 const line = document.createElement("div");
                 line.className = active === "vehicles" ? "lv-dialog-row-text lv-detail-wide" : "lv-dialog-row-text";
-                line.innerHTML = `${h.from} ${uiIcon("forward", "", 12)} ${h.to} · <span class="lv-dialog-row-sub">${h.at.slice(0, 10)}</span>`;
+                line.innerHTML = `${escapeHtml(h.from)} ${uiIcon("forward", "", 12)} ${escapeHtml(h.to)} · <span class="lv-dialog-row-sub">${escapeHtml(h.at.slice(0, 10))}</span>`;
                 paneHistory.appendChild(line);
             }
         };
@@ -625,12 +637,14 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
                 showMessageFn,
                 cellTextFn,
                 onChainUpdated: async (targetRowId: string) => {
+                    const stillOpenBeforeReload = !drawerClosed && dlg.element?.isConnected !== false;
                     await onReload();
                     try { await plugin.refreshHub([active]); } catch { /* ignore */ }
+                    if (!stillOpenBeforeReload || drawerClosed || dlg.element?.isConnected === false) return;
                     dlg.destroy();
                     const allRows = (await renderLedgerAllFn(ref.avId!)).rows;
                     const fresh = allRows.find((x) => x.itemID === targetRowId);
-                    if (fresh) void openLedgerDetailDrawer({ ...options, row: fresh, rows: allRows });
+                    if (fresh && !plugin.isUnloading) void openLedgerDetailDrawer({ ...options, row: fresh, rows: allRows });
                 },
             });
 
@@ -683,6 +697,16 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
     }
 
     const moreDetails = dlg.element?.querySelector?.(".lv-detail-more") as HTMLDetailsElement | null;
+    moreDetails?.addEventListener?.("toggle", () => {
+        if (!moreDetails.open) return;
+        const actionsBar = dlg.element?.querySelector?.(".lv-detail-actions") as HTMLElement | null;
+        const menuEl = moreDetails.querySelector<HTMLElement>(".lv-detail-more-menu");
+        if (actionsBar && menuEl && typeof actionsBar.getBoundingClientRect === "function" && typeof window !== "undefined") {
+            const rect = actionsBar.getBoundingClientRect();
+            const bottomPx = Math.max(68, Math.round(window.innerHeight - rect.top + 8));
+            menuEl.style.setProperty("--lv-detail-more-bottom", `${bottomPx}px`);
+        }
+    });
     dlg.element?.addEventListener?.("click", (event: Event) => {
         if (!moreDetails?.open) return;
         const target = event.target as Node | null;

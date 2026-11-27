@@ -14,6 +14,17 @@ import { post } from "../siyuan-transport";
 import { addDays, calculateNextRecurrenceDate, localDateKey, parseDate } from "./rule";
 import { loadRuntime, persistRuntimeUnderLock, withRuntimeSaveLock, reminderKind, toggleReminderPinInRuntime, type HubRuntime, type HandledRecord } from "./runtime";
 
+export interface WithRuntimeOptions {
+    allowInGuestMode?: boolean;
+}
+
+const GUEST_WRITE_BLOCKED_MSG = "当前处于访客只读模式，已拦截写入操作";
+
+function nextActionNonce(): string {
+    try { return crypto.randomUUID(); }
+    catch { return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`; }
+}
+
 function cloneRuntime(rt: HubRuntime): HubRuntime {
     return JSON.parse(JSON.stringify(rt)) as HubRuntime;
 }
@@ -24,11 +35,18 @@ function restoreRuntime(target: HubRuntime, snapshot: HubRuntime): void {
     Object.assign(target, snapshot);
 }
 
-export function withRuntime(plugin: Plugin, fn: (rt: HubRuntime) => void | Promise<void>): Promise<HubRuntime> {
+export function withRuntime(
+    plugin: Plugin,
+    fn: (rt: HubRuntime) => void | Promise<void>,
+    options?: WithRuntimeOptions,
+): Promise<HubRuntime> {
     return withRuntimeSaveLock(plugin, async () => {
         const pluginWithRuntime = plugin as unknown as { runtime: HubRuntime };
         const previousRuntime = pluginWithRuntime.runtime;
         const rt = await loadRuntime(plugin);
+        if (!options?.allowInGuestMode && (previousRuntime?.guestModeActive || rt.guestModeActive)) {
+            throw new Error(GUEST_WRITE_BLOCKED_MSG);
+        }
         const snapshot = cloneRuntime(rt);
         // 226 波修复（真机 e2e 发现的数据丢失竞态）：写回后必须同步插件活引用——
         // 否则 notifyHubChanged/扫描仍持有旧对象并整体回写，把刚落盘的备忘/延后/已办覆盖丢失
@@ -216,6 +234,9 @@ export async function renew(
     dbRef: { avId?: string; columns?: Record<string, string> },
     fieldKey = "expiry",
 ) {
+    if ((plugin as unknown as { runtime?: HubRuntime }).runtime?.guestModeActive) {
+        throw new Error(GUEST_WRITE_BLOCKED_MSG);
+    }
     const resolvedColKey = dbRef.columns?.[fieldKey]
         ? fieldKey
         : dbRef.columns?.expiry
@@ -238,6 +259,7 @@ export async function renew(
     };
     const oldParts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(r.dueDate);
     const oldMs = oldParts ? new Date(`${r.dueDate}T00:00:00`).getTime() : Number.NaN;
+    const renewNonce = nextActionNonce();
     let activeKey = targetKey;
     try {
         const writeRes = await setCellResilient({
@@ -251,7 +273,7 @@ export async function renew(
             ref: dbRef as any,
             schemaCol: { key: resolvedColKey, type: "date" },
             requestOptions: {
-                idempotencyKey: `renew:${r.rowId}:${targetKey ?? resolvedColKey}:${newDueISO}`,
+                idempotencyKey: `renew:${r.rowId}:${targetKey ?? resolvedColKey}:${newDueISO}:${renewNonce}`,
             },
         });
         activeKey = writeRes.keyID;
@@ -301,7 +323,7 @@ export async function renew(
                     colKey: resolvedColKey,
                     ref: dbRef as any,
                     schemaCol: { key: resolvedColKey, type: "date" },
-                    requestOptions: { idempotencyKey: `renew:rollback:${r.rowId}:${activeKey}:${r.dueDate}` },
+                    requestOptions: { idempotencyKey: `renew:rollback:${r.rowId}:${activeKey}:${r.dueDate}:${renewNonce}` },
                 });
             } catch {
                 // Preserve the original error; the caller still surfaces a
@@ -390,12 +412,12 @@ export async function ensureTodayDailyNoteForMemo(
     }
 }
 
-export async function addMemo(
+export async function addMemoWithMeta(
     plugin: Plugin,
     title: string,
     dueDate: string,
     idempotencyOrOptions?: string | AddMemoOptions,
-): Promise<HubRuntime> {
+): Promise<{ runtime: HubRuntime; inserted: boolean; memoId?: string }> {
     const normalizedTitle = title.trim();
     if (!normalizedTitle) throw new Error("备忘标题不能为空");
     if (!validDate(dueDate)) throw new Error("备忘日期无效");
@@ -406,14 +428,16 @@ export async function addMemo(
     const seen = memoIdempotency.get(plugin) ?? new Map<string, number>();
     memoIdempotency.set(plugin, seen);
     let inserted = false;
+    let memoId: string | undefined;
     try {
         const result = await withRuntime(plugin, (rt) => {
             const now = Date.now();
             for (const [k, at] of seen) if (now - at > MEMO_IDEMPOTENCY_TTL_MS) seen.delete(k);
             if (seen.has(key)) return;
             seen.set(key, now);
+            memoId = `m-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
             rt.memos.push({
-                id: `m-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`,
+                id: memoId,
                 title: normalizedTitle,
                 dueDate,
                 createdAt: new Date().toISOString(),
@@ -424,12 +448,21 @@ export async function addMemo(
             });
             inserted = true;
         });
-        if (!inserted) return result;
-        return result;
+        return { runtime: result, inserted, memoId };
     } catch (error) {
         seen.delete(key);
         throw error;
     }
+}
+
+export async function addMemo(
+    plugin: Plugin,
+    title: string,
+    dueDate: string,
+    idempotencyOrOptions?: string | AddMemoOptions,
+): Promise<HubRuntime> {
+    const { runtime } = await addMemoWithMeta(plugin, title, dueDate, idempotencyOrOptions);
+    return runtime;
 }
 
 /** 删除备忘（显式用户动作；未处理备忘永不自动删除，H03） */

@@ -583,7 +583,7 @@
                         }}
                         disabled={saving}
                     >
-                        ⛽ {t("fuel.fuelTitle")}
+                        {t("fuel.fuelTitle")}
                     </button>
                     <button
                         type="button"
@@ -600,7 +600,7 @@
                         }}
                         disabled={saving}
                     >
-                        ⚡ {t("fuel.chargingTitle")}
+                        {t("fuel.chargingTitle")}
                     </button>
                 </div>
             </div>

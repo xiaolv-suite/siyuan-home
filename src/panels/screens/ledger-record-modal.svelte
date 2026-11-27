@@ -1,6 +1,6 @@
 <script lang="ts">
     import { RowIdentityPendingError } from "@/core/siyuan";
-    import { showMessage } from "@/libs/notice";
+    import { showMessage, lvSurfaceStack } from "@/libs/notice";
     import { confirm } from "@/libs/dialog";
     import { localDateKey } from "@/core/hub/rule";
     import type { HomePluginLike } from "@/types/plugin";
@@ -100,6 +100,24 @@
             document.querySelector(".lv-home")?.classList.remove("lv-scroll-locked");
             restoreNewRecordFocus();
         }
+    });
+
+    $effect(() => {
+        if (!open) return;
+        const popSurface = lvSurfaceStack.push({
+            id: "lv-home-ledger-record-modal",
+            type: "dialog",
+            dismiss: () => {
+                if (!open) return false;
+                if (duplicateConfirmPending || hasBlockingDialogAbove(modalEl)) return false;
+                if (saving) return "keep";
+                closeNewRecord();
+                return true;
+            },
+        });
+        return () => {
+            popSurface();
+        };
     });
 
     const certificateProfile = $derived(active === "certs" && form.category ? getCertificateProfile(String(form.category)) : null);

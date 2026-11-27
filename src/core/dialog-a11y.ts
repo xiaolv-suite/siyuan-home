@@ -6,11 +6,23 @@
  * 4. 键盘 Tab / Shift+Tab 焦点环（Focus Trap），防止焦点泄露到底层界面
  */
 
+function isHiddenDialogElement(d: HTMLElement): boolean {
+    if (d.classList?.contains?.("fn__none")) return true;
+    if (d.style?.display === "none") return true;
+    if (typeof getComputedStyle === "function") {
+        try {
+            if (getComputedStyle(d).display === "none") return true;
+        } catch { /* soft */ }
+    }
+    return false;
+}
+
 export function hasBlockingDialogAbove(modalEl?: HTMLElement | null): boolean {
     if (typeof document === "undefined" || typeof document.querySelectorAll !== "function") return false;
     const dialogs = Array.from(document.querySelectorAll<HTMLElement>(".b3-dialog"));
     for (const d of dialogs) {
         if (!d.isConnected || d.hasAttribute?.("inert")) continue;
+        if (isHiddenDialogElement(d)) continue;
         if (d.classList?.contains?.("b3-dialog--lvmobile")) continue;
         if (modalEl && typeof d.contains === "function" && d.contains(modalEl)) continue;
         return true;
@@ -21,7 +33,7 @@ export function hasBlockingDialogAbove(modalEl?: HTMLElement | null): boolean {
 function isTopmostDialogElement(dlgElement: HTMLElement): boolean {
     if (typeof document === "undefined" || typeof document.querySelectorAll !== "function") return true;
     const dialogs = Array.from(document.querySelectorAll<HTMLElement>(".b3-dialog"))
-        .filter((el) => el.isConnected !== false && !el.hasAttribute?.("inert"));
+        .filter((el) => el.isConnected !== false && !el.hasAttribute?.("inert") && !isHiddenDialogElement(el));
     if (dialogs.length === 0) return true;
     const selfDialog = dlgElement?.classList?.contains?.("b3-dialog")
         ? dlgElement

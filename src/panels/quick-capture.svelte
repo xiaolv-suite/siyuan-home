@@ -1,7 +1,7 @@
 <script lang="ts">
     // 267 波：快速记录弹层（原型 .sheet 生产化）——480px 中央弹层，schema.capture 列集驱动，
     // 未建库自动建库（triage 同链路）。常驻挂载：关闭仅收起弹层，草稿保留到下次打开（对齐原型）。
-    import { homeNotify as showMessage, lvNotify, lvLaunchpad } from "@/libs/notice";
+    import { homeNotify as showMessage, lvNotify, lvLaunchpad, lvSurfaceStack } from "@/libs/notice";
     import { tick } from "svelte";
     import { getCaptureFields } from "@/core/capture";
     import { getGroupedModules, moduleIcon } from "@/core/modules";
@@ -108,6 +108,28 @@
         }
     });
 
+    $effect(() => {
+        if (!open) return;
+        const popSurface = lvSurfaceStack.push({
+            id: "lv-home-quick-capture",
+            type: "dialog",
+            dismiss: () => {
+                if (!open) return false;
+                if (hasBlockingDialogAbove(modalEl)) return false;
+                if (showDiscardConfirm) {
+                    showDiscardConfirm = false;
+                    return "keep";
+                }
+                if (saving) return "keep";
+                close();
+                return true;
+            },
+        });
+        return () => {
+            popSurface();
+        };
+    });
+
     function switchMode(tab: CaptureTab) {
         captureTab = tab;
         requestAnimationFrame(() => (document.querySelector(".lv-capture-mode-btn[aria-selected='true']") as HTMLElement)?.focus());
@@ -208,6 +230,7 @@
         if (hasBlockingDialogAbove(modalEl)) return;
         if (showDiscardConfirm) {
             if (e.key === "Escape") {
+                if (e.defaultPrevented) return;
                 e.preventDefault();
                 e.stopPropagation();
                 e.stopImmediatePropagation?.();

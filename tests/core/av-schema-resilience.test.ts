@@ -362,7 +362,7 @@ describe("AV Schema Hardening & Resilience (31 ledgers)", () => {
 
             const diagPkg = buildDiagnosticPackage({
                 diag: {
-                    version: "0.5.200",
+                    version: "0.5.201",
                     errors: [],
                     ledgers: [{ id: "vehicles", provisioned: true, provisional: false, columns: 2 }],
                     contracts: [`[vehicles.mileage] expected=number actual=text: 请保留原列`],

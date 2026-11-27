@@ -12,7 +12,7 @@ import { saveSettings } from "@/core/settings";
 import { loadRuntime, saveRuntime } from "./runtime-store";
 import type { HomeSettings } from "@/types";
 
-const PLUGIN_VERSION = typeof __PLUGIN_VERSION__ !== "undefined" ? __PLUGIN_VERSION__ : "0.5.200";
+const PLUGIN_VERSION = typeof __PLUGIN_VERSION__ !== "undefined" ? __PLUGIN_VERSION__ : "0.5.201";
 
 export class LaunchpadController {
     private readonly plugin: any;

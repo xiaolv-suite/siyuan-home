@@ -24653,7 +24653,7 @@ export async function morphBlockTypeTo(
             finalBlockId = targetId;
         }
 
-        // ── 核心保活：写回所有暂存属性，杜绝闪卡与问答数据丢失 ──
+        // ── 核心保活：写回所有暂存属性，杜绝闪卡与问答数据丢失（仅走内核 API，Zero-Touch 编辑器 DOM）──
         if (Object.keys(attrsToRestore).length > 0) {
             if (options?.setBlockAttrsFn) {
                 try {
@@ -24666,22 +24666,6 @@ export async function morphBlockTypeTo(
                         attrs: attrsToRestore
                     });
                 } catch { /* ignore */ }
-            }
-            if (typeof document !== "undefined") {
-                const updatedEl = queryBlockElementById(finalBlockId) as HTMLElement | null;
-                if (updatedEl) {
-                    for (const [k, v] of Object.entries(attrsToRestore)) {
-                        try { updatedEl.setAttribute(k, v); } catch { /* ignore */ }
-                    }
-                    if (attrsToRestore["custom-riff-title"]) {
-                        const contentEl = (updatedEl.firstElementChild as HTMLElement | null)?.getAttribute("contenteditable") === "true"
-                            ? (updatedEl.firstElementChild as HTMLElement)
-                            : updatedEl.querySelector('div[contenteditable="true"]') as HTMLElement | null;
-                        if (contentEl) {
-                            contentEl.setAttribute("data-custom-title", attrsToRestore["custom-riff-title"]);
-                        }
-                    }
-                }
             }
         }
 
@@ -25190,6 +25174,91 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
         return false;
     };
 
+    const BLOCK_FOCUS_HIGHLIGHT_PORTAL_ID = "lv-block-focus-highlight-overlay";
+    let activeFocusHighlightCleanup: (() => void) | null = null;
+
+    const clearBlockFocusHighlight = () => {
+        if (activeFocusHighlightCleanup) {
+            const fn = activeFocusHighlightCleanup;
+            activeFocusHighlightCleanup = null;
+            try { fn(); } catch { /* ignore */ }
+        }
+        removeDetachedBodyPortalById(BLOCK_FOCUS_HIGHLIGHT_PORTAL_ID);
+    };
+
+    const showDetachedBlockFocusHighlight = (el: HTMLElement | null | undefined) => {
+        clearBlockFocusHighlight();
+        if (!el || typeof document === "undefined" || !document.body) return;
+        if (typeof el.getBoundingClientRect !== "function") return;
+        const rect = el.getBoundingClientRect();
+        if (!rect || rect.width <= 0 || rect.height <= 0) return;
+
+        const overlay = document.createElement("div");
+        overlay.id = BLOCK_FOCUS_HIGHLIGHT_PORTAL_ID;
+        overlay.setAttribute("data-lv-block-focus-overlay", "true");
+        overlay.setAttribute("aria-hidden", "true");
+        const top = Math.max(0, Math.round(rect.top - 2));
+        const left = Math.max(0, Math.round(rect.left - 4));
+        const width = Math.max(0, Math.round(rect.width + 8));
+        const height = Math.max(0, Math.round(rect.height + 4));
+        overlay.style.cssText = [
+            "position: fixed",
+            `top: ${top}px`,
+            `left: ${left}px`,
+            `width: ${width}px`,
+            `height: ${height}px`,
+            "pointer-events: none",
+            "z-index: 99996",
+            "border: 2px solid var(--b3-theme-primary, #3b82f6)",
+            "background: color-mix(in srgb, var(--b3-theme-primary, #3b82f6) 10%, transparent)",
+            "border-radius: 6px",
+            "box-shadow: 0 0 0 3px color-mix(in srgb, var(--b3-theme-primary, #3b82f6) 16%, transparent)",
+            "box-sizing: border-box",
+            "transition: opacity 0.18s ease-out",
+        ].join("; ") + ";";
+        document.body.appendChild(overlay);
+
+        let cleaned = false;
+        let timer: ReturnType<typeof setTimeout> | null = null;
+        const cleanup = () => {
+            if (cleaned) return;
+            cleaned = true;
+            if (activeFocusHighlightCleanup === cleanup) {
+                activeFocusHighlightCleanup = null;
+            }
+            if (timer !== null) {
+                clearTimeout(timer);
+                timer = null;
+            }
+            try {
+                if (typeof document.removeEventListener === "function") {
+                    document.removeEventListener("scroll", cleanup, true);
+                }
+                if (typeof window !== "undefined" && typeof window.removeEventListener === "function") {
+                    window.removeEventListener("scroll", cleanup);
+                    window.removeEventListener("resize", cleanup);
+                }
+            } catch { /* ignore */ }
+            try {
+                if (isDetachedBodyPortalNode(overlay)) {
+                    overlay.remove();
+                }
+            } catch { /* ignore */ }
+        };
+
+        activeFocusHighlightCleanup = cleanup;
+        timer = setTimeout(cleanup, 1200);
+        try {
+            if (typeof document.addEventListener === "function") {
+                document.addEventListener("scroll", cleanup, { capture: true, passive: true } as any);
+            }
+            if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+                window.addEventListener("scroll", cleanup, { passive: true } as any);
+                window.addEventListener("resize", cleanup, { passive: true } as any);
+            }
+        } catch { /* ignore */ }
+    };
+
     const fetchCleanBlockMarkdownForAction = async (
         blockID: string,
         snapshot?: BlockSnapshot | null,
@@ -25240,9 +25309,10 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
                         }
                         const el = queryBlockElementById(blockID) as HTMLElement | null;
                         if (el) {
-                            el.scrollIntoView({ behavior: "smooth", block: "center" });
-                            el.classList.add("protyle-wysiwyg--select");
-                            setTimeout(() => el.classList.remove("protyle-wysiwyg--select"), 1200);
+                            if (typeof el.scrollIntoView === "function") {
+                                el.scrollIntoView({ behavior: "smooth", block: "center" });
+                            }
+                            showDetachedBlockFocusHighlight(el);
                         }
                         showMessage("已聚焦定位当前块", 1800, "info", "块助手");
                     } catch {
@@ -25295,12 +25365,6 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
                         const cur = el?.getAttribute("data-fold") === "1" || el?.getAttribute("fold") === "1";
                         const next = cur ? "0" : "1";
                         await lvKernelPost("/api/attr/setBlockAttrs", { id: blockID, attrs: { fold: next } });
-                        if (el) {
-                            el.setAttribute("data-fold", next);
-                            el.setAttribute("fold", next);
-                            if (next === "1") el.classList.add("protyle-wysiwyg--fold");
-                            else el.classList.remove("protyle-wysiwyg--fold");
-                        }
                         showMessage(next === "1" ? "已收起当前分支" : "已展开当前分支", 1800, "info", "块助手");
                     } catch (e: any) {
                         showMessage(`折叠切换失败: ${e?.message || "未知原因"}`, 2000, "error", "块助手");
@@ -26624,7 +26688,7 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
                 isAvailable: (s) => s?.blockKind === "heading",
                 execute: async (blockID) => {
                     const tocItem = document.querySelector(`[data-node-id="${blockID}"].protyle-outline__item, [data-id="${blockID}"]`) as HTMLElement | null;
-                    if (tocItem) {
+                    if (tocItem && !tocItem.closest?.(".protyle-wysiwyg, .protyle-attr, [contenteditable='true']")) {
                         tocItem.scrollIntoView({ behavior: "smooth", block: "center" });
                         tocItem.classList.add("b3-list-item--focus");
                         setTimeout(() => tocItem.classList.remove("b3-list-item--focus"), 1500);
@@ -28246,6 +28310,7 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
         if (typeof document === "undefined" || !document.body) return;
         // 严格 Zero-Touch 红线：仅移除可证明为 document.body 直接脱离式门户的插件自有节点，
         // 绝不扫描或改写 .protyle-wysiwyg / [data-node-id] / .protyle-attr / [contenteditable="true"] 子树内任何节点、class 或属性。
+        clearBlockFocusHighlight();
         removeDetachedBodyPortalById(SHARED_CAPSULE_ID);
         removeDetachedBodyPortalById("lv-block-assistant-portal");
         removeDetachedBodyPortalById("lv-block-type-picker-root");

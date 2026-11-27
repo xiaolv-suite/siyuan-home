@@ -26687,9 +26687,65 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
                 preferredBlockKinds: ["heading"],
                 isAvailable: (s) => s?.blockKind === "heading",
                 execute: async (blockID) => {
-                    const tocItem = document.querySelector(`[data-node-id="${blockID}"].protyle-outline__item, [data-id="${blockID}"]`) as HTMLElement | null;
-                    if (tocItem && !tocItem.closest?.(".protyle-wysiwyg, .protyle-attr, [contenteditable='true']")) {
-                        tocItem.scrollIntoView({ behavior: "smooth", block: "center" });
+                    const targetId = typeof blockID === "string" ? blockID.trim() : String(blockID ?? "").trim();
+                    const escapeSelectorValue = (val: string): string => {
+                        if (typeof CSS !== "undefined" && typeof CSS.escape === "function") {
+                            return CSS.escape(val);
+                        }
+                        return String(val).replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/[\r\n\f\0]/g, "");
+                    };
+                    const findStandaloneTocItem = (id: string): HTMLElement | null => {
+                        if (!id || typeof document === "undefined" || typeof document.querySelectorAll !== "function") {
+                            return null;
+                        }
+                        const escapedId = escapeSelectorValue(id);
+                        const selector = [
+                            `.sy__outline [data-node-id="${escapedId}"]`,
+                            `.sy__outline [data-id="${escapedId}"]`,
+                            `.protyle-outline [data-node-id="${escapedId}"]`,
+                            `.protyle-outline [data-id="${escapedId}"]`,
+                            `.b3-list--outline [data-node-id="${escapedId}"]`,
+                            `.b3-list--outline [data-id="${escapedId}"]`,
+                            `[data-node-id="${escapedId}"].protyle-outline__item`,
+                        ].join(", ");
+                        let candidates: HTMLElement[] = [];
+                        try {
+                            candidates = Array.from(document.querySelectorAll<HTMLElement>(selector));
+                        } catch {
+                            return null;
+                        }
+                        return candidates.find((el) => {
+                            if (!el) return false;
+                            const nodeId = el.getAttribute?.("data-node-id");
+                            const dataId = el.getAttribute?.("data-id");
+                            if (nodeId !== id && dataId !== id) return false;
+                            if (el.closest?.('.protyle-wysiwyg, .protyle-attr, [contenteditable="true"], [contenteditable=""]')) {
+                                return false;
+                            }
+                            if (isExcludedBlockAssistElement(el)) return false;
+                            const outlineContainer = el.closest?.(".sy__outline, .protyle-outline, .b3-list--outline") || null;
+                            const isOutlineItemClass = Boolean(el.classList?.contains?.("protyle-outline__item"));
+                            if (!outlineContainer && !isOutlineItemClass) return false;
+                            if (outlineContainer && outlineContainer.closest?.("[data-node-id]")) return false;
+                            const ancestorNode = el.parentElement?.closest?.("[data-node-id]") || null;
+                            if (ancestorNode) {
+                                if (!outlineContainer) return false;
+                                const isExplicitOutlineItem = isOutlineItemClass || Boolean(el.classList?.contains?.("b3-list-item"));
+                                const ancestorIsOutlineItem = Boolean(
+                                    ancestorNode.classList?.contains?.("protyle-outline__item")
+                                    || ancestorNode.classList?.contains?.("b3-list-item")
+                                );
+                                if (!isExplicitOutlineItem || !ancestorIsOutlineItem) return false;
+                                if (!outlineContainer.contains(ancestorNode)) return false;
+                            }
+                            return true;
+                        }) || null;
+                    };
+                    const tocItem = findStandaloneTocItem(targetId);
+                    if (tocItem) {
+                        if (typeof tocItem.scrollIntoView === "function") {
+                            tocItem.scrollIntoView({ behavior: "smooth", block: "center" });
+                        }
                         tocItem.classList.add("b3-list-item--focus");
                         setTimeout(() => tocItem.classList.remove("b3-list-item--focus"), 1500);
                         showMessage("已在大纲树中高亮定位", 1600, "info", "块助手");

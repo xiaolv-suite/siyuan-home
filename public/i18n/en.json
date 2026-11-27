@@ -2375,6 +2375,7 @@
   "home.quickPhMemoTitle": "e.g. Pick up dry cleaning @tomorrow",
   "home.quickSubmitPrefix": "Save to",
   "home.quickTitleRequired": "Please enter a title or note first",
+  "home.quickFuelRequired": "Please enter amount or mileage before saving",
   "home.quickAdded": "Saved to ${target}: ${title}",
   "home.quickNoVehicle": "No vehicle yet; opened full form",
   "home.spendTitle": "Monthly Fixed Spend & Assets",
@@ -2393,5 +2394,9 @@
   "drawer.emptyFoldExpand": "Expand to fill",
   "drawer.emptyFoldCollapse": "Collapse",
   "drawer.emptyClickFill": "Click to fill…",
-  "drawer.historyEmpty": "No linked logs or attachments yet."
+  "drawer.historyEmpty": "No linked logs or attachments yet.",
+  "ledger.schemaDriftPrompt": "Column type mismatch detected (existing column preserved):",
+  "ledger.schemaDriftDetail": "${field} (actual ${actual} / expected ${expected})",
+  "ledger.schemaDriftFixBtn": "Add typed column safely",
+  "ledger.schemaDriftFixing": "Adding…"
 }

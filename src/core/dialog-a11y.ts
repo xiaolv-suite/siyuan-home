@@ -89,7 +89,7 @@ export function bindDialogA11y(options: DialogA11yOptions): { restoreFocus: () =
                 ".b3-button--cancel, [data-type='cancel'], [data-role='close'], .lv-modal-close"
             );
             cancels?.forEach((btn) => {
-                if (!btn.getAttribute("data-lv-close-bound")) {
+                if (!btn.getAttribute("data-lv-close-bound") && !btn.hasAttribute?.("data-lv-skip-auto-close")) {
                     btn.setAttribute("data-lv-close-bound", "1");
                     btn.addEventListener("click", () => dlg.destroy());
                 }

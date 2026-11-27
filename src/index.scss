@@ -93,6 +93,15 @@
     // 允许嵌入侧栏/分屏时按面板宽度应用响应式规则，而不是只看浏览器视口。
     container-type: inline-size;
     container-name: lv-home;
+
+    &.lv-tab {
+        overflow: hidden;
+        > .lv-shell-frame {
+            flex: 1 1 auto;
+            min-height: 0;
+            height: 100%;
+        }
+    }
 }
 
 // 注意：思源原生 .b3-tab-bar 样式不得在此全局重定义（会污染主界面）——
@@ -210,10 +219,10 @@
         &[aria-current="true"],
         &[aria-selected="true"] {
             background: var(--lv-accent-soft);
-            color: var(--lv-accent);
+            color: var(--lv-accent-2);
             font-weight: 550;
 
-            .lv-setnav__icon { color: var(--lv-accent); background: color-mix(in srgb, var(--lv-accent-soft) 65%, var(--lv-surface)); }
+            .lv-setnav__icon { color: var(--lv-accent-2); background: color-mix(in srgb, var(--lv-accent-soft) 65%, var(--lv-surface)); }
         }
     }
 }
@@ -1140,7 +1149,7 @@
         scrollbar-color: var(--lv-line) transparent;
         padding: 16px 20px !important;
 
-        // 车辆基础字段双列排列，记录、图片、统计和快捷操作横跨两列。
+        // 车辆基础字段双列排列，摘要头、页签、记录、图片、统计和快捷操作横跨两列。
         &.lv-detail-body-vehicle {
             display: grid;
             grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1151,8 +1160,18 @@
                 min-width: 0;
             }
 
-            > .lv-detail-wide {
+            > .lv-detail-wide,
+            > .lv-drawer-summary-head,
+            > .lv-drawer-tabs,
+            > #lv-detail-pane-core,
+            > #lv-detail-pane-history,
+            > .lv-record-error {
                 grid-column: 1 / -1;
+            }
+
+            > #lv-detail-pane-core > .lv-kv-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 6px 24px;
             }
 
             > section,
@@ -1291,7 +1310,10 @@
         }
         .b3-dialog__header { padding: 12px 14px 12px 18px; }
         #lv-detail-body { padding: 18px !important; }
-        #lv-detail-body.lv-detail-body-vehicle { grid-template-columns: 1fr; }
+        #lv-detail-body.lv-detail-body-vehicle {
+            grid-template-columns: 1fr;
+            > #lv-detail-pane-core > .lv-kv-grid { grid-template-columns: 1fr; }
+        }
         .lv-inline-editor > :is(.b3-text-field, .b3-select) { min-width: 0 !important; }
     }
 }
@@ -1960,7 +1982,7 @@
         border-radius: 999px;
         &:hover { background: var(--lv-surface-hover, var(--lv-surface)); border-color: var(--lv-accent-line); color: var(--lv-tx); }
         &.b3-chip--secondary { background: var(--lv-surface-2); color: var(--lv-tx-2); border: 1px solid var(--lv-line-strong); }
-        &.b3-chip--primary, &.is-active { background: var(--lv-accent-soft); color: var(--lv-accent); border: 1px solid var(--lv-accent); font-weight: 600; }
+        &.b3-chip--primary, &.is-active { background: var(--lv-accent-soft); color: var(--lv-accent-2); border: 1px solid var(--lv-accent); font-weight: 600; }
     }
 }
 

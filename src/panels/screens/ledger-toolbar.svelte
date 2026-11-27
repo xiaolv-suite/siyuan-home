@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { onDestroy } from "svelte";
     import type { HomePluginLike } from "@/types/plugin";
     import type { TableDensity } from "../panel-session";
     import { optLabel } from "@/core/format";
@@ -118,6 +119,10 @@
         onSearchClear?.();
         requestAnimationFrame(() => searchInputEl?.focus());
     }
+
+    onDestroy(() => {
+        if (searchTimer !== undefined) window.clearTimeout(searchTimer);
+    });
 
     function handleWindowPointerDown(e: PointerEvent) {
         const target = e.target as Node | null;

@@ -236,7 +236,7 @@
         if (e.key === "Tab") {
             const sheet = document.querySelector(".lv-modal.open .lv-sheet");
             if (!sheet) return;
-            const focusables = Array.from(sheet.querySelectorAll<HTMLElement>('button, input, select, [tabindex]:not([tabindex="-1"])'))
+            const focusables = Array.from(sheet.querySelectorAll<HTMLElement>('button, input, select, textarea, [tabindex]:not([tabindex="-1"])'))
                 .filter((el) => !el.hasAttribute("disabled") && el.getClientRects().length > 0);
             if (focusables.length === 0) return;
             const first = focusables[0];

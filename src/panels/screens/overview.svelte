@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { onDestroy } from "svelte";
     import type { Reminder } from "@/types";
     import Onboarding from "../onboarding.svelte";
     import type { HomePluginLike } from "@/types/plugin";
@@ -9,6 +10,7 @@
     import { resolvePinnedLedgers } from "@/core/navigation-prefs";
     import {
         bucketUpcomingReminders,
+        buildOverviewQuickRepairPlan,
         computeOverviewFinancialSummary,
         emptyOverviewFinancialSummary,
         formatCnyCompact,
@@ -53,7 +55,10 @@
     let quickToast = $state("");
     let quickToastTimer: ReturnType<typeof setTimeout> | undefined;
     let quickTitleInput = $state<HTMLInputElement | undefined>(undefined);
+    let quickAmountInput = $state<HTMLInputElement | undefined>(undefined);
     let showToolsMenu = $state(false);
+    let toolsPopoverEl = $state<HTMLDivElement | undefined>(undefined);
+    let toolsToggleEl = $state<HTMLButtonElement | undefined>(undefined);
 
     const onboarded = $derived.by(() => {
         void version;
@@ -249,6 +254,10 @@
 
     let overviewBusy = $state<Set<string>>(new Set());
     async function runOverviewAction(key: string, action: () => Promise<void>) {
+        if (isGuest || plugin.runtime?.guestModeActive) {
+            showMessage(t("guest.writeBlocked"), 3500, "info");
+            return;
+        }
         if (overviewBusy.has(key)) return;
         overviewBusy = new Set([...overviewBusy, key]);
         try {
@@ -307,9 +316,10 @@
             };
         }
         if (quickMode === "repair") {
+            const repairPlan = buildOverviewQuickRepairPlan(quickTitle, undefined, quickSub, "");
             return {
-                targetModule: "house",
-                targetLabel: t("module.house"),
+                targetModule: repairPlan.moduleId,
+                targetLabel: t(`module.${repairPlan.moduleId}`),
                 phTitle: t("home.quickPhRepairTitle"),
                 phAmt: t("home.quickPhRepairAmt"),
                 phSub: t("home.quickPhRepairSub"),
@@ -330,6 +340,26 @@
         quickToast = msg;
         if (quickToastTimer) clearTimeout(quickToastTimer);
         quickToastTimer = setTimeout(() => { quickToast = ""; }, 2800);
+    }
+
+    onDestroy(() => {
+        if (quickToastTimer) clearTimeout(quickToastTimer);
+    });
+
+    function handleToolsPointerDown(e: PointerEvent) {
+        if (!showToolsMenu) return;
+        const target = e.target as Node | null;
+        if (target && toolsPopoverEl && !toolsPopoverEl.contains(target)) {
+            showToolsMenu = false;
+        }
+    }
+
+    function handleToolsKeydown(e: KeyboardEvent) {
+        if (!showToolsMenu || e.key !== "Escape") return;
+        e.preventDefault();
+        e.stopPropagation();
+        showToolsMenu = false;
+        toolsToggleEl?.focus();
     }
 
     async function submitQuickAdd() {
@@ -371,8 +401,15 @@
             }
 
             if (quickMode === "fuel") {
-                const vRef = await ensureModuleTargetRef(plugin, "vehicles").catch(() => undefined);
-                const vRows = vRef?.avId ? ((await renderLedgerAll(vRef.avId).catch(() => ({ rows: [] }))).rows ?? []) : [];
+                const parsedMileage = Number(subText.replace(/[^\d.]/g, ""));
+                const hasMileage = subText !== "" && Number.isFinite(parsedMileage) && parsedMileage > 0;
+                if (validAmount === undefined && !hasMileage) {
+                    quickAmountInput?.focus();
+                    showMessage(t("home.quickFuelRequired"), 3000, "info");
+                    return;
+                }
+                const vRef = await ensureModuleTargetRef(plugin, "vehicles");
+                const vRows = vRef?.avId ? ((await renderLedgerAll(vRef.avId)).rows ?? []) : [];
                 if (!vRows.length) {
                     showMessage(t("home.quickNoVehicle"), 3200, "info");
                     openQuickEvent("fuel");
@@ -380,10 +417,9 @@
                 }
                 const targetVehicle = vRows[0];
                 const isCharging = /电|kwh|充电/i.test(rawTitle);
-                const parsedMileage = Number(subText.replace(/[^\d.]/g, ""));
-                const mileage = Number.isFinite(parsedMileage) && parsedMileage > 0 ? parsedMileage : 0;
+                const mileage = hasMileage ? parsedMileage : 0;
                 const unitPrice = isCharging ? 1.2 : 8.2;
-                const liters = validAmount ? Math.max(0.1, Number((validAmount / unitPrice).toFixed(2))) : 1;
+                const liters = validAmount !== undefined ? Math.max(0.1, Number((validAmount / unitPrice).toFixed(2))) : 0;
                 await saveQuickFuelingRecord({
                     plugin,
                     date: today,
@@ -403,7 +439,17 @@
                 return;
             }
 
-            const targetMod = quickMode === "asset" ? "assets-real" : "house";
+            const targetPlan = quickMode === "asset"
+                ? {
+                    moduleId: "assets-real" as const,
+                    fields: {
+                        date: today,
+                        ...(validAmount !== undefined ? { amount: validAmount } : {}),
+                        ...(subText ? { location: subText } : {}),
+                    },
+                }
+                : buildOverviewQuickRepairPlan(rawTitle, validAmount, subText, today);
+            const targetMod = targetPlan.moduleId;
             const targetRef = await ensureModuleTargetRef(plugin, targetMod);
             await writeLedgerRow({
                 moduleId: targetMod,
@@ -412,11 +458,7 @@
                 plugin,
                 members: plugin.settings.members,
                 operationKey: `home-quick:${targetMod}:${Date.now()}:${Math.random().toString(36).slice(2, 7)}`,
-                fields: {
-                    date: today,
-                    ...(validAmount !== undefined ? { amount: validAmount } : {}),
-                    ...(subText ? (targetMod === "assets-real" ? { location: subText } : { note: subText }) : {}),
-                },
+                fields: targetPlan.fields,
             });
             await plugin.refreshHub?.([targetMod], true).catch(() => undefined);
             quickTitle = "";
@@ -476,6 +518,8 @@
         return { text: t("days.after").replace("${n}", String(r.daysLeft)), cls: "lv-pill-badge--accent" };
     }
 </script>
+
+<svelte:window onpointerdowncapture={handleToolsPointerDown} onkeydown={handleToolsKeydown} />
 
 {#if !onboarded}
     <Onboarding {plugin} {t} onGoto={onGoto} {onCapture} />
@@ -542,10 +586,12 @@
                 </button>
             </div>
 
-            <div class="lv-tools-popover">
+            <div class="lv-tools-popover" bind:this={toolsPopoverEl}>
                 <button
+                    bind:this={toolsToggleEl}
                     type="button"
                     class="lv-btn ghost sm lv-hero-tools-toggle"
+                    aria-haspopup="menu"
                     aria-expanded={showToolsMenu}
                     onclick={() => (showToolsMenu = !showToolsMenu)}
                 >
@@ -555,22 +601,22 @@
                 </button>
                 {#if showToolsMenu}
                     <div class="lv-tools-popover__menu lv-hero-tools-group" role="menu">
-                        <button type="button" class="lv-btn ghost sm" onclick={() => { showToolsMenu = false; void openJournalDoc(); }}>
+                        <button type="button" role="menuitem" class="lv-btn ghost sm" onclick={() => { showToolsMenu = false; void openJournalDoc(); }}>
                             <UiIcon name="note" size={13} /> {t("capture.openJournalDoc")}
                         </button>
-                        <button type="button" class="lv-btn ghost sm" onclick={(e) => { showToolsMenu = false; void copyDailyHomeBoard(e); }}>
+                        <button type="button" role="menuitem" class="lv-btn ghost sm" onclick={(e) => { showToolsMenu = false; void copyDailyHomeBoard(e); }}>
                             <UiIcon name="home" size={13} /> {t("overview.dailyBoard")}
                         </button>
-                        <button type="button" class="lv-btn ghost sm" title={t("ledger.locSearch")} onclick={() => { showToolsMenu = false; openLocationIndexModal(); }}>
+                        <button type="button" role="menuitem" class="lv-btn ghost sm" title={t("ledger.locSearch")} onclick={() => { showToolsMenu = false; openLocationIndexModal(); }}>
                             <UiIcon name="mapPin" size={13} /> {t("ledger.locSearch")}
                         </button>
-                        <button type="button" class="lv-btn ghost sm" onclick={() => { showToolsMenu = false; openLifeIndexModal(); }}>
+                        <button type="button" role="menuitem" class="lv-btn ghost sm" onclick={() => { showToolsMenu = false; openLifeIndexModal(); }}>
                             <UiIcon name="shield" size={13} /> {t("overview.lifeIndex")}
                         </button>
-                        <button type="button" class="lv-btn ghost sm" onclick={() => { showToolsMenu = false; openEmergencyCardModal(); }}>
+                        <button type="button" role="menuitem" class="lv-btn ghost sm" onclick={() => { showToolsMenu = false; openEmergencyCardModal(); }}>
                             <UiIcon name="alert" size={13} /> {t("overview.emergencyCard")}
                         </button>
-                        <button type="button" class="lv-btn ghost sm" onclick={() => { showToolsMenu = false; openShareCardModal(); }}>
+                        <button type="button" role="menuitem" class="lv-btn ghost sm" onclick={() => { showToolsMenu = false; openShareCardModal(); }}>
                             <UiIcon name="camera" size={13} /> {t("overview.shareCard")}
                         </button>
                     </div>
@@ -894,6 +940,7 @@
                     {#if quickModeConfig.hasExtra}
                         <div class="lv-quick-form-row">
                             <input
+                                bind:this={quickAmountInput}
                                 type="text"
                                 class="lv-st-input"
                                 bind:value={quickAmount}

@@ -23,6 +23,8 @@
     import { openLedgerDetailDrawer } from "@/core/ledger-detail-drawer";
     import { openBindExistingDocDialog } from "@/core/bind-dialog";
     import { quickAdjustRowQty } from "@/core/inline-edit";
+    import { createNonDestructiveTypedColumn } from "@/core/provision-common";
+    import type { SchemaColumnIssue } from "@/types";
     import {
         formatLedgerCellText,
         calculateLedgerTone,
@@ -466,6 +468,43 @@
     });
 
     const missingSchemaCols = $derived(computeMissingSchemaColumns(ref?.columns, avCols, plugin.schemaCatalog?.[active]?.columns));
+    const schemaIssues = $derived.by(() => {
+        void version;
+        return (ref?.schemaIssues ?? []).filter((issue: SchemaColumnIssue) => !issue?.moduleId || issue.moduleId === active);
+    });
+    let fixingIssueKey = $state("");
+
+    async function handleFixSchemaIssue(issue: SchemaColumnIssue) {
+        if (isGuestMode) {
+            showMessage(t("guest.writeBlocked"), 3500, "info");
+            return;
+        }
+        if (!ref?.avId || fixingIssueKey) return;
+        const schemaCol = plugin.schemaCatalog?.[active]?.columns?.find((c: any) => c.key === issue.colKey);
+        if (!schemaCol) {
+            showMessage(issue.guidance || t("ledger.rebuildFailed").replace("${msg}", issue.colKey), 5000, "error");
+            return;
+        }
+        fixingIssueKey = issue.colKey;
+        try {
+            const res = await createNonDestructiveTypedColumn({
+                avId: ref.avId,
+                moduleId: active,
+                schemaCol,
+                ref: ref as any,
+                memberAvId: plugin.settings?.dbRefs?.members?.avId,
+                resolveName: fieldLabel,
+            });
+            await saveSettings(plugin, plugin.settings);
+            showMessage(res.guidance, 5000, "info");
+            await load();
+            try { await plugin.refreshHub?.([active], true); } catch { /* soft */ }
+        } catch (e) {
+            showMessage(t("ledger.rebuildFailed").replace("${msg}", errText(e)), 5000, "error");
+        } finally {
+            fixingIssueKey = "";
+        }
+    }
 
     let recordModalRef: any;
     let newRecordOpen = $state(false);
@@ -710,6 +749,18 @@
         onImportCsv={() => handleToolbarModal("csv-import")}
     />
 {:else if active === "vehicles"}
+    {#if schemaIssues.length > 0 && ref?.avId}
+        <LedgerMissingColsBanner
+            missingSchemaCols={[]}
+            {schemaIssues}
+            {rebuilding}
+            {fixingIssueKey}
+            {t}
+            {fieldLabel}
+            onRebuild={rebuildLedger}
+            onFixSchemaIssue={handleFixSchemaIssue}
+        />
+    {/if}
     <LedgerVehicleGrid
         {visibleRows}
         {filteredRows}
@@ -724,13 +775,16 @@
         onOpenDetail={openDetail}
     />
 {:else}
-    {#if missingSchemaCols.length > 0 && ref?.avId}
+    {#if (missingSchemaCols.length > 0 || schemaIssues.length > 0) && ref?.avId}
         <LedgerMissingColsBanner
             {missingSchemaCols}
+            {schemaIssues}
             {rebuilding}
+            {fixingIssueKey}
             {t}
             {fieldLabel}
             onRebuild={rebuildLedger}
+            onFixSchemaIssue={handleFixSchemaIssue}
         />
     {/if}
     <LedgerTable

@@ -204,13 +204,21 @@ export async function computeOverviewFinancialSummary(
         try {
             const res = await renderFn(houseRef.avId);
             for (const row of res.rows ?? []) {
-                const amt = readNum(row.cells?.[houseRef.columns.amount ?? ""]);
+                let amt = readNum(row.cells?.[houseRef.columns.amount ?? ""]);
+                if (amt <= 0 && houseRef.columns.note) {
+                    const note = readStr(row.cells?.[houseRef.columns.note]);
+                    const m = note.match(/[¥￥]\s*(\d+(?:\.\d+)?)/);
+                    if (m) {
+                        const parsed = Number(m[1]);
+                        if (Number.isFinite(parsed) && parsed > 0) amt = parsed;
+                    }
+                }
                 if (amt <= 0) continue;
                 const cycle = readStr(row.cells?.[houseRef.columns.cycle ?? ""]);
                 if (cycle) {
                     houseMonthCost += normalizeCycleCost(amt, cycle).monthly;
                 } else {
-                    const d = readDateStr(row.cells?.[houseRef.columns.date ?? ""]);
+                    const d = readDateStr(row.cells?.[houseRef.columns.date ?? houseRef.columns.pay_day ?? ""]);
                     if (!d || d.startsWith(monthPrefix)) houseMonthCost += amt;
                 }
             }
@@ -239,4 +247,45 @@ export function formatCnyCompact(amount: number): string {
         return `¥${wan >= 100 ? Math.round(wan) : wan.toFixed(1)} 万`;
     }
     return `¥${Math.round(amount).toLocaleString("zh-CN")}`;
+}
+
+export interface OverviewQuickRepairPlan {
+    moduleId: "favors" | "house";
+    fields: Record<string, unknown>;
+}
+
+const FAVOR_QUICK_RE = /人情|随礼|礼金|份子|红包|回礼|送礼|请客|满月|乔迁|婚礼|压岁/;
+
+/**
+ * 首页「一键快捷记一笔 → 人情/维修」的严格 Schema 对位规划：
+ * - 人情往来落 favors：只写入 FAVORS_SCHEMA 合法列（date / direction / amount / person）
+ * - 居家维修落 house：只写入 HOUSE_SCHEMA 合法列（category / pay_day / note），绝不注入 date/amount 脏列
+ */
+export function buildOverviewQuickRepairPlan(
+    rawTitle: string,
+    validAmount: number | undefined,
+    subText: string,
+    today: string,
+): OverviewQuickRepairPlan {
+    const trimmedSub = subText.trim();
+    if (FAVOR_QUICK_RE.test(rawTitle)) {
+        return {
+            moduleId: "favors",
+            fields: {
+                date: today,
+                direction: "out",
+                ...(validAmount !== undefined ? { amount: validAmount } : {}),
+                ...(trimmedSub ? { person: trimmedSub } : {}),
+            },
+        };
+    }
+    const noteParts = [validAmount !== undefined ? `¥${validAmount}` : "", trimmedSub].filter(Boolean);
+    return {
+        moduleId: "house",
+        fields: {
+            category: "maintenance_h",
+            pay_day: today,
+            ...(noteParts.length > 0 ? { note: noteParts.join(" · ") } : {}),
+        },
+    };
 }

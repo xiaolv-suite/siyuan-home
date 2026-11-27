@@ -2375,6 +2375,7 @@
   "home.quickPhMemoTitle": "例如：周六上午顺路去取干洗大衣 @明天",
   "home.quickSubmitPrefix": "记入",
   "home.quickTitleRequired": "请先输入记录名称或内容",
+  "home.quickFuelRequired": "请输入金额或当前里程，避免写入无效记录",
   "home.quickAdded": "已记入「${target}」：${title}",
   "home.quickNoVehicle": "尚未登记车辆，已打开完整表单供建档或补充",
   "home.spendTitle": "本月家庭固定支出与资产",
@@ -2393,5 +2394,9 @@
   "drawer.emptyFoldExpand": "展开补录",
   "drawer.emptyFoldCollapse": "收起",
   "drawer.emptyClickFill": "点击补充…",
-  "drawer.historyEmpty": "暂无关联流水记录或附件，可在下方上传附件或新增记录。"
+  "drawer.historyEmpty": "暂无关联流水记录或附件，可在下方上传附件或新增记录。",
+  "ledger.schemaDriftPrompt": "检测到列类型与规范不一致（将保留原列数据）：",
+  "ledger.schemaDriftDetail": "${field}（实际 ${actual} / 期望 ${expected}）",
+  "ledger.schemaDriftFixBtn": "非破坏性补列",
+  "ledger.schemaDriftFixing": "补列中…"
 }

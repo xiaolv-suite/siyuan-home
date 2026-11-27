@@ -70,6 +70,7 @@ export async function renderVehicleDetailSections(options: VehicleDetailDrawerOp
     } = options;
 
     if (active !== "vehicles" || !ref?.avId || !ref.columns) return;
+    const isGuest = Boolean(plugin?.runtime?.guestModeActive);
 
     const showVehicleActionError = (error: string) =>
         showMessageFn(t("ledger.logReadFailed") + " (" + error + ")", 6000, "error");
@@ -191,6 +192,10 @@ export async function renderVehicleDetailSections(options: VehicleDetailDrawerOp
         const formatMoney = (value: number) => `${formatAmount(value)} ${t("fuel.currency")}`;
 
         const openForm = (existing?: MaintenanceRecord) => {
+            if (plugin?.runtime?.guestModeActive) {
+                showMessageFn(t("guest.writeBlocked"), 3500, "info");
+                return;
+            }
             const dialog = new DialogCls({
                 title: t(existing ? "vehicle.maintenance.edit" : "vehicle.maintenance.add"),
                 content: `<div class="b3-dialog__content b3-dialog__content--wrap lv-dialog-scroll-body" id="lv-maintenance-form"></div><div class="b3-dialog__action"><button class="b3-button b3-button--cancel" id="lv-maintenance-cancel">${t("cancel")}</button><span class="fn__flex-1"></span><button class="b3-button" id="lv-maintenance-save">${t(existing ? "vehicle.maintenance.update" : "save")}</button></div>`,
@@ -255,6 +260,10 @@ export async function renderVehicleDetailSections(options: VehicleDetailDrawerOp
             const save = dialog.element.querySelector("#lv-maintenance-save") as HTMLButtonElement;
             cancel.onclick = () => dialog.destroy();
             save.onclick = async () => {
+                if (plugin?.runtime?.guestModeActive) {
+                    showMessageFn(t("guest.writeBlocked"), 3500, "info");
+                    return;
+                }
                 const value = (key: string) => (controls[key] as HTMLInputElement | HTMLSelectElement).value.trim();
                 for (const [key, control] of Object.entries(controls)) {
                     control.removeAttribute("aria-invalid");
@@ -354,6 +363,10 @@ export async function renderVehicleDetailSections(options: VehicleDetailDrawerOp
             const title = mk("h3", "lv-h3-title", t("vehicle.maintenance.title"));
             const add = mk("button", "b3-button b3-button--outline", `+ ${t("vehicle.maintenance.add")}`) as HTMLButtonElement;
             add.dataset.lvVehicleAction = "maintenance";
+            if (isGuest) {
+                add.disabled = true;
+                add.title = t("guest.writeBlocked");
+            }
             add.onclick = () => openForm();
             head.append(title, add);
             wrap.appendChild(head);
@@ -392,9 +405,20 @@ export async function renderVehicleDetailSections(options: VehicleDetailDrawerOp
                 const descText = `${entry.date} · ${categoryLabel(entry.category)} · ${formatAmount(entry.odometer)} ${t("fuel.km")}${entry.cost !== undefined ? ` · ${formatMoney(entry.cost)}` : ""}${entry.shop ? ` · ${entry.shop}` : ""}${entry.nextDate ? ` · ${t("vehicle.maintenance.nextDateShort")} ${entry.nextDate}` : ""}${entry.nextOdometer !== undefined ? ` · ${t("vehicle.maintenance.nextOdometerShort")} ${formatAmount(entry.nextOdometer)}` : ""}`;
                 const desc = mk("span", "lv-flex-wrap-anywhere", descText);
                 const edit = mk("button", "b3-button b3-button--text lv-btn-text-sm", t("members.edit")) as HTMLButtonElement;
-                edit.onclick = () => openForm(entry);
                 const del = mk("button", "b3-button b3-button--text lv-btn-text-sm", t("delete")) as HTMLButtonElement;
-                del.onclick = () => confirm(t("vehicle.maintenance.delete"), t("vehicle.maintenance.deleteConfirm"), async () => {
+                if (isGuest) {
+                    edit.disabled = true;
+                    edit.title = t("guest.writeBlocked");
+                    del.disabled = true;
+                    del.title = t("guest.writeBlocked");
+                }
+                edit.onclick = () => openForm(entry);
+                del.onclick = () => {
+                    if (plugin?.runtime?.guestModeActive) {
+                        showMessageFn(t("guest.writeBlocked"), 3500, "info");
+                        return;
+                    }
+                    confirm(t("vehicle.maintenance.delete"), t("vehicle.maintenance.deleteConfirm"), async () => {
                     del.disabled = true;
                     try {
                         const rawRec = entry as unknown as Record<string, any>;
@@ -417,6 +441,7 @@ export async function renderVehicleDetailSections(options: VehicleDetailDrawerOp
                         showMessageFn(t("ledger.logDeleteFailed").replace("${msg}", error instanceof Error ? error.message : String(error)), 5000, "error");
                     }
                 });
+                };
                 line.append(desc, edit, del);
                 wrap.appendChild(line);
             }

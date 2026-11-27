@@ -261,10 +261,15 @@ export function renderAttachmentDrawerSection(options: AttachmentDrawerSectionOp
             body.appendChild(none);
         }
 
+        const isGuest = Boolean(plugin?.runtime?.guestModeActive);
         const uploadBtn = document.createElement("button");
         uploadBtn.type = "button";
         uploadBtn.className = `b3-button b3-button--outline lv-att-upload-btn${active === "vehicles" ? " lv-detail-wide" : ""}`;
         uploadBtn.textContent = t("ledger.upload");
+        if (isGuest) {
+            uploadBtn.disabled = true;
+            uploadBtn.title = t("guest.writeBlocked");
+        }
 
         const fileInput = document.createElement("input");
         fileInput.type = "file";
@@ -272,7 +277,13 @@ export function renderAttachmentDrawerSection(options: AttachmentDrawerSectionOp
         fileInput.multiple = attCol.key === "attachments";
         if (active === "certs" && attCol.key !== "attachments") fileInput.setAttribute("capture", "environment");
         fileInput.style.display = "none";
-        uploadBtn.onclick = () => fileInput.click();
+        uploadBtn.onclick = () => {
+            if (plugin?.runtime?.guestModeActive) {
+                showMessageFn(t("guest.writeBlocked"), 3500, "info");
+                return;
+            }
+            fileInput.click();
+        };
 
         fileInput.onchange = async () => {
             let files = Array.from(fileInput.files ?? []);
@@ -335,6 +346,10 @@ export function renderAttachmentDrawerSection(options: AttachmentDrawerSectionOp
         cameraBtn.className = `b3-button b3-button--outline lv-att-camera-btn${active === "vehicles" ? " lv-detail-wide" : ""}`;
         const defaultCameraLabel = `📷 ${t("certs.capturePhoto") || "拍照留存"}`;
         cameraBtn.textContent = defaultCameraLabel;
+        if (isGuest) {
+            cameraBtn.disabled = true;
+            cameraBtn.title = t("guest.writeBlocked");
+        }
 
         const cameraInput = document.createElement("input");
         cameraInput.type = "file";
@@ -410,6 +425,10 @@ export function renderAttachmentDrawerSection(options: AttachmentDrawerSectionOp
         };
 
         cameraBtn.onclick = () => {
+            if (plugin?.runtime?.guestModeActive) {
+                showMessageFn(t("guest.writeBlocked"), 3500, "info");
+                return;
+            }
             void capturePhotoFromDevice({
                 DialogCls,
                 t,

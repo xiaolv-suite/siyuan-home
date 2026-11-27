@@ -14,6 +14,7 @@ export interface BlockIngestDialogOptions {
     t: (k: string) => string;
     currentModule?: string;
     plugin: {
+        runtime?: { guestModeActive?: boolean };
         settings: {
             enabledModules?: string[];
             dbRefs: Record<string, { avId?: string; columns?: Record<string, string> }>;
@@ -80,6 +81,11 @@ export function openBlockIngestDialog(opts: BlockIngestDialogOptions): void {
     const contentInp = dlg.element.querySelector("#lv-ingest-content") as HTMLTextAreaElement;
     const previewEl = dlg.element.querySelector("#lv-ingest-preview") as HTMLElement;
     const submitBtn = dlg.element.querySelector("#lv-ingest-submit") as HTMLButtonElement;
+    const isGuest = Boolean(plugin?.runtime?.guestModeActive);
+    if (isGuest) {
+        submitBtn.disabled = true;
+        submitBtn.title = t("guest.writeBlocked");
+    }
     (dlg.element.querySelector(".b3-button--cancel") as HTMLButtonElement).onclick = () => dlg.destroy();
     bindDialogA11y({ dlg, defaultFocus: "#lv-ingest-link" });
 
@@ -116,6 +122,10 @@ export function openBlockIngestDialog(opts: BlockIngestDialogOptions): void {
     contentInp.oninput = updatePreview;
 
     submitBtn.onclick = async () => {
+        if (plugin?.runtime?.guestModeActive) {
+            showMessageFn(t("guest.writeBlocked"), 3500, "info");
+            return;
+        }
         const blockId = extractBlockId(linkInp.value.trim());
         if (!blockId) {
             showMessageFn(t("capture.ingestInvalidLink"), 4000, "error");

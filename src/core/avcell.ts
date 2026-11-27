@@ -101,6 +101,14 @@ export function selectCellContent(cell: AvCellLike | undefined | null): string |
     return cell.select?.content || undefined;
 }
 
+/** 读取：relation 单元格关联的 blockIDs（无关联时返回空数组） */
+export function relationCellBlockIDs(cell: AvCellLike | undefined | null): string[] {
+    if (!cell) return [];
+    const raw = cell.relation?.blockIDs ?? (cell as any).value?.relation?.blockIDs;
+    if (!Array.isArray(raw)) return [];
+    return raw.map((id) => String(id ?? "").trim()).filter(Boolean);
+}
+
 /** 读取并归一化 select 单元格内容（先 mSelect 后 select，再按 schema options/default 归一化兜底） */
 export function normalizedSelectCellContent(
     cell: AvCellLike | undefined | null,

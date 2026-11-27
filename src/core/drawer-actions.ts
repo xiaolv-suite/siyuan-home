@@ -5,8 +5,8 @@
 import { renderRecordCardPng, copyPngToClipboard, downloadPng } from "./sharecard";
 import { formatAsTaskBlock } from "./block-capture";
 import { confirm } from "@/libs/dialog";
-import { selectCellContent } from "./avcell";
-import { localDateKey, parseDate } from "./hub/rule";
+import { buildDuplicateRowValues } from "./ledger-view-model";
+import { localDateKey } from "./hub/rule";
 import { saveSettings } from "./settings";
 import { homeInline } from "@/libs/notice";
 import { renderEditableFormFields } from "./record-form";
@@ -427,13 +427,22 @@ export function renderDrawerDocTemplates(options: RenderDrawerDocTemplatesOption
     if (typeof document === "undefined") return;
     const { body, dlg, row, ref, active, schemaCols, plugin, t, cellTextFn, showMessageFn } = options;
     const tplList = ((plugin.schemaCatalog?.[active] as any)?.templates ?? []) as { key: string; nameKey: string; file: string }[];
+    const isGuest = Boolean(plugin?.runtime?.guestModeActive);
     for (const tp of tplList) {
         const label = t(tp.nameKey) !== tp.nameKey ? t(tp.nameKey) : tp.key;
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "b3-button b3-button--outline lv-att-upload-btn";
         btn.textContent = `${t("ledger.genDoc")} · ${label}`;
+        if (isGuest) {
+            btn.disabled = true;
+            btn.title = t("guest.writeBlocked");
+        }
         btn.onclick = async () => {
+            if (plugin?.runtime?.guestModeActive) {
+                showMessageFn(t("guest.writeBlocked"), 3500, "info");
+                return;
+            }
             try {
                 const { getTemplate, renderTemplate, sanitizeDocTitle } = await import("./templates");
                 const { createDocWithMd } = await import("./siyuan");
@@ -479,6 +488,8 @@ export interface BindDrawerRowOperationsOptions {
     onReload: () => Promise<void>;
 }
 
+export { buildDuplicateRowValues };
+
 /** 绑定详情抽屉底栏的“克隆副本”与“删除条目”及其级联清理事务 */
 export function bindDrawerRowOperations(options: BindDrawerRowOperationsOptions): void {
     if (typeof document === "undefined") return;
@@ -486,47 +497,34 @@ export function bindDrawerRowOperations(options: BindDrawerRowOperationsOptions)
 
     const dupBtn = dlg.element.querySelector("#lv-detail-duplicate") as HTMLButtonElement | null;
     if (dupBtn) {
+        if (plugin.runtime?.guestModeActive) {
+            dupBtn.disabled = true;
+            dupBtn.title = t("guest.writeBlocked");
+        }
         dupBtn.onclick = () => {
             if (plugin.runtime?.guestModeActive) {
                 showMessageFn(t("guest.writeBlocked"), 3500, "info");
                 return;
             }
+            const copiedValues = buildDuplicateRowValues({
+                row,
+                columns: ref.columns,
+                schemaCols,
+                cellTextFn,
+            });
             const rowName = (ref.columns?.name && cellTextFn(row.cells?.[ref.columns.name])) || "";
-            const cloneName = rowName ? `${rowName} (副本)` : "";
-            const copiedValues: Record<string, any> = { name: cloneName };
-            for (const col of schemaCols) {
-                if (col.key === "name" || ["asset", "mAsset"].includes(col.type)) continue;
-                const v = ref.columns?.[col.key] ? row.cells?.[ref.columns[col.key]] : undefined;
-                if (v) {
-                    if (col.type === "select") copiedValues[col.key] = selectCellContent(v);
-                    else if (col.type === "number") {
-                        const raw = v.number?.content ?? (v as any).content ?? (v as any).value?.number?.content ?? v;
-                        const num = Number(raw);
-                        copiedValues[col.key] = Number.isFinite(num) ? num : undefined;
-                    } else if (col.type === "date") {
-                        const raw = v.date?.content ?? (v as any).content ?? (v as any).value?.date?.content;
-                        if (typeof raw === "number") copiedValues[col.key] = localDateKey(new Date(raw));
-                        else if (typeof raw === "string" && raw.trim()) {
-                            const parsed = parseDate(raw.trim());
-                            copiedValues[col.key] = parsed ? localDateKey(parsed) : raw.trim();
-                        }
-                    } else if (col.type === "checkbox") {
-                        copiedValues[col.key] = v.checkbox?.checked ?? (v as any).checked ?? (v as any).value?.checkbox?.checked;
-                    } else if (col.type === "relation") {
-                        copiedValues[col.key] = selectCellContent(v) || cellTextFn(v, col.key);
-                    } else {
-                        copiedValues[col.key] = cellTextFn(v, col.key);
-                    }
-                }
-            }
             dlg.destroy();
             openNewRecordFn(copiedValues);
-            showMessageFn(t("ledger.duplicateSuccess").replace("${name}", cloneName || rowName), 3000, "info");
+            showMessageFn(t("ledger.duplicateSuccess").replace("${name}", copiedValues.name || rowName), 3000, "info");
         };
     }
 
     const delBtn = dlg.element.querySelector("#lv-detail-del") as HTMLButtonElement | null;
     if (delBtn) {
+        if (plugin.runtime?.guestModeActive) {
+            delBtn.disabled = true;
+            delBtn.title = t("guest.writeBlocked");
+        }
         delBtn.onclick = () => {
             if (plugin.runtime?.guestModeActive) {
                 showMessageFn(t("guest.writeBlocked"), 4000, "info");

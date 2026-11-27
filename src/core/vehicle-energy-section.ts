@@ -7,7 +7,7 @@ import { loadRowLogs, updateRowLogs, getEntries, appendEntry, removeEntry, type 
 import { deleteDiaryEventWithTombstone, recordHighFrequencyDiaryEvent } from "./diary-envelope";
 import { syncVehicleSummaryToAv } from "./vehicle-summary-sync";
 import { bindDialogA11y } from "./dialog-a11y";
-import { calculateEnergyStats, type EnergyKind, type EnergyRecord } from "./fuel";
+import { calculateEnergyStats, normalizeEnergyRecords, type EnergyKind, type EnergyRecord } from "./fuel";
 import { pointsToSmoothBezierPath, pointsToAreaBezierPath } from "./chart";
 import { rowLogActivityId, markActivityLine, type ActivityTarget } from "./activity";
 import { formatAmount } from "./format";
@@ -78,7 +78,13 @@ export async function renderVehicleEnergySection(options: VehicleEnergySectionOp
     const entriesFor = (kind: EnergyKind) => getEntries<EnergyRecord>(logs, ref.avId!, row.itemID, kind === "fuel" ? "fuelings" : "chargings");
     const compactNumber = (value: number | undefined, digits = 2) => value === undefined || !Number.isFinite(value) ? "—" : String(Number(value.toFixed(digits)));
 
+    const isGuest = Boolean(plugin?.runtime?.guestModeActive);
+
     function openEnergyForm(kind: EnergyKind, existing?: EnergyRecord) {
+        if (plugin?.runtime?.guestModeActive) {
+            showMessageFn(t("guest.writeBlocked"), 3500, "info");
+            return;
+        }
         const isFuel = kind === "fuel";
         const dialog = new DialogCls({
             title: t(existing ? "fuel.editRecord" : isFuel ? "fuel.addFuel" : "fuel.addCharging"),
@@ -180,6 +186,10 @@ export async function renderVehicleEnergySection(options: VehicleEnergySectionOp
         const save = dialog.element.querySelector("#lv-energy-save") as HTMLButtonElement;
         cancel.onclick = () => dialog.destroy();
         save.onclick = async () => {
+            if (plugin?.runtime?.guestModeActive) {
+                showMessageFn(t("guest.writeBlocked"), 3500, "info");
+                return;
+            }
             clearFieldErrors();
             const date = (controls.date as HTMLInputElement).value || localDateKey(new Date());
             const odometerText = (controls.odometer as HTMLInputElement).value.trim();
@@ -272,7 +282,7 @@ export async function renderVehicleEnergySection(options: VehicleEnergySectionOp
                 await syncVehicleSummaryToAv(plugin, row.itemID, next, {
                     energyType: vehicleEnergyType,
                     vRef: ref,
-                    mileage: Number.isFinite(odometer) && (!Number.isFinite(currentOdometer) || odometer > currentOdometer) ? odometer : undefined,
+                    mileage: Number.isFinite(odometer) && odometer > 0 && (!Number.isFinite(currentOdometer) || odometer > currentOdometer) ? odometer : undefined,
                 }).catch(() => undefined);
                 await import("./doc-sync")
                     .then(({ syncModuleDocSection }) => syncModuleDocSection(plugin, "vehicles", next))
@@ -315,6 +325,10 @@ export async function renderVehicleEnergySection(options: VehicleEnergySectionOp
             const heading = mk("b", "", t(isFuel ? "fuel.fuelTitle" : "fuel.chargingTitle"));
             const add = mk("button", "b3-button b3-button--outline", `+ ${t(isFuel ? "fuel.addFuel" : "fuel.addCharging")}`) as HTMLButtonElement;
             add.dataset.lvVehicleAction = kind;
+            if (isGuest) {
+                add.disabled = true;
+                add.title = t("guest.writeBlocked");
+            }
             add.onclick = () => openEnergyForm(kind);
             head.append(heading, add);
             section.appendChild(head);
@@ -382,10 +396,12 @@ export async function renderVehicleEnergySection(options: VehicleEnergySectionOp
             }
 
             const monthlyCosts = new Map<string, { amount: number; count: number }>();
-            for (const entry of records) {
-                const amount = typeof entry.totalCost === "number" && Number.isFinite(entry.totalCost)
+            for (const entry of normalizeEnergyRecords(records, kind)) {
+                const amount = typeof entry.totalCost === "number" && Number.isFinite(entry.totalCost) && entry.totalCost >= 0
                     ? entry.totalCost
-                    : typeof entry.unitPrice === "number" && Number.isFinite(entry.unitPrice) ? entry.quantity * entry.unitPrice : undefined;
+                    : typeof entry.unitPrice === "number" && Number.isFinite(entry.unitPrice) && entry.unitPrice >= 0 && entry.quantity > 0
+                        ? entry.quantity * entry.unitPrice
+                        : undefined;
                 if (amount === undefined) continue;
                 const month = entry.date.slice(0, 7);
                 const current = monthlyCosts.get(month) ?? { amount: 0, count: 0 };
@@ -433,8 +449,19 @@ export async function renderVehicleEnergySection(options: VehicleEnergySectionOp
                 const desc = mk("span", "lv-flex-wrap-anywhere", descText);
                 const del = mk("button", "b3-button b3-button--text lv-btn-text-sm", t("delete")) as HTMLButtonElement;
                 const edit = mk("button", "b3-button b3-button--text lv-btn-text-sm", t("members.edit")) as HTMLButtonElement;
+                if (isGuest) {
+                    edit.disabled = true;
+                    edit.title = t("guest.writeBlocked");
+                    del.disabled = true;
+                    del.title = t("guest.writeBlocked");
+                }
                 edit.onclick = () => openEnergyForm(kind, entry);
-                del.onclick = () => confirm(t("fuel.deleteEntry"), t("fuel.deleteEntryConfirm"), async () => {
+                del.onclick = () => {
+                    if (plugin?.runtime?.guestModeActive) {
+                        showMessageFn(t("guest.writeBlocked"), 3500, "info");
+                        return;
+                    }
+                    confirm(t("fuel.deleteEntry"), t("fuel.deleteEntryConfirm"), async () => {
                     del.disabled = true;
                     try {
                         const rawRec = entry as unknown as Record<string, any>;
@@ -461,6 +488,7 @@ export async function renderVehicleEnergySection(options: VehicleEnergySectionOp
                         showMessageFn(t("ledger.logDeleteFailed").replace("${msg}", error instanceof Error ? error.message : String(error)), 5000, "error");
                     }
                 });
+                };
                 line.append(desc, edit, del);
                 section.appendChild(line);
             }

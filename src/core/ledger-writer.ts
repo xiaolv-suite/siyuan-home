@@ -101,6 +101,9 @@ export interface WriteLedgerRowResult {
 }
 
 export async function writeLedgerRow(opts: WriteLedgerRowOptions): Promise<WriteLedgerRowResult> {
+    if (opts.plugin?.runtime?.guestModeActive) {
+        throw new Error("Guest mode is read-only");
+    }
     const { moduleId, target, members, operationKey } = opts;
     const addRow = opts.addRowFn ?? addDetachedRow;
     const write = opts.setCellFn ?? setCell;

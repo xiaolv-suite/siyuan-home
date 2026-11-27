@@ -9,6 +9,7 @@
         currentLocalHHMM,
         validateFuelingInput,
         validateVitalInput,
+        validateShoppingInput,
     } from "@/core/quick-actions";
     import type { EnergyKind } from "@/core/fuel";
     import { loadQuickDefaults } from "@/core/quick-defaults";
@@ -368,8 +369,15 @@
     async function submitQuickShopping(continueAfter = false) {
         if (saving) return;
         const name = quickShopName.trim();
-        if (!name) {
-            saveError = t("form.required");
+        const invalid = validateShoppingInput({ name, qty: quickShopQty, price: quickShopPrice });
+        if (invalid.length > 0) {
+            if (invalid.includes("name")) {
+                saveError = t("form.required");
+            } else if (invalid.includes("qty")) {
+                saveError = t("capture.validation.min").replace("${field}", t("field.qty")).replace("${min}", "1");
+            } else {
+                saveError = t("capture.validation.min").replace("${field}", t("capture.shopPrice")).replace("${min}", "0");
+            }
             return;
         }
         saving = true;
@@ -380,7 +388,7 @@
                 date: eventDate,
                 time: eventTime,
                 name,
-                qty: quickShopQty || 1,
+                qty: quickShopQty,
                 price: quickShopPrice,
                 category: quickShopCategory || "daily",
             });

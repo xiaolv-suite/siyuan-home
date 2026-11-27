@@ -191,6 +191,10 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
         const editAction = dlg.element.querySelector("#lv-detail-edit") as HTMLButtonElement;
         const closeAction = dlg.element.querySelector("#lv-detail-close") as HTMLButtonElement;
         editAction.textContent = t("ledger.detailEditAll");
+        if (plugin.runtime?.guestModeActive) {
+            editAction.disabled = true;
+            editAction.title = t("guest.writeBlocked");
+        }
         editAction.onclick = () => buildEdit();
         closeAction.textContent = t("close");
         closeAction.onclick = () => dlg.destroy();
@@ -236,7 +240,17 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
                 button.type = "button";
                 button.className = "b3-button b3-button--outline";
                 button.textContent = t(`vehicle.quick.${action}`);
-                button.onclick = () => requestVehicleAction(action);
+                if (plugin.runtime?.guestModeActive) {
+                    button.disabled = true;
+                    button.title = t("guest.writeBlocked");
+                }
+                button.onclick = () => {
+                    if (plugin.runtime?.guestModeActive) {
+                        showMessageFn(t("guest.writeBlocked"), 3500, "info");
+                        return;
+                    }
+                    requestVehicleAction(action);
+                };
                 quick.appendChild(button);
             }
             body.appendChild(quick);
@@ -346,7 +360,15 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
                         birthFill.type = "button";
                         birthFill.className = "b3-button b3-button--text lv-btn-text-sm";
                         birthFill.textContent = t("ledger.idBirthFill").replace("${birth}", parsedId.birth);
+                        if (plugin.runtime?.guestModeActive) {
+                            birthFill.disabled = true;
+                            birthFill.title = t("guest.writeBlocked");
+                        }
                         birthFill.onclick = async () => {
+                            if (plugin.runtime?.guestModeActive) {
+                                showMessageFn(t("guest.writeBlocked"), 3500, "info");
+                                return;
+                            }
                             const target = (plugin.settings.members ?? []).find((m: any) => m.id === member.id);
                             if (!target || target.birthday) return;
                             const previousBirthday = target.birthday;
@@ -359,7 +381,7 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
                                 birthFill.disabled = true;
                             } catch (e) {
                                 target.birthday = previousBirthday;
-                                showMessageFn(t("ledger.copyAsImageFail").replace(": Downloaded instead", "") + ` (${e instanceof Error ? e.message : String(e)})`, 5000, "error");
+                                showMessageFn(t("ledger.saveFailed").replace("${msg}", e instanceof Error ? e.message : String(e)), 5000, "error");
                             }
                         };
                         line.append(birthFill);
@@ -507,6 +529,7 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
             body: paneHistory,
             row,
             active,
+            plugin,
             activityTarget,
             t,
             showMessageFn,

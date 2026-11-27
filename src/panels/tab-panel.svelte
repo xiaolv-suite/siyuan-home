@@ -28,6 +28,7 @@
         onRetryScan?: () => void;
         onCapture?: (moduleId?: string) => void;
         onGoto?: (screen: ScreenId) => void;
+        onActiveLedgerChange?: (moduleId: string) => void;
     };
     type CaptureProps = { plugin: IHomeUIContext; t: (key: string) => string; version?: number; open?: boolean; onClose?: () => void };
     type ScreenComponent = Component<ScreenProps>;
@@ -202,6 +203,11 @@
         plugin.setActiveLedger(moduleId);
         version += 1;
         if (screen !== "ledger") gotoScreen("ledger");
+    }
+    function handleActiveLedgerChange(moduleId: string) {
+        if (!moduleId) return;
+        if (activeLedger !== moduleId) activeLedger = moduleId;
+        plugin.setActiveLedger(moduleId);
     }
 
     function openActivityTarget(target: Omit<ActivityTarget, "requestId">) {
@@ -565,7 +571,7 @@
                                 <span class="lv-skel lv-skel--w64-h12" aria-hidden="true"></span>
                             </div>
                         {:else}
-                            <ScreenView {plugin} {t} {version} {activeLedger} {initialScanError} onRetryScan={() => refreshInitialScan(true)} onCapture={(moduleId?: string) => openCapture(moduleId)} onGoto={(s: ScreenId) => gotoScreen(s)} />
+                            <ScreenView {plugin} {t} {version} {activeLedger} {initialScanError} onRetryScan={() => refreshInitialScan(true)} onCapture={(moduleId?: string) => openCapture(moduleId)} onGoto={(s: ScreenId) => gotoScreen(s)} onActiveLedgerChange={handleActiveLedgerChange} />
                         {/if}
                     </ErrorBoundary>
                 </div>

@@ -103,6 +103,15 @@ export function validateVitalInput(input: Partial<QuickVitalInput>): Array<"syst
     return ["systolic"];
 }
 
+/** 快捷待买输入校验：名称必填，数量必须 > 0，单价（若填写）必须 >= 0 */
+export function validateShoppingInput(input: { name?: string; qty?: number | null; price?: number | null }): Array<"name" | "qty" | "price"> {
+    const invalid: Array<"name" | "qty" | "price"> = [];
+    if (!input.name || !String(input.name).trim()) invalid.push("name");
+    if (typeof input.qty !== "number" || !Number.isFinite(input.qty) || input.qty <= 0) invalid.push("qty");
+    if (input.price !== undefined && input.price !== null && (typeof input.price !== "number" || !Number.isFinite(input.price) || input.price < 0)) invalid.push("price");
+    return invalid;
+}
+
 /** 构建加油/充电流水（EnergyRecord，与车辆抽屉录入同结构） */
 export function buildFuelingLog(input: QuickFuelingInput): EnergyRecord {
     const date = input.date || localDateKey();

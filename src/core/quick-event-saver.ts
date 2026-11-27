@@ -412,6 +412,12 @@ export interface QuickShoppingSaveParams {
 
 export async function saveQuickShoppingRecord(params: QuickShoppingSaveParams): Promise<any> {
     const { plugin, date, time, name, qty, price, category } = params;
+    if (typeof qty !== "number" || !Number.isFinite(qty) || qty <= 0) {
+        throw new Error("数量必须大于 0");
+    }
+    if (price !== undefined && price !== null && (typeof price !== "number" || !Number.isFinite(price) || price < 0)) {
+        throw new Error("单价不能小于 0");
+    }
     const normalizedCategory = category === "food" ? "food_sh" : category === "other" ? "other_sh" : (category || "daily");
     const shopRef = await ensureModuleTargetRef(plugin, "shopping");
     const { itemID, failed: shopFailed } = await writeLedgerRow({

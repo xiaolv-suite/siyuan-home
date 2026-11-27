@@ -4,7 +4,6 @@
     import { Dialog } from "siyuan";
     import { homeNotify as showMessage } from "@/libs/notice";
     import { confirm } from "@/libs/dialog";
-    import { localDateKey, parseDate } from "@/core/hub/rule";
     import type { HomePluginLike } from "@/types/plugin";
     import { saveSettings } from "@/core/settings";
     import { ensurePinyin, pinyinReady } from "@/core/pinyin";
@@ -38,6 +37,7 @@
         computeTableKeys,
         computeModuleWarnDays,
         buildLedgerCellPayload,
+        buildDuplicateRowValues,
         type LedgerTone,
     } from "@/core/ledger-view-model";
     import { onDestroy, untrack } from "svelte";
@@ -47,11 +47,12 @@
     import { createDefaultGuestConfig, filterGuestVisibleModules } from "@/core/guest-mode";
     import { getQuickTemplates } from "@/core/quick-templates";
 
-    let { plugin, t, version, activeLedger: propActiveLedger }: {
+    let { plugin, t, version, activeLedger: propActiveLedger, onActiveLedgerChange }: {
         plugin: HomePluginLike;
         t: (k: string) => string;
         version?: number;
         activeLedger?: string;
+        onActiveLedgerChange?: (moduleId: string) => void;
     } = $props();
     const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -69,6 +70,10 @@
     // 初始快照为设计意图（activeLedger 由模块卡/快速记录预选）
     // svelte-ignore state_referenced_locally
     let active = $state(propActiveLedger ?? plugin.activeLedger ?? "certs");
+    // svelte-ignore state_referenced_locally
+    let lastPropActiveLedger = propActiveLedger;
+    // svelte-ignore state_referenced_locally
+    let lastPluginActiveLedger = plugin.activeLedger;
     let rows: any[] = $state([]);
     // Preserve raw columns created directly in the host database view.
     let avCols: any[] = $state([]);
@@ -102,6 +107,8 @@
         if (available.length > 0 && !available.some((entry) => entry.id === active)) {
             active = available[0].id;
             plugin.activeLedger = active;
+            lastPluginActiveLedger = active;
+            onActiveLedgerChange?.(active);
             searchText = "";
             if (plugin.pendingActivityTarget) {
                 plugin.pendingActivityTarget = undefined;
@@ -336,8 +343,12 @@
         filterStatus = "all";
         selectedItemIds = [];
         plugin.activeLedger = active;
+        lastPluginActiveLedger = active;
         searchText = "";
-        if (notifyHost) plugin.emitHubChanged?.();
+        if (notifyHost) {
+            onActiveLedgerChange?.(active);
+            plugin.emitHubChanged?.();
+        }
     }
 
     async function runExport(action: "csv" | "archive" | "print" | "ics") {
@@ -480,9 +491,20 @@
     }
     let lastLoadedActive = "";
     $effect(() => {
-        const externalTarget = propActiveLedger || plugin.activeLedger;
-        if (externalTarget && externalTarget !== active && ledgers.some((entry) => entry.id === externalTarget)) {
-            untrack(() => switchLedgerTo(externalTarget, false));
+        void version;
+        const propChanged = propActiveLedger !== lastPropActiveLedger;
+        const pluginChanged = plugin.activeLedger !== lastPluginActiveLedger;
+        if (propChanged && !propActiveLedger) lastPropActiveLedger = propActiveLedger;
+        if (pluginChanged && !plugin.activeLedger) lastPluginActiveLedger = plugin.activeLedger;
+        const externalTarget = propChanged && propActiveLedger
+            ? propActiveLedger
+            : (pluginChanged && plugin.activeLedger ? plugin.activeLedger : undefined);
+        if (externalTarget && ledgers.some((entry) => entry.id === externalTarget)) {
+            if (propChanged) lastPropActiveLedger = propActiveLedger;
+            if (pluginChanged) lastPluginActiveLedger = plugin.activeLedger;
+            if (externalTarget !== active) {
+                untrack(() => switchLedgerTo(externalTarget, false));
+            }
         }
     });
     $effect(() => {
@@ -564,37 +586,15 @@
         }
         const nameCol = ref?.columns?.name;
         const rowName = (nameCol && cellText(r.cells?.[nameCol])) || "";
-        const cloneName = rowName ? `${rowName} (副本)` : "";
-        const copiedValues: Record<string, any> = { name: cloneName };
         const schemaCols = plugin.schemaCatalog?.[active]?.columns ?? [];
-        for (const col of schemaCols) {
-            if (col.key === "name" || ["asset", "mAsset"].includes(col.type)) continue;
-            const keyID = ref?.columns?.[col.key];
-            const v = keyID ? r.cells?.[keyID] : undefined;
-            if (v) {
-                if (col.type === "select") copiedValues[col.key] = selectCellContent(v);
-                else if (col.type === "number") {
-                    const raw = v.number?.content ?? v.content ?? v;
-                    const num = Number(raw);
-                    copiedValues[col.key] = Number.isFinite(num) ? num : undefined;
-                } else if (col.type === "date") {
-                    const raw = v.date?.content ?? v.content;
-                    if (typeof raw === "number") copiedValues[col.key] = localDateKey(new Date(raw));
-                    else if (typeof raw === "string" && raw.trim()) {
-                        const parsed = parseDate(raw.trim());
-                        copiedValues[col.key] = parsed ? localDateKey(parsed) : raw.trim();
-                    }
-                } else if (col.type === "checkbox") {
-                    copiedValues[col.key] = v.checkbox?.checked ?? v.checked;
-                } else if (col.type === "relation") {
-                    copiedValues[col.key] = selectCellContent(v) || cellText(v, col.key);
-                } else {
-                    copiedValues[col.key] = cellText(v, col.key);
-                }
-            }
-        }
+        const copiedValues = buildDuplicateRowValues({
+            row: r,
+            columns: ref?.columns,
+            schemaCols,
+            cellTextFn: cellText,
+        });
         openNewRecord(copiedValues);
-        showMessage(t("ledger.duplicateSuccess").replace("${name}", cloneName || rowName), 3000, "info");
+        showMessage(t("ledger.duplicateSuccess").replace("${name}", copiedValues.name || rowName), 3000, "info");
     }
 
     async function handleCopyRowMarkdown(r: any) {

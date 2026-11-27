@@ -15,6 +15,7 @@
         canSubmitRecord,
         prepareCategoryChange,
         validateFieldInput,
+        shouldResetDraftForModule,
     } from "@/core/ledger-record-view-model";
     import LedgerRecordAttachments from "./ledger-record-attachments.svelte";
     import LedgerRecordMore from "./ledger-record-more.svelte";
@@ -69,6 +70,7 @@
             || ["holder_no", "issue_date", "issuance_rule", "store_place", "location", "copy_location", "note", "due"].includes(field.key)))));
 
     let form: Record<string, any> = $state({});
+    let draftModuleId = $state("");
     let nameInput: HTMLInputElement | undefined = $state();
     let modalEl: HTMLDivElement | undefined = $state();
     let closeAfterSave = $state(true);
@@ -188,6 +190,10 @@
             return;
         }
         newRecordTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        if (shouldResetDraftForModule(draftModuleId, active, Boolean(initialForm))) {
+            resetForm();
+        }
+        draftModuleId = active;
         validationAttempted = false;
         saveError = "";
         if (initialForm) form = { ...initialForm };
@@ -263,6 +269,7 @@
 
     function resetForm() {
         form = {};
+        draftModuleId = active;
         lastCertificateCategory = "";
         certificateFiles = {};
         uploadedCertificateFiles = {};

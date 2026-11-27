@@ -35,15 +35,24 @@ export function renderRxToMedicineButton(options: RxToMedicineButtonOptions): vo
     const name = String(cellTextFn(row.cells?.[ref.columns.name]));
     if (!name || name === "—") return;
 
+    const isGuest = Boolean(plugin?.runtime?.guestModeActive);
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "b3-button b3-button--outline lv-att-upload-btn";
     btn.textContent = t("ledger.rxToMedicine");
+    if (isGuest) {
+        btn.disabled = true;
+        btn.title = t("guest.writeBlocked");
+    }
 
     let pendingMedicineID: string | null = null;
     let medicineOperationKey: string | null = null;
 
     btn.onclick = () => {
+        if (plugin?.runtime?.guestModeActive) {
+            showMessageFn(t("guest.writeBlocked"), 3500, "info");
+            return;
+        }
         if (btn.disabled) return;
         confirm(t("ledger.rxToMedicine"), t("ledger.rxToMedicineBody").replace("${name}", name), async () => {
             btn.disabled = true;
@@ -132,10 +141,15 @@ export function renderStockInButton(options: StockInButtonOptions): void {
     const qtyRaw = cellTextFn(row.cells?.[ref.columns.qty]);
     const qty = qtyRaw !== "—" && qtyRaw !== "" && Number.isFinite(Number(qtyRaw)) && Number(qtyRaw) > 0 ? Number(qtyRaw) : 1;
 
+    const isGuest = Boolean(plugin?.runtime?.guestModeActive);
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "b3-button b3-button--outline lv-att-upload-btn";
     btn.textContent = t("ledger.stockIn");
+    if (isGuest) {
+        btn.disabled = true;
+        btn.title = t("guest.writeBlocked");
+    }
 
     let pendingStockItemID: string | null = null;
     let stockOperationKey: string | null = null;
@@ -143,6 +157,10 @@ export function renderStockInButton(options: StockInButtonOptions): void {
     let stockInBusy = false;
 
     btn.onclick = async () => {
+        if (plugin?.runtime?.guestModeActive) {
+            showMessageFn(t("guest.writeBlocked"), 3500, "info");
+            return;
+        }
         if (stockInBusy) return;
         stockInBusy = true;
         btn.disabled = true;
@@ -293,13 +311,22 @@ export function renderShoppingToAssetButton(options: ShoppingToAssetButtonOption
     const name = String(cellTextFn(row.cells?.[ref.columns.name]));
     if (!name || name === "—") return;
 
+    const isGuest = Boolean(plugin?.runtime?.guestModeActive);
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "b3-button b3-button--outline lv-att-upload-btn lv-ml-6";
     btn.textContent = t("ledger.shoppingToAsset");
+    if (isGuest) {
+        btn.disabled = true;
+        btn.title = t("guest.writeBlocked");
+    }
 
     let busy = false;
     btn.onclick = async () => {
+        if (plugin?.runtime?.guestModeActive) {
+            showMessageFn(t("guest.writeBlocked"), 3500, "info");
+            return;
+        }
         if (busy) return;
         busy = true;
         btn.disabled = true;

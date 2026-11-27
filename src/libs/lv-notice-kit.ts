@@ -116,7 +116,7 @@ export interface LvSurfaceHandle {
 /* 3. 全局单例接口与自协商常量                                               */
 /* ========================================================================= */
 
-const PROTOCOL_VERSION = 189; // 1.8.9 (multi-hub hardening: AI config sync, Zero-Touch block moves, IME Esc guard, suppressor hot-upgrade & mobile layout fixes)
+const PROTOCOL_VERSION = 190; // 1.9.0 (full-unload cleanup, ball long-press click guard, all-hidden restore UI & offscreen AI card guard)
 const STORAGE_PREFIX = "lv_notice_mute_today_";
 const HISTORY_STORAGE_PREFIX = "lv_notice_history_";
 const MAX_PERSISTED_HISTORY = 50;
@@ -4985,7 +4985,9 @@ function getActivityHub(): LvActivityStreamHub {
     };
 
     try {
-        lvTicker.onDateCross("lv-activity", (newDay) => {
+        const wAct = window as unknown as { __LV_ACTIVITY_TICKER_OFF__?: (() => void) | null };
+        try { wAct.__LV_ACTIVITY_TICKER_OFF__?.(); } catch { /* ignore */ }
+        wAct.__LV_ACTIVITY_TICKER_OFF__ = lvTicker.onDateCross("lv-activity", (newDay) => {
             lastDateKey = newDay;
             todayActivities.length = 0;
         });
@@ -7377,6 +7379,7 @@ function healMissingPluginsFromHost(reg: Map<string, LvLaunchpadItem>): void {
     try {
         for (const p of plugins) {
             if (!p || typeof p.name !== "string") continue;
+            if (p.isUnloaded || p.unloaded || p.disposing) continue;
             if (reg.has(p.name)) continue;
             try {
                 if (typeof p.syncLaunchpadRegistry === "function") {
@@ -7521,6 +7524,24 @@ function moveLaunchpadTileInItems(
     ids[swapIdx] = tmp;
     saveLaunchpadTileOrder(ids);
     return true;
+}
+
+function restoreAllHiddenPlugins(): number {
+    const items = getLaunchpadHub().getItems();
+    const states = getLaunchpadStates();
+    let restored = 0;
+    for (const it of items) {
+        if (it.state === "hidden" || states[it.id] === "hidden") {
+            states[it.id] = "docked";
+            restored++;
+        }
+    }
+    if (restored > 0) {
+        saveLaunchpadStates(states);
+        syncTopBarConvergence({ ignoreHysteresis: true });
+        refreshEntryBadgeDot();
+    }
+    return restored;
 }
 
 function saveLaunchpadStates(states: Record<string, "pinned" | "docked" | "hidden">): void {
@@ -8462,67 +8483,33 @@ interface LvLaunchpadRuntimeBag {
     lvPopoverPressDepth: number;
     lvPopoverDeferredSwap: (() => void) | null;
     lvPopoverPressCleanups: Array<() => void>;
+    desktopToolbarDebounceTimer: number | null;
+    desktopThemeDebounceTimer: number | null;
+    compassTrailingRetryTimer: number | null;
+    mobileTopBarDebounceTimer: number | null;
+    mobileSyncRetryTimers: number[];
 }
 let fallbackLaunchpadRuntimeBag: LvLaunchpadRuntimeBag | null = null;
+function createDefaultRuntimeBag(): LvLaunchpadRuntimeBag {
+    return {
+        ballIdleTimer: undefined, ballCurrentPos: undefined, ballResizeHandler: undefined, ballResizeTimer: undefined,
+        desktopPopoverKeyDownHandler: null, desktopPopoverOutsideClickHandler: null, desktopPopoverOutsideBindTimer: null, desktopPopoverResizeHandler: null,
+        desktopGlobalHotkeyWired: false, desktopGlobalHotkeyHandler: null,
+        ballDialogObserver: undefined, ballDialogDebounceTimer: undefined, ballFocusHandler: undefined, ballBlurHandler: undefined,
+        ballDialogOpen: false, ballInputFocused: false,
+        sheetCloseTimer: undefined, sheetHistoryArmed: false, sheetPopHandler: undefined, sheetViewportCleanup: undefined,
+        lvPopoverPressDepth: 0, lvPopoverDeferredSwap: null, lvPopoverPressCleanups: [],
+        desktopToolbarDebounceTimer: null, desktopThemeDebounceTimer: null, compassTrailingRetryTimer: null,
+        mobileTopBarDebounceTimer: null, mobileSyncRetryTimers: [],
+    };
+}
 function getLaunchpadRuntimeBag(): LvLaunchpadRuntimeBag {
     if (typeof window !== "undefined") {
         const w = window as any;
-        if (!w.__LV_LAUNCHPAD_RUNTIME_BAG__) {
-            w.__LV_LAUNCHPAD_RUNTIME_BAG__ = {
-                ballIdleTimer: undefined,
-                ballCurrentPos: undefined,
-                ballResizeHandler: undefined,
-                ballResizeTimer: undefined,
-                desktopPopoverKeyDownHandler: null,
-                desktopPopoverOutsideClickHandler: null,
-                desktopPopoverOutsideBindTimer: null,
-                desktopPopoverResizeHandler: null,
-                desktopGlobalHotkeyWired: false,
-                desktopGlobalHotkeyHandler: null,
-                ballDialogObserver: undefined,
-                ballDialogDebounceTimer: undefined,
-                ballFocusHandler: undefined,
-                ballBlurHandler: undefined,
-                ballDialogOpen: false,
-                ballInputFocused: false,
-                sheetCloseTimer: undefined,
-                sheetHistoryArmed: false,
-                sheetPopHandler: undefined,
-                sheetViewportCleanup: undefined,
-                lvPopoverPressDepth: 0,
-                lvPopoverDeferredSwap: null,
-                lvPopoverPressCleanups: [],
-            } as LvLaunchpadRuntimeBag;
-        }
+        if (!w.__LV_LAUNCHPAD_RUNTIME_BAG__) w.__LV_LAUNCHPAD_RUNTIME_BAG__ = createDefaultRuntimeBag();
         return w.__LV_LAUNCHPAD_RUNTIME_BAG__ as LvLaunchpadRuntimeBag;
     }
-    if (!fallbackLaunchpadRuntimeBag) {
-        fallbackLaunchpadRuntimeBag = {
-            ballIdleTimer: undefined,
-            ballCurrentPos: undefined,
-            ballResizeHandler: undefined,
-            ballResizeTimer: undefined,
-            desktopPopoverKeyDownHandler: null,
-            desktopPopoverOutsideClickHandler: null,
-            desktopPopoverOutsideBindTimer: null,
-            desktopPopoverResizeHandler: null,
-            desktopGlobalHotkeyWired: false,
-            desktopGlobalHotkeyHandler: null,
-            ballDialogObserver: undefined,
-            ballDialogDebounceTimer: undefined,
-            ballFocusHandler: undefined,
-            ballBlurHandler: undefined,
-            ballDialogOpen: false,
-            ballInputFocused: false,
-            sheetCloseTimer: undefined,
-            sheetHistoryArmed: false,
-            sheetPopHandler: undefined,
-            sheetViewportCleanup: undefined,
-            lvPopoverPressDepth: 0,
-            lvPopoverDeferredSwap: null,
-            lvPopoverPressCleanups: [],
-        };
-    }
+    if (!fallbackLaunchpadRuntimeBag) fallbackLaunchpadRuntimeBag = createDefaultRuntimeBag();
     return fallbackLaunchpadRuntimeBag;
 }
 
@@ -8603,6 +8590,7 @@ function buildMobileBallButton(): boolean {
         longPressTimer = window.setTimeout(() => {
             longPressTimer = undefined;
             if (moved) return;
+            suppressClick = true; // 长按切换沉浸态后，阻止松手触发 click 弹开底部罗盘坞
             pos = { ...pos, immersive: !pos.immersive }; // 长按：切换沉浸半隐
             persistBallPosition(pos);
             applyBallPosition(ball, pos, false);
@@ -8704,8 +8692,8 @@ function buildMobileBallButton(): boolean {
     let lastBallClickTime = 0;
     let ballSingleTimer: number | undefined;
 
-    ball.addEventListener("click", () => {
-        if (suppressClick) { suppressClick = false; return; } // 拖拽结束的合成 click 不开坞
+    ball.addEventListener("click", (e) => {
+        if (suppressClick) { suppressClick = false; e?.preventDefault?.(); e?.stopPropagation?.(); return; } // 拖拽或长按结束的合成 click 不开坞
         const now = Date.now();
         if (now - lastBallClickTime < 250) {
             // 双击悬浮球：极速直达 LifeLog 流！
@@ -8729,6 +8717,7 @@ function buildMobileBallButton(): boolean {
     });
     ball.addEventListener("contextmenu", (e) => {
         e.preventDefault();
+        if (suppressClick) return;
         openMobileSheet();
     });
 
@@ -8780,9 +8769,19 @@ function syncMobileEntryDom(): void {
     }
     // 模式切换时顶栏宿主可能尚未就绪（mobileTopBar 未渲染）：
     // 挂一次性延迟补建，避免切换后入口永远缺席（ensureMobileEntry 的错峰循环仅覆盖初次装载窗口）
+    const bag = getLaunchpadRuntimeBag();
+    if (Array.isArray(bag.mobileSyncRetryTimers) && bag.mobileSyncRetryTimers.length > 0) {
+        bag.mobileSyncRetryTimers.forEach((t) => { try { window.clearTimeout(t); } catch { /* ignore */ } });
+        bag.mobileSyncRetryTimers = [];
+    }
     if (!mobileEntryFullyApplied()) {
+        if (!Array.isArray(bag.mobileSyncRetryTimers)) bag.mobileSyncRetryTimers = [];
         for (const delay of [1200, 4000]) {
-            window.setTimeout(() => syncMobileEntryDom(), delay);
+            const tid = Number(window.setTimeout(() => {
+                if (getSharedMobileEntryOwners().size === 0) return;
+                syncMobileEntryDom();
+            }, delay));
+            bag.mobileSyncRetryTimers.push(tid);
         }
     }
     if (mode === "ball" || mode === "both") {
@@ -8971,11 +8970,30 @@ export function checkAndTriggerBedline(now = new Date()): boolean {
 }
 
 function maybeStartBedlineReminder(): void {
-    if (typeof window === "undefined" || (window as unknown as { __LV_BEDLINE_TICKER__?: boolean }).__LV_BEDLINE_TICKER__) return;
-    (window as unknown as { __LV_BEDLINE_TICKER__?: boolean }).__LV_BEDLINE_TICKER__ = true;
-    lvTicker.onMinute("lv-launchpad", (now) => {
+    if (typeof window === "undefined") return;
+    const w = window as unknown as { __LV_BEDLINE_TICKER__?: boolean; __LV_BEDLINE_TICKER_OFF__?: (() => void) | null };
+    if (w.__LV_BEDLINE_TICKER__) return;
+    w.__LV_BEDLINE_TICKER__ = true;
+    w.__LV_BEDLINE_TICKER_OFF__ = lvTicker.onMinute("lv-launchpad", (now) => {
         checkAndTriggerBedline(now);
     });
+}
+
+function stopBedlineReminder(): void {
+    if (typeof window === "undefined") return;
+    const w = window as unknown as { __LV_BEDLINE_TICKER__?: boolean; __LV_BEDLINE_TICKER_OFF__?: (() => void) | null };
+    try { w.__LV_BEDLINE_TICKER_OFF__?.(); } catch { /* ignore */ }
+    w.__LV_BEDLINE_TICKER_OFF__ = null;
+    w.__LV_BEDLINE_TICKER__ = false;
+}
+
+function cleanupSharedLaunchpadTickerIfIdle(): void {
+    if (typeof window === "undefined") return;
+    if (getSharedDesktopEntryOwners().size > 0 || getSharedMobileEntryOwners().size > 0) return;
+    stopBedlineReminder();
+    const w = window as unknown as { __LV_ACTIVITY_TICKER_OFF__?: (() => void) | null };
+    try { w.__LV_ACTIVITY_TICKER_OFF__?.(); } catch { /* ignore */ }
+    w.__LV_ACTIVITY_TICKER_OFF__ = null;
 }
 
 
@@ -9003,11 +9021,12 @@ function wireMobileTopBarObserver(): void {
     if (!topBar || mobileTopBarObserver) return;
     if (typeof window !== "undefined" && (window as unknown as { __LV_MOBILE_TOPBAR_OBS__?: MutationObserver }).__LV_MOBILE_TOPBAR_OBS__) return;
 
-    let debounceTimer: number | null = null;
+    const bag = getLaunchpadRuntimeBag();
     mobileTopBarObserver = new MutationObserver(() => {
-        if (debounceTimer) return;
-        debounceTimer = window.setTimeout(() => {
-            debounceTimer = null;
+        if (bag.mobileTopBarDebounceTimer !== null || getSharedMobileEntryOwners().size === 0) return;
+        bag.mobileTopBarDebounceTimer = window.setTimeout(() => {
+            bag.mobileTopBarDebounceTimer = null;
+            if (getSharedMobileEntryOwners().size === 0) return;
             if (!document.getElementById(MOBILE_ENTRY_ID)) {
                 syncMobileEntryDom();
             } else {
@@ -9070,6 +9089,7 @@ function ensureMobileEntry(): MobileEntryCleanup {
         // mobileTopBar 尚未挂载等：错峰重试直至入口全部就位
         for (const delay of [800, 1500, 4000, 10000]) {
             const tid = window.setTimeout(() => {
+                if (getSharedMobileEntryOwners().size === 0) return;
                 if (!mobileEntryFullyApplied()) syncMobileEntryDom();
             }, delay);
             mobileEntryRetryTimers.push(tid);
@@ -9091,9 +9111,22 @@ function ensureMobileEntry(): MobileEntryCleanup {
         } catch { /* ignore */ }
         mobileTopBarObserver = null;
         const bag = getLaunchpadRuntimeBag();
+        if (bag.mobileTopBarDebounceTimer !== null && bag.mobileTopBarDebounceTimer !== undefined) {
+            try { window.clearTimeout(bag.mobileTopBarDebounceTimer); } catch { /* ignore */ }
+            bag.mobileTopBarDebounceTimer = null;
+        }
+        if (Array.isArray(bag.mobileSyncRetryTimers) && bag.mobileSyncRetryTimers.length > 0) {
+            bag.mobileSyncRetryTimers.forEach((t) => { try { window.clearTimeout(t); } catch { /* ignore */ } });
+            bag.mobileSyncRetryTimers = [];
+        }
+        if (mobileEntryDebounceTimer !== null) {
+            try { window.clearTimeout(mobileEntryDebounceTimer); } catch { /* ignore */ }
+            mobileEntryDebounceTimer = null;
+        }
         if (bag.ballIdleTimer !== undefined) { try { window.clearTimeout(bag.ballIdleTimer); } catch { /* ignore */ } bag.ballIdleTimer = undefined; }
         unwireMobileSuppression();
         unwireViewportWatch();
+        cleanupSharedLaunchpadTickerIfIdle();
         bag.ballCurrentPos = undefined;
         try { document.getElementById(MOBILE_ENTRY_ID)?.remove(); } catch { /* ignore */ }
         try { document.getElementById(MOBILE_BALL_ID)?.remove(); } catch { /* ignore */ }
@@ -9111,7 +9144,6 @@ function getSharedDesktopEntryOwners(): Set<string> {
     return localDesktopEntryOwners;
 }
 let desktopEntryRetryTimers: number[] = [];
-let compassTrailingRetryTimer: number | null = null;
 
 const SIYUAN_NATIVE_BUTTON_IDS = new Set([
     "barSearch", "barSync", "barBack", "barForward",
@@ -9287,11 +9319,12 @@ export function syncTopBarConvergence(opts?: { ignoreHysteresis?: boolean }): vo
         const hub = getLaunchpadHub();
         const items = hub.getItems();
         const activeItems = items.filter(it => it.state !== "hidden");
-        // 只要存在任意存活小驴插件（>= 1），罗盘中枢即常驻显示，保障单插件用户也能随时唤起 LifeLog / 罗盘
+        // 只要存在任意存活小驴插件（>= 1），即使全部插件被用户隐藏，也保留罗盘中枢防锁死
+        const hasAnyRegistered = items.length >= 1;
         const hasAnyActive = activeItems.length >= 1;
         const nowTs = Date.now();
-        if (hasAnyActive) lastCompassActiveAtLeastTwoAt = nowTs;
-        const needShowCompass = hasAnyActive || (!opts?.ignoreHysteresis && (nowTs - lastCompassActiveAtLeastTwoAt < 6000));
+        if (hasAnyRegistered) lastCompassActiveAtLeastTwoAt = nowTs;
+        const needShowCompass = hasAnyRegistered || (!opts?.ignoreHysteresis && (nowTs - lastCompassActiveAtLeastTwoAt < 6000));
         const needConverge = hasAnyActive;
 
         const compassBtn = document.getElementById(DESKTOP_ENTRY_ID);
@@ -11777,10 +11810,17 @@ export function buildLaunchpadPopoverHtml(
     const todaySummary = opts?.todaySummary ?? getTodaySummary(items);
     const todayDashboardHtml = buildToday4in1DashboardHtml(todaySummary);
 
-    // 核心呈现区：9宫格微磁贴 vs 紧凑列表视图
+    // 核心呈现区：9宫格微磁贴 vs 紧凑列表视图（全部隐藏时显示恢复面板）
+    const allCount = opts?.allItems ? opts.allItems.length : items.length;
+    const emptyStateHtml = items.length === 0
+        ? (allCount > 0
+            ? `<div class="lv-pop-empty" style="grid-column:1/-1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px 16px;text-align:center;color:var(--lv-lp-text-sub,#64748b);font-size:12.5px;"><div>已隐藏全部 ${allCount} 个已入驻插件</div><button type="button" class="lv-pop-restore-hidden-btn" style="background:var(--lv-lp-accent,#2563eb);color:#fff;border:none;border-radius:999px;padding:6px 16px;font-size:12px;font-weight:600;cursor:pointer;">恢复显示全部隐藏插件</button></div>`
+            : `<div class="lv-pop-empty" style="grid-column:1/-1;padding:24px 16px;text-align:center;color:var(--lv-lp-text-sub,#64748b);font-size:12.5px;">尚未有插件入驻罗盘</div>`)
+        : "";
     let mainViewHtml = "";
     if (view === "list") {
         mainViewHtml = `<div class="lv-pop-list" style="display:flex;flex-direction:column;gap:5px;padding:8px 12px;flex:1 1 auto;min-height:0;overflow-y:auto;max-height:440px;">`;
+        if (emptyStateHtml) mainViewHtml += emptyStateHtml;
         items.forEach((item, idx) => {
             const digit = idx + 1;
             const isPinned = item.state === "pinned";
@@ -11819,6 +11859,7 @@ export function buildLaunchpadPopoverHtml(
     } else {
         const cols = items.length >= 3 ? "repeat(3, minmax(0, 1fr))" : "repeat(2, minmax(0, 1fr))";
         mainViewHtml = `<div class="lv-pop-grid" style="display:grid;grid-template-columns:${cols};gap:8px;padding:8px 14px 10px;flex:1 1 auto;min-height:0;overflow-y:auto;">`;
+        if (emptyStateHtml) mainViewHtml += emptyStateHtml;
 
         items.forEach((item, idx) => {
             const digit = idx + 1;
@@ -12066,7 +12107,7 @@ function openDesktopLaunchpadPopoverImpl(
 
     let currentView: "grid" | "list" = getLaunchpadViewMode();
     let currentActionLimit: number | "all" = getLaunchpadActionLimit();
-    let showPrefDrawer = initialShowPref || (items.length === 0 && allItems.length > 0);
+    let showPrefDrawer = initialShowPref;
     let showInboxDrawer = initialShowInbox;
     let inboxFilter: "all" | "unread" | "alert" | "siyuan" = initialInboxFilter;
     let currentFocusIndex = Math.max(0, Math.min(initialFocusIndex ?? 0, Math.max(0, items.length - 1)));
@@ -12229,7 +12270,7 @@ function openDesktopLaunchpadPopoverImpl(
         if (typeof popover.querySelector !== "function") return;
         try {
             const drawer = popover.querySelector(".lv-pop-actions-drawer");
-            if (drawer && items[currentFocusIndex]) {
+            if (drawer) {
                 drawer.innerHTML = buildActionsDrawerInnerHtml(items[currentFocusIndex], currentActionLimit);
             }
         } catch { /* ignore */ }
@@ -12670,6 +12711,15 @@ function openDesktopLaunchpadPopoverImpl(
             popover.addEventListener("click", (e) => {
                 const target = e.target as HTMLElement;
                 if (!target || typeof target.closest !== "function") return;
+
+                const restoreHiddenBtn = target.closest<HTMLElement>(".lv-pop-restore-hidden-btn");
+                if (restoreHiddenBtn) {
+                    e.stopPropagation();
+                    restoreAllHiddenPlugins();
+                    rerenderPopover({ preserveScroll: false, refreshItems: true });
+                    flashSaveToast("✓ 已恢复显示全部隐藏插件");
+                    return;
+                }
 
                 const orderUpBtn = target.closest<HTMLElement>(".lv-pop-order-up-btn");
                 if (orderUpBtn) {
@@ -13615,10 +13665,12 @@ function buildDesktopEntryButton(forceRebuild = false): boolean {
         if (!forceRebuild) {
             const nowGuard = Date.now();
             if (lastCompassRebuildAt && nowGuard - lastCompassRebuildAt < 250) {
-                if (!compassTrailingRetryTimer) {
+                const bag = getLaunchpadRuntimeBag();
+                if (bag.compassTrailingRetryTimer === null) {
                     const scheduleFn = typeof window !== "undefined" ? window.setTimeout : setTimeout;
-                    compassTrailingRetryTimer = Number(scheduleFn(() => {
-                        compassTrailingRetryTimer = null;
+                    bag.compassTrailingRetryTimer = Number(scheduleFn(() => {
+                        bag.compassTrailingRetryTimer = null;
+                        if (getSharedDesktopEntryOwners().size === 0) return;
                         if (!document.getElementById(DESKTOP_ENTRY_ID)) buildDesktopEntryButton();
                     }, 280));
                 }
@@ -13640,9 +13692,9 @@ function buildDesktopEntryButton(forceRebuild = false): boolean {
         btn.setAttribute("aria-haspopup", "dialog");
         btn.setAttribute("title", "小驴罗盘 · 全家桶极速直达 (左键展开 · 快捷键 1~8)");
         btn.style.position = "relative";
-        // 创建初期只要当前入驻插件数 >= 1 即为显示，无论单插件还是多插件罗盘均稳定常驻，消除显隐抖动
-        const initialActiveCount = getLaunchpadHub().getItems().filter((it) => it.state !== "hidden").length;
-        btn.style.display = initialActiveCount >= 1 ? "inline-flex" : "none";
+        // 创建初期只要当前入驻插件数 >= 1 即为显示，即使全被隐藏也保留入口防锁死
+        const initialAllCount = getLaunchpadHub().getItems().length;
+        btn.style.display = initialAllCount >= 1 ? "inline-flex" : "none";
         btn.innerHTML = `${COMPASS_SVG}<span class="lv-entry-moon" aria-hidden="true" style="display:none;margin-left:2px;font-size:11px;line-height:1;">🌙</span><span class="lv-entry-dot" aria-hidden="true" style="display:none;position:absolute;top:4px;right:4px;width:7px;height:7px;border-radius:999px;background:var(--b3-theme-primary,#3576c7);"></span>`;
 
         btn.addEventListener("click", () => {
@@ -13704,17 +13756,19 @@ function stopCompassKeepAlive(): void {
     if (w.__LV_COMPASS_KEEPALIVE__) { try { window.clearInterval(w.__LV_COMPASS_KEEPALIVE__); } catch { /* ignore */ } delete w.__LV_COMPASS_KEEPALIVE__; }
 }
 
-function wireDesktopToolbarObserver(): void {    if (typeof document === "undefined" || isMobileFrontend()) return;
+function wireDesktopToolbarObserver(): void {
+    if (typeof document === "undefined" || isMobileFrontend()) return;
     const toolbar = document.getElementById("toolbar");
     if (!toolbar || typeof MutationObserver === "undefined") return;
     const w = typeof window !== "undefined" ? (window as unknown as { __LV_DESKTOP_TOOLBAR_OBS__?: MutationObserver; __LV_DESKTOP_THEME_OBS__?: MutationObserver }) : {};
+    const bag = getLaunchpadRuntimeBag();
 
     if (!desktopToolbarObserver && !w.__LV_DESKTOP_TOOLBAR_OBS__) {
-        let debounceTimer: number | null = null;
         desktopToolbarObserver = new MutationObserver(() => {
-            if (debounceTimer) return;
-            debounceTimer = window.setTimeout(() => {
-                debounceTimer = null;
+            if (bag.desktopToolbarDebounceTimer !== null || getSharedDesktopEntryOwners().size === 0) return;
+            bag.desktopToolbarDebounceTimer = window.setTimeout(() => {
+                bag.desktopToolbarDebounceTimer = null;
+                if (getSharedDesktopEntryOwners().size === 0) return;
                 if (!document.getElementById(DESKTOP_ENTRY_ID)) {
                     buildDesktopEntryButton();
                 } else {
@@ -13731,11 +13785,11 @@ function wireDesktopToolbarObserver(): void {    if (typeof document === "undefi
     }
 
     if (!desktopThemeObserver && !w.__LV_DESKTOP_THEME_OBS__ && document.documentElement) {
-        let themeDebounce: number | null = null;
         desktopThemeObserver = new MutationObserver(() => {
-            if (themeDebounce) return;
-            themeDebounce = window.setTimeout(() => {
-                themeDebounce = null;
+            if (bag.desktopThemeDebounceTimer !== null || getSharedDesktopEntryOwners().size === 0) return;
+            bag.desktopThemeDebounceTimer = window.setTimeout(() => {
+                bag.desktopThemeDebounceTimer = null;
+                if (getSharedDesktopEntryOwners().size === 0) return;
                 scheduleTopBarConvergence(120);
             }, 150);
         });
@@ -13762,6 +13816,7 @@ function ensureDesktopEntry(): MobileEntryCleanup {
         for (const delay of [800, 2000, 5000]) {
             const scheduleFn = typeof window !== "undefined" ? window.setTimeout : setTimeout;
             const tid = Number(scheduleFn(() => {
+                if (getSharedDesktopEntryOwners().size === 0) return;
                 if (!document.getElementById(DESKTOP_ENTRY_ID)) buildDesktopEntryButton();
             }, delay));
             desktopEntryRetryTimers.push(tid);
@@ -13785,9 +13840,13 @@ function ensureDesktopEntry(): MobileEntryCleanup {
         try {
             desktopToolbarObserver?.disconnect();
             if (typeof window !== "undefined") {
-                const w = window as unknown as { __LV_DESKTOP_TOOLBAR_OBS__?: MutationObserver };
+                const w = window as unknown as { __LV_DESKTOP_TOOLBAR_OBS__?: MutationObserver; __LV_TOPBAR_CONVERGENCE_TIMER__?: number | null };
                 w.__LV_DESKTOP_TOOLBAR_OBS__?.disconnect();
                 delete w.__LV_DESKTOP_TOOLBAR_OBS__;
+                if (w.__LV_TOPBAR_CONVERGENCE_TIMER__ !== undefined && w.__LV_TOPBAR_CONVERGENCE_TIMER__ !== null) {
+                    try { window.clearTimeout(w.__LV_TOPBAR_CONVERGENCE_TIMER__); } catch { /* ignore */ }
+                    w.__LV_TOPBAR_CONVERGENCE_TIMER__ = null;
+                }
             }
         } catch { /* ignore */ }
         desktopToolbarObserver = null;
@@ -13801,11 +13860,23 @@ function ensureDesktopEntry(): MobileEntryCleanup {
         } catch { /* ignore */ }
         desktopThemeObserver = null;
         const bag = getLaunchpadRuntimeBag();
+        const clr = (id: number | null | undefined) => {
+            if (id !== null && id !== undefined) {
+                try { if (typeof window !== "undefined") window.clearTimeout(id); else clearTimeout(id); } catch { /* ignore */ }
+            }
+        };
+        clr(bag.desktopToolbarDebounceTimer);
+        bag.desktopToolbarDebounceTimer = null;
+        clr(bag.desktopThemeDebounceTimer);
+        bag.desktopThemeDebounceTimer = null;
+        clr(bag.compassTrailingRetryTimer);
+        bag.compassTrailingRetryTimer = null;
         if (bag.desktopGlobalHotkeyHandler && typeof window !== "undefined" && typeof window.removeEventListener === "function") {
             window.removeEventListener("keydown", bag.desktopGlobalHotkeyHandler);
         }
         bag.desktopGlobalHotkeyHandler = null;
         bag.desktopGlobalHotkeyWired = false;
+        cleanupSharedLaunchpadTickerIfIdle();
         closeDesktopLaunchpadPopover();
         try { document.getElementById(DESKTOP_ENTRY_ID)?.remove(); } catch { /* ignore */ }
     };
@@ -14358,7 +14429,8 @@ function openMobileSheetImpl(): void {
     sheet.appendChild(handle);
 
     // 磁贴数据源（hidden 过滤、pinned 置顶）——提前到头部，供今日聚合条/最近行/网格共用
-    const items = getLaunchpadHub().getItems().filter((it) => it.state !== "hidden");
+    const allItems = getLaunchpadHub().getItems();
+    const items = allItems.filter((it) => it.state !== "hidden");
     items.sort((a, b) => (a.state === "pinned" ? 0 : 1) - (b.state === "pinned" ? 0 : 1));
 
     // 标题行
@@ -15187,7 +15259,24 @@ function openMobileSheetImpl(): void {
     if (!items.length) {
         const empty = document.createElement("div");
         empty.className = "lv-sheet-empty";
-        empty.textContent = "尚未有插件入驻罗盘";
+        if (allItems.length > 0) {
+            const msg = document.createElement("div");
+            msg.textContent = `已隐藏全部 ${allItems.length} 个已入驻插件`;
+            empty.appendChild(msg);
+            const restoreBtn = document.createElement("button");
+            restoreBtn.type = "button";
+            restoreBtn.className = "lv-sheet-restore-hidden-btn";
+            restoreBtn.textContent = "恢复显示全部隐藏插件";
+            restoreBtn.style.cssText = "margin-top:8px;min-height:44px;padding:8px 16px;border-radius:999px;border:none;background:var(--b3-theme-primary,#2563eb);color:#fff;font-size:12.5px;font-weight:600;cursor:pointer;";
+            restoreBtn.addEventListener("click", () => {
+                restoreAllHiddenPlugins();
+                closeMobileSheet(true);
+                openMobileSheet();
+            });
+            empty.appendChild(restoreBtn);
+        } else {
+            empty.textContent = "尚未有插件入驻罗盘";
+        }
         grid.appendChild(empty);
     }
     // 入驻计数副标题：让用户一眼知晓生态规模（0 个时不显示）
@@ -15508,6 +15597,8 @@ interface LvAiSavedProgressStyle {
     pointerEventsPriority: string;
 }
 
+type LvMountedCardReclaimer = { wasConnected: boolean; mountedAt?: number; onConnect?: () => void; reclaim: () => void };
+
 interface LvAiProgressSuppressorHolder {
     version?: number;
     _supportsDelegation?: boolean;
@@ -15520,9 +15611,22 @@ interface LvAiProgressSuppressorHolder {
     thinkingParentObsMap: Map<HTMLElement, MutationObserver>;
     suppressedEls: Set<HTMLElement>;
     savedStyles: WeakMap<HTMLElement, LvAiSavedProgressStyle>;
-    mountedCardReclaimers?: Map<HTMLElement, { wasConnected: boolean; reclaim: () => void }>;
+    mountedCardReclaimers?: Map<HTMLElement, LvMountedCardReclaimer>;
     sync: () => void;
     teardown: () => void;
+}
+
+function isElConnectedToDoc(el: HTMLElement | null | undefined): boolean {
+    if (!el || el.isConnected === false) return false;
+    if (typeof document !== "undefined" && document.body) {
+        let cur: HTMLElement | null = el;
+        for (let i = 0; cur && i < 64; i++) {
+            if (cur === document.body || cur === document.documentElement) return true;
+            cur = cur.parentElement;
+        }
+        return false;
+    }
+    return el.isConnected === true;
 }
 
 let fallbackAiProgressSuppressorHolder: LvAiProgressSuppressorHolder | null = null;
@@ -15683,7 +15787,7 @@ function getAiProgressSuppressorHolder(createIfMissing: boolean): LvAiProgressSu
 
     let inheritedRefCount = 0;
     let inheritedActiveAiCount = 0;
-    let inheritedReclaimers: Map<HTMLElement, { wasConnected: boolean; reclaim: () => void }> | undefined;
+    let inheritedReclaimers: Map<HTMLElement, LvMountedCardReclaimer> | undefined;
     if (existing && (typeof existing.version !== "number" || existing.version < PROTOCOL_VERSION)) {
         if (existing._supportsDelegation) {
             inheritedRefCount = existing.refCount;
@@ -15841,10 +15945,16 @@ function getAiProgressSuppressorHolder(createIfMissing: boolean): LvAiProgressSu
         if (tornDown) return;
         try {
             if (holder.mountedCardReclaimers && holder.mountedCardReclaimers.size > 0) {
+                const nowTs = Date.now();
                 for (const [el, entry] of Array.from(holder.mountedCardReclaimers.entries())) {
-                    if (el.isConnected === true) {
+                    if (isElConnectedToDoc(el)) {
                         entry.wasConnected = true;
-                    } else if (entry.wasConnected && el.isConnected === false) {
+                        const onConnect = entry.onConnect;
+                        if (onConnect) {
+                            entry.onConnect = undefined;
+                            onConnect();
+                        }
+                    } else if (entry.wasConnected || (entry.mountedAt !== undefined && nowTs - entry.mountedAt > 30000)) {
                         holder.mountedCardReclaimers.delete(el);
                         try { entry.reclaim(); } catch { /* ignore */ }
                     }
@@ -16118,15 +16228,16 @@ export function createLvAiProgressTracker(options: {
     defaultIcon?: string;
     onUpdate?: (state: LvAiProgressState) => void;
     onCancel?: () => void;
+    skipSuppressor?: boolean;
 } = {}): LvAiProgressTracker {
     // 根治独立调用场景下样式未注入导致 .lv-ai-thinking 退化为无样式纯 HTML 的隐患
     ensureStyles();
-    const releaseSuppressor = installLvAiProgressSuppressor();
+    const releaseSuppressor = options.skipSuppressor ? null : installLvAiProgressSuppressor();
     let suppressorReleased = false;
     const releaseSuppressorOnce = () => {
         if (suppressorReleased) return;
         suppressorReleased = true;
-        try { releaseSuppressor(); } catch { /* ignore */ }
+        try { releaseSuppressor?.(); } catch { /* ignore */ }
     };
     const stages = (options.stages && options.stages.length > 0)
         ? options.stages.slice().sort((a, b) => a.afterSec - b.afterSec)
@@ -16368,6 +16479,7 @@ export function mountLvAiThinkingCard(
         scenario: options.scenario,
         stages: options.stages,
         defaultIcon: options.defaultIcon,
+        skipSuppressor: true,
         onUpdate: (state) => {
             if (destroyed || cancelled) return;
             if (iconEl) iconEl.textContent = customStageIcon ?? state.stageIcon;
@@ -16385,9 +16497,14 @@ export function mountLvAiThinkingCard(
         finishAiWait();
     };
 
-    let endAiWait: (() => void) | null = (!container || typeof document === "undefined" || typeof document.createElement !== "function" || options.signal?.aborted)
-        ? null
-        : beginLvAiWaitSession();
+    let endAiWait: (() => void) | null = null;
+    let waitSessionStarted = false;
+    const ensureAiWaitStarted = () => {
+        if (destroyed || cancelled || waitSessionStarted || endAiWait || options.signal?.aborted) return;
+        if (!cardEl || !isElConnectedToDoc(cardEl)) return;
+        waitSessionStarted = true;
+        endAiWait = beginLvAiWaitSession();
+    };
     const finishAiWait = () => {
         if (endAiWait) {
             const fn = endAiWait;
@@ -16505,6 +16622,7 @@ export function mountLvAiThinkingCard(
         try { container.innerHTML = ""; } catch { /* ignore */ }
     }
     container.appendChild(cardEl);
+    ensureAiWaitStarted();
     const mountedHolder = getAiProgressSuppressorHolder(false);
     const cleanupMountedReclaimer = () => {
         if (cardEl && mountedHolder?.mountedCardReclaimers) {
@@ -16538,7 +16656,9 @@ export function mountLvAiThinkingCard(
 
     if (mountedHolder?.mountedCardReclaimers && cardEl) {
         mountedHolder.mountedCardReclaimers.set(cardEl, {
-            wasConnected: cardEl.isConnected === true,
+            wasConnected: isElConnectedToDoc(cardEl),
+            mountedAt: Date.now(),
+            onConnect: ensureAiWaitStarted,
             reclaim: () => {
                 if (destroyed) return;
                 destroyed = true;
@@ -16682,6 +16802,8 @@ export function openLvAiWaitOverlay(options: LvAiWaitOverlayOptions = {}): LvAiW
         syncLvAiProgressSuppression();
     };
 
+    document.body.appendChild(mask);
+
     const mountedHandle = mountLvAiThinkingCard(body, {
         scenario: options.scenario,
         stages: options.stages,
@@ -16735,7 +16857,6 @@ export function openLvAiWaitOverlay(options: LvAiWaitOverlayOptions = {}): LvAiW
         });
     } catch { /* ignore */ }
 
-    document.body.appendChild(mask);
     syncLvAiProgressSuppression();
 
     if (extSignal) {
@@ -27853,6 +27974,7 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
         const installedPluginIds = new Set<string>();
         if (Array.isArray(plugins)) {
             for (const p of plugins) {
+                if (p?.isUnloaded || p?.unloaded || p?.disposing) continue;
                 const pid = String(p?.name || p?.id || "").trim();
                 if (pid) installedPluginIds.add(pid);
             }

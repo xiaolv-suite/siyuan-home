@@ -11,6 +11,7 @@ import {
     markMemoDoneInDailyNote,
     deleteMemoFromDailyNote,
     appendMemoToDailyNote,
+    cleanupLegacyJournalDocs,
 } from "@/core/doc-sync";
 import { setTransport } from "@/core/siyuan";
 import { projectRowLogActivities } from "@/core/activity";
@@ -595,5 +596,84 @@ describe("doc-sync (LifeLog 标准语法、年/月/日倒序可折叠大纲与�
 
         await expect(upsertDocSection(docIdB, secKeyB, "## 不可盲追加")).rejects.toThrow("network timeout");
         expect(callsB.filter((c) => c.url === "/api/block/appendBlock")).toHaveLength(0);
+    });
+
+    it("回归（P0 · fail-closed）：isKnownDbRef 为 true 但 getBlockKramdown 抛错时绝不调 removeDoc 且 cleanedCount === 0", async () => {
+        const removed: any[] = [];
+        const docId = "20261128010000-dbref01";
+        setTransport(async (url, body) => {
+            if (url === "/api/query/sql") {
+                return {
+                    code: 0,
+                    data: [{
+                        id: docId,
+                        content: "📒 日常流水与备忘",
+                        hpath: "/📒 日常流水与备忘",
+                        box: "nb-home",
+                        ial: `{: id="${docId}" custom-lvhome="1"}`,
+                    }],
+                };
+            }
+            if (url === "/api/block/getBlockKramdown") {
+                throw new Error("kernel temporary read error");
+            }
+            if (url === "/api/filetree/removeDoc") {
+                removed.push(body);
+                return { code: 0, data: null };
+            }
+            return { code: 0, data: null };
+        });
+
+        const plugin = {
+            settings: { dbRefs: { adhoc: { docId } } },
+            runtime: { memos: [] },
+            saveData: async () => {},
+        };
+        const res = await cleanupLegacyJournalDocs(plugin);
+        expect(res.cleanedCount).toBe(0);
+        expect(removed).toHaveLength(0);
+    });
+
+    it.each([
+        { label: "null", responseData: null },
+        { label: "undefined", responseData: undefined },
+        { label: "空对象 {}", responseData: {} },
+        { label: "缺少有效字符串 { kramdown: 123 }", responseData: { kramdown: 123 } },
+        { label: "空串 { kramdown: \"\" }", responseData: { kramdown: "" } },
+        { label: "纯空白 { kramdown: \"   \\n  \" }", responseData: { kramdown: "   \n  " } },
+    ])("回归（P0 · fail-closed）：isKnownDbRef 为 true 但 getBlockKramdown 返回 $label 时绝不调 removeDoc 且 cleanedCount === 0", async ({ responseData }) => {
+        const removed: any[] = [];
+        const docId = "20261128010000-dbref02";
+        setTransport(async (url, body) => {
+            if (url === "/api/query/sql") {
+                return {
+                    code: 0,
+                    data: [{
+                        id: docId,
+                        content: "📌 活跃待办与周期备忘",
+                        hpath: "/📌 活跃待办与周期备忘",
+                        box: "nb-home",
+                        ial: `{: id="${docId}" custom-lvhome="1"}`,
+                    }],
+                };
+            }
+            if (url === "/api/block/getBlockKramdown") {
+                return { code: 0, msg: "", data: responseData };
+            }
+            if (url === "/api/filetree/removeDoc") {
+                removed.push(body);
+                return { code: 0, data: null };
+            }
+            return { code: 0, data: null };
+        });
+
+        const plugin = {
+            settings: { dbRefs: { activeMemos: { docId } } },
+            runtime: { memos: [] },
+            saveData: async () => {},
+        };
+        const res = await cleanupLegacyJournalDocs(plugin);
+        expect(res.cleanedCount).toBe(0);
+        expect(removed).toHaveLength(0);
     });
 });

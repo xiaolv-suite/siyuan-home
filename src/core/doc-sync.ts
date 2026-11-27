@@ -1301,7 +1301,7 @@ function isManagedJournalBlockContent(blockText: string): boolean {
 }
 
 function hasUnmanagedJournalContent(kramdown: string): boolean {
-    if (!kramdown.trim()) return false;
+    if (!kramdown.trim()) return true;
     const blocks = kramdown.split(/\r?\n\s*\r?\n/);
     return blocks.some((blk) => !isManagedJournalBlockContent(blk));
 }
@@ -1372,8 +1372,16 @@ export async function cleanupLegacyJournalDocs(plugin: any): Promise<{ cleanedCo
 
             for (const row of targetRows) {
                 try {
-                    const kdRes = await getBlockKramdown(row.id, { retries: 0 }).catch(() => null);
-                    const kramdown = kdRes?.kramdown ?? "";
+                    let kdRes: { id?: string; kramdown?: unknown } | null = null;
+                    try {
+                        kdRes = await getBlockKramdown(row.id, { retries: 0 });
+                    } catch {
+                        continue;
+                    }
+                    if (!kdRes || typeof kdRes.kramdown !== "string" || !kdRes.kramdown.trim()) {
+                        continue;
+                    }
+                    const kramdown = kdRes.kramdown;
                     const hpathNorm = String(row.hpath ?? "").trim();
                     const isKnownDbRef = managedDocIds.has(row.id);
                     const hasDocLvhomeAttr = /custom-lvhome\s*=\s*"1"/.test(String(row.ial ?? ""));

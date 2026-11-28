@@ -681,7 +681,7 @@ html[data-lv-motion="off"] #lv-launchpad-mobile-ball {
   --lv-lp-icon-inset: inset 0 1px 0 rgba(255, 255, 255, 0.12);
   --lv-lp-icon-inset-hover: inset 0 1px 0 rgba(255, 255, 255, 0.18);
   box-shadow: 0 28px 60px -10px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
-}`,e=C.getElementById("lv-launchpad-desktop-styles");try{let n=e??C.createElement("style");if(e&&e.getAttribute?.("data-lv-ver")==="3.3")return;n.id="lv-launchpad-desktop-styles",n.setAttribute?.("data-lv-ver","3.3"),n.textContent=t+`
+}`,e=C.getElementById("lv-launchpad-desktop-styles");try{let n=e??C.createElement("style");if(e&&e.getAttribute?.("data-lv-ver")==="3.4")return;n.id="lv-launchpad-desktop-styles",n.setAttribute?.("data-lv-ver","3.4"),n.textContent=t+`
 #toolbar > :is([id^="plugin_siyuan-"], [id^="plugin_xiaolv-"]):not([data-lv-pinned="true"]):is(
   [id*="checkin"], [id*="home"], [id*="contacts"], [id*="glean"],
   [id*="lv-cards"], [id*="exam"], [id*="speed-switch"], [id*="common"]
@@ -699,6 +699,9 @@ html[data-lv-motion="off"] #lvLaunchpadMobileEntry {
   display: inline-flex !important;
   position: relative;
   flex-shrink: 0;
+}
+#lvLaunchpadMobileEntry {
+  position: relative;
 }
 #lvLaunchpadDesktopEntry,
 #lvLaunchpadMobileEntry {

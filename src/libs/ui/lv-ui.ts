@@ -1016,6 +1016,25 @@ export function mountLvDrawerSurface(opts: {
     };
 }
 
+export function safeNodeContains(parent: unknown, child: unknown): boolean {
+    if (!parent || !child || typeof parent !== "object" || typeof child !== "object") return false;
+    const p = parent as { contains?: unknown };
+    if (typeof p.contains !== "function") return false;
+    try {
+        if (typeof Node === "function") {
+            const isParentRealNode = parent instanceof Node;
+            const isChildRealNode = child instanceof Node;
+            if (isParentRealNode && !isChildRealNode) return false;
+            if (!isChildRealNode && typeof (child as { nodeType?: unknown }).nodeType !== "number") return false;
+        } else if (typeof (child as { nodeType?: unknown }).nodeType !== "number") {
+            return false;
+        }
+        return Boolean((p as { contains: (c: unknown) => boolean }).contains(child));
+    } catch {
+        return false;
+    }
+}
+
 function setupOverlayDismiss(
     container: HTMLElement,
     onClose: () => void,
@@ -1028,9 +1047,9 @@ function setupOverlayDismiss(
         if (!isOpen) return;
         const target = (ev as any).target as Node | null;
         if (!target) return;
-        if (container.contains(target)) return;
+        if (safeNodeContains(container, target)) return;
         for (const el of ignoreElements) {
-            if (el && el.contains(target)) return;
+            if (el && safeNodeContains(el, target)) return;
         }
         close();
     };
@@ -9259,7 +9278,7 @@ export function lvxSpeedDial(opts: {
     };
     const onDocDown = (ev: PointerEvent) => {
         if (!root.isConnected) { document.removeEventListener("pointerdown", onDocDown); return; }
-        if (open && !root.contains(ev.target as Node)) { open = false; render(); }
+        if (open && !safeNodeContains(root, ev.target)) { open = false; render(); }
     };
     const onDocKey = (ev: KeyboardEvent) => {
         if (!root.isConnected) { document.removeEventListener("keydown", onDocKey); return; }
@@ -10045,7 +10064,7 @@ export function lvxBottomSheet(opts: {
             if (!first || !last) return;
             if (ev.shiftKey && (document.activeElement === first || document.activeElement === sheet)) { ev.preventDefault(); last.focus(); }
             else if (!ev.shiftKey && document.activeElement === last) { ev.preventDefault(); first.focus(); }
-            else if (!sheet.contains(document.activeElement)) { ev.preventDefault(); first.focus(); }
+            else if (!safeNodeContains(sheet, document.activeElement)) { ev.preventDefault(); first.focus(); }
         }
     };
     if (typeof document !== "undefined" && typeof document.addEventListener === "function") {

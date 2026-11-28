@@ -74,6 +74,8 @@ export interface LvNoticePacket extends CardNoticeOptions {
 export interface LvSurfaceHandle {
     id: string;
     type?: "card" | "dialog" | "menu" | "drawer";
+    layer?: "modal" | "popover" | "sheet" | "notice-card";
+    priority?: number;
     dismiss: () => boolean | void | "keep";
 }
 
@@ -81,7 +83,52 @@ export interface LvSurfaceHandle {
 /* 3. 全局单例接口与自协商常量                                               */
 /* ========================================================================= */
 
-const PROTOCOL_VERSION = 200;
+const PROTOCOL_VERSION = 210;
+export const LV_ECOSYSTEM_VERSION = 210;
+
+export function safeNodeContains(parent: unknown, child: unknown): boolean {
+    if (!parent || !child || typeof parent !== "object" || typeof child !== "object") return false;
+    const p = parent as { contains?: unknown };
+    if (typeof p.contains !== "function") return false;
+    try {
+        if (typeof Node === "function") {
+            const isParentRealNode = parent instanceof Node;
+            const isChildRealNode = child instanceof Node;
+            if (isParentRealNode && !isChildRealNode) return false;
+            if (!isChildRealNode && typeof (child as { nodeType?: unknown }).nodeType !== "number") return false;
+        } else if (typeof (child as { nodeType?: unknown }).nodeType !== "number") {
+            return false;
+        }
+        return Boolean((p as { contains: (c: unknown) => boolean }).contains(child));
+    } catch {
+        return false;
+    }
+}
+
+export function bumpLvAiConfigEpoch(reason = "config_changed", detail?: Record<string, unknown>): number {
+    const d = getCoreAiGateDelegate();
+    if (typeof d?.bumpLvAiConfigEpoch === "function") {
+        return d.bumpLvAiConfigEpoch(reason, detail);
+    }
+    let next = 1;
+    try {
+        const g = typeof globalThis !== "undefined" ? (globalThis as any) : null;
+        const w = typeof window !== "undefined" ? (window as any) : null;
+        const prev = Number(w?.__LV_AI_CONFIG_EPOCH__ ?? g?.__LV_AI_CONFIG_EPOCH__ ?? 0) || 0;
+        next = prev + 1;
+        if (g) g.__LV_AI_CONFIG_EPOCH__ = next;
+        if (w) {
+            w.__LV_AI_CONFIG_EPOCH__ = next;
+            if (typeof w.dispatchEvent === "function") {
+                const ev = typeof CustomEvent === "function"
+                    ? new CustomEvent("lv:ai-config-changed", { detail: { epoch: next, reason, ...(detail || {}) } })
+                    : ({ type: "lv:ai-config-changed", detail: { epoch: next, reason, ...(detail || {}) } } as unknown as Event);
+                w.dispatchEvent(ev);
+            }
+        }
+    } catch {}
+    return next;
+}
 declare const __dirname: string | undefined;
 const STORAGE_PREFIX = "lv_notice_mute_today_";
 const HISTORY_STORAGE_PREFIX = "lv_notice_history_";
@@ -401,16 +448,20 @@ export interface LvEcosystemToggles {
     aiSharedKeyAllowedPlugins: Record<string, boolean>; activityLog: boolean; autoSnapshotVault: boolean;
 }
 
-const SOURCE_ALIAS_MAP: Record<string, string> = {
-    "siyuan-checkin":"siyuan-checkin","checkin":"siyuan-checkin","打卡":"siyuan-checkin","小驴打卡":"siyuan-checkin",
-    "siyuan-home":"siyuan-home","home":"siyuan-home","管家":"siyuan-home","小驴管家":"siyuan-home",
-    "siyuan-contacts":"siyuan-contacts","contacts":"siyuan-contacts","人脉":"siyuan-contacts","小驴人脉":"siyuan-contacts",
-    "siyuan-glean":"siyuan-glean","glean":"siyuan-glean","拾遗":"siyuan-glean","小驴拾遗":"siyuan-glean",
-    "siyuan-lv-cards":"siyuan-lv-cards","lv-cards":"siyuan-lv-cards","cards":"siyuan-lv-cards","闪卡":"siyuan-lv-cards","小驴闪卡":"siyuan-lv-cards",
-    "siyuan-exam":"siyuan-exam","exam":"siyuan-exam","考试":"siyuan-exam","小驴考试":"siyuan-exam",
-    "xiaolv-common":"xiaolv-common","common":"xiaolv-common","常用":"xiaolv-common","小驴常用":"xiaolv-common",
-    "siyuan-speed-switch":"siyuan-speed-switch","speed-switch":"siyuan-speed-switch","raikiri":"siyuan-speed-switch","leiqie":"siyuan-speed-switch","雷切":"siyuan-speed-switch","小驴雷切":"siyuan-speed-switch",
-};
+const SOURCE_ALIAS_MAP: Record<string, string> = {};
+for (const [id, ...aliases] of [
+    ["siyuan-checkin", "checkin", "打卡", "小驴打卡"],
+    ["siyuan-home", "home", "管家", "小驴管家"],
+    ["siyuan-contacts", "contacts", "人脉", "小驴人脉"],
+    ["siyuan-glean", "glean", "拾遗", "小驴拾遗"],
+    ["siyuan-lv-cards", "lv-cards", "cards", "闪卡", "小驴闪卡"],
+    ["siyuan-exam", "exam", "考试", "小驴考试"],
+    ["xiaolv-common", "common", "常用", "小驴常用"],
+    ["siyuan-speed-switch", "speed-switch", "raikiri", "leiqie", "雷切", "小驴雷切"],
+] as const) {
+    SOURCE_ALIAS_MAP[id] = id;
+    for (const a of aliases) SOURCE_ALIAS_MAP[a] = id;
+}
 
 export class LvAiPolicyBlockedError extends Error {
     readonly code: "ai_siyuan_only" | "ai_shared_key_denied" | "ai_origin_mismatch";
@@ -507,6 +558,9 @@ export function setLvEcosystemToggles(patch: Partial<LvEcosystemToggles>): LvEco
         const ls = getSafeLocalStorage();
         try { ls?.setItem(LV_ECOSYSTEM_TOGGLES_KEY, JSON.stringify(next)); if (typeof patch.blockAssistant === "boolean") ls?.setItem("lv_block_assistant_enabled_v1", patch.blockAssistant ? "true" : "false"); } catch {}
         try { if (typeof window !== "undefined") window.dispatchEvent?.(new CustomEvent("lv-ecosystem-toggles-changed", { detail: next })); } catch {}
+        if (patch.aiSiyuanOnly !== undefined || patch.aiSharedKeyAllowedPlugins !== undefined) {
+            bumpLvAiConfigEpoch("ai_privacy_toggle", { aiSiyuanOnly: next.aiSiyuanOnly });
+        }
     }
     applyEcosystemToggleSideEffects(next);
     return next;
@@ -541,6 +595,14 @@ function applyEcosystemToggleSideEffects(toggles: LvEcosystemToggles): void {
         }
         if (toggles.blockAssistant === false || toggles.blockAssistantAltBOnly === true) { try { getBlockAssistantHub().dispose(); } catch {} }
         if (toggles.autoSnapshotVault === false) { try { lvSnapshotVault.cancelScheduledBackups(); } catch {} }
+        if (typeof window !== "undefined") {
+            const mh = (window as any).__LV_MODAL_HARMONIZER__;
+            if (toggles.externalModalHarmonizer === false) {
+                try { mh?.restoreHidden?.(); } catch {}
+            } else {
+                try { mh?.resume?.(); } catch {}
+            }
+        }
     } catch {}
 }
 
@@ -619,10 +681,10 @@ function getChunkInstanceMap(): Map<string, any> {
 function buildChunkHostBridge(): any {
     const w = typeof window !== "undefined" ? window : ({} as any);
     const d = typeof document !== "undefined" ? document : undefined;
-    const setT = typeof window !== "undefined" && typeof window.setTimeout === "function" ? window.setTimeout.bind(window) : (typeof setTimeout === "function" ? setTimeout : w.setTimeout);
-    const clrT = typeof window !== "undefined" && typeof window.clearTimeout === "function" ? window.clearTimeout.bind(window) : (typeof clearTimeout === "function" ? clearTimeout : w.clearTimeout);
-    const setI = typeof window !== "undefined" && typeof window.setInterval === "function" ? window.setInterval.bind(window) : (typeof setInterval === "function" ? setInterval : w.setInterval);
-    const clrI = typeof window !== "undefined" && typeof window.clearInterval === "function" ? window.clearInterval.bind(window) : (typeof clearInterval === "function" ? clearInterval : w.clearInterval);
+    const setT = typeof setTimeout === "function" ? setTimeout : (typeof window !== "undefined" && typeof window.setTimeout === "function" ? window.setTimeout.bind(window) : w.setTimeout);
+    const clrT = typeof clearTimeout === "function" ? clearTimeout : (typeof window !== "undefined" && typeof window.clearTimeout === "function" ? window.clearTimeout.bind(window) : w.clearTimeout);
+    const setI = typeof setInterval === "function" ? setInterval : (typeof window !== "undefined" && typeof window.setInterval === "function" ? window.setInterval.bind(window) : w.setInterval);
+    const clrI = typeof clearInterval === "function" ? clearInterval : (typeof window !== "undefined" && typeof window.clearInterval === "function" ? window.clearInterval.bind(window) : w.clearInterval);
     return {
         window: w, document: d, localStorage: getSafeLocalStorage(),
         Date: typeof Date === "function" ? Date : w.Date,
@@ -636,10 +698,15 @@ function buildChunkHostBridge(): any {
         Event: typeof Event === "function" ? Event : w.Event,
         AbortController: typeof AbortController === "function" ? AbortController : w.AbortController,
         MutationObserver: typeof MutationObserver === "function" ? MutationObserver : w.MutationObserver,
-        PROTOCOL_VERSION, ensureStyles, injectChunkStyles, safeRequire, resolveLvAssetBase,
+        PROTOCOL_VERSION, ensureStyles, injectChunkStyles, safeRequire, resolveLvAssetBase, safeNodeContains,
         getLvEcosystemToggles, setLvEcosystemToggles, normalizeLvPluginId, isLvPluginSharedKeyAllowed, resolveLvAiDestinationLabel, assertLvAiChannelAllowed,
         getTodayKey, getSafeLocalStorage, escapeHtml, lvSurfaceStack, withDocLock, getNotifyFocusUntil, isNotifyFocusActive, setNotifyFocusUntil, clearNotifyFocus,
         lvNotify, persistSecretToSiyuanSlot, getAiHub, getActivityHub, lvActivity, lvBackup, LV_FEEDBACK_QQ_GROUP, LV_FEEDBACK_EMAIL, openJoinQqGroup, lvEcosystem,
+        getMuteSyncBag, loadMuteUntilMap, saveMuteUntilMap, NOTICE_MUTE_FILE_PATH, isXiaoLvHubNotebook,
+        getSharedDailyNoteFlightMap: () => getSharedDailyNotePromiseLock().flightMap, withDailyNoteLock, acquireDailyNoteLock,
+        getCompassChunkSync: () => getInitializedChunkSync("lv-kit-compass"),
+        loadCompassChunk: () => loadLvKitChunk("lv-kit-compass"),
+        openConflictResolverDialog,
         getReconciliationWhitelist, saveReconciliationWhitelist, addReconciliationWhitelist, removeReconciliationWhitelist, isReconciliationWhitelisted,
         formatSyTimestamp, formatBlockType, isBenignHomonymTitle,
         getLvAiJudge: () => getInitializedChunkSync("lv-kit-ai-hub")?.lvAiJudge ?? lvAiJudge,
@@ -655,7 +722,7 @@ function buildChunkHostBridge(): any {
         isDesktopPopoverOpen, closeDesktopLaunchpadPopover, recomputeBallSuppression, wireMobileSuppression, armSheetHistory, closeMobileSheet,
         getSearchHistory, pushSearchHistory, getRecentTileIds, pushRecentTileId, resolveIconHref, dismissActiveMobilePluginDialogs,
         showMessage, DEFAULT_LIFELOG_CATEGORIES, getQuickWorkspaceConfig, saveQuickWorkspaceConfig, lvKernelPost, createSafeAbortController,
-        getCategoryEmoji, getCurrentOpenDocInfo, listOpenNotebooks, resolveDailyNotebookId, openDocumentById, openBlockById,
+        getCurrentOpenDocInfo, listOpenNotebooks, resolveDailyNotebookId, openDocumentById, openBlockById, findOrCreateTodayDailyNoteDocId,
         getDailyNoteBucket, invalidateTodayDailyNoteCache, getXiaolvDiaryZoneConfig, setXiaolvDiaryZoneConfig, escapeKitIalValue, buildXiaolvLifeLogAttrs,
         escapeSql, parseKitIalMap, parseXiaolvLifeLogBlock, formatXiaolvLifeLogText, formatXiaolvLifeLogMarkdown,
         lvOmnisearch, lvAutomation, customConfigSections, showDocTreeNativeMenu, sanitizeFileNameSegment, lvBlockAssistant,
@@ -798,6 +865,7 @@ export async function loadLvKitChunk<T = any>(chunkName: string, preferredPlugin
 }
 
 function runWithCompassChunk<T>(fn: (c: any) => T): T | undefined { const s = getInitializedChunkSync("lv-kit-compass"); if (s) return fn(s); void loadLvKitChunk("lv-kit-compass").then((c) => fn(c)).catch(() => {}); return undefined; }
+function runWithReconcileChunk<T>(fn: (c: any) => T): T | undefined { const s = getInitializedChunkSync("lv-kit-reconcile"); if (s) return fn(s); void loadLvKitChunk("lv-kit-reconcile").then((c) => fn(c)).catch(() => {}); return undefined; }
 function runWithBaStoreChunk<T>(fn: (c: any) => T): T | undefined { const s = getInitializedChunkSync("lv-kit-ba-store"); if (s) return fn(s); void loadLvKitChunk("lv-kit-ba-store").then((c) => fn(c)).catch(() => {}); return undefined; }
 
 export interface LvVaultPluginAdapter {
@@ -898,10 +966,13 @@ export const lvSnapshotVault = {
         void loadLvKitChunk("lv-kit-vault").then((v) => { syncVaultAdaptersToChunk(v); v.scheduleAutoBackup(pluginId, delayMs); }).catch(() => {});
     },
     cancelScheduledBackups() { clearVaultIdle(); getInitializedChunkSync("lv-kit-vault")?.cancelScheduledBackups?.(); },
-    runBackupNow(pluginId?: string, opts?: { force?: boolean }): Promise<any> { return withVaultChunk((v) => v.runBackupNow(pluginId, opts)); },
-    runBackupAll(opts?: { force?: boolean }): Promise<any> { return withVaultChunk((v) => v.runBackupAll(opts)); },
+    runBackupNow(pluginId?: string, opts?: { force?: boolean; retryDelaysMs?: number[] }): Promise<any> { return withVaultChunk((v) => v.runBackupNow(pluginId, opts)); },
+    runBackupAll(opts?: { force?: boolean; retryDelaysMs?: number[] }): Promise<any> { return withVaultChunk((v) => v.runBackupAll(opts)); },
     inspectRemoteSnapshots(): Promise<any> { return withVaultChunk((v) => v.inspectRemoteSnapshots()); },
-    restorePlugin(pluginId: string): Promise<any> { return withVaultChunk((v) => v.restorePlugin(pluginId)); },
+    restorePlugin(pluginId: string, opts?: { deviceId?: string; slot?: string; storagePath?: string }): Promise<any> { return withVaultChunk((v) => v.restorePlugin(pluginId, opts)); },
+    detectLegacyVaultArtifacts(): Promise<any> { return withVaultChunk((v) => v.detectLegacyVaultArtifacts()); },
+    cleanupLegacyVaultArtifacts(): Promise<any> { return withVaultChunk((v) => v.cleanupLegacyVaultArtifacts()); },
+    getDeviceId(): string { return getInitializedChunkSync("lv-kit-vault")?.getDeviceId?.() || ""; },
     openRestoreWizardDialog(): Promise<any> { return withVaultChunk((v) => v.openRestoreWizardDialog()); },
 };
 
@@ -1067,135 +1138,15 @@ function getMuteSyncBag(): LvMuteSyncBag {
 }
 
 async function syncMuteUntilFromDisk(): Promise<void> {
-    const muteBag = getMuteSyncBag();
-    if (typeof window === "undefined" || muteBag.hasSyncedMuteFromDisk) return;
     const g = globalThis as any;
-    if (typeof g.process !== "undefined" && (g.process.env?.NODE_ENV === "test" || g.process.env?.VITEST)) return;
-    muteBag.hasSyncedMuteFromDisk = true;
-    try {
-        let parsed: any = null;
-        if (typeof fetch === "function") {
-            try {
-                const resp = await fetch("/api/file/getFile", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ path: NOTICE_MUTE_FILE_PATH }),
-                });
-                if (resp.status === 200) {
-                    const txt = await resp.text();
-                    try { parsed = JSON.parse(txt); } catch { /* ignore */ }
-                }
-            } catch { /* ignore */ }
-        }
-        if (!parsed) {
-            try {
-                const res = await lvKernelPost("/api/file/getFile", { path: NOTICE_MUTE_FILE_PATH });
-                if (res) {
-                    if (res.code === 0 && res.data) {
-                        const text = typeof res.data === "string" ? res.data : JSON.stringify(res.data);
-                        try { parsed = JSON.parse(text); } catch { /* ignore */ }
-                    } else if (typeof (res as any).code === "undefined" && typeof res === "object") {
-                        parsed = res;
-                    }
-                }
-            } catch { /* ignore */ }
-        }
-        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return;
-
-        const now = Date.now();
-        const map = loadMuteUntilMap();
-        let updated = false;
-
-        for (const [k, v] of Object.entries(parsed)) {
-            if (muteBag.pendingDeletedMuteKeys.has(k)) continue; // 本会话已显式取消的 key 不再从磁盘复活
-            if (typeof v === "number" && Number.isFinite(v) && v > now) {
-                if (!map[k] || v > map[k]) {
-                    map[k] = v;
-                    updated = true;
-                }
-            }
-        }
-
-        if (updated) {
-            saveMuteUntilMap(map, false);
-        }
-    } catch {
-
-        muteBag.hasSyncedMuteFromDisk = false;
-    }
-}
-
-if (typeof window !== "undefined") {
-    void syncMuteUntilFromDisk();
+    if (typeof window === "undefined" || (typeof g.process !== "undefined" && (g.process.env?.NODE_ENV === "test" || g.process.env?.VITEST))) return;
+    await (await loadLvKitChunk("lv-kit-compass")).syncMuteUntilFromDisk?.();
 }
 
 function scheduleSaveMuteUntilToDisk(map: Record<string, number>): void {
-    if (typeof window === "undefined") return;
     const g = globalThis as any;
-    if (typeof g.process !== "undefined" && (g.process.env?.NODE_ENV === "test" || g.process.env?.VITEST)) return;
-    const muteBag = getMuteSyncBag();
-    if (muteBag.diskMuteSyncTimer) clearTimeout(muteBag.diskMuteSyncTimer);
-    muteBag.diskMuteSyncTimer = setTimeout(async () => {
-        muteBag.diskMuteSyncTimer = null;
-        if (muteBag.isDiskMuteSyncInFlight) {
-            muteBag.pendingResyncMap = { ...map };
-            return;
-        }
-        muteBag.isDiskMuteSyncInFlight = true;
-
-        const settledTombstones = new Set(muteBag.pendingDeletedMuteKeys);
-        try {
-            let diskMap: Record<string, number> = {};
-            if (typeof fetch === "function") {
-                try {
-                    const resp = await fetch("/api/file/getFile", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ path: NOTICE_MUTE_FILE_PATH }),
-                    });
-                    if (resp.status === 200) {
-                        const txt = await resp.text();
-                        try {
-                            const p = JSON.parse(txt);
-                            if (p && typeof p === "object" && !Array.isArray(p)) diskMap = p;
-                        } catch { /* ignore */ }
-                    }
-                } catch { /* ignore */ }
-            }
-            const now = Date.now();
-            const merged: Record<string, number> = {};
-            for (const [k, v] of Object.entries(diskMap)) {
-                if (muteBag.pendingDeletedMuteKeys.has(k)) continue; // 墓碑 key 不从磁盘旧值复活（取消免打扰跨重启失效根治）
-                if (typeof v === "number" && Number.isFinite(v) && v > now) {
-                    merged[k] = v;
-                }
-            }
-            for (const [k, v] of Object.entries(map)) {
-                if (typeof v === "number" && Number.isFinite(v) && v > now) {
-                    merged[k] = Math.max(merged[k] ?? 0, v);
-                }
-            }
-
-            const bodyStr = JSON.stringify(merged, null, 2);
-            if (typeof FormData !== "undefined" && typeof Blob !== "undefined" && typeof fetch === "function") {
-                const fd = new FormData();
-                fd.append("path", NOTICE_MUTE_FILE_PATH);
-                fd.append("file", new Blob([bodyStr], { type: "application/json" }), "notice-mute.json");
-                await fetch("/api/file/putFile", { method: "POST", body: fd });
-
-                for (const k of settledTombstones) muteBag.pendingDeletedMuteKeys.delete(k);
-            }
-        } catch {
-            /* 磁盘写入降级 */
-        } finally {
-            muteBag.isDiskMuteSyncInFlight = false;
-            if (muteBag.pendingResyncMap) {
-                const nextMap = muteBag.pendingResyncMap;
-                muteBag.pendingResyncMap = null;
-                scheduleSaveMuteUntilToDisk(nextMap);
-            }
-        }
-    }, 400);
+    if (typeof window === "undefined" || (typeof g.process !== "undefined" && (g.process.env?.NODE_ENV === "test" || g.process.env?.VITEST))) return;
+    runWithCompassChunk((c) => { c.scheduleSaveMuteUntilToDisk?.(map); });
 }
 
 function saveMuteUntilMap(map: Record<string, number>, persistToDisk = true): void {
@@ -1736,8 +1687,11 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
             unregisterNoticeSurface = lvSurfaceStack.push({
                 id: "lv-notice-active-card",
                 type: "card",
+                layer: "notice-card",
                 dismiss: () => {
-
+                    if (getSurfaceStack().some((s) => getSurfaceTierPriority(s) > 100)) {
+                        return false;
+                    }
                     if (typeof document !== "undefined" && document.querySelector(".lvct-closeguard")) {
                         return false;
                     }
@@ -1957,6 +1911,7 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
     }
 
     let harmonizerDisposer: (() => void) | undefined;
+    let harmonizerDisposed = false;
     let aiProgressSuppressorDisposer: (() => void) | undefined;
 
     const hub: LvNoticeHub = {
@@ -2103,45 +2058,7 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
             }, durationMs);
         },
 
-        muteToday(category: string) {
-            muteCategoryTodayImpl(category);
-        },
-
-        snoozeCategory(category: string, durationMs: number) {
-            snoozeCategoryImpl(category, durationMs);
-        },
-
-        isCategorySnoozed(category: string): boolean {
-            return isCategorySnoozedImpl(category);
-        },
-
-        clearCategorySnooze(category: string) {
-            clearCategorySnoozeImpl(category);
-        },
-
-        muteDays(category: string, days: number) {
-            muteCategoryDaysImpl(category, days);
-        },
-
-        muteUntil(category: string, untilTimestamp: number) {
-            muteCategoryUntilImpl(category, untilTimestamp);
-        },
-
-        isCategoryMuted(category: string): boolean {
-            return isCategoryMutedImpl(category);
-        },
-
-        isMutedToday(category: string): boolean {
-            return isCategoryMutedImpl(category);
-        },
-
-        clearCategoryMute(category: string) {
-            clearCategoryMuteImpl(category);
-        },
-
-        getMutedCategories() {
-            return getMutedCategoriesImpl();
-        },
+        ...createSharedMuteHubMethods(),
 
         getHistory() {
             return [...historyList];
@@ -2194,6 +2111,7 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
         },
 
         destroy() {
+            harmonizerDisposed = true;
             if (unregisterNoticeSurface) {
                 unregisterNoticeSurface();
                 unregisterNoticeSurface = null;
@@ -2267,7 +2185,9 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
      * 高频时同一句被折叠成 ×130 一类的历史记录（真机截图实证）。这类提示在思源界面本身
      * 已即时反馈，属于纯瞬态噪音——不再归档进通知历史（异常类即使命中也照常留档追踪）。 */
     const NATIVE_SNACKBAR_NOISE_RE = /正在打开|请稍等|正在加载|加载中|正在处理|正在索引|正在重建索引|正在构建索引|正在缓存|构建缓存|正在写入|正在导出|正在导入/i;
+    const SYNC_TRANSIENT_SNACKBAR_RE = /正在应用同步改动|处理或取消恢复结束后可继续编辑/i;
     const isNativeSnackbarNoise = (text: string): boolean => NATIVE_SNACKBAR_NOISE_RE.test(text || "");
+    const isSyncTransientSnackbar = (text: string): boolean => SYNC_TRANSIENT_SNACKBAR_RE.test(text || "");
 
     const updateNativeSnackbar = (node: Node): void => {
         try {
@@ -2305,66 +2225,35 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
             const text = extractSnackbarText(el);
             if (!text) return;
             const err = isSnackbarError(el);
-            const isNoise = isNativeSnackbarNoise(text);
-            const isUpgradeNotice = /新版本|可升级|升级到|新版|version|update/i.test(text);
+            const isSyncHint = isSyncTransientSnackbar(text);
+            const isNoise = isNativeSnackbarNoise(text) || isSyncHint;
+            const isUpgradeNotice = !isSyncHint && /新版本|可升级|升级到|新版|version|update/i.test(text);
             const packetId = `sy_native_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
 
-            if ((err || isUpgradeNotice) && el.style) {
+            if (((err && !isSyncHint) || isUpgradeNotice) && el.style) {
                 try { el.style.display = "none"; } catch { /* ignore */ }
             }
 
-            const noticeMode: "card" | "capsule" | "silent" = err ? "capsule" : (isUpgradeNotice ? "capsule" : (isNoise ? "silent" : "capsule"));
-            const noticeDuration = isUpgradeNotice ? 8000 : (err ? 4200 : 3500);
+            const effectiveErr = err && !isSyncHint;
+            const noticeMode: "card" | "capsule" | "silent" = effectiveErr ? "capsule" : (isUpgradeNotice ? "capsule" : (isNoise ? "silent" : "capsule"));
+            const noticeDuration = isUpgradeNotice ? 8000 : (effectiveErr ? 4200 : 3500);
 
             hub.post({
                 id: packetId,
                 mode: noticeMode,
                 duration: noticeDuration,
                 source: isUpgradeNotice ? "思源官方" : "思源原生",
-                category: isUpgradeNotice ? "siyuan-upgrade" : (err ? "siyuan-error" : "siyuan-native"),
-                title: isUpgradeNotice ? "🎉 发现思源新版本" : (err ? "思源异常" : undefined),
+                category: isUpgradeNotice ? "siyuan-upgrade" : (isSyncHint ? "siyuan-sync-transient" : (effectiveErr ? "siyuan-error" : "siyuan-native")),
+                title: isUpgradeNotice ? "🎉 发现思源新版本" : (isSyncHint ? "思源同步提示" : (effectiveErr ? "思源异常" : undefined)),
                 message: text,
-                level: err ? "error" : "info",
+                level: effectiveErr ? "error" : "info",
                 createdAt: Date.now(),
                 repeatCount: 1,
-                read: !err && !isUpgradeNotice,
+                read: !effectiveErr && !isUpgradeNotice,
                 archive: isNoise ? false : undefined,
             });
             const top = historyList[0];
             nativeSnackbarToPacketId.set(el, top && top.message === text ? top.id : packetId);
-        } catch { /* ignore */ }
-    };
-
-    const recordExternalFloatingReminder = (el: HTMLElement) => {
-        try {
-            if (!el || typeof el.querySelector !== "function") return;
-            const isExternalModal = Boolean(
-                el.querySelector?.("[data-tm-semantic-summary]") ||
-                el.classList?.contains?.("tm-remind-modal") ||
-                el.classList?.contains?.("tm-semantic-date-confirm-modal") ||
-                (el.textContent?.includes("个提醒") && el.textContent?.includes("稍后处理"))
-            );
-            if (isExternalModal) {
-                const raw = (el.textContent || "").replace(/\s+/g, " ").trim();
-                if (raw && !raw.includes("小驴全家桶") && !raw.includes("小驴罗盘")) {
-
-                    const cleaned = raw.replace(/\d+\s*个提醒/g, " ").replace(/稍后处理/g, " ").replace(/\s+/g, " ").trim() || raw;
-                    const snippet = cleaned.length > 70 ? cleaned.slice(0, 70) + "…" : cleaned;
-                    const packetId = `sy_ext_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-                    hub.post({
-                        id: packetId,
-                        mode: "capsule",
-                        source: "日程与任务",
-                        category: "external-reminder",
-                        title: "日程提醒已收拢",
-                        message: snippet,
-                        level: "info",
-                        createdAt: Date.now(),
-                        repeatCount: 1,
-                        read: false,
-                    });
-                }
-            }
         } catch { /* ignore */ }
     };
 
@@ -2387,7 +2276,6 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
                             return;
                         }
                     }
-                    recordExternalFloatingReminder(el);
                     updateNativeSnackbar(el);
                 }
             });
@@ -2453,7 +2341,16 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
     }
 
     if (typeof document !== "undefined" && typeof MutationObserver === "function" && document.body) {
-        harmonizerDisposer = wireExternalModalHarmonizer(hub);
+        const compassSync = getInitializedChunkSync("lv-kit-compass");
+        if (compassSync?.wireExternalModalHarmonizer) {
+            harmonizerDisposer = compassSync.wireExternalModalHarmonizer(hub);
+        } else {
+            void loadLvKitChunk("lv-kit-compass").then((c) => {
+                if (!harmonizerDisposed && c?.wireExternalModalHarmonizer) {
+                    harmonizerDisposer = c.wireExternalModalHarmonizer(hub);
+                }
+            }).catch(() => {});
+        }
     }
 
     if (typeof document !== "undefined" && document.body) {
@@ -2461,220 +2358,6 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
     }
 
     return hub;
-}
-
-function wireExternalModalHarmonizer(hub: LvNoticeHub): () => void {
-    if (typeof window === "undefined" || typeof document === "undefined" || !document.body || typeof MutationObserver === "undefined") {
-        return () => {};
-    }
-    const win = window as unknown as {
-        __LV_MODAL_HARMONIZER__?: {
-            obs: MutationObserver | null;
-            refCount: number;
-            sweepStopped: boolean;
-            sweepTimer: ReturnType<typeof setTimeout> | null;
-            processedEls: WeakSet<HTMLElement> | null;
-            recentSigs: Map<string, number> | null;
-        };
-    };
-    const holder = win.__LV_MODAL_HARMONIZER__ ||
-        (win.__LV_MODAL_HARMONIZER__ = { obs: null, refCount: 0, sweepStopped: false, sweepTimer: null, processedEls: null, recentSigs: null });
-    holder.refCount++;
-
-    const LV_OWN_SURFACE_SELECTOR = "#lv-notice-host, #lv-launchpad-sheet-mask, #lv-launchpad-mobile-ball, #lv-launchpad-mobile-entry, #lvLaunchpadDesktopEntry, #lv-desktop-launchpad-popover";
-
-    if (!holder.processedEls) holder.processedEls = new WeakSet<HTMLElement>();
-    if (!holder.recentSigs) holder.recentSigs = new Map<string, number>();
-    const processedEls = holder.processedEls;
-    const recentSigs = holder.recentSigs;
-
-    const isOwnSurface = (el: HTMLElement): boolean => {
-        try { return Boolean(el.closest?.(LV_OWN_SURFACE_SELECTOR)); } catch { return false; }
-    };
-
-    const isInteracting = (el: HTMLElement): boolean => {
-        try {
-            const active = typeof document !== "undefined" ? document.activeElement : null;
-            if (active && el.contains?.(active)) return true;
-
-            if (typeof el.querySelector === "function") {
-                if (el.querySelector("textarea, input[type=text], input[type=search], [contenteditable=true], .protyle-wysiwyg")) return true;
-            }
-            if (typeof el.matches === "function" && el.matches(":hover")) return true;
-        } catch { /* ignore */ }
-        return false;
-    };
-
-    const collapseExternalReminderEl = (el: HTMLElement) => {
-        if (getLvEcosystemToggles().externalModalHarmonizer === false) return;
-        try {
-            processedEls.add(el);
-            const raw = (el.textContent || "").replace(/\s+/g, " ").trim();
-            if (raw && !raw.includes("小驴全家桶") && !raw.includes("小驴罗盘")) {
-
-                const clean = raw.replace(/\d+\s*个提醒/g, " ").replace(/稍后处理/g, " ").replace(/\s+/g, " ").trim();
-                const base = clean || raw;
-                const snippet = base.length > 70 ? base.slice(0, 70) + "…" : base;
-
-                const sig = snippet.slice(0, 40);
-                const now = Date.now();
-                try {
-                    for (const [key, ts] of recentSigs) {
-                        if (now - ts > 60000) recentSigs.delete(key);
-                    }
-                } catch { /* ignore */ }
-                if (!recentSigs.has(sig)) {
-                    recentSigs.set(sig, now);
-                    hub.post({
-                        id: `sy_ext_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-                        mode: "card",
-                        source: "日程与任务",
-                        category: "external-reminder",
-                        title: "日程提醒已由罗盘统一收拢",
-                        message: snippet,
-                        level: "info",
-                        createdAt: Date.now(),
-                        repeatCount: 1,
-                        read: false,
-                        actions: [
-                            {
-                                label: "查看罗盘",
-                                primary: true,
-                                onClick: () => getLaunchpadHub().open(),
-                                dismissAfterClick: true,
-                            }
-                        ]
-                    });
-                }
-            }
-            const closeBtn = el.querySelector<HTMLElement>('.tm-calendar-reminder-close, [data-tm-semantic-action="close"], [data-tm-penalty-action="close"], .tm-semantic-date-confirm-close');
-            if (closeBtn && typeof closeBtn.click === "function") {
-                setTimeout(() => { try { closeBtn.click(); } catch { /* ignore */ } }, 60);
-            } else {
-                el.style.setProperty("display", "none", "important");
-                el.style.setProperty("pointer-events", "none", "important");
-            }
-        } catch { /* ignore */ }
-    };
-
-    const sweepExternalReminderEls = () => {
-        try {
-            if (typeof document === "undefined" || document.hidden) return;
-            const body = document.body;
-            if (!body || typeof body.querySelectorAll !== "function") return;
-            const hasPotentialModal = typeof body.querySelector === "function"
-                ? Boolean(body.querySelector(
-                    ".b3-dialog--open, .tm-remind-modal, .tm-semantic-date-confirm-modal, .tm-calendar-reminder-toast, .tm-prompt-modal, [data-tm-semantic-summary]"
-                ))
-                : true;
-            if (!hasPotentialModal) return;
-
-            const structural = body.querySelectorAll<HTMLElement>(
-                ".tm-remind-modal, .tm-semantic-date-confirm-modal, .tm-calendar-reminder-toast, .tm-prompt-modal, [data-tm-semantic-summary]",
-            );
-            structural.forEach((el) => {
-                if (processedEls.has(el) || isOwnSurface(el) || isInteracting(el)) return;
-
-                if (el.classList?.contains?.("tm-prompt-modal")) {
-                    const t = el.textContent || "";
-                    if (!(t.includes("个提醒") && t.includes("稍后处理"))) return;
-                }
-                collapseExternalReminderEl(el);
-            });
-
-            const looksLikeReminderHost = (classId: string): boolean =>
-                classId.includes("tm-") || classId.includes("task-horizon") ||
-                /remind|notif|alert|popup|dialog|modal/i.test(classId);
-            const candidates: HTMLElement[] = [];
-            const children = body.children;
-            for (let i = 0; i < children.length; i++) {
-                const el = children[i] as HTMLElement;
-                if (!el || el.nodeType !== 1) continue;
-                const classId = `${el.className || ""} ${el.id || ""}`;
-                if (!looksLikeReminderHost(classId)) continue;
-                candidates.push(el);
-                const grand = el.children;
-                for (let j = 0; j < grand.length; j++) {
-                    const g = grand[j] as HTMLElement;
-                    if (!g || g.nodeType !== 1) continue;
-                    const gc = `${g.className || ""} ${g.id || ""}`;
-                    if (looksLikeReminderHost(gc)) candidates.push(g);
-                }
-            }
-            for (const el of candidates) {
-                if (processedEls.has(el) || isOwnSurface(el) || isInteracting(el)) continue;
-                const text = el.textContent || "";
-                if (!(text.includes("个提醒") && text.includes("稍后处理"))) continue;
-                if (text.includes("小驴全家桶") || text.includes("小驴罗盘") || text.includes("小驴通知中心")) continue;
-                collapseExternalReminderEl(el);
-            }
-        } catch { /* ignore */ }
-    };
-
-    const scheduleSweep = (delayMs: number) => {
-        if (holder.sweepStopped) return;
-        try {
-            holder.sweepTimer = setTimeout(() => {
-                holder.sweepTimer = null;
-                if (holder.sweepStopped) return;
-                if (typeof document === "undefined" || !document.hidden) {
-                    sweepExternalReminderEls();
-                }
-                scheduleSweep(10000);
-            }, delayMs);
-        } catch { /* ignore */ }
-    };
-
-    if (!holder.obs) {
-
-        scheduleSweep(1200);
-        holder.obs = new MutationObserver((muts) => {
-            if (typeof document !== "undefined" && document.hidden) return;
-            for (const m of muts) {
-                m.addedNodes?.forEach?.((n) => {
-                    const el = n as HTMLElement;
-                    if (!el || typeof el.querySelector !== "function") return;
-                    if (processedEls.has(el) || isOwnSurface(el) || isInteracting(el)) return;
-                    const classId = `${el.className || ""} ${el.id || ""}`;
-                    const mayBeModal = el.classList?.contains?.("b3-dialog--open")
-                        || el.classList?.contains?.("tm-remind-modal")
-                        || el.classList?.contains?.("tm-semantic-date-confirm-modal")
-                        || classId.includes("tm-")
-                        || classId.includes("task-horizon")
-                        || /remind|notif|alert|popup|dialog|modal/i.test(classId);
-                    if (!mayBeModal) return;
-                    const txt = el.textContent || "";
-                    if (txt.includes("小驴全家桶") || txt.includes("小驴罗盘") || txt.includes("小驴通知中心")) return;
-                    const isExternalModal = Boolean(
-                        el.querySelector?.(".tm-semantic-date-confirm-box, [data-tm-semantic-summary]") ||
-                        el.classList?.contains?.("tm-remind-modal") ||
-                        el.classList?.contains?.("tm-semantic-date-confirm-modal") ||
-                        (txt.includes("个提醒") && txt.includes("稍后处理"))
-                    );
-                    if (isExternalModal) {
-                        collapseExternalReminderEl(el);
-                    }
-                });
-            }
-        });
-        try {
-            holder.obs.observe(document.body, { childList: true, subtree: false });
-        } catch { /* ignore */ }
-    }
-
-    return () => {
-        holder.refCount--;
-        if (holder.refCount <= 0 && holder.obs) {
-            try { holder.obs.disconnect(); } catch { /* ignore */ }
-            holder.obs = null;
-            holder.sweepStopped = true;
-            if (holder.sweepTimer !== null) {
-                try { clearTimeout(holder.sweepTimer); } catch { /* ignore */ }
-                holder.sweepTimer = null;
-            }
-            delete win.__LV_MODAL_HARMONIZER__;
-        }
-    };
 }
 
 function escapeHtml(str: string): string {
@@ -2691,6 +2374,21 @@ function escapeHtml(str: string): string {
 const nodeHistoryList: LvNoticePacket[] = [];
 let nodeHubInstance: LvNoticeHub | undefined;
 
+function createSharedMuteHubMethods() {
+    return {
+        muteToday(category: string) { muteCategoryTodayImpl(category); },
+        snoozeCategory(category: string, durationMs: number) { snoozeCategoryImpl(category, durationMs); },
+        isCategorySnoozed(category: string) { return isCategorySnoozedImpl(category); },
+        clearCategorySnooze(category: string) { clearCategorySnoozeImpl(category); },
+        muteDays(category: string, days: number) { muteCategoryDaysImpl(category, days); },
+        muteUntil(category: string, untilTimestamp: number) { muteCategoryUntilImpl(category, untilTimestamp); },
+        isCategoryMuted(category: string) { return isCategoryMutedImpl(category); },
+        isMutedToday(category: string) { return isCategoryMutedImpl(category); },
+        clearCategoryMute(category: string) { clearCategoryMuteImpl(category); },
+        getMutedCategories() { return getMutedCategoriesImpl(); },
+    };
+}
+
 function getNodeHub(callerPlugin: string): LvNoticeHub {
     if (!nodeHubInstance) {
         if (nodeHistoryList.length === 0) {
@@ -2701,67 +2399,26 @@ function getNodeHub(callerPlugin: string): LvNoticeHub {
             hostPlugin: callerPlugin,
             post(packet: LvNoticePacket) {
                 packet.read = packet.read ?? false;
-                if (packet.category && this.isMutedToday(packet.category)) {
-                    return;
-                }
-                if (packet.category && isCategorySnoozedImpl(packet.category)) {
-                    return;
-                }
-
-                if (packet.level === "error") {
-                    pushDiagError({
-                        source: packet.source || "unknown",
-                        message: `${packet.title ? `${packet.title}：` : ""}${packet.message || ""}`.trim(),
-                    });
-                }
-                const shouldArchive = packet.archive !== false || packet.level === "warn" || packet.level === "error";
-                if (!shouldArchive) return;
+                if ((packet.category && this.isMutedToday(packet.category)) || (packet.category && isCategorySnoozedImpl(packet.category))) return;
+                if (packet.level === "error") pushDiagError({ source: packet.source || "unknown", message: `${packet.title ? `${packet.title}：` : ""}${packet.message || ""}`.trim() });
+                if (!(packet.archive !== false || packet.level === "warn" || packet.level === "error")) return;
                 recordIntoHistory(nodeHistoryList, packet);
                 saveTodayNoticeHistory(nodeHistoryList);
             },
             dismiss() {},
             snooze(id: string, durationMs: number) {
-
                 const item = nodeHistoryList.find((p) => p.id === id);
-                if (item?.category && Number.isFinite(durationMs) && durationMs > 0) {
-                    snoozeCategoryImpl(item.category, durationMs);
-                }
+                if (item?.category && Number.isFinite(durationMs) && durationMs > 0) snoozeCategoryImpl(item.category, durationMs);
             },
-            muteToday(category: string) { muteCategoryTodayImpl(category); },
-            snoozeCategory(category: string, durationMs: number) { snoozeCategoryImpl(category, durationMs); },
-            isCategorySnoozed(category: string) { return isCategorySnoozedImpl(category); },
-            clearCategorySnooze(category: string) { clearCategorySnoozeImpl(category); },
-            muteDays(category: string, days: number) { muteCategoryDaysImpl(category, days); },
-            muteUntil(category: string, untilTimestamp: number) { muteCategoryUntilImpl(category, untilTimestamp); },
-            isCategoryMuted(category: string) { return isCategoryMutedImpl(category); },
-            isMutedToday(category: string) { return isCategoryMutedImpl(category); },
-            clearCategoryMute(category: string) { clearCategoryMuteImpl(category); },
-            getMutedCategories() { return getMutedCategoriesImpl(); },
+            ...createSharedMuteHubMethods(),
             getHistory() { return [...nodeHistoryList]; },
-            clearHistory() {
-                nodeHistoryList.length = 0;
-                saveTodayNoticeHistory(nodeHistoryList);
-            },
-            markAllRead() {
-                nodeHistoryList.forEach((p) => { p.read = true; });
-                saveTodayNoticeHistory(nodeHistoryList);
-            },
-            markRead(id: string) {
-                const target = nodeHistoryList.find((p) => p.id === id);
-                if (target && !target.read) {
-                    target.read = true;
-                    saveTodayNoticeHistory(nodeHistoryList);
-                }
-            },
-            getUnreadCount() {
-                return nodeHistoryList.filter((p) => !p.read).length;
-            },
+            clearHistory() { nodeHistoryList.length = 0; saveTodayNoticeHistory(nodeHistoryList); },
+            markAllRead() { nodeHistoryList.forEach((p) => { p.read = true; }); saveTodayNoticeHistory(nodeHistoryList); },
+            markRead(id: string) { const t = nodeHistoryList.find((p) => p.id === id); if (t && !t.read) { t.read = true; saveTodayNoticeHistory(nodeHistoryList); } },
+            getUnreadCount() { return nodeHistoryList.filter((p) => !p.read).length; },
             registerPlugin() { return () => {}; },
             relinquish() {},
-            destroy() {
-                nodeHistoryList.length = 0;
-                nodeHubInstance = undefined;
-            },
+            destroy() { nodeHistoryList.length = 0; nodeHubInstance = undefined; },
         };
     }
     return nodeHubInstance;
@@ -2795,6 +2452,14 @@ function getHub(callerPlugin = "小驴"): LvNoticeHub {
 /* 6. 统一浮层与键盘焦点栈 (Top-Surface & Esc Stack)                         */
 /* ========================================================================= */
 
+function getSurfaceTierPriority(h: LvSurfaceHandle): number {
+    if (typeof h?.priority === "number" && Number.isFinite(h.priority)) return h.priority;
+    if (h?.layer === "modal" || h?.type === "dialog") return 300;
+    if (h?.layer === "popover" || h?.layer === "sheet" || h?.type === "menu" || h?.type === "drawer") return 200;
+    if (h?.layer === "notice-card" || h?.type === "card" || h?.id === "lv-notice-active-card") return 100;
+    return 200;
+}
+
 function getSurfaceStack(): LvSurfaceHandle[] {
     if (typeof window === "undefined") return [];
     if (!window.__LV_SURFACE_STACK__) {
@@ -2805,9 +2470,12 @@ function getSurfaceStack(): LvSurfaceHandle[] {
             if (e.key !== "Escape") return;
             const stack = window.__LV_SURFACE_STACK__;
             if (!stack || stack.length === 0) return;
-            for (let i = stack.length - 1; i >= 0; i--) {
-                const item = stack[i];
+            const hasHigherSurface = stack.some((s) => getSurfaceTierPriority(s) > 100);
+            const ordered = [...stack].sort((a, b) => getSurfaceTierPriority(a) - getSurfaceTierPriority(b));
+            for (let i = ordered.length - 1; i >= 0; i--) {
+                const item = ordered[i];
                 if (!item) continue;
+                if (hasHigherSurface && getSurfaceTierPriority(item) <= 100) continue;
                 const handled = item.dismiss();
                 if (handled !== false) {
                     e.preventDefault();
@@ -2830,7 +2498,16 @@ export const lvSurfaceStack = {
         const stack = getSurfaceStack();
         const existingIdx = stack.findIndex(s => s.id === handle.id);
         if (existingIdx >= 0) stack.splice(existingIdx, 1);
-        stack.push(handle);
+        const prio = getSurfaceTierPriority(handle);
+        let insertAt = stack.length;
+        for (let i = stack.length - 1; i >= 0; i--) {
+            if (getSurfaceTierPriority(stack[i]!) <= prio) {
+                insertAt = i + 1;
+                break;
+            }
+            if (i === 0) insertAt = 0;
+        }
+        stack.splice(insertAt, 0, handle);
         return () => this.pop(handle.id);
     },
     pop(id: string): void {
@@ -2840,7 +2517,18 @@ export const lvSurfaceStack = {
     },
     top(): LvSurfaceHandle | undefined {
         const stack = getSurfaceStack();
-        return stack[stack.length - 1];
+        if (stack.length === 0) return undefined;
+        let best = stack[stack.length - 1]!;
+        let bestPrio = getSurfaceTierPriority(best);
+        for (let i = stack.length - 2; i >= 0; i--) {
+            const cur = stack[i]!;
+            const p = getSurfaceTierPriority(cur);
+            if (p > bestPrio) {
+                best = cur;
+                bestPrio = p;
+            }
+        }
+        return best;
     }
 };
 
@@ -3150,54 +2838,20 @@ export function clearNotifyFocus(): void {
 }
 
 export const lvNotify = {
-    setFocusUntil(ts: number): void {
-        setNotifyFocusUntil(ts);
-    },
-
-    clearFocus(): void {
-        clearNotifyFocus();
-    },
-
-    isFocusActive(): boolean {
-        return isNotifyFocusActive();
-    },
-
-    getFocusUntil(): number {
-        return getNotifyFocusUntil();
-    },
-
+    setFocusUntil: setNotifyFocusUntil,
+    clearFocus: clearNotifyFocus,
+    isFocusActive: isNotifyFocusActive,
+    getFocusUntil: getNotifyFocusUntil,
     card(options: CardNoticeOptions): string {
         const id = `card_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-        const hub = getHub(options.source);
-        hub.post({
-            ...options,
-            id,
-            mode: "card",
-            createdAt: Date.now(),
-            repeatCount: 1
-        });
+        getHub(options.source).post({ ...options, id, mode: "card", createdAt: Date.now(), repeatCount: 1 });
         return id;
     },
-
     capsule(options: CapsuleNoticeOptions): string {
         const id = `cap_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-        const hub = getHub(options.source);
-        hub.post({
-            id,
-            mode: "capsule",
-            source: options.source,
-            category: options.category,
-            message: options.message,
-            level: options.level || "info",
-            duration: options.duration ?? 2500,
-            archive: options.archive,
-            action: options.action,
-            createdAt: Date.now(),
-            repeatCount: 1
-        });
+        getHub(options.source).post({ id, mode: "capsule", source: options.source, category: options.category, message: options.message, level: options.level || "info", duration: options.duration ?? 2500, archive: options.archive, action: options.action, createdAt: Date.now(), repeatCount: 1 });
         return id;
     },
-
     undo(options: { source?: string; message: string; undoLabel?: string; duration?: number; onUndo: () => void | Promise<void> }): string {
         let undoFired = false; let capsuleId = "";
         capsuleId = this.capsule({
@@ -3206,7 +2860,6 @@ export const lvNotify = {
         });
         return capsuleId;
     },
-
     inline(target: HTMLElement | null | undefined, tipText?: string, isSuccess = true): void {
         if (!target) return;
         const stateClass = isSuccess ? "lv-inline-feedback--success" : "lv-inline-feedback--error";
@@ -3215,160 +2868,50 @@ export const lvNotify = {
         if (tipText) target.setAttribute("title", tipText);
         setTimeout(() => {
             target.classList.remove("lv-inline-feedback-active", stateClass);
-            if (originalTitle !== null) {
-                target.setAttribute("title", originalTitle);
-            } else {
-                target.removeAttribute("title");
-            }
+            if (originalTitle !== null) target.setAttribute("title", originalTitle);
+            else target.removeAttribute("title");
         }, 1000);
-
         if (tipText) {
             try {
                 if (typeof isMobileFrontend === "function" && isMobileFrontend()) {
-                    this.capsule({
-                        source: "提示",
-                        message: tipText,
-                        duration: 1600,
-                        level: isSuccess ? "success" : "error"
-                    });
+                    this.capsule({ source: "提示", message: tipText, duration: 1600, level: isSuccess ? "success" : "error" });
                 }
-            } catch { /* ignore */ }
+            } catch {}
         }
     },
-
     silent(options: SilentNoticeOptions): void {
-        const hub = getHub(options.source);
-        hub.post({
-            id: `sil_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-            mode: "silent",
-            source: options.source,
-            category: options.category,
-            message: options.message,
-            level: options.level || "info",
-            createdAt: Date.now(),
-            repeatCount: 1
-        });
+        getHub(options.source).post({ id: `sil_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, mode: "silent", source: options.source, category: options.category, message: options.message, level: options.level || "info", createdAt: Date.now(), repeatCount: 1 });
     },
-
-    dismiss(id: string): void {
-        window.__LV_NOTICE_HUB__?.dismiss(id);
-    },
-
-    snooze(id: string, durationMs: number): void {
-        window.__LV_NOTICE_HUB__?.snooze(id, durationMs);
-    },
-
-    snoozeCategory(category: string, durationMs: number): void {
-        snoozeCategoryImpl(category, durationMs);
-        const hub = getHub();
-        if (typeof (hub as any).snoozeCategory === "function") {
-            (hub as any).snoozeCategory(category, durationMs);
-        }
-    },
-
-    isCategorySnoozed(category: string): boolean {
-        return isCategorySnoozedImpl(category);
-    },
-
-    clearCategorySnooze(category: string): void {
-        clearCategorySnoozeImpl(category);
-    },
-
-    muteToday(category: string): void {
-        const hub = getHub();
-        hub.muteToday(category);
-    },
-
-    muteDays(category: string, days: number): void {
-        const hub = getHub();
-        if (typeof hub.muteDays === "function") {
-            hub.muteDays(category, days);
-        } else {
-            muteCategoryDaysImpl(category, days);
-        }
-    },
-
-    muteUntil(category: string, untilTimestamp: number): void {
-        const hub = getHub();
-        if (typeof hub.muteUntil === "function") {
-            hub.muteUntil(category, untilTimestamp);
-        } else {
-            muteCategoryUntilImpl(category, untilTimestamp);
-        }
-    },
-
-    isCategoryMuted(category: string): boolean {
-        return isCategoryMutedImpl(category);
-    },
-
-    isMutedToday(category: string): boolean {
-        return isCategoryMutedImpl(category);
-    },
-
-    syncMuteFromDisk(): Promise<void> {
-        return syncMuteUntilFromDisk();
-    },
-
-    clearCategoryMute(category: string): void {
-        const hub = getHub();
-        if (typeof hub.clearCategoryMute === "function") {
-            hub.clearCategoryMute(category);
-        } else {
-            clearCategoryMuteImpl(category);
-        }
-    },
-
-    getMutedCategories(): Array<{ category: string; until: number; untilStr: string }> {
-        const hub = getHub();
-        if (typeof hub.getMutedCategories === "function") {
-            return hub.getMutedCategories();
-        }
-        return getMutedCategoriesImpl();
-    },
-
-    registerPlugin(pluginName: string, onRelinquish: () => void = () => {}): () => void {
-        const hub = getHub(pluginName);
-        return hub.registerPlugin(pluginName, onRelinquish);
-    },
-
+    dismiss: (id: string) => { window.__LV_NOTICE_HUB__?.dismiss(id); },
+    snooze: (id: string, durationMs: number) => { window.__LV_NOTICE_HUB__?.snooze(id, durationMs); },
+    snoozeCategory(category: string, durationMs: number): void { snoozeCategoryImpl(category, durationMs); (getHub() as any).snoozeCategory?.(category, durationMs); },
+    isCategorySnoozed: isCategorySnoozedImpl,
+    clearCategorySnooze: clearCategorySnoozeImpl,
+    muteToday: (category: string) => getHub().muteToday(category),
+    muteDays: (category: string, days: number) => { const h = getHub(); if (h.muteDays) h.muteDays(category, days); else muteCategoryDaysImpl(category, days); },
+    muteUntil: (category: string, untilTimestamp: number) => { const h = getHub(); if (h.muteUntil) h.muteUntil(category, untilTimestamp); else muteCategoryUntilImpl(category, untilTimestamp); },
+    isCategoryMuted: isCategoryMutedImpl,
+    isMutedToday: isCategoryMutedImpl,
+    syncMuteFromDisk: () => syncMuteUntilFromDisk(),
+    clearCategoryMute: (category: string) => { const h = getHub(); if (h.clearCategoryMute) h.clearCategoryMute(category); else clearCategoryMuteImpl(category); },
+    getMutedCategories: () => { const h = getHub(); return h.getMutedCategories ? h.getMutedCategories() : getMutedCategoriesImpl(); },
+    registerPlugin: (pluginName: string, onRelinquish: () => void = () => {}) => getHub(pluginName).registerPlugin(pluginName, onRelinquish),
     getHistory(): LvNoticePacket[] {
-        if (typeof window !== "undefined" && typeof document !== "undefined") {
-            const existingHub = window.__LV_NOTICE_HUB__;
-            if (existingHub) return existingHub.getHistory?.() ?? [];
-            return loadTodayNoticeHistory();
-        }
-        const hub = getHub();
-        return hub.getHistory?.() ?? [];
+        if (typeof window !== "undefined" && typeof document !== "undefined") return window.__LV_NOTICE_HUB__ ? (window.__LV_NOTICE_HUB__.getHistory?.() ?? []) : loadTodayNoticeHistory();
+        return getHub().getHistory?.() ?? [];
     },
-
-    clearHistory(): void {
-        const hub = getHub();
-        hub.clearHistory?.();
-    },
-
-    markAllRead(): void {
-        const hub = getHub();
-        hub.markAllRead?.();
-    },
-
+    clearHistory: () => { getHub().clearHistory?.(); },
+    markAllRead: () => { getHub().markAllRead?.(); },
     markRead(id: string): void {
         if (!id) return;
         const hub = getHub();
-        if (hub.markRead) {
-            hub.markRead(id);
-        } else {
-            const list = hub.getHistory?.() ?? [];
-            const target = list.find((p) => p.id === id);
-            if (target) target.read = true;
-        }
+        if (hub.markRead) hub.markRead(id);
+        else { const t = (hub.getHistory?.() ?? []).find((p) => p.id === id); if (t) t.read = true; }
     },
-
     getUnreadCount(): number {
         if (typeof window !== "undefined" && typeof document !== "undefined") {
-            const existingHub = window.__LV_NOTICE_HUB__;
-            if (existingHub) {
-                return existingHub.getUnreadCount?.() ?? existingHub.getHistory?.().filter((p) => !p.read).length ?? 0;
-            }
+            const h = window.__LV_NOTICE_HUB__;
+            if (h) return h.getUnreadCount?.() ?? h.getHistory?.().filter((p) => !p.read).length ?? 0;
             return loadTodayNoticeHistory().filter((p) => !p.read).length;
         }
         const hub = getHub();
@@ -3504,6 +3047,7 @@ function persistSecretToSiyuanSlot(val: string): Promise<{ ok: boolean; reason?:
                 if (!w.siyuan.config.secrets) w.siyuan.config.secrets = { items: [] };
                 w.siyuan.config.secrets.items = Array.isArray(json?.data?.items) ? json.data.items : existingItems;
             }
+            bumpLvAiConfigEpoch("secret_updated", { slot: SHARED_SECRET_SLOT });
             return { ok: true };
         } catch (err: any) {
             return { ok: false, reason: err?.message || "setSecrets_failed" };
@@ -3648,6 +3192,7 @@ function getAiHub(): LvAiGatewayHub {
                     inMemorySharedApiKey = existingLegacyKey;
                     scheduleLegacySharedSecretMigration(existingLegacyKey);
                 }
+                bumpLvAiConfigEpoch("shared_ai_config_updated", { model: sanitized.model, endpoint: sanitized.endpoint });
             } catch { /* storage fallback */ }
         },
         getConfig(): LvAiConfig | null {
@@ -3794,31 +3339,14 @@ export const lvAi = {
 /* 11. 今日全生态活动主干流 (Lv Unified Daily Activity Stream)                */
 /* ========================================================================= */
 
-const fallbackActivities: LvActivityRecord[] = [];
+let fallbackActivityHub: LvActivityStreamHub | null = null;
 
 function getActivityHub(): LvActivityStreamHub {
-    if (typeof window === "undefined") {
-        return {
-            version: PROTOCOL_VERSION,
-            record: (item) => {
-                const now = new Date();
-                fallbackActivities.push({
-                    ...item,
-                    id: `act_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
-                    timestamp: now.getTime(),
-                    timeStr: `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`,
-                });
-            },
-            getTodayRecords: () => [...fallbackActivities],
-            onActivity: () => () => {},
-            formatAsMarkdown: () => formatActivityMarkdown(fallbackActivities),
-            getDailyStats: () => ({ total: fallbackActivities.length }),
-        };
-    }
-
-    if (window.__LV_ACTIVITY_STREAM__ && window.__LV_ACTIVITY_STREAM__.version >= PROTOCOL_VERSION) {
+    const hasWin = typeof window !== "undefined";
+    if (hasWin && window.__LV_ACTIVITY_STREAM__ && window.__LV_ACTIVITY_STREAM__.version >= PROTOCOL_VERSION) {
         return window.__LV_ACTIVITY_STREAM__;
     }
+    if (!hasWin && fallbackActivityHub) return fallbackActivityHub;
 
     const todayActivities: LvActivityRecord[] = [];
     const listeners = new Set<(item: LvActivityRecord) => void>();
@@ -3832,51 +3360,38 @@ function getActivityHub(): LvActivityStreamHub {
         }
     };
 
-    try {
-        const wAct = window as unknown as { __LV_ACTIVITY_TICKER_OFF__?: (() => void) | null };
-        try { wAct.__LV_ACTIVITY_TICKER_OFF__?.(); } catch { /* ignore */ }
-        wAct.__LV_ACTIVITY_TICKER_OFF__ = lvTicker.onDateCross("lv-activity", (newDay) => {
-            lastDateKey = newDay;
-            todayActivities.length = 0;
-        });
-    } catch { /* ignore */ }
+    if (hasWin) {
+        try {
+            const wAct = window as unknown as { __LV_ACTIVITY_TICKER_OFF__?: (() => void) | null };
+            try { wAct.__LV_ACTIVITY_TICKER_OFF__?.(); } catch { /* ignore */ }
+            wAct.__LV_ACTIVITY_TICKER_OFF__ = lvTicker.onDateCross("lv-activity", (newDay) => {
+                lastDateKey = newDay;
+                todayActivities.length = 0;
+            });
+        } catch { /* ignore */ }
+    }
 
     const activityHub: LvActivityStreamHub = {
         version: PROTOCOL_VERSION,
         record(item: Omit<LvActivityRecord, "id" | "timestamp" | "timeStr">) {
             const now = new Date();
             checkAndResetDay();
-
             const record: LvActivityRecord = {
                 ...item,
                 id: `act_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
                 timestamp: now.getTime(),
                 timeStr: `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`,
             };
-
             todayActivities.push(record);
             if (todayActivities.length > 1000) todayActivities.shift();
             listeners.forEach(cb => {
                 try { cb(record); } catch (e) { console.error("[LvActivityStream] error:", e); }
             });
         },
-
-        getTodayRecords(): LvActivityRecord[] {
-            checkAndResetDay();
-            return [...todayActivities];
-        },
-
-        onActivity(cb: (item: LvActivityRecord) => void): () => void {
-            listeners.add(cb);
-            return () => listeners.delete(cb);
-        },
-
-        formatAsMarkdown(): string {
-            checkAndResetDay();
-            return formatActivityMarkdown(todayActivities);
-        },
-
-        getDailyStats(): Record<string, number> {
+        getTodayRecords: () => { checkAndResetDay(); return [...todayActivities]; },
+        onActivity: (cb: (item: LvActivityRecord) => void): (() => void) => { listeners.add(cb); return () => listeners.delete(cb); },
+        formatAsMarkdown: () => { checkAndResetDay(); return formatActivityMarkdown(todayActivities); },
+        getDailyStats: () => {
             checkAndResetDay();
             const stats: Record<string, number> = { total: todayActivities.length };
             todayActivities.forEach(r => {
@@ -3887,7 +3402,8 @@ function getActivityHub(): LvActivityStreamHub {
         }
     };
 
-    window.__LV_ACTIVITY_STREAM__ = activityHub;
+    if (hasWin) window.__LV_ACTIVITY_STREAM__ = activityHub;
+    else fallbackActivityHub = activityHub;
     return activityHub;
 }
 
@@ -4009,12 +3525,16 @@ export const lvBackup = {
 /* 12b. 诊断环形缓冲与一键诊断报告（用户 bug 分诊数据源，Protocol v1.8.6）      */
 /* ========================================================================= */
 
+export type LvDiagOriginLayer = "xiaolv" | "siyuan" | "third-party";
+
 export interface LvDiagErrorEntry {
     ts: number;
     source: string;
     message: string;
     stack?: string;
     count: number;
+    originLayer?: LvDiagOriginLayer;
+    isSyncTransient?: boolean;
 }
 
 const DIAG_ERROR_RING_KEY = "lv_diag_error_ring_v1";
@@ -4028,54 +3548,7 @@ export const LV_FEEDBACK_EMAIL = "68298100@qq.com";
 export const LV_SPONSOR_CARD_IMAGE = "";
 export function openSponsorModal(): void { runWithCompassChunk((c) => c.openSponsorModal()); }
 
-export function openJoinQqGroup(): void {
-    const groupNum = LV_FEEDBACK_QQ_GROUP; // "871707735"
-
-    try {
-        const nav = (typeof navigator !== "undefined" ? navigator : null) || (typeof window !== "undefined" ? (window as any).navigator : null);
-        if (nav && nav.clipboard && typeof nav.clipboard.writeText === "function") {
-            nav.clipboard.writeText(groupNum).catch(() => {});
-        }
-    } catch { /* 旁路 */ }
-
-    const qqProtocolUrl = `tencent://groupwpa/?subcmd=all&param=7B2267726F757055696E223A3837313730373733352C2274696D655374616D70223A313533353435333830307D`;
-    const qqWebUrl = `https://qm.qq.com/cgi-bin/qm/qr?k=1&jump_from=webapi&authKey=1&group_code=${groupNum}`;
-
-    let launched = false;
-    try {
-        let electron = safeRequire<any>("electron");
-        if (!electron && typeof window !== "undefined" && (window as any).require) {
-            try { electron = (window as any).require("electron"); } catch { /* ignore */ }
-        }
-        const shell = electron?.shell || ((window as any)?.require ? (window as any).require("electron")?.shell : null);
-        if (shell && typeof shell.openExternal === "function") {
-            shell.openExternal(qqProtocolUrl).catch(() => {
-                shell.openExternal(qqWebUrl).catch(() => {});
-            });
-            launched = true;
-        }
-    } catch { /* ignore */ }
-
-    if (!launched && typeof window !== "undefined") {
-        try {
-            const ifr = document.createElement("iframe");
-            ifr.style.display = "none";
-            ifr.src = qqProtocolUrl;
-            document.body.appendChild(ifr);
-            setTimeout(() => { try { ifr.remove(); } catch { /* ignore */ } }, 2000);
-        } catch {
-            try { window.open(qqProtocolUrl, "_blank"); } catch { /* ignore */ }
-        }
-    }
-
-    lvNotify.capsule({
-        source: "小驴罗盘",
-        message: `✓ 已复制 QQ 群号 ${groupNum}，正在呼起 QQ 客户端申请加群…`,
-        duration: 3500,
-        level: "success",
-        archive: false,
-    });
-}
+export function openJoinQqGroup(): void { runWithCompassChunk((c) => c.openJoinQqGroup()); }
 
 function loadDiagRing(): LvDiagErrorEntry[] {
     if (typeof localStorage === "undefined") return [];
@@ -4105,17 +3578,63 @@ function summarizeDiagStack(stack?: string): string | undefined {
     }
 }
 
+function classifyDiagOriginLayer(source: string, message: string, stack?: string): LvDiagOriginLayer {
+    const combined = `${source || ""} ${message || ""} ${stack || ""}`;
+    if (
+        /plugin:(?!siyuan-(?:checkin|home|contacts|glean|lv-cards|exam|speed-switch)|xiaolv-common)[a-z0-9_-]+/i.test(combined) ||
+        /\/plugins\/(?!(?:siyuan-(?:checkin|home|contacts|glean|lv-cards|exam|speed-switch)|xiaolv-common)\b)[a-z0-9_-]+/i.test(combined) ||
+        /sy-plugin-enhance|task-horizon/i.test(combined)
+    ) {
+        return "third-party";
+    }
+    if (
+        /^(?:思源原生|思源官方)$/i.test(String(source || "").trim()) ||
+        (/思源异常|思源内核|block not found|正在应用同步改动/i.test(combined) && !/小驴|lv-kit|lv-notice-kit|siyuan-(?:checkin|home|contacts|glean|lv-cards|exam|speed-switch)|xiaolv-common/i.test(combined))
+    ) {
+        return "siyuan";
+    }
+    return "xiaolv";
+}
+
 export function pushDiagError(entry: { source: string; message: string; stack?: string }): void {
     try {
         const msg = String(entry.message || "").trim().slice(0, DIAG_ERROR_MSG_MAX);
         if (!msg) return;
+        const src = String(entry.source || "unknown").slice(0, 60);
+        const stack = summarizeDiagStack(entry.stack);
+        const originLayer = classifyDiagOriginLayer(src, msg, entry.stack);
+        const isSyncTransient = /正在应用同步改动|处理或取消恢复结束后可继续编辑/i.test(msg);
         const ring = loadDiagRing();
         const last = ring[ring.length - 1];
-        if (last && last.source === entry.source && last.message === msg) {
+        if (last && last.source === src && last.message === msg) {
             last.count += 1;
             last.ts = Date.now();
+            last.originLayer = originLayer;
+            if (isSyncTransient) last.isSyncTransient = true;
         } else {
-            ring.push({ ts: Date.now(), source: String(entry.source || "unknown").slice(0, 60), message: msg, stack: summarizeDiagStack(entry.stack), count: 1 });
+            ring.push({
+                ts: Date.now(),
+                source: src,
+                message: msg,
+                stack,
+                count: 1,
+                originLayer,
+                ...(isSyncTransient ? { isSyncTransient: true } : {}),
+            });
+        }
+        // 当环形缓冲区超出上限时，优先淘汰第三方插件噪声与同步瞬态提示，保护小驴生态自身错误不被挤出
+        while (ring.length > DIAG_ERROR_RING_MAX) {
+            const evictIdx = ring.findIndex((e) => (e.originLayer || classifyDiagOriginLayer(e.source, e.message, e.stack)) === "third-party");
+            if (evictIdx >= 0) {
+                ring.splice(evictIdx, 1);
+                continue;
+            }
+            const syncIdx = ring.findIndex((e) => e.isSyncTransient || (e.originLayer || classifyDiagOriginLayer(e.source, e.message, e.stack)) === "siyuan");
+            if (syncIdx >= 0) {
+                ring.splice(syncIdx, 1);
+                continue;
+            }
+            ring.shift();
         }
         saveDiagRing(ring);
     } catch { /* 诊断路径永不抛错，避免二次错误风暴 */ }
@@ -4352,13 +3871,13 @@ export function isBenignHomonymTitle(title: string): boolean {
 /* ========================================================================= */
 
 export interface LvDocDiffResult { docA: any; docB: any; similarityPercent: number; diffLines: any[]; onlyA: string[]; onlyB: string[]; identicalCount: number; }
-export function computeStringSimilarity(s1: string, s2: string): number { return getInitializedChunkSync("lv-kit-compass")?.computeStringSimilarity(s1, s2) ?? (s1 === s2 ? 1 : 0); }
-export function computeInlineTokenDiff(a: string, b: string) { return getInitializedChunkSync("lv-kit-compass")?.computeInlineTokenDiff(a, b) ?? { htmlA: escapeHtml(a), htmlB: escapeHtml(b) }; }
-export function computeBlockLevelLcsDiff(a: any[], b: any[]) { return getInitializedChunkSync("lv-kit-compass")?.computeBlockLevelLcsDiff(a, b) ?? { rows: [], onlyA: [], onlyB: [], identicalCount: 0, similarityPercent: 0 }; }
+export function computeStringSimilarity(s1: string, s2: string): number { return getInitializedChunkSync("lv-kit-reconcile")?.computeStringSimilarity(s1, s2) ?? (s1 === s2 ? 1 : 0); }
+export function computeInlineTokenDiff(a: string, b: string) { return getInitializedChunkSync("lv-kit-reconcile")?.computeInlineTokenDiff(a, b) ?? { htmlA: escapeHtml(a), htmlB: escapeHtml(b) }; }
+export function computeBlockLevelLcsDiff(a: any[], b: any[]) { return getInitializedChunkSync("lv-kit-reconcile")?.computeBlockLevelLcsDiff(a, b) ?? { rows: [], onlyA: [], onlyB: [], identicalCount: 0, similarityPercent: 0 }; }
 export const lvDeduplicator: any = new Proxy({}, {
     get(_t, prop: string) {
-        if (prop === "generateAuditReportMarkdown") return (p: any) => getInitializedChunkSync("lv-kit-compass")?.lvDeduplicator?.generateAuditReportMarkdown?.(p) ?? "";
-        return async (...args: any[]) => await (await loadLvKitChunk("lv-kit-compass")).lvDeduplicator[prop](...args);
+        if (prop === "generateAuditReportMarkdown") return (p: any) => getInitializedChunkSync("lv-kit-reconcile")?.lvDeduplicator?.generateAuditReportMarkdown?.(p) ?? "";
+        return async (...args: any[]) => await (await loadLvKitChunk("lv-kit-reconcile")).lvDeduplicator[prop](...args);
     },
 });
 export interface LvAiJudgeDocInfo { id: string; title: string; box: string; boxName?: string; hpath: string; updated: string; length: number; snippet: string; }
@@ -4418,27 +3937,6 @@ function healMissingPluginsFromHost(reg: Map<string, LvLaunchpadItem>): void {
                     p.registerLaunchpad();
                 } else if (p.launchpadItem && typeof p.launchpadItem === "object") {
                     reg.set(p.launchpadItem.id || p.name, p.launchpadItem);
-                } else if (p.name === "siyuan-speed-switch" && (typeof p.openMainView === "function" || typeof p.showSwitcher === "function")) {
-                    reg.set("siyuan-speed-switch", {
-                        id: "siyuan-speed-switch",
-                        name: "雷切",
-                        fullName: "小驴雷切",
-                        svgIcon: "icon-lv-raikiri",
-                        color: "#38bdf8",
-                        desc: "分栏切换 · 选区暂存",
-                        digit: 2,
-                        badge: "已就绪",
-                        badgeType: "success",
-                        actions: ["极速页签预览切换", "聚合工作区", "恢复最近关闭页签", "分屏"],
-                        topBarElement: Array.isArray(p.topBarIcons) ? p.topBarIcons[0] : undefined,
-                        onClick: () => {
-                            if (typeof p.openMainView === "function") p.openMainView();
-                            else if (typeof p.showSwitcher === "function") p.showSwitcher();
-                        },
-                        onAction: (act: string) => {
-                            if (typeof p.handleQuickAction === "function") p.handleQuickAction(act);
-                        },
-                    });
                 }
             } catch { /* 单个插件唤醒异常隔离 */ }
         }
@@ -4591,73 +4089,18 @@ function filterRetiredCompassActions(actions?: string[]): string[] | undefined {
     });
 }
 
-function getLaunchpadHub(): LvLaunchpadHub {
-    if (typeof window === "undefined") {
-        return {
-            version: PROTOCOL_VERSION,
-            register: (item) => {
-                const normId = String(item?.id || "").trim().toLowerCase();
-                if (!normId || normId === "siyuan-exoskeleton" || normId === "exoskeleton" || normId === "siyuan-quickgate" || normId === "quickgate") {
-                    return () => {};
-                }
-                const sanitized = { ...item, actions: filterRetiredCompassActions(item.actions) };
-                launchpadRegistry.set(item.id, sanitized);
-                return () => launchpadRegistry.delete(item.id);
-            },
-            getItems: () => {
-                const states = getLaunchpadStates();
-                const list = Array.from(launchpadRegistry.values())
-                    .filter((item) => {
-                        const normId = String(item?.id || "").trim().toLowerCase();
-                        return normId !== "siyuan-exoskeleton" && normId !== "exoskeleton" && normId !== "siyuan-quickgate" && normId !== "quickgate";
-                    })
-                    .map(item => ({
-                        ...item,
-                        actions: filterRetiredCompassActions(item.actions),
-                        state: states[item.id] || "docked",
-                    }));
-                return sortLaunchpadItems(list);
-            },
-            setPluginState: (id, state) => {
-                const states = getLaunchpadStates();
-                states[id] = state;
-                saveLaunchpadStates(states);
-            },
-            movePluginOrder: (id, direction) => {
-                const list = sortLaunchpadItems(
-                    Array.from(launchpadRegistry.values()).filter((item) => {
-                        const normId = String(item?.id || "").trim().toLowerCase();
-                        return normId !== "siyuan-exoskeleton" && normId !== "exoskeleton" && normId !== "siyuan-quickgate" && normId !== "quickgate";
-                    })
-                );
-                return moveLaunchpadTileInItems(list, id, direction);
-            },
-            resetPluginOrder: () => {
-                resetLaunchpadTileOrder();
-            },
-            getPluginOrder: () => getLaunchpadTileOrder(),
-            updateItem: (id, patch) => {
-                const item = launchpadRegistry.get(id);
-                if (item) {
-                    const nextPatch = patch.actions !== undefined ? { ...patch, actions: filterRetiredCompassActions(patch.actions) } : patch;
-                    Object.assign(item, nextPatch);
-                    refreshEntryBadgeDot();
-                    syncTopBarConvergence();
-                }
-            },
-            executeAction: () => false,
-            open: () => {},
-            close: () => {},
-        };
-    }
+let fallbackLaunchpadHub: LvLaunchpadHub | null = null;
 
+function getLaunchpadHub(): LvLaunchpadHub {
+    const hasWin = typeof window !== "undefined";
     const sharedRegistry = getSharedLaunchpadRegistry();
 
-    if (window.__LV_LAUNCHPAD__ && window.__LV_LAUNCHPAD__.version >= PROTOCOL_VERSION && (window.__LV_LAUNCHPAD__ as any).__v220 === true) {
+    if (hasWin && window.__LV_LAUNCHPAD__ && window.__LV_LAUNCHPAD__.version >= PROTOCOL_VERSION && (window.__LV_LAUNCHPAD__ as any).__v220 === true) {
         return window.__LV_LAUNCHPAD__;
     }
+    if (!hasWin && fallbackLaunchpadHub) return fallbackLaunchpadHub;
 
-    if (window.__LV_LAUNCHPAD__ && typeof window.__LV_LAUNCHPAD__.getItems === "function") {
+    if (hasWin && window.__LV_LAUNCHPAD__ && typeof window.__LV_LAUNCHPAD__.getItems === "function") {
         try {
             const prevHub = window.__LV_LAUNCHPAD__ as any;
             const prevItems = prevHub.getItems();
@@ -4667,30 +4110,29 @@ function getLaunchpadHub(): LvLaunchpadHub {
         } catch {}
     }
 
+    const isBanned = (id?: string) => {
+        const n = String(id || "").trim().toLowerCase();
+        return !n || n === "siyuan-exoskeleton" || n === "exoskeleton" || n === "siyuan-quickgate" || n === "quickgate";
+    };
+
     const hub: LvLaunchpadHub = {
         version: PROTOCOL_VERSION,
 
         register(item: LvLaunchpadItem): () => void {
-            const normId = String(item?.id || "").trim().toLowerCase();
-            if (!normId || normId === "siyuan-exoskeleton" || normId === "exoskeleton" || normId === "siyuan-quickgate" || normId === "quickgate") {
-                return () => {};
-            }
-            const sanitized: LvLaunchpadItem = {
-                ...item,
-                actions: filterRetiredCompassActions(item.actions),
-            };
+            if (isBanned(item?.id)) return () => {};
+            const sanitized: LvLaunchpadItem = { ...item, actions: filterRetiredCompassActions(item.actions) };
             const reg = getSharedLaunchpadRegistry();
             reg.set(item.id, sanitized);
             let baDisposer: (() => void) | null = null;
-            try {
-                baDisposer = getBlockAssistantHub().ensureLeader(item.id);
-            } catch { /* ignore */ }
-            maybeShowOnboardingCard();
-            scheduleTopBarConvergence(60);
+            if (hasWin) {
+                try { baDisposer = getBlockAssistantHub().ensureLeader(item.id); } catch {}
+                maybeShowOnboardingCard();
+                scheduleTopBarConvergence(60);
+            }
             return () => {
                 if (reg.get(item.id) === sanitized) reg.delete(item.id);
-                try { baDisposer?.(); } catch { /* ignore */ }
-                scheduleTopBarConvergence(60);
+                try { baDisposer?.(); } catch {}
+                if (hasWin) scheduleTopBarConvergence(60);
             };
         },
 
@@ -4699,15 +4141,8 @@ function getLaunchpadHub(): LvLaunchpadHub {
             healMissingPluginsFromHost(reg);
             const states = getLaunchpadStates();
             const list = Array.from(reg.values())
-                .filter((item) => {
-                    const normId = String(item?.id || "").trim().toLowerCase();
-                    return normId !== "siyuan-exoskeleton" && normId !== "exoskeleton" && normId !== "siyuan-quickgate" && normId !== "quickgate";
-                })
-                .map(item => ({
-                    ...item,
-                    actions: filterRetiredCompassActions(item.actions),
-                    state: states[item.id] || "docked",
-                }));
+                .filter((item) => !isBanned(item?.id))
+                .map(item => ({ ...item, actions: filterRetiredCompassActions(item.actions), state: states[item.id] || "docked" }));
             return sortLaunchpadItems(list);
         },
 
@@ -4715,53 +4150,40 @@ function getLaunchpadHub(): LvLaunchpadHub {
             const states = getLaunchpadStates();
             states[id] = state;
             saveLaunchpadStates(states);
-            syncTopBarConvergence();
+            if (hasWin) syncTopBarConvergence();
         },
 
         movePluginOrder(id: string, direction: "up" | "down"): boolean {
-            const items = hub.getItems();
-            const moved = moveLaunchpadTileInItems(items, id, direction);
-            if (moved) syncTopBarConvergence();
+            const moved = moveLaunchpadTileInItems(hub.getItems(), id, direction);
+            if (moved && hasWin) syncTopBarConvergence();
             return moved;
         },
 
-        resetPluginOrder(): void {
-            resetLaunchpadTileOrder();
-            syncTopBarConvergence();
-        },
-
-        getPluginOrder(): string[] {
-            return getLaunchpadTileOrder();
-        },
+        resetPluginOrder(): void { resetLaunchpadTileOrder(); if (hasWin) syncTopBarConvergence(); },
+        getPluginOrder(): string[] { return getLaunchpadTileOrder(); },
 
         updateItem(id: string, patch: Partial<LvLaunchpadItem>): void {
-            const reg = getSharedLaunchpadRegistry();
-            const item = reg.get(id);
+            const item = getSharedLaunchpadRegistry().get(id);
             if (item) {
-                const nextPatch = patch.actions !== undefined ? { ...patch, actions: filterRetiredCompassActions(patch.actions) } : patch;
-                Object.assign(item, nextPatch);
+                Object.assign(item, patch.actions !== undefined ? { ...patch, actions: filterRetiredCompassActions(patch.actions) } : patch);
                 refreshEntryBadgeDot();
-                syncTopBarConvergence();
+                if (hasWin) syncTopBarConvergence();
             }
         },
 
         executeAction(id: string, actionName: string): boolean {
+            if (!hasWin) return false;
             const reg = getSharedLaunchpadRegistry();
             healMissingPluginsFromHost(reg);
             const item = reg.get(id);
             if (!item) return false;
             if (item.onAction) {
-
                 try {
                     const res: unknown = item.onAction(actionName);
                     if (res && typeof (res as Promise<unknown>).catch === "function") {
-                        (res as Promise<unknown>).catch((err: unknown) => {
-                            try { console.warn("[LvLaunchpad] 弹射坞动作处理器异常:", err); } catch { /* ignore */ }
-                        });
+                        (res as Promise<unknown>).catch((err: unknown) => { try { console.warn("[LvLaunchpad] 弹射坞动作处理器异常:", err); } catch {} });
                     }
-                } catch (err) {
-                    try { console.warn("[LvLaunchpad] 弹射坞动作处理器异常:", err); } catch { /* ignore */ }
-                }
+                } catch (err) { try { console.warn("[LvLaunchpad] 弹射坞动作处理器异常:", err); } catch {} }
                 return true;
             }
             item.onClick();
@@ -4769,7 +4191,7 @@ function getLaunchpadHub(): LvLaunchpadHub {
         },
 
         open(_mode?: "popover" | "center"): void {
-
+            if (!hasWin) return;
             window.dispatchEvent(new CustomEvent("lv:launchpad:open", { detail: { mode: _mode || "popover" } }));
             if (_mode === "popover" || (!isMobileFrontend() && _mode !== "center" && typeof document !== "undefined" && Boolean(document.getElementById("toolbar")))) {
                 openDesktopLaunchpadPopover();
@@ -4779,71 +4201,40 @@ function getLaunchpadHub(): LvLaunchpadHub {
         },
 
         close(): void {
+            if (!hasWin) return;
             window.dispatchEvent(new CustomEvent("lv:launchpad:close"));
             closeDesktopLaunchpadPopover();
             closeMobileSheet();
         },
 
-        checkBedlineReminder(now?: Date): boolean {
-            return checkAndTriggerBedline(now);
-        },
-
-        openQuickNote(): void {
-            openQuickNoteDialog();
-        },
-
-        openLifeLog(): void {
-            openLifeLogDialog();
-        },
-
-        async openDiaryBottom(): Promise<void> {
-            await openDiaryBottom();
-        },
-
-        openTaskManager(): void {
-            openTaskManager();
-        },
-
-        openNewTask(): void | Promise<void> {
-            return openNewTask();
-        },
-
-        reloadUI(): void | Promise<void> {
-            return reloadUI();
-        },
-
-        randomWalk(): void | Promise<void> {
-            return randomWalk();
-        },
-
-        pasteToDailyNote(): void | Promise<void> {
-            return pasteToDailyNote();
-        },
-
-        getQuickWorkspaceConfig(): LvQuickWorkspaceConfig {
-            return getQuickWorkspaceConfig();
-        },
-
-        saveQuickWorkspaceConfig(patch: Partial<LvQuickWorkspaceConfig>): void {
-            saveQuickWorkspaceConfig(patch);
-        },
-
-        openQuickWorkspaceConfig(tab?: string): void {
-            openQuickWorkspaceConfig(tab);
-        }
+        checkBedlineReminder: checkAndTriggerBedline,
+        openQuickNote: openQuickNoteDialog,
+        openLifeLog: openLifeLogDialog,
+        openDiaryBottom,
+        openTaskManager,
+        openNewTask,
+        reloadUI,
+        randomWalk,
+        pasteToDailyNote,
+        getQuickWorkspaceConfig,
+        saveQuickWorkspaceConfig,
+        openQuickWorkspaceConfig,
     };
 
     (hub as any).destroy = () => { try { closeDesktopLaunchpadPopover(true); closeMobileSheet(true); } catch {} if (typeof document !== "undefined") for (const eid of [DESKTOP_ENTRY_ID,MOBILE_ENTRY_ID,MOBILE_BALL_ID]) { try { document.getElementById(eid)?.remove(); } catch {} } };
     (hub as any).__v220 = true;
     (hub as any).__v210 = true;
     (hub as any).__v180 = true;
-    (hub as any).openMobileSheet = () => openMobileSheet();
-    (hub as any).closeMobileSheet = () => closeMobileSheet();
-    (hub as any).openDesktopPopover = () => openDesktopLaunchpadPopover();
+    (hub as any).openMobileSheet = openMobileSheet;
+    (hub as any).closeMobileSheet = closeMobileSheet;
+    (hub as any).openDesktopPopover = openDesktopLaunchpadPopover;
     (hub as any).getTodaySummary = () => getTodaySummary(hub.getItems());
-    (hub as any).openQuickWorkspaceConfig = (tab?: string) => openQuickWorkspaceConfig(tab);
-    window.__LV_LAUNCHPAD__ = hub;
-    healMissingPluginsFromHost(sharedRegistry);
+    if (hasWin) {
+        window.__LV_LAUNCHPAD__ = hub;
+        healMissingPluginsFromHost(sharedRegistry);
+    } else {
+        fallbackLaunchpadHub = hub;
+    }
     return hub;
 }
 
@@ -4949,24 +4340,24 @@ export const lvLaunchpad = {
             }
         };
     },
-    openQuickNote: () => openQuickNoteDialog(),
-    openLifeLog: () => openLifeLogDialog(),
-    openDiaryBottom: async () => await openDiaryBottom(),
-    openTaskManager: () => openTaskManager(),
-    openNewTask: () => openNewTask(),
-    reloadUI: () => reloadUI(),
-    randomWalk: () => randomWalk(),
-    pasteToDailyNote: () => pasteToDailyNote(),
-    getQuickWorkspaceConfig: () => getQuickWorkspaceConfig(),
-    saveQuickWorkspaceConfig: (patch: Partial<LvQuickWorkspaceConfig>) => saveQuickWorkspaceConfig(patch),
-    openJoinQqGroup: () => openJoinQqGroup(),
-    openSponsorModal: () => openSponsorModal(),
-    openMobileSheet: () => openMobileSheet(),
-    closeMobileSheet: () => closeMobileSheet(),
-    haptic: (ms = 10) => hapticFeedback(ms),
-    getMobileEntryMode: () => getMobileEntryMode(),
-    setMobileEntryMode: (m: LvMobileEntryMode) => setMobileEntryMode(m),
-    checkBedlineReminder: (now?: Date) => checkAndTriggerBedline(now),
+    openQuickNote: openQuickNoteDialog,
+    openLifeLog: openLifeLogDialog,
+    openDiaryBottom,
+    openTaskManager,
+    openNewTask,
+    reloadUI,
+    randomWalk,
+    pasteToDailyNote,
+    getQuickWorkspaceConfig,
+    saveQuickWorkspaceConfig,
+    openJoinQqGroup,
+    openSponsorModal,
+    openMobileSheet,
+    closeMobileSheet,
+    haptic: hapticFeedback,
+    getMobileEntryMode,
+    setMobileEntryMode,
+    checkBedlineReminder: checkAndTriggerBedline,
 };
 /* ========================================================================= */
 /* 14b. 移动端统一入口与底部弹射坞 (Lv Mobile Entry & Bottom Sheet)            */
@@ -6187,6 +5578,7 @@ export function isDesktopPopoverOpen(): boolean {
 
 export function closeDesktopLaunchpadPopover(immediate = false): void {
     if (typeof document === "undefined") return;
+    try { lvSurfaceStack.pop("lv-desktop-launchpad-popover"); } catch { /* ignore */ }
     resetPopoverPressGuard();
     syncEntryOpenState(false);
     try { refreshEntryBadgeDot(); } catch { /* ignore */ }
@@ -6240,39 +5632,12 @@ export interface LvPopoverBuildOptions {
 }
 
 export function getTodaySummary(items: ReadonlyArray<LvLaunchpadItem & { state?: "pinned" | "docked" | "hidden" }>): LvTodaySummary {
+    const mkSvg = (body: string) => `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="fill:none!important;stroke:currentColor!important;" aria-hidden="true">${body}</svg>`;
     const pillars = [
-        {
-            id: "checkin",
-            pluginId: "siyuan-checkin",
-            name: "习惯打卡",
-            shortName: "打卡",
-            color: "#10b981",
-            iconSvg: `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="fill:none!important;stroke:currentColor!important;" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none"/><path d="m9 12 2 2 4-4" fill="none"/></svg>`,
-        },
-        {
-            id: "cards",
-            pluginId: "siyuan-lv-cards",
-            name: "卡片复习",
-            shortName: "闪卡",
-            color: "#f59e0b",
-            iconSvg: `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="fill:none!important;stroke:currentColor!important;" aria-hidden="true"><rect width="18" height="14" x="3" y="5" rx="2" fill="none"/><path d="M7 15h4M7 9h10" fill="none"/></svg>`,
-        },
-        {
-            id: "home",
-            pluginId: "siyuan-home",
-            name: "生活到期",
-            shortName: "管家",
-            color: "#3b82f6",
-            iconSvg: `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="fill:none!important;stroke:currentColor!important;" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2" fill="none"/><line x1="16" x2="16" y1="2" y2="6" fill="none"/><line x1="8" x2="8" y1="2" y2="6" fill="none"/><line x1="3" x2="21" y1="10" y2="10" fill="none"/></svg>`,
-        },
-        {
-            id: "glean",
-            pluginId: "siyuan-glean",
-            name: "稍后阅读",
-            shortName: "拾遗",
-            color: "#8b5cf6",
-            iconSvg: `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="fill:none!important;stroke:currentColor!important;" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z" fill="none"/><path d="M6 6h10M6 10h10" fill="none"/></svg>`,
-        },
+        { id: "checkin", pluginId: "siyuan-checkin", name: "习惯打卡", shortName: "打卡", color: "#10b981", iconSvg: mkSvg(`<circle cx="12" cy="12" r="10" fill="none"/><path d="m9 12 2 2 4-4" fill="none"/>`) },
+        { id: "cards", pluginId: "siyuan-lv-cards", name: "卡片复习", shortName: "闪卡", color: "#f59e0b", iconSvg: mkSvg(`<rect width="18" height="14" x="3" y="5" rx="2" fill="none"/><path d="M7 15h4M7 9h10" fill="none"/>`) },
+        { id: "home", pluginId: "siyuan-home", name: "生活到期", shortName: "管家", color: "#3b82f6", iconSvg: mkSvg(`<rect width="18" height="18" x="3" y="4" rx="2" fill="none"/><line x1="16" x2="16" y1="2" y2="6" fill="none"/><line x1="8" x2="8" y1="2" y2="6" fill="none"/><line x1="3" x2="21" y1="10" y2="10" fill="none"/>`) },
+        { id: "glean", pluginId: "siyuan-glean", name: "稍后阅读", shortName: "拾遗", color: "#8b5cf6", iconSvg: mkSvg(`<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z" fill="none"/><path d="M6 6h10M6 10h10" fill="none"/>`) },
     ];
 
     const metrics: LvTodayMetric[] = pillars.map((p) => {
@@ -6325,50 +5690,22 @@ export function getTodaySummary(items: ReadonlyArray<LvLaunchpadItem & { state?:
                     label = "今日全达成 ✓";
                 }
             }
-        } else if (p.id === "cards") {
+        } else {
+            const doneMap: Record<string, string> = { cards: "复习完成 ✓", home: "无临期事务 ✓", glean: "阅读已清空 ✓" };
+            const pendMap: Record<string, string> = { cards: "张待复习", home: "项临期待办", glean: "篇稍后读" };
             const numMatch = /(\d+)/.exec(rawBadge);
             if (numMatch) {
                 count = Number(numMatch[1]);
                 if (count === 0 || rawBadge.includes("✓")) {
                     status = "done";
-                    label = "复习完成 ✓";
+                    label = doneMap[p.id] || "已完成 ✓";
                 } else {
                     status = "pending";
-                    label = `${count} 张待复习`;
+                    label = `${count} ${pendMap[p.id] || "项待办"}`;
                 }
             } else if (rawBadge.includes("✓")) {
                 status = "done";
-                label = "复习完成 ✓";
-            }
-        } else if (p.id === "home") {
-            const numMatch = /(\d+)/.exec(rawBadge);
-            if (numMatch) {
-                count = Number(numMatch[1]);
-                if (count === 0 || rawBadge.includes("✓")) {
-                    status = "done";
-                    label = "无临期事务 ✓";
-                } else {
-                    status = "pending";
-                    label = `${count} 项临期待办`;
-                }
-            } else if (rawBadge.includes("✓")) {
-                status = "done";
-                label = "无临期事务 ✓";
-            }
-        } else if (p.id === "glean") {
-            const numMatch = /(\d+)/.exec(rawBadge);
-            if (numMatch) {
-                count = Number(numMatch[1]);
-                if (count === 0 || rawBadge.includes("✓")) {
-                    status = "done";
-                    label = "阅读已清空 ✓";
-                } else {
-                    status = "pending";
-                    label = `${count} 篇稍后读`;
-                }
-            } else if (rawBadge.includes("✓")) {
-                status = "done";
-                label = "阅读已清空 ✓";
+                label = doneMap[p.id] || "已完成 ✓";
             }
         }
 
@@ -7007,7 +6344,7 @@ function dismissActiveMobilePluginDialogs(): void {
 export function buildLaunchpadPopoverHtml(items: ReadonlyArray<LvLaunchpadItem & { state: "pinned" | "docked" | "hidden" }>, isMobile: boolean, opts?: LvPopoverBuildOptions): string { return getInitializedChunkSync("lv-kit-compass")?.buildLaunchpadPopoverHtml(items, isMobile, opts) ?? ""; }
 export function openDesktopLaunchpadPopover(anchorEl?: HTMLElement | null): void { if (getLvEcosystemToggles().launchpad) runWithCompassChunk((c) => c.openDesktopLaunchpadPopover(anchorEl)); }
 export function openMobileSheet(): void { if (getLvEcosystemToggles().launchpad) runWithCompassChunk((c) => c.openMobileSheet()); }
-export function openConflictResolverDialog(): void { runWithCompassChunk((c) => c.openConflictResolverDialog()); }
+export function openConflictResolverDialog(): void { runWithReconcileChunk((c) => c.openConflictResolverDialog()); }
 export function openQuickNoteDialog(initialPrefix = ""): void { runWithCompassChunk((c) => c.openQuickNoteDialog(initialPrefix)); }
 export function openLifeLogDialog(): void { runWithCompassChunk((c) => c.openLifeLogDialog()); }
 export function openQuickWorkspaceConfig(initialTab = "topbar"): void { runWithCompassChunk((c) => c.openQuickWorkspaceConfig(initialTab)); }
@@ -7235,16 +6572,6 @@ export async function withLvAiWait<T>(options: LvAiWaitOverlayOptions & { contai
     return await taskFn(createSafeAbortController().signal, mountLvAiThinkingCard(null, options));
 }
 
-const CATEGORY_EMOJI_MAP: Record<string, string> = {
-    "日记": "📔", "工作": "💼", "家庭": "🏠", "思考": "💡", "记录": "📝",
-    "学习": "📚", "运动": "🏃", "生活": "☕", "阅读": "📖", "灵感": "✨",
-    "随笔": "✍️", "复盘": "🎯"
-};
-
-function getCategoryEmoji(cat: string): string {
-    return CATEGORY_EMOJI_MAP[cat] || "🏷️";
-}
-
 function queryActiveProtyle(): HTMLElement | null {
     if (typeof document === "undefined" || typeof document.querySelector !== "function") return null;
     try {
@@ -7273,11 +6600,6 @@ function getCurrentOpenDocInfo(): { id: string; title: string } | null {
     } catch { return null; }
 }
 
-let cachedDailyNotebookId = "";
-let lastNotebookCheckTime = 0;
-let cachedOpenNotebooks: Array<{ id: string; name: string }> = [];
-let lastNotebooksFetchTime = 0;
-
 export type LvDailyNotePostFn = (
     endpoint: string,
     payload: Record<string, unknown>
@@ -7300,183 +6622,19 @@ export interface LvDailyNoteFindOrCreateOptions extends LvDailyNoteResolveOption
 }
 
 async function listOpenNotebooks(force = false, postFn?: LvDailyNotePostFn): Promise<Array<{ id: string; name: string }>> {
-    const now = Date.now();
-    if (!force && !postFn && cachedOpenNotebooks.length > 0 && now - lastNotebooksFetchTime < 30_000) {
-        return cachedOpenNotebooks;
-    }
-    const post = postFn ?? lvKernelPost;
-    try {
-        const res = await post("/api/notebook/lsNotebooks", {});
-        const nbs = res?.data?.notebooks;
-        if (Array.isArray(nbs) && nbs.length > 0) {
-            const list = nbs
-                .filter((nb: any) => nb && nb.id && !nb.closed)
-                .map((nb: any) => ({ id: String(nb.id).trim(), name: String(nb.name || nb.id) }));
-            if (!postFn) {
-                cachedOpenNotebooks = list;
-                lastNotebooksFetchTime = now;
-            }
-            return list;
-        }
-    } catch { /* ignore */ }
-    return postFn ? [] : cachedOpenNotebooks;
+    return await (await loadLvKitChunk("lv-kit-compass")).listOpenNotebooks(force, postFn);
 }
 
 export async function resolveDailyNotebookId(postFn?: LvDailyNotePostFn): Promise<string> {
-    const conf = getQuickWorkspaceConfig();
-    const explicit = conf.lifeLogNotebookId?.trim() || conf.diaryNotebookId?.trim() || conf.quickNoteNotebookId?.trim();
-    if (explicit) return explicit;
-
-    const post = postFn ?? lvKernelPost;
-    const now = Date.now();
-    try {
-        if (typeof window !== "undefined") {
-            const w = window as any;
-            const stored = w.siyuan?.storage?.["local-dailynoteid"]
-                || (w.siyuan?.config?.note as any)?.dailyNote?.notebook
-                || (w.siyuan?.config?.general as any)?.dailyNote?.notebook;
-            if (stored && typeof stored === "string" && stored.trim()) {
-                if (!postFn) {
-                    cachedDailyNotebookId = stored.trim();
-                    lastNotebookCheckTime = now;
-                }
-                return stored.trim();
-            }
-            const ls = getSafeLocalStorage();
-            const lsId = ls?.getItem("local-dailynoteid");
-            if (lsId && typeof lsId === "string" && lsId.trim()) {
-                if (!postFn) {
-                    cachedDailyNotebookId = lsId.trim();
-                    lastNotebookCheckTime = now;
-                }
-                return lsId.trim();
-            }
-        }
-    } catch { /* ignore */ }
-
-    if (!postFn && cachedDailyNotebookId && now - lastNotebookCheckTime < 60000) {
-        return cachedDailyNotebookId;
-    }
-
-    try {
-        const sqlRes = await post("/api/query/sql", {
-            stmt: "SELECT box FROM blocks WHERE type='d' AND (ial LIKE '%custom-dailynote-%' OR hpath LIKE '%/daily note/%' OR hpath LIKE '%/日记/%') AND box != '' AND content NOT LIKE '%(冲突%' AND content NOT LIKE '%conflict%' AND content NOT LIKE '%(Conflicted%' AND hpath NOT LIKE '%(冲突%' AND hpath NOT LIKE '%conflict%' AND hpath NOT LIKE '%(Conflicted%' ORDER BY updated DESC LIMIT 1",
-        });
-        if (sqlRes.code === 0 && Array.isArray(sqlRes.data) && sqlRes.data[0]?.box) {
-            const candidateBox = String(sqlRes.data[0].box).trim();
-            const openNbs = await listOpenNotebooks(false, postFn);
-            const match = openNbs.find((nb) => nb.id === candidateBox && !/管家|人脉|题库|闪卡|拾遗|生态|空间|exam|contacts|home|checkin|glean/i.test(nb.name));
-            if (match && match.id) {
-                if (!postFn) {
-                    cachedDailyNotebookId = match.id;
-                    lastNotebookCheckTime = now;
-                }
-                return match.id;
-            }
-        }
-    } catch { /* ignore */ }
-
-    try {
-        const openNbs = await listOpenNotebooks(false, postFn);
-        if (openNbs.length > 0) {
-
-            const preferred = openNbs.find((nb) => /^(日记|Daily|Journal|我的笔记|默认)/i.test(nb.name))
-                || openNbs.find((nb) => /日记|daily\s*note|journal/i.test(nb.name) && !/管家|人脉|题库|闪卡|拾遗|生态|空间|exam|contacts|home|checkin|glean/i.test(nb.name))
-                || openNbs.find((nb) => !/管家|人脉|题库|闪卡|拾遗|生态|空间|exam|contacts|home|checkin|glean/i.test(nb.name))
-                || openNbs[0];
-            if (preferred && preferred.id) {
-                if (!postFn) {
-                    cachedDailyNotebookId = preferred.id;
-                    lastNotebookCheckTime = now;
-                }
-                return preferred.id;
-            }
-        }
-    } catch { /* ignore */ }
-
-    return "";
+    return await (await loadLvKitChunk("lv-kit-compass")).resolveDailyNotebookId(postFn);
 }
 
 export async function openDocumentById(docId: string): Promise<boolean> {
-    if (!docId) return false;
-    const isMobile = isMobileFrontend();
-    try {
-        const sy = (window as any).siyuan;
-        const hostApi = (window as any).__LV_HOST_API__;
-        const app = hostApi?.app || sy?.app || (window as any).siyuanApp;
-        if (isMobile) {
-            if (typeof hostApi?.openMobileFileById === "function") {
-                await hostApi.openMobileFileById(app, docId);
-                return true;
-            } else if (typeof sy?.mobile?.tabs?.open === "function") {
-                await sy.mobile.tabs.open({ id: docId });
-                return true;
-            } else if (typeof (window as any).openMobileFileById === "function") {
-                await (window as any).openMobileFileById(app, docId);
-                return true;
-            } else {
-                const syMod = safeRequire("siyuan");
-                if (syMod && typeof syMod.openMobileFileById === "function") {
-                    await syMod.openMobileFileById(app, docId);
-                    return true;
-                }
-            }
-        } else {
-            if (typeof hostApi?.openTab === "function") {
-                await hostApi.openTab({ app, doc: { id: docId } });
-                return true;
-            } else if (typeof (window as any).openTab === "function") {
-                await (window as any).openTab({ app, doc: { id: docId } });
-                return true;
-            } else {
-                const syMod = safeRequire("siyuan");
-                if (syMod && typeof syMod.openTab === "function") {
-                    await syMod.openTab({ app, doc: { id: docId } });
-                    return true;
-                }
-            }
-        }
-
-        const contacts = (window as any).siyuanContacts;
-        if (contacts && typeof contacts.openPerson === "function") {
-            const ok = await contacts.openPerson(docId);
-            if (ok) return true;
-        }
-        if (typeof document !== "undefined" && document.body && typeof document.createElement === "function") {
-            const link = document.createElement("a");
-            link.href = `siyuan://blocks/${docId}`;
-            link.style.display = "none";
-            document.body.appendChild(link);
-            link.click();
-            link.remove();
-            return true;
-        }
-    } catch (e) {
-        console.warn("[LvLaunchpad] openDocumentById failed:", e);
-    }
-    return false;
+    return await (await loadLvKitChunk("lv-kit-compass")).openDocumentById(docId);
 }
 
 export async function openBlockById(blockId: string, rootId?: string): Promise<boolean> {
-    if (!blockId) return false;
-    const isMobile = isMobileFrontend();
-    try {
-        const sy = (window as any).siyuan;
-        const hostApi = (window as any).__LV_HOST_API__;
-        const app = hostApi?.app || sy?.app || (window as any).siyuanApp;
-        if (!isMobile) {
-            const openTabFn = hostApi?.openTab || (window as any).openTab;
-            if (typeof openTabFn === "function") {
-                await openTabFn({
-                    app,
-                    doc: { id: rootId || blockId, action: ["cb-get-hl", "cb-get-focus"] },
-                    blockId: blockId !== rootId ? blockId : undefined,
-                });
-                return true;
-            }
-        }
-    } catch { /* ignore */ }
-    return openDocumentById(blockId);
+    return await (await loadLvKitChunk("lv-kit-compass")).openBlockById(blockId, rootId);
 }
 
 interface DailyNoteSingleFlightResult {
@@ -7492,12 +6650,88 @@ interface DailyNoteCacheBucket {
     flightMap: Map<string, Promise<DailyNoteSingleFlightResult | null>>;
 }
 
-const dailyNoteCreatingMap = new Map<string, Promise<DailyNoteSingleFlightResult | null>>();
+interface LvDailyNotePromiseLockHub {
+    version: number;
+    flightMap: Map<string, Promise<DailyNoteSingleFlightResult | null>>;
+    mutexMap: Map<string, Promise<unknown>>;
+    acquireDailyNoteLock: (key?: string) => Promise<() => void>;
+    withDailyNoteLock: <T>(keyOrTask: string | (() => Promise<T>), maybeTask?: () => Promise<T>) => Promise<T>;
+}
+
+const fallbackDailyNoteFlightMap = new Map<string, Promise<DailyNoteSingleFlightResult | null>>();
+const fallbackDailyNoteMutexMap = new Map<string, Promise<unknown>>();
+
+function acquireDailyNoteLockOnMap(mutexMap: Map<string, Promise<unknown>>, key = "daily-note"): Promise<() => void> {
+    const lockKey = String(key || "daily-note");
+    const prev = mutexMap.get(lockKey) || Promise.resolve();
+    let releaseFn!: () => void;
+    const gate = new Promise<void>((resolve) => {
+        releaseFn = resolve;
+    });
+    const chained = prev.catch(() => {}).then(() => gate);
+    mutexMap.set(lockKey, chained);
+    return prev.catch(() => {}).then(() => {
+        let released = false;
+        return () => {
+            if (released) return;
+            released = true;
+            releaseFn();
+            if (mutexMap.get(lockKey) === chained) {
+                mutexMap.delete(lockKey);
+            }
+        };
+    });
+}
+
+function getSharedDailyNotePromiseLock(): LvDailyNotePromiseLockHub {
+    const w = typeof window !== "undefined" ? (window as any) : null;
+    const existing = w?.__LV_DAILY_NOTE_PROMISE_LOCK__;
+    if (existing && typeof existing.acquireDailyNoteLock === "function" && typeof existing.withDailyNoteLock === "function" && typeof existing.flightMap?.get === "function") {
+        return existing as LvDailyNotePromiseLockHub;
+    }
+    const flightMap: Map<string, Promise<DailyNoteSingleFlightResult | null>> = typeof existing?.flightMap?.get === "function" ? existing.flightMap : fallbackDailyNoteFlightMap;
+    const mutexMap: Map<string, Promise<unknown>> = typeof existing?.mutexMap?.get === "function" ? existing.mutexMap : fallbackDailyNoteMutexMap;
+    const hub: LvDailyNotePromiseLockHub = {
+        version: PROTOCOL_VERSION,
+        flightMap,
+        mutexMap,
+        acquireDailyNoteLock: (key = "daily-note") => acquireDailyNoteLockOnMap(mutexMap, key),
+        withDailyNoteLock: async <T>(keyOrTask: string | (() => Promise<T>), maybeTask?: () => Promise<T>): Promise<T> => {
+            const key = typeof keyOrTask === "string" ? keyOrTask : "daily-note";
+            const task = typeof keyOrTask === "function" ? keyOrTask : maybeTask;
+            if (typeof task !== "function") return undefined as unknown as T;
+            const release = await acquireDailyNoteLockOnMap(mutexMap, key);
+            try {
+                return await task();
+            } finally {
+                release();
+            }
+        },
+    };
+    if (w) {
+        try { w.__LV_DAILY_NOTE_PROMISE_LOCK__ = hub; } catch {}
+    }
+    return hub;
+}
+
+export function acquireDailyNoteLock(key = "daily-note"): Promise<() => void> {
+    return getSharedDailyNotePromiseLock().acquireDailyNoteLock(key);
+}
+
+export async function withDailyNoteLock<T>(
+    keyOrTask: string | (() => Promise<T>),
+    maybeTask?: () => Promise<T>
+): Promise<T> {
+    return await getSharedDailyNotePromiseLock().withDailyNoteLock(keyOrTask, maybeTask);
+}
+
 const defaultDailyNoteBucket: DailyNoteCacheBucket = {
     ymd: "",
     notebookId: "",
     docId: null,
-    flightMap: dailyNoteCreatingMap,
+    get flightMap() {
+        return getSharedDailyNotePromiseLock().flightMap;
+    },
 };
 const scopedDailyNoteBuckets = new WeakMap<object, DailyNoteCacheBucket>();
 
@@ -8020,42 +7254,20 @@ function getOmnisearchHub(): LvOmnisearchHub {
         return sortOmniResults(accumulated, kw);
     };
 
-    if (typeof window === "undefined") {
-        return {
-            version: PROTOCOL_VERSION,
-            registerProvider: (plugin, provider) => {
-                return registerOwned(registry, plugin, provider);
-            },
-            search: (keyword: string) => runSearchStream(keyword, () => {}),
-            searchStream: runSearchStream,
-        };
-    }
-
-    if (window.__LV_OMNISEARCH__ && window.__LV_OMNISEARCH__.version >= PROTOCOL_VERSION && window.__LV_OMNISEARCH__.ownerSafe === true) {
+    const hasWin = typeof window !== "undefined";
+    if (hasWin && window.__LV_OMNISEARCH__ && window.__LV_OMNISEARCH__.version >= PROTOCOL_VERSION && window.__LV_OMNISEARCH__.ownerSafe === true) {
         return window.__LV_OMNISEARCH__;
     }
 
     const hub: LvOmnisearchHub = {
         version: PROTOCOL_VERSION,
         ownerSafe: true,
-
-        registerProvider(plugin: string, provider: LvSearchProvider): () => void {
-            return registerOwned(registry, plugin, provider);
-        },
-
-        async search(keyword: string): Promise<LvSearchResultItem[]> {
-            return runSearchStream(keyword, () => {});
-        },
-
-        async searchStream(
-            keyword: string,
-            onUpdate: (hits: LvSearchResultItem[], status: LvOmnisearchStreamStatus) => void
-        ): Promise<LvSearchResultItem[]> {
-            return runSearchStream(keyword, onUpdate);
-        },
+        registerProvider: (plugin: string, provider: LvSearchProvider) => registerOwned(registry, plugin, provider),
+        search: async (keyword: string) => runSearchStream(keyword, () => {}),
+        searchStream: runSearchStream,
     };
 
-    window.__LV_OMNISEARCH__ = hub;
+    if (hasWin) window.__LV_OMNISEARCH__ = hub;
     return hub;
 }
 
@@ -8107,63 +7319,40 @@ function saveStoredRuleStates(states: Record<string, boolean>): void {
     } catch { /* ignore */ }
 }
 
-function getAutomationHub(): LvAutomationHub {
-    const registry = getSharedRegistry("__LV_AUTOMATION_RULES__", automationRules);
-    if (typeof window === "undefined") {
-        return {
-            version: PROTOCOL_VERSION,
-            registerRule: (rule) => {
-                return registerOwned(registry, rule.id, rule);
-            },
-            trigger: async () => ({ triggered: 0, success: 0 }),
-            getRules: () => Array.from(registry.values()),
-            toggleRule: () => {},
-        };
-    }
+let fallbackAutomationHub: LvAutomationHub | null = null;
 
-    if (window.__LV_AUTOMATION__ && window.__LV_AUTOMATION__.version >= PROTOCOL_VERSION && window.__LV_AUTOMATION__.ownerSafe === true) {
+function getAutomationHub(): LvAutomationHub {
+    const hasWin = typeof window !== "undefined";
+    const registry = getSharedRegistry("__LV_AUTOMATION_RULES__", automationRules);
+    if (hasWin && window.__LV_AUTOMATION__ && window.__LV_AUTOMATION__.version >= PROTOCOL_VERSION && window.__LV_AUTOMATION__.ownerSafe === true) {
         return window.__LV_AUTOMATION__;
     }
+    if (!hasWin && fallbackAutomationHub) return fallbackAutomationHub;
 
     const hub: LvAutomationHub = {
         version: PROTOCOL_VERSION,
         ownerSafe: true,
-
         registerRule(rule: LvAutomationRule): () => void {
             const states = getStoredRuleStates();
             const isEnabled = states[rule.id] !== undefined ? Boolean(states[rule.id]) : rule.enabled;
             return registerOwned(registry, rule.id, { ...rule, enabled: isEnabled });
         },
-
         async trigger(source: string, type: string, payload: unknown): Promise<{ triggered: number; success: number }> {
-            const matched = Array.from(registry.values()).filter(
-                r => r.enabled && (r.triggerSource === source || r.triggerSource === "*") && r.triggerType === type
-            );
-
+            if (!hasWin) return { triggered: 0, success: 0 };
+            const matched = Array.from(registry.values()).filter(r => r.enabled && (r.triggerSource === source || r.triggerSource === "*") && r.triggerType === type);
             let success = 0;
-            await Promise.all(
-                matched.map(async (r) => {
-                    try {
-                        const ok = await r.execute(payload);
-                        if (ok !== false) success++;
-                    } catch (e) {
-                        console.error(`[LvAutomation] 规则 ${r.id} (${r.name}) 执行异常:`, e);
-                    }
-                })
-            );
-
+            await Promise.all(matched.map(async (r) => {
+                try { if (await r.execute(payload) !== false) success++; }
+                catch (e) { console.error(`[LvAutomation] 规则 ${r.id} (${r.name}) 执行异常:`, e); }
+            }));
             return { triggered: matched.length, success };
         },
-
-        getRules(): LvAutomationRule[] {
+        getRules: (): LvAutomationRule[] => {
             const states = getStoredRuleStates();
-            return Array.from(registry.values()).map(r => ({
-                ...r,
-                enabled: states[r.id] !== undefined ? Boolean(states[r.id]) : r.enabled,
-            }));
+            return Array.from(registry.values()).map(r => ({ ...r, enabled: states[r.id] !== undefined ? Boolean(states[r.id]) : r.enabled }));
         },
-
         toggleRule(ruleId: string, enabled: boolean): void {
+            if (!hasWin) return;
             const states = getStoredRuleStates();
             states[ruleId] = enabled;
             saveStoredRuleStates(states);
@@ -8172,7 +7361,8 @@ function getAutomationHub(): LvAutomationHub {
         }
     };
 
-    window.__LV_AUTOMATION__ = hub;
+    if (hasWin) window.__LV_AUTOMATION__ = hub;
+    else fallbackAutomationHub = hub;
     return hub;
 }
 
@@ -8258,33 +7448,12 @@ export function safeDocTitleFromHPath(docOrPath: unknown, fallback = ""): string
 
 function getHostSiyuan(): any {
     try {
-        let req: any = null;
-        if (typeof globalThis !== "undefined") {
-            const g = globalThis as any;
-            if (typeof g.require === "function") req = g.require;
-            else if (g.window && typeof g.window.require === "function") req = g.window.require;
-        }
-        if (!req && typeof window !== "undefined") {
-            const w = window as any;
-            if (typeof w.require === "function") req = w.require;
-        }
-        if (typeof req === "function") {
-            try {
-                const s = req("siyuan");
-                if (s) return s;
-            } catch { /* ignore */ }
-        }
-        if (typeof globalThis !== "undefined") {
-            const g = globalThis as any;
-            if (g.siyuan) return g.siyuan;
-            if (g.window && g.window.siyuan) return g.window.siyuan;
-        }
-        if (typeof window !== "undefined") {
-            const w = window as any;
-            if (w.siyuan) return w.siyuan;
-        }
-    } catch { /* ignore */ }
-    return null;
+        const g = typeof globalThis !== "undefined" ? (globalThis as any) : null;
+        const w = typeof window !== "undefined" ? (window as any) : null;
+        const req = typeof g?.require === "function" ? g.require : (typeof w?.require === "function" ? w.require : null);
+        if (req) { try { const s = req("siyuan"); if (s) return s; } catch {} }
+        return g?.siyuan || g?.window?.siyuan || w?.siyuan || null;
+    } catch { return null; }
 }
 
 export async function showDocTreeNativeMenu(options: {
@@ -8292,38 +7461,14 @@ export async function showDocTreeNativeMenu(options: {
     docId?: string;
     position?: { x: number; y: number; w?: number; h?: number };
 }): Promise<boolean> {
-    if (!options || !options.notebookId) return false;
-    try {
-        const siyuan = getHostSiyuan();
-        const fn = siyuan?.openDocTreeMenu;
-        if (typeof fn === "function") {
-            const res = await fn({
-                items: [{ notebookId: options.notebookId, id: options.docId }],
-                position: options.position,
-            });
-            return Boolean(res);
-        }
-    } catch (e) {
-        console.warn("[lvKit] showDocTreeNativeMenu 调用失败:", e);
-    }
-    return false;
+    return await (await loadLvKitChunk("lv-kit-compass")).showDocTreeNativeMenu(options);
 }
 
 export async function openNativeAssetPicker(options?: {
     exts?: string[];
     match?: string;
 }): Promise<{ path: string } | null> {
-    try {
-        const siyuan = getHostSiyuan();
-        const fn = siyuan?.openAssetPicker;
-        if (typeof fn === "function") {
-            const res = await fn(options || {});
-            return res && typeof res.path === "string" ? { path: res.path } : null;
-        }
-    } catch (e) {
-        console.warn("[lvKit] openNativeAssetPicker 调用失败:", e);
-    }
-    return null;
+    return await (await loadLvKitChunk("lv-kit-compass")).openNativeAssetPicker(options);
 }
 
 export type NativeDockDirection = "Left" | "Right" | "Bottom" | "left" | "right" | "bottom";
@@ -8756,51 +7901,6 @@ const blockAssistantOwners = new Set<string>();
 const blockAssistantDisableHooks = new Set<() => void>();
 const blockAssistantBadgeProviders = new Map<string, LvBaBadgeProvider>();
 
-function buildNoticeKitHubContextInput(context: any, piiPolicy: string = "standard", maxChars = 12000): string {
-    const applyMask = (s: string) => {
-        if (!s || piiPolicy === "none") return s;
-        let out = String(s);
-        out = out.replace(/\b(sk-[a-zA-Z0-9_-]{20,}|ghp_[a-zA-Z0-9]{30,}|Bearer\s+[a-zA-Z0-9._-]{20,})\b/g, "[KEY_REDACTED]");
-        out = out.replace(/\b([1-9]\d{5})(?:18|19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])(\d{3}[\dXx])\b/g, "$1********$2");
-        out = out.replace(/(?<!\d)(1[3-9]\d)(\d{4})(\d{4})(?!\d)/g, "$1****$3");
-        out = out.replace(/(?<!\d)([4-6]\d{3})\s?(\d{4})\s?(\d{4})\s?(\d{4,7})(?!\d)/g, "$1 **** **** [BANK_CARD]");
-        return out;
-    };
-    const headParts: string[] = [];
-    const tailParts: string[] = [];
-    const heading = typeof context?.parentOutlineHeading === "string" ? context.parentOutlineHeading.trim() : "";
-    if (heading) headParts.push(`[大纲] ${applyMask(heading).slice(0, 300)}`);
-    const prev = typeof context?.siblingContext?.prev === "string" ? context.siblingContext.prev.trim() : "";
-    if (prev) headParts.push(`[上文] ${applyMask(prev).slice(0, 400)}`);
-    const next = typeof context?.siblingContext?.next === "string" ? context.siblingContext.next.trim() : "";
-    if (next) tailParts.push(`[下文] ${applyMask(next).slice(0, 400)}`);
-    if (Array.isArray(context?.referenceLinks) && context.referenceLinks.length > 0) {
-        const refs = context.referenceLinks
-            .slice(0, 8)
-            .map((r: unknown) => applyMask(String(r || "").trim()))
-            .filter(Boolean);
-        if (refs.length > 0) tailParts.push(`[引用] ${refs.join(" | ").slice(0, 600)}`);
-    }
-    const overhead = [...headParts, ...tailParts].reduce((acc, s) => acc + s.length + 2, 0);
-    const focusRaw = applyMask(String(context?.focusBlockContent || ""));
-    const focusBudget = Math.max(128, maxChars - overhead);
-    const focus = focusRaw.length <= focusBudget
-        ? focusRaw
-        : `${focusRaw.slice(0, Math.max(0, focusBudget - 1))}…`;
-    const joined = [...headParts, ...(focus ? [focus] : []), ...tailParts].join("\n\n");
-    if (joined.length <= maxChars) return joined;
-    return `${joined.slice(0, Math.max(0, maxChars - 1))}…`;
-}
-
-function mapNoticeKitPreferredTier(preferredTier?: string): string | undefined {
-    if (!preferredTier) return undefined;
-    if (preferredTier === "siyuan_editor" || preferredTier === "siyuan_legacy" || preferredTier === "siyuan") return "siyuan";
-    if (preferredTier === "user_custom" || preferredTier === "ollama" || preferredTier === "public_free" || preferredTier === "rule_fallback") {
-        return preferredTier;
-    }
-    return undefined;
-}
-
 function ensureNoticeKitAiHubMounted(): any {
     const g = typeof globalThis !== "undefined" ? (globalThis as any) : null;
     const w = typeof window !== "undefined" ? (window as any) : null;
@@ -8812,19 +7912,20 @@ function ensureNoticeKitAiHubMounted(): any {
     } catch {}
     const stats = { activeRequests: 0, totalRequests: 0, fallbackCount: 0 };
     const api = {
-        protocol: PROTOCOL_VERSION,
+        protocol: 200,
         async runTask(hubPayload: any): Promise<any> {
             stats.activeRequests++; stats.totalRequests++;
             try {
-                const text = buildNoticeKitHubContextInput(hubPayload?.context, hubPayload?.piiPolicy || "standard", 12000);
-                const preferredProvider = mapNoticeKitPreferredTier(hubPayload?.preferredTier);
+                const text = String(hubPayload?.context?.focusBlockContent || "").slice(0, 12000);
+                const prefTier = hubPayload?.preferredTier;
+                const prefProv = prefTier === "siyuan_editor" || prefTier === "siyuan_legacy" ? "siyuan" : prefTier;
                 if (hubPayload?.signal?.aborted) return { templateId: "T6", headline: "已取消，未发起写回", state: "done", outcome: { cancelReason: hubPayload?.cancelReasonHint || "user", completeness: 0 }, controls: { canStop: false, canBackground: false, canRetry: true }, evidence: [], blocks: [], actions: [], meta: { provider: "siyuan_editor", model: "aborted", promptId: hubPayload?.promptId || "legacy", promptVersion: hubPayload?.promptVersion || 1, generatedAt: new Date().toISOString(), sourceHash: "", aiSourceAttr: "editor", savedToDisk: false, errorReason: "aborted" } };
                 const router = w?.getSharedAiRouter?.();
                 if (router?.chat) {
-                    const res = await router.chat({ messages: [{ role: "user", content: text }], taskType: hubPayload?.taskType === "block_skill" ? "chat" : (hubPayload?.taskType || "chat"), preferredProvider, preferredTier: hubPayload?.preferredTier, allowPublicFree: hubPayload?.allowFreePool === true, source: hubPayload?.sourcePlugin, expectedOrigin: hubPayload?.expectedOrigin, signal: hubPayload?.signal, onChunk: hubPayload?.onChunk });
+                    const res = await router.chat({ messages: [{ role: "user", content: text }], taskType: hubPayload?.taskType === "block_skill" ? "chat" : (hubPayload?.taskType || "chat"), preferredProvider: prefProv, preferredTier: prefTier, allowPublicFree: hubPayload?.allowFreePool === true, source: hubPayload?.sourcePlugin, expectedOrigin: hubPayload?.expectedOrigin, signal: hubPayload?.signal, onChunk: hubPayload?.onChunk });
                     return { templateId: "T1", headline: res.ok ? "已完成" : "已降级本地草稿", state: res.ok ? "done" : "failedFallback", outcome: { completeness: res.ok ? 1 : 0 }, controls: { canStop: false, canBackground: false, canRetry: true }, evidence: [], blocks: res.content ? [{ type: "markdown", text: res.content }] : [], actions: [], meta: { provider: res.provider === "siyuan" ? "siyuan_editor" : res.provider, model: res.model, promptId: hubPayload?.promptId || "legacy", promptVersion: hubPayload?.promptVersion || 1, generatedAt: new Date().toISOString(), sourceHash: "", aiSourceAttr: "editor", offlineDegraded: !res.ok, savedToDisk: false, errorReason: res.error } };
                 }
-                if (preferredProvider && preferredProvider !== "siyuan" && preferredProvider !== "rule_fallback") assertLvAiChannelAllowed({ source: hubPayload?.sourcePlugin, channel: preferredProvider, expectedOrigin: hubPayload?.expectedOrigin });
+                if (prefProv && prefProv !== "siyuan" && prefProv !== "rule_fallback") assertLvAiChannelAllowed({ source: hubPayload?.sourcePlugin, channel: prefProv, expectedOrigin: hubPayload?.expectedOrigin });
                 const aiChunk = await loadLvKitChunk("lv-kit-ai-hub").catch((): any => null);
                 const syContent = aiChunk ? await aiChunk.lvEditorChatFallback(text, hubPayload?.signal, true) : "";
                 if (syContent) return { templateId: "T1", headline: "已完成", state: "done", outcome: { completeness: 1 }, controls: { canStop: false, canBackground: false, canRetry: true }, evidence: [], blocks: [{ type: "markdown", text: syContent }], actions: [], meta: { provider: "siyuan_editor", model: "siyuan-editor", promptId: hubPayload?.promptId || "legacy", promptVersion: hubPayload?.promptVersion || 1, generatedAt: new Date().toISOString(), sourceHash: "", aiSourceAttr: "editor", offlineDegraded: false, savedToDisk: false } };
@@ -9162,144 +8263,28 @@ export interface BlockMorphTarget {
 }
 
 export const BLOCK_MORPH_TARGETS: readonly BlockMorphTarget[] = [
-
-    {
-        id: "paragraph",
-        name: "普通正文",
-        glyph: "¶",
-        shortcut: "0",
-        category: "basic",
-        description: "常规段落文本，清除标题与列表符号",
-        formatMarkdown: (c) => c,
-    },
-    {
-        id: "task",
-        name: "待办任务",
-        glyph: "☑",
-        shortcut: "T",
-        category: "basic",
-        description: "带复选框的任务清单项 (* [ ])",
-        formatMarkdown: (c) => `* [ ] ${c}`,
-    },
-    {
-        id: "list",
-        name: "无序列表",
-        glyph: "•",
-        shortcut: "U",
-        category: "basic",
-        description: "圆点项目符号无序列表 (*)",
-        formatMarkdown: (c) => `* ${c}`,
-    },
-    {
-        id: "ordered-list",
-        name: "有序列表",
-        glyph: "1.",
-        shortcut: "O",
-        category: "basic",
-        description: "递增数字顺序列表 (1.)",
-        formatMarkdown: (c) => `1. ${c}`,
-    },
-
-    {
-        id: "h1",
-        name: "一级标题",
-        glyph: "H1",
-        shortcut: "1",
-        category: "heading",
-        description: "最高级别大纲章节标题 (#)",
-        formatMarkdown: (c) => `# ${c}`,
-    },
-    {
-        id: "h2",
-        name: "二级标题",
-        glyph: "H2",
-        shortcut: "2",
-        category: "heading",
-        description: "核心分区次级标题 (##)",
-        formatMarkdown: (c) => `## ${c}`,
-    },
-    {
-        id: "h3",
-        name: "三级标题",
-        glyph: "H3",
-        shortcut: "3",
-        category: "heading",
-        description: "小节与知识点标题 (###)",
-        formatMarkdown: (c) => `### ${c}`,
-    },
-    {
-        id: "h4",
-        name: "四级标题",
-        glyph: "H4",
-        shortcut: "4",
-        category: "heading",
-        description: "细分小标题 (####)",
-        formatMarkdown: (c) => `#### ${c}`,
-    },
-    {
-        id: "h5",
-        name: "五级标题",
-        glyph: "H5",
-        shortcut: "5",
-        category: "heading",
-        description: "五级辅助段标 (#####)",
-        formatMarkdown: (c) => `##### ${c}`,
-    },
-    {
-        id: "h6",
-        name: "六级标题",
-        glyph: "H6",
-        shortcut: "6",
-        category: "heading",
-        description: "六级末级段标 (######)",
-        formatMarkdown: (c) => `###### ${c}`,
-    },
-
-    {
-        id: "quote",
-        name: "引述高亮",
-        glyph: "❝",
-        shortcut: "Q",
-        category: "container",
-        description: "带侧边线的引文/重点批注块 (>)",
-        formatMarkdown: (c) => c.split(/\r?\n/).map(l => l.trim() ? `> ${l}` : ">").join("\n"),
-    },
-    {
-        id: "callout",
-        name: "提示块",
-        glyph: "💡",
-        shortcut: "N",
-        category: "container",
-        description: "带高亮背景与图标的提示容器 (> [!NOTE])",
-        formatMarkdown: (c) => `> [!NOTE]\n> ${c}`,
-    },
-    {
-        id: "code",
-        name: "代码块",
-        glyph: "</>",
-        shortcut: "C",
-        category: "container",
-        description: "等宽代码高亮容器 (```)",
-        formatMarkdown: (c) => "```\n" + c + "\n```",
-    },
-    {
-        id: "math",
-        name: "数学公式",
-        glyph: "∑",
-        shortcut: "M",
-        category: "container",
-        description: "LaTeX 块级居中数学公式 ($$)",
-        formatMarkdown: (c) => "$$\n" + c + "\n$$",
-    },
-    {
-        id: "superblock",
-        name: "超级块",
-        glyph: "⊞",
-        shortcut: "S",
-        category: "container",
-        description: "将块包装为超级块布局容器 ({{{ ... }}})",
-        formatMarkdown: (c) => `{{{\n${c}\n}}}`,
-    },
+    { id: "paragraph", name: "普通正文", glyph: "¶", shortcut: "0", category: "basic", description: "常规段落文本，清除标题与列表符号", formatMarkdown: (c) => c },
+    { id: "task", name: "待办任务", glyph: "☑", shortcut: "T", category: "basic", description: "带复选框的任务清单项 (* [ ])", formatMarkdown: (c) => `* [ ] ${c}` },
+    { id: "list", name: "无序列表", glyph: "•", shortcut: "U", category: "basic", description: "圆点项目符号无序列表 (*)", formatMarkdown: (c) => `* ${c}` },
+    { id: "ordered-list", name: "有序列表", glyph: "1.", shortcut: "O", category: "basic", description: "递增数字顺序列表 (1.)", formatMarkdown: (c) => `1. ${c}` },
+    ...(["一", "二", "三", "四", "五", "六"] as const).map((cn, idx): BlockMorphTarget => {
+        const lvl = idx + 1;
+        const hashes = "#".repeat(lvl);
+        return {
+            id: `h${lvl}`,
+            name: `${cn}级标题`,
+            glyph: `H${lvl}`,
+            shortcut: String(lvl),
+            category: "heading",
+            description: `${cn}级标题 (${hashes})`,
+            formatMarkdown: (c) => `${hashes} ${c}`,
+        };
+    }),
+    { id: "quote", name: "引述高亮", glyph: "❝", shortcut: "Q", category: "container", description: "带侧边线的引文/重点批注块 (>)", formatMarkdown: (c) => c.split(/\r?\n/).map(l => l.trim() ? `> ${l}` : ">").join("\n") },
+    { id: "callout", name: "提示块", glyph: "💡", shortcut: "N", category: "container", description: "带高亮背景与图标的提示容器 (> [!NOTE])", formatMarkdown: (c) => `> [!NOTE]\n> ${c}` },
+    { id: "code", name: "代码块", glyph: "</>", shortcut: "C", category: "container", description: "等宽代码高亮容器 (```)", formatMarkdown: (c) => "```\n" + c + "\n```" },
+    { id: "math", name: "数学公式", glyph: "∑", shortcut: "M", category: "container", description: "LaTeX 块级居中数学公式 ($$)", formatMarkdown: (c) => "$$\n" + c + "\n$$" },
+    { id: "superblock", name: "超级块", glyph: "⊞", shortcut: "S", category: "container", description: "将块包装为超级块布局容器 ({{{ ... }}})", formatMarkdown: (c) => `{{{\n${c}\n}}}` },
 ];
 
 export function extractCoreMarkdown(rawMd: string): string {
@@ -10159,17 +9144,6 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
                     if (!nextLeader) {
                         nextLeader = blockAssistantOwners.values().next().value || null;
                     }
-                    if (!nextLeader) {
-                        const reg = getSharedLaunchpadRegistry();
-                        for (const id of reg.keys()) {
-                            const norm = String(id || "").trim().toLowerCase();
-                            if (norm && norm !== "siyuan-exoskeleton" && norm !== "exoskeleton" && norm !== "siyuan-quickgate" && norm !== "quickgate") {
-                                nextLeader = id;
-                                blockAssistantOwners.add(id);
-                                break;
-                            }
-                        }
-                    }
                     blockAssistantLeader = nextLeader;
                     blockAssistantOpenFn = nextLeader ? (blockAssistantOpenFns.get(nextLeader) || builtinFallbackOpenMenuFn) : null;
                 }
@@ -10226,9 +9200,6 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
         (window as any).__LV_BA_SET_ENABLED__ = setBlockAssistantEnabledInternal;
         (window as any).__LV_BA_CANCEL_SCHEDULE__ = cancelPendingCapsuleSchedule;
         (window as any).__LV_BA_UNMOUNT__ = unmountSharedCapsule;
-        (window as any).__LV_BA_SET_ENABLED__ = setBlockAssistantEnabledInternal;
-        (window as any).__LV_BA_CANCEL_SCHEDULE__ = cancelPendingCapsuleSchedule;
-        (window as any).__LV_BA_UNMOUNT__ = unmountSharedCapsule;
         (window as any).LvBlockAssistant = Object.assign({
             registerAction: (a: UniversalBlockAction) => hub.register(a),
             getBlockSnapshot: (id: string, el?: HTMLElement | null) => buildBlockSnapshot(id, el),
@@ -10257,35 +9228,42 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
     return hub;
 }
 
+function baSafe<T>(fn: (h: UniversalBlockAssistantHub) => T, fb: T): T {
+    try { return fn(getBlockAssistantHub()); } catch { return fb; }
+}
+
 export const lvBlockAssistant = {
     hotkey: "Alt+B" as const,
-    isEnabled(): boolean { try { return getBlockAssistantHub().isEnabled(); } catch { return readBlockAssistantEnabled(); } },
-    setEnabled(next: boolean): void { try { getBlockAssistantHub().setEnabled(next); } catch { writeBlockAssistantEnabled(Boolean(next)); } },
-    dispose(): void { try { getBlockAssistantHub().dispose(); } catch {} },
-    onDisable(cb: () => void): () => void { try { return getBlockAssistantHub().onDisable?.(cb) ?? (() => {}); } catch { return () => {}; } },
-    registerBadgeProvider(id: string, fn: LvBaBadgeProvider): () => void { try { return getBlockAssistantHub().registerBadgeProvider?.(id, fn) ?? (() => {}); } catch { return () => {}; } },
-    refreshCapsule(blockID?: string): void { try { getBlockAssistantHub().refreshCapsule?.(blockID); } catch {} },
-    registerAction(action: UniversalBlockAction): () => void { try { return getBlockAssistantHub().register(action); } catch { return () => {}; } },
-    getActions(force = false): UniversalBlockAction[] { try { return getBlockAssistantHub().getActions(force); } catch { return Array.from(sharedBlockActions.values()); } },
-    getEnabledActions(force = false, snapshot?: BlockSnapshot | string | null): UniversalBlockAction[] { try { return getBlockAssistantHub().getEnabledActions(force, snapshot); } catch { return []; } },
-    getPinnedActions(force = false, snapshot?: BlockSnapshot | string | null): UniversalBlockAction[] { try { return getBlockAssistantHub().getPinnedActions(force, snapshot); } catch { return []; } },
-    getAvailableActions(blockIDOrSnapshot: BlockSnapshot | string, force = false): UniversalBlockAction[] { try { return getBlockAssistantHub().getAvailableActions?.(blockIDOrSnapshot, force) ?? []; } catch { return []; } },
-    getBlockSnapshot(blockID: string, el?: HTMLElement | null): BlockSnapshot { return buildBlockSnapshot(blockID, el); },
-    ensureLeader(pluginId: string, openMenuFn?: (blockID: string, anchor: HTMLElement) => void): () => void { try { return getBlockAssistantHub().ensureLeader(pluginId, openMenuFn); } catch { return () => {}; } },
-    openMenu(blockID: string, anchor: HTMLElement): void { try { getBlockAssistantHub().openMenu(blockID, anchor); } catch {} },
-    getStoreConfig(): BlockActionStoreConfig { try { return getBlockAssistantHub().getStoreConfig(); } catch { return readStoreConfigFromStorage(); } },
-    saveStoreConfig(cfg: BlockActionStoreConfig): void { try { getBlockAssistantHub().saveStoreConfig(cfg); } catch { writeStoreConfigToStorage(cfg); } },
-    resetStoreConfig(): BlockActionStoreConfig { try { return getBlockAssistantHub().resetStoreConfig?.() ?? readStoreConfigFromStorage(); } catch { return readStoreConfigFromStorage(); } },
-    getDoubleClickActionId(): string { try { return getBlockAssistantHub().getDoubleClickActionId?.() ?? DEFAULT_DOUBLE_CLICK_ACTION_ID; } catch { return DEFAULT_DOUBLE_CLICK_ACTION_ID; } },
-    setDoubleClickActionId(actionId: string): string { try { return getBlockAssistantHub().setDoubleClickActionId?.(actionId) ?? normalizeDoubleClickActionId(actionId); } catch { return normalizeDoubleClickActionId(actionId); } },
-    async executeDoubleClickAction(blockID: string, snapshot?: BlockSnapshot | null) { try { return await (getBlockAssistantHub().executeDoubleClickAction?.(blockID, snapshot || null) ?? { ok: false, status: "hub_unavailable", actionId: DEFAULT_DOUBLE_CLICK_ACTION_ID }); } catch { return { ok: false, status: "hub_unavailable", actionId: DEFAULT_DOUBLE_CLICK_ACTION_ID }; } },
-    getSharedCapsuleStatus(): { wired: boolean; mounted: boolean; activeBlockId: string | null; cardsLeaderActive: boolean } { try { getBlockAssistantHub(); return (window as any)?.LvBlockAssistant?.getSharedCapsuleStatus?.() ?? { wired: false, mounted: false, activeBlockId: null, cardsLeaderActive: false }; } catch { return { wired: false, mounted: false, activeBlockId: null, cardsLeaderActive: false }; } },
-    openStoreDialog(options?: { onConfigChange?: (config: BlockActionStoreConfig) => void }): void { try { getBlockAssistantHub().openStoreDialog(options); } catch {} },
-    scanInstalledPlugins(force = false): UniversalBlockAction[] { try { return getBlockAssistantHub().scanPlugins(force); } catch { return []; } },
-    scanPlugins(force = false): UniversalBlockAction[] { return lvBlockAssistant.scanInstalledPlugins(force); },
-    getScanCacheStatus() { try { return (getBlockAssistantHub() as any).getScanCacheStatus?.() ?? { lastScanTime: 0, scanCount: 0, fingerprint: "", ttlMs: 5000 }; } catch { return { lastScanTime: 0, scanCount: 0, fingerprint: "", ttlMs: 5000 }; } },
-    openTypePicker(blockID: string, anchor?: HTMLElement | null): () => void { return openBlockTypeMorphPicker(blockID, anchor); },
-    morphType(blockID: string, targetType: string): Promise<boolean> { return morphBlockTypeTo(blockID, targetType); },
+    isEnabled: () => baSafe(h => h.isEnabled(), readBlockAssistantEnabled()),
+    setEnabled(next: boolean) { baSafe(h => h.setEnabled(next), undefined); if (!getInitializedChunkSync("lv-kit-ba-store")) writeBlockAssistantEnabled(Boolean(next)); },
+    dispose: () => baSafe(h => h.dispose(), undefined),
+    onDisable: (cb: () => void) => baSafe(h => h.onDisable?.(cb) ?? (() => {}), () => {}),
+    registerBadgeProvider: (id: string, fn: LvBaBadgeProvider) => baSafe(h => h.registerBadgeProvider?.(id, fn) ?? (() => {}), () => {}),
+    refreshCapsule: (blockID?: string) => baSafe(h => h.refreshCapsule?.(blockID), undefined),
+    registerAction: (action: UniversalBlockAction) => baSafe(h => h.register(action), () => {}),
+    getActions: (force = false) => baSafe(h => h.getActions(force), Array.from(sharedBlockActions.values())),
+    getEnabledActions: (force = false, snapshot?: BlockSnapshot | string | null) => baSafe(h => h.getEnabledActions(force, snapshot), []),
+    getPinnedActions: (force = false, snapshot?: BlockSnapshot | string | null) => baSafe(h => h.getPinnedActions(force, snapshot), []),
+    getAvailableActions: (blockIDOrSnapshot: BlockSnapshot | string, force = false) => baSafe(h => h.getAvailableActions?.(blockIDOrSnapshot, force) ?? [], []),
+    getBlockSnapshot: (blockID: string, el?: HTMLElement | null) => buildBlockSnapshot(blockID, el),
+    ensureLeader: (pluginId: string, openMenuFn?: (blockID: string, anchor: HTMLElement) => void) => baSafe(h => h.ensureLeader(pluginId, openMenuFn), () => {}),
+    openMenu: (blockID: string, anchor: HTMLElement) => baSafe(h => h.openMenu(blockID, anchor), undefined),
+    getStoreConfig: () => baSafe(h => h.getStoreConfig(), readStoreConfigFromStorage()),
+    saveStoreConfig: (cfg: BlockActionStoreConfig) => baSafe(h => h.saveStoreConfig(cfg), undefined),
+    resetStoreConfig: () => baSafe(h => h.resetStoreConfig?.() ?? readStoreConfigFromStorage(), readStoreConfigFromStorage()),
+    getDoubleClickActionId: () => baSafe(h => h.getDoubleClickActionId?.() ?? DEFAULT_DOUBLE_CLICK_ACTION_ID, DEFAULT_DOUBLE_CLICK_ACTION_ID),
+    setDoubleClickActionId: (actionId: string) => baSafe(h => h.setDoubleClickActionId?.(actionId) ?? normalizeDoubleClickActionId(actionId), normalizeDoubleClickActionId(actionId)),
+    executeDoubleClickAction: async (blockID: string, snapshot?: BlockSnapshot | null) => {
+        try { return await (getBlockAssistantHub().executeDoubleClickAction?.(blockID, snapshot || null) ?? { ok: false, status: "hub_unavailable", actionId: DEFAULT_DOUBLE_CLICK_ACTION_ID }); }
+        catch { return { ok: false, status: "hub_unavailable", actionId: DEFAULT_DOUBLE_CLICK_ACTION_ID }; }
+    },
+    getSharedCapsuleStatus: () => baSafe(() => (window as any)?.LvBlockAssistant?.getSharedCapsuleStatus?.() ?? { wired: false, mounted: false, activeBlockId: null, cardsLeaderActive: false }, { wired: false, mounted: false, activeBlockId: null, cardsLeaderActive: false }),
+    openStoreDialog: (options?: { onConfigChange?: (config: BlockActionStoreConfig) => void }) => baSafe(h => h.openStoreDialog(options), undefined),
+    scanInstalledPlugins: (force = false) => baSafe(h => h.scanPlugins(force), []),
+    scanPlugins: (force = false) => lvBlockAssistant.scanInstalledPlugins(force),
+    getScanCacheStatus: () => baSafe(h => (h as any).getScanCacheStatus?.() ?? { lastScanTime: 0, scanCount: 0, fingerprint: "", ttlMs: 5000 }, { lastScanTime: 0, scanCount: 0, fingerprint: "", ttlMs: 5000 }),
+    openTypePicker: (blockID: string, anchor?: HTMLElement | null) => openBlockTypeMorphPicker(blockID, anchor),
+    morphType: (blockID: string, targetType: string) => morphBlockTypeTo(blockID, targetType),
     get morphTargets(): readonly BlockMorphTarget[] { return BLOCK_MORPH_TARGETS; },
 };
 function ensureBlockAssistantAltBFallback(): void {
@@ -10362,6 +9340,7 @@ export function setDoubleClickActionId(actionId: string): string {
 }
 
 if (typeof window !== "undefined") {
+    getSharedDailyNotePromiseLock();
     ensureNoticeKitAiHubMounted();
     ensureBlockAssistantAltBFallback();
 }

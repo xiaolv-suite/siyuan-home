@@ -72,6 +72,25 @@ function isElementInFloatingMenu(el: HTMLElement | null | undefined): boolean {
   }
 }
 
+function safeNodeContains(parent: unknown, child: unknown): boolean {
+  if (!parent || !child || typeof parent !== 'object' || typeof child !== 'object') return false;
+  const p = parent as { contains?: unknown };
+  if (typeof p.contains !== 'function') return false;
+  try {
+    if (typeof Node === 'function') {
+      const isParentRealNode = parent instanceof Node;
+      const isChildRealNode = child instanceof Node;
+      if (isParentRealNode && !isChildRealNode) return false;
+      if (!isChildRealNode && typeof (child as { nodeType?: unknown }).nodeType !== 'number') return false;
+    } else if (typeof (child as { nodeType?: unknown }).nodeType !== 'number') {
+      return false;
+    }
+    return Boolean((p as { contains: (c: unknown) => boolean }).contains(child));
+  } catch {
+    return false;
+  }
+}
+
 function isTopmostDialogContext(container: HTMLElement, doc: Document | null, current: HTMLElement | null): boolean {
   if (!doc || typeof doc.querySelectorAll !== 'function') return true;
   let dialogs: HTMLElement[] = [];
@@ -90,10 +109,10 @@ function isTopmostDialogContext(container: HTMLElement, doc: Document | null, cu
   const topDialog = dialogs[dialogs.length - 1]!;
   const ownDialog = typeof container.closest === 'function' ? container.closest('.b3-dialog__container') : null;
   if (ownDialog) {
-    return topDialog === ownDialog || topDialog.contains(container) || container.contains(topDialog);
+    return topDialog === ownDialog || safeNodeContains(topDialog, container) || safeNodeContains(container, topDialog);
   }
   // 若当前焦点的元素位于最顶层原生思源弹窗内，放行不拉回
-  if (current && topDialog.contains(current)) {
+  if (current && safeNodeContains(topDialog, current)) {
     return false;
   }
   return true;
@@ -152,7 +171,7 @@ export function createFocusTrap(
     const last = focusables[focusables.length - 1];
 
     // 焦点已在容器外（程序化跳转等）——按 Tab 自动拉回圈内
-    if (!current || (typeof container.contains === 'function' && !container.contains(current))) {
+    if (!current || !safeNodeContains(container, current)) {
       e.preventDefault();
       if (first && typeof first.focus === 'function') first.focus();
       return;

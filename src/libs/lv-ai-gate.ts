@@ -14,6 +14,36 @@
 
 export const LV_ECOSYSTEM_TOGGLES_KEY = "lv_ecosystem_toggles_v1";
 export const LV_BLOCK_ASSISTANT_MASTER_KEY = "lv_block_assistant_enabled_v1";
+export const LV_AI_CONFIG_CHANGED_EVENT = "lv:ai-config-changed";
+
+export function getLvAiConfigEpoch(): number {
+    try {
+        const w = typeof window !== "undefined" ? (window as unknown as Record<string, unknown>) : null;
+        const g = typeof globalThis !== "undefined" ? (globalThis as unknown as Record<string, unknown>) : null;
+        const raw = w?.__LV_AI_CONFIG_EPOCH__ ?? g?.__LV_AI_CONFIG_EPOCH__;
+        return typeof raw === "number" && Number.isFinite(raw) ? raw : 0;
+    } catch {
+        return 0;
+    }
+}
+
+export function bumpLvAiConfigEpoch(reason = "config_changed", detail?: Record<string, unknown>): number {
+    const next = getLvAiConfigEpoch() + 1;
+    try {
+        const g = typeof globalThis !== "undefined" ? (globalThis as unknown as Record<string, unknown>) : null;
+        if (g) g.__LV_AI_CONFIG_EPOCH__ = next;
+        if (typeof window !== "undefined") {
+            (window as unknown as Record<string, unknown>).__LV_AI_CONFIG_EPOCH__ = next;
+            if (typeof window.dispatchEvent === "function") {
+                const ev = typeof CustomEvent === "function"
+                    ? new CustomEvent(LV_AI_CONFIG_CHANGED_EVENT, { detail: { epoch: next, reason, ...(detail || {}) } })
+                    : ({ type: LV_AI_CONFIG_CHANGED_EVENT, detail: { epoch: next, reason, ...(detail || {}) } } as unknown as Event);
+                window.dispatchEvent(ev);
+            }
+        }
+    } catch { /* ignore */ }
+    return next;
+}
 
 export const LV_ECOSYSTEM_PLUGIN_IDS = [
     "siyuan-checkin",
@@ -280,6 +310,12 @@ export function setLvEcosystemToggles(
             window.dispatchEvent(new CustomEvent("lv-ecosystem-toggles-changed", { detail: next }));
         }
     } catch { /* ignore */ }
+    if (patch.aiSiyuanOnly !== undefined || patch.aiSharedKeyAllowedPlugins !== undefined) {
+        bumpLvAiConfigEpoch("ai_privacy_toggle", {
+            aiSiyuanOnly: next.aiSiyuanOnly,
+            changedKeys: Object.keys(patch),
+        });
+    }
     return next;
 }
 
@@ -415,6 +451,7 @@ export function assertLvAiChannelAllowed(
 export const lvAiGate = {
     LV_ECOSYSTEM_TOGGLES_KEY,
     LV_BLOCK_ASSISTANT_MASTER_KEY,
+    LV_AI_CONFIG_CHANGED_EVENT,
     LV_ECOSYSTEM_PLUGIN_IDS,
     SOURCE_ALIAS_TO_PLUGIN_ID,
     LvAiPolicyBlockedError,
@@ -424,6 +461,8 @@ export const lvAiGate = {
     isLvPluginSharedKeyAllowed,
     resolveLvAiDestinationLabel,
     assertLvAiChannelAllowed,
+    getLvAiConfigEpoch,
+    bumpLvAiConfigEpoch,
 };
 
 try {

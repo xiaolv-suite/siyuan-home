@@ -1328,6 +1328,7 @@ export async function saveTier2SecretToHost(
                     w.siyuan.config.secrets.items = existingItems;
                 }
             }
+            bumpRouterAiConfigEpoch("secret_updated", { slot: LV_AI_TIER2_SECRET_SLOT });
             return { ok: true };
         } catch (err: any) {
             return { ok: false, reason: err?.message || "setSecrets_error" };
@@ -1859,6 +1860,34 @@ function mapPreferredTierToProvider(preferredTier?: string): AiProviderType | un
     return undefined;
 }
 
+function getRouterKnownEpoch(): number {
+    try {
+        const w = typeof window !== "undefined" ? (window as any) : null;
+        const g = typeof globalThis !== "undefined" ? (globalThis as any) : null;
+        const raw = w?.__LV_AI_CONFIG_EPOCH__ ?? g?.__LV_AI_CONFIG_EPOCH__;
+        return typeof raw === "number" && Number.isFinite(raw) ? raw : 0;
+    } catch {
+        return 0;
+    }
+}
+
+function bumpRouterAiConfigEpoch(reason = "router_config_changed", detail?: Record<string, unknown>): number {
+    const next = getRouterKnownEpoch() + 1;
+    try {
+        if (typeof globalThis !== "undefined") (globalThis as any).__LV_AI_CONFIG_EPOCH__ = next;
+        if (typeof window !== "undefined") {
+            (window as any).__LV_AI_CONFIG_EPOCH__ = next;
+            if (typeof window.dispatchEvent === "function") {
+                const ev = typeof CustomEvent === "function"
+                    ? new CustomEvent("lv:ai-config-changed", { detail: { epoch: next, reason, ...(detail || {}) } })
+                    : ({ type: "lv:ai-config-changed", detail: { epoch: next, reason, ...(detail || {}) } } as unknown as Event);
+                window.dispatchEvent(ev);
+            }
+        }
+    } catch { /* ignore */ }
+    return next;
+}
+
 export class LvAiRouter {
     private config: AiRouterConfig;
     private siyuanProvider: SiyuanAiProvider;
@@ -1867,6 +1896,8 @@ export class LvAiRouter {
     private publicFreeProvider: PublicFreeAiProvider;
     private ruleFallbackProvider: RuleFallbackProvider;
     private cache: AiResponseCache;
+    private lastKnownEpoch: number;
+    private configChangedCleanup?: () => void;
 
     private customFetchRef?: typeof fetch;
 
@@ -1886,6 +1917,28 @@ export class LvAiRouter {
         this.publicFreeProvider = new PublicFreeAiProvider(config.publicFree, fetchFunc);
         this.ruleFallbackProvider = new RuleFallbackProvider();
         this.cache = new AiResponseCache();
+        this.lastKnownEpoch = getRouterKnownEpoch();
+        if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+            const onCfgChanged = (ev: Event) => {
+                this.cache.clear();
+                const d = (ev as CustomEvent<{ epoch?: number }>)?.detail;
+                this.lastKnownEpoch = typeof d?.epoch === "number" ? d.epoch : getRouterKnownEpoch();
+            };
+            window.addEventListener("lv:ai-config-changed", onCfgChanged);
+            this.configChangedCleanup = () => {
+                try { window.removeEventListener("lv:ai-config-changed", onCfgChanged); } catch { /* ignore */ }
+            };
+        }
+    }
+
+    clearCache(): void {
+        this.cache.clear();
+        this.lastKnownEpoch = getRouterKnownEpoch();
+    }
+
+    dispose(): void {
+        try { this.configChangedCleanup?.(); } catch { /* ignore */ }
+        this.configChangedCleanup = undefined;
     }
 
     /** 委托复用 Wave 1B lv-ai-hub.ts 统一中枢实例（在浏览器打包环境自动挂载内建兼容 Hub） */
@@ -2105,6 +2158,17 @@ export class LvAiRouter {
         if (newConfig.publicFree) {
             this.publicFreeProvider = new PublicFreeAiProvider(this.config.publicFree, this.customFetchRef);
         }
+        this.cache.clear();
+        if (
+            newConfig.preferredProvider !== undefined ||
+            newConfig.userCustom !== undefined ||
+            newConfig.ollama !== undefined ||
+            newConfig.publicFree !== undefined ||
+            newConfig.enableSiyuan !== undefined
+        ) {
+            bumpRouterAiConfigEpoch("router_update_config");
+        }
+        this.lastKnownEpoch = getRouterKnownEpoch();
     }
 
     getConfig(): AiRouterConfig {
@@ -2377,6 +2441,11 @@ export class LvAiRouter {
             allowPublicFree: allowPublicFreeForReq,
         });
         if (!payload.stream) {
+            const curEpoch = getRouterKnownEpoch();
+            if (curEpoch !== this.lastKnownEpoch) {
+                this.cache.clear();
+                this.lastKnownEpoch = curEpoch;
+            }
             const cached = this.cache.get(cacheKey);
             if (cached) {
                 payload.onChunk?.(cached.content);
@@ -2788,6 +2857,8 @@ export function saveAiRouterConfig(config: AiRouterConfig): void {
     }
     if (sharedRouterInstance) {
         sharedRouterInstance.updateConfig(runtimeView);
+    } else {
+        bumpRouterAiConfigEpoch("router_config_saved");
     }
 }
 

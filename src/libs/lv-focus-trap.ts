@@ -61,6 +61,44 @@ export function getFocusableElements(container: HTMLElement): HTMLElement[] {
   return elements.filter(isElementFocusable);
 }
 
+const FLOATING_MENU_PASSTHROUGH_SELECTOR = '.b3-menu, #commonMenu, .protyle-hint, [role="menu"]';
+
+function isElementInFloatingMenu(el: HTMLElement | null | undefined): boolean {
+  if (!el || typeof el.closest !== 'function') return false;
+  try {
+    return Boolean(el.closest(FLOATING_MENU_PASSTHROUGH_SELECTOR));
+  } catch {
+    return false;
+  }
+}
+
+function isTopmostDialogContext(container: HTMLElement, doc: Document | null, current: HTMLElement | null): boolean {
+  if (!doc || typeof doc.querySelectorAll !== 'function') return true;
+  let dialogs: HTMLElement[] = [];
+  try {
+    dialogs = Array.from(doc.querySelectorAll<HTMLElement>('.b3-dialog__container')).filter((d) => {
+      if (!d) return false;
+      if (d.isConnected === false) return false;
+      if (d.classList?.contains?.('fn__none')) return false;
+      if (d.style?.display === 'none') return false;
+      return true;
+    });
+  } catch {
+    return true;
+  }
+  if (dialogs.length === 0) return true;
+  const topDialog = dialogs[dialogs.length - 1]!;
+  const ownDialog = typeof container.closest === 'function' ? container.closest('.b3-dialog__container') : null;
+  if (ownDialog) {
+    return topDialog === ownDialog || topDialog.contains(container) || container.contains(topDialog);
+  }
+  // 若当前焦点的元素位于最顶层原生思源弹窗内，放行不拉回
+  if (current && topDialog.contains(current)) {
+    return false;
+  }
+  return true;
+}
+
 /**
  * 创建并返回一个焦点陷阱实例
  */
@@ -82,7 +120,24 @@ export function createFocusTrap(
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (!active || paused) return;
+    // 中文/日文输入法 IME 合成期（isComposing 或 keyCode === 229）整体让路
+    if ((e as KeyboardEvent & { isComposing?: boolean; keyCode?: number }).isComposing || (e as KeyboardEvent & { keyCode?: number }).keyCode === 229) {
+      return;
+    }
     if (e.key !== 'Tab') return;
+
+    const doc = container.ownerDocument || (typeof document !== 'undefined' ? document : null);
+    const current = (doc ? doc.activeElement : null) as HTMLElement | null;
+
+    // 焦点位于思源原生右键菜单 / 命令提示 / 悬浮菜单内时直接放行，绝不强行拉回弹窗
+    if (isElementInFloatingMenu(current)) {
+      return;
+    }
+
+    // 多弹窗共存时仲裁最顶层 .b3-dialog__container，非顶层陷阱让路
+    if (!isTopmostDialogContext(container, doc, current)) {
+      return;
+    }
 
     const focusables = getFocusableElements(container);
     if (focusables.length === 0) {
@@ -95,9 +150,6 @@ export function createFocusTrap(
 
     const first = focusables[0];
     const last = focusables[focusables.length - 1];
-
-    const doc = container.ownerDocument || (typeof document !== 'undefined' ? document : null);
-    const current = (doc ? doc.activeElement : null) as HTMLElement | null;
 
     // 焦点已在容器外（程序化跳转等）——按 Tab 自动拉回圈内
     if (!current || (typeof container.contains === 'function' && !container.contains(current))) {

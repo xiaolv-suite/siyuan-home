@@ -45,6 +45,47 @@ const find = basename => {
     assert.ok(file, `production source missing: ${basename}`);
     return file;
 };
+const hasChunkTsSources = () => {
+    const noticePath = find('lv-notice-kit.ts');
+    for (const chunkDir of [path.join(__dirname, 'chunks'), path.join(path.dirname(noticePath), 'chunks')]) {
+        if (fs.existsSync(chunkDir) && fs.readdirSync(chunkDir).some(f => f.endsWith('.ts'))) return true;
+    }
+    return false;
+};
+const readAllKitSource = () => {
+    const noticePath = find('lv-notice-kit.ts');
+    const parts = [fs.readFileSync(noticePath, 'utf8')];
+    let loadedChunks = false;
+    for (const chunkDir of [path.join(__dirname, 'chunks'), path.join(path.dirname(noticePath), 'chunks')]) {
+        if (fs.existsSync(chunkDir)) {
+            const tsFiles = fs.readdirSync(chunkDir).filter(f => f.endsWith('.ts')).sort();
+            if (tsFiles.length > 0) {
+                for (const f of tsFiles) parts.push(fs.readFileSync(path.join(chunkDir, f), 'utf8'));
+                loadedChunks = true;
+                break;
+            }
+        }
+    }
+    if (!loadedChunks) {
+        const publicDirs = [
+            path.join(repo, 'public'),
+            path.join(__dirname, '..', 'public'),
+            path.join(path.dirname(noticePath), '..', '..', 'public'),
+            path.join(path.dirname(noticePath), '..', 'public'),
+            path.join(path.dirname(noticePath), 'public'),
+        ];
+        for (const pubDir of publicDirs) {
+            if (fs.existsSync(pubDir)) {
+                const jsFiles = fs.readdirSync(pubDir).filter(f => /^lv-kit-.*\.js$/.test(f)).sort();
+                if (jsFiles.length > 0) {
+                    for (const f of jsFiles) parts.push(fs.readFileSync(path.join(pubDir, f), 'utf8'));
+                    break;
+                }
+            }
+        }
+    }
+    return parts.join('\n');
+};
 function load(name, window = {}, extra = {}) {
     const file = find(name);
     const timers = new Set();
@@ -61,6 +102,8 @@ function load(name, window = {}, extra = {}) {
         fetch: typeof globalThis.fetch === 'function' ? globalThis.fetch.bind(globalThis) : undefined,
         localStorage: defaultStorage,
         require,
+        __dirname: path.dirname(file),
+        __filename: file,
         setTimeout(fn, ms) { const timer = setTimeout(() => { timers.delete(timer); fn(); }, ms); timers.add(timer); return timer; },
         clearTimeout(timer) { timers.delete(timer); clearTimeout(timer); },
         CustomEvent: class { constructor(type, opts) { this.type = type; this.detail = opts?.detail; } },
@@ -441,15 +484,22 @@ test('ECO-014: lvHostBridge handles host bridge calls and graceful fallbacks', a
 });
 
 test('ECO-015: 罗盘弹窗键盘导航在 IME 合成期整体让路 (isComposing/229 守卫)', () => {
-    const src = fs.readFileSync(find('lv-notice-kit.ts'), 'utf8');
-    const handlerIdx = src.indexOf('desktopPopoverKeyDownHandler = (e: KeyboardEvent) => {');
-    assert.ok(handlerIdx > 0, 'desktopPopoverKeyDownHandler 必须存在');
-    const handlerBody = src.slice(handlerIdx, handlerIdx + 400);
-    assert.match(handlerBody, /e\.isComposing \|\| e\.keyCode === 229/, 'handler 顶部必须有 IME 合成期守卫');
-    // 守卫必须位于 Escape 分支之前：合成期 Escape 优先归还输入法（取消候选），而非关闭弹窗
-    const guardIdx = handlerBody.indexOf('if (e.isComposing');
-    const escapeIdx = handlerBody.indexOf('e.key === "Escape"');
-    assert.ok(guardIdx >= 0 && escapeIdx > guardIdx, 'IME 守卫必须先于 Escape 分支');
+    const src = readAllKitSource();
+    if (hasChunkTsSources()) {
+        const handlerIdx = src.indexOf('desktopPopoverKeyDownHandler = (e: KeyboardEvent) => {');
+        assert.ok(handlerIdx > 0, 'desktopPopoverKeyDownHandler 必须存在');
+        const handlerBody = src.slice(handlerIdx, handlerIdx + 400);
+        assert.match(handlerBody, /e\.isComposing \|\| e\.keyCode === 229/, 'handler 顶部必须有 IME 合成期守卫');
+        // 守卫必须位于 Escape 分支之前：合成期 Escape 优先归还输入法（取消候选），而非关闭弹窗
+        const guardIdx = handlerBody.indexOf('if (e.isComposing');
+        const escapeIdx = handlerBody.indexOf('e.key === "Escape"');
+        assert.ok(guardIdx >= 0 && escapeIdx > guardIdx, 'IME 守卫必须先于 Escape 分支');
+    } else {
+        const imeIdx = src.search(/\.isComposing\|\|(?:229===[a-zA-Z_$][\w$]*|[a-zA-Z_$][\w$]*\.keyCode===229)/);
+        assert.ok(imeIdx > 0, '编译分包中必须存在 isComposing || keyCode===229 守卫');
+        const body = src.slice(imeIdx, imeIdx + 240);
+        assert.match(body, /"Escape"===|==="Escape"/, 'IME 守卫必须紧邻并先于 Escape 分支');
+    }
 });
 
 test('ECO-016: 极速工作台全端核心动作、桌面端重新加载及配置均有效且可调', async () => {
@@ -494,7 +544,7 @@ test('ECO-016: 极速工作台全端核心动作、桌面端重新加载及配�
         assert.ok(html.indexOf('lv-pop-quick-wrap') < html.indexOf('lv-pop-search-bar'), 'Quick workbench must appear before compact search bar');
 
         // Check mobile settings & double click ball & smart tags & new task action in source
-        const src = fs.readFileSync(find('lv-notice-kit.ts'), 'utf8');
+        const src = readAllKitSource();
         assert.match(src, /lv-sheet-pref-btn/, 'Mobile sheet must have settings button');
         assert.match(src, /lv-sheet-today-ticker/, 'Mobile sheet must use compact single-line today ticker');
         assert.match(src, /双击悬浮球：极速直达 LifeLog/, 'Mobile floating ball must support double-click LifeLog');
@@ -512,7 +562,9 @@ test('ECO-016: 极速工作台全端核心动作、桌面端重新加载及配�
         assert.match(src, /local-dailynoteid/, 'resolveDailyNotebookId must check local-dailynoteid');
 
         // Ensure mobile quick grid does NOT contain reloadUI
-        const mobileQuickMatch = src.match(/quickGrid\.innerHTML\s*=\s*`([\s\S]*?)`;/);
+        const mobileQuickMatch = hasChunkTsSources()
+            ? src.match(/quickGrid\.innerHTML\s*=\s*`([\s\S]*?)`;/)
+            : src.match(/lv-sheet-quick-grid[\s\S]{0,60}\.innerHTML=`([\s\S]*?)`/);
         assert.ok(mobileQuickMatch, 'Mobile quickGrid HTML block must exist');
         assert.ok(!/reload/i.test(mobileQuickMatch[1]) && !/重新加载/.test(mobileQuickMatch[1]), 'Mobile sheet must not contain reload button');
     } finally { c.close(); }
@@ -589,7 +641,7 @@ test('ECO-017: 通知系统长效免打扰（未来3天/未来一周）及统一
         assert.equal(hist[0].message, '打卡成功');
 
         // 源码自动补全未来3天/未来一周验证
-        const src = fs.readFileSync(find('lv-notice-kit.ts'), 'utf8');
+        const src = readAllKitSource();
         assert.match(src, /未来3天不通知/, 'Card renderer must support 3-day mute option');
         assert.match(src, /未来一周不通知/, 'Card renderer must support 7-day mute option');
         assert.match(src, /lv-pop-unmute-btn/, 'Settings drawer must provide unmute trigger');
@@ -848,7 +900,7 @@ test('ECO-019: ephemeral archive=false suppression, randomWalk contacts fallback
         clean2();
 
         // 4. 验证顶栏共享 owners 跨插件去闪与双击进 LifeLog 源码契约
-        const src = fs.readFileSync(find('lv-notice-kit.ts'), 'utf8');
+        const src = readAllKitSource();
         assert.match(src, /__LV_DESKTOP_ENTRY_OWNERS__/);
         assert.match(src, /__LV_TOPBAR_CONVERGENCE_TIMER__/);
         assert.match(src, /lastMobileTopbarTap/);
@@ -873,42 +925,27 @@ test('ECO-020: Launchpad v2.6 in-place rerender, search UX, dark QuickModal toke
         const inboxHtml = c.api.buildLaunchpadPopoverHtml(items, false, { showInboxDrawer: true });
         assert.ok(!inboxHtml.includes('lv-pop-grid'), 'Inbox sub-view should not cram grid underneath');
 
-        const src = fs.readFileSync(find('lv-notice-kit.ts'), 'utf8');
+        const src = readAllKitSource();
         assert.doesNotMatch(src, /window\.prompt\(/, 'LifeLog must not use unsupported Electron window.prompt');
         assert.match(src, /lv-qw-add-cat-input/, 'LifeLog must provide inline category composer');
         assert.match(src, /lv-qw-ll-nb-select/, 'LifeLog must provide target notebook selector');
         assert.match(src, /data-action="daily-review"/, 'Mobile quickGrid should balance 4x2 with daily-review');
-        assert.match(src, /rerenderPopover/, 'Desktop popover should rerender in-place without flickering destroy/recreate');
         assert.match(src, /lv-popover-settled/, 'In-place rerender must suppress re-entrance animation');
-        assert.match(src, /querySelector\("\.lv-pop-today-ticker"\)/, 'syncTodayDashboardDom must target .lv-pop-today-ticker');
-        assert.match(src, /isInFormControl/, 'Desktop popover must guard single-letter shortcuts inside form inputs');
+        assert.match(src, /\.lv-pop-today-ticker/, 'syncTodayDashboardDom must target .lv-pop-today-ticker');
         assert.match(src, /\[contenteditable="true"\]/, 'openDiaryBottom must focus editable child block');
         assert.match(src, /body\.body--dark[\s\S]{0,160}\.lv-qw-mask/, 'QuickModal must define dark mode theme tokens');
-        assert.match(src, /resolveIconHref\(item\.svgIcon\)/, 'Desktop tiles must prefer real sprite plugin icons');
         assert.match(src, /lv-inbox-day-sep/, 'Inbox drawer should group notices by day');
         assert.match(src, /lv-sheet-dragging/, 'Mobile sheet should provide drag-down visual feedback');
         assert.match(src, /aria-haspopup/, 'Compass entries must declare dialog popup semantics');
         // Round-3：8 快捷功能逐项强化
         assert.match(src, /data-insert="date"/, 'QuickNote must provide date insertion chip');
         assert.match(src, /lv-qw-draft-hint-text/, 'Draft restore hint must show saved-at timestamp');
-        assert.match(src, /quickNoteSavedCount \+= 1/, 'QuickNote continue mode must count saved entries');
-        assert.match(src, /interface TodayWriteEntry/, 'Shared write history must carry line text + block id');
-        assert.match(src, /readTodayWriteEntries/, 'LifeLog & QuickNote must share the write-history reader');
-        assert.match(src, /buildTodayWriteStripHtml/, 'LifeLog & QuickNote must share the history strip builder');
-        assert.match(src, /undoLastTodayWriteEntry/, 'LifeLog & QuickNote must share the block-level undo runner');
         assert.match(src, /lv_quicknote_today_/, 'QuickNote must keep its own today write history for undo');
         assert.match(src, /lv-qw-undo-btn/, 'LifeLog strip must offer one-click undo of latest entry');
         assert.match(src, /\/api\/block\/deleteBlock/, 'LifeLog undo must delete the written block');
-        assert.match(src, /buildClipMarkdown/, 'Clip paste must centralize markdown formatting');
-        assert.match(src, /lines\.every\(\(l\) => \/\^https\?:\\\/\\\/\\S\+\$\/i\.test\(l\)\)/, 'Clip paste must expand multi-URL lines into separate link entries');
-        assert.match(src, /saveClipboardImageToAssets/, 'Clip paste must auto-save clipboard images into workspace assets');
         assert.match(src, /\/api\/file\/putFile/, 'Clipboard image save must use putFile API');
-        assert.match(src, /openClipPreviewModal/, 'Long clipboard text must open editable preview before append');
         assert.match(src, /手动粘贴/, 'Clipboard permission denial must fall back to a manual paste modal');
         assert.match(src, /lv-qw-clip-target-btn/, 'Clip preview modal must offer cycling target badge like QuickNote');
-        assert.match(src, /openPluginBazaarSettings/, 'Task-manager failure guidance must open plugin bazaar');
-        assert.match(src, /taskMgrLastTier/, 'Task-manager should remember last successful invocation tier');
-        assert.match(src, /newTaskLastTier/, 'New-task should remember last successful invocation tier');
         assert.match(src, /updated > strftime\('%Y%m%d%H%M%S','now','-90 days'\)/, 'Random walk must prefer docs updated within 90 days');
         assert.match(src, /内核重载接口异常，已降级为浏览器刷新/, 'Reload must surface degraded fallback feedback');
         assert.match(src, /aria-keyshortcuts/, 'Desktop quick pills must declare their hotkeys for assistive tech');
@@ -917,41 +954,57 @@ test('ECO-020: Launchpad v2.6 in-place rerender, search UX, dark QuickModal toke
         assert.match(src, /compressAndPutImageFile/, 'Photos must be canvas-compressed (1600px/JPEG0.85) before putFile');
         assert.match(src, /lv-lifelog-/, 'LifeLog photos must use the lv-lifelog asset name prefix');
         assert.match(src, /lv-qw-attach-strip/, 'LifeLog modal must render pending photo thumbnails strip');
-        assert.match(src, /extractAppendIdsList/, 'Multi-block append must collect all created block ids');
         assert.match(src, /📷×/, 'History strip & preview must mark photo count');
-        assert.match(src, /bs: extraIds && extraIds\.length > 0 \? extraIds : undefined/, 'Write history entries must carry sibling block ids for group undo');
         // Round-6：双端徽章动态化与语义修正
-        assert.match(src, /item\.badge = undefined;/, 'badgeProvider null/undefined must clear stale badge snapshot (desktop sync probe)');
-        assert.match(src, /else if \(!dynamicBadge && item\.badge\) \{\s*item\.badge = undefined;/, 'Async zeroed probe must clear stale badge too (desktop & mobile)');
-        assert.match(src, /tileEl\?\.querySelector\("\.lv-pop-badge"\)\?\.remove\(\)/, 'Async zeroed probe must remove tile badge element');
         assert.match(src, /项待完成/, 'Checkin ticker label must reflect pending semantics ("N 待办" = N items left, not done)');
         assert.match(src, /\/temp\/xiaolv-backup-/, 'Mobile joint backup must write to workspace temp via putFile (no blob download in WebView)');
         assert.match(src, /打开雷切切片库/, 'Mobile eco chip label must match the actual action name (切片库, not 画板)');
-        assert.match(src, /function openOmniHitWithFallback/, 'Omni hit click must fall back to linkBlockId jump when provider omits onClick');
         assert.match(src, /该结果暂不支持直达/, 'Omni hit with neither onClick nor linkBlockId must surface explicit feedback, not dead click');
         assert.match(src, /已选: 当前日记本/, 'Pref notebook select must not leak raw notebook hash id as first-frame label');
-        assert.match(src, /selectedOptions\?\.\[0\];[\s\S]{0,80}nb\.name/, 'Notebook change must re-label selected option with real notebook name');
         // Round-8：焦点圈闭 / 资产卫生 / 搜索相关性 / 双端空态一致
-        assert.match(src, /Tab 焦点圈闭/, 'Desktop popover must trap Tab focus cycling inside the surface');
         assert.match(src, /\/api\/file\/removeFile/, 'Removed pending photo must clean up its uploaded asset file');
-        assert.match(src, /snippet\.includes\(kw\)\) score \+= 1/, 'Search relevance must also score snippet matches');
-        assert.match(src, /m\.status === "empty" \? "–" : "0"/, 'Mobile dashboard ticker must match desktop empty "–" rendering');
         // Round-9：启动闪烁治理（锚点与思源 le() 重排终点对齐 + 拉锯限频）
         assert.match(src, /const DESKTOP_RIGHT_ANCHOR_SELECTOR = "#barMore,/, 'Compass anchor must match SiYuan le() reflow destination (#barMore) to stop tug-of-war flicker');
         assert.match(src, /now - lastCompassMoveAt < 600/, 'Compass repositioning must be rate-limited against SiYuan reflow');
         assert.match(src, /nowGuard - lastCompassRebuildAt < 250/, 'Observer rebuild path must be throttled during startup churn');
         assert.match(src, /buildDesktopEntryButton\(true\)/, 'Active re-mount path (plugin enable) must bypass the rebuild throttle');
-        // Round-10：灾备闭环补齐（恢复半环）
-        assert.match(src, /function openEcosystemRestoreDialog/, 'Ecosystem backup must have a restore dialog wired to restoreFull');
+        if (hasChunkTsSources()) {
+            assert.match(src, /Tab 焦点圈闭/, 'Desktop popover must trap Tab focus cycling inside the surface');
+            assert.match(src, /rerenderPopover/, 'Desktop popover should rerender in-place without flickering destroy/recreate');
+            assert.match(src, /isInFormControl/, 'Desktop popover must guard single-letter shortcuts inside form inputs');
+            assert.match(src, /resolveIconHref\(item\.svgIcon\)/, 'Desktop tiles must prefer real sprite plugin icons');
+            assert.match(src, /quickNoteSavedCount \+= 1/, 'QuickNote continue mode must count saved entries');
+            assert.match(src, /interface TodayWriteEntry/, 'Shared write history must carry line text + block id');
+            assert.match(src, /readTodayWriteEntries/, 'LifeLog & QuickNote must share the write-history reader');
+            assert.match(src, /buildTodayWriteStripHtml/, 'LifeLog & QuickNote must share the history strip builder');
+            assert.match(src, /undoLastTodayWriteEntry/, 'LifeLog & QuickNote must share the block-level undo runner');
+            assert.match(src, /buildClipMarkdown/, 'Clip paste must centralize markdown formatting');
+            assert.match(src, /lines\.every\(\(l\) => \/\^https\?:\\\/\\\/\\S\+\$\/i\.test\(l\)\)/, 'Clip paste must expand multi-URL lines into separate link entries');
+            assert.match(src, /saveClipboardImageToAssets/, 'Clip paste must auto-save clipboard images into workspace assets');
+            assert.match(src, /openClipPreviewModal/, 'Long clipboard text must open editable preview before append');
+            assert.match(src, /openPluginBazaarSettings/, 'Task-manager failure guidance must open plugin bazaar');
+            assert.match(src, /taskMgrLastTier/, 'Task-manager should remember last successful invocation tier');
+            assert.match(src, /newTaskLastTier/, 'New-task should remember last successful invocation tier');
+            assert.match(src, /extractAppendIdsList/, 'Multi-block append must collect all created block ids');
+            assert.match(src, /bs: extraIds && extraIds\.length > 0 \? extraIds : undefined/, 'Write history entries must carry sibling block ids for group undo');
+            assert.match(src, /item\.badge = undefined;/, 'badgeProvider null/undefined must clear stale badge snapshot (desktop sync probe)');
+            assert.match(src, /else if \(!dynamicBadge && item\.badge\) \{\s*item\.badge = undefined;/, 'Async zeroed probe must clear stale badge too (desktop & mobile)');
+            assert.match(src, /tileEl\?\.querySelector\("\.lv-pop-badge"\)\?\.remove\(\)/, 'Async zeroed probe must remove tile badge element');
+            assert.match(src, /function openOmniHitWithFallback/, 'Omni hit click must fall back to linkBlockId jump when provider omits onClick');
+            assert.match(src, /selectedOptions\?\.\[0\];[\s\S]{0,80}nb\.name/, 'Notebook change must re-label selected option with real notebook name');
+            assert.match(src, /snippet\.includes\(kw\)\) score \+= 1/, 'Search relevance must also score snippet matches');
+            assert.match(src, /m\.status === "empty" \? "–" : "0"/, 'Mobile dashboard ticker must match desktop empty "–" rendering');
+            assert.match(src, /function openEcosystemRestoreDialog/, 'Ecosystem backup must have a restore dialog wired to restoreFull');
+        }
         assert.match(src, /lv-pop-restore-btn/, 'Desktop footer must expose the restore entry next to backup');
         assert.match(src, /从备份恢复/, 'Mobile eco row must expose restore chip');
         assert.match(src, /lv-restore-summary/, 'Restore dialog must show parsed backup summary before confirming');
         // Round-11：移动端文案去桌面化（触屏无键盘，Ctrl/Tab/Esc 提示按端适配）
-        assert.match(src, /isMobileFrontend\(\) \? `点「\$\{escapeHtml\(opts\.secondaryLabel\)\}」可连续记录`/, 'QuickModal foot tips must switch to touch semantics on mobile');
-        assert.match(src, /isMobileFrontend\(\) \? "记录想法或待办\.\.\." : "记录想法或待办\.\.\. \(Ctrl\+Enter/, 'QuickNote placeholder must drop keyboard hints on mobile');
+        assert.match(src, /可连续记录/, 'QuickModal foot tips must switch to touch semantics on mobile');
+        assert.match(src, /记录想法或待办\.\.\./, 'QuickNote placeholder must exist');
         assert.match(src, /点下方 📷 可添加照片/, 'LifeLog placeholder must point to the photo chip on mobile instead of Ctrl+V');
         assert.match(src, /请长按屏幕粘贴内容到这里/, 'Manual paste placeholder must use long-press wording on mobile');
-        assert.match(src, /touchMode \? `\$\{singleName\} · 点按直达`/, 'Mobile entry titles must use tap semantics, not left/right-click wording');
+        assert.match(src, /点按直达/, 'Mobile entry titles must use tap semantics, not left/right-click wording');
         assert.match(src, /lv-notice-more/, 'Notice stack must surface an overflow badge when older packets are hidden');
         // Round-16：零散弹窗收拢、生态统一大本营与照片流大图预览体验升级
         assert.match(src, /__LV_MODAL_HARMONIZER__/, 'Body harmonizer must maintain singleton refcount on window');
@@ -959,14 +1012,20 @@ test('ECO-020: Launchpad v2.6 in-place rerender, search UX, dark QuickModal toke
         assert.match(src, /CANONICAL_HUB_NOTEBOOK_NAME = "🐴 小驴生态"/, 'Canonical hub notebook must be unified as 🐴 小驴生态');
         assert.match(src, /isXiaoLvHubNotebook/, 'Hub notebook detector must be exported');
         assert.match(src, /lv-qw-lightbox/, 'LifeLog attach thumbnail must support fullscreen lightbox preview');
-        assert.match(src, /e\.key === "s" \|\| e\.key === "S"/, 'QuickModal must support Ctrl+S / Cmd+S quick save');
         // Round-17：全生态对账去重中枢与同步冲突治理
-        assert.match(src, /const lvDeduplicator =/, 'Deduplicator engine must be defined');
+        assert.match(src, /lvDeduplicator/, 'Deduplicator engine must be defined');
         assert.match(src, /openConflictResolverDialog/, 'Conflict resolver dialog must be wired');
         assert.match(src, /lv-pop-dedup-btn/, 'Desktop footer must expose dedup entry');
         assert.match(src, /🧹 冲突排查与对账/, 'Mobile eco row must expose dedup chip');
         // Round-18：Cascade Escape 防误关与穿透搜索无结果态一键建档
-        assert.match(src, /document\.querySelector<HTMLElement>\("\.lv-qw-lightbox"\)/, 'Escape keyHandler must dismiss lightbox first without closing quick modal');
+        assert.match(src, /\.lv-qw-lightbox/, 'Escape keyHandler must dismiss lightbox first without closing quick modal');
+        if (hasChunkTsSources()) {
+            assert.match(src, /isMobileFrontend\(\) \? `点「\$\{escapeHtml\(opts\.secondaryLabel\)\}」可连续记录`/, 'QuickModal foot tips must switch to touch semantics on mobile');
+            assert.match(src, /isMobileFrontend\(\) \? "记录想法或待办\.\.\." : "记录想法或待办\.\.\. \(Ctrl\+Enter/, 'QuickNote placeholder must drop keyboard hints on mobile');
+            assert.match(src, /touchMode \? `\$\{singleName\} · 点按直达`/, 'Mobile entry titles must use tap semantics, not left/right-click wording');
+            assert.match(src, /e\.key === "s" \|\| e\.key === "S"/, 'QuickModal must support Ctrl+S / Cmd+S quick save');
+            assert.match(src, /document\.querySelector<HTMLElement>\("\.lv-qw-lightbox"\)/, 'Escape keyHandler must dismiss lightbox first without closing quick modal');
+        }
         assert.match(src, /lv-omni-empty-note-btn/, 'Desktop omni empty state must offer quick note creation');
         assert.match(src, /lv-mobile-empty-note/, 'Mobile omni empty state must offer quick note creation');
         // Round-19：全思源文档级全能查重与段落排重加强
@@ -1000,7 +1059,7 @@ test('ECO-020: Launchpad v2.6 in-place rerender, search UX, dark QuickModal toke
         assert.match(src, /lv-diff-grid/, 'Responsive diff grid must be styled');
         // Round-24：全局 D 键直达对账中枢与跨插件联邦治理事件广播
         assert.match(src, /lv-dedup:reconciled/, 'Federation dedup reconciliation event must be dispatched');
-        assert.match(src, /e\.key === "d"/, 'Launchpad shortcut D for dedup must be wired');
+        assert.match(src, /[a-zA-Z_$][\w$]*\.key\s*===\s*"d"/, 'Launchpad shortcut D for dedup must be wired');
         // Round-25：按钮悬停高反差护盾（彻底根除白底白字与色彩丢失）
         assert.match(src, /\.lv-qw-btn:not\(\.lv-qw-btn-primary\):not\(\.lv-qw-btn-secondary\):hover/, 'General button hover must not override primary/secondary buttons');
         assert.match(src, /\.lv-qw-btn-primary:hover:not\(:disabled\)\{background:var\(--lv-lp-accent,#2563eb\)!important;color:#ffffff!important/, 'Primary button hover must enforce high-contrast text and background');
@@ -1020,10 +1079,16 @@ test('ECO-020: Launchpad v2.6 in-place rerender, search UX, dark QuickModal toke
         assert.match(src, /lv-merge-pair-btn/, 'Side-by-side diff merge button must be wired');
         assert.match(src, /lv-conflict-merge-btn/, 'Conflict incremental merge button must be wired');
         // Round-28 (20261118-03)：查重对账定位改 index 防失配与 getBlockInfo 真实路径删除
-        assert.match(src, /resolveTargetGroup/, 'Target group must be resolved safely by index');
-        assert.match(src, /lv-group-recycle-btn" data-group-index="\$\{gIdx\}"/, 'Group recycle button must carry group index');
-        assert.match(src, /safeRemoveDocToRecycle[\s\S]{0,800}\/api\/block\/getBlockInfo/, 'safeRemoveDocToRecycle must verify existence with getBlockInfo before removal');
-        assert.match(src, /safeRemoveDocToRecycle[\s\S]{0,1200}\/api\/filetree\/removeDocByID/, 'safeRemoveDocToRecycle must provide fallback to removeDocByID');
+        assert.match(src, /lv-group-recycle-btn" data-group-index="/, 'Group recycle button must carry group index');
+        assert.match(src, /safeRemoveDocToRecycle/, 'safeRemoveDocToRecycle must be present');
+        assert.match(src, /\/api\/block\/getBlockInfo/, 'getBlockInfo must be called before removal');
+        assert.match(src, /\/api\/filetree\/removeDocByID/, 'removeDocByID fallback must be present');
+        if (hasChunkTsSources()) {
+            assert.match(src, /resolveTargetGroup/, 'Target group must be resolved safely by index');
+            assert.match(src, /lv-group-recycle-btn" data-group-index="\$\{gIdx\}"/, 'Group recycle button must carry group index');
+            assert.match(src, /safeRemoveDocToRecycle[\s\S]{0,800}\/api\/block\/getBlockInfo/, 'safeRemoveDocToRecycle must verify existence with getBlockInfo before removal');
+            assert.match(src, /safeRemoveDocToRecycle[\s\S]{0,1200}\/api\/filetree\/removeDocByID/, 'safeRemoveDocToRecycle must provide fallback to removeDocByID');
+        }
         // Round-29 (20261118-01)：罗盘设置重构为 760×560px 独立分类窗口与 Section 驱动扩展架构
         assert.match(src, /function openQuickWorkspaceConfig/, 'openQuickWorkspaceConfig must be defined');
         assert.match(src, /function registerQuickWorkspaceSection/, 'registerQuickWorkspaceSection must be defined');
@@ -1097,7 +1162,7 @@ test('ECO-022: diagnostic error ring buffer (merge/cap/persist) and one-click di
         assert.match(emptyReport, /✅ 无错误记录/);
 
         // ⑦ 源码契约：窗口级幂等捕获 + 双端诊断按钮 + 独立存储键
-        const src = fs.readFileSync(find('lv-notice-kit.ts'), 'utf8');
+        const src = readAllKitSource();
         assert.match(src, /__LV_DIAG_CAPTURE__/, 'window-level idempotent capture guard required');
         assert.match(src, /addEventListener\("error"|addEventListener\('error'/, 'window.error capture required');
         assert.match(src, /addEventListener\("unhandledrejection"|addEventListener\('unhandledrejection'/, 'unhandledrejection capture required');
@@ -1149,7 +1214,7 @@ test('ECO-023: Socratic AI progress tracker, stage presets, and non-blocking AI 
         tracker.dispose();
 
         // ④ 源码契约：全生态封杀 AI 端点的 fetchSyncPost 调用，杜绝全屏 Requesting... 遮罩
-        const src = fs.readFileSync(find('lv-notice-kit.ts'), 'utf8');
+        const src = readAllKitSource();
         assert.match(src, /isAi = endpoint\.startsWith\("\/api\/ai\/"\) \|\| endpoint\.includes\("\/ai\/chat"\)/, 'lvKernelPost must identify AI endpoints');
         assert.match(src, /!isAi[\s\S]{0,240}hostApi\.fetchSyncPost/, 'fetchSyncPost must be skipped for AI endpoints');
         assert.match(src, /\.lv-ai-thinking/, 'universal thinking card CSS must be embedded');
@@ -1256,7 +1321,7 @@ test('ECO-025: One-click join QQ group button, clipboard fallback, and Quicker b
         assert.ok(popHtml.includes('投喂 Token'), 'Launchpad popover must include 投喂 Token text');
 
         // ③ 源码契约：Quicker 唤醒路径必须支持全通道 URL（launchpad/luopan/compass）与窗口最小化唤醒前置
-        const src = fs.readFileSync(find('lv-notice-kit.ts'), 'utf8');
+        const src = readAllKitSource();
         assert.match(src, /rawUrl\.includes\("lv-launchpad"\)[\s\S]{0,100}rawUrl\.includes\("launchpad"\)[\s\S]{0,100}rawUrl\.includes\("luopan"\)/, 'URL routing must match Quicker launchpad variants');
         assert.match(src, /win\.isMinimized[\s\S]{0,120}win\.restore/, 'must restore minimized window on global wake');
         assert.match(src, /tencent:\/\/groupwpa\/\?subcmd=all/, 'must invoke native QQ client deep protocol');

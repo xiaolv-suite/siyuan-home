@@ -5110,6 +5110,7 @@ function refreshEntryBadgeDot(): void {
 }
 
 const COMPASS_SVG = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="fill:none!important;stroke:currentColor!important;" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5" fill="none"/><path d="M17.5 2.5 21.5 6.5 17.5 10.5 13.5 6.5Z" fill="none"/><rect x="3" y="14" width="7" height="7" rx="1.5" fill="none"/><rect x="14" y="14" width="7" height="7" rx="1.5" fill="none"/></svg>`;
+const entryInnerHtml = (dotRectCss: string) => `${COMPASS_SVG}<span class="lv-entry-moon" aria-hidden="true" style="display:none;margin-left:2px;font-size:11px;line-height:1;">🌙</span><span class="lv-entry-dot" aria-hidden="true" style="display:none;position:absolute;${dotRectCss};border-radius:999px;background:var(--b3-theme-primary,#3576c7);box-shadow:0 0 0 1.5px var(--b3-theme-surface,#fff);pointer-events:none;"></span>`;
 let lastMobileTopbarTap = { ts: 0, x: 0, y: 0 };
 
 function buildMobileEntryButton(): boolean {
@@ -5125,8 +5126,9 @@ function buildMobileEntryButton(): boolean {
     btn.setAttribute("aria-label", "小驴罗盘");
     btn.setAttribute("aria-haspopup", "dialog");
     btn.setAttribute("title", "小驴罗盘 · 单击打开弹射坞，双击进入 LifeLog");
+    btn.style.position = "relative";
 
-    btn.innerHTML = `${COMPASS_SVG}<span class="lv-entry-moon" aria-hidden="true" style="display:none;margin-left:2px;font-size:11px;line-height:1;">🌙</span><span class="lv-entry-dot" aria-hidden="true" style="display:none;position:absolute;top:4px;right:4px;width:8px;height:8px;border-radius:999px;background:var(--b3-theme-primary,#3576c7);"></span>`;
+    btn.innerHTML = entryInnerHtml("top:4px;right:4px;width:6px;height:6px");
     btn.addEventListener("click", (ev) => {
         const now = Date.now();
         const cx = (ev as MouseEvent).clientX || 0;
@@ -6511,7 +6513,7 @@ function buildDesktopEntryButton(forceRebuild = false): boolean {
 
         const initialAllCount = getLaunchpadHub().getItems().length;
         btn.style.display = initialAllCount >= 1 ? "inline-flex" : "none";
-        btn.innerHTML = `${COMPASS_SVG}<span class="lv-entry-moon" aria-hidden="true" style="display:none;margin-left:2px;font-size:11px;line-height:1;">🌙</span><span class="lv-entry-dot" aria-hidden="true" style="display:none;position:absolute;top:4px;right:4px;width:7px;height:7px;border-radius:999px;background:var(--b3-theme-primary,#3576c7);"></span>`;
+        btn.innerHTML = entryInnerHtml("top:1px;right:1px;width:5.5px;height:5.5px");
 
         btn.addEventListener("click", () => {
 

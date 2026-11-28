@@ -3,6 +3,7 @@
     import { localDateKey } from "@/core/hub/rule";
     import UiIcon from "@/ui/icon.svelte";
     import { lvBackup, lvEcosystem, homeNotify, showMessage } from "@/libs/notice";
+    import { lvSnapshotVault } from "@/libs/lv-notice-kit";
 
     let {
         plugin,
@@ -42,6 +43,7 @@
     let importInput: HTMLInputElement | undefined = $state();
     let ecoImportInput: HTMLInputElement | undefined = $state();
     let ecoBackupBusy = $state(false);
+    let vaultBusy = $state(false);
     let v2MigrationBusy = $state(false);
     let v2MigrationStatus = $state("");
     let trashRevision = $state(0);
@@ -147,6 +149,39 @@
         } finally {
             ecoBackupBusy = false;
             if (target) target.value = "";
+        }
+    }
+
+    async function handleVaultBackupNow() {
+        if (vaultBusy) return;
+        vaultBusy = true;
+        try {
+            const res = await lvSnapshotVault.runBackupNow("siyuan-home");
+            if (res?.ok) {
+                homeNotify(t("settings.vaultBackupOk").replace("${n}", String(res.recordCount ?? 0)), 3200, "info");
+            } else if (res?.reason === "empty_store_refused" || res?.reason === "no_data_skip") {
+                homeNotify(t("settings.vaultBackupEmpty"), 3800, "info");
+            } else if (res?.reason === "revision_conflict") {
+                homeNotify(t("settings.vaultBackupConflict"), 4500, "error");
+            } else {
+                homeNotify(t("settings.vaultBackupFail").replace("${msg}", String(res?.reason || "unknown")), 4000, "error");
+            }
+        } catch (err) {
+            homeNotify(t("settings.vaultBackupFail").replace("${msg}", String(err instanceof Error ? err.message : err)), 4000, "error");
+        } finally {
+            vaultBusy = false;
+        }
+    }
+
+    async function handleOpenVaultRestoreWizard() {
+        if (vaultBusy) return;
+        vaultBusy = true;
+        try {
+            await lvSnapshotVault.openRestoreWizardDialog();
+        } catch (err) {
+            homeNotify(String(err instanceof Error ? err.message : err), 4000, "error");
+        } finally {
+            vaultBusy = false;
         }
     }
 </script>
@@ -256,6 +291,18 @@
             {/if}
         </div>
     </div>
+    <div class="lv-card lv-setcard" data-lv-vault-card="migration">
+        <div class="lv-setcard__title">{t("settings.vaultTitle")}</div>
+        <div class="lv-setcard__hint">{t("settings.vaultHint")}</div>
+        <div class="lv-setcard__actions">
+            <button type="button" class="b3-button b3-button--outline" disabled={vaultBusy || saving || isGuestMode} aria-busy={vaultBusy} onclick={handleVaultBackupNow}>
+                <UiIcon name="archive" size={13} /> {t("settings.vaultBackupNow")}
+            </button>
+            <button type="button" class="b3-button b3-button--outline" disabled={vaultBusy || saving || isGuestMode} onclick={handleOpenVaultRestoreWizard}>
+                <UiIcon name="history" size={13} /> {t("settings.vaultRestoreWizard")}
+            </button>
+        </div>
+    </div>
     <div class="lv-card lv-setcard">
         <div class="lv-setcard__title">{t("settings.v2MigrateTitle")}</div>
         <div class="lv-setcard__hint">{t("settings.v2MigrateHint")}</div>
@@ -353,6 +400,19 @@
         <div class="lv-ecosystem-status-banner" style="margin-top:8px; padding:10px 14px; background:var(--lv-surface); border:1px solid var(--lv-accent-line); border-radius:var(--lv-r-card); font-size:12.5px; color:var(--lv-tx-1); display:flex; align-items:center; gap:8px;">
             <UiIcon name="sparkle" size={16} />
             <b style="color:var(--lv-accent);">{lvEcosystem.getStatusBadgeText()}</b>
+        </div>
+    </div>
+
+    <div class="lv-card lv-setcard" data-lv-vault-card="ecosystem">
+        <div class="lv-setcard__title">{t("settings.vaultTitle")}</div>
+        <div class="lv-setcard__hint">{t("settings.vaultHint")}</div>
+        <div class="lv-setcard__actions">
+            <button type="button" class="b3-button b3-button--outline" disabled={vaultBusy || isGuestMode} aria-busy={vaultBusy} onclick={handleVaultBackupNow}>
+                <UiIcon name="archive" size={13} /> {t("settings.vaultBackupNow")}
+            </button>
+            <button type="button" class="b3-button b3-button--outline" disabled={vaultBusy || isGuestMode} onclick={handleOpenVaultRestoreWizard}>
+                <UiIcon name="history" size={13} /> {t("settings.vaultRestoreWizard")}
+            </button>
         </div>
     </div>
 

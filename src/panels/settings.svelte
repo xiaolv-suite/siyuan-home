@@ -279,7 +279,7 @@
         diagnosticsBusy = "health";
         try {
             const { executeDeepHealthCheck } = await import("@/core/settings-maintenance");
-            await executeDeepHealthCheck(plugin, t, showMessage);
+            await executeDeepHealthCheck(plugin, t, showMessage, Dialog);
         } finally {
             diagnosticsBusy = null;
         }

@@ -1198,12 +1198,13 @@ export async function executeHomeV2Rollback(plugin: any) {
     return rollbackFromMigration(transport, { storagePrefix: HOME_STORAGE_PREFIX });
 }
 
-const SECRET_FIELD_NAME_REGEX = /api[-_]?key|fallback[-_]?key|token|secret|password|credential|private[-_]?key/i;
+const SECRET_FIELD_NAME_REGEX = /api[-_]?key|fallback[-_]?key|token|secret|password|credential|private[-_]?key|webhookUrl|barkUrl/i;
 const PLAINTEXT_SECRET_VALUE_REGEXES = [
     /sk-[A-Za-z0-9_-]{8,}/g,
     /Bearer\s+[A-Za-z0-9._-]{6,}/gi,
     /ghp_[A-Za-z0-9]{10,}/g,
     /xox[baprs]-[A-Za-z0-9-]{8,}/g,
+    /https?:\/\/api\.day\.app\/[^\s"']+/gi,
 ];
 
 export function sanitizeValueForDr(value: unknown): unknown {

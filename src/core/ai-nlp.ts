@@ -3,9 +3,50 @@
  * 基于全生态统一 AI 网关 (lvAi)，支持免 Key 共享、自动并发限流与离线规则降级
  */
 import { lvAi } from "@/libs/notice";
+import {
+    assertLvAiChannelAllowed,
+    getLvEcosystemToggles,
+    LvAiPolicyBlockedError,
+    resolveLvAiDestinationLabel,
+} from "@/libs/lv-notice-kit";
+import type { LvAiDestinationInfo } from "@/libs/lv-ai-gate";
 import { parseQuickAdd, type QuickAddResult } from "./quick-add";
 import { localDateKey } from "./hub/rule";
 import type { Reminder } from "@/types";
+
+export { LvAiPolicyBlockedError };
+
+export function resolveHomeAiDestinationInfo(): LvAiDestinationInfo {
+    const toggles = getLvEcosystemToggles();
+    const cfg = lvAi.getConfig?.() as { endpoint?: string; apiKey?: string; hasSecret?: boolean; publicFreeEnabled?: boolean } | null;
+    if (toggles.aiSiyuanOnly === true) {
+        return resolveLvAiDestinationLabel({ channel: "siyuan", endpoint: "/api/ai/editor/chat" });
+    }
+    if (cfg?.endpoint || cfg?.apiKey || cfg?.hasSecret) {
+        return resolveLvAiDestinationLabel({
+            channel: "user_custom",
+            endpoint: cfg.endpoint || "https://api.deepseek.com/v1",
+        });
+    }
+    if (cfg?.publicFreeEnabled) {
+        return resolveLvAiDestinationLabel({ channel: "public_free" });
+    }
+    return resolveLvAiDestinationLabel({ channel: "siyuan", endpoint: "/api/ai/editor/chat" });
+}
+
+export function assertHomeAiChannelAllowed(ctx?: {
+    channel?: string;
+    endpoint?: string;
+    url?: string;
+    usesSharedKey?: boolean;
+    expectedOrigin?: string;
+}): LvAiDestinationInfo & { pluginId: string } {
+    return assertLvAiChannelAllowed({
+        source: "siyuan-home",
+        pluginId: "siyuan-home",
+        ...ctx,
+    });
+}
 
 export function parseSseEventStreamText(raw: string): string {
     if (!raw || typeof raw !== "string") return "";
@@ -107,36 +148,62 @@ async function readSseResponseBody(res: Response): Promise<string> {
     return "";
 }
 
+function isPolicyBlockedError(err: unknown): err is LvAiPolicyBlockedError {
+    return Boolean(
+        err instanceof LvAiPolicyBlockedError ||
+            (err && typeof err === "object" && (err as { name?: string }).name === "LvAiPolicyBlockedError"),
+    );
+}
+
 async function requestSseEditorChat(
     messages: Array<{ role: string; content: string }>,
     options?: { temperature?: number; signal?: AbortSignal; taskType?: string },
 ): Promise<string | null> {
     const signal = options?.signal;
+    const toggles = getLvEcosystemToggles();
     try {
         const w = (typeof window !== "undefined" ? window : {}) as Record<string, any>;
         const router = w.LvAiRouter || w.__LV_AI_ROUTER__;
         if (router && typeof router.chat === "function") {
             const outcome = await router.chat({
+                source: "siyuan-home",
                 messages,
                 taskType: options?.taskType ?? "extract",
                 temperature: options?.temperature,
+                preferredProvider: toggles.aiSiyuanOnly ? "siyuan" : undefined,
                 signal,
             });
             if (outcome?.ok && typeof outcome.content === "string" && outcome.content.trim()) {
+                if (outcome.provider && outcome.provider !== "siyuan" && outcome.provider !== "rule_fallback") {
+                    assertHomeAiChannelAllowed({ channel: outcome.provider });
+                }
                 return outcome.content.trim();
+            }
+            if (outcome?.blockedCode === "ai_siyuan_only" || outcome?.blockedCode === "ai_shared_key_denied") {
+                throw new LvAiPolicyBlockedError(outcome.blockedCode, "siyuan-home", outcome.provider || "user_custom");
             }
         }
         if (w.lvAiHub && typeof w.lvAiHub.runTask === "function") {
+            const contextText = messages.map((m) => m.content).join("\n\n");
             const res = await w.lvAiHub.runTask({
+                sourcePlugin: "siyuan-home",
                 capability: "L2",
                 taskType: options?.taskType ?? "extract",
+                preferredTier: toggles.aiSiyuanOnly ? "siyuan" : undefined,
+                context: { text: contextText },
                 messages,
                 signal,
             });
-            if (res?.content && typeof res.content === "string" && res.content.trim()) return res.content.trim();
+            const hubText =
+                (typeof res?.content === "string" ? res.content : "") ||
+                (typeof res?.blocks?.[0]?.text === "string" ? res.blocks[0].text : "");
+            if (hubText.trim()) {
+                return hubText.trim();
+            }
         }
         // 思源 v3.8.12 原生 SSE AI 端点（使用标准 taskID/ids/history/input/action 协议并逐帧解析 SSE）
         if (typeof fetch === "function" && typeof location !== "undefined" && location.protocol?.startsWith("http")) {
+            assertHomeAiChannelAllowed({ channel: "siyuan", endpoint: "/api/ai/editor/chat" });
             const systemParts = messages.filter((m) => m.role === "system").map((m) => m.content.trim()).filter(Boolean);
             const nonSystem = messages.filter((m) => m.role !== "system");
             const lastMsg = nonSystem[nonSystem.length - 1]?.content ?? "";
@@ -190,7 +257,10 @@ async function requestSseEditorChat(
                 }
             }
         }
-    } catch { /* fallback to lvAi.chat / local rule */ }
+    } catch (err) {
+        if (isPolicyBlockedError(err)) throw err;
+        /* fallback to lvAi.chat / local rule */
+    }
     return null;
 }
 
@@ -200,8 +270,16 @@ export async function runUnifiedAiPrompt(
 ): Promise<{ content: string } | null> {
     const sseText = await requestSseEditorChat(messages, options);
     if (sseText) return { content: sseText };
+    const cfg = lvAi.getConfig?.() as { endpoint?: string; apiKey?: string } | null;
+    const rawEndpoint = cfg?.endpoint || "https://api.deepseek.com/v1";
+    const usesSharedKey = !(cfg?.apiKey && cfg.apiKey.trim());
+    assertHomeAiChannelAllowed({
+        channel: "user_custom",
+        endpoint: rawEndpoint,
+        usesSharedKey,
+    });
     const response = await lvAi.chat({
-        source: "管家",
+        source: "siyuan-home",
         messages,
         temperature: options?.temperature ?? 0.2,
         priority: "high",
@@ -213,6 +291,10 @@ export async function runUnifiedAiPrompt(
 export interface ParsedAiQuickEntry extends QuickAddResult {
     /** 是否成功由大语言模型增强解析（false 为本地规则引擎回退） */
     isAiParsed: boolean;
+    /** 是否触发全生态 AI 隐私闸门拦截（仅思源 AI 或未授权共享 Key） */
+    policyBlocked?: boolean;
+    /** 目标通道人类可读标签 */
+    destinationLabel?: string;
 }
 
 export interface LifeHealthAuditResult {
@@ -226,6 +308,10 @@ export interface LifeHealthAuditResult {
     upcomingCount: number;
     /** 扫描日期 */
     auditDate: string;
+    /** 是否触发全生态 AI 隐私闸门拦截 */
+    policyBlocked?: boolean;
+    /** 目标通道人类可读标签 */
+    destinationLabel?: string;
 }
 
 /**
@@ -235,7 +321,7 @@ export interface LifeHealthAuditResult {
  */
 export async function parseQuickEntryWithAi(
     input: string,
-    options?: { signal?: AbortSignal; now?: Date }
+    options?: { signal?: AbortSignal; now?: Date; throwOnPolicyBlock?: boolean }
 ): Promise<ParsedAiQuickEntry> {
     const raw = String(input ?? "").trim();
     if (!raw) {
@@ -258,6 +344,8 @@ export async function parseQuickEntryWithAi(
         };
     }
 
+    const destLabel = resolveHomeAiDestinationInfo().label;
+    let policyBlocked = false;
     try {
         const systemPrompt = `你是一个家庭生活管家 AI 助理。请从用户的日常一句话输入中，提取结构化生活备忘或记账数据。
 请必须且仅输出一个合法的 JSON 对象，不要包含 markdown 标记代码块（禁止出现 \`\`\`json 等标记），不要输出任何解释说明。
@@ -312,15 +400,21 @@ JSON 字段规范：
                 cycleToken: fallback.cycleToken,
                 recurrenceAnchor: fallback.recurrenceAnchor,
                 isAiParsed: true,
+                destinationLabel: destLabel,
             };
         }
-    } catch {
+    } catch (err) {
+        if (isPolicyBlockedError(err)) {
+            if (options?.throwOnPolicyBlock) throw err;
+            policyBlocked = true;
+        }
         /* 网络未通或未配 Key 时平滑回退 */
     }
 
     return {
         ...fallback,
         isAiParsed: false,
+        ...(policyBlocked ? { policyBlocked: true, destinationLabel: resolveLvAiDestinationLabel({ channel: "rule_fallback" }).label } : {}),
     };
 }
 
@@ -330,7 +424,7 @@ JSON 字段规范：
  */
 export async function auditLifeHealthWithAi(
     plugin: any,
-    options?: { signal?: AbortSignal; now?: Date }
+    options?: { signal?: AbortSignal; now?: Date; throwOnPolicyBlock?: boolean }
 ): Promise<LifeHealthAuditResult> {
     const now = options?.now ?? new Date();
     const todayISO = localDateKey(now);
@@ -362,6 +456,8 @@ export async function auditLifeHealthWithAi(
         totalTracked: reminders.length,
     };
 
+    const destLabel = resolveHomeAiDestinationInfo().label;
+    let policyBlocked = false;
     try {
         if (options?.signal?.aborted) {
             throw new DOMException("Aborted", "AbortError");
@@ -389,9 +485,14 @@ export async function auditLifeHealthWithAi(
                 urgentCount,
                 upcomingCount,
                 auditDate: todayISO,
+                destinationLabel: destLabel,
             };
         }
-    } catch {
+    } catch (err) {
+        if (isPolicyBlockedError(err)) {
+            if (options?.throwOnPolicyBlock) throw err;
+            policyBlocked = true;
+        }
         /* 离线回退 */
     }
 
@@ -433,5 +534,6 @@ export async function auditLifeHealthWithAi(
         urgentCount,
         upcomingCount,
         auditDate: todayISO,
+        ...(policyBlocked ? { policyBlocked: true, destinationLabel: resolveLvAiDestinationLabel({ channel: "rule_fallback" }).label } : {}),
     };
 }

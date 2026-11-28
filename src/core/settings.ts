@@ -7,6 +7,7 @@ import type { Plugin } from "siyuan";
 import type { HomeSettings, FamilyMember, MemberRole, CheckinBinding } from "@/types";
 import { BUILT_IN_MODULES } from "./modules";
 import { DEFAULT_AVATAR, normalizeAvatarImage, normalizeAvatarText } from "./avatar";
+import { scheduleHomeVaultBackup } from "./vault-trigger";
 
 const SETTINGS_NAME = "settings.json";
 /** Settings dialogs and avatar/member editors can save concurrently.  Queue
@@ -301,11 +302,13 @@ export async function saveSettings(plugin: Plugin, settings: HomeSettings): Prom
         try {
             await plugin.saveData(SETTINGS_NAME, snapshot);
             lastSerializedSettingsByPlugin.set(plugin, json);
+            scheduleHomeVaultBackup(plugin);
         } catch (e1) {
             await new Promise((r) => setTimeout(r, 300));
             try {
                 await plugin.saveData(SETTINGS_NAME, snapshot);
                 lastSerializedSettingsByPlugin.set(plugin, json);
+                scheduleHomeVaultBackup(plugin);
             } catch {
                 throw new Error(`settings save failed after retry: ${errText(e1)}`);
             }

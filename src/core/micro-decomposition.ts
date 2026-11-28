@@ -9,7 +9,14 @@
 import type { Reminder } from "@/types";
 import { localDateKey } from "./hub/rule";
 import { withRuntime } from "./hub/actions";
-import { lvAi, lvAutomation, lvLaunchpad } from "@/libs/lv-notice-kit";
+import {
+    assertLvAiChannelAllowed,
+    getLvEcosystemToggles,
+    lvAi,
+    lvAutomation,
+    lvLaunchpad,
+} from "@/libs/lv-notice-kit";
+import { isLvPluginSharedKeyAllowed } from "@/libs/lv-ai-gate";
 import { runUnifiedAiPrompt } from "./ai-nlp";
 
 export const STALE_POSTPONE_THRESHOLD = 3;
@@ -104,23 +111,31 @@ export function isAiConfigured(
     getConfigImpl?: () => { apiKey?: string; hasSecret?: boolean; publicFreeEnabled?: boolean; [key: string]: any } | null,
 ): boolean {
     try {
+        const toggles = getLvEcosystemToggles();
         if (getConfigImpl) {
             const cfg = getConfigImpl();
+            if (toggles.aiSiyuanOnly) return false;
+            const hasUserKey = Boolean(cfg?.apiKey && cfg.apiKey.trim().length > 0);
+            if (!hasUserKey && (cfg?.hasSecret === true || cfg?.publicFreeEnabled === true) && !isLvPluginSharedKeyAllowed("siyuan-home")) {
+                return false;
+            }
             return Boolean(
                 cfg?.hasSecret === true ||
                 cfg?.publicFreeEnabled === true ||
-                (cfg?.apiKey && cfg.apiKey.trim().length > 0),
+                hasUserKey,
             );
-        }
-        const cfg = lvAi.getConfig() as { apiKey?: string; hasSecret?: boolean; publicFreeEnabled?: boolean } | null;
-        if (cfg?.hasSecret === true || cfg?.publicFreeEnabled === true || (cfg?.apiKey && cfg.apiKey.trim().length > 0)) {
-            return true;
         }
         const w = (typeof window !== "undefined" ? window : {}) as Record<string, any>;
         if ((w.LvAiRouter && typeof w.LvAiRouter.chat === "function") ||
             (w.__LV_AI_ROUTER__ && typeof w.__LV_AI_ROUTER__.chat === "function") ||
             (w.lvAiHub && typeof w.lvAiHub.runTask === "function") ||
             (Array.isArray(w.siyuan?.config?.secrets?.items) && w.siyuan.config.secrets.items.length > 0)) {
+            return true;
+        }
+        if (toggles.aiSiyuanOnly) return false;
+        const cfg = lvAi.getConfig() as { apiKey?: string; hasSecret?: boolean; publicFreeEnabled?: boolean } | null;
+        if (cfg?.apiKey && cfg.apiKey.trim().length > 0) return true;
+        if ((cfg?.hasSecret === true || cfg?.publicFreeEnabled === true) && isLvPluginSharedKeyAllowed("siyuan-home")) {
             return true;
         }
         return false;
@@ -135,8 +150,23 @@ export function isAiConfigured(
 export async function requestAiDecomposition(options: AiDecompositionOptions): Promise<string[]> {
     const { reminder, signal, chatImpl, getConfigImpl } = options;
 
-    if (getConfigImpl && !isAiConfigured(getConfigImpl)) {
-        throw new Error("AI_NOT_CONFIGURED");
+    if (getConfigImpl) {
+        const cfg = getConfigImpl();
+        const hasRawCfg = Boolean(
+            cfg?.hasSecret === true ||
+            cfg?.publicFreeEnabled === true ||
+            (cfg?.apiKey && cfg.apiKey.trim().length > 0),
+        );
+        if (!hasRawCfg) {
+            throw new Error("AI_NOT_CONFIGURED");
+        }
+        assertLvAiChannelAllowed({
+            source: "siyuan-home",
+            pluginId: "siyuan-home",
+            channel: cfg?.publicFreeEnabled && !cfg?.apiKey && !cfg?.hasSecret ? "public_free" : "user_custom",
+            endpoint: cfg?.endpoint || "https://api.deepseek.com/v1",
+            usesSharedKey: !(cfg?.apiKey && cfg.apiKey.trim()),
+        });
     }
     const useCustomChat = typeof chatImpl === "function";
     if (!getConfigImpl && useCustomChat && !isAiConfigured()) {
@@ -157,15 +187,25 @@ export async function requestAiDecomposition(options: AiDecompositionOptions): P
     ): Promise<{ content: string }> => {
         if (useCustomChat) {
             return chatImpl!({
-                source: "管家",
+                source: "siyuan-home",
                 messages: msgs,
                 temperature,
                 signal,
             });
         }
         if (getConfigImpl) {
+            const cfg = getConfigImpl();
+            const rawEndpoint = cfg?.endpoint || "https://api.deepseek.com/v1";
+            const usesSharedKey = !(cfg?.apiKey && cfg.apiKey.trim());
+            assertLvAiChannelAllowed({
+                source: "siyuan-home",
+                pluginId: "siyuan-home",
+                channel: cfg?.publicFreeEnabled && !cfg?.apiKey && !cfg?.hasSecret ? "public_free" : "user_custom",
+                endpoint: rawEndpoint,
+                usesSharedKey,
+            });
             return lvAi.chat({
-                source: "管家",
+                source: "siyuan-home",
                 messages: msgs,
                 temperature,
                 signal,

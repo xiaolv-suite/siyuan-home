@@ -6,6 +6,7 @@ import type { Plugin } from "siyuan";
 import type { Reminder } from "@/types";
 import type { HubRuntime, AdhocMemo, ReminderNamedView } from "./runtime-types";
 import { lvWithSyncRetry } from "@/libs/lv-notice-kit";
+import { scheduleHomeVaultBackup } from "../vault-trigger";
 
 export const RUNTIME_NAME = "hub-runtime.json";
 
@@ -389,4 +390,5 @@ export async function persistRuntimeSnapshot(plugin: Plugin, snapshot: HubRuntim
     if (lastSerializedByPlugin.get(plugin) === fingerprint) return;
     await lvWithSyncRetry(() => plugin.saveData(RUNTIME_NAME, snapshot));
     lastSerializedByPlugin.set(plugin, fingerprint);
+    scheduleHomeVaultBackup(plugin);
 }

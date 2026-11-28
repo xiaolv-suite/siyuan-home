@@ -7,6 +7,7 @@ import { confirm } from "@/libs/dialog";
 import { bindDialogA11y } from "./dialog-a11y";
 import { escapeHtml } from "./modal-shell";
 import { localDateKey } from "./hub/rule";
+import { sanitizeHomeSettingsForBackup } from "./vault-adapter";
 import { uiIcon } from "@/ui/icons";
 import type { HomeSettings } from "@/types";
 
@@ -24,13 +25,14 @@ export function cloneSettings(source: HomeSettings): HomeSettings {
 export function exportSettingsJson(plugin: any, t: (k: string) => string): void {
     if (typeof document === "undefined") return;
     confirm(t("settings.exportWarningTitle"), t("settings.exportWarningBody"), () => {
-        const payload = JSON.stringify(plugin.settings, null, 2);
+        const sanitized = sanitizeHomeSettingsForBackup(plugin.settings);
+        const payload = JSON.stringify(sanitized, null, 2);
         const blob = new Blob([payload], { type: "application/json" });
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
         a.download = `siyuan-home-settings-${localDateKey()}.json`;
         a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 0);
+        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     });
 }
 
@@ -97,24 +99,36 @@ export async function openDiagnosticsPreviewDialog(
             </div>
         </div>
         <div class="b3-dialog__action">
-            <button class="b3-button b3-button--cancel" id="lv-diag-copy-summary">${uiIcon("copy", "", 13)} 复制脱敏摘要</button>
+            <button type="button" class="b3-button b3-button--outline" id="lv-diag-deep-health">${uiIcon("search", "", 13)} ${t("diag.health") !== "diag.health" ? t("diag.health") : "31 台账深度体检"}</button>
+            <button type="button" class="b3-button b3-button--cancel" id="lv-diag-copy-summary">${uiIcon("copy", "", 13)} 复制脱敏摘要</button>
             <span class="fn__flex-1"></span>
-            <button class="b3-button b3-button--cancel" id="lv-diag-close">${t("close")}</button>
+            <button type="button" class="b3-button b3-button--cancel" id="lv-diag-close">${t("close")}</button>
         </div>`,
-        width: "min(520px, 94vw)",
+        width: "min(560px, 94vw)",
     });
 
-    (dlg.element.querySelector("#lv-diag-close") as HTMLButtonElement).onclick = () => dlg.destroy();
+    const closeEl = dlg.element?.querySelector?.("#lv-diag-close") as HTMLButtonElement | null;
+    if (closeEl) closeEl.onclick = () => dlg.destroy();
     bindDialogA11y({ dlg });
-    (dlg.element.querySelector("#lv-diag-copy-summary") as HTMLButtonElement).onclick = async () => {
-        try {
-            const summaryText = `【小驴管家健康诊断摘要】\n- 版本：v${payload.plugin}\n- 启用模块：${payload.enabledModules?.join("、")}\n- 台账就绪：${provisionedCount}/${totalCount}\n- 扫描异常：${errorCount}\n- 生成时间：${payload.generatedAt}`;
-            await navigator.clipboard.writeText(summaryText);
-            showMessageFn(t("copied") !== "copied" ? t("copied") : "已复制", 2000, "info");
-        } catch {
-            showMessageFn(t("ledger.copyAsImageFail"), 3000, "error");
-        }
-    };
+    const deepHealthBtn = dlg.element?.querySelector?.("#lv-diag-deep-health") as HTMLButtonElement | null;
+    if (deepHealthBtn) {
+        deepHealthBtn.onclick = () => {
+            dlg.destroy();
+            void executeDeepHealthCheck(plugin, t, showMessageFn, DialogCls);
+        };
+    }
+    const copyEl = dlg.element?.querySelector?.("#lv-diag-copy-summary") as HTMLButtonElement | null;
+    if (copyEl) {
+        copyEl.onclick = async () => {
+            try {
+                const summaryText = `【小驴管家健康诊断摘要】\n- 版本：v${payload.plugin}\n- 启用模块：${payload.enabledModules?.join("、")}\n- 台账就绪：${provisionedCount}/${totalCount}\n- 扫描异常：${errorCount}\n- 生成时间：${payload.generatedAt}`;
+                await navigator.clipboard.writeText(summaryText);
+                showMessageFn(t("copied") !== "copied" ? t("copied") : "已复制", 2000, "info");
+            } catch {
+                showMessageFn(t("ledger.copyAsImageFail"), 3000, "error");
+            }
+        };
+    }
 }
 
 export async function exportDiagnosticsPackage(
@@ -275,16 +289,215 @@ export async function executeDuplicateLedgerCheck(
     }
 }
 
+function fieldDisplayName(t: (k: string) => string, colKey: string): string {
+    const label = t(`field.${colKey}`);
+    return label && label !== `field.${colKey}` ? label : colKey;
+}
+
+function moduleDisplayName(t: (k: string) => string, moduleId: string): string {
+    const label = t(`module.${moduleId}`);
+    return label && label !== `module.${moduleId}` ? label : moduleId;
+}
+
+export interface ModuleHealthGuidance {
+    moduleId: string;
+    moduleName: string;
+    ok: boolean;
+    canAdditiveRepair: boolean;
+    hasTypeDrift: boolean;
+    headline: string;
+    hint: string;
+    rows?: number;
+}
+
+export function buildModuleHealthGuidance(mod: any, t: (k: string) => string): ModuleHealthGuidance {
+    const moduleName = moduleDisplayName(t, mod.moduleId);
+    const missingCols: string[] = Array.isArray(mod.missingColumns) ? mod.missingColumns : [];
+    const typeDrifts: Array<{ colKey: string; expectedType?: string; actualType?: string }> = Array.isArray(mod.typeDrifts)
+        ? mod.typeDrifts
+        : [];
+    const errTextVal = String(mod.error || "");
+    const notProvisioned = errTextVal === "not provisioned";
+    const docMissing = errTextVal.includes("ledger document missing");
+
+    if (mod.ok) {
+        return {
+            moduleId: mod.moduleId,
+            moduleName,
+            ok: true,
+            canAdditiveRepair: false,
+            hasTypeDrift: false,
+            headline: settingHintText(t, `正常（${mod.rows ?? 0} 条记录）`, `Healthy (${mod.rows ?? 0} rows)`),
+            hint: "",
+            rows: mod.rows,
+        };
+    }
+
+    const parts: string[] = [];
+    const hints: string[] = [];
+    let canAdditiveRepair = false;
+
+    if (notProvisioned) {
+        parts.push(settingHintText(t, "尚未建立台账", "Ledger not initialized"));
+        hints.push(settingHintText(t, "可一键初始化对应台账文档与字段，不会影响其他模块。", "You can initialize this ledger safely without affecting other modules."));
+        canAdditiveRepair = true;
+    } else if (docMissing) {
+        parts.push(settingHintText(t, "台账文档未找到（可能已移入回收站）", "Ledger document not found (possibly deleted or in trash)"));
+        hints.push(settingHintText(t, "请先检查回收站，或一键重新建库找回。", "Check the trash first, or rebuild the ledger cleanly."));
+        canAdditiveRepair = true;
+    }
+
+    if (missingCols.length > 0) {
+        const names = missingCols.slice(0, 4).map((c) => fieldDisplayName(t, c)).join("、");
+        const suffix = missingCols.length > 4 ? ` 等 ${missingCols.length} 项` : "";
+        parts.push(settingHintText(t, `缺少 ${missingCols.length} 个推荐字段（${names}${suffix}）`, `Missing ${missingCols.length} field(s)`));
+        hints.push(settingHintText(t, "补充缺失字段仅追加新列，绝不覆盖您已有的台账行与数据。", "Adding missing columns only appends new fields and never overwrites existing rows."));
+        canAdditiveRepair = true;
+    }
+
+    if (typeDrifts.length > 0) {
+        const driftNames = typeDrifts.slice(0, 3).map((d) => fieldDisplayName(t, d.colKey)).join("、");
+        parts.push(settingHintText(t, `字段格式有调整（${driftNames}）`, `Field format adjusted (${driftNames})`));
+        hints.push(settingHintText(t, "已完整保留您的原有字段与数据，绝不静默覆盖；如需整理可前往台账核对。", "Your original column and data are preserved untouched; open the ledger to review if needed."));
+    }
+
+    if (mod.complete === false) {
+        parts.push(settingHintText(t, "数据读取未完整", "Incomplete read"));
+        hints.push(settingHintText(t, "建议前往台账页刷新或检查思源索引状态。", "Open the ledger to refresh or verify indexing."));
+    }
+
+    if (parts.length === 0 && errTextVal) {
+        parts.push(errTextVal);
+        hints.push(settingHintText(t, "可先定位到对应台账查看详情。", "Open the corresponding ledger to inspect."));
+    }
+
+    return {
+        moduleId: mod.moduleId,
+        moduleName,
+        ok: false,
+        canAdditiveRepair,
+        hasTypeDrift: typeDrifts.length > 0,
+        headline: parts.join(" · "),
+        hint: hints.join(" "),
+        rows: mod.rows,
+    };
+}
+
+export function openHealthCheckReportDialog(
+    report: { at: string; modules: any[] },
+    plugin: any,
+    t: (k: string) => string,
+    DialogCls: any,
+    showMessageFn: (msg: string, timeout?: number, type?: string) => void,
+): void {
+    if (typeof document === "undefined") return;
+    const items = report.modules.map((m) => buildModuleHealthGuidance(m, t));
+    const okCount = items.filter((it) => it.ok).length;
+    const issues = items.filter((it) => !it.ok);
+    const healthy = items.filter((it) => it.ok);
+
+    const issuesHtml =
+        issues.length === 0
+            ? `<div class="lv-diag-stat-card" style="padding:14px; text-align:center;">
+                <b style="color:var(--lv-accent);">✅ ${escapeHtml(settingHintText(t, `全部 ${items.length} 个已启用台账结构健康`, `All ${items.length} enabled ledgers are healthy`))}</b>
+                <div class="lv-caption" style="margin-top:4px;">${escapeHtml(settingHintText(t, "只读巡检完成，未对您的任何文档或数据做修改。", "Read-only inspection completed with zero data modifications."))}</div>
+               </div>`
+            : issues
+                  .map(
+                      (it) => `<div class="lv-diag-error-card" data-health-module="${escapeHtml(it.moduleId)}" style="display:flex;flex-direction:column;gap:6px;padding:10px 12px;margin-bottom:8px;">
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                            <b>${escapeHtml(it.moduleName)}</b>
+                            <span class="lv-caption lv-tx-danger">${escapeHtml(it.headline)}</span>
+                        </div>
+                        ${it.hint ? `<div class="lv-caption ft__on-surface">${escapeHtml(it.hint)}</div>` : ""}
+                        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:2px;">
+                            ${
+                                it.canAdditiveRepair && typeof plugin?.repairModule === "function"
+                                    ? `<button type="button" class="b3-button b3-button--outline lv-btn-xs lv-health-repair-btn" data-module-id="${escapeHtml(it.moduleId)}">${escapeHtml(settingHintText(t, "一键安全补齐", "Safe repair"))}</button>`
+                                    : ""
+                            }
+                            ${
+                                typeof plugin?.openModuleTab === "function"
+                                    ? `<button type="button" class="b3-button b3-button--outline lv-btn-xs lv-health-locate-btn" data-module-id="${escapeHtml(it.moduleId)}">${escapeHtml(settingHintText(t, "前往定位", "Open ledger"))}</button>`
+                                    : ""
+                            }
+                        </div>
+                      </div>`,
+                  )
+                  .join("");
+
+    const healthyHtml =
+        healthy.length > 0
+            ? `<div class="lv-caption ft__on-surface" style="margin-top:10px;line-height:1.7;">
+                <b>${escapeHtml(settingHintText(t, `状态正常的台账（${healthy.length}）：`, `Healthy ledgers (${healthy.length}):`))}</b>
+                ${healthy.map((h) => `${escapeHtml(h.moduleName)}(${h.rows ?? 0})`).join(" · ")}
+               </div>`
+            : "";
+
+    const dlg = new DialogCls({
+        title: `🩺 ${escapeHtml(t("diag.health") !== "diag.health" ? t("diag.health") : "台账只读健康体检")}`,
+        content: `<div class="b3-dialog__content lv-dialog-scroll-body">
+            <div class="lv-caption ft__on-surface" style="margin-bottom:10px;">
+                ${escapeHtml(settingHintText(t, `已检查 ${items.length} 个台账：${okCount} 个正常，${issues.length} 个需关注（只读诊断，绝不覆盖用户原数据）`, `Checked ${items.length} ledgers: ${okCount} healthy, ${issues.length} need attention (read-only)`))}
+            </div>
+            ${issuesHtml}
+            ${healthyHtml}
+        </div>
+        <div class="b3-dialog__action">
+            <button type="button" class="b3-button b3-button--cancel" id="lv-health-report-close">${escapeHtml(t("close") !== "close" ? t("close") : "关闭")}</button>
+        </div>`,
+        width: "min(580px, 94vw)",
+    });
+
+    const closeBtn = dlg.element?.querySelector?.("#lv-health-report-close") as HTMLButtonElement | null;
+    if (closeBtn) closeBtn.onclick = () => dlg.destroy();
+    bindDialogA11y({ dlg });
+
+    const repairBtns = dlg.element?.querySelectorAll?.(".lv-health-repair-btn") as NodeListOf<HTMLButtonElement> | undefined;
+    repairBtns?.forEach((btn) => {
+        btn.onclick = async () => {
+            const moduleId = btn.getAttribute("data-module-id");
+            if (!moduleId || typeof plugin?.repairModule !== "function") return;
+            btn.disabled = true;
+            btn.setAttribute("aria-busy", "true");
+            try {
+                await plugin.repairModule(moduleId);
+                await plugin.refreshHub?.([moduleId], true);
+                showMessageFn(settingHintText(t, `「${moduleDisplayName(t, moduleId)}」已完成安全补齐`, `"${moduleDisplayName(t, moduleId)}" repaired safely`), 3000, "info");
+                dlg.destroy();
+            } catch (err) {
+                btn.disabled = false;
+                btn.removeAttribute("aria-busy");
+                showMessageFn(`${settingHintText(t, "补齐失败", "Repair failed")}${errParen(err)}`, 5000, "error");
+            }
+        };
+    });
+
+    const locateBtns = dlg.element?.querySelectorAll?.(".lv-health-locate-btn") as NodeListOf<HTMLButtonElement> | undefined;
+    locateBtns?.forEach((btn) => {
+        btn.onclick = () => {
+            const moduleId = btn.getAttribute("data-module-id");
+            dlg.destroy();
+            if (moduleId) plugin?.openModuleTab?.(moduleId);
+        };
+    });
+}
+
 export async function executeDeepHealthCheck(
     plugin: any,
     t: (k: string) => string,
     showMessageFn: (msg: string, timeout?: number, type?: string) => void,
+    DialogCls?: any,
 ): Promise<void> {
     try {
         const { runHealthCheck } = await import("./health");
         const report = await runHealthCheck(plugin.settings, plugin.schemaCatalog ?? {});
+        if (DialogCls && typeof document !== "undefined") {
+            openHealthCheckReportDialog(report, plugin, t, DialogCls, showMessageFn);
+            return;
+        }
         const bad = report.modules.filter((m: any) => !m.ok);
-        const detail = bad.map((m: any) => `${t(`module.${m.moduleId}`)}: ${m.error ?? t("diag.healthMissingCols").replace("${n}", String(m.missingColumns?.length ?? 0))}`).join("；");
+        const detail = bad.map((m: any) => `${moduleDisplayName(t, m.moduleId)}: ${buildModuleHealthGuidance(m, t).headline}`).join("；");
         showMessageFn(
             (detail
                 ? t("diag.healthSummaryBad").replace("${ok}", String(report.modules.length - bad.length)).replace("${total}", String(report.modules.length)).replace("${detail}", detail)

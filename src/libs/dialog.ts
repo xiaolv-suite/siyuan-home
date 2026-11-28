@@ -9,6 +9,16 @@
 import { Dialog, confirm as siyuanConfirm } from "siyuan";
 import { Component, mount, unmount } from "svelte";
 import { lvSurfaceStack } from "./lv-notice-kit";
+import { createFocusTrap, type FocusTrapInstance } from "./lv-focus-trap";
+
+function isFloatingMenuTarget(el: Element | EventTarget | null | undefined): boolean {
+    if (!el || typeof (el as Element).closest !== "function") return false;
+    try {
+        return Boolean((el as Element).closest('.b3-menu, #commonMenu, .protyle-hint, [role="menu"]'));
+    } catch {
+        return false;
+    }
+}
 
 /**
  * 具有最高堆叠层级的确认弹窗，彻底杜绝被前置抽屉或已有模态框遮挡在后面。
@@ -30,13 +40,23 @@ export const confirm = (
                 top.style.setProperty("z-index", "2000", "important");
                 const cancelBtn = top.querySelector<HTMLButtonElement>(".b3-button--cancel");
                 cancelBtn?.focus();
+                let confirmTrap: FocusTrapInstance | null = null;
+                try {
+                    confirmTrap = createFocusTrap(top, { initialFocus: cancelBtn ?? null, restoreFocus: true, fallbackToContainer: true });
+                    confirmTrap.activate();
+                } catch {
+                    confirmTrap = null;
+                }
                 if (typeof window !== "undefined") {
                     const onTopEsc = (e: KeyboardEvent) => {
                         if (!top.isConnected) {
+                            confirmTrap?.release();
+                            confirmTrap = null;
                             window.removeEventListener("keydown", onTopEsc, true);
                             return;
                         }
                         if (e.isComposing || e.keyCode === 229) return;
+                        if (isFloatingMenuTarget(e.target) || isFloatingMenuTarget(document.activeElement)) return;
                         if (e.key !== "Escape") return;
                         const activeDialogs = Array.from(document.querySelectorAll<HTMLElement>(".b3-dialog"))
                             .filter((el) => el.isConnected && !el.hasAttribute("inert"));
@@ -44,6 +64,8 @@ export const confirm = (
                         e.preventDefault();
                         e.stopPropagation();
                         e.stopImmediatePropagation?.();
+                        confirmTrap?.release();
+                        confirmTrap = null;
                         window.removeEventListener("keydown", onTopEsc, true);
                         if (cancelBtn) cancelBtn.click();
                         else (top.querySelector<HTMLElement>(".b3-dialog__close"))?.click();
@@ -100,6 +122,7 @@ export const simpleDialog = (args: {
         };
     };
 
+    let simpleTrap: FocusTrapInstance | null = null;
     const dialog = new Dialog({
         title: args.title,
         content: `<div class="dialog-content" style="display: flex; flex-direction: column; align-items: stretch; width: 100%; height: 100%; min-width: 0; min-height: 0; box-sizing: border-box;"/>`,
@@ -110,6 +133,10 @@ export const simpleDialog = (args: {
                 closed = true;
                 popSurface();
             }
+            try {
+                simpleTrap?.release();
+            } catch { /* soft */ }
+            simpleTrap = null;
             vvCleanup?.();
             vvCleanup = undefined;
             args.callback?.();
@@ -144,6 +171,14 @@ export const simpleDialog = (args: {
         }
         // 移动端软键盘视口守卫：挂在弹窗根节点上，CSS 按 --lv-vv-h 收缩高度
         bindKeyboardViewport(dialog.element);
+        if (dialog.element && typeof dialog.element.contains === "function" && typeof dialog.element.hasAttribute === "function") {
+            simpleTrap = createFocusTrap(dialog.element, {
+                initialFocus: null,
+                restoreFocus: true,
+                fallbackToContainer: true,
+            });
+            simpleTrap.activate();
+        }
         const outerClose = dialog.element?.querySelector?.(".b3-dialog__container > .b3-dialog__close") as HTMLElement | SVGElement | null;
         if (outerClose && outerClose.style) {
             outerClose.style.setProperty("display", "none", "important");

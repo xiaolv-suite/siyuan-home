@@ -9,8 +9,7 @@ import { bindDialogA11y } from "@/core/dialog-a11y";
 import { homeNotify } from "@/libs/notice";
 import { searchMatch } from "@/core/pinyin";
 import { saveSettings } from "@/core/settings";
-import { loadRuntime, saveRuntime } from "./runtime-store";
-import type { HomeSettings } from "@/types";
+import { exportHomeSnapshot, restoreHomeSnapshotMerge } from "@/core/vault-adapter";
 
 const PLUGIN_VERSION = typeof __PLUGIN_VERSION__ !== "undefined" ? __PLUGIN_VERSION__ : "0.5.201";
 
@@ -143,11 +142,11 @@ export class LaunchpadController {
             await this.plugin.refreshHub(undefined, true);
             if (thinkingHandle?.aborted) return;
 
+            const { auditLifeHealthWithAi, resolveHomeAiDestinationInfo } = await import("@/core/ai-nlp");
+            const dest = resolveHomeAiDestinationInfo();
             thinkingHandle?.update({
-                subtitle: "正在智能分析临期证件、药品与保单风险…",
+                subtitle: `正在通过「${dest.label}」分析临期证件、药品与保单风险…`,
             });
-
-            const { auditLifeHealthWithAi } = await import("@/core/ai-nlp");
             const audit = await auditLifeHealthWithAi(this.plugin, { signal: thinkingHandle?.signal });
             if (thinkingHandle?.aborted) return;
 
@@ -343,94 +342,11 @@ export class LaunchpadController {
     }
 
     async dumpEcosystemBackupData(): Promise<Record<string, unknown>> {
-        return {
-            version: PLUGIN_VERSION,
-            exportedAt: new Date().toISOString(),
-            settings: this.plugin.settings ? JSON.parse(JSON.stringify(this.plugin.settings)) : {},
-            runtime: {
-                memos: this.plugin.runtime?.memos ? JSON.parse(JSON.stringify(this.plugin.runtime.memos)) : [],
-                handled: this.plugin.runtime?.handled ? JSON.parse(JSON.stringify(this.plugin.runtime.handled)) : {},
-                handledYear: this.plugin.runtime?.handledYear
-                    ? JSON.parse(JSON.stringify(this.plugin.runtime.handledYear))
-                    : {},
-                handledUntil: this.plugin.runtime?.handledUntil
-                    ? JSON.parse(JSON.stringify(this.plugin.runtime.handledUntil))
-                    : {},
-                monthlyCompletions: this.plugin.runtime?.monthlyCompletions
-                    ? JSON.parse(JSON.stringify(this.plugin.runtime.monthlyCompletions))
-                    : {},
-            },
-            coreLedgers: {
-                members: this.plugin.settings?.members ?? [],
-                enabledModules: this.plugin.settings?.enabledModules ?? [],
-                dbRefs: this.plugin.settings?.dbRefs ?? {},
-            },
-        };
+        return exportHomeSnapshot(this.plugin);
     }
 
     async restoreEcosystemBackupData(data: Record<string, unknown>): Promise<boolean> {
-        try {
-            if (!data || typeof data !== "object" || Array.isArray(data)) return false;
-            const hasSettings = Boolean(data.settings && typeof data.settings === "object" && !Array.isArray(data.settings));
-            const hasRuntime = Boolean(data.runtime && typeof data.runtime === "object" && !Array.isArray(data.runtime));
-            if (!hasSettings && !hasRuntime) return false;
-
-            const settingsObj = hasSettings ? (data.settings as Record<string, unknown>) : undefined;
-            const runtimeObj = hasRuntime ? (data.runtime as Record<string, unknown>) : undefined;
-            const hasKnownSettingsField = Boolean(
-                settingsObj && (
-                    Array.isArray(settingsObj.enabledModules) ||
-                    Array.isArray(settingsObj.members) ||
-                    (settingsObj.dbRefs && typeof settingsObj.dbRefs === "object") ||
-                    typeof settingsObj.onboarded === "boolean"
-                ),
-            );
-            const hasKnownRuntimeField = Boolean(
-                runtimeObj && (
-                    Array.isArray(runtimeObj.memos) ||
-                    (runtimeObj.handled && typeof runtimeObj.handled === "object") ||
-                    (runtimeObj.handledYear && typeof runtimeObj.handledYear === "object") ||
-                    (runtimeObj.handledUntil && typeof runtimeObj.handledUntil === "object") ||
-                    (runtimeObj.monthlyCompletions && typeof runtimeObj.monthlyCompletions === "object")
-                ),
-            );
-            if (!hasKnownSettingsField && !hasKnownRuntimeField) return false;
-
-            if (hasSettings && settingsObj) {
-                const incoming = settingsObj as Partial<HomeSettings>;
-                this.plugin.settings = { ...this.plugin.settings, ...incoming };
-                await saveSettings(this.plugin, this.plugin.settings);
-            }
-            if (hasRuntime && runtimeObj) {
-                const rt = runtimeObj as any;
-                if (!this.plugin.runtime) {
-                    this.plugin.runtime = await loadRuntime(this.plugin);
-                }
-                if (Array.isArray(rt.memos)) this.plugin.runtime.memos = rt.memos;
-                if (rt.handled && typeof rt.handled === "object" && !Array.isArray(rt.handled)) {
-                    this.plugin.runtime.handled = { ...(this.plugin.runtime.handled ?? {}), ...rt.handled };
-                }
-                if (rt.handledYear && typeof rt.handledYear === "object" && !Array.isArray(rt.handledYear)) {
-                    this.plugin.runtime.handledYear = { ...(this.plugin.runtime.handledYear ?? {}), ...rt.handledYear };
-                }
-                if (rt.handledUntil && typeof rt.handledUntil === "object" && !Array.isArray(rt.handledUntil)) {
-                    this.plugin.runtime.handledUntil = { ...(this.plugin.runtime.handledUntil ?? {}), ...rt.handledUntil };
-                }
-                if (rt.monthlyCompletions && typeof rt.monthlyCompletions === "object" && !Array.isArray(rt.monthlyCompletions)) {
-                    this.plugin.runtime.monthlyCompletions = {
-                        ...(this.plugin.runtime.monthlyCompletions ?? {}),
-                        ...rt.monthlyCompletions,
-                    };
-                }
-                await saveRuntime(this.plugin, this.plugin.runtime);
-            }
-            this.plugin.emitHubChanged();
-            this.plugin.refreshHub(undefined, true).catch(() => undefined);
-            return true;
-        } catch (err) {
-            console.error("[LvHome] restoreEcosystemBackupData failed:", err);
-            return false;
-        }
+        return restoreHomeSnapshotMerge(this.plugin, data);
     }
 
     async finishOnboarding(household: { roles: string[]; children: number }, moduleIds: string[]): Promise<void> {

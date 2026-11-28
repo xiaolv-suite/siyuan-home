@@ -2,9 +2,32 @@
  * 模态对话框无障碍增强辅助工具（WCAG 2.2 AA / APG Modal Dialog 模式）
  * 1. 记忆触发元素并在弹窗销毁后恢复焦点
  * 2. 默认聚焦非破坏操作（取消按钮）或指定输入框
- * 3. 独立捕获 Escape 按键阻断式关闭弹窗
- * 4. 键盘 Tab / Shift+Tab 焦点环（Focus Trap），防止焦点泄露到底层界面
+ * 3. 独立捕获 Escape 按键阻断式关闭弹窗（含中文 IME 合成守卫与思源悬浮菜单让路）
+ * 4. 键盘 Tab / Shift+Tab 焦点环（接入通用 lv-focus-trap.ts，防止焦点泄露到底层界面）
  */
+import { createFocusTrap, type FocusTrapInstance } from "@/libs/lv-focus-trap";
+
+const FLOATING_MENU_PASSTHROUGH_SELECTOR = '.b3-menu, #commonMenu, .protyle-hint, [role="menu"]';
+
+function isElementInFloatingMenu(el: Element | EventTarget | null | undefined): boolean {
+    if (!el || typeof (el as Element).closest !== "function") return false;
+    try {
+        return Boolean((el as Element).closest(FLOATING_MENU_PASSTHROUGH_SELECTOR));
+    } catch {
+        return false;
+    }
+}
+
+function canUseLvFocusTrap(element: unknown): element is HTMLElement {
+    if (!element || typeof element !== "object") return false;
+    const el = element as HTMLElement;
+    return (
+        typeof el.contains === "function" &&
+        typeof el.hasAttribute === "function" &&
+        typeof el.querySelectorAll === "function" &&
+        typeof el.addEventListener === "function"
+    );
+}
 
 function isHiddenDialogElement(d: HTMLElement): boolean {
     if (d.classList?.contains?.("fn__none")) return true;
@@ -66,8 +89,26 @@ export function bindDialogA11y(options: DialogA11yOptions): { restoreFocus: () =
 
     let wasConnected = Boolean(dlg.element?.isConnected);
     let destroyed = false;
+    let focusTrap: FocusTrapInstance | null = null;
+    if (trapFocus && canUseLvFocusTrap(dlg.element)) {
+        try {
+            focusTrap = createFocusTrap(dlg.element, {
+                initialFocus: null,
+                restoreFocus: false,
+                fallbackToContainer: true,
+            });
+            focusTrap.activate();
+        } catch {
+            focusTrap = null;
+        }
+    }
+
     const cleanupListeners = () => {
         observer?.disconnect();
+        try {
+            focusTrap?.release();
+        } catch { /* soft */ }
+        focusTrap = null;
         dlg.element?.removeEventListener?.("keydown", handleKeydown);
         if (typeof window !== "undefined") {
             window.removeEventListener("keydown", handleKeydown, true);
@@ -82,6 +123,10 @@ export function bindDialogA11y(options: DialogA11yOptions): { restoreFocus: () =
             return;
         }
         if (e.isComposing || e.keyCode === 229) return;
+        const activeEl = typeof document !== "undefined" ? (document.activeElement as Element | null) : null;
+        if (isElementInFloatingMenu(e.target) || isElementInFloatingMenu(activeEl)) {
+            return;
+        }
         if (e.key === "Escape") {
             if (!isTopmostDialogElement(dlg.element)) return;
             e.preventDefault();
@@ -91,7 +136,7 @@ export function bindDialogA11y(options: DialogA11yOptions): { restoreFocus: () =
             return;
         }
 
-        if (trapFocus && e.key === "Tab") {
+        if (trapFocus && !focusTrap && e.key === "Tab") {
             const focusables = Array.from(
                 dlg.element.querySelectorAll<HTMLElement>(
                     'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'

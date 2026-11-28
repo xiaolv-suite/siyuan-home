@@ -8,6 +8,7 @@ import { lvNotify, lvTicker, lvBackup, lvLaunchpad, lvOmnisearch } from "@/libs/
 import { homeNotify } from "@/libs/notice";
 import { registerPluginContextMenus } from "@/core/plugin-context-menus";
 import { initEcosystemIntegration } from "@/core/ecosystem-integration";
+import { registerHomeSnapshotVault } from "@/core/vault-adapter";
 
 export function initPluginBootstrap(plugin: any): void {
     // 1. 全端入口接入小驴罗盘统一管理
@@ -111,6 +112,11 @@ export function initPluginBootstrap(plugin: any): void {
                 async (data: any) => plugin.restoreEcosystemBackupData(data),
             ),
         );
+    } catch {
+        /* soft */
+    }
+    try {
+        plugin.disposer.add(registerHomeSnapshotVault(plugin));
     } catch {
         /* soft */
     }

@@ -7,6 +7,7 @@
  */
 import type { Plugin } from "siyuan";
 import { loadDataSafe } from "./settings";
+import { scheduleHomeVaultBackup } from "./vault-trigger";
 
 export const ROWLOGS_NAME = "rowlogs.json";
 
@@ -270,6 +271,7 @@ export async function saveRowLogs(plugin: Plugin, logs: RowLogs): Promise<void> 
     const snapshot = JSON.parse(JSON.stringify(logs)) as RowLogs;
     await enqueueRowLogWrite(plugin, async () => {
         await plugin.saveData(ROWLOGS_NAME, snapshot);
+        scheduleHomeVaultBackup(plugin);
         if ((plugin as any)?.app && (plugin as any)?.settings?.dbRefs) {
             const hook = await ensureRowLogSyncHook();
             if (hook) {
@@ -319,6 +321,7 @@ export function updateRowLogs(plugin: Plugin, update: (current: RowLogs) => RowL
         const next = update(current);
         const snapshot = JSON.parse(JSON.stringify(next)) as RowLogs;
         await plugin.saveData(ROWLOGS_NAME, snapshot);
+        scheduleHomeVaultBackup(plugin);
         if ((plugin as any)?.app && (plugin as any)?.settings?.dbRefs) {
             const hook = await ensureRowLogSyncHook();
             if (hook) {

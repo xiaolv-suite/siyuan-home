@@ -1,4 +1,4 @@
-> **Production Readiness**: **v0.5.201** is guarded by 230+ test suites (1,470+ automated tests) and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
+> **Production Readiness**: **v0.5.202** is guarded by 230+ test suites (1,470+ automated tests) and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
 
 <div align="center">
 
@@ -8,7 +8,7 @@
 **Private Family Archive · Member-Centric Perspective · Fact-Derived Expiry Reminders · Closed-Loop Action Workflow**
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v0.5.201-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v0.5.202-blue)](./CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-1273%20passed-brightgreen)](./CHANGELOG.md)
 [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
 
@@ -20,11 +20,11 @@
 
 ---
 
-## 🚀 What's New in v0.5.201 (2026-11-27 Maintenance Release)
+## 🚀 What's New in v0.5.202 (2026-11-28 V2 Release)
 
-- **Graphite-Mist 3-Layer Declutter & Pixel Alignment**: Redesigned butler navigation, home overview, and drawers with aligned family pixel metrics, toolbars, and `390×844` mobile touch targets;
-- **31-Ledger Resilient AV Auto-Heal**: Reconciled live column types and unified auto-heal `setCell` across all 31 ledgers, plus safer vehicle diary sync, odometer validation, and overview filters;
-- **Walkthrough & Ecosystem `lv-kit` Alignment**: Fixed drawer cancel, schema repair, vehicle grid/modal scroll, and copy polish; synced `lv-kit` zero-Protyle-DOM-residue fixes and Batch 1 A1–A4 updates.
+- **Shared `lv-kit` v200 Slimming & Litheness Compass Icon**: Adopted deterministic 5-chunk on-demand loading, unified Block Assistant governance (off by default, native menu integration), and restored SiYuan 3.8+ `litheness` 24×24 outline compass icon with `fill:none!important` guards across all inline outline SVGs;
+- **Cross-Device Vault & AI Privacy Gate**: Integrated `lvSnapshotVault` disaster recovery across settings/runtime/rowlogs with Bark webhook & API key redaction, fail-closed pointer checks, and `lvAiGate` privacy confirmation across AI features;
+- **Wave 2 Accessibility & 31-Ledger Integrity**: Refined dialog a11y and UI polish while keeping all 31 AV ledger contracts, zero `:has(`, and 60fps rendering intact.
 
 ---
 
@@ -193,6 +193,7 @@ Click the gear icon (⚙) in the topbar to configure Lv Home:
 
 ## 📝 Changelog
 
+- **v0.5.202 (2026-11-28)**: V2 release with `lv-kit` v200 5-chunk slimming, restored SiYuan `litheness` 24×24 outline compass icon, `lvSnapshotVault` disaster recovery with Bark/API key redaction, `lvAiGate` privacy checks, and Wave 2 a11y polish.
 - **v0.5.201 (2026-11-27)**: Graphite-Mist 3-layer declutter redesign, unified resilient AV auto-heal across 31 ledgers, walkthrough P0/P1 polish, and `lv-kit` zero Protyle DOM residue sync.
 - **v0.5.200 (2026-11-26)**: Milestone release with shared Launchpad/AI Router/Block Assistant 1–8 hubs, `#### 🐴 小驴记录` 4-level diary zone, `.lv-ai-thinking` AI/OCR waiting cards, Vehicle Ledger A+C sync, universal camera capture, `.lv-home` stacking isolation, and zero `:has()` / zero heavy-blur 60fps polish.
 - **v0.5.199 (2026-11-26)**: Vehicle Ledger A+C summary sync & dynamic diary log section; universal Camera Capture + Local Upload; unified `.lv-ai-thinking` AI/OCR waiting cards; 4-level collapsible `#### 🐴 小驴记录` diary zone; zero CSS `:has()` selectors & mobile refinements.

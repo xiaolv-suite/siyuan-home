@@ -207,5 +207,5 @@ export function lvIcon(name: LvIconName, opts: LvIconOptions = {}): string {
         : "";
     const stroke = opts.strokeWidth ?? 1.75;
     const pathD = LV_ICON_PATHS[name] || LV_ICON_PATHS.circle;
-    return `<svg class="lv-icon${cls}" width="${attrSz}" height="${attrSz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round" style="${sizeStyle}fill:none!important;stroke:currentColor;flex-shrink:0;" aria-hidden="true" focusable="false"><path d="${pathD}" fill="none" /></svg>`;
+    return `<svg class="lv-icon${cls}" width="${attrSz}" height="${attrSz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round" style="${sizeStyle}fill:none!important;stroke:currentColor!important;flex-shrink:0;" aria-hidden="true" focusable="false"><path d="${pathD}" fill="none" /></svg>`;
 }

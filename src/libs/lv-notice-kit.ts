@@ -376,12 +376,7 @@ const STYLES = `:is([data-lv-ui],#lv-notice-host,#lv-launchpad-sheet-mask,#lv-la
 #lv-shared-block-capsule .lv-shared-ba-capsule__trigger:hover,#lv-shared-block-capsule .lv-shared-ba-capsule__quick-btn:hover{background:var(--b3-list-hover,rgba(128,128,128,.1))}
 #lv-shared-block-capsule .lv-shared-ba-capsule__dot.dot-card{width:6px;height:6px;border-radius:50%;background:var(--b3-theme-primary,#3575f0);display:inline-block;flex-shrink:0}
 #lv-shared-block-capsule.lv-shared-ba-capsule[data-readonly="true"] .lv-shared-ba-capsule__trigger{color:var(--b3-card-warning-color,#d97706)}
-@media (max-width: 640px), (pointer: coarse) {
-    .lv-bam { max-width: calc(100vw - 24px) !important; max-height: 70dvh !important; }
-    .lv-bam .lv-bam-item, .lv-bam .lv-bam-store-btn { min-height: 44px !important; padding: 8px 12px !important; font-size: 13px !important; }
-    #lv-shared-block-capsule.lv-shared-ba-capsule { padding: 3px 6px; gap: 4px; }
-    #lv-shared-block-capsule .lv-shared-ba-capsule__trigger, #lv-shared-block-capsule .lv-shared-ba-capsule__quick-btn { min-height: 44px; min-width: 44px; justify-content: center; padding: 6px 10px; font-size: 12.5px; }
-}
+@media (max-width:640px),(pointer:coarse){.lv-bam{max-width:calc(100vw - 24px) !important;max-height:70dvh !important}.lv-bam .lv-bam-item,.lv-bam .lv-bam-store-btn{min-height:44px !important;padding:8px 12px !important;font-size:13px !important}#lv-shared-block-capsule.lv-shared-ba-capsule{padding:3px 6px;gap:4px}#lv-shared-block-capsule .lv-shared-ba-capsule__trigger,#lv-shared-block-capsule .lv-shared-ba-capsule__quick-btn{min-height:44px;min-width:44px;justify-content:center;padding:6px 10px;font-size:12.5px}}
 @media print{#lvLaunchpadDesktopEntry,#lvLaunchpadMobileEntry,#lv-desktop-launchpad-popover,#lv-launchpad-sheet-mask,#lv-launchpad-mobile-ball,#lv-notice-host,#lv-quick-workspace-mask,#lv-block-assistant-portal,#lv-shared-block-capsule,#lv-block-ai-result-card,#lv-block-type-picker-root,#lv-block-action-store-mask,#lv-ai-tier4-confirm-mask,#lv-ai-wait-overlay-mask,.lv-ai-wait-mask,.lv-bam,.lv-bam-mobile-mask,.lv-card-badge-pill,.lv-shared-ba-capsule,.lv-toast,.lv-floating-note,.lv-qw-mask,.lv-desktop-launchpad-popover{display:none !important;visibility:hidden !important}}
 `;
 
@@ -617,16 +612,15 @@ export function resolveLvAssetBase(preferredPluginId?: string): string {
     } catch { return "./"; }
 }
 
-const chunkInstanceCacheByWin = new WeakMap<object, Map<string, any>>();
 const fallbackChunkInstanceCache = new Map<string, any>();
 
 function getChunkInstanceMap(): Map<string, any> {
-    if (typeof window !== "undefined" && typeof window === "object") {
-        let map = chunkInstanceCacheByWin.get(window as unknown as object);
-        if (!map) { map = new Map(); chunkInstanceCacheByWin.set(window as unknown as object, map); }
-        return map;
-    }
-    return fallbackChunkInstanceCache;
+    if (typeof window !== "object") return fallbackChunkInstanceCache;
+    const w = window as any, cur = w.__LV_KIT_CHUNK_INSTANCES__;
+    if (cur && typeof cur.get === "function" && typeof cur.set === "function") return cur;
+    const map = new Map<string, any>();
+    if (cur && typeof cur === "object") for (const [k, v] of Object.entries(cur)) if (v) map.set(k, v);
+    return (w.__LV_KIT_CHUNK_INSTANCES__ = map);
 }
 
 function buildChunkHostBridge(): any {
@@ -655,8 +649,9 @@ function buildChunkHostBridge(): any {
         lvNotify, persistSecretToSiyuanSlot, getAiHub, getActivityHub, lvActivity, lvBackup, LV_FEEDBACK_QQ_GROUP, LV_FEEDBACK_EMAIL, openJoinQqGroup, lvEcosystem,
         getReconciliationWhitelist, saveReconciliationWhitelist, addReconciliationWhitelist, removeReconciliationWhitelist, isReconciliationWhitelisted,
         formatSyTimestamp, formatBlockType, isBenignHomonymTitle,
-        getLvAiJudge: () => getInitializedChunkSync("lv-kit-ai-hub")?.lvAiJudge,
+        getLvAiJudge: () => getInitializedChunkSync("lv-kit-ai-hub")?.lvAiJudge ?? lvAiJudge,
         getAiHubUi: () => getInitializedChunkSync("lv-kit-ai-hub"),
+        loadAiHubUi: () => loadLvKitChunk("lv-kit-ai-hub"),
         mountLvAiThinkingCard, getLvAiPresetStages,
         getLaunchpadStates, restoreAllHiddenPlugins, getLaunchpadHub, getSharedLaunchpadRegistry,
         MOBILE_ENTRY_ID, DESKTOP_ENTRY_ID, MOBILE_SHEET_ID, isMobileFrontend, hapticFeedback, getMobileEntryMode, setMobileEntryMode, refreshEntryBadgeDot,
@@ -698,7 +693,10 @@ function buildChunkHostBridge(): any {
 function initializeChunkEntry(chunkName: string, entry: any): any {
     if (!entry) return null;
     const instMap = getChunkInstanceMap();
-    if (instMap.has(chunkName)) return instMap.get(chunkName);
+    const existing = instMap.get(chunkName);
+    const entryProto = typeof entry.protocol === "number" ? entry.protocol : 0;
+    const existingProto = typeof existing?.version === "number" ? existing.version : (typeof existing?.protocol === "number" ? existing.protocol : 0);
+    if (existing && (entryProto <= 0 || existingProto >= entryProto)) return existing;
     const instance = typeof entry.init === "function" ? entry.init(buildChunkHostBridge()) : entry;
     instMap.set(chunkName, instance);
     return instance;
@@ -706,7 +704,6 @@ function initializeChunkEntry(chunkName: string, entry: any): any {
 
 function getInitializedChunkSync<T = any>(chunkName: string): T | null {
     const instMap = getChunkInstanceMap();
-    if (instMap.has(chunkName)) return instMap.get(chunkName) as T;
     const isValidEntry = (e: any): boolean => Boolean(e && (typeof e.init === "function" || (typeof e.protocol === "number" && e.protocol >= 200)));
     const readGlobalChunkReg = (): any => {
         const wReg = typeof window !== "undefined" ? (window as any).__LV_KIT_CHUNKS__?.[chunkName] : undefined;
@@ -714,6 +711,14 @@ function getInitializedChunkSync<T = any>(chunkName: string): T | null {
         const gReg = typeof globalThis !== "undefined" ? (globalThis as any).__LV_KIT_CHUNKS__?.[chunkName] : undefined;
         return isValidEntry(gReg) ? gReg : null;
     };
+    if (instMap.has(chunkName)) {
+        const existingInst = instMap.get(chunkName);
+        const reg = readGlobalChunkReg();
+        const regProto = typeof reg?.protocol === "number" ? reg.protocol : 0;
+        const curProto = typeof existingInst?.version === "number" ? existingInst.version : (typeof existingInst?.protocol === "number" ? existingInst.protocol : 0);
+        if (!reg || regProto <= curProto) return existingInst as T;
+        return initializeChunkEntry(chunkName, reg) as T;
+    }
     const preReg = readGlobalChunkReg();
     if (preReg) return initializeChunkEntry(chunkName, preReg) as T;
     const loc = (typeof window !== "undefined" && window.location) ? window.location : (typeof location !== "undefined" ? location : undefined);
@@ -810,36 +815,61 @@ export interface LvVaultPluginAdapter {
     importMerge(incoming: Record<string, unknown>): Promise<boolean>;
 }
 
-const pendingVaultAdapters = new Map<string, LvVaultPluginAdapter>();
-let vaultIdleScheduled = false;
+const fallbackVaultAdapters = new Map<string, LvVaultPluginAdapter>();
+let fallbackVaultIdleScheduled = false;
+
+function getSharedVaultAdapters(): Map<string, LvVaultPluginAdapter> {
+    if (typeof window !== "object") return fallbackVaultAdapters;
+    const w = window as any, cur = w.__LV_VAULT_ADAPTERS__;
+    if (cur && typeof cur.get === "function" && typeof cur.set === "function" && typeof cur.delete === "function") return cur;
+    const map = new Map<string, LvVaultPluginAdapter>();
+    if (Array.isArray(cur)) { for (const x of cur) if (x?.pluginId) map.set(x.pluginId, x); }
+    else if (cur && typeof cur === "object") { for (const [k, v] of Object.entries(cur)) if ((v as any)?.pluginId) map.set((v as any).pluginId || k, v as LvVaultPluginAdapter); }
+    return (w.__LV_VAULT_ADAPTERS__ = map);
+}
+
+function syncVaultAdaptersToChunk(v: any): void {
+    if (typeof v?.register === "function") for (const ad of getSharedVaultAdapters().values()) v.register(ad);
+}
+
+async function withVaultChunk(fn: (v: any) => Promise<any>): Promise<any> {
+    const v = await loadLvKitChunk("lv-kit-vault");
+    syncVaultAdaptersToChunk(v);
+    return await fn(v);
+}
 
 export const lvSnapshotVault = {
     register(adapter: LvVaultPluginAdapter): () => void {
         if (!adapter?.pluginId) return () => {};
-        pendingVaultAdapters.set(adapter.pluginId, adapter);
+        getSharedVaultAdapters().set(adapter.pluginId, adapter);
         const l = getInitializedChunkSync("lv-kit-vault");
         if (l) return l.register(adapter);
-        if (getLvEcosystemToggles().autoSnapshotVault && typeof window !== "undefined" && !vaultIdleScheduled) {
-            vaultIdleScheduled = true;
+        const hasWin = typeof window === "object";
+        const scheduled = hasWin ? Boolean((window as any).__LV_VAULT_IDLE_SCHEDULED__) : fallbackVaultIdleScheduled;
+        if (getLvEcosystemToggles().autoSnapshotVault && hasWin && !scheduled) {
+            (window as any).__LV_VAULT_IDLE_SCHEDULED__ = true;
             const sched = (window as any).requestIdleCallback || ((cb: () => void) => window.setTimeout(cb, 15000));
-            sched(() => { vaultIdleScheduled = false; if (getLvEcosystemToggles().autoSnapshotVault) void loadLvKitChunk("lv-kit-vault").then((v) => { for (const ad of pendingVaultAdapters.values()) v.register(ad); }).catch(() => {}); });
+            sched(() => {
+                (window as any).__LV_VAULT_IDLE_SCHEDULED__ = false;
+                if (getLvEcosystemToggles().autoSnapshotVault) void loadLvKitChunk("lv-kit-vault").then(syncVaultAdaptersToChunk).catch(() => {});
+            });
         }
-        return () => { if (pendingVaultAdapters.get(adapter.pluginId) === adapter) pendingVaultAdapters.delete(adapter.pluginId); getInitializedChunkSync("lv-kit-vault")?.unregister?.(adapter.pluginId); };
+        return () => { const cur = getSharedVaultAdapters(); if (cur.get(adapter.pluginId) === adapter) cur.delete(adapter.pluginId); getInitializedChunkSync("lv-kit-vault")?.unregister?.(adapter.pluginId); };
     },
-    unregister(pluginId: string) { pendingVaultAdapters.delete(pluginId); getInitializedChunkSync("lv-kit-vault")?.unregister?.(pluginId); },
-    getAdapters(): LvVaultPluginAdapter[] { const l = getInitializedChunkSync("lv-kit-vault"); return l ? l.getAdapters() : Array.from(pendingVaultAdapters.values()); },
+    unregister(pluginId: string) { getSharedVaultAdapters().delete(pluginId); getInitializedChunkSync("lv-kit-vault")?.unregister?.(pluginId); },
+    getAdapters(): LvVaultPluginAdapter[] { const l = getInitializedChunkSync("lv-kit-vault"); if (l) { syncVaultAdaptersToChunk(l); return l.getAdapters(); } return Array.from(getSharedVaultAdapters().values()); },
     scheduleAutoBackup(pluginId?: string, delayMs = 60000) {
         if (!getLvEcosystemToggles().autoSnapshotVault) return;
         const l = getInitializedChunkSync("lv-kit-vault");
-        if (l) { for (const ad of pendingVaultAdapters.values()) l.register(ad); l.scheduleAutoBackup(pluginId, delayMs); return; }
-        void loadLvKitChunk("lv-kit-vault").then((v) => { for (const ad of pendingVaultAdapters.values()) v.register(ad); v.scheduleAutoBackup(pluginId, delayMs); }).catch(() => {});
+        if (l) { syncVaultAdaptersToChunk(l); l.scheduleAutoBackup(pluginId, delayMs); return; }
+        void loadLvKitChunk("lv-kit-vault").then((v) => { syncVaultAdaptersToChunk(v); v.scheduleAutoBackup(pluginId, delayMs); }).catch(() => {});
     },
     cancelScheduledBackups() { getInitializedChunkSync("lv-kit-vault")?.cancelScheduledBackups?.(); },
-    async runBackupNow(pluginId?: string, opts?: { force?: boolean }) { const v = await loadLvKitChunk("lv-kit-vault"); for (const ad of pendingVaultAdapters.values()) v.register(ad); return await v.runBackupNow(pluginId, opts); },
-    async runBackupAll(opts?: { force?: boolean }) { const v = await loadLvKitChunk("lv-kit-vault"); for (const ad of pendingVaultAdapters.values()) v.register(ad); return await v.runBackupAll(opts); },
-    async inspectRemoteSnapshots() { const v = await loadLvKitChunk("lv-kit-vault"); for (const ad of pendingVaultAdapters.values()) v.register(ad); return await v.inspectRemoteSnapshots(); },
-    async restorePlugin(pluginId: string) { const v = await loadLvKitChunk("lv-kit-vault"); for (const ad of pendingVaultAdapters.values()) v.register(ad); return await v.restorePlugin(pluginId); },
-    async openRestoreWizardDialog() { const v = await loadLvKitChunk("lv-kit-vault"); for (const ad of pendingVaultAdapters.values()) v.register(ad); return await v.openRestoreWizardDialog(); },
+    runBackupNow(pluginId?: string, opts?: { force?: boolean }): Promise<any> { return withVaultChunk((v) => v.runBackupNow(pluginId, opts)); },
+    runBackupAll(opts?: { force?: boolean }): Promise<any> { return withVaultChunk((v) => v.runBackupAll(opts)); },
+    inspectRemoteSnapshots(): Promise<any> { return withVaultChunk((v) => v.inspectRemoteSnapshots()); },
+    restorePlugin(pluginId: string): Promise<any> { return withVaultChunk((v) => v.restorePlugin(pluginId)); },
+    openRestoreWizardDialog(): Promise<any> { return withVaultChunk((v) => v.openRestoreWizardDialog()); },
 };
 
 function getTodayKey(d = new Date()): string {
@@ -2773,8 +2803,10 @@ function getSurfaceStack(): LvSurfaceHandle[] {
                 if (handled !== false) {
                     e.preventDefault();
                     e.stopPropagation();
+                    (e as any).stopImmediatePropagation?.();
                     if (handled !== "keep") {
-                        stack.splice(i, 1);
+                        const curIdx = stack.indexOf(item);
+                        if (curIdx >= 0) stack.splice(curIdx, 1);
                     }
                     break;
                 }
@@ -3542,7 +3574,7 @@ function getAiHub(): LvAiGatewayHub {
         const endpoint = rawEndpoint.replace(/\/+$/, "");
         const targetUrl = endpoint.endsWith("/chat/completions") ? endpoint : `${endpoint}/chat/completions`;
         const model = opts.model || cfg?.model || routerFallback?.model || "deepseek-chat";
-        const aiChunk = getInitializedChunkSync("lv-kit-ai-hub") ?? (await loadLvKitChunk("lv-kit-ai-hub"));
+        const aiChunk = await loadLvKitChunk("lv-kit-ai-hub");
         return await aiChunk.executeAiChatRequest({ targetUrl, apiKey, model, messages: opts.messages, temperature: opts.temperature ?? cfg?.temperature ?? 0.7, maxTokens: cfg?.maxTokens, maxRetries: opts.maxRetries, signal: opts.signal });
     }
 
@@ -3934,10 +3966,10 @@ function getBackupHub(): LvBackupHub {
         getRegisteredPlugins: () => Array.from(registry.keys()),
 
         async exportFull(options?: { timeoutMs?: number }): Promise<LvEcosystemFullBackup> {
-            return await (getInitializedChunkSync("lv-kit-compass") ?? (await loadLvKitChunk("lv-kit-compass"))).exportBackupFull(registry, options);
+            return await (await loadLvKitChunk("lv-kit-compass")).exportBackupFull(registry, options);
         },
         async restoreFull(bundle: LvEcosystemFullBackup): Promise<{ success: string[]; failed: string[] }> {
-            return await (getInitializedChunkSync("lv-kit-compass") ?? (await loadLvKitChunk("lv-kit-compass"))).restoreBackupFull(registry, bundle);
+            return await (await loadLvKitChunk("lv-kit-compass")).restoreBackupFull(registry, bundle);
         }
     };
 
@@ -4142,7 +4174,7 @@ export const lvEcosystem = {
     },
     getRecentErrors(): LvDiagErrorEntry[] { return getRecentDiagErrors(); },
     clearRecentErrors(): void { clearRecentDiagErrors(); },
-    async buildDiagnosticReport(): Promise<string> { return await (getInitializedChunkSync("lv-kit-compass") ?? (await loadLvKitChunk("lv-kit-compass"))).buildDiagnosticReport(); },
+    async buildDiagnosticReport(): Promise<string> { return await (await loadLvKitChunk("lv-kit-compass")).buildDiagnosticReport(); },
     getStatusBadgeText(): string { const d = this.getDiagnostics(); const c = d.registeredPlugins.length; return `🐴 小驴全家桶 · ${c > 0 ? `${c} 插件已联结` : "单机模式"} · 今日活动 ${d.todayActivitiesCount} 项`; },
     CANONICAL_HUB_NOTEBOOK_NAME: "🐴 小驴生态",
     isHubNotebook(name?: string): boolean { return Boolean(name && /^(🐴\s*)?小驴(生态|空间|笔记本)/.test(name.trim())); },
@@ -4317,14 +4349,14 @@ export function computeBlockLevelLcsDiff(a: any[], b: any[]) { return getInitial
 export const lvDeduplicator: any = new Proxy({}, {
     get(_t, prop: string) {
         if (prop === "generateAuditReportMarkdown") return (p: any) => getInitializedChunkSync("lv-kit-compass")?.lvDeduplicator?.generateAuditReportMarkdown?.(p) ?? "";
-        return async (...args: any[]) => await (getInitializedChunkSync("lv-kit-compass") ?? (await loadLvKitChunk("lv-kit-compass"))).lvDeduplicator[prop](...args);
+        return async (...args: any[]) => await (await loadLvKitChunk("lv-kit-compass")).lvDeduplicator[prop](...args);
     },
 });
 export interface LvAiJudgeDocInfo { id: string; title: string; box: string; boxName?: string; hpath: string; updated: string; length: number; snippet: string; }
 export interface LvAiJudgeReport { channel: any; latencyMs?: number; fallbackTrace?: string; similarityPercent: number; category: any; categoryLabel: string; categoryBadgeColor: string; keyDifferences: string[]; recommendation: string; suggestedAction: any; suggestedRenameTitle?: string; rawMarkdown: string; }
 export const lvAiJudge = {
     heuristicJudge(a: LvAiJudgeDocInfo, b: LvAiJudgeDocInfo): LvAiJudgeReport { return getInitializedChunkSync("lv-kit-ai-hub")?.lvAiJudge?.heuristicJudge(a, b) ?? { channel: "heuristic", similarityPercent: 50, category: "independent-topic", categoryLabel: "独立主题文档", categoryBadgeColor: "var(--b3-theme-success,#059669)", keyDifferences: [], recommendation: "", suggestedAction: "keep-both", rawMarkdown: "" }; },
-    async judgeDocPair(a: LvAiJudgeDocInfo, b: LvAiJudgeDocInfo, opts?: { signal?: AbortSignal }) { return await (getInitializedChunkSync("lv-kit-ai-hub") ?? (await loadLvKitChunk("lv-kit-ai-hub"))).lvAiJudge.judgeDocPair(a, b, opts); },
+    async judgeDocPair(a: LvAiJudgeDocInfo, b: LvAiJudgeDocInfo, opts?: { signal?: AbortSignal }) { return await (await loadLvKitChunk("lv-kit-ai-hub")).lvAiJudge.judgeDocPair(a, b, opts); },
     judgeConflictPair(c: LvConflictDocItem) { return getInitializedChunkSync("lv-kit-ai-hub")?.lvAiJudge?.judgeConflictPair(c) ?? { recommendation: "", suggestedAction: "manual-review", suggestedTitle: c.title, details: [] }; },
     judgeOrphanDailyNote(o: LvOrphanDailyNoteEntry) { return getInitializedChunkSync("lv-kit-ai-hub")?.lvAiJudge?.judgeOrphanDailyNote(o) ?? { recommendation: "", details: [], safeToMerge: true }; },
 };
@@ -6969,12 +7001,12 @@ export function openQuickNoteDialog(initialPrefix = ""): void { runWithCompassCh
 export function openLifeLogDialog(): void { runWithCompassChunk((c) => c.openLifeLogDialog()); }
 export function openQuickWorkspaceConfig(initialTab = "topbar"): void { runWithCompassChunk((c) => c.openQuickWorkspaceConfig(initialTab)); }
 export function openTaskManager(): void { runWithCompassChunk((c) => c.openTaskManager()); }
-export async function openNewTask(): Promise<void> { return await (getInitializedChunkSync("lv-kit-compass") ?? (await loadLvKitChunk("lv-kit-compass"))).openNewTask(); }
-export async function reloadUI(): Promise<void> { return await (getInitializedChunkSync("lv-kit-compass") ?? (await loadLvKitChunk("lv-kit-compass"))).reloadUI(); }
-export async function randomWalk(): Promise<void> { return await (getInitializedChunkSync("lv-kit-compass") ?? (await loadLvKitChunk("lv-kit-compass"))).randomWalk(); }
-export async function pasteToDailyNote(): Promise<void> { return await (getInitializedChunkSync("lv-kit-compass") ?? (await loadLvKitChunk("lv-kit-compass"))).pasteToDailyNote(); }
-export async function openDiaryBottom(): Promise<void> { return await (getInitializedChunkSync("lv-kit-compass") ?? (await loadLvKitChunk("lv-kit-compass"))).openDiaryBottom(); }
-export async function compressAndPutImageFile(file: File | Blob, stampBase: string, idx: number): Promise<{ path: string; thumb: string } | null> { return await (getInitializedChunkSync("lv-kit-compass") ?? (await loadLvKitChunk("lv-kit-compass"))).compressAndPutImageFile(file, stampBase, idx); }
+export async function openNewTask(): Promise<void> { return await (await loadLvKitChunk("lv-kit-compass")).openNewTask(); }
+export async function reloadUI(): Promise<void> { return await (await loadLvKitChunk("lv-kit-compass")).reloadUI(); }
+export async function randomWalk(): Promise<void> { return await (await loadLvKitChunk("lv-kit-compass")).randomWalk(); }
+export async function pasteToDailyNote(): Promise<void> { return await (await loadLvKitChunk("lv-kit-compass")).pasteToDailyNote(); }
+export async function openDiaryBottom(): Promise<void> { return await (await loadLvKitChunk("lv-kit-compass")).openDiaryBottom(); }
+export async function compressAndPutImageFile(file: File | Blob, stampBase: string, idx: number): Promise<{ path: string; thumb: string } | null> { return await (await loadLvKitChunk("lv-kit-compass")).compressAndPutImageFile(file, stampBase, idx); }
 
 export function showMessage(message: string, timeout = 3000, type: "info" | "error" = "info", source?: string): void {
     const raw = String(message ?? "");
@@ -7489,22 +7521,22 @@ export async function findTodayDailyNoteProbe(notebook?: string, opts?: LvDailyN
 export async function findTodayDailyNoteProbe(notebook?: string, d?: Date, opts?: LvDailyNoteResolveOptions): Promise<DailyNoteProbeResult>;
 export async function findTodayDailyNoteProbe(notebook?: string, optsOrDate?: LvDailyNoteResolveOptions | Date, extraOpts?: LvDailyNoteResolveOptions): Promise<DailyNoteProbeResult> {
     const opts = optsOrDate instanceof Date ? { ...(extraOpts || {}), date: optsOrDate } : optsOrDate;
-    return await (getInitializedChunkSync("lv-kit-compass") ?? (await loadLvKitChunk("lv-kit-compass"))).findTodayDailyNoteProbe(notebook, opts);
+    return await (await loadLvKitChunk("lv-kit-compass")).findTodayDailyNoteProbe(notebook, opts);
 }
 export async function findTodayDailyNoteDocId(notebook?: string, opts?: LvDailyNoteResolveOptions): Promise<string | null>;
 export async function findTodayDailyNoteDocId(notebook?: string, d?: Date, opts?: LvDailyNoteResolveOptions): Promise<string | null>;
 export async function findTodayDailyNoteDocId(notebook?: string, optsOrDate?: LvDailyNoteResolveOptions | Date, extraOpts?: LvDailyNoteResolveOptions): Promise<string | null> {
     const opts = optsOrDate instanceof Date ? { ...(extraOpts || {}), date: optsOrDate } : optsOrDate;
-    return await (getInitializedChunkSync("lv-kit-compass") ?? (await loadLvKitChunk("lv-kit-compass"))).findTodayDailyNoteDocId(notebook, opts);
+    return await (await loadLvKitChunk("lv-kit-compass")).findTodayDailyNoteDocId(notebook, opts);
 }
 export async function findOrCreateTodayDailyNoteDocId(notebook?: string, opts?: LvDailyNoteFindOrCreateOptions): Promise<string | null>;
 export async function findOrCreateTodayDailyNoteDocId(notebook?: string, d?: Date, opts?: LvDailyNoteFindOrCreateOptions): Promise<string | null>;
 export async function findOrCreateTodayDailyNoteDocId(notebook?: string, optsOrDate?: LvDailyNoteFindOrCreateOptions | Date, extraOpts?: LvDailyNoteFindOrCreateOptions): Promise<string | null> {
     const opts = optsOrDate instanceof Date ? { ...(extraOpts || {}), date: optsOrDate } : optsOrDate;
-    return await (getInitializedChunkSync("lv-kit-compass") ?? (await loadLvKitChunk("lv-kit-compass"))).findOrCreateTodayDailyNoteDocId(notebook, opts);
+    return await (await loadLvKitChunk("lv-kit-compass")).findOrCreateTodayDailyNoteDocId(notebook, opts);
 }
 export async function ensureXiaolvDiaryZone(docId: string, opts?: EnsureXiaolvDiaryZoneOptions): Promise<EnsureXiaolvDiaryZoneResult> {
-    return await (getInitializedChunkSync("lv-kit-compass") ?? (await loadLvKitChunk("lv-kit-compass"))).ensureXiaolvDiaryZone(docId, opts);
+    return await (await loadLvKitChunk("lv-kit-compass")).ensureXiaolvDiaryZone(docId, opts);
 }
 export const XIAOLV_DIARY_ZONE_ATTR = "custom-lv-diary-zone";
 export const XIAOLV_DIARY_ZONE_HEADING = "#### 🐴 小驴记录";
@@ -7866,13 +7898,13 @@ export function parseXiaolvLifeLogBlock(block: {
 }
 
 export async function appendMarkdownToDailyNote(markdown: string, notebook?: string, opts?: any) {
-    return await (getInitializedChunkSync("lv-kit-compass") ?? (await loadLvKitChunk("lv-kit-compass"))).appendMarkdownToDailyNote(markdown, notebook, opts);
+    return await (await loadLvKitChunk("lv-kit-compass")).appendMarkdownToDailyNote(markdown, notebook, opts);
 }
 export async function appendXiaolvLifeLogToDailyNote(entry: XiaolvLifeLogEntry, opts?: any) {
-    return await (getInitializedChunkSync("lv-kit-compass") ?? (await loadLvKitChunk("lv-kit-compass"))).appendXiaolvLifeLogToDailyNote(entry, opts);
+    return await (await loadLvKitChunk("lv-kit-compass")).appendXiaolvLifeLogToDailyNote(entry, opts);
 }
 export async function queryXiaolvLifeLogs(filter?: any) {
-    return await (getInitializedChunkSync("lv-kit-compass") ?? (await loadLvKitChunk("lv-kit-compass"))).queryXiaolvLifeLogs(filter);
+    return await (await loadLvKitChunk("lv-kit-compass")).queryXiaolvLifeLogs(filter);
 }
 
 export async function appendQuickNoteToDailyNote(
@@ -8782,7 +8814,7 @@ function ensureNoticeKitAiHubMounted(): any {
                     return { templateId: "T1", headline: res.ok ? "已完成" : "已降级本地草稿", state: res.ok ? "done" : "failedFallback", outcome: { completeness: res.ok ? 1 : 0 }, controls: { canStop: false, canBackground: false, canRetry: true }, evidence: [], blocks: res.content ? [{ type: "markdown", text: res.content }] : [], actions: [], meta: { provider: res.provider === "siyuan" ? "siyuan_editor" : res.provider, model: res.model, promptId: hubPayload?.promptId || "legacy", promptVersion: hubPayload?.promptVersion || 1, generatedAt: new Date().toISOString(), sourceHash: "", aiSourceAttr: "editor", offlineDegraded: !res.ok, savedToDisk: false, errorReason: res.error } };
                 }
                 if (preferredProvider && preferredProvider !== "siyuan" && preferredProvider !== "rule_fallback") assertLvAiChannelAllowed({ source: hubPayload?.sourcePlugin, channel: preferredProvider, expectedOrigin: hubPayload?.expectedOrigin });
-                const aiChunk = getInitializedChunkSync("lv-kit-ai-hub") ?? (await loadLvKitChunk("lv-kit-ai-hub").catch((): any => null));
+                const aiChunk = await loadLvKitChunk("lv-kit-ai-hub").catch((): any => null);
                 const syContent = aiChunk ? await aiChunk.lvEditorChatFallback(text, hubPayload?.signal, true) : "";
                 if (syContent) return { templateId: "T1", headline: "已完成", state: "done", outcome: { completeness: 1 }, controls: { canStop: false, canBackground: false, canRetry: true }, evidence: [], blocks: [{ type: "markdown", text: syContent }], actions: [], meta: { provider: "siyuan_editor", model: "siyuan-editor", promptId: hubPayload?.promptId || "legacy", promptVersion: hubPayload?.promptVersion || 1, generatedAt: new Date().toISOString(), sourceHash: "", aiSourceAttr: "editor", offlineDegraded: false, savedToDisk: false } };
                 return { templateId: "T6", headline: "当前离线或通道不可用", state: "failedFallback", outcome: { completeness: 0 }, controls: { canStop: false, canBackground: false, canRetry: true }, evidence: [], blocks: [], actions: [], meta: { provider: "rule_fallback", model: "local-heuristic-engine", promptId: hubPayload?.promptId || "legacy", promptVersion: hubPayload?.promptVersion || 1, generatedAt: new Date().toISOString(), sourceHash: "", aiSourceAttr: "editor", offlineDegraded: true, savedToDisk: false, errorReason: "offline_fallback" } };
@@ -9332,7 +9364,7 @@ export function detectCurrentBlockType(el: HTMLElement | null, rawMd?: string): 
     }
     return "paragraph";
 }
-export async function morphBlockTypeTo(blockID: string, targetType: string, options?: any): Promise<boolean> { return await (getInitializedChunkSync("lv-kit-ba-store") ?? (await loadLvKitChunk("lv-kit-ba-store"))).morphBlockTypeTo(blockID, targetType, options); }
+export async function morphBlockTypeTo(blockID: string, targetType: string, options?: any): Promise<boolean> { return await (await loadLvKitChunk("lv-kit-ba-store")).morphBlockTypeTo(blockID, targetType, options); }
 export function openBlockTypeMorphPicker(blockID: string, anchor?: HTMLElement | null, onSelected?: (t: string) => void | Promise<void>, options?: any): () => void {
     const c = getInitializedChunkSync("lv-kit-ba-store");
     if (c) return c.openBlockTypeMorphPicker(blockID, anchor, onSelected, options);
@@ -9597,7 +9629,7 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
     };
 
     const executeDoubleClickActionInternal = async (blockID: string, snapshotOrEl?: BlockSnapshot | HTMLElement | null) => {
-        const c = getInitializedChunkSync("lv-kit-ba-store") ?? (await loadLvKitChunk("lv-kit-ba-store"));
+        const c = await loadLvKitChunk("lv-kit-ba-store");
         return await c.executeDoubleClickActionInternal(blockID, snapshotOrEl);
     };
     const ensureSharedCapsuleNode = () => {

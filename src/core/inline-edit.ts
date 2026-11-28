@@ -78,7 +78,7 @@ export function beginInlineEdit(options: InlineEditOptions): void {
     actions.append(save, cancel);
     editor.append(control);
 
-    if (col.key === "contact" && control instanceof HTMLInputElement && hasContactsBridge && onPickContact) {
+    if ((col.key === "contact" || (active === "favors" && col.key === "person")) && control instanceof HTMLInputElement && hasContactsBridge && onPickContact) {
         const pick = document.createElement("button");
         pick.type = "button";
         pick.className = "b3-button b3-button--outline lv-btn-text-sm";

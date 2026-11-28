@@ -241,6 +241,17 @@ export async function loadRuntime(plugin: Plugin): Promise<HubRuntime> {
         monthlyDueTotals: numberRecord(data.monthlyDueTotals),
         moduleHistory: normalizeNestedCounts(data.moduleHistory),
         guestModeActive: typeof data.guestModeActive === "boolean" ? data.guestModeActive : undefined,
+        notifiedStages: isPlainObject(data.notifiedStages)
+            ? Object.fromEntries(
+                Object.entries(data.notifiedStages)
+                    .filter(([, arr]) => Array.isArray(arr))
+                    .map(([k, arr]) => [k, (arr as unknown[]).filter((n): n is number => typeof n === "number" && Number.isFinite(n) && n > 0)])
+                    .filter(([, arr]) => (arr as number[]).length > 0),
+            )
+            : undefined,
+        nonExpenseRowIds: Array.isArray(data.nonExpenseRowIds)
+            ? [...new Set(data.nonExpenseRowIds.filter((id: unknown): id is string => typeof id === "string" && !!id.trim()))]
+            : undefined,
         trash: normalizeTrash(data.trash),
     };
     if (isPlainObject(data.lastExamStats)
@@ -338,6 +349,8 @@ export function semanticRuntimeFingerprint(rt: HubRuntime): string {
         monthlyDueTotals: rt.monthlyDueTotals,
         moduleHistory: rt.moduleHistory,
         guestModeActive: rt.guestModeActive,
+        notifiedStages: rt.notifiedStages,
+        nonExpenseRowIds: rt.nonExpenseRowIds,
         trash: rt.trash,
     });
 }

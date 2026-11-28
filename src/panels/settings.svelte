@@ -142,6 +142,13 @@
     // EC09（D20）：打卡绑定 draft——习惯→成员指标映射，只读消费不写打卡数据
     // svelte-ignore state_referenced_locally
     let draftBindings: CheckinBinding[] = $state((settings.checkinBindings ?? []).map((b) => ({ ...b })));
+    // Wave 1 S1：预算限额与跨插件生日去重 draft
+    // svelte-ignore state_referenced_locally
+    let draftBudgetLimits = $state<Record<string, string>>(
+        Object.fromEntries(Object.entries(settings.budgetLimits ?? {}).filter(([, v]) => Number(v) > 0).map(([k, v]) => [k, String(v)])),
+    );
+    // svelte-ignore state_referenced_locally
+    let draftDedupeBirthdays = $state(Boolean(settings.dedupeContactBirthdays));
 
     // 263 波（脏检查）：归一化 helper 与 save() 共用同一份实现——判断口径=落盘口径，永不漂移
     const clampHour = (v: number, fallback: number) => (Number.isFinite(v) ? Math.min(23, Math.max(0, Math.round(v))) : fallback);
@@ -151,6 +158,13 @@
             .map(([k, v]) => [k, v.trim() === "" ? null : Number(v)] as [string, number | null])
             .filter(([, v]) => v !== null && Number.isFinite(v as number) && (v as number) >= 0)
             .map(([k, v]) => [k, Math.min(3650, v as number)]),
+    );
+    const normBudgetLimits = (d: Record<string, string>) => Object.fromEntries(
+        Object.entries(d)
+            .map(([k, v]): [string, number] => [k.trim(), Number(String(v ?? "").trim())])
+            .filter(([k, v]) => !!k && Number.isFinite(v) && v > 0)
+            .map(([k, v]): [string, number] => [k, Math.round(v * 100) / 100])
+            .sort(([a], [b]) => a.localeCompare(b)),
     );
     const memberKey = (m: FamilyMember) => JSON.stringify([m.id, m.name.trim() || "?", m.role, m.birthday ?? "", m.sex ?? "", m.lunarBirthday === true]);
 
@@ -173,6 +187,8 @@
         draftWebhookMode = source.webhookMode === "ntfy" ? "ntfy" : "bark";
         draftWebhookUrl = source.webhookUrl ?? "";
         draftBindings = (source.checkinBindings ?? []).map((b) => ({ ...b }));
+        draftBudgetLimits = Object.fromEntries(Object.entries(source.budgetLimits ?? {}).filter(([, v]) => Number(v) > 0).map(([k, v]) => [k, String(v)]));
+        draftDedupeBirthdays = Boolean(source.dedupeContactBirthdays);
     }
 
     function revertDraft() {
@@ -209,6 +225,11 @@
         if ((draftWebhookEnabled && normWebhookUrl(draftWebhookUrl) !== "") !== (s.webhookEnabled ?? false)) return true;
         if (JSON.stringify(normLeads(draftLeads)) !== JSON.stringify(s.leadOverrides ?? {})) return true;
         if (JSON.stringify(normalizeCheckinBindings(draftBindings)) !== JSON.stringify(s.checkinBindings ?? [])) return true;
+        const savedBudgets = Object.fromEntries(
+            Object.entries(s.budgetLimits ?? {}).filter(([, v]) => Number(v) > 0).sort(([a], [b]) => a.localeCompare(b)),
+        );
+        if (JSON.stringify(normBudgetLimits(draftBudgetLimits)) !== JSON.stringify(savedBudgets)) return true;
+        if (draftDedupeBirthdays !== Boolean(s.dedupeContactBirthdays)) return true;
         return false;
     });
 
@@ -362,6 +383,8 @@
                 leadOverrides: normLeads(draftLeads),
                 // EC09：打卡绑定落盘（清洗在 normalize——缺 id/metric 非法剔除、去重）
                 checkinBindings: normalizedBindings,
+                budgetLimits: normBudgetLimits(draftBudgetLimits),
+                dedupeContactBirthdays: draftDedupeBirthdays,
             };
             plugin.settings = next;
             try {
@@ -478,6 +501,8 @@
             bind:draftWebhookUrl
             bind:draftLeads
             bind:draftBindings
+            bind:draftBudgetLimits
+            bind:draftDedupeBirthdays
             {draftMembers}
             {leadRules}
             {enabledIds}

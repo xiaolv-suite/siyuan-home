@@ -242,3 +242,45 @@ export function calculateMaintenanceStats(
         overdueOdometer: overdueOdometerValues[0],
     };
 }
+
+/**
+ * 基于本次保养日期/里程与历史记录周期，一键推算下次保养的「日期 + 里程」双维目标。
+ */
+export function computeNextMaintenancePlan(
+    previous?: MaintenanceRecord,
+    today = localDateKey(),
+    currentOdometer?: number,
+): {
+    category: string;
+    date: string;
+    odometer: number;
+    nextDate: string;
+    nextOdometer: number;
+} {
+    const baseOdo = Math.max(
+        0,
+        Number.isFinite(currentOdometer) ? Number(currentOdometer) : (previous?.odometer ?? 0),
+    );
+    let dayInterval = 180;
+    if (previous?.date && previous?.nextDate) {
+        const d1 = new Date(`${previous.date}T00:00:00Z`).getTime();
+        const d2 = new Date(`${previous.nextDate}T00:00:00Z`).getTime();
+        const diff = Math.round((d2 - d1) / 86400000);
+        if (Number.isFinite(diff) && diff >= 30 && diff <= 1095) dayInterval = diff;
+    }
+    let odoInterval = 5000;
+    if (previous?.odometer !== undefined && previous?.nextOdometer !== undefined) {
+        const diff = previous.nextOdometer - previous.odometer;
+        if (Number.isFinite(diff) && diff >= 500 && diff <= 50000) odoInterval = diff;
+    }
+    const baseDate = new Date(`${today}T00:00:00`);
+    baseDate.setDate(baseDate.getDate() + dayInterval);
+    const nextDate = localDateKey(baseDate);
+    return {
+        category: previous?.category ?? "routine",
+        date: today,
+        odometer: baseOdo,
+        nextDate,
+        nextOdometer: baseOdo + odoInterval,
+    };
+}

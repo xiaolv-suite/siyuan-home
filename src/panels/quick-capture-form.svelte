@@ -10,6 +10,7 @@
     import UiIcon from "@/ui/icon.svelte";
     import { memberChips } from "@/core/members";
     import { DEFAULT_LOCATIONS } from "@/core/ledger-view-model";
+    import { getContactsBridge, openContactPicker } from "@/libs/contact-picker";
 
     let {
         moduleId,
@@ -244,6 +245,12 @@
             {/if}
         {:else if f.key !== "name"}
             <input id="lv-cap-{f.key}" class="b3-text-field" type={f.type === "url" ? "url" : "text"} placeholder={fieldPlaceholder(f)} bind:value={values[f.key]} disabled={saving} required={fieldRequired(f)} aria-invalid={fieldErrors[f.key] ? "true" : undefined} aria-describedby={fieldDescriptionIds(f)} oninput={() => onClearFieldError(f.key)} />
+            {#if (f.key === "contact" || (moduleId === "favors" && f.key === "person")) && getContactsBridge()}
+                <button type="button" class="b3-button b3-button--outline lv-btn-text-sm" style="margin-top:4px;align-self:flex-start;" disabled={saving}
+                    onclick={() => openContactPicker({ t: (k, v) => { let s = t(k); if (v) for (const [a, b] of Object.entries(v)) s = s.replace(`\${${a}}`, b); return s; }, showMessage }, (snap) => { values[f.key] = snap; onClearFieldError(f.key); })}>
+                    <UiIcon name="users" size={12} /> {t("ledger.pickContact")}
+                </button>
+            {/if}
             {#if f.key === "location" || f.key === "store_place"}
                 <div class="lv-preset-tags">
                     {#each DEFAULT_LOCATIONS as loc (loc)}

@@ -262,7 +262,7 @@ describe("VehiclesProvider 车辆主表 + 维护流水提醒", () => {
     };
     const value = (keyID: string, v: any) => ({ value: { keyID, ...v } });
 
-    it("复用一次主表读取并派生 nextDate 与已达到里程的逾期提醒", async () => {
+    it("复用一次主表读取并将同条保养的日期与已达里程双维合一为单张提醒卡", async () => {
         let renders = 0;
         setTransport(async (endpoint: string) => {
             if (endpoint === "/api/av/renderAttributeView") {
@@ -298,10 +298,16 @@ describe("VehiclesProvider 车辆主表 + 维护流水提醒", () => {
         });
         const out = await p.collect(TODAY);
         expect(renders).toBe(1);
-        expect(out).toEqual(expect.arrayContaining([
-            expect.objectContaining({ ruleKey: "maintenance_date", dueDate: "2026-10-20", daysLeft: 19, memberId: "member-1" }),
-            expect.objectContaining({ ruleKey: "maintenance_odometer", level: "overdue", daysLeft: -1, memberId: "member-1" }),
-        ]));
+        expect(out).toHaveLength(1);
+        expect(out[0]).toEqual(expect.objectContaining({
+            ruleKey: "maintenance_dual",
+            dueDate: "2026-10-20",
+            level: "overdue",
+            daysLeft: -1,
+            memberId: "member-1",
+        }));
+        expect(out[0].title).toContain("2026-10-20");
+        expect(out[0].title).toContain("10000 km");
     });
 
     it("未达到 nextOdometer 且日期超出提前量时不生成维护提醒", async () => {

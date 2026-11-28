@@ -87,6 +87,7 @@
     const activeLedgerFilterCount = $derived(
         (filterMemberId ? 1 : 0) + (filterCategory ? 1 : 0) + (filterStatus !== "all" ? 1 : 0) + (tableDensity === "compact" ? 1 : 0),
     );
+    const linkedMembers = $derived((plugin.settings?.members ?? []).filter((m: any) => !!m?.avItemId));
 
     const resolveFieldLabel = (k: string) => {
         if (fieldLabel) return fieldLabel(k);
@@ -249,6 +250,7 @@
             <!-- svelte-ignore a11y_click_events_have_key_events -->
             <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
             <div class="lv-ledger-more__menu" role="menu" tabindex="-1" onclick={() => { if (ledgerMoreDetails) ledgerMoreDetails.open = false; }}>
+                <div class="lv-menu-group-label">{t("ledger.menuGroupView")}</div>
                 <button type="button" role="menuitem" class="b3-button b3-button--outline"
                     onclick={onToggleDensity}>
                     {tableDensity === "compact" ? t("ledger.densityComfortable") : t("ledger.densityCompact")}
@@ -278,14 +280,9 @@
                         </div>
                     </details>
                 {/if}
-                <button type="button" role="menuitem" class="b3-button b3-button--outline" title={t("ledger.exportCsvTip")}
-                    disabled={filteredRowsEmpty || exporting || printing} aria-busy={exporting} onclick={onExportCsv}>{exporting ? t("ledger.saving") : t("ledger.exportCsv")}</button>
-                <button type="button" role="menuitem" class="b3-button b3-button--outline" title={t("ledger.exportIcsTip")}
-                    disabled={filteredRowsEmpty || exporting || printing} aria-busy={exporting} onclick={onExportIcs}>{exporting ? t("ledger.saving") : t("ledger.exportIcs")}</button>
-                <button type="button" role="menuitem" class="b3-button b3-button--outline" title={t("ledger.exportArchiveTip")}
-                    disabled={filteredRowsEmpty || exporting || printing} aria-busy={exporting} onclick={onExportArchiveManifest}>{exporting ? t("ledger.saving") : t("ledger.exportArchive")}</button>
-                <button type="button" role="menuitem" class="b3-button b3-button--outline" title={t("ledger.printLabels")}
-                    disabled={filteredRowsEmpty || printing || exporting} aria-busy={printing} onclick={onPrintLabels}>{printing ? t("ledger.saving") : t("ledger.printLabels")}</button>
+
+                <div class="lv-menu-sep" role="separator"></div>
+                <div class="lv-menu-group-label">{t("ledger.menuGroupTools")}</div>
                 {#if active === "vehicles"}<button type="button" role="menuitem" class="b3-button b3-button--outline" onclick={() => onOpenModal?.("energy")}>{t("fuel.dashboardButton")}</button>{/if}
                 {#if active === "parenting"}
                     <button type="button" role="menuitem" class="b3-button b3-button--outline" onclick={() => onOpenModal?.("growth")}>{t("ledger.growthChart")}</button>
@@ -294,9 +291,8 @@
                 {#if active === "stock"}<button type="button" role="menuitem" class="b3-button b3-button--outline" onclick={() => onOpenModal?.("shopping")}>{t("ledger.shoppingList")}</button>{/if}
                 {#if active === "stock"}<button type="button" role="menuitem" class="b3-button b3-button--outline" onclick={() => onOpenModal?.("emergency-kit")}>{t("ledger.emergencyKit")}</button>{/if}
                 {#if active === "shopping"}<button type="button" role="menuitem" class="b3-button b3-button--outline" onclick={() => onOpenModal?.("store-mode")}>{t("ledger.storeMode")}</button>{/if}
-                <button type="button" role="menuitem" class="b3-button b3-button--outline" onclick={() => onOpenModal?.("location-index")}>{t("ledger.locSearch")}</button>
-                <button type="button" role="menuitem" class="b3-button b3-button--outline" onclick={() => onOpenModal?.("block-ingest")}>{t("capture.ingestAction")}</button>
                 {#if ref?.columns?.amount}<button type="button" role="menuitem" class="b3-button b3-button--outline" onclick={() => onOpenModal?.("expense-trend")}>{t("ledger.expenseTrend")}</button>{/if}
+                <button type="button" role="menuitem" class="b3-button b3-button--outline" onclick={() => onOpenModal?.("household-reconciliation")}>{t("budget.reconciliationTitle")}</button>
                 {#if active === "favors"}<button type="button" role="menuitem" class="b3-button b3-button--outline" onclick={() => onOpenModal?.("favors-report")}>{t("ledger.favorsReport")}</button>{/if}
                 {#if active === "bookmarks"}<button type="button" role="menuitem" class="b3-button b3-button--outline" onclick={() => onOpenModal?.("bookmarks-check")}>{t("ledger.checkBookmarks")}</button>{/if}
                 {#if active === "memberships"}<button type="button" role="menuitem" class="b3-button b3-button--outline" onclick={() => onOpenModal?.("subscription-stats")}>{t("ledger.subscriptionStats")}</button>{/if}
@@ -307,7 +303,20 @@
                 {#if active === "house"}<button type="button" role="menuitem" class="b3-button b3-button--outline" onclick={() => onOpenModal?.("utility-tiers")}>{t("ledger.utilityTiers")}</button>{/if}
                 {#if active === "house" || active === "chores"}<button type="button" role="menuitem" class="b3-button b3-button--outline" onclick={() => onOpenModal?.("waste-schedule")}>{t("ledger.wasteSchedule")}</button>{/if}
                 {#if active === "chores"}<button type="button" role="menuitem" class="b3-button b3-button--outline" onclick={() => onOpenModal?.("rewards-settle")}>{t("ledger.rewardsSettle")}</button>{/if}
+                <button type="button" role="menuitem" class="b3-button b3-button--outline" onclick={() => onOpenModal?.("location-index")}>{t("ledger.locSearch")}</button>
+                <button type="button" role="menuitem" class="b3-button b3-button--outline" onclick={() => onOpenModal?.("block-ingest")}>{t("capture.ingestAction")}</button>
+
+                <div class="lv-menu-sep" role="separator"></div>
+                <div class="lv-menu-group-label">{t("ledger.menuGroupData")}</div>
                 {#if active !== "members" && active !== "adhoc"}<button type="button" role="menuitem" class="b3-button b3-button--outline" disabled={printing || exporting} onclick={() => onOpenModal?.("csv-import")}>{t("ledger.importCsv")}</button>{/if}
+                <button type="button" role="menuitem" class="b3-button b3-button--outline" title={t("ledger.exportCsvTip")}
+                    disabled={filteredRowsEmpty || exporting || printing} aria-busy={exporting} onclick={onExportCsv}>{exporting ? t("ledger.saving") : t("ledger.exportCsv")}</button>
+                <button type="button" role="menuitem" class="b3-button b3-button--outline" title={t("ledger.exportIcsTip")}
+                    disabled={filteredRowsEmpty || exporting || printing} aria-busy={exporting} onclick={onExportIcs}>{exporting ? t("ledger.saving") : t("ledger.exportIcs")}</button>
+                <button type="button" role="menuitem" class="b3-button b3-button--outline" title={t("ledger.exportArchiveTip")}
+                    disabled={filteredRowsEmpty || exporting || printing} aria-busy={exporting} onclick={onExportArchiveManifest}>{exporting ? t("ledger.saving") : t("ledger.exportArchive")}</button>
+                <button type="button" role="menuitem" class="b3-button b3-button--outline" title={t("ledger.printLabels")}
+                    disabled={filteredRowsEmpty || printing || exporting} aria-busy={printing} onclick={onPrintLabels}>{printing ? t("ledger.saving") : t("ledger.printLabels")}</button>
                 <button type="button" role="menuitem" class="b3-button b3-button--outline" disabled={!ref?.docId}
                     onclick={() => plugin.showTabDocs(ref?.docId)}><span>{t("ledger.openDoc")}</span> <UiIcon name="forward" size={12} /></button>
             </div>
@@ -340,29 +349,45 @@
                 {/each}
             </div>
         {/if}
-        {#if memberCol && (plugin.settings.members?.length ?? 0) > 0}
-            <div class="lv-filter-pill-group">
-                <span class="lv-caption lv-filter-pill-icon"><UiIcon name="users" size={13} /></span>
-                <button type="button" class="lv-preset-tag" class:active={!filterMemberId} aria-pressed={!filterMemberId} onclick={() => { filterMemberId = ""; }}>{t("ledger.allMembers")}</button>
-                {#each plugin.settings.members ?? [] as m (m.id)}
-                    {#if m.avItemId}
+        {#if memberCol && linkedMembers.length > 0}
+            {#if linkedMembers.length > 6}
+                <select class="b3-select lv-filter-select" aria-label={t("field.member")} bind:value={filterMemberId}>
+                    <option value="">{t("field.member")}: {t("ledger.allMembers")}</option>
+                    {#each linkedMembers as m (m.id)}
+                        <option value={m.avItemId}>{m.name}</option>
+                    {/each}
+                </select>
+            {:else}
+                <div class="lv-filter-pill-group">
+                    <span class="lv-caption lv-filter-pill-icon"><UiIcon name="users" size={13} /></span>
+                    <button type="button" class="lv-preset-tag" class:active={!filterMemberId} aria-pressed={!filterMemberId} onclick={() => { filterMemberId = ""; }}>{t("ledger.allMembers")}</button>
+                    {#each linkedMembers as m (m.id)}
                         <button type="button" class="lv-preset-tag" class:active={filterMemberId === m.avItemId} aria-pressed={filterMemberId === m.avItemId} onclick={() => { filterMemberId = filterMemberId === m.avItemId ? "" : m.avItemId; }}>
                             {m.name}
                         </button>
-                    {/if}
-                {/each}
-            </div>
+                    {/each}
+                </div>
+            {/if}
         {/if}
         {#if categoryCol && availableCategories.length > 0}
-            <div class="lv-filter-pill-group">
-                <span class="lv-caption lv-filter-pill-icon"><UiIcon name="note" size={13} /></span>
-                <button type="button" class="lv-preset-tag" class:active={!filterCategory} aria-pressed={!filterCategory} onclick={() => { filterCategory = ""; }}>{t("ledger.allCategories")}</button>
-                {#each availableCategories as catVal (catVal)}
-                    <button type="button" class="lv-preset-tag" class:active={filterCategory === catVal} aria-pressed={filterCategory === catVal} onclick={() => { filterCategory = filterCategory === catVal ? "" : catVal; }}>
-                        {optLabel(t, "category", catVal)}
-                    </button>
-                {/each}
-            </div>
+            {#if availableCategories.length > 6}
+                <select class="b3-select lv-filter-select" aria-label={t("field.category")} bind:value={filterCategory}>
+                    <option value="">{t("field.category")}: {t("ledger.allCategories")}</option>
+                    {#each availableCategories as catVal (catVal)}
+                        <option value={catVal}>{optLabel(t, "category", catVal)}</option>
+                    {/each}
+                </select>
+            {:else}
+                <div class="lv-filter-pill-group">
+                    <span class="lv-caption lv-filter-pill-icon"><UiIcon name="note" size={13} /></span>
+                    <button type="button" class="lv-preset-tag" class:active={!filterCategory} aria-pressed={!filterCategory} onclick={() => { filterCategory = ""; }}>{t("ledger.allCategories")}</button>
+                    {#each availableCategories as catVal (catVal)}
+                        <button type="button" class="lv-preset-tag" class:active={filterCategory === catVal} aria-pressed={filterCategory === catVal} onclick={() => { filterCategory = filterCategory === catVal ? "" : catVal; }}>
+                            {optLabel(t, "category", catVal)}
+                        </button>
+                    {/each}
+                </div>
+            {/if}
         {/if}
     </div>
 {/if}

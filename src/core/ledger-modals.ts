@@ -396,9 +396,26 @@ export async function openExpenseTrendModal(ctx: LedgerModalContext): Promise<vo
         openExpenseTrendDialog({
             entries,
             budgetLimits: plugin.settings.budgetLimits,
+            plugin,
             t,
             DialogCls,
             showMessageFn,
+        });
+    } catch (e) {
+        errFail(showMessageFn, t, e);
+    }
+}
+
+export async function openHouseholdReconciliationModal(ctx: LedgerModalContext): Promise<void> {
+    const { plugin, t, DialogCls, showMessageFn, onReload } = ctx;
+    try {
+        const { openHouseholdReconciliationDialog } = await import("@/core/expense-dialog");
+        await openHouseholdReconciliationDialog({
+            plugin,
+            t,
+            DialogCls,
+            showMessageFn,
+            onUpdated: () => { void onReload?.(); },
         });
     } catch (e) {
         errFail(showMessageFn, t, e);
@@ -565,6 +582,7 @@ export function dispatchLedgerModal(action: string, ctx: LedgerModalContext): vo
         case "location-index": return void openLocationIndexModal(ctx);
         case "block-ingest": return void openBlockIngestModal(ctx);
         case "expense-trend": return void openExpenseTrendModal(ctx);
+        case "household-reconciliation": return void openHouseholdReconciliationModal(ctx);
         case "favors-report": return void openFavorsReportModal(ctx);
         case "bookmarks-check": return void openBookmarksCheckModal(ctx);
         case "subscription-stats": return void openSubscriptionStatsModal(ctx);

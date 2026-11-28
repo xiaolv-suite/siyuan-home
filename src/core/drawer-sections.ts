@@ -173,40 +173,45 @@ export function renderFavorsSyncSection(options: FavorsSyncSectionOptions): void
             showMessageFn(t("guest.writeBlocked"), 3500, "info");
             return;
         }
-        const w = (typeof window !== "undefined" ? window : {}) as Record<string, unknown>;
-        const bridge = (w.LvContacts || w.xiaolvContacts || w.siyuanContacts || w.lvContacts) as {
-            ensurePerson: (name: string) => Promise<{ docId: string; name: string; created: boolean }>;
-            recordInteraction: (ids: readonly string[], meta?: { ref?: string; date?: string; note?: string }) => Promise<{ recorded: number }>;
-        } | undefined;
-
-        if (!bridge?.ensurePerson || !bridge.recordInteraction) {
-            showMessageFn(t("ledger.contactsMissing"), 5000, "info");
-            return;
-        }
-
         btn.disabled = true;
         try {
-            const person = await bridge.ensurePerson(personName);
+            const { syncFavorExchangeSafely } = await import("@/libs/contact-picker");
             const dateVal = ref.columns!.date ? rawDateFn(row.cells[ref.columns!.date]) : "";
             const dir = selectContentFn(row.cells[ref.columns!.direction ?? ""]) ?? "";
+            const cat = selectContentFn(row.cells[ref.columns!.category ?? ""]) ?? "";
             const amount = row.cells[ref.columns!.amount ?? ""]?.number;
-            const noteParts = [
-                dir === "in" ? t("ec15.received") : dir === "out" ? t("ec15.given") : "",
-                typeof amount?.content === "number" && amount.isNotEmpty ? String(amount.content) : "",
-            ].filter(Boolean);
+            const amountNum = typeof amount?.content === "number" && amount.isNotEmpty !== false ? amount.content : undefined;
+            const rowName = (row.cells[ref.columns!.name ?? ""]?.block?.content ?? row.cells[ref.columns!.name ?? ""]?.text?.content ?? "").trim();
+            const rowNote = (row.cells[ref.columns!.note ?? ""]?.text?.content ?? "").trim();
+            const noteText = [rowName, rowNote].filter(Boolean).join(" · ");
 
-            const result = await bridge.recordInteraction([person.docId], {
-                ref: `favor:${row.itemID}`,
+            const syncRes = await syncFavorExchangeSafely({
+                personRaw: personName,
+                direction: dir === "in" ? "in" : "out",
+                amount: amountNum,
+                category: cat || undefined,
                 date: dateVal || undefined,
-                note: noteParts.join(" "),
+                note: noteText || undefined,
+                externalRef: `favor:${row.itemID}`,
             });
+
+            if (syncRes.mode === "missing") {
+                showMessageFn(t("ledger.contactsMissing"), 5000, "info");
+                btn.disabled = false;
+                return;
+            }
+            if (!syncRes.ok || !syncRes.personDocId) {
+                showMessageFn(t("ec15.failed").replace("${msg}", syncRes.error || "sync failed"), 6000, "error");
+                btn.disabled = false;
+                return;
+            }
 
             plugin.runtime.favorSyncs = {
                 ...(plugin.runtime.favorSyncs ?? {}),
-                [row.itemID]: { docId: person.docId, at: new Date().toISOString() },
+                [row.itemID]: { docId: syncRes.personDocId, at: new Date().toISOString() },
             };
             await saveRuntime(plugin, plugin.runtime);
-            showMessageFn(t("ec15.done").replace("${n}", person.name).replace("${r}", String(result.recorded)), 3000, "info");
+            showMessageFn(t("ec15.done").replace("${n}", syncRes.personName || personName).replace("${r}", "1"), 3000, "info");
             btn.disabled = false;
         } catch (e) {
             showMessageFn(t("ec15.failed").replace("${msg}", errMsg(e)), 6000, "error");

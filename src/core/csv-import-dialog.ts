@@ -3,19 +3,22 @@
  */
 
 import { parseCsv } from "./csv";
+import { decodeCsvBytes, planBillCsvImport, type ExistingBillRef } from "./bill-csv";
 import { bindDialogA11y } from "./dialog-a11y";
-import { planImport, guessMapping } from "./importer";
+import { planImport, guessMapping, type PlannedRow } from "./importer";
 import {
     addDetachedRow,
     buildPrimaryBlockCell,
     idempotentAppendDetachedRows,
     newSiYuanId,
+    renderLedgerAll,
     setCellResilient,
     RowIdentityPendingError,
 } from "./siyuan";
 import { cellValue } from "./avcell";
 import { optLabel } from "./format";
 import { confirm } from "@/libs/dialog";
+import { localDateKey } from "./hub/rule";
 
 export interface CsvImportDialogOptions {
     active: string;
@@ -40,9 +43,15 @@ export function openCsvImportDialog(options: CsvImportDialogOptions): void {
     input.onchange = async () => {
         const file = input.files?.[0];
         if (!file) return;
+        let rawText = "";
         let table: string[][];
         try {
-            table = parseCsv(await file.text());
+            if (typeof file.arrayBuffer === "function") {
+                rawText = decodeCsvBytes(await file.arrayBuffer());
+            } else {
+                rawText = await file.text();
+            }
+            table = parseCsv(rawText);
         } catch (e) {
             showMessageFn(t("ledger.importBadCsv") + ` (${e instanceof Error ? e.message : String(e)})`, 5000, "error");
             return;
@@ -51,8 +60,151 @@ export function openCsvImportDialog(options: CsvImportDialogOptions): void {
             showMessageFn(t("ledger.importBadCsv"), 5000, "error");
             return;
         }
-        const headers = table[0];
+
         const labelOf = (key: string) => (t(`field.${key}`) !== `field.${key}` ? t(`field.${key}`) : key);
+
+        const executePlannedRows = async (plannedRows: PlannedRow[]) => {
+            try {
+                let ok = 0;
+                const importOperationKey = `ledger-import:${active}:${file.name}:${file.size}:${file.lastModified}`;
+                const failed: number[] = [];
+                const partial: number[] = [];
+                const pending: number[] = [];
+                const neededColKeys = new Set<string>();
+                for (const r of plannedRows) {
+                    for (const c of r.cells) neededColKeys.add(c.key);
+                }
+                const missingColKeys = [...neededColKeys].filter((k) => !ref.columns?.[k]);
+                if (missingColKeys.length > 0 && ref.avId) {
+                    try {
+                        const { healColumnMapping } = await import("./provision-adoption");
+                        const healPlugin = plugin ?? {
+                            settings: { dbRefs: { [active]: ref } },
+                            schemaCatalog: { [active]: { columns: schemaCols } },
+                            i18nText: (k: string) => t(k),
+                        };
+                        for (const colKey of missingColKeys) {
+                            const healedId = await healColumnMapping(healPlugin, active, colKey);
+                            if (healedId) ref.columns = { ...(ref.columns ?? {}), [colKey]: healedId };
+                        }
+                    } catch { /* soft heal before batch import */ }
+                }
+                if (ref.columns?.name && plannedRows.length > 0) {
+                    const pkKeyId = ref.columns.name;
+                    const batchRes = await idempotentAppendDetachedRows({
+                        dbRef: {
+                            avId: ref.avId!,
+                            avBlockId: (ref as any).avBlockId,
+                            docId: (ref as any).docId,
+                        },
+                        extKeyID: pkKeyId,
+                        primaryKeyID: pkKeyId,
+                        rows: plannedRows,
+                        getExternalKey: (r) => r.name,
+                        toCells: (r) => {
+                            const itemID = newSiYuanId();
+                            const rowCells: Array<Record<string, any>> = [
+                                buildPrimaryBlockCell({ keyID: pkKeyId, itemID, content: r.name, includeRichNull: true }),
+                            ];
+                            for (const c of r.cells) {
+                                const colKeyId = ref.columns?.[c.key];
+                                if (!colKeyId || colKeyId === pkKeyId) continue;
+                                const val = cellValue(c.type, c.value) as Record<string, any> | null;
+                                if (val) rowCells.push({ ...val, keyID: colKeyId, itemID });
+                            }
+                            return rowCells;
+                        },
+                    });
+                    ok = batchRes.inserted;
+                } else {
+                    for (let i = 0; i < plannedRows.length; i++) {
+                        const row = plannedRows[i];
+                        let created = false;
+                        try {
+                            const rowOperationKey = `${importOperationKey}:row:${i}`;
+                            const itemID = await addDetachedRow(ref.avId!, row.name, {
+                                idempotencyKey: rowOperationKey,
+                                rowIdentity: { avID: ref.avId!, desiredItemID: newSiYuanId(), before: [], submitted: false },
+                            });
+                            created = true;
+                            for (const c of row.cells) {
+                                const schemaCol = schemaCols.find((sc: any) => sc.key === c.key);
+                                await setCellResilient({
+                                    avID: ref.avId!,
+                                    keyID: ref.columns?.[c.key],
+                                    itemID,
+                                    value: cellValue(c.type, c.value),
+                                    plugin,
+                                    moduleId: active,
+                                    colKey: c.key,
+                                    ref: ref as any,
+                                    schemaCol,
+                                    resolveName: labelOf,
+                                    requestOptions: {
+                                        idempotencyKey: `${rowOperationKey}:cell:${c.key}`,
+                                    },
+                                });
+                            }
+                            ok++;
+                        } catch (e) {
+                            if (e instanceof RowIdentityPendingError) pending.push(i + 1);
+                            else if (created) partial.push(i + 1);
+                            else failed.push(i + 1);
+                        }
+                    }
+                }
+                if (onImportSuccess) await onImportSuccess();
+                const failTxt = failed.length ? ` · ${t("ledger.importRowFail").replace("${n}", String(failed.length))}` : "";
+                showMessageFn(t("ledger.importDone").replace("${n}", String(ok)) + failTxt, 4000, ok > 0 ? "info" : "error");
+            } catch (e) {
+                showMessageFn(String(e), 5000, "error");
+            }
+        };
+
+        // 智能探测微信/支付宝账单 CSV 并自动去重
+        let existingRefs: ExistingBillRef[] = [];
+        try {
+            const existingRead = await renderLedgerAll(ref.avId!);
+            const cols = ref.columns ?? {};
+            for (const er of existingRead.rows ?? []) {
+                const name = cols.name ? String(er.cells?.[cols.name]?.block?.content ?? er.cells?.[cols.name]?.text?.content ?? "") : "";
+                const note = cols.note ? String(er.cells?.[cols.note]?.text?.content ?? "") : "";
+                const rawAmt = cols.amount ? er.cells?.[cols.amount]?.number?.content : undefined;
+                const rawDate = cols.date ? er.cells?.[cols.date]?.date?.content : undefined;
+                const date = typeof rawDate === "number" && rawDate > 0 ? localDateKey(new Date(rawDate)) : (typeof rawDate === "string" ? rawDate.slice(0, 10) : "");
+                existingRefs.push({
+                    name: name || undefined,
+                    note: note || undefined,
+                    amount: typeof rawAmt === "number" ? rawAmt : undefined,
+                    date: date || undefined,
+                });
+            }
+        } catch { /* soft dedupe fallback */ }
+
+        const billPlan = planBillCsvImport(rawText, existingRefs, { targetModule: active });
+        if (billPlan) {
+            const platformName = billPlan.platform === "wechat" ? t("ledger.billPlatformWechat") : t("ledger.billPlatformAlipay");
+            const summaryMsg = t("ledger.billImportSummary")
+                .replace("${platform}", platformName)
+                .replace("${total}", String(billPlan.totalDataRows))
+                .replace("${newCount}", String(billPlan.rows.length))
+                .replace("${dupCount}", String(billPlan.skippedDuplicates))
+                .replace("${skipCount}", String(billPlan.skippedNonExpense + billPlan.skippedClosed));
+
+            if (billPlan.rows.length === 0) {
+                showMessageFn(summaryMsg, 5000, "info");
+                return;
+            }
+
+            confirm(
+                `${t("ledger.importCsv")} · ${platformName}`,
+                summaryMsg,
+                () => executePlannedRows(billPlan.rows),
+            );
+            return;
+        }
+
+        const headers = table[0];
         let mapping = guessMapping(headers, schemaCols, labelOf);
 
         const dlg = new DialogCls({
@@ -109,103 +261,7 @@ export function openCsvImportDialog(options: CsvImportDialogOptions): void {
                     .replace("${n}", String(plan.rows.length))
                     .replace("${skip}", String(plan.skipped))
                     .replace("${warnings}", String(plan.rows.reduce((n, row) => n + row.warnings.length, 0))),
-                async () => {
-                    try {
-                        let ok = 0;
-                        const importOperationKey = `ledger-import:${active}:${file.name}:${file.size}:${file.lastModified}`;
-                        const failed: number[] = [];
-                        const partial: number[] = [];
-                        const pending: number[] = [];
-                        const neededColKeys = new Set<string>();
-                        for (const r of plan.rows) {
-                            for (const c of r.cells) neededColKeys.add(c.key);
-                        }
-                        const missingColKeys = [...neededColKeys].filter((k) => !ref.columns?.[k]);
-                        if (missingColKeys.length > 0 && ref.avId) {
-                            try {
-                                const { healColumnMapping } = await import("./provision-adoption");
-                                const healPlugin = plugin ?? {
-                                    settings: { dbRefs: { [active]: ref } },
-                                    schemaCatalog: { [active]: { columns: schemaCols } },
-                                    i18nText: (k: string) => t(k),
-                                };
-                                for (const colKey of missingColKeys) {
-                                    const healedId = await healColumnMapping(healPlugin, active, colKey);
-                                    if (healedId) ref.columns = { ...(ref.columns ?? {}), [colKey]: healedId };
-                                }
-                            } catch { /* soft heal before batch import */ }
-                        }
-                        if (ref.columns?.name && plan.rows.length > 0) {
-                            const pkKeyId = ref.columns.name;
-                            const batchRes = await idempotentAppendDetachedRows({
-                                dbRef: {
-                                    avId: ref.avId!,
-                                    avBlockId: (ref as any).avBlockId,
-                                    docId: (ref as any).docId,
-                                },
-                                extKeyID: pkKeyId,
-                                primaryKeyID: pkKeyId,
-                                rows: plan.rows,
-                                getExternalKey: (r) => r.name,
-                                toCells: (r) => {
-                                    const itemID = newSiYuanId();
-                                    const rowCells: Array<Record<string, any>> = [
-                                        buildPrimaryBlockCell({ keyID: pkKeyId, itemID, content: r.name, includeRichNull: true }),
-                                    ];
-                                    for (const c of r.cells) {
-                                        const colKeyId = ref.columns?.[c.key];
-                                        if (!colKeyId || colKeyId === pkKeyId) continue;
-                                        const val = cellValue(c.type, c.value) as Record<string, any> | null;
-                                        if (val) rowCells.push({ ...val, keyID: colKeyId, itemID });
-                                    }
-                                    return rowCells;
-                                },
-                            });
-                            ok = batchRes.inserted;
-                        } else {
-                            for (let i = 0; i < plan.rows.length; i++) {
-                                const row = plan.rows[i];
-                                let created = false;
-                                try {
-                                    const rowOperationKey = `${importOperationKey}:row:${i}`;
-                                    const itemID = await addDetachedRow(ref.avId!, row.name, {
-                                        idempotencyKey: rowOperationKey,
-                                        rowIdentity: { avID: ref.avId!, desiredItemID: newSiYuanId(), before: [], submitted: false },
-                                    });
-                                    created = true;
-                                    for (const c of row.cells) {
-                                        const schemaCol = schemaCols.find((sc: any) => sc.key === c.key);
-                                        await setCellResilient({
-                                            avID: ref.avId!,
-                                            keyID: ref.columns?.[c.key],
-                                            itemID,
-                                            value: cellValue(c.type, c.value),
-                                            plugin,
-                                            moduleId: active,
-                                            colKey: c.key,
-                                            ref: ref as any,
-                                            schemaCol,
-                                            resolveName: labelOf,
-                                            requestOptions: {
-                                                idempotencyKey: `${rowOperationKey}:cell:${c.key}`,
-                                            },
-                                        });
-                                    }
-                                    ok++;
-                                } catch (e) {
-                                    if (e instanceof RowIdentityPendingError) pending.push(i + 1);
-                                    else if (created) partial.push(i + 1);
-                                    else failed.push(i + 1);
-                                }
-                            }
-                        }
-                        if (onImportSuccess) await onImportSuccess();
-                        const failTxt = failed.length ? ` · ${t("ledger.importRowFail").replace("${n}", String(failed.length))}` : "";
-                        showMessageFn(t("ledger.importDone").replace("${n}", String(ok)) + failTxt, 4000, ok > 0 ? "info" : "error");
-                    } catch (e) {
-                        showMessageFn(String(e), 5000, "error");
-                    }
-                }
+                () => executePlannedRows(plan.rows),
             );
         };
     };

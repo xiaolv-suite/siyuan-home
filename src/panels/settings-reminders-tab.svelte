@@ -2,6 +2,7 @@
     import { showMessage } from "@/libs/notice";
     import { confirm } from "@/libs/dialog";
     import UiIcon from "@/ui/icon.svelte";
+    import { STANDARD_BUDGET_CATEGORIES } from "@/core/household-finance";
     import type { HomeSettings, FamilyMember, CheckinBinding } from "@/types";
 
     let {
@@ -13,6 +14,8 @@
         draftWebhookUrl = $bindable(""),
         draftLeads = $bindable<Record<string, string>>({}),
         draftBindings = $bindable<CheckinBinding[]>([]),
+        draftBudgetLimits = $bindable<Record<string, string>>({}),
+        draftDedupeBirthdays = $bindable(false),
         draftMembers = [] as FamilyMember[],
         leadRules = [] as { key: string; moduleId: string; ruleKey: string; def: number }[],
         enabledIds = new Set<string>(),
@@ -28,6 +31,8 @@
         draftWebhookUrl?: string;
         draftLeads?: Record<string, string>;
         draftBindings?: CheckinBinding[];
+        draftBudgetLimits?: Record<string, string>;
+        draftDedupeBirthdays?: boolean;
         draftMembers?: FamilyMember[];
         leadRules?: { key: string; moduleId: string; ruleKey: string; def: number }[];
         enabledIds?: Set<string>;
@@ -36,8 +41,39 @@
         onSwitchArea?: (area: "modules" | "members" | "reminders" | "data" | "about") => void;
     } = $props();
 
-    let reminderSection: "schedule" | "webhook" | "leads" | "checkin" = $state("schedule");
+    let reminderSection: "schedule" | "budget" | "webhook" | "leads" | "checkin" = $state("schedule");
     let testingWebhook = $state(false);
+    let customBudgetCat = $state("");
+    let customBudgetAmt = $state("");
+
+    const budgetCategoryKeys = $derived.by(() => {
+        const known = new Set<string>(STANDARD_BUDGET_CATEGORIES.map((c) => c.key));
+        return [
+            ...STANDARD_BUDGET_CATEGORIES.map((c) => c.key),
+            ...Object.keys(draftBudgetLimits).filter((k) => !known.has(k)),
+        ];
+    });
+
+    function budgetCatLabel(key: string): string {
+        const fk = `field.category.opt.${key}`;
+        const tr = t(fk);
+        if (tr !== fk) return tr;
+        const std = STANDARD_BUDGET_CATEGORIES.find((c) => c.key === key);
+        if (std) return /[\u3400-\u9fff]/.test(t("save")) ? std.labelZh : std.labelEn;
+        return key;
+    }
+
+    function addCustomBudgetLimit() {
+        const key = customBudgetCat.trim();
+        if (!key) return;
+        const amt = Number(customBudgetAmt.trim());
+        draftBudgetLimits = {
+            ...draftBudgetLimits,
+            [key]: Number.isFinite(amt) && amt > 0 ? String(amt) : "",
+        };
+        customBudgetCat = "";
+        customBudgetAmt = "";
+    }
 
     async function testWebhook() {
         if (testingWebhook) return;
@@ -131,6 +167,7 @@
 <div class="lv-settings__pane-title">{t("tabReminders")}</div>
 <nav class="lv-settings__subnav" aria-label={t("tabReminders")}>
     <button type="button" class="lv-setnav__item {reminderSection === 'schedule' ? 'on' : ''}" aria-current={reminderSection === 'schedule' ? 'true' : undefined} onclick={() => (reminderSection = "schedule")}>{t("settings.reminderSchedule")}</button>
+    <button type="button" class="lv-setnav__item {reminderSection === 'budget' ? 'on' : ''}" aria-current={reminderSection === 'budget' ? 'true' : undefined} onclick={() => (reminderSection = "budget")}>{t("budget.settingsTab")}</button>
     <button type="button" class="lv-setnav__item {reminderSection === 'webhook' ? 'on' : ''}" aria-current={reminderSection === 'webhook' ? 'true' : undefined} onclick={() => (reminderSection = "webhook")}>{t("settings.webhookTitle")}</button>
     <button type="button" class="lv-setnav__item {reminderSection === 'leads' ? 'on' : ''}" aria-current={reminderSection === 'leads' ? 'true' : undefined} onclick={() => (reminderSection = "leads")}>{t("settings.leadsTitle")}</button>
     <button type="button" class="lv-setnav__item {reminderSection === 'checkin' ? 'on' : ''}" aria-current={reminderSection === 'checkin' ? 'true' : undefined} onclick={() => (reminderSection = "checkin")}>{t("settings.checkinBindingsTitle")}</button>
@@ -153,6 +190,11 @@
                 <input class="b3-text-field lv-input-time-sm" type="number" inputMode="numeric" min="0" max="23" aria-label={t("settings.silentToLabel")} bind:value={draftSilentTo} />
                 <span class="lv-caption fn__flex-1">{t("settings.silentHoursHint")}</span>
             </div>
+            <div class="fn__flex lv-settings__row lv-settings__row--toggle" style="margin-top:8px;">
+                <span class="lv-settings__label-wide">{t("members.dedupeContactsBirthdayGlobal")}</span>
+                <input type="checkbox" class="b3-switch" aria-label={t("members.dedupeContactsBirthdayGlobal")} bind:checked={draftDedupeBirthdays} />
+                <span class="lv-caption fn__flex-1">{t("members.dedupeContactsBirthdayHint")}</span>
+            </div>
             <div class="lv-mt-10">
                 <button type="button" class="b3-button b3-button--text lv-tx-muted lv-btn-text-sm"
                     onclick={() => {
@@ -163,6 +205,39 @@
                     }}>
                     <UiIcon name="repeat" size={11} /> {t("settings.resetDefault")}
                 </button>
+            </div>
+        </div>
+    {:else if reminderSection === "budget"}
+        <div class="lv-card lv-setcard">
+            <div class="lv-setcard__title">{t("budget.configTitle")}</div>
+            <div class="lv-setcard__hint">{t("budget.configHint")}</div>
+            {#each budgetCategoryKeys as catKey (catKey)}
+                <div class="fn__flex lv-settings__row">
+                    <span class="lv-settings__label-wide">{budgetCatLabel(catKey)}</span>
+                    <input class="b3-text-field lv-input-hour" style="width:110px;" type="number" inputMode="decimal" min="0" step="100"
+                        aria-label={budgetCatLabel(catKey)}
+                        placeholder={t("budget.unlimited")}
+                        bind:value={draftBudgetLimits[catKey]} />
+                    <span class="lv-caption fn__flex-1">¥ / {t("budget.perMonth")}</span>
+                </div>
+            {/each}
+            <div class="fn__flex lv-settings__row lv-mt-10" style="gap:8px;flex-wrap:wrap;">
+                <input class="b3-text-field fn__flex-1" style="min-width:120px;" type="text"
+                    aria-label={t("budget.customNamePh")}
+                    placeholder={t("budget.customNamePh")}
+                    bind:value={customBudgetCat} />
+                <input class="b3-text-field" style="width:100px;" type="number" inputMode="decimal" min="0" step="100"
+                    aria-label={t("budget.customAmtPh")}
+                    placeholder={t("budget.customAmtPh")}
+                    bind:value={customBudgetAmt} />
+                <button type="button" class="b3-button b3-button--outline" onclick={addCustomBudgetLimit}>
+                    <UiIcon name="add" size={12} /> {t("add")}
+                </button>
+                {#if Object.values(draftBudgetLimits).some((v) => String(v ?? "").trim() !== "")}
+                    <button type="button" class="b3-button b3-button--text lv-tx-muted" onclick={() => { draftBudgetLimits = {}; }}>
+                        {t("budget.clearAll")}
+                    </button>
+                {/if}
             </div>
         </div>
     {:else if reminderSection === "webhook"}

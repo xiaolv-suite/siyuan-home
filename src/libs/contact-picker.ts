@@ -57,6 +57,64 @@ export async function logContactInteractionSafely(options: {
     }
 }
 
+/**
+ * 管家 favors ↔ 人脉结构化人情账本幂等双向桥接（Wave 1）：
+ * 优先调用 bridge.recordExchange（带 externalRef 幂等键），旧版人脉平滑回退 recordInteraction。
+ */
+export async function syncFavorExchangeSafely(options: {
+    personRaw: string;
+    direction: "in" | "out";
+    amount?: number;
+    category?: string;
+    date?: string;
+    note?: string;
+    externalRef: string;
+}): Promise<{ ok: boolean; mode: "exchange" | "interaction" | "missing" | "error"; personDocId?: string; personName?: string; error?: string }> {
+    const bridge = getContactsBridge();
+    if (!bridge?.ensurePerson || (!bridge.recordExchange && !bridge.recordInteraction)) {
+        return { ok: false, mode: "missing" };
+    }
+    try {
+        const parsed = parseContactSnapshot(options.personRaw);
+        const cleanName = parsed.name || options.personRaw.trim();
+        const person = await bridge.ensurePerson(cleanName, parsed.docId ? { docId: parsed.docId } : undefined);
+        if (!person?.docId) {
+            return { ok: false, mode: "error", error: "person docId missing" };
+        }
+        if (typeof bridge.recordExchange === "function") {
+            const res = await bridge.recordExchange({
+                personDocId: person.docId,
+                personName: person.name,
+                direction: options.direction,
+                amount: options.amount,
+                category: options.category,
+                date: options.date || undefined,
+                note: options.note,
+                externalRef: options.externalRef,
+            });
+            if (res?.ok !== false) {
+                return { ok: true, mode: "exchange", personDocId: person.docId, personName: person.name };
+            }
+        }
+        if (typeof bridge.recordInteraction === "function") {
+            const noteParts = [
+                options.direction === "in" ? "收礼" : "随礼",
+                options.amount !== undefined && Number.isFinite(options.amount) ? `¥${options.amount}` : "",
+                options.note ?? "",
+            ].filter(Boolean);
+            await bridge.recordInteraction([person.docId], {
+                ref: options.externalRef,
+                date: options.date || undefined,
+                note: noteParts.join(" "),
+            });
+            return { ok: true, mode: "interaction", personDocId: person.docId, personName: person.name };
+        }
+        return { ok: false, mode: "missing" };
+    } catch (err) {
+        return { ok: false, mode: "error", error: err instanceof Error ? err.message : String(err) };
+    }
+}
+
 /** 打开选人对话框；选中回调收到快照串 `名称 [docId]` */
 export function openContactPicker(
     handle: ContactPickHandle,

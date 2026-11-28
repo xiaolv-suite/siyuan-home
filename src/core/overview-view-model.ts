@@ -1,9 +1,12 @@
 import type { HomeSettings, Reminder } from "@/types";
 import { renderLedgerAll } from "./siyuan";
-import { loadRowLogs, getEntries } from "./rowlog";
+import { loadRowLogs, getEntries, type MeterEntry } from "./rowlog";
 import { calculateSubscriptionStats, normalizeCycleCost } from "./subscriptions";
 import { calculateAssetValuationStats } from "./valuation";
 import { localDateKey } from "./hub/rule";
+import { evaluateBudgetUsage, type BudgetEvaluationResult, type ExpenseRowInput } from "./budget-limit";
+import { calculateTieredCost, getDefaultTiers } from "./utility-tiers";
+import { inferHouseUtilityType, parseNoteCurrencyAmount } from "./household-finance";
 
 export interface OverviewReminderBuckets {
     /** 已临期（含已逾期及 14 天内到期） */
@@ -63,12 +66,22 @@ export interface OverviewFinancialSummary {
     vehicleMonthCost: number;
     /** 本月居家物业/水电支出（元） */
     houseMonthCost: number;
+    /** 本月购物消费净支出（元，已扣减退款） */
+    shoppingMonthCost: number;
+    /** 本月人情收礼（元） */
+    favorsMonthIn: number;
+    /** 本月人情随礼（元） */
+    favorsMonthOut: number;
     /** 会员订阅月均折算（元） */
     subscriptionMonthCost: number;
     /** 全家保单月均分摊（元） */
     insuranceMonthCost: number;
     /** 本月车耗与固定订阅合计（元） */
     monthlyVehicleAndSubTotal: number;
+    /** 本月家庭全口径净消费合计（购物净额+车耗+居家+订阅+保单分摊，不含人情） */
+    householdMonthTotal: number;
+    /** 当月分类预算执行评估结果 */
+    budgetEvaluation: BudgetEvaluationResult;
     /** 读取失败的模块标识（如 assets-real / vehicles / rowlogs） */
     failedModules: string[];
     /** 尚未启用或未建库的模块标识 */
@@ -83,9 +96,14 @@ export function emptyOverviewFinancialSummary(): OverviewFinancialSummary {
         insuranceCount: 0,
         vehicleMonthCost: 0,
         houseMonthCost: 0,
+        shoppingMonthCost: 0,
+        favorsMonthIn: 0,
+        favorsMonthOut: 0,
         subscriptionMonthCost: 0,
         insuranceMonthCost: 0,
         monthlyVehicleAndSubTotal: 0,
+        householdMonthTotal: 0,
+        budgetEvaluation: evaluateBudgetUsage([], {}),
         failedModules: [],
         unavailableModules: [],
     };
@@ -120,7 +138,7 @@ function readDateStr(cell: any): string {
  * 从真实 AV 台账与 RowLogs 聚合「今日管家」顶部指标与右侧固定支出概览（纯读取，零写操作）。
  */
 export async function computeOverviewFinancialSummary(
-    plugin: { settings: HomeSettings; loadData?: (name: string) => Promise<any> },
+    plugin: { settings: HomeSettings; runtime?: { nonExpenseRowIds?: string[] }; loadData?: (name: string) => Promise<any> },
     options: {
         now?: Date;
         renderLedgerFn?: (avId: string) => Promise<{ rows: any[] }>;
@@ -132,6 +150,8 @@ export async function computeOverviewFinancialSummary(
     const renderFn = options.renderLedgerFn ?? renderLedgerAll;
     const logsFn = options.loadRowLogsFn ?? loadRowLogs;
     const dbRefs = plugin.settings?.dbRefs ?? {};
+    const nonExpenseSet = new Set<string>(plugin.runtime?.nonExpenseRowIds ?? []);
+    const budgetEntries: ExpenseRowInput[] = [];
 
     const failedModules: string[] = [];
     const unavailableModules: string[] = [];
@@ -169,6 +189,9 @@ export async function computeOverviewFinancialSummary(
             if ((res as any)?.complete === false) failedModules.push("memberships");
             const report = calculateSubscriptionStats(res.rows ?? [], memRef.columns);
             subscriptionMonthCost = Math.round(report.totalMonthlyCost * 100) / 100;
+            if (subscriptionMonthCost > 0) {
+                budgetEntries.push({ date: `${monthPrefix}-01`, amount: subscriptionMonthCost, category: "memberships" });
+            }
         } catch {
             failedModules.push("memberships");
         }
@@ -195,6 +218,9 @@ export async function computeOverviewFinancialSummary(
                 }
             }
             insuranceMonthCost = Math.round(insuranceMonthCost * 100) / 100;
+            if (insuranceMonthCost > 0) {
+                budgetEntries.push({ date: `${monthPrefix}-01`, amount: insuranceMonthCost, category: "insurance" });
+            }
         } catch {
             failedModules.push("insurance");
         }
@@ -223,6 +249,9 @@ export async function computeOverviewFinancialSummary(
                 }
             }
             vehicleMonthCost = Math.round(vehicleMonthCost * 100) / 100;
+            if (vehicleMonthCost > 0) {
+                budgetEntries.push({ date: `${monthPrefix}-01`, amount: vehicleMonthCost, category: "vehicles" });
+            }
         } catch {
             failedModules.push("vehicles");
         }
@@ -237,31 +266,106 @@ export async function computeOverviewFinancialSummary(
             const res = await renderFn(houseRef.avId);
             if ((res as any)?.complete === false) failedModules.push("house");
             for (const row of res.rows ?? []) {
-                let amt = readNum(row.cells?.[houseRef.columns.amount ?? ""]);
-                if (amt <= 0 && houseRef.columns.note) {
-                    const note = readStr(row.cells?.[houseRef.columns.note]);
-                    const m = note.match(/[¥￥]\s*(\d+(?:\.\d+)?)/);
-                    if (m) {
-                        const parsed = Number(m[1]);
-                        if (Number.isFinite(parsed) && parsed > 0) amt = parsed;
+                const name = houseRef.columns.name ? readStr(row.cells?.[houseRef.columns.name]) : "";
+                const note = houseRef.columns.note ? readStr(row.cells?.[houseRef.columns.note]) : "";
+                let amt = houseRef.columns.amount ? readNum(row.cells?.[houseRef.columns.amount]) : 0;
+                if (amt <= 0 && note) {
+                    amt = parseNoteCurrencyAmount(note);
+                }
+                if (amt > 0) {
+                    const cycle = readStr(row.cells?.[houseRef.columns.cycle ?? ""]);
+                    if (cycle) {
+                        houseMonthCost += normalizeCycleCost(amt, cycle).monthly;
+                    } else {
+                        const d = readDateStr(row.cells?.[houseRef.columns.date ?? houseRef.columns.pay_day ?? ""]);
+                        if (!d || d.startsWith(monthPrefix)) houseMonthCost += amt;
                     }
                 }
-                if (amt <= 0) continue;
-                const cycle = readStr(row.cells?.[houseRef.columns.cycle ?? ""]);
-                if (cycle) {
-                    houseMonthCost += normalizeCycleCost(amt, cycle).monthly;
-                } else {
-                    const d = readDateStr(row.cells?.[houseRef.columns.date ?? houseRef.columns.pay_day ?? ""]);
-                    if (!d || d.startsWith(monthPrefix)) houseMonthCost += amt;
+                const meters = getEntries<MeterEntry>(rowLogs, houseRef.avId, row.itemID, "meters");
+                if (meters.length > 0) {
+                    const tiers = getDefaultTiers(inferHouseUtilityType(name, note));
+                    for (const m of meters) {
+                        if (String(m?.date ?? "").startsWith(monthPrefix) && typeof m.usage === "number" && Number.isFinite(m.usage) && m.usage > 0) {
+                            houseMonthCost += calculateTieredCost(m.usage, tiers).totalCost;
+                        }
+                    }
                 }
             }
             houseMonthCost = Math.round(houseMonthCost * 100) / 100;
+            if (houseMonthCost > 0) {
+                budgetEntries.push({ date: `${monthPrefix}-01`, amount: houseMonthCost, category: "house" });
+            }
         } catch {
             failedModules.push("house");
         }
     } else {
         unavailableModules.push("house");
     }
+
+    let shoppingMonthCost = 0;
+    const shopRef = dbRefs["shopping"];
+    if (shopRef?.avId && shopRef.columns) {
+        try {
+            const res = await renderFn(shopRef.avId);
+            if ((res as any)?.complete === false) failedModules.push("shopping");
+            const cols = shopRef.columns;
+            for (const row of res.rows ?? []) {
+                if (nonExpenseSet.has(row.itemID)) continue;
+                const note = cols.note ? readStr(row.cells?.[cols.note]) : "";
+                if (/#不计收支|#不计消费|\[不计收支\]|\[不计消费\]|#押金垫付/.test(note)) continue;
+                const gross = readNum(row.cells?.[cols.amount ?? ""]) || readNum(row.cells?.[cols.price ?? ""]);
+                if (gross <= 0) continue;
+                const d = readDateStr(row.cells?.[cols.date ?? ""]);
+                if (d && !d.startsWith(monthPrefix)) continue;
+                const retStatus = readStr(row.cells?.[cols.return_status ?? ""]);
+                const rawRefund = readNum(row.cells?.[cols.refund_amount ?? ""]);
+                const refund = retStatus === "refunded"
+                    ? (rawRefund > 0 ? Math.min(gross, rawRefund) : gross)
+                    : (rawRefund > 0 && retStatus === "returned" ? Math.min(gross, rawRefund) : 0);
+                const net = Math.max(0, gross - refund);
+                if (net > 0) {
+                    shoppingMonthCost += net;
+                    const cat = readStr(row.cells?.[cols.category ?? ""]) || "daily";
+                    budgetEntries.push({ date: d || `${monthPrefix}-01`, amount: net, category: cat });
+                }
+            }
+            shoppingMonthCost = Math.round(shoppingMonthCost * 100) / 100;
+        } catch {
+            failedModules.push("shopping");
+        }
+    } else {
+        unavailableModules.push("shopping");
+    }
+
+    let favorsMonthIn = 0;
+    let favorsMonthOut = 0;
+    const favRef = dbRefs["favors"];
+    if (favRef?.avId && favRef.columns) {
+        try {
+            const res = await renderFn(favRef.avId);
+            if ((res as any)?.complete === false) failedModules.push("favors");
+            const cols = favRef.columns;
+            for (const row of res.rows ?? []) {
+                const amt = readNum(row.cells?.[cols.amount ?? ""]);
+                if (amt <= 0) continue;
+                const d = readDateStr(row.cells?.[cols.date ?? ""]);
+                if (d && !d.startsWith(monthPrefix)) continue;
+                const dir = readStr(row.cells?.[cols.direction ?? ""]);
+                if (dir === "in") favorsMonthIn += amt;
+                else favorsMonthOut += amt;
+            }
+            favorsMonthIn = Math.round(favorsMonthIn * 100) / 100;
+            favorsMonthOut = Math.round(favorsMonthOut * 100) / 100;
+        } catch {
+            failedModules.push("favors");
+        }
+    } else {
+        unavailableModules.push("favors");
+    }
+
+    const monthlyVehicleAndSubTotal = Math.round((vehicleMonthCost + subscriptionMonthCost) * 100) / 100;
+    const householdMonthTotal = Math.round((vehicleMonthCost + houseMonthCost + subscriptionMonthCost + insuranceMonthCost + shoppingMonthCost) * 100) / 100;
+    const budgetEvaluation = evaluateBudgetUsage(budgetEntries, plugin.settings?.budgetLimits ?? {}, monthPrefix);
 
     return {
         loaded: true,
@@ -270,9 +374,14 @@ export async function computeOverviewFinancialSummary(
         insuranceCount,
         vehicleMonthCost,
         houseMonthCost,
+        shoppingMonthCost,
+        favorsMonthIn,
+        favorsMonthOut,
         subscriptionMonthCost,
         insuranceMonthCost,
-        monthlyVehicleAndSubTotal: Math.round((vehicleMonthCost + subscriptionMonthCost) * 100) / 100,
+        monthlyVehicleAndSubTotal,
+        householdMonthTotal,
+        budgetEvaluation,
         failedModules,
         unavailableModules,
     };

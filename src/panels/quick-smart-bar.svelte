@@ -9,12 +9,15 @@
         smartParsed = $bindable<ParsedCaptureResult | null>(null),
         frequentModules = [] as string[],
         currentTemplates = [] as QuickRecordTemplate[],
+        lastTemplate = undefined as QuickRecordTemplate | undefined,
         saving = false,
+        aiParsing = false,
         identityPending = false,
         t,
         modLabel,
         moduleIcon,
         onApplySmartParse,
+        onAiParse,
         onApplyTemplate,
     }: {
         moduleId?: string;
@@ -22,12 +25,15 @@
         smartParsed?: ParsedCaptureResult | null;
         frequentModules?: string[];
         currentTemplates?: QuickRecordTemplate[];
+        lastTemplate?: QuickRecordTemplate;
         saving?: boolean;
+        aiParsing?: boolean;
         identityPending?: boolean;
         t: (k: string) => string;
         modLabel: (mid: string) => string;
         moduleIcon: (mid: string) => string;
         onApplySmartParse?: () => void;
+        onAiParse?: () => void;
         onApplyTemplate?: (tpl: QuickRecordTemplate) => void;
     } = $props();
 
@@ -53,8 +59,17 @@
             aria-label={t("capture.smartHint")}
             bind:value={smartInputText}
             oninput={handleSmartInput}
-            disabled={saving}
+            disabled={saving || aiParsing}
         />
+        {#if onAiParse && smartInputText.trim()}
+            <button type="button" class="b3-button b3-button--outline lv-smart-detect-btn"
+                disabled={saving || aiParsing}
+                aria-busy={aiParsing}
+                onclick={onAiParse}>
+                <UiIcon name="sparkle" size={13} />
+                <span>{aiParsing ? t("capture.aiParsing") : t("capture.aiParseBtn")}</span>
+            </button>
+        {/if}
         {#if smartParsed && smartParsed.title}
             <button type="button" class="b3-button b3-button--outline lv-smart-detect-btn"
                 aria-label={t("capture.smartDetected").replace("${module}", modLabel(smartParsed.suggestedModule || moduleId))}
@@ -80,9 +95,15 @@
     </div>
 {/if}
 
-{#if currentTemplates.length > 0}
+{#if currentTemplates.length > 0 || lastTemplate}
     <div class="lv-template-bar">
         <span class="lv-caption lv-tx-muted"><UiIcon name="sparkle" size={13} /> {t("capture.frequentTemplates") || "常用模板"}:</span>
+        {#if lastTemplate}
+            <button type="button" class="lv-preset-tag lv-template-tag lv-tx-accent" onclick={() => onApplyTemplate?.(lastTemplate)} disabled={saving}>
+                {#if lastTemplate.icon}<span>{lastTemplate.icon}</span>{/if}
+                <span>{lastTemplate.label}</span>
+            </button>
+        {/if}
         {#each currentTemplates as tpl (tpl.id)}
             <button type="button" class="lv-preset-tag lv-template-tag" onclick={() => onApplyTemplate?.(tpl)} disabled={saving}>
                 {#if tpl.icon}<span>{tpl.icon}</span>{/if}

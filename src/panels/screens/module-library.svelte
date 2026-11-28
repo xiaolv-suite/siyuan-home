@@ -30,6 +30,8 @@
     let searchQuery = $state("");
     let libFilter = $state<"all" | "enabled" | "disabled">("all");
     let busyModuleId = $state<string | null>(null);
+    let starterBusy = $state(false);
+    const STARTER_CORE_MODULES = ["certs", "assets-real", "health", "medicine", "house", "shopping"] as const;
     let expandedGroups = $state<Record<ModuleGroupId, boolean>>({
         people: true,
         assets: true,
@@ -38,6 +40,33 @@
         travel: false,
         media: false,
     });
+
+    const missingStarterModules = $derived(
+        STARTER_CORE_MODULES.filter((id) => !enabledModules.includes(id)),
+    );
+
+    async function enableStarterCombo() {
+        if (isGuest) {
+            showMessage(t("guest.writeBlocked"), 3500, "info");
+            return;
+        }
+        if (starterBusy || missingStarterModules.length === 0) return;
+        starterBusy = true;
+        const prev = [...(plugin.settings.enabledModules ?? [])];
+        plugin.settings.enabledModules = [...new Set([...prev, ...STARTER_CORE_MODULES])];
+        try {
+            await saveSettings(plugin as any, plugin.settings);
+            await plugin.ensureCoreLedgers?.().catch(() => undefined);
+            await plugin.refreshHub?.(undefined, true).catch(() => undefined);
+            plugin.emitHubChanged?.();
+            showMessage(t("lib.starterApplied"), 2600, "info");
+        } catch (err) {
+            plugin.settings.enabledModules = prev;
+            showMessage(t("settings.saveFailed") + ` (${err instanceof Error ? err.message : String(err)})`, 5000, "error");
+        } finally {
+            starterBusy = false;
+        }
+    }
 
     const isGuest = $derived.by(() => {
         void version;
@@ -186,6 +215,30 @@
     </div>
 </section>
 
+<section class="lv-pinned-strip lv-starter-strip" aria-label={t("lib.starterHead")}>
+    <div class="lv-pinned-strip__head">
+        <div>
+            <b>{t("lib.starterHead")}</b>
+            <span style="margin-left:8px;">{t("lib.starterHint")}</span>
+        </div>
+        {#if missingStarterModules.length > 0}
+            <button type="button" class="lv-btn sm" disabled={isGuest || starterBusy} aria-busy={starterBusy} onclick={() => void enableStarterCombo()}>
+                {starterBusy ? t("ledger.saving") : t("lib.starterApplyBtn")}
+            </button>
+        {:else}
+            <span class="lv-badge green">{t("lib.starterReady")}</span>
+        {/if}
+    </div>
+    <div class="lv-pinned-chips">
+        {#each STARTER_CORE_MODULES as sid (sid)}
+            {@const on = enabledModules.includes(sid)}
+            <span class="lv-badge {on ? 'blue' : 'gray'}">
+                <UiIcon name={moduleUiIcon(sid)} size={12} /> {t(`module.${sid}`)}
+            </span>
+        {/each}
+    </div>
+</section>
+
 <div class="lv-lib-toolbar">
     <label class="lv-search-field">
         <UiIcon name="search" size={14} />
@@ -250,7 +303,12 @@
                                         <UiIcon name={moduleUiIcon(mod.id)} size={15} />
                                     </span>
                                     <div class="lv-lib-mod-text">
-                                        <b>{t(`module.${mod.id}`)}</b>
+                                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                                            <b>{t(`module.${mod.id}`)}</b>
+                                            <span class="lv-badge {mod.devStatus === 'ready' ? 'blue' : 'gray'} lv-badge--xs">
+                                                {mod.devStatus === "ready" ? t("lib.tierCore") : t("lib.tierLight")}
+                                            </span>
+                                        </div>
                                         <small>{t(`module.${mod.id}.desc`)}</small>
                                     </div>
                                 </div>

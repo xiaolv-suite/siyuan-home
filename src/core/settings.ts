@@ -138,6 +138,7 @@ function normalizeMember(raw: unknown): FamilyMember | undefined {
         delete out.avRowCreatePending;
     }
     if (out.lunarBirthday !== undefined && typeof out.lunarBirthday !== "boolean") delete out.lunarBirthday;
+    if (out.dedupeContactsBirthday !== undefined && typeof out.dedupeContactsBirthday !== "boolean") delete out.dedupeContactsBirthday;
     // D23：仅 male/female 合法；复制后清洗，避免改写 loadData 返回的对象。
     if (out.sex !== "male" && out.sex !== "female") delete out.sex;
     return out as unknown as FamilyMember;
@@ -262,6 +263,8 @@ export async function loadSettings(plugin: Plugin): Promise<HomeSettings> {
         columnVisibility,
         ledgerSort,
         targetNotebookId: typeof data.targetNotebookId === "string" && data.targetNotebookId ? data.targetNotebookId : undefined,
+        guestPinHash: typeof data.guestPinHash === "string" && data.guestPinHash.trim() ? data.guestPinHash.trim() : undefined,
+        dedupeContactBirthdays: typeof data.dedupeContactBirthdays === "boolean" ? data.dedupeContactBirthdays : undefined,
         ...(pinnedLedgers !== undefined ? { pinnedLedgers } : {}),
     };
     lastSerializedSettingsByPlugin.set(plugin, JSON.stringify(result));
@@ -391,6 +394,8 @@ export function normalizeImportedSettings(input: unknown): NormalizedImport {
                 )
             )
             : {},
+        guestPinHash: typeof data.guestPinHash === "string" && data.guestPinHash.trim() ? data.guestPinHash.trim() : undefined,
+        dedupeContactBirthdays: typeof data.dedupeContactBirthdays === "boolean" ? data.dedupeContactBirthdays : undefined,
         ...(Array.isArray(data.pinnedLedgers)
             ? { pinnedLedgers: [...new Set(data.pinnedLedgers.filter((id: unknown): id is string => typeof id === "string" && known.has(id) && id !== "members"))] }
             : {}),

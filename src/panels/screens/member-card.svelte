@@ -40,6 +40,7 @@
         onOpenAssetTimeline,
         onLinkContact,
         onUnlinkContact,
+        onToggleDedupeBirthday,
         onMove,
         onDelete,
         onReassign,
@@ -75,6 +76,7 @@
         onOpenAssetTimeline: () => void;
         onLinkContact: () => void;
         onUnlinkContact: () => void;
+        onToggleDedupeBirthday?: (next: boolean) => void;
         onMove: (delta: number) => void;
         onDelete: () => void;
         onReassign: () => void;
@@ -211,6 +213,17 @@
                     <span class="lv-flex-spacer"></span>
                     <button type="button" class="b3-button b3-button--text" disabled={guestMode || isContactBusy} onclick={() => onUnlinkContact()}>{t("members.contactUnlink")}</button>
                 </div>
+                {#if onToggleDedupeBirthday}
+                    <label class="lv-person-row-between" style="cursor:pointer;padding:2px 0;">
+                        <span class="lv-caption">{t("members.dedupeContactsBirthday")}</span>
+                        <span class="lv-flex-spacer"></span>
+                        <input type="checkbox" class="b3-switch"
+                            aria-label={t("members.dedupeContactsBirthday")}
+                            checked={Boolean(m.dedupeContactsBirthday ?? plugin.settings?.dedupeContactBirthdays)}
+                            disabled={guestMode || isContactBusy}
+                            onchange={(e) => onToggleDedupeBirthday?.((e.currentTarget as HTMLInputElement).checked)} />
+                    </label>
+                {/if}
             {:else if getContactsBridge()}
                 <div class="lv-person-row-between">
                     <span class="lv-caption">{t("members.contactLink")}</span>

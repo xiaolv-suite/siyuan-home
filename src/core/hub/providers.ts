@@ -10,6 +10,8 @@ import type { DbRef, HomeSettings } from "@/types";
 import { getEntries, type RowLogs } from "../rowlog";
 import { normalizeMaintenanceRecords, type MaintenanceRecord } from "../vehicle";
 import { normalizedSelectCellContent, type AvCellLike } from "../avcell";
+import { nextAssignee, type ChoreCompletion } from "../chores";
+import { evaluateMedicineSupplyReport } from "../medicine-dosing";
 
 export interface DataProvider {
     readonly moduleId: string;
@@ -210,12 +212,22 @@ export class SchemaLedgerProvider implements DataProvider {
             let completedDate = ref.columns?.last_done
                 ? (dateFromValue(cell("last_done")) ?? textFromValue(cell("last_done")))
                 : undefined;
+            let effectiveTitle = name;
+            let effectiveMemberId = member?.id;
             if (this.moduleId === "chores" && logs && ref.avId) {
-                const execs = getEntries<{ date?: string }>(logs, ref.avId, row.itemID, "chexecs");
+                const execs = getEntries<ChoreCompletion>(logs, ref.avId, row.itemID, "chexecs");
                 for (const ex of execs) {
                     const d = typeof ex?.date === "string" ? ex.date.trim() : "";
                     if (/^\d{4}-\d{2}-\d{2}$/.test(d) && (!completedDate || d > completedDate)) {
                         completedDate = d;
+                    }
+                }
+                const roster = members.map((m) => ({ id: m.id, name: m.name }));
+                if (roster.length > 0) {
+                    const assignee = nextAssignee(roster, execs, localDateKey(today));
+                    if (assignee.member) {
+                        effectiveMemberId = assignee.member.id;
+                        effectiveTitle = `${name}（本轮轮到：${assignee.member.name}）`;
                     }
                 }
             }
@@ -240,7 +252,7 @@ export class SchemaLedgerProvider implements DataProvider {
                     ? (completedDate ? "completion" : (rule.recurrenceAnchor ?? (this.moduleId === "chores" ? "completion" : undefined)))
                     : undefined;
                 const r = await buildReminder(effectiveRule, this.moduleId, {
-                    rowId: row.itemID, title: name, memberId: member?.id, fieldValue,
+                    rowId: row.itemID, title: effectiveTitle, memberId: effectiveMemberId, fieldValue,
                     cycle: isRecurring ? rawCycle : undefined,
                     ...(completedDate ? { completedDate } : {}),
                     ...(recurrenceAnchor ? { recurrenceAnchor } : {}),
@@ -314,18 +326,35 @@ export class VehiclesProvider extends SchemaLedgerProvider {
                 const stableSuffix = [record.date, record.odometer, record.nextDate ?? "", record.nextOdometer ?? "", record.category, record.at ?? ""]
                     .map((part) => String(part).replace(/[^a-zA-Z0-9._-]/g, "_"))
                     .join(".");
-                if (record.nextDate) {
-                    const reminder = await buildReminder(MAINT_DATE_RULE, this.moduleId, {
+                const dateReminder = record.nextDate
+                    ? await buildReminder(MAINT_DATE_RULE, this.moduleId, {
                         rowId: row.itemID,
                         title,
                         memberId,
                         fieldValue: record.nextDate,
-                    }, { today, leadOverride: leadFor(this.deps.settings, this.moduleId, MAINT_DATE_RULE) });
-                    if (reminder) {
-                        out.push({ ...reminder, id: `${row.itemID}::vehicles.maintenance_date.${stableSuffix}`, ruleKey: MAINT_DATE_RULE.key });
-                    }
-                }
-                if (record.nextOdometer !== undefined && currentMileage !== undefined && currentMileage >= record.nextOdometer) {
+                    }, { today, leadOverride: leadFor(this.deps.settings, this.moduleId, MAINT_DATE_RULE) })
+                    : null;
+                const odometerTriggered = record.nextOdometer !== undefined && currentMileage !== undefined && currentMileage >= record.nextOdometer;
+
+                if (dateReminder && odometerTriggered) {
+                    // 日期与里程双维同条保养合并为单张提醒卡，消除重复提示
+                    out.push({
+                        ...dateReminder,
+                        id: `${row.itemID}::vehicles.maintenance_dual.${stableSuffix}`,
+                        ruleKey: "maintenance_dual",
+                        title: `${title} · ${record.nextDate} / 已达 ${record.nextOdometer} km`,
+                        daysLeft: Math.min(dateReminder.daysLeft, -1),
+                        level: "overdue",
+                    });
+                } else if (dateReminder) {
+                    const dualSuffix = record.nextOdometer !== undefined ? `（或 ${record.nextOdometer} km）` : "";
+                    out.push({
+                        ...dateReminder,
+                        id: `${row.itemID}::vehicles.maintenance_date.${stableSuffix}`,
+                        ruleKey: MAINT_DATE_RULE.key,
+                        title: `${dateReminder.title}${dualSuffix}`,
+                    });
+                } else if (odometerTriggered) {
                     const odometerTemplate = this.deps.t?.("vehicle.maintenance.odometerReminderTitle");
                     const odometerTitle = odometerTemplate && odometerTemplate !== "vehicle.maintenance.odometerReminderTitle"
                         ? odometerTemplate.replace("${title}", title).replace("${odometer}", String(record.nextOdometer))
@@ -376,7 +405,15 @@ export class MembersProvider implements DataProvider {
             if (!fieldValue) continue;
             const lunar = !!cell("lunar")?.checkbox?.checked || !!birthday?.checkbox?.checked;
             // H08：生日行 = 成员行本身，按 avItemId 关联 settings 成员 id（成员过滤键）
-            const memberId = members.find((m) => m.avItemId === row.itemID)?.id;
+            const memberRecord = members.find((m) => m.avItemId === row.itemID);
+            const memberId = memberRecord?.id;
+            // 跨插件生日去重：绑定了小驴人脉且启用去重开关时，由人脉/打卡托管生日提醒，本端不再重复弹出
+            const dedupeBirthday = Boolean(
+                memberRecord?.contactSnapshot
+                && (memberRecord.dedupeContactsBirthday === true
+                    || (this.deps.settings.dedupeContactBirthdays === true && memberRecord.dedupeContactsBirthday !== false)),
+            );
+            if (dedupeBirthday) continue;
             for (const rule of schema.reminders ?? []) {
                 const r = await buildReminder(rule, this.moduleId, { rowId: row.itemID, title: name, fieldValue, lunar, memberId }, {
                     today,
@@ -419,6 +456,7 @@ export class NumericRuleProvider implements DataProvider {
         const members = this.deps.settings.members ?? [];
         const skip = new Set(["archived", "void", "expired", "renewed", "refunded", "discarded", "surrendered", "ins_expired", "med_expired", "m_expired"]);
         const todayKey = localDateKey(today);
+        const lowStockRowIds = new Set<string>();
         for (const row of read.rows) {
             const cell = (key: string) => row.cells[ref.columns![key]];
             if (skip.has(selectFromValue(cell("status")) ?? "")) continue;
@@ -430,6 +468,7 @@ export class NumericRuleProvider implements DataProvider {
                 const threshold = numberFromValue(cell(rule.thresholdField));
                 if (qty === undefined || threshold === undefined) continue; // 缺值不评估（0 算有值）
                 if (qty > threshold) continue; // 高于阈值：无事项（补货自动解除）
+                lowStockRowIds.add(row.itemID);
                 out.push({
                     id: `${row.itemID}::${this.moduleId}.${rule.key}`,
                     moduleId: this.moduleId,
@@ -442,6 +481,67 @@ export class NumericRuleProvider implements DataProvider {
                     level: "soon",
                     kind: "oneoff",
                 });
+            }
+        }
+        // 药箱断药与先过期优先预警（复用 medicine-dosing.ts）
+        if (this.moduleId === "medicine") {
+            const activeRows = read.rows.filter((row) => {
+                const status = selectFromValue(row.cells[ref.columns!.status ?? ""]) ?? "";
+                if (skip.has(status)) return false;
+                return numberFromValue(row.cells[ref.columns!.stock_qty ?? ""]) !== undefined;
+            });
+            if (activeRows.length > 0) {
+                const supplyReport = evaluateMedicineSupplyReport(activeRows, ref.columns, { today: todayKey });
+                const memberIdOfRow = (rowId: string) => {
+                    const row = activeRows.find((r) => r.itemID === rowId);
+                    const rel: string[] | undefined = row?.cells[ref.columns!.member ?? ""]?.relation?.blockIDs;
+                    return rel?.[0] ? members.find((m) => m.avItemId === rel[0])?.id : undefined;
+                };
+                for (const item of supplyReport.items) {
+                    const memberId = memberIdOfRow(item.id);
+                    if (item.isExpiringBeforeRunout) {
+                        const dLeft = Math.min(item.daysUntilExpiry ?? 0, 7);
+                        out.push({
+                            id: `${item.id}::medicine.supply_invert`,
+                            moduleId: "medicine",
+                            ruleKey: "supply_invert",
+                            rowId: item.id,
+                            memberId,
+                            title: `${item.name} · 预计未吃完先过期（余${item.daysRemaining ?? "?"}天/效期${item.daysUntilExpiry ?? "?"}天）`,
+                            dueDate: item.expiryDate || todayKey,
+                            daysLeft: dLeft,
+                            level: dLeft < 0 ? "overdue" : "soon",
+                            kind: "oneoff",
+                        });
+                    }
+                    if (item.status === "out_of_stock" && !lowStockRowIds.has(item.id)) {
+                        out.push({
+                            id: `${item.id}::medicine.supply_out`,
+                            moduleId: "medicine",
+                            ruleKey: "supply_out",
+                            rowId: item.id,
+                            memberId,
+                            title: `${item.name} · 已断药（库存 0）`,
+                            dueDate: todayKey,
+                            daysLeft: -1,
+                            level: "overdue",
+                            kind: "oneoff",
+                        });
+                    } else if (item.status === "critical" && item.daysRemaining !== undefined && item.daysRemaining <= 7) {
+                        out.push({
+                            id: `${item.id}::medicine.supply_critical`,
+                            moduleId: "medicine",
+                            ruleKey: "supply_critical",
+                            rowId: item.id,
+                            memberId,
+                            title: `${item.name} · 预计 ${item.daysRemaining} 天后断药`,
+                            dueDate: item.estimatedRunoutDate || todayKey,
+                            daysLeft: item.daysRemaining,
+                            level: item.daysRemaining < 0 ? "overdue" : "soon",
+                            kind: "oneoff",
+                        });
+                    }
+                }
             }
         }
         // 264 波：行数口径（同 schema 通用）

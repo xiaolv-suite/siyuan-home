@@ -132,6 +132,19 @@ export interface HubRuntime {
     moduleHistory?: Record<string, Record<string, number>>;
     /** 297 波：多设备家庭协作的只读访客模式激活状态（会话级/本地运行态） */
     guestModeActive?: boolean;
+    /** 多段提醒已通知割点记录：提醒 id → 已通知过的割点天数数组（如 [60, 30]） */
+    notifiedStages?: Record<string, number[]>;
+    /** 首页速记栏带入完整捕获弹窗的临时草稿（内存态） */
+    hubQuickDraft?: {
+        title?: string;
+        amount?: string;
+        sub?: string;
+        presetId?: string;
+        moduleId?: string;
+        eventSub?: string;
+    };
+    /** 标记为“不计入日常消费”的台账行 ID（如押金/垫付/内部划转，0 破坏 AV Schema） */
+    nonExpenseRowIds?: string[];
     /** 台账软删除回收站（安全容灾）：保留被删除行的快照与所属模块，支持 30 天内恢复 */
     trash?: Array<{
         id: string;

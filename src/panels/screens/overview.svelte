@@ -21,6 +21,9 @@
     import { writeLedgerRow } from "@/core/ledger-writer";
     import { renderLedgerAll } from "@/core/siyuan";
     import { formatLocalTime } from "@/core/date-display";
+    import { formatAmount } from "@/core/format";
+    import { resolveBudgetCategoryLabel, openBudgetLimitConfigDialog } from "@/core/budget-dialog";
+    import { openHouseholdReconciliationDialog } from "@/core/expense-dialog";
     import { Dialog } from "siyuan";
     import { homeNotify as showMessage, homeInline } from "@/libs/notice";
     import { lvLaunchpad } from "@/libs/lv-notice-kit";
@@ -46,8 +49,16 @@
         onRetryScan?: () => Promise<void>;
     } = $props();
 
-    type QuickMode = "fuel" | "asset" | "repair" | "memo";
-    let quickMode = $state<QuickMode>("fuel");
+    type QuickPresetId = "food" | "grocery" | "daily" | "fuel" | "favor" | "memo";
+    const QUICK_PRESETS: Array<{ id: QuickPresetId; labelKey: string; defaultTitle: string; category?: string; eventSub?: string; moduleId?: string }> = [
+        { id: "food", labelKey: "home.qpFood", defaultTitle: "餐饮美食", category: "food_sh", eventSub: "shopping", moduleId: "shopping" },
+        { id: "grocery", labelKey: "home.qpGrocery", defaultTitle: "买菜生鲜", category: "food_sh", eventSub: "shopping", moduleId: "shopping" },
+        { id: "daily", labelKey: "home.qpDaily", defaultTitle: "日用百货", category: "daily", eventSub: "shopping", moduleId: "shopping" },
+        { id: "fuel", labelKey: "home.qpFuel", defaultTitle: "加油/充电", eventSub: "fuel", moduleId: "vehicles" },
+        { id: "favor", labelKey: "home.qpFavor", defaultTitle: "人情随礼", moduleId: "favors" },
+        { id: "memo", labelKey: "home.qpMemo", defaultTitle: "", eventSub: "snippet" },
+    ];
+    let quickPreset = $state<QuickPresetId>("food");
     let quickTitle = $state("");
     let quickAmount = $state("");
     let quickSub = $state("");
@@ -56,6 +67,7 @@
     let quickError = $state("");
     let quickToastTimer: ReturnType<typeof setTimeout> | undefined;
     let quickTitleInput = $state<HTMLInputElement | undefined>(undefined);
+    let quickAmountInput = $state<HTMLInputElement | undefined>(undefined);
     let financialRefreshSeq = $state(0);
     let showToolsMenu = $state(false);
     let toolsPopoverEl = $state<HTMLDivElement | undefined>(undefined);
@@ -180,6 +192,7 @@
 
     const spendBars = $derived.by(() => {
         const items = [
+            { id: "shopping", label: t("home.spendShopping"), amount: financialSummary.shoppingMonthCost, muted: false },
             { id: "vehicles", label: t("home.spendVehicle"), amount: financialSummary.vehicleMonthCost, muted: false },
             { id: "house", label: t("home.spendHouse"), amount: financialSummary.houseMonthCost, muted: false },
             { id: "memberships", label: t("home.spendSub"), amount: financialSummary.subscriptionMonthCost, muted: false },
@@ -196,7 +209,41 @@
         });
     });
 
+    const budgetEval = $derived(financialSummary.budgetEvaluation);
+    const hasConfiguredBudgets = $derived((budgetEval?.totalLimit ?? 0) > 0);
+    const budgetAlertCategories = $derived(
+        (budgetEval?.categories ?? []).filter((c) => c.limit > 0 && (c.status === "exceeded" || c.status === "warning")).slice(0, 3),
+    );
+
     const currentMonthNum = new Date().getMonth() + 1;
+
+    function openBudgetConfig() {
+        if (isGuest) {
+            showMessage(t("guest.writeBlocked"), 3500, "info");
+            return;
+        }
+        openBudgetLimitConfigDialog({
+            plugin,
+            t,
+            DialogCls: Dialog,
+            showMessageFn: showMessage,
+            onSaved: () => { financialRefreshSeq += 1; },
+        });
+    }
+
+    function openHouseholdRecon() {
+        if (isGuest) {
+            showMessage(t("guest.writeBlocked"), 3500, "info");
+            return;
+        }
+        void openHouseholdReconciliationDialog({
+            plugin,
+            t,
+            DialogCls: Dialog,
+            showMessageFn: showMessage,
+            onUpdated: () => { financialRefreshSeq += 1; },
+        });
+    }
 
     function openLedgerFor(moduleId: string) {
         plugin.setActiveLedger(moduleId);
@@ -302,47 +349,76 @@
         });
     }
 
+    const activePreset = $derived(QUICK_PRESETS.find((p) => p.id === quickPreset) ?? QUICK_PRESETS[0]);
+
     const quickModeConfig = $derived.by(() => {
-        if (quickMode === "fuel") {
+        if (quickPreset === "fuel") {
             return {
                 targetModule: "vehicles",
                 targetLabel: t("module.vehicles"),
                 phTitle: t("home.quickPhFuelTitle"),
                 phAmt: t("home.quickPhFuelAmt"),
                 phSub: t("home.quickPhFuelSub"),
-                hasExtra: true,
+                hasSub: true,
             };
         }
-        if (quickMode === "asset") {
+        if (quickPreset === "favor") {
             return {
-                targetModule: "assets-real",
-                targetLabel: t("module.assets-real"),
-                phTitle: t("home.quickPhAssetTitle"),
-                phAmt: t("home.quickPhAssetAmt"),
-                phSub: t("home.quickPhAssetSub"),
-                hasExtra: true,
-            };
-        }
-        if (quickMode === "repair") {
-            const repairPlan = buildOverviewQuickRepairPlan(quickTitle, undefined, quickSub, "");
-            return {
-                targetModule: repairPlan.moduleId,
-                targetLabel: t(`module.${repairPlan.moduleId}`),
-                phTitle: t("home.quickPhRepairTitle"),
+                targetModule: "favors",
+                targetLabel: t("module.favors"),
+                phTitle: t("home.quickPhFavorTitle"),
                 phAmt: t("home.quickPhRepairAmt"),
-                phSub: t("home.quickPhRepairSub"),
-                hasExtra: true,
+                phSub: t("home.quickPhFavorSub"),
+                hasSub: true,
+            };
+        }
+        if (quickPreset === "memo") {
+            return {
+                targetModule: "adhoc",
+                targetLabel: t("adhoc.name"),
+                phTitle: t("home.quickPhMemoTitle"),
+                phAmt: t("home.quickPhRepairAmt"),
+                phSub: "",
+                hasSub: false,
             };
         }
         return {
-            targetModule: "adhoc",
-            targetLabel: t("adhoc.name"),
-            phTitle: t("home.quickPhMemoTitle"),
-            phAmt: "",
+            targetModule: "shopping",
+            targetLabel: t("module.shopping"),
+            phTitle: t("home.quickPhShopTitle"),
+            phAmt: t("home.quickPhRepairAmt"),
             phSub: "",
-            hasExtra: false,
+            hasSub: false,
         };
     });
+
+    function selectQuickPreset(presetId: QuickPresetId) {
+        quickPreset = presetId;
+        quickError = "";
+        if (presetId !== "memo") {
+            requestAnimationFrame(() => quickAmountInput?.focus());
+        } else {
+            requestAnimationFrame(() => quickTitleInput?.focus());
+        }
+    }
+
+    function openQuickCaptureWithDraft() {
+        const preset = activePreset;
+        const rawTitle = quickTitle.trim() || (preset.defaultTitle && quickAmount.trim() ? preset.defaultTitle : "");
+        if (plugin.runtime) {
+            (plugin.runtime as any).hubQuickDraft = {
+                title: rawTitle || undefined,
+                amount: quickAmount.trim() || undefined,
+                sub: quickSub.trim() || undefined,
+                presetId: quickPreset,
+                moduleId: preset.moduleId,
+                eventSub: preset.eventSub,
+            };
+        }
+        if (preset.eventSub) openQuickEvent(preset.eventSub as any);
+        else if (preset.moduleId && onCapture) onCapture(preset.moduleId);
+        else openQuickEvent();
+    }
 
     function showQuickFeedback(msg: string) {
         quickError = "";
@@ -377,7 +453,9 @@
             showMessage(t("guest.writeBlocked"), 3500, "info");
             return;
         }
-        const rawTitle = quickTitle.trim();
+        const preset = activePreset;
+        const fallbackPresetTitle = quickAmount.trim() && preset.defaultTitle ? preset.defaultTitle : "";
+        const rawTitle = quickTitle.trim() || fallbackPresetTitle;
         if (!rawTitle) {
             quickToast = "";
             quickError = t("home.quickTitleRequired");
@@ -398,7 +476,7 @@
 
         quickSaving = true;
         try {
-            if (quickMode === "memo") {
+            if (quickPreset === "memo") {
                 const title = parsedFromTitle.cleanTitle || rawTitle;
                 const due = parsedFromTitle.dueDate || localDateKey(new Date(Date.now() + 3 * 86400000));
                 await plugin.addMemo(title, due, {
@@ -416,7 +494,7 @@
                 return;
             }
 
-            if (quickMode === "fuel") {
+            if (quickPreset === "fuel") {
                 const parsedMileage = Number(subText.replace(/[^\d.]/g, ""));
                 const hasMileage = subText !== "" && Number.isFinite(parsedMileage) && parsedMileage > 0;
                 const vRef = await ensureModuleTargetRef(plugin, "vehicles", { autoEnable: true });
@@ -467,28 +545,55 @@
                 return;
             }
 
-            const targetPlan = quickMode === "asset"
-                ? {
-                    moduleId: "assets-real" as const,
-                    fields: {
-                        date: today,
-                        ...(validAmount !== undefined ? { amount: validAmount } : {}),
-                        ...(subText ? { location: subText } : {}),
-                    },
+            if (quickPreset === "favor" || /人情|随礼|礼金|份子|红包|回礼/.test(rawTitle)) {
+                const repairPlan = buildOverviewQuickRepairPlan(`人情 ${rawTitle}`, validAmount, subText || rawTitle, today);
+                const targetRef = await ensureModuleTargetRef(plugin, "favors", { autoEnable: true });
+                const writeRes = await writeLedgerRow({
+                    moduleId: "favors",
+                    target: targetRef,
+                    name: parsedFromTitle.cleanTitle || rawTitle,
+                    plugin,
+                    members: plugin.settings.members,
+                    operationKey: `home-quick:favors:${Date.now()}:${Math.random().toString(36).slice(2, 7)}`,
+                    fields: repairPlan.fields,
+                });
+                await plugin.refreshHub?.(["favors"], true).catch(() => undefined);
+                financialRefreshSeq += 1;
+                plugin.emitHubChanged?.();
+                quickTitle = "";
+                quickAmount = "";
+                quickSub = "";
+                if (writeRes.failed.length > 0) {
+                    showMessage(t("ledger.savePartial").replace("${fields}", writeRes.failed.join(", ")), 6000, "error");
+                } else {
+                    showQuickFeedback(
+                        t("home.quickAdded")
+                            .replace("${target}", t("module.favors"))
+                            .replace("${title}", rawTitle + (validAmount !== undefined ? ` · ¥${validAmount}` : "")),
+                    );
                 }
-                : buildOverviewQuickRepairPlan(rawTitle, validAmount, subText, today);
-            const targetMod = targetPlan.moduleId;
-            const targetRef = await ensureModuleTargetRef(plugin, targetMod, { autoEnable: true });
+                return;
+            }
+
+            // 消费预设（餐饮/买菜/日用）：直接写入 shopping（确保消费金额写入 amount，0 破坏 Schema）
+            const shopTitle = parsedFromTitle.cleanTitle || rawTitle;
+            const shopCat = preset.category || "daily";
+            const targetRef = await ensureModuleTargetRef(plugin, "shopping", { autoEnable: true });
             const writeRes = await writeLedgerRow({
-                moduleId: targetMod,
+                moduleId: "shopping",
                 target: targetRef,
-                name: rawTitle,
+                name: shopTitle,
                 plugin,
                 members: plugin.settings.members,
-                operationKey: `home-quick:${targetMod}:${Date.now()}:${Math.random().toString(36).slice(2, 7)}`,
-                fields: targetPlan.fields,
+                operationKey: `home-quick:shopping:${Date.now()}:${Math.random().toString(36).slice(2, 7)}`,
+                fields: {
+                    category: shopCat,
+                    date: today,
+                    qty: 1,
+                    ...(validAmount !== undefined ? { amount: validAmount } : {}),
+                },
             });
-            await plugin.refreshHub?.([targetMod], true).catch(() => undefined);
+            await plugin.refreshHub?.(["shopping"], true).catch(() => undefined);
             financialRefreshSeq += 1;
             plugin.emitHubChanged?.();
             quickTitle = "";
@@ -499,8 +604,8 @@
             } else {
                 showQuickFeedback(
                     t("home.quickAdded")
-                        .replace("${target}", t(`module.${targetMod}`))
-                        .replace("${title}", rawTitle + (validAmount !== undefined ? ` · ¥${validAmount}` : "")),
+                        .replace("${target}", t("module.shopping"))
+                        .replace("${title}", shopTitle + (validAmount !== undefined ? ` · ¥${validAmount}` : "")),
                 );
             }
         } catch (err) {
@@ -671,27 +776,33 @@
         <button
             type="button"
             class="lv-metric-cell is-clickable"
+            disabled={isGuest}
             onclick={() => openLedgerFor(enabledModules.includes("assets-real") ? "assets-real" : (starterModule ?? "certs"))}
         >
             <span>{t("home.metricAssets")}</span>
-            <b>{assetMetricMain}</b>
+            <b>{isGuest ? "***" : assetMetricMain}</b>
             <small>
-                {t("home.metricAssetsSub")
-                    .replace("${count}", String(assetDisplayCount))
-                    .replace("${ins}", String(insuranceDisplayCount))}
+                {isGuest
+                    ? t("guest.maskedSub")
+                    : t("home.metricAssetsSub")
+                        .replace("${count}", String(assetDisplayCount))
+                        .replace("${ins}", String(insuranceDisplayCount))}
             </small>
         </button>
         <button
             type="button"
             class="lv-metric-cell is-clickable"
-            onclick={() => openLedgerFor(enabledModules.includes("vehicles") ? "vehicles" : (enabledModules.includes("memberships") ? "memberships" : (starterModule ?? "certs")))}
+            disabled={isGuest}
+            onclick={openHouseholdRecon}
         >
             <span>{t("home.metricSpend")}</span>
-            <b>{formatCnyCompact(financialSummary.monthlyVehicleAndSubTotal)}</b>
+            <b>{isGuest ? "***" : formatCnyCompact(financialSummary.householdMonthTotal)}</b>
             <small>
-                {t("home.metricSpendSub")
-                    .replace("${car}", formatCnyCompact(financialSummary.vehicleMonthCost))
-                    .replace("${sub}", formatCnyCompact(financialSummary.subscriptionMonthCost))}
+                {isGuest
+                    ? t("guest.maskedSub")
+                    : t("home.metricSpendHouseholdSub")
+                        .replace("${shop}", formatCnyCompact(financialSummary.shoppingMonthCost))
+                        .replace("${fixed}", formatCnyCompact(financialSummary.vehicleMonthCost + financialSummary.houseMonthCost + financialSummary.subscriptionMonthCost + financialSummary.insuranceMonthCost))}
             </small>
         </button>
         <button type="button" class="lv-metric-cell is-clickable" onclick={() => onGoto("library")}>
@@ -907,98 +1018,74 @@
             </div>
         </div>
 
-        <!-- 右侧 35% 静谧侧栏 -->
+        <!-- 右侧 35% 静谧侧栏（移动端 390×844 速记条自动置顶提供 3 秒极速记一笔） -->
         <aside class="lv-home-rail" aria-label={t("home.quickAddTitle")}>
-            <div class="lv-rail-block" id="lv-quick-add-box">
+            <div class="lv-rail-block lv-quick-add-unified" id="lv-quick-add-box">
                 <div class="lv-rail-title">
                     <b>{t("home.quickAddTitle")}</b>
-                    <button type="button" class="lv-rail-nav__sec-link" onclick={() => openQuickEvent()}>
+                    <button type="button" class="lv-rail-nav__sec-link" onclick={openQuickCaptureWithDraft}>
                         {t("home.quickFullForm")}
                     </button>
                 </div>
 
-                <div class="lv-quick-mode-tabs" role="tablist" aria-label={t("home.quickAddTitle")}>
-                    <button
-                        type="button"
-                        class="lv-q-tab"
-                        class:on={quickMode === "fuel"}
-                        role="tab"
-                        aria-selected={quickMode === "fuel"}
-                        onclick={() => { quickMode = "fuel"; quickError = ""; }}
-                    >
-                        {t("home.quickModeFuel")}
-                    </button>
-                    <button
-                        type="button"
-                        class="lv-q-tab"
-                        class:on={quickMode === "asset"}
-                        role="tab"
-                        aria-selected={quickMode === "asset"}
-                        onclick={() => { quickMode = "asset"; quickError = ""; }}
-                    >
-                        {t("home.quickModeAsset")}
-                    </button>
-                    <button
-                        type="button"
-                        class="lv-q-tab"
-                        class:on={quickMode === "repair"}
-                        role="tab"
-                        aria-selected={quickMode === "repair"}
-                        onclick={() => { quickMode = "repair"; quickError = ""; }}
-                    >
-                        {t("home.quickModeRepair")}
-                    </button>
-                    <button
-                        type="button"
-                        class="lv-q-tab"
-                        class:on={quickMode === "memo"}
-                        role="tab"
-                        aria-selected={quickMode === "memo"}
-                        onclick={() => { quickMode = "memo"; quickError = ""; }}
-                    >
-                        {t("home.quickModeMemo")}
-                    </button>
+                <div class="lv-quick-preset-chips" role="group" aria-label={t("home.quickPresetsLabel")}>
+                    {#each QUICK_PRESETS as qp (qp.id)}
+                        <button
+                            type="button"
+                            class="lv-q-chip"
+                            class:on={quickPreset === qp.id}
+                            aria-pressed={quickPreset === qp.id}
+                            disabled={quickSaving || isGuest}
+                            onclick={() => selectQuickPreset(qp.id)}
+                        >
+                            {t(qp.labelKey)}
+                        </button>
+                    {/each}
                 </div>
 
                 <div class="lv-quick-form">
-                    <input
-                        bind:this={quickTitleInput}
-                        type="text"
-                        class="lv-st-input lv-memo-input"
-                        bind:value={quickTitle}
-                        placeholder={isGuest ? t("guest.writeBlocked") : quickModeConfig.phTitle}
-                        aria-label={quickModeConfig.phTitle}
-                        disabled={quickSaving || isGuest}
-                        oninput={() => { if (quickError) quickError = ""; }}
-                        onkeydown={(e: KeyboardEvent) => {
-                            if (e.key === "Enter" && !e.isComposing) void submitQuickAdd();
-                        }}
-                    />
-                    {#if quickModeConfig.hasExtra}
-                        <div class="lv-quick-form-row">
-                            <input
-                                type="text"
-                                class="lv-st-input"
-                                bind:value={quickAmount}
-                                placeholder={quickModeConfig.phAmt}
-                                aria-label={quickModeConfig.phAmt}
-                                disabled={quickSaving || isGuest}
-                                onkeydown={(e: KeyboardEvent) => {
-                                    if (e.key === "Enter" && !e.isComposing) void submitQuickAdd();
-                                }}
-                            />
-                            <input
-                                type="text"
-                                class="lv-st-input"
-                                bind:value={quickSub}
-                                placeholder={quickModeConfig.phSub}
-                                aria-label={quickModeConfig.phSub}
-                                disabled={quickSaving || isGuest}
-                                onkeydown={(e: KeyboardEvent) => {
-                                    if (e.key === "Enter" && !e.isComposing) void submitQuickAdd();
-                                }}
-                            />
-                        </div>
+                    <div class="lv-quick-inline-row">
+                        <input
+                            bind:this={quickTitleInput}
+                            type="text"
+                            class="lv-st-input lv-memo-input"
+                            bind:value={quickTitle}
+                            placeholder={isGuest ? t("guest.writeBlocked") : quickModeConfig.phTitle}
+                            aria-label={quickModeConfig.phTitle}
+                            disabled={quickSaving || isGuest}
+                            oninput={() => { if (quickError) quickError = ""; }}
+                            onkeydown={(e: KeyboardEvent) => {
+                                if (e.key === "Enter" && !e.isComposing) void submitQuickAdd();
+                            }}
+                        />
+                        <input
+                            bind:this={quickAmountInput}
+                            type="number"
+                            inputMode="decimal"
+                            min="0"
+                            step="0.01"
+                            class="lv-st-input lv-quick-amt-input"
+                            bind:value={quickAmount}
+                            placeholder={quickModeConfig.phAmt || "¥ 金额"}
+                            aria-label={quickModeConfig.phAmt || "¥ 金额"}
+                            disabled={quickSaving || isGuest}
+                            onkeydown={(e: KeyboardEvent) => {
+                                if (e.key === "Enter" && !e.isComposing) void submitQuickAdd();
+                            }}
+                        />
+                    </div>
+                    {#if quickModeConfig.hasSub}
+                        <input
+                            type="text"
+                            class="lv-st-input"
+                            bind:value={quickSub}
+                            placeholder={quickModeConfig.phSub}
+                            aria-label={quickModeConfig.phSub}
+                            disabled={quickSaving || isGuest}
+                            onkeydown={(e: KeyboardEvent) => {
+                                if (e.key === "Enter" && !e.isComposing) void submitQuickAdd();
+                            }}
+                        />
                     {/if}
                     <button
                         type="button"
@@ -1018,28 +1105,84 @@
                 </div>
             </div>
 
-            <div class="lv-rail-block">
+            <div class="lv-rail-block lv-spend-block">
                 <div class="lv-rail-title">
                     <b>{t("home.spendTitle")}</b>
-                    <span>{t("home.spendMonthTag").replace("${m}", String(currentMonthNum))}</span>
+                    <div style="display:flex;align-items:center;gap:6px;">
+                        <span>{t("home.spendMonthTag").replace("${m}", String(currentMonthNum))}</span>
+                        {#if !isGuest}
+                            <button type="button" class="lv-rail-nav__sec-link" onclick={openHouseholdRecon}>
+                                {t("budget.reconLink")}
+                            </button>
+                        {/if}
+                    </div>
                 </div>
-                <div class="lv-spend-list">
-                    {#each spendBars as item (item.label)}
-                        <div class="lv-spend-item">
+                {#if isGuest}
+                    <div class="lv-caption" style="padding:10px 0;color:var(--lv-tx-3);">
+                        <UiIcon name="shield" size={13} /> {t("guest.financialMaskedDesc")}
+                    </div>
+                {:else}
+                    <div class="lv-spend-list">
+                        {#each spendBars as item (item.id)}
+                            <div class="lv-spend-item">
+                                <div class="lv-spend-row">
+                                    <span>{item.label}</span>
+                                    <b>{item.formatted}</b>
+                                </div>
+                                <div class="lv-bar-track">
+                                    <div
+                                        class="lv-bar-fill"
+                                        class:lv-bar-fill--muted={item.muted}
+                                        style="width:{item.pct}%;"
+                                    ></div>
+                                </div>
+                            </div>
+                        {/each}
+                    </div>
+                    {#if financialSummary.favorsMonthIn > 0 || financialSummary.favorsMonthOut > 0}
+                        <div class="lv-caption" style="margin-top:8px;color:var(--lv-tx-3);">
+                            {t("budget.favorsInline").replace("${in}", formatCnyCompact(financialSummary.favorsMonthIn)).replace("${out}", formatCnyCompact(financialSummary.favorsMonthOut))}
+                        </div>
+                    {/if}
+                    {#if hasConfiguredBudgets}
+                        <div class="lv-budget-overview-box">
                             <div class="lv-spend-row">
-                                <span>{item.label}</span>
-                                <b>{item.formatted}</b>
+                                <span>
+                                    {t("budget.monthProgressShort")}
+                                    {#if budgetEval.overallStatus === "exceeded"}
+                                        <span class="lv-badge red lv-badge--xs">{t("budget.exceeded")}</span>
+                                    {:else if budgetEval.overallStatus === "warning"}
+                                        <span class="lv-badge orange lv-badge--xs">{t("budget.warning")}</span>
+                                    {/if}
+                                </span>
+                                <b>¥{formatAmount(budgetEval.totalSpent)} / ¥{formatAmount(budgetEval.totalLimit)}</b>
                             </div>
                             <div class="lv-bar-track">
                                 <div
                                     class="lv-bar-fill"
-                                    class:lv-bar-fill--muted={item.muted}
-                                    style="width:{item.pct}%;"
+                                    class:is-warn={budgetEval.overallStatus === "warning"}
+                                    class:is-exceeded={budgetEval.overallStatus === "exceeded"}
+                                    style="width:{Math.min(100, Math.round(budgetEval.overallRatio * 100))}%;"
                                 ></div>
                             </div>
+                            {#if budgetAlertCategories.length > 0}
+                                <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;">
+                                    {#each budgetAlertCategories as bc (bc.category)}
+                                        <span class="lv-badge {bc.status === 'exceeded' ? 'red' : 'orange'} lv-badge--xs">
+                                            {resolveBudgetCategoryLabel(bc.category, t)} {Math.round(bc.ratio * 100)}%
+                                        </span>
+                                    {/each}
+                                </div>
+                            {/if}
                         </div>
-                    {/each}
-                </div>
+                    {:else}
+                        <div style="margin-top:10px;">
+                            <button type="button" class="lv-rail-nav__sec-link" onclick={openBudgetConfig}>
+                                <UiIcon name="add" size={12} /> {t("budget.setupPrompt")}
+                            </button>
+                        </div>
+                    {/if}
+                {/if}
             </div>
         </aside>
     </div>

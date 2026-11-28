@@ -39,6 +39,8 @@ export interface FamilyMember {
     avRowCreatePending?: MemberRowCreatePending;
     /** EC14：人脉联系人绑定快照（`名称 [docId]`）；仅引用快照，不改写人脉数据 */
     contactSnapshot?: string;
+    /** 跨插件生日去重：绑定小驴人脉后是否由人脉/打卡托管生日提醒（开启后本端不再重复提醒） */
+    dedupeContactsBirthday?: boolean;
     notes?: string;
     createdAt: string;
 }
@@ -231,6 +233,10 @@ export interface HomeSettings {
     ledgerJournalMode?: "dailyNote" | "legacyDoc";
     /** 左侧导航「我的常用」置顶台账 id 列表（undefined 表示使用系统默认推荐；空数组表示用户显式取消全部置顶） */
     pinnedLedgers?: string[];
+    /** 访客模式退出 PIN 码本地 SHA-256 哈希（4~6 位数字；未设置时退出无需 PIN） */
+    guestPinHash?: string;
+    /** 全局开关：绑定小驴人脉的家庭成员默认启用生日提醒去重 */
+    dedupeContactBirthdays?: boolean;
 }
 
 /** EC09：打卡绑定。metric 显式区分（不把次数当体重）；itemName 为绑定时点快照（展示用） */

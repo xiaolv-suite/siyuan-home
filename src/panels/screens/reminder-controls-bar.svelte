@@ -59,6 +59,7 @@
     } = $props();
 
     let mobileDrawerOpen = $state(false);
+    let hubMoreDetails = $state<HTMLDetailsElement | undefined>(undefined);
     const activeSecondaryCount = $derived(
         (filter !== "all" && filter !== "overdue" ? 1 : 0) +
         (filterMember ? 1 : 0) +
@@ -67,6 +68,13 @@
         (batchMode ? 1 : 0) +
         (todaySilentOn ? 1 : 0),
     );
+
+    function handleWindowPointerDown(e: PointerEvent) {
+        const target = e.target as Node | null;
+        if (hubMoreDetails?.open && target && !hubMoreDetails.contains(target)) {
+            hubMoreDetails.open = false;
+        }
+    }
 
     function changeFilter(value: string) {
         filter = value;
@@ -83,6 +91,8 @@
         }
     }
 </script>
+
+<svelte:window onpointerdowncapture={handleWindowPointerDown} />
 
 <section class="lv-hub-controls" aria-label={t("hub.title")}>
     <div class="lv-card lv-hub-bar-card">
@@ -151,18 +161,32 @@
                     </button>
                 </div>
                 <div class="lv-toolbar lv-hub-actions">
-                    <button type="button" class="b3-button b3-button--outline" title={t("hub.digestTip")} disabled={batchBusy || digestBusy || filteredCount === 0}
-                        aria-busy={digestBusy} onclick={onOpenDigest}>{digestBusy ? t("ledger.saving") : t("hub.digest")}</button>
-                    <button type="button" class="b3-button b3-button--outline" class:is-active={todaySilentOn}
-                        aria-pressed={todaySilentOn} title={t("hub.todaySilentTip")}
-                        disabled={batchBusy} onclick={onToggleTodaySilent}>
-                        {#if todaySilentOn}<UiIcon name="mute" size={13} /> {/if}{t("hub.todaySilent")}{#if todaySilentOn} <UiIcon name="check" size={12} />{/if}
-                    </button>
                     <button type="button" class="b3-button b3-button--outline" class:is-active={batchMode} aria-pressed={batchMode} disabled={batchBusy} onclick={toggleBatchMode}>{t("hub.batch")}</button>
-                    <button type="button" class="b3-button b3-button--outline" disabled={batchBusy || rescanning} aria-busy={rescanning} onclick={onRescan}>{t("hub.rescan")}</button>
-                    <button type="button" class="b3-button b3-button--outline" disabled={batchBusy || exportingIcs} aria-busy={exportingIcs} onclick={onExportIcs}>{exportingIcs ? t("ledger.saving") : t("hub.icsExport")}</button>
+                    <details class="lv-ledger-more lv-hub-more" bind:this={hubMoreDetails}>
+                        <summary class="b3-button b3-button--outline">
+                            <UiIcon name="moreHorizontal" size={13} /> <span>{t("hub.moreOps")}</span>
+                            {#if todaySilentOn}<span class="lv-badge orange lv-badge--xs">{t("hub.todaySilent")}</span>{/if}
+                        </summary>
+                        <!-- svelte-ignore a11y_click_events_have_key_events -->
+                        <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+                        <div class="lv-ledger-more__menu" role="menu" tabindex="-1" onclick={() => { if (hubMoreDetails) hubMoreDetails.open = false; }}>
+                            <button type="button" role="menuitem" class="b3-button b3-button--outline" title={t("hub.digestTip")} disabled={batchBusy || digestBusy || filteredCount === 0}
+                                aria-busy={digestBusy} onclick={onOpenDigest}>{digestBusy ? t("ledger.saving") : t("hub.digest")}</button>
+                            <button type="button" role="menuitemcheckbox" class="b3-button b3-button--outline" class:is-active={todaySilentOn}
+                                aria-checked={todaySilentOn} title={t("hub.todaySilentTip")}
+                                disabled={batchBusy} onclick={onToggleTodaySilent}>
+                                {#if todaySilentOn}<UiIcon name="mute" size={13} /> {/if}{t("hub.todaySilent")}{#if todaySilentOn} <UiIcon name="check" size={12} />{/if}
+                            </button>
+                            <button type="button" role="menuitem" class="b3-button b3-button--outline" disabled={batchBusy || rescanning} aria-busy={rescanning} onclick={onRescan}>{t("hub.rescan")}</button>
+                            <button type="button" role="menuitem" class="b3-button b3-button--outline" disabled={batchBusy || exportingIcs} aria-busy={exportingIcs} onclick={onExportIcs}>{exportingIcs ? t("ledger.saving") : t("hub.icsExport")}</button>
+                            <div class="lv-menu-sep" role="separator"></div>
+                            <button type="button" role="menuitem" class="b3-button b3-button--outline" onclick={onPromptSaveNamedView}>
+                                <UiIcon name="add" size={13} /> {t("hub.saveCurrentView")}
+                            </button>
+                        </div>
+                    </details>
                 </div>
-                {#if !batchMode}
+                {#if !batchMode && namedViews.length > 0}
                     <div class="lv-named-views-bar" role="group" aria-label={t("hub.namedViews")}>
                         <span class="lv-caption lv-tx-3">{t("hub.namedViews")}:</span>
                         {#each namedViews as v (v.id)}
@@ -180,10 +204,6 @@
                                 </button>
                             </span>
                         {/each}
-                        <button type="button" class="b3-button b3-button--text lv-save-view-btn"
-                            onclick={onPromptSaveNamedView}>
-                            <UiIcon name="add" size={13} /> {t("hub.saveCurrentView")}
-                        </button>
                     </div>
                 {/if}
             </div>

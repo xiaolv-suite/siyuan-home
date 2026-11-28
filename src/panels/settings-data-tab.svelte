@@ -48,7 +48,30 @@
     let v2MigrationStatus = $state("");
     let trashRevision = $state(0);
     let restoringTrashIds = $state<Set<string>>(new Set());
+    let pinRevision = $state(0);
     const isGuestMode = $derived(Boolean(plugin?.runtime?.guestModeActive));
+    const hasGuestPin = $derived.by(() => {
+        void pinRevision;
+        return Boolean(plugin?.settings?.guestPinHash);
+    });
+
+    async function handleConfigureGuestPin() {
+        if (isGuestMode) {
+            homeNotify(t("guest.writeBlocked"), 3500, "info");
+            return;
+        }
+        const [{ Dialog }, { openGuestPinSetupDialog }] = await Promise.all([
+            import("siyuan"),
+            import("@/core/guest-pin-dialog"),
+        ]);
+        openGuestPinSetupDialog({
+            plugin,
+            t,
+            DialogCls: Dialog,
+            showMessageFn: homeNotify,
+            onUpdated: () => { pinRevision += 1; },
+        });
+    }
 
     async function handleV2MigrationDryRun() {
         if (v2MigrationBusy) return;
@@ -313,6 +336,15 @@
             <button type="button" class="b3-button b3-button--outline" disabled={v2MigrationBusy || saving} onclick={handleV2MigrationDryRun}>{t("settings.v2MigrateDryRun")}</button>
             <button type="button" class="b3-button b3-button--outline" disabled={v2MigrationBusy || saving} onclick={handleV2MigrationRun}>{t("settings.v2MigrateRun")}</button>
             <button type="button" class="b3-button b3-button--text ft__error lv-tx-danger" disabled={v2MigrationBusy || saving} onclick={handleV2MigrationRollback}>{t("settings.v2RollbackBtn")}</button>
+        </div>
+    </div>
+    <div class="lv-card lv-setcard">
+        <div class="lv-setcard__title"><UiIcon name="shield" size={15} /> {t("guest.pinCardTitle")}</div>
+        <div class="lv-setcard__hint">{hasGuestPin ? t("guest.pinEnabledHint") : t("guest.pinDisabledHint")}</div>
+        <div class="lv-setcard__actions">
+            <button type="button" class="b3-button b3-button--outline" disabled={isGuestMode || saving} onclick={handleConfigureGuestPin}>
+                {hasGuestPin ? t("guest.pinChangeBtn") : t("guest.pinSetBtn")}
+            </button>
         </div>
     </div>
     {:else if dataSection === "trash"}

@@ -82,7 +82,9 @@ export function formatLedgerCellText(
     if (!v) return "—";
     if (guestModeActive) {
         const guestConfig = createDefaultGuestConfig(true);
-        const rawVal = v.type === "number" && v.number?.isNotEmpty ? v.number.content : (v.text?.content ?? "");
+        const rawVal = v.type === "number" && v.number?.isNotEmpty !== false && v.number?.content !== undefined
+            ? v.number.content
+            : (v.text?.content ?? v.block?.content ?? "");
         const masked = maskValueForGuest(rawVal, colKey ?? "", guestConfig);
         if (masked !== rawVal) return String(masked);
     }

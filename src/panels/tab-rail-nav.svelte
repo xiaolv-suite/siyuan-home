@@ -34,7 +34,7 @@
     } = $props();
 
     let expandedScenes = $state<Record<ModuleGroupId, boolean>>({
-        people: true,
+        people: false,
         assets: false,
         living: false,
         kids: false,
@@ -57,6 +57,7 @@
         void version;
         return resolvePinnedLedgers(plugin?.settings ?? { enabledModules }, enabledModules);
     });
+    const pinnedSet = $derived(new Set(pinnedModules));
 
     const sceneGroups = $derived.by(() => {
         void version;
@@ -203,14 +204,18 @@
                 {#if isOpen}
                     <div class="lv-rail-nav__scene-items">
                         {#each grp.modules as m (m.id)}
+                            {@const isPinned = pinnedSet.has(m.id)}
                             <button
                                 type="button"
                                 class="lv-rail-nav__sub-btn"
                                 class:on={screen === "ledger" && activeLedger === m.id}
+                                class:is-pinned={isPinned}
                                 onclick={() => onOpenLedger(m.id)}
                             >
                                 <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{t(`module.${m.id}`)}</span>
-                                {#if rowCountLabel(m.id)}
+                                {#if isPinned}
+                                    <span class="lv-rail-nav__pinned-tag">{t("lib.pinned")}</span>
+                                {:else if rowCountLabel(m.id)}
                                     <span class="lv-rail-nav__count">{rowCountLabel(m.id)}</span>
                                 {/if}
                             </button>

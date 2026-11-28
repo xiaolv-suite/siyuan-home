@@ -179,6 +179,7 @@ export class ScannerOrchestrator {
                         reminders: finalScan.reminders,
                         settings: this.plugin.settings,
                         runtime: rt,
+                        schemaCatalog: this.plugin.schemaCatalog,
                         t: (k) => this.plugin.i18nText(k),
                         onOpenReminders: () => this.plugin.openRemindersScreen(),
                         onOpenModule: (m) => this.plugin.openModuleTab(m),

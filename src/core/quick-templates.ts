@@ -48,7 +48,82 @@ export const QUICK_TEMPLATES: Record<string, QuickRecordTemplate[]> = {
         tpl("labor_contract", "劳动工作合同", "💼", { name: "全日制劳动合同", category: "labor", auto_renew: true }),
         tpl("property_agreement", "物业服务协议", "🏢", { name: "住宅物业服务合同", category: "property_ct" }),
     ],
+    shopping: [
+        tpl("grocery_food", "买菜生鲜", "🥬", { name: "买菜生鲜", category: "food_sh", qty: 1 }),
+        tpl("daily_need", "日用百货", "🧴", { name: "日用补货", category: "daily", qty: 1 }),
+        tpl("supermarket", "超市采买", "🛒", { name: "商超采购", category: "daily", channel: "山姆/商超", qty: 1 }),
+        tpl("digital_gear", "数码耗材", "🔌", { name: "数码配件", category: "digital", qty: 1 }),
+    ],
+    favors: [
+        tpl("wedding_gift", "婚礼随礼", "🧧", { name: "婚礼随礼", category: "wedding", direction: "out" }),
+        tpl("full_moon_gift", "满月/百日礼", "👶", { name: "满月礼金", category: "full_moon", direction: "out" }),
+        tpl("birthday_gift", "生日礼金", "🎂", { name: "生日红包", category: "birthday_fv", direction: "out" }),
+        tpl("receive_gift", "收到礼金", "🎁", { name: "收到礼金", category: "other_fv", direction: "in" }),
+    ],
+    insurance: [
+        tpl("medical_ins", "百万医疗险", "🏥", { name: "百万医疗险", category: "health", status: "in_force", pay_cycle: "year" }),
+        tpl("critical_ins", "重疾保障", "🛡️", { name: "终身重疾险", category: "critical", status: "paying", pay_cycle: "year" }),
+        tpl("car_ins", "机动车商业险", "🚘", { name: "机动车车险", category: "vehicle", status: "in_force", pay_cycle: "year" }),
+    ],
+    memberships: [
+        tpl("video_vip", "影音会员", "📺", { name: "视频网站年卡", category: "subscription", status: "active", cycle: "year", auto_renew: true }),
+        tpl("cloud_drive", "云盘扩容", "☁️", { name: "网盘云存储", category: "subscription", status: "active", cycle: "year", auto_renew: true }),
+        tpl("gym_card", "健身/生活卡", "🏋️", { name: "健身/商超会员卡", category: "member_card", status: "active", cycle: "year" }),
+    ],
+    vehicles: [
+        tpl("family_suv", "家用 SUV", "🚙", { name: "家用 SUV", energy_type: "hybrid" }),
+        tpl("family_ev", "纯电通勤车", "⚡", { name: "纯电代步车", energy_type: "electric" }),
+        tpl("family_sedan", "燃油轿车", "🚗", { name: "家用轿车", energy_type: "gasoline" }),
+    ],
 };
+
+const LAST_TPL_KEY = "lv_home_last_quick_tpl_v1";
+const lastTemplateMemory = new Map<string, QuickRecordTemplate>();
+
+/** 记住某模块最近一次保存成功的参数，支持「复用上一条」 */
+export function saveLastQuickTemplate(
+    moduleId: string,
+    values: Record<string, string | number | boolean | undefined>,
+): void {
+    if (!moduleId) return;
+    const cleaned: Record<string, string | number | boolean> = {};
+    for (const [k, v] of Object.entries(values ?? {})) {
+        if (v !== undefined && v !== "") cleaned[k] = v;
+    }
+    if (Object.keys(cleaned).length === 0) return;
+    const record: QuickRecordTemplate = {
+        id: `__last_${moduleId}`,
+        label: cleaned.name ? `复用：${String(cleaned.name).slice(0, 12)}` : "复用上一条",
+        icon: "🔁",
+        values: cleaned,
+    };
+    lastTemplateMemory.set(moduleId, record);
+    try {
+        if (typeof localStorage !== "undefined") {
+            const raw = localStorage.getItem(LAST_TPL_KEY);
+            const map = raw ? JSON.parse(raw) : {};
+            map[moduleId] = record;
+            localStorage.setItem(LAST_TPL_KEY, JSON.stringify(map));
+        }
+    } catch { /* soft */ }
+}
+
+/** 读取某模块「复用上一条」模板 */
+export function getLastQuickTemplate(moduleId: string): QuickRecordTemplate | undefined {
+    if (!moduleId) return undefined;
+    const mem = lastTemplateMemory.get(moduleId);
+    if (mem) return mem;
+    try {
+        if (typeof localStorage !== "undefined") {
+            const raw = localStorage.getItem(LAST_TPL_KEY);
+            if (raw) {
+                const map = JSON.parse(raw);
+                if (map?.[moduleId]?.values) return map[moduleId] as QuickRecordTemplate;
+            }
+        }
+    } catch { /* soft */ }
+    return undefined;
+}
 
 /**
  * 获取指定模块的快速录入模板列表

@@ -167,6 +167,16 @@ export interface ContactsBridgeApi {
     getPerson(docId: string): Promise<ContactsPerson | null>;
     ensurePerson(name: string, options?: { ref?: string; docId?: string }): Promise<ContactsPerson & { created: boolean }>;
     recordInteraction(docIds: readonly string[], meta?: { ref?: string; date?: string; place?: string; note?: string }): Promise<ContactsInteractionResult>;
+    recordExchange?(input: {
+        personDocId: string;
+        personName?: string;
+        direction: "in" | "out";
+        amount?: number;
+        category?: string;
+        date?: string;
+        note?: string;
+        externalRef: string;
+    }): Promise<{ ok?: boolean; id?: string; duplicated?: boolean }>;
     appendFact?(personDocId: string, input: { text: string; category?: string; sourceRef?: string }): Promise<unknown>;
     getFacts?(personDocId: string): Promise<unknown[]>;
 }

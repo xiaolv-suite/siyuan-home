@@ -16,6 +16,7 @@ export interface FormFieldInputBinding {
 
 export interface RenderEditableFormFieldsOptions {
     container: HTMLElement;
+    active?: string;
     schemaCols: any[];
     columns: Record<string, string>;
     rowCells: Record<string, any>;
@@ -36,7 +37,7 @@ function parseMSelectTokens(raw: unknown): string[] {
 
 export function renderEditableFormFields(options: RenderEditableFormFieldsOptions): FormFieldInputBinding[] {
     if (typeof document === "undefined") return [];
-    const { container, schemaCols, columns, rowCells, t, rawFromValueFn, onPickContact, hasContactsBridge } = options;
+    const { container, active, schemaCols, columns, rowCells, t, rawFromValueFn, onPickContact, hasContactsBridge } = options;
     const EDITABLE = GENERIC_FORM_COLUMN_TYPES;
     const inputs: FormFieldInputBinding[] = [];
 
@@ -187,7 +188,7 @@ export function renderEditableFormFields(options: RenderEditableFormFieldsOption
         control.setAttribute("aria-label", colLabel(col));
         wrap.append(control);
 
-        if (col.key === "contact" && control instanceof HTMLInputElement && hasContactsBridge && onPickContact) {
+        if ((col.key === "contact" || (active === "favors" && col.key === "person")) && control instanceof HTMLInputElement && hasContactsBridge && onPickContact) {
             const pick = document.createElement("button");
             pick.type = "button";
             pick.className = "b3-button b3-button--outline lv-btn-text-sm";

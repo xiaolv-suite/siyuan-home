@@ -9,6 +9,7 @@ import { buildDuplicateRowValues } from "./ledger-view-model";
 import { localDateKey } from "./hub/rule";
 import { saveSettings } from "./settings";
 import { homeInline } from "@/libs/notice";
+import { getContactsBridge } from "@/libs/contact-picker";
 import { renderEditableFormFields } from "./record-form";
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -292,12 +293,13 @@ export function renderDrawerEditMode(options: RenderDrawerEditModeOptions): void
 
     const inputs = renderEditableFormFields({
         container: body,
+        active,
         schemaCols,
         columns: ref.columns!,
         rowCells: row.cells,
         t,
         rawFromValueFn,
-        hasContactsBridge: true,
+        hasContactsBridge: Boolean(getContactsBridge()),
         onPickContact: pickFromContactsFn,
     });
 
@@ -495,6 +497,7 @@ export function bindDrawerRowOperations(options: BindDrawerRowOperationsOptions)
     if (typeof document === "undefined") return;
     const { dlg, row, ref, active, schemaCols, plugin, t, cellTextFn, showMessageFn, openNewRecordFn, onReload } = options;
 
+    const more = dlg.element.querySelector(".lv-detail-more") as HTMLDetailsElement | null;
     const dupBtn = dlg.element.querySelector("#lv-detail-duplicate") as HTMLButtonElement | null;
     if (dupBtn) {
         if (plugin.runtime?.guestModeActive) {
@@ -502,6 +505,7 @@ export function bindDrawerRowOperations(options: BindDrawerRowOperationsOptions)
             dupBtn.title = t("guest.writeBlocked");
         }
         dupBtn.onclick = () => {
+            if (more) more.open = false;
             if (plugin.runtime?.guestModeActive) {
                 showMessageFn(t("guest.writeBlocked"), 3500, "info");
                 return;
@@ -526,6 +530,7 @@ export function bindDrawerRowOperations(options: BindDrawerRowOperationsOptions)
             delBtn.title = t("guest.writeBlocked");
         }
         delBtn.onclick = () => {
+            if (more) more.open = false;
             if (plugin.runtime?.guestModeActive) {
                 showMessageFn(t("guest.writeBlocked"), 4000, "info");
                 return;

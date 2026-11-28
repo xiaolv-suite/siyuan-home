@@ -14,6 +14,7 @@ import { renderVehicleEnergySection } from "./vehicle-energy-section";
 import {
     calculateMaintenanceStats,
     calculateVehicleCostSummary,
+    computeNextMaintenancePlan,
     type MaintenanceRecord,
     type VehicleQuickAction,
 } from "./vehicle";
@@ -191,7 +192,7 @@ export async function renderVehicleDetailSections(options: VehicleDetailDrawerOp
         const currentOdometer = Number(cellTextFn(row.cells[ref.columns!.mileage ?? ""], "mileage"));
         const formatMoney = (value: number) => `${formatAmount(value)} ${t("fuel.currency")}`;
 
-        const openForm = (existing?: MaintenanceRecord) => {
+        const openForm = (existing?: MaintenanceRecord, presetNext?: Partial<MaintenanceRecord>) => {
             if (plugin?.runtime?.guestModeActive) {
                 showMessageFn(t("guest.writeBlocked"), 3500, "info");
                 return;
@@ -248,10 +249,11 @@ export async function renderVehicleDetailSections(options: VehicleDetailDrawerOp
             field("note", "text");
             formBody.appendChild(grid);
 
-            if (existing) {
+            const prefill = existing ?? presetNext;
+            if (prefill) {
                 for (const key of ["category", "date", "odometer", "cost", "nextDate", "nextOdometer", "shop", "note"]) {
                     if (!(key in controls)) continue;
-                    const value = (existing as any)[key];
+                    const value = (prefill as any)[key];
                     if (value !== undefined && value !== null) (controls[key] as HTMLInputElement | HTMLSelectElement).value = String(value);
                 }
             }
@@ -361,14 +363,24 @@ export async function renderVehicleDetailSections(options: VehicleDetailDrawerOp
             wrap.replaceChildren();
             const head = mk("div", "lv-domain-head");
             const title = mk("h3", "lv-h3-title", t("vehicle.maintenance.title"));
+            const btnRow = mk("div", "lv-dialog-row__left");
+            const advanceBtn = mk("button", "b3-button b3-button--outline", t("vehicle.maintenance.advanceBtn")) as HTMLButtonElement;
             const add = mk("button", "b3-button b3-button--outline", `+ ${t("vehicle.maintenance.add")}`) as HTMLButtonElement;
             add.dataset.lvVehicleAction = "maintenance";
             if (isGuest) {
                 add.disabled = true;
                 add.title = t("guest.writeBlocked");
+                advanceBtn.disabled = true;
+                advanceBtn.title = t("guest.writeBlocked");
             }
             add.onclick = () => openForm();
-            head.append(title, add);
+            advanceBtn.onclick = () => {
+                const stats = calculateMaintenanceStats(records, localDateKey(), Number.isFinite(currentOdometer) ? currentOdometer : undefined);
+                const plan = computeNextMaintenancePlan(stats.latest, localDateKey(), Number.isFinite(currentOdometer) ? currentOdometer : undefined);
+                openForm(undefined, plan);
+            };
+            btnRow.append(advanceBtn, add);
+            head.append(title, btnRow);
             wrap.appendChild(head);
             registerVehicleAction("maintenance", add);
             const stats = calculateMaintenanceStats(records, localDateKey(), Number.isFinite(currentOdometer) ? currentOdometer : undefined);

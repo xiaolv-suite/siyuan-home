@@ -23,6 +23,7 @@
     import UiIcon from "@/ui/icon.svelte";
     import { memberChips } from "@/core/members";
     import { hasBlockingDialogAbove } from "@/core/dialog-a11y";
+    import { getContactsBridge, openContactPicker } from "@/libs/contact-picker";
 
     let {
         plugin,
@@ -551,6 +552,12 @@
                                             <option value={suggestion}></option>
                                         {/each}
                                     </datalist>
+                                {/if}
+                                {#if (e.key === "contact" || (active === "favors" && e.key === "person")) && getContactsBridge()}
+                                    <button type="button" class="b3-button b3-button--outline lv-btn-text-sm" style="margin-top:4px;align-self:flex-start;" disabled={saving || identityPending}
+                                        onclick={() => openContactPicker({ t: (k, v) => { let s = t(k); if (v) for (const [a, b] of Object.entries(v)) s = s.replace(`\${${a}}`, b); return s; }, showMessage }, (snap) => { form[e.key] = snap; })}>
+                                        <UiIcon name="users" size={12} /> {t("ledger.pickContact")}
+                                    </button>
                                 {/if}
                                 {#if e.key === "location" || e.key === "store_place" || e.key === "copy_location"}
                                     <div class="lv-preset-tags">

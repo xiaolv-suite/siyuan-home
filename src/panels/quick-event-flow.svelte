@@ -501,6 +501,25 @@
         }
     }
 
+    export function applyDraft(draft: { title?: string; amount?: string; sub?: string; eventSub?: string }) {
+        if (draft.eventSub && (subActions as readonly string[]).includes(draft.eventSub)) {
+            eventSub = draft.eventSub as EventSubAction;
+        }
+        const amtNum = draft.amount ? Number(String(draft.amount).replace(/[^\d.]/g, "")) : NaN;
+        const validAmt = Number.isFinite(amtNum) && amtNum > 0 ? amtNum : undefined;
+        if (eventSub === "fuel") {
+            if (draft.title && /电|kwh|充电/i.test(draft.title)) fuelingKind = "charging";
+            if (validAmt !== undefined) onAmountInput(validAmt);
+            const mileNum = draft.sub ? Number(String(draft.sub).replace(/[^\d.]/g, "")) : NaN;
+            if (Number.isFinite(mileNum) && mileNum > 0) fuelingMileage = mileNum;
+        } else if (eventSub === "shopping") {
+            if (draft.title) quickShopName = draft.title;
+            if (validAmt !== undefined) quickShopPrice = validAmt;
+        } else if (eventSub === "snippet") {
+            if (draft.title) quickSnippetText = draft.title;
+        }
+    }
+
     export async function openCurrentTargetDoc() {
         const { openModuleOrJournalDoc } = await import("@/core/doc-sync");
         onClose?.();

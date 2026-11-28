@@ -6,7 +6,12 @@
     import { getCaptureFields } from "@/core/capture";
     import { getGroupedModules, moduleIcon } from "@/core/modules";
     import { localDateKey } from "@/core/hub/rule";
-    import { getQuickTemplates, type QuickRecordTemplate } from "@/core/quick-templates";
+    import {
+        getQuickTemplates,
+        getLastQuickTemplate,
+        saveLastQuickTemplate,
+        type QuickRecordTemplate,
+    } from "@/core/quick-templates";
     import QuickEventFlow from "./quick-event-flow.svelte";
     import QuickSmartBar from "./quick-smart-bar.svelte";
     import QuickCaptureForm from "./quick-capture-form.svelte";
@@ -22,7 +27,12 @@
         i18n: Record<string, unknown>;
         settings: HomeSettings;
         schemaCatalog?: Record<string, ModuleSchema>;
-        runtime?: { hubQuickModule?: string; hubQuickMode?: "event" | "ledger"; hubQuickEventSub?: string };
+        runtime?: {
+            hubQuickModule?: string;
+            hubQuickMode?: "event" | "ledger";
+            hubQuickEventSub?: string;
+            hubQuickDraft?: { title?: string; amount?: string; sub?: string; presetId?: string; moduleId?: string; eventSub?: string };
+        };
         openSetting: () => void;
         refreshHub?: (only?: string | string[], force?: boolean) => Promise<unknown>;
         repairModule?: (moduleId: string) => Promise<unknown>;
@@ -85,19 +95,32 @@
             document.querySelector(".lv-home")?.classList.add("lv-scroll-locked");
             const reqMode = plugin.runtime?.hubQuickMode;
             const reqSub = plugin.runtime?.hubQuickEventSub;
+            const reqDraft = plugin.runtime?.hubQuickDraft;
             if (plugin.runtime) {
                 plugin.runtime.hubQuickMode = undefined;
                 plugin.runtime.hubQuickEventSub = undefined;
+                plugin.runtime.hubQuickDraft = undefined;
             }
             captureTab = reqMode === "ledger" ? "ledger" : "event";
             void tick().then(() => {
                 eventFlowRef?.reloadContext?.();
                 if (reqSub) eventFlowRef?.selectSubAction?.(reqSub);
+                if (reqDraft && captureTab === "event") {
+                    eventFlowRef?.applyDraft?.({ ...reqDraft, eventSub: reqDraft.eventSub ?? reqSub });
+                }
             });
-            const last = identityPending || pendingRowId ? pendingModuleId : plugin.runtime?.hubQuickModule;
+            const last = identityPending || pendingRowId ? pendingModuleId : (reqDraft?.moduleId || plugin.runtime?.hubQuickModule);
             moduleId = last && (modules.includes(last) || ((identityPending || pendingRowId) && last === pendingModuleId))
                 ? last
                 : (modules[0] ?? "");
+            if (reqDraft && captureTab === "ledger") {
+                if (reqDraft.title) values["name"] = reqDraft.title;
+                if (reqDraft.amount) {
+                    const amtNum = Number(String(reqDraft.amount).replace(/[^\d.]/g, ""));
+                    if (Number.isFinite(amtNum) && amtNum > 0) values["amount"] = amtNum;
+                }
+                if (reqDraft.title && !smartInputText) smartInputText = reqDraft.title;
+            }
         } else if (!open) {
             wasOpen = false;
             document.querySelector(".lv-main-stage")?.classList.remove("lv-scroll-locked");
@@ -192,9 +215,65 @@
     let fieldErrors: Record<string, string> = $state({});
     let nameEl: HTMLInputElement | undefined = $state();
 
-    // 301波：智能速记与思源块文本结构化预填
+    // 301波：智能速记与思源块文本结构化预填（接入 lv-ai-gate AI 自然语言拆解 + 本地规则优雅降级）
     let smartInputText = $state("");
     let smartParsed = $state<ParsedCaptureResult | null>(null);
+    let aiParsing = $state(false);
+
+    async function handleAiSmartParse() {
+        const raw = smartInputText.trim();
+        if (!raw || aiParsing || saving) return;
+        aiParsing = true;
+        try {
+            const [{ parseQuickEntryWithAi }, { smartParseNoteContent }] = await Promise.all([
+                import("@/core/ai-nlp"),
+                import("@/core/block-capture"),
+            ]);
+            const [aiRes, localRes] = await Promise.all([
+                parseQuickEntryWithAi(raw),
+                Promise.resolve(smartParseNoteContent(raw)),
+            ]);
+            const aiCategoryToModule: Record<string, string> = {
+                car: "vehicles",
+                medicine: "medicine",
+                cert: "certs",
+                shopping: "shopping",
+                finance: "shopping",
+            };
+            const targetMod = (aiRes.category && aiCategoryToModule[aiRes.category]) || localRes.suggestedModule;
+            if (targetMod && modules.includes(targetMod) && !pendingRowId) {
+                moduleId = targetMod;
+            }
+            await tick();
+            const has = (k: string) => captureFields.some((f) => f.key === k);
+            if (aiRes.cleanTitle || localRes.title) values["name"] = aiRes.cleanTitle || localRes.title;
+            const amt = aiRes.amount ?? localRes.amount;
+            if (amt !== undefined) {
+                if (has("amount")) values["amount"] = amt;
+                else if (has("deposit")) values["deposit"] = amt;
+            }
+            const dt = aiRes.dueDate ?? localRes.date;
+            if (dt) {
+                for (const k of ["date", "expiry", "due"]) {
+                    if (has(k)) { values[k] = dt; break; }
+                }
+            }
+            if (localRes.note && has("note")) values["note"] = localRes.note;
+            smartInputText = "";
+            smartParsed = null;
+            if (aiRes.isAiParsed) {
+                showMessage(t("capture.aiParseOk").replace("${dest}", aiRes.destinationLabel || "AI"), 2800, "info");
+            } else if (aiRes.policyBlocked) {
+                showMessage(t("capture.aiParsePolicyFallback"), 3200, "info");
+            } else {
+                showMessage(t("capture.aiParseLocalFallback"), 2800, "info");
+            }
+        } catch {
+            applySmartParse();
+        } finally {
+            aiParsing = false;
+        }
+    }
 
     function applySmartParse() {
         if (!smartParsed) return;
@@ -350,9 +429,14 @@
     const FREQUENT_MODULE_CANDIDATES = ["medicine", "stock", "certs", "shopping", "chores", "contracts", "vehicles", "food", "house", "schooling"];
     const frequentModules = $derived(FREQUENT_MODULE_CANDIDATES.filter((id) => modules.includes(id)).slice(0, 7));
 
+    let lastTemplateVersion = $state(0);
     let keepContext = $state(false);
     const activeTarget = $derived(plugin.settings.dbRefs?.[moduleId]);
     const currentTemplates = $derived(getQuickTemplates(moduleId));
+    const lastTemplate = $derived.by(() => {
+        void lastTemplateVersion;
+        return getLastQuickTemplate(moduleId);
+    });
 
     function applyTemplate(template: QuickRecordTemplate) {
         for (const [k, v] of Object.entries(template.values)) {
@@ -413,6 +497,8 @@
             if (values.member && typeof values.member === "string") {
                 lastMemberId = values.member;
             }
+            saveLastQuickTemplate(moduleId, values);
+            lastTemplateVersion += 1;
             if (continueAfter) {
                 if (keepContext) {
                     const retained: Record<string, string | number | boolean | undefined> = {};
@@ -563,12 +649,15 @@
                     bind:smartParsed
                     {frequentModules}
                     {currentTemplates}
+                    {lastTemplate}
                     {saving}
+                    {aiParsing}
                     {identityPending}
                     {t}
                     {modLabel}
                     {moduleIcon}
                     onApplySmartParse={applySmartParse}
+                    onAiParse={() => void handleAiSmartParse()}
                     onApplyTemplate={applyTemplate}
                 />
 

@@ -400,6 +400,28 @@
         if (!contactOf(m)) return;
         await saveContactSnapshot(m, undefined);
     }
+    async function toggleDedupeBirthday(m: FamilyMember, next: boolean) {
+        if (guardGuestWrite()) return;
+        if (contactBusy[m.id]) return;
+        const target = (plugin.settings.members ?? []).find((x) => x.id === m.id);
+        if (!target) return;
+        const previous = target.dedupeContactsBirthday;
+        contactBusy = { ...contactBusy, [m.id]: true };
+        target.dedupeContactsBirthday = next;
+        try {
+            const { saveSettings } = await import("@/core/settings");
+            await saveSettings(plugin as any, plugin.settings);
+            await plugin.refreshHub?.(["members"], true);
+            showMessage(t(next ? "members.dedupeContactsBirthdayOn" : "members.dedupeContactsBirthdayOff"), 2500, "info");
+        } catch (e) {
+            target.dedupeContactsBirthday = previous;
+            showMessage(t("members.contactSaveFailed").replace("${msg}", errText(e)), 5000, "error");
+        } finally {
+            const copy = { ...contactBusy };
+            delete copy[m.id];
+            contactBusy = copy;
+        }
+    }
     function cancelEdit() {
         editId = null; name = ""; role = "self"; sex = undefined; birthday = ""; lunar = false; notes = "";
         editorOpen = false;
@@ -574,6 +596,7 @@
                 onOpenAssetTimeline={() => void openMemberAssetTimeline(m)}
                 onLinkContact={() => linkContact(m)}
                 onUnlinkContact={() => void unlinkContact(m)}
+                onToggleDedupeBirthday={(next) => void toggleDedupeBirthday(m, next)}
                 onMove={(delta) => void move(m, delta)}
                 onDelete={() => confirmRemove(m)}
                 onReassign={() => openReassignDialog(m)}

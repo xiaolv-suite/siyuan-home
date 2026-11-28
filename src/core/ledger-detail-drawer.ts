@@ -11,7 +11,7 @@ import { maskCredentialNumber, maskIdNumber, parseIdNumber } from "./idcard";
 import { AMOUNT_KEYS, formatAmount, SENSITIVE_ID_KEYS, SENSITIVE_CREDENTIAL_KEYS } from "./format";
 import { localDateKey } from "./hub/rule";
 import { blockDeepLink } from "./qr";
-import { openContactPicker } from "@/libs/contact-picker";
+import { openContactPicker, getContactsBridge } from "@/libs/contact-picker";
 import { uiIcon } from "@/ui/icons";
 import { renderRowLogSection, renderDrawerQrSection } from "./drawer-sections";
 import { renderDrawerDocTemplates, bindDrawerRowOperations } from "./drawer-actions";
@@ -64,10 +64,12 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
     if (!ref?.columns) return;
     const detailTitle = (ref.columns.name && cellTextFn(row.cells?.[ref.columns.name], "name")) || t("ledger.detail");
     const dBtn = (id: string, text: string, ic = "") => `<button class="b3-button b3-button--text" id="${escapeHtml(id)}">${ic ? ic + " " : ""}${escapeHtml(text)}</button>`;
+    const grpHead = (key: string) => `<div class="lv-menu-group-label">${escapeHtml(t(key))}</div>`;
+    const menuSep = `<div class="lv-menu-sep" role="separator"></div>`;
     const dlg = new DialogCls({
         title: escapeHtml(detailTitle),
         content: `<div class="b3-dialog__content b3-dialog__content--wrap lv-dialog-scroll-body" id="lv-detail-body"></div>
-<div class="b3-dialog__action lv-detail-actions"><button class="b3-button b3-button--text ft__error lv-detail-del-btn" id="lv-detail-del">${escapeHtml(t("delete"))}</button>${dBtn("lv-detail-duplicate", t("ledger.duplicateRow"), uiIcon("copy", "", 13))}${dBtn("lv-detail-open-direct", t("ledger.openDoc"), uiIcon("folder", "", 13))}<span class="fn__flex-1"></span><details class="lv-detail-more"><summary class="b3-button b3-button--outline">${escapeHtml(t("ledger.detailMore"))}</summary><div class="lv-detail-more-menu" aria-label="${escapeHtml(t("ledger.detailMore"))}">${dBtn("lv-detail-card-copy", t("ledger.copyAsImage"))}${dBtn("lv-detail-card-png", t("ledger.downloadPng"))}${dBtn("lv-detail-card-text", t("ledger.copyAsText"))}${dBtn("lv-detail-card-masked-text", t("ledger.copyAsMaskedText"))}${dBtn("lv-detail-copy-ref", t("ledger.copyBlockRef"), uiIcon("link", "", 13))}${dBtn("lv-detail-copy-embed", t("ledger.copyBlockEmbed"), uiIcon("paperclip", "", 13))}${dBtn("lv-detail-copy-task", t("ledger.copyAsTaskBlock"), uiIcon("checkCircle", "", 13))}${dBtn("lv-detail-record-contact", t("ledger.recordContactInteraction"), uiIcon("users", "", 13))}${dBtn("lv-detail-push-glean", t("ledger.pushToGlean"), uiIcon("note", "", 13))}${dBtn("lv-detail-open", t("ledger.openDoc"), uiIcon("forward", "", 12))}</div></details><button class="b3-button b3-button--cancel" id="lv-detail-close" data-lv-skip-auto-close="1">${escapeHtml(t("close"))}</button><button class="b3-button lv-btn primary" id="lv-detail-edit">${escapeHtml(t("ledger.detailEditAll"))}</button></div>`,
+<div class="b3-dialog__action lv-detail-actions"><details class="lv-detail-more"><summary class="b3-button b3-button--outline">${escapeHtml(t("ledger.detailMore"))}</summary><div class="lv-detail-more-menu" aria-label="${escapeHtml(t("ledger.detailMore"))}">${grpHead("drawer.menuGroupShare")}${dBtn("lv-detail-card-copy", t("ledger.copyAsImage"))}${dBtn("lv-detail-card-png", t("ledger.downloadPng"))}${dBtn("lv-detail-card-text", t("ledger.copyAsText"))}${dBtn("lv-detail-card-masked-text", t("ledger.copyAsMaskedText"))}${menuSep}${grpHead("drawer.menuGroupSiyuan")}${dBtn("lv-detail-copy-ref", t("ledger.copyBlockRef"), uiIcon("link", "", 13))}${dBtn("lv-detail-copy-embed", t("ledger.copyBlockEmbed"), uiIcon("paperclip", "", 13))}${dBtn("lv-detail-copy-task", t("ledger.copyAsTaskBlock"), uiIcon("checkCircle", "", 13))}${dBtn("lv-detail-record-contact", t("ledger.recordContactInteraction"), uiIcon("users", "", 13))}${dBtn("lv-detail-push-glean", t("ledger.pushToGlean"), uiIcon("note", "", 13))}${menuSep}${grpHead("drawer.menuGroupRow")}${dBtn("lv-detail-open", t("ledger.openDoc"), uiIcon("forward", "", 12))}<button class="b3-button b3-button--text" id="lv-detail-duplicate">${uiIcon("copy", "", 13)} ${escapeHtml(t("ledger.duplicateRow"))}</button><button class="b3-button b3-button--text ft__error lv-detail-del-btn" id="lv-detail-del">${escapeHtml(t("delete"))}</button></div></details><span class="fn__flex-1"></span><button class="b3-button b3-button--cancel" id="lv-detail-close" data-lv-skip-auto-close="1">${escapeHtml(t("close"))}</button><button class="b3-button lv-btn primary" id="lv-detail-edit">${escapeHtml(t("ledger.detailEditAll"))}</button></div>`,
         width: "min(520px, 94vw)",
     });
 
@@ -165,7 +167,7 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
                 t,
                 rawFromValueFn: rawFromValue,
                 showMessageFn,
-                hasContactsBridge: true,
+                hasContactsBridge: Boolean(getContactsBridge()),
                 onPickContact: pickFromContacts,
                 onSaveSuccess: async () => {
                     const stillOpenBeforeReload = !drawerClosed && dlg.element?.isConnected !== false;
@@ -742,8 +744,6 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
     (dlg.element.querySelector("#lv-detail-edit") as HTMLButtonElement).onclick = () => buildEdit();
     const openDocFromDrawer = () => { dlg.destroy(); plugin.showTabDocs(ref.docId, row.itemID); };
     (dlg.element.querySelector("#lv-detail-open") as HTMLButtonElement).onclick = openDocFromDrawer;
-    const directOpenBtn = dlg.element.querySelector("#lv-detail-open-direct") as HTMLButtonElement | null;
-    if (directOpenBtn) directOpenBtn.onclick = openDocFromDrawer;
 
     const nameKeyForCard = ref.columns?.name;
     const nameValForCard = nameKeyForCard ? row.cells?.[nameKeyForCard] : undefined;

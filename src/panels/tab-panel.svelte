@@ -376,11 +376,22 @@
     async function toggleGuestMode() {
         const next = !plugin.runtime?.guestModeActive;
         // 进入方向加确认：按钮与移动端关闭键相邻，曾发生误触开启访客态导致写操作被禁（2026-11-17 走查）。
-        // 退出方向保持直通（横幅内退出按钮本身即是醒目出口）。
+        // 退出方向：若已设置本地 4~6 位 PIN 门禁，必须通过 PIN 校验才能解除访客只读态！
         if (next) {
             const proceed = () => void applyGuestMode(next);
             const { confirm } = await import("@/libs/dialog");
             confirm(t("guest.modeToggle"), t("guest.bannerDesc"), proceed);
+            return;
+        }
+        const pinHash = plugin.settings?.guestPinHash;
+        if (pinHash) {
+            const { openGuestPinVerifyDialog } = await import("@/core/guest-pin-dialog");
+            openGuestPinVerifyDialog({
+                storedHash: pinHash,
+                t,
+                DialogCls: Dialog,
+                onVerified: () => applyGuestMode(false),
+            });
             return;
         }
         await applyGuestMode(next);

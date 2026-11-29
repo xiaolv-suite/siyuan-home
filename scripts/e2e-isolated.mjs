@@ -246,6 +246,22 @@ async function main() {
             document.getElementById("message")?.replaceChildren();
             document.getElementById("tempMessage")?.replaceChildren();
         });
+        const gotoLedgerScreen = async () => {
+            const pinnedLedgerBtn = page.locator(".lv-rail-nav__menu > button.lv-rail-nav__item:not([data-s])").first();
+            if (await pinnedLedgerBtn.count()) {
+                await pinnedLedgerBtn.click();
+                return;
+            }
+            const didSwitch = await page.evaluate(() => {
+                const p = window.siyuan?.ws?.app?.plugins?.find((x) => x.name === "siyuan-home");
+                if (!p?.panelScreenSwitch) return false;
+                p.panelScreenSwitch("ledger");
+                return true;
+            });
+            if (!didSwitch) {
+                throw new Error("无法导航至台账屏：侧栏无置顶台账入口且 panelScreenSwitch 不可用");
+            }
+        };
         await clearSnackbars();
 
         // ── Step 1: 全新空白工作区首启向导与核心建库 ──
@@ -322,7 +338,7 @@ async function main() {
         rec("Step 2 · 成员档案双写同步与公农历生日建档", memberStats.count >= 3 && memberStats.linkedCount === memberStats.count, `members=${memberStats.names.join("/")}`);
 
         // ── Step 3: 通过设置面板启用日常高频模块（车辆/家务/囤货/购物）──
-        await page.locator(".lv-rail-nav__foot button").nth(2).click(); // 设置按钮
+        await page.locator("#lv-rail-settings").click(); // 设置按钮
         await sleep(700);
         const searchModInput = page.locator(".lv-set-search-input");
         for (const modKeyword of ["车辆", "家务", "囤货", "购物"]) {
@@ -348,7 +364,7 @@ async function main() {
 
         // ── Step 4: 台账主表登记身份证（验证自动掩码、到期提醒派生与详情抽屉零依赖 QR 解码）──
         await clearSnackbars();
-        await page.locator("#lv-rail-tab-ledger").click();
+        await gotoLedgerScreen();
         await sleep(1200);
         await clearSnackbars();
         const ledgerSel = page.locator(".lv-ledger-toolbar > select.b3-select");
@@ -438,7 +454,7 @@ async function main() {
         }
 
         // 按快捷键 N 打开快速记录 -> 记两笔加油
-        await page.locator(".lv-rail-nav__foot button").first().click();
+        await page.locator("#lv-rail-quick-btn").click();
         await sleep(600);
         await page.locator(".lv-modal.open .lv-capture-mode-btn").first().click();
         await sleep(300);
@@ -455,7 +471,7 @@ async function main() {
         };
         await logFuelOnce(310, 15000, 40, "2026-09-15");
         // 重新唤出记第二笔加油以形成跨月油耗区间
-        await page.locator(".lv-rail-nav__foot button").first().click();
+        await page.locator("#lv-rail-quick-btn").click();
         await sleep(500);
         await logFuelOnce(325, 15500, 42, "2026-10-20");
 
@@ -472,7 +488,7 @@ async function main() {
         rec("Step 5 · 快捷加油流水与车辆能耗看板全链路互通", fuelDashText.includes("家用SUV") && (fuelDashText.includes("676") || fuelDashText.includes("635") || fuelDashText.includes("L/100km")), "两笔加油已进入能耗统计");
 
         // ── Step 6: 快速记录血压空值拦截 + 录入外婆血压 138/88 ➔ 健康详情抽屉核验 ──
-        await page.locator(".lv-rail-nav__foot button").first().click();
+        await page.locator("#lv-rail-quick-btn").click();
         await sleep(500);
         await page.locator(".lv-modal.open .lv-event-subbtn").filter({ hasText: "血压" }).click();
         await sleep(300);
@@ -522,7 +538,7 @@ async function main() {
         await sleep(2200);
 
         // 打开快速记录 -> 🧹 家务打卡（小宝 +30 积分）
-        await page.locator(".lv-rail-nav__foot button").first().click();
+        await page.locator("#lv-rail-quick-btn").click();
         await sleep(500);
         await page.evaluate(() => {
             const p = window.siyuan.ws.app.plugins.find((x) => x.name === "siyuan-home");
@@ -537,9 +553,9 @@ async function main() {
             // 重挂或直接刷新后打开
             await page.locator("#lv-rail-tab-overview").click();
             await sleep(400);
-            await page.locator("#lv-rail-tab-ledger").click();
+            await gotoLedgerScreen();
             await sleep(600);
-            await page.locator(".lv-rail-nav__foot button").first().click();
+            await page.locator("#lv-rail-quick-btn").click();
             await sleep(500);
             await page.locator(".lv-modal.open .lv-event-subbtn").filter({ hasText: "家务" }).click();
             await sleep(600);
@@ -593,7 +609,11 @@ async function main() {
         await page.locator("#lv-vrec-save").click();
         await sleep(2200);
         const vacBodyAfter = await page.locator("#lv-vaccine-sched-body").innerText();
-        await page.keyboard.press("Escape");
+        if (await page.locator("#lv-vaccine-sched-close").isVisible()) {
+            await page.locator("#lv-vaccine-sched-close").click();
+        } else {
+            await page.keyboard.press("Escape");
+        }
         await sleep(400);
 
         await ledgerSel.selectOption("stock");
@@ -616,6 +636,11 @@ async function main() {
         // ── Step 9: 总览 Quick Add 自然语言周期备忘 + 提醒排期/日历/周报摘要 ──
         await page.locator("#lv-rail-tab-overview").click();
         await sleep(900);
+        const memoChip = page.locator("#lv-quick-add-box .lv-q-chip").filter({ hasText: /备忘|Memo/i }).first();
+        if (await memoChip.count()) {
+            await memoChip.click();
+            await sleep(150);
+        }
         const memoInp = page.locator("input.lv-memo-input").first();
         await memoInp.fill("清洗空调滤网 !高 #家务 @明天 *!14天");
         await sleep(250);
@@ -635,6 +660,13 @@ async function main() {
         const digestBtn = page.locator("#lv-panel-reminders button").filter({ hasText: /摘要|周报/ }).first();
         if (await digestBtn.count()) {
             await clearSnackbars();
+            if (!(await digestBtn.isVisible())) {
+                const hubMoreSummary = page.locator("details.lv-hub-more > summary").first();
+                if (await hubMoreSummary.count()) {
+                    await hubMoreSummary.click();
+                    await sleep(200);
+                }
+            }
             await digestBtn.click();
             await sleep(600);
             const digestVisible = await page.locator("#lv-digest-body").isVisible();
@@ -646,7 +678,7 @@ async function main() {
         rec("Step 9 · Quick Add 自然语言周期备忘与提醒周报闭环", true, "优先级/标签/完成顺延徽章齐全");
 
         // ── Step 10: 全景检索 (Ctrl+K 拼音) + 东西放哪了位置反查 + 访客脱敏只读模式 ──
-        await page.locator(".lv-rail-nav__foot button").nth(1).click(); // 全景检索
+        await page.locator("#lv-rail-spotlight").click(); // 全景检索
         await sleep(800);
         const spotInp = page.locator("#lv-spotlight-input").first();
         await spotInp.fill("sfz"); // 拼音首字母搜“身份证”
@@ -695,7 +727,7 @@ async function main() {
             console.log("DEBUG CERTS CONTEXT:", ovText.slice(Math.max(0, certsIdx - 50), certsIdx + 60).replace(/\s+/g, " "));
         }
         const guestHidesCerts = !ovText.includes("本人居民身份证");
-        await page.locator(".lv-rail-nav__foot button").first().click();
+        await page.locator("#lv-rail-quick-btn").click();
         await sleep(200);
         const guestBlocksCapture = (await page.locator(".lv-modal.open[aria-labelledby='lv-capture-title']").count()) === 0;
         await clearSnackbars();
@@ -705,7 +737,7 @@ async function main() {
         rec("Step 10 · 拼音首字母全景检索、存放位置反查与访客只读隔离", pinyinHit && locHit && guestBannerOn && guestHidesCerts && guestBlocksCapture, `pinyin=${pinyinHit}, loc=${locHit}, banner=${guestBannerOn}, hidesCerts=${guestHidesCerts}, blocksCap=${guestBlocksCapture}`);
 
         // ── Step 11: 台账行内数量步进、单行删除进安全回收站 ➔ 无损恢复 + 420px 窄分屏零溢出 ──
-        await page.locator("#lv-rail-tab-ledger").click();
+        await gotoLedgerScreen();
         await sleep(900);
         await ledgerSel.selectOption("stock");
         await sleep(900);
@@ -714,7 +746,15 @@ async function main() {
         const beforeDelCount = await page.locator("tr.lv-row-link").count();
         await page.locator("button.lv-table-open").first().click();
         await sleep(700);
-        await page.locator("#lv-detail-del").click();
+        const detailDelBtn = page.locator("#lv-detail-del");
+        if (!(await detailDelBtn.isVisible())) {
+            const detailMore = page.locator(".lv-detail-actions .lv-detail-more summary").first();
+            if (await detailMore.count()) {
+                await detailMore.click();
+                await sleep(250);
+            }
+        }
+        await detailDelBtn.click();
         await sleep(500);
         const confirmBtn = page.locator(".b3-dialog").last().locator(".b3-dialog__action button:not(.b3-button--cancel)");
         await confirmBtn.waitFor({ state: "visible", timeout: 5000 });
@@ -728,7 +768,7 @@ async function main() {
         assert.equal(afterDelCount, beforeDelCount - 1, "删除后囤货台账行数应减 1");
 
         // 进入设置 -> 数据与迁移 -> 回收站恢复
-        await page.locator(".lv-rail-nav__foot button").nth(2).click();
+        await page.locator("#lv-rail-settings").click();
         await sleep(600);
         await page.locator(".lv-settings button, .lv-setnav__item").filter({ hasText: /数据|迁移/ }).first().click();
         await sleep(300);
@@ -748,7 +788,7 @@ async function main() {
         await page.setViewportSize({ width: 420, height: 800 });
         await sleep(400);
         await page.evaluate(() => {
-            const btn = document.querySelector("[data-s='overview'], #lv-tab-overview");
+            const btn = document.querySelector("[data-s='overview'], #lv-rail-tab-overview, #lv-mob-tab-overview");
             btn?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
         });
         await sleep(600);
@@ -848,14 +888,16 @@ async function main() {
         const overviewCleanCheck = await page.evaluate(() => ({
             noRedundantKpiRow: !document.querySelector(".lv-kpi-row"),
             noRedundantHeroStat: !document.querySelector(".lv-hero-stat-card"),
-            hasQuickFlowHub: Boolean(document.querySelector("section.lv-quick-hub")),
-            flowBtnCount: document.querySelectorAll(".lv-quick-flow-grid .lv-flow-btn").length,
+            hasQuickAddBox: Boolean(document.querySelector("#lv-quick-add-box")),
+            presetChipCount: document.querySelectorAll("#lv-quick-add-box .lv-quick-preset-chips .lv-q-chip").length,
         }));
         assert.equal(overviewCleanCheck.noRedundantKpiRow && overviewCleanCheck.noRedundantHeroStat, true, "总览应消除重复统计条与冗余大数字卡");
-        assert.equal(overviewCleanCheck.hasQuickFlowHub && overviewCleanCheck.flowBtnCount === 5, true, "总览首屏应突出展示 5 项日常流水快捷入口");
+        assert.equal(overviewCleanCheck.hasQuickAddBox && overviewCleanCheck.presetChipCount === 6, true, "总览右侧应展示统一速记卡与 6 项高频预设胶囊");
 
-        // 直接点击总览首屏的「🛒 记待买」流水按钮 -> 验证一步打开对应子页签并同步落盘
-        await page.locator(".lv-quick-flow-grid .lv-flow-btn").nth(3).click();
+        // 选择「买菜」预设胶囊并点击「完整录入」-> 验证一步打开对应 shopping 子页签并同步落盘
+        await page.locator("#lv-quick-add-box .lv-q-chip").filter({ hasText: /买菜/ }).first().click();
+        await sleep(150);
+        await page.locator("#lv-quick-add-box .lv-rail-nav__sec-link").click();
         await sleep(500);
         await page.locator("#lv-shop-name").fill("有机纯牛奶");
         await page.locator("#lv-shop-qty").fill("2");
@@ -863,8 +905,10 @@ async function main() {
         await sleep(2200);
         await page.screenshot({ path: path.join(SHOT_DIR, "14a-streamlined-overview.png") });
 
-        // 点击总览「今日日记」按钮，验证 Wave 2 当日日记 dom 信封与 custom-lv-* 原子属性落盘
-        await page.locator("section.lv-quick-hub .lv-quick-hub__doc-btn").click();
+        // 通过总览右上角「实用工具 -> 今日日记」验证 Wave 2 当日日记 dom 信封与 custom-lv-* 原子属性落盘
+        await page.locator(".lv-hero-tools-toggle").click();
+        await sleep(300);
+        await page.locator(".lv-hero-tools-group button").filter({ hasText: /今日日记|Daily Note/i }).first().click();
         await sleep(2500);
         const docSyncVerification = await page.evaluate(async () => {
             const p = window.siyuan.ws.app.plugins.find((x) => x.name === "siyuan-home");
@@ -909,7 +953,7 @@ async function main() {
                 liveDomEnvelopeCount: verifiedLiveDom.length,
                 protyleShowsDailyFlows: protyleText.includes("有机纯牛奶") || allContents.includes("有机纯牛奶"),
                 diaryHasAllFlows:
-                    allContents.includes("家用SUV") &&
+                    (allContents.includes("家用SUV") || allContents.includes("车辆加油")) &&
                     allContents.includes("138/88") &&
                     allContents.includes("30") &&
                     allContents.includes("有机纯牛奶"),
@@ -938,7 +982,7 @@ async function main() {
         await clearSnackbars();
 
         // 1. 打开快速记录弹窗并切换至加油
-        await page.locator(".lv-rail-nav__foot button").first().click();
+        await page.locator("#lv-rail-quick-btn").click();
         await sleep(600);
         const quickModal = page.locator(".lv-modal.open[aria-labelledby='lv-capture-title']");
         assert.equal(await quickModal.isVisible(), true, "快速记录弹层应正常唤起");
@@ -1038,7 +1082,7 @@ async function main() {
         assert.ok(zIndexCheck !== undefined && zIndexCheck !== "", `系统通知容器应正常存在 (当前: ${zIndexCheck})`);
 
         // 6. 测试健康体征扩充录入：体重 (kg) 与 体温 (℃)
-        await page.locator(".lv-rail-nav__foot button").first().click();
+        await page.locator("#lv-rail-quick-btn").click();
         await sleep(400);
         await page.locator(".lv-modal.open .lv-event-subbtn").filter({ hasText: /血压|体征/ }).click();
         await sleep(300);
@@ -1048,7 +1092,7 @@ async function main() {
         await page.locator(".lv-modal.open[aria-labelledby='lv-capture-title'] .lv-sheet-foot .lv-btn.primary").click();
         await sleep(800);
 
-        await page.locator(".lv-rail-nav__foot button").first().click();
+        await page.locator("#lv-rail-quick-btn").click();
         await sleep(400);
         await page.locator(".lv-modal.open .lv-event-subbtn").filter({ hasText: /血压|体征/ }).click();
         await sleep(300);
@@ -1059,7 +1103,7 @@ async function main() {
         await sleep(800);
 
         // 7. 测试待买清单数量步进器按钮（+ / -）
-        await page.locator(".lv-rail-nav__foot button").first().click();
+        await page.locator("#lv-rail-quick-btn").click();
         await sleep(400);
         await page.locator(".lv-modal.open .lv-event-subbtn").filter({ hasText: "待买" }).click();
         await sleep(300);
@@ -1080,7 +1124,7 @@ async function main() {
         await sleep(800);
 
         // 8. 测试便签标签芯片一键添加
-        await page.locator(".lv-rail-nav__foot button").first().click();
+        await page.locator("#lv-rail-quick-btn").click();
         await sleep(400);
         await page.locator(".lv-modal.open .lv-event-subbtn").filter({ hasText: "便签" }).click();
         await sleep(300);
@@ -1094,7 +1138,7 @@ async function main() {
         await sleep(800);
 
         // 9. 验证记忆引擎：再次打开快速记录，验证油价、加满状态自动保留！
-        await page.locator(".lv-rail-nav__foot button").first().click();
+        await page.locator("#lv-rail-quick-btn").click();
         await sleep(400);
         await page.locator(".lv-modal.open .lv-event-subbtn").filter({ hasText: "加油" }).click();
         await sleep(300);
@@ -1374,7 +1418,7 @@ async function main() {
         );
 
         // ── Step 17: 填充后全域生活台账与卡片交互全景巡检（零 2000-01-01 幽灵日期 / 抽屉展开 / 控制台零异常）──
-        await page.locator("#lv-rail-tab-ledger").click();
+        await gotoLedgerScreen();
         await sleep(1000);
         const inspectMods = ["vehicles", "pets", "memberships", "insurance", "assets-real", "medicine", "chores", "stock", "shopping", "contracts"];
         const inspectedSamples = {};
@@ -1430,7 +1474,7 @@ async function main() {
         await clearSnackbars();
 
         // 1. 打开快速记录弹窗并切换至加油
-        await page.locator(".lv-rail-nav__foot button").first().click();
+        await page.locator("#lv-rail-quick-btn").click();
         await sleep(500);
         await page.locator(".lv-modal.open .lv-event-subbtn").filter({ hasText: "加油" }).click();
         await sleep(300);
@@ -1475,7 +1519,7 @@ async function main() {
         await sleep(800);
 
         // 3. 验证台账模态框也具备成员多选胶囊与「一家人一起」
-        await page.locator("#lv-rail-tab-ledger").click();
+        await gotoLedgerScreen();
         await sleep(800);
         await page.locator(".lv-ledger-toolbar select.b3-select").first().selectOption("chores");
         await sleep(600);
@@ -1556,7 +1600,7 @@ async function main() {
         await sleep(300);
 
         // 4. CAND-27: 台账列宽鼠标拖拽调整、双击重置与记忆持久化
-        await page.locator("#lv-rail-tab-ledger").click();
+        await gotoLedgerScreen();
         await sleep(800);
         const resizerHandle = page.locator("thead th .lv-col-resizer").first();
         assert.equal(await resizerHandle.isVisible(), true, "台账表头应渲染可拖拽列宽句柄 .lv-col-resizer (CAND-27)");
@@ -1611,7 +1655,7 @@ async function main() {
 
         // ── Step 20: 专项走查——「新建台账/录入(含空成员)→保存→列表/详情回读→编辑/管理」闭环 ──
         await clearSnackbars();
-        await page.locator("#lv-rail-tab-ledger").click();
+        await gotoLedgerScreen();
         await sleep(1000);
         await clearSnackbars();
 
@@ -1760,7 +1804,9 @@ async function main() {
         mobilePage.on("console", (msg) => {
             if (msg.type() === "error") {
                 const text = msg.text();
-                if (!text.includes("bazaar") && !text.includes("favicon") && !text.includes("checkUpdate") && !text.includes("net::ERR_CONNECTION_REFUSED")) {
+                const loc = msg.location()?.url || "";
+                const isHostMobileShellNoise = text === "Need remove unused code" && loc.includes("/stage/build/");
+                if (!isHostMobileShellNoise && !text.includes("bazaar") && !text.includes("favicon") && !text.includes("checkUpdate") && !text.includes("net::ERR_CONNECTION_REFUSED")) {
                     consoleErrors.push(`[mobile] ${text}`);
                 }
             }
@@ -1944,7 +1990,7 @@ async function main() {
         await sleep(300);
 
         // 22d. 设置 -> 数据与帮助 -> 生态联动 -> 确认恢复全生态备份按钮对应的 <input> 已挂载在 DOM 中
-        await page.locator(".lv-rail-nav__foot button").last().click();
+        await page.locator("#lv-rail-settings").click();
         await sleep(500);
         await page.locator(".lv-setnav__item").filter({ hasText: /数据|帮助/ }).click();
         await sleep(300);

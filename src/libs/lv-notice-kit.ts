@@ -1080,7 +1080,7 @@ function clearCategorySnoozeImpl(category: string): void {
 function loadMuteUntilMap(): Record<string, number> {
     const muteBag = getMuteSyncBag();
     if (!muteBag.hasSyncedMuteFromDisk && typeof window !== "undefined") {
-        void syncMuteUntilFromDisk();
+        void syncMuteUntilFromDisk().catch(() => {});
     }
     const ls = getSafeLocalStorage();
     const now = Date.now();

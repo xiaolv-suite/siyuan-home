@@ -219,7 +219,7 @@
                 aria-label={t("ledger.search")}
                 value={searchText}
                 oninput={handleSearchInput}
-                onkeydown={(event) => { if (event.key === "Escape") handleSearchClear(); }}
+                onkeydown={(event) => { if (event.isComposing || event.keyCode === 229) return; if (event.key === "Escape") handleSearchClear(); }}
                 title={t("ledger.search")} />
             {#if searchText}
                 <span class="lv-badge lv-search-badge {filteredRowsCount > 0 ? 'blue' : 'orange'}">

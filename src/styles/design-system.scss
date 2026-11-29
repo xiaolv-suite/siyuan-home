@@ -1119,7 +1119,7 @@
   .lv-col-vis-details > summary { display: inline-flex; align-items: center; list-style: none; cursor: pointer; gap: 4px; }
   .lv-col-vis-details > summary::-webkit-details-marker { display: none; }
   .lv-col-vis-details:not([open]) > .lv-col-vis__menu { display: none; }
-  .lv-col-vis-details[open] > .lv-col-vis__menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: calc(var(--lv-z-topbar) + 1); display: flex; flex-direction: column; min-width: 190px; max-height: 320px; padding: 8px; border: 1px solid var(--lv-line); border-radius: var(--lv-r-2); background: var(--lv-surface); box-shadow: var(--lv-shadow-2); }
+  .lv-col-vis-details[open] > .lv-col-vis__menu { position: static; margin-top: 4px; width: 100%; box-sizing: border-box; display: flex; flex-direction: column; min-width: 0; max-height: 260px; padding: 8px; border: 1px solid var(--lv-line); border-radius: var(--lv-r-2); background: var(--lv-surface-2); }
   .lv-col-vis__header { font-size: 12px; font-weight: 600; color: var(--lv-tx-2); margin-bottom: 6px; padding: 0 4px; }
   .lv-col-vis__list { display: flex; flex-direction: column; gap: 3px; overflow-y: auto; max-height: 220px; padding-right: 4px; }
   .lv-col-vis__item { display: flex; align-items: center; gap: 8px; font-size: 12px; cursor: pointer; padding: 4px 6px; border-radius: var(--lv-r-1); color: var(--lv-tx); }
@@ -1630,59 +1630,6 @@
   .lv-detail-del-btn {
     color: var(--lv-danger) !important;
     &:hover { background: var(--lv-danger-soft) !important; }
-  }
-  .lv-detail-more {
-    position: relative;
-    display: inline-block;
-    summary { list-style: none; cursor: pointer; }
-    summary::-webkit-details-marker { display: none; }
-    &[open] .lv-detail-more-menu { display: grid; }
-  }
-  .lv-detail-more-menu {
-    display: none;
-    position: absolute;
-    bottom: calc(100% + 8px);
-    right: 0;
-    z-index: 100;
-    min-width: 176px;
-    max-height: min(340px, 60vh);
-    overflow-y: auto;
-    padding: 6px;
-    border: 1px solid var(--lv-line);
-    border-radius: var(--lv-r-inner);
-    background: var(--lv-surface);
-    box-shadow: var(--lv-shadow-pop);
-    grid-template-columns: 1fr;
-    gap: 3px;
-    .b3-button { justify-content: flex-start; text-align: left; width: 100%; min-height: 32px; font-size: 12px; border-radius: var(--lv-r-1); }
-
-    @media (max-width: 640px) {
-      position: fixed;
-      top: auto;
-      left: 12px;
-      right: 12px;
-      bottom: calc(68px + env(safe-area-inset-bottom, 0px));
-      z-index: 120;
-      width: auto;
-      min-width: 0;
-      max-width: none;
-      max-height: min(420px, calc(100dvh - 140px));
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 6px;
-      padding: 10px;
-      box-sizing: border-box;
-      .b3-button {
-        min-height: 44px;
-        min-width: 0;
-        width: 100%;
-        justify-content: center;
-        text-align: center;
-        white-space: normal;
-        overflow-wrap: anywhere;
-        font-size: 12.5px;
-        padding: 6px 8px;
-      }
-    }
   }
 }
 
@@ -3930,8 +3877,8 @@
       gap: 6px 10px !important;
       .lv-rem-expand-btn,
       .lv-plan-tag-add {
-        min-width: 30px !important;
-        min-height: 30px !important;
+        min-width: 36px !important;
+        min-height: 36px !important;
       }
       .lv-rem-when {
         grid-column: 3 !important;
@@ -4367,20 +4314,30 @@
       bottom: calc(74px + env(safe-area-inset-bottom, 0px)) !important;
       z-index: 120 !important;
     }
-    .lv-col-vis-details[open] > .lv-col-vis__menu {
+    .lv-ledger-more[open] > .lv-ledger-more__menu {
       position: fixed !important;
       top: auto !important;
       left: 12px !important;
       right: 12px !important;
+      bottom: calc(68px + env(safe-area-inset-bottom, 0px)) !important;
+      z-index: 120 !important;
       min-width: 0 !important;
-      max-height: 60vh !important;
+      width: auto !important;
+      max-width: calc(100vw - 24px) !important;
+      max-height: min(65dvh, 460px) !important;
+    }
+    .lv-col-vis-details[open] > .lv-col-vis__menu {
+      position: static !important;
+      width: 100% !important;
+      min-width: 0 !important;
+      max-height: 240px !important;
     }
     .lv-mod {
       padding: 9px 10px !important;
       .lv-module-open { gap: 6px !important; }
       .lv-mi { width: 28px !important; height: 28px !important; flex: none !important; }
       .lv-module-open > b { font-size: 12.5px !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
-      .lv-mod-doc-btn { min-width: 30px !important; width: 30px !important; min-height: 30px !important; height: 30px !important; padding: 4px !important; flex: none !important; }
+      .lv-mod-doc-btn { min-width: 36px !important; width: 36px !important; min-height: 36px !important; height: 36px !important; padding: 4px !important; flex: none !important; }
     }
   }
 
@@ -4391,10 +4348,10 @@
       b { font-size: 13px !important; }
     }
     .lv-tabbar-actions .lv-iconbtn {
-      width: 30px !important;
-      height: 30px !important;
-      min-width: 30px !important;
-      min-height: 30px !important;
+      width: 36px !important;
+      height: 36px !important;
+      min-width: 36px !important;
+      min-height: 36px !important;
     }
     .lv-pulse-strip { gap: 2px !important; }
     .lv-pulse-pill { padding: 6px 1px !important; font-size: 12px !important; }

@@ -272,6 +272,8 @@
         zoom = cropSession.zoom;
         paintCrop();
     }
+
+    let dialogPointerDownTarget: EventTarget | null = null;
 </script>
 
 <button class="lv-avatar-trigger" bind:this={trigger} type="button" aria-label={t("avatar.settings")} title={t("avatar.settings")} onclick={openSettings}>
@@ -282,7 +284,23 @@
     {/if}
 </button>
 
-<dialog class="lv-avatar-dialog" bind:this={dialog} aria-labelledby="lv-avatar-title" oncancel={closeFromEscape} onclose={() => { if (trigger?.isConnected) trigger.focus(); }} onclick={(event) => { if (event.target === dialog) closeSettings(); }}>
+<!-- svelte-ignore a11y_click_events_have_key_events -->
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<dialog
+    class="lv-avatar-dialog"
+    bind:this={dialog}
+    aria-labelledby="lv-avatar-title"
+    oncancel={closeFromEscape}
+    onclose={() => { if (trigger?.isConnected) trigger.focus(); }}
+    onpointerdown={(event) => { dialogPointerDownTarget = event.target; }}
+    onpointerup={() => { setTimeout(() => { dialogPointerDownTarget = null; }, 0); }}
+    onpointercancel={() => { dialogPointerDownTarget = null; }}
+    onclick={(event) => {
+        const target = dialogPointerDownTarget;
+        dialogPointerDownTarget = null;
+        if (event.target === dialog && (target === null || target === dialog)) closeSettings();
+    }}
+>
     {#if editingCrop}
         <h2 id="lv-avatar-title">{t("avatar.cropTitle")}</h2>
         <p>{t("avatar.cropHint")}</p>

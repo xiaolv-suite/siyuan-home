@@ -142,9 +142,23 @@ export const simpleDialog = (args: {
             args.callback?.();
         }
     });
-    // 点击遮罩背景快速关闭
+    // 点击遮罩背景快速关闭（仅同源 pointerdown -> click 才关闭，防拖选文本误关）
+    const isScrim = (target: EventTarget | null) =>
+        target === dialog.element || Boolean((target as HTMLElement | null)?.classList?.contains("b3-dialog__scrim"));
+    let downOnScrim: boolean | null = null;
+    dialog.element.addEventListener("pointerdown", (e) => {
+        downOnScrim = isScrim(e.target);
+    });
+    dialog.element.addEventListener("pointerup", () => {
+        setTimeout(() => { downOnScrim = null; }, 0);
+    });
+    dialog.element.addEventListener("pointercancel", () => {
+        downOnScrim = null;
+    });
     dialog.element.addEventListener("click", (e) => {
-        if (e.target === dialog.element || (e.target as HTMLElement).classList?.contains("b3-dialog__scrim")) {
+        const allowed = downOnScrim === null || downOnScrim === true;
+        downOnScrim = null;
+        if (allowed && isScrim(e.target)) {
             if (!closed) {
                 closed = true;
                 popSurface();

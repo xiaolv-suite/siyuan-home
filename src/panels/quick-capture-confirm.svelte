@@ -15,6 +15,7 @@
     } = $props();
 
     let cancelBtn = $state<HTMLButtonElement>();
+    let maskPointerDownTarget: EventTarget | null = null;
 
     onMount(() => {
         cancelBtn?.focus();
@@ -23,7 +24,21 @@
 
 <!-- svelte-ignore a11y_click_events_have_key_events -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div class="lv-sheet-confirm-mask" role="dialog" aria-modal="true" aria-labelledby="lv-discard-title" tabindex="-1" onclick={(e) => { if (e.target === e.currentTarget) onCancel(); }}>
+<div
+    class="lv-sheet-confirm-mask"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="lv-discard-title"
+    tabindex="-1"
+    onpointerdown={(e) => { maskPointerDownTarget = e.target; }}
+    onpointerup={() => { setTimeout(() => { maskPointerDownTarget = null; }, 0); }}
+    onpointercancel={() => { maskPointerDownTarget = null; }}
+    onclick={(e) => {
+        const target = maskPointerDownTarget;
+        maskPointerDownTarget = null;
+        if (e.target === e.currentTarget && (target === null || target === e.currentTarget)) onCancel();
+    }}
+>
     <div class="lv-sheet-confirm-card">
         <b id="lv-discard-title">
             <UiIcon name="alert" size={16} /> {t("capture.discardUncertain")}

@@ -409,7 +409,7 @@ export function renderLocationCapsuleHtml(location: string | undefined, unfilled
         })
         .join("");
 
-    return `<span class="b3-chip b3-chip--secondary b3-chip--small lv-location-pill" title="${escapeHtmlText(parts.join(" › "))}" style="display: inline-flex; align-items: center; border-radius: 9999px; padding: 2px 8px; font-size: 12px; gap: 2px;"><svg style="width: 12px; height: 12px; opacity: 0.6; margin-right: 2px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>${segmentsHtml}</span>`;
+    return `<span class="b3-chip b3-chip--secondary b3-chip--small lv-location-pill" title="${escapeHtmlText(parts.join(" › "))}" style="display: inline-flex; align-items: center; border-radius: 9999px; padding: 2px 8px; font-size: 12px; gap: 2px;"><svg style="width: 12px; height: 12px; opacity: 0.6; margin-right: 2px; fill: none !important; stroke: currentColor !important;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" fill="none"/><polyline points="9 22 9 12 15 12 15 22" fill="none"/></svg>${segmentsHtml}</span>`;
 }
 
 function escapeHtmlText(str: string): string {

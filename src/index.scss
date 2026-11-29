@@ -668,31 +668,6 @@
     &:hover { background: var(--lv-danger-soft) !important; }
 }
 
-.lv-detail-more {
-    position: relative;
-    display: inline-block;
-    summary { list-style: none; cursor: pointer; }
-    summary::-webkit-details-marker { display: none; }
-    &[open] .lv-detail-more-menu { display: grid; }
-}
-
-.lv-detail-more-menu {
-    display: none;
-    position: absolute;
-    bottom: calc(100% + 8px);
-    right: 0;
-    z-index: 100;
-    min-width: 176px;
-    padding: 6px;
-    border: 1px solid var(--lv-line);
-    border-radius: var(--lv-r-inner);
-    background: var(--lv-surface);
-    box-shadow: var(--lv-shadow-pop);
-    grid-template-columns: 1fr;
-    gap: 3px;
-    .b3-button { justify-content: flex-start; text-align: left; width: 100%; min-height: 32px; font-size: 12px; border-radius: var(--lv-r-1); }
-}
-
 .lv-spotlight-dialog-body {
     padding: 16px;
     display: flex;

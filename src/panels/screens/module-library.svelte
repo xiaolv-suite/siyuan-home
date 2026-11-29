@@ -137,7 +137,17 @@
                     } else {
                         await plugin.ensureCoreLedgers?.();
                     }
-                } catch { /* soft provisioning */ }
+                } catch (provisionErr) {
+                    plugin.settings.enabledModules = prevEnabled;
+                    plugin.settings.pinnedLedgers = prevPinned;
+                    await saveSettings(plugin as any, plugin.settings).catch(() => undefined);
+                    showMessage(
+                        t("ledger.rebuildFailed").replace("${msg}", provisionErr instanceof Error ? provisionErr.message : String(provisionErr)),
+                        5000,
+                        "error",
+                    );
+                    return;
+                }
             }
             await plugin.refreshHub?.(undefined, true).catch(() => undefined);
             plugin.emitHubChanged?.();

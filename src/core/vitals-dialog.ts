@@ -6,6 +6,7 @@
 import * as rl from "./rowlog";
 import { summarizeVitals, type VitalReading, type VitalType } from "./vitals";
 import { localDateKey } from "./hub/rule";
+import { confirm } from "../libs/dialog";
 
 const mk = (t: string, c = "", s = "") => {
     const el = document.createElement(t);
@@ -108,19 +109,23 @@ export async function addVitalsSectionImpl(opts: VitalsSectionOptions): Promise<
                 del.disabled = true;
                 del.title = t("guest.writeBlocked");
             }
-            del.onclick = async () => {
+            del.onclick = () => {
                 if (plugin?.runtime?.guestModeActive) {
                     showMessageFn(t("guest.writeBlocked"), 3500, "info");
                     return;
                 }
-                del.disabled = true;
-                try {
-                    logs = await rl.updateRowLogs(plugin as never, (cur) => rl.removeEntry(cur, avId, rowId, "vitals", r as unknown as Record<string, unknown>));
-                    render();
-                } catch (err) {
-                    del.disabled = false;
-                    showMessageFn(t("ledger.logDeleteFailed").replace("${msg}", err instanceof Error ? err.message : String(err)), 5000, "error");
-                }
+                const title = t("delete");
+                const detailText = `${r.date} · ${valStr}`;
+                confirm(title, detailText, async () => {
+                    del.disabled = true;
+                    try {
+                        logs = await rl.updateRowLogs(plugin as never, (cur) => rl.removeEntry(cur, avId, rowId, "vitals", r as unknown as Record<string, unknown>));
+                        render();
+                    } catch (err) {
+                        del.disabled = false;
+                        showMessageFn(t("ledger.logDeleteFailed").replace("${msg}", err instanceof Error ? err.message : String(err)), 5000, "error");
+                    }
+                });
             };
             line.append(mk("span", "", `${r.date} · ${valStr}`), del);
             list.appendChild(line);

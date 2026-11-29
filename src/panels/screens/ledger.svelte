@@ -574,7 +574,14 @@
             try {
                 await plugin.repairModule(active);
                 await load();
-            } catch { /* soft */ }
+            } catch (e) {
+                showMessage(t("ledger.rebuildFailed").replace("${msg}", errText(e)), 5000, "error");
+                return;
+            }
+        }
+        if (!ref?.avId) {
+            showMessage(t("ledger.rebuildFailed").replace("${msg}", "台账数据库尚未就绪"), 4000, "error");
+            return;
         }
         recordModalRef?.openNewRecordModal(initialForm);
     }

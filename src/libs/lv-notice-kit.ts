@@ -7940,6 +7940,28 @@ function ensureNoticeKitAiHubMounted(): any {
                 return { templateId: "T6", headline: "当前离线或通道不可用", state: "failedFallback", outcome: { completeness: 0 }, controls: { canStop: false, canBackground: false, canRetry: true }, evidence: [], blocks: [], actions: [], meta: { provider: "rule_fallback", model: "local-heuristic-engine", promptId: hubPayload?.promptId || "legacy", promptVersion: hubPayload?.promptVersion || 1, generatedAt: new Date().toISOString(), sourceHash: "", aiSourceAttr: "editor", offlineDegraded: true, savedToDisk: false, errorReason: "offline_fallback" } };
             } finally { stats.activeRequests = Math.max(0, stats.activeRequests - 1); }
         },
+        async runBlockSkill(skillOpts: any): Promise<any> {
+            return api.runTask({
+                requestId: `blk-${skillOpts?.blockId || "0"}-${Date.now()}`,
+                generationNonce: 1,
+                sourcePlugin: skillOpts?.sourcePlugin || "lv-block-assistant",
+                capability: skillOpts?.capability || "L3",
+                taskType: "block_skill",
+                promptId: `block-skill:${skillOpts?.skillId || "default"}`,
+                promptVersion: 1,
+                context: {
+                    focusBlockContent: skillOpts?.focusBlockContent || `[${skillOpts?.blockType}] ${skillOpts?.blockId}`,
+                    docAttributes: { blockId: skillOpts?.blockId, blockType: skillOpts?.blockType },
+                },
+                piiPolicy: "standard",
+                allowFreePool: false,
+                requiresBatchConfirm: skillOpts?.requiresBatchConfirm,
+                batchMutation: skillOpts?.batchMutation,
+                batchAuth: skillOpts?.batchAuth,
+                signal: skillOpts?.signal,
+                onChunk: skillOpts?.onChunk,
+            });
+        },
         getStats: () => ({ ...stats }),
     };
     if (w) w.__LV_AI_HUB__ = api;

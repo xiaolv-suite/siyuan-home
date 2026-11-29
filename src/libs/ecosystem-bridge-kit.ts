@@ -160,11 +160,14 @@ export interface ContactsInteractionResult {
 
 export interface ContactsExchangeInput {
     personDocId: string;
+    personName?: string;
     kind?: "money" | "item" | "favor";
-    direction?: "receivable" | "payable";
-    description: string;
+    direction?: "in" | "out" | "receivable" | "payable";
+    description?: string;
     amount?: number;
     currency?: string;
+    category?: string;
+    date?: string;
     occurredOn?: string;
     dueOn?: string;
     status?: "open" | "settled" | "cancelled";
@@ -174,23 +177,25 @@ export interface ContactsExchangeInput {
 }
 
 export interface ContactsExchangeResult {
+    ok?: boolean;
+    id?: string;
+    duplicated?: boolean;
     recorded?: boolean;
     record?: {
-        id?: string;
-        personDocId?: string;
+        id: string;
+        personDocId: string;
         kind?: "money" | "item" | "favor";
         direction?: "receivable" | "payable";
         description?: string;
         amount?: number;
         currency?: string;
         occurredOn?: string;
+        dueOn?: string;
         status?: "open" | "settled" | "cancelled";
+        settledOn?: string;
         note?: string;
         externalRef?: string;
     };
-    ok?: boolean;
-    id?: string;
-    duplicated?: boolean;
 }
 
 export interface ContactsBridgeApi {

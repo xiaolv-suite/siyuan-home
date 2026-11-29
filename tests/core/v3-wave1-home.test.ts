@@ -425,7 +425,10 @@ describe("Wave 1 小驴管家第三版深度优化全量专项回归", () => {
 
     it("6. 跨插件人情幂等桥接与绑定人脉成员生日去重开关", async () => {
         (globalThis as any).window = globalThis;
-        const recordExchange = vi.fn().mockResolvedValue({ ok: true, id: "ex-1" });
+        const recordExchange = vi.fn().mockResolvedValue({
+            recorded: true,
+            record: { id: "20261128000000-ex00001", externalRef: "favor:row-fav-1" },
+        });
         (globalThis as any).LvContacts = {
             ensurePerson: vi.fn().mockResolvedValue({ docId: "doc-p1", name: "陈敏", created: false }),
             recordExchange,
@@ -444,8 +447,11 @@ describe("Wave 1 小驴管家第三版深度优化全量专项回归", () => {
         expect(res).toEqual({ ok: true, mode: "exchange", personDocId: "doc-p1", personName: "陈敏" });
         expect(recordExchange).toHaveBeenCalledWith(expect.objectContaining({
             personDocId: "doc-p1",
-            direction: "out",
+            kind: "money",
+            direction: "payable",
+            description: "新婚随礼",
             amount: 800,
+            occurredOn: "2026-11-28",
             externalRef: "favor:row-fav-1",
         }));
 

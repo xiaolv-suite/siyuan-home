@@ -57,6 +57,25 @@ export async function logContactInteractionSafely(options: {
     }
 }
 
+function normalizeExchangeDate(raw?: string): string | undefined {
+    const trimmed = raw?.trim() || "";
+    if (!/^\d{4}-\d{2}-\d{2}/.test(trimmed)) return undefined;
+    const candidate = trimmed.slice(0, 10);
+    const [y, m, d] = candidate.split("-").map(Number);
+    const dt = new Date(y, m - 1, d);
+    return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d ? candidate : undefined;
+}
+
+function isExchangeResultAccepted(res: unknown): boolean {
+    if (!res || typeof res !== "object") return false;
+    const r = res as { ok?: boolean; recorded?: boolean; record?: unknown };
+    if (r.ok === false) return false;
+    if (r.ok === true) return true;
+    if (r.recorded === true) return true;
+    if (r.recorded === false && r.record && typeof r.record === "object") return true;
+    return false;
+}
+
 /**
  * 管家 favors ↔ 人脉结构化人情账本幂等双向桥接（Wave 1）：
  * 优先调用 bridge.recordExchange（带 externalRef 幂等键），旧版人脉平滑回退 recordInteraction。
@@ -74,6 +93,10 @@ export async function syncFavorExchangeSafely(options: {
     if (!bridge?.ensurePerson || (!bridge.recordExchange && !bridge.recordInteraction)) {
         return { ok: false, mode: "missing" };
     }
+    const externalRef = options.externalRef?.trim() || "";
+    if (!externalRef) {
+        return { ok: false, mode: "error", error: "externalRef missing" };
+    }
     try {
         const parsed = parseContactSnapshot(options.personRaw);
         const cleanName = parsed.name || options.personRaw.trim();
@@ -81,18 +104,25 @@ export async function syncFavorExchangeSafely(options: {
         if (!person?.docId) {
             return { ok: false, mode: "error", error: "person docId missing" };
         }
+        const occurredOn = normalizeExchangeDate(options.date);
         if (typeof bridge.recordExchange === "function") {
+            const noteText = options.note?.trim() || "";
+            const categoryText = options.category?.trim() || "";
+            const dirLabel = options.direction === "in" ? "收礼" : "随礼";
+            const description = noteText || (categoryText ? `${dirLabel} · ${categoryText}` : dirLabel);
+            const hasPositiveAmount = typeof options.amount === "number" && Number.isFinite(options.amount) && options.amount > 0;
+            const noteParts = [categoryText, noteText].filter(Boolean);
             const res = await bridge.recordExchange({
                 personDocId: person.docId,
-                personName: person.name,
-                direction: options.direction,
-                amount: options.amount,
-                category: options.category,
-                date: options.date || undefined,
-                note: options.note,
-                externalRef: options.externalRef,
+                kind: hasPositiveAmount ? "money" : "favor",
+                direction: options.direction === "in" ? "receivable" : "payable",
+                description,
+                ...(hasPositiveAmount ? { amount: options.amount } : {}),
+                ...(occurredOn ? { occurredOn } : {}),
+                ...(noteParts.length > 0 ? { note: noteParts.join(" · ") } : {}),
+                externalRef,
             });
-            if (res?.ok !== false) {
+            if (isExchangeResultAccepted(res)) {
                 return { ok: true, mode: "exchange", personDocId: person.docId, personName: person.name };
             }
         }
@@ -103,13 +133,13 @@ export async function syncFavorExchangeSafely(options: {
                 options.note ?? "",
             ].filter(Boolean);
             await bridge.recordInteraction([person.docId], {
-                ref: options.externalRef,
-                date: options.date || undefined,
+                ref: externalRef,
+                date: occurredOn || options.date || undefined,
                 note: noteParts.join(" "),
             });
             return { ok: true, mode: "interaction", personDocId: person.docId, personName: person.name };
         }
-        return { ok: false, mode: "missing" };
+        return { ok: false, mode: "error", error: "recordExchange rejected" };
     } catch (err) {
         return { ok: false, mode: "error", error: err instanceof Error ? err.message : String(err) };
     }

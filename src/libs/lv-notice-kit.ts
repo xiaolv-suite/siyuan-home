@@ -2461,8 +2461,6 @@ function getHub(callerPlugin = "小驴"): LvNoticeHub {
 
 function getSurfaceTierPriority(h: LvSurfaceHandle): number {
     if (typeof h?.priority === "number" && Number.isFinite(h.priority)) return h.priority;
-    if (h?.layer === "modal" || h?.type === "dialog") return 300;
-    if (h?.layer === "popover" || h?.type === "menu" || h?.layer === "sheet" || h?.type === "drawer") return 200;
     if (h?.layer === "notice-card" || h?.type === "card" || h?.id === "lv-notice-active-card") return 100;
     return 200;
 }

@@ -44,7 +44,7 @@
     let reminderSection: "schedule" | "budget" | "webhook" | "leads" | "checkin" = $state("schedule");
     let testingWebhook = $state(false);
     let customBudgetCat = $state("");
-    let customBudgetAmt = $state("");
+    let customBudgetAmt = $state<string | number | null>("");
 
     const budgetCategoryKeys = $derived.by(() => {
         const known = new Set<string>(STANDARD_BUDGET_CATEGORIES.map((c) => c.key));
@@ -66,7 +66,7 @@
     function addCustomBudgetLimit() {
         const key = customBudgetCat.trim();
         if (!key) return;
-        const amt = Number(customBudgetAmt.trim());
+        const amt = Number(String(customBudgetAmt ?? "").trim());
         draftBudgetLimits = {
             ...draftBudgetLimits,
             [key]: Number.isFinite(amt) && amt > 0 ? String(amt) : "",

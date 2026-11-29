@@ -511,4 +511,22 @@ describe("Wave 1 小驴管家第三版深度优化全量专项回归", () => {
             expect(Number(m[1])).toBeLessThan(15);
         }
     });
+
+    it("8. Neon 走查 P0/P1 根治回归：number/null 安全 trim、零动态 import('siyuan')、访客完整录入禁用", () => {
+        const overview = fs.readFileSync(path.join(ROOT, "src/panels/screens/overview.svelte"), "utf8");
+        expect(overview).not.toMatch(/\bquickAmount\.trim\s*\(/);
+        expect(overview).toContain("String(quickAmount ?? \"\").trim()");
+        expect(overview).toMatch(/disabled=\{isGuest\}\s+onclick=\{openQuickCaptureWithDraft\}/);
+
+        const dataTab = fs.readFileSync(path.join(ROOT, "src/panels/settings-data-tab.svelte"), "utf8");
+        expect(dataTab).toContain('import { Dialog } from "siyuan"');
+        expect(dataTab).not.toMatch(/import\(\s*["']siyuan["']\s*\)/);
+
+        const remTab = fs.readFileSync(path.join(ROOT, "src/panels/settings-reminders-tab.svelte"), "utf8");
+        expect(remTab).not.toMatch(/\bcustomBudgetAmt\.trim\s*\(/);
+        expect(remTab).toContain("String(customBudgetAmt ?? \"\").trim()");
+
+        const settingsSvelte = fs.readFileSync(path.join(ROOT, "src/panels/settings.svelte"), "utf8");
+        expect(settingsSvelte).toContain("String(v ?? \"\").trim()");
+    });
 });

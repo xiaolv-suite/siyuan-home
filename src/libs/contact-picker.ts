@@ -105,6 +105,7 @@ export async function syncFavorExchangeSafely(options: {
             return { ok: false, mode: "error", error: "person docId missing" };
         }
         const occurredOn = normalizeExchangeDate(options.date);
+        let exchangeError: unknown;
         if (typeof bridge.recordExchange === "function") {
             const noteText = options.note?.trim() || "";
             const categoryText = options.category?.trim() || "";
@@ -112,18 +113,22 @@ export async function syncFavorExchangeSafely(options: {
             const description = noteText || (categoryText ? `${dirLabel} · ${categoryText}` : dirLabel);
             const hasPositiveAmount = typeof options.amount === "number" && Number.isFinite(options.amount) && options.amount > 0;
             const noteParts = [categoryText, noteText].filter(Boolean);
-            const res = await bridge.recordExchange({
-                personDocId: person.docId,
-                kind: hasPositiveAmount ? "money" : "favor",
-                direction: options.direction === "in" ? "receivable" : "payable",
-                description,
-                ...(hasPositiveAmount ? { amount: options.amount } : {}),
-                ...(occurredOn ? { occurredOn } : {}),
-                ...(noteParts.length > 0 ? { note: noteParts.join(" · ") } : {}),
-                externalRef,
-            });
-            if (isExchangeResultAccepted(res)) {
-                return { ok: true, mode: "exchange", personDocId: person.docId, personName: person.name };
+            try {
+                const res = await bridge.recordExchange({
+                    personDocId: person.docId,
+                    kind: hasPositiveAmount ? "money" : "favor",
+                    direction: options.direction === "in" ? "receivable" : "payable",
+                    description,
+                    ...(hasPositiveAmount ? { amount: options.amount } : {}),
+                    ...(occurredOn ? { occurredOn } : {}),
+                    ...(noteParts.length > 0 ? { note: noteParts.join(" · ") } : {}),
+                    externalRef,
+                });
+                if (isExchangeResultAccepted(res)) {
+                    return { ok: true, mode: "exchange", personDocId: person.docId, personName: person.name };
+                }
+            } catch (err) {
+                exchangeError = err;
             }
         }
         if (typeof bridge.recordInteraction === "function") {
@@ -138,6 +143,9 @@ export async function syncFavorExchangeSafely(options: {
                 note: noteParts.join(" "),
             });
             return { ok: true, mode: "interaction", personDocId: person.docId, personName: person.name };
+        }
+        if (exchangeError) {
+            return { ok: false, mode: "error", error: exchangeError instanceof Error ? exchangeError.message : String(exchangeError) };
         }
         return { ok: false, mode: "error", error: "recordExchange rejected" };
     } catch (err) {

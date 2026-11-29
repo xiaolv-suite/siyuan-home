@@ -438,7 +438,8 @@
       padding: 2px 5px;
       border-radius: 4px;
       cursor: pointer;
-      &:hover { background: var(--lv-accent-soft); }
+      &:hover:not(:disabled) { background: var(--lv-accent-soft); }
+      &:disabled { opacity: 0.45; cursor: not-allowed; }
     }
 
     &__scene-group { margin-top: 2px; }
@@ -5300,7 +5301,7 @@ body.theme--dark .lv-home {
     &.on { background: var(--lv-accent-soft); border-color: var(--lv-accent-line); color: var(--lv-accent-2); font-weight: 600; }
     &:disabled { opacity: 0.45; cursor: not-allowed; }
   }
-  .lv-quick-inline-row { display: grid; grid-template-columns: minmax(0, 1fr) 92px; gap: 6px; }
+  .lv-quick-inline-row { display: grid; grid-template-columns: minmax(0, 1fr) 100px; gap: 6px; }
   .lv-quick-amt-input { text-align: right; font-variant-numeric: tabular-nums; }
   .lv-budget-overview-box { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--lv-line); display: grid; gap: 6px; }
   .lv-bar-fill.is-warn { background: var(--lv-warn); }

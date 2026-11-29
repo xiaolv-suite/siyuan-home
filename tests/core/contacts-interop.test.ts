@@ -278,6 +278,28 @@ describe("syncFavorExchangeSafely 与小驴人脉 recordExchange 运行时契约
             date: "2026-11-28",
             note: "随礼 ¥300 回礼",
         });
+
+        // recordExchange 抛出异常时也应平滑回退到 recordInteraction
+        const throwingBridge = {
+            ensurePerson: vi.fn().mockResolvedValue({ docId: "doc-2", name: "张伟", created: false }),
+            recordExchange: vi.fn().mockRejectedValue(new Error("BridgeError: invalid_input")),
+            recordInteraction: vi.fn().mockResolvedValue({ recorded: 1, complete: true }),
+        };
+        (globalThis as any).LvContacts = throwingBridge;
+        const resThrowFallback = await syncFavorExchangeSafely({
+            personRaw: "张伟 [doc-2]",
+            direction: "in",
+            amount: 188,
+            date: "2026-11-29",
+            note: "回礼",
+            externalRef: "favor:throw-1",
+        });
+        expect(resThrowFallback).toEqual({ ok: true, mode: "interaction", personDocId: "doc-2", personName: "张伟" });
+        expect(throwingBridge.recordInteraction).toHaveBeenCalledWith(["doc-2"], {
+            ref: "favor:throw-1",
+            date: "2026-11-29",
+            note: "收礼 ¥188 回礼",
+        });
     });
 
     it("旧版人脉仅提供 recordInteraction 时保持平滑回退与 externalRef 幂等语义", async () => {

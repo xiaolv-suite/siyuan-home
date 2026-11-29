@@ -174,7 +174,7 @@ export async function openHouseholdReconciliationDialog(opts: HouseholdReconcili
 <span class="lv-badge gray">${escapeHtml(resolveBudgetCategoryLabel(c.category, t))} ¥${formatAmount(c.amount)} (${c.ratioPct}%)</span>`).join(" ");
 
         const favorsCard = `
-<div style="margin-top:10px;padding:8px 12px;border:1px solid var(--lv-line);border-radius:var(--lv-r-2);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+<div style="margin-top:10px;margin-bottom:8px;padding:8px 12px;border:1px solid var(--lv-line);border-radius:var(--lv-r-2);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
     <div>
         <b style="font-size:12.5px;">${escapeHtml(t("budget.favorsSeparateTitle"))}</b>
         <div class="lv-caption">${escapeHtml(report.targetMonth)}：收礼 ¥${formatAmount(report.favorsMonthIn)} · 随礼 ¥${formatAmount(report.favorsMonthOut)}（${escapeHtml(report.targetYear)}年净往来 ¥${formatAmount(report.favorsYearIn - report.favorsYearOut)}）</div>

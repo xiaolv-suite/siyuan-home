@@ -60,7 +60,7 @@
     ];
     let quickPreset = $state<QuickPresetId>("food");
     let quickTitle = $state("");
-    let quickAmount = $state("");
+    let quickAmount = $state<string | number | null>("");
     let quickSub = $state("");
     let quickSaving = $state(false);
     let quickToast = $state("");
@@ -402,13 +402,22 @@
         }
     }
 
+    function quickAmountText(): string {
+        return String(quickAmount ?? "").trim();
+    }
+
     function openQuickCaptureWithDraft() {
+        if (isGuest || plugin.runtime?.guestModeActive) {
+            showMessage(t("guest.writeBlocked"), 3500, "info");
+            return;
+        }
         const preset = activePreset;
-        const rawTitle = quickTitle.trim() || (preset.defaultTitle && quickAmount.trim() ? preset.defaultTitle : "");
+        const amtText = quickAmountText();
+        const rawTitle = quickTitle.trim() || (preset.defaultTitle && amtText ? preset.defaultTitle : "");
         if (plugin.runtime) {
             (plugin.runtime as any).hubQuickDraft = {
                 title: rawTitle || undefined,
-                amount: quickAmount.trim() || undefined,
+                amount: amtText || undefined,
                 sub: quickSub.trim() || undefined,
                 presetId: quickPreset,
                 moduleId: preset.moduleId,
@@ -454,7 +463,8 @@
             return;
         }
         const preset = activePreset;
-        const fallbackPresetTitle = quickAmount.trim() && preset.defaultTitle ? preset.defaultTitle : "";
+        const amtText = quickAmountText();
+        const fallbackPresetTitle = amtText && preset.defaultTitle ? preset.defaultTitle : "";
         const rawTitle = quickTitle.trim() || fallbackPresetTitle;
         if (!rawTitle) {
             quickToast = "";
@@ -467,8 +477,8 @@
         quickToast = "";
         quickError = "";
         const parsedFromTitle = parseQuickAdd(rawTitle);
-        const parsedAmount = Number(quickAmount.trim().replace(/[^\d.]/g, ""));
-        const validAmount = quickAmount.trim() !== "" && Number.isFinite(parsedAmount) && parsedAmount > 0
+        const parsedAmount = Number(amtText.replace(/[^\d.]/g, ""));
+        const validAmount = amtText !== "" && Number.isFinite(parsedAmount) && parsedAmount > 0
             ? parsedAmount
             : parsedFromTitle.amount;
         const subText = quickSub.trim();
@@ -1023,7 +1033,7 @@
             <div class="lv-rail-block lv-quick-add-unified" id="lv-quick-add-box">
                 <div class="lv-rail-title">
                     <b>{t("home.quickAddTitle")}</b>
-                    <button type="button" class="lv-rail-nav__sec-link" onclick={openQuickCaptureWithDraft}>
+                    <button type="button" class="lv-rail-nav__sec-link" disabled={isGuest} onclick={openQuickCaptureWithDraft}>
                         {t("home.quickFullForm")}
                     </button>
                 </div>

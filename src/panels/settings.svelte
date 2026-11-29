@@ -155,7 +155,7 @@
     const normWebhookUrl = (u: string) => u.trim().replace(/\/+$/, "");
     const normLeads = (d: Record<string, string>) => Object.fromEntries(
         Object.entries(d)
-            .map(([k, v]) => [k, v.trim() === "" ? null : Number(v)] as [string, number | null])
+            .map(([k, v]) => [k, String(v ?? "").trim() === "" ? null : Number(v)] as [string, number | null])
             .filter(([, v]) => v !== null && Number.isFinite(v as number) && (v as number) >= 0)
             .map(([k, v]) => [k, Math.min(3650, v as number)]),
     );

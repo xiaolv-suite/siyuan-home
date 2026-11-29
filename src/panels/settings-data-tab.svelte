@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { Dialog } from "siyuan";
     import { saveSettings } from "@/core/settings";
     import { localDateKey } from "@/core/hub/rule";
     import UiIcon from "@/ui/icon.svelte";
@@ -60,10 +61,7 @@
             homeNotify(t("guest.writeBlocked"), 3500, "info");
             return;
         }
-        const [{ Dialog }, { openGuestPinSetupDialog }] = await Promise.all([
-            import("siyuan"),
-            import("@/core/guest-pin-dialog"),
-        ]);
+        const { openGuestPinSetupDialog } = await import("@/core/guest-pin-dialog");
         openGuestPinSetupDialog({
             plugin,
             t,

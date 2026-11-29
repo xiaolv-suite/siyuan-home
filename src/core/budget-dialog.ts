@@ -69,7 +69,7 @@ export function openBudgetLimitConfigDialog(opts: OpenBudgetLimitConfigOptions):
         body: `
 <p class="lv-caption" style="margin:0 0 10px;">${escapeHtml(t("budget.configHint"))}</p>
 <div id="lv-budget-rows">${rowsHtml}</div>
-<div style="display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap;">
+<div style="display:flex;gap:8px;align-items:center;margin-top:12px;margin-bottom:8px;flex-wrap:wrap;">
     <input id="lv-budget-custom-name" type="text" class="b3-text-field fn__flex-1" style="min-width:130px;"
         placeholder="${escapeHtml(t("budget.customNamePh"))}" aria-label="${escapeHtml(t("budget.customNamePh"))}" />
     <input id="lv-budget-custom-amt" type="number" inputmode="decimal" min="0" step="100" class="b3-text-field" style="width:110px;"

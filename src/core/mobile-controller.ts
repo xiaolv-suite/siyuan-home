@@ -118,10 +118,17 @@ export function createMobileController(options: MobileControllerOptions): Mobile
         // visualViewport 动态高度与软键盘自适应监听
         if (typeof window !== "undefined") {
             let baseHeight = Math.max(window.innerHeight || 0, window.visualViewport?.height || 0);
+            const screenH = window.screen?.availHeight || 0;
+            const isInputFocused = () => {
+                const el = typeof document !== "undefined" ? (document.activeElement as HTMLElement | null) : null;
+                if (!el) return false;
+                const tag = el.tagName;
+                return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || el.isContentEditable;
+            };
             const syncViewport = () => {
                 const vv = window.visualViewport;
                 const currentH = Math.round(vv ? vv.height : (window.innerHeight || 0));
-                if (currentH > baseHeight) {
+                if (!isInputFocused() && currentH > baseHeight) {
                     baseHeight = currentH;
                 }
                 if (currentH > 0) {
@@ -129,7 +136,9 @@ export function createMobileController(options: MobileControllerOptions): Mobile
                     host.style.setProperty("--lv-vv-h", `${currentH}px`);
                 }
                 const refHeight = Math.max(baseHeight, window.innerHeight || 0);
-                const keyboardOpen = refHeight > 0 && refHeight - currentH > 110;
+                const narrowTouch = (window.innerWidth || 0) <= 680 || Boolean(window.matchMedia?.("(pointer: coarse)")?.matches);
+                const availCollapsed = narrowTouch && isInputFocused() && screenH >= 520 && currentH > 0 && currentH <= 560 && (screenH - currentH > 160);
+                const keyboardOpen = (refHeight > 0 && refHeight - currentH > 110) || availCollapsed;
                 if (keyboardOpen) {
                     dialog.element.setAttribute("data-keyboard-open", "true");
                     host.setAttribute("data-keyboard-open", "true");

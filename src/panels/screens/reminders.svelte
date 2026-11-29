@@ -40,9 +40,10 @@
         toggleReminderQuickPlanToday,
     } from "@/core/reminders-view-model";
     import type { Reminder } from "@/types";
+    import { formatUserKernelError } from "@/core/siyuan-transport";
 
     let { plugin, t, version }: { plugin: HomePluginLike; t: (k: string) => string; version?: number } = $props();
-    const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+    const errText = (e: unknown) => formatUserKernelError(e);
 
     // 就地展开摘要（§17）：不打开抽屉直接查看派生规则、所属模块与责任成员
     let expandedReminders = $state(new Set<string>());

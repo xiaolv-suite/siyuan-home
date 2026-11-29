@@ -3,6 +3,7 @@
     import { homeNotify as showMessage, homeInline } from "@/libs/notice";
     import { confirm } from "@/libs/dialog";
     import UiIcon from "@/ui/icon.svelte";
+    import { formatUserKernelError } from "@/core/siyuan-transport";
 
     let {
         plugin,
@@ -118,7 +119,7 @@
                 },
             });
         } catch (e) {
-            showMessage(String(e), 5000, "error");
+            showMessage(formatUserKernelError(e), 5000, "error");
         }
     }
 
@@ -150,7 +151,7 @@
                 },
             });
         } catch (e) {
-            showMessage(String(e), 5000, "error");
+            showMessage(formatUserKernelError(e), 5000, "error");
         }
     }
 
@@ -252,7 +253,7 @@
                     if (onReload) await onReload();
                     try { await plugin.refreshHub?.([active]); } catch { /* ignore */ }
                 } catch (e) {
-                    showMessage(t("ledger.delFailed").replace("${msg}", e instanceof Error ? e.message : String(e)), 5000, "error");
+                    showMessage(t("ledger.delFailed").replace("${msg}", formatUserKernelError(e)), 5000, "error");
                 } finally {
                     batchBusy = false;
                 }

@@ -22,6 +22,12 @@
         onOpenPendingLedger: () => void;
         onSaveLedger: (continueAfter: boolean) => void;
     } = $props();
+
+    const showDesktopKbdHint = $derived.by(() => {
+        if (typeof window === "undefined") return true;
+        const coarse = Boolean(window.matchMedia?.("(pointer: coarse)")?.matches);
+        return !coarse && (window.innerWidth || 1024) > 680;
+    });
 </script>
 
 <div class="lv-sheet-foot">
@@ -31,7 +37,7 @@
         <button type="button" class="lv-btn" onclick={() => onSubmitEvent(true)} disabled={saving}>
             {saving ? t("ledger.saving") : t("capture.saveContinue")}
         </button>
-        <button type="button" class="lv-btn primary" title="Ctrl+Enter" onclick={() => onSubmitEvent(false)} disabled={saving}>
+        <button type="button" class="lv-btn primary" title={showDesktopKbdHint ? "Ctrl+Enter" : undefined} onclick={() => onSubmitEvent(false)} disabled={saving}>
             {saving ? t("ledger.saving") : t("capture.saveClose")}
         </button>
     {:else}
@@ -42,7 +48,7 @@
         <button type="button" class="lv-btn" onclick={() => onSaveLedger(true)} disabled={saving || !canSubmitLedger}>
             {saving ? t("ledger.saving") : (pendingRowId || identityPending) ? t("capture.retryContinue") : t("capture.saveContinue")}
         </button>
-        <button type="button" class="lv-btn primary" title="Ctrl+Enter" onclick={() => onSaveLedger(false)} disabled={saving || !canSubmitLedger}>
+        <button type="button" class="lv-btn primary" title={showDesktopKbdHint ? "Ctrl+Enter" : undefined} onclick={() => onSaveLedger(false)} disabled={saving || !canSubmitLedger}>
             {saving ? t("ledger.saving") : (pendingRowId || identityPending) ? t("capture.retryClose") : t("capture.saveClose")}
         </button>
     {/if}

@@ -13,7 +13,11 @@ import {
     PermissionDeniedError,
     RequestAbortedError,
     RequestSupersededError,
+    formatUserKernelError,
+    isSyncLockMessage,
 } from "@/core/siyuan-transport";
+import fs from "node:fs";
+import path from "node:path";
 
 describe("siyuan-transport (思源底层 HTTP 传输控制引擎)", () => {
     beforeEach(() => {
@@ -88,5 +92,50 @@ describe("siyuan-transport (思源底层 HTTP 传输控制引擎)", () => {
         await expect(
             withTimeout(slowPromise, 20, "/api/slow")
         ).rejects.toThrow("request timeout");
+    });
+
+    it("[v3.1] 同步锁 code=-1 瞬态报错在重试循环内自动退避重试，普通错误不重试且 UI 文案脱敏", async () => {
+        let calls = 0;
+        setTransport(async () => {
+            calls += 1;
+            if (calls < 3) {
+                return { code: -1, msg: "正在应用同步改动，处理或取消恢复结束后可继续编辑" };
+            }
+            return { code: 0, msg: "", data: [{ ok: true }] };
+        });
+        const ok = await request("/api/query/sql", { stmt: "SELECT 1" });
+        expect(ok).toEqual([{ ok: true }]);
+        expect(calls).toBe(3);
+
+        // 负向验证：普通 code=-1 业务错误不重试
+        let normalCalls = 0;
+        setTransport(async () => {
+            normalCalls += 1;
+            return { code: -1, msg: "block not found" };
+        });
+        await expect(request("/api/block/updateBlock", { id: "b1", data: "x" })).rejects.toThrow("block not found");
+        expect(normalCalls).toBe(1);
+
+        expect(isSyncLockMessage("正在应用同步改动")).toBe(true);
+        expect(formatUserKernelError(new KernelError("/api/av/setAttributeViewBlockAttr", -1, "正在应用同步改动"))).toBe("思源正在应用同步改动，请稍候重试");
+        expect(formatUserKernelError(new Error("[/api/query/sql] unknown kernel error"))).toBe("操作未完成，请稍后重试");
+        expect(formatUserKernelError(new KernelError("/api/query/sql", -1, "表不存在"))).toBe("表不存在");
+    });
+
+    it("[v3.1] msg#6464/6484 浮层防遮挡、窄端去快捷键、空态单主CTA契约", () => {
+        const root = path.resolve(import.meta.dirname, "../..");
+        const idxScss = fs.readFileSync(path.join(root, "src/index.scss"), "utf8");
+        expect(idxScss).toContain('[data-keyboard-open="true"] .lv-batch-bar');
+        expect(idxScss).toContain('[data-keyboard-open="true"] .lv-ledger-more[open] > .lv-ledger-more__menu');
+
+        const dsScss = fs.readFileSync(path.join(root, "src/styles/design-system.scss"), "utf8");
+        expect(dsScss).toContain("bottom: calc(12px + env(safe-area-inset-bottom, 0px))");
+        expect(dsScss).toContain("@container lv-home (max-width: 520px)");
+
+        const toolbar = fs.readFileSync(path.join(root, "src/panels/screens/ledger-toolbar.svelte"), "utf8");
+        expect(toolbar).toContain("{#if !emptyLedgerState}");
+
+        const membersHeader = fs.readFileSync(path.join(root, "src/panels/screens/members-header.svelte"), "utf8");
+        expect(membersHeader).toContain("{#if membersCount > 0 || editorOpen}");
     });
 });

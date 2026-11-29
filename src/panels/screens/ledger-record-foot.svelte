@@ -22,6 +22,12 @@
         onClearNewRecord: () => void;
         onSaveNewRecord: (continueAfter: boolean) => void;
     } = $props();
+
+    const showDesktopKbdHint = $derived.by(() => {
+        if (typeof window === "undefined") return true;
+        const coarse = Boolean(window.matchMedia?.("(pointer: coarse)")?.matches);
+        return !coarse && (window.innerWidth || 1024) > 680;
+    });
 </script>
 
 <div class="lv-sheet-foot">
@@ -43,7 +49,7 @@
     <button type="button" class="lv-btn" onclick={() => onSaveNewRecord(true)} disabled={saving || !canSubmitNewRecord} aria-busy={saving}>
         {saving ? t("ledger.saving") : (pendingItemID || identityPending) ? t("capture.retryContinue") : t("ledger.saveContinue")}
     </button>
-    <button type="button" class="lv-btn primary" title="Ctrl+Enter" onclick={() => onSaveNewRecord(false)} disabled={saving || !canSubmitNewRecord} aria-busy={saving}>
+    <button type="button" class="lv-btn primary" title={showDesktopKbdHint ? "Ctrl+Enter" : undefined} onclick={() => onSaveNewRecord(false)} disabled={saving || !canSubmitNewRecord} aria-busy={saving}>
         {saving ? t("ledger.saving") : (pendingItemID || identityPending) ? t("capture.retryClose") : t("save")}
     </button>
 </div>

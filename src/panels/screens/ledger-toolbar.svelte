@@ -15,6 +15,7 @@
         rebuilding = false,
         filteredRowsCount = 0,
         filteredRowsEmpty = false,
+        emptyLedgerState = false,
         searchText = $bindable(""),
         tableDensity = $bindable<TableDensity>("comfortable"),
         memberCol,
@@ -52,6 +53,7 @@
         rebuilding?: boolean;
         filteredRowsCount?: number;
         filteredRowsEmpty?: boolean;
+        emptyLedgerState?: boolean;
         searchText: string;
         tableDensity: TableDensity;
         memberCol?: string;
@@ -229,7 +231,9 @@
                     title={t("clear")} aria-label={t("clear")} onclick={handleSearchClear}><UiIcon name="close" size={12} /></button>
             {/if}
         </div>
-        <button type="button" class="lv-btn primary lv-ledger-new-btn" onclick={onOpenNewRecord} disabled={rebuilding}><UiIcon name="add" size={13} /> {t("ledger.newRecord")}</button>
+        {#if !emptyLedgerState}
+            <button type="button" class="lv-btn primary lv-ledger-new-btn" onclick={onOpenNewRecord} disabled={rebuilding}><UiIcon name="add" size={13} /> {t("ledger.newRecord")}</button>
+        {/if}
         <button
             type="button"
             class="b3-button b3-button--outline lv-ledger-mobile-filter-btn"

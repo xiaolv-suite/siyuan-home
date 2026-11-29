@@ -20,6 +20,7 @@
     import { ensureModuleTargetRef, saveQuickFuelingRecord } from "@/core/quick-event-saver";
     import { writeLedgerRow } from "@/core/ledger-writer";
     import { renderLedgerAll } from "@/core/siyuan";
+    import { formatUserKernelError } from "@/core/siyuan-transport";
     import { formatLocalTime } from "@/core/date-display";
     import { formatAmount } from "@/core/format";
     import { resolveBudgetCategoryLabel, openBudgetLimitConfigDialog } from "@/core/budget-dialog";
@@ -277,7 +278,7 @@
         try {
             await saveRuntime(plugin, plugin.runtime);
         } catch (e) {
-            showMessage(t("dash.preferenceSaveFailed").replace("${msg}", e instanceof Error ? e.message : String(e)), 5000, "error");
+            showMessage(t("dash.preferenceSaveFailed").replace("${msg}", formatUserKernelError(e)), 5000, "error");
         }
     }
 
@@ -301,7 +302,7 @@
             if (onRetryScan) await onRetryScan();
             else await plugin.refreshHub(undefined, true);
         } catch (e) {
-            showMessage(t("hub.rescanFailed").replace("${msg}", e instanceof Error ? e.message : String(e)), 5000, "error");
+            showMessage(t("hub.rescanFailed").replace("${msg}", formatUserKernelError(e)), 5000, "error");
         } finally {
             retryingScan = false;
         }
@@ -619,7 +620,7 @@
                 );
             }
         } catch (err) {
-            const msg = t("ledger.saveFailed").replace("${msg}", err instanceof Error ? err.message : String(err));
+            const msg = t("ledger.saveFailed").replace("${msg}", formatUserKernelError(err));
             quickError = msg;
             showMessage(msg, 5000, "error");
         } finally {

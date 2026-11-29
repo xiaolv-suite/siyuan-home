@@ -46,6 +46,7 @@
     import { resolvePinnedLedgers } from "@/core/navigation-prefs";
     import { createDefaultGuestConfig, filterGuestVisibleModules } from "@/core/guest-mode";
     import { getQuickTemplates } from "@/core/quick-templates";
+    import { formatUserKernelError } from "@/core/siyuan-transport";
 
     let { plugin, t, version, activeLedger: propActiveLedger, onActiveLedgerChange }: {
         plugin: HomePluginLike;
@@ -54,7 +55,7 @@
         activeLedger?: string;
         onActiveLedgerChange?: (moduleId: string) => void;
     } = $props();
-    const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+    const errText = (e: unknown) => formatUserKernelError(e);
 
     // Ledger module selector includes provisioned and enabled-but-unprovisioned modules.
     // 263 波（262 波同款缺陷类）：enabledModules 无响应性——设置保存新启用模块后，
@@ -709,6 +710,7 @@
     {rebuilding}
     filteredRowsCount={filteredRows.length}
     filteredRowsEmpty={filteredRows.length === 0}
+    emptyLedgerState={!loading && !loadError && Boolean(ref?.avId) && rows.length === 0}
     bind:searchText
     bind:tableDensity
     {memberCol}

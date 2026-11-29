@@ -74,12 +74,14 @@
     </div>
     <span class="fn__flex-1"></span>
     <div class="lv-member-primary-actions">
-        <button type="button" class={editorOpen ? "b3-button b3-button--outline" : "lv-btn primary"}
-            aria-expanded={editorOpen} aria-controls="lv-member-editor"
-            disabled={!editorOpen && guestMode}
-            onclick={onToggleEditor}>
-            {#if !editorOpen}<UiIcon name="add" size={15} />{/if}{editorOpen ? t("cancel") : t("add")}
-        </button>
+        {#if membersCount > 0 || editorOpen}
+            <button type="button" class={editorOpen ? "b3-button b3-button--outline" : "lv-btn primary"}
+                aria-expanded={editorOpen} aria-controls="lv-member-editor"
+                disabled={!editorOpen && guestMode}
+                onclick={onToggleEditor}>
+                {#if !editorOpen}<UiIcon name="add" size={15} />{/if}{editorOpen ? t("cancel") : t("add")}
+            </button>
+        {/if}
         <button
             type="button"
             class="b3-button b3-button--outline lv-member-more-toggle"

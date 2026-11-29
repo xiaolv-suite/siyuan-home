@@ -7,6 +7,7 @@
     import { localDateKey } from "@/core/hub/rule";
     import { lvLaunchpad } from "@/libs/notice";
     import UiIcon from "@/ui/icon.svelte";
+    import { formatUserKernelError } from "@/core/siyuan-transport";
 
     let {
         plugin,
@@ -240,7 +241,7 @@
             homeNotify(t("memo.added"), 2500, "info", { fallbackToNative: true });
         } catch (e) {
             if ((!handle.aborted || persistingMemo) && activeAddMemoSeq === mySeq) {
-                showMessage(t("ledger.saveFailed").replace("${msg}", e instanceof Error ? e.message : String(e)), 5000, "error");
+                showMessage(t("ledger.saveFailed").replace("${msg}", formatUserKernelError(e)), 5000, "error");
             }
         } finally {
             handle.done();

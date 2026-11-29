@@ -22,6 +22,7 @@
     import UiIcon from "@/ui/icon.svelte";
     import type { ParsedCaptureResult } from "@/core/block-capture";
     import { hasBlockingDialogAbove } from "@/core/dialog-a11y";
+    import { formatUserKernelError } from "@/core/siyuan-transport";
 
     interface ICapturePluginLike {
         i18n: Record<string, unknown>;
@@ -567,7 +568,7 @@
             rowIdentity = undefined;
         } catch (e) {
             const messageKey = pendingRowId ? "capture.partialFailed" : "capture.failed";
-            saveError = t(messageKey).replace("${msg}", e instanceof Error ? e.message : String(e));
+            saveError = t(messageKey).replace("${msg}", formatUserKernelError(e));
         } finally {
             saving = false;
         }

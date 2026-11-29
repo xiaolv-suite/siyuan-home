@@ -50,7 +50,37 @@ const READ_RETRY_ENDPOINTS = new Set([
     "/api/asset/getImageOCRText",
 ]);
 const MAX_RETRIES = 2;
+const SYNC_LOCK_RETRY_DELAYS_MS = [600, 1400] as const;
+const SYNC_LOCK_MSG_RE = /正在应用同步改动|处理或取消恢复结束后可继续编辑|applying\s*sync|sync\s*(?:lock|in\s*progress)/i;
 export const IDEMPOTENCY_TTL_MS = 60_000;
+
+export function isSyncLockMessage(msg: unknown): boolean {
+    return typeof msg === "string" && SYNC_LOCK_MSG_RE.test(msg);
+}
+
+export function isSyncLockResponse(res: IRawResponse | null | undefined): boolean {
+    return Boolean(res && res.code === -1 && isSyncLockMessage(res.msg));
+}
+
+export function formatUserKernelError(err: unknown, fallback = "操作未完成，请稍后重试"): string {
+    const raw = err instanceof KernelError
+        ? err.kernelMsg
+        : (err instanceof Error ? err.message : String(err ?? ""));
+    const compact = raw.replace(/\s+/g, " ").trim();
+    if (!compact) return fallback;
+    if (isSyncLockMessage(compact)) {
+        return "思源正在应用同步改动，请稍候重试";
+    }
+    const cleaned = compact
+        .replace(/^(?:\[\/api\/[^\]]*\]\s*)+/i, "")
+        .replace(/^kernel\s+error\s*(?:\([^)]*\))?\s*[:：]?\s*/i, "")
+        .replace(/^unknown\s+kernel\s+error$/i, "")
+        .replace(/^malformed\s+response\s+envelope$/i, "")
+        .replace(/^request\s+timeout$/i, "请求思源超时，请稍后重试")
+        .replace(/^request\s+aborted$/i, "操作已取消")
+        .trim();
+    return cleaned || fallback;
+}
 const completedIdempotent = new Map<string, { expiresAt: number; fingerprint: string; response: IRawResponse }>();
 const latestVersions = new Map<string, number>();
 
@@ -360,7 +390,9 @@ export async function request<T = any>(endpoint: string, payload: object, option
     const run = (async () => {
         let lastError: unknown;
         let timedOut = false;
-        for (let attempt = 0; attempt <= retries; attempt++) {
+        let syncLockAttempt = 0;
+        let attempt = 0;
+        while (true) {
             if (callerAborted) throw new RequestAbortedError(endpoint);
             const controller = new AbortController();
             attemptControllers.add(controller);
@@ -372,14 +404,22 @@ export async function request<T = any>(endpoint: string, payload: object, option
                     signal: controller.signal,
                     idempotencyKey,
                 });
-                return await withTimeout(response, timeoutMs, endpoint, controller.signal, () => {
+                const rawRes = await withTimeout(response, timeoutMs, endpoint, controller.signal, () => {
                     timedOut = true;
                     controller.abort();
                 }, () => requestStarted);
+                if (isSyncLockResponse(rawRes) && syncLockAttempt < SYNC_LOCK_RETRY_DELAYS_MS.length) {
+                    const syncDelay = SYNC_LOCK_RETRY_DELAYS_MS[syncLockAttempt] ?? 600;
+                    syncLockAttempt += 1;
+                    await waitForRetryBackoff(syncDelay, endpoint, options.signal);
+                    continue;
+                }
+                return rawRes;
             } catch (error) {
                 lastError = error;
                 if (callerAborted || (controller.signal.aborted && !timedOut) || error instanceof RequestAbortedError || error instanceof AuthExpiredError || attempt >= retries) throw error;
                 await waitForRetryBackoff(180 * (attempt + 1), endpoint, options.signal);
+                attempt += 1;
             } finally {
                 attemptControllers.delete(controller);
             }

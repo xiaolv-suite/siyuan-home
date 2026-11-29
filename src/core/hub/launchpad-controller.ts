@@ -10,6 +10,7 @@ import { homeNotify } from "@/libs/notice";
 import { searchMatch } from "@/core/pinyin";
 import { saveSettings } from "@/core/settings";
 import { exportHomeSnapshot, restoreHomeSnapshotMerge } from "@/core/vault-adapter";
+import { formatUserKernelError } from "@/core/siyuan-transport";
 
 const PLUGIN_VERSION = typeof __PLUGIN_VERSION__ !== "undefined" ? __PLUGIN_VERSION__ : "0.5.203";
 
@@ -213,7 +214,7 @@ export class LaunchpadController {
             }
         } catch (err) {
             if (!thinkingHandle?.aborted) {
-                homeNotify(err instanceof Error ? err.message : String(err), 4000, "error");
+                homeNotify(formatUserKernelError(err), 4000, "error");
                 dlg?.destroy?.();
             }
         } finally {

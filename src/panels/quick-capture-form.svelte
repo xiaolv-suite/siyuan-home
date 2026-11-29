@@ -100,6 +100,11 @@
         return getCaptureAssetFields(schema).filter((c) => !declared.has(c.key));
     });
 
+    const showDesktopAltK = $derived.by(() => {
+        if (typeof window === "undefined") return true;
+        return !window.matchMedia?.("(pointer: coarse)")?.matches && (window.innerWidth || 1024) > 680;
+    });
+
     function addAssetFiles(key: string, incoming: File[]) {
         if (!incoming.length) return;
         const current: File[] = Array.isArray(values[key]) ? values[key] : [];
@@ -312,9 +317,9 @@
     <span class="lv-caption lv-capture-error-summary" role="alert" aria-live="assertive"><UiIcon name="alert" size={13} /> {saveError}</span>
 {/if}
 <div class="lv-keep-context-wrap">
-    <label class="lv-keep-context-label" title={`${t("capture.keepContext")} (Alt+K)`}>
-        <input type="checkbox" class="b3-switch lv-keep-context-switch" bind:checked={keepContext} aria-label={`${t("capture.keepContext")} (Alt+K)`} />
-        <span class="lv-caption lv-keep-context-text">{t("capture.keepContext")} <span class="lv-keep-context-sub">(Alt+K)</span></span>
+    <label class="lv-keep-context-label" title={showDesktopAltK ? `${t("capture.keepContext")} (Alt+K)` : t("capture.keepContext")}>
+        <input type="checkbox" class="b3-switch lv-keep-context-switch" bind:checked={keepContext} aria-label={showDesktopAltK ? `${t("capture.keepContext")} (Alt+K)` : t("capture.keepContext")} />
+        <span class="lv-caption lv-keep-context-text">{t("capture.keepContext")}{#if showDesktopAltK} <span class="lv-keep-context-sub">(Alt+K)</span>{/if}</span>
     </label>
     {#if identityPending}
         <button type="button" class="b3-button b3-button--text lv-discard-uncertain" onclick={onDiscardUncertain}>{t("capture.discardUncertain")}</button>

@@ -28,6 +28,7 @@ import { setRowLogSyncLoader } from "@/core/rowlog";
 import { saveRuntime } from "@/core/hub/runtime-store";
 import { createSingleFlightUntilStable } from "@/core/single-flight";
 import { initPluginBootstrap } from "@/core/hub/plugin-bootstrap";
+import { formatUserKernelError } from "@/core/siyuan-transport";
 
 /**
  * 小驴管家（Lv Home）微内核装配器
@@ -311,7 +312,7 @@ export default class LvHomePlugin extends Plugin {
         try {
             await saveRuntime(this, this.runtime);
         } catch (e) {
-            const detail = e instanceof Error ? e.message : String(e);
+            const detail = formatUserKernelError(e);
             const message = this.i18nText("hub.cacheSaveFailed").replace("${msg}", detail);
             this.scan = { ...this.scan, stale: true, errors: [...(this.scan.errors ?? []), { moduleId: "runtime", message: detail }] };
             homeNotify(message, 6500, "error");

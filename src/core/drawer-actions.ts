@@ -11,8 +11,9 @@ import { saveSettings } from "./settings";
 import { homeInline } from "@/libs/notice";
 import { getContactsBridge } from "@/libs/contact-picker";
 import { renderEditableFormFields } from "./record-form";
+import { formatUserKernelError } from "./siyuan-transport";
 
-const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const errMsg = (e: unknown) => formatUserKernelError(e);
 
 export interface BindDrawerMoreActionsOptions {
     dlg: any;
@@ -125,7 +126,7 @@ export function bindDrawerMoreActions(options: BindDrawerMoreActionsOptions): vo
                 homeInline(copyRefBtn, t("ledger.blockRefCopied"));
                 showMessageFn(t("ledger.blockRefCopied"), 2500, "info");
             } catch (e) {
-                showMessageFn(String(e), 5000, "error");
+                showMessageFn(formatUserKernelError(e), 5000, "error");
             }
         };
     }
@@ -141,7 +142,7 @@ export function bindDrawerMoreActions(options: BindDrawerMoreActionsOptions): vo
                 homeInline(copyTaskBtn, t("ledger.taskBlockCopied"));
                 showMessageFn(t("ledger.taskBlockCopied"), 2500, "info");
             } catch (e) {
-                showMessageFn(String(e), 5000, "error");
+                showMessageFn(formatUserKernelError(e), 5000, "error");
             }
         };
     }
@@ -169,7 +170,7 @@ export function bindDrawerMoreActions(options: BindDrawerMoreActionsOptions): vo
                     showMessageFn(t("ledger.pushToGleanFallback"), 3500, "info");
                 }
             } catch (e) {
-                showMessageFn(String(e), 5000, "error");
+                showMessageFn(formatUserKernelError(e), 5000, "error");
             }
         };
     }
@@ -184,7 +185,7 @@ export function bindDrawerMoreActions(options: BindDrawerMoreActionsOptions): vo
                 await navigator.clipboard.writeText(blockEmbedText);
                 showMessageFn(t("ledger.blockEmbedCopied"), 2500, "info");
             } catch (e) {
-                showMessageFn(String(e), 5000, "error");
+                showMessageFn(formatUserKernelError(e), 5000, "error");
             }
         };
     }
@@ -242,7 +243,7 @@ export function bindDrawerMoreActions(options: BindDrawerMoreActionsOptions): vo
                     });
                 }
             } catch (e) {
-                showMessageFn(String(e), 5000, "error");
+                showMessageFn(formatUserKernelError(e), 5000, "error");
             }
         };
     }

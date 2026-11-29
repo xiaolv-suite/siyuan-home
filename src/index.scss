@@ -1582,7 +1582,15 @@
 }
 
 .lv-keyboard-open .lv-mobile-bottom-nav,
-[data-keyboard-open="true"] .lv-mobile-bottom-nav {
+[data-keyboard-open="true"] .lv-mobile-bottom-nav,
+.lv-keyboard-open .lv-batch-bar,
+[data-keyboard-open="true"] .lv-batch-bar,
+.lv-keyboard-open .lv-ledger-more[open] > .lv-ledger-more__menu,
+[data-keyboard-open="true"] .lv-ledger-more[open] > .lv-ledger-more__menu,
+.lv-keyboard-open .lv-ledger-more__menu,
+[data-keyboard-open="true"] .lv-ledger-more__menu,
+.lv-keyboard-open .lv-hub-batchbar,
+[data-keyboard-open="true"] .lv-hub-batchbar {
     display: none !important;
 }
 .lv-keyboard-open .lv-main-stage,

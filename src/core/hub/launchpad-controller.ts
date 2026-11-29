@@ -11,7 +11,7 @@ import { searchMatch } from "@/core/pinyin";
 import { saveSettings } from "@/core/settings";
 import { exportHomeSnapshot, restoreHomeSnapshotMerge } from "@/core/vault-adapter";
 
-const PLUGIN_VERSION = typeof __PLUGIN_VERSION__ !== "undefined" ? __PLUGIN_VERSION__ : "0.5.202";
+const PLUGIN_VERSION = typeof __PLUGIN_VERSION__ !== "undefined" ? __PLUGIN_VERSION__ : "0.5.203";
 
 export class LaunchpadController {
     private readonly plugin: any;

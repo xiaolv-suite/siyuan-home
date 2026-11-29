@@ -8,10 +8,10 @@
 
 家庭私有资料沉淀 · 成员中心视角 · 客观规则衍生提醒 · 闭环业务办理
 
-**当前版本：v0.5.202** ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
+**当前版本：v0.5.203** ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v0.5.202-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v0.5.203-blue)](./CHANGELOG.md)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
 [![License: MIT](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
 
@@ -25,14 +25,16 @@
 
 ---
 
-## 🚀 本次更新要点（v0.5.202 · 2026-11-28 第二版正式版）
+## 🚀 本次更新要点（v0.5.203 · 2026-11-29 第三版正式版）
 
-- **全生态底座 v200 瘦身与原生罗盘图标**：接入 5 件根平铺确定性分包按需加载与唯一块助手收编（默认关闭、原生菜单融合、400ms 点选防抖），恢复小驴罗盘思源 3.8+ `litheness` 24×24 线性四宫格图标并全量加固内联线性 SVG；
-- **跨机容灾与 AI 隐私统一闸门**：接入 `lvSnapshotVault` 联合灾备向导（覆写 settings/runtime/rowlogs 并强制脱敏 Bark Webhook 与 API Key），全链路 AI 体检/拆解/OCR 强制经由 `lvAiGate` 隐私闸门；
-- **Wave 2 无障碍与细节打磨**：补齐弹层无障碍焦点守卫与交互细节，严格保持 31 台账 AV 契约完好、零 `:has(` 与 60fps 渲染。
+- **第三版核心深化与财务预算闭环**：新增家庭财务对账与预算 UI、访客 PIN 门禁、低摩擦账单/AI 快录与 5 项清晰化打磨，并打通人脉往来桥接协议；
+- **全生态底座 v210 与三轮 UI/块助手根治**：同步 `lv-kit` v210（原生 `block_skill` 语义、块助手外部留白槽零遮挡+锚定按钮+排除非正文区、三层 Esc 焦栈），清零列显裁剪/390px 左溢、样式去重、SVG 防染黑、IME 守卫、删前确认与全遮罩 `pointerdown` 防误关；
+- **门禁与性能守恒**：严格保持 31 台账 AV 契约完好、零 `:has(` 与 60fps 渲染。
 
 <details>
-<summary>展开查看历史版本更新记录（v0.5.201 及更早版本 · 完整记录见 CHANGELOG.md）</summary>
+<summary>展开查看历史版本更新记录（v0.5.202 及更早版本 · 完整记录见 CHANGELOG.md）</summary>
+
+- **v0.5.202**：全生态底座 v200 瘦身与原生罗盘图标恢复、`lvSnapshotVault` 跨机容灾与 `lvAiGate` 隐私闸门接入。
 
 - **v0.5.201**：石墨雾灰三层降噪重塑、31 台账 AV 列实时自愈、车务日记同步加固与 `lv-kit` 零 Protyle DOM 残留治理。
 

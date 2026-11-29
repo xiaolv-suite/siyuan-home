@@ -472,8 +472,30 @@ const SHA256_K = [
     0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
 ] as const;
 
+function encodeUtf8Bytes(str: string): Uint8Array {
+    if (typeof TextEncoder === "function") {
+        return new TextEncoder().encode(str);
+    }
+    const bytes: number[] = [];
+    for (let i = 0; i < str.length; i++) {
+        let code = str.charCodeAt(i);
+        if (code < 0x80) {
+            bytes.push(code);
+        } else if (code < 0x800) {
+            bytes.push(0xc0 | (code >> 6), 0x80 | (code & 0x3f));
+        } else if (code >= 0xd800 && code <= 0xdbff && i + 1 < str.length) {
+            const next = str.charCodeAt(++i);
+            const cp = 0x10000 + (((code - 0xd800) << 10) | (next - 0xdc00));
+            bytes.push(0xf0 | (cp >> 18), 0x80 | ((cp >> 12) & 0x3f), 0x80 | ((cp >> 6) & 0x3f), 0x80 | (cp & 0x3f));
+        } else {
+            bytes.push(0xe0 | (code >> 12), 0x80 | ((code >> 6) & 0x3f), 0x80 | (code & 0x3f));
+        }
+    }
+    return new Uint8Array(bytes);
+}
+
 export function sha256Hex(input: string): string {
-    const msg = new TextEncoder().encode(String(input));
+    const msg = encodeUtf8Bytes(String(input));
     const bitLen = msg.length * 8;
     const padded = new Uint8Array((((msg.length + 8) >> 6) + 1) * 64);
     padded.set(msg);
@@ -2748,7 +2770,7 @@ export class LvAiRouter {
                 ok: false,
                 isFallback: true,
                 error: fallbackHistory.length > 0
-                    ? `在线通道不可用 (${fallbackHistory.map((h) => `[${h.provider}]: ${h.error}`).join("; ")})，已生成本地离线初稿`
+                    ? `在线通道不可用 (${fallbackHistory.map((h) => `[${resolveProviderDisplayName(h.provider)}]: ${h.error}`).join("；")})，已生成本地离线初稿`
                     : "offline_rule_fallback",
                 fallbackHistory,
             };
@@ -2762,7 +2784,7 @@ export class LvAiRouter {
             provider: "rule_fallback",
             model: "none",
             latencyMs: Date.now() - start,
-            error: `全通道调用失败: ${fallbackHistory.map((h) => `[${h.provider}]: ${h.error}`).join("; ")}`,
+            error: `全部 AI 通道调用失败：${fallbackHistory.map((h) => `[${resolveProviderDisplayName(h.provider)}]: ${h.error}`).join("；")}`,
             fallbackHistory,
         };
     }
@@ -2790,9 +2812,26 @@ export class LvAiRouter {
                     provider,
                     model: "unknown",
                     latencyMs: 0,
-                    error: `未知的 Provider 类型: ${provider}`,
+                    error: `未知的 AI 通道类型：${resolveProviderDisplayName(provider)}`,
                 };
         }
+    }
+}
+
+function resolveProviderDisplayName(provider: string): string {
+    switch (provider) {
+        case "siyuan":
+            return "思源内置";
+        case "user_custom":
+            return "自定义 API";
+        case "ollama":
+            return "本地 Ollama";
+        case "public_free":
+            return "免费公共通道";
+        case "rule_fallback":
+            return "离线规则兜底";
+        default:
+            return "未识别渠道";
     }
 }
 

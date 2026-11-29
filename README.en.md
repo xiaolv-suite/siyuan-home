@@ -1,4 +1,4 @@
-> **Production Readiness**: **v0.5.202** is guarded by 230+ test suites (1,470+ automated tests) and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
+> **Production Readiness**: **v0.5.203** is guarded by 240+ test suites (1,570+ automated tests) and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
 
 <div align="center">
 
@@ -8,7 +8,7 @@
 **Private Family Archive · Member-Centric Perspective · Fact-Derived Expiry Reminders · Closed-Loop Action Workflow**
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v0.5.202-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v0.5.203-blue)](./CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-1273%20passed-brightgreen)](./CHANGELOG.md)
 [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
 
@@ -20,11 +20,11 @@
 
 ---
 
-## 🚀 What's New in v0.5.202 (2026-11-28 V2 Release)
+## 🚀 What's New in v0.5.203 (2026-11-29 V3 Release)
 
-- **Shared `lv-kit` v200 Slimming & Litheness Compass Icon**: Adopted deterministic 5-chunk on-demand loading, unified Block Assistant governance (off by default, native menu integration), and restored SiYuan 3.8+ `litheness` 24×24 outline compass icon with `fill:none!important` guards across all inline outline SVGs;
-- **Cross-Device Vault & AI Privacy Gate**: Integrated `lvSnapshotVault` disaster recovery across settings/runtime/rowlogs with Bark webhook & API key redaction, fail-closed pointer checks, and `lvAiGate` privacy confirmation across AI features;
-- **Wave 2 Accessibility & 31-Ledger Integrity**: Refined dialog a11y and UI polish while keeping all 31 AV ledger contracts, zero `:has(`, and 60fps rendering intact.
+- **V3 Finance Reconciliation, Budgets & Low-Friction Capture**: Added household finance reconciliation & budget UI, guest PIN gate, low-friction bill/AI capture, 5 clarity refinements, and aligned contacts exchange bridge;
+- **Shared `lv-kit` v210 & R3 UI/Block-Assistant Fixes**: Synced `lv-kit` v210 (native `block_skill` semantics, Block Assistant zero-occlusion & quiet rest icon, trigger-button anchor, `.protyle-wysiwyg`-only scope, 3-tier Esc surface stack), fixed column-menu clipping, `390×844` overflow, SVG fill guard, IME guards, delete confirmations, and modal `pointerdown` scrim safety;
+- **31-Ledger Integrity**: Keeps all 31 AV ledger contracts, zero `:has(`, and 60fps rendering intact.
 
 ---
 
@@ -193,6 +193,7 @@ Click the gear icon (⚙) in the topbar to configure Lv Home:
 
 ## 📝 Changelog
 
+- **v0.5.203 (2026-11-29)**: V3 release with finance reconciliation & budget UI, guest PIN gate, low-friction bill/AI capture, `lv-kit` v210 (`block_skill`, Block Assistant zero-occlusion/trigger anchor/wysiwyg-only scope), and R3 UI/IME/pointerdown polish.
 - **v0.5.202 (2026-11-28)**: V2 release with `lv-kit` v200 5-chunk slimming, restored SiYuan `litheness` 24×24 outline compass icon, `lvSnapshotVault` disaster recovery with Bark/API key redaction, `lvAiGate` privacy checks, and Wave 2 a11y polish.
 - **v0.5.201 (2026-11-27)**: Graphite-Mist 3-layer declutter redesign, unified resilient AV auto-heal across 31 ledgers, walkthrough P0/P1 polish, and `lv-kit` zero Protyle DOM residue sync.
 - **v0.5.200 (2026-11-26)**: Milestone release with shared Launchpad/AI Router/Block Assistant 1–8 hubs, `#### 🐴 小驴记录` 4-level diary zone, `.lv-ai-thinking` AI/OCR waiting cards, Vehicle Ledger A+C sync, universal camera capture, `.lv-home` stacking isolation, and zero `:has()` / zero heavy-blur 60fps polish.

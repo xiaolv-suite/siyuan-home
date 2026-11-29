@@ -418,7 +418,7 @@ declare global {
 /* ========================================================================= */
 
 const LV_STYLE_SCOPE = ":is([data-lv-ui],#lv-notice-host,#lv-launchpad-sheet-mask,#lv-launchpad-mobile-ball,#lvLaunchpadDesktopEntry,#lvLaunchpadMobileEntry,#lv-shared-block-capsule,.lv-shared-ba-capsule,.lv-bam,.lv-bam-mobile-mask,.lv-toast,.b3-dialog.xlc-sovereign-dialog)";
-const STYLES = `${LV_STYLE_SCOPE}{--lv-safe-surface: #ffffff;--lv-safe-surface-sub: #f8fafc;--lv-safe-text: #0f172a;--lv-safe-text-muted: #64748b;--lv-safe-border: rgba(0, 0, 0, .08)}:is([data-theme-mode=dark],[data-appearance=dark],body.body--dark,body.theme--dark,html.dark,body.dark) ${LV_STYLE_SCOPE},${LV_STYLE_SCOPE}[data-lv-theme=dark]{--lv-safe-surface: #1e222b;--lv-safe-surface-sub: #272c37;--lv-safe-text: #f1f5f9;--lv-safe-text-muted: #94a3b8;--lv-safe-border: rgba(255, 255, 255, .1)}#lv-notice-host,#lv-launchpad-sheet-mask,#lv-launchpad-mobile-ball,#lvLaunchpadMobileEntry{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica Neue,Arial,sans-serif;letter-spacing:normal;text-transform:none;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;&,*,*:before,*:after{box-sizing:border-box}button{font-family:inherit;text-transform:none;letter-spacing:normal}}#lvLaunchpadMobileEntry{position:relative}#lv-notice-host{position:fixed;right:max(20px,env(safe-area-inset-right,0px));bottom:max(38px,calc(var(--b3-toolbar-height,0px) + 12px + env(safe-area-inset-bottom,0px)));transition:bottom .16s ease,right .16s ease;z-index:999;pointer-events:none;font-family:var(--b3-font-family,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif);display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-height:calc(100vh - 64px);max-height:calc(100dvh - 64px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}#lv-notice-host::-webkit-scrollbar{display:none}.lv-notice-more{pointer-events:auto;align-self:flex-end;border:1px solid rgba(15,23,42,.1);background:#f1f5f9;color:#475569;font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;cursor:pointer;font-family:inherit;-webkit-tap-highlight-color:transparent}:is([data-theme-mode=dark],[data-appearance=dark],body.body--dark,body.theme--dark,html.dark) .lv-notice-more{background:#ffffff14;border-color:#ffffff1f;color:#cbd5e1}.lv-notice-card{--lv-nt-bg:rgba(255,255,255,.97);--lv-nt-border:rgba(15,23,42,.085);--lv-nt-text:#0f172a;--lv-nt-text-sub:#475569;--lv-nt-pill-bg:#f1f5f9;--lv-nt-accent:var(--lv-brand,#2563eb);--lv-nt-on-accent:#ffffff;pointer-events:auto;width:min(380px,calc(100vw - 32px));width:min(380px,calc(100dvw - 32px));box-sizing:border-box;padding:13px 15px;border-radius:14px;background:var(--lv-nt-bg);border:1px solid var(--lv-nt-border);box-shadow:0 12px 32px -6px #0f172a24,0 4px 10px -2px #0f172a0f,inset 0 1px #ffffffe6;backdrop-filter:blur(14px) saturate(180%);-webkit-backdrop-filter:blur(14px) saturate(180%);color:var(--lv-nt-text);font-size:13px;line-height:1.45;transition:transform .3s cubic-bezier(.16,1,.3,1),opacity .25s ease;position:relative;overflow:hidden}:is([data-theme-mode=dark],[data-appearance=dark],body.body--dark,body.theme--dark,html.dark) .lv-notice-card{--lv-nt-bg:rgba(28,33,45,.96);--lv-nt-border:rgba(255,255,255,.1);--lv-nt-text:#f8fafc;--lv-nt-text-sub:#cbd5e1;--lv-nt-pill-bg:rgba(255,255,255,.08);box-shadow:0 14px 36px -6px #00000073,inset 0 1px #ffffff14}.lv-notice-card:before{content:"";position:absolute;top:0;left:0;bottom:0;width:3.5px;background:var(--lv-nt-accent);border-top-left-radius:14px;border-bottom-left-radius:14px}.lv-notice-card[data-level=error]:before{background:var(--b3-theme-error,#ef4444)}.lv-notice-card[data-level=warn]:before{background:#f59e0b}.lv-notice-card[data-level=success]:before{background:#10b981}.lv-notice-header{display:flex;align-items:center;gap:6px;margin-bottom:6px}.lv-notice-source-badge{font-size:10.5px;font-weight:600;padding:1.5px 7px;border-radius:6px;background:#2563eb1a;color:var(--lv-nt-accent);line-height:1.4;white-space:nowrap}.lv-notice-title{font-weight:650;font-size:13px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--lv-nt-text)}.lv-notice-repeat{font-size:10px;font-weight:700;font-variant-numeric:tabular-nums;padding:1px 5px;border-radius:10px;background:var(--lv-nt-accent);color:#fff}.lv-notice-close-btn{background:transparent;border:none;cursor:pointer;min-width:28px;min-height:28px;display:inline-flex;align-items:center;justify-content:center;padding:0;margin:-4px -4px 0 0;color:var(--lv-nt-text-sub);font-size:14px;line-height:1;border-radius:6px;touch-action:manipulation;transition:transform .15s ease,background .15s ease,color .15s ease}.lv-notice-close-btn:hover{background:var(--lv-nt-pill-bg);color:var(--lv-nt-text);transform:scale(1.08)}.lv-notice-close-btn:active{transform:scale(.92)}.lv-notice-body{font-size:12.5px;color:var(--lv-nt-text-sub);margin-bottom:8px;word-break:break-word;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;cursor:default}.lv-notice-body--expanded{-webkit-line-clamp:999;cursor:zoom-out}.lv-notice-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:4px}.lv-notice-btn{border:1px solid var(--lv-nt-border);cursor:pointer;font-size:11.5px;font-weight:600;padding:4px 10px;border-radius:7px;background:var(--lv-nt-pill-bg);color:var(--lv-nt-text);transition:background .15s ease,transform .1s ease}.lv-notice-btn:hover{border-color:var(--lv-nt-accent);color:var(--lv-nt-accent)}.lv-notice-btn:active{transform:scale(.97)}.lv-notice-btn--primary{border-color:transparent;background:var(--lv-nt-accent);color:#fff!important}.lv-notice-btn--primary:hover{background:var(--lv-nt-accent)!important;color:#fff!important;filter:brightness(1.08)}.lv-notice-snooze-row{display:flex;flex-wrap:wrap;align-items:center;gap:5px;width:100%;margin-top:4px;padding-top:6px;border-top:1px dashed var(--lv-nt-border)}.lv-notice-btn--mute{font-size:11px;font-weight:500;padding:3px 8px;border-radius:6px;background:transparent;color:var(--lv-nt-text-sub);border:1px solid var(--lv-nt-border)}.lv-notice-btn--mute:hover{background:var(--lv-nt-pill-bg);color:var(--lv-nt-text);border-color:var(--lv-nt-accent)}.lv-notice-capsule{pointer-events:auto;display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:999px;background:#fffffff7;border:1px solid rgba(15,23,42,.09);box-shadow:0 8px 24px -4px #0f172a24,0 2px 6px #0f172a0d;backdrop-filter:blur(14px);font-size:12.5px;font-weight:500;color:#0f172a;animation:lvNoticeFadeIn .25s cubic-bezier(.16,1,.3,1)}:is([data-theme-mode=dark],[data-appearance=dark],body.body--dark,body.theme--dark,html.dark) .lv-notice-capsule{background:#1c212df5;border-color:#ffffff1a;color:#f8fafc;box-shadow:0 10px 28px -4px #00000073}.lv-notice-capsule-action{background:var(--lv-nt-accent,#3576c7);color:var(--lv-nt-on-accent,#ffffff);border:none;border-radius:999px;padding:2px 10px;font-size:11px;font-weight:500;cursor:pointer;margin-left:6px;line-height:1.4;transition:transform .15s cubic-bezier(.16,1,.3,1),opacity .15s ease;box-sizing:border-box;white-space:nowrap}.lv-notice-capsule-action:hover{filter:brightness(1.1);transform:scale(1.05)}.lv-notice-capsule-action:active{transform:scale(.95)}@keyframes lvInlinePop{0%{transform:scale(1)}40%{transform:scale(1.12)}to{transform:scale(1)}}.lv-inline-feedback-active{animation:lvInlinePop .3s ease-out!important}.lv-inline-feedback--success{color:#10b981!important}.lv-inline-feedback--error{color:#ef4444!important}:is(body.body--mobile,[data-is-mobile=true]) #lv-notice-host{right:0;left:0;top:calc(var(--mobile-topbar-height,48px) + env(safe-area-inset-top,0px) + 8px);bottom:auto;align-items:center;padding:0 max(12px,env(safe-area-inset-right,0px)) 0 max(12px,env(safe-area-inset-left,0px));max-height:calc(100dvh - 140px);overflow-y:auto;overscroll-behavior:contain}@media(max-width:640px){#lv-notice-host{right:0;left:0;top:calc(var(--mobile-topbar-height,48px) + env(safe-area-inset-top,0px) + 8px);bottom:auto;align-items:center;padding:0 max(12px,env(safe-area-inset-right,0px)) 0 max(12px,env(safe-area-inset-left,0px));max-height:calc(100dvh - 140px);overflow-y:auto;overscroll-behavior:contain}.lv-notice-card{width:100%;max-width:380px;box-shadow:0 6px 20px #00000029;touch-action:pan-y}.lv-notice-capsule{max-width:calc(100vw - 24px);max-width:calc(100dvw - 24px);touch-action:pan-y}.lv-notice-close-btn{min-width:38px!important;min-height:38px!important;padding:8px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;touch-action:manipulation!important;-webkit-tap-highlight-color:transparent!important}.lv-notice-btn{min-height:38px!important;padding:6px 14px!important;font-size:12px!important;touch-action:manipulation!important;-webkit-tap-highlight-color:transparent!important}.lv-notice-capsule-action{min-height:32px!important;padding:4px 12px!important;font-size:12px!important;touch-action:manipulation!important}}@keyframes lvNoticeFadeIn{0%{opacity:0;transform:translateY(8px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}#lv-launchpad-mobile-ball{position:fixed;z-index:970;width:46px;height:46px;border-radius:999px;display:grid;place-items:center;color:#0f172a;background:#ffffffeb;border:1px solid rgba(15,23,42,.1);box-shadow:0 6px 20px #0f172a29,inset 0 1px #fffc;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);-webkit-tap-highlight-color:transparent;touch-action:none;cursor:pointer;transition:left .22s cubic-bezier(.22,1,.36,1),transform .26s cubic-bezier(.22,1,.36,1),opacity .2s ease,box-shadow .2s ease}:is([data-theme-mode=dark],[data-appearance=dark],body.body--dark,body.theme--dark,html.dark) #lv-launchpad-mobile-ball{color:#f8fafc;background:#1e2431e6;border-color:#ffffff1f;box-shadow:0 6px 22px #00000073,inset 0 1px #ffffff14}#lv-launchpad-mobile-ball:active,#lv-launchpad-mobile-ball.lv-ball-pressing{transform:scale(.92);box-shadow:0 4px 16px #2563eb47,0 0 0 3px #2563eb29}#lv-launchpad-mobile-ball.lv-ball-edge-left.lv-ball-idle,#lv-launchpad-mobile-ball.lv-ball-edge-left.lv-ball-immersive{transform:translate(-40%) scale(.9);opacity:.55}#lv-launchpad-mobile-ball.lv-ball-edge-right.lv-ball-idle,#lv-launchpad-mobile-ball.lv-ball-edge-right.lv-ball-immersive{transform:translate(40%) scale(.9);opacity:.55}#lv-launchpad-mobile-ball.lv-ball-dragging{transition:none;transform:scale(1.1);opacity:.96;z-index:990}#lv-launchpad-mobile-ball.lv-ball-suppressed{display:none}@keyframes lvSpin{0%{transform:rotate(0)}to{transform:rotate(360deg)}}#lv-shared-block-capsule.lv-shared-ba-capsule{position:fixed;top:0;left:0;will-change:transform;z-index:99990;pointer-events:auto;display:inline-flex;align-items:center;gap:3px;padding:2px 6px;border-radius:var(--b3-border-radius,6px);background:var(--b3-menu-background,var(--b3-theme-surface,#fff));color:var(--b3-theme-on-surface,var(--b3-theme-on-background,#222));border:1px solid var(--b3-border-color,rgba(128,128,128,.22));box-shadow:var(--b3-dialog-shadow,0 4px 14px rgba(0,0,0,.12));font-family:var(--b3-font-family,inherit);font-size:11.5px;line-height:1.2;user-select:none}#lv-shared-block-capsule .lv-shared-ba-capsule__trigger,#lv-shared-block-capsule .lv-shared-ba-capsule__quick-btn{border:none;background:transparent;color:inherit;cursor:pointer;padding:2px 5px;border-radius:var(--b3-border-radius,6px);display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:500;line-height:1.2;font-family:var(--b3-font-family,inherit)}#lv-shared-block-capsule .lv-shared-ba-capsule__trigger:hover,#lv-shared-block-capsule .lv-shared-ba-capsule__quick-btn:hover{background:var(--b3-list-hover,rgba(128,128,128,.1))}#lv-shared-block-capsule .lv-shared-ba-capsule__dot.dot-card{width:6px;height:6px;border-radius:50%;background:var(--b3-theme-primary,#3575f0);display:inline-block;flex-shrink:0}#lv-shared-block-capsule.lv-shared-ba-capsule[data-readonly=true] .lv-shared-ba-capsule__trigger{color:var(--b3-card-warning-color,#d97706)}@media(max-width:640px),(pointer:coarse){.lv-bam{max-width:calc(100vw - 24px)!important;max-height:70dvh!important}.lv-bam .lv-bam-item,.lv-bam .lv-bam-store-btn{min-height:44px!important;padding:8px 12px!important;font-size:13px!important}#lv-shared-block-capsule.lv-shared-ba-capsule{padding:3px 6px;gap:4px}#lv-shared-block-capsule .lv-shared-ba-capsule__trigger,#lv-shared-block-capsule .lv-shared-ba-capsule__quick-btn{min-height:44px;min-width:44px;justify-content:center;padding:6px 10px;font-size:12.5px}}@media print{#lvLaunchpadDesktopEntry,#lvLaunchpadMobileEntry,#lv-desktop-launchpad-popover,#lv-launchpad-sheet-mask,#lv-launchpad-mobile-ball,#lv-notice-host,#lv-quick-workspace-mask,#lv-block-assistant-portal,#lv-shared-block-capsule,#lv-block-ai-result-card,#lv-block-type-picker-root,#lv-block-action-store-mask,#lv-ai-tier4-confirm-mask,#lv-ai-wait-overlay-mask,.lv-ai-wait-mask,.lv-bam,.lv-bam-mobile-mask,.lv-card-badge-pill,.lv-shared-ba-capsule,.lv-toast,.lv-floating-note,.lv-qw-mask,.lv-desktop-launchpad-popover{display:none!important;visibility:hidden!important}}`;
+const STYLES = `${LV_STYLE_SCOPE}{--lv-safe-surface: #ffffff;--lv-safe-surface-sub: #f8fafc;--lv-safe-text: #0f172a;--lv-safe-text-muted: #64748b;--lv-safe-border: rgba(0, 0, 0, .08)}:is([data-theme-mode=dark],[data-appearance=dark],body.body--dark,body.theme--dark,html.dark,body.dark) ${LV_STYLE_SCOPE},${LV_STYLE_SCOPE}[data-lv-theme=dark]{--lv-safe-surface: #1e222b;--lv-safe-surface-sub: #272c37;--lv-safe-text: #f1f5f9;--lv-safe-text-muted: #94a3b8;--lv-safe-border: rgba(255, 255, 255, .1)}#lv-notice-host,#lv-launchpad-sheet-mask,#lv-launchpad-mobile-ball,#lvLaunchpadMobileEntry{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica Neue,Arial,sans-serif;letter-spacing:normal;text-transform:none;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;&,*,*:before,*:after{box-sizing:border-box}button{font-family:inherit;text-transform:none;letter-spacing:normal}}#lvLaunchpadMobileEntry{position:relative}#lv-notice-host{position:fixed;right:max(20px,env(safe-area-inset-right,0px));bottom:max(38px,calc(var(--b3-toolbar-height,0px) + 12px + env(safe-area-inset-bottom,0px)));transition:bottom .16s ease,right .16s ease;z-index:999;pointer-events:none;font-family:var(--b3-font-family,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif);display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-height:calc(100vh - 64px);max-height:calc(100dvh - 64px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}#lv-notice-host::-webkit-scrollbar{display:none}.lv-notice-more{pointer-events:auto;align-self:flex-end;border:1px solid rgba(15,23,42,.1);background:#f1f5f9;color:#475569;font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;cursor:pointer;font-family:inherit;-webkit-tap-highlight-color:transparent}:is([data-theme-mode=dark],[data-appearance=dark],body.body--dark,body.theme--dark,html.dark) .lv-notice-more{background:#ffffff14;border-color:#ffffff1f;color:#cbd5e1}.lv-notice-card{--lv-nt-bg:rgba(255,255,255,.97);--lv-nt-border:rgba(15,23,42,.085);--lv-nt-text:#0f172a;--lv-nt-text-sub:#475569;--lv-nt-pill-bg:#f1f5f9;--lv-nt-accent:var(--lv-brand,#2563eb);--lv-nt-on-accent:#ffffff;pointer-events:auto;width:min(380px,calc(100vw - 32px));width:min(380px,calc(100dvw - 32px));box-sizing:border-box;padding:13px 15px;border-radius:14px;background:var(--lv-nt-bg);border:1px solid var(--lv-nt-border);box-shadow:0 12px 32px -6px #0f172a24,0 4px 10px -2px #0f172a0f,inset 0 1px #ffffffe6;backdrop-filter:blur(14px) saturate(180%);-webkit-backdrop-filter:blur(14px) saturate(180%);color:var(--lv-nt-text);font-size:13px;line-height:1.45;transition:transform .3s cubic-bezier(.16,1,.3,1),opacity .25s ease;position:relative;overflow:hidden}:is([data-theme-mode=dark],[data-appearance=dark],body.body--dark,body.theme--dark,html.dark) .lv-notice-card{--lv-nt-bg:rgba(28,33,45,.96);--lv-nt-border:rgba(255,255,255,.1);--lv-nt-text:#f8fafc;--lv-nt-text-sub:#cbd5e1;--lv-nt-pill-bg:rgba(255,255,255,.08);box-shadow:0 14px 36px -6px #00000073,inset 0 1px #ffffff14}.lv-notice-card:before{content:"";position:absolute;top:0;left:0;bottom:0;width:3.5px;background:var(--lv-nt-accent);border-top-left-radius:14px;border-bottom-left-radius:14px}.lv-notice-card[data-level=error]:before{background:var(--b3-theme-error,#ef4444)}.lv-notice-card[data-level=warn]:before{background:#f59e0b}.lv-notice-card[data-level=success]:before{background:#10b981}.lv-notice-header{display:flex;align-items:center;gap:6px;margin-bottom:6px}.lv-notice-source-badge{font-size:10.5px;font-weight:600;padding:1.5px 7px;border-radius:6px;background:#2563eb1a;color:var(--lv-nt-accent);line-height:1.4;white-space:nowrap}.lv-notice-title{font-weight:650;font-size:13px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--lv-nt-text)}.lv-notice-repeat{font-size:10px;font-weight:700;font-variant-numeric:tabular-nums;padding:1px 5px;border-radius:10px;background:var(--lv-nt-accent);color:#fff}.lv-notice-close-btn{background:transparent;border:none;cursor:pointer;min-width:28px;min-height:28px;display:inline-flex;align-items:center;justify-content:center;padding:0;margin:-4px -4px 0 0;color:var(--lv-nt-text-sub);font-size:14px;line-height:1;border-radius:6px;touch-action:manipulation;transition:transform .15s ease,background .15s ease,color .15s ease}.lv-notice-close-btn:hover{background:var(--lv-nt-pill-bg);color:var(--lv-nt-text);transform:scale(1.08)}.lv-notice-close-btn:active{transform:scale(.92)}.lv-notice-body{font-size:12.5px;color:var(--lv-nt-text-sub);margin-bottom:8px;word-break:break-word;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;cursor:default}.lv-notice-body--expanded{-webkit-line-clamp:999;cursor:zoom-out}.lv-notice-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:4px}.lv-notice-btn{border:1px solid var(--lv-nt-border);cursor:pointer;font-size:11.5px;font-weight:600;padding:4px 10px;border-radius:7px;background:var(--lv-nt-pill-bg);color:var(--lv-nt-text);transition:background .15s ease,transform .1s ease}.lv-notice-btn:hover{border-color:var(--lv-nt-accent);color:var(--lv-nt-accent)}.lv-notice-btn:active{transform:scale(.97)}.lv-notice-btn--primary{border-color:transparent;background:var(--lv-nt-accent);color:#fff!important}.lv-notice-btn--primary:hover{background:var(--lv-nt-accent)!important;color:#fff!important;filter:brightness(1.08)}.lv-notice-snooze-row{display:flex;flex-wrap:wrap;align-items:center;gap:5px;width:100%;margin-top:4px;padding-top:6px;border-top:1px dashed var(--lv-nt-border)}.lv-notice-btn--mute{font-size:11px;font-weight:500;padding:3px 8px;border-radius:6px;background:transparent;color:var(--lv-nt-text-sub);border:1px solid var(--lv-nt-border)}.lv-notice-btn--mute:hover{background:var(--lv-nt-pill-bg);color:var(--lv-nt-text);border-color:var(--lv-nt-accent)}.lv-notice-capsule{pointer-events:auto;display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:999px;background:#fffffff7;border:1px solid rgba(15,23,42,.09);box-shadow:0 8px 24px -4px #0f172a24,0 2px 6px #0f172a0d;backdrop-filter:blur(14px);font-size:12.5px;font-weight:500;color:#0f172a;animation:lvNoticeFadeIn .25s cubic-bezier(.16,1,.3,1)}:is([data-theme-mode=dark],[data-appearance=dark],body.body--dark,body.theme--dark,html.dark) .lv-notice-capsule{background:#1c212df5;border-color:#ffffff1a;color:#f8fafc;box-shadow:0 10px 28px -4px #00000073}.lv-notice-capsule-action{background:var(--lv-nt-accent,#3576c7);color:var(--lv-nt-on-accent,#ffffff);border:none;border-radius:999px;padding:2px 10px;font-size:11px;font-weight:500;cursor:pointer;margin-left:6px;line-height:1.4;transition:transform .15s cubic-bezier(.16,1,.3,1),opacity .15s ease;box-sizing:border-box;white-space:nowrap}.lv-notice-capsule-action:hover{filter:brightness(1.1);transform:scale(1.05)}.lv-notice-capsule-action:active{transform:scale(.95)}@keyframes lvInlinePop{0%{transform:scale(1)}40%{transform:scale(1.12)}to{transform:scale(1)}}.lv-inline-feedback-active{animation:lvInlinePop .3s ease-out!important}.lv-inline-feedback--success{color:#10b981!important}.lv-inline-feedback--error{color:#ef4444!important}:is(body.body--mobile,[data-is-mobile=true]) #lv-notice-host{right:0;left:0;top:calc(var(--mobile-topbar-height,48px) + env(safe-area-inset-top,0px) + 8px);bottom:auto;align-items:center;padding:0 max(12px,env(safe-area-inset-right,0px)) 0 max(12px,env(safe-area-inset-left,0px));max-height:calc(100dvh - 140px);overflow-y:auto;overscroll-behavior:contain}@media(max-width:640px){#lv-notice-host{right:0;left:0;top:calc(var(--mobile-topbar-height,48px) + env(safe-area-inset-top,0px) + 8px);bottom:auto;align-items:center;padding:0 max(12px,env(safe-area-inset-right,0px)) 0 max(12px,env(safe-area-inset-left,0px));max-height:calc(100dvh - 140px);overflow-y:auto;overscroll-behavior:contain}.lv-notice-card{width:100%;max-width:380px;box-shadow:0 6px 20px #00000029;touch-action:pan-y}.lv-notice-capsule{max-width:calc(100vw - 24px);max-width:calc(100dvw - 24px);touch-action:pan-y}.lv-notice-close-btn{min-width:38px!important;min-height:38px!important;padding:8px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;touch-action:manipulation!important;-webkit-tap-highlight-color:transparent!important}.lv-notice-btn{min-height:38px!important;padding:6px 14px!important;font-size:12px!important;touch-action:manipulation!important;-webkit-tap-highlight-color:transparent!important}.lv-notice-capsule-action{min-height:32px!important;padding:4px 12px!important;font-size:12px!important;touch-action:manipulation!important}}@keyframes lvNoticeFadeIn{0%{opacity:0;transform:translateY(8px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}#lv-launchpad-mobile-ball{position:fixed;z-index:970;width:46px;height:46px;border-radius:999px;display:grid;place-items:center;color:#0f172a;background:#ffffffeb;border:1px solid rgba(15,23,42,.1);box-shadow:0 6px 20px #0f172a29,inset 0 1px #fffc;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);-webkit-tap-highlight-color:transparent;touch-action:none;cursor:pointer;transition:left .22s cubic-bezier(.22,1,.36,1),transform .26s cubic-bezier(.22,1,.36,1),opacity .2s ease,box-shadow .2s ease}:is([data-theme-mode=dark],[data-appearance=dark],body.body--dark,body.theme--dark,html.dark) #lv-launchpad-mobile-ball{color:#f8fafc;background:#1e2431e6;border-color:#ffffff1f;box-shadow:0 6px 22px #00000073,inset 0 1px #ffffff14}#lv-launchpad-mobile-ball:active,#lv-launchpad-mobile-ball.lv-ball-pressing{transform:scale(.92);box-shadow:0 4px 16px #2563eb47,0 0 0 3px #2563eb29}#lv-launchpad-mobile-ball.lv-ball-edge-left.lv-ball-idle,#lv-launchpad-mobile-ball.lv-ball-edge-left.lv-ball-immersive{transform:translate(-40%) scale(.9);opacity:.55}#lv-launchpad-mobile-ball.lv-ball-edge-right.lv-ball-idle,#lv-launchpad-mobile-ball.lv-ball-edge-right.lv-ball-immersive{transform:translate(40%) scale(.9);opacity:.55}#lv-launchpad-mobile-ball.lv-ball-dragging{transition:none;transform:scale(1.1);opacity:.96;z-index:990}#lv-launchpad-mobile-ball.lv-ball-suppressed{display:none}@keyframes lvSpin{0%{transform:rotate(0)}to{transform:rotate(360deg)}}#lv-shared-block-capsule.lv-shared-ba-capsule{position:fixed;top:0;left:0;will-change:transform;z-index:99990;pointer-events:auto;display:inline-flex;align-items:center;gap:3px;padding:2px;border-radius:var(--b3-border-radius,6px);background:transparent;color:var(--b3-theme-on-surface,var(--b3-theme-on-background,#222));border:1px solid transparent;box-shadow:none;opacity:.32;transition:opacity .15s ease,background-color .15s ease,border-color .15s ease;font-family:var(--b3-font-family,inherit);font-size:11.5px;line-height:1.2;user-select:none}#lv-shared-block-capsule .lv-shared-ba-capsule__label,#lv-shared-block-capsule .lv-shared-ba-capsule__quick-btn{display:none}#lv-shared-block-capsule.lv-shared-ba-capsule:hover,#lv-shared-block-capsule.lv-shared-ba-capsule:focus-within{opacity:1;padding:2px 6px;background:var(--b3-menu-background,var(--b3-theme-surface,#fff));border-color:var(--b3-border-color,rgba(128,128,128,.22));box-shadow:var(--b3-dialog-shadow,0 4px 14px rgba(0,0,0,.12))}#lv-shared-block-capsule.lv-shared-ba-capsule:hover .lv-shared-ba-capsule__label,#lv-shared-block-capsule.lv-shared-ba-capsule:focus-within .lv-shared-ba-capsule__label{display:inline}#lv-shared-block-capsule.lv-shared-ba-capsule:hover .lv-shared-ba-capsule__quick-btn,#lv-shared-block-capsule.lv-shared-ba-capsule:focus-within .lv-shared-ba-capsule__quick-btn{display:inline-flex}#lv-shared-block-capsule .lv-shared-ba-capsule__trigger,#lv-shared-block-capsule .lv-shared-ba-capsule__quick-btn{border:none;background:transparent;color:inherit;cursor:pointer;padding:2px 5px;border-radius:var(--b3-border-radius,6px);display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:500;line-height:1.2;font-family:var(--b3-font-family,inherit)}#lv-shared-block-capsule .lv-shared-ba-capsule__trigger:hover,#lv-shared-block-capsule .lv-shared-ba-capsule__quick-btn:hover{background:var(--b3-list-hover,rgba(128,128,128,.1))}#lv-shared-block-capsule .lv-shared-ba-capsule__dot.dot-card{width:6px;height:6px;border-radius:50%;background:var(--b3-theme-primary,#3575f0);display:inline-block;flex-shrink:0}#lv-shared-block-capsule.lv-shared-ba-capsule[data-readonly=true] .lv-shared-ba-capsule__trigger{color:var(--b3-card-warning-color,#d97706)}@media(max-width:640px),(pointer:coarse){.lv-bam{max-width:calc(100vw - 24px)!important;max-height:70dvh!important}.lv-bam .lv-bam-item,.lv-bam .lv-bam-store-btn{min-height:44px!important;padding:8px 12px!important;font-size:13px!important}#lv-shared-block-capsule.lv-shared-ba-capsule{padding:3px 6px;gap:4px;opacity:.92;background:var(--b3-menu-background,var(--b3-theme-surface,#fff));border-color:var(--b3-border-color,rgba(128,128,128,.22));box-shadow:var(--b3-dialog-shadow,0 4px 14px rgba(0,0,0,.12))}#lv-shared-block-capsule .lv-shared-ba-capsule__label{display:inline}#lv-shared-block-capsule .lv-shared-ba-capsule__trigger,#lv-shared-block-capsule .lv-shared-ba-capsule__quick-btn{display:inline-flex;min-height:44px;min-width:44px;justify-content:center;padding:6px 10px;font-size:12.5px}}@media print{#lvLaunchpadDesktopEntry,#lvLaunchpadMobileEntry,#lv-desktop-launchpad-popover,#lv-launchpad-sheet-mask,#lv-launchpad-mobile-ball,#lv-notice-host,#lv-quick-workspace-mask,#lv-block-assistant-portal,#lv-shared-block-capsule,#lv-block-ai-result-card,#lv-block-type-picker-root,#lv-block-action-store-mask,#lv-ai-tier4-confirm-mask,#lv-ai-wait-overlay-mask,.lv-ai-wait-mask,.lv-bam,.lv-bam-mobile-mask,.lv-card-badge-pill,.lv-shared-ba-capsule,.lv-toast,.lv-floating-note,.lv-qw-mask,.lv-desktop-launchpad-popover{display:none!important;visibility:hidden!important}}`;
 
 const STYLES_VERSION = "4.1";
 
@@ -726,7 +726,7 @@ function buildChunkHostBridge(): any {
         showMessage, DEFAULT_LIFELOG_CATEGORIES, getQuickWorkspaceConfig, saveQuickWorkspaceConfig, lvKernelPost, createSafeAbortController,
         getCurrentOpenDocInfo, listOpenNotebooks, resolveDailyNotebookId, openDocumentById, openBlockById, findOrCreateTodayDailyNoteDocId,
         getDailyNoteBucket, invalidateTodayDailyNoteCache, getXiaolvDiaryZoneConfig, setXiaolvDiaryZoneConfig, escapeKitIalValue, buildXiaolvLifeLogAttrs,
-        escapeSql, parseKitIalMap, parseXiaolvLifeLogBlock, formatXiaolvLifeLogText, formatXiaolvLifeLogMarkdown,
+        escapeSql, formatXiaolvLifeLogText, formatXiaolvLifeLogMarkdown, isLaunchpadOnboardingDone, markLaunchpadOnboardingDonePermanently,
         lvOmnisearch, lvAutomation, customConfigSections, showDocTreeNativeMenu, sanitizeFileNameSegment, lvBlockAssistant,
         getDoubleClickActionId, setDoubleClickActionId, getTodaySummary, syncEntryOpenState, openQuickWorkspaceConfig,
         readBlockAssistantEnabled,
@@ -2461,9 +2461,8 @@ function getHub(callerPlugin = "小驴"): LvNoticeHub {
 
 function getSurfaceTierPriority(h: LvSurfaceHandle): number {
     if (typeof h?.priority === "number" && Number.isFinite(h.priority)) return h.priority;
-    if (h?.layer === "popover" || h?.type === "menu") return 400;
     if (h?.layer === "modal" || h?.type === "dialog") return 300;
-    if (h?.layer === "sheet" || h?.type === "drawer") return 200;
+    if (h?.layer === "popover" || h?.type === "menu" || h?.layer === "sheet" || h?.type === "drawer") return 200;
     if (h?.layer === "notice-card" || h?.type === "card" || h?.id === "lv-notice-active-card") return 100;
     return 200;
 }
@@ -4976,29 +4975,8 @@ export function isLaunchpadOnboardingDone(): boolean {
 function maybeShowOnboardingCard(): void {
     if (typeof document === "undefined" || isLaunchpadOnboardingDone()) return;
     const items = getLaunchpadHub().getItems();
-    if (items.length < 3) return; // 单双插件用户不弹欢迎卡
-    markLaunchpadOnboardingDonePermanently();
-    lvNotify.card({
-        source: "罗盘",
-        category: "launchpad-onboarding",
-        title: "👋 欢迎使用小驴罗盘",
-        message: `已为你收敛 ${items.length} 个插件的入口：点磁贴直达主界面、长按磁贴展开快捷行动、顶部搜索穿透全家桶、🌙 一键专注静音。可在各插件设置中自定义。`,
-        level: "info",
-        duration: 0,
-        firstRun: true,
-        actions: [
-            {
-                label: "我知道了",
-                primary: true,
-                onClick: () => {
-                    markLaunchpadOnboardingDonePermanently();
-                },
-            },
-        ],
-        onDismiss: () => {
-            markLaunchpadOnboardingDonePermanently();
-        },
-    });
+    if (items.length < 3) return;
+    void loadLvKitChunk("lv-kit-compass").then((c) => c.maybeShowOnboardingCard?.()).catch(() => {});
 }
 
 /* ===== 睡前日报定时提醒（Protocol v1.7）：22:30 且今日有活动时一次性卡片 ===== */
@@ -5300,47 +5278,7 @@ function findPluginTopBarElementInToolbar(item: LvLaunchpadItem): HTMLElement | 
 
 function maybeShowDesktopConvergenceOnboarding(itemCount: number): void {
     if (typeof document === "undefined" || isLaunchpadOnboardingDone()) return;
-    markLaunchpadOnboardingDonePermanently();
-    lvNotify.card({
-        source: "小驴罗盘",
-        category: "launchpad-convergence",
-        title: "🧭 顶栏已升级为小驴罗盘中枢",
-        message: `已为您将 ${itemCount} 个插件自动收敛至顶栏罗盘图标，告别顶栏拥挤。点击罗盘可直达所有插件与 LifeLog 随手记；若习惯老版独立图标，可一键恢复平铺顶栏！`,
-        level: "info",
-        duration: 12000,
-        firstRun: true,
-        actions: [
-            {
-                label: "我知道了",
-                primary: true,
-                onClick: () => {
-                    markLaunchpadOnboardingDonePermanently();
-                },
-            },
-            {
-                label: "打开罗盘看看",
-                onClick: () => {
-                    markLaunchpadOnboardingDonePermanently();
-                    openDesktopLaunchpadPopover();
-                },
-            },
-            {
-                label: "一键恢复平铺顶栏",
-                onClick: () => {
-                    markLaunchpadOnboardingDonePermanently();
-                    const hub = getLaunchpadHub();
-                    const allItems = hub.getItems();
-                    for (const it of allItems) {
-                        hub.setPluginState(it.id, "pinned");
-                    }
-                    syncTopBarConvergence();
-                },
-            },
-        ],
-        onDismiss: () => {
-            markLaunchpadOnboardingDonePermanently();
-        },
-    });
+    void loadLvKitChunk("lv-kit-compass").then((c) => c.maybeShowDesktopConvergenceOnboarding?.(itemCount)).catch(() => {});
 }
 
 export function scheduleTopBarConvergence(delayMs = 80): void {
@@ -6869,29 +6807,6 @@ export function setXiaolvDiaryZoneConfig(patch: {
     return { ...next };
 }
 
-function parseKitIalMap(ial: unknown): Record<string, string> {
-    if (!ial) return {};
-    if (typeof ial === "object" && !Array.isArray(ial)) {
-        const out: Record<string, string> = {};
-        for (const [k, v] of Object.entries(ial as Record<string, unknown>)) {
-            if (v !== undefined && v !== null) out[k] = String(v);
-        }
-        return out;
-    }
-    const raw = String(ial);
-    const out: Record<string, string> = {};
-    for (const m of raw.matchAll(/([a-zA-Z0-9-]+)="([^"]*)"/g)) {
-        const key = m[1];
-        if (!key) continue;
-        out[key] = (m[2] ?? "")
-            .replace(/&quot;/g, '"')
-            .replace(/&lt;/g, "<")
-            .replace(/&gt;/g, ">")
-            .replace(/&amp;/g, "&");
-    }
-    return out;
-}
-
 export interface XiaolvLifeLogEntry {
     time?: string;
     date?: string;
@@ -7027,127 +6942,11 @@ export function formatXiaolvLifeLogMarkdown(entry: XiaolvLifeLogEntry): string {
 }
 
 export function parseXiaolvLifeLogBlock(block: {
-    id?: string;
-    blockId?: string;
-    content?: string;
-    markdown?: string;
-    dom?: string;
-    root_id?: string;
-    rootID?: string;
-    created?: string;
-    updated?: string;
-    ial?: string | Record<string, string>;
-    attrs?: Record<string, string>;
+    id?: string; blockId?: string; content?: string; markdown?: string; dom?: string;
+    root_id?: string; rootID?: string; created?: string; updated?: string;
+    ial?: string | Record<string, string>; attrs?: Record<string, string>;
 } | null | undefined): ParsedXiaolvLifeLog | null {
-    if (!block || typeof block !== "object") return null;
-
-    const attrs: Record<string, string> = {
-        ...parseKitIalMap(block.ial),
-        ...(block.attrs || {}),
-    };
-    if (block.dom) {
-        const domOpen = block.dom.match(/<div[^>]*data-node-id="[^"]*"[^>]*>/i)?.[0] || block.dom;
-        for (const m of domOpen.matchAll(/(custom-[a-z][a-z0-9-]*)="([^"]*)"/g)) {
-            const key = m[1];
-            if (!key || attrs[key]) continue;
-            attrs[key] = (m[2] ?? "")
-                .replace(/&quot;/g, '"')
-                .replace(/&lt;/g, "<")
-                .replace(/&gt;/g, ">")
-                .replace(/&amp;/g, "&");
-        }
-    }
-    if (block.markdown) {
-        const mdIalMatch = block.markdown.match(/\{:([^}]*)\}\s*$/);
-        if (mdIalMatch && mdIalMatch[1]) {
-            const mdAttrs = parseKitIalMap(mdIalMatch[1]);
-            for (const [k, v] of Object.entries(mdAttrs)) {
-                if (!attrs[k]) attrs[k] = v;
-            }
-        }
-    }
-
-    let rawText = "";
-    if (typeof block.markdown === "string" && block.markdown.trim()) {
-        rawText = block.markdown.replace(/\{:[^}]*\}\s*$/g, "").trim();
-    } else if (typeof block.content === "string" && block.content.trim()) {
-        rawText = block.content.trim();
-    } else if (typeof block.dom === "string" && block.dom.trim()) {
-        const matches = [...block.dom.matchAll(/<div[^>]*contenteditable="true"[^>]*>([\s\S]*?)<\/div>/gi)];
-        rawText = matches
-            .map((m) => (m[1] ?? "").replace(/<[^>]+>/g, ""))
-            .join("\n")
-            .replace(/&amp;/g, "&")
-            .replace(/&lt;/g, "<")
-            .replace(/&gt;/g, ">")
-            .replace(/&quot;/g, '"')
-            .replace(/\u200b/g, "")
-            .trim();
-    }
-    rawText = rawText.replace(/^[-*+]\s+/, "").trim();
-    if (!rawText) return null;
-
-    const hasUnifiedFlag = attrs["custom-lv-lifelog"] === "1";
-    const hasLegacyType = Boolean(attrs["custom-lifelog-type"]);
-    const hasEnvelopeEvent = attrs["custom-lv-type"] === "event-log";
-    const lineMatch = rawText.match(/^(\d{2}:\d{2})\s+([^：:]+)[：:]\s*([\s\S]+)$/);
-
-    if (!hasUnifiedFlag && !hasLegacyType && !hasEnvelopeEvent && !lineMatch) {
-        return null;
-    }
-
-    const time = lineMatch?.[1] || "";
-    const parsedType = lineMatch?.[2]?.trim() || attrs["custom-lifelog-type"] || attrs["custom-lv-action"] || "日常记录";
-    let bodyAndRest = lineMatch?.[3]?.trim() || rawText;
-
-    let refDocId: string | undefined;
-    let refDocTitle: string | undefined;
-    const refMatch = bodyAndRest.match(/\s*\(\(([a-zA-Z0-9-]+)(?:\s+["']([^"']*)["'])?\)\)\s*$/);
-    if (refMatch) {
-        refDocId = refMatch[1];
-        refDocTitle = refMatch[2] || undefined;
-        bodyAndRest = bodyAndRest.slice(0, refMatch.index).trim();
-    }
-
-    const tags: string[] = [];
-    const bodyWithoutTags = bodyAndRest
-        .replace(/(?:^|\s)#([^\s#]+)/g, (_m, tag: string) => {
-            const cleanTag = tag.replace(/#$/, "").trim();
-            if (cleanTag && !tags.includes(cleanTag)) tags.push(cleanTag);
-            return "";
-        })
-        .replace(/\s+/g, " ")
-        .trim();
-
-    let dateStr = attrs["custom-lv-date"] || attrs["custom-lv-biz-date"] || "";
-    if (!dateStr && block.created) {
-        const c = String(block.created).replace(/\D/g, "");
-        if (c.length >= 8) {
-            dateStr = `${c.slice(0, 4)}-${c.slice(4, 6)}-${c.slice(6, 8)}`;
-        }
-    }
-
-    return {
-        blockId: String(block.blockId || block.id || ""),
-        docId: block.root_id || block.rootID,
-        time,
-        date: dateStr,
-        type: attrs["custom-lifelog-type"] || parsedType,
-        body: bodyWithoutTags || bodyAndRest,
-        tags,
-        refDocId,
-        refDocTitle,
-        source: attrs["custom-lv-source"] || "legacy",
-        module: attrs["custom-lv-module"] || "lifelog",
-        eventId: attrs["custom-lv-event-id"],
-        target: attrs["custom-lv-target"],
-        amount: attrs["custom-lv-amount"],
-        quantity: attrs["custom-lv-quantity"],
-        odometer: attrs["custom-lv-odometer"],
-        rawContent: rawText,
-        attrs,
-        isLegacy: !hasUnifiedFlag,
-    };
+    return getInitializedChunkSync("lv-kit-compass")?.parseXiaolvLifeLogBlock?.(block) ?? null;
 }
 
 export async function appendMarkdownToDailyNote(markdown: string, notebook?: string, opts?: any) {
@@ -8033,12 +7832,31 @@ export function getCleanBlockText(el: HTMLElement | null | undefined): string {
 const LV_BLOCK_ASSIST_EXCLUDED_SUBTREE_CLASSES = [
     "protyle-breadcrumb",
     "protyle-title",
+    "protyle-preview",
+    "sy__file",
+    "file-tree",
+    "b3-list--files",
+    "sy__outline",
+    "protyle-outline",
+    "layout__dockl",
+    "layout__dockr",
+    "layout__dockb",
+    "sy__bookmark",
+    "sy__backlink",
+    "sy__tag",
+    "sy__graph",
+    "sy__global",
+    "b3-dialog",
+    "b3-dialog--open",
+    "b3-menu",
     "lv-review",
     "lv-cards-root",
     "lv-card-content",
     "lv-peek-body",
     "lv-detail-preview",
 ] as const;
+
+const LV_BLOCK_ASSIST_EXCLUDED_SELECTOR = LV_BLOCK_ASSIST_EXCLUDED_SUBTREE_CLASSES.map((c) => `.${c}`).join(", ");
 
 const LV_BLOCK_ASSIST_NON_EDITABLE_PLUGIN_CLASSES = [
     "lv-review",
@@ -8073,7 +7891,7 @@ function isInsidePluginReviewOrPreviewSubtree(el: Element | null | undefined): b
 function isExcludedBlockAssistElement(el: Element | null | undefined): boolean {
     if (!el) return false;
     try {
-        if (typeof el.closest === "function" && el.closest(".protyle-breadcrumb, .protyle-title, .lv-review, .lv-cards-root, .lv-card-content, .lv-peek-body, .lv-detail-preview")) {
+        if (typeof el.closest === "function" && el.closest(LV_BLOCK_ASSIST_EXCLUDED_SELECTOR)) {
             return true;
         }
     } catch { /* ignore */ }
@@ -8264,10 +8082,6 @@ export function queryBlockElementById(blockID: string, anchor?: Element | null):
                     activeProtyle.querySelectorAll<HTMLElement>(`.protyle-wysiwyg [data-node-id="${blockID}"]`)
                 );
                 if (inActiveWysiwyg) return inActiveWysiwyg;
-                const inActiveProtyle = pickFirstValid(
-                    activeProtyle.querySelectorAll<HTMLElement>(`[data-node-id="${blockID}"]`)
-                );
-                if (inActiveProtyle) return inActiveProtyle;
             }
         }
 
@@ -8281,18 +8095,6 @@ export function queryBlockElementById(blockID: string, anchor?: Element | null):
         );
         if (inWysiwyg) return inWysiwyg;
 
-        const inTypography = pickFirstValid(
-            document.querySelectorAll<HTMLElement>(`.b3-typography [data-node-id="${blockID}"]`)
-        );
-        if (inTypography) return inTypography;
-
-        const all = document.querySelectorAll<HTMLElement>(`[data-node-id="${blockID}"]`);
-        const valid = pickFirstValid(all);
-        if (valid) return valid;
-
-        for (const el of all) {
-            if (!isInsidePluginReviewOrPreviewSubtree(el)) return el;
-        }
         return null;
     } catch {
         return null;
@@ -8691,8 +8493,8 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
         triggerBtn.setAttribute("data-role", "capsule-trigger");
 
         const dotSpan = document.createElement("span"); dotSpan.className = "lv-shared-ba-capsule__dot dot-card"; dotSpan.style.display = "none";
-        const iconSpan = document.createElement("span"); iconSpan.textContent = "🧩";
-        const labelSpan = document.createElement("span"); labelSpan.textContent = "块助手";
+        const iconSpan = document.createElement("span"); iconSpan.className = "lv-shared-ba-capsule__icon"; iconSpan.textContent = "🧩";
+        const labelSpan = document.createElement("span"); labelSpan.className = "lv-shared-ba-capsule__label"; labelSpan.textContent = "块助手";
         triggerBtn.appendChild(dotSpan); triggerBtn.appendChild(iconSpan); triggerBtn.appendChild(labelSpan);
 
         const openMenuForCurrentCapsule = () => {
@@ -8703,7 +8505,7 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
                 unmountSharedCapsule(false);
                 return;
             }
-            hub.openMenu(curId, curEl);
+            hub.openMenu(curId, sharedCapsuleTriggerBtn || curEl);
         };
 
         triggerBtn.addEventListener("mousedown", (e) => {
@@ -8874,37 +8676,63 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
             document.body.appendChild(capsule);
         }
 
-        let top = 72;
-        let left = 240;
-        const winW = typeof window !== "undefined" ? (window.innerWidth || 1200) : 1200;
-        const winH = typeof window !== "undefined" ? (window.innerHeight || 900) : 900;
-        const capsuleW = Math.max(40, Number((capsule as any).offsetWidth) || 168);
-        const capsuleH = Math.max(20, Number((capsule as any).offsetHeight) || 28);
-        const maxLeft = Math.max(8, winW - capsuleW - 8);
-        const maxTop = Math.max(8, winH - capsuleH - 8);
-        const clamp = (val: number, min: number, max: number) => Math.max(min, Math.min(max, val));
+        const positionCapsuleForRect = (r: { width: number; height: number; top: number; bottom: number; left: number; right: number } | null) => {
+            let top = 72;
+            let left = 240;
+            const winW = typeof window !== "undefined" ? (window.innerWidth || 1200) : 1200;
+            const winH = typeof window !== "undefined" ? (window.innerHeight || 900) : 900;
+            const capsuleW = Math.max(24, Number((capsule as any).offsetWidth) || 28);
+            const capsuleH = Math.max(20, Number((capsule as any).offsetHeight) || 28);
+            const maxLeft = Math.max(8, winW - capsuleW - 8);
+            const maxTop = Math.max(8, winH - capsuleH - 8);
+            const clamp = (val: number, min: number, max: number) => Math.max(min, Math.min(max, val));
 
-        if (normRect) {
-            let isCoarsePointer = false;
-            try {
-                isCoarsePointer = typeof window !== "undefined" && typeof window.matchMedia === "function"
-                    ? Boolean(window.matchMedia("(pointer: coarse)")?.matches)
-                    : false;
-            } catch { /* ignore */ }
-            const vv = (window as any).visualViewport; const vvTop = vv?.offsetTop ?? 0; const vvH = vv?.height ?? winH; const softKeyboardOpen = winH - vvH > 110;
-            const isMobileOrNarrow = winW <= 768 || isCoarsePointer;
-            left = clamp(normRect.right - capsuleW, 8, maxLeft);
-            if (isMobileOrNarrow) {
-                const aboveTop = normRect.top - capsuleH - 6; const belowTop = normRect.bottom + 6;
-                if (softKeyboardOpen) { if (aboveTop >= vvTop + 8) top = aboveTop; else { unmountSharedCapsule(false); return; } }
-                else if (aboveTop >= 8) top = aboveTop;
-                else if (belowTop + capsuleH <= winH - 8) top = belowTop;
-                else top = Math.max(8, normRect.top - 2);
-            } else top = normRect.top - 2;
+            if (r) {
+                let isCoarsePointer = false;
+                try {
+                    isCoarsePointer = typeof window !== "undefined" && typeof window.matchMedia === "function"
+                        ? Boolean(window.matchMedia("(pointer: coarse)")?.matches)
+                        : false;
+                } catch { /* ignore */ }
+                const vv = (window as any).visualViewport; const vvTop = vv?.offsetTop ?? 0; const vvH = vv?.height ?? winH; const softKeyboardOpen = winH - vvH > 110;
+                const isMobileOrNarrow = winW <= 768 || isCoarsePointer;
+                if (isMobileOrNarrow) {
+                    left = clamp(r.right - capsuleW, 8, maxLeft);
+                    const aboveTop = r.top - capsuleH - 6; const belowTop = r.bottom + 6;
+                    if (softKeyboardOpen) { if (aboveTop >= vvTop + 8) top = aboveTop; else { unmountSharedCapsule(false); return; } }
+                    else if (aboveTop >= 8) top = aboveTop;
+                    else if (belowTop + capsuleH <= winH - 8) top = belowTop;
+                    else top = Math.max(8, r.top - 2);
+                } else {
+                    const rightGutterLeft = r.right + 8;
+                    if (rightGutterLeft + capsuleW <= winW - 8) {
+                        left = rightGutterLeft;
+                        top = r.top - 2;
+                    } else {
+                        left = clamp(r.right - capsuleW, 8, maxLeft);
+                        const aboveTop = r.top - capsuleH - 4;
+                        const belowTop = r.bottom + 4;
+                        if (aboveTop >= 8) top = aboveTop;
+                        else if (belowTop + capsuleH <= winH - 8) top = belowTop;
+                        else top = clamp(aboveTop, 8, maxTop);
+                    }
+                }
+            }
+            left = clamp(left, 8, maxLeft);
+            top = clamp(top, 8, maxTop);
+            capsule.style.transform = `translate3d(${Math.round(left)}px, ${Math.round(top)}px, 0)`;
+        };
+
+        positionCapsuleForRect(normRect);
+        if (!(capsule as any).__lvHoverPosBound) {
+            (capsule as any).__lvHoverPosBound = true;
+            const refreshPosOnReveal = () => {
+                if (!sharedCapsuleBlockEl || typeof sharedCapsuleBlockEl.getBoundingClientRect !== "function") return;
+                try { positionCapsuleForRect(getNormalizedRect(sharedCapsuleBlockEl.getBoundingClientRect())); } catch {}
+            };
+            capsule.addEventListener("mouseenter", refreshPosOnReveal);
+            capsule.addEventListener("focusin", refreshPosOnReveal);
         }
-        left = clamp(left, 8, maxLeft);
-        top = clamp(top, 8, maxTop);
-        capsule.style.transform = `translate3d(${Math.round(left)}px, ${Math.round(top)}px, 0)`;
     };
 
     const syncSharedCapsuleState = () => {
@@ -8937,7 +8765,7 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
             if (isExcludedBlockAssistElement(rawEl) || isInsidePluginReviewOrPreviewSubtree(rawEl)) {
                 return null;
             }
-            const candidate = (rawEl.closest(".protyle-wysiwyg [data-node-id]") || rawEl.closest("[data-node-id]")) as HTMLElement | null;
+            const candidate = rawEl.closest(".protyle-wysiwyg [data-node-id]") as HTMLElement | null;
             return isValidSharedCapsuleBlock(candidate) ? candidate : null;
         };
 
@@ -9341,7 +9169,7 @@ function ensureBlockAssistantAltBFallback(): void {
         } catch { /* ignore */ }
 
         const evTarget = e.target as Element | null;
-        if (evTarget && isInsidePluginReviewOrPreviewSubtree(evTarget)) return;
+        if (evTarget && (isExcludedBlockAssistElement(evTarget) || isInsidePluginReviewOrPreviewSubtree(evTarget))) return;
 
         let blockEl: HTMLElement | null = null;
         const activeProtyle = queryActiveProtyle();
@@ -9358,14 +9186,14 @@ function ensureBlockAssistantAltBFallback(): void {
             try {
                 const anchorNode = window.getSelection()?.anchorNode as (Node & { parentElement?: Element | null }) | null;
                 const startEl = anchorNode && (anchorNode.nodeType === 1 ? (anchorNode as unknown as Element) : anchorNode.parentElement);
-                const candidate = startEl?.closest?.("[data-node-id]") as HTMLElement | null;
+                const candidate = startEl?.closest?.(".protyle-wysiwyg [data-node-id]") as HTMLElement | null;
                 if (candidate && !isExcludedBlockAssistElement(candidate)) {
                     blockEl = candidate;
                 }
             } catch { /* ignore */ }
         }
         if (!blockEl && evTarget && typeof evTarget.closest === "function") {
-            const candidate = evTarget.closest("[data-node-id]") as HTMLElement | null;
+            const candidate = evTarget.closest(".protyle-wysiwyg [data-node-id]") as HTMLElement | null;
             if (candidate && !isExcludedBlockAssistElement(candidate)) {
                 blockEl = candidate;
             }
@@ -9374,7 +9202,10 @@ function ensureBlockAssistantAltBFallback(): void {
         if (!blockID || !blockEl) return;
 
         try { e.preventDefault?.(); } catch { /* ignore */ }
-        hub.openMenu(blockID, blockEl);
+        const capsuleBtn = (typeof document !== "undefined"
+            ? (document.querySelector(`#lv-shared-block-capsule[data-block-id="${blockID}"] .lv-shared-ba-capsule__trigger`) as HTMLElement | null)
+            : null);
+        hub.openMenu(blockID, (capsuleBtn && capsuleBtn.isConnected !== false) ? capsuleBtn : blockEl);
     });
 }
 

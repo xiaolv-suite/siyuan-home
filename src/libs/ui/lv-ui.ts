@@ -13056,6 +13056,24 @@ export function lvxExtractionReviewList(opts: {
 /** 2026-11-21 走查修复：lv-ui 内非阻塞输入弹窗。原 lvxQuickPresetChips「+ 自定义」用
  *  window.prompt——Electron 下调用即抛异常（"prompt() is and will not be supported"），
  *  全部消费插件（考试/闪卡等）桌面端点击即崩且自定义预设功能不可用。 */
+function bindSafeMaskDismiss(mask: HTMLElement, onDismiss: () => void): void {
+    let downOnInner = false;
+    mask.addEventListener("pointerdown", (e) => {
+        downOnInner = e.target !== mask;
+    });
+    mask.addEventListener("pointercancel", () => {
+        downOnInner = false;
+    });
+    mask.addEventListener("pointerup", () => {
+        setTimeout(() => { downOnInner = false; }, 0);
+    });
+    mask.addEventListener("click", (e) => {
+        const wasInner = downOnInner;
+        downOnInner = false;
+        if (!wasInner && e.target === mask) onDismiss();
+    });
+}
+
 function lvxPromptDialog(title: string, placeholder = ""): Promise<string | null> {
     if (typeof document === "undefined") return Promise.resolve(null);
     return new Promise((resolve) => {
@@ -13095,7 +13113,7 @@ function lvxPromptDialog(title: string, placeholder = ""): Promise<string | null
         mask.querySelector(".b3-dialog__close")?.addEventListener("click", () => close(null));
         mask.querySelector(".b3-button--cancel")?.addEventListener("click", () => close(null));
         mask.querySelector(".b3-button--text")?.addEventListener("click", () => close(input?.value.trim() ?? null));
-        mask.addEventListener("click", (e) => { if (e.target === mask) close(null); });
+        bindSafeMaskDismiss(mask, () => close(null));
         document.body.appendChild(mask);
         // DOM 就绪后聚焦，键盘直入
         window.setTimeout(() => { try { input?.focus(); } catch { /* ignore */ } }, 30);
@@ -13558,10 +13576,8 @@ export function lvxShortcutCheatSheet(opts: {
             display: "flex", alignItems: "center", justifyContent: "center",
             padding: "16px", boxSizing: "border-box",
         },
-        onclick: (e: MouseEvent) => {
-            if (e.target === overlay) opts.onClose?.();
-        },
     });
+    bindSafeMaskDismiss(overlay, () => opts.onClose?.());
 
     const card = lvxH("div", {
         style: {
@@ -14682,8 +14698,8 @@ export function lvxSprintTriageModal(opts: {
             backdropFilter: "blur(6px)", display: "flex", alignItems: "center", justifyContent: "center",
             padding: "16px", boxSizing: "border-box",
         },
-        onclick: (e: MouseEvent) => { if (e.target === overlay) opts.onClose?.(); },
     });
+    bindSafeMaskDismiss(overlay, () => opts.onClose?.());
 
     const card = lvxH("div", {
         style: {
@@ -16902,8 +16918,8 @@ export function lvxSnapDrawer(opts: {
             backdropFilter: "blur(4px)", display: "flex", flexDirection: "column",
             justifyContent: "flex-end", boxSizing: "border-box",
         },
-        onclick: (e: MouseEvent) => { if (e.target === overlay) close(); },
     }) as any;
+    bindSafeMaskDismiss(overlay, () => close());
 
     const panel = lvxH("div", {
         style: {

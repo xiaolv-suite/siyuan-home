@@ -138,6 +138,9 @@ export interface HubRuntime {
     hubQuickDraft?: {
         title?: string;
         amount?: string;
+        date?: string;
+        note?: string;
+        rawText?: string;
         sub?: string;
         presetId?: string;
         moduleId?: string;

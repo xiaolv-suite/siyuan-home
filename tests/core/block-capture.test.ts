@@ -7,6 +7,7 @@ import {
     smartParseNoteContent,
     cleanTaskPrefix,
     formatAsTaskBlock,
+    buildCaptureDraftFromText,
 } from "@/core/block-capture";
 
 describe("core/block-capture 思源块内容与笔记智能速记（301波）", () => {
@@ -194,6 +195,28 @@ describe("core/block-capture 思源块内容与笔记智能速记（301波）", 
             expect(task).toBe(
                 "- [ ] 购买 15\" \"苹果\" 笔记本 & What's New · 设备清单 {: custom-status=\"todo\" custom-priority=\"medium\" custom-completion-time=\"2026-11-20\" custom-remark=\"(( row-veh-456 '购买 15” ”苹果” 笔记本 & What’s New' ))\" }"
             );
+        });
+    });
+
+    describe("buildCaptureDraftFromText /lvhome 斜杠命令文本完整消费", () => {
+        it("解析斜杠命令传入的 detail.text 并回填目标模块、标题、金额、日期与备注", () => {
+            const intent = buildCaptureDraftFromText(
+                "2026-12-01 购买布洛芬缓释胶囊 ¥38.50，每日2次饭后温水送服",
+                ["certs", "medicine", "shopping"],
+            );
+            expect(intent.mode).toBe("ledger");
+            expect(intent.moduleId).toBe("medicine");
+            expect(intent.draft?.title).toContain("布洛芬缓释胶囊");
+            expect(intent.draft?.amount).toBe("38.5");
+            expect(intent.draft?.date).toBe("2026-12-01");
+            expect(intent.draft?.note).toContain("每日2次饭后温水送服");
+            expect(intent.draft?.rawText).toBe("2026-12-01 购买布洛芬缓释胶囊 ¥38.50，每日2次饭后温水送服");
+        });
+
+        it("空文本仅打开日常流水模式且不误生成台账草稿", () => {
+            const intent = buildCaptureDraftFromText("   ", ["certs", "medicine"]);
+            expect(intent.mode).toBe("event");
+            expect(intent.draft).toBeUndefined();
         });
     });
 });

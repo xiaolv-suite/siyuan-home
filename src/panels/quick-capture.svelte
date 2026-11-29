@@ -31,7 +31,7 @@
             hubQuickModule?: string;
             hubQuickMode?: "event" | "ledger";
             hubQuickEventSub?: string;
-            hubQuickDraft?: { title?: string; amount?: string; sub?: string; presetId?: string; moduleId?: string; eventSub?: string };
+            hubQuickDraft?: { title?: string; amount?: string; date?: string; note?: string; rawText?: string; sub?: string; presetId?: string; moduleId?: string; eventSub?: string };
         };
         openSetting: () => void;
         refreshHub?: (only?: string | string[], force?: boolean) => Promise<unknown>;
@@ -110,16 +110,40 @@
                 }
             });
             const last = identityPending || pendingRowId ? pendingModuleId : (reqDraft?.moduleId || plugin.runtime?.hubQuickModule);
-            moduleId = last && (modules.includes(last) || ((identityPending || pendingRowId) && last === pendingModuleId))
+            const targetMod = last && (modules.includes(last) || ((identityPending || pendingRowId) && last === pendingModuleId))
                 ? last
                 : (modules[0] ?? "");
+            moduleId = targetMod;
             if (reqDraft && captureTab === "ledger") {
+                if (targetMod && currentModuleId !== targetMod) {
+                    if (currentModuleId) valuesByModule = { ...valuesByModule, [currentModuleId]: { ...values } };
+                    currentModuleId = targetMod;
+                    values = { ...(valuesByModule[targetMod] ?? {}) };
+                    initSmartDefaults();
+                    saveError = "";
+                    fieldErrors = {};
+                }
+                const targetFields = getCaptureFields(plugin.schemaCatalog?.[targetMod]);
+                const hasField = (k: string) => targetFields.some((f) => f.key === k);
                 if (reqDraft.title) values["name"] = reqDraft.title;
                 if (reqDraft.amount) {
                     const amtNum = Number(String(reqDraft.amount).replace(/[^\d.]/g, ""));
-                    if (Number.isFinite(amtNum) && amtNum > 0) values["amount"] = amtNum;
+                    if (Number.isFinite(amtNum) && amtNum > 0) {
+                        if (hasField("amount")) values["amount"] = amtNum;
+                        else if (hasField("deposit")) values["deposit"] = amtNum;
+                        else values["amount"] = amtNum;
+                    }
                 }
-                if (reqDraft.title && !smartInputText) smartInputText = reqDraft.title;
+                if (reqDraft.date) {
+                    for (const k of ["expiry", "date", "due"]) {
+                        if (hasField(k)) { values[k] = reqDraft.date; break; }
+                    }
+                }
+                if (reqDraft.note && hasField("note")) values["note"] = reqDraft.note;
+            }
+            if (reqDraft) {
+                const draftText = reqDraft.rawText || reqDraft.title;
+                if (draftText && !smartInputText) smartInputText = draftText;
             }
         } else if (!open) {
             wasOpen = false;

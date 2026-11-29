@@ -219,3 +219,62 @@ export function smartParseNoteContent(rawText: string): ParsedCaptureResult {
         note: cleanLines.slice(1).join("；") || undefined,
     };
 }
+
+export interface CaptureDraftIntent {
+    mode: "event" | "ledger";
+    moduleId?: string;
+    eventSub?: string;
+    draft?: {
+        title?: string;
+        amount?: string;
+        date?: string;
+        note?: string;
+        rawText?: string;
+        moduleId?: string;
+    };
+}
+
+/**
+ * 将 /lvhome 斜杠命令或外部捕获携带的块文本解析为速记弹窗草稿意图
+ */
+export function buildCaptureDraftFromText(
+    rawText: string | undefined,
+    enabledModules: string[] = [],
+    explicitModule?: string,
+): CaptureDraftIntent {
+    const trimmed = typeof rawText === "string" ? rawText.trim() : "";
+    if (!trimmed) {
+        if (!explicitModule || explicitModule === "event" || explicitModule.startsWith("event:")) {
+            return {
+                mode: "event",
+                eventSub: explicitModule?.startsWith("event:") ? explicitModule.slice(6) : undefined,
+            };
+        }
+        return { mode: "ledger", moduleId: explicitModule };
+    }
+
+    const parsed = smartParseNoteContent(trimmed);
+    const selectableModules = enabledModules.filter((id) => id !== "members" && id !== "adhoc");
+    const explicitLedger =
+        explicitModule && explicitModule !== "event" && !explicitModule.startsWith("event:")
+            ? explicitModule
+            : undefined;
+    const suggested =
+        parsed.suggestedModule && (selectableModules.length === 0 || selectableModules.includes(parsed.suggestedModule))
+            ? parsed.suggestedModule
+            : undefined;
+    const resolvedModule = explicitLedger ?? suggested ?? selectableModules[0];
+
+    return {
+        mode: "ledger",
+        moduleId: resolvedModule,
+        draft: {
+            title: parsed.title || trimmed,
+            amount: parsed.amount !== undefined ? String(parsed.amount) : undefined,
+            date: parsed.date,
+            note: parsed.note,
+            rawText: trimmed,
+            moduleId: resolvedModule,
+        },
+    };
+}

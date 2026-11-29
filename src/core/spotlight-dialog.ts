@@ -3,12 +3,37 @@
  * 跨所有已启用模块实时并发检索家庭数据，支持键盘上下导航、回车直达或点击直达对应台账。
  * 独立模块，按需延迟加载。
  */
-import { searchSpotlight, searchSpotlightCommands, type SpotlightItem } from "./spotlight";
+import { searchSpotlight, searchSpotlightCommands, type SpotlightCommandItem, type SpotlightItem } from "./spotlight";
 import { showMessage } from "@/libs/notice";
 import { ensurePinyin } from "./pinyin";
 import { formatLocationBreadcrumbTag } from "./location-index";
+import { createDefaultGuestConfig, filterGuestVisibleModules } from "./guest-mode";
 import { uiIcon, moduleUiIcon, type UiIconName } from "@/ui/icons";
 import { bindDialogA11y } from "./dialog-a11y";
+
+const GUEST_BLOCKED_COMMANDS = new Set<SpotlightCommandItem["action"]>([
+    "open-capture",
+    "open-settings",
+    "open-life-index",
+]);
+
+export function resolveSpotlightEnabledModules(
+    enabledModules: string[] | undefined,
+    guestModeActive?: boolean,
+): string[] {
+    const base = (enabledModules ?? []).filter((id) => id !== "adhoc");
+    return guestModeActive
+        ? filterGuestVisibleModules(base, createDefaultGuestConfig(true))
+        : base;
+}
+
+export function filterSpotlightCommandsForGuest(
+    commands: SpotlightCommandItem[],
+    guestModeActive?: boolean,
+): SpotlightCommandItem[] {
+    if (!guestModeActive) return commands;
+    return commands.filter((cmd) => !GUEST_BLOCKED_COMMANDS.has(cmd.action));
+}
 
 const CMD_ICONS: Record<string, UiIconName> = {
     "open-capture": "bolt",
@@ -37,6 +62,7 @@ export interface SpotlightDialogOptions {
             dbRefs: Record<string, { avId?: string; columns?: Record<string, string> }>;
             members?: Array<{ id: string; name: string; avItemId?: string }>;
         };
+        runtime?: { guestModeActive?: boolean };
         schemaCatalog?: Record<string, any>;
     };
     DialogCls: new (options: { title?: string; content: string; width?: string; destroy?: () => void }) => {
@@ -55,7 +81,8 @@ export async function openSpotlightDialog(options: SpotlightDialogOptions): Prom
     // 预先保证拼音字典加载就绪
     void ensurePinyin();
 
-    const enabled = (plugin.settings.enabledModules ?? []).filter((id) => id !== "adhoc");
+    const isGuest = Boolean(plugin.runtime?.guestModeActive);
+    const enabled = resolveSpotlightEnabledModules(plugin.settings.enabledModules, isGuest);
     const modLabel = (m: string) => (t(`module.${m}`) !== `module.${m}` ? t(`module.${m}`) : m);
     const memberNameMap = new Map((plugin.settings.members ?? []).map((m) => [m.avItemId ?? m.id, m.name]));
 
@@ -132,7 +159,7 @@ export async function openSpotlightDialog(options: SpotlightDialogOptions): Prom
                     category: catVal && catVal !== "—" ? catVal : undefined,
                     memberName: memberName || undefined,
                     dueDate: dueVal && dueVal !== "—" ? dueVal : undefined,
-                    amount: Number.isFinite(amountVal) ? amountVal : undefined,
+                    amount: !isGuest && Number.isFinite(amountVal) ? amountVal : undefined,
                     note: noteVal && noteVal !== "—" ? noteVal : undefined,
                 });
             }
@@ -162,7 +189,7 @@ export async function openSpotlightDialog(options: SpotlightDialogOptions): Prom
             return;
         }
         const matched = searchSpotlight(allItems, query, 30);
-        const matchedCmds = searchSpotlightCommands(query);
+        const matchedCmds = filterSpotlightCommandsForGuest(searchSpotlightCommands(query), isGuest);
         statusEl.innerHTML = `
             <span>${query ? t("spotlight.resultsCount").replace("${n}", String(matched.length + matchedCmds.length)) : t("spotlight.totalIndexed").replace("${n}", String(allItems.length))}</span>
             <span style="font-size:11px">${t("spotlight.hint")}${t("spotlight.cmdTriggerHint")} · ${t("spotlight.filterTagHint")}</span>

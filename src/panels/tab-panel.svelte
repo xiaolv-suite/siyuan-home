@@ -12,6 +12,7 @@
     import type { HomePluginLike, IHomeUIContext } from "@/types/plugin";
     import type { ActivityTarget } from "@/core/activity";
     import { formatLocalTime } from "@/core/date-display";
+    import { buildCaptureDraftFromText } from "@/core/block-capture";
     import { panelSession, type PluginScreen } from "./panel-session";
 
     let { plugin, onMobileClose }: { plugin: IHomeUIContext; onMobileClose?: () => void } = $props();
@@ -249,7 +250,10 @@
     let captureOpen = $state(false);
     let captureInvoker: HTMLElement | undefined;
     let captureWasOpen = false;
-    function openCapture(moduleId?: string, event?: MouseEvent) {
+    function openCapture(moduleId?: string, event?: MouseEvent, initialText?: string) {
+        if ((plugin as any).pendingCapture) {
+            (plugin as any).pendingCapture = undefined;
+        }
         if (plugin.runtime?.guestModeActive) {
             showMessage(t("guest.writeBlocked"), 3500, "info");
             return;
@@ -257,17 +261,23 @@
         captureInvoker = event?.currentTarget instanceof HTMLElement
             ? event.currentTarget
             : document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
-        if (!moduleId || moduleId === "event" || moduleId.startsWith("event:")) {
+        const intent = buildCaptureDraftFromText(initialText, plugin.settings?.enabledModules ?? [], moduleId);
+        if (intent.mode === "event") {
             if (plugin.runtime) {
                 (plugin.runtime as any).hubQuickMode = "event";
-                (plugin.runtime as any).hubQuickEventSub = moduleId?.startsWith("event:") ? moduleId.slice(6) : undefined;
+                (plugin.runtime as any).hubQuickEventSub = intent.eventSub;
+                if (!initialText) (plugin.runtime as any).hubQuickDraft = undefined;
             }
         } else {
-            plugin.setActiveLedger(moduleId);
+            const targetMod = intent.moduleId;
+            if (targetMod) plugin.setActiveLedger(targetMod);
             if (plugin.runtime) {
-                plugin.runtime.hubQuickModule = moduleId;
+                plugin.runtime.hubQuickModule = targetMod;
                 (plugin.runtime as any).hubQuickMode = "ledger";
                 (plugin.runtime as any).hubQuickEventSub = undefined;
+                if (intent.draft) {
+                    (plugin.runtime as any).hubQuickDraft = intent.draft;
+                }
             }
         }
         captureOpen = true;
@@ -282,9 +292,14 @@
     });
     $effect(() => {
         const captureHandler = (e: Event) => {
-            const detail = (e as CustomEvent<{ module?: string }>)?.detail;
-            openCapture(detail?.module);
+            const detail = (e as CustomEvent<{ module?: string; text?: string }>)?.detail;
+            openCapture(detail?.module, undefined, detail?.text);
         };
+        const pendingCapture = (plugin as any).pendingCapture as { module?: string; text?: string } | undefined;
+        if (pendingCapture) {
+            (plugin as any).pendingCapture = undefined;
+            openCapture(pendingCapture.module, undefined, pendingCapture.text);
+        }
         const spotlightHandler = () => void openSpotlight();
         const emergencyHandler = () => void openEmergencyCardFromGuest();
         const lifeIndexHandler = async () => {

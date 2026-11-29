@@ -1004,6 +1004,7 @@ export async function idempotentAppendDetachedRows<T>(options: {
     primaryKeyID?: string;
     rows: T[];
     getExternalKey: (row: T) => string;
+    normalizeExistingKey?: (raw: string, row: AvRow) => string | null;
     toCells: (row: T) => Array<Record<string, any>>;
     batchSize?: number;
     pageSize?: number;
@@ -1026,7 +1027,8 @@ export async function idempotentAppendDetachedRows<T>(options: {
     });
     const existingExtKeys = new Set<string>();
     for (const r of existing.rows) {
-        const val = extractLedgerCellText(r, options.extKeyID);
+        const rawVal = extractLedgerCellText(r, options.extKeyID);
+        const val = rawVal && options.normalizeExistingKey ? options.normalizeExistingKey(rawVal, r) : rawVal;
         if (val) existingExtKeys.add(val);
     }
 

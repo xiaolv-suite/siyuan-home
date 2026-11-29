@@ -182,7 +182,9 @@ export function planBillCsvImport(
         if (ex.hash) existingHashSet.add(ex.hash);
         const m = String(ex.note ?? "").match(/\[bill:#([0-9a-f]{8,16})\]/i);
         if (m) existingHashSet.add(m[1].toLowerCase());
-        if (ex.date && typeof ex.amount === "number" && Number.isFinite(ex.amount) && ex.name) {
+        // 仅当既有行无明确 [bill:#hash] 指纹时，才退化使用 (date|amount|name) 兜底去重，
+        // 避免同日同价同商户的两笔消费（如两杯瑞幸咖啡）在分次导入时互相误杀
+        if (!ex.hash && !m && ex.date && typeof ex.amount === "number" && Number.isFinite(ex.amount) && ex.name) {
             existingTupleSet.add(`${ex.date}|${ex.amount.toFixed(2)}|${ex.name.trim().toLowerCase()}`);
         }
     }

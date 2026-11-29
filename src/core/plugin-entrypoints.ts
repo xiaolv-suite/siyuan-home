@@ -345,6 +345,9 @@ export function registerPluginEntrypoints(options: PluginEntrypointsOptions): Pl
             id: "lvHomeSlashQuickCapture",
             callback: (_protyle: any, nodeElement: HTMLElement) => {
                 const text = getCleanBlockText(nodeElement);
+                if (!getPanelScreenSwitch() && text) {
+                    plugin.pendingCapture = { text };
+                }
                 showTab();
                 window.dispatchEvent(new CustomEvent("siyuan-home:open-capture", { detail: { text } }));
             },

@@ -31,6 +31,148 @@ export interface CsvImportDialogOptions {
     onImportSuccess?: () => Promise<void>;
 }
 
+export function extractBillHashTag(row: PlannedRow): string | null {
+    const directHash = (row as PlannedRow & { hash?: string }).hash;
+    if (typeof directHash === "string" && /^[0-9a-f]{8,16}$/i.test(directHash.trim())) {
+        return `[bill:#${directHash.trim().toLowerCase()}]`;
+    }
+    const noteCell = row.cells?.find((c) => c.key === "note")?.value;
+    if (typeof noteCell === "string") {
+        const m = noteCell.match(/\[bill:#([0-9a-f]{8,16})\]/i);
+        if (m) return `[bill:#${m[1].toLowerCase()}]`;
+    }
+    return null;
+}
+
+export function normalizeBillExternalKey(raw: string): string {
+    const m = String(raw ?? "").match(/\[bill:#([0-9a-f]{8,16})\]/i);
+    return m ? `[bill:#${m[1].toLowerCase()}]` : raw;
+}
+
+export interface ExecuteCsvPlannedRowsOptions {
+    active: string;
+    ref: { avId?: string; avBlockId?: string; docId?: string; columns?: Record<string, string> };
+    schemaCols: any[];
+    plugin?: any;
+    t: (k: string) => string;
+    importOperationKey?: string;
+    plannedRows: PlannedRow[];
+}
+
+export async function executeCsvPlannedRows(options: ExecuteCsvPlannedRowsOptions): Promise<{
+    ok: number;
+    failed: number[];
+    partial: number[];
+    pending: number[];
+}> {
+    const {
+        active,
+        ref,
+        schemaCols,
+        plugin,
+        t,
+        plannedRows,
+        importOperationKey = `ledger-import:${active}:manual`,
+    } = options;
+    const labelOf = (key: string) => (t(`field.${key}`) !== `field.${key}` ? t(`field.${key}`) : key);
+
+    let ok = 0;
+    const failed: number[] = [];
+    const partial: number[] = [];
+    const pending: number[] = [];
+    const neededColKeys = new Set<string>();
+    for (const r of plannedRows) {
+        for (const c of r.cells) neededColKeys.add(c.key);
+    }
+    const missingColKeys = [...neededColKeys].filter((k) => !ref.columns?.[k]);
+    if (missingColKeys.length > 0 && ref.avId) {
+        try {
+            const { healColumnMapping } = await import("./provision-adoption");
+            const healPlugin = plugin ?? {
+                settings: { dbRefs: { [active]: ref } },
+                schemaCatalog: { [active]: { columns: schemaCols } },
+                i18nText: (k: string) => t(k),
+            };
+            for (const colKey of missingColKeys) {
+                const healedId = await healColumnMapping(healPlugin, active, colKey);
+                if (healedId) ref.columns = { ...(ref.columns ?? {}), [colKey]: healedId };
+            }
+        } catch { /* soft heal before batch import */ }
+    }
+    if (ref.columns?.name && plannedRows.length > 0) {
+        const pkKeyId = ref.columns.name;
+        const isBillBatch = plannedRows.some((r) => extractBillHashTag(r) !== null);
+        const extKeyID = isBillBatch ? (ref.columns.note ?? pkKeyId) : pkKeyId;
+        const batchRes = await idempotentAppendDetachedRows({
+            dbRef: {
+                avId: ref.avId!,
+                avBlockId: ref.avBlockId,
+                docId: ref.docId,
+            },
+            extKeyID,
+            primaryKeyID: pkKeyId,
+            rows: plannedRows,
+            getExternalKey: (r) => {
+                const billTag = extractBillHashTag(r);
+                if (billTag) return billTag;
+                return r.name;
+            },
+            normalizeExistingKey: isBillBatch ? normalizeBillExternalKey : undefined,
+            toCells: (r) => {
+                const itemID = newSiYuanId();
+                const rowCells: Array<Record<string, any>> = [
+                    buildPrimaryBlockCell({ keyID: pkKeyId, itemID, content: r.name, includeRichNull: true }),
+                ];
+                for (const c of r.cells) {
+                    const colKeyId = ref.columns?.[c.key];
+                    if (!colKeyId || colKeyId === pkKeyId) continue;
+                    const val = cellValue(c.type, c.value) as Record<string, any> | null;
+                    if (val) rowCells.push({ ...val, keyID: colKeyId, itemID });
+                }
+                return rowCells;
+            },
+        });
+        ok = batchRes.inserted;
+    } else {
+        for (let i = 0; i < plannedRows.length; i++) {
+            const row = plannedRows[i];
+            let created = false;
+            try {
+                const rowOperationKey = `${importOperationKey}:row:${i}`;
+                const itemID = await addDetachedRow(ref.avId!, row.name, {
+                    idempotencyKey: rowOperationKey,
+                    rowIdentity: { avID: ref.avId!, desiredItemID: newSiYuanId(), before: [], submitted: false },
+                });
+                created = true;
+                for (const c of row.cells) {
+                    const schemaCol = schemaCols.find((sc: any) => sc.key === c.key);
+                    await setCellResilient({
+                        avID: ref.avId!,
+                        keyID: ref.columns?.[c.key],
+                        itemID,
+                        value: cellValue(c.type, c.value),
+                        plugin,
+                        moduleId: active,
+                        colKey: c.key,
+                        ref: ref as any,
+                        schemaCol,
+                        resolveName: labelOf,
+                        requestOptions: {
+                            idempotencyKey: `${rowOperationKey}:cell:${c.key}`,
+                        },
+                    });
+                }
+                ok++;
+            } catch (e) {
+                if (e instanceof RowIdentityPendingError) pending.push(i + 1);
+                else if (created) partial.push(i + 1);
+                else failed.push(i + 1);
+            }
+        }
+    }
+    return { ok, failed, partial, pending };
+}
+
 export function openCsvImportDialog(options: CsvImportDialogOptions): void {
     if (typeof document === "undefined") return;
     const { active, ref, schemaCols, plugin, t, DialogCls, showMessageFn, onImportSuccess } = options;
@@ -65,94 +207,16 @@ export function openCsvImportDialog(options: CsvImportDialogOptions): void {
 
         const executePlannedRows = async (plannedRows: PlannedRow[]) => {
             try {
-                let ok = 0;
                 const importOperationKey = `ledger-import:${active}:${file.name}:${file.size}:${file.lastModified}`;
-                const failed: number[] = [];
-                const partial: number[] = [];
-                const pending: number[] = [];
-                const neededColKeys = new Set<string>();
-                for (const r of plannedRows) {
-                    for (const c of r.cells) neededColKeys.add(c.key);
-                }
-                const missingColKeys = [...neededColKeys].filter((k) => !ref.columns?.[k]);
-                if (missingColKeys.length > 0 && ref.avId) {
-                    try {
-                        const { healColumnMapping } = await import("./provision-adoption");
-                        const healPlugin = plugin ?? {
-                            settings: { dbRefs: { [active]: ref } },
-                            schemaCatalog: { [active]: { columns: schemaCols } },
-                            i18nText: (k: string) => t(k),
-                        };
-                        for (const colKey of missingColKeys) {
-                            const healedId = await healColumnMapping(healPlugin, active, colKey);
-                            if (healedId) ref.columns = { ...(ref.columns ?? {}), [colKey]: healedId };
-                        }
-                    } catch { /* soft heal before batch import */ }
-                }
-                if (ref.columns?.name && plannedRows.length > 0) {
-                    const pkKeyId = ref.columns.name;
-                    const batchRes = await idempotentAppendDetachedRows({
-                        dbRef: {
-                            avId: ref.avId!,
-                            avBlockId: (ref as any).avBlockId,
-                            docId: (ref as any).docId,
-                        },
-                        extKeyID: pkKeyId,
-                        primaryKeyID: pkKeyId,
-                        rows: plannedRows,
-                        getExternalKey: (r) => r.name,
-                        toCells: (r) => {
-                            const itemID = newSiYuanId();
-                            const rowCells: Array<Record<string, any>> = [
-                                buildPrimaryBlockCell({ keyID: pkKeyId, itemID, content: r.name, includeRichNull: true }),
-                            ];
-                            for (const c of r.cells) {
-                                const colKeyId = ref.columns?.[c.key];
-                                if (!colKeyId || colKeyId === pkKeyId) continue;
-                                const val = cellValue(c.type, c.value) as Record<string, any> | null;
-                                if (val) rowCells.push({ ...val, keyID: colKeyId, itemID });
-                            }
-                            return rowCells;
-                        },
-                    });
-                    ok = batchRes.inserted;
-                } else {
-                    for (let i = 0; i < plannedRows.length; i++) {
-                        const row = plannedRows[i];
-                        let created = false;
-                        try {
-                            const rowOperationKey = `${importOperationKey}:row:${i}`;
-                            const itemID = await addDetachedRow(ref.avId!, row.name, {
-                                idempotencyKey: rowOperationKey,
-                                rowIdentity: { avID: ref.avId!, desiredItemID: newSiYuanId(), before: [], submitted: false },
-                            });
-                            created = true;
-                            for (const c of row.cells) {
-                                const schemaCol = schemaCols.find((sc: any) => sc.key === c.key);
-                                await setCellResilient({
-                                    avID: ref.avId!,
-                                    keyID: ref.columns?.[c.key],
-                                    itemID,
-                                    value: cellValue(c.type, c.value),
-                                    plugin,
-                                    moduleId: active,
-                                    colKey: c.key,
-                                    ref: ref as any,
-                                    schemaCol,
-                                    resolveName: labelOf,
-                                    requestOptions: {
-                                        idempotencyKey: `${rowOperationKey}:cell:${c.key}`,
-                                    },
-                                });
-                            }
-                            ok++;
-                        } catch (e) {
-                            if (e instanceof RowIdentityPendingError) pending.push(i + 1);
-                            else if (created) partial.push(i + 1);
-                            else failed.push(i + 1);
-                        }
-                    }
-                }
+                const { ok, failed } = await executeCsvPlannedRows({
+                    active,
+                    ref,
+                    schemaCols,
+                    plugin,
+                    t,
+                    importOperationKey,
+                    plannedRows,
+                });
                 if (onImportSuccess) await onImportSuccess();
                 const failTxt = failed.length ? ` · ${t("ledger.importRowFail").replace("${n}", String(failed.length))}` : "";
                 showMessageFn(t("ledger.importDone").replace("${n}", String(ok)) + failTxt, 4000, ok > 0 ? "info" : "error");

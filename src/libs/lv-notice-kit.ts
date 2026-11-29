@@ -423,7 +423,9 @@ const STYLES = `${LV_STYLE_SCOPE}{--lv-safe-surface: #ffffff;--lv-safe-surface-s
 const STYLES_VERSION = "4.1";
 
 function ensureStyles(): void {
-    if (typeof document === "undefined" || !document.head || typeof document.createElement !== "function") return;
+    if (typeof document === "undefined" || typeof document.createElement !== "function") return;
+    const styleTarget = document.head || document.body;
+    if (!styleTarget || typeof styleTarget.appendChild !== "function") return;
     const styleId = "lv-notice-styles";
     const existing = typeof document.getElementById === "function" ? document.getElementById(styleId) : null;
     if (existing) {
@@ -436,7 +438,7 @@ function ensureStyles(): void {
     styleEl.id = styleId;
     styleEl.setAttribute?.("data-lv-ver", STYLES_VERSION);
     styleEl.textContent = STYLES;
-    document.head.appendChild(styleEl);
+    styleTarget.appendChild(styleEl);
 }
 
 export const LV_ECOSYSTEM_TOGGLES_KEY = "lv_ecosystem_toggles_v1";
@@ -848,12 +850,17 @@ export async function loadLvKitChunk<T = any>(chunkName: string, preferredPlugin
     try { for (const id of getSharedLaunchpadRegistry().keys()) if (!candidates.includes(id)) candidates.push(id); } catch {}
     if (candidates.length === 0) candidates.push("");
     const loadViaScript = (srcUrl: string) => new Promise<any>((resolve, reject) => {
+        const targetParent = typeof document !== "undefined" ? (document.head || document.body) : null;
+        if (!targetParent || typeof targetParent.appendChild !== "function" || typeof document.createElement !== "function") {
+            reject(new Error(`DOM unavailable for chunk: ${chunkName}`));
+            return;
+        }
         const sid = `lv-kit-chunk-${chunkName}`;
         try { document.getElementById(sid)?.remove(); } catch {}
         const s = document.createElement("script"); s.id = sid; s.src = srcUrl; s.async = false;
         s.onload = () => { const e = w.__LV_KIT_CHUNKS__?.[chunkName]; if (e) resolve(e); else reject(new Error(`Chunk ${chunkName} missing registration`)); };
         s.onerror = () => { try { s.remove(); } catch {} reject(new Error(`Failed script: ${srcUrl}`)); };
-        (document.head || document.body).appendChild(s);
+        targetParent.appendChild(s);
     });
     const loadPromise = (async () => {
         let lastErr: unknown = null;
@@ -2454,8 +2461,9 @@ function getHub(callerPlugin = "小驴"): LvNoticeHub {
 
 function getSurfaceTierPriority(h: LvSurfaceHandle): number {
     if (typeof h?.priority === "number" && Number.isFinite(h.priority)) return h.priority;
+    if (h?.layer === "popover" || h?.type === "menu") return 400;
     if (h?.layer === "modal" || h?.type === "dialog") return 300;
-    if (h?.layer === "popover" || h?.layer === "sheet" || h?.type === "menu" || h?.type === "drawer") return 200;
+    if (h?.layer === "sheet" || h?.type === "drawer") return 200;
     if (h?.layer === "notice-card" || h?.type === "card" || h?.id === "lv-notice-active-card") return 100;
     return 200;
 }

@@ -28,7 +28,14 @@ export type AiTaskType =
     | "extract"         // 实体与参数提取（如打卡意图、证照字段）
     | "summary"         // 长文摘要与大纲提炼
     | "format"          // 排版与文本清洗
-    | "socratic";       // 苏格拉底启发式答疑
+    | "socratic"        // 苏格拉底启发式答疑
+    | "block_skill";    // 块助手技能（保持独立任务语义）
+
+export type AiCapabilityLevel = "L1" | "L2" | "L3" | "L4" | "L5";
+export interface Tier4BatchDiffItem { docId: string; blockId: string; op: "modify" | "delete" | "rewrite" | "set_attr"; beforePreview: string; afterPreview: string; rollbackable: boolean; }
+export interface Tier4BatchMutationPlan { scope: "cross_doc_batch" | "same_doc_batch"; operation: "batch_modify" | "batch_delete" | "batch_rewrite_blocks" | "batch_set_attrs"; docIds: string[]; blockIds: string[]; diffs: Tier4BatchDiffItem[]; }
+export interface Tier4BatchAuthorization { readonly confirmed: boolean; readonly authorizedBy: "human"; readonly previewDigest: string; readonly token: string; readonly expiresAt?: number; }
+export class Tier4AuthorizationError extends Error { constructor(message: string) { super(message); this.name = "Tier4AuthorizationError"; } }
 
 export interface AiChatMessage {
     role: "system" | "user" | "assistant";
@@ -55,6 +62,14 @@ export interface AiChatPayload {
     expectedOrigin?: string;
     /** 外部取消信号 */
     signal?: AbortSignal;
+    capability?: AiCapabilityLevel;
+    promptId?: string;
+    promptVersion?: number;
+    piiPolicy?: "strict" | "standard" | "none";
+    docAttributes?: Record<string, string>;
+    requiresBatchConfirm?: boolean;
+    batchMutation?: Tier4BatchMutationPlan;
+    batchAuth?: Tier4BatchAuthorization;
 }
 
 export interface AiChatResult {
@@ -440,6 +455,93 @@ export function openExternalUrl(url: string): void {
             // ignore
         }
     }
+}
+
+/* ========================================================================= */
+/* 1.2 Native block-skill / Gate B contract helpers                           */
+/* ========================================================================= */
+
+const SHA256_K = [
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+] as const;
+
+export function sha256Hex(input: string): string {
+    const msg = new TextEncoder().encode(String(input));
+    const bitLen = msg.length * 8;
+    const padded = new Uint8Array((((msg.length + 8) >> 6) + 1) * 64);
+    padded.set(msg);
+    padded[msg.length] = 0x80;
+    const view = new DataView(padded.buffer);
+    view.setUint32(padded.length - 8, Math.floor(bitLen / 0x100000000), false);
+    view.setUint32(padded.length - 4, bitLen >>> 0, false);
+    let h0 = 0x6a09e667, h1 = 0xbb67ae85, h2 = 0x3c6ef372, h3 = 0xa54ff53a;
+    let h4 = 0x510e527f, h5 = 0x9b05688c, h6 = 0x1f83d9ab, h7 = 0x5be0cd19;
+    const w = new Uint32Array(64);
+    for (let offset = 0; offset < padded.length; offset += 64) {
+        for (let i = 0; i < 16; i++) w[i]! = view.getUint32(offset + i * 4, false);
+        for (let i = 16; i < 64; i++) {
+            const s0 = ((w[i - 15]! >>> 7) | (w[i - 15]! << 25)) ^ ((w[i - 15]! >>> 18) | (w[i - 15]! << 14)) ^ (w[i - 15]! >>> 3);
+            const s1 = ((w[i - 2]! >>> 17) | (w[i - 2]! << 15)) ^ ((w[i - 2]! >>> 19) | (w[i - 2]! << 13)) ^ (w[i - 2]! >>> 10);
+            w[i]! = (w[i - 16]! + s0 + w[i - 7]! + s1) >>> 0;
+        }
+        let a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7;
+        for (let i = 0; i < 64; i++) {
+            const S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
+            const ch = (e & f) ^ (~e & g);
+            const temp1 = (h + S1 + ch + SHA256_K[i]! + w[i]!) >>> 0;
+            const S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
+            const maj = (a & b) ^ (a & c) ^ (b & c);
+            const temp2 = (S0 + maj) >>> 0;
+            h = g; g = f; f = e; e = (d + temp1) >>> 0; d = c; c = b; b = a; a = (temp1 + temp2) >>> 0;
+        }
+        h0 = (h0 + a) >>> 0; h1 = (h1 + b) >>> 0; h2 = (h2 + c) >>> 0; h3 = (h3 + d) >>> 0;
+        h4 = (h4 + e) >>> 0; h5 = (h5 + f) >>> 0; h6 = (h6 + g) >>> 0; h7 = (h7 + h) >>> 0;
+    }
+    return [h0, h1, h2, h3, h4, h5, h6, h7].map((x) => x.toString(16).padStart(8, "0")).join("");
+}
+
+export function createTier4DryRunPreview(plan: Tier4BatchMutationPlan, nowMs = Date.now()) {
+    if (!plan || !Array.isArray(plan.docIds) || !Array.isArray(plan.blockIds) || !Array.isArray(plan.diffs)) {
+        throw new Tier4AuthorizationError("Invalid Tier 4 batch mutation plan");
+    }
+    if (plan.diffs.length === 0) throw new Tier4AuthorizationError("Tier 4 batch mutation plan must include non-empty diffs for Dry-Run preview");
+    const docIds = [...new Set(plan.docIds.filter(Boolean))];
+    const blockIds = [...new Set(plan.blockIds.filter(Boolean))];
+    const previewDigest = sha256Hex(JSON.stringify({ scope: plan.scope, operation: plan.operation, docIds, blockIds, diffs: plan.diffs }));
+    return { scope: plan.scope, operation: plan.operation, docCount: docIds.length, blockCount: blockIds.length, docIds, blockIds, diffs: [...plan.diffs], allRollbackable: plan.diffs.every((d) => d.rollbackable === true), previewDigest, createdAt: nowMs };
+}
+
+export function isTier4BatchRequired(payload: Pick<AiChatPayload, "requiresBatchConfirm" | "batchMutation">): boolean {
+    if (payload.requiresBatchConfirm === true) return true;
+    const m = payload.batchMutation;
+    return Boolean(m && (m.scope === "cross_doc_batch" || m.scope === "same_doc_batch" || m.docIds.length > 1 || m.blockIds.length > 1));
+}
+
+export function assertTier4BatchAuthorized(plan: Tier4BatchMutationPlan | undefined, auth: Tier4BatchAuthorization | undefined, nowMs = Date.now()) {
+    if (!plan) throw new Tier4AuthorizationError("Batch mutation requires explicit Dry-Run plan and human secondary authorization");
+    const preview = createTier4DryRunPreview(plan, nowMs);
+    if (!auth || auth.confirmed !== true || auth.authorizedBy !== "human" || !auth.token?.trim()) {
+        throw new Tier4AuthorizationError("Missing human secondary authorization for Tier 4 batch operation");
+    }
+    if (auth.previewDigest !== preview.previewDigest) throw new Tier4AuthorizationError("Dry-Run preview digest mismatch; re-preview required before execution");
+    if (typeof auth.expiresAt !== "number" || !Number.isFinite(auth.expiresAt) || nowMs > auth.expiresAt) throw new Tier4AuthorizationError("Tier 4 secondary authorization token expired");
+    return preview;
+}
+
+function computeSourceHash16(text: string): string { return sha256Hex(String(text || "")).slice(0, 16); }
+function resolveTemplateForTask(taskType: AiTaskType): "T1" | "T2" | "T3" | "T6" | "T7" {
+    if (taskType === "question_gen") return "T7";
+    if (taskType === "extract") return "T3";
+    if (taskType === "format") return "T2";
+    if (taskType === "summary" || taskType === "socratic") return "T1";
+    return "T6";
 }
 
 /* ========================================================================= */
@@ -1931,6 +2033,10 @@ export class LvAiRouter {
         }
     }
 
+    assertTier4BatchAuthorized(plan: Tier4BatchMutationPlan | undefined, auth: Tier4BatchAuthorization | undefined): void {
+        assertTier4BatchAuthorized(plan, auth);
+    }
+
     clearCache(): void {
         this.cache.clear();
         this.lastKnownEpoch = getRouterKnownEpoch();
@@ -1979,15 +2085,20 @@ export class LvAiRouter {
             stats.activeRequests++;
             stats.totalRequests++;
             try {
+                const taskType: AiTaskType = hubPayload?.taskType || "chat";
+                if (isTier4BatchRequired(hubPayload || {})) {
+                    assertTier4BatchAuthorized(hubPayload?.batchMutation, hubPayload?.batchAuth);
+                }
                 const piiPolicy = hubPayload?.piiPolicy || "standard";
                 const safeText = buildHubContextInput(hubPayload?.context, piiPolicy, 12000);
-                const taskType: AiTaskType = hubPayload?.taskType === "block_skill" ? "chat" : (hubPayload?.taskType || "chat");
-                const allowFree = hubPayload?.allowFreePool === true && routerRef.config.publicFree?.enabled === true;
+                const allowFree = taskType === "block_skill" ? false : (hubPayload?.allowFreePool === true && routerRef.config.publicFree?.enabled === true);
                 const preferredProvider = mapPreferredTierToProvider(hubPayload?.preferredTier);
+                const templateId = resolveTemplateForTask(taskType);
+                const sourceHash = computeSourceHash16(hubPayload?.context?.focusBlockContent || "");
 
                 if (hubPayload?.signal?.aborted) {
                     return {
-                        templateId: "T6",
+                        templateId,
                         headline: "已取消，未发起写回",
                         state: "done",
                         outcome: { cancelReason: hubPayload?.cancelReasonHint || "user", completeness: 0 },
@@ -2001,8 +2112,10 @@ export class LvAiRouter {
                             promptId: hubPayload?.promptId || "legacy",
                             promptVersion: hubPayload?.promptVersion || 1,
                             generatedAt: new Date().toISOString(),
-                            sourceHash: "",
+                            sourceHash,
                             aiSourceAttr: "editor",
+                            capability: hubPayload?.capability || "L3",
+                            docAttributes: hubPayload?.context?.docAttributes || hubPayload?.docAttributes || {},
                             offlineDegraded: false,
                             savedToDisk: false,
                             errorReason: "aborted",
@@ -2021,11 +2134,19 @@ export class LvAiRouter {
                     expectedOrigin: hubPayload?.expectedOrigin,
                     signal: hubPayload?.signal,
                     onChunk: hubPayload?.onChunk,
+                    capability: hubPayload?.capability,
+                    promptId: hubPayload?.promptId,
+                    promptVersion: hubPayload?.promptVersion,
+                    piiPolicy,
+                    docAttributes: hubPayload?.context?.docAttributes || hubPayload?.docAttributes,
+                    requiresBatchConfirm: hubPayload?.requiresBatchConfirm,
+                    batchMutation: hubPayload?.batchMutation,
+                    batchAuth: hubPayload?.batchAuth,
                 });
 
                 if (hubPayload?.signal?.aborted || chatRes.error === "aborted") {
                     return {
-                        templateId: "T6",
+                        templateId,
                         headline: "已取消，未发起写回",
                         state: "done",
                         outcome: { cancelReason: hubPayload?.cancelReasonHint || "user", completeness: 0 },
@@ -2039,8 +2160,10 @@ export class LvAiRouter {
                             promptId: hubPayload?.promptId || "legacy",
                             promptVersion: hubPayload?.promptVersion || 1,
                             generatedAt: new Date().toISOString(),
-                            sourceHash: "",
+                            sourceHash,
                             aiSourceAttr: "editor",
+                            capability: hubPayload?.capability || "L3",
+                            docAttributes: hubPayload?.context?.docAttributes || hubPayload?.docAttributes || {},
                             offlineDegraded: false,
                             savedToDisk: false,
                             errorReason: "aborted",
@@ -2055,7 +2178,7 @@ export class LvAiRouter {
                     parsed = validator(chatRes.content);
                 }
                 return {
-                    templateId: "T6",
+                    templateId,
                     headline: (isRealSuccess ? (chatRes.content || "AI 已完成") : `离线/未配置 (${chatRes.error || "未配置模型"})`).slice(0, 40),
                     state: isRealSuccess ? "done" : "failedFallback",
                     controls: { canStop: false, canBackground: false, canRetry: !isRealSuccess },
@@ -2068,8 +2191,10 @@ export class LvAiRouter {
                         promptId: hubPayload?.promptId || "legacy",
                         promptVersion: hubPayload?.promptVersion || 1,
                         generatedAt: new Date().toISOString(),
-                        sourceHash: "",
+                        sourceHash,
                         aiSourceAttr: "editor",
+                        capability: hubPayload?.capability || "L3",
+                        docAttributes: hubPayload?.context?.docAttributes || hubPayload?.docAttributes || {},
                         offlineDegraded: !isRealSuccess,
                         savedToDisk: false,
                         errorReason: isRealSuccess ? undefined : (chatRes.error || "offline_or_unconfigured"),
@@ -2092,12 +2217,18 @@ export class LvAiRouter {
                 promptId: `block-skill:${skillOpts?.skillId || "default"}`,
                 promptVersion: 1,
                 context: {
-                    focusBlockContent: skillOpts?.focusBlockContent || "",
-                    docAttributes: { blockId: skillOpts?.blockId, blockType: skillOpts?.blockType },
+                    focusBlockContent: skillOpts?.focusBlockContent || `[${skillOpts?.blockType || "block"}] ${skillOpts?.blockId || "0"}`,
+                    docAttributes: { blockId: skillOpts?.blockId || "", blockType: skillOpts?.blockType || "" },
                 },
-                piiPolicy: "standard",
+                piiPolicy: skillOpts?.piiPolicy || "standard",
                 allowFreePool: false,
+                requiresBatchConfirm: skillOpts?.requiresBatchConfirm,
+                batchMutation: skillOpts?.batchMutation,
+                batchAuth: skillOpts?.batchAuth,
+                expectedOrigin: skillOpts?.expectedOrigin,
+                cancelReasonHint: skillOpts?.cancelReasonHint,
                 signal: skillOpts?.signal,
+                onChunk: skillOpts?.onChunk,
             }),
             probeAllTiers: () => routerRef.testAllTiers(),
             getStats: () => ({ ...stats }),
@@ -2107,6 +2238,9 @@ export class LvAiRouter {
     }
 
     async runTask(hubPayload: any, validator?: (raw: string) => any): Promise<any> {
+        if (isTier4BatchRequired(hubPayload || {})) {
+            assertTier4BatchAuthorized(hubPayload?.batchMutation, hubPayload?.batchAuth);
+        }
         const hub = this.getHubDelegate();
         if (hub && typeof hub.runTask === "function") {
             return hub.runTask(hubPayload, validator);
@@ -2114,17 +2248,28 @@ export class LvAiRouter {
         const piiPolicy = hubPayload?.piiPolicy || "standard";
         const safeText = buildHubContextInput(hubPayload?.context, piiPolicy, 12000);
         const allowFree = hubPayload?.allowFreePool === true && this.config.publicFree?.enabled === true;
+        const taskType: AiTaskType = hubPayload?.taskType || "chat";
         const chatRes = await this.chat({
             messages: [{ role: "user", content: safeText }],
-            taskType: hubPayload?.taskType === "block_skill" ? "chat" : hubPayload?.taskType,
+            taskType,
             preferredProvider: mapPreferredTierToProvider(hubPayload?.preferredTier),
             preferredTier: hubPayload?.preferredTier,
             allowPublicFree: allowFree,
             signal: hubPayload?.signal,
             onChunk: hubPayload?.onChunk,
+            source: hubPayload?.sourcePlugin,
+            expectedOrigin: hubPayload?.expectedOrigin,
+            capability: hubPayload?.capability,
+            promptId: hubPayload?.promptId,
+            promptVersion: hubPayload?.promptVersion,
+            piiPolicy,
+            docAttributes: hubPayload?.context?.docAttributes || hubPayload?.docAttributes,
+            requiresBatchConfirm: hubPayload?.requiresBatchConfirm,
+            batchMutation: hubPayload?.batchMutation,
+            batchAuth: hubPayload?.batchAuth,
         });
         return {
-            templateId: "T6",
+            templateId: resolveTemplateForTask(taskType),
             headline: (chatRes.content || "").slice(0, 40),
             state: chatRes.ok ? "done" : "failedFallback",
             controls: { canStop: false, canBackground: false, canRetry: true },
@@ -2137,8 +2282,10 @@ export class LvAiRouter {
                 promptId: hubPayload?.promptId || "legacy",
                 promptVersion: hubPayload?.promptVersion || 1,
                 generatedAt: new Date().toISOString(),
-                sourceHash: "",
+                sourceHash: computeSourceHash16(hubPayload?.context?.focusBlockContent || ""),
                 aiSourceAttr: "editor",
+                capability: hubPayload?.capability || "L3",
+                docAttributes: hubPayload?.context?.docAttributes || hubPayload?.docAttributes || {},
             },
             parsed: validator && chatRes.content ? validator(chatRes.content) : undefined,
         };

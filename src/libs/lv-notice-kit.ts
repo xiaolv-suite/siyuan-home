@@ -7909,6 +7909,9 @@ const blockAssistantOwners = new Set<string>();
 const blockAssistantDisableHooks = new Set<() => void>();
 const blockAssistantBadgeProviders = new Map<string, LvBaBadgeProvider>();
 
+class Tier4AuthorizationError extends Error {
+    constructor(message: string) { super(message); this.name = "Tier4AuthorizationError"; }
+}
 function ensureNoticeKitAiHubMounted(): any {
     const g = typeof globalThis !== "undefined" ? (globalThis as any) : null;
     const w = typeof window !== "undefined" ? (window as any) : null;
@@ -7924,20 +7927,34 @@ function ensureNoticeKitAiHubMounted(): any {
         async runTask(hubPayload: any): Promise<any> {
             stats.activeRequests++; stats.totalRequests++;
             try {
-                const text = String(hubPayload?.context?.focusBlockContent || "").slice(0, 12000);
+                if (hubPayload?.requiresBatchConfirm === true || hubPayload?.batchMutation) {
+                    const gateRouter = w?.getSharedAiRouter?.();
+                    if (typeof gateRouter?.assertTier4BatchAuthorized !== "function") throw new Tier4AuthorizationError("Tier 4 authorization gate unavailable; batch request rejected");
+                    gateRouter.assertTier4BatchAuthorized(hubPayload?.batchMutation, hubPayload?.batchAuth);
+                }
+                const piiPolicy = hubPayload?.piiPolicy === "none" ? "none" : (hubPayload?.piiPolicy === "strict" ? "strict" : "standard");
+                const ctx = hubPayload?.context || {};
+                const focusRaw = String(ctx.focusBlockContent || "");
+                const focus = (piiPolicy === "none" ? focusRaw : focusRaw
+                    .replace(/\b(sk-[a-zA-Z0-9_-]{20,}|ghp_[a-zA-Z0-9]{30,}|Bearer\s+[a-zA-Z0-9._-]{20,})\b/g, "[KEY_REDACTED]")
+                    .replace(/(?<!\d)(1[3-9]\d)(\d{4})(\d{4})(?!\d)/g, "$1****$3")).slice(0, 12000);
+                const docAttributes = ctx.docAttributes || hubPayload?.docAttributes || {};
+                const text = focus.slice(0, 12000);
                 const prefTier = hubPayload?.preferredTier;
+                const taskType = hubPayload?.taskType || "chat";
+                const templateId = taskType === "block_skill" ? "T6" : "T1";
                 const prefProv = prefTier === "siyuan_editor" || prefTier === "siyuan_legacy" ? "siyuan" : prefTier;
-                if (hubPayload?.signal?.aborted) return { templateId: "T6", headline: "已取消，未发起写回", state: "done", outcome: { cancelReason: hubPayload?.cancelReasonHint || "user", completeness: 0 }, controls: { canStop: false, canBackground: false, canRetry: true }, evidence: [], blocks: [], actions: [], meta: { provider: "siyuan_editor", model: "aborted", promptId: hubPayload?.promptId || "legacy", promptVersion: hubPayload?.promptVersion || 1, generatedAt: new Date().toISOString(), sourceHash: "", aiSourceAttr: "editor", savedToDisk: false, errorReason: "aborted" } };
+                if (hubPayload?.signal?.aborted) return { templateId: "T6", headline: "已取消，未发起写回", state: "done", outcome: { cancelReason: hubPayload?.cancelReasonHint || "user", completeness: 0 }, controls: { canStop: false, canBackground: false, canRetry: true }, evidence: [], blocks: [], actions: [], meta: { provider: "siyuan_editor", model: "aborted", promptId: hubPayload?.promptId || "legacy", promptVersion: hubPayload?.promptVersion || 1, generatedAt: new Date().toISOString(), sourceHash: focusRaw.slice(0, 16), aiSourceAttr: "editor", savedToDisk: false, errorReason: "aborted" } };
                 const router = w?.getSharedAiRouter?.();
                 if (router?.chat) {
-                    const res = await router.chat({ messages: [{ role: "user", content: text }], taskType: hubPayload?.taskType === "block_skill" ? "chat" : (hubPayload?.taskType || "chat"), preferredProvider: prefProv, preferredTier: prefTier, allowPublicFree: hubPayload?.allowFreePool === true, source: hubPayload?.sourcePlugin, expectedOrigin: hubPayload?.expectedOrigin, signal: hubPayload?.signal, onChunk: hubPayload?.onChunk });
-                    return { templateId: "T1", headline: res.ok ? "已完成" : "已降级本地草稿", state: res.ok ? "done" : "failedFallback", outcome: { completeness: res.ok ? 1 : 0 }, controls: { canStop: false, canBackground: false, canRetry: true }, evidence: [], blocks: res.content ? [{ type: "markdown", text: res.content }] : [], actions: [], meta: { provider: res.provider === "siyuan" ? "siyuan_editor" : res.provider, model: res.model, promptId: hubPayload?.promptId || "legacy", promptVersion: hubPayload?.promptVersion || 1, generatedAt: new Date().toISOString(), sourceHash: "", aiSourceAttr: "editor", offlineDegraded: !res.ok, savedToDisk: false, errorReason: res.error } };
+                    const res = await router.chat({ messages: [{ role: "user", content: text }], taskType, preferredProvider: prefProv, preferredTier: prefTier, allowPublicFree: taskType === "block_skill" ? false : hubPayload?.allowFreePool === true, source: hubPayload?.sourcePlugin, expectedOrigin: hubPayload?.expectedOrigin, signal: hubPayload?.signal, onChunk: hubPayload?.onChunk, capability: hubPayload?.capability, promptId: hubPayload?.promptId, promptVersion: hubPayload?.promptVersion, piiPolicy, docAttributes });
+                    return { templateId, headline: res.ok ? "已完成" : "已降级本地草稿", state: res.ok ? "done" : "failedFallback", outcome: { completeness: res.ok ? 1 : 0 }, controls: { canStop: false, canBackground: false, canRetry: true }, evidence: [], blocks: res.content ? [{ type: "markdown", text: res.content }] : [], actions: [], meta: { provider: res.provider === "siyuan" ? "siyuan_editor" : res.provider, model: res.model, promptId: hubPayload?.promptId || "legacy", promptVersion: hubPayload?.promptVersion || 1, generatedAt: new Date().toISOString(), sourceHash: focusRaw.slice(0, 16), aiSourceAttr: "editor", offlineDegraded: !res.ok, savedToDisk: false, errorReason: res.error } };
                 }
                 if (prefProv && prefProv !== "siyuan" && prefProv !== "rule_fallback") assertLvAiChannelAllowed({ source: hubPayload?.sourcePlugin, channel: prefProv, expectedOrigin: hubPayload?.expectedOrigin });
                 const aiChunk = await loadLvKitChunk("lv-kit-ai-hub").catch((): any => null);
                 const syContent = aiChunk ? await aiChunk.lvEditorChatFallback(text, hubPayload?.signal, true) : "";
-                if (syContent) return { templateId: "T1", headline: "已完成", state: "done", outcome: { completeness: 1 }, controls: { canStop: false, canBackground: false, canRetry: true }, evidence: [], blocks: [{ type: "markdown", text: syContent }], actions: [], meta: { provider: "siyuan_editor", model: "siyuan-editor", promptId: hubPayload?.promptId || "legacy", promptVersion: hubPayload?.promptVersion || 1, generatedAt: new Date().toISOString(), sourceHash: "", aiSourceAttr: "editor", offlineDegraded: false, savedToDisk: false } };
-                return { templateId: "T6", headline: "当前离线或通道不可用", state: "failedFallback", outcome: { completeness: 0 }, controls: { canStop: false, canBackground: false, canRetry: true }, evidence: [], blocks: [], actions: [], meta: { provider: "rule_fallback", model: "local-heuristic-engine", promptId: hubPayload?.promptId || "legacy", promptVersion: hubPayload?.promptVersion || 1, generatedAt: new Date().toISOString(), sourceHash: "", aiSourceAttr: "editor", offlineDegraded: true, savedToDisk: false, errorReason: "offline_fallback" } };
+                if (syContent) return { templateId, headline: "已完成", state: "done", outcome: { completeness: 1 }, controls: { canStop: false, canBackground: false, canRetry: true }, evidence: [], blocks: [{ type: "markdown", text: syContent }], actions: [], meta: { provider: "siyuan_editor", model: "siyuan-editor", promptId: hubPayload?.promptId || "legacy", promptVersion: hubPayload?.promptVersion || 1, generatedAt: new Date().toISOString(), sourceHash: focusRaw.slice(0, 16), aiSourceAttr: "editor", offlineDegraded: false, savedToDisk: false } };
+                return { templateId: "T6", headline: "当前离线或通道不可用", state: "failedFallback", outcome: { completeness: 0 }, controls: { canStop: false, canBackground: false, canRetry: true }, evidence: [], blocks: [], actions: [], meta: { provider: "rule_fallback", model: "local-heuristic-engine", promptId: hubPayload?.promptId || "legacy", promptVersion: hubPayload?.promptVersion || 1, generatedAt: new Date().toISOString(), sourceHash: focusRaw.slice(0, 16), aiSourceAttr: "editor", offlineDegraded: true, savedToDisk: false, errorReason: "offline_fallback" } };
             } finally { stats.activeRequests = Math.max(0, stats.activeRequests - 1); }
         },
         async runBlockSkill(skillOpts: any): Promise<any> {
@@ -7953,7 +7970,7 @@ function ensureNoticeKitAiHubMounted(): any {
                     focusBlockContent: skillOpts?.focusBlockContent || `[${skillOpts?.blockType}] ${skillOpts?.blockId}`,
                     docAttributes: { blockId: skillOpts?.blockId, blockType: skillOpts?.blockType },
                 },
-                piiPolicy: "standard",
+                piiPolicy: skillOpts?.piiPolicy || "standard",
                 allowFreePool: false,
                 requiresBatchConfirm: skillOpts?.requiresBatchConfirm,
                 batchMutation: skillOpts?.batchMutation,

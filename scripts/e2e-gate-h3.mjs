@@ -41,7 +41,7 @@ function copyDistAndWritePetals(wsDir) {
                 {
                     name: PLUGIN_ID,
                     displayName: manifest.displayName?.["zh-CN"] || "小驴管家",
-                    version: manifest.version || "0.5.205",
+                    version: manifest.version || "0.5.206",
                     enabled: true,
                     incompatible: false,
                     disabledInPublish: true,

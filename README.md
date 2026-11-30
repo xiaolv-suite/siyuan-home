@@ -8,10 +8,10 @@
 
 家庭私有资料沉淀 · 成员中心视角 · 客观规则衍生提醒 · 闭环业务办理
 
-**当前版本：v0.5.205** ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
+**当前版本：v0.5.206** ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v0.5.205-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v0.5.206-blue)](./CHANGELOG.md)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
 [![License: MIT](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
 
@@ -25,14 +25,15 @@
 
 ---
 
-## 🚀 本次更新要点（v0.5.205 · 2026-11-30 v4.0 正式版）
+## 🚀 本次更新要点（v0.5.206 · 2026-11-30 v4.0.1 正式版）
 
-- **财务 7 表并发合并缓存与零误漏计**：5s TTL 在途合并缓存+并行拉取、写入自动失效、修复无日期行漏计并消除切 Tab 无效重算（完整保持 31 台账 Schema）；
-- **手机端通用台账卡片与减负瘦身**：`390×844` 自动切换竖排卡片（支持全选/步进/详情），默认折叠 13 个 `planned` 骨架，清理 9 个废弃组件与死样式；
-- **v4.0 底座大瘦身与安全走廊**：同步最新 `lv-kit`（`172.73 KiB` 主入口、`14.65 KB` `ui/lv-ui.ts`、Task Horizon 3 项兼容、块助手右槽 `8px` 悬停安全走廊），保持 `disabledInPublish: true` 与 0 `:has(`。
+- **底座开关思源磁盘持久化（防动态端口重启复位）**：同步最新 `lv-kit`，块助手与生态开关落盘至 `/data/storage/petal/lv-kit-prefs.json`（配 `explicitWriteEpoch` 竞态防线），动态端口重启清空 `localStorage` 后不再复位；
+- **块助手资产库上架「超级块制卡」**：同步 `make-superblock-card` 动作目录（支持只读拦截与批量），保持 `disabledInPublish: true` 与 0 `:has(`。
 
 <details>
-<summary>展开查看历史版本更新记录（v0.5.204 及更早版本 · 完整记录见 CHANGELOG.md）</summary>
+<summary>展开查看历史版本更新记录（v0.5.205 及更早版本 · 完整记录见 CHANGELOG.md）</summary>
+
+- **v0.5.205**：第四版（v4.0）财务 7 表并发缓存、手机端通用台账卡片、清理 9 个废弃组件与 `lv-kit` 底座升级。
 
 - **v0.5.204**：v3.1 止血与全生态真机/桌面窄屏 bug 清零、底座块助手方案 B。
 

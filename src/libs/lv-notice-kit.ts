@@ -564,6 +564,8 @@ export function setLvEcosystemToggles(patch: Partial<LvEcosystemToggles>): LvEco
             bumpLvAiConfigEpoch("ai_privacy_toggle", { aiSiyuanOnly: next.aiSiyuanOnly });
         }
     }
+    if (typeof patch.blockAssistant === "boolean") getBaSharedState().cachedEnabled = patch.blockAssistant;
+    notifyPrefsDirty();
     applyEcosystemToggleSideEffects(next);
     return next;
 }
@@ -728,7 +730,7 @@ function buildChunkHostBridge(): any {
         escapeSql, formatXiaolvLifeLogText, formatXiaolvLifeLogMarkdown, isLaunchpadOnboardingDone, markLaunchpadOnboardingDonePermanently,
         lvOmnisearch, lvAutomation, customConfigSections: getSharedCustomConfigSections(), showDocTreeNativeMenu, sanitizeFileNameSegment, lvBlockAssistant,
         getDoubleClickActionId, setDoubleClickActionId, syncEntryOpenState, openQuickWorkspaceConfig,
-        readBlockAssistantEnabled,
+        readBlockAssistantEnabled, getBaSharedState, applyEcosystemToggleSideEffects,
         setBlockAssistantEnabledInternal: (next: boolean, opts?: { keepStoreDialog?: boolean }) => { getBlockAssistantHub(); (window as any)?.__LV_BA_SET_ENABLED__?.(next, opts); },
         DEFAULT_DOUBLE_CLICK_ACTION_ID, DOUBLE_CLICK_ACTION_DISABLED,
         sharedBlockActions: ba.sharedBlockActions, blockAssistantOwners: ba.owners, customRegisteredActionIds: ba.customRegisteredActionIds,
@@ -4214,6 +4216,7 @@ export const lvLaunchpad = {
         if (hostPid) { try { autoBaDispose = getBlockAssistantHub().ensureLeader(hostPid); } catch {} }
         const nativeBaDispose = registerBaNativeSlotsHost(host);
         ensureBlockAssistantAltBFallback();
+        if (!(getBaSharedState() as any).prefsSynced) runWithBaStoreChunk((c) => c.syncPrefsFromDisk?.());
         let urlCleanup: (() => void) | null = null;
         if (host?.eventBus?.on) {
             const onUrl = (ev: CustomEvent<{ url?: string }>) => {
@@ -7028,13 +7031,14 @@ const BLOCK_ASSISTANT_MASTER_STORAGE_KEY = "lv_block_assistant_enabled_v1";
 
 function invalidateBlockAssistantConfigCache(key?: string | null): void {
     if (!key || key === BLOCK_ASSISTANT_MASTER_STORAGE_KEY) getBaSharedState().cachedEnabled = null;
+    if (!key || key === LV_ECOSYSTEM_TOGGLES_KEY || key === BLOCK_ASSISTANT_MASTER_STORAGE_KEY) cachedEcosystemToggles = null;
     if (!key || key === "lv_block_assistant_store_v1" || key === "lv_block_action_store_v1") {
         getInitializedChunkSync("lv-kit-ba-store")?.invalidateStoreConfigCache?.();
     }
 }
 
 function readBlockAssistantEnabled(): boolean {
-    const ba = getBaSharedState();
+    const ba = getBaSharedState() as any;
     if (ba.cachedEnabled !== null) return ba.cachedEnabled;
     try {
         if (typeof localStorage === "undefined") return false;
@@ -7042,6 +7046,7 @@ function readBlockAssistantEnabled(): boolean {
         if (raw === "true") { ba.cachedEnabled = true; return true; }
         if (raw === "false") { ba.cachedEnabled = false; return false; }
         const migrated = Boolean(getInitializedChunkSync("lv-kit-ba-store")?.hasLegacyBlockAssistantCustomization?.(localStorage));
+        if (!migrated) ba.noExplicitLs = true;
         try { localStorage.setItem(BLOCK_ASSISTANT_MASTER_STORAGE_KEY, migrated ? "true" : "false"); } catch {}
         ba.cachedEnabled = migrated;
         return migrated;
@@ -7050,12 +7055,22 @@ function readBlockAssistantEnabled(): boolean {
 
 function writeBlockAssistantEnabled(enabled: boolean): void {
     const normalized = Boolean(enabled);
-    getBaSharedState().cachedEnabled = normalized;
+    const ba = getBaSharedState() as any;
+    ba.cachedEnabled = normalized;
+    ba.noExplicitLs = false;
+    cachedEcosystemToggles = null;
     try {
         if (typeof localStorage !== "undefined") {
             localStorage.setItem(BLOCK_ASSISTANT_MASTER_STORAGE_KEY, normalized ? "true" : "false");
         }
     } catch { /* ignore */ }
+}
+
+function notifyPrefsDirty(): void {
+    const ba = getBaSharedState() as any;
+    ba.writeEpoch = (ba.writeEpoch || 0) + 1;
+    ba.noExplicitLs = false;
+    runWithBaStoreChunk((c) => c.savePrefsToDisk?.(ba.writeEpoch));
 }
 
 export interface LvBaBadgeResult { isCard?: boolean; dotColor?: string; tooltipHint?: string; }
@@ -7105,7 +7120,7 @@ function normalizeBlockActionId(raw: unknown): string {
 function normalizeDoubleClickActionId(raw: unknown): string {
     return getInitializedChunkSync("lv-kit-ba-store")?.normalizeDoubleClickActionId?.(raw) ?? (String(raw ?? "").trim() || DEFAULT_DOUBLE_CLICK_ACTION_ID);
 }
-const BA_FALLBACK_ENABLED = "morph-block-type,focus-block,copy-embed-ref,toggle-block-fold,duplicate-block,native-move-up,native-move-down,insert-block-above,insert-block-below,cut-block,delete-block,copy-block-content,copy-block-ref,copy-plain-text,copy-block-id,edit-card-qa,make-cloze,make-occlusion,add-to-deck,to-exam-question,exam-ai-generate,to-glean-library,ghostreader-explain,capture-quote-common,contacts-interaction,bind-checkin-item,add-memo,copy-code-for-snippet,community-mindmap,plugin-pangu-spacing,plugin-convert-punctuation,plugin-database-attr,plugin-wordcount,plugin-table-format,plugin-toc-locate,plugin-mermaid-zoom".split(",");
+const BA_FALLBACK_ENABLED = "morph-block-type,focus-block,copy-embed-ref,toggle-block-fold,duplicate-block,native-move-up,native-move-down,insert-block-above,insert-block-below,cut-block,delete-block,copy-block-content,copy-block-ref,copy-plain-text,copy-block-id,edit-card-qa,make-cloze,make-occlusion,make-superblock-card,add-to-deck,to-exam-question,exam-ai-generate,to-glean-library,ghostreader-explain,capture-quote-common,contacts-interaction,bind-checkin-item,add-memo,copy-code-for-snippet,community-mindmap,plugin-pangu-spacing,plugin-convert-punctuation,plugin-database-attr,plugin-wordcount,plugin-table-format,plugin-toc-locate,plugin-mermaid-zoom".split(",");
 function defaultBaStoreConfig(): BlockActionStoreConfig {
     return {
         version: 1,
@@ -7516,23 +7531,23 @@ export interface BlockMorphTarget {
     formatMarkdown: (content: string) => string;
 }
 
-export const BLOCK_MORPH_TARGETS: readonly BlockMorphTarget[] = [
-    { id: "paragraph", name: "普通正文", glyph: "¶", shortcut: "0", category: "basic", description: "常规段落文本，清除标题与列表符号", formatMarkdown: (c) => c },
-    { id: "task", name: "待办任务", glyph: "☑", shortcut: "T", category: "basic", description: "带复选框的任务清单项 (* [ ])", formatMarkdown: (c) => `* [ ] ${c}` },
-    { id: "list", name: "无序列表", glyph: "•", shortcut: "U", category: "basic", description: "圆点项目符号无序列表 (*)", formatMarkdown: (c) => `* ${c}` },
-    { id: "ordered-list", name: "有序列表", glyph: "1.", shortcut: "O", category: "basic", description: "递增数字顺序列表 (1.)", formatMarkdown: (c) => `1. ${c}` },
-    { id: "h1", name: "一级标题", glyph: "H1", shortcut: "1", category: "heading", description: "最高级别大纲章节标题 (#)", formatMarkdown: (c) => `# ${c}` },
-    { id: "h2", name: "二级标题", glyph: "H2", shortcut: "2", category: "heading", description: "核心分区次级标题 (##)", formatMarkdown: (c) => `## ${c}` },
-    { id: "h3", name: "三级标题", glyph: "H3", shortcut: "3", category: "heading", description: "小节与知识点标题 (###)", formatMarkdown: (c) => `### ${c}` },
-    { id: "h4", name: "四级标题", glyph: "H4", shortcut: "4", category: "heading", description: "细分小标题 (####)", formatMarkdown: (c) => `#### ${c}` },
-    { id: "h5", name: "五级标题", glyph: "H5", shortcut: "5", category: "heading", description: "五级辅助段标 (#####)", formatMarkdown: (c) => `##### ${c}` },
-    { id: "h6", name: "六级标题", glyph: "H6", shortcut: "6", category: "heading", description: "六级末级段标 (######)", formatMarkdown: (c) => `###### ${c}` },
-    { id: "quote", name: "引述高亮", glyph: "❝", shortcut: "Q", category: "container", description: "带侧边线的引文/重点批注块 (>)", formatMarkdown: (c) => c.split(/\r?\n/).map(l => l.trim() ? `> ${l}` : ">").join("\n") },
-    { id: "callout", name: "提示块", glyph: "💡", shortcut: "N", category: "container", description: "带高亮背景与图标的提示容器 (> [!NOTE])", formatMarkdown: (c) => `> [!NOTE]\n> ${c}` },
-    { id: "code", name: "代码块", glyph: "</>", shortcut: "C", category: "container", description: "等宽代码高亮容器 (```)", formatMarkdown: (c) => "```\n" + c + "\n```" },
-    { id: "math", name: "数学公式", glyph: "∑", shortcut: "M", category: "container", description: "LaTeX 块级居中数学公式 ($$)", formatMarkdown: (c) => "$$\n" + c + "\n$$" },
-    { id: "superblock", name: "超级块", glyph: "⊞", shortcut: "S", category: "container", description: "将块包装为超级块布局容器 ({{{ ... }}})", formatMarkdown: (c) => `{{{\n${c}\n}}}` },
-];
+export const BLOCK_MORPH_TARGETS: readonly BlockMorphTarget[] = ([
+    ["paragraph", "普通正文", "¶", "0", "basic", (c: string) => c],
+    ["task", "待办任务", "☑", "T", "basic", (c: string) => `* [ ] ${c}`],
+    ["list", "无序列表", "•", "U", "basic", (c: string) => `* ${c}`],
+    ["ordered-list", "有序列表", "1.", "O", "basic", (c: string) => `1. ${c}`],
+    ["h1", "一级标题", "H1", "1", "heading", (c: string) => `# ${c}`],
+    ["h2", "二级标题", "H2", "2", "heading", (c: string) => `## ${c}`],
+    ["h3", "三级标题", "H3", "3", "heading", (c: string) => `### ${c}`],
+    ["h4", "四级标题", "H4", "4", "heading", (c: string) => `#### ${c}`],
+    ["h5", "五级标题", "H5", "5", "heading", (c: string) => `##### ${c}`],
+    ["h6", "六级标题", "H6", "6", "heading", (c: string) => `###### ${c}`],
+    ["quote", "引述高亮", "❝", "Q", "container", (c: string) => c.split(/\r?\n/).map(l => l.trim() ? `> ${l}` : ">").join("\n")],
+    ["callout", "提示块", "💡", "N", "container", (c: string) => `> [!NOTE]\n> ${c}`],
+    ["code", "代码块", "</>", "C", "container", (c: string) => "```\n" + c + "\n```"],
+    ["math", "数学公式", "∑", "M", "container", (c: string) => "$$\n" + c + "\n$$"],
+    ["superblock", "超级块", "⊞", "S", "container", (c: string) => `{{{\n${c}\n}}}`],
+] as const).map(([id, name, glyph, shortcut, category, formatMarkdown]) => ({ id, name, glyph, shortcut, category, description: name, formatMarkdown }));
 
 export function extractCoreMarkdown(rawMd: string): string {
     if (!rawMd || typeof rawMd !== "string") return "";
@@ -7733,6 +7748,7 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
     const setBlockAssistantEnabledInternal = (next: boolean, opts?: { keepStoreDialog?: boolean }): void => {
         const enabled = Boolean(next);
         writeBlockAssistantEnabled(enabled);
+        notifyPrefsDirty();
         if (!enabled) {
             disposeBlockAssistantUi(opts);
         } else {
@@ -7842,6 +7858,11 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
             }
             scanPlugins(true);
             syncSharedCapsuleState();
+            if (!(ba as any).prefsSynced) {
+                const sc = getInitializedChunkSync("lv-kit-ba-store");
+                if (sc) sc.syncPrefsFromDisk?.();
+                else if (typeof setTimeout === "function") setTimeout(() => { if (!(ba as any).prefsSynced) runWithBaStoreChunk((c) => c.syncPrefsFromDisk?.()); }, 0);
+            }
             return () => {
                 ba.owners.delete(pluginId);
                 ba.openFns.delete(pluginId);

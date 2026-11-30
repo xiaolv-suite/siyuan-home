@@ -1,4 +1,4 @@
-> **Production Readiness**: **v0.5.205** is guarded by 245+ test suites (1,588+ automated tests) and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
+> **Production Readiness**: **v0.5.206** is guarded by 245+ test suites (1,588+ automated tests) and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
 
 <div align="center">
 
@@ -8,7 +8,7 @@
 **Private Family Archive · Member-Centric Perspective · Fact-Derived Expiry Reminders · Closed-Loop Action Workflow**
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v0.5.205-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v0.5.206-blue)](./CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-1273%20passed-brightgreen)](./CHANGELOG.md)
 [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
 
@@ -20,11 +20,10 @@
 
 ---
 
-## 🚀 What's New in v0.5.205 (2026-11-30 v4.0 Release)
+## 🚀 What's New in v0.5.206 (2026-11-30 v4.0.1 Release)
 
-- **Financial 7-Ledger Coalesced Cache**: Added 5s TTL in-flight coalesced read cache, parallel loading, write-path invalidation, date-cell fix, and removed redundant tab-switch recalculation across all 31 AV ledgers;
-- **Mobile Ledger Cards & Cleanup**: Added `390×844` vertical card view, folded 13 `planned` experimental modules, and removed 9 dead Svelte components & unused CSS;
-- **v4.0 Shared `lv-kit` Upgrade**: Synced slimmed `lv-kit` (`172.73 KiB` entry, `14.65 KB` `ui/lv-ui.ts`, Task Horizon 3-item compatibility, Block Assistant 8px right-slot hover corridor) with `disabledInPublish: true` and zero `:has(`.
+- **Shared `lv-kit` Disk Persistence for Ecosystem & Block Assistant Toggles**: Persists toggle states to `/data/storage/petal/lv-kit-prefs.json` (with `explicitWriteEpoch` race guard), preventing resets after dynamic-port restarts wipe `localStorage`;
+- **Block Assistant `make-superblock-card` Action**: Added `make-superblock-card` to the Block Assistant action catalog (with readonly guard & batch support), keeping `disabledInPublish: true` and zero `:has(`.
 
 ---
 

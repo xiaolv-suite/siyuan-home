@@ -683,6 +683,7 @@ function getChunkInstanceMap(): Map<string, any> {
 function buildChunkHostBridge(): any {
     const w = typeof window !== "undefined" ? window : ({} as any);
     const d = typeof document !== "undefined" ? document : undefined;
+    const ba = getBaSharedState();
     const setT = typeof setTimeout === "function" ? setTimeout : (typeof window !== "undefined" && typeof window.setTimeout === "function" ? window.setTimeout.bind(window) : w.setTimeout);
     const clrT = typeof clearTimeout === "function" ? clearTimeout : (typeof window !== "undefined" && typeof window.clearTimeout === "function" ? window.clearTimeout.bind(window) : w.clearTimeout);
     const setI = typeof setInterval === "function" ? setInterval : (typeof window !== "undefined" && typeof window.setInterval === "function" ? window.setInterval.bind(window) : w.setInterval);
@@ -717,24 +718,24 @@ function buildChunkHostBridge(): any {
         mountLvAiThinkingCard, getLvAiPresetStages,
         getLaunchpadStates, restoreAllHiddenPlugins, getLaunchpadHub, getSharedLaunchpadRegistry,
         MOBILE_ENTRY_ID, DESKTOP_ENTRY_ID, MOBILE_SHEET_ID, isMobileFrontend, hapticFeedback, getMobileEntryMode, setMobileEntryMode, refreshEntryBadgeDot,
-        getLastMobileTopbarTap: () => lastMobileTopbarTap,
-        setLastMobileTopbarTap: (val: { ts: number; x: number; y: number }) => { lastMobileTopbarTap = val; },
+        getLastMobileTopbarTap: () => getLaunchpadRuntimeBag().lastMobileTopbarTap,
+        setLastMobileTopbarTap: (val: { ts: number; x: number; y: number }) => { getLaunchpadRuntimeBag().lastMobileTopbarTap = val; },
         getLaunchpadRuntimeBag, syncTopBarConvergence, DESKTOP_POPOVER_ID, iconIdCandidates, bedlineDue,
         isDesktopPopoverOpen, closeDesktopLaunchpadPopover, recomputeBallSuppression, wireMobileSuppression, closeMobileSheet,
         showMessage, DEFAULT_LIFELOG_CATEGORIES, getQuickWorkspaceConfig, saveQuickWorkspaceConfig, lvKernelPost, createSafeAbortController,
         getCurrentOpenDocInfo, listOpenNotebooks, resolveDailyNotebookId, openDocumentById, openBlockById, findOrCreateTodayDailyNoteDocId,
         getDailyNoteBucket, invalidateTodayDailyNoteCache, getXiaolvDiaryZoneConfig, setXiaolvDiaryZoneConfig, escapeKitIalValue, buildXiaolvLifeLogAttrs,
         escapeSql, formatXiaolvLifeLogText, formatXiaolvLifeLogMarkdown, isLaunchpadOnboardingDone, markLaunchpadOnboardingDonePermanently,
-        lvOmnisearch, lvAutomation, customConfigSections, showDocTreeNativeMenu, sanitizeFileNameSegment, lvBlockAssistant,
+        lvOmnisearch, lvAutomation, customConfigSections: getSharedCustomConfigSections(), showDocTreeNativeMenu, sanitizeFileNameSegment, lvBlockAssistant,
         getDoubleClickActionId, setDoubleClickActionId, syncEntryOpenState, openQuickWorkspaceConfig,
         readBlockAssistantEnabled,
         setBlockAssistantEnabledInternal: (next: boolean, opts?: { keepStoreDialog?: boolean }) => { getBlockAssistantHub(); (window as any)?.__LV_BA_SET_ENABLED__?.(next, opts); },
         DEFAULT_DOUBLE_CLICK_ACTION_ID, DOUBLE_CLICK_ACTION_DISABLED,
-        sharedBlockActions, blockAssistantOwners, customRegisteredActionIds,
+        sharedBlockActions: ba.sharedBlockActions, blockAssistantOwners: ba.owners, customRegisteredActionIds: ba.customRegisteredActionIds,
         ensureNoticeKitAiHubMounted, getCleanBlockText, isInsidePluginReviewOrPreviewSubtree, isExcludedBlockAssistElement,
         isInsideEditorZeroTouchSubtree, promoteListItemPrimaryAnchor, isIsolatedSettingsOrChildWindow,
-        blockAssistantOpenFns, blockAssistantBadgeProviders,
-        getBlockAssistantLeader: () => blockAssistantLeader,
+        blockAssistantOpenFns: ba.openFns, blockAssistantBadgeProviders: ba.badgeProviders,
+        getBlockAssistantLeader: () => ba.leader,
         invalidateBlockAssistantConfigCache,
         cleanupLegacyBlockAssistantDomResidues: (opts?: { keepStoreDialog?: boolean }) => cleanupLegacyBlockAssistantDomResiduesGlobal(opts),
         cancelPendingCapsuleSchedule: () => { (window as any)?.__LV_BA_CANCEL_SCHEDULE__?.(); },
@@ -4394,7 +4395,6 @@ function refreshEntryBadgeDot(): void {
 
 const COMPASS_SVG = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="fill:none!important;stroke:currentColor!important;" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5" fill="none"/><path d="M17.5 2.5 21.5 6.5 17.5 10.5 13.5 6.5Z" fill="none"/><rect x="3" y="14" width="7" height="7" rx="1.5" fill="none"/><rect x="14" y="14" width="7" height="7" rx="1.5" fill="none"/></svg>`;
 const entryInnerHtml = (dotRectCss: string) => `${COMPASS_SVG}<span class="lv-entry-moon" aria-hidden="true" style="display:none;margin-left:2px;font-size:11px;line-height:1;">🌙</span><span class="lv-entry-dot" aria-hidden="true" style="display:none;position:absolute;${dotRectCss};border-radius:999px;background:var(--b3-theme-primary,#3576c7);box-shadow:0 0 0 1.5px var(--b3-theme-surface,#fff);pointer-events:none;"></span>`;
-let lastMobileTopbarTap = { ts: 0, x: 0, y: 0 };
 
 function buildMobileEntryButton(): boolean {
     if (typeof document === "undefined") return false;
@@ -4416,14 +4416,15 @@ function buildMobileEntryButton(): boolean {
         const now = Date.now();
         const cx = (ev as MouseEvent).clientX || 0;
         const cy = (ev as MouseEvent).clientY || 0;
-        if (now - lastMobileTopbarTap.ts < 340) {
-            lastMobileTopbarTap = { ts: 0, x: 0, y: 0 };
+        const bag = getLaunchpadRuntimeBag();
+        if (now - bag.lastMobileTopbarTap.ts < 340) {
+            bag.lastMobileTopbarTap = { ts: 0, x: 0, y: 0 };
             hapticFeedback(14);
             closeMobileSheet(true);
             openLifeLogDialog();
             return;
         }
-        lastMobileTopbarTap = { ts: now, x: cx, y: cy };
+        bag.lastMobileTopbarTap = { ts: now, x: cx, y: cy };
         hapticFeedback(8);
         openMobileSheet();
     });
@@ -4478,6 +4479,7 @@ interface LvLaunchpadRuntimeBag {
     compassTrailingRetryTimer: number | null;
     mobileTopBarDebounceTimer: number | null;
     mobileSyncRetryTimers: number[];
+    lastMobileTopbarTap: { ts: number; x: number; y: number };
 }
 let fallbackLaunchpadRuntimeBag: LvLaunchpadRuntimeBag | null = null;
 function createDefaultRuntimeBag(): LvLaunchpadRuntimeBag {
@@ -4491,12 +4493,14 @@ function createDefaultRuntimeBag(): LvLaunchpadRuntimeBag {
         lvPopoverPressDepth: 0, lvPopoverDeferredSwap: null, lvPopoverPressCleanups: [],
         desktopToolbarDebounceTimer: null, desktopThemeDebounceTimer: null, compassTrailingRetryTimer: null,
         mobileTopBarDebounceTimer: null, mobileSyncRetryTimers: [],
+        lastMobileTopbarTap: { ts: 0, x: 0, y: 0 },
     };
 }
 function getLaunchpadRuntimeBag(): LvLaunchpadRuntimeBag {
     if (typeof window !== "undefined") {
         const w = window as any;
         if (!w.__LV_LAUNCHPAD_RUNTIME_BAG__) w.__LV_LAUNCHPAD_RUNTIME_BAG__ = createDefaultRuntimeBag();
+        else if (!w.__LV_LAUNCHPAD_RUNTIME_BAG__.lastMobileTopbarTap) w.__LV_LAUNCHPAD_RUNTIME_BAG__.lastMobileTopbarTap = { ts: 0, x: 0, y: 0 };
         return w.__LV_LAUNCHPAD_RUNTIME_BAG__ as LvLaunchpadRuntimeBag;
     }
     if (!fallbackLaunchpadRuntimeBag) fallbackLaunchpadRuntimeBag = createDefaultRuntimeBag();
@@ -6769,13 +6773,24 @@ export interface LvConfigSectionDef {
     render: (panel: HTMLElement, toast: (msg?: string) => void) => void;
 }
 
-const customConfigSections: LvConfigSectionDef[] = [];
+const fallbackCustomConfigSections: LvConfigSectionDef[] = [];
+function getSharedCustomConfigSections(): LvConfigSectionDef[] {
+    if (typeof window !== "undefined") {
+        const w = window as unknown as { __LV_CUSTOM_CONFIG_SECTIONS_V1__?: LvConfigSectionDef[] };
+        if (!Array.isArray(w.__LV_CUSTOM_CONFIG_SECTIONS_V1__)) {
+            w.__LV_CUSTOM_CONFIG_SECTIONS_V1__ = [];
+        }
+        return w.__LV_CUSTOM_CONFIG_SECTIONS_V1__;
+    }
+    return fallbackCustomConfigSections;
+}
 
 export function registerQuickWorkspaceSection(section: LvConfigSectionDef): () => void {
-    customConfigSections.push(section);
+    const sections = getSharedCustomConfigSections();
+    sections.push(section);
     return () => {
-        const idx = customConfigSections.indexOf(section);
-        if (idx >= 0) customConfigSections.splice(idx, 1);
+        const idx = sections.indexOf(section);
+        if (idx >= 0) sections.splice(idx, 1);
     };
 }
 
@@ -7009,32 +7024,32 @@ export interface CustomBlockActionDef {
 }
 
 const BLOCK_ASSISTANT_MASTER_STORAGE_KEY = "lv_block_assistant_enabled_v1";
-let cachedBlockAssistantEnabled: boolean | null = null;
 
 function invalidateBlockAssistantConfigCache(key?: string | null): void {
-    if (!key || key === BLOCK_ASSISTANT_MASTER_STORAGE_KEY) cachedBlockAssistantEnabled = null;
+    if (!key || key === BLOCK_ASSISTANT_MASTER_STORAGE_KEY) getBaSharedState().cachedEnabled = null;
     if (!key || key === "lv_block_assistant_store_v1" || key === "lv_block_action_store_v1") {
         getInitializedChunkSync("lv-kit-ba-store")?.invalidateStoreConfigCache?.();
     }
 }
 
 function readBlockAssistantEnabled(): boolean {
-    if (cachedBlockAssistantEnabled !== null) return cachedBlockAssistantEnabled;
+    const ba = getBaSharedState();
+    if (ba.cachedEnabled !== null) return ba.cachedEnabled;
     try {
         if (typeof localStorage === "undefined") return false;
         const raw = localStorage.getItem(BLOCK_ASSISTANT_MASTER_STORAGE_KEY);
-        if (raw === "true") { cachedBlockAssistantEnabled = true; return true; }
-        if (raw === "false") { cachedBlockAssistantEnabled = false; return false; }
+        if (raw === "true") { ba.cachedEnabled = true; return true; }
+        if (raw === "false") { ba.cachedEnabled = false; return false; }
         const migrated = Boolean(getInitializedChunkSync("lv-kit-ba-store")?.hasLegacyBlockAssistantCustomization?.(localStorage));
         try { localStorage.setItem(BLOCK_ASSISTANT_MASTER_STORAGE_KEY, migrated ? "true" : "false"); } catch {}
-        cachedBlockAssistantEnabled = migrated;
+        ba.cachedEnabled = migrated;
         return migrated;
     } catch { return false; }
 }
 
 function writeBlockAssistantEnabled(enabled: boolean): void {
     const normalized = Boolean(enabled);
-    cachedBlockAssistantEnabled = normalized;
+    getBaSharedState().cachedEnabled = normalized;
     try {
         if (typeof localStorage !== "undefined") {
             localStorage.setItem(BLOCK_ASSISTANT_MASTER_STORAGE_KEY, normalized ? "true" : "false");
@@ -7098,14 +7113,40 @@ function writeStoreConfigToStorage(cfg: BlockActionStoreConfig): void {
     runWithBaStoreChunk((c) => c.writeStoreConfigToStorage(cfg));
 }
 
-let sharedBlockActions = new Map<string, UniversalBlockAction>();
-const customRegisteredActionIds = new Set<string>();
-let blockAssistantLeader: string | null = null;
-let blockAssistantOpenFn: ((blockID: string, anchor: HTMLElement) => void) | null = null;
-const blockAssistantOpenFns = new Map<string, (blockID: string, anchor: HTMLElement) => void>();
-const blockAssistantOwners = new Set<string>();
-const blockAssistantDisableHooks = new Set<() => void>();
-const blockAssistantBadgeProviders = new Map<string, LvBaBadgeProvider>();
+interface LvBaSharedState {
+    sharedBlockActions: Map<string, UniversalBlockAction>;
+    customRegisteredActionIds: Set<string>;
+    leader: string | null;
+    openFn: ((blockID: string, anchor: HTMLElement) => void) | null;
+    openFns: Map<string, (blockID: string, anchor: HTMLElement) => void>;
+    owners: Set<string>;
+    disableHooks: Set<() => void>;
+    badgeProviders: Map<string, LvBaBadgeProvider>;
+    cachedEnabled: boolean | null;
+}
+let fallbackBaSharedState: LvBaSharedState | null = null;
+function createDefaultBaSharedState(): LvBaSharedState {
+    return {
+        sharedBlockActions: new Map<string, UniversalBlockAction>(),
+        customRegisteredActionIds: new Set<string>(),
+        leader: null,
+        openFn: null,
+        openFns: new Map<string, (blockID: string, anchor: HTMLElement) => void>(),
+        owners: new Set<string>(),
+        disableHooks: new Set<() => void>(),
+        badgeProviders: new Map<string, LvBaBadgeProvider>(),
+        cachedEnabled: null,
+    };
+}
+function getBaSharedState(): LvBaSharedState {
+    if (typeof window !== "undefined") {
+        const w = window as unknown as { __LV_BA_SHARED_STATE_V1__?: LvBaSharedState };
+        if (!w.__LV_BA_SHARED_STATE_V1__) w.__LV_BA_SHARED_STATE_V1__ = createDefaultBaSharedState();
+        return w.__LV_BA_SHARED_STATE_V1__;
+    }
+    if (!fallbackBaSharedState) fallbackBaSharedState = createDefaultBaSharedState();
+    return fallbackBaSharedState;
+}
 
 class Tier4AuthorizationError extends Error {
     constructor(message: string) { super(message); this.name = "Tier4AuthorizationError"; }
@@ -7614,13 +7655,14 @@ export function openBlockTypeMorphPicker(blockID: string, anchor?: HTMLElement |
     };
 
 function getBlockAssistantHub(): UniversalBlockAssistantHub {
+    const ba = getBaSharedState();
     const w = typeof window !== "undefined" ? (window as unknown as { __LV_BLOCK_ASSISTANT_HUB__?: UniversalBlockAssistantHub }) : {};
     const existingHub = w.__LV_BLOCK_ASSISTANT_HUB__ as any;
     if (existingHub && typeof existingHub.getStoreConfig === "function" && typeof existingHub.protocolVersion === "number" && existingHub.protocolVersion >= 500) return existingHub;
     if (existingHub) {
         try {
-            if (typeof existingHub.getActions === "function") for (const act of existingHub.getActions()) if (act?.id && !sharedBlockActions.has(act.id)) sharedBlockActions.set(act.id, act);
-            if (existingHub.leaderPlugin) blockAssistantOwners.add(existingHub.leaderPlugin);
+            if (typeof existingHub.getActions === "function") for (const act of existingHub.getActions()) if (act?.id && !ba.sharedBlockActions.has(act.id)) ba.sharedBlockActions.set(act.id, act);
+            if (existingHub.leaderPlugin) ba.owners.add(existingHub.leaderPlugin);
             existingHub.dispose?.();
         } catch {}
     }
@@ -7629,8 +7671,8 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
         const epoch = baUiEpoch;
         return runWithBaStoreChunk((c) => { if (baUiEpoch === epoch) return c.openStoreDialog(opts); });
     };
-    const scanPlugins = (force = false): UniversalBlockAction[] => getInitializedChunkSync("lv-kit-ba-store")?.scanPlugins?.(force) ?? Array.from(sharedBlockActions.values());
-    const isCardsLeaderActive = (): boolean => blockAssistantOpenFns.has("siyuan-lv-cards") || Boolean(typeof document !== "undefined" && document.getElementById?.("lv-cards-floating-pill"));
+    const scanPlugins = (force = false): UniversalBlockAction[] => getInitializedChunkSync("lv-kit-ba-store")?.scanPlugins?.(force) ?? Array.from(ba.sharedBlockActions.values());
+    const isCardsLeaderActive = (): boolean => ba.openFns.has("siyuan-lv-cards") || Boolean(typeof document !== "undefined" && document.getElementById?.("lv-cards-floating-pill"));
 
     const getDoubleClickActionIdInternal = (): string => {
         return normalizeDoubleClickActionId(readStoreConfigFromStorage().doubleClickActionId);
@@ -7646,7 +7688,7 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
         readBlockAssistantEnabled() &&
         !isIsolatedSettingsOrChildWindow() &&
         !isCardsLeaderActive() &&
-        (blockAssistantOwners.size > 0 || Boolean(blockAssistantLeader));
+        (ba.owners.size > 0 || Boolean(ba.leader));
 
     const syncSharedCapsuleState = () => {
         if (!canSyncSharedCapsule()) {
@@ -7667,7 +7709,7 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
         if (typeof document !== "undefined") {
             cleanupLegacyBlockAssistantDomResiduesGlobal(opts);
         }
-        for (const hook of Array.from(blockAssistantDisableHooks)) {
+        for (const hook of Array.from(ba.disableHooks)) {
             try { hook(); } catch { /* ignore */ }
         }
     };
@@ -7720,11 +7762,11 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
         version: "5.0.0", protocolVersion: 500, hotkey: "Alt+B",
         registerBadgeProvider(id: string, fn: LvBaBadgeProvider): () => void {
             if (!id || typeof fn !== "function") return () => {};
-            blockAssistantBadgeProviders.set(id, fn); refreshCapsuleInternal();
-            return () => { if (blockAssistantBadgeProviders.get(id) === fn) { blockAssistantBadgeProviders.delete(id); refreshCapsuleInternal(); } };
+            ba.badgeProviders.set(id, fn); refreshCapsuleInternal();
+            return () => { if (ba.badgeProviders.get(id) === fn) { ba.badgeProviders.delete(id); refreshCapsuleInternal(); } };
         },
         refreshCapsule(blockID?: string): void { refreshCapsuleInternal(blockID); },
-        get leaderPlugin() { return blockAssistantLeader; },
+        get leaderPlugin() { return ba.leader; },
         isEnabled(): boolean {
             return readBlockAssistantEnabled();
         },
@@ -7736,22 +7778,22 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
         },
         onDisable(cb: () => void): () => void {
             if (typeof cb !== "function") return () => {};
-            blockAssistantDisableHooks.add(cb);
+            ba.disableHooks.add(cb);
             return () => {
-                blockAssistantDisableHooks.delete(cb);
+                ba.disableHooks.delete(cb);
             };
         },
-        register(action: UniversalBlockAction): () => void { customRegisteredActionIds.add(action.id); sharedBlockActions.set(action.id, action); return () => { customRegisteredActionIds.delete(action.id); sharedBlockActions.delete(action.id); }; },
+        register(action: UniversalBlockAction): () => void { ba.customRegisteredActionIds.add(action.id); ba.sharedBlockActions.set(action.id, action); return () => { ba.customRegisteredActionIds.delete(action.id); ba.sharedBlockActions.delete(action.id); }; },
         getActions(force = false): UniversalBlockAction[] {
             scanPlugins(force);
-            return Array.from(sharedBlockActions.values());
+            return Array.from(ba.sharedBlockActions.values());
         },
         getEnabledActions(force = false, snapshotOrBlockId?: BlockSnapshot | string | null): UniversalBlockAction[] {
             scanPlugins(force);
             const cfg = readStoreConfigFromStorage();
             const enabledSet = new Set(cfg.enabledActionIds);
             const snap = resolveBlockSnapshot(snapshotOrBlockId);
-            return Array.from(sharedBlockActions.values())
+            return Array.from(ba.sharedBlockActions.values())
                 .filter((a) => a.installed !== false && enabledSet.has(a.id) && isActionAllowedForSnapshot(a, snap));
         },
         getPinnedActions(force = false, snapshotOrBlockId?: BlockSnapshot | string | null): UniversalBlockAction[] {
@@ -7759,47 +7801,47 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
             const cfg = readStoreConfigFromStorage();
             const snap = resolveBlockSnapshot(snapshotOrBlockId);
             return cfg.pinnedActionIds
-                .map(id => sharedBlockActions.get(id))
+                .map(id => ba.sharedBlockActions.get(id))
                 .filter((a): a is UniversalBlockAction => Boolean(a))
                 .filter((a) => a.installed !== false && isActionAllowedForSnapshot(a, snap));
         },
         getAvailableActions(blockIDOrSnapshot: BlockSnapshot | string, force = false): UniversalBlockAction[] {
             scanPlugins(force);
             const snap = resolveBlockSnapshot(blockIDOrSnapshot);
-            return Array.from(sharedBlockActions.values())
+            return Array.from(ba.sharedBlockActions.values())
                 .filter((a) => a.installed !== false && isActionAllowedForSnapshot(a, snap));
         },
         getBlockSnapshot(blockID: string, el?: HTMLElement | null): BlockSnapshot {
             return buildBlockSnapshot(blockID, el);
         },
         ensureLeader(pluginId: string, openMenuFn?: (blockID: string, anchor: HTMLElement) => void): () => void {
-            blockAssistantOwners.add(pluginId);
+            ba.owners.add(pluginId);
             if (openMenuFn) {
-                blockAssistantOpenFns.set(pluginId, openMenuFn);
+                ba.openFns.set(pluginId, openMenuFn);
             }
-            const curHasCustom = blockAssistantLeader ? blockAssistantOpenFns.has(blockAssistantLeader) : false;
-            if (!blockAssistantLeader || (openMenuFn && !curHasCustom)) {
-                blockAssistantLeader = pluginId;
-                blockAssistantOpenFn = openMenuFn || builtinFallbackOpenMenuFn;
+            const curHasCustom = ba.leader ? ba.openFns.has(ba.leader) : false;
+            if (!ba.leader || (openMenuFn && !curHasCustom)) {
+                ba.leader = pluginId;
+                ba.openFn = openMenuFn || builtinFallbackOpenMenuFn;
             }
             scanPlugins(true);
             syncSharedCapsuleState();
             return () => {
-                blockAssistantOwners.delete(pluginId);
-                blockAssistantOpenFns.delete(pluginId);
-                if (blockAssistantLeader === pluginId) {
+                ba.owners.delete(pluginId);
+                ba.openFns.delete(pluginId);
+                if (ba.leader === pluginId) {
                     let nextLeader: string | null = null;
-                    for (const owner of blockAssistantOwners) {
-                        if (blockAssistantOpenFns.has(owner)) {
+                    for (const owner of ba.owners) {
+                        if (ba.openFns.has(owner)) {
                             nextLeader = owner;
                             break;
                         }
                     }
                     if (!nextLeader) {
-                        nextLeader = blockAssistantOwners.values().next().value || null;
+                        nextLeader = ba.owners.values().next().value || null;
                     }
-                    blockAssistantLeader = nextLeader;
-                    blockAssistantOpenFn = nextLeader ? (blockAssistantOpenFns.get(nextLeader) || builtinFallbackOpenMenuFn) : null;
+                    ba.leader = nextLeader;
+                    ba.openFn = nextLeader ? (ba.openFns.get(nextLeader) || builtinFallbackOpenMenuFn) : null;
                 }
                 scanPlugins(true);
                 syncSharedCapsuleState();
@@ -7808,7 +7850,7 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
         openMenu(blockID: string, anchor: HTMLElement): void {
             if (!readBlockAssistantEnabled()) return;
             if (anchor && isInsidePluginReviewOrPreviewSubtree(anchor)) return;
-            const fn = blockAssistantOpenFn || (blockAssistantLeader ? builtinFallbackOpenMenuFn : null);
+            const fn = ba.openFn || (ba.leader ? builtinFallbackOpenMenuFn : null);
             if (fn) {
                 fn(blockID, anchor);
             }
@@ -7890,7 +7932,7 @@ export const lvBlockAssistant = {
     registerBadgeProvider: (id: string, fn: LvBaBadgeProvider) => baSafe(h => h.registerBadgeProvider?.(id, fn) ?? (() => {}), () => {}),
     refreshCapsule: (blockID?: string) => baSafe(h => h.refreshCapsule?.(blockID), undefined),
     registerAction: (action: UniversalBlockAction) => baSafe(h => h.register(action), () => {}),
-    getActions: (force = false) => baSafe(h => h.getActions(force), Array.from(sharedBlockActions.values())),
+    getActions: (force = false) => baSafe(h => h.getActions(force), Array.from(getBaSharedState().sharedBlockActions.values())),
     getEnabledActions: (force = false, snapshot?: BlockSnapshot | string | null) => baSafe(h => h.getEnabledActions(force, snapshot), []),
     getPinnedActions: (force = false, snapshot?: BlockSnapshot | string | null) => baSafe(h => h.getPinnedActions(force, snapshot), []),
     getAvailableActions: (blockIDOrSnapshot: BlockSnapshot | string, force = false) => baSafe(h => h.getAvailableActions?.(blockIDOrSnapshot, force) ?? [], []),
@@ -7926,9 +7968,10 @@ function ensureBlockAssistantAltBFallback(): void {
         const code = String(e.code || "").toLowerCase();
         if ((k !== "b" && code !== "keyb") || !readBlockAssistantEnabled()) return;
         const hub = getBlockAssistantHub();
-        if (!hub.leaderPlugin && blockAssistantOwners.size === 0) return;
+        const owners = getBaSharedState().owners;
+        if (!hub.leaderPlugin && owners.size === 0) return;
         runWithBaStoreChunk((c) => {
-            if (readBlockAssistantEnabled() && (hub.leaderPlugin || blockAssistantOwners.size > 0)) c.handleAltBKeyDown(e);
+            if (readBlockAssistantEnabled() && (hub.leaderPlugin || owners.size > 0)) c.handleAltBKeyDown(e);
         });
     });
 }

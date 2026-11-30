@@ -418,7 +418,7 @@ declare global {
 /* ========================================================================= */
 
 const LV_STYLE_SCOPE = ":is([data-lv-ui],#lv-notice-host,#lv-launchpad-sheet-mask,#lv-launchpad-mobile-ball,#lvLaunchpadDesktopEntry,#lvLaunchpadMobileEntry,#lv-shared-block-capsule,.lv-shared-ba-capsule,.lv-bam,.lv-bam-mobile-mask,.lv-toast,.b3-dialog.xlc-sovereign-dialog)";
-const STYLES = `${LV_STYLE_SCOPE}{--lv-safe-surface: #ffffff;--lv-safe-surface-sub: #f8fafc;--lv-safe-text: #0f172a;--lv-safe-text-muted: #64748b;--lv-safe-border: rgba(0, 0, 0, .08)}:is([data-theme-mode=dark],[data-appearance=dark],body.body--dark,body.theme--dark,html.dark,body.dark) ${LV_STYLE_SCOPE},${LV_STYLE_SCOPE}[data-lv-theme=dark]{--lv-safe-surface: #1e222b;--lv-safe-surface-sub: #272c37;--lv-safe-text: #f1f5f9;--lv-safe-text-muted: #94a3b8;--lv-safe-border: rgba(255, 255, 255, .1)}#lv-notice-host,#lv-launchpad-sheet-mask,#lv-launchpad-mobile-ball,#lvLaunchpadMobileEntry{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica Neue,Arial,sans-serif;letter-spacing:normal;text-transform:none;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;&,*,*:before,*:after{box-sizing:border-box}button{font-family:inherit;text-transform:none;letter-spacing:normal}}#lvLaunchpadMobileEntry{position:relative}#lv-notice-host{position:fixed;right:max(20px,env(safe-area-inset-right,0px));bottom:max(38px,calc(var(--b3-toolbar-height,0px) + 12px + env(safe-area-inset-bottom,0px)));transition:bottom .16s ease,right .16s ease;z-index:999;pointer-events:none;font-family:var(--b3-font-family,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif);display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-height:calc(100vh - 64px);max-height:calc(100dvh - 64px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}#lv-notice-host::-webkit-scrollbar{display:none}.lv-notice-more{pointer-events:auto;align-self:flex-end;border:1px solid rgba(15,23,42,.1);background:#f1f5f9;color:#475569;font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;cursor:pointer;font-family:inherit;-webkit-tap-highlight-color:transparent}:is([data-theme-mode=dark],[data-appearance=dark],body.body--dark,body.theme--dark,html.dark) .lv-notice-more{background:#ffffff14;border-color:#ffffff1f;color:#cbd5e1}.lv-notice-card{--lv-nt-bg:rgba(255,255,255,.97);--lv-nt-border:rgba(15,23,42,.085);--lv-nt-text:#0f172a;--lv-nt-text-sub:#475569;--lv-nt-pill-bg:#f1f5f9;--lv-nt-accent:var(--lv-brand,#2563eb);--lv-nt-on-accent:#ffffff;pointer-events:auto;width:min(380px,calc(100vw - 32px));width:min(380px,calc(100dvw - 32px));box-sizing:border-box;padding:13px 15px;border-radius:14px;background:var(--lv-nt-bg);border:1px solid var(--lv-nt-border);box-shadow:0 12px 32px -6px #0f172a24,0 4px 10px -2px #0f172a0f,inset 0 1px #ffffffe6;backdrop-filter:blur(14px) saturate(180%);-webkit-backdrop-filter:blur(14px) saturate(180%);color:var(--lv-nt-text);font-size:13px;line-height:1.45;transition:transform .3s cubic-bezier(.16,1,.3,1),opacity .25s ease;position:relative;overflow:hidden}:is([data-theme-mode=dark],[data-appearance=dark],body.body--dark,body.theme--dark,html.dark) .lv-notice-card{--lv-nt-bg:rgba(28,33,45,.96);--lv-nt-border:rgba(255,255,255,.1);--lv-nt-text:#f8fafc;--lv-nt-text-sub:#cbd5e1;--lv-nt-pill-bg:rgba(255,255,255,.08);box-shadow:0 14px 36px -6px #00000073,inset 0 1px #ffffff14}.lv-notice-card:before{content:"";position:absolute;top:0;left:0;bottom:0;width:3.5px;background:var(--lv-nt-accent);border-top-left-radius:14px;border-bottom-left-radius:14px}.lv-notice-card[data-level=error]:before{background:var(--b3-theme-error,#ef4444)}.lv-notice-card[data-level=warn]:before{background:#f59e0b}.lv-notice-card[data-level=success]:before{background:#10b981}.lv-notice-header{display:flex;align-items:center;gap:6px;margin-bottom:6px}.lv-notice-source-badge{font-size:10.5px;font-weight:600;padding:1.5px 7px;border-radius:6px;background:#2563eb1a;color:var(--lv-nt-accent);line-height:1.4;white-space:nowrap}.lv-notice-title{font-weight:650;font-size:13px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--lv-nt-text)}.lv-notice-repeat{font-size:10px;font-weight:700;font-variant-numeric:tabular-nums;padding:1px 5px;border-radius:10px;background:var(--lv-nt-accent);color:#fff}.lv-notice-close-btn{background:transparent;border:none;cursor:pointer;min-width:28px;min-height:28px;display:inline-flex;align-items:center;justify-content:center;padding:0;margin:-4px -4px 0 0;color:var(--lv-nt-text-sub);font-size:14px;line-height:1;border-radius:6px;touch-action:manipulation;transition:transform .15s ease,background .15s ease,color .15s ease}.lv-notice-close-btn:hover{background:var(--lv-nt-pill-bg);color:var(--lv-nt-text);transform:scale(1.08)}.lv-notice-close-btn:active{transform:scale(.92)}.lv-notice-body{font-size:12.5px;color:var(--lv-nt-text-sub);margin-bottom:8px;word-break:break-word;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;cursor:default}.lv-notice-body--expanded{-webkit-line-clamp:999;cursor:zoom-out}.lv-notice-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:4px}.lv-notice-btn{border:1px solid var(--lv-nt-border);cursor:pointer;font-size:11.5px;font-weight:600;padding:4px 10px;border-radius:7px;background:var(--lv-nt-pill-bg);color:var(--lv-nt-text);transition:background .15s ease,transform .1s ease}.lv-notice-btn:hover{border-color:var(--lv-nt-accent);color:var(--lv-nt-accent)}.lv-notice-btn:active{transform:scale(.97)}.lv-notice-btn--primary{border-color:transparent;background:var(--lv-nt-accent);color:#fff!important}.lv-notice-btn--primary:hover{background:var(--lv-nt-accent)!important;color:#fff!important;filter:brightness(1.08)}.lv-notice-snooze-row{display:flex;flex-wrap:wrap;align-items:center;gap:5px;width:100%;margin-top:4px;padding-top:6px;border-top:1px dashed var(--lv-nt-border)}.lv-notice-btn--mute{font-size:11px;font-weight:500;padding:3px 8px;border-radius:6px;background:transparent;color:var(--lv-nt-text-sub);border:1px solid var(--lv-nt-border)}.lv-notice-btn--mute:hover{background:var(--lv-nt-pill-bg);color:var(--lv-nt-text);border-color:var(--lv-nt-accent)}.lv-notice-capsule{pointer-events:auto;display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:999px;background:#fffffff7;border:1px solid rgba(15,23,42,.09);box-shadow:0 8px 24px -4px #0f172a24,0 2px 6px #0f172a0d;backdrop-filter:blur(14px);font-size:12.5px;font-weight:500;color:#0f172a;animation:lvNoticeFadeIn .25s cubic-bezier(.16,1,.3,1)}:is([data-theme-mode=dark],[data-appearance=dark],body.body--dark,body.theme--dark,html.dark) .lv-notice-capsule{background:#1c212df5;border-color:#ffffff1a;color:#f8fafc;box-shadow:0 10px 28px -4px #00000073}.lv-notice-capsule-action{background:var(--lv-nt-accent,#3576c7);color:var(--lv-nt-on-accent,#ffffff);border:none;border-radius:999px;padding:2px 10px;font-size:11px;font-weight:500;cursor:pointer;margin-left:6px;line-height:1.4;transition:transform .15s cubic-bezier(.16,1,.3,1),opacity .15s ease;box-sizing:border-box;white-space:nowrap}.lv-notice-capsule-action:hover{filter:brightness(1.1);transform:scale(1.05)}.lv-notice-capsule-action:active{transform:scale(.95)}@keyframes lvInlinePop{0%{transform:scale(1)}40%{transform:scale(1.12)}to{transform:scale(1)}}.lv-inline-feedback-active{animation:lvInlinePop .3s ease-out!important}.lv-inline-feedback--success{color:#10b981!important}.lv-inline-feedback--error{color:#ef4444!important}:is(body.body--mobile,[data-is-mobile=true]) #lv-notice-host{right:0;left:0;top:calc(var(--mobile-topbar-height,48px) + env(safe-area-inset-top,0px) + 8px);bottom:auto;align-items:center;padding:0 max(12px,env(safe-area-inset-right,0px)) 0 max(12px,env(safe-area-inset-left,0px));max-height:calc(100dvh - 140px);overflow-y:auto;overscroll-behavior:contain}@media(max-width:640px){#lv-notice-host{right:0;left:0;top:calc(var(--mobile-topbar-height,48px) + env(safe-area-inset-top,0px) + 8px);bottom:auto;align-items:center;padding:0 max(12px,env(safe-area-inset-right,0px)) 0 max(12px,env(safe-area-inset-left,0px));max-height:calc(100dvh - 140px);overflow-y:auto;overscroll-behavior:contain}.lv-notice-card{width:100%;max-width:380px;box-shadow:0 6px 20px #00000029;touch-action:pan-y}.lv-notice-capsule{max-width:calc(100vw - 24px);max-width:calc(100dvw - 24px);touch-action:pan-y}.lv-notice-close-btn{min-width:38px!important;min-height:38px!important;padding:8px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;touch-action:manipulation!important;-webkit-tap-highlight-color:transparent!important}.lv-notice-btn{min-height:38px!important;padding:6px 14px!important;font-size:12px!important;touch-action:manipulation!important;-webkit-tap-highlight-color:transparent!important}.lv-notice-capsule-action{min-height:32px!important;padding:4px 12px!important;font-size:12px!important;touch-action:manipulation!important}}@keyframes lvNoticeFadeIn{0%{opacity:0;transform:translateY(8px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}#lv-launchpad-mobile-ball{position:fixed;z-index:970;width:46px;height:46px;border-radius:999px;display:grid;place-items:center;color:#0f172a;background:#ffffffeb;border:1px solid rgba(15,23,42,.1);box-shadow:0 6px 20px #0f172a29,inset 0 1px #fffc;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);-webkit-tap-highlight-color:transparent;touch-action:none;cursor:pointer;transition:left .22s cubic-bezier(.22,1,.36,1),transform .26s cubic-bezier(.22,1,.36,1),opacity .2s ease,box-shadow .2s ease}:is([data-theme-mode=dark],[data-appearance=dark],body.body--dark,body.theme--dark,html.dark) #lv-launchpad-mobile-ball{color:#f8fafc;background:#1e2431e6;border-color:#ffffff1f;box-shadow:0 6px 22px #00000073,inset 0 1px #ffffff14}#lv-launchpad-mobile-ball:active,#lv-launchpad-mobile-ball.lv-ball-pressing{transform:scale(.92);box-shadow:0 4px 16px #2563eb47,0 0 0 3px #2563eb29}#lv-launchpad-mobile-ball.lv-ball-edge-left.lv-ball-idle,#lv-launchpad-mobile-ball.lv-ball-edge-left.lv-ball-immersive{transform:translate(-40%) scale(.9);opacity:.55}#lv-launchpad-mobile-ball.lv-ball-edge-right.lv-ball-idle,#lv-launchpad-mobile-ball.lv-ball-edge-right.lv-ball-immersive{transform:translate(40%) scale(.9);opacity:.55}#lv-launchpad-mobile-ball.lv-ball-dragging{transition:none;transform:scale(1.1);opacity:.96;z-index:990}#lv-launchpad-mobile-ball.lv-ball-suppressed{display:none}@keyframes lvSpin{0%{transform:rotate(0)}to{transform:rotate(360deg)}}#lv-shared-block-capsule.lv-shared-ba-capsule{position:fixed;top:0;left:0;will-change:transform;z-index:99990;pointer-events:auto;display:inline-flex;align-items:center;gap:3px;padding:2px;border-radius:var(--b3-border-radius,6px);background:transparent;color:var(--b3-theme-on-surface,var(--b3-theme-on-background,#222));border:1px solid transparent;box-shadow:none;opacity:.32;transition:opacity .15s ease,background-color .15s ease,border-color .15s ease;font-family:var(--b3-font-family,inherit);font-size:11.5px;line-height:1.2;user-select:none}#lv-shared-block-capsule .lv-shared-ba-capsule__label,#lv-shared-block-capsule .lv-shared-ba-capsule__quick-btn{display:none}#lv-shared-block-capsule.lv-shared-ba-capsule:hover,#lv-shared-block-capsule.lv-shared-ba-capsule:focus-within{opacity:1;padding:2px 6px;background:var(--b3-menu-background,var(--b3-theme-surface,#fff));border-color:var(--b3-border-color,rgba(128,128,128,.22));box-shadow:var(--b3-dialog-shadow,0 4px 14px rgba(0,0,0,.12))}#lv-shared-block-capsule.lv-shared-ba-capsule:hover .lv-shared-ba-capsule__label,#lv-shared-block-capsule.lv-shared-ba-capsule:focus-within .lv-shared-ba-capsule__label{display:inline}#lv-shared-block-capsule.lv-shared-ba-capsule:hover .lv-shared-ba-capsule__quick-btn,#lv-shared-block-capsule.lv-shared-ba-capsule:focus-within .lv-shared-ba-capsule__quick-btn{display:inline-flex}#lv-shared-block-capsule .lv-shared-ba-capsule__trigger,#lv-shared-block-capsule .lv-shared-ba-capsule__quick-btn{border:none;background:transparent;color:inherit;cursor:pointer;padding:2px 5px;border-radius:var(--b3-border-radius,6px);display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:500;line-height:1.2;font-family:var(--b3-font-family,inherit)}#lv-shared-block-capsule .lv-shared-ba-capsule__trigger:hover,#lv-shared-block-capsule .lv-shared-ba-capsule__quick-btn:hover{background:var(--b3-list-hover,rgba(128,128,128,.1))}#lv-shared-block-capsule .lv-shared-ba-capsule__dot.dot-card{width:6px;height:6px;border-radius:50%;background:var(--b3-theme-primary,#3575f0);display:inline-block;flex-shrink:0}#lv-shared-block-capsule.lv-shared-ba-capsule[data-readonly=true] .lv-shared-ba-capsule__trigger{color:var(--b3-card-warning-color,#d97706)}@media(max-width:640px),(pointer:coarse){.lv-bam{max-width:calc(100vw - 24px)!important;max-height:70dvh!important}.lv-bam .lv-bam-item,.lv-bam .lv-bam-store-btn{min-height:44px!important;padding:8px 12px!important;font-size:13px!important}#lv-shared-block-capsule.lv-shared-ba-capsule{padding:3px 6px;gap:4px;opacity:.92;background:var(--b3-menu-background,var(--b3-theme-surface,#fff));border-color:var(--b3-border-color,rgba(128,128,128,.22));box-shadow:var(--b3-dialog-shadow,0 4px 14px rgba(0,0,0,.12))}#lv-shared-block-capsule .lv-shared-ba-capsule__label{display:inline}#lv-shared-block-capsule .lv-shared-ba-capsule__trigger,#lv-shared-block-capsule .lv-shared-ba-capsule__quick-btn{display:inline-flex;min-height:44px;min-width:44px;justify-content:center;padding:6px 10px;font-size:12.5px}}@media print{#lvLaunchpadDesktopEntry,#lvLaunchpadMobileEntry,#lv-desktop-launchpad-popover,#lv-launchpad-sheet-mask,#lv-launchpad-mobile-ball,#lv-notice-host,#lv-quick-workspace-mask,#lv-block-assistant-portal,#lv-shared-block-capsule,#lv-block-ai-result-card,#lv-block-type-picker-root,#lv-block-action-store-mask,#lv-ai-tier4-confirm-mask,#lv-ai-wait-overlay-mask,.lv-ai-wait-mask,.lv-bam,.lv-bam-mobile-mask,.lv-card-badge-pill,.lv-shared-ba-capsule,.lv-toast,.lv-floating-note,.lv-qw-mask,.lv-desktop-launchpad-popover{display:none!important;visibility:hidden!important}}`;
+const STYLES = `${LV_STYLE_SCOPE}{--lv-safe-surface: #ffffff;--lv-safe-surface-sub: #f8fafc;--lv-safe-text: #0f172a;--lv-safe-text-muted: #64748b;--lv-safe-border: rgba(0, 0, 0, .08)}:is([data-theme-mode=dark],[data-appearance=dark],body.body--dark,body.theme--dark,html.dark,body.dark) ${LV_STYLE_SCOPE},${LV_STYLE_SCOPE}[data-lv-theme=dark]{--lv-safe-surface: #1e222b;--lv-safe-surface-sub: #272c37;--lv-safe-text: #f1f5f9;--lv-safe-text-muted: #94a3b8;--lv-safe-border: rgba(255, 255, 255, .1)}#lv-notice-host,#lv-launchpad-sheet-mask,#lv-launchpad-mobile-ball,#lvLaunchpadMobileEntry{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica Neue,Arial,sans-serif;letter-spacing:normal;text-transform:none;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;&,*,*:before,*:after{box-sizing:border-box}button{font-family:inherit;text-transform:none;letter-spacing:normal}}#lvLaunchpadMobileEntry{position:relative}#lv-notice-host{position:fixed;right:max(20px,env(safe-area-inset-right,0px));bottom:max(38px,calc(var(--b3-toolbar-height,0px) + 12px + env(safe-area-inset-bottom,0px)));transition:bottom .16s ease,right .16s ease;z-index:999;pointer-events:none;font-family:var(--b3-font-family,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif);display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-height:calc(100vh - 64px);max-height:calc(100dvh - 64px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}#lv-notice-host::-webkit-scrollbar{display:none}.lv-notice-more{pointer-events:auto;align-self:flex-end;border:1px solid rgba(15,23,42,.1);background:#f1f5f9;color:#475569;font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;cursor:pointer;font-family:inherit;-webkit-tap-highlight-color:transparent}:is([data-theme-mode=dark],[data-appearance=dark],body.body--dark,body.theme--dark,html.dark) .lv-notice-more{background:#ffffff14;border-color:#ffffff1f;color:#cbd5e1}.lv-notice-card{--lv-nt-bg:rgba(255,255,255,.97);--lv-nt-border:rgba(15,23,42,.085);--lv-nt-text:#0f172a;--lv-nt-text-sub:#475569;--lv-nt-pill-bg:#f1f5f9;--lv-nt-accent:var(--lv-brand,#2563eb);--lv-nt-on-accent:#ffffff;pointer-events:auto;width:min(380px,calc(100vw - 32px));width:min(380px,calc(100dvw - 32px));box-sizing:border-box;padding:13px 15px;border-radius:14px;background:var(--lv-nt-bg);border:1px solid var(--lv-nt-border);box-shadow:0 12px 32px -6px #0f172a24,0 4px 10px -2px #0f172a0f,inset 0 1px #ffffffe6;backdrop-filter:blur(14px) saturate(180%);-webkit-backdrop-filter:blur(14px) saturate(180%);color:var(--lv-nt-text);font-size:13px;line-height:1.45;transition:transform .3s cubic-bezier(.16,1,.3,1),opacity .25s ease;position:relative;overflow:hidden}:is([data-theme-mode=dark],[data-appearance=dark],body.body--dark,body.theme--dark,html.dark) .lv-notice-card{--lv-nt-bg:rgba(28,33,45,.96);--lv-nt-border:rgba(255,255,255,.1);--lv-nt-text:#f8fafc;--lv-nt-text-sub:#cbd5e1;--lv-nt-pill-bg:rgba(255,255,255,.08);box-shadow:0 14px 36px -6px #00000073,inset 0 1px #ffffff14}.lv-notice-card:before{content:"";position:absolute;top:0;left:0;bottom:0;width:3.5px;background:var(--lv-nt-accent);border-top-left-radius:14px;border-bottom-left-radius:14px}.lv-notice-card[data-level=error]:before{background:var(--b3-theme-error,#ef4444)}.lv-notice-card[data-level=warn]:before{background:#f59e0b}.lv-notice-card[data-level=success]:before{background:#10b981}.lv-notice-header{display:flex;align-items:center;gap:6px;margin-bottom:6px}.lv-notice-source-badge{font-size:10.5px;font-weight:600;padding:1.5px 7px;border-radius:6px;background:#2563eb1a;color:var(--lv-nt-accent);line-height:1.4;white-space:nowrap}.lv-notice-title{font-weight:650;font-size:13px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--lv-nt-text)}.lv-notice-repeat{font-size:10px;font-weight:700;font-variant-numeric:tabular-nums;padding:1px 5px;border-radius:10px;background:var(--lv-nt-accent);color:#fff}.lv-notice-close-btn{background:transparent;border:none;cursor:pointer;min-width:28px;min-height:28px;display:inline-flex;align-items:center;justify-content:center;padding:0;margin:-4px -4px 0 0;color:var(--lv-nt-text-sub);font-size:14px;line-height:1;border-radius:6px;touch-action:manipulation;transition:transform .15s ease,background .15s ease,color .15s ease}.lv-notice-close-btn:hover{background:var(--lv-nt-pill-bg);color:var(--lv-nt-text);transform:scale(1.08)}.lv-notice-close-btn:active{transform:scale(.92)}.lv-notice-body{font-size:12.5px;color:var(--lv-nt-text-sub);margin-bottom:8px;word-break:break-word;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;cursor:default}.lv-notice-body--expanded{-webkit-line-clamp:999;cursor:zoom-out}.lv-notice-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:4px}.lv-notice-btn{border:1px solid var(--lv-nt-border);cursor:pointer;font-size:11.5px;font-weight:600;padding:4px 10px;border-radius:7px;background:var(--lv-nt-pill-bg);color:var(--lv-nt-text);transition:background .15s ease,transform .1s ease}.lv-notice-btn:hover{border-color:var(--lv-nt-accent);color:var(--lv-nt-accent)}.lv-notice-btn:active{transform:scale(.97)}.lv-notice-btn--primary{border-color:transparent;background:var(--lv-nt-accent);color:#fff!important}.lv-notice-btn--primary:hover{background:var(--lv-nt-accent)!important;color:#fff!important;filter:brightness(1.08)}.lv-notice-snooze-row{display:flex;flex-wrap:wrap;align-items:center;gap:5px;width:100%;margin-top:4px;padding-top:6px;border-top:1px dashed var(--lv-nt-border)}.lv-notice-btn--mute{font-size:11px;font-weight:500;padding:3px 8px;border-radius:6px;background:transparent;color:var(--lv-nt-text-sub);border:1px solid var(--lv-nt-border)}.lv-notice-btn--mute:hover{background:var(--lv-nt-pill-bg);color:var(--lv-nt-text);border-color:var(--lv-nt-accent)}.lv-notice-capsule{pointer-events:auto;display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:999px;background:#fffffff7;border:1px solid rgba(15,23,42,.09);box-shadow:0 8px 24px -4px #0f172a24,0 2px 6px #0f172a0d;backdrop-filter:blur(14px);font-size:12.5px;font-weight:500;color:#0f172a;animation:lvNoticeFadeIn .25s cubic-bezier(.16,1,.3,1)}:is([data-theme-mode=dark],[data-appearance=dark],body.body--dark,body.theme--dark,html.dark) .lv-notice-capsule{background:#1c212df5;border-color:#ffffff1a;color:#f8fafc;box-shadow:0 10px 28px -4px #00000073}.lv-notice-capsule-action{background:var(--lv-nt-accent,#3576c7);color:var(--lv-nt-on-accent,#ffffff);border:none;border-radius:999px;padding:2px 10px;font-size:11px;font-weight:500;cursor:pointer;margin-left:6px;line-height:1.4;transition:transform .15s cubic-bezier(.16,1,.3,1),opacity .15s ease;box-sizing:border-box;white-space:nowrap}.lv-notice-capsule-action:hover{filter:brightness(1.1);transform:scale(1.05)}.lv-notice-capsule-action:active{transform:scale(.95)}@keyframes lvInlinePop{0%{transform:scale(1)}40%{transform:scale(1.12)}to{transform:scale(1)}}.lv-inline-feedback-active{animation:lvInlinePop .3s ease-out!important}.lv-inline-feedback--success{color:#10b981!important}.lv-inline-feedback--error{color:#ef4444!important}:is(body.body--mobile,[data-is-mobile=true]) #lv-notice-host{right:0;left:0;top:calc(var(--mobile-topbar-height,48px) + env(safe-area-inset-top,0px) + 8px);bottom:auto;align-items:center;padding:0 max(12px,env(safe-area-inset-right,0px)) 0 max(12px,env(safe-area-inset-left,0px));max-height:calc(100dvh - 140px);overflow-y:auto;overscroll-behavior:contain}@media(max-width:640px){#lv-notice-host{right:0;left:0;top:calc(var(--mobile-topbar-height,48px) + env(safe-area-inset-top,0px) + 8px);bottom:auto;align-items:center;padding:0 max(12px,env(safe-area-inset-right,0px)) 0 max(12px,env(safe-area-inset-left,0px));max-height:calc(100dvh - 140px);overflow-y:auto;overscroll-behavior:contain}.lv-notice-card{width:100%;max-width:380px;box-shadow:0 6px 20px #00000029;touch-action:pan-y}.lv-notice-capsule{max-width:calc(100vw - 24px);max-width:calc(100dvw - 24px);touch-action:pan-y}.lv-notice-close-btn{min-width:38px!important;min-height:38px!important;padding:8px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;touch-action:manipulation!important;-webkit-tap-highlight-color:transparent!important}.lv-notice-btn{min-height:38px!important;padding:6px 14px!important;font-size:12px!important;touch-action:manipulation!important;-webkit-tap-highlight-color:transparent!important}.lv-notice-capsule-action{min-height:32px!important;padding:4px 12px!important;font-size:12px!important;touch-action:manipulation!important}}@keyframes lvNoticeFadeIn{0%{opacity:0;transform:translateY(8px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}#lv-launchpad-mobile-ball{position:fixed;z-index:970;width:46px;height:46px;border-radius:999px;display:grid;place-items:center;color:#0f172a;background:#ffffffeb;border:1px solid rgba(15,23,42,.1);box-shadow:0 6px 20px #0f172a29,inset 0 1px #fffc;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);-webkit-tap-highlight-color:transparent;touch-action:none;cursor:pointer;transition:left .22s cubic-bezier(.22,1,.36,1),transform .26s cubic-bezier(.22,1,.36,1),opacity .2s ease,box-shadow .2s ease}:is([data-theme-mode=dark],[data-appearance=dark],body.body--dark,body.theme--dark,html.dark) #lv-launchpad-mobile-ball{color:#f8fafc;background:#1e2431e6;border-color:#ffffff1f;box-shadow:0 6px 22px #00000073,inset 0 1px #ffffff14}#lv-launchpad-mobile-ball:active,#lv-launchpad-mobile-ball.lv-ball-pressing{transform:scale(.92);box-shadow:0 4px 16px #2563eb47,0 0 0 3px #2563eb29}#lv-launchpad-mobile-ball.lv-ball-edge-left.lv-ball-idle,#lv-launchpad-mobile-ball.lv-ball-edge-left.lv-ball-immersive{transform:translate(-40%) scale(.9);opacity:.55}#lv-launchpad-mobile-ball.lv-ball-edge-right.lv-ball-idle,#lv-launchpad-mobile-ball.lv-ball-edge-right.lv-ball-immersive{transform:translate(40%) scale(.9);opacity:.55}#lv-launchpad-mobile-ball.lv-ball-dragging{transition:none;transform:scale(1.1);opacity:.96;z-index:990}#lv-launchpad-mobile-ball.lv-ball-suppressed{display:none!important;pointer-events:none!important}@keyframes lvSpin{0%{transform:rotate(0)}to{transform:rotate(360deg)}}#lv-shared-block-capsule.lv-shared-ba-capsule{position:fixed;top:0;left:0;will-change:transform;z-index:99990;pointer-events:auto;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border-radius:var(--b3-border-radius,6px);background:transparent;color:var(--b3-theme-on-surface-light,var(--b3-theme-on-surface,#64748b));border:none;box-shadow:none;opacity:.42;transition:opacity .15s ease,background-color .15s ease;user-select:none}#lv-shared-block-capsule.lv-shared-ba-capsule:hover,#lv-shared-block-capsule.lv-shared-ba-capsule:focus-within{opacity:.95;background:var(--b3-list-hover,rgba(128,128,128,.1))}#lv-shared-block-capsule .lv-shared-ba-capsule__trigger{width:26px;height:26px;padding:0;border:none;background:transparent;color:inherit;cursor:pointer;border-radius:var(--b3-border-radius,6px);display:inline-flex;align-items:center;justify-content:center}#lv-shared-block-capsule.lv-shared-ba-capsule[data-readonly=true] .lv-shared-ba-capsule__trigger{color:var(--b3-card-warning-color,#d97706)}@media(max-width:640px),(pointer:coarse){.lv-bam{position:fixed!important;left:0!important;right:0!important;bottom:0!important;top:auto!important;width:100%!important;max-width:100vw!important;max-height:75dvh!important;border-radius:16px 16px 0 0!important;padding-bottom:max(12px,env(safe-area-inset-bottom,12px))!important}.lv-bam .lv-bam-item,.lv-bam .lv-bam-store-btn{min-height:44px!important;padding:10px 14px!important;font-size:14px!important}.lv-bam .lv-bam__kbd-num,.lv-bam .lv-bam__footer{display:none!important}#lv-shared-block-capsule{display:none!important}}@media print{#lvLaunchpadDesktopEntry,#lvLaunchpadMobileEntry,#lv-desktop-launchpad-popover,#lv-launchpad-sheet-mask,#lv-launchpad-mobile-ball,#lv-notice-host,#lv-quick-workspace-mask,#lv-block-assistant-portal,#lv-shared-block-capsule,#lv-block-ai-result-card,#lv-block-type-picker-root,#lv-block-action-store-mask,#lv-ai-tier4-confirm-mask,#lv-ai-wait-overlay-mask,.lv-ai-wait-mask,.lv-bam,.lv-bam-mobile-mask,.lv-card-badge-pill,.lv-shared-ba-capsule,.lv-toast,.lv-floating-note,.lv-qw-mask,.lv-desktop-launchpad-popover{display:none!important;visibility:hidden!important}}`;
 
 const STYLES_VERSION = "4.1";
 
@@ -737,7 +737,7 @@ function buildChunkHostBridge(): any {
         cancelPendingCapsuleSchedule: () => { (window as any)?.__LV_BA_CANCEL_SCHEDULE__?.(); },
         unmountSharedCapsule: (destroy?: boolean) => { (window as any)?.__LV_BA_UNMOUNT__?.(destroy); },
         isReadOnlySafeBlockAction, isActionAllowedForSnapshot, buildBlockSnapshot, queryBlockElementById, queryActiveProtyle, extractCoreMarkdown, getBlockAssistantHub,
-        removeDetachedBodyPortalById, removeDetachedBodyPortalsBySelector, lvSafeCopyToClipboard, isBlockOrProtyleReadOnly,
+        removeDetachedBodyPortalById, removeDetachedBodyPortalsBySelector, lvSafeCopyToClipboard, isBlockOrProtyleReadOnly, sanitizeLvUserError,
         lvConfirm: (title: string, msg: string) => {
             const c = getInitializedChunkSync("lv-kit-compass");
             if (c?.lvConfirm) return c.lvConfirm(title, msg);
@@ -4324,6 +4324,7 @@ export const lvLaunchpad = {
         const hostPid = String(host?.name || host?.id || "").trim();
         let autoBaDispose: (() => void) | null = null;
         if (hostPid) { try { autoBaDispose = getBlockAssistantHub().ensureLeader(hostPid); } catch {} }
+        const nativeBaDispose = registerBaNativeSlotsHost(host);
         ensureBlockAssistantAltBFallback();
         let urlCleanup: (() => void) | null = null;
         if (host?.eventBus?.on) {
@@ -4334,7 +4335,7 @@ export const lvLaunchpad = {
             try { host.eventBus.on("open-siyuan-url-plugin", onUrl); urlCleanup = () => { try { host.eventBus.off("open-siyuan-url-plugin", onUrl); } catch {} }; } catch {}
         }
         return () => {
-            cleanM(); cleanD(); urlCleanup?.(); autoBaDispose?.();
+            cleanM(); cleanD(); urlCleanup?.(); nativeBaDispose(); autoBaDispose?.();
             if (typeof window !== "undefined") {
                 const w = window as any;
                 if (Array.isArray(w.__LV_LAUNCHPAD_CMD_CANDIDATES__)) w.__LV_LAUNCHPAD_CMD_CANDIDATES__ = w.__LV_LAUNCHPAD_CMD_CANDIDATES__.filter((c: any) => c.host !== host);
@@ -4839,6 +4840,7 @@ function wireViewportWatch(): void {
             bag.ballResizeTimer = undefined;
             const ball = typeof document !== "undefined" ? document.getElementById(MOBILE_BALL_ID) : null;
             if (ball && bag.ballCurrentPos) applyBallPosition(ball, bag.ballCurrentPos, false);
+            selfHealMobileEntryPlacement();
         }, 150); // 折叠屏开合/旋转会连发多次 resize，防抖合并
     };
     window.addEventListener("resize", bag.ballResizeHandler);
@@ -4888,6 +4890,7 @@ function syncMobileEntryDom(): void {
         try { document.getElementById(MOBILE_BALL_ID)?.remove(); } catch { /* ignore */ }
     }
     selfHealMobileEntryPlacement();
+    updateBallSuppression();
     refreshEntryBadgeDot();
 }
 
@@ -4897,7 +4900,7 @@ function syncMobileEntryDom(): void {
 function selfHealMobileEntryPlacement(): void {
     if (typeof document === "undefined") return;
     const entry = document.getElementById(MOBILE_ENTRY_ID);
-    if (!entry) return;
+    if (!entry) { updateBallSuppression(); return; }
     const topBar = document.getElementById("mobileTopBar");
 
     const topBarH = topBar ? Math.round(topBar.getBoundingClientRect().height) : 0;
@@ -4921,6 +4924,7 @@ function selfHealMobileEntryPlacement(): void {
         entry.style.left = "";
         entry.style.zIndex = "";
     }
+    updateBallSuppression();
 }
 
 function mobileEntryFullyApplied(): boolean {
@@ -6010,20 +6014,35 @@ function isOverlayElementVisible(el: Element): boolean {
     return true;
 }
 
+function isMobileTopbarEntryVisible(): boolean {
+    if (typeof document === "undefined") return false;
+    const entry = document.getElementById(MOBILE_ENTRY_ID);
+    if (!entry || entry.isConnected === false || entry.classList?.contains?.("lv-entry-suppressed")) return false;
+    for (let cur: Element | null = entry, d = 0; cur && d < 12 && cur !== document.body && cur !== document.documentElement; d++, cur = cur.parentElement) {
+        const h = cur as HTMLElement;
+        if (h.hidden === true || h.classList?.contains?.("fn__none") || h.style?.display === "none" || h.style?.visibility === "hidden") return false;
+    }
+    try {
+        const cs = typeof window !== "undefined" ? window.getComputedStyle?.(entry) : null;
+        if (cs && (cs.display === "none" || cs.visibility === "hidden" || cs.opacity === "0")) return false;
+        const r = entry.getBoundingClientRect?.();
+        if (r && (r.width <= 0 || r.height <= 0 || r.bottom <= 0 || r.top >= (window?.innerHeight || 844) || r.right <= 0 || r.left >= (window?.innerWidth || 390))) return false;
+    } catch { /* ignore */ }
+    return true;
+}
+
 function updateBallSuppression(): void {
     if (typeof document === "undefined") return;
     const bag = getLaunchpadRuntimeBag();
-    const ball = document.getElementById(MOBILE_BALL_ID);
-    if (ball) {
-
-        ball.classList.toggle("lv-ball-suppressed", bag.ballDialogOpen);
-        if (bag.ballInputFocused && !bag.ballDialogOpen) {
-            ball.classList.add("lv-ball-idle");
-        }
-    }
     const mobileEntry = document.getElementById(MOBILE_ENTRY_ID);
     if (mobileEntry) {
         mobileEntry.classList.toggle("lv-entry-suppressed", bag.ballDialogOpen);
+    }
+    const ball = document.getElementById(MOBILE_BALL_ID);
+    if (ball) {
+        const suppressBall = bag.ballDialogOpen || bag.ballInputFocused || isMobileTopbarEntryVisible();
+        ball.classList.toggle("lv-ball-suppressed", suppressBall);
+        ball.setAttribute?.("aria-hidden", suppressBall ? "true" : "false");
     }
 }
 
@@ -6050,7 +6069,7 @@ function recomputeBallSuppression(): void {
     const el = document.activeElement as HTMLElement | null;
 
     bag.ballInputFocused = Boolean(el) &&
-        (el!.tagName === "INPUT" || el!.tagName === "TEXTAREA" || el!.isContentEditable === true);
+        (el!.tagName === "INPUT" || el!.tagName === "TEXTAREA" || el!.isContentEditable === true || el!.getAttribute?.("contenteditable") === "true");
     updateBallSuppression();
 }
 
@@ -6374,6 +6393,33 @@ function safeRequire<T = any>(moduleName: string): T | null {
     return null;
 }
 
+export function sanitizeLvUserError(err: unknown, fallback = "操作未完成，请稍后重试"): string {
+    let raw = "";
+    try {
+        if (typeof err === "string") raw = err;
+        else if (err && typeof err === "object") {
+            const o = err as any;
+            raw = String(o.msg || o.message || "");
+        }
+    } catch { /* ignore */ }
+    if (!raw) return fallback;
+    if (isLvSyncLockError(raw)) return "思源正在同步数据，请稍候再试";
+    const cleaned = raw
+        .replace(/\[?\/api\/[a-z0-9_/-]+\]?/gi, "")
+        .replace(/\bkernel\s*error\b/gi, "")
+        .replace(/\(?\bcode\s*[:=：]\s*-?\d+\)?/gi, "")
+        .replace(/\bmsg\s*[:=：]/gi, "")
+        .replace(/\(\s*fatal\s*\)/gi, "")
+        .replace(/^[\s:：()\-.,]+|[\s:：()\-.,]+$/g, "")
+        .trim();
+    if (!cleaned || /^(TypeError|Error|AbortError|NetworkError|Failed to fetch|HTTP\s+\d+)/i.test(cleaned)) {
+        if (/abort/i.test(raw)) return "操作已取消";
+        if (/fetch|network|timeout/i.test(raw)) return "连接服务超时，请稍后重试";
+        return fallback;
+    }
+    return cleaned.length > 80 ? `${cleaned.slice(0, 77)}...` : cleaned;
+}
+
 async function lvKernelPost(endpoint: string, payload: Record<string, unknown>): Promise<{ code: number; msg: string; data?: any }> {
     const normalizeKernelResponse = (raw: any): { code: number; msg: string; data?: any } => {
         if (!raw || typeof raw !== "object") {
@@ -6386,43 +6432,52 @@ async function lvKernelPost(endpoint: string, payload: Record<string, unknown>):
     };
 
     const isAi = endpoint.startsWith("/api/ai/") || endpoint.includes("/ai/chat");
-    if (!isAi) {
+    const execOnce = async (): Promise<{ code: number; msg: string; data?: any }> => {
+        if (!isAi) {
+            try {
+                const hostApi = typeof window !== "undefined" ? (window as any).__LV_HOST_API__ : null;
+                if (hostApi && typeof hostApi.fetchSyncPost === "function") {
+                    return normalizeKernelResponse(await hostApi.fetchSyncPost(endpoint, payload));
+                }
+                if (typeof (globalThis as any).fetchSyncPost === "function") {
+                    return normalizeKernelResponse(await (globalThis as any).fetchSyncPost(endpoint, payload));
+                }
+                const sy = safeRequire("siyuan");
+                if (sy && typeof sy.fetchSyncPost === "function") {
+                    return normalizeKernelResponse(await sy.fetchSyncPost(endpoint, payload));
+                }
+            } catch (err) {
+                return { code: -1, msg: sanitizeLvUserError(err, "请求异常") };
+            }
+        }
         try {
-            const hostApi = typeof window !== "undefined" ? (window as any).__LV_HOST_API__ : null;
-            if (hostApi && typeof hostApi.fetchSyncPost === "function") {
-                return normalizeKernelResponse(await hostApi.fetchSyncPost(endpoint, payload));
+            const res = await fetch(endpoint, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload),
+            });
+            const json = await res.json().catch((): any => null);
+            if (!res.ok) {
+                if (json && typeof json === "object" && typeof json.code === "number" && json.code !== 0) {
+                    return { code: json.code, msg: typeof json.msg === "string" ? json.msg : `HTTP ${res.status}`, data: json.data };
+                }
+                return { code: -1, msg: (json && typeof json.msg === "string" && json.msg) ? json.msg : `HTTP ${res.status}` };
             }
-            if (typeof (globalThis as any).fetchSyncPost === "function") {
-                return normalizeKernelResponse(await (globalThis as any).fetchSyncPost(endpoint, payload));
-            }
-            const sy = safeRequire("siyuan");
-            if (sy && typeof sy.fetchSyncPost === "function") {
-                return normalizeKernelResponse(await sy.fetchSyncPost(endpoint, payload));
-            }
+            return normalizeKernelResponse(json);
         } catch (err) {
-            let msg = "请求异常";
-            try { msg = err instanceof Error ? (err.message || msg) : String(err); } catch { /* ignore */ }
-            return { code: -1, msg };
+            return { code: -1, msg: sanitizeLvUserError(err, "请求异常") };
         }
-    }
+    };
+    if (isAi) return await execOnce();
     try {
-        const res = await fetch(endpoint, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload),
-        });
-        const json = await res.json().catch((): any => null);
-        if (!res.ok) {
-            if (json && typeof json === "object" && typeof json.code === "number" && json.code !== 0) {
-                return { code: json.code, msg: typeof json.msg === "string" ? json.msg : `HTTP ${res.status}`, data: json.data };
-            }
-            return { code: -1, msg: (json && typeof json.msg === "string" && json.msg) ? json.msg : `HTTP ${res.status}` };
-        }
-        return normalizeKernelResponse(json);
-    } catch (err) {
-        let msg = "请求异常";
-        try { msg = err instanceof Error ? (err.message || "请求异常") : String(err); } catch { /* ignore */ }
-        return { code: -1, msg };
+        return await lvWithSyncRetry(async () => {
+            const r = await execOnce();
+            if (r.code !== 0 && isLvSyncLockError(r.msg)) throw r;
+            return r;
+        }, { maxRetries: 2, baseDelayMs: 250 });
+    } catch (err: any) {
+        if (err && typeof err.code === "number") return err;
+        return { code: -1, msg: sanitizeLvUserError(err, "请求异常") };
     }
 }
 
@@ -7741,17 +7796,23 @@ function ensureNoticeKitAiHubMounted(): any {
                 const taskType = hubPayload?.taskType || "chat";
                 const templateId = taskType === "block_skill" ? "T6" : "T1";
                 const prefProv = prefTier === "siyuan_editor" || prefTier === "siyuan_legacy" ? "siyuan" : prefTier;
-                if (hubPayload?.signal?.aborted) return { templateId: "T6", headline: "已取消，未发起写回", state: "done", outcome: { cancelReason: hubPayload?.cancelReasonHint || "user", completeness: 0 }, controls: { canStop: false, canBackground: false, canRetry: true }, evidence: [], blocks: [], actions: [], meta: { provider: "siyuan_editor", model: "aborted", promptId: hubPayload?.promptId || "legacy", promptVersion: hubPayload?.promptVersion || 1, generatedAt: new Date().toISOString(), sourceHash: focusRaw.slice(0, 16), aiSourceAttr: "editor", savedToDisk: false, errorReason: "aborted" } };
+                const mkRes = (tid: string, headline: string, state: string, outcome: any, blocks: any[], extraMeta: any) => ({
+                    templateId: tid, headline, state, outcome,
+                    controls: { canStop: false, canBackground: false, canRetry: true },
+                    evidence: [] as any[], blocks, actions: [] as any[],
+                    meta: { promptId: hubPayload?.promptId || "legacy", promptVersion: hubPayload?.promptVersion || 1, generatedAt: new Date().toISOString(), sourceHash: focusRaw.slice(0, 16), aiSourceAttr: "editor", savedToDisk: false, ...extraMeta },
+                });
+                if (hubPayload?.signal?.aborted) return mkRes("T6", "已取消，未发起写回", "done", { cancelReason: hubPayload?.cancelReasonHint || "user", completeness: 0 }, [], { provider: "siyuan_editor", model: "aborted", errorReason: "aborted" });
                 const router = w?.getSharedAiRouter?.();
                 if (router?.chat) {
                     const res = await router.chat({ messages: [{ role: "user", content: text }], taskType, preferredProvider: prefProv, preferredTier: prefTier, allowPublicFree: taskType === "block_skill" ? false : hubPayload?.allowFreePool === true, source: hubPayload?.sourcePlugin, expectedOrigin: hubPayload?.expectedOrigin, signal: hubPayload?.signal, onChunk: hubPayload?.onChunk, capability: hubPayload?.capability, promptId: hubPayload?.promptId, promptVersion: hubPayload?.promptVersion, piiPolicy, docAttributes });
-                    return { templateId, headline: res.ok ? "已完成" : "已降级本地草稿", state: res.ok ? "done" : "failedFallback", outcome: { completeness: res.ok ? 1 : 0 }, controls: { canStop: false, canBackground: false, canRetry: true }, evidence: [], blocks: res.content ? [{ type: "markdown", text: res.content }] : [], actions: [], meta: { provider: res.provider === "siyuan" ? "siyuan_editor" : res.provider, model: res.model, promptId: hubPayload?.promptId || "legacy", promptVersion: hubPayload?.promptVersion || 1, generatedAt: new Date().toISOString(), sourceHash: focusRaw.slice(0, 16), aiSourceAttr: "editor", offlineDegraded: !res.ok, savedToDisk: false, errorReason: res.error } };
+                    return mkRes(templateId, res.ok ? "已完成" : "已降级本地草稿", res.ok ? "done" : "failedFallback", { completeness: res.ok ? 1 : 0 }, res.content ? [{ type: "markdown", text: res.content }] : [], { provider: res.provider === "siyuan" ? "siyuan_editor" : res.provider, model: res.model, offlineDegraded: !res.ok, errorReason: res.error });
                 }
                 if (prefProv && prefProv !== "siyuan" && prefProv !== "rule_fallback") assertLvAiChannelAllowed({ source: hubPayload?.sourcePlugin, channel: prefProv, expectedOrigin: hubPayload?.expectedOrigin });
                 const aiChunk = await loadLvKitChunk("lv-kit-ai-hub").catch((): any => null);
                 const syContent = aiChunk ? await aiChunk.lvEditorChatFallback(text, hubPayload?.signal, true) : "";
-                if (syContent) return { templateId, headline: "已完成", state: "done", outcome: { completeness: 1 }, controls: { canStop: false, canBackground: false, canRetry: true }, evidence: [], blocks: [{ type: "markdown", text: syContent }], actions: [], meta: { provider: "siyuan_editor", model: "siyuan-editor", promptId: hubPayload?.promptId || "legacy", promptVersion: hubPayload?.promptVersion || 1, generatedAt: new Date().toISOString(), sourceHash: focusRaw.slice(0, 16), aiSourceAttr: "editor", offlineDegraded: false, savedToDisk: false } };
-                return { templateId: "T6", headline: "当前离线或通道不可用", state: "failedFallback", outcome: { completeness: 0 }, controls: { canStop: false, canBackground: false, canRetry: true }, evidence: [], blocks: [], actions: [], meta: { provider: "rule_fallback", model: "local-heuristic-engine", promptId: hubPayload?.promptId || "legacy", promptVersion: hubPayload?.promptVersion || 1, generatedAt: new Date().toISOString(), sourceHash: focusRaw.slice(0, 16), aiSourceAttr: "editor", offlineDegraded: true, savedToDisk: false, errorReason: "offline_fallback" } };
+                if (syContent) return mkRes(templateId, "已完成", "done", { completeness: 1 }, [{ type: "markdown", text: syContent }], { provider: "siyuan_editor", model: "siyuan-editor", offlineDegraded: false });
+                return mkRes("T6", "当前离线或通道不可用", "failedFallback", { completeness: 0 }, [], { provider: "rule_fallback", model: "local-heuristic-engine", offlineDegraded: true, errorReason: "offline_fallback" });
             } finally { stats.activeRequests = Math.max(0, stats.activeRequests - 1); }
         },
         async runBlockSkill(skillOpts: any): Promise<any> {
@@ -7852,6 +7913,9 @@ const LV_BLOCK_ASSIST_EXCLUDED_SUBTREE_CLASSES = [
     "lv-card-content",
     "lv-peek-body",
     "lv-detail-preview",
+    "protyle-title__rich",
+    "block__popover",
+    "table__cell-editor",
 ] as const;
 
 const LV_BLOCK_ASSIST_EXCLUDED_SELECTOR = LV_BLOCK_ASSIST_EXCLUDED_SUBTREE_CLASSES.map((c) => `.${c}`).join(", ");
@@ -7942,7 +8006,7 @@ export function isReadOnlySafeBlockAction(action: { id?: string; readOnlySafe?: 
 export function isBlockOrProtyleReadOnly(blockID?: string, el?: HTMLElement | null): boolean {
     try {
         const w = typeof window !== "undefined" ? (window as any) : null;
-        if (w?.siyuan?.isReadOnly === true || w?.isReadOnly === true) return true;
+        if (w?.siyuan?.isReadOnly === true || w?.isReadOnly === true || w?.siyuan?.config?.readonly === true || w?.siyuan?.isPublish === true) return true;
         const targetEl = el || (blockID ? queryBlockElementById(blockID) : null);
         const protyle = (targetEl?.closest?.(".protyle") as HTMLElement | null) || queryActiveProtyle();
         if (protyle) {
@@ -7950,6 +8014,7 @@ export function isBlockOrProtyleReadOnly(blockID?: string, el?: HTMLElement | nu
             if ((protyle as any)?.model?.editor?.protyle?.disabled === true) return true;
             if (protyle.getAttribute?.("data-readonly") === "true" || protyle.classList?.contains?.("protyle--readonly")) return true;
         }
+        if (targetEl?.closest?.(".protyle-preview")) return true;
         const isReadOnlyAttr = (node: HTMLElement | null | undefined): boolean => {
             if (!node) return false;
             for (const attr of ["custom-sy-readonly", "custom-siyuan-readonly"]) {
@@ -7960,15 +8025,26 @@ export function isBlockOrProtyleReadOnly(blockID?: string, el?: HTMLElement | nu
         };
         const wysiwyg = (targetEl?.closest?.(".protyle-wysiwyg") as HTMLElement | null)
             || (protyle?.querySelector?.(".protyle-wysiwyg") as HTMLElement | null);
-        if (wysiwyg) {
-            if (wysiwyg.getAttribute?.("contenteditable") === "false") return true;
-            if (isReadOnlyAttr(wysiwyg)) return true;
-        }
         const titleEl = protyle?.querySelector?.(".protyle-title") as HTMLElement | null;
-        for (const node of [targetEl, protyle, titleEl]) {
+        for (const node of [targetEl, wysiwyg, protyle, titleEl]) {
             if (isReadOnlyAttr(node)) return true;
         }
-        if (targetEl?.getAttribute?.("contenteditable") === "false") return true;
+        if (isMobileFrontend()) {
+            return w?.siyuan?.mobile?.editor?.protyle?.disabled === true;
+        }
+        const activeEl = typeof document !== "undefined" ? (document.activeElement as HTMLElement | null) : null;
+        const hasEditableDescendant = Boolean(
+            targetEl?.getAttribute?.("contenteditable") === "true"
+            || (targetEl as any)?.isContentEditable === true
+            || targetEl?.querySelector?.('[contenteditable="true"]')
+        );
+        const activeEditableInWysiwyg = Boolean(
+            activeEl
+            && wysiwyg?.contains?.(activeEl)
+            && (activeEl.getAttribute?.("contenteditable") === "true" || activeEl.isContentEditable === true)
+        );
+        if (wysiwyg?.getAttribute?.("contenteditable") === "false" && !hasEditableDescendant && !activeEditableInWysiwyg) return true;
+        if (targetEl?.getAttribute?.("contenteditable") === "false" && !hasEditableDescendant && !activeEditableInWysiwyg) return true;
     } catch { /* ignore */ }
     return false;
 }
@@ -8314,14 +8390,21 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
     const isCardsLeaderActive = (): boolean => blockAssistantOpenFns.has("siyuan-lv-cards") || Boolean(typeof document !== "undefined" && document.getElementById?.("lv-cards-floating-pill"));
 
     const SHARED_CAPSULE_ID = "lv-shared-block-capsule";
-    const CAPSULE_IDLE_MOUNT_DELAY_MS = 400;
-    const CAPSULE_SELECTION_MOUNT_DELAY_MS = 80;
+    const CAPSULE_HOVER_DEBOUNCE_MS = 120;
     const CAPSULE_TYPING_SILENCE_MS = 650;
+    const BA_ICON_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="fill:none!important;stroke:currentColor!important;" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5" fill="none"/><rect x="14" y="3" width="7" height="7" rx="1.5" fill="none"/><rect x="3" y="14" width="7" height="7" rx="1.5" fill="none"/><path d="M17.5 14v7M14 17.5h7" fill="none"/></svg>`;
+    const isMobileViewportOrCoarse = (): boolean => {
+        if (isMobileFrontend()) return true;
+        const winW = typeof window !== "undefined" ? (window.innerWidth || 1200) : 1200;
+        if (winW <= 768) return true;
+        try {
+            return typeof window !== "undefined" && typeof window.matchMedia === "function" && Boolean(window.matchMedia("(pointer: coarse)")?.matches);
+        } catch {
+            return false;
+        }
+    };
     let sharedCapsuleEl: HTMLElement | null = null;
     let sharedCapsuleTriggerBtn: HTMLButtonElement | null = null;
-    let sharedCapsuleTriggerIconEl: HTMLElement | null = null;
-    let sharedCapsuleTriggerTextEl: HTMLElement | null = null;
-    let sharedCapsuleQuickBtns: HTMLButtonElement[] = [];
     let sharedCapsuleRenderedSignature = "";
     let sharedCapsuleBlockId: string | null = null;
     let sharedCapsuleBlockEl: HTMLElement | null = null;
@@ -8385,9 +8468,6 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
             if (destroyNode) {
                 sharedCapsuleEl = null;
                 sharedCapsuleTriggerBtn = null;
-                sharedCapsuleTriggerIconEl = null;
-                sharedCapsuleTriggerTextEl = null;
-                sharedCapsuleQuickBtns = [];
                 sharedCapsuleRenderedSignature = "";
             }
         }
@@ -8489,11 +8569,8 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
         triggerBtn.type = "button";
         triggerBtn.className = "lv-shared-ba-capsule__trigger";
         triggerBtn.setAttribute("data-role", "capsule-trigger");
-
-        const dotSpan = document.createElement("span"); dotSpan.className = "lv-shared-ba-capsule__dot dot-card"; dotSpan.style.display = "none";
-        const iconSpan = document.createElement("span"); iconSpan.className = "lv-shared-ba-capsule__icon"; iconSpan.textContent = "🧩";
-        const labelSpan = document.createElement("span"); labelSpan.className = "lv-shared-ba-capsule__label"; labelSpan.textContent = "块助手";
-        triggerBtn.appendChild(dotSpan); triggerBtn.appendChild(iconSpan); triggerBtn.appendChild(labelSpan);
+        triggerBtn.setAttribute("aria-label", "小驴块助手");
+        triggerBtn.innerHTML = BA_ICON_SVG;
 
         const openMenuForCurrentCapsule = () => {
             if (!readBlockAssistantEnabled() || isCardsLeaderActive()) return;
@@ -8556,10 +8633,6 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
         capsule.appendChild(triggerBtn);
         sharedCapsuleEl = capsule;
         sharedCapsuleTriggerBtn = triggerBtn;
-        sharedCapsuleTriggerIconEl = iconSpan;
-        sharedCapsuleTriggerTextEl = labelSpan;
-        (capsule as any).__lvDotEl = dotSpan;
-        sharedCapsuleQuickBtns = [];
         sharedCapsuleRenderedSignature = "";
         return capsule;
     };
@@ -8572,6 +8645,7 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
             getLvEcosystemToggles().blockAssistantAltBOnly === true ||
             isIsolatedSettingsOrChildWindow() ||
             isCardsLeaderActive() ||
+            isMobileViewportOrCoarse() ||
             (blockAssistantOwners.size === 0 && !blockAssistantLeader) ||
             !isValidSharedCapsuleBlock(blockEl)
         ) {
@@ -8583,7 +8657,8 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
             unmountSharedCapsule(false);
             return;
         }
-        if (sharedCapsuleBlockId === blockID && sharedCapsuleBlockEl === blockEl && sharedCapsuleEl?.isConnected && sharedCapsuleEl.parentElement === document.body) {
+        const liveReadOnlyAttr = isBlockOrProtyleReadOnly(blockID, blockEl) ? "true" : "false";
+        if (sharedCapsuleBlockId === blockID && sharedCapsuleBlockEl === blockEl && sharedCapsuleEl?.isConnected && sharedCapsuleEl.parentElement === document.body && sharedCapsuleEl.getAttribute?.("data-readonly") === liveReadOnlyAttr) {
             return;
         }
 
@@ -8601,73 +8676,39 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
             return;
         }
 
+        const winW = typeof window !== "undefined" ? (window.innerWidth || 1200) : 1200;
+        const winH = typeof window !== "undefined" ? (window.innerHeight || 900) : 900;
+        if (normRect) {
+            const paneEl = (blockEl.closest?.(".protyle-content") || blockEl.closest?.(".protyle") || blockEl.closest?.(".protyle-wysiwyg")) as HTMLElement | null;
+            let paneRight = winW;
+            if (paneEl && typeof paneEl.getBoundingClientRect === "function") {
+                try {
+                    const pr = getNormalizedRect(paneEl.getBoundingClientRect());
+                    if (pr && pr.width > normRect.width + 16) paneRight = Math.min(winW, pr.right);
+                } catch { /* ignore */ }
+            }
+            if (paneRight - (normRect.right + 8) < 56) {
+                unmountSharedCapsule(false);
+                return;
+            }
+        }
+
         ensureStyles();
         clearCapsuleClickTimer();
 
         const snap = buildBlockSnapshot(blockID, blockEl);
         let badgeMeta: LvBaBadgeResult | null = null;
         for (const pFn of blockAssistantBadgeProviders.values()) { try { const r = pFn(blockID, blockEl); if (r && (r.isCard || r.dotColor || r.tooltipHint)) { badgeMeta = r; if (r.isCard) snap.isCard = true; break; } } catch {} }
-        const pinned = hub.getPinnedActions(false, snap).filter((a) => a.installed !== false).slice(0, 3);
         const dblId = getDoubleClickActionIdInternal();
         const dblAction = dblId !== DOUBLE_CLICK_ACTION_DISABLED ? sharedBlockActions.get(dblId) : null;
         const dblHint = dblAction && dblAction.installed !== false ? `双击：${dblAction.label}` : "双击已关闭";
         const capsule = ensureSharedCapsuleNode();
         sharedCapsuleBlockId = blockID; sharedCapsuleBlockEl = blockEl;
         capsule.setAttribute("data-block-id", blockID); capsule.setAttribute("data-readonly", snap.isReadOnly ? "true" : "false"); capsule.setAttribute("data-is-card", snap.isCard ? "true" : "false");
-        const dotEl = (capsule as any).__lvDotEl as HTMLElement | undefined;
-        if (dotEl) { dotEl.style.display = (snap.isCard || badgeMeta?.dotColor) ? "inline-block" : "none"; dotEl.style.background = badgeMeta?.dotColor || "var(--b3-theme-primary, #3575f0)"; }
-        const nextSignature = `${snap.isReadOnly ? "1" : "0"}|${snap.isCard ? "1" : "0"}|${snap.isFolded ? "1" : "0"}|${badgeMeta?.tooltipHint || ""}|${dblHint}|${pinned.map((a) => a.id).join(",")}`;
+        const nextSignature = `${snap.isReadOnly ? "1" : "0"}|${snap.isCard ? "1" : "0"}|${badgeMeta?.tooltipHint || ""}|${dblHint}`;
         if (sharedCapsuleRenderedSignature !== nextSignature) {
             sharedCapsuleRenderedSignature = nextSignature;
-            if (sharedCapsuleTriggerBtn) sharedCapsuleTriggerBtn.setAttribute("title", `单击展开${badgeMeta?.tooltipHint || (snap.isCard ? "闪卡块助手菜单" : "块助手菜单")} · ${dblHint}`);
-            if (sharedCapsuleTriggerIconEl) {
-                sharedCapsuleTriggerIconEl.textContent = snap.isCard ? "✦" : "🧩";
-            }
-            if (sharedCapsuleTriggerTextEl) {
-                sharedCapsuleTriggerTextEl.textContent = snap.isReadOnly
-                    ? (snap.isCard ? "只读闪卡" : "只读助手")
-                    : (snap.isCard ? "闪卡" : "块助手");
-            }
-            for (const oldBtn of sharedCapsuleQuickBtns) {
-                try { oldBtn.remove(); } catch { /* ignore */ }
-            }
-            sharedCapsuleQuickBtns = [];
-            for (const pAct of pinned) {
-                const pLabel = typeof pAct.getDynamicLabel === "function" ? pAct.getDynamicLabel(snap) : pAct.label;
-                const qBtn = document.createElement("button");
-                qBtn.type = "button";
-                qBtn.className = "lv-shared-ba-capsule__quick-btn";
-                qBtn.setAttribute("data-action-id", pAct.id);
-                qBtn.setAttribute("title", pLabel);
-                qBtn.textContent = pAct.glyph || "⚡";
-                qBtn.addEventListener("mousedown", (e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                });
-                qBtn.addEventListener("click", (e) => {
-                    e.stopPropagation();
-                    clearCapsuleClickTimer();
-                    const curId = sharedCapsuleBlockId;
-                    const curEl = sharedCapsuleBlockEl;
-                    if (!curId || !curEl || !isValidSharedCapsuleBlock(curEl, { checkRect: true })) {
-                        unmountSharedCapsule(false);
-                        return;
-                    }
-                    const freshSnap = buildBlockSnapshot(curId, curEl);
-                    const liveAct = sharedBlockActions.get(pAct.id) || pAct;
-                    if (freshSnap.isReadOnly && !isReadOnlySafeBlockAction(liveAct)) {
-                        showMessage("当前文档处于只读状态，已拦截写入操作", 1800, "info", "块助手");
-                        return;
-                    }
-                    if (!isActionAllowedForSnapshot(liveAct, freshSnap)) {
-                        showMessage(`当前块不支持「${liveAct.label}」`, 1800, "info", "块助手");
-                        return;
-                    }
-                    void Promise.resolve(liveAct.execute(curId, freshSnap)).catch(() => { /* ignore */ });
-                });
-                capsule.appendChild(qBtn);
-                sharedCapsuleQuickBtns.push(qBtn);
-            }
+            if (sharedCapsuleTriggerBtn) sharedCapsuleTriggerBtn.setAttribute("title", `${snap.isReadOnly ? "只读" : ""}块助手 · ${badgeMeta?.tooltipHint || (snap.isCard ? "已制卡" : "点击展开菜单")} · ${dblHint}`);
         }
 
         if (!capsule.isConnected || capsule.parentElement !== document.body) {
@@ -8675,49 +8716,13 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
         }
 
         const positionCapsuleForRect = (r: { width: number; height: number; top: number; bottom: number; left: number; right: number } | null) => {
-            let top = 72;
-            let left = 240;
-            const winW = typeof window !== "undefined" ? (window.innerWidth || 1200) : 1200;
-            const winH = typeof window !== "undefined" ? (window.innerHeight || 900) : 900;
-            const capsuleW = Math.max(24, Number((capsule as any).offsetWidth) || 28);
-            const capsuleH = Math.max(20, Number((capsule as any).offsetHeight) || 28);
+            const capsuleW = Math.max(26, Number((capsule as any).offsetWidth) || 26);
+            const capsuleH = Math.max(26, Number((capsule as any).offsetHeight) || 26);
             const maxLeft = Math.max(8, winW - capsuleW - 8);
             const maxTop = Math.max(8, winH - capsuleH - 8);
             const clamp = (val: number, min: number, max: number) => Math.max(min, Math.min(max, val));
-
-            if (r) {
-                let isCoarsePointer = false;
-                try {
-                    isCoarsePointer = typeof window !== "undefined" && typeof window.matchMedia === "function"
-                        ? Boolean(window.matchMedia("(pointer: coarse)")?.matches)
-                        : false;
-                } catch { /* ignore */ }
-                const vv = (window as any).visualViewport; const vvTop = vv?.offsetTop ?? 0; const vvH = vv?.height ?? winH; const softKeyboardOpen = winH - vvH > 110;
-                const isMobileOrNarrow = winW <= 768 || isCoarsePointer;
-                if (isMobileOrNarrow) {
-                    left = clamp(r.right - capsuleW, 8, maxLeft);
-                    const aboveTop = r.top - capsuleH - 6; const belowTop = r.bottom + 6;
-                    if (softKeyboardOpen) { if (aboveTop >= vvTop + 8) top = aboveTop; else { unmountSharedCapsule(false); return; } }
-                    else if (aboveTop >= 8) top = aboveTop;
-                    else if (belowTop + capsuleH <= winH - 8) top = belowTop;
-                    else top = Math.max(8, r.top - 2);
-                } else {
-                    const rightGutterLeft = r.right + 8;
-                    if (rightGutterLeft + capsuleW <= winW - 8) {
-                        left = rightGutterLeft;
-                        top = r.top - 2;
-                    } else {
-                        left = clamp(r.right - capsuleW, 8, maxLeft);
-                        const aboveTop = r.top - capsuleH - 4;
-                        const belowTop = r.bottom + 4;
-                        if (aboveTop >= 8) top = aboveTop;
-                        else if (belowTop + capsuleH <= winH - 8) top = belowTop;
-                        else top = clamp(aboveTop, 8, maxTop);
-                    }
-                }
-            }
-            left = clamp(left, 8, maxLeft);
-            top = clamp(top, 8, maxTop);
+            const left = clamp(r ? r.right + 8 : 240, 8, maxLeft);
+            const top = clamp(r ? r.top : 72, 8, maxTop);
             capsule.style.transform = `translate3d(${Math.round(left)}px, ${Math.round(top)}px, 0)`;
         };
 
@@ -8755,9 +8760,10 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
         const isInTypingSilence = (): boolean =>
             lastCapsuleTypingAt > 0 && (Date.now() - lastCapsuleTypingAt) < CAPSULE_TYPING_SILENCE_MS;
 
+        const CAPSULE_UI_SEL = "#lv-shared-block-capsule, .lv-bam, #lv-block-action-store-mask, #lv-block-type-picker-root";
         const resolveTargetBlock = (rawEl: Element | null | undefined): HTMLElement | null => {
             if (!rawEl || typeof rawEl.closest !== "function") return null;
-            if (rawEl.closest("#lv-shared-block-capsule, .lv-bam, #lv-block-action-store-mask, #lv-block-type-picker-root")) {
+            if (rawEl.closest(CAPSULE_UI_SEL)) {
                 return sharedCapsuleBlockEl && isValidSharedCapsuleBlock(sharedCapsuleBlockEl) ? sharedCapsuleBlockEl : null;
             }
             if (isExcludedBlockAssistElement(rawEl) || isInsidePluginReviewOrPreviewSubtree(rawEl)) {
@@ -8781,8 +8787,8 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
             hideCapsuleImmediately();
         };
 
-        const scheduleSharedCapsuleUpdate = (target: HTMLElement | null, delayMs = CAPSULE_IDLE_MOUNT_DELAY_MS) => {
-            if (getLvEcosystemToggles().blockAssistantAltBOnly === true) { hideCapsuleImmediately(); return; }
+        const scheduleSharedCapsuleUpdate = (target: HTMLElement | null, delayMs = CAPSULE_HOVER_DEBOUNCE_MS) => {
+            if (getLvEcosystemToggles().blockAssistantAltBOnly === true || isMobileViewportOrCoarse()) { hideCapsuleImmediately(); return; }
             if (isInTypingSilence()) return;
             if (target) { if (target === sharedCapsuleBlockEl && isCapsuleMounted()) { if (hasPendingCapsuleTarget && pendingCapsuleTarget !== target) cancelPendingCapsuleSchedule(); return; } }
             else { if (!sharedCapsuleBlockEl && !isCapsuleMounted()) { if (hasPendingCapsuleTarget && pendingCapsuleTarget !== null) cancelPendingCapsuleSchedule(); return; } }
@@ -8791,11 +8797,11 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
             const sched = typeof window !== "undefined" && typeof window.setTimeout === "function" ? window.setTimeout : setTimeout;
             sharedCapsuleDebounceTimer = sched(() => {
                 sharedCapsuleDebounceTimer = null;
-                if (!hasPendingCapsuleTarget || isInTypingSilence()) { hasPendingCapsuleTarget = false; pendingCapsuleTarget = null; return; }
+                if (!hasPendingCapsuleTarget || isInTypingSilence() || isMobileViewportOrCoarse()) { hasPendingCapsuleTarget = false; pendingCapsuleTarget = null; hideCapsuleImmediately(); return; }
                 if (pendingCapsuleTarget && !isValidSharedCapsuleBlock(pendingCapsuleTarget)) { hasPendingCapsuleTarget = false; pendingCapsuleTarget = null; unmountSharedCapsule(false); return; }
                 const commitFrame = () => {
                     sharedCapsuleRafId = null;
-                    if (!hasPendingCapsuleTarget || isInTypingSilence()) { hasPendingCapsuleTarget = false; pendingCapsuleTarget = null; return; }
+                    if (!hasPendingCapsuleTarget || isInTypingSilence() || isMobileViewportOrCoarse()) { hasPendingCapsuleTarget = false; pendingCapsuleTarget = null; hideCapsuleImmediately(); return; }
                     const nt = pendingCapsuleTarget; hasPendingCapsuleTarget = false; pendingCapsuleTarget = null;
                     if (!nt || !isValidSharedCapsuleBlock(nt)) unmountSharedCapsule(false);
                     else if (nt !== sharedCapsuleBlockEl || !isCapsuleMounted()) mountSharedCapsuleForBlock(nt);
@@ -8803,39 +8809,19 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
                 if (typeof requestAnimationFrame === "function") sharedCapsuleRafId = requestAnimationFrame(commitFrame); else commitFrame();
             }, delayMs);
         };
-        let pointerDownCoord: { x: number; y: number } | null = null;
         const onPointerDown = (e: Event) => {
             const rt = (e as PointerEvent).target as Element | null;
-            if (rt?.closest?.("#lv-shared-block-capsule, .lv-bam, #lv-block-action-store-mask, #lv-block-type-picker-root")) return;
+            if (rt?.closest?.(CAPSULE_UI_SEL)) return;
             cancelPendingCapsuleSchedule();
-            const pe = e as PointerEvent; pointerDownCoord = { x: pe.clientX || 0, y: pe.clientY || 0 };
-            if (rt?.closest?.(".protyle-gutters button")) {
-                const ap = rt.closest(".protyle") || queryActiveProtyle();
-                const sb = ap?.querySelector?.(".protyle-wysiwyg--select[data-node-id], .protyle-wysiwyg [data-node-id]:focus-within") as HTMLElement | null;
-                if (sb && isValidSharedCapsuleBlock(sb)) mountSharedCapsuleForBlock(sb);
-            }
         };
-        const onPointerUp = (e: Event) => {
+        const onPointerMove = (e: Event) => {
+            if (isMobileViewportOrCoarse()) { hideCapsuleImmediately(); return; }
             if (isInTypingSilence()) return;
-            const rt = (e as PointerEvent).target as Element | null;
-            if (rt?.closest?.("#lv-shared-block-capsule, .lv-bam, #lv-block-action-store-mask, #lv-block-type-picker-root")) return;
             const pe = e as PointerEvent;
-            const dist = pointerDownCoord ? Math.hypot((pe.clientX || 0) - pointerDownCoord.x, (pe.clientY || 0) - pointerDownCoord.y) : 0;
-            pointerDownCoord = null;
-            if (dist > 6) return;
-            scheduleSharedCapsuleUpdate(resolveTargetBlock(rt), CAPSULE_IDLE_MOUNT_DELAY_MS);
-        };
-        const onFocusIn = (e: Event) => { if (!isInTypingSilence()) { const t = resolveTargetBlock((e as FocusEvent).target as Element | null); if (t) scheduleSharedCapsuleUpdate(t, CAPSULE_IDLE_MOUNT_DELAY_MS); } };
-        const onSelectionChange = () => {
-            if (isInTypingSilence()) return;
-            try {
-                const sel = typeof document.getSelection === "function" ? document.getSelection() : null;
-                if (!sel || sel.rangeCount === 0) return;
-                const node = sel.anchorNode as (Node & { parentElement?: Element | null }) | null;
-                const anchorEl = node && (node.nodeType === 1 ? (node as unknown as Element) : node.parentElement);
-                const t = resolveTargetBlock(anchorEl);
-                if (t) scheduleSharedCapsuleUpdate(t, sel.isCollapsed === false ? CAPSULE_SELECTION_MOUNT_DELAY_MS : CAPSULE_IDLE_MOUNT_DELAY_MS);
-            } catch {}
+            if (pe.pointerType && pe.pointerType !== "mouse") return;
+            const rt = pe.target as Element | null;
+            if (rt?.closest?.(CAPSULE_UI_SEL)) return;
+            scheduleSharedCapsuleUpdate(resolveTargetBlock(rt), CAPSULE_HOVER_DEBOUNCE_MS);
         };
         const onKeyDown = (e: Event) => {
             const ke = e as KeyboardEvent; const key = ke.key || "";
@@ -8850,41 +8836,26 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
         const onViewportResize = () => { hideCapsuleImmediately(); };
         const onConfigUpdated = () => { sharedCapsuleRenderedSignature = ""; const cur = sharedCapsuleBlockEl; if (cur?.isConnected) { sharedCapsuleBlockId = null; mountSharedCapsuleForBlock(cur); } };
         const onStorage = (e: Event) => { invalidateBlockAssistantConfigCache((e as StorageEvent)?.key); if (!readBlockAssistantEnabled()) { teardownSharedCapsuleController(); return; } onConfigUpdated(); };
+        const docCaptureEvs = [["keydown", onKeyDown], ["beforeinput", onTypingOrEdit], ["input", onTypingOrEdit], ["compositionstart", onTypingOrEdit], ["cut", onTypingOrEdit], ["paste", onTypingOrEdit], ["scroll", onScrollOrTouchMove], ["touchmove", onScrollOrTouchMove], ["wheel", onScrollOrTouchMove]] as const;
         document.addEventListener("pointerdown", onPointerDown, { capture: true, passive: true } as any);
-        document.addEventListener("pointerup", onPointerUp, { passive: true } as any);
-        document.addEventListener("focusin", onFocusIn, { passive: true } as any);
-        document.addEventListener("selectionchange", onSelectionChange, { passive: true } as any);
-        document.addEventListener("keydown", onKeyDown, { capture: true, passive: true } as any);
-        document.addEventListener("beforeinput", onTypingOrEdit, { capture: true, passive: true } as any);
-        document.addEventListener("input", onTypingOrEdit, { capture: true, passive: true } as any);
-        document.addEventListener("compositionstart", onTypingOrEdit, { capture: true, passive: true } as any);
-        document.addEventListener("cut", onTypingOrEdit, { capture: true, passive: true } as any);
-        document.addEventListener("paste", onTypingOrEdit, { capture: true, passive: true } as any);
-        document.addEventListener("scroll", onScrollOrTouchMove, { capture: true, passive: true } as any);
-        document.addEventListener("touchmove", onScrollOrTouchMove, { capture: true, passive: true } as any);
+        document.addEventListener("pointermove", onPointerMove, { passive: true } as any);
+        for (const [ev, fn] of docCaptureEvs) document.addEventListener(ev, fn as any, { capture: true, passive: true } as any);
         if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
             window.addEventListener("scroll", onScrollOrTouchMove, { passive: true } as any);
             window.addEventListener("resize", onViewportResize, { passive: true } as any);
+            (window as any).visualViewport?.addEventListener?.("resize", onViewportResize, { passive: true } as any);
             window.addEventListener("lv-block-action-store-updated", onConfigUpdated);
             window.addEventListener("lv-block-action-config-changed", onConfigUpdated);
             window.addEventListener("storage", onStorage);
         }
         sharedCapsuleListenersCleanup = () => {
             document.removeEventListener("pointerdown", onPointerDown as any, true);
-            document.removeEventListener("pointerup", onPointerUp as any);
-            document.removeEventListener("focusin", onFocusIn as any);
-            document.removeEventListener("selectionchange", onSelectionChange as any);
-            document.removeEventListener("keydown", onKeyDown as any, true);
-            document.removeEventListener("beforeinput", onTypingOrEdit as any, true);
-            document.removeEventListener("input", onTypingOrEdit as any, true);
-            document.removeEventListener("compositionstart", onTypingOrEdit as any, true);
-            document.removeEventListener("cut", onTypingOrEdit as any, true);
-            document.removeEventListener("paste", onTypingOrEdit as any, true);
-            document.removeEventListener("scroll", onScrollOrTouchMove as any, true);
-            document.removeEventListener("touchmove", onScrollOrTouchMove as any, true);
+            document.removeEventListener("pointermove", onPointerMove as any);
+            for (const [ev, fn] of docCaptureEvs) document.removeEventListener(ev, fn as any, true);
             if (typeof window !== "undefined" && typeof window.removeEventListener === "function") {
                 window.removeEventListener("scroll", onScrollOrTouchMove as any);
                 window.removeEventListener("resize", onViewportResize as any);
+                (window as any).visualViewport?.removeEventListener?.("resize", onViewportResize as any);
                 window.removeEventListener("lv-block-action-store-updated", onConfigUpdated);
                 window.removeEventListener("lv-block-action-config-changed", onConfigUpdated);
                 window.removeEventListener("storage", onStorage);
@@ -9205,6 +9176,99 @@ function ensureBlockAssistantAltBFallback(): void {
             : null);
         hub.openMenu(blockID, (capsuleBtn && capsuleBtn.isConnected !== false) ? capsuleBtn : blockEl);
     });
+}
+
+function registerBaNativeSlotsHost(host: any): () => void {
+    if (typeof window === "undefined" || !host || typeof host !== "object") return () => {};
+    const w = window as any;
+    if (!Array.isArray(w.__LV_BA_NATIVE_HOSTS__)) w.__LV_BA_NATIVE_HOSTS__ = [];
+    const hosts: any[] = w.__LV_BA_NATIVE_HOSTS__;
+    if (!hosts.includes(host)) hosts.push(host);
+
+    const mountOn = (h: any) => {
+        if (!h || w.__LV_BA_NATIVE_ACTIVE__?.host === h) return;
+        try { h.addIcons?.(`<symbol id="iconLvBa" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="14" y="3" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="3" y="14" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M17.5 14v7M14 17.5h7" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>`); } catch {}
+        const openFromProtyle = (protyleObj: any) => {
+            if (!readBlockAssistantEnabled()) return;
+            const p = protyleObj?.protyle || protyleObj;
+            let blkEl: HTMLElement | null = null;
+            const tryFromNode = (n: any) => {
+                const el = n && (n.nodeType === 1 ? n : n.parentElement);
+                const c = el?.closest?.(".protyle-wysiwyg [data-node-id]") as HTMLElement | null;
+                if (c && !isExcludedBlockAssistElement(c) && c.getAttribute("data-type") !== "NodeDocument") blkEl = c;
+            };
+            tryFromNode(p?.toolbar?.range?.startContainer);
+            if (!blkEl && typeof document !== "undefined") { try { tryFromNode(document.getSelection?.()?.anchorNode); } catch {} }
+            const wysiwyg = p?.wysiwyg?.element || queryActiveProtyle()?.querySelector?.(".protyle-wysiwyg");
+            if (!blkEl && wysiwyg?.querySelector) {
+                blkEl = (wysiwyg.querySelector(".protyle-wysiwyg--select[data-node-id], [data-node-id]:focus-within") || wysiwyg.querySelector('[data-node-id]:not([data-type="NodeDocument"])')) as HTMLElement | null;
+            }
+            const bid = blkEl?.getAttribute?.("data-node-id") || "";
+            if (!bid || !blkEl) { showMessage("请先轻触或选中正文块", 1800, "info", "块助手"); return; }
+            getBlockAssistantHub().openMenu(bid, blkEl);
+        };
+        const origUpdateToolbar = typeof h.updateProtyleToolbar === "function" ? h.updateProtyleToolbar : null;
+        h.updateProtyleToolbar = function (toolbar: any[]) {
+            const base = origUpdateToolbar ? origUpdateToolbar.call(this, toolbar) : toolbar;
+            const list = Array.isArray(base) ? base : (Array.isArray(toolbar) ? toolbar : []);
+            if (readBlockAssistantEnabled() && isMobileFrontend() && !blockAssistantOpenFns.has("siyuan-lv-cards") && !list.some((it: any) => it?.name === "lv-block-assistant")) {
+                return [...list, { name: "lv-block-assistant", icon: "iconLvBa", tip: "小驴块助手", tipPosition: "n", click: (p: any) => openFromProtyle(p) }];
+            }
+            return list;
+        };
+        const onClickBlockIcon = (ev: any) => {
+            const d = ev?.detail;
+            if (!readBlockAssistantEnabled() || blockAssistantOpenFns.has("siyuan-lv-cards") || !d?.blockElements?.length) return;
+            const el = d.blockElements[0] as HTMLElement | undefined;
+            const bid = el?.getAttribute?.("data-node-id");
+            if (!bid || !el) return;
+            const item = { icon: "iconLvBa", label: "小驴块助手", click: () => getBlockAssistantHub().openMenu(bid, el) };
+            if (typeof d.menu?.addItem === "function") d.menu.addItem(item);
+            else if (Array.isArray(d.menu)) d.menu.push(item);
+        };
+        try { h.eventBus?.on?.("click-blockicon", onClickBlockIcon); } catch {}
+        let crumbMounted = false;
+        const syncBreadcrumb = () => {
+            const want = readBlockAssistantEnabled() && isMobileFrontend() && !blockAssistantOpenFns.has("siyuan-lv-cards");
+            if (want && !crumbMounted && typeof h.addBreadcrumbButton === "function") {
+                try { h.addBreadcrumbButton({ id: "lv-block-assistant", icon: "iconLvBa", title: "小驴块助手", callback: (_e: any, p: any) => openFromProtyle(p) }); crumbMounted = true; } catch {}
+            } else if (!want && crumbMounted) {
+                try { h.removeBreadcrumbButton?.("lv-block-assistant"); } catch {}
+                crumbMounted = false;
+            }
+        };
+        syncBreadcrumb();
+        if (typeof window?.addEventListener === "function") {
+            window.addEventListener("lv-block-assistant-toggle", syncBreadcrumb);
+        }
+        w.__LV_BA_NATIVE_ACTIVE__ = {
+            host: h,
+            cleanup: () => {
+                if (typeof window?.removeEventListener === "function") {
+                    window.removeEventListener("lv-block-assistant-toggle", syncBreadcrumb);
+                }
+                if (crumbMounted) { try { h.removeBreadcrumbButton?.("lv-block-assistant"); } catch {} crumbMounted = false; }
+                try { h.eventBus?.off?.("click-blockicon", onClickBlockIcon); } catch {}
+                if (origUpdateToolbar) h.updateProtyleToolbar = origUpdateToolbar;
+                else try { delete h.updateProtyleToolbar; } catch {}
+            },
+        };
+    };
+
+    if (!w.__LV_BA_NATIVE_ACTIVE__ && (host.eventBus || host.addBreadcrumbButton || host.updateProtyleToolbar || host.app)) {
+        mountOn(host);
+    }
+    return () => {
+        const idx = hosts.indexOf(host);
+        if (idx >= 0) hosts.splice(idx, 1);
+        if (w.__LV_BA_NATIVE_ACTIVE__?.host === host) {
+            try { w.__LV_BA_NATIVE_ACTIVE__.cleanup(); } catch {}
+            w.__LV_BA_NATIVE_ACTIVE__ = null;
+            for (const next of hosts) {
+                if (next && (next.eventBus || next.addBreadcrumbButton || next.updateProtyleToolbar || next.app)) { mountOn(next); break; }
+            }
+        }
+    };
 }
 
 export function getDoubleClickActionId(): string {

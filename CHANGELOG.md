@@ -1,3 +1,10 @@
+## v0.5.204 - 2026-11-30
+
+### v3.1 管家止血、跨插件桥接闭环、底座块助手方案 B 与真机/桌面窄屏全量清零
+- **数据安全与访客门禁止血**：修复账单 CSV 同名静默丢单、访客模式下 Spotlight 搜索隐私穿透及 `/lvhome` 块文本丢失风险，补齐负向回归校验与集市图标合规压缩（`icon.png <= 20KB`）；
+- **跨插件桥接与 `lv-kit` 块助手方案 B**：统一 `HomeBridgeApi.openButler`/`openReminders` 桥接契约与协议探测；同步最新 `lv-kit` v210（桌面 `26×26px` 悬停单标与净空退隐、移动端零胶囊融回原生 `#keyboardToolbar`/面包屑/块菜单、根治安卓只读误判、`lvKernelPost` 同步锁重试与报错脱敏）；
+- **安卓真机与桌面窄分栏同类 Bug 清零**：`.lv-keyboard-open` / `[data-keyboard-open="true"]` 隐藏批量操作条与浮层菜单、`.lv-ledger-more__menu` 补齐 `env(safe-area-inset-bottom)` 与 100% 不透明实体背景、窄端/触控及 `@container lv-home (max-width: 520px)` 隐藏快捷键提示、台账/成员空态消重单一 primary CTA，并在 `siyuan-transport.ts` 接入同步锁循环内指数退避重试与全 UI `formatUserKernelError` 报错脱敏；保持 `disabledInPublish: true` 与 0 `:has(`。
+
 ## v0.5.203 - 2026-11-29
 
 ### 第三版核心升级：家庭财务对账/预算/访客 PIN/AI 轻录入与全生态三轮 UI/块助手深度清零

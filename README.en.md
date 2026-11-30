@@ -1,4 +1,4 @@
-> **Production Readiness**: **v0.5.203** is guarded by 240+ test suites (1,570+ automated tests) and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
+> **Production Readiness**: **v0.5.204** is guarded by 244+ test suites (1,585+ automated tests) and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
 
 <div align="center">
 
@@ -8,7 +8,7 @@
 **Private Family Archive · Member-Centric Perspective · Fact-Derived Expiry Reminders · Closed-Loop Action Workflow**
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v0.5.203-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v0.5.204-blue)](./CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-1273%20passed-brightgreen)](./CHANGELOG.md)
 [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
 
@@ -20,11 +20,11 @@
 
 ---
 
-## 🚀 What's New in v0.5.203 (2026-11-29 V3 Release)
+## 🚀 What's New in v0.5.204 (2026-11-30 v3.1 Release)
 
-- **V3 Finance Reconciliation, Budgets & Low-Friction Capture**: Added household finance reconciliation & budget UI, guest PIN gate, low-friction bill/AI capture, 5 clarity refinements, and aligned contacts exchange bridge;
-- **Shared `lv-kit` v210 & R3 UI/Block-Assistant Fixes**: Synced `lv-kit` v210 (native `block_skill` semantics, Block Assistant zero-occlusion & quiet rest icon, trigger-button anchor, `.protyle-wysiwyg`-only scope, 3-tier Esc surface stack), fixed column-menu clipping, `390×844` overflow, SVG fill guard, IME guards, delete confirmations, and modal `pointerdown` scrim safety;
-- **31-Ledger Integrity**: Keeps all 31 AV ledger contracts, zero `:has(`, and 60fps rendering intact.
+- **Data Safety & Privacy Hardening**: Fixed silent bill CSV same-name drops, guest Spotlight privacy bypass, and `/lvhome` block-text loss, compressed `icon.png <= 20KB`, and verified `HomeBridgeApi` interop contracts;
+- **Shared `lv-kit` Plan B Block Assistant**: Synced `lv-kit` v210 (desktop `26×26px` hover icon with clearance auto-hide, zero mobile capsule falling back to native `#keyboardToolbar`/breadcrumb/block menu, Android readonly root-fix, `lvKernelPost` sync-lock retries, and error sanitization);
+- **Android & Desktop-Mirror Fixes**: Hid batch/popover bars on keyboard open, added safe-area & opaque surfaces, hid desktop shortcut hints on narrow containers, deduplicated primary CTAs, and added transport sync-lock backoff + user-friendly error sanitization with zero `:has(`.
 
 ---
 
@@ -193,6 +193,7 @@ Click the gear icon (⚙) in the topbar to configure Lv Home:
 
 ## 📝 Changelog
 
+- **v0.5.204 (2026-11-30)**: v3.1 release fixing bill CSV same-name drop, guest Spotlight privacy bypass, `/lvhome` block-text loss, `lv-kit` Plan B Block Assistant, Android/desktop-mirror fixes, sync-lock retries, and `<=20KB` icon compliance.
 - **v0.5.203 (2026-11-29)**: V3 release with finance reconciliation & budget UI, guest PIN gate, low-friction bill/AI capture, `lv-kit` v210 (`block_skill`, Block Assistant zero-occlusion/trigger anchor/wysiwyg-only scope), and R3 UI/IME/pointerdown polish.
 - **v0.5.202 (2026-11-28)**: V2 release with `lv-kit` v200 5-chunk slimming, restored SiYuan `litheness` 24×24 outline compass icon, `lvSnapshotVault` disaster recovery with Bark/API key redaction, `lvAiGate` privacy checks, and Wave 2 a11y polish.
 - **v0.5.201 (2026-11-27)**: Graphite-Mist 3-layer declutter redesign, unified resilient AV auto-heal across 31 ledgers, walkthrough P0/P1 polish, and `lv-kit` zero Protyle DOM residue sync.

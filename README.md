@@ -8,10 +8,10 @@
 
 家庭私有资料沉淀 · 成员中心视角 · 客观规则衍生提醒 · 闭环业务办理
 
-**当前版本：v0.5.203** ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
+**当前版本：v0.5.204** ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v0.5.203-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v0.5.204-blue)](./CHANGELOG.md)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
 [![License: MIT](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
 
@@ -25,14 +25,16 @@
 
 ---
 
-## 🚀 本次更新要点（v0.5.203 · 2026-11-29 第三版正式版）
+## 🚀 本次更新要点（v0.5.204 · 2026-11-30 v3.1 正式版）
 
-- **第三版核心深化与财务预算闭环**：新增家庭财务对账与预算 UI、访客 PIN 门禁、低摩擦账单/AI 快录与 5 项清晰化打磨，并打通人脉往来桥接协议；
-- **全生态底座 v210 与三轮 UI/块助手根治**：同步 `lv-kit` v210（原生 `block_skill` 语义、块助手外部留白槽零遮挡+锚定按钮+排除非正文区、三层 Esc 焦栈），清零列显裁剪/390px 左溢、样式去重、SVG 防染黑、IME 守卫、删前确认与全遮罩 `pointerdown` 防误关；
-- **门禁与性能守恒**：严格保持 31 台账 AV 契约完好、零 `:has(` 与 60fps 渲染。
+- **数据安全与隐私止血**：修复账单 CSV 同名静默丢单、访客 Spotlight 隐私穿透及 `/lvhome` 丢块文本风险，完成 `icon.png <= 20KB` 集市图标合规与 `HomeBridgeApi` 跨插件桥接闭环；
+- **底座块助手方案 B（双端分治原生锚定）**：同步最新 `lv-kit` v210（桌面 `26×26px` 悬停单标+净空退隐、移动端零胶囊融回原生工具栏/面包屑/块菜单、根治安卓只读误判与 `lvKernelPost` 同步锁重试/报错脱敏）；
+- **安卓真机与桌面窄分栏 Bug 清零**：键盘态隐藏批量栏与浮层菜单、补齐安全区与不透明底栏、窄屏/桌面容器去快捷键提示、台账/成员空态单主 CTA 去重、传输层同步锁循环重试与全线报错脱敏，严格保持零 `:has(`。
 
 <details>
-<summary>展开查看历史版本更新记录（v0.5.202 及更早版本 · 完整记录见 CHANGELOG.md）</summary>
+<summary>展开查看历史版本更新记录（v0.5.203 及更早版本 · 完整记录见 CHANGELOG.md）</summary>
+
+- **v0.5.203**：新增家庭财务对账与预算 UI、访客 PIN 门禁、低摩擦账单/AI 快录与全生态 `lv-kit` v210 三轮 UI/块助手深扫清零。
 
 - **v0.5.202**：全生态底座 v200 瘦身与原生罗盘图标恢复、`lvSnapshotVault` 跨机容灾与 `lvAiGate` 隐私闸门接入。
 

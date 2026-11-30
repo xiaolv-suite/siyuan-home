@@ -40,7 +40,7 @@ function copyDistAndWritePetals(wsDir) {
         {
             name: PLUGIN_ID,
             displayName: manifest.displayName?.["zh-CN"] || manifest.displayName?.default || "小驴管家",
-            version: manifest.version || "0.5.203",
+            version: manifest.version || "0.5.204",
             enabled: true,
             incompatible: false,
             disabledInPublish: true,

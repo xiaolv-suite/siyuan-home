@@ -121,6 +121,17 @@ export interface CheckinOccasionItem {
     time?: string;
 }
 
+export interface CheckinStreakItem {
+    itemId: string;
+    current: number;
+    longest: number;
+    milestones?: {
+        achieved: number;
+        next?: number;
+        progressPct: number;
+    };
+}
+
 export interface CheckinBridgeApi {
     readonly protocol: "siyuan-checkin";
     readonly version: number;
@@ -128,10 +139,15 @@ export interface CheckinBridgeApi {
     hasCapability(name: string): boolean;
     queryItems(options?: { includeArchived?: boolean; limit?: number }): CheckinItem[];
     recordEventsBatch(inputs: CheckinBatchInput[]): Promise<CheckinBatchResult[]>;
-    getStreaks(itemIds?: string[]): Record<string, { current: number; longest: number }>;
+    getStreaks(itemIds?: string[]): readonly CheckinStreakItem[];
     getStrengthSummary?(): unknown;
+    getDailyProjection?(localDate?: string): unknown;
+    getEventsInRange?(range: { startDate: string; endDateExclusive: string }, options?: unknown): unknown;
     queryOccasions?(options?: { category?: string; includeDisabled?: boolean }): CheckinOccasionItem[];
+    getTodayOccasions?(): unknown[];
     completeOccasion?(id: string, occurrenceDate: string, completed: boolean): Promise<boolean>;
+    createItemFromBlock?(options: { blockId: string; name?: string; icon?: string; group?: string; target?: number; unit?: string }): Promise<{ ok: boolean; item?: CheckinItem; alreadyExisted?: boolean; reason?: string }>;
+    syncBirthdaysFromContacts?(): Promise<{ ok: boolean; count: number; reason?: string }>;
 }
 
 // --- ② 小驴人脉 (siyuan-contacts) ---
@@ -220,6 +236,15 @@ export interface HomeSummary {
     updatedAt: string;
 }
 
+export interface HomeReminderItem {
+    id: string;
+    title: string;
+    dueDate: string;
+    daysLeft: number;
+    level: string;
+    moduleId: string;
+}
+
 export interface HomeBridgeApi {
     readonly protocol: 1;
     readonly capabilities: readonly string[];
@@ -230,6 +255,9 @@ export interface HomeBridgeApi {
     addMemo(title: string, dueDate: string): Promise<void>;
     openButler(): void;
     openReminders(): void;
+    openModule?(moduleId: string): boolean;
+    getReminders?(): readonly HomeReminderItem[];
+    completeReminder?(id: string): Promise<boolean>;
 }
 
 // --- ④ 小驴雷切 (siyuan-speed-switch) ---
@@ -248,12 +276,20 @@ export interface RaikiriHomeModuleOptions {
 
 export interface RaikiriBridgeApi {
     readonly protocol: 1;
+    readonly protocolName?: string;
     readonly capabilities: readonly string[];
     whenReady(): boolean | Promise<boolean>;
     hasCapability?(name: string): boolean;
     openSwitcher(focusSearch?: boolean): ActionResult<boolean>;
-    openWorkbench(options?: { tab?: string; entry?: string }): ActionResult<boolean>;
+    openWorkbench?(options?: { tab?: string; entry?: string }): ActionResult<boolean>;
+    openStudio?(options?: { objectId?: string; query?: string; entry?: string }): ActionResult<boolean>;
+    getNavigationContext?(): ActionResult<unknown>;
+    getWorkspaceStats?(): ActionResult<unknown>;
+    searchDocuments?(args: unknown): Promise<ActionResult<unknown>>;
     registerHomeModule?(options: RaikiriHomeModuleOptions): (() => void) | { unregister?: () => void };
+    openCommandPalette?(focusSearch?: boolean): void;
+    getEditorContext?(): ActionResult<{ blockId: string; docId: string; selectedText: string }>;
+    runCommand?(plugin: string, command: string): Promise<ActionResult<unknown>>;
 }
 
 // --- ⑤ 小驴拾遗 (siyuan-glean) ---
@@ -268,35 +304,83 @@ export interface GleanClip {
     summary?: string;
 }
 
+export interface GleanIngestOptions {
+    title?: string;
+    docId?: string;
+    blockId?: string;
+    tags?: string[];
+    summary?: string;
+    url?: string;
+}
+
+export interface GleanBridgeOverview {
+    protocol: number;
+    apiVersion: number;
+    version: string;
+    capabilities: readonly string[];
+    writable: boolean;
+    updatedAt: string;
+}
+
 export interface GleanBridgeApi {
     readonly protocol: 1;
     readonly apiVersion: 1;
+    readonly version?: string;
     readonly capabilities: readonly string[];
     whenReady(): Promise<boolean>;
     hasCapability?(name: string): boolean;
-    listClips(filter?: { status?: string; tag?: string; keyword?: string; limit?: number }): Promise<GleanClip[]>;
+    getOverview?(): GleanBridgeOverview;
+    listClips(filter?: { status?: string; site?: string; tag?: string; aiTag?: string; keyword?: string; direction?: "asc" | "desc"; limit?: number; offset?: number }): Promise<GleanClip[]>;
     getClip(id: string): Promise<GleanClip | null>;
     setClipStatus(id: string, status: "inbox" | "later" | "reading" | "done" | "archived"): Promise<void>;
+    ingestClip?(options: GleanIngestOptions): Promise<{ ok: boolean; docId?: string }>;
 }
 
 // --- ⑥ 小驴考试 (siyuan-exam) ---
-export interface ExamStats {
-    streakDays: number;
-    accuracyPercent: number;
-    todayAnswered: number;
-    wrongbookCount: number;
+export interface ExamStatsDailyEntry {
+    date: string;
+    attempts: number;
+    correct: number;
+}
+
+export interface LegacyExamStats {
+    streakDays?: number;
+    accuracyPercent?: number;
+    todayAnswered?: number;
+    todayCount?: number;
+    totalQuestions?: number;
+    wrongbookCount?: number;
+}
+
+export interface ExamStats extends LegacyExamStats {
+    version?: number;
+    generatedAt?: number;
+    attempts: number;
+    accuracy: number;
+    eliminated: number;
+    activeWrong: number;
+    streak: number;
+    hours?: number[];
+    daily: ExamStatsDailyEntry[];
 }
 
 export interface ExamBridgeApi {
+    readonly version?: string;
     readonly protocol: 1;
     readonly capabilities: readonly string[];
     whenReady(): Promise<boolean>;
     hasCapability?(name: string): boolean;
     getOverview?(): unknown;
-    statsRead(): Promise<ExamStats>;
+    open?(): void;
+    stats?(): (ExamStats & LegacyExamStats) | LegacyExamStats | null | unknown;
+    statsRead(): Promise<(ExamStats & LegacyExamStats) | LegacyExamStats | null>;
     practice(): void;
     wrongbook(): void;
     mock(): void;
+    report?(): void;
+    extractToQuiz?(options: { text: string; sourceBlockId?: string; sourceTitle?: string; type?: "cloze" | "single" | "qa"; bankId?: string }): Promise<boolean>;
+    quickGenerateQuestion?(options: unknown): Promise<boolean>;
+    queryQuestions?(options: { profile?: "candidate" | "teaching" | "evidence"; bankId?: string; kp?: string; type?: string; limit?: number; offset?: number; ids?: string[] }): Promise<unknown>;
 }
 
 // --- ⑦ 小驴闪卡 (siyuan-lv-cards) ---
@@ -351,13 +435,15 @@ export interface CreateCardInput {
     sourceBlockId?: string;
     deckName?: string;
     front: string;
-    back: string;
+    back?: string;
     tags?: string[];
     sourceDocId?: string;
+    qid?: string;
 }
 
 export interface CardsBridgeApi {
     readonly protocol: number;
+    readonly protocolName?: string;
     readonly capabilities: readonly string[];
     whenReady(): Promise<boolean>;
     hasCapability?(name: string): boolean;
@@ -375,6 +461,14 @@ export interface CardsBridgeApi {
         sourceTitle?: string;
         tags?: string[];
     }): Promise<ActionResult<{ kind?: "extract" | "atomic"; createdBlockID?: string; blockID?: string; enrolled?: boolean; ok?: boolean }>>;
+    generateDailyTaskMarkdown?(options?: { customPrefix?: string }): Promise<ActionResult<{ markdown: string; dueCount: number }>>;
+    getTodaySummaryText?(options?: { customPrefix?: string }): Promise<ActionResult<{ text: string; dueCount: number }>>;
+    openCardQuestionDialog?(blockID?: string): void;
+    openBlockActionCenter?(blockID: string, anchor?: HTMLElement): void;
+    openDeckPicker?(blockIDs: string[]): void;
+    makeClozeCard?(blockID: string): void;
+    openOcclusionFlow?(blockID: string): void;
+    removeCardsFromDeck?(blockIDs: string[]): Promise<unknown> | void;
 }
 
 // --- ⑧ 小驴常用 (xiaolv-common) ---
@@ -387,26 +481,37 @@ export interface CommonSnippet {
     alias?: string;
 }
 
+export interface CommonCaptureQuoteInput {
+    quote: string;
+    author?: string;
+    sourceDocId?: string;
+    sourceBlockId?: string;
+    sourceTitle?: string;
+    tags?: string[];
+    category?: string;
+    alias?: string;
+    shortcode?: string;
+}
+
 export interface CommonBridgeApi {
     readonly protocol: number;
+    readonly protocolName?: string;
     readonly capabilities: readonly string[];
     whenReady(): Promise<boolean>;
     hasCapability?(name: string): boolean;
-    search(kw: string): Promise<ActionResult<CommonSnippet[]>>;
+    search(kw: string | { text?: string; itemType?: string; tag?: string; category?: string; scope?: string }): Promise<ActionResult<CommonSnippet[]>>;
     get(id: string): Promise<ActionResult<CommonSnippet | null>>;
-    recent(): Promise<ActionResult<CommonSnippet[]>>;
-    favorites(): Promise<ActionResult<CommonSnippet[]>>;
-    captureQuote?(input: {
-        quote: string;
-        author?: string;
-        sourceDocId?: string;
-        sourceBlockId?: string;
-        sourceTitle?: string;
-        tags?: string[];
-        category?: string;
-        alias?: string;
-        shortcode?: string;
-    }): Promise<ActionResult<{ id?: string }>>;
+    getBatch?(itemIds: string[]): Promise<ActionResult<CommonSnippet[]>>;
+    resolve?(itemId: string, fills?: Record<string, string>): Promise<ActionResult<unknown>>;
+    recall?(aliasOrKeyword: string, fills?: Record<string, string>): Promise<ActionResult<unknown>>;
+    getRecent?(limit?: number): Promise<ActionResult<CommonSnippet[]>>;
+    recent?(limit?: number): Promise<ActionResult<CommonSnippet[]>>;
+    getFavorites?(): Promise<ActionResult<CommonSnippet[]>>;
+    favorites?(): Promise<ActionResult<CommonSnippet[]>>;
+    getCategories?(): Promise<ActionResult<string[]>>;
+    getTags?(): Promise<ActionResult<string[]>>;
+    getClipboardHistory?(): Promise<ActionResult<Array<{ text: string; copiedAt: number }>>>;
+    captureQuote?(input: CommonCaptureQuoteInput): Promise<ActionResult<{ id?: string }>>;
 }
 
 // --- ⑨ 思源雷切命令画板（已撤除外骨骼入口） ---
@@ -534,7 +639,7 @@ export interface BridgeCallOutcome<T> {
 /** A write timeout ends the wait, not the operation. Consumers must reconcile unknown results. */
 export async function callBridgeOutcome<TBridge, TResult>(
     target: keyof typeof BRIDGE_ALIASES,
-    requiredCapability: string,
+    requiredCapability: string | readonly string[],
     caller: (bridge: TBridge) => Promise<TResult> | TResult,
     options: { timeoutMs?: number; operationId?: string } = {},
 ): Promise<BridgeCallOutcome<TResult>> {
@@ -557,12 +662,22 @@ export async function callBridgeOutcome<TBridge, TResult>(
         const probe = bridge as Record<string, unknown>;
         if (typeof probe.whenReady === "function") {
             try {
-                const ready = await bounded(() => (probe.whenReady as () => unknown)());
+                const ready = await bounded(() => (probe.whenReady as () => unknown).call(probe));
                 if (ready === false) return outcome("not_ready");
             } catch { return outcome("not_ready"); }
         }
-        if (typeof probe.hasCapability === "function" && !(probe.hasCapability as (name: string) => boolean)(requiredCapability)) {
-            return outcome("unsupported");
+        const requiredList = (Array.isArray(requiredCapability) ? requiredCapability : [requiredCapability]).filter((cap): cap is string => typeof cap === "string" && cap.length > 0);
+        if (requiredList.length > 0) {
+            if (typeof probe.hasCapability === "function") {
+                const hasCap = probe.hasCapability as (name: string) => boolean;
+                if (!requiredList.some((cap) => hasCap.call(probe, cap))) {
+                    return outcome("unsupported");
+                }
+            } else if (Array.isArray(probe.capabilities)) {
+                if (!requiredList.some((cap) => (probe.capabilities as unknown[]).includes(cap))) {
+                    return outcome("unsupported");
+                }
+            }
         }
     } catch { return outcome("unavailable", "bridge-probe-failed"); }
     try {
@@ -576,7 +691,7 @@ export async function callBridgeOutcome<TBridge, TResult>(
 /** Legacy read/boolean adapter. Write callers needing reconciliation use callBridgeOutcome. */
 export async function callBridge<TBridge, TResult>(
     target: keyof typeof BRIDGE_ALIASES,
-    requiredCapability: string,
+    requiredCapability: string | readonly string[],
     caller: (bridge: TBridge) => Promise<TResult> | TResult,
     fallback: () => TResult,
     timeoutMs = 2500
@@ -628,11 +743,15 @@ export async function createCardSafely(options: {
     requestId?: string;
     sourceBlockId?: string;
     front: string;
-    back: string;
+    back?: string;
     tags?: string[];
     deckName?: string;
     sourceDocId?: string;
+    qid?: string;
 }): Promise<{ ok: boolean; state: BridgeCallOutcome<unknown>["state"]; createdBlockID?: string; createdDocID?: string; message?: string }> {
+    if (!options || typeof options.front !== "string" || !options.front.trim()) {
+        return { ok: false, state: "rejected", message: "empty-front" };
+    }
     const outcome = await callBridgeOutcome<CardsBridgeApi, ActionResult<boolean | { kind?: string; enrolled?: boolean; createdBlockID?: string; blockID?: string; ok?: boolean }>>(
         "cards",
         "createCard",
@@ -643,9 +762,10 @@ export async function createCardSafely(options: {
                     sourceBlockId: options.sourceBlockId,
                     deckName: options.deckName ?? "人脉常识",
                     front: options.front,
-                    back: options.back,
+                    back: options.back ?? "",
                     tags: options.tags ?? ["人脉常识"],
                     sourceDocId: options.sourceDocId,
+                    ...(options.qid ? { qid: options.qid } : {}),
                 });
             }
             return { ok: false, message: "createCard-not-supported" };
@@ -671,6 +791,40 @@ export async function pushFlashcardSafely(options: Parameters<typeof createCardS
 }
 
 /**
+ * 安全向小驴拾遗（siyuan-glean）收录文章/摘录切片
+ */
+export async function ingestClipToGleanSafely(
+    options: GleanIngestOptions,
+): Promise<{ ok: boolean; state: BridgeCallOutcome<unknown>["state"]; docId?: string; message?: string }> {
+    if (!options || typeof options !== "object" || Array.isArray(options)) {
+        return { ok: false, state: "rejected", message: "invalid-ingest-options" };
+    }
+    const result = await callBridgeOutcome<GleanBridgeApi, { ok: boolean; docId?: string }>(
+        "glean",
+        "ingestClip",
+        async (glean) => {
+            if (typeof glean.ingestClip !== "function") {
+                return { ok: false };
+            }
+            return await glean.ingestClip(options);
+        },
+    );
+    if (result.state !== "applied") {
+        return { ok: false, state: result.state, message: result.message };
+    }
+    if (result.data?.ok === true && result.data.docId) {
+        return { ok: true, state: "applied", docId: result.data.docId };
+    }
+    const partial = result.data?.docId;
+    return {
+        ok: false,
+        state: partial ? "unknown" : "rejected",
+        docId: partial,
+        message: partial ? "ingest-missing-confirmation" : "ingest-rejected",
+    };
+}
+
+/**
  * 将大额合同、保单条款或长篇说明书安全推入小驴拾遗渐进阅读流
  */
 export async function pushToGleanReadingSafely(options: {
@@ -679,6 +833,8 @@ export async function pushToGleanReadingSafely(options: {
     title: string;
     module: string;
     summary?: string;
+    url?: string;
+    tags?: string[];
 }): Promise<{ mode: "bridge" | "clipboard"; text: string; state?: BridgeCallOutcome<unknown>["state"]; docId?: string }> {
     const cleanTitle = (options.title || "").replace(/[\r\n]+/g, " ").replace(/'/g, "’");
     const fallbackText = `📖 【渐进阅读切片 · ${cleanTitle}】\n* 来源：小驴管家 · ${options.module}\n${options.docId ? `* 关联文档：((${options.docId} '${cleanTitle}'))\n` : ""}${options.summary ? `* 要点摘要：${options.summary}\n` : ""}* 渐进建议：每日消化 1~2 个条款切片，厘清权益与免责条款。`;
@@ -687,14 +843,15 @@ export async function pushToGleanReadingSafely(options: {
         return { mode: "clipboard", text: fallbackText };
     }
 
-    const result = await callBridgeOutcome<any, { ok: boolean; docId?: string }>("glean", "ingestClip", async (glean) => {
+    const result = await callBridgeOutcome<GleanBridgeApi, { ok: boolean; docId?: string }>("glean", "ingestClip", async (glean) => {
             if (typeof glean.ingestClip !== "function") return { ok: false };
             return await glean.ingestClip({
                 title: options.title,
                 docId: options.docId,
                 blockId: options.blockId,
-                tags: ["管家资产", options.module],
+                tags: options.tags ?? ["管家资产", options.module],
                 summary: options.summary,
+                ...(options.url ? { url: options.url } : {}),
             });
     });
     if (result.state === "applied" && result.data?.ok === true && result.data.docId) {
@@ -1037,10 +1194,11 @@ export async function captureQuoteToCommonSafely(input: {
     sourceBlockId?: string;
     sourceTitle?: string;
     tags?: string[];
+    category?: string;
     alias?: string;
     shortcode?: string;
 }): Promise<{ ok: boolean; itemId?: string }> {
-    if (!input.quote) return { ok: false };
+    if (!input || typeof input.quote !== "string" || !input.quote.trim()) return { ok: false };
     return await callBridge<CommonBridgeApi, { ok: boolean; itemId?: string }>(
         "common",
         "captureQuote",
@@ -1048,7 +1206,7 @@ export async function captureQuoteToCommonSafely(input: {
             if (typeof bridge.captureQuote !== "function") return { ok: false };
             const res = await bridge.captureQuote({
                 ...input,
-                category: "拾遗金句",
+                category: input.category ?? "拾遗金句",
             });
             return { ok: Boolean(res?.ok), itemId: res?.data?.id };
         },
@@ -1058,21 +1216,153 @@ export async function captureQuoteToCommonSafely(input: {
 
 /**
  * 安全读取打卡项目的连续打卡天数（小驴打卡 siyuan-checkin）
+ * 优先匹配 v5 数组返回 [{ itemId, current, longest }]，并兼容旧版 Record<itemId, { current, longest }>
  */
 export async function getCheckinStreaksSafely(itemId?: string): Promise<{ current: number; longest: number } | null> {
     return await callBridge<CheckinBridgeApi, { current: number; longest: number } | null>(
         "checkin",
-        "streaks.read",
+        ["streaks.read", "metrics.read", "items.read"],
         async (bridge) => {
             if (typeof bridge.getStreaks !== "function") return null;
-            const list = bridge.getStreaks(itemId ? [itemId] : undefined);
-            if (!Array.isArray(list) || list.length === 0) return null;
-            const target = itemId ? list.find((s) => (s as any).itemId === itemId) : list[0];
-            if (!target) return null;
-            return { current: target.current ?? 0, longest: target.longest ?? 0 };
+            const raw = bridge.getStreaks(itemId ? [itemId] : undefined) as unknown;
+            if (Array.isArray(raw)) {
+                if (raw.length === 0) return null;
+                const target = itemId ? raw.find((s) => s && typeof s === "object" && (s as { itemId?: string }).itemId === itemId) : raw[0];
+                if (!target || typeof target !== "object") return null;
+                const rec = target as { current?: number; longest?: number };
+                return { current: Number(rec.current) || 0, longest: Number(rec.longest) || 0 };
+            }
+            if (raw && typeof raw === "object") {
+                const map = raw as Record<string, { current?: number; longest?: number }>;
+                const entry = itemId ? map[itemId] : Object.values(map)[0];
+                if (!entry || typeof entry !== "object") return null;
+                return { current: Number(entry.current) || 0, longest: Number(entry.longest) || 0 };
+            }
+            return null;
         },
         () => null
     );
+}
+
+/**
+ * 安全打开小驴管家总览面板（siyuan-home）
+ */
+export async function openHomeButlerSafely(): Promise<boolean> {
+    return await callBridge<HomeBridgeApi, boolean>(
+        "home",
+        "openButler",
+        (bridge) => {
+            if (typeof bridge.openButler === "function") {
+                bridge.openButler();
+                return true;
+            }
+            const legacy = bridge as unknown as { openHub?: () => void; openOverview?: () => void };
+            if (typeof legacy.openHub === "function") {
+                legacy.openHub();
+                return true;
+            }
+            if (typeof legacy.openOverview === "function") {
+                legacy.openOverview();
+                return true;
+            }
+            return false;
+        },
+        () => false,
+    );
+}
+
+/**
+ * 安全打开小驴管家提醒中枢（siyuan-home）
+ */
+export async function openHomeRemindersSafely(): Promise<boolean> {
+    return await callBridge<HomeBridgeApi, boolean>(
+        "home",
+        "openReminders",
+        (bridge) => {
+            if (typeof bridge.openReminders === "function") {
+                bridge.openReminders();
+                return true;
+            }
+            if (typeof bridge.openButler === "function") {
+                bridge.openButler();
+                return true;
+            }
+            return false;
+        },
+        () => false,
+    );
+}
+
+/**
+ * 安全读取小驴考试统计快照（兼容 PublicStats 新契约与旧版字段）
+ */
+export async function getExamStatsSafely(todayDateKey?: string): Promise<ExamStats | null> {
+    const outcome = await callBridgeOutcome<ExamBridgeApi, (ExamStats & LegacyExamStats) | LegacyExamStats | null>(
+        "exam",
+        ["statsRead", "stats"],
+        async (bridge) => {
+            if (typeof bridge.statsRead === "function") {
+                return await bridge.statsRead();
+            }
+            if (typeof bridge.stats === "function") {
+                return bridge.stats() as (ExamStats & LegacyExamStats) | LegacyExamStats | null;
+            }
+            return null;
+        },
+    );
+    if (outcome.state !== "applied" || !outcome.data || typeof outcome.data !== "object" || Array.isArray(outcome.data)) {
+        return null;
+    }
+    const raw = outcome.data as Partial<ExamStats> & LegacyExamStats;
+    const now = new Date();
+    const localToday = todayDateKey || `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    const daily: ExamStatsDailyEntry[] = Array.isArray(raw.daily)
+        ? raw.daily.filter((d): d is ExamStatsDailyEntry => Boolean(d && typeof d === "object" && typeof d.date === "string"))
+        : [];
+    const todayEntry = daily.find((d) => d.date === localToday);
+    const todayAnswered = typeof raw.todayAnswered === "number"
+        ? raw.todayAnswered
+        : typeof raw.todayCount === "number"
+            ? raw.todayCount
+            : (todayEntry && typeof todayEntry.attempts === "number" ? todayEntry.attempts : 0);
+    const attempts = typeof raw.attempts === "number"
+        ? raw.attempts
+        : typeof raw.totalQuestions === "number"
+            ? raw.totalQuestions
+            : todayAnswered;
+    const accuracy = typeof raw.accuracy === "number"
+        ? raw.accuracy
+        : typeof raw.accuracyPercent === "number"
+            ? raw.accuracyPercent
+            : 0;
+    const eliminated = typeof raw.eliminated === "number" ? raw.eliminated : 0;
+    const activeWrong = typeof raw.activeWrong === "number"
+        ? raw.activeWrong
+        : typeof raw.wrongbookCount === "number"
+            ? raw.wrongbookCount
+            : 0;
+    const streak = typeof raw.streak === "number"
+        ? raw.streak
+        : typeof raw.streakDays === "number"
+            ? raw.streakDays
+            : 0;
+    return {
+        ...(typeof raw.version === "number" ? { version: raw.version } : {}),
+        ...(typeof raw.generatedAt === "number" ? { generatedAt: raw.generatedAt } : {}),
+        attempts,
+        accuracy,
+        eliminated,
+        activeWrong,
+        streak,
+        ...(Array.isArray(raw.hours) ? { hours: raw.hours } : {}),
+        daily,
+        streakDays: streak,
+        accuracyPercent: accuracy,
+        todayAnswered,
+        todayCount: todayAnswered,
+        totalQuestions: attempts,
+        wrongbookCount: activeWrong,
+    };
 }
 
 /**
@@ -1176,14 +1466,16 @@ export async function getCommonSnippetsSafely(): Promise<CommonSnippet[]> {
     const common = getBridgeSafely<CommonBridgeApi>("common");
     if (!common) return [];
     try {
-        if (typeof common.favorites === "function") {
-            const favRes = await common.favorites();
+        const readFav = typeof common.favorites === "function" ? common.favorites : common.getFavorites;
+        if (typeof readFav === "function") {
+            const favRes = await readFav.call(common);
             if (favRes && favRes.ok && Array.isArray(favRes.data) && favRes.data.length > 0) {
                 return favRes.data;
             }
         }
-        if (typeof common.recent === "function") {
-            const recRes = await common.recent();
+        const readRec = typeof common.recent === "function" ? common.recent : common.getRecent;
+        if (typeof readRec === "function") {
+            const recRes = await readRec.call(common);
             if (recRes && recRes.ok && Array.isArray(recRes.data) && recRes.data.length > 0) {
                 return recRes.data;
             }
@@ -1235,22 +1527,33 @@ export interface BridgeTodayItem {
 }
 
 export interface BridgeLvLaunchpadRuntimeApi {
-    readonly protocol: 200;
-    readonly abiMajor: 2;
-    readonly semver: string;
-    readonly epoch: number;
-    readonly leaseToken: string;
-    invalidate(id: string, patch?: Record<string, unknown>): void;
-    open(mode: "popover" | "sheet" | "radial", focusId?: string): void;
-    retire(expectedEpoch: number): Promise<void>;
+    readonly protocol?: number;
+    readonly version?: number;
+    readonly abiMajor?: number;
+    readonly semver?: string;
+    readonly epoch?: number;
+    readonly leaseToken?: string;
+    invalidate?(id: string, patch?: Record<string, unknown>): void;
+    updateItem?(id: string, patch?: Record<string, unknown>): void;
+    open(mode?: "popover" | "sheet" | "radial" | "center", focusId?: string): void;
+    retire?(expectedEpoch: number): Promise<void>;
 }
 
 export function getCompassRuntimeApiSafely(): BridgeLvLaunchpadRuntimeApi | undefined {
     if (typeof window === "undefined") return undefined;
     const w = window as unknown as Record<string, unknown>;
-    const candidate = w.__LV_COMPASS_RUNTIME_V2__ || w.__LV_LAUNCHPAD__;
-    if (candidate && typeof candidate === "object" && (candidate as any).protocol === 200) {
-        return candidate as BridgeLvLaunchpadRuntimeApi;
+    const candidates = [w.__LV_COMPASS_RUNTIME_V2__, w.__LV_LAUNCHPAD__];
+    for (const candidate of candidates) {
+        if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) continue;
+        const c = candidate as { protocol?: unknown; version?: unknown; abiMajor?: unknown };
+        if (c.abiMajor !== undefined && (typeof c.abiMajor !== "number" || !Number.isFinite(c.abiMajor) || c.abiMajor < 2)) {
+            continue;
+        }
+        const hasProtocol = typeof c.protocol === "number" && Number.isFinite(c.protocol) && c.protocol >= 200;
+        const hasVersion = typeof c.version === "number" && Number.isFinite(c.version) && c.version >= 200;
+        if (hasProtocol || hasVersion) {
+            return candidate as BridgeLvLaunchpadRuntimeApi;
+        }
     }
     return undefined;
 }

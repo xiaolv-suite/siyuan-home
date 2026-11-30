@@ -1336,15 +1336,17 @@ export async function resolveTargetDailyNoteDoc(
     options?: {
         createHistoryDiaryDoc?: boolean;
         transport?: Pick<SiyuanDiaryTransport, "sql">;
+        knownEcosystemNotebookIds?: ReadonlySet<string>;
     },
 ): Promise<{ docId: string; isBackdateToToday: boolean }> {
     const today = localYmdToday();
     const targetYmd = bizDate.replace(/-/g, "");
     const sqlFn = options?.transport?.sql ?? ((stmt: string) => sql(stmt));
     const notebooks = await listNotebooks().catch(() => []);
+    const { isRegisteredEcosystemNotebook } = await import("./ecosystem-notebooks");
     const openNotebookIds = new Set(notebooks.filter((nb) => !nb.closed).map((nb) => nb.id));
     const nonPluginOpenIds = new Set(
-        notebooks.filter((nb) => !nb.closed && !/小驴|管家|人脉|题库|闪卡|拾遗|生态|exam|contacts|home|checkin|glean/i.test(nb.name)).map((nb) => nb.id),
+        notebooks.filter((nb) => !nb.closed && !isRegisteredEcosystemNotebook(nb, options?.knownEcosystemNotebookIds)).map((nb) => nb.id),
     );
     const hasNbCatalog = notebooks.length > 0;
     const pickDiaryDocFromRows = (rows: unknown): string => {
@@ -1372,7 +1374,7 @@ export async function resolveTargetDailyNoteDoc(
 
     if (bizDate !== today && options?.createHistoryDiaryDoc) {
         const nbs = hasNbCatalog ? notebooks : await listNotebooks();
-        const openNb = nbs.find((nb) => !nb.closed && !/小驴/.test(nb.name)) || nbs.find((nb) => !nb.closed);
+        const openNb = nbs.find((nb) => !nb.closed && !isRegisteredEcosystemNotebook(nb, options?.knownEcosystemNotebookIds)) || nbs.find((nb) => !nb.closed);
         if (openNb) {
             const [y, m] = bizDate.split("-");
             const docId = await createDocWithMd(openNb.id, `/daily note/${y}/${y}-${m}/${bizDate}`, `# ${bizDate}`);

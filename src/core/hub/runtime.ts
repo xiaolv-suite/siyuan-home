@@ -88,6 +88,12 @@ export function purgeHandled(rt: HubRuntime, today: Date, keepDays = HANDLED_KEE
     for (const [id, year] of Object.entries(rt.handledYear)) {
         if (typeof year === "number" && year < currentYear) delete rt.handledYear[id];
     }
+    if (rt.expiringAlertDates) {
+        for (const [id, dateStr] of Object.entries(rt.expiringAlertDates)) {
+            if (dateStr < todayKey) delete rt.expiringAlertDates[id];
+        }
+        if (Object.keys(rt.expiringAlertDates).length === 0) rt.expiringAlertDates = undefined;
+    }
     // monthlyCompletions 保留最近 24 个月（29 组：跨两年前的月度计数归档/丢弃）
     if (rt.monthlyCompletions) {
         const cutoff = new Date(today.getFullYear(), today.getMonth() - 24, 1);

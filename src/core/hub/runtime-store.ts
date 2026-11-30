@@ -234,6 +234,7 @@ export async function loadRuntime(plugin: Plugin): Promise<HubRuntime> {
         activeNamedViewId: optionalString("activeNamedViewId"),
         lastNotifiedDate: optionalString("lastNotifiedDate"),
         lastOverdueAlertDate: optionalString("lastOverdueAlertDate"),
+        expiringAlertDates: stringRecord(data.expiringAlertDates),
         lastWeeklyDigest: optionalString("lastWeeklyDigest"),
         todaySilent: optionalString("todaySilent"),
         favorSyncs: isPlainObject(data.favorSyncs) ? Object.fromEntries(Object.entries(data.favorSyncs).filter((entry) => isPlainObject(entry[1]) && typeof entry[1].docId === "string" && typeof entry[1].at === "string").map(([id, sync]) => [id, { docId: sync.docId, at: sync.at }])) : undefined,
@@ -333,6 +334,7 @@ export function semanticRuntimeFingerprint(rt: HubRuntime): string {
         digestHistory: rt.digestHistory,
         lastNotifiedDate: rt.lastNotifiedDate,
         lastOverdueAlertDate: rt.lastOverdueAlertDate,
+        expiringAlertDates: rt.expiringAlertDates,
         lastWeeklyDigest: rt.lastWeeklyDigest,
         todaySilent: rt.todaySilent,
         lastExamStats: rt.lastExamStats ? {

@@ -16,7 +16,7 @@ import { initPluginAuthGuard, type PluginAuthGuardController } from "@/core/plug
 import { SCHEMA_CATALOG } from "@/core/schema";
 import type { HomeSettings } from "@/types";
 import type { LvSearchResultItem } from "@/libs/lv-notice-kit";
-import { homeNotify } from "@/libs/notice";
+import { homeNotify, withDocLock } from "@/libs/notice";
 import { CompositeDisposer } from "@/core/disposer";
 import { DeferredWarmupScheduler } from "@/core/hub/deferred-warmup-scheduler";
 import { restoreScanFromCache, applyRuntimeActionToSnapshot } from "@/core/hub/runtime-snapshot";
@@ -272,19 +272,27 @@ export default class LvHomePlugin extends Plugin {
                         reconcileDeviceShard,
                         resolveTargetDailyNoteDoc,
                     } = await import("@/core/diary-envelope");
+                    const { collectEcosystemNotebookIds } = await import("@/core/ecosystem-notebooks");
                     const now = new Date();
                     const shardMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+                    const deviceId = getOrCreateDeviceId();
                     const transport = createSiyuanDiaryTransport(this);
                     const state = createReconcileEngineState({ autoBackfillOnMissing: false });
-                    await reconcileDeviceShard(state, transport, {
-                        storagePrefix: HOME_STORAGE_PREFIX,
-                        deviceId: getOrCreateDeviceId(),
-                        shardMonth,
-                        ensureDiaryDoc: async (bizDate) => {
-                            const { docId } = await resolveTargetDailyNoteDoc(bizDate, { transport });
-                            return docId;
-                        },
-                    }).catch(() => undefined);
+                    const knownEcosystemNotebookIds = collectEcosystemNotebookIds(this.settings);
+                    await withDocLock(`reconcile-shard:${deviceId}:${shardMonth}`, () =>
+                        reconcileDeviceShard(state, transport, {
+                            storagePrefix: HOME_STORAGE_PREFIX,
+                            deviceId,
+                            shardMonth,
+                            ensureDiaryDoc: async (bizDate) => {
+                                const { docId } = await resolveTargetDailyNoteDoc(bizDate, {
+                                    transport,
+                                    knownEcosystemNotebookIds,
+                                });
+                                return docId;
+                            },
+                        }),
+                    ).catch(() => undefined);
                 } catch { /* soft sync reconcile */ }
             }
             if (changed) {

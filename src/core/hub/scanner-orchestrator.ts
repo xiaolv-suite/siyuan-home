@@ -133,6 +133,7 @@ export class ScannerOrchestrator {
 
         let finalScan: ScanResult = scan;
         let shouldSendWebhook = false;
+        let expiringItemsToTrigger: ScanResult["reminders"] = [];
         const enabledSet = new Set<string>(this.plugin.settings?.enabledModules ?? []);
 
         await withRuntime(this.plugin, async (rt) => {
@@ -241,6 +242,21 @@ export class ScannerOrchestrator {
 
             purgeHandled(rt, now);
 
+            const expiringTodayKey = localDateKey(now);
+            const activeExpiringDates: Record<string, string> = {};
+            for (const [id, dateStr] of Object.entries(rt.expiringAlertDates ?? {})) {
+                if (dateStr === expiringTodayKey) activeExpiringDates[id] = dateStr;
+            }
+            const expiringCandidates = (finalScan.reminders ?? []).filter((r) => typeof r.daysLeft === "number" && r.daysLeft <= 3);
+            const nextToTrigger: ScanResult["reminders"] = [];
+            for (const item of expiringCandidates) {
+                if (activeExpiringDates[item.id] === expiringTodayKey) continue;
+                activeExpiringDates[item.id] = expiringTodayKey;
+                nextToTrigger.push(item);
+            }
+            rt.expiringAlertDates = Object.keys(activeExpiringDates).length > 0 ? activeExpiringDates : undefined;
+            expiringItemsToTrigger = nextToTrigger;
+
             if (!onlySet) {
                 const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
                 const dueNowCount = finalScan.reminders.filter((r) => r.daysLeft <= 0).length;
@@ -290,9 +306,8 @@ export class ScannerOrchestrator {
         const todayDue = finalScan.reminders.filter((r) => r.daysLeft <= 0).length;
         this.plugin.updateStatusbar(todayDue);
 
-        const expiringItems = (finalScan.reminders ?? []).filter((r) => typeof r.daysLeft === "number" && r.daysLeft <= 3);
-        if (expiringItems.length > 0) {
-            for (const item of expiringItems) {
+        if (expiringItemsToTrigger.length > 0) {
+            for (const item of expiringItemsToTrigger) {
                 try {
                     await lvAutomation.trigger("siyuan-home", "expiring-item", {
                         id: item.id,

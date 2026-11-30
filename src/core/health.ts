@@ -6,7 +6,7 @@
  * 不与其他内核错误混作一团。
  */
 import type { HomeSettings } from "@/types";
-import { renderLedgerAll, sql } from "./siyuan";
+import { listNotebooks, openNotebook, renderLedgerAll, sql } from "./siyuan";
 import {
     reconcileLiveColumns,
     type ColumnTypeDriftIssue,
@@ -72,7 +72,23 @@ export async function runHealthCheck(
                 const exists = async () =>
                     (await sql<{ id: string }>(`SELECT id FROM blocks WHERE id='${ref.docId!.replace(/'/g, "''")}' LIMIT 1`)).length > 0;
                 if (!(await exists())) {
-                    await new Promise((r) => setTimeout(r, 600));
+                    let unlockedClosedNotebook = false;
+                    const candidateNotebookId = ref.notebook || settings.targetNotebookId;
+                    try {
+                        const notebooks = await listNotebooks();
+                        if (Array.isArray(notebooks) && notebooks.length > 0) {
+                            const closedTargets = candidateNotebookId
+                                ? notebooks.filter((nb) => nb.id === candidateNotebookId && nb.closed)
+                                : notebooks.filter((nb) => nb.closed);
+                            for (const nb of closedTargets) {
+                                await openNotebook(nb.id, { retries: 1 });
+                                unlockedClosedNotebook = true;
+                            }
+                        }
+                    } catch {
+                        // ignore notebook unlock failure and fall through to delayed re-check
+                    }
+                    await new Promise((r) => setTimeout(r, unlockedClosedNotebook ? 300 : 600));
                     if (!(await exists())) {
                         modules.push({
                             moduleId,

@@ -114,6 +114,8 @@ export interface HubRuntime {
     lastNotifiedDate?: string;
     /** 逾期即时提醒去重：最后提示日期（B3b） */
     lastOverdueAlertDate?: string;
+    /** 临期自动化触发去重：reminder id → 当日 YYYY-MM-DD（防止同日重复触发） */
+    expiringAlertDates?: Record<string, string>;
     /** 每周预告摘要去重：ISO 周键（29 组，如 2026-W40） */
     lastWeeklyDigest?: string;
     /** 29 组：今日免打扰快捷开关（值为今日 localDateKey，跨天自动失效） */

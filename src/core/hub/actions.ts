@@ -357,22 +357,25 @@ export interface AddMemoOptions {
     notebook?: string;
 }
 
-const PLUGIN_NOTEBOOK_NAME_RE = /小驴|管家|人脉|题库|闪卡|拾遗|生态|空间|exam|contacts|home|checkin|glean/i;
+import { isRegisteredEcosystemNotebook } from "../ecosystem-notebooks";
 
 /**
  * 自动探测可用于创建/定位今日日记的开放笔记本 ID（规避未初始化笔记本首调 createDailyNote({}) 报 Field [notebook] is required）。
  */
-export async function resolveOpenNotebookForMemo(preferredNotebook?: string): Promise<string | undefined> {
+export async function resolveOpenNotebookForMemo(
+    preferredNotebook?: string,
+    knownEcosystemNotebookIds?: ReadonlySet<string>,
+): Promise<string | undefined> {
     const notebooks = await listNotebooks().catch(() => []);
     if (!Array.isArray(notebooks) || notebooks.length === 0) return undefined;
     const open = notebooks.filter((nb) => !nb.closed);
     if (open.length === 0) return undefined;
     const preferred = preferredNotebook?.trim();
     if (preferred) {
-        const hit = open.find((nb) => nb.id === preferred && !PLUGIN_NOTEBOOK_NAME_RE.test(nb.name));
+        const hit = open.find((nb) => nb.id === preferred && !isRegisteredEcosystemNotebook(nb, knownEcosystemNotebookIds));
         if (hit) return hit.id;
     }
-    const primary = open.find((nb) => !PLUGIN_NOTEBOOK_NAME_RE.test(nb.name)) ?? open[0];
+    const primary = open.find((nb) => !isRegisteredEcosystemNotebook(nb, knownEcosystemNotebookIds)) ?? open[0];
     return primary?.id;
 }
 
@@ -382,11 +385,12 @@ export async function resolveOpenNotebookForMemo(preferredNotebook?: string): Pr
 export async function ensureTodayDailyNoteForMemo(
     preferredNotebook?: string,
     today = new Date(),
+    knownEcosystemNotebookIds?: ReadonlySet<string>,
 ): Promise<{ docId: string; notebookId: string } | null> {
     const todayCompact = localDateKey(today).replace(/-/g, "");
     const notebooks = await listNotebooks().catch(() => []);
     const openIds = new Set(notebooks.filter((nb) => !nb.closed).map((nb) => nb.id));
-    const nonPluginIds = new Set(notebooks.filter((nb) => !nb.closed && !PLUGIN_NOTEBOOK_NAME_RE.test(nb.name)).map((nb) => nb.id));
+    const nonPluginIds = new Set(notebooks.filter((nb) => !nb.closed && !isRegisteredEcosystemNotebook(nb, knownEcosystemNotebookIds)).map((nb) => nb.id));
     const hasNbCatalog = notebooks.length > 0;
     try {
         const existing = await sql<{ id?: string; box?: string }>(

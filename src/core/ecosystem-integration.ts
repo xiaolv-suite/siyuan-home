@@ -211,9 +211,12 @@ export function initEcosystemIntegration(options: EcosystemIntegrationOptions): 
             const attempts = Number(detail.attempts);
             const generatedAt = Number(detail.generatedAt);
             if (![streak, accuracy, attempts, generatedAt].every((n) => Number.isFinite(n))) return;
-            plugin.runtime.lastExamStats = { streak, accuracy, attempts, generatedAt };
-            import("@/core/hub/runtime-store").then((m) => m.saveRuntime(plugin, plugin.runtime)).catch(() => undefined);
-            emitHubChanged();
+            void import("@/core/hub/actions")
+                .then((m) => m.withRuntime(plugin, (rt) => {
+                    rt.lastExamStats = { streak, accuracy, attempts, generatedAt };
+                }, { allowInGuestMode: true }))
+                .then(() => { emitHubChanged(); })
+                .catch(() => undefined);
         };
         window.addEventListener("lv-exam:stats", examStatsHandler);
 

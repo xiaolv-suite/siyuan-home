@@ -700,7 +700,7 @@ function buildChunkHostBridge(): any {
         Event: typeof Event === "function" ? Event : w.Event,
         AbortController: typeof AbortController === "function" ? AbortController : w.AbortController,
         MutationObserver: typeof MutationObserver === "function" ? MutationObserver : w.MutationObserver,
-        PROTOCOL_VERSION, ensureStyles, injectChunkStyles, safeRequire, resolveLvAssetBase, safeNodeContains,
+        PROTOCOL_VERSION, ensureStyles, injectChunkStyles, safeRequire, resolveLvAssetBase, safeNodeContains, bumpLvAiConfigEpoch,
         getLvEcosystemToggles, setLvEcosystemToggles, normalizeLvPluginId, isLvPluginSharedKeyAllowed, resolveLvAiDestinationLabel, assertLvAiChannelAllowed,
         getTodayKey, getSafeLocalStorage, escapeHtml, lvSurfaceStack, withDocLock, getNotifyFocusUntil, isNotifyFocusActive, setNotifyFocusUntil, clearNotifyFocus,
         lvNotify, persistSecretToSiyuanSlot, getAiHub, getActivityHub, lvActivity, lvBackup, LV_FEEDBACK_QQ_GROUP, LV_FEEDBACK_EMAIL, openJoinQqGroup, lvEcosystem,
@@ -719,25 +719,28 @@ function buildChunkHostBridge(): any {
         MOBILE_ENTRY_ID, DESKTOP_ENTRY_ID, MOBILE_SHEET_ID, isMobileFrontend, hapticFeedback, getMobileEntryMode, setMobileEntryMode, refreshEntryBadgeDot,
         getLastMobileTopbarTap: () => lastMobileTopbarTap,
         setLastMobileTopbarTap: (val: { ts: number; x: number; y: number }) => { lastMobileTopbarTap = val; },
-        getLaunchpadRuntimeBag, syncTopBarConvergence, DESKTOP_POPOVER_ID, resetPopoverPressGuard, lvPopoverSafeSwap,
-        getLaunchpadViewMode, setLaunchpadViewMode, getLaunchpadActionLimit, setLaunchpadActionLimit,
-        isDesktopPopoverOpen, closeDesktopLaunchpadPopover, recomputeBallSuppression, wireMobileSuppression, armSheetHistory, closeMobileSheet,
-        getSearchHistory, pushSearchHistory, getRecentTileIds, pushRecentTileId, resolveIconHref, dismissActiveMobilePluginDialogs,
+        getLaunchpadRuntimeBag, syncTopBarConvergence, DESKTOP_POPOVER_ID, iconIdCandidates, bedlineDue,
+        isDesktopPopoverOpen, closeDesktopLaunchpadPopover, recomputeBallSuppression, wireMobileSuppression, closeMobileSheet,
         showMessage, DEFAULT_LIFELOG_CATEGORIES, getQuickWorkspaceConfig, saveQuickWorkspaceConfig, lvKernelPost, createSafeAbortController,
         getCurrentOpenDocInfo, listOpenNotebooks, resolveDailyNotebookId, openDocumentById, openBlockById, findOrCreateTodayDailyNoteDocId,
         getDailyNoteBucket, invalidateTodayDailyNoteCache, getXiaolvDiaryZoneConfig, setXiaolvDiaryZoneConfig, escapeKitIalValue, buildXiaolvLifeLogAttrs,
         escapeSql, formatXiaolvLifeLogText, formatXiaolvLifeLogMarkdown, isLaunchpadOnboardingDone, markLaunchpadOnboardingDonePermanently,
         lvOmnisearch, lvAutomation, customConfigSections, showDocTreeNativeMenu, sanitizeFileNameSegment, lvBlockAssistant,
-        getDoubleClickActionId, setDoubleClickActionId, getTodaySummary, syncEntryOpenState, openQuickWorkspaceConfig,
+        getDoubleClickActionId, setDoubleClickActionId, syncEntryOpenState, openQuickWorkspaceConfig,
         readBlockAssistantEnabled,
         setBlockAssistantEnabledInternal: (next: boolean, opts?: { keepStoreDialog?: boolean }) => { getBlockAssistantHub(); (window as any)?.__LV_BA_SET_ENABLED__?.(next, opts); },
-        readCustomActionsFromStorage, writeCustomActionsToStorage, DEFAULT_DOUBLE_CLICK_ACTION_ID, DOUBLE_CLICK_ACTION_DISABLED, DEFAULT_PINNED_ACTION_IDS, DEFAULT_ENABLED_ACTION_IDS,
-        normalizeDoubleClickActionId, readStoreConfigFromStorage, writeStoreConfigToStorage, sharedBlockActions, blockAssistantOwners, customRegisteredActionIds,
+        DEFAULT_DOUBLE_CLICK_ACTION_ID, DOUBLE_CLICK_ACTION_DISABLED,
+        sharedBlockActions, blockAssistantOwners, customRegisteredActionIds,
         ensureNoticeKitAiHubMounted, getCleanBlockText, isInsidePluginReviewOrPreviewSubtree, isExcludedBlockAssistElement,
+        isInsideEditorZeroTouchSubtree, promoteListItemPrimaryAnchor, isIsolatedSettingsOrChildWindow,
+        blockAssistantOpenFns, blockAssistantBadgeProviders,
+        getBlockAssistantLeader: () => blockAssistantLeader,
+        invalidateBlockAssistantConfigCache,
+        cleanupLegacyBlockAssistantDomResidues: (opts?: { keepStoreDialog?: boolean }) => cleanupLegacyBlockAssistantDomResiduesGlobal(opts),
         cancelPendingCapsuleSchedule: () => { (window as any)?.__LV_BA_CANCEL_SCHEDULE__?.(); },
         unmountSharedCapsule: (destroy?: boolean) => { (window as any)?.__LV_BA_UNMOUNT__?.(destroy); },
-        isReadOnlySafeBlockAction, isActionAllowedForSnapshot, buildBlockSnapshot, queryBlockElementById, queryActiveProtyle, extractCoreMarkdown, getBlockAssistantHub,
-        removeDetachedBodyPortalById, removeDetachedBodyPortalsBySelector, lvSafeCopyToClipboard, isBlockOrProtyleReadOnly, sanitizeLvUserError,
+        isReadOnlySafeBlockAction, isActionAllowedForSnapshot, queryBlockElementById, queryActiveProtyle, getBlockAssistantHub,
+        removeDetachedBodyPortalById, removeDetachedBodyPortalsBySelector, sanitizeLvUserError,
         lvConfirm: (title: string, msg: string) => {
             const c = getInitializedChunkSync("lv-kit-compass");
             if (c?.lvConfirm) return c.lvConfirm(title, msg);
@@ -3026,37 +3029,11 @@ function persistSecretToSiyuanSlot(val: string): Promise<{ ok: boolean; reason?:
         return Promise.resolve({ ok: false, reason: "readonly_or_no_fetch" });
     }
     const task = sharedSecretQueue.catch(() => {}).then(async () => {
-        try {
-            const existingItems: Array<{ name: string; value: string; allowedHosts?: string[] | null }> = Array.isArray(w?.siyuan?.config?.secrets?.items)
-                ? w.siyuan.config.secrets.items.filter(Boolean).map((it: any) => ({
-                    name: it.name || it.key || "",
-                    value: String(it.value ?? ""),
-                    allowedHosts: it.allowedHosts ?? null,
-                }))
-                : [];
-            const idx = existingItems.findIndex((it) => it.name === SHARED_SECRET_SLOT);
-            const nextEntry = { name: SHARED_SECRET_SLOT, value: trimmed, allowedHosts: idx >= 0 ? existingItems[idx]?.allowedHosts ?? null : null };
-            if (idx >= 0) existingItems[idx] = nextEntry;
-            else existingItems.push(nextEntry);
-            const resp = await fetch("/api/setting/setSecrets", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ items: existingItems }),
-            });
-            if (!resp.ok) return { ok: false, reason: `http_${resp.status}` };
-            const json = await resp.json().catch((): any => null);
-            if (json && typeof json.code === "number" && json.code !== 0) {
-                return { ok: false, reason: json.msg || `code_${json.code}` };
-            }
-            if (w?.siyuan?.config) {
-                if (!w.siyuan.config.secrets) w.siyuan.config.secrets = { items: [] };
-                w.siyuan.config.secrets.items = Array.isArray(json?.data?.items) ? json.data.items : existingItems;
-            }
-            bumpLvAiConfigEpoch("secret_updated", { slot: SHARED_SECRET_SLOT });
-            return { ok: true };
-        } catch (err: any) {
-            return { ok: false, reason: err?.message || "setSecrets_failed" };
+        const aiChunk = await loadLvKitChunk("lv-kit-ai-hub").catch((): any => null);
+        if (aiChunk && typeof aiChunk.persistSecretToSiyuanSlot === "function") {
+            return await aiChunk.persistSecretToSiyuanSlot(trimmed);
         }
+        return { ok: false, reason: "ai_hub_chunk_unavailable" };
     });
     sharedSecretQueue = task;
     return task;
@@ -3074,26 +3051,6 @@ function getAiHub(): LvAiGatewayHub {
 
     if (window.__LV_AI_GATEWAY__ && window.__LV_AI_GATEWAY__.version >= PROTOCOL_VERSION) {
         return window.__LV_AI_GATEWAY__;
-    }
-
-    const MAX_CONCURRENT = 2;
-    let activeCount = 0;
-    const requestQueue: Array<{
-        execute: () => Promise<void>;
-        task: () => Promise<void>;
-        priority: "high" | "low";
-    }> = [];
-
-    function processQueue() {
-        if (activeCount >= MAX_CONCURRENT || requestQueue.length === 0) return;
-        requestQueue.sort((a, b) => (a.priority === "high" ? -1 : b.priority === "high" ? 1 : 0));
-        const next = requestQueue.shift();
-        if (!next) return;
-        activeCount++;
-        next.execute().finally(() => {
-            activeCount = Math.max(0, activeCount - 1);
-            processQueue();
-        });
     }
 
     function readRouterUserCustomFallback(): LvAiConfig | null {
@@ -3127,13 +3084,22 @@ function getAiHub(): LvAiGatewayHub {
             usesSharedKey: !(opts.apiKey && opts.apiKey.trim()) && !(cfg?.apiKey && cfg.apiKey.trim()),
             expectedOrigin: (opts as LvAiRequestOptions & { expectedOrigin?: string }).expectedOrigin,
         });
+        if (opts.signal?.aborted) {
+            throw new DOMException("The operation was aborted", "AbortError");
+        }
         const apiKey = opts.apiKey || resolveSharedSecretFromHost(opts.source) || cfg?.apiKey;
         if (!apiKey) throw new Error("[LvAiGateway] 未配置共享 API Key（请在任意小驴插件设置中配置）");
         const endpoint = rawEndpoint.replace(/\/+$/, "");
         const targetUrl = endpoint.endsWith("/chat/completions") ? endpoint : `${endpoint}/chat/completions`;
         const model = opts.model || cfg?.model || routerFallback?.model || "deepseek-chat";
         const aiChunk = await loadLvKitChunk("lv-kit-ai-hub");
-        return await aiChunk.executeAiChatRequest({ targetUrl, apiKey, model, messages: opts.messages, temperature: opts.temperature ?? cfg?.temperature ?? 0.7, maxTokens: cfg?.maxTokens, maxRetries: opts.maxRetries, signal: opts.signal });
+        const runFn = typeof aiChunk.queueAiChatRequest === "function" ? aiChunk.queueAiChatRequest : aiChunk.executeAiChatRequest;
+        return await runFn({
+            targetUrl, apiKey, model, messages: opts.messages,
+            temperature: opts.temperature ?? cfg?.temperature ?? 0.7,
+            maxTokens: cfg?.maxTokens, maxRetries: opts.maxRetries,
+            priority: opts.priority ?? "high", signal: opts.signal,
+        });
     }
 
     const aiHub: LvAiGatewayHub = {
@@ -3237,87 +3203,7 @@ function getAiHub(): LvAiGatewayHub {
             return readRouterUserCustomFallback();
         },
         chat(opts: LvAiRequestOptions): Promise<LvAiResponse> {
-            try {
-                const cfgForGate = this.getConfig();
-                const rawEpForGate = opts.endpoint || cfgForGate?.endpoint || readRouterUserCustomFallback()?.endpoint || "https://api.deepseek.com/v1";
-                assertLvAiChannelAllowed({
-                    source: opts.source, channel: "user_custom", endpoint: rawEpForGate,
-                    usesSharedKey: !(opts.apiKey && opts.apiKey.trim()) && !(cfgForGate?.apiKey && cfgForGate.apiKey.trim()),
-                    expectedOrigin: (opts as LvAiRequestOptions & { expectedOrigin?: string }).expectedOrigin,
-                });
-            } catch (err) {
-                return Promise.reject(err);
-            }
-            if (opts.signal?.aborted) {
-                return Promise.reject(new DOMException("The operation was aborted", "AbortError"));
-            }
-            return new Promise((resolve, reject) => {
-                const cfg = this.getConfig();
-                let settled = false;
-
-                const cleanupAbort = () => {
-                    opts.signal?.removeEventListener("abort", onAbort);
-                };
-
-                const onAbort = () => {
-                    if (settled) return;
-                    settled = true;
-                    const idx = requestQueue.findIndex(q => q.task === task);
-                    if (idx >= 0) requestQueue.splice(idx, 1);
-                    reject(new DOMException("The operation was aborted", "AbortError"));
-                };
-
-                if (opts.signal) {
-                    opts.signal.addEventListener("abort", onAbort, { once: true });
-                }
-
-                const task = async () => {
-                    if (settled || opts.signal?.aborted) {
-                        if (!settled) {
-                            settled = true;
-                            cleanupAbort();
-                            reject(new DOMException("The operation was aborted", "AbortError"));
-                        }
-                        return;
-                    }
-                    let onRaceAbort: (() => void) | null = null;
-                    try {
-                        const raceAbort = opts.signal ? new Promise<never>((_, rej) => {
-                            if (opts.signal!.aborted) {
-                                rej(new DOMException("The operation was aborted", "AbortError"));
-                                return;
-                            }
-                            onRaceAbort = () => rej(new DOMException("The operation was aborted", "AbortError"));
-                            opts.signal!.addEventListener("abort", onRaceAbort, { once: true });
-                        }) : null;
-
-                        const execPromise = executeChatRequest(cfg, opts);
-                        const res = raceAbort ? await Promise.race([execPromise, raceAbort]) : await execPromise;
-                        if (!settled) {
-                            settled = true;
-                            cleanupAbort();
-                            resolve(res);
-                        }
-                    } catch (e) {
-                        if (!settled) {
-                            settled = true;
-                            cleanupAbort();
-                            reject(e);
-                        }
-                    } finally {
-                        if (opts.signal && onRaceAbort) {
-                            opts.signal.removeEventListener("abort", onRaceAbort);
-                        }
-                    }
-                };
-
-                requestQueue.push({
-                    execute: task,
-                    task,
-                    priority: opts.priority ?? "high",
-                });
-                processQueue();
-            });
+            return executeChatRequest(this.getConfig(), opts);
         }
     };
 
@@ -4982,8 +4868,6 @@ function maybeShowOnboardingCard(): void {
 }
 
 /* ===== 睡前日报定时提醒（Protocol v1.7）：22:30 且今日有活动时一次性卡片 ===== */
-const BEDLINE_KEY = "lv_launchpad_bedline_reminder"; // "on"（默认）/ "off"
-const BEDLINE_LAST_KEY = "lv_launchpad_bedline_last"; // 上次提醒日期 YYYY-MM-DD
 const BEDLINE_FORCE_KEY = "lv_launchpad_bedline_force"; // 测试钩子：强制阈值 hh:mm
 
 export function bedlineDue(now: Date): boolean {
@@ -4998,51 +4882,9 @@ export function bedlineDue(now: Date): boolean {
     return hhmm >= threshold;
 }
 
-function bedlineEnabled(): boolean {
-    try { return (typeof localStorage !== "undefined" ? localStorage.getItem(BEDLINE_KEY) : null) !== "off"; } catch { return true; }
-}
-
 export function checkAndTriggerBedline(now = new Date()): boolean {
-    if (!bedlineEnabled() || !bedlineDue(now) || isNotifyFocusActive()) return false;
-
-    if (now.getHours() < 20) return false;
-    const stats = lvActivity.getDailyStats();
-    const total = Number(stats?.total ?? 0);
-    if (total <= 0) return false;
-    const today = now.toDateString();
-    try {
-        if (typeof localStorage !== "undefined") {
-            if (localStorage.getItem(BEDLINE_LAST_KEY) === today) return false;
-            localStorage.setItem(BEDLINE_LAST_KEY, today);
-        }
-    } catch { /* ignore */ }
-    lvNotify.card({
-        source: "罗盘",
-        title: "🌙 今日回顾",
-        message: `今天共 ${total} 项生态活动，花一分钟写进日记吧——明天翻开就是完整的自己。`,
-        level: "info",
-        duration: 0,
-        category: "bedline",
-        actions: [
-            { label: "立即写入", primary: true, onClick: async () => {
-                try {
-                    const md = lvActivity.formatAsMarkdown();
-                    if (!md || !md.trim()) {
-                        lvNotify.capsule({ source: "罗盘", message: "今日暂无生态活动记录", duration: 2500 });
-                        return;
-                    }
-                    try {
-                        await navigator.clipboard.writeText(md);
-                        lvNotify.capsule({ source: "罗盘", message: "已复制今日回顾，可直接粘贴进日记", duration: 3000 });
-                    } catch {
-                        lvNotify.capsule({ source: "罗盘", message: "今日回顾已就绪", duration: 2500 });
-                    }
-                } catch { /* ignore */ }
-            } },
-            { label: "明天再说" },
-        ],
-    });
-    return true;
+    if (!bedlineDue(now) || isNotifyFocusActive()) return false;
+    return Boolean(getInitializedChunkSync("lv-kit-compass")?.checkAndTriggerBedline?.(now));
 }
 
 function maybeStartBedlineReminder(): void {
@@ -5051,7 +4893,9 @@ function maybeStartBedlineReminder(): void {
     if (w.__LV_BEDLINE_TICKER__) return;
     w.__LV_BEDLINE_TICKER__ = true;
     w.__LV_BEDLINE_TICKER_OFF__ = lvTicker.onMinute("lv-launchpad", (now) => {
-        checkAndTriggerBedline(now);
+        if (bedlineDue(now) && !isNotifyFocusActive()) {
+            runWithCompassChunk((c) => c.checkAndTriggerBedline?.(now));
+        }
     });
 }
 
@@ -5454,58 +5298,6 @@ function ensureCompassOnRightSide(toolbar: HTMLElement, btn: HTMLElement): void 
 
 const DESKTOP_POPOVER_ID = "lv-desktop-launchpad-popover";
 
-/* ROBS-1 按压中保护：弹层 DOM 交换在用户按压（pointerdown→pointerup）期间延迟执行，
-   防止 badge 探针/omni 流式渲染把被按压节点中途摘除导致 click 改派公共祖先而被吞。 */
-function resetPopoverPressGuard(): void {
-    const bag = getLaunchpadRuntimeBag();
-    bag.lvPopoverPressDepth = 0;
-    bag.lvPopoverDeferredSwap = null;
-    if (bag.lvPopoverPressCleanups.length > 0) {
-        const list = bag.lvPopoverPressCleanups.splice(0, bag.lvPopoverPressCleanups.length);
-        for (const fn of list) {
-            try { fn(); } catch { /* ignore */ }
-        }
-    }
-}
-function lvPopoverSafeSwap(mutate: () => void): void {
-    const bag = getLaunchpadRuntimeBag();
-    if (bag.lvPopoverPressDepth > 0) {
-        bag.lvPopoverDeferredSwap = mutate;
-        return;
-    }
-    mutate();
-}
-const LAUNCHPAD_VIEW_KEY = "lv_launchpad_view_mode";
-const LAUNCHPAD_ACTION_LIMIT_KEY = "lv_launchpad_action_limit";
-
-function getLaunchpadViewMode(): "grid" | "list" {
-    const ls = getSafeLocalStorage();
-    if (!ls) return "grid";
-    try {
-        return ls.getItem(LAUNCHPAD_VIEW_KEY) === "list" ? "list" : "grid";
-    } catch { return "grid"; }
-}
-
-function setLaunchpadViewMode(mode: "grid" | "list"): void {
-    const ls = getSafeLocalStorage();
-    if (!ls) return;
-    try { ls.setItem(LAUNCHPAD_VIEW_KEY, mode); } catch { /* ignore */ }
-}
-
-function getLaunchpadActionLimit(): number | "all" {
-    const ls = getSafeLocalStorage();
-    if (!ls) return 3;
-    try {
-        return ls.getItem(LAUNCHPAD_ACTION_LIMIT_KEY) === "all" ? "all" : 3;
-    } catch { return 3; }
-}
-
-function setLaunchpadActionLimit(limit: number | "all"): void {
-    const ls = getSafeLocalStorage();
-    if (!ls) return;
-    try { ls.setItem(LAUNCHPAD_ACTION_LIMIT_KEY, String(limit)); } catch { /* ignore */ }
-}
-
 function syncEntryOpenState(open: boolean): void {
     if (typeof document === "undefined" || typeof document.getElementById !== "function") return;
     for (const entryId of [DESKTOP_ENTRY_ID, MOBILE_ENTRY_ID]) {
@@ -5526,45 +5318,11 @@ export function isDesktopPopoverOpen(): boolean {
 
 export function closeDesktopLaunchpadPopover(immediate = false): void {
     if (typeof document === "undefined") return;
+    const c = getInitializedChunkSync("lv-kit-compass");
+    if (c?.closeDesktopLaunchpadPopover) { c.closeDesktopLaunchpadPopover(immediate); return; }
     try { lvSurfaceStack.pop("lv-desktop-launchpad-popover"); } catch { /* ignore */ }
-    resetPopoverPressGuard();
     syncEntryOpenState(false);
-    try { refreshEntryBadgeDot(); } catch { /* ignore */ }
-    const el = document.getElementById(DESKTOP_POPOVER_ID);
-    if (!el) return;
-
-    const bag = getLaunchpadRuntimeBag();
-    if (bag.desktopPopoverOutsideBindTimer !== null) {
-        try { if (typeof window !== "undefined") window.clearTimeout(bag.desktopPopoverOutsideBindTimer); else clearTimeout(bag.desktopPopoverOutsideBindTimer); } catch { /* ignore */ }
-        bag.desktopPopoverOutsideBindTimer = null;
-    }
-    if (bag.desktopPopoverKeyDownHandler && typeof window !== "undefined") {
-        window.removeEventListener("keydown", bag.desktopPopoverKeyDownHandler, true);
-        bag.desktopPopoverKeyDownHandler = null;
-    }
-    if (bag.desktopPopoverOutsideClickHandler && typeof window !== "undefined") {
-        window.removeEventListener("mousedown", bag.desktopPopoverOutsideClickHandler, true);
-        bag.desktopPopoverOutsideClickHandler = null;
-    }
-    if (bag.desktopPopoverResizeHandler && typeof window !== "undefined") {
-        window.removeEventListener("resize", bag.desktopPopoverResizeHandler);
-        bag.desktopPopoverResizeHandler = null;
-    }
-
-    if (immediate) {
-        try { el.remove(); } catch { /* ignore */ }
-        try { if (typeof window !== "undefined") (window as any).__LV_SYNC_NOTICE_AVOIDANCE__?.(); } catch { /* ignore */ }
-        return;
-    }
-
-    if (el.classList && typeof el.classList.add === "function") {
-        el.classList.add("lv-popover-closing");
-    }
-    try { if (typeof window !== "undefined") (window as any).__LV_SYNC_NOTICE_AVOIDANCE__?.(); } catch { /* ignore */ }
-    setTimeout(() => {
-        try { el.remove(); } catch { /* ignore */ }
-        try { if (typeof window !== "undefined") (window as any).__LV_SYNC_NOTICE_AVOIDANCE__?.(); } catch { /* ignore */ }
-    }, 150);
+    try { document.getElementById(DESKTOP_POPOVER_ID)?.remove(); } catch { /* ignore */ }
 }
 
 export interface LvPopoverBuildOptions {
@@ -5580,101 +5338,7 @@ export interface LvPopoverBuildOptions {
 }
 
 export function getTodaySummary(items: ReadonlyArray<LvLaunchpadItem & { state?: "pinned" | "docked" | "hidden" }>): LvTodaySummary {
-    const mkSvg = (body: string) => `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="fill:none!important;stroke:currentColor!important;" aria-hidden="true">${body}</svg>`;
-    const pillars = [
-        { id: "checkin", pluginId: "siyuan-checkin", name: "习惯打卡", shortName: "打卡", color: "#10b981", iconSvg: mkSvg(`<circle cx="12" cy="12" r="10" fill="none"/><path d="m9 12 2 2 4-4" fill="none"/>`) },
-        { id: "cards", pluginId: "siyuan-lv-cards", name: "卡片复习", shortName: "闪卡", color: "#f59e0b", iconSvg: mkSvg(`<rect width="18" height="14" x="3" y="5" rx="2" fill="none"/><path d="M7 15h4M7 9h10" fill="none"/>`) },
-        { id: "home", pluginId: "siyuan-home", name: "生活到期", shortName: "管家", color: "#3b82f6", iconSvg: mkSvg(`<rect width="18" height="18" x="3" y="4" rx="2" fill="none"/><line x1="16" x2="16" y1="2" y2="6" fill="none"/><line x1="8" x2="8" y1="2" y2="6" fill="none"/><line x1="3" x2="21" y1="10" y2="10" fill="none"/>`) },
-        { id: "glean", pluginId: "siyuan-glean", name: "稍后阅读", shortName: "拾遗", color: "#8b5cf6", iconSvg: mkSvg(`<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z" fill="none"/><path d="M6 6h10M6 10h10" fill="none"/>`) },
-    ];
-
-    const metrics: LvTodayMetric[] = pillars.map((p) => {
-        const item = items.find((it) => it.id === p.pluginId);
-        if (!item) {
-            return {
-                ...p,
-                count: 0,
-                badgeText: "",
-                label: "未开启",
-                status: "uninstalled" as const,
-            };
-        }
-
-        const rawBadge = String(item.badge ?? "").trim();
-        let count = 0;
-        let total: number | undefined;
-        let status: "done" | "pending" | "empty" = "empty";
-        let label = "暂无待办";
-
-        if (p.id === "checkin") {
-            const slashMatch = /(\d+)\s*\/\s*(\d+)/.exec(rawBadge);
-            if (slashMatch) {
-                count = Number(slashMatch[1]);
-                total = Number(slashMatch[2]);
-                if (total > 0 && count >= total) {
-                    status = "done";
-                    label = `${count}/${total} 全部达成 ✓`;
-                } else {
-                    status = count > 0 ? "pending" : "empty";
-                    label = `${count}/${total} 项打卡`;
-                }
-            } else {
-                const numMatch = /(\d+)/.exec(rawBadge);
-                if (numMatch) {
-                    count = Number(numMatch[1]);
-
-                    if (rawBadge.includes("✓")) {
-                        status = "done";
-                        label = "今日全达成 ✓";
-                    } else if (count === 0) {
-                        status = "done";
-                        label = "今日全达成 ✓";
-                    } else {
-                        status = "pending";
-                        label = `${count} 项待完成`;
-                    }
-                } else if (rawBadge.includes("✓")) {
-                    status = "done";
-                    label = "今日全达成 ✓";
-                }
-            }
-        } else {
-            const doneMap: Record<string, string> = { cards: "复习完成 ✓", home: "无临期事务 ✓", glean: "阅读已清空 ✓" };
-            const pendMap: Record<string, string> = { cards: "张待复习", home: "项临期待办", glean: "篇稍后读" };
-            const numMatch = /(\d+)/.exec(rawBadge);
-            if (numMatch) {
-                count = Number(numMatch[1]);
-                if (count === 0 || rawBadge.includes("✓")) {
-                    status = "done";
-                    label = doneMap[p.id] || "已完成 ✓";
-                } else {
-                    status = "pending";
-                    label = `${count} ${pendMap[p.id] || "项待办"}`;
-                }
-            } else if (rawBadge.includes("✓")) {
-                status = "done";
-                label = doneMap[p.id] || "已完成 ✓";
-            }
-        }
-
-        return {
-            ...p,
-            count,
-            total,
-            badgeText: rawBadge,
-            label,
-            status,
-        };
-    });
-
-    const activePillars = metrics.filter((m) => m.status !== "uninstalled");
-    const allDone = activePillars.length > 0 && activePillars.every((m) => m.status === "done");
-
-    return {
-        date: getTodayKey(),
-        metrics,
-        allDone,
-    };
+    return getInitializedChunkSync("lv-kit-compass")?.getTodaySummary?.(items) ?? { date: getTodayKey(), metrics: [], allDone: false };
 }
 
 export function toggleDesktopLaunchpadPopover(anchorEl?: HTMLElement | null): void {
@@ -6132,116 +5796,13 @@ function unwireMobileSuppression(): void {
     bag.ballInputFocused = false;
 }
 
-/* ===== 弹射坞关闭：190ms 下滑收场动画 + Android 返回手势/返回键联动 ===== */
-
-function armSheetHistory(): void {
-    const bag = getLaunchpadRuntimeBag();
-    if (bag.sheetHistoryArmed || typeof window === "undefined") return;
-    try {
-        const hist = (window as unknown as { history?: History }).history;
-        if (!hist || typeof hist.pushState !== "function") return;
-        hist.pushState({ lvSheet: true }, "");
-        bag.sheetHistoryArmed = true;
-        bag.sheetPopHandler = () => {
-
-            bag.sheetHistoryArmed = false;
-            bag.sheetPopHandler = undefined;
-            closeMobileSheet();
-        };
-        if (typeof window.addEventListener === "function") window.addEventListener("popstate", bag.sheetPopHandler);
-    } catch { /* 历史不可用环境静默 */ }
-}
-
-function disarmSheetHistory(): void {
-    const bag = getLaunchpadRuntimeBag();
-    const hadHandler = Boolean(bag.sheetPopHandler) && typeof window !== "undefined" && typeof window.removeEventListener === "function";
-    if (hadHandler && bag.sheetPopHandler) {
-        try { window.removeEventListener("popstate", bag.sheetPopHandler); } catch { /* ignore */ }
-    }
-    bag.sheetPopHandler = undefined;
-    if (bag.sheetHistoryArmed && typeof window !== "undefined") {
-        bag.sheetHistoryArmed = false;
-        try {
-            const hist = (window as unknown as { history?: History & { state?: unknown } }).history;
-            if (hist?.state?.lvSheet && typeof hist.back === "function") hist.back();
-        } catch { /* ignore */ }
-    }
-}
-
 function closeMobileSheet(immediate = false): void {
     if (typeof document === "undefined") return;
-    const bag = getLaunchpadRuntimeBag();
+    const c = getInitializedChunkSync("lv-kit-compass");
+    if (c?.closeMobileSheet) { c.closeMobileSheet(immediate); return; }
     syncEntryOpenState(false);
-    if (bag.sheetViewportCleanup) {
-        try { bag.sheetViewportCleanup(); } catch { /* ignore */ }
-        bag.sheetViewportCleanup = undefined;
-    }
-    disarmSheetHistory();
-    const mask = document.getElementById(MOBILE_SHEET_ID);
-    if (!mask) return;
-    if (!immediate && mask.classList.contains("lv-sheet-closing")) return; // 收场动画中幂等
     try { lvSurfaceStack.pop("lv-launchpad-mobile-sheet"); } catch { /* ignore */ }
-    refreshEntryBadgeDot(); // 坞内停留期间徽记可能变化，关坞即刷新入口圆点
-    recomputeBallSuppression(); // 坞内搜索框随坞移除后焦点静默丢失，主动重算球抑制态
-
-    const reduceMotion = typeof globalThis.matchMedia === "function" &&
-        globalThis.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (immediate || reduceMotion) {
-        if (bag.sheetCloseTimer !== undefined) { try { window.clearTimeout(bag.sheetCloseTimer); } catch { /* ignore */ } bag.sheetCloseTimer = undefined; }
-        try { mask.remove(); } catch { /* ignore */ }
-        return;
-    }
-    mask.classList.add("lv-sheet-closing");
-    if (bag.sheetCloseTimer !== undefined) { try { window.clearTimeout(bag.sheetCloseTimer); } catch { /* ignore */ } }
-    bag.sheetCloseTimer = window.setTimeout(() => {
-        bag.sheetCloseTimer = undefined;
-
-        const current = document.getElementById(MOBILE_SHEET_ID);
-        if (current === mask) { try { mask.remove(); } catch { /* ignore */ } }
-    }, 190);
-}
-
-const MOBILE_RECENT_KEY = "lv_launchpad_recent_tiles";
-const MOBILE_RECENT_MAX = 6;
-const MOBILE_SEARCH_HISTORY_KEY = "lv_launchpad_search_history";
-const MOBILE_SEARCH_HISTORY_MAX = 6;
-
-function getSearchHistory(): string[] {
-    const ls = getSafeLocalStorage();
-    if (!ls) return [];
-    try {
-        const list = JSON.parse(ls.getItem(MOBILE_SEARCH_HISTORY_KEY) ?? "[]");
-        return Array.isArray(list) ? list.filter((x): x is string => typeof x === "string" && x.trim() !== "") : [];
-    } catch { return []; }
-}
-
-function pushSearchHistory(kw: string): void {
-    const k = kw.trim();
-    const ls = getSafeLocalStorage();
-    if (!ls || !k) return;
-    try {
-        const next = [k, ...getSearchHistory().filter((x) => x !== k)].slice(0, MOBILE_SEARCH_HISTORY_MAX);
-        ls.setItem(MOBILE_SEARCH_HISTORY_KEY, JSON.stringify(next));
-    } catch { /* ignore */ }
-}
-
-function getRecentTileIds(): string[] {
-    const ls = getSafeLocalStorage();
-    if (!ls) return [];
-    try {
-        const raw = ls.getItem(MOBILE_RECENT_KEY);
-        const list = raw ? JSON.parse(raw) : [];
-        return Array.isArray(list) ? list.filter((x): x is string => typeof x === "string") : [];
-    } catch { return []; }
-}
-
-function pushRecentTileId(id: string): void {
-    const ls = getSafeLocalStorage();
-    if (!ls || !id) return;
-    try {
-        const next = [id, ...getRecentTileIds().filter((x) => x !== id)].slice(0, MOBILE_RECENT_MAX);
-        ls.setItem(MOBILE_RECENT_KEY, JSON.stringify(next));
-    } catch { /* ignore */ }
+    try { document.getElementById(MOBILE_SHEET_ID)?.remove(); } catch { /* ignore */ }
 }
 
 export function iconIdCandidates(svgIcon: string): string[] {
@@ -6254,54 +5815,6 @@ export function iconIdCandidates(svgIcon: string): string[] {
         list.push(`icon${pascal}`);
     }
     return Array.from(new Set(list));
-}
-
-function resolveIconHref(svgIcon?: string): string | null {
-    if (!svgIcon || typeof document === "undefined") return null;
-    for (const id of iconIdCandidates(svgIcon)) {
-        try {
-            if (document.getElementById(id)) return `#${id}`;
-        } catch { /* ignore */ }
-    }
-
-    try {
-        const normalize = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
-        const wanted = new Set(iconIdCandidates(svgIcon).map(normalize));
-        const symbols = document.querySelectorAll("symbol[id]");
-        for (const s of Array.from(symbols)) {
-            if (wanted.has(normalize(s.id))) return `#${s.id}`;
-        }
-    } catch { /* ignore */ }
-    return null;
-}
-
-function dismissActiveMobilePluginDialogs(): void {
-    if (typeof document === "undefined" || !isMobileFrontend()) return;
-    try {
-        const selectors = [
-            ".b3-dialog__container.lc-checkin-dialog",
-            ".b3-dialog__container.lvct-mobile-dialog",
-            ".b3-dialog__container.glean-dialog--fullscreen",
-            ".lv-hub-mobile-dialog",
-            ".lv-review-mobile-dialog",
-            ".b3-dialog__container.lv-exam-dialog",
-            ".b3-dialog__container.sw-mobile-switcher-dialog",
-            ".b3-dialog__container.xlc-sheet",
-        ];
-        const openContainers = new Set<HTMLElement>();
-        document.querySelectorAll<HTMLElement>(selectors.join(", ")).forEach((el) => openContainers.add(el));
-        document.querySelectorAll<HTMLElement>(".lv-mobile-host").forEach((host) => {
-            const c = host.closest?.(".b3-dialog__container") as HTMLElement | null;
-            if (c) openContainers.add(c);
-        });
-        openContainers.forEach((container) => {
-            const closeEl = container.querySelector<HTMLElement>(".b3-dialog__close")
-                || container.closest(".b3-dialog--open")?.querySelector<HTMLElement>(".b3-dialog__close");
-            if (closeEl) {
-                closeEl.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
-            }
-        });
-    } catch { /* ignore */ }
 }
 
 export function buildLaunchpadPopoverHtml(items: ReadonlyArray<LvLaunchpadItem & { state: "pinned" | "docked" | "hidden" }>, isMobile: boolean, opts?: LvPopoverBuildOptions): string { return getInitializedChunkSync("lv-kit-compass")?.buildLaunchpadPopoverHtml(items, isMobile, opts) ?? ""; }
@@ -7495,36 +7008,16 @@ export interface CustomBlockActionDef {
     createdAt?: number;
 }
 
-const CUSTOM_ACTIONS_STORAGE_KEY = "lv_block_assistant_custom_actions_v1";
 const BLOCK_ASSISTANT_MASTER_STORAGE_KEY = "lv_block_assistant_enabled_v1";
-
 let cachedBlockAssistantEnabled: boolean | null = null;
-let cachedStoreConfig: BlockActionStoreConfig | null = null;
 
 function invalidateBlockAssistantConfigCache(key?: string | null): void {
-    if (!key || key === BLOCK_ASSISTANT_MASTER_STORAGE_KEY) {
-        cachedBlockAssistantEnabled = null;
-    }
-    if (!key || key === BLOCK_ACTION_STORE_STORAGE_KEY || key === BLOCK_ACTION_LEGACY_STORE_STORAGE_KEY) {
-        cachedStoreConfig = null;
+    if (!key || key === BLOCK_ASSISTANT_MASTER_STORAGE_KEY) cachedBlockAssistantEnabled = null;
+    if (!key || key === "lv_block_assistant_store_v1" || key === "lv_block_action_store_v1") {
+        getInitializedChunkSync("lv-kit-ba-store")?.invalidateStoreConfigCache?.();
     }
 }
 
-function hasLegacyBlockAssistantCustomization(ls: Storage): boolean {
-    try { const p = JSON.parse(ls.getItem(CUSTOM_ACTIONS_STORAGE_KEY) || "null"); if (Array.isArray(p) && p.length > 0) return true; } catch {}
-    for (const k of [BLOCK_ACTION_STORE_STORAGE_KEY, BLOCK_ACTION_LEGACY_STORE_STORAGE_KEY]) {
-        try {
-            const p = JSON.parse(ls.getItem(k) || "null");
-            if (!p || typeof p !== "object") continue;
-            if ((typeof p.updatedAt === "number" && p.updatedAt > 0)
-                || (Array.isArray(p.pinnedActionIds) && JSON.stringify(p.pinnedActionIds) !== JSON.stringify(DEFAULT_PINNED_ACTION_IDS))
-                || (Array.isArray(p.enabledActionIds) && JSON.stringify(p.enabledActionIds) !== JSON.stringify(DEFAULT_ENABLED_ACTION_IDS))
-                || (typeof p.doubleClickActionId === "string" && p.doubleClickActionId && p.doubleClickActionId !== DEFAULT_DOUBLE_CLICK_ACTION_ID)) return true;
-        } catch {}
-    }
-    try { const pu = JSON.parse(ls.getItem("lv_cards_block_action_usage") || "null"); if (pu && typeof pu === "object" && !Array.isArray(pu) && Object.keys(pu).length > 0) return true; } catch {}
-    return false;
-}
 function readBlockAssistantEnabled(): boolean {
     if (cachedBlockAssistantEnabled !== null) return cachedBlockAssistantEnabled;
     try {
@@ -7532,7 +7025,7 @@ function readBlockAssistantEnabled(): boolean {
         const raw = localStorage.getItem(BLOCK_ASSISTANT_MASTER_STORAGE_KEY);
         if (raw === "true") { cachedBlockAssistantEnabled = true; return true; }
         if (raw === "false") { cachedBlockAssistantEnabled = false; return false; }
-        const migrated = hasLegacyBlockAssistantCustomization(localStorage);
+        const migrated = Boolean(getInitializedChunkSync("lv-kit-ba-store")?.hasLegacyBlockAssistantCustomization?.(localStorage));
         try { localStorage.setItem(BLOCK_ASSISTANT_MASTER_STORAGE_KEY, migrated ? "true" : "false"); } catch {}
         cachedBlockAssistantEnabled = migrated;
         return migrated;
@@ -7545,27 +7038,6 @@ function writeBlockAssistantEnabled(enabled: boolean): void {
     try {
         if (typeof localStorage !== "undefined") {
             localStorage.setItem(BLOCK_ASSISTANT_MASTER_STORAGE_KEY, normalized ? "true" : "false");
-        }
-    } catch { /* ignore */ }
-}
-
-function readCustomActionsFromStorage(): CustomBlockActionDef[] {
-    try {
-        if (typeof localStorage === "undefined") return [];
-        const raw = localStorage.getItem(CUSTOM_ACTIONS_STORAGE_KEY);
-
-        if (!raw) return [];
-        const parsed = JSON.parse(raw);
-        if (!Array.isArray(parsed)) return [];
-
-        return parsed.filter((d: any) => d && (d.actionType === "prefix-suffix" || d.actionType === "attr")) as CustomBlockActionDef[];
-    } catch { return []; }
-}
-
-function writeCustomActionsToStorage(defs: CustomBlockActionDef[]): void {
-    try {
-        if (typeof localStorage !== "undefined") {
-            localStorage.setItem(CUSTOM_ACTIONS_STORAGE_KEY, JSON.stringify(defs));
         }
     } catch { /* ignore */ }
 }
@@ -7607,149 +7079,23 @@ export interface UniversalBlockAssistantHub {
     };
 }
 
-const BLOCK_ACTION_STORE_STORAGE_KEY = "lv_block_assistant_store_v1";
-const BLOCK_ACTION_LEGACY_STORE_STORAGE_KEY = "lv_block_action_store_v1";
 export const DEFAULT_BLOCK_ASSISTANT_ACTION_ID = "morph-block-type";
 export const DEFAULT_DOUBLE_CLICK_ACTION_ID = "morph-block-type";
 export const DOUBLE_CLICK_ACTION_DISABLED = "none";
 
-const DEFAULT_PINNED_ACTION_IDS: string[] = [
-    "morph-block-type",   // 默认主动作 & 常驻第 1 位：转换块类型
-    "focus-block",        // 聚焦当前块
-    "copy-block-ref",     // 复制块引用
-    "toggle-block-fold",  // 折叠 / 展开子分支
-    "duplicate-block",    // 制作副本
-];
-
-const DEFAULT_ENABLED_ACTION_IDS: string[] = [
-
-    "morph-block-type", "focus-block", "copy-embed-ref", "toggle-block-fold",
-    "duplicate-block", "native-move-up", "native-move-down",
-    "insert-block-above", "insert-block-below", "cut-block", "delete-block",
-
-    "copy-block-content", "copy-block-ref", "copy-plain-text", "copy-block-id",
-
-    "edit-card-qa", "make-cloze", "make-occlusion", "add-to-deck", "to-exam-question", "exam-ai-generate",
-
-    "to-glean-library", "ghostreader-explain", "capture-quote-common", "contacts-interaction",
-
-    "bind-checkin-item", "add-memo", "copy-code-for-snippet",
-
-    "community-mindmap", "plugin-pangu-spacing", "plugin-convert-punctuation", "plugin-database-attr", "plugin-wordcount",
-    "plugin-table-format", "plugin-toc-locate", "plugin-mermaid-zoom"
-];
-
-const RETIRED_BLOCK_ACTION_ID_SET = new Set([
-    "plugin-code-run",
-    "plugin-calendar-event",
-    "plugin-kanban-card",
-    "plugin-card-toolbox-qa",
-    "plugin-dailynote-append",
-    "plugin-image-tools",
-    "custom-actions-script",
-]);
-
 function normalizeBlockActionId(raw: unknown): string {
-    const id = String(raw ?? "").trim();
-    if (id === "speedswitch-workbench") return "copy-code-for-snippet";
-    if (id === "add-checkin-item") return "bind-checkin-item";
-    return id;
+    return getInitializedChunkSync("lv-kit-ba-store")?.normalizeBlockActionId?.(raw) ?? String(raw ?? "").trim();
 }
-
 function normalizeDoubleClickActionId(raw: unknown): string {
-    const s = String(raw ?? "").trim();
-    if (!s) return DEFAULT_DOUBLE_CLICK_ACTION_ID;
-    if (s === DOUBLE_CLICK_ACTION_DISABLED || s === "off" || s === "disabled") {
-        return DOUBLE_CLICK_ACTION_DISABLED;
-    }
-    const id = normalizeBlockActionId(s);
-    if (!id || RETIRED_BLOCK_ACTION_ID_SET.has(id) || id === "delete-block" || id === "cut-block") {
-        return DEFAULT_DOUBLE_CLICK_ACTION_ID;
-    }
-    return id;
+    return getInitializedChunkSync("lv-kit-ba-store")?.normalizeDoubleClickActionId?.(raw) ?? (String(raw ?? "").trim() || DEFAULT_DOUBLE_CLICK_ACTION_ID);
 }
-
-function normalizeStoreActionIds(ids: unknown[]): string[] {
-    const out: string[] = [];
-    for (const raw of ids) {
-        const id = normalizeBlockActionId(raw);
-        if (!id || RETIRED_BLOCK_ACTION_ID_SET.has(id) || out.includes(id)) continue;
-        out.push(id);
-    }
-    return out;
-}
-
-function cloneStoreConfig(cfg: BlockActionStoreConfig): BlockActionStoreConfig {
-    return {
-        ...cfg,
-        enabledActionIds: [...cfg.enabledActionIds],
-        pinnedActionIds: [...cfg.pinnedActionIds],
+function readStoreConfigFromStorage(): BlockActionStoreConfig {
+    return getInitializedChunkSync("lv-kit-ba-store")?.readStoreConfigFromStorage?.() ?? {
+        version: 1, enabledActionIds: [], pinnedActionIds: [], doubleClickActionId: DEFAULT_DOUBLE_CLICK_ACTION_ID,
     };
 }
-
-function readStoreConfigFromStorage(): BlockActionStoreConfig {
-    if (cachedStoreConfig !== null) {
-        return cloneStoreConfig(cachedStoreConfig);
-    }
-    const def = (): BlockActionStoreConfig => ({
-        version: 1,
-        enabledActionIds: [...DEFAULT_ENABLED_ACTION_IDS],
-        pinnedActionIds: [...DEFAULT_PINNED_ACTION_IDS],
-        doubleClickActionId: DEFAULT_DOUBLE_CLICK_ACTION_ID,
-    });
-    try {
-        if (typeof localStorage === "undefined") {
-            return def();
-        }
-        const raw =
-            localStorage.getItem(BLOCK_ACTION_STORE_STORAGE_KEY) ||
-            localStorage.getItem(BLOCK_ACTION_LEGACY_STORE_STORAGE_KEY);
-        if (!raw) {
-            const fallback = def();
-            cachedStoreConfig = cloneStoreConfig(fallback);
-            return fallback;
-        }
-        const parsed = JSON.parse(raw);
-        if (parsed && Array.isArray(parsed.enabledActionIds) && Array.isArray(parsed.pinnedActionIds)) {
-            const normalized: BlockActionStoreConfig = {
-                ...parsed,
-                enabledActionIds: normalizeStoreActionIds(parsed.enabledActionIds),
-                pinnedActionIds: normalizeStoreActionIds(parsed.pinnedActionIds),
-                doubleClickActionId: normalizeDoubleClickActionId(parsed.doubleClickActionId),
-            };
-            cachedStoreConfig = cloneStoreConfig(normalized);
-            return normalized;
-        }
-    } catch { /* ignore */ }
-    const fallback = def();
-    if (typeof localStorage !== "undefined") {
-        cachedStoreConfig = cloneStoreConfig(fallback);
-    }
-    return fallback;
-}
-
 function writeStoreConfigToStorage(cfg: BlockActionStoreConfig): void {
-    try {
-        const prev = readStoreConfigFromStorage();
-        const normalized: BlockActionStoreConfig = {
-            ...cfg,
-            version: typeof cfg.version === "number" ? cfg.version : 1,
-            enabledActionIds: normalizeStoreActionIds(Array.isArray(cfg.enabledActionIds) ? cfg.enabledActionIds : prev.enabledActionIds),
-            pinnedActionIds: normalizeStoreActionIds(Array.isArray(cfg.pinnedActionIds) ? cfg.pinnedActionIds : prev.pinnedActionIds),
-            doubleClickActionId:
-                cfg.doubleClickActionId !== undefined
-                    ? normalizeDoubleClickActionId(cfg.doubleClickActionId)
-                    : (prev.doubleClickActionId || DEFAULT_DOUBLE_CLICK_ACTION_ID),
-            updatedAt: Date.now(),
-        };
-        cachedStoreConfig = cloneStoreConfig(normalized);
-        if (typeof localStorage !== "undefined") {
-            localStorage.setItem(BLOCK_ACTION_STORE_STORAGE_KEY, JSON.stringify(normalized));
-            if (typeof window !== "undefined") {
-                window.dispatchEvent(new CustomEvent("lv-block-action-store-updated", { detail: normalized }));
-            }
-        }
-    } catch { /* ignore */ }
+    runWithBaStoreChunk((c) => c.writeStoreConfigToStorage(cfg));
 }
 
 let sharedBlockActions = new Map<string, UniversalBlockAction>();
@@ -7916,6 +7262,9 @@ const LV_BLOCK_ASSIST_EXCLUDED_SUBTREE_CLASSES = [
     "protyle-title__rich",
     "block__popover",
     "table__cell-editor",
+    "tm-modal",
+    "tm-task-detail-note-mount",
+    "tm-tab-root",
 ] as const;
 
 const LV_BLOCK_ASSIST_EXCLUDED_SELECTOR = LV_BLOCK_ASSIST_EXCLUDED_SUBTREE_CLASSES.map((c) => `.${c}`).join(", ");
@@ -8004,115 +7353,40 @@ export function isReadOnlySafeBlockAction(action: { id?: string; readOnlySafe?: 
 }
 
 export function isBlockOrProtyleReadOnly(blockID?: string, el?: HTMLElement | null): boolean {
-    try {
-        const w = typeof window !== "undefined" ? (window as any) : null;
-        if (w?.siyuan?.isReadOnly === true || w?.isReadOnly === true || w?.siyuan?.config?.readonly === true || w?.siyuan?.isPublish === true) return true;
-        const targetEl = el || (blockID ? queryBlockElementById(blockID) : null);
-        const protyle = (targetEl?.closest?.(".protyle") as HTMLElement | null) || queryActiveProtyle();
-        if (protyle) {
-            if ((protyle as any).disabled === true) return true;
-            if ((protyle as any)?.model?.editor?.protyle?.disabled === true) return true;
-            if (protyle.getAttribute?.("data-readonly") === "true" || protyle.classList?.contains?.("protyle--readonly")) return true;
-        }
-        if (targetEl?.closest?.(".protyle-preview")) return true;
-        const isReadOnlyAttr = (node: HTMLElement | null | undefined): boolean => {
-            if (!node) return false;
-            for (const attr of ["custom-sy-readonly", "custom-siyuan-readonly"]) {
-                const ro = node.getAttribute?.(attr);
-                if (ro === "true" || ro === "1") return true;
-            }
-            return false;
-        };
-        const wysiwyg = (targetEl?.closest?.(".protyle-wysiwyg") as HTMLElement | null)
-            || (protyle?.querySelector?.(".protyle-wysiwyg") as HTMLElement | null);
-        const titleEl = protyle?.querySelector?.(".protyle-title") as HTMLElement | null;
-        for (const node of [targetEl, wysiwyg, protyle, titleEl]) {
-            if (isReadOnlyAttr(node)) return true;
-        }
-        if (isMobileFrontend()) {
-            return w?.siyuan?.mobile?.editor?.protyle?.disabled === true;
-        }
-        const activeEl = typeof document !== "undefined" ? (document.activeElement as HTMLElement | null) : null;
-        const hasEditableDescendant = Boolean(
-            targetEl?.getAttribute?.("contenteditable") === "true"
-            || (targetEl as any)?.isContentEditable === true
-            || targetEl?.querySelector?.('[contenteditable="true"]')
-        );
-        const activeEditableInWysiwyg = Boolean(
-            activeEl
-            && wysiwyg?.contains?.(activeEl)
-            && (activeEl.getAttribute?.("contenteditable") === "true" || activeEl.isContentEditable === true)
-        );
-        if (wysiwyg?.getAttribute?.("contenteditable") === "false" && !hasEditableDescendant && !activeEditableInWysiwyg) return true;
-        if (targetEl?.getAttribute?.("contenteditable") === "false" && !hasEditableDescendant && !activeEditableInWysiwyg) return true;
-    } catch { /* ignore */ }
-    return false;
+    const c = getInitializedChunkSync("lv-kit-ba-store");
+    if (c?.isBlockOrProtyleReadOnly) return c.isBlockOrProtyleReadOnly(blockID, el);
+    const w = typeof window !== "undefined" ? (window as any) : null;
+    return Boolean(w?.siyuan?.isReadOnly === true || w?.isReadOnly === true || w?.siyuan?.config?.readonly === true || w?.siyuan?.isPublish === true);
 }
 
-const FLASHCARD_BLOCK_ATTR_NAMES = [
-    "custom-riff-decks",
-    "custom-riff-title",
-    "custom-lv-question",
-    "custom-lv-answer",
-    "custom-card-answer",
-    "custom-riff-answer",
-] as const;
-
 export function isFlashcardBlockElement(el: HTMLElement | null | undefined): boolean {
-    if (!el || typeof el.hasAttribute !== "function") return false;
-    if (el.getAttribute?.("data-flashcard-source") === "true") return true;
-    for (const attr of FLASHCARD_BLOCK_ATTR_NAMES) {
-        if (el.hasAttribute(attr)) {
-            const val = el.getAttribute?.(attr);
-            if (val !== null && val !== undefined && String(val).trim() !== "") {
-                return true;
-            }
+    return Boolean(getInitializedChunkSync("lv-kit-ba-store")?.isFlashcardBlockElement?.(el));
+}
+
+function promoteListItemPrimaryAnchor(el: HTMLElement | null | undefined): HTMLElement | null {
+    if (!el || typeof el.getAttribute !== "function" || el.getAttribute("data-type") !== "NodeParagraph") return el || null;
+    const p = el.parentElement as HTMLElement | null;
+    if (!p || p.getAttribute?.("data-type") !== "NodeListItem" || !p.getAttribute?.("data-node-id")) return el;
+    const ch = p.children;
+    if (ch) {
+        for (let i = 0; i < ch.length; i++) {
+            const c = ch[i] as HTMLElement | undefined;
+            if (c?.getAttribute?.("data-type") === "NodeParagraph") return c === el ? p : el;
         }
     }
-    return false;
+    return p;
 }
 
 export function buildBlockSnapshot(blockID: string, el?: HTMLElement | null): BlockSnapshot {
-    const targetEl = el || queryBlockElementById(blockID);
-    const rawType = targetEl?.getAttribute?.("data-type") || "";
-    const subtype = targetEl?.getAttribute?.("data-subtype") || "";
-    const blockKind = rawType === "NodeHeading" ? "heading"
-        : rawType === "NodeCodeBlock" ? "code"
-        : rawType === "NodeMathBlock" ? "math"
-        : rawType === "NodeTable" ? "table"
-        : rawType === "NodeAttributeView" ? "av"
-        : rawType === "NodeList" || rawType === "NodeListItem" ? (subtype === "t" ? "task" : subtype === "o" ? "ordered-list" : "list")
-        : rawType === "NodeBlockquote" ? "quote"
-        : rawType === "NodeSuperBlock" ? "superblock"
-        : rawType === "NodeDocument" ? "document"
-        : "paragraph";
+    const c = getInitializedChunkSync("lv-kit-ba-store");
+    if (c?.buildBlockSnapshot) return c.buildBlockSnapshot(blockID, el);
+    const targetEl = promoteListItemPrimaryAnchor(el || queryBlockElementById(blockID));
     const text = getCleanBlockText(targetEl);
-    const hasImage = Boolean(targetEl?.querySelector?.("img"));
-    const hasSvg = Boolean(targetEl?.querySelector?.("svg"));
-    const hasMermaid = Boolean(/^(mermaid|echarts|graphviz|plantuml)$/i.test(subtype) || targetEl?.querySelector?.('[data-subtype="mermaid"], .language-mermaid'));
-    const isCard = isFlashcardBlockElement(targetEl);
-    const isFolded = Boolean(
-        targetEl?.getAttribute?.("fold") === "1"
-        || targetEl?.getAttribute?.("data-fold") === "1"
-        || targetEl?.classList?.contains?.("protyle-wysiwyg--fold")
-    );
-    const protyle = (targetEl?.closest?.(".protyle") as HTMLElement | null) || queryActiveProtyle();
-    const docId = protyle?.querySelector?.(".protyle-wysiwyg")?.getAttribute?.("data-doc-id") || undefined;
     return {
-        blockId: blockID,
-        docId,
-        blockKind,
-        rawType,
-        subtype,
+        blockId: targetEl?.getAttribute?.("data-node-id") || blockID,
+        blockKind: "paragraph",
         cleanText: text,
         hasText: text.length > 0,
-        hasImage,
-        hasSvg,
-        hasMermaid,
-        isDocument: rawType === "NodeDocument",
-        isCard,
-        isAv: blockKind === "av",
-        isFolded,
         isReadOnly: isBlockOrProtyleReadOnly(blockID, targetEl),
     };
 }
@@ -8190,19 +7464,12 @@ export const BLOCK_MORPH_TARGETS: readonly BlockMorphTarget[] = [
     { id: "task", name: "待办任务", glyph: "☑", shortcut: "T", category: "basic", description: "带复选框的任务清单项 (* [ ])", formatMarkdown: (c) => `* [ ] ${c}` },
     { id: "list", name: "无序列表", glyph: "•", shortcut: "U", category: "basic", description: "圆点项目符号无序列表 (*)", formatMarkdown: (c) => `* ${c}` },
     { id: "ordered-list", name: "有序列表", glyph: "1.", shortcut: "O", category: "basic", description: "递增数字顺序列表 (1.)", formatMarkdown: (c) => `1. ${c}` },
-    ...(["一", "二", "三", "四", "五", "六"] as const).map((cn, idx): BlockMorphTarget => {
-        const lvl = idx + 1;
-        const hashes = "#".repeat(lvl);
-        return {
-            id: `h${lvl}`,
-            name: `${cn}级标题`,
-            glyph: `H${lvl}`,
-            shortcut: String(lvl),
-            category: "heading",
-            description: `${cn}级标题 (${hashes})`,
-            formatMarkdown: (c) => `${hashes} ${c}`,
-        };
-    }),
+    { id: "h1", name: "一级标题", glyph: "H1", shortcut: "1", category: "heading", description: "最高级别大纲章节标题 (#)", formatMarkdown: (c) => `# ${c}` },
+    { id: "h2", name: "二级标题", glyph: "H2", shortcut: "2", category: "heading", description: "核心分区次级标题 (##)", formatMarkdown: (c) => `## ${c}` },
+    { id: "h3", name: "三级标题", glyph: "H3", shortcut: "3", category: "heading", description: "小节与知识点标题 (###)", formatMarkdown: (c) => `### ${c}` },
+    { id: "h4", name: "四级标题", glyph: "H4", shortcut: "4", category: "heading", description: "细分小标题 (####)", formatMarkdown: (c) => `#### ${c}` },
+    { id: "h5", name: "五级标题", glyph: "H5", shortcut: "5", category: "heading", description: "五级辅助段标 (#####)", formatMarkdown: (c) => `##### ${c}` },
+    { id: "h6", name: "六级标题", glyph: "H6", shortcut: "6", category: "heading", description: "六级末级段标 (######)", formatMarkdown: (c) => `###### ${c}` },
     { id: "quote", name: "引述高亮", glyph: "❝", shortcut: "Q", category: "container", description: "带侧边线的引文/重点批注块 (>)", formatMarkdown: (c) => c.split(/\r?\n/).map(l => l.trim() ? `> ${l}` : ">").join("\n") },
     { id: "callout", name: "提示块", glyph: "💡", shortcut: "N", category: "container", description: "带高亮背景与图标的提示容器 (> [!NOTE])", formatMarkdown: (c) => `> [!NOTE]\n> ${c}` },
     { id: "code", name: "代码块", glyph: "</>", shortcut: "C", category: "container", description: "等宽代码高亮容器 (```)", formatMarkdown: (c) => "```\n" + c + "\n```" },
@@ -8213,56 +7480,34 @@ export const BLOCK_MORPH_TARGETS: readonly BlockMorphTarget[] = [
 export function extractCoreMarkdown(rawMd: string): string {
     if (!rawMd || typeof rawMd !== "string") return "";
     let text = rawMd.replace(/\{:[^}]*\}\s*$/g, "").trim();
-
     const superMatch = text.match(/^\{\{\{(?:row|col)?\s*\r?\n([\s\S]*?)\r?\n\}\}\}$/);
     if (superMatch) return extractCoreMarkdown((superMatch[1] ?? "").trim());
-
     const codeMatch = text.match(/^```[^\r\n]*\r?\n([\s\S]*?)\r?\n?```$/);
     if (codeMatch) return (codeMatch[1] ?? "").trim();
-
     const mathMatch = text.match(/^\$\$[\s\r\n]*([\s\S]*?)[\s\r\n]*\$\$$/);
     if (mathMatch) return (mathMatch[1] ?? "").trim();
-
     if (/^>\s*/m.test(text)) {
         text = text.replace(/^>\s*\[![^\]]+\]\s*\r?\n?/i, "");
         text = text.split(/\r?\n/).map(line => line.replace(/^>\s?/, "")).join("\n").trim();
     }
-
-    text = text.replace(/^([-*+]\s*\[[ xX]\]\s*)/, "");
-
-    text = text.replace(/^([-*+]\s+)/, "");
-
-    text = text.replace(/^(\d+\.\s+)/, "");
-
-    text = text.replace(/^(#{1,6}\s+)/, "");
-
-    return text.trim();
+    return text.replace(/^([-*+]\s*\[[ xX]\]\s*)/, "").replace(/^([-*+]\s+)/, "").replace(/^(\d+\.\s+)/, "").replace(/^(#{1,6}\s+)/, "").trim();
 }
 
 export function detectCurrentBlockType(el: HTMLElement | null, rawMd?: string): string {
     if (el) {
-        const type = el.getAttribute("data-type");
-        const subtype = el.getAttribute("data-subtype");
+        const type = el.getAttribute("data-type"), subtype = el.getAttribute("data-subtype");
         if (type === "NodeSuperBlock") return "superblock";
-        if (type === "NodeHeading") {
-            if (subtype && /^h[1-6]$/i.test(subtype)) return subtype.toLowerCase();
-            return "h1";
-        }
+        if (type === "NodeHeading") return subtype && /^h[1-6]$/i.test(subtype) ? subtype.toLowerCase() : "h1";
         if (type === "NodeCallout") return "callout";
         if (type === "NodeBlockquote") return "quote";
         if (type === "NodeCodeBlock") return "code";
         if (type === "NodeMathBlock") return "math";
-
-        const listItem = el.closest('[data-type="NodeListItem"]');
-        if (listItem) {
-            const listSubtype = listItem.getAttribute("data-subtype");
-            const isTask = listItem.classList.contains("protyle-action--task")
-                || Boolean(listItem.querySelector(".protyle-action--task"))
-                || listSubtype === "t"
-                || el.classList.contains("protyle-action--task");
-            if (isTask) return "task";
-            if (listSubtype === "o") return "ordered-list";
-            if (listSubtype === "u") return "list";
+        const li = el.closest?.('[data-type="NodeListItem"]');
+        if (li) {
+            const ls = li.getAttribute("data-subtype");
+            if (li.classList?.contains?.("protyle-action--task") || Boolean(li.querySelector?.(".protyle-action--task")) || ls === "t" || el.classList?.contains?.("protyle-action--task")) return "task";
+            if (ls === "o") return "ordered-list";
+            if (ls === "u") return "list";
         }
     }
     if (rawMd) {
@@ -8272,23 +7517,27 @@ export function detectCurrentBlockType(el: HTMLElement | null, rawMd?: string): 
         if (/^\$\$/.test(clean)) return "math";
         if (/^>\s*\[!/i.test(clean)) return "callout";
         if (/^>\s*/.test(clean)) return "quote";
-        if (/^#{1,6}\s+/.test(clean)) {
-            const matchH = clean.match(/^(#{1,6})/);
-            const level = (matchH && matchH[1]) ? matchH[1].length : 1;
-            return `h${level}`;
-        }
+        const mh = clean.match(/^(#{1,6})\s+/);
+        if (mh && mh[1]) return `h${mh[1].length}`;
         if (/^[-*+]\s*\[[ xX]\]/.test(clean)) return "task";
         if (/^\d+\.\s+/.test(clean)) return "ordered-list";
         if (/^[-*+]\s+/.test(clean)) return "list";
     }
     return "paragraph";
 }
-export async function morphBlockTypeTo(blockID: string, targetType: string, options?: any): Promise<boolean> { return await (await loadLvKitChunk("lv-kit-ba-store")).morphBlockTypeTo(blockID, targetType, options); }
+export async function morphBlockTypeTo(blockID: string, targetType: string, options?: any): Promise<boolean> { try { return await (await loadLvKitChunk("lv-kit-ba-store")).morphBlockTypeTo(blockID, targetType, options); } catch { return false; } }
 export function openBlockTypeMorphPicker(blockID: string, anchor?: HTMLElement | null, onSelected?: (t: string) => void | Promise<void>, options?: any): () => void {
     const c = getInitializedChunkSync("lv-kit-ba-store");
     if (c) return c.openBlockTypeMorphPicker(blockID, anchor, onSelected, options);
-    void loadLvKitChunk("lv-kit-ba-store").then((ch) => ch.openBlockTypeMorphPicker(blockID, anchor, onSelected, options)).catch(() => {});
-    return () => {};
+    let disposed = false;
+    let innerDispose: (() => void) | null = null;
+    void loadLvKitChunk("lv-kit-ba-store").then((ch) => {
+        if (!disposed) innerDispose = ch.openBlockTypeMorphPicker(blockID, anchor, onSelected, options);
+    }).catch(() => {});
+    return () => {
+        disposed = true;
+        try { innerDispose?.(); } catch {}
+    };
 }
 
     const EDITOR_ZERO_TOUCH_ANCESTOR_SELECTOR = ".protyle-wysiwyg, [data-node-id], .protyle-attr, [contenteditable='true']";
@@ -8349,28 +7598,19 @@ export function openBlockTypeMorphPicker(blockID: string, anchor?: HTMLElement |
         } catch { /* ignore */ }
     };
 
-    const lvSafeCopyToClipboard = async (text: string): Promise<boolean> => {
-        try {
-            if (typeof navigator !== "undefined" && navigator?.clipboard?.writeText) {
-                await navigator.clipboard.writeText(text);
-                return true;
-            }
-        } catch { /* 降级到 textarea */ }
-        try {
-            if (typeof document !== "undefined") {
-                const ta = document.createElement("textarea");
-                ta.value = text;
-                ta.style.position = "fixed";
-                ta.style.opacity = "0";
-                ta.style.pointerEvents = "none";
-                document.body.appendChild(ta);
-                ta.select();
-                const ok = document.execCommand("copy");
-                ta.remove();
-                return ok;
-            }
-        } catch { /* ignore */ }
-        return false;
+    const cleanupLegacyBlockAssistantDomResiduesGlobal = (opts?: { keepStoreDialog?: boolean }) => {
+        if (typeof document === "undefined" || !document.body) return;
+        removeDetachedBodyPortalById("lv-block-focus-highlight-overlay");
+        removeDetachedBodyPortalById("lv-shared-block-capsule");
+        removeDetachedBodyPortalById("lv-block-assistant-portal");
+        removeDetachedBodyPortalById("lv-block-type-picker-root");
+        if (!opts?.keepStoreDialog) {
+            removeDetachedBodyPortalById("lv-block-action-store-mask");
+        }
+        removeDetachedBodyPortalById("lv-block-ai-result-card");
+        removeDetachedBodyPortalsBySelector(
+            ".lv-shared-ba-capsule, .lv-bam, .lv-bam-mobile-mask, .lv-card-badge-pill"
+        );
     };
 
 function getBlockAssistantHub(): UniversalBlockAssistantHub {
@@ -8384,168 +7624,13 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
             existingHub.dispose?.();
         } catch {}
     }
-    const openStoreDialog = (opts?: { onConfigChange?: (config: BlockActionStoreConfig) => void }) => runWithBaStoreChunk((c) => c.openStoreDialog(opts));
+    let baUiEpoch = 0;
+    const openStoreDialog = (opts?: { onConfigChange?: (config: BlockActionStoreConfig) => void }) => {
+        const epoch = baUiEpoch;
+        return runWithBaStoreChunk((c) => { if (baUiEpoch === epoch) return c.openStoreDialog(opts); });
+    };
     const scanPlugins = (force = false): UniversalBlockAction[] => getInitializedChunkSync("lv-kit-ba-store")?.scanPlugins?.(force) ?? Array.from(sharedBlockActions.values());
-    getInitializedChunkSync("lv-kit-ba-store");
     const isCardsLeaderActive = (): boolean => blockAssistantOpenFns.has("siyuan-lv-cards") || Boolean(typeof document !== "undefined" && document.getElementById?.("lv-cards-floating-pill"));
-
-    const SHARED_CAPSULE_ID = "lv-shared-block-capsule";
-    const CAPSULE_HOVER_DEBOUNCE_MS = 120;
-    const CAPSULE_TYPING_SILENCE_MS = 650;
-    const BA_ICON_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="fill:none!important;stroke:currentColor!important;" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5" fill="none"/><rect x="14" y="3" width="7" height="7" rx="1.5" fill="none"/><rect x="3" y="14" width="7" height="7" rx="1.5" fill="none"/><path d="M17.5 14v7M14 17.5h7" fill="none"/></svg>`;
-    const isMobileViewportOrCoarse = (): boolean => {
-        if (isMobileFrontend()) return true;
-        const winW = typeof window !== "undefined" ? (window.innerWidth || 1200) : 1200;
-        if (winW <= 768) return true;
-        try {
-            return typeof window !== "undefined" && typeof window.matchMedia === "function" && Boolean(window.matchMedia("(pointer: coarse)")?.matches);
-        } catch {
-            return false;
-        }
-    };
-    let sharedCapsuleEl: HTMLElement | null = null;
-    let sharedCapsuleTriggerBtn: HTMLButtonElement | null = null;
-    let sharedCapsuleRenderedSignature = "";
-    let sharedCapsuleBlockId: string | null = null;
-    let sharedCapsuleBlockEl: HTMLElement | null = null;
-    let sharedCapsuleWired = false;
-    let sharedCapsuleClickTimer: ReturnType<typeof setTimeout> | null = null;
-    let sharedCapsuleDebounceTimer: ReturnType<typeof setTimeout> | null = null;
-    let sharedCapsuleRafId: number | null = null;
-    let pendingCapsuleTarget: HTMLElement | null = null;
-    let hasPendingCapsuleTarget = false;
-    let lastCapsuleTypingAt = 0;
-    let sharedCapsuleListenersCleanup: (() => void) | null = null;
-    let lastMenuClosedByTriggerAt = 0;
-
-    const cleanupLegacyBlockAssistantDomResidues = (opts?: { keepStoreDialog?: boolean }) => {
-        if (typeof document === "undefined" || !document.body) return;
-
-        removeDetachedBodyPortalById("lv-block-focus-highlight-overlay");
-        removeDetachedBodyPortalById(SHARED_CAPSULE_ID);
-        removeDetachedBodyPortalById("lv-block-assistant-portal");
-        removeDetachedBodyPortalById("lv-block-type-picker-root");
-        if (!opts?.keepStoreDialog) {
-            removeDetachedBodyPortalById("lv-block-action-store-mask");
-        }
-        removeDetachedBodyPortalById("lv-block-ai-result-card");
-        removeDetachedBodyPortalsBySelector(
-            ".lv-shared-ba-capsule, .lv-bam, .lv-bam-mobile-mask, .lv-card-badge-pill"
-        );
-    };
-
-    const clearCapsuleClickTimer = () => {
-        if (sharedCapsuleClickTimer !== null) {
-            clearTimeout(sharedCapsuleClickTimer);
-            sharedCapsuleClickTimer = null;
-        }
-    };
-
-    const cancelPendingCapsuleSchedule = () => {
-        if (sharedCapsuleDebounceTimer !== null) {
-            clearTimeout(sharedCapsuleDebounceTimer);
-            sharedCapsuleDebounceTimer = null;
-        }
-        if (sharedCapsuleRafId !== null) {
-            try {
-                if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(sharedCapsuleRafId);
-                else clearTimeout(sharedCapsuleRafId as any);
-            } catch { /* ignore */ }
-            sharedCapsuleRafId = null;
-        }
-        hasPendingCapsuleTarget = false;
-        pendingCapsuleTarget = null;
-    };
-
-    const unmountSharedCapsule = (destroyNode = false) => {
-        clearCapsuleClickTimer();
-        if (sharedCapsuleEl) {
-            try {
-                if (!isInsideEditorZeroTouchSubtree(sharedCapsuleEl)) {
-                    sharedCapsuleEl.remove();
-                }
-            } catch { /* ignore */ }
-            if (destroyNode) {
-                sharedCapsuleEl = null;
-                sharedCapsuleTriggerBtn = null;
-                sharedCapsuleRenderedSignature = "";
-            }
-        }
-        if (destroyNode && typeof document !== "undefined") {
-            removeDetachedBodyPortalById(SHARED_CAPSULE_ID);
-        }
-        sharedCapsuleBlockId = null;
-        sharedCapsuleBlockEl = null;
-    };
-
-    const teardownSharedCapsuleController = () => {
-        cancelPendingCapsuleSchedule();
-        unmountSharedCapsule(true);
-        if (sharedCapsuleListenersCleanup) {
-            try { sharedCapsuleListenersCleanup(); } catch { /* ignore */ }
-            sharedCapsuleListenersCleanup = null;
-        }
-        sharedCapsuleWired = false;
-    };
-
-    const isElementConnectedAndVisible = (el: HTMLElement | null | undefined): boolean => {
-        if (!el) return false;
-        if (el.isConnected === false) return false;
-        if (typeof el.closest === "function" && el.closest(".fn__none")) return false;
-        if (typeof document !== "undefined" && document.body) {
-            let cur: HTMLElement | null = el;
-            let steps = 0;
-            while (cur && steps < 64) {
-                if (cur.isConnected === false) return false;
-                if (cur.classList?.contains?.("fn__none")) return false;
-                if (cur === document.body) return true;
-                cur = cur.parentElement;
-                steps++;
-            }
-            if (cur !== document.body) return false;
-        }
-        return true;
-    };
-
-    const getNormalizedRect = (rect: { top?: number; bottom?: number; left?: number; right?: number; width?: number; height?: number } | null | undefined) => {
-        if (!rect) return null;
-        const width = typeof rect.width === "number" ? rect.width : (typeof rect.right === "number" && typeof rect.left === "number" ? rect.right - rect.left : 0);
-        const height = typeof rect.height === "number" ? rect.height : (typeof rect.bottom === "number" && typeof rect.top === "number" ? rect.bottom - rect.top : 0);
-        const top = typeof rect.top === "number" ? rect.top : 0;
-        const bottom = typeof rect.bottom === "number" ? rect.bottom : top + height;
-        const left = typeof rect.left === "number" ? rect.left : 0;
-        const right = typeof rect.right === "number" ? rect.right : left + width;
-        return { width, height, top, bottom, left, right };
-    };
-
-    const isRectVisibleInViewport = (rect: { top?: number; bottom?: number; left?: number; right?: number; width?: number; height?: number } | null | undefined): boolean => {
-        const r = getNormalizedRect(rect);
-        if (!r) return false;
-        const winH = typeof window !== "undefined" ? (window.innerHeight || 900) : 900;
-        return r.width > 0 && r.height > 0 && r.bottom > 24 && r.top < winH - 24;
-    };
-
-    const isValidSharedCapsuleBlock = (
-        el: HTMLElement | null | undefined,
-        opts?: { checkRect?: boolean }
-    ): el is HTMLElement => {
-        if (!el || typeof el.getAttribute !== "function") return false;
-        if (!isElementConnectedAndVisible(el)) return false;
-        const bid = el.getAttribute("data-node-id");
-        if (!bid) return false;
-        if (el.getAttribute("data-type") === "NodeDocument") return false;
-        if (el.id === SHARED_CAPSULE_ID || el.classList?.contains?.("lv-shared-ba-capsule")) return false;
-        if (isExcludedBlockAssistElement(el) || isInsidePluginReviewOrPreviewSubtree(el)) return false;
-        if (el.classList?.contains?.("protyle-title") || el.querySelector?.(":scope > .protyle-title__input")) return false;
-        if (opts?.checkRect && typeof el.getBoundingClientRect === "function") {
-            try {
-                if (!isRectVisibleInViewport(el.getBoundingClientRect())) return false;
-            } catch {
-                return false;
-            }
-        }
-        return true;
-    };
 
     const getDoubleClickActionIdInternal = (): string => {
         return normalizeDoubleClickActionId(readStoreConfigFromStorage().doubleClickActionId);
@@ -8555,319 +7640,32 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
         const c = await loadLvKitChunk("lv-kit-ba-store");
         return await c.executeDoubleClickActionInternal(blockID, snapshotOrEl);
     };
-    const ensureSharedCapsuleNode = () => {
-        if (sharedCapsuleEl) return sharedCapsuleEl;
-        if (typeof document !== "undefined") {
-            removeDetachedBodyPortalById(SHARED_CAPSULE_ID);
-        }
-        const capsule = document.createElement("div");
-        capsule.id = SHARED_CAPSULE_ID;
-        capsule.className = "lv-shared-ba-capsule";
-        capsule.setAttribute("data-lv-shared-capsule", "true");
 
-        const triggerBtn = document.createElement("button");
-        triggerBtn.type = "button";
-        triggerBtn.className = "lv-shared-ba-capsule__trigger";
-        triggerBtn.setAttribute("data-role", "capsule-trigger");
-        triggerBtn.setAttribute("aria-label", "小驴块助手");
-        triggerBtn.innerHTML = BA_ICON_SVG;
-
-        const openMenuForCurrentCapsule = () => {
-            if (!readBlockAssistantEnabled() || isCardsLeaderActive()) return;
-            const curId = sharedCapsuleBlockId;
-            const curEl = sharedCapsuleBlockEl;
-            if (!curId || !curEl || !isValidSharedCapsuleBlock(curEl, { checkRect: true })) {
-                unmountSharedCapsule(false);
-                return;
-            }
-            hub.openMenu(curId, sharedCapsuleTriggerBtn || curEl);
-        };
-
-        triggerBtn.addEventListener("mousedown", (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-        });
-
-        triggerBtn.addEventListener("click", (e) => {
-            e.stopPropagation();
-            clearCapsuleClickTimer();
-            if (typeof document !== "undefined" && document.querySelector?.(".lv-bam")) {
-                removeDetachedBodyPortalsBySelector(".lv-bam, .lv-bam-mobile-mask");
-                lastMenuClosedByTriggerAt = 0;
-                return;
-            }
-            if (lastMenuClosedByTriggerAt > 0 && Date.now() - lastMenuClosedByTriggerAt < 400) {
-                lastMenuClosedByTriggerAt = 0;
-                return;
-            }
-            const curDblId = getDoubleClickActionIdInternal();
-            if (curDblId === DOUBLE_CLICK_ACTION_DISABLED) {
-                openMenuForCurrentCapsule();
-                return;
-            }
-            if ((e as MouseEvent).detail && (e as MouseEvent).detail >= 2) {
-                return;
-            }
-            sharedCapsuleClickTimer = setTimeout(() => {
-                sharedCapsuleClickTimer = null;
-                openMenuForCurrentCapsule();
-            }, 180);
-        });
-
-        triggerBtn.addEventListener("dblclick", (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            clearCapsuleClickTimer();
-            lastMenuClosedByTriggerAt = 0;
-            removeDetachedBodyPortalsBySelector(".lv-bam");
-            const curId = sharedCapsuleBlockId;
-            const curEl = sharedCapsuleBlockEl;
-            if (!curId || !curEl || !isValidSharedCapsuleBlock(curEl, { checkRect: true })) {
-                unmountSharedCapsule(false);
-                return;
-            }
-            const freshSnap = buildBlockSnapshot(curId, curEl);
-            void executeDoubleClickActionInternal(curId, freshSnap);
-        });
-
-        capsule.appendChild(triggerBtn);
-        sharedCapsuleEl = capsule;
-        sharedCapsuleTriggerBtn = triggerBtn;
-        sharedCapsuleRenderedSignature = "";
-        return capsule;
-    };
-
-    const mountSharedCapsuleForBlock = (blockEl: HTMLElement) => {
-        if (
-            typeof document === "undefined" ||
-            !document.body ||
-            !readBlockAssistantEnabled() ||
-            getLvEcosystemToggles().blockAssistantAltBOnly === true ||
-            isIsolatedSettingsOrChildWindow() ||
-            isCardsLeaderActive() ||
-            isMobileViewportOrCoarse() ||
-            (blockAssistantOwners.size === 0 && !blockAssistantLeader) ||
-            !isValidSharedCapsuleBlock(blockEl)
-        ) {
-            unmountSharedCapsule(false);
-            return;
-        }
-        const blockID = blockEl.getAttribute("data-node-id") || "";
-        if (!blockID) {
-            unmountSharedCapsule(false);
-            return;
-        }
-        const liveReadOnlyAttr = isBlockOrProtyleReadOnly(blockID, blockEl) ? "true" : "false";
-        if (sharedCapsuleBlockId === blockID && sharedCapsuleBlockEl === blockEl && sharedCapsuleEl?.isConnected && sharedCapsuleEl.parentElement === document.body && sharedCapsuleEl.getAttribute?.("data-readonly") === liveReadOnlyAttr) {
-            return;
-        }
-
-        let normRect: { width: number; height: number; top: number; bottom: number; left: number; right: number } | null = null;
-        try {
-            if (typeof blockEl.getBoundingClientRect === "function") {
-                normRect = getNormalizedRect(blockEl.getBoundingClientRect());
-                if (!isRectVisibleInViewport(normRect)) {
-                    unmountSharedCapsule(false);
-                    return;
-                }
-            }
-        } catch {
-            unmountSharedCapsule(false);
-            return;
-        }
-
-        const winW = typeof window !== "undefined" ? (window.innerWidth || 1200) : 1200;
-        const winH = typeof window !== "undefined" ? (window.innerHeight || 900) : 900;
-        if (normRect) {
-            const paneEl = (blockEl.closest?.(".protyle-content") || blockEl.closest?.(".protyle") || blockEl.closest?.(".protyle-wysiwyg")) as HTMLElement | null;
-            let paneRight = winW;
-            if (paneEl && typeof paneEl.getBoundingClientRect === "function") {
-                try {
-                    const pr = getNormalizedRect(paneEl.getBoundingClientRect());
-                    if (pr && pr.width > normRect.width + 16) paneRight = Math.min(winW, pr.right);
-                } catch { /* ignore */ }
-            }
-            if (paneRight - (normRect.right + 8) < 56) {
-                unmountSharedCapsule(false);
-                return;
-            }
-        }
-
-        ensureStyles();
-        clearCapsuleClickTimer();
-
-        const snap = buildBlockSnapshot(blockID, blockEl);
-        let badgeMeta: LvBaBadgeResult | null = null;
-        for (const pFn of blockAssistantBadgeProviders.values()) { try { const r = pFn(blockID, blockEl); if (r && (r.isCard || r.dotColor || r.tooltipHint)) { badgeMeta = r; if (r.isCard) snap.isCard = true; break; } } catch {} }
-        const dblId = getDoubleClickActionIdInternal();
-        const dblAction = dblId !== DOUBLE_CLICK_ACTION_DISABLED ? sharedBlockActions.get(dblId) : null;
-        const dblHint = dblAction && dblAction.installed !== false ? `双击：${dblAction.label}` : "双击已关闭";
-        const capsule = ensureSharedCapsuleNode();
-        sharedCapsuleBlockId = blockID; sharedCapsuleBlockEl = blockEl;
-        capsule.setAttribute("data-block-id", blockID); capsule.setAttribute("data-readonly", snap.isReadOnly ? "true" : "false"); capsule.setAttribute("data-is-card", snap.isCard ? "true" : "false");
-        const nextSignature = `${snap.isReadOnly ? "1" : "0"}|${snap.isCard ? "1" : "0"}|${badgeMeta?.tooltipHint || ""}|${dblHint}`;
-        if (sharedCapsuleRenderedSignature !== nextSignature) {
-            sharedCapsuleRenderedSignature = nextSignature;
-            if (sharedCapsuleTriggerBtn) sharedCapsuleTriggerBtn.setAttribute("title", `${snap.isReadOnly ? "只读" : ""}块助手 · ${badgeMeta?.tooltipHint || (snap.isCard ? "已制卡" : "点击展开菜单")} · ${dblHint}`);
-        }
-
-        if (!capsule.isConnected || capsule.parentElement !== document.body) {
-            document.body.appendChild(capsule);
-        }
-
-        const positionCapsuleForRect = (r: { width: number; height: number; top: number; bottom: number; left: number; right: number } | null) => {
-            const capsuleW = Math.max(26, Number((capsule as any).offsetWidth) || 26);
-            const capsuleH = Math.max(26, Number((capsule as any).offsetHeight) || 26);
-            const maxLeft = Math.max(8, winW - capsuleW - 8);
-            const maxTop = Math.max(8, winH - capsuleH - 8);
-            const clamp = (val: number, min: number, max: number) => Math.max(min, Math.min(max, val));
-            const left = clamp(r ? r.right + 8 : 240, 8, maxLeft);
-            const top = clamp(r ? r.top : 72, 8, maxTop);
-            capsule.style.transform = `translate3d(${Math.round(left)}px, ${Math.round(top)}px, 0)`;
-        };
-
-        positionCapsuleForRect(normRect);
-        if (!(capsule as any).__lvHoverPosBound) {
-            (capsule as any).__lvHoverPosBound = true;
-            const refreshPosOnReveal = () => {
-                if (!sharedCapsuleBlockEl || typeof sharedCapsuleBlockEl.getBoundingClientRect !== "function") return;
-                try { positionCapsuleForRect(getNormalizedRect(sharedCapsuleBlockEl.getBoundingClientRect())); } catch {}
-            };
-            capsule.addEventListener("mouseenter", refreshPosOnReveal);
-            capsule.addEventListener("focusin", refreshPosOnReveal);
-        }
-    };
+    const canSyncSharedCapsule = (): boolean =>
+        typeof document !== "undefined" &&
+        readBlockAssistantEnabled() &&
+        !isIsolatedSettingsOrChildWindow() &&
+        !isCardsLeaderActive() &&
+        (blockAssistantOwners.size > 0 || Boolean(blockAssistantLeader));
 
     const syncSharedCapsuleState = () => {
-        if (!sharedCapsuleWired && typeof document !== "undefined" && document.body) {
-            cleanupLegacyBlockAssistantDomResidues({ keepStoreDialog: true });
-        }
-        if (
-            typeof document === "undefined" ||
-            !readBlockAssistantEnabled() ||
-            isIsolatedSettingsOrChildWindow() ||
-            isCardsLeaderActive() ||
-            (blockAssistantOwners.size === 0 && !blockAssistantLeader)
-        ) {
-            teardownSharedCapsuleController();
+        if (!canSyncSharedCapsule()) {
+            baUiEpoch++;
+            getInitializedChunkSync("lv-kit-ba-store")?.teardownSharedCapsuleController?.();
+            cleanupLegacyBlockAssistantDomResiduesGlobal({ keepStoreDialog: true });
             return;
         }
-        if (sharedCapsuleWired) return;
-        if (typeof document.addEventListener !== "function") return;
-
-        cleanupLegacyBlockAssistantDomResidues({ keepStoreDialog: true });
-
-        const isInTypingSilence = (): boolean =>
-            lastCapsuleTypingAt > 0 && (Date.now() - lastCapsuleTypingAt) < CAPSULE_TYPING_SILENCE_MS;
-
-        const CAPSULE_UI_SEL = "#lv-shared-block-capsule, .lv-bam, #lv-block-action-store-mask, #lv-block-type-picker-root";
-        const resolveTargetBlock = (rawEl: Element | null | undefined): HTMLElement | null => {
-            if (!rawEl || typeof rawEl.closest !== "function") return null;
-            if (rawEl.closest(CAPSULE_UI_SEL)) {
-                return sharedCapsuleBlockEl && isValidSharedCapsuleBlock(sharedCapsuleBlockEl) ? sharedCapsuleBlockEl : null;
-            }
-            if (isExcludedBlockAssistElement(rawEl) || isInsidePluginReviewOrPreviewSubtree(rawEl)) {
-                return null;
-            }
-            const candidate = rawEl.closest(".protyle-wysiwyg [data-node-id]") as HTMLElement | null;
-            return isValidSharedCapsuleBlock(candidate) ? candidate : null;
-        };
-
-        const isCapsuleMounted = () => Boolean(sharedCapsuleEl?.isConnected && sharedCapsuleEl.parentElement === document.body);
-
-        const hideCapsuleImmediately = () => {
-            cancelPendingCapsuleSchedule();
-            if (isCapsuleMounted() || sharedCapsuleBlockEl || sharedCapsuleBlockId) {
-                unmountSharedCapsule(false);
-            }
-        };
-
-        const markTypingActivityAndHideCapsule = () => {
-            lastCapsuleTypingAt = Date.now();
-            hideCapsuleImmediately();
-        };
-
-        const scheduleSharedCapsuleUpdate = (target: HTMLElement | null, delayMs = CAPSULE_HOVER_DEBOUNCE_MS) => {
-            if (getLvEcosystemToggles().blockAssistantAltBOnly === true || isMobileViewportOrCoarse()) { hideCapsuleImmediately(); return; }
-            if (isInTypingSilence()) return;
-            if (target) { if (target === sharedCapsuleBlockEl && isCapsuleMounted()) { if (hasPendingCapsuleTarget && pendingCapsuleTarget !== target) cancelPendingCapsuleSchedule(); return; } }
-            else { if (!sharedCapsuleBlockEl && !isCapsuleMounted()) { if (hasPendingCapsuleTarget && pendingCapsuleTarget !== null) cancelPendingCapsuleSchedule(); return; } }
-            if (hasPendingCapsuleTarget && pendingCapsuleTarget === target) return;
-            cancelPendingCapsuleSchedule(); hasPendingCapsuleTarget = true; pendingCapsuleTarget = target;
-            const sched = typeof window !== "undefined" && typeof window.setTimeout === "function" ? window.setTimeout : setTimeout;
-            sharedCapsuleDebounceTimer = sched(() => {
-                sharedCapsuleDebounceTimer = null;
-                if (!hasPendingCapsuleTarget || isInTypingSilence() || isMobileViewportOrCoarse()) { hasPendingCapsuleTarget = false; pendingCapsuleTarget = null; hideCapsuleImmediately(); return; }
-                if (pendingCapsuleTarget && !isValidSharedCapsuleBlock(pendingCapsuleTarget)) { hasPendingCapsuleTarget = false; pendingCapsuleTarget = null; unmountSharedCapsule(false); return; }
-                const commitFrame = () => {
-                    sharedCapsuleRafId = null;
-                    if (!hasPendingCapsuleTarget || isInTypingSilence() || isMobileViewportOrCoarse()) { hasPendingCapsuleTarget = false; pendingCapsuleTarget = null; hideCapsuleImmediately(); return; }
-                    const nt = pendingCapsuleTarget; hasPendingCapsuleTarget = false; pendingCapsuleTarget = null;
-                    if (!nt || !isValidSharedCapsuleBlock(nt)) unmountSharedCapsule(false);
-                    else if (nt !== sharedCapsuleBlockEl || !isCapsuleMounted()) mountSharedCapsuleForBlock(nt);
-                };
-                if (typeof requestAnimationFrame === "function") sharedCapsuleRafId = requestAnimationFrame(commitFrame); else commitFrame();
-            }, delayMs);
-        };
-        const onPointerDown = (e: Event) => {
-            const rt = (e as PointerEvent).target as Element | null;
-            if (rt?.closest?.(CAPSULE_UI_SEL)) return;
-            cancelPendingCapsuleSchedule();
-        };
-        const onPointerMove = (e: Event) => {
-            if (isMobileViewportOrCoarse()) { hideCapsuleImmediately(); return; }
-            if (isInTypingSilence()) return;
-            const pe = e as PointerEvent;
-            if (pe.pointerType && pe.pointerType !== "mouse") return;
-            const rt = pe.target as Element | null;
-            if (rt?.closest?.(CAPSULE_UI_SEL)) return;
-            scheduleSharedCapsuleUpdate(resolveTargetBlock(rt), CAPSULE_HOVER_DEBOUNCE_MS);
-        };
-        const onKeyDown = (e: Event) => {
-            const ke = e as KeyboardEvent; const key = ke.key || "";
-            if (key === "Escape") { markTypingActivityAndHideCapsule(); return; }
-            const isPureMod = key === "Shift" || key === "Control" || key === "Alt" || key === "Meta" || key === "CapsLock";
-            const isEditOrNav = key === "Backspace" || key === "Delete" || key === "Enter" || key === "ArrowUp" || key === "ArrowDown" || key === "ArrowLeft" || key === "ArrowRight";
-            const isEditSc = (ke.ctrlKey || ke.metaKey) && !isPureMod && /^(x|v|z|y|backspace|delete|enter)$/i.test(key);
-            if (isEditOrNav || isEditSc || (!isPureMod && !ke.ctrlKey && !ke.metaKey && !ke.altKey)) markTypingActivityAndHideCapsule();
-        };
-        const onTypingOrEdit = () => { markTypingActivityAndHideCapsule(); };
-        const onScrollOrTouchMove = (e: Event) => { const rt = e.target as Element | null; if (!rt?.closest?.(".lv-bam, #lv-block-action-store-mask, #lv-block-type-picker-root")) hideCapsuleImmediately(); };
-        const onViewportResize = () => { hideCapsuleImmediately(); };
-        const onConfigUpdated = () => { sharedCapsuleRenderedSignature = ""; const cur = sharedCapsuleBlockEl; if (cur?.isConnected) { sharedCapsuleBlockId = null; mountSharedCapsuleForBlock(cur); } };
-        const onStorage = (e: Event) => { invalidateBlockAssistantConfigCache((e as StorageEvent)?.key); if (!readBlockAssistantEnabled()) { teardownSharedCapsuleController(); return; } onConfigUpdated(); };
-        const docCaptureEvs = [["keydown", onKeyDown], ["beforeinput", onTypingOrEdit], ["input", onTypingOrEdit], ["compositionstart", onTypingOrEdit], ["cut", onTypingOrEdit], ["paste", onTypingOrEdit], ["scroll", onScrollOrTouchMove], ["touchmove", onScrollOrTouchMove], ["wheel", onScrollOrTouchMove]] as const;
-        document.addEventListener("pointerdown", onPointerDown, { capture: true, passive: true } as any);
-        document.addEventListener("pointermove", onPointerMove, { passive: true } as any);
-        for (const [ev, fn] of docCaptureEvs) document.addEventListener(ev, fn as any, { capture: true, passive: true } as any);
-        if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
-            window.addEventListener("scroll", onScrollOrTouchMove, { passive: true } as any);
-            window.addEventListener("resize", onViewportResize, { passive: true } as any);
-            (window as any).visualViewport?.addEventListener?.("resize", onViewportResize, { passive: true } as any);
-            window.addEventListener("lv-block-action-store-updated", onConfigUpdated);
-            window.addEventListener("lv-block-action-config-changed", onConfigUpdated);
-            window.addEventListener("storage", onStorage);
-        }
-        sharedCapsuleListenersCleanup = () => {
-            document.removeEventListener("pointerdown", onPointerDown as any, true);
-            document.removeEventListener("pointermove", onPointerMove as any);
-            for (const [ev, fn] of docCaptureEvs) document.removeEventListener(ev, fn as any, true);
-            if (typeof window !== "undefined" && typeof window.removeEventListener === "function") {
-                window.removeEventListener("scroll", onScrollOrTouchMove as any);
-                window.removeEventListener("resize", onViewportResize as any);
-                (window as any).visualViewport?.removeEventListener?.("resize", onViewportResize as any);
-                window.removeEventListener("lv-block-action-store-updated", onConfigUpdated);
-                window.removeEventListener("lv-block-action-config-changed", onConfigUpdated);
-                window.removeEventListener("storage", onStorage);
-            }
-        };
-        sharedCapsuleWired = true;
+        const epoch = baUiEpoch;
+        runWithBaStoreChunk((c) => {
+            if (baUiEpoch === epoch && canSyncSharedCapsule()) c.syncSharedCapsuleState();
+        });
     };
 
     const disposeBlockAssistantUi = (opts?: { keepStoreDialog?: boolean }) => {
-        teardownSharedCapsuleController();
+        baUiEpoch++;
+        getInitializedChunkSync("lv-kit-ba-store")?.teardownSharedCapsuleController?.();
         if (typeof document !== "undefined") {
-            cleanupLegacyBlockAssistantDomResidues(opts);
+            cleanupLegacyBlockAssistantDomResiduesGlobal(opts);
         }
         for (const hook of Array.from(blockAssistantDisableHooks)) {
             try { hook(); } catch { /* ignore */ }
@@ -8891,7 +7689,12 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
 
     const builtinFallbackOpenMenuFn = (blockID: string, anchor: HTMLElement): void => {
         if (!readBlockAssistantEnabled() || typeof document === "undefined" || !document.body) return;
-        runWithBaStoreChunk((c) => c.openUniqueBamMenu(blockID, anchor, { onClosedByTrigger: () => { clearCapsuleClickTimer(); lastMenuClosedByTriggerAt = Date.now(); } }));
+        const epoch = baUiEpoch;
+        runWithBaStoreChunk((c) => {
+            if (baUiEpoch === epoch && readBlockAssistantEnabled()) {
+                c.openUniqueBamMenu(blockID, anchor, { onClosedByTrigger: () => c.notifyMenuClosedByTrigger?.() });
+            }
+        });
     };
     const resolveBlockSnapshot = (blockIDOrSnapshot?: BlockSnapshot | string | null): BlockSnapshot | null => {
         if (!blockIDOrSnapshot) return null;
@@ -8902,9 +7705,16 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
     };
 
     const refreshCapsuleInternal = (blockID?: string): void => {
-        if (!readBlockAssistantEnabled() || isCardsLeaderActive()) { unmountSharedCapsule(false); return; }
-        const target = blockID ? queryBlockElementById(blockID) : sharedCapsuleBlockEl;
-        if (target && isValidSharedCapsuleBlock(target)) { sharedCapsuleRenderedSignature = ""; sharedCapsuleBlockId = null; mountSharedCapsuleForBlock(target); }
+        if (!readBlockAssistantEnabled() || isCardsLeaderActive()) {
+            getInitializedChunkSync("lv-kit-ba-store")?.unmountSharedCapsule?.(false);
+            return;
+        }
+        const epoch = baUiEpoch;
+        runWithBaStoreChunk((c) => {
+            if (baUiEpoch === epoch && readBlockAssistantEnabled() && !isCardsLeaderActive()) {
+                c.refreshCapsuleInternal(blockID);
+            }
+        });
     };
     const hub: UniversalBlockAssistantHub = {
         version: "5.0.0", protocolVersion: 500, hotkey: "Alt+B",
@@ -9010,14 +7820,9 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
             writeStoreConfigToStorage(config);
         },
         resetStoreConfig(): BlockActionStoreConfig {
-            const def: BlockActionStoreConfig = {
-                version: 1,
-                enabledActionIds: [...DEFAULT_ENABLED_ACTION_IDS],
-                pinnedActionIds: [...DEFAULT_PINNED_ACTION_IDS],
-                doubleClickActionId: DEFAULT_DOUBLE_CLICK_ACTION_ID,
+            return getInitializedChunkSync("lv-kit-ba-store")?.resetStoreConfigToDefault?.() ?? {
+                version: 1, enabledActionIds: [], pinnedActionIds: [], doubleClickActionId: DEFAULT_DOUBLE_CLICK_ACTION_ID,
             };
-            writeStoreConfigToStorage(def);
-            return def;
         },
         getDoubleClickActionId(): string {
             return getDoubleClickActionIdInternal();
@@ -9042,8 +7847,8 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
     if (typeof window !== "undefined") {
         (window as any).__LV_BLOCK_ASSISTANT_HUB__ = hub;
         (window as any).__LV_BA_SET_ENABLED__ = setBlockAssistantEnabledInternal;
-        (window as any).__LV_BA_CANCEL_SCHEDULE__ = cancelPendingCapsuleSchedule;
-        (window as any).__LV_BA_UNMOUNT__ = unmountSharedCapsule;
+        (window as any).__LV_BA_CANCEL_SCHEDULE__ = () => getInitializedChunkSync("lv-kit-ba-store")?.cancelPendingCapsuleSchedule?.();
+        (window as any).__LV_BA_UNMOUNT__ = (destroy?: boolean) => getInitializedChunkSync("lv-kit-ba-store")?.unmountSharedCapsule?.(destroy);
         (window as any).LvBlockAssistant = Object.assign({
             registerAction: (a: UniversalBlockAction) => hub.register(a),
             getBlockSnapshot: (id: string, el?: HTMLElement | null) => buildBlockSnapshot(id, el),
@@ -9057,18 +7862,18 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
                 if (typeof act.execute === "function") await act.execute(blockID, snap);
             },
             scanInstalledPlugins: (f?: boolean) => hub.scanPlugins(f),
-            getSharedCapsuleStatus: () => ({
-                wired: sharedCapsuleWired,
-                mounted: Boolean(sharedCapsuleEl?.isConnected && sharedCapsuleEl.parentElement === document.body && sharedCapsuleBlockEl),
-                activeBlockId: sharedCapsuleBlockId,
+            getSharedCapsuleStatus: () => getInitializedChunkSync("lv-kit-ba-store")?.getSharedCapsuleStatus?.() ?? {
+                wired: false,
+                mounted: false,
+                activeBlockId: null,
                 cardsLeaderActive: isCardsLeaderActive(),
-            }),
+            },
             openTypePicker: (id: string, anchor?: HTMLElement | null) => openBlockTypeMorphPicker(id, anchor),
             morphType: (id: string, t: string) => morphBlockTypeTo(id, t),
             morphTargets: BLOCK_MORPH_TARGETS,
         }, hub);
     }
-    cleanupLegacyBlockAssistantDomResidues();
+    cleanupLegacyBlockAssistantDomResiduesGlobal();
     return hub;
 }
 
@@ -9115,66 +7920,16 @@ function ensureBlockAssistantAltBFallback(): void {
     const w = window as unknown as { __LV_BA_ALT_B_WIRED__?: boolean };
     if (w.__LV_BA_ALT_B_WIRED__) return;
     w.__LV_BA_ALT_B_WIRED__ = true;
-
     window.addEventListener("keydown", (e: KeyboardEvent) => {
-        if (!e || e.defaultPrevented) return;
-        if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+        if (!e || e.defaultPrevented || !e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
         const k = String(e.key || "").toLowerCase();
         const code = String(e.code || "").toLowerCase();
-        if (k !== "b" && code !== "keyb") return;
-        if (!readBlockAssistantEnabled()) return;
-
+        if ((k !== "b" && code !== "keyb") || !readBlockAssistantEnabled()) return;
         const hub = getBlockAssistantHub();
         if (!hub.leaderPlugin && blockAssistantOwners.size === 0) return;
-
-        if (blockAssistantOpenFns.has("siyuan-lv-cards") || Boolean(document.getElementById("lv-cards-floating-pill"))) return;
-        try {
-            const wAny = window as any;
-            const hostBl = wAny?.siyuan?.config?.keymap?.editor?.general?.backlinks;
-            if (hostBl) {
-                const activeHotkey = typeof hostBl.custom === "string" ? hostBl.custom : hostBl.default;
-                if (activeHotkey === "⌥B") return;
-            }
-        } catch { /* ignore */ }
-
-        const evTarget = e.target as Element | null;
-        if (evTarget && (isExcludedBlockAssistElement(evTarget) || isInsidePluginReviewOrPreviewSubtree(evTarget))) return;
-
-        let blockEl: HTMLElement | null = null;
-        const activeProtyle = queryActiveProtyle();
-        if (activeProtyle && typeof activeProtyle.querySelector === "function") {
-            const focusedList = typeof activeProtyle.querySelectorAll === "function"
-                ? Array.from(activeProtyle.querySelectorAll(".protyle-wysiwyg [data-node-id]:focus-within")) as HTMLElement[]
-                : [];
-            const deepestFocused = focusedList.length > 0 ? focusedList[focusedList.length - 1] : null;
-            blockEl = (deepestFocused
-                || activeProtyle.querySelector(".protyle-wysiwyg [data-node-id]:focus-within")
-                || activeProtyle.querySelector(".protyle-wysiwyg--select[data-node-id]")) as HTMLElement | null;
-        }
-        if (!blockEl && typeof window.getSelection === "function") {
-            try {
-                const anchorNode = window.getSelection()?.anchorNode as (Node & { parentElement?: Element | null }) | null;
-                const startEl = anchorNode && (anchorNode.nodeType === 1 ? (anchorNode as unknown as Element) : anchorNode.parentElement);
-                const candidate = startEl?.closest?.(".protyle-wysiwyg [data-node-id]") as HTMLElement | null;
-                if (candidate && !isExcludedBlockAssistElement(candidate)) {
-                    blockEl = candidate;
-                }
-            } catch { /* ignore */ }
-        }
-        if (!blockEl && evTarget && typeof evTarget.closest === "function") {
-            const candidate = evTarget.closest(".protyle-wysiwyg [data-node-id]") as HTMLElement | null;
-            if (candidate && !isExcludedBlockAssistElement(candidate)) {
-                blockEl = candidate;
-            }
-        }
-        const blockID = blockEl?.getAttribute?.("data-node-id") || "";
-        if (!blockID || !blockEl) return;
-
-        try { e.preventDefault?.(); } catch { /* ignore */ }
-        const capsuleBtn = (typeof document !== "undefined"
-            ? (document.querySelector(`#lv-shared-block-capsule[data-block-id="${blockID}"] .lv-shared-ba-capsule__trigger`) as HTMLElement | null)
-            : null);
-        hub.openMenu(blockID, (capsuleBtn && capsuleBtn.isConnected !== false) ? capsuleBtn : blockEl);
+        runWithBaStoreChunk((c) => {
+            if (readBlockAssistantEnabled() && (hub.leaderPlugin || blockAssistantOwners.size > 0)) c.handleAltBKeyDown(e);
+        });
     });
 }
 
@@ -9183,91 +7938,18 @@ function registerBaNativeSlotsHost(host: any): () => void {
     const w = window as any;
     if (!Array.isArray(w.__LV_BA_NATIVE_HOSTS__)) w.__LV_BA_NATIVE_HOSTS__ = [];
     const hosts: any[] = w.__LV_BA_NATIVE_HOSTS__;
+    let disposed = false;
     if (!hosts.includes(host)) hosts.push(host);
-
-    const mountOn = (h: any) => {
-        if (!h || w.__LV_BA_NATIVE_ACTIVE__?.host === h) return;
-        try { h.addIcons?.(`<symbol id="iconLvBa" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="14" y="3" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="3" y="14" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M17.5 14v7M14 17.5h7" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>`); } catch {}
-        const openFromProtyle = (protyleObj: any) => {
-            if (!readBlockAssistantEnabled()) return;
-            const p = protyleObj?.protyle || protyleObj;
-            let blkEl: HTMLElement | null = null;
-            const tryFromNode = (n: any) => {
-                const el = n && (n.nodeType === 1 ? n : n.parentElement);
-                const c = el?.closest?.(".protyle-wysiwyg [data-node-id]") as HTMLElement | null;
-                if (c && !isExcludedBlockAssistElement(c) && c.getAttribute("data-type") !== "NodeDocument") blkEl = c;
-            };
-            tryFromNode(p?.toolbar?.range?.startContainer);
-            if (!blkEl && typeof document !== "undefined") { try { tryFromNode(document.getSelection?.()?.anchorNode); } catch {} }
-            const wysiwyg = p?.wysiwyg?.element || queryActiveProtyle()?.querySelector?.(".protyle-wysiwyg");
-            if (!blkEl && wysiwyg?.querySelector) {
-                blkEl = (wysiwyg.querySelector(".protyle-wysiwyg--select[data-node-id], [data-node-id]:focus-within") || wysiwyg.querySelector('[data-node-id]:not([data-type="NodeDocument"])')) as HTMLElement | null;
-            }
-            const bid = blkEl?.getAttribute?.("data-node-id") || "";
-            if (!bid || !blkEl) { showMessage("请先轻触或选中正文块", 1800, "info", "块助手"); return; }
-            getBlockAssistantHub().openMenu(bid, blkEl);
-        };
-        const origUpdateToolbar = typeof h.updateProtyleToolbar === "function" ? h.updateProtyleToolbar : null;
-        h.updateProtyleToolbar = function (toolbar: any[]) {
-            const base = origUpdateToolbar ? origUpdateToolbar.call(this, toolbar) : toolbar;
-            const list = Array.isArray(base) ? base : (Array.isArray(toolbar) ? toolbar : []);
-            if (readBlockAssistantEnabled() && isMobileFrontend() && !blockAssistantOpenFns.has("siyuan-lv-cards") && !list.some((it: any) => it?.name === "lv-block-assistant")) {
-                return [...list, { name: "lv-block-assistant", icon: "iconLvBa", tip: "小驴块助手", tipPosition: "n", click: (p: any) => openFromProtyle(p) }];
-            }
-            return list;
-        };
-        const onClickBlockIcon = (ev: any) => {
-            const d = ev?.detail;
-            if (!readBlockAssistantEnabled() || blockAssistantOpenFns.has("siyuan-lv-cards") || !d?.blockElements?.length) return;
-            const el = d.blockElements[0] as HTMLElement | undefined;
-            const bid = el?.getAttribute?.("data-node-id");
-            if (!bid || !el) return;
-            const item = { icon: "iconLvBa", label: "小驴块助手", click: () => getBlockAssistantHub().openMenu(bid, el) };
-            if (typeof d.menu?.addItem === "function") d.menu.addItem(item);
-            else if (Array.isArray(d.menu)) d.menu.push(item);
-        };
-        try { h.eventBus?.on?.("click-blockicon", onClickBlockIcon); } catch {}
-        let crumbMounted = false;
-        const syncBreadcrumb = () => {
-            const want = readBlockAssistantEnabled() && isMobileFrontend() && !blockAssistantOpenFns.has("siyuan-lv-cards");
-            if (want && !crumbMounted && typeof h.addBreadcrumbButton === "function") {
-                try { h.addBreadcrumbButton({ id: "lv-block-assistant", icon: "iconLvBa", title: "小驴块助手", callback: (_e: any, p: any) => openFromProtyle(p) }); crumbMounted = true; } catch {}
-            } else if (!want && crumbMounted) {
-                try { h.removeBreadcrumbButton?.("lv-block-assistant"); } catch {}
-                crumbMounted = false;
-            }
-        };
-        syncBreadcrumb();
-        if (typeof window?.addEventListener === "function") {
-            window.addEventListener("lv-block-assistant-toggle", syncBreadcrumb);
-        }
-        w.__LV_BA_NATIVE_ACTIVE__ = {
-            host: h,
-            cleanup: () => {
-                if (typeof window?.removeEventListener === "function") {
-                    window.removeEventListener("lv-block-assistant-toggle", syncBreadcrumb);
-                }
-                if (crumbMounted) { try { h.removeBreadcrumbButton?.("lv-block-assistant"); } catch {} crumbMounted = false; }
-                try { h.eventBus?.off?.("click-blockicon", onClickBlockIcon); } catch {}
-                if (origUpdateToolbar) h.updateProtyleToolbar = origUpdateToolbar;
-                else try { delete h.updateProtyleToolbar; } catch {}
-            },
-        };
-    };
-
-    if (!w.__LV_BA_NATIVE_ACTIVE__ && (host.eventBus || host.addBreadcrumbButton || host.updateProtyleToolbar || host.app)) {
-        mountOn(host);
+    if (readBlockAssistantEnabled()) {
+        runWithBaStoreChunk((c) => {
+            if (!disposed && hosts.includes(host)) c.registerBaNativeSlotsHost(host);
+        });
     }
     return () => {
+        disposed = true;
         const idx = hosts.indexOf(host);
         if (idx >= 0) hosts.splice(idx, 1);
-        if (w.__LV_BA_NATIVE_ACTIVE__?.host === host) {
-            try { w.__LV_BA_NATIVE_ACTIVE__.cleanup(); } catch {}
-            w.__LV_BA_NATIVE_ACTIVE__ = null;
-            for (const next of hosts) {
-                if (next && (next.eventBus || next.addBreadcrumbButton || next.updateProtyleToolbar || next.app)) { mountOn(next); break; }
-            }
-        }
+        getInitializedChunkSync("lv-kit-ba-store")?.unregisterBaNativeSlotsHost?.(host);
     };
 }
 

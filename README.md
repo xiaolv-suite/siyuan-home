@@ -8,10 +8,10 @@
 
 家庭私有资料沉淀 · 成员中心视角 · 客观规则衍生提醒 · 闭环业务办理
 
-**当前版本：v0.5.206** ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
+**当前版本：v2026.11.1** ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v0.5.206-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.11.1-blue)](./CHANGELOG.md)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
 [![License: MIT](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
 
@@ -25,13 +25,18 @@
 
 ---
 
-## 🚀 本次更新要点（v0.5.206 · 2026-11-30 v4.0.1 正式版）
+## 🚀 本次更新要点（v2026.11.1 · 2026-11-30 生态 v4.1 统一日历版）
 
-- **底座开关思源磁盘持久化（防动态端口重启复位）**：同步最新 `lv-kit`，块助手与生态开关落盘至 `/data/storage/petal/lv-kit-prefs.json`（配 `explicitWriteEpoch` 竞态防线），动态端口重启清空 `localStorage` 后不再复位；
-- **块助手资产库上架「超级块制卡」**：同步 `make-superblock-card` 动作目录（支持只读拦截与批量），保持 `disabledInPublish: true` 与 0 `:has(`。
+> 全生态 8 款插件自本版起统一启用 `YYYY.M.N` 日历版本号。
+
+- **并发写锁与多机对账加固**：`lv-exam:stats` 经 `withRuntime` 串行写盘防覆盖，`reconcileDeviceShard` 接入 `withDocLock` 互斥锁；
+- **提醒去重、闭库核查与精确匹配**：`expiring-item` 同日单条去重、健康检查解锁已关闭笔记本重查、生态笔记本按 ID/全名精确匹配；
+- **全生态 `lv-kit` v4.1 底座同步**：同步 `openExternalUrl` `http/https` 白名单与去全局挂载、AI 路由路径闸门及底座防重入加固，保持 `disabledInPublish: true` 与 0 `:has(`。
 
 <details>
-<summary>展开查看历史版本更新记录（v0.5.205 及更早版本 · 完整记录见 CHANGELOG.md）</summary>
+<summary>展开查看历史版本更新记录（v0.5.206 及更早版本 · 完整记录见 CHANGELOG.md）</summary>
+
+- **v0.5.206**：v4.0.1 底座开关思源磁盘持久化（防动态端口重启复位）与块助手资产库上架「超级块制卡」。
 
 - **v0.5.205**：第四版（v4.0）财务 7 表并发缓存、手机端通用台账卡片、清理 9 个废弃组件与 `lv-kit` 底座升级。
 

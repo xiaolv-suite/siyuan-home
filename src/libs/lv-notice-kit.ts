@@ -2042,7 +2042,22 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
                 }
                 removed?.onDismiss?.();
 
-                const cardEl = hostEl?.querySelector(`[data-id="${id}"]`);
+                let cardEl: Element | null = null;
+                if (hostEl) {
+                    const kids = hostEl.children;
+                    if (kids && kids.length) {
+                        for (let i = 0; i < kids.length; i++) {
+                            const k = kids[i] as HTMLElement | undefined;
+                            if ((k?.dataset?.id ?? k?.getAttribute?.("data-id")) === id) { cardEl = k!; break; }
+                        }
+                    } else if (typeof hostEl.querySelectorAll === "function") {
+                        const all = hostEl.querySelectorAll("[data-id]");
+                        for (let i = 0; i < all.length; i++) {
+                            const k = all[i] as HTMLElement | undefined;
+                            if ((k?.dataset?.id ?? k?.getAttribute?.("data-id")) === id) { cardEl = k!; break; }
+                        }
+                    }
+                }
                 const hasMoreBadge = Boolean(hostEl?.querySelector(".lv-notice-more"));
                 if (cardEl && activePackets.length < 3 && !hasMoreBadge) {
                     try { cardEl.remove(); } catch { /* ignore */ }
@@ -2061,7 +2076,10 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
                 snoozeCategoryImpl(item.category, durationMs);
             }
             this.dismiss(id);
-            setTimeout(() => {
+            const snoozeKey = `snooze:${id}:${Date.now()}`;
+            const snoozeTimer = window.setTimeout(() => {
+                timers.delete(snoozeKey);
+                if (harmonizerDisposed) return;
                 if (item.category) clearCategorySnoozeImpl(item.category);
                 this.post({
                     ...item,
@@ -2070,6 +2088,7 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
                     title: item.title ? `[稍后提醒] ${item.title}` : undefined
                 });
             }, durationMs);
+            timers.set(snoozeKey, snoozeTimer);
         },
 
         ...createSharedMuteHubMethods(),
@@ -5663,6 +5682,7 @@ const MOBILE_OVERLAY_SELECTOR = [
     ".b3-dialog--open",
     ".b3-dialog--container",
     ".b3-dialog__container",
+    "dialog[open]",
     "#lv-launchpad-sheet-mask:not(.lv-sheet-closing)",
     ".lvct-dialog-mask",
     ".lvct-sheet",
@@ -5762,7 +5782,9 @@ function wireMobileSuppression(): void {
 
             bag.ballDialogObserver.observe(document.body, {
                 childList: true,
-                subtree: false,
+                subtree: true,
+                attributes: true,
+                attributeFilter: ["open"],
             });
         } catch { /* ignore */ }
     }
@@ -7374,10 +7396,13 @@ function isInsidePluginReviewOrPreviewSubtree(el: Element | null | undefined): b
 function isExcludedBlockAssistElement(el: Element | null | undefined): boolean {
     if (!el) return false;
     try {
-        if (typeof el.closest === "function" && el.closest(LV_BLOCK_ASSIST_EXCLUDED_SELECTOR)) {
+        if (typeof el.closest === "function" && (el.closest(LV_BLOCK_ASSIST_EXCLUDED_SELECTOR) || el.closest("dialog[open]"))) {
             return true;
         }
     } catch { /* ignore */ }
+    for (let c: Element | null | undefined = el; c; c = c.parentElement) {
+        if (c.tagName === "DIALOG" && c.hasAttribute?.("open")) return true;
+    }
     return hasClassInAncestors(el, LV_BLOCK_ASSIST_EXCLUDED_SUBTREE_CLASSES);
 }
 

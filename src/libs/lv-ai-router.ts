@@ -426,7 +426,17 @@ export const AI_TIER_DESCRIPTIONS: AiTierDescription[] = [
  * 安全呼起外部链接（优先通过 Electron shell.openExternal，降级使用 window.open）
  */
 export function openExternalUrl(url: string): void {
-    if (!url) return;
+    if (!url || typeof url !== "string") return;
+    const trimmed = url.trim();
+    if (!/^https?:\/\//i.test(trimmed)) return;
+    let safeUrl: string;
+    try {
+        const parsed = new URL(trimmed);
+        if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return;
+        safeUrl = parsed.href;
+    } catch {
+        return;
+    }
     let launched = false;
     try {
         let electron: any = null;
@@ -436,11 +446,11 @@ export function openExternalUrl(url: string): void {
         if (globalReq && typeof globalReq === "function") {
             try { electron = globalReq("electron"); } catch { /* ignore */ }
         }
-        const shell = electron?.shell || ((window as any)?.require ? (window as any).require("electron")?.shell : null);
+        const shell = electron?.shell || ((typeof window !== "undefined" && (window as any)?.require) ? (window as any).require("electron")?.shell : null);
         if (shell && typeof shell.openExternal === "function") {
-            shell.openExternal(url).catch(() => {
+            shell.openExternal(safeUrl).catch(() => {
                 if (typeof window !== "undefined") {
-                    window.open(url, "_blank", "noopener,noreferrer");
+                    window.open(safeUrl, "_blank", "noopener,noreferrer");
                 }
             });
             launched = true;
@@ -450,7 +460,7 @@ export function openExternalUrl(url: string): void {
     }
     if (!launched && typeof window !== "undefined") {
         try {
-            window.open(url, "_blank", "noopener,noreferrer");
+            window.open(safeUrl, "_blank", "noopener,noreferrer");
         } catch {
             // ignore
         }
@@ -1307,13 +1317,27 @@ function resolveAiGateBridge(): {
         const map = getToggles().aiSharedKeyAllowedPlugins;
         return Object.prototype.hasOwnProperty.call(map, pid) ? map[pid] !== false : true;
     };
+    const isSafeSiyuanRelativeAiPath = (rawUrl?: string | null): boolean => {
+        const text = String(rawUrl || "").trim();
+        if (!text || !text.startsWith("/") || text.startsWith("//")) return false;
+        return text.startsWith("/api/ai/") && !text.includes("..") && !text.includes("\\");
+    };
+    const isSafeSiyuanChannel = (ch: string, rawUrl?: string | null): boolean => {
+        if (ch === "rule_fallback") return true;
+        const text = String(rawUrl || "").trim();
+        if (ch === "siyuan" || ch === "siyuan_editor" || ch === "siyuan_legacy") {
+            return !text || isSafeSiyuanRelativeAiPath(text);
+        }
+        return !ch && isSafeSiyuanRelativeAiPath(text);
+    };
     return {
         getLvEcosystemToggles: getToggles,
         isLvPluginSharedKeyAllowed: isAllowed,
         assertLvAiChannelAllowed: (ctx) => {
             const t = getToggles();
             const ch = String(ctx?.channel || "").trim().toLowerCase();
-            const isSiyuan = ch === "siyuan" || ch === "siyuan_editor" || ch === "siyuan_legacy" || ch === "rule_fallback";
+            const rawUrl = String(ctx?.url || ctx?.endpoint || "").trim();
+            const isSiyuan = isSafeSiyuanChannel(ch, rawUrl);
             if (t.aiSiyuanOnly && !isSiyuan) {
                 const err = new Error("已开启「仅允许思源本体 AI」隐私保护，已拦截外部 AI 外发请求") as Error & { code?: string };
                 err.name = "LvAiPolicyBlockedError";
@@ -1326,9 +1350,9 @@ function resolveAiGateBridge(): {
                 err.code = "ai_shared_key_denied";
                 throw err;
             }
-            if (ctx?.expectedOrigin && !isSiyuan && ctx?.endpoint) {
+            if (ctx?.expectedOrigin && !isSiyuan && rawUrl) {
                 let actualOrigin = "";
-                try { actualOrigin = new URL(ctx.endpoint).origin; } catch { /* ignore */ }
+                try { actualOrigin = new URL(rawUrl).origin; } catch { /* ignore */ }
                 if (!actualOrigin || actualOrigin !== ctx.expectedOrigin) {
                     const err = new Error("外部 AI 目标域名与预检确认不一致") as Error & { code?: string };
                     err.name = "LvAiPolicyBlockedError";
@@ -3089,6 +3113,5 @@ if (typeof window !== "undefined") {
     (window as any).ensureSharedAiHubMounted = ensureSharedAiHubMounted;
     (window as any).AI_PROVIDER_REFERRALS = AI_PROVIDER_REFERRALS;
     (window as any).AI_TIER_DESCRIPTIONS = AI_TIER_DESCRIPTIONS;
-    (window as any).openExternalUrl = openExternalUrl;
     ensureSharedAiHubMounted();
 }

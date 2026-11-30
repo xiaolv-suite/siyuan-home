@@ -1,3 +1,12 @@
+## v2026.11.1 - 2026-11-30
+
+### 生态 v4.1 统一日历版本里程碑 · 并发写锁串行化、到期提醒去重、闭库解锁核查与生态笔记本精确匹配
+> 全生态 8 款插件自本版起统一启用 `YYYY.M.N` 日历版本号（如 `2026.11.1`），严格单调递增兼容思源集市。
+
+- **并发锁与多机分片对账加固**：`lv-exam:stats` 写入统一经由 `withRuntime` 串行锁防止覆盖并发 runtime 修改；`index.ts` `onDataChanged(sync)` 触发 `reconcileDeviceShard` 接入 `withDocLock` 防并发脏写；
+- **提醒去重、闭库核查与精确匹配**：`ScannerOrchestrator` `expiring-item` 按同日 per-item 去重防重复弹窗；`health.runHealthCheck` 对已关闭/加密笔记本执行 `openNotebook` 解锁重查消除误报；生态笔记本识别改用 ID / 注册全名精确匹配（不再误排除用户 `Homework` / `读书管家`）；
+- **全生态 `lv-kit` v4.1 底座同步**：同步最新 `lv-kit`（`openExternalUrl` 限制 `http/https` 与移除全局挂载、AI 路由 `/api/ai/` 路径闸门与底座防重入加固），保持 `disabledInPublish: true` 与 0 `:has(`。
+
 ## v0.5.206 - 2026-11-30
 
 ### v4.0.1 底座开关思源磁盘持久化与块助手资产库「超级块制卡」上架

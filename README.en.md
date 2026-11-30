@@ -1,4 +1,4 @@
-> **Production Readiness**: **v0.5.206** is guarded by 245+ test suites (1,588+ automated tests) and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
+> **Production Readiness**: **v2026.11.1** is guarded by 245+ test suites (1,588+ automated tests) and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
 
 <div align="center">
 
@@ -8,7 +8,7 @@
 **Private Family Archive · Member-Centric Perspective · Fact-Derived Expiry Reminders · Closed-Loop Action Workflow**
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v0.5.206-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.11.1-blue)](./CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-1273%20passed-brightgreen)](./CHANGELOG.md)
 [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
 
@@ -20,10 +20,13 @@
 
 ---
 
-## 🚀 What's New in v0.5.206 (2026-11-30 v4.0.1 Release)
+## 🚀 What's New in v2026.11.1 (2026-11-30 Ecosystem v4.1 CalVer Milestone)
 
-- **Shared `lv-kit` Disk Persistence for Ecosystem & Block Assistant Toggles**: Persists toggle states to `/data/storage/petal/lv-kit-prefs.json` (with `explicitWriteEpoch` race guard), preventing resets after dynamic-port restarts wipe `localStorage`;
-- **Block Assistant `make-superblock-card` Action**: Added `make-superblock-card` to the Block Assistant action catalog (with readonly guard & batch support), keeping `disabledInPublish: true` and zero `:has(`.
+> All 8 Xiaolv ecosystem plugins adopt unified `YYYY.M.N` calendar versioning starting from this release.
+
+- **Serialized Runtime & Reconcile Locking**: Serialized `lv-exam:stats` persistence via `withRuntime` and guarded `reconcileDeviceShard` sync callbacks with `withDocLock`;
+- **Alert Deduplication, Closed-Notebook Re-Check & Exact Matching**: Deduplicated same-day `expiring-item` alerts, unlocked closed/encrypted notebooks during health checks, and switched ecosystem notebook exclusions to exact ID/name matching;
+- **v4.1 Shared `lv-kit` Upgrade**: Synced `openExternalUrl` `http/https` allowlist & global unmount, AI router relative-path gate, and v4.1 kit hardening while keeping `disabledInPublish: true` and zero `:has(`.
 
 ---
 

@@ -136,7 +136,7 @@ describe('Design System A11y & High-Contrast Contracts (Epoch 5)', () => {
       '../../src/panels/settings-reminders-tab.svelte',
       '../../src/panels/quick-event-flow.svelte',
       '../../src/panels/screens/ledger-toolbar.svelte',
-      '../../src/panels/screens/overview-upcoming-list.svelte',
+      '../../src/panels/screens/overview.svelte',
       '../../src/panels/screens/calendar.svelte',
       '../../src/panels/screens/reminder-controls-bar.svelte',
       '../../src/panels/screens/members.svelte',

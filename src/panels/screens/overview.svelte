@@ -14,6 +14,8 @@
         computeOverviewFinancialSummary,
         emptyOverviewFinancialSummary,
         formatCnyCompact,
+        getCachedOverviewFinancialSummary,
+        setCachedOverviewFinancialSummary,
     } from "@/core/overview-view-model";
     import { parseQuickAdd } from "@/core/quick-add";
     import { currentLocalHHMM } from "@/core/quick-actions";
@@ -160,14 +162,48 @@
         enabledModules.find((id) => id !== "members" && id !== "adhoc") ?? undefined,
     );
 
-    let financialSummary = $state(emptyOverviewFinancialSummary());
-    $effect(() => {
+    const financialDepKey = $derived.by(() => {
         void version;
-        void financialRefreshSeq;
-        if (!onboarded) return;
+        if (!onboarded) return "off";
+        const db = plugin.settings?.dbRefs ?? {};
+        return JSON.stringify([
+            plugin.runtime?.scannedAt ?? "",
+            db["assets-real"]?.avId ?? "",
+            db["memberships"]?.avId ?? "",
+            db["insurance"]?.avId ?? "",
+            db["vehicles"]?.avId ?? "",
+            db["house"]?.avId ?? "",
+            db["shopping"]?.avId ?? "",
+            db["favors"]?.avId ?? "",
+            plugin.settings?.budgetLimits ?? null,
+            plugin.runtime?.nonExpenseRowIds ?? null,
+            financialRefreshSeq,
+        ]);
+    });
+
+    // svelte-ignore state_referenced_locally
+    let financialSummary = $state(
+        // svelte-ignore state_referenced_locally
+        getCachedOverviewFinancialSummary(plugin, financialDepKey) ?? emptyOverviewFinancialSummary(),
+    );
+    let lastLoadedFinancialKey = "";
+    $effect(() => {
+        const depKey = financialDepKey;
+        if (depKey === "off") return;
+        const cached = getCachedOverviewFinancialSummary(plugin, depKey);
+        if (cached) {
+            financialSummary = cached;
+            lastLoadedFinancialKey = depKey;
+            return;
+        }
+        if (depKey === lastLoadedFinancialKey && financialSummary.loaded) return;
         let cancelled = false;
         void computeOverviewFinancialSummary(plugin).then((res) => {
-            if (!cancelled) financialSummary = res;
+            if (!cancelled) {
+                financialSummary = res;
+                lastLoadedFinancialKey = depKey;
+                setCachedOverviewFinancialSummary(plugin, depKey, res);
+            }
         }).catch(() => undefined);
         return () => { cancelled = true; };
     });

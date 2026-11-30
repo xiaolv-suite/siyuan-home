@@ -1,6 +1,7 @@
 <script lang="ts">
     import { BUILT_IN_MODULES, getModule } from "@/core/modules";
     import {
+        computeExperimentalModules,
         computeLibraryGroups,
         isLedgerPinned,
         resolvePinnedLedgers,
@@ -31,6 +32,7 @@
     let libFilter = $state<"all" | "enabled" | "disabled">("all");
     let busyModuleId = $state<string | null>(null);
     let starterBusy = $state(false);
+    let showExperimental = $state(false);
     const STARTER_CORE_MODULES = ["certs", "assets-real", "health", "medicine", "house", "shopping"] as const;
     let expandedGroups = $state<Record<ModuleGroupId, boolean>>({
         people: true,
@@ -87,6 +89,17 @@
     const groups = $derived.by(() => {
         void version;
         return computeLibraryGroups({
+            enabledModules,
+            query: searchQuery,
+            filter: libFilter,
+            excludeDisabledPlanned: !searchQuery.trim(),
+            t,
+        });
+    });
+
+    const experimentalModules = $derived.by(() => {
+        void version;
+        return computeExperimentalModules({
             enabledModules,
             query: searchQuery,
             filter: libFilter,
@@ -366,5 +379,60 @@
                 {/if}
             </section>
         {/each}
+    {/if}
+    {#if !searchQuery.trim() && experimentalModules.length > 0}
+        <section class="lv-lib-experimental" aria-label={t("lib.experimentalHead")}>
+            <button
+                type="button"
+                class="lv-lib-experimental__toggle"
+                data-toggle-experimental
+                aria-expanded={showExperimental}
+                onclick={() => { showExperimental = !showExperimental; }}
+            >
+                <span class="lv-lib-experimental__meta">
+                    <b>{t("lib.experimentalHead")}</b>
+                    <small>{t("lib.experimentalHint")}</small>
+                </span>
+                <span class="lv-lib-experimental__ctrl">
+                    <span class="lv-badge gray">{t("lib.experimentalCount").replace("${n}", String(experimentalModules.length))}</span>
+                    <span class="lv-caption">{showExperimental ? t("lib.collapse") : t("lib.expand")}</span>
+                    <UiIcon name={showExperimental ? "chevronUp" : "chevronDown"} size={14} />
+                </span>
+            </button>
+            {#if showExperimental}
+                <div class="lv-lib-group-body">
+                    {#each experimentalModules as mod (mod.id)}
+                        {@const enabled = enabledModules.includes(mod.id)}
+                        <div class="lv-lib-mod-row">
+                            <div class="lv-lib-mod-info">
+                                <span class="lv-pinned-ic" aria-hidden="true">
+                                    <UiIcon name={moduleUiIcon(mod.id)} size={15} />
+                                </span>
+                                <div class="lv-lib-mod-text">
+                                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                                        <b>{t(`module.${mod.id}`)}</b>
+                                        <span class="lv-badge gray lv-badge--xs">{t("lib.tierLight")}</span>
+                                    </div>
+                                    <small>{t(`module.${mod.id}.desc`)}</small>
+                                </div>
+                            </div>
+                            <div class="lv-lib-mod-ctrl">
+                                <button
+                                    type="button"
+                                    class="lv-switch-btn"
+                                    class:on={enabled}
+                                    role="switch"
+                                    aria-checked={enabled}
+                                    aria-label={t("lib.toggleEnableLabel").replace("${name}", t(`module.${mod.id}`))}
+                                    disabled={isGuest || busyModuleId === mod.id}
+                                    aria-busy={busyModuleId === mod.id}
+                                    onclick={() => void handleToggleEnable(mod.id)}
+                                ></button>
+                            </div>
+                        </div>
+                    {/each}
+                </div>
+            {/if}
+        </section>
     {/if}
 </div>

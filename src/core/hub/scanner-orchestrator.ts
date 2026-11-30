@@ -16,6 +16,7 @@ import { lvAutomation } from "@/libs/lv-notice-kit";
 import { provisionModule } from "@/core/provisioner";
 import { saveSettings } from "@/core/settings";
 import { localDateKey } from "./rule";
+import { invalidateSharedLedgerCache } from "@/core/ledger-read-cache";
 
 export class ScannerOrchestrator {
     private readonly plugin: any;
@@ -84,6 +85,16 @@ export class ScannerOrchestrator {
         }
 
         const onlySet = only ? new Set(Array.isArray(only) ? only : [only]) : undefined;
+        if (force) {
+            if (!onlySet) {
+                invalidateSharedLedgerCache();
+            } else {
+                for (const mid of onlySet) {
+                    const avId = this.plugin.settings?.dbRefs?.[mid]?.avId;
+                    if (avId) invalidateSharedLedgerCache(avId);
+                }
+            }
+        }
         if (!onlySet && !force && this.lastScanAt && Date.now() - this.lastScanAt < ScannerOrchestrator.FULL_SCAN_MIN_MS) {
             const cached = this.plugin.scan;
             if (cached) {

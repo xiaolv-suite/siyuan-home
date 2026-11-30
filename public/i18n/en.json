@@ -2498,5 +2498,8 @@
   "members.dedupeContactsBirthdayGlobal": "Auto-mute local birthdays for linked Contacts",
   "members.dedupeContactsBirthdayHint": "When enabled, members linked to Lv Contacts will not trigger duplicate birthday alerts here",
   "members.dedupeContactsBirthdayOn": "Muted duplicate local birthday reminder for this member",
-  "members.dedupeContactsBirthdayOff": "Restored local birthday reminder for this member"
+  "members.dedupeContactsBirthdayOff": "Restored local birthday reminder for this member",
+  "lib.experimentalHead": "More / Experimental Ledgers",
+  "lib.experimentalHint": "Optional extended life ledgers collapsed by default to keep your workspace focused",
+  "lib.experimentalCount": "${n} ledgers"
 }

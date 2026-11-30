@@ -12,8 +12,14 @@ import { renderLedgerAll } from "./siyuan";
 import { loadRowLogs, getEntries, type MeterEntry, type RowLogs } from "./rowlog";
 import { normalizeCycleCost } from "./subscriptions";
 import { calculateTieredCost, getDefaultTiers, type UtilityType } from "./utility-tiers";
-import { localDateKey } from "./hub/rule";
 import { toMonthKey, type ExpenseEntry } from "./expense-trend";
+import {
+    loadFinancialLedgersParallel,
+    readFinancialDateStr,
+    readFinancialNum,
+    readFinancialStr,
+    type LedgerReadLike,
+} from "./ledger-read-cache";
 
 export interface HouseholdExpenseItem extends ExpenseEntry {
     id: string;
@@ -81,37 +87,22 @@ function round2(n: number): number {
     return Math.round(n * 100) / 100;
 }
 
-function readNum(cell: any): number {
-    if (!cell) return 0;
-    if (cell?.type === "number" && cell?.number?.isNotEmpty !== false && typeof cell?.number?.content === "number" && Number.isFinite(cell.number.content)) {
-        return cell.number.content;
-    }
-    if (typeof cell?.number?.content === "number" && cell?.number?.isNotEmpty !== false && Number.isFinite(cell.number.content)) {
-        return cell.number.content;
-    }
-    return 0;
-}
+const HOUSEHOLD_FINANCE_MODULES = [
+    "shopping",
+    "vehicles",
+    "house",
+    "memberships",
+    "insurance",
+    "favors",
+] as const;
 
-function readStr(cell: any): string {
-    if (!cell) return "";
-    if (typeof cell?.select?.content === "string") return cell.select.content;
-    if (Array.isArray(cell?.mSelect) && cell.mSelect[0]?.content) return String(cell.mSelect[0].content);
-    if (typeof cell?.text?.content === "string") return cell.text.content;
-    if (typeof cell?.block?.content === "string") return cell.block.content;
-    return "";
-}
-
-function readDateStr(cell: any): string {
-    if (!cell) return "";
-    if (cell?.date?.isNotEmpty === false) return "";
-    const raw = cell?.date?.content ?? cell?.content ?? cell?.text?.content;
-    if (!raw) return "";
-    if (typeof raw === "number" && Number.isFinite(raw) && raw > 0) {
-        const d = new Date(raw);
-        return Number.isNaN(d.getTime()) ? "" : localDateKey(d);
-    }
-    return typeof raw === "string" ? raw.trim().slice(0, 10) : "";
-}
+const HOUSEHOLD_REQUIRE_COLUMNS = new Set<string>([
+    "shopping",
+    "house",
+    "memberships",
+    "insurance",
+    "favors",
+]);
 
 export function inferHouseUtilityType(name: string, note = ""): UtilityType {
     const combined = `${name} ${note}`;
@@ -129,15 +120,17 @@ export function parseNoteCurrencyAmount(note: string): number {
 
 export interface CollectHouseholdFinanceOptions {
     now?: Date;
+    ttlMs?: number;
     targetMonth?: string;
     includeFavors?: boolean;
     nonExpenseRowIds?: readonly string[];
-    renderLedgerFn?: (avId: string) => Promise<{ rows: any[]; complete?: boolean }>;
+    renderLedgerFn?: (avId: string) => Promise<LedgerReadLike>;
     loadRowLogsFn?: (plugin: any) => Promise<RowLogs>;
 }
 
 /**
  * 跨既有多张台账汇聚家庭全口径月度/年度对账流水与结构分布（纯读取）。
+ * 6 张财务台账与 rowLogs 并行拉取并经由共享短 TTL 并发合并缓存去重。
  */
 export async function collectHouseholdFinanceReport(
     plugin: { settings: HomeSettings; runtime?: { nonExpenseRowIds?: string[] }; loadData?: (name: string) => Promise<any> },
@@ -157,11 +150,29 @@ export async function collectHouseholdFinanceReport(
 
     const failedModules: string[] = [];
     let rowLogs: RowLogs = {};
-    try {
-        rowLogs = await logsFn(plugin as any);
-    } catch {
+    const [logsOutcome, ledgerSlots] = await Promise.all([
+        Promise.resolve().then(() => logsFn(plugin as any)).then(
+            (data) => ({ ok: true as const, data }),
+            () => ({ ok: false as const, data: {} as RowLogs }),
+        ),
+        loadFinancialLedgersParallel(dbRefs, HOUSEHOLD_FINANCE_MODULES, renderFn, {
+            ttlMs: options.ttlMs,
+            requireColumns: HOUSEHOLD_REQUIRE_COLUMNS,
+        }),
+    ]);
+
+    if (logsOutcome.ok) {
+        rowLogs = logsOutcome.data ?? {};
+    } else {
         rowLogs = {};
         failedModules.push("rowlogs");
+    }
+
+    for (const moduleId of HOUSEHOLD_FINANCE_MODULES) {
+        const slot = ledgerSlots.get(moduleId);
+        if (slot && !slot.unavailable && slot.failed) {
+            failedModules.push(moduleId);
+        }
     }
 
     const allItems: HouseholdExpenseItem[] = [];
@@ -173,278 +184,250 @@ export async function collectHouseholdFinanceReport(
 
     // 1. shopping（自动扣减已退款金额）
     const shopRef = dbRefs["shopping"];
-    if (shopRef?.avId && shopRef.columns) {
-        try {
-            const res = await renderFn(shopRef.avId);
-            if (res?.complete === false) failedModules.push("shopping");
-            const cols = shopRef.columns;
-            for (const row of res.rows ?? []) {
-                const grossAmount = round2(readNum(row.cells?.[cols.amount ?? ""]) || readNum(row.cells?.[cols.price ?? ""]));
-                if (grossAmount <= 0) continue;
-                const date = readDateStr(row.cells?.[cols.date ?? ""]) || `${targetMonth}-01`;
-                const month = toMonthKey(date) || targetMonth;
-                const cat = readStr(row.cells?.[cols.category ?? ""]) || "daily";
-                const retStatus = readStr(row.cells?.[cols.return_status ?? ""]);
-                const rawRefund = readNum(row.cells?.[cols.refund_amount ?? ""]);
-                const refundDeduction = retStatus === "refunded"
-                    ? round2(rawRefund > 0 ? Math.min(grossAmount, rawRefund) : grossAmount)
-                    : (rawRefund > 0 && retStatus === "returned" ? round2(Math.min(grossAmount, rawRefund)) : 0);
-                const netAmount = round2(Math.max(0, grossAmount - refundDeduction));
-                const note = readStr(row.cells?.[cols.note ?? ""]);
-                const title = readStr(row.cells?.[cols.name ?? ""]) || "购物消费";
-                const isExcluded = nonExpenseSet.has(row.itemID) || NON_EXPENSE_NOTE_RE.test(note);
-                if (isExcluded && month === targetMonth) {
-                    monthExcludedTotal = round2(monthExcludedTotal + netAmount);
-                }
-                if (!isExcluded && (netAmount > 0 || refundDeduction > 0)) {
-                    allItems.push({
-                        id: `shopping:${row.itemID}`,
-                        moduleId: "shopping",
-                        sourceLabel: "购物消费",
-                        title,
-                        date,
-                        month,
-                        grossAmount,
-                        refundDeduction,
-                        amount: netAmount,
-                        category: cat,
-                        isRecurring: false,
-                        isExcluded: false,
-                    });
-                }
+    const shopSlot = ledgerSlots.get("shopping");
+    if (shopRef?.avId && shopRef.columns && shopSlot?.res && !shopSlot.failed) {
+        const cols = shopRef.columns;
+        for (const row of shopSlot.res.rows ?? []) {
+            const grossAmount = round2(readFinancialNum(row.cells?.[cols.amount ?? ""]) || readFinancialNum(row.cells?.[cols.price ?? ""]));
+            if (grossAmount <= 0) continue;
+            const date = readFinancialDateStr(row.cells?.[cols.date ?? ""]) || `${targetMonth}-01`;
+            const month = toMonthKey(date) || targetMonth;
+            const cat = readFinancialStr(row.cells?.[cols.category ?? ""]) || "daily";
+            const retStatus = readFinancialStr(row.cells?.[cols.return_status ?? ""]);
+            const rawRefund = readFinancialNum(row.cells?.[cols.refund_amount ?? ""]);
+            const refundDeduction = retStatus === "refunded"
+                ? round2(rawRefund > 0 ? Math.min(grossAmount, rawRefund) : grossAmount)
+                : (rawRefund > 0 && retStatus === "returned" ? round2(Math.min(grossAmount, rawRefund)) : 0);
+            const netAmount = round2(Math.max(0, grossAmount - refundDeduction));
+            const note = readFinancialStr(row.cells?.[cols.note ?? ""]);
+            const title = readFinancialStr(row.cells?.[cols.name ?? ""]) || "购物消费";
+            const isExcluded = nonExpenseSet.has(row.itemID) || NON_EXPENSE_NOTE_RE.test(note);
+            if (isExcluded && month === targetMonth) {
+                monthExcludedTotal = round2(monthExcludedTotal + netAmount);
             }
-        } catch {
-            failedModules.push("shopping");
+            if (!isExcluded && (netAmount > 0 || refundDeduction > 0)) {
+                allItems.push({
+                    id: `shopping:${row.itemID}`,
+                    moduleId: "shopping",
+                    sourceLabel: "购物消费",
+                    title,
+                    date,
+                    month,
+                    grossAmount,
+                    refundDeduction,
+                    amount: netAmount,
+                    category: cat,
+                    isRecurring: false,
+                    isExcluded: false,
+                });
+            }
         }
     }
 
     // 2. vehicles（rowLogs 油电 + 维保）
     const vehRef = dbRefs["vehicles"];
-    if (vehRef?.avId) {
-        try {
-            const res = await renderFn(vehRef.avId);
-            if (res?.complete === false) failedModules.push("vehicles");
-            for (const row of res.rows ?? []) {
-                const vehName = vehRef.columns?.name ? (readStr(row.cells?.[vehRef.columns.name]) || "车辆") : "车辆";
-                for (const kind of ["fuelings", "chargings", "maintenance"] as const) {
-                    const list = getEntries<any>(rowLogs, vehRef.avId, row.itemID, kind);
-                    for (let idx = 0; idx < list.length; idx++) {
-                        const entry = list[idx];
-                        const date = String(entry?.date ?? "").slice(0, 10);
-                        const month = toMonthKey(date);
-                        if (!month) continue;
-                        const rawAmt = entry?.totalCost ?? entry?.amount ?? entry?.cost
-                            ?? (typeof entry?.unitPrice === "number" && typeof entry?.quantity === "number" ? entry.unitPrice * entry.quantity : 0);
-                        const amt = round2(Number(rawAmt));
-                        if (!Number.isFinite(amt) || amt <= 0) continue;
-                        const kindLabel = kind === "fuelings" ? "加油" : kind === "chargings" ? "充电" : "维保";
-                        allItems.push({
-                            id: `vehicles:${row.itemID}:${kind}:${idx}`,
-                            moduleId: "vehicles",
-                            sourceLabel: "车辆油电维保",
-                            title: `${vehName} · ${kindLabel}`,
-                            date,
-                            month,
-                            grossAmount: amt,
-                            refundDeduction: 0,
-                            amount: amt,
-                            category: "vehicles",
-                            isRecurring: false,
-                            isExcluded: false,
-                        });
-                    }
+    const vehSlot = ledgerSlots.get("vehicles");
+    if (vehRef?.avId && vehSlot?.res && !vehSlot.failed) {
+        for (const row of vehSlot.res.rows ?? []) {
+            const vehName = vehRef.columns?.name ? (readFinancialStr(row.cells?.[vehRef.columns.name]) || "车辆") : "车辆";
+            for (const kind of ["fuelings", "chargings", "maintenance"] as const) {
+                const list = getEntries<any>(rowLogs, vehRef.avId, row.itemID, kind);
+                for (let idx = 0; idx < list.length; idx++) {
+                    const entry = list[idx];
+                    const rawDate = String(entry?.date ?? "").trim().slice(0, 10);
+                    const date = rawDate || `${targetMonth}-01`;
+                    const month = toMonthKey(date) || targetMonth;
+                    const rawAmt = entry?.totalCost ?? entry?.amount ?? entry?.cost
+                        ?? (typeof entry?.unitPrice === "number" && typeof entry?.quantity === "number" ? entry.unitPrice * entry.quantity : 0);
+                    const amt = round2(Number(rawAmt));
+                    if (!Number.isFinite(amt) || amt <= 0) continue;
+                    const kindLabel = kind === "fuelings" ? "加油" : kind === "chargings" ? "充电" : "维保";
+                    allItems.push({
+                        id: `vehicles:${row.itemID}:${kind}:${idx}`,
+                        moduleId: "vehicles",
+                        sourceLabel: "车辆油电维保",
+                        title: `${vehName} · ${kindLabel}`,
+                        date,
+                        month,
+                        grossAmount: amt,
+                        refundDeduction: 0,
+                        amount: amt,
+                        category: "vehicles",
+                        isRecurring: false,
+                        isExcluded: false,
+                    });
                 }
             }
-        } catch {
-            failedModules.push("vehicles");
         }
     }
 
     // 3. house（兼容 mock amount 列 + 抄表阶梯估算 meters + 备注金额兜底）
     const houseRef = dbRefs["house"];
-    if (houseRef?.avId && houseRef.columns) {
-        try {
-            const res = await renderFn(houseRef.avId);
-            if (res?.complete === false) failedModules.push("house");
-            const cols = houseRef.columns;
-            for (const row of res.rows ?? []) {
-                const name = cols.name ? (readStr(row.cells?.[cols.name]) || "居家事务") : "居家事务";
-                const note = cols.note ? readStr(row.cells?.[cols.note]) : "";
-                let rowAmt = cols.amount ? readNum(row.cells?.[cols.amount]) : 0;
-                if (rowAmt <= 0 && note) {
-                    rowAmt = parseNoteCurrencyAmount(note);
+    const houseSlot = ledgerSlots.get("house");
+    if (houseRef?.avId && houseRef.columns && houseSlot?.res && !houseSlot.failed) {
+        const cols = houseRef.columns;
+        for (const row of houseSlot.res.rows ?? []) {
+            const name = cols.name ? (readFinancialStr(row.cells?.[cols.name]) || "居家事务") : "居家事务";
+            const note = cols.note ? readFinancialStr(row.cells?.[cols.note]) : "";
+            let rowAmt = cols.amount ? readFinancialNum(row.cells?.[cols.amount]) : 0;
+            if (rowAmt <= 0 && note) {
+                rowAmt = parseNoteCurrencyAmount(note);
+            }
+            if (rowAmt > 0) {
+                const cycle = cols.cycle ? readFinancialStr(row.cells?.[cols.cycle]) : "";
+                const effectiveAmt = cycle ? round2(normalizeCycleCost(rowAmt, cycle).monthly) : round2(rowAmt);
+                const dateCell = (cols.date ? row.cells?.[cols.date] : undefined)
+                    ?? (cols.pay_day ? row.cells?.[cols.pay_day] : undefined);
+                const rawDate = readFinancialDateStr(dateCell);
+                const month = cycle ? targetMonth : (toMonthKey(rawDate) || targetMonth);
+                const date = cycle ? `${targetMonth}-01` : (rawDate || `${targetMonth}-01`);
+                if (effectiveAmt > 0) {
+                    allItems.push({
+                        id: `house:${row.itemID}`,
+                        moduleId: "house",
+                        sourceLabel: "居家物业水电",
+                        title: name,
+                        date,
+                        month,
+                        grossAmount: effectiveAmt,
+                        refundDeduction: 0,
+                        amount: effectiveAmt,
+                        category: "house",
+                        isRecurring: Boolean(cycle),
+                        isExcluded: false,
+                    });
                 }
-                if (rowAmt > 0) {
-                    const cycle = cols.cycle ? readStr(row.cells?.[cols.cycle]) : "";
-                    const effectiveAmt = cycle ? round2(normalizeCycleCost(rowAmt, cycle).monthly) : round2(rowAmt);
-                    const rawDate = readDateStr(row.cells?.[cols.date ?? cols.pay_day ?? ""]);
-                    const month = cycle ? targetMonth : (toMonthKey(rawDate) || targetMonth);
-                    const date = cycle ? `${targetMonth}-01` : (rawDate || `${targetMonth}-01`);
-                    if (effectiveAmt > 0) {
+            }
+            // 读取 rowLogs 抄表水电燃气阶梯估算
+            const meters = getEntries<MeterEntry>(rowLogs, houseRef.avId, row.itemID, "meters");
+            if (meters.length > 0) {
+                const utilityType = inferHouseUtilityType(name, note);
+                const tiers = getDefaultTiers(utilityType);
+                for (let idx = 0; idx < meters.length; idx++) {
+                    const m = meters[idx];
+                    if (typeof m?.usage !== "number" || !Number.isFinite(m.usage) || m.usage <= 0) continue;
+                    const date = String(m.date ?? "").trim().slice(0, 10) || `${targetMonth}-01`;
+                    const month = toMonthKey(date) || targetMonth;
+                    const tierCost = round2(calculateTieredCost(m.usage, tiers).totalCost);
+                    if (tierCost > 0) {
                         allItems.push({
-                            id: `house:${row.itemID}`,
+                            id: `house-meter:${row.itemID}:${idx}`,
                             moduleId: "house",
                             sourceLabel: "居家物业水电",
-                            title: name,
+                            title: `${name} · 阶梯估算`,
                             date,
                             month,
-                            grossAmount: effectiveAmt,
+                            grossAmount: tierCost,
                             refundDeduction: 0,
-                            amount: effectiveAmt,
+                            amount: tierCost,
                             category: "house",
-                            isRecurring: Boolean(cycle),
-                            isExcluded: false,
-                        });
-                    }
-                }
-                // 读取 rowLogs 抄表水电燃气阶梯估算
-                const meters = getEntries<MeterEntry>(rowLogs, houseRef.avId, row.itemID, "meters");
-                if (meters.length > 0) {
-                    const utilityType = inferHouseUtilityType(name, note);
-                    const tiers = getDefaultTiers(utilityType);
-                    for (let idx = 0; idx < meters.length; idx++) {
-                        const m = meters[idx];
-                        if (!m?.date || typeof m.usage !== "number" || !Number.isFinite(m.usage) || m.usage <= 0) continue;
-                        const month = toMonthKey(m.date);
-                        if (!month) continue;
-                        const tierCost = round2(calculateTieredCost(m.usage, tiers).totalCost);
-                        if (tierCost > 0) {
-                            allItems.push({
-                                id: `house-meter:${row.itemID}:${idx}`,
-                                moduleId: "house",
-                                sourceLabel: "居家物业水电",
-                                title: `${name} · 阶梯估算`,
-                                date: m.date,
-                                month,
-                                grossAmount: tierCost,
-                                refundDeduction: 0,
-                                amount: tierCost,
-                                category: "house",
-                                isRecurring: false,
-                                isExcluded: false,
-                            });
-                        }
-                    }
-                }
-            }
-        } catch {
-            failedModules.push("house");
-        }
-    }
-
-    // 4. memberships（活跃订阅按月均分摊）
-    const memRef = dbRefs["memberships"];
-    if (memRef?.avId && memRef.columns) {
-        try {
-            const res = await renderFn(memRef.avId);
-            if (res?.complete === false) failedModules.push("memberships");
-            const cols = memRef.columns;
-            for (const row of res.rows ?? []) {
-                const status = readStr(row.cells?.[cols.status ?? ""]);
-                if (status === "m_expired" || status === "refunded") continue;
-                const amt = readNum(row.cells?.[cols.amount ?? ""]);
-                if (amt <= 0) continue;
-                const cycle = readStr(row.cells?.[cols.cycle ?? ""]) || "month";
-                const monthly = round2(normalizeCycleCost(amt, cycle).monthly);
-                if (monthly <= 0) continue;
-                const title = readStr(row.cells?.[cols.name ?? ""]) || "会员订阅";
-                allItems.push({
-                    id: `memberships:${row.itemID}`,
-                    moduleId: "memberships",
-                    sourceLabel: "会员订阅分摊",
-                    title,
-                    date: `${targetMonth}-01`,
-                    month: targetMonth,
-                    grossAmount: monthly,
-                    refundDeduction: 0,
-                    amount: monthly,
-                    category: "memberships",
-                    isRecurring: true,
-                    isExcluded: false,
-                });
-            }
-        } catch {
-            failedModules.push("memberships");
-        }
-    }
-
-    // 5. insurance（有效保单按月均分摊）
-    const insRef = dbRefs["insurance"];
-    if (insRef?.avId && insRef.columns) {
-        try {
-            const res = await renderFn(insRef.avId);
-            if (res?.complete === false) failedModules.push("insurance");
-            const cols = insRef.columns;
-            for (const row of res.rows ?? []) {
-                const status = readStr(row.cells?.[cols.status ?? ""]);
-                if (status === "ins_expired" || status === "surrendered") continue;
-                const prem = readNum(row.cells?.[cols.premium ?? ""]);
-                if (prem <= 0) continue;
-                const cycle = readStr(row.cells?.[cols.pay_cycle ?? ""]) || "year";
-                const monthly = round2(normalizeCycleCost(prem, cycle).monthly);
-                if (monthly <= 0) continue;
-                const title = readStr(row.cells?.[cols.name ?? ""]) || "家庭保单";
-                allItems.push({
-                    id: `insurance:${row.itemID}`,
-                    moduleId: "insurance",
-                    sourceLabel: "家庭保单分摊",
-                    title,
-                    date: `${targetMonth}-01`,
-                    month: targetMonth,
-                    grossAmount: monthly,
-                    refundDeduction: 0,
-                    amount: monthly,
-                    category: "insurance",
-                    isRecurring: true,
-                    isExcluded: false,
-                });
-            }
-        } catch {
-            failedModules.push("insurance");
-        }
-    }
-
-    // 6. favors（人情往来单独列示，默认不混入日常消费）
-    const favRef = dbRefs["favors"];
-    if (favRef?.avId && favRef.columns) {
-        try {
-            const res = await renderFn(favRef.avId);
-            if (res?.complete === false) failedModules.push("favors");
-            const cols = favRef.columns;
-            for (const row of res.rows ?? []) {
-                const amt = round2(readNum(row.cells?.[cols.amount ?? ""]));
-                if (amt <= 0) continue;
-                const date = readDateStr(row.cells?.[cols.date ?? ""]) || `${targetMonth}-01`;
-                const month = toMonthKey(date) || targetMonth;
-                const dir = readStr(row.cells?.[cols.direction ?? ""]);
-                const person = readStr(row.cells?.[cols.person ?? ""]);
-                const title = readStr(row.cells?.[cols.name ?? ""]) || person || "人情往来";
-                if (dir === "in") {
-                    if (month === targetMonth) favorsMonthIn = round2(favorsMonthIn + amt);
-                    if (month.startsWith(targetYear)) favorsYearIn = round2(favorsYearIn + amt);
-                } else {
-                    if (month === targetMonth) favorsMonthOut = round2(favorsMonthOut + amt);
-                    if (month.startsWith(targetYear)) favorsYearOut = round2(favorsYearOut + amt);
-                    if (includeFavors) {
-                        allItems.push({
-                            id: `favors:${row.itemID}`,
-                            moduleId: "favors",
-                            sourceLabel: "人情随礼",
-                            title: person ? `${title} · ${person}` : title,
-                            date,
-                            month,
-                            grossAmount: amt,
-                            refundDeduction: 0,
-                            amount: amt,
-                            category: "favors",
                             isRecurring: false,
                             isExcluded: false,
                         });
                     }
                 }
             }
-        } catch {
-            failedModules.push("favors");
+        }
+    }
+
+    // 4. memberships（活跃订阅按月均分摊）
+    const memRef = dbRefs["memberships"];
+    const memSlot = ledgerSlots.get("memberships");
+    if (memRef?.avId && memRef.columns && memSlot?.res && !memSlot.failed) {
+        const cols = memRef.columns;
+        for (const row of memSlot.res.rows ?? []) {
+            const status = readFinancialStr(row.cells?.[cols.status ?? ""]);
+            if (status === "m_expired" || status === "refunded") continue;
+            const amt = readFinancialNum(row.cells?.[cols.amount ?? ""]);
+            if (amt <= 0) continue;
+            const cycle = readFinancialStr(row.cells?.[cols.cycle ?? ""]) || "month";
+            const monthly = round2(normalizeCycleCost(amt, cycle).monthly);
+            if (monthly <= 0) continue;
+            const title = readFinancialStr(row.cells?.[cols.name ?? ""]) || "会员订阅";
+            allItems.push({
+                id: `memberships:${row.itemID}`,
+                moduleId: "memberships",
+                sourceLabel: "会员订阅分摊",
+                title,
+                date: `${targetMonth}-01`,
+                month: targetMonth,
+                grossAmount: monthly,
+                refundDeduction: 0,
+                amount: monthly,
+                category: "memberships",
+                isRecurring: true,
+                isExcluded: false,
+            });
+        }
+    }
+
+    // 5. insurance（有效保单按月均分摊）
+    const insRef = dbRefs["insurance"];
+    const insSlot = ledgerSlots.get("insurance");
+    if (insRef?.avId && insRef.columns && insSlot?.res && !insSlot.failed) {
+        const cols = insRef.columns;
+        for (const row of insSlot.res.rows ?? []) {
+            const status = readFinancialStr(row.cells?.[cols.status ?? ""]);
+            if (status === "ins_expired" || status === "surrendered") continue;
+            const prem = readFinancialNum(row.cells?.[cols.premium ?? ""]);
+            if (prem <= 0) continue;
+            const cycle = readFinancialStr(row.cells?.[cols.pay_cycle ?? ""]) || "year";
+            const monthly = round2(normalizeCycleCost(prem, cycle).monthly);
+            if (monthly <= 0) continue;
+            const title = readFinancialStr(row.cells?.[cols.name ?? ""]) || "家庭保单";
+            allItems.push({
+                id: `insurance:${row.itemID}`,
+                moduleId: "insurance",
+                sourceLabel: "家庭保单分摊",
+                title,
+                date: `${targetMonth}-01`,
+                month: targetMonth,
+                grossAmount: monthly,
+                refundDeduction: 0,
+                amount: monthly,
+                category: "insurance",
+                isRecurring: true,
+                isExcluded: false,
+            });
+        }
+    }
+
+    // 6. favors（人情往来单独列示，默认不混入日常消费）
+    const favRef = dbRefs["favors"];
+    const favSlot = ledgerSlots.get("favors");
+    if (favRef?.avId && favRef.columns && favSlot?.res && !favSlot.failed) {
+        const cols = favRef.columns;
+        for (const row of favSlot.res.rows ?? []) {
+            const amt = round2(readFinancialNum(row.cells?.[cols.amount ?? ""]));
+            if (amt <= 0) continue;
+            const date = readFinancialDateStr(row.cells?.[cols.date ?? ""]) || `${targetMonth}-01`;
+            const month = toMonthKey(date) || targetMonth;
+            const dir = readFinancialStr(row.cells?.[cols.direction ?? ""]);
+            const person = readFinancialStr(row.cells?.[cols.person ?? ""]);
+            const title = readFinancialStr(row.cells?.[cols.name ?? ""]) || person || "人情往来";
+            if (dir === "in") {
+                if (month === targetMonth) favorsMonthIn = round2(favorsMonthIn + amt);
+                if (month.startsWith(targetYear)) favorsYearIn = round2(favorsYearIn + amt);
+            } else {
+                if (month === targetMonth) favorsMonthOut = round2(favorsMonthOut + amt);
+                if (month.startsWith(targetYear)) favorsYearOut = round2(favorsYearOut + amt);
+                if (includeFavors) {
+                    allItems.push({
+                        id: `favors:${row.itemID}`,
+                        moduleId: "favors",
+                        sourceLabel: "人情随礼",
+                        title: person ? `${title} · ${person}` : title,
+                        date,
+                        month,
+                        grossAmount: amt,
+                        refundDeduction: 0,
+                        amount: amt,
+                        category: "favors",
+                        isRecurring: false,
+                        isExcluded: false,
+                    });
+                }
+            }
         }
     }
 

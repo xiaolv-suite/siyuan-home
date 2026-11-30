@@ -1,5 +1,6 @@
 <script lang="ts">
     import UiIcon from "@/ui/icon.svelte";
+    import LedgerCards from "./ledger-cards.svelte";
     import { onDestroy } from "svelte";
     import { Menu } from "siyuan";
     import { showMessage } from "@/libs/notice";
@@ -70,8 +71,10 @@
     const VIRTUAL_OVERSCAN = 8;
     let ledgerScrollTop = $state(0);
     let ledgerViewportHeight = $state(640);
+    let tableWrapEl = $state<HTMLElement | undefined>(undefined);
     let ledgerTableEl = $state<HTMLTableElement | undefined>(undefined);
     let virtualRoot: HTMLElement | undefined;
+    let isMobileCardView = $state(typeof window !== "undefined" ? window.innerWidth <= 680 : false);
 
     let lastCheckedIndex = $state<number | null>(null);
 
@@ -307,8 +310,7 @@
         void ledgerScrollTop;
         void ledgerViewportHeight;
         const total = visibleRows.length;
-        const isNarrowMobile = typeof window !== "undefined" && window.innerWidth <= 680;
-        if (total <= 80 || isNarrowMobile) return { start: 0, end: total };
+        if (total <= 80 || isMobileCardView) return { start: 0, end: total };
         const tableTop = Math.round(cachedTableTop);
         const scrollTop = Math.round(ledgerScrollTop);
         const first = Math.max(0, Math.floor((scrollTop - tableTop) / virtualRowHeight) - VIRTUAL_OVERSCAN);
@@ -321,6 +323,10 @@
 
     function measureLedgerViewport() {
         if (!virtualRoot) return;
+        const rootWidth = Math.round(virtualRoot.clientWidth);
+        const winWidth = typeof window !== "undefined" ? window.innerWidth : rootWidth;
+        const effectiveWidth = rootWidth > 0 ? Math.min(rootWidth, winWidth) : winWidth;
+        isMobileCardView = effectiveWidth <= 680;
         ledgerViewportHeight = Math.round(virtualRoot.clientHeight) || 640;
         ledgerScrollTop = Math.round(virtualRoot.scrollTop);
         if (ledgerTableEl) {
@@ -333,9 +339,9 @@
     }
 
     $effect(() => {
-        const table = ledgerTableEl;
-        if (!table) return;
-        const root = table.closest<HTMLElement>(".lv-main-stage") ?? table.closest<HTMLElement>(".lv-home");
+        const wrap = tableWrapEl;
+        if (!wrap) return;
+        const root = wrap.closest<HTMLElement>(".lv-main-stage") ?? wrap.closest<HTMLElement>(".lv-home");
         if (!root) return;
         virtualRoot = root;
         let scrollRaf = 0;
@@ -346,23 +352,47 @@
                 ledgerScrollTop = Math.round(root.scrollTop);
             });
         };
+        const onWinResize = () => measureLedgerViewport();
         root.addEventListener("scroll", onScroll, { passive: true });
+        if (typeof window !== "undefined") window.addEventListener("resize", onWinResize, { passive: true });
         const resize = new ResizeObserver(measureLedgerViewport);
         resize.observe(root);
         measureLedgerViewport();
         return () => {
             if (scrollRaf) cancelAnimationFrame(scrollRaf);
             root.removeEventListener("scroll", onScroll);
+            if (typeof window !== "undefined") window.removeEventListener("resize", onWinResize);
             resize.disconnect();
             if (virtualRoot === root) virtualRoot = undefined;
         };
     });
 </script>
 
-<div class="lv-card lv-table-wrap lv-table lv-table-margin-top" class:lv-table--compact={tableDensity === "compact"}>
+<div bind:this={tableWrapEl} class="lv-card lv-table-wrap lv-table lv-table-margin-top" class:lv-table--compact={tableDensity === "compact"} class:lv-table--mobile-cards={isMobileCardView}>
     <div class="lv-sr-only" aria-live="polite" aria-atomic="true">
         {sortAnnouncement}
     </div>
+    {#if isMobileCardView}
+        <LedgerCards
+            {tableKeys}
+            {visibleRows}
+            {filteredRows}
+            {ref}
+            bind:selectedItemIds
+            {t}
+            {resolveFieldLabel}
+            {cellText}
+            {ledgerTone}
+            {toneCls}
+            {allSelected}
+            onToggleSelectAll={toggleSelectAll}
+            onToggleRowSelect={toggleRowSelect}
+            {onOpenDetail}
+            {onAdjustQty}
+            onRowContextMenu={handleRowContextMenu}
+            {onLoadMore}
+        />
+    {:else}
     <table bind:this={ledgerTableEl}>
         <thead><tr onkeydown={handleHeaderKeydown}>
             <th class="lv-check-col">
@@ -457,6 +487,7 @@
             {/if}
         </tbody>
     </table>
+    {/if}
     {#if numericSummaries && filteredRows.length > 0}
         <div class="lv-table-summary-bar" role="status" aria-label={t("ledger.summary")}>
             <span class="lv-table-summary-item lv-tx-muted">

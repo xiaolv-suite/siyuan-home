@@ -202,7 +202,6 @@
     function openLedger(moduleId: string) {
         activeLedger = moduleId;
         plugin.setActiveLedger(moduleId);
-        version += 1;
         if (screen !== "ledger") gotoScreen("ledger");
     }
     function handleActiveLedgerChange(moduleId: string) {
@@ -221,7 +220,6 @@
         activeLedger = target.moduleId;
         plugin.pendingActivityTarget = { ...target, requestId };
         plugin.setActiveLedger(target.moduleId);
-        version += 1;
         if (screen !== "ledger") gotoScreen("ledger");
     }
     // R6（2026-10-09）：对外入口（状态栏角标/服务桥 openReminders/命令面板）在面板已挂载时

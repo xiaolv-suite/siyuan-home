@@ -3,10 +3,17 @@ import { renderLedgerAll } from "./siyuan";
 import { loadRowLogs, getEntries, type MeterEntry } from "./rowlog";
 import { calculateSubscriptionStats, normalizeCycleCost } from "./subscriptions";
 import { calculateAssetValuationStats } from "./valuation";
-import { localDateKey } from "./hub/rule";
 import { evaluateBudgetUsage, type BudgetEvaluationResult, type ExpenseRowInput } from "./budget-limit";
 import { calculateTieredCost, getDefaultTiers } from "./utility-tiers";
 import { inferHouseUtilityType, parseNoteCurrencyAmount } from "./household-finance";
+import {
+    DEFAULT_LEDGER_READ_TTL_MS,
+    loadFinancialLedgersParallel,
+    readFinancialDateStr,
+    readFinancialNum,
+    readFinancialStr,
+    type LedgerReadLike,
+} from "./ledger-read-cache";
 
 export interface OverviewReminderBuckets {
     /** 已临期（含已逾期及 14 天内到期） */
@@ -109,39 +116,63 @@ export function emptyOverviewFinancialSummary(): OverviewFinancialSummary {
     };
 }
 
-function readNum(cell: any): number {
-    if (cell?.type === "number" && cell?.number?.isNotEmpty !== false && typeof cell?.number?.content === "number" && Number.isFinite(cell.number.content)) {
-        return cell.number.content;
-    }
-    return 0;
+const OVERVIEW_FINANCIAL_MODULES = [
+    "assets-real",
+    "memberships",
+    "insurance",
+    "vehicles",
+    "house",
+    "shopping",
+    "favors",
+] as const;
+
+const OVERVIEW_REQUIRE_COLUMNS = new Set<string>([
+    "assets-real",
+    "memberships",
+    "insurance",
+    "house",
+    "shopping",
+    "favors",
+]);
+
+interface CachedSummaryEntry {
+    depKey: string;
+    at: number;
+    summary: OverviewFinancialSummary;
 }
 
-function readStr(cell: any): string {
-    if (!cell) return "";
-    if (typeof cell?.select?.content === "string") return cell.select.content;
-    if (Array.isArray(cell?.mSelect) && cell.mSelect[0]?.content) return String(cell.mSelect[0].content);
-    if (typeof cell?.text?.content === "string") return cell.text.content;
-    return "";
+const cachedSummaryByPlugin = new WeakMap<object, CachedSummaryEntry>();
+
+export function getCachedOverviewFinancialSummary(
+    plugin: object,
+    depKey: string,
+    ttlMs = DEFAULT_LEDGER_READ_TTL_MS,
+): OverviewFinancialSummary | undefined {
+    const entry = cachedSummaryByPlugin.get(plugin);
+    if (!entry || entry.depKey !== depKey) return undefined;
+    if (ttlMs > 0 && Date.now() - entry.at >= ttlMs) return undefined;
+    return entry.summary;
 }
 
-function readDateStr(cell: any): string {
-    const raw = cell?.date?.content ?? cell?.content;
-    if (!raw) return "";
-    if (typeof raw === "number" && Number.isFinite(raw) && raw > 0) {
-        const d = new Date(raw);
-        return Number.isNaN(d.getTime()) ? "" : localDateKey(d);
-    }
-    return typeof raw === "string" ? raw.slice(0, 10) : "";
+export function setCachedOverviewFinancialSummary(
+    plugin: object,
+    depKey: string,
+    summary: OverviewFinancialSummary,
+): void {
+    if (summary.failedModules.length > 0) return;
+    cachedSummaryByPlugin.set(plugin, { depKey, at: Date.now(), summary });
 }
 
 /**
  * 从真实 AV 台账与 RowLogs 聚合「今日管家」顶部指标与右侧固定支出概览（纯读取，零写操作）。
+ * 7 张关联台账与 rowLogs 并行拉取，并通过共享短 TTL 并发合并缓存去重，避免切 Tab 或与对账弹窗重复扫表。
  */
 export async function computeOverviewFinancialSummary(
     plugin: { settings: HomeSettings; runtime?: { nonExpenseRowIds?: string[] }; loadData?: (name: string) => Promise<any> },
     options: {
         now?: Date;
-        renderLedgerFn?: (avId: string) => Promise<{ rows: any[] }>;
+        ttlMs?: number;
+        renderLedgerFn?: (avId: string) => Promise<LedgerReadLike>;
         loadRowLogsFn?: (plugin: any) => Promise<any>;
     } = {},
 ): Promise<OverviewFinancialSummary> {
@@ -157,210 +188,181 @@ export async function computeOverviewFinancialSummary(
     const unavailableModules: string[] = [];
 
     let rowLogs: any = {};
-    try {
-        rowLogs = await logsFn(plugin);
-    } catch {
+    const [logsOutcome, ledgerSlots] = await Promise.all([
+        Promise.resolve().then(() => logsFn(plugin)).then(
+            (data) => ({ ok: true as const, data }),
+            () => ({ ok: false as const, data: {} }),
+        ),
+        loadFinancialLedgersParallel(dbRefs, OVERVIEW_FINANCIAL_MODULES, renderFn, {
+            ttlMs: options.ttlMs,
+            requireColumns: OVERVIEW_REQUIRE_COLUMNS,
+        }),
+    ]);
+
+    if (logsOutcome.ok) {
+        rowLogs = logsOutcome.data ?? {};
+    } else {
         rowLogs = {};
         failedModules.push("rowlogs");
+    }
+
+    for (const moduleId of OVERVIEW_FINANCIAL_MODULES) {
+        const slot = ledgerSlots.get(moduleId);
+        if (!slot || slot.unavailable) unavailableModules.push(moduleId);
+        else if (slot.failed) failedModules.push(moduleId);
     }
 
     let assetTotalAmount = 0;
     let assetCount = 0;
     const assetsRef = dbRefs["assets-real"];
-    if (assetsRef?.avId && assetsRef.columns) {
-        try {
-            const res = await renderFn(assetsRef.avId);
-            if ((res as any)?.complete === false) failedModules.push("assets-real");
-            const report = calculateAssetValuationStats(res.rows ?? [], assetsRef.columns, rowLogs, assetsRef.avId);
-            assetTotalAmount = Math.round(report.totalCurrentValuation * 100) / 100;
-            assetCount = report.activeItems;
-        } catch {
-            failedModules.push("assets-real");
-        }
-    } else {
-        unavailableModules.push("assets-real");
+    const assetsSlot = ledgerSlots.get("assets-real");
+    if (assetsRef?.avId && assetsRef.columns && assetsSlot?.res && !assetsSlot.failed) {
+        const report = calculateAssetValuationStats(assetsSlot.res.rows ?? [], assetsRef.columns, rowLogs, assetsRef.avId);
+        assetTotalAmount = Math.round(report.totalCurrentValuation * 100) / 100;
+        assetCount = report.activeItems;
     }
 
     let subscriptionMonthCost = 0;
     const memRef = dbRefs["memberships"];
-    if (memRef?.avId && memRef.columns) {
-        try {
-            const res = await renderFn(memRef.avId);
-            if ((res as any)?.complete === false) failedModules.push("memberships");
-            const report = calculateSubscriptionStats(res.rows ?? [], memRef.columns);
-            subscriptionMonthCost = Math.round(report.totalMonthlyCost * 100) / 100;
-            if (subscriptionMonthCost > 0) {
-                budgetEntries.push({ date: `${monthPrefix}-01`, amount: subscriptionMonthCost, category: "memberships" });
-            }
-        } catch {
-            failedModules.push("memberships");
+    const memSlot = ledgerSlots.get("memberships");
+    if (memRef?.avId && memRef.columns && memSlot?.res && !memSlot.failed) {
+        const report = calculateSubscriptionStats(memSlot.res.rows ?? [], memRef.columns);
+        subscriptionMonthCost = Math.round(report.totalMonthlyCost * 100) / 100;
+        if (subscriptionMonthCost > 0) {
+            budgetEntries.push({ date: `${monthPrefix}-01`, amount: subscriptionMonthCost, category: "memberships" });
         }
-    } else {
-        unavailableModules.push("memberships");
     }
 
     let insuranceCount = 0;
     let insuranceMonthCost = 0;
     const insRef = dbRefs["insurance"];
-    if (insRef?.avId && insRef.columns) {
-        try {
-            const res = await renderFn(insRef.avId);
-            if ((res as any)?.complete === false) failedModules.push("insurance");
-            const rows = res.rows ?? [];
-            for (const row of rows) {
-                const status = readStr(row.cells?.[insRef.columns.status ?? ""]);
-                if (status === "ins_expired" || status === "surrendered") continue;
-                insuranceCount++;
-                const prem = readNum(row.cells?.[insRef.columns.premium ?? ""]);
-                const cycle = readStr(row.cells?.[insRef.columns.pay_cycle ?? ""]) || "year";
-                if (prem > 0) {
-                    insuranceMonthCost += normalizeCycleCost(prem, cycle).monthly;
-                }
+    const insSlot = ledgerSlots.get("insurance");
+    if (insRef?.avId && insRef.columns && insSlot?.res && !insSlot.failed) {
+        const rows = insSlot.res.rows ?? [];
+        for (const row of rows) {
+            const status = readFinancialStr(row.cells?.[insRef.columns.status ?? ""]);
+            if (status === "ins_expired" || status === "surrendered") continue;
+            insuranceCount++;
+            const prem = readFinancialNum(row.cells?.[insRef.columns.premium ?? ""]);
+            const cycle = readFinancialStr(row.cells?.[insRef.columns.pay_cycle ?? ""]) || "year";
+            if (prem > 0) {
+                insuranceMonthCost += normalizeCycleCost(prem, cycle).monthly;
             }
-            insuranceMonthCost = Math.round(insuranceMonthCost * 100) / 100;
-            if (insuranceMonthCost > 0) {
-                budgetEntries.push({ date: `${monthPrefix}-01`, amount: insuranceMonthCost, category: "insurance" });
-            }
-        } catch {
-            failedModules.push("insurance");
         }
-    } else {
-        unavailableModules.push("insurance");
+        insuranceMonthCost = Math.round(insuranceMonthCost * 100) / 100;
+        if (insuranceMonthCost > 0) {
+            budgetEntries.push({ date: `${monthPrefix}-01`, amount: insuranceMonthCost, category: "insurance" });
+        }
     }
 
     let vehicleMonthCost = 0;
     const vehRef = dbRefs["vehicles"];
-    if (vehRef?.avId) {
-        try {
-            const res = await renderFn(vehRef.avId);
-            if ((res as any)?.complete === false) failedModules.push("vehicles");
-            for (const row of res.rows ?? []) {
-                for (const kind of ["fuelings", "chargings", "maintenance"] as const) {
-                    const list = getEntries<any>(rowLogs, vehRef.avId, row.itemID, kind);
-                    for (const entry of list) {
-                        const d = String(entry?.date ?? "");
-                        if (d.startsWith(monthPrefix)) {
-                            const rawAmt = entry?.totalCost ?? entry?.amount ?? entry?.cost
-                                ?? (typeof entry?.unitPrice === "number" && typeof entry?.quantity === "number" ? entry.unitPrice * entry.quantity : 0);
-                            const amt = Number(rawAmt);
-                            if (Number.isFinite(amt) && amt > 0) vehicleMonthCost += amt;
-                        }
+    const vehSlot = ledgerSlots.get("vehicles");
+    if (vehRef?.avId && vehSlot?.res && !vehSlot.failed) {
+        for (const row of vehSlot.res.rows ?? []) {
+            for (const kind of ["fuelings", "chargings", "maintenance"] as const) {
+                const list = getEntries<any>(rowLogs, vehRef.avId, row.itemID, kind);
+                for (const entry of list) {
+                    const d = String(entry?.date ?? "").trim();
+                    if (!d || d.startsWith(monthPrefix)) {
+                        const rawAmt = entry?.totalCost ?? entry?.amount ?? entry?.cost
+                            ?? (typeof entry?.unitPrice === "number" && typeof entry?.quantity === "number" ? entry.unitPrice * entry.quantity : 0);
+                        const amt = Number(rawAmt);
+                        if (Number.isFinite(amt) && amt > 0) vehicleMonthCost += amt;
                     }
                 }
             }
-            vehicleMonthCost = Math.round(vehicleMonthCost * 100) / 100;
-            if (vehicleMonthCost > 0) {
-                budgetEntries.push({ date: `${monthPrefix}-01`, amount: vehicleMonthCost, category: "vehicles" });
-            }
-        } catch {
-            failedModules.push("vehicles");
         }
-    } else {
-        unavailableModules.push("vehicles");
+        vehicleMonthCost = Math.round(vehicleMonthCost * 100) / 100;
+        if (vehicleMonthCost > 0) {
+            budgetEntries.push({ date: `${monthPrefix}-01`, amount: vehicleMonthCost, category: "vehicles" });
+        }
     }
 
     let houseMonthCost = 0;
     const houseRef = dbRefs["house"];
-    if (houseRef?.avId && houseRef.columns) {
-        try {
-            const res = await renderFn(houseRef.avId);
-            if ((res as any)?.complete === false) failedModules.push("house");
-            for (const row of res.rows ?? []) {
-                const name = houseRef.columns.name ? readStr(row.cells?.[houseRef.columns.name]) : "";
-                const note = houseRef.columns.note ? readStr(row.cells?.[houseRef.columns.note]) : "";
-                let amt = houseRef.columns.amount ? readNum(row.cells?.[houseRef.columns.amount]) : 0;
-                if (amt <= 0 && note) {
-                    amt = parseNoteCurrencyAmount(note);
+    const houseSlot = ledgerSlots.get("house");
+    if (houseRef?.avId && houseRef.columns && houseSlot?.res && !houseSlot.failed) {
+        for (const row of houseSlot.res.rows ?? []) {
+            const name = houseRef.columns.name ? readFinancialStr(row.cells?.[houseRef.columns.name]) : "";
+            const note = houseRef.columns.note ? readFinancialStr(row.cells?.[houseRef.columns.note]) : "";
+            let amt = houseRef.columns.amount ? readFinancialNum(row.cells?.[houseRef.columns.amount]) : 0;
+            if (amt <= 0 && note) {
+                amt = parseNoteCurrencyAmount(note);
+            }
+            if (amt > 0) {
+                const cycle = readFinancialStr(row.cells?.[houseRef.columns.cycle ?? ""]);
+                if (cycle) {
+                    houseMonthCost += normalizeCycleCost(amt, cycle).monthly;
+                } else {
+                    const dateCell = (houseRef.columns.date ? row.cells?.[houseRef.columns.date] : undefined)
+                        ?? (houseRef.columns.pay_day ? row.cells?.[houseRef.columns.pay_day] : undefined);
+                    const d = readFinancialDateStr(dateCell);
+                    if (!d || d.startsWith(monthPrefix)) houseMonthCost += amt;
                 }
-                if (amt > 0) {
-                    const cycle = readStr(row.cells?.[houseRef.columns.cycle ?? ""]);
-                    if (cycle) {
-                        houseMonthCost += normalizeCycleCost(amt, cycle).monthly;
-                    } else {
-                        const d = readDateStr(row.cells?.[houseRef.columns.date ?? houseRef.columns.pay_day ?? ""]);
-                        if (!d || d.startsWith(monthPrefix)) houseMonthCost += amt;
-                    }
-                }
-                const meters = getEntries<MeterEntry>(rowLogs, houseRef.avId, row.itemID, "meters");
-                if (meters.length > 0) {
-                    const tiers = getDefaultTiers(inferHouseUtilityType(name, note));
-                    for (const m of meters) {
-                        if (String(m?.date ?? "").startsWith(monthPrefix) && typeof m.usage === "number" && Number.isFinite(m.usage) && m.usage > 0) {
-                            houseMonthCost += calculateTieredCost(m.usage, tiers).totalCost;
-                        }
+            }
+            const meters = getEntries<MeterEntry>(rowLogs, houseRef.avId, row.itemID, "meters");
+            if (meters.length > 0) {
+                const tiers = getDefaultTiers(inferHouseUtilityType(name, note));
+                for (const m of meters) {
+                    const md = String(m?.date ?? "").trim();
+                    if ((!md || md.startsWith(monthPrefix)) && typeof m.usage === "number" && Number.isFinite(m.usage) && m.usage > 0) {
+                        houseMonthCost += calculateTieredCost(m.usage, tiers).totalCost;
                     }
                 }
             }
-            houseMonthCost = Math.round(houseMonthCost * 100) / 100;
-            if (houseMonthCost > 0) {
-                budgetEntries.push({ date: `${monthPrefix}-01`, amount: houseMonthCost, category: "house" });
-            }
-        } catch {
-            failedModules.push("house");
         }
-    } else {
-        unavailableModules.push("house");
+        houseMonthCost = Math.round(houseMonthCost * 100) / 100;
+        if (houseMonthCost > 0) {
+            budgetEntries.push({ date: `${monthPrefix}-01`, amount: houseMonthCost, category: "house" });
+        }
     }
 
     let shoppingMonthCost = 0;
     const shopRef = dbRefs["shopping"];
-    if (shopRef?.avId && shopRef.columns) {
-        try {
-            const res = await renderFn(shopRef.avId);
-            if ((res as any)?.complete === false) failedModules.push("shopping");
-            const cols = shopRef.columns;
-            for (const row of res.rows ?? []) {
-                if (nonExpenseSet.has(row.itemID)) continue;
-                const note = cols.note ? readStr(row.cells?.[cols.note]) : "";
-                if (/#不计收支|#不计消费|\[不计收支\]|\[不计消费\]|#押金垫付/.test(note)) continue;
-                const gross = readNum(row.cells?.[cols.amount ?? ""]) || readNum(row.cells?.[cols.price ?? ""]);
-                if (gross <= 0) continue;
-                const d = readDateStr(row.cells?.[cols.date ?? ""]);
-                if (d && !d.startsWith(monthPrefix)) continue;
-                const retStatus = readStr(row.cells?.[cols.return_status ?? ""]);
-                const rawRefund = readNum(row.cells?.[cols.refund_amount ?? ""]);
-                const refund = retStatus === "refunded"
-                    ? (rawRefund > 0 ? Math.min(gross, rawRefund) : gross)
-                    : (rawRefund > 0 && retStatus === "returned" ? Math.min(gross, rawRefund) : 0);
-                const net = Math.max(0, gross - refund);
-                if (net > 0) {
-                    shoppingMonthCost += net;
-                    const cat = readStr(row.cells?.[cols.category ?? ""]) || "daily";
-                    budgetEntries.push({ date: d || `${monthPrefix}-01`, amount: net, category: cat });
-                }
+    const shopSlot = ledgerSlots.get("shopping");
+    if (shopRef?.avId && shopRef.columns && shopSlot?.res && !shopSlot.failed) {
+        const cols = shopRef.columns;
+        for (const row of shopSlot.res.rows ?? []) {
+            if (nonExpenseSet.has(row.itemID)) continue;
+            const note = cols.note ? readFinancialStr(row.cells?.[cols.note]) : "";
+            if (/#不计收支|#不计消费|\[不计收支\]|\[不计消费\]|#押金垫付/.test(note)) continue;
+            const gross = readFinancialNum(row.cells?.[cols.amount ?? ""]) || readFinancialNum(row.cells?.[cols.price ?? ""]);
+            if (gross <= 0) continue;
+            const d = readFinancialDateStr(row.cells?.[cols.date ?? ""]);
+            if (d && !d.startsWith(monthPrefix)) continue;
+            const retStatus = readFinancialStr(row.cells?.[cols.return_status ?? ""]);
+            const rawRefund = readFinancialNum(row.cells?.[cols.refund_amount ?? ""]);
+            const refund = retStatus === "refunded"
+                ? (rawRefund > 0 ? Math.min(gross, rawRefund) : gross)
+                : (rawRefund > 0 && retStatus === "returned" ? Math.min(gross, rawRefund) : 0);
+            const net = Math.max(0, gross - refund);
+            if (net > 0) {
+                shoppingMonthCost += net;
+                const cat = readFinancialStr(row.cells?.[cols.category ?? ""]) || "daily";
+                budgetEntries.push({ date: d || `${monthPrefix}-01`, amount: net, category: cat });
             }
-            shoppingMonthCost = Math.round(shoppingMonthCost * 100) / 100;
-        } catch {
-            failedModules.push("shopping");
         }
-    } else {
-        unavailableModules.push("shopping");
+        shoppingMonthCost = Math.round(shoppingMonthCost * 100) / 100;
     }
 
     let favorsMonthIn = 0;
     let favorsMonthOut = 0;
     const favRef = dbRefs["favors"];
-    if (favRef?.avId && favRef.columns) {
-        try {
-            const res = await renderFn(favRef.avId);
-            if ((res as any)?.complete === false) failedModules.push("favors");
-            const cols = favRef.columns;
-            for (const row of res.rows ?? []) {
-                const amt = readNum(row.cells?.[cols.amount ?? ""]);
-                if (amt <= 0) continue;
-                const d = readDateStr(row.cells?.[cols.date ?? ""]);
-                if (d && !d.startsWith(monthPrefix)) continue;
-                const dir = readStr(row.cells?.[cols.direction ?? ""]);
-                if (dir === "in") favorsMonthIn += amt;
-                else favorsMonthOut += amt;
-            }
-            favorsMonthIn = Math.round(favorsMonthIn * 100) / 100;
-            favorsMonthOut = Math.round(favorsMonthOut * 100) / 100;
-        } catch {
-            failedModules.push("favors");
+    const favSlot = ledgerSlots.get("favors");
+    if (favRef?.avId && favRef.columns && favSlot?.res && !favSlot.failed) {
+        const cols = favRef.columns;
+        for (const row of favSlot.res.rows ?? []) {
+            const amt = readFinancialNum(row.cells?.[cols.amount ?? ""]);
+            if (amt <= 0) continue;
+            const d = readFinancialDateStr(row.cells?.[cols.date ?? ""]);
+            if (d && !d.startsWith(monthPrefix)) continue;
+            const dir = readFinancialStr(row.cells?.[cols.direction ?? ""]);
+            if (dir === "in") favorsMonthIn += amt;
+            else favorsMonthOut += amt;
         }
-    } else {
-        unavailableModules.push("favors");
+        favorsMonthIn = Math.round(favorsMonthIn * 100) / 100;
+        favorsMonthOut = Math.round(favorsMonthOut * 100) / 100;
     }
 
     const monthlyVehicleAndSubTotal = Math.round((vehicleMonthCost + subscriptionMonthCost) * 100) / 100;

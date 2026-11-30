@@ -14,6 +14,7 @@ import {
     isWriteResultUnknown,
     type RequestOptions,
 } from "./siyuan-transport";
+import { invalidateSharedLedgerCache } from "./ledger-read-cache";
 
 export const MAX_AV_BATCH_SIZE = 20;
 export const DEFAULT_AV_PAGE_SIZE = 100;
@@ -727,6 +728,7 @@ export async function addDetachedRow(avID: string, content: string, options?: Re
         d = await post<any>("/api/av/addAttributeViewBlocks", {
             avID, blockID: "", srcs: [{ blockID: "", content, isDetached: true, itemID: desiredItemID, id: desiredItemID }],
         }, { ...options, retries: 0 });
+        invalidateSharedLedgerCache(avID);
     } catch (error) {
         if (!isWriteResultUnknown(error)) {
             if (identity) identity.submitted = false;
@@ -814,6 +816,7 @@ async function renderRowIDs(avID: string, options?: RequestOptions): Promise<str
 /** 删除 av 行（detached 行删除路径；2026-10-03 真机确认参数名为 srcIDs） */
 export async function removeLedgerRows(avID: string, rowIDs: string[], options?: RequestOptions): Promise<void> {
     await post("/api/av/removeAttributeViewBlocks", { avID, srcIDs: rowIDs }, options);
+    invalidateSharedLedgerCache(avID);
 }
 
 // ── 附件上传与 OCR 智能识别（A2c / OCR）───────────────────────
@@ -867,6 +870,7 @@ export async function setCell(avID: string, keyID: string, itemID: string, value
     }
 
     await post("/api/av/setAttributeViewBlockAttr", { avID, keyID, itemID, value: payloadValue }, requestOptions);
+    invalidateSharedLedgerCache(avID);
 }
 
 export type { SetCellResilientOptions, SetCellResilientResult } from "./provision-adoption";

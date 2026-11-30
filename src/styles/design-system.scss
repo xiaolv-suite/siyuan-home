@@ -759,100 +759,6 @@
       outline-offset: 2px;
     }
   }
-  .lv-bento-hero-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin-bottom: 4px;
-    position: relative;
-    z-index: 1;
-  }
-  .lv-bento-hero-badge {
-    font-size: 12px;
-    font-weight: 700;
-    color: #fde047;
-    font-variant-numeric: tabular-nums;
-  }
-  .lv-bento-hero-title {
-    margin: 4px 0 3px;
-    font-size: 15px;
-    font-weight: 650;
-    color: #ffffff;
-    line-height: 1.35;
-    word-break: break-all;
-    position: relative;
-    z-index: 1;
-    &.is-all-good { color: #5eead4; }
-  }
-  .lv-bento-hero-sub {
-    font-size: 12px;
-    color: rgba(255, 255, 255, 0.85);
-    margin: 0;
-    position: relative;
-    z-index: 1;
-    .lv-caption { color: rgba(255, 255, 255, 0.85); }
-  }
-  .lv-bento-hero-footer {
-    margin-top: 8px;
-    position: relative;
-    z-index: 1;
-    .lv-link {
-      color: #67e8f9;
-      font-size: 12px;
-      font-weight: 600;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      text-decoration: none;
-      transition: transform var(--lv-t-fast) var(--lv-ease-out), background var(--lv-t-fast) var(--lv-ease-out), border-color var(--lv-t-fast) var(--lv-ease-out), box-shadow var(--lv-t-fast) var(--lv-ease-out), color var(--lv-t-fast) var(--lv-ease-out), opacity var(--lv-t-fast) var(--lv-ease-out);
-      &:hover { color: #a5f3fc; transform: translateX(2px); opacity: 1; }
-    }
-  }
-  .lv-bento-side {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    .lv-focus-card { flex: 1; margin: 0; }
-  }
-  // 嵌套圆角：外层卡片 20px，内部副卡按 R_inner = 14px 递减
-  .lv-focus-card {
-    display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; padding: 10px 14px;
-    border: 1px solid var(--lv-line); border-radius: var(--lv-r-2, 10px); background: var(--lv-surface);
-    box-shadow: var(--lv-shadow-1); cursor: pointer; text-align: left;
-    transition: transform var(--lv-t-fast) var(--lv-ease-out), border-color var(--lv-t-fast) var(--lv-ease-out), box-shadow var(--lv-t-fast) var(--lv-ease-out);
-    position: relative; overflow: hidden;
-    &:hover { border-color: var(--lv-line-strong); transform: translateY(-1px); box-shadow: var(--lv-shadow-2); }
-    &:active { transform: translateY(0); }
-    .lv-focus-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;
-      .lv-focus-label { font-size: 12px; color: var(--lv-tx-3); font-weight: 500; }
-      // 4. 字体层级：主数据字号（20px），与 11px 辅助说明形成尺寸阶梯
-      .lv-focus-num { font-size: 20px; font-weight: 700; line-height: 1.1; color: var(--lv-tx); font-variant-numeric: tabular-nums; }
-      .lv-focus-sub { font-size: 12px; color: var(--lv-tx-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
-    .lv-focus-icon { width: 34px; height: 34px; border-radius: 8px; display: grid; place-items: center;
-      flex: none; font-size: 16px; border: 1px solid transparent; transition: transform var(--lv-t-fast) var(--lv-ease-out); }
-    
-    // 白卡浮起：色彩收纳至磁贴与状态点
-    &.lv-focus-card--today {
-      .lv-focus-icon { background: var(--lv-amber-soft); color: var(--lv-amber); border-color: var(--lv-amber-soft); }
-      &:hover { border-color: var(--lv-amber); }
-    }
-    &.lv-focus-card--review {
-      .lv-focus-icon { background: var(--lv-info-soft); color: var(--lv-info); border-color: var(--lv-info-soft); }
-      &:hover { border-color: var(--lv-info); }
-    }
-    &.lv-focus-card--health {
-      .lv-focus-icon { background: var(--lv-data-soft); color: var(--lv-data-accent); border-color: var(--lv-data-soft); }
-      &:hover { border-color: var(--lv-data-accent); }
-    }
-  }
-
-  // ── 3c. 生活律动周条（应用独立数据语义色）─────────
-  .lv-pulse-strip {
-    display: flex; gap: 8px; margin-bottom: 20px; overflow-x: auto;
-    padding-bottom: 4px; scrollbar-width: none;
-    &::-webkit-scrollbar { display: none; }
-  }
   .lv-pulse-pill {
     flex: 1; min-width: 52px; padding: 10px 4px; border-radius: var(--lv-r-3);
     background: var(--lv-surface); border: 1px solid var(--lv-line);
@@ -863,39 +769,12 @@
     &:active { transform: translateY(0); }
     &:focus-visible { outline: 2px solid var(--lv-data-accent); outline-offset: 2px; }
     &.is-selected { border-color: var(--lv-data-accent); box-shadow: 0 0 0 2px var(--lv-data-soft), var(--lv-shadow-2); transform: translateY(-2px); }
-    // 正向数据语义色：湖翠青，与主操作深海蓝明确分工
     &.is-today {
       background: var(--lv-data-soft);
       border-color: var(--lv-data-accent);
       color: var(--lv-tx);
       box-shadow: 0 2px 8px -2px var(--lv-data-glow);
-      .lv-pulse-weekday { color: var(--lv-data-accent); font-weight: 600; }
-      .lv-pulse-day { color: var(--lv-data-accent); }
-      .lv-pulse-status { background: var(--lv-data-accent); color: var(--lv-on-data); }
     }
-  }
-  .lv-pulse-weekday { font-size: 12px; color: var(--lv-tx-3); font-weight: 500; }
-  .lv-pulse-day { font-size: 16px; font-weight: 700; color: var(--lv-tx); line-height: 1.1; font-variant-numeric: tabular-nums; }
-  .lv-pulse-status {
-    width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
-    font-size: 12px; background: var(--lv-surface-2); color: var(--lv-tx-2);
-    &.has-due { background: var(--lv-amber-soft); color: var(--lv-amber); font-weight: 600; }
-    &.is-past-ok { background: var(--lv-data-soft); color: var(--lv-data-accent); font-weight: 600; }
-  }
-
-  // ── 3d. 成就勋章区（数据语义色）───────────
-  .lv-achievements-row {
-    display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 24px;
-  }
-  .lv-achievement-chip {
-    display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px;
-    border-radius: var(--lv-r-full); font-size: 12px; font-weight: 500;
-    background: var(--lv-surface);
-    border: 1px solid var(--lv-line);
-    color: var(--lv-data-accent); transition: transform var(--lv-t-fast) var(--lv-ease-out), background var(--lv-t-fast) var(--lv-ease-out), border-color var(--lv-t-fast) var(--lv-ease-out), box-shadow var(--lv-t-fast) var(--lv-ease-out), color var(--lv-t-fast) var(--lv-ease-out), opacity var(--lv-t-fast) var(--lv-ease-out);
-    box-shadow: var(--lv-shadow-1);
-    &:hover { transform: translateY(-1px); border-color: var(--lv-data-accent); background: var(--lv-data-soft); box-shadow: var(--lv-shadow-2); }
-    &:active { transform: translateY(0); }
   }
   @media (max-width: 640px) {
     .lv-focus { grid-template-columns: 1fr; }
@@ -1126,15 +1005,6 @@
   .lv-col-vis__item:hover { background: var(--lv-surface-2); }
   .lv-col-vis__footer { border-top: 1px solid var(--lv-line); margin-top: 6px; padding-top: 6px; display: flex; justify-content: flex-end; }
 
-  .lv-pulse-completed-card { padding: 12px 14px; background: var(--lv-surface); border: 1px solid var(--lv-line); border-radius: var(--lv-r-2); margin-top: 10px; }
-  .lv-pulse-completed-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-size: 13px; color: var(--lv-tx); }
-  .lv-pulse-completed-title { display: inline-flex; align-items: center; gap: 6px; color: var(--lv-ok); }
-  .lv-pulse-completed-list { display: flex; flex-direction: column; gap: 6px; }
-  .lv-pulse-completed-item { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--lv-tx-2); padding: 5px 8px; border-radius: var(--lv-r-1); background: var(--lv-surface-2); }
-  .lv-pulse-completed-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--lv-ok); flex: none; }
-  .lv-pulse-completed-item-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .lv-pulse-completed-bar { border-top: 1px dashed var(--lv-line); padding: 8px 12px; margin-top: 6px; }
-
   .lv-table-summary-bar {
     display: flex;
     align-items: center;
@@ -1211,18 +1081,6 @@
   .lv-miniava { width: 18px; height: 18px; border-radius: 50%; display: inline-grid; place-items: center;
     font-size: 10px; font-weight: 650; color: var(--lv-tx-2); background: var(--lv-surface-2); border: 1px solid var(--lv-line); vertical-align: -2px; margin-right: 4px;
     box-shadow: none; }
-  // 262 波（Todoist 式即时预览）：自然语言日期解析命中 chip
-  .lv-parsechip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; flex: none;
-    border-radius: 999px; background: var(--lv-accent-soft); border: 1px solid var(--lv-accent-line);
-    color: var(--lv-accent-2); font-size: 12px; font-weight: 500;
-    animation: lv-rise var(--lv-t-med) var(--lv-ease);
-    &.lv-parsechip--high { background: var(--lv-danger-soft); color: var(--lv-danger); border-color: var(--lv-danger); }
-    &.lv-parsechip--medium { background: var(--lv-warn-soft); color: var(--lv-warn); border-color: var(--lv-warn); }
-    &.lv-parsechip--low { background: var(--lv-accent-soft); color: var(--lv-accent-2); border-color: var(--lv-accent-line); }
-    &.lv-parsechip--cat { background: var(--lv-ok-soft); color: var(--lv-ok); border-color: var(--lv-ok); }
-    &.lv-parsechip--cycle { background: var(--lv-surface-2); color: var(--lv-tx-2); border-color: var(--lv-line-strong); }
-    &.lv-parsechip--amount { background: var(--lv-amber-soft); color: var(--lv-amber); border-color: rgba(217, 119, 6, 0.3); }
-  }
 
   // ── 7. 提醒行（色轨四级）───────────────────────────────
   .lv-rems { display: flex; flex-direction: column; overflow: hidden; border-radius: var(--lv-r-3); }
@@ -1379,47 +1237,10 @@
     &:hover { background: var(--lv-surface-2); color: var(--lv-tx); }
     &.active { background: var(--lv-accent-soft); color: var(--lv-accent-2); border-color: var(--lv-accent); font-weight: 600; } }
 
-  // ── 8. 模块卡 / 色砖 / 趋势条 / 进度条 ──────────────────
-  // 250 波：补上 .lv-mods 网格（此前模板使用但样式表从未定义，模块卡退化成全宽单列堆叠）
+  // ── 8. 模块卡 / 色砖 / 进度条 ─────────────────────────
   .lv-mods { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 16px; }
-  // 269 波：模块多时先按功能分组，再用筛选/搜索缩小视野；控件保持一行紧凑，窄容器自动换行。
-  .lv-module-tools { display: grid; grid-template-columns: minmax(0, 1fr) minmax(170px, 240px) auto;
-    align-items: center; gap: var(--lv-space-2); margin: -2px 2px 14px; }
-  .lv-module-filters { display: flex; align-items: center; gap: 5px; min-width: 0; overflow-x: auto; scrollbar-width: none;
-    &::-webkit-scrollbar { display: none; } }
-  .lv-module-filter { display: inline-flex; align-items: center; gap: 5px; min-height: 31px; padding: 5px 10px;
-    flex: none; border: 1px solid var(--lv-line); border-radius: 999px; background: var(--lv-surface);
-    color: var(--lv-tx-2); font-size: 12px; cursor: pointer; transition: transform var(--lv-t-fast) var(--lv-ease), background var(--lv-t-fast) var(--lv-ease), border-color var(--lv-t-fast) var(--lv-ease), box-shadow var(--lv-t-fast) var(--lv-ease), color var(--lv-t-fast) var(--lv-ease), opacity var(--lv-t-fast) var(--lv-ease);
-    span { color: var(--lv-tx-3); font-variant-numeric: tabular-nums; }
-    &:hover { color: var(--lv-tx); border-color: var(--lv-line-strong); }
-    &.on { color: var(--lv-accent-2); background: var(--lv-accent-soft); border-color: var(--lv-accent-line); font-weight: 500;
-      span { color: var(--lv-accent-2); } } }
-  .lv-module-search { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: var(--lv-control-sm); padding: 0 9px;
-    color: var(--lv-tx-3); border: 1px solid var(--lv-line); border-radius: var(--lv-r-2); background: var(--lv-surface-2);
-    &:focus-within { border-color: var(--lv-accent-line); box-shadow: 0 0 0 .6px var(--lv-accent-soft); }
-    input { width: 100%; min-width: 0; padding: 4px 0; border: 0; outline: 0; background: none; color: var(--lv-tx); font-size: 12px;
-      &::placeholder { color: var(--lv-tx-3); } } }
   .lv-module-total { white-space: nowrap; color: var(--lv-tx-3); font-size: 12px;
     b { color: var(--lv-tx-2); font-size: 14px; } }
-  .lv-module-section { margin-bottom: 20px; }
-  .lv-module-section__heading { margin: 0 0 8px; }
-  .lv-module-section__head { width: 100%; display: flex; align-items: center; gap: 9px; padding: 10px 14px;
-    border: 1px solid var(--lv-line); border-radius: var(--lv-r-2); background: var(--lv-surface); text-align: left;
-    box-shadow: var(--lv-shadow-1); cursor: pointer; user-select: none;
-    transition: transform var(--lv-t-fast) var(--lv-ease), background var(--lv-t-fast) var(--lv-ease), border-color var(--lv-t-fast) var(--lv-ease), box-shadow var(--lv-t-fast) var(--lv-ease), color var(--lv-t-fast) var(--lv-ease), opacity var(--lv-t-fast) var(--lv-ease);
-    &:hover { background: var(--lv-surface-2); border-color: var(--lv-line-strong); box-shadow: var(--lv-shadow-2); }
-    .lv-module-section__chevron { width: 18px; flex: none; color: var(--lv-accent); font-size: 17px; text-align: center; }
-    .lv-module-section__title { color: var(--lv-tx); font-size: 13px; font-weight: 600; }
-    .lv-caption { color: var(--lv-tx-3); font-size: 12px; } }
-  .lv-module-section__body { padding: 2px 0 2px 10px; border-left: 1px solid var(--lv-line); margin-left: 9px; }
-  .lv-module-empty { display: flex; align-items: center; justify-content: center; gap: var(--lv-space-2); min-height: 92px; padding: var(--lv-space-4);
-    color: var(--lv-tx-3); font-size: 12px; }
-  @container lv-home (max-width: 700px) {
-    .lv-module-tools { grid-template-columns: minmax(0, 1fr) auto; }
-    .lv-module-filters { grid-column: 1 / -1; grid-row: 2; }
-    .lv-module-search { grid-column: 1; grid-row: 1; }
-    .lv-module-total { grid-column: 2; grid-row: 1; }
-  }
   .lv-mi { width: 38px; height: 38px; border-radius: var(--lv-r-inner); display: grid; place-items: center;
     font-size: 16px; background: var(--tile-bg, var(--lv-surface-2));
     border: 1px solid var(--tile-border, var(--lv-line));
@@ -1433,34 +1254,14 @@
     > b { font-size: 13.5px; font-weight: 600; position: relative; }
     .lv-stat { display: flex; align-items: baseline; gap: 6px; position: relative;
       b { font-size: 19px; font-weight: 700; letter-spacing: 0; color: var(--lv-tx); line-height: 1.1; font-variant-numeric: tabular-nums; }
-      // 265 波：零值降噪——空台账的 0 转三级文字，不与活跃数字抢视觉权重
       b.zero { color: var(--lv-tx-3); font-weight: 500; font-size: 15px; }
       span { font-size: 12px; color: var(--lv-tx-3); }
-      .up { margin-left: auto; }
-      // 259 波：无待办时的 fallback 做成导航出口而非灰字（原型卡面有主数字+单位的层次，
-      // 生产行数口径未接入前，至少给卡片一个"可点"的视觉重心）。
-      // 默认弱色、hover 才亮 accent+箭头位移（对齐原型"hover 才出现操作"的语言，不满屏蓝）
-      .lv-go { color: var(--lv-tx-3); font-size: 12px; transition: color var(--lv-t-med) var(--lv-ease);
-        i { font-style: normal; display: inline-block; transition: transform var(--lv-t-med) var(--lv-spring); } } }
-    &:hover .lv-stat .lv-go { color: var(--lv-accent);
-      i { transform: translateX(3px); } } }
-  .lv-module-open { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0; position: relative; z-index: 1; border: 0; background: transparent; color: var(--lv-tx); font: inherit; text-align: left; cursor: pointer; }
-  .lv-module-open > b { min-width: 0; overflow-wrap: anywhere; font-size: 14px; font-weight: 600; }
-  .lv-module-open:focus-visible, .lv-module-pending:focus-visible { outline: 2px solid var(--lv-accent); outline-offset: 2px; border-radius: 4px; }
-  .lv-module-pending { display: inline-flex; align-items: center; gap: var(--lv-space-1); margin: 0; padding: 0; border: 0; background: transparent; color: var(--lv-tx-2); font: inherit; cursor: pointer; }
+      .up { margin-left: auto; } } }
   .t-blue { background: var(--lv-info-soft); border: 1px solid var(--lv-info-line); }
   .t-green { background: var(--lv-ok-soft); border: 1px solid color-mix(in srgb, var(--lv-ok) 26%, transparent); }
   .t-warn { background: var(--lv-warn-soft); border: 1px solid color-mix(in srgb, var(--lv-warn) 26%, transparent); }
   .t-amber { background: var(--lv-amber-soft); border: 1px solid color-mix(in srgb, var(--lv-amber) 26%, transparent); }
   .t-rose { background: var(--lv-danger-soft); border: 1px solid color-mix(in srgb, var(--lv-danger) 26%, transparent); }
-  .lv-spark { display: flex; align-items: flex-end; gap: 3px; height: 20px; margin-left: auto;
-    i { width: 4px; border-radius: 4px; background: var(--lv-data-soft); transform-origin: bottom;
-      transform: scaleY(0); transition: transform 520ms var(--lv-spring); }
-    i.hi { background: var(--lv-data-accent); } }
-  .lv-anim .lv-spark i { transform: scaleY(1); }
-  .lv-spark i:nth-child(1) { transition-delay: 150ms; } .lv-spark i:nth-child(2) { transition-delay: 220ms; }
-  .lv-spark i:nth-child(3) { transition-delay: 290ms; } .lv-spark i:nth-child(4) { transition-delay: 360ms; }
-  .lv-spark i:nth-child(5) { transition-delay: 430ms; }
   .lv-meter { height: 4px; border-radius: 999px; background: var(--lv-surface-2); overflow: hidden;
     i { display: block; height: 100%; border-radius: 999px;
       background: linear-gradient(90deg, var(--lv-data-accent), var(--lv-accent));
@@ -1582,6 +1383,166 @@
       min-height: 44px !important;
       padding: 6px !important;
     }
+  }
+
+  .lv-table--mobile-cards {
+    overflow-x: visible;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .lv-ledger-cards-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+    min-width: 0;
+  }
+  .lv-ledger-cards-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+    border: 1px solid var(--lv-line);
+    border-radius: var(--lv-r-2);
+    background: var(--lv-surface);
+  }
+  .lv-ledger-cards-selectall {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--lv-tx-2);
+    cursor: pointer;
+    min-height: 36px;
+    touch-action: manipulation;
+  }
+  .lv-ledger-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+  }
+  .lv-ledger-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    border: 1px solid var(--lv-line);
+    border-radius: var(--lv-r-card);
+    background: var(--lv-surface);
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+    &.sel {
+      border-color: var(--lv-accent);
+      background: var(--lv-accent-soft);
+    }
+  }
+  .lv-ledger-card__head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .lv-ledger-card__title-btn {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    padding: 4px 0;
+    margin: 0;
+    text-align: left;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--lv-tx);
+    cursor: pointer;
+    overflow-wrap: anywhere;
+    min-height: 36px;
+    touch-action: manipulation;
+  }
+  .lv-ledger-card__open {
+    flex: none;
+    min-width: 44px;
+    min-height: 44px;
+    color: var(--lv-tx-3);
+  }
+  .lv-ledger-card__fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 12px;
+    padding-left: 26px;
+    min-width: 0;
+  }
+  .lv-ledger-card__kv {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    &.lv-ledger-card__kv--stepper {
+      grid-column: 1 / -1;
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+    }
+  }
+  .lv-ledger-card__k {
+    font-size: 12px;
+    color: var(--lv-tx-3);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .lv-ledger-card__v {
+    font-size: 13px;
+    color: var(--lv-tx-2);
+    overflow-wrap: anywhere;
+  }
+  .lv-ledger-cards-more {
+    margin-top: 4px;
+    min-height: 44px;
+    width: 100%;
+  }
+  .lv-lib-experimental {
+    margin-top: 14px;
+    border: 1px dashed var(--lv-line-strong);
+    border-radius: var(--lv-r-card);
+    background: var(--lv-surface);
+    overflow: hidden;
+  }
+  .lv-lib-experimental__toggle {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    border: 0;
+    background: var(--lv-rail);
+    color: var(--lv-tx);
+    cursor: pointer;
+    text-align: left;
+    font: inherit;
+    min-height: 44px;
+    touch-action: manipulation;
+    &:hover { background: var(--lv-surface-2); }
+  }
+  .lv-lib-experimental__meta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    b { font-size: 13.5px; font-weight: 600; }
+    small { font-size: 12px; color: var(--lv-tx-3); }
+  }
+  .lv-lib-experimental__ctrl {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex: none;
   }
 
   &.lv-scroll-locked { overflow: hidden !important; }
@@ -2512,9 +2473,6 @@
   .lv-skel { border-radius: 8px; background: linear-gradient(90deg, var(--lv-surface-2) 25%,
       color-mix(in srgb, var(--lv-surface-2) 55%, var(--lv-tx)) 45%, var(--lv-surface-2) 65%);
     background-size: 200% 100%; animation: lv-shimmer 1.4s linear infinite; }
-  .lv-filter-clear-badge { cursor: pointer; border: none; margin-left: 8px; }
-  .lv-overdue-postpone-btn { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; padding: 2px 10px; font-size: 12px; border-radius: 999px; color: var(--lv-accent); border-color: var(--lv-accent); }
-  .lv-undo-btn { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 2px 6px; }
   .lv-skel--icon { width: 32px; height: 32px; border-radius: 8px; flex: none; }
   .lv-skel-col { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
   .lv-skel--w42 { height: 13px; width: 42%; }
@@ -2566,17 +2524,7 @@
       &:focus { outline-color: var(--lv-accent-line); } }
     .b3-text-field[type="date"] { width: 150px; flex: none; }
     .b3-button { min-height: var(--lv-control-sm); }
-    .lv-memo-input { min-width: min(180px, 100%); }
-    &.lv-memo--embedded { padding: 10px 12px; background: var(--lv-surface-2); border-radius: var(--lv-r-inner, 12px); border: 1px solid var(--lv-line); } }
-
-  .lv-memo-row {
-    display: flex;
-    gap: var(--lv-space-2);
-    align-items: center;
-    flex-wrap: wrap;
-    width: 100%;
-    min-width: 0;
-  }
+    .lv-memo-input { min-width: min(180px, 100%); } }
 
   .lv-dialog-mobile-close-btn,
   .lv-spotlight-close-btn {
@@ -2801,110 +2749,6 @@
     font-size: 12px;
     color: var(--lv-tx-3);
     flex-shrink: 0;
-  }
-
-  .lv-syntax-bar {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    width: 100%;
-    overflow-x: auto;
-    scrollbar-width: none;
-    padding: 6px 0 2px;
-    touch-action: manipulation;
-    &::-webkit-scrollbar { display: none; }
-  }
-
-  .lv-syntax-tag {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--lv-tx-3);
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    flex-shrink: 0;
-    &.active {
-      color: var(--lv-accent);
-    }
-  }
-
-  .lv-syntax-chip {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 28px;
-    padding: 2px 10px;
-    border-radius: 999px;
-    font-size: 12px;
-    font-weight: 500;
-    cursor: pointer;
-    border: 1px solid var(--lv-line);
-    background: var(--lv-surface);
-    color: var(--lv-tx);
-    touch-action: manipulation;
-    transition: background 120ms ease, transform 100ms ease;
-    user-select: none;
-
-    &:active {
-      transform: scale(0.94);
-    }
-
-    &.date {
-      color: var(--lv-accent);
-      background: var(--lv-accent-soft);
-      border-color: transparent;
-    }
-
-    &.priority {
-      &.high {
-        color: var(--lv-danger);
-        background: var(--lv-danger-soft);
-        border-color: transparent;
-      }
-      &.medium {
-        color: var(--lv-amber);
-        background: var(--lv-amber-soft);
-        border-color: transparent;
-      }
-      &.low {
-        color: var(--lv-info);
-        background: var(--lv-info-soft);
-        border-color: transparent;
-      }
-    }
-
-    &.category {
-      color: var(--lv-tx);
-      background: var(--lv-surface-2);
-    }
-
-    &.amount {
-      color: var(--lv-data-accent, #0d9488);
-      background: var(--lv-data-soft);
-      border-color: transparent;
-    }
-  }
-
-  .lv-syntax-guide-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    min-height: 26px;
-    padding: 2px 8px;
-    border-radius: 6px;
-    border: 1px dashed var(--lv-line);
-    background: transparent;
-    color: var(--lv-tx-3);
-    font-size: 12px;
-    cursor: pointer;
-    touch-action: manipulation;
-    transition: background 120ms ease, color 120ms ease;
-
-    &:hover, &:active {
-      background: var(--lv-accent-soft);
-      color: var(--lv-accent);
-      border-color: var(--lv-accent);
-    }
   }
 
   .lv-quick-hub { display: flex; flex-direction: column; gap: 8px; padding: 10px 14px; margin-bottom: 12px; min-width: 0; border: 1px solid var(--lv-accent-line, var(--lv-line));
@@ -3340,9 +3184,9 @@
     --b3-theme-on-background: CanvasText;
     --b3-border-color: CanvasText;
 
-    .lv-card, .lv-mod, .lv-chip, .lv-badge, .lv-qbtn, .lv-focus-card, .lv-strip, .lv-rem,
+    .lv-card, .lv-mod, .lv-chip, .lv-badge, .lv-qbtn, .lv-strip, .lv-rem,
     .lv-tabbar, .lv-hero, .lv-memo, .lv-person, .lv-start-guide, .lv-wiz__feature, .lv-wiz-flow,
-    .lv-empty, .lv-empty-compact, .lv-file, .lv-module-section__head, .lv-table tr.lv-row-link,
+    .lv-empty, .lv-empty-compact, .lv-file, .lv-table tr.lv-row-link,
     .lv-record-section, .lv-record-more, .lv-capture-context, .lv-vehicle-card,
     .lv-settings, .lv-setcard, .lv-settings__row, .lv-settings__footer,
     .lv-event-card, .lv-event-subbtn, .lv-capture-mode-btn, .lv-batch-bar,
@@ -3353,7 +3197,7 @@
     .lv-cal-cell.sel { outline: 2px solid Highlight; }
     .lv-cal-cell .d.today { outline: 2px solid CanvasText; background: Highlight; color: HighlightText; }
     .lv-tabs__item.is-active, .lv-tabs__item[aria-selected="true"], .lv-tabs__item.on,
-    .lv-setnav__item.on, .lv-chip.on, .lv-rolechip.on, .lv-module-filter.on, [aria-selected="true"],
+    .lv-setnav__item.on, .lv-chip.on, .lv-rolechip.on, [aria-selected="true"],
     .lv-event-subbtn.active, .lv-capture-mode-btn.active {
       outline: 2px solid Highlight !important; outline-offset: 1px; color: HighlightText !important; background: Highlight !important;
     }
@@ -3367,7 +3211,7 @@
     }
     .lv-avatar, .lv-miniava, .lv-mi, .lv-focus-icon, .t-blue, .t-green, .t-warn, .t-amber, .t-rose,
     .lv-sev, .lv-badge, .lv-cal-cell .dots i, .lv-sw.on::after, .lv-start-guide__num, .lv-wiz-flow__num,
-    .lv-pulse, .lv-pulse::after, .lv-spark i, .lv-meter i, input[type="checkbox"].b3-switch,
+    .lv-pulse, .lv-pulse::after, .lv-meter i, input[type="checkbox"].b3-switch,
     input[type="checkbox"].b3-switch::after, svg { forced-color-adjust: none; }
   }
   // 高对比度偏好（prefers-contrast: more）：增强文字、边框与焦点的可见度
@@ -3378,7 +3222,7 @@
     --lv-border-strong: var(--lv-tx);
     --lv-tx-2: var(--lv-tx);
     --lv-tx-3: var(--lv-tx);
-    .lv-card, .lv-mod, .lv-chip, .lv-badge, .lv-qbtn, .lv-focus-card, .lv-strip, .lv-rem,
+    .lv-card, .lv-mod, .lv-chip, .lv-badge, .lv-qbtn, .lv-strip, .lv-rem,
     .lv-sheet, .lv-drawer, .lv-ledger-more__menu, .lv-table tr.lv-row-link, .lv-cal-cell,
     .lv-tabbar, .lv-hero, .lv-memo, .lv-person, .lv-settings, .lv-setcard, .lv-settings__row,
     .lv-event-card, .lv-event-subbtn, .lv-capture-mode-btn, .lv-batch-bar,
@@ -3403,7 +3247,6 @@
     .lv-hero { margin-top: var(--lv-space-4); padding: 20px; }
     .lv-hero-art { width: 88px; height: 88px; border-radius: 22px; }
     .lv-focus { gap: var(--lv-space-3); }
-    .lv-focus-card { padding: var(--lv-space-4) 18px; }
     .lv-mods, .lv-people, .lv-vehicle-grid { gap: var(--lv-space-3); }
     .lv-mod { min-height: 124px; padding: var(--lv-space-4); }
     .lv-rem { padding: 13px 14px 13px 12px; }
@@ -3518,7 +3361,6 @@
     .lv-hero { margin-top: var(--lv-space-4); padding: 20px; }
     .lv-hero-art { width: 88px; height: 88px; border-radius: 22px; }
     .lv-focus { gap: var(--lv-space-3); }
-    .lv-focus-card { padding: var(--lv-space-4) 18px; }
     .lv-mods, .lv-people, .lv-vehicle-grid { gap: var(--lv-space-3); }
     .lv-mod { min-height: 124px; padding: var(--lv-space-4); }
     .lv-rem { padding: 13px 14px 13px 12px; }
@@ -3671,8 +3513,6 @@
   }
 
   @container lv-home (max-width: 480px) {
-    .lv-bento-side { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .lv-focus-card { gap: 8px; padding: 10px 12px; }
     .lv-memo, .lv-person { padding: 12px 14px; }
     .lv-memo .b3-text-field[type="date"] { width: auto; flex: 1 1 110px; min-width: 0; }
     .lv-memo .lv-memo-input { flex: 1 1 100%; min-width: 0; }
@@ -3708,17 +3548,13 @@
     .lv-onboarding .lv-wiz__actions--split .lv-btn.primary { flex: 1 1 100%; }
     .lv-batch-bar { bottom: calc(74px + env(safe-area-inset-bottom, 0px)); z-index: 120; padding: 4px 10px; gap: 5px; font-size: 12px; .b3-button { padding: 2px 6px; font-size: 12px; } }
     .lv-hub-batchbar { flex-wrap: wrap; gap: 6px; padding: 8px 10px; }
-    .lv-pulse-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; overflow-x: visible; }
     .lv-pulse-pill { min-width: 0; padding: 8px 2px; }
     .lv-expiring-item { padding: 6px; gap: 6px; }
     .lv-expiring-item__info { min-width: 0; flex: 1 1 auto; }
     .lv-expiring-item__meta { flex: 0 0 auto; gap: 4px; }
     .lv-mod {
       padding: 9px 10px;
-      .lv-module-open { gap: 6px; }
       .lv-mi { width: 28px; height: 28px; flex: none; }
-      .lv-module-open > b { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .lv-mod-doc-btn { min-width: 30px; min-height: 30px; padding: 4px; flex: none; }
     }
   }
 
@@ -4179,31 +4015,6 @@
       grid-column: 1 / -1;
       min-height: 0 !important;
       padding: 8px 12px !important;
-      .lv-bento-hero-title {
-        font-size: 13.5px;
-        margin: 2px 0;
-      }
-      .lv-bento-hero-footer {
-        margin-top: 4px;
-      }
-    }
-    .lv-bento-side {
-      grid-column: 1 / -1;
-      display: grid !important;
-      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-      gap: 8px !important;
-    }
-    .lv-focus-card {
-      padding: 8px 10px !important;
-      gap: 6px !important;
-      .lv-focus-num {
-        font-size: 17px;
-      }
-      .lv-focus-icon {
-        width: 28px;
-        height: 28px;
-        font-size: 14px;
-      }
     }
     .lv-quick-hub {
       padding: 8px 10px !important;
@@ -4232,9 +4043,6 @@
         min-height: 40px !important;
         padding: 6px 12px !important;
         touch-action: manipulation !important;
-      }
-      &:not(:focus-within) .lv-syntax-bar {
-        display: none !important;
       }
     }
 
@@ -4340,10 +4148,7 @@
     }
     .lv-mod {
       padding: 9px 10px !important;
-      .lv-module-open { gap: 6px !important; }
       .lv-mi { width: 28px !important; height: 28px !important; flex: none !important; }
-      .lv-module-open > b { font-size: 12.5px !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
-      .lv-mod-doc-btn { min-width: 36px !important; width: 36px !important; min-height: 36px !important; height: 36px !important; padding: 4px !important; flex: none !important; }
     }
   }
 
@@ -4359,7 +4164,6 @@
       min-width: 36px !important;
       min-height: 36px !important;
     }
-    .lv-pulse-strip { gap: 2px !important; }
     .lv-pulse-pill { padding: 6px 1px !important; font-size: 12px !important; }
     .lv-pulse-pill .d { font-size: 10px !important; }
   }
@@ -4584,7 +4388,6 @@
   .lv-tabbar, .lv-ledger-toolbar, .lv-rem, .lv-cal-cell.sel { background: var(--lv-surface); }
   .lv-aura::before, .lv-aura::after { display: none; }
   .lv-record-next { background: var(--lv-surface); }
-  .lv-module-section__head:hover { background: var(--lv-surface); }
 
   .lv-tabs { border-color: transparent; }
   .lv-chip.on { border-color: var(--lv-accent-line); }
@@ -4608,29 +4411,6 @@ body.theme--dark .lv-home {
     background: linear-gradient(135deg, var(--lv-surface-accent-dark-2, #19243a) 0%, var(--lv-surface-2) 100%);
     border-color: rgba(255, 255, 255, 0.12);
     color: var(--lv-tx);
-    .lv-bento-hero-title { color: var(--lv-tx); }
-    .lv-bento-hero-sub, .lv-bento-hero-sub .lv-caption { color: var(--lv-tx-2); }
-    .lv-bento-hero-badge { color: #fde047; }
-    .lv-bento-hero-footer .lv-link { color: var(--lv-data-accent, #2dd4bf); }
-  }
-
-  .lv-focus-card--today {
-    border-color: var(--lv-line);
-    &:hover { border-color: var(--lv-amber); }
-  }
-  .lv-focus-card--review {
-    border-color: var(--lv-line);
-    &:hover { border-color: var(--lv-info); }
-  }
-  .lv-focus-card--health {
-    border-color: var(--lv-line);
-    &:hover { border-color: var(--lv-ok); }
-  }
-  .lv-achievement-chip {
-    background: var(--lv-surface);
-    border-color: var(--lv-line);
-    color: var(--lv-tx-2);
-    &:hover { border-color: var(--lv-line-strong); color: var(--lv-tx); }
   }
   .lv-pulse-pill {
     background: var(--lv-surface);
@@ -5688,9 +5468,5 @@ body.theme--dark .lv-home-dialog {
     }
     .lv-record-check:hover {
         background: color-mix(in srgb, var(--lv-accent) 7%, transparent);
-    }
-    .lv-syntax-chip:hover {
-        background: color-mix(in srgb, var(--lv-accent) 8%, transparent);
-        border-color: color-mix(in srgb, var(--lv-accent) 40%, transparent);
     }
 }

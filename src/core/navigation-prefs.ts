@@ -128,23 +128,32 @@ export interface LibrarySceneGroup {
     totalCount: number;
 }
 
+export function isExperimentalModule(mod: Pick<HomeModule, "devStatus">): boolean {
+    return mod.devStatus === "planned";
+}
+
 /**
- * 构建「台账库 · 按需开启」的 6 大生活场景分组（支持搜索词与全部/已开启/按需备选筛选）。
+ * 构建「台账库 · 按需开启」的 6 大生活场景分组（支持搜索词、全部/已开启/按需备选筛选与将未开启 planned 骨架收进实验台账折叠区）。
  */
 export function computeLibraryGroups(options: {
     enabledModules: readonly string[];
     query?: string;
     filter?: "all" | "enabled" | "disabled";
+    excludeDisabledPlanned?: boolean;
     t: (k: string) => string;
 }): LibrarySceneGroup[] {
     const enabledSet = new Set(options.enabledModules);
     const query = (options.query ?? "").trim().toLowerCase();
     const filter = options.filter ?? "all";
+    const excludeDisabledPlanned = Boolean(options.excludeDisabledPlanned);
 
     const groups: LibrarySceneGroup[] = [];
     for (const gid of MODULE_GROUPS) {
         const allInGroup = BUILT_IN_MODULES.filter((m) => m.group === gid);
-        const filtered = allInGroup.filter((m) => {
+        const visibleInGroup = excludeDisabledPlanned
+            ? allInGroup.filter((m) => enabledSet.has(m.id) || !isExperimentalModule(m))
+            : allInGroup;
+        const filtered = visibleInGroup.filter((m) => {
             const isOn = enabledSet.has(m.id);
             if (filter === "enabled" && !isOn) return false;
             if (filter === "disabled" && isOn) return false;
@@ -161,10 +170,37 @@ export function computeLibraryGroups(options: {
             groups.push({
                 groupId: gid,
                 modules: filtered,
-                enabledCount: allInGroup.filter((m) => enabledSet.has(m.id)).length,
-                totalCount: allInGroup.length,
+                enabledCount: visibleInGroup.filter((m) => enabledSet.has(m.id)).length,
+                totalCount: visibleInGroup.length,
             });
         }
     }
     return groups;
+}
+
+/**
+ * 提取收拢至「更多 / 实验台账」的 13 个 planned 骨架模块（默认收起，已开启项保留在主分组，搜索态自动展开）。
+ */
+export function computeExperimentalModules(options: {
+    enabledModules: readonly string[];
+    query?: string;
+    filter?: "all" | "enabled" | "disabled";
+    t: (k: string) => string;
+}): HomeModule[] {
+    const enabledSet = new Set(options.enabledModules);
+    const query = (options.query ?? "").trim().toLowerCase();
+    const filter = options.filter ?? "all";
+    if (filter === "enabled") return [];
+    return BUILT_IN_MODULES.filter((m) => {
+        if (!isExperimentalModule(m)) return false;
+        if (enabledSet.has(m.id)) return false;
+        if (query) {
+            const name = options.t(`module.${m.id}`).toLowerCase();
+            const desc = options.t(`module.${m.id}.desc`).toLowerCase();
+            if (!name.includes(query) && !desc.includes(query) && !m.id.toLowerCase().includes(query)) {
+                return false;
+            }
+        }
+        return true;
+    });
 }

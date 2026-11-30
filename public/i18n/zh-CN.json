@@ -2498,5 +2498,8 @@
   "members.dedupeContactsBirthdayGlobal": "绑定人脉成员默认静音本端生日提醒",
   "members.dedupeContactsBirthdayHint": "开启后，已绑定小驴人脉的成员不再重复弹出管家生日提醒",
   "members.dedupeContactsBirthdayOn": "已关闭该成员本端重复生日提醒（由人脉/打卡托管）",
-  "members.dedupeContactsBirthdayOff": "已恢复该成员本端生日提醒"
+  "members.dedupeContactsBirthdayOff": "已恢复该成员本端生日提醒",
+  "lib.experimentalHead": "更多 / 实验台账",
+  "lib.experimentalHint": "以下为按需探索的拓展生活台账，默认收起以保持界面专注",
+  "lib.experimentalCount": "${n} 项"
 }

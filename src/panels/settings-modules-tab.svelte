@@ -17,12 +17,18 @@
 
     let moduleGroup: ModuleGroupId = $state("people");
     let moduleSearch = $state("");
+    let showExperimental = $state(false);
 
     const enabledIds = $derived(new Set(draftEnabled));
     const currentModules = $derived(
         moduleSearch.trim()
             ? BUILT_IN_MODULES.filter((m) => (t(`module.${m.id}`) + m.id).toLowerCase().includes(moduleSearch.trim().toLowerCase()))
-            : modulesByGroup(moduleGroup)
+            : modulesByGroup(moduleGroup).filter((m) => m.devStatus !== "planned" || enabledIds.has(m.id))
+    );
+    const experimentalModules = $derived(
+        moduleSearch.trim()
+            ? []
+            : modulesByGroup(moduleGroup).filter((m) => m.devStatus === "planned" && !enabledIds.has(m.id))
     );
 
     function toggleModule(id: string, alwaysOn?: boolean) {
@@ -114,6 +120,53 @@
                     </div>
                 </div>
             {/each}
+        {/if}
+        {#if experimentalModules.length > 0}
+            <div class="lv-lib-experimental">
+                <button
+                    type="button"
+                    class="lv-lib-experimental__toggle"
+                    data-toggle-experimental
+                    aria-expanded={showExperimental}
+                    onclick={() => { showExperimental = !showExperimental; }}
+                >
+                    <span class="lv-lib-experimental__meta">
+                        <b>{t("lib.experimentalHead")}</b>
+                        <small>{t("lib.experimentalHint")}</small>
+                    </span>
+                    <span class="lv-lib-experimental__ctrl">
+                        <span class="lv-badge gray">{t("lib.experimentalCount").replace("${n}", String(experimentalModules.length))}</span>
+                        <UiIcon name={showExperimental ? "chevronUp" : "chevronDown"} size={14} />
+                    </span>
+                </button>
+                {#if showExperimental}
+                    {#each experimentalModules as mod (mod.id)}
+                        <div class="fn__flex lv-settings__row lv-settings__row--toggle">
+                            <input
+                                type="checkbox"
+                                class="b3-switch"
+                                aria-label={t(`module.${mod.id}`)}
+                                checked={enabledIds.has(mod.id)}
+                                disabled={mod.alwaysOn}
+                                onchange={() => toggleModule(mod.id, mod.alwaysOn)}
+                            />
+                            <div class="fn__flex-1 fn__flex-column">
+                                <span>
+                                    {t(`module.${mod.id}`)}
+                                    <span class="lv-badge gray">{t("planned")}</span>
+                                </span>
+                                <span class="b3-card__info-meta">{t(`module.${mod.id}.desc`)}</span>
+                                {#if mod.suggestRoles?.length && !enabledIds.has(mod.id)}
+                                    <span class="ft__smaller ft__on-surface">
+                                        {t("settings.suggestRoles")}
+                                        {mod.suggestRoles.map((r) => t(`role.${r}`)).join(" / ")}
+                                    </span>
+                                {/if}
+                            </div>
+                        </div>
+                    {/each}
+                {/if}
+            </div>
         {/if}
     </div>
 </div>

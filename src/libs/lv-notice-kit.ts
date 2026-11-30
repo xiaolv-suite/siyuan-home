@@ -875,7 +875,8 @@ export async function loadLvKitChunk<T = any>(chunkName: string, preferredPlugin
     try { return initializeChunkEntry(chunkName, await loadPromise) as T; } catch (err) { delete w.__LV_KIT_CHUNK_PROMISES__[chunkName]; throw err; }
 }
 
-function runWithCompassChunk<T>(fn: (c: any) => T): T | undefined { const s = getInitializedChunkSync("lv-kit-compass"); if (s) return fn(s); void loadLvKitChunk("lv-kit-compass").then((c) => fn(c)).catch(() => {}); return undefined; }
+const loadCompass = () => loadLvKitChunk("lv-kit-compass");
+function runWithCompassChunk<T>(fn: (c: any) => T): T | undefined { const s = getInitializedChunkSync("lv-kit-compass"); if (s) return fn(s); void loadCompass().then((c) => fn(c)).catch(() => {}); return undefined; }
 function runWithReconcileChunk<T>(fn: (c: any) => T): T | undefined { const s = getInitializedChunkSync("lv-kit-reconcile"); if (s) return fn(s); void loadLvKitChunk("lv-kit-reconcile").then((c) => fn(c)).catch(() => {}); return undefined; }
 function runWithBaStoreChunk<T>(fn: (c: any) => T): T | undefined { const s = getInitializedChunkSync("lv-kit-ba-store"); if (s) return fn(s); void loadLvKitChunk("lv-kit-ba-store").then((c) => fn(c)).catch(() => {}); return undefined; }
 
@@ -5829,12 +5830,12 @@ export function openQuickNoteDialog(initialPrefix = ""): void { runWithCompassCh
 export function openLifeLogDialog(): void { runWithCompassChunk((c) => c.openLifeLogDialog()); }
 export function openQuickWorkspaceConfig(initialTab = "topbar"): void { runWithCompassChunk((c) => c.openQuickWorkspaceConfig(initialTab)); }
 export function openTaskManager(): void { runWithCompassChunk((c) => c.openTaskManager()); }
-export async function openNewTask(): Promise<void> { return await (await loadLvKitChunk("lv-kit-compass")).openNewTask(); }
-export async function reloadUI(): Promise<void> { return await (await loadLvKitChunk("lv-kit-compass")).reloadUI(); }
-export async function randomWalk(): Promise<void> { return await (await loadLvKitChunk("lv-kit-compass")).randomWalk(); }
-export async function pasteToDailyNote(): Promise<void> { return await (await loadLvKitChunk("lv-kit-compass")).pasteToDailyNote(); }
-export async function openDiaryBottom(): Promise<void> { return await (await loadLvKitChunk("lv-kit-compass")).openDiaryBottom(); }
-export async function compressAndPutImageFile(file: File | Blob, stampBase: string, idx: number): Promise<{ path: string; thumb: string } | null> { return await (await loadLvKitChunk("lv-kit-compass")).compressAndPutImageFile(file, stampBase, idx); }
+export async function openNewTask(): Promise<void> { return await (await loadCompass()).openNewTask(); }
+export async function reloadUI(): Promise<void> { return await (await loadCompass()).reloadUI(); }
+export async function randomWalk(): Promise<void> { return await (await loadCompass()).randomWalk(); }
+export async function pasteToDailyNote(): Promise<void> { return await (await loadCompass()).pasteToDailyNote(); }
+export async function openDiaryBottom(): Promise<void> { return await (await loadCompass()).openDiaryBottom(); }
+export async function compressAndPutImageFile(file: File | Blob, stampBase: string, idx: number): Promise<{ path: string; thumb: string } | null> { return await (await loadCompass()).compressAndPutImageFile(file, stampBase, idx); }
 
 export function showMessage(message: string, timeout = 3000, type: "info" | "error" = "info", source?: string): void {
     const raw = String(message ?? "");
@@ -6138,19 +6139,19 @@ export interface LvDailyNoteFindOrCreateOptions extends LvDailyNoteResolveOption
 }
 
 async function listOpenNotebooks(force = false, postFn?: LvDailyNotePostFn): Promise<Array<{ id: string; name: string }>> {
-    return await (await loadLvKitChunk("lv-kit-compass")).listOpenNotebooks(force, postFn);
+    return await (await loadCompass()).listOpenNotebooks(force, postFn);
 }
 
 export async function resolveDailyNotebookId(postFn?: LvDailyNotePostFn): Promise<string> {
-    return await (await loadLvKitChunk("lv-kit-compass")).resolveDailyNotebookId(postFn);
+    return await (await loadCompass()).resolveDailyNotebookId(postFn);
 }
 
 export async function openDocumentById(docId: string): Promise<boolean> {
-    return await (await loadLvKitChunk("lv-kit-compass")).openDocumentById(docId);
+    return await (await loadCompass()).openDocumentById(docId);
 }
 
 export async function openBlockById(blockId: string, rootId?: string): Promise<boolean> {
-    return await (await loadLvKitChunk("lv-kit-compass")).openBlockById(blockId, rootId);
+    return await (await loadCompass()).openBlockById(blockId, rootId);
 }
 
 interface DailyNoteSingleFlightResult {
@@ -6282,22 +6283,22 @@ export async function findTodayDailyNoteProbe(notebook?: string, opts?: LvDailyN
 export async function findTodayDailyNoteProbe(notebook?: string, d?: Date, opts?: LvDailyNoteResolveOptions): Promise<DailyNoteProbeResult>;
 export async function findTodayDailyNoteProbe(notebook?: string, optsOrDate?: LvDailyNoteResolveOptions | Date, extraOpts?: LvDailyNoteResolveOptions): Promise<DailyNoteProbeResult> {
     const opts = optsOrDate instanceof Date ? { ...(extraOpts || {}), date: optsOrDate } : optsOrDate;
-    return await (await loadLvKitChunk("lv-kit-compass")).findTodayDailyNoteProbe(notebook, opts);
+    return await (await loadCompass()).findTodayDailyNoteProbe(notebook, opts);
 }
 export async function findTodayDailyNoteDocId(notebook?: string, opts?: LvDailyNoteResolveOptions): Promise<string | null>;
 export async function findTodayDailyNoteDocId(notebook?: string, d?: Date, opts?: LvDailyNoteResolveOptions): Promise<string | null>;
 export async function findTodayDailyNoteDocId(notebook?: string, optsOrDate?: LvDailyNoteResolveOptions | Date, extraOpts?: LvDailyNoteResolveOptions): Promise<string | null> {
     const opts = optsOrDate instanceof Date ? { ...(extraOpts || {}), date: optsOrDate } : optsOrDate;
-    return await (await loadLvKitChunk("lv-kit-compass")).findTodayDailyNoteDocId(notebook, opts);
+    return await (await loadCompass()).findTodayDailyNoteDocId(notebook, opts);
 }
 export async function findOrCreateTodayDailyNoteDocId(notebook?: string, opts?: LvDailyNoteFindOrCreateOptions): Promise<string | null>;
 export async function findOrCreateTodayDailyNoteDocId(notebook?: string, d?: Date, opts?: LvDailyNoteFindOrCreateOptions): Promise<string | null>;
 export async function findOrCreateTodayDailyNoteDocId(notebook?: string, optsOrDate?: LvDailyNoteFindOrCreateOptions | Date, extraOpts?: LvDailyNoteFindOrCreateOptions): Promise<string | null> {
     const opts = optsOrDate instanceof Date ? { ...(extraOpts || {}), date: optsOrDate } : optsOrDate;
-    return await (await loadLvKitChunk("lv-kit-compass")).findOrCreateTodayDailyNoteDocId(notebook, opts);
+    return await (await loadCompass()).findOrCreateTodayDailyNoteDocId(notebook, opts);
 }
 export async function ensureXiaolvDiaryZone(docId: string, opts?: EnsureXiaolvDiaryZoneOptions): Promise<EnsureXiaolvDiaryZoneResult> {
-    return await (await loadLvKitChunk("lv-kit-compass")).ensureXiaolvDiaryZone(docId, opts);
+    return await (await loadCompass()).ensureXiaolvDiaryZone(docId, opts);
 }
 export const XIAOLV_DIARY_ZONE_ATTR = "custom-lv-diary-zone";
 export const XIAOLV_DIARY_ZONE_HEADING = "#### 🐴 小驴记录";
@@ -6520,13 +6521,13 @@ export function parseXiaolvLifeLogBlock(block: {
 }
 
 export async function appendMarkdownToDailyNote(markdown: string, notebook?: string, opts?: any) {
-    return await (await loadLvKitChunk("lv-kit-compass")).appendMarkdownToDailyNote(markdown, notebook, opts);
+    return await (await loadCompass()).appendMarkdownToDailyNote(markdown, notebook, opts);
 }
 export async function appendXiaolvLifeLogToDailyNote(entry: XiaolvLifeLogEntry, opts?: any) {
-    return await (await loadLvKitChunk("lv-kit-compass")).appendXiaolvLifeLogToDailyNote(entry, opts);
+    return await (await loadCompass()).appendXiaolvLifeLogToDailyNote(entry, opts);
 }
 export async function queryXiaolvLifeLogs(filter?: any) {
-    return await (await loadLvKitChunk("lv-kit-compass")).queryXiaolvLifeLogs(filter);
+    return await (await loadCompass()).queryXiaolvLifeLogs(filter);
 }
 
 export async function appendQuickNoteToDailyNote(
@@ -6849,14 +6850,14 @@ export async function showDocTreeNativeMenu(options: {
     docId?: string;
     position?: { x: number; y: number; w?: number; h?: number };
 }): Promise<boolean> {
-    return await (await loadLvKitChunk("lv-kit-compass")).showDocTreeNativeMenu(options);
+    return await (await loadCompass()).showDocTreeNativeMenu(options);
 }
 
 export async function openNativeAssetPicker(options?: {
     exts?: string[];
     match?: string;
 }): Promise<{ path: string } | null> {
-    return await (await loadLvKitChunk("lv-kit-compass")).openNativeAssetPicker(options);
+    return await (await loadCompass()).openNativeAssetPicker(options);
 }
 
 export type NativeDockDirection = "Left" | "Right" | "Bottom" | "left" | "right" | "bottom";
@@ -7104,10 +7105,29 @@ function normalizeBlockActionId(raw: unknown): string {
 function normalizeDoubleClickActionId(raw: unknown): string {
     return getInitializedChunkSync("lv-kit-ba-store")?.normalizeDoubleClickActionId?.(raw) ?? (String(raw ?? "").trim() || DEFAULT_DOUBLE_CLICK_ACTION_ID);
 }
-function readStoreConfigFromStorage(): BlockActionStoreConfig {
-    return getInitializedChunkSync("lv-kit-ba-store")?.readStoreConfigFromStorage?.() ?? {
-        version: 1, enabledActionIds: [], pinnedActionIds: [], doubleClickActionId: DEFAULT_DOUBLE_CLICK_ACTION_ID,
+const BA_FALLBACK_ENABLED = "morph-block-type,focus-block,copy-embed-ref,toggle-block-fold,duplicate-block,native-move-up,native-move-down,insert-block-above,insert-block-below,cut-block,delete-block,copy-block-content,copy-block-ref,copy-plain-text,copy-block-id,edit-card-qa,make-cloze,make-occlusion,add-to-deck,to-exam-question,exam-ai-generate,to-glean-library,ghostreader-explain,capture-quote-common,contacts-interaction,bind-checkin-item,add-memo,copy-code-for-snippet,community-mindmap,plugin-pangu-spacing,plugin-convert-punctuation,plugin-database-attr,plugin-wordcount,plugin-table-format,plugin-toc-locate,plugin-mermaid-zoom".split(",");
+function defaultBaStoreConfig(): BlockActionStoreConfig {
+    return {
+        version: 1,
+        enabledActionIds: [...BA_FALLBACK_ENABLED],
+        pinnedActionIds: [0, 1, 12, 3, 4].map((i) => BA_FALLBACK_ENABLED[i]!),
+        doubleClickActionId: DEFAULT_DOUBLE_CLICK_ACTION_ID,
     };
+}
+function readStoreConfigFromStorage(): BlockActionStoreConfig {
+    const c = getInitializedChunkSync("lv-kit-ba-store");
+    if (c?.readStoreConfigFromStorage) return c.readStoreConfigFromStorage();
+    try {
+        const ls = getSafeLocalStorage();
+        const raw = ls?.getItem("lv_block_assistant_store_v1") || ls?.getItem("lv_block_action_store_v1");
+        if (raw) {
+            const p = JSON.parse(raw);
+            if (p && Array.isArray(p.enabledActionIds) && Array.isArray(p.pinnedActionIds)) {
+                return { ...p, doubleClickActionId: normalizeDoubleClickActionId(p.doubleClickActionId) };
+            }
+        }
+    } catch {}
+    return defaultBaStoreConfig();
 }
 function writeStoreConfigToStorage(cfg: BlockActionStoreConfig): void {
     runWithBaStoreChunk((c) => c.writeStoreConfigToStorage(cfg));
@@ -7125,27 +7145,23 @@ interface LvBaSharedState {
     cachedEnabled: boolean | null;
 }
 let fallbackBaSharedState: LvBaSharedState | null = null;
-function createDefaultBaSharedState(): LvBaSharedState {
-    return {
-        sharedBlockActions: new Map<string, UniversalBlockAction>(),
-        customRegisteredActionIds: new Set<string>(),
+function getBaSharedState(): LvBaSharedState {
+    const init = (): LvBaSharedState => ({
+        sharedBlockActions: new Map(),
+        customRegisteredActionIds: new Set(),
         leader: null,
         openFn: null,
-        openFns: new Map<string, (blockID: string, anchor: HTMLElement) => void>(),
-        owners: new Set<string>(),
-        disableHooks: new Set<() => void>(),
-        badgeProviders: new Map<string, LvBaBadgeProvider>(),
+        openFns: new Map(),
+        owners: new Set(),
+        disableHooks: new Set(),
+        badgeProviders: new Map(),
         cachedEnabled: null,
-    };
-}
-function getBaSharedState(): LvBaSharedState {
+    });
     if (typeof window !== "undefined") {
         const w = window as unknown as { __LV_BA_SHARED_STATE_V1__?: LvBaSharedState };
-        if (!w.__LV_BA_SHARED_STATE_V1__) w.__LV_BA_SHARED_STATE_V1__ = createDefaultBaSharedState();
-        return w.__LV_BA_SHARED_STATE_V1__;
+        return (w.__LV_BA_SHARED_STATE_V1__ ??= init());
     }
-    if (!fallbackBaSharedState) fallbackBaSharedState = createDefaultBaSharedState();
-    return fallbackBaSharedState;
+    return (fallbackBaSharedState ??= init());
 }
 
 class Tier4AuthorizationError extends Error {
@@ -7862,9 +7878,11 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
             writeStoreConfigToStorage(config);
         },
         resetStoreConfig(): BlockActionStoreConfig {
-            return getInitializedChunkSync("lv-kit-ba-store")?.resetStoreConfigToDefault?.() ?? {
-                version: 1, enabledActionIds: [], pinnedActionIds: [], doubleClickActionId: DEFAULT_DOUBLE_CLICK_ACTION_ID,
-            };
+            const c = getInitializedChunkSync("lv-kit-ba-store");
+            if (c?.resetStoreConfigToDefault) return c.resetStoreConfigToDefault();
+            const def = defaultBaStoreConfig();
+            writeStoreConfigToStorage(def);
+            return def;
         },
         getDoubleClickActionId(): string {
             return getDoubleClickActionIdInternal();

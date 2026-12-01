@@ -74,7 +74,7 @@
     "sass": "^1.105.1",
     "siyuan": "1.2.9",
     "svelte": "^5.57.1",
-    "svelte-check": "^4.7.6",
+    "svelte-check": "^4.7.8",
     "terser": "^5.51.2",
     "ts-node": "^10.9.2",
     "typescript": "^6.0.3",

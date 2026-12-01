@@ -1,8 +1,7 @@
 <script lang="ts">
     import { Dialog } from "siyuan";
     import { saveSettings } from "@/core/settings";
-    import { localDateKey } from "@/core/hub/rule";
-    import UiIcon from "@/ui/icon.svelte";
+        import UiIcon from "@/ui/icon.svelte";
     import { lvBackup, lvEcosystem, homeNotify, showMessage } from "@/libs/notice";
     import { lvSnapshotVault } from "@/libs/lv-notice-kit";
 
@@ -129,19 +128,7 @@
         if (ecoBackupBusy) return;
         ecoBackupBusy = true;
         try {
-            const bundle = await lvBackup.exportFull();
-            const jsonStr = JSON.stringify(bundle, null, 2);
-            const blob = new Blob([jsonStr], { type: "application/json" });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement("a");
-            const today = localDateKey();
-            a.href = url;
-            a.download = `lv-ecosystem-backup-${today}.json`;
-            a.click();
-            // 2026-11-21 走查修复：0ms 立即回收时序敏感（与同仓 sharecard.ts 的 4000ms 约定不一致），
-            // 个别引擎/慢速下载启动会被撤销，对齐延迟回收。
-            setTimeout(() => URL.revokeObjectURL(url), 4000);
-            homeNotify(t("settings.exportEcoFullOk"), 3000, "info");
+            await lvBackup.openExportDialog();
         } catch (err) {
             homeNotify(String(err instanceof Error ? err.message : err), 4000, "error");
         } finally {
@@ -152,19 +139,10 @@
     async function handleImportEcoFull(e: Event) {
         const target = e.target as HTMLInputElement;
         const file = target?.files?.[0];
-        if (!file) return;
-        if (ecoBackupBusy) return;
+        if (!file || ecoBackupBusy) return;
         ecoBackupBusy = true;
         try {
-            const text = await file.text();
-            const parsed = JSON.parse(text);
-            const res = await lvBackup.restoreFull(parsed);
-            const msg = t("settings.importEcoFullOk")
-                .replace("${s}", String(res.success.length))
-                .replace("${f}", String(res.failed.length));
-            homeNotify(msg, 4000, res.failed.length > 0 ? "error" : "info");
-            plugin.emitHubChanged?.();
-            plugin.refreshHub?.(undefined, true).catch(() => undefined);
+            await lvBackup.openRestoreDialog(file);
         } catch (err) {
             homeNotify(t("settings.importEcoFullFail") + ": " + String(err instanceof Error ? err.message : err), 4000, "error");
         } finally {

@@ -74,7 +74,7 @@ export function isXiaoLvHubNotebookName(name: string | undefined): boolean {
 /** 历史版本模块中文标题别名表（老版本平滑升级兼容与自动找回引擎） */
 export const MODULE_TITLE_ALIASES: Record<string, string[]> = {
     members: ["家庭成员", "成员档案"],
-    certs: ["证件管理", "重要证件"],
+    certs: ["证件管理", "重要证件", "证件档案"],
     health: ["病历与健康", "健康档案"],
     social: ["社保医保", "社保公积金"],
     insurance: ["保险管理", "保单管理"],
@@ -139,6 +139,37 @@ async function createNotebookWithRecovery(name: string): Promise<string> {
         }
         throw error;
     }
+}
+
+/**
+ * 只读解析已存在的台账目标笔记本 ID（严禁在后台预热/自动发现阶段无条件新建空笔记本）。
+ */
+export async function resolveExistingNotebookId(preferred?: string, defaultNotebookId?: string): Promise<string | undefined> {
+    const notebooks = await listNotebooks();
+    if (!Array.isArray(notebooks) || notebooks.length === 0) return undefined;
+    const byId = (id: string) => notebooks.find((nb) => nb.id === id);
+    const byName = (name: string) => notebooks.find((nb) => nb.name === name);
+
+    if (defaultNotebookId) {
+        const custom = isSiYuanId(defaultNotebookId)
+            ? byId(defaultNotebookId)
+            : (byId(defaultNotebookId) || byName(defaultNotebookId));
+        if (custom) return custom.id;
+    }
+
+    if (preferred) {
+        const hit = isSiYuanId(preferred) ? byId(preferred) : byName(preferred);
+        if (hit) return hit.id;
+    }
+
+    if (!preferred || isSiYuanId(preferred)) {
+        const hubHit = notebooks.find((nb) => !nb.closed && isXiaoLvHubNotebookName(nb.name));
+        if (hubHit) return hubHit.id;
+    }
+
+    const name = isSiYuanId(preferred) || !preferred ? DEFAULT_NOTEBOOK_NAME : preferred;
+    const hit = byName(name);
+    return hit?.id;
 }
 
 /**
@@ -238,22 +269,43 @@ function isConflictDocRow(r: { hpath?: string; content?: string }): boolean {
 
 const CONFLICT_SQL_FILTER = "AND hpath NOT LIKE '%(冲突%' AND hpath NOT LIKE '%（冲突%' AND (content IS NULL OR (content NOT LIKE '%(冲突%' AND content NOT LIKE '%（冲突%'))";
 
+function normalizeExactHPath(rawPath: string): string {
+    const trimmed = String(rawPath ?? "").trim();
+    if (!trimmed) return "";
+    return trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
+}
+
+function matchesExactPathOrLeaf(candidateHPath: string | undefined, expectedHPath: string, expectedLeafSegment: string): boolean {
+    const hp = String(candidateHPath ?? "").trim();
+    if (!hp) return true;
+    return hp === expectedHPath || hp.endsWith(expectedLeafSegment);
+}
+
 /**
  * 健壮找回台账文档（严格排除多端同步冲突副本）：
  * 1. 优先在指定的 notebookId 找精确 hpath；
  * 2. 如果同一笔记本内有多份同名文档，优先选取包含已有 av 块的文档，次选最新修改的文档；
- * 3. 如果指定笔记本没有找到，按模块历史别名扩展查找；
- * 4. 如果仍未找到，全局跨所有笔记本搜寻带有该模块台账特征的文档。
+ * 3. 如果指定笔记本没有找到，按模块历史别名（严格 `/台账 · <别名>` 精确形态）扩展查找；
+ * 4. 如果仍未找到，全局跨所有笔记本仅按精确 `/台账 · ...` 形态搜寻；
+ * 5. SQL 异常严格向上抛出不返回 null，防止上层误判缺失并新建重复台账。
  */
 export async function findLedgerDoc(notebookId: string, hpath: string, moduleId?: string): Promise<FoundLedgerDoc | null> {
-    try {
-        const escapedHpath = hpath.replace(/'/g, "''");
-        const leafSegment = `/${hpath.split("/").filter(Boolean).pop() || ""}`.replace(/'/g, "''");
-        const escapedBox = notebookId.replace(/'/g, "''");
+    const normalizedHpath = normalizeExactHPath(hpath);
+    const leafTitle = normalizedHpath.split("/").filter(Boolean).pop() || "";
+    const leafSegment = leafTitle ? `/${leafTitle}` : "";
+    const escapedHpath = normalizedHpath.replace(/'/g, "''");
+    const escapedLeaf = leafSegment.replace(/'/g, "''");
+    const escapedBox = notebookId.trim().replace(/'/g, "''");
+    const isPrefixedLedgerLeaf = leafSegment.startsWith(`/${DOC_TITLE_PREFIX}`);
+
+    if (escapedBox) {
         const rawRows = await sql<{ id: string; box: string; updated: string; hpath?: string; content?: string }>(
-            `SELECT id, box, updated, hpath, content FROM blocks WHERE type='d' AND box='${escapedBox}' ${CONFLICT_SQL_FILTER} AND (hpath='${escapedHpath}' OR hpath LIKE '%${escapedHpath}' OR hpath='${leafSegment}' OR hpath LIKE '%${leafSegment}') ORDER BY updated DESC LIMIT 8`,
+            `SELECT id, box, updated, hpath, content FROM blocks WHERE type='d' AND box='${escapedBox}' ${CONFLICT_SQL_FILTER} AND (hpath='${escapedHpath}' OR hpath LIKE '%${escapedHpath}' OR hpath='${escapedLeaf}' OR hpath LIKE '%${escapedLeaf}') ORDER BY updated DESC LIMIT 8`,
         );
-        const rows = rawRows.filter((r) => !isConflictDocRow(r));
+        if (!Array.isArray(rawRows)) {
+            throw new Error("findLedgerDoc SQL 返回异常结构");
+        }
+        const rows = rawRows.filter((r) => !isConflictDocRow(r) && matchesExactPathOrLeaf(r.hpath, normalizedHpath, leafSegment));
         if (rows.length === 1) return { id: rows[0].id, box: rows[0].box || notebookId };
         if (rows.length > 1) {
             for (const r of rows) {
@@ -265,19 +317,28 @@ export async function findLedgerDoc(notebookId: string, hpath: string, moduleId?
 
         if (moduleId && MODULE_TITLE_ALIASES[moduleId]) {
             for (const alias of MODULE_TITLE_ALIASES[moduleId]) {
-                const aliasHpath = `/${DOC_TITLE_PREFIX}${alias}`.replace(/'/g, "''");
+                const aliasHpath = `/${DOC_TITLE_PREFIX}${alias}`;
+                const escapedAliasHpath = aliasHpath.replace(/'/g, "''");
                 const rawAlias = await sql<{ id: string; box: string; hpath?: string; content?: string }>(
-                    `SELECT id, box, hpath, content FROM blocks WHERE type='d' AND box='${escapedBox}' ${CONFLICT_SQL_FILTER} AND (hpath='${aliasHpath}' OR hpath LIKE '%${aliasHpath}') ORDER BY updated DESC LIMIT 4`,
+                    `SELECT id, box, hpath, content FROM blocks WHERE type='d' AND box='${escapedBox}' ${CONFLICT_SQL_FILTER} AND (hpath='${escapedAliasHpath}' OR hpath LIKE '%${escapedAliasHpath}') ORDER BY updated DESC LIMIT 4`,
                 );
-                const aliasRows = rawAlias.filter((r) => !isConflictDocRow(r));
+                if (!Array.isArray(rawAlias)) {
+                    throw new Error("findLedgerDoc 别名 SQL 返回异常结构");
+                }
+                const aliasRows = rawAlias.filter((r) => !isConflictDocRow(r) && matchesExactPathOrLeaf(r.hpath, aliasHpath, aliasHpath));
                 if (aliasRows.length > 0) return { id: aliasRows[0].id, box: aliasRows[0].box || notebookId };
             }
         }
+    }
 
+    if (isPrefixedLedgerLeaf) {
         const rawGlobal = await sql<{ id: string; box: string; hpath?: string; content?: string }>(
-            `SELECT id, box, hpath, content FROM blocks WHERE type='d' ${CONFLICT_SQL_FILTER} AND (hpath='${escapedHpath}' OR hpath LIKE '%${escapedHpath}') ORDER BY updated DESC LIMIT 8`,
+            `SELECT id, box, hpath, content FROM blocks WHERE type='d' ${CONFLICT_SQL_FILTER} AND (hpath='${escapedHpath}' OR hpath LIKE '%${escapedHpath}' OR hpath='${escapedLeaf}' OR hpath LIKE '%${escapedLeaf}') ORDER BY updated DESC LIMIT 8`,
         );
-        const globalRows = rawGlobal.filter((r) => !isConflictDocRow(r));
+        if (!Array.isArray(rawGlobal)) {
+            throw new Error("findLedgerDoc 全局 SQL 返回异常结构");
+        }
+        const globalRows = rawGlobal.filter((r) => !isConflictDocRow(r) && matchesExactPathOrLeaf(r.hpath, normalizedHpath, leafSegment));
         if (globalRows.length > 0) {
             for (const r of globalRows) {
                 const av = await findAvBlockInDoc(r.id);
@@ -285,23 +346,29 @@ export async function findLedgerDoc(notebookId: string, hpath: string, moduleId?
             }
             return { id: globalRows[0].id, box: globalRows[0].box };
         }
+    }
 
-        if (moduleId && MODULE_TITLE_ALIASES[moduleId]) {
-            for (const alias of MODULE_TITLE_ALIASES[moduleId]) {
-                const rawGlobalAlias = await sql<{ id: string; box: string; hpath?: string; content?: string }>(
-                    `SELECT id, box, hpath, content FROM blocks WHERE type='d' ${CONFLICT_SQL_FILTER} AND hpath LIKE '%${alias.replace(/'/g, "''")}%' ORDER BY updated DESC LIMIT 5`,
-                );
-                const globalAliasRows = rawGlobalAlias.filter((r) => !isConflictDocRow(r));
-                if (globalAliasRows.length > 0) {
-                    for (const r of globalAliasRows) {
-                        const av = await findAvBlockInDoc(r.id);
-                        if (av) return { id: r.id, box: r.box };
-                    }
-                    return { id: globalAliasRows[0].id, box: globalAliasRows[0].box };
+    if (moduleId && MODULE_TITLE_ALIASES[moduleId]) {
+        for (const alias of MODULE_TITLE_ALIASES[moduleId]) {
+            const aliasHpath = `/${DOC_TITLE_PREFIX}${alias}`;
+            const escapedAliasHpath = aliasHpath.replace(/'/g, "''");
+            const rawGlobalAlias = await sql<{ id: string; box: string; hpath?: string; content?: string }>(
+                `SELECT id, box, hpath, content FROM blocks WHERE type='d' ${CONFLICT_SQL_FILTER} AND (hpath='${escapedAliasHpath}' OR hpath LIKE '%${escapedAliasHpath}') ORDER BY updated DESC LIMIT 5`,
+            );
+            if (!Array.isArray(rawGlobalAlias)) {
+                throw new Error("findLedgerDoc 全局别名 SQL 返回异常结构");
+            }
+            const globalAliasRows = rawGlobalAlias.filter((r) => !isConflictDocRow(r) && matchesExactPathOrLeaf(r.hpath, aliasHpath, aliasHpath));
+            if (globalAliasRows.length > 0) {
+                for (const r of globalAliasRows) {
+                    const av = await findAvBlockInDoc(r.id);
+                    if (av) return { id: r.id, box: r.box };
                 }
+                return { id: globalAliasRows[0].id, box: globalAliasRows[0].box };
             }
         }
-    } catch { /* SQL 异常回退 null */ }
+    }
+
     return null;
 }
 

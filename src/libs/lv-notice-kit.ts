@@ -343,11 +343,15 @@ interface LvActivityStreamHub {
     getDailyStats: () => Record<string, number>;
 }
 
+export interface LvBackupAuthorization { token: string; }
+
 interface LvBackupHub {
     version: number;
     register: (plugin: string, backupFn: () => Promise<Record<string, unknown>>, restoreFn: (data: Record<string, unknown>) => Promise<boolean>) => () => void;
-    exportFull: (options?: { timeoutMs?: number }) => Promise<LvEcosystemFullBackup>;
-    restoreFull: (bundle: LvEcosystemFullBackup) => Promise<{ success: string[]; failed: string[] }>;
+    exportFull: (options?: { timeoutMs?: number; authorization?: LvBackupAuthorization }) => Promise<LvEcosystemFullBackup>;
+    restoreFull: (bundle: LvEcosystemFullBackup, options?: { authorization?: LvBackupAuthorization }) => Promise<{ success: string[]; failed: string[] }>;
+    openExportDialog: () => Promise<void>;
+    openRestoreDialog: (file?: File) => Promise<void>;
     getRegisteredPlugins?: () => string[];
 }
 
@@ -770,7 +774,36 @@ function initializeChunkEntry(chunkName: string, entry: any): any {
     return instance;
 }
 
+const APPROVED_CHUNK_NAMES = new Set([
+    "lv-kit-ai-hub",
+    "lv-kit-ba-store",
+    "lv-kit-compass",
+    "lv-kit-reconcile",
+    "lv-kit-vault",
+]);
+
+function isApprovedChunkName(chunkName: string): boolean {
+    return APPROVED_CHUNK_NAMES.has(String(chunkName || ""));
+}
+
+function isApprovedLocalChunkPath(pathMod: any, candidate: string, packageDir: string): boolean {
+    try {
+        const resolved = pathMod.resolve(candidate);
+        const roots = [
+            pathMod.resolve(packageDir, "dist-chunks"),
+            pathMod.resolve(packageDir, "public"),
+        ];
+        return roots.some((root: string) => {
+            const rel = pathMod.relative(root, resolved);
+            return rel && !rel.startsWith("..") && !pathMod.isAbsolute(rel);
+        });
+    } catch {
+        return false;
+    }
+}
+
 function getInitializedChunkSync<T = any>(chunkName: string): T | null {
+    if (!isApprovedChunkName(chunkName)) return null;
     const instMap = getChunkInstanceMap();
     const isValidEntry = (e: any): boolean => Boolean(e && (typeof e.init === "function" || (typeof e.protocol === "number" && e.protocol >= 200)));
     const readGlobalChunkReg = (): any => {
@@ -792,58 +825,30 @@ function getInitializedChunkSync<T = any>(chunkName: string): T | null {
     const loc = (typeof window !== "undefined" && window.location) ? window.location : (typeof location !== "undefined" ? location : undefined);
     const proto = String(loc?.protocol || "").toLowerCase();
     if (proto !== "http:" && proto !== "https:") {
-        const candidates = [
-            `./dist-chunks/${chunkName}.js`, `../dist-chunks/${chunkName}.js`, `../../dist-chunks/${chunkName}.js`,
-            `./public/${chunkName}.js`, `../public/${chunkName}.js`, `../../public/${chunkName}.js`,
-            `./${chunkName}.js`,
-        ];
         const p = safeRequire<any>("path");
         const dir = typeof __dirname !== "undefined" ? __dirname : "";
-        const gProc = typeof globalThis !== "undefined" ? (globalThis as any).process : undefined;
-        const cwd = gProc && typeof gProc.cwd === "function" ? gProc.cwd() : "";
-        try {
-            if (p && dir) {
-                candidates.unshift(
-                    p.join(dir, "dist-chunks", `${chunkName}.js`),
-                    p.join(dir, "..", "dist-chunks", `${chunkName}.js`),
-                    p.join(dir, "public", `${chunkName}.js`),
-                    p.join(dir, "..", "public", `${chunkName}.js`),
-                    p.join(dir, "..", "..", "public", `${chunkName}.js`)
-                );
-            }
-            if (p && cwd) {
-                candidates.push(p.join(cwd, "dist-chunks", `${chunkName}.js`), p.join(cwd, "public", `${chunkName}.js`));
-            }
-        } catch {}
+        if (!p || !dir) return null;
+        // Vendored kits live under <plugin>/src/libs; their approved local assets
+        // are at <plugin>/public. The shared source package itself owns its own root.
+        const packageDir = p.basename(dir).toLowerCase() === "libs" ? p.resolve(dir, "../..") : dir;
+        const fileName = `${chunkName}.js`;
+        const candidates = [
+            p.join(packageDir, "dist-chunks", fileName),
+            p.join(packageDir, "public", fileName),
+        ];
         for (const c of candidates) {
+            if (!isApprovedLocalChunkPath(p, c, packageDir)) continue;
             const mod = safeRequire<any>(c);
             if (isValidEntry(mod)) return initializeChunkEntry(chunkName, mod) as T;
             const regAfterRequire = readGlobalChunkReg();
             if (regAfterRequire) return initializeChunkEntry(chunkName, regAfterRequire) as T;
         }
-        try {
-            const fsMod = safeRequire<any>("fs");
-            const vmMod = safeRequire<any>("vm");
-            if (fsMod && typeof fsMod.existsSync === "function" && typeof fsMod.readFileSync === "function" && vmMod && typeof vmMod.compileFunction === "function") {
-                for (const c of candidates) {
-                    const resolved = p && typeof p.isAbsolute === "function" && !p.isAbsolute(c)
-                        ? (dir ? p.resolve(dir, c) : (cwd ? p.resolve(cwd, c) : p.resolve(c)))
-                        : c;
-                    if (!fsMod.existsSync(resolved)) continue;
-                    const code = fsMod.readFileSync(resolved, "utf8");
-                    const modObj: any = { exports: {} };
-                    const compiled = vmMod.compileFunction(code, ["exports", "module"]);
-                    compiled(modObj.exports, modObj);
-                    const loaded = isValidEntry(modObj.exports) ? modObj.exports : readGlobalChunkReg();
-                    if (isValidEntry(loaded)) return initializeChunkEntry(chunkName, loaded) as T;
-                }
-            }
-        } catch {}
     }
     return null;
 }
 
 export async function loadLvKitChunk<T = any>(chunkName: string, preferredPluginId?: string): Promise<T> {
+    if (!isApprovedChunkName(chunkName)) throw new Error(`[LvKitChunk] rejected chunk source: ${chunkName}`);
     const existing = getInitializedChunkSync<T>(chunkName);
     if (existing) return existing;
     if (typeof window === "undefined" || typeof document === "undefined" || typeof document.createElement !== "function") throw new Error(`[LvKitChunk] Unable to load chunk "${chunkName}"`);
@@ -853,7 +858,10 @@ export async function loadLvKitChunk<T = any>(chunkName: string, preferredPlugin
     if (w.__LV_KIT_CHUNK_PROMISES__[chunkName]) return initializeChunkEntry(chunkName, await w.__LV_KIT_CHUNK_PROMISES__[chunkName]) as T;
     const candidates: string[] = [];
     if (preferredPluginId) candidates.push(preferredPluginId);
-    try { for (const id of getSharedLaunchpadRegistry().keys()) if (!candidates.includes(id)) candidates.push(id); } catch {}
+    if (candidates.length === 0) {
+        const owner = typeof w.__LV_KIT_ASSET_OWNER_PLUGIN__ === "string" ? w.__LV_KIT_ASSET_OWNER_PLUGIN__.trim() : "";
+        if (owner) candidates.push(owner);
+    }
     if (candidates.length === 0) candidates.push("");
     const loadViaScript = (srcUrl: string) => new Promise<any>((resolve, reject) => {
         const targetParent = typeof document !== "undefined" ? (document.head || document.body) : null;
@@ -3376,6 +3384,7 @@ interface BackupProvider {
 }
 
 const backupRegistry = new Map<string, BackupProvider>();
+let localBackupHub: LvBackupHub | null = null;
 
 function getSharedRegistry<T>(key: string, local: Map<string, T>): Map<string, T> {
     if (typeof window === "undefined") return local;
@@ -3391,10 +3400,38 @@ function registerOwned<T>(registry: Map<string, T>, key: string, value: T): () =
     return () => { if (registry.get(key) === value) registry.delete(key); };
 }
 
-function getBackupHub(): LvBackupHub {
-    if (typeof window !== "undefined" && window.__LV_BACKUP_HUB__ && window.__LV_BACKUP_HUB__.version >= PROTOCOL_VERSION && typeof window.__LV_BACKUP_HUB__.getRegisteredPlugins === "function") {
-        return window.__LV_BACKUP_HUB__;
+const BACKUP_TOKEN_TTL_MS = 30_000;
+const BACKUP_SOURCE_RE = /^lv-compass:(?:export|restore)$/;
+const backupGestureTokens = new Map<string, { source: string; expiresAt: number }>();
+
+function createBackupToken(): string {
+    const random = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+    return `lvb-${random}`;
+}
+
+function issueLvBackupGestureToken(source: string, event?: Event): LvBackupAuthorization {
+    if (!(event instanceof Event) || !event.isTrusted || !BACKUP_SOURCE_RE.test(source)) throw new Error("[LvBackup] 需要真实罗盘确认");
+    const token = createBackupToken();
+    backupGestureTokens.set(token, { source, expiresAt: Date.now() + BACKUP_TOKEN_TTL_MS });
+    return { token };
+}
+
+function authorizeBackup(auth: LvBackupAuthorization | undefined, operation: "export" | "restore"): void {
+    const token = String(auth?.token || "").trim();
+    const record = token ? backupGestureTokens.get(token) : undefined;
+    const expected = `lv-compass:${operation}`;
+    if (!record || record.expiresAt < Date.now() || record.source !== expected) {
+        backupGestureTokens.delete(token);
+        pushDiagError({ source: "lv-backup", message: "拒绝未授权灾备操作" });
+        throw new Error("[LvBackup] 需要来自罗盘用户手势的短期授权");
     }
+    backupGestureTokens.delete(token);
+}
+
+function getBackupHub(): LvBackupHub {
+    if (localBackupHub) return localBackupHub;
     const registry = getSharedRegistry("__LV_BACKUP_PROVIDERS__", backupRegistry);
 
     const hub: LvBackupHub = {
@@ -3404,15 +3441,33 @@ function getBackupHub(): LvBackupHub {
         },
         getRegisteredPlugins: () => Array.from(registry.keys()),
 
-        async exportFull(options?: { timeoutMs?: number }): Promise<LvEcosystemFullBackup> {
+        async exportFull(options?: { timeoutMs?: number; authorization?: LvBackupAuthorization }): Promise<LvEcosystemFullBackup> {
+            authorizeBackup(options?.authorization, "export");
             return await (await loadLvKitChunk("lv-kit-compass")).exportBackupFull(registry, options);
         },
-        async restoreFull(bundle: LvEcosystemFullBackup): Promise<{ success: string[]; failed: string[] }> {
+        async restoreFull(bundle: LvEcosystemFullBackup, options?: { authorization?: LvBackupAuthorization }): Promise<{ success: string[]; failed: string[] }> {
+            authorizeBackup(options?.authorization, "restore");
             return await (await loadLvKitChunk("lv-kit-compass")).restoreBackupFull(registry, bundle);
+        },
+        async openExportDialog(): Promise<void> {
+            const compass = await loadLvKitChunk<any>("lv-kit-compass");
+            compass.openEcosystemBackupExportDialog(
+                (event: Event) => issueLvBackupGestureToken("lv-compass:export", event),
+                (authorization: LvBackupAuthorization) => hub.exportFull({ authorization })
+            );
+        },
+        async openRestoreDialog(file?: File): Promise<void> {
+            const compass = await loadLvKitChunk<any>("lv-kit-compass");
+            compass.openEcosystemRestoreDialog(
+                (event: Event) => issueLvBackupGestureToken("lv-compass:restore", event),
+                (bundle: LvEcosystemFullBackup, authorization: LvBackupAuthorization) => hub.restoreFull(bundle, { authorization }),
+                file
+            );
         }
     };
 
-    if (typeof window !== "undefined") window.__LV_BACKUP_HUB__ = hub;
+    localBackupHub = hub;
+    if (typeof window !== "undefined") window.__LV_BACKUP_HUB__ = hub; // informational legacy slot only; never trusted on read
     return hub;
 }
 
@@ -3425,13 +3480,16 @@ export const lvBackup = {
         return getBackupHub().register(pluginName, backupFn, restoreFn);
     },
 
-    exportFull(options?: { timeoutMs?: number }): Promise<LvEcosystemFullBackup> {
+    exportFull(options?: { timeoutMs?: number; authorization?: LvBackupAuthorization }): Promise<LvEcosystemFullBackup> {
         return getBackupHub().exportFull(options);
     },
 
-    restoreFull(bundle: LvEcosystemFullBackup): Promise<{ success: string[]; failed: string[] }> {
-        return getBackupHub().restoreFull(bundle);
-    }
+    restoreFull(bundle: LvEcosystemFullBackup, options?: { authorization?: LvBackupAuthorization }): Promise<{ success: string[]; failed: string[] }> {
+        return getBackupHub().restoreFull(bundle, options);
+    },
+
+    openExportDialog(): Promise<void> { return getBackupHub().openExportDialog(); },
+    openRestoreDialog(file?: File): Promise<void> { return getBackupHub().openRestoreDialog(file); }
 };
 
 /* ========================================================================= */

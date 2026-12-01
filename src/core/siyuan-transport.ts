@@ -31,6 +31,7 @@ export interface TransportOptions {
 export type Transport = (endpoint: string, payload: object, options?: TransportOptions) => Promise<IRawResponse>;
 
 let transport: Transport | null = null;
+let transportScope: object | undefined = undefined;
 const inFlight = new Map<string, Promise<IRawResponse>>();
 export const REQUEST_TIMEOUT_MS = 15_000;
 const READ_RETRY_ENDPOINTS = new Set([
@@ -141,16 +142,22 @@ function requestKey(endpoint: string, payload: object): string {
 }
 
 /** 测试注入点：替换底层传输（默认为懒加载的 fetchSyncPost） */
-export function setTransport(t: Transport | null): void {
-    transport = t;
+export function setTransport(t: Transport | null = null): void {
+    const normalized = typeof t === "function" ? t : null;
+    transport = normalized;
+    transportScope = normalized ? {} : undefined;
     // 测试注入、热重载或宿主切换时不能把上一套 transport 的响应交给新实例。
     inFlight.clear();
     completedIdempotent.clear();
     latestVersions.clear();
 }
 
+export function getTransportScope(): object | undefined {
+    return transportScope;
+}
+
 export function hasCustomTransport(): boolean {
-    return transport !== null;
+    return typeof transport === "function";
 }
 
 const NON_BLOCKING_FETCH_ENDPOINTS = new Set([

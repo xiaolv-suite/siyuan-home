@@ -12,7 +12,7 @@ import { saveSettings } from "@/core/settings";
 import { exportHomeSnapshot, restoreHomeSnapshotMerge } from "@/core/vault-adapter";
 import { formatUserKernelError } from "@/core/siyuan-transport";
 
-const PLUGIN_VERSION = typeof __PLUGIN_VERSION__ !== "undefined" ? __PLUGIN_VERSION__ : "2026.11.1";
+const PLUGIN_VERSION = typeof __PLUGIN_VERSION__ !== "undefined" ? __PLUGIN_VERSION__ : "2026.12.0";
 
 export class LaunchpadController {
     private readonly plugin: any;

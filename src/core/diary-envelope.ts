@@ -24,9 +24,20 @@ import {
     newSiYuanId,
     listNotebooks,
     createDocWithMd,
+    post,
+    hasCustomTransport,
+    getTransportScope,
+    isWriteResultUnknown,
     KernelError,
+    type NotebookInfo,
 } from "./siyuan";
-import { ensureXiaolvDiaryZone } from "@/libs/lv-notice-kit";
+import {
+    ensureXiaolvDiaryZone,
+    findTodayDailyNoteProbe,
+    findOrCreateTodayDailyNoteDocId,
+    withDailyNoteLock,
+} from "@/libs/lv-notice-kit";
+import { isRegisteredEcosystemNotebook } from "./ecosystem-notebooks";
 
 export const CUSTOM_IAL_NAME_REGEX = /^custom-[a-z][a-z0-9-]*$/;
 export const DEFAULT_SQL_PAGE_SIZE = 100;
@@ -1324,6 +1335,76 @@ function localYmdToday(): string {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+function isValidIsoDate(value: string): boolean {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    if (!m) return false;
+    const yyyy = Number(m[1]);
+    const mm = Number(m[2]);
+    const dd = Number(m[3]);
+    const d = new Date(yyyy, mm - 1, dd);
+    return d.getFullYear() === yyyy && d.getMonth() + 1 === mm && d.getDate() === dd;
+}
+
+const STRICT_HISTORY_GO_LAYOUT_RE = /^(?:2006|01|02|1|2|[-_./ \u4e00-\u9fff])+$/;
+const STRICT_HISTORY_SPRIG_DATE_RE = /^now\s*\|\s*date\s*(?:"([^"]*)"|'([^']*)')$/;
+
+function expandHistoryDailyNoteSavePath(pathTemplate: string, bizDate: string): string | null {
+    const raw = String(pathTemplate || "").trim();
+    if (!raw || !isValidIsoDate(bizDate)) return null;
+    const [yyyy, mm, dd] = bizDate.split("-");
+    let hasUnsupportedSyntax = false;
+    const rendered = raw.replace(/\{\{([\s\S]*?)\}\}/g, (_all: string, expr: string): string => {
+        const trimmedExpr = expr.trim();
+        const sprigMatch = trimmedExpr.match(STRICT_HISTORY_SPRIG_DATE_RE);
+        const layout = sprigMatch ? (sprigMatch[1] ?? sprigMatch[2] ?? "") : "";
+        if (
+            !sprigMatch
+            || !layout
+            || !STRICT_HISTORY_GO_LAYOUT_RE.test(layout)
+            || !/(?:2006|01|02|1|2)/.test(layout)
+            || /_2/.test(layout)
+        ) {
+            hasUnsupportedSyntax = true;
+            return "";
+        }
+        return layout.replace(/2006|01|02|1|2/g, (tok: string): string => {
+            if (tok === "2006") return yyyy;
+            if (tok === "01") return mm;
+            if (tok === "02") return dd;
+            if (tok === "1") return String(Number(mm));
+            if (tok === "2") return String(Number(dd));
+            return tok;
+        });
+    });
+    if (hasUnsupportedSyntax || rendered.includes("{") || rendered.includes("}")) {
+        return null;
+    }
+    const collapsed = rendered
+        .trim()
+        .replace(/\\+/g, "/")
+        .replace(/\/+/g, "/")
+        .replace(/\/+$/, "");
+    if (!collapsed) return null;
+    const normalized = collapsed.startsWith("/") ? collapsed : `/${collapsed}`;
+    return normalized === "/" ? null : normalized;
+}
+
+function isCompatibleHistoryDailyRow(
+    row: { id?: string; hpath?: string; ial?: string } | undefined,
+    targetDateKey: string,
+    targetYmd: string,
+): boolean {
+    if (!row) return true;
+    const ial = String(row.ial ?? "");
+    const ialMatches = [...ial.matchAll(/custom-dailynote-(\d{8})/g)];
+    if (ialMatches.some((m) => m[1] !== targetYmd)) return false;
+    const hpath = String(row.hpath ?? "");
+    if (/[（(]冲突|\(Conflicted|conflict/i.test(hpath)) return false;
+    const dateTail = hpath.match(/(\d{4}-\d{2}-\d{2})(?:\.[^/]+)?$/);
+    if (dateTail && dateTail[1] !== targetDateKey) return false;
+    return true;
+}
+
 /**
  * 双日期策略（bizDate vs recordedAt）定位目标日记文档：
  * 1. 当日或已有对应 bizDate 日记 → 写入该 bizDate 日记；
@@ -1339,11 +1420,25 @@ export async function resolveTargetDailyNoteDoc(
         knownEcosystemNotebookIds?: ReadonlySet<string>;
     },
 ): Promise<{ docId: string; isBackdateToToday: boolean }> {
+    if (!isValidIsoDate(bizDate)) {
+        throw new Error(`非法业务日期格式: ${String(bizDate)}`);
+    }
     const today = localYmdToday();
     const targetYmd = bizDate.replace(/-/g, "");
     const sqlFn = options?.transport?.sql ?? ((stmt: string) => sql(stmt));
-    const notebooks = await listNotebooks().catch(() => []);
-    const { isRegisteredEcosystemNotebook } = await import("./ecosystem-notebooks");
+    let notebooks: NotebookInfo[];
+    try {
+        notebooks = await listNotebooks();
+    } catch (err: any) {
+        if (options?.transport && !hasCustomTransport() && err?.code === "ERR_PACKAGE_PATH_NOT_EXPORTED") {
+            notebooks = [];
+        } else {
+            throw err;
+        }
+    }
+    if (!Array.isArray(notebooks)) {
+        throw new Error("获取思源笔记本列表失败");
+    }
     const openNotebookIds = new Set(notebooks.filter((nb) => !nb.closed).map((nb) => nb.id));
     const nonPluginOpenIds = new Set(
         notebooks.filter((nb) => !nb.closed && !isRegisteredEcosystemNotebook(nb, options?.knownEcosystemNotebookIds)).map((nb) => nb.id),
@@ -1361,66 +1456,184 @@ export async function resolveTargetDailyNoteDoc(
         return String((preferred ?? validRows[0]).id);
     };
 
-    // 先查目标日期是否已有思源日记（排除已关闭笔记本，按创建时间升序稳定选择）
-    try {
-        const existingRows = await sqlFn(
-            `SELECT DISTINCT b.id, b.root_id, b.box FROM attributes a JOIN blocks b ON b.id = a.block_id WHERE a.name = 'custom-dailynote-${escapeSqlLiteral(targetYmd)}' AND b.type='d' ORDER BY b.created ASC, b.id ASC`,
-        );
-        const picked = pickDiaryDocFromRows(existingRows);
-        if (picked) {
-            return { docId: picked, isBackdateToToday: false };
-        }
-    } catch { /* ignore */ }
+    // 先查目标日期是否已有思源日记（排除已关闭笔记本，按创建时间升序稳定选择；SQL 失败严格 fail-closed）
+    const existingRows = await sqlFn(
+        `SELECT DISTINCT b.id, b.root_id, b.box FROM attributes a JOIN blocks b ON b.id = a.block_id WHERE a.name = 'custom-dailynote-${escapeSqlLiteral(targetYmd)}' AND b.type='d' ORDER BY b.created ASC, b.id ASC`,
+    );
+    if (!Array.isArray(existingRows)) {
+        throw new Error("查询目标日期日记失败");
+    }
+    const picked = pickDiaryDocFromRows(existingRows);
+    if (picked) {
+        return { docId: picked, isBackdateToToday: false };
+    }
 
     if (bizDate !== today && options?.createHistoryDiaryDoc) {
-        const nbs = hasNbCatalog ? notebooks : await listNotebooks();
-        const openNb = nbs.find((nb) => !nb.closed && !isRegisteredEcosystemNotebook(nb, options?.knownEcosystemNotebookIds)) || nbs.find((nb) => !nb.closed);
-        if (openNb) {
-            const [y, m] = bizDate.split("-");
-            const docId = await createDocWithMd(openNb.id, `/daily note/${y}/${y}-${m}/${bizDate}`, `# ${bizDate}`);
-            await setBlockAttrs(docId, { [`custom-dailynote-${targetYmd}`]: targetYmd }).catch(() => undefined);
-            return { docId, isBackdateToToday: false };
+        let localDailyNbId = "";
+        try {
+            const w = typeof window !== "undefined" ? (window as any) : undefined;
+            const rawLocal = w?.siyuan?.storage?.["local-dailynoteid"];
+            if (typeof rawLocal === "string") localDailyNbId = rawLocal.trim();
+        } catch { /* ignore */ }
+
+        const openNb =
+            (localDailyNbId ? notebooks.find((nb) => nb.id === localDailyNbId && !nb.closed && !isRegisteredEcosystemNotebook(nb, options?.knownEcosystemNotebookIds)) : undefined) ||
+            notebooks.find((nb) => !nb.closed && !isRegisteredEcosystemNotebook(nb, options?.knownEcosystemNotebookIds)) ||
+            notebooks.find((nb) => !nb.closed);
+        if (!openNb) {
+            throw new Error("未找到可用开放笔记本，无法创建历史日记");
         }
+
+        const createdDocId = await withDailyNoteLock(`lvhome:history:${openNb.id}:${bizDate}`, async () => {
+            const reRows = await sqlFn(
+                `SELECT DISTINCT b.id, b.box FROM attributes a JOIN blocks b ON b.id = a.block_id WHERE a.name = 'custom-dailynote-${escapeSqlLiteral(targetYmd)}' AND b.type='d' AND b.box='${escapeSqlLiteral(openNb.id)}' ORDER BY b.created ASC, b.id ASC`,
+            );
+            if (!Array.isArray(reRows)) {
+                throw new Error("历史日记回查返回异常结构");
+            }
+            const rePicked = pickDiaryDocFromRows(reRows);
+            if (rePicked) return rePicked;
+
+            const confRes = await post<{ conf?: { dailyNoteSavePath?: unknown }; dailyNoteSavePath?: unknown }>(
+                "/api/notebook/getNotebookConf",
+                { notebook: openNb.id },
+                { retries: 0 },
+            );
+            const rawTpl = String(confRes?.conf?.dailyNoteSavePath ?? confRes?.dailyNoteSavePath ?? "").trim();
+            const targetHPath = expandHistoryDailyNoteSavePath(rawTpl, bizDate);
+            if (!targetHPath) {
+                throw new Error(`无法安全解析笔记本 ${openNb.id} 的 dailyNoteSavePath 模板`);
+            }
+
+            const checkExistingInNotebook = async (): Promise<string> => {
+                const hpathRes = await post<unknown>(
+                    "/api/filetree/getIDsByHPath",
+                    { notebook: openNb.id, path: targetHPath },
+                    { retries: 0 },
+                );
+                if (!Array.isArray(hpathRes) || hpathRes.some((id) => typeof id !== "string" || !id.trim())) {
+                    throw new Error("getIDsByHPath 返回异常结构");
+                }
+                if (hpathRes.length > 0) {
+                    const candidateId = String(hpathRes[0]).trim();
+                    const verifyRows = await sqlFn(
+                        `SELECT id, hpath, ial FROM blocks WHERE id='${escapeSqlLiteral(candidateId)}' LIMIT 1`,
+                    );
+                    if (!Array.isArray(verifyRows)) {
+                        throw new Error("历史日记校验查询失败");
+                    }
+                    if (verifyRows[0] && !isCompatibleHistoryDailyRow(verifyRows[0], bizDate, targetYmd)) {
+                        throw new Error(`历史日记路径 ${targetHPath} 已被其他日期占用`);
+                    }
+                    await setBlockAttrs(candidateId, { [`custom-dailynote-${targetYmd}`]: targetYmd }).catch(() => undefined);
+                    return candidateId;
+                }
+                const byAttrRows = await sqlFn(
+                    `SELECT DISTINCT b.id, b.box FROM attributes a JOIN blocks b ON b.id = a.block_id WHERE a.name = 'custom-dailynote-${escapeSqlLiteral(targetYmd)}' AND b.type='d' AND b.box='${escapeSqlLiteral(openNb.id)}' ORDER BY b.created ASC, b.id ASC`,
+                );
+                if (!Array.isArray(byAttrRows)) {
+                    throw new Error("历史日记属性回查失败");
+                }
+                return pickDiaryDocFromRows(byAttrRows);
+            };
+
+            const existingByPath = await checkExistingInNotebook();
+            if (existingByPath) return existingByPath;
+
+            try {
+                const docId = await createDocWithMd(openNb.id, targetHPath, `# ${bizDate}`, { retries: 0 });
+                await setBlockAttrs(docId, { [`custom-dailynote-${targetYmd}`]: targetYmd }).catch(() => undefined);
+                return docId;
+            } catch (err) {
+                // 写结果未知/异常后先在同本只读回查，确认已落盘则直接复用，防止重放双建
+                const recovered = await checkExistingInNotebook().catch(() => "");
+                if (recovered) return recovered;
+                if (isWriteResultUnknown(err)) {
+                    throw new Error(`历史日记创建结果未知且回查未命中 (${targetHPath})`);
+                }
+                throw err;
+            }
+        });
+
+        return { docId: createdDocId, isBackdateToToday: false };
     }
 
-    // 写入默认当日日记（优先复用 lv-notice-kit，但需实库核验未删除且不在已关闭/插件专属本，防删日记缓存滞留）
-    let todayDocId = "";
+    // 写入默认当日日记：统一委托 lv-notice-kit 三态探针与单飞建档，严禁绕过或宽正则兜底
+    if (hasNbCatalog && openNotebookIds.size === 0) {
+        throw new Error("工作区无可用开放笔记本，无法定位或创建思源默认当日日记");
+    }
+
+    let localTodayNb = "";
     try {
-        const { findTodayDailyNoteDocId } = await import("@/libs/lv-notice-kit");
-        const candidate = (await findTodayDailyNoteDocId().catch(() => null)) || "";
-        if (candidate) {
-            const liveCheck = await sqlFn(
-                `SELECT id, box FROM blocks WHERE id = '${escapeSqlLiteral(candidate)}' AND type='d' LIMIT 1`,
-            ).catch(() => null);
-            if (Array.isArray(liveCheck) && liveCheck[0]?.id) {
-                const box = String(liveCheck[0].box ?? "");
-                if (!hasNbCatalog || !box || openNotebookIds.has(box)) {
-                    todayDocId = String(liveCheck[0].id);
-                }
-            } else if (!Array.isArray(liveCheck)) {
-                todayDocId = candidate;
-            }
-        }
+        const w = typeof window !== "undefined" ? (window as any) : undefined;
+        const rawLocal = w?.siyuan?.storage?.["local-dailynoteid"];
+        if (typeof rawLocal === "string") localTodayNb = rawLocal.trim();
     } catch { /* ignore */ }
 
-    if (!todayDocId) {
-        const todayCompact = today.replace(/-/g, "");
-        try {
-            const rows = await sqlFn(
-                `SELECT DISTINCT b.id, b.box FROM attributes a JOIN blocks b ON b.id = a.block_id WHERE a.name = 'custom-dailynote-${escapeSqlLiteral(todayCompact)}' AND b.type='d' ORDER BY b.created ASC, b.id ASC`,
-            );
-            todayDocId = pickDiaryDocFromRows(rows);
-        } catch { /* ignore */ }
-    }
+    const preferredTodayNb = hasNbCatalog
+        ? (
+            (localTodayNb && nonPluginOpenIds.has(localTodayNb) ? localTodayNb : "") ||
+            notebooks.find((nb) => !nb.closed && !isRegisteredEcosystemNotebook(nb, options?.knownEcosystemNotebookIds))?.id ||
+            ""
+        )
+        : "";
 
-    if (!todayDocId) {
-        const nbs = hasNbCatalog ? notebooks : await listNotebooks().catch(() => []);
-        const openNb = nbs.find((nb) => !nb.closed && !/小驴/.test(nb.name)) || nbs.find((nb) => !nb.closed);
-        if (openNb) {
-            const { post } = await import("./siyuan-transport");
-            const created = await post<any>("/api/filetree/createDailyNote", { notebook: openNb.id }).catch(() => null);
-            todayDocId = typeof created === "string" ? created : String(created?.id ?? "");
+    const kitPostFn = async (endpoint: string, payload: Record<string, unknown>) => {
+        if (endpoint === "/api/query/sql" && options?.transport?.sql) {
+            try {
+                const rows = await options.transport.sql(String(payload?.stmt ?? ""));
+                return { code: 0, data: rows };
+            } catch (err) {
+                return { code: -1, msg: err instanceof Error ? err.message : String(err) };
+            }
         }
+        try {
+            const data = await post(endpoint, payload, { retries: 0 });
+            return { code: 0, data };
+        } catch (err) {
+            return {
+                code: err instanceof KernelError ? err.code : -1,
+                msg: err instanceof Error ? err.message : String(err),
+            };
+        }
+    };
+
+    const cacheScope = options?.transport ?? getTransportScope();
+    const probe = await findTodayDailyNoteProbe(preferredTodayNb || undefined, {
+        postFn: kitPostFn,
+        strictSprig: true,
+        skipNormalize: true,
+        cacheScope,
+    });
+
+    let todayDocId = "";
+    if (probe.status === "found") {
+        const liveCheck = await sqlFn(
+            `SELECT id, box FROM blocks WHERE id = '${escapeSqlLiteral(probe.docId)}' AND type='d' LIMIT 1`,
+        );
+        if (!Array.isArray(liveCheck)) {
+            throw new Error("核验当日日记存活性失败");
+        }
+        if (liveCheck.length === 0 || !liveCheck[0]?.id) {
+            throw new Error("探针命中的当日日记已不存在，已中止写入");
+        }
+        const box = String(liveCheck[0].box ?? "");
+        if (hasNbCatalog && box && (!openNotebookIds.has(box) || isRegisteredEcosystemNotebook({ id: box }, options?.knownEcosystemNotebookIds))) {
+            throw new Error("探针命中的当日日记位于已关闭或生态专属笔记本，已中止写入");
+        }
+        todayDocId = String(liveCheck[0].id);
+    } else if (probe.status === "confirmed-missing") {
+        if (hasNbCatalog && !preferredTodayNb) {
+            throw new Error("未找到可用的非生态开放日记本，拒绝创建当日日记");
+        }
+        todayDocId = (await findOrCreateTodayDailyNoteDocId(preferredTodayNb || undefined, {
+            postFn: kitPostFn,
+            strictSprig: true,
+            skipNormalize: true,
+            cacheScope,
+        })) || "";
+    } else {
+        throw new Error(`当日日记探测状态未知 (${probe.reason})，已中止写入`);
     }
 
     if (!todayDocId) {

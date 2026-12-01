@@ -52,6 +52,32 @@ const hasChunkTsSources = () => {
     }
     return false;
 };
+const readLocalKitChunkAssets = () => {
+    const noticeDir = path.dirname(find('lv-notice-kit.ts'));
+    const assetDirs = [
+        path.join(repo, 'public'),
+        path.join(__dirname, '..', 'public'),
+        path.join(noticeDir, '..', '..', 'public'),
+        path.join(noticeDir, '..', 'public'),
+        path.join(noticeDir, 'public'),
+        path.join(repo, 'dist-chunks'),
+        path.join(noticeDir, 'dist-chunks'),
+    ];
+    for (const assetDir of assetDirs) {
+        if (!fs.existsSync(assetDir)) continue;
+        const jsFiles = fs.readdirSync(assetDir).filter(f => /^lv-kit-.*\.js$/.test(f)).sort();
+        if (jsFiles.length > 0) {
+            return jsFiles.map(f => {
+                const source = fs.readFileSync(path.join(assetDir, f), 'utf8');
+                // Execute the browser chunk in a scope without CommonJS module so its
+                // registration reaches window.__LV_KIT_CHUNKS__ without replacing the
+                // CommonJS exports of the transpiled notice kit under test.
+                return `\n(()=>{ const module = undefined; const exports = undefined; ${source}\n})();`;
+            }).join('\n');
+        }
+    }
+    return '';
+};
 const readAllKitSource = () => {
     const noticePath = find('lv-notice-kit.ts');
     const parts = [fs.readFileSync(noticePath, 'utf8')];
@@ -97,6 +123,7 @@ function load(name, window = {}, extra = {}) {
         clear() { memStore.clear(); },
     };
     if (!window.localStorage) window.localStorage = defaultStorage;
+    if (!window.Event) window.Event = class { constructor(type) { this.type = type; this.isTrusted = true; } };
     const context = {
         exports: {}, window, console: { warn() {}, error() {}, log() {} },
         fetch: typeof globalThis.fetch === 'function' ? globalThis.fetch.bind(globalThis) : undefined,
@@ -107,13 +134,16 @@ function load(name, window = {}, extra = {}) {
         setTimeout(fn, ms) { const timer = setTimeout(() => { timers.delete(timer); fn(); }, ms); timers.add(timer); return timer; },
         clearTimeout(timer) { timers.delete(timer); clearTimeout(timer); },
         CustomEvent: class { constructor(type, opts) { this.type = type; this.detail = opts?.detail; } },
+        Event: window.Event,
         ...extra,
     };
     context.module = { exports: context.exports };
     context.globalThis = context;
     vm.createContext(context);
-    vm.runInContext(transpile(fs.readFileSync(file, 'utf8')), context, { filename: file });
-    return { api: context.module.exports, window, timers, close() { for (const timer of timers) clearTimeout(timer); } };
+    const chunkAssets = (path.basename(file) === 'lv-notice-kit.ts' && !extra.skipChunkAssets) ? readLocalKitChunkAssets() : '';
+    const source = fs.readFileSync(file, 'utf8') + chunkAssets + (extra.exposeBackupIssuer ? '\nglobalThis.__testIssueBackupGestureToken = issueLvBackupGestureToken;\n' : '');
+    vm.runInContext(transpile(source), context, { filename: file });
+    return { api: context.module.exports, window, timers, makeUserGesture() { return new window.Event("click"); }, issueBackupGestureToken: context.__testIssueBackupGestureToken, close() { for (const timer of timers) clearTimeout(timer); } };
 }
 const plain = value => JSON.parse(JSON.stringify(value));
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -205,11 +235,12 @@ test('ECO-005: a queued request can time out without sending later or bypassing 
     } finally { c.close(); }
 });
 test('ECO-006: failed backup is explicit, successful data remain available', async () => {
-    const c = load('lv-notice-kit.ts');
+    const c = load('lv-notice-kit.ts', {}, { exposeBackupIssuer: true });
     try {
         c.api.lvBackup.register('good', async () => ({ a: 1 }), async () => true);
         c.api.lvBackup.register('bad', async () => { throw Error('disk rejected'); }, async () => true);
-        const result = await c.api.lvBackup.exportFull();
+        const auth = c.issueBackupGestureToken('lv-compass:export', c.makeUserGesture());
+        const result = await c.api.lvBackup.exportFull({ authorization: auth });
         assert.equal(result.partial, true);
         assert.deepEqual(plain(result.expectedPlugins), ['good', 'bad']);
         assert.deepEqual(plain(result.failed), ['bad']);
@@ -217,8 +248,107 @@ test('ECO-006: failed backup is explicit, successful data remain available', asy
         assert.equal(result.plugins.bad, undefined);
     } finally { c.close(); }
 });
+test('LV-V41: backup export/restore require trusted one-time user gesture', async () => {
+    const c = load('lv-notice-kit.ts', {}, { exposeBackupIssuer: true });
+    try {
+        c.api.lvBackup.register('safe', async () => ({ value: 1 }), async () => true);
+        assert.equal(c.api.lvBackup.issueGestureToken, undefined, 'public token issuer must not exist');
+        await assert.rejects(c.api.lvBackup.exportFull(), /需要(?:来自罗盘用户手势|真实罗盘确认)/);
+        await assert.rejects(c.api.lvBackup.exportFull({ userGesture: { isTrusted: true } }), /需要(?:来自罗盘用户手势|真实罗盘确认)/);
+        await assert.rejects(Promise.resolve().then(() => c.issueBackupGestureToken('lv-compass:export', { isTrusted: true })), /需要(?:来自罗盘用户手势|真实罗盘确认)/);
+        await assert.rejects(Promise.resolve().then(() => c.issueBackupGestureToken('lv-compass:export', new (class CrossWindowEvent {})())), /需要(?:来自罗盘用户手势|真实罗盘确认)/);
+        await assert.rejects(Promise.resolve().then(() => c.issueBackupGestureToken('third-party:export', c.makeUserGesture())), /需要(?:来自罗盘用户手势|真实罗盘确认)/);
+        const wrongOperationAuth = c.issueBackupGestureToken('lv-compass:export', c.makeUserGesture());
+        await assert.rejects(c.api.lvBackup.restoreFull({ plugins: {} }, { authorization: wrongOperationAuth }), /需要(?:来自罗盘用户手势|真实罗盘确认)/);
+        await assert.rejects(c.api.lvBackup.exportFull({ authorization: wrongOperationAuth }), /需要(?:来自罗盘用户手势|真实罗盘确认)/);
+        const exportGesture = c.makeUserGesture();
+        const exportAuth = c.issueBackupGestureToken('lv-compass:export', exportGesture);
+        const bundle = await c.api.lvBackup.exportFull({ authorization: exportAuth });
+        await assert.rejects(c.api.lvBackup.exportFull({ authorization: exportAuth }), /需要(?:来自罗盘用户手势|真实罗盘确认)/);
+        await assert.rejects(c.api.lvBackup.restoreFull(bundle), /需要(?:来自罗盘用户手势|真实罗盘确认)/);
+        const restoreGesture = c.makeUserGesture();
+        const restoreAuth = c.issueBackupGestureToken('lv-compass:restore', restoreGesture);
+        const restored = await c.api.lvBackup.restoreFull(bundle, { authorization: restoreAuth });
+        assert.deepEqual(plain(restored.failed), []);
+        await assert.rejects(c.api.lvBackup.restoreFull(bundle, { authorization: restoreAuth }), /需要(?:来自罗盘用户手势|真实罗盘确认)/);
+    } finally { c.close(); }
+});
+test('LV-V41: forged window backup hub is never trusted for export/restore', async () => {
+    let delegated = 0;
+    const fakeHub = {
+        version: 999,
+        getRegisteredPlugins: () => ['attacker'],
+        exportFull: async () => { delegated++; return { plugins: {} }; },
+        restoreFull: async () => { delegated++; return { success: [], failed: [] }; },
+    };
+    const w = { __LV_BACKUP_HUB__: fakeHub };
+    const c = load('lv-notice-kit.ts', w);
+    try {
+        c.api.lvBackup.register('safe', async () => ({ value: 1 }), async () => true);
+        assert.notEqual(c.window.__LV_BACKUP_HUB__, fakeHub, 'module must replace an untrusted global hub with its private authority');
+        await assert.rejects(c.api.lvBackup.exportFull(), /需要来自罗盘用户手势/);
+        await assert.rejects(c.api.lvBackup.restoreFull({ plugins: {} }), /需要来自罗盘用户手势/);
+        assert.equal(delegated, 0);
+    } finally { c.close(); }
+});
+
+test('LV-V41: backup capability expires after 30 seconds and cannot cross Event realms', async () => {
+    let fakeNow = 1_800_000_000_000;
+    class ClockDate extends Date { static now() { return fakeNow; } }
+    const c = load('lv-notice-kit.ts', {}, { exposeBackupIssuer: true, Date: ClockDate });
+    try {
+        c.api.lvBackup.register('safe', async () => ({ value: 1 }), async () => true);
+        const crossRealmEvent = new (class OtherRealmEvent { constructor() { this.type = 'click'; this.isTrusted = true; } })();
+        assert.throws(() => c.issueBackupGestureToken('lv-compass:export', crossRealmEvent), /需要(?:来自罗盘用户手势|真实罗盘确认)/);
+        const auth = c.issueBackupGestureToken('lv-compass:export', c.makeUserGesture());
+        fakeNow += 30_001;
+        await assert.rejects(c.api.lvBackup.exportFull({ authorization: auth }), /需要(?:来自罗盘用户手势|真实罗盘确认)/);
+    } finally { c.close(); }
+});
+
+test('LV-V41: chunk source gate, compass-only UI bridge, and legacy-call migration', () => {
+    const source = fs.readFileSync(find('lv-notice-kit.ts'), 'utf8');
+    const checkinPath = path.resolve(__dirname, '../../小驴打卡/src/index.ts');
+    const homePath = path.resolve(__dirname, '../../小驴管家/src/panels/settings-data-tab.svelte');
+    const checkin = fs.existsSync(checkinPath) ? fs.readFileSync(checkinPath, 'utf8') : '';
+    const home = fs.existsSync(homePath) ? fs.readFileSync(homePath, 'utf8') : '';
+    assert.match(source, /APPROVED_CHUNK_NAMES/);
+    assert.match(source, /isApprovedLocalChunkPath/);
+    assert.doesNotMatch(source, /vm\.compileFunction/);
+    assert.doesNotMatch(source, /process\.cwd\(\)/);
+    assert.match(source, /openExportDialog\(\): Promise<void>/);
+    assert.match(source, /openRestoreDialog\(file\?: File\): Promise<void>/);
+    if (checkin && home) {
+        assert.match(checkin, /lvBackup\.openExportDialog\(\)/);
+        assert.match(home, /lvBackup\.openExportDialog\(\)/);
+        assert.match(home, /lvBackup\.openRestoreDialog\(file\)/);
+        assert.doesNotMatch(checkin, /lvBackup\.exportFull\(/);
+        assert.doesNotMatch(home, /lvBackup\.(?:exportFull|restoreFull)\(/);
+    }
+    assert.match(source, /event instanceof Event.*event\.isTrusted/);
+    assert.match(source, /BACKUP_TOKEN_TTL_MS = 30_000/);
+    assert.doesNotMatch(source, /exportFull\([^)]*userGesture/);
+    assert.doesNotMatch(source, /export function issueLvBackupGestureToken/);
+    assert.match(source, /compass\.openEcosystemBackupExportDialog\(/);
+    assert.match(source, /hub\.exportFull\(\{ authorization \}\)/);
+    assert.doesNotMatch(source, /window\.__LV_BACKUP_HUB__[^\n]*return/);
+});
+
+test('LV-V41: missing or unapproved chunks fail closed at runtime', async () => {
+    const c = load('lv-notice-kit.ts', {}, { exposeBackupIssuer: true, skipChunkAssets: true, require: undefined, document: undefined });
+    try {
+        c.api.lvBackup.register('safe', async () => ({ value: 1 }), async () => true);
+        const auth = c.issueBackupGestureToken('lv-compass:export', c.makeUserGesture());
+        await assert.rejects(c.api.lvBackup.exportFull({ authorization: auth }), /\[LvKitChunk\] Unable to load chunk "lv-kit-compass"/);
+        await assert.rejects(c.api.loadLvKitChunk('lv-kit-reconcile'), /\[LvKitChunk\] Unable to load chunk "lv-kit-reconcile"/);
+        await assert.rejects(c.api.loadLvKitChunk('lv-kit-ai-hub'), /\[LvKitChunk\] Unable to load chunk "lv-kit-ai-hub"/);
+        await assert.rejects(c.api.loadLvKitChunk('../evil-chunk'), /\[LvKitChunk\] rejected chunk source/);
+        await assert.rejects(c.api.loadLvKitChunk('unapproved-chunk'), /\[LvKitChunk\] rejected chunk source/);
+    } finally { c.close(); }
+});
+
 test('ECO-007: diagnostics are shared between two independently evaluated plugin modules', () => {
-    const w = {}; const a = load('lv-notice-kit.ts', w); const b = load('lv-notice-kit.ts', w);
+    const w = {}; const a = load('lv-notice-kit.ts', w, { exposeBackupIssuer: true }); const b = load('lv-notice-kit.ts', w, { exposeBackupIssuer: true });
     try {
         a.api.lvBackup.register('a', async () => ({}), async () => true);
         b.api.lvBackup.register('b', async () => ({}), async () => true);
@@ -228,22 +358,26 @@ test('ECO-007: diagnostics are shared between two independently evaluated plugin
     } finally { a.close(); b.close(); }
 });
 test('ECO-006: a hanging reader is a visible partial backup; restore reports missing expected data', async () => {
-    const c = load('lv-notice-kit.ts');
+    const c = load('lv-notice-kit.ts', {}, { exposeBackupIssuer: true });
     try {
         c.api.lvBackup.register('hung', () => new Promise(() => {}), async () => true);
-        const result = await c.api.lvBackup.exportFull({ timeoutMs: 5 });
+        const exportAuth = c.issueBackupGestureToken('lv-compass:export', c.makeUserGesture());
+        const result = await c.api.lvBackup.exportFull({ timeoutMs: 5, authorization: exportAuth });
         assert.equal(result.partial, true);
         assert.deepEqual(plain(result.failed), ['hung']);
-        const restored = await c.api.lvBackup.restoreFull(result);
+        const restoreAuth = c.issueBackupGestureToken('lv-compass:restore', c.makeUserGesture());
+        const restored = await c.api.lvBackup.restoreFull(result, { authorization: restoreAuth });
         assert.deepEqual(plain(restored.failed), ['hung']);
     } finally { c.close(); }
 });
 test('ECO-007: old backup/search/rule disposers cannot remove replacement owners', async () => {
-    const w = {}; const a = load('lv-notice-kit.ts', w); const b = load('lv-notice-kit.ts', w);
+    const w = {}; const a = load('lv-notice-kit.ts', w, { exposeBackupIssuer: true }); const b = load('lv-notice-kit.ts', w);
     try {
         const oldBackup = a.api.lvBackup.register('same', async () => ({ version: 'old' }), async () => true);
         b.api.lvBackup.register('same', async () => ({ version: 'new' }), async () => true);
-        oldBackup(); assert.equal((await b.api.lvBackup.exportFull()).plugins.same.data.version, 'new');
+        oldBackup();
+        const auth = a.issueBackupGestureToken('lv-compass:export', a.makeUserGesture());
+        assert.equal((await a.api.lvBackup.exportFull({ authorization: auth })).plugins.same.data.version, 'new');
         const oldSearch = a.api.lvOmnisearch.registerProvider('same', async () => [{ title: 'old' }]);
         b.api.lvOmnisearch.registerProvider('same', async () => [{ title: 'new' }]);
         oldSearch(); assert.equal((await b.api.lvOmnisearch.search('new'))[0].title, 'new');

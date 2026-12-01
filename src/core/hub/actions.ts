@@ -9,7 +9,7 @@
  */
 import type { Plugin } from "siyuan";
 import type { Reminder } from "@/types";
-import { listNotebooks, setCellResilient, sql } from "../siyuan";
+import { listNotebooks, setCellResilient } from "../siyuan";
 import { post } from "../siyuan-transport";
 import { addDays, calculateNextRecurrenceDate, localDateKey, parseDate } from "./rule";
 import { loadRuntime, persistRuntimeUnderLock, withRuntimeSaveLock, reminderKind, toggleReminderPinInRuntime, type HubRuntime, type HandledRecord } from "./runtime";
@@ -366,7 +366,7 @@ export async function resolveOpenNotebookForMemo(
     preferredNotebook?: string,
     knownEcosystemNotebookIds?: ReadonlySet<string>,
 ): Promise<string | undefined> {
-    const notebooks = await listNotebooks().catch(() => []);
+    const notebooks = await listNotebooks();
     if (!Array.isArray(notebooks) || notebooks.length === 0) return undefined;
     const open = notebooks.filter((nb) => !nb.closed);
     if (open.length === 0) return undefined;
@@ -375,48 +375,44 @@ export async function resolveOpenNotebookForMemo(
         const hit = open.find((nb) => nb.id === preferred && !isRegisteredEcosystemNotebook(nb, knownEcosystemNotebookIds));
         if (hit) return hit.id;
     }
-    const primary = open.find((nb) => !isRegisteredEcosystemNotebook(nb, knownEcosystemNotebookIds)) ?? open[0];
+    const primary = open.find((nb) => !isRegisteredEcosystemNotebook(nb, knownEcosystemNotebookIds));
     return primary?.id;
 }
 
 /**
- * 确保今日日记存在；新建时显式传入 `{ notebook }`，避免空参触发 `Field [notebook] is required`。
+ * 确保今日日记存在；直接委托 lv-notice-kit 三态探针与单飞建档，严禁无锁或吞错回退。
  */
 export async function ensureTodayDailyNoteForMemo(
     preferredNotebook?: string,
     today = new Date(),
     knownEcosystemNotebookIds?: ReadonlySet<string>,
 ): Promise<{ docId: string; notebookId: string } | null> {
-    const todayCompact = localDateKey(today).replace(/-/g, "");
-    const notebooks = await listNotebooks().catch(() => []);
-    const openIds = new Set(notebooks.filter((nb) => !nb.closed).map((nb) => nb.id));
-    const nonPluginIds = new Set(notebooks.filter((nb) => !nb.closed && !isRegisteredEcosystemNotebook(nb, knownEcosystemNotebookIds)).map((nb) => nb.id));
-    const hasNbCatalog = notebooks.length > 0;
-    try {
-        const existing = await sql<{ id?: string; box?: string }>(
-            `SELECT DISTINCT b.id, b.box FROM attributes a JOIN blocks b ON b.id = a.block_id WHERE a.name = 'custom-dailynote-${todayCompact}' AND b.type='d' ORDER BY b.created ASC, b.id ASC`,
-        );
-        if (Array.isArray(existing) && existing.length > 0) {
-            const validRows = existing.filter((r) => r?.id && (!hasNbCatalog || !r.box || openIds.has(String(r.box))));
-            const preferred = validRows.find((r) => !hasNbCatalog || !r.box || nonPluginIds.has(String(r.box))) ?? validRows[0];
-            if (preferred?.id) {
-                const notebookId = preferred.box || (await resolveOpenNotebookForMemo(preferredNotebook)) || "";
-                return { docId: String(preferred.id), notebookId };
-            }
+    const trimmedPref = preferredNotebook?.trim() || "";
+    const targetNotebook = trimmedPref || (await resolveOpenNotebookForMemo(undefined, knownEcosystemNotebookIds)) || "";
+    if (!targetNotebook) return null;
+
+    const { findOrCreateTodayDailyNoteDocId } = await import("@/libs/lv-notice-kit");
+    const { KernelError, getTransportScope } = await import("../siyuan-transport");
+    const postFn = async (endpoint: string, payload: Record<string, unknown>) => {
+        try {
+            const data = await post(endpoint, payload, { retries: 0 });
+            return { code: 0, data };
+        } catch (err) {
+            return {
+                code: err instanceof KernelError ? err.code : -1,
+                msg: err instanceof Error ? err.message : String(err),
+            };
         }
-    } catch {
-        /* fallback to notebook probe */
-    }
-    const notebookId = await resolveOpenNotebookForMemo(preferredNotebook);
-    if (!notebookId) return null;
-    try {
-        const created = await post<{ id?: string } | string>("/api/filetree/createDailyNote", { notebook: notebookId });
-        const docId = typeof created === "string" ? created : String(created?.id ?? "");
-        if (!docId) return null;
-        return { docId, notebookId };
-    } catch {
-        return null;
-    }
+    };
+
+    const docId = await findOrCreateTodayDailyNoteDocId(targetNotebook, today, {
+        postFn,
+        strictNotebook: Boolean(trimmedPref),
+        strictSprig: true,
+        cacheScope: getTransportScope(),
+    });
+    if (!docId) return null;
+    return { docId, notebookId: targetNotebook };
 }
 
 export async function addMemoWithMeta(

@@ -1,3 +1,11 @@
+## v2026.12.0 - 2026-12-01
+
+### 生态 2026.12.0 安全止血与底座一致性升级 · P0/P1 并发写盘止血、容灾校验与严格闭库拦截
+> 承接 `v2026.11.1` 统一日历版本序列，全生态 8 款插件同步晋级 `2026.12.0`。
+
+- **P0/P1 数据安全止血与容灾校验强化**：加固 `diary-envelope.ts`、`doc-sync.ts`、`hub/actions.ts`、`provision-adoption.ts`、`provision-common.ts`、`siyuan-transport.ts` 与 `settings-data-tab.svelte` 写盘防线与异常隔离，补齐 `p0-p1-hemostasis-regressions.test.ts` 与 `/api/notebook/lsNotebooks` 测试桩；
+- **全生态 `lv-kit` 底座同步**：同步 `lv-kit-compass.js`（`listOpenNotebooksStrict` 严格 Fail-Closed 闭库拦截）、`lv-kit-reconcile.js`、`lv-notice-kit.ts` 与 `lv-ai-router.ts`，保持 `disabledInPublish: true` 与 0 `:has(`。
+
 ## v2026.11.1 - 2026-11-30
 
 ### 生态 v4.1 统一日历版本里程碑 · 并发写锁串行化、到期提醒去重、闭库解锁核查与生态笔记本精确匹配

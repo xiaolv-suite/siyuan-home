@@ -8,10 +8,10 @@
 
 家庭私有资料沉淀 · 成员中心视角 · 客观规则衍生提醒 · 闭环业务办理
 
-**当前版本：v2026.11.1** ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
+**当前版本：v2026.12.0** ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.11.1-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.0-blue)](./CHANGELOG.md)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
 [![License: MIT](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
 
@@ -25,16 +25,15 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.11.1 · 2026-11-30 生态 v4.1 统一日历版）
+## 🚀 本次更新要点（v2026.12.0 · 2026-12-01 安全止血与底座一致性版）
 
-> 全生态 8 款插件自本版起统一启用 `YYYY.M.N` 日历版本号。
-
-- **并发写锁与多机对账加固**：`lv-exam:stats` 经 `withRuntime` 串行写盘防覆盖，`reconcileDeviceShard` 接入 `withDocLock` 互斥锁；
-- **提醒去重、闭库核查与精确匹配**：`expiring-item` 同日单条去重、健康检查解锁已关闭笔记本重查、生态笔记本按 ID/全名精确匹配；
-- **全生态 `lv-kit` v4.1 底座同步**：同步 `openExternalUrl` `http/https` 白名单与去全局挂载、AI 路由路径闸门及底座防重入加固，保持 `disabledInPublish: true` 与 0 `:has(`。
+- **P0/P1 数据安全止血与容灾校验强化**：加固 `diary-envelope.ts`、`doc-sync.ts`、`hub/actions.ts`、`provision-adoption.ts`、`provision-common.ts`、`siyuan-transport.ts` 与 `settings-data-tab.svelte` 写盘防线，补齐止血回归与 `/api/notebook/lsNotebooks` 测试桩；
+- **全生态 `lv-kit` 底座同步**：同步 `lv-kit-compass.js`（`listOpenNotebooksStrict` 严格 Fail-Closed 闭库拦截）、`lv-kit-reconcile.js`、`lv-notice-kit.ts` 与 `lv-ai-router.ts`，保持 `disabledInPublish: true` 与 0 `:has(`。
 
 <details>
-<summary>展开查看历史版本更新记录（v0.5.206 及更早版本 · 完整记录见 CHANGELOG.md）</summary>
+<summary>展开查看历史版本更新记录（v2026.11.1 及更早版本 · 完整记录见 CHANGELOG.md）</summary>
+
+- **v2026.11.1**：生态 v4.1 统一日历版本里程碑 · 并发写锁串行化、到期提醒去重、闭库解锁核查与生态笔记本精确匹配。
 
 - **v0.5.206**：v4.0.1 底座开关思源磁盘持久化（防动态端口重启复位）与块助手资产库上架「超级块制卡」。
 

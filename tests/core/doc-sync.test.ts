@@ -451,6 +451,7 @@ describe("doc-sync (LifeLog 标准语法、年/月/日倒序可折叠大纲与�
 
     it("回归（P1）：未初始化当日日记时 appendMemoToDailyNote 自动探测开放笔记本传 { notebook }，绝不空参调用报 Field [notebook] is required", async () => {
         const calls: Array<{ url: string; body: any }> = [];
+        const zoneBlocks: Array<{ id: string; type: string; subType?: string; content?: string; markdown?: string; ial?: string }> = [];
         setTransport(async (url, body) => {
             calls.push({ url, body });
             if (url === "/api/query/sql") return { code: 0, data: [] };
@@ -465,21 +466,53 @@ describe("doc-sync (LifeLog 标准语法、年/月/日倒序可折叠大纲与�
                     },
                 };
             }
+            if (url === "/api/notebook/getNotebookConf") {
+                return { code: 0, data: { conf: { dailyNoteSavePath: "/daily/2026-12-01" } } };
+            }
+            if (url === "/api/template/renderSprig") {
+                return { code: 0, data: "/daily/2026-12-01" };
+            }
+            if (url === "/api/filetree/getIDsByHPath") {
+                return { code: 0, data: [] };
+            }
             if (url === "/api/filetree/createDailyNote") {
                 if (!body?.notebook) throw new Error("Field [notebook] is required");
-                return { code: 0, data: { id: "20261125000000-newdaily" } };
+                return { code: 0, data: { id: "20261201000000-newdaily" } };
+            }
+            if (url === "/api/block/getChildBlocks") {
+                return { code: 0, data: zoneBlocks };
             }
             if (url === "/api/block/appendBlock") {
-                return { code: 0, data: [{ doOperations: [{ id: "20261125000001-memo1" }] }] };
+                const isZone = String(body?.data || "").includes("小驴记录");
+                const blkId = isZone ? "20261201000001-zonehd1" : "20261201000002-app1";
+                zoneBlocks.push({
+                    id: blkId,
+                    type: isZone ? "h" : "p",
+                    subType: isZone ? "h4" : "p",
+                    content: String(body?.data || ""),
+                    ial: isZone ? '{: custom-lv-diary-zone="1" fold="1"}' : "",
+                });
+                return { code: 0, data: [{ doOperations: [{ id: blkId }] }] };
+            }
+            if (url === "/api/block/insertBlock") {
+                const blkId = "20261201000003-memo1";
+                zoneBlocks.push({
+                    id: blkId,
+                    type: "l",
+                    markdown: String(body?.data || ""),
+                    ial: '{: custom-lvhome="1" custom-lvhome-memo="m-1"}',
+                });
+                return { code: 0, data: [{ doOperations: [{ id: blkId }] }] };
             }
             return { code: 0, data: null };
         });
 
-        const res = await appendMemoToDailyNote({}, { title: "预约洗牙", dueDate: "2026-11-26", id: "m-1" });
+        const res = await appendMemoToDailyNote({}, { title: "预约洗牙", dueDate: "2026-12-01", id: "m-1" });
         expect(res.ok).toBe(true);
-        expect(res.docId).toBe("20261125000000-newdaily");
+        expect(res.docId).toBe("20261201000000-newdaily");
+        expect(res.blockId).toBe("20261201000003-memo1");
         const createCall = calls.find((c) => c.url === "/api/filetree/createDailyNote");
-        expect(createCall?.body).toEqual({ notebook: "nb-main-open" });
+        expect(createCall?.body?.notebook).toBe("nb-main-open");
     });
 
     it("回归（P1）：工作区无开放笔记本时 appendMemoToDailyNote 优雅降级返回 ok=false，绝不空参触发红错", async () => {

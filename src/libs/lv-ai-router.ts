@@ -1568,8 +1568,15 @@ export class UserCustomAiProvider {
             });
 
             if (!resp.ok) {
-                const errBody = await resp.text().catch(() => "");
-                throw new Error(`用户自配 API 请求失败 [HTTP ${resp.status}]: ${errBody.slice(0, 200)}`);
+                const statusLabel = resp.status === 401 ? "认证失败"
+                    : resp.status === 403 ? "权限拒绝"
+                    : resp.status === 404 ? "接口不存在"
+                    : resp.status === 408 ? "请求超时"
+                    : resp.status === 429 ? "请求过于频繁"
+                    : resp.status >= 500 ? "服务端异常"
+                    : resp.status >= 400 ? "请求错误"
+                    : "异常响应";
+                throw new Error(`用户自配 API ${statusLabel} [HTTP ${resp.status}]`);
             }
 
             const data = await resp.json();
@@ -1714,8 +1721,15 @@ export class OllamaAiProvider {
             });
 
             if (!resp.ok) {
-                const errTxt = await resp.text().catch(() => "");
-                throw new Error(`Ollama 响应异常 [HTTP ${resp.status}]: ${errTxt.slice(0, 200)}`);
+                const statusLabel = resp.status === 401 ? "认证失败"
+                    : resp.status === 403 ? "权限拒绝"
+                    : resp.status === 404 ? "接口不存在"
+                    : resp.status === 408 ? "请求超时"
+                    : resp.status === 429 ? "请求过于频繁"
+                    : resp.status >= 500 ? "服务端异常"
+                    : resp.status >= 400 ? "请求错误"
+                    : "异常响应";
+                throw new Error(`Ollama ${statusLabel} [HTTP ${resp.status}]`);
             }
 
             const data = await resp.json();

@@ -15,7 +15,6 @@ import {
     foldBlock,
     getBlockKramdown,
     getChildBlocks,
-    renderLedgerAll,
     removeDoc,
     sql,
     updateBlock,
@@ -249,7 +248,8 @@ export function extractUserCustomBlocks(kramdown: string, docId: string): string
 }
 
 /**
- * 原地更新专用汇总文档 `/📒 日常流水与备忘` 的顶级大纲与段落，保留用户手写双链块并恢复已折叠的年/月/日标题
+ * 原地更新专用汇总文档 `/📒 日常流水与备忘` 的顶级大纲与段落，保留用户手写双链块并恢复已折叠的年/月/日标题；
+ * 读取既有 Kramdown 失败或返回异常结构时严格 Fail-Closed 抛错中止，严禁以空 userBlocks 覆写擦除手写块。
  */
 export async function replaceJournalDocPreservingFolds(
     docId: string,
@@ -257,16 +257,13 @@ export async function replaceJournalDocPreservingFolds(
 ): Promise<void> {
     return withDocLock(docId, async () => {
         await enqueueSectionWrite(`doc:${docId}`, async () => {
-            let foldedIds = new Set<string>();
-            let userBlocks: string[] = [];
-            try {
-                const prev = await getBlockKramdown(docId, { retries: 0 });
-                const prevKd = prev?.kramdown ?? "";
-                foldedIds = extractFoldedBlockIds(prevKd);
-                userBlocks = extractUserCustomBlocks(prevKd, docId);
-            } catch {
-                /* 文档初次写入或读取不可用时无需恢复折叠 */
+            const prev = await getBlockKramdown(docId, { retries: 0 });
+            if (!prev || typeof prev !== "object" || typeof prev.kramdown !== "string") {
+                throw new Error(`读取文档 ${docId} Kramdown 失败或结构异常，拒绝整篇覆写`);
             }
+            const prevKd = prev.kramdown;
+            const foldedIds = extractFoldedBlockIds(prevKd);
+            const userBlocks = extractUserCustomBlocks(prevKd, docId);
 
             const finalMd = userBlocks.length > 0
                 ? `${markdown.trim()}\n\n${userBlocks.join("\n\n")}`
@@ -651,6 +648,28 @@ export interface FormatDailyJournalInput {
  * - 【年（H2）】➔【月（H3）】➔【日期（H4）】三级标题严格倒序排列，便于按年、按月一键折叠
  * - 每条流水均为独立标准 LifeLog 段落：`HH:mm 类型：内容 #标签 ((docId "台账 · 模块"))` + 稳定块 ID
  */
+function escapeMemoMarkdownText(raw: unknown): string {
+    return String(raw ?? "")
+        .replace(/[\r\n]+/g, " ")
+        .trim()
+        .replace(/([\\*_`\[\]{}])/g, "\\$1");
+}
+
+function sanitizeMemoTag(raw: unknown): string {
+    return String(raw ?? "")
+        .replace(/[\r\n\\*{}\[\]`]/g, "")
+        .trim()
+        .replace(/\s+/g, "_");
+}
+
+function sanitizeMemoDueDate(raw: unknown): string {
+    return String(raw ?? "").replace(/[\r\n`*{}\[\]\\]/g, "").trim();
+}
+
+function sanitizeIalAttrValue(raw: unknown): string {
+    return String(raw ?? "").replace(/[\r\n"'{}<>\\]/g, "").trim();
+}
+
 export function formatDailyJournalMarkdown(input: FormatDailyJournalInput): string {
     const { docId = "20260101000000-journal", memos = [], flowItems = [] } = input;
     const blockIdFor = (seedKey: string) => stableAvSeed(seedKey, docId);
@@ -668,11 +687,15 @@ export function formatDailyJournalMarkdown(input: FormatDailyJournalInput): stri
     const memosBodyId = blockIdFor("body:pending-memos");
     const memoLines: string[] = [];
     for (const m of activeMemos) {
+        const safeTitle = escapeMemoMarkdownText(m.title) || "生活备忘";
+        const safeDue = sanitizeMemoDueDate(m.dueDate);
+        const safeCat = sanitizeMemoTag(m.category);
+        const safeCyc = escapeMemoMarkdownText(m.cycle);
         const pri = m.priority === "high" ? " · 🔥 高优" : m.priority === "medium" ? " · ⚡ 中优" : m.priority === "low" ? " · 🌱 低优" : "";
-        const cat = m.category ? ` · #${m.category}` : "";
-        const cyc = m.cycle ? ` · 🔁 ${m.cycle}${m.recurrenceAnchor === "completion" ? "(按完成顺延)" : ""}` : "";
+        const cat = safeCat ? ` · #${safeCat}` : "";
+        const cyc = safeCyc ? ` · 🔁 ${safeCyc}${m.recurrenceAnchor === "completion" ? "(按完成顺延)" : ""}` : "";
         const amt = typeof (m as any).amount === "number" && (m as any).amount > 0 ? ` · 💰 ¥${(m as any).amount}` : "";
-        memoLines.push(`- [ ] **${m.title}** · 到期 \`${m.dueDate}\`${amt}${pri}${cat}${cyc}`);
+        memoLines.push(`- [ ] **${safeTitle}** · 到期 \`${safeDue}\`${amt}${pri}${cat}${cyc}`);
     }
     const memosSection = memoLines.length > 0
         ? `## 📌 待办备忘与周期事项（${activeMemos.length} 项）\n{: id="${memosH2Id}" custom-lvhome="1"}\n\n${memoLines.join("\n")}\n{: id="${memosBodyId}" custom-lvhome="1"}`
@@ -771,12 +794,13 @@ export function buildVehicleDiarySqlSectionMarkdown(): string {
 }
 
 /**
- * 将指定模块的 rowlogs 与续期历史按标准 LifeLog 格式同步写入对应 `/台账 · XXX` 思源文档底部
+ * 同步台账文档动态辅助区块（已彻底停用往 `/台账 · XXX` 文档底部原地覆写静态 `rowlogs` 超级块，
+ * 避免与日记流水双写及触发多端同步冲突；车辆台账保留既有动态 SQL 嵌入块 `vehicle-diary-sql`）。
  */
 export async function syncModuleDocSection(
     plugin: any,
     moduleId: string,
-    providedLogs?: RowLogs,
+    _providedLogs?: RowLogs,
 ): Promise<void> {
     if (!plugin?.settings?.dbRefs || moduleId === "adhoc" || moduleId === "members") return;
     const ref = plugin.settings.dbRefs[moduleId];
@@ -786,40 +810,6 @@ export async function syncModuleDocSection(
         if (moduleId === "vehicles") {
             await upsertDocSection(ref.docId, "vehicle-diary-sql", buildVehicleDiarySqlSectionMarkdown());
         }
-
-        const logs = providedLogs ?? (typeof plugin?.loadData === "function" ? await loadRowLogs(plugin) : {});
-        const renewHistory = plugin.runtime?.renewHistory ?? {};
-        const prefix = `${ref.avId}|`;
-        const hasModuleLogs = Object.keys(logs).some((k) => k.startsWith(prefix));
-        const hasRenews = Object.keys(renewHistory).length > 0;
-        const secId = sectionBlockId(ref.docId, "rowlogs");
-        if (!hasModuleLogs && !hasRenews && !knownSectionIds.has(secId)) return;
-
-        // 流水反链优先尝试指向今日日记正身，绝不主动创建独立流水文档
-        let journalDocId: string | undefined;
-        try {
-            const { findTodayDailyNoteDocId } = await import("@/libs/lv-notice-kit");
-            journalDocId = (await findTodayDailyNoteDocId().catch(() => null)) || undefined;
-        } catch { /* soft */ }
-
-        const membersDocId = plugin.settings.dbRefs?.members?.docId;
-        const read = await renderLedgerAll(ref.avId);
-        const modTitle = typeof plugin.i18nText === "function"
-            ? plugin.i18nText(`module.${moduleId}`)
-            : String(plugin.i18n?.[`module.${moduleId}`] ?? moduleId);
-        const md = formatModuleRowLogsMarkdown({
-            moduleTitle: modTitle,
-            avId: ref.avId,
-            rows: read.rows ?? [],
-            columns: ref.columns,
-            logs,
-            renewHistory,
-            members: plugin.settings.members,
-            journalDocId,
-            membersDocId,
-        });
-        if (!md) return;
-        await upsertDocSection(ref.docId, "rowlogs", md);
     } catch {
         /* 思源文档辅助区块同步失败不阻断主业务事务 */
     }
@@ -1002,7 +992,8 @@ export async function markMemoDoneInDailyNote(
 }
 
 /**
- * 当修改待办标题、到期日、优先级或分类时，联动更新思源日记中的对应任务块
+ * 当修改待办标题、到期日、优先级或分类时，联动更新思源日记中的对应任务块；
+ * 读取 getBlockKramdown 失败或返回空结构时严格 Fail-Closed 返回 false，严禁覆写擦除任务子段落。
  */
 export async function updateMemoInDailyNote(
     _plugin: any,
@@ -1010,23 +1001,26 @@ export async function updateMemoInDailyNote(
     patch: { title?: string; dueDate?: string; priority?: string; category?: string }
 ): Promise<boolean> {
     try {
-        const cleanId = String(memoId || "").replace(/^adhoc::/, "").trim();
+        const cleanId = sanitizeIalAttrValue(String(memoId || "").replace(/^adhoc::/, ""));
         if (!cleanId) return false;
         const { sql, updateBlock, getBlockKramdown } = await import("@/core/siyuan");
         const safeMemoId = cleanId.replace(/'/g, "''");
-        const rows = await sql<Array<{ id: string; content?: string; markdown?: string; ial?: string; root_id?: string }>>(
+        const rows = await sql<{ id: string; content?: string; markdown?: string; ial?: string; root_id?: string }>(
             `SELECT id, content, markdown, ial, root_id FROM blocks WHERE instr(ial, 'custom-lvhome-memo="${safeMemoId}"') > 0 LIMIT 1`
-        ).catch(() => []);
+        );
         const block = Array.isArray(rows) && rows[0]?.id ? rows[0] : null;
         if (!block) return false;
 
-        const kdRes = await getBlockKramdown(block.id, { retries: 0 }).catch(() => null);
-        const sourceMd = (kdRes?.kramdown && kdRes.kramdown.trim())
-            ? kdRes.kramdown
-            : (typeof block.markdown === "string" ? block.markdown : "");
-        const title = String(patch.title || "").replace(/[\r\n]+/g, " ").trim();
-        const due = patch.dueDate ? ` · 到期 \`${patch.dueDate}\`` : "";
-        const cat = patch.category ? ` #${String(patch.category).replace(/\s+/g, "_")}` : "";
+        const kdRes = await getBlockKramdown(block.id, { retries: 0 });
+        if (!kdRes || typeof kdRes.kramdown !== "string" || !kdRes.kramdown.trim()) {
+            return false;
+        }
+        const sourceMd = kdRes.kramdown;
+        const title = escapeMemoMarkdownText(patch.title || "");
+        const safeDue = sanitizeMemoDueDate(patch.dueDate);
+        const safeCat = sanitizeMemoTag(patch.category);
+        const due = safeDue ? ` · 到期 \`${safeDue}\`` : "";
+        const cat = safeCat ? ` #${safeCat}` : "";
         const pri = patch.priority === "high" ? " · 🔴 紧急" : patch.priority === "low" ? " · ⚪ 次要" : "";
         const markerMatch = /^\s*([-*+])\s*\[([ xX])\]/.exec(sourceMd);
         const listMarker = markerMatch?.[1] || "-";
@@ -1036,22 +1030,18 @@ export async function updateMemoInDailyNote(
         const defaultIal = `{: custom-lvhome="1"${memoIdAttr} }`;
         const headerLine = `${checkbox} **${title}**${due}${pri}${cat} #备忘`;
 
+        const lines = sourceMd.split(/\r?\n/);
+        // 保留任务项下的子段落与原有 IAL（仅更新首行待办文本）
+        const trailingLines = lines.slice(1);
+        const hasExistingIal = trailingLines.some((l) => /^\s*\{:.*\}\s*$/.test(l));
         let nextMd: string;
-        if (sourceMd) {
-            const lines = sourceMd.split(/\r?\n/);
-            // 保留任务项下的子段落与原有 IAL（仅更新首行待办文本）
-            const trailingLines = lines.slice(1);
-            const hasExistingIal = trailingLines.some((l) => /^\s*\{:.*\}\s*$/.test(l));
-            if (hasExistingIal) {
-                nextMd = [headerLine, ...trailingLines].join("\n");
-            } else {
-                const ialLine = block.ial && block.ial.trim().startsWith("{:") ? block.ial.trim() : defaultIal;
-                nextMd = trailingLines.length > 0
-                    ? [headerLine, ...trailingLines, ialLine].join("\n")
-                    : `${headerLine}\n${ialLine}`;
-            }
+        if (hasExistingIal) {
+            nextMd = [headerLine, ...trailingLines].join("\n");
         } else {
-            nextMd = `${headerLine}\n${defaultIal}`;
+            const ialLine = block.ial && block.ial.trim().startsWith("{:") ? block.ial.trim() : defaultIal;
+            nextMd = trailingLines.length > 0
+                ? [headerLine, ...trailingLines, ialLine].join("\n")
+                : `${headerLine}\n${ialLine}`;
         }
         await updateBlock(block.id, nextMd);
         return true;
@@ -1216,18 +1206,22 @@ export async function syncRowLogsToSiYuanDocs(plugin: any, logs?: RowLogs): Prom
 }
 
 /**
- * 新增待办备忘时，自动作为原生待办任务项增量追加至思源默认当日日记
+ * 新增待办备忘时，自动作为原生待办任务项增量追加至思源默认当日日记「#### 🐴 小驴记录」折叠区；
+ * insertBlock 失败或回执未确认落入折叠区内时严格 Fail-Closed 返回 { ok: false }，严禁回退根末尾 appendBlock。
  */
 export async function appendMemoToDailyNote(
     _plugin: any,
     memo: { title: string; dueDate: string; priority?: string; category?: string; id?: string; notebook?: string },
 ): Promise<{ ok: boolean; line?: string; docId?: string; blockId?: string }> {
     try {
-        const title = String(memo.title || "生活备忘").replace(/[\r\n]+/g, " ").trim();
-        const due = memo.dueDate ? ` · 到期 \`${memo.dueDate}\`` : "";
-        const cat = memo.category ? ` #${String(memo.category).replace(/\s+/g, "_")}` : "";
+        const title = escapeMemoMarkdownText(memo.title || "生活备忘") || "生活备忘";
+        const safeDue = sanitizeMemoDueDate(memo.dueDate);
+        const safeCat = sanitizeMemoTag(memo.category);
+        const safeMemoId = sanitizeIalAttrValue(memo.id);
+        const due = safeDue ? ` · 到期 \`${safeDue}\`` : "";
+        const cat = safeCat ? ` #${safeCat}` : "";
         const pri = memo.priority === "high" ? " · 🔴 紧急" : memo.priority === "low" ? " · ⚪ 次要" : "";
-        const memoIdAttr = memo.id ? ` custom-lvhome-memo="${memo.id}"` : "";
+        const memoIdAttr = safeMemoId ? ` custom-lvhome-memo="${safeMemoId}"` : "";
         const lineMd = `- [ ] **${title}**${due}${pri}${cat} #备忘\n{: custom-lvhome="1"${memoIdAttr} }`;
 
         const { ensureTodayDailyNoteForMemo } = await import("./hub/actions");
@@ -1236,9 +1230,27 @@ export async function appendMemoToDailyNote(
             return { ok: false, line: lineMd };
         }
 
-        // 铁律：待办备忘新建一律落入思源原生默认当日日记「#### 🐴 小驴记录」折叠区
-        let blockId = "";
-        try {
+        const listZoneChildren = async (zoneHeadingId: string, headingLevel: number) => {
+            const children = await getChildBlocks(ensured.docId, { retries: 0 }).catch(() => null);
+            if (!Array.isArray(children)) return null;
+            const zoneIdx = children.findIndex((c) => c?.id === zoneHeadingId);
+            if (zoneIdx < 0) return [];
+            const inZone: typeof children = [];
+            for (let i = zoneIdx + 1; i < children.length; i += 1) {
+                const ch = children[i];
+                if (!ch) continue;
+                const sub = String(ch.subType || ch.subtype || "");
+                if (ch.type === "h" || /^h[1-6]$/i.test(sub)) {
+                    const m = sub.match(/^h([1-6])$/i);
+                    const lvl = m ? Number(m[1]) : 6;
+                    if (lvl <= headingLevel) break;
+                }
+                inZone.push(ch);
+            }
+            return inZone;
+        };
+
+        return await withDocLock(ensured.docId, async () => {
             const { ensureXiaolvDiaryZone } = await import("@/libs/lv-notice-kit");
             const { post } = await import("./siyuan-transport");
             const zonePostFn = async (endpoint: string, payload: Record<string, unknown>) => {
@@ -1250,19 +1262,73 @@ export async function appendMemoToDailyNote(
                 }
             };
             const zone = await ensureXiaolvDiaryZone(ensured.docId, { postFn: zonePostFn });
-            const insData = await post<any>("/api/block/insertBlock", {
-                dataType: "markdown",
-                previousID: zone.anchorBlockId,
-                parentID: ensured.docId,
-                data: lineMd,
-            }, { retries: 0 });
-            const opId = Array.isArray(insData) ? insData?.[0]?.doOperations?.[0]?.id : undefined;
-            if (typeof opId === "string" && opId) blockId = opId;
-        } catch { /* fallback to appendBlock */ }
-        if (!blockId) {
-            blockId = await appendBlock(ensured.docId, lineMd);
-        }
-        return { ok: true, line: lineMd, docId: ensured.docId, blockId: blockId || undefined };
+            if (!zone?.ok || !zone.zoneHeadingId || !zone.anchorBlockId) {
+                return { ok: false, line: lineMd, docId: ensured.docId };
+            }
+
+            const beforeChildren = await listZoneChildren(zone.zoneHeadingId, zone.headingLevel);
+            if (beforeChildren === null) {
+                return { ok: false, line: lineMd, docId: ensured.docId };
+            }
+            if (safeMemoId) {
+                const existing = beforeChildren.find((ch) => {
+                    const ial = String(ch.ial || "");
+                    const md = String(ch.markdown || "");
+                    return ial.includes(`custom-lvhome-memo="${safeMemoId}"`) || md.includes(`custom-lvhome-memo="${safeMemoId}"`);
+                });
+                if (existing?.id) {
+                    return { ok: true, line: lineMd, docId: ensured.docId, blockId: existing.id };
+                }
+            }
+            const beforeIds = new Set(beforeChildren.map((c) => String(c.id || "")).filter(Boolean));
+
+            let insData: any;
+            let insertErr: unknown = null;
+            try {
+                insData = await post<any>("/api/block/insertBlock", {
+                    dataType: "markdown",
+                    previousID: zone.anchorBlockId,
+                    parentID: ensured.docId,
+                    data: lineMd,
+                }, { retries: 0 });
+            } catch (err) {
+                insertErr = err;
+            }
+
+            const opId = !insertErr && Array.isArray(insData) ? insData?.[0]?.doOperations?.[0]?.id : undefined;
+            const afterChildren = await listZoneChildren(zone.zoneHeadingId, zone.headingLevel);
+            if (afterChildren === null) {
+                return { ok: false, line: lineMd, docId: ensured.docId };
+            }
+
+            if (typeof opId === "string" && opId) {
+                const confirmed = afterChildren.some((c) => String(c.id || "") === opId);
+                if (confirmed) {
+                    return { ok: true, line: lineMd, docId: ensured.docId, blockId: opId };
+                }
+            }
+
+            if (safeMemoId) {
+                const matchedByAttr = afterChildren.find((ch) => {
+                    const ial = String(ch.ial || "");
+                    const md = String(ch.markdown || "");
+                    return ial.includes(`custom-lvhome-memo="${safeMemoId}"`) || md.includes(`custom-lvhome-memo="${safeMemoId}"`);
+                });
+                if (matchedByAttr?.id) {
+                    return { ok: true, line: lineMd, docId: ensured.docId, blockId: matchedByAttr.id };
+                }
+            }
+
+            const added = afterChildren.filter((c) => c?.id && !beforeIds.has(String(c.id)));
+            if (added.length === 1 && added[0]?.id) {
+                const chText = String(added[0].content || added[0].markdown || "");
+                if (chText.includes(title) || (!insertErr && typeof opId === "string" && opId)) {
+                    return { ok: true, line: lineMd, docId: ensured.docId, blockId: String(added[0].id) };
+                }
+            }
+
+            return { ok: false, line: lineMd, docId: ensured.docId };
+        });
     } catch {
         return { ok: false };
     }

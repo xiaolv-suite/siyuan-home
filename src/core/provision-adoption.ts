@@ -19,7 +19,7 @@ import {
     COMMON_COLUMN_ALIASES,
     type ProvisionOptions,
     type ProvisionResult,
-    ensureNotebook,
+    resolveExistingNotebookId,
     ledgerHPath,
     findLedgerDoc,
     findAvBlockRefInDoc,
@@ -150,7 +150,10 @@ export async function discoverAndAdoptAllLedgers(
         alreadyReadyCount: 0,
         issues: [],
     };
-    const defaultNbId = await ensureNotebook(undefined, settings.targetNotebookId);
+    if (!settings.enabledModules || settings.enabledModules.length === 0) {
+        return report;
+    }
+    const defaultNbId = (await resolveExistingNotebookId(undefined, settings.targetNotebookId)) ?? "";
 
     for (const moduleId of settings.enabledModules) {
         const schema = schemaCatalog[moduleId];

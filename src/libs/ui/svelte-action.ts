@@ -1,6 +1,6 @@
 /**
  * 小驴 DL2 全生态 Svelte 5 / Svelte 4 动作指令胶水层 (svelte-action.ts)
- * 
+ *
  * 作用：
  * 1. 提供 use:lvxAction，在 Svelte 模板中声明式挂载任意 DL2 命令式 DOM 工厂，
  *    并在参数 options 响应式变化时自动更新、在销毁时自动调用 cleanup/destroy；
@@ -22,7 +22,7 @@ export interface LvxActionResult<T = any> {
 /**
  * use:lvxAction
  * 在 Svelte 模板中挂载并响应式驱动 DL2 组件
- * 
+ *
  * 示例：
  * <div use:lvxAction={{ factory: lvxCategorySegmentBar, options: { title: "题型", segments } }} />
  */
@@ -74,7 +74,7 @@ export function lvxAction<T = any>(node: HTMLElement, params: LvxActionParams<T>
  * use:lvxAutoRoot
  * Svelte 根容器一键接线三件套指令：
  * 挂载 data-lv-ui 隔离罩、注入历史变量别名、并标记 root 表面语义
- * 
+ *
  * 示例：
  * <div use:lvxAutoRoot class="my-view-container">
  */

@@ -75,6 +75,19 @@
     let moreOpen = $state(false);
     let moreToggleBtn = $state<HTMLButtonElement | undefined>(undefined);
     let moreMenuEl = $state<HTMLElement | undefined>(undefined);
+    let swipeActionsEl = $state<HTMLElement | undefined>(undefined);
+
+    $effect(() => {
+        if (typeof window === "undefined") return;
+        const onOtherMoreOpen = (ev: Event) => {
+            const detail = (ev as CustomEvent<{ id?: string }>).detail;
+            if (detail?.id !== r.id && moreOpen) {
+                moreOpen = false;
+            }
+        };
+        window.addEventListener("lv-home:rem-more-open", onOtherMoreOpen);
+        return () => window.removeEventListener("lv-home:rem-more-open", onOtherMoreOpen);
+    });
 
     const plan = $derived(planStatusOf(r));
     const member = $derived(memberOf(r.memberId));
@@ -139,7 +152,14 @@
     let isSwiping = $state(false);
     let swipeStartX = 0;
     let swipeStartY = 0;
+    let swipeBaseOffset = 0;
     let isHorizontalSwipe = false;
+
+    function getSwipeRevealWidth(): number {
+        const measured = swipeActionsEl?.offsetWidth ?? 0;
+        if (measured > 0) return Math.min(300, Math.ceil(measured) + 4);
+        return isStale ? 260 : 196;
+    }
 
     function handleTouchStart(e: TouchEvent) {
         if (!isOverdue) return;
@@ -149,6 +169,7 @@
         if (!touch) return;
         swipeStartX = touch.clientX;
         swipeStartY = touch.clientY;
+        swipeBaseOffset = swipeOffset;
         isHorizontalSwipe = false;
         isSwiping = false;
     }
@@ -170,11 +191,8 @@
         }
 
         if (isHorizontalSwipe) {
-            if (dx < 0) {
-                swipeOffset = Math.max(-210, dx);
-            } else if (swipeOffset < 0) {
-                swipeOffset = Math.min(0, swipeOffset + dx);
-            }
+            const maxReveal = Math.max(210, getSwipeRevealWidth());
+            swipeOffset = Math.max(-maxReveal, Math.min(0, swipeBaseOffset + dx));
         }
     }
 
@@ -182,7 +200,7 @@
         if (!isOverdue || !isHorizontalSwipe) return;
         isSwiping = false;
         if (swipeOffset < -60) {
-            swipeOffset = -190;
+            swipeOffset = -getSwipeRevealWidth();
             try {
                 lvLaunchpad.haptic(10);
             } catch {
@@ -254,7 +272,7 @@
 
 <div class="lv-rem-swipe-container" class:has-swipe={isOverdue}>
     {#if isOverdue}
-        <div class="lv-rem-swipe-actions" class:is-revealed={swipeOffset < 0} aria-label={t("reminder.swipeAria")} aria-hidden={swipeOffset === 0 ? "true" : undefined}>
+        <div bind:this={swipeActionsEl} class="lv-rem-swipe-actions" class:is-revealed={swipeOffset < 0} aria-label={t("reminder.swipeAria")} aria-hidden={swipeOffset === 0 ? "true" : undefined}>
             {#if isStale}
                 <button type="button" class="lv-swipe-chip stale" disabled={isBusy || isGuestMode} onclick={() => void openDecompositionModal()}>{t("reminder.chipDecompose")}</button>
             {/if}
@@ -384,7 +402,13 @@
         <div class="lv-rem-more" onclick={(e) => e.stopPropagation()}>
             <button bind:this={moreToggleBtn} class="b3-button b3-button--text lv-rem-more-toggle" type="button" aria-expanded={moreOpen} aria-haspopup="true" aria-controls={`lv-rem-more-${r.id}`}
                 onkeydown={handleToggleKeydown}
-                onclick={() => { moreOpen = !moreOpen; }}>{t("ledger.detailMore")} <UiIcon name={moreOpen ? "chevronUp" : "chevronDown"} size={11} /></button>
+                onclick={() => {
+                    const next = !moreOpen;
+                    moreOpen = next;
+                    if (next && typeof window !== "undefined") {
+                        window.dispatchEvent(new CustomEvent("lv-home:rem-more-open", { detail: { id: r.id } }));
+                    }
+                }}>{t("ledger.detailMore")} <UiIcon name={moreOpen ? "chevronUp" : "chevronDown"} size={11} /></button>
             <div bind:this={moreMenuEl} id={`lv-rem-more-${r.id}`} class="lv-rem-more-menu" role="menu" tabindex="-1" aria-label={t("ledger.detailMore")} data-open={moreOpen ? "true" : "false"} onkeydown={handleMenuKeydown}>
                 {#if ["certs", "insurance", "contracts"].includes(r.moduleId)}
                     <button type="button" class="b3-button b3-button--text" role="menuitem" disabled={batchBusy || isBusy || isGuestMode} onclick={() => handleMoreAction(() => onRenew?.(r))}>{t("act.renew")}</button>

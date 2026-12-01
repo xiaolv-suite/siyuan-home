@@ -207,7 +207,7 @@ export function renderStockInButton(options: StockInButtonOptions): void {
                     try {
                         const latest = await renderLedgerAll(medRef.avId!);
                         if (!latest.complete) throw new Error(t("ledger.loadIncomplete"));
-                        const latestMatches = nameKey ? latest.rows.filter((r) => String(r.cells?.[nameKey]?.text?.content ?? "").trim() === name) : [];
+                        const latestMatches = nameKey ? latest.rows.filter((r) => String(cellTextFn(r.cells?.[nameKey])).trim() === name) : [];
                         const target = stockWrite ? { itemID: stockWrite.itemID, cells: {} as any } : latestMatches[0];
                         if (!stockOperationKey) stockOperationKey = `ledger:stock-in:${row.itemID}:${Date.now()}`;
                         if (target) {

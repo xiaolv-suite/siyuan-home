@@ -5,6 +5,7 @@
  */
 import type { AvRow } from "@/core/siyuan";
 import { localDateKey } from "@/core/hub/rule";
+import { selectCellContent } from "@/core/avcell";
 
 export interface FeedingObservation {
     introducedDate: string;
@@ -98,7 +99,7 @@ export function findMemberAllergies(
 
     for (const row of healthRows) {
         const catCell = row.cells?.[healthCols.category];
-        const cat = catCell?.type === "select" ? catCell.select?.content : undefined;
+        const cat = selectCellContent(catCell);
         if (cat !== "allergy") continue;
 
         if (healthCols.member) {
@@ -111,7 +112,7 @@ export function findMemberAllergies(
         }
 
         const nameCell = row.cells?.[healthCols.name];
-        const name = (nameCell?.type === "text" ? nameCell.text?.content : nameCell?.block?.content) || "";
+        const name = nameCell?.block?.content ?? nameCell?.text?.content ?? "";
         const diagCell = healthCols.diagnosis ? row.cells?.[healthCols.diagnosis] : undefined;
         const reaction = (diagCell?.type === "text" ? diagCell.text?.content : undefined)
             || (healthCols.note && row.cells?.[healthCols.note]?.type === "text" ? row.cells[healthCols.note].text?.content : undefined);

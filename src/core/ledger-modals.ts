@@ -380,11 +380,15 @@ export async function openExpenseTrendModal(ctx: LedgerModalContext): Promise<vo
         if (!rows) return;
 
         const entries = rows
-            .map((row) => ({
-                date: cellTextFn(row.cells?.[dateCol]),
-                amount: parseExpenseAmountText(cellTextFn(row.cells?.[amountCol])),
-                category: ref.columns?.category ? cellTextFn(row.cells?.[ref.columns.category]) : undefined,
-            }))
+            .map((row) => {
+                const rawDate = cellTextFn(row.cells?.[dateCol], ref.columns?.date ? "date" : "expiry");
+                const rawCat = ref.columns?.category ? cellTextFn(row.cells?.[ref.columns.category], "category") : undefined;
+                return {
+                    date: rawDate === "—" ? "" : rawDate,
+                    amount: parseExpenseAmountText(cellTextFn(row.cells?.[amountCol], "amount")),
+                    category: rawCat && rawCat !== "—" ? rawCat : undefined,
+                };
+            })
             .filter((e) => e.date && Number.isFinite(e.amount) && e.amount !== 0);
 
         if (entries.length === 0) {

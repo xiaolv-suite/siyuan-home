@@ -24,6 +24,7 @@ export function cloneSettings(source: HomeSettings): HomeSettings {
 
 export function exportSettingsJson(plugin: any, t: (k: string) => string): void {
     if (typeof document === "undefined") return;
+    if (plugin?.runtime?.guestModeActive) return;
     confirm(t("settings.exportWarningTitle"), t("settings.exportWarningBody"), () => {
         const sanitized = sanitizeHomeSettingsForBackup(plugin.settings);
         const payload = JSON.stringify(sanitized, null, 2);
@@ -251,6 +252,10 @@ export async function executeBackfillMemberLinks(
     DialogCls: any,
     showMessageFn: (msg: string, timeout?: number, type?: string) => void,
 ): Promise<void> {
+    if (plugin?.runtime?.guestModeActive) {
+        showMessageFn(t("guest.writeBlocked"), 3500, "info");
+        return;
+    }
     const previous = cloneSettings(plugin.settings);
     try {
         const { backfillMemberLinks } = await import("./members");
@@ -513,6 +518,10 @@ export async function executeRebuildAllLedgers(
     t: (k: string) => string,
     showMessageFn: (msg: string, timeout?: number, type?: string) => void,
 ): Promise<void> {
+    if (plugin?.runtime?.guestModeActive) {
+        showMessageFn(t("guest.writeBlocked"), 3500, "info");
+        return;
+    }
     try {
         await plugin.adoptHistoryLedgers?.();
         const report = await plugin.ensureCoreLedgers();
@@ -538,6 +547,10 @@ export async function executeAdoptHistoryLedgers(
     t: (k: string) => string,
     showMessageFn: (msg: string, timeout?: number, type?: string) => void,
 ): Promise<void> {
+    if (plugin?.runtime?.guestModeActive) {
+        showMessageFn(t("guest.writeBlocked"), 3500, "info");
+        return;
+    }
     try {
         const report = await plugin.adoptHistoryLedgers?.();
         try {
@@ -559,6 +572,10 @@ export async function executeRestorePreImport(
     showMessageFn: (msg: string, timeout?: number, type?: string) => void,
     persistReplacement: (next: HomeSettings) => Promise<void>,
 ): Promise<void> {
+    if (plugin?.runtime?.guestModeActive) {
+        showMessageFn(t("guest.writeBlocked"), 3500, "info");
+        return;
+    }
     confirm(t("settings.restoreTitle"), t("settings.restoreBody"), async () => {
         try {
             const backup = await plugin.loadData?.("settings.pre-import.json");
@@ -596,6 +613,10 @@ export async function executeImportSettings(
     showMessageFn: (msg: string, timeout?: number, type?: string) => void,
     persistReplacement: (next: HomeSettings) => Promise<void>,
 ): Promise<void> {
+    if (plugin?.runtime?.guestModeActive) {
+        showMessageFn(t("guest.writeBlocked"), 3500, "info");
+        return;
+    }
     try {
         const data = JSON.parse(await file.text());
         if (!Array.isArray(data?.enabledModules) || !Array.isArray(data?.members) || !data?.dbRefs || typeof data.dbRefs !== "object") {
@@ -639,6 +660,10 @@ export async function executeRerunOnboarding(
     showMessageFn: (msg: string, timeout?: number, type?: string) => void,
     persistReplacement: (next: HomeSettings) => Promise<void>,
 ): Promise<void> {
+    if (plugin?.runtime?.guestModeActive) {
+        showMessageFn(t("guest.writeBlocked"), 3500, "info");
+        return;
+    }
     const previous = cloneSettings(plugin.settings);
     try {
         const next = { ...previous, onboarded: false };
@@ -661,6 +686,10 @@ export async function executeGenerateDemo(
     t: (k: string) => string,
     showMessageFn: (msg: string, timeout?: number, type?: string) => void,
 ): Promise<void> {
+    if (plugin?.runtime?.guestModeActive) {
+        showMessageFn(t("guest.writeBlocked"), 3500, "info");
+        return;
+    }
     try {
         const { generateDemoData } = await import("./demo");
         const res = await generateDemoData(plugin, plugin.settings, plugin.schemaCatalog ?? {});
@@ -688,6 +717,10 @@ export function executeClearDemo(
     t: (k: string) => string,
     showMessageFn: (msg: string, timeout?: number, type?: string) => void,
 ): void {
+    if (plugin?.runtime?.guestModeActive) {
+        showMessageFn(t("guest.writeBlocked"), 3500, "info");
+        return;
+    }
     confirm(t("settings.demoClearTitle"), t("settings.demoClearBody"), async () => {
         try {
             const { clearDemoData } = await import("./demo");

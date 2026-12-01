@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import {
     LIFELOG_MARKER_RE,
     sectionBlockId,
@@ -450,6 +450,9 @@ describe("doc-sync (LifeLog 标准语法、年/月/日倒序可折叠大纲与�
     });
 
     it("回归（P1）：未初始化当日日记时 appendMemoToDailyNote 自动探测开放笔记本传 { notebook }，绝不空参调用报 Field [notebook] is required", async () => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        vi.setSystemTime(new Date(2026, 11, 1, 10, 0, 0));
+        try {
         const calls: Array<{ url: string; body: any }> = [];
         const zoneBlocks: Array<{ id: string; type: string; subType?: string; content?: string; markdown?: string; ial?: string }> = [];
         setTransport(async (url, body) => {
@@ -513,6 +516,9 @@ describe("doc-sync (LifeLog 标准语法、年/月/日倒序可折叠大纲与�
         expect(res.blockId).toBe("20261201000003-memo1");
         const createCall = calls.find((c) => c.url === "/api/filetree/createDailyNote");
         expect(createCall?.body?.notebook).toBe("nb-main-open");
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it("回归（P1）：工作区无开放笔记本时 appendMemoToDailyNote 优雅降级返回 ok=false，绝不空参触发红错", async () => {

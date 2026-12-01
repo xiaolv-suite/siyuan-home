@@ -171,6 +171,29 @@ export class CertsProvider implements DataProvider {
     }
 }
 
+/** 通用终态过滤：状态命中即跳过（含全核心模块字典 status 枚举的非活跃值） */
+const TERMINAL_STATUS_SET = new Set([
+    "archived",
+    "void",
+    "expired",
+    "renewed",
+    "refunded",
+    "discarded",
+    "surrendered",
+    "ins_expired",
+    "med_expired",
+    "m_expired",
+    "closed",
+    "ct_expired",
+    "terminated",
+    "ex_expired",
+    "disposed",
+    "graduated",
+    "done",
+    "dropped",
+    "finished",
+]);
+
 /** 通用 schema 驱动 provider（05 §1"新模块=数据"）：按 schema.reminders 逐列派生，relation 成员反查同 certs */
 export class SchemaLedgerProvider implements DataProvider {
     readonly moduleId: string;
@@ -201,7 +224,7 @@ export class SchemaLedgerProvider implements DataProvider {
             ? await this.deps.loadRowLogs().catch(() => ({}))
             : undefined;
         // 通用终态过滤：状态命中即跳过（字典 status 枚举的非活跃值）
-        const skip = new Set(["archived", "void", "expired", "renewed", "refunded", "discarded", "surrendered", "ins_expired", "med_expired", "m_expired"]);
+        const skip = TERMINAL_STATUS_SET;
         const statusCol = this.schema.columns.find((c) => c.key === "status");
         for (const row of rows) {
             const cell = (key: string) => row.cells[ref.columns![key]];
@@ -258,7 +281,7 @@ export class SchemaLedgerProvider implements DataProvider {
                     ...(recurrenceAnchor ? { recurrenceAnchor } : {}),
                     lunar: !!cell(rule.lunarField ?? "lunar")?.checkbox?.checked,
                     ...(rule.autoRenewField ? { autoRenew: !!cell(rule.autoRenewField)?.checkbox?.checked } : {}),
-                }, { today, leadOverride: leadFor(this.deps.settings, this.moduleId, rule) });
+                }, { today, leadOverride: rowLeadDays(cell("remind_before")) ?? leadFor(this.deps.settings, this.moduleId, rule) });
                 if (r) out.push(r);
             }
         }
@@ -285,7 +308,7 @@ const MAINT_CAT_LABELS: Record<string, string> = {
     inspection: "年检", cleaning: "清洁", other: "其他",
 };
 const MAINT_DATE_RULE: ReminderRuleSpec = { key: "maintenance_date", field: "nextDate", kind: "oneoff", leadDays: 30 };
-const SKIP_STATUS_SET = new Set(["archived", "void", "expired", "renewed", "refunded", "discarded", "surrendered", "ins_expired", "med_expired", "m_expired"]);
+const SKIP_STATUS_SET = TERMINAL_STATUS_SET;
 
 export class VehiclesProvider extends SchemaLedgerProvider {
     readonly moduleId = "vehicles";
@@ -332,7 +355,7 @@ export class VehiclesProvider extends SchemaLedgerProvider {
                         title,
                         memberId,
                         fieldValue: record.nextDate,
-                    }, { today, leadOverride: leadFor(this.deps.settings, this.moduleId, MAINT_DATE_RULE) })
+                    }, { today, leadOverride: rowLeadDays(cell("remind_before")) ?? leadFor(this.deps.settings, this.moduleId, MAINT_DATE_RULE) })
                     : null;
                 const odometerTriggered = record.nextOdometer !== undefined && currentMileage !== undefined && currentMileage >= record.nextOdometer;
 

@@ -1,4 +1,4 @@
-> **Production Readiness**: **v2026.12.0** is guarded by 247+ test suites (1,603+ automated tests) and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
+> **Production Readiness**: **v2026.12.1** is guarded by 247+ test suites (1,603+ automated tests) and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
 
 <div align="center">
 
@@ -8,7 +8,7 @@
 **Private Family Archive · Member-Centric Perspective · Fact-Derived Expiry Reminders · Closed-Loop Action Workflow**
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.0-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.1-blue)](./CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-1273%20passed-brightgreen)](./CHANGELOG.md)
 [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
 
@@ -20,10 +20,10 @@
 
 ---
 
-## 🚀 What's New in v2026.12.0 (2026-12-01 Safety Hemostasis & Kit Consistency Release)
+## 🚀 What's New in v2026.12.1 (2026-12-02 Wave 1A Ecosystem Hardening & Kit Release)
 
-- **P0/P1 Safety Hemostasis & Recovery Guards**: Hardened write-safety and isolation guards across `diary-envelope.ts`, `doc-sync.ts`, `hub/actions.ts`, `provision-adoption.ts`, `provision-common.ts`, `siyuan-transport.ts`, and `settings-data-tab.svelte` with regression coverage and `/api/notebook/lsNotebooks` test stubs;
-- **Shared `lv-kit` Alignment**: Synced `lv-kit-compass.js` (`listOpenNotebooksStrict` fail-closed notebook probe), `lv-kit-reconcile.js`, `lv-notice-kit.ts`, and `lv-ai-router.ts` while keeping `disabledInPublish: true` and zero `:has(`.
+- **Unforgeable Ecosystem Bridge Credentials & Wave 1A Hardening**: Integrated `WeakMap`-backed `callerProof` lifecycle binding with live host-registry verification alongside ecosystem-wide 8 P0 + 75 P1 fixes and SiYuan v3.8.12 alignment;
+- **Shared `lv-kit` Upgrade**: Synced re-entrant cross-window mutexes, LAN HTTP fallback policy, single-source directory registry, and the `12-01` empty-diary cleanup wizard while keeping `disabledInPublish: true` and zero `:has(`.
 
 ---
 

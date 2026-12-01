@@ -117,19 +117,25 @@ export function lvxErrorState(o: { icon?: string; title?: string; desc?: string;
     o.desc && lvxH("span", { class: "lvx-error__desc", text: o.desc }), o.actions?.length ? lvxH("span", { class: "lvx-error__actions" }, ...o.actions) : null);
 }
 
-function lvxPromptDialog(title: string, placeholder = ""): Promise<string | null> {
+export function lvxPromptDialog(title: string, placeholder = ""): Promise<string | null> {
   if (typeof document === "undefined") return Promise.resolve(null);
   return new Promise((res) => {
     let done = false;
-    const mask = lvxH("div", { class: "b3-dialog__container lvx-prompt-dialog", html: `<div class="b3-dialog"><div class="b3-dialog__header"><div class="b3-dialog__title">${title}</div><button class="b3-dialog__close" type="button"></button></div><div class="b3-dialog__content"><input type="text" class="b3-text-field fn__block" placeholder="${placeholder}"/></div><div class="b3-dialog__action"><button class="b3-button b3-button--cancel" type="button">取消</button><button class="b3-button b3-button--text" type="button">确定</button></div></div>` });
-    const inp = mask.querySelector<HTMLInputElement>("input");
+    const inp = lvxH("input", { type: "text", class: "b3-text-field fn__block", placeholder });
     const close = (v: string | null) => { if (!done) { done = true; document.removeEventListener("keydown", onKey, true); mask.remove(); res(v); } };
-    const onKey = (e: KeyboardEvent) => { if (!e.isComposing && e.keyCode !== 229) { if (e.key === "Escape") { e.preventDefault(); close(null); } else if (e.key === "Enter") { e.preventDefault(); close(inp?.value.trim() || null); } } };
+    const onKey = (e: KeyboardEvent) => { if (!e.isComposing && e.keyCode !== 229) { if (e.key === "Escape") { e.preventDefault(); close(null); } else if (e.key === "Enter") { e.preventDefault(); close(inp.value.trim() || null); } } };
+    const mask = lvxH("div", { class: "b3-dialog__container lvx-prompt-dialog", role: "dialog", ariaModal: "true", onclick: (e: MouseEvent) => { if (e.target === mask) close(null); } },
+      lvxH("div", { class: "b3-dialog" },
+        lvxH("div", { class: "b3-dialog__header" },
+          lvxH("div", { class: "b3-dialog__title", text: title }),
+          lvxH("button", { class: "b3-dialog__close", type: "button", ariaLabel: "关闭", text: "✕", onclick: () => close(null) })),
+        lvxH("div", { class: "b3-dialog__content" }, inp),
+        lvxH("div", { class: "b3-dialog__action" },
+          lvxH("button", { class: "b3-button b3-button--cancel", type: "button", text: "取消", onclick: () => close(null) }),
+          lvxH("button", { class: "b3-button b3-button--text", type: "button", text: "确定", onclick: () => close(inp.value.trim() || null) }))));
     document.addEventListener("keydown", onKey, true);
-    mask.addEventListener("click", (e) => { if (e.target === mask) close(null); });
-    for (const [s, ok] of [[".b3-dialog__close", 0], [".b3-button--cancel", 0], [".b3-button--text", 1]] as const) mask.querySelector(s)?.addEventListener("click", () => close(ok ? (inp?.value.trim() || null) : null));
     document.body.appendChild(mask);
-    if (typeof window !== "undefined") window.setTimeout(() => { try { inp?.focus(); } catch {} }, 30);
+    if (typeof window !== "undefined") window.setTimeout(() => { try { inp.focus(); } catch {} }, 30);
   });
 }
 

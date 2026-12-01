@@ -4,6 +4,7 @@
  */
 
 import { renderLedgerAll, newSiYuanId } from "./siyuan";
+import { cellContentText, selectCellContent } from "./avcell";
 import { verifyAvRefBound } from "./provision-common";
 import { DiaryShardWriteError, recordHighFrequencyDiaryEvent, type RecordDiaryEventInput } from "./diary-envelope";
 import {
@@ -224,11 +225,27 @@ export async function saveQuickVitalRecord(params: QuickVitalSaveParams): Promis
     });
     const healthRef = await ensureModuleTargetRef(plugin, "health");
     const all = await renderLedgerAll(healthRef.avId!);
-    let row = memberId
-        ? (all.rows ?? []).find((r) => r.cells?.[healthRef.columns?.member ?? ""]?.relation?.blockIDs?.includes(memberId))
-        : (all.rows?.[0]);
     const targetMember = plugin.settings.members?.find((m: any) => m.avItemId === memberId || m.id === memberId);
     const memberName = targetMember ? `${targetMember.name}健康档案` : "家庭健康档案";
+    const nameColId = healthRef.columns?.name ?? "";
+    const catColId = healthRef.columns?.category ?? "";
+    const memberColId = healthRef.columns?.member ?? "";
+    let row = (!nameColId && !catColId)
+        ? (memberId && memberColId
+            ? (all.rows ?? []).find((r) => r.cells?.[memberColId]?.relation?.blockIDs?.includes(memberId))
+            : undefined)
+        : (all.rows ?? []).find((r) => {
+            const rowName = nameColId ? String(cellContentText(r.cells?.[nameColId]) ?? "").trim() : "";
+            const rowCat = catColId ? (selectCellContent(r.cells?.[catColId]) ?? "") : "";
+            if (nameColId && rowName !== memberName) return false;
+            if (catColId && rowCat !== "checkup") return false;
+            if (memberId && memberColId) {
+                const blockIds = r.cells?.[memberColId]?.relation?.blockIDs;
+                if (Array.isArray(blockIds) && blockIds.length > 0 && !blockIds.includes(memberId)) return false;
+            }
+            return true;
+        });
+    const vitalRecordedAt = new Date().toISOString();
 
     const bpText = sys && dia ? `${sys}/${dia}` : sys ? `${sys}` : dia ? `${dia}` : "";
     const summaryDiag = metricType === "bp" ? `血压 ${bpText} mmHg${pulse ? ` · 心率 ${pulse} bpm` : ""}`
@@ -276,7 +293,7 @@ export async function saveQuickVitalRecord(params: QuickVitalSaveParams): Promis
         target: row.itemID,
         avId: healthRef.avId,
         bizDate: date,
-        recordedAt: new Date().toISOString(),
+        recordedAt: vitalRecordedAt,
         text: `${time || "00:00"} 🩺 ${memberName} · ${summaryDiag} #健康 #体征`,
     });
 
@@ -295,6 +312,7 @@ export async function saveQuickVitalRecord(params: QuickVitalSaveParams): Promis
     queueMicrotask(async () => {
         try {
             const { logCheckinEventSafely } = await import("@/libs/ecosystem-bridge-kit");
+            const { getHomeBridgeCallerProof } = await import("@/core/bridge-caller-proof");
             const matchedBinding = (plugin.settings?.checkinBindings ?? []).find(
                 (b: any) => (!b.memberId || b.memberId === memberId) && (b.metric === metricType || b.itemId?.includes(metricType))
             ) || (plugin.settings?.checkinBindings ?? []).find(
@@ -305,9 +323,10 @@ export async function saveQuickVitalRecord(params: QuickVitalSaveParams): Promis
                 itemId: targetItemId,
                 value: metricType === "weight" ? weight : metricType === "glucose" ? glucose : 1,
                 unit: metricType === "weight" ? "kg" : metricType === "glucose" ? "mmol/L" : "次",
-                externalRef: `home:health:${row?.itemID || "vital"}:${date}`,
+                externalRef: `home:health:${row?.itemID || "vital"}:${metricType}:${vitalRecordedAt}`,
                 note: `${memberName} ${summaryDiag}`,
                 occurredAt: composeLifelogIsoAt(date, time || "08:00"),
+                callerProof: getHomeBridgeCallerProof(),
             });
         } catch { /* 优雅降级 */ }
     });
@@ -381,6 +400,7 @@ export async function saveQuickChoreRecord(params: QuickChoreSaveParams): Promis
     queueMicrotask(async () => {
         try {
             const { logCheckinEventSafely } = await import("@/libs/ecosystem-bridge-kit");
+            const { getHomeBridgeCallerProof } = await import("@/core/bridge-caller-proof");
             const primaryMemberId = memberIds[0];
             const matchedBinding = (plugin.settings?.checkinBindings ?? []).find(
                 (b: any) => (!b.memberId || b.memberId === primaryMemberId)
@@ -393,6 +413,7 @@ export async function saveQuickChoreRecord(params: QuickChoreSaveParams): Promis
                 externalRef: `home:chores:${choreRowId}:${date}`,
                 note: note ? `家务打卡：${note}` : "家务打卡完成",
                 occurredAt: `${date}T${time || "12:00"}:00.000Z`,
+                callerProof: getHomeBridgeCallerProof(),
             });
         } catch { /* 优雅降级 */ }
     });

@@ -3,6 +3,7 @@
  * 生成零外部外链、内嵌自包含样式的单文件 HTML 手册，供无网应急或换机随时查阅。
  */
 import { localDateKey } from "./hub/rule";
+import { createDefaultGuestConfig, filterGuestReminders, filterGuestVisibleModules } from "./guest-mode";
 import type { Reminder, FamilyMember } from "@/types";
 
 export interface ManualExportData {
@@ -154,12 +155,33 @@ export function generateOfflineHtmlManual(data: ManualExportData): string {
 </html>`;
 }
 
+export function sanitizeMembersForGuest(members: FamilyMember[]): FamilyMember[] {
+    return (members ?? []).map((m) => {
+        const chars = Array.from(String(m.name || ""));
+        const maskedName = chars.length <= 1 ? "*" : `${chars[0]}${"*".repeat(Math.max(1, chars.length - 1))}`;
+        return {
+            ...m,
+            name: maskedName,
+            birthday: m.birthday ? "***" : undefined,
+            notes: m.notes ? "***" : undefined,
+            contactSnapshot: undefined,
+            avItemId: undefined,
+        };
+    });
+}
+
 export function exportOfflineHtmlManual(plugin: any, t: (k: string) => string, showMessageFn?: any): void {
     if (typeof document === "undefined") return;
 
-    const members = plugin.settings?.members ?? [];
-    const reminders = plugin.scan?.reminders ?? [];
-    const enabledModules = plugin.settings?.enabledModules ?? [];
+    const isGuest = Boolean(plugin?.runtime?.guestModeActive);
+    const guestConfig = isGuest ? createDefaultGuestConfig(true) : null;
+    const rawMembers: FamilyMember[] = plugin.settings?.members ?? [];
+    const rawReminders: Reminder[] = plugin.scan?.reminders ?? [];
+    const rawEnabledModules: string[] = plugin.settings?.enabledModules ?? [];
+
+    const members = isGuest ? sanitizeMembersForGuest(rawMembers) : rawMembers;
+    const reminders = guestConfig ? filterGuestReminders(rawReminders, guestConfig) : rawReminders;
+    const enabledModules = guestConfig ? filterGuestVisibleModules(rawEnabledModules, guestConfig) : rawEnabledModules;
     const version = typeof (plugin as any).version === "string" ? (plugin as any).version : "0.5.191";
 
     const html = generateOfflineHtmlManual({

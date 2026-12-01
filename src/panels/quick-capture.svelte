@@ -294,19 +294,20 @@
                 showMessage(t("capture.aiParseLocalFallback"), 2800, "info");
             }
         } catch {
-            applySmartParse();
+            await applySmartParse();
         } finally {
             aiParsing = false;
         }
     }
 
-    function applySmartParse() {
+    async function applySmartParse() {
         if (!smartParsed) return;
         const p = smartParsed;
-        const has = (k: string) => captureFields.some((f) => f.key === k);
         if (p.suggestedModule && modules.includes(p.suggestedModule) && !pendingRowId) {
             moduleId = p.suggestedModule;
         }
+        await tick();
+        const has = (k: string) => captureFields.some((f) => f.key === k);
         if (p.title) values["name"] = p.title;
         if (p.amount !== undefined) {
             if (has("amount")) values["amount"] = p.amount;

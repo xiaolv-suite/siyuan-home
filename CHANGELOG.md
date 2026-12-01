@@ -1,3 +1,11 @@
+## v2026.12.1 - 2026-12-02
+
+### 生态 Wave 1A（2026.12.1）安全加固与底座全链路收口 · 不可伪造生态桥、可重入锁与目录唯一源
+> 承接 `v2026.12.0` 统一日历版本序列，全生态 8 款插件同步晋级 `2026.12.1`（覆盖 8 P0 + 75 P1 修复、闪卡 v3.8.12 对齐、可重入跨窗锁与局域网 HTTP 降级、不可伪造生态桥凭据、目录唯一源与 12-01 空日记安全清理向导）。
+
+- **不可伪造生态桥凭据与全链路 `callerProof` 接线**：接入 `packages/lv-kit` 私有 `WeakMap` `callerProof` 与宿主注册表双重核验（`bindTrustedBridgeCaller` / `unbindTrustedBridgeCaller`），全生态跨仓写入调用显式传参、卸载自动解绑；
+- **全生态 `lv-kit` Wave 1A 底座同步**：同步可重入跨窗互斥锁与局域网 HTTP 降级策略、目录唯一源与 `12-01` 空日记安全清理向导、以及 `lv-kit-compass.js` / `lv-kit-reconcile.js` / `lv-notice-kit.ts` / `lv-ai-router.ts`（保持 `disabledInPublish: true` 与 0 `:has(`）。
+
 ## v2026.12.0 - 2026-12-01
 
 ### 生态 2026.12.0 安全止血与底座一致性升级 · P0/P1 并发写盘止血、容灾校验与严格闭库拦截

@@ -207,6 +207,7 @@ export function computeDynamicLocations(
 
 const numericCollator = new Intl.Collator(undefined, { numeric: true });
 const rowSearchableTextCache = new WeakMap<object, string>();
+const rowSearchableGuestCache = new WeakMap<object, string>();
 
 export function sortLedgerRows(
     list: any[],
@@ -214,12 +215,13 @@ export function sortLedgerRows(
     ascending = true,
     keyType?: string,
     cellTextFn?: (cell: any, key?: string) => string,
+    colKey?: string,
 ): any[] {
     if (!keyID || !cellTextFn || list.length <= 1) return list;
     const isNum = keyType === "number";
     // 施瓦茨变换：每行预先提取一次键值，避免排序内部高频重复执行正则掩码与格式化
     const decorated = list.map((item) => {
-        const txt = cellTextFn(item?.cells?.[keyID]);
+        const txt = cellTextFn(item?.cells?.[keyID], colKey);
         const num = isNum ? Number(txt) : NaN;
         const validNum = isNum && Number.isFinite(num) && txt !== "—";
         return { item, txt, num, validNum };
@@ -238,15 +240,17 @@ export function matchLedgerRowSearch(
     q: string,
     columns?: Record<string, string>,
     cellTextFn?: (cell: any, key?: string) => string,
+    guestModeActive = false,
 ): boolean {
     if (!columns || !cellTextFn || !row) return false;
-    let searchable = rowSearchableTextCache.get(row);
+    const cache = guestModeActive ? rowSearchableGuestCache : rowSearchableTextCache;
+    let searchable = cache.get(row);
     if (searchable === undefined) {
-        searchable = Object.values(columns)
-            .map((columnId) => cellTextFn(row.cells?.[columnId as string]))
+        searchable = Object.entries(columns)
+            .map(([colKey, columnId]) => cellTextFn(row.cells?.[columnId], colKey))
             .join(" ");
         if (typeof row === "object" && row !== null) {
-            rowSearchableTextCache.set(row, searchable);
+            cache.set(row, searchable);
         }
     }
     return searchMatch(searchable, q.trim().toLowerCase());

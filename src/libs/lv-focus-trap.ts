@@ -1,7 +1,7 @@
 /**
  * 小驴生态通用焦点陷阱与循环管理工具 (LvFocusTrap)
  * Protocol: Lv-Ergonomics-v1.0.0
- * 
+ *
  * 职责：
  * 1. 将键盘 Tab / Shift+Tab 导航限制在当前弹窗/面板容器内，杜绝焦点穿透到背后的思源文档与外壳。
  * 2. 支持弹窗关闭时自动毫秒级归还原先的触发元素焦点 (restoreFocus)。
@@ -40,10 +40,37 @@ const FOCUSABLE_SELECTOR = 'button, input, select, textarea, a[href], [tabindex]
 
 function isElementFocusable(el: HTMLElement): boolean {
   if (!el || typeof el.hasAttribute !== 'function') return false;
-  if (el.hasAttribute('disabled')) return false;
-  if (typeof el.getAttribute === 'function' && el.getAttribute('aria-hidden') === 'true') return false;
-  // offsetParent 为 null 时代表元素不可见（display: none 等），过滤跳过
-  if ('offsetParent' in el && el.offsetParent === null) return false;
+  if (el.hasAttribute('disabled') || (el as unknown as { disabled?: boolean }).disabled === true) return false;
+  const tagName = String(el.tagName || '').toUpperCase();
+  if (tagName === 'INPUT' && typeof el.getAttribute === 'function' && String(el.getAttribute('type') || '').toLowerCase() === 'hidden') {
+    return false;
+  }
+  const tabindexAttr = typeof el.getAttribute === 'function' ? el.getAttribute('tabindex') : null;
+  if (tabindexAttr !== null && Number(tabindexAttr) < 0) return false;
+
+  const win = typeof window !== 'undefined' ? window : null;
+  const getCS = win && typeof win.getComputedStyle === 'function' ? win.getComputedStyle.bind(win) : null;
+  if (getCS) {
+    try {
+      const cs = getCS(el);
+      if (cs && (cs.visibility === 'hidden' || cs.visibility === 'collapse')) return false;
+    } catch { /* ignore */ }
+  } else if (el.style && (el.style.visibility === 'hidden' || el.style.visibility === 'collapse')) {
+    return false;
+  }
+
+  for (let ancestor: HTMLElement | null = el; ancestor; ancestor = ancestor.parentElement) {
+    if ((ancestor as unknown as { hidden?: boolean }).hidden === true) return false;
+    if (typeof ancestor.hasAttribute === 'function' && (ancestor.hasAttribute('hidden') || ancestor.hasAttribute('inert'))) return false;
+    if (typeof ancestor.getAttribute === 'function' && ancestor.getAttribute('aria-hidden') === 'true') return false;
+    if (ancestor.style && ancestor.style.display === 'none') return false;
+    if (getCS) {
+      try {
+        const acs = getCS(ancestor);
+        if (acs && acs.display === 'none') return false;
+      } catch { /* ignore */ }
+    }
+  }
   return true;
 }
 
@@ -118,6 +145,11 @@ function isTopmostDialogContext(container: HTMLElement, doc: Document | null, cu
   return true;
 }
 
+function isImeComposingEvent(e: KeyboardEvent): boolean {
+  const ke = e as KeyboardEvent & { isComposing?: boolean; keyCode?: number };
+  return ke.keyCode === 229 || Boolean(ke.isComposing);
+}
+
 /**
  * 创建并返回一个焦点陷阱实例
  */
@@ -140,7 +172,7 @@ export function createFocusTrap(
   const onKeyDown = (e: KeyboardEvent) => {
     if (!active || paused) return;
     // 中文/日文输入法 IME 合成期（isComposing 或 keyCode === 229）整体让路
-    if ((e as KeyboardEvent & { isComposing?: boolean; keyCode?: number }).isComposing || (e as KeyboardEvent & { keyCode?: number }).keyCode === 229) {
+    if (isImeComposingEvent(e)) {
       return;
     }
     if (e.key !== 'Tab') return;
@@ -242,12 +274,14 @@ export function createFocusTrap(
         }
       }
 
-      // 执行初始聚焦
+      // 执行初始聚焦（缺省时自动聚焦首个可聚焦控件，若无且开启 fallbackToContainer 则聚焦容器）
       let target: HTMLElement | null = null;
       if (typeof initialFocus === 'string' && typeof container.querySelector === 'function') {
         target = container.querySelector<HTMLElement>(initialFocus);
       } else if (initialFocus && typeof (initialFocus as HTMLElement).focus === 'function') {
         target = initialFocus as HTMLElement;
+      } else {
+        target = getFocusableElements(container)[0] || (fallbackToContainer ? container : null);
       }
 
       if (target && typeof target.focus === 'function') {
@@ -309,4 +343,175 @@ export function createFocusTrap(
   };
 
   return instance;
+}
+
+export interface PortalSurfaceStackLike {
+  push: (handle: {
+    id: string;
+    type?: 'card' | 'dialog' | 'menu' | 'drawer';
+    layer?: 'modal' | 'popover' | 'sheet' | 'notice-card';
+    priority?: number;
+    dismiss: () => boolean | void | 'keep';
+  }) => () => void;
+  pop: (id: string) => void;
+  top?: () => { id: string } | undefined;
+}
+
+export interface MountPortalOverlayOptions {
+  id: string;
+  element: HTMLElement;
+  mountParent?: HTMLElement | null;
+  surfaceStack?: PortalSurfaceStackLike | null;
+  surfaceId?: string;
+  surfaceType?: 'card' | 'dialog' | 'menu' | 'drawer';
+  surfaceLayer?: 'modal' | 'popover' | 'sheet' | 'notice-card';
+  priority?: number;
+  initialFocus?: HTMLElement | string | null;
+  restoreFocus?: boolean;
+  fallbackToContainer?: boolean;
+  closeOnEscape?: boolean;
+  onDismiss?: () => boolean | void | 'keep';
+}
+
+export interface PortalOverlayHandle {
+  close: () => void;
+  readonly isClosed: boolean;
+}
+
+const fallbackPortalClosers = new Map<string, () => void>();
+
+function getSharedPortalClosers(): Map<string, () => void> {
+  if (typeof window !== 'undefined') {
+    const w = window as unknown as { __LV_PORTAL_CLOSERS__?: Map<string, () => void> };
+    if (!w.__LV_PORTAL_CLOSERS__ || typeof w.__LV_PORTAL_CLOSERS__.get !== 'function') {
+      w.__LV_PORTAL_CLOSERS__ = new Map<string, () => void>();
+    }
+    return w.__LV_PORTAL_CLOSERS__;
+  }
+  return fallbackPortalClosers;
+}
+
+/**
+ * 统一生态弹出层挂载原语 (LvFocusTrap + lvSurfaceStack + 单实例互斥 + Esc 仲裁)
+ */
+export function mountPortalOverlay(options: MountPortalOverlayOptions): PortalOverlayHandle {
+  const {
+    id,
+    element,
+    mountParent,
+    surfaceStack,
+    surfaceId,
+    surfaceType = 'dialog',
+    surfaceLayer = 'modal',
+    priority,
+    initialFocus = null,
+    restoreFocus = true,
+    fallbackToContainer = true,
+    closeOnEscape = true,
+    onDismiss,
+  } = options;
+
+  const closers = getSharedPortalClosers();
+  const prevCloser = closers.get(id);
+  if (prevCloser) {
+    try { prevCloser(); } catch { /* ignore */ }
+    closers.delete(id);
+  }
+  if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
+    const existingEl = document.getElementById(id) as (HTMLElement & { __lvPortalClose?: () => void }) | null;
+    if (existingEl && existingEl !== element) {
+      try {
+        if (typeof existingEl.__lvPortalClose === 'function') existingEl.__lvPortalClose();
+        else existingEl.remove();
+      } catch { /* ignore */ }
+    }
+  }
+
+  if (!element.id) element.id = id;
+  if (typeof element.getAttribute === 'function' && typeof element.setAttribute === 'function') {
+    if (!element.getAttribute('role')) element.setAttribute('role', 'dialog');
+    if (!element.getAttribute('aria-modal')) element.setAttribute('aria-modal', 'true');
+  }
+
+  const targetParent = mountParent || (typeof document !== 'undefined' ? document.body : null);
+  if (targetParent && element.parentElement !== targetParent && typeof targetParent.appendChild === 'function') {
+    targetParent.appendChild(element);
+  }
+
+  const trap = createFocusTrap(element, { initialFocus, restoreFocus, fallbackToContainer });
+  const stackKey = surfaceId || id;
+  let closed = false;
+  let popSurface: (() => void) | null = null;
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (closed || !closeOnEscape) return;
+    if (isImeComposingEvent(e)) return;
+    if (e.key !== 'Escape' || e.defaultPrevented) return;
+    if (surfaceStack && typeof surfaceStack.top === 'function') {
+      const top = surfaceStack.top();
+      if (top && top.id !== stackKey) return;
+    }
+    if (onDismiss) {
+      const res = onDismiss();
+      if (res === false || res === 'keep') {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+    }
+    e.preventDefault();
+    e.stopPropagation();
+    close();
+  };
+
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    if (closers.get(id) === close) closers.delete(id);
+    if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+      try { window.removeEventListener('keydown', onKeyDown, true); } catch { /* ignore */ }
+    }
+    if (popSurface) {
+      try { popSurface(); } catch { /* ignore */ }
+      popSurface = null;
+    } else if (surfaceStack && typeof surfaceStack.pop === 'function') {
+      try { surfaceStack.pop(stackKey); } catch { /* ignore */ }
+    }
+    try { trap.release(); } catch { /* ignore */ }
+    try { element.remove(); } catch { /* ignore */ }
+  };
+
+  (element as HTMLElement & { __lvPortalClose?: () => void }).__lvPortalClose = close;
+  closers.set(id, close);
+
+  if (surfaceStack && typeof surfaceStack.push === 'function') {
+    try {
+      popSurface = surfaceStack.push({
+        id: stackKey,
+        type: surfaceType,
+        layer: surfaceLayer,
+        priority,
+        dismiss: () => {
+          if (!closeOnEscape) return false;
+          if (onDismiss) {
+            const res = onDismiss();
+            if (res === false || res === 'keep') return res;
+          }
+          close();
+          return true;
+        },
+      });
+    } catch { /* ignore */ }
+  } else if (closeOnEscape && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('keydown', onKeyDown, true);
+  }
+
+  trap.activate();
+
+  return {
+    close,
+    get isClosed() {
+      return closed;
+    },
+  };
 }

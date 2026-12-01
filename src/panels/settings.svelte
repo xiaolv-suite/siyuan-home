@@ -20,7 +20,7 @@
     interface IHomePluginLike {
         i18n: Record<string, unknown>;
         settings: HomeSettings;
-        runtime?: { favorSyncs?: Record<string, Record<string, { docId: string; at: string }>> };
+        runtime?: { guestModeActive?: boolean; favorSyncs?: Record<string, Record<string, { docId: string; at: string }>> };
         getDiagnostics?: () => any;
         /** moduleId → schema 目录（D12 深度健康检查 / C8c leadOverrides 枚举用） */
         schemaCatalog?: Record<string, { columns?: { key: string }[]; reminders?: { key: string; field: string; kind: string; leadDays: number }[] }>;
@@ -265,7 +265,15 @@
         plugin.loadData?.("settings.pre-import.json").then((v: unknown) => { preImportBackupExists = !!v; }).catch(() => undefined);
     });
 
-    const exportSettings = () => import("@/core/settings-maintenance").then((m) => m.exportSettingsJson(plugin, t));
+    const guardGuestAction = (): boolean => {
+        if (!plugin.runtime?.guestModeActive) return false;
+        showMessage(t("guest.writeBlocked"), 3500, "info");
+        return true;
+    };
+    const exportSettings = () => {
+        if (guardGuestAction()) return;
+        return import("@/core/settings-maintenance").then((m) => m.exportSettingsJson(plugin, t));
+    };
     const exportHtmlManual = () => import("@/core/offline-manual-exporter").then((m) => m.exportOfflineHtmlManual(plugin, t, showMessage));
     const exportDiagnostics = () => {
         if (exportingDiagnostics) return;
@@ -333,6 +341,7 @@
         }
     };
     const rerunOnboarding = async () => {
+        if (guardGuestAction()) return;
         if (rerunBusy || saving || migrationBusy || demoBusy) return;
         rerunBusy = true;
         try {
@@ -343,11 +352,13 @@
         }
     };
     const restorePreImport = async () => {
+        if (guardGuestAction()) return;
         if (migrationBusy || saving) return;
         const { executeRestorePreImport } = await import("@/core/settings-maintenance");
         await executeRestorePreImport(plugin, t, showMessage, persistReplacement);
     };
     const importSettings = async (e: Event) => {
+        if (guardGuestAction()) return;
         const file = (e.target as HTMLInputElement).files?.[0];
         (e.target as HTMLInputElement).value = "";
         if (!file) return;
@@ -356,6 +367,7 @@
     };
 
     async function save() {
+        if (guardGuestAction()) return;
         if (saving || migrationBusy) return;
         saving = true;
         let persisted = false;
@@ -433,6 +445,7 @@
     }
 
     const generateDemo = async () => {
+        if (guardGuestAction()) return;
         if (demoBusy || saving || migrationBusy) return;
         demoBusy = true;
         demoAction = "generate";
@@ -445,6 +458,7 @@
         }
     };
     const clearDemo = async () => {
+        if (guardGuestAction()) return;
         if (demoBusy || saving || migrationBusy) return;
         demoBusy = true;
         demoAction = "clear";

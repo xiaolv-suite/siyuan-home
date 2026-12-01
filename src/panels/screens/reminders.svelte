@@ -4,11 +4,11 @@
     import { confirm } from "@/libs/dialog";
     import type { HomePluginLike } from "@/types/plugin";
     import {
-        saveRuntime, applyNamedView, type ReminderNamedView,
+        applyNamedView, type ReminderNamedView,
         getReminderPlanStatus, type ReminderPlanStatus,
     } from "@/core/hub/runtime";
     import { localDateKey } from "@/core/hub/rule";
-    import { toggleReminderPin } from "@/core/hub/actions";
+    import { toggleReminderPin, withRuntime } from "@/core/hub/actions";
     import { isReminderPinned } from "@/core/hub/runtime";
     import { createDefaultGuestConfig, filterGuestReminders } from "@/core/guest-mode";
     import Calendar from "@/panels/screens/calendar.svelte";
@@ -168,8 +168,15 @@
         plugin.runtime.hubModuleId = filterModule;
         plugin.runtime.hubDueWithin = dueWithin;
         plugin.runtime.activeNamedViewId = activeNamedViewId;
+        if (plugin.runtime?.guestModeActive) return;
         try {
-            await saveRuntime(plugin, plugin.runtime);
+            await withRuntime(plugin as any, (rt) => {
+                rt.hubFilter = filter;
+                rt.hubMemberId = filterMember;
+                rt.hubModuleId = filterModule;
+                rt.hubDueWithin = dueWithin;
+                rt.activeNamedViewId = activeNamedViewId;
+            });
         } catch (e) {
             showMessage(t("hub.filterSaveFailed").replace("${msg}", errText(e)), 5000, "error");
         }
@@ -226,22 +233,27 @@
     }
 
     let reminderBusy = $state<Set<string>>(new Set());
-    async function runReminderAction(action: () => Promise<void>, key = "global") {
+    async function runReminderActionResult(action: () => Promise<void>, key = "global"): Promise<boolean> {
         if (plugin.runtime?.guestModeActive) {
             showMessage(t("guest.writeBlocked"), 3500, "info");
-            return;
+            return false;
         }
-        if (reminderBusy.has(key)) return;
+        if (reminderBusy.has(key)) return false;
         reminderBusy = new Set([...reminderBusy, key]);
-        try { await action(); }
-        catch (e) {
+        try {
+            await action();
+            return true;
+        } catch (e) {
             showMessage(t("hub.actionFailed").replace("${msg}", errText(e)), 5000, "error");
-        }
-        finally {
+            return false;
+        } finally {
             const next = new Set(reminderBusy);
             next.delete(key);
             reminderBusy = next;
         }
+    }
+    async function runReminderAction(action: () => Promise<void>, key = "global"): Promise<void> {
+        await runReminderActionResult(action, key);
     }
 
     // H03：未处理备忘的显式删除（确认后物理删除；这是备忘唯一的物理删除路径）
@@ -265,7 +277,10 @@
         if (viewMode === "calendar") clearSelection();
         if (plugin.runtime.hubViewMode !== viewMode) {
             plugin.runtime.hubViewMode = viewMode;
-            saveRuntime(plugin, plugin.runtime).catch((e) => showMessage(t("hub.preferenceSaveFailed").replace("${msg}", errText(e)), 5000, "error"));
+            if (plugin.runtime?.guestModeActive) return;
+            void withRuntime(plugin as any, (rt) => {
+                rt.hubViewMode = viewMode;
+            }).catch((e) => showMessage(t("hub.preferenceSaveFailed").replace("${msg}", errText(e)), 5000, "error"));
         }
     });
     let selected = $state<Set<string>>(new Set());
@@ -362,6 +377,7 @@
                 DialogCls: Dialog,
                 t,
                 showMessageFn: showMessage,
+                hasActiveFilters: filter !== "all" || Boolean(filterMember) || Boolean(filterModule) || dueWithin !== "all",
             });
         } finally {
             digestBusy = false;
@@ -447,13 +463,19 @@
 {:else if viewMode === "calendar" && filter !== "handled"}
     <!-- 日历在空筛选结果时仍提供日期浏览与新增备忘入口。 -->
     <Calendar items={filtered} {t} {version} isGuest={isGuestMode} initialMode={plugin.runtime.hubCalMode}
-        onModeChange={(m: "month" | "week") => { plugin.runtime.hubCalMode = m; saveRuntime(plugin, plugin.runtime).catch((e) => showMessage(t("hub.preferenceSaveFailed").replace("${msg}", errText(e)), 5000, "error")); }}
+        onModeChange={(m: "month" | "week") => {
+            plugin.runtime.hubCalMode = m;
+            if (plugin.runtime?.guestModeActive) return;
+            void withRuntime(plugin as any, (rt) => {
+                rt.hubCalMode = m;
+            }).catch((e) => showMessage(t("hub.preferenceSaveFailed").replace("${msg}", errText(e)), 5000, "error"));
+        }}
         onComplete={(r: Reminder) => runReminderAction(() => plugin.complete(r), `calendar:${r.id}`)}
         onTogglePin={(r: Reminder) => runReminderAction(async () => { await toggleReminderPin(plugin, r.id); await plugin.refreshHub(); }, `calendar:pin:${r.id}`)}
         isPinnedFn={(r: Reminder) => isPinned(r)}
         onLocate={(r: Reminder) => plugin.showTabDocs(plugin.settings.dbRefs[r.moduleId]?.docId, r.rowId)}
         onAddMemo={(title: string, due: string, options?: any) => plugin.addMemo(title, due, options)}
-        onReschedule={(id: string, targetDate: string) => runReminderAction(() => plugin.snoozeToDate(id, targetDate), `calendar:reschedule:${id}`)}
+        onReschedule={(id: string, targetDate: string) => runReminderActionResult(() => plugin.snoozeToDate(id, targetDate), `calendar:reschedule:${id}`)}
         onConvert={(r: Reminder) => toLedgerDialog(r)} />
 {:else}
     <ReminderGroupsList

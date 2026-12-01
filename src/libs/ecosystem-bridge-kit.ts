@@ -311,6 +311,8 @@ export interface GleanIngestOptions {
     tags?: string[];
     summary?: string;
     url?: string;
+    callerPluginId?: string;
+    callerPlugin?: unknown;
 }
 
 export interface GleanBridgeOverview {
@@ -627,7 +629,7 @@ export function getBridgeSafely<T = unknown>(target: keyof typeof BRIDGE_ALIASES
 }
 
 /**
- * 跨插件安全执行器（核心范式：自动就绪等待、能力协商、超时熔断、全异常隔离、优雅降级）
+ * 跨插件安全执行器（核心范式：分级授权门禁、协议/版本校验、自动就绪等待、能力协商、超时熔断、全异常隔离、优雅降级）
  */
 export interface BridgeCallOutcome<T> {
     state: "applied" | "unavailable" | "not_ready" | "unsupported" | "rejected" | "unknown";
@@ -636,15 +638,653 @@ export interface BridgeCallOutcome<T> {
     message?: string;
 }
 
+export interface BridgeCallerProof {
+    readonly pluginId: string;
+}
+
+export interface LvBridgeWriteAuthorization {
+    readonly target: keyof typeof BRIDGE_ALIASES;
+    readonly capability: string;
+}
+
+export interface BridgePluginLike {
+    name?: unknown;
+    loadData?: unknown;
+    saveData?: unknown;
+}
+
+export interface BridgeCallOptions {
+    timeoutMs?: number;
+    operationId?: string;
+    expectedProtocol?: string | number;
+    minVersion?: number;
+    requireProtocolVersion?: boolean;
+    callerPluginId?: string;
+    callerProof?: BridgeCallerProof;
+    writeAuthToken?: LvBridgeWriteAuthorization;
+    accessMode?: "read" | "write" | "ui-register";
+    isExternal?: boolean;
+    origin?: string;
+}
+
+export const BRIDGE_AUTH_POLICY_STORAGE_KEY = "lv_ecosystem_bridge_policy_v1";
+
+export interface LvBridgeAuthPolicy {
+    ecosystemInternalWriteEnabled: boolean;
+    directionOverrides: Record<string, boolean>;
+    externalScriptWriteEnabled: boolean;
+    trustedExternalCallers: Record<string, boolean>;
+}
+
+const BRIDGE_TARGET_TO_PLUGIN_ID: Record<keyof typeof BRIDGE_ALIASES, string> = {
+    checkin: "siyuan-checkin",
+    contacts: "siyuan-contacts",
+    home: "siyuan-home",
+    raikiri: "siyuan-speed-switch",
+    quickgate: "siyuan-speed-switch",
+    glean: "siyuan-glean",
+    exam: "siyuan-exam",
+    cards: "siyuan-lv-cards",
+    common: "xiaolv-common",
+    taskHorizon: "siyuan-plugin-task-horizon",
+    sireader: "siyuan-sireader",
+    simedia: "siyuan-media-player",
+};
+
+const BRIDGE_PLUGIN_ALIAS_TO_ID: Record<string, string> = {
+    "siyuan-checkin": "siyuan-checkin", checkin: "siyuan-checkin", "打卡": "siyuan-checkin", "小驴打卡": "siyuan-checkin",
+    "siyuan-home": "siyuan-home", home: "siyuan-home", "管家": "siyuan-home", "小驴管家": "siyuan-home",
+    "siyuan-contacts": "siyuan-contacts", contacts: "siyuan-contacts", "人脉": "siyuan-contacts", "小驴人脉": "siyuan-contacts",
+    "siyuan-glean": "siyuan-glean", glean: "siyuan-glean", "拾遗": "siyuan-glean", "小驴拾遗": "siyuan-glean",
+    "siyuan-lv-cards": "siyuan-lv-cards", "lv-cards": "siyuan-lv-cards", cards: "siyuan-lv-cards", "闪卡": "siyuan-lv-cards", "小驴闪卡": "siyuan-lv-cards",
+    "siyuan-exam": "siyuan-exam", exam: "siyuan-exam", "考试": "siyuan-exam", "小驴考试": "siyuan-exam",
+    "xiaolv-common": "xiaolv-common", common: "xiaolv-common", "常用": "xiaolv-common", "小驴常用": "xiaolv-common",
+    "siyuan-speed-switch": "siyuan-speed-switch", "speed-switch": "siyuan-speed-switch", raikiri: "siyuan-speed-switch", leiqie: "siyuan-speed-switch", "雷切": "siyuan-speed-switch", "小驴雷切": "siyuan-speed-switch",
+    "lv-launchpad": "lv-launchpad", "lv-block-assistant": "lv-block-assistant",
+    "task-horizon": "siyuan-plugin-task-horizon", "siyuan-plugin-task-horizon": "siyuan-plugin-task-horizon",
+};
+
+const TRUSTED_INTERNAL_CALLER_IDS = new Set([
+    "siyuan-checkin",
+    "siyuan-home",
+    "siyuan-contacts",
+    "siyuan-glean",
+    "siyuan-lv-cards",
+    "siyuan-exam",
+    "xiaolv-common",
+    "siyuan-speed-switch",
+    "lv-launchpad",
+    "lv-block-assistant",
+    "siyuan-plugin-task-horizon",
+]);
+
+const READ_ONLY_BRIDGE_CAPABILITIES = new Set([
+    "stats.read",
+    "metrics.read",
+    "items.read",
+    "streaks.read",
+    "occasions.read",
+    "reminders.read",
+    "tasks.read",
+    "clips.read",
+    "people.read",
+    "cards.read",
+    "exam.read",
+    "navigation.context",
+    "queryItems",
+    "getStreaks",
+    "getStrengthSummary",
+    "getDailyProjection",
+    "getEventsInRange",
+    "queryOccasions",
+    "getTodayOccasions",
+    "searchPeople",
+    "getPerson",
+    "getFacts",
+    "getOverview",
+    "summary",
+    "getReminders",
+    "getNavigationContext",
+    "getWorkspaceStats",
+    "searchDocuments",
+    "getEditorContext",
+    "ping",
+    "listCommands",
+    "listClips",
+    "getClip",
+    "stats",
+    "statsRead",
+    "queryQuestions",
+    "due",
+    "getStats",
+    "getDueSummary",
+    "generateDailyTaskMarkdown",
+    "getTodaySummaryText",
+    "search",
+    "get",
+    "getBatch",
+    "resolve",
+    "recall",
+    "getRecent",
+    "recent",
+    "getFavorites",
+    "favorites",
+    "getCategories",
+    "getTags",
+    "getClipboardHistory",
+    "tasks.query",
+    "getTodayTasks",
+    "queryTasks",
+    "getStatusOptions",
+    "isReady",
+    "whenReady",
+    "hasCapability",
+    "open",
+    "openButler",
+    "openReminders",
+    "openModule",
+    "openHub",
+    "openReview",
+    "openSwitcher",
+    "openWorkbench",
+    "openStudio",
+    "openCommandPalette",
+    "practice",
+    "wrongbook",
+    "mock",
+    "report",
+    "views.open",
+    "openView",
+]);
+
+const UI_REGISTER_BRIDGE_CAPABILITIES = new Set([
+    "registerHomeModule",
+    "registerWidget",
+    "registerProvider",
+]);
+
+const WRITE_BRIDGE_CAPABILITIES = new Set([
+    "events.record.batch",
+    "recordEventsBatch",
+    "occasions.complete",
+    "completeOccasion",
+    "createItemFromBlock",
+    "syncBirthdaysFromContacts",
+    "ensurePerson",
+    "recordInteraction",
+    "recordExchange",
+    "appendFact",
+    "addMemo",
+    "completeReminder",
+    "runCommand",
+    "setClipStatus",
+    "ingestClip",
+    "extractToQuiz",
+    "quickGenerateQuestion",
+    "createCard",
+    "receiveExtract",
+    "makeClozeCard",
+    "openOcclusionFlow",
+    "openDeckPicker",
+    "removeCardsFromDeck",
+    "captureQuote",
+    "tasks.status.write",
+    "setTaskStatus",
+]);
+
+const EXPECTED_STRING_PROTOCOLS: Partial<Record<keyof typeof BRIDGE_ALIASES, readonly string[]>> = {
+    checkin: ["siyuan-checkin"],
+    contacts: ["siyuan-contacts"],
+    home: ["siyuan-home"],
+    raikiri: ["siyuan-speed-switch", "raikiri"],
+    quickgate: ["siyuan-speed-switch", "raikiri"],
+    glean: ["siyuan-glean"],
+    exam: ["siyuan-exam"],
+    cards: ["siyuan-lv-cards"],
+    common: ["xiaolv-common"],
+    taskHorizon: ["task-horizon"],
+};
+
+let memoryBridgeAuthPolicy: LvBridgeAuthPolicy | null = null;
+
+function createDefaultBridgeAuthPolicy(): LvBridgeAuthPolicy {
+    return {
+        ecosystemInternalWriteEnabled: true,
+        directionOverrides: {},
+        externalScriptWriteEnabled: false,
+        trustedExternalCallers: {},
+    };
+}
+
+function normalizeBridgeActorId(raw?: string | null): string {
+    const text = String(raw || "").trim();
+    if (!text) return "";
+    const lower = text.toLowerCase();
+    return BRIDGE_PLUGIN_ALIAS_TO_ID[lower] || BRIDGE_PLUGIN_ALIAS_TO_ID[text] || lower;
+}
+
+function getBridgePolicyStorage(): { getItem(k: string): string | null; setItem(k: string, v: string): void } | null {
+    try {
+        const w = typeof window !== "undefined" ? (window as unknown as { localStorage?: { getItem(k: string): string | null; setItem(k: string, v: string): void } }) : null;
+        if (w?.localStorage) return w.localStorage;
+    } catch { /* ignore */ }
+    try {
+        if (typeof localStorage !== "undefined") return localStorage;
+    } catch { /* ignore */ }
+    return null;
+}
+
+export function getLvBridgeAuthPolicy(): LvBridgeAuthPolicy {
+    const def = createDefaultBridgeAuthPolicy();
+    const ls = getBridgePolicyStorage();
+    if (ls) {
+        try {
+            const raw = ls.getItem(BRIDGE_AUTH_POLICY_STORAGE_KEY);
+            if (raw) {
+                const parsed = JSON.parse(raw) as Partial<LvBridgeAuthPolicy>;
+                const dirMap: Record<string, boolean> = {};
+                if (parsed?.directionOverrides && typeof parsed.directionOverrides === "object") {
+                    for (const [k, v] of Object.entries(parsed.directionOverrides)) {
+                        if (typeof v === "boolean") dirMap[k] = v;
+                    }
+                }
+                const extMap: Record<string, boolean> = {};
+                if (parsed?.trustedExternalCallers && typeof parsed.trustedExternalCallers === "object") {
+                    for (const [k, v] of Object.entries(parsed.trustedExternalCallers)) {
+                        if (typeof v === "boolean") extMap[k] = v;
+                    }
+                }
+                const policy: LvBridgeAuthPolicy = {
+                    ecosystemInternalWriteEnabled: parsed?.ecosystemInternalWriteEnabled !== false,
+                    directionOverrides: dirMap,
+                    externalScriptWriteEnabled: parsed?.externalScriptWriteEnabled === true,
+                    trustedExternalCallers: extMap,
+                };
+                memoryBridgeAuthPolicy = policy;
+                return policy;
+            }
+        } catch { /* ignore */ }
+    }
+    return memoryBridgeAuthPolicy ? {
+        ...memoryBridgeAuthPolicy,
+        directionOverrides: { ...memoryBridgeAuthPolicy.directionOverrides },
+        trustedExternalCallers: { ...memoryBridgeAuthPolicy.trustedExternalCallers },
+    } : def;
+}
+
+export function setLvBridgeAuthPolicy(patch: Partial<LvBridgeAuthPolicy>): LvBridgeAuthPolicy {
+    const cur = getLvBridgeAuthPolicy();
+    const next: LvBridgeAuthPolicy = {
+        ecosystemInternalWriteEnabled: patch.ecosystemInternalWriteEnabled !== undefined ? Boolean(patch.ecosystemInternalWriteEnabled) : cur.ecosystemInternalWriteEnabled,
+        directionOverrides: patch.directionOverrides ? { ...cur.directionOverrides, ...patch.directionOverrides } : cur.directionOverrides,
+        externalScriptWriteEnabled: patch.externalScriptWriteEnabled !== undefined ? Boolean(patch.externalScriptWriteEnabled) : cur.externalScriptWriteEnabled,
+        trustedExternalCallers: patch.trustedExternalCallers ? { ...cur.trustedExternalCallers, ...patch.trustedExternalCallers } : cur.trustedExternalCallers,
+    };
+    memoryBridgeAuthPolicy = next;
+    const ls = getBridgePolicyStorage();
+    if (ls) {
+        try { ls.setItem(BRIDGE_AUTH_POLICY_STORAGE_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+    }
+    return next;
+}
+
+export function setLvBridgeDirectionAllowed(sourcePluginOrAlias: string, targetPluginOrAlias: string, allowed: boolean): LvBridgeAuthPolicy {
+    const src = normalizeBridgeActorId(sourcePluginOrAlias);
+    const dst = normalizeBridgeActorId(targetPluginOrAlias);
+    if (!src || !dst) return getLvBridgeAuthPolicy();
+    return setLvBridgeAuthPolicy({ directionOverrides: { [`${src}->${dst}`]: Boolean(allowed) } });
+}
+
+export interface BridgeAuthCheckContext {
+    target: keyof typeof BRIDGE_ALIASES;
+    capability?: string | readonly string[];
+    callerPluginId?: string;
+    callerProof?: BridgeCallerProof;
+    writeAuthToken?: LvBridgeWriteAuthorization;
+    accessMode?: "read" | "write" | "ui-register";
+    isExternal?: boolean;
+    origin?: string;
+}
+
+interface BridgeWeakRef<T extends object> {
+    deref(): T | undefined;
+}
+
+type BridgeWeakRefCtor = new <T extends object>(target: T) => BridgeWeakRef<T>;
+
+function getBridgeWeakRefCtor(): BridgeWeakRefCtor | undefined {
+    const ctor = (globalThis as unknown as { WeakRef?: BridgeWeakRefCtor }).WeakRef;
+    return typeof ctor === "function" ? ctor : undefined;
+}
+
+interface TrustedCallerRecord {
+    readonly pluginId: string;
+    readonly pluginRef: BridgeWeakRef<object> | object;
+    active: boolean;
+}
+
+interface BridgeWriteAuthRecord {
+    readonly target: string;
+    readonly capabilityKey: string;
+    readonly capabilities: readonly string[];
+    readonly expiresAt: number;
+    consumed: boolean;
+}
+
+const BRIDGE_WRITE_AUTH_TTL_MS = 30_000;
+const trustedCallerProofs = new WeakMap<object, TrustedCallerRecord>();
+const pluginToCallerProof = new WeakMap<object, BridgeCallerProof>();
+const bridgeWriteAuthTickets = new WeakMap<object, BridgeWriteAuthRecord>();
+
+function getHostPluginRegistry(): unknown[] | null {
+    try {
+        if (typeof window === "undefined") return null;
+        const w = window as unknown as { siyuan?: { ws?: { app?: { plugins?: unknown } } } };
+        const plugins = w?.siyuan?.ws?.app?.plugins;
+        return Array.isArray(plugins) ? plugins : null;
+    } catch {
+        return null;
+    }
+}
+
+function isRegisteredLivePlugin(plugin: unknown, expectedPluginId: string): boolean {
+    if (!plugin || typeof plugin !== "object" || Array.isArray(plugin)) return false;
+    const candidate = plugin as BridgePluginLike;
+    const pluginId = normalizeBridgeActorId(typeof candidate.name === "string" ? candidate.name : "");
+    if (!pluginId || pluginId !== expectedPluginId || !TRUSTED_INTERNAL_CALLER_IDS.has(pluginId)) return false;
+    if (typeof candidate.loadData !== "function" || typeof candidate.saveData !== "function") return false;
+    const hostPlugins = getHostPluginRegistry();
+    if (!hostPlugins || !hostPlugins.includes(plugin)) return false;
+    return true;
+}
+
+function resolveVerifiedLivePlugin(proof: unknown): { pluginId: string; plugin: object } | null {
+    if (!proof || typeof proof !== "object") return null;
+    const rec = trustedCallerProofs.get(proof);
+    if (!rec || !rec.active) return null;
+    const WeakRefCtor = getBridgeWeakRefCtor();
+    const pluginObj = WeakRefCtor && rec.pluginRef instanceof WeakRefCtor
+        ? (rec.pluginRef as BridgeWeakRef<object>).deref()
+        : rec.pluginRef;
+    if (!pluginObj || !isRegisteredLivePlugin(pluginObj, rec.pluginId)) {
+        rec.active = false;
+        return null;
+    }
+    return { pluginId: rec.pluginId, plugin: pluginObj };
+}
+
+function verifyTrustedCallerProof(proof: unknown): string | null {
+    return resolveVerifiedLivePlugin(proof)?.pluginId ?? null;
+}
+
+export function bindTrustedBridgeCaller(plugin: unknown): BridgeCallerProof {
+    if (!plugin || typeof plugin !== "object" || Array.isArray(plugin)) {
+        throw new Error("[LvBridgeAuth] 仅真实插件实例可绑定可信调用凭据");
+    }
+    const candidate = plugin as BridgePluginLike;
+    const pluginId = normalizeBridgeActorId(typeof candidate.name === "string" ? candidate.name : "");
+    if (!isRegisteredLivePlugin(plugin, pluginId)) {
+        throw new Error(`[LvBridgeAuth] 拒绝为未注册或非可信插件签发凭据: ${pluginId || "unknown"}`);
+    }
+    const prev = pluginToCallerProof.get(plugin);
+    if (prev) {
+        const prevRec = trustedCallerProofs.get(prev);
+        if (prevRec) prevRec.active = false;
+    }
+    const proof: BridgeCallerProof = Object.freeze({ pluginId });
+    const WeakRefCtor = getBridgeWeakRefCtor();
+    const pluginRef: BridgeWeakRef<object> | object = WeakRefCtor ? new WeakRefCtor(plugin) : plugin;
+    trustedCallerProofs.set(proof, { pluginId, pluginRef, active: true });
+    pluginToCallerProof.set(plugin, proof);
+    return proof;
+}
+
+export function unbindTrustedBridgeCaller(plugin: unknown): void {
+    if (!plugin || typeof plugin !== "object") return;
+    const proof = pluginToCallerProof.get(plugin);
+    if (proof) {
+        const rec = trustedCallerProofs.get(proof);
+        if (rec) rec.active = false;
+        pluginToCallerProof.delete(plugin);
+    }
+}
+
+export function issueLvBridgeWriteAuthorization(
+    target: keyof typeof BRIDGE_ALIASES,
+    capability: string | readonly string[],
+    event?: Event
+): LvBridgeWriteAuthorization {
+    if (!Object.prototype.hasOwnProperty.call(BRIDGE_ALIASES, target)) {
+        throw new Error(`[LvBridgeAuth] 无效的桥接目标: ${String(target)}`);
+    }
+    const caps = (Array.isArray(capability) ? capability : [capability])
+        .filter((c): c is string => typeof c === "string" && c.trim().length > 0);
+    if (caps.length === 0) {
+        throw new Error("[LvBridgeAuth] 写授权票据必须绑定至少一个能力标识");
+    }
+    const EventCtor = typeof Event === "function"
+        ? Event
+        : (typeof window !== "undefined" ? (window as unknown as { Event?: unknown }).Event : undefined);
+    if (typeof EventCtor !== "function" || !(event instanceof (EventCtor as new (...args: unknown[]) => Event)) || (event as Event).isTrusted !== true) {
+        throw new Error("[LvBridgeAuth] 需要真实用户交互手势事件 (isTrusted === true)");
+    }
+    const uniqueCaps = Array.from(new Set(caps));
+    const capabilityKey = uniqueCaps.slice().sort().join("\u0000");
+    const firstCap = uniqueCaps[0]!;
+    const ticket: LvBridgeWriteAuthorization = Object.freeze({ target, capability: firstCap });
+    bridgeWriteAuthTickets.set(ticket, {
+        target,
+        capabilityKey,
+        capabilities: uniqueCaps,
+        expiresAt: Date.now() + BRIDGE_WRITE_AUTH_TTL_MS,
+        consumed: false,
+    });
+    return ticket;
+}
+
+function consumeBridgeWriteAuthTicket(
+    ticket: unknown,
+    target: keyof typeof BRIDGE_ALIASES,
+    caps: readonly string[]
+): boolean {
+    if (!ticket || typeof ticket !== "object") return false;
+    const record = bridgeWriteAuthTickets.get(ticket);
+    if (!record || record.consumed) return false;
+    if (Date.now() > record.expiresAt) {
+        record.consumed = true;
+        return false;
+    }
+    if (record.target !== target || caps.length === 0) return false;
+    const reqUnique = Array.from(new Set(caps));
+    const reqKey = reqUnique.slice().sort().join("\u0000");
+    if (reqKey !== record.capabilityKey) return false;
+    record.consumed = true;
+    return true;
+}
+
+export function authorizeBridgeCall(ctx: BridgeAuthCheckContext): {
+    allowed: boolean;
+    tier: 0 | 1 | 2;
+    code?: string;
+    message?: string;
+} {
+    const caps = Array.isArray(ctx.capability) ? ctx.capability : (ctx.capability ? [ctx.capability] : []);
+    const isExplicitReadOrUi = ctx.accessMode === "read" || ctx.accessMode === "ui-register";
+    const hasExplicitWriteCap = caps.some((c) => WRITE_BRIDGE_CAPABILITIES.has(c));
+    const allInReadWhitelist = caps.length > 0 && caps.every((c) => READ_ONLY_BRIDGE_CAPABILITIES.has(c));
+    const allInUiWhitelist = caps.length > 0 && caps.every((c) => UI_REGISTER_BRIDGE_CAPABILITIES.has(c));
+    const allInReadOrUiWhitelist = allInReadWhitelist || allInUiWhitelist;
+    const isWrite = ctx.accessMode === "write" || hasExplicitWriteCap || (caps.length === 0 ? !isExplicitReadOrUi : !allInReadOrUiWhitelist);
+
+    if (isExplicitReadOrUi && isWrite) {
+        return {
+            allowed: false,
+            tier: ctx.isExternal ? 2 : 1,
+            code: "bridge-access-mode-mismatch",
+            message: "只读或 UI 注册模式严禁降级调用写入或未白名单能力",
+        };
+    }
+
+    // Tier 0：仅明确白名单只读与运行时 UI 注册永久放行
+    if (!isWrite) {
+        return { allowed: true, tier: 0 };
+    }
+
+    let verifiedCallerId = verifyTrustedCallerProof(ctx.callerProof);
+    const hasClaimedCallerId = ctx.callerPluginId !== undefined;
+    const claimedCallerId = normalizeBridgeActorId(ctx.callerPluginId);
+    if (hasClaimedCallerId && (!claimedCallerId || !verifiedCallerId || claimedCallerId !== verifiedCallerId)) {
+        verifiedCallerId = null;
+    }
+
+    const targetPluginId = BRIDGE_TARGET_TO_PLUGIN_ID[ctx.target] || String(ctx.target);
+    let currentOrigin = "";
+    try {
+        if (typeof window !== "undefined" && window.location && typeof window.location.origin === "string") {
+            currentOrigin = window.location.origin;
+        }
+    } catch { /* ignore */ }
+    const isCrossOrigin = Boolean(ctx.origin && currentOrigin && ctx.origin !== currentOrigin);
+    const isExternalSource = Boolean(
+        ctx.isExternal === true
+        || isCrossOrigin
+        || !verifiedCallerId
+        || !TRUSTED_INTERNAL_CALLER_IDS.has(verifiedCallerId)
+    );
+    const policy = getLvBridgeAuthPolicy();
+
+    // Tier 2：外部脚本 / 无可信凭据 / 跨源写默认关写强门禁（绝不信任调用方自报布尔或裸字符串）
+    if (isExternalSource) {
+        const gestureAuthorized = ctx.callerProof === undefined && consumeBridgeWriteAuthTicket(ctx.writeAuthToken, ctx.target, caps);
+        const externalNonInternalTrusted = Boolean(
+            ctx.callerProof === undefined
+            && claimedCallerId
+            && !TRUSTED_INTERNAL_CALLER_IDS.has(claimedCallerId)
+            && policy.trustedExternalCallers[claimedCallerId] === true
+        );
+        if (
+            gestureAuthorized
+            || (ctx.callerProof === undefined && ctx.writeAuthToken === undefined && (policy.externalScriptWriteEnabled === true || externalNonInternalTrusted))
+        ) {
+            return { allowed: true, tier: 2 };
+        }
+        return {
+            allowed: false,
+            tier: 2,
+            code: "bridge-external-write-blocked",
+            message: "已拦截未授权的外部或跨源生态桥写入请求",
+        };
+    }
+
+    // Tier 1：经模块私有 WeakMap 验真通过的生态内可信插件 + 可控总开关/按方向撤销
+    if (policy.ecosystemInternalWriteEnabled === false) {
+        return {
+            allowed: false,
+            tier: 1,
+            code: "bridge-internal-write-disabled",
+            message: "生态内部联动写总开关已关闭",
+        };
+    }
+    const callerId = verifiedCallerId!;
+    const dirKey = `${callerId}->${targetPluginId}`;
+    if (
+        policy.directionOverrides[dirKey] === false
+        || policy.directionOverrides[callerId] === false
+        || policy.directionOverrides[targetPluginId] === false
+    ) {
+        return {
+            allowed: false,
+            tier: 1,
+            code: "bridge-direction-revoked",
+            message: `已撤销生态写入方向授权 (${dirKey})`,
+        };
+    }
+    return { allowed: true, tier: 1 };
+}
+
+export function assertBridgeCallAllowed(ctx: BridgeAuthCheckContext): void {
+    const verdict = authorizeBridgeCall(ctx);
+    if (!verdict.allowed) {
+        const err = new Error(verdict.message || "Bridge write rejected") as Error & { code?: string; tier?: number };
+        err.name = "LvBridgeAuthError";
+        err.code = verdict.code;
+        err.tier = verdict.tier;
+        throw err;
+    }
+}
+
+function validateBridgeProtocolAndVersion(
+    target: keyof typeof BRIDGE_ALIASES,
+    probe: Record<string, unknown>,
+    options: BridgeCallOptions
+): string | null {
+    if (options.requireProtocolVersion && probe.protocol === undefined && probe.version === undefined) {
+        return "bridge-protocol-version-missing";
+    }
+    if (probe.protocol !== undefined) {
+        if (options.expectedProtocol !== undefined && probe.protocol !== options.expectedProtocol) {
+            return "bridge-protocol-mismatch";
+        }
+        if (probe.protocol === null || probe.protocol === false) {
+            return "bridge-protocol-invalid";
+        }
+        if (typeof probe.protocol === "number") {
+            if (!Number.isFinite(probe.protocol) || probe.protocol <= 0) return "bridge-protocol-invalid";
+        } else if (typeof probe.protocol === "string") {
+            const p = probe.protocol.trim().toLowerCase();
+            if (!p) return "bridge-protocol-invalid";
+            const expected = EXPECTED_STRING_PROTOCOLS[target];
+            if (expected && !expected.includes(p)) return "bridge-protocol-mismatch";
+        } else {
+            return "bridge-protocol-invalid";
+        }
+    }
+    if (probe.version !== undefined) {
+        const minVer = options.minVersion ?? 1;
+        if (typeof probe.version === "number") {
+            if (!Number.isFinite(probe.version) || probe.version < minVer) return "bridge-version-unsupported";
+        } else if (typeof probe.version === "string") {
+            const vt = probe.version.trim();
+            if (!vt) return "bridge-version-invalid";
+            if (options.minVersion !== undefined) {
+                const sm = vt.match(/^v?(\d+)(?:\.\d+)*$/i);
+                if (!sm || Number(sm[1]) < minVer) return "bridge-version-unsupported";
+            }
+        } else {
+            return "bridge-version-invalid";
+        }
+    }
+    if (probe.apiVersion !== undefined) {
+        if (typeof probe.apiVersion !== "number" || !Number.isFinite(probe.apiVersion) || probe.apiVersion <= 0) {
+            return "bridge-api-version-invalid";
+        }
+    }
+    return null;
+}
+
 /** A write timeout ends the wait, not the operation. Consumers must reconcile unknown results. */
 export async function callBridgeOutcome<TBridge, TResult>(
     target: keyof typeof BRIDGE_ALIASES,
     requiredCapability: string | readonly string[],
     caller: (bridge: TBridge) => Promise<TResult> | TResult,
-    options: { timeoutMs?: number; operationId?: string } = {},
+    options: BridgeCallOptions = {},
 ): Promise<BridgeCallOutcome<TResult>> {
     const timeoutMs = options.timeoutMs ?? 2500;
     const outcome = (state: BridgeCallOutcome<TResult>["state"], message?: string): BridgeCallOutcome<TResult> => ({ state, operationId: options.operationId, message });
+    const requiredList = (Array.isArray(requiredCapability) ? requiredCapability : [requiredCapability]).filter((cap): cap is string => typeof cap === "string" && cap.length > 0);
+    const auth = authorizeBridgeCall({
+        target,
+        capability: requiredList,
+        callerPluginId: options.callerPluginId,
+        callerProof: options.callerProof,
+        writeAuthToken: options.writeAuthToken,
+        accessMode: options.accessMode,
+        isExternal: options.isExternal,
+        origin: options.origin,
+    });
+    if (!auth.allowed) {
+        return outcome("rejected", auth.code || "bridge-write-denied");
+    }
     const timeoutSentinel = {};
     const bounded = async <T>(task: () => Promise<T> | T): Promise<T> => {
         let timer: ReturnType<typeof setTimeout> | undefined;
@@ -660,13 +1300,14 @@ export async function callBridgeOutcome<TBridge, TResult>(
         bridge = getBridgeSafely<TBridge>(target);
         if (!bridge) return outcome("unavailable");
         const probe = bridge as Record<string, unknown>;
+        const protoErr = validateBridgeProtocolAndVersion(target, probe, options);
+        if (protoErr) return outcome("unsupported", protoErr);
         if (typeof probe.whenReady === "function") {
             try {
                 const ready = await bounded(() => (probe.whenReady as () => unknown).call(probe));
                 if (ready === false) return outcome("not_ready");
             } catch { return outcome("not_ready"); }
         }
-        const requiredList = (Array.isArray(requiredCapability) ? requiredCapability : [requiredCapability]).filter((cap): cap is string => typeof cap === "string" && cap.length > 0);
         if (requiredList.length > 0) {
             if (typeof probe.hasCapability === "function") {
                 const hasCap = probe.hasCapability as (name: string) => boolean;
@@ -694,9 +1335,10 @@ export async function callBridge<TBridge, TResult>(
     requiredCapability: string | readonly string[],
     caller: (bridge: TBridge) => Promise<TResult> | TResult,
     fallback: () => TResult,
-    timeoutMs = 2500
+    timeoutMs = 2500,
+    options?: Omit<BridgeCallOptions, "timeoutMs">
 ): Promise<TResult> {
-    const result = await callBridgeOutcome(target, requiredCapability, caller, { timeoutMs });
+    const result = await callBridgeOutcome(target, requiredCapability, caller, { ...options, timeoutMs });
     return result.state === "applied" ? result.data as TResult : fallback();
 }
 
@@ -715,6 +1357,9 @@ export async function logCheckinEventSafely(options: {
     externalRef: string;
     note?: string;
     occurredAt?: string;
+    callerPluginId?: string;
+    callerProof?: BridgeCallerProof;
+    writeAuthToken?: LvBridgeWriteAuthorization;
 }): Promise<boolean> {
     return await callBridge<CheckinBridgeApi, boolean>(
         "checkin",
@@ -732,7 +1377,9 @@ export async function logCheckinEventSafely(options: {
             const r = results[0];
             return r?.kind === "recorded" || r?.kind === "duplicate";
         },
-        () => false
+        () => false,
+        2500,
+        { callerPluginId: options.callerPluginId, callerProof: options.callerProof, writeAuthToken: options.writeAuthToken }
     );
 }
 
@@ -748,6 +1395,9 @@ export async function createCardSafely(options: {
     deckName?: string;
     sourceDocId?: string;
     qid?: string;
+    callerPluginId?: string;
+    callerProof?: BridgeCallerProof;
+    writeAuthToken?: LvBridgeWriteAuthorization;
 }): Promise<{ ok: boolean; state: BridgeCallOutcome<unknown>["state"]; createdBlockID?: string; createdDocID?: string; message?: string }> {
     if (!options || typeof options.front !== "string" || !options.front.trim()) {
         return { ok: false, state: "rejected", message: "empty-front" };
@@ -770,7 +1420,7 @@ export async function createCardSafely(options: {
             }
             return { ok: false, message: "createCard-not-supported" };
         },
-        { operationId: options.requestId },
+        { operationId: options.requestId, callerPluginId: options.callerPluginId, callerProof: options.callerProof, writeAuthToken: options.writeAuthToken },
     );
     if (outcome.state !== "applied") return { ok: false, state: outcome.state, message: outcome.message };
     const res = outcome.data;
@@ -794,11 +1444,12 @@ export async function pushFlashcardSafely(options: Parameters<typeof createCardS
  * 安全向小驴拾遗（siyuan-glean）收录文章/摘录切片
  */
 export async function ingestClipToGleanSafely(
-    options: GleanIngestOptions,
+    options: GleanIngestOptions & { callerPluginId?: string; callerProof?: BridgeCallerProof; writeAuthToken?: LvBridgeWriteAuthorization },
 ): Promise<{ ok: boolean; state: BridgeCallOutcome<unknown>["state"]; docId?: string; message?: string }> {
     if (!options || typeof options !== "object" || Array.isArray(options)) {
         return { ok: false, state: "rejected", message: "invalid-ingest-options" };
     }
+    const { callerPluginId, callerProof, writeAuthToken, callerPlugin: _ignoredRawCallerPlugin, ...ingestOptions } = options;
     const result = await callBridgeOutcome<GleanBridgeApi, { ok: boolean; docId?: string }>(
         "glean",
         "ingestClip",
@@ -806,8 +1457,14 @@ export async function ingestClipToGleanSafely(
             if (typeof glean.ingestClip !== "function") {
                 return { ok: false };
             }
-            return await glean.ingestClip(options);
+            const verified = resolveVerifiedLivePlugin(callerProof);
+            return await glean.ingestClip(
+                verified
+                    ? { ...ingestOptions, callerPluginId: verified.pluginId, callerPlugin: verified.plugin }
+                    : ingestOptions
+            );
         },
+        { callerPluginId, callerProof, writeAuthToken },
     );
     if (result.state !== "applied") {
         return { ok: false, state: result.state, message: result.message };
@@ -835,6 +1492,9 @@ export async function pushToGleanReadingSafely(options: {
     summary?: string;
     url?: string;
     tags?: string[];
+    callerPluginId?: string;
+    callerProof?: BridgeCallerProof;
+    writeAuthToken?: LvBridgeWriteAuthorization;
 }): Promise<{ mode: "bridge" | "clipboard"; text: string; state?: BridgeCallOutcome<unknown>["state"]; docId?: string }> {
     const cleanTitle = (options.title || "").replace(/[\r\n]+/g, " ").replace(/'/g, "’");
     const fallbackText = `📖 【渐进阅读切片 · ${cleanTitle}】\n* 来源：小驴管家 · ${options.module}\n${options.docId ? `* 关联文档：((${options.docId} '${cleanTitle}'))\n` : ""}${options.summary ? `* 要点摘要：${options.summary}\n` : ""}* 渐进建议：每日消化 1~2 个条款切片，厘清权益与免责条款。`;
@@ -845,6 +1505,7 @@ export async function pushToGleanReadingSafely(options: {
 
     const result = await callBridgeOutcome<GleanBridgeApi, { ok: boolean; docId?: string }>("glean", "ingestClip", async (glean) => {
             if (typeof glean.ingestClip !== "function") return { ok: false };
+            const verified = resolveVerifiedLivePlugin(options.callerProof);
             return await glean.ingestClip({
                 title: options.title,
                 docId: options.docId,
@@ -852,8 +1513,9 @@ export async function pushToGleanReadingSafely(options: {
                 tags: options.tags ?? ["管家资产", options.module],
                 summary: options.summary,
                 ...(options.url ? { url: options.url } : {}),
+                ...(verified ? { callerPluginId: verified.pluginId, callerPlugin: verified.plugin } : {}),
             });
-    });
+    }, { callerPluginId: options.callerPluginId, callerProof: options.callerProof, writeAuthToken: options.writeAuthToken });
     if (result.state === "applied" && result.data?.ok === true && result.data.docId) {
         return { mode: "bridge", text: fallbackText, state: "applied", docId: result.data.docId };
     }
@@ -976,25 +1638,30 @@ export async function fetchTaskHorizonTodayTasks(limit = 8): Promise<TaskHorizon
 /**
  * T-2022：通过 Task Horizon 公共接口安全切换任务完成状态
  */
-export async function setTaskHorizonTaskDoneSafely(blockId: string, done: boolean): Promise<boolean> {
+export async function setTaskHorizonTaskDoneSafely(
+    blockId: string,
+    done: boolean,
+    options?: { callerPluginId?: string; callerProof?: BridgeCallerProof; writeAuthToken?: LvBridgeWriteAuthorization }
+): Promise<boolean> {
     if (!blockId) return false;
     return await callBridge<TaskHorizonBridgeApi, boolean>(
         "taskHorizon",
         "tasks.status.write",
         async (bridge) => {
             if (typeof bridge.setTaskStatus !== "function") return false;
-            const options = typeof bridge.getStatusOptions === "function" ? bridge.getStatusOptions() : [];
+            const statusOptions = typeof bridge.getStatusOptions === "function" ? bridge.getStatusOptions() : [];
             let targetStatus = done ? "done" : "todo";
-            if (Array.isArray(options) && options.length) {
+            if (Array.isArray(statusOptions) && statusOptions.length) {
                 const matched = done
-                    ? options.find((opt) => opt.id === "done" || opt.marker.toUpperCase() === "X")
-                    : options.find((opt) => opt.id === "todo" || opt.marker === " ");
+                    ? statusOptions.find((opt) => opt.id === "done" || opt.marker.toUpperCase() === "X")
+                    : statusOptions.find((opt) => opt.id === "todo" || opt.marker === " ");
                 if (matched?.id) targetStatus = matched.id;
             }
             return (await bridge.setTaskStatus(blockId, targetStatus)) === true;
         },
         () => false,
         2500,
+        { callerPluginId: options?.callerPluginId, callerProof: options?.callerProof, writeAuthToken: options?.writeAuthToken },
     );
 }
 
@@ -1035,7 +1702,12 @@ export async function queryCheckinOccasionsSafely(options?: { category?: string;
 /**
  * 安全完成小驴打卡指定事项
  */
-export async function completeCheckinOccasionSafely(id: string, occurrenceDate: string, completed = true): Promise<boolean> {
+export async function completeCheckinOccasionSafely(
+    id: string,
+    occurrenceDate: string,
+    completed = true,
+    options?: { callerPluginId?: string; callerProof?: BridgeCallerProof; writeAuthToken?: LvBridgeWriteAuthorization }
+): Promise<boolean> {
     return await callBridge<CheckinBridgeApi, boolean>(
         "checkin",
         "occasions.complete",
@@ -1043,7 +1715,9 @@ export async function completeCheckinOccasionSafely(id: string, occurrenceDate: 
             if (typeof bridge.completeOccasion !== "function") return false;
             return await bridge.completeOccasion(id, occurrenceDate, completed);
         },
-        () => false
+        () => false,
+        2500,
+        { callerPluginId: options?.callerPluginId, callerProof: options?.callerProof, writeAuthToken: options?.writeAuthToken }
     );
 }
 
@@ -1062,15 +1736,19 @@ export async function sendExtractToCardsSafely(envelope: {
     sourceDocId?: string;
     sourceTitle?: string;
     tags?: string[];
+    callerPluginId?: string;
+    callerProof?: BridgeCallerProof;
+    writeAuthToken?: LvBridgeWriteAuthorization;
 }): Promise<{ ok: boolean; message?: string; state?: BridgeCallOutcome<unknown>["state"]; createdBlockID?: string; createdDocID?: string }> {
+    const { callerPluginId, callerProof, writeAuthToken, ...payload } = envelope;
     const outcome = await callBridgeOutcome<CardsBridgeApi, ActionResult<{ kind?: string; createdBlockID?: string; blockID?: string; enrolled?: boolean; ok?: boolean }>>(
         "cards",
         "receiveExtract",
         async (bridge) => {
             if (typeof bridge.receiveExtract !== "function") return { ok: false, message: "not-supported" };
-            return await bridge.receiveExtract(envelope);
+            return await bridge.receiveExtract(payload);
         },
-        { operationId: envelope.requestId },
+        { operationId: envelope.requestId, callerPluginId, callerProof, writeAuthToken },
     );
     if (outcome.state !== "applied") return { ok: false, state: outcome.state, message: outcome.message || "cards-not-available" };
     const res = outcome.data;
@@ -1150,17 +1828,23 @@ export async function searchPersonSafely(keyword: string): Promise<ContactsPerso
 /**
  * 一键安全沉淀联系人至小驴人脉（创建或查找）
  */
-export async function ensurePersonSafely(name: string, options?: { docId?: string }): Promise<{ ok: boolean; person?: ContactsPerson; created?: boolean }> {
+export async function ensurePersonSafely(
+    name: string,
+    options?: { docId?: string; callerPluginId?: string; callerProof?: BridgeCallerProof; writeAuthToken?: LvBridgeWriteAuthorization }
+): Promise<{ ok: boolean; person?: ContactsPerson; created?: boolean }> {
     const cleanName = (name || "").trim();
     if (!cleanName) return { ok: false };
+    const bridgeOpts = options?.docId !== undefined ? { docId: options.docId } : undefined;
     return await callBridge<ContactsBridgeApi, { ok: boolean; person?: ContactsPerson; created?: boolean }>(
         "contacts",
         "ensurePerson",
         async (bridge) => {
-            const person = await bridge.ensurePerson(cleanName, options);
+            const person = await bridge.ensurePerson(cleanName, bridgeOpts);
             return { ok: Boolean(person?.docId), person, created: Boolean(person?.created) };
         },
-        () => ({ ok: false })
+        () => ({ ok: false }),
+        2500,
+        { callerPluginId: options?.callerPluginId, callerProof: options?.callerProof, writeAuthToken: options?.writeAuthToken }
     );
 }
 
@@ -1169,7 +1853,8 @@ export async function ensurePersonSafely(name: string, options?: { docId?: strin
  */
 export async function appendPersonFactSafely(
     personDocId: string,
-    fact: { text: string; category?: string; sourceRef?: string }
+    fact: { text: string; category?: string; sourceRef?: string },
+    options?: { callerPluginId?: string; callerProof?: BridgeCallerProof; writeAuthToken?: LvBridgeWriteAuthorization }
 ): Promise<boolean> {
     if (!personDocId || !fact.text) return false;
     return await callBridge<ContactsBridgeApi, boolean>(
@@ -1180,7 +1865,9 @@ export async function appendPersonFactSafely(
             await bridge.appendFact(personDocId, fact);
             return true;
         },
-        () => false
+        () => false,
+        2500,
+        { callerPluginId: options?.callerPluginId, callerProof: options?.callerProof, writeAuthToken: options?.writeAuthToken }
     );
 }
 
@@ -1197,20 +1884,26 @@ export async function captureQuoteToCommonSafely(input: {
     category?: string;
     alias?: string;
     shortcode?: string;
+    callerPluginId?: string;
+    callerProof?: BridgeCallerProof;
+    writeAuthToken?: LvBridgeWriteAuthorization;
 }): Promise<{ ok: boolean; itemId?: string }> {
     if (!input || typeof input.quote !== "string" || !input.quote.trim()) return { ok: false };
+    const { callerPluginId, callerProof, writeAuthToken, ...payload } = input;
     return await callBridge<CommonBridgeApi, { ok: boolean; itemId?: string }>(
         "common",
         "captureQuote",
         async (bridge) => {
             if (typeof bridge.captureQuote !== "function") return { ok: false };
             const res = await bridge.captureQuote({
-                ...input,
-                category: input.category ?? "拾遗金句",
+                ...payload,
+                category: payload.category ?? "拾遗金句",
             });
             return { ok: Boolean(res?.ok), itemId: res?.data?.id };
         },
-        () => ({ ok: false })
+        () => ({ ok: false }),
+        2500,
+        { callerPluginId, callerProof, writeAuthToken }
     );
 }
 
@@ -1489,6 +2182,91 @@ export async function getCommonSnippetsSafely(): Promise<CommonSnippet[]> {
 /* ========================================================================= */
 /* 8. Wave 1A / Wave 1B 冻结共享契约导出（向后兼容扩展）                       */
 /* ========================================================================= */
+
+export const CANONICAL_HUB_NOTEBOOK_NAME = "🐴 小驴生态";
+
+export const HISTORICAL_HUB_NOTEBOOK_ALIASES = Object.freeze([
+    "🐴 小驴生态",
+    "🐴 小驴空间",
+    "小驴生态",
+    "小驴空间",
+    "小驴笔记本",
+] as const);
+
+export const STANDARD_SUBDIR_MAP = Object.freeze({
+    "siyuan-checkin": "/01-小驴打卡",
+    "siyuan-home": "/02-小驴管家",
+    "siyuan-contacts": "/03-小驴人脉",
+    "siyuan-glean": "/04-小驴拾遗",
+    "siyuan-lv-cards": "/05-小驴闪卡",
+    "siyuan-exam": "/06-小驴考试",
+    "xiaolv-common": "/07-小驴常用",
+    "siyuan-speed-switch": "/08-小驴雷切",
+} as const);
+
+export type CanonicalEcosystemPluginId = keyof typeof STANDARD_SUBDIR_MAP;
+
+export const HISTORICAL_SUBDIR_ALIASES: Readonly<Record<CanonicalEcosystemPluginId, readonly string[]>> = Object.freeze({
+    "siyuan-checkin": ["/01-小驴打卡", "/02-小驴打卡", "/小驴打卡", "/打卡"],
+    "siyuan-home": ["/02-小驴管家", "/01-小驴管家", "/小驴管家", "/管家"],
+    "siyuan-contacts": ["/03-小驴人脉", "/小驴人脉", "/人脉", "/城市", "/出差行程"],
+    "siyuan-glean": ["/04-小驴拾遗", "/小驴拾遗", "/拾遗", "/读库数据库", "/摘录导出"],
+    "siyuan-lv-cards": ["/05-小驴闪卡", "/07-小驴闪卡", "/小驴闪卡", "/闪卡", "/Obsidian SR", "/Anki", "/小驴闪卡/分享导入"],
+    "siyuan-exam": ["/06-小驴考试", "/小驴考试", "/考试", "/题库中心"],
+    "xiaolv-common": ["/07-小驴常用", "/小驴常用", "/常用"],
+    "siyuan-speed-switch": ["/08-小驴雷切", "/小驴雷切", "/雷切"],
+});
+
+function normalizeSubHPathSegment(p?: string): string {
+    const clean = String(p || "").trim().replace(/\\+/g, "/").replace(/\/+/g, "/").replace(/^\/+|\/+$/g, "");
+    return clean;
+}
+
+export function getStandardSubdir(pluginIdOrAlias: string): string {
+    const id = normalizeBridgeActorId(pluginIdOrAlias) as CanonicalEcosystemPluginId;
+    return STANDARD_SUBDIR_MAP[id] || "";
+}
+
+export function getHistoricalSubdirAliases(pluginIdOrAlias: string): readonly string[] {
+    const id = normalizeBridgeActorId(pluginIdOrAlias) as CanonicalEcosystemPluginId;
+    const canonical = STANDARD_SUBDIR_MAP[id];
+    if (!canonical) return [];
+    const aliases = HISTORICAL_SUBDIR_ALIASES[id] || [];
+    return Array.from(new Set([canonical, ...aliases]));
+}
+
+export function qualifyStandardSubHPath(pluginIdOrAlias: string, subPath?: string): string {
+    const base = getStandardSubdir(pluginIdOrAlias);
+    const sub = normalizeSubHPathSegment(subPath);
+    if (!base) return sub ? `/${sub}` : "";
+    return sub ? `${base}/${sub}` : base;
+}
+
+export function resolveStandardSubdirCandidates(pluginIdOrAlias: string, subPath?: string): string[] {
+    const prefixes = getHistoricalSubdirAliases(pluginIdOrAlias);
+    const sub = normalizeSubHPathSegment(subPath);
+    if (prefixes.length === 0) return sub ? [`/${sub}`] : [];
+    const out: string[] = [];
+    for (const prefix of prefixes) {
+        const joined = sub ? `${prefix}/${sub}` : prefix;
+        if (!out.includes(joined)) out.push(joined);
+    }
+    return out;
+}
+
+export function isCanonicalOrAliasSubdir(hpath: string, pluginIdOrAlias?: string): boolean {
+    const norm = `/${normalizeSubHPathSegment(hpath)}`;
+    if (norm === "/") return false;
+    const targetIds: CanonicalEcosystemPluginId[] = pluginIdOrAlias
+        ? ([normalizeBridgeActorId(pluginIdOrAlias)].filter((x): x is CanonicalEcosystemPluginId => Boolean(x && x in STANDARD_SUBDIR_MAP)))
+        : (Object.keys(STANDARD_SUBDIR_MAP) as CanonicalEcosystemPluginId[]);
+    for (const id of targetIds) {
+        for (const prefix of getHistoricalSubdirAliases(id)) {
+            if (norm === prefix || norm.startsWith(`${prefix}/`)) return true;
+        }
+    }
+    return false;
+}
 
 export const CANONICAL_EIGHT_PLUGIN_IDS = Object.freeze([
     "siyuan-checkin",

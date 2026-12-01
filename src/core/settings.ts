@@ -53,6 +53,10 @@ function looksLikeKernelErrorEnvelope(o: Record<string, unknown>): boolean {
  *  3. 只有"解析失败的字符串内容"（真写坏）与未知异常才落损坏标记。 */
 export async function loadDataSafe<T = unknown>(plugin: Plugin, name: string): Promise<{ data: T | null; corrupted: boolean; reason?: string }> {
     try {
+        const pluginData = (plugin as unknown as { data?: Record<string, unknown> })?.data;
+        if (pluginData && typeof pluginData === "object" && Object.prototype.hasOwnProperty.call(pluginData, name)) {
+            delete pluginData[name];
+        }
         const data = await plugin.loadData(name);
         if (data === null || data === undefined) return { data: null, corrupted: false };
         if (isPlainObject(data) && looksLikeKernelErrorEnvelope(data)) return { data: null, corrupted: false };
@@ -291,7 +295,26 @@ export function errText(e: unknown): string {
 
 const lastSerializedSettingsByPlugin = new WeakMap<object, string>();
 
+async function verifySavedJsonReadback(plugin: Plugin, name: string, expectedJson: string): Promise<void> {
+    if (!(plugin as unknown as { app?: unknown })?.app || typeof plugin.loadData !== "function") return;
+    const pluginData = (plugin as unknown as { data?: Record<string, unknown> })?.data;
+    if (pluginData && typeof pluginData === "object" && Object.prototype.hasOwnProperty.call(pluginData, name)) {
+        delete pluginData[name];
+    }
+    const reread = await plugin.loadData(name);
+    let comparable: unknown = reread;
+    if (typeof reread === "string") {
+        try { comparable = JSON.parse(reread); } catch { /* mismatch handled below */ }
+    }
+    if (JSON.stringify(comparable) !== expectedJson) {
+        throw new Error(`write readback mismatch for ${name}`);
+    }
+}
+
 export async function saveSettings(plugin: Plugin, settings: HomeSettings): Promise<void> {
+    if ((plugin as unknown as { runtime?: { guestModeActive?: boolean } })?.runtime?.guestModeActive) {
+        throw new Error("访客只读模式运行中，已拦截写入配置");
+    }
     // Capture before queueing: callers often mutate the live settings object
     // immediately after awaiting a panel action.
     const snapshot = JSON.parse(JSON.stringify(settings)) as HomeSettings;
@@ -304,12 +327,14 @@ export async function saveSettings(plugin: Plugin, settings: HomeSettings): Prom
         // §15：写入失败重试一次（瞬时内核忙/工作区切换等）；仍失败抛带原始信息的错误，由调用方上报
         try {
             await plugin.saveData(SETTINGS_NAME, snapshot);
+            await verifySavedJsonReadback(plugin, SETTINGS_NAME, json);
             lastSerializedSettingsByPlugin.set(plugin, json);
             scheduleHomeVaultBackup(plugin);
         } catch (e1) {
             await new Promise((r) => setTimeout(r, 300));
             try {
                 await plugin.saveData(SETTINGS_NAME, snapshot);
+                await verifySavedJsonReadback(plugin, SETTINGS_NAME, json);
                 lastSerializedSettingsByPlugin.set(plugin, json);
                 scheduleHomeVaultBackup(plugin);
             } catch {

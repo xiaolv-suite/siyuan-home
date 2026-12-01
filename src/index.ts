@@ -29,6 +29,7 @@ import { saveRuntime } from "@/core/hub/runtime-store";
 import { createSingleFlightUntilStable } from "@/core/single-flight";
 import { initPluginBootstrap } from "@/core/hub/plugin-bootstrap";
 import { formatUserKernelError } from "@/core/siyuan-transport";
+import { clearHomeBridgeCallerProof, initHomeBridgeCallerProof } from "@/core/bridge-caller-proof";
 
 /**
  * 小驴管家（Lv Home）微内核装配器
@@ -144,6 +145,7 @@ export default class LvHomePlugin extends Plugin {
 
     async onload() {
         this.isUnloading = false;
+        initHomeBridgeCallerProof(this);
         this.disposer.dispose();
         this.disposer = new CompositeDisposer();
         this.launchpadScope = undefined;
@@ -242,7 +244,9 @@ export default class LvHomePlugin extends Plugin {
     }
 
     async onDataChanged(reason?: string) {
+        if (this.isUnloading) return;
         const prev = this.settings;
+        const prevRuntimeJson = JSON.stringify(this.runtime ?? null);
         try {
             // B4：读取前主动清除 this.data 内存缓存，避免思源远端删文件或同步后仍读旧内存
             if (this.data && typeof this.data === "object") {
@@ -251,51 +255,61 @@ export default class LvHomePlugin extends Plugin {
                 }
             }
             const next = await loadSettings(this);
+            const nextRuntime = await loadRuntime(this);
+            if (this.isUnloading) return;
             const changed = JSON.stringify(prev) !== JSON.stringify(next);
+            const runtimeChanged = prevRuntimeJson !== JSON.stringify(nextRuntime ?? null);
             if (changed) {
                 this.settings = next;
+            }
+            if (runtimeChanged) {
+                this.runtime = nextRuntime;
+                this.initScanFromCache();
+            }
+            if (changed || runtimeChanged) {
                 this.emitHubChanged();
             }
             if (reason === "overwrite") {
                 // overwrite 仅清本地缓存刷界面，绝不反向补写日记
-                if (changed) await this.refreshHub(undefined, true);
+                if (changed || runtimeChanged) await this.refreshHub(undefined, true);
                 return;
             }
             if (reason === "sync") {
                 // sync 模式下检查设备写月分片自愈对账（仅当存在当前写月分片时按水位对账）
                 try {
                     const {
-                        createReconcileEngineState,
                         createSiyuanDiaryTransport,
                         getOrCreateDeviceId,
                         HOME_STORAGE_PREFIX,
+                        loadReconcileState,
                         reconcileDeviceShard,
                         resolveTargetDailyNoteDoc,
+                        saveReconcileState,
                     } = await import("@/core/diary-envelope");
                     const { collectEcosystemNotebookIds } = await import("@/core/ecosystem-notebooks");
                     const now = new Date();
                     const shardMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
                     const deviceId = getOrCreateDeviceId();
                     const transport = createSiyuanDiaryTransport(this);
-                    const state = createReconcileEngineState({ autoBackfillOnMissing: false });
                     const knownEcosystemNotebookIds = collectEcosystemNotebookIds(this.settings);
-                    await withDocLock(`reconcile-shard:${deviceId}:${shardMonth}`, () =>
-                        reconcileDeviceShard(state, transport, {
-                            storagePrefix: HOME_STORAGE_PREFIX,
-                            deviceId,
-                            shardMonth,
-                            ensureDiaryDoc: async (bizDate) => {
-                                const { docId } = await resolveTargetDailyNoteDoc(bizDate, {
-                                    transport,
-                                    knownEcosystemNotebookIds,
-                                });
-                                return docId;
-                            },
-                        }),
-                    ).catch(() => undefined);
+                    await withDocLock(`reconcile-shard:${deviceId}:${shardMonth}`, async () => { const state = await loadReconcileState(transport, HOME_STORAGE_PREFIX, { autoBackfillOnMissing: false }); const res = await reconcileDeviceShard(state, transport, {
+                        storagePrefix: HOME_STORAGE_PREFIX,
+                        deviceId,
+                        shardMonth,
+                        ensureDiaryDoc: async (bizDate) => {
+                            const { docId } = await resolveTargetDailyNoteDoc(bizDate, {
+                                transport,
+                                knownEcosystemNotebookIds,
+                            });
+                            return docId;
+                        },
+                    });
+                    if (!res.skippedUnchanged || res.processed > 0 || state.conflictQueue.length > 0) {
+                        await saveReconcileState(transport, HOME_STORAGE_PREFIX, state);
+                    } }).catch(() => undefined);
                 } catch { /* soft sync reconcile */ }
             }
-            if (changed) {
+            if (changed || runtimeChanged) {
                 await this.refreshHub(undefined, true);
             }
         } catch (e) {
@@ -317,13 +331,15 @@ export default class LvHomePlugin extends Plugin {
         const { scan, nextCache, todayDueCount } = applyRuntimeActionToSnapshot(this.runtime.cache, this.settings, this.runtime, this.scan);
         this.scan = scan;
         this.runtime.cache = nextCache;
-        try {
-            await saveRuntime(this, this.runtime);
-        } catch (e) {
-            const detail = formatUserKernelError(e);
-            const message = this.i18nText("hub.cacheSaveFailed").replace("${msg}", detail);
-            this.scan = { ...this.scan, stale: true, errors: [...(this.scan.errors ?? []), { moduleId: "runtime", message: detail }] };
-            homeNotify(message, 6500, "error");
+        if (!this.runtime?.guestModeActive) {
+            try {
+                await saveRuntime(this, this.runtime);
+            } catch (e) {
+                const detail = formatUserKernelError(e);
+                const message = this.i18nText("hub.cacheSaveFailed").replace("${msg}", detail);
+                this.scan = { ...this.scan, stale: true, errors: [...(this.scan.errors ?? []), { moduleId: "runtime", message: detail }] };
+                homeNotify(message, 6500, "error");
+            }
         }
         this.updateStatusbar(todayDueCount);
         this.emitHubChanged();
@@ -373,7 +389,7 @@ export default class LvHomePlugin extends Plugin {
         return () => { void unmount(inst); };
     }
 
-    openSetting() {
+    private mountSettingsDialog() {
         svelteDialog({
             title: this.i18nText("settingsTitle"),
             component: HomeSettingsPanel,
@@ -383,8 +399,42 @@ export default class LvHomePlugin extends Plugin {
         });
     }
 
+    openSetting() {
+        if (this.runtime?.guestModeActive) {
+            const pinHash = this.settings?.guestPinHash;
+            if (!pinHash) {
+                homeNotify(this.i18nText("guest.writeBlocked"), 3500, "info");
+                return;
+            }
+            void (async () => {
+                const [{ Dialog }, { openGuestPinVerifyDialog }] = await Promise.all([
+                    import("siyuan"),
+                    import("@/core/guest-pin-dialog"),
+                ]);
+                openGuestPinVerifyDialog({
+                    storedHash: pinHash,
+                    t: (k) => this.i18nText(k),
+                    DialogCls: Dialog as any,
+                    onVerified: async () => {
+                        try {
+                            const { withRuntime } = await import("@/core/hub/actions");
+                            await withRuntime(this as any, (rt) => {
+                                rt.guestModeActive = false;
+                            }, { allowInGuestMode: true });
+                            this.emitHubChanged();
+                        } catch { /* soft */ }
+                        this.mountSettingsDialog();
+                    },
+                });
+            })();
+            return;
+        }
+        this.mountSettingsDialog();
+    }
+
     onunload() {
         this.isUnloading = true;
+        clearHomeBridgeCallerProof(this);
         this.cancelDeferredWarmupSchedule();
         for (const timer of this.timeoutIds) window.clearTimeout(timer);
         this.timeoutIds.clear();

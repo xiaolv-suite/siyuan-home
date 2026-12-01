@@ -260,6 +260,24 @@ export async function ensureRowLogSyncHook(): Promise<RowLogSyncHook | null> {
     return rowLogSyncHook;
 }
 
+async function saveRowLogsVerified(plugin: Plugin, snapshot: RowLogs): Promise<void> {
+    await plugin.saveData(ROWLOGS_NAME, snapshot);
+    if ((plugin as unknown as { app?: unknown })?.app && typeof plugin.loadData === "function") {
+        const pluginData = (plugin as unknown as { data?: Record<string, unknown> })?.data;
+        if (pluginData && typeof pluginData === "object" && Object.prototype.hasOwnProperty.call(pluginData, ROWLOGS_NAME)) {
+            delete pluginData[ROWLOGS_NAME];
+        }
+        const reread = await plugin.loadData(ROWLOGS_NAME);
+        let comparable: unknown = reread;
+        if (typeof reread === "string") {
+            try { comparable = JSON.parse(reread); } catch { /* handled below */ }
+        }
+        if (JSON.stringify(comparable) !== JSON.stringify(snapshot)) {
+            throw new Error(`write readback mismatch for ${ROWLOGS_NAME}`);
+        }
+    }
+}
+
 export async function saveRowLogs(plugin: Plugin, logs: RowLogs): Promise<void> {
     if ((plugin as any)?.runtime?.guestModeActive) {
         throw new Error("Guest mode is read-only");
@@ -270,7 +288,7 @@ export async function saveRowLogs(plugin: Plugin, logs: RowLogs): Promise<void> 
     // mutating their local object after awaiting a refresh.
     const snapshot = JSON.parse(JSON.stringify(logs)) as RowLogs;
     await enqueueRowLogWrite(plugin, async () => {
-        await plugin.saveData(ROWLOGS_NAME, snapshot);
+        await saveRowLogsVerified(plugin, snapshot);
         scheduleHomeVaultBackup(plugin);
         if ((plugin as any)?.app && (plugin as any)?.settings?.dbRefs) {
             const hook = await ensureRowLogSyncHook();
@@ -320,7 +338,7 @@ export function updateRowLogs(plugin: Plugin, update: (current: RowLogs) => RowL
         const current = await loadRowLogs(plugin);
         const next = update(current);
         const snapshot = JSON.parse(JSON.stringify(next)) as RowLogs;
-        await plugin.saveData(ROWLOGS_NAME, snapshot);
+        await saveRowLogsVerified(plugin, snapshot);
         scheduleHomeVaultBackup(plugin);
         if ((plugin as any)?.app && (plugin as any)?.settings?.dbRefs) {
             const hook = await ensureRowLogSyncHook();

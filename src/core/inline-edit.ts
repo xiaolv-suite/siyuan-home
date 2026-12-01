@@ -32,7 +32,8 @@ export function beginInlineEdit(options: InlineEditOptions): void {
     valueEl.setAttribute("aria-hidden", "true");
     line.dataset.lvEditing = "true";
     const originalChildren = Array.from(line.children);
-    const current = rawFromValueFn(col.type, row.cells[keyID]);
+    const effectiveType = col.key === "name" ? "block" : col.type;
+    const current = rawFromValueFn(effectiveType, row.cells[keyID]);
 
     const editor = document.createElement("div");
     editor.className = "lv-inline-editor";
@@ -113,7 +114,7 @@ export function beginInlineEdit(options: InlineEditOptions): void {
             control.focus();
             return;
         }
-        const original = rawFromValueFn(col.type, row.cells[keyID]);
+        const original = rawFromValueFn(effectiveType, row.cells[keyID]);
         const same = col.type === "checkbox" ? value === original : String(value) === String(original);
         if (same) { restore(); return; }
 
@@ -121,7 +122,6 @@ export function beginInlineEdit(options: InlineEditOptions): void {
         cancel.disabled = true;
         control.disabled = true;
         try {
-            const effectiveType = col.key === "name" ? "block" : col.type;
             const normalizedVal = col.type === "select"
                 ? (normalizeSelectValue(value, col, { fallbackToDefault: col.default !== undefined }) ?? value)
                 : value;

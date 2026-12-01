@@ -157,5 +157,9 @@ export interface HubRuntime {
         title: string;
         deletedAt: string;
         rowSnapshot: Record<string, any>;
+        colKeyMap?: Record<string, string>;
+        rowLogBackup?: Record<string, unknown>;
+        avId?: string;
+        memberIds?: string[];
     }>;
 }

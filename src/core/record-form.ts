@@ -59,7 +59,7 @@ export function renderEditableFormFields(options: RenderEditableFormFieldsOption
         wrap.style.alignItems = col.type === "mSelect" ? "flex-start" : "center";
         wrap.append(labelSpan(col));
 
-        const cur = rawFromValueFn(col.type, rowCells[keyID]);
+        const cur = rawFromValueFn(col.key === "name" ? "block" : col.type, rowCells[keyID]);
 
         if (col.type === "mSelect") {
             const selected = new Set<string>(parseMSelectTokens(cur));

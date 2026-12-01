@@ -3,7 +3,7 @@
     import type { Reminder } from "@/types";
     import Onboarding from "../onboarding.svelte";
     import type { HomePluginLike } from "@/types/plugin";
-    import { saveRuntime } from "@/core/hub/runtime";
+    import { withRuntime } from "@/core/hub/actions";
     import { applyExpiringRemindersFilter, applyRemindersDrillFilter } from "@/core/reminders-view-model";
     import { localDateKey } from "@/core/hub/rule";
     import { BUILT_IN_MODULES } from "@/core/modules";
@@ -290,13 +290,19 @@
     function drillReminders(mid: string) {
         applyRemindersDrillFilter(plugin.runtime, mid);
         onGoto("reminders");
-        void saveRuntime(plugin, plugin.runtime).catch(() => undefined);
+        if (isGuest || plugin.runtime?.guestModeActive) return;
+        void withRuntime(plugin as any, (rt) => {
+            applyRemindersDrillFilter(rt, mid);
+        }).catch(() => undefined);
     }
 
     function openExpiringReminders() {
         applyExpiringRemindersFilter(plugin.runtime);
         onGoto("reminders");
-        void saveRuntime(plugin, plugin.runtime).catch(() => undefined);
+        if (isGuest || plugin.runtime?.guestModeActive) return;
+        void withRuntime(plugin as any, (rt) => {
+            applyExpiringRemindersFilter(rt);
+        }).catch(() => undefined);
     }
 
     function openStarterRecord() {
@@ -311,22 +317,31 @@
     async function setMemberFilter(id: string | undefined) {
         memberFilter = id;
         plugin.runtime.filterMemberId = id;
+        if (isGuest || plugin.runtime?.guestModeActive) return;
         try {
-            await saveRuntime(plugin, plugin.runtime);
+            await withRuntime(plugin as any, (rt) => {
+                rt.filterMemberId = id;
+            });
         } catch (e) {
             showMessage(t("dash.preferenceSaveFailed").replace("${msg}", formatUserKernelError(e)), 5000, "error");
         }
     }
 
     async function viewAllReminders() {
-        plugin.runtime.hubFilter = "all";
-        plugin.runtime.hubMemberId = undefined;
-        plugin.runtime.hubModuleId = undefined;
-        plugin.runtime.hubDueWithin = "all";
-        plugin.runtime.activeNamedViewId = undefined;
+        const clearFilter = (rt: any) => {
+            rt.hubFilter = "all";
+            rt.hubMemberId = undefined;
+            rt.hubModuleId = undefined;
+            rt.hubDueWithin = "all";
+            rt.activeNamedViewId = undefined;
+        };
+        clearFilter(plugin.runtime);
         onGoto("reminders");
+        if (isGuest || plugin.runtime?.guestModeActive) return;
         try {
-            await saveRuntime(plugin, plugin.runtime);
+            await withRuntime(plugin as any, (rt) => {
+                clearFilter(rt);
+            });
         } catch { /* soft */ }
     }
 

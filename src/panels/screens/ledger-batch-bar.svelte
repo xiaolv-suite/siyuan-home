@@ -211,24 +211,52 @@
                     const { removeLedgerRows } = await import("@/core/siyuan");
                     const { cleanupRowRuntimeData } = await import("@/core/hub/runtime");
                     const { withRuntime } = await import("@/core/hub/actions");
-                    const { updateRowLogs, removeRowLog } = await import("@/core/rowlog");
+                    const { loadRowLogs, logKey, updateRowLogs, removeRowLog } = await import("@/core/rowlog");
+                    const { buildColKeyMap } = await import("@/core/trash");
                     await removeLedgerRows(ref!.avId!, targetIds, {
                         idempotencyKey: `ledger:batch-del:${ref!.avId!}:${Date.now()}`,
                         retries: 1,
                     });
+                    const currentLogs = await loadRowLogs(plugin as any).catch(() => ({} as Record<string, any>));
+                    const colKeyMap = buildColKeyMap(ref?.columns);
+                    const memberRef = plugin.settings?.dbRefs?.members;
                     const snapshots = targetIds.map((id) => {
                         const matchedRow = currentVisibleRows.find((r) => r.itemID === id) ?? rows.find((r) => r.itemID === id);
                         const nameCol = ref?.columns?.name;
                         const rawTitle = nameCol ? (matchedRow?.cells?.[nameCol]?.text?.content ?? matchedRow?.cells?.[nameCol]?.block?.content) : undefined;
                         const title = String(rawTitle || matchedRow?.itemID || t("ledger.batchDeletedItems").replace("${n}", String(count))).trim();
+                        const rawLog = currentLogs[logKey(ref!.avId!, id)];
+                        const rowLogBackup = rawLog ? JSON.parse(JSON.stringify(rawLog)) : undefined;
+                        const linkedMemberIds = memberRef?.avId === ref?.avId
+                            ? (plugin.settings?.members ?? []).filter((m: any) => m.avItemId === id).map((m: any) => m.id)
+                            : [];
                         return {
                             id,
                             moduleId: active,
                             title,
                             deletedAt: new Date().toISOString(),
                             rowSnapshot: matchedRow ? JSON.parse(JSON.stringify(matchedRow)) : { itemID: id },
+                            colKeyMap,
+                            ...(rowLogBackup ? { rowLogBackup } : {}),
+                            avId: ref!.avId,
+                            ...(linkedMemberIds.length > 0 ? { memberIds: linkedMemberIds } : {}),
                         };
                     });
+                    if (memberRef?.avId === ref?.avId && Array.isArray(plugin.settings?.members)) {
+                        let memberUpdated = false;
+                        for (const m of plugin.settings.members) {
+                            if (m.avItemId && targetIds.includes(m.avItemId)) {
+                                m.avItemId = undefined;
+                                m.syncError = "ledger row deleted";
+                                m.avRowCreatePending = undefined;
+                                memberUpdated = true;
+                            }
+                        }
+                        if (memberUpdated) {
+                            const { saveSettings } = await import("@/core/settings");
+                            await saveSettings(plugin as any, plugin.settings).catch(() => undefined);
+                        }
+                    }
                     await withRuntime(plugin as any, (rt) => {
                         const trashList = rt.trash ?? [];
                         for (let i = snapshots.length - 1; i >= 0; i--) {

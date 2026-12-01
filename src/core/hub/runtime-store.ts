@@ -182,6 +182,12 @@ export function normalizeTrash(value: unknown): HubRuntime["trash"] {
             title: item.title as string,
             deletedAt: item.deletedAt as string,
             rowSnapshot: isPlainObject(item.rowSnapshot) ? item.rowSnapshot : {},
+            ...(isPlainObject(item.colKeyMap) ? { colKeyMap: stringRecord(item.colKeyMap) } : {}),
+            ...(isPlainObject(item.rowLogBackup) ? { rowLogBackup: item.rowLogBackup } : {}),
+            ...(typeof item.avId === "string" && item.avId ? { avId: item.avId } : {}),
+            ...(Array.isArray(item.memberIds)
+                ? { memberIds: item.memberIds.filter((id: unknown): id is string => typeof id === "string" && !!id.trim()) }
+                : {}),
         }));
 }
 
@@ -403,7 +409,24 @@ export async function persistRuntimeSnapshot(plugin: Plugin, snapshot: HubRuntim
     // Re-check after an earlier queued write: it may already have stored
     // this exact semantic state while this call was waiting.
     if (lastSerializedByPlugin.get(plugin) === fingerprint) return;
-    await lvWithSyncRetry(() => plugin.saveData(RUNTIME_NAME, snapshot));
+    const expectedJson = JSON.stringify(snapshot);
+    await lvWithSyncRetry(async () => {
+        await plugin.saveData(RUNTIME_NAME, snapshot);
+        if ((plugin as unknown as { app?: unknown })?.app && typeof plugin.loadData === "function") {
+            const pluginData = (plugin as unknown as { data?: Record<string, unknown> })?.data;
+            if (pluginData && typeof pluginData === "object" && Object.prototype.hasOwnProperty.call(pluginData, RUNTIME_NAME)) {
+                delete pluginData[RUNTIME_NAME];
+            }
+            const reread = await plugin.loadData(RUNTIME_NAME);
+            let comparable: unknown = reread;
+            if (typeof reread === "string") {
+                try { comparable = JSON.parse(reread); } catch { /* handled below */ }
+            }
+            if (JSON.stringify(comparable) !== expectedJson) {
+                throw new Error(`write readback mismatch for ${RUNTIME_NAME}`);
+            }
+        }
+    });
     lastSerializedByPlugin.set(plugin, fingerprint);
     scheduleHomeVaultBackup(plugin);
 }

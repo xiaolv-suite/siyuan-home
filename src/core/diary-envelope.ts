@@ -204,6 +204,88 @@ export function createReconcileEngineState(options?: {
     };
 }
 
+export interface PersistedReconcileState {
+    version: 1;
+    autoBackfillOnMissing: boolean;
+    syncCursors: Record<string, Record<string, SyncCursorState>>;
+    appliedRevisions: Record<string, AppliedRevisionEntry>;
+    conflictQueue: DiaryConflictItem[];
+}
+
+export function serializeReconcileEngineState(state: ReconcileEngineState): PersistedReconcileState {
+    return {
+        version: 1,
+        autoBackfillOnMissing: state.autoBackfillOnMissing === true,
+        syncCursors: state.syncCursors ?? {},
+        appliedRevisions: Object.fromEntries(state.appliedRevisions.entries()),
+        conflictQueue: Array.isArray(state.conflictQueue) ? state.conflictQueue : [],
+    };
+}
+
+export function deserializeReconcileEngineState(
+    raw: unknown,
+    options?: { autoBackfillOnMissing?: boolean },
+): ReconcileEngineState {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+        throw new Error("[DIARY-STATE-CORRUPT] Reconcile state is not a JSON object");
+    }
+    const obj = raw as Partial<PersistedReconcileState>;
+    if (obj.version !== undefined && obj.version !== 1) {
+        throw new Error(`[DIARY-STATE-VERSION] Unsupported reconcile state version: ${String(obj.version)}`);
+    }
+    const state = createReconcileEngineState({
+        autoBackfillOnMissing: options?.autoBackfillOnMissing ?? (obj.autoBackfillOnMissing === true),
+    });
+    if (obj.syncCursors && typeof obj.syncCursors === "object" && !Array.isArray(obj.syncCursors)) {
+        state.syncCursors = obj.syncCursors;
+    }
+    if (obj.appliedRevisions && typeof obj.appliedRevisions === "object" && !Array.isArray(obj.appliedRevisions)) {
+        for (const [k, v] of Object.entries(obj.appliedRevisions)) {
+            if (v && typeof v === "object") {
+                state.appliedRevisions.set(k, v as AppliedRevisionEntry);
+            }
+        }
+    }
+    if (Array.isArray(obj.conflictQueue)) {
+        state.conflictQueue = [...obj.conflictQueue];
+    }
+    return state;
+}
+
+export async function loadReconcileState(
+    transport: Pick<SiyuanDiaryTransport, "getFileText">,
+    storagePrefix: string,
+    options?: { autoBackfillOnMissing?: boolean },
+): Promise<ReconcileEngineState> {
+    const statePath = `${storagePrefix}/reconcile-state.json`;
+    try {
+        const txt = await transport.getFileText(statePath);
+        const parsed = JSON.parse(txt);
+        return deserializeReconcileEngineState(parsed, options);
+    } catch (err) {
+        if (isConfirmedFileNotFoundError(err)) {
+            return createReconcileEngineState({ autoBackfillOnMissing: options?.autoBackfillOnMissing === true });
+        }
+        throw err instanceof Error ? err : new Error(String(err));
+    }
+}
+
+export async function saveReconcileState(
+    transport: Pick<SiyuanDiaryTransport, "getFileText" | "putFile">,
+    storagePrefix: string,
+    state: ReconcileEngineState,
+): Promise<{ statePath: string; fileHash: string }> {
+    const statePath = `${storagePrefix}/reconcile-state.json`;
+    const serialized = JSON.stringify(serializeReconcileEngineState(state), null, 2);
+    const expectedHash = sha256Hex(serialized);
+    await transport.putFile(statePath, serialized);
+    const readBack = await transport.getFileText(statePath);
+    if (sha256Hex(readBack) !== expectedHash) {
+        throw new DiaryReadbackVerificationError(`Reconcile state readback hash mismatch for ${statePath}`);
+    }
+    return { statePath, fileHash: expectedHash };
+}
+
 // Pure TypeScript FIPS 180-4 SHA-256 (UTF-8, zero node:crypto dependency)
 const SHA256_K = new Uint32Array([
     0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
@@ -1227,6 +1309,23 @@ export async function reconcileDeviceShard(
                     });
                     await transport.updateBlock(targetId, innerDom, "dom");
                 } else {
+                    if (cur && cur.projectedBefore) {
+                        const hasProof = Boolean(blockLevelOverwriteProof && blockLevelOverwriteProof.has(rec.eventId));
+                        if (!state.autoBackfillOnMissing || !hasProof) {
+                            state.conflictQueue.push({
+                                kind: "missing_projected_block_without_tombstone",
+                                eventId: rec.eventId,
+                                deviceId,
+                                shardMonth,
+                                reason: hasProof
+                                    ? "auto_backfill_disabled"
+                                    : "no_block_level_signal_excluding_manual_delete",
+                            });
+                            seenSet.add(rec.seq);
+                            processed++;
+                            continue;
+                        }
+                    }
                     const docId = await ensureDiaryDoc(rec.bizDate);
                     const listDom = buildDiaryListDom({
                         blockId: targetId,
@@ -1717,6 +1816,7 @@ export async function recordHighFrequencyDiaryEvent(
     });
 
     const deviceId = getOrCreateDeviceId();
+    const textHash = sha256Hex(finalText.trim());
     let shardRes: { shardPath: string; shardMonth: string; fileHash: string; count: number; seq: number };
     try {
         shardRes = await appendShardRecord(transport, HOME_STORAGE_PREFIX, deviceId, {
@@ -1733,7 +1833,7 @@ export async function recordHighFrequencyDiaryEvent(
             amount: amountStr,
             blockId: writeRes.blockId,
             managedText: finalText,
-            managedTextHash: sha256Hex(finalText.trim()),
+            managedTextHash: textHash,
             extraAttrs,
         });
     } catch (err) {
@@ -1745,6 +1845,25 @@ export async function recordHighFrequencyDiaryEvent(
             op: "upsert",
             cause: err,
         });
+    }
+
+    try {
+        const statePath = `${HOME_STORAGE_PREFIX}/reconcile-state.json`;
+        await withShardWriteLock(statePath, async () => {
+            const state = await loadReconcileState(transport, HOME_STORAGE_PREFIX, { autoBackfillOnMissing: false });
+            state.appliedRevisions.set(eventId, {
+                revision: 1,
+                updatedAt: recordedAt,
+                deviceId,
+                op: "upsert",
+                blockId: writeRes.blockId,
+                managedTextHash: textHash,
+                projectedBefore: true,
+            });
+            await saveReconcileState(transport, HOME_STORAGE_PREFIX, state);
+        });
+    } catch {
+        /* soft: reconcile state sync must not roll back committed diary + shard */
     }
 
     return {

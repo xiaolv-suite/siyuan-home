@@ -254,6 +254,8 @@ export function cellValue(
             const time = !isNaN(num) && num > 100000000 ? num : new Date(String(v).includes("T") ? String(v) : `${v}T00:00:00`).getTime();
             return isNaN(time) ? { type: "date", date: { isNotEmpty: false } } : { type: "date", date: { content: time, isNotEmpty: true, isNotTime: true } };
         }
+        case "url":
+            return typeof v === "string" ? { type: "url", url: { content: v } } : null;
         case "text":
         default:
             return typeof v === "string" ? { type: "text", text: { content: v } } : null;

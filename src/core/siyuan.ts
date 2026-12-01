@@ -453,12 +453,14 @@ export function getAttributeViewKeysByAvID(avID: string, options?: RequestOption
     return post("/api/av/getAttributeViewKeysByAvID", { avID }, options);
 }
 
-export function appendAttributeViewDetachedBlocksWithValues(
+export async function appendAttributeViewDetachedBlocksWithValues(
     avID: string,
     blocksValues: Array<Array<Record<string, unknown>>>,
     options?: RequestOptions,
 ): Promise<unknown> {
-    return post("/api/av/appendAttributeViewDetachedBlocksWithValues", { avID, blocksValues }, { ...options, retries: 0 });
+    const res = await post("/api/av/appendAttributeViewDetachedBlocksWithValues", { avID, blocksValues }, { ...options, retries: 0 });
+    invalidateSharedLedgerCache(avID);
+    return res;
 }
 
 export function getAttributeViewItemIDsByBoundIDs(

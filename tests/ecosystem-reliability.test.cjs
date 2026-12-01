@@ -147,6 +147,11 @@ function load(name, window = {}, extra = {}) {
 }
 const plain = value => JSON.parse(JSON.stringify(value));
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+function bindTestCaller(api, w, name = 'siyuan-exam') {
+    const plugin = { name, loadData: async () => null, saveData: async () => {} };
+    w.siyuan = { ws: { app: { plugins: [plugin] } } };
+    return api.bindTrustedBridgeCaller(plugin);
+}
 
 test('ECO-001: due total is authoritative; old bridges can supply disjoint components', async () => {
     const w = { xiaolvCards: { hasCapability: () => true, getDueSummary: async () => ({ ok: true, data: { unreviewedCount: 10, unreviewedNewCardCount: 4, unreviewedOldCardCount: 6 } }) } };
@@ -163,33 +168,37 @@ test('ECO-002: rejected capture is not bridge success and does not dispatch anot
     let events = 0;
     const w = { siyuanGlean: { ingestClip: async () => ({ ok: false }) }, dispatchEvent() { events++; } };
     const c = load('ecosystem-bridge-kit.ts', w);
-    try { const result = await c.api.pushToGleanReadingSafely({ title: 'a', module: 'insurance', docId: 'doc' }); assert.equal(result.mode, 'clipboard'); assert.equal(events, 0); } finally { c.close(); }
+    const callerProof = bindTestCaller(c.api, w, 'siyuan-home');
+    try { const result = await c.api.pushToGleanReadingSafely({ title: 'a', module: 'insurance', docId: 'doc', callerProof }); assert.equal(result.mode, 'clipboard'); assert.equal(events, 0); } finally { c.close(); }
 });
 test('ECO-003: atomic card helper negotiates actual createCard capability', async () => {
     let writes = 0;
     const w = { xiaolvCards: { hasCapability: key => key === 'createCard', createCard: async () => { writes++; return { ok: true, data: { kind: 'atomic', enrolled: true, createdBlockID: 'new-card' } }; } } };
     const c = load('ecosystem-bridge-kit.ts', w);
-    try { assert.equal(await c.api.pushFlashcardSafely({ front: 'a', back: 'b' }), true); assert.equal(writes, 1); } finally { c.close(); }
+    const callerProof = bindTestCaller(c.api, w, 'siyuan-contacts');
+    try { assert.equal(await c.api.pushFlashcardSafely({ front: 'a', back: 'b', callerProof }), true); assert.equal(writes, 1); } finally { c.close(); }
 });
 test('ECO-004: explicit false readiness prevents the caller; probe exceptions are isolated', async () => {
     let writes = 0;
     const w = { siyuanCheckin: { whenReady: async () => false, hasCapability: () => true } };
     const c = load('ecosystem-bridge-kit.ts', w);
+    const callerProof = bindTestCaller(c.api, w, 'siyuan-exam');
     try {
-        assert.equal(await c.api.callBridge('checkin', 'x', () => { writes++; return true; }, () => false, 20), false);
+        assert.equal(await c.api.callBridge('checkin', 'x', () => { writes++; return true; }, () => false, 20, { callerProof }), false);
         assert.equal(writes, 0);
         w.siyuanCheckin = { hasCapability() { throw Error('probe rejected'); } };
-        assert.equal(await c.api.callBridge('checkin', 'x', () => true, () => false, 20), false);
+        assert.equal(await c.api.callBridge('checkin', 'x', () => true, () => false, 20, { callerProof }), false);
     } finally { c.close(); }
 });
 test('ECO-004: write timeout exposes unknown; successful ready timers are cleared', async () => {
     const w = { siyuanCheckin: { whenReady: async () => true, hasCapability: () => true } };
     const c = load('ecosystem-bridge-kit.ts', w);
+    const callerProof = bindTestCaller(c.api, w, 'siyuan-exam');
     try {
-        assert.equal(await c.api.callBridge('checkin', 'x', () => true, () => false, 5000), true);
+        assert.equal(await c.api.callBridge('checkin', 'x', () => true, () => false, 5000, { callerProof }), true);
         assert.equal(c.timers.size, 0);
         let finish;
-        const result = await c.api.callBridgeOutcome('checkin', 'x', () => new Promise(r => { finish = r; }), { timeoutMs: 5, operationId: 'write-a' });
+        const result = await c.api.callBridgeOutcome('checkin', 'x', () => new Promise(r => { finish = r; }), { timeoutMs: 5, operationId: 'write-a', callerProof });
         assert.equal(result.state, 'unknown');
         assert.equal(result.operationId, 'write-a');
         finish(true);
@@ -390,29 +399,31 @@ test('ECO-007: old backup/search/rule disposers cannot remove replacement owners
 test('extract receipt requires confirmed new identity; isolated extract may have enrolled=false', async () => {
     const w = { xiaolvCards: { hasCapability: () => true, receiveExtract: async () => ({ ok: true, data: { enrolled: false, ok: false } }) } };
     const c = load('ecosystem-bridge-kit.ts', w);
+    const callerProof = bindTestCaller(c.api, w, 'siyuan-glean');
     try {
-        assert.equal((await c.api.sendExtractToCardsSafely({ content: 'a', sourceBlockId: 'source' })).ok, false);
+        assert.equal((await c.api.sendExtractToCardsSafely({ content: 'a', sourceBlockId: 'source', callerProof })).ok, false);
         w.xiaolvCards.receiveExtract = async () => ({ ok: true, data: { kind: 'extract', createdBlockID: 'new-extract', enrolled: false } });
-        const result = await c.api.sendExtractToCardsSafely({ content: 'a', sourceBlockId: 'source', requestId: 'extract-b' });
+        const result = await c.api.sendExtractToCardsSafely({ content: 'a', sourceBlockId: 'source', requestId: 'extract-b', callerProof });
         assert.equal(result.ok, true); assert.equal(result.createdBlockID, 'new-extract');
     } finally { c.close(); }
 });
 test('atomic receipt needs a real target ID; a legacy boolean or elapsed wait stays unconfirmed', async () => {
     const w = { xiaolvCards: { hasCapability: () => true, createCard: async () => ({ ok: true, data: true }) } };
     const c = load('ecosystem-bridge-kit.ts', w);
+    const callerProof = bindTestCaller(c.api, w, 'siyuan-exam');
     try {
-        assert.equal((await c.api.createCardSafely({ front: 'a', back: 'b', requestId: 'atomic-a' })).state, 'unknown');
+        assert.equal((await c.api.createCardSafely({ front: 'a', back: 'b', requestId: 'atomic-a', callerProof })).state, 'unknown');
         w.xiaolvCards.createCard = async () => ({ ok: true, data: { kind: 'atomic', enrolled: true, createdBlockID: 'created-a' } });
-        const result = await c.api.createCardSafely({ front: 'a', back: 'b', requestId: 'atomic-a' });
+        const result = await c.api.createCardSafely({ front: 'a', back: 'b', requestId: 'atomic-a', callerProof });
         assert.equal(result.ok, true); assert.equal(result.createdBlockID, 'created-a');
         w.xiaolvCards.createCard = async () => ({ ok: true, data: { kind: 'atomic', enrolled: false, createdBlockID: 'partial-a' } });
-        const partial = await c.api.createCardSafely({ front: 'a', back: 'b' });
+        const partial = await c.api.createCardSafely({ front: 'a', back: 'b', callerProof });
         assert.equal(partial.state, 'unknown'); assert.equal(partial.createdBlockID, 'partial-a');
         w.xiaolvCards.createCard = async () => ({ ok: false, code: 'write-unknown', details: { createdBlockID: 'partial-b', docID: 'created-doc' } });
-        const unknown = await c.api.createCardSafely({ front: 'a', back: 'b' });
+        const unknown = await c.api.createCardSafely({ front: 'a', back: 'b', callerProof });
         assert.equal(unknown.state, 'unknown'); assert.equal(unknown.createdBlockID, 'partial-b'); assert.equal(unknown.createdDocID, 'created-doc');
         w.xiaolvCards.createCard = async () => { throw Error('response lost after commit'); };
-        assert.equal((await c.api.createCardSafely({ front: 'a', back: 'b' })).state, 'unknown');
+        assert.equal((await c.api.createCardSafely({ front: 'a', back: 'b', callerProof })).state, 'unknown');
     } finally { c.close(); }
 });
 
@@ -2446,7 +2457,7 @@ test('ECO-034: 小驴全能块助手通用中枢与资产库 (Universal Block As
         // ① 基础内置动作库覆盖
         const allActions = lvBlockAssistant.getActions();
         assert.ok(allActions.length >= 20, `Action catalog should have >= 20 actions, got ${allActions.length}`);
-        
+
         // 原生增强覆盖
         assert.ok(allActions.some(a => a.id === 'focus-block' && a.group === 'native'));
         assert.ok(allActions.some(a => a.id === 'toggle-fold-block' && a.group === 'native'));

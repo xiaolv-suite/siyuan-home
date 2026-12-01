@@ -361,7 +361,7 @@
         const dupName = String(form.name ?? "").trim();
         const nameKey = effectiveRef.columns?.name;
         if (dupName && !pendingItemID && !rowIdentity?.submitted && nameKey) {
-            const dupCount = rows.filter((r) => String(r.cells?.[nameKey]?.text?.content ?? "").trim() === dupName).length;
+            const dupCount = rows.filter((r) => String(r.cells?.[nameKey]?.block?.content ?? r.cells?.[nameKey]?.text?.content ?? "").trim() === dupName).length;
             if (dupCount > 0) {
                 duplicateConfirmPending = true;
                 confirm(

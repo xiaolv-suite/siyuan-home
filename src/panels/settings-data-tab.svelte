@@ -71,6 +71,10 @@
     }
 
     async function handleV2MigrationDryRun() {
+        if (plugin.runtime?.guestModeActive) {
+            homeNotify(t("guest.writeBlocked"), 3500, "info");
+            return;
+        }
         if (v2MigrationBusy) return;
         v2MigrationBusy = true;
         try {
@@ -86,6 +90,10 @@
     }
 
     async function handleV2MigrationRun() {
+        if (plugin.runtime?.guestModeActive) {
+            homeNotify(t("guest.writeBlocked"), 3500, "info");
+            return;
+        }
         if (v2MigrationBusy) return;
         v2MigrationBusy = true;
         try {
@@ -102,6 +110,10 @@
     }
 
     async function handleV2MigrationRollback() {
+        if (plugin.runtime?.guestModeActive) {
+            homeNotify(t("guest.writeBlocked"), 3500, "info");
+            return;
+        }
         if (v2MigrationBusy) return;
         const { confirm } = await import("@/libs/dialog");
         confirm(t("settings.v2RollbackTitle"), t("settings.v2RollbackConfirm"), async () => {
@@ -125,6 +137,10 @@
     });
 
     async function handleExportEcoFull() {
+        if (plugin.runtime?.guestModeActive) {
+            homeNotify(t("guest.writeBlocked"), 3500, "info");
+            return;
+        }
         if (ecoBackupBusy) return;
         ecoBackupBusy = true;
         try {
@@ -138,6 +154,11 @@
 
     async function handleImportEcoFull(e: Event) {
         const target = e.target as HTMLInputElement;
+        if (plugin.runtime?.guestModeActive) {
+            if (target) target.value = "";
+            homeNotify(t("guest.writeBlocked"), 3500, "info");
+            return;
+        }
         const file = target?.files?.[0];
         if (!file || ecoBackupBusy) return;
         ecoBackupBusy = true;
@@ -152,6 +173,10 @@
     }
 
     async function handleVaultBackupNow() {
+        if (plugin.runtime?.guestModeActive) {
+            homeNotify(t("guest.writeBlocked"), 3500, "info");
+            return;
+        }
         if (vaultBusy) return;
         vaultBusy = true;
         try {
@@ -173,6 +198,10 @@
     }
 
     async function handleOpenVaultRestoreWizard() {
+        if (plugin.runtime?.guestModeActive) {
+            homeNotify(t("guest.writeBlocked"), 3500, "info");
+            return;
+        }
         if (vaultBusy) return;
         vaultBusy = true;
         try {
@@ -203,8 +232,13 @@
         <div class="lv-setcard__hint">{t("settings.targetNotebookHint")}</div>
         <div class="lv-mt-10">
             <select class="b3-select lv-select-wide"
+                disabled={isGuestMode || saving}
                 value={plugin.settings?.targetNotebookId ?? ""}
                 onchange={async (e) => {
+                    if (plugin.runtime?.guestModeActive) {
+                        homeNotify(t("guest.writeBlocked"), 3500, "info");
+                        return;
+                    }
                     const val = (e.currentTarget as HTMLSelectElement).value;
                     if (!plugin.settings) plugin.settings = {};
                     plugin.settings.targetNotebookId = val || undefined;
@@ -230,8 +264,13 @@
             <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                 <label style="min-width: 100px; font-size: 13px;" for="lv-set-fuel-presets">{t("settings.fuelPresets")}:</label>
                 <input id="lv-set-fuel-presets" class="b3-text-field fn__flex-1" style="min-width: 120px;"
+                    disabled={isGuestMode || saving}
                     value={(plugin.settings?.fuelPresetAmounts ?? [200, 300, 500]).join(", ")}
                     onchange={async (e) => {
+                        if (plugin.runtime?.guestModeActive) {
+                            homeNotify(t("guest.writeBlocked"), 3500, "info");
+                            return;
+                        }
                         const vals = (e.currentTarget as HTMLInputElement).value
                             .split(/[,，\s]+/)
                             .map((s) => Number(s.trim()))
@@ -252,8 +291,13 @@
             <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                 <label style="min-width: 100px; font-size: 13px;" for="lv-set-charge-presets">{t("settings.chargePresets")}:</label>
                 <input id="lv-set-charge-presets" class="b3-text-field fn__flex-1" style="min-width: 120px;"
+                    disabled={isGuestMode || saving}
                     value={(plugin.settings?.chargePresetAmounts ?? [30, 50, 100]).join(", ")}
                     onchange={async (e) => {
+                        if (plugin.runtime?.guestModeActive) {
+                            homeNotify(t("guest.writeBlocked"), 3500, "info");
+                            return;
+                        }
                         const vals = (e.currentTarget as HTMLInputElement).value
                             .split(/[,，\s]+/)
                             .map((s) => Number(s.trim()))
@@ -277,16 +321,16 @@
         <div class="lv-setcard__title">{t("settings.migrateTitle")}</div>
         <div class="lv-setcard__hint lv-tx-warn"><UiIcon name="alert" size={13} /> {t("settings.migratePrivacy")}</div>
         <div class="lv-setcard__actions">
-            <button type="button" class="b3-button b3-button--outline" disabled={migrationBusy || saving} onclick={onExportSettings}>{t("settings.export")}</button>
+            <button type="button" class="b3-button b3-button--outline" disabled={migrationBusy || saving || isGuestMode} onclick={onExportSettings}>{t("settings.export")}</button>
             <button type="button" class="b3-button b3-button--outline" disabled={migrationBusy || saving} title={t("settings.exportHtmlManualTip")} onclick={onExportHtmlManual}>{t("settings.exportHtmlManual")}</button>
-            <button type="button" class="b3-button b3-button--outline" disabled={migrationBusy || saving} onclick={() => importInput?.click()}>{migrationAction === "import" ? t("ledger.saving") : t("settings.import")}</button>
+            <button type="button" class="b3-button b3-button--outline" disabled={migrationBusy || saving || isGuestMode} onclick={() => importInput?.click()}>{migrationAction === "import" ? t("ledger.saving") : t("settings.import")}</button>
             <input type="file" accept="application/json,.json" class="fn__none"
                 aria-label={t("settings.import")}
                 bind:this={importInput} onchange={(e) => onImportSettings(e)} />
-            <button type="button" class="b3-button b3-button--outline" disabled={migrationBusy || saving || ecoBackupBusy} onclick={handleExportEcoFull}>🐴 {t("settings.exportEcoFull")}</button>
-            <button type="button" class="b3-button b3-button--outline" disabled={migrationBusy || saving || ecoBackupBusy} onclick={() => ecoImportInput?.click()}>🐴 {t("settings.importEcoFull")}</button>
+            <button type="button" class="b3-button b3-button--outline" disabled={migrationBusy || saving || ecoBackupBusy || isGuestMode} onclick={handleExportEcoFull}>🐴 {t("settings.exportEcoFull")}</button>
+            <button type="button" class="b3-button b3-button--outline" disabled={migrationBusy || saving || ecoBackupBusy || isGuestMode} onclick={() => ecoImportInput?.click()}>🐴 {t("settings.importEcoFull")}</button>
             {#if preImportBackupExists}
-                <button type="button" class="b3-button b3-button--outline" disabled={migrationBusy || saving} onclick={onRestorePreImport}>{migrationAction === "restore" ? t("ledger.saving") : t("settings.restoreBtn")}</button>
+                <button type="button" class="b3-button b3-button--outline" disabled={migrationBusy || saving || isGuestMode} onclick={onRestorePreImport}>{migrationAction === "restore" ? t("ledger.saving") : t("settings.restoreBtn")}</button>
             {/if}
         </div>
     </div>
@@ -309,9 +353,9 @@
             <div class="lv-caption lv-tx-accent" style="margin-bottom:8px;">{v2MigrationStatus}</div>
         {/if}
         <div class="lv-setcard__actions">
-            <button type="button" class="b3-button b3-button--outline" disabled={v2MigrationBusy || saving} onclick={handleV2MigrationDryRun}>{t("settings.v2MigrateDryRun")}</button>
-            <button type="button" class="b3-button b3-button--outline" disabled={v2MigrationBusy || saving} onclick={handleV2MigrationRun}>{t("settings.v2MigrateRun")}</button>
-            <button type="button" class="b3-button b3-button--text ft__error lv-tx-danger" disabled={v2MigrationBusy || saving} onclick={handleV2MigrationRollback}>{t("settings.v2RollbackBtn")}</button>
+            <button type="button" class="b3-button b3-button--outline" disabled={v2MigrationBusy || saving || isGuestMode} onclick={handleV2MigrationDryRun}>{t("settings.v2MigrateDryRun")}</button>
+            <button type="button" class="b3-button b3-button--outline" disabled={v2MigrationBusy || saving || isGuestMode} onclick={handleV2MigrationRun}>{t("settings.v2MigrateRun")}</button>
+            <button type="button" class="b3-button b3-button--text ft__error lv-tx-danger" disabled={v2MigrationBusy || saving || isGuestMode} onclick={handleV2MigrationRollback}>{t("settings.v2RollbackBtn")}</button>
         </div>
     </div>
     <div class="lv-card lv-setcard">
@@ -398,8 +442,8 @@
         <div class="lv-setcard__title">{t("settings.demoTitle")}</div>
         <div class="lv-setcard__hint">{t("settings.demoHint")}</div>
         <div class="lv-setcard__actions">
-            <button type="button" class="b3-button b3-button--outline" disabled={demoBusy} aria-busy={demoBusy && demoAction === "generate"} onclick={onGenerateDemo}>{demoAction === "generate" ? t("ledger.saving") : t("settings.demoGenerate")}</button>
-            <button type="button" class="b3-button b3-button--outline" disabled={demoBusy} aria-busy={demoBusy && demoAction === "clear"} onclick={onClearDemo}>{demoAction === "clear" ? t("ledger.saving") : t("settings.demoClear")}</button>
+            <button type="button" class="b3-button b3-button--outline" disabled={demoBusy || isGuestMode} aria-busy={demoBusy && demoAction === "generate"} onclick={onGenerateDemo}>{demoAction === "generate" ? t("ledger.saving") : t("settings.demoGenerate")}</button>
+            <button type="button" class="b3-button b3-button--outline" disabled={demoBusy || isGuestMode} aria-busy={demoBusy && demoAction === "clear"} onclick={onClearDemo}>{demoAction === "clear" ? t("ledger.saving") : t("settings.demoClear")}</button>
         </div>
     </div>
 {:else if dataSection === "ecosystem"}
@@ -428,10 +472,10 @@
         <div class="lv-setcard__title">{t("settings.ecoBackupTitle")}</div>
         <div class="lv-setcard__hint">{t("settings.ecoBackupHint")}</div>
         <div class="lv-setcard__actions">
-            <button type="button" class="b3-button b3-button--outline" disabled={ecoBackupBusy} onclick={handleExportEcoFull}>
+            <button type="button" class="b3-button b3-button--outline" disabled={ecoBackupBusy || isGuestMode} onclick={handleExportEcoFull}>
                 <UiIcon name="archive" size={13} /> {t("settings.exportEcoFull")}
             </button>
-            <button type="button" class="b3-button b3-button--outline" disabled={ecoBackupBusy} onclick={() => ecoImportInput?.click()}>
+            <button type="button" class="b3-button b3-button--outline" disabled={ecoBackupBusy || isGuestMode} onclick={() => ecoImportInput?.click()}>
                 <UiIcon name="history" size={13} /> {t("settings.importEcoFull")}
             </button>
         </div>

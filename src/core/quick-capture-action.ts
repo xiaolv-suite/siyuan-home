@@ -17,6 +17,11 @@ export interface ExecuteCaptureToOptions {
 export async function executeCaptureTo(options: ExecuteCaptureToOptions): Promise<void> {
     const { plugin, moduleId, text, captureDedupe, t } = options;
 
+    if (plugin?.runtime?.guestModeActive) {
+        showMessage(t("guest.writeBlocked"), 3500, "info");
+        return;
+    }
+
     if (!plugin.settings.enabledModules.includes(moduleId)) {
         showMessage(t("capture.moduleOff").replace("${module}", t(`module.${moduleId}`)), 5000, "info");
         return;

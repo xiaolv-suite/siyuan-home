@@ -154,12 +154,14 @@ export function bindDrawerMoreActions(options: BindDrawerMoreActionsOptions): vo
             closeMore();
             try {
                 const { pushToGleanReadingSafely } = await import("@/libs/ecosystem-bridge-kit");
+                const { getHomeBridgeCallerProof } = await import("@/core/bridge-caller-proof");
                 const res = await pushToGleanReadingSafely({
                     title: cardTitle,
                     module: active,
                     docId: ref.docId,
                     blockId: row.itemID,
                     summary: ref.columns?.note ? cellTextFn(row.cells?.[ref.columns.note], "note") : undefined,
+                    callerProof: getHomeBridgeCallerProof(),
                 });
                 if (res.mode === "bridge") {
                     showMessageFn(t("ledger.pushToGleanSuccess"), 3500, "info");
@@ -340,8 +342,9 @@ export function renderDrawerEditMode(options: RenderDrawerEditModeOptions): void
 
         try {
             for (const e of inputs) {
+                const effectiveType = e.colKey === "name" ? "block" : e.type;
                 const v = e.get();
-                const orig = rawFromValueFn(e.type, row.cells[e.keyID]);
+                const orig = rawFromValueFn(effectiveType, row.cells[e.keyID]);
                 const same = e.type === "checkbox"
                     ? v === orig
                     : e.type === "mSelect"
@@ -352,7 +355,7 @@ export function renderDrawerEditMode(options: RenderDrawerEditModeOptions): void
                 try {
                     const { cellValue } = await import("./avcell");
                     const { setCellResilient } = await import("./siyuan");
-                    const nextCell = cellValue(e.type, v, { allowEmptyNumber: true });
+                    const nextCell = cellValue(effectiveType, v, { itemID: row.itemID, keyID: e.keyID, allowEmptyNumber: true });
                     const writeRes = await setCellResilient({
                         avID: ref.avId!,
                         keyID: e.keyID,
@@ -551,11 +554,13 @@ export function bindDrawerRowOperations(options: BindDrawerRowOperationsOptions)
                 showMessageFn(t("ledger.delDone"), 2500, "info");
                 dlg.destroy();
                 const followupErrors: string[] = [];
+                let deletedMemberIds: string[] = [];
                 try {
                     const memberRef = plugin.settings?.dbRefs?.members;
                     if (memberRef?.avId === ref.avId) {
                         const linkedMembers = (plugin.settings?.members ?? []).filter((member: any) => member.avItemId === row.itemID);
                         if (linkedMembers.length) {
+                            deletedMemberIds = linkedMembers.map((member: any) => member.id);
                             for (const member of linkedMembers) {
                                 member.avItemId = undefined;
                                 member.syncError = "ledger row deleted";
@@ -567,10 +572,19 @@ export function bindDrawerRowOperations(options: BindDrawerRowOperationsOptions)
                 } catch (e) {
                     followupErrors.push(`${t("ledger.memberLinkCleanupFailed")} (${errMsg(e)})`);
                 }
+                let rowLogBackup: Record<string, unknown> | undefined;
+                try {
+                    const { loadRowLogs, logKey } = await import("./rowlog");
+                    const currentLogs = await loadRowLogs(plugin);
+                    const rawLog = currentLogs[logKey(ref.avId!, row.itemID)];
+                    if (rawLog) rowLogBackup = JSON.parse(JSON.stringify(rawLog));
+                } catch { /* soft */ }
                 try {
                     const { cleanupRowRuntimeData } = await import("./hub/runtime");
                     const { withRuntime } = await import("./hub/actions");
+                    const { buildColKeyMap } = await import("./trash");
                     const rowSnapshot = JSON.parse(JSON.stringify(row));
+                    const colKeyMap = buildColKeyMap(ref.columns);
                     await withRuntime(plugin, (rt) => {
                         const trashList = rt.trash ?? [];
                         trashList.unshift({
@@ -579,6 +593,10 @@ export function bindDrawerRowOperations(options: BindDrawerRowOperationsOptions)
                             title: deletedTitle,
                             deletedAt: new Date().toISOString(),
                             rowSnapshot,
+                            colKeyMap,
+                            ...(rowLogBackup ? { rowLogBackup } : {}),
+                            avId: ref.avId,
+                            ...(deletedMemberIds.length > 0 ? { memberIds: deletedMemberIds } : {}),
                         });
                         if (trashList.length > 200) trashList.length = 200;
                         rt.trash = trashList;

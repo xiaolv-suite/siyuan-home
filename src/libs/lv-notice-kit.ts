@@ -421,8 +421,10 @@ declare global {
 /* 4. 自包含现代 CSS 样式（毛玻璃 + 微悬浮 + 移动端自适应）                 */
 /* ========================================================================= */
 
+const LV_DARK_SEL = ":is([data-theme-mode=dark],[data-appearance=dark],body.body--dark,body.theme--dark,html.dark)";
+const LV_HOST_MOB = "#lv-notice-host{right:0;left:0;top:calc(var(--mobile-topbar-height,48px) + env(safe-area-inset-top,0px) + 8px);bottom:auto;align-items:center;padding:0 max(12px,env(safe-area-inset-right,0px)) 0 max(12px,env(safe-area-inset-left,0px));max-height:calc(100dvh - 140px);overflow-y:auto;overscroll-behavior:contain}";
 const LV_STYLE_SCOPE = ":is([data-lv-ui],#lv-notice-host,#lv-launchpad-sheet-mask,#lv-launchpad-mobile-ball,#lvLaunchpadDesktopEntry,#lvLaunchpadMobileEntry,#lv-shared-block-capsule,.lv-shared-ba-capsule,.lv-bam,.lv-bam-mobile-mask,.lv-toast,.b3-dialog.xlc-sovereign-dialog)";
-const STYLES = `${LV_STYLE_SCOPE}{--lv-safe-surface: #ffffff;--lv-safe-surface-sub: #f8fafc;--lv-safe-text: #0f172a;--lv-safe-text-muted: #64748b;--lv-safe-border: rgba(0, 0, 0, .08)}:is([data-theme-mode=dark],[data-appearance=dark],body.body--dark,body.theme--dark,html.dark,body.dark) ${LV_STYLE_SCOPE},${LV_STYLE_SCOPE}[data-lv-theme=dark]{--lv-safe-surface: #1e222b;--lv-safe-surface-sub: #272c37;--lv-safe-text: #f1f5f9;--lv-safe-text-muted: #94a3b8;--lv-safe-border: rgba(255, 255, 255, .1)}#lv-notice-host,#lv-launchpad-sheet-mask,#lv-launchpad-mobile-ball,#lvLaunchpadMobileEntry{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica Neue,Arial,sans-serif;letter-spacing:normal;text-transform:none;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;&,*,*:before,*:after{box-sizing:border-box}button{font-family:inherit;text-transform:none;letter-spacing:normal}}#lvLaunchpadMobileEntry{position:relative}#lv-notice-host{position:fixed;right:max(20px,env(safe-area-inset-right,0px));bottom:max(38px,calc(var(--b3-toolbar-height,0px) + 12px + env(safe-area-inset-bottom,0px)));transition:bottom .16s ease,right .16s ease;z-index:999;pointer-events:none;font-family:var(--b3-font-family,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif);display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-height:calc(100vh - 64px);max-height:calc(100dvh - 64px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}#lv-notice-host::-webkit-scrollbar{display:none}.lv-notice-more{pointer-events:auto;align-self:flex-end;border:1px solid rgba(15,23,42,.1);background:#f1f5f9;color:#475569;font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;cursor:pointer;font-family:inherit;-webkit-tap-highlight-color:transparent}:is([data-theme-mode=dark],[data-appearance=dark],body.body--dark,body.theme--dark,html.dark) .lv-notice-more{background:#ffffff14;border-color:#ffffff1f;color:#cbd5e1}.lv-notice-card{--lv-nt-bg:rgba(255,255,255,.97);--lv-nt-border:rgba(15,23,42,.085);--lv-nt-text:#0f172a;--lv-nt-text-sub:#475569;--lv-nt-pill-bg:#f1f5f9;--lv-nt-accent:var(--lv-brand,#2563eb);--lv-nt-on-accent:#ffffff;pointer-events:auto;width:min(380px,calc(100vw - 32px));width:min(380px,calc(100dvw - 32px));box-sizing:border-box;padding:13px 15px;border-radius:14px;background:var(--lv-nt-bg);border:1px solid var(--lv-nt-border);box-shadow:0 12px 32px -6px #0f172a24,0 4px 10px -2px #0f172a0f,inset 0 1px #ffffffe6;backdrop-filter:blur(14px) saturate(180%);-webkit-backdrop-filter:blur(14px) saturate(180%);color:var(--lv-nt-text);font-size:13px;line-height:1.45;transition:transform .3s cubic-bezier(.16,1,.3,1),opacity .25s ease;position:relative;overflow:hidden}:is([data-theme-mode=dark],[data-appearance=dark],body.body--dark,body.theme--dark,html.dark) .lv-notice-card{--lv-nt-bg:rgba(28,33,45,.96);--lv-nt-border:rgba(255,255,255,.1);--lv-nt-text:#f8fafc;--lv-nt-text-sub:#cbd5e1;--lv-nt-pill-bg:rgba(255,255,255,.08);box-shadow:0 14px 36px -6px #00000073,inset 0 1px #ffffff14}.lv-notice-card:before{content:"";position:absolute;top:0;left:0;bottom:0;width:3.5px;background:var(--lv-nt-accent);border-top-left-radius:14px;border-bottom-left-radius:14px}.lv-notice-card[data-level=error]:before{background:var(--b3-theme-error,#ef4444)}.lv-notice-card[data-level=warn]:before{background:#f59e0b}.lv-notice-card[data-level=success]:before{background:#10b981}.lv-notice-header{display:flex;align-items:center;gap:6px;margin-bottom:6px}.lv-notice-source-badge{font-size:10.5px;font-weight:600;padding:1.5px 7px;border-radius:6px;background:#2563eb1a;color:var(--lv-nt-accent);line-height:1.4;white-space:nowrap}.lv-notice-title{font-weight:650;font-size:13px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--lv-nt-text)}.lv-notice-repeat{font-size:10px;font-weight:700;font-variant-numeric:tabular-nums;padding:1px 5px;border-radius:10px;background:var(--lv-nt-accent);color:#fff}.lv-notice-close-btn{background:transparent;border:none;cursor:pointer;min-width:28px;min-height:28px;display:inline-flex;align-items:center;justify-content:center;padding:0;margin:-4px -4px 0 0;color:var(--lv-nt-text-sub);font-size:14px;line-height:1;border-radius:6px;touch-action:manipulation;transition:transform .15s ease,background .15s ease,color .15s ease}.lv-notice-close-btn:hover{background:var(--lv-nt-pill-bg);color:var(--lv-nt-text);transform:scale(1.08)}.lv-notice-close-btn:active{transform:scale(.92)}.lv-notice-body{font-size:12.5px;color:var(--lv-nt-text-sub);margin-bottom:8px;word-break:break-word;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;cursor:default}.lv-notice-body--expanded{-webkit-line-clamp:999;cursor:zoom-out}.lv-notice-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:4px}.lv-notice-btn{border:1px solid var(--lv-nt-border);cursor:pointer;font-size:11.5px;font-weight:600;padding:4px 10px;border-radius:7px;background:var(--lv-nt-pill-bg);color:var(--lv-nt-text);transition:background .15s ease,transform .1s ease}.lv-notice-btn:hover{border-color:var(--lv-nt-accent);color:var(--lv-nt-accent)}.lv-notice-btn:active{transform:scale(.97)}.lv-notice-btn--primary{border-color:transparent;background:var(--lv-nt-accent);color:#fff!important}.lv-notice-btn--primary:hover{background:var(--lv-nt-accent)!important;color:#fff!important;filter:brightness(1.08)}.lv-notice-snooze-row{display:flex;flex-wrap:wrap;align-items:center;gap:5px;width:100%;margin-top:4px;padding-top:6px;border-top:1px dashed var(--lv-nt-border)}.lv-notice-btn--mute{font-size:11px;font-weight:500;padding:3px 8px;border-radius:6px;background:transparent;color:var(--lv-nt-text-sub);border:1px solid var(--lv-nt-border)}.lv-notice-btn--mute:hover{background:var(--lv-nt-pill-bg);color:var(--lv-nt-text);border-color:var(--lv-nt-accent)}.lv-notice-capsule{pointer-events:auto;display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:999px;background:#fffffff7;border:1px solid rgba(15,23,42,.09);box-shadow:0 8px 24px -4px #0f172a24,0 2px 6px #0f172a0d;backdrop-filter:blur(14px);font-size:12.5px;font-weight:500;color:#0f172a;animation:lvNoticeFadeIn .25s cubic-bezier(.16,1,.3,1)}:is([data-theme-mode=dark],[data-appearance=dark],body.body--dark,body.theme--dark,html.dark) .lv-notice-capsule{background:#1c212df5;border-color:#ffffff1a;color:#f8fafc;box-shadow:0 10px 28px -4px #00000073}.lv-notice-capsule-action{background:var(--lv-nt-accent,#3576c7);color:var(--lv-nt-on-accent,#ffffff);border:none;border-radius:999px;padding:2px 10px;font-size:11px;font-weight:500;cursor:pointer;margin-left:6px;line-height:1.4;transition:transform .15s cubic-bezier(.16,1,.3,1),opacity .15s ease;box-sizing:border-box;white-space:nowrap}.lv-notice-capsule-action:hover{filter:brightness(1.1);transform:scale(1.05)}.lv-notice-capsule-action:active{transform:scale(.95)}@keyframes lvInlinePop{0%{transform:scale(1)}40%{transform:scale(1.12)}to{transform:scale(1)}}.lv-inline-feedback-active{animation:lvInlinePop .3s ease-out!important}.lv-inline-feedback--success{color:#10b981!important}.lv-inline-feedback--error{color:#ef4444!important}:is(body.body--mobile,[data-is-mobile=true]) #lv-notice-host{right:0;left:0;top:calc(var(--mobile-topbar-height,48px) + env(safe-area-inset-top,0px) + 8px);bottom:auto;align-items:center;padding:0 max(12px,env(safe-area-inset-right,0px)) 0 max(12px,env(safe-area-inset-left,0px));max-height:calc(100dvh - 140px);overflow-y:auto;overscroll-behavior:contain}@media(max-width:640px){#lv-notice-host{right:0;left:0;top:calc(var(--mobile-topbar-height,48px) + env(safe-area-inset-top,0px) + 8px);bottom:auto;align-items:center;padding:0 max(12px,env(safe-area-inset-right,0px)) 0 max(12px,env(safe-area-inset-left,0px));max-height:calc(100dvh - 140px);overflow-y:auto;overscroll-behavior:contain}.lv-notice-card{width:100%;max-width:380px;box-shadow:0 6px 20px #00000029;touch-action:pan-y}.lv-notice-capsule{max-width:calc(100vw - 24px);max-width:calc(100dvw - 24px);touch-action:pan-y}.lv-notice-close-btn{min-width:38px!important;min-height:38px!important;padding:8px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;touch-action:manipulation!important;-webkit-tap-highlight-color:transparent!important}.lv-notice-btn{min-height:38px!important;padding:6px 14px!important;font-size:12px!important;touch-action:manipulation!important;-webkit-tap-highlight-color:transparent!important}.lv-notice-capsule-action{min-height:32px!important;padding:4px 12px!important;font-size:12px!important;touch-action:manipulation!important}}@keyframes lvNoticeFadeIn{0%{opacity:0;transform:translateY(8px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}#lv-launchpad-mobile-ball{position:fixed;z-index:970;width:46px;height:46px;border-radius:999px;display:grid;place-items:center;color:#0f172a;background:#ffffffeb;border:1px solid rgba(15,23,42,.1);box-shadow:0 6px 20px #0f172a29,inset 0 1px #fffc;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);-webkit-tap-highlight-color:transparent;touch-action:none;cursor:pointer;transition:left .22s cubic-bezier(.22,1,.36,1),transform .26s cubic-bezier(.22,1,.36,1),opacity .2s ease,box-shadow .2s ease}:is([data-theme-mode=dark],[data-appearance=dark],body.body--dark,body.theme--dark,html.dark) #lv-launchpad-mobile-ball{color:#f8fafc;background:#1e2431e6;border-color:#ffffff1f;box-shadow:0 6px 22px #00000073,inset 0 1px #ffffff14}#lv-launchpad-mobile-ball:active,#lv-launchpad-mobile-ball.lv-ball-pressing{transform:scale(.92);box-shadow:0 4px 16px #2563eb47,0 0 0 3px #2563eb29}#lv-launchpad-mobile-ball.lv-ball-edge-left.lv-ball-idle,#lv-launchpad-mobile-ball.lv-ball-edge-left.lv-ball-immersive{transform:translate(-40%) scale(.9);opacity:.55}#lv-launchpad-mobile-ball.lv-ball-edge-right.lv-ball-idle,#lv-launchpad-mobile-ball.lv-ball-edge-right.lv-ball-immersive{transform:translate(40%) scale(.9);opacity:.55}#lv-launchpad-mobile-ball.lv-ball-dragging{transition:none;transform:scale(1.1);opacity:.96;z-index:990}#lv-launchpad-mobile-ball.lv-ball-suppressed{display:none!important;pointer-events:none!important}@keyframes lvSpin{0%{transform:rotate(0)}to{transform:rotate(360deg)}}#lv-shared-block-capsule.lv-shared-ba-capsule{position:fixed;top:0;left:0;will-change:transform;z-index:99990;pointer-events:auto;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border-radius:var(--b3-border-radius,6px);background:transparent;color:var(--b3-theme-on-surface-light,var(--b3-theme-on-surface,#64748b));border:none;box-shadow:none;opacity:.42;transition:opacity .15s ease,background-color .15s ease;user-select:none}#lv-shared-block-capsule.lv-shared-ba-capsule:hover,#lv-shared-block-capsule.lv-shared-ba-capsule:focus-within{opacity:.95;background:var(--b3-list-hover,rgba(128,128,128,.1))}#lv-shared-block-capsule .lv-shared-ba-capsule__trigger{width:26px;height:26px;padding:0;border:none;background:transparent;color:inherit;cursor:pointer;border-radius:var(--b3-border-radius,6px);display:inline-flex;align-items:center;justify-content:center}#lv-shared-block-capsule.lv-shared-ba-capsule[data-readonly=true] .lv-shared-ba-capsule__trigger{color:var(--b3-card-warning-color,#d97706)}@media(max-width:640px),(pointer:coarse){.lv-bam{position:fixed!important;left:0!important;right:0!important;bottom:0!important;top:auto!important;width:100%!important;max-width:100vw!important;max-height:75dvh!important;border-radius:16px 16px 0 0!important;padding-bottom:max(12px,env(safe-area-inset-bottom,12px))!important}.lv-bam .lv-bam-item,.lv-bam .lv-bam-store-btn{min-height:44px!important;padding:10px 14px!important;font-size:14px!important}.lv-bam .lv-bam__kbd-num,.lv-bam .lv-bam__footer{display:none!important}#lv-shared-block-capsule{display:none!important}}@media print{#lvLaunchpadDesktopEntry,#lvLaunchpadMobileEntry,#lv-desktop-launchpad-popover,#lv-launchpad-sheet-mask,#lv-launchpad-mobile-ball,#lv-notice-host,#lv-quick-workspace-mask,#lv-block-assistant-portal,#lv-shared-block-capsule,#lv-block-ai-result-card,#lv-block-type-picker-root,#lv-block-action-store-mask,#lv-ai-tier4-confirm-mask,#lv-ai-wait-overlay-mask,.lv-ai-wait-mask,.lv-bam,.lv-bam-mobile-mask,.lv-card-badge-pill,.lv-shared-ba-capsule,.lv-toast,.lv-floating-note,.lv-qw-mask,.lv-desktop-launchpad-popover{display:none!important;visibility:hidden!important}}`;
+const STYLES = `${LV_STYLE_SCOPE}{--lv-safe-surface: #ffffff;--lv-safe-surface-sub:#f8fafc;--lv-safe-text:#0f172a;--lv-safe-text-muted:#64748b;--lv-safe-border:rgba(0,0,0,.08)}:is([data-theme-mode=dark],[data-appearance=dark],body.body--dark,body.theme--dark,html.dark,body.dark) ${LV_STYLE_SCOPE},${LV_STYLE_SCOPE}[data-lv-theme=dark]{--lv-safe-surface: #1e222b;--lv-safe-surface-sub:#272c37;--lv-safe-text:#f1f5f9;--lv-safe-text-muted:#94a3b8;--lv-safe-border:rgba(255,255,255,.1)}#lv-notice-host,#lv-launchpad-sheet-mask,#lv-launchpad-mobile-ball,#lvLaunchpadMobileEntry{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica Neue,Arial,sans-serif;letter-spacing:normal;text-transform:none;-webkit-font-smoothing:antialiased;&,*,*:before,*:after{box-sizing:border-box}button{font-family:inherit;text-transform:none;letter-spacing:normal}}#lvLaunchpadMobileEntry{position:relative}#lv-notice-host{position:fixed;right:max(20px,env(safe-area-inset-right,0px));bottom:max(38px,calc(var(--b3-toolbar-height,0px) + 12px + env(safe-area-inset-bottom,0px)));transition:bottom .16s ease,right .16s ease;z-index:999;pointer-events:none;font-family:var(--b3-font-family,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif);display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-height:calc(100vh - 64px);max-height:calc(100dvh - 64px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}#lv-notice-host::-webkit-scrollbar{display:none}.lv-notice-more{pointer-events:auto;align-self:flex-end;border:1px solid rgba(15,23,42,.1);background:#f1f5f9;color:#475569;font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;cursor:pointer;font-family:inherit;-webkit-tap-highlight-color:transparent}${LV_DARK_SEL} .lv-notice-more{background:#ffffff14;border-color:#ffffff1f;color:#cbd5e1}.lv-notice-card{--lv-nt-bg:rgba(255,255,255,.97);--lv-nt-border:rgba(15,23,42,.085);--lv-nt-text:#0f172a;--lv-nt-text-sub:#475569;--lv-nt-pill-bg:#f1f5f9;--lv-nt-accent:var(--lv-brand,#2563eb);--lv-nt-on-accent:#fff;pointer-events:auto;width:min(380px,calc(100dvw - 32px));box-sizing:border-box;padding:13px 15px;border-radius:14px;background:var(--lv-nt-bg);border:1px solid var(--lv-nt-border);box-shadow:0 12px 32px -6px #0f172a24,0 4px 10px -2px #0f172a0f,inset 0 1px #ffffffe6;backdrop-filter:blur(14px) saturate(180%);-webkit-backdrop-filter:blur(14px) saturate(180%);color:var(--lv-nt-text);font-size:13px;line-height:1.45;transition:transform .3s cubic-bezier(.16,1,.3,1),opacity .25s ease;position:relative;overflow:hidden}${LV_DARK_SEL} .lv-notice-card{--lv-nt-bg:rgba(28,33,45,.96);--lv-nt-border:rgba(255,255,255,.1);--lv-nt-text:#f8fafc;--lv-nt-text-sub:#cbd5e1;--lv-nt-pill-bg:rgba(255,255,255,.08);box-shadow:0 14px 36px -6px #00000073,inset 0 1px #ffffff14}.lv-notice-card:before{content:"";position:absolute;top:0;left:0;bottom:0;width:3.5px;background:var(--lv-nt-accent);border-top-left-radius:14px;border-bottom-left-radius:14px}.lv-notice-card[data-level=error]:before{background:var(--b3-theme-error,#ef4444)}.lv-notice-card[data-level=warn]:before{background:#f59e0b}.lv-notice-card[data-level=success]:before{background:#10b981}.lv-notice-header{display:flex;align-items:center;gap:6px;margin-bottom:6px}.lv-notice-source-badge{font-size:10.5px;font-weight:600;padding:1.5px 7px;border-radius:6px;background:#2563eb1a;color:var(--lv-nt-accent);line-height:1.4;white-space:nowrap}.lv-notice-title{font-weight:650;font-size:13px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--lv-nt-text)}.lv-notice-repeat{font-size:10px;font-weight:700;font-variant-numeric:tabular-nums;padding:1px 5px;border-radius:10px;background:var(--lv-nt-accent);color:#fff}.lv-notice-close-btn{background:transparent;border:none;cursor:pointer;min-width:28px;min-height:28px;display:inline-flex;align-items:center;justify-content:center;padding:0;margin:-4px -4px 0 0;color:var(--lv-nt-text-sub);font-size:14px;line-height:1;border-radius:6px;touch-action:manipulation;transition:transform .15s ease,background .15s ease,color .15s ease}.lv-notice-close-btn:hover{background:var(--lv-nt-pill-bg);color:var(--lv-nt-text);transform:scale(1.08)}.lv-notice-close-btn:active{transform:scale(.92)}.lv-notice-body{font-size:12.5px;color:var(--lv-nt-text-sub);margin-bottom:8px;word-break:break-word;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;cursor:default}.lv-notice-body--expanded{-webkit-line-clamp:999;cursor:zoom-out}.lv-notice-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:4px}.lv-notice-btn{border:1px solid var(--lv-nt-border);cursor:pointer;font-size:11.5px;font-weight:600;padding:4px 10px;border-radius:7px;background:var(--lv-nt-pill-bg);color:var(--lv-nt-text);transition:background .15s ease,transform .1s ease}.lv-notice-btn:hover{border-color:var(--lv-nt-accent);color:var(--lv-nt-accent)}.lv-notice-btn:active{transform:scale(.97)}.lv-notice-btn--primary{border-color:transparent;background:var(--lv-nt-accent);color:#fff!important}.lv-notice-btn--primary:hover{background:var(--lv-nt-accent)!important;color:#fff!important;filter:brightness(1.08)}.lv-notice-snooze-row{display:flex;flex-wrap:wrap;align-items:center;gap:5px;width:100%;margin-top:4px;padding-top:6px;border-top:1px dashed var(--lv-nt-border)}.lv-notice-btn--mute{font-size:11px;font-weight:500;padding:3px 8px;border-radius:6px;background:transparent;color:var(--lv-nt-text-sub);border:1px solid var(--lv-nt-border)}.lv-notice-btn--mute:hover{background:var(--lv-nt-pill-bg);color:var(--lv-nt-text);border-color:var(--lv-nt-accent)}.lv-notice-capsule{pointer-events:auto;display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:999px;background:#fffffff7;border:1px solid rgba(15,23,42,.09);box-shadow:0 8px 24px -4px #0f172a24,0 2px 6px #0f172a0d;backdrop-filter:blur(14px);font-size:12.5px;font-weight:500;color:#0f172a;animation:lvNoticeFadeIn .25s cubic-bezier(.16,1,.3,1)}${LV_DARK_SEL} .lv-notice-capsule{background:#1c212df5;border-color:#ffffff1a;color:#f8fafc;box-shadow:0 10px 28px -4px #00000073}.lv-notice-capsule-action{background:var(--lv-nt-accent,#3576c7);color:var(--lv-nt-on-accent,#fff);border:none;border-radius:999px;padding:2px 10px;font-size:11px;font-weight:500;cursor:pointer;margin-left:6px;line-height:1.4;transition:transform .15s cubic-bezier(.16,1,.3,1),opacity .15s ease;box-sizing:border-box;white-space:nowrap}.lv-notice-capsule-action:hover{filter:brightness(1.1);transform:scale(1.05)}.lv-notice-capsule-action:active{transform:scale(.95)}@keyframes lvInlinePop{0%{transform:scale(1)}40%{transform:scale(1.12)}to{transform:scale(1)}}.lv-inline-feedback-active{animation:lvInlinePop .3s ease-out!important}.lv-inline-feedback--success{color:#10b981!important}.lv-inline-feedback--error{color:#ef4444!important}:is(body.body--mobile,[data-is-mobile=true]) ${LV_HOST_MOB}@media(max-width:640px){${LV_HOST_MOB}.lv-notice-card{width:100%;max-width:380px;box-shadow:0 6px 20px #00000029;touch-action:pan-y}.lv-notice-capsule{max-width:calc(100dvw - 24px);touch-action:pan-y}.lv-notice-close-btn,.lv-notice-btn,.lv-notice-capsule-action{touch-action:manipulation!important;-webkit-tap-highlight-color:transparent!important}.lv-notice-close-btn{min-width:38px!important;min-height:38px!important;padding:8px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important}.lv-notice-btn{min-height:38px!important;padding:6px 14px!important;font-size:12px!important}.lv-notice-capsule-action{min-height:32px!important;padding:4px 12px!important;font-size:12px!important}}@keyframes lvNoticeFadeIn{0%{opacity:0;transform:translateY(8px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}#lv-launchpad-mobile-ball{position:fixed;z-index:970;width:46px;height:46px;border-radius:999px;display:grid;place-items:center;color:#0f172a;background:#ffffffeb;border:1px solid rgba(15,23,42,.1);box-shadow:0 6px 20px #0f172a29,inset 0 1px #fffc;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);-webkit-tap-highlight-color:transparent;touch-action:none;cursor:pointer;transition:left .22s cubic-bezier(.22,1,.36,1),transform .26s cubic-bezier(.22,1,.36,1),opacity .2s ease,box-shadow .2s ease}${LV_DARK_SEL} #lv-launchpad-mobile-ball{color:#f8fafc;background:#1e2431e6;border-color:#ffffff1f;box-shadow:0 6px 22px #00000073,inset 0 1px #ffffff14}#lv-launchpad-mobile-ball:active,#lv-launchpad-mobile-ball.lv-ball-pressing{transform:scale(.92);box-shadow:0 4px 16px #2563eb47,0 0 0 3px #2563eb29}#lv-launchpad-mobile-ball.lv-ball-edge-left.lv-ball-idle,#lv-launchpad-mobile-ball.lv-ball-edge-left.lv-ball-immersive{transform:translate(-40%) scale(.9);opacity:.55}#lv-launchpad-mobile-ball.lv-ball-edge-right.lv-ball-idle,#lv-launchpad-mobile-ball.lv-ball-edge-right.lv-ball-immersive{transform:translate(40%) scale(.9);opacity:.55}#lv-launchpad-mobile-ball.lv-ball-dragging{transition:none;transform:scale(1.1);opacity:.96;z-index:990}#lv-launchpad-mobile-ball.lv-ball-suppressed{display:none!important;pointer-events:none!important}@keyframes lvSpin{0%{transform:rotate(0)}to{transform:rotate(360deg)}}#lv-shared-block-capsule.lv-shared-ba-capsule{position:fixed;top:0;left:0;will-change:transform;z-index:99990;pointer-events:auto;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border-radius:var(--b3-border-radius,6px);background:transparent;color:var(--b3-theme-on-surface-light,var(--b3-theme-on-surface,#64748b));border:none;box-shadow:none;opacity:.42;transition:opacity .15s ease,background-color .15s ease;user-select:none}#lv-shared-block-capsule.lv-shared-ba-capsule:hover,#lv-shared-block-capsule.lv-shared-ba-capsule:focus-within{opacity:.95;background:var(--b3-list-hover,rgba(128,128,128,.1))}#lv-shared-block-capsule .lv-shared-ba-capsule__trigger{width:26px;height:26px;padding:0;border:none;background:transparent;color:inherit;cursor:pointer;border-radius:var(--b3-border-radius,6px);display:inline-flex;align-items:center;justify-content:center}#lv-shared-block-capsule.lv-shared-ba-capsule[data-readonly=true] .lv-shared-ba-capsule__trigger{color:var(--b3-card-warning-color,#d97706)}@media(max-width:640px),(pointer:coarse){.lv-bam{position:fixed!important;left:0!important;right:0!important;bottom:0!important;top:auto!important;width:100%!important;max-width:100vw!important;max-height:75dvh!important;border-radius:16px 16px 0 0!important;padding-bottom:max(12px,env(safe-area-inset-bottom,12px))!important}.lv-bam .lv-bam-item,.lv-bam .lv-bam-store-btn{min-height:44px!important;padding:10px 14px!important;font-size:14px!important}.lv-bam .lv-bam__kbd-num,.lv-bam .lv-bam__footer{display:none!important}#lv-shared-block-capsule{display:none!important}}@media print{#lvLaunchpadDesktopEntry,#lvLaunchpadMobileEntry,#lv-desktop-launchpad-popover,#lv-launchpad-sheet-mask,#lv-launchpad-mobile-ball,#lv-notice-host,#lv-quick-workspace-mask,#lv-block-assistant-portal,#lv-shared-block-capsule,#lv-block-ai-result-card,#lv-block-type-picker-root,#lv-block-action-store-mask,#lv-ai-tier4-confirm-mask,#lv-ai-wait-overlay-mask,.lv-ai-wait-mask,.lv-bam,.lv-bam-mobile-mask,.lv-card-badge-pill,.lv-shared-ba-capsule,.lv-toast,.lv-floating-note,.lv-qw-mask,.lv-desktop-launchpad-popover{display:none!important;visibility:hidden!important}}`;
 
 const STYLES_VERSION = "4.1";
 
@@ -491,14 +493,9 @@ if (typeof window !== "undefined") {
     const wAny = window as any;
     if (!wAny.__LV_AI_GATE__) {
         wAny.__LV_AI_GATE__ = {
-            __isShellBridge: true,
-            normalizeLvPluginId: (s?: string | null) => normalizeLvPluginId(s),
-            resolveLvAiDestinationLabel: (ctx: any) => resolveLvAiDestinationLabel(ctx),
-            getLvEcosystemToggles: () => getLvEcosystemToggles(),
-            setLvEcosystemToggles: (p: any) => setLvEcosystemToggles(p),
-            isLvPluginSharedKeyAllowed: (s?: string | null) => isLvPluginSharedKeyAllowed(s),
-            assertLvAiChannelAllowed: (ctx: any) => assertLvAiChannelAllowed(ctx),
-            LvAiPolicyBlockedError,
+            __isShellBridge: true, normalizeLvPluginId, resolveLvAiDestinationLabel,
+            getLvEcosystemToggles, setLvEcosystemToggles, isLvPluginSharedKeyAllowed,
+            assertLvAiChannelAllowed, LvAiPolicyBlockedError,
         };
     }
 }
@@ -748,16 +745,8 @@ function buildChunkHostBridge(): any {
         unmountSharedCapsule: (destroy?: boolean) => { (window as any)?.__LV_BA_UNMOUNT__?.(destroy); },
         isReadOnlySafeBlockAction, isActionAllowedForSnapshot, queryBlockElementById, queryActiveProtyle, getBlockAssistantHub,
         removeDetachedBodyPortalById, removeDetachedBodyPortalsBySelector, sanitizeLvUserError,
-        lvConfirm: (title: string, msg: string) => {
-            const c = getInitializedChunkSync("lv-kit-compass");
-            if (c?.lvConfirm) return c.lvConfirm(title, msg);
-            return loadLvKitChunk("lv-kit-compass").then((ch) => ch.lvConfirm(title, msg));
-        },
-        lvPrompt: (title: string, ph?: string, defVal?: string) => {
-            const c = getInitializedChunkSync("lv-kit-compass");
-            if (c?.lvPrompt) return c.lvPrompt(title, ph, defVal);
-            return loadLvKitChunk("lv-kit-compass").then((ch) => ch.lvPrompt(title, ph, defVal));
-        },
+        lvConfirm: (t: string, m: string) => getInitializedChunkSync("lv-kit-compass")?.lvConfirm?.(t, m) ?? loadCompass().then((c) => c.lvConfirm(t, m)),
+        lvPrompt: (t: string, p?: string, d?: string) => getInitializedChunkSync("lv-kit-compass")?.lvPrompt?.(t, p, d) ?? loadCompass().then((c) => c.lvPrompt(t, p, d)),
         openVaultRestoreWizard: async () => { await lvSnapshotVault.openRestoreWizardDialog(); },
     };
 }
@@ -935,6 +924,7 @@ async function withVaultChunk(fn: (v: any) => Promise<any>): Promise<any> {
     return await fn(v);
 }
 
+const V_CALL = (m: string, ...a: any[]) => withVaultChunk((v) => v[m](...a));
 export const lvSnapshotVault = {
     register(adapter: LvVaultPluginAdapter): () => void {
         if (!adapter?.pluginId) return () => {};
@@ -960,11 +950,10 @@ export const lvSnapshotVault = {
             const useIdle = typeof winRef.requestIdleCallback === "function";
             const id = useIdle ? winRef.requestIdleCallback(cb) : winRef.setTimeout(cb, 15000);
             if (!done) {
-                const cancel = () => {
+                vaultIdleCancel = winRef.__LV_VAULT_IDLE_CANCEL__ = () => {
                     try { winRef.__LV_VAULT_IDLE_SCHEDULED__ = false; } catch {}
                     try { useIdle ? winRef.cancelIdleCallback?.(id) : winRef.clearTimeout?.(id); } catch {}
                 };
-                vaultIdleCancel = winRef.__LV_VAULT_IDLE_CANCEL__ = cancel;
             }
         }
         return () => {
@@ -988,14 +977,14 @@ export const lvSnapshotVault = {
         void loadLvKitChunk("lv-kit-vault").then((v) => { syncVaultAdaptersToChunk(v); v.scheduleAutoBackup(pluginId, delayMs); }).catch(() => {});
     },
     cancelScheduledBackups() { clearVaultIdle(); getInitializedChunkSync("lv-kit-vault")?.cancelScheduledBackups?.(); },
-    runBackupNow(pluginId?: string, opts?: { force?: boolean; retryDelaysMs?: number[] }): Promise<any> { return withVaultChunk((v) => v.runBackupNow(pluginId, opts)); },
-    runBackupAll(opts?: { force?: boolean; retryDelaysMs?: number[] }): Promise<any> { return withVaultChunk((v) => v.runBackupAll(opts)); },
-    inspectRemoteSnapshots(): Promise<any> { return withVaultChunk((v) => v.inspectRemoteSnapshots()); },
-    restorePlugin(pluginId: string, opts?: { deviceId?: string; slot?: string; storagePath?: string }): Promise<any> { return withVaultChunk((v) => v.restorePlugin(pluginId, opts)); },
-    detectLegacyVaultArtifacts(): Promise<any> { return withVaultChunk((v) => v.detectLegacyVaultArtifacts()); },
-    cleanupLegacyVaultArtifacts(): Promise<any> { return withVaultChunk((v) => v.cleanupLegacyVaultArtifacts()); },
-    getDeviceId(): string { return getInitializedChunkSync("lv-kit-vault")?.getDeviceId?.() || ""; },
-    openRestoreWizardDialog(): Promise<any> { return withVaultChunk((v) => v.openRestoreWizardDialog()); },
+    runBackupNow: (pluginId?: string, opts?: { force?: boolean; retryDelaysMs?: number[] }) => V_CALL("runBackupNow", pluginId, opts),
+    runBackupAll: (opts?: { force?: boolean; retryDelaysMs?: number[] }) => V_CALL("runBackupAll", opts),
+    inspectRemoteSnapshots: () => V_CALL("inspectRemoteSnapshots"),
+    restorePlugin: (pluginId: string, opts?: { deviceId?: string; slot?: string; storagePath?: string }) => V_CALL("restorePlugin", pluginId, opts),
+    detectLegacyVaultArtifacts: () => V_CALL("detectLegacyVaultArtifacts"),
+    cleanupLegacyVaultArtifacts: () => V_CALL("cleanupLegacyVaultArtifacts"),
+    getDeviceId: (): string => getInitializedChunkSync("lv-kit-vault")?.getDeviceId?.() || "",
+    openRestoreWizardDialog: () => V_CALL("openRestoreWizardDialog"),
 };
 
 function getTodayKey(d = new Date()): string {
@@ -1021,107 +1010,43 @@ function cleanCategoryKey(category: string): string {
     return (category || "").trim().toLowerCase().replace(/^(?:exam-|siyuan-)/, "").replace(/-reminder[s]?$/, "");
 }
 
-function loadSnoozeUntilMap(): Record<string, number> {
-    const ls = getSafeLocalStorage();
-    const now = Date.now();
-    const active: Record<string, number> = {};
-    const winCache = typeof window !== "undefined" ? (window as any).__LV_SNOOZE_UNTIL_CACHE__ || memorySnoozeUntilCache : memorySnoozeUntilCache;
-    for (const [k, v] of Object.entries(winCache)) {
-        if (typeof v === "number" && Number.isFinite(v) && v > now) active[k] = v;
-    }
-    if (ls) {
-        try {
-            const raw = ls.getItem(SNOOZE_UNTIL_STORAGE_KEY);
-            if (raw) {
-                const parsed = JSON.parse(raw);
-                if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-                    for (const [k, v] of Object.entries(parsed)) {
-                        if (typeof v === "number" && Number.isFinite(v) && v > now) {
-                            active[k] = Math.max(active[k] ?? 0, v);
-                        }
-                    }
-                }
-            }
-        } catch { /* ignore */ }
-    }
-    memorySnoozeUntilCache = { ...active };
-    if (typeof window !== "undefined") (window as any).__LV_SNOOZE_UNTIL_CACHE__ = memorySnoozeUntilCache;
+function loadTimedCategoryMap(lsKey: string, winKey: string, mem: Record<string, number>): Record<string, number> {
+    const ls = getSafeLocalStorage(), now = Date.now(), active: Record<string, number> = {};
+    const wc = typeof window !== "undefined" ? (window as any)[winKey] || mem : mem;
+    for (const [k, v] of Object.entries(wc)) if (typeof v === "number" && Number.isFinite(v) && v > now) active[k] = v;
+    if (ls) try {
+        const p = JSON.parse(ls.getItem(lsKey) || "null");
+        if (p && typeof p === "object" && !Array.isArray(p)) for (const [k, v] of Object.entries(p)) if (typeof v === "number" && Number.isFinite(v) && v > now) active[k] = Math.max(active[k] ?? 0, v);
+    } catch {}
+    const copy = { ...active };
+    if (typeof window !== "undefined") (window as any)[winKey] = copy;
     return active;
 }
-
-function saveSnoozeUntilMap(map: Record<string, number>): void {
-    memorySnoozeUntilCache = { ...map };
-    if (typeof window !== "undefined") (window as any).__LV_SNOOZE_UNTIL_CACHE__ = memorySnoozeUntilCache;
-    const ls = getSafeLocalStorage();
-    if (!ls) return;
-    try {
-        ls.setItem(SNOOZE_UNTIL_STORAGE_KEY, JSON.stringify(map));
-    } catch { /* ignore */ }
+function saveTimedCategoryMap(lsKey: string, winKey: string, map: Record<string, number>): Record<string, number> {
+    const copy = { ...map };
+    if (typeof window !== "undefined") (window as any)[winKey] = copy;
+    try { getSafeLocalStorage()?.setItem(lsKey, JSON.stringify(map)); } catch {}
+    return copy;
 }
-
-function snoozeCategoryImpl(category: string, durationMs: number): void {
-    if (!category || !Number.isFinite(durationMs) || durationMs <= 0) return;
-    const map = loadSnoozeUntilMap();
-    map[category] = Date.now() + durationMs;
-    saveSnoozeUntilMap(map);
-}
-
-function isCategorySnoozedImpl(category: string): boolean {
-    if (!category) return false;
-    const now = Date.now();
-    const map = loadSnoozeUntilMap();
+const loadSnoozeUntilMap = () => (memorySnoozeUntilCache = loadTimedCategoryMap(SNOOZE_UNTIL_STORAGE_KEY, "__LV_SNOOZE_UNTIL_CACHE__", memorySnoozeUntilCache));
+const saveSnoozeUntilMap = (m: Record<string, number>) => { memorySnoozeUntilCache = saveTimedCategoryMap(SNOOZE_UNTIL_STORAGE_KEY, "__LV_SNOOZE_UNTIL_CACHE__", m); };
+const snoozeCategoryImpl = (c: string, ms: number) => { if (!c || !Number.isFinite(ms) || ms <= 0) return; const m = loadSnoozeUntilMap(); m[c] = Date.now() + ms; saveSnoozeUntilMap(m); };
+function hasActiveCategoryMatch(map: Record<string, number>, category: string): boolean {
+    const now = Date.now(), clean = cleanCategoryKey(category);
     if (map[category] && map[category] > now) return true;
-    const cleanCat = cleanCategoryKey(category);
-    for (const [k, until] of Object.entries(map)) {
-        if (until > now && cleanCategoryKey(k) === cleanCat) return true;
-    }
-    return false;
+    return Object.entries(map).some(([k, u]) => u > now && cleanCategoryKey(k) === clean);
 }
-
+const isCategorySnoozedImpl = (c: string) => Boolean(c && hasActiveCategoryMatch(loadSnoozeUntilMap(), c));
 function clearCategorySnoozeImpl(category: string): void {
     if (!category) return;
-    const map = loadSnoozeUntilMap();
-    const cleanCat = cleanCategoryKey(category);
-    let changed = false;
-    for (const k of Object.keys(map)) {
-        if (k === category || cleanCategoryKey(k) === cleanCat) {
-            delete map[k];
-            changed = true;
-        }
-    }
-    if (changed) saveSnoozeUntilMap(map);
+    const map = loadSnoozeUntilMap(), clean = cleanCategoryKey(category);
+    let ch = false;
+    for (const k of Object.keys(map)) if (k === category || cleanCategoryKey(k) === clean) { delete map[k]; ch = true; }
+    if (ch) saveSnoozeUntilMap(map);
 }
-
 function loadMuteUntilMap(): Record<string, number> {
-    const muteBag = getMuteSyncBag();
-    if (!muteBag.hasSyncedMuteFromDisk && typeof window !== "undefined") {
-        void syncMuteUntilFromDisk().catch(() => {});
-    }
-    const ls = getSafeLocalStorage();
-    const now = Date.now();
-    const active: Record<string, number> = {};
-    const winCache = typeof window !== "undefined" ? (window as any).__LV_MUTE_UNTIL_CACHE__ || memoryMuteUntilCache : memoryMuteUntilCache;
-    for (const [k, v] of Object.entries(winCache)) {
-        if (typeof v === "number" && Number.isFinite(v) && v > now) active[k] = v;
-    }
-    if (ls) {
-        try {
-            const raw = ls.getItem(MUTE_UNTIL_STORAGE_KEY);
-            if (raw) {
-                const parsed = JSON.parse(raw);
-                if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-                    for (const [k, v] of Object.entries(parsed)) {
-                        if (typeof v === "number" && Number.isFinite(v) && v > now) {
-                            active[k] = Math.max(active[k] ?? 0, v);
-                        }
-                    }
-                }
-            }
-        } catch { /* ignore */ }
-    }
-    memoryMuteUntilCache = { ...active };
-    if (typeof window !== "undefined") (window as any).__LV_MUTE_UNTIL_CACHE__ = memoryMuteUntilCache;
-    return active;
+    if (!getMuteSyncBag().hasSyncedMuteFromDisk && typeof window !== "undefined") void syncMuteUntilFromDisk().catch(() => {});
+    return (memoryMuteUntilCache = loadTimedCategoryMap(MUTE_UNTIL_STORAGE_KEY, "__LV_MUTE_UNTIL_CACHE__", memoryMuteUntilCache));
 }
 
 const NOTICE_MUTE_FILE_PATH = "/data/storage/petal/xiaolv-suite/notice-mute.json";
@@ -1406,10 +1331,7 @@ function loadTodayNoticeHistory(): LvNoticePacket[] {
             const lvl = item.level || "info";
             const cat = item.category || "";
             const existingIdx = compacted.findIndex((p) =>
-                (p.source || "") === src &&
-                (p.level || "info") === lvl &&
-                (((p.title || "") === ttl && (p.message || "") === msg) ||
-                    (item.mode === "silent" && p.mode === "silent" && isFoldableHeartbeatCategory(cat) && p.category === cat))
+                (p.source || "") === src && (p.level || "info") === lvl && (((p.title || "") === ttl && (p.message || "") === msg) || (item.mode === "silent" && p.mode === "silent" && isFoldableHeartbeatCategory(cat) && p.category === cat))
             );
             if (existingIdx >= 0) {
                 const target = compacted[existingIdx]!;
@@ -1420,22 +1342,14 @@ function loadTodayNoticeHistory(): LvNoticePacket[] {
                     if (item.title !== undefined) target.title = item.title;
                 }
                 if (item.read === false) target.read = false;
-                if (existingIdx > 0) {
-                    compacted.splice(existingIdx, 1);
-                    compacted.unshift(target);
-                }
-            } else {
-                compacted.unshift({ ...item, repeatCount: item.repeatCount || 1 });
-            }
+                if (existingIdx > 0) { compacted.splice(existingIdx, 1); compacted.unshift(target); }
+            } else compacted.unshift({ ...item, repeatCount: item.repeatCount || 1 });
         }
         return compacted;
-    } catch {
-        return [];
-    }
+    } catch { return []; }
 }
 
 let noticeHistoryPrunedKey = "";
-
 function saveTodayNoticeHistory(list: ReadonlyArray<LvNoticePacket>): void {
     const ls = getSafeLocalStorage();
     if (!ls) return;
@@ -1445,8 +1359,7 @@ function saveTodayNoticeHistory(list: ReadonlyArray<LvNoticePacket>): void {
             noticeHistoryPrunedKey = key;
             try {
                 if (typeof ls.length === "number" && typeof ls.key === "function" && typeof ls.removeItem === "function") {
-                    const todayMs = parseHistoryKeyDateMs(key) ?? Date.now();
-                    const maxAgeMs = (NOTICE_HISTORY_RETENTION_DAYS - 1) * 86_400_000;
+                    const todayMs = parseHistoryKeyDateMs(key) ?? Date.now(), maxAgeMs = (NOTICE_HISTORY_RETENTION_DAYS - 1) * 86_400_000;
                     for (let i = ls.length - 1; i >= 0; i--) {
                         const k = ls.key(i);
                         if (!k || !k.startsWith(HISTORY_STORAGE_PREFIX) || k === key) continue;
@@ -1454,22 +1367,12 @@ function saveTodayNoticeHistory(list: ReadonlyArray<LvNoticePacket>): void {
                         if (kMs === null || (todayMs - kMs) > maxAgeMs || (todayMs - kMs) < -86_400_000) ls.removeItem(k);
                     }
                 }
-            } catch { /* ignore */ }
+            } catch {}
         }
-        const serializable = list.slice(0, MAX_PERSISTED_HISTORY).map((p) => ({
-            id: p.id,
-            mode: p.mode,
-            source: p.source,
-            category: p.category,
-            title: p.title,
-            message: p.message,
-            level: p.level,
-            createdAt: p.createdAt,
-            repeatCount: p.repeatCount,
-            read: Boolean(p.read),
-        }));
-        ls.setItem(key, JSON.stringify(serializable));
-    } catch { /* ignore quota / private mode */ }
+        ls.setItem(key, JSON.stringify(list.slice(0, MAX_PERSISTED_HISTORY).map(({ id, mode, source, category, title, message, level, createdAt, repeatCount, read }) => ({
+            id, mode, source, category, title, message, level, createdAt, repeatCount, read: Boolean(read),
+        }))));
+    } catch {}
 }
 
 /* ===== 首启弹层队列（First-Run Notice Queue · Protocol v1.8.6） =====
@@ -1575,62 +1478,30 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
     let avoidanceRafId: number | null = null;
 
     function syncNoticeHostAvoidance() {
-        if (!hostEl || typeof document === "undefined" || typeof document.querySelectorAll !== "function") return;
-        if (document.hidden) return;
+        if (!hostEl || typeof document === "undefined" || !document.querySelectorAll || document.hidden) return;
         try {
-            const vw = typeof window !== "undefined" ? (window.innerWidth || 1440) : 1440;
-            const vh = typeof window !== "undefined" ? (window.innerHeight || 900) : 900;
-            const candidates = document.querySelectorAll<HTMLElement>(
-                ".lv-bam, .b3-dialog.xlc-dialog--pinned, .xlc-dialog--pinned, .xlc-dialog--mini, .sw-floating-ball"
-            );
+            const vw = typeof window !== "undefined" ? (window.innerWidth || 1440) : 1440, vh = typeof window !== "undefined" ? (window.innerHeight || 900) : 900;
             let avoidBottom = 0;
-            candidates.forEach((node) => {
-                if (!node) return;
-                if (typeof node.closest === "function" && node.closest(".fn__none")) return;
-                const rect = typeof node.getBoundingClientRect === "function" ? node.getBoundingClientRect() : null;
-                if (rect && (rect.width > 0 || rect.height > 0)) {
-
-                    if (rect.right > vw - 460 && rect.bottom > vh - 420) {
-                        const neededBottom = Math.max(120, Math.round(vh - rect.top + 14));
-                        avoidBottom = Math.max(avoidBottom, Math.min(neededBottom, Math.max(180, vh - 160)));
-                    }
-                } else {
-
-                    avoidBottom = Math.max(avoidBottom, 220);
-                }
+            document.querySelectorAll<HTMLElement>(".lv-bam, .b3-dialog.xlc-dialog--pinned, .xlc-dialog--pinned, .xlc-dialog--mini, .sw-floating-ball").forEach((node) => {
+                if (!node || node.closest?.(".fn__none")) return;
+                const r = node.getBoundingClientRect?.();
+                if (r && (r.width > 0 || r.height > 0)) {
+                    if (r.right > vw - 460 && r.bottom > vh - 420) avoidBottom = Math.max(avoidBottom, Math.min(Math.max(120, Math.round(vh - r.top + 14)), Math.max(180, vh - 160)));
+                } else avoidBottom = Math.max(avoidBottom, 220);
             });
-            if (avoidBottom > 0) {
-                hostEl.style.bottom = `${avoidBottom}px`;
-                hostEl.setAttribute?.("data-lv-avoiding", "true");
-            } else {
-                if (hostEl.style.bottom) hostEl.style.bottom = "";
-                hostEl.removeAttribute?.("data-lv-avoiding");
-            }
+            hostEl.style.bottom = avoidBottom > 0 ? `${avoidBottom}px` : "";
+            avoidBottom > 0 ? hostEl.setAttribute?.("data-lv-avoiding", "true") : hostEl.removeAttribute?.("data-lv-avoiding");
 
             let avoidRight = 0;
-            const popEl = typeof document.getElementById === "function" ? document.getElementById("lv-desktop-launchpad-popover") : null;
+            const popEl = document.getElementById?.("lv-desktop-launchpad-popover");
             if (popEl && !popEl.classList?.contains?.("lv-popover-closing") && !popEl.classList?.contains?.("fn__none")) {
-                const pRect = typeof popEl.getBoundingClientRect === "function" ? popEl.getBoundingClientRect() : null;
-                if (pRect && (pRect.width > 0 || pRect.height > 0)) {
-                    if (pRect.right > vw - 460 && pRect.bottom > vh - 420 && pRect.left > 240) {
-                        avoidRight = Math.max(20, Math.round(vw - pRect.left + 16));
-                    }
-                } else {
-                    const pw = parseInt(popEl.style?.width || "520", 10) || 520;
-                    const pr = parseInt(popEl.style?.right || "16", 10) || 16;
-                    if (vw - pw - pr > 200) {
-                        avoidRight = pw + pr + 16;
-                    }
-                }
+                const pr = popEl.getBoundingClientRect?.();
+                if (pr && (pr.width > 0 || pr.height > 0)) { if (pr.right > vw - 460 && pr.bottom > vh - 420 && pr.left > 240) avoidRight = Math.max(20, Math.round(vw - pr.left + 16)); }
+                else { const pw = parseInt(popEl.style?.width || "520", 10) || 520, pR = parseInt(popEl.style?.right || "16", 10) || 16; if (vw - pw - pR > 200) avoidRight = pw + pR + 16; }
             }
-            if (avoidRight > 0) {
-                hostEl.style.right = `${avoidRight}px`;
-                hostEl.setAttribute?.("data-lv-avoiding-popover", "true");
-            } else {
-                if (hostEl.style.right) hostEl.style.right = "";
-                hostEl.removeAttribute?.("data-lv-avoiding-popover");
-            }
-        } catch { /* ignore */ }
+            hostEl.style.right = avoidRight > 0 ? `${avoidRight}px` : "";
+            avoidRight > 0 ? hostEl.setAttribute?.("data-lv-avoiding-popover", "true") : hostEl.removeAttribute?.("data-lv-avoiding-popover");
+        } catch {}
     }
     if (typeof window !== "undefined") {
         (window as any).__LV_SYNC_NOTICE_AVOIDANCE__ = syncNoticeHostAvoidance;
@@ -1651,84 +1522,41 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
     }
 
     function syncNoticeSurface() {
-        const hasVisible = activePackets.length > 0;
-        const canObserveAvoidance = typeof window !== "undefined"
-            && typeof document !== "undefined"
-            && typeof document.querySelectorAll === "function";
-        if (hasVisible && !avoidanceCleanup && canObserveAvoidance) {
-            const scheduleAvoidanceSync = () => {
-                if (activePackets.length === 0 || (hostEl && hostEl.isConnected === false)) {
-                    teardownAvoidanceWatchers();
-                    return;
-                }
-                if (typeof document !== "undefined" && document.hidden) return;
-                if (avoidanceRafId !== null) return;
+        const hasVis = activePackets.length > 0;
+        if (hasVis && !avoidanceCleanup && typeof window !== "undefined" && typeof document !== "undefined" && typeof document.querySelectorAll === "function") {
+            const sched = () => {
+                if (activePackets.length === 0 || hostEl?.isConnected === false) { teardownAvoidanceWatchers(); return; }
+                if (document.hidden || avoidanceRafId !== null) return;
                 const run = () => {
                     avoidanceRafId = null;
-                    if (activePackets.length === 0 || (hostEl && hostEl.isConnected === false)) {
-                        teardownAvoidanceWatchers();
-                        return;
-                    }
+                    if (activePackets.length === 0 || hostEl?.isConnected === false) { teardownAvoidanceWatchers(); return; }
                     syncNoticeHostAvoidance();
                 };
-                if (typeof requestAnimationFrame === "function") {
-                    avoidanceRafId = requestAnimationFrame(run);
-                } else {
-                    avoidanceRafId = window.setTimeout(run, 16);
-                }
+                avoidanceRafId = typeof requestAnimationFrame === "function" ? requestAnimationFrame(run) : window.setTimeout(run, 16);
             };
-            let ro: ResizeObserver | null = null;
-            if (typeof ResizeObserver === "function" && document.body) {
-                try {
-                    ro = new ResizeObserver(scheduleAvoidanceSync);
-                    ro.observe(document.body);
-                } catch { ro = null; }
-            }
-            let mo: MutationObserver | null = null;
-            if (typeof MutationObserver === "function" && document.body) {
-                try {
-                    mo = new MutationObserver(scheduleAvoidanceSync);
-                    mo.observe(document.body, { childList: true, subtree: false });
-                } catch { mo = null; }
-            }
-            const onVisibility = () => {
-                if (typeof document !== "undefined" && !document.hidden) scheduleAvoidanceSync();
-            };
-            try { window.addEventListener?.("resize", scheduleAvoidanceSync, { passive: true } as any); } catch { /* ignore */ }
-            try { document.addEventListener?.("visibilitychange", onVisibility, { passive: true } as any); } catch { /* ignore */ }
+            let ro: ResizeObserver | null = null, mo: MutationObserver | null = null;
+            if (typeof ResizeObserver === "function" && document.body) try { ro = new ResizeObserver(sched); ro.observe(document.body); } catch { ro = null; }
+            if (typeof MutationObserver === "function" && document.body) try { mo = new MutationObserver(sched); mo.observe(document.body, { childList: true, subtree: false }); } catch { mo = null; }
+            const onVis = () => { if (!document.hidden) sched(); };
+            try { window.addEventListener?.("resize", sched, { passive: true } as any); } catch {}
+            try { document.addEventListener?.("visibilitychange", onVis, { passive: true } as any); } catch {}
             avoidanceCleanup = () => {
-                try { ro?.disconnect(); } catch { /* ignore */ }
-                try { mo?.disconnect(); } catch { /* ignore */ }
-                try { window.removeEventListener?.("resize", scheduleAvoidanceSync as any); } catch { /* ignore */ }
-                try { document.removeEventListener?.("visibilitychange", onVisibility as any); } catch { /* ignore */ }
+                try { ro?.disconnect(); } catch {} try { mo?.disconnect(); } catch {}
+                try { window.removeEventListener?.("resize", sched as any); } catch {}
+                try { document.removeEventListener?.("visibilitychange", onVis as any); } catch {}
             };
-        } else if (!hasVisible && avoidanceCleanup) {
-            teardownAvoidanceWatchers();
-        }
-        if (hasVisible && !unregisterNoticeSurface) {
+        } else if (!hasVis && avoidanceCleanup) teardownAvoidanceWatchers();
+        if (hasVis && !unregisterNoticeSurface) {
             unregisterNoticeSurface = lvSurfaceStack.push({
-                id: "lv-notice-active-card",
-                type: "card",
-                layer: "notice-card",
+                id: "lv-notice-active-card", type: "card", layer: "notice-card",
                 dismiss: () => {
-                    if (getSurfaceStack().some((s) => getSurfaceTierPriority(s) > 100)) {
-                        return false;
-                    }
-                    if (typeof document !== "undefined" && document.querySelector(".lvct-closeguard")) {
-                        return false;
-                    }
+                    if (getSurfaceStack().some((s) => getSurfaceTierPriority(s) > 100) || document.querySelector(".lvct-closeguard")) return false;
                     const top = activePackets[activePackets.length - 1];
-                    if (top) {
-                        hub.dismiss(top.id);
-                        return true;
-                    }
+                    if (top) { hub.dismiss(top.id); return true; }
                     return false;
                 }
             });
-        } else if (!hasVisible && unregisterNoticeSurface) {
-            unregisterNoticeSurface();
-            unregisterNoticeSurface = null;
-        }
+        } else if (!hasVis && unregisterNoticeSurface) { unregisterNoticeSurface(); unregisterNoticeSurface = null; }
     }
 
     function render() {
@@ -1775,118 +1603,59 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
                 }
             } else {
                 const actionsHtml = (packet.actions || []).map((act, idx) => `<button type="button" class="lv-notice-btn ${act.primary ? "lv-notice-btn--primary" : ""}" data-action-idx="${idx}">${escapeHtml(act.label)}</button>`).join("");
-
-                const resolvedSnoozeOpts: LvNoticeSnoozeOption[] = packet.snooze?.options ? [...packet.snooze.options] : [];
+                const snoozeOpts: LvNoticeSnoozeOption[] = packet.snooze?.options ? [...packet.snooze.options] : [];
                 if (packet.category && packet.level !== "error") {
-                    const hasMute = resolvedSnoozeOpts.some(o => o.muteToday || (typeof o.muteDays === "number" && o.muteDays > 0));
-                    const needsAutoSnooze = resolvedSnoozeOpts.length === 0 && (packet.duration === 0 || (packet.actions && packet.actions.length > 0));
-                    if (needsAutoSnooze) {
-                        resolvedSnoozeOpts.push(
-                            { label: "稍后提醒 (30分钟)", durationMs: 30 * 60 * 1000 },
-                            { label: "稍后提醒 (2小时)", durationMs: 2 * 60 * 60 * 1000 },
-                            { label: "今日免打扰", muteToday: true },
-                        );
-                    }
-                    if (hasMute || needsAutoSnooze) {
-                        if (!resolvedSnoozeOpts.some(o => o.muteDays === 3)) {
-                            resolvedSnoozeOpts.push({ label: "未来3天不通知", muteDays: 3 });
-                        }
-                        if (!resolvedSnoozeOpts.some(o => o.muteDays === 7)) {
-                            resolvedSnoozeOpts.push({ label: "未来一周不通知", muteDays: 7 });
-                        }
-                        if (!resolvedSnoozeOpts.some(o => (o.muteDays && o.muteDays >= 365) || (o as any).muteForever)) {
-                            resolvedSnoozeOpts.push({ label: "永久不再通知", muteDays: 3650 });
-                        }
+                    const hasMute = snoozeOpts.some(o => o.muteToday || (typeof o.muteDays === "number" && o.muteDays > 0));
+                    const autoSnooze = snoozeOpts.length === 0 && (packet.duration === 0 || Boolean(packet.actions?.length));
+                    if (autoSnooze) snoozeOpts.push({ label: "稍后提醒 (30分钟)", durationMs: 1800000 }, { label: "稍后提醒 (2小时)", durationMs: 7200000 }, { label: "今日免打扰", muteToday: true });
+                    if (hasMute || autoSnooze) {
+                        if (!snoozeOpts.some(o => o.muteDays === 3)) snoozeOpts.push({ label: "未来3天不通知", muteDays: 3 });
+                        if (!snoozeOpts.some(o => o.muteDays === 7)) snoozeOpts.push({ label: "未来一周不通知", muteDays: 7 });
+                        if (!snoozeOpts.some(o => (o.muteDays && o.muteDays >= 365) || (o as any).muteForever)) snoozeOpts.push({ label: "永久不再通知", muteDays: 3650 });
                     }
                 }
-
-                const snoozeHtml = resolvedSnoozeOpts.length > 0
-                    ? `<div class="lv-notice-snooze-row">${resolvedSnoozeOpts.map((opt, sIdx) => {
-                        const isMute = Boolean(opt.muteToday || (typeof opt.muteDays === "number" && opt.muteDays > 0));
-                        return `<button type="button" class="lv-notice-btn ${isMute ? "lv-notice-btn--mute" : ""}" data-snooze-idx="${sIdx}">${escapeHtml(opt.label)}</button>`;
-                    }).join("")}</div>`
-                    : "";
+                const snoozeHtml = snoozeOpts.length > 0 ? `<div class="lv-notice-snooze-row">${snoozeOpts.map((opt, sIdx) => `<button type="button" class="lv-notice-btn ${opt.muteToday || (typeof opt.muteDays === "number" && opt.muteDays > 0) ? "lv-notice-btn--mute" : ""}" data-snooze-idx="${sIdx}">${escapeHtml(opt.label)}</button>`).join("")}</div>` : "";
 
                 card.innerHTML = `<div class="lv-notice-header"><span class="lv-notice-source-badge">${escapeHtml(packet.source || "小驴")}</span><span class="lv-notice-title">${escapeHtml(packet.title || "")}</span>${packet.repeatCount > 1 ? `<span class="lv-notice-repeat">×${packet.repeatCount}</span>` : ""}<button type="button" class="lv-notice-close-btn" data-role="close" aria-label="关闭">✕</button></div><div class="lv-notice-body">${escapeHtml(packet.message)}</div>${actionsHtml || snoozeHtml ? `<div class="lv-notice-actions">${actionsHtml}${snoozeHtml}</div>` : ""}`;
-
                 if (!actionsHtml && !snoozeHtml) {
                     const bodyEl = card.querySelector<HTMLElement>(".lv-notice-body");
-                    bodyEl?.addEventListener("click", () => {
-                        bodyEl.classList.toggle("lv-notice-body--expanded");
-                    });
+                    bodyEl?.addEventListener("click", () => bodyEl.classList.toggle("lv-notice-body--expanded"));
                 }
-
-                card.querySelector('[data-role="close"]')?.addEventListener("click", () => {
-                    hub.dismiss(packet.id);
-                });
-
+                card.querySelector('[data-role="close"]')?.addEventListener("click", () => hub.dismiss(packet.id));
                 card.querySelectorAll("[data-action-idx]").forEach((btn) => {
                     btn.addEventListener("click", async () => {
-                        const idx = parseInt(btn.getAttribute("data-action-idx") || "0", 10);
-                        const act = packet.actions?.[idx];
-                        if (act?.onClick) {
-                            try { await act.onClick(); } catch (err) {
-                                console.error("[LvNotice] action error", err);
-                                /* 模式二留痕（2026-11-14 审计）：卡片动作失败补可见反馈 + 诊断入环 */
-                                pushDiagError({ source: packet.source || "通知中心", message: `动作执行失败：${err instanceof Error ? err.message : String(err)}` });
-                                hub.post({ id: `cap_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, mode: "capsule", source: "通知中心", message: "⚠️ 动作执行失败，已记录诊断", level: "error", duration: 2600, archive: false, createdAt: Date.now(), repeatCount: 1 });
-                            }
+                        const act = packet.actions?.[parseInt(btn.getAttribute("data-action-idx") || "0", 10)];
+                        if (act?.onClick) try { await act.onClick(); } catch (err) {
+                            console.error("[LvNotice] action error", err);
+                            pushDiagError({ source: packet.source || "通知中心", message: `动作执行失败：${err instanceof Error ? err.message : String(err)}` });
+                            hub.post({ id: `cap_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, mode: "capsule", source: "通知中心", message: "⚠️ 动作执行失败，已记录诊断", level: "error", duration: 2600, archive: false, createdAt: Date.now(), repeatCount: 1 });
                         }
-                        if (act?.dismissAfterClick !== false) {
-                            hub.dismiss(packet.id);
-                        }
+                        if (act?.dismissAfterClick !== false) hub.dismiss(packet.id);
                     });
                 });
-
                 card.querySelectorAll("[data-snooze-idx]").forEach((btn) => {
                     btn.addEventListener("click", () => {
-                        const sIdx = parseInt(btn.getAttribute("data-snooze-idx") || "0", 10);
-                        const opt = resolvedSnoozeOpts[sIdx];
+                        const opt = snoozeOpts[parseInt(btn.getAttribute("data-snooze-idx") || "0", 10)];
                         if (opt?.muteDays && opt.muteDays > 0 && packet.category) {
                             muteCategoryDaysImpl(packet.category, opt.muteDays);
-                            if (typeof hub.muteDays === "function") hub.muteDays(packet.category, opt.muteDays);
+                            hub.muteDays?.(packet.category, opt.muteDays);
                             hub.dismiss(packet.id);
                             const desc = opt.muteDays >= 365 ? "永久" : opt.muteDays === 7 ? "未来一周" : `未来 ${opt.muteDays} 天`;
-                            lvNotify.capsule({
-                                source: packet.source || "免打扰",
-                                message: `🔕 已关闭「${packet.title || packet.category}」提醒（${desc}不通知）`,
-                                duration: 2800,
-                                archive: false,
-                            });
-                            if (opt.muteDays >= 365 && typeof window !== "undefined") {
-                                try {
-                                    window.dispatchEvent(new CustomEvent("lv-notice-mute-forever", {
-                                        detail: { category: packet.category, source: packet.source, days: opt.muteDays }
-                                    }));
-                                } catch { /* ignore */ }
-                            }
+                            lvNotify.capsule({ source: packet.source || "免打扰", message: `🔕 已关闭「${packet.title || packet.category}」提醒（${desc}不通知）`, duration: 2800, archive: false });
+                            if (opt.muteDays >= 365 && typeof window !== "undefined") try { window.dispatchEvent(new CustomEvent("lv-notice-mute-forever", { detail: { category: packet.category, source: packet.source, days: opt.muteDays } })); } catch {}
                         } else if (opt?.muteToday && packet.category) {
                             muteCategoryTodayImpl(packet.category);
-                            if (typeof hub.muteToday === "function") hub.muteToday(packet.category);
+                            hub.muteToday?.(packet.category);
                             hub.dismiss(packet.id);
-                            lvNotify.capsule({
-                                source: packet.source || "免打扰",
-                                message: `🔕 已关闭「${packet.title || packet.category}」提醒（今日免打扰）`,
-                                duration: 2400,
-                                archive: false,
-                            });
+                            lvNotify.capsule({ source: packet.source || "免打扰", message: `🔕 已关闭「${packet.title || packet.category}」提醒（今日免打扰）`, duration: 2400, archive: false });
                         } else if (opt?.durationMs) {
-
                             if (packet.category) {
                                 snoozeCategoryImpl(packet.category, opt.durationMs);
-                                const minutes = Math.round(opt.durationMs / 60000);
-                                const desc = minutes >= 60 ? `${Math.round(minutes / 60)} 小时` : `${minutes} 分钟`;
-                                lvNotify.capsule({
-                                    source: packet.source || "稍后提醒",
-                                    message: `⏰ 「${packet.title || packet.category}」将在 ${desc} 后再次提醒`,
-                                    duration: 2400,
-                                    archive: false,
-                                });
+                                const mins = Math.round(opt.durationMs / 60000);
+                                lvNotify.capsule({ source: packet.source || "稍后提醒", message: `⏰ 「${packet.title || packet.category}」将在 ${mins >= 60 ? `${Math.round(mins / 60)} 小时` : `${mins} 分钟`} 后再次提醒`, duration: 2400, archive: false });
                             }
                             hub.snooze(packet.id, opt.durationMs);
-                        } else {
-                            hub.dismiss(packet.id);
-                        }
+                        } else hub.dismiss(packet.id);
                     });
                 });
             }
@@ -1941,162 +1710,75 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
         hostPlugin: initialPlugin,
 
         post(packet: LvNoticePacket) {
-            if (getLvEcosystemToggles().noticeCenter === false && packet.mode !== "silent") return;
+            if ((getLvEcosystemToggles().noticeCenter === false && packet.mode !== "silent") || (packet.category && (isCategoryMutedImpl(packet.category) || isCategorySnoozedImpl(packet.category)))) return;
             packet.read = packet.read ?? false;
             packet.repeatCount = typeof packet.repeatCount === "number" && packet.repeatCount > 0 ? packet.repeatCount : 1;
-
-            if (packet.category && (isCategoryMutedImpl(packet.category) || isCategorySnoozedImpl(packet.category))) {
-                return;
-            }
-
-            if (packet.level === "error") {
-                pushDiagError({
-                    source: packet.source || "unknown",
-                    message: `${packet.title ? `${packet.title}：` : ""}${packet.message || ""}`.trim(),
-                });
-            }
-
+            if (packet.level === "error") pushDiagError({ source: packet.source || "unknown", message: `${packet.title ? `${packet.title}：` : ""}${packet.message || ""}`.trim() });
             if (packet.firstRun && packet.mode === "card") {
-                const replayPacket = packet as unknown as { __frqReplay?: boolean };
-                const isReplay = replayPacket.__frqReplay === true;
-                if (isReplay) delete replayPacket.__frqReplay;
-                if (!isReplay) {
-                    if (!gateFirstRunNotice(packet)) return;
-                    if (getFirstRunShared().active > 0) {
-                        getFirstRunShared().pending.push(packet);
-                        return;
-                    }
-                }
+                const rp = packet as unknown as { __frqReplay?: boolean }, isR = rp.__frqReplay === true;
+                if (isR) delete rp.__frqReplay;
+                else { if (!gateFirstRunNotice(packet)) return; if (getFirstRunShared().active > 0) { getFirstRunShared().pending.push(packet); return; } }
             }
-
-            const focusOn = isNotifyFocusActive();
-            const effectiveMode = focusOn && (packet.mode === "card" || packet.mode === "capsule") ? "silent" : packet.mode;
+            const effectiveMode = isNotifyFocusActive() && (packet.mode === "card" || packet.mode === "capsule") ? "silent" : packet.mode;
             const shouldArchive = packet.archive !== false || packet.level === "warn" || packet.level === "error";
-
-            if (effectiveMode === "silent") {
-                if (shouldArchive) {
-                    recordIntoHistory(historyList, packet);
-                    saveTodayNoticeHistory(historyList);
-                }
-                return;
-            }
-
-            const existing = activePackets.find((p) =>
-                (packet.category && p.category === packet.category) ||
-                (p.message === packet.message && p.source === packet.source)
-            );
-
+            if (effectiveMode === "silent") { if (shouldArchive) { recordIntoHistory(historyList, packet); saveTodayNoticeHistory(historyList); } return; }
+            const existing = activePackets.find((p) => (packet.category && p.category === packet.category) || (p.message === packet.message && p.source === packet.source));
             if (existing) {
-                existing.repeatCount += 1;
-                existing.message = packet.message;
-                existing.createdAt = Date.now();
-                existing.read = false;
-
-                if (timers.has(existing.id)) {
-                    clearTimeout(timers.get(existing.id));
-                    timers.delete(existing.id);
-                }
-                const nextDuration = packet.duration ?? (packet.level === "error" ? 0 : 4000);
-                if (nextDuration > 0) {
-                    const t = window.setTimeout(() => {
-                        this.dismiss(existing.id);
-                    }, nextDuration);
-                    timers.set(existing.id, t);
-                }
+                existing.repeatCount += 1; existing.message = packet.message; existing.createdAt = Date.now(); existing.read = false;
+                if (timers.has(existing.id)) { clearTimeout(timers.get(existing.id)); timers.delete(existing.id); }
+                const nd = packet.duration ?? (packet.level === "error" ? 0 : 4000);
+                if (nd > 0) timers.set(existing.id, window.setTimeout(() => this.dismiss(existing.id), nd));
                 if (shouldArchive) {
-                    if (!historyList.includes(existing)) {
-                        recordIntoHistory(historyList, { ...packet, createdAt: existing.createdAt });
-                    } else {
-                        const hIdx = historyList.indexOf(existing);
-                        if (hIdx > 0) {
-                            historyList.splice(hIdx, 1);
-                            historyList.unshift(existing);
-                        }
-                    }
+                    const hi = historyList.indexOf(existing);
+                    if (hi < 0) recordIntoHistory(historyList, { ...packet, createdAt: existing.createdAt });
+                    else if (hi > 0) { historyList.splice(hi, 1); historyList.unshift(existing); }
                     saveTodayNoticeHistory(historyList);
                 }
-                render();
-                return;
+                render(); return;
             }
-
             if (packet.firstRun && packet.mode === "card") {
                 getFirstRunShared().active++;
                 packet = wrapFirstRunDismiss(packet, () => flushFirstRunPending(() => hub.post.bind(hub)));
             }
-
             activePackets.push(packet);
-            if (shouldArchive) {
-                recordIntoHistory(historyList, packet);
-                saveTodayNoticeHistory(historyList);
-            }
+            if (shouldArchive) { recordIntoHistory(historyList, packet); saveTodayNoticeHistory(historyList); }
             render();
-
-            const duration = packet.duration ?? (packet.level === "error" ? 0 : 8000);
-            if (duration > 0) {
-                const t = window.setTimeout(() => {
-                    this.dismiss(packet.id);
-                }, duration);
-                timers.set(packet.id, t);
-            }
+            const dur = packet.duration ?? (packet.level === "error" ? 0 : 8000);
+            if (dur > 0) timers.set(packet.id, window.setTimeout(() => this.dismiss(packet.id), dur));
         },
 
         dismiss(id: string) {
             const idx = activePackets.findIndex((p) => p.id === id);
-            if (idx >= 0) {
-                const [removed] = activePackets.splice(idx, 1);
-                if (timers.has(id)) {
-                    clearTimeout(timers.get(id));
-                    timers.delete(id);
-                }
-                removed?.onDismiss?.();
-
-                let cardEl: Element | null = null;
-                if (hostEl) {
-                    const kids = hostEl.children;
-                    if (kids && kids.length) {
-                        for (let i = 0; i < kids.length; i++) {
-                            const k = kids[i] as HTMLElement | undefined;
-                            if ((k?.dataset?.id ?? k?.getAttribute?.("data-id")) === id) { cardEl = k!; break; }
-                        }
-                    } else if (typeof hostEl.querySelectorAll === "function") {
-                        const all = hostEl.querySelectorAll("[data-id]");
-                        for (let i = 0; i < all.length; i++) {
-                            const k = all[i] as HTMLElement | undefined;
-                            if ((k?.dataset?.id ?? k?.getAttribute?.("data-id")) === id) { cardEl = k!; break; }
-                        }
-                    }
-                }
-                const hasMoreBadge = Boolean(hostEl?.querySelector(".lv-notice-more"));
-                if (cardEl && activePackets.length < 3 && !hasMoreBadge) {
-                    try { cardEl.remove(); } catch { /* ignore */ }
-                    syncNoticeSurface();
-                } else {
-                    render();
+            if (idx < 0) return;
+            const [removed] = activePackets.splice(idx, 1);
+            if (timers.has(id)) { clearTimeout(timers.get(id)); timers.delete(id); }
+            removed?.onDismiss?.();
+            let cardEl: Element | null = null;
+            if (hostEl) {
+                const list: ArrayLike<Element> = hostEl.children?.length ? hostEl.children : hostEl.querySelectorAll?.("[data-id]") || [];
+                for (let i = 0; i < list.length; i++) {
+                    const k = list[i] as HTMLElement | undefined;
+                    if ((k?.dataset?.id ?? k?.getAttribute?.("data-id")) === id) { cardEl = k!; break; }
                 }
             }
+            if (cardEl && activePackets.length < 3 && !hostEl?.querySelector(".lv-notice-more")) {
+                try { cardEl.remove(); } catch {}
+                syncNoticeSurface();
+            } else render();
         },
 
         snooze(id: string, durationMs: number) {
             const item = activePackets.find((p) => p.id === id);
             if (!item) return;
-
-            if (item.category && Number.isFinite(durationMs) && durationMs > 0) {
-                snoozeCategoryImpl(item.category, durationMs);
-            }
+            if (item.category && Number.isFinite(durationMs) && durationMs > 0) snoozeCategoryImpl(item.category, durationMs);
             this.dismiss(id);
             const snoozeKey = `snooze:${id}:${Date.now()}`;
-            const snoozeTimer = window.setTimeout(() => {
+            timers.set(snoozeKey, window.setTimeout(() => {
                 timers.delete(snoozeKey);
                 if (harmonizerDisposed) return;
                 if (item.category) clearCategorySnoozeImpl(item.category);
-                this.post({
-                    ...item,
-                    id: `snoozed_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-                    createdAt: Date.now(),
-                    title: item.title ? `[稍后提醒] ${item.title}` : undefined
-                });
-            }, durationMs);
-            timers.set(snoozeKey, snoozeTimer);
+                this.post({ ...item, id: `snoozed_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, createdAt: Date.now(), title: item.title ? `[稍后提醒] ${item.title}` : undefined });
+            }, durationMs));
         },
 
         ...createSharedMuteHubMethods(),
@@ -2153,52 +1835,19 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
 
         destroy() {
             harmonizerDisposed = true;
-            if (unregisterNoticeSurface) {
-                unregisterNoticeSurface();
-                unregisterNoticeSurface = null;
-            }
-
+            if (unregisterNoticeSurface) { unregisterNoticeSurface(); unregisterNoticeSurface = null; }
             try {
-                const wBus = window as unknown as {
-                    __LV_SNACK_BUS__?: { boxObs: MutationObserver | null; subs: Set<(muts: MutationRecord[]) => void> };
-                    __LV_SNACK_BRIDGE__?: { obs: MutationObserver | null; attachSubs: Set<() => boolean> };
-                };
-                const bus = wBus.__LV_SNACK_BUS__;
-                if (bus) {
-                    bus.subs.delete(snackHandler);
-                    if (bus.subs.size === 0 && bus.boxObs) {
-                        try { bus.boxObs.disconnect(); } catch { /* ignore */ }
-                        bus.boxObs = null;
-                    }
-                }
-                const bridge = wBus.__LV_SNACK_BRIDGE__;
-                if (bridge) {
-                    bridge.attachSubs.delete(tryAttachSnackObserver);
-                    if (bridge.attachSubs.size === 0 && bridge.obs) {
-                        try { bridge.obs.disconnect(); } catch { /* ignore */ }
-                        bridge.obs = null;
-                    }
-                }
-            } catch { /* ignore */ }
-            if (harmonizerDisposer) {
-                try { harmonizerDisposer(); } catch { /* ignore */ }
-                harmonizerDisposer = undefined;
-            }
-            if (aiProgressSuppressorDisposer) {
-                try { aiProgressSuppressorDisposer(); } catch { /* ignore */ }
-                aiProgressSuppressorDisposer = undefined;
-            }
-            timers.forEach((t) => clearTimeout(t));
-            timers.clear();
+                const wBus = window as any, bus = wBus.__LV_SNACK_BUS__, bridge = wBus.__LV_SNACK_BRIDGE__;
+                if (bus) { bus.subs.delete(snackHandler); if (bus.subs.size === 0 && bus.boxObs) { try { bus.boxObs.disconnect(); } catch {} bus.boxObs = null; } }
+                if (bridge) { bridge.attachSubs.delete(tryAttachSnackObserver); if (bridge.attachSubs.size === 0 && bridge.obs) { try { bridge.obs.disconnect(); } catch {} bridge.obs = null; } }
+            } catch {}
+            try { harmonizerDisposer?.(); } catch {} harmonizerDisposer = undefined;
+            try { aiProgressSuppressorDisposer?.(); } catch {} aiProgressSuppressorDisposer = undefined;
+            timers.forEach((t) => clearTimeout(t)); timers.clear();
             teardownAvoidanceWatchers();
-            if (typeof window !== "undefined" && (window as any).__LV_SYNC_NOTICE_AVOIDANCE__ === syncNoticeHostAvoidance) {
-                delete (window as any).__LV_SYNC_NOTICE_AVOIDANCE__;
-            }
-            hostEl?.remove();
-            hostEl = null;
-            if (window.__LV_NOTICE_HUB__ === this) {
-                delete window.__LV_NOTICE_HUB__;
-            }
+            if (typeof window !== "undefined" && (window as any).__LV_SYNC_NOTICE_AVOIDANCE__ === syncNoticeHostAvoidance) delete (window as any).__LV_SYNC_NOTICE_AVOIDANCE__;
+            hostEl?.remove(); hostEl = null;
+            if (window.__LV_NOTICE_HUB__ === this) delete window.__LV_NOTICE_HUB__;
         }
     };
 
@@ -2225,77 +1874,46 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
     /* 原生加载/进度类提示白名单：思源会在每次打开文档、索引、处理任务时弹出瞬时进度条，
      * 高频时同一句被折叠成 ×130 一类的历史记录（真机截图实证）。这类提示在思源界面本身
      * 已即时反馈，属于纯瞬态噪音——不再归档进通知历史（异常类即使命中也照常留档追踪）。 */
-    const NATIVE_SNACKBAR_NOISE_RE = /正在打开|请稍等|正在加载|加载中|正在处理|正在索引|正在重建索引|正在构建索引|正在缓存|构建缓存|正在写入|正在导出|正在导入/i;
-    const SYNC_TRANSIENT_SNACKBAR_RE = /正在应用同步改动|处理或取消恢复结束后可继续编辑/i;
-    const isNativeSnackbarNoise = (text: string): boolean => NATIVE_SNACKBAR_NOISE_RE.test(text || "");
-    const isSyncTransientSnackbar = (text: string): boolean => SYNC_TRANSIENT_SNACKBAR_RE.test(text || "");
-
+    const NATIVE_NOISE_RE = /正在(?:打开|加载|处理|索引|重建索引|构建索引|缓存|写入|导出|导入)|请稍等|加载中|构建缓存/i;
+    const SYNC_HINT_RE = /正在应用同步改动|处理或取消恢复结束后可继续编辑/i;
     const updateNativeSnackbar = (node: Node): void => {
         try {
-            const baseEl = ((typeof Element !== "undefined" && node instanceof Element) || typeof (node as any)?.closest === "function" ? node : (node as any)?.parentElement) as HTMLElement | null;
-            const snackbar = baseEl && typeof baseEl.closest === "function" ? baseEl.closest<HTMLElement>(".b3-snackbar") : null;
-            if (!snackbar) return;
-            const packetId = nativeSnackbarToPacketId.get(snackbar);
-            if (!packetId) {
-                recordNativeSnackbar(snackbar);
-                return;
-            }
-            const text = extractSnackbarText(snackbar);
+            const base = ((typeof Element !== "undefined" && node instanceof Element) || typeof (node as any)?.closest === "function" ? node : (node as any)?.parentElement) as HTMLElement | null;
+            const sb = base?.closest?.<HTMLElement>(".b3-snackbar");
+            if (!sb) return;
+            const pid = nativeSnackbarToPacketId.get(sb);
+            if (!pid) { recordNativeSnackbar(sb); return; }
+            const text = extractSnackbarText(sb);
             if (!text) return;
-            const err = isSnackbarError(snackbar);
-            const target = historyList.find((p) => p.id === packetId);
+            const err = isSnackbarError(sb), target = historyList.find((p) => p.id === pid);
             if (target && (target.message !== text || (err && target.level !== "error"))) {
-                target.message = text;
-                target.createdAt = Date.now();
-                if (err) {
-                    target.level = "error";
-                    target.title = target.title || "思源异常";
-                    target.read = false;
-                }
+                target.message = text; target.createdAt = Date.now();
+                if (err) { target.level = "error"; target.title ||= "思源异常"; target.read = false; }
                 saveTodayNoticeHistory(historyList);
             }
-        } catch { /* ignore */ }
+        } catch {}
     };
-
     const recordNativeSnackbar = (el: HTMLElement): void => {
         try {
-            if (nativeSnackbarToPacketId.has(el)) {
-                updateNativeSnackbar(el);
-                return;
-            }
+            if (nativeSnackbarToPacketId.has(el)) { updateNativeSnackbar(el); return; }
             const text = extractSnackbarText(el);
             if (!text) return;
-            const err = isSnackbarError(el);
-            const isSyncHint = isSyncTransientSnackbar(text);
-            const isNoise = isNativeSnackbarNoise(text) || isSyncHint;
-            const isUpgradeNotice = !isSyncHint && /新版本|可升级|升级到|新版|version|update/i.test(text);
-            const packetId = `sy_native_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-
-            if (((err && !isSyncHint) || isUpgradeNotice) && el.style) {
-                try { el.style.display = "none"; } catch { /* ignore */ }
-            }
-
-            const effectiveErr = err && !isSyncHint;
-            const noticeMode: "card" | "capsule" | "silent" = effectiveErr ? "capsule" : (isUpgradeNotice ? "capsule" : (isNoise ? "silent" : "capsule"));
-            const noticeDuration = isUpgradeNotice ? 8000 : (effectiveErr ? 4200 : 3500);
-
+            const err = isSnackbarError(el), isSync = SYNC_HINT_RE.test(text), isNoise = NATIVE_NOISE_RE.test(text) || isSync;
+            const isUpg = !isSync && /新版本|可升级|升级到|新版|version|update/i.test(text);
+            const effErr = err && !isSync, pid = mkNid("sy_native");
+            if ((effErr || isUpg) && el.style) try { el.style.display = "none"; } catch {}
             hub.post({
-                id: packetId,
-                mode: noticeMode,
-                duration: noticeDuration,
-                source: isUpgradeNotice ? "思源官方" : "思源原生",
-                category: isUpgradeNotice ? "siyuan-upgrade" : (isSyncHint ? "siyuan-sync-transient" : (effectiveErr ? "siyuan-error" : "siyuan-native")),
-                title: isUpgradeNotice ? "🎉 发现思源新版本" : (isSyncHint ? "思源同步提示" : (effectiveErr ? "思源异常" : undefined)),
-                message: text,
-                level: effectiveErr ? "error" : "info",
-                createdAt: Date.now(),
-                repeatCount: 1,
-                read: !effectiveErr && !isUpgradeNotice,
-                archive: isNoise ? false : undefined,
+                id: pid, mode: (effErr || isUpg) ? "capsule" : (isNoise ? "silent" : "capsule"),
+                duration: isUpg ? 8000 : (effErr ? 4200 : 3500),
+                source: isUpg ? "思源官方" : "思源原生",
+                category: isUpg ? "siyuan-upgrade" : (isSync ? "siyuan-sync-transient" : (effErr ? "siyuan-error" : "siyuan-native")),
+                title: isUpg ? "🎉 发现思源新版本" : (isSync ? "思源同步提示" : (effErr ? "思源异常" : undefined)),
+                message: text, level: effErr ? "error" : "info", createdAt: Date.now(), repeatCount: 1,
+                read: !effErr && !isUpg, archive: isNoise ? false : undefined,
             });
             const top = historyList[0];
-            nativeSnackbarToPacketId.set(el, top && top.message === text ? top.id : packetId);
-        } catch { /* ignore */ }
+            nativeSnackbarToPacketId.set(el, top?.message === text ? top.id : pid);
+        } catch {}
     };
 
     const snackHandler = (muts: MutationRecord[]) => {
@@ -2328,57 +1946,34 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
     let snackAttached = false;
     const tryAttachSnackObserver = (): boolean => {
         if (snackAttached) return true;
-        if (getLvEcosystemToggles().nativeMessageBridge === false) return false;
-        if (typeof document === "undefined" || typeof MutationObserver !== "function" || typeof document.getElementById !== "function") {
-            return false;
-        }
-        const box = document.getElementById("message");
+        if (getLvEcosystemToggles().nativeMessageBridge === false || typeof document === "undefined" || typeof MutationObserver !== "function") return false;
+        const box = document.getElementById?.("message");
         if (!box) return false;
         try {
-            if (typeof box.querySelectorAll === "function") {
-                box.querySelectorAll<HTMLElement>(".b3-snackbar").forEach((el) => recordNativeSnackbar(el));
-            }
-            const wBus = window as unknown as { __LV_SNACK_BUS__?: { boxObs: MutationObserver | null; subs: Set<(muts: MutationRecord[]) => void> } };
-            const bus = wBus.__LV_SNACK_BUS__ || (wBus.__LV_SNACK_BUS__ = { boxObs: null, subs: new Set() });
+            box.querySelectorAll?.<HTMLElement>(".b3-snackbar").forEach((el) => recordNativeSnackbar(el));
+            const wBus = window as any, bus = (wBus.__LV_SNACK_BUS__ ||= { boxObs: null, subs: new Set() });
             if (!bus.boxObs) {
-                bus.boxObs = new MutationObserver((muts) => {
-                    for (const fn of bus.subs) {
-                        try { fn(muts); } catch { /* 单副本处理异常不影响其它副本 */ }
-                    }
-                });
+                bus.boxObs = new MutationObserver((muts: MutationRecord[]) => { for (const fn of bus.subs) try { fn(muts); } catch {} });
                 bus.boxObs.observe(box, { childList: true, subtree: true, characterData: true });
             }
             bus.subs.add(snackHandler);
-            snackAttached = true;
-            return true;
-        } catch {
-            return false;
-        }
+            return (snackAttached = true);
+        } catch { return false; }
     };
-    const attachNativeMessageObserver = (): boolean => tryAttachSnackObserver();
 
-    if (typeof document !== "undefined" && typeof MutationObserver === "function") {
-        if (!attachNativeMessageObserver() && document.body) {
-            try {
-                const wBus = window as unknown as { __LV_SNACK_BRIDGE__?: { obs: MutationObserver | null; attachSubs: Set<() => boolean> } };
-                const bridge = wBus.__LV_SNACK_BRIDGE__ || (wBus.__LV_SNACK_BRIDGE__ = { obs: null, attachSubs: new Set() });
-                bridge.attachSubs.add(tryAttachSnackObserver);
-                if (!bridge.obs) {
-                    bridge.obs = new MutationObserver(() => {
-                        let allAttached = bridge.attachSubs.size > 0;
-                        for (const fn of bridge.attachSubs) {
-                            try { if (!fn()) allAttached = false; } catch { allAttached = false; }
-                        }
-                        if (allAttached) {
-                            try { bridge.obs?.disconnect(); } catch { /* ignore */ }
-                            bridge.obs = null;
-                        }
-                    });
-
-                    bridge.obs.observe(document.body, { childList: true, subtree: false });
-                }
-            } catch { /* ignore */ }
-        }
+    if (typeof document !== "undefined" && typeof MutationObserver === "function" && !tryAttachSnackObserver() && document.body) {
+        try {
+            const wBus = window as any, bridge = (wBus.__LV_SNACK_BRIDGE__ ||= { obs: null, attachSubs: new Set() });
+            bridge.attachSubs.add(tryAttachSnackObserver);
+            if (!bridge.obs) {
+                bridge.obs = new MutationObserver(() => {
+                    let allAttached = bridge.attachSubs.size > 0;
+                    for (const fn of bridge.attachSubs) try { if (!fn()) allAttached = false; } catch { allAttached = false; }
+                    if (allAttached) { try { bridge.obs?.disconnect(); } catch {} bridge.obs = null; }
+                });
+                bridge.obs.observe(document.body, { childList: true, subtree: false });
+            }
+        } catch {}
     }
 
     if (typeof document !== "undefined" && typeof MutationObserver === "function" && document.body) {
@@ -2402,33 +1997,24 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
 }
 
 function escapeHtml(str: string): string {
-
-    str = String(str ?? "");
-    return str
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#039;");
+    return String(str ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" }[c]!));
 }
 
 const nodeHistoryList: LvNoticePacket[] = [];
 let nodeHubInstance: LvNoticeHub | undefined;
 
-function createSharedMuteHubMethods() {
-    return {
-        muteToday(category: string) { muteCategoryTodayImpl(category); },
-        snoozeCategory(category: string, durationMs: number) { snoozeCategoryImpl(category, durationMs); },
-        isCategorySnoozed(category: string) { return isCategorySnoozedImpl(category); },
-        clearCategorySnooze(category: string) { clearCategorySnoozeImpl(category); },
-        muteDays(category: string, days: number) { muteCategoryDaysImpl(category, days); },
-        muteUntil(category: string, untilTimestamp: number) { muteCategoryUntilImpl(category, untilTimestamp); },
-        isCategoryMuted(category: string) { return isCategoryMutedImpl(category); },
-        isMutedToday(category: string) { return isCategoryMutedImpl(category); },
-        clearCategoryMute(category: string) { clearCategoryMuteImpl(category); },
-        getMutedCategories() { return getMutedCategoriesImpl(); },
-    };
-}
+const createSharedMuteHubMethods = () => ({
+    muteToday: muteCategoryTodayImpl,
+    snoozeCategory: snoozeCategoryImpl,
+    isCategorySnoozed: isCategorySnoozedImpl,
+    clearCategorySnooze: clearCategorySnoozeImpl,
+    muteDays: muteCategoryDaysImpl,
+    muteUntil: muteCategoryUntilImpl,
+    isCategoryMuted: isCategoryMutedImpl,
+    isMutedToday: isCategoryMutedImpl,
+    clearCategoryMute: clearCategoryMuteImpl,
+    getMutedCategories: getMutedCategoriesImpl,
+});
 
 function getNodeHub(callerPlugin: string): LvNoticeHub {
     if (!nodeHubInstance) {
@@ -2534,40 +2120,21 @@ function getSurfaceStack(): LvSurfaceHandle[] {
 
 export const lvSurfaceStack = {
     push(handle: LvSurfaceHandle): () => void {
-        const stack = getSurfaceStack();
-        const existingIdx = stack.findIndex(s => s.id === handle.id);
-        if (existingIdx >= 0) stack.splice(existingIdx, 1);
+        const stack = getSurfaceStack(), idx = stack.findIndex(s => s.id === handle.id);
+        if (idx >= 0) stack.splice(idx, 1);
         const prio = getSurfaceTierPriority(handle);
-        let insertAt = stack.length;
+        let at = stack.length;
         for (let i = stack.length - 1; i >= 0; i--) {
-            if (getSurfaceTierPriority(stack[i]!) <= prio) {
-                insertAt = i + 1;
-                break;
-            }
-            if (i === 0) insertAt = 0;
+            if (getSurfaceTierPriority(stack[i]!) <= prio) { at = i + 1; break; }
+            if (i === 0) at = 0;
         }
-        stack.splice(insertAt, 0, handle);
+        stack.splice(at, 0, handle);
         return () => this.pop(handle.id);
     },
-    pop(id: string): void {
-        const stack = getSurfaceStack();
-        const idx = stack.findIndex(s => s.id === id);
-        if (idx >= 0) stack.splice(idx, 1);
-    },
+    pop(id: string): void { const s = getSurfaceStack(), i = s.findIndex(x => x.id === id); if (i >= 0) s.splice(i, 1); },
     top(): LvSurfaceHandle | undefined {
-        const stack = getSurfaceStack();
-        if (stack.length === 0) return undefined;
-        let best = stack[stack.length - 1]!;
-        let bestPrio = getSurfaceTierPriority(best);
-        for (let i = stack.length - 2; i >= 0; i--) {
-            const cur = stack[i]!;
-            const p = getSurfaceTierPriority(cur);
-            if (p > bestPrio) {
-                best = cur;
-                bestPrio = p;
-            }
-        }
-        return best;
+        const s = getSurfaceStack();
+        return s.reduce<LvSurfaceHandle | undefined>((b, c) => (!b || getSurfaceTierPriority(c) >= getSurfaceTierPriority(b) ? c : b), undefined);
     }
 };
 
@@ -2591,243 +2158,217 @@ function getNodeTicker(callerPlugin: string): LvTickerHub {
 }
 
 function getTicker(callerPlugin = "小驴"): LvTickerHub {
-    if (typeof window === "undefined") {
-        return getNodeTicker(callerPlugin);
-    }
-
-    if (window.__LV_TICKER__ && window.__LV_TICKER__.version >= PROTOCOL_VERSION) {
-        return window.__LV_TICKER__;
-    }
-
-    let migratedSubs: Array<[string, LvTickerSubscription]> = [];
-    let migratedDateCross: Array<[string, (todayKey: string) => void]> = [];
+    if (typeof window === "undefined") return getNodeTicker(callerPlugin);
+    if (window.__LV_TICKER__ && window.__LV_TICKER__.version >= PROTOCOL_VERSION) return window.__LV_TICKER__;
+    let migratedSubs: Array<[string, LvTickerSubscription]> = [], migratedDateCross: Array<[string, (todayKey: string) => void]> = [];
     if (window.__LV_TICKER__) {
-        const oldTicker = window.__LV_TICKER__ as LvTickerHub & {
-            _snapshot?: () => { subs: Array<[string, LvTickerSubscription]>; dateCross: Array<[string, (todayKey: string) => void]> };
-        };
-        try {
-            const snap = oldTicker._snapshot?.();
-            if (snap) {
-                migratedSubs = snap.subs;
-                migratedDateCross = snap.dateCross;
-            }
-        } catch { /* ignore */ }
-        try { oldTicker.destroy(); } catch { /* ignore */ }
+        const old = window.__LV_TICKER__ as any;
+        try { const snap = old._snapshot?.(); if (snap) { migratedSubs = snap.subs; migratedDateCross = snap.dateCross; } } catch {}
+        try { old.destroy(); } catch {}
     }
-
-    const subscribers = new Map<string, LvTickerSubscription>(migratedSubs);
-    const dateCrossSubscribers = new Map<string, (todayKey: string) => void>(migratedDateCross);
-    let lastDateKey = getTodayKey();
-    let timerId: number | null = null;
-    let baseIntervalMs = 10000; // 前台默认 10 秒微节拍
-
-    function tick() {
-        const now = new Date();
-        const today = getTodayKey(now);
-
-        if (today !== lastDateKey) {
-            lastDateKey = today;
-            dateCrossSubscribers.forEach((cb) => {
-                try { cb(today); } catch (e) { console.error("[LvTicker] DateCross error:", e); }
-            });
-        }
-
-        const nowTs = now.getTime();
-        subscribers.forEach((sub) => {
-            if (nowTs - sub.lastRun >= sub.intervalMs - 500) {
-                sub.lastRun = nowTs;
-                try {
-                    void sub.callback(now);
-                } catch (err) {
-                    console.error(`[LvTicker] Subscriber ${sub.plugin}/${sub.id} error:`, err);
-                }
-            }
-        });
-    }
-
-    function setupTimer(interval: number) {
-        if (timerId !== null) clearInterval(timerId);
-        baseIntervalMs = interval;
-        timerId = window.setInterval(tick, baseIntervalMs);
-    }
-
+    const subs = new Map<string, LvTickerSubscription>(migratedSubs), dcSubs = new Map<string, (k: string) => void>(migratedDateCross);
+    let lastDay = getTodayKey(), timerId: number | null = null;
+    const tick = () => {
+        const now = new Date(), today = getTodayKey(now), nowTs = now.getTime();
+        if (today !== lastDay) { lastDay = today; dcSubs.forEach((cb) => { try { cb(today); } catch (e) { console.error("[LvTicker] DateCross error:", e); } }); }
+        subs.forEach((s) => { if (nowTs - s.lastRun >= s.intervalMs - 500) { s.lastRun = nowTs; try { void s.callback(now); } catch (e) { console.error(`[LvTicker] Subscriber ${s.plugin}/${s.id} error:`, e); } } });
+    };
+    const setupTimer = (ms: number) => { if (timerId !== null) clearInterval(timerId); timerId = window.setInterval(tick, ms); };
     setupTimer(10000);
-
-    const onVisibilityChange = () => {
-        if (typeof document === "undefined") return;
-        if (document.hidden) {
-            setupTimer(60000); // 后台降频至 60 秒
-        } else {
-            setupTimer(10000); // 切回前台恢复 10 秒
-            tick(); // 即刻补跑对齐
-        }
-    };
-    if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
-        document.addEventListener("visibilitychange", onVisibilityChange);
-    }
-
-    const tickerHub: LvTickerHub & {
-        _snapshot?: () => { subs: Array<[string, LvTickerSubscription]>; dateCross: Array<[string, (todayKey: string) => void]> };
-        _removeSub?: (id: string) => void;
-        _removeDateCross?: (id: string) => void;
-    } = {
-        version: PROTOCOL_VERSION,
-        hostPlugin: callerPlugin,
-
-        subscribe(plugin: string, intervalMs: number, cb: (now: Date) => void): () => void {
-            const id = `sub_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-            subscribers.set(id, {
-                id,
-                plugin,
-                intervalMs: Math.max(5000, intervalMs),
-                lastRun: Date.now(),
-                callback: cb,
-            });
-            return () => {
-                const active = (typeof window !== "undefined" ? (window.__LV_TICKER__ as any) : null);
-                if (active && typeof active._removeSub === "function") {
-                    active._removeSub(id);
-                } else {
-                    subscribers.delete(id);
-                    if (subscribers.size === 0 && dateCrossSubscribers.size === 0) {
-                        this.destroy();
-                    }
-                }
-            };
+    const onVis = () => { if (typeof document === "undefined") return; if (document.hidden) setupTimer(60000); else { setupTimer(10000); tick(); } };
+    if (typeof document !== "undefined" && typeof document.addEventListener === "function") document.addEventListener("visibilitychange", onVis);
+    const rm = (m: Map<string, any>, id: string) => { m.delete(id); if (subs.size === 0 && dcSubs.size === 0) tickerHub.destroy(); };
+    const tickerHub: LvTickerHub & { _snapshot?: () => any; _removeSub?: (id: string) => void; _removeDateCross?: (id: string) => void } = {
+        version: PROTOCOL_VERSION, hostPlugin: callerPlugin,
+        subscribe(plugin, intervalMs, callback) {
+            const id = mkNid("sub");
+            subs.set(id, { id, plugin, intervalMs: Math.max(5000, intervalMs), lastRun: Date.now(), callback });
+            return () => { const a = (window as any)?.__LV_TICKER__; a?._removeSub ? a._removeSub(id) : rm(subs, id); };
         },
-
-        onDateCross(plugin: string, cb: (todayKey: string) => void): () => void {
-            const id = `dc_${plugin}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-            dateCrossSubscribers.set(id, cb);
-            return () => {
-                const active = (typeof window !== "undefined" ? (window.__LV_TICKER__ as any) : null);
-                if (active && typeof active._removeDateCross === "function") {
-                    active._removeDateCross(id);
-                } else {
-                    dateCrossSubscribers.delete(id);
-                    if (subscribers.size === 0 && dateCrossSubscribers.size === 0) {
-                        this.destroy();
-                    }
-                }
-            };
+        onDateCross(plugin, cb) {
+            const id = mkNid(`dc_${plugin}`);
+            dcSubs.set(id, cb);
+            return () => { const a = (window as any)?.__LV_TICKER__; a?._removeDateCross ? a._removeDateCross(id) : rm(dcSubs, id); };
         },
-
-        _snapshot() {
-            return {
-                subs: Array.from(subscribers.entries()),
-                dateCross: Array.from(dateCrossSubscribers.entries()),
-            };
-        },
-        _removeSub(id: string) {
-            subscribers.delete(id);
-            if (subscribers.size === 0 && dateCrossSubscribers.size === 0) {
-                this.destroy();
-            }
-        },
-        _removeDateCross(id: string) {
-            dateCrossSubscribers.delete(id);
-            if (subscribers.size === 0 && dateCrossSubscribers.size === 0) {
-                this.destroy();
-            }
-        },
-
+        _snapshot: () => ({ subs: Array.from(subs.entries()), dateCross: Array.from(dcSubs.entries()) }),
+        _removeSub: (id) => rm(subs, id),
+        _removeDateCross: (id) => rm(dcSubs, id),
         destroy() {
-            if (timerId !== null) {
-                clearInterval(timerId);
-                timerId = null;
-            }
-            if (typeof document !== "undefined" && typeof document.removeEventListener === "function") {
-                document.removeEventListener("visibilitychange", onVisibilityChange);
-            }
-            subscribers.clear();
-            dateCrossSubscribers.clear();
-            if (window.__LV_TICKER__ === this) {
-                delete window.__LV_TICKER__;
-            }
+            if (timerId !== null) { clearInterval(timerId); timerId = null; }
+            if (typeof document !== "undefined" && typeof document.removeEventListener === "function") document.removeEventListener("visibilitychange", onVis);
+            subs.clear(); dcSubs.clear();
+            if (window.__LV_TICKER__ === this) delete window.__LV_TICKER__;
         }
     };
-
-    window.__LV_TICKER__ = tickerHub;
-    return tickerHub;
+    return (window.__LV_TICKER__ = tickerHub);
 }
 
 export const lvTicker = {
-    subscribe(pluginName: string, intervalMs: number, callback: (now: Date) => void): () => void {
-        const hub = getTicker(pluginName);
-        return hub.subscribe(pluginName, intervalMs, callback);
-    },
-
-    onMinute(pluginName: string, callback: (now: Date) => void): () => void {
-        return this.subscribe(pluginName, 60000, callback);
-    },
-
-    onHour(pluginName: string, callback: (now: Date) => void): () => void {
-        return this.subscribe(pluginName, 3600000, callback);
-    },
-
-    onDateCross(pluginName: string, callback: (todayKey: string) => void): () => void {
-        const hub = getTicker(pluginName);
-        return hub.onDateCross(pluginName, callback);
-    }
+    subscribe: (pluginName: string, intervalMs: number, callback: (now: Date) => void): () => void => getTicker(pluginName).subscribe(pluginName, intervalMs, callback),
+    onMinute: (pluginName: string, callback: (now: Date) => void): () => void => lvTicker.subscribe(pluginName, 60000, callback),
+    onHour: (pluginName: string, callback: (now: Date) => void): () => void => lvTicker.subscribe(pluginName, 3600000, callback),
+    onDateCross: (pluginName: string, callback: (todayKey: string) => void): () => void => getTicker(pluginName).onDateCross(pluginName, callback),
 };
 
 /* ========================================================================= */
-/* 8. 统一思源内核写屏障与锁 (Kernel Write Mutex)                            */
+/* 8. 统一思源内核写屏障与可重入跨窗口互斥锁 (Kernel Write Mutex + LAN Lease) */
 /* ========================================================================= */
 
+export interface LvLockOptions {
+    timeoutMs?: number;
+    signal?: AbortSignal;
+    reentrantToken?: string;
+    leaseTtlMs?: number;
+}
+
 const nodeDocLockMap = new Map<string, Promise<unknown>>();
+const fallbackLockTokens = new Map<string, Set<string>>();
+const lockSyncStack: string[] = [];
+let lockSeq = 0;
+let lockAlsInst: { getStore: () => Set<string> | undefined; run: <R>(store: Set<string>, fn: () => R) => R } | null | undefined;
+
+function getLockAls() {
+    if (lockAlsInst !== undefined) return lockAlsInst;
+    try {
+        const mod = safeRequire<any>("async_hooks") || safeRequire<any>("node:async_hooks");
+        lockAlsInst = mod?.AsyncLocalStorage ? new mod.AsyncLocalStorage() : null;
+    } catch {
+        lockAlsInst = null;
+    }
+    return lockAlsInst;
+}
 
 function getDocLockMap(): Map<string, Promise<unknown>> {
     if (typeof window === "undefined") return nodeDocLockMap;
-    if (!window.__LV_DOC_LOCKS__) {
-        window.__LV_DOC_LOCKS__ = new Map();
-    }
-    return window.__LV_DOC_LOCKS__;
+    return (window.__LV_DOC_LOCKS__ ||= new Map());
 }
 
-export async function withDocLock<T>(docId: string, task: () => Promise<T>, timeoutMs = 20000): Promise<T> {
-    if (!docId) return task();
-    const map = getDocLockMap();
-    const prev = map.get(docId) || Promise.resolve();
+function getLockTokenMap(): Map<string, Set<string>> {
+    if (typeof window === "undefined") return fallbackLockTokens;
+    const w = window as any;
+    return (w.__LV_ACTIVE_LOCK_TOKENS__ ||= new Map());
+}
 
-    let release!: () => void;
-    const current = new Promise<void>((resolve) => { release = resolve; });
-    const chained = prev.then(() => current, () => current);
-    map.set(docId, chained);
-
-    const cleanup = () => {
-        if (map.get(docId) === chained) map.delete(docId);
-    };
-    const finish = () => {
-        release();
-        void chained.then(cleanup, cleanup);
-    };
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    try {
-        if (timeoutMs <= 0) await prev;
-        else await Promise.race([
-            prev,
-            new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error(`[withDocLock] 等待写锁超时，尚未发送: ${docId}`)), timeoutMs); }),
-        ]);
-    } catch (error) {
-
-        finish();
-        throw error;
-    } finally { if (timer !== undefined) clearTimeout(timer); }
-    const taskPromise = Promise.resolve().then(task);
-
-    void taskPromise.then(finish, finish);
-    try {
-        if (timeoutMs <= 0) return await taskPromise;
-        return await Promise.race([
-            taskPromise,
-            new Promise<never>((_, reject) => {
-                timer = setTimeout(() => reject(new Error(`[withDocLock] 写入任务超时 (${timeoutMs}ms)，结果待确认，仍保持互斥: ${docId}`)), timeoutMs);
-            }),
-        ]);
-    } finally {
-        if (timer !== undefined) clearTimeout(timer);
+async function runWithCrossWindowMutex<T>(ns: string, key: string, task: (ctx?: { token: string }) => Promise<T>, opts?: number | LvLockOptions, inWinMap?: Map<string, Promise<unknown>>): Promise<T> {
+    if (!key) return task();
+    const o: LvLockOptions = typeof opts === "number" ? { timeoutMs: opts } : (opts || {});
+    const timeoutMs = o.timeoutMs ?? 20000, fullKey = `${ns}:${key}`;
+    const als = getLockAls(), alsSet = als?.getStore?.(), tokMap = getLockTokenMap(), tokSet = tokMap.get(fullKey);
+    if (alsSet?.has(fullKey) || lockSyncStack.includes(fullKey) || (o.reentrantToken && tokSet?.has(o.reentrantToken))) {
+        return await task({ token: o.reentrantToken || Array.from(tokSet || [])[0] || "" });
     }
+    const waitErr = () => new Error(`[withDocLock] 等待写锁超时，尚未发送: ${key}`);
+    const map = inWinMap || getDocLockMap(), prev = map.get(key) || Promise.resolve();
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    const chained = prev.then(() => gate, () => gate);
+    map.set(key, chained);
+    const fin = () => { release(); void chained.then(() => { if (map.get(key) === chained) map.delete(key); }, () => { if (map.get(key) === chained) map.delete(key); }); };
+    const ac = typeof AbortController === "function" ? new AbortController() : null;
+    let aborted = false, waitTimer: ReturnType<typeof setTimeout> | undefined;
+    const onAbort = () => { aborted = true; try { ac?.abort(); } catch {} };
+    if (o.signal) { if (o.signal.aborted) { fin(); throw waitErr(); } o.signal.addEventListener?.("abort", onAbort, { once: true }); }
+    const startAt = Date.now();
+    if (timeoutMs > 0) waitTimer = setTimeout(onAbort, timeoutMs);
+    const clrW = () => { if (waitTimer !== undefined) { clearTimeout(waitTimer); waitTimer = undefined; } o.signal?.removeEventListener?.("abort", onAbort); };
+    try {
+        if (timeoutMs > 0 || o.signal) await Promise.race([prev, new Promise<never>((_, rej) => {
+            if (aborted) return rej(waitErr());
+            ac?.signal?.addEventListener?.("abort", () => rej(waitErr()), { once: true });
+            if (!ac && timeoutMs > 0) setTimeout(() => rej(waitErr()), timeoutMs);
+        })]);
+        else await prev;
+    } catch (e) { clrW(); fin(); throw e; }
+
+    const token = `${fullKey}#${++lockSeq}`;
+    (tokMap.get(fullKey) || tokMap.set(fullKey, new Set()).get(fullKey)!).add(token);
+    const execTask = (): Promise<T> => {
+        const run = () => {
+            lockSyncStack.push(fullKey);
+            try {
+                return Promise.resolve(task({ token }));
+            } catch (err) {
+                return Promise.reject(err);
+            } finally {
+                lockSyncStack.pop();
+            }
+        };
+        return als ? als.run(new Set([...(alsSet || []), fullKey]), run) : run();
+    };
+    let cleanupCross: (() => void) | null = null;
+    const relAll = () => { try { cleanupCross?.(); } catch {} cleanupCross = null; const s = tokMap.get(fullKey); s?.delete(token); if (s?.size === 0) tokMap.delete(fullKey); fin(); };
+    const runLan = async (): Promise<{ tp: Promise<T> }> => {
+        const ls = getSafeLocalStorage(), lKey = `lv_lease_${fullKey}`, ttl = o.leaseTtlMs ?? 25000;
+        let bc: any = null;
+        try { if (typeof BroadcastChannel === "function") bc = new BroadcastChannel("lv-kit-locks"); } catch {}
+        const tryAcq = () => {
+            if (!ls) return true;
+            try {
+                const now = Date.now(), p = JSON.parse(ls.getItem(lKey) || "null");
+                if (p && p.owner !== token && Number(p.exp) > now) return false;
+                ls.setItem(lKey, JSON.stringify({ owner: token, exp: now + ttl }));
+                return JSON.parse(ls.getItem(lKey) || "{}").owner === token;
+            } catch { return true; }
+        };
+        while (!tryAcq()) {
+            if (aborted || ac?.signal?.aborted) { try { bc?.close?.(); } catch {} throw waitErr(); }
+            await new Promise<void>((res) => {
+                let d = false;
+                const done = () => { if (d) return; d = true; clearTimeout(pt); try { bc?.removeEventListener?.("message", wake); } catch {} try { typeof window !== "undefined" && window.removeEventListener?.("storage", wake); } catch {} ac?.signal?.removeEventListener?.("abort", done); res(); };
+                const wake = (ev: any) => { if (!(ev?.data?.k || ev?.key) || (ev?.data?.k || ev?.key) === lKey) done(); };
+                const pt = setTimeout(done, 35);
+                try { bc?.addEventListener?.("message", wake); } catch {}
+                try { typeof window !== "undefined" && window.addEventListener?.("storage", wake); } catch {}
+                ac?.signal?.addEventListener?.("abort", done, { once: true });
+            });
+        }
+        clrW();
+        const si = typeof setInterval === "function" ? setInterval : (typeof window !== "undefined" && typeof window.setInterval === "function" ? window.setInterval.bind(window) : null);
+        const ci = typeof clearInterval === "function" ? clearInterval : (typeof window !== "undefined" && typeof window.clearInterval === "function" ? window.clearInterval.bind(window) : null);
+        const renew = ls && si ? si(() => { try { if (JSON.parse(ls.getItem(lKey) || "{}").owner === token) ls.setItem(lKey, JSON.stringify({ owner: token, exp: Date.now() + ttl })); } catch {} }, Math.max(1000, Math.floor(ttl / 3))) : undefined;
+        cleanupCross = () => {
+            if (renew !== undefined && ci) try { ci(renew); } catch {}
+            try { if (ls && JSON.parse(ls.getItem(lKey) || "{}").owner === token) ls.removeItem(lKey); } catch {}
+            try { bc?.postMessage?.({ k: lKey }); bc?.close?.(); } catch {}
+        };
+        return { tp: execTask() };
+    };
+
+    let tp!: Promise<T>;
+    try {
+        const locks = typeof navigator !== "undefined" ? (navigator as any).locks : null;
+        if (locks?.request) {
+            let acq = false, ok!: () => void, fail!: (e: unknown) => void;
+            const g = new Promise<void>((r, j) => { ok = r; fail = j; });
+            try {
+                void locks.request(`lv-kit:${fullKey}`, ac ? { signal: ac.signal } : {}, async () => {
+                    acq = true; clrW(); tp = execTask(); ok(); await tp.then(() => {}, () => {});
+                }).catch((e: any) => { if (!acq) fail(e); });
+                await g;
+            } catch (err: any) {
+                if (!acq) {
+                    const n = String(err?.name || "");
+                    if (n === "SecurityError" || n === "NotSupportedError") tp = (await runLan()).tp;
+                    else if (n === "AbortError" || aborted) throw waitErr();
+                    else throw err;
+                }
+            }
+        } else tp = (await runLan()).tp;
+    } catch (e) { clrW(); relAll(); throw e; }
+    void tp.then(relAll, relAll);
+    if (timeoutMs <= 0) return await tp;
+    let rt: ReturnType<typeof setTimeout> | undefined;
+    try {
+        return await Promise.race([tp, new Promise<never>((_, rej) => { rt = setTimeout(() => rej(new Error(`[withDocLock] 写入任务超时 (${timeoutMs}ms)，结果待确认，仍保持互斥: ${key}`)), Math.max(1, timeoutMs - (Date.now() - startAt))); })]);
+    } finally { if (rt !== undefined) clearTimeout(rt); }
+}
+
+export async function withDocLock<T>(
+    docId: string,
+    task: (ctx?: { token: string }) => Promise<T>,
+    timeoutMs: number | LvLockOptions = 20000
+): Promise<T> {
+    return await runWithCrossWindowMutex("doc", docId, task, timeoutMs, getDocLockMap());
 }
 
 /* ========================================================================= */
@@ -2876,86 +2417,46 @@ export function clearNotifyFocus(): void {
     refreshEntryFocusState();
 }
 
+const mkNid = (p: string) => `${p}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
 export const lvNotify = {
-    setFocusUntil: setNotifyFocusUntil,
-    clearFocus: clearNotifyFocus,
-    isFocusActive: isNotifyFocusActive,
-    getFocusUntil: getNotifyFocusUntil,
-    card(options: CardNoticeOptions): string {
-        const id = `card_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-        getHub(options.source).post({ ...options, id, mode: "card", createdAt: Date.now(), repeatCount: 1 });
-        return id;
-    },
-    capsule(options: CapsuleNoticeOptions): string {
-        const id = `cap_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-        getHub(options.source).post({ id, mode: "capsule", source: options.source, category: options.category, message: options.message, level: options.level || "info", duration: options.duration ?? 2500, archive: options.archive, action: options.action, createdAt: Date.now(), repeatCount: 1 });
-        return id;
-    },
-    undo(options: { source?: string; message: string; undoLabel?: string; duration?: number; onUndo: () => void | Promise<void> }): string {
-        let undoFired = false; let capsuleId = "";
-        capsuleId = this.capsule({
-            source: options.source || "撤销", message: options.message, duration: options.duration ?? 5000, archive: false,
-            action: { label: options.undoLabel || "撤销", onClick: async () => { if (undoFired) return; undoFired = true; try { if (capsuleId) lvNotify.dismiss(capsuleId); } catch {} await options.onUndo(); } },
-        });
-        return capsuleId;
+    setFocusUntil: setNotifyFocusUntil, clearFocus: clearNotifyFocus, isFocusActive: isNotifyFocusActive, getFocusUntil: getNotifyFocusUntil,
+    card: (o: CardNoticeOptions): string => { const id = mkNid("card"); getHub(o.source).post({ ...o, id, mode: "card", createdAt: Date.now(), repeatCount: 1 }); return id; },
+    capsule: (o: CapsuleNoticeOptions): string => { const id = mkNid("cap"); getHub(o.source).post({ id, mode: "capsule", source: o.source, category: o.category, message: o.message, level: o.level || "info", duration: o.duration ?? 2500, archive: o.archive, action: o.action, createdAt: Date.now(), repeatCount: 1 }); return id; },
+    undo(o: { source?: string; message: string; undoLabel?: string; duration?: number; onUndo: () => void | Promise<void> }): string {
+        let fired = false, cid = "";
+        cid = this.capsule({ source: o.source || "撤销", message: o.message, duration: o.duration ?? 5000, archive: false, action: { label: o.undoLabel || "撤销", onClick: async () => { if (fired) return; fired = true; try { if (cid) lvNotify.dismiss(cid); } catch {} await o.onUndo(); } } });
+        return cid;
     },
     inline(target: HTMLElement | null | undefined, tipText?: string, isSuccess = true): void {
         if (!target) return;
-        const stateClass = isSuccess ? "lv-inline-feedback--success" : "lv-inline-feedback--error";
-        target.classList.add("lv-inline-feedback-active", stateClass);
-        const originalTitle = target.getAttribute("title");
+        const sc = isSuccess ? "lv-inline-feedback--success" : "lv-inline-feedback--error", orig = target.getAttribute("title");
+        target.classList.add("lv-inline-feedback-active", sc);
         if (tipText) target.setAttribute("title", tipText);
-        setTimeout(() => {
-            target.classList.remove("lv-inline-feedback-active", stateClass);
-            if (originalTitle !== null) target.setAttribute("title", originalTitle);
-            else target.removeAttribute("title");
-        }, 1000);
-        if (tipText) {
-            try {
-                if (typeof isMobileFrontend === "function" && isMobileFrontend()) {
-                    this.capsule({ source: "提示", message: tipText, duration: 1600, level: isSuccess ? "success" : "error" });
-                }
-            } catch {}
-        }
+        setTimeout(() => { target.classList.remove("lv-inline-feedback-active", sc); orig !== null ? target.setAttribute("title", orig) : target.removeAttribute("title"); }, 1000);
+        if (tipText) try { if (typeof isMobileFrontend === "function" && isMobileFrontend()) this.capsule({ source: "提示", message: tipText, duration: 1600, level: isSuccess ? "success" : "error" }); } catch {}
     },
-    silent(options: SilentNoticeOptions): void {
-        getHub(options.source).post({ id: `sil_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, mode: "silent", source: options.source, category: options.category, message: options.message, level: options.level || "info", createdAt: Date.now(), repeatCount: 1 });
-    },
-    dismiss: (id: string) => { window.__LV_NOTICE_HUB__?.dismiss(id); },
-    snooze: (id: string, durationMs: number) => { window.__LV_NOTICE_HUB__?.snooze(id, durationMs); },
-    snoozeCategory(category: string, durationMs: number): void { snoozeCategoryImpl(category, durationMs); (getHub() as any).snoozeCategory?.(category, durationMs); },
-    isCategorySnoozed: isCategorySnoozedImpl,
-    clearCategorySnooze: clearCategorySnoozeImpl,
-    muteToday: (category: string) => getHub().muteToday(category),
-    muteDays: (category: string, days: number) => { const h = getHub(); if (h.muteDays) h.muteDays(category, days); else muteCategoryDaysImpl(category, days); },
-    muteUntil: (category: string, untilTimestamp: number) => { const h = getHub(); if (h.muteUntil) h.muteUntil(category, untilTimestamp); else muteCategoryUntilImpl(category, untilTimestamp); },
-    isCategoryMuted: isCategoryMutedImpl,
-    isMutedToday: isCategoryMutedImpl,
-    syncMuteFromDisk: () => syncMuteUntilFromDisk(),
-    clearCategoryMute: (category: string) => { const h = getHub(); if (h.clearCategoryMute) h.clearCategoryMute(category); else clearCategoryMuteImpl(category); },
+    silent: (o: SilentNoticeOptions): void => getHub(o.source).post({ id: mkNid("sil"), mode: "silent", source: o.source, category: o.category, message: o.message, level: o.level || "info", createdAt: Date.now(), repeatCount: 1 }),
+    dismiss: (id: string) => window.__LV_NOTICE_HUB__?.dismiss(id),
+    snooze: (id: string, ms: number) => window.__LV_NOTICE_HUB__?.snooze(id, ms),
+    snoozeCategory: (c: string, ms: number) => { snoozeCategoryImpl(c, ms); (getHub() as any).snoozeCategory?.(c, ms); },
+    isCategorySnoozed: isCategorySnoozedImpl, clearCategorySnooze: clearCategorySnoozeImpl,
+    muteToday: (c: string) => getHub().muteToday(c),
+    muteDays: (c: string, d: number) => { const h = getHub(); h.muteDays ? h.muteDays(c, d) : muteCategoryDaysImpl(c, d); },
+    muteUntil: (c: string, ts: number) => { const h = getHub(); h.muteUntil ? h.muteUntil(c, ts) : muteCategoryUntilImpl(c, ts); },
+    isCategoryMuted: isCategoryMutedImpl, isMutedToday: isCategoryMutedImpl, syncMuteFromDisk: () => syncMuteUntilFromDisk(),
+    clearCategoryMute: (c: string) => { const h = getHub(); h.clearCategoryMute ? h.clearCategoryMute(c) : clearCategoryMuteImpl(c); },
     getMutedCategories: () => { const h = getHub(); return h.getMutedCategories ? h.getMutedCategories() : getMutedCategoriesImpl(); },
-    registerPlugin: (pluginName: string, onRelinquish: () => void = () => {}) => getHub(pluginName).registerPlugin(pluginName, onRelinquish),
-    getHistory(): LvNoticePacket[] {
-        if (typeof window !== "undefined" && typeof document !== "undefined") return window.__LV_NOTICE_HUB__ ? (window.__LV_NOTICE_HUB__.getHistory?.() ?? []) : loadTodayNoticeHistory();
-        return getHub().getHistory?.() ?? [];
-    },
-    clearHistory: () => { getHub().clearHistory?.(); },
-    markAllRead: () => { getHub().markAllRead?.(); },
-    markRead(id: string): void {
-        if (!id) return;
-        const hub = getHub();
-        if (hub.markRead) hub.markRead(id);
-        else { const t = (hub.getHistory?.() ?? []).find((p) => p.id === id); if (t) t.read = true; }
-    },
-    getUnreadCount(): number {
+    registerPlugin: (p: string, cb: () => void = () => {}) => getHub(p).registerPlugin(p, cb),
+    getHistory: (): LvNoticePacket[] => (typeof window !== "undefined" && typeof document !== "undefined") ? (window.__LV_NOTICE_HUB__ ? (window.__LV_NOTICE_HUB__.getHistory?.() ?? []) : loadTodayNoticeHistory()) : (getHub().getHistory?.() ?? []),
+    clearHistory: () => getHub().clearHistory?.(), markAllRead: () => getHub().markAllRead?.(),
+    markRead(id: string): void { if (!id) return; const h = getHub(); if (h.markRead) h.markRead(id); else { const t = (h.getHistory?.() ?? []).find((p) => p.id === id); if (t) t.read = true; } },
+    getUnreadCount: (): number => {
         if (typeof window !== "undefined" && typeof document !== "undefined") {
             const h = window.__LV_NOTICE_HUB__;
-            if (h) return h.getUnreadCount?.() ?? h.getHistory?.().filter((p) => !p.read).length ?? 0;
-            return loadTodayNoticeHistory().filter((p) => !p.read).length;
+            return h ? (h.getUnreadCount?.() ?? h.getHistory?.().filter((p) => !p.read).length ?? 0) : loadTodayNoticeHistory().filter((p) => !p.read).length;
         }
-        const hub = getHub();
-        return hub.getUnreadCount?.() ?? hub.getHistory?.().filter((p) => !p.read).length ?? 0;
-    }
+        const h = getHub(); return h.getUnreadCount?.() ?? h.getHistory?.().filter((p) => !p.read).length ?? 0;
+    },
 };
 
 /* ========================================================================= */
@@ -3118,7 +2619,7 @@ function getAiHub(): LvAiGatewayHub {
         if (opts.signal?.aborted) {
             throw new DOMException("The operation was aborted", "AbortError");
         }
-        const apiKey = opts.apiKey || resolveSharedSecretFromHost(opts.source) || cfg?.apiKey;
+        const apiKey = (opts.apiKey?.trim() || cfg?.apiKey?.trim() || resolveSharedSecretFromHost(opts.source) || "").trim();
         if (!apiKey) throw new Error("[LvAiGateway] 未配置共享 API Key（请在任意小驴插件设置中配置）");
         const endpoint = rawEndpoint.replace(/\/+$/, "");
         const targetUrl = endpoint.endsWith("/chat/completions") ? endpoint : `${endpoint}/chat/completions`;
@@ -3358,19 +2859,11 @@ function formatActivityMarkdown(records: LvActivityRecord[]): string {
 }
 
 export const lvActivity = {
-    record(item: Omit<LvActivityRecord, "id" | "timestamp" | "timeStr">): void { if (!getLvEcosystemToggles().activityLog) return; getActivityHub().record(item); },
-    getTodayRecords(): LvActivityRecord[] {
-        return getActivityHub().getTodayRecords();
-    },
-    onActivity(callback: (item: LvActivityRecord) => void): () => void {
-        return getActivityHub().onActivity(callback);
-    },
-    formatAsMarkdown(): string {
-        return getActivityHub().formatAsMarkdown();
-    },
-    getDailyStats(): Record<string, number> {
-        return getActivityHub().getDailyStats();
-    }
+    record: (item: Omit<LvActivityRecord, "id" | "timestamp" | "timeStr">) => { if (getLvEcosystemToggles().activityLog) getActivityHub().record(item); },
+    getTodayRecords: (): LvActivityRecord[] => getActivityHub().getTodayRecords(),
+    onActivity: (cb: (item: LvActivityRecord) => void): (() => void) => getActivityHub().onActivity(cb),
+    formatAsMarkdown: (): string => getActivityHub().formatAsMarkdown(),
+    getDailyStats: (): Record<string, number> => getActivityHub().getDailyStats(),
 };
 
 /* ========================================================================= */
@@ -3472,24 +2965,11 @@ function getBackupHub(): LvBackupHub {
 }
 
 export const lvBackup = {
-    register(
-        pluginName: string,
-        backupFn: () => Promise<Record<string, unknown>>,
-        restoreFn: (data: Record<string, unknown>) => Promise<boolean>
-    ): () => void {
-        return getBackupHub().register(pluginName, backupFn, restoreFn);
-    },
-
-    exportFull(options?: { timeoutMs?: number; authorization?: LvBackupAuthorization }): Promise<LvEcosystemFullBackup> {
-        return getBackupHub().exportFull(options);
-    },
-
-    restoreFull(bundle: LvEcosystemFullBackup, options?: { authorization?: LvBackupAuthorization }): Promise<{ success: string[]; failed: string[] }> {
-        return getBackupHub().restoreFull(bundle, options);
-    },
-
-    openExportDialog(): Promise<void> { return getBackupHub().openExportDialog(); },
-    openRestoreDialog(file?: File): Promise<void> { return getBackupHub().openRestoreDialog(file); }
+    register: (p: string, b: () => Promise<Record<string, unknown>>, r: (d: Record<string, unknown>) => Promise<boolean>): () => void => getBackupHub().register(p, b, r),
+    exportFull: (o?: { timeoutMs?: number; authorization?: LvBackupAuthorization }): Promise<LvEcosystemFullBackup> => getBackupHub().exportFull(o),
+    restoreFull: (b: LvEcosystemFullBackup, o?: { authorization?: LvBackupAuthorization }): Promise<{ success: string[]; failed: string[] }> => getBackupHub().restoreFull(b, o),
+    openExportDialog: (): Promise<void> => getBackupHub().openExportDialog(),
+    openRestoreDialog: (f?: File): Promise<void> => getBackupHub().openRestoreDialog(f),
 };
 
 /* ========================================================================= */
@@ -3550,21 +3030,14 @@ function summarizeDiagStack(stack?: string): string | undefined {
     }
 }
 
+const LV_OWN_IDS = "siyuan-(?:checkin|home|contacts|glean|lv-cards|exam|speed-switch)|xiaolv-common";
+const TP_RE1 = new RegExp(`plugin:(?!${LV_OWN_IDS})[a-z0-9_-]+`, "i");
+const TP_RE2 = new RegExp(`/plugins/(?!(?:${LV_OWN_IDS})\\b)[a-z0-9_-]+`, "i");
+const SY_OWN_RE = new RegExp(`小驴|lv-kit|lv-notice-kit|${LV_OWN_IDS}`, "i");
 function classifyDiagOriginLayer(source: string, message: string, stack?: string): LvDiagOriginLayer {
     const combined = `${source || ""} ${message || ""} ${stack || ""}`;
-    if (
-        /plugin:(?!siyuan-(?:checkin|home|contacts|glean|lv-cards|exam|speed-switch)|xiaolv-common)[a-z0-9_-]+/i.test(combined) ||
-        /\/plugins\/(?!(?:siyuan-(?:checkin|home|contacts|glean|lv-cards|exam|speed-switch)|xiaolv-common)\b)[a-z0-9_-]+/i.test(combined) ||
-        /sy-plugin-enhance|task-horizon/i.test(combined)
-    ) {
-        return "third-party";
-    }
-    if (
-        /^(?:思源原生|思源官方)$/i.test(String(source || "").trim()) ||
-        (/思源异常|思源内核|block not found|正在应用同步改动/i.test(combined) && !/小驴|lv-kit|lv-notice-kit|siyuan-(?:checkin|home|contacts|glean|lv-cards|exam|speed-switch)|xiaolv-common/i.test(combined))
-    ) {
-        return "siyuan";
-    }
+    if (TP_RE1.test(combined) || TP_RE2.test(combined) || /sy-plugin-enhance|task-horizon/i.test(combined)) return "third-party";
+    if (/^(?:思源原生|思源官方)$/i.test(String(source || "").trim()) || (/思源异常|思源内核|block not found|正在应用同步改动/i.test(combined) && !SY_OWN_RE.test(combined))) return "siyuan";
     return "xiaolv";
 }
 
@@ -3680,6 +3153,23 @@ export const lvEcosystem = {
     isHubNotebook(name?: string): boolean { return Boolean(name && /^(🐴\s*)?小驴(生态|空间|笔记本)/.test(name.trim())); },
 };
 export const CANONICAL_HUB_NOTEBOOK_NAME = "🐴 小驴生态";
+export const STANDARD_SUBDIR_MAP = Object.freeze({
+    "siyuan-checkin": "/01-小驴打卡", "siyuan-home": "/02-小驴管家",
+    "siyuan-contacts": "/03-小驴人脉", "siyuan-glean": "/04-小驴拾遗",
+    "siyuan-lv-cards": "/05-小驴闪卡", "siyuan-exam": "/06-小驴考试",
+    "xiaolv-common": "/07-小驴常用", "siyuan-speed-switch": "/08-小驴雷切",
+} as const);
+const SUBDIR_ALIAS_PACK = "siyuan-checkin:/02-小驴打卡,/小驴打卡,/打卡|siyuan-home:/01-小驴管家,/小驴管家,/管家|siyuan-contacts:/小驴人脉,/人脉,/城市,/出差行程|siyuan-glean:/小驴拾遗,/拾遗,/读库数据库,/摘录导出|siyuan-lv-cards:/07-小驴闪卡,/小驴闪卡,/闪卡,/Obsidian SR,/Anki,/小驴闪卡/分享导入|siyuan-exam:/小驴考试,/考试,/题库中心|xiaolv-common:/小驴常用,/常用|siyuan-speed-switch:/小驴雷切,/雷切";
+export function getStandardSubdir(idOrAlias: string): string {
+    return (STANDARD_SUBDIR_MAP as Record<string, string>)[normalizeLvPluginId(idOrAlias)] || "";
+}
+export function resolveStandardSubdirCandidates(idOrAlias: string, subPath?: string): string[] {
+    const id = normalizeLvPluginId(idOrAlias), base = (STANDARD_SUBDIR_MAP as Record<string, string>)[id];
+    const clean = String(subPath || "").trim().replace(/\\+/g, "/").replace(/\/+/g, "/").replace(/^\/+|\/+$/g, "");
+    if (!base) return clean ? [`/${clean}`] : [];
+    const extra = (SUBDIR_ALIAS_PACK.split("|").find((x) => x.startsWith(`${id}:`))?.slice(id.length + 1).split(",")) || [];
+    return Array.from(new Set([base, ...extra])).map((p) => (clean ? `${p}/${clean}` : p));
+}
 export function isXiaoLvHubNotebook(name?: string): boolean {
     return lvEcosystem.isHubNotebook(name);
 }
@@ -4226,21 +3716,19 @@ function isIsolatedSettingsOrChildWindow(pluginHost?: unknown): boolean {
 }
 
 export const lvLaunchpad = {
-    openSettings: (tab?: string) => openQuickWorkspaceConfig(tab),
-    register: (item: LvLaunchpadItem) => getLaunchpadHub().register(item),
+    openSettings: (t?: string) => openQuickWorkspaceConfig(t),
+    register: (i: LvLaunchpadItem) => getLaunchpadHub().register(i),
     getItems: () => getLaunchpadHub().getItems(),
-    setPluginState: (id: string, state: "pinned" | "docked" | "hidden") => getLaunchpadHub().setPluginState(id, state),
-    movePluginOrder: (id: string, dir: "up" | "down") => getLaunchpadHub().movePluginOrder?.(id, dir) ?? false,
+    setPluginState: (id: string, s: "pinned" | "docked" | "hidden") => getLaunchpadHub().setPluginState(id, s),
+    movePluginOrder: (id: string, d: "up" | "down") => getLaunchpadHub().movePluginOrder?.(id, d) ?? false,
     resetPluginOrder: () => getLaunchpadHub().resetPluginOrder?.(),
     getPluginOrder: () => getLaunchpadHub().getPluginOrder?.() ?? [],
-    updateItem: (id: string, patch: Partial<LvLaunchpadItem>) => getLaunchpadHub().updateItem?.(id, patch),
-    executeAction: (id: string, name: string) => getLaunchpadHub().executeAction(id, name),
-    open: (mode?: "popover" | "center") => getLaunchpadHub().open(mode),
+    updateItem: (id: string, p: Partial<LvLaunchpadItem>) => getLaunchpadHub().updateItem?.(id, p),
+    executeAction: (id: string, n: string) => getLaunchpadHub().executeAction(id, n),
+    open: (m?: "popover" | "center") => getLaunchpadHub().open(m),
     close: () => getLaunchpadHub().close(),
     getTodaySummary: () => getTodaySummary(getLaunchpadHub().getItems()),
-    isMobileFrontend: () => isMobileFrontend(),
-    ensureMobileEntry: () => ensureMobileEntry(),
-    ensureDesktopEntry: () => ensureDesktopEntry(),
+    isMobileFrontend, ensureMobileEntry, ensureDesktopEntry,
     registerHostApi(api: { openTab?: (opts: any) => any; openMobileFileById?: (app: any, id: string, action?: any) => any; fetchSyncPost?: (url: string, data?: any) => Promise<any>; app?: unknown }) {
         if (typeof window === "undefined") return;
         const w = window as any; const prev = w.__LV_HOST_API__ || {};
@@ -4656,109 +4144,59 @@ function buildMobileBallButton(): boolean {
     };
 
     const pressStart = (x: number, y: number): void => {
-        startX = x; startY = y;
-        moved = false; dragging = false; suppressClick = false;
-        ball.classList.remove("lv-ball-idle");
-        ball.classList.add("lv-ball-pressing");
+        startX = x; startY = y; moved = dragging = suppressClick = false;
+        ball.classList.remove("lv-ball-idle"); ball.classList.add("lv-ball-pressing");
         clearLongPress();
         longPressTimer = window.setTimeout(() => {
             longPressTimer = undefined;
             if (moved) return;
-            suppressClick = true; // 长按切换沉浸态后，阻止松手触发 click 弹开底部罗盘坞
-            pos = { ...pos, immersive: !pos.immersive }; // 长按：切换沉浸半隐
-            persistBallPosition(pos);
-            applyBallPosition(ball, pos, false);
+            suppressClick = true;
+            pos = { ...pos, immersive: !pos.immersive };
+            persistBallPosition(pos); applyBallPosition(ball, pos, false);
             ball.classList.remove("lv-ball-pressing");
             hapticFeedback(12);
-            lvNotify.capsule({
-                source: "罗盘",
-                message: pos.immersive ? "🫧 悬浮球已切换为半隐沉浸态" : "🔘 悬浮球已恢复常亮态",
-                duration: 1800,
-                archive: false,
-            });
+            lvNotify.capsule({ source: "罗盘", message: pos.immersive ? "🫧 悬浮球已切换为半隐沉浸态" : "🔘 悬浮球已恢复常亮态", duration: 1800, archive: false });
         }, MOBILE_BALL_LONG_PRESS_MS);
         scheduleBallIdle(ball, pos);
     };
-
     const pressMove = (x: number, y: number): void => {
-        const dx = x - startX, dy = y - startY;
-        if (!moved && Math.hypot(dx, dy) > MOBILE_BALL_DRAG_SLOP_PX) {
-            moved = true; dragging = true;
-            clearLongPress();
-            ball.classList.remove("lv-ball-pressing");
-            ball.classList.add("lv-ball-dragging");
+        if (!moved && Math.hypot(x - startX, y - startY) > MOBILE_BALL_DRAG_SLOP_PX) {
+            moved = dragging = true; clearLongPress();
+            ball.classList.remove("lv-ball-pressing"); ball.classList.add("lv-ball-dragging");
         }
         if (!dragging) return;
         try {
             const vw = typeof window !== "undefined" && Number.isFinite(window.innerWidth) ? window.innerWidth : 390;
             const vh = typeof window !== "undefined" && Number.isFinite(window.innerHeight) ? window.innerHeight : 800;
-            const top = Math.min(vh - 88, Math.max(56, y));
+            const top = Math.min(vh - 88, Math.max(56, y)), yMin = 56 / vh;
             ball.style.top = `${top}px`;
-
-            const yMin = 56 / vh;
-            const yMax = Math.max(yMin, (vh - 88) / vh);
-            pos = { ...pos, edge: x < vw / 2 ? "left" : "right", yRatio: Math.min(yMax, Math.max(yMin, top / vh)) };
-            const ballLeft = Math.min(vw - 56, Math.max(10, Math.round(x - 23)));
-            ball.style.left = `${ballLeft}px`;
+            pos = { ...pos, edge: x < vw / 2 ? "left" : "right", yRatio: Math.min(Math.max(yMin, (vh - 88) / vh), Math.max(yMin, top / vh)) };
+            ball.style.left = `${Math.min(vw - 56, Math.max(10, Math.round(x - 23)))}px`;
             ball.classList.remove("lv-ball-edge-left", "lv-ball-edge-right");
             ball.classList.add(pos.edge === "right" ? "lv-ball-edge-right" : "lv-ball-edge-left");
-        } catch { /* ignore */ }
+        } catch {}
     };
-
     const pressEnd = (): void => {
-        clearLongPress();
-        ball.classList.remove("lv-ball-pressing");
+        clearLongPress(); ball.classList.remove("lv-ball-pressing");
         if (dragging) {
-            dragging = false;
-            suppressClick = true;
-            ball.classList.remove("lv-ball-dragging");
-            persistBallPosition(pos);
-            applyBallPosition(ball, pos, false);
-            hapticFeedback(6);
-            scheduleBallIdle(ball, pos);
-
-            try {
-                window.dispatchEvent(new CustomEvent("lv:launchpad:ball-moved", { detail: { edge: pos.edge, yRatio: pos.yRatio } }));
-            } catch { /* 事件不可用静默 */ }
+            dragging = false; suppressClick = true; ball.classList.remove("lv-ball-dragging");
+            persistBallPosition(pos); applyBallPosition(ball, pos, false); hapticFeedback(6); scheduleBallIdle(ball, pos);
+            try { window.dispatchEvent(new CustomEvent("lv:launchpad:ball-moved", { detail: { edge: pos.edge, yRatio: pos.yRatio } })); } catch {}
             return;
         }
         scheduleBallIdle(ball, pos);
     };
-
-    const pressCancel = (): void => {
-        clearLongPress();
-        dragging = false;
-        ball.classList.remove("lv-ball-pressing");
-        ball.classList.remove("lv-ball-dragging");
-    };
-
-    const supportsPointer = typeof window !== "undefined" && typeof (window as unknown as { PointerEvent?: unknown }).PointerEvent === "function";
-    if (supportsPointer) {
-        ball.addEventListener("pointerdown", (ev: PointerEvent) => {
-            if (ev.pointerType === "mouse" && ev.button !== 0) return;
-            try { ball.setPointerCapture?.(ev.pointerId); } catch { /* ignore */ }
-            pressStart(ev.clientX, ev.clientY);
-        });
-        ball.addEventListener("pointermove", (ev: PointerEvent) => {
-            if (!dragging && ev.buttons === 0 && ev.pointerType === "mouse") return;
-            pressMove(ev.clientX, ev.clientY);
-        });
-        ball.addEventListener("pointerup", () => pressEnd());
-        ball.addEventListener("pointercancel", () => pressCancel());
+    const pressCancel = (): void => { clearLongPress(); dragging = false; ball.classList.remove("lv-ball-pressing", "lv-ball-dragging"); };
+    if (typeof window !== "undefined" && typeof (window as any).PointerEvent === "function") {
+        ball.addEventListener("pointerdown", (ev: PointerEvent) => { if (ev.pointerType === "mouse" && ev.button !== 0) return; try { ball.setPointerCapture?.(ev.pointerId); } catch {} pressStart(ev.clientX, ev.clientY); });
+        ball.addEventListener("pointermove", (ev: PointerEvent) => { if (!dragging && ev.buttons === 0 && ev.pointerType === "mouse") return; pressMove(ev.clientX, ev.clientY); });
+        ball.addEventListener("pointerup", pressEnd);
+        ball.addEventListener("pointercancel", pressCancel);
     } else {
-
-        ball.addEventListener("touchstart", (ev: TouchEvent) => {
-            const t = ev.touches[0];
-            if (!t) return;
-            pressStart(t.clientX, t.clientY);
-        }, { passive: true });
-        ball.addEventListener("touchmove", (ev: TouchEvent) => {
-            const t = ev.touches[0];
-            if (!t) return;
-            pressMove(t.clientX, t.clientY);
-        }, { passive: true });
-        ball.addEventListener("touchend", () => pressEnd(), { passive: true });
-        ball.addEventListener("touchcancel", () => pressCancel(), { passive: true });
+        ball.addEventListener("touchstart", (ev: TouchEvent) => { const t = ev.touches[0]; if (t) pressStart(t.clientX, t.clientY); }, { passive: true });
+        ball.addEventListener("touchmove", (ev: TouchEvent) => { const t = ev.touches[0]; if (t) pressMove(t.clientX, t.clientY); }, { passive: true });
+        ball.addEventListener("touchend", pressEnd, { passive: true });
+        ball.addEventListener("touchcancel", pressCancel, { passive: true });
     }
 
     let lastBallClickTime = 0;
@@ -5062,69 +4500,57 @@ function stopMobileEntryHealSentinel(): void {
     if (w.__LV_MOBILE_ENTRY_HEAL__) { try { window.clearInterval(w.__LV_MOBILE_ENTRY_HEAL__); } catch { /* ignore */ } delete w.__LV_MOBILE_ENTRY_HEAL__; }
 }
 
+const clrTimerArr = (arr: number[]) => { arr.forEach((t) => { try { clearTimeout(t); } catch {} }); arr.length = 0; };
+const clrWinTimer = (id: any) => { if (id != null) try { clearTimeout(id); } catch {} };
+
 function ensureMobileEntry(): MobileEntryCleanup {
     if (typeof document === "undefined" || isIsolatedSettingsOrChildWindow() || !getLvEcosystemToggles().launchpad) return () => {};
     ensureStyles();
-    if (!isMobileFrontend()) return () => {}; // 桌面端完全 no-op，不挂任何计时器
+    if (!isMobileFrontend()) return () => {};
 
     const owners = getSharedMobileEntryOwners();
     const owner = `owner_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     owners.add(owner);
     const firstOwner = owners.size === 1;
-    mobileEntryRetryTimers.forEach((t) => { try { window.clearTimeout(t); } catch { /* ignore */ } });
-    mobileEntryRetryTimers = [];
+    clrTimerArr(mobileEntryRetryTimers);
     syncMobileEntryDom();
     if (firstOwner) {
         wireMobileSuppression();
-        wireMobileTopBarObserver(); // 挂载移动端顶栏 MutationObserver 持久自愈守护
-        startMobileEntryHealSentinel(); // 5s 低频哨兵：视图切换引发顶栏塌陷/恢复时自愈入口定位
-        maybeStartBedlineReminder(); // 睡前日报定时提醒随首个宿主启动（lvTicker 单例，全局一次）
+        wireMobileTopBarObserver();
+        startMobileEntryHealSentinel();
+        maybeStartBedlineReminder();
     }
     if (!mobileEntryFullyApplied()) {
-
         for (const delay of [800, 1500, 4000, 10000]) {
-            const tid = window.setTimeout(() => {
-                if (getSharedMobileEntryOwners().size === 0) return;
-                if (!mobileEntryFullyApplied()) syncMobileEntryDom();
-            }, delay);
-            mobileEntryRetryTimers.push(tid);
+            mobileEntryRetryTimers.push(window.setTimeout(() => {
+                if (getSharedMobileEntryOwners().size > 0 && !mobileEntryFullyApplied()) syncMobileEntryDom();
+            }, delay));
         }
     }
     return () => {
         owners.delete(owner);
-        mobileEntryRetryTimers.forEach((t) => { try { window.clearTimeout(t); } catch { /* ignore */ } });
-        mobileEntryRetryTimers = [];
-        if (owners.size > 0) return; // 仍有插件在世：公共入口与其他宿主的清理权保留
+        clrTimerArr(mobileEntryRetryTimers);
+        if (owners.size > 0) return;
         stopMobileEntryHealSentinel();
         try {
             mobileTopBarObserver?.disconnect();
             if (typeof window !== "undefined") {
-                const w = window as unknown as { __LV_MOBILE_TOPBAR_OBS__?: MutationObserver };
+                const w = window as any;
                 w.__LV_MOBILE_TOPBAR_OBS__?.disconnect();
                 delete w.__LV_MOBILE_TOPBAR_OBS__;
             }
-        } catch { /* ignore */ }
+        } catch {}
         mobileTopBarObserver = null;
         const bag = getLaunchpadRuntimeBag();
-        if (bag.mobileTopBarDebounceTimer !== null && bag.mobileTopBarDebounceTimer !== undefined) {
-            try { window.clearTimeout(bag.mobileTopBarDebounceTimer); } catch { /* ignore */ }
-            bag.mobileTopBarDebounceTimer = null;
-        }
-        if (Array.isArray(bag.mobileSyncRetryTimers) && bag.mobileSyncRetryTimers.length > 0) {
-            bag.mobileSyncRetryTimers.forEach((t) => { try { window.clearTimeout(t); } catch { /* ignore */ } });
-            bag.mobileSyncRetryTimers = [];
-        }
-        if (mobileEntryDebounceTimer !== null) {
-            try { window.clearTimeout(mobileEntryDebounceTimer); } catch { /* ignore */ }
-            mobileEntryDebounceTimer = null;
-        }
-        if (bag.ballIdleTimer !== undefined) { try { window.clearTimeout(bag.ballIdleTimer); } catch { /* ignore */ } bag.ballIdleTimer = undefined; }
+        clrWinTimer(bag.mobileTopBarDebounceTimer); bag.mobileTopBarDebounceTimer = null;
+        if (Array.isArray(bag.mobileSyncRetryTimers)) clrTimerArr(bag.mobileSyncRetryTimers);
+        clrWinTimer(mobileEntryDebounceTimer); mobileEntryDebounceTimer = null;
+        clrWinTimer(bag.ballIdleTimer); bag.ballIdleTimer = undefined;
         unwireMobileSuppression();
         unwireViewportWatch();
         cleanupSharedLaunchpadTickerIfIdle();
         bag.ballCurrentPos = undefined;
-        try { document.getElementById(MOBILE_ENTRY_ID)?.remove(); } catch { /* ignore */ }
-        try { document.getElementById(MOBILE_BALL_ID)?.remove(); } catch { /* ignore */ }
+        try { document.getElementById(MOBILE_ENTRY_ID)?.remove(); document.getElementById(MOBILE_BALL_ID)?.remove(); } catch {}
     };
 }
 
@@ -5653,84 +5079,47 @@ function wireDesktopToolbarObserver(): void {
 }
 
 function ensureDesktopEntry(): MobileEntryCleanup {
-    if (typeof document === "undefined" || isIsolatedSettingsOrChildWindow()) return () => {};
+    if (typeof document === "undefined" || isIsolatedSettingsOrChildWindow() || isMobileFrontend()) return () => {};
     ensureStyles();
-    if (isMobileFrontend()) return () => {};
     const owners = getSharedDesktopEntryOwners();
     const owner = `owner_desktop_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     owners.add(owner);
-    const firstOwner = owners.size === 1;
-    if (firstOwner) {
-        desktopEntryRetryTimers.forEach((t) => { try { if (typeof window !== "undefined") window.clearTimeout(t); else clearTimeout(t); } catch { /* ignore */ } });
-        desktopEntryRetryTimers = [];
+    if (owners.size === 1) {
+        clrTimerArr(desktopEntryRetryTimers);
         wireDesktopGlobalHotkey();
-        buildDesktopEntryButton(true); // 主动首挂载：绕过被动重建节流
+        buildDesktopEntryButton(true);
         for (const delay of [800, 2000, 5000]) {
-            const scheduleFn = typeof window !== "undefined" ? window.setTimeout : setTimeout;
-            const tid = Number(scheduleFn(() => {
-                if (getSharedDesktopEntryOwners().size === 0) return;
-                if (!document.getElementById(DESKTOP_ENTRY_ID)) buildDesktopEntryButton();
-            }, delay));
-            desktopEntryRetryTimers.push(tid);
+            const sched = typeof window !== "undefined" ? window.setTimeout : setTimeout;
+            desktopEntryRetryTimers.push(Number(sched(() => {
+                if (getSharedDesktopEntryOwners().size > 0 && !document.getElementById(DESKTOP_ENTRY_ID)) buildDesktopEntryButton();
+            }, delay)));
         }
         startCompassKeepAlive();
+    } else if (!document.getElementById(DESKTOP_ENTRY_ID)) {
+        buildDesktopEntryButton(true);
     } else {
-        if (!document.getElementById(DESKTOP_ENTRY_ID)) {
-
-            buildDesktopEntryButton(true);
-        } else {
-            scheduleTopBarConvergence(80);
-        }
+        scheduleTopBarConvergence(80);
     }
     return () => {
         owners.delete(owner);
-        desktopEntryRetryTimers.forEach((t) => { try { if (typeof window !== "undefined") window.clearTimeout(t); else clearTimeout(t); } catch { /* ignore */ } });
-        desktopEntryRetryTimers = [];
-
+        clrTimerArr(desktopEntryRetryTimers);
         if (owners.size > 0) return;
         stopCompassKeepAlive();
-        try {
-            desktopToolbarObserver?.disconnect();
-            if (typeof window !== "undefined") {
-                const w = window as unknown as { __LV_DESKTOP_TOOLBAR_OBS__?: MutationObserver; __LV_TOPBAR_CONVERGENCE_TIMER__?: number | null };
-                w.__LV_DESKTOP_TOOLBAR_OBS__?.disconnect();
-                delete w.__LV_DESKTOP_TOOLBAR_OBS__;
-                if (w.__LV_TOPBAR_CONVERGENCE_TIMER__ !== undefined && w.__LV_TOPBAR_CONVERGENCE_TIMER__ !== null) {
-                    try { window.clearTimeout(w.__LV_TOPBAR_CONVERGENCE_TIMER__); } catch { /* ignore */ }
-                    w.__LV_TOPBAR_CONVERGENCE_TIMER__ = null;
-                }
-            }
-        } catch { /* ignore */ }
+        const w = typeof window !== "undefined" ? (window as any) : null;
+        try { desktopToolbarObserver?.disconnect(); w?.__LV_DESKTOP_TOOLBAR_OBS__?.disconnect?.(); if (w) { delete w.__LV_DESKTOP_TOOLBAR_OBS__; clrWinTimer(w.__LV_TOPBAR_CONVERGENCE_TIMER__); w.__LV_TOPBAR_CONVERGENCE_TIMER__ = null; } } catch {}
         desktopToolbarObserver = null;
-        try {
-            desktopThemeObserver?.disconnect();
-            if (typeof window !== "undefined") {
-                const w = window as unknown as { __LV_DESKTOP_THEME_OBS__?: MutationObserver };
-                w.__LV_DESKTOP_THEME_OBS__?.disconnect();
-                delete w.__LV_DESKTOP_THEME_OBS__;
-            }
-        } catch { /* ignore */ }
+        try { desktopThemeObserver?.disconnect(); w?.__LV_DESKTOP_THEME_OBS__?.disconnect?.(); if (w) delete w.__LV_DESKTOP_THEME_OBS__; } catch {}
         desktopThemeObserver = null;
         const bag = getLaunchpadRuntimeBag();
-        const clr = (id: number | null | undefined) => {
-            if (id !== null && id !== undefined) {
-                try { if (typeof window !== "undefined") window.clearTimeout(id); else clearTimeout(id); } catch { /* ignore */ }
-            }
-        };
-        clr(bag.desktopToolbarDebounceTimer);
-        bag.desktopToolbarDebounceTimer = null;
-        clr(bag.desktopThemeDebounceTimer);
-        bag.desktopThemeDebounceTimer = null;
-        clr(bag.compassTrailingRetryTimer);
-        bag.compassTrailingRetryTimer = null;
-        if (bag.desktopGlobalHotkeyHandler && typeof window !== "undefined" && typeof window.removeEventListener === "function") {
-            window.removeEventListener("keydown", bag.desktopGlobalHotkeyHandler);
-        }
+        clrWinTimer(bag.desktopToolbarDebounceTimer); bag.desktopToolbarDebounceTimer = null;
+        clrWinTimer(bag.desktopThemeDebounceTimer); bag.desktopThemeDebounceTimer = null;
+        clrWinTimer(bag.compassTrailingRetryTimer); bag.compassTrailingRetryTimer = null;
+        if (bag.desktopGlobalHotkeyHandler && w?.removeEventListener) w.removeEventListener("keydown", bag.desktopGlobalHotkeyHandler);
         bag.desktopGlobalHotkeyHandler = null;
         bag.desktopGlobalHotkeyWired = false;
         cleanupSharedLaunchpadTickerIfIdle();
         closeDesktopLaunchpadPopover();
-        try { document.getElementById(DESKTOP_ENTRY_ID)?.remove(); } catch { /* ignore */ }
+        try { document.getElementById(DESKTOP_ENTRY_ID)?.remove(); } catch {}
     };
 }
 
@@ -5905,20 +5294,22 @@ export function iconIdCandidates(svgIcon: string): string[] {
     return Array.from(new Set(list));
 }
 
+function rcSync(m: string, ...a: any[]) { return runWithCompassChunk((c) => c[m](...a)); }
+async function rcAsync(m: string, ...a: any[]) { return await (await loadCompass())[m](...a); }
 export function buildLaunchpadPopoverHtml(items: ReadonlyArray<LvLaunchpadItem & { state: "pinned" | "docked" | "hidden" }>, isMobile: boolean, opts?: LvPopoverBuildOptions): string { return getInitializedChunkSync("lv-kit-compass")?.buildLaunchpadPopoverHtml(items, isMobile, opts) ?? ""; }
-export function openDesktopLaunchpadPopover(anchorEl?: HTMLElement | null): void { if (getLvEcosystemToggles().launchpad) runWithCompassChunk((c) => c.openDesktopLaunchpadPopover(anchorEl)); }
-export function openMobileSheet(): void { if (getLvEcosystemToggles().launchpad) runWithCompassChunk((c) => c.openMobileSheet()); }
+export function openDesktopLaunchpadPopover(anchorEl?: HTMLElement | null): void { if (getLvEcosystemToggles().launchpad) rcSync("openDesktopLaunchpadPopover", anchorEl); }
+export function openMobileSheet(): void { if (getLvEcosystemToggles().launchpad) rcSync("openMobileSheet"); }
 export function openConflictResolverDialog(): void { runWithReconcileChunk((c) => c.openConflictResolverDialog()); }
-export function openQuickNoteDialog(initialPrefix = ""): void { runWithCompassChunk((c) => c.openQuickNoteDialog(initialPrefix)); }
-export function openLifeLogDialog(): void { runWithCompassChunk((c) => c.openLifeLogDialog()); }
-export function openQuickWorkspaceConfig(initialTab = "topbar"): void { runWithCompassChunk((c) => c.openQuickWorkspaceConfig(initialTab)); }
-export function openTaskManager(): void { runWithCompassChunk((c) => c.openTaskManager()); }
-export async function openNewTask(): Promise<void> { return await (await loadCompass()).openNewTask(); }
-export async function reloadUI(): Promise<void> { return await (await loadCompass()).reloadUI(); }
-export async function randomWalk(): Promise<void> { return await (await loadCompass()).randomWalk(); }
-export async function pasteToDailyNote(): Promise<void> { return await (await loadCompass()).pasteToDailyNote(); }
-export async function openDiaryBottom(): Promise<void> { return await (await loadCompass()).openDiaryBottom(); }
-export async function compressAndPutImageFile(file: File | Blob, stampBase: string, idx: number): Promise<{ path: string; thumb: string } | null> { return await (await loadCompass()).compressAndPutImageFile(file, stampBase, idx); }
+export function openQuickNoteDialog(initialPrefix = ""): void { rcSync("openQuickNoteDialog", initialPrefix); }
+export function openLifeLogDialog(): void { rcSync("openLifeLogDialog"); }
+export function openQuickWorkspaceConfig(initialTab = "topbar"): void { rcSync("openQuickWorkspaceConfig", initialTab); }
+export function openTaskManager(): void { rcSync("openTaskManager"); }
+export function openNewTask(): Promise<void> { return rcAsync("openNewTask"); }
+export function reloadUI(): Promise<void> { return rcAsync("reloadUI"); }
+export function randomWalk(): Promise<void> { return rcAsync("randomWalk"); }
+export function pasteToDailyNote(): Promise<void> { return rcAsync("pasteToDailyNote"); }
+export function openDiaryBottom(): Promise<void> { return rcAsync("openDiaryBottom"); }
+export function compressAndPutImageFile(file: File | Blob, stampBase: string, idx: number): Promise<{ path: string; thumb: string } | null> { return rcAsync("compressAndPutImageFile", file, stampBase, idx); }
 
 export function showMessage(message: string, timeout = 3000, type: "info" | "error" = "info", source?: string): void {
     const raw = String(message ?? "");
@@ -5996,27 +5387,12 @@ function safeRequire<T = any>(moduleName: string): T | null {
 
 export function sanitizeLvUserError(err: unknown, fallback = "操作未完成，请稍后重试"): string {
     let raw = "";
-    try {
-        if (typeof err === "string") raw = err;
-        else if (err && typeof err === "object") {
-            const o = err as any;
-            raw = String(o.msg || o.message || "");
-        }
-    } catch { /* ignore */ }
+    try { raw = typeof err === "string" ? err : String((err as any)?.msg || (err as any)?.message || ""); } catch {}
     if (!raw) return fallback;
     if (isLvSyncLockError(raw)) return "思源正在同步数据，请稍候再试";
-    const cleaned = raw
-        .replace(/\[?\/api\/[a-z0-9_/-]+\]?/gi, "")
-        .replace(/\bkernel\s*error\b/gi, "")
-        .replace(/\(?\bcode\s*[:=：]\s*-?\d+\)?/gi, "")
-        .replace(/\bmsg\s*[:=：]/gi, "")
-        .replace(/\(\s*fatal\s*\)/gi, "")
-        .replace(/^[\s:：()\-.,]+|[\s:：()\-.,]+$/g, "")
-        .trim();
+    const cleaned = raw.replace(/\[?\/api\/[a-z0-9_/-]+\]?/gi, "").replace(/\bkernel\s*error\b|\(?\bcode\s*[:=：]\s*-?\d+\)?|\bmsg\s*[:=：]|\(\s*fatal\s*\)/gi, "").replace(/^[\s:：()\-.,]+|[\s:：()\-.,]+$/g, "").trim();
     if (!cleaned || /^(TypeError|Error|AbortError|NetworkError|Failed to fetch|HTTP\s+\d+)/i.test(cleaned)) {
-        if (/abort/i.test(raw)) return "操作已取消";
-        if (/fetch|network|timeout/i.test(raw)) return "连接服务超时，请稍后重试";
-        return fallback;
+        return /abort/i.test(raw) ? "操作已取消" : (/fetch|network|timeout/i.test(raw) ? "连接服务超时，请稍后重试" : fallback);
     }
     return cleaned.length > 80 ? `${cleaned.slice(0, 77)}...` : cleaned;
 }
@@ -6255,7 +5631,7 @@ interface LvDailyNotePromiseLockHub {
     flightMap: Map<string, Promise<DailyNoteSingleFlightResult | null>>;
     mutexMap: Map<string, Promise<unknown>>;
     acquireDailyNoteLock: (key?: string) => Promise<() => void>;
-    withDailyNoteLock: <T>(keyOrTask: string | (() => Promise<T>), maybeTask?: () => Promise<T>) => Promise<T>;
+    withDailyNoteLock: <T>(keyOrTask: string | ((ctx?: { token: string }) => Promise<T>), maybeTask?: (ctx?: { token: string }) => Promise<T>, lockOpts?: LvLockOptions) => Promise<T>;
 }
 
 const fallbackDailyNoteFlightMap = new Map<string, Promise<DailyNoteSingleFlightResult | null>>();
@@ -6296,16 +5672,11 @@ function getSharedDailyNotePromiseLock(): LvDailyNotePromiseLockHub {
         flightMap,
         mutexMap,
         acquireDailyNoteLock: (key = "daily-note") => acquireDailyNoteLockOnMap(mutexMap, key),
-        withDailyNoteLock: async <T>(keyOrTask: string | (() => Promise<T>), maybeTask?: () => Promise<T>): Promise<T> => {
+        withDailyNoteLock: async <T>(keyOrTask: string | ((ctx?: { token: string }) => Promise<T>), maybeTask?: (ctx?: { token: string }) => Promise<T>, lockOpts?: LvLockOptions): Promise<T> => {
             const key = typeof keyOrTask === "string" ? keyOrTask : "daily-note";
             const task = typeof keyOrTask === "function" ? keyOrTask : maybeTask;
             if (typeof task !== "function") return undefined as unknown as T;
-            const release = await acquireDailyNoteLockOnMap(mutexMap, key);
-            try {
-                return await task();
-            } finally {
-                release();
-            }
+            return await runWithCrossWindowMutex("daily", key, task, lockOpts ?? 20000, mutexMap);
         },
     };
     if (w) {
@@ -6319,10 +5690,11 @@ export function acquireDailyNoteLock(key = "daily-note"): Promise<() => void> {
 }
 
 export async function withDailyNoteLock<T>(
-    keyOrTask: string | (() => Promise<T>),
-    maybeTask?: () => Promise<T>
+    keyOrTask: string | ((ctx?: { token: string }) => Promise<T>),
+    maybeTask?: (ctx?: { token: string }) => Promise<T>,
+    lockOpts?: LvLockOptions
 ): Promise<T> {
-    return await getSharedDailyNotePromiseLock().withDailyNoteLock(keyOrTask, maybeTask);
+    return await getSharedDailyNotePromiseLock().withDailyNoteLock(keyOrTask, maybeTask, lockOpts);
 }
 
 const defaultDailyNoteBucket: DailyNoteCacheBucket = {
@@ -6362,26 +5734,23 @@ export function invalidateTodayDailyNoteCache(cacheScope?: object): void {
     bucket.docId = null;
 }
 
-export async function findTodayDailyNoteProbe(notebook?: string, opts?: LvDailyNoteResolveOptions): Promise<DailyNoteProbeResult>;
-export async function findTodayDailyNoteProbe(notebook?: string, d?: Date, opts?: LvDailyNoteResolveOptions): Promise<DailyNoteProbeResult>;
-export async function findTodayDailyNoteProbe(notebook?: string, optsOrDate?: LvDailyNoteResolveOptions | Date, extraOpts?: LvDailyNoteResolveOptions): Promise<DailyNoteProbeResult> {
-    const opts = optsOrDate instanceof Date ? { ...(extraOpts || {}), date: optsOrDate } : optsOrDate;
-    return await (await loadCompass()).findTodayDailyNoteProbe(notebook, opts);
+export function findTodayDailyNoteProbe(notebook?: string, opts?: LvDailyNoteResolveOptions): Promise<DailyNoteProbeResult>;
+export function findTodayDailyNoteProbe(notebook?: string, d?: Date, opts?: LvDailyNoteResolveOptions): Promise<DailyNoteProbeResult>;
+export function findTodayDailyNoteProbe(nb?: string, o?: LvDailyNoteResolveOptions | Date, e?: LvDailyNoteResolveOptions): Promise<DailyNoteProbeResult> {
+    return rcAsync("findTodayDailyNoteProbe", nb, o instanceof Date ? { ...(e || {}), date: o } : o);
 }
-export async function findTodayDailyNoteDocId(notebook?: string, opts?: LvDailyNoteResolveOptions): Promise<string | null>;
-export async function findTodayDailyNoteDocId(notebook?: string, d?: Date, opts?: LvDailyNoteResolveOptions): Promise<string | null>;
-export async function findTodayDailyNoteDocId(notebook?: string, optsOrDate?: LvDailyNoteResolveOptions | Date, extraOpts?: LvDailyNoteResolveOptions): Promise<string | null> {
-    const opts = optsOrDate instanceof Date ? { ...(extraOpts || {}), date: optsOrDate } : optsOrDate;
-    return await (await loadCompass()).findTodayDailyNoteDocId(notebook, opts);
+export function findTodayDailyNoteDocId(notebook?: string, opts?: LvDailyNoteResolveOptions): Promise<string | null>;
+export function findTodayDailyNoteDocId(notebook?: string, d?: Date, opts?: LvDailyNoteResolveOptions): Promise<string | null>;
+export function findTodayDailyNoteDocId(nb?: string, o?: LvDailyNoteResolveOptions | Date, e?: LvDailyNoteResolveOptions): Promise<string | null> {
+    return rcAsync("findTodayDailyNoteDocId", nb, o instanceof Date ? { ...(e || {}), date: o } : o);
 }
-export async function findOrCreateTodayDailyNoteDocId(notebook?: string, opts?: LvDailyNoteFindOrCreateOptions): Promise<string | null>;
-export async function findOrCreateTodayDailyNoteDocId(notebook?: string, d?: Date, opts?: LvDailyNoteFindOrCreateOptions): Promise<string | null>;
-export async function findOrCreateTodayDailyNoteDocId(notebook?: string, optsOrDate?: LvDailyNoteFindOrCreateOptions | Date, extraOpts?: LvDailyNoteFindOrCreateOptions): Promise<string | null> {
-    const opts = optsOrDate instanceof Date ? { ...(extraOpts || {}), date: optsOrDate } : optsOrDate;
-    return await (await loadCompass()).findOrCreateTodayDailyNoteDocId(notebook, opts);
+export function findOrCreateTodayDailyNoteDocId(notebook?: string, opts?: LvDailyNoteFindOrCreateOptions): Promise<string | null>;
+export function findOrCreateTodayDailyNoteDocId(notebook?: string, d?: Date, opts?: LvDailyNoteFindOrCreateOptions): Promise<string | null>;
+export function findOrCreateTodayDailyNoteDocId(nb?: string, o?: LvDailyNoteFindOrCreateOptions | Date, e?: LvDailyNoteFindOrCreateOptions): Promise<string | null> {
+    return rcAsync("findOrCreateTodayDailyNoteDocId", nb, o instanceof Date ? { ...(e || {}), date: o } : o);
 }
-export async function ensureXiaolvDiaryZone(docId: string, opts?: EnsureXiaolvDiaryZoneOptions): Promise<EnsureXiaolvDiaryZoneResult> {
-    return await (await loadCompass()).ensureXiaolvDiaryZone(docId, opts);
+export function ensureXiaolvDiaryZone(docId: string, opts?: EnsureXiaolvDiaryZoneOptions): Promise<EnsureXiaolvDiaryZoneResult> {
+    return rcAsync("ensureXiaolvDiaryZone", docId, opts);
 }
 export const XIAOLV_DIARY_ZONE_ATTR = "custom-lv-diary-zone";
 export const XIAOLV_DIARY_ZONE_HEADING = "#### 🐴 小驴记录";
@@ -6537,35 +5906,16 @@ export function buildXiaolvLifeLogAttrs(entry: XiaolvLifeLogEntry): Record<strin
     const cleanType = normalizeKitLifeLogType(entry.type);
     const cleanSource = String(entry.source || "lv-launchpad").trim() || "lv-launchpad";
     const cleanModule = String(entry.module || "lifelog").trim() || "lifelog";
-    const eventId = String(
-        entry.eventId ||
-        `ll-${cleanSource.replace(/[^a-zA-Z0-9_-]/g, "")}-${cleanModule.replace(/[^a-zA-Z0-9_-]/g, "")}-${dateStr.replace(/-/g, "")}-${timeStr.replace(/:/g, "")}-${Math.random().toString(36).slice(2, 8)}`
-    ).trim();
+    const eventId = String(entry.eventId || `ll-${cleanSource.replace(/[^a-zA-Z0-9_-]/g, "")}-${cleanModule.replace(/[^a-zA-Z0-9_-]/g, "")}-${dateStr.replace(/-/g, "")}-${timeStr.replace(/:/g, "")}-${Math.random().toString(36).slice(2, 8)}`).trim();
     const attrs: Record<string, string> = {
-        "custom-lifelog-type": cleanType,
-        "custom-lv-lifelog": "1",
-        "custom-lv-source": cleanSource,
-        "custom-lv-module": cleanModule,
-        "custom-lv-event-id": eventId,
-        "custom-lv-date": dateStr,
+        "custom-lifelog-type": cleanType, "custom-lv-lifelog": "1",
+        "custom-lv-source": cleanSource, "custom-lv-module": cleanModule,
+        "custom-lv-event-id": eventId, "custom-lv-date": dateStr,
     };
-    if (entry.target !== undefined && String(entry.target).trim() !== "") {
-        attrs["custom-lv-target"] = String(entry.target).trim();
+    for (const [k, val] of [["target", entry.target], ["amount", entry.amount], ["quantity", entry.quantity], ["odometer", entry.odometer]] as const) {
+        if (val !== undefined && String(val).trim() !== "") attrs[`custom-lv-${k}`] = String(val).trim();
     }
-    if (entry.amount !== undefined && String(entry.amount).trim() !== "") {
-        attrs["custom-lv-amount"] = String(entry.amount).trim();
-    }
-    if (entry.quantity !== undefined && String(entry.quantity).trim() !== "") {
-        attrs["custom-lv-quantity"] = String(entry.quantity).trim();
-    }
-    if (entry.odometer !== undefined && String(entry.odometer).trim() !== "") {
-        attrs["custom-lv-odometer"] = String(entry.odometer).trim();
-    }
-    if (entry.extraAttrs) {
-        for (const [k, v] of Object.entries(entry.extraAttrs)) {
-            attrs[k] = v;
-        }
-    }
+    if (entry.extraAttrs) Object.assign(attrs, entry.extraAttrs);
     return validateKitCustomAttrMap(attrs);
 }
 
@@ -6603,15 +5953,9 @@ export function parseXiaolvLifeLogBlock(block: {
     return getInitializedChunkSync("lv-kit-compass")?.parseXiaolvLifeLogBlock?.(block) ?? null;
 }
 
-export async function appendMarkdownToDailyNote(markdown: string, notebook?: string, opts?: any) {
-    return await (await loadCompass()).appendMarkdownToDailyNote(markdown, notebook, opts);
-}
-export async function appendXiaolvLifeLogToDailyNote(entry: XiaolvLifeLogEntry, opts?: any) {
-    return await (await loadCompass()).appendXiaolvLifeLogToDailyNote(entry, opts);
-}
-export async function queryXiaolvLifeLogs(filter?: any) {
-    return await (await loadCompass()).queryXiaolvLifeLogs(filter);
-}
+export function appendMarkdownToDailyNote(markdown: string, notebook?: string, opts?: any) { return rcAsync("appendMarkdownToDailyNote", markdown, notebook, opts); }
+export function appendXiaolvLifeLogToDailyNote(entry: XiaolvLifeLogEntry, opts?: any) { return rcAsync("appendXiaolvLifeLogToDailyNote", entry, opts); }
+export function queryXiaolvLifeLogs(filter?: any) { return rcAsync("queryXiaolvLifeLogs", filter); }
 
 export async function appendQuickNoteToDailyNote(
     textOrOpts: string | { text: string; notebook?: string; tags?: string[]; source?: string; module?: string },
@@ -6733,26 +6077,12 @@ function getOmnisearchHub(): LvOmnisearchHub {
 }
 
 export const lvOmnisearch = {
-    registerProvider(pluginName: string, provider: LvSearchProvider): () => void {
-        return getOmnisearchHub().registerProvider(pluginName, provider);
-    },
-
-    search(keyword: string): Promise<LvSearchResultItem[]> {
-        return getOmnisearchHub().search(keyword);
-    },
-
-    searchStream(
-        keyword: string,
-        onUpdate: (hits: LvSearchResultItem[], status: LvOmnisearchStreamStatus) => void
-    ): Promise<LvSearchResultItem[]> {
+    registerProvider: (pluginName: string, provider: LvSearchProvider): () => void => getOmnisearchHub().registerProvider(pluginName, provider),
+    search: (keyword: string): Promise<LvSearchResultItem[]> => getOmnisearchHub().search(keyword),
+    searchStream(keyword: string, onUpdate: (hits: LvSearchResultItem[], status: LvOmnisearchStreamStatus) => void): Promise<LvSearchResultItem[]> {
         const hub = getOmnisearchHub();
-        if (typeof hub.searchStream === "function") {
-            return hub.searchStream(keyword, onUpdate);
-        }
-        return hub.search(keyword).then((hits) => {
-            onUpdate(hits, { done: true, pending: 0, total: 1 });
-            return hits;
-        });
+        if (typeof hub.searchStream === "function") return hub.searchStream(keyword, onUpdate);
+        return hub.search(keyword).then((hits) => { onUpdate(hits, { done: true, pending: 0, total: 1 }); return hits; });
     }
 };
 
@@ -7274,67 +6604,46 @@ function ensureNoticeKitAiHubMounted(): any {
     const stats = { activeRequests: 0, totalRequests: 0, fallbackCount: 0 };
     const api = {
         protocol: 200,
-        async runTask(hubPayload: any): Promise<any> {
+        async runTask(p: any): Promise<any> {
             stats.activeRequests++; stats.totalRequests++;
             try {
-                if (hubPayload?.requiresBatchConfirm === true || hubPayload?.batchMutation) {
-                    const gateRouter = w?.getSharedAiRouter?.();
-                    if (typeof gateRouter?.assertTier4BatchAuthorized !== "function") throw new Tier4AuthorizationError("Tier 4 authorization gate unavailable; batch request rejected");
-                    gateRouter.assertTier4BatchAuthorized(hubPayload?.batchMutation, hubPayload?.batchAuth);
+                if (p?.requiresBatchConfirm === true || p?.batchMutation) {
+                    const gr = w?.getSharedAiRouter?.();
+                    if (typeof gr?.assertTier4BatchAuthorized !== "function") throw new Tier4AuthorizationError("Tier 4 authorization gate unavailable; batch request rejected");
+                    gr.assertTier4BatchAuthorized(p?.batchMutation, p?.batchAuth);
                 }
-                const piiPolicy = hubPayload?.piiPolicy === "none" ? "none" : (hubPayload?.piiPolicy === "strict" ? "strict" : "standard");
-                const ctx = hubPayload?.context || {};
-                const focusRaw = String(ctx.focusBlockContent || "");
-                const focus = (piiPolicy === "none" ? focusRaw : focusRaw
-                    .replace(/\b(sk-[a-zA-Z0-9_-]{20,}|ghp_[a-zA-Z0-9]{30,}|Bearer\s+[a-zA-Z0-9._-]{20,})\b/g, "[KEY_REDACTED]")
-                    .replace(/(?<!\d)(1[3-9]\d)(\d{4})(\d{4})(?!\d)/g, "$1****$3")).slice(0, 12000);
-                const docAttributes = ctx.docAttributes || hubPayload?.docAttributes || {};
-                const text = focus.slice(0, 12000);
-                const prefTier = hubPayload?.preferredTier;
-                const taskType = hubPayload?.taskType || "chat";
-                const templateId = taskType === "block_skill" ? "T6" : "T1";
+                const pii = p?.piiPolicy === "none" ? "none" : (p?.piiPolicy === "strict" ? "strict" : "standard");
+                const ctx = p?.context || {}, focusRaw = String(ctx.focusBlockContent || "");
+                const text = (pii === "none" ? focusRaw : focusRaw.replace(/\b(sk-[a-zA-Z0-9_-]{20,}|ghp_[a-zA-Z0-9]{30,}|Bearer\s+[a-zA-Z0-9._-]{20,})\b/g, "[KEY_REDACTED]").replace(/(?<!\d)(1[3-9]\d)(\d{4})(\d{4})(?!\d)/g, "$1****$3")).slice(0, 12000);
+                const docAttributes = ctx.docAttributes || p?.docAttributes || {};
+                const prefTier = p?.preferredTier, taskType = p?.taskType || "chat", tid = taskType === "block_skill" ? "T6" : "T1";
                 const prefProv = prefTier === "siyuan_editor" || prefTier === "siyuan_legacy" ? "siyuan" : prefTier;
-                const mkRes = (tid: string, headline: string, state: string, outcome: any, blocks: any[], extraMeta: any) => ({
-                    templateId: tid, headline, state, outcome,
-                    controls: { canStop: false, canBackground: false, canRetry: true },
-                    evidence: [] as any[], blocks, actions: [] as any[],
-                    meta: { promptId: hubPayload?.promptId || "legacy", promptVersion: hubPayload?.promptVersion || 1, generatedAt: new Date().toISOString(), sourceHash: focusRaw.slice(0, 16), aiSourceAttr: "editor", savedToDisk: false, ...extraMeta },
+                const mk = (id: string, headline: string, state: string, outcome: any, blocks: any[], extra: any) => ({
+                    templateId: id, headline, state, outcome, controls: { canStop: false, canBackground: false, canRetry: true }, evidence: [] as any[], blocks, actions: [] as any[],
+                    meta: { promptId: p?.promptId || "legacy", promptVersion: p?.promptVersion || 1, generatedAt: new Date().toISOString(), sourceHash: focusRaw.slice(0, 16), aiSourceAttr: "editor", savedToDisk: false, ...extra },
                 });
-                if (hubPayload?.signal?.aborted) return mkRes("T6", "已取消，未发起写回", "done", { cancelReason: hubPayload?.cancelReasonHint || "user", completeness: 0 }, [], { provider: "siyuan_editor", model: "aborted", errorReason: "aborted" });
+                if (p?.signal?.aborted) return mk("T6", "已取消，未发起写回", "done", { cancelReason: p?.cancelReasonHint || "user", completeness: 0 }, [], { provider: "siyuan_editor", model: "aborted", errorReason: "aborted" });
                 const router = w?.getSharedAiRouter?.();
                 if (router?.chat) {
-                    const res = await router.chat({ messages: [{ role: "user", content: text }], taskType, preferredProvider: prefProv, preferredTier: prefTier, allowPublicFree: taskType === "block_skill" ? false : hubPayload?.allowFreePool === true, source: hubPayload?.sourcePlugin, expectedOrigin: hubPayload?.expectedOrigin, signal: hubPayload?.signal, onChunk: hubPayload?.onChunk, capability: hubPayload?.capability, promptId: hubPayload?.promptId, promptVersion: hubPayload?.promptVersion, piiPolicy, docAttributes });
-                    return mkRes(templateId, res.ok ? "已完成" : "已降级本地草稿", res.ok ? "done" : "failedFallback", { completeness: res.ok ? 1 : 0 }, res.content ? [{ type: "markdown", text: res.content }] : [], { provider: res.provider === "siyuan" ? "siyuan_editor" : res.provider, model: res.model, offlineDegraded: !res.ok, errorReason: res.error });
+                    const r = await router.chat({ messages: [{ role: "user", content: text }], taskType, preferredProvider: prefProv, preferredTier: prefTier, allowPublicFree: taskType === "block_skill" ? false : p?.allowFreePool === true, source: p?.sourcePlugin, expectedOrigin: p?.expectedOrigin, signal: p?.signal, onChunk: p?.onChunk, capability: p?.capability, promptId: p?.promptId, promptVersion: p?.promptVersion, piiPolicy: pii, docAttributes });
+                    return mk(tid, r.ok ? "已完成" : "已降级本地草稿", r.ok ? "done" : "failedFallback", { completeness: r.ok ? 1 : 0 }, r.content ? [{ type: "markdown", text: r.content }] : [], { provider: r.provider === "siyuan" ? "siyuan_editor" : r.provider, model: r.model, offlineDegraded: !r.ok, errorReason: r.error });
                 }
-                if (prefProv && prefProv !== "siyuan" && prefProv !== "rule_fallback") assertLvAiChannelAllowed({ source: hubPayload?.sourcePlugin, channel: prefProv, expectedOrigin: hubPayload?.expectedOrigin });
+                if (prefProv === "rule_fallback") return mk(tid, "当前离线或通道不可用", "failedFallback", { completeness: 0 }, [], { provider: "rule_fallback", model: "local-heuristic-engine", offlineDegraded: true, errorReason: "offline_fallback" });
+                if (prefProv && prefProv !== "siyuan") assertLvAiChannelAllowed({ source: p?.sourcePlugin, channel: prefProv, expectedOrigin: p?.expectedOrigin });
                 const aiChunk = await loadLvKitChunk("lv-kit-ai-hub").catch((): any => null);
-                const syContent = aiChunk ? await aiChunk.lvEditorChatFallback(text, hubPayload?.signal, true) : "";
-                if (syContent) return mkRes(templateId, "已完成", "done", { completeness: 1 }, [{ type: "markdown", text: syContent }], { provider: "siyuan_editor", model: "siyuan-editor", offlineDegraded: false });
-                return mkRes("T6", "当前离线或通道不可用", "failedFallback", { completeness: 0 }, [], { provider: "rule_fallback", model: "local-heuristic-engine", offlineDegraded: true, errorReason: "offline_fallback" });
+                const syContent = aiChunk ? await aiChunk.lvEditorChatFallback(text, p?.signal, true) : "";
+                if (syContent) return mk(tid, "已完成", "done", { completeness: 1 }, [{ type: "markdown", text: syContent }], { provider: "siyuan_editor", model: "siyuan-editor", offlineDegraded: false });
+                return mk("T6", "当前离线或通道不可用", "failedFallback", { completeness: 0 }, [], { provider: "rule_fallback", model: "local-heuristic-engine", offlineDegraded: true, errorReason: "offline_fallback" });
             } finally { stats.activeRequests = Math.max(0, stats.activeRequests - 1); }
         },
-        async runBlockSkill(skillOpts: any): Promise<any> {
-            return api.runTask({
-                requestId: `blk-${skillOpts?.blockId || "0"}-${Date.now()}`,
-                generationNonce: 1,
-                sourcePlugin: skillOpts?.sourcePlugin || "lv-block-assistant",
-                capability: skillOpts?.capability || "L3",
-                taskType: "block_skill",
-                promptId: `block-skill:${skillOpts?.skillId || "default"}`,
-                promptVersion: 1,
-                context: {
-                    focusBlockContent: skillOpts?.focusBlockContent || `[${skillOpts?.blockType}] ${skillOpts?.blockId}`,
-                    docAttributes: { blockId: skillOpts?.blockId, blockType: skillOpts?.blockType },
-                },
-                piiPolicy: skillOpts?.piiPolicy || "standard",
-                allowFreePool: false,
-                requiresBatchConfirm: skillOpts?.requiresBatchConfirm,
-                batchMutation: skillOpts?.batchMutation,
-                batchAuth: skillOpts?.batchAuth,
-                signal: skillOpts?.signal,
-                onChunk: skillOpts?.onChunk,
-            });
-        },
+        runBlockSkill: (so: any) => api.runTask({
+            requestId: `blk-${so?.blockId || "0"}-${Date.now()}`, generationNonce: 1,
+            sourcePlugin: so?.sourcePlugin || "lv-block-assistant", capability: so?.capability || "L3", taskType: "block_skill",
+            promptId: `block-skill:${so?.skillId || "default"}`, promptVersion: 1,
+            context: { focusBlockContent: so?.focusBlockContent || `[${so?.blockType}] ${so?.blockId}`, docAttributes: { blockId: so?.blockId, blockType: so?.blockType } },
+            piiPolicy: so?.piiPolicy || "standard", allowFreePool: false,
+            requiresBatchConfirm: so?.requiresBatchConfirm, batchMutation: so?.batchMutation, batchAuth: so?.batchAuth, signal: so?.signal, onChunk: so?.onChunk,
+        }),
         getStats: () => ({ ...stats }),
     };
     if (w) w.__LV_AI_HUB__ = api;
@@ -7373,17 +6682,10 @@ export function sanitizeHPath(rawPath: string, fallback = "/未命名"): string 
 
 export function getCleanBlockText(el: HTMLElement | null | undefined): string {
     if (!el) return "";
-    const stripZws = (s: string) => s.replace(/[\u200B-\u200D\uFEFF]/g, "").trim();
-    const edit = el.querySelector<HTMLElement>(':scope > [contenteditable="true"]')
-        || el.querySelector<HTMLElement>('[contenteditable="true"]');
-    if (edit) {
-        const clone = edit.cloneNode(true) as HTMLElement;
-        clone.querySelectorAll(".protyle-attr, .protyle-action, .protyle-gutters, .lv-card-badge-pill, .protyle-action__drag, .protyle-action__menu").forEach(n => n.remove());
-        return stripZws(clone.textContent || "");
-    }
-    const clone = el.cloneNode(true) as HTMLElement;
+    const src = el.querySelector<HTMLElement>(':scope > [contenteditable="true"]') || el.querySelector<HTMLElement>('[contenteditable="true"]') || el;
+    const clone = src.cloneNode(true) as HTMLElement;
     clone.querySelectorAll(".protyle-attr, .protyle-action, .protyle-gutters, .lv-card-badge-pill, .protyle-action__drag, .protyle-action__menu").forEach(n => n.remove());
-    return stripZws(clone.textContent || "");
+    return (clone.textContent || "").replace(/[\u200B-\u200D\uFEFF]/g, "").trim();
 }
 
 const LV_BLOCK_ASSIST_EXCLUDED_SUBTREE_CLASSES = [
@@ -7444,9 +6746,7 @@ function hasClassInAncestors(el: Element | null | undefined, classNames: readonl
 function isInsidePluginReviewOrPreviewSubtree(el: Element | null | undefined): boolean {
     if (!el) return false;
     try {
-        if (typeof el.closest === "function" && el.closest(".lv-review, .lv-cards-root, .lv-card-content, .lv-peek-body, .lv-detail-preview")) {
-            return true;
-        }
+        if (typeof el.closest === "function" && el.closest(LV_BLOCK_ASSIST_NON_EDITABLE_PLUGIN_CLASSES.map(c => `.${c}`).join(","))) return true;
     } catch { /* ignore */ }
     return hasClassInAncestors(el, LV_BLOCK_ASSIST_NON_EDITABLE_PLUGIN_CLASSES);
 }
@@ -7615,22 +6915,17 @@ export interface BlockMorphTarget {
 }
 
 export const BLOCK_MORPH_TARGETS: readonly BlockMorphTarget[] = ([
-    ["paragraph", "普通正文", "¶", "0", "basic", (c: string) => c],
-    ["task", "待办任务", "☑", "T", "basic", (c: string) => `* [ ] ${c}`],
-    ["list", "无序列表", "•", "U", "basic", (c: string) => `* ${c}`],
-    ["ordered-list", "有序列表", "1.", "O", "basic", (c: string) => `1. ${c}`],
-    ["h1", "一级标题", "H1", "1", "heading", (c: string) => `# ${c}`],
-    ["h2", "二级标题", "H2", "2", "heading", (c: string) => `## ${c}`],
-    ["h3", "三级标题", "H3", "3", "heading", (c: string) => `### ${c}`],
-    ["h4", "四级标题", "H4", "4", "heading", (c: string) => `#### ${c}`],
-    ["h5", "五级标题", "H5", "5", "heading", (c: string) => `##### ${c}`],
-    ["h6", "六级标题", "H6", "6", "heading", (c: string) => `###### ${c}`],
-    ["quote", "引述高亮", "❝", "Q", "container", (c: string) => c.split(/\r?\n/).map(l => l.trim() ? `> ${l}` : ">").join("\n")],
-    ["callout", "提示块", "💡", "N", "container", (c: string) => `> [!NOTE]\n> ${c}`],
-    ["code", "代码块", "</>", "C", "container", (c: string) => "```\n" + c + "\n```"],
-    ["math", "数学公式", "∑", "M", "container", (c: string) => "$$\n" + c + "\n$$"],
-    ["superblock", "超级块", "⊞", "S", "container", (c: string) => `{{{\n${c}\n}}}`],
-] as const).map(([id, name, glyph, shortcut, category, formatMarkdown]) => ({ id, name, glyph, shortcut, category, description: name, formatMarkdown }));
+    ["paragraph", "普通正文", "¶", "0", 0, (c: string) => c],
+    ["task", "待办任务", "☑", "T", 0, (c: string) => `* [ ] ${c}`],
+    ["list", "无序列表", "•", "U", 0, (c: string) => `* ${c}`],
+    ["ordered-list", "有序列表", "1.", "O", 0, (c: string) => `1. ${c}`],
+    ...([1, 2, 3, 4, 5, 6] as const).map((n) => [`h${n}`, `${"一二三四五六"[n - 1]}级标题`, `H${n}`, `${n}`, 1, (c: string) => `${"#".repeat(n)} ${c}`] as const),
+    ["quote", "引述高亮", "❝", "Q", 2, (c: string) => c.split(/\r?\n/).map(l => l.trim() ? `> ${l}` : ">").join("\n")],
+    ["callout", "提示块", "💡", "N", 2, (c: string) => `> [!NOTE]\n> ${c}`],
+    ["code", "代码块", "</>", "C", 2, (c: string) => "```\n" + c + "\n```"],
+    ["math", "数学公式", "∑", "M", 2, (c: string) => "$$\n" + c + "\n$$"],
+    ["superblock", "超级块", "⊞", "S", 2, (c: string) => `{{{\n${c}\n}}}`],
+] as const).map(([id, name, glyph, shortcut, catIdx, formatMarkdown]) => ({ id, name, glyph, shortcut, category: (["basic", "heading", "container"] as const)[catIdx]!, description: name, formatMarkdown }));
 
 export function extractCoreMarkdown(rawMd: string): string {
     if (!rawMd || typeof rawMd !== "string") return "";
@@ -7968,70 +7263,37 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
             };
         },
         openMenu(blockID: string, anchor: HTMLElement): void {
-            if (!readBlockAssistantEnabled()) return;
-            if (anchor && isInsidePluginReviewOrPreviewSubtree(anchor)) return;
+            if (!readBlockAssistantEnabled() || (anchor && isInsidePluginReviewOrPreviewSubtree(anchor))) return;
             const fn = ba.openFn || (ba.leader ? builtinFallbackOpenMenuFn : null);
-            if (fn) {
-                fn(blockID, anchor);
-            }
+            fn?.(blockID, anchor);
         },
-        getStoreConfig(): BlockActionStoreConfig {
-            return readStoreConfigFromStorage();
-        },
-        saveStoreConfig(config: BlockActionStoreConfig): void {
-            writeStoreConfigToStorage(config);
-        },
-        resetStoreConfig(): BlockActionStoreConfig {
-            const c = getInitializedChunkSync("lv-kit-ba-store");
-            if (c?.resetStoreConfigToDefault) return c.resetStoreConfigToDefault();
-            const def = defaultBaStoreConfig();
-            writeStoreConfigToStorage(def);
-            return def;
-        },
-        getDoubleClickActionId(): string {
-            return getDoubleClickActionIdInternal();
-        },
-        setDoubleClickActionId(actionId: string): string {
-            const cur = readStoreConfigFromStorage();
-            const normalized = normalizeDoubleClickActionId(actionId);
-            writeStoreConfigToStorage({
-                ...cur,
-                doubleClickActionId: normalized,
-            });
-            return normalized;
-        },
-        executeDoubleClickAction(blockID: string, snapshot?: BlockSnapshot | null) {
-            return executeDoubleClickActionInternal(blockID, snapshot || null);
-        },
+        getStoreConfig: () => readStoreConfigFromStorage(),
+        saveStoreConfig: (c: BlockActionStoreConfig) => writeStoreConfigToStorage(c),
+        resetStoreConfig: () => { const c = getInitializedChunkSync("lv-kit-ba-store"); if (c?.resetStoreConfigToDefault) return c.resetStoreConfigToDefault(); const def = defaultBaStoreConfig(); writeStoreConfigToStorage(def); return def; },
+        getDoubleClickActionId: () => getDoubleClickActionIdInternal(),
+        setDoubleClickActionId: (id: string) => { const n = normalizeDoubleClickActionId(id); writeStoreConfigToStorage({ ...readStoreConfigFromStorage(), doubleClickActionId: n }); return n; },
+        executeDoubleClickAction: (id: string, snap?: BlockSnapshot | null) => executeDoubleClickActionInternal(id, snap || null),
         openStoreDialog,
         scanPlugins,
-        getScanCacheStatus() { return getInitializedChunkSync("lv-kit-ba-store")?.getScanCacheStatus?.() ?? { lastScanTime: 0, scanCount: 0, fingerprint: "", ttlMs: 5000 }; },
+        getScanCacheStatus: () => getInitializedChunkSync("lv-kit-ba-store")?.getScanCacheStatus?.() ?? { lastScanTime: 0, scanCount: 0, fingerprint: "", ttlMs: 5000 },
     };
 
     if (typeof window !== "undefined") {
-        (window as any).__LV_BLOCK_ASSISTANT_HUB__ = hub;
-        (window as any).__LV_BA_SET_ENABLED__ = setBlockAssistantEnabledInternal;
-        (window as any).__LV_BA_CANCEL_SCHEDULE__ = () => getInitializedChunkSync("lv-kit-ba-store")?.cancelPendingCapsuleSchedule?.();
-        (window as any).__LV_BA_UNMOUNT__ = (destroy?: boolean) => getInitializedChunkSync("lv-kit-ba-store")?.unmountSharedCapsule?.(destroy);
-        (window as any).LvBlockAssistant = Object.assign({
+        const wAny = window as any;
+        wAny.__LV_BLOCK_ASSISTANT_HUB__ = hub;
+        wAny.__LV_BA_SET_ENABLED__ = setBlockAssistantEnabledInternal;
+        wAny.__LV_BA_CANCEL_SCHEDULE__ = () => getInitializedChunkSync("lv-kit-ba-store")?.cancelPendingCapsuleSchedule?.();
+        wAny.__LV_BA_UNMOUNT__ = (d?: boolean) => getInitializedChunkSync("lv-kit-ba-store")?.unmountSharedCapsule?.(d);
+        wAny.LvBlockAssistant = Object.assign({
             registerAction: (a: UniversalBlockAction) => hub.register(a),
             getBlockSnapshot: (id: string, el?: HTMLElement | null) => buildBlockSnapshot(id, el),
             executeAction: async (actionId: string, blockID: string, snapshot?: any) => {
-                const snap = resolveBlockSnapshot(snapshot || blockID);
-                const act = hub.getActions().find(a => a.id === normalizeBlockActionId(actionId));
-                if (!act || act.installed === false || !isActionAllowedForSnapshot(act, snap)) {
-                    if (snap?.isReadOnly) showMessage("当前文档处于只读状态，已拦截写入操作", 1800, "info", "块助手");
-                    return;
-                }
-                if (typeof act.execute === "function") await act.execute(blockID, snap);
+                const snap = resolveBlockSnapshot(snapshot || blockID), act = hub.getActions().find(a => a.id === normalizeBlockActionId(actionId));
+                if (!act || act.installed === false || !isActionAllowedForSnapshot(act, snap)) { if (snap?.isReadOnly) showMessage("当前文档处于只读状态，已拦截写入操作", 1800, "info", "块助手"); return; }
+                await act.execute?.(blockID, snap);
             },
             scanInstalledPlugins: (f?: boolean) => hub.scanPlugins(f),
-            getSharedCapsuleStatus: () => getInitializedChunkSync("lv-kit-ba-store")?.getSharedCapsuleStatus?.() ?? {
-                wired: false,
-                mounted: false,
-                activeBlockId: null,
-                cardsLeaderActive: isCardsLeaderActive(),
-            },
+            getSharedCapsuleStatus: () => getInitializedChunkSync("lv-kit-ba-store")?.getSharedCapsuleStatus?.() ?? { wired: false, mounted: false, activeBlockId: null, cardsLeaderActive: isCardsLeaderActive() },
             openTypePicker: (id: string, anchor?: HTMLElement | null) => openBlockTypeMorphPicker(id, anchor),
             morphType: (id: string, t: string) => morphBlockTypeTo(id, t),
             morphTargets: BLOCK_MORPH_TARGETS,
@@ -8045,24 +7307,25 @@ function baSafe<T>(fn: (h: UniversalBlockAssistantHub) => T, fb: T): T {
     try { return fn(getBlockAssistantHub()); } catch { return fb; }
 }
 
+const baCall = <K extends keyof UniversalBlockAssistantHub>(k: K, fb: any) => (...a: any[]) => baSafe((h: any) => h[k]?.(...a) ?? fb, fb);
 export const lvBlockAssistant = {
     hotkey: "Alt+B" as const,
     isEnabled: () => baSafe(h => h.isEnabled(), readBlockAssistantEnabled()),
     setEnabled(next: boolean) { baSafe(h => h.setEnabled(next), undefined); if (!getInitializedChunkSync("lv-kit-ba-store")) writeBlockAssistantEnabled(Boolean(next)); },
-    dispose: () => baSafe(h => h.dispose(), undefined),
-    onDisable: (cb: () => void) => baSafe(h => h.onDisable?.(cb) ?? (() => {}), () => {}),
-    registerBadgeProvider: (id: string, fn: LvBaBadgeProvider) => baSafe(h => h.registerBadgeProvider?.(id, fn) ?? (() => {}), () => {}),
-    refreshCapsule: (blockID?: string) => baSafe(h => h.refreshCapsule?.(blockID), undefined),
-    registerAction: (action: UniversalBlockAction) => baSafe(h => h.register(action), () => {}),
+    dispose: baCall("dispose", undefined),
+    onDisable: baCall("onDisable", () => {}),
+    registerBadgeProvider: baCall("registerBadgeProvider", () => {}),
+    refreshCapsule: baCall("refreshCapsule", undefined),
+    registerAction: baCall("register", () => {}),
     getActions: (force = false) => baSafe(h => h.getActions(force), Array.from(getBaSharedState().sharedBlockActions.values())),
-    getEnabledActions: (force = false, snapshot?: BlockSnapshot | string | null) => baSafe(h => h.getEnabledActions(force, snapshot), []),
-    getPinnedActions: (force = false, snapshot?: BlockSnapshot | string | null) => baSafe(h => h.getPinnedActions(force, snapshot), []),
-    getAvailableActions: (blockIDOrSnapshot: BlockSnapshot | string, force = false) => baSafe(h => h.getAvailableActions?.(blockIDOrSnapshot, force) ?? [], []),
+    getEnabledActions: baCall("getEnabledActions", []),
+    getPinnedActions: baCall("getPinnedActions", []),
+    getAvailableActions: baCall("getAvailableActions", []),
     getBlockSnapshot: (blockID: string, el?: HTMLElement | null) => buildBlockSnapshot(blockID, el),
-    ensureLeader: (pluginId: string, openMenuFn?: (blockID: string, anchor: HTMLElement) => void) => baSafe(h => h.ensureLeader(pluginId, openMenuFn), () => {}),
-    openMenu: (blockID: string, anchor: HTMLElement) => baSafe(h => h.openMenu(blockID, anchor), undefined),
+    ensureLeader: baCall("ensureLeader", () => {}),
+    openMenu: baCall("openMenu", undefined),
     getStoreConfig: () => baSafe(h => h.getStoreConfig(), readStoreConfigFromStorage()),
-    saveStoreConfig: (cfg: BlockActionStoreConfig) => baSafe(h => h.saveStoreConfig(cfg), undefined),
+    saveStoreConfig: baCall("saveStoreConfig", undefined),
     resetStoreConfig: () => baSafe(h => h.resetStoreConfig?.() ?? readStoreConfigFromStorage(), readStoreConfigFromStorage()),
     getDoubleClickActionId: () => baSafe(h => h.getDoubleClickActionId?.() ?? DEFAULT_DOUBLE_CLICK_ACTION_ID, DEFAULT_DOUBLE_CLICK_ACTION_ID),
     setDoubleClickActionId: (actionId: string) => baSafe(h => h.setDoubleClickActionId?.(actionId) ?? normalizeDoubleClickActionId(actionId), normalizeDoubleClickActionId(actionId)),
@@ -8071,8 +7334,8 @@ export const lvBlockAssistant = {
         catch { return { ok: false, status: "hub_unavailable", actionId: DEFAULT_DOUBLE_CLICK_ACTION_ID }; }
     },
     getSharedCapsuleStatus: () => baSafe(() => (window as any)?.LvBlockAssistant?.getSharedCapsuleStatus?.() ?? { wired: false, mounted: false, activeBlockId: null, cardsLeaderActive: false }, { wired: false, mounted: false, activeBlockId: null, cardsLeaderActive: false }),
-    openStoreDialog: (options?: { onConfigChange?: (config: BlockActionStoreConfig) => void }) => baSafe(h => h.openStoreDialog(options), undefined),
-    scanInstalledPlugins: (force = false) => baSafe(h => h.scanPlugins(force), []),
+    openStoreDialog: baCall("openStoreDialog", undefined),
+    scanInstalledPlugins: baCall("scanPlugins", []),
     scanPlugins: (force = false) => lvBlockAssistant.scanInstalledPlugins(force),
     getScanCacheStatus: () => baSafe(h => (h as any).getScanCacheStatus?.() ?? { lastScanTime: 0, scanCount: 0, fingerprint: "", ttlMs: 5000 }, { lastScanTime: 0, scanCount: 0, fingerprint: "", ttlMs: 5000 }),
     openTypePicker: (blockID: string, anchor?: HTMLElement | null) => openBlockTypeMorphPicker(blockID, anchor),

@@ -103,8 +103,11 @@ export function bindDialogA11y(options: DialogA11yOptions): { restoreFocus: () =
         }
     }
 
+    let parentObserver: MutationObserver | null = null;
     const cleanupListeners = () => {
         observer?.disconnect();
+        parentObserver?.disconnect();
+        parentObserver = null;
         try {
             focusTrap?.release();
         } catch { /* soft */ }
@@ -115,11 +118,20 @@ export function bindDialogA11y(options: DialogA11yOptions): { restoreFocus: () =
         }
     };
 
+    const finalizeClose = (callOriginalDestroy: boolean) => {
+        if (destroyed) return;
+        destroyed = true;
+        cleanupListeners();
+        if (callOriginalDestroy) originalDestroy();
+        onClose?.();
+        restoreFocus();
+    };
+
     const handleKeydown = (e: KeyboardEvent) => {
         if (dlg.element?.isConnected) {
             wasConnected = true;
         } else if (wasConnected && dlg.element?.isConnected === false) {
-            cleanupListeners();
+            finalizeClose(false);
             return;
         }
         if (e.isComposing || e.keyCode === 229) return;
@@ -232,8 +244,28 @@ export function bindDialogA11y(options: DialogA11yOptions): { restoreFocus: () =
         observer?.observe(dlg.element, { childList: true, subtree: true });
     } catch { /* soft */ }
 
+    const attachRemovalObserver = () => {
+        if (destroyed || parentObserver || typeof MutationObserver === "undefined" || !(dlg.element instanceof Node)) return;
+        if (dlg.element.isConnected) wasConnected = true;
+        const watchRoot = dlg.element.parentNode ?? (typeof document !== "undefined" ? document.body : null);
+        if (!(watchRoot instanceof Node)) return;
+        const watchSubtree = watchRoot !== dlg.element.parentNode;
+        parentObserver = new MutationObserver(() => {
+            if (dlg.element?.isConnected) {
+                wasConnected = true;
+            } else if (wasConnected && dlg.element?.isConnected === false) {
+                finalizeClose(false);
+            }
+        });
+        try {
+            parentObserver.observe(watchRoot, { childList: true, subtree: watchSubtree });
+        } catch { /* soft */ }
+    };
+    attachRemovalObserver();
+
     scheduleFocus(() => {
         try {
+            attachRemovalObserver();
             normalizeButtons();
             if (defaultFocus) {
                 const target = typeof defaultFocus === "string"
@@ -250,12 +282,7 @@ export function bindDialogA11y(options: DialogA11yOptions): { restoreFocus: () =
 
     const originalDestroy = typeof dlg.destroy === "function" ? dlg.destroy.bind(dlg) : () => undefined;
     dlg.destroy = () => {
-        if (destroyed) return;
-        destroyed = true;
-        cleanupListeners();
-        originalDestroy();
-        onClose?.();
-        restoreFocus();
+        finalizeClose(true);
     };
 
     return { restoreFocus, destroy: dlg.destroy };

@@ -156,7 +156,7 @@ export function calculateFixedVsVariable(entries: ExpenseEntry[]): FixedVsVariab
     let variableCount = 0;
 
     for (const e of entries ?? []) {
-        if (!e) continue;
+        if (!e || !toMonthKey(e.date)) continue;
         const amount = Number(e.amount);
         if (!Number.isFinite(amount) || amount === 0) continue;
         const cat = String(e.category ?? "").trim().toLowerCase();

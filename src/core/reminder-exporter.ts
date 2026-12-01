@@ -6,6 +6,7 @@
 import { localDateKey } from "./hub/rule";
 import type { Reminder } from "@/types";
 import { saveRuntime } from "./hub/runtime";
+import { withRuntime } from "./hub/actions";
 import { escapeHtml, openModalShell } from "./modal-shell";
 
 export interface OpenReminderDigestDialogOptions {
@@ -14,6 +15,7 @@ export interface OpenReminderDigestDialogOptions {
     DialogCls: any;
     t: (k: string) => string;
     showMessageFn: (m: string, timeout?: number, type?: string) => void;
+    hasActiveFilters?: boolean;
 }
 
 /** 提醒中枢周报/月报摘要弹窗（含差值对比与剪贴板复制） */
@@ -60,10 +62,27 @@ export async function openReminderDigestDialog(options: OpenReminderDigestDialog
             });
         }
 
-        // 记录本次快照，供下期生成对比差值
-        if (!plugin.runtime) plugin.runtime = {};
-        plugin.runtime.digestHistory = { overdue: digest.counts.overdue, at: digest.generatedAt };
-        await saveRuntime(plugin, plugin.runtime);
+        // 记录本次快照，供下期生成对比差值（仅非访客且无筛选时写入，避免污染全库基线或访客越权写盘）
+        const rt = plugin.runtime;
+        const runtimeFiltered = Boolean(
+            (rt?.hubFilter && rt.hubFilter !== "all")
+            || rt?.hubMemberId
+            || rt?.hubModuleId
+            || (rt?.hubDueWithin && rt.hubDueWithin !== "all")
+        );
+        const isFiltered = Boolean(options.hasActiveFilters) || runtimeFiltered;
+        if (!rt?.guestModeActive && !isFiltered) {
+            const nextDigest = { overdue: digest.counts.overdue, at: digest.generatedAt };
+            if (typeof plugin.loadData === "function" && typeof plugin.saveData === "function") {
+                await withRuntime(plugin, (nextRt) => {
+                    nextRt.digestHistory = nextDigest;
+                });
+            } else {
+                if (!plugin.runtime) plugin.runtime = {};
+                plugin.runtime.digestHistory = nextDigest;
+                await saveRuntime(plugin, plugin.runtime);
+            }
+        }
     } catch (e) {
         showMessageFn(t("hub.digestFailed").replace("${msg}", e instanceof Error ? e.message : String(e)), 5000, "error");
     }

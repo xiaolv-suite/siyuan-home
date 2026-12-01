@@ -256,11 +256,11 @@
         }
         const keyID = sortKey ? ref?.columns?.[sortKey] : undefined;
         const keyType = sortKey ? plugin.schemaCatalog?.[active]?.columns?.find((column: any) => column.key === sortKey)?.type : undefined;
-        return sortRows(list, keyID, sortAsc, keyType);
+        return sortRows(list, keyID, sortAsc, keyType, sortKey || undefined);
     });
 
-    function sortRows(list: any[], keyID?: string, ascending = true, keyType?: string) {
-        return sortLedgerRows(list, keyID, ascending, keyType, cellText);
+    function sortRows(list: any[], keyID?: string, ascending = true, keyType?: string, colKey?: string) {
+        return sortLedgerRows(list, keyID, ascending, keyType, cellText, colKey);
     }
     // 普通台账表格使用完整结果集配合窗口化渲染；车辆卡片保留渐进加载，
     // 以便图片卡片按批次进入 DOM，避免首次进入触发大量资源解码。
@@ -279,7 +279,7 @@
     });
 
     function rowMatchesSearch(row: any, q: string, columns?: Record<string, string>) {
-        return matchLedgerRowSearch(row, q, columns, cellText);
+        return matchLedgerRowSearch(row, q, columns, cellText, isGuestMode);
     }
 
     // Resolve only enabled modules. A disabled module may still have an old
@@ -630,12 +630,34 @@
                 const { removeLedgerRows } = await import("@/core/siyuan");
                 const { cleanupRowRuntimeData } = await import("@/core/hub/runtime");
                 const { withRuntime } = await import("@/core/hub/actions");
-                const { updateRowLogs, removeRowLog } = await import("@/core/rowlog");
+                const { loadRowLogs, logKey, updateRowLogs, removeRowLog } = await import("@/core/rowlog");
+                const { buildColKeyMap } = await import("@/core/trash");
                 await removeLedgerRows(ref!.avId!, [r.itemID], {
                     idempotencyKey: `ledger:delete:${ref!.avId!}:${r.itemID}:${Date.now()}`,
                     retries: 1,
                 });
+                let deletedMemberIds: string[] = [];
+                const memberRef = plugin.settings?.dbRefs?.members;
+                if (memberRef?.avId === ref?.avId) {
+                    const linked = (plugin.settings?.members ?? []).filter((m: any) => m.avItemId === r.itemID);
+                    if (linked.length) {
+                        deletedMemberIds = linked.map((m: any) => m.id);
+                        for (const m of linked) {
+                            m.avItemId = undefined;
+                            m.syncError = "ledger row deleted";
+                            m.avRowCreatePending = undefined;
+                        }
+                        await saveSettings(plugin, plugin.settings).catch(() => undefined);
+                    }
+                }
+                let rowLogBackup: Record<string, unknown> | undefined;
+                try {
+                    const currentLogs = await loadRowLogs(plugin as any);
+                    const rawLog = currentLogs[logKey(ref!.avId!, r.itemID)];
+                    if (rawLog) rowLogBackup = JSON.parse(JSON.stringify(rawLog));
+                } catch { /* soft */ }
                 const rowSnapshot = JSON.parse(JSON.stringify(r));
+                const colKeyMap = buildColKeyMap(ref?.columns);
                 await withRuntime(plugin as any, (rt) => {
                     const trashList = rt.trash ?? [];
                     trashList.unshift({
@@ -644,6 +666,10 @@
                         title: rowTitle,
                         deletedAt: new Date().toISOString(),
                         rowSnapshot,
+                        colKeyMap,
+                        ...(rowLogBackup ? { rowLogBackup } : {}),
+                        avId: ref!.avId,
+                        ...(deletedMemberIds.length > 0 ? { memberIds: deletedMemberIds } : {}),
                     });
                     if (trashList.length > 200) trashList.length = 200;
                     rt.trash = trashList;

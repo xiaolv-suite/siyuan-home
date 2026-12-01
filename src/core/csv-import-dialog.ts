@@ -8,11 +8,15 @@ import { bindDialogA11y } from "./dialog-a11y";
 import { planImport, guessMapping, type PlannedRow } from "./importer";
 import {
     addDetachedRow,
+    appendAttributeViewDetachedBlocksWithValues,
+    assertAvRefBound,
     buildPrimaryBlockCell,
     idempotentAppendDetachedRows,
+    MAX_AV_BATCH_SIZE,
     newSiYuanId,
     renderLedgerAll,
     setCellResilient,
+    validateAvRowCells,
     RowIdentityPendingError,
 } from "./siyuan";
 import { cellValue } from "./avcell";
@@ -64,6 +68,7 @@ export async function executeCsvPlannedRows(options: ExecuteCsvPlannedRowsOption
     failed: number[];
     partial: number[];
     pending: number[];
+    skippedExisting: number;
 }> {
     const {
         active,
@@ -77,6 +82,7 @@ export async function executeCsvPlannedRows(options: ExecuteCsvPlannedRowsOption
     const labelOf = (key: string) => (t(`field.${key}`) !== `field.${key}` ? t(`field.${key}`) : key);
 
     let ok = 0;
+    let skippedExisting = 0;
     const failed: number[] = [];
     const partial: number[] = [];
     const pending: number[] = [];
@@ -102,37 +108,55 @@ export async function executeCsvPlannedRows(options: ExecuteCsvPlannedRowsOption
     if (ref.columns?.name && plannedRows.length > 0) {
         const pkKeyId = ref.columns.name;
         const isBillBatch = plannedRows.some((r) => extractBillHashTag(r) !== null);
-        const extKeyID = isBillBatch ? (ref.columns.note ?? pkKeyId) : pkKeyId;
-        const batchRes = await idempotentAppendDetachedRows({
-            dbRef: {
-                avId: ref.avId!,
-                avBlockId: ref.avBlockId,
-                docId: ref.docId,
-            },
-            extKeyID,
-            primaryKeyID: pkKeyId,
-            rows: plannedRows,
-            getExternalKey: (r) => {
-                const billTag = extractBillHashTag(r);
-                if (billTag) return billTag;
-                return r.name;
-            },
-            normalizeExistingKey: isBillBatch ? normalizeBillExternalKey : undefined,
-            toCells: (r) => {
-                const itemID = newSiYuanId();
-                const rowCells: Array<Record<string, any>> = [
-                    buildPrimaryBlockCell({ keyID: pkKeyId, itemID, content: r.name, includeRichNull: true }),
-                ];
-                for (const c of r.cells) {
-                    const colKeyId = ref.columns?.[c.key];
-                    if (!colKeyId || colKeyId === pkKeyId) continue;
-                    const val = cellValue(c.type, c.value) as Record<string, any> | null;
-                    if (val) rowCells.push({ ...val, keyID: colKeyId, itemID });
-                }
-                return rowCells;
-            },
-        });
-        ok = batchRes.inserted;
+        const buildRowCells = (r: PlannedRow): Array<Record<string, any>> => {
+            const itemID = newSiYuanId();
+            const rowCells: Array<Record<string, any>> = [
+                buildPrimaryBlockCell({ keyID: pkKeyId, itemID, content: r.name, includeRichNull: true }),
+            ];
+            for (const c of r.cells) {
+                const colKeyId = ref.columns?.[c.key];
+                if (!colKeyId || colKeyId === pkKeyId) continue;
+                const val = cellValue(c.type, c.value) as Record<string, any> | null;
+                if (val) rowCells.push({ ...val, keyID: colKeyId, itemID });
+            }
+            return rowCells;
+        };
+        if (isBillBatch) {
+            const extKeyID = ref.columns.note ?? pkKeyId;
+            const batchRes = await idempotentAppendDetachedRows({
+                dbRef: {
+                    avId: ref.avId!,
+                    avBlockId: ref.avBlockId,
+                    docId: ref.docId,
+                },
+                extKeyID,
+                primaryKeyID: pkKeyId,
+                rows: plannedRows,
+                getExternalKey: (r) => {
+                    const billTag = extractBillHashTag(r);
+                    if (billTag) return billTag;
+                    return r.name;
+                },
+                normalizeExistingKey: normalizeBillExternalKey,
+                toCells: buildRowCells,
+            });
+            ok = batchRes.inserted;
+            skippedExisting = batchRes.skippedExisting;
+        } else {
+            if (ref.avBlockId) {
+                await assertAvRefBound(ref);
+            }
+            const pendingCells = plannedRows.map((r) => {
+                const cells = buildRowCells(r);
+                validateAvRowCells(cells, pkKeyId);
+                return cells;
+            });
+            for (let i = 0; i < pendingCells.length; i += MAX_AV_BATCH_SIZE) {
+                const chunk = pendingCells.slice(i, i + MAX_AV_BATCH_SIZE);
+                await appendAttributeViewDetachedBlocksWithValues(ref.avId!, chunk);
+                ok += chunk.length;
+            }
+        }
     } else {
         for (let i = 0; i < plannedRows.length; i++) {
             const row = plannedRows[i];
@@ -170,7 +194,7 @@ export async function executeCsvPlannedRows(options: ExecuteCsvPlannedRowsOption
             }
         }
     }
-    return { ok, failed, partial, pending };
+    return { ok, failed, partial, pending, skippedExisting };
 }
 
 export function openCsvImportDialog(options: CsvImportDialogOptions): void {
@@ -205,10 +229,10 @@ export function openCsvImportDialog(options: CsvImportDialogOptions): void {
 
         const labelOf = (key: string) => (t(`field.${key}`) !== `field.${key}` ? t(`field.${key}`) : key);
 
-        const executePlannedRows = async (plannedRows: PlannedRow[]) => {
+        const executePlannedRows = async (plannedRows: PlannedRow[], preSkipped = 0) => {
             try {
                 const importOperationKey = `ledger-import:${active}:${file.name}:${file.size}:${file.lastModified}`;
-                const { ok, failed } = await executeCsvPlannedRows({
+                const { ok, failed, skippedExisting } = await executeCsvPlannedRows({
                     active,
                     ref,
                     schemaCols,
@@ -218,8 +242,13 @@ export function openCsvImportDialog(options: CsvImportDialogOptions): void {
                     plannedRows,
                 });
                 if (onImportSuccess) await onImportSuccess();
+                const totalSkip = preSkipped + skippedExisting;
                 const failTxt = failed.length ? ` · ${t("ledger.importRowFail").replace("${n}", String(failed.length))}` : "";
-                showMessageFn(t("ledger.importDone").replace("${n}", String(ok)) + failTxt, 4000, ok > 0 ? "info" : "error");
+                const msg = t("ledger.importDone")
+                    .replace("${ok}", String(ok))
+                    .replace("${skip}", String(totalSkip))
+                    .replace("${n}", String(ok));
+                showMessageFn(msg + failTxt, 4000, ok > 0 ? "info" : "error");
             } catch (e) {
                 showMessageFn(String(e), 5000, "error");
             }
@@ -263,7 +292,7 @@ export function openCsvImportDialog(options: CsvImportDialogOptions): void {
             confirm(
                 `${t("ledger.importCsv")} · ${platformName}`,
                 summaryMsg,
-                () => executePlannedRows(billPlan.rows),
+                () => executePlannedRows(billPlan.rows, billPlan.skippedDuplicates + billPlan.skippedNonExpense + billPlan.skippedClosed),
             );
             return;
         }
@@ -325,7 +354,7 @@ export function openCsvImportDialog(options: CsvImportDialogOptions): void {
                     .replace("${n}", String(plan.rows.length))
                     .replace("${skip}", String(plan.skipped))
                     .replace("${warnings}", String(plan.rows.reduce((n, row) => n + row.warnings.length, 0))),
-                () => executePlannedRows(plan.rows),
+                () => executePlannedRows(plan.rows, plan.skipped),
             );
         };
     };

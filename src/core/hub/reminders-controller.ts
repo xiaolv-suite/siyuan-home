@@ -19,6 +19,7 @@ import { lvLaunchpad, lvActivity } from "@/libs/lv-notice-kit";
 import { homeNotify } from "@/libs/notice";
 import { localDateKey } from "./rule";
 import { logCheckinEventSafely } from "@/libs/ecosystem-bridge-kit";
+import { getHomeBridgeCallerProof } from "@/core/bridge-caller-proof";
 import { listHandled } from "./runtime";
 
 export class RemindersController {
@@ -78,6 +79,7 @@ export class RemindersController {
                 itemId: targetItemId,
                 externalRef: `home:${modId}:${rowId}:${today}`,
                 note: r.title ? `办结家庭事项：${r.title}` : `办结家庭事项（${modId}）`,
+                callerProof: getHomeBridgeCallerProof(),
             });
         } catch {
             /* 优雅降级 */

@@ -25,7 +25,7 @@
         onTogglePin?: (r: Reminder) => void | Promise<void>;
         isPinnedFn?: (r: Reminder) => boolean;
         onLocate?: (r: Reminder) => void;
-        onReschedule?: (id: string, targetDate: string) => void | Promise<void>;
+        onReschedule?: (id: string, targetDate: string) => void | Promise<boolean | void>;
     } = $props();
 
     const now = new Date();
@@ -232,10 +232,10 @@
             return;
         }
         try {
-            if (onReschedule) {
-                await onReschedule(remId, cellKey);
+            const res = onReschedule ? await onReschedule(remId, cellKey) : true;
+            if ((res as unknown) !== false) {
+                showMessage(t("cal.rescheduledTo").replace("${d}", cellKey), 2500, "info");
             }
-            showMessage(t("cal.rescheduledTo").replace("${d}", cellKey), 2500, "info");
         } catch (err) {
             showMessage(t("hub.actionFailed").replace("${msg}", err instanceof Error ? err.message : String(err)), 4000, "error");
         }

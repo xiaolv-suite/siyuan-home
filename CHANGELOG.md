@@ -1,3 +1,12 @@
+## v2026.12.4 - 2026-12-02
+
+### 生态 Wave 2（2026.12.4）10 张核心实体台账一物一档 `.sy` 绑定、3 步无损迁移与 `siyuan-home#9` 农历生日根治
+> 承接 `v2026.12.3` 统一日历版本序列，全生态 8 款插件同步晋级 `2026.12.4`。
+
+- **10 张核心实体台账一物一档 `.sy` 绑定与无损迁移闭环**：落地 `entity-doc-binding.ts`、`entity-migration.ts`、`entity-migration-wizard.svelte` 与 `guest-redaction.ts`，支持 3 步无损迁移（Dry-Run 演练 / 冲突队列 / 总账核对单 + 30 天 SHA-256 合并回滚）、回收站双栈恢复、`rowlogs.json` 安全退役与统一访客脱敏，并通过隔离真核 1:1 迁移演练；
+- **`siyuan-home#9` 农历生日提醒根治与 UI 专项修复**：修复农历生日不再二次转农历导致的日期偏差，解决 681–900px 窄屏导航真空与迁移向导 Esc 关闭体验；
+- **全生态 `lv-kit` Wave 2 底座升级**：同步 AV `isDetached` 主键分流与 `batchReplaceAttributeViewBlocks`、诊断分离、3.9 原生闪卡图标避让、桌面块助手去延迟、思源升级换端口开关防复位与 390px 防溢出，保持 `disabledInPublish: true` 与 0 `:has(`。
+
 ## v2026.12.3 - 2026-12-02
 
 ### 生态 2026.12.3 紧急热修 · 空台账高频闪烁双层根治与 `lv-kit` 跨版本样式隔离

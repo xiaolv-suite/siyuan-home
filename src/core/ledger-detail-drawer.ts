@@ -18,6 +18,7 @@ import { renderDrawerDocTemplates, bindDrawerRowOperations } from "./drawer-acti
 import { bindDialogA11y } from "./dialog-a11y";
 import { escapeHtml } from "./modal-shell";
 import { calculateLedgerTone } from "./ledger-view-model";
+import { isGuestActive, redactFieldForGuest, redactTextForGuest } from "./guest-redaction";
 
 export function isDrawerFieldEmpty(displayText: string, emptyPlaceholder: string): boolean {
     const trimmed = String(displayText ?? "").trim();
@@ -62,7 +63,8 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
     } = options;
 
     if (!ref?.columns) return;
-    const detailTitle = (ref.columns.name && cellTextFn(row.cells?.[ref.columns.name], "name")) || t("ledger.detail");
+    const rawDetailTitle = (ref.columns.name && cellTextFn(row.cells?.[ref.columns.name], "name")) || t("ledger.detail");
+    const detailTitle = redactTextForGuest(rawDetailTitle, isGuestActive(plugin));
     const dBtn = (id: string, text: string, ic = "") => `<button class="b3-button b3-button--text" id="${escapeHtml(id)}">${ic ? ic + " " : ""}${escapeHtml(text)}</button>`;
     const grpHead = (key: string) => `<div class="lv-menu-group-label">${escapeHtml(t(key))}</div>`;
     const menuSep = `<div class="lv-menu-sep" role="separator"></div>`;
@@ -357,39 +359,43 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
             const v = document.createElement("span");
             v.className = "lv-word-break";
             const cell = row.cells[keyID];
+            const guestActive = isGuestActive(plugin);
             if (AMOUNT_KEYS.has(col.key) && cell?.type === "number" && cell?.number?.isNotEmpty && typeof cell.number.content === "number") {
-                v.textContent = formatAmount(cell.number.content);
+                v.textContent = guestActive ? String(redactFieldForGuest(col.key, cell.number.content, true)) : formatAmount(cell.number.content);
             } else {
-                v.textContent = cellTextFn(cell, col.key);
+                const rawFormatted = cellTextFn(cell, col.key);
+                v.textContent = guestActive ? String(redactFieldForGuest(col.key, rawFormatted, true)) : rawFormatted;
             }
             if (active === "certs" && (SENSITIVE_ID_KEYS.has(col.key) || SENSITIVE_CREDENTIAL_KEYS.has(col.key))) {
                 const full = String(rawFromValue("text", cell) ?? "").trim();
                 if (full) {
                     const mask = col.key === "x_cert_id_number" ? maskIdNumber(full) : maskCredentialNumber(full);
                     v.textContent = mask;
-                    const reveal = document.createElement("button");
-                    reveal.type = "button";
-                    reveal.className = "b3-button b3-button--text lv-btn-text-sm";
-                    reveal.textContent = t("ledger.idNumberShow");
-                    let shown = false;
-                    reveal.onclick = () => {
-                        shown = !shown;
-                        v.textContent = shown ? full : mask;
-                        reveal.textContent = shown ? t("ledger.idNumberHide") : t("ledger.idNumberShow");
-                    };
-                    const copy = document.createElement("button");
-                    copy.type = "button";
-                    copy.className = "b3-button b3-button--text lv-btn-text-sm";
-                    copy.textContent = t("ledger.idNumberCopy");
-                    copy.onclick = async () => {
-                        try {
-                            await navigator.clipboard.writeText(full);
-                            showMessageFn(t("ledger.idNumberCopied"), 2500, "info");
-                        } catch {
-                            showMessageFn(t("ledger.copyAsImageFail"), 4000, "error");
-                        }
-                    };
-                    line.append(reveal, copy);
+                    if (!guestActive) {
+                        const reveal = document.createElement("button");
+                        reveal.type = "button";
+                        reveal.className = "b3-button b3-button--text lv-btn-text-sm";
+                        reveal.textContent = t("ledger.idNumberShow");
+                        let shown = false;
+                        reveal.onclick = () => {
+                            shown = !shown;
+                            v.textContent = shown ? full : mask;
+                            reveal.textContent = shown ? t("ledger.idNumberHide") : t("ledger.idNumberShow");
+                        };
+                        const copy = document.createElement("button");
+                        copy.type = "button";
+                        copy.className = "b3-button b3-button--text lv-btn-text-sm";
+                        copy.textContent = t("ledger.idNumberCopy");
+                        copy.onclick = async () => {
+                            try {
+                                await navigator.clipboard.writeText(full);
+                                showMessageFn(t("ledger.idNumberCopied"), 2500, "info");
+                            } catch {
+                                showMessageFn(t("ledger.copyAsImageFail"), 4000, "error");
+                            }
+                        };
+                        line.append(reveal, copy);
+                    }
                     const parsedId = col.key === "x_cert_id_number" ? parseIdNumber(full) : null;
                     const memberBid = ref.columns?.member ? row.cells[ref.columns.member]?.relation?.blockIDs?.[0] : undefined;
                     const member = memberBid ? (plugin.settings.members ?? []).find((m: any) => m.avItemId === memberBid) : undefined;
@@ -615,6 +621,42 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
         addAttachmentsToPane();
         renderDrawerQrSection({ body: paneHistory, row, ref, active, t });
 
+        void import("./entity-doc-binding").then(({ inspectRowEntityBinding, formatSqlEmbedLimitNotice }) => {
+            if (drawerClosed || !paneHistory.isConnected) return;
+            const binding = inspectRowEntityBinding(row, ref.columns?.name);
+            if (!binding.bound || !binding.docId) return;
+            const entityNote = document.createElement("div");
+            entityNote.className = "lv-diag-stat-card lv-mt-8";
+            entityNote.dataset.role = "entity-sql-limit-notice";
+            const headRow = document.createElement("div");
+            headRow.className = "lv-dialog-row";
+            headRow.style.gap = "8px";
+            const titleEl = document.createElement("b");
+            titleEl.textContent = t("entityDoc.boundBadge");
+            const openEntityBtn = document.createElement("button");
+            openEntityBtn.type = "button";
+            openEntityBtn.className = "b3-button b3-button--text lv-btn-text-sm";
+            openEntityBtn.textContent = t("entityDoc.openDoc");
+            openEntityBtn.onclick = () => {
+                dlg.destroy();
+                plugin.showTabDocs?.(binding.docId);
+            };
+            headRow.append(titleEl, openEntityBtn);
+            const tipEl = document.createElement("div");
+            tipEl.className = "lv-caption lv-tx-muted lv-mt-4";
+            tipEl.textContent = formatSqlEmbedLimitNotice();
+            const viewAllBtn = document.createElement("button");
+            viewAllBtn.type = "button";
+            viewAllBtn.className = "b3-button b3-button--text lv-btn-text-sm lv-mt-4";
+            viewAllBtn.textContent = t("entityDoc.viewAllRecords");
+            viewAllBtn.onclick = () => {
+                setDrawerTab("history");
+                paneHistory.scrollTop = 0;
+            };
+            entityNote.append(headRow, tipEl, viewAllBtn);
+            paneHistory.appendChild(entityNote);
+        }).catch(() => {});
+
         // 跨模块业务时间线与子记录
         (async () => {
             if (active === "vehicles") {
@@ -778,7 +820,20 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
 
     (dlg.element.querySelector("#lv-detail-close") as HTMLButtonElement).onclick = () => dlg.destroy();
     (dlg.element.querySelector("#lv-detail-edit") as HTMLButtonElement).onclick = () => buildEdit();
-    const openDocFromDrawer = () => { dlg.destroy(); plugin.showTabDocs(ref.docId, row.itemID); };
+    const nameKeyForOpen = ref.columns?.name;
+    const nameValForOpen = nameKeyForOpen ? row.cells?.[nameKeyForOpen] : undefined;
+    const isBoundForOpen = nameValForOpen && (
+        nameValForOpen.isDetached === false ||
+        (nameValForOpen.isDetached === undefined && nameValForOpen.block?.id && nameValForOpen.block.id !== row.itemID)
+    );
+    const boundDocIdForOpen = isBoundForOpen && nameValForOpen?.block?.id && nameValForOpen.block.id !== row.itemID
+        ? String(nameValForOpen.block.id)
+        : "";
+    const openDocFromDrawer = () => {
+        dlg.destroy();
+        if (boundDocIdForOpen) plugin.showTabDocs(boundDocIdForOpen);
+        else plugin.showTabDocs(ref.docId, row.itemID);
+    };
     (dlg.element.querySelector("#lv-detail-open") as HTMLButtonElement).onclick = openDocFromDrawer;
 
     const nameKeyForCard = ref.columns?.name;

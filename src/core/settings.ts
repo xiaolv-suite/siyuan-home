@@ -132,6 +132,10 @@ function normalizeMember(raw: unknown): FamilyMember | undefined {
                     role: fingerprint.role as MemberRole,
                     ...(typeof fingerprint.birthday === "string" ? { birthday: fingerprint.birthday } : {}),
                     lunarBirthday: fingerprint.lunarBirthday,
+                    ...(typeof fingerprint.lunarLeap === "boolean" ? { lunarLeap: fingerprint.lunarLeap } : {}),
+                    ...(fingerprint.birthdayInputMode === "lunar" || fingerprint.birthdayInputMode === "solar"
+                        ? { birthdayInputMode: fingerprint.birthdayInputMode }
+                        : {}),
                 },
                 startedAt: typeof pending.startedAt === "string" ? pending.startedAt : new Date().toISOString(),
             };
@@ -142,6 +146,10 @@ function normalizeMember(raw: unknown): FamilyMember | undefined {
         delete out.avRowCreatePending;
     }
     if (out.lunarBirthday !== undefined && typeof out.lunarBirthday !== "boolean") delete out.lunarBirthday;
+    if (out.lunarLeap !== undefined && typeof out.lunarLeap !== "boolean") delete out.lunarLeap;
+    if (out.birthdayInputMode !== undefined && out.birthdayInputMode !== "lunar" && out.birthdayInputMode !== "solar") {
+        delete out.birthdayInputMode;
+    }
     if (out.dedupeContactsBirthday !== undefined && typeof out.dedupeContactsBirthday !== "boolean") delete out.dedupeContactsBirthday;
     // D23：仅 male/female 合法；复制后清洗，避免改写 loadData 返回的对象。
     if (out.sex !== "male" && out.sex !== "female") delete out.sex;

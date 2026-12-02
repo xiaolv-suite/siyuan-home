@@ -111,7 +111,15 @@ export async function generateDemoData(
         { name: `${DEMO_PREFIX}驴妈妈`, role: "spouse", birthday: "1990-10-08", lunar: true },
     ];
     for (const m of demoMembers) {
-        const member = { id: newSiYuanId(), name: m.name, role: m.role, birthday: m.birthday, lunarBirthday: m.lunar, createdAt: new Date().toISOString() };
+        const member = {
+            id: newSiYuanId(),
+            name: m.name,
+            role: m.role,
+            birthday: m.birthday,
+            lunarBirthday: m.lunar,
+            ...(m.lunar ? { birthdayInputMode: "lunar" as const } : {}),
+            createdAt: new Date().toISOString(),
+        };
         settings.demoMemberIds = [...(settings.demoMemberIds ?? []), member.id];
         await addMember(plugin, settings, member);
         result.created++;

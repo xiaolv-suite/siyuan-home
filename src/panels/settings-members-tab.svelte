@@ -1,5 +1,8 @@
 <script lang="ts">
     import type { FamilyMember, MemberRole } from "@/types";
+    import { formatLunarMonthDay, lunarLeapMonth, lunarToSolarSync, nextLunarAnniversarySync, solarToLunarParts } from "@/core/hub/lunar-lazy";
+    import { localDateKey, parseDate, parseLunarYmd } from "@/core/hub/rule";
+    import LunarDatePicker from "./screens/lunar-date-picker.svelte";
     import UiIcon from "@/ui/icon.svelte";
 
     let {
@@ -15,6 +18,51 @@
     } = $props();
 
     const ROLES: MemberRole[] = ["self", "spouse", "partner", "child", "elder", "kin", "other"];
+
+    function handleSettingsLunarToggle(i: number, checked: boolean) {
+        const cur = draftMembers[i];
+        if (!cur) return;
+        cur.lunarBirthday = checked;
+        if (checked) {
+            cur.birthdayInputMode = "lunar";
+        } else {
+            cur.birthdayInputMode = undefined;
+            if (cur.birthday) {
+                const parsed = parseLunarYmd(cur.birthday);
+                if (parsed) {
+                    const testSolar = new Date(parsed.year, parsed.month - 1, parsed.day);
+                    const validGregorian = testSolar.getFullYear() === parsed.year
+                        && testSolar.getMonth() === parsed.month - 1
+                        && testSolar.getDate() === parsed.day;
+                    if (!validGregorian) {
+                        const converted = (cur.lunarLeap ? lunarToSolarSync(parsed.year, -parsed.month, parsed.day) : null)
+                            ?? lunarToSolarSync(parsed.year, parsed.month, parsed.day);
+                        cur.birthday = converted ? localDateKey(converted) : "";
+                    }
+                }
+            }
+            cur.lunarLeap = undefined;
+        }
+    }
+
+    function upgradeLegacySolarToLunar(i: number) {
+        const cur = draftMembers[i];
+        if (!cur?.birthday) return;
+        const d = parseDate(cur.birthday);
+        const lp = d ? solarToLunarParts(d) : undefined;
+        if (lp) {
+            cur.birthday = `${lp.year}-${String(lp.month).padStart(2, "0")}-${String(lp.day).padStart(2, "0")}`;
+            cur.lunarLeap = lp.leap || undefined;
+        }
+        cur.birthdayInputMode = "lunar";
+    }
+
+    function keepLegacyRawAsLunar(i: number) {
+        const cur = draftMembers[i];
+        if (!cur) return;
+        cur.lunarLeap = undefined;
+        cur.birthdayInputMode = "lunar";
+    }
 </script>
 
 <div class="lv-settings__pane-title">{t("tabMembers")}</div>
@@ -57,14 +105,54 @@
                         <option value="female">{t("members.sex.female")}</option>
                     </select>
                 </label>
-                <label class="lv-settings-member__field">
-                    <span>{t("members.birthday")}</span>
-                    <input class="b3-text-field" type="date" aria-label={t("members.birthday")} bind:value={draftMembers[i].birthday} />
-                </label>
+                <div class="lv-settings-member__field">
+                    <label for={m.lunarBirthday ? `lv-settings-lunar-${m.id}-year` : `lv-settings-bday-${m.id}`}>{t("members.birthday")}</label>
+                    {#if m.lunarBirthday}
+                        <LunarDatePicker
+                            idPrefix={`lv-settings-lunar-${m.id}`}
+                            value={draftMembers[i].birthday ?? ""}
+                            lunarLeap={Boolean(draftMembers[i].lunarLeap)}
+                            {t}
+                            onChange={(next) => {
+                                draftMembers[i].birthday = next.birthday || undefined;
+                                draftMembers[i].lunarLeap = next.lunarLeap || undefined;
+                                draftMembers[i].birthdayInputMode = "lunar";
+                            }}
+                        />
+                    {:else}
+                        <input id={`lv-settings-bday-${m.id}`} class="b3-text-field" type="date" aria-label={t("members.birthday")} bind:value={draftMembers[i].birthday} />
+                    {/if}
+                </div>
                 <label class="lv-settings-member__calendar">
                     <span>{t("members.lunar")}</span>
-                    <input type="checkbox" class="b3-switch" aria-label={t("members.lunar")} bind:checked={draftMembers[i].lunarBirthday} />
+                    <input type="checkbox" class="b3-switch" aria-label={t("members.lunar")} checked={Boolean(draftMembers[i].lunarBirthday)} onchange={(e) => handleSettingsLunarToggle(i, (e.currentTarget as HTMLInputElement).checked)} />
                 </label>
+                {#if draftMembers[i].lunarBirthday}
+                    {#if draftMembers[i].birthdayInputMode !== "lunar" && draftMembers[i].birthday}
+                        {@const legacySolar = parseDate(draftMembers[i].birthday)}
+                        {@const lp = legacySolar ? solarToLunarParts(legacySolar) : undefined}
+                        {@const lpLabel = lp ? formatLunarMonthDay(lp.month, lp.day, lp.leap) : ""}
+                        {@const nextSolar = legacySolar ? nextLunarAnniversarySync(legacySolar, new Date(), { mode: "solar" }) : undefined}
+                        <div class="lv-caption lv-tx-warn">
+                            {#if lpLabel && nextSolar}
+                                {t("members.lunarLegacyBadge").replace("${raw}", draftMembers[i].birthday!)} · {t("members.lunarPreview").replace("${lunar}", lpLabel).replace("${solar}", localDateKey(nextSolar))}
+                            {/if}
+                            <button type="button" class="b3-button b3-button--text lv-btn-text-sm" onclick={() => upgradeLegacySolarToLunar(i)}>{t("members.lunarLegacyUpgrade")}</button>
+                            <button type="button" class="b3-button b3-button--text lv-btn-text-sm" onclick={() => keepLegacyRawAsLunar(i)}>{t("members.lunarLegacyUseRaw").replace("${raw}", draftMembers[i].birthday!)}</button>
+                        </div>
+                    {:else}
+                        {@const parsed = parseLunarYmd(draftMembers[i].birthday)}
+                        {@const canLeap = Boolean(parsed && lunarLeapMonth(parsed.year) === parsed.month)}
+                        {#if parsed}
+                            {@const nextSolar = nextLunarAnniversarySync({ year: parsed.year, month: parsed.month, day: parsed.day, leap: Boolean(draftMembers[i].lunarLeap && canLeap) }, new Date())}
+                            {#if nextSolar}
+                                <span class="lv-caption lv-tx-muted">{t("members.lunarPreview").replace("${lunar}", formatLunarMonthDay(parsed.month, parsed.day, Boolean(draftMembers[i].lunarLeap && canLeap))).replace("${solar}", localDateKey(nextSolar))}</span>
+                            {/if}
+                        {:else}
+                            <span class="lv-caption lv-tx-muted">{t("members.lunarHint")}</span>
+                        {/if}
+                    {/if}
+                {/if}
             </div>
         </section>
     {/each}

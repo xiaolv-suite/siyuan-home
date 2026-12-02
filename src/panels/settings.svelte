@@ -166,7 +166,7 @@
             .map(([k, v]): [string, number] => [k, Math.round(v * 100) / 100])
             .sort(([a], [b]) => a.localeCompare(b)),
     );
-    const memberKey = (m: FamilyMember) => JSON.stringify([m.id, m.name.trim() || "?", m.role, m.birthday ?? "", m.sex ?? "", m.lunarBirthday === true]);
+    const memberKey = (m: FamilyMember) => JSON.stringify([m.id, m.name.trim() || "?", m.role, m.birthday ?? "", m.sex ?? "", m.lunarBirthday === true, m.lunarLeap === true, m.birthdayInputMode ?? ""]);
 
     // settings 是普通对象（属性写不触发响应）——保存落盘后 bump 一次，强迫 dirty 重评
     let savedTick = $state(0);

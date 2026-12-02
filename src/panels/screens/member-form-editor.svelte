@@ -3,6 +3,9 @@
     import { confirm } from "@/libs/dialog";
     import { addMember, updateMember } from "@/core/members";
     import { newSiYuanId } from "@/core/siyuan";
+    import { formatLunarMonthDay, lunarLeapMonth, lunarToSolarSync, nextLunarAnniversarySync } from "@/core/hub/lunar-lazy";
+    import { localDateKey, parseLunarYmd } from "@/core/hub/rule";
+    import LunarDatePicker from "./lunar-date-picker.svelte";
     import UiIcon from "@/ui/icon.svelte";
     import type { MemberRole } from "@/types";
 
@@ -14,6 +17,9 @@
         sex = $bindable<"male" | "female" | undefined>(undefined),
         birthday = $bindable(""),
         lunar = $bindable(false),
+        lunarLeap = $bindable(false),
+        birthdayInputMode = $bindable<"lunar" | "solar" | undefined>(undefined),
+        legacySolarAnchor = $bindable<string | null>(null),
         notes = $bindable(""),
         plugin,
         t,
@@ -29,6 +35,9 @@
         sex?: "male" | "female" | undefined;
         birthday?: string;
         lunar?: boolean;
+        lunarLeap?: boolean;
+        birthdayInputMode?: "lunar" | "solar" | undefined;
+        legacySolarAnchor?: string | null;
         notes?: string;
         plugin: any;
         t: (k: string) => string;
@@ -37,6 +46,64 @@
         onCancel?: () => void;
         onPickAvatar?: () => void;
     } = $props();
+
+    const parsedLunar = $derived(lunar ? parseLunarYmd(birthday) : undefined);
+    const canBeLeapMonth = $derived(Boolean(parsedLunar && lunarLeapMonth(parsedLunar.year) === parsedLunar.month));
+    const lunarPreviewText = $derived.by(() => {
+        if (!lunar) return "";
+        if (!parsedLunar) return t("members.lunarHint");
+        const effectiveLeap = Boolean(lunarLeap && canBeLeapMonth);
+        const label = formatLunarMonthDay(parsedLunar.month, parsedLunar.day, effectiveLeap);
+        const nextSolar = nextLunarAnniversarySync(
+            { year: parsedLunar.year, month: parsedLunar.month, day: parsedLunar.day, leap: effectiveLeap },
+            new Date(),
+        );
+        if (!label || !nextSolar) return t("members.lunarHint");
+        return t("members.lunarPreview")
+            .replace("${lunar}", label)
+            .replace("${solar}", localDateKey(nextSolar));
+    });
+    const legacyHintText = $derived.by(() => {
+        if (!lunar || !legacySolarAnchor || !parsedLunar) return "";
+        const label = formatLunarMonthDay(parsedLunar.month, parsedLunar.day, Boolean(lunarLeap && canBeLeapMonth));
+        if (!label) return "";
+        return t("members.lunarLegacyHint")
+            .replace("${solar}", legacySolarAnchor)
+            .replace("${lunar}", label);
+    });
+
+    function handleLunarToggle(checked: boolean) {
+        lunar = checked;
+        if (checked) {
+            birthdayInputMode = "lunar";
+        } else {
+            birthdayInputMode = undefined;
+            legacySolarAnchor = null;
+            if (birthday) {
+                const parsed = parseLunarYmd(birthday);
+                if (parsed) {
+                    const testSolar = new Date(parsed.year, parsed.month - 1, parsed.day);
+                    const validGregorian = testSolar.getFullYear() === parsed.year
+                        && testSolar.getMonth() === parsed.month - 1
+                        && testSolar.getDate() === parsed.day;
+                    if (!validGregorian) {
+                        const converted = (lunarLeap ? lunarToSolarSync(parsed.year, -parsed.month, parsed.day) : null)
+                            ?? lunarToSolarSync(parsed.year, parsed.month, parsed.day);
+                        birthday = converted ? localDateKey(converted) : "";
+                    }
+                }
+            }
+            lunarLeap = false;
+        }
+    }
+
+    function useLegacyRawAsLunar() {
+        if (!legacySolarAnchor) return;
+        birthday = legacySolarAnchor;
+        lunarLeap = false;
+        birthdayInputMode = "lunar";
+        legacySolarAnchor = null;
+    }
 
     let nameInput: HTMLInputElement | undefined = $state();
     let memberSaving = $state(false);
@@ -102,6 +169,9 @@
         sex = undefined;
         birthday = "";
         lunar = false;
+        lunarLeap = false;
+        birthdayInputMode = undefined;
+        legacySolarAnchor = null;
         notes = "";
         editorOpen = false;
         nameError = false;
@@ -144,6 +214,7 @@
                 if (editId) {
                     const target = (plugin.settings.members ?? []).find((m: any) => m.id === editId);
                     if (target) {
+                        const effectiveLeap = Boolean(lunar && lunarLeap && canBeLeapMonth);
                         await updateMember(plugin, plugin.settings, {
                             ...target,
                             name: savedName,
@@ -151,12 +222,15 @@
                             sex: sex || undefined,
                             birthday: birthday || undefined,
                             lunarBirthday: lunar,
+                            birthdayInputMode: lunar ? "lunar" : undefined,
+                            ...(effectiveLeap ? { lunarLeap: true } : { lunarLeap: undefined }),
                             notes: notes.trim() || undefined,
                         });
                     }
                     cancelEdit();
                 } else {
                     pendingNewMemberId ??= newSiYuanId();
+                    const effectiveLeap = Boolean(lunar && lunarLeap && canBeLeapMonth);
                     await addMember(plugin, plugin.settings, {
                         id: pendingNewMemberId,
                         name: savedName,
@@ -164,6 +238,8 @@
                         sex: sex || undefined,
                         birthday: birthday || undefined,
                         lunarBirthday: lunar,
+                        ...(lunar ? { birthdayInputMode: "lunar" as const } : {}),
+                        ...(effectiveLeap ? { lunarLeap: true } : {}),
                         notes: notes.trim() || undefined,
                         createdAt: new Date().toISOString(),
                     });
@@ -174,6 +250,9 @@
                         sex = undefined;
                         birthday = "";
                         lunar = false;
+                        lunarLeap = false;
+                        birthdayInputMode = undefined;
+                        legacySolarAnchor = null;
                         notes = "";
                     }
                 }
@@ -240,11 +319,37 @@
             </select>
         </div>
         <div class="lv-member-field">
-            <label for="lv-member-birthday-input">{t("members.birthday")}</label>
-            <input id="lv-member-birthday-input" class="b3-text-field" type="date" title={t("members.birthday")} aria-label={t("members.birthday")} bind:value={birthday} disabled={memberSaving} />
+            <label for={lunar ? "lv-member-lunar-year" : "lv-member-birthday-input"}>{t("members.birthday")}</label>
+            {#if lunar}
+                <LunarDatePicker
+                    idPrefix="lv-member-lunar"
+                    value={birthday}
+                    lunarLeap={Boolean(lunarLeap)}
+                    disabled={memberSaving}
+                    {t}
+                    onChange={(next) => {
+                        birthday = next.birthday;
+                        lunarLeap = next.lunarLeap;
+                        birthdayInputMode = "lunar";
+                    }}
+                />
+                {#if lunarPreviewText}
+                    <small class="lv-caption lv-tx-muted">{lunarPreviewText}</small>
+                {/if}
+                {#if legacyHintText && legacySolarAnchor}
+                    <small class="lv-caption lv-tx-warn">
+                        {legacyHintText}
+                        <button type="button" class="b3-button b3-button--text lv-btn-text-sm" onclick={useLegacyRawAsLunar}>
+                            {t("members.lunarLegacyUseRaw").replace("${raw}", legacySolarAnchor)}
+                        </button>
+                    </small>
+                {/if}
+            {:else}
+                <input id="lv-member-birthday-input" class="b3-text-field" type="date" title={t("members.birthday")} aria-label={t("members.birthday")} bind:value={birthday} disabled={memberSaving} />
+            {/if}
         </div>
         <label class="lv-member-check" for="lv-member-lunar-checkbox">
-            <input id="lv-member-lunar-checkbox" type="checkbox" class="b3-checkbox" bind:checked={lunar} aria-label={t("members.lunar")} disabled={memberSaving} />{t("members.lunar")}
+            <input id="lv-member-lunar-checkbox" type="checkbox" class="b3-checkbox" checked={lunar} aria-label={t("members.lunar")} disabled={memberSaving} onchange={(e) => handleLunarToggle((e.currentTarget as HTMLInputElement).checked)} />{t("members.lunar")}
         </label>
         <div class="lv-member-field lv-member-field-wide">
             <label for="lv-member-notes-input">{t("members.notes")}</label>

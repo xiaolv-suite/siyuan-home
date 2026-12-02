@@ -4,6 +4,7 @@
  */
 import { localDateKey } from "./hub/rule";
 import { createDefaultGuestConfig, filterGuestReminders, filterGuestVisibleModules } from "./guest-mode";
+import { redactMembersForGuest, redactTextForGuest } from "./guest-redaction";
 import type { Reminder, FamilyMember } from "@/types";
 
 export interface ManualExportData {
@@ -156,18 +157,7 @@ export function generateOfflineHtmlManual(data: ManualExportData): string {
 }
 
 export function sanitizeMembersForGuest(members: FamilyMember[]): FamilyMember[] {
-    return (members ?? []).map((m) => {
-        const chars = Array.from(String(m.name || ""));
-        const maskedName = chars.length <= 1 ? "*" : `${chars[0]}${"*".repeat(Math.max(1, chars.length - 1))}`;
-        return {
-            ...m,
-            name: maskedName,
-            birthday: m.birthday ? "***" : undefined,
-            notes: m.notes ? "***" : undefined,
-            contactSnapshot: undefined,
-            avItemId: undefined,
-        };
-    });
+    return redactMembersForGuest(members, true);
 }
 
 export function exportOfflineHtmlManual(plugin: any, t: (k: string) => string, showMessageFn?: any): void {
@@ -180,7 +170,8 @@ export function exportOfflineHtmlManual(plugin: any, t: (k: string) => string, s
     const rawEnabledModules: string[] = plugin.settings?.enabledModules ?? [];
 
     const members = isGuest ? sanitizeMembersForGuest(rawMembers) : rawMembers;
-    const reminders = guestConfig ? filterGuestReminders(rawReminders, guestConfig) : rawReminders;
+    const reminders = (guestConfig ? filterGuestReminders(rawReminders, guestConfig) : rawReminders)
+        .map((r) => isGuest ? { ...r, title: redactTextForGuest(r.title, true) } : r);
     const enabledModules = guestConfig ? filterGuestVisibleModules(rawEnabledModules, guestConfig) : rawEnabledModules;
     const version = typeof (plugin as any).version === "string" ? (plugin as any).version : "0.5.191";
 

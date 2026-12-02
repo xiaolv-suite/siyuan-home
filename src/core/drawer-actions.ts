@@ -7,7 +7,6 @@ import { formatAsTaskBlock } from "./block-capture";
 import { confirm } from "@/libs/dialog";
 import { buildDuplicateRowValues } from "./ledger-view-model";
 import { localDateKey } from "./hub/rule";
-import { saveSettings } from "./settings";
 import { homeInline } from "@/libs/notice";
 import { getContactsBridge } from "@/libs/contact-picker";
 import { renderEditableFormFields } from "./record-form";
@@ -36,12 +35,24 @@ export function bindDrawerMoreActions(options: BindDrawerMoreActionsOptions): vo
     const more = dlg.element.querySelector(".lv-detail-more") as HTMLDetailsElement | null;
     const closeMore = () => { if (more) more.open = false; };
 
-    const buildCard = async () => renderRecordCardPng({
-        title: cardTitle,
-        moduleLabel: t(`module.${active}`) !== `module.${active}` ? t(`module.${active}`) : active,
-        rows: cardRows,
-        deepLink: cardDeepLink,
-    });
+    const getSafeCardData = async () => {
+        const isGuest = Boolean(plugin?.runtime?.guestModeActive);
+        const { redactSummaryFieldsForGuest, redactTextForGuest } = await import("./guest-redaction");
+        return {
+            safeTitle: redactTextForGuest(cardTitle, isGuest),
+            safeRows: redactSummaryFieldsForGuest(cardRows, isGuest),
+        };
+    };
+
+    const buildCard = async () => {
+        const { safeTitle, safeRows } = await getSafeCardData();
+        return renderRecordCardPng({
+            title: safeTitle,
+            moduleLabel: t(`module.${active}`) !== `module.${active}` ? t(`module.${active}`) : active,
+            rows: safeRows,
+            deepLink: cardDeepLink,
+        });
+    };
 
     // 1. 复制为卡片图片 (PNG)
     const copyCardBtn = dlg.element.querySelector("#lv-detail-card-copy") as HTMLButtonElement | null;
@@ -50,11 +61,12 @@ export function bindDrawerMoreActions(options: BindDrawerMoreActionsOptions): vo
             closeMore();
             this.disabled = true;
             try {
+                const { safeTitle } = await getSafeCardData();
                 const blob = await buildCard();
                 const ok = await copyPngToClipboard(blob);
                 if (ok) showMessageFn(t("ledger.copyAsImageOk"), 2500, "info");
                 else {
-                    downloadPng(blob, `${cardTitle.slice(0, 20) || "lvhome"}.png`);
+                    downloadPng(blob, `${safeTitle.slice(0, 20) || "lvhome"}.png`);
                     showMessageFn(t("ledger.copyAsImageFail"), 4000, "info");
                 }
             } catch (e) {
@@ -72,8 +84,9 @@ export function bindDrawerMoreActions(options: BindDrawerMoreActionsOptions): vo
             closeMore();
             this.disabled = true;
             try {
+                const { safeTitle } = await getSafeCardData();
                 const blob = await buildCard();
-                downloadPng(blob, `${cardTitle.slice(0, 20) || "lvhome"}.png`);
+                downloadPng(blob, `${safeTitle.slice(0, 20) || "lvhome"}.png`);
             } catch (e) {
                 showMessageFn(t("ledger.copyAsImageFail").replace(": Downloaded instead", "") + ` (${errMsg(e)})`, 5000, "error");
             } finally {
@@ -82,14 +95,18 @@ export function bindDrawerMoreActions(options: BindDrawerMoreActionsOptions): vo
         };
     }
 
-    // 3. 复制卡片纯文本
+    // 3. 复制卡片纯文本（访客模式下强制走统一脱敏中间层）
     const copyTextBtn = dlg.element.querySelector("#lv-detail-card-text") as HTMLButtonElement | null;
     if (copyTextBtn) {
         copyTextBtn.onclick = async () => {
             closeMore();
-            const text = cardRows.map((r) => `${r.label}: ${r.value}`).join("\n");
+            const isGuest = Boolean(plugin?.runtime?.guestModeActive);
+            const { redactSummaryFieldsForGuest, redactTextForGuest } = await import("./guest-redaction");
+            const safeRows = redactSummaryFieldsForGuest(cardRows, isGuest);
+            const safeTitle = redactTextForGuest(cardTitle, isGuest);
+            const text = safeRows.map((r) => `${r.label}: ${r.value}`).join("\n");
             try {
-                await navigator.clipboard.writeText(`${cardTitle}\n${text}`);
+                await navigator.clipboard.writeText(`${safeTitle}\n${text}`);
                 homeInline(copyTextBtn, t("ledger.copyAsTextOk"));
             } catch (e) {
                 showMessageFn(t("ledger.copyAsImageFail") + ` (${errMsg(e)})`, 5000, "error");
@@ -349,9 +366,17 @@ export function renderDrawerEditMode(options: RenderDrawerEditModeOptions): void
                 if (same) continue;
 
                 try {
-                    const { cellValue } = await import("./avcell");
+                    const { cellValue, extractPrimaryBlockBinding } = await import("./avcell");
                     const { setCellResilient } = await import("./siyuan");
-                    const nextCell = cellValue(effectiveType, v, { itemID: row.itemID, keyID: e.keyID, allowEmptyNumber: true });
+                    const binding = effectiveType === "block"
+                        ? extractPrimaryBlockBinding(row.cells[e.keyID], row.itemID)
+                        : undefined;
+                    const nextCell = cellValue(effectiveType, v, {
+                        itemID: row.itemID,
+                        keyID: e.keyID,
+                        ...(binding ? { isDetached: binding.isDetached, blockId: binding.blockId } : {}),
+                        allowEmptyNumber: true,
+                    });
                     const writeRes = await setCellResilient({
                         avID: ref.avId!,
                         keyID: e.keyID,
@@ -537,76 +562,28 @@ export function bindDrawerRowOperations(options: BindDrawerRowOperationsOptions)
             }
             confirm(t("ledger.delTitle"), t("ledger.delBody").replace("${name}", (ref.columns?.name && cellTextFn(row.cells?.[ref.columns.name])) || t("ledger.detail")), async () => {
                 const deletedTitle = (ref.columns?.name && cellTextFn(row.cells?.[ref.columns.name])) || t("ledger.detail");
+                let followupErrors: string[] = [];
                 try {
-                    const { removeLedgerRows } = await import("./siyuan");
-                    await removeLedgerRows(ref.avId!, [row.itemID], {
+                    const { snapshotAndDeleteLedgerRows } = await import("./trash");
+                    const delRes = await snapshotAndDeleteLedgerRows({
+                        plugin,
+                        moduleId: active,
+                        ref: {
+                            avId: ref.avId!,
+                            docId: ref.docId,
+                            notebook: (ref as any).notebook,
+                            columns: ref.columns,
+                        },
+                        entries: [{ row, title: deletedTitle }],
                         idempotencyKey: `ledger:delete:${ref.avId!}:${row.itemID}:${Date.now()}`,
-                        retries: 1,
                     });
+                    followupErrors = delRes.followupErrors;
                 } catch (e) {
                     showMessageFn(t("ledger.delFailed").replace("${msg}", errMsg(e)), 6000, "error");
                     return;
                 }
                 showMessageFn(t("ledger.delDone"), 2500, "info");
                 dlg.destroy();
-                const followupErrors: string[] = [];
-                let deletedMemberIds: string[] = [];
-                try {
-                    const memberRef = plugin.settings?.dbRefs?.members;
-                    if (memberRef?.avId === ref.avId) {
-                        const linkedMembers = (plugin.settings?.members ?? []).filter((member: any) => member.avItemId === row.itemID);
-                        if (linkedMembers.length) {
-                            deletedMemberIds = linkedMembers.map((member: any) => member.id);
-                            for (const member of linkedMembers) {
-                                member.avItemId = undefined;
-                                member.syncError = "ledger row deleted";
-                                member.avRowCreatePending = undefined;
-                            }
-                            await saveSettings(plugin, plugin.settings);
-                        }
-                    }
-                } catch (e) {
-                    followupErrors.push(`${t("ledger.memberLinkCleanupFailed")} (${errMsg(e)})`);
-                }
-                let rowLogBackup: Record<string, unknown> | undefined;
-                try {
-                    const { loadRowLogs, logKey } = await import("./rowlog");
-                    const currentLogs = await loadRowLogs(plugin);
-                    const rawLog = currentLogs[logKey(ref.avId!, row.itemID)];
-                    if (rawLog) rowLogBackup = JSON.parse(JSON.stringify(rawLog));
-                } catch { /* soft */ }
-                try {
-                    const { cleanupRowRuntimeData } = await import("./hub/runtime");
-                    const { withRuntime } = await import("./hub/actions");
-                    const { buildColKeyMap } = await import("./trash");
-                    const rowSnapshot = JSON.parse(JSON.stringify(row));
-                    const colKeyMap = buildColKeyMap(ref.columns);
-                    await withRuntime(plugin, (rt) => {
-                        const trashList = rt.trash ?? [];
-                        trashList.unshift({
-                            id: row.itemID,
-                            moduleId: active,
-                            title: deletedTitle,
-                            deletedAt: new Date().toISOString(),
-                            rowSnapshot,
-                            colKeyMap,
-                            ...(rowLogBackup ? { rowLogBackup } : {}),
-                            avId: ref.avId,
-                            ...(deletedMemberIds.length > 0 ? { memberIds: deletedMemberIds } : {}),
-                        });
-                        if (trashList.length > 200) trashList.length = 200;
-                        rt.trash = trashList;
-                        cleanupRowRuntimeData(rt, row.itemID);
-                    });
-                } catch (e) {
-                    followupErrors.push(errMsg(e));
-                }
-                try {
-                    const { updateRowLogs, removeRowLog } = await import("./rowlog");
-                    await updateRowLogs(plugin, (current) => removeRowLog(current, ref.avId!, row.itemID));
-                } catch (e) {
-                    followupErrors.push(errMsg(e));
-                }
                 try {
                     await onReload();
                     await plugin.refreshHub?.([active]);

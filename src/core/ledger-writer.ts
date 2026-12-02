@@ -18,6 +18,7 @@ export interface LedgerWriteTarget {
     avId?: string;
     avBlockId?: string;
     docId?: string;
+    notebook?: string;
     columns?: Record<string, string>;
 }
 
@@ -43,14 +44,19 @@ export function toLedgerCell(
     type: string,
     raw: unknown,
     members?: readonly WriterMember[],
-    ctx?: { itemID?: string; keyID?: string },
+    ctx?: { itemID?: string; keyID?: string; isDetached?: boolean; blockId?: string },
 ): unknown | null {
     switch (type) {
         case "block": {
             if (raw === undefined || raw === null) return null;
             const content = String(raw);
             if (!ctx?.itemID) return cellValue("text", content);
-            return blockCellValue(ctx.itemID, content, { keyID: ctx.keyID, includeRichNull: true });
+            return blockCellValue(ctx.itemID, content, {
+                keyID: ctx.keyID,
+                isDetached: ctx.isDetached,
+                blockId: ctx.blockId,
+                includeRichNull: true,
+            });
         }
         case "select":
             return typeof raw === "string" && raw ? selectCellValue(raw) : null;
@@ -161,5 +167,20 @@ export async function writeLedgerRow(opts: WriteLedgerRowOptions): Promise<Write
             failed.push(key);
         }
     }
+    if (!opts.itemId && isReadyEntityModuleCheck(moduleId) && target.notebook && target.docId) {
+        const { maybeBindNewEntityRow } = await import("./entity-doc-binding");
+        await maybeBindNewEntityRow({
+            plugin: opts.plugin,
+            moduleId,
+            ref: target as any,
+            itemID,
+            title: name || "未命名档案",
+            fields: opts.fields,
+        });
+    }
     return { itemID, failed };
+}
+
+function isReadyEntityModuleCheck(moduleId: string): boolean {
+    return ["members", "certs", "health", "insurance", "pets", "assets-real", "memberships", "medicine", "house", "vehicles"].includes(moduleId);
 }

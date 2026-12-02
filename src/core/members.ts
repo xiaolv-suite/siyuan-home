@@ -10,11 +10,33 @@ import type { FamilyMember, HomeSettings, DbRef, MemberRowCreatePending } from "
 import { addDetachedRow, newSiYuanId, setCellResilient, renderLedgerAll, RowIdentityPendingError } from "./siyuan";
 import { saveSettings, errText } from "./settings";
 import { selectCellValue, blockCellValue } from "./avcell";
+import { lunarToSolarSync } from "./hub/lunar-lazy";
 
 export function colMsToLocalDate(ms?: number): string | undefined {
     if (!ms) return undefined;
     const d = new Date(ms);
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+export function birthdayToAvMs(birthday?: string, lunarBirthday?: boolean, lunarLeap?: boolean): number | undefined {
+    if (!birthday) return undefined;
+    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(birthday.trim());
+    if (match) {
+        const y = Number(match[1]);
+        const m = Number(match[2]);
+        const day = Number(match[3]);
+        const d = new Date(y, m - 1, day);
+        if (d.getFullYear() === y && d.getMonth() === m - 1 && d.getDate() === day) {
+            return d.getTime();
+        }
+        if (lunarBirthday && m >= 1 && m <= 12 && day >= 1 && day <= 30) {
+            const solar = (lunarLeap ? lunarToSolarSync(y, -m, day) : null) ?? lunarToSolarSync(y, m, day);
+            if (solar) return solar.getTime();
+        }
+        return undefined;
+    }
+    const fallback = new Date(`${birthday}T00:00:00`);
+    return Number.isFinite(fallback.getTime()) ? fallback.getTime() : undefined;
 }
 
 /** Serialize member writes per plugin.  Settings and the members AV are a
@@ -46,7 +68,7 @@ function memberOperationKey(prefix: string, m: FamilyMember, includeNonce = fals
     // Member id is stable across a retry; field fingerprint changes when a
     // later edit is intentionally submitted.  Overwrite edits pass includeNonce=true
     // so A->B->A->B edits within 60s never collide with the transport short cache.
-    const fingerprint = [m.name.trim(), m.role, m.birthday ?? "", m.lunarBirthday ? "1" : "0"].join("|");
+    const fingerprint = [m.name.trim(), m.role, m.birthday ?? "", m.lunarBirthday ? "1" : "0", m.lunarLeap ? "1" : "0", m.birthdayInputMode ?? ""].join("|");
     const base = `${prefix}:${encodeURIComponent(m.id)}:${encodeURIComponent(fingerprint)}`;
     return includeNonce ? `${base}:${nextMemberNonce()}` : base;
 }
@@ -69,10 +91,20 @@ async function writeMemberCells(plugin: any, ref: DbRef, itemID: string, m: Fami
         });
     }
 
-    if (m.name) await setMemberCellWithHeal("name", blockCellValue(itemID, m.name, { keyID: c["name"], includeRichNull: true }));
+    if (m.name) {
+        await setMemberCellWithHeal(
+            "name",
+            blockCellValue(itemID, m.name, {
+                keyID: c["name"],
+                ...(m.entityDocId ? { isDetached: false, blockId: m.entityDocId } : {}),
+                includeRichNull: true,
+            }),
+        );
+    }
     if (m.role) await setMemberCellWithHeal("role", selectCellValue(m.role));
-    if (m.birthday) {
-        await setMemberCellWithHeal("birthday", { type: "date", date: { content: new Date(`${m.birthday}T00:00:00`).getTime(), isNotEmpty: true, isNotTime: true } });
+    const birthdayMs = birthdayToAvMs(m.birthday, m.lunarBirthday, m.lunarLeap);
+    if (birthdayMs !== undefined) {
+        await setMemberCellWithHeal("birthday", { type: "date", date: { content: birthdayMs, isNotEmpty: true, isNotTime: true } });
     } else {
         await setMemberCellWithHeal("birthday", { type: "date", date: { isNotEmpty: false } });
     }
@@ -80,7 +112,14 @@ async function writeMemberCells(plugin: any, ref: DbRef, itemID: string, m: Fami
 }
 
 function memberFingerprint(m: FamilyMember): MemberRowCreatePending["fingerprint"] {
-    return { name: m.name.trim(), role: m.role, ...(m.birthday ? { birthday: m.birthday } : {}), lunarBirthday: !!m.lunarBirthday };
+    return {
+        name: m.name.trim(),
+        role: m.role,
+        ...(m.birthday ? { birthday: m.birthday } : {}),
+        lunarBirthday: !!m.lunarBirthday,
+        ...(m.lunarLeap ? { lunarLeap: true } : {}),
+        ...(m.birthdayInputMode ? { birthdayInputMode: m.birthdayInputMode } : {}),
+    };
 }
 
 function cellText(row: { cells: Record<string, any> }, key?: string): string {
@@ -97,10 +136,11 @@ function matchesFingerprint(row: { cells: Record<string, any> }, columns: Record
     }
     if (columns.birthday) {
         const date = row.cells[columns.birthday]?.date;
+        const expectedBirthday = colMsToLocalDate(birthdayToAvMs(fp.birthday, fp.lunarBirthday, fp.lunarLeap));
         if (date?.isNotEmpty) {
             const value = colMsToLocalDate(date.content);
-            if (value !== fp.birthday) return false;
-        } else if (fp.birthday) return false;
+            if (value !== expectedBirthday) return false;
+        } else if (expectedBirthday) return false;
     }
     if (columns.lunar) {
         const checked = row.cells[columns.lunar]?.checkbox?.checked;
@@ -199,6 +239,26 @@ async function createMemberRow(plugin: Plugin, settings: HomeSettings, ref: DbRe
         m.syncError = undefined;
         await saveSettings(plugin, settings);
         await writeMemberCells(plugin, ref, itemID, m, operationKey);
+        try {
+            const { maybeBindNewEntityRow } = await import("./entity-doc-binding");
+            const bindRes = await maybeBindNewEntityRow({
+                plugin,
+                moduleId: "members",
+                ref,
+                itemID,
+                title: m.name,
+            });
+            if (bindRes.bound && bindRes.docId) {
+                m.entityDocId = bindRes.docId;
+                await saveSettings(plugin, settings);
+            }
+        } catch (bindErr) {
+            if (bindErr instanceof Error && bindErr.name === "AvEncryptionBoundaryError") {
+                m.syncError = errText(bindErr);
+                await saveSettings(plugin, settings);
+                return false;
+            }
+        }
         m.syncError = undefined;
         return true;
     } catch (e) {
@@ -315,7 +375,9 @@ function memberChanged(a: FamilyMember, b: FamilyMember): boolean {
     return a.name !== b.name
         || a.role !== b.role
         || (a.birthday ?? "") !== (b.birthday ?? "")
-        || !!a.lunarBirthday !== !!b.lunarBirthday;
+        || !!a.lunarBirthday !== !!b.lunarBirthday
+        || !!a.lunarLeap !== !!b.lunarLeap
+        || (a.birthdayInputMode ?? "") !== (b.birthdayInputMode ?? "");
 }
 
 export interface MemberSyncReport {

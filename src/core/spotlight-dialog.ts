@@ -8,6 +8,7 @@ import { showMessage } from "@/libs/notice";
 import { ensurePinyin } from "./pinyin";
 import { formatLocationBreadcrumbTag } from "./location-index";
 import { createDefaultGuestConfig, filterGuestVisibleModules } from "./guest-mode";
+import { redactSpotlightItemForGuest } from "./guest-redaction";
 import { uiIcon, moduleUiIcon, type UiIconName } from "@/ui/icons";
 import { bindDialogA11y } from "./dialog-a11y";
 
@@ -151,7 +152,7 @@ export async function openSpotlightDialog(options: SpotlightDialogOptions): Prom
                 const amountVal = cols.amount ? Number(r.cells?.[cols.amount]?.number?.content) : undefined;
                 const noteVal = cols.note ? String(cellTextFn(r.cells?.[cols.note], "note") ?? "").trim() : "";
 
-                allItems.push({
+                allItems.push(redactSpotlightItemForGuest({
                     rowId: r.itemID,
                     moduleId: modId,
                     title,
@@ -159,9 +160,9 @@ export async function openSpotlightDialog(options: SpotlightDialogOptions): Prom
                     category: catVal && catVal !== "—" ? catVal : undefined,
                     memberName: memberName || undefined,
                     dueDate: dueVal && dueVal !== "—" ? dueVal : undefined,
-                    amount: !isGuest && Number.isFinite(amountVal) ? amountVal : undefined,
+                    amount: Number.isFinite(amountVal) ? amountVal : undefined,
                     note: noteVal && noteVal !== "—" ? noteVal : undefined,
-                });
+                }, isGuest));
             }
         } catch { /* skip unreadable modules */ }
     });

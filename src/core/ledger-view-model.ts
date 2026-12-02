@@ -8,7 +8,7 @@ import { maskCredentialNumber, maskIdNumber } from "./idcard";
 import { selectCellContent, selectCellValue, cellContentText, relationCellBlockIDs } from "./avcell";
 import { localDateKey, parseDate } from "./hub/rule";
 import { searchMatch } from "./pinyin";
-import { maskValueForGuest, createDefaultGuestConfig } from "./guest-mode";
+import { redactFieldForGuest, redactTextForGuest } from "./guest-redaction";
 
 export const DEFAULT_LOCATIONS = ["主卧抽屉", "客厅药箱", "玄关柜", "书房书架", "储藏室", "冰箱冷藏", "厨房吊柜"];
 
@@ -81,19 +81,28 @@ export function formatLedgerCellText(
 ): string {
     if (!v) return "—";
     if (guestModeActive) {
-        const guestConfig = createDefaultGuestConfig(true);
         const rawVal = v.type === "number" && v.number?.isNotEmpty !== false && v.number?.content !== undefined
             ? v.number.content
-            : (v.text?.content ?? v.block?.content ?? "");
-        const masked = maskValueForGuest(rawVal, colKey ?? "", guestConfig);
-        if (masked !== rawVal) return String(masked);
+            : (v.text?.content ?? v.block?.content ?? v.url?.content ?? "");
+        const masked = redactFieldForGuest(colKey, rawVal, true);
+        if (masked !== rawVal && rawVal !== "") return String(masked);
+        if (v.type === "relation") {
+            const fromContents = (v.relation?.contents ?? []).map((c: any) => c.block?.content ?? "").filter(Boolean);
+            const fromIds = v.relation?.blockIDs?.length && members?.length
+                ? (v.relation.blockIDs as string[])
+                    .map((id) => members.find((m: any) => m.avItemId === id || m.id === id)?.name)
+                    .filter(Boolean)
+                : [];
+            const joined = (fromContents.length > 0 ? fromContents : fromIds).join("、");
+            return joined ? String(redactFieldForGuest(colKey ?? "member", joined, true)) : "—";
+        }
     }
     switch (v.type) {
         case "text": {
             const content = v.text?.content ?? "—";
             if (!revealSensitive && colKey === "x_cert_id_number" && content !== "—") return maskIdNumber(content);
             if (!revealSensitive && SENSITIVE_CREDENTIAL_KEYS.has(colKey ?? "") && content !== "—") return maskCredentialNumber(content);
-            return content;
+            return guestModeActive ? redactTextForGuest(content, true) : content;
         }
         case "date": {
             if (!v.date || v.date.isNotEmpty === false || v.date.content === undefined || v.date.content === null) return "—";

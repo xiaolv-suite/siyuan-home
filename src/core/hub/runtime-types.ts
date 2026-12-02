@@ -161,5 +161,21 @@ export interface HubRuntime {
         rowLogBackup?: Record<string, unknown>;
         avId?: string;
         memberIds?: string[];
+        wasBoundDoc?: boolean;
+        pendingRestore?: {
+            opNonce: string;
+            desiredItemID: string;
+            itemID?: string;
+            docId?: string;
+        };
+        entityDocBackup?: {
+            docId: string;
+            notebook: string;
+            hpath: string;
+            title: string;
+            kramdown: string;
+            attrs?: Record<string, string>;
+            isManagedEntityDoc: boolean;
+        };
     }>;
 }

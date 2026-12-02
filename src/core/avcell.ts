@@ -163,11 +163,36 @@ export function rowCellString(
     return text || undefined;
 }
 
-/** 构造 Format 17 KeyTypeBlock 主键单元格（覆写时默认带 rich: null） */
+/** 提取主键 block 单元格的绑定形态（区分游离行 isDetached:true 与绑定实体文档 isDetached:false） */
+export function extractPrimaryBlockBinding(
+    cell: AvCellLike | undefined | null,
+    itemID?: string,
+): { isDetached: boolean; blockId?: string } {
+    if (!cell || typeof cell !== "object") {
+        return { isDetached: true, blockId: itemID };
+    }
+    const val = (cell as { value?: AvCellLike }).value && typeof (cell as { value?: AvCellLike }).value === "object"
+        ? (cell as { value: AvCellLike }).value
+        : cell;
+    const rawIsDetached = (val as { isDetached?: unknown }).isDetached;
+    const rawBlockId = typeof val.block?.id === "string" ? val.block.id.trim() : "";
+    const refSubtype = typeof (val.block as { refSubtype?: unknown } | undefined)?.refSubtype === "string"
+        ? (val.block as { refSubtype: string }).refSubtype
+        : "";
+    if (rawIsDetached === false) {
+        return { isDetached: false, blockId: rawBlockId || undefined };
+    }
+    if (rawIsDetached === undefined && rawBlockId && ((itemID && rawBlockId !== itemID) || refSubtype === "d")) {
+        return { isDetached: false, blockId: rawBlockId };
+    }
+    return { isDetached: true, blockId: rawBlockId || itemID };
+}
+
+/** 构造 Format 17 KeyTypeBlock 主键单元格（按 isDetached 分流：游离行 block.id===itemID，绑定行 block.id===boundDocId） */
 export function blockCellValue(
     itemID: string,
     content: string,
-    opts?: { keyID?: string; isDetached?: boolean; includeRichNull?: boolean },
+    opts?: { keyID?: string; isDetached?: boolean; blockId?: string; includeRichNull?: boolean },
 ): {
     type: "block";
     keyID?: string;
@@ -176,6 +201,10 @@ export function blockCellValue(
     block: { id: string; content: string };
     rich?: null;
 } {
+    const isDetached = opts?.isDetached ?? true;
+    const resolvedBlockId = isDetached
+        ? (opts?.blockId ?? itemID)
+        : (opts?.blockId ?? "");
     const cell: {
         type: "block";
         keyID?: string;
@@ -186,9 +215,9 @@ export function blockCellValue(
     } = {
         type: "block",
         itemID,
-        isDetached: opts?.isDetached ?? true,
+        isDetached,
         block: {
-            id: itemID,
+            id: resolvedBlockId,
             content: String(content ?? ""),
         },
     };
@@ -201,22 +230,29 @@ export function blockCellValue(
 export function cellValue(
     type: string,
     v: unknown,
-    ctx?: { itemID?: string; keyID?: string; allowEmptyNumber?: boolean },
+    ctx?: { itemID?: string; keyID?: string; isDetached?: boolean; blockId?: string; allowEmptyNumber?: boolean },
 ): unknown | null {
     switch (type) {
         case "block": {
             if (v && typeof v === "object" && "block" in (v as Record<string, unknown>)) {
-                const raw = v as { block?: { id?: string; content?: string }; keyID?: string; isDetached?: boolean };
-                const itemID = raw.block?.id || ctx?.itemID || "";
+                const raw = v as { block?: { id?: string; content?: string }; keyID?: string; isDetached?: boolean; itemID?: string };
+                const isDetached = raw.isDetached ?? ctx?.isDetached ?? true;
+                const itemID = ctx?.itemID || raw.itemID || raw.block?.id || "";
+                const blockId = isDetached
+                    ? (raw.block?.id || ctx?.blockId || itemID)
+                    : (raw.block?.id || ctx?.blockId || "");
                 return blockCellValue(itemID, String(raw.block?.content ?? ""), {
                     keyID: raw.keyID ?? ctx?.keyID,
-                    isDetached: raw.isDetached,
+                    isDetached,
+                    blockId,
                     includeRichNull: true,
                 });
             }
             if (v === undefined || v === null) return null;
             return blockCellValue(ctx?.itemID || "", String(v), {
                 keyID: ctx?.keyID,
+                isDetached: ctx?.isDetached,
+                blockId: ctx?.blockId,
                 includeRichNull: true,
             });
         }

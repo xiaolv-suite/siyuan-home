@@ -40,27 +40,35 @@ describe("lunar.lunarToSolar", () => {
 });
 
 describe("lunar.nextLunarAnniversary", () => {
-    it("公历生日 → 下一个农历周年 ≥ today0；农历月日与生日一致", async () => {
-        const base = solar(1990, 6, 15);
-        const today0 = solar(2026, 10, 4);
-        const next = await nextLunarAnniversary(base, today0);
+    it("农历生日（mode='lunar'）→ 下一个农历周年 ≥ today0；农历月日与输入农历一致", async () => {
+        const base = solar(1990, 6, 15); // 农历六月十五
+        const today0 = solar(2026, 10, 4); // 2026 农历六月十五已过（2026-07-28）
+        const next = await nextLunarAnniversary(base, today0, { mode: "lunar" });
         expect(next).toBeDefined();
         expect(next!.getTime()).toBeGreaterThanOrEqual(today0.getTime());
         expect(next!.getFullYear()).toBe(2027); // 2026 的周年已过
-        // 农历月日与生日一致（转回农历核对）
+        // 农历月日与输入的农历月日一致（转回农历核对）
         const lb = Lunar.fromDate(next!);
-        const baseLunar = Lunar.fromDate(base);
-        expect(Math.abs(lb.getMonth())).toBe(Math.abs(baseLunar.getMonth()));
-        expect(lb.getDay()).toBe(baseLunar.getDay());
+        expect(Math.abs(lb.getMonth())).toBe(6);
+        expect(lb.getDay()).toBe(15);
     });
 
-    it("今年周年未过 → 返回今年", async () => {
-        const base = solar(1990, 12, 20);
+    it("今年农历周年未过（mode='lunar'）→ 返回今年对应公历", async () => {
+        const base = solar(1990, 10, 15); // 农历十月十五（2026 年落在 2026-11-23）
         const today0 = solar(2026, 10, 4);
-        const next = await nextLunarAnniversary(base, today0);
+        const next = await nextLunarAnniversary(base, today0, { mode: "lunar" });
         expect(next).toBeDefined();
         expect(next!.getFullYear()).toBe(2026);
         expect(next!.getTime()).toBeGreaterThanOrEqual(today0.getTime());
+        const lb = Lunar.fromDate(next!);
+        expect(Math.abs(lb.getMonth())).toBe(10);
+        expect(lb.getDay()).toBe(15);
+    });
+
+    it("旧版公历锚点兼容（默认 mode='solar'）→ 保留原公历转农历换算不静默改期", async () => {
+        const legacySolar = solar(2025, 10, 6); // 公历 2025-10-06 = 农历八月十五
+        const next = await nextLunarAnniversary(legacySolar, solar(2026, 9, 1));
+        expect(next).toEqual(solar(2026, 9, 25)); // 2026 农历八月十五
     });
 });
 

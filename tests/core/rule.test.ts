@@ -56,22 +56,16 @@ describe("anniversary 公历（决策：2/29 平年 2/28）", async () => {
     });
 });
 
-describe("anniversary 农历（决策：闰月平年过平月同日）", async () => {
-    it("平月生日：下次农历周年落在同月同日", async () => {
-        // 农历 2000-01-01（春节）→ 公历 2000-02-05
-        const base = Lunar.fromYmd(2000, 1, 1).getSolar();
-        const baseIso = `${base.getYear()}-${String(base.getMonth()).padStart(2, "0")}-${String(base.getDay()).padStart(2, "0")}`;
-        const d = await nextOccurrence(anniv, row({ fieldValue: baseIso, lunar: true }), TODAY)!;
+describe("anniversary 农历（决策：闰月平年过平月同日；支持 lunar 与旧版 solar 兼容）", async () => {
+    it("平月生日（birthdayInputMode='lunar'）：下次农历周年落在同月同日", async () => {
+        const d = await nextOccurrence(anniv, row({ fieldValue: "2000-01-01", lunar: true, birthdayInputMode: "lunar" }), TODAY)!;
         const lunar = Lunar.fromDate(d);
         expect(lunar.getMonth()).toBe(1);
         expect(lunar.getDay()).toBe(1);
         expect(d >= TODAY).toBe(true);
     });
-    it("闰月生日：无闰月年份回退平月同日", async () => {
-        // 2023 闰二月初八（库构造，避免硬编码公历）
-        const solar = Lunar.fromYmd(2023, -2, 8).getSolar();
-        const iso = `${solar.getYear()}-${String(solar.getMonth()).padStart(2, "0")}-${String(solar.getDay()).padStart(2, "0")}`;
-        const d = await nextOccurrence(anniv, row({ fieldValue: iso, lunar: true }), TODAY)!;
+    it("闰月生日（birthdayInputMode='lunar'）：无闰月年份回退平月同日", async () => {
+        const d = await nextOccurrence(anniv, row({ fieldValue: "2023-02-08", lunar: true, lunarLeap: true, birthdayInputMode: "lunar" }), TODAY)!;
         const lunar = Lunar.fromDate(d);
         expect(Math.abs(lunar.getMonth())).toBe(2); // 平二月（闰月标志已去除）
         expect(lunar.getDay()).toBe(8);

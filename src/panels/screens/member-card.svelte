@@ -5,6 +5,8 @@
     import { showDocTreeNativeMenu } from "@/libs/lv-notice-kit";
     import { queryDocBox } from "@/core/sql-coalescer";
     import { calculateRetirement } from "@/core/retirement";
+    import { formatLunarMonthDay, lunarToSolarSync, solarToLunarParts } from "@/core/hub/lunar-lazy";
+    import { localDateKey, parseDate, parseLunarYmd } from "@/core/hub/rule";
     import { getContactsBridge } from "@/libs/contact-picker";
     import ActivityFeed from "../activity-feed.svelte";
     import UiIcon from "@/ui/icon.svelte";
@@ -88,6 +90,31 @@
         onDragEnd?: () => void;
     } = $props();
 
+    const birthdayText = $derived.by(() => {
+        if (!m.birthday) return "";
+        if (!m.lunarBirthday) return m.birthday;
+        if (m.birthdayInputMode === "lunar") {
+            const parsed = parseLunarYmd(m.birthday);
+            const label = parsed ? formatLunarMonthDay(parsed.month, parsed.day, Boolean(m.lunarLeap)) : "";
+            return label ? `${t("members.lunar")} ${label} (${m.birthday})` : `${t("members.lunar")} ${m.birthday}`;
+        }
+        const legacySolar = parseDate(m.birthday);
+        const lp = legacySolar ? solarToLunarParts(legacySolar) : undefined;
+        const label = lp ? formatLunarMonthDay(lp.month, lp.day, lp.leap) : "";
+        const badge = t("members.lunarLegacyBadge").replace("${raw}", m.birthday);
+        return label ? `${t("members.lunar")} ${label} (${badge})` : `${t("members.lunar")} ${badge}`;
+    });
+
+    const retirementSolarBirthday = $derived.by(() => {
+        if (!m.birthday) return "";
+        if (!m.lunarBirthday || m.birthdayInputMode !== "lunar") return m.birthday;
+        const parsed = parseLunarYmd(m.birthday);
+        if (!parsed) return m.birthday;
+        const solar = (m.lunarLeap ? lunarToSolarSync(parsed.year, -parsed.month, parsed.day) : null)
+            ?? lunarToSolarSync(parsed.year, parsed.month, parsed.day);
+        return solar ? localDateKey(solar) : m.birthday;
+    });
+
     function openCardMenu(e: MouseEvent) {
         const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
         const x = rect.right;
@@ -160,7 +187,7 @@
             {/if}
             <div class="lv-person-name">
                 <b>{m.name}</b>
-                <div class="lv-caption">{t(`role.${m.role}`)}{m.sex ? ` · ${t(`members.sex.${m.sex}`)}` : ""}{m.lunarBirthday ? ` · ${t("members.lunar")}` : ""} {m.birthday ?? ""}</div>
+                <div class="lv-caption">{t(`role.${m.role}`)}{m.sex ? ` · ${t(`members.sex.${m.sex}`)}` : ""}{birthdayText ? ` · ${birthdayText}` : ""}</div>
             </div>
         </button>
         <button type="button" class="lv-iconbtn"
@@ -243,8 +270,8 @@
                     </div>
                 {/each}
             {/if}
-            {#if m.birthday}
-                {@const ret = calculateRetirement({ birthday: m.birthday, sex: m.sex })}
+            {#if retirementSolarBirthday}
+                {@const ret = calculateRetirement({ birthday: retirementSolarBirthday, sex: m.sex })}
                 {#if ret}
                     <div class="lv-member-retire-card">
                         <div class="lv-member-retire-head">

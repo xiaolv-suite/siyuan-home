@@ -83,7 +83,7 @@ export function smartExtractTitleFields(title: string, schemaCols: any[]): {
 export interface SaveLedgerRecordOptions {
     plugin: any;
     active: string;
-    ref: { avId: string; docId?: string; columns?: Record<string, string> };
+    ref: { avId: string; docId?: string; avBlockId?: string; notebook?: string; columns?: Record<string, string> };
     form: Record<string, any>;
     supportableCols: { key: string; type: string }[];
     certificateScalarCols?: { key: string; type: string }[];
@@ -101,6 +101,7 @@ export interface SaveLedgerRecordOptions {
 export interface SaveLedgerRecordResult {
     success: boolean;
     itemID?: string;
+    entityDocId?: string;
     savedName: string;
     failedFields: string[];
     recordOperationKey: string;
@@ -256,9 +257,27 @@ export async function executeLedgerRecordSave(options: SaveLedgerRecordOptions):
     }
 
     const savedName = String(form.name ?? "").trim();
+    let entityDocId: string | undefined;
+    if (failed.length === 0 && itemID) {
+        const { maybeBindNewEntityRow } = await import("./entity-doc-binding");
+        const bindRes = await maybeBindNewEntityRow({
+            plugin,
+            moduleId: active,
+            ref: plugin.settings?.dbRefs?.[active] ?? ref,
+            itemID,
+            title: savedName || t("ledger.unnamed"),
+            fields: form,
+            t,
+        });
+        if (bindRes.bound && bindRes.docId) {
+            entityDocId = bindRes.docId;
+        }
+    }
+
     return {
         success: failed.length === 0,
         itemID,
+        ...(entityDocId ? { entityDocId } : {}),
         savedName,
         failedFields: failed,
         recordOperationKey,

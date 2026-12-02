@@ -8,8 +8,12 @@
 import type { Plugin } from "siyuan";
 import { loadDataSafe } from "./settings";
 import { scheduleHomeVaultBackup } from "./vault-trigger";
+import { getBlockAttrs, getChildBlocks, hasCustomTransport, setBlockAttrs, sql, updateBlock } from "./siyuan";
 
 export const ROWLOGS_NAME = "rowlogs.json";
+export const ROWLOGS_RETIREMENT_META_NAME = "rowlogs-retirement-meta.json";
+export const ROWLOGS_RETIRED_BACKUP_NAME = "rowlogs-retired-backup.json";
+export const ROWLOGS_BACKUP_RETENTION_DAYS = 30;
 
 /** 估值快照（assets；date=快照口径日，value=估值，at=录入时刻） */
 export interface ValuationEntry {
@@ -227,11 +231,254 @@ export function upgradeLegacyRowLogs(logs: RowLogs): RowLogs {
     return logs;
 }
 
-/** 载入 rowlogs.json（坏文件容错同 settings：备份标记 + 回退空） */
-export async function loadRowLogs(plugin: Plugin): Promise<RowLogs> {
+export interface RowLogsRetirementMeta {
+    schemaVersion: 1;
+    retiredAt: string;
+    retiredModules: string[];
+    retiredAvIds: string[];
+    backupFile: string;
+    backupSha256: string;
+    expiresAt: string;
+    preservedKeysCount: number;
+    skippedZeroKeys?: boolean;
+}
+
+export interface RowLogsRetiredBackup {
+    schemaVersion: 1;
+    createdAt: string;
+    expiresAt: string;
+    sha256: string;
+    rowlogs: RowLogs;
+}
+
+function parseIalAttr(ial: string | undefined, name: string): string | undefined {
+    if (!ial) return undefined;
+    const m = ial.match(new RegExp(`${name}="([^"]*)"`));
+    return m ? m[1] : undefined;
+}
+
+async function computeSha256(text: string): Promise<string> {
+    const { sha256Hex } = await import("./diary-envelope");
+    return sha256Hex(text);
+}
+
+/** 合并两份 RowLog（primary 优先，按除 at 外的内容指纹去重） */
+export function mergeSingleRowLog(primary?: RowLog | null, fallback?: RowLog | null): RowLog | undefined {
+    if (!primary && !fallback) return undefined;
+    const merged: RowLog = {};
+    const kinds = new Set<string>([
+        ...Object.keys(fallback ?? {}),
+        ...Object.keys(primary ?? {}),
+    ]);
+    for (const kind of kinds) {
+        const pList = Array.isArray((primary as any)?.[kind]) ? ((primary as any)[kind] as Record<string, unknown>[]) : [];
+        const fList = Array.isArray((fallback as any)?.[kind]) ? ((fallback as any)[kind] as Record<string, unknown>[]) : [];
+        if (pList.length === 0 && fList.length === 0) continue;
+        const out: Record<string, unknown>[] = [];
+        const seen = new Set<string>();
+        const sig = (e: Record<string, unknown>) => JSON.stringify({ ...e, at: "" });
+        for (const item of [...pList, ...fList]) {
+            if (!item || typeof item !== "object") continue;
+            const s = sig(item);
+            if (seen.has(s)) continue;
+            seen.add(s);
+            out.push(item);
+        }
+        if (out.length > 0) {
+            (merged as any)[kind] = out;
+        }
+    }
+    return Object.keys(merged).length > 0 ? merged : undefined;
+}
+
+export async function readRowLogFromEntityDoc(docId: string): Promise<RowLog | null> {
+    if (!docId) return null;
+    try {
+        const attrs = await getBlockAttrs(docId).catch(() => null);
+        const { decodeEntityRowLogAttr } = await import("./entity-doc-binding");
+        const decoded = decodeEntityRowLogAttr(attrs?.["custom-lv-rowlogs"]);
+        if (!decoded) return null;
+        upgradeLegacyRowLogs({ single: decoded });
+        return decoded;
+    } catch {
+        return null;
+    }
+}
+
+export async function writeRowLogToEntityDoc(docId: string, log: RowLog): Promise<boolean> {
+    if (!docId) return false;
+    const {
+        ENTITY_DOC_ATTR_ROWLOGS,
+        buildEntityRowLogsSectionMarkdown,
+        encodeEntityRowLogAttr,
+    } = await import("./entity-doc-binding");
+    const encoded = encodeEntityRowLogAttr(log ?? {});
+    await setBlockAttrs(docId, { [ENTITY_DOC_ATTR_ROWLOGS]: encoded }, { retries: 1 });
+    try {
+        const children = await getChildBlocks(docId, { retries: 0 }).catch(() => null);
+        if (Array.isArray(children)) {
+            const rowLogBlock = children.find((c) => {
+                const ial = String(c?.ial ?? "");
+                return ial.includes('custom-lv-zone="rowlogs"');
+            });
+            if (rowLogBlock?.id) {
+                const body = buildEntityRowLogsSectionMarkdown(log);
+                const wrapped = `{{{row\n${body}\n}}}\n{: id="${rowLogBlock.id}" custom-lv-zone="rowlogs"}`;
+                await updateBlock(rowLogBlock.id, wrapped, { retries: 0 });
+            }
+        }
+    } catch {
+        /* soft markdown projection sync */
+    }
+    return true;
+}
+
+async function resolveBoundEntityDocsMap(plugin: unknown): Promise<Map<string, string>> {
+    const map = new Map<string, string>();
+    const p = plugin as { settings?: { members?: Array<{ avItemId?: string; entityDocId?: string }>; dbRefs?: Record<string, { avId?: string }> } } | undefined;
+    const membersAvId = p?.settings?.dbRefs?.members?.avId;
+    if (membersAvId && Array.isArray(p?.settings?.members)) {
+        for (const m of p.settings.members) {
+            if (m?.avItemId && m?.entityDocId) {
+                map.set(logKey(membersAvId, m.avItemId), m.entityDocId);
+            }
+        }
+    }
+    if (!hasCustomTransport() && !(plugin as { app?: unknown })?.app) {
+        return map;
+    }
+    try {
+        const rows = await sql<{ id: string; ial?: string }>(
+            `SELECT id, ial FROM blocks WHERE type='d' AND instr(ial, 'custom-lv-source="siyuan-home"') > 0 AND instr(ial, 'custom-lv-entity-id=') > 0`,
+            { retries: 0 },
+        );
+        if (Array.isArray(rows)) {
+            for (const r of rows) {
+                if (!r?.id) continue;
+                const avId = parseIalAttr(r.ial, "custom-lv-av-id");
+                const entityId = parseIalAttr(r.ial, "custom-lv-entity-id");
+                if (avId && entityId) {
+                    map.set(logKey(avId, entityId), r.id);
+                }
+            }
+        }
+    } catch {
+        /* fallback when SQL is unavailable in unit mocks */
+    }
+    return map;
+}
+
+async function loadLegacyRowLogsFile(plugin: Plugin): Promise<RowLogs> {
     const { data, corrupted } = await loadDataSafe(plugin, ROWLOGS_NAME);
     if (corrupted || !data || typeof data !== "object" || Array.isArray(data)) return {};
     return upgradeLegacyRowLogs(data as RowLogs);
+}
+
+export async function loadRowLogsRetirementMeta(plugin: Plugin): Promise<RowLogsRetirementMeta | null> {
+    if (typeof (plugin as any)?.loadData !== "function") return null;
+    try {
+        const { data, corrupted } = await loadDataSafe(plugin, ROWLOGS_RETIREMENT_META_NAME);
+        if (corrupted || !data || typeof data !== "object" || Array.isArray(data)) return null;
+        return data as RowLogsRetirementMeta;
+    } catch {
+        return null;
+    }
+}
+
+/** 载入全量行日志：已绑定实体行优先从实体 .sy 文档受控区读取，并双读兼容旧 rowlogs.json */
+export async function loadRowLogs(plugin: Plugin): Promise<RowLogs> {
+    const legacy = await loadLegacyRowLogsFile(plugin);
+    if (!hasCustomTransport() && !(plugin as unknown as { app?: unknown })?.app) {
+        return legacy;
+    }
+    try {
+        const rows = await sql<{ id: string; ial?: string }>(
+            `SELECT id, ial FROM blocks WHERE type='d' AND instr(ial, 'custom-lv-source="siyuan-home"') > 0 AND instr(ial, 'custom-lv-rowlogs=') > 0`,
+            { retries: 0 },
+        );
+        if (!Array.isArray(rows) || rows.length === 0) return legacy;
+        const { decodeEntityRowLogAttr } = await import("./entity-doc-binding");
+        const out: RowLogs = { ...legacy };
+        for (const r of rows) {
+            if (!r?.id) continue;
+            const avId = parseIalAttr(r.ial, "custom-lv-av-id");
+            const entityId = parseIalAttr(r.ial, "custom-lv-entity-id");
+            if (!avId || !entityId) continue;
+            let docLog = decodeEntityRowLogAttr(parseIalAttr(r.ial, "custom-lv-rowlogs"));
+            if (!docLog) {
+                docLog = await readRowLogFromEntityDoc(r.id);
+            }
+            if (!docLog) continue;
+            upgradeLegacyRowLogs({ single: docLog });
+            const key = logKey(avId, entityId);
+            const merged = mergeSingleRowLog(docLog, out[key]);
+            if (merged) out[key] = merged;
+        }
+        return out;
+    } catch {
+        return legacy;
+    }
+}
+
+/** 严格 Fail-Closed 读取全量行日志（供回滚/删前快照等关键事务使用；损坏或内核查询异常直接抛错） */
+export async function loadRowLogsStrict(plugin: Plugin): Promise<RowLogs> {
+    const { data, corrupted, reason } = await loadDataSafe(plugin, ROWLOGS_NAME);
+    if (corrupted) {
+        throw new Error(`[ROWLOG-READ-FAILED] 读取 ${ROWLOGS_NAME} 失败或文件损坏：${reason || "corrupted"}`);
+    }
+    const legacy: RowLogs = (data && typeof data === "object" && !Array.isArray(data))
+        ? upgradeLegacyRowLogs(data as RowLogs)
+        : {};
+    if (!hasCustomTransport() && !(plugin as unknown as { app?: unknown })?.app) {
+        return legacy;
+    }
+    const rows = await sql<{ id: string; ial?: string }>(
+        `SELECT id, ial FROM blocks WHERE type='d' AND instr(ial, 'custom-lv-source="siyuan-home"') > 0 AND instr(ial, 'custom-lv-rowlogs=') > 0`,
+        { retries: 0 },
+    );
+    if (!Array.isArray(rows)) {
+        throw new Error("[ROWLOG-READ-FAILED] 查询实体文档流水返回非数组结构");
+    }
+    if (rows.length === 0) return legacy;
+    const { decodeEntityRowLogAttr } = await import("./entity-doc-binding");
+    const out: RowLogs = { ...legacy };
+    for (const r of rows) {
+        if (!r?.id) continue;
+        const avId = parseIalAttr(r.ial, "custom-lv-av-id");
+        const entityId = parseIalAttr(r.ial, "custom-lv-entity-id");
+        if (!avId || !entityId) continue;
+        let docLog = decodeEntityRowLogAttr(parseIalAttr(r.ial, "custom-lv-rowlogs"));
+        if (!docLog) {
+            docLog = await readRowLogFromEntityDoc(r.id);
+        }
+        if (!docLog) {
+            throw new Error(`[ROWLOG-READ-FAILED] 实体文档 (${r.id}) 的流水属性解码失败`);
+        }
+        upgradeLegacyRowLogs({ single: docLog });
+        const key = logKey(avId, entityId);
+        const merged = mergeSingleRowLog(docLog, out[key]);
+        if (merged) out[key] = merged;
+    }
+    return out;
+}
+
+/** 单实体优先双读：优先从指定实体 .sy 文档读取，兼容回退 rowlogs.json */
+export async function loadEntityRowLog(
+    plugin: Plugin,
+    avId: string,
+    rowId: string,
+    docId?: string,
+): Promise<RowLog | undefined> {
+    const legacyAll = await loadLegacyRowLogsFile(plugin);
+    const legacyLog = legacyAll[logKey(avId, rowId)];
+    let resolvedDocId = docId;
+    if (!resolvedDocId && (hasCustomTransport() || (plugin as unknown as { app?: unknown })?.app)) {
+        const { findBoundEntityDocByEntityId } = await import("./entity-doc-binding");
+        resolvedDocId = (await findBoundEntityDocByEntityId(rowId)) ?? undefined;
+    }
+    if (!resolvedDocId) return legacyLog;
+    const docLog = await readRowLogFromEntityDoc(resolvedDocId);
+    return mergeSingleRowLog(docLog, legacyLog);
 }
 
 export type RowLogSyncHook = (plugin: Plugin, next: RowLogs, previous?: RowLogs) => Promise<void> | void;
@@ -278,6 +525,47 @@ async function saveRowLogsVerified(plugin: Plugin, snapshot: RowLogs): Promise<v
     }
 }
 
+async function persistLogsAcrossTargets(
+    plugin: Plugin,
+    snapshot: RowLogs,
+    previous?: RowLogs,
+): Promise<void> {
+    const boundDocs = await resolveBoundEntityDocsMap(plugin);
+    const retirementMeta = await loadRowLogsRetirementMeta(plugin);
+    const retiredAvIds = new Set(retirementMeta?.retiredAvIds ?? []);
+
+    const changedKeys = new Set<string>();
+    for (const k of Object.keys(snapshot)) {
+        if (!previous || JSON.stringify(previous[k] ?? null) !== JSON.stringify(snapshot[k] ?? null)) {
+            changedKeys.add(k);
+        }
+    }
+    if (previous) {
+        for (const k of Object.keys(previous)) {
+            if (!(k in snapshot)) changedKeys.add(k);
+        }
+    }
+
+    for (const key of changedKeys) {
+        const docId = boundDocs.get(key);
+        if (docId) {
+            await writeRowLogToEntityDoc(docId, snapshot[key] ?? {}).catch(() => false);
+        }
+    }
+
+    // 若某个 ready 模块已正式退役 rowlogs.json，则其已绑定实体的日志不再重复写回 rowlogs.json，
+    // 未绑定行及任何非空 skeleton/planned 台账的流水严格保留在 rowlogs.json。
+    const fileSnapshot: RowLogs = {};
+    for (const [key, val] of Object.entries(snapshot)) {
+        const avId = key.split("|")[0];
+        if (boundDocs.has(key) && retiredAvIds.has(avId)) {
+            continue;
+        }
+        fileSnapshot[key] = val;
+    }
+    await saveRowLogsVerified(plugin, fileSnapshot);
+}
+
 export async function saveRowLogs(plugin: Plugin, logs: RowLogs): Promise<void> {
     if ((plugin as any)?.runtime?.guestModeActive) {
         throw new Error("Guest mode is read-only");
@@ -288,7 +576,7 @@ export async function saveRowLogs(plugin: Plugin, logs: RowLogs): Promise<void> 
     // mutating their local object after awaiting a refresh.
     const snapshot = JSON.parse(JSON.stringify(logs)) as RowLogs;
     await enqueueRowLogWrite(plugin, async () => {
-        await saveRowLogsVerified(plugin, snapshot);
+        await persistLogsAcrossTargets(plugin, snapshot);
         scheduleHomeVaultBackup(plugin);
         if ((plugin as any)?.app && (plugin as any)?.settings?.dbRefs) {
             const hook = await ensureRowLogSyncHook();
@@ -338,7 +626,7 @@ export function updateRowLogs(plugin: Plugin, update: (current: RowLogs) => RowL
         const current = await loadRowLogs(plugin);
         const next = update(current);
         const snapshot = JSON.parse(JSON.stringify(next)) as RowLogs;
-        await saveRowLogsVerified(plugin, snapshot);
+        await persistLogsAcrossTargets(plugin, snapshot, current);
         scheduleHomeVaultBackup(plugin);
         if ((plugin as any)?.app && (plugin as any)?.settings?.dbRefs) {
             const hook = await ensureRowLogSyncHook();
@@ -350,4 +638,125 @@ export function updateRowLogs(plugin: Plugin, update: (current: RowLogs) => RowL
         }
         return snapshot;
     });
+}
+
+/**
+ * 在全部 ready 核心台账完成绑定迁移后安全退役 rowlogs.json 中对应条目：
+ * 1) 写前生成 30 天 SHA-256 校验备份并回读验真（失败严格中止）；
+ * 2) 仅剥离已完成迁移的 ready 台账流水键，**严格保留任何非空 skeleton/planned 台账流水与未迁移条目**。
+ */
+export async function retireLegacyRowLogs(
+    plugin: Plugin,
+    options: {
+        retiredModules: string[];
+        retiredAvIds: string[];
+        onlyKeys?: Set<string>;
+        migratedKeys?: Set<string>;
+        now?: number;
+    },
+): Promise<RowLogsRetirementMeta> {
+    if ((plugin as any)?.runtime?.guestModeActive) {
+        throw new Error("Guest mode is read-only");
+    }
+    const nowMs = options.now ?? Date.now();
+    const targetKeys = options.onlyKeys ?? options.migratedKeys;
+    const legacy = await loadLegacyRowLogsFile(plugin);
+    // Fail-closed 零键守卫：onlyKeys 缺失或为空集时绝不按 avId 整库清键，直接安全 no-op 返回
+    if (!targetKeys || targetKeys.size === 0) {
+        return {
+            schemaVersion: 1,
+            retiredAt: new Date(nowMs).toISOString(),
+            retiredModules: [],
+            retiredAvIds: [],
+            backupFile: "",
+            backupSha256: "",
+            expiresAt: new Date(nowMs).toISOString(),
+            preservedKeysCount: Object.keys(legacy).length,
+            skippedZeroKeys: true,
+        };
+    }
+
+    const createdAt = new Date(nowMs).toISOString();
+    const expiresAt = new Date(nowMs + ROWLOGS_BACKUP_RETENTION_DAYS * 86400 * 1000).toISOString();
+    const canonicalPayload = JSON.stringify(legacy);
+    const sha256 = await computeSha256(canonicalPayload);
+    const backup: RowLogsRetiredBackup = {
+        schemaVersion: 1,
+        createdAt,
+        expiresAt,
+        sha256,
+        rowlogs: legacy,
+    };
+
+    await plugin.saveData(ROWLOGS_RETIRED_BACKUP_NAME, backup);
+    const pluginData = (plugin as unknown as { data?: Record<string, unknown> })?.data;
+    if (pluginData && typeof pluginData === "object" && Object.prototype.hasOwnProperty.call(pluginData, ROWLOGS_RETIRED_BACKUP_NAME)) {
+        delete pluginData[ROWLOGS_RETIRED_BACKUP_NAME];
+    }
+    const readback = await plugin.loadData(ROWLOGS_RETIRED_BACKUP_NAME);
+    const parsedReadback = typeof readback === "string"
+        ? (() => { try { return JSON.parse(readback); } catch { return null; } })()
+        : readback;
+    const readbackPayloadValid = Boolean(
+        parsedReadback &&
+        typeof parsedReadback === "object" &&
+        parsedReadback.rowlogs &&
+        typeof parsedReadback.rowlogs === "object" &&
+        !Array.isArray(parsedReadback.rowlogs),
+    );
+    const readbackPayloadSha = readbackPayloadValid
+        ? await computeSha256(JSON.stringify(parsedReadback.rowlogs))
+        : "";
+    if (!parsedReadback || parsedReadback.sha256 !== sha256 || !readbackPayloadValid || readbackPayloadSha !== sha256) {
+        throw new Error("[ROWLOG-RETIRE-BACKUP-FAILED] 备份写后回读载荷或 SHA-256 校验失败，已 Fail-Closed 中止退役 rowlogs.json");
+    }
+
+    const retiredAvSet = new Set(options.retiredAvIds.filter(Boolean));
+    const remaining: RowLogs = {};
+    for (const [key, val] of Object.entries(legacy)) {
+        const avId = key.split("|")[0];
+        const isTargeted = retiredAvSet.has(avId) && targetKeys.has(key);
+        if (!isTargeted) {
+            remaining[key] = val;
+        }
+    }
+
+    await saveRowLogsVerified(plugin, remaining);
+    const meta: RowLogsRetirementMeta = {
+        schemaVersion: 1,
+        retiredAt: createdAt,
+        retiredModules: [...options.retiredModules],
+        retiredAvIds: [...retiredAvSet],
+        backupFile: ROWLOGS_RETIRED_BACKUP_NAME,
+        backupSha256: sha256,
+        expiresAt,
+        preservedKeysCount: Object.keys(remaining).length,
+    };
+    await plugin.saveData(ROWLOGS_RETIREMENT_META_NAME, meta);
+    return meta;
+}
+
+export async function restoreRetiredRowLogsFromBackup(
+    plugin: Plugin,
+    now = Date.now(),
+): Promise<{ restoredKeysCount: number }> {
+    if ((plugin as any)?.runtime?.guestModeActive) {
+        throw new Error("Guest mode is read-only");
+    }
+    const { data, corrupted } = await loadDataSafe(plugin, ROWLOGS_RETIRED_BACKUP_NAME);
+    if (corrupted || !data || typeof data !== "object") {
+        throw new Error("[ROWLOG-RESTORE-FAIL-CLOSED] 未找到有效的 rowlogs 退役备份");
+    }
+    const backup = data as RowLogsRetiredBackup;
+    if (!backup.expiresAt || now > Date.parse(backup.expiresAt)) {
+        throw new Error("[ROWLOG-RESTORE-FAIL-CLOSED] rowlogs 备份已超过 30 天保留期");
+    }
+    const actualSha = await computeSha256(JSON.stringify(backup.rowlogs ?? {}));
+    if (!backup.sha256 || actualSha !== backup.sha256) {
+        throw new Error("[ROWLOG-RESTORE-FAIL-CLOSED] rowlogs 备份 SHA-256 校验不匹配，拒绝回滚");
+    }
+    const current = await loadLegacyRowLogsFile(plugin);
+    const merged: RowLogs = { ...backup.rowlogs, ...current };
+    await saveRowLogsVerified(plugin, merged);
+    return { restoredKeysCount: Object.keys(merged).length };
 }

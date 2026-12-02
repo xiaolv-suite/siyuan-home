@@ -8,10 +8,10 @@
 
 家庭私有资料沉淀 · 成员中心视角 · 客观规则衍生提醒 · 闭环业务办理
 
-**当前版本：v2026.12.3** ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
+**当前版本：v2026.12.4** ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.3-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.4-blue)](./CHANGELOG.md)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
 [![License: MIT](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
 
@@ -25,13 +25,16 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.3 · 2026-12-02 紧急热修与样式隔离升级版）
+## 🚀 本次更新要点（v2026.12.4 · 2026-12-02 生态 Wave 2 实体建档与体验升级版）
 
-- **空台账高频闪烁双层根治**：引入 `loadedLedgerKey` 静默刷新不回闪机制，并以语义指纹切断缓存命中/跨插件同值/自激 `ws-main` 与 `onDataChanged` 高频广播，彻底消除证件管理等空台账在「台账为空」与骨架屏间频闪；
-- **全生态 `lv-kit` 样式隔离与罗盘自愈**：同步 `lv-notice-kit.ts` 与 `lv-kit-compass.js` 热修（独立 `<style id="lv-chunk-style-...">`、单调版本防降级与打开入口自愈重注），保持 `disabledInPublish: true` 与 0 `:has(`。
+- **10 张核心实体台账一物一档与 3 步无损迁移向导**：实现一物一档 `.sy` 绑定（`entity-doc-binding.ts`）、3 步无损迁移（Dry-Run / 冲突队列 / 总账核对单 + 30 天 SHA-256 回滚）、回收站双栈恢复、`rowlogs.json` 退役与统一访客脱敏；
+- **`siyuan-home#9` 农历生日提醒根治与 UI 修复**：消除农历生日二次转农历偏差，修复 681–900px 导航真空与向导 Esc 交互；
+- **全生态 `lv-kit` Wave 2 底座升级**：同步 AV 主键分流与同加密边界/孤儿清理、诊断分离、3.9 原生闪卡图标避让、桌面块助手去延迟、端口防复位与 390px 防溢出，保持 `disabledInPublish: true` 与 0 `:has(`。
 
 <details>
-<summary>展开查看历史版本更新记录（v2026.12.2 及更早版本 · 完整记录见 CHANGELOG.md）</summary>
+<summary>展开查看历史版本更新记录（v2026.12.3 及更早版本 · 完整记录见 CHANGELOG.md）</summary>
+
+- **v2026.12.3**：生态 2026.12.3 紧急热修 · 空台账高频闪烁双层根治与 `lv-kit` 跨版本样式隔离。
 
 - **v2026.12.2**：生态 Wave 1B（2026.12.2）写月分片账本与业务链路打磨、对账卡片、`doc#59` 通知极简改造与 7 项罗盘失效修复。
 

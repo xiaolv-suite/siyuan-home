@@ -6,6 +6,7 @@ import { buildCsv } from "./csv";
 import { blockDeepLink, generateQRDataUrl } from "./qr";
 import { confirm } from "@/libs/dialog";
 import { localDateKey } from "./hub/rule";
+import { canGuestAccessModule, redactFieldForGuest, redactMembersForGuest, redactTextForGuest } from "./guest-redaction";
 
 export const HIGH_CONSEQUENCE_MODULES = new Set([
     "health",
@@ -26,6 +27,7 @@ export interface ExportCsvOptions {
     sortKey?: string;
     sortAsc: boolean;
     schemaCatalog?: Record<string, any>;
+    guestModeActive?: boolean;
     t: (k: string) => string;
     showMessageFn: (msg: string, timeout?: number, type?: string) => void;
     renderLedgerAllFn: (avId: string) => Promise<{ complete: boolean; rows: any[] }>;
@@ -43,6 +45,7 @@ export async function exportLedgerCsv(options: ExportCsvOptions): Promise<void> 
         sortKey,
         sortAsc,
         schemaCatalog,
+        guestModeActive = false,
         t,
         showMessageFn,
         renderLedgerAllFn,
@@ -52,6 +55,10 @@ export async function exportLedgerCsv(options: ExportCsvOptions): Promise<void> 
     } = options;
 
     if (!sourceRef?.columns || !sourceRef.avId) return;
+    if (!canGuestAccessModule(moduleId, guestModeActive)) {
+        showMessageFn(t("guest.writeBlocked"), 3500, "info");
+        return;
+    }
     const query = searchText.trim().toLowerCase();
     const sortField = sortKey ? sourceRef.columns[sortKey] : undefined;
 
@@ -71,7 +78,10 @@ export async function exportLedgerCsv(options: ExportCsvOptions): Promise<void> 
             const label = (c: any) => (t(`field.${c.key}`) !== `field.${c.key}` ? t(`field.${c.key}`) : c.key);
             const csv = buildCsv(
                 cols.map(label),
-                list.map((r) => cols.map((c: any) => cellTextFn(r.cells?.[sourceRef.columns![c.key]], c.key, true)))
+                list.map((r) => cols.map((c: any) => {
+                    const formatted = cellTextFn(r.cells?.[sourceRef.columns![c.key]], c.key, !guestModeActive);
+                    return guestModeActive ? String(redactFieldForGuest(c.key, formatted, true)) : formatted;
+                }))
             );
             const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
             const a = document.createElement("a");
@@ -103,16 +113,21 @@ export function exportSelectedRowsToCsv(options: {
     moduleId: string;
     sourceRef: { avId?: string; columns?: Record<string, string> };
     schemaCatalog?: Record<string, any>;
+    guestModeActive?: boolean;
     t: (k: string) => string;
     cellTextFn: (cell: any, key?: string, raw?: boolean) => string;
 }): void {
     if (typeof document === "undefined" || !options.sourceRef?.columns) return;
-    const { rows, moduleId, sourceRef, schemaCatalog, t, cellTextFn } = options;
+    const { rows, moduleId, sourceRef, schemaCatalog, guestModeActive = false, t, cellTextFn } = options;
+    if (!canGuestAccessModule(moduleId, guestModeActive)) return;
     const cols = (schemaCatalog?.[moduleId]?.columns ?? []).filter((c: any) => sourceRef.columns?.[c.key]);
     const label = (c: any) => (t(`field.${c.key}`) !== `field.${c.key}` ? t(`field.${c.key}`) : c.key);
     const csv = buildCsv(
         cols.map(label),
-        rows.map((r) => cols.map((c: any) => cellTextFn(r.cells?.[sourceRef.columns![c.key]], c.key, true)))
+        rows.map((r) => cols.map((c: any) => {
+            const formatted = cellTextFn(r.cells?.[sourceRef.columns![c.key]], c.key, !guestModeActive);
+            return guestModeActive ? String(redactFieldForGuest(c.key, formatted, true)) : formatted;
+        }))
     );
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
@@ -162,10 +177,12 @@ export async function exportArchiveManifestFile(options: ExportArchiveManifestOp
         }
 
         const { buildArchiveManifest, formatArchiveManifestMarkdown, formatArchiveManifestTableMarkdown } = await import("./archive");
-        const memberMap = new Map(members.map((m) => [m.avItemId, m.name]));
+        const safeMembers = redactMembersForGuest(members as any, guestModeActive);
+        const memberMap = new Map(safeMembers.map((m) => [m.avItemId, m.name]));
 
         const records = all.rows.map((row) => {
-            const title = sourceRef.columns?.name ? cellTextFn(row.cells?.[sourceRef.columns.name]) : "未命名记录";
+            const rawTitle = sourceRef.columns?.name ? cellTextFn(row.cells?.[sourceRef.columns.name]) : "未命名记录";
+            const title = redactTextForGuest(rawTitle, guestModeActive);
             const memId = sourceRef.columns?.member ? String(row.cells?.[sourceRef.columns.member]?.relation?.blockIDs?.[0] ?? "") : "";
             const memberName = memId ? (memberMap.get(memId) ?? "") : "";
             const attList = row.cells?.[attCol]?.mAsset ?? [];

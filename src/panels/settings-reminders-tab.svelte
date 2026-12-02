@@ -191,9 +191,11 @@
                 <span class="lv-caption fn__flex-1">{t("settings.silentHoursHint")}</span>
             </div>
             <div class="fn__flex lv-settings__row lv-settings__row--toggle" style="margin-top:8px;">
-                <span class="lv-settings__label-wide">{t("members.dedupeContactsBirthdayGlobal")}</span>
                 <input type="checkbox" class="b3-switch" aria-label={t("members.dedupeContactsBirthdayGlobal")} bind:checked={draftDedupeBirthdays} />
-                <span class="lv-caption fn__flex-1">{t("members.dedupeContactsBirthdayHint")}</span>
+                <div class="fn__flex-1 fn__flex-column">
+                    <span class="lv-settings__label-wide">{t("members.dedupeContactsBirthdayGlobal")}</span>
+                    <span class="lv-caption">{t("members.dedupeContactsBirthdayHint")}</span>
+                </div>
             </div>
             <div class="lv-mt-10">
                 <button type="button" class="b3-button b3-button--text lv-tx-muted lv-btn-text-sm"
@@ -245,9 +247,10 @@
             <div class="lv-setcard__title">{t("settings.webhookTitle")}</div>
             <div class="lv-setcard__hint">{t("settings.webhookHint")}</div>
             <div class="fn__flex lv-settings__row lv-settings__row--toggle">
-                <span class="lv-settings__label">{t("settings.webhookEnable")}</span>
                 <input type="checkbox" class="b3-switch" aria-label={t("settings.webhookEnable")} bind:checked={draftWebhookEnabled} />
-                <span class="lv-caption fn__flex-1"></span>
+                <div class="fn__flex-1 fn__flex-column">
+                    <span class="lv-settings__label">{t("settings.webhookEnable")}</span>
+                </div>
             </div>
             <div class="fn__flex lv-settings__row">
                 <span class="lv-settings__label">{t("settings.webhookMode")}</span>

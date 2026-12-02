@@ -335,7 +335,7 @@
                     <UiIcon name="bookmark" size={11} /> #{r.tag}
                 </span>
             {/if}
-            {r.title}{r.ruleKey === "reciprocate" ? ` · ${t("rule.reciprocate")}` : ""}
+            <span class="lv-rem-title-text">{r.title}{r.ruleKey === "reciprocate" ? ` · ${t("rule.reciprocate")}` : ""}</span>
             {#if isStale}
                 <button
                     type="button"

@@ -62,6 +62,10 @@ export interface LedgerRowDates {
     cycle?: string;
     /** anniversary 的农历标记 */
     lunar?: boolean;
+    /** anniversary 的农历闰月标记 */
+    lunarLeap?: boolean;
+    /** 农历录入口径：lunar=直接按农历月日；solar/undefined=旧版公历锚点兼容 */
+    birthdayInputMode?: "lunar" | "solar";
     /** 自动续约条款标记（合同：升级为续约决策提醒） */
     autoRenew?: boolean;
     /** 周期循环基准（Tasks.org 规格）：due=按计划到期日；completion=按实际完成日 */
@@ -119,11 +123,60 @@ function daysInMonth(year: number, month0: number): number {
     return new Date(year, month0 + 1, 0).getDate();
 }
 
+/** 解析农历 YYYY-MM-DD 原始月日，禁止经 JS Date 构造导致 02-29/02-30 溢出到三月。 */
+export function parseLunarYmd(v?: string | number): { year: number; month: number; day: number } | undefined {
+    if (v === undefined || v === null || v === "") return undefined;
+    if (typeof v === "number") {
+        const d = new Date(v);
+        return isValid(d) ? { year: d.getFullYear(), month: d.getMonth() + 1, day: d.getDate() } : undefined;
+    }
+    const raw = String(v).trim();
+    const num = Number(raw);
+    if (!isNaN(num) && num > 100000000) {
+        const d = new Date(num);
+        if (isValid(d)) return { year: d.getFullYear(), month: d.getMonth() + 1, day: d.getDate() };
+    }
+    const normalized = raw
+        .replace(/年|\/|\./g, "-")
+        .replace(/月/g, "-")
+        .replace(/日/g, "")
+        .trim();
+    const m = normalized.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (m) {
+        const year = Number(m[1]);
+        const month = Number(m[2]);
+        const day = Number(m[3]);
+        if (year >= 1900 && year <= 2100 && month >= 1 && month <= 12 && day >= 1 && day <= 30) {
+            return { year, month, day };
+        }
+        return undefined;
+    }
+    const d = parseDate(raw);
+    return d ? { year: d.getFullYear(), month: d.getMonth() + 1, day: d.getDate() } : undefined;
+}
+
 /** 下次发生日（含今天）。 */
 export async function nextOccurrence(rule: ReminderRuleSpec, row: LedgerRowDates, today: Date): Promise<Date | undefined> {
+    const today0 = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    if (rule.kind === "anniversary" && row.lunar) {
+        if (row.birthdayInputMode === "lunar") {
+            const parsed = parseLunarYmd(row.fieldValue);
+            if (!parsed) return undefined;
+            return nextLunarAnniversary(
+                { year: parsed.year, month: parsed.month, day: parsed.day, leap: Boolean(row.lunarLeap) },
+                today0,
+            );
+        }
+        const legacyBase = parseDate(row.fieldValue);
+        if (!legacyBase) return undefined;
+        return nextLunarAnniversary(legacyBase, today0, {
+            mode: "solar",
+            ...(row.lunarLeap !== undefined ? { leap: row.lunarLeap } : {}),
+        });
+    }
+
     const base = parseDate(row.fieldValue);
     if (!base) return undefined;
-    const today0 = new Date(today.getFullYear(), today.getMonth(), today.getDate());
 
     if (rule.kind === "oneoff") return base;
 
@@ -134,7 +187,6 @@ export async function nextOccurrence(rule: ReminderRuleSpec, row: LedgerRowDates
     }
 
     if (rule.kind === "anniversary") {
-        if (row.lunar) return nextLunarAnniversary(base, today0);
         // 公历周年：2/29 平年取 2/28（决策 09），下一年必须按原始 base.getDate() 重新计算，防止闰年永久退化
         const baseDay = base.getDate();
         let targetYear = today0.getFullYear();

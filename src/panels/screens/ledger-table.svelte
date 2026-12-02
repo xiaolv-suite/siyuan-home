@@ -221,10 +221,14 @@
                     click: () => onDuplicateRow(r),
                 });
             }
-            if (ref?.docId && plugin?.showTabDocs) {
+            if ((ref?.docId || r.cells?.[ref?.columns?.name ?? ""]?.block?.id) && plugin?.showTabDocs) {
+                const nameCell = ref?.columns?.name ? r.cells?.[ref.columns.name] : undefined;
+                const boundDocId = nameCell && (nameCell.isDetached === false || (nameCell.isDetached === undefined && nameCell.block?.id && nameCell.block.id !== r.itemID))
+                    ? nameCell.block?.id
+                    : undefined;
                 menu.addItem({
                     label: t("ledger.openDoc"),
-                    click: () => plugin.showTabDocs(ref.docId, r.itemID),
+                    click: () => plugin.showTabDocs(boundDocId || ref.docId, boundDocId ? undefined : r.itemID),
                 });
             }
             if (onDeleteRow) {

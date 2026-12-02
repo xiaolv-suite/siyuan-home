@@ -16,6 +16,8 @@ export interface MemberRowCreatePending {
         role: MemberRole;
         birthday?: string;
         lunarBirthday: boolean;
+        lunarLeap?: boolean;
+        birthdayInputMode?: "lunar" | "solar";
     };
     startedAt: string;
 }
@@ -25,14 +27,20 @@ export interface FamilyMember {
     id: string;
     name: string;
     role: MemberRole;
-    /** 公历生日 ISO 日期 */
+    /** 生日 ISO 日期（lunarBirthday=true 且 birthdayInputMode="lunar" 时为农历月日；旧版未标记记录兼容按公历锚点换算） */
     birthday?: string;
     /** 生日是否按农历记 */
     lunarBirthday?: boolean;
+    /** 农历生日是否为闰月 */
+    lunarLeap?: boolean;
+    /** 农历生日录入口径：lunar=直接录入农历月日；solar=历史公历锚点兼容 */
+    birthdayInputMode?: "lunar" | "solar";
     /** D23：生理性别（WHO 生长参考带按性别匹配；未知则图上不显示参考带） */
     sex?: "male" | "female";
     /** members 台账行的 itemID（addMember 建行后回填；成员过滤/下钻的关联键） */
     avItemId?: string;
+    /** 成员一物一档绑定文档 ID（isDetached:false 绑定后回填） */
+    entityDocId?: string;
     /** 最近一次台账行同步失败的摘要（D05：可见可重试；成功后清除） */
     syncError?: string;
     /** 上次建行结果未知时的核对快照；必须先核实，不能直接再次建行。 */

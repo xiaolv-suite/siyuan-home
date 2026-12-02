@@ -8,6 +8,8 @@
     import { openNativeAssetPicker } from "@/libs/lv-notice-kit";
     import type { HomePluginLike } from "@/types/plugin";
     import { saveRuntime } from "@/core/hub/runtime";
+    import { solarToLunarParts } from "@/core/hub/lunar-lazy";
+    import { parseDate } from "@/core/hub/rule";
     import { openContactPicker, getContactsBridge } from "@/libs/contact-picker";
     import MemberFormEditor from "./member-form-editor.svelte";
     import MemberCard from "./member-card.svelte";
@@ -333,6 +335,9 @@
     let sex = $state<"male" | "female" | undefined>(undefined);
     let birthday = $state("");
     let lunar = $state(false);
+    let lunarLeap = $state(false);
+    let birthdayInputMode = $state<"lunar" | "solar" | undefined>(undefined);
+    let legacySolarAnchor = $state<string | null>(null);
     let notes = $state("");
     let editId = $state<string | null>(null);
     let editorOpen = $state(false);
@@ -345,8 +350,26 @@
         name = m.name;
         role = m.role;
         sex = m.sex;
-        birthday = m.birthday ?? "";
         lunar = !!m.lunarBirthday;
+        if (m.lunarBirthday && m.birthdayInputMode !== "lunar" && m.birthday) {
+            const parsedSolar = parseDate(m.birthday);
+            const converted = parsedSolar ? solarToLunarParts(parsedSolar) : undefined;
+            if (converted) {
+                birthday = `${converted.year}-${String(converted.month).padStart(2, "0")}-${String(converted.day).padStart(2, "0")}`;
+                lunarLeap = converted.leap;
+                legacySolarAnchor = m.birthday;
+            } else {
+                birthday = m.birthday;
+                lunarLeap = !!m.lunarLeap;
+                legacySolarAnchor = null;
+            }
+            birthdayInputMode = "lunar";
+        } else {
+            birthday = m.birthday ?? "";
+            lunarLeap = !!m.lunarLeap;
+            birthdayInputMode = m.birthdayInputMode;
+            legacySolarAnchor = null;
+        }
         notes = m.notes ?? "";
         expandedId = null;
         requestAnimationFrame(() => {
@@ -423,7 +446,7 @@
         }
     }
     function cancelEdit() {
-        editId = null; name = ""; role = "self"; sex = undefined; birthday = ""; lunar = false; notes = "";
+        editId = null; name = ""; role = "self"; sex = undefined; birthday = ""; lunar = false; lunarLeap = false; birthdayInputMode = undefined; legacySolarAnchor = null; notes = "";
         editorOpen = false;
     }
 
@@ -546,6 +569,9 @@
     bind:sex
     bind:birthday
     bind:lunar
+    bind:lunarLeap
+    bind:birthdayInputMode
+    bind:legacySolarAnchor
     bind:notes
     {plugin}
     {t}

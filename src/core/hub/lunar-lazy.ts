@@ -63,8 +63,37 @@ function partsForDate(date: Date): LunarParts | undefined {
     return undefined;
 }
 
-/** 农历 (年,月,日) → 公历；日不存在时向前回退。负月表示闰月。 */
-export async function lunarToSolar(y: number, m: number, d: number): Promise<Date | null> {
+/** 公历 Date → 农历部件（供旧版公历锚点兼容与迁移预填）。 */
+export function solarToLunarParts(date: Date): LunarParts | undefined {
+    return partsForDate(date);
+}
+
+/** 返回指定农历年的闰月月份（0 表示无闰月；1..12 表示闰一月..闰腊月）。 */
+export function lunarLeapMonth(year: number): number {
+    return info(year)?.leap ?? 0;
+}
+
+/** 格式化农历月日文案（如 "八月十五"、"腊月廿五"、"闰四月初八"）。 */
+export function formatLunarMonthDay(month: number, day: number, leap = false): string {
+    if (!Number.isInteger(month) || !Number.isInteger(day) || month < 1 || month > 12 || day < 1 || day > 30) {
+        return "";
+    }
+    const nums = "〇一二三四五六七八九";
+    const months = ["", "正月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "冬月", "腊月"];
+    const dayText = day <= 10
+        ? `初${day === 10 ? "十" : nums[day]}`
+        : day < 20
+            ? `十${nums[day - 10]}`
+            : day === 20
+                ? "二十"
+                : day < 30
+                    ? `廿${nums[day - 20]}`
+                    : "三十";
+    return `${leap ? "闰" : ""}${months[month]}${dayText}`;
+}
+
+/** 同步版农历 (年,月,日) → 公历；日不存在时向前回退（决策 D7）。负月表示闰月。 */
+export function lunarToSolarSync(y: number, m: number, d: number): Date | null {
     const i = info(y);
     if (!i || !Number.isInteger(m) || !Number.isInteger(d) || m === 0 || Math.abs(m) > 12 || d < 1 || d > 30) return null;
     const leap = m < 0;
@@ -78,19 +107,80 @@ export async function lunarToSolar(y: number, m: number, d: number): Promise<Dat
     return new Date(start.getFullYear(), start.getMonth(), start.getDate() + offset + Math.min(d, days) - 1);
 }
 
-/** 农历周年：闰月生日优先同闰月，无闰月时回退平月同日。 */
-export async function nextLunarAnniversary(base: Date, today0: Date): Promise<Date | undefined> {
-    const lb = partsForDate(base);
-    if (!lb) return undefined;
-    const lm = lb.leap ? -lb.month : lb.month;
-    for (let y = today0.getFullYear() - 1; y <= today0.getFullYear() + 1; y++) {
-        const candidates = lm < 0 ? [lm, -lm] as const : [lm] as const;
+/** 农历 (年,月,日) → 公历；日不存在时向前回退。负月表示闰月。 */
+export async function lunarToSolar(y: number, m: number, d: number): Promise<Date | null> {
+    return lunarToSolarSync(y, m, d);
+}
+
+export interface LunarAnniversaryInput {
+    year?: number;
+    month: number;
+    day: number;
+    leap?: boolean;
+}
+
+export interface LunarAnniversaryOptions {
+    leap?: boolean;
+    /**
+     * - "lunar": Date/对象直接按农历月日计算
+     * - "solar": 旧版公历锚点兼容（先 partsForDate 转农历再求下一次周年）
+     */
+    mode?: "lunar" | "solar";
+}
+
+/**
+ * 同步版农历周年换算：
+ * - 显式传入 `{ month, day, leap? }` 或 `options.mode === "lunar"` 时直接按农历月日计算；
+ * - 传入 `Date` 且 `options.mode !== "lunar"`（默认/旧版 `"solar"`）时保持公历锚点转农历的向后兼容，避免存量数据静默改期；
+ * - 闰月生日优先当年同闰月，无闰月时回退平月同日（决策 D2）；小月无三十回退廿九（决策 D7）。
+ */
+export function nextLunarAnniversarySync(
+    base: Date | LunarAnniversaryInput,
+    today0: Date,
+    options?: LunarAnniversaryOptions,
+): Date | undefined {
+    let month: number;
+    let day: number;
+    let leap: boolean;
+    if (base instanceof Date) {
+        if (options?.mode === "lunar") {
+            month = base.getMonth() + 1;
+            day = base.getDate();
+            leap = Boolean(options?.leap);
+        } else {
+            const lb = partsForDate(base);
+            if (!lb) return undefined;
+            month = lb.month;
+            day = lb.day;
+            leap = options?.leap ?? lb.leap;
+        }
+    } else {
+        month = base.month;
+        day = base.day;
+        leap = Boolean(base.leap ?? options?.leap);
+    }
+    if (!Number.isInteger(month) || !Number.isInteger(day) || month < 1 || month > 12 || day < 1 || day > 30) {
+        return undefined;
+    }
+    const normalizedToday = new Date(today0.getFullYear(), today0.getMonth(), today0.getDate());
+    const lm = leap ? -month : month;
+    for (let y = normalizedToday.getFullYear() - 1; y <= normalizedToday.getFullYear() + 2; y++) {
+        const candidates = lm < 0 ? ([lm, -lm] as const) : ([lm] as const);
         for (const m of candidates) {
-            const g = await lunarToSolar(y, m, lb.day);
-            if (g && g >= today0) return g;
+            const g = lunarToSolarSync(y, m, day);
+            if (g && g >= normalizedToday) return g;
         }
     }
     return undefined;
+}
+
+/** 农历周年：闰月生日优先同闰月，无闰月时回退平月同日。 */
+export async function nextLunarAnniversary(
+    base: Date | LunarAnniversaryInput,
+    today0: Date,
+    options?: LunarAnniversaryOptions,
+): Promise<Date | undefined> {
+    return nextLunarAnniversarySync(base, today0, options);
 }
 
 /** Solar → 农历文本（供 UI 显示）。 */

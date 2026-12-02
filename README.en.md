@@ -1,4 +1,4 @@
-> **Production Readiness**: **v2026.12.3** is guarded by 247+ test suites (1,603+ automated tests) and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
+> **Production Readiness**: **v2026.12.4** is guarded by 247+ test suites (1,603+ automated tests) and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
 
 <div align="center">
 
@@ -8,7 +8,7 @@
 **Private Family Archive · Member-Centric Perspective · Fact-Derived Expiry Reminders · Closed-Loop Action Workflow**
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.3-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.4-blue)](./CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-1273%20passed-brightgreen)](./CHANGELOG.md)
 [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
 
@@ -20,10 +20,11 @@
 
 ---
 
-## 🚀 What's New in v2026.12.3 (2026-12-02 Hotfix & Style Isolation Release)
+## 🚀 What's New in v2026.12.4 (2026-12-02 Ecosystem Wave 2 Release)
 
-- **Empty-Ledger Flicker Root-Cause Fix**: Added `loadedLedgerKey` silent background refresh (no skeleton re-flash) and semantic fingerprinting across cache hits, unchanged cross-plugin broadcasts, and self-triggered `ws-main`/`onDataChanged` events;
-- **Shared `lv-kit` Style Isolation & Compass Self-Healing**: Synced `lv-notice-kit.ts` and `lv-kit-compass.js` hotfix (isolated `<style id="lv-chunk-style-...">`, monotonic version guard, legacy migration, and automatic CSS re-injection) while keeping `disabledInPublish: true` and zero `:has(`.
+- **10 Core Entity Ledgers 1-to-1 `.sy` Binding & Lossless Migration Wizard**: Implemented `entity-doc-binding.ts`, 3-step lossless migration (Dry-Run / conflict queue / ledger summary + 30-day SHA-256 rollback), dual-stack trash restore, `rowlogs.json` retirement, and unified guest redaction;
+- **Lunar Birthday Fix (`siyuan-home#9`) & UI Polish**: Fixed double lunar conversion in birthday reminders, plus 681–900px responsive nav and wizard Esc handling;
+- **Shared `lv-kit` Wave 2 Upgrade**: Synced AV `isDetached` primary-key routing & `batchReplaceAttributeViewBlocks`, diagnostic notice/error separation, SiYuan 3.9 native flashcard icon avoidance, desktop Block Assistant debounce optimization, port-change toggle guard, and 390px overflow fixes while keeping `disabledInPublish: true` and zero `:has(`.
 
 ---
 

@@ -424,12 +424,23 @@ export class MembersProvider implements DataProvider {
             if (status === "archived") continue;
             const name = textFromValue(cell("name")) ?? "未命名成员";
             const birthday = cell("birthday");
-            const fieldValue = dateFromValue(birthday);
-            if (!fieldValue) continue;
-            const lunar = !!cell("lunar")?.checkbox?.checked || !!birthday?.checkbox?.checked;
+            const avFieldValue = dateFromValue(birthday);
             // H08：生日行 = 成员行本身，按 avItemId 关联 settings 成员 id（成员过滤键）
             const memberRecord = members.find((m) => m.avItemId === row.itemID);
             const memberId = memberRecord?.id;
+            const lunarCell = cell("lunar");
+            const lunar = !!lunarCell?.checkbox?.checked || !!birthday?.checkbox?.checked
+                || Boolean(memberRecord?.lunarBirthday && lunarCell?.checkbox === undefined);
+            let fieldValue = avFieldValue;
+            if (lunar && memberRecord?.lunarBirthday && memberRecord.birthdayInputMode === "lunar" && memberRecord.birthday && /^\d{4}-\d{2}-\d{2}$/.test(memberRecord.birthday)) {
+                const [y, m, d] = memberRecord.birthday.split("-").map(Number);
+                const testSolar = new Date(y, m - 1, d);
+                const isValidGregorian = testSolar.getFullYear() === y && testSolar.getMonth() === m - 1 && testSolar.getDate() === d;
+                if (!isValidGregorian && avFieldValue) {
+                    fieldValue = memberRecord.birthday;
+                }
+            }
+            if (!fieldValue) continue;
             // 跨插件生日去重：绑定了小驴人脉且启用去重开关时，由人脉/打卡托管生日提醒，本端不再重复弹出
             const dedupeBirthday = Boolean(
                 memberRecord?.contactSnapshot
@@ -438,7 +449,15 @@ export class MembersProvider implements DataProvider {
             );
             if (dedupeBirthday) continue;
             for (const rule of schema.reminders ?? []) {
-                const r = await buildReminder(rule, this.moduleId, { rowId: row.itemID, title: name, fieldValue, lunar, memberId }, {
+                const r = await buildReminder(rule, this.moduleId, {
+                    rowId: row.itemID,
+                    title: name,
+                    fieldValue,
+                    lunar,
+                    ...(memberRecord?.lunarLeap ? { lunarLeap: true } : {}),
+                    ...(memberRecord?.birthdayInputMode ? { birthdayInputMode: memberRecord.birthdayInputMode } : {}),
+                    memberId,
+                }, {
                     today,
                     leadOverride: rowLeadDays(cell("remind_before")) ?? leadFor(this.deps.settings, this.moduleId, rule),
                 });

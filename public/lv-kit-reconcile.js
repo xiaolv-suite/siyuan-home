@@ -120,6 +120,14 @@ var __LV_KIT_CHUNK_EXPORT__=(()=>{var ce=Object.defineProperty;var _e=Object.get
     border-color: var(--lv-lp-accent, #2563eb);
     font-weight: 700;
 }
+.lv-diff-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+.lv-diff-grid > * {
+    min-width: 0;
+}
 @media (max-width: 680px) {
     .lv-diff-grid { grid-template-columns: 1fr !important; }
 }
@@ -278,14 +286,14 @@ var __LV_KIT_CHUNK_EXPORT__=(()=>{var ce=Object.defineProperty;var _e=Object.get
                                 ${h.docs.map(z=>{let _=z.id===h.recommendedKeepId,ft=z.length===0&&(z.childCount||0)===0;return`
                                         <div class="lv-doc-entry-row" data-doc-id="${z.id}" data-doc-box="${z.box}" style="display:flex;flex-direction:column;padding:6px 9px;border-radius:6px;background:var(--lv-lp-card-bg,#fff);border:1px solid ${_&&!h.isBenign?"#10b981":"var(--lv-lp-border)"};font-size:11px;">
                                             <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
-                                                <div style="flex:1;min-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                                                <div style="flex:1 1 180px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
                                                     ${h.isBenign?'<span style="color:var(--lv-lp-success,#059669);font-weight:600;margin-right:4px;">[📁 目录节点]</span>':_?'<span style="color:#10b981;font-weight:700;margin-right:4px;">[🌟 推荐真身]</span>':'<span style="color:var(--lv-lp-text-sub,#94a3b8);margin-right:4px;">[副本]</span>'}
                                                     <span style="opacity:.85;font-weight:600;" title="${v(z.hpath)}">${v(z.hpath||"/"+z.id)}</span>
                                                     <span style="opacity:.55;margin-left:6px;font-size:10.5px;">(${z.length} 字 · ${kt(z.updated)})</span>
                                                     ${ft?'<span style="font-size:10px;padding:1px 5px;border-radius:4px;background:rgba(239,68,68,0.12);color:#ef4444;font-weight:700;margin-left:4px;" title="此文档内容为 0 字且无子文档，属于误建空壳">⚪ 0字空壳</span>':""}
                                                     ${(z.childCount||0)>0?`<span style="font-size:10px;padding:1px 5px;border-radius:4px;background:rgba(245,158,11,0.14);color:var(--lv-lp-warn,#d97706);font-weight:600;margin-left:4px;" title="此文档下含有 ${z.childCount} 篇子文档，移入回收站将同时级联移动！">📁 含 ${z.childCount} 篇子文档</span>`:""}
                                                 </div>
-                                                <div style="display:flex;gap:4px;flex-shrink:0;">
+                                                <div style="display:flex;gap:4px;flex-wrap:wrap;max-width:100%;">
                                                     ${!_&&(!h.isBenign||h.hasSameHPathCollision)?`<button type="button" class="lv-qw-tag-chip lv-set-keep-btn" data-group-index="${J}" data-group-title="${v(h.title)}" data-doc-id="${z.id}" style="padding:2px 6px;font-size:10px;color:var(--lv-lp-accent);">设为真身</button>`:""}
                                                     <button type="button" class="lv-qw-tag-chip lv-rename-doc-btn" data-doc-id="${z.id}" data-doc-box="${z.box}" data-doc-title="${v(h.title)}" style="padding:2px 6px;font-size:10px;color:var(--lv-lp-text-sub,#64748b);" title="重命名此文档标题以消除同名混淆">✏️ 改名</button>
                                                     <button type="button" class="lv-qw-tag-chip lv-doc-snippet-btn" data-doc-id="${z.id}" style="padding:2px 7px;font-size:10.5px;">👁 摘要</button>
@@ -319,12 +327,12 @@ var __LV_KIT_CHUNK_EXPORT__=(()=>{var ce=Object.defineProperty;var _e=Object.get
                             ${o.map(t=>{let D=Mt.judgeConflictPair(t);return`
                                 <div class="lv-doc-entry-row" data-doc-id="${t.id}" data-doc-box="${t.box}" style="display:flex;flex-direction:column;gap:4px;padding:6px 9px;border-radius:6px;background:var(--lv-lp-card-bg,#fff);border:1px solid rgba(239,68,68,0.25);font-size:11px;">
                                     <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
-                                        <div style="flex:1;min-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                                        <div style="flex:1 1 180px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
                                             <span style="color:#ef4444;font-weight:700;">[⚡ 冲突版]</span>
                                             <span style="opacity:.85;font-weight:600;" title="${v(t.title)}">${v(t.title)}</span>
                                             <span style="opacity:.5;margin-left:6px;font-size:10.5px;">(${t.length||0} 字 · ${kt(t.updated)})</span>
                                         </div>
-                                        <div style="display:flex;gap:4px;flex-shrink:0;">
+                                        <div style="display:flex;gap:4px;flex-wrap:wrap;max-width:100%;">
                                             ${t.baseDocId?`
                                                 <button type="button" class="lv-qw-tag-chip lv-conflict-merge-btn" data-conflict-id="${t.id}" data-base-id="${t.baseDocId}" style="padding:2px 8px;font-size:10.5px;color:var(--lv-lp-accent,#2563eb);background:var(--lv-lp-accent-soft,rgba(37,99,235,0.08));border:1px solid rgba(37,99,235,0.28);font-weight:700;">🔄 增量合并进原件</button>
                                             `:""}
@@ -365,12 +373,12 @@ var __LV_KIT_CHUNK_EXPORT__=(()=>{var ce=Object.defineProperty;var _e=Object.get
                             ${l.map(t=>{let D=Mt.judgeOrphanDailyNote(t);return`
                                 <div style="display:flex;flex-direction:column;gap:4px;padding:6px 8px;border-radius:6px;background:var(--lv-lp-card-bg,#fff);border:1px solid rgba(245,158,11,0.25);font-size:11px;">
                                     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
-                                        <div style="display:flex;align-items:center;gap:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:70%;">
+                                        <div style="display:flex;align-items:center;gap:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 160px;min-width:0;">
                                             <span style="font-weight:700;color:var(--lv-lp-warn,#d97706);">📅 ${v(t.date)}</span>
                                             <span style="font-size:10px;padding:1px 5px;border-radius:4px;background:rgba(148,163,184,0.16);color:var(--lv-lp-text-sub,#64748b);">${v(t.boxName)}</span>
                                             ${t.isEmpty?'<span style="font-size:10px;color:var(--lv-lp-text-sub,#94a3b8);">(0字空占位)</span>':`<span style="font-size:10px;color:var(--lv-lp-success,#059669);font-weight:600;">(含 ${t.pendingBlocksCount||1} 笔流水 · ${t.length}字)</span>`}
                                         </div>
-                                        <div style="display:flex;gap:4px;flex-shrink:0;">
+                                        <div style="display:flex;gap:4px;flex-wrap:wrap;max-width:100%;">
                                             <button type="button" class="lv-qw-tag-chip lv-doc-jump-btn" data-doc-id="${t.id}" style="padding:1px 5px;font-size:10px;">打开</button>
                                             <button type="button" class="lv-qw-tag-chip lv-merge-orphan-daily-btn" data-orphan-id="${t.id}" style="padding:2px 8px;font-size:10.5px;color:var(--lv-lp-accent,#2563eb);background:var(--lv-lp-accent-soft,rgba(37,99,235,0.08));border:1px solid rgba(37,99,235,0.28);font-weight:700;">${t.isEmpty?"🧹 清理空占位":"🔄 一键合并进主日记"}</button>
                                         </div>
@@ -390,17 +398,17 @@ var __LV_KIT_CHUNK_EXPORT__=(()=>{var ce=Object.defineProperty;var _e=Object.get
                     `}
                 </div>
                 <div style="padding:10px 12px;border-radius:9px;background:var(--lv-lp-panel-bg);border:1px solid var(--lv-lp-border);display:flex;flex-direction:column;gap:6px;">
-                    <div style="display:flex;align-items:center;justify-content:space-between;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">
                         <strong>3. 今日日记重复 LifeLog 流水</strong>
-                        <div style="display:flex;align-items:center;gap:6px;">
+                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                             <span style="font-weight:600;color:${r.duplicateGroups>0?"#f59e0b":"#10b981"};">${r.duplicateGroups>0?`⚠️ 发现 ${r.duplicateGroups} 组重复`:"✓ 无重复"}</span>
                             ${r.duplicateGroups>0?'<button type="button" class="lv-qw-tag-chip lv-clean-lifelog-btn" style="padding:2px 8px;font-size:10.5px;color:var(--lv-lp-accent);background:var(--lv-lp-accent-soft);border:1px solid var(--lv-lp-border);">🧹 清洗重复流水</button>':""}
                         </div>
                     </div>
-                    <div style="font-size:11px;color:var(--lv-lp-text-sub);">${r.duplicateGroups>0?`重复流水：${r.details.join("；")}`:"今日日记各端记事顺序唯一，无时间戳或内容重复块。"}</div>
+                    <div style="font-size:11px;color:var(--lv-lp-text-sub);word-break:break-word;">${r.duplicateGroups>0?`重复流水：${v(r.details.join("；"))}`:"今日日记各端记事顺序唯一，无时间戳或内容重复块。"}</div>
                 </div>
                 <div style="padding:10px 12px;border-radius:9px;background:var(--lv-lp-panel-bg);border:1px solid var(--lv-lp-border);display:flex;flex-direction:column;gap:6px;">
-                    <div style="display:flex;align-items:center;justify-content:space-between;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">
                         <strong>4. 读库重复网页剪藏 (Duplicate Clips)</strong>
                         <span style="font-weight:600;color:${i.length>0?"#f59e0b":"#10b981"};">${i.length>0?`⚠️ 发现 ${i.length} 组重复`:"✓ 无重复"}</span>
                     </div>
@@ -410,15 +418,15 @@ var __LV_KIT_CHUNK_EXPORT__=(()=>{var ce=Object.defineProperty;var _e=Object.get
                         <div style="display:flex;flex-direction:column;gap:4px;max-height:160px;overflow-y:auto;">
                             ${i.map(t=>`
                                 <div style="display:flex;flex-direction:column;gap:4px;padding:6px 8px;border-radius:5px;background:var(--lv-lp-card-bg,#fff);border:1px solid var(--lv-lp-border);font-size:11px;">
-                                    <div style="display:flex;justify-content:space-between;align-items:center;">
-                                        <span style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:70%;" title="${v(t.url)}">🌐 ${v(t.url)}</span>
+                                    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+                                        <span style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 180px;min-width:0;" title="${v(t.url)}">🌐 ${v(t.url)}</span>
                                         <button type="button" class="lv-qw-tag-chip lv-recycle-clip-group-btn" data-clip-url="${v(t.url)}" style="padding:2px 7px;font-size:10px;color:#ef4444;">清理冗余剪藏</button>
                                     </div>
                                     <div style="display:flex;flex-direction:column;gap:2px;">
                                         ${(t.docs||[]).map((D,B)=>`
-                                            <div style="display:flex;justify-content:space-between;align-items:center;padding:2px 6px;border-radius:4px;background:rgba(15,23,42,0.02);font-size:10.5px;">
-                                                <span style="opacity:.85;">${B===0?"[🌟 推荐保留] ":"[副本] "}《${v(D.title)}》</span>
-                                                <div style="display:flex;gap:4px;">
+                                            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px;padding:2px 6px;border-radius:4px;background:rgba(15,23,42,0.02);font-size:10.5px;">
+                                                <span style="opacity:.85;min-width:0;word-break:break-word;">${B===0?"[🌟 推荐保留] ":"[副本] "}《${v(D.title)}》</span>
+                                                <div style="display:flex;gap:4px;flex-wrap:wrap;">
                                                     <button type="button" class="lv-qw-tag-chip lv-doc-jump-btn" data-doc-id="${D.id}" style="padding:1px 5px;font-size:10px;">打开</button>
                                                     ${B>0?`<button type="button" class="lv-qw-tag-chip lv-doc-recycle-btn" data-doc-id="${D.id}" data-doc-box="${D.box}" style="padding:1px 5px;font-size:10px;color:#ef4444;">移入回收站</button>`:""}
                                                 </div>
@@ -443,9 +451,9 @@ var __LV_KIT_CHUNK_EXPORT__=(()=>{var ce=Object.defineProperty;var _e=Object.get
                     `:`
                         <div style="display:flex;flex-direction:column;gap:4px;max-height:160px;overflow-y:auto;">
                             ${c.candidates.map(t=>`
-                                <div style="display:flex;justify-content:space-between;align-items:center;padding:4px 8px;border-radius:5px;background:var(--lv-lp-card-bg,#fff);border:1px solid var(--lv-lp-border);font-size:11px;gap:6px;">
-                                    <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:68%;" title="${v(t.hpath)}">${t.kind==="empty_daily"?"📅 [空日记]":"📄 [未命名]"} 《${v(t.title)}》 · <small style="opacity:.75;">${v(t.boxName)}</small></span>
-                                    <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+                                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;padding:4px 8px;border-radius:5px;background:var(--lv-lp-card-bg,#fff);border:1px solid var(--lv-lp-border);font-size:11px;gap:6px;">
+                                    <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 180px;min-width:0;" title="${v(t.hpath)}">${t.kind==="empty_daily"?"📅 [空日记]":"📄 [未命名]"} 《${v(t.title)}》 · <small style="opacity:.75;">${v(t.boxName)}</small></span>
+                                    <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
                                         <span style="font-size:10px;color:#10b981;">0字·0块·0子文档</span>
                                         <button type="button" class="lv-qw-tag-chip lv-doc-jump-btn" data-doc-id="${t.id}" style="padding:1px 5px;font-size:10px;">查看</button>
                                     </div>
@@ -488,9 +496,9 @@ var __LV_KIT_CHUNK_EXPORT__=(()=>{var ce=Object.defineProperty;var _e=Object.get
                 </div>
                 ${p.map(t=>`
                     <div style="padding:8px 10px;border-radius:8px;background:var(--lv-lp-panel-bg);border:1px solid var(--lv-lp-border);font-size:11px;display:flex;flex-direction:column;gap:5px;">
-                        <div style="display:flex;justify-content:space-between;align-items:center;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
                             <span style="color:var(--lv-lp-accent);font-weight:600;">${At(t.type)} · 重复出现 ${t.count} 次</span>
-                            <div style="display:flex;gap:4px;">
+                            <div style="display:flex;gap:4px;flex-wrap:wrap;">
                                 <button type="button" class="lv-qw-tag-chip lv-block-single-dedup-btn" data-block-ids="${t.blockIds.join(",")}" style="padding:2px 8px;font-size:10.5px;color:var(--lv-lp-accent);">🧹 单组排重</button>
                                 <button type="button" class="lv-qw-tag-chip lv-block-locate-btn" data-block-id="${t.blockIds[0]}" data-root-id="${M.id}" style="padding:2px 7px;font-size:10.5px;">定位高亮</button>
                             </div>
@@ -515,8 +523,8 @@ var __LV_KIT_CHUNK_EXPORT__=(()=>{var ce=Object.defineProperty;var _e=Object.get
                             <button type="button" class="lv-qw-tag-chip lv-clear-whitelist-btn" style="padding:2px 8px;font-size:10.5px;color:#ef4444;">清空白名单</button>
                         </div>
                         ${t.map(D=>`
-                            <div style="display:flex;align-items:center;justify-content:space-between;padding:6px 10px;border-radius:6px;background:var(--lv-lp-panel-bg);border:1px solid var(--lv-lp-border);font-size:11px;">
-                                <div style="display:flex;align-items:center;gap:6px;">
+                            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;padding:6px 10px;border-radius:6px;background:var(--lv-lp-panel-bg);border:1px solid var(--lv-lp-border);font-size:11px;">
+                                <div style="display:flex;align-items:center;gap:6px;flex:1 1 160px;min-width:0;flex-wrap:wrap;">
                                     <span style="color:#059669;font-weight:700;">🛡️ 《${v(D)}》</span>
                                     <span style="font-size:10px;color:var(--lv-lp-text-sub);">已设为免打扰</span>
                                 </div>
@@ -553,7 +561,7 @@ var __LV_KIT_CHUNK_EXPORT__=(()=>{var ce=Object.defineProperty;var _e=Object.get
                     </div>
                 </div>
 
-                <div class="lv-diff-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                <div class="lv-diff-grid">
                     <div style="padding:6px 8px;border-radius:6px;background:rgba(16,185,129,0.04);border:1px solid rgba(16,185,129,0.25);">
                         <div style="display:flex;align-items:center;justify-content:space-between;">
                             <strong style="color:#059669;font-size:11.5px;">🌟 推荐真身 (${G.length} 字 · ${h.length} 块)</strong>
@@ -580,12 +588,12 @@ var __LV_KIT_CHUNK_EXPORT__=(()=>{var ce=Object.defineProperty;var _e=Object.get
                     ${Y.rows.length===0?`
                         <div style="text-align:center;padding:16px;color:var(--lv-lp-text-sub,#64748b);">两篇文档当前均暂无正文段落（或均为 0 字空壳）</div>
                     `:Y.rows.map(_=>_.type==="identical"?`
-                                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:3px 6px;border-radius:4px;background:rgba(15,23,42,0.02);opacity:0.65;font-size:10.5px;">
+                                <div class="lv-diff-grid" style="padding:3px 6px;border-radius:4px;background:rgba(15,23,42,0.02);opacity:0.65;font-size:10.5px;">
                                     <div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${v(_.blockA.content)}"><span style="color:#64748b;">[相同]</span> ${v(_.blockA.content)}</div>
                                     <div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${v(_.blockB.content)}"><span style="color:#64748b;">[相同]</span> ${v(_.blockB.content)}</div>
                                 </div>
                             `:_.type==="diff"?`
-                                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:4px 6px;border-radius:4px;background:rgba(15,23,42,0.03);">
+                                <div class="lv-diff-grid" style="padding:4px 6px;border-radius:4px;background:rgba(15,23,42,0.03);">
                                     <div style="padding:4px 6px;border-radius:4px;background:rgba(239,68,68,0.06);border-left:2px solid #ef4444;line-height:1.45;word-break:break-all;">
                                         <div style="font-size:9.5px;color:#ef4444;font-weight:700;margin-bottom:2px;">真身原段 (${_.blockA.type})</div>
                                         ${_.blockA.diffHtml||v(_.blockA.content)}
@@ -596,7 +604,7 @@ var __LV_KIT_CHUNK_EXPORT__=(()=>{var ce=Object.defineProperty;var _e=Object.get
                                     </div>
                                 </div>
                             `:_.type==="unique_a"?`
-                                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:4px 6px;border-radius:4px;background:rgba(15,23,42,0.03);">
+                                <div class="lv-diff-grid" style="padding:4px 6px;border-radius:4px;background:rgba(15,23,42,0.03);">
                                     <div style="padding:4px 6px;border-radius:4px;background:rgba(16,185,129,0.06);border-left:2px solid #10b981;line-height:1.45;word-break:break-all;">
                                         <div style="font-size:9.5px;color:#059669;font-weight:700;margin-bottom:2px;">+ 仅真身含有 (${_.blockA.type})</div>
                                         ${v(_.blockA.content)}
@@ -604,7 +612,7 @@ var __LV_KIT_CHUNK_EXPORT__=(()=>{var ce=Object.defineProperty;var _e=Object.get
                                     <div style="padding:6px;color:var(--lv-lp-text-sub,#64748b);font-style:italic;opacity:0.4;display:flex;align-items:center;">(副本缺失此段)</div>
                                 </div>
                             `:`
-                                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:4px 6px;border-radius:4px;background:rgba(15,23,42,0.03);">
+                                <div class="lv-diff-grid" style="padding:4px 6px;border-radius:4px;background:rgba(15,23,42,0.03);">
                                     <div style="padding:6px;color:var(--lv-lp-text-sub,#64748b);font-style:italic;opacity:0.4;display:flex;align-items:center;">(真身缺失此段)</div>
                                     <div style="padding:4px 6px;border-radius:4px;background:rgba(245,158,11,0.06);border-left:2px solid #d97706;line-height:1.45;word-break:break-all;">
                                         <div style="font-size:9.5px;color:#d97706;font-weight:700;margin-bottom:2px;">+ 仅副本含有 (${_.blockB.type})</div>
@@ -638,7 +646,7 @@ var __LV_KIT_CHUNK_EXPORT__=(()=>{var ce=Object.defineProperty;var _e=Object.get
                                         </div>
                                         <button type="button" class="lv-qw-tag-chip lv-close-ai-drawer-btn" data-drawer-id="${C}" style="padding:1px 6px;font-size:10px;">收起</button>
                                     </div>
-                                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                                    <div class="lv-diff-grid">
                                         <div style="padding:6px 8px;border-radius:6px;background:rgba(15,23,42,0.02);border:1px solid var(--lv-lp-border);font-size:10.5px;">
                                             <strong style="color:var(--lv-lp-text);">📄 文档 A (${tt.length}字)</strong>
                                             <div style="color:var(--lv-lp-text-sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${v(tt.hpath)}">${v(tt.hpath||"/"+tt.id)}</div>

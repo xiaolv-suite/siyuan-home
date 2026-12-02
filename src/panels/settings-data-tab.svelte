@@ -4,6 +4,7 @@
         import UiIcon from "@/ui/icon.svelte";
     import { lvBackup, lvEcosystem, homeNotify, showMessage } from "@/libs/notice";
     import { lvSnapshotVault } from "@/libs/lv-notice-kit";
+    import EntityMigrationWizard from "./entity-migration-wizard.svelte";
 
     let {
         plugin,
@@ -46,6 +47,7 @@
     let vaultBusy = $state(false);
     let v2MigrationBusy = $state(false);
     let v2MigrationStatus = $state("");
+    let entityMigWizardOpen = $state(false);
     let trashRevision = $state(0);
     let restoringTrashIds = $state<Set<string>>(new Set());
     let pinRevision = $state(0);
@@ -347,6 +349,15 @@
         </div>
     </div>
     <div class="lv-card lv-setcard">
+        <div class="lv-setcard__title">{t("entityMig.cardTitle")}</div>
+        <div class="lv-setcard__hint">{t("entityMig.cardHint")}</div>
+        <div class="lv-setcard__actions">
+            <button type="button" class="b3-button b3-button--outline" disabled={saving || isGuestMode} onclick={() => (entityMigWizardOpen = true)}>
+                <UiIcon name="note" size={13} /> {t("entityMig.openWizardBtn")}
+            </button>
+        </div>
+    </div>
+    <div class="lv-card lv-setcard">
         <div class="lv-setcard__title">{t("settings.v2MigrateTitle")}</div>
         <div class="lv-setcard__hint">{t("settings.v2MigrateHint")}</div>
         {#if v2MigrationStatus}
@@ -500,3 +511,5 @@
     </div>
 {/if}
 </div>
+
+<EntityMigrationWizard {plugin} {t} bind:open={entityMigWizardOpen} />

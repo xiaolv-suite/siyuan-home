@@ -34,6 +34,13 @@ export class AvValidationError extends Error {
     }
 }
 
+export class AvEncryptionBoundaryError extends Error {
+    constructor(message: string) {
+        super(`[AV-ENCRYPTION-BOUNDARY] ${message}`);
+        this.name = "AvEncryptionBoundaryError";
+    }
+}
+
 // ── SQL（只读）──────────────────────────────────────────────
 
 export function sql<T = Record<string, any>>(stmt: string, options?: RequestOptions): Promise<T[]> {
@@ -42,11 +49,22 @@ export function sql<T = Record<string, any>>(stmt: string, options?: RequestOpti
 
 // ── 笔记本与文档 ────────────────────────────────────────────
 
-export interface NotebookInfo { id: string; name: string; closed: boolean }
+export interface NotebookInfo { id: string; name: string; closed: boolean; encrypted?: boolean }
 
 export function listNotebooks(options?: RequestOptions): Promise<NotebookInfo[]> {
     return post<{ notebooks?: NotebookInfo[] }>("/api/notebook/lsNotebooks", {}, options)
         .then((d) => d?.notebooks ?? []);
+}
+
+export function getNotebookConf(
+    notebook: string,
+    options?: RequestOptions,
+): Promise<{ box?: string; name?: string; conf?: Record<string, unknown> } | null> {
+    return post<{ box?: string; name?: string; conf?: Record<string, unknown> } | null>(
+        "/api/notebook/getNotebookConf",
+        { notebook },
+        options,
+    );
 }
 
 /**
@@ -266,6 +284,7 @@ export function buildPrimaryBlockCell(params: {
     itemID: string;
     content: string;
     isDetached?: boolean;
+    blockId?: string;
     includeRichNull?: boolean;
 }): {
     type: "block";
@@ -278,6 +297,18 @@ export function buildPrimaryBlockCell(params: {
     if (!params.itemID) {
         throw new AvValidationError("itemID is required for KeyTypeBlock cell");
     }
+    const isDetached = params.isDetached ?? true;
+    const resolvedBlockId = isDetached
+        ? (params.blockId ?? params.itemID)
+        : String(params.blockId ?? "").trim();
+    if (!isDetached && !resolvedBlockId) {
+        throw new AvValidationError("Bound KeyTypeBlock cell (isDetached=false) requires bound doc/blockId");
+    }
+    if (isDetached && resolvedBlockId !== params.itemID) {
+        throw new AvValidationError(
+            `Detached KeyTypeBlock cell itemID (${params.itemID}) must match block.id (${resolvedBlockId})`,
+        );
+    }
     const cell: {
         type: "block";
         keyID?: string;
@@ -287,11 +318,11 @@ export function buildPrimaryBlockCell(params: {
         rich?: null;
     } = {
         ...(params.keyID ? { keyID: params.keyID } : {}),
-        isDetached: params.isDetached ?? true,
+        isDetached,
         itemID: params.itemID,
         type: "block",
         block: {
-            id: params.itemID,
+            id: resolvedBlockId,
             content: String(params.content ?? ""),
         },
     };
@@ -301,7 +332,11 @@ export function buildPrimaryBlockCell(params: {
     return cell;
 }
 
-export function validateAvRowCells(cells: Array<Record<string, any>>, primaryKeyID?: string): void {
+export function validateAvRowCells(
+    cells: Array<Record<string, any>>,
+    primaryKeyID?: string,
+    options?: { expectedBoundDocId?: string },
+): void {
     if (!Array.isArray(cells) || cells.length === 0) {
         throw new AvValidationError("AV row cells must be a non-empty array");
     }
@@ -315,10 +350,19 @@ export function validateAvRowCells(cells: Array<Record<string, any>>, primaryKey
                     `Primary KeyTypeBlock (${primaryKeyID}) must use type:"block" with block.id, got type="${cell.type}"`,
                 );
             }
-            if (cell.itemID && cell.block.id !== cell.itemID) {
-                throw new AvValidationError(
-                    `Primary cell itemID (${cell.itemID}) must match block.id (${cell.block.id})`,
-                );
+            const isDetached = cell.isDetached !== false;
+            if (isDetached) {
+                if (cell.itemID && cell.block.id !== cell.itemID) {
+                    throw new AvValidationError(
+                        `Detached primary cell itemID (${cell.itemID}) must match block.id (${cell.block.id})`,
+                    );
+                }
+            } else {
+                if (options?.expectedBoundDocId && cell.block.id !== options.expectedBoundDocId) {
+                    throw new AvValidationError(
+                        `Bound primary cell block.id (${cell.block.id}) !== expected docId (${options.expectedBoundDocId})`,
+                    );
+                }
             }
         }
     }
@@ -815,10 +859,90 @@ async function renderRowIDs(avID: string, options?: RequestOptions): Promise<str
     return (await renderRowSnapshots(avID, options)).map((r) => r.id);
 }
 
-/** 删除 av 行（detached 行删除路径；2026-10-03 真机确认参数名为 srcIDs） */
+/** 删除 av 行（同时清理 AV 绑定关系与非主列孤儿细胞；2026-10-03 真机确认参数名为 srcIDs） */
 export async function removeLedgerRows(avID: string, rowIDs: string[], options?: RequestOptions): Promise<void> {
+    if (!avID || !Array.isArray(rowIDs) || rowIDs.length === 0) return;
     await post("/api/av/removeAttributeViewBlocks", { avID, srcIDs: rowIDs }, options);
     invalidateSharedLedgerCache(avID);
+}
+
+/**
+ * 原生原子替换 AV 行块绑定（SiYuan v3.8.12 /api/av/batchReplaceAttributeViewBlocks）：
+ * - isDetached: false 将游离行 itemID 原地原子替换为绑定实体 .sy 文档 docID，严格保留原 itemID 与全部非主列细胞值；
+ * - isDetached: true 可用于将已绑定行还原为游离行（30 天回滚路径）。
+ */
+export async function batchReplaceAttributeViewBlocks(
+    avID: string,
+    oldNew: Array<Record<string, string>>,
+    options?: RequestOptions & { isDetached?: boolean },
+): Promise<unknown> {
+    if (!avID) {
+        throw new AvValidationError("avID is required for batchReplaceAttributeViewBlocks");
+    }
+    if (!Array.isArray(oldNew) || oldNew.length === 0) {
+        return null;
+    }
+    const isDetached = options?.isDetached ?? false;
+    for (const pair of oldNew) {
+        if (!pair || typeof pair !== "object") {
+            throw new AvValidationError("Each oldNew entry must be an object map");
+        }
+        const entries = Object.entries(pair);
+        if (entries.length === 0) {
+            throw new AvValidationError("oldNew entry cannot be empty");
+        }
+        for (const [oldId, newId] of entries) {
+            if (!oldId || !newId) {
+                throw new AvValidationError(`Invalid oldNew mapping (${oldId} -> ${newId})`);
+            }
+        }
+    }
+    const res = await post(
+        "/api/av/batchReplaceAttributeViewBlocks",
+        { avID, isDetached, oldNew },
+        { ...options, retries: options?.retries ?? 0 },
+    );
+    invalidateSharedLedgerCache(avID);
+    return res;
+}
+
+/**
+ * 直接向 AV 添加绑定文档行（isDetached: false）。
+ * 配合 getAttributeViewItemIDsByBoundIDs 换取内核分配/指定的 itemID。
+ */
+export async function addBoundRows(
+    avID: string,
+    srcs: Array<{ docId: string; content?: string; itemID?: string }>,
+    options?: RequestOptions & { blockID?: string },
+): Promise<Record<string, string>> {
+    if (!avID) {
+        throw new AvValidationError("avID is required for addBoundRows");
+    }
+    if (!Array.isArray(srcs) || srcs.length === 0) return {};
+    const payloadSrcs = srcs.map((s) => {
+        if (!s.docId) {
+            throw new AvValidationError("docId is required for bound row");
+        }
+        return {
+            id: s.docId,
+            blockID: s.docId,
+            content: String(s.content ?? ""),
+            isDetached: false,
+            ...(s.itemID ? { itemID: s.itemID } : {}),
+        };
+    });
+    await post<unknown>(
+        "/api/av/addAttributeViewBlocks",
+        { avID, blockID: options?.blockID ?? "", srcs: payloadSrcs },
+        { ...options, retries: options?.retries ?? 0 },
+    );
+    invalidateSharedLedgerCache(avID);
+    const boundIds = srcs.map((s) => s.docId);
+    const mapped = (await getAttributeViewItemIDsByBoundIDs(avID, boundIds, {
+        timeoutMs: options?.timeoutMs,
+        signal: options?.signal,
+    }).catch(() => ({}))) || {};
+    return mapped;
 }
 
 // ── 附件上传与 OCR 智能识别（A2c / OCR）───────────────────────
@@ -835,7 +959,8 @@ export {
 /** 单元格写值（value 按列类型：{type:"block",block:{id,content},rich:null} / {type:"text",text:{content}} / {type:"date",date:{content,isNotEmpty}} / {type:"relation",relation:{blockIDs}} …）。
  * Format 17 强制：
  * - setAttributeViewBlockAttr 严格传 itemID（非废弃 rowID）；
- * - KeyTypeBlock 主键覆写必须发 { type:"block", block:{ id, content }, rich: null }（防 attribute_view_primary_rich.go:97 拒写）。 */
+ * - KeyTypeBlock 主键覆写必须发 { type:"block", block:{ id, content }, rich: null }（防 attribute_view_primary_rich.go:97 拒写）；
+ * - 按 isDetached 分流：isDetached===false 时强制校验 block.id（绑定文档 ID，严禁回退覆盖为 itemID）。 */
 export async function setCell(avID: string, keyID: string, itemID: string, value: unknown, options?: RequestOptions): Promise<void> {
     if (!avID || !keyID || !itemID) {
         throw new AvValidationError("avID, keyID, and itemID are required for setCell");
@@ -848,12 +973,23 @@ export async function setCell(avID: string, keyID: string, itemID: string, value
 
     if (payloadValue && typeof payloadValue === "object" && (payloadValue as { type?: string }).type === "block") {
         const rawBlock = payloadValue as { block?: { id?: string; content?: string }; isDetached?: boolean };
+        const isDetached = rawBlock.isDetached ?? true;
+        const resolvedBlockId = isDetached
+            ? (rawBlock.block?.id || itemID)
+            : String(rawBlock.block?.id ?? "").trim();
+        if (!isDetached && !resolvedBlockId) {
+            throw new AvValidationError("Bound KeyTypeBlock setCell (isDetached=false) requires bound doc/block.id");
+        }
+        if (isDetached && resolvedBlockId !== itemID) {
+            throw new AvValidationError(`Detached KeyTypeBlock setCell itemID (${itemID}) must match block.id (${resolvedBlockId})`);
+        }
         payloadValue = {
             ...rawBlock,
             type: "block",
+            isDetached,
             itemID,
             block: {
-                id: rawBlock.block?.id || itemID,
+                id: resolvedBlockId,
                 content: String(rawBlock.block?.content ?? ""),
             },
             rich: null,

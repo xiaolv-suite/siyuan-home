@@ -188,6 +188,30 @@ export function normalizeTrash(value: unknown): HubRuntime["trash"] {
             ...(Array.isArray(item.memberIds)
                 ? { memberIds: item.memberIds.filter((id: unknown): id is string => typeof id === "string" && !!id.trim()) }
                 : {}),
+            ...(typeof item.wasBoundDoc === "boolean" ? { wasBoundDoc: item.wasBoundDoc } : {}),
+            ...(isPlainObject(item.pendingRestore) && typeof item.pendingRestore.opNonce === "string" && typeof item.pendingRestore.desiredItemID === "string"
+                ? {
+                    pendingRestore: {
+                        opNonce: String(item.pendingRestore.opNonce),
+                        desiredItemID: String(item.pendingRestore.desiredItemID),
+                        ...(typeof item.pendingRestore.itemID === "string" && item.pendingRestore.itemID ? { itemID: item.pendingRestore.itemID } : {}),
+                        ...(typeof item.pendingRestore.docId === "string" && item.pendingRestore.docId ? { docId: item.pendingRestore.docId } : {}),
+                    },
+                }
+                : {}),
+            ...(isPlainObject(item.entityDocBackup) && typeof item.entityDocBackup.docId === "string"
+                ? {
+                    entityDocBackup: {
+                        docId: String(item.entityDocBackup.docId),
+                        notebook: String(item.entityDocBackup.notebook ?? ""),
+                        hpath: String(item.entityDocBackup.hpath ?? ""),
+                        title: String(item.entityDocBackup.title ?? ""),
+                        kramdown: String(item.entityDocBackup.kramdown ?? ""),
+                        ...(isPlainObject(item.entityDocBackup.attrs) ? { attrs: stringRecord(item.entityDocBackup.attrs) } : {}),
+                        isManagedEntityDoc: Boolean(item.entityDocBackup.isManagedEntityDoc),
+                    },
+                }
+                : {}),
         }));
 }
 

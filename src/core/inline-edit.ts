@@ -3,7 +3,7 @@
  */
 
 import { setCellResilient } from "./siyuan";
-import { cellValue, normalizeSelectValue } from "./avcell";
+import { cellValue, extractPrimaryBlockBinding, normalizeSelectValue } from "./avcell";
 import { optLabel } from "./format";
 
 export interface InlineEditOptions {
@@ -125,7 +125,15 @@ export function beginInlineEdit(options: InlineEditOptions): void {
             const normalizedVal = col.type === "select"
                 ? (normalizeSelectValue(value, col, { fallbackToDefault: col.default !== undefined }) ?? value)
                 : value;
-            const nextCell = cellValue(effectiveType, normalizedVal, { itemID: row.itemID, keyID, allowEmptyNumber: true });
+            const binding = effectiveType === "block"
+                ? extractPrimaryBlockBinding(row.cells[keyID], row.itemID)
+                : undefined;
+            const nextCell = cellValue(effectiveType, normalizedVal, {
+                itemID: row.itemID,
+                keyID,
+                ...(binding ? { isDetached: binding.isDetached, blockId: binding.blockId } : {}),
+                allowEmptyNumber: true,
+            });
             const res = await setCellResilient({
                 avID: ref.avId!,
                 keyID,

@@ -11,8 +11,9 @@ import { searchMatch } from "@/core/pinyin";
 import { saveSettings } from "@/core/settings";
 import { exportHomeSnapshot, restoreHomeSnapshotMerge } from "@/core/vault-adapter";
 import { formatUserKernelError } from "@/core/siyuan-transport";
+import { canGuestAccessModule, redactMemberForGuest, redactTextForGuest } from "@/core/guest-redaction";
 
-const PLUGIN_VERSION = typeof __PLUGIN_VERSION__ !== "undefined" ? __PLUGIN_VERSION__ : "2026.12.3";
+const PLUGIN_VERSION = typeof __PLUGIN_VERSION__ !== "undefined" ? __PLUGIN_VERSION__ : "2026.12.4";
 
 export class LaunchpadController {
     private readonly plugin: any;
@@ -258,24 +259,30 @@ export class LaunchpadController {
         if (!kw) return [];
         const results: LvSearchResultItem[] = [];
 
+        const isGuest = Boolean(this.plugin.runtime?.guestModeActive);
         const memos = this.plugin.runtime?.memos ?? [];
         for (const m of memos) {
+            const safeTitle = redactTextForGuest(m.title, isGuest);
+            const safeCategory = m.category ? redactTextForGuest(m.category, isGuest) : "";
+            const matchTargetTitle = isGuest ? safeTitle : (m.title ?? "");
+            const matchTargetCat = isGuest ? safeCategory : (m.category ?? "");
             const hit =
-                m.title?.toLowerCase().includes(kw) ||
-                (m.category && m.category.toLowerCase().includes(kw)) ||
-                searchMatch(m.title, kw);
+                matchTargetTitle.toLowerCase().includes(kw) ||
+                (matchTargetCat && matchTargetCat.toLowerCase().includes(kw)) ||
+                searchMatch(matchTargetTitle, kw);
             if (hit) {
                 const isDone = Boolean(m.doneAt);
+                const rawSnippet = m.dueDate
+                    ? `到期日: ${m.dueDate}${safeCategory ? ` · #${safeCategory}` : ""}`
+                    : safeCategory
+                      ? `#${safeCategory}`
+                      : "生活备忘";
                 results.push({
                     id: `home:memo:${m.id}`,
                     source: "管家",
                     category: "待办",
-                    title: m.title,
-                    snippet: m.dueDate
-                        ? `到期日: ${m.dueDate}${m.category ? ` · #${m.category}` : ""}`
-                        : m.category
-                          ? `#${m.category}`
-                          : "生活备忘",
+                    title: safeTitle,
+                    snippet: isGuest ? redactTextForGuest(rawSnippet, true) : rawSnippet,
                     badge: isDone ? "已办结" : m.priority === "high" ? "高优" : undefined,
                     onClick: () => {
                         this.plugin.showTab();
@@ -296,19 +303,23 @@ export class LaunchpadController {
 
         for (const r of reminders) {
             if (r.moduleId === "adhoc" && results.some((item) => item.id.includes(r.id))) continue;
+            if (isGuest && r.moduleId && r.moduleId !== "adhoc" && !canGuestAccessModule(r.moduleId, true)) continue;
+            const safeTitle = redactTextForGuest(r.title, isGuest);
+            const matchTarget = isGuest ? safeTitle : (r.title ?? "");
             const hit =
-                r.title?.toLowerCase().includes(kw) ||
+                matchTarget.toLowerCase().includes(kw) ||
                 r.moduleId?.toLowerCase().includes(kw) ||
-                searchMatch(r.title, kw);
+                searchMatch(matchTarget, kw);
             if (hit) {
                 const cat = categoryMap[r.moduleId] || "效期";
                 const badge = r.daysLeft <= 0 ? "已逾期" : `剩余 ${r.daysLeft} 天`;
+                const rawSnippet = `到期效期: ${r.dueDate} · ${cat}`;
                 results.push({
                     id: `home:rem:${r.id}`,
                     source: "管家",
                     category: cat,
-                    title: r.title,
-                    snippet: `到期效期: ${r.dueDate} · ${cat}`,
+                    title: safeTitle,
+                    snippet: isGuest ? redactTextForGuest(rawSnippet, true) : rawSnippet,
                     badge,
                     linkBlockId: r.rowId || r.id,
                     onClick: () => {
@@ -320,17 +331,22 @@ export class LaunchpadController {
 
         const members = this.plugin.settings?.members ?? [];
         for (const mem of members) {
+            const safeMem = redactMemberForGuest(mem, isGuest);
+            const matchName = isGuest ? safeMem.name : (mem.name ?? "");
             const hit =
-                mem.name?.toLowerCase().includes(kw) ||
-                (mem.role && mem.role.toLowerCase().includes(kw)) ||
-                searchMatch(mem.name, kw);
+                matchName.toLowerCase().includes(kw) ||
+                (!isGuest && mem.role && mem.role.toLowerCase().includes(kw)) ||
+                searchMatch(matchName, kw);
             if (hit) {
+                const snippet = isGuest
+                    ? "家庭成员 · 访客态已脱敏"
+                    : `家庭成员 · ${mem.role || "成员"}${mem.birthday ? ` · 生日 ${mem.birthday}` : ""}`;
                 results.push({
                     id: `home:member:${mem.id}`,
                     source: "管家",
                     category: "成员",
-                    title: mem.name,
-                    snippet: `家庭成员 · ${mem.role || "成员"}${mem.birthday ? ` · 生日 ${mem.birthday}` : ""}`,
+                    title: safeMem.name,
+                    snippet,
                     badge: "档案",
                     onClick: () => {
                         this.plugin.openModuleTab("members");

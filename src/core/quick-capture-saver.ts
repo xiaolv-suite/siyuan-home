@@ -231,6 +231,29 @@ export async function executeQuickCaptureSave(options: ExecuteQuickCaptureSaveOp
         };
     }
 
+    try {
+        const { maybeBindNewEntityRow } = await import("@/core/entity-doc-binding");
+        await maybeBindNewEntityRow({
+            plugin,
+            moduleId,
+            ref: plugin.settings?.dbRefs?.[moduleId] ?? r,
+            itemID: itemID!,
+            title: title || t("ledger.unnamed"),
+            fields: values,
+            t,
+        });
+    } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (/AV-ENCRYPTION-BOUNDARY/i.test(msg)) {
+            return {
+                success: false,
+                pendingRowId: itemID,
+                pendingModuleId: moduleId,
+                error: msg,
+            };
+        }
+    }
+
     // 运行态偏好保存
     const previousQuickModule = plugin.runtime?.hubQuickModule;
     try {

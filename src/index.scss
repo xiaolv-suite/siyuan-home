@@ -1557,7 +1557,7 @@
     line-height: 1.2;
 }
 
-@container lv-home (max-width: 680px) {
+@container lv-home (max-width: 900px) {
     .lv-mobile-bottom-nav {
         display: flex;
     }
@@ -1569,7 +1569,10 @@
     }
 }
 
-@media (max-width: 680px) {
+@media (max-width: 900px) {
+    .lv-home .lv-rail-nav {
+        display: none;
+    }
     .lv-home .lv-mobile-bottom-nav {
         display: flex;
     }

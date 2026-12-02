@@ -72,6 +72,8 @@ export {
 export interface NoticeOptions extends Partial<CardNoticeOptions> {
     /** 是否同时降级至思源原生 showMessage 弹窗（默认 false，优先保持纯净生态卡片/胶囊） */
     fallbackToNative?: boolean;
+    /** 微胶囊可选直达操作按钮 */
+    action?: CapsuleNoticeOptions["action"];
 }
 
 /**
@@ -107,6 +109,7 @@ export function homeNotify(
                 message: plain,
                 level: type === "info" ? "info" : "warn",
                 duration: timeout,
+                ...(options?.action ? { action: options.action } : {}),
             });
         }
     } catch {
@@ -122,8 +125,8 @@ export function homeNotify(
     }
 }
 
-export function showMessage(message: string, timeout = 3000, type: "info" | "error" = "info"): void {
-    homeNotify(message, timeout, type);
+export function showMessage(message: string, timeout = 3000, type: "info" | "error" = "info", options?: NoticeOptions): void {
+    homeNotify(message, timeout, type, options);
 }
 
 /**

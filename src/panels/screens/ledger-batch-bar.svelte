@@ -170,8 +170,9 @@
             await navigator.clipboard.writeText(text);
             if (e?.currentTarget) {
                 homeInline(e.currentTarget as HTMLElement, t("spotlight.refCopied"));
+            } else {
+                showMessage(t("spotlight.refCopied"), 2500, "info");
             }
-            showMessage(t("spotlight.refCopied"), 2500, "info");
         } catch {
             showMessage(t("ledger.copyAsImageFail"), 4000, "error");
         }

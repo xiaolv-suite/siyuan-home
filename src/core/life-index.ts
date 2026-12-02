@@ -404,7 +404,6 @@ export function openLifeIndexDialog(
             try {
                 await navigator.clipboard.writeText(text);
                 homeInline(copyBtn, t("overview.lifeIndexCopied"));
-                showMessageFn(t("overview.lifeIndexCopied"), 2500, "info");
             } catch {
                 showMessageFn(t("ledger.copyAsImageFail"), 4000, "error");
             }

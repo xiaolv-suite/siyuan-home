@@ -116,6 +116,8 @@ export interface SiyuanDiaryTransport {
     sql: (stmt: string) => Promise<Array<Record<string, unknown>>>;
     getFileText: (filePath: string) => Promise<string>;
     putFile: (filePath: string, contentString: string) => Promise<unknown>;
+    readDir?: (dirPath: string) => Promise<Array<{ name: string; isDir?: boolean }>>;
+    removeFile?: (filePath: string) => Promise<unknown>;
 }
 
 export interface TwoStepIntentRecord {
@@ -153,6 +155,7 @@ export interface ShardEventRecord {
     managedText?: string;
     managedTextHash: string;
     extraAttrs?: Record<string, string>;
+    supersededSeqs?: number[];
 }
 
 export interface SyncCursorState {
@@ -535,6 +538,14 @@ export function createSiyuanDiaryTransport(plugin?: { data?: Record<string, unkn
             return getFileText(filePath);
         },
         putFile: (filePath, contentString) => putFileText(filePath, contentString),
+        readDir: (dirPath) =>
+            import("./siyuan-transport").then((m) =>
+                m.post<any>("/api/file/readDir", { path: dirPath }, { retries: 0 }).then((d) => (Array.isArray(d) ? d : [])),
+            ),
+        removeFile: (filePath) =>
+            import("./siyuan-transport").then((m) =>
+                m.post<any>("/api/file/removeFile", { path: filePath }, { retries: 0 }),
+            ),
     };
 }
 
@@ -944,17 +955,93 @@ export function isConfirmedFileNotFoundError(err: unknown): boolean {
     return false;
 }
 
-export async function appendShardRecord(
+export const DIARY_SHARD_DEBOUNCE_MS = 2000;
+export const DIARY_SHARD_MAX_BATCH = 10;
+export const SHARD_BACKUP_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const HIGH_RISK_DIARY_OPS = new Set(["tombstone"]);
+const HIGH_RISK_DIARY_ACTIONS = new Set([
+    "reset",
+    "suspend",
+    "delete",
+    "remove",
+    "dispose",
+    "close",
+    "terminate",
+    "disable",
+]);
+
+export interface ShardAppendResult {
+    shardPath: string;
+    shardMonth: string;
+    fileHash: string;
+    count: number;
+    seq: number;
+}
+
+export interface ShardCompactionBackupEnvelope {
+    schemaVersion: 1;
+    kind: "shard_compact_backup" | "conflict_copy_backup";
+    shardPath: string;
+    deviceId: string;
+    shardMonth: string;
+    createdAt: number;
+    expiresAt: number;
+    sha256: string;
+    records: ShardEventRecord[];
+}
+
+export interface ShardCompactionSummary {
+    deviceId: string;
+    shardMonth: string;
+    shardPath: string;
+    skippedUnchanged: boolean;
+    beforeCount: number;
+    afterCount: number;
+    removedRevisions: number;
+    backupPath?: string;
+    backupSha256?: string;
+    backupExpiresAt?: number;
+}
+
+export interface ConflictCopyReplaySummary {
+    scannedFiles: number;
+    conflictFilesFound: number;
+    replayedFiles: number;
+    replayedEvents: number;
+    skippedDuplicates: number;
+    conflictsQueued: number;
+    removedFiles: string[];
+    errors: Array<{ file: string; error: string }>;
+}
+
+export function isHighRiskShardRecord(record: Pick<ShardEventRecord, "op" | "action">): boolean {
+    if (HIGH_RISK_DIARY_OPS.has(String(record.op || "").toLowerCase())) return true;
+    const action = String(record.action || "").toLowerCase();
+    return HIGH_RISK_DIARY_ACTIONS.has(action);
+}
+
+const shardEventKeyOf = (r: { eventId?: string; revision?: number; op?: string }) =>
+    `${String(r.eventId || "")}::${Number(r.revision || 0)}::${String(r.op || "")}`;
+
+export async function appendShardRecordsBatch(
     transport: SiyuanDiaryTransport,
     storagePrefix: string,
     deviceId: string,
-    record: Omit<ShardEventRecord, "seq"> & { seq?: number },
-): Promise<{ shardPath: string; shardMonth: string; fileHash: string; count: number; seq: number }> {
-    const timestamp = record.recordedAt || record.deletedAt || record.updatedAt;
+    batch: Array<Omit<ShardEventRecord, "seq"> & { seq?: number }>,
+): Promise<{
+    shardPath: string;
+    shardMonth: string;
+    fileHash: string;
+    count: number;
+    seqs: number[];
+}> {
+    if (!batch || batch.length === 0) {
+        throw new Error("[DIARY-SHARD-EMPTY-BATCH] Batch must contain at least one record");
+    }
+    const first = batch[0];
+    const timestamp = first.recordedAt || first.deletedAt || first.updatedAt;
     const shardMonth = getWriteShardMonth(timestamp);
     const shardPath = `${storagePrefix}/events/${deviceId}-${shardMonth}.json`;
-    const eventKeyOf = (r: { eventId?: string; revision?: number; op?: string }) =>
-        `${String(r.eventId || "")}::${Number(r.revision || 0)}::${String(r.op || "")}`;
 
     return withShardWriteLock(shardPath, async () => {
         for (let attempt = 1; attempt <= MAX_SHARD_APPEND_ATTEMPTS; attempt++) {
@@ -975,18 +1062,28 @@ export async function appendShardRecord(
             }
 
             const prevCount = records.length;
-            const prevKeys = new Set(records.map((r) => eventKeyOf(r)));
-            const targetKey = eventKeyOf(record);
+            const prevKeys = new Set(records.map((r) => shardEventKeyOf(r)));
+            const batchKeys = new Set<string>();
+            const seqs: number[] = [];
 
-            let fullRecord: ShardEventRecord | undefined = records.find((r) => eventKeyOf(r) === targetKey);
-            let seq: number;
-            if (fullRecord) {
-                seq = Number(fullRecord.seq || 0);
-            } else {
-                const maxSeq = records.reduce((m, r) => Math.max(m, Number(r.seq || 0)), 0);
-                seq = record.seq && record.seq > 0 ? record.seq : maxSeq + 1;
-                fullRecord = { ...record, seq } as ShardEventRecord;
-                records.push(fullRecord);
+            for (const record of batch) {
+                const recMonth = getWriteShardMonth(record.recordedAt || record.deletedAt || record.updatedAt);
+                if (recMonth !== shardMonth) {
+                    throw new Error(`[DIARY-SHARD-MONTH-MISMATCH] Expected ${shardMonth}, got ${recMonth}`);
+                }
+                const targetKey = shardEventKeyOf(record);
+                batchKeys.add(targetKey);
+
+                const existing = records.find((r) => shardEventKeyOf(r) === targetKey);
+                if (existing) {
+                    seqs.push(Number(existing.seq || 0));
+                } else {
+                    const maxSeq = records.reduce((m, r) => Math.max(m, Number(r.seq || 0)), 0);
+                    const seq = record.seq && record.seq > 0 ? record.seq : maxSeq + 1;
+                    const fullRecord = { ...record, seq } as ShardEventRecord;
+                    records.push(fullRecord);
+                    seqs.push(seq);
+                }
             }
 
             const serialized = JSON.stringify(records, null, 2);
@@ -1001,7 +1098,7 @@ export async function appendShardRecord(
                     shardMonth,
                     fileHash: expectedHash,
                     count: records.length,
-                    seq,
+                    seqs,
                 };
             }
 
@@ -1017,8 +1114,8 @@ export async function appendShardRecord(
                 readBackRecords !== null &&
                 readBackRecords.length >= prevCount &&
                 readBackRecords.some((r) => {
-                    const k = eventKeyOf(r);
-                    return !prevKeys.has(k) && k !== targetKey;
+                    const k = shardEventKeyOf(r);
+                    return !prevKeys.has(k) && !batchKeys.has(k);
                 });
 
             if (!hasConcurrentExternalWrite || attempt >= MAX_SHARD_APPEND_ATTEMPTS) {
@@ -1027,6 +1124,641 @@ export async function appendShardRecord(
         }
         throw new DiaryReadbackVerificationError(`Shard append exceeded max conflict retries (${MAX_SHARD_APPEND_ATTEMPTS}) for ${shardPath}`);
     });
+}
+
+export async function appendShardRecord(
+    transport: SiyuanDiaryTransport,
+    storagePrefix: string,
+    deviceId: string,
+    record: Omit<ShardEventRecord, "seq"> & { seq?: number },
+): Promise<ShardAppendResult> {
+    const res = await appendShardRecordsBatch(transport, storagePrefix, deviceId, [record]);
+    return {
+        shardPath: res.shardPath,
+        shardMonth: res.shardMonth,
+        fileHash: res.fileHash,
+        count: res.count,
+        seq: res.seqs[0] ?? 1,
+    };
+}
+
+export const DIARY_SHARD_RETRY_BASE_MS = 2000;
+export const DIARY_SHARD_RETRY_MAX_MS = 30_000;
+export const DIARY_SHARD_MAX_RETRIES = 5;
+const SHARD_OUTBOX_FILE_NAME = ".pending-outbox.json";
+const SHARD_OUTBOX_LOCAL_STORAGE_PREFIX = "lv_home_pending_shard_outbox_v1::";
+
+export interface PendingShardOutboxEntry {
+    storagePrefix: string;
+    deviceId: string;
+    shardMonth: string;
+    shardPath: string;
+    record: Omit<ShardEventRecord, "seq"> & { seq?: number };
+    queuedAt: number;
+    retryCount: number;
+    lastError?: string;
+}
+
+export interface ShardOutboxAdapter {
+    readRaw(storagePrefix: string): Promise<string | null>;
+    writeRaw(storagePrefix: string, serialized: string): Promise<void>;
+}
+
+export interface DrainOutboxSummary {
+    entriesFound: number;
+    drainedEvents: number;
+    remainingEvents: number;
+    errors: Array<{ key: string; error: string }>;
+}
+
+let customShardOutboxAdapter: ShardOutboxAdapter | null = null;
+
+export function setShardOutboxAdapter(adapter: ShardOutboxAdapter | null): void {
+    customShardOutboxAdapter = adapter;
+}
+
+function outboxFilePath(storagePrefix: string): string {
+    return `${storagePrefix}/events/${SHARD_OUTBOX_FILE_NAME}`;
+}
+
+function outboxLocalStorageKey(storagePrefix: string): string {
+    return `${SHARD_OUTBOX_LOCAL_STORAGE_PREFIX}${storagePrefix}`;
+}
+
+function outboxEntryKey(entry: Pick<PendingShardOutboxEntry, "deviceId" | "shardMonth" | "record">): string {
+    return `${entry.deviceId}:${entry.shardMonth}:${entry.record.eventId}:${entry.record.revision}`;
+}
+
+function parseOutboxPayload(raw: string | null): PendingShardOutboxEntry[] {
+    if (!raw) return [];
+    try {
+        const parsed = JSON.parse(raw);
+        const list = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.entries) ? parsed.entries : [];
+        return list.filter(
+            (e: any): e is PendingShardOutboxEntry =>
+                Boolean(e && typeof e === "object" && e.deviceId && e.shardMonth && e.record && e.record.eventId),
+        );
+    } catch {
+        return [];
+    }
+}
+
+function mergeOutboxEntryLists(...lists: PendingShardOutboxEntry[][]): PendingShardOutboxEntry[] {
+    const map = new Map<string, PendingShardOutboxEntry>();
+    for (const list of lists) {
+        for (const entry of list) {
+            const key = outboxEntryKey(entry);
+            const prev = map.get(key);
+            if (!prev || entry.retryCount >= prev.retryCount) {
+                map.set(key, entry);
+            }
+        }
+    }
+    return [...map.values()].sort((a, b) => (a.queuedAt || 0) - (b.queuedAt || 0));
+}
+
+function readLocalStorageOutbox(storagePrefix: string): PendingShardOutboxEntry[] {
+    try {
+        if (typeof localStorage === "undefined") return [];
+        return parseOutboxPayload(localStorage.getItem(outboxLocalStorageKey(storagePrefix)));
+    } catch {
+        return [];
+    }
+}
+
+function writeLocalStorageOutbox(storagePrefix: string, entries: PendingShardOutboxEntry[]): void {
+    try {
+        if (typeof localStorage === "undefined") return;
+        const key = outboxLocalStorageKey(storagePrefix);
+        if (entries.length === 0) {
+            localStorage.removeItem(key);
+        } else {
+            localStorage.setItem(key, JSON.stringify({ schemaVersion: 1, updatedAt: Date.now(), entries }));
+        }
+    } catch {
+        /* ignore localStorage quota/availability */
+    }
+}
+
+export async function readPendingShardOutboxEntries(
+    transport: Pick<SiyuanDiaryTransport, "getFileText"> | null | undefined,
+    storagePrefix: string = HOME_STORAGE_PREFIX,
+    adapter: ShardOutboxAdapter | null = customShardOutboxAdapter,
+): Promise<PendingShardOutboxEntry[]> {
+    let adapterEntries: PendingShardOutboxEntry[] = [];
+    if (adapter) {
+        try {
+            adapterEntries = parseOutboxPayload(await adapter.readRaw(storagePrefix));
+        } catch {
+            adapterEntries = [];
+        }
+    }
+    let fileEntries: PendingShardOutboxEntry[] = [];
+    if (transport && typeof transport.getFileText === "function") {
+        try {
+            const txt = await transport.getFileText(outboxFilePath(storagePrefix));
+            fileEntries = parseOutboxPayload(txt);
+        } catch {
+            fileEntries = [];
+        }
+    }
+    const localEntries = readLocalStorageOutbox(storagePrefix);
+    return mergeOutboxEntryLists(adapterEntries, fileEntries, localEntries);
+}
+
+async function writePendingShardOutboxEntries(
+    transport: Pick<SiyuanDiaryTransport, "getFileText" | "putFile"> | null | undefined,
+    storagePrefix: string,
+    entries: PendingShardOutboxEntry[],
+    adapter: ShardOutboxAdapter | null = customShardOutboxAdapter,
+): Promise<void> {
+    const serialized = JSON.stringify({ schemaVersion: 1, updatedAt: Date.now(), entries }, null, 2);
+    const expectedHash = sha256Hex(serialized);
+    writeLocalStorageOutbox(storagePrefix, entries);
+    if (adapter) {
+        try {
+            await adapter.writeRaw(storagePrefix, serialized);
+        } catch {
+            /* keep localStorage backup */
+        }
+    }
+    if (transport && typeof transport.putFile === "function") {
+        try {
+            const path = outboxFilePath(storagePrefix);
+            await transport.putFile(path, serialized);
+            const readBack = await transport.getFileText(path);
+            if (sha256Hex(readBack) !== expectedHash) {
+                throw new DiaryReadbackVerificationError(`Outbox readback hash mismatch for ${path}`);
+            }
+        } catch {
+            /* transport offline: localStorage/adapter still holds entries */
+        }
+    }
+}
+
+async function appendPendingShardOutboxEntries(
+    transport: Pick<SiyuanDiaryTransport, "getFileText" | "putFile"> | null | undefined,
+    storagePrefix: string,
+    newEntries: PendingShardOutboxEntry[],
+    adapter: ShardOutboxAdapter | null = customShardOutboxAdapter,
+): Promise<void> {
+    if (newEntries.length === 0) return;
+    await withShardWriteLock(outboxFilePath(storagePrefix), async () => {
+        const existing = await readPendingShardOutboxEntries(transport, storagePrefix, adapter);
+        const merged = mergeOutboxEntryLists(existing, newEntries);
+        await writePendingShardOutboxEntries(transport, storagePrefix, merged, adapter);
+    });
+}
+
+async function removePendingShardOutboxEntries(
+    transport: Pick<SiyuanDiaryTransport, "getFileText" | "putFile"> | null | undefined,
+    storagePrefix: string,
+    keysToRemove: ReadonlySet<string>,
+    adapter: ShardOutboxAdapter | null = customShardOutboxAdapter,
+): Promise<void> {
+    if (keysToRemove.size === 0) return;
+    await withShardWriteLock(outboxFilePath(storagePrefix), async () => {
+        const existing = await readPendingShardOutboxEntries(transport, storagePrefix, adapter);
+        if (existing.length === 0) return;
+        const remaining = existing.filter((e) => !keysToRemove.has(outboxEntryKey(e)));
+        if (remaining.length !== existing.length) {
+            await writePendingShardOutboxEntries(transport, storagePrefix, remaining, adapter);
+        }
+    });
+}
+
+export function snapshotPendingShardQueuesToOutboxSync(): number {
+    let count = 0;
+    const byPrefix = new Map<string, PendingShardOutboxEntry[]>();
+    const now = Date.now();
+    for (const bucket of pendingShardQueues.values()) {
+        const combined = [...bucket.inFlightItems, ...bucket.items];
+        if (combined.length === 0) continue;
+        const list = byPrefix.get(bucket.storagePrefix) ?? [];
+        for (const item of combined) {
+            if (!item.outboxOnFail) continue;
+            list.push({
+                storagePrefix: bucket.storagePrefix,
+                deviceId: bucket.deviceId,
+                shardMonth: bucket.shardMonth,
+                shardPath: bucket.shardPath,
+                record: item.record,
+                queuedAt: now,
+                retryCount: bucket.retryCount,
+            });
+            count++;
+        }
+        if (list.length > 0) byPrefix.set(bucket.storagePrefix, list);
+    }
+    for (const [prefix, entries] of byPrefix) {
+        const merged = mergeOutboxEntryLists(readLocalStorageOutbox(prefix), entries);
+        writeLocalStorageOutbox(prefix, merged);
+    }
+    return count;
+}
+
+interface PendingShardQueueItem {
+    record: Omit<ShardEventRecord, "seq"> & { seq?: number };
+    resolve: (res: ShardAppendResult) => void;
+    reject: (err: unknown) => void;
+    retryOnFail: boolean;
+    outboxOnFail: boolean;
+}
+
+interface PendingShardBucket {
+    transport: SiyuanDiaryTransport;
+    storagePrefix: string;
+    deviceId: string;
+    shardMonth: string;
+    shardPath: string;
+    items: PendingShardQueueItem[];
+    inFlightItems: PendingShardQueueItem[];
+    timer: ReturnType<typeof setTimeout> | null;
+    retryCount: number;
+    pausedAfterExhaustion?: boolean;
+}
+
+const pendingShardQueues = new Map<string, PendingShardBucket>();
+const inFlightShardFlushes = new Map<string, Promise<void>>();
+
+export function getPendingShardQueueCount(shardPath?: string): number {
+    if (shardPath) {
+        const b = pendingShardQueues.get(shardPath);
+        return b ? b.items.length + b.inFlightItems.length : 0;
+    }
+    let total = 0;
+    for (const bucket of pendingShardQueues.values()) total += bucket.items.length + bucket.inFlightItems.length;
+    return total;
+}
+
+export function getPendingShardRetryCount(shardPath: string): number {
+    return pendingShardQueues.get(shardPath)?.retryCount ?? 0;
+}
+
+export function clearPendingShardQueues(): void {
+    for (const bucket of pendingShardQueues.values()) {
+        if (bucket.timer !== null) {
+            clearTimeout(bucket.timer);
+            bucket.timer = null;
+        }
+        bucket.inFlightItems = [];
+    }
+    pendingShardQueues.clear();
+}
+
+export async function flushShardQueue(
+    shardPath: string,
+    options?: { scheduleRetryOnFail?: boolean },
+): Promise<void> {
+    const priorFlush = inFlightShardFlushes.get(shardPath);
+    if (priorFlush) {
+        await priorFlush.catch(() => undefined);
+    }
+
+    const bucket = pendingShardQueues.get(shardPath);
+    if (!bucket || bucket.items.length === 0) return;
+
+    if (bucket.timer !== null) {
+        clearTimeout(bucket.timer);
+        bucket.timer = null;
+    }
+    if (bucket.pausedAfterExhaustion) {
+        bucket.pausedAfterExhaustion = false;
+        bucket.retryCount = 0;
+    }
+    const items = bucket.items.splice(0, bucket.items.length);
+    bucket.inFlightItems = [...items];
+    let succeeded = false;
+
+    const flushTask = (async () => {
+        try {
+            const res = await appendShardRecordsBatch(
+                bucket.transport,
+                bucket.storagePrefix,
+                bucket.deviceId,
+                items.map((item) => item.record),
+            );
+            succeeded = true;
+            bucket.inFlightItems = [];
+            bucket.retryCount = 0;
+            bucket.pausedAfterExhaustion = false;
+            if (bucket.items.length === 0) {
+                pendingShardQueues.delete(shardPath);
+            }
+            const flushedKeys = new Set(
+                items.map((item) =>
+                    outboxEntryKey({ deviceId: bucket.deviceId, shardMonth: bucket.shardMonth, record: item.record }),
+                ),
+            );
+            await removePendingShardOutboxEntries(bucket.transport, bucket.storagePrefix, flushedKeys).catch(() => undefined);
+            items.forEach((item, idx) => {
+                item.resolve({
+                    shardPath: res.shardPath,
+                    shardMonth: res.shardMonth,
+                    fileHash: res.fileHash,
+                    count: res.count,
+                    seq: res.seqs[idx] ?? 1,
+                });
+            });
+        } catch (err) {
+            snapshotPendingShardQueuesToOutboxSync();
+            try {
+                const errMsg = err instanceof Error ? err.message : String(err);
+                const toOutboxEntries = (list: PendingShardQueueItem[], retryNum: number): PendingShardOutboxEntry[] =>
+                    list
+                        .filter((item) => item.outboxOnFail)
+                        .map((item) => ({
+                            storagePrefix: bucket.storagePrefix,
+                            deviceId: bucket.deviceId,
+                            shardMonth: bucket.shardMonth,
+                            shardPath: bucket.shardPath,
+                            record: item.record,
+                            queuedAt: Date.now(),
+                            retryCount: retryNum,
+                            lastError: errMsg,
+                        }));
+
+                const retryableItems = items.filter((item) => item.retryOnFail);
+                const nonRetryableItems = items.filter((item) => !item.retryOnFail);
+                if (nonRetryableItems.length > 0) {
+                    const immediateOutbox = toOutboxEntries(nonRetryableItems, bucket.retryCount);
+                    if (immediateOutbox.length > 0) {
+                        await appendPendingShardOutboxEntries(
+                            bucket.transport,
+                            bucket.storagePrefix,
+                            immediateOutbox,
+                        ).catch(() => undefined);
+                    }
+                    nonRetryableItems.forEach((item) => item.reject(err));
+                }
+
+                if (retryableItems.length > 0) {
+                    const scheduleRetry = options?.scheduleRetryOnFail !== false;
+
+                    if (!scheduleRetry) {
+                        bucket.items.unshift(...retryableItems);
+                        pendingShardQueues.set(shardPath, bucket);
+                        await appendPendingShardOutboxEntries(
+                            bucket.transport,
+                            bucket.storagePrefix,
+                            toOutboxEntries(retryableItems, bucket.retryCount),
+                        ).catch(() => undefined);
+                    } else if (bucket.retryCount < DIARY_SHARD_MAX_RETRIES) {
+                        bucket.retryCount += 1;
+                        bucket.items.unshift(...retryableItems);
+                        pendingShardQueues.set(shardPath, bucket);
+                        const delayMs = Math.min(
+                            DIARY_SHARD_RETRY_MAX_MS,
+                            DIARY_SHARD_RETRY_BASE_MS * (2 ** (bucket.retryCount - 1)),
+                        );
+                        bucket.timer = setTimeout(() => {
+                            if (bucket) bucket.timer = null;
+                            void flushShardQueue(shardPath);
+                        }, delayMs);
+                        snapshotPendingShardQueuesToOutboxSync();
+                        await appendPendingShardOutboxEntries(
+                            bucket.transport,
+                            bucket.storagePrefix,
+                            toOutboxEntries(retryableItems, bucket.retryCount),
+                        ).catch(() => undefined);
+                    } else {
+                        bucket.pausedAfterExhaustion = true;
+                        bucket.items.unshift(...retryableItems);
+                        pendingShardQueues.set(shardPath, bucket);
+                        await appendPendingShardOutboxEntries(
+                            bucket.transport,
+                            bucket.storagePrefix,
+                            toOutboxEntries(retryableItems, bucket.retryCount),
+                        ).catch(() => undefined);
+                        retryableItems.forEach((item) => item.reject(err));
+                    }
+                } else if (bucket.items.length === 0) {
+                    pendingShardQueues.delete(shardPath);
+                }
+            } finally {
+                bucket.inFlightItems = [];
+            }
+        }
+    })();
+
+    inFlightShardFlushes.set(shardPath, flushTask);
+    try {
+        await flushTask;
+    } finally {
+        if (inFlightShardFlushes.get(shardPath) === flushTask) {
+            inFlightShardFlushes.delete(shardPath);
+        }
+        if (succeeded && (pendingShardQueues.get(shardPath)?.items.length ?? 0) > 0) {
+            await flushShardQueue(shardPath, options);
+        }
+    }
+}
+
+export async function flushAllShardQueues(options?: { scheduleRetryOnFail?: boolean }): Promise<void> {
+    if (options?.scheduleRetryOnFail === false) {
+        snapshotPendingShardQueuesToOutboxSync();
+    }
+    const keys = [...new Set([...pendingShardQueues.keys(), ...inFlightShardFlushes.keys()])];
+    for (const key of keys) {
+        await flushShardQueue(key, options);
+    }
+}
+
+export function enqueueShardRecord(
+    transport: SiyuanDiaryTransport,
+    storagePrefix: string,
+    deviceId: string,
+    record: Omit<ShardEventRecord, "seq"> & { seq?: number },
+    options?: {
+        debounceMs?: number;
+        maxBatchSize?: number;
+        immediate?: boolean;
+        retryOnFail?: boolean;
+        outboxOnFail?: boolean;
+    },
+): Promise<ShardAppendResult> {
+    const timestamp = record.recordedAt || record.deletedAt || record.updatedAt;
+    const shardMonth = getWriteShardMonth(timestamp);
+    const shardPath = `${storagePrefix}/events/${deviceId}-${shardMonth}.json`;
+    const debounceMs = Math.max(0, options?.debounceMs ?? DIARY_SHARD_DEBOUNCE_MS);
+    const maxBatchSize = Math.max(1, options?.maxBatchSize ?? DIARY_SHARD_MAX_BATCH);
+    const mustFlushNow = Boolean(options?.immediate) || isHighRiskShardRecord(record) || debounceMs === 0;
+    const retryOnFail = options?.retryOnFail ?? !options?.immediate;
+    const outboxOnFail = options?.outboxOnFail !== false;
+
+    return new Promise<ShardAppendResult>((resolve, reject) => {
+        let bucket = pendingShardQueues.get(shardPath);
+        if (!bucket) {
+            bucket = {
+                transport,
+                storagePrefix,
+                deviceId,
+                shardMonth,
+                shardPath,
+                items: [],
+                inFlightItems: [],
+                timer: null,
+                retryCount: 0,
+            };
+            pendingShardQueues.set(shardPath, bucket);
+        } else {
+            bucket.transport = transport;
+            if (bucket.pausedAfterExhaustion) {
+                bucket.pausedAfterExhaustion = false;
+                bucket.retryCount = 0;
+            }
+        }
+        bucket.items.push({ record, resolve, reject, retryOnFail, outboxOnFail });
+
+        if (mustFlushNow || bucket.items.length >= maxBatchSize) {
+            if (bucket.timer !== null) {
+                clearTimeout(bucket.timer);
+                bucket.timer = null;
+            }
+            void flushShardQueue(shardPath);
+            return;
+        }
+
+        if (bucket.retryCount > 0 && bucket.timer !== null) {
+            return;
+        }
+        if (bucket.timer !== null) {
+            clearTimeout(bucket.timer);
+        }
+        bucket.timer = setTimeout(() => {
+            if (bucket) bucket.timer = null;
+            void flushShardQueue(shardPath);
+        }, debounceMs);
+    });
+}
+
+async function commitAppliedRevisionsToReconcileState(
+    transport: Pick<SiyuanDiaryTransport, "getFileText" | "putFile">,
+    storagePrefix: string,
+    records: ReadonlyArray<{
+        deviceId: string;
+        record: Pick<ShardEventRecord, "eventId" | "revision" | "updatedAt" | "op" | "blockId" | "managedTextHash">;
+    }>,
+): Promise<void> {
+    if (records.length === 0) return;
+    const statePath = `${storagePrefix}/reconcile-state.json`;
+    await withShardWriteLock(statePath, async () => {
+        const state = await loadReconcileState(transport, storagePrefix, { autoBackfillOnMissing: false });
+        let changed = false;
+        for (const item of records) {
+            const cur = state.appliedRevisions.get(item.record.eventId);
+            if (
+                cur &&
+                compareRecordVersion(
+                    { revision: item.record.revision, updatedAt: item.record.updatedAt, deviceId: item.deviceId },
+                    cur,
+                ) < 0
+            ) {
+                continue;
+            }
+            state.appliedRevisions.set(item.record.eventId, {
+                revision: item.record.revision,
+                updatedAt: item.record.updatedAt,
+                deviceId: item.deviceId,
+                op: item.record.op,
+                blockId: item.record.blockId ?? null,
+                managedTextHash: item.record.managedTextHash,
+                projectedBefore: item.record.op !== "tombstone",
+            });
+            changed = true;
+        }
+        if (changed) {
+            await saveReconcileState(transport, storagePrefix, state);
+        }
+    });
+}
+
+/**
+ * 启动/重连/对账续放入口：读取持久化 Durable Outbox，逐批重放到目标分片，
+ * 写后回读核验成功后再移除 Outbox 条目并补提交 appliedRevisions。
+ */
+export async function drainPendingShardOutbox(
+    transport: SiyuanDiaryTransport,
+    options?: {
+        storagePrefix?: string;
+        outboxAdapter?: ShardOutboxAdapter | null;
+    },
+): Promise<DrainOutboxSummary> {
+    const storagePrefix = options?.storagePrefix ?? HOME_STORAGE_PREFIX;
+    const adapter = options?.outboxAdapter !== undefined ? options.outboxAdapter : customShardOutboxAdapter;
+    const summary: DrainOutboxSummary = {
+        entriesFound: 0,
+        drainedEvents: 0,
+        remainingEvents: 0,
+        errors: [],
+    };
+
+    const entries = await readPendingShardOutboxEntries(transport, storagePrefix, adapter);
+    summary.entriesFound = entries.length;
+    if (entries.length === 0) return summary;
+
+    const groups = new Map<string, { storagePrefix: string; deviceId: string; shardMonth: string; entries: PendingShardOutboxEntry[] }>();
+    for (const entry of entries) {
+        const prefix = entry.storagePrefix || storagePrefix;
+        const gKey = `${prefix}:${entry.deviceId}:${entry.shardMonth}`;
+        let group = groups.get(gKey);
+        if (!group) {
+            group = { storagePrefix: prefix, deviceId: entry.deviceId, shardMonth: entry.shardMonth, entries: [] };
+            groups.set(gKey, group);
+        }
+        group.entries.push(entry);
+    }
+
+    const drainedKeys = new Set<string>();
+    for (const [gKey, group] of groups) {
+        try {
+            await appendShardRecordsBatch(
+                transport,
+                group.storagePrefix,
+                group.deviceId,
+                group.entries.map((e) => e.record),
+            );
+            await commitAppliedRevisionsToReconcileState(
+                transport,
+                group.storagePrefix,
+                group.entries.map((e) => ({ deviceId: group.deviceId, record: e.record })),
+            ).catch(() => undefined);
+
+            for (const entry of group.entries) {
+                drainedKeys.add(outboxEntryKey(entry));
+                summary.drainedEvents++;
+            }
+
+            // 同步清理内存中因重试耗尽而暂停的同条目，防止重放后二次重复投递
+            const shardPath = `${group.storagePrefix}/events/${group.deviceId}-${group.shardMonth}.json`;
+            const memBucket = pendingShardQueues.get(shardPath);
+            if (memBucket && memBucket.items.length > 0) {
+                const remainingMem = memBucket.items.filter(
+                    (it) => !drainedKeys.has(outboxEntryKey({ deviceId: group.deviceId, shardMonth: group.shardMonth, record: it.record })),
+                );
+                memBucket.items.splice(0, memBucket.items.length, ...remainingMem);
+                if (memBucket.items.length === 0) {
+                    if (memBucket.timer !== null) {
+                        clearTimeout(memBucket.timer);
+                        memBucket.timer = null;
+                    }
+                    pendingShardQueues.delete(shardPath);
+                }
+            }
+        } catch (err) {
+            summary.errors.push({
+                key: gKey,
+                error: err instanceof Error ? err.message : String(err),
+            });
+        }
+    }
+
+    if (drainedKeys.size > 0) {
+        await removePendingShardOutboxEntries(transport, storagePrefix, drainedKeys, adapter);
+    }
+    const afterEntries = await readPendingShardOutboxEntries(transport, storagePrefix, adapter);
+    summary.remainingEvents = afterEntries.length;
+    return summary;
 }
 
 export async function readShardFresh(
@@ -1392,6 +2124,11 @@ export async function reconcileDeviceShard(
         }
 
         seenSet.add(rec.seq);
+        if (Array.isArray(rec.supersededSeqs)) {
+            for (const ss of rec.supersededSeqs) {
+                if (typeof ss === "number" && Number.isInteger(ss) && ss > 0) seenSet.add(ss);
+            }
+        }
         processed++;
     }
 
@@ -1411,6 +2148,546 @@ export async function reconcileDeviceShard(
     state.syncCursors[deviceId][shardMonth] = nextCursor;
 
     return { skippedUnchanged: false, processed, cursor: nextCursor };
+}
+
+export function parseDiaryShardFileName(fileName: string): {
+    isShard: boolean;
+    isConflict: boolean;
+    isBackup: boolean;
+    deviceId?: string;
+    shardMonth?: string;
+} {
+    const clean = String(fileName || "").trim();
+    if (!clean || clean.startsWith(".")) {
+        return { isShard: false, isConflict: false, isBackup: false };
+    }
+    if (/\.bak$/i.test(clean)) {
+        return { isShard: false, isConflict: false, isBackup: true };
+    }
+    if (!/\.json$/i.test(clean)) {
+        return { isShard: false, isConflict: false, isBackup: false };
+    }
+    const isConflict = /(?:冲突|conflicted)/i.test(clean);
+    const exactMatch = clean.match(/^(.+?)-(\d{4}-\d{2})\.json$/i);
+    if (exactMatch && !isConflict) {
+        return {
+            isShard: true,
+            isConflict: false,
+            isBackup: false,
+            deviceId: exactMatch[1],
+            shardMonth: exactMatch[2],
+        };
+    }
+    if (isConflict) {
+        const prefixMatch = clean.match(/^(.+?)-(\d{4}-\d{2})(?=[\s.(（]|$)/i);
+        return {
+            isShard: false,
+            isConflict: true,
+            isBackup: false,
+            deviceId: prefixMatch?.[1],
+            shardMonth: prefixMatch?.[2],
+        };
+    }
+    return { isShard: false, isConflict: false, isBackup: false };
+}
+
+export function isDiaryShardConflictFile(fileName: string): boolean {
+    return parseDiaryShardFileName(fileName).isConflict;
+}
+
+export async function discoverAllDeviceShards(
+    transport: SiyuanDiaryTransport,
+    storagePrefix: string,
+): Promise<{
+    shards: Array<{ fileName: string; shardPath: string; deviceId: string; shardMonth: string }>;
+    conflictFiles: Array<{ fileName: string; filePath: string; deviceId?: string; shardMonth?: string }>;
+}> {
+    if (typeof transport.readDir !== "function") {
+        return { shards: [], conflictFiles: [] };
+    }
+    const eventsDir = `${storagePrefix}/events`;
+    let entries: Array<{ name: string; isDir?: boolean }> = [];
+    try {
+        entries = (await transport.readDir(eventsDir)) || [];
+    } catch (err) {
+        if (isConfirmedFileNotFoundError(err)) {
+            return { shards: [], conflictFiles: [] };
+        }
+        throw err instanceof Error ? err : new Error(String(err));
+    }
+
+    const shards: Array<{ fileName: string; shardPath: string; deviceId: string; shardMonth: string }> = [];
+    const conflictFiles: Array<{ fileName: string; filePath: string; deviceId?: string; shardMonth?: string }> = [];
+    for (const entry of entries) {
+        if (!entry || entry.isDir || !entry.name) continue;
+        const parsed = parseDiaryShardFileName(entry.name);
+        if (parsed.isShard && parsed.deviceId && parsed.shardMonth) {
+            shards.push({
+                fileName: entry.name,
+                shardPath: `${eventsDir}/${entry.name}`,
+                deviceId: parsed.deviceId,
+                shardMonth: parsed.shardMonth,
+            });
+        } else if (parsed.isConflict) {
+            conflictFiles.push({
+                fileName: entry.name,
+                filePath: `${eventsDir}/${entry.name}`,
+                deviceId: parsed.deviceId,
+                shardMonth: parsed.shardMonth,
+            });
+        }
+    }
+    return { shards, conflictFiles };
+}
+
+async function writeShardBackupSnapshot(
+    transport: Pick<SiyuanDiaryTransport, "getFileText" | "putFile">,
+    backupPath: string,
+    params: {
+        kind: "shard_compact_backup" | "conflict_copy_backup";
+        shardPath: string;
+        deviceId: string;
+        shardMonth: string;
+        records: ShardEventRecord[];
+        now?: number;
+    },
+): Promise<{ backupPath: string; sha256: string; expiresAt: number }> {
+    const createdAt = params.now ?? Date.now();
+    const expiresAt = createdAt + SHARD_BACKUP_TTL_MS;
+    const payloadStr = JSON.stringify(params.records);
+    const sha256 = sha256Hex(payloadStr);
+    const envelope: ShardCompactionBackupEnvelope = {
+        schemaVersion: 1,
+        kind: params.kind,
+        shardPath: params.shardPath,
+        deviceId: params.deviceId,
+        shardMonth: params.shardMonth,
+        createdAt,
+        expiresAt,
+        sha256,
+        records: params.records,
+    };
+    const serialized = JSON.stringify(envelope, null, 2);
+    const expectedHash = sha256Hex(serialized);
+    await transport.putFile(backupPath, serialized);
+    const readBack = await transport.getFileText(backupPath);
+    if (sha256Hex(readBack) !== expectedHash) {
+        throw new DiaryReadbackVerificationError(`Shard backup readback hash mismatch for ${backupPath}`);
+    }
+    return { backupPath, sha256, expiresAt };
+}
+
+/**
+ * 仅压缩本设备自身写月分片（严禁改写其他设备分片）：
+ * - 同一 eventId 保留最新版本记录（revision/updatedAt/seq 最高，含 tombstone 防复活）；
+ * - 被折叠旧版本的 seq 记入 surviving.supersededSeqs，保证他端对账 ackedSeq 无假缺口；
+ * - 压缩写回前自动生成 30 天 .bak 快照并执行 SHA-256 写后回读校验。
+ */
+export async function compactOwnDeviceShard(
+    transport: SiyuanDiaryTransport,
+    options: {
+        storagePrefix: string;
+        ownDeviceId: string;
+        targetDeviceId: string;
+        shardMonth: string;
+        now?: number;
+    },
+): Promise<ShardCompactionSummary> {
+    const { storagePrefix, ownDeviceId, targetDeviceId, shardMonth } = options;
+    if (!ownDeviceId || targetDeviceId !== ownDeviceId) {
+        throw new Error(
+            `[DIARY-SHARD-COMPACT-FORBIDDEN] Refusing to compact foreign device shard "${targetDeviceId}" (ownDeviceId="${ownDeviceId}")`,
+        );
+    }
+    const shardPath = `${storagePrefix}/events/${ownDeviceId}-${shardMonth}.json`;
+    await flushShardQueue(shardPath);
+
+    return withShardWriteLock(shardPath, async () => {
+        let records: ShardEventRecord[] = [];
+        try {
+            const fresh = await readShardFresh(transport, storagePrefix, ownDeviceId, shardMonth);
+            records = fresh.records;
+        } catch (err) {
+            if (isConfirmedFileNotFoundError(err)) {
+                return {
+                    deviceId: ownDeviceId,
+                    shardMonth,
+                    shardPath,
+                    skippedUnchanged: true,
+                    beforeCount: 0,
+                    afterCount: 0,
+                    removedRevisions: 0,
+                };
+            }
+            throw err instanceof Error ? err : new Error(String(err));
+        }
+
+        if (records.length <= 1) {
+            return {
+                deviceId: ownDeviceId,
+                shardMonth,
+                shardPath,
+                skippedUnchanged: true,
+                beforeCount: records.length,
+                afterCount: records.length,
+                removedRevisions: 0,
+            };
+        }
+
+        const byEventId = new Map<string, ShardEventRecord[]>();
+        for (const rec of records) {
+            const list = byEventId.get(rec.eventId) ?? [];
+            list.push(rec);
+            byEventId.set(rec.eventId, list);
+        }
+
+        const compacted: ShardEventRecord[] = [];
+        let hasRemovals = false;
+        for (const list of byEventId.values()) {
+            if (list.length === 1) {
+                compacted.push(list[0]);
+                continue;
+            }
+            hasRemovals = true;
+            const sorted = [...list].sort((a, b) => {
+                const cmp = compareRecordVersion(
+                    { revision: a.revision, updatedAt: a.updatedAt, deviceId: ownDeviceId },
+                    { revision: b.revision, updatedAt: b.updatedAt, deviceId: ownDeviceId },
+                );
+                if (cmp !== 0) return cmp;
+                return Number(a.seq || 0) - Number(b.seq || 0);
+            });
+            const winner = { ...sorted[sorted.length - 1] };
+            const superseded = new Set<number>(Array.isArray(winner.supersededSeqs) ? winner.supersededSeqs : []);
+            for (const older of sorted.slice(0, -1)) {
+                if (typeof older.seq === "number" && Number.isInteger(older.seq) && older.seq > 0 && older.seq !== winner.seq) {
+                    superseded.add(older.seq);
+                }
+                if (Array.isArray(older.supersededSeqs)) {
+                    for (const ss of older.supersededSeqs) {
+                        if (typeof ss === "number" && Number.isInteger(ss) && ss > 0 && ss !== winner.seq) superseded.add(ss);
+                    }
+                }
+            }
+            if (superseded.size > 0) {
+                winner.supersededSeqs = [...superseded].sort((a, b) => a - b);
+            }
+            compacted.push(winner);
+        }
+
+        if (!hasRemovals) {
+            return {
+                deviceId: ownDeviceId,
+                shardMonth,
+                shardPath,
+                skippedUnchanged: true,
+                beforeCount: records.length,
+                afterCount: records.length,
+                removedRevisions: 0,
+            };
+        }
+
+        compacted.sort((a, b) => Number(a.seq || 0) - Number(b.seq || 0));
+
+        const backupPath = `${storagePrefix}/events/${ownDeviceId}-${shardMonth}.compact.bak`;
+        const bakRes = await writeShardBackupSnapshot(transport, backupPath, {
+            kind: "shard_compact_backup",
+            shardPath,
+            deviceId: ownDeviceId,
+            shardMonth,
+            records,
+            now: options.now,
+        });
+
+        const serialized = JSON.stringify(compacted, null, 2);
+        const expectedHash = sha256Hex(serialized);
+        await transport.putFile(shardPath, serialized);
+        const readBack = await transport.getFileText(shardPath);
+        if (sha256Hex(readBack) !== expectedHash) {
+            throw new DiaryReadbackVerificationError(`Compacted shard readback hash mismatch for ${shardPath}`);
+        }
+
+        return {
+            deviceId: ownDeviceId,
+            shardMonth,
+            shardPath,
+            skippedUnchanged: false,
+            beforeCount: records.length,
+            afterCount: compacted.length,
+            removedRevisions: records.length - compacted.length,
+            backupPath: bakRes.backupPath,
+            backupSha256: bakRes.sha256,
+            backupExpiresAt: bakRes.expiresAt,
+        };
+    });
+}
+
+export async function compactAllOwnDeviceShards(
+    transport: SiyuanDiaryTransport,
+    options: {
+        storagePrefix: string;
+        ownDeviceId: string;
+        now?: number;
+    },
+): Promise<ShardCompactionSummary[]> {
+    const { shards } = await discoverAllDeviceShards(transport, options.storagePrefix);
+    const ownShards = shards.filter((s) => s.deviceId === options.ownDeviceId);
+    const summaries: ShardCompactionSummary[] = [];
+    for (const s of ownShards) {
+        const res = await compactOwnDeviceShard(transport, {
+            storagePrefix: options.storagePrefix,
+            ownDeviceId: options.ownDeviceId,
+            targetDeviceId: s.deviceId,
+            shardMonth: s.shardMonth,
+            now: options.now,
+        });
+        summaries.push(res);
+    }
+    return summaries;
+}
+
+/**
+ * 扫描并幂等重放残留同步冲突副本（*(冲突* / *conflicted*）：
+ * - 对每个冲突副本先写入 30 天 .bak 快照，再按版本先后与防手删/防误删规则幂等重放；
+ * - 仅当全部记录处理收敛无错误时才清理原冲突副本文件（Fail-Closed）。
+ */
+export async function scanAndReplayShardConflictCopies(
+    state: ReconcileEngineState,
+    transport: SiyuanDiaryTransport,
+    options: {
+        storagePrefix: string;
+        ownDeviceId: string;
+        ensureDiaryDoc: (bizDate: string) => Promise<string>;
+        removeReplayedConflictCopy?: boolean;
+        blockLevelOverwriteProof?: ReadonlySet<string> | null;
+        persistCheckpoint?: (state: ReconcileEngineState) => Promise<void>;
+        now?: number;
+    },
+): Promise<ConflictCopyReplaySummary> {
+    const { storagePrefix, ensureDiaryDoc, blockLevelOverwriteProof } = options;
+    const removeAfter = options.removeReplayedConflictCopy !== false;
+    const { shards, conflictFiles } = await discoverAllDeviceShards(transport, storagePrefix);
+    const summary: ConflictCopyReplaySummary = {
+        scannedFiles: shards.length + conflictFiles.length,
+        conflictFilesFound: conflictFiles.length,
+        replayedFiles: 0,
+        replayedEvents: 0,
+        skippedDuplicates: 0,
+        conflictsQueued: 0,
+        removedFiles: [],
+        errors: [],
+    };
+    const pendingRemovals: string[] = [];
+
+    for (const conflict of conflictFiles) {
+        try {
+            const raw = await transport.getFileText(conflict.filePath);
+            const parsed = JSON.parse(raw);
+            if (!Array.isArray(parsed)) {
+                summary.errors.push({ file: conflict.filePath, error: "Conflict shard is not a JSON array" });
+                continue;
+            }
+            const records = parsed as ShardEventRecord[];
+            const sourceDeviceId = conflict.deviceId || options.ownDeviceId || "conflict-copy";
+            const shardMonth = conflict.shardMonth || (records[0] ? getWriteShardMonth(records[0].recordedAt || records[0].deletedAt || records[0].updatedAt) : "unknown");
+
+            const backupPath = `${conflict.filePath}.replayed.bak`;
+            await writeShardBackupSnapshot(transport, backupPath, {
+                kind: "conflict_copy_backup",
+                shardPath: conflict.filePath,
+                deviceId: sourceDeviceId,
+                shardMonth,
+                records,
+                now: options.now,
+            });
+
+            const sortedRecords = [...records].sort((a, b) => Number(a.seq || 0) - Number(b.seq || 0));
+            const initialQueueLen = state.conflictQueue.length;
+            for (const rec of sortedRecords) {
+                const cur = state.appliedRevisions.get(rec.eventId);
+                if (cur && compareRecordVersion({ revision: rec.revision, updatedAt: rec.updatedAt, deviceId: sourceDeviceId }, cur) <= 0) {
+                    summary.skippedDuplicates++;
+                    continue;
+                }
+                if (rec.op === "upsert" || rec.op === "patch") {
+                    const liveRows = await findLiveBlocksByEventId(transport, rec.eventId);
+                    if (rec.op === "upsert") {
+                        if (liveRows.length === 0) {
+                            if (cur && cur.projectedBefore) {
+                                const hasProof = Boolean(blockLevelOverwriteProof && blockLevelOverwriteProof.has(rec.eventId));
+                                if (!state.autoBackfillOnMissing || !hasProof) {
+                                    state.conflictQueue.push({
+                                        kind: "missing_projected_block_without_tombstone",
+                                        eventId: rec.eventId,
+                                        deviceId: sourceDeviceId,
+                                        shardMonth,
+                                        reason: hasProof ? "auto_backfill_disabled" : "no_block_level_signal_excluding_manual_delete",
+                                    });
+                                    continue;
+                                }
+                            }
+                            const docId = await ensureDiaryDoc(rec.bizDate);
+                            const attrs = buildRecordAttrs(rec);
+                            const dom = buildDiaryListDom({
+                                blockId: rec.blockId,
+                                text: rec.managedText || "",
+                                attrs,
+                            });
+                            await appendDomInDiaryZone(transport, docId, dom, true, {
+                                blockId: rec.blockId,
+                                eventId: rec.eventId,
+                            });
+                            const liveDom = await transport.getBlockDOM(rec.blockId);
+                            if (!liveDom || liveDom.id !== rec.blockId) {
+                                throw new DiaryReadbackVerificationError(`Conflict replay readback missing for ${rec.blockId}`);
+                            }
+                            state.appliedRevisions.set(rec.eventId, {
+                                revision: rec.revision,
+                                updatedAt: rec.updatedAt,
+                                deviceId: sourceDeviceId,
+                                op: rec.op,
+                                blockId: rec.blockId,
+                                managedTextHash: rec.managedTextHash,
+                                projectedBefore: true,
+                            });
+                            summary.replayedEvents++;
+                        } else {
+                            const targetId = liveRows[0].id;
+                            const patchAttrs: Record<string, string> = {
+                                "custom-lv-revision": String(rec.revision),
+                            };
+                            if (rec.amount !== undefined) patchAttrs["custom-lv-amount"] = rec.amount;
+                            await transport.setBlockAttrs(targetId, patchAttrs);
+                            state.appliedRevisions.set(rec.eventId, {
+                                revision: rec.revision,
+                                updatedAt: rec.updatedAt,
+                                deviceId: sourceDeviceId,
+                                op: rec.op,
+                                blockId: targetId,
+                                managedTextHash: rec.managedTextHash,
+                                projectedBefore: true,
+                            });
+                            summary.replayedEvents++;
+                        }
+                    } else {
+                        const targetId = liveRows[0]?.id || rec.blockId;
+                        const attrs = buildRecordAttrs(rec);
+                        if (liveRows.length > 0) {
+                            const innerDom = buildDiaryListItemDom({
+                                blockId: targetId,
+                                text: rec.managedText || "",
+                                attrs,
+                            });
+                            await transport.updateBlock(targetId, innerDom, "dom");
+                        } else {
+                            if (cur && cur.projectedBefore) {
+                                const hasProof = Boolean(blockLevelOverwriteProof && blockLevelOverwriteProof.has(rec.eventId));
+                                if (!state.autoBackfillOnMissing || !hasProof) {
+                                    state.conflictQueue.push({
+                                        kind: "missing_projected_block_without_tombstone",
+                                        eventId: rec.eventId,
+                                        deviceId: sourceDeviceId,
+                                        shardMonth,
+                                        reason: hasProof ? "auto_backfill_disabled" : "no_block_level_signal_excluding_manual_delete",
+                                    });
+                                    continue;
+                                }
+                            }
+                            const docId = await ensureDiaryDoc(rec.bizDate);
+                            const listDom = buildDiaryListDom({
+                                blockId: targetId,
+                                text: rec.managedText || "",
+                                attrs,
+                            });
+                            await appendDomInDiaryZone(transport, docId, listDom, true, {
+                                blockId: targetId,
+                                eventId: rec.eventId,
+                            });
+                        }
+                        state.appliedRevisions.set(rec.eventId, {
+                            revision: rec.revision,
+                            updatedAt: rec.updatedAt,
+                            deviceId: sourceDeviceId,
+                            op: rec.op,
+                            blockId: targetId,
+                            managedTextHash: rec.managedTextHash,
+                            projectedBefore: true,
+                        });
+                        summary.replayedEvents++;
+                    }
+                } else if (rec.op === "tombstone") {
+                    const liveRows = await findLiveBlocksByEventId(transport, rec.eventId);
+                    for (const row of liveRows) {
+                        const rowAttrs = (await transport.getBlockAttrs(row.id)) || {};
+                        const rowRev = Number(rowAttrs["custom-lv-revision"] || 0);
+                        const currentTextHash = sha256Hex(row.content.trim());
+                        if (
+                            rowAttrs["custom-lv-event-id"] === rec.eventId &&
+                            rowRev <= rec.revision &&
+                            currentTextHash === rec.managedTextHash
+                        ) {
+                            await transport.deleteBlock(row.id);
+                        } else {
+                            state.conflictQueue.push({
+                                kind: "tombstone_user_edited_block_protected",
+                                eventId: rec.eventId,
+                                blockId: row.id,
+                                expectedHash: rec.managedTextHash,
+                                actualHash: currentTextHash,
+                                actualContent: row.content,
+                            });
+                        }
+                    }
+                    state.appliedRevisions.set(rec.eventId, {
+                        revision: rec.revision,
+                        updatedAt: rec.updatedAt,
+                        deviceId: sourceDeviceId,
+                        op: "tombstone",
+                        blockId: null,
+                        managedTextHash: rec.managedTextHash,
+                        projectedBefore: false,
+                    });
+                    summary.replayedEvents++;
+                }
+            }
+            summary.conflictsQueued += state.conflictQueue.length - initialQueueLen;
+            summary.replayedFiles++;
+            if (removeAfter && typeof transport.removeFile === "function") {
+                pendingRemovals.push(conflict.filePath);
+            }
+        } catch (err) {
+            summary.errors.push({
+                file: conflict.filePath,
+                error: err instanceof Error ? err.message : String(err),
+            });
+        }
+    }
+    if (pendingRemovals.length > 0) {
+        try {
+            if (options.persistCheckpoint) {
+                await options.persistCheckpoint(state);
+            } else {
+                await saveReconcileState(transport, storagePrefix, state);
+            }
+            for (const filePath of pendingRemovals) {
+                try {
+                    await transport.removeFile!(filePath);
+                    summary.removedFiles.push(filePath);
+                } catch (err) {
+                    summary.errors.push({
+                        file: filePath,
+                        error: err instanceof Error ? err.message : String(err),
+                    });
+                }
+            }
+        } catch (err) {
+            summary.errors.push({
+                file: `${storagePrefix}/reconcile-state.json`,
+                error: err instanceof Error ? err.message : String(err),
+            });
+        }
+    }
+    return summary;
 }
 
 // ── 高频流水业务直写引擎 ──────────────────────────────────────────────────
@@ -1761,6 +3038,8 @@ export interface RecordDiaryEventInput {
     createHistoryDiaryDoc?: boolean;
     extraAttrs?: Record<string, string>;
     transport?: SiyuanDiaryTransport;
+    coalesce?: boolean;
+    immediate?: boolean;
 }
 
 export async function recordHighFrequencyDiaryEvent(
@@ -1817,60 +3096,63 @@ export async function recordHighFrequencyDiaryEvent(
 
     const deviceId = getOrCreateDeviceId();
     const textHash = sha256Hex(finalText.trim());
-    let shardRes: { shardPath: string; shardMonth: string; fileHash: string; count: number; seq: number };
-    try {
-        shardRes = await appendShardRecord(transport, HOME_STORAGE_PREFIX, deviceId, {
-            eventId,
-            revision: 1,
-            op: "upsert",
-            bizDate,
-            recordedAt,
-            updatedAt: recordedAt,
-            module: input.module,
-            action: input.action,
-            target: input.target,
-            avId: input.avId,
-            amount: amountStr,
-            blockId: writeRes.blockId,
-            managedText: finalText,
-            managedTextHash: textHash,
-            extraAttrs,
-        });
-    } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        throw new DiaryShardWriteError(`日记事件分片写入失败：${msg}`, {
-            blockId: writeRes.blockId,
-            eventId,
-            docId,
-            op: "upsert",
-            cause: err,
-        });
-    }
+    const shardMonth = getWriteShardMonth(recordedAt);
+    const shardPath = `${HOME_STORAGE_PREFIX}/events/${deviceId}-${shardMonth}.json`;
+    const shardRecord: Omit<ShardEventRecord, "seq"> = {
+        eventId,
+        revision: 1,
+        op: "upsert",
+        bizDate,
+        recordedAt,
+        updatedAt: recordedAt,
+        module: input.module,
+        action: input.action,
+        target: input.target,
+        avId: input.avId,
+        amount: amountStr,
+        blockId: writeRes.blockId,
+        managedText: finalText,
+        managedTextHash: textHash,
+        extraAttrs,
+    };
 
-    try {
-        const statePath = `${HOME_STORAGE_PREFIX}/reconcile-state.json`;
-        await withShardWriteLock(statePath, async () => {
-            const state = await loadReconcileState(transport, HOME_STORAGE_PREFIX, { autoBackfillOnMissing: false });
-            state.appliedRevisions.set(eventId, {
-                revision: 1,
-                updatedAt: recordedAt,
-                deviceId,
-                op: "upsert",
-                blockId: writeRes.blockId,
-                managedTextHash: textHash,
-                projectedBefore: true,
+    const shouldCoalesce =
+        input.coalesce === true ||
+        (input.coalesce === undefined && !input.transport && !hasCustomTransport() && typeof window !== "undefined");
+
+    if (shouldCoalesce && !input.immediate && !isHighRiskShardRecord(shardRecord)) {
+        void enqueueShardRecord(transport, HOME_STORAGE_PREFIX, deviceId, shardRecord)
+            .then(async () => {
+                await commitAppliedRevisionsToReconcileState(transport, HOME_STORAGE_PREFIX, [
+                    { deviceId, record: shardRecord },
+                ]).catch(() => undefined);
+            })
+            .catch((err) => {
+                console.warn("[LvHome] 写月分片合并防抖落盘失败（已转存 Durable Outbox，未提交 appliedRevisions）:", err);
             });
-            await saveReconcileState(transport, HOME_STORAGE_PREFIX, state);
-        });
-    } catch {
-        /* soft: reconcile state sync must not roll back committed diary + shard */
+    } else {
+        try {
+            await enqueueShardRecord(transport, HOME_STORAGE_PREFIX, deviceId, shardRecord, { immediate: true });
+        } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            throw new DiaryShardWriteError(`日记事件分片写入失败：${msg}`, {
+                blockId: writeRes.blockId,
+                eventId,
+                docId,
+                op: "upsert",
+                cause: err,
+            });
+        }
+        await commitAppliedRevisionsToReconcileState(transport, HOME_STORAGE_PREFIX, [
+            { deviceId, record: shardRecord },
+        ]).catch(() => undefined);
     }
 
     return {
         eventId,
         blockId: writeRes.blockId,
         docId,
-        shardPath: shardRes.shardPath,
+        shardPath,
         bizDate,
         recordedAt,
     };
@@ -1901,7 +3183,8 @@ export async function deleteDiaryEventWithTombstone(
     const expectedHash = sha256Hex((params.expectedText ?? liveText).trim());
 
     try {
-        await appendShardRecord(transport, HOME_STORAGE_PREFIX, deviceId, {
+        await flushAllShardQueues();
+        await enqueueShardRecord(transport, HOME_STORAGE_PREFIX, deviceId, {
             eventId: params.eventId,
             revision: (params.prevRevision ?? 1) + 1,
             op: "tombstone",
@@ -1914,7 +3197,7 @@ export async function deleteDiaryEventWithTombstone(
             target: params.target,
             blockId: params.blockId,
             managedTextHash: expectedHash,
-        });
+        }, { immediate: true, outboxOnFail: false });
     } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         throw new DiaryShardWriteError(`删除墓碑分片写入失败，已中止删块以防多端复活：${msg}`, {

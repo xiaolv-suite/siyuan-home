@@ -25,6 +25,13 @@ import { ScannerOrchestrator } from "@/core/hub/scanner-orchestrator";
 import { NavigationController } from "@/core/hub/navigation-controller";
 import { LaunchpadController } from "@/core/hub/launchpad-controller";
 import { setRowLogSyncLoader } from "@/core/rowlog";
+import {
+    createSiyuanDiaryTransport,
+    drainPendingShardOutbox,
+    flushAllShardQueues,
+    HOME_STORAGE_PREFIX,
+    snapshotPendingShardQueuesToOutboxSync,
+} from "@/core/diary-envelope";
 import { saveRuntime } from "@/core/hub/runtime-store";
 import { createSingleFlightUntilStable } from "@/core/single-flight";
 import { initPluginBootstrap } from "@/core/hub/plugin-bootstrap";
@@ -77,6 +84,12 @@ export default class LvHomePlugin extends Plugin {
         },
         trigger: () => this.triggerDeferredWarmup(),
         runWarmupTasks: async () => {
+            if (this.settings?.onboarded) {
+                await drainPendingShardOutbox(createSiyuanDiaryTransport(this), {
+                    storagePrefix: HOME_STORAGE_PREFIX,
+                }).catch(() => undefined);
+                if (this.isUnloading) return;
+            }
             await this.adoptHistoryLedgers();
             if (this.isUnloading) return;
             await this.cleanupLegacyJournalDocs();
@@ -199,6 +212,26 @@ export default class LvHomePlugin extends Plugin {
 
         initPluginBootstrap(this);
 
+        if (typeof window !== "undefined") {
+            const flushOnHide = () => {
+                snapshotPendingShardQueuesToOutboxSync();
+                void flushAllShardQueues({ scheduleRetryOnFail: true }).catch(() => {});
+            };
+            const onVisibility = () => {
+                if (typeof document !== "undefined" && document.visibilityState === "hidden") flushOnHide();
+            };
+            window.addEventListener("pagehide", flushOnHide);
+            if (typeof document !== "undefined") {
+                document.addEventListener("visibilitychange", onVisibility);
+            }
+            this.disposer.add(() => {
+                window.removeEventListener("pagehide", flushOnHide);
+                if (typeof document !== "undefined") {
+                    document.removeEventListener("visibilitychange", onVisibility);
+                }
+            });
+        }
+
         if (typeof performance !== "undefined" && typeof performance.mark === "function") {
             performance.mark("lvhome-onload-end");
             try { performance.measure("lvhome-onload", "lvhome-onload-start", "lvhome-onload-end"); } catch { /* measure */ }
@@ -210,6 +243,11 @@ export default class LvHomePlugin extends Plugin {
             performance.mark("lvhome-layout-ready-start");
         }
         try {
+            if (this.settings?.onboarded && !this.isUnloading) {
+                void drainPendingShardOutbox(createSiyuanDiaryTransport(this), {
+                    storagePrefix: HOME_STORAGE_PREFIX,
+                }).catch(() => undefined);
+            }
             this.scheduleDeferredWarmup();
         } catch (e) {
             console.warn("[LvHome] scheduling deferred warmup failed:", e instanceof Error ? e.message : e);
@@ -275,16 +313,19 @@ export default class LvHomePlugin extends Plugin {
                 return;
             }
             if (reason === "sync") {
-                // sync 模式下检查设备写月分片自愈对账（仅当存在当前写月分片时按水位对账）
+                // sync 模式下检查设备写月分片自愈对账、冲突副本重放与本设备分片安全压缩
                 try {
                     const {
+                        compactAllOwnDeviceShards,
                         createSiyuanDiaryTransport,
+                        discoverAllDeviceShards,
                         getOrCreateDeviceId,
                         HOME_STORAGE_PREFIX,
                         loadReconcileState,
                         reconcileDeviceShard,
                         resolveTargetDailyNoteDoc,
                         saveReconcileState,
+                        scanAndReplayShardConflictCopies,
                     } = await import("@/core/diary-envelope");
                     const { collectEcosystemNotebookIds } = await import("@/core/ecosystem-notebooks");
                     const now = new Date();
@@ -292,19 +333,50 @@ export default class LvHomePlugin extends Plugin {
                     const deviceId = getOrCreateDeviceId();
                     const transport = createSiyuanDiaryTransport(this);
                     const knownEcosystemNotebookIds = collectEcosystemNotebookIds(this.settings);
+                    const ensureDiaryDoc = async (bizDate: string) => {
+                        const { docId } = await resolveTargetDailyNoteDoc(bizDate, {
+                            transport,
+                            knownEcosystemNotebookIds,
+                        });
+                        return docId;
+                    };
+                    await drainPendingShardOutbox(transport, {
+                        storagePrefix: HOME_STORAGE_PREFIX,
+                    }).catch(() => undefined);
                     await withDocLock(`reconcile-shard:${deviceId}:${shardMonth}`, async () => { const state = await loadReconcileState(transport, HOME_STORAGE_PREFIX, { autoBackfillOnMissing: false }); const res = await reconcileDeviceShard(state, transport, {
                         storagePrefix: HOME_STORAGE_PREFIX,
                         deviceId,
                         shardMonth,
-                        ensureDiaryDoc: async (bizDate) => {
-                            const { docId } = await resolveTargetDailyNoteDoc(bizDate, {
-                                transport,
-                                knownEcosystemNotebookIds,
-                            });
-                            return docId;
-                        },
+                        ensureDiaryDoc,
                     });
-                    if (!res.skippedUnchanged || res.processed > 0 || state.conflictQueue.length > 0) {
+                    const discovered = await discoverAllDeviceShards(transport, HOME_STORAGE_PREFIX).catch(() => ({ shards: [], conflictFiles: [] }));
+                    let extraChanged = false;
+                    for (const s of discovered.shards) {
+                        if (s.deviceId === deviceId && s.shardMonth === shardMonth) continue;
+                        const subRes = await reconcileDeviceShard(state, transport, {
+                            storagePrefix: HOME_STORAGE_PREFIX,
+                            deviceId: s.deviceId,
+                            shardMonth: s.shardMonth,
+                            ensureDiaryDoc,
+                        }).catch(() => null);
+                        if (subRes && (!subRes.skippedUnchanged || subRes.processed > 0)) extraChanged = true;
+                    }
+                    const conflictSummary = await scanAndReplayShardConflictCopies(state, transport, {
+                        storagePrefix: HOME_STORAGE_PREFIX,
+                        ownDeviceId: deviceId,
+                        ensureDiaryDoc,
+                        persistCheckpoint: async (s) => {
+                            await saveReconcileState(transport, HOME_STORAGE_PREFIX, s);
+                        },
+                    }).catch(() => null);
+                    if (conflictSummary && (conflictSummary.replayedEvents > 0 || conflictSummary.conflictsQueued > 0)) {
+                        extraChanged = true;
+                    }
+                    await compactAllOwnDeviceShards(transport, {
+                        storagePrefix: HOME_STORAGE_PREFIX,
+                        ownDeviceId: deviceId,
+                    }).catch(() => undefined);
+                    if (!res.skippedUnchanged || res.processed > 0 || extraChanged || state.conflictQueue.length > 0) {
                         await saveReconcileState(transport, HOME_STORAGE_PREFIX, state);
                     } }).catch(() => undefined);
                 } catch { /* soft sync reconcile */ }
@@ -434,6 +506,7 @@ export default class LvHomePlugin extends Plugin {
 
     onunload() {
         this.isUnloading = true;
+        void flushAllShardQueues({ scheduleRetryOnFail: false }).catch(() => {});
         clearHomeBridgeCallerProof(this);
         this.cancelDeferredWarmupSchedule();
         for (const timer of this.timeoutIds) window.clearTimeout(timer);

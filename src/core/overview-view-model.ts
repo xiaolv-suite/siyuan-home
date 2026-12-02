@@ -5,7 +5,7 @@ import { calculateSubscriptionStats, normalizeCycleCost } from "./subscriptions"
 import { calculateAssetValuationStats } from "./valuation";
 import { evaluateBudgetUsage, type BudgetEvaluationResult, type ExpenseRowInput } from "./budget-limit";
 import { calculateTieredCost, getDefaultTiers } from "./utility-tiers";
-import { inferHouseUtilityType, parseNoteCurrencyAmount } from "./household-finance";
+import { inferHouseUtilityType, normalizeShoppingBudgetCategory, parseNoteCurrencyAmount } from "./household-finance";
 import {
     DEFAULT_LEDGER_READ_TTL_MS,
     loadFinancialLedgersParallel,
@@ -339,7 +339,7 @@ export async function computeOverviewFinancialSummary(
             const net = Math.max(0, gross - refund);
             if (net > 0) {
                 shoppingMonthCost += net;
-                const cat = readFinancialStr(row.cells?.[cols.category ?? ""]) || "daily";
+                const cat = normalizeShoppingBudgetCategory(readFinancialStr(row.cells?.[cols.category ?? ""]));
                 budgetEntries.push({ date: d || `${monthPrefix}-01`, amount: net, category: cat });
             }
         }

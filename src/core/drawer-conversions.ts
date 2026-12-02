@@ -12,6 +12,39 @@ import { uiIcon } from "@/ui/icons";
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
+export type DrawerShowMessageFn = (
+    msg: string,
+    timeout?: number,
+    type?: string,
+    options?: { action?: { label: string; onClick: () => void | Promise<void> } },
+) => void;
+
+export function resolveViewTargetLabel(t: (k: string) => string): string {
+    const label = t("ledger.viewTargetRow");
+    return !label || label === "ledger.viewTargetRow" ? "查看目标行" : label;
+}
+
+export function navigateToTargetRow(plugin: any, moduleId: string, rowId?: string, dlg?: any): void {
+    if (!moduleId || !rowId) return;
+    try {
+        dlg?.destroy?.();
+    } catch { /* soft */ }
+    if (typeof plugin?.openActivityTarget === "function") {
+        plugin.openActivityTarget({ moduleId, rowId });
+        return;
+    }
+    if (plugin && typeof plugin === "object") {
+        plugin.pendingActivityTarget = {
+            requestId: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+            moduleId,
+            rowId,
+        };
+    }
+    if (typeof plugin?.openModuleTab === "function") {
+        plugin.openModuleTab(moduleId);
+    }
+}
+
 export interface RxToMedicineButtonOptions {
     body: HTMLElement;
     row: any;
@@ -19,7 +52,7 @@ export interface RxToMedicineButtonOptions {
     active: string;
     plugin: any;
     t: (k: string) => string;
-    showMessageFn: (msg: string, timeout?: number, type?: string) => void;
+    showMessageFn: DrawerShowMessageFn;
     cellTextFn: (cell: any, key?: string) => string;
 }
 
@@ -123,7 +156,8 @@ export interface StockInButtonOptions {
     plugin: any;
     t: (k: string) => string;
     DialogCls: any;
-    showMessageFn: (msg: string, timeout?: number, type?: string) => void;
+    dlg?: any;
+    showMessageFn: DrawerShowMessageFn;
     cellTextFn: (cell: any, key?: string) => string;
 }
 
@@ -132,7 +166,7 @@ export interface StockInButtonOptions {
  */
 export function renderStockInButton(options: StockInButtonOptions): void {
     if (typeof document === "undefined") return;
-    const { body, row, ref, active, plugin, t, DialogCls, showMessageFn, cellTextFn } = options;
+    const { body, row, ref, active, plugin, t, DialogCls, dlg, showMessageFn, cellTextFn } = options;
     if (active !== "shopping" || !ref?.columns) return;
     const medRef = plugin.settings?.dbRefs?.["medicine"];
     if (!medRef?.avId) return;
@@ -254,6 +288,7 @@ export function renderStockInButton(options: StockInButtonOptions): void {
                             });
                             pendingStockItemID = null;
                         }
+                        const targetRowId = stockWrite?.itemID;
                         stockCommitted = true;
                         stockOperationKey = null;
                         stockWrite = null;
@@ -261,7 +296,13 @@ export function renderStockInButton(options: StockInButtonOptions): void {
                         try {
                             await plugin.refreshHub?.(["medicine"]);
                         } catch { /* soft */ }
-                        showMessageFn(t("ledger.stockInDone"), 3000, "info");
+                        const doneMsg = t("ledger.stockInDone").replace("${qty}", String(qty)).replace("${name}", name);
+                        showMessageFn(doneMsg, 4500, "info", targetRowId ? {
+                            action: {
+                                label: resolveViewTargetLabel(t),
+                                onClick: () => navigateToTargetRow(plugin, "medicine", targetRowId, dlg),
+                            },
+                        } : undefined);
                     } catch (e) {
                         const { RowIdentityPendingError } = await import("./siyuan");
                         if (e instanceof RowIdentityPendingError) {
@@ -295,7 +336,8 @@ export interface ShoppingToAssetButtonOptions {
     plugin: any;
     t: (k: string) => string;
     DialogCls: any;
-    showMessageFn: (msg: string, timeout?: number, type?: string) => void;
+    dlg?: any;
+    showMessageFn: DrawerShowMessageFn;
     cellTextFn: (cell: any, key?: string) => string;
 }
 
@@ -304,7 +346,7 @@ export interface ShoppingToAssetButtonOptions {
  */
 export function renderShoppingToAssetButton(options: ShoppingToAssetButtonOptions): void {
     if (typeof document === "undefined") return;
-    const { body, row, ref, active, plugin, t, DialogCls, showMessageFn, cellTextFn } = options;
+    const { body, row, ref, active, plugin, t, DialogCls, dlg: parentDlg, showMessageFn, cellTextFn } = options;
     if (active !== "shopping" || !ref?.columns) return;
     const assetsRef = plugin.settings?.dbRefs?.["assets-real"];
     if (!assetsRef?.avId || !assetsRef.columns) return;
@@ -395,7 +437,7 @@ export function renderShoppingToAssetButton(options: ShoppingToAssetButtonOption
                     try {
                         // 经写入网关：分类 select 双形态、购买日转时间戳（此前单形态 + 日期字符串，分类与日期落盘为空）
                         const { writeLedgerRow } = await import("./ledger-writer");
-                        const { failed } = await writeLedgerRow({
+                        const { itemID, failed } = await writeLedgerRow({
                             moduleId: "assets-real",
                             target: assetsRef,
                             name: nameVal,
@@ -411,7 +453,12 @@ export function renderShoppingToAssetButton(options: ShoppingToAssetButtonOption
                         if (failed.length > 0) {
                             showMessageFn(t("ledger.writePartialFailed").replace("${fields}", failed.map((k) => t(`field.${k}`)).join("、")), 6000, "error");
                         }
-                        showMessageFn(t("ledger.shoppingToAssetDone").replace("${name}", nameVal), 3500, "info");
+                        showMessageFn(t("ledger.shoppingToAssetDone").replace("${name}", nameVal), 4500, "info", itemID ? {
+                            action: {
+                                label: resolveViewTargetLabel(t),
+                                onClick: () => navigateToTargetRow(plugin, "assets-real", itemID, parentDlg),
+                            },
+                        } : undefined);
                         btn.innerHTML = `${uiIcon("check", "", 13)} ${t("ledger.shoppingToAssetDoneShort")}`;
                         btn.disabled = true;
                     } catch (err) {

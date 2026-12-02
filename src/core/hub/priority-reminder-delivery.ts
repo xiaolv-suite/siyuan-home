@@ -135,14 +135,14 @@ export function deliverPriorityReminderCard(
     const title = hasOverdue ? "重点事项逾期警报" : "重要证照与保单药品到期提醒";
     const message = `发现 ${priorityItems.length} 项重要事项需处理：\n${itemLines.join("\n")}`;
 
-    let cardId: string | undefined;
-    cardId = lvNotify.card({
+    const cardId = lvNotify.card({
         source: "小驴管家",
         category: PRIORITY_CATEGORY,
         title,
         message,
         level: hasOverdue ? "error" : "warn",
         duration: hasOverdue ? 0 : 12000,
+        allowMute: true,
         actions: [
             {
                 label: "去处理",
@@ -151,29 +151,8 @@ export function deliverPriorityReminderCard(
                     onOpenReminders();
                 },
             },
-            {
-                label: "稍后提醒",
-                onClick: () => {
-                    if (cardId) lvNotify.snooze(cardId, 15 * 60 * 1000);
-                },
-            },
-            {
-                label: "今日跳过",
-                onClick: () => {
-                    lvNotify.muteToday(PRIORITY_CATEGORY);
-                },
-            },
         ],
-        snooze: {
-            options: [
-                { label: "15分钟后再提醒", durationMs: 15 * 60 * 1000 },
-                { label: "1小时后再提醒", durationMs: 60 * 60 * 1000 },
-                { label: "今日免打扰", muteToday: true },
-                { label: "未来3天不通知", muteDays: 3 },
-                { label: "未来一周不通知", muteDays: 7 },
-            ],
-        },
-    });
+    } as Parameters<typeof lvNotify.card>[0] & { allowMute?: boolean });
 
     // 记录已触达的多段割点（保证 [60, 30, 7] 每段各唤醒一次）
     const stageTriggeredIds: string[] = [];

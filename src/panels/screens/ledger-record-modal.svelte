@@ -12,6 +12,7 @@
         getCertificateScalarCols,
         getQuickAssetCols,
         hasAnyFormInput,
+        hasCertExclusiveDraft,
         canSubmitRecord,
         prepareCategoryChange,
         validateFieldInput,
@@ -141,12 +142,7 @@
     let lastCertificateCategory = $state("");
 
     function handleCertificateCategoryChange(category: string) {
-        const hasDraft = active === "certs" && (
-            Object.entries(form).some(([key, value]) => key !== "category" && value !== undefined && value !== "" && value !== false)
-            || Object.values(certificateFiles).some((files) => files.length > 0)
-            || Object.values(uploadedCertificateFiles).some((files) => files.length > 0)
-            || !!pendingItemID
-        );
+        const hasDraft = active === "certs" && hasCertExclusiveDraft(form, certificateFiles, uploadedCertificateFiles, pendingItemID);
         const res = prepareCategoryChange(category, lastCertificateCategory, hasDraft, form, certificateFiles, uploadedCertificateFiles);
         if (res.blocked) {
             showMessage(t("ledger.categoryChangeBlocked"), 5000, "error");

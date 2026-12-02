@@ -128,14 +128,14 @@ describe("priority-reminder-delivery (重点到期卡片化通知引擎)", () =>
         expect(res.itemCount).toBe(3);
         expect(cardSpy).toHaveBeenCalledTimes(1);
 
-        const callArg = cardSpy.mock.calls[0][0];
+        const callArg = cardSpy.mock.calls[0][0] as any;
         expect(callArg.source).toBe("小驴管家");
         expect(callArg.category).toBe(PRIORITY_CATEGORY);
         expect(callArg.level).toBe("error"); // 因为含有 overdue 事项
-        expect(callArg.actions?.length).toBe(3);
+        expect(callArg.allowMute).toBe(true);
+        expect(callArg.actions?.length).toBe(1);
         expect(callArg.actions?.[0].label).toBe("去处理");
-        expect(callArg.actions?.[1].label).toBe("稍后提醒");
-        expect(callArg.actions?.[2].label).toBe("今日跳过");
+        expect(callArg.snooze).toBeUndefined();
 
         // 模拟点击【去处理】
         callArg.actions?.[0].onClick?.();

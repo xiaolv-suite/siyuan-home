@@ -83,6 +83,14 @@ export const STANDARD_BUDGET_CATEGORIES: readonly { key: string; labelZh: string
 
 const NON_EXPENSE_NOTE_RE = /#不计收支|#不计消费|\[不计收支\]|\[不计消费\]|#押金垫付/;
 
+/** 将购物分类归并映射到标准预算分类（shopping.other_sh -> other） */
+export function normalizeShoppingBudgetCategory(rawCategory: string): string {
+    const trimmed = String(rawCategory ?? "").trim();
+    if (!trimmed) return "daily";
+    if (trimmed === "other_sh") return "other";
+    return trimmed;
+}
+
 function round2(n: number): number {
     return Math.round(n * 100) / 100;
 }
@@ -192,7 +200,7 @@ export async function collectHouseholdFinanceReport(
             if (grossAmount <= 0) continue;
             const date = readFinancialDateStr(row.cells?.[cols.date ?? ""]) || `${targetMonth}-01`;
             const month = toMonthKey(date) || targetMonth;
-            const cat = readFinancialStr(row.cells?.[cols.category ?? ""]) || "daily";
+            const cat = normalizeShoppingBudgetCategory(readFinancialStr(row.cells?.[cols.category ?? ""]));
             const retStatus = readFinancialStr(row.cells?.[cols.return_status ?? ""]);
             const rawRefund = readFinancialNum(row.cells?.[cols.refund_amount ?? ""]);
             const refundDeduction = retStatus === "refunded"

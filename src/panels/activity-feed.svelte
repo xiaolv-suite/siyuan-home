@@ -162,7 +162,6 @@
                 try {
                     await navigator.clipboard.writeText(text);
                     homeInline(copyInsightBtn, t("activity.insightCopy") || "已复制洞察");
-                    showMessage(t("overview.lifeIndexCopied"), 2500, "info");
                 } catch {
                     showMessage(t("activity.insightCopyFailed"), 4000, "error");
                 }

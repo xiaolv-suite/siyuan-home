@@ -274,7 +274,7 @@ export async function renderModuleSpecificSections(options: RenderModuleSpecific
             },
         });
     } else if (active === "parenting") {
-        await renderParentingFeedingSection({ body, row, ref, plugin, t, DialogCls, showMessageFn, renderLedgerAllFn, cellTextFn });
+        await renderParentingFeedingSection({ body, row, ref, plugin, t, DialogCls, dlg: options.dlg, showMessageFn, renderLedgerAllFn, cellTextFn });
     } else if (active === "social") {
         await renderSocialRetirementSection({ body, row, ref, plugin, t });
     }

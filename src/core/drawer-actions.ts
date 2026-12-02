@@ -91,7 +91,6 @@ export function bindDrawerMoreActions(options: BindDrawerMoreActionsOptions): vo
             try {
                 await navigator.clipboard.writeText(`${cardTitle}\n${text}`);
                 homeInline(copyTextBtn, t("ledger.copyAsTextOk"));
-                showMessageFn(t("ledger.copyAsTextOk"), 2500, "info");
             } catch (e) {
                 showMessageFn(t("ledger.copyAsImageFail") + ` (${errMsg(e)})`, 5000, "error");
             }
@@ -108,7 +107,6 @@ export function bindDrawerMoreActions(options: BindDrawerMoreActionsOptions): vo
             try {
                 await navigator.clipboard.writeText(text);
                 homeInline(copyMaskedBtn, t("ledger.copyAsMaskedTextOk"));
-                showMessageFn(t("ledger.copyAsMaskedTextOk"), 2500, "info");
             } catch (e) {
                 showMessageFn(t("ledger.copyAsImageFail") + ` (${errMsg(e)})`, 5000, "error");
             }
@@ -124,7 +122,6 @@ export function bindDrawerMoreActions(options: BindDrawerMoreActionsOptions): vo
             try {
                 await navigator.clipboard.writeText(blockRefText);
                 homeInline(copyRefBtn, t("ledger.blockRefCopied"));
-                showMessageFn(t("ledger.blockRefCopied"), 2500, "info");
             } catch (e) {
                 showMessageFn(formatUserKernelError(e), 5000, "error");
             }
@@ -140,7 +137,6 @@ export function bindDrawerMoreActions(options: BindDrawerMoreActionsOptions): vo
             try {
                 await navigator.clipboard.writeText(taskText);
                 homeInline(copyTaskBtn, t("ledger.taskBlockCopied"));
-                showMessageFn(t("ledger.taskBlockCopied"), 2500, "info");
             } catch (e) {
                 showMessageFn(formatUserKernelError(e), 5000, "error");
             }

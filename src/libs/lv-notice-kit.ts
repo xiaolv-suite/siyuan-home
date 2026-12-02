@@ -19,6 +19,8 @@ export interface LvNoticeSnoozeOption {
     muteDays?: number;
 }
 
+export type LvNoticeDismissReason = "user" | "close" | "snooze" | "timeout" | "replaced" | "action";
+
 export interface CardNoticeOptions {
     source?: string;
     category?: string;
@@ -27,6 +29,8 @@ export interface CardNoticeOptions {
     level?: LvNoticeLevel;
     duration?: number;
     actions?: LvNoticeAction[];
+    allowMute?: boolean;
+    startupDigest?: boolean;
     snooze?: {
         options?: LvNoticeSnoozeOption[];
     };
@@ -289,8 +293,9 @@ interface LvNoticeHub {
     version: number;
     hostPlugin: string;
     post: (packet: LvNoticePacket) => void;
-    dismiss: (id: string) => void;
+    dismiss: (id: string, reason?: LvNoticeDismissReason) => void;
     snooze: (id: string, durationMs: number) => void;
+    flushStartupDigest?: () => void;
     muteToday: (category: string) => void;
     isMutedToday: (category: string) => boolean;
     snoozeCategory?: (category: string, durationMs: number) => void;
@@ -424,9 +429,9 @@ declare global {
 const LV_DARK_SEL = ":is([data-theme-mode=dark],[data-appearance=dark],body.body--dark,body.theme--dark,html.dark)";
 const LV_HOST_MOB = "#lv-notice-host{right:0;left:0;top:calc(var(--mobile-topbar-height,48px) + env(safe-area-inset-top,0px) + 8px);bottom:auto;align-items:center;padding:0 max(12px,env(safe-area-inset-right,0px)) 0 max(12px,env(safe-area-inset-left,0px));max-height:calc(100dvh - 140px);overflow-y:auto;overscroll-behavior:contain}";
 const LV_STYLE_SCOPE = ":is([data-lv-ui],#lv-notice-host,#lv-launchpad-sheet-mask,#lv-launchpad-mobile-ball,#lvLaunchpadDesktopEntry,#lvLaunchpadMobileEntry,#lv-shared-block-capsule,.lv-shared-ba-capsule,.lv-bam,.lv-bam-mobile-mask,.lv-toast,.b3-dialog.xlc-sovereign-dialog)";
-const STYLES = `${LV_STYLE_SCOPE}{--lv-safe-surface: #ffffff;--lv-safe-surface-sub:#f8fafc;--lv-safe-text:#0f172a;--lv-safe-text-muted:#64748b;--lv-safe-border:rgba(0,0,0,.08)}:is([data-theme-mode=dark],[data-appearance=dark],body.body--dark,body.theme--dark,html.dark,body.dark) ${LV_STYLE_SCOPE},${LV_STYLE_SCOPE}[data-lv-theme=dark]{--lv-safe-surface: #1e222b;--lv-safe-surface-sub:#272c37;--lv-safe-text:#f1f5f9;--lv-safe-text-muted:#94a3b8;--lv-safe-border:rgba(255,255,255,.1)}#lv-notice-host,#lv-launchpad-sheet-mask,#lv-launchpad-mobile-ball,#lvLaunchpadMobileEntry{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica Neue,Arial,sans-serif;letter-spacing:normal;text-transform:none;-webkit-font-smoothing:antialiased;&,*,*:before,*:after{box-sizing:border-box}button{font-family:inherit;text-transform:none;letter-spacing:normal}}#lvLaunchpadMobileEntry{position:relative}#lv-notice-host{position:fixed;right:max(20px,env(safe-area-inset-right,0px));bottom:max(38px,calc(var(--b3-toolbar-height,0px) + 12px + env(safe-area-inset-bottom,0px)));transition:bottom .16s ease,right .16s ease;z-index:999;pointer-events:none;font-family:var(--b3-font-family,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif);display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-height:calc(100vh - 64px);max-height:calc(100dvh - 64px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}#lv-notice-host::-webkit-scrollbar{display:none}.lv-notice-more{pointer-events:auto;align-self:flex-end;border:1px solid rgba(15,23,42,.1);background:#f1f5f9;color:#475569;font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;cursor:pointer;font-family:inherit;-webkit-tap-highlight-color:transparent}${LV_DARK_SEL} .lv-notice-more{background:#ffffff14;border-color:#ffffff1f;color:#cbd5e1}.lv-notice-card{--lv-nt-bg:rgba(255,255,255,.97);--lv-nt-border:rgba(15,23,42,.085);--lv-nt-text:#0f172a;--lv-nt-text-sub:#475569;--lv-nt-pill-bg:#f1f5f9;--lv-nt-accent:var(--lv-brand,#2563eb);--lv-nt-on-accent:#fff;pointer-events:auto;width:min(380px,calc(100dvw - 32px));box-sizing:border-box;padding:13px 15px;border-radius:14px;background:var(--lv-nt-bg);border:1px solid var(--lv-nt-border);box-shadow:0 12px 32px -6px #0f172a24,0 4px 10px -2px #0f172a0f,inset 0 1px #ffffffe6;backdrop-filter:blur(14px) saturate(180%);-webkit-backdrop-filter:blur(14px) saturate(180%);color:var(--lv-nt-text);font-size:13px;line-height:1.45;transition:transform .3s cubic-bezier(.16,1,.3,1),opacity .25s ease;position:relative;overflow:hidden}${LV_DARK_SEL} .lv-notice-card{--lv-nt-bg:rgba(28,33,45,.96);--lv-nt-border:rgba(255,255,255,.1);--lv-nt-text:#f8fafc;--lv-nt-text-sub:#cbd5e1;--lv-nt-pill-bg:rgba(255,255,255,.08);box-shadow:0 14px 36px -6px #00000073,inset 0 1px #ffffff14}.lv-notice-card:before{content:"";position:absolute;top:0;left:0;bottom:0;width:3.5px;background:var(--lv-nt-accent);border-top-left-radius:14px;border-bottom-left-radius:14px}.lv-notice-card[data-level=error]:before{background:var(--b3-theme-error,#ef4444)}.lv-notice-card[data-level=warn]:before{background:#f59e0b}.lv-notice-card[data-level=success]:before{background:#10b981}.lv-notice-header{display:flex;align-items:center;gap:6px;margin-bottom:6px}.lv-notice-source-badge{font-size:10.5px;font-weight:600;padding:1.5px 7px;border-radius:6px;background:#2563eb1a;color:var(--lv-nt-accent);line-height:1.4;white-space:nowrap}.lv-notice-title{font-weight:650;font-size:13px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--lv-nt-text)}.lv-notice-repeat{font-size:10px;font-weight:700;font-variant-numeric:tabular-nums;padding:1px 5px;border-radius:10px;background:var(--lv-nt-accent);color:#fff}.lv-notice-close-btn{background:transparent;border:none;cursor:pointer;min-width:28px;min-height:28px;display:inline-flex;align-items:center;justify-content:center;padding:0;margin:-4px -4px 0 0;color:var(--lv-nt-text-sub);font-size:14px;line-height:1;border-radius:6px;touch-action:manipulation;transition:transform .15s ease,background .15s ease,color .15s ease}.lv-notice-close-btn:hover{background:var(--lv-nt-pill-bg);color:var(--lv-nt-text);transform:scale(1.08)}.lv-notice-close-btn:active{transform:scale(.92)}.lv-notice-body{font-size:12.5px;color:var(--lv-nt-text-sub);margin-bottom:8px;word-break:break-word;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;cursor:default}.lv-notice-body--expanded{-webkit-line-clamp:999;cursor:zoom-out}.lv-notice-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:4px}.lv-notice-btn{border:1px solid var(--lv-nt-border);cursor:pointer;font-size:11.5px;font-weight:600;padding:4px 10px;border-radius:7px;background:var(--lv-nt-pill-bg);color:var(--lv-nt-text);transition:background .15s ease,transform .1s ease}.lv-notice-btn:hover{border-color:var(--lv-nt-accent);color:var(--lv-nt-accent)}.lv-notice-btn:active{transform:scale(.97)}.lv-notice-btn--primary{border-color:transparent;background:var(--lv-nt-accent);color:#fff!important}.lv-notice-btn--primary:hover{background:var(--lv-nt-accent)!important;color:#fff!important;filter:brightness(1.08)}.lv-notice-snooze-row{display:flex;flex-wrap:wrap;align-items:center;gap:5px;width:100%;margin-top:4px;padding-top:6px;border-top:1px dashed var(--lv-nt-border)}.lv-notice-btn--mute{font-size:11px;font-weight:500;padding:3px 8px;border-radius:6px;background:transparent;color:var(--lv-nt-text-sub);border:1px solid var(--lv-nt-border)}.lv-notice-btn--mute:hover{background:var(--lv-nt-pill-bg);color:var(--lv-nt-text);border-color:var(--lv-nt-accent)}.lv-notice-capsule{pointer-events:auto;display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:999px;background:#fffffff7;border:1px solid rgba(15,23,42,.09);box-shadow:0 8px 24px -4px #0f172a24,0 2px 6px #0f172a0d;backdrop-filter:blur(14px);font-size:12.5px;font-weight:500;color:#0f172a;animation:lvNoticeFadeIn .25s cubic-bezier(.16,1,.3,1)}${LV_DARK_SEL} .lv-notice-capsule{background:#1c212df5;border-color:#ffffff1a;color:#f8fafc;box-shadow:0 10px 28px -4px #00000073}.lv-notice-capsule-action{background:var(--lv-nt-accent,#3576c7);color:var(--lv-nt-on-accent,#fff);border:none;border-radius:999px;padding:2px 10px;font-size:11px;font-weight:500;cursor:pointer;margin-left:6px;line-height:1.4;transition:transform .15s cubic-bezier(.16,1,.3,1),opacity .15s ease;box-sizing:border-box;white-space:nowrap}.lv-notice-capsule-action:hover{filter:brightness(1.1);transform:scale(1.05)}.lv-notice-capsule-action:active{transform:scale(.95)}@keyframes lvInlinePop{0%{transform:scale(1)}40%{transform:scale(1.12)}to{transform:scale(1)}}.lv-inline-feedback-active{animation:lvInlinePop .3s ease-out!important}.lv-inline-feedback--success{color:#10b981!important}.lv-inline-feedback--error{color:#ef4444!important}:is(body.body--mobile,[data-is-mobile=true]) ${LV_HOST_MOB}@media(max-width:640px){${LV_HOST_MOB}.lv-notice-card{width:100%;max-width:380px;box-shadow:0 6px 20px #00000029;touch-action:pan-y}.lv-notice-capsule{max-width:calc(100dvw - 24px);touch-action:pan-y}.lv-notice-close-btn,.lv-notice-btn,.lv-notice-capsule-action{touch-action:manipulation!important;-webkit-tap-highlight-color:transparent!important}.lv-notice-close-btn{min-width:38px!important;min-height:38px!important;padding:8px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important}.lv-notice-btn{min-height:38px!important;padding:6px 14px!important;font-size:12px!important}.lv-notice-capsule-action{min-height:32px!important;padding:4px 12px!important;font-size:12px!important}}@keyframes lvNoticeFadeIn{0%{opacity:0;transform:translateY(8px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}#lv-launchpad-mobile-ball{position:fixed;z-index:970;width:46px;height:46px;border-radius:999px;display:grid;place-items:center;color:#0f172a;background:#ffffffeb;border:1px solid rgba(15,23,42,.1);box-shadow:0 6px 20px #0f172a29,inset 0 1px #fffc;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);-webkit-tap-highlight-color:transparent;touch-action:none;cursor:pointer;transition:left .22s cubic-bezier(.22,1,.36,1),transform .26s cubic-bezier(.22,1,.36,1),opacity .2s ease,box-shadow .2s ease}${LV_DARK_SEL} #lv-launchpad-mobile-ball{color:#f8fafc;background:#1e2431e6;border-color:#ffffff1f;box-shadow:0 6px 22px #00000073,inset 0 1px #ffffff14}#lv-launchpad-mobile-ball:active,#lv-launchpad-mobile-ball.lv-ball-pressing{transform:scale(.92);box-shadow:0 4px 16px #2563eb47,0 0 0 3px #2563eb29}#lv-launchpad-mobile-ball.lv-ball-edge-left.lv-ball-idle,#lv-launchpad-mobile-ball.lv-ball-edge-left.lv-ball-immersive{transform:translate(-40%) scale(.9);opacity:.55}#lv-launchpad-mobile-ball.lv-ball-edge-right.lv-ball-idle,#lv-launchpad-mobile-ball.lv-ball-edge-right.lv-ball-immersive{transform:translate(40%) scale(.9);opacity:.55}#lv-launchpad-mobile-ball.lv-ball-dragging{transition:none;transform:scale(1.1);opacity:.96;z-index:990}#lv-launchpad-mobile-ball.lv-ball-suppressed{display:none!important;pointer-events:none!important}@keyframes lvSpin{0%{transform:rotate(0)}to{transform:rotate(360deg)}}#lv-shared-block-capsule.lv-shared-ba-capsule{position:fixed;top:0;left:0;will-change:transform;z-index:99990;pointer-events:auto;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border-radius:var(--b3-border-radius,6px);background:transparent;color:var(--b3-theme-on-surface-light,var(--b3-theme-on-surface,#64748b));border:none;box-shadow:none;opacity:.42;transition:opacity .15s ease,background-color .15s ease;user-select:none}#lv-shared-block-capsule.lv-shared-ba-capsule:hover,#lv-shared-block-capsule.lv-shared-ba-capsule:focus-within{opacity:.95;background:var(--b3-list-hover,rgba(128,128,128,.1))}#lv-shared-block-capsule .lv-shared-ba-capsule__trigger{width:26px;height:26px;padding:0;border:none;background:transparent;color:inherit;cursor:pointer;border-radius:var(--b3-border-radius,6px);display:inline-flex;align-items:center;justify-content:center}#lv-shared-block-capsule.lv-shared-ba-capsule[data-readonly=true] .lv-shared-ba-capsule__trigger{color:var(--b3-card-warning-color,#d97706)}@media(max-width:640px),(pointer:coarse){.lv-bam{position:fixed!important;left:0!important;right:0!important;bottom:0!important;top:auto!important;width:100%!important;max-width:100vw!important;max-height:75dvh!important;border-radius:16px 16px 0 0!important;padding-bottom:max(12px,env(safe-area-inset-bottom,12px))!important}.lv-bam .lv-bam-item,.lv-bam .lv-bam-store-btn{min-height:44px!important;padding:10px 14px!important;font-size:14px!important}.lv-bam .lv-bam__kbd-num,.lv-bam .lv-bam__footer{display:none!important}#lv-shared-block-capsule{display:none!important}}@media print{#lvLaunchpadDesktopEntry,#lvLaunchpadMobileEntry,#lv-desktop-launchpad-popover,#lv-launchpad-sheet-mask,#lv-launchpad-mobile-ball,#lv-notice-host,#lv-quick-workspace-mask,#lv-block-assistant-portal,#lv-shared-block-capsule,#lv-block-ai-result-card,#lv-block-type-picker-root,#lv-block-action-store-mask,#lv-ai-tier4-confirm-mask,#lv-ai-wait-overlay-mask,.lv-ai-wait-mask,.lv-bam,.lv-bam-mobile-mask,.lv-card-badge-pill,.lv-shared-ba-capsule,.lv-toast,.lv-floating-note,.lv-qw-mask,.lv-desktop-launchpad-popover{display:none!important;visibility:hidden!important}}`;
+const STYLES = `${LV_STYLE_SCOPE}{--lv-safe-surface: #ffffff;--lv-safe-surface-sub:#f8fafc;--lv-safe-text:#0f172a;--lv-safe-text-muted:#64748b;--lv-safe-border:#00000014}:is([data-theme-mode=dark],[data-appearance=dark],body.body--dark,body.theme--dark,html.dark,body.dark) ${LV_STYLE_SCOPE},${LV_STYLE_SCOPE}[data-lv-theme=dark]{--lv-safe-surface: #1e222b;--lv-safe-surface-sub:#272c37;--lv-safe-text:#f1f5f9;--lv-safe-text-muted:#94a3b8;--lv-safe-border:#ffffff1a}#lv-notice-host,#lv-launchpad-sheet-mask,#lv-launchpad-mobile-ball,#lvLaunchpadMobileEntry{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;letter-spacing:normal;text-transform:none;-webkit-font-smoothing:antialiased;&,*,*:before,*:after{box-sizing:border-box}button{font-family:inherit;text-transform:none;letter-spacing:normal}}#lvLaunchpadMobileEntry{position:relative}#lv-notice-host{position:fixed;right:max(20px,env(safe-area-inset-right,0px));bottom:max(38px,calc(var(--b3-toolbar-height,0px) + 12px + env(safe-area-inset-bottom,0px)));transition:bottom .16s,right .16s;z-index:1200;pointer-events:none;display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-height:calc(100dvh - 64px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}#lv-notice-host::-webkit-scrollbar{display:none}.lv-notice-more{pointer-events:auto;align-self:flex-end;border:1px solid #0f172a1a;background:#f1f5f9;color:#475569;font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;cursor:pointer;-webkit-tap-highlight-color:transparent}${LV_DARK_SEL} .lv-notice-more{background:#ffffff14;border-color:#ffffff1f;color:#cbd5e1}.lv-notice-card{--lv-nt-bg:#fffffff7;--lv-nt-border:#0f172a16;--lv-nt-text:#0f172a;--lv-nt-text-sub:#475569;--lv-nt-pill-bg:#f1f5f9;--lv-nt-accent:var(--lv-brand,#2563eb);--lv-nt-on-accent:#fff;pointer-events:auto;width:min(380px,calc(100dvw - 32px));padding:13px 15px;border-radius:14px;background:var(--lv-nt-bg);border:1px solid var(--lv-nt-border);box-shadow:0 10px 28px -6px #0f172a24;backdrop-filter:blur(14px) saturate(180%);-webkit-backdrop-filter:blur(14px) saturate(180%);color:var(--lv-nt-text);font-size:13px;line-height:1.45;transition:transform .25s ease-out,opacity .2s;position:relative;overflow:hidden}${LV_DARK_SEL} .lv-notice-card{--lv-nt-bg:#1c212df5;--lv-nt-border:#ffffff1a;--lv-nt-text:#f8fafc;--lv-nt-text-sub:#cbd5e1;--lv-nt-pill-bg:#ffffff14;box-shadow:0 14px 36px -6px #00000073}.lv-notice-card:before{content:"";position:absolute;top:0;left:0;bottom:0;width:3.5px;background:var(--lv-nt-accent);border-radius:14px 0 0 14px}.lv-notice-card[data-level=error]:before{background:var(--b3-theme-error,#ef4444)}.lv-notice-card[data-level=warn]:before{background:#f59e0b}.lv-notice-card[data-level=success]:before{background:#10b981}.lv-notice-header{display:flex;align-items:center;gap:6px;margin-bottom:6px}.lv-notice-source-badge{font-size:10.5px;font-weight:600;padding:1.5px 7px;border-radius:6px;background:#2563eb1a;color:var(--lv-nt-accent);line-height:1.4;white-space:nowrap}.lv-notice-title{font-weight:650;font-size:13px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--lv-nt-text)}.lv-notice-repeat{font-size:10px;font-weight:700;font-variant-numeric:tabular-nums;padding:1px 5px;border-radius:10px;background:var(--lv-nt-accent);color:#fff}.lv-notice-close-btn{background:transparent;border:none;cursor:pointer;min-width:28px;min-height:28px;display:inline-flex;align-items:center;justify-content:center;padding:0;margin:-4px -4px 0 0;color:var(--lv-nt-text-sub);font-size:14px;line-height:1;border-radius:6px;touch-action:manipulation;transition:transform .15s,background .15s,color .15s}.lv-notice-close-btn:hover{background:var(--lv-nt-pill-bg);color:var(--lv-nt-text);transform:scale(1.08)}.lv-notice-close-btn:active{transform:scale(.92)}.lv-notice-body{font-size:12.5px;color:var(--lv-nt-text-sub);margin-bottom:8px;word-break:break-word;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;cursor:default}.lv-notice-body--expanded{-webkit-line-clamp:999;cursor:zoom-out}.lv-notice-actions{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;margin-top:4px}.lv-notice-btn{border:1px solid var(--lv-nt-border);cursor:pointer;font-size:11.5px;font-weight:600;padding:4px 10px;border-radius:7px;background:var(--lv-nt-pill-bg);color:var(--lv-nt-text);transition:background .15s,transform .1s;white-space:nowrap}.lv-notice-btn:hover{border-color:var(--lv-nt-accent);color:var(--lv-nt-accent)}.lv-notice-btn:active{transform:scale(.97)}.lv-notice-btn--primary{border-color:transparent;background:var(--lv-nt-accent);color:#fff!important}.lv-notice-btn--primary:hover{background:var(--lv-nt-accent)!important;color:#fff!important;filter:brightness(1.08)}.lv-notice-mute-toggle{margin-left:auto;flex-shrink:0}.lv-notice-mute-menu{display:flex;flex-wrap:wrap;align-items:center;gap:5px;width:100%;margin-top:6px;padding-top:6px;border-top:1px dashed var(--lv-nt-border)}.lv-notice-btn--mute{font-size:11px;font-weight:500;padding:3px 8px;border-radius:6px;background:transparent;color:var(--lv-nt-text-sub);border:1px solid var(--lv-nt-border)}.lv-notice-btn--mute:hover{background:var(--lv-nt-pill-bg);color:var(--lv-nt-text);border-color:var(--lv-nt-accent)}.lv-notice-capsule{pointer-events:auto;display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:999px;background:#fffffff7;border:1px solid #0f172a17;box-shadow:0 8px 24px -4px #0f172a24;backdrop-filter:blur(14px);font-size:12.5px;font-weight:500;color:#0f172a;animation:lvNoticeFadeIn .25s ease-out}${LV_DARK_SEL} .lv-notice-capsule{background:#1c212df5;border-color:#ffffff1a;color:#f8fafc;box-shadow:0 10px 28px -4px #00000073}.lv-notice-capsule-action{background:var(--lv-nt-accent,#3576c7);color:var(--lv-nt-on-accent,#fff);border:none;border-radius:999px;padding:2px 10px;font-size:11px;font-weight:500;cursor:pointer;margin-left:6px;line-height:1.4;transition:transform .15s ease-out,opacity .15s;white-space:nowrap}.lv-notice-capsule-action:hover{filter:brightness(1.1);transform:scale(1.05)}.lv-notice-capsule-action:active{transform:scale(.95)}@keyframes lvInlinePop{0%{transform:scale(1)}40%{transform:scale(1.12)}to{transform:scale(1)}}.lv-inline-feedback-active{animation:lvInlinePop .3s ease-out!important}.lv-inline-feedback--success{color:#10b981!important}.lv-inline-feedback--error{color:#ef4444!important}:is(body.body--mobile,[data-is-mobile=true]) ${LV_HOST_MOB}@media(max-width:640px){${LV_HOST_MOB}.lv-notice-card{width:100%;max-width:380px;padding:10px 12px;box-shadow:0 6px 20px #00000029;touch-action:pan-y}.lv-notice-header{margin-bottom:4px}.lv-notice-body{-webkit-line-clamp:2;margin-bottom:6px}.lv-notice-capsule{max-width:calc(100dvw - 24px);touch-action:pan-y}.lv-notice-close-btn,.lv-notice-btn,.lv-notice-capsule-action{touch-action:manipulation!important;-webkit-tap-highlight-color:transparent!important}.lv-notice-close-btn{min-width:38px!important;min-height:38px!important;padding:8px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important}.lv-notice-btn{min-height:34px!important;padding:4px 10px!important;font-size:12px!important}.lv-notice-capsule-action{min-height:32px!important;padding:4px 12px!important;font-size:12px!important}}@keyframes lvNoticeFadeIn{0%{opacity:0;transform:translateY(8px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}#lv-launchpad-mobile-ball{position:fixed;z-index:970;width:46px;height:46px;border-radius:999px;display:grid;place-items:center;color:#0f172a;background:#ffffffeb;border:1px solid #0f172a1a;box-shadow:0 6px 20px #0f172a29,inset 0 1px #fffc;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);-webkit-tap-highlight-color:transparent;touch-action:none;cursor:pointer;transition:left .22s ease-out,transform .26s ease-out,opacity .2s,box-shadow .2s}${LV_DARK_SEL} #lv-launchpad-mobile-ball{color:#f8fafc;background:#1e2431e6;border-color:#ffffff1f;box-shadow:0 6px 22px #00000073,inset 0 1px #ffffff14}#lv-launchpad-mobile-ball:active,#lv-launchpad-mobile-ball.lv-ball-pressing{transform:scale(.92);box-shadow:0 4px 16px #2563eb47,0 0 0 3px #2563eb29}#lv-launchpad-mobile-ball.lv-ball-edge-left.lv-ball-idle,#lv-launchpad-mobile-ball.lv-ball-edge-left.lv-ball-immersive{transform:translate(-40%) scale(.9);opacity:.55}#lv-launchpad-mobile-ball.lv-ball-edge-right.lv-ball-idle,#lv-launchpad-mobile-ball.lv-ball-edge-right.lv-ball-immersive{transform:translate(40%) scale(.9);opacity:.55}#lv-launchpad-mobile-ball.lv-ball-dragging{transition:none;transform:scale(1.1);opacity:.96;z-index:990}#lv-launchpad-mobile-ball.lv-ball-suppressed{display:none!important;pointer-events:none!important}@keyframes lvSpin{0%{transform:rotate(0)}to{transform:rotate(360deg)}}#lv-shared-block-capsule.lv-shared-ba-capsule{position:fixed;top:0;left:0;will-change:transform;z-index:99990;pointer-events:auto;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border-radius:var(--b3-border-radius,6px);background:transparent;color:var(--b3-theme-on-surface-light,var(--b3-theme-on-surface,#64748b));border:none;box-shadow:none;opacity:.42;transition:opacity .15s,background-color .15s;user-select:none}#lv-shared-block-capsule.lv-shared-ba-capsule:hover,#lv-shared-block-capsule.lv-shared-ba-capsule:focus-within{opacity:.95;background:var(--b3-list-hover,#8080801a)}#lv-shared-block-capsule .lv-shared-ba-capsule__trigger{width:26px;height:26px;padding:0;border:none;background:transparent;color:inherit;cursor:pointer;border-radius:var(--b3-border-radius,6px);display:inline-flex;align-items:center;justify-content:center}#lv-shared-block-capsule.lv-shared-ba-capsule[data-readonly=true] .lv-shared-ba-capsule__trigger{color:var(--b3-card-warning-color,#d97706)}@media(max-width:640px),(pointer:coarse){.lv-bam{position:fixed!important;left:0!important;right:0!important;bottom:0!important;top:auto!important;width:100%!important;max-width:100vw!important;max-height:75dvh!important;border-radius:16px 16px 0 0!important;padding-bottom:max(12px,env(safe-area-inset-bottom,12px))!important}.lv-bam .lv-bam-item,.lv-bam .lv-bam-store-btn{min-height:44px!important;padding:10px 14px!important;font-size:14px!important}.lv-bam .lv-bam__kbd-num,.lv-bam .lv-bam__footer{display:none!important}#lv-shared-block-capsule{display:none!important}}@media print{#lvLaunchpadDesktopEntry,#lvLaunchpadMobileEntry,#lv-desktop-launchpad-popover,#lv-launchpad-sheet-mask,#lv-launchpad-mobile-ball,#lv-notice-host,#lv-quick-workspace-mask,#lv-block-assistant-portal,#lv-shared-block-capsule,#lv-block-ai-result-card,#lv-block-type-picker-root,#lv-block-action-store-mask,#lv-ai-tier4-confirm-mask,#lv-ai-wait-overlay-mask,.lv-ai-wait-mask,.lv-bam,.lv-bam-mobile-mask,.lv-card-badge-pill,.lv-shared-ba-capsule,.lv-toast,.lv-floating-note,.lv-qw-mask,.lv-desktop-launchpad-popover{display:none!important;visibility:hidden!important}}`;
 
-const STYLES_VERSION = "4.1";
+const STYLES_VERSION = "4.2";
 
 function ensureStyles(): void {
     if (typeof document === "undefined" || typeof document.createElement !== "function") return;
@@ -687,23 +692,23 @@ function buildChunkHostBridge(): any {
     const w = typeof window !== "undefined" ? window : ({} as any);
     const d = typeof document !== "undefined" ? document : undefined;
     const ba = getBaSharedState();
-    const setT = typeof setTimeout === "function" ? setTimeout : (typeof window !== "undefined" && typeof window.setTimeout === "function" ? window.setTimeout.bind(window) : w.setTimeout);
-    const clrT = typeof clearTimeout === "function" ? clearTimeout : (typeof window !== "undefined" && typeof window.clearTimeout === "function" ? window.clearTimeout.bind(window) : w.clearTimeout);
-    const setI = typeof setInterval === "function" ? setInterval : (typeof window !== "undefined" && typeof window.setInterval === "function" ? window.setInterval.bind(window) : w.setInterval);
-    const clrI = typeof clearInterval === "function" ? clearInterval : (typeof window !== "undefined" && typeof window.clearInterval === "function" ? window.clearInterval.bind(window) : w.clearInterval);
+    const g = globalThis as any;
+    const gOrW = (k: string, bindGlobal = false) => {
+        const v = g[k] !== undefined ? g[k] : w[k];
+        return bindGlobal && typeof v === "function" ? v.bind(globalThis) : v;
+    };
+    const [setT, clrT, setI, clrI] = [
+        typeof setTimeout === "function" ? setTimeout : w.setTimeout,
+        typeof clearTimeout === "function" ? clearTimeout : w.clearTimeout,
+        typeof setInterval === "function" ? setInterval : w.setInterval,
+        typeof clearInterval === "function" ? clearInterval : w.clearInterval,
+    ];
     return {
         window: w, document: d, localStorage: getSafeLocalStorage(),
-        Date: typeof Date === "function" ? Date : w.Date,
-        location: typeof location !== "undefined" ? location : w.location,
-        navigator: typeof navigator !== "undefined" ? navigator : w.navigator,
-        fetch: typeof fetch === "function" ? fetch.bind(globalThis) : w.fetch,
+        Date: gOrW("Date"), location: gOrW("location"), navigator: gOrW("navigator"), fetch: gOrW("fetch", true),
         setTimeout: setT, clearTimeout: clrT, setInterval: setI, clearInterval: clrI,
-        requestAnimationFrame: typeof requestAnimationFrame === "function" ? requestAnimationFrame : w.requestAnimationFrame,
-        cancelAnimationFrame: typeof cancelAnimationFrame === "function" ? cancelAnimationFrame : w.cancelAnimationFrame,
-        CustomEvent: typeof CustomEvent === "function" ? CustomEvent : w.CustomEvent,
-        Event: typeof Event === "function" ? Event : w.Event,
-        AbortController: typeof AbortController === "function" ? AbortController : w.AbortController,
-        MutationObserver: typeof MutationObserver === "function" ? MutationObserver : w.MutationObserver,
+        requestAnimationFrame: gOrW("requestAnimationFrame"), cancelAnimationFrame: gOrW("cancelAnimationFrame"),
+        CustomEvent: gOrW("CustomEvent"), Event: gOrW("Event"), AbortController: gOrW("AbortController"), MutationObserver: gOrW("MutationObserver"),
         PROTOCOL_VERSION, ensureStyles, injectChunkStyles, safeRequire, resolveLvAssetBase, safeNodeContains, bumpLvAiConfigEpoch,
         getLvEcosystemToggles, setLvEcosystemToggles, normalizeLvPluginId, isLvPluginSharedKeyAllowed, resolveLvAiDestinationLabel, assertLvAiChannelAllowed,
         getTodayKey, getSafeLocalStorage, escapeHtml, lvSurfaceStack, withDocLock, getNotifyFocusUntil, isNotifyFocusActive, setNotifyFocusUntil, clearNotifyFocus,
@@ -1057,31 +1062,21 @@ interface LvMuteSyncBag {
     pendingDeletedMuteKeys: Set<string>;
     pendingResyncMap: Record<string, number> | null;
 }
-let fallbackMuteSyncBag: LvMuteSyncBag | null = null;
-function getMuteSyncBag(): LvMuteSyncBag {
+const sharedWinMap = new Map<string, any>();
+function sharedWinSlot<T>(key: string, init: () => T): T {
     if (typeof window !== "undefined") {
         const w = window as any;
-        if (!w.__LV_MUTE_SYNC_BAG__) {
-            w.__LV_MUTE_SYNC_BAG__ = {
-                hasSyncedMuteFromDisk: false,
-                isDiskMuteSyncInFlight: false,
-                diskMuteSyncTimer: null,
-                pendingDeletedMuteKeys: new Set<string>(),
-                pendingResyncMap: null,
-            } as LvMuteSyncBag;
-        }
-        return w.__LV_MUTE_SYNC_BAG__ as LvMuteSyncBag;
+        return (w[key] ??= init()) as T;
     }
-    if (!fallbackMuteSyncBag) {
-        fallbackMuteSyncBag = {
-            hasSyncedMuteFromDisk: false,
-            isDiskMuteSyncInFlight: false,
-            diskMuteSyncTimer: null,
-            pendingDeletedMuteKeys: new Set<string>(),
-            pendingResyncMap: null,
-        };
-    }
-    return fallbackMuteSyncBag;
+    if (!sharedWinMap.has(key)) sharedWinMap.set(key, init());
+    return sharedWinMap.get(key) as T;
+}
+
+function getMuteSyncBag(): LvMuteSyncBag {
+    return sharedWinSlot<LvMuteSyncBag>("__LV_MUTE_SYNC_BAG__", (): LvMuteSyncBag => ({
+        hasSyncedMuteFromDisk: false, isDiskMuteSyncInFlight: false, diskMuteSyncTimer: null,
+        pendingDeletedMuteKeys: new Set<string>(), pendingResyncMap: null,
+    }));
 }
 
 async function syncMuteUntilFromDisk(): Promise<void> {
@@ -1110,6 +1105,17 @@ function saveMuteUntilMap(map: Record<string, number>, persistToDisk = true): vo
     }
 }
 
+function emitMuteChanged(detail: { category: string; action: "mute" | "clear"; until?: number }): void {
+    try {
+        if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
+            const ev = typeof CustomEvent === "function"
+                ? new CustomEvent("lv-notice-mute-changed", { detail })
+                : ({ type: "lv-notice-mute-changed", detail } as unknown as Event);
+            window.dispatchEvent(ev);
+        }
+    } catch {}
+}
+
 function muteCategoryUntilImpl(category: string, untilTimestamp: number): void {
     if (!category || !Number.isFinite(untilTimestamp)) return;
     const muteBag = getMuteSyncBag();
@@ -1122,6 +1128,7 @@ function muteCategoryUntilImpl(category: string, untilTimestamp: number): void {
     const map = loadMuteUntilMap();
     map[category] = untilTimestamp;
     saveMuteUntilMap(map);
+    emitMuteChanged({ category, action: "mute", until: untilTimestamp });
 }
 
 function muteCategoryDaysImpl(category: string, days: number): void {
@@ -1211,6 +1218,7 @@ function clearCategoryMuteImpl(category: string): void {
         }
     }
     if (changed) saveMuteUntilMap(map);
+    emitMuteChanged({ category, action: "clear" });
     const ls = getSafeLocalStorage();
     if (!ls) return;
     try {
@@ -1252,44 +1260,26 @@ function isFoldableHeartbeatCategory(category?: string): boolean {
     );
 }
 
-function recordIntoHistory(historyList: LvNoticePacket[], packet: LvNoticePacket): LvNoticePacket {
-    const src = packet.source || "";
-    const ttl = packet.title || "";
-    const msg = packet.message || "";
-    const lvl = packet.level || "info";
-    const cat = packet.category || "";
-
-    const idx = historyList.findIndex((p) => {
-        if ((p.source || "") !== src) return false;
-        if ((p.level || "info") !== lvl) return false;
-        if ((p.title || "") === ttl && (p.message || "") === msg) {
-            return true;
-        }
-        if (packet.mode === "silent" && p.mode === "silent" && isFoldableHeartbeatCategory(cat) && p.category === cat) {
-            return true;
-        }
-        return false;
-    });
-
+function recordIntoHistory(historyList: LvNoticePacket[], packet: LvNoticePacket, keepNewest = false): LvNoticePacket {
+    const src = packet.source || "", ttl = packet.title || "", msg = packet.message || "", lvl = packet.level || "info", cat = packet.category || "";
+    const idx = historyList.findIndex((p) =>
+        (p.source || "") === src && (p.level || "info") === lvl && (((p.title || "") === ttl && (p.message || "") === msg) || (packet.mode === "silent" && p.mode === "silent" && isFoldableHeartbeatCategory(cat) && p.category === cat))
+    );
     if (idx >= 0) {
         const target = historyList[idx]!;
         const sameContent = (target.message || "") === msg && (target.title || "") === ttl;
-        target.repeatCount = (target.repeatCount || 1) + 1;
-        target.createdAt = packet.createdAt || Date.now();
-        target.message = packet.message;
-        if (packet.title !== undefined) target.title = packet.title;
+        target.repeatCount = (target.repeatCount || 1) + (packet.repeatCount || 1);
+        if (!keepNewest || (packet.createdAt || 0) >= (target.createdAt || 0)) {
+            target.createdAt = packet.createdAt || Date.now();
+            target.message = packet.message;
+            if (packet.title !== undefined) target.title = packet.title;
+        }
         if (packet.action) target.action = packet.action;
         if (packet.category) target.category = packet.category;
-        if (packet.read === false && (!sameContent || packet.mode !== "silent" || lvl === "warn" || lvl === "error")) {
-            target.read = false;
-        }
-        if (idx > 0) {
-            historyList.splice(idx, 1);
-            historyList.unshift(target);
-        }
+        if (packet.read === false && (!sameContent || packet.mode !== "silent" || lvl === "warn" || lvl === "error")) target.read = false;
+        if (idx > 0) { historyList.splice(idx, 1); historyList.unshift(target); }
         return target;
     }
-
     historyList.unshift(packet);
     if (historyList.length > 100) historyList.pop();
     return packet;
@@ -1320,30 +1310,10 @@ function loadTodayNoticeHistory(): LvNoticePacket[] {
             if (rawList.length >= MAX_PERSISTED_HISTORY) break;
         }
         if (rawList.length === 0) return [];
-
         const compacted: LvNoticePacket[] = [];
         for (let i = rawList.length - 1; i >= 0; i--) {
             const item = rawList[i];
-            if (!item) continue;
-            const src = item.source || "";
-            const ttl = item.title || "";
-            const msg = item.message || "";
-            const lvl = item.level || "info";
-            const cat = item.category || "";
-            const existingIdx = compacted.findIndex((p) =>
-                (p.source || "") === src && (p.level || "info") === lvl && (((p.title || "") === ttl && (p.message || "") === msg) || (item.mode === "silent" && p.mode === "silent" && isFoldableHeartbeatCategory(cat) && p.category === cat))
-            );
-            if (existingIdx >= 0) {
-                const target = compacted[existingIdx]!;
-                target.repeatCount = (target.repeatCount || 1) + (item.repeatCount || 1);
-                if ((item.createdAt || 0) >= (target.createdAt || 0)) {
-                    target.createdAt = item.createdAt;
-                    target.message = item.message;
-                    if (item.title !== undefined) target.title = item.title;
-                }
-                if (item.read === false) target.read = false;
-                if (existingIdx > 0) { compacted.splice(existingIdx, 1); compacted.unshift(target); }
-            } else compacted.unshift({ ...item, repeatCount: item.repeatCount || 1 });
+            if (item) recordIntoHistory(compacted, { ...item, repeatCount: item.repeatCount || 1 }, true);
         }
         return compacted;
     } catch { return []; }
@@ -1435,17 +1405,14 @@ function gateFirstRunNotice(packet: LvNoticePacket): boolean {
 }
 
 function wrapFirstRunDismiss(packet: LvNoticePacket, flush: () => void): LvNoticePacket {
-    const inner = packet.onDismiss;
-    return {
-        ...packet,
-        onDismiss: () => {
-            try { inner?.(); } catch { /* ignore */ }
-            const shared = getFirstRunShared();
-            shared.active = Math.max(0, shared.active - 1);
-            const schedule = typeof window !== "undefined" && typeof window.setTimeout === "function" ? window.setTimeout : setTimeout;
-            schedule(() => flush(), 400);
-        },
+    const out = { ...packet } as LvNoticePacket & { __onFirstRunCleanup?: () => void };
+    out.__onFirstRunCleanup = () => {
+        const shared = getFirstRunShared();
+        shared.active = Math.max(0, shared.active - 1);
+        const schedule = typeof window !== "undefined" && typeof window.setTimeout === "function" ? window.setTimeout : setTimeout;
+        schedule(() => flush(), 400);
     };
+    return out;
 }
 
 function flushFirstRunPending(repost: () => ((p: LvNoticePacket) => void)): void {
@@ -1567,21 +1534,30 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
 
         try {
             const currentZ = typeof window !== "undefined" && (window as any).siyuan?.zIndex;
-            if (typeof currentZ === "number" && currentZ > 0) {
-                hostEl.style.zIndex = String(Math.max(1050, currentZ + 50));
-            } else {
-                hostEl.style.zIndex = "999";
-            }
+            hostEl.style.zIndex = String(Math.max(1200, typeof currentZ === "number" && currentZ > 0 ? currentZ + 60 : 1200));
         } catch { /* ignore */ }
         hostEl.innerHTML = "";
 
-        const visible = activePackets.slice(-3);
+        const activeCards = activePackets.filter((p) => p.mode !== "capsule");
+        const activeCaps = activePackets.filter((p) => p.mode === "capsule");
+        const lvlRank = (l?: string) => (l === "error" ? 2 : l === "warn" ? 1 : 0);
+        let topCard: LvNoticePacket | undefined;
+        for (const c of activeCards) {
+            if (!topCard || lvlRank(c.level) >= lvlRank(topCard.level)) topCard = c;
+        }
+        const topCap = activeCaps[activeCaps.length - 1];
+        const visible: LvNoticePacket[] = [...(topCard ? [topCard] : []), ...(topCap ? [topCap] : [])];
         visible.forEach((packet) => {
             const card = document.createElement("div");
             card.className = packet.mode === "capsule" ? "lv-notice-capsule" : "lv-notice-card";
             card.dataset.id = packet.id;
             card.dataset.level = packet.level || "info";
 
+            const onActErr = (err: unknown) => {
+                console.error("[LvNotice] action error", err);
+                pushDiagError({ source: packet.source || "通知中心", message: `动作执行失败：${err instanceof Error ? err.message : String(err)}` });
+                hub.post({ id: `cap_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, mode: "capsule", source: "通知中心", message: "⚠️ 动作执行失败，已记录诊断", level: "error", duration: 2600, archive: false, createdAt: Date.now(), repeatCount: 1 });
+            };
             if (packet.mode === "capsule") {
                 const actionHtml = packet.action ? `<button type="button" class="lv-notice-capsule-action" data-role="capsule-action">${escapeHtml(packet.action.label)}</button>` : "";
                 const repeatHtml = (packet.repeatCount || 1) > 1 ? `<span class="lv-notice-repeat">×${packet.repeatCount}</span>` : "";
@@ -1590,64 +1566,71 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
                     const actBtn = card.querySelector<HTMLElement>("[data-role='capsule-action']");
                     actBtn?.addEventListener("click", async (e) => {
                         e.stopPropagation();
-                        try {
-                            await packet.action?.onClick?.();
-                        } catch (err) {
-                            console.error("[LvNotice] capsule action error", err);
-                            /* 模式二留痕（2026-11-14 审计）：动作失败不再只 console——用户可见反馈 + 诊断入环 */
-                            pushDiagError({ source: packet.source || "通知中心", message: `动作执行失败：${err instanceof Error ? err.message : String(err)}` });
-                            hub.post({ id: `cap_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, mode: "capsule", source: "通知中心", message: "⚠️ 动作执行失败，已记录诊断", level: "error", duration: 2600, archive: false, createdAt: Date.now(), repeatCount: 1 });
-                        }
-                        hub.dismiss(packet.id);
+                        try { await packet.action?.onClick?.(); } catch (err) { onActErr(err); }
+                        hub.dismiss(packet.id, "action");
                     });
                 }
             } else {
-                const actionsHtml = (packet.actions || []).map((act, idx) => `<button type="button" class="lv-notice-btn ${act.primary ? "lv-notice-btn--primary" : ""}" data-action-idx="${idx}">${escapeHtml(act.label)}</button>`).join("");
-                const snoozeOpts: LvNoticeSnoozeOption[] = packet.snooze?.options ? [...packet.snooze.options] : [];
-                if (packet.category && packet.level !== "error") {
-                    const hasMute = snoozeOpts.some(o => o.muteToday || (typeof o.muteDays === "number" && o.muteDays > 0));
-                    const autoSnooze = snoozeOpts.length === 0 && (packet.duration === 0 || Boolean(packet.actions?.length));
-                    if (autoSnooze) snoozeOpts.push({ label: "稍后提醒 (30分钟)", durationMs: 1800000 }, { label: "稍后提醒 (2小时)", durationMs: 7200000 }, { label: "今日免打扰", muteToday: true });
-                    if (hasMute || autoSnooze) {
-                        if (!snoozeOpts.some(o => o.muteDays === 3)) snoozeOpts.push({ label: "未来3天不通知", muteDays: 3 });
-                        if (!snoozeOpts.some(o => o.muteDays === 7)) snoozeOpts.push({ label: "未来一周不通知", muteDays: 7 });
-                        if (!snoozeOpts.some(o => (o.muteDays && o.muteDays >= 365) || (o as any).muteForever)) snoozeOpts.push({ label: "永久不再通知", muteDays: 3650 });
+                const isErr = packet.level === "error";
+                const isOneShot = Boolean(packet.firstRun);
+                const snoozeOpts: LvNoticeSnoozeOption[] = [];
+                if (!isErr && (packet.allowMute === true || Boolean(packet.snooze?.options?.length))) {
+                    const pushU = (o: LvNoticeSnoozeOption) => {
+                        if (isOneShot && ((o.muteDays && o.muteDays >= 365) || (o as any).muteForever)) return;
+                        const lbl = o.label === "今日免打扰" ? "今日不再提醒" : o.label;
+                        if ((o.muteToday && snoozeOpts.some(x => x.muteToday)) || (o.muteDays && snoozeOpts.some(x => x.muteDays === o.muteDays)) || (o.durationMs && snoozeOpts.some(x => x.durationMs === o.durationMs))) return;
+                        snoozeOpts.push({ ...o, label: lbl });
+                    };
+                    for (const o of packet.snooze?.options || []) if (packet.allowMute === true || (!(o.muteDays && o.muteDays >= 365) && !(o as any).muteForever)) pushU(o);
+                    if (packet.allowMute === true) for (const [lbl, ms, days] of [["15分钟后",900000],["2小时后",7200000],["今日不再提醒",0,-1],["未来3天不通知",0,3],["未来一周不通知",0,7],["永久不再通知",0,3650]] as const) {
+                        pushU(days === -1 ? { label: lbl, muteToday: true } : days ? { label: lbl, muteDays: days } : { label: lbl, durationMs: ms });
                     }
                 }
-                const snoozeHtml = snoozeOpts.length > 0 ? `<div class="lv-notice-snooze-row">${snoozeOpts.map((opt, sIdx) => `<button type="button" class="lv-notice-btn ${opt.muteToday || (typeof opt.muteDays === "number" && opt.muteDays > 0) ? "lv-notice-btn--mute" : ""}" data-snooze-idx="${sIdx}">${escapeHtml(opt.label)}</button>`).join("")}</div>` : "";
+                const hasTM = snoozeOpts.some(o => o.muteToday);
+                const visibleActions = (packet.actions || []).filter(a => !(hasTM && /^今日(?:不再提醒|免打扰)$/.test((a.label || "").trim())));
+                const tmFb = (packet.actions || []).find(a => /^今日(?:不再提醒|免打扰)$/.test((a.label || "").trim()));
+                const actionsHtml = visibleActions.map((act, idx) => `<button type="button" class="lv-notice-btn ${act.primary ? "lv-notice-btn--primary" : ""}" data-action-idx="${idx}">${escapeHtml(act.label)}</button>`).join("");
+                const muteToggleHtml = snoozeOpts.length > 0 ? `<button type="button" class="lv-notice-btn lv-notice-mute-toggle" data-role="mute-toggle" aria-expanded="false">稍后 / 静音 ▾</button>` : "";
+                const muteMenuHtml = snoozeOpts.length > 0 ? `<div class="lv-notice-mute-menu" data-role="mute-menu" style="display:none">${snoozeOpts.map((opt, sIdx) => `<button type="button" class="lv-notice-btn lv-notice-btn--mute" data-snooze-idx="${sIdx}">${escapeHtml(opt.label)}</button>`).join("")}</div>` : "";
+                const footerHtml = actionsHtml || muteToggleHtml ? `<div class="lv-notice-actions">${actionsHtml}${muteToggleHtml}</div>${muteMenuHtml}` : "";
 
-                card.innerHTML = `<div class="lv-notice-header"><span class="lv-notice-source-badge">${escapeHtml(packet.source || "小驴")}</span><span class="lv-notice-title">${escapeHtml(packet.title || "")}</span>${packet.repeatCount > 1 ? `<span class="lv-notice-repeat">×${packet.repeatCount}</span>` : ""}<button type="button" class="lv-notice-close-btn" data-role="close" aria-label="关闭">✕</button></div><div class="lv-notice-body">${escapeHtml(packet.message)}</div>${actionsHtml || snoozeHtml ? `<div class="lv-notice-actions">${actionsHtml}${snoozeHtml}</div>` : ""}`;
-                if (!actionsHtml && !snoozeHtml) {
+                card.innerHTML = `<div class="lv-notice-header"><span class="lv-notice-source-badge">${escapeHtml(packet.source || "小驴")}</span><span class="lv-notice-title">${escapeHtml(packet.title || "")}</span>${packet.repeatCount > 1 ? `<span class="lv-notice-repeat">×${packet.repeatCount}</span>` : ""}<button type="button" class="lv-notice-close-btn" data-role="close" aria-label="关闭">✕</button></div><div class="lv-notice-body">${escapeHtml(packet.message)}</div>${footerHtml}`;
+                if (!footerHtml) {
                     const bodyEl = card.querySelector<HTMLElement>(".lv-notice-body");
                     bodyEl?.addEventListener("click", () => bodyEl.classList.toggle("lv-notice-body--expanded"));
                 }
-                card.querySelector('[data-role="close"]')?.addEventListener("click", () => hub.dismiss(packet.id));
+                card.querySelector('[data-role="close"]')?.addEventListener("click", () => hub.dismiss(packet.id, "close"));
+                const mTog = card.querySelector<HTMLButtonElement>('[data-role="mute-toggle"]');
+                const mMenu = card.querySelector<HTMLElement>('[data-role="mute-menu"]');
+                mTog?.addEventListener("click", (e) => {
+                    e.stopPropagation();
+                    if (!mMenu) return;
+                    const open = mMenu.style.display === "none";
+                    mMenu.style.display = open ? "flex" : "none";
+                    mTog.setAttribute("aria-expanded", open ? "true" : "false");
+                });
                 card.querySelectorAll("[data-action-idx]").forEach((btn) => {
                     btn.addEventListener("click", async () => {
-                        const act = packet.actions?.[parseInt(btn.getAttribute("data-action-idx") || "0", 10)];
-                        if (act?.onClick) try { await act.onClick(); } catch (err) {
-                            console.error("[LvNotice] action error", err);
-                            pushDiagError({ source: packet.source || "通知中心", message: `动作执行失败：${err instanceof Error ? err.message : String(err)}` });
-                            hub.post({ id: `cap_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, mode: "capsule", source: "通知中心", message: "⚠️ 动作执行失败，已记录诊断", level: "error", duration: 2600, archive: false, createdAt: Date.now(), repeatCount: 1 });
-                        }
-                        if (act?.dismissAfterClick !== false) hub.dismiss(packet.id);
+                        const act = visibleActions[parseInt(btn.getAttribute("data-action-idx") || "0", 10)];
+                        if (act?.onClick) try { await act.onClick(); } catch (err) { onActErr(err); }
+                        if (act?.dismissAfterClick !== false) hub.dismiss(packet.id, "action");
                     });
                 });
                 card.querySelectorAll("[data-snooze-idx]").forEach((btn) => {
-                    btn.addEventListener("click", () => {
+                    btn.addEventListener("click", async () => {
                         const opt = snoozeOpts[parseInt(btn.getAttribute("data-snooze-idx") || "0", 10)];
                         if (opt?.muteDays && opt.muteDays > 0 && packet.category) {
                             muteCategoryDaysImpl(packet.category, opt.muteDays);
                             hub.muteDays?.(packet.category, opt.muteDays);
-                            hub.dismiss(packet.id);
+                            hub.dismiss(packet.id, "snooze");
                             const desc = opt.muteDays >= 365 ? "永久" : opt.muteDays === 7 ? "未来一周" : `未来 ${opt.muteDays} 天`;
                             lvNotify.capsule({ source: packet.source || "免打扰", message: `🔕 已关闭「${packet.title || packet.category}」提醒（${desc}不通知）`, duration: 2800, archive: false });
                             if (opt.muteDays >= 365 && typeof window !== "undefined") try { window.dispatchEvent(new CustomEvent("lv-notice-mute-forever", { detail: { category: packet.category, source: packet.source, days: opt.muteDays } })); } catch {}
-                        } else if (opt?.muteToday && packet.category) {
-                            muteCategoryTodayImpl(packet.category);
-                            hub.muteToday?.(packet.category);
-                            hub.dismiss(packet.id);
-                            lvNotify.capsule({ source: packet.source || "免打扰", message: `🔕 已关闭「${packet.title || packet.category}」提醒（今日免打扰）`, duration: 2400, archive: false });
+                        } else if (opt?.muteToday) {
+                            if (packet.category) { muteCategoryTodayImpl(packet.category); hub.muteToday?.(packet.category); }
+                            else if (tmFb?.onClick) try { await tmFb.onClick(); } catch {}
+                            hub.dismiss(packet.id, "snooze");
+                            lvNotify.capsule({ source: packet.source || "免打扰", message: `🔕 已关闭「${packet.title || packet.category || "当前"}」提醒（今日不再提醒）`, duration: 2400, archive: false });
                         } else if (opt?.durationMs) {
                             if (packet.category) {
                                 snoozeCategoryImpl(packet.category, opt.durationMs);
@@ -1655,7 +1638,7 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
                                 lvNotify.capsule({ source: packet.source || "稍后提醒", message: `⏰ 「${packet.title || packet.category}」将在 ${mins >= 60 ? `${Math.round(mins / 60)} 小时` : `${mins} 分钟`} 后再次提醒`, duration: 2400, archive: false });
                             }
                             hub.snooze(packet.id, opt.durationMs);
-                        } else hub.dismiss(packet.id);
+                        } else hub.dismiss(packet.id, "snooze");
                     });
                 });
             }
@@ -1687,7 +1670,7 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
             hostEl?.appendChild(card);
         });
 
-        const overflowCount = activePackets.length - visible.length;
+        const overflowCount = Math.max(0, activeCards.length - (topCard ? 1 : 0));
         if (overflowCount > 0) {
             const moreBtn = document.createElement("button");
             moreBtn.type = "button";
@@ -1705,15 +1688,70 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
     let harmonizerDisposed = false;
     let aiProgressSuppressorDisposer: (() => void) | undefined;
 
+    const getDigestBag = () => {
+        const w = typeof window !== "undefined" ? (window as any) : null;
+        if (w) return (w.__LV_STARTUP_DIGEST__ ||= { bootAt: Date.now(), windowMs: 12000, sealed: false, timer: null as any, items: [] as LvNoticePacket[] });
+        return { bootAt: Date.now(), windowMs: 12000, sealed: true, timer: null as any, items: [] as LvNoticePacket[] };
+    };
+    const flushStartupDigest = () => {
+        const bag = getDigestBag();
+        if (bag.timer) { clearTimeout(bag.timer); bag.timer = null; }
+        if (harmonizerDisposed) {
+            bag.items.length = 0;
+            return;
+        }
+        bag.sealed = true;
+        const batch: LvNoticePacket[] = bag.items.splice(0, bag.items.length);
+        if (batch.length === 0) return;
+        if (batch.length === 1) {
+            hub.post({ ...batch[0]!, startupDigest: false });
+            return;
+        }
+        for (const b of batch) {
+            recordIntoHistory(historyList, { ...b, mode: "silent", startupDigest: false });
+        }
+        saveTodayNoticeHistory(historyList);
+        hub.post({
+            id: mkNid("digest"),
+            mode: "card",
+            source: "小驴生态",
+            category: "ecosystem-startup-digest",
+            title: "今日生态待办摘要",
+            message: batch.map((b) => `${b.source || "插件"}：${b.title || b.message}`).join("；"),
+            level: "info",
+            duration: 0,
+            allowMute: false,
+            actions: [{ label: "打开罗盘", primary: true, onClick: () => { try { getLaunchpadHub().open(); } catch {} } }],
+            createdAt: Date.now(),
+            repeatCount: 1,
+        });
+    };
+
     const hub: LvNoticeHub = {
         version: PROTOCOL_VERSION,
         hostPlugin: initialPlugin,
+        flushStartupDigest,
 
         post(packet: LvNoticePacket) {
             if ((getLvEcosystemToggles().noticeCenter === false && packet.mode !== "silent") || (packet.category && (isCategoryMutedImpl(packet.category) || isCategorySnoozedImpl(packet.category)))) return;
             packet.read = packet.read ?? false;
             packet.repeatCount = typeof packet.repeatCount === "number" && packet.repeatCount > 0 ? packet.repeatCount : 1;
             if (packet.level === "error") pushDiagError({ source: packet.source || "unknown", message: `${packet.title ? `${packet.title}：` : ""}${packet.message || ""}`.trim() });
+            if (packet.startupDigest && packet.mode === "card" && packet.level !== "error" && !packet.firstRun) {
+                const bag = getDigestBag();
+                if (!bag.sealed && Date.now() - bag.bootAt < bag.windowMs) {
+                    const key = `${packet.source || ""}|${packet.category || ""}`;
+                    const idx = bag.items.findIndex((x: LvNoticePacket) => `${x.source || ""}|${x.category || ""}` === key);
+                    if (idx >= 0) bag.items[idx] = packet;
+                    else bag.items.push(packet);
+                    if (!bag.timer) {
+                        const waitMs = Math.max(10, bag.bootAt + bag.windowMs - Date.now());
+                        const sched = typeof window !== "undefined" && typeof window.setTimeout === "function" ? window.setTimeout : setTimeout;
+                        bag.timer = sched(() => flushStartupDigest(), waitMs);
+                    }
+                    return;
+                }
+            }
             if (packet.firstRun && packet.mode === "card") {
                 const rp = packet as unknown as { __frqReplay?: boolean }, isR = rp.__frqReplay === true;
                 if (isR) delete rp.__frqReplay;
@@ -1727,7 +1765,7 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
                 existing.repeatCount += 1; existing.message = packet.message; existing.createdAt = Date.now(); existing.read = false;
                 if (timers.has(existing.id)) { clearTimeout(timers.get(existing.id)); timers.delete(existing.id); }
                 const nd = packet.duration ?? (packet.level === "error" ? 0 : 4000);
-                if (nd > 0) timers.set(existing.id, window.setTimeout(() => this.dismiss(existing.id), nd));
+                if (nd > 0) timers.set(existing.id, window.setTimeout(() => this.dismiss(existing.id, "timeout"), nd));
                 if (shouldArchive) {
                     const hi = historyList.indexOf(existing);
                     if (hi < 0) recordIntoHistory(historyList, { ...packet, createdAt: existing.createdAt });
@@ -1744,15 +1782,18 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
             if (shouldArchive) { recordIntoHistory(historyList, packet); saveTodayNoticeHistory(historyList); }
             render();
             const dur = packet.duration ?? (packet.level === "error" ? 0 : 8000);
-            if (dur > 0) timers.set(packet.id, window.setTimeout(() => this.dismiss(packet.id), dur));
+            if (dur > 0) timers.set(packet.id, window.setTimeout(() => this.dismiss(packet.id, "timeout"), dur));
         },
 
-        dismiss(id: string) {
+        dismiss(id: string, reason: LvNoticeDismissReason = "user") {
             const idx = activePackets.findIndex((p) => p.id === id);
             if (idx < 0) return;
             const [removed] = activePackets.splice(idx, 1);
             if (timers.has(id)) { clearTimeout(timers.get(id)); timers.delete(id); }
-            removed?.onDismiss?.();
+            try { (removed as any)?.__onFirstRunCleanup?.(); } catch {}
+            if (reason !== "snooze" && reason !== "replaced") {
+                try { removed?.onDismiss?.(); } catch {}
+            }
             let cardEl: Element | null = null;
             if (hostEl) {
                 const list: ArrayLike<Element> = hostEl.children?.length ? hostEl.children : hostEl.querySelectorAll?.("[data-id]") || [];
@@ -1761,7 +1802,7 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
                     if ((k?.dataset?.id ?? k?.getAttribute?.("data-id")) === id) { cardEl = k!; break; }
                 }
             }
-            if (cardEl && activePackets.length < 3 && !hostEl?.querySelector(".lv-notice-more")) {
+            if (cardEl && activePackets.length === 0 && !hostEl?.querySelector(".lv-notice-more")) {
                 try { cardEl.remove(); } catch {}
                 syncNoticeSurface();
             } else render();
@@ -1771,13 +1812,13 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
             const item = activePackets.find((p) => p.id === id);
             if (!item) return;
             if (item.category && Number.isFinite(durationMs) && durationMs > 0) snoozeCategoryImpl(item.category, durationMs);
-            this.dismiss(id);
+            this.dismiss(id, "snooze");
             const snoozeKey = `snooze:${id}:${Date.now()}`;
             timers.set(snoozeKey, window.setTimeout(() => {
                 timers.delete(snoozeKey);
                 if (harmonizerDisposed) return;
                 if (item.category) clearCategorySnoozeImpl(item.category);
-                this.post({ ...item, id: `snoozed_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, createdAt: Date.now(), title: item.title ? `[稍后提醒] ${item.title}` : undefined });
+                this.post({ ...item, id: `snoozed_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, createdAt: Date.now(), startupDigest: false, title: item.title ? `[稍后提醒] ${item.title}` : undefined });
             }, durationMs));
         },
 
@@ -1844,6 +1885,11 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
             try { harmonizerDisposer?.(); } catch {} harmonizerDisposer = undefined;
             try { aiProgressSuppressorDisposer?.(); } catch {} aiProgressSuppressorDisposer = undefined;
             timers.forEach((t) => clearTimeout(t)); timers.clear();
+            const dBag = typeof window !== "undefined" ? (window as any).__LV_STARTUP_DIGEST__ : null;
+            if (dBag) {
+                if (dBag.timer) { clearTimeout(dBag.timer); dBag.timer = null; }
+                if (Array.isArray(dBag.items)) dBag.items.length = 0;
+            }
             teardownAvoidanceWatchers();
             if (typeof window !== "undefined" && (window as any).__LV_SYNC_NOTICE_AVOIDANCE__ === syncNoticeHostAvoidance) delete (window as any).__LV_SYNC_NOTICE_AVOIDANCE__;
             hostEl?.remove(); hostEl = null;
@@ -2221,8 +2267,6 @@ export interface LvLockOptions {
     leaseTtlMs?: number;
 }
 
-const nodeDocLockMap = new Map<string, Promise<unknown>>();
-const fallbackLockTokens = new Map<string, Set<string>>();
 const lockSyncStack: string[] = [];
 let lockSeq = 0;
 let lockAlsInst: { getStore: () => Set<string> | undefined; run: <R>(store: Set<string>, fn: () => R) => R } | null | undefined;
@@ -2238,16 +2282,8 @@ function getLockAls() {
     return lockAlsInst;
 }
 
-function getDocLockMap(): Map<string, Promise<unknown>> {
-    if (typeof window === "undefined") return nodeDocLockMap;
-    return (window.__LV_DOC_LOCKS__ ||= new Map());
-}
-
-function getLockTokenMap(): Map<string, Set<string>> {
-    if (typeof window === "undefined") return fallbackLockTokens;
-    const w = window as any;
-    return (w.__LV_ACTIVE_LOCK_TOKENS__ ||= new Map());
-}
+const getDocLockMap = (): Map<string, Promise<unknown>> => sharedWinSlot("__LV_DOC_LOCKS__", () => new Map());
+const getLockTokenMap = (): Map<string, Set<string>> => sharedWinSlot("__LV_ACTIVE_LOCK_TOKENS__", () => new Map());
 
 async function runWithCrossWindowMutex<T>(ns: string, key: string, task: (ctx?: { token: string }) => Promise<T>, opts?: number | LvLockOptions, inWinMap?: Map<string, Promise<unknown>>): Promise<T> {
     if (!key) return task();
@@ -2418,13 +2454,20 @@ export function clearNotifyFocus(): void {
 }
 
 const mkNid = (p: string) => `${p}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+let lastInlineTip = { text: "", at: 0 };
 export const lvNotify = {
     setFocusUntil: setNotifyFocusUntil, clearFocus: clearNotifyFocus, isFocusActive: isNotifyFocusActive, getFocusUntil: getNotifyFocusUntil,
     card: (o: CardNoticeOptions): string => { const id = mkNid("card"); getHub(o.source).post({ ...o, id, mode: "card", createdAt: Date.now(), repeatCount: 1 }); return id; },
-    capsule: (o: CapsuleNoticeOptions): string => { const id = mkNid("cap"); getHub(o.source).post({ id, mode: "capsule", source: o.source, category: o.category, message: o.message, level: o.level || "info", duration: o.duration ?? 2500, archive: o.archive, action: o.action, createdAt: Date.now(), repeatCount: 1 }); return id; },
+    capsule: (o: CapsuleNoticeOptions): string => {
+        const msg = String(o.message || "").trim();
+        if (msg && msg === lastInlineTip.text && Date.now() - lastInlineTip.at < 1500) return "";
+        const id = mkNid("cap");
+        getHub(o.source).post({ id, mode: "capsule", source: o.source, category: o.category, message: o.message, level: o.level || "info", duration: o.duration ?? 2500, archive: o.archive, action: o.action, createdAt: Date.now(), repeatCount: 1 });
+        return id;
+    },
     undo(o: { source?: string; message: string; undoLabel?: string; duration?: number; onUndo: () => void | Promise<void> }): string {
         let fired = false, cid = "";
-        cid = this.capsule({ source: o.source || "撤销", message: o.message, duration: o.duration ?? 5000, archive: false, action: { label: o.undoLabel || "撤销", onClick: async () => { if (fired) return; fired = true; try { if (cid) lvNotify.dismiss(cid); } catch {} await o.onUndo(); } } });
+        cid = this.capsule({ source: o.source || "撤销", message: o.message, duration: o.duration ?? 5000, archive: false, action: { label: o.undoLabel || "撤销", onClick: async () => { if (fired) return; fired = true; try { if (cid) lvNotify.dismiss(cid, "action"); } catch {} await o.onUndo(); } } });
         return cid;
     },
     inline(target: HTMLElement | null | undefined, tipText?: string, isSuccess = true): void {
@@ -2433,11 +2476,26 @@ export const lvNotify = {
         target.classList.add("lv-inline-feedback-active", sc);
         if (tipText) target.setAttribute("title", tipText);
         setTimeout(() => { target.classList.remove("lv-inline-feedback-active", sc); orig !== null ? target.setAttribute("title", orig) : target.removeAttribute("title"); }, 1000);
-        if (tipText) try { if (typeof isMobileFrontend === "function" && isMobileFrontend()) this.capsule({ source: "提示", message: tipText, duration: 1600, level: isSuccess ? "success" : "error" }); } catch {}
+        if (tipText) {
+            try {
+                if (typeof isMobileFrontend === "function" && isMobileFrontend()) {
+                    const id = mkNid("cap");
+                    getHub("提示").post({ id, mode: "capsule", source: "提示", message: tipText, duration: 1600, level: isSuccess ? "success" : "error", createdAt: Date.now(), repeatCount: 1 });
+                }
+            } catch {}
+            lastInlineTip = { text: tipText.trim(), at: Date.now() };
+        }
     },
     silent: (o: SilentNoticeOptions): void => getHub(o.source).post({ id: mkNid("sil"), mode: "silent", source: o.source, category: o.category, message: o.message, level: o.level || "info", createdAt: Date.now(), repeatCount: 1 }),
-    dismiss: (id: string) => window.__LV_NOTICE_HUB__?.dismiss(id),
+    dismiss: (id: string, reason: LvNoticeDismissReason = "user") => window.__LV_NOTICE_HUB__?.dismiss(id, reason),
     snooze: (id: string, ms: number) => window.__LV_NOTICE_HUB__?.snooze(id, ms),
+    flushStartupDigest: () => window.__LV_NOTICE_HUB__?.flushStartupDigest?.(),
+    onMuteChanged: (cb: (detail: { category: string; action: "mute" | "clear"; until?: number }) => void): () => void => {
+        if (typeof window === "undefined" || typeof window.addEventListener !== "function") return () => {};
+        const h = (e: Event) => { try { cb((e as CustomEvent).detail); } catch {} };
+        window.addEventListener("lv-notice-mute-changed", h);
+        return () => window.removeEventListener("lv-notice-mute-changed", h);
+    },
     snoozeCategory: (c: string, ms: number) => { snoozeCategoryImpl(c, ms); (getHub() as any).snoozeCategory?.(c, ms); },
     isCategorySnoozed: isCategorySnoozedImpl, clearCategorySnooze: clearCategorySnoozeImpl,
     muteToday: (c: string) => getHub().muteToday(c),
@@ -2494,35 +2552,26 @@ export async function waitForLegacySharedSecretMigration(): Promise<void> {
     }
 }
 
+function scrubLegacyAiKeyInStorage(matchKey?: string): void {
+    try {
+        if (typeof localStorage === "undefined") return;
+        const curRaw = localStorage.getItem(AI_STORAGE_KEY);
+        if (!curRaw) return;
+        const curObj = JSON.parse(curRaw);
+        if (!curObj || typeof curObj !== "object") return;
+        if (matchKey !== undefined && (typeof curObj.apiKey !== "string" || curObj.apiKey.trim() !== matchKey)) return;
+        const { apiKey: _s, ...restCur } = curObj;
+        localStorage.setItem(AI_STORAGE_KEY, JSON.stringify({ ...restCur, hasSecret: true, secretSlot: SHARED_SECRET_SLOT }));
+    } catch {}
+}
+
 function scheduleLegacySharedSecretMigration(legacyKey: string): void {
-    if (!legacyKey) return;
-    if (pendingLegacySharedMigration && pendingLegacySharedMigration.key === legacyKey) {
-        return;
-    }
+    if (!legacyKey || (pendingLegacySharedMigration && pendingLegacySharedMigration.key === legacyKey)) return;
     const promise = persistSecretToSiyuanSlot(legacyKey).then((res) => {
-        if (res.ok) {
-            try {
-                if (typeof localStorage !== "undefined") {
-                    const latestRaw = localStorage.getItem(AI_STORAGE_KEY);
-                    if (latestRaw) {
-                        const latestParsed = JSON.parse(latestRaw);
-                        if (latestParsed && typeof latestParsed === "object") {
-                            const latestLegacy = typeof latestParsed.apiKey === "string" ? latestParsed.apiKey.trim() : "";
-                            if (latestLegacy === legacyKey) {
-                                const { apiKey: _stripped, ...rest } = latestParsed;
-                                const cleaned: LvAiConfig = { ...rest, hasSecret: true, secretSlot: SHARED_SECRET_SLOT };
-                                localStorage.setItem(AI_STORAGE_KEY, JSON.stringify(cleaned));
-                            }
-                        }
-                    }
-                }
-            } catch { /* ignore */ }
-        }
+        if (res.ok) scrubLegacyAiKeyInStorage(legacyKey);
         return res;
     }).finally(() => {
-        if (pendingLegacySharedMigration?.promise === promise) {
-            pendingLegacySharedMigration = null;
-        }
+        if (pendingLegacySharedMigration?.promise === promise) pendingLegacySharedMigration = null;
     });
     pendingLegacySharedMigration = { key: legacyKey, promise };
 }
@@ -2654,22 +2703,7 @@ function getAiHub(): LvAiGatewayHub {
                 if (rawKey) {
                     inMemorySharedApiKey = rawKey;
                     const p = persistSecretToSiyuanSlot(rawKey).then((res) => {
-                        if (res.ok) {
-                            try {
-                                if (typeof localStorage !== "undefined") {
-                                    const curRaw = localStorage.getItem(AI_STORAGE_KEY);
-                                    const curObj = curRaw ? JSON.parse(curRaw) : {};
-                                    if (curObj && typeof curObj === "object") {
-                                        const { apiKey: _s, ...restCur } = curObj;
-                                        localStorage.setItem(AI_STORAGE_KEY, JSON.stringify({
-                                            ...restCur,
-                                            hasSecret: true,
-                                            secretSlot: SHARED_SECRET_SLOT,
-                                        }));
-                                    }
-                                }
-                            } catch { /* ignore */ }
-                        }
+                        if (res.ok) scrubLegacyAiKeyInStorage();
                         return res;
                     });
                     pendingLegacySharedMigration = { key: rawKey, promise: p };
@@ -4050,30 +4084,14 @@ interface LvLaunchpadRuntimeBag {
     mobileSyncRetryTimers: number[];
     lastMobileTopbarTap: { ts: number; x: number; y: number };
 }
-let fallbackLaunchpadRuntimeBag: LvLaunchpadRuntimeBag | null = null;
-function createDefaultRuntimeBag(): LvLaunchpadRuntimeBag {
-    return {
-        ballIdleTimer: undefined, ballCurrentPos: undefined, ballResizeHandler: undefined, ballResizeTimer: undefined,
-        desktopPopoverKeyDownHandler: null, desktopPopoverOutsideClickHandler: null, desktopPopoverOutsideBindTimer: null, desktopPopoverResizeHandler: null,
-        desktopGlobalHotkeyWired: false, desktopGlobalHotkeyHandler: null,
-        ballDialogObserver: undefined, ballDialogDebounceTimer: undefined, ballFocusHandler: undefined, ballBlurHandler: undefined,
-        ballDialogOpen: false, ballInputFocused: false,
-        sheetCloseTimer: undefined, sheetHistoryArmed: false, sheetPopHandler: undefined, sheetViewportCleanup: undefined,
-        lvPopoverPressDepth: 0, lvPopoverDeferredSwap: null, lvPopoverPressCleanups: [],
-        desktopToolbarDebounceTimer: null, desktopThemeDebounceTimer: null, compassTrailingRetryTimer: null,
-        mobileTopBarDebounceTimer: null, mobileSyncRetryTimers: [],
-        lastMobileTopbarTap: { ts: 0, x: 0, y: 0 },
-    };
-}
 function getLaunchpadRuntimeBag(): LvLaunchpadRuntimeBag {
-    if (typeof window !== "undefined") {
-        const w = window as any;
-        if (!w.__LV_LAUNCHPAD_RUNTIME_BAG__) w.__LV_LAUNCHPAD_RUNTIME_BAG__ = createDefaultRuntimeBag();
-        else if (!w.__LV_LAUNCHPAD_RUNTIME_BAG__.lastMobileTopbarTap) w.__LV_LAUNCHPAD_RUNTIME_BAG__.lastMobileTopbarTap = { ts: 0, x: 0, y: 0 };
-        return w.__LV_LAUNCHPAD_RUNTIME_BAG__ as LvLaunchpadRuntimeBag;
-    }
-    if (!fallbackLaunchpadRuntimeBag) fallbackLaunchpadRuntimeBag = createDefaultRuntimeBag();
-    return fallbackLaunchpadRuntimeBag;
+    const bag = sharedWinSlot("__LV_LAUNCHPAD_RUNTIME_BAG__", () => ({
+        desktopGlobalHotkeyWired: false, ballDialogOpen: false, ballInputFocused: false,
+        sheetHistoryArmed: false, lvPopoverPressDepth: 0, lvPopoverPressCleanups: [],
+        mobileSyncRetryTimers: [], lastMobileTopbarTap: { ts: 0, x: 0, y: 0 },
+    } as unknown as LvLaunchpadRuntimeBag));
+    if (!bag.lastMobileTopbarTap) bag.lastMobileTopbarTap = { ts: 0, x: 0, y: 0 };
+    return bag;
 }
 
 function applyBallPosition(ball: HTMLElement, pos: LvBallPosition, idle: boolean): void {
@@ -4439,15 +4457,7 @@ function cleanupSharedLaunchpadTickerIfIdle(): void {
     w.__LV_ACTIVITY_TICKER_OFF__ = null;
 }
 
-const localMobileEntryOwners = new Set<string>();
-function getSharedMobileEntryOwners(): Set<string> {
-    if (typeof window !== "undefined") {
-        const w = window as unknown as { __LV_MOBILE_ENTRY_OWNERS__?: Set<string> };
-        if (!w.__LV_MOBILE_ENTRY_OWNERS__) w.__LV_MOBILE_ENTRY_OWNERS__ = new Set<string>();
-        return w.__LV_MOBILE_ENTRY_OWNERS__;
-    }
-    return localMobileEntryOwners;
-}
+const getSharedMobileEntryOwners = (): Set<string> => sharedWinSlot("__LV_MOBILE_ENTRY_OWNERS__", () => new Set<string>());
 let mobileTopBarObserver: MutationObserver | null = null;
 
 function wireMobileTopBarObserver(): void {
@@ -4555,14 +4565,8 @@ function ensureMobileEntry(): MobileEntryCleanup {
 }
 
 /* ===== 桌面端小驴罗盘顶栏收敛入口（Desktop TopBar Entry · Protocol v1.7） ===== */
-const localDesktopEntryOwners = new Set<string>();
 function getSharedDesktopEntryOwners(): Set<string> {
-    if (typeof window !== "undefined") {
-        const w = window as unknown as { __LV_DESKTOP_ENTRY_OWNERS__?: Set<string> };
-        if (!w.__LV_DESKTOP_ENTRY_OWNERS__) w.__LV_DESKTOP_ENTRY_OWNERS__ = new Set<string>();
-        return w.__LV_DESKTOP_ENTRY_OWNERS__;
-    }
-    return localDesktopEntryOwners;
+    return sharedWinSlot("__LV_DESKTOP_ENTRY_OWNERS__", () => new Set<string>());
 }
 let desktopEntryRetryTimers: number[] = [];
 
@@ -5779,7 +5783,7 @@ export interface EnsureXiaolvDiaryZoneResult {
 }
 
 let inMemoryXiaolvDiaryZoneConfig: XiaolvDiaryZoneConfig = {
-    defaultFolded: true,
+    defaultFolded: false,
     headingLevel: 4,
 };
 
@@ -5791,7 +5795,7 @@ export function getXiaolvDiaryZoneConfig(): XiaolvDiaryZoneConfig {
             if (raw) {
                 const parsed = JSON.parse(raw) as Record<string, unknown>;
                 const headingLevel: 3 | 4 = parsed.headingLevel === 3 ? 3 : 4;
-                const defaultFolded = parsed.defaultFolded !== false;
+                const defaultFolded = parsed.defaultFolded === true;
                 inMemoryXiaolvDiaryZoneConfig = { defaultFolded, headingLevel };
                 return { ...inMemoryXiaolvDiaryZoneConfig };
             }
@@ -5800,7 +5804,7 @@ export function getXiaolvDiaryZoneConfig(): XiaolvDiaryZoneConfig {
     const qw = getQuickWorkspaceConfig();
     if (qw.diaryZoneHeadingLevel || qw.diaryZoneDefaultFolded !== undefined) {
         inMemoryXiaolvDiaryZoneConfig = {
-            defaultFolded: qw.diaryZoneDefaultFolded !== false,
+            defaultFolded: qw.diaryZoneDefaultFolded === true,
             headingLevel: qw.diaryZoneHeadingLevel === 3 ? 3 : 4,
         };
     }
@@ -6187,16 +6191,13 @@ export interface LvConfigSectionDef {
     render: (panel: HTMLElement, toast: (msg?: string) => void) => void;
 }
 
-const fallbackCustomConfigSections: LvConfigSectionDef[] = [];
 function getSharedCustomConfigSections(): LvConfigSectionDef[] {
     if (typeof window !== "undefined") {
-        const w = window as unknown as { __LV_CUSTOM_CONFIG_SECTIONS_V1__?: LvConfigSectionDef[] };
-        if (!Array.isArray(w.__LV_CUSTOM_CONFIG_SECTIONS_V1__)) {
-            w.__LV_CUSTOM_CONFIG_SECTIONS_V1__ = [];
-        }
+        const w = window as any;
+        if (!Array.isArray(w.__LV_CUSTOM_CONFIG_SECTIONS_V1__)) w.__LV_CUSTOM_CONFIG_SECTIONS_V1__ = [];
         return w.__LV_CUSTOM_CONFIG_SECTIONS_V1__;
     }
-    return fallbackCustomConfigSections;
+    return sharedWinSlot<LvConfigSectionDef[]>("__LV_CUSTOM_CONFIG_SECTIONS_V1__", (): LvConfigSectionDef[] => []);
 }
 
 export function registerQuickWorkspaceSection(section: LvConfigSectionDef): () => void {
@@ -6569,24 +6570,12 @@ interface LvBaSharedState {
     badgeProviders: Map<string, LvBaBadgeProvider>;
     cachedEnabled: boolean | null;
 }
-let fallbackBaSharedState: LvBaSharedState | null = null;
 function getBaSharedState(): LvBaSharedState {
-    const init = (): LvBaSharedState => ({
-        sharedBlockActions: new Map(),
-        customRegisteredActionIds: new Set(),
-        leader: null,
-        openFn: null,
-        openFns: new Map(),
-        owners: new Set(),
-        disableHooks: new Set(),
-        badgeProviders: new Map(),
-        cachedEnabled: null,
-    });
-    if (typeof window !== "undefined") {
-        const w = window as unknown as { __LV_BA_SHARED_STATE_V1__?: LvBaSharedState };
-        return (w.__LV_BA_SHARED_STATE_V1__ ??= init());
-    }
-    return (fallbackBaSharedState ??= init());
+    return sharedWinSlot<LvBaSharedState>("__LV_BA_SHARED_STATE_V1__", (): LvBaSharedState => ({
+        sharedBlockActions: new Map(), customRegisteredActionIds: new Set(), leader: null,
+        openFn: null, openFns: new Map(), owners: new Set(), disableHooks: new Set(),
+        badgeProviders: new Map(), cachedEnabled: null,
+    }));
 }
 
 class Tier4AuthorizationError extends Error {
@@ -6628,12 +6617,13 @@ function ensureNoticeKitAiHubMounted(): any {
                     const r = await router.chat({ messages: [{ role: "user", content: text }], taskType, preferredProvider: prefProv, preferredTier: prefTier, allowPublicFree: taskType === "block_skill" ? false : p?.allowFreePool === true, source: p?.sourcePlugin, expectedOrigin: p?.expectedOrigin, signal: p?.signal, onChunk: p?.onChunk, capability: p?.capability, promptId: p?.promptId, promptVersion: p?.promptVersion, piiPolicy: pii, docAttributes });
                     return mk(tid, r.ok ? "已完成" : "已降级本地草稿", r.ok ? "done" : "failedFallback", { completeness: r.ok ? 1 : 0 }, r.content ? [{ type: "markdown", text: r.content }] : [], { provider: r.provider === "siyuan" ? "siyuan_editor" : r.provider, model: r.model, offlineDegraded: !r.ok, errorReason: r.error });
                 }
-                if (prefProv === "rule_fallback") return mk(tid, "当前离线或通道不可用", "failedFallback", { completeness: 0 }, [], { provider: "rule_fallback", model: "local-heuristic-engine", offlineDegraded: true, errorReason: "offline_fallback" });
+                const offRes = (id = tid) => mk(id, "当前离线或通道不可用", "failedFallback", { completeness: 0 }, [], { provider: "rule_fallback", model: "local-heuristic-engine", offlineDegraded: true, errorReason: "offline_fallback" });
+                if (prefProv === "rule_fallback") return offRes();
                 if (prefProv && prefProv !== "siyuan") assertLvAiChannelAllowed({ source: p?.sourcePlugin, channel: prefProv, expectedOrigin: p?.expectedOrigin });
                 const aiChunk = await loadLvKitChunk("lv-kit-ai-hub").catch((): any => null);
                 const syContent = aiChunk ? await aiChunk.lvEditorChatFallback(text, p?.signal, true) : "";
                 if (syContent) return mk(tid, "已完成", "done", { completeness: 1 }, [{ type: "markdown", text: syContent }], { provider: "siyuan_editor", model: "siyuan-editor", offlineDegraded: false });
-                return mk("T6", "当前离线或通道不可用", "failedFallback", { completeness: 0 }, [], { provider: "rule_fallback", model: "local-heuristic-engine", offlineDegraded: true, errorReason: "offline_fallback" });
+                return offRes("T6");
             } finally { stats.activeRequests = Math.max(0, stats.activeRequests - 1); }
         },
         runBlockSkill: (so: any) => api.runTask({
@@ -6864,41 +6854,17 @@ export function isActionAllowedForSnapshot(action: UniversalBlockAction, snapsho
 export function queryBlockElementById(blockID: string, anchor?: Element | null): HTMLElement | null {
     if (typeof document === "undefined" || typeof document.querySelectorAll !== "function" || !blockID) return null;
     try {
-        const pickFirstValid = (nodes: Iterable<HTMLElement> | null | undefined): HTMLElement | null => {
-            if (!nodes) return null;
-            for (const el of nodes) {
-                if (!isExcludedBlockAssistElement(el)) return el;
-            }
+        const pick = (nodes: Iterable<HTMLElement> | null | undefined): HTMLElement | null => {
+            if (nodes) for (const el of nodes) if (!isExcludedBlockAssistElement(el)) return el;
             return null;
         };
-
-        if (anchor && typeof anchor.closest === "function") {
-            const ap = anchor.closest(".protyle");
-            if (ap && typeof ap.querySelectorAll === "function") { const inSame = pickFirstValid(ap.querySelectorAll<HTMLElement>(`.protyle-wysiwyg [data-node-id="${blockID}"]`)); if (inSame) return inSame; }
-        }
-
-        if (typeof document.querySelector === "function") {
-            const activeProtyle = document.querySelector<HTMLElement>(".layout__wnd--active .protyle:not(.fn__none)")
-                || document.querySelector<HTMLElement>(".layout__wnd--active .protyle");
-            if (activeProtyle && typeof activeProtyle.querySelectorAll === "function") {
-                const inActiveWysiwyg = pickFirstValid(
-                    activeProtyle.querySelectorAll<HTMLElement>(`.protyle-wysiwyg [data-node-id="${blockID}"]`)
-                );
-                if (inActiveWysiwyg) return inActiveWysiwyg;
-            }
-        }
-
-        const inVisibleProtyle = pickFirstValid(
-            document.querySelectorAll<HTMLElement>(`.protyle:not(.fn__none) .protyle-wysiwyg [data-node-id="${blockID}"]`)
-        );
-        if (inVisibleProtyle) return inVisibleProtyle;
-
-        const inWysiwyg = pickFirstValid(
-            document.querySelectorAll<HTMLElement>(`.protyle-wysiwyg [data-node-id="${blockID}"]`)
-        );
-        if (inWysiwyg) return inWysiwyg;
-
-        return null;
+        const sel = `.protyle-wysiwyg [data-node-id="${blockID}"]`;
+        const roots: Array<Element | Document | null | undefined> = [
+            anchor?.closest?.(".protyle"),
+            document.querySelector?.(".layout__wnd--active .protyle:not(.fn__none)") || document.querySelector?.(".layout__wnd--active .protyle"),
+        ];
+        for (const r of roots) { const hit = pick(r?.querySelectorAll?.<HTMLElement>(sel)); if (hit) return hit; }
+        return pick(document.querySelectorAll<HTMLElement>(`.protyle:not(.fn__none) ${sel}`)) || pick(document.querySelectorAll<HTMLElement>(sel));
     } catch {
         return null;
     }
@@ -7050,17 +7016,9 @@ export function openBlockTypeMorphPicker(blockID: string, anchor?: HTMLElement |
 
     const cleanupLegacyBlockAssistantDomResiduesGlobal = (opts?: { keepStoreDialog?: boolean }) => {
         if (typeof document === "undefined" || !document.body) return;
-        removeDetachedBodyPortalById("lv-block-focus-highlight-overlay");
-        removeDetachedBodyPortalById("lv-shared-block-capsule");
-        removeDetachedBodyPortalById("lv-block-assistant-portal");
-        removeDetachedBodyPortalById("lv-block-type-picker-root");
-        if (!opts?.keepStoreDialog) {
-            removeDetachedBodyPortalById("lv-block-action-store-mask");
-        }
-        removeDetachedBodyPortalById("lv-block-ai-result-card");
-        removeDetachedBodyPortalsBySelector(
-            ".lv-shared-ba-capsule, .lv-bam, .lv-bam-mobile-mask, .lv-card-badge-pill"
-        );
+        for (const id of ["lv-block-focus-highlight-overlay","lv-shared-block-capsule","lv-block-assistant-portal","lv-block-type-picker-root","lv-block-ai-result-card"]) removeDetachedBodyPortalById(id);
+        if (!opts?.keepStoreDialog) removeDetachedBodyPortalById("lv-block-action-store-mask");
+        removeDetachedBodyPortalsBySelector(".lv-shared-ba-capsule, .lv-bam, .lv-bam-mobile-mask, .lv-card-badge-pill");
     };
 
 function getBlockAssistantHub(): UniversalBlockAssistantHub {

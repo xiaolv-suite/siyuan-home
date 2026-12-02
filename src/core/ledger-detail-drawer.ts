@@ -229,6 +229,42 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
             metaSpan.textContent = summaryParts.join(" · ");
             summarySub.appendChild(metaSpan);
         }
+        if (active === "assets-real") {
+            const costVal = Number(row.cells?.[ref.columns?.amount ?? ""]?.number?.content);
+            const dateVal = String(rawFromValue("date", row.cells?.[ref.columns?.date ?? ""]) ?? "").slice(0, 10);
+            if (Number.isFinite(costVal) && costVal > 0 && /^\d{4}-\d{2}-\d{2}$/.test(dateVal)) {
+                void import("./valuation").then(({ getAssetDepreciationHealth }) => {
+                    if (drawerClosed || !summarySub.isConnected) return;
+                    const depHealth = getAssetDepreciationHealth(costVal, dateVal);
+                    if (depHealth.hasDepreciation && typeof depHealth.netValue === "number") {
+                        const depPill = document.createElement("span");
+                        depPill.className = "lv-pill-badge lv-pill-badge--accent";
+                        depPill.dataset.role = "depreciation-pill";
+                        depPill.textContent = `折旧净值 ¥${formatAmount(depHealth.netValue)}`;
+                        if (depHealth.statusLabel) depPill.title = depHealth.statusLabel;
+                        summarySub.appendChild(depPill);
+                    }
+                }).catch(() => {});
+            }
+        } else if (active === "shopping" && ref.avId) {
+            const targetCell = row.cells?.[ref.columns?.target_amount ?? ""]?.number;
+            const target = targetCell?.isNotEmpty && typeof targetCell.content === "number" ? targetCell.content : undefined;
+            if (target !== undefined && target > 0) {
+                void import("./rowlog").then(async (rl) => {
+                    const logs = await rl.loadRowLogs(plugin);
+                    if (drawerClosed || !summarySub.isConnected) return;
+                    const entries = rl.getEntries<any>(logs, ref.avId!, row.itemID, "deposits");
+                    const saved = entries.reduce((s: number, e: any) => s + (Number(e.amount) || 0), 0);
+                    const pct = Math.min(999, Math.round((saved / target) * 100));
+                    const wishPill = document.createElement("span");
+                    wishPill.className = "lv-pill-badge lv-pill-badge--fresh";
+                    wishPill.dataset.role = "wishlist-savings-pill";
+                    wishPill.textContent = `愿望存钱 ${pct}%`;
+                    wishPill.title = `已存 ¥${formatAmount(saved)} / 目标 ¥${formatAmount(target)}`;
+                    summarySub.appendChild(wishPill);
+                }).catch(() => {});
+            }
+        }
         summaryHead.appendChild(summarySub);
         body.appendChild(summaryHead);
 
@@ -643,8 +679,8 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
             renderFavorsSyncSection,
         }) => {
             renderRxToMedicineButton({ body: paneHistory, row, ref, active, plugin, t, showMessageFn, cellTextFn });
-            renderStockInButton({ body: paneHistory, row, ref, active, plugin, t, DialogCls, showMessageFn, cellTextFn });
-            renderShoppingToAssetButton({ body: paneHistory, row, ref, active, plugin, t, DialogCls, showMessageFn, cellTextFn });
+            renderStockInButton({ body: paneHistory, row, ref, active, plugin, t, DialogCls, dlg, showMessageFn, cellTextFn });
+            renderShoppingToAssetButton({ body: paneHistory, row, ref, active, plugin, t, DialogCls, dlg, showMessageFn, cellTextFn });
             const certRows = active === "certs" && ref.columns?.renewed_to
                 ? (Array.isArray(options.rows) && options.rows.length > 0
                     ? options.rows

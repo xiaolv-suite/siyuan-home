@@ -139,7 +139,7 @@ export async function copyReminderAsTaskBlock(
     try {
         await navigator.clipboard.writeText(text);
         if (targetEl) homeInline(targetEl, t("hub.taskBlockCopied"));
-        showMessage(t("hub.taskBlockCopied"), 3000, "info");
+        else showMessage(t("hub.taskBlockCopied"), 3000, "info");
     } catch {
         showMessage(t("hub.digestCopyFailed"), 3000, "error");
     }
@@ -181,7 +181,7 @@ export async function copyReminderFamilyNotice(
     try {
         await navigator.clipboard.writeText(text);
         if (options?.targetEl) homeInline(options.targetEl, t("hub.familyNoticeCopied"));
-        showMessage(t("hub.familyNoticeCopied"), 2500, "info");
+        else showMessage(t("hub.familyNoticeCopied"), 2500, "info");
     } catch {
         showMessage(t("hub.digestCopyFailed"), 3000, "error");
     }

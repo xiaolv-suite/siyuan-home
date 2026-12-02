@@ -8,7 +8,7 @@ import { runScan, deriveVisible, type ScanResult } from "./scanner";
 import { createRuntimeCacheSnapshot } from "./runtime-snapshot";
 import { deliverPriorityReminderCard } from "./priority-reminder-delivery";
 import { dailyDigest, markNotified, inSilentHours, weeklyPreview, markWeeklyNotified } from "./notify";
-import { homeNotify } from "@/libs/notice";
+import { homeNotify, homeSilent } from "@/libs/notice";
 import { purgeHandled } from "./runtime";
 import { withRuntime } from "./actions";
 import { loadRowLogs } from "@/core/rowlog";
@@ -186,6 +186,7 @@ export class ScannerOrchestrator {
 
             if (!onlySet) {
                 let priorityCardDelivered = false;
+                let prioritySuppressed = false;
                 try {
                     const priorityRes = deliverPriorityReminderCard({
                         reminders: finalScan.reminders,
@@ -197,19 +198,24 @@ export class ScannerOrchestrator {
                         onOpenModule: (m) => this.plugin.openModuleTab(m),
                     });
                     priorityCardDelivered = priorityRes.delivered;
+                    prioritySuppressed = priorityRes.reason === "muted_today" || priorityRes.reason === "in_silent_hours";
                 } catch {
                     /* 优雅降级 */
                 }
 
+                // doc#59：重点卡被静音后严禁穿透回落摘要/逾期/周报卡；同扫描周期最多 1 张提醒卡
+                let cycleCardDelivered = priorityCardDelivered || prioritySuppressed;
+
                 const digest = dailyDigest(finalScan, this.plugin.settings, rt);
                 if (digest.shouldNotify) {
                     markNotified(rt);
-                    if (!priorityCardDelivered && (digest.overdue > 0 || digest.soon > 0)) {
+                    if (!cycleCardDelivered && (digest.overdue > 0 || digest.soon > 0)) {
                         const text = this.plugin
                             .i18nText("notify.digest")
                             .replace("${overdue}", String(digest.overdue))
                             .replace("${soon}", String(digest.soon));
                         homeNotify(text, 6000, "info");
+                        cycleCardDelivered = true;
                     }
                 }
 
@@ -221,12 +227,12 @@ export class ScannerOrchestrator {
                     rt.lastOverdueAlertDate !== today
                 ) {
                     rt.lastOverdueAlertDate = today;
-                    if (!priorityCardDelivered) {
-                        homeNotify(
-                            this.plugin.i18nText("notify.overdue").replace("${n}", String(finalScan.counts.overdue)),
-                            6000,
-                            "error",
-                        );
+                    const overdueText = this.plugin.i18nText("notify.overdue").replace("${n}", String(finalScan.counts.overdue));
+                    if (!cycleCardDelivered) {
+                        homeNotify(overdueText, 6000, "error");
+                        cycleCardDelivered = true;
+                    } else if (!prioritySuppressed) {
+                        homeSilent("reminders", overdueText, "warn");
                     }
                     pushedOverdueAlert = true;
                 }
@@ -236,7 +242,13 @@ export class ScannerOrchestrator {
                 const weekly = weeklyPreview(finalScan, this.plugin.settings, rt);
                 if (weekly.shouldNotify) {
                     markWeeklyNotified(rt);
-                    homeNotify(this.plugin.i18nText("notify.weekly").replace("${n}", String(weekly.upcoming)), 6000, "info");
+                    const weeklyText = this.plugin.i18nText("notify.weekly").replace("${n}", String(weekly.upcoming));
+                    if (!cycleCardDelivered) {
+                        homeNotify(weeklyText, 6000, "info");
+                        cycleCardDelivered = true;
+                    } else if (!prioritySuppressed) {
+                        homeSilent("reminders", weeklyText, "info");
+                    }
                 }
             }
 

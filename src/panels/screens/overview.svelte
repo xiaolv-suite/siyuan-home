@@ -703,7 +703,7 @@
             });
             await navigator.clipboard.writeText(md);
             if (e?.currentTarget) homeInline(e.currentTarget as HTMLElement, t("overview.copyDailyBoardDone"));
-            showMessage(t("overview.copyDailyBoardDone"), 3000, "info");
+            else showMessage(t("overview.copyDailyBoardDone"), 3000, "info");
         } catch {
             showMessage(t("ledger.copyAsImageFail"), 3000, "error");
         }

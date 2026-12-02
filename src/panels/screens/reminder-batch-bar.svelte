@@ -88,8 +88,9 @@
             await navigator.clipboard.writeText(text);
             if (e?.currentTarget) {
                 homeInline(e.currentTarget as HTMLElement, t("hub.batchTasksCopied").replace("${n}", String(selectedList.length)));
+            } else {
+                showMessage(t("hub.batchTasksCopied").replace("${n}", String(selectedList.length)), 3000, "info");
             }
-            showMessage(t("hub.batchTasksCopied").replace("${n}", String(selectedList.length)), 3000, "info");
         } catch {
             showMessage(t("hub.digestCopyFailed"), 3000, "error");
         } finally {
@@ -112,8 +113,9 @@
             await navigator.clipboard.writeText(refsText);
             if (e?.currentTarget) {
                 homeInline(e.currentTarget as HTMLElement, t("hub.batchRefsCopied").replace("${n}", String(selectedList.length)));
+            } else {
+                showMessage(t("hub.batchRefsCopied").replace("${n}", String(selectedList.length)), 3000, "info");
             }
-            showMessage(t("hub.batchRefsCopied").replace("${n}", String(selectedList.length)), 3000, "info");
         } catch {
             showMessage(t("hub.digestCopyFailed"), 3000, "error");
         } finally {
@@ -144,8 +146,9 @@
             await navigator.clipboard.writeText(md);
             if (e?.currentTarget) {
                 homeInline(e.currentTarget as HTMLElement, t("hub.dailyBoardCopied"));
+            } else {
+                showMessage(t("hub.dailyBoardCopied"), 3000, "info");
             }
-            showMessage(t("hub.dailyBoardCopied"), 3000, "info");
         } catch {
             showMessage(t("hub.digestCopyFailed"), 3000, "error");
         } finally {

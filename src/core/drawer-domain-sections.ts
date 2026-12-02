@@ -11,6 +11,7 @@
 
 import { uiIcon } from "@/ui/icons";
 import { bindDialogA11y } from "./dialog-a11y";
+import { navigateToTargetRow, resolveViewTargetLabel, type DrawerShowMessageFn } from "./drawer-conversions";
 
 const mk = (tag: string, cls = "", text = "") => {
     const el = document.createElement(tag);
@@ -330,7 +331,8 @@ export interface RenderParentingFeedingSectionOptions {
     plugin: any;
     t: (k: string) => string;
     DialogCls: any;
-    showMessageFn: (msg: string, timeout?: number, type?: string) => void;
+    dlg?: any;
+    showMessageFn: DrawerShowMessageFn;
     renderLedgerAllFn: (avId: string) => Promise<{ complete: boolean; rows: any[] }>;
     cellTextFn: (cell: any, key?: string) => string;
 }
@@ -340,7 +342,7 @@ export interface RenderParentingFeedingSectionOptions {
  */
 export async function renderParentingFeedingSection(options: RenderParentingFeedingSectionOptions): Promise<void> {
     if (typeof document === "undefined") return;
-    const { body, row, ref, plugin, t, DialogCls, showMessageFn, renderLedgerAllFn, cellTextFn } = options;
+    const { body, row, ref, plugin, t, DialogCls, dlg: parentDlg, showMessageFn, renderLedgerAllFn, cellTextFn } = options;
 
     const catVal = ref.columns?.category ? cellTextFn(row.cells?.[ref.columns.category]) : "";
     if (catVal !== "feeding" && catVal !== t("field.category.opt.feeding")) return;
@@ -437,7 +439,7 @@ export async function renderParentingFeedingSection(options: RenderParentingFeed
                     try {
                         // 经写入网关：分类走 select 双形态（此前单形态数组，内核 3.8.x 落盘为空）
                         const { writeLedgerRow } = await import("./ledger-writer");
-                        const { failed } = await writeLedgerRow({
+                        const { itemID, failed } = await writeLedgerRow({
                             moduleId: "health",
                             target: healthRef,
                             name: foodName,
@@ -448,7 +450,12 @@ export async function renderParentingFeedingSection(options: RenderParentingFeed
                         if (failed.length > 0) {
                             showMessageFn(t("ledger.writePartialFailed").replace("${fields}", failed.map((k) => t(`field.${k}`)).join("、")), 6000, "error");
                         } else {
-                            showMessageFn(t("ledger.recordAllergyDone"), 3000, "info");
+                            showMessageFn(t("ledger.recordAllergyDone"), 4500, "info", itemID ? {
+                                action: {
+                                    label: resolveViewTargetLabel(t),
+                                    onClick: () => navigateToTargetRow(plugin, "health", itemID, parentDlg),
+                                },
+                            } : undefined);
                         }
                     } catch (err) {
                         showMessageFn(t("ledger.recordAllergyFailed").replace("${msg}", err instanceof Error ? err.message : String(err)), 5000, "error");

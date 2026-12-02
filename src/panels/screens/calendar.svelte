@@ -165,8 +165,9 @@
             await navigator.clipboard.writeText(text);
             if (e?.currentTarget) {
                 homeInline(e.currentTarget as HTMLElement, t("hub.batchTasksCopied").replace("${n}", String(dayItems.length)));
+            } else {
+                showMessage(t("hub.batchTasksCopied").replace("${n}", String(dayItems.length)), 2500, "info");
             }
-            showMessage(t("hub.batchTasksCopied").replace("${n}", String(dayItems.length)), 2500, "info");
         } catch {
             showMessage(t("hub.digestCopyFailed"), 3000, "error");
         }
@@ -179,8 +180,9 @@
             await navigator.clipboard.writeText(text);
             if (e?.currentTarget) {
                 homeInline(e.currentTarget as HTMLElement, t("hub.taskBlockCopied"));
+            } else {
+                showMessage(t("hub.taskBlockCopied"), 2500, "info");
             }
-            showMessage(t("hub.taskBlockCopied"), 2500, "info");
         } catch {
             showMessage(t("hub.digestCopyFailed"), 3000, "error");
         }

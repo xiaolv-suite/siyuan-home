@@ -90,6 +90,36 @@ export function canSubmitRecord(
     return true;
 }
 
+export const CERT_COMMON_KEEP_KEYS = new Set([
+    "name", "member", "expiry", "status",
+    "x_cert_holder_name", "holder_no", "issue_date",
+    "x_cert_valid_from", "issuance_rule", "store_place",
+    "location", "copy_location", "note",
+]);
+
+/** 仅当证件私有字段或专属附件已有输入（或已生成草稿行ID）时才阻塞切换证件类型，顺畅“先填名称再选证件类型”录入流 */
+export function hasCertExclusiveDraft(
+    form: Record<string, any>,
+    certificateFiles: Record<string, File[]>,
+    uploadedCertificateFiles: Record<string, any[]>,
+    pendingItemID?: string | null,
+): boolean {
+    if (pendingItemID) return true;
+    const hasPrivateField = Object.entries(form ?? {}).some(([key, value]) => {
+        if (key === "category" || CERT_COMMON_KEEP_KEYS.has(key)) return false;
+        if (Array.isArray(value)) return value.length > 0;
+        return value !== undefined && value !== "" && value !== false;
+    });
+    if (hasPrivateField) return true;
+    const hasExclusiveFile = Object.entries(certificateFiles ?? {}).some(
+        ([key, files]) => key !== "attachments" && Array.isArray(files) && files.length > 0,
+    );
+    if (hasExclusiveFile) return true;
+    return Object.entries(uploadedCertificateFiles ?? {}).some(
+        ([key, files]) => key !== "attachments" && Array.isArray(files) && files.length > 0,
+    );
+}
+
 /** 切换证件分类时的草稿拦截与保留字段重构 */
 export function prepareCategoryChange(
     category: string,
@@ -107,14 +137,8 @@ export function prepareCategoryChange(
     if (lastCategory && category !== lastCategory && hasDraft) {
         return { blocked: true };
     }
-    const keep = new Set([
-        "name", "member", "expiry", "status",
-        "x_cert_holder_name", "holder_no", "issue_date",
-        "x_cert_valid_from", "issuance_rule", "store_place",
-        "location", "copy_location", "note",
-    ]);
     const newForm = {
-        ...Object.fromEntries(Object.entries(currentForm).filter(([key]) => keep.has(key))),
+        ...Object.fromEntries(Object.entries(currentForm).filter(([key]) => CERT_COMMON_KEEP_KEYS.has(key))),
         category,
     };
     const newFiles = Object.fromEntries(Object.entries(currentFiles).filter(([key]) => key === "attachments"));

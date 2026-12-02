@@ -1753,6 +1753,7 @@
   "ledger.shoppingToAssetIntro": "基于当前购物记录的信息，在实物资产库中新建一件耐用物品档案。",
   "ledger.shoppingToAssetDone": "已成功在实物资产中建档：${name}",
   "ledger.shoppingToAssetDoneShort": "已建档到资产",
+  "ledger.viewTargetRow": "查看目标行",
   "ledger.assetValuationReport": "实物资产估值汇总",
   "ledger.assetInitialCost": "购入总成本",
   "ledger.assetCurrentValuation": "当前总估值",

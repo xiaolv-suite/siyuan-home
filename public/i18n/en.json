@@ -1753,6 +1753,7 @@
   "ledger.shoppingToAssetIntro": "Create a new durable asset record in Real Assets from this purchase.",
   "ledger.shoppingToAssetDone": "Real asset record created: ${name}",
   "ledger.shoppingToAssetDoneShort": "Asset created",
+  "ledger.viewTargetRow": "View target row",
   "ledger.assetValuationReport": "Asset Valuation",
   "ledger.assetInitialCost": "Initial cost",
   "ledger.assetCurrentValuation": "Current valuation",

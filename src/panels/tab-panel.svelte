@@ -506,6 +506,7 @@
         const onSettingsReplaced = (event: Event) => {
             const detail = (event as CustomEvent<{ plugin?: HomePluginLike }>).detail;
             if (detail?.plugin && detail.plugin !== plugin) return;
+            plugin.ledgerEpoch = (plugin.ledgerEpoch ?? 0) + 1;
             listener();
         };
         (plugin.hubListeners as Set<() => void>).add(listener);

@@ -32,7 +32,7 @@ import {
     HOME_STORAGE_PREFIX,
     snapshotPendingShardQueuesToOutboxSync,
 } from "@/core/diary-envelope";
-import { saveRuntime } from "@/core/hub/runtime-store";
+import { saveRuntime, semanticRuntimeFingerprint } from "@/core/hub/runtime-store";
 import { createSingleFlightUntilStable } from "@/core/single-flight";
 import { initPluginBootstrap } from "@/core/hub/plugin-bootstrap";
 import { formatUserKernelError } from "@/core/siyuan-transport";
@@ -61,6 +61,7 @@ export default class LvHomePlugin extends Plugin {
     schemaCatalog: Record<string, any> = SCHEMA_CATALOG;
     hubListeners = new Set<() => void>();
     scanSeq = 0;
+    ledgerEpoch = 0;
     activeLedger = "certs";
     pendingScreen?: string;
     panelScreenSwitch?: (screen: string) => void;
@@ -284,7 +285,7 @@ export default class LvHomePlugin extends Plugin {
     async onDataChanged(reason?: string) {
         if (this.isUnloading) return;
         const prev = this.settings;
-        const prevRuntimeJson = JSON.stringify(this.runtime ?? null);
+        const prevRuntimeFp = this.runtime ? semanticRuntimeFingerprint(this.runtime) : "";
         try {
             // B4：读取前主动清除 this.data 内存缓存，避免思源远端删文件或同步后仍读旧内存
             if (this.data && typeof this.data === "object") {
@@ -296,7 +297,8 @@ export default class LvHomePlugin extends Plugin {
             const nextRuntime = await loadRuntime(this);
             if (this.isUnloading) return;
             const changed = JSON.stringify(prev) !== JSON.stringify(next);
-            const runtimeChanged = prevRuntimeJson !== JSON.stringify(nextRuntime ?? null);
+            const nextRuntimeFp = nextRuntime ? semanticRuntimeFingerprint(nextRuntime) : "";
+            const runtimeChanged = prevRuntimeFp !== nextRuntimeFp;
             if (changed) {
                 this.settings = next;
             }
@@ -305,6 +307,7 @@ export default class LvHomePlugin extends Plugin {
                 this.initScanFromCache();
             }
             if (changed || runtimeChanged) {
+                this.ledgerEpoch += 1;
                 this.emitHubChanged();
             }
             if (reason === "overwrite") {

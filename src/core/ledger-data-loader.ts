@@ -5,6 +5,41 @@
 import { renderLedgerAll } from "@/core/siyuan";
 import type { ActivityTarget } from "@/core/activity";
 
+export function shouldShowLedgerSkeleton(opts: {
+    isModuleSwitch: boolean;
+    forceSkeleton: boolean;
+    loadedLedgerKey: string;
+    currentKey: string;
+}): boolean {
+    return opts.isModuleSwitch || opts.forceSkeleton || opts.loadedLedgerKey !== opts.currentKey;
+}
+
+export function computeColumnsSig(columns?: Record<string, string>): string {
+    if (!columns || typeof columns !== "object") return "";
+    return Object.entries(columns)
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([k, v]) => `${k}=${v}`)
+        .join(",");
+}
+
+export function buildLedgerTriggerKey(opts: {
+    active: string;
+    avId?: string;
+    columnsSig?: string;
+    ledgerEpoch?: number;
+    scanSig?: string;
+    pendingRequestId?: string;
+}): string {
+    return [
+        opts.active,
+        opts.avId ?? "",
+        opts.columnsSig ?? "",
+        String(opts.ledgerEpoch ?? 0),
+        opts.scanSig ?? "",
+        opts.pendingRequestId ?? "",
+    ].join("|");
+}
+
 export interface FetchLedgerDatasetOptions {
     avId?: string;
     moduleId: string;

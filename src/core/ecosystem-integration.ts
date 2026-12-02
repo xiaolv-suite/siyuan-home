@@ -2,7 +2,7 @@ import { mountLvHomeBridge } from "@/bridge/external-bridge";
 import { registerRaikiriModuleSafely } from "@/libs/ecosystem-bridge-kit";
 import type { IDisposable } from "./disposer";
 
-const PLUGIN_VERSION = typeof __PLUGIN_VERSION__ !== "undefined" ? __PLUGIN_VERSION__ : "2026.12.2";
+const PLUGIN_VERSION = typeof __PLUGIN_VERSION__ !== "undefined" ? __PLUGIN_VERSION__ : "2026.12.3";
 
 export interface EcosystemIntegrationOptions {
     plugin: any;
@@ -46,6 +46,7 @@ export function initEcosystemIntegration(options: EcosystemIntegrationOptions): 
     let speedSwitchRetry: number | undefined;
     let homeModuleDisposer: (() => void) | undefined;
     let lastCheckinPull = 0;
+    let checkinPulledOnce = false;
     const WS_RESCAN_MIN_MS = 60 * 1000;
 
     const pullCheckinSummary = async (): Promise<void> => {
@@ -60,13 +61,31 @@ export function initEcosystemIntegration(options: EcosystemIntegrationOptions): 
             if (!ready) return;
             const summary = checkin.getStrengthSummary({ windowDays: 30 });
             if (!summary?.items?.length) return;
+            const nextItems = summary.items.slice(0, 5); // 有界：top 5
+            const prev = plugin.runtime?.lastCheckinSummary;
+            const prevFingerprint = prev
+                ? JSON.stringify({ windowDays: prev.windowDays, items: prev.items })
+                : "";
+            const nextFingerprint = JSON.stringify({ windowDays: summary.windowDays, items: nextItems });
+            if (prevFingerprint === nextFingerprint) {
+                checkinPulledOnce = true;
+                return;
+            }
+            if (!plugin.runtime) plugin.runtime = {};
+            const prevSummary = plugin.runtime.lastCheckinSummary;
             plugin.runtime.lastCheckinSummary = {
-                items: summary.items.slice(0, 5), // 有界：top 5
+                items: nextItems,
                 windowDays: summary.windowDays,
                 pulledAt: Date.now(),
             };
-            const { saveRuntime } = await import("@/core/hub/runtime-store");
-            await saveRuntime(plugin, plugin.runtime);
+            try {
+                const { saveRuntime } = await import("@/core/hub/runtime-store");
+                await saveRuntime(plugin, plugin.runtime);
+            } catch (saveErr) {
+                plugin.runtime.lastCheckinSummary = prevSummary;
+                throw saveErr;
+            }
+            checkinPulledOnce = true;
             emitHubChanged();
         } catch (e) {
             console.warn("[LvHome] checkin summary pull failed:", e instanceof Error ? e.message : e);
@@ -211,11 +230,31 @@ export function initEcosystemIntegration(options: EcosystemIntegrationOptions): 
             const attempts = Number(detail.attempts);
             const generatedAt = Number(detail.generatedAt);
             if (![streak, accuracy, attempts, generatedAt].every((n) => Number.isFinite(n))) return;
+            const prev = plugin.runtime?.lastExamStats;
+            if (
+                prev &&
+                prev.streak === streak &&
+                prev.accuracy === accuracy &&
+                prev.attempts === attempts
+            ) {
+                return;
+            }
+            let updated = false;
             void import("@/core/hub/actions")
                 .then((m) => m.withRuntime(plugin, (rt) => {
+                    const cur = rt.lastExamStats;
+                    if (
+                        cur &&
+                        cur.streak === streak &&
+                        cur.accuracy === accuracy &&
+                        cur.attempts === attempts
+                    ) {
+                        return;
+                    }
                     rt.lastExamStats = { streak, accuracy, attempts, generatedAt };
+                    updated = true;
                 }, { allowInGuestMode: true }))
-                .then(() => { emitHubChanged(); })
+                .then(() => { if (updated) emitHubChanged(); })
                 .catch(() => undefined);
         };
         window.addEventListener("lv-exam:stats", examStatsHandler);
@@ -266,9 +305,11 @@ export function initEcosystemIntegration(options: EcosystemIntegrationOptions): 
         };
         window.addEventListener("tm:task-completed", taskHorizonCompletedHandler);
 
-        // 启动时拉取一次
+        // 启动时拉取一次（3s 成功后跳过 5s 冗余兜底拉取）
         checkinPullTimers.push(window.setTimeout(() => void pullCheckinSummary(), 3000));
-        checkinPullTimers.push(window.setTimeout(() => void pullCheckinSummary(), 5000));
+        checkinPullTimers.push(window.setTimeout(() => {
+            if (!checkinPulledOnce) void pullCheckinSummary();
+        }, 5000));
 
         ensureSpeedSwitchActions();
     }

@@ -26,11 +26,13 @@ export interface IHomeUIContext {
     panelScreenSwitch?: (screen: string) => void;
     pendingActivityTarget?: ActivityTarget;
     openActivityTarget?: (target: Omit<ActivityTarget, "requestId">) => void;
+    ledgerEpoch?: number;
     loadData(storage: string): Promise<any>;
     saveData(storage: string, data: any): Promise<void>;
 
     // 动作流转与派发
     emitHubChanged?(): void;
+    notifyHubChanged?(): Promise<void>;
     refreshHub(only?: string | string[], force?: boolean): Promise<ScanResult>;
     ensureCoreLedgers(): Promise<ProvisioningReport>;
     adoptHistoryLedgers?(): Promise<any>;

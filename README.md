@@ -8,10 +8,10 @@
 
 家庭私有资料沉淀 · 成员中心视角 · 客观规则衍生提醒 · 闭环业务办理
 
-**当前版本：v2026.12.2** ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
+**当前版本：v2026.12.3** ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.2-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.3-blue)](./CHANGELOG.md)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
 [![License: MIT](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
 
@@ -25,13 +25,15 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.2 · 2026-12-02 Wave 1B 写月分片与底座体验升级版）
+## 🚀 本次更新要点（v2026.12.3 · 2026-12-02 紧急热修与样式隔离升级版）
 
-- **写月分片账本与业务链路打磨**：加固 `diary-envelope.ts` 分片账本、`pagehide`/Outbox 交错时序与消费对账，修复财务汇总、台账分类切换与抽屉联动细节；
-- **全生态 `lv-kit` Wave 1B 底座升级**：同步 `doc#59` 通知极简改造（单卡 1 行、禁用默认 `autoSnooze`）、7 项罗盘失效修复与日记「🐴 小驴记录」默认展开开关，保持 `disabledInPublish: true` 与 0 `:has(`。
+- **空台账高频闪烁双层根治**：引入 `loadedLedgerKey` 静默刷新不回闪机制，并以语义指纹切断缓存命中/跨插件同值/自激 `ws-main` 与 `onDataChanged` 高频广播，彻底消除证件管理等空台账在「台账为空」与骨架屏间频闪；
+- **全生态 `lv-kit` 样式隔离与罗盘自愈**：同步 `lv-notice-kit.ts` 与 `lv-kit-compass.js` 热修（独立 `<style id="lv-chunk-style-...">`、单调版本防降级与打开入口自愈重注），保持 `disabledInPublish: true` 与 0 `:has(`。
 
 <details>
-<summary>展开查看历史版本更新记录（v2026.12.1 及更早版本 · 完整记录见 CHANGELOG.md）</summary>
+<summary>展开查看历史版本更新记录（v2026.12.2 及更早版本 · 完整记录见 CHANGELOG.md）</summary>
+
+- **v2026.12.2**：生态 Wave 1B（2026.12.2）写月分片账本与业务链路打磨、对账卡片、`doc#59` 通知极简改造与 7 项罗盘失效修复。
 
 - **v2026.12.1**：生态 Wave 1A（2026.12.1）安全加固与底座全链路收口 · 不可伪造生态桥凭据、可重入跨窗互斥锁与 `12-01` 空日记安全清理向导。
 

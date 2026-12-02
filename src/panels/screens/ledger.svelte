@@ -16,7 +16,12 @@
     import LedgerEmptyState from "./ledger-empty-state.svelte";
     import LedgerSaveStatus from "./ledger-save-status.svelte";
     import LedgerMissingColsBanner from "./ledger-missing-cols-banner.svelte";
-    import { fetchLedgerDataset } from "@/core/ledger-data-loader";
+    import {
+        fetchLedgerDataset,
+        shouldShowLedgerSkeleton,
+        computeColumnsSig,
+        buildLedgerTriggerKey,
+    } from "@/core/ledger-data-loader";
     import { executeLedgerExportAction } from "@/core/ledger-export";
     import { dispatchLedgerModal } from "@/core/ledger-modals";
     import { openLedgerDetailDrawer } from "@/core/ledger-detail-drawer";
@@ -82,6 +87,7 @@
     let loadError = $state("");
     let loadRequest = 0;
     let loadController: AbortController | undefined;
+    let loadedLedgerKey = "";
     let rebuilding = $state(false);
     let exporting = $state(false);
     let printing = $state(false);
@@ -433,20 +439,28 @@
         }
     }
 
-    async function load(isModuleSwitch = false) {
+    async function load(isModuleSwitch = false, forceSkeleton = false) {
         const avID = ref?.avId ?? plugin.settings?.dbRefs?.[active]?.avId;
+        const currentKey = `${active}:${avID ?? ""}`;
         const request = ++loadRequest;
         loadController?.abort();
         const controller = new AbortController();
         loadController = controller;
         loadError = "";
+        const showSkeleton = shouldShowLedgerSkeleton({
+            isModuleSwitch,
+            forceSkeleton,
+            loadedLedgerKey,
+            currentKey,
+        });
         if (isModuleSwitch) {
             rows = [];
             avCols = [];
-            loading = true;
-        } else if (rows.length === 0) {
+        }
+        if (showSkeleton) {
             loading = true;
         }
+        let aborted = false;
         try {
             const res = await fetchLedgerDataset({
                 avId: avID,
@@ -464,7 +478,10 @@
                     showMessage(t("activity.navigationUnavailable"), 4000, "error");
                 },
             });
-            if (request !== loadRequest) return;
+            if (request !== loadRequest) {
+                aborted = true;
+                return;
+            }
             rows = res.rows;
             avCols = res.columns;
             if (res.error) {
@@ -475,7 +492,10 @@
                 }
             }
         } catch (e) {
-            if (controller.signal.aborted || (e instanceof Error && (e.name === "RequestSupersededError" || e.name === "RequestAbortedError"))) return;
+            if (controller.signal.aborted || (e instanceof Error && (e.name === "RequestSupersededError" || e.name === "RequestAbortedError"))) {
+                aborted = true;
+                return;
+            }
             if (request === loadRequest && avID === ref?.avId) {
                 loadError = t("ledger.readFailed").replace("${msg}", errText(e));
                 if (plugin.pendingActivityTarget?.moduleId === active) {
@@ -485,12 +505,16 @@
             }
         } finally {
             if (request === loadRequest) {
+                if (!aborted) {
+                    loadedLedgerKey = currentKey;
+                }
                 loadController = undefined;
                 loading = false;
             }
         }
     }
     let lastLoadedActive = "";
+    let lastLoadedTriggerKey = "";
     $effect(() => {
         void version;
         const propChanged = propActiveLedger !== lastPropActiveLedger;
@@ -510,10 +534,22 @@
     });
     $effect(() => {
         void version;
-        void plugin.scan?.scannedAt;
-        void ref?.avId;
-        void plugin.pendingActivityTarget?.requestId;
         const currentActive = active;
+        const scanSig = plugin.scan?.byModule?.[currentActive]?.at ?? plugin.scan?.scannedAt ?? "";
+        const avId = ref?.avId ?? "";
+        const columnsSig = computeColumnsSig(ref?.columns);
+        const ledgerEpoch = plugin.ledgerEpoch ?? 0;
+        const pendingRequestId = plugin.pendingActivityTarget?.requestId ?? "";
+        const triggerKey = buildLedgerTriggerKey({
+            active: currentActive,
+            avId,
+            columnsSig,
+            ledgerEpoch,
+            scanSig,
+            pendingRequestId,
+        });
+        if (triggerKey === lastLoadedTriggerKey) return;
+        lastLoadedTriggerKey = triggerKey;
         const isSwitch = currentActive !== lastLoadedActive;
         lastLoadedActive = currentActive;
         // 严禁在 $effect 同步帧内直接追踪 load() 内部的 rows/loading 读写，
@@ -811,7 +847,7 @@
         {searchText}
         {rebuilding}
         {t}
-        onLoad={() => void load()}
+        onLoad={() => void load(false, true)}
         onOpenSettings={() => plugin.openSetting()}
         onRebuildLedger={rebuildLedger}
         onOpenBindDoc={openBindExistingDocModal}

@@ -1,3 +1,11 @@
+## v2026.12.3 - 2026-12-02
+
+### 生态 2026.12.3 紧急热修 · 空台账高频闪烁双层根治与 `lv-kit` 跨版本样式隔离
+> 承接 `v2026.12.2` 统一日历版本序列，全生态 8 款插件同步晋级 `2026.12.3`。
+
+- **根治证件管理等空台账每 `0.2~0.6s` 频繁闪烁双层根因**：引入 `loadedLedgerKey` 静默刷新不回闪机制（`shouldShowLedgerSkeleton`），并通过缓存命中、跨插件同值与自激 `ws-main`/`onDataChanged` 语义指纹切断高频广播震荡；
+- **全生态 `lv-kit` 样式隔离与罗盘自愈**：同步 `lv-notice-kit.ts` 与 `lv-kit-compass.js` 热修（独立 `<style id="lv-chunk-style-...">`、严格版本防降级、`data-lv-chunks` 升级迁移与打开入口自愈重注），保持 `disabledInPublish: true` 与 0 `:has(`。
+
 ## v2026.12.2 - 2026-12-02
 
 ### 生态 Wave 1B（2026.12.2）写月分片账本、对账卡片与 `doc#59` 通知极简收口

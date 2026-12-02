@@ -24,7 +24,7 @@ import {
 
 export { isHomeVaultRegistered, scheduleHomeVaultBackup };
 
-const PLUGIN_VERSION = typeof __PLUGIN_VERSION__ !== "undefined" ? __PLUGIN_VERSION__ : "2026.12.2";
+const PLUGIN_VERSION = typeof __PLUGIN_VERSION__ !== "undefined" ? __PLUGIN_VERSION__ : "2026.12.3";
 
 const SECRET_FIELD_EXACT_RX =
     /^(?:api[-_]?key|fallback[-_]?key|access[-_]?token|refresh[-_]?token|auth[-_]?token|bearer[-_]?token|gist[-_]?token|bot[-_]?token|client[-_]?secret|app[-_]?secret|secret[-_]?key|private[-_]?key|password|passwd|credential|aiKey|backupKey|wereadApiKey|wereadIntegration|webhookUrl|barkUrl|token|secret)$/i;
@@ -526,6 +526,7 @@ export async function restoreHomeSnapshotMerge(plugin: any, incoming: Record<str
             await saveRowLogs(plugin, mergedLogs);
         }
 
+        plugin.ledgerEpoch = (plugin.ledgerEpoch ?? 0) + 1;
         plugin.emitHubChanged?.();
         plugin.refreshHub?.(undefined, true)?.catch?.(() => undefined);
         return true;

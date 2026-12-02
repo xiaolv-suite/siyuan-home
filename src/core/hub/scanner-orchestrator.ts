@@ -98,7 +98,6 @@ export class ScannerOrchestrator {
         if (!onlySet && !force && this.lastScanAt && Date.now() - this.lastScanAt < ScannerOrchestrator.FULL_SCAN_MIN_MS) {
             const cached = this.plugin.scan;
             if (cached) {
-                this.plugin.emitHubChanged();
                 return cached;
             }
         }

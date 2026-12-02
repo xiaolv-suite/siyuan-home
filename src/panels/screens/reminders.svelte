@@ -471,7 +471,7 @@
             }).catch((e) => showMessage(t("hub.preferenceSaveFailed").replace("${msg}", errText(e)), 5000, "error"));
         }}
         onComplete={(r: Reminder) => runReminderAction(() => plugin.complete(r), `calendar:${r.id}`)}
-        onTogglePin={(r: Reminder) => runReminderAction(async () => { await toggleReminderPin(plugin, r.id); await plugin.refreshHub(); }, `calendar:pin:${r.id}`)}
+        onTogglePin={(r: Reminder) => runReminderAction(async () => { await toggleReminderPin(plugin, r.id); await (plugin.notifyHubChanged ? plugin.notifyHubChanged() : plugin.emitHubChanged?.()); }, `calendar:pin:${r.id}`)}
         isPinnedFn={(r: Reminder) => isPinned(r)}
         onLocate={(r: Reminder) => plugin.showTabDocs(plugin.settings.dbRefs[r.moduleId]?.docId, r.rowId)}
         onAddMemo={(title: string, due: string, options?: any) => plugin.addMemo(title, due, options)}
@@ -508,7 +508,7 @@
         onRenew={renewDialog}
         onSchedulePlan={schedulePlanDialog}
         onCopyTask={copyAsTaskBlock}
-        onTogglePin={(rem) => runReminderAction(async () => { await toggleReminderPin(plugin, rem.id); await plugin.refreshHub(); }, rem.id)}
+        onTogglePin={(rem) => runReminderAction(async () => { await toggleReminderPin(plugin, rem.id); await (plugin.notifyHubChanged ? plugin.notifyHubChanged() : plugin.emitHubChanged?.()); }, rem.id)}
         onQuickPlanToday={quickPlanToday}
         onSnooze={snoozeMenu}
         onEditMemo={editMemoDialog}

@@ -1,5 +1,44 @@
 import { getCleanBlockText } from "../libs/lv-notice-kit";
 
+const SELF_STORAGE_PATH_RE = /(?:^|[\\/])(?:data[\\/])?storage[\\/]petal[\\/]siyuan-home(?:[\\/]|$)|(?:^|[\\/])siyuan-home[\\/](?:hub-runtime|settings|rowlogs|backup[^\\/]*)\.json(?:$|[?#\s])|(?:^|[\\/])hub-runtime\.json(?:$|[?#\s])|^petal[\\/]siyuan-home(?:[\\/]|$)|^hub-runtime\.json$/i;
+const SELF_STORAGE_FIELDS = new Set(["path", "file", "filePath", "filepath", "storage", "storagePath", "key", "name", "plugin", "pluginName"]);
+
+function isSelfStorageString(val: string, field?: string): boolean {
+    const trimmed = val.trim();
+    if (!trimmed) return false;
+    if (SELF_STORAGE_PATH_RE.test(trimmed)) return true;
+    if ((field === "plugin" || field === "pluginName" || field === "storage") && trimmed === "siyuan-home") {
+        return true;
+    }
+    return false;
+}
+
+function isSelfStorageWsPayload(data: unknown, depth = 0, seen?: Set<object>): boolean {
+    if (!data || depth > 6) return false;
+    if (typeof data === "string") {
+        return isSelfStorageString(data);
+    }
+    if (typeof data !== "object") return false;
+    const visited = seen ?? new Set<object>();
+    if (visited.has(data)) return false;
+    visited.add(data);
+    if (Array.isArray(data)) {
+        return data.some((item) => isSelfStorageWsPayload(item, depth + 1, visited));
+    }
+    for (const [k, v] of Object.entries(data as Record<string, unknown>)) {
+        if (typeof v === "string") {
+            if (SELF_STORAGE_FIELDS.has(k) && isSelfStorageString(v, k)) {
+                return true;
+            }
+        } else if (v && typeof v === "object") {
+            if (isSelfStorageWsPayload(v, depth + 1, visited)) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 export interface PluginContextMenusOptions {
     plugin: any;
     eventBus: any;
@@ -169,14 +208,14 @@ export function registerPluginContextMenus(options: PluginContextMenusOptions): 
         const isRelevant = cmd === "databaseIndexCommit" || cmd === "dataChanges";
         if (!isRelevant) return;
 
-        if (detail.data) {
-            const dataStr = typeof detail.data === "string" ? detail.data : "";
-            if (dataStr && (dataStr.includes("siyuan-home") || dataStr.includes("hub-runtime") || dataStr.includes("petal"))) {
-                return;
-            }
+        if (detail.data && isSelfStorageWsPayload(detail.data)) {
+            return;
         }
         lastWsRescan = Date.now();
-        refreshHub().catch((e: unknown) => console.warn("[LvHome] ws rescan failed:", e));
+        if (plugin && typeof plugin === "object") {
+            plugin.ledgerEpoch = (plugin.ledgerEpoch ?? 0) + 1;
+        }
+        refreshHub(undefined, true).catch((e: unknown) => console.warn("[LvHome] ws rescan failed:", e));
     };
     eventBus.on("ws-main", wsHandler);
 

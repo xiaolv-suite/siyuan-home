@@ -1,4 +1,4 @@
-> **Production Readiness**: **v2026.12.2** is guarded by 247+ test suites (1,603+ automated tests) and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
+> **Production Readiness**: **v2026.12.3** is guarded by 247+ test suites (1,603+ automated tests) and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
 
 <div align="center">
 
@@ -8,7 +8,7 @@
 **Private Family Archive · Member-Centric Perspective · Fact-Derived Expiry Reminders · Closed-Loop Action Workflow**
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.2-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.3-blue)](./CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-1273%20passed-brightgreen)](./CHANGELOG.md)
 [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
 
@@ -20,10 +20,10 @@
 
 ---
 
-## 🚀 What's New in v2026.12.2 (2026-12-02 Wave 1B Sharding & Kit UX Release)
+## 🚀 What's New in v2026.12.3 (2026-12-02 Hotfix & Style Isolation Release)
 
-- **Monthly-Sharded Diary Ledger & Outbox Timing**: Hardened `diary-envelope.ts` sharding, `pagehide`/Outbox interleaving, household finance reconciliation, and ledger drawer flows;
-- **Shared `lv-kit` Wave 1B Upgrade**: Synced `doc#59` minimalist notifications (1-line card, disabled default `autoSnooze`), 7 Compass fixes, and default-expanded `🐴 小驴记录` diary toggle while keeping `disabledInPublish: true` and zero `:has(`.
+- **Empty-Ledger Flicker Root-Cause Fix**: Added `loadedLedgerKey` silent background refresh (no skeleton re-flash) and semantic fingerprinting across cache hits, unchanged cross-plugin broadcasts, and self-triggered `ws-main`/`onDataChanged` events;
+- **Shared `lv-kit` Style Isolation & Compass Self-Healing**: Synced `lv-notice-kit.ts` and `lv-kit-compass.js` hotfix (isolated `<style id="lv-chunk-style-...">`, monotonic version guard, legacy migration, and automatic CSS re-injection) while keeping `disabledInPublish: true` and zero `:has(`.
 
 ---
 

@@ -319,6 +319,9 @@ export async function executeMicroDecomposition(
 
     // 5. 刷新状态机并触发徽记/badge 刷新
     try {
+        if (plugin?.notifyHubChanged) {
+            await plugin.notifyHubChanged();
+        }
         if (plugin?.refreshHub) {
             await plugin.refreshHub();
         }

@@ -721,7 +721,7 @@ function getChunkInstanceMap(): Map<string, any> {
     return (w.__LV_KIT_CHUNK_INSTANCES__ = map);
 }
 
-const CK_AI = "lv-kit-ai-hub", CK_BA = "lv-kit-ba-store", CK_CMP = "lv-kit-compass", CK_REC = "lv-kit-reconcile", CK_VLT = "lv-kit-vault";
+const CK_AI = "lv-kit-ai-hub", CK_BA = "lv-kit-ba-store", CK_CMP = "lv-kit-compass", CK_REC = "lv-kit-reconcile", CK_VLT = "lv-kit-vault", BRIDGE_REV = 214;
 
 function buildChunkHostBridge(): any {
     const w = typeof window !== "undefined" ? window : ({} as any);
@@ -739,6 +739,7 @@ function buildChunkHostBridge(): any {
         typeof clearInterval === "function" ? clearInterval : w.clearInterval,
     ];
     return {
+        bridgeRev: BRIDGE_REV, pushDiagError,
         window: w, document: d, localStorage: getSafeLocalStorage(),
         Date: gOrW("Date"), location: gOrW("location"), navigator: gOrW("navigator"), fetch: gOrW("fetch", true),
         setTimeout: setT, clearTimeout: clrT, setInterval: setI, clearInterval: clrI,
@@ -797,8 +798,10 @@ function initializeChunkEntry(chunkName: string, entry: any): any {
     const existing = instMap.get(chunkName);
     const entryProto = typeof entry.protocol === "number" ? entry.protocol : 0;
     const existingProto = typeof existing?.version === "number" ? existing.version : (typeof existing?.protocol === "number" ? existing.protocol : 0);
-    if (existing && (entryProto <= 0 || existingProto >= entryProto)) return existing;
+    const existingRev = typeof existing?.__lvBridgeRev === "number" ? existing.__lvBridgeRev : 0;
+    if (existing && (entryProto <= 0 || existingProto >= entryProto) && (existingProto > PROTOCOL_VERSION || existingRev >= BRIDGE_REV)) return existing;
     const instance = typeof entry.init === "function" ? entry.init(buildChunkHostBridge()) : entry;
+    if (instance && typeof instance === "object") instance.__lvBridgeRev = BRIDGE_REV;
     instMap.set(chunkName, instance);
     return instance;
 }
@@ -846,7 +849,8 @@ function getInitializedChunkSync<T = any>(chunkName: string): T | null {
         const reg = readGlobalChunkReg();
         const regProto = typeof reg?.protocol === "number" ? reg.protocol : 0;
         const curProto = typeof existingInst?.version === "number" ? existingInst.version : (typeof existingInst?.protocol === "number" ? existingInst.protocol : 0);
-        if (!reg || regProto <= curProto) return existingInst as T;
+        const curRev = typeof existingInst?.__lvBridgeRev === "number" ? existingInst.__lvBridgeRev : 0;
+        if (!reg || (regProto <= curProto && (curProto > PROTOCOL_VERSION || curRev >= BRIDGE_REV))) return existingInst as T;
         return initializeChunkEntry(chunkName, reg) as T;
     }
     const preReg = readGlobalChunkReg();

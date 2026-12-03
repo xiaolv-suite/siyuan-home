@@ -8,28 +8,33 @@
 
 家庭私有资料沉淀 · 成员中心视角 · 客观规则衍生提醒 · 闭环业务办理
 
-**当前版本：v2026.12.4** ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
+**当前版本：v2026.12.5** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.4-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.5-blue)](./CHANGELOG.md)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
+[![Docs](https://img.shields.io/badge/官网文档-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License: MIT](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
 
-[⬇️ 下载安装](#-兼容宿主版本与安装方式) · [🚀 快速上手](#-三步快速上手first-3-minutes) · [🖥️ 面板用途](#-各主要面板用途) · [⚙️ 设置参考](#-设置项全景说明含默认值与影响) · [⌨️ 快捷键](#-快捷键速查表) · [🔒 隐私说明](#-数据存放位置与隐私声明)
+[📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) · [⬇️ 下载安装](#-兼容宿主版本与安装方式) · [🚀 快速上手](#-三步快速上手first-3-minutes) · [🖥️ 面板用途](#-各主要面板用途) · [⚙️ 设置参考](#-设置项全景说明含默认值与影响) · [⌨️ 快捷键](#-快捷键速查表) · [🔒 隐私说明](#-数据存放位置与隐私声明)
 
 <br/>
 
-<img src="preview.png" alt="小驴管家界面预览" width="880" />
+<img src="preview.png" alt="小驴管家实机界面预览" width="880" />
 
 </div>
 
 ---
 
-## 🚀 本次更新要点（v2026.12.4 · 2026-12-02 生态 Wave 2 实体建档与体验升级版）
+## 🚀 本次更新要点（v2026.12.5 · 2026-12-03 生态罗盘动作坞与实机焕新版）
 
-- **10 张核心实体台账一物一档与 3 步无损迁移向导**：实现一物一档 `.sy` 绑定（`entity-doc-binding.ts`）、3 步无损迁移（Dry-Run / 冲突队列 / 总账核对单 + 30 天 SHA-256 回滚）、回收站双栈恢复、`rowlogs.json` 退役与统一访客脱敏；
-- **`siyuan-home#9` 农历生日提醒根治与 UI 修复**：消除农历生日二次转农历偏差，修复 681–900px 导航真空与向导 Esc 交互；
-- **全生态 `lv-kit` Wave 2 底座升级**：同步 AV 主键分流与同加密边界/孤儿清理、诊断分离、3.9 原生闪卡图标避让、桌面块助手去延迟、端口防复位与 390px 防溢出，保持 `disabledInPublish: true` 与 0 `:has(`。
+- **10 张核心实体台账一物一档与 3 步无损迁移向导**：实现一物一档 `.sy` 绑定（`entity-doc-binding.ts`）、3 步无损迁移（Dry-Run / 冲突队列 / 总账核对单 + 30 天 SHA-256 回滚）、双栈回收站恢复、`rowlogs.json` 退役与统一访客脱敏（`guest-redaction.ts`）；
+- **`siyuan-home#9` 农历生日专用选择器与提醒根治**：内置农历生日专用选择器，消除农历生日二次转农历偏差，修复 681–900px 导航真空与向导 Esc 交互；
+- **全生态 `lv-kit` 共享底座升级**：接入**小驴罗盘与快捷动作坞**（20 项内置动作 / 3 套场景预设 / 短别名直触发 / 无代码自定义动作工坊）、极简统一通知中心（诊断分离）、`Alt+B` 块助手、`lvAiGate` 隐私闸门、设备独占分片跨机容灾（`/data/storage/petal/xiaolv-suite/vault/devices/<deviceId>/`）、SiYuan 3.9 原生闪卡图标避让与 390px 防溢出。
+
+![实机演示](assets/demo-siyuan-home.webp)
+
+> 📺 查看完整交互教程与高清视频演示：[小驴管家官网文档中心](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) · [全生态联动指南](https://docs.68298100.xyz/40-插件联动指南)
 
 <details>
 <summary>展开查看历史版本更新记录（v2026.12.3 及更早版本 · 完整记录见 CHANGELOG.md）</summary>
@@ -73,13 +78,13 @@
 | 插件名称 | 核心用途 | 官方集市 / 仓库 |
 | :--- | :--- | :--- |
 | **小驴打卡** | 本地优先习惯打卡、日程提醒与多维人生热力图工作台 | [`siyuan-checkin`](https://github.com/xiaolv-suite/siyuan-checkin) |
-| **小驴管家** | 家庭成员中心视角档案、证照保单到期预警与 LifeLog 流水协同 | [`siyuan-home`](https://github.com/xiaolv-suite/siyuan-home) |
-| **小驴人脉** | 一人一文档人际管理、圈层力导向关系网络与会前破冰速览 | [`siyuan-contacts`](https://github.com/xiaolv-suite/siyuan-contacts) |
-| **小驴拾遗** | 剪藏文章深度消化、视线同焦伴生导读与 4 大学术著录 | [`siyuan-glean`](https://github.com/xiaolv-suite/siyuan-glean) |
-| **小驴闪卡** | 原生 FSRS 算法调度、文档内质感序号流与全场景极速制卡 | [`siyuan-lv-cards`](https://github.com/xiaolv-suite/siyuan-lv-cards) |
-| **小驴考试** | 全真模拟考场环境、错题靶向归因复训与苏格拉底启发式 AI 导师 | [`siyuan-exam`](https://github.com/xiaolv-suite/siyuan-exam) |
-| **小驴常用** | 原生块常用语与模板资产库、交互式变量填充与安全剪贴板历史 | [`xiaolv-common`](https://github.com/xiaolv-suite/xiaolv-common) |
-| **小驴雷切** | 毫秒级多文档穿透切换、全局智能悬浮球与连续切片暂存栈 | [`siyuan-speed-switch`](https://github.com/xiaolv-suite/siyuan-speed-switch) |
+| **小驴管家** | 一物一档家庭档案、证照保单到期预警与 LifeLog 流水协同 | [`siyuan-home`](https://github.com/xiaolv-suite/siyuan-home) |
+| **小驴人脉** | 一人一文档人际管理、离线人脉地图与会前破冰速览 | [`siyuan-contacts`](https://github.com/xiaolv-suite/siyuan-contacts) |
+| **小驴拾遗** | 剪藏文章深度消化、读库正文有据问答与 4 大学术著录 | [`siyuan-glean`](https://github.com/xiaolv-suite/siyuan-glean) |
+| **小驴闪卡** | 原生 FSRS 算法调度、SiYuan 3.9 V2 双轨兼容与全场景极速制卡 | [`siyuan-lv-cards`](https://github.com/xiaolv-suite/siyuan-lv-cards) |
+| **小驴考试** | 全真模拟考场环境、错题靶向归因复训与 A4 双栏印卷 | [`siyuan-exam`](https://github.com/xiaolv-suite/siyuan-exam) |
+| **小驴常用** | 思源原生块级常用语、动态变量模板、片段嵌套与安全剪贴板历史 | [`xiaolv-common`](https://github.com/xiaolv-suite/xiaolv-common) |
+| **小驴雷切** | 极速页签切换、连续切片暂存栈、片段实验室与智能悬浮球 | [`siyuan-speed-switch`](https://github.com/xiaolv-suite/siyuan-speed-switch) |
 
 💬 **官方交流与需求反馈 QQ 群**：**871707735**（开发者实时在线，欢迎反馈问题、交流使用体验与提交新功能构想）。
 
@@ -106,15 +111,15 @@
 
 | 核心领域 | 关键功能与特性 | 用户实际价值 |
 |---|---|---|
-| **🏠 全景总览** | Bento 风格深色重音看板、周律动脉冲条（Weekly Pulse）、家庭成就达标、成员专属视角快速切换、日常流水优先直达 | 每日进入即刻掌握全家今日需办紧急事项，一眼扫清核心风险 |
+| **🏠 全景总览** | 石墨雾灰双层降噪首页看板、周律动脉冲条（Weekly Pulse）、家庭成就达标、成员专属视角快速切换、日常流水优先直达 | 每日进入即刻掌握全家今日需办紧急事项，一眼扫清核心风险 |
 | **⏰ 到期提醒中枢** | 双日期驱动模型（客观截止日 vs 主观计划日）、双基准循环（计划日固定循环 vs 实际完成日顺延）、一键梯度推迟、列表与原生日历网格双模、一键复制标准家庭群通知、原生日历离线导出 iCalendar (.ics)、命名视图保存与周报 Markdown | 彻底根除逾期；家庭待办一键分发群通知；与 iOS/Android 系统日历无缝导入同步 |
-| **🗂️ 31 类家庭台账** | 覆盖证件、车辆、健康、保险、药箱、资产、合同、家务等 31 类场景；虚拟滚动高性能表格、表头列宽鼠标拖拽调整与记忆持久化、多列排序、全字段筛选与拼音即时搜索 | 格式化沉淀事实；列宽自适应随心拖拽；思源原生属性视图可直接在正文中引用嵌入 |
-| **👥 成员档案中心** | 家庭角色树（本人、配偶、子女、长辈、宠物）、头像本地存储、公农双历生日自动推演公历到期日、「一家人一起」多成员一键全选、成员资料一键穿透汇总、vCard 通讯录导出 | 从“人”的维度检索其全部证件、资产、体征与待办，穿透零遗漏 |
+| **🗂️ 31 类家庭台账 & 一物一档** | 覆盖证件、车辆、健康、保险、药箱、资产、合同等 31 类场景；**10 张核心实体台账一物一档 `.sy` 绑定**、3 步无损迁移向导（Dry-Run / 冲突队列 / 总账核对 + 30 天 SHA-256 回滚）与写月分片 | 格式化沉淀事实；列宽自适应随心拖拽；思源原生文档与属性视图双向穿透绑定 |
+| **👥 成员档案中心** | 家庭角色树（本人、配偶、子女、长辈、宠物）、头像本地存储、**农历生日专用选择器**与公农双历精准推演、「一家人一起」多成员一键全选、成员资料一键穿透汇总、vCard 通讯录导出 | 从“人”的维度检索其全部证件、资产、体征与待办，农历生辰推演零偏差 |
 | **🔍 全景生活检索** | 全局 `Ctrl+K` 快速唤出，预载拼音模糊索引，支持 `#标签` 与 `!紧急` 高级过滤语法、关键字 `<mark>` 标亮与键盘流式导航 | 3 秒内秒级定位任何生活条目、证件号码或物品存放位置 |
 | **⚡ 极速随手记录** | 全局 `N` 键一键呼出，补能三数智能换算与动态面额、支持 Quick Add 语法标记（`@明天` / `@+3d`、`!高/!中/!低`、`#分类`、`*每月` / `*!14天`）与自然语言日期智能解析 | 灵感与事务即刻捕捉，记忆引擎自动复用常用参数，无需打断当前工作流 |
 | **📍 物品存放速查** | 跨模块物品存放位置动态索引，支持按“书房、主卧、收纳箱、车库”反向检索物品 | 告别翻箱倒柜，“东西放哪了”一搜即得 |
-| **🤝 小驴生态联邦联动** | 深度集成小驴打卡（习惯打卡）、小驴人脉（个人互动沉淀）、小驴拾遗（合同伴读切片）、小驴雷切（工作台组件与快捷动作），100% 优雅降级 | 零摩擦融入小驴系列插件矩阵，未安装时完全自洽无感，零报错零打扰 |
-| **🛡️ 隐私与安全工具** | 访客展示安全脱敏模式（Guest Mode）、家庭急救卡（含血型/过敏/紧急联络）、年度生活盘点图、台账安全回收站 | 对外展示一键隐藏敏感数字与证件；突发险情一键展示急救生命体征；误删无损撤销还原 |
+| **🐴 小驴共享底座与生态联动** | 集成**小驴罗盘快捷动作坞**（20 动作 / 3 场景 / 无代码自定义工坊）、极简统一通知、块助手 `Alt+B` 与 `lvAiGate` 隐私闸门；与打卡/人脉/拾遗/雷切 100% 优雅降级协同 | 零摩擦融入小驴生态矩阵，高频动作一键直达，未安装兄弟插件时零报错 |
+| **🛡️ 隐私与安全工具** | 统一访客脱敏模式（`guest-redaction.ts`）、家庭急救卡（含血型/过敏/紧急联络）、年度生活盘点图、**双栈回收站**与跨机容灾快照 | 对外展示一键隐藏敏感数字与证件；误删台账与绑定文档双栈无损还原 |
 
 ---
 
@@ -205,16 +210,20 @@
 
 小驴管家遵循严格的 **Local-First（本地优先）** 架构设计：
 
-- **数据绝对私有**：所有家庭成员资料、证件信息、台账明细与到期提醒，全部以标准 JSON 文件存放在思源工作空间目录：
-  ```
+- **数据绝对私有**：所有家庭成员资料、证件信息、台账明细与到期提醒，全部以标准 JSON 分片与思源原生文档/属性视图保存在本地工作空间目录：
+  ```text
   data/storage/petal/siyuan-home/
-  ├── store.json             # 核心台账与规则数据库
-  ├── members.json           # 家庭成员资料与角色关系
-  ├── settings.json          # 系统偏好与显示配置
-  └── views.json             # 用户保存的自定义筛选视图
+  ├── store.json              # 核心台账与规则数据库（写月分片账本）
+  ├── members.json            # 家庭成员资料、农历生辰与角色关系
+  ├── settings.json           # 系统偏好、脱敏开关与显示配置
+  ├── views.json              # 用户保存的自定义筛选视图
+  └── entity-bindings.json    # 10 张核心实体台账的一物一档 .sy 文档绑定映射
   ```
+- **跨机容灾与 AI 隐私闸门**：
+  - 跨机容灾快照（`lvSnapshotVault`）按设备独占分片保存至 `/data/storage/petal/xiaolv-suite/vault/devices/<deviceId>/`（`manifest.json` + `siyuan-home.lvsnap.gz`），自动剥离任何 Webhook / API 密钥，空库永不覆盖非空快照；
+  - 统一 AI 隐私闸门（`lvAiGate`）支持在小驴罗盘一键开启「仅允许思源本体 AI」，严防未授权外发。
 - **零遥测与外部网络**：插件不含任何第三方埋点、数据统计或追踪 SDK。除非用户显式配置了自定义 Webhook 地址用于个人消息推送，插件绝不主动向任何外部服务器发送字节。
-- **数据随时可搬走**：支持一键导出标准 JSON 备份包与 CSV/iCalendar 通用格式，随时无损迁移。
+- **数据随时可搬走**：支持一键导出标准 JSON 备份包与 CSV/iCalendar 通用格式，3 步无损迁移向导与 30 天 SHA-256 回滚保护让您随时安心搬迁。
 
 ---
 

@@ -1,6 +1,8 @@
-> **Production Readiness**: **v2026.12.4** is guarded by 247+ test suites (1,603+ automated tests) and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
+> **Production Readiness**: **v2026.12.5** is guarded by 247+ test suites (1,603+ automated tests) and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
 
 <div align="center">
+
+<img src="icon.png" width="88" alt="Lv Home Logo" />
 
 # 🏠 Lv Home (小驴管家)
 ### 24/7 Family Life Butler & Expiry Reminder Hub in SiYuan Note
@@ -8,23 +10,32 @@
 **Private Family Archive · Member-Centric Perspective · Fact-Derived Expiry Reminders · Closed-Loop Action Workflow**
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.4-blue)](./CHANGELOG.md)
-[![Tests](https://img.shields.io/badge/tests-1273%20passed-brightgreen)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.5-blue)](./CHANGELOG.md)
+[![Tests](https://img.shields.io/badge/tests-1%2C603%2B%20passed-brightgreen)](./CHANGELOG.md)
+[![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
 
-[⬇️ Download](https://github.com/xiaolv-suite/siyuan-home/releases/latest) · [📖 Usage FAQ](./docs/FAQ.md) · [📖 Glossary](./docs/glossary.md) · [🗺 Roadmap](./ROADMAP.md) · [🌐 中文文档](./README.md)
+[📖 Official Docs](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) · [⬇️ Download](https://github.com/xiaolv-suite/siyuan-home/releases/latest) · [📖 Usage FAQ](./docs/FAQ.md) · [🌐 中文文档](./README.md)
 
 *Local-First · Zero External Cloud Dependencies · Zero Telemetry · Data Stays Strictly in Your SiYuan Workspace*
+
+<br/>
+
+<img src="preview.png" alt="Lv Home Preview" width="880" />
 
 </div>
 
 ---
 
-## 🚀 What's New in v2026.12.4 (2026-12-02 Ecosystem Wave 2 Release)
+## 🚀 What's New in v2026.12.5 (2026-12-03 Ecosystem Release)
 
-- **10 Core Entity Ledgers 1-to-1 `.sy` Binding & Lossless Migration Wizard**: Implemented `entity-doc-binding.ts`, 3-step lossless migration (Dry-Run / conflict queue / ledger summary + 30-day SHA-256 rollback), dual-stack trash restore, `rowlogs.json` retirement, and unified guest redaction;
-- **Lunar Birthday Fix (`siyuan-home#9`) & UI Polish**: Fixed double lunar conversion in birthday reminders, plus 681–900px responsive nav and wizard Esc handling;
-- **Shared `lv-kit` Wave 2 Upgrade**: Synced AV `isDetached` primary-key routing & `batchReplaceAttributeViewBlocks`, diagnostic notice/error separation, SiYuan 3.9 native flashcard icon avoidance, desktop Block Assistant debounce optimization, port-change toggle guard, and 390px overflow fixes while keeping `disabledInPublish: true` and zero `:has(`.
+- **10 Core Entity Ledgers 1-to-1 `.sy` Binding & Lossless Migration Wizard**: Implemented `entity-doc-binding.ts`, 3-step lossless migration (Dry-Run / conflict queue / ledger summary + 30-day SHA-256 rollback), dual-stack trash restore, `rowlogs.json` retirement, and unified guest redaction (`guest-redaction.ts`);
+- **Dedicated Lunar Birthday Selector (`siyuan-home#9`) & UI Polish**: Fixed double lunar conversion in birthday reminders with a dedicated lunar birthday picker, plus 681–900px responsive nav and wizard Esc handling;
+- **Shared `lv-kit` Ecosystem Upgrade**: Integrated **Lv Compass & Quick Action Dock** (20 built-in actions / 3 scene presets / short-alias direct trigger / no-code Custom Action Workshop), minimalist `lvNotify` center (with diagnostic separation), `Alt+B` Block Assistant, `lvAiGate` privacy guard, per-device cross-machine Vault (`/data/storage/petal/xiaolv-suite/vault/devices/<deviceId>/`), and SiYuan 3.9 native flashcard icon avoidance.
+
+![Live Demo](assets/demo-siyuan-home.webp)
+
+> 📺 Full interactive guides & HD video walkthroughs: [Lv Home Official Docs](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) · [Ecosystem Integration Guide](https://docs.68298100.xyz/40-插件联动指南)
 
 ---
 
@@ -48,15 +59,15 @@ Lv Home does not ask you to record cumbersome daily journals. Instead, it relies
 
 | Domain | Key Capabilities & Features | User Value |
 |---|---|---|
-| **🏠 Overview Dashboard** | Bento-style dark accent card, weekly pulse rhythm, family milestone achievements, fast member-perspective toggle, streamlined daily flow shortcuts | Instant grasp of urgent tasks upon opening each day; eliminate core risks at a glance |
-| **⏰ Expiry Reminder Hub** | Dual-date model (objective deadline vs. subjective plan-date), list & calendar grid double views, **one-click copy family notice (CAND-24)**, **native calendar offline iCalendar (.ics) export (CAND-25)**, multi-stage tiered warnings, saved named views, Markdown weekly digest | Total prevention of overdue tasks; one-click group notice broadcast; seamless import into iOS/Android calendar |
-| **🗂️ 31 Life Ledgers** | Covering certificates, vehicles, health, insurance, medicine, assets, contracts, chores; virtualized high-performance table, **adaptive column width dragging & memory persistence (CAND-27)**, multi-column sorting, full-field search | Structured fact repository; custom column widths saved per ledger; embeddable as native SiYuan attribute views |
-| **👥 Member Archive** | Family role tree (self, spouse, children, elders, pets), local avatar storage, solar & lunar birthday conversion, **"Entire Family Together" multi-member chip**, single-member record drill-down, vCard export | Drill down into all certificates, assets, vitals, and tasks per member without blind spots |
-| **🔍 Spotlight Search** | Universal `Ctrl+K` hotkey launcher, preloaded pinyin fuzzy indexing, **`#tag` and `!urgent` composite query syntax (CAND-26)**, keyword `<mark>` highlighting, keyboard navigation | Locate any household item, certificate number, or storage location in milliseconds |
+| **🏠 Overview Dashboard** | Graphite-Mist two-layer decluttered dashboard, weekly pulse rhythm, family milestone achievements, fast member-perspective toggle, streamlined daily flow shortcuts | Instant grasp of urgent tasks upon opening each day; eliminate core risks at a glance |
+| **⏰ Expiry Reminder Hub** | Dual-date model (objective deadline vs. subjective plan-date), list & calendar grid double views, **one-click copy family notice**, **native calendar offline iCalendar (.ics) export**, multi-stage tiered warnings, saved named views, Markdown weekly digest | Total prevention of overdue tasks; one-click group notice broadcast; seamless import into iOS/Android calendar |
+| **🗂️ 31 Life Ledgers & 1-to-1 `.sy` Docs** | 31 life categories; **1-to-1 `.sy` document binding across 10 core entity ledgers**, 3-step lossless migration wizard (Dry-Run / conflict queue / ledger check + 30-day SHA-256 rollback), monthly sharded ledgers, adaptive column widths & pinyin search | Structured fact repository; native SiYuan document & Attribute View bi-directional binding |
+| **👥 Member Archive** | Family role tree (self, spouse, children, elders, pets), local avatar storage, **dedicated lunar birthday selector** with accurate solar/lunar conversion, **"Entire Family Together" multi-member chip**, single-member drill-down, vCard export | Drill down into all certificates, assets, vitals, and tasks per member without lunar drift |
+| **🔍 Spotlight Search** | Universal `Ctrl+K` hotkey launcher, preloaded pinyin fuzzy indexing, **`#tag` and `!urgent` composite query syntax**, keyword `<mark>` highlighting, keyboard navigation | Locate any household item, certificate number, or storage location in milliseconds |
 | **⚡ Quick Capture** | Global `N` key trigger, **energy smart 3-number conversion with dynamic denominations**, Quick Add syntax tags (`@tomorrow`, `!high`, `#category`, `*monthly`), natural language date parsing | Capture thoughts and events immediately with memory defaults; zero friction |
 | **📍 Storage Location Index** | Cross-module item storage index with reverse search (e.g. search by "study", "master bedroom", "storage box", "garage") | Never turn drawers upside down again; locate any item instantly |
-| **🤝 Ecosystem Federation** | Deep interop with `siyuan-checkin` (habits/vitals streak), `siyuan-contacts` (timeline interactions), `siyuan-glean` (progressive reading slices), `siyuan-speed-switch` (Raikiri overview widget & actions) | Seamless friction-free integration with XiaoLv plugin family, with 100% graceful degradation |
-| **🛡️ Privacy & Safety** | Guest Mode masking sensitive financial numbers and IDs, family Emergency Card (blood type, allergies, contacts), safe Trash recovery | Safe presentation in public; fast response during emergencies; lossless recovery from accidental deletions |
+| **🐴 Shared `lv-kit` & Ecosystem** | **Lv Compass & Quick Action Dock** (20 actions / 3 scenes / no-code Custom Action Workshop), `lvNotify`, `Alt+B` Block Assistant, `lvAiGate` privacy guard, and graceful interop with Checkin, Contacts, Glean, and Speed Switch | Unified workspace launcher and cross-plugin workflow with 100% graceful degradation |
+| **🛡️ Privacy & Safety** | Unified Guest Redaction (`guest-redaction.ts`), family Emergency Card (blood type, allergies, contacts), **dual-stack Trash restore**, and cross-device Vault recovery | Safe presentation in public; fast response during emergencies; lossless recovery from accidental deletions |
 
 ---
 
@@ -89,7 +100,7 @@ Experience Lv Home's core loop of "Record fact ➔ System derives reminders" in 
 ├───────────────┬──────────────────┬─────────────────┬───────────────────┤
 │ 🏠 Overview   │ ⏰ Reminders Hub │ 🗂️ Family Ledger│ 👥 Members        │
 ├───────────────┼──────────────────┼─────────────────┼───────────────────┤
-│ · Bento Hero  │ · List & Calendar│ · 31 Modules    │ · Family Profiles │
+│ · Overview Hero│ · List & Calendar│ · 31 Modules    │ · Family Profiles │
 │ · Fast Tools  │ · Dual-Date Model│ · Virtual Table │ · Solar/Lunar Bday│
 │ · Next 7 Days │ · Tiered Alerts  │ · Pinyin Search │ · Member Drilldown│
 │ · Recent Feed │ · Batch Actions  │ · Import/Export │ · vCard Export    │
@@ -161,13 +172,28 @@ Click the gear icon (⚙) in the topbar to configure Lv Home:
 ## 🔒 Data Location & Privacy Statement
 
 - **Local-First & Data Sovereignty**:
-  - Settings are saved in your workspace: `data/storage/petal/siyuan-home/settings.json`;
-  - Runtime cache is stored in: `data/storage/petal/siyuan-home/hub-runtime.json`;
-  - All ledger records live inside native SiYuan documents and attribute views in your notebooks.
-- **Zero Telemetry & Offline Operation**:
+  - Settings, monthly sharded ledgers, member profiles, and 1-to-1 `.sy` entity bindings live locally under `data/storage/petal/siyuan-home/` (`settings.json`, `store.json`, `members.json`, `views.json`, `entity-bindings.json`);
+  - All ledger records live inside native SiYuan documents and attribute views in your notebooks;
+  - Cross-device disaster recovery (`lvSnapshotVault`) saves per-device isolated shards under `/data/storage/petal/xiaolv-suite/vault/devices/<deviceId>/` (`manifest.json` + `siyuan-home.lvsnap.gz`), automatically stripping API keys/tokens/webhooks and preventing empty-store overwrites.
+- **Zero Telemetry & AI Privacy Gate**:
   - The plugin contains **no author-owned cloud servers, external APIs, analytics, or telemetry code**;
-  - All data remains strictly inside your local SiYuan workspace and is synchronized only via SiYuan's native end-to-end encryption.
+  - `lvAiGate` enforces "SiYuan Built-in AI Only" (`aiSiyuanOnly`) when enabled in Lv Compass;
   - The only external network call is the optional user-configured private Webhook URL (e.g. self-hosted Bark), which only transmits sanitized alert counts and titles directly to your endpoint.
+
+---
+
+## 🐴 XiaoLv Plugin Ecosystem
+
+| Plugin | Core Purpose | Repository |
+| :--- | :--- | :--- |
+| **Lv Check-in** | Local-first habit tracking, countdowns, and yearly heatmaps | [`siyuan-checkin`](https://github.com/xiaolv-suite/siyuan-checkin) |
+| **Lv Home** | 1-to-1 `.sy` household archive, expiry alerts, and LifeLog sync | [`siyuan-home`](https://github.com/xiaolv-suite/siyuan-home) |
+| **Lv Contacts** | One-person-one-doc PRM, offline China map, and pre-meeting briefs | [`siyuan-contacts`](https://github.com/xiaolv-suite/siyuan-contacts) |
+| **Lv Glean** | Deep reading library, grounded library Q&A, and 4 academic citations | [`siyuan-glean`](https://github.com/xiaolv-suite/siyuan-glean) |
+| **Lv Cards** | Native FSRS flashcards, SiYuan 3.9 V2 compatibility, and authoring studio | [`siyuan-lv-cards`](https://github.com/xiaolv-suite/siyuan-lv-cards) |
+| **Lv Exam** | Timed mock exams, targeted wrongbook drills, and A4 dual-column printing | [`siyuan-exam`](https://github.com/xiaolv-suite/siyuan-exam) |
+| **Lv Common** | Native block snippets, dynamic variable forms, and safe clipboard history | [`xiaolv-common`](https://github.com/xiaolv-suite/xiaolv-common) |
+| **Lv Speed Switch** | Instant tab switcher, sequential snippet stack, snippet lab, and FAB | [`siyuan-speed-switch`](https://github.com/xiaolv-suite/siyuan-speed-switch) |
 
 ---
 

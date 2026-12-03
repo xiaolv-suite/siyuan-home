@@ -2,7 +2,7 @@
   "name": "siyuan-home",
   "author": "xiaolv-suite",
   "url": "https://github.com/xiaolv-suite/siyuan-home",
-  "version": "2026.12.4",
+  "version": "2026.12.5",
   "minAppVersion": "3.8.4",
   "settingsWindow": true,
   "kernels": [
@@ -41,6 +41,10 @@
   },
   "readme": {
     "default": "README.md",
+    "zh-CN": "README.md",
+    "zh_CN": "README.md",
+    "en-US": "README.en.md",
+    "en_US": "README.en.md",
     "en": "README.en.md"
   },
   "icon": "icon.png",

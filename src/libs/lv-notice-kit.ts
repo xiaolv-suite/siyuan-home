@@ -691,6 +691,9 @@ function injectChunkStyles(chunkId: string, cssText: string, skipEnsure?: boolea
     if (!ex) t.appendChild(el);
 }
 
+const LV_PLUGIN_ID_RE = /xiaolv|siyuan-(checkin|home|contacts|glean|lv-cards|exam|speed-switch)/i;
+const getHostPlugins = (w: any): any[] => w?.siyuan?.ws?.app?.plugins || w?.app?.plugins || [];
+
 export function resolveLvAssetBase(preferredPluginId?: string): string {
     try {
         const loc = (typeof window !== "undefined" && window.location) ? window.location : (typeof location !== "undefined" ? location : undefined);
@@ -701,9 +704,9 @@ export function resolveLvAssetBase(preferredPluginId?: string): string {
         const basePrefix = stageIdx >= 0 ? pathname.slice(0, stageIdx) : "";
         let pid = String(preferredPluginId || "").trim();
         if (!pid) { try { pid = String(getSharedLaunchpadRegistry().keys().next().value || ""); } catch {} }
-        if (!pid) {
-            const plugins = (window as any)?.siyuan?.ws?.app?.plugins || (window as any)?.app?.plugins || [];
-            const found = Array.isArray(plugins) ? plugins.find((p: any) => p?.name && /xiaolv|siyuan-(checkin|home|contacts|glean|lv-cards|exam|speed-switch)/i.test(p.name)) : null;
+        if (!pid && typeof window !== "undefined") {
+            const ps = getHostPlugins(window);
+            const found = Array.isArray(ps) ? ps.find((p: any) => p?.name && LV_PLUGIN_ID_RE.test(p.name)) : null;
             if (found?.name) pid = found.name;
         }
         return pid ? `${basePrefix}/plugins/${encodeURIComponent(pid)}/` : "./";
@@ -721,28 +724,21 @@ function getChunkInstanceMap(): Map<string, any> {
     return (w.__LV_KIT_CHUNK_INSTANCES__ = map);
 }
 
-const CK_AI = "lv-kit-ai-hub", CK_BA = "lv-kit-ba-store", CK_CMP = "lv-kit-compass", CK_REC = "lv-kit-reconcile", CK_VLT = "lv-kit-vault", BRIDGE_REV = 214;
+const CK_AI = "lv-kit-ai-hub", CK_BA = "lv-kit-ba-store", CK_CMP = "lv-kit-compass", CK_DCK = "lv-kit-compass-dock", CK_REC = "lv-kit-reconcile", CK_VLT = "lv-kit-vault", BRIDGE_REV = 215;
 
 function buildChunkHostBridge(): any {
     const w = typeof window !== "undefined" ? window : ({} as any);
     const d = typeof document !== "undefined" ? document : undefined;
     const ba = getBaSharedState();
-    const g = globalThis as any;
-    const gOrW = (k: string, bindGlobal = false) => {
+    const g = globalThis as any, gOrW = (k: string, bindGlobal = false) => {
         const v = g[k] !== undefined ? g[k] : w[k];
-        return bindGlobal && typeof v === "function" ? v.bind(globalThis) : v;
+        return bindGlobal && typeof v === "function" ? v.bind(g) : v;
     };
-    const [setT, clrT, setI, clrI] = [
-        typeof setTimeout === "function" ? setTimeout : w.setTimeout,
-        typeof clearTimeout === "function" ? clearTimeout : w.clearTimeout,
-        typeof setInterval === "function" ? setInterval : w.setInterval,
-        typeof clearInterval === "function" ? clearInterval : w.clearInterval,
-    ];
     return {
         bridgeRev: BRIDGE_REV, pushDiagError,
         window: w, document: d, localStorage: getSafeLocalStorage(),
         Date: gOrW("Date"), location: gOrW("location"), navigator: gOrW("navigator"), fetch: gOrW("fetch", true),
-        setTimeout: setT, clearTimeout: clrT, setInterval: setI, clearInterval: clrI,
+        setTimeout: gOrW("setTimeout"), clearTimeout: gOrW("clearTimeout"), setInterval: gOrW("setInterval"), clearInterval: gOrW("clearInterval"),
         requestAnimationFrame: gOrW("requestAnimationFrame"), cancelAnimationFrame: gOrW("cancelAnimationFrame"),
         CustomEvent: gOrW("CustomEvent"), Event: gOrW("Event"), AbortController: gOrW("AbortController"), MutationObserver: gOrW("MutationObserver"),
         PROTOCOL_VERSION, ensureStyles, injectChunkStyles, safeRequire, resolveLvAssetBase, safeNodeContains, bumpLvAiConfigEpoch,
@@ -753,6 +749,8 @@ function buildChunkHostBridge(): any {
         getSharedDailyNoteFlightMap: () => getSharedDailyNotePromiseLock().flightMap, withDailyNoteLock, acquireDailyNoteLock,
         getCompassChunkSync: () => getInitializedChunkSync(CK_CMP),
         loadCompassChunk: () => loadLvKitChunk(CK_CMP),
+        getCompassDockChunkSync: () => getInitializedChunkSync(CK_DCK),
+        loadCompassDockChunk: () => loadLvKitChunk(CK_DCK),
         openConflictResolverDialog,
         getReconciliationWhitelist, saveReconciliationWhitelist, addReconciliationWhitelist, removeReconciliationWhitelist, isReconciliationWhitelisted,
         formatSyTimestamp, formatBlockType, isBenignHomonymTitle,
@@ -792,16 +790,25 @@ function buildChunkHostBridge(): any {
     };
 }
 
+function isChunkCurrent(inst: any, reg: any): boolean {
+    if (!reg) return true;
+    const rp = typeof reg.protocol === "number" ? reg.protocol : 0, re = typeof reg.entryRev === "number" ? reg.entryRev : 0;
+    const cp = typeof inst?.version === "number" ? inst.version : (typeof inst?.protocol === "number" ? inst.protocol : 0);
+    if (cp > rp && cp > PROTOCOL_VERSION) return true;
+    const ce = typeof inst?.__lvEntryRev === "number" ? inst.__lvEntryRev : 0, cr = typeof inst?.__lvBridgeRev === "number" ? inst.__lvBridgeRev : 0;
+    return (rp <= 0 || cp >= rp) && ce >= re && (cp > PROTOCOL_VERSION || cr >= BRIDGE_REV);
+}
+
 function initializeChunkEntry(chunkName: string, entry: any): any {
     if (!entry) return null;
     const instMap = getChunkInstanceMap();
     const existing = instMap.get(chunkName);
-    const entryProto = typeof entry.protocol === "number" ? entry.protocol : 0;
-    const existingProto = typeof existing?.version === "number" ? existing.version : (typeof existing?.protocol === "number" ? existing.protocol : 0);
-    const existingRev = typeof existing?.__lvBridgeRev === "number" ? existing.__lvBridgeRev : 0;
-    if (existing && (entryProto <= 0 || existingProto >= entryProto) && (existingProto > PROTOCOL_VERSION || existingRev >= BRIDGE_REV)) return existing;
+    if (existing && isChunkCurrent(existing, entry)) return existing;
     const instance = typeof entry.init === "function" ? entry.init(buildChunkHostBridge()) : entry;
-    if (instance && typeof instance === "object") instance.__lvBridgeRev = BRIDGE_REV;
+    if (instance && typeof instance === "object") {
+        instance.__lvBridgeRev = BRIDGE_REV;
+        instance.__lvEntryRev = typeof entry.entryRev === "number" ? entry.entryRev : 0;
+    }
     instMap.set(chunkName, instance);
     return instance;
 }
@@ -810,6 +817,7 @@ const APPROVED_CHUNK_NAMES = new Set([
     CK_AI,
     CK_BA,
     CK_CMP,
+    CK_DCK,
     CK_REC,
     CK_VLT,
 ]);
@@ -845,13 +853,8 @@ function getInitializedChunkSync<T = any>(chunkName: string): T | null {
         return isValidEntry(gReg) ? gReg : null;
     };
     if (instMap.has(chunkName)) {
-        const existingInst = instMap.get(chunkName);
-        const reg = readGlobalChunkReg();
-        const regProto = typeof reg?.protocol === "number" ? reg.protocol : 0;
-        const curProto = typeof existingInst?.version === "number" ? existingInst.version : (typeof existingInst?.protocol === "number" ? existingInst.protocol : 0);
-        const curRev = typeof existingInst?.__lvBridgeRev === "number" ? existingInst.__lvBridgeRev : 0;
-        if (!reg || (regProto <= curProto && (curProto > PROTOCOL_VERSION || curRev >= BRIDGE_REV))) return existingInst as T;
-        return initializeChunkEntry(chunkName, reg) as T;
+        const existingInst = instMap.get(chunkName), reg = readGlobalChunkReg();
+        return isChunkCurrent(existingInst, reg) ? existingInst as T : initializeChunkEntry(chunkName, reg) as T;
     }
     const preReg = readGlobalChunkReg();
     if (preReg) return initializeChunkEntry(chunkName, preReg) as T;
@@ -890,11 +893,14 @@ export async function loadLvKitChunk<T = any>(chunkName: string, preferredPlugin
     if (!w.__LV_KIT_CHUNK_PROMISES__) w.__LV_KIT_CHUNK_PROMISES__ = {};
     if (w.__LV_KIT_CHUNK_PROMISES__[chunkName]) return initializeChunkEntry(chunkName, await w.__LV_KIT_CHUNK_PROMISES__[chunkName]) as T;
     const candidates: string[] = [];
-    if (preferredPluginId) candidates.push(preferredPluginId);
-    if (candidates.length === 0) {
-        const owner = typeof w.__LV_KIT_ASSET_OWNER_PLUGIN__ === "string" ? w.__LV_KIT_ASSET_OWNER_PLUGIN__.trim() : "";
-        if (owner) candidates.push(owner);
-    }
+    const addCand = (id?: unknown) => { const v = String(id || "").trim(); if (v && !candidates.includes(v)) candidates.push(v); };
+    addCand(preferredPluginId);
+    addCand(w.__LV_KIT_ASSET_OWNER_PLUGIN__);
+    try { for (const k of getSharedLaunchpadRegistry().keys()) addCand(k); } catch {}
+    try {
+        const ps = getHostPlugins(w);
+        if (Array.isArray(ps)) for (const p of ps) if (p?.name && LV_PLUGIN_ID_RE.test(p.name)) addCand(p.name);
+    } catch {}
     if (candidates.length === 0) candidates.push("");
     const loadViaScript = (srcUrl: string) => new Promise<any>((resolve, reject) => {
         const targetParent = typeof document !== "undefined" ? (document.head || document.body) : null;
@@ -3379,37 +3385,16 @@ export interface LvDuplicateClipGroup {
 
 export function formatSyTimestamp(ts?: string): string {
     if (!ts || ts.length < 8) return "";
-    if (ts.length >= 14) {
-        return `${ts.slice(0, 4)}-${ts.slice(4, 6)}-${ts.slice(6, 8)} ${ts.slice(8, 10)}:${ts.slice(10, 12)}`;
-    }
-    if (ts.length >= 8) {
-        return `${ts.slice(0, 4)}-${ts.slice(4, 6)}-${ts.slice(6, 8)}`;
-    }
-    return ts;
+    const d = `${ts.slice(0, 4)}-${ts.slice(4, 6)}-${ts.slice(6, 8)}`;
+    return ts.length >= 14 ? `${d} ${ts.slice(8, 10)}:${ts.slice(10, 12)}` : d;
 }
 
-export function formatBlockType(type?: string): string {
-    switch (type) {
-        case "p": return "📝 段落";
-        case "h": return "📑 标题";
-        case "i": return "☑️ 列表项";
-        case "c": return "💻 代码块";
-        case "b": return "💬 引述块";
-        default: return "🧱 内容块";
-    }
-}
+const BLOCK_TYPE_MAP = new Map("p|📝 段落,h|📑 标题,i|☑️ 列表项,c|💻 代码块,b|💬 引述块".split(",").map((x) => x.split("|") as [string, string]));
+export function formatBlockType(type?: string): string { return BLOCK_TYPE_MAP.get(type || "") || "🧱 内容块"; }
 
 export function isBenignHomonymTitle(title: string): boolean {
-    const trimmed = title.trim();
-    if (!trimmed) return true;
-
-    if (/^(1[0-2]|0?[1-9])(月)?$/i.test(trimmed)) return true;
-    if (/^\d{4}(年)?$/i.test(trimmed)) return true;
-    if (/^Q[1-4]$/i.test(trimmed)) return true;
-    if (/^第[一二三四五六七八九十0-9]+[章节部分篇卷讲课]$/i.test(trimmed)) return true;
-
-    if (/^(未命名|未命名文档|Untitled|新建文档|新建笔记|首页|目录|概述|导言|学习闪卡|题库|知识点|笔记|临时)$/i.test(trimmed)) return true;
-    return false;
+    const t = title.trim();
+    return !t || /^(?:(?:1[0-2]|0?[1-9])月?|\d{4}年?|Q[1-4]|第[一二三四五六七八九十0-9]+[章节部分篇卷讲课]|未命名(?:文档)?|Untitled|新建(?:文档|笔记)|首页|目录|概述|导言|学习闪卡|题库|知识点|笔记|临时)$/i.test(t);
 }
 
 /* ========================================================================= */
@@ -3724,13 +3709,15 @@ function getLaunchpadHub(): LvLaunchpadHub {
             const item = reg.get(id);
             if (!item) return false;
             if (item.onAction) {
+                if (Array.isArray(item.actions) && item.actions.length > 0 && !item.actions.includes(actionName)) return false;
                 try {
                     const res: unknown = item.onAction(actionName);
+                    if (res === false) return false;
                     if (res && typeof (res as Promise<unknown>).catch === "function") {
                         (res as Promise<unknown>).catch((err: unknown) => { try { console.warn("[LvLaunchpad] 弹射坞动作处理器异常:", err); } catch {} });
                     }
-                } catch (err) { try { console.warn("[LvLaunchpad] 弹射坞动作处理器异常:", err); } catch {} }
-                return true;
+                    return true;
+                } catch (err) { try { console.warn("[LvLaunchpad] 弹射坞动作处理器异常:", err); } catch {} return false; }
             }
             item.onClick();
             return true;
@@ -6728,48 +6715,11 @@ export function getCleanBlockText(el: HTMLElement | null | undefined): string {
     return (clone.textContent || "").replace(/[\u200B-\u200D\uFEFF]/g, "").trim();
 }
 
-const LV_BLOCK_ASSIST_EXCLUDED_SUBTREE_CLASSES = [
-    "protyle-breadcrumb",
-    "protyle-title",
-    "protyle-preview",
-    "sy__file",
-    "file-tree",
-    "b3-list--files",
-    "sy__outline",
-    "protyle-outline",
-    "layout__dockl",
-    "layout__dockr",
-    "layout__dockb",
-    "sy__bookmark",
-    "sy__backlink",
-    "sy__tag",
-    "sy__graph",
-    "sy__global",
-    "b3-dialog",
-    "b3-dialog--open",
-    "b3-menu",
-    "lv-review",
-    "lv-cards-root",
-    "lv-card-content",
-    "lv-peek-body",
-    "lv-detail-preview",
-    "protyle-title__rich",
-    "block__popover",
-    "table__cell-editor",
-    "tm-modal",
-    "tm-task-detail-note-mount",
-    "tm-tab-root",
-] as const;
+const LV_BLOCK_ASSIST_EXCLUDED_SUBTREE_CLASSES = "protyle-breadcrumb,protyle-title,protyle-preview,sy__file,file-tree,b3-list--files,sy__outline,protyle-outline,layout__dockl,layout__dockr,layout__dockb,sy__bookmark,sy__backlink,sy__tag,sy__graph,sy__global,b3-dialog,b3-dialog--open,b3-menu,lv-review,lv-cards-root,lv-card-content,lv-peek-body,lv-detail-preview,protyle-title__rich,block__popover,table__cell-editor,tm-modal,tm-task-detail-note-mount,tm-tab-root".split(",");
 
 const LV_BLOCK_ASSIST_EXCLUDED_SELECTOR = LV_BLOCK_ASSIST_EXCLUDED_SUBTREE_CLASSES.map((c) => `.${c}`).join(", ");
 
-const LV_BLOCK_ASSIST_NON_EDITABLE_PLUGIN_CLASSES = [
-    "lv-review",
-    "lv-cards-root",
-    "lv-card-content",
-    "lv-peek-body",
-    "lv-detail-preview",
-] as const;
+const LV_BLOCK_ASSIST_NON_EDITABLE_PLUGIN_CLASSES = "lv-review,lv-cards-root,lv-card-content,lv-peek-body,lv-detail-preview".split(",");
 
 function hasClassInAncestors(el: Element | null | undefined, classNames: readonly string[]): boolean {
     let cur: Element | null | undefined = el;
@@ -7343,11 +7293,11 @@ export const lvBlockAssistant = {
         try { return await (getBlockAssistantHub().executeDoubleClickAction?.(blockID, snapshot || null) ?? { ok: false, status: "hub_unavailable", actionId: DEFAULT_DOUBLE_CLICK_ACTION_ID }); }
         catch { return { ok: false, status: "hub_unavailable", actionId: DEFAULT_DOUBLE_CLICK_ACTION_ID }; }
     },
-    getSharedCapsuleStatus: () => baSafe(() => (window as any)?.LvBlockAssistant?.getSharedCapsuleStatus?.() ?? { wired: false, mounted: false, activeBlockId: null, cardsLeaderActive: false }, { wired: false, mounted: false, activeBlockId: null, cardsLeaderActive: false }),
+    getSharedCapsuleStatus: () => { const fb = { wired: false, mounted: false, activeBlockId: null as string | null, cardsLeaderActive: false }; return baSafe(() => (window as any)?.LvBlockAssistant?.getSharedCapsuleStatus?.() ?? fb, fb); },
     openStoreDialog: baCall("openStoreDialog", undefined),
     scanInstalledPlugins: baCall("scanPlugins", []),
     scanPlugins: (force = false) => lvBlockAssistant.scanInstalledPlugins(force),
-    getScanCacheStatus: () => baSafe(h => (h as any).getScanCacheStatus?.() ?? { lastScanTime: 0, scanCount: 0, fingerprint: "", ttlMs: 5000 }, { lastScanTime: 0, scanCount: 0, fingerprint: "", ttlMs: 5000 }),
+    getScanCacheStatus: () => { const fb = { lastScanTime: 0, scanCount: 0, fingerprint: "", ttlMs: 5000 }; return baSafe(h => (h as any).getScanCacheStatus?.() ?? fb, fb); },
     openTypePicker: (blockID: string, anchor?: HTMLElement | null) => openBlockTypeMorphPicker(blockID, anchor),
     morphType: (blockID: string, targetType: string) => morphBlockTypeTo(blockID, targetType),
     get morphTargets(): readonly BlockMorphTarget[] { return BLOCK_MORPH_TARGETS; },

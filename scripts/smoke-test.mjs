@@ -63,6 +63,7 @@ try {
 const required = [
     "index.js", "index.css", "plugin.json", "icon.png", "preview.png",
     "README.md", "README.en.md", "LICENSE", "kernel.js",
+    "lv-kit-compass.js", "lv-kit-compass-dock.js",
     "i18n/zh-CN.json", "i18n/en.json",
 ];
 for (const f of required) {

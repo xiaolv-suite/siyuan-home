@@ -688,7 +688,15 @@ test('ECO-016: 极速工作台全端核心动作、桌面端重新加载及配�
         assert.match(html, /lv-pop-today-ticker/, 'Desktop Popover must use compact single-line today ticker');
         assert.ok(html.indexOf('lv-pop-quick-wrap') < html.indexOf('lv-pop-search-bar'), 'Quick workbench must appear before compact search bar');
 
-        // Check mobile settings & double click ball & smart tags & new task action in source
+        // Check mobile settings & double click ball & smart tags & dynamic dock actions
+        const dock = await c.api.loadLvKitChunk('lv-kit-compass-dock');
+        const mobVm = dock.getDockViewModel('mobile');
+        const mobIds = [...mobVm.mains, ...mobVm.mores].map((a) => a.id);
+        assert.ok(mobIds.includes('new-task'), 'Mobile dock must contain new-task action');
+        assert.ok(mobIds.includes('paste-clip'), 'Mobile dock must contain paste-clip action');
+        assert.ok(mobIds.includes('random-walk'), 'Mobile dock must contain random-walk action');
+        assert.equal(mobIds.includes('reload-ui'), false, 'Mobile dock must not contain desktop-only reload-ui');
+
         const src = readAllKitSource();
         assert.match(src, /lv-sheet-pref-btn/, 'Mobile sheet must have settings button');
         assert.match(src, /lv-sheet-today-ticker/, 'Mobile sheet must use compact single-line today ticker');
@@ -696,22 +704,13 @@ test('ECO-016: 极速工作台全端核心动作、桌面端重新加载及配�
         assert.match(src, /lv-qw-tags-row/, 'Quick Note must include quick tag insertion chips');
         assert.match(src, /lv-qw-time-offsets/, 'LifeLog must include time offset selectors');
         assert.match(src, /lv-qw-add-cat-btn/, 'LifeLog must support inline category addition');
-        assert.match(src, /data-action="new-task"/, 'Mobile sheet must contain new-task action card');
-        assert.match(src, /data-action="paste-clip"/, 'Mobile sheet must contain paste-clip action card');
-        assert.match(src, /data-action="random-walk"/, 'Mobile sheet must contain random-walk action card');
+        assert.match(src, /lv-sheet-quick-grid/, 'Mobile sheet must render lv-sheet-quick-grid');
         assert.match(src, /tmQuickAddOpen/, 'openNewTask must cascade to tmQuickAddOpen');
         assert.match(src, /\/api\/ui\/reloadUI/, 'reloadUI must call SiYuan /api/ui/reloadUI');
         assert.match(src, /ORDER BY random\(\)/, 'randomWalk must query with random ordering');
         assert.equal(typeof c.api.resolveDailyNotebookId, 'function');
         assert.match(src, /resolveDailyNotebookId/, 'appendMarkdownToDailyNote must use resolveDailyNotebookId');
         assert.match(src, /local-dailynoteid/, 'resolveDailyNotebookId must check local-dailynoteid');
-
-        // Ensure mobile quick grid does NOT contain reloadUI
-        const mobileQuickMatch = hasChunkTsSources()
-            ? src.match(/quickGrid\.innerHTML\s*=\s*`([\s\S]*?)`;/)
-            : src.match(/lv-sheet-quick-grid[\s\S]{0,60}\.innerHTML=`([\s\S]*?)`/);
-        assert.ok(mobileQuickMatch, 'Mobile quickGrid HTML block must exist');
-        assert.ok(!/reload/i.test(mobileQuickMatch[1]) && !/重新加载/.test(mobileQuickMatch[1]), 'Mobile sheet must not contain reload button');
     } finally { c.close(); }
 });
 
@@ -1074,7 +1073,8 @@ test('ECO-020: Launchpad v2.6 in-place rerender, search UX, dark QuickModal toke
         assert.doesNotMatch(src, /window\.prompt\(/, 'LifeLog must not use unsupported Electron window.prompt');
         assert.match(src, /lv-qw-add-cat-input/, 'LifeLog must provide inline category composer');
         assert.match(src, /lv-qw-ll-nb-select/, 'LifeLog must provide target notebook selector');
-        assert.match(src, /data-action="daily-review"/, 'Mobile quickGrid should balance 4x2 with daily-review');
+        const dock2 = await c.api.loadLvKitChunk('lv-kit-compass-dock');
+        assert.ok(dock2.BUILTIN_DOCK_ACTIONS.some((a) => a.id === 'daily-review' && a.device === 'both'), 'daily-review must be enabled on both desktop and mobile');
         assert.match(src, /lv-popover-settled/, 'In-place rerender must suppress re-entrance animation');
         assert.match(src, /\.lv-pop-today-ticker/, 'syncTodayDashboardDom must target .lv-pop-today-ticker');
         assert.match(src, /\[contenteditable="true"\]/, 'openDiaryBottom must focus editable child block');
@@ -1204,7 +1204,7 @@ test('ECO-020: Launchpad v2.6 in-place rerender, search UX, dark QuickModal toke
         assert.match(src, /lv-diff-grid/, 'Responsive diff grid must be styled');
         // Round-24：全局 D 键直达对账中枢与跨插件联邦治理事件广播
         assert.match(src, /lv-dedup:reconciled/, 'Federation dedup reconciliation event must be dispatched');
-        assert.match(src, /[a-zA-Z_$][\w$]*\.key\s*===\s*"d"/, 'Launchpad shortcut D for dedup must be wired');
+        assert.equal(dock2.findActionByHotkey('D', 'desktop')?.id, 'eco-reconcile', 'Launchpad shortcut D for dedup must be wired');
         // Round-25：按钮悬停高反差护盾（彻底根除白底白字与色彩丢失）
         assert.match(src, /\.lv-qw-btn:not\(\.lv-qw-btn-primary\):not\(\.lv-qw-btn-secondary\):hover/, 'General button hover must not override primary/secondary buttons');
         assert.match(src, /\.lv-qw-btn-primary:hover:not\(:disabled\)\{background:var\(--lv-lp-accent,#2563eb\)!important;color:#ffffff!important/, 'Primary button hover must enforce high-contrast text and background');

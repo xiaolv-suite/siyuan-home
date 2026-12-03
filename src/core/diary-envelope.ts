@@ -453,7 +453,7 @@ export function buildDiaryListItemDom(params: {
         .map(([k, v]) => `${k}="${escapeXmlAttr(v)}"`)
         .join(" ");
     const attrsPart = attrStr ? ` ${attrStr}` : "";
-    return `<div data-type="NodeListItem" data-subtype="u" data-node-id="${escapeXmlAttr(params.blockId)}"${attrsPart}><div data-type="NodeParagraph"><div contenteditable="true">${escapeXmlAttr(params.text)}</div></div></div>`;
+    return `<div data-type="NodeParagraph" data-node-id="${escapeXmlAttr(params.blockId)}"${attrsPart}><div contenteditable="true">${escapeXmlAttr(params.text)}</div></div>`;
 }
 
 export function buildDiaryListDom(params: {
@@ -461,14 +461,15 @@ export function buildDiaryListDom(params: {
     text: string;
     attrs: Record<string, string>;
 }): string {
-    return `<div data-type="NodeList" data-subtype="u">${buildDiaryListItemDom(params)}</div>`;
+    return buildDiaryListItemDom(params);
 }
 
 export function extractListItemIdFromOpData(op: AppendOperationItem | undefined | null): string | null {
     const data = op?.data || "";
     const m =
-        data.match(/data-node-id="([^"]+)"[^>]*data-type="NodeListItem"/i) ||
-        data.match(/data-type="NodeListItem"[^>]*data-node-id="([^"]+)"/i);
+        data.match(/data-node-id="([^"]+)"[^>]*data-type="(?:NodeParagraph|NodeListItem)"/i) ||
+        data.match(/data-type="(?:NodeParagraph|NodeListItem)"[^>]*data-node-id="([^"]+)"/i) ||
+        data.match(/data-node-id="([^"]+)"/i);
     return m ? m[1] : op?.id || null;
 }
 
@@ -713,8 +714,8 @@ async function appendDomInDiaryZone(
 
     const targetBlockId =
         meta?.blockId ||
-        dom.match(/data-node-id="([^"]+)"[^>]*data-type="NodeListItem"/i)?.[1] ||
-        dom.match(/data-type="NodeListItem"[^>]*data-node-id="([^"]+)"/i)?.[1] ||
+        dom.match(/data-node-id="([^"]+)"[^>]*data-type="(?:NodeParagraph|NodeListItem)"/i)?.[1] ||
+        dom.match(/data-type="(?:NodeParagraph|NodeListItem)"[^>]*data-node-id="([^"]+)"/i)?.[1] ||
         dom.match(/data-node-id="([^"]+)"/i)?.[1];
     const targetEventId = meta?.eventId || dom.match(/custom-lv-event-id="([^"]*)"/)?.[1];
 

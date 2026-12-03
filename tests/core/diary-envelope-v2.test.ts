@@ -22,8 +22,9 @@ function makeMemoryDiaryTransport() {
 
     const transport: SiyuanDiaryTransport = {
         async appendBlock(parentID, data) {
-            const mId = data.match(/data-node-id="([^"]+)"[^>]*data-type="NodeListItem"/i) ||
-                data.match(/data-type="NodeListItem"[^>]*data-node-id="([^"]+)"/i);
+            const mId = data.match(/data-node-id="([^"]+)"[^>]*data-type="(?:NodeParagraph|NodeListItem)"/i) ||
+                data.match(/data-type="(?:NodeParagraph|NodeListItem)"[^>]*data-node-id="([^"]+)"/i) ||
+                data.match(/data-node-id="([^"]+)"/i);
             const blockId = mId ? mId[1] : `blk-${blocks.size + 1}`;
             const attrs: Record<string, string> = {};
             for (const m of data.matchAll(/(custom-[a-z0-9-]+)="([^"]*)"/g)) {
@@ -113,7 +114,7 @@ describe("diary-envelope v2：DOM 原子写、Fail-Closed、分片 Tombstone 自
     });
 
     it("1. dataType:'dom' 单次原子写 + 全小写连字符 IAL 校验 + 违法大写/下划线拦截", async () => {
-        const { transport } = makeMemoryDiaryTransport();
+        const { transport, blocks } = makeMemoryDiaryTransport();
         await expect(
             writeDiaryEnvelopeDom(transport, {
                 docId: "doc-today",
@@ -142,6 +143,10 @@ describe("diary-envelope v2：DOM 原子写、Fail-Closed、分片 Tombstone 自
         });
         expect(ok.verifiedAttrs["custom-lv-source"]).toBe("siyuan-home");
         expect(ok.verifiedAttrs["custom-lv-event-id"]).toBe("evt-1");
+        const emittedDom = blocks.get(ok.blockId)?.dom || "";
+        expect(emittedDom).toContain('data-type="NodeParagraph"');
+        expect(emittedDom).not.toContain("NodeList");
+        expect(emittedDom).not.toContain("NodeListItem");
     });
 
     it("2. 两步降级缺失持久 committedBlockId 严格 Fail-Closed：绝不认领手写同文块", async () => {

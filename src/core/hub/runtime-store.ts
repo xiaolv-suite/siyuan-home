@@ -7,6 +7,7 @@ import type { Reminder } from "@/types";
 import type { HubRuntime, AdhocMemo, ReminderNamedView } from "./runtime-types";
 import { lvWithSyncRetry } from "@/libs/lv-notice-kit";
 import { scheduleHomeVaultBackup } from "../vault-trigger";
+import { beginPluginSelfWrite, endPluginSelfWrite } from "../self-write-guard";
 
 export const RUNTIME_NAME = "hub-runtime.json";
 
@@ -306,9 +307,21 @@ export async function loadRuntime(plugin: Plugin): Promise<HubRuntime> {
     return merged;
 }
 
+function sortCanonical(value: unknown): unknown {
+    if (Array.isArray(value)) return value.map(sortCanonical);
+    if (!isPlainObject(value)) return value;
+    const out: Record<string, unknown> = {};
+    for (const key of Object.keys(value).sort()) {
+        const entry = value[key];
+        if (entry !== undefined) out[key] = sortCanonical(entry);
+    }
+    return out;
+}
+
 /**
  * 提取 HubRuntime 的业务实质指纹（PF09）：
  * 剥离纯易变时间戳（scannedAt、byModule[m].at、pulledAt、generatedAt 等），
+ * 并对全部可选 Record/Array 做键序与空值（{}/[] ↔ undefined）双态等价归一，
  * 确保在台账数据与用户操作无实质变动时指纹严格一致，杜绝后台扫描引起频繁写盘及内核重载抖动。
  */
 export function semanticRuntimeFingerprint(rt: HubRuntime): string {
@@ -319,13 +332,53 @@ export function semanticRuntimeFingerprint(rt: HubRuntime): string {
                 .map(([k, v]) => [
                     k,
                     {
-                        reminders: Array.isArray(v.reminders) ? [...v.reminders].sort((a, b) => a.id.localeCompare(b.id)) : [],
+                        reminders: Array.isArray(v.reminders) ? [...v.reminders].sort((a, b) => a.id.localeCompare(b.id)).map(sortCanonical) : [],
                         rowCount: v.rowCount,
-                        memberCounts: v.memberCounts,
+                        memberCounts: sortCanonical(v.memberCounts),
                     },
                 ]),
         )
         : undefined;
+
+    const normalizedDecomposed = isPlainObject(rt.decomposedReminders)
+        ? Object.fromEntries(
+            Object.entries(rt.decomposedReminders).filter(([, v]) => isPlainObject(v) && typeof (v as any).at === "string"),
+        )
+        : {};
+
+    const normalizedFavorSyncs = isPlainObject(rt.favorSyncs)
+        ? Object.fromEntries(
+            Object.entries(rt.favorSyncs)
+                .filter((entry) => isPlainObject(entry[1]) && typeof entry[1].docId === "string" && typeof entry[1].at === "string")
+                .map(([id, sync]) => [id, { docId: sync.docId, at: sync.at }]),
+        )
+        : {};
+
+    const normalizedNotifiedStages = isPlainObject(rt.notifiedStages)
+        ? Object.fromEntries(
+            Object.entries(rt.notifiedStages)
+                .filter(([, arr]) => Array.isArray(arr))
+                .map(([k, arr]) => [k, (arr as unknown[]).filter((n): n is number => typeof n === "number" && Number.isFinite(n) && n > 0)])
+                .filter(([, arr]) => (arr as number[]).length > 0),
+        )
+        : {};
+
+    const normalizedMemos = Array.isArray(rt.memos)
+        ? rt.memos.map(normalizeMemo).filter((m): m is AdhocMemo => !!m).map(sortCanonical)
+        : [];
+    const normalizedNamedViews = Array.isArray(rt.namedViews)
+        ? rt.namedViews.map(normalizeNamedView).filter((v): v is ReminderNamedView => !!v).map(sortCanonical)
+        : [];
+    const normalizedPinnedMemoIds = Array.isArray(rt.pinnedMemoIds)
+        ? rt.pinnedMemoIds.filter((id): id is string => typeof id === "string")
+        : [];
+    const normalizedPinnedReminderIds = Array.isArray(rt.pinnedReminderIds)
+        ? rt.pinnedReminderIds.filter((id): id is string => typeof id === "string")
+        : [];
+    const normalizedNonExpenseRowIds = Array.isArray(rt.nonExpenseRowIds)
+        ? [...new Set(rt.nonExpenseRowIds.filter((id): id is string => typeof id === "string" && !!id.trim()))]
+        : [];
+    const normalizedTrash = (normalizeTrash(rt.trash) ?? []).map(sortCanonical);
 
     return JSON.stringify({
         schemaVersion: rt.schemaVersion,
@@ -337,34 +390,36 @@ export function semanticRuntimeFingerprint(rt: HubRuntime): string {
         hubViewMode: rt.hubViewMode,
         hubCalMode: rt.hubCalMode,
         hubQuickModule: rt.hubQuickModule,
-        firstRunWelcomed: rt.firstRunWelcomed,
+        firstRunWelcomed: typeof rt.firstRunWelcomed === "boolean" ? rt.firstRunWelcomed : undefined,
         ledgerSortKey: rt.ledgerSortKey,
-        ledgerSortAsc: rt.ledgerSortAsc,
-        namedViews: rt.namedViews,
+        ledgerSortAsc: typeof rt.ledgerSortAsc === "boolean" ? rt.ledgerSortAsc : undefined,
+        namedViews: normalizedNamedViews,
         activeNamedViewId: rt.activeNamedViewId,
         cache: rt.cache ? {
-            reminders: Array.isArray(rt.cache.reminders) ? [...rt.cache.reminders].sort((a, b) => a.id.localeCompare(b.id)) : [],
-            counts: rt.cache.counts,
-            errors: rt.cache.errors,
-            derived: Array.isArray(rt.cache.derived) ? [...rt.cache.derived].sort((a, b) => a.id.localeCompare(b.id)) : [],
+            reminders: Array.isArray(rt.cache.reminders) ? [...rt.cache.reminders].sort((a, b) => a.id.localeCompare(b.id)).map(sortCanonical) : [],
+            counts: sortCanonical(rt.cache.counts),
+            errors: Array.isArray(rt.cache.errors) ? rt.cache.errors.map(sortCanonical) : [],
+            derived: Array.isArray(rt.cache.derived) ? [...rt.cache.derived].sort((a, b) => a.id.localeCompare(b.id)).map(sortCanonical) : [],
             byModule: byModuleFiltered,
         } : undefined,
-        snoozed: rt.snoozed,
-        snoozeCounts: rt.snoozeCounts,
-        decomposedReminders: rt.decomposedReminders,
-        planDates: rt.planDates,
-        muted: rt.muted,
-        handledYear: rt.handledYear,
-        handledUntil: rt.handledUntil,
-        handled: rt.handled,
-        renewHistory: rt.renewHistory,
-        memos: rt.memos,
-        pinnedMemoIds: rt.pinnedMemoIds,
-        pinnedReminderIds: rt.pinnedReminderIds,
-        digestHistory: rt.digestHistory,
+        snoozed: sortCanonical(stringRecord(rt.snoozed)),
+        snoozeCounts: sortCanonical(numberRecord(rt.snoozeCounts)),
+        decomposedReminders: sortCanonical(normalizedDecomposed),
+        planDates: sortCanonical(stringRecord(rt.planDates)),
+        muted: sortCanonical(booleanRecord(rt.muted)),
+        handledYear: sortCanonical(numberRecord(rt.handledYear)),
+        handledUntil: sortCanonical(stringRecord(rt.handledUntil)),
+        handled: sortCanonical(normalizeHandled(rt.handled)),
+        renewHistory: sortCanonical(normalizeRenewHistory(rt.renewHistory)),
+        memos: normalizedMemos,
+        pinnedMemoIds: normalizedPinnedMemoIds,
+        pinnedReminderIds: normalizedPinnedReminderIds,
+        digestHistory: rt.digestHistory && typeof rt.digestHistory === "object" && typeof rt.digestHistory.overdue === "number" && typeof rt.digestHistory.at === "string"
+            ? { overdue: rt.digestHistory.overdue, at: rt.digestHistory.at }
+            : undefined,
         lastNotifiedDate: rt.lastNotifiedDate,
         lastOverdueAlertDate: rt.lastOverdueAlertDate,
-        expiringAlertDates: rt.expiringAlertDates,
+        expiringAlertDates: sortCanonical(stringRecord(rt.expiringAlertDates)),
         lastWeeklyDigest: rt.lastWeeklyDigest,
         todaySilent: rt.todaySilent,
         lastExamStats: rt.lastExamStats ? {
@@ -373,17 +428,17 @@ export function semanticRuntimeFingerprint(rt: HubRuntime): string {
             attempts: rt.lastExamStats.attempts,
         } : undefined,
         lastCheckinSummary: rt.lastCheckinSummary ? {
-            items: rt.lastCheckinSummary.items,
+            items: Array.isArray(rt.lastCheckinSummary.items) ? rt.lastCheckinSummary.items.map(sortCanonical) : [],
             windowDays: rt.lastCheckinSummary.windowDays,
         } : undefined,
-        favorSyncs: rt.favorSyncs,
-        monthlyCompletions: rt.monthlyCompletions,
-        monthlyDueTotals: rt.monthlyDueTotals,
-        moduleHistory: rt.moduleHistory,
-        guestModeActive: rt.guestModeActive,
-        notifiedStages: rt.notifiedStages,
-        nonExpenseRowIds: rt.nonExpenseRowIds,
-        trash: rt.trash,
+        favorSyncs: sortCanonical(normalizedFavorSyncs),
+        monthlyCompletions: sortCanonical(numberRecord(rt.monthlyCompletions)),
+        monthlyDueTotals: sortCanonical(numberRecord(rt.monthlyDueTotals)),
+        moduleHistory: sortCanonical(normalizeNestedCounts(rt.moduleHistory)),
+        guestModeActive: rt.guestModeActive === true ? true : undefined,
+        notifiedStages: sortCanonical(normalizedNotifiedStages),
+        nonExpenseRowIds: normalizedNonExpenseRowIds,
+        trash: normalizedTrash,
     });
 }
 
@@ -434,23 +489,28 @@ export async function persistRuntimeSnapshot(plugin: Plugin, snapshot: HubRuntim
     // this exact semantic state while this call was waiting.
     if (lastSerializedByPlugin.get(plugin) === fingerprint) return;
     const expectedJson = JSON.stringify(snapshot);
-    await lvWithSyncRetry(async () => {
-        await plugin.saveData(RUNTIME_NAME, snapshot);
-        if ((plugin as unknown as { app?: unknown })?.app && typeof plugin.loadData === "function") {
-            const pluginData = (plugin as unknown as { data?: Record<string, unknown> })?.data;
-            if (pluginData && typeof pluginData === "object" && Object.prototype.hasOwnProperty.call(pluginData, RUNTIME_NAME)) {
-                delete pluginData[RUNTIME_NAME];
+    beginPluginSelfWrite(plugin);
+    try {
+        await lvWithSyncRetry(async () => {
+            await plugin.saveData(RUNTIME_NAME, snapshot);
+            if ((plugin as unknown as { app?: unknown })?.app && typeof plugin.loadData === "function") {
+                const pluginData = (plugin as unknown as { data?: Record<string, unknown> })?.data;
+                if (pluginData && typeof pluginData === "object" && Object.prototype.hasOwnProperty.call(pluginData, RUNTIME_NAME)) {
+                    delete pluginData[RUNTIME_NAME];
+                }
+                const reread = await plugin.loadData(RUNTIME_NAME);
+                let comparable: unknown = reread;
+                if (typeof reread === "string") {
+                    try { comparable = JSON.parse(reread); } catch { /* handled below */ }
+                }
+                if (JSON.stringify(comparable) !== expectedJson) {
+                    throw new Error(`write readback mismatch for ${RUNTIME_NAME}`);
+                }
             }
-            const reread = await plugin.loadData(RUNTIME_NAME);
-            let comparable: unknown = reread;
-            if (typeof reread === "string") {
-                try { comparable = JSON.parse(reread); } catch { /* handled below */ }
-            }
-            if (JSON.stringify(comparable) !== expectedJson) {
-                throw new Error(`write readback mismatch for ${RUNTIME_NAME}`);
-            }
-        }
-    });
+        });
+    } finally {
+        endPluginSelfWrite(plugin);
+    }
     lastSerializedByPlugin.set(plugin, fingerprint);
     scheduleHomeVaultBackup(plugin);
 }

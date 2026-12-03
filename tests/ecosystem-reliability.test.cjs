@@ -1360,7 +1360,7 @@ test('ECO-023: Socratic AI progress tracker, stage presets, and non-blocking AI 
 
         // ④ 源码契约：全生态封杀 AI 端点的 fetchSyncPost 调用，杜绝全屏 Requesting... 遮罩
         const src = readAllKitSource();
-        assert.match(src, /isAi = endpoint\.startsWith\("\/api\/ai\/"\) \|\| endpoint\.includes\("\/ai\/chat"\)/, 'lvKernelPost must identify AI endpoints');
+        assert.match(src, /isAi = endpoint\.startsWith\("\/api\/ai\/"\) \|\| endpoint\.includes\("\/ai\/chat"\) \|\| endpoint\.startsWith\("\/api\/network\/"\)/, 'lvKernelPost must identify AI & network proxy endpoints');
         assert.match(src, /!isAi[\s\S]{0,240}hostApi\.fetchSyncPost/, 'fetchSyncPost must be skipped for AI endpoints');
         assert.match(src, /\.lv-ai-thinking/, 'universal thinking card CSS must be embedded');
     } finally { c.close(); }

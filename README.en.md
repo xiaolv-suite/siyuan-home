@@ -1,4 +1,4 @@
-> **Production Readiness**: **v2026.12.5** is guarded by 247+ test suites (1,603+ automated tests) and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
+> **Production Readiness**: **v2026.12.6** is guarded by 247+ test suites (1,603+ automated tests) and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
 
 <div align="center">
 
@@ -10,7 +10,7 @@
 **Private Family Archive · Member-Centric Perspective · Fact-Derived Expiry Reminders · Closed-Loop Action Workflow**
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.5-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.6-blue)](./CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-1%2C603%2B%20passed-brightgreen)](./CHANGELOG.md)
 [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -27,7 +27,7 @@
 
 ---
 
-## 🚀 What's New in v2026.12.5 (2026-12-03 Ecosystem Release)
+## 🚀 What's New in v2026.12.6 (2026-12-03 Ecosystem Release)
 
 - **10 Core Entity Ledgers 1-to-1 `.sy` Binding & Lossless Migration Wizard**: Implemented `entity-doc-binding.ts`, 3-step lossless migration (Dry-Run / conflict queue / ledger summary + 30-day SHA-256 rollback), dual-stack trash restore, `rowlogs.json` retirement, and unified guest redaction (`guest-redaction.ts`);
 - **Dedicated Lunar Birthday Selector (`siyuan-home#9`) & UI Polish**: Fixed double lunar conversion in birthday reminders with a dedicated lunar birthday picker, plus 681–900px responsive nav and wizard Esc handling;
@@ -77,7 +77,7 @@ Experience Lv Home's core loop of "Record fact ➔ System derives reminders" in 
 
 ### Step 1: Install & Complete Onboarding
 1. In SiYuan Note, open **Settings ➔ Marketplace ➔ Plugins**, search for **siyuan-home**, install and enable it;
-2. Click the topbar 🏠 icon or press `Ctrl+Alt+H` to open the Lv Home panel;
+2. Click the topbar 🏠 icon or press `Ctrl+Alt+H` (macOS: `⌥⌘H`) to open the Lv Home panel;
 3. Select your household setup in the onboarding wizard (e.g. Self, Spouse, Child). The system automatically creates your family profiles and initializes relevant modules.
 
 ### Step 2: Register Your First Certificate
@@ -94,25 +94,30 @@ Experience Lv Home's core loop of "Record fact ➔ System derives reminders" in 
 
 ## 🖥️ Panel Anatomy & Structure
 
+Desktop uses a unified flat **Left Navigation Rail (`tab-rail-nav`) + Main Workspace** layout (automatically adapting into a slim topbar + 4-tab bottom bar on narrow/mobile screens):
+
 ```text
-┌────────────────────────────────────────────────────────────────────────┐
-│                        Lv Home Screen Architecture                     │
-├───────────────┬──────────────────┬─────────────────┬───────────────────┤
-│ 🏠 Overview   │ ⏰ Reminders Hub │ 🗂️ Family Ledger│ 👥 Members        │
-├───────────────┼──────────────────┼─────────────────┼───────────────────┤
-│ · Overview Hero│ · List & Calendar│ · 31 Modules    │ · Family Profiles │
-│ · Fast Tools  │ · Dual-Date Model│ · Virtual Table │ · Solar/Lunar Bday│
-│ · Next 7 Days │ · Tiered Alerts  │ · Pinyin Search │ · Member Drilldown│
-│ · Recent Feed │ · Batch Actions  │ · Import/Export │ · vCard Export    │
-└───────────────┴──────────────────┴─────────────────┴───────────────────┘
+┌──────────────────────┬────────────────────────────────────────────────────┐
+│  🏠 Lv Home          │  [Active Screen Title]       [Avatar] [Status] [🛡️]│
+│  [ + Quick Capture N ]├────────────────────────────────────────────────────┤
+│  · Today (1)         │                                                    │
+│  · Reminders (2)     │              Main Workspace Canvas                 │
+│  · Pinned Ledgers    │                                                    │
+│  · By Life Scenario  │                                                    │
+│  · Library (5)       │                                                    │
+│  · Members (4)       │                                                    │
+│  · Spotlight Ctrl+K  │                                                    │
+│  · Settings          │                                                    │
+└──────────────────────┴────────────────────────────────────────────────────┘
 ```
 
-1. **🏠 Overview**: Family morning report and situation dashboard. Features a midnight-navy high-contrast hero card for urgent items, quick access to storage lookups, emergency cards, life resilience indexes, and weekly pulse rhythm.
+1. **🏠 Overview**: Family morning report and situation dashboard. Features urgent todo focus, weekly pulse rhythm, pinned ledger quick cards, and inline quick capture.
 2. **⏰ Expiry Reminder Hub**: Centralized schedule for all module expiration dates. Switch between list view and native calendar grid (month/week); decouple objective deadlines from today's plan dates; save custom filters as named views; export iCalendar (.ics) or Markdown digests.
-3. **🗂️ Family Ledger**: Comprehensive structured data manager. 31 life categories backed by native SiYuan attribute views; comfortable/compact table densities; batch deletion with safe trash snapshot recovery; CSV bulk import/export.
+3. **🗂️ Family Ledger**: Comprehensive structured data manager across 31 life categories backed by native SiYuan attribute views, with **1-to-1 `.sy` note binding on 10 core entity ledgers**, comfortable/compact table densities, batch deletion with safe trash snapshot recovery, and CSV bulk import/export.
 4. **👥 Members**: Household profile center. Tracks blood types, emergency contacts, solar & lunar birthdays; click any card to inspect all certificates, insurance policies, and tasks belonging to that member.
-5. **⚡ Quick Capture (`N`)**: Centered fast capture sheet for logging events or records without interrupting current workflows; includes natural language date parsing and Alt+K continuous flow.
-6. **🔍 Spotlight Search (`Ctrl+K`)**: Universal life spotlight search with instant pinyin matching and direct document jumping.
+5. **🧩 Ledger Library (`5`)**: Scenario-grouped catalog of all 31 ledgers with clear **1-to-1 Note** badges on the 10 mature core entity ledgers and lightweight ledger capability notes.
+6. **⚡ Quick Capture (`N`)**: Centered fast capture sheet for logging events or records without interrupting current workflows; includes natural language date parsing and Alt+K continuous flow.
+7. **🔍 Spotlight Search (`Ctrl+K`)**: Universal life spotlight search with instant pinyin matching and direct document jumping.
 
 ---
 
@@ -140,10 +145,12 @@ Click the gear icon (⚙) in the topbar to configure Lv Home:
 
 | Shortcut | Trigger Context | Description |
 |---|---|---|
-| `Ctrl+Alt+H` | Global (anywhere in SiYuan) | Open or focus the Lv Home main panel |
-| `N` or `Alt+N` | While Lv Home is focused | Open the **⚡ Quick Capture** sheet |
-| `Ctrl+K` | While Lv Home is focused | Open the **🔍 Spotlight Search** dialog |
-| `1` / `2` / `3` / `4` | While Lv Home is focused | Switch screens: 1-Overview, 2-Reminders, 3-Ledger, 4-Members |
+| `Ctrl+Alt+H` (macOS: `⌥⌘H`) | Global (anywhere in SiYuan) | Open or focus the Lv Home main panel |
+| `N` | While Lv Home is focused (non-input) | Open the **⚡ Quick Capture** sheet |
+| `Ctrl+K` (macOS: `⌘K`) | While Lv Home is focused | Open the **🔍 Spotlight Search** dialog |
+| `G` | While Lv Home is focused (non-input) | Toggle Guest Read-Only Mode (PIN verification required to exit if configured) |
+| `1` ~ `5` | While Lv Home is focused (non-input) | Switch screens: `1`-Overview, `2`-Reminders, `3`-Ledger, `4`-Members, `5`-Library |
+| `?` | While Lv Home is focused (non-input) | Open the Keyboard Shortcuts Help overlay |
 | `Esc` | Any modal / drawer open | Dismiss the topmost modal, release background scroll lock, and restore focus |
 | `Enter` | Capture form / search input | Submit record / search (does not trigger during IME composition) |
 | `Alt+K` | Inside Quick Capture sheet | Keep Context: saves the record and remains open for continuous entry |

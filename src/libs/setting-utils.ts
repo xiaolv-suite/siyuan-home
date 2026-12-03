@@ -8,6 +8,7 @@
  */
 
 import { Plugin, Setting } from 'siyuan';
+import { beginPluginSelfWrite, endPluginSelfWrite } from '@/core/self-write-guard';
 
 
 /**
@@ -130,7 +131,12 @@ export class SettingUtils {
 
     async save(data?: any) {
         data = data ?? this.dump();
-        await this.plugin.saveData(this.file, this.dump());
+        beginPluginSelfWrite(this.plugin);
+        try {
+            await this.plugin.saveData(this.file, this.dump());
+        } finally {
+            endPluginSelfWrite(this.plugin);
+        }
         // 33.5 日志审计：同上，禁止输出配置内容
         return data;
     }

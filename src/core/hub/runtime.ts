@@ -92,7 +92,8 @@ export function purgeHandled(rt: HubRuntime, today: Date, keepDays = HANDLED_KEE
         for (const [id, dateStr] of Object.entries(rt.expiringAlertDates)) {
             if (dateStr < todayKey) delete rt.expiringAlertDates[id];
         }
-        if (Object.keys(rt.expiringAlertDates).length === 0) rt.expiringAlertDates = undefined;
+    } else {
+        rt.expiringAlertDates = {};
     }
     // monthlyCompletions 保留最近 24 个月（29 组：跨两年前的月度计数归档/丢弃）
     if (rt.monthlyCompletions) {

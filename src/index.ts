@@ -1,11 +1,11 @@
-import { Plugin } from "siyuan";
+import { Dialog, Plugin } from "siyuan";
 import { mount, unmount } from "svelte";
 import "./index.scss";
 
 import TabPanel from "@/panels/tab-panel.svelte";
 import HomeSettingsPanel from "@/panels/settings.svelte";
 import { svelteDialog } from "@/libs/dialog";
-import { loadSettings } from "@/core/settings";
+import { loadSettings, semanticSettingsFingerprint } from "@/core/settings";
 import { loadRuntime, type HubRuntime } from "@/core/hub/runtime";
 import { type ProvisioningReport } from "@/core/provisioner";
 import { type ScanResult } from "@/core/hub/scanner";
@@ -37,6 +37,7 @@ import { createSingleFlightUntilStable } from "@/core/single-flight";
 import { initPluginBootstrap } from "@/core/hub/plugin-bootstrap";
 import { formatUserKernelError } from "@/core/siyuan-transport";
 import { clearHomeBridgeCallerProof, initHomeBridgeCallerProof } from "@/core/bridge-caller-proof";
+import { isWithinSelfWriteWindow } from "@/core/self-write-guard";
 
 /**
  * 小驴管家（Lv Home）微内核装配器
@@ -68,6 +69,13 @@ export default class LvHomePlugin extends Plugin {
     pendingActivityTarget?: any;
     openActivityTarget?: (target: any) => void;
     isUnloading = false;
+    private onDataChangedInFlight: Promise<void> | null = null;
+    private onDataChangedPending = false;
+    private onDataChangedPendingReason: string | undefined = undefined;
+    private lastDataChangeRefreshAt = 0;
+    private deferredDataChangeTimer: ReturnType<typeof setTimeout> | undefined = undefined;
+    private static readonly DATA_CHANGE_REFRESH_COOLDOWN_MS = 3000;
+    private static readonly SELF_WRITE_SILENCE_MS = 3000;
 
     // 领域与编排控制器
     private readonly remindersController = new RemindersController(this);
@@ -282,11 +290,91 @@ export default class LvHomePlugin extends Plugin {
         return cleanupLegacyJournalDocs(this);
     }
 
-    async onDataChanged(reason?: string) {
+    private static mergeDataChangeReason(a: string | undefined, b: string | undefined): string | undefined {
+        if (a === "sync" || b === "sync") return "sync";
+        if (a === "overwrite" || b === "overwrite") return "overwrite";
+        return a ?? b;
+    }
+
+    private async refreshHubAfterDataChange(reason?: string): Promise<void> {
         if (this.isUnloading) return;
+        const isExternalSync = reason === "sync" || reason === "overwrite";
+        if (!isExternalSync && isWithinSelfWriteWindow(this, LvHomePlugin.SELF_WRITE_SILENCE_MS)) {
+            return;
+        }
+        const now = Date.now();
+        const elapsed = now - this.lastDataChangeRefreshAt;
+        if (this.lastDataChangeRefreshAt > 0 && elapsed < LvHomePlugin.DATA_CHANGE_REFRESH_COOLDOWN_MS) {
+            if (isExternalSync && this.deferredDataChangeTimer === undefined) {
+                const waitMs = Math.max(50, LvHomePlugin.DATA_CHANGE_REFRESH_COOLDOWN_MS - elapsed);
+                const setFn = typeof window !== "undefined" && typeof window.setTimeout === "function"
+                    ? window.setTimeout.bind(window)
+                    : setTimeout;
+                this.deferredDataChangeTimer = setFn(() => {
+                    this.deferredDataChangeTimer = undefined;
+                    if (this.isUnloading) return;
+                    this.lastDataChangeRefreshAt = Date.now();
+                    void this.refreshHub(undefined, true).catch(() => undefined);
+                }, waitMs);
+            }
+            return;
+        }
+        this.lastDataChangeRefreshAt = now;
+        await this.refreshHub(undefined, true);
+    }
+
+    async onDataChanged(reason?: string): Promise<void> {
+        if (this.isUnloading) return;
+        if (this.onDataChangedInFlight) {
+            this.onDataChangedPending = true;
+            this.onDataChangedPendingReason = LvHomePlugin.mergeDataChangeReason(this.onDataChangedPendingReason, reason);
+            return this.onDataChangedInFlight;
+        }
+        const run = (async () => {
+            await this.runOnDataChangedOnce(reason);
+        })().finally(() => {
+            this.onDataChangedInFlight = null;
+        });
+        this.onDataChangedInFlight = run;
+        await run;
+        if (this.onDataChangedPending && !this.isUnloading) {
+            const nextReason = this.onDataChangedPendingReason;
+            this.onDataChangedPending = false;
+            this.onDataChangedPendingReason = undefined;
+            await this.onDataChanged(nextReason);
+        }
+    }
+
+    private async runOnDataChangedOnce(reason?: string): Promise<void> {
+        if (this.isUnloading) return;
+        const isExternalSync = reason === "sync" || reason === "overwrite";
         const prev = this.settings;
+        const prevSettingsFp = semanticSettingsFingerprint(prev);
         const prevRuntimeFp = this.runtime ? semanticRuntimeFingerprint(this.runtime) : "";
         try {
+            // 本机自写静默窗口内且非外部同步事件：若读盘后语义指纹未变则直接静默退出，且绝不反向触发 refreshHub
+            if (!isExternalSync && isWithinSelfWriteWindow(this, LvHomePlugin.SELF_WRITE_SILENCE_MS)) {
+                if (this.data && typeof this.data === "object") {
+                    for (const key of Object.keys(this.data)) {
+                        delete this.data[key];
+                    }
+                }
+                const next = await loadSettings(this);
+                const nextRuntime = await loadRuntime(this);
+                if (this.isUnloading) return;
+                const changed = prevSettingsFp !== semanticSettingsFingerprint(next);
+                const nextRuntimeFp = nextRuntime ? semanticRuntimeFingerprint(nextRuntime) : "";
+                const runtimeChanged = prevRuntimeFp !== nextRuntimeFp;
+                if (!changed && !runtimeChanged) return;
+                if (changed) this.settings = next;
+                if (runtimeChanged) {
+                    this.runtime = nextRuntime;
+                    this.initScanFromCache();
+                }
+                this.ledgerEpoch += 1;
+                this.emitHubChanged();
+                return;
+            }
             // B4：读取前主动清除 this.data 内存缓存，避免思源远端删文件或同步后仍读旧内存
             if (this.data && typeof this.data === "object") {
                 for (const key of Object.keys(this.data)) {
@@ -296,7 +384,7 @@ export default class LvHomePlugin extends Plugin {
             const next = await loadSettings(this);
             const nextRuntime = await loadRuntime(this);
             if (this.isUnloading) return;
-            const changed = JSON.stringify(prev) !== JSON.stringify(next);
+            const changed = prevSettingsFp !== semanticSettingsFingerprint(next);
             const nextRuntimeFp = nextRuntime ? semanticRuntimeFingerprint(nextRuntime) : "";
             const runtimeChanged = prevRuntimeFp !== nextRuntimeFp;
             if (changed) {
@@ -312,7 +400,7 @@ export default class LvHomePlugin extends Plugin {
             }
             if (reason === "overwrite") {
                 // overwrite 仅清本地缓存刷界面，绝不反向补写日记
-                if (changed || runtimeChanged) await this.refreshHub(undefined, true);
+                if (changed || runtimeChanged) await this.refreshHubAfterDataChange(reason);
                 return;
             }
             if (reason === "sync") {
@@ -385,7 +473,7 @@ export default class LvHomePlugin extends Plugin {
                 } catch { /* soft sync reconcile */ }
             }
             if (changed || runtimeChanged) {
-                await this.refreshHub(undefined, true);
+                await this.refreshHubAfterDataChange(reason);
             }
         } catch (e) {
             console.warn("[LvHome] onDataChanged reload settings failed:", e);
@@ -482,10 +570,7 @@ export default class LvHomePlugin extends Plugin {
                 return;
             }
             void (async () => {
-                const [{ Dialog }, { openGuestPinVerifyDialog }] = await Promise.all([
-                    import("siyuan"),
-                    import("@/core/guest-pin-dialog"),
-                ]);
+                const { openGuestPinVerifyDialog } = await import("@/core/guest-pin-dialog");
                 openGuestPinVerifyDialog({
                     storedHash: pinHash,
                     t: (k) => this.i18nText(k),
@@ -509,6 +594,12 @@ export default class LvHomePlugin extends Plugin {
 
     onunload() {
         this.isUnloading = true;
+        this.onDataChangedPending = false;
+        this.onDataChangedPendingReason = undefined;
+        if (this.deferredDataChangeTimer !== undefined) {
+            clearTimeout(this.deferredDataChangeTimer);
+            this.deferredDataChangeTimer = undefined;
+        }
         void flushAllShardQueues({ scheduleRetryOnFail: false }).catch(() => {});
         clearHomeBridgeCallerProof(this);
         this.cancelDeferredWarmupSchedule();

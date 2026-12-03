@@ -1,5 +1,6 @@
 <script lang="ts">
     import { BUILT_IN_MODULES, getModule } from "@/core/modules";
+    import { isReadyEntityModule } from "@/core/entity-doc-binding";
     import {
         computeExperimentalModules,
         computeLibraryGroups,
@@ -328,9 +329,21 @@
                                     <div class="lv-lib-mod-text">
                                         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                                             <b>{t(`module.${mod.id}`)}</b>
-                                            <span class="lv-badge {mod.devStatus === 'ready' ? 'blue' : 'gray'} lv-badge--xs">
+                                            <span
+                                                class="lv-badge {mod.devStatus === 'ready' ? 'blue' : 'gray'} lv-badge--xs"
+                                                title={mod.devStatus === "ready" ? undefined : t("lib.lightCapabilityHint")}
+                                            >
                                                 {mod.devStatus === "ready" ? t("lib.tierCore") : t("lib.tierLight")}
                                             </span>
+                                            {#if isReadyEntityModule(mod.id)}
+                                                <span class="lv-badge green lv-badge--xs" title={t("lib.oneDocPerItemHint")}>
+                                                    {t("lib.oneDocPerItemBadge")}
+                                                </span>
+                                            {:else}
+                                                <span class="lv-lib-mod-cap" title={t("lib.lightCapabilityHint")}>
+                                                    {t("lib.lightCapabilityShort")}
+                                                </span>
+                                            {/if}
                                         </div>
                                         <small>{t(`module.${mod.id}.desc`)}</small>
                                     </div>
@@ -411,7 +424,8 @@
                                 <div class="lv-lib-mod-text">
                                     <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                                         <b>{t(`module.${mod.id}`)}</b>
-                                        <span class="lv-badge gray lv-badge--xs">{t("lib.tierLight")}</span>
+                                        <span class="lv-badge gray lv-badge--xs" title={t("lib.lightCapabilityHint")}>{t("lib.tierLight")}</span>
+                                        <span class="lv-lib-mod-cap" title={t("lib.lightCapabilityHint")}>{t("lib.lightCapabilityShort")}</span>
                                     </div>
                                     <small>{t(`module.${mod.id}.desc`)}</small>
                                 </div>

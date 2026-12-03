@@ -4,7 +4,7 @@
     import type { ColumnDef } from "@/core/schema";
     import { SCHEMA_CATALOG } from "@/core/schema-catalog";
     import { localDateKey } from "@/core/hub/rule";
-    import { getCaptureAssetFields, getFieldPlaceholder } from "@/core/capture";
+    import { filterCertCaptureFields, getCaptureAssetFields, getFieldPlaceholder } from "@/core/capture";
     import { capturePhotoFromDevice, preparePhotoFile } from "@/core/camera-capture";
     import { smartExtractFieldsFromTitle } from "@/core/block-capture";
     import UiIcon from "@/ui/icon.svelte";
@@ -97,7 +97,8 @@
     const assetFields = $derived.by(() => {
         const schema = plugin?.schemaCatalog?.[moduleId] ?? SCHEMA_CATALOG[moduleId];
         const declared = new Set(captureFields.map((c) => c.key));
-        return getCaptureAssetFields(schema).filter((c) => !declared.has(c.key));
+        const rawAssets = getCaptureAssetFields(schema).filter((c) => !declared.has(c.key));
+        return filterCertCaptureFields(rawAssets, moduleId, values.category, values);
     });
 
     const showDesktopAltK = $derived.by(() => {

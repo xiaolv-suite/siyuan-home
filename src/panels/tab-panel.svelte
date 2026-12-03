@@ -332,9 +332,11 @@
         for (const [e, fn] of events) window.addEventListener(e, fn as any);
         return () => { for (const [e, fn] of events) window.removeEventListener(e, fn as any); };
     });
-    // 268 波（Linear 式键盘优先）：N 键呼出快速记录、Ctrl+K 呼出全景生活检索（仅焦点在管家内有效，防抢编辑器超链接）
+    // 268 波（Linear 式键盘优先）：N 呼出快速记录、Ctrl+K 全景检索、G 访客模式、1~5 切主屏、? 快捷键帮助（仅焦点在管家内且非输入态有效）
+    const SCREEN_HOTKEYS: readonly ScreenId[] = ["overview", "reminders", "ledger", "members", "library"];
     $effect(() => {
         const onKey = (e: KeyboardEvent) => {
+            if (e.isComposing || e.keyCode === 229) return;
             const el = e.target as HTMLElement | null;
             // 任意宿主弹窗、插件弹窗或生活检索打开时不响应快捷键，杜绝多层抢键与重复弹窗堆叠。
             // 2026-11-21 走查修复：移动宿主本身就是一个 .b3-dialog（b3-dialog--lvmobile），恒命中导致
@@ -350,6 +352,29 @@
                 return;
             }
             if (captureOpen) return;
+            const inActiveHomePanel = Boolean(homeEl && homeEl.contains(el) && !homeEl.closest(".fn__none"));
+            const isTypingEl = Boolean(el && (["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName) || el.isContentEditable || el.closest?.("[contenteditable='true']")));
+            if (!e.isComposing && e.keyCode !== 229 && !e.metaKey && !e.ctrlKey && !e.altKey && inActiveHomePanel && !isTypingEl) {
+                if (e.key === "g" || e.key === "G") {
+                    e.preventDefault();
+                    void toggleGuestMode();
+                    return;
+                }
+                if (e.key >= "1" && e.key <= "5") {
+                    const target = SCREEN_HOTKEYS[Number(e.key) - 1];
+                    if (target) {
+                        e.preventDefault();
+                        if (target === "ledger") openLedger(activeLedger || "certs");
+                        else gotoScreen(target);
+                    }
+                    return;
+                }
+                if (e.key === "?") {
+                    e.preventDefault();
+                    void openShortcutHelp();
+                    return;
+                }
+            }
             if (e.key !== "n" && e.key !== "N") return;
             if (e.isComposing || e.metaKey || e.ctrlKey || e.altKey) return;
             // 严格限定焦点在小驴管家容器内且不在输入元素内才触发单键 N，绝不劫持思源其他区域或兄弟插件
@@ -455,6 +480,36 @@
             });
         } catch (e) {
             console.warn("[LvHome] spotlight open failed:", e);
+        }
+    }
+
+    async function openShortcutHelp() {
+        try {
+            const { escapeHtml, openModalShell } = await import("@/core/modal-shell");
+            const rows: Array<[string, string]> = [
+                [t("shortcuts.keyOpen"), t("shortcuts.keyOpenDesc")],
+                [t("shortcuts.keySearch"), t("shortcuts.keySearchDesc")],
+                [t("shortcuts.keyCapture"), t("shortcuts.keyCaptureDesc")],
+                [t("shortcuts.keyGuest"), t("shortcuts.keyGuestDesc")],
+                [t("shortcuts.keyTabs"), t("shortcuts.keyTabsDesc")],
+                [t("shortcuts.keyHelp"), t("shortcuts.keyHelpDesc")],
+                [t("shortcuts.keyEsc"), t("shortcuts.keyEscDesc")],
+            ];
+            const listHtml = rows.map(([k, desc]) =>
+                `<div class="lv-kbd-help-row"><span>${escapeHtml(desc)}</span><kbd class="lv-kbd-help-key">${escapeHtml(k)}</kbd></div>`,
+            ).join("");
+            const shell = openModalShell({
+                DialogCls: Dialog as any,
+                title: t("shortcuts.helpTitle"),
+                bodyId: "lv-shortcut-help-body",
+                body: `<p class="lv-caption" style="margin:0 0 8px;">${escapeHtml(t("shortcuts.helpDesc"))}</p><div class="lv-kbd-help-list">${listHtml}</div>`,
+                width: "min(480px, 92vw)",
+                actions: [{ id: "close", label: escapeHtml(t("shortcuts.close")), kind: "primary" }],
+            });
+            const closeBtn = shell.button("close");
+            if (closeBtn) closeBtn.onclick = () => shell.close();
+        } catch (e) {
+            console.warn("[LvHome] shortcut help open failed:", e);
         }
     }
     // 提醒页签待办红点（version 驱动重算，随扫描更新）
@@ -567,7 +622,7 @@
                 <div class="lv-tabbar-actions">
                     <!-- 搜索/快速记录/设置在宽屏由左侧导航栏承担，顶栏同名按钮只在窄屏（无侧栏）出现 -->
                     <button type="button" class="lv-iconbtn lv-rail-dup" aria-label={t("spotlight.title")} title={onMobileClose ? t("spotlight.title") : `${t("spotlight.title")} (Ctrl+K)`} onclick={openSpotlight}><UiIcon name="search" size={16} /></button>
-                    <button type="button" class="lv-iconbtn" class:orange={isGuestMode} aria-label={t("guest.modeToggle")} title={t("guest.modeToggle")} onclick={toggleGuestMode}><UiIcon name="shield" size={16} /></button>
+                    <button type="button" class="lv-iconbtn" class:orange={isGuestMode} aria-label={t("guest.modeToggle")} title={onMobileClose ? t("guest.modeToggle") : `${t("guest.modeToggle")} (G)`} onclick={toggleGuestMode}><UiIcon name="shield" size={16} /></button>
                     <button type="button" class="lv-iconbtn lv-rail-dup lv-rail-dup--capture" aria-label={t("capture.title")} title={onMobileClose ? t("capture.title") : `${t("capture.title")} (N)`} onclick={(event) => openCapture(undefined, event)}><UiIcon name="bolt" size={16} /></button>
                     <button type="button" class="lv-iconbtn lv-rail-dup" aria-label={t("tab.settings")} title={t("tab.settings")} onclick={() => plugin.openSetting()}><UiIcon name="settings" size={16} /></button>
                     {#if onMobileClose}

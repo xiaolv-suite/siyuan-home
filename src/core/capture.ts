@@ -1,4 +1,5 @@
 import { normalizeSelectValue, selectCellValue } from "@/core/avcell";
+import { getCertificateProfile } from "@/core/certificate-profiles";
 import type { ColumnDef, ModuleSchema } from "@/core/schema";
 
 export type CaptureInputError = "required" | "number" | "min" | "max" | "step" | "date" | "url" | "option";
@@ -32,6 +33,34 @@ export function getCaptureAssetFields(schema?: Pick<ModuleSchema, "columns" | "c
         if (ia !== -1) return -1;
         if (ib !== -1) return 1;
         return 0;
+    });
+}
+
+function hasCaptureDraftValue(value: unknown): boolean {
+    if (Array.isArray(value)) return value.length > 0;
+    return value !== undefined && value !== null && value !== "" && value !== false;
+}
+
+/**
+ * 证件快速记录动态字段过滤：
+ * - 非 certs 模块原样返回；
+ * - certs 模块保留全部通用字段（非 x_cert_* 前缀），
+ *   x_cert_* 专属字段仅在匹配当前选中 category 的证件画像或草稿已有非空值时保留，
+ *   未选分类时隐藏全部无关 x_cert_* 上传槽与扩展字段，防“一窝蜂全摊出”。
+ */
+export function filterCertCaptureFields(
+    fields: readonly ColumnDef[],
+    moduleId: string,
+    category: unknown,
+    values?: Record<string, unknown>,
+): ColumnDef[] {
+    if (moduleId !== "certs") return [...fields];
+    const cat = typeof category === "string" ? category.trim() : "";
+    const allowedKeys = cat ? new Set(getCertificateProfile(cat).fieldKeys) : new Set<string>();
+    return fields.filter((f) => {
+        if (!f.key.startsWith("x_cert_")) return true;
+        if (allowedKeys.has(f.key)) return true;
+        return hasCaptureDraftValue(values?.[f.key]);
     });
 }
 

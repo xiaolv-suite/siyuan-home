@@ -3,7 +3,7 @@
     // 未建库自动建库（triage 同链路）。常驻挂载：关闭仅收起弹层，草稿保留到下次打开（对齐原型）。
     import { homeNotify as showMessage, lvNotify, lvLaunchpad, lvSurfaceStack } from "@/libs/notice";
     import { tick } from "svelte";
-    import { getCaptureFields } from "@/core/capture";
+    import { filterCertCaptureFields, getCaptureFields } from "@/core/capture";
     import { getGroupedModules, moduleIcon } from "@/core/modules";
     import { localDateKey } from "@/core/hub/rule";
     import {
@@ -190,7 +190,8 @@
     }
 
     const captureFields = $derived.by(() => {
-        return getCaptureFields(plugin.schemaCatalog?.[moduleId]);
+        const base = getCaptureFields(plugin.schemaCatalog?.[moduleId]);
+        return filterCertCaptureFields(base, moduleId, values.category, values);
     });
 
     function fieldLabel(field: ColumnDef): string {

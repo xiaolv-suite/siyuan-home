@@ -8,6 +8,7 @@
 import type { Plugin } from "siyuan";
 import { loadDataSafe } from "./settings";
 import { scheduleHomeVaultBackup } from "./vault-trigger";
+import { beginPluginSelfWrite, endPluginSelfWrite } from "./self-write-guard";
 import { getBlockAttrs, getChildBlocks, hasCustomTransport, setBlockAttrs, sql, updateBlock } from "./siyuan";
 
 export const ROWLOGS_NAME = "rowlogs.json";
@@ -508,20 +509,25 @@ export async function ensureRowLogSyncHook(): Promise<RowLogSyncHook | null> {
 }
 
 async function saveRowLogsVerified(plugin: Plugin, snapshot: RowLogs): Promise<void> {
-    await plugin.saveData(ROWLOGS_NAME, snapshot);
-    if ((plugin as unknown as { app?: unknown })?.app && typeof plugin.loadData === "function") {
-        const pluginData = (plugin as unknown as { data?: Record<string, unknown> })?.data;
-        if (pluginData && typeof pluginData === "object" && Object.prototype.hasOwnProperty.call(pluginData, ROWLOGS_NAME)) {
-            delete pluginData[ROWLOGS_NAME];
+    beginPluginSelfWrite(plugin);
+    try {
+        await plugin.saveData(ROWLOGS_NAME, snapshot);
+        if ((plugin as unknown as { app?: unknown })?.app && typeof plugin.loadData === "function") {
+            const pluginData = (plugin as unknown as { data?: Record<string, unknown> })?.data;
+            if (pluginData && typeof pluginData === "object" && Object.prototype.hasOwnProperty.call(pluginData, ROWLOGS_NAME)) {
+                delete pluginData[ROWLOGS_NAME];
+            }
+            const reread = await plugin.loadData(ROWLOGS_NAME);
+            let comparable: unknown = reread;
+            if (typeof reread === "string") {
+                try { comparable = JSON.parse(reread); } catch { /* handled below */ }
+            }
+            if (JSON.stringify(comparable) !== JSON.stringify(snapshot)) {
+                throw new Error(`write readback mismatch for ${ROWLOGS_NAME}`);
+            }
         }
-        const reread = await plugin.loadData(ROWLOGS_NAME);
-        let comparable: unknown = reread;
-        if (typeof reread === "string") {
-            try { comparable = JSON.parse(reread); } catch { /* handled below */ }
-        }
-        if (JSON.stringify(comparable) !== JSON.stringify(snapshot)) {
-            throw new Error(`write readback mismatch for ${ROWLOGS_NAME}`);
-        }
+    } finally {
+        endPluginSelfWrite(plugin);
     }
 }
 
@@ -688,7 +694,12 @@ export async function retireLegacyRowLogs(
         rowlogs: legacy,
     };
 
-    await plugin.saveData(ROWLOGS_RETIRED_BACKUP_NAME, backup);
+    beginPluginSelfWrite(plugin);
+    try {
+        await plugin.saveData(ROWLOGS_RETIRED_BACKUP_NAME, backup);
+    } finally {
+        endPluginSelfWrite(plugin);
+    }
     const pluginData = (plugin as unknown as { data?: Record<string, unknown> })?.data;
     if (pluginData && typeof pluginData === "object" && Object.prototype.hasOwnProperty.call(pluginData, ROWLOGS_RETIRED_BACKUP_NAME)) {
         delete pluginData[ROWLOGS_RETIRED_BACKUP_NAME];
@@ -732,7 +743,12 @@ export async function retireLegacyRowLogs(
         expiresAt,
         preservedKeysCount: Object.keys(remaining).length,
     };
-    await plugin.saveData(ROWLOGS_RETIREMENT_META_NAME, meta);
+    beginPluginSelfWrite(plugin);
+    try {
+        await plugin.saveData(ROWLOGS_RETIREMENT_META_NAME, meta);
+    } finally {
+        endPluginSelfWrite(plugin);
+    }
     return meta;
 }
 

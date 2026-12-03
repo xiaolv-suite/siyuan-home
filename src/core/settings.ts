@@ -8,6 +8,7 @@ import type { HomeSettings, FamilyMember, MemberRole, CheckinBinding } from "@/t
 import { BUILT_IN_MODULES } from "./modules";
 import { DEFAULT_AVATAR, normalizeAvatarImage, normalizeAvatarText } from "./avatar";
 import { scheduleHomeVaultBackup } from "./vault-trigger";
+import { beginPluginSelfWrite, endPluginSelfWrite } from "./self-write-guard";
 
 const SETTINGS_NAME = "settings.json";
 /** Settings dialogs and avatar/member editors can save concurrently.  Queue
@@ -87,11 +88,14 @@ export async function loadDataSafe<T = unknown>(plugin: Plugin, name: string): P
 }
 
 async function backupCorruptMarker(plugin: Plugin, name: string, reason: string): Promise<void> {
+    beginPluginSelfWrite(plugin);
     try {
         // 只存标记（时间/原因），不改写原文件——原始内容留给用户与思源备份处理
         await plugin.saveData(`${name}.corrupted.json`, { corruptedAt: new Date().toISOString(), source: name, reason });
     } catch {
         // 备份失败也不阻断启动
+    } finally {
+        endPluginSelfWrite(plugin);
     }
 }
 
@@ -279,8 +283,36 @@ export async function loadSettings(plugin: Plugin): Promise<HomeSettings> {
         dedupeContactBirthdays: typeof data.dedupeContactBirthdays === "boolean" ? data.dedupeContactBirthdays : undefined,
         ...(pinnedLedgers !== undefined ? { pinnedLedgers } : {}),
     };
-    lastSerializedSettingsByPlugin.set(plugin, JSON.stringify(result));
+    lastSerializedSettingsByPlugin.set(plugin, semanticSettingsFingerprint(result));
     return result;
+}
+
+function canonicalSort(value: unknown): unknown {
+    if (Array.isArray(value)) return value.map(canonicalSort);
+    if (!isPlainObject(value)) return value;
+    const out: Record<string, unknown> = {};
+    for (const key of Object.keys(value).sort()) {
+        const entry = value[key];
+        if (entry !== undefined) out[key] = canonicalSort(entry);
+    }
+    return out;
+}
+
+/**
+ * 规范化设置语义指纹：递归排序键名并剥离 undefined/可选空集合不对称，
+ * 避免 loadSettings(...defaults, ...data) 键序差异引发 onDataChanged 误判 changed=true。
+ */
+export function semanticSettingsFingerprint(settings: HomeSettings | undefined | null): string {
+    if (!settings || typeof settings !== "object") return "";
+    const normalized = {
+        ...settings,
+        demoMemberIds: Array.isArray(settings.demoMemberIds) && settings.demoMemberIds.length > 0 ? settings.demoMemberIds : undefined,
+        demoRows: isPlainObject(settings.demoRows) && Object.keys(settings.demoRows).length > 0 ? settings.demoRows : undefined,
+        targetNotebookId: typeof settings.targetNotebookId === "string" && settings.targetNotebookId ? settings.targetNotebookId : undefined,
+        guestPinHash: typeof settings.guestPinHash === "string" && settings.guestPinHash.trim() ? settings.guestPinHash.trim() : undefined,
+        dedupeContactBirthdays: typeof settings.dedupeContactBirthdays === "boolean" ? settings.dedupeContactBirthdays : undefined,
+    };
+    return JSON.stringify(canonicalSort(normalized));
 }
 
 export function errText(e: unknown): string {
@@ -327,27 +359,33 @@ export async function saveSettings(plugin: Plugin, settings: HomeSettings): Prom
     // immediately after awaiting a panel action.
     const snapshot = JSON.parse(JSON.stringify(settings)) as HomeSettings;
     const json = JSON.stringify(snapshot);
-    if (lastSerializedSettingsByPlugin.get(plugin) === json) return;
+    const semanticFp = semanticSettingsFingerprint(snapshot);
+    if (lastSerializedSettingsByPlugin.get(plugin) === semanticFp) return;
 
     const previous = settingsSaveChains.get(plugin) ?? Promise.resolve();
     const run = previous.then(async () => {
-        if (lastSerializedSettingsByPlugin.get(plugin) === json) return;
+        if (lastSerializedSettingsByPlugin.get(plugin) === semanticFp) return;
         // §15：写入失败重试一次（瞬时内核忙/工作区切换等）；仍失败抛带原始信息的错误，由调用方上报
+        beginPluginSelfWrite(plugin);
         try {
-            await plugin.saveData(SETTINGS_NAME, snapshot);
-            await verifySavedJsonReadback(plugin, SETTINGS_NAME, json);
-            lastSerializedSettingsByPlugin.set(plugin, json);
-            scheduleHomeVaultBackup(plugin);
-        } catch (e1) {
-            await new Promise((r) => setTimeout(r, 300));
             try {
                 await plugin.saveData(SETTINGS_NAME, snapshot);
                 await verifySavedJsonReadback(plugin, SETTINGS_NAME, json);
-                lastSerializedSettingsByPlugin.set(plugin, json);
+                lastSerializedSettingsByPlugin.set(plugin, semanticFp);
                 scheduleHomeVaultBackup(plugin);
-            } catch {
-                throw new Error(`settings save failed after retry: ${errText(e1)}`);
+            } catch (e1) {
+                await new Promise((r) => setTimeout(r, 300));
+                try {
+                    await plugin.saveData(SETTINGS_NAME, snapshot);
+                    await verifySavedJsonReadback(plugin, SETTINGS_NAME, json);
+                    lastSerializedSettingsByPlugin.set(plugin, semanticFp);
+                    scheduleHomeVaultBackup(plugin);
+                } catch {
+                    throw new Error(`settings save failed after retry: ${errText(e1)}`);
+                }
             }
+        } finally {
+            endPluginSelfWrite(plugin);
         }
     });
     settingsSaveChains.set(plugin, run.catch(() => undefined));

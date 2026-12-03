@@ -265,7 +265,7 @@ export class ScannerOrchestrator {
                 activeExpiringDates[item.id] = expiringTodayKey;
                 nextToTrigger.push(item);
             }
-            rt.expiringAlertDates = Object.keys(activeExpiringDates).length > 0 ? activeExpiringDates : undefined;
+            rt.expiringAlertDates = activeExpiringDates;
             expiringItemsToTrigger = nextToTrigger;
 
             if (!onlySet) {

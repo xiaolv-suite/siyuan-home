@@ -51,7 +51,7 @@ function makeMemoryShardTransport() {
 
     const transport: SiyuanDiaryTransport = {
         appendBlock: async (parentID, data) => {
-            const idMatch = data.match(/data-node-id="([^"]+)"[^>]*data-type="NodeListItem"/i) || data.match(/data-node-id="([^"]+)"/i);
+            const idMatch = data.match(/data-node-id="([^"]+)"[^>]*data-type="(?:NodeParagraph|NodeListItem)"/i) || data.match(/data-node-id="([^"]+)"/i);
             const id = idMatch?.[1] || `blk-${blocks.size + 1}`;
             const attrs: Record<string, string> = {};
             for (const m of data.matchAll(/(custom-[a-z0-9-]+)="([^"]*)"/g)) attrs[m[1]] = m[2];
@@ -1126,7 +1126,7 @@ describe("Wave 1B · 小驴管家写月分片升级与高 ROI 体验", () => {
                     })),
             appendBlock: async (parentID, data) => {
                 const isZoneHeading = data.includes("小驴记录");
-                const id = data.match(/data-node-id="([^"]+)"[^>]*data-type="NodeListItem"/i)?.[1]
+                const id = data.match(/data-node-id="([^"]+)"[^>]*data-type="(?:NodeParagraph|NodeListItem)"/i)?.[1]
                     || data.match(/data-node-id="([^"]+)"/i)?.[1]
                     || `blk-${base.blocks.size + 1}`;
                 const attrs: Record<string, string> = {};
@@ -1274,7 +1274,7 @@ describe("Wave 1B · 小驴管家写月分片升级与高 ROI 体验", () => {
                     })),
             appendBlock: async (parentID, data) => {
                 const isZoneHeading = data.includes("小驴记录");
-                const id = data.match(/data-node-id="([^"]+)"[^>]*data-type="NodeListItem"/i)?.[1]
+                const id = data.match(/data-node-id="([^"]+)"[^>]*data-type="(?:NodeParagraph|NodeListItem)"/i)?.[1]
                     || data.match(/data-node-id="([^"]+)"/i)?.[1]
                     || `blk-${base.blocks.size + 1}`;
                 const attrs: Record<string, string> = {};

@@ -8,10 +8,10 @@
 
 家庭私有资料沉淀 · 成员中心视角 · 客观规则衍生提醒 · 闭环业务办理
 
-**当前版本：v2026.12.6** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
+**当前版本：v2026.12.7** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.6-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.7-blue)](./CHANGELOG.md)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/官网文档-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License: MIT](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -26,11 +26,10 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.6 · 2026-12-03 P0 竖排防挤压与罗盘 Phase 3 版）
+## 🚀 本次更新要点（v2026.12.7 · 2026-12-05 lv-kit 通知避让版）
 
-- **10 张核心实体台账一物一档与 3 步无损迁移向导**：实现一物一档 `.sy` 绑定（`entity-doc-binding.ts`）、3 步无损迁移（Dry-Run / 冲突队列 / 总账核对单 + 30 天 SHA-256 回滚）、双栈回收站恢复、`rowlogs.json` 退役与统一访客脱敏（`guest-redaction.ts`）；
-- **`siyuan-home#9` 农历生日专用选择器与提醒根治**：内置农历生日专用选择器，消除农历生日二次转农历偏差，修复 681–900px 导航真空与向导 Esc 交互；
-- **全生态 `lv-kit` 共享底座升级**：接入**小驴罗盘与快捷动作坞**（20 项内置动作 / 3 套场景预设 / 短别名直触发 / 无代码自定义动作工坊）、极简统一通知中心（诊断分离）、`Alt+B` 块助手、`lvAiGate` 隐私闸门、设备独占分片跨机容灾（`/data/storage/petal/xiaolv-suite/vault/devices/<deviceId>/`）、SiYuan 3.9 原生闪卡图标避让与 390px 防溢出。
+- **全生态 `lv-kit` 通知卡片移动端避让（topic#50）**：窄屏下清理桌面端 inline right/bottom 偏移与避让标记，桌面分支仍保留避让，避免移动端通知卡片被裁切或遮挡；
+- **本地收口与构建校验**：统一升至 `2026.12.7`，完成类型检查、Svelte 检查、i18n/meta 校验与生产构建。
 
 ![实机演示](assets/demo-siyuan-home.webp)
 

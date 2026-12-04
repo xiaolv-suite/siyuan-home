@@ -1,4 +1,4 @@
-> **Production Readiness**: **v2026.12.6** is guarded by 247+ test suites (1,603+ automated tests) and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
+> **Production Readiness**: **v2026.12.7** is guarded by 247+ test suites (1,603+ automated tests) and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
 
 <div align="center">
 
@@ -10,7 +10,7 @@
 **Private Family Archive · Member-Centric Perspective · Fact-Derived Expiry Reminders · Closed-Loop Action Workflow**
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.6-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.7-blue)](./CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-1%2C603%2B%20passed-brightgreen)](./CHANGELOG.md)
 [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -27,11 +27,10 @@
 
 ---
 
-## 🚀 What's New in v2026.12.6 (2026-12-03 Ecosystem Release)
+## 🚀 What's New in v2026.12.7 (2026-12-05 Maintenance Release)
 
-- **10 Core Entity Ledgers 1-to-1 `.sy` Binding & Lossless Migration Wizard**: Implemented `entity-doc-binding.ts`, 3-step lossless migration (Dry-Run / conflict queue / ledger summary + 30-day SHA-256 rollback), dual-stack trash restore, `rowlogs.json` retirement, and unified guest redaction (`guest-redaction.ts`);
-- **Dedicated Lunar Birthday Selector (`siyuan-home#9`) & UI Polish**: Fixed double lunar conversion in birthday reminders with a dedicated lunar birthday picker, plus 681–900px responsive nav and wizard Esc handling;
-- **Shared `lv-kit` Ecosystem Upgrade**: Integrated **Lv Compass & Quick Action Dock** (20 built-in actions / 3 scene presets / short-alias direct trigger / no-code Custom Action Workshop), minimalist `lvNotify` center (with diagnostic separation), `Alt+B` Block Assistant, `lvAiGate` privacy guard, per-device cross-machine Vault (`/data/storage/petal/xiaolv-suite/vault/devices/<deviceId>/`), and SiYuan 3.9 native flashcard icon avoidance.
+- **Shared `lv-kit` Notice Mobile Avoidance (topic#50)**: Cleared desktop inline right/bottom offsets and avoidance markers on narrow screens while keeping the desktop avoidance branch intact;
+- **Local Closure & Build Verification**: Unified version `2026.12.7`, with type checks, Svelte checks, i18n/meta validation, and production builds passing.
 
 ![Live Demo](assets/demo-siyuan-home.webp)
 

@@ -1491,6 +1491,19 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
 
     function syncNoticeHostAvoidance() {
         if (!hostEl || typeof document === "undefined" || !document.querySelectorAll || document.hidden) return;
+        // 移动端 host 固定在顶部且左右全宽（见 LV_HOST_MOB）；桌面通知坞/悬浮球的避让会写入
+        // inline right/bottom，压缩顶部宿主宽度并把卡片推向屏幕左侧。移动端必须清掉这些内联值。
+        // 同时按 CSS 的 (max-width: 640px) 命中口径兜底：桌面浏览器窄窗也会套顶部全宽布局。
+        const narrowViewport = typeof window !== "undefined"
+            && typeof window.matchMedia === "function"
+            && window.matchMedia("(max-width: 640px)").matches;
+        if (isMobileFrontend() || narrowViewport) {
+            hostEl.style.bottom = "";
+            hostEl.style.right = "";
+            hostEl.removeAttribute?.("data-lv-avoiding");
+            hostEl.removeAttribute?.("data-lv-avoiding-popover");
+            return;
+        }
         try {
             const vw = typeof window !== "undefined" ? (window.innerWidth || 1440) : 1440, vh = typeof window !== "undefined" ? (window.innerHeight || 900) : 900;
             let avoidBottom = 0;

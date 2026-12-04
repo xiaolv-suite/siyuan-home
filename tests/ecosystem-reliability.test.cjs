@@ -2906,3 +2906,110 @@ test('ECO-035: Universal block type morphing engine (extractCoreMarkdown/BLOCK_M
         c.close();
     }
 });
+
+test('ECO-NOTICE-MOBILE-HOST: 移动/窄窗通知宿主不写桌面避让，桌面仍保留', () => {
+    const makeEl = (tag = 'div') => {
+        const classes = new Set();
+        const attrs = {};
+        const el = {
+            tagName: tag.toUpperCase(), id: '', className: '', style: {}, dataset: {},
+            children: [], parentElement: null, _html: '',
+            setAttribute(k, v) { attrs[k] = String(v); if (k === 'id') el.id = String(v); },
+            getAttribute(k) { return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null; },
+            removeAttribute(k) { delete attrs[k]; },
+            hasAttribute(k) { return Object.prototype.hasOwnProperty.call(attrs, k); },
+            appendChild(child) { child.parentElement = el; el.children.push(child); return child; },
+            remove() { if (el.parentElement) { el.parentElement.children = el.parentElement.children.filter((x) => x !== el); el.parentElement = null; } },
+            querySelector() { return null; },
+            querySelectorAll() { return []; },
+            getBoundingClientRect() { return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }; },
+            addEventListener() {}, removeEventListener() {},
+        };
+        Object.defineProperty(el, 'innerHTML', { get: () => el._html, set: (v) => { el._html = String(v); } });
+        el.classList = {
+            add: (...cls) => { cls.forEach((c) => classes.add(c)); el.className = [...classes].join(' '); },
+            remove: (...cls) => { cls.forEach((c) => classes.delete(c)); el.className = [...classes].join(' '); },
+            contains: (c) => classes.has(c),
+        };
+        return el;
+    };
+    const build = ({ mobile, narrow = false, width, ballRect, popRect }) => {
+        const body = makeEl('body');
+        const head = makeEl('head');
+        const html = makeEl('html');
+        html.appendChild(head);
+        html.appendChild(body);
+        const host = makeEl('div');
+        host.id = 'lv-notice-host';
+        body.appendChild(host);
+        const ball = makeEl('div');
+        ball.className = 'sw-floating-ball';
+        ball.getBoundingClientRect = () => ballRect;
+        const pop = makeEl('div');
+        pop.id = 'lv-desktop-launchpad-popover';
+        pop.getBoundingClientRect = () => popRect;
+        const doc = {
+            body, head, documentElement: html, hidden: false,
+            getElementById(id) {
+                if (id === 'lv-notice-host') return host;
+                if (id === 'lv-desktop-launchpad-popover') return pop;
+                return null;
+            },
+            querySelectorAll(sel) { return String(sel).includes('.sw-floating-ball') ? [ball] : []; },
+            querySelector() { return null; },
+            createElement(t) { return makeEl(t); },
+            addEventListener() {}, removeEventListener() {},
+        };
+        const win = {
+            innerWidth: width ?? (mobile ? 390 : 1440),
+            innerHeight: mobile ? 844 : 900,
+            location: { pathname: mobile ? '/stage/build/mobile/' : '/stage/build/desktop/' },
+            matchMedia: () => ({ matches: mobile || narrow }),
+        };
+        return { win, doc, host };
+    };
+    const ballRect = { left: 300, top: 760, right: 360, bottom: 820, width: 60, height: 60 };
+    const popRect = { left: 250, top: 100, right: 770, bottom: 700, width: 520, height: 600 };
+    class MockMO { constructor(cb) { this.cb = cb; } observe() {} disconnect() {} }
+
+    const mobileDom = build({ mobile: true, ballRect, popRect });
+    const cMobile = load('lv-notice-kit.ts', mobileDom.win, {
+        document: mobileDom.doc, navigator: { userAgent: 'Mobile' }, MutationObserver: MockMO,
+    });
+    try {
+        cMobile.api.lvNotify.silent({ message: 'init', duration: 0 });
+        mobileDom.win.__LV_SYNC_NOTICE_AVOIDANCE__();
+        assert.equal(mobileDom.host.style.bottom, '', '移动端宿主不得写桌面 bottom 避让');
+        assert.equal(mobileDom.host.style.right, '', '移动端宿主不得写桌面 right 避让');
+        assert.equal(mobileDom.host.hasAttribute('data-lv-avoiding'), false);
+        assert.equal(mobileDom.host.hasAttribute('data-lv-avoiding-popover'), false);
+    } finally { cMobile.close(); }
+
+    // 窄桌面：pathname/UA 都是桌面，但 CSS 的 max-width:640px 命中顶部全宽布局；
+    // 必须与移动端一样清掉桌面避让，否则删掉 matchMedia 子句时本用例会失败。
+    const narrowDom = build({ mobile: false, narrow: true, width: 600, ballRect, popRect });
+    const cNarrow = load('lv-notice-kit.ts', narrowDom.win, {
+        document: narrowDom.doc, navigator: { userAgent: 'Desktop' }, MutationObserver: MockMO,
+    });
+    try {
+        cNarrow.api.lvNotify.silent({ message: 'init', duration: 0 });
+        narrowDom.win.__LV_SYNC_NOTICE_AVOIDANCE__();
+        assert.equal(narrowDom.host.style.bottom, '', '窄桌面宿主不得写桌面 bottom 避让');
+        assert.equal(narrowDom.host.style.right, '', '窄桌面宿主不得写桌面 right 避让');
+    } finally { cNarrow.close(); }
+
+    const desktopDom = build({
+        mobile: false,
+        ballRect: { left: 1320, top: 800, right: 1380, bottom: 860, width: 60, height: 60 },
+        popRect: { left: 800, top: 100, right: 1320, bottom: 700, width: 520, height: 600 },
+    });
+    const cDesktop = load('lv-notice-kit.ts', desktopDom.win, {
+        document: desktopDom.doc, navigator: { userAgent: 'Desktop' }, MutationObserver: MockMO,
+    });
+    try {
+        cDesktop.api.lvNotify.silent({ message: 'init', duration: 0 });
+        desktopDom.win.__LV_SYNC_NOTICE_AVOIDANCE__();
+        assert.ok(desktopDom.host.style.bottom, '桌面仍应应用 bottom 避让');
+        assert.ok(desktopDom.host.style.right, '桌面仍应应用 right 避让');
+    } finally { cDesktop.close(); }
+});

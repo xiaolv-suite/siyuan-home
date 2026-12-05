@@ -1752,7 +1752,7 @@
     transition: background 0.15s ease, border-color 0.15s ease;
     &:hover {
       background: var(--lv-surface);
-      border-color: var(--lv-brand);
+      border-color: var(--lv-brand, #2563eb);
     }
     &__date {
       display: flex;

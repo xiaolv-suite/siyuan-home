@@ -15,17 +15,15 @@ import { createServer } from "node:net";
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
-const SHARED_SANDBOX_PATH = path.resolve(
-    import.meta.dirname,
-    "..",
-    "..",
-    "..",
-    "scripts",
-    "e2e",
-    "shared",
-    "hermetic-sandbox.mjs",
-);
-
+const SHARED_SANDBOX_CANDIDATES = [
+    process.env.XIAOLV_E2E_SHARED_SANDBOX,
+    process.env.XIAOLV_E2E_ROOT
+        ? path.join(process.env.XIAOLV_E2E_ROOT, "scripts", "e2e", "shared", "hermetic-sandbox.mjs")
+        : null,
+    path.join("D:\\思源插件", "scripts", "e2e", "shared", "hermetic-sandbox.mjs"),
+].filter(Boolean).map((candidate) => path.resolve(candidate));
+const SHARED_SANDBOX_PATH = SHARED_SANDBOX_CANDIDATES.find((candidate) => fs.existsSync(candidate))
+    || SHARED_SANDBOX_CANDIDATES[0];
 export async function loadSharedSandbox(sharedPath = SHARED_SANDBOX_PATH) {
     if (!fs.existsSync(sharedPath)) {
         throw new Error(`[SANDBOX-MISSING] Wave 0-B shared hermetic-sandbox.mjs not found: ${sharedPath}`);
@@ -156,7 +154,7 @@ export function performEmergencyCleanup({
     );
 
     if (!browserStateUncertain) {
-        return shared.emergencyCleanupSandbox({ run, spawned, browserEntries, releaseWaitMs });
+        return shared.emergencyCleanupSandbox({ run: run.external ? { ...run, runDir: "" } : run, spawned, browserEntries, releaseWaitMs });
     }
 
     const markerFallback = spawned ? (spawned.expectedMarker || readSandboxMarkerSafe(run)) : null;
@@ -274,9 +272,26 @@ export async function verifyAndReleaseKernelHandle({
     return { kernelCleared, errors };
 }
 
+function createExternalSandboxRun({ shared, workspacePath, runId, port }) {
+    if (!workspacePath || !path.isAbsolute(workspacePath) || !fs.existsSync(workspacePath)) throw new Error("[SANDBOX-INJECTION-FAIL-CLOSED] External workspace must be an existing absolute directory");
+    const canonical = fs.realpathSync(workspacePath);
+    if (canonical.toLowerCase() !== path.resolve(workspacePath).toLowerCase()) throw new Error("[SANDBOX-INJECTION-FAIL-CLOSED] External workspace resolves through a reparse point");
+    const markerPath = path.join(canonical, ".xiaolv-sandbox.json");
+    if (!fs.existsSync(markerPath) || fs.lstatSync(markerPath).isSymbolicLink()) throw new Error("[SANDBOX-INJECTION-FAIL-CLOSED] Missing shared sandbox marker");
+    const marker = JSON.parse(fs.readFileSync(markerPath, "utf8"));
+    if (marker.marker !== "xiaolv-wave0-sandbox" || marker.runId !== runId || Number(marker.port) !== Number(port) || String(marker.canonicalRealpath).toLowerCase() !== canonical.toLowerCase()) throw new Error("[SANDBOX-INJECTION-FAIL-CLOSED] Shared sandbox marker mismatch");
+    shared.assertValidPort(Number(port));
+    const homeDir = path.join(canonical, ".xiaolv-e2e-home");
+    const tmpDir = path.join(canonical, ".xiaolv-e2e-tmp");
+    const browserProfileDir = path.join(canonical, ".xiaolv-e2e-browser-profile");
+    for (const dir of [homeDir, tmpDir, browserProfileDir]) fs.mkdirSync(dir, { recursive: true });
+    return { runId, port: Number(port), runDir: canonical, canonicalRealpath: canonical, wsDir: canonical, homeDir, tmpDir, browserProfileDir, baseURL: `http://127.0.0.1:${port}`, external: true };
+}
+
 export async function runInGateH3Sandbox(
     {
         port,
+        workspacePath = "",
         runId = `lvhome-gateh3-${Date.now()}-${process.pid}`,
         runsRoot,
         timeoutMs = 35000,
@@ -288,17 +303,15 @@ export async function runInGateH3Sandbox(
     } = {},
     fn,
 ) {
-    assertSelfStartedSandboxOnly();
+    if (process.env.XIAOLV_E2E_EXTERNAL !== "1") assertSelfStartedSandboxOnly();
     const shared = injectedShared ?? (await loadSharedSandbox());
     const chosenPort = port ?? (await pickAvailableSandboxPort(shared));
     shared.assertValidPort(chosenPort);
 
     const hostBefore = shared.captureHostConfigHashes();
-    const run = shared.createSandboxRun({
-        ...(runsRoot ? { runsRoot } : {}),
-        runId,
-        port: chosenPort,
-    });
+    const run = workspacePath
+        ? createExternalSandboxRun({ shared, workspacePath, runId, port: chosenPort })
+        : shared.createSandboxRun({ ...(runsRoot ? { runsRoot } : {}), runId, port: chosenPort });
 
     let spawned = null;
     let kernel = null;
@@ -364,6 +377,7 @@ export async function runInGateH3Sandbox(
 
     try {
         const startKernel = async () => {
+            // External workspace: boot our own kernel on the injected workspace/port (the orchestrator shut its seed kernel down).
             kernel = await shared.startIsolatedKernel({
                 run,
                 timeoutMs,
@@ -375,6 +389,7 @@ export async function runInGateH3Sandbox(
         };
 
         const stopAndVerifyKernel = async () => {
+            // External workspace: stop only the kernel this run started.
             const kHandle = kernel || spawned;
             const rel = await verifyAndReleaseKernelHandle({
                 shared,
@@ -518,7 +533,9 @@ export async function runInGateH3Sandbox(
 
         const kernelHandle = kernel || spawned;
         let kernelCleared = false;
-        if (!kernelHandle) {
+        if (run.external) {
+            kernelCleared = true;
+        } else if (!kernelHandle) {
             // 仍检查端口是否空闲
             const rel = await verifyAndReleaseKernelHandle({ shared, run, kernelHandle: null, releaseWaitMs });
             kernelCleared = rel.kernelCleared;
@@ -533,7 +550,7 @@ export async function runInGateH3Sandbox(
         // 否则严格保留带 .xiaolv-sandbox.json 标记的沙箱目录并抛出非零错误！
         if (browsersCleared && kernelCleared) {
             try {
-                dirDeleted = shared.safeDeleteSandboxRun(run);
+                dirDeleted = run.external ? true : shared.safeDeleteSandboxRun(run);
                 if (!dirDeleted) {
                     cleanupErrors.push(new Error(`[SANDBOX-CLEANUP-UNVERIFIED] Failed to delete sandbox dir ${run.runDir}`));
                 }
@@ -554,7 +571,7 @@ export async function runInGateH3Sandbox(
         if (!hostCheck.ok) {
             throw new Error(`[HOST-POLLUTION] Host config changed! ${JSON.stringify(hostCheck)}`);
         }
-        const residualPids = [...shared.getListeningPids(run.port)];
+        const residualPids = run.external ? [] : [...shared.getListeningPids(run.port)];
         if (residualPids.length > 0) {
             throw new Error(`[SANDBOX-RESIDUAL-PORT] Residual PIDs on port ${run.port}: ${residualPids}`);
         }

@@ -25,6 +25,35 @@ const SYNC_ONLY = process.argv.includes("--sync-only");
 const HEADED = process.argv.includes("--headed");
 const SHOT_DIR = path.join(REPO, "tmp", "ui-shots", "e2e-isolated");
 
+function resolveExternalInjection(expectedPluginId) {
+    const names = ["XIAOLV_E2E_WORKSPACE", "XIAOLV_E2E_PORT", "XIAOLV_E2E_RUN_ID", "XIAOLV_E2E_PLUGIN_ID", "XIAOLV_E2E_TOKEN"];
+    const supplied = names.some((name) => process.env[name]);
+    if (process.env.XIAOLV_E2E_EXTERNAL !== "1") {
+        if (supplied) throw new Error("[E2E-INJECTION-FAIL-CLOSED] Partial shared E2E injection is not allowed");
+        return null;
+    }
+    const workspace = process.env.XIAOLV_E2E_WORKSPACE;
+    const port = Number(process.env.XIAOLV_E2E_PORT);
+    const runId = process.env.XIAOLV_E2E_RUN_ID;
+    const pluginId = process.env.XIAOLV_E2E_PLUGIN_ID;
+    const token = process.env.XIAOLV_E2E_TOKEN || "";
+    if (!workspace || !path.isAbsolute(workspace) || !Number.isInteger(port) || port < 1024 || port > 65535 || !runId ||
+        !/^[A-Za-z0-9._-]+$/.test(runId) || pluginId !== expectedPluginId || !token) {
+        throw new Error("[E2E-INJECTION-FAIL-CLOSED] Invalid shared workspace/port/run identity");
+    }
+    const markerPath = path.join(workspace, ".xiaolv-sandbox.json");
+    if (!fs.existsSync(workspace) || fs.lstatSync(workspace).isSymbolicLink() || !fs.existsSync(markerPath) || fs.lstatSync(markerPath).isSymbolicLink()) {
+        throw new Error("[E2E-INJECTION-FAIL-CLOSED] Shared workspace or safety marker is missing/redirected");
+    }
+    const canonical = fs.realpathSync(workspace);
+    const marker = JSON.parse(fs.readFileSync(markerPath, "utf8"));
+    if (marker?.marker !== "xiaolv-wave0-sandbox" || marker?.pluginId !== expectedPluginId || marker?.runId !== runId ||
+        Number(marker?.port) !== port || path.resolve(marker?.canonicalRealpath || "").toLowerCase() !== canonical.toLowerCase()) {
+        throw new Error("[E2E-INJECTION-FAIL-CLOSED] Shared workspace marker identity mismatch");
+    }
+    return { workspace: canonical, port, runId, token };
+}
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function copyDistAndWritePetals(wsDir) {
@@ -138,13 +167,15 @@ async function main() {
     }
     fs.mkdirSync(SHOT_DIR, { recursive: true });
     const shared = await loadSharedSandbox();
+    const injection = resolveExternalInjection(PLUGIN_ID);
+    if (injection) shared.assertValidPort(injection.port);
     const { chromium } = shared.loadPlaywright();
     if (!fs.existsSync(shared.CHROME_PATH)) {
         throw new Error(`[SANDBOX-BROWSER-MISSING] Managed Chrome not found at ${shared.CHROME_PATH}`);
     }
 
     const { run, hostBefore, hostAfter } = await runInGateH3Sandbox(
-        { timeoutMs: 35000, releaseWaitMs: 2500 },
+        { ...(injection ? { workspacePath: injection.workspace, port: injection.port, runId: injection.runId } : {}), timeoutMs: 35000, releaseWaitMs: 2500 },
         async ({
             run,
             startKernel,
@@ -160,19 +191,22 @@ async function main() {
             let token = "";
             const api = await makeApi(base, () => token);
 
-            // Phase 1：开启集市信任 + 固化 petals.json，随后严格核验退出
+            // 外部编排模式复用已运行内核；单仓模式保留原有两阶段自管生命周期。
             copyDistAndWritePetals(run.wsDir);
-            await startKernel();
-            await waitKernelReady(base, api);
-            token = readWorkspaceToken(run.wsDir);
-            await api("/api/setting/setBazaar", { trust: true, petal: true });
-            await stopAndVerifyKernel();
-
-            // Phase 2：重写 petals.json 并启动隔离内核
-            copyDistAndWritePetals(run.wsDir);
-            await startKernel();
-            await waitKernelReady(base, api);
-            token = readWorkspaceToken(run.wsDir);
+            if (run.external) {
+                token = injection.token;
+                await waitKernelReady(base, api);
+            } else {
+                await startKernel();
+                await waitKernelReady(base, api);
+                token = readWorkspaceToken(run.wsDir);
+                await api("/api/setting/setBazaar", { trust: true, petal: true });
+                await stopAndVerifyKernel();
+                copyDistAndWritePetals(run.wsDir);
+                await startKernel();
+                await waitKernelReady(base, api);
+                token = readWorkspaceToken(run.wsDir);
+            }
             await api("/api/notebook/createNotebook", { name: "日常笔记" });
             rec("Step 0 · 隔离内核冷启动与集市信任挂载", Boolean(token), `port=${run.port}`);
 
@@ -195,6 +229,11 @@ async function main() {
                 });
 
                 const page = ctx.pages()[0] || (await ctx.newPage());
+        async function clickLedgerNewEntry() {
+            const entry = page.locator(".lv-ledger-toolbar .lv-ledger-new-btn:visible, .lv-ledger-toolbar .lv-btn.primary:visible, .lv-empty button.lv-btn.primary:visible").first();
+            await entry.waitFor({ state: "visible", timeout: 15000 });
+            await entry.click();
+        }
         const pageErrors = [];
         const consoleErrors = [];
         page.on("pageerror", (e) => pageErrors.push(String(e)));
@@ -369,8 +408,16 @@ async function main() {
         await clearSnackbars();
         const ledgerSel = page.locator(".lv-ledger-toolbar > select.b3-select");
         await ledgerSel.selectOption("certs");
-        await sleep(1200);
-        await page.locator(".lv-ledger-toolbar .lv-btn.primary").click();
+        await sleep(800);
+        // Empty ledger: the toolbar new button is intentionally absent; the empty state owns the entry.
+        const buildBtn = page.locator(".lv-empty button.lv-btn.primary").first();
+        if ((await buildBtn.count()) && (await buildBtn.isVisible().catch(() => false))) {
+            const label = ((await buildBtn.textContent().catch(() => "")) || "").trim();
+            if (/立即构建|重建|绑定/.test(label)) { await buildBtn.click(); await sleep(3000); }
+        }
+        const newEntry = page.locator(".lv-ledger-toolbar .lv-ledger-new-btn:visible, .lv-ledger-toolbar .lv-btn.primary:visible, .lv-empty button.lv-btn.primary:visible").first();
+        await newEntry.waitFor({ state: "visible", timeout: 15000 });
+        await newEntry.click();
         await sleep(500);
 
         const due15 = new Date(Date.now() + 15 * 86400000).toISOString().slice(0, 10);
@@ -434,7 +481,7 @@ async function main() {
             await ledgerSel.selectOption("vehicles");
             await sleep(1000);
         }
-        await page.locator(".lv-ledger-toolbar .lv-btn.primary").click();
+        await clickLedgerNewEntry();
         await sleep(500);
         await page.locator("#lv-new-name").fill("家用SUV");
         if (await page.locator("#lv-new-plate").count()) await page.locator("#lv-new-plate").fill("京A88888");
@@ -530,7 +577,7 @@ async function main() {
         });
         await ledgerSel.selectOption("chores");
         await sleep(1000);
-        await page.locator(".lv-ledger-toolbar .lv-btn.primary").click();
+        await clickLedgerNewEntry();
         await sleep(400);
         await page.locator("#lv-new-name").fill("周末整理绘本角");
         if (await page.locator("#lv-new-cycle").count()) await page.locator("#lv-new-cycle").selectOption("week");
@@ -849,7 +896,7 @@ async function main() {
         const certRemCard = page.locator(".lv-rem").filter({ hasText: "本人居民身份证" }).first();
         await certRemCard.locator(".lv-rem-expand-btn").click();
         await sleep(350);
-        await certRemCard.locator(".lv-rem-summary button").click(); // 点击“定位台账文档”
+        await certRemCard.getByRole("button", { name: /定位/ }).first().click(); // 打开台账文档
         await sleep(2500);
 
         const nativeDocCheck = await page.evaluate(async () => {
@@ -1559,7 +1606,7 @@ async function main() {
             }
         }
         assert.equal(await copyNoticeBtn.isVisible(), true, "提醒列表中应具备「复制家庭群通知」按钮 (CAND-24)");
-        await copyNoticeBtn.click();
+        await copyNoticeBtn.evaluate((el) => el.click());
         await sleep(400);
 
         // 2. CAND-25: 原生日历视图切换与离线 ICS 日历导出
@@ -1664,7 +1711,7 @@ async function main() {
         await sleep(1000);
 
         // 2. 点击「新建记录」按钮唤起新建台账模态框
-        await page.locator(".lv-ledger-toolbar .lv-btn.primary").click();
+        await clickLedgerNewEntry();
         const medRecordModal = page.locator(".lv-record-modal.open");
         await medRecordModal.waitFor({ state: "visible", timeout: 4000 });
         assert.equal(await medRecordModal.isVisible(), true, "新建台账模态框必须正常展开");

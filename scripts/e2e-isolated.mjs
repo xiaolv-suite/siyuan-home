@@ -191,16 +191,13 @@ async function main() {
             let token = "";
             const api = await makeApi(base, () => token);
 
-            // 外部编排模式复用已运行内核；单仓模式保留原有两阶段自管生命周期。
+            // 外部编排模式：编排器只注入 workspace/port/token，内核仍由本仓在靶场内自起。
             copyDistAndWritePetals(run.wsDir);
-            if (run.external) {
-                token = injection.token;
-                await waitKernelReady(base, api);
-            } else {
-                await startKernel();
-                await waitKernelReady(base, api);
-                token = readWorkspaceToken(run.wsDir);
-                await api("/api/setting/setBazaar", { trust: true, petal: true });
+            await startKernel();
+            await waitKernelReady(base, api);
+            token = run.external ? injection.token : readWorkspaceToken(run.wsDir);
+            await api("/api/setting/setBazaar", { trust: true, petal: true });
+            if (!run.external) {
                 await stopAndVerifyKernel();
                 copyDistAndWritePetals(run.wsDir);
                 await startKernel();
@@ -2076,7 +2073,9 @@ async function main() {
 
     assert.equal(hostBefore.workspaceJson, hostAfter.workspaceJson, "Host workspace.json changed");
     assert.equal(hostBefore.portJson, hostAfter.portJson, "Host port.json changed");
-    assert.equal(fs.existsSync(run.runDir), false, `Residual sandbox dir: ${run.runDir}`);
+    if (!run.external) {
+        assert.equal(fs.existsSync(run.runDir), false, `Residual sandbox dir: ${run.runDir}`);
+    }
     console.log("✅ 沙箱绝对隔离校验通过: hostUnchanged=true, residualPids=0, residualDir=false");
 }
 

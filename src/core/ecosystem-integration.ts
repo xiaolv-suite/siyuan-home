@@ -3,7 +3,7 @@ import { registerRaikiriModuleSafely } from "@/libs/ecosystem-bridge-kit";
 import type { IDisposable } from "./disposer";
 import { findAnniversaryReminderByExternalRef } from "./anniversary-hub";
 
-const PLUGIN_VERSION = typeof __PLUGIN_VERSION__ !== "undefined" ? __PLUGIN_VERSION__ : "2026.12.8";
+const PLUGIN_VERSION = typeof __PLUGIN_VERSION__ !== "undefined" ? __PLUGIN_VERSION__ : "2026.12.9";
 
 export interface EcosystemIntegrationOptions {
     plugin: any;

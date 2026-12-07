@@ -1,4 +1,4 @@
-> **Production Readiness**: **v2026.12.8** is guarded by 247+ test suites (1,603+ automated tests) and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
+> **Production Readiness**: **v2026.12.9** is guarded by 247+ test suites (1,603+ automated tests) and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
 
 <div align="center">
 
@@ -10,7 +10,7 @@
 **Private Family Archive · Member-Centric Perspective · Fact-Derived Expiry Reminders · Closed-Loop Action Workflow**
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.8-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.9-blue)](./CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-1%2C603%2B%20passed-brightgreen)](./CHANGELOG.md)
 [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -27,10 +27,10 @@
 
 ---
 
-## 🚀 What's New in v2026.12.8 (2026-12-07 Maintenance Release)
+## 🚀 What's New in v2026.12.9 (2026-12-08 Maintenance Release)
 
-- **Unified mobile scale (topic#75)**: body text, buttons and touch targets normalized at 390×844 with ≥44px touch targets; desktop layout unchanged.
-- **Cold-start hardening**: AI wait states and the quick-capture entry render reliably during cold start, avoiding blank/flashing states and dead clicks.
+- **lv-kit phase-0 contract & Lv Compass sync hint (topic#90)**: synced the ecosystem bridge contract, Lv Compass sync hint, and mobile-scale regression tests.
+- **Maintenance release**: no user-visible UI changes; desktop and 390×844 mobile layouts remain unchanged.
 
 ![Live Demo](assets/demo-siyuan-home.webp)
 

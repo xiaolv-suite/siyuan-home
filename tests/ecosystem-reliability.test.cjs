@@ -3013,3 +3013,293 @@ test('ECO-NOTICE-MOBILE-HOST: 移动/窄窗通知宿主不写桌面避让，桌�
         assert.ok(desktopDom.host.style.right, '桌面仍应应用 right 避让');
     } finally { cDesktop.close(); }
 });
+
+// --- 重要日子 / 生日阶段 0 契约测试 ---
+const importantDayNow = () => new Date(2026, 11, 7, 12, 0, 0);
+const importantDayEvent = (api, patch = {}) => api.normalizeImportantDay({
+    id: "home:1",
+    owner: {plugin: "home", entityId: "member-1"},
+    title: "张三生日",
+    kind: "birthday",
+    date: "1990-12-10",
+    calendar: "solar",
+    recurrence: "annual",
+    leadStages: [30, 14, 7, 1],
+    createdAt: "",
+    updatedAt: "",
+    ...patch,
+});
+
+test('IMPORTANT-DAY-001: leadStages 0..365、去重降序、最多 8 档', () => {
+    const c = load('ecosystem-bridge-kit.ts', {});
+    try {
+        assert.deepEqual(plain(c.api.normalizeImportantDayLeadStages([0, 1, 365, 366, -1, 7, 7])), [365, 7, 1, 0]);
+        assert.deepEqual(plain(c.api.normalizeImportantDayLeadStages([])), [30, 14, 7, 1]);
+        assert.deepEqual(
+            plain(c.api.normalizeImportantDayLeadStages(Array.from({length: 10}, (_, i) => i + 1))),
+            [10, 9, 8, 7, 6, 5, 4, 3],
+        );
+    } finally { c.close(); }
+});
+
+test('IMPORTANT-DAY-002: normalize 必填/日期/once 年份未知拒绝', () => {
+    const c = load('ecosystem-bridge-kit.ts', {});
+    try {
+        const valid = importantDayEvent(c.api);
+        assert.ok(valid);
+        assert.deepEqual(plain(valid.leadStages), [30, 14, 7, 1]);
+        assert.equal(c.api.normalizeImportantDay({...valid, id: ""}), null);
+        assert.equal(c.api.normalizeImportantDay({...valid, date: "1990-02-30"}), null);
+        assert.equal(c.api.normalizeImportantDay({...valid, recurrence: "once", date: "0000-12-10"}), null);
+        assert.equal(c.api.normalizeImportantDay({...valid, calendar: "solar2"}), null);
+        assert.equal(c.api.normalizeImportantDay({...valid, recurrence: "weekly"}), null);
+    } finally { c.close(); }
+});
+
+test('IMPORTANT-DAY-003: 年度公历用本地日期键，今天/未来正确', () => {
+    const c = load('ecosystem-bridge-kit.ts', {});
+    try {
+        const today = importantDayEvent(c.api, {date: "1990-12-07"});
+        const occToday = c.api.resolveImportantDayOccurrence(today, {now: importantDayNow()});
+        assert.equal(occToday.occurrenceDate, "2026-12-07");
+        assert.equal(occToday.daysUntil, 0);
+        const future = importantDayEvent(c.api, {date: "1990-12-10"});
+        const occFuture = c.api.resolveImportantDayOccurrence(future, {now: new Date(2026, 11, 7, 23, 59, 0)});
+        assert.equal(occFuture.occurrenceDate, "2026-12-10");
+        assert.equal(occFuture.daysUntil, 3);
+    } finally { c.close(); }
+});
+
+test('IMPORTANT-DAY-004: 年度公历已过则返回下一年', () => {
+    const c = load('ecosystem-bridge-kit.ts', {});
+    try {
+        const event = importantDayEvent(c.api, {date: "1990-12-01"});
+        const occ = c.api.resolveImportantDayOccurrence(event, {now: importantDayNow()});
+        assert.equal(occ.occurrenceDate, "2027-12-01");
+        assert.equal(occ.yearsCount, 37);
+    } finally { c.close(); }
+});
+
+test('IMPORTANT-DAY-005: 2 月 29 日非闰年回退 2 月 28 日', () => {
+    const c = load('ecosystem-bridge-kit.ts', {});
+    try {
+        const event = importantDayEvent(c.api, {date: "1992-02-29"});
+        const occ = c.api.resolveImportantDayOccurrence(event, {now: new Date(2026, 2, 1, 12, 0, 0)});
+        assert.equal(occ.occurrenceDate, "2027-02-28");
+    } finally { c.close(); }
+});
+
+test('IMPORTANT-DAY-006: 年份未知 0000-MM-DD 只按年度月日', () => {
+    const c = load('ecosystem-bridge-kit.ts', {});
+    try {
+        const event = importantDayEvent(c.api, {date: "0000-08-15"});
+        const occ = c.api.resolveImportantDayOccurrence(event, {now: importantDayNow()});
+        assert.equal(occ.occurrenceDate, "2027-08-15");
+        assert.equal(occ.yearsCount, undefined);
+    } finally { c.close(); }
+});
+
+test('IMPORTANT-DAY-007: 年度农历精确月日', () => {
+    const c = load('ecosystem-bridge-kit.ts', {});
+    try {
+        const lunar = {lunarToSolar(year, month, day, leap) {
+            if (year === 2027 && month === 8 && day === 15 && !leap) return new Date(2027, 8, 15, 12);
+            return null;
+        }};
+        const event = importantDayEvent(c.api, {date: "0000-08-15", calendar: "lunar", lunarLeap: false});
+        const occ = c.api.resolveImportantDayOccurrence(event, {now: importantDayNow(), lunar});
+        assert.equal(occ.occurrenceDate, "2027-09-15");
+        const lunar30 = {lunarToSolar(year, month, day, leap) {
+            if (year === 2027 && month === 2 && day === 30 && !leap) return new Date(2027, 2, 28, 12);
+            return null;
+        }};
+        const event30 = importantDayEvent(c.api, {id: "home:30", date: "0000-02-30", calendar: "lunar", lunarLeap: false});
+        assert.equal(c.api.resolveImportantDayOccurrence(event30, {now: importantDayNow(), lunar: lunar30}).occurrenceDate, "2027-03-28");
+    } finally { c.close(); }
+});
+
+test('IMPORTANT-DAY-008: 闰月精确优先', () => {
+    const c = load('ecosystem-bridge-kit.ts', {});
+    try {
+        const lunar = {lunarToSolar(year, month, day, leap) {
+            if (year === 2027 && month === 8 && day === 15 && leap) return new Date(2027, 8, 20, 12);
+            if (year === 2027 && month === 8 && day === 15 && !leap) return new Date(2027, 8, 15, 12);
+            return null;
+        }};
+        const event = importantDayEvent(c.api, {date: "0000-08-15", calendar: "lunar", lunarLeap: true});
+        const occ = c.api.resolveImportantDayOccurrence(event, {now: importantDayNow(), lunar});
+        assert.equal(occ.occurrenceDate, "2027-09-20");
+    } finally { c.close(); }
+});
+
+test('IMPORTANT-DAY-009: 闰月缺失回退同名平月', () => {
+    const c = load('ecosystem-bridge-kit.ts', {});
+    try {
+        const lunar = {lunarToSolar(year, month, day, leap) {
+            if (year === 2027 && month === 8 && day === 15 && !leap) return new Date(2027, 8, 15, 12);
+            return null;
+        }};
+        const event = importantDayEvent(c.api, {date: "0000-08-15", calendar: "lunar", lunarLeap: true});
+        const occ = c.api.resolveImportantDayOccurrence(event, {now: importantDayNow(), lunar});
+        assert.equal(occ.occurrenceDate, "2027-09-15");
+    } finally { c.close(); }
+});
+
+test('IMPORTANT-DAY-010: 无农历 resolver 时 lunar 返回 null', () => {
+    const c = load('ecosystem-bridge-kit.ts', {});
+    try {
+        const event = importantDayEvent(c.api, {date: "0000-08-15", calendar: "lunar"});
+        assert.equal(c.api.resolveImportantDayOccurrence(event, {now: importantDayNow()}), null);
+        const nullResolver = {lunarToSolar() { return null; }};
+        assert.equal(c.api.resolveImportantDayOccurrence(event, {now: importantDayNow(), lunar: nullResolver}), null);
+    } finally { c.close(); }
+});
+
+test('IMPORTANT-DAY-011: once 过期仍返回负 daysUntil，由窗口过滤', () => {
+    const c = load('ecosystem-bridge-kit.ts', {});
+    try {
+        const event = importantDayEvent(c.api, {recurrence: "once", date: "2026-12-01"});
+        const occ = c.api.resolveImportantDayOccurrence(event, {now: importantDayNow()});
+        assert.equal(occ.daysUntil, -6);
+        assert.equal(c.api.listImportantDayOccurrences([event], {now: importantDayNow(), windowDays: 3}).length, 0);
+        assert.equal(c.api.listImportantDayOccurrences([event], {now: importantDayNow(), windowDays: 30}).length, 1);
+    } finally { c.close(); }
+});
+
+test('IMPORTANT-DAY-012: occurrenceKey / prep externalRef 稳定且截断 200', () => {
+    const c = load('ecosystem-bridge-kit.ts', {});
+    try {
+        assert.equal(c.api.importantDayOccurrenceKey("home:1", "2026-12-10"), "home:1:2026-12-10");
+        const ref = c.api.importantDayPreparationExternalRef("home:1", "2026-12-10", "cake");
+        assert.equal(ref, "prep-task:home:1:2026-12-10:cake");
+        assert.ok(c.api.importantDayPreparationExternalRef("x".repeat(300), "2026-12-10", "cake").length <= 200);
+    } finally { c.close(); }
+});
+
+test('IMPORTANT-DAY-013: 提醒档位 0/1/7/30 的 dueDate 与 level', () => {
+    const c = load('ecosystem-bridge-kit.ts', {});
+    try {
+        const event = importantDayEvent(c.api, {leadStages: [30, 14, 7, 1, 0]});
+        const reminders = c.api.buildImportantDayReminders(event, {now: importantDayNow()});
+        assert.equal(reminders.length, 5);
+        assert.equal(reminders.find((r) => r.stage === 0).dueDate, "2026-12-10");
+        assert.equal(reminders.find((r) => r.stage === 1).dueDate, "2026-12-09");
+        assert.equal(reminders.find((r) => r.stage === 7).dueDate, "2026-12-03");
+        assert.equal(reminders.find((r) => r.stage === 30).level, "overdue");
+    } finally { c.close(); }
+});
+
+test('IMPORTANT-DAY-014: muted 仍返回投影但标记 muted', () => {
+    const c = load('ecosystem-bridge-kit.ts', {});
+    try {
+        const event = importantDayEvent(c.api, {muted: true});
+        const reminders = c.api.buildImportantDayReminders(event, {now: importantDayNow()});
+        assert.ok(reminders.length > 0);
+        assert.ok(reminders.every((r) => r.muted === true));
+    } finally { c.close(); }
+});
+
+test('IMPORTANT-DAY-015: 聚合按 eventId 去重，home 优先', () => {
+    const c = load('ecosystem-bridge-kit.ts', {});
+    try {
+        const home = importantDayEvent(c.api, {id: "shared:1"});
+        const contacts = importantDayEvent(c.api, {id: "shared:1", owner: {plugin: "contacts", entityId: "person-1"}});
+        const occ = c.api.aggregateUpcomingImportantDays([
+            {source: "home", events: [home]},
+            {source: "contacts", events: [contacts]},
+        ], {now: importantDayNow()});
+        assert.equal(occ.length, 1);
+        assert.equal(occ[0].source, "home");
+    } finally { c.close(); }
+});
+
+test('IMPORTANT-DAY-016: 聚合按同一 eventId 去重，home 优先', () => {
+    const c = load('ecosystem-bridge-kit.ts', {});
+    try {
+        const home = importantDayEvent(c.api, {id: "shared:person-1:birthday", owner: {plugin: "home", entityId: "person-1"}});
+        const contacts = importantDayEvent(c.api, {id: "shared:person-1:birthday", owner: {plugin: "contacts", entityId: "person-1"}});
+        const occ = c.api.aggregateUpcomingImportantDays([
+            {source: "contacts", events: [contacts]},
+            {source: "home", events: [home]},
+        ], {now: importantDayNow()});
+        assert.equal(occ.length, 1);
+        assert.equal(occ[0].source, "home");
+        const refHome = importantDayEvent(c.api, {id: "home:ref-a", externalRef: "ref:same", owner: {plugin: "home", entityId: "x"}});
+        const refContacts = importantDayEvent(c.api, {id: "contacts:ref-b", externalRef: "ref:same", owner: {plugin: "contacts", entityId: "y"}});
+        assert.equal(c.api.aggregateUpcomingImportantDays([
+            {source: "home", events: [refHome]},
+            {source: "contacts", events: [refContacts]},
+        ], {now: importantDayNow()}).length, 1);
+    } finally { c.close(); }
+});
+
+test('IMPORTANT-DAY-017: 不同身份不按 entity/标题误合并，窗口过滤仍生效', () => {
+    const c = load('ecosystem-bridge-kit.ts', {});
+    try {
+        const home = importantDayEvent(c.api, {id: "home:3", owner: {plugin: "home", entityId: "a"}});
+        const contacts = importantDayEvent(c.api, {id: "contacts:3", owner: {plugin: "contacts", entityId: "b"}});
+        assert.equal(c.api.aggregateUpcomingImportantDays([
+            {source: "home", events: [home]},
+            {source: "contacts", events: [contacts]},
+        ], {now: importantDayNow()}).length, 2);
+        const sameContactA = importantDayEvent(c.api, {
+            id: "contacts:anniv-a", owner: {plugin: "contacts", entityId: "person-9"},
+            title: "纪念日", kind: "anniversary",
+        });
+        const sameContactB = importantDayEvent(c.api, {
+            id: "contacts:anniv-b", owner: {plugin: "contacts", entityId: "person-9"},
+            title: "纪念日", kind: "anniversary",
+        });
+        assert.equal(c.api.aggregateUpcomingImportantDays([
+            {source: "contacts", events: [sameContactA, sameContactB]},
+        ], {now: importantDayNow()}).length, 2);
+        const past = importantDayEvent(c.api, {id: "home:4", recurrence: "once", date: "2026-12-01"});
+        assert.equal(c.api.aggregateUpcomingImportantDays([{source: "home", events: [past]}], {now: importantDayNow(), windowDays: 3}).length, 0);
+    } finally { c.close(); }
+});
+
+test('IMPORTANT-DAY-018: 旧桥适配字段映射与非法输入', () => {
+    const c = load('ecosystem-bridge-kit.ts', {});
+    try {
+        const contacts = c.api.importantDayFromContactsUpcoming({
+            id: "anniv-1", personDocId: "20261206120000-abcdefg", personName: "张三",
+            title: "生日", category: "birthday", nextDateKey: "2026-12-10", daysUntil: 3,
+            isLunar: false, remindOffsets: [7, 0], muted: false,
+        }, "20261206120000-abcdefg");
+        assert.ok(contacts);
+        assert.equal(contacts.date, "0000-12-10");
+        assert.equal(contacts.recurrence, "annual");
+        assert.deepEqual(plain(contacts.leadStages), [7, 0]);
+        assert.equal(c.api.importantDayFromContactsUpcoming({...contacts, nextDateKey: "bad"}, "20261206120000-abcdefg"), null);
+        const checkin = c.api.importantDayFromCheckinOccasion({
+            id: "occ-1", name: "生日", date: "1990-12-10", category: "birthday",
+            enabled: true, remindOffsets: [30, 7],
+        });
+        assert.ok(checkin);
+        assert.equal(checkin.kind, "birthday");
+        assert.equal(checkin.recurrence, "annual");
+        assert.deepEqual(plain(checkin.leadStages), [30, 7]);
+    } finally { c.close(); }
+});
+
+test('IMPORTANT-DAY-019: 三个 owner 桥均挂 importantDays，且 local date 边界稳定', () => {
+    const c = load('ecosystem-bridge-kit.ts', {});
+    try {
+        const source = fs.readFileSync(find('ecosystem-bridge-kit.ts'), 'utf8');
+        for (const name of ['CheckinBridgeApi', 'ContactsBridgeApi', 'HomeBridgeApi']) {
+            const start = source.indexOf(`interface ${name}`);
+            assert.ok(start >= 0, `${name} missing`);
+            const next = source.indexOf('\ninterface ', start + 1);
+            const block = source.slice(start, next > start ? next : source.length);
+            assert.match(block, /importantDays\?: ImportantDayBridge/, `${name} importantDays missing`);
+        }
+        const event = importantDayEvent(c.api, {date: "1990-12-07"});
+        assert.equal(c.api.resolveImportantDayOccurrence(event, {now: new Date(2026, 11, 7, 0, 1, 0)}).daysUntil, 0);
+        assert.equal(c.api.resolveImportantDayOccurrence(event, {now: new Date(2026, 11, 8, 0, 1, 0)}).occurrenceDate, "2027-12-07");
+        const cross = importantDayEvent(c.api, {id: "home:cross", date: "1990-01-01"});
+        const crossOcc = c.api.resolveImportantDayOccurrence(cross, {now: new Date(2026, 11, 31, 23, 59, 0)});
+        assert.equal(crossOcc.occurrenceDate, "2027-01-01");
+        assert.equal(crossOcc.daysUntil, 1);
+    } finally { c.close(); }
+});
+

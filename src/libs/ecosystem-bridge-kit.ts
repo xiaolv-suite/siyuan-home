@@ -136,6 +136,87 @@ export interface CheckinStreakItem {
     };
 }
 
+// --- 重要日子 / 生日通用契约（阶段 0）---
+export type ImportantDayOwnerPlugin = "contacts" | "home" | "checkin";
+export type ImportantDayKind = "birthday" | "anniversary" | "memorial" | "custom";
+export type ImportantDayCalendar = "solar" | "lunar";
+export type ImportantDayRecurrence = "annual" | "once";
+
+export interface ImportantDayOwner {
+    plugin: ImportantDayOwnerPlugin;
+    entityId?: string;
+}
+
+export interface ImportantDay {
+    id: string;
+    owner: ImportantDayOwner;
+    title: string;
+    kind: ImportantDayKind;
+    date: string;
+    calendar: ImportantDayCalendar;
+    lunarLeap?: boolean;
+    recurrence: ImportantDayRecurrence;
+    /** 0..365，0=当天；去重降序，最多 8 档。 */
+    leadStages: number[];
+    muted?: boolean;
+    externalRef?: string;
+    createdAt: string;
+    updatedAt: string;
+}
+
+export interface ImportantDayOccurrence {
+    eventId: string;
+    occurrenceDate: string;
+    daysUntil: number;
+    yearsCount?: number;
+    occurrenceKey: string;
+    source: ImportantDayOwnerPlugin;
+    title: string;
+    kind: ImportantDayKind;
+    owner: ImportantDayOwner;
+}
+
+export interface ImportantDayReminder {
+    eventId: string;
+    occurrenceKey: string;
+    stage: number;
+    dueDate: string;
+    level: "overdue" | "soon" | "lead" | "later";
+    muted: boolean;
+    title: string;
+    kind: ImportantDayKind;
+    owner: ImportantDayOwner;
+}
+
+export interface ImportantDayLunarResolver {
+    lunarToSolar(year: number, month: number, day: number, leap: boolean): Date | null;
+}
+
+export interface ImportantDaySource {
+    source: ImportantDayOwnerPlugin;
+    events: readonly ImportantDay[];
+    lunar?: ImportantDayLunarResolver;
+}
+
+export interface ImportantDayBridge {
+    listUpcoming(windowDays?: number): Promise<ImportantDayOccurrence[]>;
+    getEvent(id: string): Promise<ImportantDay | null>;
+    /** 仅 owner 暴露；消费方只读。 */
+    createEvent?(input: Omit<ImportantDay, "id" | "createdAt" | "updatedAt">): Promise<{
+        ok: boolean;
+        event?: ImportantDay;
+        alreadyExisted?: boolean;
+        reason?: string;
+    }>;
+    dismissOccurrence?(eventId: string, occurrenceKey: string, until?: string): Promise<boolean>;
+    completeOccurrence?(eventId: string, occurrenceKey: string): Promise<boolean>;
+    createPreparationTasks?(input: {
+        eventId: string;
+        occurrenceKey: string;
+        tasks: Array<{templateKey: string; title: string; dueDate?: string}>;
+    }): Promise<{ok: boolean; created: number; alreadyExisted: number; reason?: string}>;
+}
+
 export interface CheckinBridgeApi {
     readonly protocol: "siyuan-checkin";
     readonly version: number;
@@ -154,6 +235,7 @@ export interface CheckinBridgeApi {
     createOccasion?(input: { name: string; date: string; kind?: string; recurrence?: string; calendar?: "solar" | "lunar"; lunarLeap?: boolean; remindBeforeDays?: number; remindOffsets?: number[]; note?: string; enabled?: boolean; category?: string; externalRef?: string }): Promise<{ ok: boolean; occasion?: unknown; alreadyExisted?: boolean; reason?: string }>;
     createPreparationTasks?(input: { tasks: Array<{ title: string; dueDate?: string; externalRef?: string }>; occasionId?: string; group?: string }): Promise<{ ok: boolean; items?: CheckinItem[]; created?: number; alreadyExisted?: number; reason?: string }>;
     syncBirthdaysFromContacts?(): Promise<{ ok: boolean; count: number; reason?: string }>;
+    importantDays?: ImportantDayBridge;
 }
 
 // --- ② 小驴人脉 (siyuan-contacts) ---
@@ -259,6 +341,7 @@ export interface ContactsBridgeApi {
     getFacts?(personDocId: string): Promise<unknown[]>;
     /** 只读即将到来的生日/纪念日；人脉未开放时保持 undefined，调用方静默降级。 */
     getUpcomingAnniversaries?(windowDays?: number): Promise<ContactsUpcomingAnniversary[]>;
+    importantDays?: ImportantDayBridge;
 }
 
 // --- ③ 小驴管家 (siyuan-home) ---
@@ -291,6 +374,7 @@ export interface HomeBridgeApi {
     openModule?(moduleId: string): boolean;
     getReminders?(): readonly HomeReminderItem[];
     completeReminder?(id: string): Promise<boolean>;
+    importantDays?: ImportantDayBridge;
 }
 
 // --- ④ 小驴雷切 (siyuan-speed-switch) ---
@@ -2370,5 +2454,394 @@ export function getCompassRuntimeApiSafely(): BridgeLvLaunchpadRuntimeApi | unde
     }
     return undefined;
 }
+
+// --- 重要日子 / 生日纯函数（阶段 0；无 IO、无存储）---
+export const IMPORTANT_DAY_DEFAULT_LEAD_STAGES: readonly number[] = [30, 14, 7, 1];
+
+function importantDayStageList(raw: unknown): number[] {
+    const values = Array.isArray(raw) ? raw : [];
+    return Array.from(new Set(values
+        .map((value) => Number(value))
+        .filter((value) => Number.isInteger(value) && value >= 0 && value <= 365)))
+        .sort((left, right) => right - left)
+        .slice(0, 8);
+}
+
+/** 0..365 整数、去重、降序、最多 8 档；空/非法回退默认。 */
+export function normalizeImportantDayLeadStages(
+    raw: unknown,
+    fallback: readonly number[] = IMPORTANT_DAY_DEFAULT_LEAD_STAGES,
+): number[] {
+    const first = importantDayStageList(raw);
+    if (first.length) return first;
+    const second = importantDayStageList(fallback);
+    return second.length ? second : [...IMPORTANT_DAY_DEFAULT_LEAD_STAGES];
+}
+
+function importantDayParseKey(value: string): {year: number; month: number; day: number} | null {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value ?? "").trim());
+    if (!match) return null;
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+    if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+    const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+    const daysInMonth = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1] ?? 0;
+    return day <= daysInMonth ? {year, month, day} : null;
+}
+
+/** 农历日期只校验月/日范围（月 1..12、日 1..30），不按公历月份天数拒绝农历 2 月 30 等合法日期。 */
+function importantDayParseLunarKey(value: string): {year: number; month: number; day: number} | null {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value ?? "").trim());
+    if (!match) return null;
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+    if (month < 1 || month > 12 || day < 1 || day > 30) return null;
+    return {year, month, day};
+}
+
+function importantDayCivilDayNumber(year: number, month: number, day: number): number {
+    let y = year;
+    if (month <= 2) y -= 1;
+    const era = Math.floor(y / 400);
+    const yoe = y - era * 400;
+    const doy = Math.floor((153 * (month + (month > 2 ? -3 : 9)) + 2) / 5) + day - 1;
+    const doe = yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + doy;
+    return era * 146097 + doe - 719468;
+}
+
+function importantDayCivilFromDayNumber(value: number): {year: number; month: number; day: number} {
+    let z = value + 719468;
+    const era = Math.floor(z / 146097);
+    const doe = z - era * 146097;
+    const yoe = Math.floor((doe - Math.floor(doe / 1460) + Math.floor(doe / 36524) - Math.floor(doe / 146096)) / 365);
+    const yearBase = yoe + era * 400;
+    const doy = doe - (365 * yoe + Math.floor(yoe / 4) - Math.floor(yoe / 100));
+    const mp = Math.floor((5 * doy + 2) / 153);
+    const day = doy - Math.floor((153 * mp + 2) / 5) + 1;
+    const month = mp + (mp < 10 ? 3 : -9);
+    return {year: yearBase + (month <= 2 ? 1 : 0), month, day};
+}
+
+function importantDayKeyFromDate(date: Date): string {
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+function importantDayDayNumber(value: string): number {
+    const parsed = importantDayParseKey(value);
+    return parsed ? importantDayCivilDayNumber(parsed.year, parsed.month, parsed.day) : Number.NaN;
+}
+
+function importantDayAddDays(value: string, delta: number): string {
+    const parsed = importantDayParseKey(value);
+    if (!parsed) return value;
+    const next = importantDayCivilFromDayNumber(importantDayCivilDayNumber(parsed.year, parsed.month, parsed.day) + delta);
+    return `${String(next.year).padStart(4, "0")}-${String(next.month).padStart(2, "0")}-${String(next.day).padStart(2, "0")}`;
+}
+
+function importantDayNormalizedTitle(value: string): string {
+    return String(value ?? "").replace(/\s+/g, "").toLocaleLowerCase();
+}
+
+export function normalizeImportantDay(raw: unknown): ImportantDay | null {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+    const value = raw as Record<string, unknown>;
+    const id = String(value.id ?? "").trim();
+    const ownerRaw = value.owner;
+    if (!ownerRaw || typeof ownerRaw !== "object" || Array.isArray(ownerRaw)) return null;
+    const owner = ownerRaw as Record<string, unknown>;
+    const plugin = owner.plugin;
+    if (plugin !== "contacts" && plugin !== "home" && plugin !== "checkin") return null;
+    const entityId = typeof owner.entityId === "string" ? owner.entityId.trim().slice(0, 128) : undefined;
+    const title = String(value.title ?? "").trim();
+    if (!id || !title || title.length > 80) return null;
+    const date = String(value.date ?? "").trim();
+    const calendarRaw = value.calendar;
+    if (calendarRaw !== "solar" && calendarRaw !== "lunar") return null;
+    const calendar: ImportantDayCalendar = calendarRaw;
+    const anchor = calendar === "lunar" ? importantDayParseLunarKey(date) : importantDayParseKey(date);
+    if (!anchor) return null;
+    const recurrenceRaw = value.recurrence;
+    if (recurrenceRaw !== "annual" && recurrenceRaw !== "once") return null;
+    const recurrence: ImportantDayRecurrence = recurrenceRaw;
+    if (recurrence === "once" && anchor.year <= 0) return null;
+    const kind: ImportantDayKind = value.kind === "birthday" || value.kind === "anniversary" || value.kind === "memorial"
+        ? value.kind
+        : "custom";
+    const externalRef = typeof value.externalRef === "string" ? value.externalRef.trim().slice(0, 200) : "";
+    return {
+        id,
+        owner: {...(entityId ? {entityId} : {}), plugin},
+        title,
+        kind,
+        date,
+        calendar,
+        ...(calendar === "lunar" && value.lunarLeap === true ? {lunarLeap: true} : {}),
+        recurrence,
+        leadStages: normalizeImportantDayLeadStages(value.leadStages),
+        ...(value.muted === true ? {muted: true} : {}),
+        ...(externalRef ? {externalRef} : {}),
+        createdAt: String(value.createdAt ?? ""),
+        updatedAt: String(value.updatedAt ?? ""),
+    };
+}
+
+export function importantDayOccurrenceKey(eventId: string, occurrenceDate: string): string {
+    return `${String(eventId ?? "").trim()}:${String(occurrenceDate ?? "").trim()}`;
+}
+
+export function importantDayPreparationExternalRef(
+    eventId: string,
+    occurrenceDate: string,
+    templateKey: string,
+): string {
+    return `prep-task:${String(eventId ?? "").trim()}:${String(occurrenceDate ?? "").trim()}:${String(templateKey ?? "").trim()}`.slice(0, 200);
+}
+
+function makeImportantDayOccurrence(event: ImportantDay, occurrenceDate: string, todayDayNumber: number): ImportantDayOccurrence {
+    const z = importantDayDayNumber(occurrenceDate);
+    const anchor = importantDayParseKey(event.date);
+    const occurrence = importantDayParseKey(occurrenceDate);
+    const yearsCount = anchor && occurrence && anchor.year > 0 && event.calendar === "solar" && occurrence.year >= anchor.year
+        ? occurrence.year - anchor.year
+        : undefined;
+    return {
+        eventId: event.id,
+        occurrenceDate,
+        daysUntil: z - todayDayNumber,
+        ...(yearsCount !== undefined ? {yearsCount} : {}),
+        occurrenceKey: importantDayOccurrenceKey(event.id, occurrenceDate),
+        source: event.owner.plugin,
+        title: event.title,
+        kind: event.kind,
+        owner: event.owner,
+    };
+}
+
+export function resolveImportantDayOccurrence(
+    event: ImportantDay,
+    options: {now?: Date; lunar?: ImportantDayLunarResolver} = {},
+): ImportantDayOccurrence | null {
+    const now = options.now ?? new Date();
+    const todayKey = importantDayKeyFromDate(now);
+    const todayDayNumber = importantDayDayNumber(todayKey);
+    const anchor = event.calendar === "lunar" ? importantDayParseLunarKey(event.date) : importantDayParseKey(event.date);
+    if (!anchor) return null;
+    if (event.recurrence === "once") {
+        if (anchor.year <= 0) return null;
+        return makeImportantDayOccurrence(event, event.date, todayDayNumber);
+    }
+    const floorKey = anchor.year > 0 && event.date > todayKey ? event.date : todayKey;
+    const floor = importantDayParseKey(floorKey);
+    if (!floor) return null;
+    if (event.calendar === "lunar") {
+        if (!options.lunar) return null;
+        const leapFlags = event.lunarLeap ? [true, false] : [false];
+        for (let year = floor.year - 1; year <= floor.year + 2; year += 1) {
+            for (const leap of leapFlags) {
+                const solar = options.lunar.lunarToSolar(year, anchor.month, anchor.day, leap);
+                if (!solar || Number.isNaN(solar.getTime())) continue;
+                const key = importantDayKeyFromDate(solar);
+                if (key >= floorKey && key >= event.date) {
+                    return makeImportantDayOccurrence(event, key, todayDayNumber);
+                }
+            }
+        }
+        return null;
+    }
+    for (let year = floor.year; year <= floor.year + 2; year += 1) {
+        let key = `${year}-${String(anchor.month).padStart(2, "0")}-${String(anchor.day).padStart(2, "0")}`;
+        if (!importantDayParseKey(key)) {
+            if (anchor.month === 2 && anchor.day === 29) key = `${year}-02-28`;
+            else continue;
+        }
+        if (key >= floorKey && key >= event.date) {
+            return makeImportantDayOccurrence(event, key, todayDayNumber);
+        }
+    }
+    return null;
+}
+
+export function listImportantDayOccurrences(
+    events: readonly ImportantDay[],
+    options: {now?: Date; windowDays?: number; lunar?: ImportantDayLunarResolver} = {},
+): ImportantDayOccurrence[] {
+    const windowDays = typeof options.windowDays === "number" && Number.isFinite(options.windowDays) && options.windowDays >= 0
+        ? Math.floor(options.windowDays)
+        : 90;
+    const out: ImportantDayOccurrence[] = [];
+    for (const event of events) {
+        const occurrence = resolveImportantDayOccurrence(event, {now: options.now, lunar: options.lunar});
+        if (!occurrence) continue;
+        if (event.recurrence === "once") {
+            if (occurrence.daysUntil < -windowDays || occurrence.daysUntil > windowDays) continue;
+        } else if (occurrence.daysUntil > windowDays || occurrence.daysUntil < 0) {
+            continue;
+        }
+        out.push(occurrence);
+    }
+    return out.sort((left, right) => left.daysUntil - right.daysUntil || left.title.localeCompare(right.title, "zh-CN"));
+}
+
+export function buildImportantDayReminders(
+    event: ImportantDay,
+    options: {now?: Date; lunar?: ImportantDayLunarResolver} = {},
+): ImportantDayReminder[] {
+    const occurrence = resolveImportantDayOccurrence(event, options);
+    if (!occurrence) return [];
+    const now = options.now ?? new Date();
+    const todayDayNumber = importantDayDayNumber(importantDayKeyFromDate(now));
+    const stages = normalizeImportantDayLeadStages(event.leadStages);
+    return stages.map((stage) => {
+        const dueDate = importantDayAddDays(occurrence.occurrenceDate, -stage);
+        const dueIn = importantDayDayNumber(dueDate) - todayDayNumber;
+        const level: ImportantDayReminder["level"] = dueIn < 0 ? "overdue" : dueIn <= 7 ? "soon" : "lead";
+        return {
+            eventId: event.id,
+            occurrenceKey: occurrence.occurrenceKey,
+            stage,
+            dueDate,
+            level,
+            muted: Boolean(event.muted),
+            title: event.title,
+            kind: event.kind,
+            owner: event.owner,
+        };
+    });
+}
+
+export function aggregateUpcomingImportantDays(
+    sources: readonly ImportantDaySource[],
+    options: {
+        now?: Date;
+        windowDays?: number;
+        priority?: Partial<Record<ImportantDayOwnerPlugin, number>>;
+    } = {},
+): ImportantDayOccurrence[] {
+    const windowDays = typeof options.windowDays === "number" && Number.isFinite(options.windowDays) && options.windowDays >= 0
+        ? Math.floor(options.windowDays)
+        : 90;
+    const priority: Record<ImportantDayOwnerPlugin, number> = {home: 3, contacts: 2, checkin: 1};
+    for (const [plugin, value] of Object.entries(options.priority ?? {})) {
+        if (value === undefined || !Number.isFinite(value)) continue;
+        priority[plugin as ImportantDayOwnerPlugin] = Number(value);
+    }
+    const candidates: Array<{event: ImportantDay; occurrence: ImportantDayOccurrence}> = [];
+    for (const source of sources) {
+        for (const event of source.events) {
+            const occurrence = resolveImportantDayOccurrence(event, {now: options.now, lunar: source.lunar});
+            if (!occurrence) continue;
+            if (event.recurrence === "once") {
+                if (occurrence.daysUntil < -windowDays || occurrence.daysUntil > windowDays) continue;
+            } else if (occurrence.daysUntil > windowDays || occurrence.daysUntil < 0) {
+                continue;
+            }
+            candidates.push({event, occurrence});
+        }
+    }
+    candidates.sort((left, right) => {
+        const byPriority = (priority[right.event.owner.plugin] ?? 0) - (priority[left.event.owner.plugin] ?? 0);
+        return byPriority || left.occurrence.daysUntil - right.occurrence.daysUntil;
+    });
+    const chosen: Array<{event: ImportantDay; occurrence: ImportantDayOccurrence}> = [];
+    const byEventId = new Map<string, number>();
+    const byRef = new Map<string, number>();
+    const byEntity = new Map<string, number>();
+    const byTitle = new Map<string, number[]>();
+    for (const candidate of candidates) {
+        const eventId = String(candidate.event.id || "").trim();
+        const externalRef = String(candidate.event.externalRef || "").trim();
+        const identityMissing = !eventId && !externalRef;
+        let existing = -1;
+        if (eventId) existing = byEventId.get(eventId) ?? -1;
+        if (existing < 0 && externalRef) existing = byRef.get(externalRef) ?? -1;
+        if (existing < 0 && identityMissing) {
+            const entityId = String(candidate.event.owner.entityId || "").trim();
+            const entityKey = entityId ? `${entityId}|${candidate.event.kind}|${candidate.occurrence.occurrenceDate}` : "";
+            if (entityKey) existing = byEntity.get(entityKey) ?? -1;
+            if (existing < 0) {
+                const titleKey = `${importantDayNormalizedTitle(candidate.event.title)}|${candidate.event.kind}|${candidate.occurrence.occurrenceDate}`;
+                for (const index of byTitle.get(titleKey) ?? []) {
+                    const chosenCandidate = chosen[index];
+                    if (!chosenCandidate) continue;
+                    const chosenEntity = String(chosenCandidate.event.owner.entityId || "").trim();
+                    if (!entityId || !chosenEntity || entityId === chosenEntity) {
+                        existing = index;
+                        break;
+                    }
+                }
+            }
+        }
+        if (existing >= 0) continue;
+        const index = chosen.length;
+        chosen.push(candidate);
+        if (eventId) byEventId.set(eventId, index);
+        if (externalRef) byRef.set(externalRef, index);
+        if (identityMissing) {
+            const entityId = String(candidate.event.owner.entityId || "").trim();
+            const entityKey = entityId ? `${entityId}|${candidate.event.kind}|${candidate.occurrence.occurrenceDate}` : "";
+            if (entityKey) byEntity.set(entityKey, index);
+            const titleKey = `${importantDayNormalizedTitle(candidate.event.title)}|${candidate.event.kind}|${candidate.occurrence.occurrenceDate}`;
+            const list = byTitle.get(titleKey) ?? [];
+            list.push(index);
+            byTitle.set(titleKey, list);
+        }
+    }
+    return chosen
+        .map((candidate) => candidate.occurrence)
+        .sort((left, right) => left.daysUntil - right.daysUntil || left.title.localeCompare(right.title, "zh-CN"));
+}
+
+export function importantDayFromContactsUpcoming(
+    item: ContactsUpcomingAnniversary,
+    personDocId: string,
+): ImportantDay | null {
+    const next = importantDayParseKey(item.nextDateKey);
+    if (!next || !personDocId) return null;
+    const title = item.personName ? `${item.personName} · ${item.title}` : item.title;
+    const id = `contacts:${personDocId}:${item.id || item.title}`;
+    return normalizeImportantDay({
+        id,
+        owner: {plugin: "contacts", entityId: personDocId},
+        title,
+        kind: item.category === "birthday" ? "birthday" : "anniversary",
+        date: `0000-${String(next.month).padStart(2, "0")}-${String(next.day).padStart(2, "0")}`,
+        calendar: item.isLunar ? "lunar" : "solar",
+        ...(item.isLunar && item.lunarLeap ? {lunarLeap: true} : {}),
+        recurrence: "annual",
+        leadStages: normalizeImportantDayLeadStages(item.remindOffsets),
+        ...(item.muted ? {muted: true} : {}),
+        externalRef: `important-day:contacts:${id}`,
+        createdAt: "",
+        updatedAt: "",
+    });
+}
+
+export function importantDayFromCheckinOccasion(item: CheckinOccasionItem): ImportantDay | null {
+    const calendar: ImportantDayCalendar = item.calendar === "lunar" ? "lunar" : "solar";
+    const anchor = calendar === "lunar" ? importantDayParseLunarKey(item.date) : importantDayParseKey(item.date);
+    if (!anchor) return null;
+    const category = String(item.category ?? "").trim().toLowerCase();
+    const kind: ImportantDayKind = category === "birthday" ? "birthday" : category === "anniversary" ? "anniversary" : "custom";
+    const annual = category === "birthday" || category === "anniversary" || category === "festival" || category === "renewal" || category === "health";
+    const id = `checkin:${item.id}`;
+    return normalizeImportantDay({
+        id,
+        owner: {plugin: "checkin", entityId: item.id},
+        title: item.name,
+        kind,
+        date: item.date,
+        calendar: item.calendar === "lunar" ? "lunar" : "solar",
+        ...(item.calendar === "lunar" && item.lunarLeap ? {lunarLeap: true} : {}),
+        recurrence: annual ? "annual" : "once",
+        leadStages: normalizeImportantDayLeadStages(item.remindOffsets),
+        ...(item.enabled ? {} : {muted: true}),
+        externalRef: item.externalRef || `important-day:checkin:${item.id}`,
+        createdAt: "",
+        updatedAt: "",
+    });
+}
+
 
 

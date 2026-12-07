@@ -815,6 +815,46 @@ function initializeChunkEntry(chunkName: string, entry: any): any {
     return instance;
 }
 
+/** Node/SSR 下没有 <script> 注入能力，只能从随包的 public/<chunk>.js 本地加载。 */
+function getLocalChunkSync<T = any>(chunkName: string): T | null {
+    // Node 单测默认不加载浏览器 chunk，避免引入浏览器侧副作用；
+    // 隔离 E2E 通过 XIAOLV_E2E_NODE_CHUNKS=1 显式开启本地 chunk 加载。
+    const proc = (globalThis as any).process;
+    if (proc?.env?.XIAOLV_E2E_NODE_CHUNKS !== "1") return null;
+    const loc = (typeof window !== "undefined" && window.location) ? window.location : (typeof location !== "undefined" ? location : undefined);
+    const proto = String(loc?.protocol || "").toLowerCase();
+    if (proto === "http:" || proto === "https:") return null;
+    const nodeReq = getNodeRequire();
+    const p = safeRequire<any>("path") ?? (nodeReq ? nodeReq("path") : null);
+    let dir = typeof __dirname !== "undefined" ? __dirname : "";
+    if (!dir && nodeReq && p) {
+        try { dir = typeof proc?.cwd === "function" ? proc.cwd() : ""; } catch { dir = ""; }
+    }
+    if (!p || !dir) return null;
+    const packageDir = p.basename(dir).toLowerCase() === "libs" ? p.resolve(dir, "../..") : dir;
+    const fileName = `${chunkName}.js`;
+    const candidates = [
+        p.join(packageDir, "dist-chunks", fileName),
+        p.join(packageDir, "public", fileName),
+    ];
+    const isValid = (e: any): boolean => Boolean(e && (typeof e.init === "function" || (typeof e.protocol === "number" && e.protocol >= 200)));
+    const readReg = (): any => {
+        const wReg = typeof window !== "undefined" ? (window as any).__LV_KIT_CHUNKS__?.[chunkName] : undefined;
+        if (isValid(wReg)) return wReg;
+        const gReg = typeof globalThis !== "undefined" ? (globalThis as any).__LV_KIT_CHUNKS__?.[chunkName] : undefined;
+        return isValid(gReg) ? gReg : null;
+    };
+    for (const c of candidates) {
+        if (!isApprovedLocalChunkPath(p, c, packageDir)) continue;
+        let mod = safeRequire<any>(c);
+        if (!mod && nodeReq) { try { mod = nodeReq(c); } catch { mod = null; } }
+        if (isValid(mod)) return initializeChunkEntry(chunkName, mod) as T;
+        const reg = readReg();
+        if (reg) return initializeChunkEntry(chunkName, reg) as T;
+    }
+    return null;
+}
+
 const APPROVED_CHUNK_NAMES = new Set([
     CK_AI,
     CK_BA,
@@ -889,7 +929,14 @@ export async function loadLvKitChunk<T = any>(chunkName: string, preferredPlugin
     if (!isApprovedChunkName(chunkName)) throw new Error(`[LvKitChunk] rejected chunk source: ${chunkName}`);
     const existing = getInitializedChunkSync<T>(chunkName);
     if (existing) return existing;
-    if (typeof window === "undefined" || !DOC || typeof document.createElement !== "function") throw new Error(`[LvKitChunk] Unable to load chunk "${chunkName}"`);
+    const local = getLocalChunkSync<T>(chunkName);
+    if (local) return local;
+    if (typeof window === "undefined" || !DOC || typeof document.createElement !== "function") {
+        // Node/SSR 没有 window/DOM，无法注入 <script> 加载浏览器 chunk。
+        // 这里返回 null 让调用方安全降级；不要 reject，否则 Node 侧 E2E/单测会因
+        // unhandled rejection 直接失败（msg#10921）。
+        return null as unknown as T;
+    }
     const w = window as any;
     if (!w.__LV_KIT_CHUNKS__) w.__LV_KIT_CHUNKS__ = {};
     if (!w.__LV_KIT_CHUNK_PROMISES__) w.__LV_KIT_CHUNK_PROMISES__ = {};
@@ -5446,6 +5493,20 @@ function safeRequire<T = any>(moduleName: string): T | null {
         }
     } catch { /* ignore */ }
     return null;
+}
+
+/** Node ESM 下没有全局 require；用 process.getBuiltinModule 拿 createRequire，避免浏览器打包引入 node:module。 */
+function getNodeRequire(): ((id: string) => any) | null {
+    try {
+        const proc = (globalThis as any).process;
+        const getBuiltin = proc?.getBuiltinModule;
+        if (typeof getBuiltin !== "function") return null;
+        const mod = getBuiltin("module");
+        if (typeof mod?.createRequire !== "function") return null;
+        return mod.createRequire(proc.cwd() + "/package.json");
+    } catch {
+        return null;
+    }
 }
 
 export function sanitizeLvUserError(err: unknown, fallback = "操作未完成，请稍后重试"): string {

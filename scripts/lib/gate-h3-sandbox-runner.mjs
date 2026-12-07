@@ -533,9 +533,7 @@ export async function runInGateH3Sandbox(
 
         const kernelHandle = kernel || spawned;
         let kernelCleared = false;
-        if (run.external) {
-            kernelCleared = true;
-        } else if (!kernelHandle) {
+        if (!kernelHandle) {
             // 仍检查端口是否空闲
             const rel = await verifyAndReleaseKernelHandle({ shared, run, kernelHandle: null, releaseWaitMs });
             kernelCleared = rel.kernelCleared;
@@ -571,7 +569,7 @@ export async function runInGateH3Sandbox(
         if (!hostCheck.ok) {
             throw new Error(`[HOST-POLLUTION] Host config changed! ${JSON.stringify(hostCheck)}`);
         }
-        const residualPids = run.external ? [] : [...shared.getListeningPids(run.port)];
+        const residualPids = [...shared.getListeningPids(run.port)];
         if (residualPids.length > 0) {
             throw new Error(`[SANDBOX-RESIDUAL-PORT] Residual PIDs on port ${run.port}: ${residualPids}`);
         }

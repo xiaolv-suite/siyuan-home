@@ -332,6 +332,7 @@ export async function buildReminder(
         level,
         kind: rule.kind,
         ...(row.lunar ? { lunar: true } : {}),
+        ...(rule.leadStages?.length ? { leadStages: [...rule.leadStages] } : {}),
         ...(row.autoRenew ? { autoRenew: true } : {}),
         ...(anchor ? { recurrenceAnchor: anchor } : {}),
     };

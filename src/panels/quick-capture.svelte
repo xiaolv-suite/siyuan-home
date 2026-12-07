@@ -607,7 +607,7 @@
 <!-- 267 波：.lv-mask/.lv-modal（07 §10）首次投产；常驻挂载 + .open 切换保住出入场过渡与草稿 -->
 <div class="lv-mask" class:open aria-hidden="true" onclick={close}></div>
 <div bind:this={modalEl} class="lv-modal" class:open role="dialog" aria-modal="true" aria-labelledby="lv-capture-title" aria-busy={saving} tabindex="-1" inert={!open}>
-    <div class="lv-sheet" style={keyboardOffset > 0 ? `transform:translateY(-${Math.min(keyboardOffset, 160)}px); max-height: calc(100% - ${Math.min(keyboardOffset, 160)}px);` : undefined}>
+    <div class="lv-sheet lv-capture-sheet" style={keyboardOffset > 0 ? `transform:translateY(-${Math.min(keyboardOffset, 160)}px); max-height: calc(100% - ${Math.min(keyboardOffset, 160)}px);` : undefined}>
         {#if showDiscardConfirm}
             <QuickCaptureConfirm
                 {t}

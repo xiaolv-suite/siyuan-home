@@ -7,7 +7,7 @@ import { Dialog } from "siyuan";
 import type { Reminder } from "@/types";
 import { bindDialogA11y } from "./dialog-a11y";
 import { uiIcon } from "@/ui/icons";
-import { mountLvAiThinkingCard, type LvAiThinkingCardHandle } from "@/libs/lv-notice-kit";
+import { ensureLvAiThinkingReady, mountLvAiThinkingCard, type LvAiThinkingCardHandle } from "@/libs/lv-notice-kit";
 import {
     isAiConfigured,
     requestAiDecomposition,
@@ -143,6 +143,7 @@ export function openMicroDecompositionDialog(options: OpenMicroDecompositionDial
             errEl.textContent = "";
 
             if (thinkingHost) thinkingHost.style.display = "block";
+            await ensureLvAiThinkingReady();
             const thinking = mountLvAiThinkingCard(thinkingHost, {
                 scenario: "general",
                 stages: [

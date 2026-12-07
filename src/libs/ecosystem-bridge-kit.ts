@@ -119,6 +119,10 @@ export interface CheckinOccasionItem {
     enabled: boolean;
     priority?: string;
     time?: string;
+    externalRef?: string;
+    remindOffsets?: number[];
+    calendar?: "solar" | "lunar";
+    lunarLeap?: boolean;
 }
 
 export interface CheckinStreakItem {
@@ -147,6 +151,8 @@ export interface CheckinBridgeApi {
     getTodayOccasions?(): unknown[];
     completeOccasion?(id: string, occurrenceDate: string, completed: boolean): Promise<boolean>;
     createItemFromBlock?(options: { blockId: string; name?: string; icon?: string; group?: string; target?: number; unit?: string }): Promise<{ ok: boolean; item?: CheckinItem; alreadyExisted?: boolean; reason?: string }>;
+    createOccasion?(input: { name: string; date: string; kind?: string; recurrence?: string; calendar?: "solar" | "lunar"; lunarLeap?: boolean; remindBeforeDays?: number; remindOffsets?: number[]; note?: string; enabled?: boolean; category?: string; externalRef?: string }): Promise<{ ok: boolean; occasion?: unknown; alreadyExisted?: boolean; reason?: string }>;
+    createPreparationTasks?(input: { tasks: Array<{ title: string; dueDate?: string; externalRef?: string }>; occasionId?: string; group?: string }): Promise<{ ok: boolean; items?: CheckinItem[]; created?: number; alreadyExisted?: number; reason?: string }>;
     syncBirthdaysFromContacts?(): Promise<{ ok: boolean; count: number; reason?: string }>;
 }
 
@@ -157,6 +163,31 @@ export interface ContactsPerson {
     name: string;
     group: string;
     tags: string[];
+    /** 人脉运行时已返回的可选字段；只读消费，不写入。 */
+    birthday?: string;
+    isLunar?: boolean;
+    lunarLeap?: boolean;
+}
+
+/** 人脉只读纪念日摘要（capability: anniversaries.read）。 */
+export interface ContactsUpcomingAnniversary {
+    id: string;
+    personDocId: string;
+    personName: string;
+    title: string;
+    category?: string;
+    nextDateKey: string;
+    daysUntil: number;
+    isLunar?: boolean;
+    lunarLeap?: boolean;
+    remindOffsets?: number[];
+    muted?: boolean;
+    group?: "family" | "friend" | "client";
+    yearsCount?: number;
+    /** 第 2 期礼物偏好接入时可选；当前不依赖。 */
+    likes?: string;
+    sizes?: string;
+    avoid?: string;
 }
 
 export interface ContactsInteractionResult {
@@ -226,6 +257,8 @@ export interface ContactsBridgeApi {
     recordExchange?(input: ContactsExchangeInput): Promise<ContactsExchangeResult>;
     appendFact?(personDocId: string, input: { text: string; category?: string; sourceRef?: string }): Promise<unknown>;
     getFacts?(personDocId: string): Promise<unknown[]>;
+    /** 只读即将到来的生日/纪念日；人脉未开放时保持 undefined，调用方静默降级。 */
+    getUpcomingAnniversaries?(windowDays?: number): Promise<ContactsUpcomingAnniversary[]>;
 }
 
 // --- ③ 小驴管家 (siyuan-home) ---
@@ -728,6 +761,8 @@ const READ_ONLY_BRIDGE_CAPABILITIES = new Set([
     "tasks.read",
     "clips.read",
     "people.read",
+    "anniversaries.read",
+    "getUpcomingAnniversaries",
     "cards.read",
     "exam.read",
     "navigation.context",

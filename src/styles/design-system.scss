@@ -3346,6 +3346,86 @@
     .lv-tabbar-actions .lv-iconbtn { width: 44px; height: 44px; }
   }
 
+  // 26.6.1 手机端快速记录弹窗紧凑化（topic#70）：页签、分组与底部操作压缩为拇指可达的两行。
+  @media (max-width: 640px) {
+    .lv-capture-sheet .lv-capture-mode-bar {
+      margin-bottom: 8px;
+      padding: 3px;
+      gap: 3px;
+    }
+    .lv-capture-sheet .lv-capture-mode-btn {
+      min-height: 44px;
+      height: 44px;
+      box-sizing: border-box;
+      padding: 4px 10px;
+      font-size: 12.5px;
+      gap: 4px;
+    }
+    .lv-capture-sheet .lv-event-subnav {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .lv-capture-sheet .lv-event-subbtn {
+      min-height: 44px;
+      height: 44px;
+      box-sizing: border-box;
+      padding: 5px 10px;
+      justify-content: center;
+      font-size: 12.5px;
+    }
+    .lv-capture-sheet .lv-event-subbtn:last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+    }
+    .lv-capture-sheet .lv-event-card {
+      padding: 10px 12px;
+      gap: 9px;
+    }
+    .lv-capture-sheet .lv-frow {
+      grid-template-columns: 64px minmax(0, 1fr);
+      gap: 8px;
+    }
+    .lv-modal .lv-capture-sheet .lv-sheet-foot {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+      align-items: center;
+    }
+    .lv-modal .lv-capture-sheet .lv-sheet-foot > .fn__flex-1 {
+      display: none;
+    }
+    .lv-modal .lv-capture-sheet .lv-sheet-foot > .b3-button--cancel {
+      order: 1;
+      flex: 1 1 34%;
+      min-height: 44px;
+      height: 44px;
+    }
+    .lv-modal .lv-capture-sheet .lv-sheet-foot > .lv-btn.primary {
+      order: 2;
+      flex: 1.2 1 50%;
+      min-height: 44px;
+      height: 44px;
+    }
+    .lv-modal .lv-capture-sheet .lv-sheet-foot > .lv-btn.ghost {
+      order: 3;
+      flex: 1 1 44%;
+      min-height: 44px;
+      height: 44px;
+    }
+    .lv-modal .lv-capture-sheet .lv-sheet-foot > .lv-btn:not(.primary):not(.ghost) {
+      order: 3;
+      flex: 1 1 100%;
+      min-height: 44px;
+      height: 44px;
+      border-color: transparent;
+      background: transparent;
+      color: var(--lv-tx-3);
+      font-size: 12px;
+    }
+  }
+
   // 宽屏统一使用左侧单一导航：顶栏收口为极简工具条，窄屏自动切回移动顶栏与底栏
   @container lv-home (min-width: 901px) {
     .lv-tabbar > .lv-tabs,
@@ -4339,6 +4419,9 @@
     color: var(--lv-accent-2); background: var(--lv-accent-soft); border: 1px solid var(--lv-accent-line); font-size: 21px; }
 .lv-wiz__eyebrow { color: var(--lv-accent); font-size: 12px; font-weight: 600; letter-spacing: .08em; }
 .lv-wiz__welcome { margin: 3px 0 4px; font-size: 21px; line-height: 1.25; font-weight: 650; }
+/* topic#75 第一批：手机端首启欢迎标题 18 → 17，桌面保持 21。 */
+.b3-dialog--lvmobile .lv-wiz__welcome,
+.lv-mobile-host .lv-wiz__welcome { font-size: 17px; }
 .lv-wiz__features { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--lv-space-2); margin: 0 0 22px; }
 .lv-wiz__feature { display: flex; align-items: flex-start; gap: var(--lv-space-2); min-width: 0; padding: 10px; border: 1px solid var(--lv-line); border-radius: var(--lv-r-2); background: var(--lv-surface);
     .lv-wiz__feature-icon { width: 23px; height: 23px; flex: none; display: grid; place-items: center; border-radius: 7px; color: var(--lv-accent-2); background: var(--lv-accent-soft); font-size: 13px; }
@@ -4357,6 +4440,7 @@
 // 256 波：窄面板下向导内边距收窄（40/36 在 300px 容器里占比过大）
 @container lv-home (max-width: 760px) {
     .lv-aura { padding: 26px 20px; }
+    .lv-wiz__welcome { font-size: 17px; }
     .lv-wiz__features { grid-template-columns: 1fr; gap: 7px; }
     .lv-wiz__feature { padding: 9px 10px; }
     .lv-wiz-flow { gap: var(--lv-space-1); padding: var(--lv-space-2); }

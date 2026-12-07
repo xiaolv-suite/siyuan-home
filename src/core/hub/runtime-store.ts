@@ -219,7 +219,14 @@ export function normalizeTrash(value: unknown): HubRuntime["trash"] {
 /** 旧缓存迁移（33.3）：缺字段补默认值；byModule/derived 为 H02/H04 新增。坏文件容错同 settings（15 组） */
 export async function loadRuntime(plugin: Plugin): Promise<HubRuntime> {
     const { data } = await import("../settings").then((m) => m.loadDataSafe(plugin, RUNTIME_NAME));
-    if (!isPlainObject(data)) return defaultRuntime();
+    if (!isPlainObject(data)) {
+        // SiYuan 的 saveData 采用临时文件 + rename；同步读取可能刚好落在“删旧文件→重命名”
+        // 的瞬时缺失窗口。此时若内存已有 runtime，必须保留它，绝不能当成“用户清空”回落
+        // defaultRuntime，否则下一次 onDataChanged 会把临时缺失误判为语义变化并强制重扫。
+        const current = (plugin as unknown as { runtime?: HubRuntime }).runtime;
+        if (data === null && isPlainObject(current)) return cloneRuntime(current);
+        return defaultRuntime();
+    }
     const base = defaultRuntime();
     const optionalString = (key: string): string | undefined => typeof data[key] === "string" ? data[key] : undefined;
     const merged: HubRuntime = {
@@ -484,32 +491,57 @@ export async function persistRuntimeUnderLock(plugin: Plugin, rt: HubRuntime): P
     await persistRuntimeSnapshot(plugin, snapshot, semanticRuntimeFingerprint(snapshot));
 }
 
+async function readRuntimeForVerification(plugin: Plugin): Promise<unknown> {
+    const pluginData = (plugin as unknown as { data?: Record<string, unknown> })?.data;
+    if (pluginData && typeof pluginData === "object" && Object.prototype.hasOwnProperty.call(pluginData, RUNTIME_NAME)) {
+        delete pluginData[RUNTIME_NAME];
+    }
+    const reread = await plugin.loadData(RUNTIME_NAME);
+    if (typeof reread === "string") {
+        try { return JSON.parse(reread); } catch { return reread; }
+    }
+    return reread;
+}
+
+/**
+ * 写后回读核对（SiYuan 原子替换存在瞬时旧读/缺失窗口）：
+ * 首次不一致时等待 300ms 再读一次；仍不一致只返回 false，由调用方决定不抛错。
+ */
+async function verifyRuntimeReadback(plugin: Plugin, expectedJson: string): Promise<boolean> {
+    const matches = async (): Promise<boolean> => {
+        try {
+            return JSON.stringify(await readRuntimeForVerification(plugin)) === expectedJson;
+        } catch {
+            return false;
+        }
+    };
+    if (await matches()) return true;
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    return matches();
+}
+
 export async function persistRuntimeSnapshot(plugin: Plugin, snapshot: HubRuntime, fingerprint: string): Promise<void> {
     // Re-check after an earlier queued write: it may already have stored
     // this exact semantic state while this call was waiting.
     if (lastSerializedByPlugin.get(plugin) === fingerprint) return;
     const expectedJson = JSON.stringify(snapshot);
     beginPluginSelfWrite(plugin);
+    let readbackMismatch = false;
     try {
         await lvWithSyncRetry(async () => {
             await plugin.saveData(RUNTIME_NAME, snapshot);
             if ((plugin as unknown as { app?: unknown })?.app && typeof plugin.loadData === "function") {
-                const pluginData = (plugin as unknown as { data?: Record<string, unknown> })?.data;
-                if (pluginData && typeof pluginData === "object" && Object.prototype.hasOwnProperty.call(pluginData, RUNTIME_NAME)) {
-                    delete pluginData[RUNTIME_NAME];
-                }
-                const reread = await plugin.loadData(RUNTIME_NAME);
-                let comparable: unknown = reread;
-                if (typeof reread === "string") {
-                    try { comparable = JSON.parse(reread); } catch { /* handled below */ }
-                }
-                if (JSON.stringify(comparable) !== expectedJson) {
-                    throw new Error(`write readback mismatch for ${RUNTIME_NAME}`);
-                }
+                const ok = await verifyRuntimeReadback(plugin, expectedJson);
+                // 回读失败绝不能抛错：saveData 已成功时文件通常是新内容，
+                // 抛错会让 withRuntime 恢复旧 runtime，形成“磁盘新/内存旧”的永久撕裂与重扫回路。
+                if (!ok) readbackMismatch = true;
             }
         });
     } finally {
         endPluginSelfWrite(plugin);
+    }
+    if (readbackMismatch) {
+        console.warn(`[LvHome] ${RUNTIME_NAME} readback mismatch after retry; keeping in-memory snapshot`);
     }
     lastSerializedByPlugin.set(plugin, fingerprint);
     scheduleHomeVaultBackup(plugin);

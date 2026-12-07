@@ -73,9 +73,13 @@ export default class LvHomePlugin extends Plugin {
     private onDataChangedPending = false;
     private onDataChangedPendingReason: string | undefined = undefined;
     private lastDataChangeRefreshAt = 0;
+    private dataChangeRefreshInFlight: Promise<void> | null = null;
+    private dataChangeRefreshPending = false;
     private deferredDataChangeTimer: ReturnType<typeof setTimeout> | undefined = undefined;
     private static readonly DATA_CHANGE_REFRESH_COOLDOWN_MS = 3000;
-    private static readonly SELF_WRITE_SILENCE_MS = 3000;
+    // SiYuan 3.9 的 dataChanges/push_reload 实测在写后约 3-4s 到达；窗口必须覆盖它，
+    // 否则本机 saveData 的回响会被误判为外部变更，触发“扫描→写盘→再扫描”的自激回路。
+    private static readonly SELF_WRITE_SILENCE_MS = 15000;
 
     // 领域与编排控制器
     private readonly remindersController = new RemindersController(this);
@@ -314,13 +318,38 @@ export default class LvHomePlugin extends Plugin {
                     this.deferredDataChangeTimer = undefined;
                     if (this.isUnloading) return;
                     this.lastDataChangeRefreshAt = Date.now();
-                    void this.refreshHub(undefined, true).catch(() => undefined);
+                    void this.runDataChangeRefresh();
                 }, waitMs);
             }
             return;
         }
         this.lastDataChangeRefreshAt = now;
-        await this.refreshHub(undefined, true);
+        await this.runDataChangeRefresh();
+    }
+
+    /**
+     * coalesce data-change refreshes：同一时刻只跑一个 force 全量扫描；
+     * 扫描进行中到达的事件合并成一次尾部补扫，避免“扫描→写盘→再扫描”重入风暴。
+     */
+    private async runDataChangeRefresh(): Promise<void> {
+        if (this.isUnloading) return;
+        if (this.dataChangeRefreshInFlight) {
+            this.dataChangeRefreshPending = true;
+            return this.dataChangeRefreshInFlight;
+        }
+        const run = this.refreshHub(undefined, true)
+            .then(() => undefined)
+            .catch(() => undefined)
+            .finally(() => {
+                this.dataChangeRefreshInFlight = null;
+                if (this.dataChangeRefreshPending && !this.isUnloading) {
+                    this.dataChangeRefreshPending = false;
+                    this.lastDataChangeRefreshAt = Date.now();
+                    void this.runDataChangeRefresh();
+                }
+            });
+        this.dataChangeRefreshInFlight = run;
+        await run;
     }
 
     async onDataChanged(reason?: string): Promise<void> {
@@ -348,33 +377,16 @@ export default class LvHomePlugin extends Plugin {
     private async runOnDataChangedOnce(reason?: string): Promise<void> {
         if (this.isUnloading) return;
         const isExternalSync = reason === "sync" || reason === "overwrite";
+        // 本机自写回响（SiYuan dataChanges）绝不重载/重扫：内存已经是刚写入的新状态；
+        // 重载既无意义，又会在原子替换的瞬时缺失窗口把 runtime 回落成 default/旧对象。
+        // 外部 sync / overwrite 不受此保护影响。
+        if (!isExternalSync && isWithinSelfWriteWindow(this, LvHomePlugin.SELF_WRITE_SILENCE_MS)) {
+            return;
+        }
         const prev = this.settings;
         const prevSettingsFp = semanticSettingsFingerprint(prev);
         const prevRuntimeFp = this.runtime ? semanticRuntimeFingerprint(this.runtime) : "";
         try {
-            // 本机自写静默窗口内且非外部同步事件：若读盘后语义指纹未变则直接静默退出，且绝不反向触发 refreshHub
-            if (!isExternalSync && isWithinSelfWriteWindow(this, LvHomePlugin.SELF_WRITE_SILENCE_MS)) {
-                if (this.data && typeof this.data === "object") {
-                    for (const key of Object.keys(this.data)) {
-                        delete this.data[key];
-                    }
-                }
-                const next = await loadSettings(this);
-                const nextRuntime = await loadRuntime(this);
-                if (this.isUnloading) return;
-                const changed = prevSettingsFp !== semanticSettingsFingerprint(next);
-                const nextRuntimeFp = nextRuntime ? semanticRuntimeFingerprint(nextRuntime) : "";
-                const runtimeChanged = prevRuntimeFp !== nextRuntimeFp;
-                if (!changed && !runtimeChanged) return;
-                if (changed) this.settings = next;
-                if (runtimeChanged) {
-                    this.runtime = nextRuntime;
-                    this.initScanFromCache();
-                }
-                this.ledgerEpoch += 1;
-                this.emitHubChanged();
-                return;
-            }
             // B4：读取前主动清除 this.data 内存缓存，避免思源远端删文件或同步后仍读旧内存
             if (this.data && typeof this.data === "object") {
                 for (const key of Object.keys(this.data)) {
@@ -472,7 +484,9 @@ export default class LvHomePlugin extends Plugin {
                     } }).catch(() => undefined);
                 } catch { /* soft sync reconcile */ }
             }
-            if (changed || runtimeChanged) {
+            // 仅 runtime 变化（且不是外部 sync/overwrite）只刷新内存/界面，不强制全量扫描；
+            // 全量扫描只留给 settings 变更或明确的外部同步，避免自写回响再次触发扫描链。
+            if (changed || (runtimeChanged && isExternalSync)) {
                 await this.refreshHubAfterDataChange(reason);
             }
         } catch (e) {
@@ -596,6 +610,7 @@ export default class LvHomePlugin extends Plugin {
         this.isUnloading = true;
         this.onDataChangedPending = false;
         this.onDataChangedPendingReason = undefined;
+        this.dataChangeRefreshPending = false;
         if (this.deferredDataChangeTimer !== undefined) {
             clearTimeout(this.deferredDataChangeTimer);
             this.deferredDataChangeTimer = undefined;

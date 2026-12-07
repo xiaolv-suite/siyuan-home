@@ -149,6 +149,41 @@ function createFakeDomEnv() {
     return { FakeEl, doc, head, body };
 }
 
+function installFakeAiChunk(FakeEl: any) {
+    const api = {
+        protocol: 200,
+        mountLvAiThinkingCard(container: any, options: any = {}) {
+            const card = new FakeEl("div");
+            card.className = "lv-ai-thinking";
+            const cancel = new FakeEl("button");
+            cancel.className = "lv-ai-thinking__cancel";
+            card.appendChild(cancel);
+            container.appendChild(card);
+            const ctrl = new AbortController();
+            const done = () => card.remove();
+            const cancelFn = () => {
+                ctrl.abort();
+                options.onCancel?.();
+            };
+            cancel.addEventListener("click", cancelFn);
+            return {
+                update() {},
+                done,
+                destroy: done,
+                cancel: cancelFn,
+                get signal() { return ctrl.signal; },
+                get aborted() { return ctrl.signal.aborted; },
+                get element() { return card; },
+            };
+        },
+    };
+    (globalThis as any).window = {
+        addEventListener() {},
+        removeEventListener() {},
+        __LV_KIT_CHUNKS__: { "lv-kit-ai-hub": api },
+    };
+}
+
 describe("小驴管家 · AI 等待页统一与非阻塞 OCR 回归测试", () => {
     const origDocument = (globalThis as any).document;
     const origWindow = (globalThis as any).window;
@@ -212,6 +247,7 @@ describe("小驴管家 · AI 等待页统一与非阻塞 OCR 回归测试", () =
     it("2. 附件抽屉 OCR 识别挂载 .lv-ai-thinking 卡片并支持 AbortSignal 取消", async () => {
         const { FakeEl, doc } = createFakeDomEnv();
         (globalThis as any).document = doc;
+        installFakeAiChunk(FakeEl);
 
         let ocrSignal: AbortSignal | undefined;
         let rejectOcr: ((err: Error) => void) | undefined;
@@ -319,6 +355,7 @@ describe("小驴管家 · AI 等待页统一与非阻塞 OCR 回归测试", () =
     it("4. 微步骤拆解弹窗 (micro-decomposition-dialog) 挂载 .lv-ai-thinking，取消仅中止 AI 不关闭弹窗", async () => {
         const { FakeEl, doc } = createFakeDomEnv();
         (globalThis as any).document = doc;
+        installFakeAiChunk(FakeEl);
 
         let capturedSignal: AbortSignal | undefined;
         vi.spyOn(lvAi, "chat").mockImplementation((opts: any) => {
@@ -377,6 +414,9 @@ describe("小驴管家 · AI 等待页统一与非阻塞 OCR 回归测试", () =
 
         const aiBtn = rootEl.querySelector("#lv-stale-ai-btn");
         void aiBtn.onclick();
+        for (let i = 0; i < 10 && rootEl.querySelectorAll(".lv-ai-thinking").length === 0; i++) {
+            await new Promise((r) => setTimeout(r, 5));
+        }
 
         const thinkingCard = rootEl.querySelector(".lv-ai-thinking");
         expect(thinkingCard).toBeTruthy();
@@ -412,4 +452,16 @@ describe("小驴管家 · AI 等待页统一与非阻塞 OCR 回归测试", () =
         expect(src).not.toMatch(/import\s*\(\s*["']siyuan["']\s*\)/);
         expect(src).toMatch(/import\s+\{[^}]*\bDialog\b[^}]*\}\s+from\s+["']siyuan["']/);
     });
+
+    it("7. 冷启动守卫：OCR 与微步骤拆解在 mount 思考卡前先 await AI chunk 就绪", () => {
+        const ocrSrc = fs.readFileSync(path.resolve(import.meta.dirname, "../../src/core/attachment-drawer.ts"), "utf8");
+        const microSrc = fs.readFileSync(path.resolve(import.meta.dirname, "../../src/core/micro-decomposition-dialog.ts"), "utf8");
+        for (const src of [ocrSrc, microSrc]) {
+            const ensureIdx = src.indexOf("await ensureLvAiThinkingReady()");
+            const mountIdx = src.indexOf("mountLvAiThinkingCard(");
+            expect(ensureIdx).toBeGreaterThan(-1);
+            expect(mountIdx).toBeGreaterThan(ensureIdx);
+        }
+    });
 });
+

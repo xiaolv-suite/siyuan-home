@@ -730,14 +730,15 @@ describe("v4.2 Wave 1A 小驴管家回归测试集 (P0/P1/P2/R5)", () => {
         await expect(saveReconcileState(transport, HOME_STORAGE_PREFIX, state2)).rejects.toThrow(/mismatch/);
         transport.getFileText = origGet;
 
-        // settings / runtime / rowlog 在 plugin.app 存在时触发写后回读失败拦截
+        // settings / rowlog 在 plugin.app 存在时触发写后回读失败拦截；
+        // runtime 回读失败改为非致命（保留新 snapshot，避免回滚旧 runtime 形成写盘回路）。
         const badPlugin: any = {
             app: {},
             loadData: async () => ({ tampered: true }),
             saveData: async () => undefined,
         };
         await expect(saveSettings(badPlugin, defaultSettings())).rejects.toThrow(/readback mismatch/);
-        await expect(saveRuntime(badPlugin, defaultRuntime())).rejects.toThrow(/readback mismatch/);
+        await expect(saveRuntime(badPlugin, defaultRuntime())).resolves.toBeUndefined();
         await expect(saveRowLogs(badPlugin, { "a|b": {} })).rejects.toThrow(/readback mismatch/);
     });
 });

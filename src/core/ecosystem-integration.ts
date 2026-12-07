@@ -1,8 +1,9 @@
 import { mountLvHomeBridge } from "@/bridge/external-bridge";
 import { registerRaikiriModuleSafely } from "@/libs/ecosystem-bridge-kit";
 import type { IDisposable } from "./disposer";
+import { findAnniversaryReminderByExternalRef } from "./anniversary-hub";
 
-const PLUGIN_VERSION = typeof __PLUGIN_VERSION__ !== "undefined" ? __PLUGIN_VERSION__ : "2026.12.7";
+const PLUGIN_VERSION = typeof __PLUGIN_VERSION__ !== "undefined" ? __PLUGIN_VERSION__ : "2026.12.8";
 
 export interface EcosystemIntegrationOptions {
     plugin: any;
@@ -281,9 +282,20 @@ export function initEcosystemIntegration(options: EcosystemIntegrationOptions): 
         checkinOccasionCompletedHandler = (e: Event) => {
             const detail = (e as CustomEvent).detail as Record<string, unknown> | undefined;
             if (!detail) return;
-            const targetBlockId = detail.blockId || detail.contextBlockId || detail.id;
-            if (targetBlockId) {
-                void markReminderDoneByBlockId(String(targetBlockId));
+            // 纪念日完成回写可被用户独立关闭；关闭后仍刷新打卡摘要，不误伤其他联动。
+            if (plugin.settings?.anniversaryBridgeEnabled !== false) {
+                const externalRef = typeof detail.externalRef === "string" ? detail.externalRef.trim() : "";
+                const externalTarget = externalRef
+                    ? findAnniversaryReminderByExternalRef(plugin.scan?.reminders ?? [], externalRef)
+                    : undefined;
+                if (externalTarget) {
+                    void complete(externalTarget).catch(() => undefined);
+                } else {
+                    const targetBlockId = detail.blockId || detail.contextBlockId || detail.id;
+                    if (targetBlockId) {
+                        void markReminderDoneByBlockId(String(targetBlockId));
+                    }
+                }
             }
             if (Date.now() - lastCheckinPull >= WS_RESCAN_MIN_MS) {
                 lastCheckinPull = Date.now();

@@ -34,6 +34,14 @@ export interface BridgeReminderItem {
     daysLeft: number;
     level: string;
     moduleId: string;
+    /** 只读可选：提醒类型（生日/纪念日/oneoff 等） */
+    kind?: string;
+    /** 只读可选：农历锚点 */
+    lunar?: boolean;
+    /** 只读可选：家庭成员 id */
+    memberId?: string;
+    /** 只读可选：多档提前提醒割点 */
+    leadStages?: number[];
 }
 
 export interface BridgeOverview {
@@ -201,6 +209,10 @@ export function buildLvHomeBridge(host: BridgeHost): LvHomeBridgeApi {
                 daysLeft: r.daysLeft ?? 0,
                 level: r.level ?? "normal",
                 moduleId: r.moduleId ?? "",
+                ...(r.kind ? {kind: String(r.kind)} : {}),
+                ...(r.lunar ? {lunar: true} : {}),
+                ...(r.memberId ? {memberId: String(r.memberId)} : {}),
+                ...(Array.isArray(r.leadStages) && r.leadStages.length ? {leadStages: [...r.leadStages]} : {}),
             }));
         },
 

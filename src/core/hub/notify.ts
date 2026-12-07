@@ -12,6 +12,8 @@ export interface DigestInfo {
     shouldNotify: boolean;
     overdue: number;
     soon: number;
+    /** 进入提前筹备窗口、但尚未到 7 天内的事项数 */
+    lead: number;
 }
 
 /** 静默时段判断（H12）：摘要与逾期提示共用同一规则。todaySilent 快捷开关优先于时段设置。 */
@@ -27,12 +29,13 @@ export function dailyDigest(scan: ScanResult, settings: HomeSettings, rt: HubRun
     const today = localDateKey(now);
     const already = rt.lastNotifiedDate === today;
     const afterHour = now.getHours() >= (settings.notifyHour ?? 8);
-    const hasItems = scan.counts.overdue > 0 || scan.counts.soon > 0;
+    const hasItems = scan.counts.overdue > 0 || scan.counts.soon > 0 || scan.counts.lead > 0;
     // H12：静默时段不弹；lastNotifiedDate 未标记 → 静默结束后的下一次扫描自然补发
     return {
         shouldNotify: !already && afterHour && hasItems && !inSilentHours(settings, rt, now),
         overdue: scan.counts.overdue,
         soon: scan.counts.soon,
+        lead: scan.counts.lead,
     };
 }
 

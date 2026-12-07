@@ -45,9 +45,13 @@ export interface PriorityReminderDeliveryResult {
 
 /** 查找提醒对应的 schema 分段规则（含 [60, 30, 7] 等 leadStages） */
 export function findStageRuleForReminder(
-    r: Pick<Reminder, "moduleId" | "ruleKey">,
+    r: Pick<Reminder, "moduleId" | "ruleKey" | "leadStages">,
     schemaCatalog?: Record<string, ModuleSchema>,
-): ReminderRuleSpec | undefined {
+): Pick<ReminderRuleSpec, "leadDays" | "leadStages"> | undefined {
+    // 家庭纪念日/成员生日可使用逐条节奏，优先用提醒自身携带的 leadStages。
+    if (r.leadStages?.length) {
+        return {leadDays: Math.max(...r.leadStages), leadStages: r.leadStages};
+    }
     const rules = schemaCatalog?.[r.moduleId]?.reminders ?? [];
     const hit = rules.find((rule) => rule.key === r.ruleKey);
     return hit?.leadStages?.length ? hit : undefined;
@@ -132,7 +136,15 @@ export function deliverPriorityReminderCard(
         itemLines.push(`… 等共 ${priorityItems.length} 项需关注`);
     }
 
-    const title = hasOverdue ? "重点事项逾期警报" : "重要证照与保单药品到期提醒";
+    const hasLifeDays = priorityItems.some((r) => r.moduleId === "members"
+        && (r.ruleKey === "birthday" || r.ruleKey === "family_anniversary"));
+    const title = hasOverdue
+        ? "重点事项逾期警报"
+        : hasLifeDays
+            ? t("hub.anniversaryPriorityTitle") !== "hub.anniversaryPriorityTitle"
+                ? t("hub.anniversaryPriorityTitle")
+                : "重要日子筹备提醒"
+            : "重要证照与保单药品到期提醒";
     const message = `发现 ${priorityItems.length} 项重要事项需处理：\n${itemLines.join("\n")}`;
 
     const cardId = lvNotify.card({

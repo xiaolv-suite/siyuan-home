@@ -1103,7 +1103,7 @@ test('ECO-020: Launchpad v2.6 in-place rerender, search UX, dark QuickModal toke
         // Round-6：双端徽章动态化与语义修正
         assert.match(src, /项待完成/, 'Checkin ticker label must reflect pending semantics ("N 待办" = N items left, not done)');
         assert.match(src, /\/temp\/xiaolv-backup-/, 'Mobile joint backup must write to workspace temp via putFile (no blob download in WebView)');
-        assert.match(src, /打开雷切切片库/, 'Mobile eco chip label must match the actual action name (切片库, not 画板)');
+        assert.match(src, /雷切分栏切换/, 'Mobile eco chip label must match the actual launchpad action (分栏切换, not 切片库)');
         assert.match(src, /该结果暂不支持直达/, 'Omni hit with neither onClick nor linkBlockId must surface explicit feedback, not dead click');
         assert.match(src, /已选: 当前日记本/, 'Pref notebook select must not leak raw notebook hash id as first-frame label');
         // Round-8：焦点圈闭 / 资产卫生 / 搜索相关性 / 双端空态一致

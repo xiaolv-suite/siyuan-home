@@ -49,6 +49,10 @@ export interface FamilyMember {
     contactSnapshot?: string;
     /** 跨插件生日去重：绑定小驴人脉后是否由人脉/打卡托管生日提醒（开启后本端不再重复提醒） */
     dedupeContactsBirthday?: boolean;
+    /** 本成员的生日提醒多档节奏；缺省用 [30,14,7,1] */
+    leadStages?: number[];
+    /** 本成员生日提醒静音（仅影响生日，不影响其他台账） */
+    birthdayMuted?: boolean;
     notes?: string;
     createdAt: string;
 }
@@ -130,6 +134,8 @@ export interface Reminder {
     kind?: ReminderKind;
     /** anniversary 农历标记（dueDate 为下次农历对应的公历日期；卡片显示 🌙） */
     lunar?: boolean;
+    /** 本事项的多档提前提醒割点（如 [30,14,7,1]；缺省时回退 schema/leadDays） */
+    leadStages?: number[];
     /** 自动续约条款标记（合同：到期前需做续/不续决策；卡片显示 🔄） */
     autoRenew?: boolean;
     /** 周期循环基准（Tasks.org 规格）：due=按计划到期日循环；completion=按实际完成日顺延循环 */
@@ -187,10 +193,39 @@ export interface DbRef {
 }
 
 /** 插件设置（持久化到 data/storage/petal/siyuan-home/settings.json） */
+export type AnniversaryRelation = "family" | "friend" | "client";
+
+/** 家庭自建纪念日（不依赖成员台账，可在纪念日二级页直接增改）。 */
+export interface FamilyAnniversary {
+    id: string;
+    title: string;
+    /** 公历 YYYY-MM-DD；农历条目存 2000-MM-DD（月日即农历月日） */
+    date: string;
+    calendar: "solar" | "lunar";
+    lunarLeap?: boolean;
+    relation: AnniversaryRelation;
+    /** 默认 [30,14,7,1]；可按单条调整 */
+    leadStages?: number[];
+    muted?: boolean;
+    note?: string;
+    createdAt: string;
+    updatedAt?: string;
+}
+
 export interface HomeSettings {
     /** 已启用模块 id 列表 */
     enabledModules: string[];
     members: FamilyMember[];
+    /** 家庭自建纪念日（与人脉联系人纪念日分开存储） */
+    familyAnniversaries?: FamilyAnniversary[];
+    /** 是否只读聚合人脉即将到来的纪念日；关闭后仅显示管家自身数据 */
+    aggregateContactAnniversaries?: boolean;
+    /** 是否允许纪念日完成回写等跨插件联动 */
+    anniversaryBridgeEnabled?: boolean;
+    /** 联系人级提醒节奏（docId -> stages），只存偏好，不复制人脉数据 */
+    contactLeadStages?: Record<string, number[]>;
+    /** 联系人级静音（docId -> muted） */
+    contactMuted?: Record<string, boolean>;
     /** 提前量覆盖，key = `${moduleId}.${ruleKey}`，值为天数；空 = 用 schema 默认 */
     leadOverrides: Record<string, number>;
     /** 每日摘要通知时刻（0-23，默认 8） */

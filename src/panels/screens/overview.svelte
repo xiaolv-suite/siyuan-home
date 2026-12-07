@@ -34,6 +34,8 @@
     import { moduleUiIcon } from "@/ui/icons";
     import { createDefaultGuestConfig, filterGuestReminders, filterGuestVisibleModules } from "@/core/guest-mode";
     import OverviewStartGuide from "./overview-start-guide.svelte";
+    import AnniversaryBrief from "./anniversary-brief.svelte";
+    import AnniversaryHub from "./anniversary-hub.svelte";
     import {
         openLifeIndexModal as showLifeIndex,
         openEmergencyCardModal as showEmergencyCard,
@@ -99,6 +101,7 @@
 
     // svelte-ignore state_referenced_locally
     let memberFilter = $state<string | undefined>(plugin.runtime.filterMemberId);
+    let anniversaryView = $state(false);
 
     const reminders = $derived(
         memberFilter
@@ -747,6 +750,9 @@
         />
     {/if}
 
+    {#if anniversaryView}
+        <AnniversaryHub {plugin} {t} {version} onBack={() => (anniversaryView = false)} />
+    {:else}
     <div class="lv-home-top">
         <div>
             <h1>{t("home.title")}</h1>
@@ -877,6 +883,8 @@
             </small>
         </button>
     </div>
+
+    <AnniversaryBrief {plugin} {t} {version} onOpen={() => (anniversaryView = true)} />
 
     <!-- 65% 主区 + 35% 静谧侧栏 -->
     <div class="lv-home-sheet">
@@ -1248,4 +1256,5 @@
             </div>
         </aside>
     </div>
+    {/if}
 {/if}

@@ -123,7 +123,7 @@ export const MEMBERS_SCHEMA: ModuleSchema = {
     views: [grp("by_role", "role")],
     // 生日周年提醒由 members provider 声明（lunarField 指向 lunar 列）
     reminders: [
-        rem("birthday", "birthday", 7, "anniversary", { lunarField: "lunar" }),
+        rem("birthday", "birthday", 30, "anniversary", { lunarField: "lunar", leadStages: [30, 14, 7, 1] }),
     ],
 };
 

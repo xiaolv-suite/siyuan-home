@@ -12,6 +12,7 @@ import { normalizeMaintenanceRecords, type MaintenanceRecord } from "../vehicle"
 import { normalizedSelectCellContent, type AvCellLike } from "../avcell";
 import { nextAssignee, type ChoreCompletion } from "../chores";
 import { evaluateMedicineSupplyReport } from "../medicine-dosing";
+import { normalizeAnniversaryStages } from "../anniversary-hub";
 
 export interface DataProvider {
     readonly moduleId: string;
@@ -448,7 +449,14 @@ export class MembersProvider implements DataProvider {
                     || (this.deps.settings.dedupeContactBirthdays === true && memberRecord.dedupeContactsBirthday !== false)),
             );
             if (dedupeBirthday) continue;
-            for (const rule of schema.reminders ?? []) {
+            for (const baseRule of schema.reminders ?? []) {
+                if (baseRule.key === "birthday" && memberRecord?.birthdayMuted) continue;
+                const stages = baseRule.key === "birthday"
+                    ? normalizeAnniversaryStages(memberRecord?.leadStages ?? baseRule.leadStages)
+                    : undefined;
+                const rule: ReminderRuleSpec = stages
+                    ? {...baseRule, leadStages: stages, leadDays: Math.max(...stages)}
+                    : baseRule;
                 const r = await buildReminder(rule, this.moduleId, {
                     rowId: row.itemID,
                     title: name,
@@ -459,13 +467,50 @@ export class MembersProvider implements DataProvider {
                     memberId,
                 }, {
                     today,
-                    leadOverride: rowLeadDays(cell("remind_before")) ?? leadFor(this.deps.settings, this.moduleId, rule),
+                    leadOverride: stages
+                        ? Math.max(...stages)
+                        : (rowLeadDays(cell("remind_before")) ?? leadFor(this.deps.settings, this.moduleId, rule)),
                 });
                 if (r) out.push(r);
             }
         }
         // 264 波：成员台账行数（成员数口径；无成员分布语义）
         this.deps.onStats?.(this.moduleId, { rowCount: rows.length, memberCounts: {} });
+        return out;
+    }
+}
+
+/** 家庭自建纪念日：设置里直接维护，无需成员台账；支持公历/农历与多档提前提醒。 */
+export class FamilyAnniversariesProvider implements DataProvider {
+    readonly moduleId = "members";
+
+    constructor(private deps: ProviderDeps) {}
+
+    async collect(today: Date): Promise<Reminder[]> {
+        const items = this.deps.settings.familyAnniversaries ?? [];
+        const out: Reminder[] = [];
+        for (const item of items) {
+            if (item.muted) continue;
+            const stages = normalizeAnniversaryStages(item.leadStages);
+            const rule: ReminderRuleSpec = {
+                key: "family_anniversary",
+                field: "date",
+                kind: "anniversary",
+                leadDays: Math.max(...stages),
+                leadStages: stages,
+            };
+            const reminder = await buildReminder(rule, this.moduleId, {
+                rowId: `family-${item.id}`,
+                title: item.title,
+                fieldValue: item.date,
+                lunar: item.calendar === "lunar",
+                ...(item.calendar === "lunar" ? {
+                    birthdayInputMode: "lunar" as const,
+                    ...(item.lunarLeap ? {lunarLeap: true} : {}),
+                } : {}),
+            }, {today, leadOverride: Math.max(...stages)});
+            if (reminder) out.push(reminder);
+        }
         return out;
     }
 }

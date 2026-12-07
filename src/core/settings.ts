@@ -4,11 +4,12 @@
  * 结构与 docs/design/01 ADR-7 一致：业务数据一律在思源侧，这里只放设置与运行态。
  */
 import type { Plugin } from "siyuan";
-import type { HomeSettings, FamilyMember, MemberRole, CheckinBinding } from "@/types";
+import type { HomeSettings, FamilyMember, MemberRole, CheckinBinding, FamilyAnniversary } from "@/types";
 import { BUILT_IN_MODULES } from "./modules";
 import { DEFAULT_AVATAR, normalizeAvatarImage, normalizeAvatarText } from "./avatar";
 import { scheduleHomeVaultBackup } from "./vault-trigger";
 import { beginPluginSelfWrite, endPluginSelfWrite } from "./self-write-guard";
+import { normalizeAnniversaryStages } from "./anniversary-hub";
 
 const SETTINGS_NAME = "settings.json";
 /** Settings dialogs and avatar/member editors can save concurrently.  Queue
@@ -19,6 +20,11 @@ export function defaultSettings(): HomeSettings {
     return {
         enabledModules: BUILT_IN_MODULES.filter((m) => m.defaultEnabled).map((m) => m.id),
         members: [],
+        familyAnniversaries: [],
+        aggregateContactAnniversaries: true,
+        anniversaryBridgeEnabled: true,
+        contactLeadStages: {},
+        contactMuted: {},
         leadOverrides: {},
         notifyHour: 8,
         silentFrom: 22,
@@ -102,6 +108,78 @@ async function backupCorruptMarker(plugin: Plugin, name: string, reason: string)
 const MEMBER_ROLES = new Set<MemberRole>(["self", "spouse", "partner", "child", "elder", "kin", "other"]);
 
 /** 成员记录迁移：不让损坏的单条记录拖垮整份设置，同时补齐下游必需字段。 */
+const ANNIVERSARY_RELATIONS = new Set(["family", "friend", "client"]);
+
+function validAnniversaryDate(raw: unknown, lunar: boolean): string | undefined {
+    if (typeof raw !== "string") return undefined;
+    const value = raw.trim();
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    if (!match) return undefined;
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+    if (month < 1 || month > 12 || day < 1) return undefined;
+    if (lunar) return day <= 30 ? value : undefined;
+    const date = new Date(year, month - 1, day);
+    return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day ? value : undefined;
+}
+
+/** 家庭纪念日清洗：坏日期/坏关系直接剔除，不把脏形状带进扫描。 */
+export function normalizeFamilyAnniversaries(raw: unknown): FamilyAnniversary[] {
+    if (!Array.isArray(raw)) return [];
+    const seen = new Set<string>();
+    const out: FamilyAnniversary[] = [];
+    for (const item of raw as Record<string, unknown>[]) {
+        if (!isPlainObject(item)) continue;
+        const title = typeof item.title === "string" ? item.title.trim().slice(0, 80) : "";
+        const calendar = item.calendar === "lunar" ? "lunar" : "solar";
+        const date = validAnniversaryDate(item.date, calendar === "lunar");
+        const relation = typeof item.relation === "string" && ANNIVERSARY_RELATIONS.has(item.relation)
+            ? item.relation as FamilyAnniversary["relation"]
+            : "family";
+        if (!title || !date) continue;
+        const id = typeof item.id === "string" && item.id.trim() ? item.id.trim() : `fa-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+        if (seen.has(id)) continue;
+        seen.add(id);
+        out.push({
+            id,
+            title,
+            date,
+            calendar,
+            ...(calendar === "lunar" && item.lunarLeap === true ? { lunarLeap: true } : {}),
+            relation,
+            leadStages: normalizeAnniversaryStages(item.leadStages),
+            ...(item.muted === true ? { muted: true } : {}),
+            ...(typeof item.note === "string" && item.note.trim() ? { note: item.note.trim().slice(0, 500) } : {}),
+            createdAt: typeof item.createdAt === "string" && item.createdAt ? item.createdAt : new Date().toISOString(),
+            ...(typeof item.updatedAt === "string" && item.updatedAt ? { updatedAt: item.updatedAt } : {}),
+        });
+    }
+    return out;
+}
+
+export function normalizeContactLeadStages(raw: unknown): Record<string, number[]> {
+    if (!isPlainObject(raw)) return {};
+    const out: Record<string, number[]> = {};
+    for (const [docId, value] of Object.entries(raw)) {
+        if (!docId.trim() || !Array.isArray(value)) continue;
+        // 先过滤到合法 1..365，再判空；越界值不能伪装成默认档位。
+        const valid = value.filter((n) => Number.isFinite(Number(n)) && Number(n) >= 1 && Number(n) <= 365);
+        if (!valid.length) continue;
+        out[docId] = normalizeAnniversaryStages(valid);
+    }
+    return out;
+}
+
+export function normalizeContactMuted(raw: unknown): Record<string, boolean> {
+    if (!isPlainObject(raw)) return {};
+    const out: Record<string, boolean> = {};
+    for (const [docId, value] of Object.entries(raw)) {
+        if (typeof value === "boolean" && docId.trim()) out[docId] = value;
+    }
+    return out;
+}
+
 function normalizeMember(raw: unknown): FamilyMember | undefined {
     if (!isPlainObject(raw)) return undefined;
     const m = { ...raw } as Record<string, unknown>;
@@ -155,6 +233,8 @@ function normalizeMember(raw: unknown): FamilyMember | undefined {
         delete out.birthdayInputMode;
     }
     if (out.dedupeContactsBirthday !== undefined && typeof out.dedupeContactsBirthday !== "boolean") delete out.dedupeContactsBirthday;
+    if (out.leadStages !== undefined) out.leadStages = normalizeAnniversaryStages(out.leadStages);
+    if (out.birthdayMuted !== undefined && typeof out.birthdayMuted !== "boolean") delete out.birthdayMuted;
     // D23：仅 male/female 合法；复制后清洗，避免改写 loadData 返回的对象。
     if (out.sex !== "male" && out.sex !== "female") delete out.sex;
     return out as unknown as FamilyMember;
@@ -281,6 +361,11 @@ export async function loadSettings(plugin: Plugin): Promise<HomeSettings> {
         targetNotebookId: typeof data.targetNotebookId === "string" && data.targetNotebookId ? data.targetNotebookId : undefined,
         guestPinHash: typeof data.guestPinHash === "string" && data.guestPinHash.trim() ? data.guestPinHash.trim() : undefined,
         dedupeContactBirthdays: typeof data.dedupeContactBirthdays === "boolean" ? data.dedupeContactBirthdays : undefined,
+        familyAnniversaries: normalizeFamilyAnniversaries(data.familyAnniversaries),
+        aggregateContactAnniversaries: typeof data.aggregateContactAnniversaries === "boolean" ? data.aggregateContactAnniversaries : defaults.aggregateContactAnniversaries,
+        anniversaryBridgeEnabled: typeof data.anniversaryBridgeEnabled === "boolean" ? data.anniversaryBridgeEnabled : defaults.anniversaryBridgeEnabled,
+        contactLeadStages: normalizeContactLeadStages(data.contactLeadStages),
+        contactMuted: normalizeContactMuted(data.contactMuted),
         ...(pinnedLedgers !== undefined ? { pinnedLedgers } : {}),
     };
     lastSerializedSettingsByPlugin.set(plugin, semanticSettingsFingerprint(result));
@@ -467,6 +552,11 @@ export function normalizeImportedSettings(input: unknown): NormalizedImport {
             : {},
         guestPinHash: typeof data.guestPinHash === "string" && data.guestPinHash.trim() ? data.guestPinHash.trim() : undefined,
         dedupeContactBirthdays: typeof data.dedupeContactBirthdays === "boolean" ? data.dedupeContactBirthdays : undefined,
+        familyAnniversaries: normalizeFamilyAnniversaries(data.familyAnniversaries),
+        aggregateContactAnniversaries: typeof data.aggregateContactAnniversaries === "boolean" ? data.aggregateContactAnniversaries : defaults.aggregateContactAnniversaries,
+        anniversaryBridgeEnabled: typeof data.anniversaryBridgeEnabled === "boolean" ? data.anniversaryBridgeEnabled : defaults.anniversaryBridgeEnabled,
+        contactLeadStages: normalizeContactLeadStages(data.contactLeadStages),
+        contactMuted: normalizeContactMuted(data.contactMuted),
         ...(Array.isArray(data.pinnedLedgers)
             ? { pinnedLedgers: [...new Set(data.pinnedLedgers.filter((id: unknown): id is string => typeof id === "string" && known.has(id) && id !== "members"))] }
             : {}),

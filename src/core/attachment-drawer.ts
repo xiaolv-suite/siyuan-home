@@ -8,7 +8,7 @@ import { capturePhotoFromDevice } from "./camera-capture";
 import { bindDialogA11y } from "./dialog-a11y";
 import { getOCRConfig, getImageOCRText, recognizeAsset, isKernelError, isRequestAborted, setCellResilient, uploadAsset } from "./siyuan";
 import { confirm } from "@/libs/dialog";
-import { lvLaunchpad, mountLvAiThinkingCard } from "@/libs/lv-notice-kit";
+import { ensureLvAiThinkingReady, lvLaunchpad, mountLvAiThinkingCard } from "@/libs/lv-notice-kit";
 import { uiIcon } from "@/ui/icons";
 
 const mk = (t: string, c = "", s = "") => {
@@ -133,6 +133,7 @@ export function renderAttachmentDrawerSection(options: AttachmentDrawerSectionOp
             button.disabled = true;
             button.textContent = t("ledger.ocrRunning");
             if (ocrHost) ocrHost.style.display = "block";
+            await ensureLvAiThinkingReady();
             const thinking = mountLvAiThinkingCard(ocrHost ?? body, {
                 scenario: "doc-judge",
                 stages: [

@@ -5611,6 +5611,11 @@ export async function withLvAiWait<T>(options: LvAiWaitOverlayOptions & { contai
     return await taskFn(createSafeAbortController().signal, mountLvAiThinkingCard(null, options));
 }
 
+export async function ensureLvAiThinkingReady(): Promise<void> {
+    if (getInitializedChunkSync(CK_AI)) return;
+    await loadLvKitChunk(CK_AI).catch(() => {});
+}
+
 function queryActiveProtyle(): HTMLElement | null {
     if (!DOC || typeof document.querySelector !== "function") return null;
     try {

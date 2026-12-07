@@ -208,11 +208,15 @@ export class ScannerOrchestrator {
                 const digest = dailyDigest(finalScan, this.plugin.settings, rt);
                 if (digest.shouldNotify) {
                     markNotified(rt);
-                    if (!cycleCardDelivered && (digest.overdue > 0 || digest.soon > 0)) {
+                    if (!cycleCardDelivered && (digest.overdue > 0 || digest.soon > 0 || digest.lead > 0)) {
+                        const leadText = digest.lead > 0
+                            ? this.plugin.i18nText("notify.digestLead").replace("${lead}", String(digest.lead))
+                            : "";
                         const text = this.plugin
                             .i18nText("notify.digest")
                             .replace("${overdue}", String(digest.overdue))
-                            .replace("${soon}", String(digest.soon));
+                            .replace("${soon}", String(digest.soon))
+                            + (leadText ? ` ${leadText}` : "");
                         homeNotify(text, 6000, "info");
                         cycleCardDelivered = true;
                     }

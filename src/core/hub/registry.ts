@@ -5,12 +5,13 @@
  */
 import type { ModuleSchema } from "@/core/schema";
 import type { DataProvider, ProviderDeps } from "./providers";
-import { CertsProvider, MembersProvider, SchemaLedgerProvider, NumericRuleProvider, VehiclesProvider } from "./providers";
+import { CertsProvider, FamilyAnniversariesProvider, MembersProvider, SchemaLedgerProvider, NumericRuleProvider, VehiclesProvider } from "./providers";
 
 export function buildScanProviders(schemaCatalog: Record<string, ModuleSchema>, deps: ProviderDeps): DataProvider[] {
     const providers: DataProvider[] = [
         new CertsProvider(deps),
         new MembersProvider(deps),
+        new FamilyAnniversariesProvider(deps),
     ];
     const vehiclesSchema = schemaCatalog.vehicles;
     if (vehiclesSchema && ((vehiclesSchema.reminders?.length ?? 0) > 0 || (vehiclesSchema.numericRules?.length ?? 0) > 0)) {

@@ -103,6 +103,9 @@ export function getReminderRuleSpec(
     cache: Map<string, { leadStages?: number[]; leadDays: number }>,
     r: Reminder,
 ): { leadStages?: number[]; leadDays: number } {
+    if (r.leadStages?.length) {
+        return {leadStages: r.leadStages, leadDays: Math.max(...r.leadStages)};
+    }
     const key = `${r.moduleId}.${r.ruleKey}`;
     const hit = cache.get(key);
     if (hit) return hit;

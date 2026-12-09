@@ -119,6 +119,29 @@ export function localDateKey(d: Date = new Date()): string {
     return `${y}-${m}-${day}`;
 }
 
+/** 以本地日历日为单位平移 yyyy-MM-dd（正午锚点，跨月/跨年/夏令时安全） */
+export function shiftLocalDateKey(dateKey: string, days: number): string {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateKey ?? ""));
+    if (!match) return dateKey;
+    const d = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12, 0, 0, 0);
+    if (!Number.isFinite(d.getTime())) return dateKey;
+    d.setDate(d.getDate() + days);
+    return localDateKey(d);
+}
+
+/**
+ * 常驻快速记录跨日刷新：今天/昨天与表单日期一起前滚。
+ * 表单日期只有仍指向旧“今天”时才跟随；用户手选的历史日期保持不动。
+ */
+export function rollCaptureDay(
+    state: { today: string; eventDate: string },
+    nextToday: string,
+): { today: string; yesterday: string; eventDate: string } {
+    const today = /^\d{4}-\d{2}-\d{2}$/.test(String(nextToday ?? "")) ? nextToday : state.today;
+    const eventDate = state.eventDate === state.today ? today : state.eventDate;
+    return { today, yesterday: shiftLocalDateKey(today, -1), eventDate };
+}
+
 function daysInMonth(year: number, month0: number): number {
     return new Date(year, month0 + 1, 0).getDate();
 }

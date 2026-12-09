@@ -8,10 +8,10 @@
 
 家庭私有资料沉淀 · 成员中心视角 · 客观规则衍生提醒 · 闭环业务办理
 
-**当前版本：v2026.12.9** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
+**当前版本：v2026.12.10** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.9-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.10-blue)](./CHANGELOG.md)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/官网文档-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License: MIT](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -26,10 +26,11 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.9 · 2026-12-08 维护版）
+## 🚀 本次更新要点（v2026.12.10 · 2026-12-09 访客与台账修复版）
 
-- **lv-kit 阶段 0 契约与罗盘提示同步（topic#90）**：同步生态桥契约、罗盘同步提示与手机端尺度回归测试。
-- **维护版说明**：本版无用户可见 UI 变化，桌面与 390×844 移动端布局保持不变。
+- **访客模式防漏**：成员页、个人资产时间轴与成员卡入口统一按访客白名单拦截，证件/合同/押金不再向访客展示。
+- **台账保存刷新**：部分字段保存失败时列表仍刷新并提示「已建行，N 个字段待补」，重名校验改实时查询。
+- **跨午夜换日**：快速记录常驻跨过 0 点后，「今天」与默认日期自动切到新一天，流水不再写进前一天。
 
 ![实机演示](assets/demo-siyuan-home.webp)
 

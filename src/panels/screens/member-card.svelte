@@ -8,6 +8,7 @@
     import { formatLunarMonthDay, lunarToSolarSync, solarToLunarParts } from "@/core/hub/lunar-lazy";
     import { localDateKey, parseDate, parseLunarYmd } from "@/core/hub/rule";
     import { getContactsBridge } from "@/libs/contact-picker";
+    import { redactTextForGuest } from "@/core/guest-redaction";
     import ActivityFeed from "../activity-feed.svelte";
     import UiIcon from "@/ui/icon.svelte";
 
@@ -141,7 +142,7 @@
                     }
                 });
             }
-            menu.addItem({ label: t("members.assetTimeline"), click: () => onOpenAssetTimeline() });
+            menu.addItem({ label: t("members.assetTimeline"), disabled: guestMode, click: () => onOpenAssetTimeline() });
             menu.addItem({ label: t("members.uploadAvatar"), disabled: guestMode, click: () => onPickAvatar() });
             menu.addItem({ label: t("member.pickAssetAvatar"), icon: "iconFolder", disabled: guestMode, click: () => onPickAssetAvatar?.() });
             if (contact) {
@@ -225,7 +226,7 @@
     {/if}
     {#if expanded}
         <div id={`member-details-${m.id}`} class="lv-person-expanded">
-            {#if m.notes}<p class="lv-member-notes">{m.notes}</p>{/if}
+            {#if m.notes}<p class="lv-member-notes">{guestMode ? redactTextForGuest(m.notes, true) : m.notes}</p>{/if}
             <div class="lv-person-actions-row">
                 <button type="button" class="b3-button b3-button--text" disabled={guestMode || reorderBusy || isFirst} aria-busy={reorderBusy} onclick={() => onMove(-1)}>{reorderBusy ? t("ledger.saving") : t("members.moveUp")}</button>
                 <button type="button" class="b3-button b3-button--text" disabled={guestMode || reorderBusy || isLast} aria-busy={reorderBusy} onclick={() => onMove(1)}>{reorderBusy ? t("ledger.saving") : t("members.moveDown")}</button>
@@ -236,7 +237,7 @@
             </div>
             {#if contact}
                 <div class="lv-person-row-between">
-                    <span class="lv-caption lv-member-contact" title={contact ?? ""}>{t("field.contact")}: {contact.split(" [")[0]}</span>
+                    <span class="lv-caption lv-member-contact" title={guestMode ? "" : contact ?? ""}>{t("field.contact")}: {guestMode ? redactTextForGuest(contact.split(" [")[0], true) : contact.split(" [")[0]}</span>
                     <span class="lv-flex-spacer"></span>
                     <button type="button" class="b3-button b3-button--text" disabled={guestMode || isContactBusy} onclick={() => onUnlinkContact()}>{t("members.contactUnlink")}</button>
                 </div>
@@ -292,19 +293,21 @@
                     </div>
                 {/if}
             {/if}
-            <div class="lv-member-timeline-card">
-                <button type="button" class="b3-button b3-button--outline lv-member-timeline-btn"
-                    onclick={() => onOpenAssetTimeline()}>
-                    <span class="lv-member-timeline-label">
-                        <span class="lv-timeline-icon"><UiIcon name="archive" size={14} /></span>
-                        <b class="lv-tx-strong">{t("members.assetTimeline")}</b>
-                    </span>
-                    <span class="lv-caption lv-member-timeline-meta">
-                        <span>{t("members.timelineCertsCount")} / {t("members.timelineContractsCount")}</span>
-                        <span aria-hidden="true"><UiIcon name="forward" size={12} /></span>
-                    </span>
-                </button>
-            </div>
+            {#if !guestMode}
+                <div class="lv-member-timeline-card">
+                    <button type="button" class="b3-button b3-button--outline lv-member-timeline-btn"
+                        onclick={() => onOpenAssetTimeline()}>
+                        <span class="lv-member-timeline-label">
+                            <span class="lv-timeline-icon"><UiIcon name="archive" size={14} /></span>
+                            <b class="lv-tx-strong">{t("members.assetTimeline")}</b>
+                        </span>
+                        <span class="lv-caption lv-member-timeline-meta">
+                            <span>{t("members.timelineCertsCount")} / {t("members.timelineContractsCount")}</span>
+                            <span aria-hidden="true"><UiIcon name="forward" size={12} /></span>
+                        </span>
+                    </button>
+                </div>
+            {/if}
             <ActivityFeed {plugin} {t} {version} memberId={m.id} compact />
         </div>
     {/if}

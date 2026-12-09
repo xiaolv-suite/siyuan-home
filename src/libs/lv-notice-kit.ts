@@ -1370,7 +1370,10 @@ function recordIntoHistory(historyList: LvNoticePacket[], packet: LvNoticePacket
         }
         if (packet.action) target.action = packet.action;
         if (packet.category) target.category = packet.category;
-        if (packet.read === false && (!sameContent || packet.mode !== "silent" || lvl === "warn" || lvl === "error")) target.read = false;
+        // 2026-12-09 走查修复（跨日已读回弹）：历史按最旧→最新合并，旧日键里的 read=false 先落表，
+        // 当天的 read=true 合并时原先只降不升，false 永远获胜 → 重启后已读回弹。read 只取「或」。
+        if (packet.read === true) target.read = true;
+        else if (packet.read === false && (!sameContent || packet.mode !== "silent" || lvl === "warn" || lvl === "error")) target.read = false;
         if (idx > 0) { historyList.splice(idx, 1); historyList.unshift(target); }
         return target;
     }

@@ -787,8 +787,8 @@
     {columnSuggestions}
     {currentLedgerTemplates}
     {t}
-    onRecordSaved={async ({ docId, name, module, discarded }) => {
-        if (!discarded) {
+    onRecordSaved={async ({ docId, name, module, discarded, partial }) => {
+        if (!discarded && !partial) {
             savedRecordName = name;
             savedDocId = docId ?? "";
             savedModule = module;

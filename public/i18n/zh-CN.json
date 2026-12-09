@@ -1901,6 +1901,7 @@
   "guest.exitMode": "退出访客模式",
   "guest.enterMode": "开启访客模式",
   "guest.writeBlocked": "当前处于访客只读模式，已拦截此写操作",
+  "guest.assetTimelineBlocked": "访客只读模式不展示证件、合同与押金明细",
   "ledger.medicineSupply": "用药剂量与断药预警",
   "ledger.medicineSupplyTitle": "家庭药箱用药供给与断药分析",
   "ledger.medicineSupplyEmpty": "暂无记录了有效库存的药品档案",

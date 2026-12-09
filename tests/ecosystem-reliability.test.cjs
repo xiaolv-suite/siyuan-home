@@ -466,6 +466,43 @@ test('ECO-009: lvNotify history ring buffer tracks unread state, markRead, persi
     } finally { reloaded.close(); }
 });
 
+test('ECO-009b: cross-day history merge keeps read=true (mark-all-read must not bounce after restart)', () => {
+    const store = new Map();
+    const fakeStorage = {
+        get length() { return store.size; },
+        key(i) { return Array.from(store.keys())[i] ?? null; },
+        getItem(k) { return store.has(k) ? store.get(k) : null; },
+        setItem(k, v) { store.set(k, String(v)); },
+        removeItem(k) { store.delete(k); },
+    };
+    const first = load('lv-notice-kit.ts', {}, { localStorage: fakeStorage });
+    try {
+        first.api.lvNotify.clearHistory();
+        first.api.lvNotify.silent({ source: '管家', message: '事项到期', level: 'warn' });
+        first.api.lvNotify.markAllRead();
+        assert.equal(first.api.lvNotify.getUnreadCount(), 0);
+        const todayKey = Array.from(store.keys()).find((k) => k.startsWith('lv_notice_history_'));
+        assert.ok(todayKey, 'today history key must exist after markAllRead');
+        const saved = JSON.parse(store.get(todayKey));
+        assert.equal(saved.length, 1);
+        assert.equal(saved[0].read, true);
+        // 旧日键里同一条仍是 read=false（旧版「全部已读」只写当天键，历史键保留未读快照）
+        const d = new Date();
+        d.setDate(d.getDate() - 1);
+        const pad = (n) => String(n).padStart(2, '0');
+        const oldKey = `lv_notice_history_${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+        store.set(oldKey, JSON.stringify(saved.map((p) => ({ ...p, read: false }))));
+    } finally { first.close(); }
+
+    const second = load('lv-notice-kit.ts', {}, { localStorage: fakeStorage });
+    try {
+        const hist = second.api.lvNotify.getHistory();
+        assert.equal(hist.length, 1, 'the same notification must merge across days, not duplicate');
+        assert.equal(hist[0].read, true, 'read=true must win over an older read=false');
+        assert.equal(second.api.lvNotify.getUnreadCount(), 0, 'mark-all-read must survive a restart');
+    } finally { second.close(); }
+});
+
 test('ECO-010: getTodaySummary computes 4-in-1 morning/evening aggregation with authoritative status', () => {
     const c = load('lv-notice-kit.ts');
     try {
@@ -1102,7 +1139,11 @@ test('ECO-020: Launchpad v2.6 in-place rerender, search UX, dark QuickModal toke
         assert.match(src, /📷×/, 'History strip & preview must mark photo count');
         // Round-6：双端徽章动态化与语义修正
         assert.match(src, /项待完成/, 'Checkin ticker label must reflect pending semantics ("N 待办" = N items left, not done)');
-        assert.match(src, /\/temp\/xiaolv-backup-/, 'Mobile joint backup must write to workspace temp via putFile (no blob download in WebView)');
+        assert.match(src, /\/data\/assets\/\$\{\w+\}/, 'Mobile joint backup must write into the asset library (visible & shareable), not /temp');
+        assert.doesNotMatch(src, /\/temp\/xiaolv-backup-/, 'Mobile joint backup must not fall back to the invisible /temp folder');
+        assert.match(src, /备份已存入资源库 assets\//, 'Mobile joint backup receipt must point at the asset path');
+        assert.match(src, /已留在待保存里可重试/, 'Attachment upload failures must surface a retry hint instead of a fake success');
+        assert.match(src, /if \(packet\.read === true\) target\.read = true;/, 'Cross-day history merge must keep read=true');
         assert.match(src, /雷切分栏切换/, 'Mobile eco chip label must match the actual launchpad action (分栏切换, not 切片库)');
         assert.match(src, /该结果暂不支持直达/, 'Omni hit with neither onClick nor linkBlockId must surface explicit feedback, not dead click');
         assert.match(src, /已选: 当前日记本/, 'Pref notebook select must not leak raw notebook hash id as first-frame label');

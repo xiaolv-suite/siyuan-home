@@ -1,7 +1,7 @@
 <script lang="ts">
     import { onMount } from "svelte";
-    import { localDateKey } from "@/core/hub/rule";
-    import { homeNotify as showMessage } from "@/libs/notice";
+    import { localDateKey, rollCaptureDay } from "@/core/hub/rule";
+    import { homeNotify as showMessage, lvTicker } from "@/libs/notice";
     import { renderLedgerAll } from "@/core/siyuan";
     import { saveSettings } from "@/core/settings";
     import { assessBloodPressure, assessBloodGlucose, assessTemperature, resolveDefaultVitalMember } from "@/core/vitals";
@@ -77,10 +77,23 @@
     const qDefs = loadQuickDefaults(plugin);
 
     // 常用流水：统一 LifeLog 时间与日期
-    const todayStr = localDateKey(new Date());
-    const yesterdayStr = localDateKey(new Date(Date.now() - 86400000));
+    // 常驻挂载的捕获层会跨午夜存活：今天/昨天必须是活值，并随 onDateCross 前滚（见 refreshDayKeys）
+    let todayStr = $state(localDateKey(new Date()));
+    let yesterdayStr = $state(localDateKey(new Date(Date.now() - 86400000)));
     let eventTime = $state(currentLocalHHMM());
+    // svelte-ignore state_referenced_locally
     let eventDate = $state(todayStr);
+
+    function refreshDayKeys(nextToday?: string): void {
+        const rolled = rollCaptureDay(
+            { today: todayStr, eventDate },
+            nextToday ?? localDateKey(new Date()),
+        );
+        if (rolled.today === todayStr && rolled.yesterday === yesterdayStr) return;
+        if (rolled.eventDate !== eventDate) eventDate = rolled.eventDate;
+        todayStr = rolled.today;
+        yesterdayStr = rolled.yesterday;
+    }
 
     // 常用流水：车辆与加油/充电
     let vehiclesList = $state<Array<{ itemID: string; name: string; plate: string; mileage?: number }>>([]);
@@ -527,6 +540,7 @@
     }
 
     export function reloadContext() {
+        refreshDayKeys();
         eventTime = currentLocalHHMM();
         const defs = loadQuickDefaults(plugin);
         fuelPrice = defs.fuelPrice ?? fuelPrice;
@@ -544,6 +558,9 @@
 
     onMount(() => {
         void loadQuickEventContext();
+        refreshDayKeys();
+        const offDateCross = lvTicker.onDateCross("siyuan-home-capture", (nextToday) => refreshDayKeys(nextToday));
+        return offDateCross;
     });
 </script>
 

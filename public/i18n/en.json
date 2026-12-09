@@ -1901,6 +1901,7 @@
   "guest.exitMode": "Exit Guest Mode",
   "guest.enterMode": "Enable Guest Mode",
   "guest.writeBlocked": "Modifications are restricted in read-only guest mode",
+  "guest.assetTimelineBlocked": "Certificates, contracts, and deposits are hidden in read-only guest mode",
   "ledger.medicineSupply": "Dosage & Supply Alert",
   "ledger.medicineSupplyTitle": "Medicine Supply & Runout Analysis",
   "ledger.medicineSupplyEmpty": "No medicine records found with valid stock.",

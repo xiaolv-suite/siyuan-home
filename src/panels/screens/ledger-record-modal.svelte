@@ -49,7 +49,7 @@
         currentLedgerTemplates?: any[];
         t: (k: string) => string;
         open: boolean;
-        onRecordSaved?: (info: { docId?: string; name: string; module: string; discarded?: boolean }) => Promise<void> | void;
+        onRecordSaved?: (info: { docId?: string; name: string; module: string; discarded?: boolean; partial?: boolean }) => Promise<void> | void;
     } = $props();
 
     const captureCols = $derived.by(() => getCaptureFields(plugin.schemaCatalog?.[active]));
@@ -413,6 +413,11 @@
                 saveError = t("ledger.savePartial").replace("${fields}", res.failedFields.join(", "));
                 const { coalescedNotify } = await import("@/libs/notify-queue");
                 coalescedNotify("ledger-save-error", () => showMessage(saveError, 6000, "error"));
+                // 行已创建、仅部分字段失败：必须让列表刷新，否则新行不可见，
+                // 用户会重录同名记录并绕过基于旧 rows 的重名校验。
+                if (onRecordSaved) {
+                    await onRecordSaved({ docId: ref?.docId, name: res.savedName, module: active, partial: true });
+                }
             } else {
                 const savedName = res.savedName;
                 resetForm();

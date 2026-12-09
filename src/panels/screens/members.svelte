@@ -15,6 +15,7 @@
     import MemberCard from "./member-card.svelte";
     import MembersHeader from "./members-header.svelte";
     import { openMemberReassignDialog, exportMemberVcf } from "@/core/member-dialogs";
+    import { createDefaultGuestConfig, filterGuestReminders } from "@/core/guest-mode";
     import UiIcon from "@/ui/icon.svelte";
 
     let { plugin, t, version }: { plugin: HomePluginLike; t: (k: string) => string; version?: number } = $props();
@@ -38,7 +39,9 @@
     });
     const reminders = $derived.by(() => {
         void version;
-        return plugin.scan?.reminders ?? [];
+        const list = plugin.scan?.reminders ?? [];
+        // 访客模式与提醒页/看板保持同一白名单：证件、保险、合同等不进入成员卡
+        return isGuestMode ? filterGuestReminders(list, createDefaultGuestConfig(true)) : list;
     });
     // 176 波性能：按成员一次预分组（模板内每卡多次调用 alertsFor，此前每次全量 filter）
     const alertsByMember = $derived.by(() => {
@@ -185,10 +188,13 @@
     const memberStats = $derived.by(() => {
         void version;
         const byModule = plugin.runtime?.cache?.byModule ?? {};
+        const guestAllowed = isGuestMode ? new Set(createDefaultGuestConfig(true).allowedModules) : null;
         const map = new Map<string, MemberStat>();
         for (const m of members) {
             const counts: { label: string; n: number }[] = [];
             for (const [mid, entry] of Object.entries(byModule)) {
+                // 访客态不暴露证件/保险/合同等模块的存在与数量
+                if (guestAllowed && !guestAllowed.has(mid)) continue;
                 const n = entry?.memberCounts?.[m.id] ?? 0;
                 if (n > 0) counts.push({ label: t(`module.${mid}`) !== `module.${mid}` ? t(`module.${mid}`) : mid, n });
             }
@@ -495,6 +501,10 @@
 
     // 296波：重要证件与合同的个人资产全景时间轴
     async function openMemberAssetTimeline(m: FamilyMember) {
+        if (plugin.runtime?.guestModeActive) {
+            showMessage(t("guest.assetTimelineBlocked"), 4000, "info");
+            return;
+        }
         try {
             const { openMemberTimelineFlow } = await import("@/core/member-timeline");
             await openMemberTimelineFlow(m, plugin, t, Dialog, showMessage);

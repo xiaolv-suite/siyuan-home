@@ -341,6 +341,11 @@ export async function openMemberTimelineFlow(
     DialogCls: any,
     showMessageFn: any,
 ): Promise<void> {
+    // 防御纵深：访客只读模式不得查看成员证件/合同/押金明细（入口已隐藏，仍防其他调用方）
+    if (plugin?.runtime?.guestModeActive) {
+        showMessageFn?.(t("guest.assetTimelineBlocked"));
+        return;
+    }
     const certRef = plugin.settings.dbRefs?.certs;
     const contractRef = plugin.settings.dbRefs?.contracts;
 

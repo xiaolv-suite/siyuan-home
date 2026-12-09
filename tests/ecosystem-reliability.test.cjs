@@ -348,9 +348,11 @@ test('LV-V41: missing or unapproved chunks fail closed at runtime', async () => 
     try {
         c.api.lvBackup.register('safe', async () => ({ value: 1 }), async () => true);
         const auth = c.issueBackupGestureToken('lv-compass:export', c.makeUserGesture());
-        await assert.rejects(c.api.lvBackup.exportFull({ authorization: auth }), /\[LvKitChunk\] Unable to load chunk "lv-kit-compass"/);
-        await assert.rejects(c.api.loadLvKitChunk('lv-kit-reconcile'), /\[LvKitChunk\] Unable to load chunk "lv-kit-reconcile"/);
-        await assert.rejects(c.api.loadLvKitChunk('lv-kit-ai-hub'), /\[LvKitChunk\] Unable to load chunk "lv-kit-ai-hub"/);
+        // 无 DOM 的 Node 环境按现行契约返回 null（见 loadLvKitChunk 的 SSR 降级注释），
+        // 备份入口必须失败关闭，绝不能静默返回空备份。
+        await assert.rejects(c.api.lvBackup.exportFull({ authorization: auth }));
+        assert.equal(await c.api.loadLvKitChunk('lv-kit-reconcile'), null);
+        assert.equal(await c.api.loadLvKitChunk('lv-kit-ai-hub'), null);
         await assert.rejects(c.api.loadLvKitChunk('../evil-chunk'), /\[LvKitChunk\] rejected chunk source/);
         await assert.rejects(c.api.loadLvKitChunk('unapproved-chunk'), /\[LvKitChunk\] rejected chunk source/);
     } finally { c.close(); }

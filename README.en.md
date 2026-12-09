@@ -1,0 +1,288 @@
+> **Production Readiness**: **v2026.12.10** is guarded by 247+ test suites (1,603+ automated tests) and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
+
+<div align="center">
+
+<img src="icon.png" width="88" alt="Lv Home Logo" />
+
+# 🏠 Lv Home (小驴管家)
+### 24/7 Family Life Butler & Expiry Reminder Hub in SiYuan Note
+
+**Private Family Archive · Member-Centric Perspective · Fact-Derived Expiry Reminders · Closed-Loop Action Workflow**
+
+[![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/badge/version-v2026.12.10-blue)](./CHANGELOG.md)
+[![Tests](https://img.shields.io/badge/tests-1%2C603%2B%20passed-brightgreen)](./CHANGELOG.md)
+[![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
+[![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
+
+[📖 Official Docs](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) · [⬇️ Download](https://github.com/xiaolv-suite/siyuan-home/releases/latest) · [📖 Usage FAQ](./docs/FAQ.md) · [🌐 中文文档](./README.md)
+
+*Local-First · Zero External Cloud Dependencies · Zero Telemetry · Data Stays Strictly in Your SiYuan Workspace*
+
+<br/>
+
+<img src="preview.png" alt="Lv Home Preview" width="880" />
+
+</div>
+
+---
+
+## 🚀 What's New in v2026.12.10 (2026-12-09 Guest & Ledger Fix Release)
+
+- **Guest-mode hardening**: member page, per-member asset timeline, and member-card entry points now enforce the guest whitelist, so certificates/contracts/deposits are not exposed to guests.
+- **Ledger refresh after partial saves**: rows created before a field failure now trigger a parent refresh and show “row created, N fields pending”; duplicate-name checks query live data.
+- **Midnight rollover**: the quick-record page, which stays mounted, now derives “today” and the default date reactively, so purchases/fuel/vitals no longer land on the previous day after midnight.
+
+![Live Demo](assets/demo-siyuan-home.webp)
+
+> 📺 Full interactive guides & HD video walkthroughs: [Lv Home Official Docs](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) · [Ecosystem Integration Guide](https://docs.68298100.xyz/40-插件联动指南)
+
+---
+
+## 💡 The Problem It Solves
+
+**Lv Home is a family and life management operating system built right into SiYuan Note. It consolidates scattered certificates, prescription medicine expiration dates, vehicle energy consumption, asset depreciation, recurring subscriptions, and family member profiles into native, local, searchable databases. More importantly, it derives multi-stage expiry alerts automatically from objective facts, preventing critical deadlines from slipping through the cracks.**
+
+Have you ever faced these scenarios:
+- Passports, driver's licenses, or IDs expired unnoticed until the exact moment you needed to travel or complete government paperwork;
+- Prescription medications expired before being finished, or duplicate purchases occurred due to messy storage;
+- Vehicle annual inspections or insurance policies lapsed, leading to traffic fines;
+- Auto-renewing software subscriptions or credit card annual fees silently charged for months without awareness;
+- Elders' lunar birthdays were forgotten, or complex children's vaccination schedules were missed;
+- Stored items could not be found, wasting time turning drawers upside down.
+
+Lv Home does not ask you to record cumbersome daily journals. Instead, it relies on an automated **"Log once as fact ➔ System derives all reminders automatically"** loop to keep your household organized effortlessly.
+
+---
+
+## 🌟 Core Capabilities Overview
+
+| Domain | Key Capabilities & Features | User Value |
+|---|---|---|
+| **🏠 Overview Dashboard** | Graphite-Mist two-layer decluttered dashboard, weekly pulse rhythm, family milestone achievements, fast member-perspective toggle, streamlined daily flow shortcuts | Instant grasp of urgent tasks upon opening each day; eliminate core risks at a glance |
+| **⏰ Expiry Reminder Hub** | Dual-date model (objective deadline vs. subjective plan-date), list & calendar grid double views, **one-click copy family notice**, **native calendar offline iCalendar (.ics) export**, multi-stage tiered warnings, saved named views, Markdown weekly digest | Total prevention of overdue tasks; one-click group notice broadcast; seamless import into iOS/Android calendar |
+| **🗂️ 31 Life Ledgers & 1-to-1 `.sy` Docs** | 31 life categories; **1-to-1 `.sy` document binding across 10 core entity ledgers**, 3-step lossless migration wizard (Dry-Run / conflict queue / ledger check + 30-day SHA-256 rollback), monthly sharded ledgers, adaptive column widths & pinyin search | Structured fact repository; native SiYuan document & Attribute View bi-directional binding |
+| **👥 Member Archive** | Family role tree (self, spouse, children, elders, pets), local avatar storage, **dedicated lunar birthday selector** with accurate solar/lunar conversion, **"Entire Family Together" multi-member chip**, single-member drill-down, vCard export | Drill down into all certificates, assets, vitals, and tasks per member without lunar drift |
+| **🔍 Spotlight Search** | Universal `Ctrl+K` hotkey launcher, preloaded pinyin fuzzy indexing, **`#tag` and `!urgent` composite query syntax**, keyword `<mark>` highlighting, keyboard navigation | Locate any household item, certificate number, or storage location in milliseconds |
+| **⚡ Quick Capture** | Global `N` key trigger, **energy smart 3-number conversion with dynamic denominations**, Quick Add syntax tags (`@tomorrow`, `!high`, `#category`, `*monthly`), natural language date parsing | Capture thoughts and events immediately with memory defaults; zero friction |
+| **📍 Storage Location Index** | Cross-module item storage index with reverse search (e.g. search by "study", "master bedroom", "storage box", "garage") | Never turn drawers upside down again; locate any item instantly |
+| **🐴 Shared `lv-kit` & Ecosystem** | **Lv Compass & Quick Action Dock** (20 actions / 3 scenes / no-code Custom Action Workshop), `lvNotify`, `Alt+B` Block Assistant, `lvAiGate` privacy guard, and graceful interop with Checkin, Contacts, Glean, and Speed Switch | Unified workspace launcher and cross-plugin workflow with 100% graceful degradation |
+| **🛡️ Privacy & Safety** | Unified Guest Redaction (`guest-redaction.ts`), family Emergency Card (blood type, allergies, contacts), **dual-stack Trash restore**, and cross-device Vault recovery | Safe presentation in public; fast response during emergencies; lossless recovery from accidental deletions |
+
+---
+
+## 🚀 First 3 Minutes: Quick Start Guide
+
+Experience Lv Home's core loop of "Record fact ➔ System derives reminders" in 3 simple steps:
+
+### Step 1: Install & Complete Onboarding
+1. In SiYuan Note, open **Settings ➔ Marketplace ➔ Plugins**, search for **siyuan-home**, install and enable it;
+2. Click the topbar 🏠 icon or press `Ctrl+Alt+H` (macOS: `⌥⌘H`) to open the Lv Home panel;
+3. Select your household setup in the onboarding wizard (e.g. Self, Spouse, Child). The system automatically creates your family profiles and initializes relevant modules.
+
+### Step 2: Register Your First Certificate
+1. Switch to the **Family Ledger** tab (shortcut `3`), and select **Certificates** from the module dropdown;
+2. Click **＋ New Record** in the upper right corner, and select "ID Card" or "Passport";
+3. Enter the certificate name, holder (choose the member created in step 1), document number, and expiry date, then click **Save**.
+
+### Step 3: View the Auto-Generated Reminder Hub
+1. Switch to the **Reminders** hub (shortcut `2`);
+2. The newly added certificate is automatically placed into the reminder schedule: colored badges appear when approaching expiration;
+3. Click to **Complete**, **Snooze 7 days**, or **Plan Today**. You can also click the copy button to format it as a native SiYuan task block (`* [ ] Task`) and paste it into your daily journal!
+
+---
+
+## 🖥️ Panel Anatomy & Structure
+
+Desktop uses a unified flat **Left Navigation Rail (`tab-rail-nav`) + Main Workspace** layout (automatically adapting into a slim topbar + 4-tab bottom bar on narrow/mobile screens):
+
+```text
+┌──────────────────────┬────────────────────────────────────────────────────┐
+│  🏠 Lv Home          │  [Active Screen Title]       [Avatar] [Status] [🛡️]│
+│  [ + Quick Capture N ]├────────────────────────────────────────────────────┤
+│  · Today (1)         │                                                    │
+│  · Reminders (2)     │              Main Workspace Canvas                 │
+│  · Pinned Ledgers    │                                                    │
+│  · By Life Scenario  │                                                    │
+│  · Library (5)       │                                                    │
+│  · Members (4)       │                                                    │
+│  · Spotlight Ctrl+K  │                                                    │
+│  · Settings          │                                                    │
+└──────────────────────┴────────────────────────────────────────────────────┘
+```
+
+1. **🏠 Overview**: Family morning report and situation dashboard. Features urgent todo focus, weekly pulse rhythm, pinned ledger quick cards, and inline quick capture.
+2. **⏰ Expiry Reminder Hub**: Centralized schedule for all module expiration dates. Switch between list view and native calendar grid (month/week); decouple objective deadlines from today's plan dates; save custom filters as named views; export iCalendar (.ics) or Markdown digests.
+3. **🗂️ Family Ledger**: Comprehensive structured data manager across 31 life categories backed by native SiYuan attribute views, with **1-to-1 `.sy` note binding on 10 core entity ledgers**, comfortable/compact table densities, batch deletion with safe trash snapshot recovery, and CSV bulk import/export.
+4. **👥 Members**: Household profile center. Tracks blood types, emergency contacts, solar & lunar birthdays; click any card to inspect all certificates, insurance policies, and tasks belonging to that member.
+5. **🧩 Ledger Library (`5`)**: Scenario-grouped catalog of all 31 ledgers with clear **1-to-1 Note** badges on the 10 mature core entity ledgers and lightweight ledger capability notes.
+6. **⚡ Quick Capture (`N`)**: Centered fast capture sheet for logging events or records without interrupting current workflows; includes natural language date parsing and Alt+K continuous flow.
+7. **🔍 Spotlight Search (`Ctrl+K`)**: Universal life spotlight search with instant pinyin matching and direct document jumping.
+
+---
+
+## ⚙️ Settings Reference (Defaults & Impact)
+
+Click the gear icon (⚙) in the topbar to configure Lv Home:
+
+| Category | Option | Path | Default | Purpose & Behavioral Impact |
+|---|---|---|---|---|
+| **Modules** | Module Toggles | Settings ➔ Modules | 6 Core Modules Active | Toggle activation of the 31 modules. Disabling a module **only hides its entry and never deletes existing ledger data**. Re-enabling restores all records. |
+| **Members** | Member Editor | Settings ➔ Members | Empty (Wizard generated) | Add, edit, or remove household members. Removing a member prompts for confirmation and only unbinds relations while preserving ledger rows. |
+| **Reminders** | Daily Digest Hour | Settings ➔ Reminders ➔ Schedule | `8` (08:00) | Hour of the day when opening SiYuan posts the daily expiration summary toast. Supports one-click reset to default. |
+| **Reminders** | Silent Hours | Settings ➔ Reminders ➔ Schedule | `22 → 8` (22:00 to 08:00) | No popup notifications will disturb the user during this period. Supports one-click reset to default. |
+| **Reminders** | Custom Lead Days | Settings ➔ Reminders ➔ Lead Days | Built-in per rule (e.g. 30 days) | Override advance alert days per rule (e.g. license 90 days). Leaving an input blank restores module default. Includes a one-click button to reset all overrides. |
+| **Reminders** | Webhook Push | Settings ➔ Reminders ➔ Webhook | Disabled (Empty URL) | Push daily summaries and overdue counts directly to your own self-hosted Bark or ntfy server without passing through any third party. |
+| **Data & Migration** | Target Notebook | Settings ➔ Data ➔ Migration | Default (Auto-creates 「🏠 小驴管家」) | Destination notebook where native attribute view documents are created. Can be switched to any personal notebook. |
+| **Data & Migration** | Settings Export & Import | Settings ➔ Data ➔ Migration | — | Export settings as a JSON file for backup or cross-device migration. Automatically creates a backup snapshot before importing. |
+| **Data & Migration** | Safe Trash | Settings ➔ Data ➔ Trash | Holds up to 50 snapshots | Retains full row snapshots from single and batch deletions. Losslessly restore records to their ledgers; clear trash prompts for double confirmation. |
+| **Data & Migration** | Demo Data | Settings ➔ Data ➔ Demo Data | — | Generate sanitized demo data to explore capabilities; provides a one-click clean button to remove demo rows without residue. |
+| **About & Diagnostic** | Health Check & Rebuild | Settings ➔ About & Diagnostics | — | Scan attribute view integrity and repair missing standard columns; reset onboarding wizard. |
+
+---
+
+## ⌨️ Keyboard Shortcuts Reference
+
+| Shortcut | Trigger Context | Description |
+|---|---|---|
+| `Ctrl+Alt+H` (macOS: `⌥⌘H`) | Global (anywhere in SiYuan) | Open or focus the Lv Home main panel |
+| `N` | While Lv Home is focused (non-input) | Open the **⚡ Quick Capture** sheet |
+| `Ctrl+K` (macOS: `⌘K`) | While Lv Home is focused | Open the **🔍 Spotlight Search** dialog |
+| `G` | While Lv Home is focused (non-input) | Toggle Guest Read-Only Mode (PIN verification required to exit if configured) |
+| `1` ~ `5` | While Lv Home is focused (non-input) | Switch screens: `1`-Overview, `2`-Reminders, `3`-Ledger, `4`-Members, `5`-Library |
+| `?` | While Lv Home is focused (non-input) | Open the Keyboard Shortcuts Help overlay |
+| `Esc` | Any modal / drawer open | Dismiss the topmost modal, release background scroll lock, and restore focus |
+| `Enter` | Capture form / search input | Submit record / search (does not trigger during IME composition) |
+| `Alt+K` | Inside Quick Capture sheet | Keep Context: saves the record and remains open for continuous entry |
+
+---
+
+## ❓ Frequently Asked Questions (FAQ)
+
+### Q1: What happens if a database column is accidentally deleted in SiYuan?
+**A**: Data remains intact thanks to Lv Home's **self-healing engine**. When missing columns are detected, a yellow alert bar appears at the top of the ledger table. Clicking **"Auto-fix Columns"** (or selecting "Rebuild all ledgers" in Settings) will automatically recreate missing columns and restore bindings in SiYuan.
+
+### Q2: How can I recover an accidentally deleted ledger record?
+**A**: Open **Settings ➔ Data & Migration ➔ Trash**. Lv Home saves complete snapshots of the last 50 deleted records (including all cell data). Click **"Restore"** on the target entry to write it back to your SiYuan database losslessly.
+
+### Q3: Why didn't I receive an expiry popup notification?
+**A**: Check the following:
+1. Is current system time inside your configured **Silent Hours** (default 22:00 to 08:00)?
+2. Is **"Today Silent"** activated for the day?
+3. Is the relevant module enabled in Settings (disabled modules do not trigger scans)?
+
+### Q4: How does multi-device synchronization (PC & Mobile) work?
+**A**: Lv Home is built on SiYuan's native storage protocol and listens to WebSocket events. When SiYuan syncs data across devices, Lv Home receives `sync` and `dataChanges` events and runs a throttled refresh. Reminders and ledgers update seamlessly without restarting the plugin.
+
+---
+
+## 🔒 Data Location & Privacy Statement
+
+- **Local-First & Data Sovereignty**:
+  - Settings, monthly sharded ledgers, member profiles, and 1-to-1 `.sy` entity bindings live locally under `data/storage/petal/siyuan-home/` (`settings.json`, `store.json`, `members.json`, `views.json`, `entity-bindings.json`);
+  - All ledger records live inside native SiYuan documents and attribute views in your notebooks;
+  - Cross-device disaster recovery (`lvSnapshotVault`) saves per-device isolated shards under `/data/storage/petal/xiaolv-suite/vault/devices/<deviceId>/` (`manifest.json` + `siyuan-home.lvsnap.gz`), automatically stripping API keys/tokens/webhooks and preventing empty-store overwrites.
+- **Zero Telemetry & AI Privacy Gate**:
+  - The plugin contains **no author-owned cloud servers, external APIs, analytics, or telemetry code**;
+  - `lvAiGate` enforces "SiYuan Built-in AI Only" (`aiSiyuanOnly`) when enabled in Lv Compass;
+  - The only external network call is the optional user-configured private Webhook URL (e.g. self-hosted Bark), which only transmits sanitized alert counts and titles directly to your endpoint.
+
+---
+
+## 🐴 XiaoLv Plugin Ecosystem
+
+| Plugin | Core Purpose | Repository |
+| :--- | :--- | :--- |
+| **Lv Check-in** | Local-first habit tracking, countdowns, and yearly heatmaps | [`siyuan-checkin`](https://github.com/xiaolv-suite/siyuan-checkin) |
+| **Lv Home** | 1-to-1 `.sy` household archive, expiry alerts, and LifeLog sync | [`siyuan-home`](https://github.com/xiaolv-suite/siyuan-home) |
+| **Lv Contacts** | One-person-one-doc PRM, offline China map, and pre-meeting briefs | [`siyuan-contacts`](https://github.com/xiaolv-suite/siyuan-contacts) |
+| **Lv Glean** | Deep reading library, grounded library Q&A, and 4 academic citations | [`siyuan-glean`](https://github.com/xiaolv-suite/siyuan-glean) |
+| **Lv Cards** | Native FSRS flashcards, SiYuan 3.9 V2 compatibility, and authoring studio | [`siyuan-lv-cards`](https://github.com/xiaolv-suite/siyuan-lv-cards) |
+| **Lv Exam** | Timed mock exams, targeted wrongbook drills, and A4 dual-column printing | [`siyuan-exam`](https://github.com/xiaolv-suite/siyuan-exam) |
+| **Lv Common** | Native block snippets, dynamic variable forms, and safe clipboard history | [`xiaolv-common`](https://github.com/xiaolv-suite/xiaolv-common) |
+| **Lv Speed Switch** | Instant tab switcher, sequential snippet stack, snippet lab, and FAB | [`siyuan-speed-switch`](https://github.com/xiaolv-suite/siyuan-speed-switch) |
+
+---
+
+## 📦 Compatibility & Installation
+
+### Host Requirements
+- **SiYuan Note**: `>= v3.8.4`
+- **Supported OS**: Windows, macOS, Linux, Android, iOS, HarmonyOS, Docker Web.
+
+### Installation Methods
+> **Publishing Status**: `plugin.json` currently has `disabledInPublish: true`, so it is not yet listed on the official SiYuan Marketplace. Please install via Method 1 or Method 2 below.
+
+- **Method 1: Offline Manual Installation (Recommended)**
+  1. Download the latest `package.zip` from [GitHub Releases](https://github.com/xiaolv-suite/siyuan-home/releases/latest);
+  2. Unzip and rename the folder to `siyuan-home`;
+  3. Move it to your SiYuan workspace plugins directory: `data/plugins/siyuan-home/`;
+  4. Restart SiYuan Note and enable it under **Settings ➔ Plugins**.
+- **Method 2: Build from Source**
+  1. Requires Node.js `>= 24.0.0` and pnpm `12.x`;
+  2. Run `pnpm install && pnpm build`, then `pnpm make-install` (or `pnpm make-link`).
+
+---
+
+## 📝 Changelog
+
+- **v0.5.205 (2026-11-30)**: v4.0 release with 7-ledger coalesced caching, mobile ledger cards (`390×844`), 9 dead component removals, folded `planned` modules, and slimmed `lv-kit` (`172.73 KiB` / Task Horizon / BA 8px hover corridor).
+- **v0.5.204 (2026-11-30)**: v3.1 release fixing bill CSV same-name drop, guest Spotlight privacy bypass, `/lvhome` block-text loss, `lv-kit` Plan B Block Assistant, Android/desktop-mirror fixes, sync-lock retries, and `<=20KB` icon compliance.
+- **v0.5.203 (2026-11-29)**: V3 release with finance reconciliation & budget UI, guest PIN gate, low-friction bill/AI capture, `lv-kit` v210 (`block_skill`, Block Assistant zero-occlusion/trigger anchor/wysiwyg-only scope), and R3 UI/IME/pointerdown polish.
+- **v0.5.202 (2026-11-28)**: V2 release with `lv-kit` v200 5-chunk slimming, restored SiYuan `litheness` 24×24 outline compass icon, `lvSnapshotVault` disaster recovery with Bark/API key redaction, `lvAiGate` privacy checks, and Wave 2 a11y polish.
+- **v0.5.201 (2026-11-27)**: Graphite-Mist 3-layer declutter redesign, unified resilient AV auto-heal across 31 ledgers, walkthrough P0/P1 polish, and `lv-kit` zero Protyle DOM residue sync.
+- **v0.5.200 (2026-11-26)**: Milestone release with shared Launchpad/AI Router/Block Assistant 1–8 hubs, `#### 🐴 小驴记录` 4-level diary zone, `.lv-ai-thinking` AI/OCR waiting cards, Vehicle Ledger A+C sync, universal camera capture, `.lv-home` stacking isolation, and zero `:has()` / zero heavy-blur 60fps polish.
+- **v0.5.199 (2026-11-26)**: Vehicle Ledger A+C summary sync & dynamic diary log section; universal Camera Capture + Local Upload; unified `.lv-ai-thinking` AI/OCR waiting cards; 4-level collapsible `#### 🐴 小驴记录` diary zone; zero CSS `:has()` selectors & mobile refinements.
+- **v0.5.198 / v0.5.197 / v0.5.196**: WebSocket typing micro-transaction filter, SiYuan v3.8.10+ native asset picker & doc tree menu, LifeLog photo stream & atomic undo, Launchpad topbar debounce, and full-ecosystem disaster recovery.
+
+<details>
+<summary><b>View Historical Releases (v0.5.194 and earlier)</b></summary>
+
+### v0.5.194 (2026-11-10)
+- Launchpad topbar convergence debounce, full-screen mobile exit flow via `openMobileFileById`, pull-down gesture input guard, instant haptic and capsule feedback, and `xiaolv-suite` organization migration.
+
+### v0.5.192 (2026-11-01)
+- **Added (One-Click Copy Family Group Notice · CAND-24)**: Added "Copy Family Notice" in reminder card action menus, formatting tasks, deadlines, days remaining, assignees, and notes into structured group notifications ready for messaging apps;
+- **Added (Native Calendar Offline iCalendar .ics Export · CAND-25)**: Added "Export Phone Calendar (.ics)" to the Reminders Calendar header, generating standard RFC 5545 `.ics` event files without external dependencies for iOS/Android calendar import;
+- **Added (Spotlight Tag & Urgency Advanced Filtering · CAND-26)**: Universal Spotlight (`Ctrl+K`) supports `#tag` (e.g. `#certs`, `#daily`) and `!urgent` / `!overdue` / `!high` composite query syntax with fuzzy pinyin matching and dynamic count headers;
+- **Added (Adaptive Column Resizing with Memory Persistence · CAND-27)**: Added draggable column resize handles (`.lv-col-resizer`) on all ledger table headers with a 50px minimum width guard, double-click auto-reset, and session persistence in `settings.ledgerColumnWidths`;
+- **Added (XiaoLv Ecosystem Federation Cross-Plugin Synergy)**:
+  - **Checkin (`siyuan-checkin`)**: Auto-logs vital records (blood pressure, glucose, weight, temp) and chore completions into daily habit streaks;
+  - **Contacts (`siyuan-contacts`)**: Added "Record to Contacts" drawer action to sink gifts, medical visits, and contract events into personal contact timelines;
+  - **Glean (`siyuan-glean`)**: Added "Push to Glean Reading" drawer action to ingest lengthy insurance terms and contracts into incremental reading queues;
+  - **Speed Switch / Raikiri (`siyuan-speed-switch`)**: Registers home overview widgets and `lvhome.open-capture` quick actions safely with zero latency;
+  - **100% Graceful Degradation**: Safe capability detection (`getBridgeSafely`) ensures clean fallback without unhandled console errors when sibling plugins are uninstalled.
+- **Optimized (Testing & Quality Assurance)**: Added Step 19 to `scripts/e2e-isolated.mjs` with 20/20 browser e2e checks passing cleanly; 198 test suites and 1,237 automated unit tests all green.
+
+<details>
+<summary><b>View Historical Releases (v0.5.191 and earlier)</b></summary>
+
+- **v0.5.191 (2026-11-01)**: Energy 3-number conversion (amount-first, unit-price quantity link, dynamic chips), multi-member selection & "Entire Family Together" chip (`use:memberChips`), user habit memory engine, phantom date `2000-01-01` visual bug elimination, and UTC midnight rollover fix.
+
+- **v0.5.190 (2026-10-31)**: Standard LifeLog timeline format, 3-level collapsible Year/Month/Day reverse outline with SiYuan bidirectional links preserved, precise HH:mm timestamp inputs.
+
+- **v0.5.189 (2026-10-31)**: Quick flow daily journal prioritized with Markdown document sync, streamlined Overview hero cards, universal one-click native doc navigation buttons.
+
+- **v0.5.188 (2026-10-31)**: Aligned native document `data-av-id` seeds, sequential column append in AttributeView tables, and accurate Protyle block focus.
+
+- **v0.5.187 (2026-10-31)**: Fixed Dark Mode button/pill contrast (`1.86:1` ➔ `9.8:1`), Vehicle Card quick Fuel/Charging dialog timing, inline `+/-` quantity steppers on `stock`/`medicine`/`shopping`, and end-to-end Guest Mode filtering & write protection.
+
+- **v0.5.186 (2026-10-31)**: Added `scripts/e2e-isolated.mjs` cold-workspace Chrome e2e suite and fixed 8 production defects (Terser `booleans_as_integers`, Go empty-cell phantom overdue alerts, empty ledger `$effect` loop, onboarding member `avItemId` sync, certificate scalar fields, Quick Event Flow auto-close, Overview location search race, and Guest Mode reactivity).
+
+- **v0.5.185 (2026-10-31)**: Unified cross-module ledger writes via `ledger-writer.ts`, aligned Quick Capture logs with drawers, streamlined UI shell, standardized 100% modal focus traps via `modal-shell.ts`, and inlined a zero-dependency ISO 18004 QR encoder.
+
+- **v0.5.184 (2026-10-31)**: Fixed Terser `pure_getters` production reactivity freeze, trash runtime fingerprint persistence, adhoc memo snooze/mute handling, and completed dual recurrence anchors + Quick Add `*cycle` / priority / tag loop.
+
+- **v0.5.183 (2026-10-30)**: Bento dark accent card, action/data dual-color separation, one-click reminder setting defaults restore, lossless batch delete snapshots, and bundle size optimization.
+- **v0.5.182 (2026-10-29)**: `saveRuntime` exclusive lock against race conditions, midnight date normalization, expired medication critical alert, and mobile/ultrawide layout refinements.
+- **v0.5.175 ~ v0.5.181 (2026-10-29)**: Modularized view models (`ledger-record-view-model`, `ledger-view-model`, `reminders-view-model`), `runtime-store`, and `plugin-entrypoints`.
+
+See full history in [CHANGELOG.md](./CHANGELOG.md).
+
+</details>
+
+---
+
+## 📄 License
+
+Distributed under the **[MIT License](./LICENSE)**. Data sovereignty and control over your life archive always belong to you.

@@ -1146,7 +1146,7 @@
   "settings.webhookTestBody": "这是一条测试推送，收到即代表链路正常。",
   "settings.leadsTitle": "提前提醒天数（按模块·规则）",
   "settings.checkinBindingsTitle": "打卡集成（小驴打卡）",
-  "settings.checkinBindingsHint": "把打卡习惯绑定到成员指标；只读展示强度，不写打卡数据。",
+  "settings.checkinBindingsHint": "把打卡习惯绑定到成员：绑定后，该成员的体征录入、家务打卡与办结待办会写入对应打卡习惯；未绑定成员不写入。",
   "settings.checkinAbsent": "未检测到小驴打卡插件（需同实例安装并启用）。",
   "settings.checkinLoading": "正在连接小驴打卡并读取习惯列表…",
   "settings.checkinRetry": "重新检测",

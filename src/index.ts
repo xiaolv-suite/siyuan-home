@@ -5,7 +5,7 @@ import "./index.scss";
 import TabPanel from "@/panels/tab-panel.svelte";
 import HomeSettingsPanel from "@/panels/settings.svelte";
 import { svelteDialog } from "@/libs/dialog";
-import { loadSettings, semanticSettingsFingerprint } from "@/core/settings";
+import { loadSettings, saveSettings, semanticSettingsFingerprint } from "@/core/settings";
 import { loadRuntime, type HubRuntime } from "@/core/hub/runtime";
 import { type ProvisioningReport } from "@/core/provisioner";
 import { type ScanResult } from "@/core/hub/scanner";
@@ -66,6 +66,10 @@ export default class LvHomePlugin extends Plugin {
     activeLedger = "certs";
     pendingScreen?: string;
     panelScreenSwitch?: (screen: string) => void;
+    /** 面板尚未挂载时的覆盖层意图（快速记录/全景检索/急救卡），挂载后消费 */
+    pendingOverlay?: { kind: "capture" | "spotlight" | "emergency"; payload?: { text?: string; module?: string } };
+    /** 面板已挂载时由 TabPanel 注册，直接执行覆盖层意图，避免丢失 window 事件 */
+    overlayRequestHandler?: (kind: "capture" | "spotlight" | "emergency", payload?: { text?: string; module?: string }) => void;
     pendingActivityTarget?: any;
     openActivityTarget?: (target: any) => void;
     isUnloading = false;
@@ -286,7 +290,17 @@ export default class LvHomePlugin extends Plugin {
                 : String(this.i18n?.[`field.${key}`] ?? key);
         const resolveModuleTitle = (moduleId: string) => this.i18nText(`module.${moduleId}`);
         const { discoverAndAdoptAllLedgers } = await import("@/core/provision-adoption");
-        return discoverAndAdoptAllLedgers(this.settings, this.schemaCatalog, resolveName, resolveModuleTitle);
+        const before = JSON.stringify(this.settings.dbRefs ?? {});
+        const report = await discoverAndAdoptAllLedgers(this.settings, this.schemaCatalog, resolveName, resolveModuleTitle);
+        // 接管/列自愈可能只改了内存映射；落盘一次，避免下次启动又回到旧列 ID。
+        if (!this.runtime?.guestModeActive && JSON.stringify(this.settings.dbRefs ?? {}) !== before) {
+            try {
+                await saveSettings(this, this.settings);
+            } catch (e) {
+                console.warn("[LvHome] saveSettings after ledger adoption failed:", e);
+            }
+        }
+        return report;
     }
 
     async cleanupLegacyJournalDocs() {
@@ -527,6 +541,25 @@ export default class LvHomePlugin extends Plugin {
     captureTo(moduleId: "bookmarks" | "address" | "snippets", text: string) { return this.navigationController.captureTo(moduleId, text); }
     isMobileView(): boolean { return this.navigationController.isMobileView(); }
     showTab() { this.navigationController.showTab(); }
+    ensureLedgerColumns() { return this.scannerOrchestrator.ensureColumnMappings(); }
+
+    /**
+     * 打开面板并请求一个覆盖层（快速记录 / 全景检索 / 急救卡）。
+     * 面板已挂载时直接交给 TabPanel；否则先记住意图，挂载后消费——
+     * 不能只 showTab + dispatchEvent，因为自定义页签是异步挂载的，事件会丢。
+     */
+    requestOverlay(
+        kind: "capture" | "spotlight" | "emergency",
+        payload?: { text?: string; module?: string },
+    ): void {
+        if (this.overlayRequestHandler) {
+            this.overlayRequestHandler(kind, payload);
+            return;
+        }
+        this.pendingOverlay = { kind, payload };
+        this.showTab();
+    }
+
     openRemindersScreen() { this.navigationController.openRemindersScreen(); }
     openModuleTab(moduleId: string) { this.navigationController.openModuleTab(moduleId); }
     showTabDocs(docId?: string, blockId?: string) { this.navigationController.showTabDocs(docId, blockId); }
@@ -611,6 +644,8 @@ export default class LvHomePlugin extends Plugin {
         this.onDataChangedPending = false;
         this.onDataChangedPendingReason = undefined;
         this.dataChangeRefreshPending = false;
+        this.pendingOverlay = undefined;
+        this.overlayRequestHandler = undefined;
         if (this.deferredDataChangeTimer !== undefined) {
             clearTimeout(this.deferredDataChangeTimer);
             this.deferredDataChangeTimer = undefined;

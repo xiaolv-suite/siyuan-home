@@ -21,6 +21,20 @@ import { localDateKey } from "./rule";
 import { logCheckinEventSafely } from "@/libs/ecosystem-bridge-kit";
 import { getHomeBridgeCallerProof } from "@/core/bridge-caller-proof";
 import { listHandled } from "./runtime";
+import type { CheckinBinding } from "@/types";
+
+/**
+ * 只按成员精确匹配打卡绑定。
+ * 无 memberId 的旧绑定不再作为“全局绑定”命中，避免成员 A 的绑定被成员 B 的事项乱记；
+ * 未绑定成员返回 undefined，由调用方跳过打卡联动（不再伪造 `home_*` item）。
+ */
+export function resolveCheckinBinding(
+    bindings: readonly CheckinBinding[] | undefined,
+    memberId: string | undefined,
+): CheckinBinding | undefined {
+    if (!memberId) return undefined;
+    return (bindings ?? []).find((binding) => Boolean(binding?.itemId) && binding.memberId === memberId);
+}
 
 export class RemindersController {
     private readonly plugin: any;
@@ -66,21 +80,21 @@ export class RemindersController {
             /* 优雅降级 */
         }
 
-        // 事务完成联动打卡
+        // 事务完成联动打卡：只记录用户显式绑定到该成员的盘点 item。
+        // 未绑定不回退 `home_*`（打卡侧必然 missing-item），也不拿其他成员的绑定顶替。
         try {
-            const today = localDateKey(new Date());
-            const rowId = r.rowId || r.id || "item";
-            const modId = r.moduleId || "general";
-            const matchedBinding = (this.plugin.settings.checkinBindings ?? []).find(
-                (b: any) => !b.memberId || b.memberId === r.memberId,
-            );
-            const targetItemId = matchedBinding?.itemId || `home_${modId}`;
-            await logCheckinEventSafely({
-                itemId: targetItemId,
-                externalRef: `home:${modId}:${rowId}:${today}`,
-                note: r.title ? `办结家庭事项：${r.title}` : `办结家庭事项（${modId}）`,
-                callerProof: getHomeBridgeCallerProof(),
-            });
+            const binding = resolveCheckinBinding(this.plugin.settings.checkinBindings, r?.memberId);
+            if (binding?.itemId) {
+                const today = localDateKey(new Date());
+                const rowId = r.rowId || r.id || "item";
+                const modId = r.moduleId || "general";
+                await logCheckinEventSafely({
+                    itemId: binding.itemId,
+                    externalRef: `home:${modId}:${rowId}:${today}`,
+                    note: r.title ? `办结家庭事项：${r.title}` : `办结家庭事项（${modId}）`,
+                    callerProof: getHomeBridgeCallerProof(),
+                });
+            }
         } catch {
             /* 优雅降级 */
         }

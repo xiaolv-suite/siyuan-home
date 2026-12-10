@@ -1146,7 +1146,7 @@
   "settings.webhookTestBody": "This is a test push — receiving it means the pipeline works.",
   "settings.leadsTitle": "Lead days (per module · rule)",
   "settings.checkinBindingsTitle": "Check-in integration (Lv Checkin)",
-  "settings.checkinBindingsHint": "Bind check-in habits to member metrics; strength shown read-only, never writes check-in data.",
+  "settings.checkinBindingsHint": "Bind check-in habits to members: once bound, that member's vitals, chores and completed to-dos are written to the habit. Unbound members are skipped.",
   "settings.checkinAbsent": "Lv Checkin plugin not detected (install and enable it in this workspace).",
   "settings.checkinLoading": "Connecting to Lv Checkin and loading habits…",
   "settings.checkinRetry": "Check again",

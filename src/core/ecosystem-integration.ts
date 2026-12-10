@@ -3,7 +3,7 @@ import { registerRaikiriModuleSafely } from "@/libs/ecosystem-bridge-kit";
 import type { IDisposable } from "./disposer";
 import { findAnniversaryReminderByExternalRef } from "./anniversary-hub";
 
-const PLUGIN_VERSION = typeof __PLUGIN_VERSION__ !== "undefined" ? __PLUGIN_VERSION__ : "2026.12.10";
+const PLUGIN_VERSION = typeof __PLUGIN_VERSION__ !== "undefined" ? __PLUGIN_VERSION__ : "2026.12.11";
 
 export interface EcosystemIntegrationOptions {
     plugin: any;
@@ -143,6 +143,10 @@ export function initEcosystemIntegration(options: EcosystemIntegrationOptions): 
             { id: "lvhome.open-overview", label: t("butler"), icon: "iconHome", handler: () => showTab() },
             { id: "lvhome.open-reminders", label: t("tab.reminders"), icon: "iconClock", handler: () => openRemindersScreen() },
             { id: "lvhome.open-capture", label: t("capture.tabEvent") || "快速记一笔", icon: "iconZap", handler: () => {
+                if (typeof plugin.requestOverlay === "function") {
+                    plugin.requestOverlay("capture");
+                    return;
+                }
                 showTab();
                 if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("siyuan-home:open-capture"));
             }},

@@ -515,6 +515,7 @@
 
     let exportingVcf = $state(false);
     function exportVcf() {
+        if (guardGuestWrite()) return;
         if (exportingVcf) return;
         exportingVcf = true;
         try {
@@ -523,6 +524,7 @@
                 t,
                 showMessageFn: showMessage,
                 confirmFn: confirm,
+                guestMode: isGuestMode,
             });
         } finally {
             exportingVcf = false;
@@ -563,6 +565,7 @@
     onReassign={() => openReassignDialog()}
     onExportVcf={exportVcf}
     onOpenMembersDoc={() => {
+        if (guardGuestWrite()) return;
         const docId = plugin.settings?.dbRefs?.members?.docId;
         if (docId) plugin.showTabDocs?.(docId);
     }}

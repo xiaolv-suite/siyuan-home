@@ -13,7 +13,7 @@ import { exportHomeSnapshot, restoreHomeSnapshotMerge } from "@/core/vault-adapt
 import { formatUserKernelError } from "@/core/siyuan-transport";
 import { canGuestAccessModule, redactMemberForGuest, redactTextForGuest } from "@/core/guest-redaction";
 
-const PLUGIN_VERSION = typeof __PLUGIN_VERSION__ !== "undefined" ? __PLUGIN_VERSION__ : "2026.12.10";
+const PLUGIN_VERSION = typeof __PLUGIN_VERSION__ !== "undefined" ? __PLUGIN_VERSION__ : "2026.12.11";
 
 export class LaunchpadController {
     private readonly plugin: any;
@@ -43,6 +43,10 @@ export class LaunchpadController {
         switch (action) {
             case "记一笔备忘":
             case "快速记录生活备忘事项":
+                if (typeof this.plugin.requestOverlay === "function") {
+                    this.plugin.requestOverlay("capture");
+                    break;
+                }
                 if (this.plugin.isMobileView()) {
                     this.plugin.entrypointsController?.getMobileController()?.openMobilePanel("overview");
                 } else {

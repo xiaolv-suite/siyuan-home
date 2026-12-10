@@ -58,7 +58,7 @@
         <button type="button" class="b3-button b3-button--outline" onclick={onReassign} disabled={guestMode || membersCount === 0 || reassignBusy} aria-busy={reassignBusy}>
             {reassignBusy ? t("ledger.saving") : t("members.reassign")}
         </button>
-        <button type="button" class="b3-button b3-button--outline" onclick={onExportVcf} disabled={membersCount === 0 || exportingVcf} aria-busy={exportingVcf}>
+        <button type="button" class="b3-button b3-button--outline" onclick={onExportVcf} disabled={membersCount === 0 || exportingVcf || guestMode} aria-busy={exportingVcf}>
             {exportingVcf ? t("ledger.saving") : t("members.exportVcf")}
         </button>
         {#if membersDocId && onOpenMembersDoc}

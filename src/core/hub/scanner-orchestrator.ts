@@ -14,6 +14,8 @@ import { withRuntime } from "./actions";
 import { loadRowLogs } from "@/core/rowlog";
 import { lvAutomation } from "@/libs/lv-notice-kit";
 import { provisionModule } from "@/core/provisioner";
+import { reconcileLiveColumns } from "@/core/provision-common";
+import { renderLedger } from "@/core/siyuan";
 import { saveSettings } from "@/core/settings";
 import { localDateKey } from "./rule";
 import { invalidateSharedLedgerCache } from "@/core/ledger-read-cache";
@@ -25,9 +27,79 @@ export class ScannerOrchestrator {
     private lastHubScanDigest = "";
     private fullScanSeq = 0;
     private incScanSeq = 0;
+    private columnHealSignature = "";
+    private columnHealInFlight: Promise<void> | null = null;
 
     constructor(plugin: any) {
         this.plugin = plugin;
+    }
+
+    private columnSignature(refs: Record<string, any>): string {
+        return JSON.stringify(Object.entries(refs ?? {})
+            .map(([id, ref]) => [id, ref?.avId ?? "", ref?.columns ?? {}])
+            .sort(([a], [b]) => String(a).localeCompare(String(b))));
+    }
+
+    /**
+     * 启动/读取前按真实 AV 列名回填 dbRefs.columns。
+     *
+     * 旧工作区里 SiYuan 重建属性视图后列 ID 会变化，而缓存映射仍指向旧 ID；
+     * 只靠手动“一键自动补齐”会让台账整表读空。这里在扫描前做一次按名对齐，
+     * 有变化时落盘，后续表格/检索/统计/提醒都读取新映射。
+     */
+    async ensureColumnMappings(): Promise<void> {
+        if (this.columnHealInFlight) return this.columnHealInFlight;
+        const refs = (this.plugin.settings?.dbRefs ?? {}) as Record<string, any>;
+        const beforeSig = this.columnSignature(refs);
+        if (beforeSig === this.columnHealSignature) return;
+
+        const run = (async () => {
+            const resolveName = (key: string) => String(this.plugin.i18n?.[`field.${key}`] ?? key);
+            let changed = false;
+            for (const [moduleId, ref] of Object.entries(refs)) {
+                if (!ref?.avId) continue;
+                const schema = this.plugin.schemaCatalog?.[moduleId];
+                if (!schema?.columns?.length) continue;
+                let liveColumns: any[] = [];
+                try {
+                    liveColumns = (await renderLedger(ref.avId, 1)).columns ?? [];
+                } catch {
+                    continue;
+                }
+                if (liveColumns.length === 0) continue;
+                const reconciled = reconcileLiveColumns({
+                    moduleId,
+                    schema: schema as any,
+                    existing: ref.columns,
+                    knownColumns: liveColumns,
+                    resolveName,
+                    reconcileGhostColumns: true,
+                });
+                if (JSON.stringify(reconciled.columns ?? {}) !== JSON.stringify(ref.columns ?? {})) {
+                    ref.columns = reconciled.columns;
+                    changed = true;
+                }
+            }
+            if (changed) {
+                this.plugin.ledgerEpoch = (this.plugin.ledgerEpoch ?? 0) + 1;
+                if (!this.plugin.runtime?.guestModeActive) {
+                    try {
+                        await saveSettings(this.plugin, this.plugin.settings);
+                    } catch (e) {
+                        console.warn("[LvHome] saveSettings after column reconcile failed:", e);
+                    }
+                }
+                // 即使 refreshHub 命中缓存提前返回，也要让已挂载的表格/总览重算并读取新映射。
+                this.plugin.emitHubChanged?.();
+            }
+            this.columnHealSignature = this.columnSignature(this.plugin.settings?.dbRefs ?? {});
+        })();
+        this.columnHealInFlight = run;
+        try {
+            await run;
+        } finally {
+            this.columnHealInFlight = null;
+        }
     }
 
     async repairModule(moduleId: string): Promise<any> {
@@ -63,7 +135,7 @@ export class ScannerOrchestrator {
                 id,
                 schema as any,
                 this.plugin.i18nText("module." + id),
-                { resolveName },
+                { resolveName, reconcileGhostColumns: true },
             );
         }
         try {
@@ -78,6 +150,8 @@ export class ScannerOrchestrator {
         force = false,
         options?: { internalWarmup?: boolean },
     ): Promise<ScanResult> {
+        // 先按真实 AV 列名校准映射，再扫描/读取；否则旧列 ID 会把整表读空。
+        await this.ensureColumnMappings();
         // 若后台延迟预热正在进行中且本次为外部非强制全量扫描，直接复用其 in-flight 结果
         if (!only && !options?.internalWarmup && this.plugin.deferredWarmupPromise) {
             await this.plugin.deferredWarmupPromise;

@@ -153,6 +153,36 @@ export function registerPluginEntrypoints(options: PluginEntrypointsOptions): Pl
         staleMobile.forEach((el) => el.remove());
     }
 
+    function requestCapture(payload?: { text?: string; module?: string }) {
+        if (typeof plugin.requestOverlay === "function") {
+            plugin.requestOverlay("capture", payload);
+            return;
+        }
+        if (payload?.text && !getPanelScreenSwitch()) plugin.pendingCapture = { text: payload.text };
+        showTab();
+        if (typeof window !== "undefined") {
+            window.dispatchEvent(new CustomEvent("siyuan-home:open-capture", { detail: payload }));
+        }
+    }
+
+    function requestSpotlight() {
+        if (typeof plugin.requestOverlay === "function") {
+            plugin.requestOverlay("spotlight");
+            return;
+        }
+        showTab();
+        if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("siyuan-home:open-spotlight"));
+    }
+
+    function requestEmergency() {
+        if (typeof plugin.requestOverlay === "function") {
+            plugin.requestOverlay("emergency");
+            return;
+        }
+        showTab();
+        if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("siyuan-home:open-emergency"));
+    }
+
     function createTopBarOptions() {
         return {
             id: "siyuan-home-topbar",
@@ -164,10 +194,7 @@ export function registerPluginEntrypoints(options: PluginEntrypointsOptions): Pl
                 menu.addItem({
                     icon: "iconZap",
                     label: "⚡ " + (i18n["faq.quickCapture"] ?? "快速记录"),
-                    click: () => {
-                        showTab();
-                        window.dispatchEvent(new CustomEvent("siyuan-home:open-capture"));
-                    },
+                    click: () => requestCapture(),
                 });
                 menu.addItem({
                     icon: "iconClock",
@@ -275,10 +302,7 @@ export function registerPluginEntrypoints(options: PluginEntrypointsOptions): Pl
         langKey: "quickCapture",
         langText: `${butlerLabel}：${i18n["faq.quickCapture"] ?? "快速记录流水/便签"}`,
         hotkey: "",
-        callback: () => {
-            showTab();
-            window.dispatchEvent(new CustomEvent("siyuan-home:open-capture"));
-        },
+        callback: () => requestCapture(),
     });
 
     // 3. 命令面板：🔍 全景生活检索
@@ -286,10 +310,7 @@ export function registerPluginEntrypoints(options: PluginEntrypointsOptions): Pl
         langKey: "spotlightSearch",
         langText: `${butlerLabel}：${i18n["spotlight.title"] ?? "全景生活检索"}`,
         hotkey: "",
-        callback: () => {
-            showTab();
-            window.dispatchEvent(new CustomEvent("siyuan-home:open-spotlight"));
-        },
+        callback: () => requestSpotlight(),
     });
 
     // 4. 命令面板：⏰ 到期提醒中枢
@@ -312,10 +333,7 @@ export function registerPluginEntrypoints(options: PluginEntrypointsOptions): Pl
     plugin.addCommand({
         langKey: "openEmergencyCard",
         langText: `${butlerLabel}：${i18n["overview.emergencyCard"] ?? "家庭急救卡与医疗资料"}`,
-        callback: () => {
-            showTab();
-            window.dispatchEvent(new CustomEvent("siyuan-home:open-emergency"));
-        },
+        callback: () => requestEmergency(),
     });
 
     // 7. 命令面板：👥 家庭成员档案管理
@@ -345,11 +363,7 @@ export function registerPluginEntrypoints(options: PluginEntrypointsOptions): Pl
             id: "lvHomeSlashQuickCapture",
             callback: (_protyle: any, nodeElement: HTMLElement) => {
                 const text = getCleanBlockText(nodeElement);
-                if (!getPanelScreenSwitch() && text) {
-                    plugin.pendingCapture = { text };
-                }
-                showTab();
-                window.dispatchEvent(new CustomEvent("siyuan-home:open-capture", { detail: { text } }));
+                requestCapture({ text });
             },
         },
         {

@@ -15,6 +15,7 @@ import {
     foldBlock,
     getBlockKramdown,
     getChildBlocks,
+    getHPathByID,
     removeDoc,
     sql,
     updateBlock,
@@ -1428,8 +1429,8 @@ export async function cleanupLegacyJournalDocs(plugin: any): Promise<{ cleanedCo
         }
 
         const { sql, getBlockKramdown } = await import("./siyuan");
-        const targetRows = await sql<{ id: string; content: string; hpath: string; box: string; ial?: string }>(
-            `SELECT id, content, hpath, box, ial FROM blocks WHERE type='d' AND (${sqlConditions.join(" OR ")})`
+        const targetRows = await sql<{ id: string; content: string; hpath: string; box: string; ial?: string; path?: string }>(
+            `SELECT id, content, hpath, box, ial, path FROM blocks WHERE type='d' AND (${sqlConditions.join(" OR ")})`
         );
 
         if (Array.isArray(targetRows) && targetRows.length > 0) {
@@ -1479,19 +1480,35 @@ export async function cleanupLegacyJournalDocs(plugin: any): Promise<{ cleanedCo
                     // 经思源内核原生 API 安全删除冲突副本与旧文档，仅在删除成功后计数
                     const nb = row.box;
                     const docId = row.id;
-                    let removed = false;
+                    // 先确认文档仍在思源中：SQL 可能仍保留已删除/已移动的旧行，
+                    // 直接 removeDoc 会让内核弹 “block not found” 且每次启动重复。
                     try {
-                        await removeDoc(nb, `/${docId}.sy`);
-                        removed = true;
+                        await getHPathByID(docId, { retries: 0 });
                     } catch {
-                        const pRows = await sql<{ parent_id: string }>(`SELECT parent_id FROM blocks WHERE id='${docId.replace(/'/g, "''")}' LIMIT 1`).catch(() => []);
-                        const pid = pRows?.[0]?.parent_id;
-                        if (pid && pid !== docId) {
-                            try {
-                                await removeDoc(nb, `/${pid}/${docId}.sy`);
-                                removed = true;
-                            } catch {
-                                removed = false;
+                        continue;
+                    }
+                    const docPath = String(row.path ?? "").trim();
+                    let removed = false;
+                    if (docPath) {
+                        try {
+                            await removeDoc(nb, docPath, { retries: 0 });
+                            removed = true;
+                        } catch { /* 落回旧路径兜底 */ }
+                    }
+                    if (!removed) {
+                        try {
+                            await removeDoc(nb, `/${docId}.sy`, { retries: 0 });
+                            removed = true;
+                        } catch {
+                            const pRows = await sql<{ parent_id: string }>(`SELECT parent_id FROM blocks WHERE id='${docId.replace(/'/g, "''")}' LIMIT 1`).catch(() => []);
+                            const pid = pRows?.[0]?.parent_id;
+                            if (pid && pid !== docId) {
+                                try {
+                                    await removeDoc(nb, `/${pid}/${docId}.sy`, { retries: 0 });
+                                    removed = true;
+                                } catch {
+                                    removed = false;
+                                }
                             }
                         }
                     }

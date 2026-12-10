@@ -148,6 +148,8 @@ export interface LvOmnisearchStreamStatus {
     done: boolean;
     pending: number;
     total: number;
+    /** 因单 provider 超时被丢弃的数量（与「确实无结果」区分，空态文案据此提示） */
+    timedOut?: number;
 }
 
 export interface LvTodayMetric {
@@ -2919,11 +2921,33 @@ function getActivityHub(): LvActivityStreamHub {
     const listeners = new Set<(item: LvActivityRecord) => void>();
     let lastDateKey = getTodayKey();
 
+    // 按日持久化：活动流原本只在内存，重启即清零（罗盘「活动 0 项」、22:30 睡前回顾卡不触发）。
+    // 只保留「当天」一份，跨天即丢弃，避免把历史活动混进今日汇编。
+    const ACTIVITY_STORE_KEY = "lv_activity_stream_v1";
+    const activityLs = (() => { try { return getSafeLocalStorage(); } catch { return null; } })();
+    const persistActivities = () => {
+        try { activityLs?.setItem(ACTIVITY_STORE_KEY, JSON.stringify({ date: lastDateKey, items: todayActivities })); } catch { /* ignore quota/private mode */ }
+    };
+    const clearPersistedActivities = () => { try { activityLs?.removeItem(ACTIVITY_STORE_KEY); } catch { /* ignore */ } };
+    try {
+        const raw = activityLs?.getItem(ACTIVITY_STORE_KEY);
+        const parsed: any = raw ? JSON.parse(raw) : null;
+        if (parsed && parsed.date === lastDateKey && Array.isArray(parsed.items)) {
+            for (const it of parsed.items.slice(-1000)) {
+                if (!it || typeof it.id !== "string" || typeof it.timestamp !== "number") continue;
+                todayActivities.push({ ...it, source: String(it.source || ""), title: String(it.title || ""), timeStr: String(it.timeStr || "") } as LvActivityRecord);
+            }
+        } else if (raw) {
+            clearPersistedActivities();
+        }
+    } catch { /* corrupt store: start fresh */ }
+
     const checkAndResetDay = () => {
         const today = getTodayKey();
         if (today !== lastDateKey) {
             lastDateKey = today;
             todayActivities.length = 0;
+            clearPersistedActivities();
         }
     };
 
@@ -2934,6 +2958,7 @@ function getActivityHub(): LvActivityStreamHub {
             wAct.__LV_ACTIVITY_TICKER_OFF__ = lvTicker.onDateCross("lv-activity", (newDay) => {
                 lastDateKey = newDay;
                 todayActivities.length = 0;
+                clearPersistedActivities();
             });
         } catch { /* ignore */ }
     }
@@ -2951,6 +2976,7 @@ function getActivityHub(): LvActivityStreamHub {
             };
             todayActivities.push(record);
             if (todayActivities.length > 1000) todayActivities.shift();
+            persistActivities();
             listeners.forEach(cb => {
                 try { cb(record); } catch (e) { console.error("[LvActivity]", e); }
             });
@@ -2992,7 +3018,10 @@ function formatActivityMarkdown(records: LvActivityRecord[]): string {
     const lines: string[] = ["### 🐴 小驴全家桶 · 今日活动汇编", ""];
     records.forEach(r => {
         const icon = categoryIcons[r.category] || "🔹";
-        const link = r.linkBlockId ? ` (([链接](siyuan://blocks/${r.linkBlockId})))` : "";
+        // 思源块引用语法为 ((blockId "锚文本"))，不能写成 Markdown 链接包裹（会被内核原样显示为乱码文本）
+        const linkBlockId = String(r.linkBlockId ?? "").replace(/[^0-9A-Za-z-]/g, "");
+        const linkAnchor = String(r.title ?? "").replace(/["\r\n]+/g, " ").trim().slice(0, 40) || "查看原文";
+        const link = linkBlockId ? ` ((${linkBlockId} "${linkAnchor}"))` : "";
 
         const safeTitle = String(r.title ?? "").replace(/[\r\n]+/g, " ").trim();
         const safeDetail = String(r.detail ?? "").replace(/[\r\n]+/g, " ").trim();
@@ -6159,12 +6188,16 @@ function getOmnisearchHub(): LvOmnisearchHub {
         }
 
         let remaining = total;
+        let timedOut = 0;
+        // 冷启动 provider（动态 import + riff/SQL 首查）1s 内常来不及返回，结果会被静默丢弃；
+        // 放宽到 2.5s，并把超时单独计数，让空态能区分「部分插件超时」与「确实无结果」。
+        const PROVIDER_TIMEOUT_MS = 2500;
         await Promise.all(
             providers.map(async ([plugin, provider]) => {
                 let timerId: any = null;
                 try {
                     const timeoutPromise = new Promise<LvSearchResultItem[]>((_, reject) => {
-                        timerId = setTimeout(() => reject(new Error("Timeout")), 1000);
+                        timerId = setTimeout(() => reject("lv_provider_timeout"), PROVIDER_TIMEOUT_MS);
                     });
                     const providerPromise = Promise.resolve(provider(kw));
                     const items = await Promise.race([providerPromise, timeoutPromise]);
@@ -6172,7 +6205,8 @@ function getOmnisearchHub(): LvOmnisearchHub {
                         accumulated.push(...items);
                     }
                 } catch (err) {
-                    console.warn("[LvOmnisearch]", plugin, err);
+                    if (err === "lv_provider_timeout") timedOut += 1;
+                    else console.warn("[LvOmnisearch]", plugin, err);
                 } finally {
                     if (timerId !== null) {
                         clearTimeout(timerId);
@@ -6183,6 +6217,7 @@ function getOmnisearchHub(): LvOmnisearchHub {
                             done: remaining <= 0,
                             pending: Math.max(0, remaining),
                             total,
+                            timedOut,
                         });
                     } catch { /* ignore subscriber error */ }
                 }
@@ -6667,7 +6702,7 @@ function normalizeBlockActionId(raw: unknown): string {
 function normalizeDoubleClickActionId(raw: unknown): string {
     return getInitializedChunkSync(CK_BA)?.normalizeDoubleClickActionId?.(raw) ?? (String(raw ?? "").trim() || DEFAULT_DOUBLE_CLICK_ACTION_ID);
 }
-const BA_FALLBACK_ENABLED = "morph-block-type,focus-block,copy-embed-ref,toggle-block-fold,duplicate-block,native-move-up,native-move-down,insert-block-above,insert-block-below,cut-block,delete-block,copy-block-content,copy-block-ref,copy-plain-text,copy-block-id,edit-card-qa,make-cloze,make-occlusion,make-superblock-card,add-to-deck,to-exam-question,exam-ai-generate,to-glean-library,ghostreader-explain,capture-quote-common,contacts-interaction,bind-checkin-item,add-memo,copy-code-for-snippet,community-mindmap,plugin-pangu-spacing,plugin-convert-punctuation,plugin-database-attr,plugin-wordcount,plugin-table-format,plugin-toc-locate,plugin-mermaid-zoom".split(",");
+const BA_FALLBACK_ENABLED = "morph-block-type,focus-block,copy-embed-ref,toggle-block-fold,duplicate-block,native-move-up,native-move-down,insert-block-above,insert-block-below,cut-block,delete-block,copy-block-content,copy-block-ref,copy-plain-text,copy-block-id,edit-card-qa,make-cloze,make-occlusion,make-superblock-card,add-to-deck,to-exam-question,exam-ai-generate,to-glean-library,ghostreader-explain,capture-quote-common,contacts-interaction,bind-checkin-item,add-memo,copy-code-for-snippet,community-mindmap,plugin-pangu-spacing,plugin-convert-punctuation,plugin-database-attr,plugin-wordcount,plugin-toc-locate,plugin-mermaid-zoom".split(",");
 function defaultBaStoreConfig(): BlockActionStoreConfig {
     return {
         version: 1,

@@ -289,6 +289,22 @@
         }
     });
     $effect(() => {
+        const overlayHandler = (
+            kind: "capture" | "spotlight" | "emergency",
+            payload?: { module?: string; text?: string },
+        ) => {
+            if (kind === "capture") openCapture(payload?.module, undefined, payload?.text);
+            else if (kind === "spotlight") void openSpotlight();
+            else if (kind === "emergency") void openEmergencyCardFromGuest();
+        };
+        (plugin as any).overlayRequestHandler = overlayHandler;
+        const pendingOverlay = (plugin as any).pendingOverlay as
+            | { kind: "capture" | "spotlight" | "emergency"; payload?: { module?: string; text?: string } }
+            | undefined;
+        if (pendingOverlay) {
+            (plugin as any).pendingOverlay = undefined;
+            overlayHandler(pendingOverlay.kind, pendingOverlay.payload);
+        }
         const captureHandler = (e: Event) => {
             const detail = (e as CustomEvent<{ module?: string; text?: string }>)?.detail;
             openCapture(detail?.module, undefined, detail?.text);
@@ -330,7 +346,12 @@
             ["siyuan-home:open-location", locationHandler],
         ] as const;
         for (const [e, fn] of events) window.addEventListener(e, fn as any);
-        return () => { for (const [e, fn] of events) window.removeEventListener(e, fn as any); };
+        return () => {
+            for (const [e, fn] of events) window.removeEventListener(e, fn as any);
+            if ((plugin as any).overlayRequestHandler === overlayHandler) {
+                (plugin as any).overlayRequestHandler = undefined;
+            }
+        };
     });
     // 268 波（Linear 式键盘优先）：N 呼出快速记录、Ctrl+K 全景检索、G 访客模式、1~5 切主屏、? 快捷键帮助（仅焦点在管家内且非输入态有效）
     const SCREEN_HOTKEYS: readonly ScreenId[] = ["overview", "reminders", "ledger", "members", "library"];
@@ -465,6 +486,7 @@
 
     async function openSpotlight() {
         try {
+            await (plugin as any).ensureLedgerColumns?.();
             const { openSpotlightDialog } = await import("@/core/spotlight-dialog");
             const { renderLedgerAll } = await import("@/core/siyuan");
             const { cellContentText } = await import("@/core/avcell");

@@ -174,6 +174,10 @@ export function registerPluginContextMenus(options: PluginContextMenusOptions): 
             icon: "iconZap",
             label: "⚡ " + (i18n["faq.quickCapture"] ?? "快速记录"),
             click: () => {
+                if (typeof plugin.requestOverlay === "function") {
+                    plugin.requestOverlay("capture");
+                    return;
+                }
                 showTab();
                 if (typeof window !== "undefined") {
                     window.dispatchEvent(new CustomEvent("siyuan-home:open-capture"));

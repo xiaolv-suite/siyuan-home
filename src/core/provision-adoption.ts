@@ -165,7 +165,7 @@ export async function discoverAndAdoptAllLedgers(
                 if (hp) {
                     await verifyAvRefBound(existing);
                     const memberAvId = moduleId === "members" ? undefined : settings.dbRefs.members?.avId;
-                    const { columns, error, schemaIssues } = await ensureColumns(existing.avId, schema, existing.columns, moduleId, { resolveName }, memberAvId);
+                    const { columns, error, schemaIssues } = await ensureColumns(existing.avId, schema, existing.columns, moduleId, { resolveName, reconcileGhostColumns: true }, memberAvId);
                     existing.columns = columns;
                     existing.schemaIssues = schemaIssues?.length ? schemaIssues : undefined;
                     if (error) existing.provisionError = error;
@@ -205,7 +205,7 @@ export async function discoverAndAdoptAllLedgers(
             }
             const avId = avRef?.avId;
             const memberAvId = moduleId === "members" ? undefined : settings.dbRefs.members?.avId;
-            const { columns, error, schemaIssues } = await ensureColumns(avId, schema, existing?.columns, moduleId, { resolveName }, memberAvId);
+            const { columns, error, schemaIssues } = await ensureColumns(avId, schema, existing?.columns, moduleId, { resolveName, reconcileGhostColumns: true }, memberAvId);
             settings.dbRefs[moduleId] = {
                 ...existing,
                 docId: found.id,

@@ -122,10 +122,16 @@ export interface ExportMemberVcfOptions {
     t: (k: string) => string;
     showMessageFn: (m: string, timeout?: number, type?: string) => void;
     confirmFn: (title: string, body: string, onConfirm: () => void) => void;
+    /** 访客只读模式：成员 VCF 含备注/生日，不允许导出 */
+    guestMode?: boolean;
 }
 
 export function exportMemberVcf(options: ExportMemberVcfOptions): void {
-    const { members, t, showMessageFn, confirmFn } = options;
+    const { members, t, showMessageFn, confirmFn, guestMode } = options;
+    if (guestMode) {
+        showMessageFn(t("guest.writeBlocked"), 3500, "info");
+        return;
+    }
     if (!members.length) return;
 
     confirmFn(t("members.exportVcf"), t("members.exportVcfBody").replace("${n}", String(members.length)), () => {

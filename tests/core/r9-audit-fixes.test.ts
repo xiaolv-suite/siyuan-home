@@ -700,6 +700,7 @@ describe("R9 全生态盲区补查 — 小驴管家全量修复回归守卫", ()
             settings: {
                 members: [{ id: "m-1", avItemId: "m-1", name: "我", role: "self" }],
                 dbRefs: { health: { avId: "av-h", columns: { member: "c-m" } } },
+                checkinBindings: [{ itemId: "habit-weight", itemName: "称重", memberId: "m-1", metric: "weight" }],
             },
         };
         await saveQuickVitalRecord({

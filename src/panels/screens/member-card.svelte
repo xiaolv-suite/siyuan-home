@@ -125,10 +125,11 @@
             menu.addItem({ label: t("members.edit"), disabled: guestMode, click: () => onStartEdit() });
             const docId = plugin.settings?.dbRefs?.members?.docId;
             if (docId) {
-                menu.addItem({ label: t("members.openLedger"), click: () => plugin.showTabDocs?.(docId) });
+                menu.addItem({ label: t("members.openLedger"), disabled: guestMode, click: () => plugin.showTabDocs?.(docId) });
                 menu.addItem({
                     label: t("member.nativeDocTreeMenu"),
                     icon: "iconMenu",
+                    disabled: guestMode,
                     click: async () => {
                         let notebookId = plugin.settings?.dbRefs?.members?.notebook;
                         if (!notebookId) {
@@ -231,7 +232,7 @@
                 <button type="button" class="b3-button b3-button--text" disabled={guestMode || reorderBusy || isFirst} aria-busy={reorderBusy} onclick={() => onMove(-1)}>{reorderBusy ? t("ledger.saving") : t("members.moveUp")}</button>
                 <button type="button" class="b3-button b3-button--text" disabled={guestMode || reorderBusy || isLast} aria-busy={reorderBusy} onclick={() => onMove(1)}>{reorderBusy ? t("ledger.saving") : t("members.moveDown")}</button>
                 {#if plugin.settings?.dbRefs?.members?.docId}
-                    <button type="button" class="b3-button b3-button--text" onclick={() => plugin.showTabDocs?.(plugin.settings.dbRefs.members.docId)}>{t("members.openLedger")}</button>
+                    <button type="button" class="b3-button b3-button--text" disabled={guestMode} onclick={() => plugin.showTabDocs?.(plugin.settings.dbRefs.members.docId)}>{t("members.openLedger")}</button>
                 {/if}
                 <button type="button" class="b3-button b3-button--text ft__error lv-tx-danger" disabled={guestMode} onclick={() => onDelete()}>{t("delete")}</button>
             </div>

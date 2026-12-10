@@ -74,6 +74,23 @@ export function dispatchBackgroundSync(plugin: any, mod: string, _nextLogs?: any
     });
 }
 
+/**
+ * 快捷体征/家务的打卡绑定解析：只认该成员自己的绑定，未绑定返回 undefined。
+ * 绝不回退 `home_health_*` / `home_chores_*` 这类打卡侧不存在的 item。
+ */
+export function resolveQuickCheckinBinding(
+    bindings: readonly any[] | undefined,
+    memberId: string | undefined,
+    metricType?: string,
+): any | undefined {
+    if (!memberId) return undefined;
+    const mine = (bindings ?? []).filter((binding) => Boolean(binding?.itemId) && binding.memberId === memberId);
+    if (metricType) {
+        return mine.find((binding) => binding.metric === metricType || String(binding.itemId).includes(metricType)) ?? mine[0];
+    }
+    return mine[0];
+}
+
 export interface QuickFuelingSaveParams {
     plugin: any;
     date: string;
@@ -313,21 +330,18 @@ export async function saveQuickVitalRecord(params: QuickVitalSaveParams): Promis
         try {
             const { logCheckinEventSafely } = await import("@/libs/ecosystem-bridge-kit");
             const { getHomeBridgeCallerProof } = await import("@/core/bridge-caller-proof");
-            const matchedBinding = (plugin.settings?.checkinBindings ?? []).find(
-                (b: any) => (!b.memberId || b.memberId === memberId) && (b.metric === metricType || b.itemId?.includes(metricType))
-            ) || (plugin.settings?.checkinBindings ?? []).find(
-                (b: any) => !b.memberId || b.memberId === memberId
-            );
-            const targetItemId = matchedBinding?.itemId || `home_health_${metricType}`;
-            await logCheckinEventSafely({
-                itemId: targetItemId,
-                value: metricType === "weight" ? weight : metricType === "glucose" ? glucose : 1,
-                unit: metricType === "weight" ? "kg" : metricType === "glucose" ? "mmol/L" : "次",
-                externalRef: `home:health:${row?.itemID || "vital"}:${metricType}:${vitalRecordedAt}`,
-                note: `${memberName} ${summaryDiag}`,
-                occurredAt: composeLifelogIsoAt(date, time || "08:00"),
-                callerProof: getHomeBridgeCallerProof(),
-            });
+            const matchedBinding = resolveQuickCheckinBinding(plugin.settings?.checkinBindings, memberId, metricType);
+            if (matchedBinding?.itemId) {
+                await logCheckinEventSafely({
+                    itemId: matchedBinding.itemId,
+                    value: metricType === "weight" ? weight : metricType === "glucose" ? glucose : 1,
+                    unit: metricType === "weight" ? "kg" : metricType === "glucose" ? "mmol/L" : "次",
+                    externalRef: `home:health:${row?.itemID || "vital"}:${metricType}:${vitalRecordedAt}`,
+                    note: `${memberName} ${summaryDiag}`,
+                    occurredAt: composeLifelogIsoAt(date, time || "08:00"),
+                    callerProof: getHomeBridgeCallerProof(),
+                });
+            }
         } catch { /* 优雅降级 */ }
     });
 
@@ -402,19 +416,18 @@ export async function saveQuickChoreRecord(params: QuickChoreSaveParams): Promis
             const { logCheckinEventSafely } = await import("@/libs/ecosystem-bridge-kit");
             const { getHomeBridgeCallerProof } = await import("@/core/bridge-caller-proof");
             const primaryMemberId = memberIds[0];
-            const matchedBinding = (plugin.settings?.checkinBindings ?? []).find(
-                (b: any) => (!b.memberId || b.memberId === primaryMemberId)
-            );
-            const targetItemId = matchedBinding?.itemId || `home_chores_${choreRowId}`;
-            await logCheckinEventSafely({
-                itemId: targetItemId,
-                value: points || 1,
-                unit: points ? "分" : "次",
-                externalRef: `home:chores:${choreRowId}:${date}`,
-                note: note ? `家务打卡：${note}` : "家务打卡完成",
-                occurredAt: `${date}T${time || "12:00"}:00.000Z`,
-                callerProof: getHomeBridgeCallerProof(),
-            });
+            const matchedBinding = resolveQuickCheckinBinding(plugin.settings?.checkinBindings, primaryMemberId);
+            if (matchedBinding?.itemId) {
+                await logCheckinEventSafely({
+                    itemId: matchedBinding.itemId,
+                    value: points || 1,
+                    unit: points ? "分" : "次",
+                    externalRef: `home:chores:${choreRowId}:${date}`,
+                    note: note ? `家务打卡：${note}` : "家务打卡完成",
+                    occurredAt: `${date}T${time || "12:00"}:00.000Z`,
+                    callerProof: getHomeBridgeCallerProof(),
+                });
+            }
         } catch { /* 优雅降级 */ }
     });
 

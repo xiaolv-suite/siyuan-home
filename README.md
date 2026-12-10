@@ -8,10 +8,10 @@
 
 家庭私有资料沉淀 · 成员中心视角 · 客观规则衍生提醒 · 闭环业务办理
 
-**当前版本：v2026.12.10** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
+**当前版本：v2026.12.11** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.10-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.11-blue)](./CHANGELOG.md)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/官网文档-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License: MIT](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -26,11 +26,14 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.10 · 2026-12-09 访客与台账修复版）
+## 🚀 本次更新要点（v2026.12.11 · 2026-12-10 台账与冷启动修复版）
 
-- **访客模式防漏**：成员页、个人资产时间轴与成员卡入口统一按访客白名单拦截，证件/合同/押金不再向访客展示。
-- **台账保存刷新**：部分字段保存失败时列表仍刷新并提示「已建行，N 个字段待补」，重名校验改实时查询。
-- **跨午夜换日**：快速记录常驻跨过 0 点后，「今天」与默认日期自动切到新一天，流水不再写进前一天。
+- **台账列映射漂移（P0）**：388/393 列 ID 失效后按列名回填真实 ID，启动扫描前先执行 `ensureColumnMappings`、历史接管开启 ghost 回填，台账/检索/总览不再读空。
+- **冷启动覆盖层入口（P1）**：TabPanel 消费 `pendingOverlay`，顶栏菜单与命令面板统一走 `requestOverlay`，冷启动/深链首次点击即进入目标面板。
+- **管家→打卡按成员记账（P1）**：未绑定成员直接跳过、不再回退 `home_*`；绑定成员写自己的 item，旧全局绑定不再命中任何人，`complete` 不再生成默认 item。
+- **访客导出拦截（P1）**：guestMode 下成员 vcf 导出、成员卡/台账打开文档一律禁用，不再向访客泄露证件与合同。
+- **旧日记清理（P1）**：先 `getHPathByID` 校验再按 path 删除，清理历史日记不再触发 block not found。
+- **生态底座（lv-kit）**：今日活动汇编写入日记改用思源原生块引用 `((blockId "锚文本"))`，不再显示 Markdown 链接原文；活动流按日持久化，重启后今日活动不清零；全库搜索 provider 超时放宽到 2.5s 并把超时单独计数；恢复向导如实说明「按所选快照整份覆盖、恢复前自动备份本机」。
 
 ![实机演示](assets/demo-siyuan-home.webp)
 

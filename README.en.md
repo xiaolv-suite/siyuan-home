@@ -1,4 +1,4 @@
-> **Production Readiness**: **v2026.12.12** is guarded by 247+ test suites (1,603+ automated tests) and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
+> **Production Readiness**: **v2026.12.13** is guarded by 247+ test suites (1,603+ automated tests) and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
 
 <div align="center">
 
@@ -10,7 +10,7 @@
 **Private Family Archive · Member-Centric Perspective · Fact-Derived Expiry Reminders · Closed-Loop Action Workflow**
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.12-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.13-blue)](./CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-1%2C603%2B%20passed-brightgreen)](./CHANGELOG.md)
 [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -27,7 +27,11 @@
 
 ---
 
-## 🚀 What's New in v2026.12.12 (2026-12-11 Memo Dedupe & Encrypted-Notebook Admission Release)
+## 🚀 What's New in v2026.12.13 (Unified Version & Ecosystem Sync Release)
+
+> This release is a unified version number and ecosystem sync; this plugin has no functional changes. Features carry over from 2026.12.12.
+
+### Features carried over from v2026.12.12
 
 - **No duplicate memos (P1-6)**: an open memo with the same title, date and cadence is no longer stored twice; you get "the same memo already exists" and a pointer to the original.
 - **One-time merge of historical duplicates**: on load, open memos with the same title/date/cadence are merged into one — postpone, pin, snooze and breakdown state move to the kept memo first, then the duplicates are removed. Fewer memos after the upgrade is expected.

@@ -8,10 +8,10 @@
 
 家庭私有资料沉淀 · 成员中心视角 · 客观规则衍生提醒 · 闭环业务办理
 
-**当前版本：v2026.12.12** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
+**当前版本：v2026.12.13** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.12-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.13-blue)](./CHANGELOG.md)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/官网文档-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License: MIT](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -26,7 +26,11 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.12 · 2026-12-11 备忘去重与加密本准入版）
+## 🚀 本次更新要点（v2026.12.13 · 统一版本号与生态同步）
+
+> 本版为统一版本号与生态同步，本仓无功能改动；功能承接 2026.12.12。
+
+### 2026.12.12 功能承接
 
 - **重复备忘不再新增（P1-6）**：同标题、同日期、同周期的未办结备忘不会重复落库，改为提示「已存在相同备忘」并指向原条。
 - **历史重复备忘一次性合并**：加载时把未办结的同名同日期同周期备忘合并为一条，被合并项的延后、置顶、静默、拆解等状态先迁移到保留项，再移除原条；升级后备忘条数变少属预期行为。

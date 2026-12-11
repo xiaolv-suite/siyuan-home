@@ -163,7 +163,8 @@ async function requestSseEditorChat(
     const toggles = getLvEcosystemToggles();
     try {
         const w = (typeof window !== "undefined" ? window : {}) as Record<string, any>;
-        const router = w.LvAiRouter || w.__LV_AI_ROUTER__;
+        // 共享路由实例：window.getSharedAiRouter()（LvAiRouter 是类，类上没有 chat；__LV_AI_ROUTER__ 无人赋值）
+        const router = typeof w.getSharedAiRouter === "function" ? w.getSharedAiRouter() : null;
         if (router && typeof router.chat === "function") {
             const outcome = await router.chat({
                 source: "siyuan-home",
@@ -183,24 +184,8 @@ async function requestSseEditorChat(
                 throw new LvAiPolicyBlockedError(outcome.blockedCode, "siyuan-home", outcome.provider || "user_custom");
             }
         }
-        if (w.lvAiHub && typeof w.lvAiHub.runTask === "function") {
-            const contextText = messages.map((m) => m.content).join("\n\n");
-            const res = await w.lvAiHub.runTask({
-                sourcePlugin: "siyuan-home",
-                capability: "L2",
-                taskType: options?.taskType ?? "extract",
-                preferredTier: toggles.aiSiyuanOnly ? "siyuan" : undefined,
-                context: { text: contextText },
-                messages,
-                signal,
-            });
-            const hubText =
-                (typeof res?.content === "string" ? res.content : "") ||
-                (typeof res?.blocks?.[0]?.text === "string" ? res.blocks[0].text : "");
-            if (hubText.trim()) {
-                return hubText.trim();
-            }
-        }
+        // 注：曾尝试 __LV_AI_HUB__.runTask，但其只会把 context.focusBlockContent 当输入，
+        // 会丢掉 system prompt（本函数的 messages 结构），因此直接走下面保留 messages 的思源原生 SSE 端点。
         // 思源 v3.8.12 原生 SSE AI 端点（使用标准 taskID/ids/history/input/action 协议并逐帧解析 SSE）
         if (typeof fetch === "function" && typeof location !== "undefined" && location.protocol?.startsWith("http")) {
             assertHomeAiChannelAllowed({ channel: "siyuan", endpoint: "/api/ai/editor/chat" });

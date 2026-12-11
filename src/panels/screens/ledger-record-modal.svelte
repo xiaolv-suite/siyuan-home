@@ -24,6 +24,7 @@
     import UiIcon from "@/ui/icon.svelte";
     import { memberChips } from "@/core/members";
     import { hasBlockingDialogAbove } from "@/core/dialog-a11y";
+    import { setHomeSheetLayer } from "@/core/sheet-layer";
     import { getContactsBridge, openContactPicker } from "@/libs/contact-picker";
 
     let {
@@ -102,6 +103,13 @@
             document.querySelector(".lv-home")?.classList.remove("lv-scroll-locked");
             restoreNewRecordFocus();
         }
+    });
+
+    $effect(() => {
+        if (!open) return;
+        // topic#100 P1：与快速记录同口径——弹层打开期间通知横幅降层、移动端底栏让位。
+        setHomeSheetLayer("ledger-record", true);
+        return () => setHomeSheetLayer("ledger-record", false);
     });
 
     $effect(() => {

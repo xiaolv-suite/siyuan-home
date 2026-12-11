@@ -19,6 +19,7 @@ import {
     dispatchAuthExpired,
     post,
 } from "./siyuan-transport";
+import { assertAssetPathAcceptsWrite } from "./encrypted-notebook";
 
 export type UploadTransport = (formData: FormData, options?: TransportOptions) => Promise<IRawResponse>;
 
@@ -45,6 +46,8 @@ async function defaultUploadTransport(formData: FormData, options?: TransportOpt
  * 端点 /api/asset/upload 与响应 succMap 形态以 3.8.x 实例为准。
  */
 export async function uploadAsset(file: File, assetsPath = "/assets/siyuan-home/", options?: RequestOptions): Promise<{ name: string; path: string }> {
+    // 3.9 加密笔记本准入：资源落点归属加密本时内核拒绝写入。
+    await assertAssetPathAcceptsWrite(assetsPath);
     const formData = new FormData();
     formData.append("file[]", file);
     formData.append("assetsPath", assetsPath);
@@ -169,6 +172,8 @@ export async function getImageOCRText(path: string, options?: RequestOptions): P
 
 /** 按当前思源 OCR 提供商识别图片；内核会保存结果并更新 OCR 索引。 */
 export async function recognizeAsset(path: string, options?: RequestOptions): Promise<{ text: string; ocrJSON: Record<string, string>[] }> {
+    // 3.9 加密笔记本准入：OCR 结果要落盘到该资源所在的加密本，内核拒绝写入。
+    await assertAssetPathAcceptsWrite(path);
     const reqOptions: RequestOptions = {
         ...options,
         timeoutMs: options?.timeoutMs ?? 60_000,

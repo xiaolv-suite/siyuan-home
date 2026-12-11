@@ -3386,6 +3386,11 @@
       grid-template-columns: 64px minmax(0, 1fr);
       gap: 8px;
     }
+    // topic#100 P1：底部动作区吸底时，滚动区要给「最后一行字段 + 底部按钮 + 安全区」留出余量，
+    // 否则在 390×844 上运到底也看不到最后一个输入项被按钮压住的部分。
+    .lv-capture-sheet .lv-cap-body {
+      scroll-padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+    }
     .lv-modal .lv-capture-sheet .lv-sheet-foot {
       display: flex;
       flex-wrap: wrap;

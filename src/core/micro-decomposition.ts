@@ -105,7 +105,7 @@ export interface AiDecompositionOptions {
 }
 
 /**
- * 检查是否具备可用 AI 通道（小驴共享 AI / LvAiRouter / lvAiHub / 思源同源 AI）
+ * 检查是否具备可用 AI 通道（小驴共享路由 getSharedAiRouter / __LV_AI_HUB__ / 思源同源 AI）
  */
 export function isAiConfigured(
     getConfigImpl?: () => { apiKey?: string; hasSecret?: boolean; publicFreeEnabled?: boolean; [key: string]: any } | null,
@@ -126,9 +126,9 @@ export function isAiConfigured(
             );
         }
         const w = (typeof window !== "undefined" ? window : {}) as Record<string, any>;
-        if ((w.LvAiRouter && typeof w.LvAiRouter.chat === "function") ||
-            (w.__LV_AI_ROUTER__ && typeof w.__LV_AI_ROUTER__.chat === "function") ||
-            (w.lvAiHub && typeof w.lvAiHub.runTask === "function") ||
+        const router = typeof w.getSharedAiRouter === "function" ? w.getSharedAiRouter() : null;
+        if ((router && typeof router.chat === "function") ||
+            (w.__LV_AI_HUB__ && typeof w.__LV_AI_HUB__.runTask === "function") ||
             (Array.isArray(w.siyuan?.config?.secrets?.items) && w.siyuan.config.secrets.items.length > 0)) {
             return true;
         }

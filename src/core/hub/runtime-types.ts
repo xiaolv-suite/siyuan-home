@@ -108,6 +108,13 @@ export interface HubRuntime {
     pinnedMemoIds?: string[];
     /** 置顶提醒 id 清单（304 波支持任意重要到期项置顶，如证件/合同/台账/备忘） */
     pinnedReminderIds?: string[];
+    /**
+     * topic#101：从「备忘合并快照」恢复回来的备忘 id 白名单。
+     * 这些记录本来就与保留项同键，若再走自动合并会被立刻删掉——恢复必须站得住；
+     * 因此加载侧合并跳过它们所在的整组，呈现侧去重也不再折叠它们。
+     * 只在 memos 里仍存在时有效（备忘真被删/完成后由加载侧清理）。
+     */
+    memoDedupeExemptIds?: string[];
     /** 上期提醒摘要快照（306 波）：供周报生成逾期数量对比 */
     digestHistory?: { overdue: number; at: string };
     /** 每日摘要去重：最后通知日期 */

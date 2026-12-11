@@ -1786,7 +1786,16 @@ test('ECO-034: LvAiRouter referrals registry, 5-tier metadata, testAllTiers conc
         assert.ok(prefHtml.includes('第 2 级 · 自配商用 API'), 'Must include Tier 2 card');
         assert.ok(prefHtml.includes('第 3 级 · 本地 Ollama 离线推理'), 'Must include Tier 3 card');
         assert.ok(prefHtml.includes('第 4 级 · 公开免密免费通道'), 'Must include Tier 4 card');
-        assert.ok(prefHtml.includes('第 5 级 · 本地轻量规则离线保底'), 'Must include Tier 5 card');
+        // 第 5 级卡：3.9 起 UI 文案诚实化为「离线规则草稿（ok:false，不是 AI 成功）」，
+        // 旧文案「本地轻量规则离线保底」已废弃。这里只锁定用户可见语义（卡容器 + 第 5 级 + 离线 + ok:false），
+        // 不锁死整句措辞，避免下次文案迭代又把回归门禁刷成假红。
+        const tier5Start = prefHtml.indexOf('data-tier="5"');
+        assert.ok(tier5Start >= 0, 'Must include Tier 5 card container');
+        const tier5Next = prefHtml.indexOf('lv-ai-tier-card', tier5Start + 1);
+        const tier5Html = prefHtml.slice(tier5Start, tier5Next > tier5Start ? tier5Next : tier5Start + 2000);
+        assert.ok(tier5Html.includes('第 5 级'), 'Tier 5 card must label the 5th tier');
+        assert.ok(tier5Html.includes('离线'), 'Tier 5 card must present itself as offline fallback');
+        assert.ok(tier5Html.includes('ok:false'), 'Tier 5 card must disclose ok:false instead of posing as AI success');
 
         // 推荐厂商注册与推广链接体系
         assert.ok(prefHtml.includes('lv-ai-referrals-grid'), 'Must render referrals grid');

@@ -15,6 +15,12 @@ import {
     type RequestOptions,
 } from "./siyuan-transport";
 import { invalidateSharedLedgerCache } from "./ledger-read-cache";
+import {
+    bindEncryptedNotebookGate,
+    createEncryptedNotebookGate,
+    assertBlockAcceptsTags,
+    assertNotebookAcceptsTags,
+} from "./encrypted-notebook";
 
 export const MAX_AV_BATCH_SIZE = 20;
 export const DEFAULT_AV_PAGE_SIZE = 100;
@@ -49,12 +55,56 @@ export function sql<T = Record<string, any>>(stmt: string, options?: RequestOpti
 
 // ── 笔记本与文档 ────────────────────────────────────────────
 
-export interface NotebookInfo { id: string; name: string; closed: boolean; encrypted?: boolean }
+export interface NotebookInfo {
+    id: string;
+    name: string;
+    closed: boolean;
+    encrypted?: boolean;
+    /** 3.9 起 lsNotebooks 返回的解锁标记。 */
+    unlocked?: boolean;
+    /** 3.9 起 lsNotebooks 返回的加密状态（Locked/Unlocked/Unlocking/Locking）。 */
+    state?: string;
+}
 
 export function listNotebooks(options?: RequestOptions): Promise<NotebookInfo[]> {
     return post<{ notebooks?: NotebookInfo[] }>("/api/notebook/lsNotebooks", {}, options)
         .then((d) => d?.notebooks ?? []);
 }
+
+/** 块 ID → 所属笔记本（`blocks.box`）：只读 SELECT，失败由 gate 放行。 */
+const encryptedBlockBoxCache = new Map<string, string>();
+
+async function lookupBlockNotebooks(blockIDs: readonly string[]): Promise<Map<string, string>> {
+    const out = new Map<string, string>();
+    const missing: string[] = [];
+    for (const raw of blockIDs) {
+        const id = String(raw ?? "").trim();
+        if (!id) continue;
+        const cached = encryptedBlockBoxCache.get(id);
+        if (cached) out.set(id, cached);
+        else if (!missing.includes(id)) missing.push(id);
+    }
+    for (let start = 0; start < missing.length; start += 500) {
+        const chunk = missing.slice(start, start + 500);
+        const quoted = chunk.map((id) => `'${id.replace(/'/g, "''")}'`).join(",");
+        const rows = await sql<{ id?: string; box?: string }>(`SELECT id, box FROM blocks WHERE id IN (${quoted})`);
+        for (const row of Array.isArray(rows) ? rows : []) {
+            const id = String(row?.id ?? "").trim();
+            const box = String(row?.box ?? "").trim();
+            if (!id || !box) continue;
+            out.set(id, box);
+            if (encryptedBlockBoxCache.size >= 2_000) encryptedBlockBoxCache.clear();
+            encryptedBlockBoxCache.set(id, box);
+        }
+    }
+    return out;
+}
+
+/** 3.9 加密本准入：绑定真实内核 IO（本模块是唯一 /api 封装层，避免循环依赖）。 */
+bindEncryptedNotebookGate(createEncryptedNotebookGate({
+    listNotebooks: () => listNotebooks(),
+    blockNotebooks: (ids) => lookupBlockNotebooks(ids),
+}));
 
 export function getNotebookConf(
     notebook: string,
@@ -113,6 +163,8 @@ export function docIdFromCreateResponse(data: unknown): string {
 
 /** path 为 hpath；返回 docID */
 export async function createDocWithMd(notebook: string, hpath: string, markdown: string, options?: RequestOptions): Promise<string> {
+    // 3.9 加密笔记本准入：正文带内联标签时内核会拒绝整篇创建，先给可读提示。
+    await assertNotebookAcceptsTags(notebook, markdown);
     const data = await post<unknown>("/api/filetree/createDocWithMd", { notebook, path: hpath, markdown }, options);
     const docId = docIdFromCreateResponse(data);
     if (!docId) {
@@ -380,28 +432,34 @@ function extractBlockOpId(d: any): string {
 
 /** 插入 markdown 块，返回新块 ID */
 export async function insertBlock(parentID: string, markdown: string, options?: RequestOptions): Promise<string> {
+    // 3.9 加密笔记本准入：带 `#标签#` 的块写入会被内核拒绝，先给可读提示。
+    await assertBlockAcceptsTags(parentID, markdown);
     const d = await post<any>("/api/block/insertBlock", { dataType: "markdown", parentID, data: markdown }, { ...options, retries: 0 });
     return extractBlockOpId(d);
 }
 
 /** 在文档末尾追加 markdown 块，返回新块 ID */
 export async function appendBlock(parentID: string, markdown: string, options?: RequestOptions): Promise<string> {
+    await assertBlockAcceptsTags(parentID, markdown);
     const d = await post<any>("/api/block/appendBlock", { dataType: "markdown", parentID, data: markdown }, { ...options, retries: 0 });
     return extractBlockOpId(d);
 }
 
 /** 在文档末尾原子追加 DOM 块，返回操作结果（含真实 node id） */
 export async function appendBlockDom(parentID: string, domHtml: string, options?: RequestOptions): Promise<any> {
+    await assertBlockAcceptsTags(parentID, domHtml);
     return post<any>("/api/block/appendBlock", { dataType: "dom", parentID, data: domHtml }, { ...options, retries: 0 });
 }
 
 /** 原地更新指定块 ID 的 markdown 内容 */
 export async function updateBlock(id: string, markdown: string, options?: RequestOptions): Promise<void> {
+    await assertBlockAcceptsTags(id, markdown);
     await post("/api/block/updateBlock", { dataType: "markdown", id, data: markdown }, options);
 }
 
 /** 原地更新指定块 ID 的 DOM 内容 */
 export async function updateBlockDom(id: string, domHtml: string, options?: RequestOptions): Promise<void> {
+    await assertBlockAcceptsTags(id, domHtml);
     await post("/api/block/updateBlock", { dataType: "dom", id, data: domHtml }, options);
 }
 

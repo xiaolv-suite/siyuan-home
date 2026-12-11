@@ -581,6 +581,17 @@ export default class LvHomePlugin extends Plugin {
     toggleTodaySilent() { return this.remindersController.toggleTodaySilent(); }
     listHandled() { return this.remindersController.listHandled(); }
 
+    /**
+     * topic#101：「恢复上次备忘合并」——把加载侧合并删掉的备忘按快照写回（幂等）。
+     * 入口：设置 → 数据管理 → 备忘合并快照（设置页按钮同样调用本方法）。
+     */
+    async restoreMemoDedupeBackup() {
+        const { restoreMemoDedupeBackup } = await import("@/core/hub/actions");
+        const result = await restoreMemoDedupeBackup(this);
+        await this.notifyHubChanged();
+        return result;
+    }
+
     finishOnboarding(household: { roles: string[]; children: number }, moduleIds: string[]) {
         return this.launchpadController.finishOnboarding(household, moduleIds);
     }

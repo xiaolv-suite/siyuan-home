@@ -181,7 +181,12 @@ export class RemindersController {
     async addMemo(title: string, due: string, options?: any): Promise<void> {
         const res = await addMemoWithMeta(this.plugin, title, due, options);
         await this.plugin.notifyHubChanged();
-        if (!res.inserted) return;
+        if (!res.inserted) {
+            // topic#100 P1-6：同标题 + 同日期 + 同周期语义未办结的备忘已存在——不重复落库/追加日记，
+            // 但要让用户知道这次没有新增，否则像是点了没反应。
+            if (res.duplicateOf) homeNotify(this.plugin.i18nText("hub.memoDuplicate"), 2400, "info");
+            return;
+        }
         try {
             const { appendMemoToDailyNote } = await import("@/core/doc-sync");
             await appendMemoToDailyNote(this.plugin, {

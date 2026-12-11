@@ -5,6 +5,8 @@
 import type { Plugin } from "siyuan";
 import type { Reminder } from "@/types";
 import type { HubRuntime, AdhocMemo, ReminderNamedView } from "./runtime-types";
+import { planMemoDedupeCollapse, applyMemoDedupeCollapse } from "./dedupe";
+import { writeMemoDedupeBackup } from "./memo-dedupe-backup";
 import { lvWithSyncRetry } from "@/libs/lv-notice-kit";
 import { scheduleHomeVaultBackup } from "../vault-trigger";
 import { beginPluginSelfWrite, endPluginSelfWrite } from "../self-write-guard";
@@ -65,6 +67,7 @@ export function normalizeReminder(value: unknown): Reminder | undefined {
     };
     if (typeof value.memberId === "string") reminder.memberId = value.memberId;
     if (["oneoff", "recurring", "anniversary", "after"].includes(value.kind)) reminder.kind = value.kind;
+    if (typeof value.cycle === "string" && value.cycle) reminder.cycle = value.cycle;
     if (typeof value.lunar === "boolean") reminder.lunar = value.lunar;
     if (typeof value.autoRenew === "boolean") reminder.autoRenew = value.autoRenew;
     if (value.recurrenceAnchor === "due" || value.recurrenceAnchor === "completion") reminder.recurrenceAnchor = value.recurrenceAnchor;
@@ -310,8 +313,55 @@ export async function loadRuntime(plugin: Plugin): Promise<HubRuntime> {
             .map((item) => ({ itemId: item.itemId as string, name: item.name as string, score: item.score as number })) : [];
         merged.lastCheckinSummary = { items, windowDays: data.lastCheckinSummary.windowDays, pulledAt: data.lastCheckinSummary.pulledAt };
     } else merged.lastCheckinSummary = undefined;
-    lastSerializedByPlugin.set(plugin, semanticRuntimeFingerprint(merged));
+    // topic#101：从合并快照恢复回来的备忘 id（它们本来就与保留项同键，必须免于再次自动合并）。
+    // 只保留仍在 memos 里的 id：备忘真的被删/完成后，豁免记录随之作废，不留垃圾键。
+    const exemptIds = (Array.isArray(data.memoDedupeExemptIds) ? data.memoDedupeExemptIds : [])
+        .filter((id: unknown): id is string => typeof id === "string" && !!id.trim());
+    const memoIds = new Set(merged.memos.map((m) => m.id));
+    const liveExemptIds = [...new Set(exemptIds)].filter((id) => memoIds.has(id));
+    merged.memoDedupeExemptIds = liveExemptIds.length > 0 ? liveExemptIds : undefined;
+    // topic#100 P1-6 / topic#101：历史重复备忘在加载侧收敛（同标题 + 同日期 + 同周期语义只留一条），
+    // 运行态（延后日/计划日/推迟次数/忽略/置顶）迁移到保留项，随后由既有 saveRuntime 落盘。
+    // topic#101 安全网：删除前必须先把被删记录写成一次性快照；快照写失败则不合并（宁可不合并）。
+    /* 先按“合并前”内容记指纹：collapse 会原地改写 merged，若用合并后的指纹，
+       persistRuntimeSnapshot 会误判“未变化”而跳过落盘，用户退出后合并结果丢失、
+       下次启动再次合并并覆盖备份快照。 */
+    const preCollapseFingerprint = semanticRuntimeFingerprint(merged);
+    await collapseMemoDuplicatesOnLoad(plugin, merged);
+    lastSerializedByPlugin.set(plugin, preCollapseFingerprint);
     return merged;
+}
+
+/** 加载侧收敛的结果：`backup` 说明安全网状态（failed 时明确没有删除任何东西）。 */
+export interface MemoDedupeCollapseOutcome {
+    removed: number;
+    aliases: Record<string, string>;
+    /** none=没有重复项；written=快照已落盘并完成合并；failed=快照写失败，已放弃合并 */
+    backup: "none" | "written" | "failed";
+    error?: string;
+}
+
+/**
+ * 加载侧收敛重复备忘（topic#100 P1-6）：
+ * 只合并「未办结 + 同标题 + 同日期 + 同周期语义」的历史重复记录；已办结条目是历史，原样保留。
+ * 保留项优先取已挂运行态的那条，并把被合并项的运行态迁移过去，避免用户已做的延后/置顶丢失。
+ *
+ * topic#101 安全网：删除是不可逆动作，所以先落 `memo-dedupe-backup.json` 一次性快照
+ * （被删记录原文 + 保留项 id + 迁移的运行态），写失败/回读校验失败即放弃本次合并。
+ */
+export async function collapseMemoDuplicatesOnLoad(plugin: Plugin, rt: HubRuntime): Promise<MemoDedupeCollapseOutcome> {
+    const plan = planMemoDedupeCollapse(rt);
+    if (plan.entries.length === 0) return { removed: 0, aliases: {}, backup: "none" };
+    try {
+        await writeMemoDedupeBackup(plugin, plan.entries);
+    } catch (e) {
+        const detail = e instanceof Error ? e.message : String(e);
+        // Fail-closed：宁可不合并，也不能在没有快照的情况下删掉用户数据。
+        console.warn(`[LvHome] 备忘合并快照写入失败，已放弃本次合并：${detail}`);
+        return { removed: 0, aliases: {}, backup: "failed", error: detail };
+    }
+    const removed = applyMemoDedupeCollapse(rt, plan);
+    return { removed, aliases: plan.aliases, backup: "written" };
 }
 
 function sortCanonical(value: unknown): unknown {
@@ -382,6 +432,10 @@ export function semanticRuntimeFingerprint(rt: HubRuntime): string {
     const normalizedPinnedReminderIds = Array.isArray(rt.pinnedReminderIds)
         ? rt.pinnedReminderIds.filter((id): id is string => typeof id === "string")
         : [];
+    // topic#101：合并快照恢复回来的备忘 id（豁免再次合并）——必须进指纹，否则只改这一项时不会落盘。
+    const normalizedMemoDedupeExemptIds = Array.isArray(rt.memoDedupeExemptIds)
+        ? [...new Set(rt.memoDedupeExemptIds.filter((id): id is string => typeof id === "string" && !!id))].sort()
+        : [];
     const normalizedNonExpenseRowIds = Array.isArray(rt.nonExpenseRowIds)
         ? [...new Set(rt.nonExpenseRowIds.filter((id): id is string => typeof id === "string" && !!id.trim()))]
         : [];
@@ -421,6 +475,7 @@ export function semanticRuntimeFingerprint(rt: HubRuntime): string {
         memos: normalizedMemos,
         pinnedMemoIds: normalizedPinnedMemoIds,
         pinnedReminderIds: normalizedPinnedReminderIds,
+        memoDedupeExemptIds: normalizedMemoDedupeExemptIds,
         digestHistory: rt.digestHistory && typeof rt.digestHistory === "object" && typeof rt.digestHistory.overdue === "number" && typeof rt.digestHistory.at === "string"
             ? { overdue: rt.digestHistory.overdue, at: rt.digestHistory.at }
             : undefined,

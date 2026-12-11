@@ -38,6 +38,9 @@ for (const f of files) {
         if (tpl.includes("${")) dynFamilies.add(tpl.replace(/\$\{[^}]*\}/g, "*"));
         else staticKeys.add(tpl);
     }
+    // 间接键位：`labelKey: "xxx"` 这类先存键名、再由 t(labelKey) 翻译的菜单项不会命中上面的
+    // t("…") 字面量（topic#100 P2：块菜单三级里 capture.toSnippets 曾裸显键名），一并对齐。
+    for (const m of src.matchAll(/\blabelKey\s*:\s*["']([^"'`]+)["']/g)) staticKeys.add(m[1]);
 }
 
 const missZh = [...staticKeys].filter((k) => !(k in zhMap));

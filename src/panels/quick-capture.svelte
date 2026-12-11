@@ -23,6 +23,7 @@
     import type { ParsedCaptureResult } from "@/core/block-capture";
     import { hasBlockingDialogAbove } from "@/core/dialog-a11y";
     import { formatUserKernelError } from "@/core/siyuan-transport";
+    import { setHomeSheetLayer } from "@/core/sheet-layer";
 
     interface ICapturePluginLike {
         i18n: Record<string, unknown>;
@@ -154,6 +155,14 @@
             const last = plugin.runtime?.hubQuickModule;
             moduleId = last && modules.includes(last) ? last : (modules[0] ?? "");
         }
+    });
+
+    $effect(() => {
+        if (!open) return;
+        // topic#100 P1：弹层打开期间让统一通知横幅降到遮罩之下、移动端底栏让位，
+        // 否则 390×844 上提醒卡会盖住标题与主选项、底栏裁切「保存并继续」。
+        setHomeSheetLayer("quick-capture", true);
+        return () => setHomeSheetLayer("quick-capture", false);
     });
 
     $effect(() => {

@@ -1,3 +1,4 @@
+/** @vitest-environment node */
 import { describe, it, expect, vi } from "vitest";
 import { registerPluginContextMenus } from "@/core/plugin-context-menus";
 
@@ -43,6 +44,54 @@ describe("plugin-context-menus (思源右键菜单与原生事件桥接器)", ()
         expect(mockEventBus.off).toHaveBeenCalledWith("open-siyuan-url-plugin", expect.any(Function));
         expect(mockEventBus.off).toHaveBeenCalledWith("open-menu-av", expect.any(Function));
         expect(mockEventBus.off).toHaveBeenCalledWith("ws-main", expect.any(Function));
+    });
+
+    it("块图标菜单三级化：只注入一个「小驴管家」子菜单，收录目标在三级且不再嵌套", () => {
+        const registered = new Map<string, Function>();
+        const mockEventBus = {
+            on: vi.fn((event: string, fn: Function) => { registered.set(event, fn); }),
+            off: vi.fn(),
+        };
+        const captureTo = vi.fn().mockResolvedValue(undefined);
+        const labels: Record<string, string> = {
+            "capture.toSnippets": "存为摘录",
+            "capture.toAddress": "存为地址",
+            "capture.toBookmarks": "存为书签",
+        };
+        registerPluginContextMenus({
+            plugin: { settings: { enabledModules: ["snippets", "bookmarks", "address"] } },
+            eventBus: mockEventBus,
+            t: (k: string) => labels[k] ?? k,
+            i18n: { butler: "小驴管家" },
+            quickCapture: vi.fn().mockResolvedValue(undefined),
+            captureTo,
+            showTab: vi.fn(),
+            openRemindersScreen: vi.fn(),
+            setActiveLedger: vi.fn(),
+            refreshHub: vi.fn().mockResolvedValue(undefined),
+        });
+
+        // 无 DOM 依赖的块元素桩：只要满足 getCleanBlockText 的取值路径即可
+        const blockEl = {
+            querySelector: () => null,
+            cloneNode: () => ({ querySelectorAll: () => [], textContent: "本块正文" }),
+        } as unknown as HTMLElement;
+        const added: any[] = [];
+        registered.get("click-blockicon")!({
+            detail: { menu: { addItem: (i: any) => added.push(i) }, blockElements: [blockEl] },
+        });
+
+        expect(added).toHaveLength(1);
+        const [entry] = added;
+        expect(entry.type).toBe("submenu");
+        expect(entry.label).toBe("🏠 小驴管家");
+        expect(entry.submenu).toHaveLength(3);
+        expect(entry.submenu.map((c: any) => c.label)).toEqual(["存为摘录", "存为地址", "存为书签"]);
+        for (const child of entry.submenu) {
+            expect(child.submenu).toBeUndefined();
+        }
+        entry.submenu[0].click();
+        expect(captureTo).toHaveBeenCalledWith("snippets", "本块正文");
     });
 
     it("siyuan URL scheme 事件分发与屏幕跳转路由", () => {

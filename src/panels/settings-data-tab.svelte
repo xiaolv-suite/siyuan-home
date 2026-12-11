@@ -47,6 +47,8 @@
     let vaultBusy = $state(false);
     let v2MigrationBusy = $state(false);
     let v2MigrationStatus = $state("");
+    let memoDedupeBusy = $state(false);
+    let memoDedupeStatus = $state("");
     let entityMigWizardOpen = $state(false);
     let trashRevision = $state(0);
     let restoringTrashIds = $state<Set<string>>(new Set());
@@ -133,6 +135,36 @@
             }
         });
     }
+
+    /**
+     * topic#101：恢复上次备忘合并。
+     * 加载侧合并重复备忘会物理删除多余记录（不可逆），删除前已写一次性快照；
+     * 这里把快照里的记录写回（幂等，已存在则跳过，恢复后可清空快照）。
+     */
+    async function handleRestoreMemoDedupe() {
+        if (plugin.runtime?.guestModeActive) {
+            homeNotify(t("guest.writeBlocked"), 3500, "info");
+            return;
+        }
+        if (memoDedupeBusy) return;
+        if (typeof plugin.restoreMemoDedupeBackup !== "function") return;
+        const { confirm } = await import("@/libs/dialog");
+        confirm(t("settings.memoDedupeRestoreTitle"), t("settings.memoDedupeRestoreConfirm"), async () => {
+            memoDedupeBusy = true;
+            try {
+                const res = await plugin.restoreMemoDedupeBackup();
+                memoDedupeStatus = t("settings.memoDedupeRestoreDone").replace("${n}", String(res?.restored ?? 0));
+                homeNotify(memoDedupeStatus, 3500, "info");
+                plugin.emitHubChanged?.();
+            } catch {
+                memoDedupeStatus = t("settings.memoDedupeRestoreEmpty");
+                homeNotify(memoDedupeStatus, 4200, "info");
+            } finally {
+                memoDedupeBusy = false;
+            }
+        });
+    }
+
     const trashItems = $derived.by(() => {
         void trashRevision;
         return plugin.runtime?.trash ?? [];
@@ -355,6 +387,19 @@
             <button type="button" class="b3-button b3-button--outline" disabled={saving || isGuestMode} onclick={() => (entityMigWizardOpen = true)}>
                 <UiIcon name="note" size={13} /> {t("entityMig.openWizardBtn")}
             </button>
+        </div>
+    </div>
+    <div class="lv-card lv-setcard" data-lv-memo-dedupe-card="backup">
+        <div class="lv-setcard__title"><UiIcon name="history" size={15} /> {t("settings.memoDedupeRestoreTitle")}</div>
+        <div class="lv-setcard__hint">{t("settings.memoDedupeRestoreHint")}</div>
+        {#if memoDedupeStatus}
+            <div class="lv-caption lv-tx-accent" style="margin-bottom:8px;">{memoDedupeStatus}</div>
+        {/if}
+        <div class="lv-setcard__actions">
+            <button type="button" class="b3-button b3-button--outline"
+                disabled={memoDedupeBusy || saving || isGuestMode}
+                aria-busy={memoDedupeBusy}
+                onclick={handleRestoreMemoDedupe}>{t("settings.memoDedupeRestoreBtn")}</button>
         </div>
     </div>
     <div class="lv-card lv-setcard">

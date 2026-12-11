@@ -12,7 +12,9 @@ import type { Reminder } from "@/types";
 import { listNotebooks, setCellResilient } from "../siyuan";
 import { post } from "../siyuan-transport";
 import { addDays, calculateNextRecurrenceDate, localDateKey, parseDate } from "./rule";
-import { loadRuntime, persistRuntimeUnderLock, withRuntimeSaveLock, reminderKind, toggleReminderPinInRuntime, type HubRuntime, type HandledRecord } from "./runtime";
+import { findActiveMemoDuplicate } from "./dedupe";
+import { readMemoDedupeBackup, clearMemoDedupeBackup } from "./memo-dedupe-backup";
+import { loadRuntime, normalizeMemo, persistRuntimeUnderLock, withRuntimeSaveLock, reminderKind, toggleReminderPinInRuntime, type HubRuntime, type HandledRecord } from "./runtime";
 
 export interface WithRuntimeOptions {
     allowInGuestMode?: boolean;
@@ -420,7 +422,7 @@ export async function addMemoWithMeta(
     title: string,
     dueDate: string,
     idempotencyOrOptions?: string | AddMemoOptions,
-): Promise<{ runtime: HubRuntime; inserted: boolean; memoId?: string }> {
+): Promise<{ runtime: HubRuntime; inserted: boolean; memoId?: string; duplicateOf?: string }> {
     const normalizedTitle = title.trim();
     if (!normalizedTitle) throw new Error("备忘标题不能为空");
     if (!validDate(dueDate)) throw new Error("备忘日期无效");
@@ -432,15 +434,25 @@ export async function addMemoWithMeta(
     memoIdempotency.set(plugin, seen);
     let inserted = false;
     let memoId: string | undefined;
+    let duplicateOf: string | undefined;
     try {
         const result = await withRuntime(plugin, (rt) => {
             const now = Date.now();
             for (const [k, at] of seen) if (now - at > MEMO_IDEMPOTENCY_TTL_MS) seen.delete(k);
             if (seen.has(key)) return;
+            // topic#100 P1-6：同一事项（同标题 + 同日期 + 同周期语义）的未办结备忘已在时不再新增。
+            // 跨会话/跨插件重复同步都走这里，落库前就收敛；返回既有 id，调用方跳过日记重复追加。
+            const existing = findActiveMemoDuplicate(rt.memos, { title: normalizedTitle, dueDate, cycle: options.cycle });
+            if (existing) {
+                memoId = existing.id;
+                duplicateOf = existing.id;
+                return;
+            }
             seen.set(key, now);
-            memoId = `m-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+            const nextMemoId = `m-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+            memoId = nextMemoId;
             rt.memos.push({
-                id: memoId,
+                id: nextMemoId,
                 title: normalizedTitle,
                 dueDate,
                 createdAt: new Date().toISOString(),
@@ -451,7 +463,7 @@ export async function addMemoWithMeta(
             });
             inserted = true;
         });
-        return { runtime: result, inserted, memoId };
+        return { runtime: result, inserted, memoId, ...(duplicateOf ? { duplicateOf } : {}) };
     } catch (error) {
         seen.delete(key);
         throw error;
@@ -538,4 +550,73 @@ export function toggleReminderPin(plugin: Plugin, reminderId: string) {
     return withRuntime(plugin, (rt) => {
         toggleReminderPinInRuntime(rt, reminderId);
     });
+}
+
+/* ───────────── topic#101：备忘合并快照恢复（不可逆合并的安全网出口） ───────────── */
+
+export interface MemoDedupeRestoreResult {
+    /** 快照里的记录数 */
+    total: number;
+    /** 本次真正写回的条数 */
+    restored: number;
+    /** 已在运行态里存在（幂等跳过）或载荷不完整的条数 */
+    skipped: number;
+    /** 快照对应的合并时间（界面提示"恢复的是哪一次合并"用） */
+    createdAt?: string;
+    /** 快照是否已清空 */
+    cleared: boolean;
+}
+
+/**
+ * 「恢复上次备忘合并」：把 `memo-dedupe-backup.json` 里被合并删掉的备忘写回运行态。
+ * - 幂等：id 已存在则跳过，重复点不会造出重复记录；
+ * - 运行态（延后/计划日/置顶/推迟次数）只在目标键空闲时写回，合并之后用户的新操作优先；
+ * - 写回的 id 记入 `memoDedupeExemptIds`，否则下次加载又会被自动合并掉（恢复必须站得住）；
+ * - 成功后清空快照（残留也只是一份多余备份，清不掉不影响数据）。
+ */
+export async function restoreMemoDedupeBackup(plugin: Plugin): Promise<MemoDedupeRestoreResult> {
+    if ((plugin as unknown as { runtime?: HubRuntime }).runtime?.guestModeActive) throw new Error(GUEST_WRITE_BLOCKED_MSG);
+    const backup = await readMemoDedupeBackup(plugin);
+    if (!backup) throw new Error("[MEMO-DEDUPE-RESTORE] 没有可恢复的备忘合并快照");
+    let restored = 0;
+    let skipped = 0;
+    await withRuntime(plugin, (rt) => {
+        const exempt = new Set((rt.memoDedupeExemptIds ?? []).filter((id): id is string => typeof id === "string" && !!id));
+        const existing = new Set(rt.memos.map((m) => m.id));
+        for (const entry of backup.entries) {
+            const memo = normalizeMemo(entry.deleted);
+            if (!memo) { skipped += 1; continue; }
+            exempt.add(memo.id);
+            if (existing.has(memo.id)) { skipped += 1; continue; }
+            rt.memos.push(memo);
+            existing.add(memo.id);
+            restored += 1;
+            const full = `adhoc::${memo.id}`;
+            const migrated = entry.migrated ?? {};
+            if (migrated.snoozed !== undefined && rt.snoozed[full] === undefined) rt.snoozed[full] = migrated.snoozed;
+            if (migrated.planDates !== undefined && rt.planDates[full] === undefined) rt.planDates[full] = migrated.planDates;
+            if (migrated.handledUntil !== undefined && rt.handledUntil[full] === undefined) rt.handledUntil[full] = migrated.handledUntil;
+            if (migrated.snoozeCount !== undefined) {
+                rt.snoozeCounts = rt.snoozeCounts ?? {};
+                if (rt.snoozeCounts[full] === undefined) rt.snoozeCounts[full] = migrated.snoozeCount;
+            }
+            if (migrated.muted && !rt.muted[full]) rt.muted[full] = true;
+            if (migrated.decomposed) {
+                rt.decomposedReminders = rt.decomposedReminders ?? {};
+                if (!rt.decomposedReminders[full]) rt.decomposedReminders[full] = { ...migrated.decomposed };
+            }
+            if (migrated.pinnedMemo) {
+                rt.pinnedMemoIds = rt.pinnedMemoIds ?? [];
+                if (!rt.pinnedMemoIds.includes(memo.id)) rt.pinnedMemoIds.push(memo.id);
+            }
+            if (migrated.pinnedReminder) {
+                rt.pinnedReminderIds = rt.pinnedReminderIds ?? [];
+                if (!rt.pinnedReminderIds.includes(full)) rt.pinnedReminderIds.push(full);
+            }
+        }
+        // 豁免表只留仍存在的备忘 id（与加载侧同一口径）
+        rt.memoDedupeExemptIds = [...exempt].filter((id) => rt.memos.some((m) => m.id === id));
+    });
+    const cleared = await clearMemoDedupeBackup(plugin);
+    return { total: backup.entries.length, restored, skipped, createdAt: backup.createdAt, cleared };
 }

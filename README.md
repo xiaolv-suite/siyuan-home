@@ -8,10 +8,10 @@
 
 家庭私有资料沉淀 · 成员中心视角 · 客观规则衍生提醒 · 闭环业务办理
 
-**当前版本：v2026.12.11** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
+**当前版本：v2026.12.12** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.11-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.12-blue)](./CHANGELOG.md)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/官网文档-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License: MIT](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -26,14 +26,14 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.11 · 2026-12-10 台账与冷启动修复版）
+## 🚀 本次更新要点（v2026.12.12 · 2026-12-11 备忘去重与加密本准入版）
 
-- **台账列映射漂移（P0）**：388/393 列 ID 失效后按列名回填真实 ID，启动扫描前先执行 `ensureColumnMappings`、历史接管开启 ghost 回填，台账/检索/总览不再读空。
-- **冷启动覆盖层入口（P1）**：TabPanel 消费 `pendingOverlay`，顶栏菜单与命令面板统一走 `requestOverlay`，冷启动/深链首次点击即进入目标面板。
-- **管家→打卡按成员记账（P1）**：未绑定成员直接跳过、不再回退 `home_*`；绑定成员写自己的 item，旧全局绑定不再命中任何人，`complete` 不再生成默认 item。
-- **访客导出拦截（P1）**：guestMode 下成员 vcf 导出、成员卡/台账打开文档一律禁用，不再向访客泄露证件与合同。
-- **旧日记清理（P1）**：先 `getHPathByID` 校验再按 path 删除，清理历史日记不再触发 block not found。
-- **生态底座（lv-kit）**：今日活动汇编写入日记改用思源原生块引用 `((blockId "锚文本"))`，不再显示 Markdown 链接原文；活动流按日持久化，重启后今日活动不清零；全库搜索 provider 超时放宽到 2.5s 并把超时单独计数；恢复向导如实说明「按所选快照整份覆盖、恢复前自动备份本机」。
+- **重复备忘不再新增（P1-6）**：同标题、同日期、同周期的未办结备忘不会重复落库，改为提示「已存在相同备忘」并指向原条。
+- **历史重复备忘一次性合并**：加载时把未办结的同名同日期同周期备忘合并为一条，被合并项的延后、置顶、静默、拆解等状态先迁移到保留项，再移除原条；升级后备忘条数变少属预期行为。
+- **移动端弹层不再被遮挡**：快速记录、记账等底部弹层打开时通知横幅自动降层、底部导航让位并留出滚动空间，弹层不再被横幅压住或被底栏裁切。
+- **3.9 加密本准入**：向加密（未解锁）笔记本写备忘、日记、附件与 OCR 结果时给出可读中文提示并停止写入，不再留下半截内容或只报内核错误码。
+- **AI 分析恢复可用**：AI 能力改为取生态共享路由（旧实现取错对象，导致分析经常没有响应）；块右键菜单同时收成单个「🏠 小驴管家」子菜单，不再直接显示键名。
+- **生态底座（lv-kit）**：AI 路由升级为协议 v2，同页多个插件复用同一路由实例；等待总时长改为真正的硬中断，不再出现远超预期的空白等待；新增只读去向预检，各插件统一显示真实首个通道与是否离开本机；第 5 级固定为「离线规则草稿」并如实标注；五级通道文案去掉过度承诺（T4 标注约 45 秒/次与每日 100 次上限）。
 
 ![实机演示](assets/demo-siyuan-home.webp)
 

@@ -9,6 +9,8 @@ describe("AI 全面接入与自然语言极速记账 (Epoch 7 Phase 6: ai-nlp)",
     afterEach(() => {
         if (typeof globalThis.window !== "undefined") {
             delete (globalThis.window as any).LvAiRouter;
+            delete (globalThis.window as any).getSharedAiRouter;
+            delete (globalThis.window as any).__LV_AI_HUB__;
         }
         vi.unstubAllGlobals();
     });
@@ -145,15 +147,18 @@ describe("AI 全面接入与自然语言极速记账 (Epoch 7 Phase 6: ai-nlp)",
         expect(parsed.amount).toBe(150);
     });
 
-    it("回归（P1）：优先走统一 LvAiRouter，且离线规则版体检报告写入日记绝不伪标 custom-sy-ai-source=editor", async () => {
+    it("回归（P1）：优先走 getSharedAiRouter()（LvAiRouter 是类，实例才带 chat），且离线规则版体检报告写入日记绝不伪标 custom-sy-ai-source=editor", async () => {
         const routerSpy = vi.fn().mockResolvedValue({
             ok: true,
             content: JSON.stringify({ title: "路由测试", dueDate: "2026-12-02", category: "general", priority: "low", amount: null }),
         });
-        vi.stubGlobal("window", { LvAiRouter: { chat: routerSpy } });
+        const getSharedAiRouter = vi.fn(() => ({ chat: routerSpy }));
+        vi.stubGlobal("window", { getSharedAiRouter });
 
         const res = await parseQuickEntryWithAi("路由测试");
+        expect(getSharedAiRouter).toHaveBeenCalled();
         expect(routerSpy).toHaveBeenCalledOnce();
+        expect(routerSpy.mock.calls[0][0].source).toBe("siyuan-home");
         expect(res.isAiParsed).toBe(true);
         expect(res.cleanTitle).toBe("路由测试");
 
@@ -163,5 +168,51 @@ describe("AI 全面接入与自然语言极速记账 (Epoch 7 Phase 6: ai-nlp)",
         const ctrlSrc = fs.readFileSync(path.resolve(__dirname, "../../src/core/hub/launchpad-controller.ts"), "utf8");
         expect(ctrlSrc).toContain('audit.isAiGenerated');
         expect(ctrlSrc).toContain('"custom-lv-ai-source": "offline-rule"');
+    });
+
+    it("修复回归：window.LvAiRouter（类静态）不再被误判为可用路由，无路由时回落思源原生 SSE", async () => {
+        const fetchSpy = vi.fn().mockResolvedValue({
+            ok: true,
+            headers: { get: () => "text/event-stream" },
+            body: {
+                getReader: () => {
+                    let done = false;
+                    return {
+                        read: async () => {
+                            if (done) return { done: true, value: undefined };
+                            done = true;
+                            const chunk = `event: content\ndata: ${JSON.stringify({ token: JSON.stringify({ title: "SSE测试", dueDate: "2026-12-03", category: "general", priority: "low", amount: null }) })}\n\n`;
+                            return { done: false, value: new TextEncoder().encode(chunk) };
+                        },
+                    };
+                },
+            },
+        });
+        vi.stubGlobal("window", { LvAiRouter: { chat: vi.fn() } });
+        vi.stubGlobal("fetch", fetchSpy);
+        vi.stubGlobal("location", { protocol: "http:" });
+
+        const res = await parseQuickEntryWithAi("SSE测试");
+        expect(fetchSpy).toHaveBeenCalled();
+        expect(String(fetchSpy.mock.calls[0][0])).toBe("/api/ai/editor/chat");
+        expect(res.isAiParsed).toBe(true);
+    });
+
+    it("修复回归：__LV_AI_HUB__ 不被调用（其 runTask 只吃 focusBlockContent，会丢 system prompt）", async () => {
+        const hubRunTask = vi.fn().mockResolvedValue({ blocks: [{ type: "markdown", text: '{"title":"HUB"}' }] });
+        const fetchSpy = vi.fn().mockResolvedValue(
+            new Response('event: content\ndata: {"token":"{\\"title\\":\\"SSE2\\",\\"category\\":\\"general\\"}"}\n\nevent: done\ndata: [DONE]\n\n', {
+                status: 200,
+                headers: { "Content-Type": "text/event-stream; charset=utf-8" },
+            }),
+        );
+        vi.stubGlobal("window", { __LV_AI_HUB__: { runTask: hubRunTask } });
+        vi.stubGlobal("fetch", fetchSpy);
+        vi.stubGlobal("location", { protocol: "http:" });
+
+        const res = await parseQuickEntryWithAi("HUB测试");
+        expect(hubRunTask).not.toHaveBeenCalled();
+        expect(String(fetchSpy.mock.calls[0][0])).toBe("/api/ai/editor/chat");
+        expect(res.cleanTitle).toBe("SSE2");
     });
 });

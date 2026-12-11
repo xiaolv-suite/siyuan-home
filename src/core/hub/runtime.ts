@@ -12,6 +12,7 @@
  */
 import type { Reminder, ReminderKind, ReminderLevel } from "@/types";
 import { localDateKey } from "./rule";
+import { dedupeRemindersForDisplay } from "./dedupe";
 import type { HubRuntime } from "./runtime-types";
 export * from "./runtime-types";
 
@@ -186,6 +187,7 @@ export function applyRuntime(
             daysLeft,
             level,
             kind: m.cycle ? "recurring" : "oneoff",
+            ...(m.cycle ? { cycle: m.cycle } : {}),
             ...(m.priority ? { priority: m.priority } : {}),
             ...(m.category ? { tag: m.category } : {}),
             ...(m.recurrenceAnchor ? { recurrenceAnchor: m.recurrenceAnchor } : {}),
@@ -193,7 +195,14 @@ export function applyRuntime(
             ...(isMemoDecomposed ? { decomposed: true } : {}),
         });
     }
-    return out.sort((a, b) => a.daysLeft - b.daysLeft || a.dueDate.localeCompare(b.dueDate));
+    // topic#100 P1-6：呈现侧兜底去重——同标题 + 同日期 + 同类型只留一条，
+    // 排序后首条（最紧迫）胜出；不同日期/不同类型保持各自卡片。
+    // topic#101：从合并快照恢复回来的备忘豁免折叠，否则「恢复」在界面上看不到。
+    const exemptMemoIds = new Set((rt.memoDedupeExemptIds ?? []).filter((id): id is string => typeof id === "string" && !!id));
+    return dedupeRemindersForDisplay(
+        out.sort((a, b) => a.daysLeft - b.daysLeft || a.dueDate.localeCompare(b.dueDate)),
+        exemptMemoIds,
+    );
 }
 
 /** 已处理视图条目（H07）：完成/忽略/备忘的真实记录，含恢复所需 id */

@@ -128,6 +128,66 @@ export interface AiRouterConfig {
     maxTotalTimeoutMs?: number;
 }
 
+/** 共享路由实例的协议版本（挂在 window.__LV_AI_ROUTER__ 上用于跨 bundle 复用校验） */
+export const LV_AI_ROUTER_PROTOCOL_VERSION = 2;
+export const LV_AI_ROUTER_PROTOCOL_ID = "lv-ai-router/protocol-v2";
+
+/** 去向链中单跳数据的出机性质：local=纯本机，lan=局域网，third_party=第三方云端，provider_dependent=取决于用户在思源里选的供应商 */
+export type AiRouteEgress = "local" | "lan" | "third_party" | "provider_dependent";
+
+/** 只读去向链中的一跳：描述「实际会尝试什么」，不发任何网络请求 */
+export interface AiRouteHop {
+    provider: AiProviderType;
+    tier: 1 | 2 | 3 | 4 | 5;
+    tierName: string;
+    endpoint: string;
+    model?: string;
+    egress: AiRouteEgress;
+    /** 数据是否会离开本机（思源内置智能体取不到供应商，按「可能出机」诚实标记为 true） */
+    leavesDevice: boolean;
+    /** true=已配置；false=缺配置（仍可能被尝试并快速失败）；null=需运行时探测 */
+    configured: boolean | null;
+    requiresKey: boolean;
+    /** 是否使用生态共享 Key（而非插件私有 Key） */
+    sharedKey?: boolean;
+    note?: string;
+}
+
+export interface AiRouteBlockedHop extends AiRouteHop {
+    /** 被阻断的原因（中文，可直接给 UI 做去向标签/预检提示） */
+    blockedReason: string;
+}
+
+export interface AiRouteQuery {
+    preferredProvider?: AiProviderType;
+    preferredTier?: string;
+    /** 与 chat() 的 allowPublicFree 语义一致：true 仍需全局 publicFree.enabled 才能走 */
+    allowPublicFree?: boolean;
+    source?: string;
+}
+
+/** describeAiRoute 的只读返回值：真实尝试顺序 + 被阻断的候选 + 预算信息 */
+export interface AiRoutePlan {
+    protocol: string;
+    /** 调用方显式要求「强制纯离线规则」 */
+    forcedOffline: boolean;
+    effectivePreferred?: AiProviderType;
+    /** 实际会被尝试的顺序链（第一项即首选） */
+    hops: AiRouteHop[];
+    /** 被预检判定不会尝试的通道及原因（含仅思源模式、未配置 Key、公用池关闭等） */
+    blocked: AiRouteBlockedHop[];
+    aiSiyuanOnly: boolean;
+    allowPublicFree: boolean;
+    enableRuleFallback: boolean;
+    singleTimeoutMs: number;
+    totalBudgetMs: number;
+    /** 按当前预算估算的最坏耗时（不会超过总预算） */
+    worstCaseMs: number;
+    /** 整条链是否存在出机风险 */
+    leavesDevice: boolean;
+    summary: string;
+}
+
 /* ------------------------------------------------------------------------- */
 /* 1.1 推荐厂商与分级说明元数据契约 (Referrals & Tier Metadata)               */
 /* ------------------------------------------------------------------------- */
@@ -354,8 +414,8 @@ export const AI_TIER_DESCRIPTIONS: AiTierDescription[] = [
         themeColor: "#10b981",
         costTag: "由思源配置决定",
         costText: "由思源笔记「设置 ➔ AI」中的官方服务商或自定义配置计费，小驴套件不收取任何额外费用。",
-        privacyTag: "思源本地通道",
-        privacyText: "直接经由思源本地内置流式通道转发，与思源笔记官方隐私及安全策略完全一致。",
+        privacyTag: "供应商由思源设置决定",
+        privacyText: "请求经思源内置通道转发到你在思源「设置 ➔ AI」中选择的供应商；若选的是云端服务，内容会离开本机。",
         description: "小驴全家桶无缝复用思源全局模型配置，若您已在思源设置中配置了大模型，无需二次填写，自动优先调度。",
         bestFor: "已在思源笔记中配好 AI 模型的用户，零多余配置开箱即用。",
         setupGuide: "在思源笔记主界面点击「设置」➔「AI」启用并配置服务商即可。",
@@ -369,8 +429,8 @@ export const AI_TIER_DESCRIPTIONS: AiTierDescription[] = [
         themeColor: "#3b82f6",
         costTag: "低至 ¥0.001/千字 · 赠海量额度",
         costText: "硅基流动/百炼/智谱等主流平台新用户注册即赠送数百万至两千万额度，耗尽后极低成本按量扣费。",
-        privacyTag: "直连官方 · 自动脱敏",
-        privacyText: "直连模型官方服务地址，绝无第三方中间服务截留；外发前先在本地自动屏蔽手机号、身份证等敏感隐私信息。",
+        privacyTag: "直连官方 · 本地不脱敏",
+        privacyText: "直连你填写的模型服务地址，无第三方中转；但该通道不会在本地做脱敏，请勿把身份证号、手机号等敏感内容交给它。",
         description: "最高质量与最快响应首选！支持 DeepSeek-V3/R1、Qwen2.5 等业界前沿大模型，拟题质量与逻辑深度最佳。",
         bestFor: "追求题目拟制质量、高深度思考与稳定响应的日常高频用户。",
         setupGuide: "在下方推荐服务商列表中点击「一键填入配置」，然后填写您在该平台申请的 API Key 即可。",
@@ -399,24 +459,24 @@ export const AI_TIER_DESCRIPTIONS: AiTierDescription[] = [
         themeColor: "#f59e0b",
         costTag: "0 元免密即用",
         costText: "无需注册、无需绑定银行卡、无需填写任何密钥，即开即用公共免费通道。",
-        privacyTag: "强制本地隐私脱敏",
-        privacyText: "🛡️ 自动屏蔽敏感信息！外发前在本地自动遮盖人名、电话、邮箱、身份证与银行卡号。",
-        description: "即插即用的轻量通道（默认关闭，需在设置中手动开启并确认外发隐私提示后方可使用）。",
+        privacyTag: "仅本通道 · 外发前本地脱敏",
+        privacyText: "🛡️ 仅在请求发往公用池前于本地掩码身份证号、手机号、邮箱、银行卡号与 API Key（不包含人名识别）；公用池约 45 秒/次、100 次/天，超限返回 402。",
+        description: "即插即用的轻量应急通道（默认关闭，需在设置中手动开启并确认外发隐私提示后方可使用）；有严格限流，不是稳定的日常备用。",
         bestFor: "手动开启后用于轻量尝鲜与应急体验场景。",
         setupGuide: "默认关闭；需在设置中心手动勾选开启「公开免密免费通道」并确认提示后生效。",
     },
     {
         tier: 5,
         provider: "rule_fallback",
-        title: "第 5 级：本地规则离线保底",
-        shortTitle: "离线规则保底",
+        title: "第 5 级：本地规则离线草稿",
+        shortTitle: "离线规则草稿",
         icon: "⚡",
         themeColor: "#ec4899",
-        costTag: "0 成本 · 0 延迟",
+        costTag: "0 成本 · 无需网络",
         costText: "纯本地内置规则与模板引擎，不消耗任何外部资源与网络流量。",
         privacyTag: "100% 纯本地运行",
         privacyText: "完全在本地内存中运行，不发起任何网络请求。",
-        description: "终极可靠性保底！当网络中断、额度耗尽或超时时自动毫秒级接管，给出离线参考初稿。",
+        description: "在线通道全部失败或总预算（默认约 25 秒）耗尽后接管，返回本地离线草稿：ok:false + isFallback:true，不会冒充 AI 成功；插件会以「离线草稿」标记展示。",
         bestFor: "全场景断网防线，保障基础辅助能力随时可用。",
         setupGuide: "系统内嵌守护，无需任何配置，自动默默守护。",
     },
@@ -900,6 +960,82 @@ function isAbortLikeError(err: unknown, controller?: AbortController | null, ext
     const e = err as { name?: string; message?: string } | null | undefined;
     if (!e) return false;
     return e.name === "AbortError" || /aborted|abort/i.test(String(e.message || ""));
+}
+
+/**
+ * 总预算硬闸：把「整体 maxTotalTimeoutMs」变成真正的 AbortSignal，用来在单级 provider 内部就中断请求，
+ * 而不是只在每级开始前看一眼时间（旧实现最坏可拖到 ~37s）。
+ * 优先使用 AbortSignal.timeout（自带定时器，不占用额外的 setTimeout 句柄）；环境不支持时退化为旧的前置判断。
+ */
+function createBudgetGuard(maxTotalMs: number, externalSignal?: AbortSignal): {
+    signal?: AbortSignal;
+    exceeded: () => boolean;
+} {
+    const anySig = typeof AbortSignal !== "undefined" ? (AbortSignal as any) : null;
+    if (!anySig || typeof anySig.timeout !== "function") {
+        return { signal: externalSignal, exceeded: () => false };
+    }
+    let timeoutSignal: AbortSignal;
+    try {
+        timeoutSignal = anySig.timeout(Math.max(1, maxTotalMs)) as AbortSignal;
+    } catch {
+        return { signal: externalSignal, exceeded: () => false };
+    }
+    let combined: AbortSignal = timeoutSignal;
+    if (externalSignal) {
+        if (typeof anySig.any === "function") {
+            try {
+                combined = anySig.any([externalSignal, timeoutSignal]) as AbortSignal;
+            } catch {
+                combined = timeoutSignal;
+            }
+        } else {
+            // 老环境：用控制器把外部取消与预算超时合并，不额外创建定时器
+            const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+            if (controller) {
+                const onBudget = () => {
+                    try { controller.abort((timeoutSignal as any).reason); } catch { controller.abort(); }
+                };
+                const onExternal = () => {
+                    try { controller.abort((externalSignal as any).reason); } catch { controller.abort(); }
+                };
+                if (timeoutSignal.aborted) onBudget();
+                else if (typeof timeoutSignal.addEventListener === "function") timeoutSignal.addEventListener("abort", onBudget, { once: true });
+                if (externalSignal.aborted) onExternal();
+                else if (typeof externalSignal.addEventListener === "function") externalSignal.addEventListener("abort", onExternal, { once: true });
+                combined = controller.signal;
+            }
+        }
+    }
+    return {
+        signal: combined,
+        // 只有「预算到点」且「不是用户主动取消」才算预算用尽
+        exceeded: () => timeoutSignal.aborted === true && externalSignal?.aborted !== true,
+    };
+}
+
+function isLocalEndpointHost(hostname: string): boolean {
+    const h = String(hostname || "").trim().toLowerCase().replace(/^\[|\]$/g, "");
+    return h === "localhost" || h === "127.0.0.1" || h === "::1" || h === "0.0.0.0" || h.endsWith(".localhost") || h.endsWith(".local");
+}
+
+function classifyRouteEgress(endpoint: string, fallback: AiRouteEgress = "third_party"): AiRouteEgress {
+    const raw = String(endpoint || "").trim();
+    if (!raw) return fallback;
+    if (/^(local|rule|offline|inline):/i.test(raw)) return "local";
+    try {
+        const u = new URL(raw, "http://127.0.0.1");
+        if (isLocalEndpointHost(u.hostname)) return "local";
+        if (/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(u.hostname)) return "lan";
+        return "third_party";
+    } catch {
+        return fallback;
+    }
+}
+
+function resolveUserCustomChatEndpoint(baseUrl?: string): string {
+    const base = String(baseUrl || "https://api.siliconflow.cn/v1").replace(/\/+$/, "");
+    return base.endsWith("/chat/completions") ? base : `${base}/chat/completions`;
 }
 
 export interface SiyuanFetchFunc {
@@ -2051,6 +2187,10 @@ function bumpRouterAiConfigEpoch(reason = "router_config_changed", detail?: Reco
 }
 
 export class LvAiRouter {
+    /** 跨 bundle 复用共享实例的协议守卫字段 */
+    readonly lvAiRouterProtocol = LV_AI_ROUTER_PROTOCOL_VERSION;
+    readonly lvAiRouterProtocolId = LV_AI_ROUTER_PROTOCOL_ID;
+
     private config: AiRouterConfig;
     private siyuanProvider: SiyuanAiProvider;
     private userCustomProvider: UserCustomAiProvider;
@@ -2355,31 +2495,63 @@ export class LvAiRouter {
     static maskPiiText = maskPiiText;
 
     updateConfig(newConfig: Partial<AiRouterConfig>): void {
-        this.config = { ...this.config, ...newConfig };
-        if (newConfig.userCustom) {
-            this.userCustomProvider = new UserCustomAiProvider(this.config.userCustom, this.customFetchRef);
-        }
-        if (newConfig.ollama) {
-            this.ollamaProvider = new OllamaAiProvider(this.config.ollama, this.customFetchRef);
-        }
-        if (newConfig.publicFree) {
-            this.publicFreeProvider = new PublicFreeAiProvider(this.config.publicFree, this.customFetchRef);
-        }
-        this.cache.clear();
-        if (
+        const shouldBumpEpoch =
             newConfig.preferredProvider !== undefined ||
             newConfig.userCustom !== undefined ||
             newConfig.ollama !== undefined ||
             newConfig.publicFree !== undefined ||
-            newConfig.enableSiyuan !== undefined
-        ) {
-            bumpRouterAiConfigEpoch("router_update_config");
+            newConfig.enableSiyuan !== undefined;
+        this.applyConfig(newConfig, shouldBumpEpoch ? "router_update_config" : undefined);
+    }
+
+    /**
+     * 配置热更：外部（其他 bundle / 设置页）写入 localStorage 并广播 lv:ai-config-changed 后，
+     * 真正重读配置并重建各 Provider 实例，而不是只清缓存。
+     * 返回 false 表示本地没有共享配置（保持当前实例配置不变）。
+     */
+    reloadFromStorage(epoch?: number): boolean {
+        const storage = getSafeStorage();
+        let raw: string | null = null;
+        try {
+            raw = storage ? storage.getItem(LV_AI_ROUTER_STORAGE_KEY) : null;
+        } catch {
+            raw = null;
+        }
+        if (!raw) {
+            this.cache.clear();
+            this.lastKnownEpoch = typeof epoch === "number" ? epoch : getRouterKnownEpoch();
+            return false;
+        }
+        const fresh = loadAiRouterConfig();
+        this.applyConfig(fresh, undefined);
+        this.lastKnownEpoch = typeof epoch === "number" ? epoch : getRouterKnownEpoch();
+        return true;
+    }
+
+    private applyConfig(nextConfig: Partial<AiRouterConfig>, bumpReason?: string): void {
+        this.config = {
+            ...this.config,
+            ...nextConfig,
+            publicFree: { enabled: false, ...this.config.publicFree, ...(nextConfig.publicFree || {}) },
+        };
+        // 始终重建 Provider：配置热更时 endpoint/model/key 变化必须立刻生效
+        this.userCustomProvider = new UserCustomAiProvider(this.config.userCustom, this.customFetchRef);
+        this.ollamaProvider = new OllamaAiProvider(this.config.ollama, this.customFetchRef);
+        this.publicFreeProvider = new PublicFreeAiProvider(this.config.publicFree, this.customFetchRef);
+        this.cache.clear();
+        if (bumpReason) {
+            bumpRouterAiConfigEpoch(bumpReason);
         }
         this.lastKnownEpoch = getRouterKnownEpoch();
     }
 
     getConfig(): AiRouterConfig {
         return { ...this.config };
+    }
+
+    /** 只读预检：返回当前实例「实际会尝试的顺序链」，与 chat() 的瀑布顺序保持一致 */
+    describeRoute(query: AiRouteQuery = {}): AiRoutePlan {
+        return describeAiRoute(this.config, query);
     }
 
     /** 一键测试指定通道的连通性与响应延迟 */
@@ -2621,6 +2793,9 @@ export class LvAiRouter {
         const allowPublicFreeForReq = payload.allowPublicFree !== undefined
             ? (payload.allowPublicFree === true && this.config.publicFree?.enabled === true)
             : (this.config.publicFree?.enabled === true);
+        // 「强制纯离线规则」：显式选择规则通道（preferredProvider 或 preferredTier）时，永远给调用方一份可用的本地草稿。
+        // 保留 ok:false / isFallback:true 的诚实标记，但 content 必须非空，绝不能把用户丢进「未配置可用 AI」的空错误。
+        const forcedOffline = effectivePreferred === "rule_fallback" || payload.preferredTier === "rule_fallback";
 
         if (payload.signal?.aborted) {
             return {
@@ -2634,6 +2809,22 @@ export class LvAiRouter {
                 fallbackHistory,
             };
         }
+
+        if (forcedOffline) {
+            return this.buildOfflineDraft(payload, "forced_offline_rule", fallbackHistory, start);
+        }
+
+        // 总预算硬闸：把 maxTotalTimeoutMs 变成真正的 AbortSignal，在当前 provider 内部就中断（不再只在每级前检查）
+        const budget = createBudgetGuard(maxTotalTime, payload.signal);
+        const routePayload: AiChatPayload = budget.signal && budget.signal !== payload.signal
+            ? { ...payload, signal: budget.signal }
+            : payload;
+        const budgetResult = () => this.buildOfflineDraft(
+            routePayload,
+            `总预算 ${maxTotalTime}ms 已用尽，已中断在线通道并生成本地离线草稿`,
+            fallbackHistory,
+            start
+        );
 
         // 1. 尝试从 LRU 内存缓存中读取（仅针对非流式且未禁缓存的请求；按渠道/模型/层级隔离）
         const activeModelHint =
@@ -2686,7 +2877,14 @@ export class LvAiRouter {
                     latencyMs: 0,
                 });
             } else {
-                const res = await this.invokeSingleProvider(effectivePreferred, payload, singleTimeout);
+                const res = await this.invokeSingleProvider(effectivePreferred, routePayload, singleTimeout);
+                if (res.ok) {
+                    this.cache.set(cacheKey, res);
+                    return res;
+                }
+                if (budget.exceeded()) {
+                    return budgetResult();
+                }
                 if (payload.signal?.aborted) {
                     return {
                         ok: false,
@@ -2698,18 +2896,6 @@ export class LvAiRouter {
                         error: "aborted",
                         fallbackHistory,
                     };
-                }
-                if (effectivePreferred === "rule_fallback") {
-                    return {
-                        ...res,
-                        ok: false,
-                        isFallback: true,
-                        fallbackHistory,
-                    };
-                }
-                if (res.ok) {
-                    this.cache.set(cacheKey, res);
-                    return res;
                 }
                 fallbackHistory.push({
                     provider: effectivePreferred,
@@ -2742,6 +2928,9 @@ export class LvAiRouter {
 
         // 依次执行瀑布降级
         for (const providerType of pipeline) {
+            if (budget.exceeded()) {
+                return budgetResult();
+            }
             if (payload.signal?.aborted) {
                 return {
                     ok: false,
@@ -2758,7 +2947,18 @@ export class LvAiRouter {
                 break;
             }
 
-            const res = await this.invokeSingleProvider(providerType, payload, singleTimeout);
+            const res = await this.invokeSingleProvider(providerType, routePayload, singleTimeout);
+            if (res.ok) {
+                const finalResult: AiChatResult = {
+                    ...res,
+                    fallbackHistory: fallbackHistory.length > 0 ? fallbackHistory : undefined,
+                };
+                this.cache.set(cacheKey, finalResult);
+                return finalResult;
+            }
+            if (budget.exceeded()) {
+                return budgetResult();
+            }
             if (payload.signal?.aborted) {
                 return {
                     ok: false,
@@ -2771,14 +2971,6 @@ export class LvAiRouter {
                     fallbackHistory,
                 };
             }
-            if (res.ok) {
-                const finalResult: AiChatResult = {
-                    ...res,
-                    fallbackHistory: fallbackHistory.length > 0 ? fallbackHistory : undefined,
-                };
-                this.cache.set(cacheKey, finalResult);
-                return finalResult;
-            }
 
             fallbackHistory.push({
                 provider: providerType,
@@ -2787,6 +2979,9 @@ export class LvAiRouter {
             });
         }
 
+        if (budget.exceeded()) {
+            return budgetResult();
+        }
         if (payload.signal?.aborted) {
             return {
                 ok: false,
@@ -2802,17 +2997,10 @@ export class LvAiRouter {
 
         // 4. 终极兜底：本地轻量规则引擎（显式标记 isFallback: true 且 ok: false，绝不冒充真实 AI 成功）
         if (this.config.enableRuleFallback !== false) {
-            const fallbackRes = this.ruleFallbackProvider.call(payload);
-            const finalResult: AiChatResult = {
-                ...fallbackRes,
-                ok: false,
-                isFallback: true,
-                error: fallbackHistory.length > 0
-                    ? `在线通道不可用 (${fallbackHistory.map((h) => `[${resolveProviderDisplayName(h.provider)}]: ${h.error}`).join("；")})，已生成本地离线初稿`
-                    : "offline_rule_fallback",
-                fallbackHistory,
-            };
-            return finalResult;
+            const reason = fallbackHistory.length > 0
+                ? `在线通道不可用 (${fallbackHistory.map((h) => `[${resolveProviderDisplayName(h.provider)}]: ${h.error}`).join("；")})，已生成本地离线初稿`
+                : "offline_rule_fallback";
+            return this.buildOfflineDraft(routePayload, reason, fallbackHistory, start);
         }
 
         return {
@@ -2823,6 +3011,41 @@ export class LvAiRouter {
             model: "none",
             latencyMs: Date.now() - start,
             error: `全部 AI 通道调用失败：${fallbackHistory.map((h) => `[${resolveProviderDisplayName(h.provider)}]: ${h.error}`).join("；")}`,
+            fallbackHistory,
+        };
+    }
+
+    /**
+     * 生成永远可用的本地离线规则草稿：
+     * - 诚实标记 ok:false / isFallback:true / provider:"rule_fallback"（绝不冒充真实 AI 成功）；
+     * - 但 content 必须非空，规则引擎异常时也要给出最小草稿，保证调用方永远有东西可展示。
+     */
+    private buildOfflineDraft(
+        payload: AiChatPayload,
+        reason: string,
+        fallbackHistory: Array<{ provider: AiProviderType; error: string; latencyMs: number }>,
+        start: number
+    ): AiChatResult {
+        let content = "";
+        try {
+            const draft = this.ruleFallbackProvider.call(payload);
+            content = typeof draft.content === "string" ? draft.content : "";
+        } catch {
+            content = "";
+        }
+        if (!content.trim()) {
+            const lastUserText = [...(payload.messages || [])].reverse().find((m) => m.role === "user")?.content || "";
+            const cleanText = String(lastUserText).replace(/<[^>]+>/g, "").trim().slice(0, 120);
+            content = `[离线草稿] 在线 AI 暂不可用，已记录你的请求：${cleanText || "（空请求）"}`;
+        }
+        return {
+            ok: false,
+            isFallback: true,
+            content,
+            provider: "rule_fallback",
+            model: "local-heuristic-engine",
+            latencyMs: Date.now() - start,
+            error: reason,
             fallbackHistory,
         };
     }
@@ -2874,6 +3097,209 @@ function resolveProviderDisplayName(provider: string): string {
 }
 
 export const LV_AI_ROUTER_STORAGE_KEY = "lv_ai_router_config_v1";
+
+const AI_ROUTE_TIER_META: Record<AiProviderType, { tier: 1 | 2 | 3 | 4 | 5; tierName: string }> = {
+    siyuan: { tier: 1, tierName: "思源内核智能体" },
+    user_custom: { tier: 2, tierName: "自配商用 Key" },
+    ollama: { tier: 3, tierName: "本地 Ollama" },
+    public_free: { tier: 4, tierName: "免费公用池" },
+    rule_fallback: { tier: 5, tierName: "离线规则兜底" },
+};
+
+function buildRouteHop(
+    provider: AiProviderType,
+    config: AiRouterConfig,
+    query: AiRouteQuery
+): AiRouteHop {
+    const meta = AI_ROUTE_TIER_META[provider];
+    const base = { provider, tier: meta.tier, tierName: meta.tierName };
+    switch (provider) {
+        case "siyuan":
+            return {
+                ...base,
+                endpoint: "POST /api/ai/editor/chat（老宿主回退 /api/ai/chat）",
+                model: "思源当前启用的智能体模型",
+                egress: "provider_dependent",
+                leavesDevice: true,
+                configured: null,
+                requiresKey: false,
+                note: "需在思源「设置 → AI」启用模型；实际供应商由思源决定，可能为云端",
+            };
+        case "user_custom": {
+            const endpoint = resolveUserCustomChatEndpoint(config.userCustom?.baseUrl);
+            const egress = classifyRouteEgress(endpoint, "third_party");
+            const explicitKey = typeof config.userCustom?.apiKey === "string" ? config.userCustom.apiKey.trim() : "";
+            const hasKey = resolveTier2ApiKey(config.userCustom?.apiKey, query.source).length > 3;
+            return {
+                ...base,
+                endpoint,
+                model: config.userCustom?.model || "Qwen/Qwen2.5-7B-Instruct",
+                egress,
+                leavesDevice: egress === "third_party",
+                configured: hasKey,
+                requiresKey: true,
+                sharedKey: hasKey && explicitKey.length <= 3,
+                note: hasKey ? undefined : "未配置 API Key，会快速失败后继续降级",
+            };
+        }
+        case "ollama": {
+            const endpoint = (config.ollama?.baseUrl || "http://127.0.0.1:11434").replace(/\/+$/, "");
+            const egress = classifyRouteEgress(endpoint, "local");
+            return {
+                ...base,
+                endpoint,
+                model: config.ollama?.model || "自动嗅探本机已拉取模型",
+                egress,
+                leavesDevice: egress !== "local",
+                configured: null,
+                requiresKey: false,
+                note: "需本机 Ollama 运行且已拉取模型（运行时探测）",
+            };
+        }
+        case "public_free": {
+            const endpoint = (config.publicFree?.endpoint || "https://text.pollinations.ai").replace(/\/+$/, "");
+            return {
+                ...base,
+                endpoint,
+                model: config.publicFree?.fallbackModel || "pollinations-public-tier",
+                egress: "third_party",
+                leavesDevice: true,
+                configured: config.publicFree?.enabled === true,
+                requiresKey: false,
+                note: "外发前本地 PII 脱敏；默认关闭，需全局开关 + 请求级 allowPublicFree",
+            };
+        }
+        case "rule_fallback":
+        default:
+            return {
+                ...base,
+                endpoint: "local://lv-rule-engine",
+                model: "local-heuristic-engine",
+                egress: "local",
+                leavesDevice: false,
+                configured: true,
+                requiresKey: false,
+                note: "纯本地启发式规则，ok:false / isFallback:true 诚实标记",
+            };
+    }
+}
+
+/**
+ * 只读去向预检：返回「实际会尝试的顺序链」及被阻断通道的原因。
+ * 与 chat() 的瀑布顺序严格一致，供打卡/考试/闪卡/管家/罗盘做去向标签与预检，禁止各插件自行猜测。
+ * 不发任何网络请求，不修改配置。
+ */
+export function describeAiRoute(config?: AiRouterConfig, query: AiRouteQuery = {}): AiRoutePlan {
+    // 省略 config 时读取当前共享实例配置（仍是只读，不触碰网络/存储写入）
+    const cfg: AiRouterConfig = config && typeof config === "object"
+        ? config
+        : (sharedRouterInstance ? sharedRouterInstance.getConfig() : {});
+    const source = query.source;
+    const preferred = query.preferredProvider || cfg.preferredProvider;
+    const forcedOffline = preferred === "rule_fallback" || query.preferredTier === "rule_fallback";
+    let aiSiyuanOnly = false;
+    try {
+        aiSiyuanOnly = resolveAiGateBridge().getLvEcosystemToggles().aiSiyuanOnly === true;
+    } catch {
+        aiSiyuanOnly = false;
+    }
+    const allowPublicFree = query.allowPublicFree === undefined
+        ? cfg.publicFree?.enabled === true
+        : (query.allowPublicFree === true && cfg.publicFree?.enabled === true);
+    const singleTimeoutMs = cfg.defaultTimeoutMs || 12000;
+    const totalBudgetMs = cfg.maxTotalTimeoutMs || 25000;
+    const enableRuleFallback = cfg.enableRuleFallback !== false;
+
+    const hops: AiRouteHop[] = [];
+    const blocked: AiRouteBlockedHop[] = [];
+    const makeHop = (provider: AiProviderType) => buildRouteHop(provider, cfg, query);
+    const block = (provider: AiProviderType, reason: string) => blocked.push({ ...makeHop(provider), blockedReason: reason });
+    const add = (provider: AiProviderType) => hops.push(makeHop(provider));
+
+    if (forcedOffline) {
+        add("rule_fallback");
+        for (const p of ["siyuan", "user_custom", "ollama", "public_free"] as AiProviderType[]) {
+            block(p, "已选择「强制纯离线规则」，不会尝试任何在线通道");
+        }
+    } else {
+        let policyAborted = false;
+        if (preferred) {
+            const isExternalPref = preferred === "user_custom" || preferred === "ollama" || preferred === "public_free";
+            if (isExternalPref && aiSiyuanOnly) {
+                // chat() 里隐私闸门是抛异常直接穿出，不会降级到思源/规则，这里必须如实描述
+                policyAborted = true;
+                block(preferred, "已开启「仅允许思源本体 AI」：外部通道会被隐私闸门拦截并直接报错（ai_siyuan_only），不会降级");
+            } else if (preferred === "public_free" && !allowPublicFree) {
+                block(preferred, "免密公用池未启用（全局开关或请求级 allowPublicFree 为 false）");
+            } else {
+                add(preferred);
+            }
+        }
+
+        // 与 chat() 的默认瀑布顺序一致：思源 → 用户 Key → Ollama → 公用池；仅思源模式绝不加入外部通道
+        if (policyAborted) {
+            for (const p of ["siyuan", "user_custom", "ollama", "public_free", "rule_fallback"] as AiProviderType[]) {
+                if (blocked.some((b) => b.provider === p)) continue;
+                block(p, "首选外部通道被隐私闸门拦截，整次调用直接失败（不会降级）");
+            }
+        } else {
+            if (preferred !== "siyuan") {
+                if (cfg.enableSiyuan === false) {
+                    block("siyuan", "思源内置智能体已关闭（enableSiyuan=false）");
+                } else {
+                    add("siyuan");
+                }
+            }
+
+            if (!aiSiyuanOnly && preferred !== "user_custom") {
+                const hasKey = resolveTier2ApiKey(cfg.userCustom?.apiKey, source).length > 3;
+                if (hasKey) add("user_custom");
+                else block("user_custom", "未配置用户 API Key（不会进入默认瀑布）");
+            } else if (aiSiyuanOnly && preferred !== "user_custom") {
+                block("user_custom", "已开启「仅允许思源本体 AI」：外部通道被拦截");
+            }
+
+            if (!aiSiyuanOnly && preferred !== "ollama") {
+                if (cfg.ollama?.enabled === false) block("ollama", "本地 Ollama 已在设置中关闭");
+                else add("ollama");
+            } else if (aiSiyuanOnly && preferred !== "ollama") {
+                block("ollama", "已开启「仅允许思源本体 AI」：外部通道被拦截");
+            }
+
+            if (preferred !== "public_free") {
+                if (aiSiyuanOnly) block("public_free", "已开启「仅允许思源本体 AI」：外发通道被拦截");
+                else if (!allowPublicFree) block("public_free", "免密公用池未启用（默认关闭）");
+                else add("public_free");
+            }
+
+            if (enableRuleFallback) add("rule_fallback");
+            else block("rule_fallback", "本地规则兜底已关闭（enableRuleFallback=false）");
+        }
+    }
+
+    return {
+        protocol: LV_AI_ROUTER_PROTOCOL_ID,
+        forcedOffline,
+        effectivePreferred: preferred,
+        hops,
+        blocked,
+        aiSiyuanOnly,
+        allowPublicFree,
+        enableRuleFallback,
+        singleTimeoutMs,
+        totalBudgetMs,
+        worstCaseMs: forcedOffline ? 0 : Math.min(totalBudgetMs, hops.length * singleTimeoutMs),
+        leavesDevice: hops.some((h) => h.leavesDevice),
+        summary: forcedOffline
+            ? "强制纯离线：本地规则草稿"
+            : (hops.length > 0
+                ? hops.map((h) => h.tierName).join(" → ")
+                : (blocked.length > 0 && /隐私闸门拦截并直接报错/.test(blocked[0]?.blockedReason ?? "")
+                    ? "会被隐私闸门拦截：本次调用直接失败，无降级"
+                    : "无可用通道")),
+    };
+}
+
 
 function getSafeStorage(): any {
     try {
@@ -3087,15 +3513,71 @@ export function saveAiRouterConfig(config: AiRouterConfig): void {
 }
 
 let sharedRouterInstance: LvAiRouter | null = null;
+let sharedRouterConfigWatchAttached = false;
+
+function isCompatibleSharedRouter(candidate: any): candidate is LvAiRouter {
+    if (!candidate || typeof candidate.chat !== "function") return false;
+    if (typeof candidate.describeRoute !== "function") return false;
+    const protocol = Number(candidate.lvAiRouterProtocol);
+    return Number.isFinite(protocol) && protocol >= LV_AI_ROUTER_PROTOCOL_VERSION;
+}
+
+function mountSharedRouterGlobal(router: LvAiRouter): void {
+    if (typeof window === "undefined") return;
+    const w = window as any;
+    const prev = w.__LV_AI_ROUTER__;
+    if (prev && prev !== router) {
+        // 协议版本守卫：旧 bundle 挂的实例不兼容时记录下来，便于诊断，但不阻断当前实现
+        w.__LV_AI_ROUTER_PROTOCOL_CONFLICT__ = {
+            previousProtocol: prev?.lvAiRouterProtocol ?? null,
+            expectedProtocol: LV_AI_ROUTER_PROTOCOL_VERSION,
+            at: Date.now(),
+        };
+    }
+    w.__LV_AI_ROUTER__ = router;
+    w.getSharedAiRouter = getSharedAiRouter;
+    w.describeAiRoute = describeAiRoute;
+}
+
+/**
+ * 配置热更监听：其他 bundle / 设置页写入共享配置并广播 lv:ai-config-changed 时，
+ * 共享实例重读配置并重建 Provider（不只是清缓存）。
+ * 自身 updateConfig 触发的广播带 reason=router_update_config，跳过，避免回读覆盖内存配置。
+ */
+function attachSharedRouterConfigWatch(): void {
+    if (sharedRouterConfigWatchAttached) return;
+    if (typeof window === "undefined" || typeof window.addEventListener !== "function") return;
+    window.addEventListener("lv:ai-config-changed", (ev: Event) => {
+        const router = sharedRouterInstance;
+        if (!router) return;
+        const detail = (ev as CustomEvent<{ epoch?: number; reason?: string }>)?.detail;
+        if (detail?.reason === "router_update_config") return;
+        router.reloadFromStorage(typeof detail?.epoch === "number" ? detail.epoch : undefined);
+    });
+    sharedRouterConfigWatchAttached = true;
+}
 
 export function getSharedAiRouter(config?: AiRouterConfig): LvAiRouter {
     if (!sharedRouterInstance) {
-        const initialConfig = config || loadAiRouterConfig();
-        sharedRouterInstance = new LvAiRouter(initialConfig);
+        const w = typeof window !== "undefined" ? (window as any) : null;
+        const external = w?.__LV_AI_ROUTER__;
+        if (isCompatibleSharedRouter(external)) {
+            // 跨 bundle 复用：已有同协议版本的共享实例就直接复用，避免同一页面多个路由器各自缓存/超时
+            sharedRouterInstance = external;
+        } else {
+            sharedRouterInstance = new LvAiRouter(config || loadAiRouterConfig());
+            mountSharedRouterGlobal(sharedRouterInstance);
+        }
+        attachSharedRouterConfigWatch();
     } else if (config) {
         sharedRouterInstance.updateConfig(config);
     }
     return sharedRouterInstance;
+}
+
+/** 只读去向预检快捷入口：可直接用共享实例当前配置（供打卡/考试/闪卡/管家/罗盘统一调用） */
+export function describeSharedAiRoute(query: AiRouteQuery = {}): AiRoutePlan {
+    return getSharedAiRouter().describeRoute(query);
 }
 
 export function ensureSharedAiHubMounted(): any {
@@ -3118,6 +3600,9 @@ export function ensureSharedAiHubMounted(): any {
 if (typeof window !== "undefined") {
     (window as any).LvAiRouter = LvAiRouter;
     (window as any).getSharedAiRouter = getSharedAiRouter;
+    (window as any).describeAiRoute = describeAiRoute;
+    (window as any).describeSharedAiRoute = describeSharedAiRoute;
+    (window as any).LV_AI_ROUTER_PROTOCOL_VERSION = LV_AI_ROUTER_PROTOCOL_VERSION;
     (window as any).loadAiRouterConfig = loadAiRouterConfig;
     (window as any).saveAiRouterConfig = saveAiRouterConfig;
     (window as any).saveTier2SecretToHost = saveTier2SecretToHost;

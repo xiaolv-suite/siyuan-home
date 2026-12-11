@@ -1,4 +1,4 @@
-> **Production Readiness**: **v2026.12.11** is guarded by 247+ test suites (1,603+ automated tests) and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
+> **Production Readiness**: **v2026.12.12** is guarded by 247+ test suites (1,603+ automated tests) and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
 
 <div align="center">
 
@@ -10,7 +10,7 @@
 **Private Family Archive · Member-Centric Perspective · Fact-Derived Expiry Reminders · Closed-Loop Action Workflow**
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.11-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.12-blue)](./CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-1%2C603%2B%20passed-brightgreen)](./CHANGELOG.md)
 [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -27,14 +27,14 @@
 
 ---
 
-## 🚀 What's New in v2026.12.11 (2026-12-10 Ledger & Cold-Start Fix Release)
+## 🚀 What's New in v2026.12.12 (2026-12-11 Memo Dedupe & Encrypted-Notebook Admission Release)
 
-- **Ledger column drift (P0)**: after 388/393 column IDs went stale, real IDs are back-filled by column name; scans run `ensureColumnMappings` first and adoption reconciles ghost columns, so ledger/search/overview no longer read empty.
-- **Cold-start overlays (P1)**: TabPanel consumes `pendingOverlay` and top-bar/command entries use `requestOverlay`, so deep links open the target panel on the first click.
-- **Home→Check-in records per member (P1)**: unbound members are skipped instead of falling back to `home_*`; bound members write their own item; legacy global bindings match nobody; `complete` no longer creates default items.
-- **Guest export guard (P1)**: vcf export and opening member documents from cards/ledger are disabled in guest mode.
-- **Legacy diary cleanup (P1)**: validate with `getHPathByID` before deleting by path, ending block-not-found errors.
-- **Ecosystem base (lv-kit)**: the daily activity digest now writes native SiYuan refs `((blockId "anchor"))` instead of raw Markdown-link text; today's activity is persisted per day so a restart does not reset it; the omnisearch provider timeout is raised to 2.5s with timeouts counted separately; the restore wizard now states that it overwrites from the chosen snapshot and backs up local data first.
+- **No duplicate memos (P1-6)**: an open memo with the same title, date and cadence is no longer stored twice; you get "the same memo already exists" and a pointer to the original.
+- **One-time merge of historical duplicates**: on load, open memos with the same title/date/cadence are merged into one — postpone, pin, snooze and breakdown state move to the kept memo first, then the duplicates are removed. Fewer memos after the upgrade is expected.
+- **Mobile overlays no longer covered**: when the quick-note or bookkeeping sheet opens, notification banners drop a layer, the bottom nav yields and scroll space is reserved, so sheets are no longer pinned by banners or clipped by the tab bar.
+- **3.9 encrypted-notebook admission**: writing memos, diary entries, attachments and OCR results into a locked notebook now shows a readable prompt and stops, instead of leaving half-written content or a raw kernel error code.
+- **AI analysis works again**: AI now uses the shared ecosystem router (the old code read the wrong object, so analysis often returned nothing); the block context menu also collapses into a single "🏠 Lv Home" submenu and stops showing raw keys.
+- **Ecosystem base (lv-kit)**: AI routing moves to protocol v2 with one shared router instance per page; the overall wait is now a real hard budget instead of open-ended waiting; a new read-only destination preflight shows each plugin's real first hop and whether data leaves the device; tier 5 is fixed to the "offline rule draft" label; tier copy drops over-promises (tier 4 documents ~45s per call and a 100/day cap).
 
 ![Live Demo](assets/demo-siyuan-home.webp)
 

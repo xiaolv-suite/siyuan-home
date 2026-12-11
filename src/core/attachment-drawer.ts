@@ -7,6 +7,7 @@ import { assetHref, downloadAsset, isImageAsset, isEncryptedNotebookAsset, compr
 import { capturePhotoFromDevice } from "./camera-capture";
 import { bindDialogA11y } from "./dialog-a11y";
 import { getOCRConfig, getImageOCRText, recognizeAsset, isKernelError, isRequestAborted, setCellResilient, uploadAsset } from "./siyuan";
+import { isEncryptedNotebookError, encryptedNotebookBlockedMessage } from "./encrypted-notebook";
 import { confirm } from "@/libs/dialog";
 import { ensureLvAiThinkingReady, lvLaunchpad, mountLvAiThinkingCard } from "@/libs/lv-notice-kit";
 import { uiIcon } from "@/ui/icons";
@@ -122,7 +123,8 @@ export function renderAttachmentDrawerSection(options: AttachmentDrawerSectionOp
                 showOCRGuide();
             }
         } catch (error) {
-            if (isKernelError(error)) showOCRGuide();
+            if (isEncryptedNotebookError(error)) showMessageFn(encryptedNotebookBlockedMessage(error.notebookName, t), 6000, "error");
+            else if (isKernelError(error)) showOCRGuide();
             else showMessageFn(t("ledger.ocrConfigFailed").replace("${msg}", errMsg(error)), 7000, "error");
         } finally {
             button.disabled = false;
@@ -162,6 +164,10 @@ export function renderAttachmentDrawerSection(options: AttachmentDrawerSectionOp
             } catch (error) {
                 if (thinking.aborted || isRequestAborted(error)) {
                     showMessageFn("已取消图片 OCR 识别", 2000, "info");
+                    return;
+                }
+                if (isEncryptedNotebookError(error)) {
+                    showMessageFn(encryptedNotebookBlockedMessage(error.notebookName, t), 6000, "error");
                     return;
                 }
                 showMessageFn(t("ledger.ocrFailed").replace("${msg}", errMsg(error)), 7000, "error");

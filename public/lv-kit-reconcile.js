@@ -244,7 +244,7 @@ var __LV_KIT_CHUNK_EXPORT__=(()=>{var fe=Object.defineProperty;var Fe=Object.get
 - 同步冲突文档：${l} 篇
 - 跨笔记本孤立日记：${s} 篇
 - 健康评分：${f} 分
-请用简练、专业、鼓励性的两句话（不超过80字）向用户给出宏观评价与处置重心：`,h=R.LvAiRouter||R.__LV_AI_ROUTER__;if(h&&typeof h.chat=="function"){let N=await h.chat({messages:[{role:"user",content:c}],taskType:"summary",signal:t?.signal});if(t?.signal?.aborted)throw new Error("AI request aborted");N.ok&&N.content&&(u=N.content.trim())}!u&&!t?.signal?.aborted&&(u=await Oe(c,t?.signal))}catch(c){if(t?.signal?.aborted)throw c}if(t?.signal?.aborted)throw new Error("AI request aborted");u||(u=f>=90?"全库数据架构基本健康，仅有少量零星空壳或历史分叉，处置后即可达到极简纯净状态。":"检测到多端同步分叉或部分误建空壳，建议优先一键清理 0 字空壳，并对冲突文档执行增量合并。");let A=`
+请用简练、专业、鼓励性的两句话（不超过80字）向用户给出宏观评价与处置重心：`,h=typeof R<"u"?R.getSharedAiRouter?.()||R.__LV_AI_ROUTER__:null;if(h&&typeof h.chat=="function"){let N=await h.chat({messages:[{role:"user",content:c}],taskType:"summary",signal:t?.signal});if(t?.signal?.aborted)throw new Error("AI request aborted");N.ok&&N.content&&(u=N.content.trim())}!u&&!t?.signal?.aborted&&(u=await Oe(c,t?.signal))}catch(c){if(t?.signal?.aborted)throw c}if(t?.signal?.aborted)throw new Error("AI request aborted");u||(u=f>=90?"全库数据架构基本健康，仅有少量零星空壳或历史分叉，处置后即可达到极简纯净状态。":"检测到多端同步分叉或部分误建空壳，建议优先一键清理 0 字空壳，并对冲突文档执行增量合并。");let A=`
             <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px;">
                 <div style="font-size:24px;font-weight:800;color:${f>=85?"#10b981":f>=70?"#f59e0b":"#ef4444"};">
                     ${f}<span style="font-size:12px;font-weight:600;opacity:.8;">/100分</span>

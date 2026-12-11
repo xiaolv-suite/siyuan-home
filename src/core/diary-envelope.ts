@@ -31,6 +31,7 @@ import {
     KernelError,
     type NotebookInfo,
 } from "./siyuan";
+import { assertBlockAcceptsTags } from "./encrypted-notebook";
 import {
     ensureXiaolvDiaryZone,
     findTodayDailyNoteProbe,
@@ -502,20 +503,24 @@ export function createSiyuanDiaryTransport(plugin?: { data?: Record<string, unkn
         appendBlock: (parentID, data, dataType) =>
             dataType === "dom"
                 ? appendBlockDom(parentID, data)
-                : import("./siyuan-transport").then((m) =>
-                      m.post<any>("/api/block/appendBlock", { dataType: "markdown", parentID, data }, { retries: 0 }),
+                : assertBlockAcceptsTags(parentID, data).then(() =>
+                      import("./siyuan-transport").then((m) =>
+                          m.post<any>("/api/block/appendBlock", { dataType: "markdown", parentID, data }, { retries: 0 }),
+                      ),
                   ),
         insertBlock: (previousID, data, dataType, parentID) =>
-            import("./siyuan-transport").then((m) =>
-                m.post<any>(
-                    "/api/block/insertBlock",
-                    {
-                        dataType: dataType === "dom" ? "dom" : "markdown",
-                        previousID,
-                        ...(parentID ? { parentID } : {}),
-                        data,
-                    },
-                    { retries: 0 },
+            assertBlockAcceptsTags(parentID || previousID, data).then(() =>
+                import("./siyuan-transport").then((m) =>
+                    m.post<any>(
+                        "/api/block/insertBlock",
+                        {
+                            dataType: dataType === "dom" ? "dom" : "markdown",
+                            previousID,
+                            ...(parentID ? { parentID } : {}),
+                            data,
+                        },
+                        { retries: 0 },
+                    ),
                 ),
             ),
         getChildBlocks: (id) =>

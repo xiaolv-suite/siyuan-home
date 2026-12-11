@@ -132,6 +132,8 @@ export interface Reminder {
     level: ReminderLevel;
     /** 规则类型（H05 完成语义分派；adhoc 备忘视为 oneoff。旧缓存可能缺失） */
     kind?: ReminderKind;
+    /** 备忘周期（仅 adhoc）：去重按「同标题 + 同日期 + 同周期语义」判等（topic#100 P1-6） */
+    cycle?: string;
     /** anniversary 农历标记（dueDate 为下次农历对应的公历日期；卡片显示 🌙） */
     lunar?: boolean;
     /** 本事项的多档提前提醒割点（如 [30,14,7,1]；缺省时回退 schema/leadDays） */

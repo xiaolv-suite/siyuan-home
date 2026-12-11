@@ -13,7 +13,7 @@ import { exportHomeSnapshot, restoreHomeSnapshotMerge } from "@/core/vault-adapt
 import { formatUserKernelError } from "@/core/siyuan-transport";
 import { canGuestAccessModule, redactMemberForGuest, redactTextForGuest } from "@/core/guest-redaction";
 
-const PLUGIN_VERSION = typeof __PLUGIN_VERSION__ !== "undefined" ? __PLUGIN_VERSION__ : "2026.12.11";
+const PLUGIN_VERSION = typeof __PLUGIN_VERSION__ !== "undefined" ? __PLUGIN_VERSION__ : "2026.12.12";
 
 export class LaunchpadController {
     private readonly plugin: any;

@@ -1502,6 +1502,19 @@
     position: fixed;
 }
 
+/* topic#100 P1 弹层层叠让位（.lv-modal 打开期间由 sheet-layer 打 body 标记）：
+   1) 统一通知横幅 #lv-notice-host 由 kit 内联写入 z-index ≥ 1200，实测 390×844 会
+      完整盖住「快速记录」标题与两个主选项；压到遮罩（--lv-z-mask 250）之下即随背景一起退后。
+   2) 固定在视口底的移动导航会压住弹层底部动作区最后一行（「保存并继续」只露半行），
+      弹层打开期间让位；关闭后自动恢复，不改变常态布局。
+   两条都用 !important：z-index 由 kit 内联写入；导航的 display 由容器断点规则写死。 */
+body.lv-home-sheet-open #lv-notice-host {
+    z-index: 200 !important;
+}
+body.lv-home-sheet-open .lv-mobile-bottom-nav {
+    display: none !important;
+}
+
 /* topic#75 第一批：手机端尺度 token（仅移动宿主作用域）。 */
 .lv-mobile-host,
 .b3-dialog--lvmobile {

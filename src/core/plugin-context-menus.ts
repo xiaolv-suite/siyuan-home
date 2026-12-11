@@ -113,9 +113,11 @@ export function registerPluginContextMenus(options: PluginContextMenusOptions): 
         const text = getCleanBlockText(blockEl);
         if (!text) return;
 
+        // 块菜单三级化：宿主「插件」二级 → 「小驴管家」→ 具体收录目标（只展开一层）
         menu.addItem({
+            type: "submenu",
             icon: "iconLvHome",
-            label: "🏠 " + (i18n.butler ?? "小驴管家") + "：收录本块",
+            label: "🏠 " + (i18n.butler ?? "小驴管家"),
             submenu: ([
                 { id: "snippets", labelKey: "capture.toSnippets", icon: "iconPaperclip" },
                 { id: "address", labelKey: "capture.toAddress", icon: "iconLocation" },

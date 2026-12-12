@@ -1,4 +1,4 @@
-> **Production Readiness**: **v2026.12.13** is guarded by 247+ test suites (1,603+ automated tests) and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
+> **Production Readiness**: **v2026.12.14** is guarded by 247+ test suites (1,603+ automated tests) and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
 
 <div align="center">
 
@@ -10,7 +10,7 @@
 **Private Family Archive · Member-Centric Perspective · Fact-Derived Expiry Reminders · Closed-Loop Action Workflow**
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.13-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.14-blue)](./CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-1%2C603%2B%20passed-brightgreen)](./CHANGELOG.md)
 [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -27,18 +27,19 @@
 
 ---
 
-## 🚀 What's New in v2026.12.13 (Unified Version & Ecosystem Sync Release)
+## 🚀 What's New in v2026.12.14 (CSV Five-State Receipts, Uncertain Reminder Renewal & Lazy AI Router)
 
-> This release is a unified version number and ecosystem sync; this plugin has no functional changes. Features carry over from 2026.12.12.
+> This release closes out Wave 1: imports and renewals separate "definitely failed" from "result unknown", and the shared AI router mounts lazily in the background.
 
-### Features carried over from v2026.12.12
+### Highlights in v2026.12.14
 
-- **No duplicate memos (P1-6)**: an open memo with the same title, date and cadence is no longer stored twice; you get "the same memo already exists" and a pointer to the original.
-- **One-time merge of historical duplicates**: on load, open memos with the same title/date/cadence are merged into one — postpone, pin, snooze and breakdown state move to the kept memo first, then the duplicates are removed. Fewer memos after the upgrade is expected.
-- **Mobile overlays no longer covered**: when the quick-note or bookkeeping sheet opens, notification banners drop a layer, the bottom nav yields and scroll space is reserved, so sheets are no longer pinned by banners or clipped by the tab bar.
-- **3.9 encrypted-notebook admission**: writing memos, diary entries, attachments and OCR results into a locked notebook now shows a readable prompt and stops, instead of leaving half-written content or a raw kernel error code.
-- **AI analysis works again**: AI now uses the shared ecosystem router (the old code read the wrong object, so analysis often returned nothing); the block context menu also collapses into a single "🏠 Lv Home" submenu and stops showing raw keys.
-- **Ecosystem base (lv-kit)**: AI routing moves to protocol v2 with one shared router instance per page; the overall wait is now a real hard budget instead of open-ended waiting; a new read-only destination preflight shows each plugin's real first hop and whether data leaves the device; tier 5 is fixed to the "offline rule draft" label; tier copy drops over-promises (tier 4 documents ~45s per call and a 100/day cap).
+- **CSV import five-state receipt**: the receipt separates succeeded / partial / pending / failed / already-exists and reports original CSV row numbers; only rows confirmed as not created are safe to retry — partial and pending rows may already be on disk and need a manual check.
+- **Unknown write results become "pending"**: when a batch write fails on a network/timeout error that cannot prove whether data landed, the rows are marked pending and never retried automatically; reminder renewal likewise distinguishes "save result pending" from a save failure.
+- **More reliable renewal receipt**: success shows a toast before refreshing the list, and a refresh failure no longer flips into "save failed"; the renew button and dialog expose `aria-busy` to prevent double clicks.
+- **Ledger rebuild error attribution**: transient errors (timeout / network / superseded request) are separated from a missing ledger, and the former shows a retryable banner instead of telling users to rebuild.
+- **Lazy AI router for standalone installs**: 45 seconds after onload the plugin warms the shared AI router with a dynamic import, without blocking first paint; if mounting fails it falls back to SiYuan's native SSE, so analysis no longer silently returns nothing without sibling plugins.
+- **Memo-dedupe snapshot restore attribution**: a corrupt snapshot is no longer disguised as "no backup"; corrupt / empty / other errors each get their own receipt.
+- **3.9 encrypted-notebook shared guard**: the service layer delegates to the WO-01 `lv-encrypted-notebook` implementation, reports the encrypted-notebook reason and stops the write.
 
 ![Live Demo](assets/demo-siyuan-home.webp)
 

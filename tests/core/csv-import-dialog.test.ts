@@ -3,6 +3,9 @@ import {
     executeCsvPlannedRows,
     extractBillHashTag,
     openCsvImportDialog,
+    csvImportRetryRows,
+    csvImportReceiptNeedsReview,
+    formatCsvImportReceipt,
 } from "@/core/csv-import-dialog";
 import { planBillCsvImport } from "@/core/bill-csv";
 import { setTransport } from "@/core/siyuan";
@@ -135,5 +138,209 @@ describe("csv-import-dialog (CSV批量导入向导弹窗)", () => {
         });
         expect(res2.ok).toBe(1);
         expect(storedRows).toHaveLength(3);
+    });
+
+    it("负向：分批写入网络失败记 pending（可能已落盘），绝不冒充 failed 自动重试", async () => {
+        setTransport(async (endpoint) => {
+            if (endpoint === "/api/av/appendAttributeViewDetachedBlocksWithValues") {
+                throw new TypeError("Failed to fetch");
+            }
+            if (endpoint === "/api/av/renderAttributeView") {
+                return { code: 0, msg: "", data: { view: { columns: [], rows: [], rowCount: 0 } } };
+            }
+            return { code: 0, msg: "", data: {} };
+        });
+        const res = await executeCsvPlannedRows({
+            active: "shopping",
+            ref: { avId: "av-shopping", columns: { name: "col-name" } },
+            schemaCols: [{ key: "name", type: "text" }],
+            t: (k) => k,
+            plannedRows: [
+                { name: "牛奶", cells: [] },
+                { name: "面包", cells: [] },
+            ] as any,
+        });
+        expect(res.ok).toBe(0);
+        expect(res.failed).toEqual([]);
+        expect(res.pending).toEqual([1, 2]);
+    });
+
+    it("正向：五态回执完整展示 ok / partial / pending / failed / skippedExisting", () => {
+        const t = (k: string) => k;
+        const msg = formatCsvImportReceipt({
+            ok: 3,
+            partial: [2],
+            pending: [5],
+            failed: [4, 6],
+            skippedExisting: 1,
+        }, t);
+        expect(msg).toContain("ledger.importDone");
+        expect(msg).toContain("ledger.importPartial");
+        expect(msg).toContain("ledger.importPending");
+        expect(msg).toContain("ledger.importRowFail");
+        expect(csvImportReceiptNeedsReview({ ok: 3, partial: [], pending: [], failed: [], skippedExisting: 1 })).toBe(false);
+    });
+
+    it("负向：只重试确认未创建的 failed 行，partial / pending 绝不自动重试", () => {
+        const rows = [{ id: "r1" }, { id: "r2" }, { id: "r3" }];
+        const retry = csvImportRetryRows(rows, {
+            ok: 1,
+            partial: [2],
+            pending: [3],
+            failed: [1],
+            skippedExisting: 0,
+        });
+        expect(retry.rows).toEqual([{ id: "r1" }]);
+        expect(retry.rowNumbers).toEqual([1]);
+
+        // 重试批次仍用原始行号回执，第二次失败不会漂移成批次内序号
+        const retryAgain = csvImportRetryRows([{ id: "r2" }], {
+            ok: 0,
+            partial: [],
+            pending: [],
+            failed: [2],
+            skippedExisting: 0,
+        }, [2]);
+        expect(retryAgain.rows).toEqual([{ id: "r2" }]);
+        expect(retryAgain.rowNumbers).toEqual([2]);
+    });
+
+    /** 非账单 CSV 分批写入的最小夹具：45 行 = 20 + 20 + 5，恰好三批。 */
+    const makeRows = (count: number) =>
+        Array.from({ length: count }, (_, i) => ({ name: `行${i + 1}`, cells: [] })) as any[];
+    const batchOptions = {
+        active: "shopping",
+        ref: { avId: "av-shopping", columns: { name: "col-name" } },
+        schemaCols: [{ key: "name", type: "text" }],
+        t: (k: string) => k,
+    };
+    const rowNamesOf = (payload: any): string[] =>
+        (payload.blocksValues as any[][]).map((cells) => {
+            const pk = cells.find((c: any) => c.type === "block");
+            return String(pk?.block?.content ?? "");
+        });
+
+    it("负向回归：非账单 CSV 第 2 批失败，后续未发分片全部记 failed 并进重试队列；重试只补失败行", async () => {
+        const rows = makeRows(45);
+        const written: string[] = [];
+        let appendCalls = 0;
+        const installSuccess = () => {
+            setTransport(async (endpoint, payload: any) => {
+                if (endpoint === "/api/av/appendAttributeViewDetachedBlocksWithValues") {
+                    appendCalls++;
+                    written.push(...rowNamesOf(payload));
+                }
+                return { code: 0, msg: "", data: {} };
+            });
+        };
+        setTransport(async (endpoint, payload: any) => {
+            if (endpoint === "/api/av/appendAttributeViewDetachedBlocksWithValues") {
+                appendCalls++;
+                // 第 2 批确定失败（非网络未知结果）：必须记 failed，不能谎报成功
+                if (appendCalls === 2) throw new Error("kernel rejected batch 2");
+                written.push(...rowNamesOf(payload));
+            }
+            return { code: 0, msg: "", data: {} };
+        });
+
+        const res = await executeCsvPlannedRows({ ...batchOptions, plannedRows: rows });
+        expect(res.ok).toBe(20);
+        expect(res.failed).toEqual(Array.from({ length: 25 }, (_, i) => 21 + i));
+        expect(res.pending).toEqual([]);
+        expect(res.partial).toEqual([]);
+        expect(appendCalls).toBe(2); // 第 3 批未再发出请求
+        expect(written).toHaveLength(20);
+
+        const retry = csvImportRetryRows(rows, res);
+        expect(retry.rowNumbers).toEqual(Array.from({ length: 25 }, (_, i) => 21 + i));
+        expect(retry.rows.map((r: any) => r.name)).toEqual(rows.slice(20).map((r: any) => r.name));
+
+        // 重试：只重发失败/未发分片，已成功的 1-20 行绝不重复写入
+        installSuccess();
+        const res2 = await executeCsvPlannedRows({
+            ...batchOptions,
+            plannedRows: retry.rows,
+            rowNumbers: retry.rowNumbers,
+        });
+        expect(res2.ok).toBe(25);
+        expect(res2.failed).toEqual([]);
+        expect(res2.pending).toEqual([]);
+        expect(written).toHaveLength(45);
+        expect(new Set(written).size).toBe(45);
+    });
+
+    it("负向：第 2 批写结果未知记 pending 不自动重试，仅未发送分片记 failed 进重试队列", async () => {
+        const rows = makeRows(45);
+        let appendCalls = 0;
+        setTransport(async (endpoint) => {
+            if (endpoint === "/api/av/appendAttributeViewDetachedBlocksWithValues") {
+                appendCalls++;
+                if (appendCalls === 2) throw new TypeError("Failed to fetch");
+            }
+            return { code: 0, msg: "", data: {} };
+        });
+
+        const res = await executeCsvPlannedRows({ ...batchOptions, plannedRows: rows });
+        expect(res.ok).toBe(20);
+        // 第 2 批可能已落盘 → pending；第 3 批确认没发出 → failed
+        expect(res.pending).toEqual(Array.from({ length: 20 }, (_, i) => 21 + i));
+        expect(res.failed).toEqual([41, 42, 43, 44, 45]);
+        expect(res.ok + res.pending.length + res.failed.length).toBe(45);
+
+        const retry = csvImportRetryRows(rows, res);
+        expect(retry.rowNumbers).toEqual([41, 42, 43, 44, 45]);
+    });
+
+    it("正向：分批全部成功时五态计数与重试队列保持原行为", async () => {
+        const rows = makeRows(45);
+        const written: string[] = [];
+        let appendCalls = 0;
+        setTransport(async (endpoint, payload: any) => {
+            if (endpoint === "/api/av/appendAttributeViewDetachedBlocksWithValues") {
+                appendCalls++;
+                written.push(...rowNamesOf(payload));
+            }
+            return { code: 0, msg: "", data: {} };
+        });
+
+        const res = await executeCsvPlannedRows({ ...batchOptions, plannedRows: rows });
+        expect(appendCalls).toBe(3);
+        expect(res).toEqual({ ok: 45, failed: [], partial: [], pending: [], skippedExisting: 0 });
+        expect(csvImportRetryRows(rows, res).rows).toEqual([]);
+        expect(csvImportReceiptNeedsReview(res)).toBe(false);
+        expect(written).toHaveLength(45);
+    });
+
+    it("正向：逐行回退路径重试子集时幂等键仍指向原始 CSV 行号", async () => {
+        const rows = makeRows(7);
+        const keys: string[] = [];
+        setTransport(async (endpoint, _payload, options) => {
+            if (endpoint === "/api/av/addAttributeViewBlocks") {
+                if (options?.idempotencyKey) keys.push(options.idempotencyKey);
+                throw new Error("definite failure");
+            }
+            return { code: 0, msg: "", data: { view: { columns: [], rows: [], rowCount: 0 } } };
+        });
+        const fallbackOptions = {
+            active: "shopping",
+            ref: { avId: "av-shopping", columns: {} }, // 无 name 列映射 → 逐行回退路径
+            schemaCols: [],
+            t: (k: string) => k,
+            importOperationKey: "ledger-import:shopping:file.csv:1:1",
+        };
+
+        const first = await executeCsvPlannedRows({ ...fallbackOptions, plannedRows: rows });
+        expect(first.failed).toEqual([1, 2, 3, 4, 5, 6, 7]);
+        expect(keys).toEqual(rows.map((_, index) => `ledger-import:shopping:file.csv:1:1:row:${index + 1}`));
+
+        // 重试子集只有 1 行（批次内索引 0），键仍必须是原始第 7 行，不能漂移成 row:0 去撞别行缓存
+        keys.length = 0;
+        const retry = await executeCsvPlannedRows({
+            ...fallbackOptions,
+            plannedRows: [rows[6]],
+            rowNumbers: [7],
+        });
+        expect(retry.failed).toEqual([7]);
+        expect(keys).toEqual(["ledger-import:shopping:file.csv:1:1:row:7"]);
     });
 });

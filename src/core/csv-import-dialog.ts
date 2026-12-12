@@ -23,6 +23,7 @@ import { cellValue } from "./avcell";
 import { optLabel } from "./format";
 import { confirm } from "@/libs/dialog";
 import { localDateKey } from "./hub/rule";
+import { isWriteResultUnknown } from "./siyuan-transport";
 
 export interface CsvImportDialogOptions {
     active: string;
@@ -61,6 +62,63 @@ export interface ExecuteCsvPlannedRowsOptions {
     t: (k: string) => string;
     importOperationKey?: string;
     plannedRows: PlannedRow[];
+    /** 重试批次：把每个计划行映射回原始 CSV 行号（1 基），回执展示原始行号。 */
+    rowNumbers?: readonly number[];
+}
+
+export interface CsvImportReceipt {
+    ok: number;
+    failed: number[];
+    partial: number[];
+    pending: number[];
+    skippedExisting: number;
+}
+
+/** 完整五态回执：ok / partial / pending / failed / skippedExisting。 */
+export function formatCsvImportReceipt(receipt: CsvImportReceipt, t: (k: string) => string): string {
+    const parts = [
+        t("ledger.importDone")
+            .replace("${ok}", String(receipt.ok))
+            .replace("${skip}", String(receipt.skippedExisting))
+            .replace("${n}", String(receipt.ok)),
+    ];
+    if (receipt.partial.length > 0) {
+        parts.push(t("ledger.importPartial").replace("${n}", receipt.partial.join("、")));
+    }
+    if (receipt.pending.length > 0) {
+        parts.push(t("ledger.importPending").replace("${n}", receipt.pending.join("、")));
+    }
+    if (receipt.failed.length > 0) {
+        parts.push(t("ledger.importRowFail").replace("${n}", receipt.failed.join("、")));
+    }
+    return parts.join("；");
+}
+
+/** 只有确认未创建的 failed 行可安全重试；partial / pending 已可能落盘，必须人工核对。 */
+export function csvImportRetryRows<T>(
+    plannedRows: readonly T[],
+    receipt: CsvImportReceipt,
+    rowNumbers?: readonly number[],
+): { rows: T[]; rowNumbers: number[] } {
+    const numbers = rowNumbers ?? plannedRows.map((_, index) => index + 1);
+    const byNumber = new Map<number, T>();
+    numbers.forEach((number, index) => {
+        const row = plannedRows[index];
+        if (row !== undefined) byNumber.set(number, row);
+    });
+    const rows: T[] = [];
+    const retryNumbers: number[] = [];
+    for (const number of receipt.failed) {
+        const row = byNumber.get(number);
+        if (row === undefined) continue;
+        rows.push(row);
+        retryNumbers.push(number);
+    }
+    return { rows, rowNumbers: retryNumbers };
+}
+
+export function csvImportReceiptNeedsReview(receipt: CsvImportReceipt): boolean {
+    return receipt.failed.length > 0 || receipt.partial.length > 0 || receipt.pending.length > 0;
 }
 
 export async function executeCsvPlannedRows(options: ExecuteCsvPlannedRowsOptions): Promise<{
@@ -78,7 +136,9 @@ export async function executeCsvPlannedRows(options: ExecuteCsvPlannedRowsOption
         t,
         plannedRows,
         importOperationKey = `ledger-import:${active}:manual`,
+        rowNumbers,
     } = options;
+    const rowNumberAt = (index: number) => rowNumbers?.[index] ?? index + 1;
     const labelOf = (key: string) => (t(`field.${key}`) !== `field.${key}` ? t(`field.${key}`) : key);
 
     let ok = 0;
@@ -86,6 +146,13 @@ export async function executeCsvPlannedRows(options: ExecuteCsvPlannedRowsOption
     const failed: number[] = [];
     const partial: number[] = [];
     const pending: number[] = [];
+    const markRows = (from: number, count: number, target: number[]) => {
+        for (let index = from; index < from + count; index++) target.push(rowNumberAt(index));
+    };
+    const markBatchFailure = (from: number, count: number, error: unknown) => {
+        // 网络/超时导致响应丢失时写入可能已到达内核：标记 pending，绝不自动重试
+        markRows(from, count, isWriteResultUnknown(error) ? pending : failed);
+    };
     const neededColKeys = new Set<string>();
     for (const r of plannedRows) {
         for (const c of r.cells) neededColKeys.add(c.key);
@@ -123,25 +190,29 @@ export async function executeCsvPlannedRows(options: ExecuteCsvPlannedRowsOption
         };
         if (isBillBatch) {
             const extKeyID = ref.columns.note ?? pkKeyId;
-            const batchRes = await idempotentAppendDetachedRows({
-                dbRef: {
-                    avId: ref.avId!,
-                    avBlockId: ref.avBlockId,
-                    docId: ref.docId,
-                },
-                extKeyID,
-                primaryKeyID: pkKeyId,
-                rows: plannedRows,
-                getExternalKey: (r) => {
-                    const billTag = extractBillHashTag(r);
-                    if (billTag) return billTag;
-                    return r.name;
-                },
-                normalizeExistingKey: normalizeBillExternalKey,
-                toCells: buildRowCells,
-            });
-            ok = batchRes.inserted;
-            skippedExisting = batchRes.skippedExisting;
+            try {
+                const batchRes = await idempotentAppendDetachedRows({
+                    dbRef: {
+                        avId: ref.avId!,
+                        avBlockId: ref.avBlockId,
+                        docId: ref.docId,
+                    },
+                    extKeyID,
+                    primaryKeyID: pkKeyId,
+                    rows: plannedRows,
+                    getExternalKey: (r) => {
+                        const billTag = extractBillHashTag(r);
+                        if (billTag) return billTag;
+                        return r.name;
+                    },
+                    normalizeExistingKey: normalizeBillExternalKey,
+                    toCells: buildRowCells,
+                });
+                ok = batchRes.inserted;
+                skippedExisting = batchRes.skippedExisting;
+            } catch (e) {
+                markBatchFailure(0, plannedRows.length, e);
+            }
         } else {
             if (ref.avBlockId) {
                 await assertAvRefBound(ref);
@@ -153,8 +224,16 @@ export async function executeCsvPlannedRows(options: ExecuteCsvPlannedRowsOption
             });
             for (let i = 0; i < pendingCells.length; i += MAX_AV_BATCH_SIZE) {
                 const chunk = pendingCells.slice(i, i + MAX_AV_BATCH_SIZE);
-                await appendAttributeViewDetachedBlocksWithValues(ref.avId!, chunk);
-                ok += chunk.length;
+                try {
+                    await appendAttributeViewDetachedBlocksWithValues(ref.avId!, chunk);
+                    ok += chunk.length;
+                } catch (e) {
+                    // 分批写入失败：已成功批次照常计数，本次批次按确定/不确定分别记 failed / pending；
+                    // 其后尚未发送的分片确认没有请求发出，五态语义下记 failed 并进入重试队列，避免静默丢行
+                    markBatchFailure(i, chunk.length, e);
+                    markRows(i + chunk.length, pendingCells.length - (i + chunk.length), failed);
+                    break;
+                }
             }
         }
     } else {
@@ -162,7 +241,8 @@ export async function executeCsvPlannedRows(options: ExecuteCsvPlannedRowsOption
             const row = plannedRows[i];
             let created = false;
             try {
-                const rowOperationKey = `${importOperationKey}:row:${i}`;
+                // 幂等键用原始 CSV 行号而非批次内索引：重试子集时同一行仍命中同一键，避免与其它行缓存碰撞
+                const rowOperationKey = `${importOperationKey}:row:${rowNumberAt(i)}`;
                 const itemID = await addDetachedRow(ref.avId!, row.name, {
                     idempotencyKey: rowOperationKey,
                     rowIdentity: { avID: ref.avId!, desiredItemID: newSiYuanId(), before: [], submitted: false },
@@ -188,9 +268,9 @@ export async function executeCsvPlannedRows(options: ExecuteCsvPlannedRowsOption
                 }
                 ok++;
             } catch (e) {
-                if (e instanceof RowIdentityPendingError) pending.push(i + 1);
-                else if (created) partial.push(i + 1);
-                else failed.push(i + 1);
+                if (e instanceof RowIdentityPendingError || (!created && isWriteResultUnknown(e))) pending.push(rowNumberAt(i));
+                else if (created) partial.push(rowNumberAt(i));
+                else failed.push(rowNumberAt(i));
             }
         }
     }
@@ -229,10 +309,44 @@ export function openCsvImportDialog(options: CsvImportDialogOptions): void {
 
         const labelOf = (key: string) => (t(`field.${key}`) !== `field.${key}` ? t(`field.${key}`) : key);
 
-        const executePlannedRows = async (plannedRows: PlannedRow[], preSkipped = 0) => {
+        let importBusy = false;
+        let retryQueue: { rows: PlannedRow[]; rowNumbers: number[] } | null = null;
+        const notify = (msg: string, timeout = 4000, type: "info" | "error" = "info") => {
+            try {
+                showMessageFn(msg, timeout, type);
+            } catch {
+                // 通知失败不得反转导入结果
+            }
+        };
+
+        const retryNumbersFor = (rows: readonly PlannedRow[], rowNumbers?: readonly number[]): number[] =>
+            rows.map((_, index) => rowNumbers?.[index] ?? index + 1);
+
+        const executePlannedRows = async (
+            plannedRows: PlannedRow[],
+            preSkipped = 0,
+            ui?: {
+                dlg: any;
+                statEl: HTMLElement;
+                startBtn: HTMLButtonElement;
+                closeBtn: HTMLButtonElement;
+                selects: HTMLSelectElement[];
+                rowNumbers?: readonly number[];
+            },
+        ) => {
+            if (ui) {
+                importBusy = true;
+                ui.dlg.element.setAttribute("aria-busy", "true");
+                ui.startBtn.disabled = true;
+                ui.closeBtn.disabled = true;
+                ui.statEl.classList.remove("lv-tx-danger");
+                ui.statEl.classList.remove("lv-tx-warn");
+                ui.statEl.textContent = "正在导入…";
+                ui.selects.forEach((sel) => { sel.disabled = true; });
+            }
             try {
                 const importOperationKey = `ledger-import:${active}:${file.name}:${file.size}:${file.lastModified}`;
-                const { ok, failed, skippedExisting } = await executeCsvPlannedRows({
+                const { ok, failed, partial, pending, skippedExisting } = await executeCsvPlannedRows({
                     active,
                     ref,
                     schemaCols,
@@ -240,17 +354,61 @@ export function openCsvImportDialog(options: CsvImportDialogOptions): void {
                     t,
                     importOperationKey,
                     plannedRows,
+                    rowNumbers: ui?.rowNumbers,
                 });
-                if (onImportSuccess) await onImportSuccess();
-                const totalSkip = preSkipped + skippedExisting;
-                const failTxt = failed.length ? ` · ${t("ledger.importRowFail").replace("${n}", String(failed.length))}` : "";
-                const msg = t("ledger.importDone")
-                    .replace("${ok}", String(ok))
-                    .replace("${skip}", String(totalSkip))
-                    .replace("${n}", String(ok));
-                showMessageFn(msg + failTxt, 4000, ok > 0 ? "info" : "error");
+                const receipt: CsvImportReceipt = {
+                    ok,
+                    failed,
+                    partial,
+                    pending,
+                    skippedExisting: preSkipped + skippedExisting,
+                };
+                if (onImportSuccess) {
+                    try {
+                        await onImportSuccess();
+                    } catch (e) {
+                        // 导入本身已成功，刷新失败必须单独回执，不能误报为整批导入失败
+                        notify(
+                            t("ledger.importRefreshFailed").replace("${msg}", e instanceof Error ? e.message : String(e)),
+                            5000,
+                            "error",
+                        );
+                    }
+                }
+                const msg = formatCsvImportReceipt(receipt, t);
+                const needsReview = csvImportReceiptNeedsReview(receipt);
+                if (ui) {
+                    ui.statEl.textContent = msg;
+                    ui.statEl.classList.toggle("lv-tx-warn", needsReview);
+                    const retry = csvImportRetryRows(plannedRows, receipt, ui.rowNumbers);
+                    retryQueue = retry.rows.length > 0 ? retry : null;
+                    ui.startBtn.textContent = t("error.retry");
+                    ui.startBtn.style.display = retryQueue ? "" : "none";
+                    ui.startBtn.disabled = false;
+                    ui.closeBtn.textContent = t("close");
+                } else {
+                    notify(msg, needsReview ? 8000 : 4000, needsReview ? "error" : "info");
+                }
             } catch (e) {
-                showMessageFn(String(e), 5000, "error");
+                const msg = e instanceof Error ? e.message : String(e);
+                if (ui) {
+                    importBusy = false;
+                    retryQueue = { rows: [...plannedRows], rowNumbers: retryNumbersFor(plannedRows, ui.rowNumbers) };
+                    ui.statEl.textContent = msg;
+                    ui.statEl.classList.add("lv-tx-danger");
+                    ui.startBtn.textContent = t("error.retry");
+                    ui.startBtn.style.display = "";
+                    ui.startBtn.disabled = false;
+                    ui.closeBtn.textContent = t("close");
+                } else {
+                    notify(msg, 5000, "error");
+                }
+            } finally {
+                if (ui) {
+                    ui.dlg.element.removeAttribute("aria-busy");
+                    ui.closeBtn.disabled = false;
+                    importBusy = false;
+                }
             }
         };
 
@@ -310,6 +468,11 @@ export function openCsvImportDialog(options: CsvImportDialogOptions): void {
         });
 
         bindDialogA11y({ dlg });
+        // 执行期间（含 Esc/遮罩关闭）保留映射上下文，直到导入真正结束
+        const destroyCsvDialog = dlg.destroy.bind(dlg);
+        dlg.destroy = () => {
+            if (!importBusy) destroyCsvDialog();
+        };
         const mapBox = dlg.element.querySelector("#lv-csvimp-map") as HTMLElement;
         const selects: HTMLSelectElement[] = [];
         headers.forEach((h, i) => {
@@ -327,10 +490,28 @@ export function openCsvImportDialog(options: CsvImportDialogOptions): void {
             mapBox.appendChild(line);
         });
 
-        (dlg.element.querySelector("#lv-csvimp-close") as HTMLButtonElement).onclick = () => dlg.destroy();
-        (dlg.element.querySelector("#lv-csvimp-start") as HTMLButtonElement).onclick = async (event: any) => {
-            const startBtn = event.currentTarget as HTMLButtonElement;
-            if (startBtn.disabled) return;
+        const closeBtn = dlg.element.querySelector("#lv-csvimp-close") as HTMLButtonElement;
+        const startBtn = dlg.element.querySelector("#lv-csvimp-start") as HTMLButtonElement;
+        const statEl = dlg.element.querySelector("#lv-csvimp-stat") as HTMLElement;
+        closeBtn.onclick = () => {
+            if (!importBusy) dlg.destroy();
+        };
+        startBtn.onclick = async () => {
+            if (importBusy || startBtn.disabled) return;
+            // 执行结束后保留列映射上下文：仅在用户主动关闭时销毁弹窗
+            if (retryQueue) {
+                const queue = retryQueue;
+                retryQueue = null;
+                await executePlannedRows(queue.rows, 0, {
+                    dlg,
+                    statEl,
+                    startBtn,
+                    closeBtn,
+                    selects,
+                    rowNumbers: queue.rowNumbers,
+                });
+                return;
+            }
             mapping = Object.fromEntries(selects.map((s, i) => [i, s.value || undefined]));
             const mappedCount = Object.values(mapping).filter(Boolean).length;
             if (mappedCount === 0) {
@@ -346,15 +527,24 @@ export function openCsvImportDialog(options: CsvImportDialogOptions): void {
                 return;
             }
             startBtn.disabled = true;
-            dlg.destroy();
-
             confirm(
                 t("ledger.importCsv"),
                 t("ledger.importConfirm")
                     .replace("${n}", String(plan.rows.length))
                     .replace("${skip}", String(plan.skipped))
                     .replace("${warnings}", String(plan.rows.reduce((n, row) => n + row.warnings.length, 0))),
-                () => executePlannedRows(plan.rows, plan.skipped),
+                () => {
+                    void executePlannedRows(plan.rows, plan.skipped, {
+                        dlg,
+                        statEl,
+                        startBtn,
+                        closeBtn,
+                        selects,
+                    });
+                },
+                () => {
+                    if (!importBusy) startBtn.disabled = false;
+                },
             );
         };
     };

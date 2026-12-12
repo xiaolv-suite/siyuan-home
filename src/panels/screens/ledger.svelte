@@ -16,6 +16,7 @@
     import LedgerEmptyState from "./ledger-empty-state.svelte";
     import LedgerSaveStatus from "./ledger-save-status.svelte";
     import LedgerMissingColsBanner from "./ledger-missing-cols-banner.svelte";
+    import UiIcon from "@/ui/icon.svelte";
     import {
         fetchLedgerDataset,
         shouldShowLedgerSkeleton,
@@ -51,7 +52,7 @@
     import { resolvePinnedLedgers } from "@/core/navigation-prefs";
     import { createDefaultGuestConfig, filterGuestVisibleModules } from "@/core/guest-mode";
     import { getQuickTemplates } from "@/core/quick-templates";
-    import { formatUserKernelError } from "@/core/siyuan-transport";
+    import { formatUserKernelError, isWriteResultUnknown } from "@/core/siyuan-transport";
 
     let { plugin, t, version, activeLedger: propActiveLedger, onActiveLedgerChange }: {
         plugin: HomePluginLike;
@@ -89,6 +90,10 @@
     let loadController: AbortController | undefined;
     let loadedLedgerKey = "";
     let rebuilding = $state(false);
+    /** 重建失败归因：transient=网络/超时等瞬时错误（可重试）；missing=台账缺档/未建库。 */
+    let rebuildIssue = $state<{ kind: "transient" | "missing"; message: string } | null>(null);
+    const isTransientRebuildError = (e: unknown): boolean =>
+        isWriteResultUnknown(e) || (e instanceof Error && (e.name === "RequestSupersededError" || e.name === "RequestAbortedError"));
     let exporting = $state(false);
     let printing = $state(false);
     // The panel session belongs to the stable plugin instance mounted here.
@@ -352,6 +357,7 @@
         plugin.activeLedger = active;
         lastPluginActiveLedger = active;
         searchText = "";
+        rebuildIssue = null;
         if (notifyHost) {
             onActiveLedgerChange?.(active);
             plugin.emitHubChanged?.();
@@ -412,6 +418,7 @@
 
     async function rebuildLedger() {
         rebuilding = true;
+        rebuildIssue = null;
         try {
             let provisionErr = "";
             if (typeof plugin.repairModule === "function") {
@@ -428,12 +435,23 @@
             }
             await load(); // 立即重新拉取当前模块的数据
             if (provisionErr) {
+                // 缺档：台账未建库 / 建库失败，按钮继续提供“重建台账”
+                rebuildIssue = { kind: "missing", message: provisionErr };
                 showMessage(t("ledger.rebuildFailed").replace("${msg}", provisionErr), 6000, "error");
             } else {
                 showMessage(t("ledger.rebuildDone"), 3000, "info");
             }
         } catch (e) {
-            showMessage(t("ledger.rebuildFailed").replace("${msg}", errText(e)), 6000, "error");
+            // 瞬时错误（超时 / 网络 / 请求被抢占）与缺档分开回执：前者给可重试状态，不误导用户去重建
+            const transient = isTransientRebuildError(e);
+            rebuildIssue = { kind: transient ? "transient" : "missing", message: errText(e) };
+            showMessage(
+                transient
+                    ? t("ledger.readFailed").replace("${msg}", errText(e))
+                    : t("ledger.rebuildFailed").replace("${msg}", errText(e)),
+                6000,
+                "error",
+            );
         } finally {
             rebuilding = false;
         }
@@ -765,6 +783,24 @@
     onPrintLabels={() => runExport("print")}
     onOpenModal={handleToolbarModal}
 />
+{#if rebuildIssue && ref?.avId}
+    <div class="lv-card lv-alert-banner" role="alert" aria-live="assertive">
+        <UiIcon name="alert" size={18} />
+        <span class="lv-alert-text">
+            {rebuildIssue.kind === "transient" ? t("ledger.loadIncomplete") : t("ledger.notProvisioned")}
+            {#if rebuildIssue.message}<span class="ft__on-surface">（{rebuildIssue.message}）</span>{/if}
+        </span>
+        <button
+            type="button"
+            class="b3-button b3-button--outline"
+            disabled={rebuilding}
+            aria-busy={rebuilding}
+            onclick={rebuildLedger}
+        >
+            {rebuilding ? t("diag.rebuilding") : rebuildIssue.kind === "transient" ? t("error.retry") : t("ledger.rebuild")}
+        </button>
+    </div>
+{/if}
 {#if savedModule}
     <LedgerSaveStatus
         {savedRecordName}

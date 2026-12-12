@@ -498,15 +498,35 @@ for (const [id, ...aliases] of [
     for (const a of aliases) SOURCE_ALIAS_MAP[a] = id;
 }
 
-export class LvAiPolicyBlockedError extends Error {
-    readonly code: "ai_siyuan_only" | "ai_shared_key_denied" | "ai_origin_mismatch";
+type LvAiPolicyBlockCode = "ai_siyuan_only" | "ai_shared_key_denied" | "ai_origin_mismatch";
+
+class LvAiPolicyBlockedErrorImpl extends Error {
+    readonly code: LvAiPolicyBlockCode;
     readonly pluginId: string;
     readonly channel: string;
-    constructor(code: "ai_siyuan_only" | "ai_shared_key_denied" | "ai_origin_mismatch", pluginId = "", channel = "", message?: string) {
-        super(message || `AI policy blocked: ${code}`);
+    constructor(code: LvAiPolicyBlockCode, pluginId = "", channel = "", message?: string) {
+        const defaultMsg =
+            code === "ai_siyuan_only"
+                ? "已开启「仅允许思源本体 AI」隐私保护，已拦截外部 AI 外发请求"
+                : code === "ai_shared_key_denied"
+                ? `插件「${pluginId || "未知"}」未被授权读取生态共享 AI Key`
+                : "外部 AI 目标域名与预检确认不一致，已拦截潜在漂移外发";
+        super(message || defaultMsg);
         this.name = "LvAiPolicyBlockedError"; this.code = code; this.pluginId = pluginId; this.channel = channel;
     }
 }
+
+/**
+ * 统一错误类身份：notice-kit 与 lv-ai-gate 是两个独立分发的模块，
+ * 同 window 下还可能多插件共载多份实例。用共享槽位收敛到同一个构造器，
+ * 保证 `window.__LV_AI_GATE__` 被 gate 覆盖后抛出的错误仍能通过
+ * `instanceof LvAiPolicyBlockedError`（闪卡 Wave 1 真机风险）。
+ */
+const lvAiErrHost: any = typeof window !== "undefined" ? window : globalThis;
+export const LvAiPolicyBlockedError: typeof LvAiPolicyBlockedErrorImpl =
+    lvAiErrHost.__LV_AI_BLOCKED_ERR__ || (lvAiErrHost.__LV_AI_BLOCKED_ERR__ = LvAiPolicyBlockedErrorImpl);
+/** 与同名 const 合并到类型空间：插件侧可继续把 `LvAiPolicyBlockedError` 当类型标注（TS2749 修复）。 */
+export type LvAiPolicyBlockedError = LvAiPolicyBlockedErrorImpl;
 
 function getCoreAiGateDelegate(): any {
     const w = typeof window !== "undefined" ? (window as any) : null;
@@ -4130,12 +4150,56 @@ function refreshEntryBadgeDot(): void {
 const COMPASS_SVG = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="fill:none!important;stroke:currentColor!important;" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5" fill="none"/><path d="M17.5 2.5 21.5 6.5 17.5 10.5 13.5 6.5Z" fill="none"/><rect x="3" y="14" width="7" height="7" rx="1.5" fill="none"/><rect x="14" y="14" width="7" height="7" rx="1.5" fill="none"/></svg>`;
 const entryInnerHtml = (dotRectCss: string) => `${COMPASS_SVG}<span class="lv-entry-moon" aria-hidden="true" style="display:none;margin-left:2px;font-size:11px;line-height:1;">🌙</span><span class="lv-entry-dot" aria-hidden="true" style="display:none;position:absolute;${dotRectCss};border-radius:999px;background:var(--b3-theme-primary,#3576c7);box-shadow:0 0 0 1.5px var(--b3-theme-surface,#fff);pointer-events:none;"></span>`;
 
+/** 顶栏是否可承载入口：不存在或塌陷为 0 高（<24px）都视为不可用，先走 body fixed 兜底。 */
+function mobileTopBarUsable(topBar: HTMLElement | null): boolean {
+    if (!topBar) return false;
+    try { return Math.round(topBar.getBoundingClientRect().height) >= 24; } catch { return true; }
+}
+
+/** 兜底位：顶栏尚未创建/塌陷时先钉在视口左上，保证入口永远可点（12-03 移动红点根因）。 */
+function placeMobileEntryFallback(entry: HTMLElement): void {
+    try {
+        if (entry.parentElement !== document.body) document.body.appendChild(entry);
+    } catch { /* ignore */ }
+    entry.style.position = "fixed";
+    entry.style.left = "max(6px, env(safe-area-inset-left, 6px))";
+    entry.style.top = "max(6px, env(safe-area-inset-top, 6px))";
+    entry.style.zIndex = "960";
+    entry.style.visibility = getLaunchpadRuntimeBag().ballDialogOpen ? "" : "visible";
+}
+
+/** 迁入顶栏：优先插到最后一个原生工具栏按钮之前，保持与宿主按钮同排。 */
+function placeMobileEntryInTopBar(entry: HTMLElement, topBar: HTMLElement): void {
+    try {
+        if (entry.parentElement !== topBar) {
+            let inserted = false;
+            const nativeButtons = topBar.querySelectorAll(":scope > .toolbar__button");
+            const last = nativeButtons.length ? nativeButtons[nativeButtons.length - 1] : null;
+            if (last && last.parentElement === topBar && typeof topBar.insertBefore === "function") {
+                topBar.insertBefore(entry, last);
+                inserted = true;
+            }
+            if (!inserted) topBar.appendChild(entry);
+        }
+    } catch {
+        try { topBar.appendChild(entry); } catch { /* ignore */ }
+    }
+    entry.style.position = "relative";
+    entry.style.top = "";
+    entry.style.left = "";
+    entry.style.zIndex = "";
+}
+
 function buildMobileEntryButton(): boolean {
     if (!DOC) return false;
     ensureStyles();
     const topBar = document.getElementById("mobileTopBar");
-    if (!topBar) return false;
-    if (document.getElementById(MOBILE_ENTRY_ID)) { refreshEntryBadgeDot(); return true; } // 已存在即幂等成功
+    const existing = document.getElementById(MOBILE_ENTRY_ID);
+    if (existing) { // 已存在即幂等成功；顶栏就绪时顺手迁入
+        if (topBar && mobileTopBarUsable(topBar)) placeMobileEntryInTopBar(existing, topBar);
+        refreshEntryBadgeDot();
+        return true;
+    }
     const btn = document.createElement("button");
     btn.type = "button";
     btn.id = MOBILE_ENTRY_ID;
@@ -4167,16 +4231,10 @@ function buildMobileEntryButton(): boolean {
         openMobileSheet();
     });
 
-    let inserted = false;
-    try {
-        const nativeButtons = topBar.querySelectorAll(":scope > .toolbar__button");
-        const last = nativeButtons.length ? nativeButtons[nativeButtons.length - 1] : null;
-        if (last && last.parentElement === topBar && typeof topBar.insertBefore === "function") {
-            topBar.insertBefore(btn, last);
-            inserted = true;
-        }
-    } catch { /* ignore */ }
-    if (!inserted) topBar.appendChild(btn);
+    // 顶栏可能晚于插件加载才创建（移动端冷启动 / 切换文档重建 topbar）：
+    // 不再 return false 放弃入口，而是先挂 body fixed 兜底，待顶栏出现后由 observer 迁入。
+    if (topBar && mobileTopBarUsable(topBar)) placeMobileEntryInTopBar(btn, topBar);
+    else placeMobileEntryFallback(btn);
     updateBallSuppression();
     refreshEntryBadgeDot();
     return true;
@@ -4219,9 +4277,11 @@ function getLaunchpadRuntimeBag(): LvLaunchpadRuntimeBag {
     const bag = sharedWinSlot("__LV_LAUNCHPAD_RUNTIME_BAG__", () => ({
         desktopGlobalHotkeyWired: false, ballDialogOpen: false, ballInputFocused: false,
         sheetHistoryArmed: false, lvPopoverPressDepth: 0, lvPopoverPressCleanups: [],
-        mobileSyncRetryTimers: [], lastMobileTopbarTap: { ts: 0, x: 0, y: 0 },
+        mobileSyncRetryTimers: [], mobileTopBarDebounceTimer: null,
+        lastMobileTopbarTap: { ts: 0, x: 0, y: 0 },
     } as unknown as LvLaunchpadRuntimeBag));
     if (!bag.lastMobileTopbarTap) bag.lastMobileTopbarTap = { ts: 0, x: 0, y: 0 };
+    if (bag.mobileTopBarDebounceTimer === undefined) bag.mobileTopBarDebounceTimer = null; // 旧共享 bag 兼容：undefined 会让观察器永久短路
     return bag;
 }
 
@@ -4461,27 +4521,10 @@ function selfHealMobileEntryPlacement(): void {
     if (!entry) { updateBallSuppression(); return; }
     const topBar = document.getElementById("mobileTopBar");
 
-    const topBarH = topBar ? Math.round(topBar.getBoundingClientRect().height) : 0;
-    if (topBarH < 24) {
-
-        try {
-            if (entry.parentElement !== document.body) document.body.appendChild(entry);
-        } catch { /* ignore */ }
-        entry.style.position = "fixed";
-        entry.style.left = "max(6px, env(safe-area-inset-left, 6px))";
-        entry.style.top = "max(6px, env(safe-area-inset-top, 6px))";
-        entry.style.zIndex = "960";
-        entry.style.visibility = getLaunchpadRuntimeBag().ballDialogOpen ? "" : "visible";
-    } else if (topBar) {
-
-        try {
-            if (entry.parentElement !== topBar) topBar.appendChild(entry);
-        } catch { /* ignore */ }
-        entry.style.position = "relative";
-        entry.style.top = "";
-        entry.style.left = "";
-        entry.style.zIndex = "";
-    }
+    if (mobileTopBarUsable(topBar) && topBar) placeMobileEntryInTopBar(entry, topBar);
+    else placeMobileEntryFallback(entry);
+    // 顶栏被重建 / 从无到有时，把观察目标重新对齐（内部有同目标短路）。
+    wireMobileTopBarObserver();
     updateBallSuppression();
 }
 
@@ -4590,31 +4633,51 @@ function cleanupSharedLaunchpadTickerIfIdle(): void {
 
 const getSharedMobileEntryOwners = (): Set<string> => sharedWinSlot("__LV_MOBILE_ENTRY_OWNERS__", () => new Set<string>());
 let mobileTopBarObserver: MutationObserver | null = null;
+let mobileTopBarObserverTarget: HTMLElement | null = null;
 
+/**
+ * 顶栏观察器：顶栏已存在时观察其子树 / 属性（塌陷自愈）；
+ * 顶栏尚未创建时观察 document.body 全树，等 `#mobileTopBar` 出现后把入口迁入顶栏，
+ * 随后切回顶栏局部观察，避免长期监听正文 DOM。
+ */
 function wireMobileTopBarObserver(): void {
     if (!DOC || !isMobileFrontend() || typeof MutationObserver === "undefined") return;
     const topBar = document.getElementById("mobileTopBar");
-    if (!topBar || mobileTopBarObserver) return;
-    if (typeof window !== "undefined" && (window as unknown as { __LV_MOBILE_TOPBAR_OBS__?: MutationObserver }).__LV_MOBILE_TOPBAR_OBS__) return;
+    const target: HTMLElement = topBar || document.body;
+    if (!target) return;
+    if (mobileTopBarObserver && mobileTopBarObserverTarget === target) return;
+    if (typeof window !== "undefined" && (window as unknown as { __LV_MOBILE_TOPBAR_OBS__?: MutationObserver }).__LV_MOBILE_TOPBAR_OBS__) {
+        // 共享 window 上已有其他模块实例的观察器：不重复注册，由其统一驱动 DOM 同步。
+        if (!mobileTopBarObserver) return;
+    }
 
+    try { mobileTopBarObserver?.disconnect(); } catch { /* ignore */ }
     const bag = getLaunchpadRuntimeBag();
-    mobileTopBarObserver = new MutationObserver(() => {
-        if (bag.mobileTopBarDebounceTimer !== null || getSharedMobileEntryOwners().size === 0) return;
+    const observedTarget = target;
+    const observer = new MutationObserver(() => {
+        if (bag.mobileTopBarDebounceTimer != null || getSharedMobileEntryOwners().size === 0) return;
+        // body 兜底观察阶段：顶栏还没出现且入口已在 body 上时无需任何动作，避免编辑期空转。
+        if (observedTarget === document.body && !document.getElementById("mobileTopBar") && document.getElementById(MOBILE_ENTRY_ID)) return;
         bag.mobileTopBarDebounceTimer = window.setTimeout(() => {
             bag.mobileTopBarDebounceTimer = null;
             if (getSharedMobileEntryOwners().size === 0) return;
             if (!document.getElementById(MOBILE_ENTRY_ID)) {
                 syncMobileEntryDom();
             } else {
-
                 selfHealMobileEntryPlacement();
             }
+            // 顶栏出现（或已换成新节点）后，把观察目标从 body 切回顶栏。
+            if (document.getElementById("mobileTopBar")) wireMobileTopBarObserver();
         }, 120);
     });
 
     try {
-        mobileTopBarObserver.observe(topBar, { childList: true, attributes: true, attributeFilter: ["class", "style"] });
-        if (typeof window !== "undefined") (window as unknown as { __LV_MOBILE_TOPBAR_OBS__?: MutationObserver }).__LV_MOBILE_TOPBAR_OBS__ = mobileTopBarObserver;
+        observer.observe(observedTarget, observedTarget === document.body
+            ? { childList: true, subtree: true }
+            : { childList: true, attributes: true, attributeFilter: ["class", "style"] });
+        mobileTopBarObserver = observer;
+        mobileTopBarObserverTarget = observedTarget;
+        if (typeof window !== "undefined") (window as unknown as { __LV_MOBILE_TOPBAR_OBS__?: MutationObserver }).__LV_MOBILE_TOPBAR_OBS__ = observer;
     } catch { /* ignore */ }
 }
 
@@ -4682,6 +4745,7 @@ function ensureMobileEntry(): MobileEntryCleanup {
             }
         } catch {}
         mobileTopBarObserver = null;
+        mobileTopBarObserverTarget = null;
         const bag = getLaunchpadRuntimeBag();
         clrWinTimer(bag.mobileTopBarDebounceTimer); bag.mobileTopBarDebounceTimer = null;
         if (Array.isArray(bag.mobileSyncRetryTimers)) clrTimerArr(bag.mobileSyncRetryTimers);

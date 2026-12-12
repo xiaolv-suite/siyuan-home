@@ -110,12 +110,28 @@ export async function readMemoDedupeBackup(plugin: Plugin): Promise<MemoDedupeBa
         throw new Error(`[MEMO-DEDUPE-BACKUP-CORRUPT] 快照读取失败：${errText(e)}`);
     }
     if (raw === null || raw === undefined) return undefined;
+    // 空字符串视为“没有快照”（宿主清空槽位时的兼容返回）；非空字符串解析失败 = JSON 损坏，必须报错。
+    if (typeof raw === "string" && raw.trim() === "") return undefined;
     const parsed = typeof raw === "string" ? safeParse(raw) : raw;
-    if (parsed === null || parsed === undefined) return undefined;
+    if (parsed === null || parsed === undefined) {
+        // JSON 字面量 "null" 等价于清空槽位；其余无法解析的非空文本才是损坏。
+        if (typeof raw === "string" && raw.trim() !== "" && raw.trim() !== "null") {
+            throw new Error("[MEMO-DEDUPE-BACKUP-CORRUPT] 快照不是合法 JSON，已停止恢复以免写坏运行态");
+        }
+        return undefined;
+    }
     if (!isValidMemoDedupeBackup(parsed)) {
         throw new Error("[MEMO-DEDUPE-BACKUP-CORRUPT] 快照格式不合法，已停止恢复以免写坏运行态");
     }
     return parsed;
+}
+
+/** 恢复失败归因：区分损坏快照 / 没有快照 / 其他真实错误，供设置面板给出不同回执。 */
+export function classifyMemoDedupeRestoreError(error: unknown): "corrupt" | "empty" | "failed" {
+    const message = error instanceof Error ? error.message : String(error ?? "");
+    if (message.includes("[MEMO-DEDUPE-BACKUP-CORRUPT]")) return "corrupt";
+    if (message.includes("没有可恢复")) return "empty";
+    return "failed";
 }
 
 /** 清空快照（恢复成功或用户主动放弃）。清不掉不抛错：快照残留只是多一份备份。 */

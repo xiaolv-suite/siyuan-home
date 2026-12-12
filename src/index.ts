@@ -101,6 +101,10 @@ export default class LvHomePlugin extends Plugin {
         },
         trigger: () => this.triggerDeferredWarmup(),
         runWarmupTasks: async () => {
+            // 单装生态：45s 静默后异步预热共享 AI 路由（动态 import，不阻塞后续维护任务与首屏）
+            void import("@/core/ai-nlp")
+                .then(({ ensureHomeSharedAiRouter }) => ensureHomeSharedAiRouter())
+                .catch(() => undefined);
             if (this.settings?.onboarded) {
                 await drainPendingShardOutbox(createSiyuanDiaryTransport(this), {
                     storagePrefix: HOME_STORAGE_PREFIX,

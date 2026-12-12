@@ -1,0 +1,375 @@
+/**
+ * 加密笔记本准入（SiYuan 3.9 适配 · doc#139 v2 契约 A 唯一事实源）
+ *
+ * 合并管家 / 人脉 / 拾遗 / 闪卡 / 考试五套分叉实现，零内核依赖、纯 DI：
+ * 1) 归一化 Notebook 访问标记（`encrypted` / `unlocked` / `state`）；
+ * 2) 一个可缓存、可失效的 gate：笔记本 / 块 → 是否加密（IO 由调用方注入）；
+ * 3) 块 → 笔记本的 SQL 查询构造器（带缓存上限与分片，避免超长 IN 语句）；
+ * 4) 资源路径归属判定（同时支持 `?box=` 与 `/<box>/assets/`）；
+ * 5) 统一提示文案与异常类型，避免每个入口各写一套。
+ *
+ * 兼容契约：
+ * - **3.8 fail-open**：3.8 的 `lsNotebooks` 没有 `encrypted` / `unlocked` / `state`
+ *   字段，判定结果一律为「非加密本」，全部入口放行；只有拿到明确加密标记时才拦截。
+ * - 取不到笔记本清单或块归属时放行（保持旧行为），且不缓存坏结果，下一次入口重试。
+ * - 加密本即使已解锁也一律拒绝写入口（跨接口读写与 `?box=` 资源语义不稳定）。
+ * - 读 / 搜索不受影响：本模块只提供写入口卫兵，不改变任何读路径。
+ *
+ * 各仓保留极薄适配器（绑定自家 `kernelPost` / i18n / `assert*` 抛出辅助函数），
+ * 旧单测零破坏迁移。
+ */
+
+export interface NotebookAccessLike {
+    id: string;
+    name?: string;
+    encrypted?: boolean;
+    unlocked?: boolean;
+    closed?: boolean;
+    state?: string;
+}
+
+export interface EncryptedCheckResult {
+    ok: boolean;
+    /** 命中的加密笔记本 ID（去重、按发现顺序）。 */
+    notebookIDs: string[];
+    /** 命中的加密笔记本名称（与 notebookIDs 等长，缺失名称时回退 ID）。 */
+    names: string[];
+    /** 加密笔记本内的块 ID（checkBlocks 才有）。 */
+    blockedBlockIDs: string[];
+}
+
+export interface EncryptedNotebookGateDeps {
+    /** 全量笔记本（含已关闭）：3.9 加密本未解锁时通常是 closed=true。 */
+    listNotebooks: () => Promise<NotebookAccessLike[]>;
+    /** 块 ID → 所属笔记本 ID；查不到的块不出现在 Map 中。 */
+    blockNotebooks: (blockIDs: readonly string[]) => Promise<Map<string, string>>;
+    /** 缓存有效期（毫秒）。默认 30_000；传 0 表示仅手动 invalidate（兼容闪卡）。 */
+    ttlMs?: number;
+    /** 时钟注入（测试 / 长驻进程）；默认 Date.now。 */
+    now?: () => number;
+}
+
+export interface EncryptedNotebookGate {
+    /** 丢弃缓存；同步 / 切换工作空间 / 用户解锁加密本后调用。 */
+    invalidate(): void;
+    /** 用一份最新笔记本列表刷新缓存（内部已拉过列表时顺手同步）。 */
+    prime(notebooks: readonly NotebookAccessLike[]): void;
+    encryptedNotebookIDs(): string[];
+    isEncryptedNotebookID(notebookID: string): boolean;
+    /** 已缓存的加密本名称（未知返回空串）。 */
+    encryptedNotebookName(notebookID: string): string;
+    /** 单个笔记本准入（文档落点、导入目标）。 */
+    checkNotebook(notebookID: string): Promise<EncryptedCheckResult>;
+    /** 批量笔记本准入（多目标导入 / 批量操作）。 */
+    checkNotebooks(notebookIDs: readonly string[]): Promise<EncryptedCheckResult>;
+    /** 批量块准入（来源块 / 宿主文档 / 批量制卡）。 */
+    checkBlocks(blockIDs: readonly string[]): Promise<EncryptedCheckResult>;
+}
+
+export interface BlockNotebookLookupOptions {
+    /** 块 → 笔记本缓存的条目上限，默认 2000；超限整体清空后重建。 */
+    cacheLimit?: number;
+    /** 单条 SQL 的 IN 分片大小，默认 500。 */
+    chunkSize?: number;
+}
+
+export interface BlockNotebookLookup {
+    lookup(blockIDs: readonly string[]): Promise<Map<string, string>>;
+    clear(): void;
+}
+
+export interface EncryptedNotebookBlockedFormatOptions {
+    /** 被拒绝的动作描述，如「标签、附件与 OCR 写入」。 */
+    action?: string;
+    /** 同时命中的其他加密本数量（>0 时追加「另有 N 个」）。 */
+    extraCount?: number;
+}
+
+const DEFAULT_TTL_MS = 30_000;
+const DEFAULT_CACHE_LIMIT = 2_000;
+const DEFAULT_CHUNK_SIZE = 500;
+const ENCRYPTED_STATES = new Set(["Locked", "Unlocked", "Unlocking", "Locking"]);
+
+/** 加密本判定：3.9 起 lsNotebooks 给 encrypted，同时可能带 unlocked/state。 */
+export function isEncryptedNotebook(notebook: NotebookAccessLike | null | undefined): boolean {
+    if (!notebook) return false;
+    if (notebook.encrypted === true) return true;
+    if (notebook.unlocked === true) return true; // 闪卡旧实现漏判了 unlocked===true，契约 A 补齐
+    return ENCRYPTED_STATES.has(String(notebook.state ?? "").trim());
+}
+
+/** 加密本即使已解锁也不纳入写入口：跨接口读写与资源 `?box=` 语义不稳定，统一拒绝。 */
+export function isEncryptedNotebookBlocked(notebook: NotebookAccessLike | null | undefined): boolean {
+    return isEncryptedNotebook(notebook);
+}
+
+function emptyResult(): EncryptedCheckResult {
+    return { ok: true, notebookIDs: [], names: [], blockedBlockIDs: [] };
+}
+
+function collect(
+    notebookMap: Map<string, string>,
+    ids: Iterable<string>,
+    blockedBlockIDs: string[] = [],
+): EncryptedCheckResult {
+    const notebookIDs: string[] = [];
+    const names: string[] = [];
+    for (const id of ids) {
+        if (!id || !notebookMap.has(id) || notebookIDs.includes(id)) continue;
+        notebookIDs.push(id);
+        names.push(notebookMap.get(id) || id);
+    }
+    return { ok: notebookIDs.length === 0, notebookIDs, names, blockedBlockIDs };
+}
+
+function normalizeIDs(ids: readonly string[] | null | undefined): string[] {
+    return [...new Set((ids ?? []).map((id) => String(id ?? "").trim()).filter(Boolean))];
+}
+
+function positiveInt(raw: unknown, fallback: number): number {
+    const value = Number(raw);
+    if (!Number.isFinite(value)) return fallback;
+    const rounded = Math.floor(value);
+    return rounded > 0 ? rounded : fallback;
+}
+
+/**
+ * 缓存「笔记本是否加密」的 gate。列表读取按需发生；失败时放行且不写坏缓存。
+ * `ttlMs=0` 时缓存只在 `invalidate()` 前有效（闪卡语义），默认 30s（管家/人脉/拾遗）。
+ */
+export function createEncryptedNotebookGate(deps: EncryptedNotebookGateDeps): EncryptedNotebookGate {
+    const ttlMs = typeof deps.ttlMs === "number" && Number.isFinite(deps.ttlMs)
+        ? Math.max(0, deps.ttlMs)
+        : DEFAULT_TTL_MS;
+    const now = deps.now ?? (() => Date.now());
+    let encrypted: Map<string, string> | null = null;
+    let loadedAt = 0;
+    let pending: Promise<Map<string, string>> | null = null;
+    let generation = 0;
+
+    const buildMap = (list: readonly NotebookAccessLike[]): Map<string, string> => {
+        const map = new Map<string, string>();
+        for (const notebook of list ?? []) {
+            const id = String(notebook?.id ?? "").trim();
+            if (!id || !isEncryptedNotebookBlocked(notebook)) continue;
+            map.set(id, String(notebook?.name ?? "").trim() || id);
+        }
+        return map;
+    };
+
+    const fresh = (): Map<string, string> | null => {
+        if (!encrypted) return null;
+        if (ttlMs === 0) return encrypted;
+        return now() - loadedAt <= ttlMs ? encrypted : null;
+    };
+
+    const load = async (): Promise<Map<string, string>> => {
+        const cached = fresh();
+        if (cached) return cached;
+        if (pending) return pending;
+        const gen = generation;
+        const tracked = deps.listNotebooks()
+            .then((list) => {
+                const map = buildMap(list);
+                if (gen === generation) {
+                    encrypted = map;
+                    loadedAt = now();
+                }
+                return map;
+            })
+            .catch(() => {
+                // 读失败不缓存空结果，下一次入口仍会重试；本次放行交给内核兜底。
+                return new Map<string, string>();
+            })
+            .finally(() => {
+                if (pending === tracked) pending = null;
+            });
+        pending = tracked;
+        return tracked;
+    };
+
+    const gate: EncryptedNotebookGate = {
+        invalidate() {
+            generation++;
+            encrypted = null;
+            loadedAt = 0;
+            pending = null;
+        },
+        prime(notebooks) {
+            generation++;
+            encrypted = buildMap(notebooks ?? []);
+            loadedAt = now();
+            pending = null;
+        },
+        encryptedNotebookIDs() {
+            return encrypted ? [...encrypted.keys()] : [];
+        },
+        isEncryptedNotebookID(notebookID) {
+            const id = String(notebookID ?? "").trim();
+            return Boolean(id && encrypted?.has(id));
+        },
+        encryptedNotebookName(notebookID) {
+            const id = String(notebookID ?? "").trim();
+            return (id && encrypted?.get(id)) || "";
+        },
+        async checkNotebook(notebookID) {
+            return gate.checkNotebooks([notebookID]);
+        },
+        async checkNotebooks(notebookIDs) {
+            const ids = normalizeIDs(notebookIDs);
+            if (ids.length === 0) return emptyResult();
+            return collect(await load(), ids);
+        },
+        async checkBlocks(blockIDs) {
+            const ids = normalizeIDs(blockIDs);
+            if (ids.length === 0) return emptyResult();
+            const map = await load();
+            if (map.size === 0) return emptyResult();
+            let blockMap: Map<string, string>;
+            try {
+                blockMap = await deps.blockNotebooks(ids);
+            } catch {
+                return emptyResult();
+            }
+            const blockedBlockIDs: string[] = [];
+            const hitNotebooks: string[] = [];
+            for (const blockID of ids) {
+                const notebookID = String(blockMap?.get(blockID) ?? "").trim();
+                if (!notebookID || !map.has(notebookID)) continue;
+                blockedBlockIDs.push(blockID);
+                if (!hitNotebooks.includes(notebookID)) hitNotebooks.push(notebookID);
+            }
+            return collect(map, hitNotebooks, blockedBlockIDs);
+        },
+    };
+    return gate;
+}
+
+/* ---------- 3.9 拒绝类别：带标签的块写入 ---------- */
+
+/**
+ * 是否含思源内联标签语法 `#标签#`（可含空格子级）。
+ * 先剔除代码块与行内代码，避免把 `#!/bin/sh#` 之类误判为标签。
+ */
+export function containsSiyuanTag(markdown: string | null | undefined): boolean {
+    const text = String(markdown ?? "");
+    if (!text.includes("#")) return false;
+    const withoutCode = text
+        .replace(/```[\s\S]*?```/g, " ")
+        .replace(/`[^`\n]*`/g, " ");
+    // 标签：前后不能紧跟字母数字/井号，内部至少一个非空白字符，闭区间不超过 64 字符
+    return /(^|[^\w#])#[^\s#][^#\n]{0,62}#($|[^\w#])/.test(withoutCode);
+}
+
+/* ---------- 资源路径归属：`?box=` 与 `/<box>/assets/` 双形态 ---------- */
+
+/** 资源路径 → 归属笔记本：`?box=` 或 `/<box>/assets/...`；无法判定返回空串。 */
+export function notebookIDOfAssetPath(path: string | null | undefined): string {
+    const raw = String(path ?? "").trim();
+    if (!raw) return "";
+    const boxed = /[?&]box=([^&#\s]+)/.exec(raw);
+    if (boxed) {
+        const id = boxed[1];
+        if (!id) return "";
+        try {
+            return decodeURIComponent(id).trim();
+        } catch {
+            return id.trim();
+        }
+    }
+    const match = /^\/(\d{14}-[0-9a-z]{7})\/assets\//.exec(raw);
+    return match?.[1] ?? "";
+}
+
+/* ---------- 块 → 笔记本 SQL 查询（缓存上限 + 分片） ---------- */
+
+/**
+ * 构造块 → 笔记本查询器：只读 `SELECT id, box FROM blocks`，按分片避免超长 IN；
+ * 结果按 `cacheLimit` 上限缓存，`blocks.box` 不可变，命中后进程内复用。
+ * 查询异常原样抛给调用方（gate 会 fail-open 放行）。
+ */
+export function createBlockNotebookLookup(
+    querySql: (stmt: string) => Promise<Array<{ id?: string; box?: string }>>,
+    opts?: { cacheLimit?: number; chunkSize?: number },
+): BlockNotebookLookup {
+    const cacheLimit = positiveInt(opts?.cacheLimit, DEFAULT_CACHE_LIMIT);
+    const chunkSize = positiveInt(opts?.chunkSize, DEFAULT_CHUNK_SIZE);
+    const cache = new Map<string, string>();
+
+    return {
+        async lookup(blockIDs) {
+            const out = new Map<string, string>();
+            const missing: string[] = [];
+            for (const raw of blockIDs ?? []) {
+                const id = String(raw ?? "").trim();
+                if (!id) continue;
+                const cached = cache.get(id);
+                if (cached) out.set(id, cached);
+                else if (!missing.includes(id)) missing.push(id);
+            }
+            for (let start = 0; start < missing.length; start += chunkSize) {
+                const chunk = missing.slice(start, start + chunkSize);
+                const quoted = chunk.map((id) => `'${id.replace(/'/g, "''")}'`).join(",");
+                const rows = await querySql(`SELECT id, box FROM blocks WHERE id IN (${quoted})`);
+                for (const row of Array.isArray(rows) ? rows : []) {
+                    const id = String(row?.id ?? "").trim();
+                    const box = String(row?.box ?? "").trim();
+                    if (!id || !box) continue;
+                    out.set(id, box);
+                    if (cache.size >= cacheLimit) cache.clear();
+                    cache.set(id, box);
+                }
+            }
+            return out;
+        },
+        clear() {
+            cache.clear();
+        },
+    };
+}
+
+/* ---------- 统一异常与文案 ---------- */
+
+export class EncryptedNotebookError extends Error {
+    readonly notebookName: string;
+    readonly notebookIDs: string[];
+
+    constructor(notebookName: string, message?: string, notebookIDs: readonly string[] = []) {
+        const name = String(notebookName ?? "").trim();
+        super(message ?? formatEncryptedNotebookBlocked(name));
+        this.name = "EncryptedNotebookError";
+        this.notebookName = name;
+        this.notebookIDs = [...notebookIDs];
+    }
+}
+
+export function isEncryptedNotebookError(error: unknown): error is EncryptedNotebookError {
+    if (error instanceof EncryptedNotebookError) return true;
+    if (typeof error !== "object" || error === null) return false;
+    const record = error as {name?: unknown; notebookName?: unknown};
+    return record.name === "EncryptedNotebookError" && typeof record.notebookName === "string";
+}
+
+const DEFAULT_BLOCKED_ZH = "「${name}」${extra}是加密笔记本，暂不支持${action}。请改用普通笔记本。";
+const DEFAULT_BLOCKED_ZH_UNKNOWN = "内容位于加密笔记本，暂不支持${action}。请改用普通笔记本。";
+
+/**
+ * 用户提示：`notebookName` 为空时输出通用文案；`action` 描述本次被拒绝的动作，
+ * `extraCount` 用于批量命中多个加密本时补充「另有 N 个」。
+ * 各仓适配器可自行套 i18n 模板后再回退到本函数。
+ */
+export function formatEncryptedNotebookBlocked(
+    notebookName: string,
+    opts?: EncryptedNotebookBlockedFormatOptions,
+): string {
+    const name = String(notebookName ?? "").trim();
+    const action = String(opts?.action ?? "").trim() || "标签、附件与 OCR 写入";
+    const rawExtra = Number(opts?.extraCount);
+    const extraCount = Number.isFinite(rawExtra) ? Math.max(0, Math.floor(rawExtra)) : 0;
+    const extra = extraCount > 0 ? `（另有 ${extraCount} 个加密笔记本）` : "";
+    if (!name) return DEFAULT_BLOCKED_ZH_UNKNOWN.replace("${action}", action);
+    return DEFAULT_BLOCKED_ZH
+        .replace("${name}", name)
+        .replace("${extra}", extra)
+        .replace("${action}", action);
+}

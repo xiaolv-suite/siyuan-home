@@ -4,6 +4,7 @@
         import UiIcon from "@/ui/icon.svelte";
     import { lvBackup, lvEcosystem, homeNotify, showMessage } from "@/libs/notice";
     import { lvSnapshotVault } from "@/libs/lv-notice-kit";
+    import { classifyMemoDedupeRestoreError } from "@/core/hub/memo-dedupe-backup";
     import EntityMigrationWizard from "./entity-migration-wizard.svelte";
 
     let {
@@ -156,9 +157,16 @@
                 memoDedupeStatus = t("settings.memoDedupeRestoreDone").replace("${n}", String(res?.restored ?? 0));
                 homeNotify(memoDedupeStatus, 3500, "info");
                 plugin.emitHubChanged?.();
-            } catch {
-                memoDedupeStatus = t("settings.memoDedupeRestoreEmpty");
-                homeNotify(memoDedupeStatus, 4200, "info");
+            } catch (err) {
+                const kind = classifyMemoDedupeRestoreError(err);
+                if (kind === "empty") {
+                    memoDedupeStatus = t("settings.memoDedupeRestoreEmpty");
+                    homeNotify(memoDedupeStatus, 4200, "info");
+                } else {
+                    // 损坏快照 / 其他真实错误：照实报错，不再一律伪装成“没有备份”
+                    memoDedupeStatus = err instanceof Error ? err.message : String(err);
+                    homeNotify(memoDedupeStatus, 6000, "error");
+                }
             } finally {
                 memoDedupeBusy = false;
             }

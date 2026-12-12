@@ -17,8 +17,22 @@ import {
     type ReminderNamedView,
 } from "./hub/runtime";
 import { confirm } from "@/libs/dialog";
+import { homeNotify } from "@/libs/notice";
+import { isWriteResultUnknown } from "./siyuan-transport";
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/** 网络/超时等无法确认是否落盘的失败：必须提示用户先核对，绝不自动重试。 */
+export function isReminderRenewResultUnknown(error: unknown): boolean {
+    return isWriteResultUnknown(error);
+}
+
+export function formatReminderRenewFailure(error: unknown, t: (k: string) => string): string {
+    if (isReminderRenewResultUnknown(error)) {
+        return `${t("ledger.savePending")}（${errMsg(error)}）`;
+    }
+    return t("ledger.saveFailed").replace("${msg}", errMsg(error));
+}
 
 export interface OpenReminderPlanDialogOptions {
     r: Reminder;
@@ -225,11 +239,12 @@ export interface OpenReminderRenewDialogOptions {
     DialogCls: any;
     t: (k: string) => string;
     onRenewSuccess?: () => Promise<void>;
+    showMessageFn?: (m: string, timeout?: number, type?: string) => void;
 }
 
 export function openReminderRenewDialog(options: OpenReminderRenewDialogOptions): void {
     if (typeof document === "undefined") return;
-    const { r, plugin, DialogCls, t, onRenewSuccess } = options;
+    const { r, plugin, DialogCls, t, onRenewSuccess, showMessageFn = homeNotify } = options;
     if (plugin?.runtime?.guestModeActive) return;
     const dlg = new DialogCls({
         title: t("act.renew"),
@@ -256,11 +271,26 @@ export function openReminderRenewDialog(options: OpenReminderRenewDialogOptions)
         const okBtn = dlg.element.querySelector("#lv-renew-ok") as HTMLButtonElement;
         try {
             okBtn.disabled = true;
+            okBtn.setAttribute("aria-busy", "true");
+            dlg.element.setAttribute("aria-busy", "true");
+            err.style.display = "none";
             await plugin.renew(r, v);
+            okBtn.removeAttribute("aria-busy");
+            dlg.element.removeAttribute("aria-busy");
             dlg.destroy();
-            if (onRenewSuccess) await onRenewSuccess();
+            // 成功回执：先给 toast，再刷新列表，避免用户误以为没生效而重复点击
+            showMessageFn(t("saved"), 2500, "info");
+            if (onRenewSuccess) {
+                try {
+                    await onRenewSuccess();
+                } catch {
+                    // 续期已成功，列表刷新失败不得反转成“保存失败”
+                }
+            }
         } catch (e) {
-            err.textContent = t("ledger.saveFailed").replace("${msg}", errMsg(e));
+            okBtn.removeAttribute("aria-busy");
+            dlg.element.removeAttribute("aria-busy");
+            err.textContent = formatReminderRenewFailure(e, t);
             err.style.display = "block";
             okBtn.disabled = false;
         }

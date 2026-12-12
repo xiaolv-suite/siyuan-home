@@ -17,6 +17,7 @@ import { restoreMemoDedupeBackup } from "@/core/hub/actions";
 import {
     MEMO_DEDUPE_BACKUP_NAME,
     MEMO_DEDUPE_BACKUP_VERSION,
+    classifyMemoDedupeRestoreError,
     readMemoDedupeBackup,
     writeMemoDedupeBackup,
 } from "@/core/hub/memo-dedupe-backup";
@@ -175,6 +176,20 @@ describe("恢复上次备忘合并", () => {
         const { plugin } = makePlugin();
         plugin.runtime = defaultRuntime();
         await expect(restoreMemoDedupeBackup(plugin)).rejects.toThrow(/没有可恢复/);
+    });
+
+    it("区分「无文件」与「JSON 损坏」：坏 JSON 抛 [MEMO-DEDUPE-BACKUP-CORRUPT] 而非当作无备份", async () => {
+        const { plugin } = makePlugin({ [MEMO_DEDUPE_BACKUP_NAME]: "{ broken json" });
+        await expect(readMemoDedupeBackup(plugin)).rejects.toThrow("[MEMO-DEDUPE-BACKUP-CORRUPT]");
+        expect(classifyMemoDedupeRestoreError(new Error("[MEMO-DEDUPE-BACKUP-CORRUPT] 快照不是合法 JSON"))).toBe("corrupt");
+        expect(classifyMemoDedupeRestoreError(new Error("[MEMO-DEDUPE-RESTORE] 没有可恢复的备忘合并快照"))).toBe("empty");
+        expect(classifyMemoDedupeRestoreError(new Error("disk io error"))).toBe("failed");
+
+        // 无文件 / 空槽位仍返回 undefined，不误报损坏
+        const empty = makePlugin({ [MEMO_DEDUPE_BACKUP_NAME]: null });
+        await expect(readMemoDedupeBackup(empty.plugin)).resolves.toBeUndefined();
+        const literalNull = makePlugin({ [MEMO_DEDUPE_BACKUP_NAME]: "null" });
+        await expect(readMemoDedupeBackup(literalNull.plugin)).resolves.toBeUndefined();
     });
 
     it("访客只读模式拒绝恢复", async () => {

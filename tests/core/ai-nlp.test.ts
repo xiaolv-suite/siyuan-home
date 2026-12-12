@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { parseQuickEntryWithAi, auditLifeHealthWithAi, parseSseEventStreamText } from "@/core/ai-nlp";
+import { ensureHomeSharedAiRouter, parseQuickEntryWithAi, auditLifeHealthWithAi, parseSseEventStreamText } from "@/core/ai-nlp";
 import { lvAi, lvLaunchpad } from "@/libs/notice";
 
 describe("AI 全面接入与自然语言极速记账 (Epoch 7 Phase 6: ai-nlp)", () => {
@@ -23,6 +23,32 @@ describe("AI 全面接入与自然语言极速记账 (Epoch 7 Phase 6: ai-nlp)",
         expect(result.amount).toBe(120);
         expect(result.cleanTitle).toContain("换驾照");
         expect(result.isAiParsed).toBe(false);
+    });
+
+    it("单装懒挂载：可注入模块加载器且已有 getSharedAiRouter 时不再重复加载", async () => {
+        const mountedRouter = { chat: vi.fn() };
+        const hostWithRouter: Record<string, any> = { getSharedAiRouter: () => mountedRouter };
+        const idleLoader = vi.fn();
+        await expect(ensureHomeSharedAiRouter({ windowLike: hostWithRouter, loadRouterModule: idleLoader })).resolves.toBe(mountedRouter);
+        expect(idleLoader).not.toHaveBeenCalled();
+
+        const injectedRouter = { chat: vi.fn() };
+        const loader = vi.fn(async () => ({ getSharedAiRouter: () => injectedRouter }));
+        const emptyHost: Record<string, any> = {};
+        await expect(ensureHomeSharedAiRouter({ windowLike: emptyHost, loadRouterModule: loader })).resolves.toBe(injectedRouter);
+        expect(loader).toHaveBeenCalledOnce();
+        // 注入只返回加载结果，不往 window 替身写全局
+        expect(emptyHost.getSharedAiRouter).toBeUndefined();
+    });
+
+    it("单装懒挂载负向：模块加载失败返回 null，不抛出、不阻断思源原生回退", async () => {
+        const logSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+        const result = await ensureHomeSharedAiRouter({
+            windowLike: {},
+            loadRouterModule: async () => { throw new Error("chunk load failed"); },
+        });
+        expect(result).toBeNull();
+        logSpy.mockRestore();
     });
 
     it("自然语言极速解析：大模型成功响应时输出结构化对象 (isAiParsed = true)", async () => {

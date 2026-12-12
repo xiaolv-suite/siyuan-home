@@ -158,7 +158,7 @@ export type LvAiPolicyBlockCode =
     | "ai_shared_key_denied"
     | "ai_origin_mismatch";
 
-export class LvAiPolicyBlockedError extends Error {
+class LvAiPolicyBlockedErrorImpl extends Error {
     readonly code: LvAiPolicyBlockCode;
     readonly pluginId: string;
     readonly channel: string;
@@ -182,6 +182,17 @@ export class LvAiPolicyBlockedError extends Error {
         this.channel = channel;
     }
 }
+
+/**
+ * 与 lv-notice-kit 共用同一个错误构造器（同 window 共享槽位）。
+ * gate 覆盖 `window.__LV_AI_GATE__` 后仍抛出该构造器实例，
+ * 使 `instanceof LvAiPolicyBlockedError` 在委托路径与多实例共载下均成立。
+ */
+const lvAiErrHost: any = typeof window !== "undefined" ? window : globalThis;
+export const LvAiPolicyBlockedError: typeof LvAiPolicyBlockedErrorImpl =
+    lvAiErrHost.__LV_AI_BLOCKED_ERR__ || (lvAiErrHost.__LV_AI_BLOCKED_ERR__ = LvAiPolicyBlockedErrorImpl);
+/** 与同名 const 合并到类型空间：插件侧可继续把 `LvAiPolicyBlockedError` 当类型标注（TS2749 修复）。 */
+export type LvAiPolicyBlockedError = LvAiPolicyBlockedErrorImpl;
 
 export function normalizeLvPluginId(source?: string | null): string {
     const raw = String(source || "").trim();
@@ -422,12 +433,22 @@ export function assertLvAiChannelAllowed(
     if (toggles.aiSiyuanOnly === true) {
         const isSiyuanPath = dest.kind === "siyuan" || dest.kind === "rule_fallback";
         if (!isSiyuanPath) {
-            throw new LvAiPolicyBlockedError("ai_siyuan_only", pluginId, dest.kind);
+            throw new LvAiPolicyBlockedError(
+                "ai_siyuan_only",
+                pluginId,
+                dest.kind,
+                "已开启「仅允许思源本体 AI」隐私保护，已拦截外部 AI 外发请求"
+            );
         }
     }
 
     if (ctx?.usesSharedKey === true && !isLvPluginSharedKeyAllowed(pluginId, ctx?.storage)) {
-        throw new LvAiPolicyBlockedError("ai_shared_key_denied", pluginId, dest.kind);
+        throw new LvAiPolicyBlockedError(
+            "ai_shared_key_denied",
+            pluginId,
+            dest.kind,
+            `插件「${pluginId || "未知"}」未被授权读取生态共享 AI Key`
+        );
     }
 
     const expectedOrigin = String(ctx?.expectedOrigin || "").trim();

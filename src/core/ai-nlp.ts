@@ -155,6 +155,78 @@ function isPolicyBlockedError(err: unknown): err is LvAiPolicyBlockedError {
     );
 }
 
+/** 共享 AI 路由实例的最小调用面（window.getSharedAiRouter() 的返回值）。 */
+export interface HomeSharedAiRouterLike {
+    chat?: (...args: any[]) => Promise<any>;
+    describeRoute?: (...args: any[]) => any;
+    getConfig?: () => any;
+}
+
+export interface EnsureHomeSharedAiRouterOptions {
+    /** 注入 window 替身（单测）；缺省读取真实 window。 */
+    windowLike?: Record<string, any> | null;
+    /** 注入路由模块加载器（单测）；缺省动态 import("@/libs/lv-ai-router")。 */
+    loadRouterModule?: () => Promise<any>;
+}
+
+function readHomeSharedAiRouter(host: Record<string, any> | null | undefined): HomeSharedAiRouterLike | null {
+    if (!host || typeof host.getSharedAiRouter !== "function") return null;
+    try {
+        const router = host.getSharedAiRouter();
+        return router && typeof router.chat === "function" ? (router as HomeSharedAiRouterLike) : null;
+    } catch {
+        return null;
+    }
+}
+
+let defaultRouterLoader: Promise<HomeSharedAiRouterLike | null> | null = null;
+
+/**
+ * 单装管家兜底：本插件未安装带 lv-ai-router 的兄弟插件时，按需动态 import 共享路由，
+ * 让 window.getSharedAiRouter() 自动挂载，随后统一走 5 级 AI 路由。
+ *
+ * 约束：
+ * - 严禁在 onload 首屏静态 import（由 index.ts 的 45s 静默 warmup 异步预热）；
+ * - 可注入 window / 模块加载器，单测零网络、零全局副作用；
+ * - 任何失败都返回 null，不阻断调用方回退到 lvAi / 思源原生端点。
+ */
+export async function ensureHomeSharedAiRouter(
+    options?: EnsureHomeSharedAiRouterOptions,
+): Promise<HomeSharedAiRouterLike | null> {
+    const host = options?.windowLike !== undefined
+        ? options.windowLike
+        : (typeof window !== "undefined" ? (window as any) : null);
+    if (!host) return null;
+
+    const mounted = readHomeSharedAiRouter(host);
+    if (mounted) return mounted;
+
+    // 单测 / 非浏览器环境（无 document/location）不做动态 import，避免把路由模块带进 node 测试；
+    // 需要模拟加载时显式注入 loadRouterModule。
+    if (!options?.loadRouterModule && (typeof document === "undefined" || typeof location === "undefined")) {
+        return null;
+    }
+
+    try {
+        const module = options?.loadRouterModule
+            ? await options.loadRouterModule()
+            : await (defaultRouterLoader ??= import("@/libs/lv-ai-router")
+                  .then(() => readHomeSharedAiRouter(host))
+                  .catch(() => null)
+                  .then((router) => {
+                      if (!router) defaultRouterLoader = null;
+                      return router;
+                  }));
+        const fromModule = module && typeof module.getSharedAiRouter === "function"
+            ? module.getSharedAiRouter()
+            : module;
+        if (fromModule && typeof fromModule.chat === "function") return fromModule as HomeSharedAiRouterLike;
+        return readHomeSharedAiRouter(host);
+    } catch {
+        return null;
+    }
+}
+
 async function requestSseEditorChat(
     messages: Array<{ role: string; content: string }>,
     options?: { temperature?: number; signal?: AbortSignal; taskType?: string },
@@ -162,9 +234,10 @@ async function requestSseEditorChat(
     const signal = options?.signal;
     const toggles = getLvEcosystemToggles();
     try {
-        const w = (typeof window !== "undefined" ? window : {}) as Record<string, any>;
-        // 共享路由实例：window.getSharedAiRouter()（LvAiRouter 是类，类上没有 chat；__LV_AI_ROUTER__ 无人赋值）
-        const router = typeof w.getSharedAiRouter === "function" ? w.getSharedAiRouter() : null;
+        const w = (typeof window !== "undefined" ? window : null) as Record<string, any> | null;
+        // 共享路由实例：window.getSharedAiRouter()（LvAiRouter 是类，类上没有 chat；__LV_AI_ROUTER__ 无人赋值）。
+        // 单装管家时按需动态 import 共享路由，挂载失败不阻断下面的思源原生 SSE 回退。
+        const router = w ? await ensureHomeSharedAiRouter({ windowLike: w }) : null;
         if (router && typeof router.chat === "function") {
             const outcome = await router.chat({
                 source: "siyuan-home",

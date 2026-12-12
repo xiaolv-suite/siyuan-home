@@ -24,8 +24,10 @@
         plugin,
         t,
         guestMode = false,
+        studyOnboarding = false,
         onSaved,
         onCancel,
+        onOpenStudy,
         onPickAvatar,
     }: {
         editorOpen?: boolean;
@@ -42,8 +44,10 @@
         plugin: any;
         t: (k: string) => string;
         guestMode?: boolean;
+        studyOnboarding?: boolean;
         onSaved?: (savedName?: string) => Promise<void>;
         onCancel?: () => void;
+        onOpenStudy?: () => void;
         onPickAvatar?: () => void;
     } = $props();
 
@@ -310,6 +314,17 @@
                 {#each roles as r (r)}<option value={r}>{t(`role.${r}`)}</option>{/each}
             </select>
         </div>
+        {#if role === "child"}
+            <div class="lv-member-child-guide" role="note">
+                <UiIcon name="bookmark" size={14} />
+                <span>{t("members.childStudyHint")}{#if studyOnboarding} {t("members.childStudyReturnHint")}{/if}</span>
+                {#if editId && onOpenStudy}
+                    <button type="button" class="b3-button b3-button--text lv-btn-text-sm" onclick={onOpenStudy}>
+                        {t("study.open")}
+                    </button>
+                {/if}
+            </div>
+        {/if}
         <div class="lv-member-field">
             <label for="lv-member-sex-select">{t("members.sex")}</label>
             <select id="lv-member-sex-select" class="b3-select" bind:value={sex} aria-label={t("members.sex")} disabled={memberSaving}>

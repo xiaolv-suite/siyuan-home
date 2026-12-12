@@ -121,6 +121,12 @@
         else onGoto?.("overview");
     }
 
+    /** 12.15.2：无孩子时直达成员新增表单并预选 child；保存后成员页送回本页。 */
+    function addChildMember() {
+        session.memberEditorRequest = { role: "child", returnToStudy: true };
+        onGoto?.("members");
+    }
+
     function invokerFrom(event: MouseEvent | undefined): HTMLElement | undefined {
         const target = event?.currentTarget;
         if (target instanceof HTMLElement) return target;
@@ -335,9 +341,9 @@
     {#if isGuest}
         <StudyEmpty kind="guest" {t} />
     {:else if children.length === 0}
-        <StudyEmpty kind="no-child" {t} actionLabel={t("study.child.emptyAction")} onAction={() => onGoto?.("members")} />
+        <StudyEmpty kind="no-child" {t} actionLabel={t("study.child.addAction")} onAction={addChildMember} />
     {:else if !selectedChild}
-        <StudyEmpty kind="no-child" {t} actionLabel={t("study.child.emptyAction")} onAction={() => onGoto?.("members")} />
+        <StudyEmpty kind="no-child" {t} actionLabel={t("study.child.addAction")} onAction={addChildMember} />
     {:else}
         <div class="lv-study-controls">
             <div class="lv-study-children" role="group" aria-label={t("study.child.title")}>

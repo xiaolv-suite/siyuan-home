@@ -193,6 +193,7 @@
         </span>
     {/if}
     {#if (active === "study-scores" || active === "study-homework") && onOpenStudy}
+        <!-- 12.15.2：入口不依赖孩子数量；无 child 时学业页给出「去添加孩子」引导。 -->
         <button type="button" class="b3-button b3-button--outline lv-ledger-study-link"
             onclick={() => onOpenStudy(filterMemberId || undefined)}>
             <UiIcon name="bookmark" size={14} /> {t("study.openOverview")}

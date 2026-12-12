@@ -15,6 +15,7 @@
         onExportVcf,
         onOpenMembersDoc,
         onImportFromContacts,
+        onOpenStudy,
         onToggleEditor,
     }: {
         t: (k: string) => string;
@@ -30,6 +31,7 @@
         onExportVcf: () => void;
         onOpenMembersDoc?: () => void;
         onImportFromContacts?: () => void;
+        onOpenStudy?: () => void;
         onToggleEditor: () => void;
     } = $props();
 
@@ -42,6 +44,12 @@
         <p class="lv-hero-lead">{t("settings.membersHint")}</p>
     </div>
     <div class="lv-hero-tools lv-members-tools-wrap">
+        {#if onOpenStudy}
+            <button type="button" class="b3-button b3-button--outline lv-members-study-entry"
+                title={t("study.open")} onclick={onOpenStudy}>
+                <UiIcon name="bookmark" size={14} /> {t("study.open")}
+            </button>
+        {/if}
         <div class="lv-members-hero-count">
             <b class="lv-num">{membersCount}</b><span>{t("members.title")}</span>
         </div>

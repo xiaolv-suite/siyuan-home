@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { Reminder, FamilyMember } from "@/types";
+    import type { Reminder, FamilyMember, MemberRole } from "@/types";
     import { Dialog } from "siyuan";
     import { homeNotify as showMessage } from "@/libs/notice";
     import { confirm } from "@/libs/dialog";
@@ -16,9 +16,13 @@
     import MembersHeader from "./members-header.svelte";
     import { openMemberReassignDialog, exportMemberVcf } from "@/core/member-dialogs";
     import { createDefaultGuestConfig, filterGuestReminders } from "@/core/guest-mode";
+    import { panelSession } from "../panel-session";
     import UiIcon from "@/ui/icon.svelte";
 
     let { plugin, t, version, onOpenStudy }: { plugin: HomePluginLike; t: (k: string) => string; version?: number; onOpenStudy?: (childId?: string) => void } = $props();
+    // svelte-ignore state_referenced_locally
+    const session = panelSession(plugin);
+    let studyOnboarding = $state(false);
     const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
     const isGuestMode = $derived.by(() => {
         void version;
@@ -383,14 +387,24 @@
         });
     }
 
-    function startNewMember() {
+    function startNewMember(initialRole: MemberRole = "self", returnToStudy = false) {
         if (guardGuestWrite()) return;
         cancelEdit();
+        role = initialRole;
+        studyOnboarding = returnToStudy;
         editorOpen = true;
         requestAnimationFrame(() => {
             editorComp?.focusName?.();
         });
     }
+
+    // 12.15.2：消费学业页「去添加孩子」的一次性意图（屏幕已切换后挂载即执行）。
+    $effect(() => {
+        const request = session.memberEditorRequest;
+        if (!request) return;
+        session.memberEditorRequest = undefined;
+        startNewMember(request.role ?? "self", Boolean(request.returnToStudy));
+    });
 
     // EC14：成员 ↔ 人脉联系人绑定（仅存快照 `名称 [docId]`，不改写人脉数据）
     async function saveContactSnapshot(m: FamilyMember, snapshot: string | undefined) {
@@ -454,6 +468,7 @@
     function cancelEdit() {
         editId = null; name = ""; role = "self"; sex = undefined; birthday = ""; lunar = false; lunarLeap = false; birthdayInputMode = undefined; legacySolarAnchor = null; notes = "";
         editorOpen = false;
+        studyOnboarding = false;
     }
 
     const hasContactsBridge = $derived(Boolean(getContactsBridge()));
@@ -482,6 +497,10 @@
 
     async function handleMemberSaved(savedName?: string) {
         const targetName = (savedName ?? name).trim();
+        // 新增会追加到列表末尾；取最后一个同名成员，避免同名旧成员干扰 onboarding 回跳。
+        const savedMember = [...(plugin.settings.members ?? [])].reverse().find((m) => m.name.trim() === targetName);
+        const returnToStudy = studyOnboarding && savedMember?.role === "child";
+        if (studyOnboarding) studyOnboarding = false;
         const bridge = getContactsBridge();
         if (bridge?.ensurePerson && targetName) {
             try {
@@ -496,7 +515,12 @@
                 }
             } catch { /* soft fallback: non-blocking if contacts unavailable */ }
         }
-        await plugin.refreshHub?.(undefined, true);
+        try {
+            await plugin.refreshHub?.(undefined, true);
+        } finally {
+            // 从学业空态进入：孩子保存成功后回到学业页（孩子已预选）。
+            if (returnToStudy && savedMember) onOpenStudy?.(savedMember.id);
+        }
     }
 
     // 296波：重要证件与合同的个人资产全景时间轴
@@ -570,7 +594,8 @@
         if (docId) plugin.showTabDocs?.(docId);
     }}
     onImportFromContacts={handleImportFromContacts}
-    onToggleEditor={editorOpen ? cancelEdit : startNewMember}
+    onOpenStudy={() => onOpenStudy?.()}
+    onToggleEditor={() => (editorOpen ? cancelEdit() : startNewMember())}
 />
 
 <MemberFormEditor
@@ -589,8 +614,10 @@
     {plugin}
     {t}
     guestMode={isGuestMode}
+    {studyOnboarding}
     onSaved={handleMemberSaved}
     onCancel={cancelEdit}
+    onOpenStudy={() => (editId ? onOpenStudy?.(editId) : onOpenStudy?.())}
     onPickAvatar={editId ? () => {
         const target = members.find((m) => m.id === editId);
         if (target) pickAvatar(target);
@@ -602,7 +629,7 @@
         <div class="eic" aria-hidden="true"><UiIcon name="users" size={24} /></div>
         <b>{t("members.empty")}</b>
         <span>{t("members.emptyHint")}</span>
-        <button type="button" class="lv-btn primary" disabled={isGuestMode} onclick={startNewMember}>
+        <button type="button" class="lv-btn primary" disabled={isGuestMode} onclick={() => startNewMember()}>
             <UiIcon name="add" size={15} /> {t("add")}
         </button>
     </div></div>

@@ -797,7 +797,17 @@
   .lv-hero-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
   .lv-hero-tools { margin-left: auto; display: flex; align-items: center; gap: var(--lv-space-3); flex: none; }
   .lv-members-hero { margin-top: 8px; margin-bottom: 0; align-items: center; }
-  .lv-members-tools-wrap { display: flex; align-items: center; gap: 14px; }
+  .lv-members-tools-wrap { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; justify-content: flex-end; }
+  .lv-members-study-entry {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    height: 44px;
+    padding: 0 12px;
+    white-space: nowrap;
+    flex: none;
+  }
   .lv-member-tools { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin: 10px 2px 12px;
     .b3-button--outline {
       box-sizing: border-box;
@@ -2901,6 +2911,22 @@
   .lv-member-sug-btn { font-size: 12px; padding: 2px 8px; border-radius: var(--lv-r-full); background: var(--lv-surface-2); color: var(--lv-tx-2); border: 1px solid var(--lv-line); cursor: pointer; transition: transform var(--lv-t-fast) var(--lv-ease), background var(--lv-t-fast) var(--lv-ease), border-color var(--lv-t-fast) var(--lv-ease), box-shadow var(--lv-t-fast) var(--lv-ease), color var(--lv-t-fast) var(--lv-ease), opacity var(--lv-t-fast) var(--lv-ease);
     &:hover { background: var(--lv-accent-soft); color: var(--lv-accent-2); border-color: var(--lv-accent); } }
   .lv-member-field-wide { grid-column: 1 / -1; }
+  .lv-member-child-guide {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 8px 10px;
+    border: 1px solid var(--lv-accent-line);
+    border-radius: var(--lv-r-inner);
+    background: var(--lv-accent-soft);
+    color: var(--lv-tx-2);
+    font-size: 12px;
+    line-height: 1.5;
+    > span { flex: 1 1 220px; min-width: 0; }
+    .b3-button { min-height: 44px; }
+  }
   .lv-member-check { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding-bottom: 1px; color: var(--lv-tx-2); font-size: 12px; white-space: nowrap; cursor: pointer; }
   .lv-member-editor-actions { grid-column: 1 / -1; justify-content: flex-end; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 36px; position: sticky; bottom: 0; background: var(--lv-surface); padding-top: 8px; border-top: 1px solid var(--lv-line); z-index: 2; }
   @container lv-home (max-width: 680px) {

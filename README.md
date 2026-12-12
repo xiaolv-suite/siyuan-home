@@ -8,10 +8,10 @@
 
 家庭私有资料沉淀 · 成员中心视角 · 客观规则衍生提醒 · 闭环业务办理
 
-**当前版本：v2026.12.15.1** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
+**当前版本：v2026.12.15.2** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.15.1-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.15.2-blue)](./CHANGELOG.md)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/官网文档-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License: MIT](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -25,6 +25,17 @@
 </div>
 
 ---
+
+## 🚀 本次更新要点（v2026.12.15.2 · 学业新手引导）
+
+> 承接 v2026.12.15.1。只补学业入口与孩子新增引导，不改 schema、写入协议与幂等键。
+
+### 2026.12.15.2 本版要点
+
+- **无孩子直达新增**：学业空态的「去添加孩子」直接打开成员新增表单并预选「孩子」，保存后自动回到学业页并带上新孩子。
+- **稳定入口**：成员页新增常驻「学业档案」入口；台账页头的「学业总览」在无孩子时也可进入空态引导。
+- **孩子角色引导**：新增或编辑成员选择「孩子」时，表单会说明该角色用于学业成绩与作业记录。
+- **移动端与验证**：390×844 下的入口保持 44px 触控目标，沿用深浅主题令牌；未新增顶层页签。
 
 ## 🚀 本次更新要点（v2026.12.15.1 · 等级成绩可见）
 

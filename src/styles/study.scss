@@ -1050,6 +1050,19 @@
         bottom: 0;
         background: var(--lv-surface);
     }
+
+    // 12.15.2 走查：学业 onboarding 两个入口在 390 下补足 44px 触控。
+    // 编辑孩子表单的「学业档案」：作用域限定在孩子学业引导内，
+    // 用成员编辑根 ID 提高特异性，覆盖 .lv-home .b3-button--text 的 38px !important。
+    #lv-member-editor .lv-member-child-guide .b3-button--text {
+        min-height: 44px !important;
+    }
+
+    // 成绩/作业台账页头「学业总览」：桌面可保持 34px，窄屏抬到 44px。
+    .lv-home .lv-ledger-head .lv-ledger-study-link {
+        min-height: 44px !important;
+        height: 44px;
+    }
 }
 
 @media (prefers-contrast: more) {

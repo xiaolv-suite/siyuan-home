@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 1`] = `
+exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 1`] = `
 {
   "capture": [
     "name",
@@ -101,7 +101,7 @@ exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
 }
 `;
 
-exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 2`] = `
+exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 2`] = `
 {
   "capture": [
     "name",
@@ -691,7 +691,7 @@ exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
 }
 `;
 
-exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 3`] = `
+exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 3`] = `
 {
   "activity": {
     "dateField": "date",
@@ -820,7 +820,7 @@ exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
 }
 `;
 
-exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 4`] = `
+exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 4`] = `
 {
   "activity": {
     "dateField": "date",
@@ -933,7 +933,7 @@ exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
 }
 `;
 
-exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 5`] = `
+exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 5`] = `
 {
   "capture": [
     "name",
@@ -1040,7 +1040,7 @@ exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
 }
 `;
 
-exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 6`] = `
+exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 6`] = `
 {
   "capture": [
     "name",
@@ -1184,7 +1184,7 @@ exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
 }
 `;
 
-exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 7`] = `
+exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 7`] = `
 {
   "activity": {
     "dateField": "claim_date",
@@ -1341,7 +1341,7 @@ exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
 }
 `;
 
-exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 8`] = `
+exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 8`] = `
 {
   "activity": {
     "dateField": "date",
@@ -1458,7 +1458,7 @@ exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
 }
 `;
 
-exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 9`] = `
+exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 9`] = `
 {
   "activity": {
     "dateField": "date",
@@ -1577,7 +1577,7 @@ exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
 }
 `;
 
-exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 10`] = `
+exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 10`] = `
 {
   "activity": {
     "dateField": "exam_date",
@@ -1669,7 +1669,7 @@ exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
 }
 `;
 
-exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 11`] = `
+exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 11`] = `
 {
   "activity": {
     "dateField": "date",
@@ -1752,7 +1752,7 @@ exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
 }
 `;
 
-exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 12`] = `
+exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 12`] = `
 {
   "activity": {
     "dateField": "date",
@@ -1845,7 +1845,7 @@ exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
 }
 `;
 
-exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 13`] = `
+exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 13`] = `
 {
   "capture": [
     "name",
@@ -1952,7 +1952,7 @@ exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
 }
 `;
 
-exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 14`] = `
+exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 14`] = `
 {
   "activity": {
     "dateField": "last_done",
@@ -2027,7 +2027,7 @@ exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
 }
 `;
 
-exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 15`] = `
+exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 15`] = `
 {
   "capture": [
     "name",
@@ -2097,7 +2097,7 @@ exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
 }
 `;
 
-exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 16`] = `
+exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 16`] = `
 {
   "capture": [
     "name",
@@ -2194,7 +2194,7 @@ exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
 }
 `;
 
-exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 17`] = `
+exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 17`] = `
 {
   "capture": [
     "name",
@@ -2270,7 +2270,7 @@ exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
 }
 `;
 
-exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 18`] = `
+exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 18`] = `
 {
   "activity": {
     "dateField": "purchase_date",
@@ -2482,7 +2482,7 @@ exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
 }
 `;
 
-exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 19`] = `
+exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 19`] = `
 {
   "capture": [
     "name",
@@ -2538,7 +2538,7 @@ exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
 }
 `;
 
-exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 20`] = `
+exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 20`] = `
 {
   "activity": {
     "dateField": "date",
@@ -2615,7 +2615,7 @@ exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
 }
 `;
 
-exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 21`] = `
+exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 21`] = `
 {
   "activity": {
     "dateField": "date",
@@ -2680,7 +2680,7 @@ exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
 }
 `;
 
-exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 22`] = `
+exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 22`] = `
 {
   "activity": {
     "dateField": "date",
@@ -2728,7 +2728,7 @@ exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
 }
 `;
 
-exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 23`] = `
+exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 23`] = `
 {
   "activity": {
     "dateField": "date",
@@ -2785,7 +2785,7 @@ exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
 }
 `;
 
-exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 24`] = `
+exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 24`] = `
 {
   "capture": [
     "name",
@@ -2860,7 +2860,7 @@ exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
 }
 `;
 
-exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 25`] = `
+exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 25`] = `
 {
   "activity": {
     "dateField": "date",
@@ -2933,7 +2933,7 @@ exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
 }
 `;
 
-exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 26`] = `
+exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 26`] = `
 {
   "capture": [
     "name",
@@ -2981,7 +2981,7 @@ exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
 }
 `;
 
-exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 27`] = `
+exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 27`] = `
 {
   "capture": [
     "name",
@@ -3026,7 +3026,7 @@ exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
 }
 `;
 
-exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 28`] = `
+exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 28`] = `
 {
   "capture": [
     "name",
@@ -3064,7 +3064,7 @@ exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
 }
 `;
 
-exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 29`] = `
+exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 29`] = `
 {
   "activity": {
     "dateField": "date",
@@ -3171,7 +3171,7 @@ exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
 }
 `;
 
-exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 30`] = `
+exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 30`] = `
 {
   "activity": {
     "dateField": "exam_date",
@@ -3297,7 +3297,7 @@ exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
 }
 `;
 
-exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 31`] = `
+exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 31`] = `
 {
   "capture": [
     "name",
@@ -3370,6 +3370,364 @@ exports[`31 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
       "key": "base_adjust",
       "kind": "anniversary",
       "leadDays": 14,
+    },
+  ],
+}
+`;
+
+exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 32`] = `
+{
+  "activity": {
+    "dateField": "date",
+    "detailFields": [
+      "subject",
+      "exam_type",
+      "score",
+    ],
+  },
+  "capture": [
+    "name",
+    "member",
+    "subject",
+    "score",
+    "date",
+  ],
+  "columns": [
+    {
+      "key": "name",
+      "required": true,
+      "type": "text",
+    },
+    {
+      "key": "member",
+      "labelKey": "field.member",
+      "required": true,
+      "type": "relation",
+    },
+    {
+      "key": "date",
+      "labelKey": "field.date",
+      "required": true,
+      "type": "date",
+    },
+    {
+      "key": "term",
+      "labelKey": "field.term",
+      "type": "text",
+    },
+    {
+      "key": "exam_name",
+      "labelKey": "field.exam_name",
+      "type": "text",
+    },
+    {
+      "default": "unit",
+      "key": "exam_type",
+      "labelKey": "field.exam_type",
+      "options": [
+        "unit",
+        "month",
+        "midterm",
+        "final",
+        "mock",
+        "zhongkao",
+        "gaokao",
+        "other",
+      ],
+      "type": "select",
+    },
+    {
+      "key": "subject",
+      "labelKey": "field.subject",
+      "options": [
+        "chinese",
+        "math",
+        "english",
+        "physics",
+        "chemistry",
+        "biology",
+        "politics",
+        "history",
+        "geography",
+        "science",
+        "it",
+        "pe",
+        "music",
+        "art",
+        "labor",
+        "other",
+      ],
+      "type": "select",
+    },
+    {
+      "default": "taken",
+      "key": "score_status",
+      "labelKey": "field.score_status",
+      "options": [
+        "planned",
+        "taken",
+        "absent",
+        "exempt",
+      ],
+      "type": "select",
+    },
+    {
+      "key": "score",
+      "labelKey": "field.score",
+      "min": 0,
+      "step": 0.1,
+      "type": "number",
+    },
+    {
+      "key": "full_score",
+      "labelKey": "field.full_score",
+      "min": 1,
+      "step": 0.1,
+      "type": "number",
+    },
+    {
+      "key": "grade_level",
+      "labelKey": "field.grade_level",
+      "options": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "excellent",
+        "good",
+        "pass",
+        "fail",
+      ],
+      "type": "select",
+    },
+    {
+      "key": "class_avg",
+      "labelKey": "field.class_avg",
+      "min": 0,
+      "type": "number",
+    },
+    {
+      "key": "class_rank",
+      "labelKey": "field.class_rank",
+      "min": 1,
+      "step": 1,
+      "type": "number",
+    },
+    {
+      "key": "grade_rank",
+      "labelKey": "field.grade_rank",
+      "min": 1,
+      "step": 1,
+      "type": "number",
+    },
+    {
+      "default": "manual",
+      "key": "x_source",
+      "labelKey": "field.x_source",
+      "options": [
+        "manual",
+        "csv",
+        "exam",
+      ],
+      "type": "select",
+    },
+    {
+      "key": "x_ext_id",
+      "labelKey": "field.x_ext_id",
+      "type": "text",
+    },
+    {
+      "key": "attachments",
+      "labelKey": "field.attachments",
+      "type": "mAsset",
+    },
+    {
+      "key": "tags",
+      "labelKey": "field.tags",
+      "type": "mSelect",
+    },
+    {
+      "key": "note",
+      "labelKey": "field.note",
+      "type": "text",
+    },
+  ],
+  "views": [
+    {
+      "groupBy": "member",
+      "key": "by_member",
+      "type": "table",
+    },
+    {
+      "groupBy": "subject",
+      "key": "by_subject",
+      "type": "table",
+    },
+    {
+      "key": "by_term",
+      "sortBy": {
+        "asc": true,
+        "key": "term",
+      },
+      "type": "table",
+    },
+    {
+      "key": "recent",
+      "sortBy": {
+        "asc": false,
+        "key": "date",
+      },
+      "type": "table",
+    },
+  ],
+}
+`;
+
+exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快照（有意变更时用 -u 更新并记录原因） 33`] = `
+{
+  "activity": {
+    "dateField": "date",
+    "detailFields": [
+      "subject",
+      "hw_status",
+      "duration_min",
+    ],
+  },
+  "capture": [
+    "name",
+    "member",
+    "subject",
+    "hw_status",
+    "date",
+  ],
+  "columns": [
+    {
+      "key": "name",
+      "required": true,
+      "type": "text",
+    },
+    {
+      "key": "member",
+      "labelKey": "field.member",
+      "required": true,
+      "type": "relation",
+    },
+    {
+      "key": "date",
+      "labelKey": "field.date",
+      "required": true,
+      "type": "date",
+    },
+    {
+      "key": "term",
+      "labelKey": "field.term",
+      "type": "text",
+    },
+    {
+      "key": "subject",
+      "labelKey": "field.subject",
+      "options": [
+        "chinese",
+        "math",
+        "english",
+        "physics",
+        "chemistry",
+        "biology",
+        "politics",
+        "history",
+        "geography",
+        "science",
+        "it",
+        "pe",
+        "music",
+        "art",
+        "labor",
+        "other",
+      ],
+      "type": "select",
+    },
+    {
+      "default": "written",
+      "key": "hw_type",
+      "labelKey": "field.hw_type",
+      "options": [
+        "written",
+        "recite",
+        "reading",
+        "practice",
+        "project",
+        "other",
+      ],
+      "type": "select",
+    },
+    {
+      "default": "done",
+      "key": "hw_status",
+      "labelKey": "field.hw_status",
+      "options": [
+        "done",
+        "partial",
+        "missing",
+        "exempt",
+      ],
+      "type": "select",
+    },
+    {
+      "key": "duration_min",
+      "labelKey": "field.duration_min",
+      "min": 0,
+      "step": 1,
+      "type": "number",
+    },
+    {
+      "key": "independence",
+      "labelKey": "field.independence",
+      "options": [
+        "independent",
+        "guided",
+        "corrected",
+      ],
+      "type": "select",
+    },
+    {
+      "key": "quality",
+      "labelKey": "field.quality",
+      "options": [
+        "good",
+        "ok",
+        "needs_work",
+      ],
+      "type": "select",
+    },
+    {
+      "default": "manual",
+      "key": "x_source",
+      "labelKey": "field.x_source",
+      "options": [
+        "manual",
+        "csv",
+      ],
+      "type": "select",
+    },
+    {
+      "key": "x_ext_id",
+      "labelKey": "field.x_ext_id",
+      "type": "text",
+    },
+    {
+      "key": "attachments",
+      "labelKey": "field.attachments",
+      "type": "mAsset",
+    },
+    {
+      "key": "tags",
+      "labelKey": "field.tags",
+      "type": "mSelect",
+    },
+    {
+      "key": "note",
+      "labelKey": "field.note",
+      "type": "text",
     },
   ],
 }

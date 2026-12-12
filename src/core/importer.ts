@@ -31,6 +31,8 @@ export interface PlanImportOptions {
     labelOf?: (colKey: string, opt: string) => string;
     /** 为带 schema.default 的空/未映射 select 列自动补齐默认值 */
     fillDefaults?: boolean;
+    /** 无 name 列（或 name 为空）时由业务层合成行名；返回空串则按无名称跳过 */
+    getName?: (row: string[], mapping: Record<number, string | undefined>) => string;
 }
 
 const DATE_RE = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/;
@@ -99,7 +101,8 @@ export function planImport(
     const dataRows = csv.slice(1);
     for (const row of dataRows) {
         const nameCell = Object.entries(mapping).find(([, key]) => key === nameKey);
-        const name = nameCell ? (row[Number(nameCell[0])] ?? "").trim() : "";
+        let name = nameCell ? (row[Number(nameCell[0])] ?? "").trim() : "";
+        if (!name && opts?.getName) name = String(opts.getName(row, mapping) ?? "").trim();
         if (!name) { plan.skipped++; continue; }
         const cells: ImportCell[] = [];
         const warnings: { key: string; message: string }[] = [];
@@ -160,6 +163,22 @@ const IMPORTER_ALIASES: Record<string, string[]> = {
     note: ["备注", "说明", "详情", "notes", "note", "remark"],
     category: ["分类", "类型", "类别", "分组", "category", "type"],
     date: ["日期", "记录日期", "发生日期", "业务日期", "购买日期", "date"],
+    term: ["学期", "term"],
+    subject: ["学科", "科目", "subject"],
+    exam_name: ["考试名称", "考试名", "场次", "卷子名称", "试卷名称", "exam_name", "exam"],
+    exam_type: ["考试类型", "考试类别", "类型", "exam_type"],
+    score: ["分数", "成绩", "得分", "score"],
+    full_score: ["满分", "总分", "full_score", "full"],
+    grade_level: ["等级", "成绩等级", "grade_level", "grade"],
+    class_avg: ["班均", "班级平均", "班级均分", "class_avg"],
+    class_rank: ["班排", "班级排名", "class_rank"],
+    grade_rank: ["校排", "校排名", "年级排名", "grade_rank"],
+    score_status: ["考试状态", "成绩状态", "状态", "score_status"],
+    hw_type: ["作业类型", "类型", "hw_type"],
+    hw_status: ["作业状态", "作业完成状态", "状态", "hw_status"],
+    duration_min: ["用时", "用时（分钟）", "时长", "duration_min", "duration"],
+    independence: ["独立性", "independence"],
+    quality: ["质量", "quality"],
     location: ["存放位置", "存放地点", "位置", "地点", "存放地", "location", "store_place"],
     store_place: ["存放位置", "存放地点", "位置", "地点", "location", "store_place"],
     member: ["家庭成员", "成员", "归属人", "所属人", "联系人", "member", "owner"],
@@ -192,14 +211,37 @@ export function guessMapping(
     const map: Record<number, string | undefined> = {};
     for (let i = 0; i < headers.length; i++) {
         const h = headers[i].trim().toLowerCase();
-        const hit = schemaColumns.find((c) => {
-            const keyLower = c.key.toLowerCase();
-            const labelLower = labelOf(c.key).toLowerCase();
-            if (keyLower === h || labelLower === h) return true;
-            const aliases = (IMPORTER_ALIASES[c.key] ?? []).map((a) => a.toLowerCase());
-            return aliases.includes(h) || aliases.some((a) => h.includes(a));
-        });
-        map[i] = hit?.key;
+        let bestKey: string | undefined;
+        let bestRank = 0;
+        let bestLength = 0;
+        for (const column of schemaColumns) {
+            const keyLower = column.key.toLowerCase();
+            const labelLower = labelOf(column.key).toLowerCase();
+            const aliases = (IMPORTER_ALIASES[column.key] ?? []).map((alias) => alias.toLowerCase());
+            let rank = 0;
+            let matchedLength = 0;
+            if (keyLower === h || labelLower === h) {
+                rank = 3;
+                matchedLength = h.length;
+            } else if (aliases.includes(h)) {
+                rank = 2;
+                matchedLength = h.length;
+            } else {
+                const contained = aliases
+                    .filter((alias) => alias.length > 0 && h.includes(alias))
+                    .sort((a, b) => b.length - a.length)[0];
+                if (contained) {
+                    rank = 1;
+                    matchedLength = contained.length;
+                }
+            }
+            if (rank > bestRank || (rank === bestRank && matchedLength > bestLength)) {
+                bestKey = column.key;
+                bestRank = rank;
+                bestLength = matchedLength;
+            }
+        }
+        map[i] = bestKey;
     }
     return map;
 }

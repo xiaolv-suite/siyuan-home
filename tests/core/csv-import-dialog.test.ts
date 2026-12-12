@@ -5,10 +5,12 @@ import {
     openCsvImportDialog,
     csvImportRetryRows,
     csvImportReceiptNeedsReview,
+    csvImportWarningLines,
     formatCsvImportReceipt,
 } from "@/core/csv-import-dialog";
 import { planBillCsvImport } from "@/core/bill-csv";
 import { setTransport } from "@/core/siyuan";
+import { assertStudyWriteAllowed, StudyWriteBlockedError } from "@/core/study/study-write-guard";
 
 describe("csv-import-dialog (CSV批量导入向导弹窗)", () => {
     afterEach(() => {
@@ -165,6 +167,196 @@ describe("csv-import-dialog (CSV批量导入向导弹窗)", () => {
         expect(res.pending).toEqual([1, 2]);
     });
 
+    it("正向：idempotency 分支按 x_ext_id 跳过已存在行（学业长表）", async () => {
+        setTransport(async (endpoint) => {
+            if (endpoint === "/api/av/renderAttributeView") {
+                return {
+                    code: 0,
+                    msg: "",
+                    data: {
+                        view: {
+                            columns: [],
+                            rows: [{
+                                id: "row-1",
+                                cells: [{ value: { keyID: "col-x", type: "text", text: { content: "score:v1:abc" } } }],
+                            }],
+                            rowCount: 1,
+                        },
+                    },
+                };
+            }
+            return { code: 0, msg: "", data: {} };
+        });
+        const result = await executeCsvPlannedRows({
+            active: "study-scores",
+            ref: { avId: "av-scores", columns: { name: "col-name", x_ext_id: "col-x" } },
+            schemaCols: [{ key: "name", type: "text" }, { key: "x_ext_id", type: "text" }],
+            t: (k) => k,
+            plannedRows: [{
+                name: "2026-11-10 · 期中 · 数学",
+                cells: [{ key: "x_ext_id", type: "text", value: "score:v1:abc" }],
+            }],
+            idempotency: {
+                extKeyID: "col-x",
+                getExternalKey: (row) => String(row.cells.find((cell) => cell.key === "x_ext_id")?.value ?? ""),
+            },
+            studyGuardFn: async () => ({}) as any,
+        });
+        expect(result.ok).toBe(0);
+        expect(result.skippedExisting).toBe(1);
+        expect(result.failed).toEqual([]);
+    });
+
+    it("学业 CSV：写守卫在 heal/写入前 fail-closed，只读/加密 0 写", async () => {
+        const append = vi.fn();
+        setTransport(async (endpoint) => {
+            if (endpoint === "/api/av/appendAttributeViewDetachedBlocksWithValues") append();
+            return { code: 0, msg: "", data: {} };
+        });
+        const rows = [{ name: "行1", cells: [{ key: "member", type: "relation", value: "row-a" }] }];
+        const base = {
+            active: "study-scores",
+            ref: { avId: "av-scores", columns: { name: "col-name" } },
+            schemaCols: [{ key: "name", type: "text" }],
+            plugin: {},
+            t: (k: string) => k,
+            plannedRows: rows,
+        };
+        await expect(executeCsvPlannedRows({
+            ...base,
+            studyGuardFn: (opts) => assertStudyWriteAllowed({ ...opts, deps: { isReadOnly: () => true } }),
+        })).rejects.toThrow("只读");
+        await expect(executeCsvPlannedRows({
+            ...base,
+            studyGuardFn: async () => {
+                throw new StudyWriteBlockedError("encrypted", "「学业档案」位于加密笔记本。");
+            },
+        })).rejects.toThrow("加密");
+        expect(append).not.toHaveBeenCalled();
+    });
+
+    it("学业 CSV 幂等多批：第 1 批成功计 ok，第 2 批失败只标后续并只重试 failed", async () => {
+        const storedRows: any[] = [];
+        let appendCalls = 0;
+        setTransport(async (endpoint, payload: any) => {
+            if (endpoint === "/api/av/renderAttributeView") {
+                return {
+                    code: 0,
+                    msg: "",
+                    data: {
+                        view: {
+                            columns: [{ id: "col-name", type: "block" }, { id: "col-x", type: "text" }],
+                            rows: storedRows,
+                            rowCount: storedRows.length,
+                        },
+                    },
+                };
+            }
+            if (endpoint === "/api/av/appendAttributeViewDetachedBlocksWithValues") {
+                appendCalls++;
+                if (appendCalls === 2) throw new Error("kernel rejected batch 2");
+                for (const cells of payload.blocksValues) {
+                    const pk = cells.find((cell: any) => cell.keyID === "col-name");
+                    storedRows.push({ id: pk.itemID, cells: cells.map((cell: any) => ({ value: cell })) });
+                }
+                return { code: 0, msg: "", data: {} };
+            }
+            return { code: 0, msg: "", data: {} };
+        });
+        const rows = Array.from({ length: 45 }, (_, index) => ({
+            name: `行${index + 1}`,
+            cells: [{ key: "x_ext_id", type: "text", value: `score:v1:${index + 1}` }],
+        }));
+        const result = await executeCsvPlannedRows({
+            active: "study-scores",
+            ref: { avId: "av-scores", columns: { name: "col-name", x_ext_id: "col-x" } },
+            schemaCols: [{ key: "name", type: "text" }, { key: "x_ext_id", type: "text" }],
+            plugin: {},
+            t: (k: string) => k,
+            plannedRows: rows,
+            idempotency: {
+                extKeyID: "col-x",
+                getExternalKey: (row) => String(row.cells[0]?.value ?? ""),
+            },
+            studyGuardFn: async () => ({}) as any,
+        });
+        expect(result.ok).toBe(20);
+        expect(result.skippedExisting).toBe(0);
+        expect(result.failed).toEqual(Array.from({ length: 25 }, (_, index) => 21 + index));
+        expect(result.pending).toEqual([]);
+        const retry = csvImportRetryRows(rows, result);
+        expect(retry.rowNumbers).toEqual(Array.from({ length: 25 }, (_, index) => 21 + index));
+        expect(retry.rows).toHaveLength(25);
+    });
+
+    it("学业 CSV 幂等多批：第 2 批未知记 pending，未发第 3 批记 failed", async () => {
+        let appendCalls = 0;
+        setTransport(async (endpoint, payload: any) => {
+            if (endpoint === "/api/av/renderAttributeView") {
+                return {
+                    code: 0,
+                    msg: "",
+                    data: { view: { columns: [{ id: "col-name", type: "block" }], rows: [], rowCount: 0 } },
+                };
+            }
+            if (endpoint === "/api/av/appendAttributeViewDetachedBlocksWithValues") {
+                appendCalls++;
+                if (appendCalls === 2) throw new TypeError("Failed to fetch");
+                return { code: 0, msg: "", data: {} };
+            }
+            return { code: 0, msg: "", data: {} };
+        });
+        const rows = Array.from({ length: 45 }, (_, index) => ({
+            name: `行${index + 1}`,
+            cells: [{ key: "x_ext_id", type: "text", value: `score:v1:${index + 1}` }],
+        }));
+        const result = await executeCsvPlannedRows({
+            active: "study-scores",
+            ref: { avId: "av-scores", columns: { name: "col-name", x_ext_id: "col-x" } },
+            schemaCols: [{ key: "name", type: "text" }, { key: "x_ext_id", type: "text" }],
+            plugin: {},
+            t: (k: string) => k,
+            plannedRows: rows,
+            idempotency: { extKeyID: "col-x", getExternalKey: (row) => String(row.cells[0]?.value ?? "") },
+            studyGuardFn: async () => ({}) as any,
+        });
+        expect(result.ok).toBe(20);
+        expect(result.pending).toEqual(Array.from({ length: 20 }, (_, index) => 21 + index));
+        expect(result.failed).toEqual(Array.from({ length: 5 }, (_, index) => 41 + index));
+        expect(csvImportRetryRows(rows, result).rowNumbers).toEqual([41, 42, 43, 44, 45]);
+    });
+
+    it("学业 CSV：台账读取不完整时 fail-closed，0 写", async () => {
+        let appendCalls = 0;
+        setTransport(async (endpoint) => {
+            if (endpoint === "/api/av/renderAttributeView") {
+                return {
+                    code: 0,
+                    msg: "",
+                    data: { view: { columns: [{ id: "col-name", type: "block" }], rows: [], rowCount: 5 } },
+                };
+            }
+            if (endpoint === "/api/av/appendAttributeViewDetachedBlocksWithValues") appendCalls++;
+            return { code: 0, msg: "", data: {} };
+        });
+        const result = await executeCsvPlannedRows({
+            active: "study-scores",
+            ref: { avId: "av-scores", columns: { name: "col-name", x_ext_id: "col-x" } },
+            schemaCols: [{ key: "name", type: "text" }, { key: "x_ext_id", type: "text" }],
+            plugin: {},
+            t: (k: string) => k,
+            plannedRows: [{
+                name: "行1",
+                cells: [{ key: "x_ext_id", type: "text", value: "score:v1:1" }],
+            }],
+            idempotency: { extKeyID: "col-x", getExternalKey: (row) => String(row.cells[0]?.value ?? "") },
+            studyGuardFn: async () => ({}) as any,
+        });
+        expect(result.ok).toBe(0);
+        expect(result.failed).toEqual([1]);
+        expect(appendCalls).toBe(0);
+    });
+
     it("正向：五态回执完整展示 ok / partial / pending / failed / skippedExisting", () => {
         const t = (k: string) => k;
         const msg = formatCsvImportReceipt({
@@ -179,6 +371,11 @@ describe("csv-import-dialog (CSV批量导入向导弹窗)", () => {
         expect(msg).toContain("ledger.importPending");
         expect(msg).toContain("ledger.importRowFail");
         expect(csvImportReceiptNeedsReview({ ok: 3, partial: [], pending: [], failed: [], skippedExisting: 1 })).toBe(false);
+        expect(csvImportWarningLines([
+            { name: "a", cells: [], warnings: [{ key: "grade_level", message: "允许值：A、B" }] },
+            { name: "b", cells: [], warnings: [{ key: "full_score", message: "满分缺省按 100 导入" }] },
+            { name: "c", cells: [], warnings: [{ key: "grade_level", message: "允许值：A、B" }] },
+        ])).toEqual(["允许值：A、B", "满分缺省按 100 导入"]);
     });
 
     it("负向：只重试确认未创建的 failed 行，partial / pending 绝不自动重试", () => {

@@ -94,6 +94,8 @@ export interface WriteLedgerRowOptions {
     members?: readonly WriterMember[];
     /** 已有行时只写字段，不新建。 */
     itemId?: string;
+    /** itemId 更新时是否允许同时改 name（默认 false，保持旧行为）。 */
+    updateName?: boolean;
     operationKey?: string;
     plugin?: any;
     addRowFn?: AddRowFn;
@@ -125,7 +127,7 @@ export async function writeLedgerRow(opts: WriteLedgerRowOptions): Promise<Write
 
     const failed: string[] = [];
     const entries: Array<[string, unknown]> = [];
-    if (name && !opts.itemId) entries.push(["name", name]);
+    if (name && (!opts.itemId || opts.updateName)) entries.push(["name", name]);
     for (const [key, value] of Object.entries(opts.fields ?? {})) {
         if (key === "name" || value === undefined || value === null || value === "") continue;
         entries.push([key, value]);

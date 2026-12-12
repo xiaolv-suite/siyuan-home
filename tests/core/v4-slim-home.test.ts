@@ -215,8 +215,8 @@ describe("v4.0 小驴管家缓存合并、死代码清理、移动端卡片与�
         expect(compiledCss).not.toContain(":has(");
     });
 
-    it("5. 390x844 手机端通用台账卡片视图与 13 个 planned 骨架收进「更多 / 实验台账」折叠开关（0 破坏 31 Schema）", () => {
-        expect(BUILT_IN_MODULES).toHaveLength(31);
+    it("5. 390x844 手机端通用台账卡片视图与 13 个 planned 骨架收进「更多 / 实验台账」折叠开关（0 破坏 33 Schema）", () => {
+        expect(BUILT_IN_MODULES).toHaveLength(33);
         const plannedMods = BUILT_IN_MODULES.filter((m) => isExperimentalModule(m));
         expect(plannedMods).toHaveLength(13);
 

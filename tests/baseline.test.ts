@@ -4,9 +4,9 @@ import path from "node:path";
 import { SCHEMA_CATALOG } from "@/core/schema-catalog";
 
 describe("S0 基准测试防线固化 (Baseline Invariants)", () => {
-    it("1. 31 个生活台账模块元模型完整存在于 SCHEMA_CATALOG", () => {
+    it("1. 33 个生活台账模块元模型完整存在于 SCHEMA_CATALOG", () => {
         const moduleIds = Object.keys(SCHEMA_CATALOG);
-        expect(moduleIds.length).toBe(31);
+        expect(moduleIds.length).toBe(33);
         expect(moduleIds).toContain("certs");
         expect(moduleIds).toContain("medicine");
         expect(moduleIds).toContain("vehicles");
@@ -21,7 +21,7 @@ describe("S0 基准测试防线固化 (Baseline Invariants)", () => {
     it("3. package.json 规范与依赖约束", () => {
         const pkg = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), "package.json"), "utf-8"));
         expect(pkg.name).toBe("siyuan-home");
-        expect(pkg.version).toBe("2026.12.14");
+        expect(pkg.version).toBe("2026.12.15.1");
     });
 
     it("4. 入口上帝类 src/index.ts 初始行数在基线范围内 (不超过 1480 行)", () => {

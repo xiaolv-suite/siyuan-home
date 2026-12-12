@@ -1,0 +1,143 @@
+/**
+ * 小驴考试模考成绩只读桥（12.15）：
+ * - 复用 ecosystem-bridge-kit 的 readExamMockScores（只读、协议 1、2.5s 超时、能力协商）；
+ * - 60s 内存缓存；lv-exam:session-ended（mode=mock）失效；
+ * - unavailable/unsupported/not_ready/rejected/unknown 给中文降级；
+ * - unknown 时显示上次成功缓存并标截至时间；
+ * - 本模块不写考试数据，导入由 study-store 写入管家自己的成绩台账。
+ */
+import {
+    readExamMockScores,
+    type ExamMockScoreDto,
+    type ExamMockScoresOptions,
+    type ExamMockScoresResult,
+} from "@/libs/ecosystem-bridge-kit";
+import { examKey } from "./study-key";
+
+export type StudyExamBridgeState =
+    | "ok" | "unavailable" | "unsupported" | "not_ready" | "rejected" | "unknown";
+
+export interface StudyExamMockScoresResult {
+    state: StudyExamBridgeState;
+    items: ExamMockScoreDto[];
+    generatedAt?: number;
+    /** 失败时展示的上次成功缓存时间（ms） */
+    cachedAt?: number;
+    fromCache?: boolean;
+    message: string;
+}
+
+export interface StudyExamMockScoresOptions extends ExamMockScoresOptions {
+    force?: boolean;
+    now?: () => number;
+}
+
+export const STUDY_EXAM_CACHE_TTL_MS = 60_000;
+
+interface CacheEntry {
+    key: string;
+    at: number;
+    result: StudyExamMockScoresResult;
+}
+
+let cache: CacheEntry | null = null;
+let lastSuccess: CacheEntry | null = null;
+let listenerInstalled = false;
+
+const STATE_MESSAGES: Record<StudyExamBridgeState, string> = {
+    ok: "",
+    unavailable: "未安装小驴考试。",
+    unsupported: "小驴考试版本过旧，请升级到 2026.12.15+。",
+    not_ready: "小驴考试正在启动，请稍后重试。",
+    rejected: "读取被拒绝，请检查生态桥权限。",
+    unknown: "读取超时，请稍后重试。",
+};
+
+function cacheKey(options: StudyExamMockScoresOptions): string {
+    return `${options.since ?? ""}|${options.limit ?? ""}`;
+}
+
+function formatFallback(cachedAt: number | undefined): string {
+    if (!cachedAt) return "";
+    const date = new Date(cachedAt);
+    const hh = String(date.getHours()).padStart(2, "0");
+    const mm = String(date.getMinutes()).padStart(2, "0");
+    return `${hh}:${mm}`;
+}
+
+/** 事件 detail 可能是 bus 信封 `{ payload }` 或裸 payload；只处理 mock 会话结束。 */
+export function handleStudyExamSessionEnded(detail: unknown): boolean {
+    const payload = (detail as { payload?: { mode?: string }; mode?: string } | null)?.payload
+        ?? (detail as { mode?: string } | null);
+    if (String(payload?.mode ?? "") !== "mock") return false;
+    invalidateStudyExamBridgeCache();
+    return true;
+}
+
+export function invalidateStudyExamBridgeCache(): void {
+    cache = null;
+    lastSuccess = null;
+}
+
+function ensureSessionListener(): void {
+    if (listenerInstalled || typeof window === "undefined" || typeof window.addEventListener !== "function") return;
+    listenerInstalled = true;
+    window.addEventListener("lv-exam:session-ended", (event) => {
+        handleStudyExamSessionEnded((event as CustomEvent).detail);
+    });
+}
+
+function failure(state: StudyExamBridgeState): StudyExamMockScoresResult {
+    const fallback = lastSuccess;
+    const cachedAt = fallback?.at;
+    const base = STATE_MESSAGES[state];
+    if (state === "unknown" && fallback) {
+        return {
+            state,
+            items: fallback.result.items,
+            generatedAt: fallback.result.generatedAt,
+            cachedAt,
+            fromCache: true,
+            message: `${base} 显示上次结果（截至 ${formatFallback(cachedAt)}）。`,
+        };
+    }
+    return { state, items: [], cachedAt, message: base };
+}
+
+/** 读取模考成绩；60s 内命中缓存（force 可绕过）。 */
+export async function readStudyExamMockScores(
+    options: StudyExamMockScoresOptions = {},
+): Promise<StudyExamMockScoresResult> {
+    ensureSessionListener();
+    const now = options.now?.() ?? Date.now();
+    const key = cacheKey(options);
+    if (!options.force && cache && cache.key === key && now - cache.at < STUDY_EXAM_CACHE_TTL_MS) {
+        return { ...cache.result, fromCache: true };
+    }
+    const outcome = await readExamMockScores({ since: options.since, limit: options.limit });
+    if (outcome.state !== "applied" || !outcome.data) {
+        const state: StudyExamBridgeState = outcome.state === "applied" ? "unknown" : outcome.state;
+        const result = failure(state);
+        cache = null;
+        return result;
+    }
+    const data = outcome.data as ExamMockScoresResult;
+    const result: StudyExamMockScoresResult = {
+        state: "ok",
+        items: data.items,
+        generatedAt: data.generatedAt,
+        message: "",
+    };
+    const entry: CacheEntry = { key, at: now, result };
+    cache = entry;
+    lastSuccess = entry;
+    return result;
+}
+
+/** 导入前判断某条模考是否已存在于该孩子成绩中。 */
+export function examMockScoreExtKey(
+    memberAvItemId: string,
+    item: ExamMockScoreDto,
+): string {
+    return examKey({ memberAvItemId, runId: item.runId, id: item.id });
+}

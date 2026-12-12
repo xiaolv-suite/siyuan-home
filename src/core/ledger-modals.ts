@@ -19,6 +19,8 @@ export interface LedgerModalContext {
     onOpenNewRecord?: () => void;
     onOpenDetail?: (row: any) => void;
     onReload?: () => Promise<void>;
+    /** 当前台账成员过滤（可能是 settings id 或 members avItemId） */
+    filterMemberId?: string;
 }
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -553,9 +555,38 @@ export async function openCsvImportModal(ctx: LedgerModalContext): Promise<void>
         return;
     }
     try {
+        const isStudy = active === "study-scores" || active === "study-homework";
         const importableTypes = new Set(["text", "number", "date", "checkbox", "select"]);
-        const schemaCols = (plugin.schemaCatalog?.[active]?.columns ?? []).filter((c: any) => importableTypes.has(c.type));
+        const schemaCols = (plugin.schemaCatalog?.[active]?.columns ?? []).filter((c: any) =>
+            importableTypes.has(c.type)
+            && (!isStudy || (c.key !== "name" && !String(c.key).startsWith("x_"))));
         const { openCsvImportDialog } = await import("@/core/csv-import-dialog");
+        let studyOptions: any = {};
+        if (isStudy) {
+            const { studyCsvName, studyCsvDecorateRows, studyCsvIdempotency, studyCsvMappingError, studyCsvWideTableError } =
+                await import("@/core/study/study-csv");
+            const { resolveStudyChild } = await import("@/core/study/study-context");
+            const presetChild = resolveStudyChild(plugin.settings, ctx.filterMemberId ?? "");
+            studyOptions = {
+                presetMemberId: presetChild?.id,
+                presetMemberName: presetChild?.name,
+                requireMember: true,
+                getName: (row: string[], mapping: Record<number, string | undefined>) =>
+                    studyCsvName(active as "study-scores" | "study-homework", row, mapping),
+                decorateRows: (rows: any[], memberCtx: { memberId?: string }) => {
+                    const child = (plugin.settings?.members ?? []).find((m: any) =>
+                        m.id === memberCtx.memberId || m.avItemId === memberCtx.memberId);
+                    return studyCsvDecorateRows(active as "study-scores" | "study-homework", rows, {
+                        memberAvItemId: String(child?.avItemId ?? ""),
+                        memberName: child?.name,
+                    });
+                },
+                idempotency: studyCsvIdempotency(ref),
+                validateMapping: (mapping: Record<number, string | undefined>) =>
+                    studyCsvMappingError(active as "study-scores" | "study-homework", mapping),
+                detectWideTable: (headers: string[]) => studyCsvWideTableError(headers),
+            };
+        }
         openCsvImportDialog({
             active,
             ref,
@@ -564,6 +595,7 @@ export async function openCsvImportModal(ctx: LedgerModalContext): Promise<void>
             t,
             DialogCls,
             showMessageFn,
+            ...studyOptions,
             onImportSuccess: async () => {
                 if (onReload) await onReload();
                 try { await plugin.refreshHub?.([active]); } catch { /* soft */ }

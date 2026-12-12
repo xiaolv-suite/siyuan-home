@@ -88,6 +88,20 @@ describe("planImport", () => {
         expect(plan.rows[0].cells.find((c) => c.key === "insured")?.value).toBe(true);
         expect(plan.rows[0].cells.find((c) => c.key === "name")).toBeUndefined();
     });
+
+    it("无 name 列时用 getName 合成行名；返回空串仍跳过", () => {
+        const plan = planImport(
+            [["日期", "学科"], ["2026-11-10", "数学"], ["", ""]],
+            { 0: "date", 1: "subject" },
+            [{ key: "name", type: "text" }, { key: "date", type: "date" }, { key: "subject", type: "text" }],
+            "name",
+            {
+                getName: (row) => row[0] && row[1] ? `${row[0]} · ${row[1]}` : "",
+            },
+        );
+        expect(plan.skipped).toBe(1);
+        expect(plan.rows.map((row) => row.name)).toEqual(["2026-11-10 · 数学"]);
+    });
 });
 
 describe("guessMapping", () => {
@@ -95,5 +109,41 @@ describe("guessMapping", () => {
     it("表头 = 列 key 或 i18n 标签（不区分大小写）→ 命中；其余 undefined", () => {
         const map = guessMapping(["名称", "QTY", "购买日期", "未知列"], COLS, (k) => LABELS[k] ?? k);
         expect(map).toEqual({ 0: "name", 1: "qty", 2: "buy_date", 3: undefined });
+    });
+
+    it("学业成绩表头：考试类型/考试状态/考试名称各归其位，无重复目标", () => {
+        const scoreCols = [
+            { key: "name", type: "text" },
+            { key: "date", type: "date" },
+            { key: "exam_name", type: "text" },
+            { key: "exam_type", type: "select" },
+            { key: "subject", type: "select" },
+            { key: "score", type: "number" },
+            { key: "score_status", type: "select" },
+        ];
+        const labels: Record<string, string> = {
+            name: "名称",
+            date: "日期",
+            exam_name: "考试名称",
+            exam_type: "考试类型",
+            subject: "学科",
+            score: "分数",
+            score_status: "考试状态",
+        };
+        const map = guessMapping(
+            ["考试类型", "考试状态", "考试名称", "日期", "学科", "分数"],
+            scoreCols,
+            (key) => labels[key] ?? key,
+        );
+        expect(map).toEqual({
+            0: "exam_type",
+            1: "score_status",
+            2: "exam_name",
+            3: "date",
+            4: "subject",
+            5: "score",
+        });
+        const targets = Object.values(map).filter(Boolean);
+        expect(new Set(targets).size).toBe(targets.length);
     });
 });

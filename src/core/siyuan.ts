@@ -1225,6 +1225,9 @@ export async function idempotentAppendDetachedRows<T>(options: {
         ...options.requestOptions,
         blockID: options.dbRef.avBlockId,
     });
+    if (!existing.complete) {
+        throw new AvValidationError("台账读取不完整，已停止导入以避免重复写入。");
+    }
     const existingExtKeys = new Set<string>();
     for (const r of existing.rows) {
         const rawVal = extractLedgerCellText(r, options.extKeyID);

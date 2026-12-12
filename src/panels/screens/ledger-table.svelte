@@ -4,6 +4,7 @@
     import { onDestroy } from "svelte";
     import { Menu } from "siyuan";
     import { showMessage } from "@/libs/notice";
+    import { raiseNativeMenuAboveMobilePanel } from "@/core/native-menu-layer";
     import { computeLedgerNumericSummary, round2 } from "@/core/ledger-view-model";
     import type { TableDensity } from "../panel-session";
 
@@ -238,6 +239,7 @@
                 });
             }
             menu.open({ x: e.clientX, y: e.clientY });
+            raiseNativeMenuAboveMobilePanel(menu);
         }, 0);
     }
 

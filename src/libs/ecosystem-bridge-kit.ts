@@ -483,6 +483,40 @@ export interface ExamStats extends LegacyExamStats {
     daily: ExamStatsDailyEntry[];
 }
 
+/** 小驴考试模考成绩只读 DTO（与考试侧 getMockScores 契约一致）。 */
+export interface ExamMockScoreSection {
+    name: string;
+    score: number;
+    full: number;
+    correct: number;
+    total: number;
+}
+
+export interface ExamMockScoreDto {
+    id: string;
+    runId?: string;
+    name: string;
+    startedAt: number;
+    submittedAt?: number;
+    total: number;
+    full: number;
+    percent: number;
+    pass?: boolean;
+    sections?: ExamMockScoreSection[];
+    extraTimeS?: number;
+}
+
+export interface ExamMockScoresOptions {
+    since?: number;
+    limit?: number;
+}
+
+export interface ExamMockScoresResult {
+    protocol: 1;
+    generatedAt: number;
+    items: ExamMockScoreDto[];
+}
+
 export interface ExamBridgeApi {
     readonly version?: string;
     readonly protocol: 1;
@@ -493,6 +527,7 @@ export interface ExamBridgeApi {
     open?(): void;
     stats?(): (ExamStats & LegacyExamStats) | LegacyExamStats | null | unknown;
     statsRead(): Promise<(ExamStats & LegacyExamStats) | LegacyExamStats | null>;
+    getMockScores?(options?: ExamMockScoresOptions): Promise<ExamMockScoresResult> | ExamMockScoresResult;
     practice(): void;
     wrongbook(): void;
     mock(): void;
@@ -849,6 +884,7 @@ const READ_ONLY_BRIDGE_CAPABILITIES = new Set([
     "getUpcomingAnniversaries",
     "cards.read",
     "exam.read",
+    "getMockScores",
     "navigation.context",
     "queryItems",
     "getStreaks",
@@ -2103,6 +2139,32 @@ export async function openHomeRemindersSafely(): Promise<boolean> {
         },
         () => false,
     );
+}
+
+/**
+ * 安全读取小驴考试模考成绩（只读、协议 1、2.5s 超时）。
+ * 返回 callBridgeOutcome 状态，调用方按 unavailable/unsupported/not_ready/rejected/unknown 中文降级。
+ */
+export async function readExamMockScores(
+    options: ExamMockScoresOptions = {},
+): Promise<BridgeCallOutcome<ExamMockScoresResult>> {
+    const outcome = await callBridgeOutcome<ExamBridgeApi, ExamMockScoresResult>(
+        "exam",
+        "getMockScores",
+        async (bridge) => {
+            if (typeof bridge.getMockScores !== "function") {
+                throw new Error("getMockScores is not callable");
+            }
+            return await bridge.getMockScores(options);
+        },
+        { accessMode: "read", timeoutMs: 2500, expectedProtocol: 1 },
+    );
+    if (outcome.state !== "applied") return outcome;
+    const data = outcome.data;
+    if (!data || data.protocol !== 1 || !Array.isArray(data.items)) {
+        return { state: "unknown", operationId: outcome.operationId, message: "malformed-mock-scores" };
+    }
+    return outcome;
 }
 
 /**

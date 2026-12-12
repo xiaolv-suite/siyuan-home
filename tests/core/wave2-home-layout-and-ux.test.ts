@@ -43,12 +43,12 @@ describe("Wave 2 · 路A：小驴管家竖排挤字根治、快捷键、台账�
         expect(tabPanel).toContain("openModalShell");
     });
 
-    it("3. 台账库对 10 类 ready 核心实体透明标注「一物一档」能力，轻台账带清晰能力说明", () => {
-        const readyIds = BUILT_IN_MODULES.filter((m) => m.devStatus === "ready").map((m) => m.id);
-        expect(readyIds).toHaveLength(10);
-        expect(readyIds.sort()).toEqual([...READY_ENTITY_MODULES].sort());
-        for (const id of readyIds) {
-            expect(isReadyEntityModule(id)).toBe(true);
+    it("3. 台账库对 10 类核心实体透明标注「一物一档」能力，轻台账带清晰能力说明", () => {
+        const readyIds = new Set(BUILT_IN_MODULES.filter((m) => m.devStatus === "ready").map((m) => m.id));
+        expect(READY_ENTITY_MODULES).toHaveLength(10);
+        for (const id of READY_ENTITY_MODULES) {
+            expect(readyIds.has(id), id).toBe(true);
+            expect(isReadyEntityModule(id), id).toBe(true);
         }
         const libSvelte = readSrc("src/panels/screens/module-library.svelte");
         expect(libSvelte).toContain("isReadyEntityModule");

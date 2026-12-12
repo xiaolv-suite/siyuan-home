@@ -18,7 +18,7 @@
     import { createDefaultGuestConfig, filterGuestReminders } from "@/core/guest-mode";
     import UiIcon from "@/ui/icon.svelte";
 
-    let { plugin, t, version }: { plugin: HomePluginLike; t: (k: string) => string; version?: number } = $props();
+    let { plugin, t, version, onOpenStudy }: { plugin: HomePluginLike; t: (k: string) => string; version?: number; onOpenStudy?: (childId?: string) => void } = $props();
     const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
     const isGuestMode = $derived.by(() => {
         void version;
@@ -633,6 +633,7 @@
                 onPickAvatar={() => pickAvatar(m)}
                 onPickAssetAvatar={() => void pickAssetAvatar(m)}
                 onOpenAssetTimeline={() => void openMemberAssetTimeline(m)}
+                onOpenStudy={() => onOpenStudy?.(m.id)}
                 onLinkContact={() => linkContact(m)}
                 onUnlinkContact={() => void unlinkContact(m)}
                 onToggleDedupeBirthday={(next) => void toggleDedupeBirthday(m, next)}

@@ -27,7 +27,7 @@ export const DEFAULT_NOTEBOOK_NAME = "🏠 小驴管家";
 export const DEFAULT_HUB_ROOT_PATH = "/02-小驴管家";
 export const DOC_TITLE_PREFIX = "台账 · ";
 
-/** 31 个模块在「一树八脉」统一小驴空间下的 5 大领域分类目录映射 */
+/** 33 个模块在「一树八脉」统一小驴空间下的 5 大领域分类目录映射 */
 export const MODULE_CATEGORY_FOLDER: Record<string, string> = {
     members: "01-家庭与健康",
     certs: "01-家庭与健康",
@@ -58,6 +58,8 @@ export const MODULE_CATEGORY_FOLDER: Record<string, string> = {
     favors: "04-出行与生活",
     parenting: "05-成长与其它",
     schooling: "05-成长与其它",
+    "study-scores": "05-成长与其它",
+    "study-homework": "05-成长与其它",
     exams: "05-成长与其它",
     media: "05-成长与其它",
 };

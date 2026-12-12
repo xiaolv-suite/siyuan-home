@@ -3,6 +3,7 @@
     import type { HomePluginLike } from "@/types/plugin";
     import { Menu } from "siyuan";
     import { showDocTreeNativeMenu } from "@/libs/lv-notice-kit";
+    import { raiseNativeMenuAboveMobilePanel } from "@/core/native-menu-layer";
     import { queryDocBox } from "@/core/sql-coalescer";
     import { calculateRetirement } from "@/core/retirement";
     import { formatLunarMonthDay, lunarToSolarSync, solarToLunarParts } from "@/core/hub/lunar-lazy";
@@ -41,6 +42,7 @@
         onPickAvatar,
         onPickAssetAvatar,
         onOpenAssetTimeline,
+        onOpenStudy,
         onLinkContact,
         onUnlinkContact,
         onToggleDedupeBirthday,
@@ -77,6 +79,7 @@
         onPickAvatar: () => void;
         onPickAssetAvatar?: () => void;
         onOpenAssetTimeline: () => void;
+        onOpenStudy?: () => void;
         onLinkContact: () => void;
         onUnlinkContact: () => void;
         onToggleDedupeBirthday?: (next: boolean) => void;
@@ -144,6 +147,9 @@
                 });
             }
             menu.addItem({ label: t("members.assetTimeline"), disabled: guestMode, click: () => onOpenAssetTimeline() });
+            if (m.role === "child") {
+                menu.addItem({ label: t("study.open"), disabled: guestMode, click: () => onOpenStudy?.() });
+            }
             menu.addItem({ label: t("members.uploadAvatar"), disabled: guestMode, click: () => onPickAvatar() });
             menu.addItem({ label: t("member.pickAssetAvatar"), icon: "iconFolder", disabled: guestMode, click: () => onPickAssetAvatar?.() });
             if (contact) {
@@ -164,6 +170,8 @@
             menu.addItem({ label: t("members.reassignThis"), disabled: guestMode || reassignDisabled, click: () => onReassign() });
             menu.addItem({ label: t("delete"), disabled: guestMode, click: () => onDelete() });
             menu.open({ x, y });
+            // 移动端原生菜单是 body 下的 sheet，需抬到 lv-mobile 面板之上；桌面 no-op。
+            raiseNativeMenuAboveMobilePanel(menu);
         }, 0);
     }
 </script>

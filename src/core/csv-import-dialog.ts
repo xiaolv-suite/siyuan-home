@@ -19,11 +19,30 @@ import {
     validateAvRowCells,
     RowIdentityPendingError,
 } from "./siyuan";
-import { cellValue } from "./avcell";
+import { toLedgerCell } from "./ledger-writer";
 import { optLabel } from "./format";
 import { confirm } from "@/libs/dialog";
 import { localDateKey } from "./hub/rule";
 import { isWriteResultUnknown } from "./siyuan-transport";
+
+export interface CsvImportMemberOption {
+    id: string;
+    name: string;
+    avItemId?: string;
+}
+
+export interface CsvImportDecorateContext {
+    memberId?: string;
+    memberName?: string;
+}
+
+export interface CsvImportIdempotencyOptions {
+    /** schema 列 key（如 x_ext_id）；列映射在 heal 后动态解析 */
+    extKey?: string;
+    extKeyID?: string;
+    getExternalKey: (row: PlannedRow) => string;
+    normalizeExistingKey?: (raw: string, row: any) => string | null;
+}
 
 export interface CsvImportDialogOptions {
     active: string;
@@ -34,6 +53,21 @@ export interface CsvImportDialogOptions {
     DialogCls: any;
     showMessageFn: (msg: string, timeout?: number, type?: string) => void;
     onImportSuccess?: () => Promise<void>;
+    /** 孩子预选：settings.members[].id */
+    presetMemberId?: string;
+    presetMemberName?: string;
+    /** true = 必须在对话框选择孩子，且不允许“全部孩子” */
+    requireMember?: boolean;
+    /** 无 name 列时合成行名 */
+    getName?: (row: string[], mapping: Record<number, string | undefined>) => string;
+    /** 计划行后处理：注入 member relation / term / x_source / x_ext_id 等 */
+    decorateRows?: (rows: PlannedRow[], ctx: CsvImportDecorateContext) => PlannedRow[] | Promise<PlannedRow[]>;
+    /** x_ext_id 幂等批量追加分支 */
+    idempotency?: CsvImportIdempotencyOptions;
+    /** 映射校验（缺 date/exam_name/subject 时返回中文错误） */
+    validateMapping?: (mapping: Record<number, string | undefined>) => string | null;
+    /** 宽表检测（返回中文提示则禁止导入） */
+    detectWideTable?: (headers: string[]) => string | null;
 }
 
 export function extractBillHashTag(row: PlannedRow): string | null {
@@ -64,6 +98,10 @@ export interface ExecuteCsvPlannedRowsOptions {
     plannedRows: PlannedRow[];
     /** 重试批次：把每个计划行映射回原始 CSV 行号（1 基），回执展示原始行号。 */
     rowNumbers?: readonly number[];
+    /** 学业等模块：按 x_ext_id 幂等批量追加 */
+    idempotency?: CsvImportIdempotencyOptions;
+    /** 测试注入；默认动态加载 study-write-guard.assertStudyWriteAllowed */
+    studyGuardFn?: typeof import("./study/study-write-guard").assertStudyWriteAllowed;
 }
 
 export interface CsvImportReceipt {
@@ -121,6 +159,11 @@ export function csvImportReceiptNeedsReview(receipt: CsvImportReceipt): boolean 
     return receipt.failed.length > 0 || receipt.partial.length > 0 || receipt.pending.length > 0;
 }
 
+/** 确认框逐条展示行级 warning，而不是只给条数。 */
+export function csvImportWarningLines(rows: readonly PlannedRow[]): string[] {
+    return [...new Set(rows.flatMap((row) => row.warnings.map((warning) => warning.message).filter(Boolean)))];
+}
+
 export async function executeCsvPlannedRows(options: ExecuteCsvPlannedRowsOptions): Promise<{
     ok: number;
     failed: number[];
@@ -137,9 +180,26 @@ export async function executeCsvPlannedRows(options: ExecuteCsvPlannedRowsOption
         plannedRows,
         importOperationKey = `ledger-import:${active}:manual`,
         rowNumbers,
+        idempotency,
     } = options;
     const rowNumberAt = (index: number) => rowNumbers?.[index] ?? index + 1;
     const labelOf = (key: string) => (t(`field.${key}`) !== `field.${key}` ? t(`field.${key}`) : key);
+
+    // 学业 CSV 必须在 heal/写入之前 fail-closed：只读/发布态、关闭本、未知 box、
+    // 3.9 锁定/已解锁加密本全部由统一守卫拦截，0 写并给中文原因。
+    if (active === "study-scores" || active === "study-homework") {
+        const memberCell = plannedRows
+            .flatMap((row) => row.cells)
+            .find((cell) => cell.key === "member");
+        const guard = options.studyGuardFn
+            ?? (await import("./study/study-write-guard")).assertStudyWriteAllowed;
+        await guard({
+            plugin,
+            moduleId: active,
+            dbRef: ref as any,
+            memberAvItemId: String(memberCell?.value ?? ""),
+        });
+    }
 
     let ok = 0;
     let skippedExisting = 0;
@@ -183,36 +243,75 @@ export async function executeCsvPlannedRows(options: ExecuteCsvPlannedRowsOption
             for (const c of r.cells) {
                 const colKeyId = ref.columns?.[c.key];
                 if (!colKeyId || colKeyId === pkKeyId) continue;
-                const val = cellValue(c.type, c.value) as Record<string, any> | null;
+                const val = toLedgerCell(c.type, c.value, plugin?.settings?.members, {
+                    itemID,
+                    keyID: colKeyId,
+                }) as Record<string, any> | null;
                 if (val) rowCells.push({ ...val, keyID: colKeyId, itemID });
             }
             return rowCells;
         };
-        if (isBillBatch) {
-            const extKeyID = ref.columns.note ?? pkKeyId;
-            try {
-                const batchRes = await idempotentAppendDetachedRows({
-                    dbRef: {
-                        avId: ref.avId!,
-                        avBlockId: ref.avBlockId,
-                        docId: ref.docId,
-                    },
-                    extKeyID,
-                    primaryKeyID: pkKeyId,
-                    rows: plannedRows,
-                    getExternalKey: (r) => {
-                        const billTag = extractBillHashTag(r);
-                        if (billTag) return billTag;
-                        return r.name;
-                    },
-                    normalizeExistingKey: normalizeBillExternalKey,
-                    toCells: buildRowCells,
-                });
-                ok = batchRes.inserted;
-                skippedExisting = batchRes.skippedExisting;
-            } catch (e) {
-                markBatchFailure(0, plannedRows.length, e);
+        // 幂等路径按 <=20 行分片调用，逐片汇报 ok/skipped；某片失败时只把该片及
+        // 尚未发送的后继分片计入 failed/pending，已成功的前片保留 ok。
+        const runIdempotentChunks = async (
+            rows: PlannedRow[],
+            extKeyID: string,
+            getExternalKey: (row: PlannedRow) => string,
+            normalizeExistingKey?: (raw: string, row: any) => string | null,
+        ): Promise<void> => {
+            for (let offset = 0; offset < rows.length; offset += MAX_AV_BATCH_SIZE) {
+                const chunk = rows.slice(offset, offset + MAX_AV_BATCH_SIZE);
+                try {
+                    const batchRes = await idempotentAppendDetachedRows({
+                        dbRef: {
+                            avId: ref.avId!,
+                            avBlockId: ref.avBlockId,
+                            docId: ref.docId,
+                        },
+                        extKeyID,
+                        primaryKeyID: pkKeyId,
+                        rows: chunk,
+                        getExternalKey,
+                        normalizeExistingKey,
+                        toCells: buildRowCells,
+                        batchSize: chunk.length,
+                    });
+                    ok += batchRes.inserted;
+                    skippedExisting += batchRes.skippedExisting;
+                } catch (e) {
+                    markBatchFailure(offset, chunk.length, e);
+                    markRows(offset + chunk.length, rows.length - (offset + chunk.length), failed);
+                    return;
+                }
             }
+        };
+        if (idempotency) {
+            const extKeyID = idempotency.extKeyID
+                ?? (idempotency.extKey ? ref.columns?.[idempotency.extKey] : undefined)
+                ?? ref.columns?.x_ext_id
+                ?? ref.columns?.note;
+            if (!extKeyID) {
+                markRows(0, plannedRows.length, failed);
+            } else {
+                await runIdempotentChunks(
+                    plannedRows,
+                    extKeyID,
+                    idempotency.getExternalKey,
+                    idempotency.normalizeExistingKey,
+                );
+            }
+        } else if (isBillBatch) {
+            const extKeyID = ref.columns.note ?? pkKeyId;
+            await runIdempotentChunks(
+                plannedRows,
+                extKeyID,
+                (r) => {
+                    const billTag = extractBillHashTag(r);
+                    if (billTag) return billTag;
+                    return r.name;
+                },
+                normalizeBillExternalKey,
+            );
         } else {
             if (ref.avBlockId) {
                 await assertAvRefBound(ref);
@@ -254,7 +353,10 @@ export async function executeCsvPlannedRows(options: ExecuteCsvPlannedRowsOption
                         avID: ref.avId!,
                         keyID: ref.columns?.[c.key],
                         itemID,
-                        value: cellValue(c.type, c.value),
+                        value: toLedgerCell(c.type, c.value, plugin?.settings?.members, {
+                            itemID,
+                            keyID: ref.columns?.[c.key],
+                        }),
                         plugin,
                         moduleId: active,
                         colKey: c.key,
@@ -281,6 +383,28 @@ export function openCsvImportDialog(options: CsvImportDialogOptions): void {
     if (typeof document === "undefined") return;
     const { active, ref, schemaCols, plugin, t, DialogCls, showMessageFn, onImportSuccess } = options;
     if (!ref?.avId) return;
+
+    const memberCandidates: CsvImportMemberOption[] = options.requireMember
+        ? (plugin?.settings?.members ?? [])
+            .filter((member: any) => member?.role === "child")
+            .map((member: any) => ({
+                id: String(member.id ?? "").trim(),
+                name: String(member.name ?? "").trim(),
+                avItemId: String(member.avItemId ?? "").trim() || undefined,
+            }))
+            .filter((member: CsvImportMemberOption) => member.id)
+        : [];
+    let selectedMemberId = String(options.presetMemberId ?? "").trim();
+    if (selectedMemberId) {
+        const hit = memberCandidates.find((member) =>
+            member.id === selectedMemberId || member.avItemId === selectedMemberId);
+        if (hit) selectedMemberId = hit.id;
+    }
+    if (!selectedMemberId && memberCandidates.length === 1) selectedMemberId = memberCandidates[0].id;
+    const memberNameOf = (id: string): string =>
+        memberCandidates.find((member) => member.id === id)?.name
+        ?? (id && id === options.presetMemberId ? String(options.presetMemberName ?? "") : "");
+    let refreshMemberStartState: (() => void) | undefined;
 
     const input = document.createElement("input");
     input.type = "file";
@@ -355,6 +479,7 @@ export function openCsvImportDialog(options: CsvImportDialogOptions): void {
                     importOperationKey,
                     plannedRows,
                     rowNumbers: ui?.rowNumbers,
+                    idempotency: options.idempotency,
                 });
                 const receipt: CsvImportReceipt = {
                     ok,
@@ -462,6 +587,7 @@ export function openCsvImportDialog(options: CsvImportDialogOptions): void {
             title: t("ledger.importCsv"),
             content: `<div class="b3-dialog__content lv-dialog-scroll-body" id="lv-csvimp-body">
 <p class="lv-caption ft__on-surface">${t("ledger.importMapHint").replace("${file}", file.name).replace("${n}", String(table.length - 1))}</p>
+<div id="lv-csvimp-member"></div>
 <div id="lv-csvimp-map"></div></div>
 <div class="b3-dialog__action"><span class="lv-caption fn__flex-1" id="lv-csvimp-stat"></span><button class="b3-button b3-button--cancel" id="lv-csvimp-close">${t("cancel")}</button><button class="b3-button" id="lv-csvimp-start">${t("ledger.importStart")}</button></div>`,
             width: "min(560px, 94vw)",
@@ -474,7 +600,34 @@ export function openCsvImportDialog(options: CsvImportDialogOptions): void {
             if (!importBusy) destroyCsvDialog();
         };
         const mapBox = dlg.element.querySelector("#lv-csvimp-map") as HTMLElement;
+        const memberBox = dlg.element.querySelector("#lv-csvimp-member") as HTMLElement;
         const selects: HTMLSelectElement[] = [];
+        if (options.requireMember) {
+            if (memberCandidates.length === 0) {
+                memberBox.textContent = t("study.csv.noChild");
+                memberBox.className = "lv-caption lv-tx-warn";
+            } else {
+                const memberLabel = document.createElement("label");
+                memberLabel.className = "lv-csvimp-member";
+                const memberText = document.createElement("span");
+                memberText.textContent = t("study.csv.member");
+                const memberSelect = document.createElement("select");
+                memberSelect.className = "b3-select";
+                memberSelect.id = "lv-csvimp-member-select";
+                memberSelect.setAttribute("aria-label", t("study.csv.member"));
+                if (!selectedMemberId) memberSelect.add(new Option(t("study.csv.selectChild"), ""));
+                for (const member of memberCandidates) {
+                    memberSelect.add(new Option(member.name || member.id, member.id));
+                }
+                memberSelect.value = selectedMemberId;
+                memberSelect.onchange = () => {
+                    selectedMemberId = memberSelect.value;
+                    refreshMemberStartState?.();
+                };
+                memberLabel.append(memberText, memberSelect);
+                memberBox.appendChild(memberLabel);
+            }
+        }
         headers.forEach((h, i) => {
             const line = document.createElement("div");
             line.className = "lv-csv-map-line";
@@ -493,6 +646,20 @@ export function openCsvImportDialog(options: CsvImportDialogOptions): void {
         const closeBtn = dlg.element.querySelector("#lv-csvimp-close") as HTMLButtonElement;
         const startBtn = dlg.element.querySelector("#lv-csvimp-start") as HTMLButtonElement;
         const statEl = dlg.element.querySelector("#lv-csvimp-stat") as HTMLElement;
+        const currentMapping = () => Object.fromEntries(selects.map((select, index) => [index, select.value || undefined]));
+        const refreshStartState = () => {
+            if (importBusy || retryQueue) return;
+            const error = options.detectWideTable?.(headers)
+                || options.validateMapping?.(currentMapping())
+                || (options.requireMember && memberCandidates.length === 0 ? t("study.csv.noChild") : null)
+                || (options.requireMember && !selectedMemberId ? t("study.csv.selectChild") : null);
+            startBtn.disabled = Boolean(error);
+            if (error) statEl.textContent = error;
+            else if (!importBusy) statEl.textContent = "";
+        };
+        selects.forEach((select) => { select.onchange = refreshStartState; });
+        refreshMemberStartState = refreshStartState;
+        refreshStartState();
         closeBtn.onclick = () => {
             if (!importBusy) dlg.destroy();
         };
@@ -518,21 +685,58 @@ export function openCsvImportDialog(options: CsvImportDialogOptions): void {
                 showMessageFn(t("ledger.importNoMap"), 4000, "error");
                 return;
             }
-            const plan = planImport(table, mapping, schemaCols, "name", {
+            const wideError = options.detectWideTable?.(headers);
+            if (wideError) {
+                showMessageFn(wideError, 5000, "error");
+                return;
+            }
+            if (options.requireMember && memberCandidates.length === 0) {
+                showMessageFn(t("study.csv.noChild"), 5000, "error");
+                return;
+            }
+            if (options.requireMember && !selectedMemberId) {
+                showMessageFn(t("study.csv.selectChild"), 4000, "error");
+                return;
+            }
+            const mappingError = options.validateMapping?.(mapping);
+            if (mappingError) {
+                showMessageFn(mappingError, 5000, "error");
+                return;
+            }
+            let plan = planImport(table, mapping, schemaCols, "name", {
                 labelOf: (colKey, opt) => optLabel(t, colKey, opt),
                 fillDefaults: true,
+                getName: options.getName,
             });
+            if (options.decorateRows) {
+                try {
+                    plan.rows = await options.decorateRows(plan.rows, {
+                        memberId: selectedMemberId || undefined,
+                        memberName: memberNameOf(selectedMemberId) || undefined,
+                    });
+                } catch (e) {
+                    const message = e instanceof Error ? e.message : String(e);
+                    statEl.textContent = message;
+                    statEl.classList.add("lv-tx-danger");
+                    showMessageFn(message, 5000, "error");
+                    startBtn.disabled = false;
+                    return;
+                }
+            }
             if (plan.rows.length === 0) {
                 showMessageFn(t("ledger.importNoRows"), 4000, "error");
                 return;
             }
             startBtn.disabled = true;
+            const warningLines = csvImportWarningLines(plan.rows);
+            const confirmText = t("ledger.importConfirm")
+                .replace("${n}", String(plan.rows.length))
+                .replace("${skip}", String(plan.skipped))
+                .replace("${warnings}", String(plan.rows.reduce((n, row) => n + row.warnings.length, 0)))
+                + (warningLines.length > 0 ? `\n${warningLines.join("\n")}` : "");
             confirm(
                 t("ledger.importCsv"),
-                t("ledger.importConfirm")
-                    .replace("${n}", String(plan.rows.length))
-                    .replace("${skip}", String(plan.skipped))
-                    .replace("${warnings}", String(plan.rows.reduce((n, row) => n + row.warnings.length, 0))),
+                confirmText,
                 () => {
                     void executePlannedRows(plan.rows, plan.skipped, {
                         dlg,

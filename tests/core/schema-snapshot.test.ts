@@ -1,5 +1,5 @@
 /**
- * schema 黄金快照测试（21 组）：31 个模块 schema 的序列化快照，防止无意识变更破坏契约。
+ * schema 黄金快照测试（21 组）：33 个模块 schema 的序列化快照，防止无意识变更破坏契约。
  * 有意的 schema 变更：pnpm test -- -u 更新快照，并在 CHANGELOG/TODO 记录原因。
  */
 import { describe, it, expect } from "vitest";
@@ -10,7 +10,7 @@ import {
     TRANSIT_SCHEMA, TRAVEL_PLAN_SCHEMA, TRAVEL_BOOKING_SCHEMA, TRAVEL_PACKING_SCHEMA,
     TRAVEL_LOG_SCHEMA, ASSETS_VIRTUAL_SCHEMA, ASSETS_REAL_SCHEMA, HEALTH_SCHEMA,
     FOOD_SCHEMA, ADDRESS_SCHEMA, BOOKMARKS_SCHEMA, SNIPPETS_SCHEMA, PARENTING_SCHEMA,
-    SCHOOLING_SCHEMA, SOCIAL_SCHEMA,
+    SCHOOLING_SCHEMA, SOCIAL_SCHEMA, STUDY_SCORES_SCHEMA, STUDY_HOMEWORK_SCHEMA,
 } from "@/core/schema";
 
 const ALL: Record<string, unknown> = {
@@ -27,11 +27,12 @@ const ALL: Record<string, unknown> = {
     food: FOOD_SCHEMA, address: ADDRESS_SCHEMA, bookmarks: BOOKMARKS_SCHEMA,
     snippets: SNIPPETS_SCHEMA, parenting: PARENTING_SCHEMA, schooling: SCHOOLING_SCHEMA,
     social: SOCIAL_SCHEMA,
+    "study-scores": STUDY_SCORES_SCHEMA, "study-homework": STUDY_HOMEWORK_SCHEMA,
 };
 
-describe("31 模块 schema 契约快照（21 组）", () => {
-    it("恰好 31 个模块 schema", () => {
-        expect(Object.keys(ALL)).toHaveLength(31);
+describe("33 模块 schema 契约快照（21 组）", () => {
+    it("恰好 33 个模块 schema", () => {
+        expect(Object.keys(ALL)).toHaveLength(33);
     });
 
     it("每个 schema 的结构快照（有意变更时用 -u 更新并记录原因）", () => {

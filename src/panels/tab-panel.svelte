@@ -13,6 +13,8 @@
     import type { ActivityTarget } from "@/core/activity";
     import { formatLocalTime } from "@/core/date-display";
     import { buildCaptureDraftFromText } from "@/core/block-capture";
+    import { requestStudyScreen } from "@/core/study/study-target";
+    import { resolveStudyChild } from "@/core/study/study-context";
     import { panelSession, type PluginScreen } from "./panel-session";
 
     let { plugin, onMobileClose }: { plugin: IHomeUIContext; onMobileClose?: () => void } = $props();
@@ -29,6 +31,8 @@
         onRetryScan?: () => void;
         onCapture?: (moduleId?: string) => void;
         onGoto?: (screen: ScreenId) => void;
+        onOpenStudy?: (childId?: string) => void;
+        onOpenLedger?: (moduleId: string) => void;
         onActiveLedgerChange?: (moduleId: string) => void;
     };
     type CaptureProps = { plugin: IHomeUIContext; t: (key: string) => string; version?: number; open?: boolean; onClose?: () => void };
@@ -52,7 +56,7 @@
     let captureLoadRequest = 0;
     const HISTORY_KEY = "__siyuanHomeScreen";
     function isScreen(value: unknown): value is ScreenId {
-        return value === "overview" || value === "reminders" || value === "ledger" || value === "members" || value === "library";
+        return value === "overview" || value === "reminders" || value === "ledger" || value === "members" || value === "library" || value === "study";
     }
     function historyScreen(state: unknown): ScreenId | undefined {
         if (!state || typeof state !== "object") return undefined;
@@ -147,7 +151,9 @@
                         ? await import("./screens/ledger.svelte")
                         : target === "library"
                             ? await import("./screens/module-library.svelte")
-                            : await import("./screens/members.svelte");
+                            : target === "study"
+                                ? await import("./screens/study.svelte")
+                                : await import("./screens/members.svelte");
             const comp = module.default as unknown as ScreenComponent;
             screenCache.set(target, comp);
             if (request !== screenLoadRequest) return;
@@ -545,6 +551,7 @@
         if (screen === "reminders") return t("nav.allReminders");
         if (screen === "library") return t("nav.libraryEntry");
         if (screen === "members") return t("tab.members");
+        if (screen === "study") return t("study.title");
         const modName = t(`module.${activeLedger}`);
         return modName !== `module.${activeLedger}` ? modName : t("tab.ledger");
     });
@@ -560,6 +567,16 @@
     // 动作/扫描后留在当前页即时更新，不靠切页重挂载；多实例安全）
     let version = $state(0);
     let initialScanError = $state("");
+
+    /** 学业二级页入口：先写目标（孩子预选），再切 study；同屏重复点击时用 version 唤醒消费。 */
+    function openStudy(childId?: string) {
+        const child = childId ? resolveStudyChild(plugin.settings, childId) : null;
+        const normalizedChildId = child?.id ?? childId;
+        if (normalizedChildId) session.studyChildId = normalizedChildId;
+        requestStudyScreen(plugin, { childId: normalizedChildId });
+        if (screen === "study") version += 1;
+        else gotoScreen("study");
+    }
     async function refreshInitialScan(force = false) {
         initialScanError = "";
         try {
@@ -673,7 +690,7 @@
                                 <span class="lv-skel lv-skel--w64-h12" aria-hidden="true"></span>
                             </div>
                         {:else}
-                            <ScreenView {plugin} {t} {version} {activeLedger} {initialScanError} onRetryScan={() => refreshInitialScan(true)} onCapture={(moduleId?: string) => openCapture(moduleId)} onGoto={(s: ScreenId) => gotoScreen(s)} onActiveLedgerChange={handleActiveLedgerChange} />
+                            <ScreenView {plugin} {t} {version} {activeLedger} {initialScanError} onRetryScan={() => refreshInitialScan(true)} onCapture={(moduleId?: string) => openCapture(moduleId)} onGoto={(s: ScreenId) => gotoScreen(s)} onOpenStudy={openStudy} onOpenLedger={openLedger} onActiveLedgerChange={handleActiveLedgerChange} />
                         {/if}
                     </ErrorBoundary>
                 </div>
@@ -685,7 +702,7 @@
     <!-- 移动端统一底部主导航 (4 项 ≥44px 触控目标：今日 / 常用台账 / 记一笔 / 台账库) -->
     <nav class="lv-mobile-bottom-nav" aria-label={t("tab.title")}>
         {#each mobileNavItems as item (item.id)}
-            {@const active = item.id !== "capture" && screen === item.id}
+            {@const active = item.id !== "capture" && (screen === item.id || (screen === "study" && item.id === "ledger"))}
             <button
                 type="button"
                 id={`lv-mob-tab-${item.id}`}

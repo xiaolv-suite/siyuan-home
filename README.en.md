@@ -1,4 +1,4 @@
-> **Production Readiness**: **v2026.12.14** is guarded by 247+ test suites (1,603+ automated tests) and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
+> **Production Readiness**: **v2026.12.15.1** is guarded by 284 test files (1,977 automated tests) and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
 
 <div align="center">
 
@@ -10,8 +10,8 @@
 **Private Family Archive · Member-Centric Perspective · Fact-Derived Expiry Reminders · Closed-Loop Action Workflow**
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.14-blue)](./CHANGELOG.md)
-[![Tests](https://img.shields.io/badge/tests-1%2C603%2B%20passed-brightgreen)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.15.1-blue)](./CHANGELOG.md)
+[![Tests](https://img.shields.io/badge/tests-1%2C977%20passed-brightgreen)](./CHANGELOG.md)
 [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
 
@@ -26,6 +26,30 @@
 </div>
 
 ---
+
+## 🚀 What's New in v2026.12.15.1 (Grade Scores Visible)
+
+> Follows v2026.12.15. This patch only changes reads, statistics, CSV and mobile presentation; schema, write protocol and idempotency keys stay unchanged.
+
+### Highlights in v2026.12.15.1
+
+- **Grade scores visible**: terms with only A/B/C/D or Excellent/Good/Pass/Below pass now show the latest grade, grade distribution and an A→B→A grade band; no percent conversion and no fake line.
+- **Split KPIs**: the score rate only counts percent rows and shows "Percent n / grade n"; without percent rows it shows "— (grade scale)"; combined/mock records are counted separately and never enter the overall score rate.
+- **CSV grade normalization**: the `grade` column accepts A/B/C/D and Excellent/Good/Pass/Below pass; unknown values such as A* produce a row-level error with allowed values; grade-only rows do not get a default full score.
+- **Tighter mobile layout**: 390 first-screen KPIs use a compact 2×2 layout so the Scores tab appears earlier; 44px targets and no horizontal overflow remain intact.
+
+## 🚀 What's New in v2026.12.15 (Child Study Archive)
+
+> This release adds a child study archive: two ledgers for scores and homework, a study screen, CSV long-table import, and read-only mock-score import from Lv Exam.
+
+### Highlights in v2026.12.15
+
+- **Child study archive**: member profiles carry child study context; scores and homework are isolated per child and parents can switch children.
+- **Score/homework ledgers**: adds `study-scores` and `study-homework` Attribute View ledgers, bringing the total to 33 life ledgers; fields cover exam name/type/subject/score, homework status/duration/quality, and more.
+- **Study screen**: score KPIs, subject trends, homework completion and recent homework, with term filtering; explicit empty, guest, and read-failure states.
+- **CSV long-table import**: shared import pipeline for scores and homework, one subject per row; missing key columns disable import, wide tables ask users to transpose first, and receipts distinguish succeeded/partial/pending/failed/already-exists with safe retry only.
+- **Read-only mock-score import**: reads mock scores from Lv Exam (protocol 1, read-only, no stems or answers) and archives them for the selected child; re-importing the same run is skipped and exam data is never written.
+- **Mobile & accessibility**: 390×844 single column, 44px touch targets, light/dark tokens, safe areas, reduced motion, and keyboard focus handling.
 
 ## 🚀 What's New in v2026.12.14 (CSV Five-State Receipts, Uncertain Reminder Renewal & Lazy AI Router)
 
@@ -69,7 +93,7 @@ Lv Home does not ask you to record cumbersome daily journals. Instead, it relies
 |---|---|---|
 | **🏠 Overview Dashboard** | Graphite-Mist two-layer decluttered dashboard, weekly pulse rhythm, family milestone achievements, fast member-perspective toggle, streamlined daily flow shortcuts | Instant grasp of urgent tasks upon opening each day; eliminate core risks at a glance |
 | **⏰ Expiry Reminder Hub** | Dual-date model (objective deadline vs. subjective plan-date), list & calendar grid double views, **one-click copy family notice**, **native calendar offline iCalendar (.ics) export**, multi-stage tiered warnings, saved named views, Markdown weekly digest | Total prevention of overdue tasks; one-click group notice broadcast; seamless import into iOS/Android calendar |
-| **🗂️ 31 Life Ledgers & 1-to-1 `.sy` Docs** | 31 life categories; **1-to-1 `.sy` document binding across 10 core entity ledgers**, 3-step lossless migration wizard (Dry-Run / conflict queue / ledger check + 30-day SHA-256 rollback), monthly sharded ledgers, adaptive column widths & pinyin search | Structured fact repository; native SiYuan document & Attribute View bi-directional binding |
+| **🗂️ 33 Life Ledgers & 1-to-1 `.sy` Docs** | 33 life categories; **1-to-1 `.sy` document binding across 10 core entity ledgers**, 3-step lossless migration wizard (Dry-Run / conflict queue / ledger check + 30-day SHA-256 rollback), monthly sharded ledgers, adaptive column widths & pinyin search | Structured fact repository; native SiYuan document & Attribute View bi-directional binding |
 | **👥 Member Archive** | Family role tree (self, spouse, children, elders, pets), local avatar storage, **dedicated lunar birthday selector** with accurate solar/lunar conversion, **"Entire Family Together" multi-member chip**, single-member drill-down, vCard export | Drill down into all certificates, assets, vitals, and tasks per member without lunar drift |
 | **🔍 Spotlight Search** | Universal `Ctrl+K` hotkey launcher, preloaded pinyin fuzzy indexing, **`#tag` and `!urgent` composite query syntax**, keyword `<mark>` highlighting, keyboard navigation | Locate any household item, certificate number, or storage location in milliseconds |
 | **⚡ Quick Capture** | Global `N` key trigger, **energy smart 3-number conversion with dynamic denominations**, Quick Add syntax tags (`@tomorrow`, `!high`, `#category`, `*monthly`), natural language date parsing | Capture thoughts and events immediately with memory defaults; zero friction |
@@ -121,9 +145,9 @@ Desktop uses a unified flat **Left Navigation Rail (`tab-rail-nav`) + Main Works
 
 1. **🏠 Overview**: Family morning report and situation dashboard. Features urgent todo focus, weekly pulse rhythm, pinned ledger quick cards, and inline quick capture.
 2. **⏰ Expiry Reminder Hub**: Centralized schedule for all module expiration dates. Switch between list view and native calendar grid (month/week); decouple objective deadlines from today's plan dates; save custom filters as named views; export iCalendar (.ics) or Markdown digests.
-3. **🗂️ Family Ledger**: Comprehensive structured data manager across 31 life categories backed by native SiYuan attribute views, with **1-to-1 `.sy` note binding on 10 core entity ledgers**, comfortable/compact table densities, batch deletion with safe trash snapshot recovery, and CSV bulk import/export.
+3. **🗂️ Family Ledger**: Comprehensive structured data manager across 33 life categories backed by native SiYuan attribute views, with **1-to-1 `.sy` note binding on 10 core entity ledgers**, comfortable/compact table densities, batch deletion with safe trash snapshot recovery, and CSV bulk import/export.
 4. **👥 Members**: Household profile center. Tracks blood types, emergency contacts, solar & lunar birthdays; click any card to inspect all certificates, insurance policies, and tasks belonging to that member.
-5. **🧩 Ledger Library (`5`)**: Scenario-grouped catalog of all 31 ledgers with clear **1-to-1 Note** badges on the 10 mature core entity ledgers and lightweight ledger capability notes.
+5. **🧩 Ledger Library (`5`)**: Scenario-grouped catalog of all 33 ledgers with clear **1-to-1 Note** badges on the 10 mature core entity ledgers and lightweight ledger capability notes.
 6. **⚡ Quick Capture (`N`)**: Centered fast capture sheet for logging events or records without interrupting current workflows; includes natural language date parsing and Alt+K continuous flow.
 7. **🔍 Spotlight Search (`Ctrl+K`)**: Universal life spotlight search with instant pinyin matching and direct document jumping.
 
@@ -135,7 +159,7 @@ Click the gear icon (⚙) in the topbar to configure Lv Home:
 
 | Category | Option | Path | Default | Purpose & Behavioral Impact |
 |---|---|---|---|---|
-| **Modules** | Module Toggles | Settings ➔ Modules | 6 Core Modules Active | Toggle activation of the 31 modules. Disabling a module **only hides its entry and never deletes existing ledger data**. Re-enabling restores all records. |
+| **Modules** | Module Toggles | Settings ➔ Modules | 6 Core Modules Active | Toggle activation of the 33 modules. Disabling a module **only hides its entry and never deletes existing ledger data**. Re-enabling restores all records. |
 | **Members** | Member Editor | Settings ➔ Members | Empty (Wizard generated) | Add, edit, or remove household members. Removing a member prompts for confirmation and only unbinds relations while preserving ledger rows. |
 | **Reminders** | Daily Digest Hour | Settings ➔ Reminders ➔ Schedule | `8` (08:00) | Hour of the day when opening SiYuan posts the daily expiration summary toast. Supports one-click reset to default. |
 | **Reminders** | Silent Hours | Settings ➔ Reminders ➔ Schedule | `22 → 8` (22:00 to 08:00) | No popup notifications will disturb the user during this period. Supports one-click reset to default. |

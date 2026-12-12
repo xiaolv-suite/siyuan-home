@@ -13,7 +13,7 @@ import {
     TRANSIT_SCHEMA, TRAVEL_PLAN_SCHEMA, TRAVEL_BOOKING_SCHEMA, TRAVEL_PACKING_SCHEMA,
     TRAVEL_LOG_SCHEMA, ASSETS_VIRTUAL_SCHEMA, ASSETS_REAL_SCHEMA, HEALTH_SCHEMA,
     FOOD_SCHEMA, ADDRESS_SCHEMA, BOOKMARKS_SCHEMA, SNIPPETS_SCHEMA, PARENTING_SCHEMA,
-    SCHOOLING_SCHEMA, SOCIAL_SCHEMA,
+    SCHOOLING_SCHEMA, SOCIAL_SCHEMA, STUDY_SCORES_SCHEMA, STUDY_HOMEWORK_SCHEMA,
 } from "@/core/schema";
 import { BUILT_IN_MODULES } from "@/core/modules";
 import { defaultSettings } from "@/core/settings";
@@ -33,6 +33,7 @@ const ALL: Record<string, any> = {
     food: FOOD_SCHEMA, address: ADDRESS_SCHEMA, bookmarks: BOOKMARKS_SCHEMA,
     snippets: SNIPPETS_SCHEMA, parenting: PARENTING_SCHEMA, schooling: SCHOOLING_SCHEMA,
     social: SOCIAL_SCHEMA,
+    "study-scores": STUDY_SCORES_SCHEMA, "study-homework": STUDY_HOMEWORK_SCHEMA,
 };
 
 const deps = {
@@ -41,7 +42,7 @@ const deps = {
 };
 
 describe("provider 注册表覆盖契约", () => {
-    it("全部 31 个 schema：有提醒/阈值规则的模块都有 provider；无规则的不注册（PF04）", () => {
+    it("全部 33 个 schema：有提醒/阈值规则的模块都有 provider；无规则的不注册（PF04）", () => {
         const providers = buildScanProviders(ALL, deps);
         expect(providerCoverage(ALL, providers)).toEqual([]);
         // 无规则的模块（如 food）不产生读请求通道
@@ -67,7 +68,7 @@ describe("provider 注册表覆盖契约", () => {
         expect(providers.filter((p) => p.moduleId === "vehicles")).toHaveLength(1);
     });
 
-    it("31/31 模块任一启用组合下覆盖契约都成立（含全开）", () => {
+    it("33/33 模块任一启用组合下覆盖契约都成立（含全开）", () => {
         const providers = buildScanProviders(ALL, deps);
         expect(providerCoverage(ALL, providers)).toEqual([]);
         expect(providers.length).toBeGreaterThanOrEqual(19 + 2); // 19 提醒 schema + certs/members 专属 + 数值追加

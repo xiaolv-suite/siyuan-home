@@ -1,6 +1,7 @@
 // 小驴管家（Lv Home）样式入口
 // ① 设计系统（docs/design/07 §3、08）—— C1-C8 全部 UI 的实现基座
 @use "./styles/design-system";
+@use "./styles/study";
 
 // 严格零 :root 全局污染：所有 --lv-* 令牌收敛在管家容器与专属弹窗作用域内
 .lv-home,

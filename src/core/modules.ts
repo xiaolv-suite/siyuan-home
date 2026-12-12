@@ -34,6 +34,8 @@ export const BUILT_IN_MODULES: HomeModule[] = [
     // ── 育儿上学 ──
     { id: "parenting",    group: "kids",   defaultEnabled: false, suggestRoles: ["child"], devStatus: "skeleton" },
     { id: "schooling",    group: "kids",   defaultEnabled: false, suggestRoles: ["child"], devStatus: "skeleton" },
+    { id: "study-scores", group: "kids",   defaultEnabled: false, suggestRoles: ["child"], devStatus: "ready" },
+    { id: "study-homework", group: "kids", defaultEnabled: false, suggestRoles: ["child"], devStatus: "ready" },
     { id: "allowance",    group: "kids",   defaultEnabled: false, suggestRoles: ["child"], devStatus: "planned" },
     // ── 出行旅行 ──
     { id: "vehicles",     group: "travel", defaultEnabled: false, devStatus: "ready" },
@@ -59,6 +61,7 @@ export const MODULE_ICONS: Record<string, string> = {
     "assets-real": "🏠", "assets-virtual": "🏦", shopping: "🛒", memberships: "🔁", contracts: "📄",
     medicine: "💊", stock: "📦", favors: "🧧", chores: "🧹", food: "🍚", address: "📍",
     snippets: "📎", house: "🏡", parenting: "🧸", schooling: "🎒", allowance: "💰", bookmarks: "🔖",
+    "study-scores": "📊", "study-homework": "📚",
     vehicles: "🚗", transit: "🚌", "travel-plan": "✈️", "travel-booking": "🎫",
     "travel-packing": "🧳", "travel-log": "📷", media: "🎬",
 };
@@ -73,6 +76,7 @@ const MODULE_TONES: Record<string, string> = {
     shopping: "t-rose", memberships: "t-blue", contracts: "t-blue", medicine: "t-rose",
     stock: "t-green", favors: "t-rose", chores: "t-green", food: "t-amber", address: "t-blue",
     snippets: "t-amber", house: "t-green", parenting: "t-amber", schooling: "t-blue",
+    "study-scores": "t-blue", "study-homework": "t-green",
     allowance: "t-green", bookmarks: "t-amber", vehicles: "t-blue", transit: "t-green",
     "travel-plan": "t-blue", "travel-booking": "t-amber", "travel-packing": "t-green",
     "travel-log": "t-rose", media: "t-rose",

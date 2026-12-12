@@ -32,6 +32,7 @@
         t,
         onSwitchLedger,
         onOpenNewRecord,
+        onOpenStudy,
         onToggleDensity,
         onToggleColumn,
         onResetColumns,
@@ -70,6 +71,7 @@
         t: (k: string) => string;
         onSwitchLedger?: (next: string) => void;
         onOpenNewRecord?: () => void;
+        onOpenStudy?: (childId?: string) => void;
         onToggleDensity?: () => void;
         onToggleColumn?: (k: string) => void;
         onResetColumns?: () => void;
@@ -189,6 +191,12 @@
         <span class="lv-pill-badge lv-num">
             {filteredRowsCount} {t("mod.records")}
         </span>
+    {/if}
+    {#if (active === "study-scores" || active === "study-homework") && onOpenStudy}
+        <button type="button" class="b3-button b3-button--outline lv-ledger-study-link"
+            onclick={() => onOpenStudy(filterMemberId || undefined)}>
+            <UiIcon name="bookmark" size={14} /> {t("study.openOverview")}
+        </button>
     {/if}
 </div>
 

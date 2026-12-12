@@ -415,10 +415,15 @@ describe("v4.2 Wave 2 小驴管家一物一档 .sy + 3步无损迁移 + 双栈�
         vi.unstubAllGlobals();
     });
 
-    it("1. 精确对齐 10 张 ready 核心实体台账并识别 skeleton/planned 保护对象", () => {
-        const readyFromModules = BUILT_IN_MODULES.filter((m) => m.devStatus === "ready").map((m) => m.id);
-        expect([...READY_ENTITY_MODULES].sort()).toEqual([...readyFromModules].sort());
+    it("1. 10 张核心实体台账均为 ready；新增 ready 台账不自动成为实体文档", () => {
+        const readyFromModules = new Set(BUILT_IN_MODULES.filter((m) => m.devStatus === "ready").map((m) => m.id));
         expect(READY_ENTITY_MODULES).toHaveLength(10);
+        for (const id of READY_ENTITY_MODULES) {
+            expect(readyFromModules.has(id), id).toBe(true);
+            expect(isReadyEntityModule(id), id).toBe(true);
+        }
+        expect(isReadyEntityModule("study-scores")).toBe(false);
+        expect(isReadyEntityModule("study-homework")).toBe(false);
         expect(isReadyEntityModule("members")).toBe(true);
         expect(isReadyEntityModule("health")).toBe(true);
         expect(isReadyEntityModule("medicine")).toBe(true);

@@ -54,11 +54,12 @@
     import { getQuickTemplates } from "@/core/quick-templates";
     import { formatUserKernelError, isWriteResultUnknown } from "@/core/siyuan-transport";
 
-    let { plugin, t, version, activeLedger: propActiveLedger, onActiveLedgerChange }: {
+    let { plugin, t, version, activeLedger: propActiveLedger, onOpenStudy, onActiveLedgerChange }: {
         plugin: HomePluginLike;
         t: (k: string) => string;
         version?: number;
         activeLedger?: string;
+        onOpenStudy?: (childId?: string) => void;
         onActiveLedgerChange?: (moduleId: string) => void;
     } = $props();
     const errText = (e: unknown) => formatUserKernelError(e);
@@ -414,6 +415,7 @@
             onOpenNewRecord: openNewRecord,
             onOpenDetail: openDetail,
             onReload: load,
+            filterMemberId,
         });
 
     async function rebuildLedger() {
@@ -771,6 +773,7 @@
     {t}
     onSwitchLedger={switchLedgerTo}
     onOpenNewRecord={openNewRecord}
+    onOpenStudy={onOpenStudy}
     onToggleDensity={toggleDensity}
     onToggleColumn={handleToggleColumn}
     onResetColumns={handleResetColumns}

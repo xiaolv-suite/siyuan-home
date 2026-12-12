@@ -38,7 +38,7 @@ import { redactSummaryFieldsForGuest, redactTextForGuest } from "./guest-redacti
 import type { DbRef } from "@/types";
 import type { LogKind, RowLog } from "./rowlog";
 
-/** 现网 10 张 `ready` 核心实体台账（与 modules.ts devStatus="ready" 严格对齐） */
+/** 10 张 one-doc-per-item 核心实体台账；不等于全部 devStatus="ready" 模块（成绩/作业台账 ready 但不走实体文档） */
 export const READY_ENTITY_MODULES = [
     "members",
     "certs",

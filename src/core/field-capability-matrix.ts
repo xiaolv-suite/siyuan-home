@@ -1,5 +1,5 @@
 /**
- * 全生态 31 模块字段编辑与读写能力矩阵（Field Capability Matrix）
+ * 全生态 33 模块字段编辑与读写能力矩阵（Field Capability Matrix）
  * 明确区分：
  * - generic-form：通用详情编辑抽屉 / 快速表单可直接编辑（text / number / date / checkbox / select / mSelect / url）
  * - specialized：由专用业务交互面板处理（mAsset 附件拍照与OCR、member 成员关联芯片、certs.renewed_to 换证链）

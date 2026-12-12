@@ -1,5 +1,5 @@
 /**
- * 小驴管家 31 个标准家庭生活模块的声明式数据库 Schema 与字段定义目录
+ * 小驴管家 33 个标准家庭生活模块的声明式数据库 Schema 与字段定义目录
  * 解耦自 schema.ts，保持模型层精炼与契约验证专注性
  */
 
@@ -443,6 +443,74 @@ export const SCHOOLING_SCHEMA: ModuleSchema = {
     ],
 };
 
+// ── 孩子学习档案：成绩 / 作业台账（12.15 冻结）──────────────
+
+export const STUDY_SUBJECT_OPTIONS = [
+    "chinese", "math", "english", "physics", "chemistry", "biology", "politics", "history",
+    "geography", "science", "it", "pe", "music", "art", "labor", "other",
+];
+export const STUDY_EXAM_TYPE_OPTIONS = ["unit", "month", "midterm", "final", "mock", "zhongkao", "gaokao", "other"];
+export const STUDY_SCORE_STATUS_OPTIONS = ["planned", "taken", "absent", "exempt"];
+export const STUDY_HW_TYPE_OPTIONS = ["written", "recite", "reading", "practice", "project", "other"];
+export const STUDY_HW_STATUS_OPTIONS = ["done", "partial", "missing", "exempt"];
+export const STUDY_GRADE_LEVEL_OPTIONS = ["a", "b", "c", "d", "excellent", "good", "pass", "fail"];
+export const STUDY_INDEPENDENCE_OPTIONS = ["independent", "guided", "corrected"];
+export const STUDY_QUALITY_OPTIONS = ["good", "ok", "needs_work"];
+/** 成绩来源：手工 / CSV / 考试模考只读回传 */
+export const STUDY_SOURCE_OPTIONS = ["manual", "csv", "exam"];
+/** 作业来源：手工 / CSV；作业不接受考试回传 */
+export const STUDY_HW_SOURCE_OPTIONS = ["manual", "csv"];
+
+export const STUDY_SCORES_SCHEMA: ModuleSchema = {
+    columns: [
+        ...d("name"),
+        { ...FIELD_DICT.member, required: true },
+        { ...FIELD_DICT.date, required: true },
+        txt("term"),
+        txt("exam_name"),
+        sel("exam_type", STUDY_EXAM_TYPE_OPTIONS, "unit"),
+        sel("subject", STUDY_SUBJECT_OPTIONS),
+        sel("score_status", STUDY_SCORE_STATUS_OPTIONS, "taken"),
+        num("score", { min: 0, step: 0.1 }),
+        num("full_score", { min: 1, step: 0.1 }),
+        sel("grade_level", STUDY_GRADE_LEVEL_OPTIONS),
+        num("class_avg", { min: 0 }),
+        num("class_rank", { min: 1, step: 1 }),
+        num("grade_rank", { min: 1, step: 1 }),
+        sel("x_source", STUDY_SOURCE_OPTIONS, "manual"),
+        txt("x_ext_id"),
+        ...d("attachments", "tags", "note"),
+    ],
+    capture: ["name", "member", "subject", "score", "date"],
+    activity: act(["subject", "exam_type", "score"], "date"),
+    views: [
+        VIEW_BY_MEMBER,
+        grp("by_subject", "subject"),
+        srt("by_term", "term"),
+        tbl("recent", { sortBy: { key: "date", asc: false } }),
+    ],
+};
+
+export const STUDY_HOMEWORK_SCHEMA: ModuleSchema = {
+    columns: [
+        ...d("name"),
+        { ...FIELD_DICT.member, required: true },
+        { ...FIELD_DICT.date, required: true },
+        txt("term"),
+        sel("subject", STUDY_SUBJECT_OPTIONS),
+        sel("hw_type", STUDY_HW_TYPE_OPTIONS, "written"),
+        sel("hw_status", STUDY_HW_STATUS_OPTIONS, "done"),
+        num("duration_min", { min: 0, step: 1 }),
+        sel("independence", STUDY_INDEPENDENCE_OPTIONS),
+        sel("quality", STUDY_QUALITY_OPTIONS),
+        sel("x_source", STUDY_HW_SOURCE_OPTIONS, "manual"),
+        txt("x_ext_id"),
+        ...d("attachments", "tags", "note"),
+    ],
+    capture: ["name", "member", "subject", "hw_status", "date"],
+    activity: act(["subject", "hw_status", "duration_min"], "date"),
+};
+
 export const SOCIAL_SCHEMA: ModuleSchema = {
     columns: [
         ...d("name", "member"),
@@ -608,7 +676,7 @@ export const ASSETS_VIRTUAL_SCHEMA: ModuleSchema = {
 };
 
 
-/** 31 模块 schema 单源目录（193 波：index.ts 两份手工清单收口于此——12 波"清单漂移"教训的同类结构；
+/** 33 模块 schema 单源目录（193 波：index.ts 两份手工清单收口于此——12 波"清单漂移"教训的同类结构；
  * 消费方：schemaCatalog、ensureCoreLedgers 契约门禁、活体 IT-12 列类型矩阵） */
 export const SCHEMA_CATALOG: Record<string, ModuleSchema> = {
     members: MEMBERS_SCHEMA, certs: CERTS_SCHEMA,
@@ -623,5 +691,6 @@ export const SCHEMA_CATALOG: Record<string, ModuleSchema> = {
     "assets-virtual": ASSETS_VIRTUAL_SCHEMA,
     food: FOOD_SCHEMA, address: ADDRESS_SCHEMA, bookmarks: BOOKMARKS_SCHEMA, snippets: SNIPPETS_SCHEMA,
     parenting: PARENTING_SCHEMA, schooling: SCHOOLING_SCHEMA, social: SOCIAL_SCHEMA,
+    "study-scores": STUDY_SCORES_SCHEMA, "study-homework": STUDY_HOMEWORK_SCHEMA,
 };
 

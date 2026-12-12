@@ -1,6 +1,6 @@
 {
   "name": "siyuan-home",
-  "version": "2026.12.14",
+  "version": "2026.12.15.1",
   "type": "module",
   "description": "Lv Home - family & life butler plugin for Siyuan (https://b3log.org/siyuan)",
   "repository": "github:xiaolv-suite/siyuan-home",
@@ -44,6 +44,7 @@
     "test:watch": "cross-env NODE_OPTIONS=\"--max-old-space-size=4096\" vitest",
     "ui:tabs": "node scripts/ui-walkthrough/shoot-tabs.mjs",
     "ui:mobile": "node scripts/ui-walkthrough/shoot-mobile.mjs",
+    "ui:study": "node scripts/ui-walkthrough/shoot-study.mjs",
     "ui:hover": "node scripts/ui-walkthrough/shoot-hover.mjs",
     "ui:media": "node scripts/ui-walkthrough/shoot-media.mjs",
     "ui:stress": "node scripts/ui-walkthrough/bulk-stress.mjs",

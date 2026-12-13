@@ -33,12 +33,12 @@
 
 ### Highlights in v2026.12.17
 
-- **Lazy home chunks (H0)**: io-tools / vehicle-anniv / study / settings-dr / quick-flow now load as deterministic IIFE chunks; the main gzip drops from 655,586 to 543,183 B, and chunk caches are bound to the host epoch so disable/re-enable or hot update invalidates them.
+- **Lazy home chunks (H0)**: io-tools / vehicle-anniv / study / settings-dr / quick-flow now load as deterministic IIFE chunks; the main gzip drops from 655,586 to 543,185 B, and chunk caches are bound to the host epoch so disable/re-enable or hot update invalidates them.
 - **Write guards (H1a)**: single-flight schema creation, no rebinding on torn state, invalid-member marking, write validation, timeline ownership and deletion-reference blocking; review closed orphan-AV integrity, legacy-ID history/reference blocking and provisional skipping.
 - **Lossless migration (H1b)**: S0–S5 engine with IdRemapTable across four touchpoints, three-generation RowLog compatibility, pre-write member validation and a 30-day rollback gate; migration and rollback are idempotent and resume from a journal checkpoint every 50 relation cells.
 - **EN-wire**: write-target Doctor probes, pre-migration snapshots, encrypted-notebook library banner, and study truncation/orphan/shared-AI-channel probes.
 - **Compatibility (OPT-11a/11b)**: dvh fallbacks and 44px touch targets, feature-detected camera capture; i18n build aliases plus plugin.json language keys.
-- **Checks**: full tests, tsc, svelte-check, i18n, build and smoke are green; main gzip is 543,183 B, 113 KB below the 660,000 B warning line.
+- **Checks**: full tests, tsc, svelte-check, i18n, build and smoke are green; main gzip is 543,185 B, 113,457 B below the 656,642 B ratchet limit and 116,815 B below the 660,000 B warning line.
 
 ## 🚀 What's New in v2026.12.16 (Grade Scales & Parent Report)
 

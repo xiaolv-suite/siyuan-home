@@ -15,6 +15,7 @@
     import { buildCaptureDraftFromText } from "@/core/block-capture";
     import { requestStudyScreen } from "@/core/study/study-target";
     import { resolveStudyChild } from "@/core/study/study-context";
+    import { loadHomeChunk } from "@/core/home-chunks/loader";
     import { panelSession, type PluginScreen } from "./panel-session";
 
     let { plugin, onMobileClose }: { plugin: IHomeUIContext; onMobileClose?: () => void } = $props();
@@ -152,7 +153,7 @@
                         : target === "library"
                             ? await import("./screens/module-library.svelte")
                             : target === "study"
-                                ? await import("./screens/study.svelte")
+                                ? await loadHomeChunk("study").then((m) => ({ default: m.StudyScreen ?? m.default }))
                                 : await import("./screens/members.svelte");
             const comp = module.default as unknown as ScreenComponent;
             screenCache.set(target, comp);
@@ -168,6 +169,7 @@
             if (request !== screenLoadRequest) return;
             loadedScreen = null;
             screenLoadError = error instanceof Error ? error.message : String(error);
+            showMessage(screenLoadError, 5000, "error");
         }
     }
     async function loadCapture(): Promise<void> {
@@ -732,3 +734,4 @@
         <CaptureView {plugin} {t} {version} bind:open={captureOpen} />
     {/if}
 </div>
+

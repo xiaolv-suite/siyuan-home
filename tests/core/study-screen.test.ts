@@ -19,7 +19,7 @@ describe("study 二级页注册与导航", () => {
     it("tab-panel isScreen/loader/title/移动底栏高亮，不新增底栏项/热键", () => {
         const src = read("src/panels/tab-panel.svelte");
         expect(src).toContain('value === "study"');
-        expect(src).toContain('await import("./screens/study.svelte")');
+        expect(src).toContain('await loadHomeChunk("study")');
         expect(src).toContain('if (screen === "study") return t("study.title")');
         expect(src).toContain('screen === "study" && item.id === "ledger"');
         expect(src).toContain('const SCREEN_HOTKEYS: readonly ScreenId[] = ["overview", "reminders", "ledger", "members", "library"]');

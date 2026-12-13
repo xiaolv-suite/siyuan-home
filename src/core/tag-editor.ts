@@ -41,6 +41,8 @@ export interface TagEditorHandle {
     remove(tag: string): void;
     /** 外部重置（草稿清空 / 表单重开） */
     set(value: unknown): void;
+    /** 只读/保存中禁用 */
+    setDisabled(disabled: boolean): void;
     focus(): void;
 }
 
@@ -49,6 +51,7 @@ export function renderTagEditor(host: HTMLElement, options: TagEditorOptions): T
     if (!doc || !host) return null;
     const { colKey, t } = options;
     let selected = parseTagTokens(options.value);
+    let disabled = Boolean(options.disabled);
 
     const chipsWrap = doc.createElement("div");
     chipsWrap.className = "lv-chips-wrap";
@@ -59,7 +62,7 @@ export function renderTagEditor(host: HTMLElement, options: TagEditorOptions): T
     const fallbackPlaceholder = t("ledger.tagInputPlaceholder");
     input.placeholder = options.placeholder
         ?? (fallbackPlaceholder !== "ledger.tagInputPlaceholder" ? fallbackPlaceholder : "输入标签后回车或用逗号分隔");
-    input.disabled = Boolean(options.disabled);
+    input.disabled = disabled;
 
     const notify = () => options.onChange?.([...selected]);
 
@@ -77,7 +80,7 @@ export function renderTagEditor(host: HTMLElement, options: TagEditorOptions): T
             chip.className = "lv-preset-tag";
             chip.textContent = `${optLabel(t, colKey, tag)} ×`;
             chip.title = tag;
-            chip.disabled = Boolean(options.disabled);
+            chip.disabled = disabled;
             chip.onclick = () => removeTag(tag);
             chipsWrap.appendChild(chip);
         }
@@ -125,6 +128,11 @@ export function renderTagEditor(host: HTMLElement, options: TagEditorOptions): T
             input.value = "";
             renderChips();
         },
+        setDisabled: (next: boolean) => {
+            disabled = next;
+            input.disabled = next;
+            renderChips();
+        },
         focus: () => input.focus?.(),
     };
 }
@@ -134,8 +142,9 @@ export function tagEditor(node: HTMLElement, options: TagEditorOptions) {
     const handle = renderTagEditor(node, options);
     return {
         update(next: TagEditorOptions) {
-            // 只同步外部重置；编辑中的输入由 handle 自身维护，避免逐键重建丢失输入。
+            // 只同步外部重置与禁用态；编辑中的输入由 handle 自身维护，避免逐键重建丢失输入。
             handle?.set(next.value);
+            handle?.setDisabled(Boolean(next.disabled));
         },
         destroy() {
             node.replaceChildren();

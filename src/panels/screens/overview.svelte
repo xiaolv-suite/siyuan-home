@@ -35,7 +35,7 @@
     import { createDefaultGuestConfig, filterGuestReminders, filterGuestVisibleModules } from "@/core/guest-mode";
     import OverviewStartGuide from "./overview-start-guide.svelte";
     import AnniversaryBrief from "./anniversary-brief.svelte";
-    import AnniversaryHub from "./anniversary-hub.svelte";
+    import { tryLoadHomeChunk } from "@/core/home-chunks/loader";
     import {
         openLifeIndexModal as showLifeIndex,
         openEmergencyCardModal as showEmergencyCard,
@@ -102,6 +102,18 @@
     // svelte-ignore state_referenced_locally
     let memberFilter = $state<string | undefined>(plugin.runtime.filterMemberId);
     let anniversaryView = $state(false);
+    let AnniversaryHub = $state<any>(null);
+    let anniversaryLoadError = $state("");
+    async function openAnniversaryHub() {
+        anniversaryView = true;
+        if (AnniversaryHub) return;
+        anniversaryLoadError = "";
+        const chunk = await tryLoadHomeChunk("vehicle-anniv", (msg) => {
+            anniversaryLoadError = msg;
+            showMessage(msg, 5000, "error");
+        });
+        if (chunk) AnniversaryHub = chunk.AnniversaryHub ?? chunk.default;
+    }
 
     const reminders = $derived(
         memberFilter
@@ -751,7 +763,14 @@
     {/if}
 
     {#if anniversaryView}
-        <AnniversaryHub {plugin} {t} {version} onBack={() => (anniversaryView = false)} />
+        {#if AnniversaryHub}
+            <AnniversaryHub {plugin} {t} {version} onBack={() => (anniversaryView = false)} />
+        {:else}
+            <div class="lv-home-top">
+                <button class="b3-button b3-button--text" onclick={() => (anniversaryView = false)}>{t("study.back")}</button>
+                <p class="lv-caption" role="alert">{anniversaryLoadError || t("activity.loading")}</p>
+            </div>
+        {/if}
     {:else}
     <div class="lv-home-top">
         <div>
@@ -884,7 +903,7 @@
         </button>
     </div>
 
-    <AnniversaryBrief {plugin} {t} {version} onOpen={() => (anniversaryView = true)} />
+    <AnniversaryBrief {plugin} {t} {version} onOpen={() => void openAnniversaryHub()} />
 
     <!-- 65% 主区 + 35% 静谧侧栏 -->
     <div class="lv-home-sheet">

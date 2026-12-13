@@ -19,6 +19,7 @@ import { bindDialogA11y } from "./dialog-a11y";
 import { escapeHtml } from "./modal-shell";
 import { calculateLedgerTone } from "./ledger-view-model";
 import { isGuestActive, redactFieldForGuest, redactTextForGuest } from "./guest-redaction";
+import { tryLoadHomeChunk } from "./home-chunks/loader";
 
 export function isDrawerFieldEmpty(displayText: string, emptyPlaceholder: string): boolean {
     const trimmed = String(displayText ?? "").trim();
@@ -708,7 +709,9 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
         // 跨模块业务时间线与子记录
         (async () => {
             if (active === "vehicles") {
-                const { renderVehicleDetailSections } = await import("./vehicle-drawer");
+                const chunk = await tryLoadHomeChunk("vehicle-anniv", (msg) => showMessageFn(msg, 5000, "error"));
+                if (!chunk) return;
+                const { renderVehicleDetailSections } = chunk;
                 await renderVehicleDetailSections({
                     body: paneHistory,
                     row,

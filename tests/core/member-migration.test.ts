@@ -422,6 +422,13 @@ describe("H1b S5 回滚保护新数据", () => {
         expect(host.journal?.phase).toBe("rolled_back");
     });
 
+    it("负：超过 30 天归档期后拒绝回滚（旧 AV/列转长期只读保留）", async () => {
+        const host = new FakeHost();
+        await executeMemberMigration(host, { confirmed: true });
+        host.nowMs += 31 * 86400 * 1000;
+        await expect(rollbackMemberMigration(host)).rejects.toThrow(/30 天归档期/);
+    });
+
     it("负：备份被篡改时拒绝回滚", async () => {
         const host = new FakeHost();
         const result = await executeMemberMigration(host, { confirmed: true });

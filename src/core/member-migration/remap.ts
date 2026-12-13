@@ -199,7 +199,11 @@ export function remapRuntime(runtime: HubRuntime, entries: IdRemapEntry[]): Runt
                     reminders: remapReminderList(snapshot.reminders),
                     ...(snapshot.memberCounts
                         ? {
-                            memberCounts: Object.fromEntries(Object.entries(snapshot.memberCounts).map(([key, count]) => [remap.get(key) ?? key, count])),
+                            memberCounts: Object.entries(snapshot.memberCounts).reduce<Record<string, number>>((acc, [key, count]) => {
+                                const next = remap.get(key) ?? key;
+                                acc[next] = (acc[next] ?? 0) + count;
+                                return acc;
+                            }, {}),
                         }
                         : {}),
                 },

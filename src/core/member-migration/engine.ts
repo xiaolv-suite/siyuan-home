@@ -101,6 +101,11 @@ function remapIds(ids: string[], remaps: IdRemapEntry[]): string[] {
     return uniqueStrings(ids.map((id) => map.get(id) ?? id));
 }
 
+function isArchiveExpired(journal: MemberMigrationJournal, now: number): boolean {
+    const expires = Date.parse(journal.archive?.expiresAt ?? "");
+    return Number.isFinite(expires) && expires <= now;
+}
+
 function collectOldIds(plan: MemberMigrationPlan, settings: HomeSettings): string[] {
     const ids = new Set<string>();
     for (const item of plan.preview) ids.add(item.oldItemID);
@@ -192,13 +197,18 @@ export async function inspectMemberMigration(
     } catch {
         journal = null;
     }
+    const journalBlocksNewRun = Boolean(
+        journal
+        && journal.phase !== "rolled_back"
+        && !(journal.phase === "committed" && isArchiveExpired(journal, host.now())),
+    );
     return {
         plan,
         summary,
         warnings: [...warnings, ...plan.warnings],
         readErrors: scan.readErrors,
         journal,
-        executable: plan.executable && journal === null,
+        executable: plan.executable && !journalBlocksNewRun,
     };
 }
 
@@ -242,11 +252,12 @@ export async function executeMemberMigration(
     }
     return runExclusive(async () => {
         let journal = await host.journalStore.load();
-        if (journal?.phase === "committed") {
+        if (journal?.phase === "committed" && !isArchiveExpired(journal, host.now())) {
             throw new Error("本次迁移已完成；如需重做，请先在设置页回滚");
         }
-        if (journal?.phase === "rolled_back") {
-            throw new Error("上次迁移已回滚；请重新执行 Dry-Run 预览");
+        if (journal?.phase === "rolled_back" || (journal?.phase === "committed" && isArchiveExpired(journal, host.now()))) {
+            // 回滚已完成 / 30 天归档已到期：旧 journal 只作历史，允许重新 Dry-Run
+            journal = null;
         }
 
         if (!journal) {
@@ -887,6 +898,9 @@ export async function rollbackMemberMigration(
         if (journal.phase === "rolled_back") throw new Error("该迁移已经回滚过");
         if (isTerminalPhase(journal.phase) && journal.phase !== "committed") {
             throw new Error(`迁移处于 ${journal.phase}，无法回滚`);
+        }
+        if (journal.phase === "committed" && isArchiveExpired(journal, host.now())) {
+            throw new Error("该迁移已超过 30 天归档期，旧 AV/重复列已转为长期只读保留，无法再一键回滚");
         }
         await loadAndVerifyMigrationSnapshot(host.snapshotIo, journal.backupPath, journal.migrationId);
         const lockError = acquireJournalLock(journal, host.deviceId() || "local", host.now());

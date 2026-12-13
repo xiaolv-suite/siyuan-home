@@ -27,8 +27,12 @@
 
     const isGuestMode = $derived(Boolean(plugin?.runtime?.guestModeActive));
     const journal = $derived(inventory?.journal ?? null);
+    const archiveExpired = $derived.by(() => {
+        const expires = Date.parse(journal?.archive?.expiresAt ?? "");
+        return Number.isFinite(expires) && expires <= Date.now();
+    });
     const isPendingJournal = $derived(Boolean(journal && journal.phase !== "committed" && journal.phase !== "rolled_back"));
-    const isCommitted = $derived(journal?.phase === "committed");
+    const isCommitted = $derived(journal?.phase === "committed" && !archiveExpired);
     const plan = $derived.by(() => {
         if (!inventory) return null;
         return filterMemberMigrationPlan(inventory.plan, {

@@ -151,7 +151,7 @@ async function saveJournal(host: MemberMigrationHost, journal: MemberMigrationJo
 /** S1：只读盘点 + Dry-Run 计划（0 写入）。 */
 export async function inspectMemberMigration(
     host: MemberMigrationHost,
-    options: { excludedOrphanIds?: string[]; excludedDuplicateKeys?: string[] } = {},
+    options: { excludedOrphanIds?: string[]; excludedDuplicateKeys?: string[]; ignoreJournal?: boolean } = {},
 ): Promise<MemberMigrationInventory> {
     const settings = host.loadSettings();
     const { target, orphans, warnings: readWarnings } = await host.readMemberAvs();
@@ -192,10 +192,12 @@ export async function inspectMemberMigration(
         runtimeReminderKeys: host.countRuntimeReminderKeys(runtime),
     };
     let journal: MemberMigrationJournal | null = null;
-    try {
-        journal = await host.journalStore.load();
-    } catch {
-        journal = null;
+    if (!options.ignoreJournal) {
+        try {
+            journal = await host.journalStore.load();
+        } catch {
+            journal = null;
+        }
     }
     const journalBlocksNewRun = Boolean(
         journal
@@ -261,7 +263,8 @@ export async function executeMemberMigration(
         }
 
         if (!journal) {
-            const inventory = await inspectMemberMigration(host);
+            // 旧 journal 已处理为历史（rolled_back/归档到期），本次按全新 Dry-Run 计算
+            const inventory = await inspectMemberMigration(host, { ignoreJournal: true });
             if (inventory.journal) throw new Error("已存在未完成的迁移日志，请先继续或回滚该迁移");
             const plan = filterMemberMigrationPlan(inventory.plan, {
                 orphanIds: options.orphanIds,

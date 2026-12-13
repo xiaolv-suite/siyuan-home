@@ -382,6 +382,15 @@ describe("H1b S3/S4 迁移与回读验真", () => {
         await executeMemberMigration(host, { confirmed: true });
         await expect(executeMemberMigration(host, { confirmed: true })).rejects.toThrow("已完成");
     });
+
+    it("正：回滚后允许重新 Dry-Run 并再次迁移（旧 journal 只作历史）", async () => {
+        const host = new FakeHost();
+        await executeMemberMigration(host, { confirmed: true });
+        await rollbackMemberMigration(host);
+        const again = await executeMemberMigration(host, { confirmed: true });
+        expect(again.phase).toBe("committed");
+        expect(host.settings.members.find((member) => member.id === "m1")!.avItemId).not.toBe("old-sun");
+    });
 });
 
 describe("H1b S5 回滚保护新数据", () => {

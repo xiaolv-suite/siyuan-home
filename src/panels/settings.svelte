@@ -4,6 +4,7 @@
     import { homeNotify as showMessage } from "@/libs/notice";
     import { confirm } from "@/libs/dialog";
     import { listNotebooks } from "@/core/siyuan";
+    import { annotateNotebookOptions, type AnnotatedNotebookOption } from "@/core/encrypted-notebook";
     import { MODULE_GROUPS, modulesByGroup } from "@/core/modules";
     import { newMember, saveSettings, normalizeCheckinBindings } from "@/core/settings";
     import type { ProvisioningReport } from "@/core/provisioner";
@@ -57,10 +58,14 @@
         else dlg?.remove();
     }
 
-    let notebookList = $state<Array<{ id: string; name: string }>>([]);
+    let notebookList = $state<AnnotatedNotebookOption[]>([]);
     $effect(() => {
         void listNotebooks().then((list) => {
-            notebookList = (list ?? []).filter((nb) => !nb.closed);
+            // EN-04：加密本配置期直接标灰，不等写完再被卫兵拒绝。
+            const rows: Array<Record<string, unknown>> = (list ?? [])
+                .filter((nb) => !nb.closed)
+                .map((nb) => ({ ...nb }));
+            notebookList = annotateNotebookOptions(rows, { action: "管家写入" });
         }).catch(() => undefined);
     });
 

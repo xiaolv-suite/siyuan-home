@@ -38,6 +38,7 @@ import { initPluginBootstrap } from "@/core/hub/plugin-bootstrap";
 import { formatUserKernelError } from "@/core/siyuan-transport";
 import { clearHomeBridgeCallerProof, initHomeBridgeCallerProof } from "@/core/bridge-caller-proof";
 import { isWithinSelfWriteWindow } from "@/core/self-write-guard";
+import { registerHomeEnwire } from "@/core/encrypted-notebook";
 
 /**
  * 小驴管家（Lv Home）微内核装配器
@@ -220,6 +221,7 @@ export default class LvHomePlugin extends Plugin {
         this.settings = await loadSettings(this);
         this.runtime = await loadRuntime(this);
         this.initScanFromCache();
+        registerHomeEnwire(() => String(this.settings?.targetNotebookId || ""));
 
         this.authGuardController = initPluginAuthGuard({
             plugin: this,

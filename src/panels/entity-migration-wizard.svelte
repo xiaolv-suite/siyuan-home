@@ -1,6 +1,8 @@
 <script lang="ts">
     import { confirm } from "@/libs/dialog";
     import { homeNotify } from "@/libs/notice";
+    import { lvSnapshotVault } from "@/libs/lv-notice-kit";
+    import { withPreMigrationSnapshot } from "@/libs/lv-en-wire";
     import UiIcon from "@/ui/icon.svelte";
     import {
         executeEntityMigration,
@@ -106,11 +108,18 @@
         busy = true;
         errorMsg = "";
         try {
-            const res = await executeEntityMigration(plugin, {
-                resolutions,
-                retireRowLogs: true,
-                t,
-            });
+            const res = await withPreMigrationSnapshot(
+                {
+                    host: lvSnapshotVault,
+                    pluginId: "siyuan-home",
+                    reason: "实体台账迁移",
+                },
+                () => executeEntityMigration(plugin, {
+                    resolutions,
+                    retireRowLogs: true,
+                    t,
+                }),
+            );
             journal = res;
             step = 3;
             homeNotify(t("entityMig.commitDone").replace("${n}", String(res.migratedCount)), 3500, "info");

@@ -5,6 +5,7 @@
     import { lvBackup, lvEcosystem, homeNotify, showMessage } from "@/libs/notice";
     import { lvSnapshotVault } from "@/libs/lv-notice-kit";
     import { classifyMemoDedupeRestoreError } from "@/core/hub/memo-dedupe-backup";
+    import { getWorkspaceWriteBanner, type AnnotatedNotebookOption } from "@/core/encrypted-notebook";
     import EntityMigrationWizard from "./entity-migration-wizard.svelte";
 
     let {
@@ -26,7 +27,7 @@
     }: {
         plugin: any;
         t: (k: string) => string;
-        notebookList?: Array<{ id: string; name: string }>;
+        notebookList?: AnnotatedNotebookOption[];
         saving?: boolean;
         migrationBusy?: boolean;
         migrationAction?: "import" | "restore" | null;
@@ -42,6 +43,8 @@
     } = $props();
 
     let dataSection: "migration" | "trash" | "demo" | "ecosystem" | "shortcuts" = $state("migration");
+    const selectedTarget = $derived(notebookList.find((nb) => nb.value === String(plugin.settings?.targetNotebookId ?? "")));
+    const targetWriteBanner = $derived(getWorkspaceWriteBanner({ notebookName: selectedTarget?.encrypted ? selectedTarget.label : "", action: "管家写入" }));
     let importInput: HTMLInputElement | undefined = $state();
     let ecoImportInput: HTMLInputElement | undefined = $state();
     let ecoBackupBusy = $state(false);
@@ -293,10 +296,13 @@
                     }
                 }}>
                 <option value="">🏠 {t("butler")}</option>
-                {#each notebookList as nb (nb.id)}
-                    <option value={nb.id}>📚 {nb.name}</option>
+                {#each notebookList as nb (nb.value)}
+                    <option value={nb.value} disabled={nb.disabled} title={nb.disabledReason}>📚 {nb.label}</option>
                 {/each}
             </select>
+            {#if targetWriteBanner.show}
+                <div class="lv-setcard__hint" role="status" style="color: var(--lv-warn, #b45309); margin-top: 6px;">{targetWriteBanner.text}</div>
+            {/if}
         </div>
     </div>
     <div class="lv-card lv-setcard">

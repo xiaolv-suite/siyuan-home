@@ -136,6 +136,7 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
                     ? v.mSelect.map((o: any) => String(o?.content ?? "").trim()).filter(Boolean)
                     : [];
             case "url": return v?.url?.content ?? "";
+            case "relation": return Array.isArray(v?.relation?.blockIDs) ? v.relation.blockIDs.map(String) : [];
             default: return v?.text?.content ?? "";
         }
     }
@@ -149,6 +150,17 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
             },
             showMessage: (msg, timeout, type) => showMessageFn(msg, timeout, type),
         }, onPicked);
+    }
+
+    async function refreshAndReopenCurrentRow() {
+        const stillOpenBeforeReload = !drawerClosed && dlg.element?.isConnected !== false;
+        await onReload();
+        try { await plugin.refreshHub([active]); } catch { /* soft */ }
+        if (!stillOpenBeforeReload || drawerClosed || dlg.element?.isConnected === false) return;
+        dlg.destroy();
+        const allRows = (await renderLedgerAllFn(ref.avId!)).rows;
+        const fresh = allRows.find((entry) => entry.itemID === row.itemID);
+        if (fresh && !plugin.isUnloading) void openLedgerDetailDrawer({ ...options, row: fresh, rows: allRows });
     }
 
     function beginInlineEdit(col: any, keyID: string, line: HTMLElement, valueEl: HTMLElement) {
@@ -171,18 +183,36 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
                 showMessageFn,
                 hasContactsBridge: Boolean(getContactsBridge()),
                 onPickContact: pickFromContacts,
-                onSaveSuccess: async () => {
-                    const stillOpenBeforeReload = !drawerClosed && dlg.element?.isConnected !== false;
-                    await onReload();
-                    try { await plugin.refreshHub([active]); } catch { /* soft */ }
-                    if (!stillOpenBeforeReload || drawerClosed || dlg.element?.isConnected === false) return;
-                    dlg.destroy();
-                    const allRows = (await renderLedgerAllFn(ref.avId!)).rows;
-                    const fresh = allRows.find((entry) => entry.itemID === row.itemID);
-                    if (fresh && !plugin.isUnloading) void openLedgerDetailDrawer({ ...options, row: fresh, rows: allRows });
-                },
+                DialogCls,
+                onSaveSuccess: refreshAndReopenCurrentRow,
             });
         });
+    }
+
+    function openMemberPicker(keyID: string) {
+        if (plugin.runtime?.guestModeActive) {
+            showMessageFn(t("guest.writeBlocked"), 3500, "info");
+            return;
+        }
+        const membersList = (plugin.settings?.members ?? []).filter((m: any) => !!m.avItemId);
+        if (!membersList.length) {
+            showMessageFn(t("members.notLinked"), 4000, "info");
+            return;
+        }
+        import("./batch-dialog").then(({ openMemberRelationDialog }) => openMemberRelationDialog({
+            targetCol: keyID,
+            itemID: row.itemID,
+            currentIds: (row.cells?.[keyID]?.relation?.blockIDs ?? []).map(String),
+            avId: ref.avId!,
+            plugin,
+            moduleId: active,
+            ref,
+            colKey: "member",
+            t,
+            DialogCls,
+            showMessageFn,
+            onSaved: refreshAndReopenCurrentRow,
+        }));
     }
 
     const cardRows: { key?: string; label: string; value: string }[] = [];
@@ -433,7 +463,25 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
                 }
             }
             const fieldEmpty = isDrawerFieldEmpty(String(v.textContent ?? ""), t("ledger.detailEmpty"));
-            if (EDITABLE.has(col.type)) {
+            if (col.type === "relation" && col.key === "member") {
+                if (fieldEmpty) {
+                    v.textContent = t("ledger.detailEmpty");
+                    v.classList.add("is-empty");
+                }
+                v.addEventListener("click", () => openMemberPicker(keyID));
+                v.addEventListener("keydown", (event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        openMemberPicker(keyID);
+                    }
+                });
+                v.tabIndex = 0;
+                v.role = "button";
+                v.title = inlineEditHint();
+                v.classList.add("lv-detail-value", "lv-editable-cell");
+                v.setAttribute("aria-label", `${colLabel(col)}：${v.textContent}`);
+                v.dataset.lvEditable = "true";
+            } else if (EDITABLE.has(col.type)) {
                 if (fieldEmpty) {
                     v.textContent = t("ledger.detailEmpty");
                     v.classList.add("is-empty");

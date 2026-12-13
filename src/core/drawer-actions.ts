@@ -321,6 +321,7 @@ export function renderDrawerEditMode(options: RenderDrawerEditModeOptions): void
         schemaCols,
         columns: ref.columns!,
         rowCells: row.cells,
+        members: plugin.settings?.members ?? [],
         t,
         rawFromValueFn,
         hasContactsBridge: Boolean(getContactsBridge()),
@@ -368,7 +369,7 @@ export function renderDrawerEditMode(options: RenderDrawerEditModeOptions): void
                 const orig = rawFromValueFn(effectiveType, row.cells[e.keyID]);
                 const same = e.type === "checkbox"
                     ? v === orig
-                    : e.type === "mSelect"
+                    : e.type === "mSelect" || e.type === "relation"
                         ? JSON.stringify(Array.isArray(v) ? v : []) === JSON.stringify(Array.isArray(orig) ? orig : [])
                         : String(v) === String(orig);
                 if (same) continue;
@@ -379,12 +380,14 @@ export function renderDrawerEditMode(options: RenderDrawerEditModeOptions): void
                     const binding = effectiveType === "block"
                         ? extractPrimaryBlockBinding(row.cells[e.keyID], row.itemID)
                         : undefined;
-                    const nextCell = cellValue(effectiveType, v, {
-                        itemID: row.itemID,
-                        keyID: e.keyID,
-                        ...(binding ? { isDetached: binding.isDetached, blockId: binding.blockId } : {}),
-                        allowEmptyNumber: true,
-                    });
+                    const nextCell = e.type === "relation"
+                        ? { type: "relation", relation: { blockIDs: (Array.isArray(v) ? v.map(String) : v ? [String(v)] : []).filter(Boolean), contents: null } }
+                        : cellValue(effectiveType, v, {
+                            itemID: row.itemID,
+                            keyID: e.keyID,
+                            ...(binding ? { isDetached: binding.isDetached, blockId: binding.blockId } : {}),
+                            allowEmptyNumber: true,
+                        });
                     const writeRes = await setCellResilient({
                         avID: ref.avId!,
                         keyID: e.keyID,

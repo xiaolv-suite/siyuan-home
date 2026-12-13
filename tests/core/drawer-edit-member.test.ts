@@ -1,0 +1,108 @@
+import { describe, it, expect, vi, afterEach } from "vitest";
+
+vi.mock("@/core/siyuan", () => ({
+    setCellResilient: vi.fn().mockResolvedValue({ keyID: "c_member", healed: false }),
+}));
+
+import { setCellResilient } from "@/core/siyuan";
+import { renderDrawerEditMode } from "@/core/drawer-actions";
+
+function makeEl(tag = "div"): any {
+    const el: any = {
+        tagName: tag.toUpperCase(),
+        className: "",
+        style: {},
+        dataset: {},
+        textContent: "",
+        innerHTML: "",
+        type: "",
+        disabled: false,
+        children: [] as any[],
+        appendChild(child: any) { this.children.push(child); return child; },
+        append(child: any) { this.children.push(child); return child; },
+        replaceChildren(...nodes: any[]) { this.children = nodes; },
+        setAttribute() {},
+        getAttribute() { return null; },
+        hasAttribute() { return false; },
+        removeAttribute() {},
+        addEventListener() {},
+        removeEventListener() {},
+        querySelector() { return null; },
+        querySelectorAll() { return []; },
+        classList: { add() {}, toggle() {}, contains() { return false; } },
+    };
+    return el;
+}
+
+describe("drawer edit mode (编辑全部) 成员关系字段", () => {
+    afterEach(() => {
+        delete (globalThis as any).document;
+    });
+
+    it("成员选择后保存写入 relation payload，空值清空为 blockIDs: []", async () => {
+        (globalThis as any).document = { createElement: (tag: string) => makeEl(tag) };
+        const body = makeEl();
+        const save = makeEl("button");
+        const cancel = makeEl("button");
+        const dlg = {
+            element: {
+                querySelector: (sel: string) => sel === "#lv-detail-edit"
+                    ? save
+                    : sel === "#lv-detail-close"
+                        ? cancel
+                        : null,
+            },
+            destroy: vi.fn(),
+        };
+        const onReload = vi.fn().mockResolvedValue(undefined);
+        const showMessageFn = vi.fn();
+        const row = {
+            itemID: "row-1",
+            cells: { c_member: { type: "relation", relation: { blockIDs: [] } } },
+        };
+
+        renderDrawerEditMode({
+            body,
+            dlg,
+            row,
+            ref: { avId: "av-1", columns: { member: "c_member" } },
+            active: "assets-real",
+            schemaCols: [{ key: "member", name: "成员", type: "relation" }],
+            plugin: {
+                settings: { members: [{ id: "m1", name: "爸爸", role: "adult", avItemId: "mem-1" }] },
+                runtime: {},
+                refreshHub: vi.fn(),
+            },
+            t: (k: string) => k,
+            rawFromValueFn: (type: string, cell: any) => type === "relation"
+                ? (cell?.relation?.blockIDs ?? [])
+                : (cell?.text?.content ?? ""),
+            showMessageFn,
+            onCancel: vi.fn(),
+            onReload,
+        });
+
+        // 成员芯片：第 0 个是「一家人一起」，第 1 个是成员本人。
+        const chipsHost = (function find(node: any): any {
+            const children = node?.children ?? [];
+            if (children.length >= 2 && children[1]?.textContent?.includes("爸爸")) return node;
+            for (const child of children) {
+                const hit = find(child);
+                if (hit) return hit;
+            }
+            return null;
+        })(body);
+        expect(chipsHost).toBeTruthy();
+        chipsHost.children[1].onclick();
+
+        await save.onclick();
+        expect(setCellResilient).toHaveBeenCalledWith(expect.objectContaining({
+            avID: "av-1",
+            keyID: "c_member",
+            itemID: "row-1",
+            value: { type: "relation", relation: { blockIDs: ["mem-1"], contents: null } },
+        }));
+        expect(onReload).toHaveBeenCalled();
+        expect(showMessageFn).toHaveBeenCalledWith("ledger.editSaved", 2500, "info");
+    });
+});

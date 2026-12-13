@@ -280,4 +280,99 @@ describe("ledger-detail-drawer (台账行详情抽屉完整驱动引擎)", () =>
             else delete (globalThis as any).document;
         }
     });
+
+    it("成员 relation 列渲染可编辑入口，其它 relation 列保持只读", async () => {
+        const mockRow = {
+            itemID: "row-detail-member",
+            cells: {
+                c_name: { type: "text", text: { content: "欧姆龙血压计 HEM1026" } },
+            },
+        };
+
+        const createdElements: any[] = [];
+        const originalDoc = (globalThis as any).document;
+        (globalThis as any).document = {
+            createElement: vi.fn().mockImplementation((tag: string) => {
+                const el: any = {
+                    tagName: tag.toUpperCase(),
+                    className: "",
+                    style: {},
+                    dataset: {},
+                    innerHTML: "",
+                    textContent: "",
+                    appendChild: vi.fn(),
+                    append: vi.fn(),
+                    addEventListener: vi.fn(),
+                    removeEventListener: vi.fn(),
+                    setAttribute: vi.fn(),
+                    getAttribute: vi.fn(),
+                    removeAttribute: vi.fn(),
+                    classList: { add: vi.fn(), toggle: vi.fn(), contains: vi.fn().mockReturnValue(false) },
+                };
+                createdElements.push(el);
+                return el;
+            }),
+        };
+
+        class TestDialog {
+            element = {
+                querySelector: vi.fn().mockImplementation(() => ({
+                    onclick: vi.fn(),
+                    appendChild: vi.fn(),
+                    append: vi.fn(),
+                    classList: { add: vi.fn(), toggle: vi.fn(), contains: vi.fn() },
+                })),
+                querySelectorAll: vi.fn().mockReturnValue([]),
+                classList: { add: vi.fn(), toggle: vi.fn() },
+                addEventListener: vi.fn(),
+                removeEventListener: vi.fn(),
+            };
+            destroy = vi.fn();
+            constructor(_opts: any) {}
+        }
+
+        try {
+            await openLedgerDetailDrawer({
+                row: mockRow,
+                ref: {
+                    avId: "av-detail",
+                    columns: { name: "c_name", member: "c_member", renewed_to: "c_renewed" },
+                },
+                active: "certs",
+                plugin: {
+                    settings: { dbRefs: {}, members: [{ id: "m1", name: "爸爸", role: "adult", avItemId: "mem-1" }] },
+                    schemaCatalog: {
+                        certs: {
+                            columns: [
+                                { key: "name", name: "名称", type: "text" },
+                                { key: "member", name: "成员", type: "relation" },
+                                { key: "renewed_to", name: "续期至", type: "relation" },
+                            ],
+                        },
+                    },
+                    runtime: {},
+                },
+                t: (k: string) => k,
+                DialogCls: TestDialog as any,
+                showMessageFn: vi.fn(),
+                renderLedgerAllFn: vi.fn().mockResolvedValue({ complete: true, rows: [] }),
+                cellTextFn: (cell: any) => cell?.text?.content || "—",
+                openNewRecordFn: vi.fn(),
+                onReload: vi.fn().mockResolvedValue(undefined),
+            });
+
+            const editable = createdElements.filter((el) => el.dataset?.lvEditable === "true");
+            const editableEmpty = editable.filter((el) => el.textContent === "ledger.detailEmpty");
+            expect(editableEmpty).toHaveLength(1);
+            expect(editableEmpty[0].tabIndex).toBe(0);
+            expect(editableEmpty[0].role).toBe("button");
+            expect(editableEmpty[0].addEventListener).toHaveBeenCalledWith("click", expect.any(Function));
+            // 普通 text 列仍可编辑（不回归）；非 member 的 relation 列保持只读。
+            expect(editable.some((el) => el.textContent === "欧姆龙血压计 HEM1026")).toBe(true);
+            expect(editable.some((el) => el.textContent === "—")).toBe(false);
+        } finally {
+            if (originalDoc !== undefined) (globalThis as any).document = originalDoc;
+            else delete (globalThis as any).document;
+        }
+    });
 });

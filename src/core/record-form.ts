@@ -5,6 +5,7 @@
 import { optLabel } from "./format";
 import { normalizeSelectValue } from "./avcell";
 import { GENERIC_FORM_COLUMN_TYPES } from "./field-capability-matrix";
+import { memberChips } from "./members";
 
 export interface FormFieldInputBinding {
     keyID: string;
@@ -20,6 +21,7 @@ export interface RenderEditableFormFieldsOptions {
     schemaCols: any[];
     columns: Record<string, string>;
     rowCells: Record<string, any>;
+    members?: Array<{ id: string; name: string; avItemId?: string }>;
     t: (k: string) => string;
     rawFromValueFn: (type: string, cell: any) => any;
     onPickContact?: (callback: (picked: string) => void) => void;
@@ -37,7 +39,7 @@ function parseMSelectTokens(raw: unknown): string[] {
 
 export function renderEditableFormFields(options: RenderEditableFormFieldsOptions): FormFieldInputBinding[] {
     if (typeof document === "undefined") return [];
-    const { container, active, schemaCols, columns, rowCells, t, rawFromValueFn, onPickContact, hasContactsBridge } = options;
+    const { container, active, schemaCols, columns, rowCells, members = [], t, rawFromValueFn, onPickContact, hasContactsBridge } = options;
     const EDITABLE = GENERIC_FORM_COLUMN_TYPES;
     const inputs: FormFieldInputBinding[] = [];
 
@@ -52,14 +54,43 @@ export function renderEditableFormFields(options: RenderEditableFormFieldsOption
 
     for (const col of schemaCols) {
         const keyID = columns[col.key];
-        if (!keyID || !EDITABLE.has(col.type)) continue;
+        const isMemberRelation = col.type === "relation" && col.key === "member";
+        if (!keyID || (!isMemberRelation && !EDITABLE.has(col.type))) continue;
 
         const wrap = document.createElement("div");
         wrap.className = "fn__flex lv-detail-kv-line";
-        wrap.style.alignItems = col.type === "mSelect" ? "flex-start" : "center";
+        wrap.style.alignItems = col.type === "mSelect" || isMemberRelation ? "flex-start" : "center";
         wrap.append(labelSpan(col));
 
         const cur = rawFromValueFn(col.key === "name" ? "block" : col.type, rowCells[keyID]);
+
+        if (isMemberRelation) {
+            const host = document.createElement("div");
+            host.className = "fn__flex-1 lv-chips-wrap";
+            host.setAttribute("role", "group");
+            host.setAttribute("aria-label", colLabel(col));
+            const rawIds = Array.isArray(cur) ? cur : rowCells[keyID]?.relation?.blockIDs;
+            let draft: string[] = Array.isArray(rawIds) ? rawIds.map(String).filter(Boolean) : [];
+            memberChips(host, {
+                members,
+                value: draft,
+                useAvItemId: true,
+                allText: t("members.allFamily"),
+                onChange: (val) => {
+                    draft = Array.isArray(val) ? val.map(String).filter(Boolean) : (val ? [String(val)] : []);
+                },
+            });
+            wrap.appendChild(host);
+            container.appendChild(wrap);
+            inputs.push({
+                keyID,
+                colKey: col.key,
+                type: col.type,
+                label: colLabel(col),
+                get: () => draft,
+            });
+            continue;
+        }
 
         if (col.type === "mSelect") {
             const selected = new Set<string>(parseMSelectTokens(cur));

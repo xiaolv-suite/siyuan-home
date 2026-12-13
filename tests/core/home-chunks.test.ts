@@ -5,8 +5,10 @@ import crypto from "node:crypto";
 import {
     HOME_CHUNK_FILES,
     HomeChunkLoadError,
+    __HOME_CHUNK_HOST_EPOCH_FOR_TESTS__,
     __registerHomeChunkForTests,
     __resetHomeChunksForTests,
+    disposeHomeChunks,
     isHomeChunkLoaded,
     loadHomeChunk,
     tryLoadHomeChunk,
@@ -128,5 +130,44 @@ describe("Wave H0 懒分包加载器", () => {
             expect(onError).toHaveBeenCalledTimes(1);
             expect(String(onError.mock.calls[0][0])).toContain(HOME_CHUNK_FILES[name]);
         }
+    });
+
+    it("停用重启用/换 rev：旧缓存（rev 不匹配）必须失效并回落到重新加载", async () => {
+        const w = globalThis as any;
+        const stale = { openCsvImportDialog: vi.fn() };
+        w.__LV_HOME_CHUNKS__ = { "io-tools": stale };
+        w.__LV_HOME_CHUNK_META__ = {
+            "io-tools": { rev: "2020-old", epoch: __HOME_CHUNK_HOST_EPOCH_FOR_TESTS__ },
+        };
+        expect(isHomeChunkLoaded("io-tools")).toBe(false);
+        await expect(loadHomeChunk("io-tools")).rejects.toBeInstanceOf(HomeChunkLoadError);
+        expect(w.__LV_HOME_CHUNKS__["io-tools"]).toBeUndefined();
+        expect(w.__LV_HOME_CHUNK_META__["io-tools"]).toBeUndefined();
+    });
+
+    it("停用重启用/热更新：旧宿主 epoch 的缓存即使 rev 相同也必须失效", async () => {
+        const w = globalThis as any;
+        const stale = { study: true };
+        w.__LV_HOME_CHUNKS__ = { study: stale };
+        w.__LV_HOME_CHUNK_META__ = { study: { rev: HOME_CHUNK_REVS.study, epoch: Symbol("old-host") } };
+        expect(isHomeChunkLoaded("study")).toBe(false);
+        await expect(loadHomeChunk("study")).rejects.toBeInstanceOf(HomeChunkLoadError);
+        expect(w.__LV_HOME_CHUNKS__.study).toBeUndefined();
+        expect(w.__LV_HOME_CHUNK_META__.study).toBeUndefined();
+    });
+
+    it("disposeHomeChunks 清空注册表/进行中 Promise/元数据并移除脚本节点", () => {
+        const w = globalThis as any;
+        w.__LV_HOME_CHUNKS__ = { study: {} };
+        w.__LV_HOME_CHUNK_PROMISES__ = { study: Promise.resolve({}) };
+        w.__LV_HOME_CHUNK_META__ = { study: { rev: "x", epoch: __HOME_CHUNK_HOST_EPOCH_FOR_TESTS__ } };
+        const remove = vi.fn();
+        vi.stubGlobal("document", { querySelectorAll: () => [{ remove }] });
+        disposeHomeChunks();
+        expect(w.__LV_HOME_CHUNKS__).toBeUndefined();
+        expect(w.__LV_HOME_CHUNK_PROMISES__).toBeUndefined();
+        expect(w.__LV_HOME_CHUNK_META__).toBeUndefined();
+        expect(remove).toHaveBeenCalledTimes(1);
+        vi.unstubAllGlobals();
     });
 });

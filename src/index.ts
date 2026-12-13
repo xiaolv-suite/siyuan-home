@@ -38,8 +38,7 @@ import { formatUserKernelError } from "@/core/siyuan-transport";
 import { clearHomeBridgeCallerProof, initHomeBridgeCallerProof } from "@/core/bridge-caller-proof";
 import { isWithinSelfWriteWindow } from "@/core/self-write-guard";
 import { registerHomeEnwire } from "@/core/encrypted-notebook";
-import { configureHomeChunks } from "@/core/home-chunks/loader";
-import { tryLoadHomeChunk } from "@/core/home-chunks/loader";
+import { configureHomeChunks, disposeHomeChunks, tryLoadHomeChunk } from "@/core/home-chunks/loader";
 
 /**
  * 小驴管家（Lv Home）微内核装配器
@@ -671,6 +670,7 @@ export default class LvHomePlugin extends Plugin {
 
     onunload() {
         this.isUnloading = true;
+        disposeHomeChunks();
         this.onDataChangedPending = false;
         this.onDataChangedPendingReason = undefined;
         this.dataChangeRefreshPending = false;

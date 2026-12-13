@@ -11,6 +11,7 @@ import {
     createAndBindAttributeView,
     openNotebook,
     setCell,
+    AvBindingMismatchError,
     type RequestOptions,
 } from "./siyuan";
 import { errText } from "./settings";
@@ -160,6 +161,7 @@ export async function discoverAndAdoptAllLedgers(
         if (!schema) continue;
         const existing = settings.dbRefs[moduleId];
         if (existing?.docId && !existing.provisional) {
+            let memberFrozen = false;
             try {
                 const hp = await getHPathByID(existing.docId);
                 if (hp) {
@@ -172,7 +174,16 @@ export async function discoverAndAdoptAllLedgers(
                     report.alreadyReadyCount++;
                     continue;
                 }
-            } catch { /* doc missing or binding torn */ }
+            } catch (e) {
+                // H1b S0：成员台账撕裂默认冻结，接管流程也不得自动改绑/迁移
+                if (moduleId === "members" && e instanceof AvBindingMismatchError && settings.migrationPolicy?.autoMemberReconcile !== true) {
+                    existing.provisionError = "检测到成员台账绑定撕裂：已按升级冻结策略停止自动改写；请在 设置 → 数据 → 成员数据体检 中预览导入/修复";
+                    report.issues.push({ moduleId, message: existing.provisionError });
+                    memberFrozen = true;
+                }
+                // 其它错误保持原语义：doc missing / 瞬态 → 尝试自动找回
+            }
+            if (memberFrozen) continue;
         }
 
         // 尝试自动找回
@@ -204,6 +215,17 @@ export async function discoverAndAdoptAllLedgers(
                 }
             }
             const avId = avRef?.avId;
+            if (
+                moduleId === "members"
+                && existing?.avId
+                && avId
+                && avId !== existing.avId
+                && settings.migrationPolicy?.autoMemberReconcile !== true
+            ) {
+                existing.provisionError = "检测到成员台账将换绑到另一份 AV：已按升级冻结策略停止自动改写；请走成员数据体检预览";
+                report.issues.push({ moduleId, message: existing.provisionError });
+                continue;
+            }
             const memberAvId = moduleId === "members" ? undefined : settings.dbRefs.members?.avId;
             const { columns, error, schemaIssues } = await ensureColumns(avId, schema, existing?.columns, moduleId, { resolveName, reconcileGhostColumns: true }, memberAvId);
             settings.dbRefs[moduleId] = {

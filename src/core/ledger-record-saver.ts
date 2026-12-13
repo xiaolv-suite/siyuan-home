@@ -145,12 +145,19 @@ export async function executeLedgerRecordSave(options: SaveLedgerRecordOptions):
     // H1b：成员 relation 写入前校验目标行存活；失效 ID 只按姓名唯一解析，否则阻止整单写入。
     // 必须在 addDetachedRow 之前完成，避免“先建行再失败”留下半截记录。
     const memberRelationPlan = new Map<string, string[]>();
-    const relationFields = [...supportableCols, ...certificateScalarCols].filter((field) => field.type === "relation");
+    const memberIdToAvItemId = new Map<string, string>(
+        (plugin?.settings?.members ?? [])
+            .filter((member: any) => member?.id && member?.avItemId)
+            .map((member: any) => [String(member.id), String(member.avItemId)]),
+    );
+    // 只校验成员列；certs.renewed_to 等其它 relation（证件换证链）不应被成员校验误拦
+    const relationFields = [...supportableCols, ...certificateScalarCols].filter((field) => field.type === "relation" && field.key === "member");
     for (const field of relationFields) {
         const raw = form[field.key];
         const ids = (Array.isArray(raw) ? raw.map(String) : raw ? [String(raw)] : [])
             .map((id) => id.trim())
-            .filter(Boolean);
+            .filter(Boolean)
+            .map((id) => memberIdToAvItemId.get(id) ?? id);
         if (ids.length === 0) continue;
         const check = await validateMemberAvLinks(plugin, ids);
         if (!check.ok) {
@@ -210,7 +217,7 @@ export async function executeLedgerRecordSave(options: SaveLedgerRecordOptions):
     const schemaColByKey = new Map<string, any>(schemaColsAll.map((c: any) => [c.key, c]));
 
     const buildCell = (field: { key: string; type: string }, effectiveType: string, value: unknown) => {
-        if (field.type === "relation" && memberRelationPlan.has(field.key)) {
+        if (field.key === "member" && field.type === "relation" && memberRelationPlan.has(field.key)) {
             // 使用写前校验后的有效 avItemId（已按姓名唯一解析失效 ID）
             return { type: "relation", relation: { blockIDs: memberRelationPlan.get(field.key)!, contents: null } };
         }
@@ -319,3 +326,4 @@ export async function executeLedgerRecordSave(options: SaveLedgerRecordOptions):
         uploadedFiles: nextUploadedFiles,
     };
 }
+

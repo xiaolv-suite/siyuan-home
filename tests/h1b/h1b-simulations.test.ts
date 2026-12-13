@@ -408,7 +408,9 @@ describe("U4 · 半迁 rowlogs + .sy 手写笔记 + 50% 强杀续传 + 保护新
         }));
         setTransport(async (endpoint, payload: any) => {
             if (endpoint === "/api/query/sql") {
-                return { code: 0, data: String(payload.stmt ?? "").includes("custom-lv-rowlogs=") ? sqlRows : [] };
+                const stmt = String(payload.stmt ?? "");
+                // 纯 A/实体文档绑定查询也要返回（RowLogRepository 迁移候选来自 boundDocs）
+                return { code: 0, data: (stmt.includes("custom-lv-rowlogs=") || stmt.includes("custom-lv-entity-id=")) ? sqlRows : [] };
             }
             if (endpoint === "/api/attr/getBlockAttrs") return { code: 0, data: attrs.get(String(payload.id)) ?? null };
             if (endpoint === "/api/attr/setBlockAttrs") {

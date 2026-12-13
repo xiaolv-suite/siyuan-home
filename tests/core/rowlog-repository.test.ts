@@ -18,11 +18,16 @@ import {
 const ATTRS = new Map<string, Record<string, string>>();
 const DOC_IAL = "custom-lv-source=\"siyuan-home\" custom-lv-av-id=\"av-1\" custom-lv-entity-id=\"row-1\" custom-lv-rowlogs=\"v1:x\"";
 
-function installTransport(attrs: Map<string, Record<string, string>>, sqlRows: Array<{ id: string; ial: string }> = []) {
+function installTransport(
+    attrs: Map<string, Record<string, string>>,
+    sqlRows: Array<{ id: string; ial: string }> = [],
+    boundRows: Array<{ id: string; ial: string }> = sqlRows,
+) {
     setTransport(async (endpoint, payload: any) => {
         if (endpoint === "/api/query/sql") {
             const stmt = String(payload.stmt ?? "");
             if (stmt.includes("custom-lv-rowlogs=")) return { code: 0, data: sqlRows };
+            if (stmt.includes("custom-lv-entity-id=")) return { code: 0, data: boundRows };
             return { code: 0, data: [] };
         }
         if (endpoint === "/api/attr/getBlockAttrs") {
@@ -86,6 +91,25 @@ describe("RowLogRepository", () => {
         expect(JSON.stringify(store)).toBe(before);
     });
 
+    it("纯 A 代：已绑定 .sy 但尚无 rowlogs 属性时也必须迁入（不得 0 行）", async () => {
+        const attrs = new Map<string, Record<string, string>>();
+        const boundIal = "custom-lv-source=\"siyuan-home\" custom-lv-av-id=\"av-1\" custom-lv-entity-id=\"row-1\"";
+        installTransport(attrs, [], [{ id: "doc-1", ial: boundIal }]);
+        const store: Record<string, unknown> = {
+            [ROWLOGS_NAME]: { [logKey("av-1", "row-1")]: { vitals: [{ date: "2026-01-01", at: "a" }] } },
+        };
+        const plugin = makePlugin(store);
+        const scan = await scanRowLogSources(plugin);
+        expect(scan.generation).toBe("A");
+        expect(scan.entityKeys).toHaveLength(0);
+        expect(scan.boundDocs.map((doc) => doc.docId)).toEqual(["doc-1"]);
+        const result = await migrateRowLogsToEntityDocs(plugin);
+        expect(result.processed).toBe(1);
+        expect(result.failed).toBe(0);
+        expect(result.phase).toBe("completed");
+        expect(attrs.get("doc-1")?.["custom-lv-rowlogs"]).toBeTruthy();
+    });
+
     it("C 代：同一行两边都有时按指纹并集读取，不丢任一侧", async () => {
         const attrs = new Map<string, Record<string, string>>();
         attrs.set("doc-1", {
@@ -147,7 +171,11 @@ describe("RowLogRepository", () => {
         // 让写入后回读返回空属性（模拟落盘失败）
         setTransport(async (endpoint, payload: any) => {
             if (endpoint === "/api/query/sql") {
-                return { code: 0, data: String(payload.stmt ?? "").includes("custom-lv-rowlogs=") ? [{ id: "doc-1", ial: DOC_IAL }] : [] };
+                const stmt = String(payload.stmt ?? "");
+                if (stmt.includes("custom-lv-entity-id=") || stmt.includes("custom-lv-rowlogs=")) {
+                    return { code: 0, data: [{ id: "doc-1", ial: DOC_IAL }] };
+                }
+                return { code: 0, data: [] };
             }
             if (endpoint === "/api/attr/getBlockAttrs") return { code: 0, data: null };
             if (endpoint === "/api/block/getChildBlocks") return { code: 0, data: [] };

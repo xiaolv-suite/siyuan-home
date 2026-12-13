@@ -15,6 +15,22 @@ export interface OpenTriageToLedgerDialogOptions {
     showMessageFn: (m: string, timeout?: number, type?: string) => void;
 }
 
+/** H1b：收件箱转正式台账的成员写前校验（可单测；失效按姓名唯一解析）。 */
+export async function resolveTriageMember(
+    plugin: any,
+    selectedMember: string,
+): Promise<{ ok: boolean; memberId?: string; error?: string }> {
+    const raw = String(selectedMember ?? "").trim();
+    if (!raw) return { ok: true };
+    // 兼容旧 UI 传 settings.members[].id 的情况
+    const member = (plugin?.settings?.members ?? []).find((entry: any) => entry?.id === raw && entry?.avItemId);
+    const id = member?.avItemId ? String(member.avItemId) : raw;
+    const { validateMemberAvLinks } = await import("./members");
+    const check = await validateMemberAvLinks(plugin, [id]);
+    if (!check.ok) return { ok: false, error: check.error || "members.notLinked" };
+    return { ok: true, memberId: check.validIds[0] ?? id };
+}
+
 export function openTriageToLedgerDialog(options: OpenTriageToLedgerDialogOptions): void {
     if (typeof document === "undefined") return;
     const { r, plugin, DialogCls, t, showMessageFn } = options;
@@ -124,11 +140,16 @@ export function openTriageToLedgerDialog(options: OpenTriageToLedgerDialogOption
             ref = plugin.settings?.dbRefs?.[mod];
             if (!ref?.avId) { showMessageFn(t("triage.noTarget"), 3000, "error"); return; }
         }
-        const selectedMember = memberSel.value;
-        if (selectedMember && !(plugin.settings?.members ?? []).some((m: any) => m.avItemId === selectedMember)) {
-            err.textContent = t("members.notLinked");
-            memberSel.focus();
-            return;
+        let selectedMember = memberSel.value;
+        if (selectedMember) {
+            // H1b：写前校验成员行在当前成员 AV 存活；失效按姓名唯一解析，否则阻止建行
+            const check = await resolveTriageMember(plugin, selectedMember);
+            if (!check.ok) {
+                err.textContent = check.error || t("members.notLinked");
+                memberSel.focus();
+                return;
+            }
+            selectedMember = check.memberId ?? selectedMember;
         }
         let itemID = pendingRowId;
         if (!itemID) {

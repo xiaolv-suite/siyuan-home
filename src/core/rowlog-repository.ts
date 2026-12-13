@@ -42,7 +42,10 @@ export interface RowLogSourceScan {
     mixedKeys: string[];
     fileOnlyKeys: string[];
     entityOnlyKeys: string[];
+    /** 带 custom-lv-rowlogs 属性的实体文档（B/C 代来源） */
     entityDocs: Array<{ key: string; avId: string; rowId: string; docId: string }>;
+    /** 全部已绑定实体文档（含尚未写过 rowlogs 属性的纯 A 代） */
+    boundDocs: Array<{ key: string; avId: string; rowId: string; docId: string }>;
     totalEntries: number;
     warnings: string[];
 }
@@ -71,6 +74,7 @@ export async function scanRowLogSources(plugin: Plugin): Promise<RowLogSourceSca
         })
         : [];
     const entityDocs: RowLogSourceScan["entityDocs"] = [];
+    const boundById = new Map<string, { key: string; avId: string; rowId: string; docId: string }>();
     try {
         const rows = await sql<{ id: string; ial?: string }>(
             `SELECT id, ial FROM blocks WHERE type='d' AND instr(ial, 'custom-lv-source="siyuan-home"') > 0 AND instr(ial, 'custom-lv-rowlogs=') > 0`,
@@ -86,6 +90,36 @@ export async function scanRowLogSources(plugin: Plugin): Promise<RowLogSourceSca
     } catch (error) {
         warnings.push(`实体文档流水扫描失败：${error instanceof Error ? error.message : String(error)}`);
     }
+    try {
+        const rows = await sql<{ id: string; ial?: string }>(
+            `SELECT id, ial FROM blocks WHERE type='d' AND instr(ial, 'custom-lv-source="siyuan-home"') > 0 AND instr(ial, 'custom-lv-entity-id=') > 0`,
+            { retries: 0 },
+        );
+        for (const row of Array.isArray(rows) ? rows : []) {
+            if (!row?.id) continue;
+            const avId = parseIalAttr(row.ial, "custom-lv-av-id");
+            const rowId = parseIalAttr(row.ial, "custom-lv-entity-id");
+            if (!avId || !rowId) continue;
+            boundById.set(row.id, { key: logKey(avId, rowId), avId, rowId, docId: row.id });
+        }
+    } catch (error) {
+        warnings.push(`实体文档绑定扫描失败：${error instanceof Error ? error.message : String(error)}`);
+    }
+    // settings.members[].entityDocId：即使 SQL 索引尚未回填，也要纳入可迁移候选
+    const membersAvId = (plugin as any)?.settings?.dbRefs?.members?.avId;
+    const members: any[] = Array.isArray((plugin as any)?.settings?.members) ? (plugin as any).settings.members : [];
+    if (membersAvId) {
+        for (const member of members) {
+            if (!member?.entityDocId || !member?.avItemId) continue;
+            boundById.set(member.entityDocId, {
+                key: logKey(membersAvId, member.avItemId),
+                avId: membersAvId,
+                rowId: String(member.avItemId),
+                docId: String(member.entityDocId),
+            });
+        }
+    }
+    const boundDocs = [...boundById.values()];
     const entityKeys = [...new Set(entityDocs.map((doc) => doc.key))];
     const mixedKeys = fileKeys.filter((key) => entityKeys.includes(key));
     const fileOnlyKeys = fileKeys.filter((key) => !entityKeys.includes(key));
@@ -103,6 +137,7 @@ export async function scanRowLogSources(plugin: Plugin): Promise<RowLogSourceSca
         fileOnlyKeys,
         entityOnlyKeys,
         entityDocs,
+        boundDocs,
         totalEntries: countTotalLogEntries(logs),
         warnings,
     };
@@ -253,8 +288,9 @@ export async function migrateRowLogsToEntityDocs(
     let skipped = 0;
     let failed = 0;
     let sinceSave = 0;
-    const candidates = scan.entityDocs.filter((doc) => {
-        // 只迁移 rowlogs 文件里有内容、或 .sy 侧已有内容的行
+    // 纯 A 代（只有 rowlogs.json、.sy 尚无 custom-lv-rowlogs）也必须进入候选：
+    // 候选来自全部已绑定实体文档，而不是只来自已写过 rowlogs 属性的文档。
+    const candidates = scan.boundDocs.filter((doc) => {
         return Boolean(fileLogs[doc.key]) || scan.entityKeys.includes(doc.key);
     });
     const seen = new Set<string>();

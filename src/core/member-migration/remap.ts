@@ -320,6 +320,9 @@ export function remapSettingsPointers(
     target: { avId: string; avBlockId?: string },
 ): SettingsRemapResult {
     const remap = new Map(entries.filter((e) => e.oldId && e.newId && e.oldId !== e.newId).map((e) => [e.oldId, e.newId]));
+    // 稳定寻址：按 member.id 记录路径，删/排成员后回滚不会写错人；无 id 时才退回旧下标格式。
+    const memberPath = (member: { id?: string }, index: number, field: string) =>
+        member.id ? `members[id=${member.id}].${field}` : `members[${index}].${field}`;
     const changes: SettingsPointerChange[] = [];
     const next: HomeSettings = {
         ...settings,
@@ -336,17 +339,17 @@ export function remapSettingsPointers(
         const id = member.avItemId;
         const mapped = id ? remap.get(id) : undefined;
         if (id && mapped && mapped !== id) {
-            changes.push({ path: `members[${i}].avItemId`, before: id, after: mapped });
+            changes.push({ path: memberPath(member, i, "avItemId"), before: id, after: mapped });
             // 旧行 ID 不擦除：追加进 previousAvItemIds（去重），供后续追溯/二次迁移
             const beforePrevious = Array.isArray(member.previousAvItemIds) ? [...member.previousAvItemIds] : null;
             const previous = [...new Set([...(member.previousAvItemIds ?? []), id].filter(Boolean))];
             if (previous.length !== (member.previousAvItemIds?.length ?? 0)) {
-                changes.push({ path: `members[${i}].previousAvItemIds`, before: beforePrevious, after: previous });
+                changes.push({ path: memberPath(member, i, "previousAvItemIds"), before: beforePrevious, after: previous });
                 member.previousAvItemIds = previous;
             }
             member.avItemId = mapped;
             if (member.staleAvItemId === id) {
-                changes.push({ path: `members[${i}].staleAvItemId`, before: id, after: null });
+                changes.push({ path: memberPath(member, i, "staleAvItemId"), before: id, after: null });
                 member.staleAvItemId = undefined;
             }
         }
@@ -355,8 +358,8 @@ export function remapSettingsPointers(
             if (staleMapped && staleMapped !== member.staleAvItemId) {
                 const previous = Array.isArray(member.previousAvItemIds) ? [...member.previousAvItemIds] : [];
                 if (!previous.includes(member.staleAvItemId)) previous.push(member.staleAvItemId);
-                changes.push({ path: `members[${i}].staleAvItemId`, before: member.staleAvItemId, after: null });
-                changes.push({ path: `members[${i}].previousAvItemIds`, before: member.previousAvItemIds ?? null, after: previous });
+                changes.push({ path: memberPath(member, i, "staleAvItemId"), before: member.staleAvItemId, after: null });
+                changes.push({ path: memberPath(member, i, "previousAvItemIds"), before: member.previousAvItemIds ?? null, after: previous });
                 member.staleAvItemId = undefined;
                 member.previousAvItemIds = previous;
             }
@@ -365,7 +368,7 @@ export function remapSettingsPointers(
             // 历史 ID 是追溯用途，绝不因迁移删除；只去重
             const deduped = [...new Set(member.previousAvItemIds.filter(Boolean))];
             if (deduped.length !== member.previousAvItemIds.length) {
-                changes.push({ path: `members[${i}].previousAvItemIds`, before: member.previousAvItemIds, after: deduped });
+                changes.push({ path: memberPath(member, i, "previousAvItemIds"), before: member.previousAvItemIds, after: deduped });
                 member.previousAvItemIds = deduped;
             }
         }
@@ -373,7 +376,7 @@ export function remapSettingsPointers(
         if (pending && Array.isArray(pending.candidateItemIds) && pending.candidateItemIds.some((id2) => remap.has(id2))) {
             const before = [...pending.candidateItemIds];
             const after = [...new Set(before.map((id2) => remap.get(id2) ?? id2))];
-            changes.push({ path: `members[${i}].avRowCreatePending.candidateItemIds`, before, after });
+            changes.push({ path: memberPath(member, i, "avRowCreatePending.candidateItemIds"), before, after });
             member.avRowCreatePending = { ...pending, candidateItemIds: after };
         }
     }
@@ -406,14 +409,27 @@ export function restoreSettingsPointers(
     let restored = 0;
     let protectedCount = 0;
 
+    // 新路径按 member.id 稳定寻址；旧 journal 的 members[i] 仍兼容。
+    const parseMemberPath = (path: string): { member: HomeSettings["members"][number]; field: string } | null => {
+        const byId = path.match(/^members\[id=(.+?)\]\.(.+)$/);
+        if (byId) {
+            const member = next.members.find((entry) => entry.id === byId[1]);
+            return member ? { member, field: byId[2] } : null;
+        }
+        const byIndex = path.match(/^members\[(\d+)\]\.(.+)$/);
+        if (byIndex) {
+            const member = next.members[Number(byIndex[1])];
+            return member ? { member, field: byIndex[2] } : null;
+        }
+        return null;
+    };
+
     const readPath = (path: string): string | string[] | null | undefined => {
-        const memberMatch = path.match(/^members\[(\d+)\]\.(.+)$/);
-        if (memberMatch) {
-            const member = next.members[Number(memberMatch[1])];
-            if (!member) return undefined;
-            const rest = memberMatch[2];
-            if (rest === "avRowCreatePending.candidateItemIds") return member.avRowCreatePending?.candidateItemIds ?? null;
-            const key = rest as keyof typeof member;
+        const parsed = parseMemberPath(path);
+        if (parsed) {
+            const { member, field } = parsed;
+            if (field === "avRowCreatePending.candidateItemIds") return member.avRowCreatePending?.candidateItemIds ?? null;
+            const key = field as keyof typeof member;
             return ((member as any)[key] ?? null) as string | string[] | null;
         }
         if (path === "dbRefs.members.avId") return next.dbRefs.members?.avId ?? null;
@@ -422,12 +438,10 @@ export function restoreSettingsPointers(
     };
 
     const writePath = (path: string, value: string | string[] | null): boolean => {
-        const memberMatch = path.match(/^members\[(\d+)\]\.(.+)$/);
-        if (memberMatch) {
-            const member = next.members[Number(memberMatch[1])];
-            if (!member) return false;
-            const rest = memberMatch[2];
-            if (rest === "avRowCreatePending.candidateItemIds") {
+        const parsed = parseMemberPath(path);
+        if (parsed) {
+            const { member, field } = parsed;
+            if (field === "avRowCreatePending.candidateItemIds") {
                 if (!member.avRowCreatePending) return false;
                 member.avRowCreatePending = {
                     ...member.avRowCreatePending,
@@ -435,7 +449,7 @@ export function restoreSettingsPointers(
                 };
                 return true;
             }
-            (member as any)[rest] = value === null ? undefined : value;
+            (member as any)[field] = value === null ? undefined : value;
             return true;
         }
         if (path === "dbRefs.members.avId" || path === "dbRefs.members.avBlockId") {

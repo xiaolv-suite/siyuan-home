@@ -71,7 +71,7 @@
         previewNativeMemberChanges(plugin as any)
             .then((preview) => {
                 if (!alive) return;
-                const hasChange = preview.unlinked.length > 0 || preview.missing.length > 0 || preview.renamed.length > 0;
+                const hasChange = preview.unlinked.length > 0 || preview.nativeOnly.length > 0 || preview.missing.length > 0 || preview.renamed.length > 0;
                 nativePreview = hasChange ? preview : null;
             })
             .catch(() => { if (alive) nativePreview = null; });
@@ -100,15 +100,17 @@
     ${missing ? `<div style="font-weight:600;margin:12px 0 4px;">${esc(t("members.nativePreviewMissing"))}</div>${missing}` : ""}
     ${renamed ? `<div style="font-weight:600;margin:12px 0 4px;">${esc(t("members.nativePreviewRenamed"))}</div>${renamed}` : ""}
     <div class="lv-native-import-error lv-tx-danger" role="alert" style="margin-top:10px;"></div>
+</div>
+<div class="b3-dialog__action">
+    <button type="button" class="b3-button b3-button--cancel" id="lv-native-preview-close">${esc(t("members.nativePreviewClose"))}</button>
+    <button type="button" class="b3-button" id="lv-native-preview-import" ${preview.unlinked.length === 0 ? "disabled" : ""}>${esc(t("members.nativePreviewImport"))}</button>
 </div>`,
             width: "min(560px, 94vw)",
         });
-        const buttons = dlg.element.querySelectorAll<HTMLButtonElement>(".b3-dialog__action .b3-button");
-        const cancelBtn = buttons[0];
-        const importBtn = buttons[1];
-        if (cancelBtn) cancelBtn.textContent = t("members.nativePreviewClose");
+        const cancelBtn = dlg.element.querySelector<HTMLButtonElement>("#lv-native-preview-close");
+        const importBtn = dlg.element.querySelector<HTMLButtonElement>("#lv-native-preview-import");
+        if (cancelBtn) cancelBtn.onclick = () => dlg.destroy();
         if (importBtn) {
-            importBtn.textContent = t("members.nativePreviewImport");
             importBtn.disabled = preview.unlinked.length === 0;
             importBtn.onclick = async () => {
                 if (nativePreviewBusy) return;
@@ -125,7 +127,7 @@
                     nativePreview = null;
                     await plugin.emitHubChanged?.();
                     const next = await previewNativeMemberChanges(plugin as any);
-                    nativePreview = (next.unlinked.length || next.missing.length || next.renamed.length) ? next : null;
+                    nativePreview = (next.unlinked.length || next.nativeOnly.length || next.missing.length || next.renamed.length) ? next : null;
                 } catch (err) {
                     const error = dlg.element.querySelector<HTMLElement>(".lv-native-import-error");
                     if (error) error.textContent = t("members.nativePreviewError").replace("${msg}", errText(err));

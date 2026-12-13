@@ -282,6 +282,9 @@ export async function executeMemberMigration(
                 avIds: [plan.target.avId, ...plan.orphans.map((av) => av.avId)],
                 storageRoot: host.storageRoot,
                 io: host.snapshotIo,
+                // journal 本身在 storageRoot 内；不能收进 S2 快照，否则续跑时
+                // assertLiveFilesUnchanged 会把自己刚写的 journal 当成“用户改动”永久失败。
+                excludePaths: [`${host.storageRoot}/member-migration-journal.json`],
             });
             if (warnings.length > 0) {
                 console.warn("[member-migration]", warnings.join("；"));
@@ -341,6 +344,7 @@ export async function executeMemberMigration(
             if (journal.backupSha256 !== snapshot.manifestSha256) {
                 throw new Error("[MIGRATION-SNAPSHOT-FAILED] 备份指纹写入日志后不一致，已 Fail-Closed");
             }
+            if (options.abortAfterPhase === "backed_up") throw new Error("[SIMULATED-ABORT] backed_up");
         } else {
             await loadAndVerifyMigrationSnapshot(host.snapshotIo, journal.backupPath, journal.migrationId);
             if (journal.phase === "backed_up") {
@@ -487,6 +491,7 @@ export async function executeMemberMigration(
                         rowItemID: rewrite.site.rowItemID,
                         keyID: rewrite.site.keyID,
                         blockIDs: after,
+                        direction: "apply",
                     });
                     rewrittenCells += 1;
                     rewrite.done = true;
@@ -585,6 +590,7 @@ export async function executeMemberMigration(
                             rowItemID: row.itemID,
                             keyID: dup.primaryKeyId,
                             blockIDs: after,
+                            direction: "duplicate-apply",
                         });
                         mergedDuplicateCells += 1;
                     }
@@ -821,12 +827,15 @@ function countRowlogStaleKeys(logs: RowLogs, remaps: IdRemapEntry[]): number {
 }
 
 function settingsPointerMatches(settings: HomeSettings, change: SettingsPointerChange): boolean {
-    const match = change.path.match(/^members\[(\d+)\]\.(.+)$/);
+    const byId = change.path.match(/^members\[id=(.+?)\]\.(.+)$/);
+    const byIndex = change.path.match(/^members\[(\d+)\]\.(.+)$/);
     let current: unknown;
-    if (match) {
-        const member = settings.members?.[Number(match[1])];
+    if (byId || byIndex) {
+        const member = byId
+            ? settings.members?.find((entry) => entry.id === byId[1])
+            : settings.members?.[Number(byIndex![1])];
         if (!member) return false;
-        const rest = match[2];
+        const rest = (byId ?? byIndex)![2];
         current = rest === "avRowCreatePending.candidateItemIds"
             ? member.avRowCreatePending?.candidateItemIds
             : (member as any)[rest];
@@ -922,6 +931,40 @@ export async function rollbackMemberMigration(
         let restoredSettings = 0;
         let protectedCount = 0;
 
+        // 0) 重复列（LIFO）：正向是 relation 改写后再把重复列并入主列，
+        //    回滚必须先还原重复列合并，再还原 relation；否则重复列永远回不到 before。
+        for (const dup of current.duplicateColumns) {
+            if (!dup.avId) continue;
+            try {
+                const raw = await host.readAv(dup.avId, dup.avBlockId);
+                if (!raw.complete) {
+                    errors.push(`重复列 ${dup.moduleId} 回滚时未完整读取`);
+                    continue;
+                }
+                const rows = new Map(raw.rows.map((row) => [row.itemID, row]));
+                for (const record of dup.rows) {
+                    const row = rows.get(record.rowItemID);
+                    if (!row) continue;
+                    const currentIds = cellBlockIds(row.cells?.[dup.primaryKeyId]);
+                    if (!sameSet(currentIds, record.afterPrimary)) {
+                        if (currentIds.some((id) => record.afterPrimary.includes(id))) protectedCount += 1;
+                        continue;
+                    }
+                    await host.writeCellRelation({
+                        avId: dup.avId,
+                        avBlockId: dup.avBlockId,
+                        rowItemID: record.rowItemID,
+                        keyID: dup.primaryKeyId,
+                        blockIDs: record.beforePrimary,
+                        direction: "duplicate-rollback",
+                    });
+                    restoredRelations += 1;
+                }
+            } catch (error) {
+                errors.push(`重复列 ${dup.moduleId} 回滚失败：${error instanceof Error ? error.message : String(error)}`);
+            }
+        }
+
         // 1) relation：仅把仍在 after 集合中的新 ID 还原为旧 ID；用户新增的引用保留
         //    同一新 ID 可能由多个旧 ID 合并而来（同名多行），按单元格原始 before 选择最匹配的旧 ID。
         const backwards = new Map<string, string[]>();
@@ -960,6 +1003,7 @@ export async function rollbackMemberMigration(
                         rowItemID: rewrite.site.rowItemID,
                         keyID: rewrite.site.keyID,
                         blockIDs: restoredIds,
+                        direction: "rollback",
                     });
                     restoredRelations += 1;
                     if (!sameSet(restoredIds, rewrite.before)) protectedCount += 1;
@@ -991,39 +1035,7 @@ export async function rollbackMemberMigration(
             errors.push(`rowlogs 回滚失败：${error instanceof Error ? error.message : String(error)}`);
         }
 
-        // 4) 重复列：仅当前值仍等于迁移后的并集时还原主列；新并入的引用保留
-        for (const dup of current.duplicateColumns) {
-            if (!dup.avId) continue;
-            try {
-                const raw = await host.readAv(dup.avId, dup.avBlockId);
-                if (!raw.complete) {
-                    errors.push(`重复列 ${dup.moduleId} 回滚时未完整读取`);
-                    continue;
-                }
-                const rows = new Map(raw.rows.map((row) => [row.itemID, row]));
-                for (const record of dup.rows) {
-                    const row = rows.get(record.rowItemID);
-                    if (!row) continue;
-                    const currentIds = cellBlockIds(row.cells?.[dup.primaryKeyId]);
-                    if (!sameSet(currentIds, record.afterPrimary)) {
-                        if (currentIds.some((id) => record.afterPrimary.includes(id))) protectedCount += 1;
-                        continue;
-                    }
-                    await host.writeCellRelation({
-                        avId: dup.avId,
-                        avBlockId: dup.avBlockId,
-                        rowItemID: record.rowItemID,
-                        keyID: dup.primaryKeyId,
-                        blockIDs: record.beforePrimary,
-                    });
-                    restoredRelations += 1;
-                }
-            } catch (error) {
-                errors.push(`重复列 ${dup.moduleId} 回滚失败：${error instanceof Error ? error.message : String(error)}`);
-            }
-        }
-
-        // 5) settings：精确还原；迁移后新编辑/新成员保留
+        // 4) settings：精确还原；迁移后新编辑/新成员保留
         try {
             const settings = host.loadSettings();
             const result = restoreSettingsPointers(settings, current.settingsChanges);

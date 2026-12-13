@@ -142,6 +142,25 @@ describe("IdRemapTable · settings", () => {
         expect(restored.settings.members[0].avItemId).toBe("user-chosen");
         expect(restored.protectedCount).toBeGreaterThan(0);
     });
+
+    it("正：成员被删除/重排后仍按 member.id 稳定回滚，不写错人", () => {
+        const applied = remapSettingsPointers(settings(), REMAP, { avId: "av-new", avBlockId: "b-new" });
+        // 迁移后用户重排并删除前一位成员
+        applied.settings.members = [applied.settings.members[1]];
+        const restored = restoreSettingsPointers(applied.settings, applied.changes);
+        // 只剩 m2（未被本次映射），不应凭空恢复 m1 的旧 ID 到 m2
+        expect(restored.settings.members).toHaveLength(1);
+        expect(restored.settings.members[0].id).toBe("m2");
+        expect(restored.settings.members[0].avItemId).toBeUndefined();
+        expect(restored.protectedCount).toBeGreaterThanOrEqual(0);
+
+        // 重排（m2 在前、m1 在后）后仍能按 id 找回 m1 并正确恢复
+        const applied2 = remapSettingsPointers(settings(), REMAP, { avId: "av-new", avBlockId: "b-new" });
+        applied2.settings.members = [applied2.settings.members[1], applied2.settings.members[0]];
+        const restored2 = restoreSettingsPointers(applied2.settings, applied2.changes);
+        expect(restored2.settings.members.find((member) => member.id === "m1")!.avItemId).toBe("old-1");
+        expect(restored2.settings.members.find((member) => member.id === "m2")!.avItemId).toBeUndefined();
+    });
 });
 
 describe("S1 计划", () => {

@@ -81,15 +81,21 @@ export async function executeQuickCaptureSave(options: ExecuteQuickCaptureSaveOp
     // H1b：成员 relation 写入前校验目标行在当前成员 AV 中存活；
     // 失效 ID 只按姓名唯一解析，无法解析则明确阻止写入（绝不把坏 ID 写进台账）。
     const memberRelationPlan = new Map<string, string[]>();
+    const memberIdToAvItemId = new Map<string, string>(
+        (plugin?.settings?.members ?? [])
+            .filter((member: any) => member?.id && member?.avItemId)
+            .map((member: any) => [String(member.id), String(member.avItemId)]),
+    );
     for (const field of captureFields) {
-        if (field.type !== "relation") continue;
+        // 仅成员列；certs.renewed_to 等其它 relation 不能套用成员校验
+        if (field.type !== "relation" || field.key !== "member") continue;
         const rawRel = values[field.key];
         const relationIDs: string[] = Array.isArray(rawRel)
             ? rawRel.map(String)
             : typeof rawRel === "string" && rawRel
                 ? (rawRel.includes(",") ? rawRel.split(",") : [rawRel])
                 : [];
-        const ids = relationIDs.map((id) => id.trim()).filter(Boolean);
+        const ids = relationIDs.map((id) => id.trim()).filter(Boolean).map((id) => memberIdToAvItemId.get(id) ?? id);
         if (ids.length === 0) continue;
         const check = await validateMemberAvLinks(plugin, ids);
         if (!check.ok) {
@@ -293,3 +299,4 @@ export async function executeQuickCaptureSave(options: ExecuteQuickCaptureSaveOp
         pendingRowId: itemID,
     };
 }
+

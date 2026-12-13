@@ -208,6 +208,39 @@ export async function executeCsvPlannedRows(options: ExecuteCsvPlannedRowsOption
     const rowNumberAt = (index: number) => rowNumbers?.[index] ?? index + 1;
     const labelOf = (key: string) => csvFieldLabel(t, schemaCols, key);
 
+    // H1b：成员列在 heal/建行之前统一校验存活；失效且无法唯一解析时整批 0 写入。
+    const memberCells = plannedRows.flatMap((row) => row.cells.filter((cell) => cell.key === "member"));
+    const memberSettingsIds = new Map<string, string>(
+        (plugin?.settings?.members ?? [])
+            .filter((member: any) => member?.id && member?.avItemId)
+            .map((member: any) => [String(member.id), String(member.avItemId)]),
+    );
+    const memberIds = [...new Set(memberCells.map((cell) => {
+        const raw = String(cell.value ?? "").trim();
+        return memberSettingsIds.get(raw) ?? raw;
+    }).filter(Boolean))];
+    // 成员台账尚未初始化时不阻断 CSV（无法校验目标；建列流程会自行处理）
+    if (memberIds.length > 0 && plugin?.settings?.dbRefs?.members?.avId) {
+        const { validateMemberAvLinks } = await import("./members");
+        const check = await validateMemberAvLinks(plugin, memberIds);
+        if (!check.ok) {
+            return {
+                ok: 0,
+                failed: plannedRows.map((_, index) => rowNumberAt(index)),
+                partial: [],
+                pending: [],
+                skippedExisting: 0,
+            };
+        }
+        const resolved = new Map<string, string>(check.resolved.map((entry) => [entry.from, entry.to]));
+        for (const cell of memberCells) {
+            const value = String(cell.value ?? "").trim();
+            const normalized = memberSettingsIds.get(value) ?? value;
+            const next = resolved.get(normalized) ?? normalized;
+            if (next) cell.value = next;
+        }
+    }
+
     // 学业 CSV 必须在 heal/写入之前 fail-closed：只读/发布态、关闭本、未知 box、
     // 3.9 锁定/已解锁加密本全部由统一守卫拦截，0 写并给中文原因。
     if (active === "study-scores" || active === "study-homework") {
@@ -777,3 +810,4 @@ export function openCsvImportDialog(options: CsvImportDialogOptions): void {
     };
     input.click();
 }
+

@@ -8,8 +8,7 @@ import type { HomeSettings } from "@/types";
 import type { HubRuntime } from "@/core/hub/runtime-types";
 import { renderLedgerAll, setCellResilient, idempotentAppendDetachedRows, buildPrimaryBlockCell, getAttributeViewKeysByAvID, getFileText, putFileText } from "../siyuan";
 import { post } from "../siyuan-transport";
-import { HOME_STORAGE_PREFIX } from "../diary-envelope";
-import { getOrCreateDeviceId } from "../diary-envelope";
+import { HOME_STORAGE_PREFIX, getOrCreateDeviceId, sha256Hex } from "../diary-envelope";
 import { loadRuntime, saveRuntime } from "../hub/runtime-store";
 import { loadRowLogsStrict, saveRowLogs, type RowLogs } from "../rowlog";
 import { saveSettings, loadDataSafe } from "../settings";
@@ -58,6 +57,23 @@ function rowSummary(row: { cells: Record<string, any> }, columns: AvColumnInfo[]
         if (parts.length >= 2) break;
     }
     return parts.join(" · ");
+}
+
+/**
+ * 迁移写盘幂等键：纳入方向 + 规范化 blockIDs 摘要。
+ * 正向/回滚/重复列合并即使在同一 60s 窗口内，key 也不会因载荷不同触发 -409。
+ */
+export function buildMemberMigrationWriteKey(input: {
+    kind: "relation" | "duplicate";
+    direction: "apply" | "rollback";
+    avId: string;
+    rowItemID: string;
+    keyID: string;
+    blockIDs: string[];
+}): string {
+    const ids = [...new Set((input.blockIDs ?? []).map(String).filter(Boolean))].sort();
+    const digest = sha256Hex(JSON.stringify(ids)).slice(0, 16);
+    return `member-migration:${input.kind}:${input.direction}:${input.avId}:${input.rowItemID}:${input.keyID}:${digest}`;
 }
 
 function relationCell(value: string[], memberAvId?: string): Record<string, unknown> {
@@ -378,7 +394,7 @@ export function createMemberMigrationHost(plugin: Plugin): MemberMigrationHost {
             });
             return { requested: rowItemIDs.length, inserted: res.inserted };
         },
-        writeRelation: async ({ avId, rowItemID, keyID, blockIDs }) => {
+        writeRelation: async ({ avId, rowItemID, keyID, blockIDs, direction = "apply" }) => {
             const refEntry = Object.entries(settings()?.dbRefs ?? {}).find(([, ref]) => ref?.avId === avId);
             const colKey = refEntry ? Object.entries(refEntry[1].columns ?? {}).find(([, id]) => id === keyID)?.[0] : undefined;
             await setCellResilient({
@@ -392,12 +408,12 @@ export function createMemberMigrationHost(plugin: Plugin): MemberMigrationHost {
                 ref: refEntry?.[1],
                 schemaCol: colKey ? { key: colKey, type: "relation" } : undefined,
                 requestOptions: {
-                    idempotencyKey: `member-migration:${avId}:${rowItemID}:${keyID}`,
+                    idempotencyKey: buildMemberMigrationWriteKey({ kind: "relation", direction, avId, rowItemID, keyID, blockIDs }),
                     retries: 0,
                 },
             });
         },
-        writeCellRelation: async ({ avId, rowItemID, keyID, blockIDs }) => {
+        writeCellRelation: async ({ avId, rowItemID, keyID, blockIDs, direction = "duplicate-apply" }) => {
             const refEntry = Object.entries(settings()?.dbRefs ?? {}).find(([, ref]) => ref?.avId === avId);
             await setCellResilient({
                 avID: avId,
@@ -410,7 +426,14 @@ export function createMemberMigrationHost(plugin: Plugin): MemberMigrationHost {
                 ref: refEntry?.[1],
                 schemaCol: { key: "member", type: "relation" },
                 requestOptions: {
-                    idempotencyKey: `member-migration-dup:${avId}:${rowItemID}:${keyID}`,
+                    idempotencyKey: buildMemberMigrationWriteKey({
+                        kind: "duplicate",
+                        direction: direction === "duplicate-rollback" ? "rollback" : "apply",
+                        avId,
+                        rowItemID,
+                        keyID,
+                        blockIDs,
+                    }),
                     retries: 0,
                 },
             });

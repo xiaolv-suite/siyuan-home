@@ -67,13 +67,14 @@ export interface MemberMigrationHost {
         source: { avId: string; avBlockId?: string; columns?: AvColumnInfo[] };
         rowItemIDs: string[];
     }): Promise<{ requested: number; inserted: number }>;
-    /** 写 relation 单元格（按目标 AV 的 avID） */
+    /** 写 relation 单元格（按目标 AV 的 avID）；direction 用于幂等键区分正向/回滚 */
     writeRelation(input: {
         avId: string;
         avBlockId?: string;
         rowItemID: string;
         keyID: string;
         blockIDs: string[];
+        direction?: "apply" | "rollback";
     }): Promise<void>;
     /** 合并重复列的成员引用到主列（同一行取并集） */
     writeCellRelation(input: {
@@ -82,6 +83,7 @@ export interface MemberMigrationHost {
         rowItemID: string;
         keyID: string;
         blockIDs: string[];
+        direction?: "duplicate-apply" | "duplicate-rollback";
     }): Promise<void>;
     rowLogSummary(): Promise<RowLogSourceSummary>;
     countRuntimeReminderKeys(runtime: HubRuntime): number;

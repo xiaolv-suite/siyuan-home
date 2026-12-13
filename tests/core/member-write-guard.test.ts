@@ -2,10 +2,15 @@
  * H1b：成员写前存活校验（新建记录 / 快速记录）与成员页单源主权预览。
  */
 import { describe, it, expect, afterEach } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
 import { setTransport } from "@/core/siyuan";
 import { executeQuickCaptureSave } from "@/core/quick-capture-saver";
 import { executeLedgerRecordSave } from "@/core/ledger-record-saver";
 import { linkNativeMemberRows, previewNativeMemberChanges } from "@/core/member-native-preview";
+import { buildMemberMigrationWriteKey } from "@/core/member-migration/production-host";
+import { executeCsvPlannedRows } from "@/core/csv-import-dialog";
+import { resolveTriageMember } from "@/core/triage-to-ledger";
 
 const MEMBERS_REF = { avId: "av-members", avBlockId: "blk-members", columns: { name: "k-name", role: "k-role" } };
 
@@ -42,6 +47,88 @@ function installMemberAv(rows: Array<{ id: string; name: string }>) {
 }
 
 afterEach(() => setTransport(null));
+
+describe("H1b 幂等键与写前校验边界", () => {
+    it("迁移写盘 key：同载荷稳定、不同载荷/正反向不同（避免 60s -409）", () => {
+        const base = { kind: "relation" as const, direction: "apply" as const, avId: "av-1", rowItemID: "r1", keyID: "k1" };
+        const a = buildMemberMigrationWriteKey({ ...base, blockIDs: ["b", "a"] });
+        const b = buildMemberMigrationWriteKey({ ...base, blockIDs: ["a", "b"] });
+        const c = buildMemberMigrationWriteKey({ ...base, blockIDs: ["a"] });
+        const d = buildMemberMigrationWriteKey({ ...base, direction: "rollback", blockIDs: ["a", "b"] });
+        expect(a).toBe(b); // 集合顺序无关
+        expect(c).not.toBe(a);
+        expect(d).not.toBe(b);
+        expect(a).toContain(":apply:");
+    });
+
+    it("certs.renewed_to 等非成员 relation 不被成员校验误拦", async () => {
+        installMemberAv([{ id: "live-1", name: "孙堃" }]);
+        const plugin = {
+            settings: { members: [{ id: "m1", name: "孙堃", avItemId: "live-1" }], dbRefs: { members: MEMBERS_REF } },
+        } as any;
+        // 旧 ID 不在成员 AV 中，但字段不是 member：应放行到建行（mock 未确认 → 抛身份待确认）
+        await expect(executeLedgerRecordSave({
+            plugin,
+            active: "certs",
+            ref: { avId: "av-certs", columns: { name: "c-name", renewed_to: "c-renewed" } },
+            form: { name: "换证", renewed_to: "not-a-member-id" },
+            supportableCols: [{ key: "name", type: "text" }, { key: "renewed_to", type: "relation" }],
+            recordOperationKey: "op-renewed",
+            t: (key) => key,
+        })).rejects.toThrow("identity not confirmed");
+    });
+
+    it("成员页预览弹窗自带 action 按钮并绑定关闭/导入（不依赖内核默认按钮）", () => {
+        const source = fs.readFileSync(path.resolve(process.cwd(), "src/panels/screens/members.svelte"), "utf8");
+        expect(source).toContain('class="b3-dialog__action"');
+        expect(source).toContain("#lv-native-preview-close");
+        expect(source).toContain("#lv-native-preview-import");
+        expect(source).toContain('cancelBtn.onclick = () => dlg.destroy()');
+        expect(source).toContain("preview.nativeOnly.length > 0");
+        // 负：不得再依赖内核默认 action 按钮（旧实现取不到按钮导致弹窗无操作）
+        expect(source).not.toContain('querySelectorAll<HTMLButtonElement>(".b3-dialog__action .b3-button")');
+    });
+
+    it("收件箱转台账：成员失效时阻止建行，失效可解析时回传有效 ID", async () => {
+        installMemberAv([{ id: "live-1", name: "孙堃" }]);
+        const plugin = {
+            settings: {
+                members: [{ id: "m1", name: "孙堃", avItemId: "dead-id", staleAvItemId: "dead-id" }],
+                dbRefs: { members: MEMBERS_REF },
+            },
+        } as any;
+        const bad = await resolveTriageMember(plugin, "ghost-id");
+        expect(bad.ok).toBe(false);
+        expect(bad.error).toContain("阻止写入");
+        const good = await resolveTriageMember(plugin, "dead-id");
+        expect(good.ok).toBe(true);
+        expect(good.memberId).toBe("live-1");
+        const empty = await resolveTriageMember(plugin, "");
+        expect(empty.ok).toBe(true);
+    });
+
+    it("CSV 导入成员列失效时整批 0 写入", async () => {
+        const transport = installMemberAv([{ id: "live-1", name: "孙堃" }]);
+        const plugin = {
+            settings: {
+                members: [{ id: "m1", name: "孙堃", avItemId: "live-1" }],
+                dbRefs: { members: MEMBERS_REF, certs: { avId: "av-certs", columns: { name: "c-name", member: "c-member" } } },
+            },
+        } as any;
+        const result = await executeCsvPlannedRows({
+            active: "certs",
+            ref: { avId: "av-certs", columns: { name: "c-name", member: "c-member" } },
+            schemaCols: [{ key: "name", type: "block" }, { key: "member", type: "relation" }],
+            plugin,
+            t: (key) => key,
+            plannedRows: [{ name: "证件A", cells: [{ key: "name", type: "block", value: "证件A" }, { key: "member", type: "relation", value: "ghost-id" }], warnings: [] }] as any,
+            importOperationKey: "csv-op",
+        });
+        expect(result.ok).toBe(0);
+        expect(result.failed).toEqual([1]);
+        expect(transport.addCalls()).toBe(0);
+    });
+});
 
 describe("写前成员存活校验", () => {
     it("负：快速记录引用无法按姓名解析的失效 avItemId → 阻止写入、0 建行", async () => {

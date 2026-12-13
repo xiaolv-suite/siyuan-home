@@ -162,7 +162,11 @@ class FakeHost implements MemberMigrationHost {
     };
     journalStore = {
         load: async () => this.journal,
-        save: async (journal: MemberMigrationJournal) => { this.journal = JSON.parse(JSON.stringify(journal)); },
+        save: async (journal: MemberMigrationJournal) => {
+            this.journal = JSON.parse(JSON.stringify(journal));
+            // 模拟 plugin.saveData 把 journal 写到 storageRoot（S2 快照范围内）
+            this.files.set(`${this.storageRoot}/member-migration-journal.json`, JSON.stringify(this.journal));
+        },
     };
 
     loadSettings() { return JSON.parse(JSON.stringify(this.settings)); }
@@ -383,6 +387,20 @@ describe("H1b S3/S4 迁移与回读验真", () => {
         await expect(executeMemberMigration(host, { confirmed: true })).rejects.toThrow("已完成");
     });
 
+    it("正：journal 在 storageRoot 内也不进 S2 快照，二次迁移 backed_up 中断后可续跑", async () => {
+        const host = new FakeHost();
+        await executeMemberMigration(host, { confirmed: true });
+        await rollbackMemberMigration(host);
+        expect(host.files.has(`${host.storageRoot}/member-migration-journal.json`)).toBe(true);
+        await expect(executeMemberMigration(host, { confirmed: true, abortAfterPhase: "backed_up" }))
+            .rejects.toThrow(/SIMULATED-ABORT.*backed_up/);
+        // 负：journal 绝不能进入 S2 快照（否则续跑时把自己刚写的 journal 当用户改动）
+        const backup = JSON.parse(host.files.get(`${MIGRATION_BACKUP_ROOT}/${host.journal!.migrationId}.json`)!);
+        expect(backup.files.some((file: { path: string }) => file.path.endsWith("/member-migration-journal.json"))).toBe(false);
+        const resumed = await executeMemberMigration(host, { confirmed: true });
+        expect(resumed.phase).toBe("committed");
+    });
+
     it("正：回滚后允许重新 Dry-Run 并再次迁移（旧 journal 只作历史）", async () => {
         const host = new FakeHost();
         await executeMemberMigration(host, { confirmed: true });
@@ -425,6 +443,9 @@ describe("H1b S5 回滚保护新数据", () => {
         // 关系保留第三位成员（新数据），并恢复旧 ID
         expect(certs.rows[0].cells["c-member"].relation.blockIDs).toContain("new-extra");
         expect(certs.rows[0].cells["c-member"].relation.blockIDs).toContain("old-sun");
+        // LIFO：重复列先回滚到合并前，再回滚 relation；否则重复列永远回不到 before
+        expect(host.avs.get("av-health")!.rows[0].cells["h-member"].relation.blockIDs).toEqual(["old-sun"]);
+        expect(host.avs.get("av-health")!.rows[0].cells["h-member2"].relation.blockIDs).toEqual(["old-bai"]);
 
         // 归档清单移除本次记录
         expect(host.settings.memberAvArchive?.some((entry) => entry.migrationId === rollback.migrationId)).toBeFalsy();

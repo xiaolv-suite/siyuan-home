@@ -7,6 +7,8 @@
  */
 import type { HomeSettings } from "@/types";
 import { listNotebooks, openNotebook, renderLedgerAll, sql } from "./siyuan";
+import { registerDoctorChecks, type LvDoctorCheckResult } from "@/libs/lv-en-wire";
+import { lastStudyReadStatus } from "./study/study-read";
 import {
     reconcileLiveColumns,
     type ColumnTypeDriftIssue,
@@ -160,4 +162,82 @@ export async function runHealthCheck(
         }
     }
     return { at: new Date().toISOString(), modules };
+}
+
+/* ---------------- EN-01 Wave 1b：管家数据质量只读 Doctor 探针 ---------------- */
+
+/** 同步读取共享 AI 路由配置（由已加载的 lv-ai-router 挂到 window；未加载时返回 null）。 */
+function doctorAiConfig(): any {
+    const loader = (globalThis as any)?.loadAiRouterConfig;
+    if (typeof loader !== "function") return null;
+    try {
+        return loader();
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * 注册学业截断 / 孤儿行 / AI 通道探针（写入目标探针见 encrypted-notebook.registerHomeEnwire）。
+ * 只读最近一次学业读取摘要与共享 AI 配置，零写入；无事实时返回 undefined，由设置台显示「未接入」。
+ */
+export function registerHomeDoctorChecks(): void {
+    const register = (
+        id: string,
+        title: string,
+        run: () => Omit<LvDoctorCheckResult, "id" | "title"> | undefined,
+    ): void => {
+        registerDoctorChecks([{
+            id,
+            title,
+            run: () => {
+                const result = run();
+                return result ? { id, title, ...result } : undefined;
+            },
+        }]);
+    };
+
+    register("home.study-truncated", "学业台账截断", () => {
+        if (!lastStudyReadStatus.at) return undefined;
+        const bad = lastStudyReadStatus.complete === false;
+        return {
+            status: bad ? "fail" : "ok",
+            summary: bad
+                ? `${lastStudyReadStatus.moduleId} 读取不完整（${lastStudyReadStatus.rows} 行，疑似分页截断）`
+                : `${lastStudyReadStatus.moduleId} 最近一次读取完整（${lastStudyReadStatus.rows} 行）`,
+            details: lastStudyReadStatus.warning ? [`warning=${lastStudyReadStatus.warning}`] : undefined,
+            safeForExport: true,
+        };
+    });
+
+    register("home.study-orphans", "学业孤儿行", () => {
+        if (!lastStudyReadStatus.at) return undefined;
+        const skipped = lastStudyReadStatus.skipped;
+        return {
+            status: skipped > 0 ? "warn" : "ok",
+            summary: skipped > 0
+                ? `${skipped} 行缺少成员/日期/科目关联，已被读取跳过`
+                : "最近一次读取未发现无法归属的孤儿行",
+            safeForExport: true,
+        };
+    });
+
+    register("home.ai-channel", "AI 通道", () => {
+        const config = doctorAiConfig();
+        if (!config) return undefined;
+        const channels: string[] = [];
+        if (config.userCustom?.enabled) {
+            channels.push(config.userCustom?.hasSecret === true ? "自填通道（密钥已入思源密钥库）" : "自填通道（缺少密钥）");
+        }
+        if (config.ollama?.enabled) channels.push("本机 Ollama");
+        if (config.publicFree?.enabled) channels.push("公开免费通道（内容会离开本机）");
+        if (config.enableSiyuan !== false) channels.push("思源内置智能体");
+        if (config.userCustom?.enabled && config.userCustom?.hasSecret !== true) {
+            return { status: "warn", summary: "自填 AI 通道已启用但未检测到已保存的密钥", details: channels, safeForExport: true };
+        }
+        if (config.publicFree?.enabled) {
+            return { status: "warn", summary: "公开免费 AI 通道已启用，内容可能离开本机", details: channels, safeForExport: true };
+        }
+        return { status: "ok", summary: `${channels.length} 个 AI 通道已启用，未发现缺密钥`, details: channels, safeForExport: true };
+    });
 }

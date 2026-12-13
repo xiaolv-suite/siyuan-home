@@ -222,6 +222,10 @@ export default class LvHomePlugin extends Plugin {
         this.runtime = await loadRuntime(this);
         this.initScanFromCache();
         registerHomeEnwire(() => String(this.settings?.targetNotebookId || ""));
+        // EN-01 Wave 1b：数据质量探针懒加载，避免把健康检查整块并入主包（bundle 预算）。
+        void import("@/core/health")
+            .then((mod) => mod.registerHomeDoctorChecks())
+            .catch(() => undefined);
 
         this.authGuardController = initPluginAuthGuard({
             plugin: this,

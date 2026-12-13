@@ -149,6 +149,19 @@ async function loadRawLedger(
     }
 }
 
+/**
+ * EN-01 Wave 1b：最近一次学业台账读取摘要，供全生态 Doctor 只读探针使用。
+ * 只记录计数与告警码，不含任何行正文；不参与业务判断。
+ */
+export const lastStudyReadStatus: {
+    moduleId: string;
+    complete: boolean;
+    warning?: string;
+    skipped: number;
+    rows: number;
+    at: number;
+} = { moduleId: "", complete: true, skipped: 0, rows: 0, at: 0 };
+
 async function loadNormalized<T>(
     config: StudyReadConfig,
     moduleId: string,
@@ -156,17 +169,26 @@ async function loadNormalized<T>(
     normalize: (row: StudyAvRowLike, columns: StudyColumnMap) => T | null,
 ): Promise<NormalizedLedger<T>> {
     const raw = await loadRawLedger(config, moduleId, requiredColumns);
+    let result: NormalizedLedger<T>;
     if (raw.warning === "not-provisioned" || raw.warning === "missing-columns" || raw.warning === "read-failed") {
-        return { rows: [], complete: raw.complete, warning: raw.warning, skipped: 0 };
+        result = { rows: [], complete: raw.complete, warning: raw.warning, skipped: 0 };
+    } else {
+        const rows: T[] = [];
+        let skipped = 0;
+        for (const rawRow of raw.rows) {
+            const row = normalize(rawRow, raw.columns);
+            if (row) rows.push(row);
+            else skipped++;
+        }
+        result = { rows, complete: raw.complete, warning: raw.warning, skipped };
     }
-    const rows: T[] = [];
-    let skipped = 0;
-    for (const rawRow of raw.rows) {
-        const row = normalize(rawRow, raw.columns);
-        if (row) rows.push(row);
-        else skipped++;
-    }
-    return { rows, complete: raw.complete, warning: raw.warning, skipped };
+    lastStudyReadStatus.moduleId = moduleId;
+    lastStudyReadStatus.complete = result.complete;
+    lastStudyReadStatus.warning = result.warning;
+    lastStudyReadStatus.skipped = result.skipped;
+    lastStudyReadStatus.rows = result.rows.length;
+    lastStudyReadStatus.at = Date.now();
+    return result;
 }
 
 function memberFilter(filter: StudyFilter): string {

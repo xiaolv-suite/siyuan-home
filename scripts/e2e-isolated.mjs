@@ -1,7 +1,7 @@
 /**
  * 隔离式全真实浏览器自用走查脚本 (Wave 2 Hermetic Sandbox 对齐版)
  *
- * 严格复用 D:\思源插件\scripts\e2e\shared\hermetic-sandbox.mjs + scripts/lib/gate-h3-sandbox-runner.mjs：
+ * 严格复用 tests/helpers/hermetic-sandbox.mjs + scripts/lib/gate-h3-sandbox-runner.mjs：
  * - 零按进程名强杀（彻底移除按进程名 match siyuan-home 强杀无关内核的旧逻辑）；
  * - 五维绝对隔离 + 32000–32999 专池 + 受管 Chrome + serviceWorkers: "block" + PID 归属核验；
  * - 正常/异常/5 路信号 Fail-Closed 清退 + 宿主 workspace.json/port.json SHA-256 零变硬断言。

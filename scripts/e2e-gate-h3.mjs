@@ -2,7 +2,7 @@
 /**
  * Wave 2 Pilot 1 · Gate-H3 强制隔离 SiYuan v3.8.12 Playwright E2E 验收脚本
  *
- * 严格复用 D:\思源插件\scripts\e2e\shared\hermetic-sandbox.mjs + scripts/lib/gate-h3-sandbox-runner.mjs：
+ * 严格复用 tests/helpers/hermetic-sandbox.mjs + scripts/lib/gate-h3-sandbox-runner.mjs：
  * 1. 自动建库 + data-av-id 强绑定核验（dbRefs.avId === live data-av-id）
  * 2. 真实管家 UI 录入台账 + 50 行 appendAttributeViewDetachedBlocksWithValues 幂等批写 + rich:null 覆写
  * 3. Playwright 打开真实台账思源文档正文，逐格断言 AV 表格 DOM 100% 渲染全部新行与列值

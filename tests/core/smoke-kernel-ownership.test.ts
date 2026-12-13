@@ -3,7 +3,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { verifySandboxOwnership, sweepOrphans } from "../../scripts/lib/smoke-kernel.mjs";
-import { createSandboxRun } from "../../../scripts/e2e/shared/hermetic-sandbox.mjs";
+import { createSandboxRun } from "../helpers/hermetic-sandbox.mjs";
 
 const tempDirs: string[] = [];
 

@@ -41,6 +41,10 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # tests/core/lunar-birthday-ui-mount.test.ts 真起 Chromium；runner 默认没有浏览器。
+      - name: Install Playwright browser
+        run: pnpm exec playwright install --with-deps chromium
+
       - name: Validate release version
         shell: bash
         run: |
@@ -78,21 +82,16 @@ jobs:
           cd dist
           zip -r ../package.zip ./*
 
-      # 包内容/体积门禁（必需文件、禁入文件泄漏、i18n 键位与体积预算，对齐 420KB 上限）。
+      # 包内容/体积门禁（必需文件、禁入文件泄漏、i18n 键位与体积预算）。
       - name: Verify loader semantics
         run: node scripts/verify-loader-semantics.mjs
 
       - name: Package smoke test
         run: pnpm run smoke
 
-      - name: Bundle size gate (index.js gzip < 420KB, single-file mandatory)
-        run: |
-          SIZE=$(gzip -c dist/index.js | wc -c)
-          echo "index.js gzip: $SIZE bytes"
-          if [ "$SIZE" -gt 430080 ]; then
-            echo "::error::index.js gzip exceeds 420KB budget"
-            exit 1
-          fi
+      # 与 CI 共用同一预算脚本：硬失败 700,000 B、告警 660,000 B、相对发布基线 +2% ratchet。
+      - name: Bundle size gate (index.js gzip budget + 2% ratchet)
+        run: node scripts/check-bundle-budget.mjs
 
       - name: Release
         uses: ncipollo/release-action@339a81892b84b4eeb0f6e744e4574d79d0d9b8dd # v1

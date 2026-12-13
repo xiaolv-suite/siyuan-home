@@ -1,7 +1,7 @@
 /**
  * 小驴管家 · Wave 0-B 共享隔离沙箱受管接入层 (gate-h3-sandbox-runner.mjs)
  *
- * 严格复用 D:\思源插件\scripts\e2e\shared\hermetic-sandbox.mjs 全部 14 项安全不变量，
+ * 严格复用 tests/helpers/hermetic-sandbox.mjs 全部 14 项安全不变量，
  * 并在正常与 5 路信号/异常中断路径强制执行 Fail-Closed 门禁：
  * 1. 仅允许自起并验证归属的沙箱（拒绝 --base/--token/SIYUAN_BASE_URL/SIYUAN_TOKEN）；
  * 2. 受管 Chrome（严格 executablePath: CHROME_PATH + --user-data-dir 枚举真实 PID 并校验归属，0 PID/校验失败禁止导航）；
@@ -13,14 +13,16 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { createServer } from "node:net";
 import { execFileSync } from "node:child_process";
-import { pathToFileURL } from "node:url";
+import { pathToFileURL, fileURLToPath } from "node:url";
 
+const REPO_ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const SHARED_SANDBOX_CANDIDATES = [
+    // 仓库内 helper 优先：公开仓 / 干净克隆 / CI 都不依赖任何本机路径。
+    path.join(REPO_ROOT_DIR, "tests", "helpers", "hermetic-sandbox.mjs"),
     process.env.XIAOLV_E2E_SHARED_SANDBOX,
     process.env.XIAOLV_E2E_ROOT
         ? path.join(process.env.XIAOLV_E2E_ROOT, "scripts", "e2e", "shared", "hermetic-sandbox.mjs")
         : null,
-    path.join("D:\\思源插件", "scripts", "e2e", "shared", "hermetic-sandbox.mjs"),
 ].filter(Boolean).map((candidate) => path.resolve(candidate));
 const SHARED_SANDBOX_PATH = SHARED_SANDBOX_CANDIDATES.find((candidate) => fs.existsSync(candidate))
     || SHARED_SANDBOX_CANDIDATES[0];

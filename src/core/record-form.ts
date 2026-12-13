@@ -5,7 +5,7 @@
 import { optLabel } from "./format";
 import { normalizeSelectValue } from "./avcell";
 import { GENERIC_FORM_COLUMN_TYPES } from "./field-capability-matrix";
-import { memberChips } from "./members";
+import { memberChips, parseMemberIdList } from "./members";
 
 export interface FormFieldInputBinding {
     keyID: string;
@@ -77,7 +77,7 @@ export function renderEditableFormFields(options: RenderEditableFormFieldsOption
                 useAvItemId: true,
                 allText: t("members.allFamily"),
                 onChange: (val) => {
-                    draft = Array.isArray(val) ? val.map(String).filter(Boolean) : (val ? [String(val)] : []);
+                    draft = parseMemberIdList(val);
                 },
             });
             wrap.appendChild(host);

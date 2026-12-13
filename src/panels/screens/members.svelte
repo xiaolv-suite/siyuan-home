@@ -16,6 +16,7 @@
     import MembersHeader from "./members-header.svelte";
     import { openMemberReassignDialog, exportMemberVcf } from "@/core/member-dialogs";
     import { createDefaultGuestConfig, filterGuestReminders } from "@/core/guest-mode";
+    import { linkNativeMemberRows, previewNativeMemberChanges, type NativeMemberChangePreview } from "@/core/member-native-preview";
     import { panelSession } from "../panel-session";
     import UiIcon from "@/ui/icon.svelte";
 
@@ -60,6 +61,81 @@
         return map;
     });
     const alertsFor = (id: string) => alertsByMember.get(id) ?? [];
+
+    // H1b / D2：成员页单源主权。原生 AV 变更只读预览，绝不自动改 settings。
+    let nativePreview = $state<NativeMemberChangePreview | null>(null);
+    let nativePreviewBusy = $state(false);
+    $effect(() => {
+        void version;
+        let alive = true;
+        previewNativeMemberChanges(plugin as any)
+            .then((preview) => {
+                if (!alive) return;
+                const hasChange = preview.unlinked.length > 0 || preview.missing.length > 0 || preview.renamed.length > 0;
+                nativePreview = hasChange ? preview : null;
+            })
+            .catch(() => { if (alive) nativePreview = null; });
+        return () => { alive = false; };
+    });
+
+    function openNativeMemberPreview() {
+        const preview = nativePreview;
+        if (!preview || nativePreviewBusy) return;
+        const esc = (value: string) => String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+        const unlinked = preview.unlinked.map((row) => `
+            <label class="fn__flex" style="gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--lv-line,#e5e7eb);">
+                <input type="checkbox" class="b3-switch lv-native-import" aria-label="${esc(row.name)}" value="${esc(row.itemID)}" checked />
+                <span><b>${esc(row.name)}</b>${row.summary ? `<span class="lv-caption" style="margin-left:8px;">${esc(row.summary)}</span>` : ""}</span>
+            </label>`).join("");
+        const nativeOnly = preview.nativeOnly.map((row) => `<div class="lv-caption" style="padding:4px 0;">${esc(row.name)}${row.summary ? ` · ${esc(row.summary)}` : ""}</div>`).join("");
+        const missing = preview.missing.map((row) => `<div class="lv-caption lv-tx-warn" style="padding:4px 0;">${esc(row.memberName)} · ${esc(row.avItemId)}</div>`).join("");
+        const renamed = preview.renamed.map((row) => `<div class="lv-caption lv-tx-warn" style="padding:4px 0;">${esc(row.memberName)} → ${esc(row.liveName)}</div>`).join("");
+        const dlg = new Dialog({
+            title: t("members.nativePreviewTitle"),
+            content: `
+<div style="max-height:56vh;overflow:auto;padding-right:6px;">
+    <p class="lv-caption" style="margin:0 0 10px;">${esc(t("members.nativePreviewHint"))}</p>
+    ${preview.unlinked.length > 0 ? `<div style="font-weight:600;margin:10px 0 4px;">${esc(t("members.nativePreviewUnlinked"))} (${preview.unlinked.length})</div>${unlinked}` : ""}
+    ${preview.nativeOnly.length > 0 ? `<div style="font-weight:600;margin:12px 0 4px;">${esc(t("members.nativePreviewNativeOnly"))} (${preview.nativeOnly.length})</div>${nativeOnly}` : ""}
+    ${missing ? `<div style="font-weight:600;margin:12px 0 4px;">${esc(t("members.nativePreviewMissing"))}</div>${missing}` : ""}
+    ${renamed ? `<div style="font-weight:600;margin:12px 0 4px;">${esc(t("members.nativePreviewRenamed"))}</div>${renamed}` : ""}
+    <div class="lv-native-import-error lv-tx-danger" role="alert" style="margin-top:10px;"></div>
+</div>`,
+            width: "min(560px, 94vw)",
+        });
+        const buttons = dlg.element.querySelectorAll<HTMLButtonElement>(".b3-dialog__action .b3-button");
+        const cancelBtn = buttons[0];
+        const importBtn = buttons[1];
+        if (cancelBtn) cancelBtn.textContent = t("members.nativePreviewClose");
+        if (importBtn) {
+            importBtn.textContent = t("members.nativePreviewImport");
+            importBtn.disabled = preview.unlinked.length === 0;
+            importBtn.onclick = async () => {
+                if (nativePreviewBusy) return;
+                const ids = Array.from(dlg.element.querySelectorAll<HTMLInputElement>(".lv-native-import"))
+                    .filter((input) => input.checked)
+                    .map((input) => input.value);
+                if (ids.length === 0) return;
+                nativePreviewBusy = true;
+                importBtn.disabled = true;
+                try {
+                    const result = await linkNativeMemberRows(plugin as any, ids);
+                    showMessage(t("members.nativePreviewImported").replace("${n}", String(result.linked)), 3000, "info");
+                    dlg.destroy();
+                    nativePreview = null;
+                    await plugin.emitHubChanged?.();
+                    const next = await previewNativeMemberChanges(plugin as any);
+                    nativePreview = (next.unlinked.length || next.missing.length || next.renamed.length) ? next : null;
+                } catch (err) {
+                    const error = dlg.element.querySelector<HTMLElement>(".lv-native-import-error");
+                    if (error) error.textContent = t("members.nativePreviewError").replace("${msg}", errText(err));
+                    importBtn.disabled = false;
+                } finally {
+                    nativePreviewBusy = false;
+                }
+            };
+        }
+    }
     const memberAlertCount = $derived.by(() => {
         void version;
         let count = 0;
@@ -623,6 +699,16 @@
     onOpenStudy={() => onOpenStudy?.()}
     onToggleEditor={() => (editorOpen ? cancelEdit() : startNewMember())}
 />
+
+{#if nativePreview}
+    <div class="lv-card" role="status" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 14px;margin-bottom:10px;">
+        <UiIcon name="alert" size={14} />
+        <span class="lv-caption" style="flex:1;min-width:200px;">{t("members.nativePreviewBanner")}</span>
+        <button type="button" class="b3-button b3-button--outline lv-btn-xs" disabled={isGuestMode} onclick={openNativeMemberPreview}>
+            {t("members.nativePreviewBtn")}
+        </button>
+    </div>
+{/if}
 
 <MemberFormEditor
     bind:this={editorComp}

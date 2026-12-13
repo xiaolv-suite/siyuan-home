@@ -3,6 +3,7 @@ import { addDetachedRow, setCellResilient, buildPrimaryBlockCell, RowIdentityPen
 import { verifyAvRefBound } from "@/core/provision-common";
 import { saveRuntime } from "@/core/hub/runtime";
 import { captureCellValue, getCaptureAssetFields, validateCaptureInput } from "@/core/capture";
+import { validateMemberAvLinks } from "@/core/members";
 import { preparePhotoFile } from "@/core/camera-capture";
 import { SCHEMA_CATALOG } from "@/core/schema-catalog";
 import type { ColumnDef } from "@/core/schema";
@@ -67,19 +68,41 @@ export async function executeQuickCaptureSave(options: ExecuteQuickCaptureSaveOp
     // 字段格式与必填校验
     for (const field of captureFields) {
         const issue = validateCaptureInput(field, values[field.key]);
-        const rawRel = values[field.key];
-        const relationIDs: string[] = field.type === "relation"
-            ? (Array.isArray(rawRel) ? rawRel.map(String) : typeof rawRel === "string" && rawRel ? (rawRel.includes(",") ? rawRel.split(",") : [rawRel]) : [])
-            : [];
-        const staleRelation = relationIDs.some((id) => id.trim() && !(plugin.settings?.members ?? []).some((m: any) => m.avItemId === id.trim() || m.id === id.trim()));
-        if (!issue && !staleRelation) continue;
-        const message = staleRelation ? t("members.notLinked") : validationMessage(field, issue!, t, fieldLabel);
+        if (!issue) continue;
+        const message = validationMessage(field, issue, t, fieldLabel);
         return {
             success: false,
             fieldErrors: { [field.key]: message },
             error: message,
             focusFieldKey: field.key,
         };
+    }
+
+    // H1b：成员 relation 写入前校验目标行在当前成员 AV 中存活；
+    // 失效 ID 只按姓名唯一解析，无法解析则明确阻止写入（绝不把坏 ID 写进台账）。
+    const memberRelationPlan = new Map<string, string[]>();
+    for (const field of captureFields) {
+        if (field.type !== "relation") continue;
+        const rawRel = values[field.key];
+        const relationIDs: string[] = Array.isArray(rawRel)
+            ? rawRel.map(String)
+            : typeof rawRel === "string" && rawRel
+                ? (rawRel.includes(",") ? rawRel.split(",") : [rawRel])
+                : [];
+        const ids = relationIDs.map((id) => id.trim()).filter(Boolean);
+        if (ids.length === 0) continue;
+        const check = await validateMemberAvLinks(plugin, ids);
+        if (!check.ok) {
+            // 成员库尚未初始化时沿用旧文案（不把“未建库”误报成“关联失效”）
+            const message = check.error?.includes("尚未初始化") ? t("members.notLinked") : (check.error || t("members.notLinked"));
+            return {
+                success: false,
+                fieldErrors: { [field.key]: message },
+                error: message,
+                focusFieldKey: field.key,
+            };
+        }
+        memberRelationPlan.set(field.key, check.validIds);
     }
 
     if (pendingRowId && pendingModuleId !== moduleId) {
@@ -111,23 +134,6 @@ export async function executeQuickCaptureSave(options: ExecuteQuickCaptureSaveOp
             return {
                 success: false,
                 error: t("capture.missingColumn").replace("${field}", fieldLabel(missingColumn)),
-            };
-        }
-    }
-
-    // 成员关联校验
-    for (const f of captureFields as { key: string; type: string }[]) {
-        if (f.type !== "relation") continue;
-        const rawRel = values[f.key];
-        const relationIDs: string[] = Array.isArray(rawRel) ? rawRel.map(String) : typeof rawRel === "string" && rawRel ? (rawRel.includes(",") ? rawRel.split(",") : [rawRel]) : [];
-        const hasStale = relationIDs.some((id) => id.trim() && !(plugin.settings?.members ?? []).some((m: any) => m.avItemId === id.trim() || m.id === id.trim()));
-        if (hasStale) {
-            const saveError = t("members.notLinked");
-            return {
-                success: false,
-                fieldErrors: { [f.key]: saveError },
-                error: saveError,
-                focusFieldKey: f.key,
             };
         }
     }
@@ -192,7 +198,10 @@ export async function executeQuickCaptureSave(options: ExecuteQuickCaptureSaveOp
             if (f.key === "name" || f.type === "mAsset") continue;
             const v = values[f.key];
             if (v === undefined || v === null || (v === "" && f.type !== "checkbox")) continue;
-            const cell = captureCellValue(f, v);
+            const planned = memberRelationPlan.get(f.key);
+            const cell = planned
+                ? { type: "relation", relation: { blockIDs: planned, contents: null } }
+                : captureCellValue(f, v);
             if (cell !== undefined) await setCellSafe(f.key, cell);
         }
 

@@ -6,6 +6,7 @@
 
 import { addDetachedRow, setCellResilient, buildPrimaryBlockCell, RowIdentityPendingError, type DetachedRowIdentity } from "./siyuan";
 import { verifyAvRefBound } from "./provision-common";
+import { validateMemberAvLinks } from "./members";
 import { selectCellValue, normalizeSelectValue } from "./avcell";
 import { smartExtractFieldsFromTitle } from "./block-capture";
 
@@ -105,6 +106,8 @@ export interface SaveLedgerRecordResult {
     savedName: string;
     failedFields: string[];
     recordOperationKey: string;
+    /** H1b：写入前校验失败的明确原因（成员关联失效/台账不可读等） */
+    error?: string;
     remainingFiles?: Record<string, File[]>;
     uploadedFiles?: Record<string, { name: string; content: string }[]>;
 }
@@ -137,6 +140,29 @@ export async function executeLedgerRecordSave(options: SaveLedgerRecordOptions):
     if (!recordOperationKey) {
         try { recordOperationKey = `ledger:${crypto.randomUUID()}`; }
         catch { recordOperationKey = `ledger:${Date.now().toString(36)}:${Math.random().toString(36).slice(2)}`; }
+    }
+
+    // H1b：成员 relation 写入前校验目标行存活；失效 ID 只按姓名唯一解析，否则阻止整单写入。
+    // 必须在 addDetachedRow 之前完成，避免“先建行再失败”留下半截记录。
+    const memberRelationPlan = new Map<string, string[]>();
+    const relationFields = [...supportableCols, ...certificateScalarCols].filter((field) => field.type === "relation");
+    for (const field of relationFields) {
+        const raw = form[field.key];
+        const ids = (Array.isArray(raw) ? raw.map(String) : raw ? [String(raw)] : [])
+            .map((id) => id.trim())
+            .filter(Boolean);
+        if (ids.length === 0) continue;
+        const check = await validateMemberAvLinks(plugin, ids);
+        if (!check.ok) {
+            return {
+                success: false,
+                savedName: String(form.name ?? "").trim(),
+                failedFields: [t(`field.${field.key}`)],
+                recordOperationKey: recordOperationKey ?? "",
+                error: check.error || t("members.notLinked"),
+            };
+        }
+        memberRelationPlan.set(field.key, check.validIds);
     }
 
     let itemID = initialPendingID;
@@ -183,6 +209,17 @@ export async function executeLedgerRecordSave(options: SaveLedgerRecordOptions):
     const schemaColsAll = plugin?.schemaCatalog?.[active]?.columns ?? [];
     const schemaColByKey = new Map<string, any>(schemaColsAll.map((c: any) => [c.key, c]));
 
+    const buildCell = (field: { key: string; type: string }, effectiveType: string, value: unknown) => {
+        if (field.type === "relation" && memberRelationPlan.has(field.key)) {
+            // 使用写前校验后的有效 avItemId（已按姓名唯一解析失效 ID）
+            return { type: "relation", relation: { blockIDs: memberRelationPlan.get(field.key)!, contents: null } };
+        }
+        return convertFormCellValue(effectiveType, value, members, {
+            itemID: itemID!,
+            keyID: cols[field.key],
+        });
+    };
+
     for (const e of supportableCols) {
         const schemaCol = schemaColByKey.get(e.key) ?? e;
         let v = form[e.key];
@@ -198,10 +235,7 @@ export async function executeLedgerRecordSave(options: SaveLedgerRecordOptions):
             t(`field.${e.key}`),
             e.key,
             cols[e.key],
-            convertFormCellValue(effectiveType, e.key === "name" ? String(v ?? "").trim() : v, members, {
-                itemID: itemID!,
-                keyID: cols[e.key],
-            }),
+            buildCell(e, effectiveType, e.key === "name" ? String(v ?? "").trim() : v),
         );
     }
 
@@ -214,7 +248,7 @@ export async function executeLedgerRecordSave(options: SaveLedgerRecordOptions):
         }
         if (v === undefined || v === "" || v === false || (Array.isArray(v) && v.length === 0)) continue;
         if (e.type === "number" && isNaN(Number(v))) continue;
-        await tryCell(t(`field.${e.key}`), e.key, cols[e.key], convertFormCellValue(e.type, v, members));
+        await tryCell(t(`field.${e.key}`), e.key, cols[e.key], buildCell(e, e.type, v));
     }
 
     const nextCertificateFiles = { ...certificateFiles };

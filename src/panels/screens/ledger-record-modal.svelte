@@ -417,7 +417,11 @@
             if (res.remainingFiles) certificateFiles = res.remainingFiles;
             if (res.uploadedFiles) uploadedCertificateFiles = res.uploadedFiles;
 
-            if (!res.success && res.failedFields.length > 0) {
+            if (!res.success && res.error) {
+                // H1b：写入前校验失败（成员关联失效等）——整单未写入，直接显示明确原因
+                saveError = res.error;
+                showMessage(saveError, 6000, "error");
+            } else if (!res.success && res.failedFields.length > 0) {
                 saveError = t("ledger.savePartial").replace("${fields}", res.failedFields.join(", "));
                 const { coalescedNotify } = await import("@/libs/notify-queue");
                 coalescedNotify("ledger-save-error", () => showMessage(saveError, 6000, "error"));

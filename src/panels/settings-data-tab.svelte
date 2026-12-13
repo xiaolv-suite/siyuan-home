@@ -7,6 +7,7 @@
     import { classifyMemoDedupeRestoreError } from "@/core/hub/memo-dedupe-backup";
     import { getWorkspaceWriteBanner, type AnnotatedNotebookOption } from "@/core/encrypted-notebook";
     import EntityMigrationWizard from "./entity-migration-wizard.svelte";
+    import MemberMigrationWizard from "./member-migration-wizard.svelte";
 
     let {
         plugin,
@@ -54,6 +55,7 @@
     let memoDedupeBusy = $state(false);
     let memoDedupeStatus = $state("");
     let entityMigWizardOpen = $state(false);
+    let memberMigOpen = $state(false);
     let trashRevision = $state(0);
     let restoringTrashIds = $state<Set<string>>(new Set());
     let pinRevision = $state(0);
@@ -402,6 +404,18 @@
                 <UiIcon name="note" size={13} /> {t("entityMig.openWizardBtn")}
             </button>
         </div>
+    </div>
+    <div class="lv-card lv-setcard" data-lv-member-migration-card="1">
+        <div class="lv-setcard__title"><UiIcon name="users" size={15} /> {t("memberMig.title")}</div>
+        <div class="lv-setcard__hint">{t("memberMig.hint")}</div>
+        <div class="lv-setcard__actions">
+            <button type="button" class="b3-button b3-button--outline" disabled={saving || isGuestMode} aria-expanded={memberMigOpen} onclick={() => (memberMigOpen = !memberMigOpen)}>
+                <UiIcon name="search" size={13} /> {memberMigOpen ? t("memberMig.close") : t("memberMig.inspect")}
+            </button>
+        </div>
+        {#if memberMigOpen}
+            <MemberMigrationWizard {plugin} {t} />
+        {/if}
     </div>
     <div class="lv-card lv-setcard" data-lv-memo-dedupe-card="backup">
         <div class="lv-setcard__title"><UiIcon name="history" size={15} /> {t("settings.memoDedupeRestoreTitle")}</div>

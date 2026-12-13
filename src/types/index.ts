@@ -292,6 +292,32 @@ export interface HomeSettings {
     guestPinHash?: string;
     /** 全局开关：绑定小驴人脉的家庭成员默认启用生日提醒去重 */
     dedupeContactBirthdays?: boolean;
+    /**
+     * H1b（doc#164 S0/S5）：成员 AV 迁移归档清单。
+     * 旧 AV / 重复列只登记、不物理删除；30 天内可在设置页一键回滚。
+     */
+    memberAvArchive?: MemberMigrationArchiveEntry[];
+    /**
+     * H1b（doc#164 S0）：迁移策略。默认绝不自动改写成员 AV；
+     * 仅当用户显式开启 autoMemberReconcile 时，建库自愈才允许自动合并撕裂成员表。
+     */
+    migrationPolicy?: {
+        autoMemberReconcile?: boolean;
+    };
+}
+
+/** H1b：成员 AV/重复列迁移归档条目（保留 30 天，不物理删除） */
+export interface MemberMigrationArchiveEntry {
+    kind: "member_av" | "relation_column";
+    migrationId: string;
+    archivedAt: string;
+    expiresAt: string;
+    /** kind=member_av */
+    avId?: string;
+    /** kind=relation_column */
+    moduleId?: string;
+    columnId?: string;
+    label?: string;
 }
 
 /** EC09：打卡绑定。metric 显式区分（不把次数当体重）；itemName 为绑定时点快照（展示用） */

@@ -293,6 +293,30 @@ describe("provisionModule（D07/D08）", () => {
         expect(s.columnsAdded).toHaveLength(0);
     });
 
+    it("H1b S0：成员台账撕裂默认冻结，不自动迁移/改绑，只在 dbRef 留可读提示", async () => {
+        const s = fakeKernel();
+        s.notebooks = [NB];
+        s.docs.push({ id: "doc-1", box: NB_ID, hpath: "/02-小驴管家/台账 · 家庭成员" });
+        s.avBlocks.push({ id: "av-blk-1", root_id: "doc-1", seed: "av-live" });
+        const st = settings({ members: { docId: "doc-1", avId: "av-old", avBlockId: "av-blk-1", columns: { name: "k1" }, notebook: NB_ID } });
+        const res = await provisionModule(st, "members", schema, "家庭成员", { ...opts, reconcileGhostColumns: true });
+        expect(res.created).toBe(false);
+        expect(res.dbRef.avId).toBe("av-old"); // 0 自动改绑
+        expect(res.dbRef.provisionError).toContain("升级冻结");
+        expect(s.columnsAdded).toHaveLength(0); // 未继续向孤立 AV 补列
+    });
+
+    it("H1b S0：显式开启 autoMemberReconcile 才允许自动自愈（保留逃生门）", async () => {
+        const s = fakeKernel();
+        s.notebooks = [NB];
+        s.docs.push({ id: "doc-1", box: NB_ID, hpath: "/02-小驴管家/台账 · 家庭成员" });
+        s.avBlocks.push({ id: "av-blk-1", root_id: "doc-1", seed: "av-live" });
+        const st = settings({ members: { docId: "doc-1", avId: "av-old", avBlockId: "av-blk-1", columns: { name: "k1" }, notebook: NB_ID } });
+        st.migrationPolicy = { autoMemberReconcile: true };
+        const res = await provisionModule(st, "members", schema, "家庭成员", { ...opts, reconcileGhostColumns: true });
+        expect(res.dbRef.avId).toBe("av-live");
+    });
+
     it("④ 幽灵列自愈：reconcileGhostColumns 开启时发现登记 ID 在真实库中缺失且无同名列 → 真正向思源加列并修正映射", async () => {
         const s = fakeKernel();
         s.notebooks = [NB];

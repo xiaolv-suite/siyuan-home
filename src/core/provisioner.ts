@@ -136,6 +136,18 @@ async function provisionModuleInner(
                 await verifyAvRefBound(existing);
             } catch (bindErr) {
                 if (bindErr instanceof AvBindingMismatchError) {
+                    // H1b / S0：成员 AV 默认升级即冻结，不自动迁移/改绑；
+                    // 只有用户在 Dry-Run 预览后显式执行迁移，或显式打开 autoMemberReconcile 才自愈。
+                    const memberAutoReconcileAllowed = settings.migrationPolicy?.autoMemberReconcile === true;
+                    if (moduleId === "members" && !memberAutoReconcileAllowed) {
+                        const dbRef: DbRef = {
+                            ...existing,
+                            notebook: actualNotebook,
+                            provisionError: "检测到成员台账绑定撕裂：已按升级冻结策略停止自动改写；请在 设置 → 数据 → 成员数据体检 中预览导入/修复",
+                        };
+                        settings.dbRefs[moduleId] = dbRef;
+                        return { dbRef, created: false };
+                    }
                     if (opts.reconcileGhostColumns) {
                         const healed = await reconcileTornAvRef(existing).catch(() => null);
                         // H1a：迁移/回读验真失败绝不改绑，也不继续向孤立 AV 补列；错误留在 dbRef 上可见

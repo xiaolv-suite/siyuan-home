@@ -8,10 +8,13 @@
 let dict: Record<string, [string, string]> | null = null;
 let pending: Promise<void> | null = null;
 
+/** 拼音字典可等待上限：超时直接降级为「仅直接匹配」，不让检索挂在一条慢请求上。 */
+export const PINYIN_FETCH_TIMEOUT_MS = 8000;
+
 /** 测试注入点（避免测试环境发起 fetch） */
 export function setPinyinDict(d: Record<string, [string, string]> | null): void {
     dict = d;
-    pending = Promise.resolve();
+    pending = d ? Promise.resolve() : null;
 }
 
 export function pinyinReady(): boolean {
@@ -21,12 +24,17 @@ export function pinyinReady(): boolean {
 export function ensurePinyin(): Promise<void> {
     if (dict) return Promise.resolve();
     pending ??= (async () => {
+        // 字典是可选增强：网络/内核卡住时必须自己超时降级，不能把首屏检索一直挂住。
+        const controller = typeof AbortController === "function" ? new AbortController() : null;
+        const timer = controller ? setTimeout(() => controller.abort(), PINYIN_FETCH_TIMEOUT_MS) : undefined;
         try {
             const base = `${location.origin}/plugins/siyuan-home/`;
-            const r = await fetch(new URL("asset/pinyin-dict.json", base));
+            const r = await fetch(new URL("asset/pinyin-dict.json", base), controller ? { signal: controller.signal } : undefined);
             dict = (await r.json()) as Record<string, [string, string]>;
         } catch {
-            dict = {}; // 拉取失败：拼音检索静默降级为直接匹配
+            dict = {}; // 拉取失败/超时：拼音检索静默降级为直接匹配
+        } finally {
+            if (timer !== undefined) clearTimeout(timer);
         }
     })();
     return pending;

@@ -1775,7 +1775,15 @@ export async function readShardFresh(
 ): Promise<{ shardPath: string; records: ShardEventRecord[]; fileHash: string }> {
     const shardPath = `${storagePrefix}/events/${deviceId}-${shardMonth}.json`;
     const txt = await transport.getFileText(shardPath);
-    const parsed = JSON.parse(txt);
+    let parsed: unknown;
+    try {
+        parsed = JSON.parse(txt);
+    } catch (err) {
+        // 坏 JSON 必须带可识别错误码，交给上层转「隔离舱/核对」而不是静默当空分片。
+        throw new Error(
+            `[DIARY-SHARD-CORRUPT] Shard ${shardPath} is not valid JSON: ${err instanceof Error ? err.message : String(err)}`,
+        );
+    }
     if (!Array.isArray(parsed)) {
         throw new Error(`[DIARY-SHARD-CORRUPT] Shard ${shardPath} is not a JSON array`);
     }

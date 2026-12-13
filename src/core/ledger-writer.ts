@@ -12,6 +12,7 @@
 import { SCHEMA_CATALOG } from "./schema-catalog";
 import { blockCellValue, cellValue, selectCellValue, normalizeSelectValue } from "./avcell";
 import { addDetachedRow, setCell, type RequestOptions } from "./siyuan";
+import { isWriteResultUnknown } from "./siyuan-transport";
 import { setCellResilient } from "./provision-adoption";
 
 export interface LedgerWriteTarget {
@@ -27,7 +28,7 @@ export interface WriterMember {
     avItemId?: string;
 }
 
-export type AddRowFn = (avId: string, name: string, options?: RequestOptions) => Promise<string>;
+export type AddRowFn = (avId: string, name: string, options?: RequestOptions & { blockID?: string }) => Promise<string>;
 export type SetCellFn = (avId: string, keyId: string, itemId: string, value: unknown, options?: RequestOptions) => Promise<unknown>;
 
 /** 成员引用归一：接受 settings 成员 id 或 avItemId，返回 avItemId；无法确认时返回 undefined。 */
@@ -44,8 +45,9 @@ export function toLedgerCell(
     type: string,
     raw: unknown,
     members?: readonly WriterMember[],
-    ctx?: { itemID?: string; keyID?: string; isDetached?: boolean; blockId?: string },
+    ctx?: { itemID?: string; keyID?: string; isDetached?: boolean; blockId?: string; clearEmpty?: boolean },
 ): unknown | null {
+    const clear = ctx?.clearEmpty === true && (raw === undefined || raw === null || raw === "");
     switch (type) {
         case "block": {
             if (raw === undefined || raw === null) return null;
@@ -59,23 +61,29 @@ export function toLedgerCell(
             });
         }
         case "select":
+            if (clear) return selectCellValue("");
             return typeof raw === "string" && raw ? selectCellValue(raw) : null;
         case "mSelect": {
             const list = (Array.isArray(raw) ? raw : [raw]).map((v) => String(v ?? "").trim()).filter(Boolean);
-            return list.length ? { type: "mSelect", mSelect: list.map((content) => ({ content })) } : null;
+            if (!list.length) return clear ? { type: "mSelect", mSelect: [] } : null;
+            return { type: "mSelect", mSelect: list.map((content) => ({ content })) };
         }
         case "relation": {
             const list = Array.isArray(raw) ? raw : (typeof raw === "string" && raw.includes(",") ? raw.split(",") : [raw]);
             const ids = list.map((item) => resolveMemberItemId(item, members)).filter(Boolean) as string[];
-            return ids.length ? { type: "relation", relation: { blockIDs: ids, contents: null } } : null;
+            if (!ids.length) return clear ? { type: "relation", relation: { blockIDs: [], contents: null } } : null;
+            return { type: "relation", relation: { blockIDs: ids, contents: null } };
         }
         case "url":
+            if (clear) return { type: "url", url: { content: "" } };
             return typeof raw === "string" && raw ? { type: "url", url: { content: raw } } : null;
         case "number":
         case "date":
         case "checkbox":
-            return cellValue(type, raw);
+            // clearEmpty：空数字写内核空单元格（isNotEmpty:false），否则旧值会留在原地。
+            return cellValue(type, clear ? "" : raw, { allowEmptyNumber: ctx?.clearEmpty === true });
         default:
+            if (clear) return cellValue("text", "");
             return raw === undefined || raw === null ? null : cellValue("text", String(raw));
     }
 }
@@ -96,6 +104,11 @@ export interface WriteLedgerRowOptions {
     itemId?: string;
     /** itemId 更新时是否允许同时改 name（默认 false，保持旧行为）。 */
     updateName?: boolean;
+    /**
+     * true = 显式传入的 null / "" 也写回空单元格（清空旧值）。
+     * 默认 false：空值跳过，避免局部更新把未涉及字段一并清掉。
+     */
+    clearNulls?: boolean;
     operationKey?: string;
     plugin?: any;
     addRowFn?: AddRowFn;
@@ -106,6 +119,8 @@ export interface WriteLedgerRowResult {
     itemID: string;
     /** 写入失败或无法转换的字段 key。 */
     failed: string[];
+    /** 写入结果未知（可能已落盘）的字段 key；调用方必须核对而不是直接重试。 */
+    pending?: string[];
 }
 
 export async function writeLedgerRow(opts: WriteLedgerRowOptions): Promise<WriteLedgerRowResult> {
@@ -122,14 +137,23 @@ export async function writeLedgerRow(opts: WriteLedgerRowOptions): Promise<Write
         await verifyAvRefBound(target);
     }
     const name = String(opts.name ?? "").trim();
-    const itemID = opts.itemId ?? await addRow(avId, name, operationKey ? { idempotencyKey: `${operationKey}:row` } : undefined);
+    const itemID = opts.itemId ?? await addRow(
+        avId,
+        name,
+        operationKey || target.avBlockId
+            ? { ...(operationKey ? { idempotencyKey: `${operationKey}:row` } : {}), ...(target.avBlockId ? { blockID: target.avBlockId } : {}) }
+            : undefined,
+    );
     if (!itemID) throw new Error(`row not created: ${moduleId}`);
 
     const failed: string[] = [];
+    const pending: string[] = [];
     const entries: Array<[string, unknown]> = [];
     if (name && (!opts.itemId || opts.updateName)) entries.push(["name", name]);
+    const clearNulls = opts.clearNulls === true;
     for (const [key, value] of Object.entries(opts.fields ?? {})) {
-        if (key === "name" || value === undefined || value === null || value === "") continue;
+        if (key === "name") continue;
+        if (!clearNulls && (value === undefined || value === null || value === "")) continue;
         entries.push([key, value]);
     }
     for (const [key, value] of entries) {
@@ -139,7 +163,7 @@ export async function writeLedgerRow(opts: WriteLedgerRowOptions): Promise<Write
         const normalizedValue = colType === "select" && schemaCol
             ? (normalizeSelectValue(value, schemaCol, { fallbackToDefault: schemaCol.default !== undefined }) ?? value)
             : value;
-        const cell = toLedgerCell(colType, normalizedValue, members, { itemID, keyID: keyId });
+        const cell = toLedgerCell(colType, normalizedValue, members, { itemID, keyID: keyId, clearEmpty: clearNulls });
         if (cell === null) { failed.push(key); continue; }
         if (!keyId) {
             if (key === "name") continue;
@@ -165,8 +189,10 @@ export async function writeLedgerRow(opts: WriteLedgerRowOptions): Promise<Write
                 setCellFn: write,
             });
             keyId = res.keyID;
-        } catch {
-            failed.push(key);
+        } catch (err) {
+            // 结果未知 ≠ 确定失败：可能已落盘，交给调用方提示「核对」，不能诱导直接重试产生重复。
+            if (isWriteResultUnknown(err)) pending.push(key);
+            else failed.push(key);
         }
     }
     if (!opts.itemId && isReadyEntityModuleCheck(moduleId) && target.notebook && target.docId) {
@@ -180,7 +206,7 @@ export async function writeLedgerRow(opts: WriteLedgerRowOptions): Promise<Write
             fields: opts.fields,
         });
     }
-    return { itemID, failed };
+    return { itemID, failed, ...(pending.length ? { pending } : {}) };
 }
 
 function isReadyEntityModuleCheck(moduleId: string): boolean {

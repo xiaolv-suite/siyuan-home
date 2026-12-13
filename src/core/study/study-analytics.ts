@@ -32,6 +32,10 @@ export interface StudyExamGroup {
     totalScore: number | null;
     totalFull: number | null;
     averagePercent: number | null;
+    /** 等级（非百分制）行数：混合制考试里这部分不参与总分/平均分。 */
+    gradeCount: number;
+    /** true = 同一场考试同时有百分制行与等级行；UI 必须分开说明，不能把总分当成整场总分。 */
+    mixed: boolean;
 }
 
 export interface StudyTrendPoint {
@@ -236,6 +240,8 @@ export function groupByExam(rows: StudyScoreRow[]): StudyExamGroup[] {
                 totalScore: null,
                 totalFull: null,
                 averagePercent: null,
+                gradeCount: 0,
+                mixed: false,
             };
             groups.set(key, group);
         }
@@ -247,8 +253,10 @@ export function groupByExam(rows: StudyScoreRow[]): StudyExamGroup[] {
         let totalFull = 0;
         let percentSum = 0;
         let scored = 0;
+        let gradeRows = 0;
         for (const row of group.rows) {
             subjects.add(row.subject);
+            if (isGradeRow(row)) gradeRows++;
             if (!isCountedScore(row)) continue;
             const percent = scorePercent(row);
             if (percent === null) continue;
@@ -259,6 +267,10 @@ export function groupByExam(rows: StudyScoreRow[]): StudyExamGroup[] {
         }
         group.subjectCount = subjects.size;
         group.scoredCount = scored;
+        group.gradeCount = gradeRows;
+        // 混合制：同一场考试既有百分制行又有等级行。总分/平均分只代表百分制那部分，
+        // UI 必须分开讲，不能把 scored 行的总分冒充整场总分。
+        group.mixed = scored > 0 && gradeRows > 0;
         group.totalScore = scored > 0 ? round1(totalScore) : null;
         group.totalFull = scored > 0 ? round1(totalFull) : null;
         group.averagePercent = scored > 0 ? round1(percentSum / scored) : null;

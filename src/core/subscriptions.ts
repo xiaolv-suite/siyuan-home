@@ -8,6 +8,8 @@ import { rowCellString } from "@/core/avcell";
 import { formatAmount } from "./format";
 import { bindDialogA11y } from "./dialog-a11y";
 
+const esc = (s: unknown) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
 export type SubscriptionCycle = "day" | "week" | "month" | "quarter" | "half_year" | "year";
 
 export interface SubscriptionItemStat {
@@ -260,7 +262,7 @@ export function openSubscriptionStatsDialog(options: SubscriptionStatsDialogOpti
             const item = document.createElement("div");
             item.className = "lv-favor-person-row";
             const catLabel = t(`field.category.opt.${c.category}`) !== `field.category.opt.${c.category}` ? t(`field.category.opt.${c.category}`) : c.category;
-            item.innerHTML = `<span style="font-weight:500">${catLabel} <span class="lv-caption">(${c.count}项)</span></span><span><b class="lv-num">¥${formatAmount(c.monthlyCost)}</b><span class="lv-caption">/月 (年¥${formatAmount(c.annualCost)})</span></span>`;
+            item.innerHTML = `<span style="font-weight:500">${esc(catLabel)} <span class="lv-caption">(${c.count}项)</span></span><span><b class="lv-num">¥${formatAmount(c.monthlyCost)}</b><span class="lv-caption">/月 (年¥${formatAmount(c.annualCost)})</span></span>`;
             list.appendChild(item);
         }
         sec.appendChild(list);

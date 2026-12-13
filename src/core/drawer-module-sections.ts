@@ -105,7 +105,7 @@ export async function renderModuleSpecificSections(options: RenderModuleSpecific
                 return true;
             },
             remove: async (e) => { await rl.updateRowLogs(plugin, (current) => rl.removeValuation(current, ref.avId!, row.itemID, e.date)); },
-            format: (e) => `${e.date} · ${e.value}`,
+            format: (e) => `${esc(e.date)} · ${e.value}`,
         });
         await addRowLogSection({
             title: t("ledger.moves"), emptyText: t("ledger.noMoves"), addLabel: t("ledger.valAdd"), kind: "moves",
@@ -121,7 +121,7 @@ export async function renderModuleSpecificSections(options: RenderModuleSpecific
                 return true;
             },
             remove: async (e) => { await rl.updateRowLogs(plugin, (current) => rl.removeEntry(current, ref.avId!, row.itemID, "moves", e)); },
-            format: (e) => `${e.date} · ${esc(e.from)} ${uiIcon("forward", "", 12)} ${esc(e.to)}`,
+            format: (e) => `${esc(e.date)} · ${esc(e.from)} ${uiIcon("forward", "", 12)} ${esc(e.to)}`,
         });
     } else if (active === "shopping") {
         (async () => {
@@ -164,7 +164,7 @@ export async function renderModuleSpecificSections(options: RenderModuleSpecific
                 return true;
             },
             remove: async (e) => { await rl.updateRowLogs(plugin, (current) => rl.removeEntry(current, ref.avId!, row.itemID, "deposits", e)); },
-            format: (e) => `${e.date} · +${e.amount}`,
+            format: (e) => `${esc(e.date)} · +${e.amount}`,
         });
         await addRowLogSection({
             title: t("ledger.prices"), emptyText: t("ledger.noPrices"), addLabel: t("ledger.valAdd"), kind: "prices",
@@ -180,7 +180,7 @@ export async function renderModuleSpecificSections(options: RenderModuleSpecific
                 return true;
             },
             remove: async (e) => { await rl.updateRowLogs(plugin, (current) => rl.removeEntry(current, ref.avId!, row.itemID, "prices", e)); },
-            format: (e) => `${e.date} · ${formatAmount(Number(e.price))}${e.channel ? ` · ${esc(e.channel)}` : ""}`,
+            format: (e) => `${esc(e.date)} · ${formatAmount(Number(e.price))}${e.channel ? ` · ${esc(e.channel)}` : ""}`,
         });
     } else if (active === "chores") {
         const { addChoreRotationSectionImpl } = await import("./chore-dialog");
@@ -203,7 +203,7 @@ export async function renderModuleSpecificSections(options: RenderModuleSpecific
                 return true;
             },
             remove: async (e) => { await rl.updateRowLogs(plugin, (current) => rl.removeEntry(current, ref.avId!, row.itemID, "transfers", e)); },
-            format: (e) => `${e.date} · ${esc(e.from)} ${uiIcon("forward", "", 12)} ${esc(e.to)}`,
+            format: (e) => `${esc(e.date)} · ${esc(e.from)} ${uiIcon("forward", "", 12)} ${esc(e.to)}`,
         });
         await renderSchoolingStageSection({ body, row, ref, t, cellTextFn });
     } else if (active === "house") {
@@ -220,7 +220,7 @@ export async function renderModuleSpecificSections(options: RenderModuleSpecific
                 return true;
             },
             remove: async (e) => { await rl.updateRowLogs(plugin, (current) => rl.removeMeterReading(current, ref.avId!, row.itemID, e.date)); },
-            format: (e: any) => `${e.date} · ${e.reading}${typeof e.usage === "number" ? ` (${e.usage})` : ""}`,
+            format: (e: any) => `${esc(e.date)} · ${e.reading}${typeof e.usage === "number" ? ` (${e.usage})` : ""}`,
         });
         await renderHouseWarrantySection({ body, row, ref, plugin, t, renderLedgerAllFn, dlg: options.dlg });
     } else if (active === "food") {
@@ -241,7 +241,7 @@ export async function renderModuleSpecificSections(options: RenderModuleSpecific
                 return true;
             },
             remove: async (e) => { await rl.updateRowLogs(plugin, (current) => rl.removeEntry(current, ref.avId!, row.itemID, "checks", e)); },
-            format: (e) => `${e.date} · ${esc(e.result)}`,
+            format: (e) => `${esc(e.date)} · ${esc(e.result)}`,
         });
     } else if (active === "media") {
         await addRowLogSection({
@@ -262,7 +262,7 @@ export async function renderModuleSpecificSections(options: RenderModuleSpecific
                 const todayStr = localDateKey(new Date());
                 let statusText = t("ledger.loanOut");
                 if (e.returned || e.isReturned) {
-                    statusText = `${e.back || ""} ${t("ledger.loanReturned")}`;
+                    statusText = `${esc(e.back || "")} ${t("ledger.loanReturned")}`;
                 } else if (e.back) {
                     if (e.back < todayStr) {
                         statusText = `<span style="color:var(--b3-theme-error,#ef4444); font-weight:600;">逾期未还 (应还 ${esc(e.back)})</span>`;
@@ -270,7 +270,7 @@ export async function renderModuleSpecificSections(options: RenderModuleSpecific
                         statusText = `在借 (预计 ${esc(e.back)} 归还)`;
                     }
                 }
-                return `${e.date} · ${t("ledger.loanTo")} ${esc(e.to)} · ${statusText}`;
+                return `${esc(e.date)} · ${t("ledger.loanTo")} ${esc(e.to)} · ${statusText}`;
             },
         });
     } else if (active === "parenting") {

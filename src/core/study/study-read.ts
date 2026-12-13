@@ -98,6 +98,25 @@ function moduleRef(config: StudyReadConfig, moduleId: string): DbRef | undefined
     return config?.settings?.dbRefs?.[moduleId];
 }
 
+/**
+ * 学业读取使用的 renderLedgerAll：
+ * - 调用方注入（测试/预览）原样使用；
+ * - 生产默认按模块 avBlockId 传 blockID——3.9 加密本/文档内 AV 不带 blockID 会读空或报错；
+ * - 按 blockID 缓存包装函数，保证 ledger-read-cache 的 WeakMap 缓存键稳定。
+ */
+const renderFnByBlockId = new Map<string, StudyRenderLedgerFn>();
+function studyRenderFn(config: StudyReadConfig, avBlockId: string | undefined): StudyRenderLedgerFn {
+    if (config.renderLedgerAllFn) return config.renderLedgerAllFn;
+    const blockID = String(avBlockId ?? "").trim();
+    if (!blockID) return renderLedgerAll;
+    let cached = renderFnByBlockId.get(blockID);
+    if (!cached) {
+        cached = (avId: string) => renderLedgerAll(avId, 200, { blockID });
+        renderFnByBlockId.set(blockID, cached);
+    }
+    return cached;
+}
+
 async function loadRawLedger(
     config: StudyReadConfig,
     moduleId: string,
@@ -111,7 +130,7 @@ async function loadRawLedger(
     if (requiredColumns.some((key) => !columns[key])) {
         return { rows: [], columns, complete: true, warning: "missing-columns" };
     }
-    const render = config.renderLedgerAllFn ?? renderLedgerAll;
+    const render = studyRenderFn(config, ref.avBlockId);
     try {
         const res = await readLedgerCoalesced(render, ref.avId, {
             ttlMs: config.ttlMs,

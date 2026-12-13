@@ -48,12 +48,19 @@
         errorMsg = "";
         rollbackResult = null;
         void (async () => {
-            const existingJournal = await loadEntityMigrationJournal(plugin);
-            if (existingJournal) {
-                journal = existingJournal;
-            }
-            if (!preview && !busy) {
-                await runDryRunPreview();
+            try {
+                const existingJournal = await loadEntityMigrationJournal(plugin);
+                if (existingJournal) {
+                    journal = existingJournal;
+                }
+                if (!preview && !busy) {
+                    await runDryRunPreview();
+                }
+            } catch (err) {
+                // 打开向导时后台预读失败（坏日志/权限/内核忙）不能让异常逃逸成未处理拒绝；用户可手动重试。
+                errorMsg = err instanceof Error ? err.message : String(err);
+            } finally {
+                busy = false;
             }
         })();
     });

@@ -340,16 +340,28 @@ async function updateRow(
     options: StudyStoreOptions,
 ): Promise<UpdateRowResult> {
     try {
+        // 旧台账还没补的可选列：没有列就既不能写也不能清，直接跳过，避免每次保存都尝试补列。
+        const columns = target.ref.columns ?? {};
+        const fieldsForUpdate: Record<string, unknown> = {};
+        for (const [key, value] of Object.entries(fields)) {
+            if (!columns[key] && OPTIONAL_UNPROVISIONED_COLUMNS.has(key) && (value === undefined || value === null || value === "")) continue;
+            fieldsForUpdate[key] = value;
+        }
         const res = await (options.writeRowFn ?? writeLedgerRow)({
             moduleId,
             target: target.ref,
             name,
-            fields,
+            fields: fieldsForUpdate,
             itemId: itemID,
             updateName: true,
             members: plugin?.settings?.members,
             plugin,
+            // 表单是整行覆盖式编辑：显式 null/"" 表示「清空」，必须写回空单元格，
+            // 否则旧分数/满分/排位会永远留在这行里（12.15 真机问题）。
+            clearNulls: true,
         });
+        // 结果未知优先：可能已落盘，必须先核对，不能按确定失败重试。
+        if (res.pending?.length) return { status: "pending", fields: res.pending, code: "field-write-unknown" };
         if (res.failed.length > 0) return { status: "partial", fields: res.failed, code: "field-write-failed" };
         return { status: "ok" };
     } catch (err) {

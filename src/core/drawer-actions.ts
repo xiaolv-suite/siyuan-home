@@ -14,6 +14,9 @@ import { formatUserKernelError } from "./siyuan-transport";
 
 const errMsg = (e: unknown) => formatUserKernelError(e);
 
+/** 思源块 ID：`YYYYMMDDHHmmss-xxxxxxx`。任何要拼进 SQL / 块引用 / URL 的 ID 先过这个正则。 */
+export const BLOCK_ID_RE = /^\d{14}-[0-9a-z]{7}$/i;
+
 export interface BindDrawerMoreActionsOptions {
     dlg: any;
     row: any;
@@ -195,6 +198,11 @@ export function bindDrawerMoreActions(options: BindDrawerMoreActionsOptions): vo
     if (copyEmbedBtn) {
         copyEmbedBtn.onclick = async () => {
             closeMore();
+            // blockID 会拼进 SQL 字符串：只接受内核块 ID 形态，非法值拒绝复制（防注入）。
+            if (!BLOCK_ID_RE.test(String(row.itemID ?? ""))) {
+                showMessageFn(t("ledger.blockEmbedInvalid"), 3500, "error");
+                return;
+            }
             const blockEmbedText = `{{select * from blocks where id='${row.itemID}'}}`;
             try {
                 await navigator.clipboard.writeText(blockEmbedText);

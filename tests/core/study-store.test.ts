@@ -655,3 +655,102 @@ describe("study-store 1.0a 三列写入（WO-16-02）", () => {
         expect(writeCalls[0].fields).toEqual(writeCalls[1].fields);
     });
 });
+
+describe("study-store OPT-03 数据可信（clearNulls / pending 透传）", () => {
+    it("编辑已有成绩：clearNulls=true，显式 null 字段交给 writeLedgerRow 清空", async () => {
+        const s = state();
+        const extId = scoreKey({
+            memberAvItemId: "row-a", date: "2026-11-10", examType: "midterm", examName: "期中", subject: "math",
+        });
+        s.scores.push(scoreAvRow("row-1", extId));
+        const writeCalls: any[] = [];
+        const result = await saveScoreBatch(PLUGIN as any, [{
+            memberAvItemId: "row-a", date: "2026-11-10", examName: "期中", examType: "midterm",
+            subject: "math", score: null, fullScore: null, grade: "A", gradeScale: "school-a-d",
+        }], {
+            guardFn: guardStub() as any,
+            renderLedgerAllFn: s.renderLedgerAllFn,
+            appendRowsFn: (async () => { throw new Error("should not append"); }) as any,
+            writeRowFn: (async (opts: any) => { writeCalls.push(opts); return { itemID: opts.itemId, failed: [] }; }) as any,
+        });
+        expect(result.ok).toBe(1);
+        expect(writeCalls).toHaveLength(1);
+        expect(writeCalls[0].clearNulls).toBe(true);
+        // 只填等级 → 分数/满分显式 null（清空旧值），不会留下旧的 percent 数据。
+        expect(writeCalls[0].fields).toMatchObject({ score: null, full_score: null, grade: "A" });
+    });
+
+    it("旧台账缺 1.0a 可选列时：清空类字段直接跳过，不触发补列", async () => {
+        const s = state();
+        const legacyRef = { ...REF_SCORES_LEGACY, avId: "av-scores" };
+        const legacyPlugin = {
+            ...PLUGIN,
+            settings: {
+                ...PLUGIN.settings,
+                dbRefs: { "study-scores": legacyRef, "study-homework": REF_HOMEWORK },
+            },
+        };
+        const extId = scoreKey({
+            memberAvItemId: "row-a", date: "2026-11-10", examType: "midterm", examName: "期中", subject: "math",
+        });
+        s.scores.push(scoreAvRow("row-1", extId));
+        const writeCalls: any[] = [];
+        await saveScoreBatch(legacyPlugin as any, [{
+            memberAvItemId: "row-a", date: "2026-11-10", examName: "期中", examType: "midterm",
+            subject: "math", score: 88, fullScore: 100,
+        }], {
+            guardFn: (async () => ({
+                ref: legacyRef,
+                box: "nb-1",
+                notebook: { id: "nb-1", name: "普通笔记本", closed: false, encrypted: false },
+            })) as any,
+            renderLedgerAllFn: s.renderLedgerAllFn,
+            appendRowsFn: (async () => { throw new Error("should not append"); }) as any,
+            writeRowFn: (async (opts: any) => { writeCalls.push(opts); return { itemID: opts.itemId, failed: [] }; }) as any,
+        });
+        expect(writeCalls).toHaveLength(1);
+        expect(writeCalls[0].fields).not.toHaveProperty("grade");
+        expect(writeCalls[0].fields).not.toHaveProperty("grade_scale");
+        expect(writeCalls[0].fields).not.toHaveProperty("score_kind");
+    });
+
+    it("writeLedgerRow 返回 pending → 该行 pending（不是 partial），不诱导直接重试", async () => {
+        const s = state();
+        const extId = scoreKey({
+            memberAvItemId: "row-a", date: "2026-11-10", examType: "midterm", examName: "期中", subject: "math",
+        });
+        s.scores.push(scoreAvRow("row-1", extId));
+        const result = await saveScoreBatch(PLUGIN as any, [INPUT], {
+            guardFn: guardStub() as any,
+            renderLedgerAllFn: s.renderLedgerAllFn,
+            appendRowsFn: (async () => { throw new Error("should not append"); }) as any,
+            writeRowFn: (async (opts: any) => ({ itemID: opts.itemId, failed: [], pending: ["score"] })) as any,
+        });
+        expect(result.ok).toBe(0);
+        expect(result.partial).toHaveLength(0);
+        expect(result.pending).toHaveLength(1);
+        expect(result.pending[0].code).toBe("field-write-unknown");
+        expect(result.pending[0].fields).toEqual(["score"]);
+        expect(result.items[0].status).toBe("pending");
+    });
+
+    it("同一批次里切了孩子（member 不一致）→ 该行 failed，0 写入", async () => {
+        const s = state();
+        const before = s.renderCalls;
+        const writeCalls: any[] = [];
+        const appendCalls: any[] = [];
+        const result = await saveScoreBatch(PLUGIN as any, [INPUT, { ...INPUT, subject: "english", memberAvItemId: "row-b" }], {
+            guardFn: guardStub() as any,
+            renderLedgerAllFn: s.renderLedgerAllFn,
+            appendRowsFn: (async (...args: any[]) => { appendCalls.push(args); return {}; }) as any,
+            writeRowFn: (async (opts: any) => { writeCalls.push(opts); return { itemID: opts.itemId, failed: [] }; }) as any,
+            newIdFn: () => "20260101-newrow1",
+        });
+        expect(result.ok).toBe(1);
+        expect(result.failed.map((item) => item.code)).toContain("member-mismatch");
+        expect(appendCalls).toHaveLength(1);
+        expect(writeCalls).toHaveLength(0);
+        expect(s.renderCalls).toBe(before + 1);
+    });
+});
+

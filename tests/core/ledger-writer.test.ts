@@ -75,4 +75,57 @@ describe("ledger-writer 写入网关", () => {
         await expect(writeLedgerRow({ moduleId: "stock", target: {}, name: "x", addRowFn })).rejects.toThrow();
         expect(addRowFn).not.toHaveBeenCalled();
     });
+
+    it("clearNulls=true：显式 null/空串写空单元格（清空旧值），而不是跳过", async () => {
+        const writes: Array<[string, unknown]> = [];
+        const setCellFn = vi.fn(async (_av: string, key: string, _item: string, value: unknown) => { writes.push([key, value]); });
+        const result = await writeLedgerRow({
+            moduleId: "study-scores",
+            target: { avId: "av", columns: { score: "k-score", full_score: "k-full", note: "k-note", subject: "k-subject", date: "k-date" } },
+            name: "x",
+            itemId: "row-1",
+            fields: { score: null, full_score: "", note: "", subject: null, date: null },
+            clearNulls: true,
+            setCellFn,
+        });
+        expect(result.failed).toEqual([]);
+        const byKey = Object.fromEntries(writes);
+        expect(byKey["k-score"]).toEqual({ type: "number", number: { isNotEmpty: false } });
+        expect(byKey["k-full"]).toEqual({ type: "number", number: { isNotEmpty: false } });
+        expect(byKey["k-note"]).toEqual({ type: "text", text: { content: "" } });
+        expect(byKey["k-subject"]).toMatchObject({ type: "select", select: { content: "" } });
+        expect(byKey["k-date"]).toEqual({ type: "date", date: { isNotEmpty: false } });
+    });
+
+    it("默认 skipNulls：null/空串跳过，不会误清未涉及字段", async () => {
+        const keys: string[] = [];
+        const setCellFn = vi.fn(async (_av: string, key: string) => { keys.push(key); });
+        const result = await writeLedgerRow({
+            moduleId: "study-scores",
+            target: { avId: "av", columns: { score: "k-score", note: "k-note" } },
+            name: "x",
+            itemId: "row-1",
+            fields: { score: null, note: "" },
+            setCellFn,
+        });
+        expect(result.failed).toEqual([]);
+        expect(keys).toEqual([]);
+    });
+
+    it("写入结果未知（TypeError/超时）→ 计入 pending，不是 failed", async () => {
+        const setCellFn = vi.fn(async (_av: string, key: string) => {
+            if (key === "k-score") throw new TypeError("network lost");
+            if (key === "k-note") throw new Error("kernel rejected");
+        });
+        const result = await writeLedgerRow({
+            moduleId: "study-scores",
+            target: { avId: "av", columns: { score: "k-score", note: "k-note" } },
+            name: "x",
+            itemId: "row-1",
+            fields: { score: 90, note: "n" },
+            setCellFn,
+        });
+        expect(result.failed).toEqual(["note"]);
+        expect(result.pending).toEqual(["score"]);
+    });
 });

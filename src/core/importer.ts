@@ -18,6 +18,8 @@ export interface PlannedRow {
     cells: ImportCell[];
     /** 该行被剔除的单元格原因（行仍导入，缺列诚实缺失） */
     warnings: { key: string; message: string }[];
+    /** 原始 CSV 行号（1 基，表头为第 1 行）；用于错误定位，可不填。 */
+    line?: number;
 }
 
 export interface ImportPlan {
@@ -99,7 +101,9 @@ export function planImport(
     const supported = new Set(["text", "number", "date", "checkbox", "select"]);
     const plan: ImportPlan = { rows: [], skipped: 0 };
     const dataRows = csv.slice(1);
-    for (const row of dataRows) {
+    for (let rowIndex = 0; rowIndex < dataRows.length; rowIndex++) {
+        const row = dataRows[rowIndex];
+        const line = rowIndex + 2;
         const nameCell = Object.entries(mapping).find(([, key]) => key === nameKey);
         let name = nameCell ? (row[Number(nameCell[0])] ?? "").trim() : "";
         if (!name && opts?.getName) name = String(opts.getName(row, mapping) ?? "").trim();
@@ -148,7 +152,7 @@ export function planImport(
                 }
             }
         }
-        plan.rows.push({ name, cells, warnings });
+        plan.rows.push({ name, cells, warnings, line });
     }
     return plan;
 }

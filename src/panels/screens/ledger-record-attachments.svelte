@@ -39,6 +39,15 @@
     } = $props();
 
     const attachmentWriteKeys = new Map<string, { signature: string; key: string }>();
+    /** 同一字段的附件写/删串行化：并发点两次删除时后一次不能基于旧数组覆盖前一次。 */
+    const attachmentLocks = new Map<string, Promise<void>>();
+
+    function withAttachmentLock<T>(key: string, task: () => Promise<T>): Promise<T> {
+        const previous = attachmentLocks.get(key) ?? Promise.resolve();
+        const run = previous.then(task, task);
+        attachmentLocks.set(key, run.then(() => undefined, () => undefined));
+        return run;
+    }
 
     function newOperationKey(prefix: string): string {
         try { return `${prefix}:${crypto.randomUUID()}`; }
@@ -78,26 +87,28 @@
                 try {
                     const signature = JSON.stringify(next.map(({ name, content }) => ({ name, content })));
                     const slot = `${pendingItemID}:${key}`;
-                    let operation = attachmentWriteKeys.get(slot);
-                    if (!operation || operation.signature !== signature) {
-                        operation = { signature, key: newOperationKey(`ledger:${pendingItemID}:attachment:${key}`) };
-                        attachmentWriteKeys.set(slot, operation);
-                    }
-                    await setCellResilient({
-                        avID: ref.avId,
-                        keyID: ref.columns[key],
-                        itemID: pendingItemID,
-                        value: {
-                            type: "mAsset",
-                            mAsset: next.map(({ name, content }) => ({ name, content })),
-                        },
-                        moduleId: active,
-                        colKey: key,
-                        ref: ref as any,
-                        schemaCol: { key, type: "mAsset" },
-                        requestOptions: { idempotencyKey: operation.key, retries: 1 },
+                    await withAttachmentLock(slot, async () => {
+                        let operation = attachmentWriteKeys.get(slot);
+                        if (!operation || operation.signature !== signature) {
+                            operation = { signature, key: newOperationKey(`ledger:${pendingItemID}:attachment:${key}`) };
+                            attachmentWriteKeys.set(slot, operation);
+                        }
+                        await setCellResilient({
+                            avID: ref.avId,
+                            keyID: ref.columns[key],
+                            itemID: pendingItemID,
+                            value: {
+                                type: "mAsset",
+                                mAsset: next.map(({ name, content }) => ({ name, content })),
+                            },
+                            moduleId: active,
+                            colKey: key,
+                            ref: ref as any,
+                            schemaCol: { key, type: "mAsset" },
+                            requestOptions: { idempotencyKey: operation.key, retries: 1 },
+                        });
+                        attachmentWriteKeys.delete(slot);
                     });
-                    attachmentWriteKeys.delete(slot);
                 } catch (e) {
                     showMessage(t("ledger.attachmentRemoveFailed").replace("${msg}", e instanceof Error ? e.message : String(e)), 5000, "error");
                     return;

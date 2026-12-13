@@ -314,7 +314,9 @@ describe("study-score-form 成绩快录", () => {
     it("planned/absent 不存分：非 taken 时禁用分数且保存置 null", () => {
         expect(form).toContain('const canScore = $derived(batchStatus === "taken")');
         expect(form).toContain("score: canScore ? numberOrNull(row.score) : null");
-        expect(form).toContain("fullScore: canScore ? numberOrNull(row.fullScore) : null");
+        // 只填等级的行不写满分（OPT-03：不产生「等级行 + full_score:100」混合态）
+        expect(form).toContain("fullScore: hasScore ? numberOrNull(row.fullScore) : null");
+        expect(form).toContain('const hasScore = canScore && row.score.trim() !== ""');
         expect(form).toContain("scoreKind: canScore ? rowKind(row) : null");
         expect(form).toContain("grade: canScore ? (row.grade || null) : null");
         expect(form).toContain("gradeScale: canScore ? (scale?.id ?? null) : null");

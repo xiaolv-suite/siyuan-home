@@ -1,9 +1,10 @@
 <script lang="ts">
-    import { onMount } from "svelte";
+    import { onDestroy, onMount } from "svelte";
     import type { HomePluginLike } from "@/types/plugin";
     import { childLabel, listStudyChildren, resolveStudyChild } from "@/core/study/study-context";
-    import { STUDY_SUBJECTS, studySubjectLabel, type StudySubject } from "@/core/study/study-domain";
+    import { STUDY_SUBJECTS, isStudySubject, studySubjectLabel, type StudySubject } from "@/core/study/study-domain";
     import {
+        disposeStudyExamBridge,
         examMockScoreExtKey,
         readStudyExamMockScores,
         type StudyExamBridgeState,
@@ -22,6 +23,10 @@
         key: string;
         dto: ExamMockScoreDto;
         imported: boolean;
+        /** 契约 v1.1 可选：考试侧建议的学科（中文/枚举原文） */
+        subjectHint?: string;
+        /** 契约 v1.1 可选：分部分成绩，仅用于展示 */
+        sections?: ExamMockScoreDto["sections"];
     }
 
     interface ReceiptCounts {
@@ -62,23 +67,60 @@
     let receiptVisible = $state(false);
     let receipt = $state<ReceiptCounts>({ ok: 0, partial: 0, pending: 0, failed: 0, skippedExisting: 0 });
     let modalEl: HTMLElement | undefined = $state();
+    /** 进行中的读取代际：切孩子后旧请求的结果必须丢弃，不能写到新孩子名下。 */
+    let loadToken = 0;
 
     function dateText(ms: number): string {
         return toLocalDateKey(new Date(ms));
     }
 
+    /** 契约 v1.1 的 subjectHint 可能是中文名或枚举 key；能识别才预选，识别不了保持用户选择。 */
+    function subjectHintOf(dto: ExamMockScoreDto): StudySubject | undefined {
+        const raw = (dto as { subjectHint?: unknown }).subjectHint;
+        if (typeof raw !== "string" || !raw.trim()) return undefined;
+        const hint = raw.trim();
+        if (isStudySubject(hint)) return hint;
+        const hit = STUDY_SUBJECTS.find((value) => studySubjectLabel(value) === hint);
+        return isStudySubject(hit) ? hit : undefined;
+    }
+
+    function sectionsText(dto: ExamMockScoreDto): string {
+        const sections = dto.sections ?? [];
+        if (!sections.length) return "";
+        return sections
+            .map((section) => `${section.name} ${section.score}/${section.full}`)
+            .join(" · ");
+    }
+
+    /** subjectHint 可能是枚举 key（英文）或中文名：统一显示成当前语言标签，避免中西混写。 */
+    function subjectHintText(dto: ExamMockScoreDto): string {
+        const hint = (dto as { subjectHint?: unknown }).subjectHint;
+        if (typeof hint !== "string" || !hint.trim()) return "";
+        const resolved = subjectHintOf(dto);
+        return resolved ? studySubjectLabel(resolved) : hint.trim();
+    }
+
     async function load(force = false) {
+        const token = ++loadToken;
         const child = selectedChild;
         if (!child?.avItemId) {
             items = [];
             bridgeState = "";
             bridgeMessage = t("study.exam.noChild");
+            loading = false;
             return;
         }
         loading = true;
         runError = "";
         try {
             const exam = await readStudyExamMockScores({ force });
+            const existing = exam.state === "ok" || exam.items.length > 0
+                ? await readStudyScoresAll({ settings: plugin.settings }, {
+                    memberAvItemId: child.avItemId,
+                    term: "all",
+                })
+                : null;
+            if (token !== loadToken) return; // 期间已切孩子：本次结果作废
             bridgeState = exam.state;
             bridgeMessage = exam.message;
             if (exam.state !== "ok" && exam.items.length === 0) {
@@ -86,24 +128,30 @@
                 selected = new Set();
                 return;
             }
-            const existing = await readStudyScoresAll({ settings: plugin.settings }, {
-                memberAvItemId: child.avItemId,
-                term: "all",
-            });
-            const existingKeys = new Set(existing.rows.map((row) => String(row.extId ?? "").trim()).filter(Boolean));
-            items = exam.items.map((dto) => {
-                const key = examMockScoreExtKey(child.avItemId!, dto);
-                return { key, dto, imported: existingKeys.has(key) };
-            });
-            selected = new Set(items.filter((item) => !item.imported).map((item) => item.key));
+            const existingKeys = new Set((existing?.rows ?? []).map((row) => String(row.extId ?? "").trim()).filter(Boolean));
+            const nextItems = exam.items.map((dto) => ({
+                key: examMockScoreExtKey(child.avItemId!, dto),
+                dto,
+                imported: existingKeys.has(examMockScoreExtKey(child.avItemId!, dto)),
+                subjectHint: typeof (dto as { subjectHint?: unknown }).subjectHint === "string"
+                    ? String((dto as { subjectHint?: unknown }).subjectHint)
+                    : undefined,
+                sections: dto.sections,
+            }));
+            items = nextItems;
+            selected = new Set(nextItems.filter((item) => !item.imported).map((item) => item.key));
+            // 消费 subjectHint：整批模考指向同一学科时自动预选，家长仍可手改。
+            const hints = [...new Set(nextItems.map((item) => subjectHintOf(item.dto)).filter(Boolean) as StudySubject[])];
+            if (hints.length === 1) subject = hints[0];
         } catch (error) {
+            if (token !== loadToken) return;
             bridgeState = "unknown";
             bridgeMessage = t("study.exam.unknown");
             items = [];
             selected = new Set();
             runError = error instanceof Error ? error.message : String(error);
         } finally {
-            loading = false;
+            if (token === loadToken) loading = false;
         }
     }
 
@@ -124,6 +172,7 @@
 
     async function importSelected() {
         if (importing) return;
+        const token = loadToken;
         const child = selectedChild;
         if (!child?.avItemId) {
             runError = t("study.child.unsynced");
@@ -138,6 +187,7 @@
         runError = "";
         try {
             const result: StudyExamImportResult = await importExamMockScores(plugin, child.avItemId, chosen, { subject });
+            if (token !== loadToken) return; // 导入期间切换了孩子：旧结果不再写回界面
             receipt = {
                 ok: result.ok,
                 partial: result.partial.length,
@@ -149,7 +199,7 @@
             if (result.failed.length > 0 && result.ok === 0 && result.partial.length === 0 && result.pending.length === 0) {
                 runError = result.failed[0]?.message || t("study.form.failed");
             }
-            if (result.ok + result.partial.length + result.pending.length > 0) onSaved?.(selectedChild?.id);
+            if (result.ok + result.partial.length + result.pending.length > 0) onSaved?.(child.id);
             await load(false);
         } catch (error) {
             runError = error instanceof Error ? error.message : String(error);
@@ -191,6 +241,11 @@
 
     onMount(() => {
         modalEl?.querySelector<HTMLElement>("select,button,input")?.focus();
+    });
+
+    // 关窗即移除 lv-exam:session-ended 监听并清缓存，避免多次开关叠加监听。
+    onDestroy(() => {
+        disposeStudyExamBridge();
     });
 </script>
 
@@ -254,7 +309,10 @@
                                 onchange={() => toggleItem(item.key)} aria-label={`${item.dto.name} ${dateText(item.dto.submittedAt ?? item.dto.startedAt)}`} />
                             <span class="lv-study-exam-row__main">
                                 <b>{item.dto.name || t("study.exam.unnamed")}</b>
-                                <span class="lv-caption">{dateText(item.dto.submittedAt ?? item.dto.startedAt)}</span>
+                                <span class="lv-caption">{dateText(item.dto.submittedAt ?? item.dto.startedAt)}{#if subjectHintText(item.dto)} · {subjectHintText(item.dto)}{/if}</span>
+                                {#if sectionsText(item.dto)}
+                                    <span class="lv-caption lv-study-exam-row__sections">{sectionsText(item.dto)}</span>
+                                {/if}
                             </span>
                             <span class="lv-study-exam-row__score lv-num">{item.dto.total}/{item.dto.full}</span>
                             <span class="lv-study-exam-row__percent lv-num">{item.dto.percent}%</span>

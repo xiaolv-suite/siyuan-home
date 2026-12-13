@@ -118,6 +118,16 @@ function gradeWarningMessage(raw: string): string {
     return `「${raw}」不是有效等级；允许值：${STUDY_CSV_GRADE_ALLOWED}`;
 }
 
+/** 行号前缀：CSV 报错必须让家长知道是哪一行（第 2 行起是数据行，第 1 行是表头）。 */
+function rowPrefix(row: PlannedRow): string {
+    return row.line ? `第 ${row.line} 行：` : "";
+}
+
+/** 单行最多可接受的分数：没有满分列时按 100 判定，超过必须补「满分」列，绝不静默按 100 截断。 */
+const DEFAULT_FULL_SCORE = 100;
+const FULL_SCORE_MISSING_MESSAGE = (line: string) =>
+    `${line}分数超过 100 但缺少「满分」列。请补「满分」列（如 150）后重新导入，以免把 150 分记成满分 100。`;
+
 /** 量表允许值文案：`A、B、C、D`；没有 values 的表量给空串。 */
 function scaleAllowedText(scale: StudyScale): string {
     return scale.values.map((value) => value.code).join("、");
@@ -212,12 +222,13 @@ export function studyCsvDecorateRows(
     const memberAvItemId = String(ctx.memberAvItemId ?? "").trim();
     if (!memberAvItemId) throw new Error("请选择要导入的孩子（成员尚未同步到台账）。");
     for (const row of rows) {
+        const prefix = rowPrefix(row);
         const date = cellValueOf(row, "date");
         const subject = cellValueOf(row, "subject");
-        if (!date || !deriveTerm(date)) throw new Error("CSV 中存在无效日期，请检查日期列。");
-        if (!subject) throw new Error("CSV 中存在缺少学科的记录，请检查学科列。");
+        if (!date || !deriveTerm(date)) throw new Error(`${prefix}CSV 中存在无效日期，请检查日期列。`);
+        if (!subject) throw new Error(`${prefix}CSV 中存在缺少学科的记录，请检查学科列。`);
         if (moduleId === "study-scores" && !cellValueOf(row, "exam_name")) {
-            throw new Error("CSV 中存在缺少考试名称的记录，请检查考试名称列。");
+            throw new Error(`${prefix}CSV 中存在缺少考试名称的记录，请检查考试名称列。`);
         }
 
         const term = cellValueOf(row, "term") || deriveTerm(date) || "";
@@ -228,12 +239,13 @@ export function studyCsvDecorateRows(
 
         if (moduleId === "study-scores") {
             // 1.0a：新列 `评分方式` / `等级（量表）` / `量表`；`等级`（旧）保留 12.15 行为。
+            const prefix = rowPrefix(row);
             const kindWarning = row.warnings.find((warning) => warning.key === "score_kind");
             const kindCell = cellValueOf(row, "score_kind");
-            if (kindWarning) throw new Error(scoreKindWarningMessage(quotedRaw(kindWarning.message) || kindCell));
-            if (kindCell && !isStudyScoreKind(kindCell)) throw new Error(scoreKindWarningMessage(kindCell));
+            if (kindWarning) throw new Error(prefix + scoreKindWarningMessage(quotedRaw(kindWarning.message) || kindCell));
+            if (kindCell && !isStudyScoreKind(kindCell)) throw new Error(prefix + scoreKindWarningMessage(kindCell));
             const scaleRaw = cellValueOf(row, "grade_scale");
-            if (scaleRaw && !findStudyScaleWithLegacy(scaleRaw)) throw new Error(unknownScaleMessage(scaleRaw));
+            if (scaleRaw && !findStudyScaleWithLegacy(scaleRaw)) throw new Error(prefix + unknownScaleMessage(scaleRaw));
             const newGrade = cellValueOf(row, "grade");
 
             const gradeCell = row.cells.find((cell) => cell.key === "grade_level");
@@ -251,7 +263,7 @@ export function studyCsvDecorateRows(
                 const scale = findStudyScaleWithLegacy(resolved.gradeScale);
                 const value = scale ? findStudyScaleValue(scale, resolved.grade ?? "") : undefined;
                 if (!scale || !value) {
-                    throw new Error(scaleGradeMessage(newGrade, scale ?? {
+                    throw new Error(prefix + scaleGradeMessage(newGrade, scale ?? {
                         id: resolved.gradeScale,
                         label: resolved.gradeScale,
                     } as StudyScale));
@@ -274,14 +286,24 @@ export function studyCsvDecorateRows(
                         if (gradeWarning) row.warnings.splice(row.warnings.indexOf(gradeWarning), 1);
                     } else {
                         // 未知等级（A*/A+/E 等）必须阻断整次导入：不能删列后继续写空行或占用 x_ext_id。
-                        throw new Error(gradeWarningMessage(rawGrade));
+                        throw new Error(prefix + gradeWarningMessage(rawGrade));
                     }
                 }
             }
-            const score = cellValueOf(row, "score");
-            if (score && !cellValueOf(row, "full_score")) {
-                upsertCell(row, "full_score", "number", "100");
+            const scoreCell = cellValueOf(row, "score");
+            const fullScoreCell = cellValueOf(row, "full_score");
+            if (scoreCell && !fullScoreCell) {
+                const scoreNumber = Number(scoreCell);
+                if (Number.isFinite(scoreNumber) && scoreNumber > DEFAULT_FULL_SCORE) {
+                    // 150 分制缺满分列：静默按 100 会写出 150/100 这种不可能的成绩，整次导入阻断。
+                    throw new Error(FULL_SCORE_MISSING_MESSAGE(prefix));
+                }
+                upsertCell(row, "full_score", "number", String(DEFAULT_FULL_SCORE));
                 row.warnings.push({ key: "full_score", message: "满分缺省按 100 导入" });
+            } else if (!scoreCell) {
+                // 仅等级行：不写满分，避免出现「只有等级却有 full_score=100」的混合态。
+                const fullIndex = row.cells.findIndex((cell) => cell.key === "full_score");
+                if (fullIndex >= 0) row.cells.splice(fullIndex, 1);
             }
             upsertCell(row, "exam_type", "select", examType);
             upsertCell(row, "score_status", "select", scoreStatus);

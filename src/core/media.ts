@@ -335,7 +335,7 @@ export function openMediaReportDialog(options: MediaReportDialogOptions): void {
                 item.className = "lv-metric-item lv-dialog-card-item";
                 const catLabel = t(`field.category.opt.${c.category}`) !== `field.category.opt.${c.category}` ? t(`field.category.opt.${c.category}`) : c.category;
                 const rText = c.averageRating !== undefined ? ` · 均分 ${c.averageRating}` : "";
-                item.innerHTML = `<span style="font-weight:600">${catLabel}</span><span class="lv-caption">已完结 ${c.done} / 总计 ${c.total}${rText}</span>`;
+                item.innerHTML = `<span style="font-weight:600">${esc(catLabel)}</span><span class="lv-caption">已完结 ${c.done} / 总计 ${c.total}${rText}</span>`;
                 list.appendChild(item);
             }
             sec.appendChild(list);
@@ -353,7 +353,7 @@ export function openMediaReportDialog(options: MediaReportDialogOptions): void {
                 item.className = "lv-metric-item lv-dialog-row";
                 const catLabel = t(`field.category.opt.${it.category}`) !== `field.category.opt.${it.category}` ? t(`field.category.opt.${it.category}`) : it.category;
                 const dateStr = it.date ? ` · ${it.date}` : "";
-                item.innerHTML = `<span style="font-weight:500">${esc(it.name)} <span class="lv-caption">(${catLabel}${dateStr})</span></span><b class="lv-num" style="color:var(--lv-warn);display:inline-flex;align-items:center;gap:3px">${it.rating} ${uiIcon("star", "", 12)}</b>`;
+                item.innerHTML = `<span style="font-weight:500">${esc(it.name)} <span class="lv-caption">(${esc(catLabel)}${esc(dateStr)})</span></span><b class="lv-num" style="color:var(--lv-warn);display:inline-flex;align-items:center;gap:3px">${it.rating} ${uiIcon("star", "", 12)}</b>`;
                 sec.appendChild(item);
             }
             body.appendChild(sec);

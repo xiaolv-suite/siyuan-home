@@ -808,8 +808,9 @@ function extractRowContent(r: any): string {
  * 3) 短轮询对比加行前后 render row 集合（退避等待内核 SQLite 异步事务写入）；
  * 4) 严格基于期望 ID 或本次请求可信响应 ID 强关联确认新行（绝不以同名内容冒认他人并发新增行），否则维持待确认错误。
  */
-export async function addDetachedRow(avID: string, content: string, options?: RequestOptions & { rowIdentity?: DetachedRowIdentity }): Promise<string> {
-    const queryOptions: RequestOptions = { ...options, idempotencyKey: undefined };
+export async function addDetachedRow(avID: string, content: string, options?: RequestOptions & { rowIdentity?: DetachedRowIdentity; blockID?: string }): Promise<string> {
+    const { blockID } = options ?? {};
+    const queryOptions: RequestOptions & { blockID?: string } = { ...options, idempotencyKey: undefined };
     const identity = options?.rowIdentity;
     if (identity?.submitted) {
         if (identity.avID !== avID || !identity.desiredItemID) throw new RowIdentityPendingError([]);
@@ -830,7 +831,7 @@ export async function addDetachedRow(avID: string, content: string, options?: Re
     try {
         if (identity) identity.submitted = true;
         d = await post<any>("/api/av/addAttributeViewBlocks", {
-            avID, blockID: "", srcs: [{ blockID: "", content, isDetached: true, itemID: desiredItemID, id: desiredItemID }],
+            avID, blockID: blockID ?? "", srcs: [{ blockID: "", content, isDetached: true, itemID: desiredItemID, id: desiredItemID }],
         }, { ...options, retries: 0 });
         invalidateSharedLedgerCache(avID);
     } catch (error) {
@@ -882,9 +883,13 @@ export async function addDetachedRow(avID: string, content: string, options?: Re
     throw new RowIdentityPendingError(added.length ? Array.from(new Set(added)) : fromResponse);
 }
 
-async function renderRowSnapshots(avID: string, options?: RequestOptions): Promise<RenderedRowSnapshot[]> {
-    const queryOptions: RequestOptions = { ...options, idempotencyKey: undefined };
-    const first = await post<any>("/api/av/renderAttributeView", { id: avID, pageSize: 200, page: 1 }, queryOptions);
+async function renderRowSnapshots(avID: string, options?: RequestOptions & { blockID?: string }): Promise<RenderedRowSnapshot[]> {
+    const { blockID, ...rest } = options ?? {};
+    const queryOptions: RequestOptions = { ...rest, idempotencyKey: undefined };
+    // 3.9 加密本/文档上下文：renderAttributeView 必须带 blockID，否则内核拒绝或返回空表。
+    const payloadBase: Record<string, unknown> = { id: avID, pageSize: 200 };
+    if (blockID) payloadBase.blockID = blockID;
+    const first = await post<any>("/api/av/renderAttributeView", { ...payloadBase, page: 1 }, queryOptions);
     const rawRows = first?.view?.rows ?? [];
     const rows: RenderedRowSnapshot[] = rawRows.map((r: any) => ({
         id: String(r?.id ?? ""),
@@ -896,7 +901,8 @@ async function renderRowSnapshots(avID: string, options?: RequestOptions): Promi
     const all = [...rows];
     const totalPages = Math.min(50, Math.ceil(rowCount / 200));
     for (let p = 2; p <= totalPages; p++) {
-        const next = await post<any>("/api/av/renderAttributeView", { id: avID, pageSize: 200, page: p }, queryOptions).catch(() => null);
+        // 第 2 页起失败必须抛出：静默吞掉会让「新行是否已创建」的判断建立在残页上。
+        const next = await post<any>("/api/av/renderAttributeView", { ...payloadBase, page: p }, queryOptions);
         const nextRaw = next?.view?.rows ?? [];
         const nextRows: RenderedRowSnapshot[] = nextRaw.map((r: any) => ({
             id: String(r?.id ?? ""),
@@ -913,7 +919,7 @@ async function renderRowSnapshots(avID: string, options?: RequestOptions): Promi
  * batchSetAttributeViewBlockAttrs 期望 renderAttributeView 返回的 row.id，
  * 而非 getAttributeViewPrimaryKeyValues 返回的 PK value ID（两者是不同 ID 空间）。
  */
-async function renderRowIDs(avID: string, options?: RequestOptions): Promise<string[]> {
+async function renderRowIDs(avID: string, options?: RequestOptions & { blockID?: string }): Promise<string[]> {
     return (await renderRowSnapshots(avID, options)).map((r) => r.id);
 }
 

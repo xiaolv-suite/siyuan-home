@@ -43,6 +43,7 @@ interface CacheEntry {
 let cache: CacheEntry | null = null;
 let lastSuccess: CacheEntry | null = null;
 let listenerInstalled = false;
+let sessionListener: ((event: Event) => void) | null = null;
 
 const STATE_MESSAGES: Record<StudyExamBridgeState, string> = {
     ok: "",
@@ -79,12 +80,26 @@ export function invalidateStudyExamBridgeCache(): void {
     lastSuccess = null;
 }
 
+/**
+ * 卸载清理：移除 window 监听并清空缓存。
+ * 不清理会在插件重载/HMR 后叠加多个监听（旧模块闭包指向旧缓存），属慢泄漏。
+ */
+export function disposeStudyExamBridge(): void {
+    invalidateStudyExamBridgeCache();
+    if (sessionListener && typeof window !== "undefined" && typeof window.removeEventListener === "function") {
+        window.removeEventListener("lv-exam:session-ended", sessionListener);
+    }
+    sessionListener = null;
+    listenerInstalled = false;
+}
+
 function ensureSessionListener(): void {
     if (listenerInstalled || typeof window === "undefined" || typeof window.addEventListener !== "function") return;
     listenerInstalled = true;
-    window.addEventListener("lv-exam:session-ended", (event) => {
+    sessionListener = (event: Event) => {
         handleStudyExamSessionEnded((event as CustomEvent).detail);
-    });
+    };
+    window.addEventListener("lv-exam:session-ended", sessionListener);
 }
 
 function failure(state: StudyExamBridgeState): StudyExamMockScoresResult {

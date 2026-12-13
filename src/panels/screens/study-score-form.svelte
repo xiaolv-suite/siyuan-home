@@ -245,6 +245,7 @@
 
     function draftFor(row: ScoreRowDraft): StudyScoreDraft {
         const scale = rowScale(row);
+        const hasScore = canScore && row.score.trim() !== "";
         return {
             memberAvItemId: selectedChild?.avItemId,
             date,
@@ -254,7 +255,7 @@
             scoreStatus: batchStatus,
             subject: row.subject || undefined,
             score: canScore ? row.score : null,
-            fullScore: canScore ? row.fullScore : null,
+            fullScore: hasScore ? row.fullScore : null,
             scoreKind: canScore ? rowKind(row) : undefined,
             grade: canScore ? (row.grade || undefined) : undefined,
             gradeScale: canScore ? scale?.id : undefined,
@@ -267,6 +268,7 @@
 
     function saveInputFor(row: ScoreRowDraft): StudyScoreSaveInput {
         const scale = rowScale(row);
+        const hasScore = canScore && row.score.trim() !== "";
         return {
             memberAvItemId: selectedChild!.avItemId!,
             date,
@@ -276,7 +278,9 @@
             scoreStatus: batchStatus,
             subject: row.subject as StudySubject,
             score: canScore ? numberOrNull(row.score) : null,
-            fullScore: canScore ? numberOrNull(row.fullScore) : null,
+            // 只填等级的行不写满分：否则会留下「等级行 + full_score:100」的混合态，
+            // 编辑时也无法把旧满分清掉（clearNulls 需要显式 null）。
+            fullScore: hasScore ? numberOrNull(row.fullScore) : null,
             scoreKind: canScore ? rowKind(row) : null,
             grade: canScore ? (row.grade || null) : null,
             gradeScale: canScore ? (scale?.id ?? null) : null,

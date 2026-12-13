@@ -33,6 +33,7 @@
     let contactsStatus = $state<ContactsAnniversaryStatus>("off");
     let filter = $state<AnniversaryFilter>("all");
     let loading = $state(true);
+    let loadError = $state("");
     let saving = $state(false);
     let detailId = $state<string | null>(null);
     let formOpen = $state(false);
@@ -63,11 +64,19 @@
 
     async function refresh(): Promise<void> {
         const seq = ++loadSeq;
-        const result = await loadAnniversaryEntries(plugin);
-        if (seq !== loadSeq) return;
-        entries = result.entries;
-        contactsStatus = result.contactsStatus;
-        loading = false;
+        try {
+            const result = await loadAnniversaryEntries(plugin);
+            if (seq !== loadSeq) return;
+            entries = result.entries;
+            contactsStatus = result.contactsStatus;
+            loadError = "";
+        } catch (error) {
+            // 读失败不能把 loading 永远挂在 true（转圈死界面），也不静默吞掉。
+            if (seq !== loadSeq) return;
+            loadError = error instanceof Error ? error.message : String(error);
+        } finally {
+            if (seq === loadSeq) loading = false;
+        }
     }
 
     async function persist(next: HomeSettings): Promise<boolean> {
@@ -76,21 +85,23 @@
         saving = true;
         plugin.settings = next;
         try {
-            await saveSettings(plugin as any, next);
-        } catch {
-            plugin.settings = previous;
-            showMessage(t("anniv.saveFailed"), 4000, "error");
+            try {
+                await saveSettings(plugin as any, next);
+            } catch {
+                plugin.settings = previous;
+                showMessage(t("anniv.saveFailed"), 4000, "error");
+                return false;
+            }
+            try {
+                await plugin.refreshHub?.();
+            } catch {
+                // 扫描失败不回滚已保存的设置；下次心跳/日期跨越会重试扫描。
+            }
+            await refresh();
+            return true;
+        } finally {
             saving = false;
-            return false;
         }
-        try {
-            await plugin.refreshHub?.();
-        } catch {
-            // 扫描失败不回滚已保存的设置；下次心跳/日期跨越会重试扫描。
-        }
-        await refresh();
-        saving = false;
-        return true;
     }
 
     function patchSettings(patch: Partial<HomeSettings>): void {
@@ -323,6 +334,10 @@
             </label>
         </div>
     </div>
+
+    {#if loadError}
+        <div class="anniv-note" role="alert">{t("anniv.loadFailed").replace("${msg}", loadError)}</div>
+    {/if}
 
     {#if contactsStatus === "unsupported"}
         <div class="anniv-note">{t("anniv.contactsUnsupported")}</div>

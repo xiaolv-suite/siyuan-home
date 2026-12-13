@@ -174,7 +174,6 @@ export default defineConfig(buildTarget === "kernel" ? {
                                     toplevel: true,
                                     pure_getters: false,
                                     booleans_as_integers: false,
-                                    unsafe: true,
                                     unsafe_arrows: true,
                                 },
                                 mangle: { toplevel: true },

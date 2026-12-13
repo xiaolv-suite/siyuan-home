@@ -183,6 +183,72 @@ describe("study-csv 长表校验/name/注入", () => {
         expect(cellOf(okRows[0], "full_score")).toBeUndefined();
     });
 
+    it("A* 行级错误带 CSV 行号（第 4 行）+ 允许值，0 写入", () => {
+        const table = [
+            ["日期", "考试名称", "学科", "等级"],
+            ["2026-11-10", "月考", "math", "A"],
+            ["2026-11-10", "月考", "english", "B"],
+            ["2026-11-10", "月考", "math", "A*"],
+        ];
+        const plan = planImport(
+            table,
+            { 0: "date", 1: "exam_name", 2: "subject", 3: "grade_level" },
+            GRADE_COLS,
+            "name",
+            { getName: (row, mapping) => studyCsvName("study-scores", row, mapping), fillDefaults: true },
+        );
+        expect(plan.rows.map((row) => row.line)).toEqual([2, 3, 4]);
+        expect(() => studyCsvDecorateRows("study-scores", plan.rows, { memberAvItemId: "row-a" }))
+            .toThrow(/第 4 行/);
+        expect(() => studyCsvDecorateRows("study-scores", plan.rows, { memberAvItemId: "row-a" }))
+            .toThrow(STUDY_CSV_GRADE_ALLOWED);
+        expect(plan.rows[2].cells.some((cell) => cell.key === "x_ext_id")).toBe(false);
+    });
+
+    it("150 分制缺「满分」列：整次导入阻断（不再静默按 100 写），带行号", () => {
+        const table = [
+            ["日期", "考试名称", "学科", "分数"],
+            ["2026-11-10", "期中", "math", "120"],
+            ["2026-11-10", "期中", "english", "150"],
+        ];
+        const missing = planImport(
+            table,
+            { 0: "date", 1: "exam_name", 2: "subject", 3: "score" },
+            SCORE_COLS,
+            "name",
+            { getName: (row, mapping) => studyCsvName("study-scores", row, mapping), fillDefaults: true },
+        );
+        expect(() => studyCsvDecorateRows("study-scores", missing.rows, { memberAvItemId: "row-a" }))
+            .toThrow(/第 2 行.*满分/);
+        expect(() => studyCsvDecorateRows("study-scores", missing.rows, { memberAvItemId: "row-a" }))
+            .toThrow(/150/);
+
+        const withFull = planImport(
+            [["日期", "考试名称", "学科", "分数", "满分"], ["2026-11-10", "期中", "math", "120", "150"]],
+            { 0: "date", 1: "exam_name", 2: "subject", 3: "score", 4: "full_score" },
+            SCORE_COLS,
+            "name",
+            { getName: (row, mapping) => studyCsvName("study-scores", row, mapping), fillDefaults: true },
+        );
+        const ok = studyCsvDecorateRows("study-scores", withFull.rows, { memberAvItemId: "row-a" });
+        expect(cellOf(ok[0], "score")?.value).toBe("120");
+        expect(cellOf(ok[0], "full_score")?.value).toBe("150");
+        expect(ok[0].warnings.some((warning) => warning.key === "full_score")).toBe(false);
+    });
+
+    it("仅等级行：即使带了旧满分列也不写 full_score（不产生 100 混合态）", () => {
+        const plan = planImport(
+            [["日期", "考试名称", "学科", "等级", "满分"], ["2026-11-10", "月考", "math", "A", "100"]],
+            { 0: "date", 1: "exam_name", 2: "subject", 3: "grade_level", 4: "full_score" },
+            GRADE_COLS,
+            "name",
+            { getName: (row, mapping) => studyCsvName("study-scores", row, mapping), fillDefaults: true },
+        );
+        const decorated = studyCsvDecorateRows("study-scores", plan.rows, { memberAvItemId: "row-a" });
+        expect(cellOf(decorated[0], "grade_level")?.value).toBe("a");
+        expect(cellOf(decorated[0], "full_score")).toBeUndefined();
+    });
+
     it("作业同管道：name/term/member/x_ext_id/exempt 状态", () => {
         const plan = homeworkPlan();
         expect(plan.rows[0].name).toBe("2026-11-10 · 数学 · 作业");

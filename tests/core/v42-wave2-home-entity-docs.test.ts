@@ -58,7 +58,7 @@ import {
 import { exportLedgerCsv } from "@/core/ledger-export";
 import { LaunchpadController } from "@/core/hub/launchpad-controller";
 import { bindDrawerMoreActions } from "@/core/drawer-actions";
-import * as sharecard from "@/core/sharecard";
+import { __registerHomeChunkForTests, __resetHomeChunksForTests } from "@/core/home-chunks/loader";
 import { loadEntityMigrationJournal } from "@/core/entity-migration";
 import { appendEntry } from "@/core/rowlog";
 
@@ -411,6 +411,7 @@ function createFakeWorkspaceHarness() {
 describe("v4.2 Wave 2 小驴管家一物一档 .sy + 3步无损迁移 + 双栈回收站 + 访客脱敏", () => {
     afterEach(() => {
         setTransport(null);
+        __resetHomeChunksForTests();
         vi.restoreAllMocks();
         vi.unstubAllGlobals();
     });
@@ -1190,8 +1191,13 @@ describe("v4.2 Wave 2 小驴管家一物一档 .sy + 3步无损迁移 + 双栈�
     });
 
     it("13. [HOLD-5] 抽屉 PNG 卡片生成与下载在访客态强制脱敏", async () => {
-        const pngSpy = vi.spyOn(sharecard, "renderRecordCardPng").mockResolvedValue(new Blob(["png"]));
-        vi.spyOn(sharecard, "downloadPng").mockImplementation(() => undefined);
+        const pngSpy = vi.fn(async () => new Blob(["png"]));
+        const downloadSpy = vi.fn();
+        __registerHomeChunkForTests("io-tools", {
+            renderRecordCardPng: pngSpy,
+            copyPngToClipboard: vi.fn(async () => false),
+            downloadPng: downloadSpy,
+        });
         const btnMap = new Map<string, any>();
         const mkBtn = (id: string) => {
             const b: any = { id, disabled: false, onclick: null };

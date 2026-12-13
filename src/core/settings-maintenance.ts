@@ -10,6 +10,9 @@ import { localDateKey } from "./hub/rule";
 import { sanitizeHomeSettingsForBackup } from "./vault-adapter";
 import { uiIcon } from "@/ui/icons";
 import type { HomeSettings } from "@/types";
+import { loadHomeChunk } from "./home-chunks/loader";
+
+const loadDemoChunk = () => loadHomeChunk("io-tools");
 
 const errStr = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const errParen = (e: unknown) => (e ? ` (${errStr(e)})` : "");
@@ -691,7 +694,7 @@ export async function executeGenerateDemo(
         return;
     }
     try {
-        const { generateDemoData } = await import("./demo");
+        const { generateDemoData } = await loadDemoChunk();
         const res = await generateDemoData(plugin, plugin.settings, plugin.schemaCatalog ?? {});
         if (res.alreadyPresent) {
             showMessageFn(t("settings.demoExists"), 4000, "info");
@@ -723,7 +726,7 @@ export function executeClearDemo(
     }
     confirm(t("settings.demoClearTitle"), t("settings.demoClearBody"), async () => {
         try {
-            const { clearDemoData } = await import("./demo");
+            const { clearDemoData } = await loadDemoChunk();
             const res = await clearDemoData(plugin, plugin.settings);
             let refreshError: unknown;
             try { await plugin.refreshHub?.(undefined, true); }

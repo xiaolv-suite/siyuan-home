@@ -5,6 +5,7 @@
 
 import type { Reminder } from "@/types";
 import { localDateKey } from "./hub/rule";
+import { tryLoadHomeChunk } from "./home-chunks/loader";
 
 export interface OverviewModalContext {
     plugin: any;
@@ -71,7 +72,9 @@ export async function openLocationSearchModal(ctx: OverviewModalContext): Promis
 export async function openYearlyShareCardModal(ctx: OverviewModalContext): Promise<void> {
     const { plugin, allReminders, t, DialogCls, showMessageFn } = ctx;
     try {
-        const { openYearlyShareCardDialog } = await import("./sharecard-dialog");
+        const chunk = await tryLoadHomeChunk("io-tools", (msg) => showMessageFn(msg, 5000, "error"));
+        if (!chunk) return;
+        const { openYearlyShareCardDialog } = chunk;
         const { renderLedgerAll } = await import("./siyuan");
         const { cellContentText } = await import("./avcell");
         await openYearlyShareCardDialog({

@@ -2,7 +2,6 @@
  * 台账详情抽屉更多操作菜单与快捷键动作绑定器（解耦抽取自 ledger.svelte，促进大文件瘦身）
  */
 
-import { renderRecordCardPng, copyPngToClipboard, downloadPng } from "./sharecard";
 import { formatAsTaskBlock } from "./block-capture";
 import { confirm } from "@/libs/dialog";
 import { buildDuplicateRowValues } from "./ledger-view-model";
@@ -11,6 +10,7 @@ import { homeInline } from "@/libs/notice";
 import { getContactsBridge } from "@/libs/contact-picker";
 import { renderEditableFormFields } from "./record-form";
 import { formatUserKernelError } from "./siyuan-transport";
+import { loadHomeChunk } from "./home-chunks/loader";
 
 const errMsg = (e: unknown) => formatUserKernelError(e);
 
@@ -49,12 +49,14 @@ export function bindDrawerMoreActions(options: BindDrawerMoreActionsOptions): vo
 
     const buildCard = async () => {
         const { safeTitle, safeRows } = await getSafeCardData();
-        return renderRecordCardPng({
+        const { renderRecordCardPng } = await loadHomeChunk("io-tools");
+        const blob = await renderRecordCardPng({
             title: safeTitle,
             moduleLabel: t(`module.${active}`) !== `module.${active}` ? t(`module.${active}`) : active,
             rows: safeRows,
             deepLink: cardDeepLink,
         });
+        return { blob, safeTitle };
     };
 
     // 1. 复制为卡片图片 (PNG)
@@ -64,8 +66,8 @@ export function bindDrawerMoreActions(options: BindDrawerMoreActionsOptions): vo
             closeMore();
             this.disabled = true;
             try {
-                const { safeTitle } = await getSafeCardData();
-                const blob = await buildCard();
+                const { blob, safeTitle } = await buildCard();
+                const { copyPngToClipboard, downloadPng } = await loadHomeChunk("io-tools");
                 const ok = await copyPngToClipboard(blob);
                 if (ok) showMessageFn(t("ledger.copyAsImageOk"), 2500, "info");
                 else {
@@ -87,8 +89,8 @@ export function bindDrawerMoreActions(options: BindDrawerMoreActionsOptions): vo
             closeMore();
             this.disabled = true;
             try {
-                const { safeTitle } = await getSafeCardData();
-                const blob = await buildCard();
+                const { blob, safeTitle } = await buildCard();
+                const { downloadPng } = await loadHomeChunk("io-tools");
                 downloadPng(blob, `${safeTitle.slice(0, 20) || "lvhome"}.png`);
             } catch (e) {
                 showMessageFn(t("ledger.copyAsImageFail").replace(": Downloaded instead", "") + ` (${errMsg(e)})`, 5000, "error");

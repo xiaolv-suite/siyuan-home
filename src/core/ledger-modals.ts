@@ -2,6 +2,8 @@
  * 台账所有专业领域模态框的按需触发器与统一分发中心（解耦抽取自 ledger.svelte，促进大文件瘦身）
  */
 
+import { loadHomeChunk } from "./home-chunks/loader";
+
 export interface LedgerModalContext {
     active: string;
     ref?: { avId?: string; docId?: string; columns?: Record<string, string> };
@@ -560,11 +562,11 @@ export async function openCsvImportModal(ctx: LedgerModalContext): Promise<void>
         const schemaCols = (plugin.schemaCatalog?.[active]?.columns ?? []).filter((c: any) =>
             importableTypes.has(c.type)
             && (!isStudy || (c.key !== "name" && !String(c.key).startsWith("x_"))));
-        const { openCsvImportDialog } = await import("@/core/csv-import-dialog");
+        const ioChunk = await loadHomeChunk("io-tools");
+        const { openCsvImportDialog } = ioChunk;
         let studyOptions: any = {};
         if (isStudy) {
-            const { studyCsvName, studyCsvDecorateRows, studyCsvIdempotency, studyCsvMappingError, studyCsvWideTableError, studyCsvReceiptNote } =
-                await import("@/core/study/study-csv");
+            const { studyCsvName, studyCsvDecorateRows, studyCsvIdempotency, studyCsvMappingError, studyCsvWideTableError, studyCsvReceiptNote } = ioChunk;
             const { resolveStudyChild } = await import("@/core/study/study-context");
             const presetChild = resolveStudyChild(plugin.settings, ctx.filterMemberId ?? "");
             studyOptions = {

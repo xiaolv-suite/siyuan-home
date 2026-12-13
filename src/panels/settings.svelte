@@ -17,6 +17,7 @@
     import SettingsAboutTab from "@/panels/settings-about-tab.svelte";
     import UiIcon from "@/ui/icon.svelte";
     import type { UiIconName } from "@/ui/icons";
+    import { tryLoadHomeChunk } from "@/core/home-chunks/loader";
 
     interface IHomePluginLike {
         i18n: Record<string, unknown>;
@@ -279,7 +280,8 @@
         if (guardGuestAction()) return;
         return import("@/core/settings-maintenance").then((m) => m.exportSettingsJson(plugin, t));
     };
-    const exportHtmlManual = () => import("@/core/offline-manual-exporter").then((m) => m.exportOfflineHtmlManual(plugin, t, showMessage));
+    const exportHtmlManual = () => tryLoadHomeChunk("io-tools", (msg) => showMessage(msg, 5000, "error"))
+        .then((m) => m?.exportOfflineHtmlManual(plugin, t, showMessage));
     const exportDiagnostics = () => {
         if (exportingDiagnostics) return;
         exportingDiagnostics = true;

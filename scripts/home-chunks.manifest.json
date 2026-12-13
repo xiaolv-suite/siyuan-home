@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "builder": "scripts/build-home-chunks.mjs",
+  "pluginVersion": "2026.12.16",
+  "chunks": [
+    {
+      "name": "io-tools",
+      "file": "home-io-tools.js",
+      "bytes": 61156,
+      "gzipBytes": 23072,
+      "sha256": "4d889dd9bce52e258ddaa2a08bb6da04a218605752b0a368738348bde6dda133",
+      "rev": "2026.12.16-4d889dd9bce5",
+      "entry": "src/core/home-chunks/entries/io-tools.ts"
+    },
+    {
+      "name": "vehicle-anniv",
+      "file": "home-vehicle-anniv.js",
+      "bytes": 66124,
+      "gzipBytes": 18576,
+      "sha256": "50035cf2ac4bcbe85687d2a2fab37dd0aca83194cd211b2de292db6e3da822ad",
+      "rev": "2026.12.16-50035cf2ac4b",
+      "entry": "src/core/home-chunks/entries/vehicle-anniv.ts"
+    },
+    {
+      "name": "study",
+      "file": "home-study.js",
+      "bytes": 137616,
+      "gzipBytes": 35376,
+      "sha256": "ab4581513ea7de8f2ab64b30f2bc3fc11986817b22bd7b83d9dbab070898f06b",
+      "rev": "2026.12.16-ab4581513ea7",
+      "entry": "src/core/home-chunks/entries/study.ts"
+    },
+    {
+      "name": "settings-dr",
+      "file": "home-settings-dr.js",
+      "bytes": 173086,
+      "gzipBytes": 45528,
+      "sha256": "14ebd55eec7a94aa0bd74bcdbb1622068afe876c8640af0867211cbfa3fa8297",
+      "rev": "2026.12.16-14ebd55eec7a",
+      "entry": "src/core/home-chunks/entries/settings-dr.ts"
+    },
+    {
+      "name": "quick-flow",
+      "file": "home-quick-flow.js",
+      "bytes": 97870,
+      "gzipBytes": 25107,
+      "sha256": "234cdb1409001fe576dc8e4a27bb714c89bedd23b115ae607bd929196def5b5c",
+      "rev": "2026.12.16-234cdb140900",
+      "entry": "src/core/home-chunks/entries/quick-flow.ts"
+    }
+  ]
+}

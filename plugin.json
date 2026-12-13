@@ -68,6 +68,11 @@
   ],
   "publish": {
     "resources": [
+      "home-io-tools.js",
+      "home-vehicle-anniv.js",
+      "home-study.js",
+      "home-settings-dr.js",
+      "home-quick-flow.js",
       "lv-kit-ai-hub.js",
       "lv-kit-ba-store.js",
       "lv-kit-compass.js",
@@ -79,3 +84,4 @@
     ]
   }
 }
+

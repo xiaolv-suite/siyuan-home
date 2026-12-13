@@ -63,6 +63,7 @@ try {
 const required = [
     "index.js", "index.css", "plugin.json", "icon.png", "preview.png",
     "README.md", "README.en.md", "LICENSE", "kernel.js",
+    "home-io-tools.js", "home-vehicle-anniv.js", "home-study.js", "home-settings-dr.js", "home-quick-flow.js",
     "lv-kit-compass.js", "lv-kit-compass-dock.js", "lv-kit-compass-settings.js",
     "i18n/zh-CN.json", "i18n/en.json",
 ];
@@ -103,6 +104,16 @@ if (relativeRequires.length) {
 const chunkFiles = existsSync(path.join(tmp, "chunks"));
 if (chunkFiles) errors.push("package.zip contains chunks/ directory — forbidden (single-file bundle only)");
 
+// 5b. Wave H0 懒分包：必须是 0-require IIFE，且能通过 __LV_HOME_CHUNKS__ 注册
+for (const chunk of ["home-io-tools.js", "home-vehicle-anniv.js", "home-study.js", "home-settings-dr.js", "home-quick-flow.js"]) {
+    const file = path.join(tmp, chunk);
+    if (!existsSync(file)) continue;
+    const code = readFileSync(file, "utf8");
+    if (/\brequire\s*\(/.test(code)) errors.push(`${chunk} contains require() — IIFE chunks must not require`);
+    if (/\beval\s*\(|new\s+Function\b/.test(code)) errors.push(`${chunk} contains eval/new Function`);
+    if (!code.includes("__LV_HOME_CHUNKS__")) errors.push(`${chunk} does not register __LV_HOME_CHUNKS__`);
+}
+
 // 6. Svelte 5 props getter 响应式守卫：严禁 Terser 开启 pure_getters:true 把 `void $$props.version` 剔除
 if (!/\.version/.test(bundledJs)) {
     errors.push("index.js missing `.version` prop getter access — Terser pure_getters:true may have stripped Svelte 5 reactive dependency tracking");
@@ -121,3 +132,4 @@ if (errors.length) {
 }
 console.log(`smoke test OK: zip ${mb.toFixed(2)} MB, all required files present, no leaks`);
 rmSync(tmp, { recursive: true, force: true });
+

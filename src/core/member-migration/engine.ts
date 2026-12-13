@@ -460,6 +460,7 @@ export async function executeMemberMigration(
                     throw error;
                 }
                 const rows = new Map(raw.rows.map((row) => [row.itemID, row]));
+                let sinceCheckpoint = 0;
                 for (const rewrite of pending) {
                     const row = rows.get(rewrite.site.rowItemID);
                     const current = row ? cellBlockIds(row.cells?.[rewrite.site.keyID]) : [];
@@ -486,6 +487,11 @@ export async function executeMemberMigration(
                     });
                     rewrittenCells += 1;
                     rewrite.done = true;
+                    // 每 50 格落一次 journal（doc#164 S3：分批可续传）
+                    if (++sinceCheckpoint >= 50) {
+                        journal = await saveJournal(host, journal);
+                        sinceCheckpoint = 0;
+                    }
                 }
                 // 逐表回读验真
                 const afterRaw = await host.readAv(avId, avBlockId);

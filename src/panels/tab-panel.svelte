@@ -176,8 +176,8 @@
         if (CaptureView) return;
         const request = ++captureLoadRequest;
         try {
-            const module = await import("./quick-capture.svelte");
-            if (request === captureLoadRequest) CaptureView = module.default as unknown as Component<CaptureProps>;
+            const module = await loadHomeChunk("quick-flow");
+            if (request === captureLoadRequest) CaptureView = module.QuickCapture as unknown as Component<CaptureProps>;
         } catch (error) {
             if (request === captureLoadRequest) showMessage(String(error), 5000, "error");
         }
@@ -734,4 +734,3 @@
         <CaptureView {plugin} {t} {version} bind:open={captureOpen} />
     {/if}
 </div>
-

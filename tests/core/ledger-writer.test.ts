@@ -26,6 +26,20 @@ describe("ledger-writer 写入网关", () => {
         expect(toLedgerCell("relation", "m-unlinked", members)).toBeNull();
     });
 
+    it("标签列：字符串按分隔符拆成多标签，数组去重，空值不误写", () => {
+        expect(toLedgerCell("mSelect", "出差, 礼物，家庭、读书")).toEqual({
+            type: "mSelect",
+            mSelect: [{ content: "出差" }, { content: "礼物" }, { content: "家庭" }, { content: "读书" }],
+        });
+        expect(toLedgerCell("mSelect", ["a", " a ", "b"])).toEqual({
+            type: "mSelect",
+            mSelect: [{ content: "a" }, { content: "b" }],
+        });
+        // 负向：空值默认跳过（不产生标签）；显式清空空串才写空数组
+        expect(toLedgerCell("mSelect", "")).toBeNull();
+        expect(toLedgerCell("mSelect", "", undefined, { clearEmpty: true })).toEqual({ type: "mSelect", mSelect: [] });
+    });
+
     it("建行后显式写名称列，并按 schema 类型写各字段；跳过空值", async () => {
         const addRowFn = vi.fn(async () => "row-1");
         const writes: Array<[string, unknown]> = [];

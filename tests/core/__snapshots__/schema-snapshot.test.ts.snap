@@ -122,6 +122,7 @@ exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
       "type": "relation",
     },
     {
+      "allowCustom": true,
       "key": "category",
       "labelKey": "field.category",
       "options": [
@@ -720,6 +721,7 @@ exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
       "type": "relation",
     },
     {
+      "allowCustom": true,
       "key": "category",
       "labelKey": "field.category",
       "options": [
@@ -850,6 +852,7 @@ exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
       "type": "relation",
     },
     {
+      "allowCustom": true,
       "key": "category",
       "labelKey": "field.category",
       "options": [
@@ -954,6 +957,7 @@ exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
       "type": "relation",
     },
     {
+      "allowCustom": true,
       "key": "category",
       "labelKey": "field.category",
       "options": [
@@ -1061,6 +1065,7 @@ exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
       "type": "relation",
     },
     {
+      "allowCustom": true,
       "key": "category",
       "labelKey": "field.category",
       "options": [
@@ -1213,6 +1218,7 @@ exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
       "type": "relation",
     },
     {
+      "allowCustom": true,
       "key": "category",
       "labelKey": "field.category",
       "options": [
@@ -1370,6 +1376,7 @@ exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
       "type": "relation",
     },
     {
+      "allowCustom": true,
       "key": "category",
       "labelKey": "field.category",
       "options": [
@@ -1486,6 +1493,7 @@ exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
       "type": "relation",
     },
     {
+      "allowCustom": true,
       "key": "category",
       "labelKey": "field.category",
       "options": [
@@ -1605,6 +1613,7 @@ exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
       "type": "relation",
     },
     {
+      "allowCustom": true,
       "key": "category",
       "labelKey": "field.category",
       "options": [
@@ -1699,6 +1708,7 @@ exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
       "type": "relation",
     },
     {
+      "allowCustom": true,
       "key": "category",
       "labelKey": "field.category",
       "options": [
@@ -1777,6 +1787,7 @@ exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
       "type": "text",
     },
     {
+      "allowCustom": true,
       "key": "category",
       "labelKey": "field.category",
       "options": [
@@ -1865,6 +1876,7 @@ exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
       "type": "relation",
     },
     {
+      "allowCustom": true,
       "key": "category",
       "labelKey": "field.category",
       "options": [
@@ -1978,6 +1990,7 @@ exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
       "type": "relation",
     },
     {
+      "allowCustom": true,
       "key": "category",
       "labelKey": "field.category",
       "options": [
@@ -2047,6 +2060,7 @@ exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
       "type": "relation",
     },
     {
+      "allowCustom": true,
       "key": "category",
       "labelKey": "field.category",
       "options": [
@@ -2117,6 +2131,7 @@ exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
       "type": "relation",
     },
     {
+      "allowCustom": true,
       "key": "category",
       "labelKey": "field.category",
       "options": [
@@ -2501,6 +2516,7 @@ exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
       "type": "relation",
     },
     {
+      "allowCustom": true,
       "key": "category",
       "labelKey": "field.category",
       "options": [
@@ -2637,6 +2653,7 @@ exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
       "type": "text",
     },
     {
+      "allowCustom": true,
       "key": "category",
       "labelKey": "field.category",
       "options": [
@@ -2806,6 +2823,7 @@ exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
       "type": "relation",
     },
     {
+      "allowCustom": true,
       "key": "category",
       "labelKey": "field.category",
       "options": [
@@ -2887,6 +2905,7 @@ exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
       "type": "relation",
     },
     {
+      "allowCustom": true,
       "key": "category",
       "labelKey": "field.category",
       "options": [
@@ -2952,6 +2971,7 @@ exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
       "type": "relation",
     },
     {
+      "allowCustom": true,
       "key": "category",
       "labelKey": "field.category",
       "options": [
@@ -2995,6 +3015,7 @@ exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
       "type": "text",
     },
     {
+      "allowCustom": true,
       "key": "category",
       "labelKey": "field.category",
       "options": [
@@ -3039,6 +3060,7 @@ exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
       "type": "text",
     },
     {
+      "allowCustom": true,
       "key": "category",
       "labelKey": "field.category",
       "options": [
@@ -3094,6 +3116,7 @@ exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
       "type": "relation",
     },
     {
+      "allowCustom": true,
       "key": "category",
       "labelKey": "field.category",
       "options": [
@@ -3200,6 +3223,7 @@ exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
       "type": "relation",
     },
     {
+      "allowCustom": true,
       "key": "category",
       "labelKey": "field.category",
       "options": [
@@ -3317,6 +3341,7 @@ exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
       "type": "relation",
     },
     {
+      "allowCustom": true,
       "key": "category",
       "labelKey": "field.category",
       "options": [

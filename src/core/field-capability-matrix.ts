@@ -26,6 +26,7 @@ const QUICK_CAPTURE_COLUMN_TYPES: ReadonlySet<string> = new Set([
     "number",
     "date",
     "select",
+    "mSelect",
     "relation",
     "url",
     "checkbox",
@@ -37,6 +38,7 @@ const INLINE_EDIT_COLUMN_TYPES: ReadonlySet<string> = new Set([
     "date",
     "checkbox",
     "select",
+    "mSelect",
     "url",
     "block",
 ]);
@@ -47,6 +49,7 @@ const CSV_IMPORT_COLUMN_TYPES: ReadonlySet<string> = new Set([
     "date",
     "checkbox",
     "select",
+    "mSelect",
 ]);
 
 export interface FieldCapabilityEntry {
@@ -58,6 +61,8 @@ export interface FieldCapabilityEntry {
     supportsQuickCapture: boolean;
     supportsInlineEdit: boolean;
     supportsCsvImport: boolean;
+    /** 「分类」类字段：允许输入枚举外新值（写入走内核原生 select，自动新建选项） */
+    supportsCustomOption: boolean;
     hasSelectOptions: boolean;
 }
 
@@ -75,7 +80,7 @@ export interface ModuleFieldCapabilitySummary {
 
 export function getFieldCapability(
     moduleId: string,
-    col: Pick<ColumnDef, "key" | "type" | "options">,
+    col: Pick<ColumnDef, "key" | "type" | "options" | "allowCustom">,
 ): FieldCapabilityEntry {
     let editSurface: FieldEditCapability = "native-only";
     let specializedHandler: string | undefined;
@@ -107,6 +112,7 @@ export function getFieldCapability(
         supportsQuickCapture: QUICK_CAPTURE_COLUMN_TYPES.has(col.type) && !(col.type === "relation" && col.key !== "member"),
         supportsInlineEdit: INLINE_EDIT_COLUMN_TYPES.has(col.type),
         supportsCsvImport: CSV_IMPORT_COLUMN_TYPES.has(col.type),
+        supportsCustomOption: col.type === "select" && Boolean(col.allowCustom),
         hasSelectOptions: (col.type === "select" || col.type === "mSelect") && Boolean(col.options?.length),
     };
 }

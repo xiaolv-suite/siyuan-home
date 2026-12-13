@@ -61,6 +61,30 @@ describe("快速记录字段契约", () => {
         expect(validateCaptureInput({ key: "date", type: "date" }, "2026-02-28")).toBeUndefined();
     });
 
+    it("分类 allowCustom 允许枚举外新值；封闭字段仍按枚举拦截", () => {
+        const categoryCustom = { key: "category", type: "select" as const, options: ["digital"], allowCustom: true };
+        expect(validateCaptureInput(categoryCustom, "电子产品")).toBeUndefined();
+        expect(validateCaptureInput(categoryCustom, "digital")).toBeUndefined();
+        // 负向：周期/状态等封闭字段不因分类放开而失守
+        expect(validateCaptureInput({ key: "cycle", type: "select", options: ["month", "year"] }, "两周")).toBe("option");
+    });
+
+    it("完整新建表单支持标签列，快速记录仍不暴露标签控件", () => {
+        const tagsSchema = {
+            columns: [
+                { key: "name", type: "text" as const },
+                { key: "tags", type: "mSelect" as const },
+            ],
+            capture: ["name"],
+        };
+        expect(getFormFields(tagsSchema).map((f) => f.key)).toEqual(["name", "tags"]);
+        expect(getCaptureFields(tagsSchema).map((f) => f.key)).toEqual(["name"]);
+        expect(captureCellValue({ key: "tags", type: "mSelect" }, "出差,礼物")).toEqual({
+            type: "mSelect",
+            mSelect: [{ content: "出差" }, { content: "礼物" }],
+        });
+    });
+
     it("按思源列类型编码，不把复选框和关系误存成文本", () => {
         expect(captureCellValue({ key: "lunar", type: "checkbox" }, true)).toEqual({ type: "checkbox", checkbox: { checked: true } });
         expect(captureCellValue({ key: "member", type: "relation" }, "member-row")).toEqual({

@@ -1,0 +1,60 @@
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { SCHEMA_CATALOG } from "@/core/schema";
+import { getFieldCapability } from "@/core/field-capability-matrix";
+
+const read = (rel: string) => readFileSync(fileURLToPath(new URL(`../../${rel}`, import.meta.url)), "utf8");
+
+describe("字段编辑面收口（标签可编辑 / 分类自定义 / 防清空）", () => {
+    it("抽屉与行内编辑白名单都放行 mSelect（标签不再只读）", () => {
+        const drawer = read("src/core/ledger-detail-drawer.ts");
+        const inline = read("src/core/inline-edit.ts");
+        expect(drawer).toMatch(/const EDITABLE = new Set\(\[[^\]]*"mSelect"/);
+        expect(inline).toMatch(/const EDITABLE = new Set\(\[[^\]]*"mSelect"/);
+        // 两处编辑器共享同一标签实现，避免行为漂移
+        expect(drawer).toContain("renderTagChips");
+        expect(inline).toContain("renderTagEditor");
+    });
+
+    it("分类字段标记 allowCustom，封闭字段（status/cycle/direction）不标记", () => {
+        for (const [moduleId, schema] of Object.entries(SCHEMA_CATALOG)) {
+            for (const col of schema.columns) {
+                if (col.key === "category") expect(col.allowCustom, `${moduleId}.category`).toBe(true);
+            }
+            for (const col of schema.columns) {
+                if (["status", "cycle", "direction"].includes(col.key)) {
+                    expect(col.allowCustom, `${moduleId}.${col.key}`).toBeFalsy();
+                }
+            }
+        }
+        const category = SCHEMA_CATALOG["assets-real"].columns.find((c) => c.key === "category")!;
+        const status = SCHEMA_CATALOG["assets-real"].columns.find((c) => c.key === "status")!;
+        expect(getFieldCapability("assets-real", category).supportsCustomOption).toBe(true);
+        expect(getFieldCapability("assets-real", status).supportsCustomOption).toBe(false);
+    });
+
+    it("能力矩阵：mSelect 在行内编辑与 CSV 导入均受支持（消灭漏报）", () => {
+        const tags = { key: "tags", type: "mSelect" as const };
+        const cap = getFieldCapability("assets-real", tags);
+        expect(cap.supportsInlineEdit).toBe(true);
+        expect(cap.supportsCsvImport).toBe(true);
+        expect(cap.editSurface).toBe("generic-form");
+    });
+
+    it("新建记录「更多字段」提供标签编辑器与分类 combobox", () => {
+        const more = read("src/panels/screens/ledger-record-more.svelte");
+        expect(more).toContain("use:tagEditor");
+        expect(more).toContain("e.allowCustom");
+        expect(more).toContain("datalist");
+        const modal = read("src/panels/screens/ledger-record-modal.svelte");
+        expect(modal).toContain("e.allowCustom");
+        expect(modal).toContain("datalist");
+    });
+
+    it("移动端 390/触屏：标签 chips 触达高度 ≥ 44px", () => {
+        const scss = read("src/styles/design-system.scss");
+        expect(scss).toMatch(/\.lv-inline-mselect \.lv-preset-tag[\s\S]{0,120}min-height:\s*44px/);
+        expect(scss).toContain(".lv-combo-select");
+    });
+});

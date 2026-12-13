@@ -8,6 +8,9 @@ export const CAPTURE_INPUT_TYPES = new Set([
     "text", "number", "date", "select", "relation", "url", "checkbox",
 ]);
 
+/** 完整新建记录表单的控件类型：比快速记录多 mSelect（标签编辑器只在完整表单提供）。 */
+const FORM_INPUT_TYPES = new Set([...CAPTURE_INPUT_TYPES, "mSelect"]);
+
 export function getCaptureFields(schema?: Pick<ModuleSchema, "columns" | "capture">): ColumnDef[] {
     if (!schema?.capture?.length) return [];
     return schema.capture
@@ -17,7 +20,7 @@ export function getCaptureFields(schema?: Pick<ModuleSchema, "columns" | "captur
 
 /** Full scalar form set; capture remains only the compact, high-frequency subset. */
 export function getFormFields(schema?: Pick<ModuleSchema, "columns">): ColumnDef[] {
-    return schema?.columns.filter((column) => CAPTURE_INPUT_TYPES.has(column.type)) ?? [];
+    return schema?.columns.filter((column) => FORM_INPUT_TYPES.has(column.type)) ?? [];
 }
 
 /** 独立返回快速记录中可挂载拍照/上传的附件列（优先按 schema.capture 顺序），不影响 CAPTURE_INPUT_TYPES 契约。 */
@@ -103,7 +106,8 @@ export function validateCaptureInput(field: ColumnDef, value: unknown): CaptureI
             return "url";
         }
     }
-    if (field.type === "select" && field.options?.length && !field.options.includes(String(value))) return "option";
+    // 分类类字段 allowCustom：允许枚举外新值（内核会自动新建选项），不按封闭枚举拦截。
+    if (field.type === "select" && !field.allowCustom && field.options?.length && !field.options.includes(String(value))) return "option";
     return undefined;
 }
 
@@ -125,6 +129,11 @@ export function captureCellValue(field: ColumnDef, value: unknown): unknown | un
         case "number": return { type: "number", number: { content: Number(value), isNotEmpty: true } };
         case "url": return { type: "url", url: { content: String(value) } };
         case "checkbox": return { type: "checkbox", checkbox: { checked: value === true } };
+        case "mSelect": {
+            const rawList = Array.isArray(value) ? value : String(value).split(/[,，、;；]+/);
+            const list = Array.from(new Set(rawList.map((v) => String(v ?? "").trim()).filter(Boolean)));
+            return list.length ? { type: "mSelect", mSelect: list.map((content) => ({ content })) } : undefined;
+        }
         default: return { type: "text", text: { content: String(value) } };
     }
 }

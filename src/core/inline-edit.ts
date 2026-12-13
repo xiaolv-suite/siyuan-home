@@ -5,6 +5,8 @@
 import { setCellResilient } from "./siyuan";
 import { cellValue, extractPrimaryBlockBinding, normalizeSelectValue } from "./avcell";
 import { optLabel } from "./format";
+import { buildSelectEditor, mergeSelectOptions } from "./select-options";
+import { renderTagEditor, type TagEditorHandle } from "./tag-editor";
 
 export interface InlineEditOptions {
     col: any;
@@ -18,6 +20,8 @@ export interface InlineEditOptions {
     t: (k: string) => string;
     rawFromValueFn: (type: string, cell: any) => any;
     showMessageFn: (msg: string, timeout?: number, type?: string) => void;
+    /** 台账真实列选项（renderAttributeView 的 view.columns[].options），与 schema 枚举合并使用 */
+    liveOptions?: string[];
     hasContactsBridge?: boolean;
     onPickContact?: (callback: (picked: string) => void) => void;
     DialogCls?: any;
@@ -26,8 +30,8 @@ export interface InlineEditOptions {
 
 export function beginInlineEdit(options: InlineEditOptions): void {
     if (typeof document === "undefined") return;
-    const { col, keyID, line, valueEl, row, ref, active, plugin, t, rawFromValueFn, showMessageFn, hasContactsBridge, onPickContact, DialogCls, onSaveSuccess } = options;
-    const EDITABLE = new Set(["text", "number", "date", "checkbox", "select", "url", "block"]);
+    const { col, keyID, line, valueEl, row, ref, active, plugin, t, rawFromValueFn, showMessageFn, liveOptions, hasContactsBridge, onPickContact, DialogCls, onSaveSuccess } = options;
+    const EDITABLE = new Set(["text", "number", "date", "checkbox", "select", "mSelect", "url", "block"]);
     if (col.type === "relation") {
         // relation 没有通用行内控件：成员列交给专用选择器，其它关系列保持只读（换证链等有独立入口）。
         if (col.key === "member" && DialogCls && line.dataset.lvEditing !== "true") {
@@ -64,15 +68,33 @@ export function beginInlineEdit(options: InlineEditOptions): void {
     editor.className = "lv-inline-editor";
 
     let control: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+    let controlHost: HTMLElement | undefined;
+    let tagHandle: TagEditorHandle | null = null;
     const longText = col.type === "text" && /(^|_)(note|memo|description|remark|address)($|_)/i.test(String(col.key));
 
-    if (col.type === "select") {
-        const select = document.createElement("select");
-        select.className = "b3-select lv-inline-input";
-        select.add(new Option("", ""));
-        for (const opt of col.options ?? []) select.add(new Option(optLabel(t, col.key, opt), String(opt)));
-        select.value = String(current ?? "");
-        control = select;
+    if (col.type === "mSelect") {
+        const host = document.createElement("div");
+        host.className = "lv-inline-mselect";
+        tagHandle = renderTagEditor(host, {
+            colKey: col.key,
+            t,
+            value: Array.isArray(current) ? current : [],
+            doc: document,
+        });
+        control = (tagHandle?.input ?? host) as HTMLInputElement;
+        controlHost = host;
+    } else if (col.type === "select") {
+        // 选项 = schema 枚举 ∪ 表里真实选项 ∪ 当前值：当前值不在枚举时仍显示且保存不清空。
+        const editor = buildSelectEditor(document, {
+            colKey: col.key,
+            t,
+            options: mergeSelectOptions(col.options, liveOptions, current),
+            value: current,
+            allowCustom: Boolean(col.allowCustom),
+            className: "b3-select lv-inline-input",
+        });
+        control = editor.control as HTMLSelectElement | HTMLInputElement;
+        controlHost = editor.element;
     } else if (longText) {
         const area = document.createElement("textarea");
         area.className = "b3-text-field lv-inline-textarea";
@@ -102,9 +124,9 @@ export function beginInlineEdit(options: InlineEditOptions): void {
     cancel.className = "b3-button b3-button--text lv-btn-text-sm";
     cancel.textContent = t("cancel");
     actions.append(save, cancel);
-    editor.append(control);
+    editor.append(controlHost ?? control);
 
-    if ((col.key === "contact" || (active === "favors" && col.key === "person")) && control instanceof HTMLInputElement && hasContactsBridge && onPickContact) {
+    if ((col.key === "contact" || (active === "favors" && col.key === "person")) && String((control as any).tagName) === "INPUT" && hasContactsBridge && onPickContact) {
         const pick = document.createElement("button");
         pick.type = "button";
         pick.className = "b3-button b3-button--outline lv-btn-text-sm";
@@ -127,29 +149,40 @@ export function beginInlineEdit(options: InlineEditOptions): void {
     cancel.onclick = restore;
 
     const inlineValue = (ctrl: any) => {
-        if (ctrl instanceof HTMLInputElement && ctrl.type === "checkbox") return ctrl.checked;
+        if (ctrl?.type === "checkbox") return ctrl.checked;
         return ctrl.value;
     };
 
     const saveInline = async () => {
         if (save.disabled) return;
-        const value = inlineValue(control);
+        const value = tagHandle ? tagHandle.get() : inlineValue(control);
         if (col.type === "number" && value !== "" && !Number.isFinite(Number(value))) {
             showMessageFn(t("ledger.logInvalid"), 3000, "error");
             control.focus();
             return;
         }
         const original = rawFromValueFn(effectiveType, row.cells[keyID]);
-        const same = col.type === "checkbox" ? value === original : String(value) === String(original);
+        const rawValue = String(value ?? "").trim();
+        const knownOptions = mergeSelectOptions(col.options, liveOptions);
+        const normalizedVal = col.type === "select"
+            ? (normalizeSelectValue(rawValue, { ...col, options: knownOptions }, {
+                // 只有清空才回落到默认值；非空未知值原样保留（并补进选项），绝不改动已有值。
+                fallbackToDefault: rawValue === "" && col.default !== undefined,
+                preserveUnknown: true,
+                labelOf: (opt: string) => optLabel(t, col.key, opt),
+            }) ?? rawValue)
+            : value;
+        const same = col.type === "checkbox"
+            ? value === original
+            : col.type === "mSelect"
+                ? JSON.stringify(Array.isArray(value) ? value : []) === JSON.stringify(Array.isArray(original) ? original : [])
+                : String(normalizedVal) === String(original);
         if (same) { restore(); return; }
 
         save.disabled = true;
         cancel.disabled = true;
         control.disabled = true;
         try {
-            const normalizedVal = col.type === "select"
-                ? (normalizeSelectValue(value, col, { fallbackToDefault: col.default !== undefined }) ?? value)
-                : value;
             const binding = effectiveType === "block"
                 ? extractPrimaryBlockBinding(row.cells[keyID], row.itemID)
                 : undefined;
@@ -190,7 +223,8 @@ export function beginInlineEdit(options: InlineEditOptions): void {
         /* IME 合成期让路：Enter 属确认选字，误触会以拼音半成品保存。 */
         if (event.isComposing || event.keyCode === 229) return;
         if (event.key === "Escape") { event.preventDefault(); restore(); }
-        else if (event.key === "Enter" && (!(control instanceof HTMLTextAreaElement) || event.ctrlKey || event.metaKey)) {
+        else if (!tagHandle && event.key === "Enter" && (String((control as any).tagName) !== "TEXTAREA" || event.ctrlKey || event.metaKey)) {
+            // 标签编辑器自带「回车提交标签」，不在这里整格保存。
             event.preventDefault();
             void saveInline();
         }

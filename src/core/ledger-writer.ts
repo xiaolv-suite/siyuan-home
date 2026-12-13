@@ -64,7 +64,9 @@ export function toLedgerCell(
             if (clear) return selectCellValue("");
             return typeof raw === "string" && raw ? selectCellValue(raw) : null;
         case "mSelect": {
-            const list = (Array.isArray(raw) ? raw : [raw]).map((v) => String(v ?? "").trim()).filter(Boolean);
+            // 字符串按 , ， 、 ; ； 拆分为多标签；数组原样清洗去重。
+            const rawList = Array.isArray(raw) ? raw : typeof raw === "string" ? raw.split(/[,，、;；]+/) : [];
+            const list = Array.from(new Set(rawList.map((v) => String(v ?? "").trim()).filter(Boolean)));
             if (!list.length) return clear ? { type: "mSelect", mSelect: [] } : null;
             return { type: "mSelect", mSelect: list.map((content) => ({ content })) };
         }

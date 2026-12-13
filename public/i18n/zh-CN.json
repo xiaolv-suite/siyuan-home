@@ -831,6 +831,8 @@
   "ledger.switchLedger": "切换台账",
   "ledger.inlineEditHint": "点击字段值即可编辑",
   "ledger.detailEmpty": "点击填写",
+  "ledger.tagInputPlaceholder": "输入标签后回车或用逗号分隔",
+  "ledger.categoryCustomPlaceholder": "选择或输入新分类",
   "ledger.detailEditAll": "编辑全部",
   "ledger.detailMore": "更多",
   "ledger.subtitle": "模块台账（思源数据库，行即条目）",

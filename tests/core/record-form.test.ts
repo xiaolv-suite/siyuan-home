@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { renderEditableFormFields } from "@/core/record-form";
+import { findAll, makeElement, makeFakeDocument } from "../helpers/fake-dom";
 
 function makeEl(tag = "div"): any {
     const el: any = {
@@ -88,6 +89,85 @@ describe("record-form (详情抽屉动态编辑表单控件生成器)", () => {
             expect(chipsHost).toBeTruthy();
             chipsHost.children[2].onclick();
             expect(memberInput.get()).toEqual(["mem-1", "mem-2"]);
+        } finally {
+            if (originalDoc !== undefined) (globalThis as any).document = originalDoc;
+            else delete (globalThis as any).document;
+        }
+    });
+
+    it("「编辑全部」标签列复用标签编辑器；分类为 combobox；状态仍是闭集下拉", () => {
+        const originalDoc = (globalThis as any).document;
+        (globalThis as any).document = makeFakeDocument();
+        try {
+            const container = makeElement("div");
+            const inputs = renderEditableFormFields({
+                container,
+                active: "assets-real",
+                schemaCols: [
+                    { key: "tags", type: "mSelect" },
+                    { key: "category", type: "select", options: ["digital", "appliance"], allowCustom: true },
+                    { key: "status", type: "select", options: ["inuse", "idle"], default: "inuse" },
+                ],
+                columns: { tags: "c-tags", category: "c-cat", status: "c-status" },
+                rowCells: {
+                    "c-tags": { type: "mSelect", mSelect: [{ content: "读书" }] },
+                    "c-cat": { type: "select", mSelect: [{ content: "digital" }] },
+                    "c-status": { type: "select", mSelect: [{ content: "inuse" }] },
+                },
+                avCols: [{ id: "c-cat", type: "select", options: [{ name: "digital" }, { name: "native_new" }] }],
+                t: (k) => (k === "field.category.opt.digital" ? "数码" : k),
+                rawFromValueFn: (type, cell) => type === "mSelect"
+                    ? (cell?.mSelect ?? []).map((o: any) => o.content)
+                    : (cell?.mSelect?.[0]?.content ?? ""),
+            });
+
+            expect(inputs.map((entry) => entry.colKey)).toEqual(["tags", "category", "status"]);
+
+            const tagsInput = inputs.find((entry) => entry.colKey === "tags")!;
+            expect(tagsInput.get()).toEqual(["读书"]);
+            const tagTextInput = findAll(container.children[0], "input")[0];
+            expect(tagTextInput).toBeTruthy();
+            expect(String(tagTextInput.placeholder)).toContain("标签");
+            tagTextInput.value = "出差，礼物";
+            tagTextInput.dispatch("keydown", { key: "Enter" });
+            expect(tagsInput.get()).toEqual(["读书", "出差", "礼物"]);
+
+            // 分类：combobox（input），且能选到表内原生新增的选项
+            const categoryCol = container.children[1];
+            const categoryInput = findAll(categoryCol, "input")[0];
+            expect(categoryInput).toBeTruthy();
+            expect(categoryInput.attributes.list).toBeTruthy();
+            const categoryList = findAll(categoryCol, "datalist")[0];
+            expect(categoryList.children.map((o: any) => o.value)).toContain("native_new");
+            expect(findAll(categoryCol, "select")).toHaveLength(0);
+
+            // 负向：状态列仍是 select，没有自由输入
+            const statusCol = container.children[2];
+            expect(findAll(statusCol, "select")).toHaveLength(1);
+            expect(findAll(statusCol, "input")).toHaveLength(0);
+        } finally {
+            if (originalDoc !== undefined) (globalThis as any).document = originalDoc;
+            else delete (globalThis as any).document;
+        }
+    });
+
+    it("「编辑全部」select 当前值不在选项表时不丢值（补齐为可选项）", () => {
+        const originalDoc = (globalThis as any).document;
+        (globalThis as any).document = makeFakeDocument();
+        try {
+            const container = makeElement("div");
+            const inputs = renderEditableFormFields({
+                container,
+                active: "assets-real",
+                schemaCols: [{ key: "category", type: "select", options: ["digital"], allowCustom: true }],
+                columns: { category: "c-cat" },
+                rowCells: { "c-cat": { type: "select", mSelect: [{ content: "旧分类" }] } },
+                t: (k) => k,
+                rawFromValueFn: (_type, cell) => cell?.mSelect?.[0]?.content ?? "",
+            });
+            const input = findAll(container, "input")[0];
+            expect(input.value).toBe("旧分类");
+            expect(inputs[0].get()).toBe("旧分类");
         } finally {
             if (originalDoc !== undefined) (globalThis as any).document = originalDoc;
             else delete (globalThis as any).document;

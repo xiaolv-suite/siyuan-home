@@ -285,6 +285,8 @@ export interface RenderDrawerEditModeOptions {
     plugin: any;
     t: (k: string) => string;
     rawFromValueFn: (type: string, cell: any) => any;
+    /** 台账真实列清单（renderAttributeView 的 view.columns）：select 选项合并用 */
+    avCols?: any[];
     showMessageFn: (msg: string, timeout?: number, type?: string) => void;
     pickFromContactsFn?: (callback: (snapshot: string) => void) => void;
     onCancel: () => void;
@@ -304,6 +306,7 @@ export function renderDrawerEditMode(options: RenderDrawerEditModeOptions): void
         plugin,
         t,
         rawFromValueFn,
+        avCols = [],
         showMessageFn,
         pickFromContactsFn,
         onCancel,
@@ -329,6 +332,7 @@ export function renderDrawerEditMode(options: RenderDrawerEditModeOptions): void
         rawFromValueFn,
         hasContactsBridge: Boolean(getContactsBridge()),
         onPickContact: pickFromContactsFn,
+        avCols,
     });
 
     const errorBox = document.createElement("div");

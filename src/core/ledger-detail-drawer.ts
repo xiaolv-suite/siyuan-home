@@ -8,7 +8,8 @@ import type { ActivityTarget } from "./activity";
 import { selectCellContent } from "./avcell";
 import { getCertificateProfile } from "./schema";
 import { maskCredentialNumber, maskIdNumber, parseIdNumber } from "./idcard";
-import { AMOUNT_KEYS, formatAmount, SENSITIVE_ID_KEYS, SENSITIVE_CREDENTIAL_KEYS } from "./format";
+import { AMOUNT_KEYS, formatAmount, optLabel, SENSITIVE_ID_KEYS, SENSITIVE_CREDENTIAL_KEYS } from "./format";
+import { liveSelectOptions } from "./select-options";
 import { localDateKey } from "./hub/rule";
 import { blockDeepLink } from "./qr";
 import { openContactPicker, getContactsBridge } from "@/libs/contact-picker";
@@ -104,7 +105,7 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
     const activeCertFields = active === "certs" ? new Set(getCertificateProfile(rowCategory).fieldKeys) : null;
     const schemaCols: any[] = (plugin.schemaCatalog?.[active]?.columns ?? []).filter((col: any) =>
         active !== "certs" || !String(col.key).startsWith("x_cert_") || activeCertFields?.has(col.key));
-    const EDITABLE = new Set(["text", "number", "date", "select", "url", "checkbox", "block"]);
+    const EDITABLE = new Set(["text", "number", "date", "select", "mSelect", "url", "checkbox", "block"]);
     const colLabel = (col: any) => (t(`field.${col.key}`) !== `field.${col.key}` ? t(`field.${col.key}`) : col.key);
 
     function labelSpan(col: any) {
@@ -117,6 +118,19 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
     function inlineEditHint(): string {
         const translated = t("ledger.inlineEditHint");
         return translated === "ledger.inlineEditHint" ? "点击字段值即可编辑" : translated;
+    }
+
+    /** 标签值在详情里以只读 chips 展示（点击进入行内编辑器再增删）。 */
+    function renderTagChips(host: HTMLElement, tags: string[], colKey: string) {
+        host.textContent = "";
+        host.classList.add("lv-chips-wrap");
+        for (const tag of Array.from(new Set(tags))) {
+            const chip = document.createElement("span");
+            chip.className = "lv-preset-tag";
+            chip.textContent = optLabel(t, colKey, tag);
+            chip.title = tag;
+            host.appendChild(chip);
+        }
     }
 
     function rawFromValue(type: string, v: any): any {
@@ -181,6 +195,7 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
                 plugin,
                 t,
                 rawFromValueFn: rawFromValue,
+                liveOptions: liveSelectOptions(avCols, keyID),
                 showMessageFn,
                 hasContactsBridge: Boolean(getContactsBridge()),
                 onPickContact: pickFromContacts,
@@ -463,7 +478,10 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
                     }
                 }
             }
-            const fieldEmpty = isDrawerFieldEmpty(String(v.textContent ?? ""), t("ledger.detailEmpty"));
+            const plainText = String(v.textContent ?? "");
+            const tagValues: string[] = col.type === "mSelect" ? rawFromValue("mSelect", cell) : [];
+            if (tagValues.length > 0) renderTagChips(v, tagValues, col.key);
+            const fieldEmpty = isDrawerFieldEmpty(tagValues.length > 0 ? tagValues.join(", ") : plainText, t("ledger.detailEmpty"));
             if (col.type === "relation" && col.key === "member") {
                 if (fieldEmpty) {
                     v.textContent = t("ledger.detailEmpty");
@@ -561,7 +579,10 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
             const v = document.createElement("span");
             v.className = "lv-word-break";
             v.textContent = cellTextFn(row.cells[c.id]);
-            const customEmpty = isDrawerFieldEmpty(String(v.textContent ?? ""), t("ledger.detailEmpty"));
+            const plainText = String(v.textContent ?? "");
+            const tagValues: string[] = c.type === "mSelect" ? rawFromValue("mSelect", row.cells[c.id]) : [];
+            if (tagValues.length > 0) renderTagChips(v, tagValues, String(c.id));
+            const customEmpty = isDrawerFieldEmpty(tagValues.length > 0 ? tagValues.join(", ") : plainText, t("ledger.detailEmpty"));
             if (EDITABLE.has(c.type)) {
                 if (customEmpty) { v.textContent = t("ledger.detailEmpty"); v.classList.add("is-empty"); }
                 v.addEventListener("click", () => beginInlineEdit({ ...c, key: c.id }, c.id, line, v));
@@ -576,6 +597,7 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
                 v.title = inlineEditHint();
                 v.classList.add("lv-detail-value", "lv-editable-cell");
                 v.setAttribute("aria-label", `${c.name}：${v.textContent}`);
+                v.dataset.lvEditable = "true";
             }
             line.append(v);
             if (customEmpty) {
@@ -832,6 +854,7 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
                 plugin,
                 t,
                 rawFromValueFn: rawFromValue,
+                avCols,
                 showMessageFn,
                 pickFromContactsFn: pickFromContacts,
                 onCancel: () => buildView(),

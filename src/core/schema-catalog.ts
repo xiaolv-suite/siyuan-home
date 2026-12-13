@@ -27,7 +27,7 @@ const REM_EXP_30 = rem("expiry", "expiry", 30);
 const FIELD_DICT: Record<string, ColumnDef> = {
     name:          { key: "name", type: "text", required: true },
     member:        { key: "member", type: "relation", labelKey: "field.member" },
-    category:      sel("category"),
+    category:      { ...sel("category"), allowCustom: true },
     status:        sel("status"),
     date:          dat("date"),
     expiry:        dat("expiry"),

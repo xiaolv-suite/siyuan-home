@@ -67,7 +67,9 @@ export function hasAnyFormInput(
 ): boolean {
     const inSupportable = supportableCols.some((e) => {
         const v = form[e.key];
-        return e.key === "name" ? !!(v && String(v).trim()) : v !== undefined && v !== "" && v !== false;
+        if (e.key === "name") return !!(v && String(v).trim());
+        if (Array.isArray(v)) return v.length > 0;
+        return v !== undefined && v !== "" && v !== false;
     });
     if (inSupportable) return true;
     const inScalar = certificateScalarCols.some((e) => form[e.key] !== undefined && form[e.key] !== "" && form[e.key] !== false);

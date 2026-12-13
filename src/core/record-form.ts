@@ -6,6 +6,8 @@ import { optLabel } from "./format";
 import { normalizeSelectValue } from "./avcell";
 import { GENERIC_FORM_COLUMN_TYPES } from "./field-capability-matrix";
 import { memberChips, parseMemberIdList } from "./members";
+import { buildSelectEditor, liveSelectOptions, mergeSelectOptions } from "./select-options";
+import { parseTagTokens, renderTagEditor } from "./tag-editor";
 
 export interface FormFieldInputBinding {
     keyID: string;
@@ -24,22 +26,19 @@ export interface RenderEditableFormFieldsOptions {
     members?: Array<{ id: string; name: string; avItemId?: string }>;
     t: (k: string) => string;
     rawFromValueFn: (type: string, cell: any) => any;
+    /** 台账真实列清单：select 选项与 schema 枚举合并，避免自定义选项不可见 / 当前值被清空 */
+    avCols?: any[];
     onPickContact?: (callback: (picked: string) => void) => void;
     hasContactsBridge?: boolean;
 }
 
 function parseMSelectTokens(raw: unknown): string[] {
-    const arr = Array.isArray(raw)
-        ? raw
-        : typeof raw === "string" && raw.trim()
-            ? raw.split(/[,，、;；]+/)
-            : [];
-    return Array.from(new Set(arr.map((v) => String(v ?? "").trim()).filter(Boolean)));
+    return parseTagTokens(raw);
 }
 
 export function renderEditableFormFields(options: RenderEditableFormFieldsOptions): FormFieldInputBinding[] {
     if (typeof document === "undefined") return [];
-    const { container, active, schemaCols, columns, rowCells, members = [], t, rawFromValueFn, onPickContact, hasContactsBridge } = options;
+    const { container, active, schemaCols, columns, rowCells, members = [], t, rawFromValueFn, avCols, onPickContact, hasContactsBridge } = options;
     const EDITABLE = GENERIC_FORM_COLUMN_TYPES;
     const inputs: FormFieldInputBinding[] = [];
 
@@ -129,47 +128,12 @@ export function renderEditableFormFields(options: RenderEditableFormFieldsOption
                 continue;
             }
 
-            const chipsWrap = document.createElement("div");
-            chipsWrap.className = "lv-chips-wrap";
-            const input = document.createElement("input");
-            input.type = "text";
-            input.className = "b3-text-field fn__block";
-            input.placeholder = "输入标签后回车或用逗号分隔";
-            input.setAttribute("aria-label", colLabel(col));
-
-            const renderChips = () => {
-                chipsWrap.innerHTML = "";
-                for (const tag of selected) {
-                    const chip = document.createElement("button");
-                    chip.type = "button";
-                    chip.className = "lv-preset-tag";
-                    chip.textContent = `${optLabel(t, col.key, tag)} ×`;
-                    chip.title = tag;
-                    chip.onclick = () => {
-                        selected.delete(tag);
-                        renderChips();
-                    };
-                    chipsWrap.appendChild(chip);
-                }
-            };
-            const commitTokens = () => {
-                const tokens = parseMSelectTokens(input.value);
-                if (tokens.length > 0) {
-                    for (const tok of tokens) selected.add(tok);
-                    input.value = "";
-                    renderChips();
-                }
-            };
-            input.addEventListener("keydown", (event: KeyboardEvent) => {
-                if (event.isComposing || event.keyCode === 229) return;
-                if (event.key === "Enter") {
-                    event.preventDefault();
-                    commitTokens();
-                }
+            const tagHandle = renderTagEditor(mSelectHost, {
+                colKey: col.key,
+                t,
+                value: cur,
+                doc: document,
             });
-            input.addEventListener("blur", commitTokens);
-            renderChips();
-            mSelectHost.append(chipsWrap, input);
             wrap.appendChild(mSelectHost);
             container.appendChild(wrap);
             inputs.push({
@@ -177,49 +141,60 @@ export function renderEditableFormFields(options: RenderEditableFormFieldsOption
                 colKey: col.key,
                 type: col.type,
                 label: colLabel(col),
-                get: () => Array.from(new Set([...selected, ...parseMSelectTokens(input.value)])),
+                get: () => tagHandle?.get() ?? parseMSelectTokens(cur),
             });
             continue;
         }
 
-        let control: HTMLInputElement | HTMLSelectElement;
-
         if (col.type === "select") {
-            const sel = document.createElement("select");
-            sel.className = "b3-select fn__flex-1";
-            sel.add(new Option("", ""));
-            for (const opt of col.options ?? []) {
-                sel.add(new Option(optLabel(t, col.key, opt), String(opt)));
-            }
             const rawStr = String(cur ?? "").trim();
+            const liveOptions = liveSelectOptions(avCols, keyID);
+            const knownOptions = mergeSelectOptions(col.options, liveOptions);
             const normalizedCur = rawStr
-                ? (normalizeSelectValue(rawStr, col, {
-                    fallbackToDefault: col.default !== undefined,
+                ? (normalizeSelectValue(rawStr, { ...col, options: knownOptions }, {
+                    // 非空未知值原样保留（再补进选项），只有显式清空才谈默认值。
+                    fallbackToDefault: false,
+                    preserveUnknown: true,
                     labelOf: (opt) => optLabel(t, col.key, opt),
                 }) ?? rawStr)
                 : "";
-            if (normalizedCur && !(col.options ?? []).includes(normalizedCur)) {
-                sel.add(new Option(normalizedCur, normalizedCur));
-            }
-            sel.value = normalizedCur;
-            control = sel;
-        } else {
-            const input = document.createElement("input");
-            input.className = "b3-text-field fn__flex-1";
-            input.type = col.type === "number" ? "number" : col.type === "date" ? "date" : col.type === "url" ? "url" : "text";
-            input.value = String(cur ?? "");
-            if (col.type === "checkbox") {
-                input.type = "checkbox";
-                input.checked = !!cur;
-                input.className = "b3-switch";
-            }
-            control = input;
+            const options = mergeSelectOptions(knownOptions, [], normalizedCur);
+            const editor = buildSelectEditor(document, {
+                colKey: col.key,
+                t,
+                options,
+                value: normalizedCur,
+                allowCustom: Boolean(col.allowCustom),
+                className: "b3-select fn__flex-1",
+            });
+            editor.control.setAttribute("aria-label", colLabel(col));
+            wrap.append(editor.element);
+            container.appendChild(wrap);
+            inputs.push({
+                keyID,
+                colKey: col.key,
+                type: col.type,
+                label: colLabel(col),
+                get: () => editor.get(),
+            });
+            continue;
         }
+
+        const input = document.createElement("input");
+        input.className = "b3-text-field fn__flex-1";
+        input.type = col.type === "number" ? "number" : col.type === "date" ? "date" : col.type === "url" ? "url" : "text";
+        input.value = String(cur ?? "");
+        if (col.type === "checkbox") {
+            input.type = "checkbox";
+            input.checked = !!cur;
+            input.className = "b3-switch";
+        }
+        const control: HTMLInputElement = input;
 
         control.setAttribute("aria-label", colLabel(col));
         wrap.append(control);
 
-        if ((col.key === "contact" || (active === "favors" && col.key === "person")) && control instanceof HTMLInputElement && hasContactsBridge && onPickContact) {
+        if ((col.key === "contact" || (active === "favors" && col.key === "person")) && String((control as any).tagName) === "INPUT" && hasContactsBridge && onPickContact) {
             const pick = document.createElement("button");
             pick.type = "button";
             pick.className = "b3-button b3-button--outline lv-btn-text-sm";
@@ -234,7 +209,7 @@ export function renderEditableFormFields(options: RenderEditableFormFieldsOption
             colKey: col.key,
             type: col.type,
             label: colLabel(col),
-            get: () => (control instanceof HTMLInputElement && control.type === "checkbox" ? control.checked : control.value),
+            get: () => ((control as any).type === "checkbox" ? (control as any).checked : control.value),
         });
     }
 

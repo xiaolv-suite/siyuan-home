@@ -831,6 +831,8 @@
   "ledger.switchLedger": "Switch Ledger",
   "ledger.inlineEditHint": "Click a field value to edit",
   "ledger.detailEmpty": "Click to add",
+  "ledger.tagInputPlaceholder": "Type a tag, then Enter or a comma",
+  "ledger.categoryCustomPlaceholder": "Pick or type a new category",
   "ledger.detailEditAll": "Edit all fields",
   "ledger.detailMore": "More",
   "ledger.subtitle": "Module ledgers (SiYuan databases)",

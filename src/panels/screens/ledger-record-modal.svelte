@@ -166,6 +166,23 @@
     function fieldLabel(key: string): string {
         return t(`field.${key}`) !== `field.${key}` ? t(`field.${key}`) : key;
     }
+    /** select 选项的展示标签（与 field.<key>.opt.<value> 同源） */
+    function optionLabel(key: string, opt: string): string {
+        return t(`field.${key}.opt.${opt}`) !== `field.${key}.opt.${opt}` ? t(`field.${key}.opt.${opt}`) : opt;
+    }
+    /** 「分类」combobox：已存枚举值显示标签，自定义值原样显示 */
+    function fieldDisplayValue(field: ColumnDef): string {
+        const v = form[field.key];
+        if (typeof v !== "string" || !v) return "";
+        return (field.options ?? []).includes(v) ? optionLabel(field.key, v) : v;
+    }
+    /** 「分类」combobox：把用户输入映射回枚举键；枚举外文本原样保留（内核会自动新建选项） */
+    function applyFieldInput(field: ColumnDef, raw: string) {
+        const text = String(raw ?? "").trim();
+        if (!text) { form[field.key] = ""; return; }
+        const hit = (field.options ?? []).find((opt) => opt === text || optionLabel(field.key, opt) === text);
+        form[field.key] = hit ?? text;
+    }
     function fieldMetaText(key: string | undefined): string {
         if (!key) return "";
         const value = t(key);
@@ -532,12 +549,29 @@
                         <div class="lv-record-field" class:lv-record-field-wide={e.key === "name" || e.type === "url"}>
                             {#if e.type !== "checkbox"}<label for="lv-new-{e.key}">{fieldLabel(e.key)}{e.required || (active === "certs" && e.key === "category") ? " *" : ""}</label>{/if}
                             {#if e.type === "select"}
+                                {#if e.allowCustom}
+                                    <input id="lv-new-{e.key}" class="b3-text-field" type="text" list="lv-new-choices-{e.key}" autocomplete="off"
+                                        value={fieldDisplayValue(e)}
+                                        placeholder={t("ledger.categoryCustomPlaceholder")}
+                                        onfocus={active === "certs" && e.key === "category" ? () => { lastCertificateCategory = String(form.category ?? ""); } : undefined}
+                                        onchange={(event) => {
+                                            applyFieldInput(e, (event.currentTarget as HTMLInputElement).value);
+                                            if (active === "certs" && e.key === "category") handleCertificateCategoryChange(String(form.category ?? ""));
+                                        }}
+                                        disabled={saving || identityPending} aria-invalid={!!formFieldError(e)} aria-describedby={formFieldError(e) ? `lv-new-${e.key}-error` : undefined} />
+                                    <datalist id="lv-new-choices-{e.key}">
+                                        {#each e.options ?? [] as opt (opt)}
+                                            <option value={optionLabel(e.key, opt)}></option>
+                                        {/each}
+                                    </datalist>
+                                {:else}
                                 <select id="lv-new-{e.key}" class="b3-select" bind:value={form[e.key]} onfocus={active === "certs" && e.key === "category" ? () => { lastCertificateCategory = String(form.category ?? ""); } : undefined} onchange={active === "certs" && e.key === "category" ? (event) => handleCertificateCategoryChange((event.currentTarget as HTMLSelectElement).value) : undefined} disabled={saving || identityPending} aria-invalid={!!formFieldError(e)} aria-describedby={formFieldError(e) ? `lv-new-${e.key}-error` : undefined}>
                                     <option value="">{fieldLabel(e.key)}</option>
                                     {#each e.options ?? [] as opt (opt)}
                                         <option value={opt}>{t(`field.${e.key}.opt.${opt}`) !== `field.${e.key}.opt.${opt}` ? t(`field.${e.key}.opt.${opt}`) : opt}</option>
                                     {/each}
                                 </select>
+                                {/if}
                             {:else if e.type === "relation"}
                                 <div class="lv-record-relation-box" use:memberChips={{ id: `lv-new-${e.key}`, members: plugin.settings?.members, value: form[e.key], disabled: saving || identityPending, useAvItemId: true, allText: t("members.allFamily"), onChange: (v) => { form[e.key] = v; } }}></div>
                             {:else if e.type === "date"}

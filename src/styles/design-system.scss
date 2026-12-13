@@ -1693,6 +1693,15 @@
     textarea.b3-text-field { min-height: 90px; resize: vertical; }
   }
   .lv-chips-wrap { display: flex; gap: 6px; flex-wrap: wrap; }
+  /* 分类 combobox（可下拉可输入）与标签行内编辑器 */
+  .lv-combo-select { display: inline-flex; flex: 1 1 auto; min-width: 0; }
+  .lv-combo-select > .b3-text-field { width: 100%; }
+  .lv-inline-mselect, .lv-mselect-inline { display: flex; flex: 1 1 auto; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
+  .lv-mselect-editor { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  @media (pointer: coarse), (max-width: 520px) {
+    .lv-inline-mselect .lv-preset-tag,
+    .lv-mselect-editor .lv-preset-tag { min-height: 44px; padding: 0 12px; }
+  }
   .lv-candidates-list { display: flex; flex-direction: column; gap: 6px; max-height: 180px; overflow-y: auto; }
   .lv-dialog-col {
     padding: 16px;

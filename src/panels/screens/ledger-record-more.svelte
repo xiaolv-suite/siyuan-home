@@ -1,6 +1,7 @@
 <script lang="ts">
     import type { ColumnDef } from "@/core/schema";
     import { memberChips } from "@/core/members";
+    import { tagEditor } from "@/core/tag-editor";
 
     let {
         form = $bindable(),
@@ -31,10 +32,26 @@
     const filledCount = $derived(
         additionalCols.filter((col) => {
             const v = form[col.key];
+            if (Array.isArray(v)) return v.length > 0;
             return v !== undefined && v !== null && v !== "" && (typeof v !== "string" || v.trim() !== "");
         }).length
     );
     const isOpen = $derived(defaultOpen || filledCount > 0);
+
+    function optionLabel(key: string, opt: string): string {
+        return t(`field.${key}.opt.${opt}`) !== `field.${key}.opt.${opt}` ? t(`field.${key}.opt.${opt}`) : opt;
+    }
+    function fieldDisplayValue(field: ColumnDef): string {
+        const v = form[field.key];
+        if (typeof v !== "string" || !v) return "";
+        return (field.options ?? []).includes(v) ? optionLabel(field.key, v) : v;
+    }
+    function applyFieldInput(field: ColumnDef, raw: string) {
+        const text = String(raw ?? "").trim();
+        if (!text) { form[field.key] = ""; return; }
+        const hit = (field.options ?? []).find((opt) => opt === text || optionLabel(field.key, opt) === text);
+        form[field.key] = hit ?? text;
+    }
 </script>
 
 {#if additionalCols.length > 0}
@@ -53,12 +70,26 @@
                     <div class="lv-record-field" class:lv-record-field-wide={e.key === "name" || e.type === "url" || ["note", "violations", "diagnosis"].includes(e.key)}>
                         {#if e.type !== "checkbox"}<label for="lv-new-{e.key}">{fieldLabel(e.key)}{e.required ? " *" : ""}</label>{/if}
                         {#if e.type === "select"}
+                            {#if e.allowCustom}
+                                <input id="lv-new-{e.key}" class="b3-text-field" type="text" list="lv-new-choices-{e.key}" autocomplete="off"
+                                    value={fieldDisplayValue(e)} placeholder={t("ledger.categoryCustomPlaceholder")}
+                                    onchange={(event) => applyFieldInput(e, (event.currentTarget as HTMLInputElement).value)}
+                                    disabled={saving || identityPending} aria-invalid={!!formFieldError(e)} aria-describedby={formFieldError(e) ? `lv-new-${e.key}-error` : undefined} />
+                                <datalist id="lv-new-choices-{e.key}">
+                                    {#each e.options ?? [] as opt (opt)}
+                                        <option value={optionLabel(e.key, opt)}></option>
+                                    {/each}
+                                </datalist>
+                            {:else}
                             <select id="lv-new-{e.key}" class="b3-select" bind:value={form[e.key]} disabled={saving || identityPending} aria-invalid={!!formFieldError(e)} aria-describedby={formFieldError(e) ? `lv-new-${e.key}-error` : undefined}>
                                 <option value="">{fieldLabel(e.key)}</option>
                                 {#each e.options ?? [] as opt (opt)}
                                     <option value={opt}>{t(`field.${e.key}.opt.${opt}`) !== `field.${e.key}.opt.${opt}` ? t(`field.${e.key}.opt.${opt}`) : opt}</option>
                                 {/each}
                             </select>
+                            {/if}
+                        {:else if e.type === "mSelect"}
+                            <div id="lv-new-{e.key}" class="lv-mselect-editor fn__flex-1" use:tagEditor={{ colKey: e.key, t, value: form[e.key], disabled: saving || identityPending, onChange: (v: string[]) => { form[e.key] = v; } }}></div>
                         {:else if e.type === "relation"}
                             <div class="lv-record-relation-box" use:memberChips={{ id: `lv-new-${e.key}`, members, value: form[e.key], disabled: saving || identityPending, useAvItemId: true, allText: t("members.allFamily"), onChange: (v) => { form[e.key] = v; } }}></div>
                         {:else if e.type === "date"}

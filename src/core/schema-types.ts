@@ -24,6 +24,9 @@ export interface ColumnDef {
     options?: string[];
     /** select 默认值（D11：显式声明，调整枚举顺序不改变新行状态；缺省 = options[0]） */
     default?: string;
+    /** 仅「分类」类字段：允许在插件编辑器里输入枚举外的新值（内核会自动新建选项，只增不删）。
+     *  状态/周期/方向等封闭字段保持 false（缺省）。纯类型层标记，不改变存储格式。 */
+    allowCustom?: boolean;
     required?: boolean;
     /** 表单提示的 i18n 键；只在字段语义需要额外说明时配置。 */
     placeholderKey?: string;

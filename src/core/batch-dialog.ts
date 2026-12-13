@@ -6,7 +6,7 @@ import { setCellResilient } from "./siyuan";
 import type { FamilyMember, DbRef } from "@/types";
 import { bindDialogA11y } from "./dialog-a11y";
 import { escapeHtml } from "./modal-shell";
-import { memberChips } from "./members";
+import { memberChips, parseMemberIdList } from "./members";
 
 export interface BatchMemberDialogOptions {
     targetCol: string;
@@ -127,15 +127,16 @@ export function openMemberRelationDialog(options: MemberRelationDialogOptions): 
     });
 
     const host = dlg.element.querySelector("#lv-member-relation-chips") as HTMLElement | null;
+    const onChipChange = (val: string | string[]) => {
+        draft = parseMemberIdList(val);
+    };
     const chips = host
         ? memberChips(host, {
             members,
             value: draft,
             useAvItemId: true,
             allText: t("members.allFamily"),
-            onChange: (val) => {
-                draft = Array.isArray(val) ? val.map(String).filter(Boolean) : (val ? [String(val)] : []);
-            },
+            onChange: onChipChange,
         })
         : null;
 
@@ -150,9 +151,7 @@ export function openMemberRelationDialog(options: MemberRelationDialogOptions): 
                 value: draft,
                 useAvItemId: true,
                 allText: t("members.allFamily"),
-                onChange: (val) => {
-                    draft = Array.isArray(val) ? val.map(String).filter(Boolean) : (val ? [String(val)] : []);
-                },
+                onChange: onChipChange,
             });
         };
     }

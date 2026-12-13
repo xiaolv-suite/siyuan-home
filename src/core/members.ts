@@ -678,13 +678,20 @@ export interface MemberChipsOptions {
 
 export function memberChips(node: HTMLElement, options: MemberChipsOptions) {
     let opts = options;
+    let selected: string[] = parseMemberIdList(opts.value);
     const render = () => {
         node.replaceChildren();
         node.className = "lv-pill-chips lv-member-multichips";
         const members = (opts.members ?? []).filter((m) => Boolean(opts.useAvItemId ? m.avItemId : m.id));
         const allIds = members.map((m) => (opts.useAvItemId ? m.avItemId! : m.id));
-        const selected = parseMemberIdList(opts.value);
         const isAll = allIds.length > 0 && allIds.every((id) => selected.includes(id));
+
+        // 先更新内部选中集合并重渲染，再回调全量数组：点击应立即高亮，且连续点多人的回调不能基于过期闭包。
+        const commit = (next: string[]) => {
+            selected = Array.from(new Set(next.map(String).filter(Boolean)));
+            render();
+            opts.onChange([...selected]);
+        };
 
         const btn = (text: string, active: boolean, onClick: () => void) => {
             const b = document.createElement("button");
@@ -696,13 +703,12 @@ export function memberChips(node: HTMLElement, options: MemberChipsOptions) {
             node.appendChild(b);
         };
 
-        btn(`👨‍👩‍👧‍👦 ${opts.allText || "一家人一起"}`, isAll, () => opts.onChange(isAll ? [] : allIds));
+        btn(`👨‍👩‍👧‍👦 ${opts.allText || "一家人一起"}`, isAll, () => commit(isAll ? [] : allIds));
         for (const m of members) {
             const mid = opts.useAvItemId ? m.avItemId! : m.id;
             const sel = selected.includes(mid);
             btn(`${sel ? "✓ " : ""}${m.name}`, sel, () => {
-                const next = sel ? selected.filter((x) => x !== mid) : [...selected, mid];
-                opts.onChange(next.length > 1 ? next : (next[0] || ""));
+                commit(sel ? selected.filter((x) => x !== mid) : [...selected, mid]);
             });
         }
 
@@ -716,13 +722,17 @@ export function memberChips(node: HTMLElement, options: MemberChipsOptions) {
                 const mid = opts.useAvItemId ? m.avItemId! : m.id;
                 selectEl.add(new Option(m.name, mid, false, selected.includes(mid)));
             }
-            selectEl.onchange = () => opts.onChange(selectEl.value);
+            selectEl.onchange = () => commit(selectEl.value ? [selectEl.value] : []);
             node.appendChild(selectEl);
         }
     };
     render();
     return {
-        update(next: MemberChipsOptions) { opts = next; render(); },
+        update(next: MemberChipsOptions) {
+            opts = next;
+            selected = parseMemberIdList(next.value);
+            render();
+        },
         destroy() { node.replaceChildren(); },
     };
 }

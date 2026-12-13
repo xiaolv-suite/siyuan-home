@@ -59,7 +59,10 @@ describe("record-form (详情抽屉动态编辑表单控件生成器)", () => {
                     c_name: { type: "text", text: { content: "护照" } },
                     c_member: { type: "relation", relation: { blockIDs: ["mem-1"] } },
                 },
-                members: [{ id: "m1", name: "爸爸", role: "adult", avItemId: "mem-1" }],
+                members: [
+                    { id: "m1", name: "爸爸", role: "adult", avItemId: "mem-1" },
+                    { id: "m2", name: "妈妈", role: "adult", avItemId: "mem-2" },
+                ],
                 t: (k) => k,
                 rawFromValueFn: (type, cell) => type === "relation"
                     ? (cell?.relation?.blockIDs ?? [])
@@ -71,6 +74,20 @@ describe("record-form (详情抽屉动态编辑表单控件生成器)", () => {
             expect(memberInput.type).toBe("relation");
             expect(memberInput.get()).toEqual(["mem-1"]);
             expect(collectTexts(container).some((text) => text.includes("爸爸"))).toBe(true);
+
+            // 追加选择第二名成员后，绑定值应为全量数组（而不是最后一次点击）。
+            const chipsHost = (function find(node: any): any {
+                const children = node?.children ?? [];
+                if (children.length >= 3 && children[1]?.textContent?.includes("爸爸")) return node;
+                for (const child of children) {
+                    const hit = find(child);
+                    if (hit) return hit;
+                }
+                return null;
+            })(container);
+            expect(chipsHost).toBeTruthy();
+            chipsHost.children[2].onclick();
+            expect(memberInput.get()).toEqual(["mem-1", "mem-2"]);
         } finally {
             if (originalDoc !== undefined) (globalThis as any).document = originalDoc;
             else delete (globalThis as any).document;

@@ -69,7 +69,12 @@ describe("drawer edit mode (编辑全部) 成员关系字段", () => {
             active: "assets-real",
             schemaCols: [{ key: "member", name: "成员", type: "relation" }],
             plugin: {
-                settings: { members: [{ id: "m1", name: "爸爸", role: "adult", avItemId: "mem-1" }] },
+                settings: {
+                    members: [
+                        { id: "m1", name: "爸爸", role: "adult", avItemId: "mem-1" },
+                        { id: "m2", name: "妈妈", role: "adult", avItemId: "mem-2" },
+                    ],
+                },
                 runtime: {},
                 refreshHub: vi.fn(),
             },
@@ -94,13 +99,14 @@ describe("drawer edit mode (编辑全部) 成员关系字段", () => {
         })(body);
         expect(chipsHost).toBeTruthy();
         chipsHost.children[1].onclick();
+        chipsHost.children[2].onclick();
 
         await save.onclick();
         expect(setCellResilient).toHaveBeenCalledWith(expect.objectContaining({
             avID: "av-1",
             keyID: "c_member",
             itemID: "row-1",
-            value: { type: "relation", relation: { blockIDs: ["mem-1"], contents: null } },
+            value: { type: "relation", relation: { blockIDs: ["mem-1", "mem-2"], contents: null } },
         }));
         expect(onReload).toHaveBeenCalled();
         expect(showMessageFn).toHaveBeenCalledWith("ledger.editSaved", 2500, "info");

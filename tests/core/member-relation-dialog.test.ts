@@ -65,8 +65,12 @@ function setupDom() {
 }
 
 const members = [{ id: "m1", name: "爸爸", role: "adult", avItemId: "mem-1" }];
+const twoMembers = [
+    { id: "m1", name: "爸爸", role: "adult", avItemId: "mem-1" },
+    { id: "m2", name: "妈妈", role: "adult", avItemId: "mem-2" },
+];
 
-function openPicker(currentIds: string[], onSaved = vi.fn().mockResolvedValue(undefined)) {
+function openPicker(currentIds: string[], onSaved = vi.fn().mockResolvedValue(undefined), memberList = members) {
     const dom = setupDom();
     const showMessageFn = vi.fn();
     openMemberRelationDialog({
@@ -74,7 +78,7 @@ function openPicker(currentIds: string[], onSaved = vi.fn().mockResolvedValue(un
         itemID: "row-1",
         currentIds,
         avId: "av-1",
-        plugin: { settings: { members } },
+        plugin: { settings: { members: memberList } },
         moduleId: "assets-real",
         ref: { avId: "av-1", columns: { member: "c_member" } },
         colKey: "member",
@@ -119,6 +123,16 @@ describe("member-relation-dialog (详情抽屉单行成员选择器)", () => {
         await saveBtn.onclick();
         expect(setCellResilient).toHaveBeenCalledWith(expect.objectContaining({
             value: { type: "relation", relation: { blockIDs: [], contents: null } },
+        }));
+    });
+
+    it("连续点两名成员后保存写入两人的 blockIDs", async () => {
+        const { host, saveBtn } = openPicker([], undefined, twoMembers);
+        host.children[1].onclick();
+        host.children[2].onclick();
+        await saveBtn.onclick();
+        expect(setCellResilient).toHaveBeenCalledWith(expect.objectContaining({
+            value: { type: "relation", relation: { blockIDs: ["mem-1", "mem-2"], contents: null } },
         }));
     });
 

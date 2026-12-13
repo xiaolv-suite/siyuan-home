@@ -923,7 +923,12 @@ export async function rollbackMemberMigration(
         let protectedCount = 0;
 
         // 1) relation：仅把仍在 after 集合中的新 ID 还原为旧 ID；用户新增的引用保留
-        const backwards = new Map(current.remaps.map((entry) => [entry.newId, entry.oldId]));
+        //    同一新 ID 可能由多个旧 ID 合并而来（同名多行），按单元格原始 before 选择最匹配的旧 ID。
+        const backwards = new Map<string, string[]>();
+        for (const entry of current.remaps) {
+            if (!entry.newId || !entry.oldId) continue;
+            backwards.set(entry.newId, [...(backwards.get(entry.newId) ?? []), entry.oldId]);
+        }
         for (const group of groupSites(current.relationRewrites).values()) {
             const { avId, avBlockId } = group[0].site;
             try {
@@ -944,7 +949,11 @@ export async function rollbackMemberMigration(
                         if (!sameSet(currentIds, rewrite.before)) protectedCount += 1;
                         continue;
                     }
-                    const restoredIds = uniqueStrings(currentIds.map((id) => backwards.get(id) ?? id));
+                    const restoredIds = uniqueStrings(currentIds.map((id) => {
+                        const candidates = backwards.get(id);
+                        if (!candidates || candidates.length === 0) return id;
+                        return candidates.find((oldId) => rewrite.before.includes(oldId)) ?? candidates[0];
+                    }));
                     await host.writeRelation({
                         avId,
                         avBlockId,

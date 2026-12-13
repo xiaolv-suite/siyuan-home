@@ -14,7 +14,12 @@ export function isMobileCapturePreferred(): boolean {
     if (w.siyuan?.config?.system?.isMobile) return true;
     if (typeof document !== "undefined" && document.body?.classList?.contains("body--mobile")) return true;
     if (typeof window.innerWidth === "number" && window.innerWidth <= 640) return true;
-    if (/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent || "")) return true;
+    // 特性检测替代 UA 嗅探：主指针为粗粒度且不支持悬停（手机/平板）时优先系统相机。
+    if (typeof window.matchMedia === "function") {
+        const coarse = window.matchMedia("(pointer: coarse)").matches;
+        const noHover = window.matchMedia("(hover: none)").matches;
+        if (coarse && noHover) return true;
+    }
     return false;
 }
 
@@ -84,7 +89,7 @@ export async function capturePhotoFromDevice(options: CapturePhotoOptions): Prom
     const dlg = new DialogCls({
         title: tx(t, "capture.cameraTitle", "拍照留存"),
         content: `<div class="b3-dialog__content lv-dialog-col" id="lv-camera-body">
-            <video id="lv-camera-video" autoplay playsinline muted style="width:100%;max-height:55vh;border-radius:8px;background:#000;object-fit:cover;"></video>
+            <video id="lv-camera-video" autoplay playsinline muted style="width:100%;max-height:55vh;max-height:55dvh;border-radius:8px;background:#000;object-fit:cover;"></video>
         </div>
         <div class="b3-dialog__action">
             <button type="button" class="b3-button b3-button--cancel" id="lv-camera-cancel">${tx(t, "cancel", "取消")}</button>

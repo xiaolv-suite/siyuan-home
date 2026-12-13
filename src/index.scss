@@ -675,6 +675,7 @@
     flex-direction: column;
     gap: 12px;
     max-height: 75vh;
+    max-height: 75dvh;
 }
 
 .lv-spotlight-input-wrap {
@@ -1668,6 +1669,7 @@ body.lv-home-sheet-open .lv-mobile-bottom-nav {
 
 .lv-dialog-scroll-body {
     max-height: 70vh;
+    max-height: 70dvh;
     overflow: auto;
     display: flex;
     flex-direction: column;
@@ -1696,6 +1698,7 @@ body.lv-home-sheet-open .lv-mobile-bottom-nav {
         width: min(620px, calc(100vw - 24px)) !important;
         max-width: calc(100vw - 24px) !important;
         max-height: min(88vh, 760px) !important;
+        max-height: min(88dvh, 760px) !important;
         display: flex;
         flex-direction: column;
     }

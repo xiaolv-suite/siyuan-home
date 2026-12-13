@@ -1001,7 +1001,7 @@
   .lv-ledger-more > summary { display: inline-flex; align-items: center; list-style: none; cursor: pointer; }
   .lv-ledger-more > summary::-webkit-details-marker { display: none; }
   .lv-ledger-more:not([open]) > .lv-ledger-more__menu { display: none; }
-  .lv-ledger-more[open] > .lv-ledger-more__menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: calc(var(--lv-z-topbar) + 1); display: grid; grid-template-columns: 1fr; gap: 4px; min-width: 210px; max-width: min(280px, calc(100vw - 24px)); max-height: min(440px, 70vh); overflow: auto; padding: 8px; border: 1px solid var(--lv-line); border-radius: var(--lv-r-2); background: var(--lv-surface); box-shadow: var(--lv-shadow-2); }
+  .lv-ledger-more[open] > .lv-ledger-more__menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: calc(var(--lv-z-topbar) + 1); display: grid; grid-template-columns: 1fr; gap: 4px; min-width: 210px; max-width: min(280px, calc(100vw - 24px)); max-height: min(440px, 70vh); max-height: min(440px, 70dvh); overflow: auto; padding: 8px; border: 1px solid var(--lv-line); border-radius: var(--lv-r-2); background: var(--lv-surface); box-shadow: var(--lv-shadow-2); }
   .lv-hub-more[open] > .lv-ledger-more__menu { left: 0; right: auto; }
   .lv-ledger-more__menu .b3-button { justify-content: flex-start; width: 100%; text-align: left; }
   .lv-menu-group-label { grid-column: 1 / -1; font-size: 12px; font-weight: 600; color: var(--lv-tx-3); padding: 4px 6px 2px; }
@@ -1981,6 +1981,7 @@
     flex-direction: column;
     gap: 6px;
     max-height: 48vh;
+    max-height: 48dvh;
     min-height: 120px;
   }
   .lv-spotlight-empty {
@@ -5615,3 +5616,38 @@ body.theme--dark .lv-home-dialog {
         background: color-mix(in srgb, var(--lv-accent) 7%, transparent);
     }
 }
+
+/* ══════════ OPT-11a：390 宽/触屏 44px 主触控目标（桌面鼠标环境保持原尺寸） ══════════ */
+@media (max-width: 680px), (pointer: coarse) {
+    :is(.lv-home, .lv-home-dialog, .lv-settings) {
+        // 主按钮：36px → 44px；.sm / .lv-btn-xs 等紧凑变体不动，避免挤压密集工具条。
+        .lv-btn:not(.sm):not(.lv-btn-xs) {
+            min-height: 44px;
+            height: 44px;
+        }
+        .lv-iconbtn {
+            width: 44px;
+            height: 44px;
+            min-width: 44px;
+        }
+        // 列表行（台账/提醒/成员/资产）整行可点，保证行高 ≥44。
+        tr.lv-row-link,
+        .lv-row-link {
+            min-height: 44px;
+        }
+        .lv-table tr.lv-row-link :is(.b3-button, .lv-iconbtn) {
+            min-height: 44px;
+        }
+        // 底部操作条：记录弹层/详情抽屉/设置页脚。
+        .lv-record-foot > :is(.lv-btn, .b3-button),
+        .lv-sheet-foot > :is(.lv-btn, .b3-button),
+        .lv-dt-quick-bar > :is(.lv-btn, .b3-button),
+        .lv-settings__footer > :is(.lv-btn, .b3-button) {
+            min-height: 44px;
+        }
+        .lv-setcard__action {
+            min-height: 44px;
+        }
+    }
+}
+

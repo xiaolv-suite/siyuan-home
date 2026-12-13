@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { guessMapping, planImport } from "@/core/importer";
 import { decodeCsvBytes } from "@/core/bill-csv";
-import { csvImportRetryRows, executeCsvPlannedRows } from "@/core/csv-import-dialog";
+import { csvImportRetryRows, executeCsvPlannedRows, formatCsvImportReceipt } from "@/core/csv-import-dialog";
 import { setTransport } from "@/core/siyuan";
 import { homeworkKey, scoreKey } from "@/core/study/study-key";
 import {
@@ -9,8 +9,10 @@ import {
     STUDY_CSV_GRADE_ALLOWED,
     studyCsvDecorateRows,
     studyCsvIdempotency,
+    studyCsvKindCounts,
     studyCsvMappingError,
     studyCsvName,
+    studyCsvReceiptNote,
     studyCsvValue,
     studyCsvWideTableError,
 } from "@/core/study/study-csv";
@@ -335,5 +337,149 @@ describe("study-csv 五态导入（idempotentAppendDetachedRows 分支）", () =
         });
         expect(retry.rowNumbers).toEqual([4]);
         expect(retry.rows.map((row) => row.name)).toEqual(["r4"]);
+    });
+});
+
+const SCALE_COLS = [
+    ...SCORE_COLS,
+    { key: "score_kind", type: "select", options: ["percent", "letter", "ib", "descriptor", "pass_fail", "pum"] },
+    { key: "grade", type: "text" },
+    { key: "grade_scale", type: "text" },
+    { key: "grade_level", type: "select", options: ["a", "b", "c", "d", "excellent", "good", "pass", "fail"] },
+];
+
+function scalePlan(headers: string[], row: string[], mapping: Record<number, string | undefined>) {
+    return planImport([headers, row], mapping, SCALE_COLS, "name", {
+        getName: (r, m) => studyCsvName("study-scores", r, m),
+        fillDefaults: true,
+    });
+}
+
+describe("study-csv 1.0a 量表列（WO-16-03 / R5）", () => {
+    it("新列导入：等级按量表规范化，量表落库，不补满分", () => {
+        const plan = scalePlan(
+            ["日期", "考试名称", "学科", "评分方式", "等级（量表）", "量表"],
+            ["2026-11-10", "期中", "math", "ib", "7", "ib-dp"],
+            { 0: "date", 1: "exam_name", 2: "subject", 3: "score_kind", 4: "grade", 5: "grade_scale" },
+        );
+        const rows = studyCsvDecorateRows("study-scores", plan.rows, { memberAvItemId: "row-a" });
+        expect(cellOf(rows[0], "grade")?.value).toBe("7");
+        expect(cellOf(rows[0], "grade_scale")?.value).toBe("ib-dp");
+        expect(cellOf(rows[0], "score_kind")?.value).toBe("ib");
+        expect(cellOf(rows[0], "grade_level")).toBeUndefined();
+        expect(cellOf(rows[0], "full_score")).toBeUndefined();
+        expect(String(cellOf(rows[0], "x_ext_id")?.value ?? "")).toContain("score:v1");
+    });
+
+    it("可表示时镜像 grade_level（a），A* 不降档（不写镜像）", () => {
+        const mirrorPlan = scalePlan(
+            ["日期", "考试名称", "学科", "等级（量表）", "量表"],
+            ["2026-11-10", "期中", "math", "a", "school-a-d"],
+            { 0: "date", 1: "exam_name", 2: "subject", 3: "grade", 4: "grade_scale" },
+        );
+        const mirrored = studyCsvDecorateRows("study-scores", mirrorPlan.rows, { memberAvItemId: "row-a" });
+        expect(cellOf(mirrored[0], "grade")?.value).toBe("A");
+        expect(cellOf(mirrored[0], "grade_level")?.value).toBe("a");
+
+        const starPlan = scalePlan(
+            ["日期", "考试名称", "学科", "等级（量表）", "量表"],
+            ["2026-11-11", "月考", "english", "A*", "cambridge-igcse"],
+            { 0: "date", 1: "exam_name", 2: "subject", 3: "grade", 4: "grade_scale" },
+        );
+        const starred = studyCsvDecorateRows("study-scores", starPlan.rows, { memberAvItemId: "row-a" });
+        expect(cellOf(starred[0], "grade")?.value).toBe("A*");
+        expect(cellOf(starred[0], "grade_scale")?.value).toBe("cambridge-igcse");
+        expect(cellOf(starred[0], "grade_level")).toBeUndefined();
+    });
+
+    it("越界等级 → 行级错误并列出该量表允许值，不写 x_ext_id", () => {
+        const plan = scalePlan(
+            ["日期", "考试名称", "学科", "等级（量表）", "量表"],
+            ["2026-11-10", "期中", "math", "A*", "school-a-d"],
+            { 0: "date", 1: "exam_name", 2: "subject", 3: "grade", 4: "grade_scale" },
+        );
+        expect(() => studyCsvDecorateRows("study-scores", plan.rows, { memberAvItemId: "row-a" }))
+            .toThrow("允许值：A、B、C、D");
+        expect(cellOf(plan.rows[0], "x_ext_id")).toBeUndefined();
+    });
+
+    it("未知量表 / 未知评分方式 → 行级错误", () => {
+        const unknownScale = scalePlan(
+            ["日期", "考试名称", "学科", "等级（量表）", "量表"],
+            ["2026-11-10", "期中", "math", "A", "school-xyz"],
+            { 0: "date", 1: "exam_name", 2: "subject", 3: "grade", 4: "grade_scale" },
+        );
+        expect(() => studyCsvDecorateRows("study-scores", unknownScale.rows, { memberAvItemId: "row-a" }))
+            .toThrow("不是已知量表");
+
+        const kindPlan = scalePlan(
+            ["日期", "考试名称", "学科", "评分方式"],
+            ["2026-11-10", "期中", "math", "gpa"],
+            { 0: "date", 1: "exam_name", 2: "subject", 3: "score_kind" },
+        );
+        expect(() => studyCsvDecorateRows("study-scores", kindPlan.rows, { memberAvItemId: "row-a" }))
+            .toThrow("不是有效评分方式");
+    });
+
+    it("旧文件（等级列 → grade_level）行为不变", () => {
+        const plan = planImport(
+            [["日期", "考试名称", "学科", "等级"], ["2026-11-10", "期中", "math", "A"]],
+            { 0: "date", 1: "exam_name", 2: "subject", 3: "grade_level" },
+            SCALE_COLS,
+            "name",
+            { getName: (row, mapping) => studyCsvName("study-scores", row, mapping), fillDefaults: true },
+        );
+        const rows = studyCsvDecorateRows("study-scores", plan.rows, { memberAvItemId: "row-a" });
+        expect(cellOf(rows[0], "grade_level")?.value).toBe("a");
+        expect(cellOf(rows[0], "grade")).toBeUndefined();
+        expect(cellOf(rows[0], "grade_scale")).toBeUndefined();
+    });
+
+    it("表头自动映射：等级（量表）→ grade，等级→legacy grade_level，不并排抢列", () => {
+        const labels: Record<string, string> = {
+            score_kind: "评分方式",
+            grade: "等级（量表）",
+            grade_scale: "量表",
+            grade_level: "等级",
+        };
+        const mapping = guessMapping(
+            ["日期", "考试名称", "学科", "评分方式", "等级（量表）", "量表", "等级"],
+            SCALE_COLS,
+            (key) => labels[key] ?? key,
+        );
+        expect(mapping).toMatchObject({ 3: "score_kind", 4: "grade", 5: "grade_scale", 6: "grade_level" });
+
+        const legacy = guessMapping(["日期", "考试名称", "学科", "等级"], SCALE_COLS, (key) => labels[key] ?? key);
+        expect(legacy[3]).toBe("grade_level");
+    });
+
+    it("回执分类型计数：等级行/百分制行各自计数并附在回执末尾", () => {
+        const plan = planImport(
+            [
+                ["日期", "考试名称", "学科", "分数", "等级", "等级（量表）", "量表"],
+                ["2026-11-10", "期中", "math", "90", "", "", ""],
+                ["2026-11-10", "期中", "english", "", "", "A", "school-a-d"],
+            ],
+            { 0: "date", 1: "exam_name", 2: "subject", 3: "score", 4: "grade_level", 5: "grade", 6: "grade_scale" },
+            SCALE_COLS,
+            "name",
+            { getName: (row, mapping) => studyCsvName("study-scores", row, mapping), fillDefaults: true },
+        );
+        const rows = studyCsvDecorateRows("study-scores", plan.rows, { memberAvItemId: "row-a" });
+        expect(studyCsvKindCounts(rows)).toEqual({ gradeRows: 1, percentRows: 1 });
+        const note = studyCsvReceiptNote(rows, (key) => ({
+            "study.csv.receiptKinds": "其中等级行 ${g} 条、百分制行 ${p} 条",
+        } as Record<string, string>)[key] ?? key);
+        expect(note).toBe("其中等级行 1 条、百分制行 1 条");
+        const receipt = formatCsvImportReceipt(
+            { ok: 2, failed: [], partial: [], pending: [], skippedExisting: 0 },
+            (key) => ({
+                "ledger.importDone": "导入完成：成功 ${ok} 行，跳过 ${skip} 行",
+            } as Record<string, string>)[key] ?? key,
+            note,
+        );
+        expect(receipt).toContain("导入完成：成功 2 行");
+        expect(receipt).toContain("其中等级行 1 条、百分制行 1 条");
+        expect(studyCsvReceiptNote([], () => "x")).toBeNull();
     });
 });

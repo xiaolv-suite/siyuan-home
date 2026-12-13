@@ -4,18 +4,20 @@
     import { childLabel, listStudyChildren, resolveStudyChild } from "@/core/study/study-context";
     import {
         STUDY_EXAM_TYPES,
-        STUDY_GRADE_LEVELS,
         STUDY_SCORE_STATUSES,
         STUDY_SUBJECTS,
+        findStudyScaleWithLegacy,
+        isStudyGradeLevel,
         studySubjectLabel,
         type StudyExamType,
-        type StudyGradeLevel,
+        type StudyScoreKind,
         type StudyScoreStatus,
         type StudySubject,
     } from "@/core/study/study-domain";
     import { deriveTerm, isValidTerm } from "@/core/study/study-term";
     import { validateScoreInput, scoreDefaults, type StudyScoreDraft } from "@/core/study/study-input";
     import { saveScoreBatch, type StudyScoreSaveInput } from "@/core/study/study-store";
+    import { STUDY_SCALES, studyScaleDescriptor, type StudyScale } from "@/core/study/study-scale";
     import { handleStudyDialogKeydown } from "@/core/study/study-a11y";
     import { setHomeSheetLayer } from "@/core/sheet-layer";
     import { lvSurfaceStack } from "@/libs/lv-notice-kit";
@@ -27,7 +29,10 @@
         subject: string;
         score: string;
         fullScore: string;
+        /** 等级代码原文（A / A* / 7 / 优 / P），合法性由 rowScale 决定 */
         grade: string;
+        /** 行内量表覆盖："" = 跟本次；FORM_PERCENT_SCALE = 百分制；否则量表 id */
+        scale: string;
         classAvg: string;
         classRank: string;
         gradeRank: string;
@@ -36,6 +41,9 @@
         errorCodes: string[];
         message?: string;
     }
+
+    /** 行内「百分制」伪量表 id：只存在于表单，保存时映射成 score_kind=percent、无量表。 */
+    const FORM_PERCENT_SCALE = "percent";
 
     interface ReceiptCounts {
         ok: number;
@@ -89,6 +97,7 @@
             score: "",
             fullScore: String(defaults.fullScore),
             grade: "",
+            scale: "",
             classAvg: "",
             classRank: "",
             gradeRank: "",
@@ -101,6 +110,116 @@
     let rows = $state<ScoreRowDraft[]>([blankRow(), blankRow(), blankRow()]);
     const canScore = $derived(batchStatus === "taken");
     const termPlaceholder = $derived(deriveTerm(date) ?? "");
+
+    /* 1.0a：本次考试的评分方式/量表。切换只影响本次录入（不持久化）。 */
+    let batchKind = $state<StudyScoreKind>("percent");
+    let batchScale = $state("");
+    const batchKindOptions = $derived<StudyScoreKind[]>([
+        "percent",
+        ...[...new Set(STUDY_SCALES.map((scale) => scale.kind))].filter((kind) => kind !== "percent"),
+    ]);
+    const batchScaleOptions = $derived<StudyScale[]>(
+        batchKind === "percent" ? [] : STUDY_SCALES.filter((scale) => scale.kind === batchKind),
+    );
+
+    function kindLabel(kind: string): string {
+        return t(`field.score_kind.opt.${kind}`);
+    }
+
+    function scaleLabel(scale: StudyScale): string {
+        return scale.labelKey ? t(scale.labelKey) : scale.label;
+    }
+
+    function rowScaleId(row: ScoreRowDraft): string {
+        if (row.scale) return row.scale === FORM_PERCENT_SCALE ? "" : row.scale;
+        return batchKind === "percent" ? "" : batchScale;
+    }
+
+    function rowKind(row: ScoreRowDraft): StudyScoreKind {
+        if (row.scale === FORM_PERCENT_SCALE) return "percent";
+        if (!row.scale) return batchKind;
+        return findStudyScaleWithLegacy(row.scale)?.kind ?? "percent";
+    }
+
+    function rowScale(row: ScoreRowDraft): StudyScale | undefined {
+        const id = rowScaleId(row);
+        return id ? findStudyScaleWithLegacy(id) : undefined;
+    }
+
+    function rowGradeOptions(row: ScoreRowDraft): string[] {
+        const scale = rowScale(row);
+        return scale ? scale.values.map((value) => value.code) : [];
+    }
+
+    function rowLegend(row: ScoreRowDraft): string {
+        const scale = rowScale(row);
+        if (!scale || scale.kind === "percent") return "";
+        return scale.values
+            .map((value) => {
+                const descriptor = studyScaleDescriptor(scale, value.code, t);
+                return descriptor ? `${value.code} ${descriptor}` : value.code;
+            })
+            .join(" · ");
+    }
+
+    /** 行内量表选项：跟本次 / 百分制 / 内置量表 / 当前 legacy 量表（保留旧行语义）。 */
+    function rowScaleOptions(row: ScoreRowDraft): Array<{ id: string; label: string }> {
+        const options = [
+            { id: "", label: t("study.form.followBatch") },
+            { id: FORM_PERCENT_SCALE, label: kindLabel("percent") },
+            ...STUDY_SCALES.map((scale) => ({ id: scale.id, label: scaleLabel(scale) })),
+        ];
+        const current = row.scale ? findStudyScaleWithLegacy(row.scale) : undefined;
+        if (current && !options.some((option) => option.id === current.id)) {
+            options.push({ id: current.id, label: scaleLabel(current) });
+        }
+        return options;
+    }
+
+    /** 切评分方式/量表后，把「跟本次」的行里已经不属于新量表的等级清掉，避免带着非法值保存。 */
+    function clearInvalidGrades(): void {
+        rows = rows.map((row) => {
+            if (row.scale !== "" || !row.grade) return row;
+            const scale = rowScale(row);
+            // 切到百分制：等级保留（读取时按默认量表解释），不清用户已填的内容。
+            if (!scale) return row;
+            return rowGradeOptions(row).includes(row.grade) ? row : { ...row, grade: "" };
+        });
+    }
+
+    function onBatchKindChange(): void {
+        batchScale = batchScaleOptions[0]?.id ?? "";
+        clearInvalidGrades();
+    }
+
+    function onBatchScaleChange(): void {
+        clearInvalidGrades();
+    }
+
+    function onRowScaleChange(row: ScoreRowDraft): void {
+        if (!row.grade) return;
+        const scale = rowScale(row);
+        if (scale && !rowGradeOptions(row).includes(row.grade)) row.grade = "";
+    }
+
+    /** 等级显示：legacy 8 值沿用旧 i18n；量表代码优先描述词，其次原样。 */
+    const LEGACY_CODE_TO_LEVEL: Record<string, string> = {
+        A: "a", B: "b", C: "c", D: "d",
+        优: "excellent", 良: "good", 合格: "pass", 待合格: "fail",
+    };
+
+    function gradeLabel(code: string, scaleId?: string): string {
+        const legacyLevel = LEGACY_CODE_TO_LEVEL[code];
+        if (legacyLevel && (!scaleId || scaleId.startsWith("legacy-"))) {
+            return t(`field.grade_level.opt.${legacyLevel}`);
+        }
+        const scale = scaleId ? findStudyScaleWithLegacy(scaleId) : undefined;
+        if (scale) {
+            if (legacyLevel) return t(`field.grade_level.opt.${legacyLevel}`);
+            return studyScaleDescriptor(scale, code, t) || code;
+        }
+        return isStudyGradeLevel(code) ? t(`field.grade_level.opt.${code}`) : code;
+    }
 
     function numberOrNull(value: string): number | null {
         const text = String(value ?? "").trim();
@@ -125,6 +244,7 @@
     }
 
     function draftFor(row: ScoreRowDraft): StudyScoreDraft {
+        const scale = rowScale(row);
         return {
             memberAvItemId: selectedChild?.avItemId,
             date,
@@ -135,7 +255,9 @@
             subject: row.subject || undefined,
             score: canScore ? row.score : null,
             fullScore: canScore ? row.fullScore : null,
-            gradeLevel: canScore ? (row.grade || undefined) : undefined,
+            scoreKind: canScore ? rowKind(row) : undefined,
+            grade: canScore ? (row.grade || undefined) : undefined,
+            gradeScale: canScore ? scale?.id : undefined,
             classAvg: row.classAvg,
             classRank: row.classRank,
             gradeRank: row.gradeRank,
@@ -144,6 +266,7 @@
     }
 
     function saveInputFor(row: ScoreRowDraft): StudyScoreSaveInput {
+        const scale = rowScale(row);
         return {
             memberAvItemId: selectedChild!.avItemId!,
             date,
@@ -154,7 +277,9 @@
             subject: row.subject as StudySubject,
             score: canScore ? numberOrNull(row.score) : null,
             fullScore: canScore ? numberOrNull(row.fullScore) : null,
-            gradeLevel: canScore ? ((row.grade || null) as StudyGradeLevel | null) : null,
+            scoreKind: canScore ? rowKind(row) : null,
+            grade: canScore ? (row.grade || null) : null,
+            gradeScale: canScore ? (scale?.id ?? null) : null,
             classAvg: numberOrNull(row.classAvg),
             classRank: numberOrNull(row.classRank),
             gradeRank: numberOrNull(row.gradeRank),
@@ -178,6 +303,9 @@
         if (row.errorCodes.includes("score.required")) return t("study.form.scoreRequired");
         if (row.errorCodes.includes("score.exceeds_full")) return t("study.form.scoreExceeds");
         if (row.errorCodes.includes("full_score.invalid")) return t("study.form.fullScoreInvalid");
+        if (row.errorCodes.includes("grade.scale-invalid")) return t("study.form.gradeScaleInvalid");
+        if (row.errorCodes.includes("grade_scale.invalid")) return t("study.form.scaleInvalid");
+        if (row.errorCodes.includes("score_kind.invalid")) return t("study.form.scoreKindInvalid");
         if (row.errorCodes.includes("class_rank.invalid") || row.errorCodes.includes("grade_rank.invalid")) {
             return t("study.form.rankInvalid");
         }
@@ -323,10 +451,6 @@
         }
     }
 
-    function gradeText(value: string): string {
-        return value ? t(`field.grade_level.opt.${value}`) : t("study.form.none");
-    }
-
     function examTypeText(value: string): string {
         return t(`field.exam_type.opt.${value}`);
     }
@@ -389,6 +513,30 @@
                 </label>
             </div>
 
+            <div class="lv-study-score-scale" data-batch-scale>
+                <label>
+                    <span>{t("study.form.scoreKind")}</span>
+                    <select class="b3-select" bind:value={batchKind} onchange={onBatchKindChange}
+                        disabled={saving} aria-label={t("study.form.scoreKind")}>
+                        {#each batchKindOptions as kind (kind)}
+                            <option value={kind}>{kindLabel(kind)}</option>
+                        {/each}
+                    </select>
+                </label>
+                {#if batchScaleOptions.length > 0}
+                    <label>
+                        <span>{t("study.form.scale")}</span>
+                        <select class="b3-select" bind:value={batchScale} onchange={onBatchScaleChange}
+                            disabled={saving} aria-label={t("study.form.scale")}>
+                            {#each batchScaleOptions as scale (scale.id)}
+                                <option value={scale.id}>{scaleLabel(scale)}</option>
+                            {/each}
+                        </select>
+                    </label>
+                {/if}
+                <span class="lv-study-score-scale__hint">{t("study.form.scaleHint")}</span>
+            </div>
+
             <details class="lv-study-score-more">
                 <summary>{t("study.form.more")}</summary>
                 <label>
@@ -425,10 +573,12 @@
                         </label>
                         <label>
                             <span>{t("study.form.grade")}</span>
-                            <select class="b3-select" bind:value={row.grade} disabled={saving || !canScore} data-score-cell aria-label={t("study.form.grade")}>
+                            <select class="b3-select" bind:value={row.grade} disabled={saving || !canScore} data-score-cell
+                                data-row-scale={rowScaleId(row)} aria-label={t("study.form.grade")}
+                                onchange={() => onRowScaleChange(row)}>
                                 <option value="">{t("study.form.none")}</option>
-                                {#each STUDY_GRADE_LEVELS as grade (grade)}
-                                    <option value={grade}>{gradeText(grade)}</option>
+                                {#each rowGradeOptions(row) as grade (grade)}
+                                    <option value={grade}>{gradeLabel(grade, rowScale(row)?.id)}</option>
                                 {/each}
                             </select>
                         </label>
@@ -443,12 +593,24 @@
                         <details class="lv-study-score-row__more">
                             <summary>{t("study.form.more")}</summary>
                             <div class="lv-study-score-row__more-grid">
+                                <label class="is-wide"><span>{t("study.form.rowScale")}</span>
+                                    <select class="b3-select" bind:value={row.scale} disabled={saving || !canScore}
+                                        data-row-scale-select aria-label={t("study.form.rowScale")}
+                                        onchange={() => onRowScaleChange(row)}>
+                                        {#each rowScaleOptions(row) as option (option.id)}
+                                            <option value={option.id}>{option.label}</option>
+                                        {/each}
+                                    </select>
+                                </label>
                                 <label><span>{t("study.form.classAvg")}</span><input class="b3-text-field" inputmode="decimal" bind:value={row.classAvg} disabled={saving} aria-label={t("study.form.classAvg")} /></label>
                                 <label><span>{t("study.form.classRank")}</span><input class="b3-text-field" inputmode="numeric" bind:value={row.classRank} disabled={saving} aria-label={t("study.form.classRank")} /></label>
                                 <label><span>{t("study.form.gradeRank")}</span><input class="b3-text-field" inputmode="numeric" bind:value={row.gradeRank} disabled={saving} aria-label={t("study.form.gradeRank")} /></label>
                                 <label class="is-wide"><span>{t("study.form.note")}</span><input class="b3-text-field" bind:value={row.note} disabled={saving} aria-label={t("study.form.note")} /></label>
                             </div>
                         </details>
+                        {#if rowLegend(row)}
+                            <p class="lv-study-score-legend" data-scale-legend={rowScaleId(row)}>{rowLegend(row)}</p>
+                        {/if}
                         {#if rowErrorText(row)}
                             <p class="lv-study-score-row__error" role="alert">{rowErrorText(row)}</p>
                         {/if}

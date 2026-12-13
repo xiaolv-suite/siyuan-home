@@ -1,0 +1,36 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`study-report 打印 HTML（快照 + 硬约束） > 快照 1`] = `
+"<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>家长报告单</title>
+<style>
+@page{size:A4 portrait;margin:14mm 12mm}
+body{font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;margin:0;padding:18px;color:#1f2328;background:#fff;font-size:12px;line-height:1.5}
+.head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;border-bottom:1px solid #d0d7de;padding-bottom:8px;margin-bottom:12px}
+.head b{font-size:16px}
+.head .sub{font-size:11px;color:#57606a}
+.meta{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:11px;color:#57606a;margin-bottom:10px}
+section{margin:0 0 10px;page-break-inside:avoid}
+h2{font-size:13px;margin:0 0 4px}
+table{width:100%;border-collapse:collapse}
+th,td{border:1px solid #d0d7de;padding:5px 6px;text-align:left;vertical-align:top}
+th{background:#f6f8fa;font-weight:600;font-size:11px}
+td.sub{width:26%}
+td.grade{width:12%;font-weight:600;text-align:center}
+td.note{width:34%}
+.pct{font-size:10px;color:#57606a;font-weight:400}
+.legend{font-size:10px;color:#57606a;margin-top:3px}
+.ib{display:flex;gap:10px;align-items:baseline;font-size:11px}
+.empty{color:#57606a}
+.foot{border-top:1px solid #d0d7de;margin-top:10px;padding-top:6px;font-size:10px;color:#57606a}
+.printbtn{padding:7px 18px;border:none;border-radius:8px;background:#0969da;color:#fff;font-size:13px;cursor:pointer}
+@media print{.noprint{display:none}body{padding:0}}
+</style></head><body>
+<div class="head"><b>家长报告单</b><span class="sub">小满</span>
+<div class="noprint"><button class="printbtn" onclick="window.print()">打印</button></div></div>
+<div class="meta"><span>学期：2026-2027-1</span><span>报告日期：2026-12-13</span>
+<span>共 4 条成绩</span>
+<span>缺考 1 条</span></div>
+<section class="scale-block"><h2>校本 A–D</h2><table><thead><tr><th>科目</th><th>等级（量表）</th><th>描述</th><th>家长备注</th></tr></thead><tbody><tr><td class="sub">语文</td><td class="grade">A</td><td>优秀</td><td class="note">朗读好</td></tr></tbody></table><div class="legend"><b>量表说明</b>（校本 A–D）<span>A 优秀</span> · <span>B 良好</span> · <span>C 合格</span> · <span>D 待合格</span></div></section><section class="scale-block"><h2>等级（旧）</h2><table><thead><tr><th>科目</th><th>等级（旧）</th><th>描述</th><th>家长备注</th></tr></thead><tbody><tr><td class="sub">英语</td><td class="grade">良</td><td>未配置描述</td><td class="note">—</td></tr></tbody></table><div class="legend"><b>量表说明</b>（等级（旧））<span>A</span> · <span>B</span> · <span>C</span> · <span>D</span> · <span>优</span> · <span>良</span> · <span>合格</span> · <span>待合格</span></div></section><section class="scale-block"><h2>百分制（旧）</h2><table><thead><tr><th>科目</th><th>等级（旧）</th><th>描述</th><th>家长备注</th></tr></thead><tbody><tr><td class="sub">数学<div class="pct">原始 88/100</div></td><td class="grade">—</td><td>—</td><td class="note">—</td></tr></tbody></table></section>
+<div class="foot">家长自用记录，非学校官方成绩单</div>
+<script>window.print()</script></body></html>"
+`;

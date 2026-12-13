@@ -136,6 +136,51 @@ describe("study-input 成绩校验", () => {
     });
 });
 
+describe("study-input 1.0a 量表等级校验（WO-16-02）", () => {
+    it("合法：量表内取值，只有等级也算已录（不补满分）", () => {
+        expect(validateScoreInput({ ...SCORE_BASE, grade: "A", gradeScale: "school-a-d" })).toEqual([]);
+        expect(validateScoreInput({ ...SCORE_BASE, grade: "a", gradeScale: "school-a-d" })).toEqual([]);
+        expect(validateScoreInput({ ...SCORE_BASE, grade: "7", gradeScale: "ib-dp" })).toEqual([]);
+        expect(validateScoreInput({ ...SCORE_BASE, grade: "A*", gradeScale: "cambridge-igcse" })).toEqual([]);
+        expect(validateScoreInput({ ...SCORE_BASE, grade: "P", gradeScale: "pass-fail" })).toEqual([]);
+        expect(validateScoreInput({ ...SCORE_BASE, grade: "优", scoreKind: "descriptor" })).toEqual([]);
+    });
+
+    it("越界：A* 不在 school-a-d → grade.scale-invalid，不静默裁剪", () => {
+        expect(validateScoreInput({ ...SCORE_BASE, grade: "A*", gradeScale: "school-a-d" }))
+            .toContainEqual({ field: "grade", code: "grade.scale-invalid" });
+        expect(validateScoreInput({ ...SCORE_BASE, grade: "7", gradeScale: "school-a-d" }))
+            .toContainEqual({ field: "grade", code: "grade.scale-invalid" });
+        expect(validateScoreInput({ ...SCORE_BASE, grade: "A", gradeScale: "ib-dp" }))
+            .toContainEqual({ field: "grade", code: "grade.scale-invalid" });
+        // 没写量表 → 按默认 school-a-d 校验。
+        expect(validateScoreInput({ ...SCORE_BASE, grade: "A*" }))
+            .toContainEqual({ field: "grade", code: "grade.scale-invalid" });
+        expect(validateScoreInput({ ...SCORE_BASE, grade: "A" })).toEqual([]);
+    });
+
+    it("未知量表 → grade_scale.invalid；未知评分方式 → score_kind.invalid", () => {
+        expect(validateScoreInput({ ...SCORE_BASE, grade: "A", gradeScale: "school-xyz" }))
+            .toContainEqual({ field: "grade_scale", code: "grade_scale.invalid" });
+        expect(validateScoreInput({ ...SCORE_BASE, score: 90, scoreKind: "gpa" }))
+            .toContainEqual({ field: "score_kind", code: "score_kind.invalid" });
+        expect(validateScoreInput({ ...SCORE_BASE, score: 90, scoreKind: "ib" })).toEqual([]);
+    });
+
+    it("已考必须有分数或等级：新 grade 也算，空行仍报 score.required", () => {
+        expect(validateScoreInput({ ...SCORE_BASE, grade: "B", gradeScale: "school-a-d" })).toEqual([]);
+        expect(validateScoreInput(SCORE_BASE)).toEqual([{ field: "score", code: "score.required" }]);
+        expect(validateScoreInput({ ...SCORE_BASE, grade: "B", gradeScale: "school-a-d", scoreStatus: "planned" })).toEqual([]);
+    });
+
+    it("legacy grade_level 校验不变（8 值），可与新列并存", () => {
+        expect(validateScoreInput({ ...SCORE_BASE, gradeLevel: "b" })).toEqual([]);
+        expect(validateScoreInput({ ...SCORE_BASE, gradeLevel: "A" }))
+            .toContainEqual({ field: "grade_level", code: "grade_level.invalid" });
+        expect(validateScoreInput({ ...SCORE_BASE, grade: "B", gradeScale: "school-a-d", gradeLevel: "b" })).toEqual([]);
+    });
+});
+
 describe("study-input 作业校验", () => {
     it("最简有效行与批量校验通过", () => {
         expect(validateHomeworkInput(HOMEWORK_BASE)).toEqual([]);

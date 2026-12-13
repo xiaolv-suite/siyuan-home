@@ -9,8 +9,16 @@
  * - 空数据 / 无有效样本返回 null，不返回 0，不画假线。
  * 所有函数为纯函数，不读写存储。
  */
-import type { StudyExamType, StudyGradeLevel, StudyHomeworkRow, StudyScoreRow, StudySubject } from "./study-domain";
-import { isStudyGradeLevel } from "./study-domain";
+import type {
+    StudyExamType,
+    StudyGradeLevel,
+    StudyHomeworkRow,
+    StudyScoreKind,
+    StudyScoreRow,
+    StudySubject,
+} from "./study-domain";
+import { findStudyScaleWithLegacy, isStudyGradeLevel, resolveStudyGrade } from "./study-domain";
+import { LEGACY_CN_LEVEL_SCALE_ID, LEGACY_PERCENT_SCALE_ID, findStudyScaleValue } from "./study-scale";
 import { parseStudyDate } from "./study-term";
 
 export interface StudyExamGroup {
@@ -39,21 +47,54 @@ export interface StudyTrendPoint {
 export interface StudyGradeTrendPoint {
     itemID?: string;
     date: string;
-    grade: StudyGradeLevel;
-    order: number;
+    /** 等级代码原文（A / A* / 7 / 9 / 优 / P）；渲染由量表 legend 决定 */
+    grade: string;
+    /** 该点所属量表 id；跨量表不连线 */
+    scale: string;
+    /** 同量表档位；无顺序（P/F 等）为 null */
+    order: number | null;
     examName?: string;
 }
 
 export interface StudyGradeBucket {
-    grade: StudyGradeLevel;
+    grade: string;
+    scale: string;
     count: number;
-    order: number;
+    order: number | null;
+    kind: StudyScoreKind;
+    legacy: boolean;
+}
+
+/** 一个量表的分布块；跨量表并列展示，不合并（plan §3.2）。 */
+export interface StudyGradeGroup {
+    scale: string;
+    total: number;
+    buckets: StudyGradeBucket[];
 }
 
 export interface StudyGradeDistribution {
     total: number;
     buckets: StudyGradeBucket[];
+    groups: StudyGradeGroup[];
     latest: StudyGradeTrendPoint | null;
+}
+
+/** 一行成绩的有效等级（量表感知）；`grade_level` 旧行进 legacy-cn-level 桶。 */
+export interface StudyEffectiveGrade {
+    scale: string;
+    code: string;
+    order: number | null;
+    kind: StudyScoreKind;
+    legacy: boolean;
+    /** `pum` 是等级内位置分，不计入等级分布/趋势，只作附注 */
+    counted: boolean;
+}
+
+/** 某学科的等级趋势：只连同一量表；量表变过则 `incomparable = true`。 */
+export interface StudyGradeTrend {
+    scale: string | null;
+    points: StudyGradeTrendPoint[];
+    incomparable: boolean;
 }
 
 /** 等级档位：A/优=4、B/良=3、C/合格=2、D/待合格=1；只用于排序，不换算百分比。 */
@@ -68,8 +109,34 @@ const GRADE_ORDER: Record<StudyGradeLevel, number> = {
     fail: 1,
 };
 
+/** legacy `grade_level` 的档位（保留给 12.15 调用方与旧测试）。 */
 export function gradeOrder(grade: StudyGradeLevel | null | undefined): number | null {
     return grade && isStudyGradeLevel(grade) ? GRADE_ORDER[grade] : null;
+}
+
+/**
+ * 一行成绩的有效等级（1.0a / R3）：量表优先，旧行回退 `legacy-cn-level`。
+ * 与读路径同一套推导（`resolveStudyGrade`），所以统计口径与表单看到的一致。
+ * `pum` 保留 `counted=false`：只作附注，不进分布/趋势/得分率。
+ */
+export function effectiveGrade(
+    row: Pick<StudyScoreRow, "scoreKind" | "grade" | "gradeScale" | "gradeLevel" | "score" | "fullScore">,
+): StudyEffectiveGrade | null {
+    const resolved = resolveStudyGrade(row);
+    const code = resolved.grade;
+    if (!code) return null;
+    const scale = findStudyScaleWithLegacy(resolved.gradeScale);
+    const legacy = resolved.gradeScale === LEGACY_CN_LEVEL_SCALE_ID || resolved.gradeScale === LEGACY_PERCENT_SCALE_ID;
+    const value = scale ? findStudyScaleValue(scale, code) : undefined;
+    const ordered = scale?.ordinal && resolved.scoreKind !== "pum" ? value?.order : undefined;
+    return {
+        scale: resolved.gradeScale,
+        code,
+        order: ordered === undefined ? null : ordered,
+        kind: resolved.scoreKind,
+        legacy,
+        counted: resolved.scoreKind !== "pum",
+    };
 }
 
 export interface StudyKpis {
@@ -130,12 +197,14 @@ export function isCountedScore(row: StudyScoreRow): boolean {
 }
 
 /**
- * 等级行：已考、有合法 grade_level、且没有可计算的百分制分数。
- * 同时有分数与等级的行以百分制为主（见调研 §4.5），不重复进等级分布。
+ * 等级行：已考、有可计入的有效等级、且没有可计算的百分制分数。
+ * 同时有分数与等级的行以百分制为主（见 plan §2.4），不重复进等级分布。
+ * `pum` 行不算等级行（等级内位置分不是等级）。
  */
 export function isGradeRow(row: StudyScoreRow): boolean {
     if ((row.scoreStatus ?? "taken") !== "taken") return false;
-    if (!isStudyGradeLevel(row.gradeLevel)) return false;
+    const grade = effectiveGrade(row);
+    if (!grade || !grade.counted) return false;
     return scorePercent(row) === null;
 }
 
@@ -229,13 +298,15 @@ export function subjectTrend(rows: StudyScoreRow[], subject: StudySubject, limit
     return points.slice(-limit);
 }
 
-function gradePointOf(row: StudyScoreRow): StudyGradeTrendPoint {
-    const grade = row.gradeLevel as StudyGradeLevel;
+function gradePointOf(row: StudyScoreRow): StudyGradeTrendPoint | null {
+    const grade = effectiveGrade(row);
+    if (!grade) return null;
     return {
         itemID: row.itemID,
         date: row.date,
-        grade,
-        order: GRADE_ORDER[grade],
+        grade: grade.code,
+        scale: grade.scale,
+        order: grade.order,
         examName: row.examName,
     };
 }
@@ -246,31 +317,70 @@ function compareGradeAsc(a: StudyGradeTrendPoint, b: StudyGradeTrendPoint): numb
         || String(a.examName ?? "").localeCompare(String(b.examName ?? ""));
 }
 
-/** 等级分布：只计等级行；按档位从高到低，附最新等级。 */
+/**
+ * 等级分布：按 `(量表, 等级)` 分桶，跨量表不合并；同量表内按档位从高到低，
+ * 无档位（P/F 等）排最后。`pum` 不计入。附最近一条可排序的等级。
+ */
 export function gradeDistribution(rows: StudyScoreRow[]): StudyGradeDistribution {
     const gradeRows = rows.filter((row) => row.subject !== "other" && isGradeRow(row));
-    const counts = new Map<StudyGradeLevel, number>();
+    const counts = new Map<string, StudyGradeBucket>();
     for (const row of gradeRows) {
-        const grade = row.gradeLevel as StudyGradeLevel;
-        counts.set(grade, (counts.get(grade) ?? 0) + 1);
+        const grade = effectiveGrade(row);
+        if (!grade) continue;
+        const key = `${grade.scale}\u0000${grade.code}`;
+        const bucket = counts.get(key);
+        if (bucket) bucket.count++;
+        else {
+            counts.set(key, {
+                grade: grade.code,
+                scale: grade.scale,
+                count: 1,
+                order: grade.order,
+                kind: grade.kind,
+                legacy: grade.legacy,
+            });
+        }
     }
-    const buckets: StudyGradeBucket[] = [...counts.entries()]
-        .map(([grade, count]) => ({ grade, count, order: GRADE_ORDER[grade] }))
-        .sort((a, b) => b.order - a.order || a.grade.localeCompare(b.grade));
+    const byBucket = (a: StudyGradeBucket, b: StudyGradeBucket): number =>
+        (b.order ?? -1) - (a.order ?? -1) || a.grade.localeCompare(b.grade);
+    const buckets = [...counts.values()].sort(
+        (a, b) => a.scale.localeCompare(b.scale) || byBucket(a, b),
+    );
+    const scaleIds = [...new Set(buckets.map((bucket) => bucket.scale))];
+    const groups: StudyGradeGroup[] = scaleIds.map((scale) => {
+        const groupBuckets = buckets.filter((bucket) => bucket.scale === scale).sort(byBucket);
+        return {
+            scale,
+            total: groupBuckets.reduce((sum, bucket) => sum + bucket.count, 0),
+            buckets: groupBuckets,
+        };
+    });
     const latestRow = gradeRows
         .map(gradePointOf)
+        .filter((point): point is StudyGradeTrendPoint => point !== null && point.order !== null)
         .sort((a, b) => compareGradeAsc(b, a))[0] ?? null;
-    return { total: gradeRows.length, buckets, latest: latestRow };
+    return { total: gradeRows.length, buckets, groups, latest: latestRow };
 }
 
-/** 某学科近 N 次等级，按日期升序；只返回等级行，不换算百分比。 */
-export function gradeTrend(rows: StudyScoreRow[], subject: StudySubject, limit = 3): StudyGradeTrendPoint[] {
-    if (subject === "other" || limit <= 0) return [];
-    return rows
+/**
+ * 某学科近 N 次等级：只连同一量表（取最近一条等级行的量表）；
+ * 该学科存在其他量表时 `incomparable = true`，UI 显示「量表变更，不可比」。
+ */
+export function gradeTrend(rows: StudyScoreRow[], subject: StudySubject, limit = 3): StudyGradeTrend {
+    if (subject === "other" || limit <= 0) return { scale: null, points: [], incomparable: false };
+    const all = rows
         .filter((row) => row.subject === subject && isGradeRow(row))
         .map(gradePointOf)
+        .filter((point): point is StudyGradeTrendPoint => point !== null);
+    if (all.length === 0) return { scale: null, points: [], incomparable: false };
+    const latest = [...all].sort((a, b) => compareGradeAsc(b, a))[0];
+    const scale = latest.scale;
+    const points = all
+        .filter((point) => point.scale === scale && point.order !== null)
         .sort(compareGradeAsc)
         .slice(-limit);
+    const incomparable = all.some((point) => point.scale !== scale);
+    return { scale, points, incomparable };
 }
 
 /** 作业完成率：done / (done+partial+missing)；exempt 不计入分母；无有效作业返回 null。 */
@@ -321,7 +431,8 @@ export function studyKpis(scoreRows: StudyScoreRow[], homeworkRows: StudyHomewor
     const homework = homeworkCounts(homeworkRows);
     const pendingCount = scoreRows.filter((row) => {
         const status = row.scoreStatus ?? "taken";
-        const hasGrade = String(row.gradeLevel ?? "").trim() !== "";
+        // 1.0a：新 `grade` 也算已录，避免只录量表的行被当成待补录。
+        const hasGrade = effectiveGrade(row) !== null;
         return status === "taken" && row.score == null && !hasGrade;
     }).length;
     return {

@@ -12,8 +12,11 @@ import {
     isStudyHwType,
     isStudyIndependence,
     isStudyQuality,
+    isStudyScoreKind,
     isStudyScoreStatus,
     isStudySubject,
+    findStudyScaleWithLegacy,
+    resolveStudyGrade,
     studyExamTypeLabel,
     studySubjectLabel,
     type StudyExamType,
@@ -24,6 +27,7 @@ import {
     type StudySubject,
 } from "./study-domain";
 import { deriveTerm, isValidTerm, parseStudyDate, toLocalDateKey } from "./study-term";
+import { findStudyScale, findStudyScaleValue, isStudyScaleGrade } from "./study-scale";
 
 export type StudyInputValue = string | number | null | undefined;
 
@@ -38,6 +42,10 @@ export interface StudyScoreDraft {
     score?: StudyInputValue;
     fullScore?: StudyInputValue;
     gradeLevel?: string;
+    /** 1.0a：评分方式与量表等级（教材 plan §3.1 的考试头/行内覆盖） */
+    scoreKind?: string;
+    grade?: string;
+    gradeScale?: string;
     classAvg?: StudyInputValue;
     classRank?: StudyInputValue;
     gradeRank?: StudyInputValue;
@@ -226,12 +234,37 @@ export function validateScoreInput(input: StudyScoreDraft): StudyValidationIssue
         issues.push({ field: "score", code: "score.exceeds_full" });
     }
 
-    const grade = text(input.gradeLevel);
-    if (grade && !isStudyGradeLevel(grade)) {
+    const gradeLevelText = text(input.gradeLevel);
+    if (gradeLevelText && !isStudyGradeLevel(gradeLevelText)) {
         issues.push({ field: "grade_level", code: "grade_level.invalid" });
     }
+
+    // 1.0a：量表等级。grade 必须在 grade_scale 内；量表未知 → grade_scale.invalid。
+    validateOptionalEnum(input.scoreKind, "score_kind", "score_kind.invalid", isStudyScoreKind, issues);
+    const gradeScaleText = text(input.gradeScale);
+    const gradeScale = gradeScaleText ? findStudyScale(gradeScaleText) : undefined;
+    if (gradeScaleText && !gradeScale) issues.push({ field: "grade_scale", code: "grade_scale.invalid" });
+    const gradeText = text(input.grade);
+    if (gradeText) {
+        // 与读路径同一套 fallback 校验：显式量表 → 默认量表 → legacy 中文等级。
+        const resolved = resolveStudyGrade({
+            scoreKind: text(input.scoreKind),
+            grade: gradeText,
+            gradeScale: gradeScaleText,
+            score: null,
+            fullScore: null,
+        });
+        if (!isStudyScaleGrade(resolved.gradeScale, resolved.grade)) {
+            // legacy 桶不在内置目录里，单独按只读视图校验。
+            const legacyScale = findStudyScaleWithLegacy(resolved.gradeScale);
+            if (!legacyScale || !findStudyScaleValue(legacyScale, resolved.grade ?? "")) {
+                issues.push({ field: "grade", code: "grade.scale-invalid" });
+            }
+        }
+    }
+
     const status = text(input.scoreStatus) || "taken";
-    if (status === "taken" && !scoreText && !grade) {
+    if (status === "taken" && !scoreText && !gradeLevelText && !gradeText) {
         issues.push({ field: "score", code: "score.required" });
     }
 

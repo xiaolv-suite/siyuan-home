@@ -1,4 +1,4 @@
-> **Production Readiness**: **v2026.12.15.2** is guarded by 285 test files (1,986 automated tests) and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
+> **Production Readiness**: **v2026.12.16** is guarded by 288 test files (2,075 automated tests) and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
 
 <div align="center">
 
@@ -10,8 +10,8 @@
 **Private Family Archive · Member-Centric Perspective · Fact-Derived Expiry Reminders · Closed-Loop Action Workflow**
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.15.2-blue)](./CHANGELOG.md)
-[![Tests](https://img.shields.io/badge/tests-1%2C986%20passed-brightgreen)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.16-blue)](./CHANGELOG.md)
+[![Tests](https://img.shields.io/badge/tests-2%2C075%20passed-brightgreen)](./CHANGELOG.md)
 [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
 
@@ -26,6 +26,20 @@
 </div>
 
 ---
+
+## 🚀 What's New in v2026.12.16 (Grade Scales & Parent Report)
+
+> Follows v2026.12.15.2. This release upgrades free-form grades to scale-aware grades and adds a parent report; legacy score rows still read through the legacy path, and existing ledger/reminder data is unchanged.
+
+### Highlights in v2026.12.16
+
+- **Scale catalog**: nine built-in scales (A–D, Cambridge IGCSE / A Level, GCSE 9–1, IB DP / MYP, US letter, 4/3/2/1, pass/fail) plus legacy Chinese-level and percent views; A*, IB 7 and GCSE 9 are never downgraded.
+- **Three score columns**: the scores ledger gains `score_kind` / `grade` / `grade_scale`; old `score` / `grade_level` rows read through legacy, and `grade_level` is mirrored only when representable.
+- **Scale entry**: the score form adds "Scoring method / scale", lists only valid values for the selected scale with descriptors, allows a per-row scale override, and never invents a full score for grade-only rows.
+- **Cross-scale statistics**: distributions are bucketed per scale and never merged; trends only connect the latest scale and show "scale changed, not comparable"; KPIs count percent rows only and show "— (grade scale)" without them.
+- **CSV v2**: new "Scoring method / Grade (scale) / Scale" columns reuse the same validation chain; unknown values fail per row with zero writes, receipts count grade and percent rows separately, and the legacy "Grade" column is unchanged.
+- **Parent report**: one-page A4 print preview plus 390 cards; aggregated by term and subject, with no teacher-comment or attendance columns; no /45 for fewer than six IB subjects; boundaries appear only when the scale has a source.
+- **Mobile & checks**: no horizontal scroll at 390×844, ≥44px touch targets, light/dark tokens; full tests, tsc, svelte-check and i18n are green, with a real-device walkthrough in the isolated 6807 workspace.
 
 ## 🚀 What's New in v2026.12.15.2 (Study Onboarding)
 

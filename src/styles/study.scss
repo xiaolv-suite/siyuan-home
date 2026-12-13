@@ -220,9 +220,11 @@
 
 .lv-study-subject__head {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
     justify-content: space-between;
-    gap: var(--lv-space-2);
+    gap: var(--lv-space-1) var(--lv-space-2);
+    min-width: 0;
 }
 
 .lv-study-subject__score {
@@ -258,6 +260,295 @@
     color: var(--lv-tx-3);
 }
 
+/* 1.0a：跨量表「不可比」提示，用弱化样式，避免看起来像一个等级。 */
+.lv-study-grade-pill--note {
+    border-style: dashed;
+    background: transparent;
+    color: var(--lv-tx-3);
+    font-weight: var(--lv-weight-regular);
+}
+
+/* 1.0a：录入表单的评分方式/量表行与图例行。 */
+.lv-study-score-scale {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 220px));
+    gap: var(--lv-space-3);
+    align-items: end;
+}
+
+.lv-study-score-scale label {
+    display: flex;
+    flex-direction: column;
+    gap: var(--lv-space-1);
+    min-width: 0;
+    color: var(--lv-tx-3);
+    font-size: var(--lv-font-sm);
+}
+
+.lv-study-score-scale__hint {
+    align-self: center;
+    color: var(--lv-tx-3);
+    font-size: var(--lv-font-sm);
+}
+
+.lv-study-score-legend {
+    grid-column: 1 / -1;
+    margin: 0;
+    color: var(--lv-tx-3);
+    font-size: var(--lv-font-sm);
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+/* 1.0a / WO-16-04：跨量表等级卡、分布 chip 与 legend。 */
+.lv-study-grade-groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: var(--lv-space-2);
+    min-width: 0;
+}
+
+.lv-study-grade-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--lv-space-1);
+    min-width: 0;
+    padding: var(--lv-space-2) var(--lv-space-3);
+    border: 1px solid var(--lv-line);
+    border-radius: var(--lv-r-inner);
+    background: var(--lv-surface-2);
+}
+
+.lv-study-grade-card__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--lv-space-1) var(--lv-space-2);
+    min-width: 0;
+}
+
+.lv-study-grade-card__scale {
+    overflow-wrap: anywhere;
+}
+
+.lv-study-grade-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--lv-space-1);
+    min-width: 0;
+}
+
+.lv-study-grade-chip {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 4px;
+    max-width: 100%;
+    padding: 2px var(--lv-space-2);
+    border: 1px solid var(--lv-line);
+    border-radius: var(--lv-r-full);
+    background: var(--lv-surface);
+    color: var(--lv-tx-2);
+    font-size: var(--lv-font-sm);
+    overflow-wrap: anywhere;
+}
+
+.lv-study-grade-chip b {
+    color: var(--lv-tx);
+}
+
+.lv-study-scale-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--lv-space-1) var(--lv-space-2);
+    min-width: 0;
+    color: var(--lv-tx-3);
+    font-size: var(--lv-font-sm);
+}
+
+.lv-study-scale-legend.is-dense {
+    font-size: 12px;
+}
+
+.lv-study-scale-legend__name {
+    flex: 0 0 auto;
+    color: var(--lv-tx-2);
+    font-weight: var(--lv-weight-semibold);
+}
+
+.lv-study-scale-legend__list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--lv-space-1);
+    min-width: 0;
+}
+
+.lv-study-scale-legend__item {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 4px;
+    max-width: 100%;
+    padding: 0 6px;
+    border-radius: var(--lv-r-full);
+    background: var(--lv-surface-2);
+    overflow-wrap: anywhere;
+}
+
+.lv-study-scale-legend__item b {
+    color: var(--lv-tx-2);
+}
+
+.lv-study-scale-legend.is-collapsible {
+    display: block;
+}
+
+.lv-study-scale-legend__toggle {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--lv-space-1) var(--lv-space-2);
+    min-height: 44px;
+    cursor: pointer;
+    color: var(--lv-tx-2);
+}
+
+.lv-study-scale-legend__hint {
+    color: var(--lv-tx-3);
+}
+
+/* 1.0a / WO-16-05：家长报告单（屏幕卡片；打印版由 core/study/study-report.ts 出 HTML）。 */
+.lv-study-report-sheet {
+    width: min(820px, calc(100vw - 24px));
+}
+
+.lv-study-report-body {
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    gap: var(--lv-space-3);
+}
+
+.lv-study-report-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--lv-space-1) var(--lv-space-3);
+    color: var(--lv-tx-3);
+    font-size: var(--lv-font-sm);
+    min-width: 0;
+}
+
+.lv-study-report-meta__child {
+    color: var(--lv-tx);
+    font-size: var(--lv-font-md);
+}
+
+.lv-study-report-meta__warn {
+    color: var(--lv-warn);
+}
+
+.lv-study-report-scale {
+    display: flex;
+    flex-direction: column;
+    gap: var(--lv-space-1);
+    min-width: 0;
+    padding: var(--lv-space-3);
+    border: 1px solid var(--lv-line);
+    border-radius: var(--lv-r-card);
+    background: var(--lv-surface);
+}
+
+.lv-study-report-scale__title {
+    margin: 0;
+    font-size: var(--lv-font-md);
+    font-weight: var(--lv-weight-semibold);
+    overflow-wrap: anywhere;
+}
+
+.lv-study-report-grid {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.lv-study-report-grid__head,
+.lv-study-report-grid__row {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, .9fr) minmax(0, 1.6fr) minmax(0, 1.8fr);
+    gap: var(--lv-space-2);
+    align-items: baseline;
+    padding: var(--lv-space-1) 0;
+    border-bottom: 1px solid var(--lv-line);
+    min-width: 0;
+}
+
+.lv-study-report-grid__head {
+    color: var(--lv-tx-3);
+    font-size: var(--lv-font-sm);
+    border-bottom-color: var(--lv-line-strong, var(--lv-line));
+}
+
+.lv-study-report-grid__row:last-child {
+    border-bottom: none;
+}
+
+.lv-study-report-cell {
+    min-width: 0;
+    color: var(--lv-tx-2);
+    overflow-wrap: anywhere;
+}
+
+.lv-study-report-cell--subject b {
+    color: var(--lv-tx);
+}
+
+.lv-study-report-cell--grade {
+    color: var(--lv-accent-2);
+    font-weight: var(--lv-weight-semibold);
+}
+
+.lv-study-report-cell__label {
+    display: none;
+    color: var(--lv-tx-3);
+    font-size: var(--lv-font-sm);
+}
+
+.lv-study-report-pct {
+    display: block;
+    color: var(--lv-tx-3);
+    font-size: var(--lv-font-sm);
+}
+
+.lv-study-report-boundary {
+    margin: 0;
+    color: var(--lv-tx-3);
+    font-size: var(--lv-font-sm);
+    overflow-wrap: anywhere;
+}
+
+.lv-study-report-ib {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--lv-space-2);
+    align-items: baseline;
+    margin: 0;
+    color: var(--lv-tx-2);
+    font-size: var(--lv-font-sm);
+}
+
+.lv-study-report-hint,
+.lv-study-report-disclaimer {
+    margin: 0;
+    color: var(--lv-tx-3);
+    font-size: var(--lv-font-sm);
+}
+
+.lv-study-report-warn {
+    margin: 0;
+    color: var(--lv-danger);
+    font-size: var(--lv-font-sm);
+}
+
 .lv-study-trend__empty-pair {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -277,15 +568,6 @@
     margin: 0;
     color: var(--lv-tx-3);
     font-size: var(--lv-font-sm);
-}
-
-.lv-study-grade-extra {
-    display: flex;
-    flex-direction: column;
-    gap: var(--lv-space-1);
-    margin-top: var(--lv-space-1);
-    padding-top: var(--lv-space-2);
-    border-top: 1px dashed var(--lv-line);
 }
 
 .lv-study-trend__other-only {
@@ -859,17 +1141,17 @@
     // 用 study 根 ID / 三个弹层 ID 提高特异性，覆盖 design-system 移动紧凑规则里的
     // 34/38px !important；只在 640 断点内生效，桌面不受影响。
     #lv-study-root :is(button, select, textarea, input:not([type="checkbox"]):not([type="radio"]):not([type="file"])),
-    :is(#lv-study-score-modal, #lv-study-homework-modal, #lv-study-exam-modal) :is(button, select, textarea, input:not([type="checkbox"]):not([type="radio"]):not([type="file"])) {
+    :is(#lv-study-score-modal, #lv-study-homework-modal, #lv-study-exam-modal, #lv-study-report-modal) :is(button, select, textarea, input:not([type="checkbox"]):not([type="radio"]):not([type="file"])) {
         min-height: 44px !important;
     }
 
     #lv-study-root :is(.lv-btn, .b3-button),
-    :is(#lv-study-score-modal, #lv-study-homework-modal, #lv-study-exam-modal) :is(.lv-btn, .b3-button) {
+    :is(#lv-study-score-modal, #lv-study-homework-modal, #lv-study-exam-modal, #lv-study-report-modal) :is(.lv-btn, .b3-button) {
         min-height: 44px !important;
     }
 
     #lv-study-root .lv-iconbtn,
-    :is(#lv-study-score-modal, #lv-study-homework-modal, #lv-study-exam-modal) .lv-iconbtn {
+    :is(#lv-study-score-modal, #lv-study-homework-modal, #lv-study-exam-modal, #lv-study-report-modal) .lv-iconbtn {
         width: 44px !important;
         height: 44px !important;
         min-width: 44px !important;
@@ -934,6 +1216,37 @@
 
     .lv-study-subjects {
         grid-template-columns: 1fr;
+    }
+
+    /* 1.0a：家长报告单在 390 宽下改为逐条卡片，表头隐藏、字段名常显。 */
+    .lv-study-report-sheet {
+        width: min(820px, calc(100vw - 12px));
+    }
+
+    .lv-study-report-grid__head {
+        display: none;
+    }
+
+    .lv-study-report-grid__row {
+        grid-template-columns: 1fr;
+        gap: 2px;
+        padding: var(--lv-space-2);
+        margin-bottom: var(--lv-space-1);
+        border: 1px solid var(--lv-line);
+        border-radius: var(--lv-r-inner);
+        background: var(--lv-surface-2);
+    }
+
+    .lv-study-report-cell {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: var(--lv-space-1) var(--lv-space-2);
+    }
+
+    .lv-study-report-cell__label {
+        display: inline;
+        min-width: 4.5em;
     }
 
     .lv-study-tabs {

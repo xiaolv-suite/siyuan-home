@@ -454,6 +454,11 @@ export const STUDY_SCORE_STATUS_OPTIONS = ["planned", "taken", "absent", "exempt
 export const STUDY_HW_TYPE_OPTIONS = ["written", "recite", "reading", "practice", "project", "other"];
 export const STUDY_HW_STATUS_OPTIONS = ["done", "partial", "missing", "exempt"];
 export const STUDY_GRADE_LEVEL_OPTIONS = ["a", "b", "c", "d", "excellent", "good", "pass", "fail"];
+/** 评分方式（1.0a / WO-16-01）：决定录入控件与统计口径。
+ * 缺省 = 本次未显式记录；读取层派生「有效 kind」，不回写（不默认 percent，避免污染新行）。
+ * `gpa` 只属于学期成绩行，1.0a 不含 GPA/学期成绩，故意不放进本枚举（调研 §4.3）。 */
+export const STUDY_SCORE_KIND_OPTIONS = ["percent", "letter", "ib", "descriptor", "pass_fail", "pum"] as const;
+export type StudyScoreKind = (typeof STUDY_SCORE_KIND_OPTIONS)[number];
 export const STUDY_INDEPENDENCE_OPTIONS = ["independent", "guided", "corrected"];
 export const STUDY_QUALITY_OPTIONS = ["good", "ok", "needs_work"];
 /** 成绩来源：手工 / CSV / 考试模考只读回传 */
@@ -473,6 +478,11 @@ export const STUDY_SCORES_SCHEMA: ModuleSchema = {
         sel("score_status", STUDY_SCORE_STATUS_OPTIONS, "taken"),
         num("score", { min: 0, step: 0.1 }),
         num("full_score", { min: 1, step: 0.1 }),
+        // 1.0a（WO-16-01）：只增三列。score_kind 为空 = 本次未显式记录，读取层派生有效 kind（不回写）；
+        // grade 原样存量表代码；grade_scale 存量表 id（内置 key 或 custom:<id>）。grade_level 保留为 legacy，不删不改。
+        sel("score_kind", [...STUDY_SCORE_KIND_OPTIONS]),
+        { key: "grade", type: "text", labelKey: "field.score_grade" },
+        txt("grade_scale"),
         sel("grade_level", STUDY_GRADE_LEVEL_OPTIONS),
         num("class_avg", { min: 0 }),
         num("class_rank", { min: 1, step: 1 }),

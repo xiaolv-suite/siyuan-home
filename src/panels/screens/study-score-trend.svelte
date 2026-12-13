@@ -2,23 +2,33 @@
     import { pointsToSmoothBezierPath } from "@/core/chart";
     import type { StudyGradeBucket, StudyGradeTrendPoint, StudyTrendPoint } from "@/core/study/study-analytics";
     import { gradeDistribution, gradeTrend, isCountedScore, isGradeRow, subjectTrend } from "@/core/study/study-analytics";
-    import type { StudyGradeLevel, StudyScoreRow, StudySubject } from "@/core/study/study-domain";
+    import type { StudyScoreRow, StudySubject } from "@/core/study/study-domain";
     import { STUDY_SUBJECTS, studySubjectLabel } from "@/core/study/study-domain";
     import StudyEmpty from "./study-empty.svelte";
+    import StudyScaleLegend, { studyGradeText, studyScaleText } from "./study-scale-legend.svelte";
 
     let { rows, t }: { rows: StudyScoreRow[]; t: (key: string) => string } = $props();
+
+    interface GradeScaleView {
+        scale: string;
+        label: string;
+        buckets: StudyGradeBucket[];
+        points: StudyGradeTrendPoint[];
+        latest?: StudyGradeTrendPoint;
+        total: number;
+    }
 
     interface SubjectView {
         subject: StudySubject;
         label: string;
-        kind: "percent" | "grade";
+        kind: "percent" | "grade" | "mixed";
         points: StudyTrendPoint[];
         latest?: StudyTrendPoint;
         delta: number | null;
         path: string;
-        gradePoints: StudyGradeTrendPoint[];
-        gradeLatest?: StudyGradeTrendPoint;
-        gradeBuckets: StudyGradeBucket[];
+        gradeScales: GradeScaleView[];
+        /** 同一学科有多个量表：档位不连线，提示不可比 */
+        incomparable: boolean;
     }
 
     function sparklinePath(points: Array<{ percent: number }>): string {
@@ -30,12 +40,26 @@
         return pointsToSmoothBezierPath(coords, 0.2);
     }
 
-    function gradeLabel(grade: StudyGradeLevel): string {
-        return t(`field.grade_level.opt.${grade}`);
-    }
-
-    function distributionText(buckets: StudyGradeBucket[]): string {
-        return buckets.map((bucket) => `${gradeLabel(bucket.grade)} ${bucket.count}`).join(" · ");
+    function gradeScalesOf(
+        subject: StudySubject,
+        rows: StudyScoreRow[],
+        trend: ReturnType<typeof gradeTrend>,
+    ): GradeScaleView[] {
+        const subjectRows = rows.filter((row) => row.subject === subject);
+        const distribution = gradeDistribution(subjectRows);
+        return distribution.groups.map((group) => {
+            const points = trend.points.filter((point) => point.scale === group.scale);
+            const latest = points[points.length - 1]
+                ?? (distribution.latest?.scale === group.scale ? distribution.latest : undefined);
+            return {
+                scale: group.scale,
+                label: studyScaleText(group.scale, t),
+                buckets: group.buckets,
+                points,
+                latest,
+                total: group.total,
+            };
+        });
     }
 
     const groups = $derived.by((): SubjectView[] => {
@@ -50,24 +74,25 @@
         ) as StudySubject[];
         return subjects.map((subject) => {
             const points = subjectTrend(rows, subject, 3);
-            const gradePoints = gradeTrend(rows, subject, 3);
-            const distribution = gradeDistribution(rows.filter((row) => row.subject === subject));
             const latest = points[points.length - 1];
             const previous = points.length > 1 ? points[points.length - 2] : undefined;
             const delta = latest && previous
                 ? Math.round((latest.percent - previous.percent) * 10) / 10
                 : null;
+            const trend = gradeTrend(rows, subject, 3);
+            const gradeScales = gradeScalesOf(subject, rows, trend);
+            const hasPercent = percentSubjects.has(subject);
+            const hasGrade = gradeScales.length > 0;
             return {
                 subject,
                 label: studySubjectLabel(subject),
-                kind: points.length > 0 ? "percent" : "grade",
+                kind: hasPercent && hasGrade ? "mixed" : hasPercent ? "percent" : "grade",
                 points,
                 latest,
                 delta,
                 path: sparklinePath(points),
-                gradePoints,
-                gradeLatest: gradePoints[gradePoints.length - 1] ?? distribution.latest ?? undefined,
-                gradeBuckets: distribution.buckets,
+                gradeScales,
+                incomparable: trend.incomparable,
             };
         });
     });
@@ -97,16 +122,25 @@
     {/if}
     <div class="lv-study-subjects" role="list" aria-label={t("study.scores.title")}>
         {#each groups as group (group.subject)}
-            {#if group.kind === "percent"}
-                <div class="lv-study-subject" role="listitem" data-subject={group.subject} data-kind="percent">
-                    <div class="lv-study-subject__head">
-                        <b>{group.label}</b>
-                        {#if group.latest}
-                            <span class="lv-study-subject__score lv-num">
-                                {group.latest.score}<span class="lv-study-subject__full">/{group.latest.fullScore}</span>
-                            </span>
-                        {/if}
-                    </div>
+            <div class="lv-study-subject" role="listitem" data-subject={group.subject} data-kind={group.kind}>
+                <div class="lv-study-subject__head">
+                    <b>{group.label}</b>
+                    {#if group.latest}
+                        <span class="lv-study-subject__score lv-num">
+                            {group.latest.score}<span class="lv-study-subject__full">/{group.latest.fullScore}</span>
+                        </span>
+                    {:else if group.gradeScales.length > 0}
+                        {#each group.gradeScales as gradeScale (gradeScale.scale)}
+                            {#if gradeScale.latest}
+                                <span class="lv-study-subject__grade lv-num" data-scale={gradeScale.scale}>
+                                    {studyGradeText(gradeScale.scale, gradeScale.latest.grade, t)}
+                                </span>
+                            {/if}
+                        {/each}
+                    {/if}
+                </div>
+
+                {#if group.points.length > 0}
                     <div class="lv-study-subject__meta">
                         {#if group.latest}
                             <span>{group.latest.percent}%</span>
@@ -127,45 +161,47 @@
                     {:else}
                         <span class="lv-study-sparkline__insufficient">{t("study.trend.insufficient")}</span>
                     {/if}
-                    {#if group.gradePoints.length > 0}
-                        <div class="lv-study-grade-extra" data-kind="grade-extra">
-                            <div class="lv-study-subject__meta">
-                                <span>{distributionText(group.gradeBuckets)}</span>
-                                <span class="lv-study-subject__hint">{t("study.trend.gradeDistribution")} · {t("study.trend.recent")}</span>
-                            </div>
-                            <div class="lv-study-grade-band" role="img" aria-label={`${group.label} ${t("study.trend.gradeLabel")}`}>
-                                {#each group.gradePoints as point, index (point.itemID ?? `${point.date}-${index}`)}
-                                    {#if index > 0}<span class="lv-study-grade-arrow" aria-hidden="true">→</span>{/if}
-                                    <span class="lv-study-grade-pill">{gradeLabel(point.grade)}</span>
-                                {/each}
-                            </div>
-                        </div>
-                    {/if}
-                </div>
-            {:else}
-                <div class="lv-study-subject" role="listitem" data-subject={group.subject} data-kind="grade">
-                    <div class="lv-study-subject__head">
-                        <b>{group.label}</b>
-                        {#if group.gradeLatest}
-                            <span class="lv-study-subject__grade lv-num">{gradeLabel(group.gradeLatest.grade)}</span>
-                        {/if}
-                    </div>
-                    <div class="lv-study-subject__meta">
-                        <span>{distributionText(group.gradeBuckets)}</span>
-                        <span class="lv-study-subject__hint">{t("study.trend.gradeDistribution")} · {t("study.trend.recent")}</span>
-                    </div>
-                    <div class="lv-study-grade-band" role="img" aria-label={`${group.label} ${t("study.trend.gradeLabel")}`}>
-                        {#each group.gradePoints as point, index (point.itemID ?? `${point.date}-${index}`)}
-                            {#if index > 0}<span class="lv-study-grade-arrow" aria-hidden="true">→</span>{/if}
-                            <span class="lv-study-grade-pill">{gradeLabel(point.grade)}</span>
-                        {:else}
-                            {#if group.gradeLatest}
-                                <span class="lv-study-grade-pill">{gradeLabel(group.gradeLatest.grade)}</span>
-                            {/if}
+                {/if}
+
+                {#if group.gradeScales.length > 0}
+                    <div class="lv-study-grade-groups">
+                        {#each group.gradeScales as gradeScale (gradeScale.scale)}
+                            <section class="lv-study-grade-card" data-scale={gradeScale.scale}
+                                aria-label={`${group.label} ${gradeScale.label} ${t("study.trend.gradeDistribution")}`}>
+                                <div class="lv-study-grade-card__head">
+                                    <b class="lv-study-grade-card__scale">{gradeScale.label}</b>
+                                    <span class="lv-study-subject__hint">
+                                        {t("study.trend.gradeDistribution")} · <span class="lv-num">{gradeScale.total}</span>
+                                    </span>
+                                </div>
+                                <div class="lv-study-grade-chips">
+                                    {#each gradeScale.buckets as bucket (bucket.grade)}
+                                        <span class="lv-study-grade-chip" data-code={bucket.grade}>
+                                            <b>{studyGradeText(bucket.scale, bucket.grade, t)}</b>
+                                            <span class="lv-num">{bucket.count}</span>
+                                        </span>
+                                    {/each}
+                                </div>
+                                <div class="lv-study-grade-band" role="img"
+                                    aria-label={`${group.label} ${gradeScale.label} ${t("study.trend.gradeLabel")}`}>
+                                    {#each gradeScale.points as point, index (point.itemID ?? `${point.date}-${index}`)}
+                                        {#if index > 0}<span class="lv-study-grade-arrow" aria-hidden="true">→</span>{/if}
+                                        <span class="lv-study-grade-pill">{studyGradeText(point.scale, point.grade, t)}</span>
+                                    {:else}
+                                        {#if gradeScale.latest}
+                                            <span class="lv-study-grade-pill">{studyGradeText(gradeScale.scale, gradeScale.latest.grade, t)}</span>
+                                        {/if}
+                                    {/each}
+                                </div>
+                                <StudyScaleLegend scale={gradeScale.scale} {t} dense />
+                            </section>
                         {/each}
                     </div>
-                </div>
-            {/if}
+                    {#if group.incomparable}
+                        <p class="lv-study-trend__note" role="status">{t("study.trend.incomparable")}</p>
+                    {/if}
+                {/if}
+            </div>
         {/each}
     </div>
     {#if !hasGradeRows}

@@ -8,10 +8,10 @@
 
 家庭私有资料沉淀 · 成员中心视角 · 客观规则衍生提醒 · 闭环业务办理
 
-**当前版本：v2026.12.15.2** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
+**当前版本：v2026.12.16** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.15.2-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.16-blue)](./CHANGELOG.md)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/官网文档-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License: MIT](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -25,6 +25,20 @@
 </div>
 
 ---
+
+## 🚀 本次更新要点（v2026.12.16 · 学业量表与家长报告单）
+
+> 承接 v2026.12.15.2。本版把「自由值等级」升级为「量表等级」并新增家长报告单；旧成绩按 legacy 读取，既有台账与提醒数据不改。
+
+### 2026.12.16 本版要点
+
+- **量表目录**：内置 A–D、剑桥 IGCSE / A Level、GCSE 9–1、IB DP / MYP、美式 letter、4/3/2/1、通过/不通过 9 套量表，兼容中文等级与百分制旧行；A*、IB 7、GCSE 9 不降档。
+- **三列成绩**：成绩台账新增 `score_kind` / `grade` / `grade_scale`；旧 `score` / `grade_level` 行按 legacy 读取，`grade_level` 仅在可表示时镜像。
+- **量表录入**：成绩表单新增「评分方式 / 量表」，等级下拉只列当前量表合法值并显示描述词；支持本行覆盖量表；只有等级不补满分。
+- **跨量表统计**：等级分布按量表分桶、不合并；趋势只连最近一次量表，量表变更显示「量表变更，不可比」；KPI 只统计百分制，无百分制显示「—（等级制）」。
+- **CSV v2**：新增「评分方式 / 等级（量表）/ 量表」列，复用同一校验链；未知值行级报错且 0 写入，回执分别统计等级行与百分制行；旧「等级」列行为不变。
+- **家长报告单**：A4 一页打印预览 + 390 卡片；按学期/科目聚合，不含教师评语与出勤列；IB 不足 6 科不显示 /45；boundary 仅在量表配置来源时显示。
+- **移动端与验证**：390×844 无横向滚动、触控 ≥44px、深浅主题令牌；全量测试、tsc、svelte-check、i18n 全绿，并在 6807 隔离工作区完成真机走查。
 
 ## 🚀 本次更新要点（v2026.12.15.2 · 学业新手引导）
 

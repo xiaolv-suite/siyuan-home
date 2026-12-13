@@ -363,3 +363,49 @@ describe("study-read 缓存与大数据分页", () => {
         expect(homeworkPage.rows.every((row) => row.memberAvItemId === "row-a")).toBe(true);
     });
 });
+
+describe("study-read 1.0a 量表等级列（WO-16-02）", () => {
+    const COLUMNS_V2 = { ...SCORE_COLUMNS, score_kind: "k-score_kind", grade: "k-grade", grade_scale: "k-grade_scale" };
+    const refsV2 = {
+        ...DB_REFS,
+        "study-scores": { avId: "av-scores", columns: COLUMNS_V2 },
+    };
+    const rows = [
+        makeRow("n1", {
+            member: rel("row-a"), date: dateCell("2026-11-10"), subject: sel("math"), score_status: sel("taken"),
+            score_kind: sel("ib"), grade: text("7"), grade_scale: text("ib-dp"),
+        }),
+        makeRow("n2", {
+            member: rel("row-a"), date: dateCell("2026-11-11"), subject: sel("english"), score_status: sel("taken"),
+            grade_level: sel("excellent"),
+        }),
+    ];
+
+    it("新列经台账列映射读出 grade/grade_scale/scoreKind；旧行仍走 legacy", async () => {
+        const config = makeConfig(renderFrom({ "av-scores": rows }), {
+            settings: { dbRefs: refsV2 } as any,
+        });
+        const all = await readStudyScoresAll(config, { memberAvItemId: "row-a" });
+        expect(all.total).toBe(2);
+        const [legacy, graded] = all.rows;
+        expect(graded).toMatchObject({ scoreKind: "ib", grade: "7", gradeScale: "ib-dp" });
+        expect(legacy).toMatchObject({ grade: "优", gradeScale: "legacy-cn-level", scoreKind: "descriptor" });
+        expect(legacy.gradeLevel).toBe("excellent");
+    });
+
+    it("台账未补三列（旧 ref.columns）时按旧 19 列读出，不跳过行", async () => {
+        const config = makeConfig(renderFrom({ "av-scores": rows }));
+        const all = await readStudyScoresAll(config, { memberAvItemId: "row-a" });
+        expect(all.total).toBe(2);
+        expect(all.skipped).toBe(0);
+        expect(all.rows.find((row) => row.itemID === "n2")).toMatchObject({
+            grade: "优",
+            gradeScale: "legacy-cn-level",
+        });
+        // 新列读不到 → 回退 percent，不伪造等级。
+        expect(all.rows.find((row) => row.itemID === "n1")).toMatchObject({
+            scoreKind: "percent",
+            gradeScale: "legacy-percent",
+        });
+    });
+});

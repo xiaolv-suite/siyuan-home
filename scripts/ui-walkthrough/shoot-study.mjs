@@ -16,10 +16,14 @@ mkdirSync(OUT, { recursive: true });
 mkdirSync(TMP, { recursive: true });
 
 // 样例只放进 tmp，不污染截图目录；BOM 保证中文表头在 Excel/解码器中稳定。
+// 1.0a：同时覆盖百分制行与量表等级行（A–D / IB 7），验证 CSV v2 与等级展示。
 const CSV_SAMPLE = path.join(TMP, "study-scores-sample.csv");
 writeFileSync(
     CSV_SAMPLE,
-    "\uFEFF日期,考试名称,考试类型,学科,分数\n2026-11-10,UI 走查样例,midterm,math,90\n",
+    "\uFEFF日期,考试名称,考试类型,学科,评分方式,等级（量表）,量表,分数\n"
+    + "2026-11-10,UI 走查样例,midterm,math,,,," + "90\n"
+    + "2026-11-10,UI 走查样例,midterm,english,letter,A,school-a-d,\n"
+    + "2026-11-10,UI 走查样例,midterm,physics,ib,7,ib-dp,\n",
     "utf8",
 );
 
@@ -145,7 +149,7 @@ async function measure390(page) {
 
 async function measureTouch(page, tag) {
     const small = await page.evaluate(() => {
-        const nodes = [...document.querySelectorAll(".lv-study button, .lv-study select, .lv-study .lv-study-tab, .lv-modal button, .lv-modal select")];
+        const nodes = [...document.querySelectorAll(".lv-study button, .lv-study select, .lv-study .lv-study-tab, .lv-study summary, .lv-modal button, .lv-modal select")];
         return nodes
             .filter((node) => {
                 const el = node;
@@ -161,6 +165,56 @@ async function measureTouch(page, tag) {
     });
     if (small.length) fail(`${tag} 触控目标 <44px：${small.join("; ")}`);
     else console.log(`PASS ${tag} 触控目标 ≥44px`);
+}
+
+async function measureGradeScales(page, tag, mobile) {
+    const cards = await page.locator(".lv-study-grade-card").count();
+    if (cards === 0) {
+        console.log(`SKIP ${tag}-grade-scales：靶场当前没有量表等级行（先录 A–D / IB 7 再跑）`);
+        return;
+    }
+    await shot(page, `${tag}-grade-scales`, ".lv-study-subjects");
+    const toggles = page.locator(".lv-study-scale-legend__toggle");
+    const count = await toggles.count();
+    if (count > 0) {
+        await shot(page, `${tag}-scale-legend-collapsed`, ".lv-study-scale-legend.is-collapsible");
+        for (let i = 0; i < count; i++) {
+            await toggles.nth(i).click().catch(() => null);
+        }
+        await sleep(300);
+        await shot(page, `${tag}-scale-legend-expanded`, ".lv-study-subjects");
+        if (mobile) await measure390(page);
+        console.log(`PASS ${tag}-scale-legend 展开 ${count} 个可折叠说明`);
+    }
+    const scales = await page.evaluate(() =>
+        [...document.querySelectorAll(".lv-study-grade-card")]
+            .map((el) => el.getAttribute("data-scale") ?? "")
+            .filter(Boolean),
+    );
+    console.log(`${tag} grade scales:`, JSON.stringify([...new Set(scales)]));
+}
+
+async function captureReport(page, tag, mobile) {
+    const btn = page.getByRole("button", { name: /家长报告单/ }).first();
+    if (!(await btn.count()) || await btn.isDisabled()) {
+        console.log(`SKIP ${tag}-report：没有成绩行或入口不可用`);
+        return;
+    }
+    await btn.click();
+    await sleep(900);
+    await shot(page, `${tag}-report`, ".lv-study-report-sheet");
+    if (mobile) await measure390(page);
+    const body = page.locator(".lv-study-report-body").first();
+    if (await body.count()) {
+        await body.evaluate((el) => { el.scrollTop = el.scrollHeight; }).catch(() => null);
+        await sleep(250);
+        await shot(page, `${tag}-report-bottom`, ".lv-study-report-sheet");
+    }
+    if (await page.locator(".lv-study-report-warn").count()) {
+        fail(`${tag}-report：打印被浏览器拦截（无弹窗权限）`);
+    }
+    await page.keyboard.press("Escape");
+    await sleep(400);
 }
 
 async function capture(pass, tag, options) {
@@ -182,6 +236,8 @@ async function capture(pass, tag, options) {
     if (options.mobile) await measure390(page);
     await shot(page, `${tag}-study`);
     await measureTouch(page, tag);
+    await measureGradeScales(page, tag, options.mobile);
+    await captureReport(page, tag, options.mobile);
 
     await openDialogShot(page, "记成绩", `${tag}-score-form`);
     await openDialogShot(page, "记作业", `${tag}-homework-form`);

@@ -563,7 +563,7 @@ export async function openCsvImportModal(ctx: LedgerModalContext): Promise<void>
         const { openCsvImportDialog } = await import("@/core/csv-import-dialog");
         let studyOptions: any = {};
         if (isStudy) {
-            const { studyCsvName, studyCsvDecorateRows, studyCsvIdempotency, studyCsvMappingError, studyCsvWideTableError } =
+            const { studyCsvName, studyCsvDecorateRows, studyCsvIdempotency, studyCsvMappingError, studyCsvWideTableError, studyCsvReceiptNote } =
                 await import("@/core/study/study-csv");
             const { resolveStudyChild } = await import("@/core/study/study-context");
             const presetChild = resolveStudyChild(plugin.settings, ctx.filterMemberId ?? "");
@@ -585,6 +585,7 @@ export async function openCsvImportModal(ctx: LedgerModalContext): Promise<void>
                 validateMapping: (mapping: Record<number, string | undefined>) =>
                     studyCsvMappingError(active as "study-scores" | "study-homework", mapping),
                 detectWideTable: (headers: string[]) => studyCsvWideTableError(headers),
+                receiptNote: (rows: any[]) => studyCsvReceiptNote(rows, t),
             };
         }
         openCsvImportDialog({

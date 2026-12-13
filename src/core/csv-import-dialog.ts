@@ -25,6 +25,22 @@ import { confirm } from "@/libs/dialog";
 import { localDateKey } from "./hub/rule";
 import { isWriteResultUnknown } from "./siyuan-transport";
 
+/**
+ * 字段的本地化标签：优先用 schema 列的 labelKey（例如成绩台账的 `grade`
+ * 是「等级（量表）」而不是通用的「年级」），否则退回 `field.<key>`。
+ * CSV 映射下拉与自动匹配共用，避免同名 key 在其它模块里被误读。
+ */
+export function csvFieldLabel(
+    t: (key: string) => string,
+    schemaCols: readonly { key: string; labelKey?: string }[],
+    key: string,
+): string {
+    const labelKey = schemaCols.find((col) => col.key === key)?.labelKey;
+    if (labelKey && t(labelKey) !== labelKey) return t(labelKey);
+    const fieldKey = `field.${key}`;
+    return t(fieldKey) !== fieldKey ? t(fieldKey) : key;
+}
+
 export interface CsvImportMemberOption {
     id: string;
     name: string;
@@ -68,6 +84,8 @@ export interface CsvImportDialogOptions {
     validateMapping?: (mapping: Record<number, string | undefined>) => string | null;
     /** 宽表检测（返回中文提示则禁止导入） */
     detectWideTable?: (headers: string[]) => string | null;
+    /** 回执附注：模块自定义的导入分类型说明（如学业「等级行/百分制行」计数） */
+    receiptNote?: (rows: PlannedRow[]) => string | null;
 }
 
 export function extractBillHashTag(row: PlannedRow): string | null {
@@ -112,8 +130,12 @@ export interface CsvImportReceipt {
     skippedExisting: number;
 }
 
-/** 完整五态回执：ok / partial / pending / failed / skippedExisting。 */
-export function formatCsvImportReceipt(receipt: CsvImportReceipt, t: (k: string) => string): string {
+/** 完整五态回执：ok / partial / pending / failed / skippedExisting；`note` 为模块附加说明（如学业分类型计数）。 */
+export function formatCsvImportReceipt(
+    receipt: CsvImportReceipt,
+    t: (k: string) => string,
+    note?: string | null,
+): string {
     const parts = [
         t("ledger.importDone")
             .replace("${ok}", String(receipt.ok))
@@ -129,6 +151,7 @@ export function formatCsvImportReceipt(receipt: CsvImportReceipt, t: (k: string)
     if (receipt.failed.length > 0) {
         parts.push(t("ledger.importRowFail").replace("${n}", receipt.failed.join("、")));
     }
+    if (note) parts.push(note);
     return parts.join("；");
 }
 
@@ -183,7 +206,7 @@ export async function executeCsvPlannedRows(options: ExecuteCsvPlannedRowsOption
         idempotency,
     } = options;
     const rowNumberAt = (index: number) => rowNumbers?.[index] ?? index + 1;
-    const labelOf = (key: string) => (t(`field.${key}`) !== `field.${key}` ? t(`field.${key}`) : key);
+    const labelOf = (key: string) => csvFieldLabel(t, schemaCols, key);
 
     // 学业 CSV 必须在 heal/写入之前 fail-closed：只读/发布态、关闭本、未知 box、
     // 3.9 锁定/已解锁加密本全部由统一守卫拦截，0 写并给中文原因。
@@ -431,7 +454,7 @@ export function openCsvImportDialog(options: CsvImportDialogOptions): void {
             return;
         }
 
-        const labelOf = (key: string) => (t(`field.${key}`) !== `field.${key}` ? t(`field.${key}`) : key);
+        const labelOf = (key: string) => csvFieldLabel(t, schemaCols, key);
 
         let importBusy = false;
         let retryQueue: { rows: PlannedRow[]; rowNumbers: number[] } | null = null;
@@ -500,7 +523,7 @@ export function openCsvImportDialog(options: CsvImportDialogOptions): void {
                         );
                     }
                 }
-                const msg = formatCsvImportReceipt(receipt, t);
+                const msg = formatCsvImportReceipt(receipt, t, options.receiptNote?.(plannedRows) ?? null);
                 const needsReview = csvImportReceiptNeedsReview(receipt);
                 if (ui) {
                     ui.statEl.textContent = msg;

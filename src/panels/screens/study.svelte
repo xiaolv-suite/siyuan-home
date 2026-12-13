@@ -26,6 +26,7 @@
     import StudyHomeworkBoard from "./study-homework-board.svelte";
     import StudyReceipt from "./study-receipt.svelte";
     import StudyScoreForm from "./study-score-form.svelte";
+    import StudyReport from "./study-report.svelte";
     import StudyHomeworkForm from "./study-homework-form.svelte";
     import StudyExamImport from "./study-exam-import.svelte";
 
@@ -74,6 +75,7 @@
     let schoolingWarning = $state<StudyReadWarning | null>(null);
     let dataVersion = $state(0);
     let scoreFormOpen = $state(false);
+    let reportOpen = $state(false);
     let homeworkFormOpen = $state(false);
     let examImportOpen = $state(false);
     let scoreInvoker: HTMLElement | undefined;
@@ -462,6 +464,10 @@
                 <button type="button" class="lv-btn" onclick={(event) => openHomeworkForm(event)}>
                     <UiIcon name="note" size={15} /> {t("study.action.homework")}
                 </button>
+                <button type="button" class="lv-btn" disabled={scoreRows.length === 0}
+                    onclick={() => { reportOpen = true; }}>
+                    <UiIcon name="download" size={15} /> {t("study.action.report")}
+                </button>
             </div>
 
             <StudyReceipt {t} />
@@ -479,6 +485,16 @@
             if (childId !== selectedChildId) selectedChildId = childId;
             dataVersion += 1;
         }}
+    />
+{/if}
+
+{#if reportOpen && !isGuest && selectedChild}
+    <StudyReport
+        rows={scoreRows}
+        childName={childLabel(selectedChild)}
+        term={selectedTerm === "all" ? null : selectedTerm}
+        {t}
+        onClose={() => { reportOpen = false; }}
     />
 {/if}
 

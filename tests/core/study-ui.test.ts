@@ -15,6 +15,8 @@ const STUDY_FILES = [
     "src/panels/screens/study-score-form.svelte",
     "src/panels/screens/study-homework-form.svelte",
     "src/panels/screens/study-exam-import.svelte",
+    "src/panels/screens/study-scale-legend.svelte",
+    "src/panels/screens/study-report.svelte",
 ];
 const STUDY_SOURCE = STUDY_FILES.map(read).join("\n");
 const STUDY_SCSS = read("src/styles/study.scss");
@@ -36,7 +38,7 @@ describe("study UI 390/触控/令牌门禁", () => {
     it("390 触控：study 页/弹层控件用更高特异性覆盖 32/36/38/40 规格", () => {
         const mobile = STUDY_SCSS.slice(STUDY_SCSS.indexOf("@media (max-width: 640px)"));
         expect(mobile).toContain("#lv-study-root :is(button, select, textarea, input:not([type=\"checkbox\"])");
-        expect(mobile).toContain(":is(#lv-study-score-modal, #lv-study-homework-modal, #lv-study-exam-modal)");
+        expect(mobile).toContain(":is(#lv-study-score-modal, #lv-study-homework-modal, #lv-study-exam-modal, #lv-study-report-modal)");
         expect(mobile).toContain("#lv-study-root :is(.lv-btn, .b3-button)");
         expect(mobile).toContain("#lv-study-root .lv-iconbtn");
         expect(mobile).toContain("min-height: 44px !important");
@@ -90,14 +92,97 @@ describe("study UI 390/触控/令牌门禁", () => {
         expect(trend).toContain("gradeTrend");
         expect(trend).toContain("gradeDistribution");
         expect(trend).toContain("lv-study-grade-band");
-        expect(trend).toContain('data-kind="grade"');
-        expect(trend).toContain("lv-study-grade-extra");
-        expect(trend).toContain('data-kind="grade-extra"');
+        expect(trend).toContain("data-kind={group.kind}");
+        expect(trend).toContain("lv-study-grade-card");
         expect(trend).toContain("lv-study-trend__other-only");
         expect(trend).toContain('t("study.empty.grades")');
         expect(trend).toContain("otherCount");
         expect(trend).toContain('t("study.trend.other")');
         expect(read("src/panels/screens/study-empty.svelte")).toContain('case "grades"');
+    });
+
+    it("1.0a 量表展示：同学科多量表分卡、legend 组件、跨量表标不可比", () => {
+        const trend = read("src/panels/screens/study-score-trend.svelte");
+        expect(trend).toContain('from "./study-scale-legend.svelte"');
+        expect(trend).toContain("gradeScalesOf");
+        expect(trend).toContain("data-scale={gradeScale.scale}");
+        expect(trend).toContain("lv-study-grade-chips");
+        expect(trend).toContain("lv-study-grade-chip");
+        expect(trend).toContain("<StudyScaleLegend scale={gradeScale.scale} {t} dense />");
+        expect(trend).toContain("incomparable");
+        expect(trend).toContain('t("study.trend.incomparable")');
+        // 不再用一串不可换行的文本拼分布
+        expect(trend).not.toContain("distributionText");
+        expect(trend).not.toContain("joined");
+    });
+
+    it("legend 组件：代码→描述词、legacy 走旧 i18n、过长折叠且触控 44px", () => {
+        const legend = read("src/panels/screens/study-scale-legend.svelte");
+        expect(legend).toContain("export function studyGradeText");
+        expect(legend).toContain("export function studyScaleText");
+        expect(legend).toContain("export const LEGEND_COLLAPSE_AT");
+        expect(legend).toContain("studyScaleDescriptor");
+        expect(legend).toContain("field.grade_level.opt.");
+        expect(legend).toContain("canCollapse");
+        expect(legend).toContain("<details");
+        expect(legend).toContain("<summary");
+        expect(STUDY_SCSS).toContain(".lv-study-scale-legend__toggle");
+        const toggle = STUDY_SCSS.slice(STUDY_SCSS.indexOf(".lv-study-scale-legend__toggle"));
+        expect(toggle.slice(0, 200)).toContain("min-height: 44px;");
+    });
+
+    it("移动端不横向滚动：等级卡/chip/legend 换行，390 下自动单列", () => {
+        expect(STUDY_SCSS).toContain(".lv-study-grade-groups");
+        expect(STUDY_SCSS).toContain("repeat(auto-fit, minmax(220px, 1fr))");
+        expect(STUDY_SCSS).toContain(".lv-study-grade-chip");
+        expect(STUDY_SCSS).toContain("overflow-wrap: anywhere;");
+        expect(STUDY_SCSS).toContain(".lv-study-scale-legend__list");
+        const head = STUDY_SCSS.slice(STUDY_SCSS.indexOf(".lv-study-subject__head"), STUDY_SCSS.indexOf(".lv-study-subject__score"));
+        expect(head).toContain("flex-wrap: wrap;");
+        expect(head).toContain("min-width: 0;");
+    });
+
+    it("KPI：无百分制时显示「—（等级制）」并只提示等级条数", () => {
+        const kpi = read("src/panels/screens/study-kpi.svelte");
+        expect(kpi).toContain('t("study.kpi.gradeOnly")');
+        expect(kpi).toContain('t("study.kpi.scoreHintGradeOnly")');
+        expect(kpi).toContain('t("study.kpi.scoreHintSplit")');
+        expect(kpi).toContain('t("study.kpi.scoreHint")');
+        expect(kpi).toContain('t("study.kpi.noData")');
+    });
+
+    it("报告单：A4 打印走 ledger-export 模式，屏幕卡片复用 legend，无教师评语/出勤占位", () => {
+        const report = read("src/panels/screens/study-report.svelte");
+        expect(report).toContain("studyReportHtml");
+        expect(report).toContain("window.open");
+        expect(report).toContain("win.document.write(html)");
+        expect(report).toContain("study.report.disclaimer");
+        expect(report).toContain("studyReportDescriptorText");
+        expect(report).toContain("ibSummaryNote");
+        expect(report).toContain("StudyScaleLegend");
+        expect(report).toContain("data-scale={group.scale}");
+        expect(report).toContain("data-legacy={group.legacy}");
+        expect(report).not.toContain("teacher_comment");
+        expect(report).not.toContain("attendance");
+        expect(report).not.toContain("effort");
+        const study = read("src/panels/screens/study.svelte");
+        expect(study).toContain("StudyReport");
+        expect(study).toContain('t("study.action.report")');
+        expect(study).toContain("reportOpen = true");
+    });
+
+    it("报告单 CSS：390 单列 + 字段名常显 + 桌面表头", () => {
+        const head = STUDY_SCSS.slice(
+            STUDY_SCSS.indexOf(".lv-study-report-grid__head"),
+            STUDY_SCSS.indexOf(".lv-study-report-cell {"),
+        );
+        expect(head).toContain("grid-template-columns");
+        const label = STUDY_SCSS.slice(STUDY_SCSS.indexOf(".lv-study-report-cell__label"));
+        expect(label.slice(0, 120)).toContain("display: none;");
+        const mobile = STUDY_SCSS.slice(STUDY_SCSS.indexOf("@media (max-width: 640px)"));
+        expect(mobile).toContain(".lv-study-report-grid__row");
+        expect(mobile).toContain(".lv-study-report-cell__label");
+        expect(mobile).toContain("display: inline;");
     });
 
     it("弹层层级/恢复：三个 study 弹层登记 sheet-layer 与 surface stack", () => {
@@ -230,8 +315,23 @@ describe("study-score-form 成绩快录", () => {
         expect(form).toContain('const canScore = $derived(batchStatus === "taken")');
         expect(form).toContain("score: canScore ? numberOrNull(row.score) : null");
         expect(form).toContain("fullScore: canScore ? numberOrNull(row.fullScore) : null");
-        expect(form).toContain("gradeLevel: canScore ?");
+        expect(form).toContain("scoreKind: canScore ? rowKind(row) : null");
+        expect(form).toContain("grade: canScore ? (row.grade || null) : null");
+        expect(form).toContain("gradeScale: canScore ? (scale?.id ?? null) : null");
         expect(form).toContain('validateScoreInput(draftFor(row))');
+    });
+
+    it("1.0a 录入：考试头选评分方式/量表，行内可覆盖，等级只列量表合法值", () => {
+        expect(form).toContain("let batchKind = $state<StudyScoreKind>");
+        expect(form).toContain("onBatchKindChange");
+        expect(form).toContain("batchScaleOptions");
+        expect(form).toContain("findStudyScaleWithLegacy");
+        expect(form).toContain("{#each rowGradeOptions(row) as grade (grade)}");
+        expect(form).toContain("rowScaleOptions(row)");
+        expect(form).toContain("studyScaleDescriptor");
+        expect(form).toContain("lv-study-score-legend");
+        // 不再写 legacy grade_level 枚举
+        expect(form).not.toContain("STUDY_GRADE_LEVELS");
     });
 
     it("逐科独立：保存结果写回行状态/错误，失败行保留并可重试", () => {

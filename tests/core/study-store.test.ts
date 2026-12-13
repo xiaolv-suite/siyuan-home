@@ -16,6 +16,16 @@ const SCORE_COLUMNS = {
     name: "k-name", member: "k-member", date: "k-date", term: "k-term",
     exam_name: "k-exam_name", exam_type: "k-exam_type", subject: "k-subject",
     score_status: "k-score_status", score: "k-score", full_score: "k-full_score",
+    score_kind: "k-score_kind", grade: "k-grade", grade_scale: "k-grade_scale",
+    grade_level: "k-grade_level", class_avg: "k-class_avg", class_rank: "k-class_rank",
+    grade_rank: "k-grade_rank", x_source: "k-x_source", x_ext_id: "k-x_ext_id",
+    attachments: "k-attachments", tags: "k-tags", note: "k-note",
+};
+/** 12.15.2 开通的旧台账：没有 1.0a 三列，写入必须降级而不是整行失败。 */
+const SCORE_COLUMNS_LEGACY = {
+    name: "k-name", member: "k-member", date: "k-date", term: "k-term",
+    exam_name: "k-exam_name", exam_type: "k-exam_type", subject: "k-subject",
+    score_status: "k-score_status", score: "k-score", full_score: "k-full_score",
     grade_level: "k-grade_level", class_avg: "k-class_avg", class_rank: "k-class_rank",
     grade_rank: "k-grade_rank", x_source: "k-x_source", x_ext_id: "k-x_ext_id",
     attachments: "k-attachments", tags: "k-tags", note: "k-note",
@@ -40,6 +50,13 @@ const REF_HOMEWORK = {
     docId: "doc-homework",
     notebook: "nb-1",
     columns: HOMEWORK_COLUMNS,
+};
+const REF_SCORES_LEGACY = {
+    avId: "av-scores-legacy",
+    avBlockId: "blk-scores-legacy",
+    docId: "doc-scores-legacy",
+    notebook: "nb-1",
+    columns: SCORE_COLUMNS_LEGACY,
 };
 const PLUGIN = {
     settings: {
@@ -458,5 +475,183 @@ describe("study-store 作业 upsert", () => {
         const cells = appendCalls[0][1][0] as any[];
         const status = cells.find((cell) => cell.keyID === "k-hw_status");
         expect(status?.mSelect?.[0]?.content).toBe("exempt");
+    });
+});
+
+function cellOf(cells: any[], key: string) {
+    return cells.find((cell) => cell.keyID === `k-${key}`);
+}
+function textOf(cells: any[], key: string) {
+    return cellOf(cells, key)?.text?.content;
+}
+function selectOf(cells: any[], key: string) {
+    return cellOf(cells, key)?.mSelect?.[0]?.content;
+}
+
+describe("study-store 1.0a 三列写入（WO-16-02）", () => {
+    it("只有等级的新行：写 grade/grade_scale、镜像 grade_level，不补 full_score=100", async () => {
+        const appendCalls: any[] = [];
+        const result = await saveScoreBatch(PLUGIN as any, [{
+            memberAvItemId: "row-a", date: "2026-11-10", examName: "期中", examType: "midterm",
+            subject: "math", score: null, fullScore: null, grade: "a", gradeScale: "school-a-d",
+        }], {
+            guardFn: guardStub() as any,
+            renderLedgerAllFn: state().renderLedgerAllFn,
+            appendRowsFn: (async (...args: any[]) => { appendCalls.push(args); return {}; }) as any,
+            newIdFn: () => "20260101-graded",
+        });
+        expect(result.ok).toBe(1);
+        const cells = appendCalls[0][1][0] as any[];
+        expect(textOf(cells, "grade")).toBe("A");
+        expect(textOf(cells, "grade_scale")).toBe("school-a-d");
+        expect(selectOf(cells, "grade_level")).toBe("a");
+        expect(cellOf(cells, "score")).toBeUndefined();
+        expect(cellOf(cells, "full_score")).toBeUndefined();
+        expect(cellOf(cells, "score_kind")).toBeUndefined();
+    });
+
+    it("表单默认满分 100 + 只有等级：full_score 不落库；有分数行不受影响", async () => {
+        const appendCalls: any[] = [];
+        const result = await saveScoreBatch(PLUGIN as any, [{
+            memberAvItemId: "row-a", date: "2026-11-10", examName: "等级月考", examType: "unit",
+            subject: "history", score: null, fullScore: 100, grade: "A", gradeScale: "school-a-d",
+        }, {
+            memberAvItemId: "row-a", date: "2026-11-10", examName: "等级月考", examType: "unit",
+            subject: "math", score: 92, fullScore: 100, scoreKind: "percent",
+        }], {
+            guardFn: guardStub() as any,
+            renderLedgerAllFn: state().renderLedgerAllFn,
+            appendRowsFn: (async (...args: any[]) => { appendCalls.push(args); return {}; }) as any,
+            newIdFn: () => "20260101-graded-default-full",
+        });
+        expect(result.ok).toBe(2);
+        const allRows = appendCalls.flatMap((call) => call[1] as any[][]);
+        const gradeCells = allRows.find((cells) => selectOf(cells, "subject") === "history")!;
+        const scoreCells = allRows.find((cells) => selectOf(cells, "subject") === "math")!;
+        expect(textOf(gradeCells, "grade")).toBe("A");
+        expect(textOf(gradeCells, "grade_scale")).toBe("school-a-d");
+        expect(cellOf(gradeCells, "full_score")).toBeUndefined();
+        expect(cellOf(scoreCells, "score")?.number?.content).toBe(92);
+        expect(cellOf(scoreCells, "full_score")?.number?.content).toBe(100);
+    });
+
+    it("A* 不可表示：写 A* 与量表，grade_level 留空（不降档成 A）", async () => {
+        const appendCalls: any[] = [];
+        await saveScoreBatch(PLUGIN as any, [{
+            memberAvItemId: "row-a", date: "2026-11-10", examName: "期中", examType: "midterm",
+            subject: "english", score: null, fullScore: null, grade: "A*", gradeScale: "cambridge-igcse",
+        }], {
+            guardFn: guardStub() as any,
+            renderLedgerAllFn: state().renderLedgerAllFn,
+            appendRowsFn: (async (...args: any[]) => { appendCalls.push(args); return {}; }) as any,
+            newIdFn: () => "20260101-astar",
+        });
+        const cells = appendCalls[0][1][0] as any[];
+        expect(textOf(cells, "grade")).toBe("A*");
+        expect(textOf(cells, "grade_scale")).toBe("cambridge-igcse");
+        expect(cellOf(cells, "grade_level")).toBeUndefined();
+    });
+
+    it("显式 score_kind 与显式 legacy grade_level 优先，不被镜像覆盖", async () => {
+        const appendCalls: any[] = [];
+        await saveScoreBatch(PLUGIN as any, [{
+            memberAvItemId: "row-a", date: "2026-11-10", examName: "期中", examType: "midterm",
+            subject: "math", scoreStatus: "taken", score: null, fullScore: null,
+            scoreKind: "descriptor", grade: "C", gradeScale: "school-a-d", gradeLevel: "b",
+        }], {
+            guardFn: guardStub() as any,
+            renderLedgerAllFn: state().renderLedgerAllFn,
+            appendRowsFn: (async (...args: any[]) => { appendCalls.push(args); return {}; }) as any,
+            newIdFn: () => "20260101-explicit",
+        });
+        const cells = appendCalls[0][1][0] as any[];
+        expect(selectOf(cells, "score_kind")).toBe("descriptor");
+        expect(textOf(cells, "grade")).toBe("C");
+        expect(selectOf(cells, "grade_level")).toBe("b");
+    });
+
+    it("只给 legacy grade_level：不 backfill 三列", async () => {
+        const appendCalls: any[] = [];
+        await saveScoreBatch(PLUGIN as any, [{
+            memberAvItemId: "row-a", date: "2026-11-10", examName: "期中", examType: "midterm",
+            subject: "math", gradeLevel: "b",
+        }], {
+            guardFn: guardStub() as any,
+            renderLedgerAllFn: state().renderLedgerAllFn,
+            appendRowsFn: (async (...args: any[]) => { appendCalls.push(args); return {}; }) as any,
+            newIdFn: () => "20260101-legacy",
+        });
+        const cells = appendCalls[0][1][0] as any[];
+        expect(selectOf(cells, "grade_level")).toBe("b");
+        expect(cellOf(cells, "grade")).toBeUndefined();
+        expect(cellOf(cells, "grade_scale")).toBeUndefined();
+        expect(cellOf(cells, "score_kind")).toBeUndefined();
+    });
+
+    it("越界等级（A* + school-a-d）→ validation 失败，0 行写入且列出 grade.scale-invalid", async () => {
+        const appendCalls: any[] = [];
+        const result = await saveScoreBatch(PLUGIN as any, [{
+            memberAvItemId: "row-a", date: "2026-11-10", examName: "期中", examType: "midterm",
+            subject: "math", grade: "A*", gradeScale: "school-a-d",
+        }], {
+            guardFn: guardStub() as any,
+            renderLedgerAllFn: state().renderLedgerAllFn,
+            appendRowsFn: (async (...args: any[]) => { appendCalls.push(args); return {}; }) as any,
+        });
+        expect(result.ok).toBe(0);
+        expect(result.failed[0].code).toBe("validation");
+        expect(result.failed[0].fields).toContain("grade.scale-invalid");
+        expect(appendCalls).toHaveLength(0);
+    });
+
+    it("旧台账未补三列：跳过新列照常写旧列，不整行失败", async () => {
+        const appendCalls: any[] = [];
+        const result = await saveScoreBatch(PLUGIN as any, [{
+            memberAvItemId: "row-a", date: "2026-11-10", examName: "期中", examType: "midterm",
+            subject: "math", score: 90, grade: "A", gradeScale: "school-a-d",
+        }], {
+            guardFn: (async () => ({
+                ref: REF_SCORES_LEGACY,
+                box: "nb-1",
+                notebook: { id: "nb-1", name: "普通笔记本", closed: false, encrypted: false },
+            })) as any,
+            renderLedgerAllFn: (async () => ({ rows: [], columns: [], complete: true })) as any,
+            appendRowsFn: (async (...args: any[]) => { appendCalls.push(args); return {}; }) as any,
+            newIdFn: () => "20260101-legacyref",
+        });
+        expect(result.ok).toBe(1);
+        expect(result.failed).toEqual([]);
+        const cells = appendCalls[0][1][0] as any[];
+        expect(selectOf(cells, "grade_level")).toBe("a");
+        expect(cellOf(cells, "grade")).toBeUndefined();
+        expect(cellOf(cells, "grade_scale")).toBeUndefined();
+    });
+
+    it("更新已有行：三列经 writeLedgerRow 落库，重复写幂等", async () => {
+        const s = state();
+        const extId = scoreKey({
+            memberAvItemId: "row-a", date: "2026-11-10", examType: "midterm", examName: "期中", subject: "math",
+        });
+        s.scores.push(scoreAvRow("row-1", extId));
+        const writeCalls: any[] = [];
+        const input = {
+            memberAvItemId: "row-a", date: "2026-11-10", examName: "期中", examType: "midterm" as const,
+            subject: "math" as const, score: null, fullScore: null, grade: "B", gradeScale: "school-a-d",
+        };
+        const options = {
+            guardFn: guardStub() as any,
+            renderLedgerAllFn: s.renderLedgerAllFn,
+            appendRowsFn: (async () => { throw new Error("should not append"); }) as any,
+            writeRowFn: (async (opts: any) => { writeCalls.push(opts); return { itemID: opts.itemId, failed: [] }; }) as any,
+        };
+        const first = await saveScoreBatch(PLUGIN as any, [input], options);
+        const second = await saveScoreBatch(PLUGIN as any, [input], options);
+        expect(first.ok).toBe(1);
+        expect(second.ok).toBe(1);
+        expect(writeCalls).toHaveLength(2);
+        for (const call of writeCalls) {
+            expect(call.fields).toMatchObject({ grade: "B", grade_scale: "school-a-d", grade_level: "b" });
+        }
+        expect(writeCalls[0].fields).toEqual(writeCalls[1].fields);
     });
 });

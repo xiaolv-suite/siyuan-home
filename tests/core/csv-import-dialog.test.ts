@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import {
+    csvFieldLabel,
     executeCsvPlannedRows,
     extractBillHashTag,
     openCsvImportDialog,
@@ -15,6 +16,18 @@ import { assertStudyWriteAllowed, StudyWriteBlockedError } from "@/core/study/st
 describe("csv-import-dialog (CSV批量导入向导弹窗)", () => {
     afterEach(() => {
         setTransport(null);
+    });
+
+    it("csvFieldLabel 优先 schema labelKey（成绩 grade = 等级（量表），不是年级）", () => {
+        const t = (k: string) => ({
+            "field.score_grade": "等级（量表）",
+            "field.grade": "年级",
+            "field.grade_level": "等级",
+        } as Record<string, string>)[k] ?? k;
+        expect(csvFieldLabel(t, [{ key: "grade", labelKey: "field.score_grade" }], "grade")).toBe("等级（量表）");
+        expect(csvFieldLabel(t, [{ key: "grade" }], "grade")).toBe("年级");
+        expect(csvFieldLabel(t, [{ key: "grade", labelKey: "field.missing" }], "grade")).toBe("年级");
+        expect(csvFieldLabel(t, [{ key: "grade", labelKey: "field.missing" }], "unknown_key")).toBe("unknown_key");
     });
 
     it("openCsvImportDialog 安全容错调用", () => {

@@ -23,10 +23,12 @@ import type {
     StudyHwType,
     StudyIndependence,
     StudyQuality,
+    StudyScoreKind,
     StudyScoreStatus,
     StudySource,
     StudySubject,
 } from "./study-domain";
+import { resolveStudyGrade, studyGradeLevelMirror } from "./study-domain";
 import { scoreKey, homeworkKey } from "./study-key";
 import { deriveTerm, toLocalDateKey } from "./study-term";
 import type { ExamMockScoreDto } from "@/libs/ecosystem-bridge-kit";
@@ -63,6 +65,12 @@ export interface StudyScoreSaveInput {
     score?: number | null;
     fullScore?: number | null;
     gradeLevel?: StudyGradeLevel | null;
+    /** 1.0a：显式评分方式；留空 = 未显式记录（读取层派生，不回写） */
+    scoreKind?: StudyScoreKind | null;
+    /** 1.0a：原样等级代码（A、A*、7、9、优、Proficient、P），合法性由 gradeScale 校验 */
+    grade?: string | null;
+    /** 1.0a：量表 key（school-a-d / igcse / custom:<id>）；留空按默认量表推导 */
+    gradeScale?: string | null;
     classAvg?: number | null;
     classRank?: number | null;
     gradeRank?: number | null;
@@ -197,6 +205,18 @@ function duplicateExtIds(map: Map<string, string[]>): string[] {
 }
 
 function scoreFields(input: StudyScoreSaveInput, extId: string): Record<string, unknown> {
+    const score = input.score ?? null;
+    const fullScore = score === null ? null : (input.fullScore ?? 100);
+    const scoreKind = input.scoreKind ?? null;
+    const gradeScale = String(input.gradeScale ?? "").trim() || null;
+    const rawGrade = String(input.grade ?? "").trim() || null;
+    // 1.0a：只有显式 grade 才写 `grade` 列；写前按量表规范化（`a`→`A`），量表未知时保留原值。
+    const resolved = rawGrade
+        ? resolveStudyGrade({ scoreKind, grade: rawGrade, gradeScale, score: null, fullScore: null })
+        : null;
+    const grade = resolved?.grade ?? null;
+    // `grade_level` 只做「可表示」镜像：A* / 7 / 9 / P 不降档；显式旧值优先。
+    const mirrored = grade ? studyGradeLevelMirror(resolved?.gradeScale, grade) : null;
     const fields: Record<string, unknown> = {
         member: input.memberAvItemId,
         date: input.date,
@@ -205,9 +225,12 @@ function scoreFields(input: StudyScoreSaveInput, extId: string): Record<string, 
         exam_type: input.examType ?? "unit",
         subject: input.subject,
         score_status: input.scoreStatus ?? "taken",
-        score: input.score ?? null,
-        full_score: input.fullScore ?? (input.score !== null && input.score !== undefined ? 100 : null),
-        grade_level: input.gradeLevel ?? null,
+        score,
+        full_score: fullScore,
+        score_kind: scoreKind,
+        grade,
+        grade_scale: gradeScale,
+        grade_level: input.gradeLevel ?? mirrored,
         class_avg: input.classAvg ?? null,
         class_rank: input.classRank ?? null,
         grade_rank: input.gradeRank ?? null,
@@ -238,6 +261,9 @@ function homeworkFields(input: StudyHomeworkSaveInput, extId: string): Record<st
     return fields;
 }
 
+/** 1.0a 新增的可选列：台账还没补列时跳过该字段，不让整行写入失败（plan §2.5 回退路径）。 */
+const OPTIONAL_UNPROVISIONED_COLUMNS = new Set(["score_kind", "grade", "grade_scale"]);
+
 function buildCells(
     moduleId: "study-scores" | "study-homework",
     target: StudyWriteTarget,
@@ -258,7 +284,13 @@ function buildCells(
         if (value === undefined || value === null || value === "") continue;
         const keyID = target.ref.columns?.[key];
         const col = schema?.columns?.find((candidate) => candidate.key === key);
-        if (!keyID || !col) {
+        if (!col) {
+            failed.push(key);
+            continue;
+        }
+        if (!keyID) {
+            // 台账由旧版本开通、尚未补这几列：降级为只写旧列，不阻断保存。
+            if (OPTIONAL_UNPROVISIONED_COLUMNS.has(key)) continue;
             failed.push(key);
             continue;
         }

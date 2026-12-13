@@ -7,9 +7,19 @@
  * - x_* 内部列不参与映射（调用方过滤），idempotency 由 x_ext_id 承担。
  */
 import type { PlannedRow } from "@/core/importer";
+import { STUDY_SCORE_KIND_OPTIONS } from "@/core/schema-catalog";
 import { homeworkKey, scoreKey } from "./study-key";
 import { deriveTerm } from "./study-term";
-import { studyExamTypeLabel, studySubjectLabel, type StudyGradeLevel } from "./study-domain";
+import {
+    findStudyScaleWithLegacy,
+    isStudyScoreKind,
+    resolveStudyGrade,
+    studyExamTypeLabel,
+    studyGradeLevelMirror,
+    studySubjectLabel,
+    type StudyGradeLevel,
+} from "./study-domain";
+import { STUDY_SCALES, findStudyScaleValue, type StudyScale } from "./study-scale";
 
 export type StudyCsvModuleId = "study-scores" | "study-homework";
 
@@ -108,6 +118,60 @@ function gradeWarningMessage(raw: string): string {
     return `「${raw}」不是有效等级；允许值：${STUDY_CSV_GRADE_ALLOWED}`;
 }
 
+/** 量表允许值文案：`A、B、C、D`；没有 values 的表量给空串。 */
+function scaleAllowedText(scale: StudyScale): string {
+    return scale.values.map((value) => value.code).join("、");
+}
+
+function scaleLabelText(scale: StudyScale): string {
+    return scale.label || scale.id;
+}
+
+/** 1.0a：`评分方式` 列非法（importer 已丢弃该 select 单元格，只能从 warning 里取原文）。 */
+function scoreKindWarningMessage(raw: string): string {
+    return `「${raw}」不是有效评分方式；允许值：${STUDY_SCORE_KIND_OPTIONS.join("、")}`;
+}
+
+function unknownScaleMessage(raw: string): string {
+    return `「${raw}」不是已知量表；1.0a 可用：${STUDY_SCALES.map((scale) => scale.id).join("、")}。`;
+}
+
+/** 1.0a：`等级（量表）` 列非法 → 行级错误，列出该量表允许值（不猜最近档）。 */
+function scaleGradeMessage(raw: string, scale: StudyScale): string {
+    const allowed = scaleAllowedText(scale);
+    return allowed
+        ? `「${raw}」不在量表「${scaleLabelText(scale)}」的允许值内；允许值：${allowed}`
+        : `「${raw}」不属于量表「${scaleLabelText(scale)}」；该量表不接受等级。`;
+}
+
+/**
+ * 1.0a 导入回执的分类型计数：等级行（有等级）与百分制行（其余有内容的行）。
+ * 口径与表单一致：一行只归一类，避免「等级没导入」的误判。
+ */
+export function studyCsvKindCounts(rows: readonly PlannedRow[]): { gradeRows: number; percentRows: number } {
+    let gradeRows = 0;
+    let percentRows = 0;
+    for (const row of rows) {
+        const hasGrade = Boolean(cellValueOf(row, "grade") || cellValueOf(row, "grade_level"));
+        if (hasGrade) gradeRows++;
+        else percentRows++;
+    }
+    return { gradeRows, percentRows };
+}
+
+/** 回执附注：本次导入里等级行/百分制行各多少；空计划返回 null。 */
+export function studyCsvReceiptNote(
+    rows: readonly PlannedRow[],
+    t: (key: string) => string,
+): string | null {
+    if (rows.length === 0) return null;
+    const { gradeRows, percentRows } = studyCsvKindCounts(rows);
+    if (gradeRows + percentRows === 0) return null;
+    return t("study.csv.receiptKinds")
+        .replace("${g}", String(gradeRows))
+        .replace("${p}", String(percentRows));
+}
+
 function quotedRaw(message: string | undefined): string {
     return /「([^」]*)」/.exec(String(message ?? ""))?.[1] ?? "";
 }
@@ -163,19 +227,55 @@ export function studyCsvDecorateRows(
         const hwStatus = cellValueOf(row, "hw_status") || "done";
 
         if (moduleId === "study-scores") {
+            // 1.0a：新列 `评分方式` / `等级（量表）` / `量表`；`等级`（旧）保留 12.15 行为。
+            const kindWarning = row.warnings.find((warning) => warning.key === "score_kind");
+            const kindCell = cellValueOf(row, "score_kind");
+            if (kindWarning) throw new Error(scoreKindWarningMessage(quotedRaw(kindWarning.message) || kindCell));
+            if (kindCell && !isStudyScoreKind(kindCell)) throw new Error(scoreKindWarningMessage(kindCell));
+            const scaleRaw = cellValueOf(row, "grade_scale");
+            if (scaleRaw && !findStudyScaleWithLegacy(scaleRaw)) throw new Error(unknownScaleMessage(scaleRaw));
+            const newGrade = cellValueOf(row, "grade");
+
             const gradeCell = row.cells.find((cell) => cell.key === "grade_level");
             const gradeWarning = row.warnings.find((warning) =>
                 warning.key === "grade_level" && /有效选项|有效等级/.test(warning.message)
             );
-            const rawGrade = String(gradeCell?.value ?? "").trim() || quotedRaw(gradeWarning?.message);
-            if (rawGrade) {
-                const normalized = normalizeStudyGrade(rawGrade);
-                if (normalized) {
-                    upsertCell(row, "grade_level", "select", normalized);
-                    if (gradeWarning) row.warnings.splice(row.warnings.indexOf(gradeWarning), 1);
-                } else {
-                    // 未知等级（A*/A+/E 等）必须阻断整次导入：不能删列后继续写空行或占用 x_ext_id。
-                    throw new Error(gradeWarningMessage(rawGrade));
+
+            if (newGrade) {
+                // 新列优先：按量表校验 + 规范化，`grade_level` 只做可表示镜像（不降档）。
+                const resolved = resolveStudyGrade({
+                    scoreKind: kindCell,
+                    grade: newGrade,
+                    gradeScale: scaleRaw,
+                });
+                const scale = findStudyScaleWithLegacy(resolved.gradeScale);
+                const value = scale ? findStudyScaleValue(scale, resolved.grade ?? "") : undefined;
+                if (!scale || !value) {
+                    throw new Error(scaleGradeMessage(newGrade, scale ?? {
+                        id: resolved.gradeScale,
+                        label: resolved.gradeScale,
+                    } as StudyScale));
+                }
+                upsertCell(row, "grade", "text", value.code);
+                upsertCell(row, "grade_scale", "text", scale.id);
+                const mirror = studyGradeLevelMirror(scale.id, value.code);
+                if (mirror) upsertCell(row, "grade_level", "select", mirror);
+                else {
+                    const staleIndex = row.cells.findIndex((cell) => cell.key === "grade_level");
+                    if (staleIndex >= 0) row.cells.splice(staleIndex, 1);
+                }
+                if (gradeWarning) row.warnings.splice(row.warnings.indexOf(gradeWarning), 1);
+            } else {
+                const rawGrade = String(gradeCell?.value ?? "").trim() || quotedRaw(gradeWarning?.message);
+                if (rawGrade) {
+                    const normalized = normalizeStudyGrade(rawGrade);
+                    if (normalized) {
+                        upsertCell(row, "grade_level", "select", normalized);
+                        if (gradeWarning) row.warnings.splice(row.warnings.indexOf(gradeWarning), 1);
+                    } else {
+                        // 未知等级（A*/A+/E 等）必须阻断整次导入：不能删列后继续写空行或占用 x_ext_id。
+                        throw new Error(gradeWarningMessage(rawGrade));
+                    }
                 }
             }
             const score = cellValueOf(row, "score");

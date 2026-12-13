@@ -11,11 +11,15 @@
         const scoreValue = kpis.scorePercent === null
             ? (hasGrade ? t("study.kpi.gradeOnly") : "—")
             : `${kpis.scorePercent}%`;
-        const scoreHint = hasPercent || hasGrade
-            ? t("study.kpi.scoreHintSplit")
-                .replace("${n}", String(kpis.scoreSample))
-                .replace("${g}", String(kpis.gradeSample))
-            : t("study.kpi.noData");
+        const scoreHint = hasPercent
+            ? (hasGrade
+                ? t("study.kpi.scoreHintSplit")
+                    .replace("${n}", String(kpis.scoreSample))
+                    .replace("${g}", String(kpis.gradeSample))
+                : t("study.kpi.scoreHint").replace("${n}", String(kpis.scoreSample)))
+            : (hasGrade
+                ? t("study.kpi.scoreHintGradeOnly").replace("${g}", String(kpis.gradeSample))
+                : t("study.kpi.noData"));
         return [
             {
                 key: "score",

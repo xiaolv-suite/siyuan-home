@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { StudyHomeworkRow, StudyScoreRow, StudySubject } from "@/core/study/study-domain";
 import {
+    effectiveGrade,
     gradeDistribution,
     gradeOrder,
     gradeTrend,
@@ -166,20 +167,31 @@ describe("study-analytics 等级可见与综合桶", () => {
     it("gradeDistribution 只统计等级行，按档位倒序并给最新等级；other 不计入", () => {
         const distribution = gradeDistribution(ROWS);
         expect(distribution.total).toBe(3);
-        expect(distribution.buckets.map((b) => [b.grade, b.count])).toEqual([
-            ["a", 1],
-            ["excellent", 1],
-            ["b", 1],
-        ]);
-        expect(distribution.latest?.grade).toBe("excellent");
+        expect(distribution.buckets.map((b) => [b.grade, b.count])).toEqual(expect.arrayContaining([
+            ["A", 1],
+            ["优", 1],
+            ["B", 1],
+        ]));
+        // 档位 4/4/3：同档内顺序不作契约。
+        expect(distribution.buckets.map((bucket) => bucket.order)).toEqual([4, 4, 3]);
+        expect(distribution.groups.map((g) => [g.scale, g.total])).toEqual([["legacy-cn-level", 3]]);
+        expect(distribution.buckets.every((bucket) => bucket.legacy && bucket.scale === "legacy-cn-level")).toBe(true);
+        expect(distribution.latest?.grade).toBe("优");
         expect(distribution.latest?.date).toBe("2026-11-01");
     });
 
-    it("gradeTrend 按学科取近 N 次等级，other 不返回", () => {
-        expect(gradeTrend(ROWS, "math").map((p) => p.grade)).toEqual(["b", "a"]);
-        expect(gradeTrend(ROWS, "math", 1).map((p) => p.grade)).toEqual(["a"]);
-        expect(gradeTrend(ROWS, "english").map((p) => p.grade)).toEqual(["excellent"]);
-        expect(gradeTrend(ROWS, "other")).toEqual([]);
+    it("gradeTrend 按学科取近 N 次等级，只连同一量表，other 不返回", () => {
+        expect(gradeTrend(ROWS, "math")).toEqual({
+            scale: "legacy-cn-level",
+            points: [
+                expect.objectContaining({ grade: "B", scale: "legacy-cn-level", order: 3 }),
+                expect.objectContaining({ grade: "A", scale: "legacy-cn-level", order: 4 }),
+            ],
+            incomparable: false,
+        });
+        expect(gradeTrend(ROWS, "math", 1).points.map((p) => p.grade)).toEqual(["A"]);
+        expect(gradeTrend(ROWS, "english").points.map((p) => p.grade)).toEqual(["优"]);
+        expect(gradeTrend(ROWS, "other")).toEqual({ scale: null, points: [], incomparable: false });
     });
 
     it("other 不进得分率/学科趋势；等级样本单列", () => {
@@ -188,6 +200,83 @@ describe("study-analytics 等级可见与综合桶", () => {
         expect(kpis.scoreSample).toBe(1);
         expect(kpis.gradeSample).toBe(3);
         expect(subjectTrend(ROWS, "other")).toEqual([]);
-        expect(gradeTrend(ROWS, "other")).toEqual([]);
+        expect(gradeTrend(ROWS, "other").points).toEqual([]);
+    });
+});
+
+describe("study-analytics 1.0a 量表等级（WO-16-03）", () => {
+    const SCALED: StudyScoreRow[] = [
+        score({ date: "2026-09-01", subject: "math", grade: "7", gradeScale: "ib-dp", scoreKind: "ib" }),
+        score({ date: "2026-10-01", subject: "math", grade: "5", gradeScale: "ib-dp", scoreKind: "ib" }),
+        score({ date: "2026-11-01", subject: "math", grade: "B", gradeScale: "school-a-d", scoreKind: "letter" }),
+        score({ date: "2026-11-02", subject: "english", grade: "优", gradeScale: "legacy-cn-level" }),
+        score({ date: "2026-11-03", subject: "chinese", grade: "P", gradeScale: "pass-fail", scoreKind: "pass_fail" }),
+        score({ date: "2026-11-04", subject: "physics", grade: "77", gradeScale: "school-a-d", scoreKind: "pum" }),
+        score({ date: "2026-11-05", subject: "history", grade: "A*", gradeScale: "cambridge-igcse", scoreKind: "letter" }),
+        score({ date: "2026-11-06", subject: "math", grade: "A", score: 92, fullScore: 100, gradeScale: "school-a-d", scoreKind: "letter" }),
+    ];
+
+    it("effectiveGrade：量表优先，旧行回退 legacy，pum/percent 判定正确", () => {
+        const ib = effectiveGrade(SCALED[0])!;
+        expect(ib).toMatchObject({ scale: "ib-dp", code: "7", order: 7, kind: "ib", legacy: false, counted: true });
+        const legacy = effectiveGrade(SCALED[3])!;
+        expect(legacy).toMatchObject({ scale: "legacy-cn-level", code: "优", order: 4, legacy: true });
+        const pum = effectiveGrade(SCALED[5])!;
+        expect(pum).toMatchObject({ scale: "school-a-d", code: "77", kind: "pum", counted: false });
+        expect(effectiveGrade(score({ date: "2026-11-01", subject: "math", score: 90, fullScore: 100 }))).toBeNull();
+    });
+
+    it("分数+等级并存：以百分制为主，不进等级分布（不重复计数）", () => {
+        expect(isGradeRow(SCALED[7])).toBe(false);
+        expect(isCountedScore(SCALED[7])).toBe(true);
+        expect(gradeDistribution(SCALED).buckets.some((bucket) => bucket.grade === "A")).toBe(false);
+    });
+
+    it("pum 不算等级行；P/F 可进分布但无档位（order=null）", () => {
+        expect(isGradeRow(SCALED[5])).toBe(false);
+        expect(isGradeRow(SCALED[4])).toBe(true);
+        const passFail = gradeDistribution([SCALED[4]]);
+        expect(passFail.buckets).toEqual([
+            { grade: "P", scale: "pass-fail", count: 1, order: null, kind: "pass_fail", legacy: false },
+        ]);
+        expect(gradeTrend([SCALED[4]], "chinese").points).toEqual([]);
+    });
+
+    it("跨量表不合并：同量表分桶并列，桶内按档位倒序", () => {
+        const distribution = gradeDistribution(SCALED);
+        expect(distribution.groups.map((group) => [group.scale, group.total])).toEqual([
+            ["cambridge-igcse", 1],
+            ["ib-dp", 2],
+            ["legacy-cn-level", 1],
+            ["pass-fail", 1],
+            ["school-a-d", 1],
+        ]);
+        const ib = distribution.groups.find((group) => group.scale === "ib-dp")!;
+        expect(ib.buckets.map((bucket) => [bucket.grade, bucket.count, bucket.order])).toEqual([
+            ["7", 1, 7],
+            ["5", 1, 5],
+        ]);
+    });
+
+    it("gradeTrend：只连最近一次量表，跨量表标不可比", () => {
+        const trend = gradeTrend(SCALED, "math");
+        expect(trend.scale).toBe("school-a-d");
+        expect(trend.points.map((point) => point.grade)).toEqual(["B"]);
+        expect(trend.incomparable).toBe(true);
+
+        const pure = gradeTrend([SCALED[0], SCALED[1]], "math");
+        expect(pure.incomparable).toBe(false);
+        expect(pure.points.map((point) => [point.grade, point.order])).toEqual([["7", 7], ["5", 5]]);
+        expect(gradeTrend(SCALED, "history").points.map((point) => point.grade)).toEqual(["A*"]);
+    });
+
+    it("KPI：gradeSample 只数可计入的等级行；新 grade 算已录，pum 不计", () => {
+        const kpis = studyKpis(SCALED, []);
+        // ib×2 + school-a-d B + 优 + P + A* = 6；pum 与「分数+等级」行不计
+        expect(kpis.gradeSample).toBe(6);
+        expect(kpis.pendingCount).toBe(0);
+        expect(kpis.scoreSample).toBe(1);
+        const bare = studyKpis([score({ date: "2026-11-01", subject: "math", scoreStatus: "taken" })], []);
+        expect(bare.pendingCount).toBe(1);
     });
 });

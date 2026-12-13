@@ -3486,6 +3486,29 @@ exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
       "type": "number",
     },
     {
+      "key": "score_kind",
+      "labelKey": "field.score_kind",
+      "options": [
+        "percent",
+        "letter",
+        "ib",
+        "descriptor",
+        "pass_fail",
+        "pum",
+      ],
+      "type": "select",
+    },
+    {
+      "key": "grade",
+      "labelKey": "field.score_grade",
+      "type": "text",
+    },
+    {
+      "key": "grade_scale",
+      "labelKey": "field.grade_scale",
+      "type": "text",
+    },
+    {
       "key": "grade_level",
       "labelKey": "field.grade_level",
       "options": [

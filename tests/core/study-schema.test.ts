@@ -19,7 +19,8 @@ const en = JSON.parse(readFileSync(fileURLToPath(new URL("../../public/i18n/en.j
 
 const SCORE_COLUMNS = [
     "name", "member", "date", "term", "exam_name", "exam_type", "subject", "score_status",
-    "score", "full_score", "grade_level", "class_avg", "class_rank", "grade_rank",
+    "score", "full_score", "score_kind", "grade", "grade_scale", "grade_level",
+    "class_avg", "class_rank", "grade_rank",
     "x_source", "x_ext_id", "attachments", "tags", "note",
 ];
 const HOMEWORK_COLUMNS = [
@@ -36,6 +37,7 @@ const SCORE_STATUSES = ["planned", "taken", "absent", "exempt"];
 const HW_TYPES = ["written", "recite", "reading", "practice", "project", "other"];
 const HW_STATUSES = ["done", "partial", "missing", "exempt"];
 const GRADE_LEVELS = ["a", "b", "c", "d", "excellent", "good", "pass", "fail"];
+const SCORE_KINDS = ["percent", "letter", "ib", "descriptor", "pass_fail", "pum"];
 const INDEPENDENCE = ["independent", "guided", "corrected"];
 const QUALITIES = ["good", "ok", "needs_work"];
 const SCORE_SOURCES = ["manual", "csv", "exam"];
@@ -57,6 +59,9 @@ describe("12.15 study schema 冻结契约", () => {
         expect(validateSchema("study-homework", STUDY_HOMEWORK_SCHEMA)).toEqual([]);
         expect(columnKeys(STUDY_SCORES_SCHEMA)).toEqual(SCORE_COLUMNS);
         expect(columnKeys(STUDY_HOMEWORK_SCHEMA)).toEqual(HOMEWORK_COLUMNS);
+        // 1.0a 只增 3 列：19 + 3；作业表保持 15 列不动
+        expect(STUDY_SCORES_SCHEMA.columns).toHaveLength(22);
+        expect(STUDY_HOMEWORK_SCHEMA.columns).toHaveLength(15);
     });
 
     it("capture 首字段为 name、不超过 5 项；不声明 reminders", () => {
@@ -95,6 +100,13 @@ describe("12.15 study schema 冻结契约", () => {
         expect(column(STUDY_SCORES_SCHEMA, "score_status").options).toEqual(SCORE_STATUSES);
         expect(column(STUDY_SCORES_SCHEMA, "score_status").default).toBe("taken");
         expect(column(STUDY_SCORES_SCHEMA, "grade_level").options).toEqual(GRADE_LEVELS);
+        expect(column(STUDY_SCORES_SCHEMA, "score_kind").options).toEqual(SCORE_KINDS);
+        // 1.0a：score_kind 缺省为空 = 本次未显式记录（读取层派生有效 kind，不回写），不能默认 percent 把等级行写成百分制
+        expect(column(STUDY_SCORES_SCHEMA, "score_kind").default).toBeUndefined();
+        expect(column(STUDY_SCORES_SCHEMA, "grade").type).toBe("text");
+        // grade 复用的是成绩语义；labelKey 不能落到 schooling 的 field.grade（年级）
+        expect(column(STUDY_SCORES_SCHEMA, "grade").labelKey).toBe("field.score_grade");
+        expect(column(STUDY_SCORES_SCHEMA, "grade_scale").type).toBe("text");
         expect(column(STUDY_SCORES_SCHEMA, "x_source").options).toEqual(SCORE_SOURCES);
         expect(column(STUDY_SCORES_SCHEMA, "x_source").default).toBe("manual");
 

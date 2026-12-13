@@ -69,18 +69,23 @@ jobs:
 
           echo "Release version validated: $tag_version"
 
+      # Build 先于 Test/Check：EN-06 release-gate 要求同 job 内 Build 在 Test/Check 之前，
+      # 构建失败直接中断 CI；产物与 tag 的 HEAD 同源。
+      - name: Build production package
+        run: |
+          pnpm build
+          cd dist
+          zip -r ../package.zip ./*
+
+      - name: Package SHA-256 sidecar
+        run: sha256sum package.zip > package.zip.sha256
+
       - name: Check source
         run: pnpm check
 
       # 发布门禁与 CI 对齐；单测失败时不创建 release。
       - name: Unit tests
         run: pnpm test
-
-      - name: Build production package
-        run: |
-          pnpm build
-          cd dist
-          zip -r ../package.zip ./*
 
       # 包内容/体积门禁（必需文件、禁入文件泄漏、i18n 键位与体积预算）。
       - name: Verify loader semantics
@@ -98,6 +103,6 @@ jobs:
         with:
           allowUpdates: true
           artifactErrorsFailBuild: true
-          artifacts: "package.zip"
+          artifacts: "package.zip,package.zip.sha256"
           token: ${{ secrets.GITHUB_TOKEN }}
           prerelease: false

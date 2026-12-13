@@ -209,6 +209,52 @@ describe("msg#3265 四处实锤根因全覆盖单测 (Wave 2 Pilot 1)", () => {
         expect(String(tornRef.provisionError)).toContain("回读未找到迁移行");
     });
 
+    it("2d. 孤立 AV 读取不完整绝不改绑，避免只迁前 100 行丢行", async () => {
+        let orphanReads = 0;
+        setTransport(async (endpoint, payload: any) => {
+            if (endpoint === "/api/block/getBlockDOM") {
+                return {
+                    code: 0,
+                    msg: "",
+                    data: { id: payload.id, dom: `<div data-type="NodeAttributeView" data-av-id="av-live-visible"></div>` },
+                };
+            }
+            if (endpoint === "/api/query/sql") {
+                return { code: 0, msg: "", data: [{ id: "blk-live-1", root_id: "doc-1", markdown: "" }] };
+            }
+            if (endpoint === "/api/av/renderAttributeView") {
+                if (payload.id === "av-orphan-stale") {
+                    orphanReads++;
+                    // 只有 1 行可见，但 rowCount=2：多页读回同一行 → complete=false
+                    return {
+                        code: 0,
+                        msg: "",
+                        data: {
+                            view: {
+                                columns: [{ id: "k-old-name", name: "名称", type: "block" }],
+                                rows: [{ id: "row-o1", cells: [{ keyID: "k-old-name", value: { type: "block", block: { content: "孤立行" } } }] }],
+                                rowCount: 2,
+                            },
+                        },
+                    };
+                }
+                throw new Error("可见 AV 不应在孤立表未完整时被读取");
+            }
+            if (endpoint === "/api/av/appendAttributeViewDetachedBlocksWithValues") {
+                throw new Error("孤立表未完整时不得迁移");
+            }
+            return { code: 0, msg: "", data: {} };
+        });
+
+        const tornRef: any = { docId: "doc-1", avId: "av-orphan-stale", avBlockId: "blk-live-1", columns: { name: "k-old-name" } };
+        const healed = await reconcileTornAvRef(tornRef);
+        expect(healed).toBeNull();
+        expect(tornRef.avId).toBe("av-orphan-stale");
+        expect(tornRef.avBlockId).toBe("blk-live-1");
+        expect(String(tornRef.provisionError)).toContain("孤立 AV 未完整读取");
+        expect(orphanReads).toBeGreaterThan(1);
+    });
+
     it("3. findLedgerDoc 排除 (冲突 副本", async () => {
         setTransport(async (endpoint, payload: any) => {
             if (endpoint === "/api/query/sql") {

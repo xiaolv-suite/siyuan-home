@@ -44,6 +44,11 @@ export interface FamilyMember {
      * H1a：不静默清空 avItemId，改为保留并在此标记，成员设置页可见，需用户显式「重新关联」或「清除失效关联」。
      */
     staleAvItemId?: string;
+    /**
+     * 显式「重新关联」到新行时保留的历史行 ID（去重、仅追加）。
+     * 旧 ID 可能仍被其它台账 relation 引用，保留用于追溯/后续迁移，不静默擦除。
+     */
+    previousAvItemIds?: string[];
     /** 成员一物一档绑定文档 ID（isDetached:false 绑定后回填） */
     entityDocId?: string;
     /** 最近一次台账行同步失败的摘要（D05：可见可重试；成功后清除） */

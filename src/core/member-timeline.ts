@@ -82,8 +82,11 @@ function cellDate(v: AvCellLike | null | undefined): string {
     return String(v?.text?.content ?? "").trim();
 }
 
-function cellRelationBlockId(v: AvCellLike | null | undefined): string | undefined {
-    return v?.relation?.blockIDs?.[0];
+function cellRelationBlockIds(v: AvCellLike | null | undefined): string[] {
+    const blockIDs = v?.relation?.blockIDs;
+    return Array.isArray(blockIDs)
+        ? blockIDs.filter((id): id is string => typeof id === "string" && Boolean(id))
+        : [];
 }
 
 /**
@@ -143,14 +146,14 @@ export function buildMemberAssetTimeline(
             const title = (certCols.name && cellText(row.cells[certCols.name])) || "";
             if (!title || title === "—") continue;
 
-            // 校验是否归属该成员：未指定成员的行只进「未指定」桶，绝不泄漏进每个成员视图
-            const relBlock = certCols.member ? cellRelationBlockId(row.cells[certCols.member]) : undefined;
-            if (!relBlock) {
+            // 校验是否归属该成员：一行可关联多个成员，未关联任何成员才进「未指定」桶
+            const relBlocks = certCols.member ? cellRelationBlockIds(row.cells[certCols.member]) : [];
+            if (relBlocks.length === 0) {
                 unassignedCerts++;
                 if (!unassignedScope) continue;
             } else if (unassignedScope) {
                 continue;
-            } else if (relBlock !== memberAvItemId) {
+            } else if (!relBlocks.includes(memberAvItemId)) {
                 continue;
             }
 
@@ -217,13 +220,13 @@ export function buildMemberAssetTimeline(
             const title = (contractCols.name && cellText(row.cells[contractCols.name])) || "";
             if (!title || title === "—") continue;
 
-            const relBlock = contractCols.member ? cellRelationBlockId(row.cells[contractCols.member]) : undefined;
-            if (!relBlock) {
+            const relBlocks = contractCols.member ? cellRelationBlockIds(row.cells[contractCols.member]) : [];
+            if (relBlocks.length === 0) {
                 unassignedContracts++;
                 if (!unassignedScope) continue;
             } else if (unassignedScope) {
                 continue;
-            } else if (relBlock !== memberAvItemId) {
+            } else if (!relBlocks.includes(memberAvItemId)) {
                 continue;
             }
 

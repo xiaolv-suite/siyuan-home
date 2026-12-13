@@ -501,6 +501,8 @@ export async function reconcileTornAvRef(ref: DbRef): Promise<{ migratedRows: nu
     let expectedNames: string[] = [];
     try {
         const orphan = await renderLedgerAll(ref.avId, 100);
+        // 孤立表读不完整时只迁前 100 行就改绑会丢行——必须先完整读取
+        if (!orphan.complete) throw new Error("孤立 AV 未完整读取");
         const visible = await renderLedgerAll(live.avId, 100, { blockID: live.avBlockId });
         if (!visible.complete) throw new Error("可见 AV 未完整读取");
         const pkCol = visible.columns.find((c: any) => c.type === "block") || visible.columns[0];

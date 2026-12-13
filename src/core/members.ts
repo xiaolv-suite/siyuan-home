@@ -11,6 +11,7 @@ import { addDetachedRow, newSiYuanId, setCellResilient, renderLedgerAll, RowIden
 import { saveSettings, errText } from "./settings";
 import { selectCellValue, blockCellValue } from "./avcell";
 import { lunarToSolarSync } from "./hub/lunar-lazy";
+import { findLedgerRowReferences, formatLedgerReferenceSummary, type LedgerRowReferenceHit } from "./trash";
 
 export function colMsToLocalDate(ms?: number): string | undefined {
     if (!ms) return undefined;
@@ -648,7 +649,17 @@ export async function relinkStaleMember(
     plugin: Plugin,
     settings: HomeSettings,
     memberId: string,
-): Promise<{ ok: boolean; avItemId?: string; candidates?: AmbiguousCandidate[]; error?: string }> {
+): Promise<{
+    ok: boolean;
+    avItemId?: string;
+    candidateId?: string;
+    candidates?: AmbiguousCandidate[];
+    /** 旧行 ID 仍被其它业务台账引用时的影响面（命中则本次不改绑） */
+    references?: LedgerRowReferenceHit[];
+    readErrors?: string[];
+    previousAvItemIds?: string[];
+    error?: string;
+}> {
     guardGuestMemberWrite(plugin);
     return enqueueMemberWrite(plugin, async () => {
         const ref = settings.dbRefs.members;
@@ -688,11 +699,37 @@ export async function relinkStaleMember(
                 }),
             };
         }
+        const oldId = target.avItemId;
+        if (oldId && oldId !== candidates[0]) {
+            // 旧指针绝不静默丢弃：先记入历史，再查它是否仍被其它台账引用
+            const previous = new Set(target.previousAvItemIds ?? []);
+            previous.add(oldId);
+            target.previousAvItemIds = Array.from(previous);
+
+            const scan = await findLedgerRowReferences(plugin, [oldId], {
+                targetModuleId: "members",
+                includeMemberSettings: false,
+            });
+            if (scan.hits.length > 0 || scan.readErrors.length > 0) {
+                const summary = formatLedgerReferenceSummary(scan.hits, scan.readErrors);
+                target.syncError = `旧关联仍被引用：${summary}`;
+                await saveSettings(plugin, settings);
+                return {
+                    ok: false,
+                    avItemId: oldId,
+                    candidateId: candidates[0],
+                    references: scan.hits,
+                    readErrors: scan.readErrors,
+                    previousAvItemIds: target.previousAvItemIds,
+                    error: `旧关联仍被 ${summary} 引用，未改绑（旧指针已保留；请先处理这些引用）`,
+                };
+            }
+        }
         target.avItemId = candidates[0];
-        target.staleAvItemId = undefined;
+        if (!target.staleAvItemId || target.staleAvItemId === oldId) target.staleAvItemId = undefined;
         target.syncError = undefined;
         await saveSettings(plugin, settings);
-        return { ok: true, avItemId: candidates[0] };
+        return { ok: true, avItemId: candidates[0], previousAvItemIds: target.previousAvItemIds };
     });
 }
 

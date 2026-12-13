@@ -207,5 +207,39 @@ describe("core/member-timeline 个人资产与合同全景时间轴（296波）"
             expect(unassignedReport.timeline.map((n) => n.title).sort()).toEqual(["无主护照", "空关系驾照"]);
             expect(unassignedReport.unassignedCertsCount).toBe(2);
         });
+
+        it("一行关联多个成员时，时间轴对每个成员都可见（不只取 blockIDs[0]）", () => {
+            const shared: AvRow[] = [{
+                id: "shared-1",
+                cells: {
+                    col_c_name: { text: { content: "家庭共享证件" } },
+                    col_c_member: { relation: { blockIDs: [memberId, "other_member"] } },
+                    col_c_expiry: { text: { content: "2027-01-01" } },
+                },
+            }];
+            const mine = buildMemberAssetTimeline(memberId, shared, certCols, [], contractCols, { today });
+            const other = buildMemberAssetTimeline("other_member", shared, certCols, [], contractCols, { today });
+            const unassigned = buildMemberAssetTimeline(UNASSIGNED_MEMBER_SCOPE, shared, certCols, [], contractCols, { today });
+            expect(mine.totalCertsCount).toBe(1);
+            expect(mine.timeline.map((n) => n.title)).toContain("家庭共享证件");
+            expect(other.totalCertsCount).toBe(1);
+            expect(other.timeline.map((n) => n.title)).toContain("家庭共享证件");
+            expect(unassigned.totalCertsCount).toBe(0);
+        });
+
+        it("仅关联他人的行不进入本成员视图，也不计入未指定", () => {
+            const others: AvRow[] = [{
+                id: "other-1",
+                cells: {
+                    col_c_name: { text: { content: "他人证件" } },
+                    col_c_member: { relation: { blockIDs: ["someone_else"] } },
+                    col_c_expiry: { text: { content: "2027-01-01" } },
+                },
+            }];
+            const mine = buildMemberAssetTimeline(memberId, others, certCols, [], contractCols, { today });
+            expect(mine.totalCertsCount).toBe(0);
+            expect(mine.timeline).toEqual([]);
+            expect(mine.unassignedCertsCount).toBe(0);
+        });
     });
 });

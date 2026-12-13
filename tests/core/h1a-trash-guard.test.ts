@@ -157,4 +157,44 @@ describe("H1a 删除引用拦截", () => {
         const scan = await findLedgerRowReferences(plugin, ["cert-1"]);
         expect(scan.hits).toContainEqual({ moduleId: "members", colKey: "settings", count: 1 });
     });
+
+    it("同模块待删行自身的自关联不误拦，其它行的引用照常计数", async () => {
+        setTransport(async (endpoint, payload: any) => {
+            if (endpoint === "/api/av/renderAttributeView") {
+                if (payload.id === "av-certs") {
+                    return {
+                        code: 0, msg: "",
+                        data: {
+                            view: {
+                                columns: [
+                                    { id: "c-name", name: "名称", type: "block" },
+                                    { id: "c-rel", name: "关联", type: "relation" },
+                                ],
+                                rows: [
+                                    { id: "cert-1", cells: [{ keyID: "c-rel", value: { type: "relation", relation: { blockIDs: ["cert-1"] } } }] },
+                                    { id: "cert-2", cells: [{ keyID: "c-rel", value: { type: "relation", relation: { blockIDs: ["cert-1"] } } }] },
+                                ],
+                                rowCount: 2,
+                            },
+                        },
+                    };
+                }
+                return { code: 0, msg: "", data: { view: { columns: [], rows: [], rowCount: 0 } } };
+            }
+            return { code: 0, msg: "", data: {} };
+        });
+        const plugin = makePlugin();
+        plugin.settings.dbRefs.certs.columns = { name: "c-name", rel: "c-rel" };
+        const scan = await findLedgerRowReferences(plugin, ["cert-1"], { targetModuleId: "certs" });
+        expect(scan.hits).toEqual([{ moduleId: "certs", colKey: "rel", count: 1 }]);
+    });
+
+    it("provisional ref 不参与扫描，不误报读取失败", async () => {
+        setupTransport();
+        const plugin = makePlugin();
+        plugin.settings.dbRefs.broken = { avId: "av-broken", provisional: true, columns: {} };
+        const scan = await findLedgerRowReferences(plugin, ["cert-1"]);
+        expect(scan.readErrors).toEqual([]);
+        expect(scan.hits.some((hit) => hit.moduleId === "broken")).toBe(false);
+    });
 });

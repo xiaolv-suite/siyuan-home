@@ -379,6 +379,8 @@ describe("backfillMemberLinks（D06）", () => {
         expect(relinked.ok, JSON.stringify(relinked)).toBe(true);
         expect(m.avItemId).toBe("row-manual");
         expect(m.staleAvItemId).toBeUndefined();
+        // 旧行 ID 不丢：记入 previousAvItemIds（数组去重）
+        expect(m.previousAvItemIds).toEqual([staleId]);
 
         // 再次失效后，显式清除才把 avItemId 置空
         av.rows.delete("row-manual");
@@ -387,6 +389,65 @@ describe("backfillMemberLinks（D06）", () => {
         expect(await clearStaleMemberLink(plugin, st, m.id)).toBe(true);
         expect(m.avItemId).toBeUndefined();
         expect(m.staleAvItemId).toBeUndefined();
+    });
+
+    it("旧行仍被业务台账引用时拒绝改绑，保留旧指针并返回引用摘要", async () => {
+        const av = fakeAv();
+        const { plugin } = memoryPlugin();
+        const st = settings([]);
+        const m = member({ name: "被引用" });
+        await addMember(plugin, st, m);
+        const staleId = m.avItemId!;
+        av.rows.delete(staleId);
+        await backfillMemberLinks(plugin, st);
+        av.rows.set("row-new", { [COLS.name]: { text: { content: "被引用" } } });
+        st.dbRefs.certs = { avId: "av-certs", columns: { name: "c-name", renewed_to: "c-rel" } };
+        (plugin as any).settings = st;
+
+        setTransport(async (endpoint, payload: any) => {
+            if (endpoint === "/api/av/renderAttributeView") {
+                if (payload.id === "av-certs") {
+                    return {
+                        code: 0, msg: "",
+                        data: {
+                            view: {
+                                columns: [
+                                    { id: "c-name", name: "名称", type: "block" },
+                                    { id: "c-rel", name: "换证去向", type: "relation" },
+                                ],
+                                rows: [{
+                                    id: "cert-1",
+                                    cells: [{ keyID: "c-rel", value: { type: "relation", relation: { blockIDs: [staleId] } } }],
+                                }],
+                                rowCount: 1,
+                            },
+                        },
+                    };
+                }
+                return {
+                    code: 0, msg: "",
+                    data: {
+                        view: {
+                            columns: [],
+                            rows: [...av.rows.entries()].map(([id, cells]) => ({
+                                id,
+                                cells: Object.entries(cells).map(([keyID, value]) => ({ value: { keyID, ...value } })),
+                            })),
+                            rowCount: av.rows.size,
+                        },
+                    },
+                };
+            }
+            throw new Error("unexpected endpoint " + endpoint);
+        });
+
+        const res = await relinkStaleMember(plugin, st, m.id);
+        expect(res.ok).toBe(false);
+        expect(res.references).toContainEqual({ moduleId: "certs", colKey: "renewed_to", count: 1 });
+        expect(m.avItemId).toBe(staleId);
+        expect(m.staleAvItemId).toBe(staleId);
+        expect(m.previousAvItemIds).toEqual([staleId]);
+        expect(m.syncError).toContain("旧关联仍被引用");
     });
 });
 

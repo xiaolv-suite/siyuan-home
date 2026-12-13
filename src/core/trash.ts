@@ -220,58 +220,88 @@ export function formatLedgerReferenceSummary(hits: LedgerRowReferenceHit[], read
     return parts.join("、");
 }
 
+export interface LedgerReferenceScanOptions {
+    /** 正在删除的模块：跳过本批待删行自身的单元格（自关联不应拦截自己的删除） */
+    targetModuleId?: string;
+    /** 是否把 settings.members 的成员行绑定算作引用（重新关联自身时传 false） */
+    includeMemberSettings?: boolean;
+}
+
 /**
  * 删除前引用扫描（H1a）：遍历 settings.dbRefs 中所有已建库台账的 relation 单元格，
  * 以及 settings.members 的成员行绑定，找出仍指向待删行的引用。
  * 任一模块读取失败也会记录，由调用方决定是否继续（默认阻断）。
+ * 读取按 4 路并发限流，避免 33 张表串行拖慢删除确认。
  */
-export async function findLedgerRowReferences(plugin: any, targetIds: string[]): Promise<LedgerReferenceScan> {
+export async function findLedgerRowReferences(
+    plugin: any,
+    targetIds: string[],
+    options: LedgerReferenceScanOptions = {},
+): Promise<LedgerReferenceScan> {
     const ids = new Set((Array.isArray(targetIds) ? targetIds : []).map(String).filter(Boolean));
     const hits: LedgerRowReferenceHit[] = [];
     const readErrors: string[] = [];
     if (ids.size === 0) return { hits, readErrors };
     const agg = new Map<string, LedgerRowReferenceHit>();
 
-    const refs = (plugin?.settings?.dbRefs ?? {}) as Record<string, { avId?: string; avBlockId?: string; columns?: Record<string, string> }>;
-    for (const [moduleId, ref] of Object.entries(refs)) {
-        if (!ref?.avId) continue;
-        let read;
-        try {
-            read = await renderLedgerAll(ref.avId, 200, ref.avBlockId ? { blockID: ref.avBlockId } : undefined);
-        } catch (error) {
-            readErrors.push(`${moduleId}（${error instanceof Error ? error.message : String(error)}）`);
-            continue;
-        }
-        if (!read.complete) {
-            readErrors.push(`${moduleId}（读取不完整）`);
-            continue;
-        }
-        const colKeyById = new Map<string, string>();
-        for (const [colKey, colId] of Object.entries(ref.columns ?? {})) {
-            if (colId) colKeyById.set(String(colId), colKey);
-        }
-        for (const row of read.rows) {
-            for (const [colId, cell] of Object.entries(row.cells ?? {})) {
-                const blockIDs: unknown = (cell as any)?.relation?.blockIDs;
-                if (!Array.isArray(blockIDs)) continue;
-                if (!blockIDs.some((id) => typeof id === "string" && ids.has(id))) continue;
-                const colKey = colKeyById.get(String(colId)) || String(colId);
-                const key = `${moduleId}:${colKey}`;
-                const hit = agg.get(key) ?? { moduleId, colKey, count: 0 };
-                hit.count++;
-                agg.set(key, hit);
+    const refs = (plugin?.settings?.dbRefs ?? {}) as Record<string, {
+        avId?: string;
+        avBlockId?: string;
+        columns?: Record<string, string>;
+        provisional?: boolean;
+    }>;
+    // 未成功建库/临时的 ref 不参与引用扫描，避免误报读取失败
+    const entries = Object.entries(refs).filter(([, ref]) => Boolean(ref?.avId) && !ref?.provisional);
+    let cursor = 0;
+    const worker = async () => {
+        while (true) {
+            const index = cursor++;
+            if (index >= entries.length) return;
+            const [moduleId, ref] = entries[index];
+            let read;
+            try {
+                read = await renderLedgerAll(ref.avId!, 200, ref.avBlockId ? { blockID: ref.avBlockId } : undefined);
+            } catch (error) {
+                readErrors.push(`${moduleId}（${error instanceof Error ? error.message : String(error)}）`);
+                continue;
+            }
+            if (!read.complete) {
+                readErrors.push(`${moduleId}（读取不完整）`);
+                continue;
+            }
+            const colKeyById = new Map<string, string>();
+            for (const [colKey, colId] of Object.entries(ref.columns ?? {})) {
+                if (colId) colKeyById.set(String(colId), colKey);
+            }
+            const skipSelfRows = options.targetModuleId === moduleId;
+            for (const row of read.rows) {
+                if (skipSelfRows && ids.has(String(row.itemID))) continue;
+                for (const [colId, cell] of Object.entries(row.cells ?? {})) {
+                    const blockIDs: unknown = (cell as any)?.relation?.blockIDs;
+                    if (!Array.isArray(blockIDs)) continue;
+                    if (!blockIDs.some((id) => typeof id === "string" && ids.has(id))) continue;
+                    const colKey = colKeyById.get(String(colId)) || String(colId);
+                    const key = `${moduleId}:${colKey}`;
+                    const hit = agg.get(key) ?? { moduleId, colKey, count: 0 };
+                    hit.count++;
+                    agg.set(key, hit);
+                }
             }
         }
-    }
+    };
+    await Promise.all(Array.from({ length: Math.min(4, entries.length) }, () => worker()));
 
-    // 成员设置侧绑定也算引用：删除成员台账行前必须让用户知情
-    const members: any[] = Array.isArray(plugin?.settings?.members) ? plugin.settings.members : [];
-    const memberLinks = members.filter((m) => (m?.avItemId && ids.has(String(m.avItemId))) || (m?.staleAvItemId && ids.has(String(m.staleAvItemId))));
-    if (memberLinks.length > 0) {
-        agg.set("members:settings", { moduleId: "members", colKey: "settings", count: memberLinks.length });
+    if (options.includeMemberSettings !== false) {
+        // 成员设置侧绑定也算引用：删除成员台账行前必须让用户知情
+        const members: any[] = Array.isArray(plugin?.settings?.members) ? plugin.settings.members : [];
+        const memberLinks = members.filter((m) => (m?.avItemId && ids.has(String(m.avItemId))) || (m?.staleAvItemId && ids.has(String(m.staleAvItemId))));
+        if (memberLinks.length > 0) {
+            agg.set("members:settings", { moduleId: "members", colKey: "settings", count: memberLinks.length });
+        }
     }
 
     hits.push(...agg.values());
+    hits.sort((a, b) => `${a.moduleId}:${a.colKey}`.localeCompare(`${b.moduleId}:${b.colKey}`));
     return { hits, readErrors };
 }
 
@@ -312,7 +342,7 @@ export async function snapshotAndDeleteLedgerRows(
 
     // H1a：删行前检查其它台账 relation / 成员设置引用；默认阻断，用户确认后才继续
     if (!options.allowReferenced && targetIds.length > 0) {
-        const scan = await findLedgerRowReferences(plugin, targetIds);
+        const scan = await findLedgerRowReferences(plugin, targetIds, { targetModuleId: moduleId });
         if (scan.hits.length > 0 || scan.readErrors.length > 0) {
             const summary = formatLedgerReferenceSummary(scan.hits, scan.readErrors);
             if (!options.confirmReferenced) {

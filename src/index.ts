@@ -3,7 +3,6 @@ import { mount, unmount } from "svelte";
 import "./index.scss";
 
 import TabPanel from "@/panels/tab-panel.svelte";
-import HomeSettingsPanel from "@/panels/settings.svelte";
 import { svelteDialog } from "@/libs/dialog";
 import { loadSettings, saveSettings, semanticSettingsFingerprint } from "@/core/settings";
 import { loadRuntime, type HubRuntime } from "@/core/hub/runtime";
@@ -39,6 +38,8 @@ import { formatUserKernelError } from "@/core/siyuan-transport";
 import { clearHomeBridgeCallerProof, initHomeBridgeCallerProof } from "@/core/bridge-caller-proof";
 import { isWithinSelfWriteWindow } from "@/core/self-write-guard";
 import { registerHomeEnwire } from "@/core/encrypted-notebook";
+import { configureHomeChunks } from "@/core/home-chunks/loader";
+import { tryLoadHomeChunk } from "@/core/home-chunks/loader";
 
 /**
  * 小驴管家（Lv Home）微内核装配器
@@ -180,6 +181,7 @@ export default class LvHomePlugin extends Plugin {
 
     async onload() {
         this.isUnloading = false;
+        configureHomeChunks({ pluginId: this.name });
         initHomeBridgeCallerProof(this);
         this.disposer.dispose();
         this.disposer = new CompositeDisposer();
@@ -620,14 +622,21 @@ export default class LvHomePlugin extends Plugin {
         return () => { void unmount(inst); };
     }
 
-    private mountSettingsDialog() {
-        svelteDialog({
-            title: this.i18nText("settingsTitle"),
-            component: HomeSettingsPanel,
-            props: { plugin: this, settings: this.settings },
-            width: "min(920px, calc(100vw - 32px))",
-            height: "min(760px, calc(100dvh - 96px))",
-        });
+    private async mountSettingsDialog() {
+        const chunk = await tryLoadHomeChunk("settings-dr", (msg) => homeNotify(msg, 5000, "error"));
+        if (!chunk) return;
+        const component = chunk.SettingsPanel ?? chunk.default;
+        try {
+            svelteDialog({
+                title: this.i18nText("settingsTitle"),
+                component,
+                props: { plugin: this, settings: this.settings },
+                width: "min(920px, calc(100vw - 32px))",
+                height: "min(760px, calc(100dvh - 96px))",
+            });
+        } catch (err) {
+            homeNotify(err instanceof Error ? err.message : String(err), 5000, "error");
+        }
     }
 
     openSetting() {
@@ -651,13 +660,13 @@ export default class LvHomePlugin extends Plugin {
                             }, { allowInGuestMode: true });
                             this.emitHubChanged();
                         } catch { /* soft */ }
-                        this.mountSettingsDialog();
+                        void this.mountSettingsDialog();
                     },
                 });
             })();
             return;
         }
-        this.mountSettingsDialog();
+        void this.mountSettingsDialog();
     }
 
     onunload() {
@@ -703,3 +712,4 @@ export default class LvHomePlugin extends Plugin {
         }
     }
 }
+

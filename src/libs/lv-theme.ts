@@ -59,10 +59,31 @@ export function resolveSiYuanTheme(doc?: any, win?: any): LvThemeMode {
 /* 3. 单例观察者与订阅表 (Singleton Observer & Subscription Table)           */
 /* ========================================================================= */
 
-const subscriptions = new Set<LvThemeSubscription>();
-let sharedObserver: MutationObserver | null = null;
-let scheduleTimer: any = null;
-let lastAppliedMode: LvThemeMode | null = null;
+interface LvThemeSingletonState {
+    subscriptions: Set<LvThemeSubscription>;
+    observer: MutationObserver | null;
+    timer: any;
+    lastMode: LvThemeMode | null;
+}
+
+/**
+ * 真单例状态挂在 window（Node 下挂 globalThis）：8 个插件各自内联一份 lv-theme 时，
+ * 也只会共享 1 个 MutationObserver / 1 张订阅表，避免 8 observer 增殖。
+ */
+function getThemeState(): LvThemeSingletonState {
+    const g: any = typeof window !== "undefined" ? window : (typeof globalThis !== "undefined" ? globalThis : {});
+    if (!g.__LV_THEME_SINGLETON_V1__ || typeof g.__LV_THEME_SINGLETON_V1__ !== "object") {
+        g.__LV_THEME_SINGLETON_V1__ = {
+            subscriptions: new Set<LvThemeSubscription>(),
+            observer: null,
+            timer: null,
+            lastMode: null,
+        };
+    }
+    const state = g.__LV_THEME_SINGLETON_V1__ as LvThemeSingletonState;
+    if (!(state.subscriptions instanceof Set)) state.subscriptions = new Set<LvThemeSubscription>();
+    return state;
+}
 
 function setGlobalTimeout(fn: () => void, ms: number): any {
     try {
@@ -86,7 +107,7 @@ function clearGlobalTimeout(timer: any): void {
 }
 
 function applyModeToSubscriptions(mode: LvThemeMode): void {
-    for (const sub of subscriptions) {
+    for (const sub of getThemeState().subscriptions) {
         try {
             if (sub.el) sub.el.setAttribute(LV_THEME_ATTR, mode);
         } catch {
@@ -101,41 +122,43 @@ function applyModeToSubscriptions(mode: LvThemeMode): void {
 }
 
 function ensureThemeWatcher(): void {
-    if (sharedObserver || typeof MutationObserver === "undefined" || typeof document === "undefined") return;
+    const state = getThemeState();
+    if (state.observer || typeof MutationObserver === "undefined" || typeof document === "undefined") return;
     let scheduled = false;
     const flush = () => {
         scheduled = false;
-        scheduleTimer = null;
+        state.timer = null;
         const next = resolveSiYuanTheme();
-        if (next === lastAppliedMode) return;
-        lastAppliedMode = next;
+        if (next === state.lastMode) return;
+        state.lastMode = next;
         applyModeToSubscriptions(next);
     };
-    sharedObserver = new MutationObserver(() => {
+    state.observer = new MutationObserver(() => {
         if (scheduled) return;
         scheduled = true;
-        scheduleTimer = setGlobalTimeout(flush, 50);
+        state.timer = setGlobalTimeout(flush, 50);
     });
     if (document.body) {
-        sharedObserver.observe(document.body, { attributes: true, attributeFilter: ["class", "style"] });
+        state.observer.observe(document.body, { attributes: true, attributeFilter: ["class", "style"] });
     }
     if (document.documentElement) {
-        sharedObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style", "data-theme-mode"] });
+        state.observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style", "data-theme-mode"] });
     }
-    lastAppliedMode = resolveSiYuanTheme();
+    state.lastMode = resolveSiYuanTheme();
 }
 
 function stopThemeWatcherIfIdle(): void {
-    if (subscriptions.size > 0) return;
-    if (sharedObserver) {
-        sharedObserver.disconnect();
-        sharedObserver = null;
+    const state = getThemeState();
+    if (state.subscriptions.size > 0) return;
+    if (state.observer) {
+        state.observer.disconnect();
+        state.observer = null;
     }
-    if (scheduleTimer !== null) {
-        clearGlobalTimeout(scheduleTimer);
-        scheduleTimer = null;
+    if (state.timer !== null) {
+        clearGlobalTimeout(state.timer);
+        state.timer = null;
     }
-    lastAppliedMode = null;
+    state.lastMode = null;
 }
 
 /* ========================================================================= */
@@ -157,10 +180,10 @@ export function watchSiYuanTheme(el?: any, callback?: (mode: LvThemeMode) => voi
         }
     }
     const sub: LvThemeSubscription = { el, callback };
-    subscriptions.add(sub);
+    getThemeState().subscriptions.add(sub);
     ensureThemeWatcher();
     return () => {
-        subscriptions.delete(sub);
+        getThemeState().subscriptions.delete(sub);
         stopThemeWatcherIfIdle();
     };
 }
@@ -173,7 +196,7 @@ export function onSiYuanThemeChange(callback: (mode: LvThemeMode) => void): () =
 /** 手动立即刷新一次（供插件在重渲染后主动对齐，正常情况下无需调用） */
 export function refreshSiYuanTheme(): LvThemeMode {
     const mode = resolveSiYuanTheme();
-    lastAppliedMode = mode;
+    getThemeState().lastMode = mode;
     applyModeToSubscriptions(mode);
     return mode;
 }

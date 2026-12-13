@@ -90,7 +90,7 @@ export interface LvSurfaceHandle {
 
 const PROTOCOL_VERSION = 210;
 export const LV_ECOSYSTEM_VERSION = 210;
-// 体积已逼近 175 KiB 红线：document 守卫统一走模块级快照，避免重复的 typeof 长表达式。
+// 体积逼近 180 KiB 棘轮（只降不升，见 packages/lv-kit/README.md「体积预算」）：document 守卫统一走模块级快照，避免重复的 typeof 长表达式。
 const DOC = typeof document !== "undefined" ? document : null;
 
 export function safeNodeContains(parent: unknown, child: unknown): boolean {
@@ -431,10 +431,10 @@ declare global {
 /* 4. 自包含现代 CSS 样式（毛玻璃 + 微悬浮 + 移动端自适应）                 */
 /* ========================================================================= */
 
-const LV_DARK_SEL = ":is([data-theme-mode=dark],[data-appearance=dark],body.body--dark,body.theme--dark,html.dark)";
+const LV_DARK_SEL = ":is([data-theme-mode=dark],[data-appearance=dark],body.body--dark,body.theme--dark,body.dark,[data-lv-theme=dark],html.dark)";
 const LV_HOST_MOB = "#lv-notice-host{right:0;left:0;top:calc(var(--mobile-topbar-height,48px) + env(safe-area-inset-top,0px) + 8px);bottom:auto;align-items:center;padding:0 max(12px,env(safe-area-inset-right,0px)) 0 max(12px,env(safe-area-inset-left,0px));max-height:calc(100dvh - 140px);overflow-y:auto;overscroll-behavior:contain}";
-const LV_STYLE_SCOPE = ":is([data-lv-ui],#lv-notice-host,#lv-launchpad-sheet-mask,#lv-launchpad-mobile-ball,#lvLaunchpadDesktopEntry,#lvLaunchpadMobileEntry,#lv-shared-block-capsule,.lv-shared-ba-capsule,.lv-bam,.lv-bam-mobile-mask,.lv-toast,.b3-dialog.xlc-sovereign-dialog)";
-const STYLES = `${LV_STYLE_SCOPE}{--lv-safe-surface: #ffffff;--lv-safe-surface-sub:#f8fafc;--lv-safe-text:#0f172a;--lv-safe-text-muted:#64748b;--lv-safe-border:#00000014}:is([data-theme-mode=dark],[data-appearance=dark],body.body--dark,body.theme--dark,html.dark,body.dark) ${LV_STYLE_SCOPE},${LV_STYLE_SCOPE}[data-lv-theme=dark]{--lv-safe-surface: #1e222b;--lv-safe-surface-sub:#272c37;--lv-safe-text:#f1f5f9;--lv-safe-text-muted:#94a3b8;--lv-safe-border:#ffffff1a}#lv-notice-host,#lv-launchpad-sheet-mask,#lv-launchpad-mobile-ball,#lvLaunchpadMobileEntry{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;letter-spacing:normal;text-transform:none;-webkit-font-smoothing:antialiased;&,*,*:before,*:after{box-sizing:border-box}button{font-family:inherit;text-transform:none;letter-spacing:normal}}#lvLaunchpadMobileEntry{position:relative}#lv-notice-host{position:fixed;right:max(20px,env(safe-area-inset-right,0px));bottom:max(38px,calc(var(--b3-toolbar-height,0px) + 12px + env(safe-area-inset-bottom,0px)));transition:bottom .16s,right .16s;z-index:1200;pointer-events:none;display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-height:calc(100dvh - 64px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}#lv-notice-host::-webkit-scrollbar{display:none}.lv-notice-more{pointer-events:auto;align-self:flex-end;border:1px solid #0f172a1a;background:#f1f5f9;color:#475569;font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;cursor:pointer;-webkit-tap-highlight-color:transparent}${LV_DARK_SEL} .lv-notice-more{background:#ffffff14;border-color:#ffffff1f;color:#cbd5e1}.lv-notice-card{--lv-nt-bg:#fffffff7;--lv-nt-border:#0f172a16;--lv-nt-text:#0f172a;--lv-nt-text-sub:#475569;--lv-nt-pill-bg:#f1f5f9;--lv-nt-accent:var(--lv-brand,#2563eb);--lv-nt-on-accent:#fff;pointer-events:auto;width:min(380px,calc(100dvw - 32px));padding:13px 15px;border-radius:14px;background:var(--lv-nt-bg);border:1px solid var(--lv-nt-border);box-shadow:0 10px 28px -6px #0f172a24;backdrop-filter:blur(14px) saturate(180%);-webkit-backdrop-filter:blur(14px) saturate(180%);color:var(--lv-nt-text);font-size:13px;line-height:1.45;transition:transform .25s ease-out,opacity .2s;position:relative;overflow:hidden}${LV_DARK_SEL} .lv-notice-card{--lv-nt-bg:#1c212df5;--lv-nt-border:#ffffff1a;--lv-nt-text:#f8fafc;--lv-nt-text-sub:#cbd5e1;--lv-nt-pill-bg:#ffffff14;box-shadow:0 14px 36px -6px #00000073}.lv-notice-card:before{content:"";position:absolute;top:0;left:0;bottom:0;width:3.5px;background:var(--lv-nt-accent);border-radius:14px 0 0 14px}.lv-notice-card[data-level=error]:before{background:var(--b3-theme-error,#ef4444)}.lv-notice-card[data-level=warn]:before{background:#f59e0b}.lv-notice-card[data-level=success]:before{background:#10b981}.lv-notice-header{display:flex;align-items:center;gap:6px;margin-bottom:6px}.lv-notice-source-badge{font-size:10.5px;font-weight:600;padding:1.5px 7px;border-radius:6px;background:#2563eb1a;color:var(--lv-nt-accent);line-height:1.4;white-space:nowrap}.lv-notice-title{font-weight:650;font-size:13px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--lv-nt-text)}.lv-notice-repeat{font-size:10px;font-weight:700;font-variant-numeric:tabular-nums;padding:1px 5px;border-radius:10px;background:var(--lv-nt-accent);color:#fff}.lv-notice-close-btn{background:transparent;border:none;cursor:pointer;min-width:28px;min-height:28px;display:inline-flex;align-items:center;justify-content:center;padding:0;margin:-4px -4px 0 0;color:var(--lv-nt-text-sub);font-size:14px;line-height:1;border-radius:6px;touch-action:manipulation;transition:transform .15s,background .15s,color .15s}.lv-notice-close-btn:hover{background:var(--lv-nt-pill-bg);color:var(--lv-nt-text);transform:scale(1.08)}.lv-notice-close-btn:active{transform:scale(.92)}.lv-notice-body{font-size:12.5px;color:var(--lv-nt-text-sub);margin-bottom:8px;word-break:break-word;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;cursor:default}.lv-notice-body--expanded{-webkit-line-clamp:999;cursor:zoom-out}.lv-notice-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:4px}.lv-notice-btn{border:1px solid var(--lv-nt-border);cursor:pointer;font-size:11.5px;font-weight:600;padding:4px 10px;border-radius:7px;background:var(--lv-nt-pill-bg);color:var(--lv-nt-text);transition:background .15s,transform .1s;white-space:nowrap}.lv-notice-btn:hover{border-color:var(--lv-nt-accent);color:var(--lv-nt-accent)}.lv-notice-btn:active{transform:scale(.97)}.lv-notice-btn--primary{border-color:transparent;background:var(--lv-nt-accent);color:#fff!important}.lv-notice-btn--primary:hover{background:var(--lv-nt-accent)!important;color:#fff!important;filter:brightness(1.08)}.lv-notice-mute-toggle{margin-left:auto;flex-shrink:0}.lv-notice-mute-menu{display:flex;flex-wrap:wrap;align-items:center;gap:5px;width:100%;margin-top:6px;padding-top:6px;border-top:1px dashed var(--lv-nt-border)}.lv-notice-btn--mute{font-size:11px;font-weight:500;padding:3px 8px;border-radius:6px;background:transparent;color:var(--lv-nt-text-sub);border:1px solid var(--lv-nt-border)}.lv-notice-btn--mute:hover{background:var(--lv-nt-pill-bg);color:var(--lv-nt-text);border-color:var(--lv-nt-accent)}.lv-notice-capsule{pointer-events:auto;display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:999px;max-width:min(520px,calc(100vw - 40px));background:#fffffff7;border:1px solid #0f172a17;box-shadow:0 8px 24px -4px #0f172a24;backdrop-filter:blur(14px);font-size:12.5px;font-weight:500;color:#0f172a;animation:lvNoticeFadeIn .25s ease-out}.lv-notice-capsule>:not(.lv-notice-capsule-msg){flex-shrink:0}.lv-notice-capsule-msg{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1 1 auto}${LV_DARK_SEL} .lv-notice-capsule{background:#1c212df5;border-color:#ffffff1a;color:#f8fafc;box-shadow:0 10px 28px -4px #00000073}.lv-notice-capsule-action{background:var(--lv-nt-accent,#3576c7);color:var(--lv-nt-on-accent,#fff);border:none;border-radius:999px;padding:2px 10px;font-size:11px;font-weight:500;cursor:pointer;margin-left:6px;line-height:1.4;transition:transform .15s ease-out,opacity .15s;white-space:nowrap}.lv-notice-capsule-action:hover{filter:brightness(1.1);transform:scale(1.05)}.lv-notice-capsule-action:active{transform:scale(.95)}@keyframes lvInlinePop{0%{transform:scale(1)}40%{transform:scale(1.12)}to{transform:scale(1)}}.lv-inline-feedback-active{animation:lvInlinePop .3s ease-out!important}.lv-inline-feedback--success{color:#10b981!important}.lv-inline-feedback--error{color:#ef4444!important}:is(body.body--mobile,[data-is-mobile=true]) ${LV_HOST_MOB}@media(max-width:640px){${LV_HOST_MOB}.lv-notice-card{width:100%;max-width:380px;padding:10px 12px;box-shadow:0 6px 20px #00000029;touch-action:pan-y}.lv-notice-header{margin-bottom:4px}.lv-notice-body{-webkit-line-clamp:2;margin-bottom:6px}.lv-notice-capsule{max-width:calc(100dvw - 24px);touch-action:pan-y}.lv-notice-close-btn,.lv-notice-btn,.lv-notice-capsule-action{touch-action:manipulation!important;-webkit-tap-highlight-color:transparent!important}.lv-notice-close-btn{min-width:38px!important;min-height:38px!important;padding:8px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important}.lv-notice-btn{min-height:34px!important;padding:4px 10px!important;font-size:12px!important}.lv-notice-capsule-action{min-height:32px!important;padding:4px 12px!important;font-size:12px!important}}@keyframes lvNoticeFadeIn{0%{opacity:0;transform:translateY(8px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}#lv-launchpad-mobile-ball{position:fixed;z-index:970;width:46px;height:46px;border-radius:999px;display:grid;place-items:center;color:#0f172a;background:#ffffffeb;border:1px solid #0f172a1a;box-shadow:0 6px 20px #0f172a29,inset 0 1px #fffc;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);-webkit-tap-highlight-color:transparent;touch-action:none;cursor:pointer;transition:left .22s ease-out,transform .26s ease-out,opacity .2s,box-shadow .2s}${LV_DARK_SEL} #lv-launchpad-mobile-ball{color:#f8fafc;background:#1e2431e6;border-color:#ffffff1f;box-shadow:0 6px 22px #00000073,inset 0 1px #ffffff14}#lv-launchpad-mobile-ball:active,#lv-launchpad-mobile-ball.lv-ball-pressing{transform:scale(.92);box-shadow:0 4px 16px #2563eb47,0 0 0 3px #2563eb29}#lv-launchpad-mobile-ball.lv-ball-edge-left.lv-ball-idle,#lv-launchpad-mobile-ball.lv-ball-edge-left.lv-ball-immersive{transform:translate(-40%) scale(.9);opacity:.55}#lv-launchpad-mobile-ball.lv-ball-edge-right.lv-ball-idle,#lv-launchpad-mobile-ball.lv-ball-edge-right.lv-ball-immersive{transform:translate(40%) scale(.9);opacity:.55}#lv-launchpad-mobile-ball.lv-ball-dragging{transition:none;transform:scale(1.1);opacity:.96;z-index:990}#lv-launchpad-mobile-ball.lv-ball-suppressed{display:none!important;pointer-events:none!important}@keyframes lvSpin{0%{transform:rotate(0)}to{transform:rotate(360deg)}}#lv-shared-block-capsule.lv-shared-ba-capsule{position:fixed;top:0;left:0;will-change:transform;z-index:99990;pointer-events:auto;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border-radius:var(--b3-border-radius,6px);background:transparent;color:var(--b3-theme-on-surface-light,var(--b3-theme-on-surface,#64748b));border:none;box-shadow:none;opacity:.42;transition:opacity .15s,background-color .15s;user-select:none}#lv-shared-block-capsule.lv-shared-ba-capsule:hover,#lv-shared-block-capsule.lv-shared-ba-capsule:focus-within{opacity:.95;background:var(--b3-list-hover,#8080801a)}#lv-shared-block-capsule .lv-shared-ba-capsule__trigger{width:26px;height:26px;padding:0;border:none;background:transparent;color:inherit;cursor:pointer;border-radius:var(--b3-border-radius,6px);display:inline-flex;align-items:center;justify-content:center}#lv-shared-block-capsule.lv-shared-ba-capsule[data-readonly=true] .lv-shared-ba-capsule__trigger{color:var(--b3-card-warning-color,#d97706)}@media(max-width:640px),(pointer:coarse){.lv-bam{position:fixed!important;left:0!important;right:0!important;bottom:0!important;top:auto!important;width:100%!important;max-width:100vw!important;max-height:75dvh!important;border-radius:16px 16px 0 0!important;padding-bottom:max(12px,env(safe-area-inset-bottom,12px))!important}.lv-bam .lv-bam-item,.lv-bam .lv-bam-store-btn{min-height:44px!important;padding:10px 14px!important;font-size:14px!important}.lv-bam .lv-bam__kbd-num,.lv-bam .lv-bam__footer{display:none!important}#lv-shared-block-capsule{display:none!important}}@media print{#lvLaunchpadDesktopEntry,#lvLaunchpadMobileEntry,#lv-desktop-launchpad-popover,#lv-launchpad-sheet-mask,#lv-launchpad-mobile-ball,#lv-notice-host,#lv-quick-workspace-mask,#lv-block-assistant-portal,#lv-shared-block-capsule,#lv-block-ai-result-card,#lv-block-type-picker-root,#lv-block-action-store-mask,#lv-ai-tier4-confirm-mask,#lv-ai-wait-overlay-mask,.lv-ai-wait-mask,.lv-bam,.lv-bam-mobile-mask,.lv-card-badge-pill,.lv-shared-ba-capsule,.lv-toast,.lv-floating-note,.lv-qw-mask,.lv-desktop-launchpad-popover{display:none!important;visibility:hidden!important}}`;
+const LV_STYLE_SCOPE = ":is([data-lv-ui],#lv-notice-host,#lv-launchpad-sheet-mask,#lv-launchpad-mobile-ball,#lvLaunchpadDesktopEntry,#lvLaunchpadMobileEntry,#lv-shared-block-capsule,.lv-shared-ba-capsule,.lv-bam,.lv-bam-mobile-mask,.lv-toast,.lv-qw-mask,.lv-desktop-launchpad-popover,.b3-dialog.xlc-sovereign-dialog)";
+const STYLES = `${LV_STYLE_SCOPE}{--lv-z-float:960;--lv-z-pop:1000;--lv-z-sheet:1080;--lv-z-quick:1095;--lv-z-ai:1120;--lv-z-dock:1140;--lv-z-notice:1200;--lv-z-modal:1300;--lv-z-confirm:1350;--lv-brand:var(--b3-theme-primary,#2563eb);--lv-font-mono:var(--b3-font-family-code,monospace);--lv-safe-surface: #ffffff;--lv-safe-surface-sub:#f8fafc;--lv-safe-text:#0f172a;--lv-safe-text-muted:#64748b;--lv-safe-border:#00000014}:is([data-theme-mode=dark],[data-appearance=dark],body.body--dark,body.theme--dark,html.dark,body.dark) ${LV_STYLE_SCOPE},${LV_STYLE_SCOPE}[data-lv-theme=dark]{--lv-safe-surface: #1e222b;--lv-safe-surface-sub:#272c37;--lv-safe-text:#f1f5f9;--lv-safe-text-muted:#94a3b8;--lv-safe-border:#ffffff1a}#lv-notice-host,#lv-launchpad-sheet-mask,#lv-launchpad-mobile-ball,#lvLaunchpadMobileEntry{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;letter-spacing:normal;text-transform:none;-webkit-font-smoothing:antialiased;&,*,*:before,*:after{box-sizing:border-box}button{font-family:inherit;text-transform:none;letter-spacing:normal}}#lvLaunchpadMobileEntry{position:relative}#lv-notice-host{position:fixed;right:max(20px,env(safe-area-inset-right,0px));bottom:max(38px,calc(var(--b3-toolbar-height,0px) + 12px + env(safe-area-inset-bottom,0px)));transition:bottom .16s,right .16s;z-index:var(--lv-z-notice,1200);pointer-events:none;display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-height:calc(100dvh - 64px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}#lv-notice-host::-webkit-scrollbar{display:none}.lv-notice-more{pointer-events:auto;align-self:flex-end;border:1px solid #0f172a1a;background:#f1f5f9;color:#475569;font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;cursor:pointer;-webkit-tap-highlight-color:transparent}${LV_DARK_SEL} .lv-notice-more{background:#ffffff14;border-color:#ffffff1f;color:#cbd5e1}.lv-notice-card{--lv-nt-bg:#fffffff7;--lv-nt-border:#0f172a16;--lv-nt-text:#0f172a;--lv-nt-text-sub:#475569;--lv-nt-pill-bg:#f1f5f9;--lv-nt-accent:var(--lv-brand,#2563eb);--lv-nt-on-accent:#fff;pointer-events:auto;width:min(380px,calc(100dvw - 32px));padding:13px 15px;border-radius:14px;background:var(--lv-nt-bg);border:1px solid var(--lv-nt-border);box-shadow:0 10px 28px -6px #0f172a24;backdrop-filter:blur(14px) saturate(180%);-webkit-backdrop-filter:blur(14px) saturate(180%);color:var(--lv-nt-text);font-size:13px;line-height:1.45;transition:transform .25s ease-out,opacity .2s;position:relative;overflow:hidden}${LV_DARK_SEL} .lv-notice-card{--lv-nt-bg:#1c212df5;--lv-nt-border:#ffffff1a;--lv-nt-text:#f8fafc;--lv-nt-text-sub:#cbd5e1;--lv-nt-pill-bg:#ffffff14;box-shadow:0 14px 36px -6px #00000073}.lv-notice-card:before{content:"";position:absolute;top:0;left:0;bottom:0;width:3.5px;background:var(--lv-nt-accent);border-radius:14px 0 0 14px}.lv-notice-card[data-level=error]:before{background:var(--b3-theme-error,#ef4444)}.lv-notice-card[data-level=warn]:before{background:#f59e0b}.lv-notice-card[data-level=success]:before{background:#10b981}.lv-notice-header{display:flex;align-items:center;gap:6px;margin-bottom:6px}.lv-notice-source-badge{font-size:10.5px;font-weight:600;padding:1.5px 7px;border-radius:6px;background:#2563eb1a;color:var(--lv-nt-accent);line-height:1.4;white-space:nowrap}.lv-notice-title{font-weight:650;font-size:13px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--lv-nt-text)}.lv-notice-repeat{font-size:10px;font-weight:700;font-variant-numeric:tabular-nums;padding:1px 5px;border-radius:10px;background:var(--lv-nt-accent);color:#fff}.lv-notice-close-btn{background:transparent;border:none;cursor:pointer;min-width:28px;min-height:28px;display:inline-flex;align-items:center;justify-content:center;padding:0;margin:-4px -4px 0 0;color:var(--lv-nt-text-sub);font-size:14px;line-height:1;border-radius:6px;touch-action:manipulation;transition:transform .15s,background .15s,color .15s}.lv-notice-close-btn:hover{background:var(--lv-nt-pill-bg);color:var(--lv-nt-text);transform:scale(1.08)}.lv-notice-close-btn:active{transform:scale(.92)}.lv-notice-body{font-size:12.5px;color:var(--lv-nt-text-sub);margin-bottom:8px;word-break:break-word;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;cursor:default}.lv-notice-body--expanded{-webkit-line-clamp:999;cursor:zoom-out}.lv-notice-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:4px}.lv-notice-btn{border:1px solid var(--lv-nt-border);cursor:pointer;font-size:11.5px;font-weight:600;padding:4px 10px;border-radius:7px;background:var(--lv-nt-pill-bg);color:var(--lv-nt-text);transition:background .15s,transform .1s;white-space:nowrap}.lv-notice-btn:hover{border-color:var(--lv-nt-accent);color:var(--lv-nt-accent)}.lv-notice-btn:active{transform:scale(.97)}.lv-notice-btn--primary{border-color:transparent;background:var(--lv-nt-accent);color:#fff!important}.lv-notice-btn--primary:hover{background:var(--lv-nt-accent)!important;color:#fff!important;filter:brightness(1.08)}.lv-notice-mute-toggle{margin-left:auto;flex-shrink:0}.lv-notice-mute-menu{display:flex;flex-wrap:wrap;align-items:center;gap:5px;width:100%;margin-top:6px;padding-top:6px;border-top:1px dashed var(--lv-nt-border)}.lv-notice-btn--mute{font-size:11px;font-weight:500;padding:3px 8px;border-radius:6px;background:transparent;color:var(--lv-nt-text-sub);border:1px solid var(--lv-nt-border)}.lv-notice-btn--mute:hover{background:var(--lv-nt-pill-bg);color:var(--lv-nt-text);border-color:var(--lv-nt-accent)}.lv-notice-capsule{pointer-events:auto;display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:999px;max-width:min(520px,calc(100vw - 40px));background:#fffffff7;border:1px solid #0f172a17;box-shadow:0 8px 24px -4px #0f172a24;backdrop-filter:blur(14px);font-size:12.5px;font-weight:500;color:#0f172a;animation:lvNoticeFadeIn .25s ease-out}.lv-notice-capsule>:not(.lv-notice-capsule-msg){flex-shrink:0}.lv-notice-capsule-msg{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1 1 auto}${LV_DARK_SEL} .lv-notice-capsule{background:#1c212df5;border-color:#ffffff1a;color:#f8fafc;box-shadow:0 10px 28px -4px #00000073}.lv-notice-capsule-action{background:var(--lv-nt-accent,#3576c7);color:var(--lv-nt-on-accent,#fff);border:none;border-radius:999px;padding:2px 10px;font-size:11px;font-weight:500;cursor:pointer;margin-left:6px;line-height:1.4;transition:transform .15s ease-out,opacity .15s;white-space:nowrap}.lv-notice-capsule-action:hover{filter:brightness(1.1);transform:scale(1.05)}.lv-notice-capsule-action:active{transform:scale(.95)}@keyframes lvInlinePop{0%{transform:scale(1)}40%{transform:scale(1.12)}to{transform:scale(1)}}.lv-inline-feedback-active{animation:lvInlinePop .3s ease-out!important}.lv-inline-feedback--success{color:#10b981!important}.lv-inline-feedback--error{color:#ef4444!important}:is(body.body--mobile,[data-is-mobile=true]) ${LV_HOST_MOB}@media(max-width:640px){${LV_HOST_MOB}.lv-notice-card{width:100%;max-width:380px;padding:10px 12px;box-shadow:0 6px 20px #00000029;touch-action:pan-y}.lv-notice-header{margin-bottom:4px}.lv-notice-body{-webkit-line-clamp:2;margin-bottom:6px}.lv-notice-capsule{max-width:calc(100dvw - 24px);touch-action:pan-y}.lv-notice-close-btn,.lv-notice-btn,.lv-notice-capsule-action{touch-action:manipulation!important;-webkit-tap-highlight-color:transparent!important}.lv-notice-close-btn{min-width:38px!important;min-height:38px!important;padding:8px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important}.lv-notice-btn{min-height:34px!important;padding:4px 10px!important;font-size:12px!important}.lv-notice-capsule-action{min-height:32px!important;padding:4px 12px!important;font-size:12px!important}}@keyframes lvNoticeFadeIn{0%{opacity:0;transform:translateY(8px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}#lv-launchpad-mobile-ball{position:fixed;z-index:var(--lv-z-float,960);width:46px;height:46px;border-radius:999px;display:grid;place-items:center;color:#0f172a;background:#ffffffeb;border:1px solid #0f172a1a;box-shadow:0 6px 20px #0f172a29,inset 0 1px #fffc;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);-webkit-tap-highlight-color:transparent;touch-action:none;cursor:pointer;transition:left .22s ease-out,transform .26s ease-out,opacity .2s,box-shadow .2s}${LV_DARK_SEL} #lv-launchpad-mobile-ball{color:#f8fafc;background:#1e2431e6;border-color:#ffffff1f;box-shadow:0 6px 22px #00000073,inset 0 1px #ffffff14}#lv-launchpad-mobile-ball:active,#lv-launchpad-mobile-ball.lv-ball-pressing{transform:scale(.92);box-shadow:0 4px 16px #2563eb47,0 0 0 3px #2563eb29}#lv-launchpad-mobile-ball.lv-ball-edge-left.lv-ball-idle,#lv-launchpad-mobile-ball.lv-ball-edge-left.lv-ball-immersive{transform:translate(-40%) scale(.9);opacity:.55}#lv-launchpad-mobile-ball.lv-ball-edge-right.lv-ball-idle,#lv-launchpad-mobile-ball.lv-ball-edge-right.lv-ball-immersive{transform:translate(40%) scale(.9);opacity:.55}#lv-launchpad-mobile-ball.lv-ball-dragging{transition:none;transform:scale(1.1);opacity:.96;z-index:calc(var(--lv-z-float,960) + 30)}#lv-launchpad-mobile-ball.lv-ball-suppressed{display:none!important;pointer-events:none!important}@keyframes lvSpin{0%{transform:rotate(0)}to{transform:rotate(360deg)}}#lv-shared-block-capsule.lv-shared-ba-capsule{position:fixed;top:0;left:0;will-change:transform;z-index:var(--lv-z-float,960);pointer-events:auto;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border-radius:var(--b3-border-radius,6px);background:transparent;color:var(--b3-theme-on-surface-light,var(--b3-theme-on-surface,#64748b));border:none;box-shadow:none;opacity:.42;transition:opacity .15s,background-color .15s;user-select:none}#lv-shared-block-capsule.lv-shared-ba-capsule:hover,#lv-shared-block-capsule.lv-shared-ba-capsule:focus-within{opacity:.95;background:var(--b3-list-hover,#8080801a)}#lv-shared-block-capsule .lv-shared-ba-capsule__trigger{width:26px;height:26px;padding:0;border:none;background:transparent;color:inherit;cursor:pointer;border-radius:var(--b3-border-radius,6px);display:inline-flex;align-items:center;justify-content:center}#lv-shared-block-capsule.lv-shared-ba-capsule[data-readonly=true] .lv-shared-ba-capsule__trigger{color:var(--b3-card-warning-color,#d97706)}@media(max-width:640px),(pointer:coarse){.lv-bam{position:fixed!important;left:0!important;right:0!important;bottom:0!important;top:auto!important;width:100%!important;max-width:100vw!important;max-height:75dvh!important;border-radius:16px 16px 0 0!important;padding-bottom:max(12px,env(safe-area-inset-bottom,12px))!important}.lv-bam .lv-bam-item,.lv-bam .lv-bam-store-btn{min-height:44px!important;padding:10px 14px!important;font-size:14px!important}.lv-bam .lv-bam__kbd-num,.lv-bam .lv-bam__footer{display:none!important}#lv-shared-block-capsule{display:none!important}}@media print{#lvLaunchpadDesktopEntry,#lvLaunchpadMobileEntry,#lv-desktop-launchpad-popover,#lv-launchpad-sheet-mask,#lv-launchpad-mobile-ball,#lv-notice-host,#lv-quick-workspace-mask,#lv-block-assistant-portal,#lv-shared-block-capsule,#lv-block-ai-result-card,#lv-block-type-picker-root,#lv-block-action-store-mask,#lv-ai-tier4-confirm-mask,#lv-ai-wait-overlay-mask,.lv-ai-wait-mask,.lv-bam,.lv-bam-mobile-mask,.lv-card-badge-pill,.lv-shared-ba-capsule,.lv-toast,.lv-floating-note,.lv-qw-mask,.lv-desktop-launchpad-popover{display:none!important;visibility:hidden!important}}`;
 
 const STYLES_VERSION = "4.2";
 const cmpVer = (a: string | null | undefined, b: string): number => {
@@ -574,12 +574,19 @@ export function resolveLvAiDestinationLabel(ctx: { channel?: string; endpoint?: 
     return { kind: "user_custom", label: hostname ? `用户自配 ${hostname}` : "用户自配外部接口", hostname, origin };
 }
 
-let cachedEcosystemToggles: LvEcosystemToggles | null = null;
+/**
+ * 开关缓存必须是跨 bundle 真单例：8 个插件各自内联一份 lv-notice-kit，
+ * module-local 缓存会让其余 7 仓一直读旧值（本仓刷新后别仓仍是脏的）。
+ */
+function getEcosystemToggleCache(): { value: LvEcosystemToggles | null } {
+    return sharedWinSlot<{ value: LvEcosystemToggles | null }>("__LV_ECOSYSTEM_TOGGLES_CACHE_V1__", () => ({ value: null }));
+}
 
 export function getLvEcosystemToggles(): LvEcosystemToggles {
     const d = getCoreAiGateDelegate();
     if (d?.getLvEcosystemToggles) return d.getLvEcosystemToggles();
-    if (cachedEcosystemToggles) return cachedEcosystemToggles;
+    const cache = getEcosystemToggleCache();
+    if (cache.value) return cache.value;
     const ls = getSafeLocalStorage();
     const allowed: Record<string, boolean> = {};
     for (const id of LV_ECOSYSTEM_PLUGIN_IDS) allowed[id] = true;
@@ -590,8 +597,8 @@ export function getLvEcosystemToggles(): LvEcosystemToggles {
         const p = parsedRaw ? JSON.parse(parsedRaw) : null;
         const ba = ls.getItem("lv_block_assistant_enabled_v1");
         if (p?.aiSharedKeyAllowedPlugins) for (const [k, v] of Object.entries(p.aiSharedKeyAllowedPlugins)) if (typeof v === "boolean") allowed[normalizeLvPluginId(k) || k] = v;
-        cachedEcosystemToggles = { blockAssistant: ba === "true" ? true : ba === "false" ? false : p?.blockAssistant === true, blockAssistantAltBOnly: p?.blockAssistantAltBOnly === true, launchpad: p?.launchpad !== false, noticeCenter: p?.noticeCenter !== false, externalModalHarmonizer: p?.externalModalHarmonizer !== false, nativeMessageBridge: p?.nativeMessageBridge !== false, aiSiyuanOnly: p?.aiSiyuanOnly === true, aiSharedKeyAllowedPlugins: allowed, activityLog: p?.activityLog !== false, autoSnapshotVault: p?.autoSnapshotVault !== false };
-        return cachedEcosystemToggles;
+        cache.value = { blockAssistant: ba === "true" ? true : ba === "false" ? false : p?.blockAssistant === true, blockAssistantAltBOnly: p?.blockAssistantAltBOnly === true, launchpad: p?.launchpad !== false, noticeCenter: p?.noticeCenter !== false, externalModalHarmonizer: p?.externalModalHarmonizer !== false, nativeMessageBridge: p?.nativeMessageBridge !== false, aiSiyuanOnly: p?.aiSiyuanOnly === true, aiSharedKeyAllowedPlugins: allowed, activityLog: p?.activityLog !== false, autoSnapshotVault: p?.autoSnapshotVault !== false };
+        return cache.value;
     } catch { return def; }
 }
 
@@ -604,7 +611,7 @@ export function setLvEcosystemToggles(patch: Partial<LvEcosystemToggles>): LvEco
         const nextAllowed = { ...cur.aiSharedKeyAllowedPlugins };
         if (patch.aiSharedKeyAllowedPlugins) for (const [k, v] of Object.entries(patch.aiSharedKeyAllowedPlugins)) if (typeof v === "boolean") nextAllowed[normalizeLvPluginId(k) || k] = v;
         next = { ...cur, ...patch, aiSharedKeyAllowedPlugins: nextAllowed };
-        cachedEcosystemToggles = next;
+        getEcosystemToggleCache().value = next;
         const ls = getSafeLocalStorage();
         try { ls?.setItem(LV_ECOSYSTEM_TOGGLES_KEY, JSON.stringify(next)); if (typeof patch.blockAssistant === "boolean") ls?.setItem("lv_block_assistant_enabled_v1", patch.blockAssistant ? "true" : "false"); } catch {}
         try { if (typeof window !== "undefined") window.dispatchEvent?.(new CustomEvent("lv-ecosystem-toggles-changed", { detail: next })); } catch {}
@@ -666,10 +673,10 @@ if (typeof window !== "undefined" && typeof window.addEventListener === "functio
     const wAny = window as any;
     if (!wAny.__LV_TOGGLE_LISTENER_WIRED__) {
         wAny.__LV_TOGGLE_LISTENER_WIRED__ = true;
-        window.addEventListener("lv-ecosystem-toggles-changed", (ev: Event) => { const d = (ev as CustomEvent<LvEcosystemToggles>)?.detail; if (d) { cachedEcosystemToggles = d; applyEcosystemToggleSideEffects(d); } });
+        window.addEventListener("lv-ecosystem-toggles-changed", (ev: Event) => { const d = (ev as CustomEvent<LvEcosystemToggles>)?.detail; if (d) { getEcosystemToggleCache().value = d; applyEcosystemToggleSideEffects(d); } });
         window.addEventListener("storage", (ev: Event) => {
             const k = (ev as StorageEvent)?.key;
-            if (!k || k === LV_ECOSYSTEM_TOGGLES_KEY || k === "lv_block_assistant_enabled_v1") cachedEcosystemToggles = null;
+            if (!k || k === LV_ECOSYSTEM_TOGGLES_KEY || k === "lv_block_assistant_enabled_v1") getEcosystemToggleCache().value = null;
         });
     }
 }
@@ -748,7 +755,87 @@ function getChunkInstanceMap(): Map<string, any> {
     return (w.__LV_KIT_CHUNK_INSTANCES__ = map);
 }
 
-const CK_AI = "lv-kit-ai-hub", CK_BA = "lv-kit-ba-store", CK_CMP = "lv-kit-compass", CK_DCK = "lv-kit-compass-dock", CK_REC = "lv-kit-reconcile", CK_VLT = "lv-kit-vault", BRIDGE_REV = 215;
+const CK_AI = "lv-kit-ai-hub", CK_BA = "lv-kit-ba-store", CK_CMP = "lv-kit-compass", CK_CMP_SET = "lv-kit-compass-settings", CK_DCK = "lv-kit-compass-dock", CK_REC = "lv-kit-reconcile", CK_VLT = "lv-kit-vault", BRIDGE_REV = 215;
+
+/* ===== OPT-00：写入口加密本守卫（自包含，chunk 通过 host 调用，避免运行时 import） ===== */
+
+interface LvEncryptedWriteTarget {
+    /** 已确定的笔记本 ID；与 docId 二选一。 */
+    notebookID?: string;
+    /** 文档 / 块 ID：自动经只读 SQL 解析所属笔记本。 */
+    docId?: string;
+    /** 被拒绝的动作描述，如「日记写入」「LifeLog 写入」。 */
+    action?: string;
+}
+
+interface LvEncryptedNotebookCache {
+    map: Map<string, string> | null;
+    at: number;
+    pending: Promise<Map<string, string>> | null;
+}
+
+const encryptedNotebookCache: LvEncryptedNotebookCache = { map: null, at: 0, pending: null };
+
+async function loadEncryptedNotebookMap(): Promise<Map<string, string>> {
+    const now = Date.now();
+    if (encryptedNotebookCache.map && now - encryptedNotebookCache.at < 30_000) return encryptedNotebookCache.map;
+    if (encryptedNotebookCache.pending) return encryptedNotebookCache.pending;
+    const task = (async (): Promise<Map<string, string>> => {
+        try {
+            const res = await lvKernelPost("/api/notebook/lsNotebooks", {});
+            const list = res?.code === 0 && Array.isArray((res as any)?.data?.notebooks) ? (res as any).data.notebooks : null;
+            if (!list) return encryptedNotebookCache.map ?? new Map<string, string>();
+            const next = new Map<string, string>();
+            for (const nb of list) {
+                const id = String(nb?.id ?? "").trim();
+                if (!id) continue;
+                const state = String(nb?.state ?? "").trim();
+                if (nb?.encrypted === true || nb?.unlocked === true || ["Locked", "Unlocked", "Unlocking", "Locking"].includes(state)) {
+                    next.set(id, String(nb?.name ?? "").trim() || id);
+                }
+            }
+            encryptedNotebookCache.map = next;
+            encryptedNotebookCache.at = Date.now();
+            return next;
+        } catch {
+            // 内核不可达 / 3.8 无加密字段：fail-open，保持旧行为。
+            return encryptedNotebookCache.map ?? new Map<string, string>();
+        } finally {
+            encryptedNotebookCache.pending = null;
+        }
+    })();
+    encryptedNotebookCache.pending = task;
+    return task;
+}
+
+/**
+ * OPT-00 写入口统一守卫：命中加密本立即抛 `EncryptedNotebookError`（可被 `isEncryptedNotebookError` 识别）；
+ * 3.8 / 内核 IO 异常 fail-open，避免误伤普通本。只读，不写任何数据。
+ */
+export async function assertLvEncryptedWriteTarget(target: LvEncryptedWriteTarget | null | undefined): Promise<void> {
+    const action = String(target?.action ?? "").trim() || "写入";
+    let notebookID = String(target?.notebookID ?? "").trim();
+    try {
+        if (!notebookID && target?.docId) {
+            const docId = String(target.docId).trim();
+            if (!docId) return;
+            const res = await lvKernelPost("/api/query/sql", { stmt: `SELECT box FROM blocks WHERE id='${escapeSql(docId)}' LIMIT 1` });
+            notebookID = res?.code === 0 && Array.isArray(res.data) ? String(res.data[0]?.box ?? "").trim() : "";
+        }
+        if (!notebookID) return;
+        const map = await loadEncryptedNotebookMap();
+        const name = map.get(notebookID);
+        if (!name) return;
+        const err = new Error(`「${name}」是加密笔记本，暂不支持${action}。请改用普通笔记本。`);
+        (err as any).name = "EncryptedNotebookError";
+        (err as any).notebookName = name;
+        (err as any).notebookIDs = [notebookID];
+        throw err;
+    } catch (err) {
+        if (err && typeof err === "object" && (err as any).name === "EncryptedNotebookError") throw err;
+        // IO 异常不得误伤普通本：放行交给内核兜底。
+    }
+}
 
 function buildChunkHostBridge(): any {
     const w = typeof window !== "undefined" ? window : ({} as any);
@@ -759,7 +846,7 @@ function buildChunkHostBridge(): any {
         return bindGlobal && typeof v === "function" ? v.bind(g) : v;
     };
     return {
-        bridgeRev: BRIDGE_REV, pushDiagError,
+        bridgeRev: BRIDGE_REV, pushDiagError, assertLvEncryptedWriteTarget,
         window: w, document: d, localStorage: getSafeLocalStorage(),
         Date: gOrW("Date"), location: gOrW("location"), navigator: gOrW("navigator"), fetch: gOrW("fetch", true),
         setTimeout: gOrW("setTimeout"), clearTimeout: gOrW("clearTimeout"), setInterval: gOrW("setInterval"), clearInterval: gOrW("clearInterval"),
@@ -773,6 +860,8 @@ function buildChunkHostBridge(): any {
         getSharedDailyNoteFlightMap: () => getSharedDailyNotePromiseLock().flightMap, withDailyNoteLock, acquireDailyNoteLock,
         getCompassChunkSync: () => getInitializedChunkSync(CK_CMP),
         loadCompassChunk: () => loadLvKitChunk(CK_CMP),
+        getCompassSettingsChunkSync: () => getInitializedChunkSync(CK_CMP_SET),
+        loadCompassSettingsChunk: () => loadLvKitChunk(CK_CMP_SET),
         getCompassDockChunkSync: () => getInitializedChunkSync(CK_DCK),
         loadCompassDockChunk: () => loadLvKitChunk(CK_DCK),
         openConflictResolverDialog,
@@ -828,6 +917,10 @@ function initializeChunkEntry(chunkName: string, entry: any): any {
     const instMap = getChunkInstanceMap();
     const existing = instMap.get(chunkName);
     if (existing && isChunkCurrent(existing, entry)) return existing;
+    // 热替换旧版本时必须让旧实例释放监听/定时器，避免 8 仓反复热更后叠加泄漏。
+    if (existing && existing !== entry && typeof existing.dispose === "function") {
+        try { existing.dispose(); } catch { /* 旧实例清理异常不得阻断新实例挂载 */ }
+    }
     const instance = typeof entry.init === "function" ? entry.init(buildChunkHostBridge()) : entry;
     if (instance && typeof instance === "object") {
         instance.__lvBridgeRev = BRIDGE_REV;
@@ -881,6 +974,7 @@ const APPROVED_CHUNK_NAMES = new Set([
     CK_AI,
     CK_BA,
     CK_CMP,
+    CK_CMP_SET,
     CK_DCK,
     CK_REC,
     CK_VLT,
@@ -988,7 +1082,9 @@ export async function loadLvKitChunk<T = any>(chunkName: string, preferredPlugin
     });
     const loadPromise = (async () => {
         let lastErr: unknown = null;
-        for (const pid of candidates) { try { return await loadViaScript(`${resolveLvAssetBase(pid || undefined)}${chunkName}.js`); } catch (err) { lastErr = err; } }
+        // WebView 会按 URL 缓存 chunk 脚本；带 rev 才能在发版后拿到新分包而不是旧缓存。
+        const rev = encodeURIComponent(`${PROTOCOL_VERSION}-${BRIDGE_REV}`);
+        for (const pid of candidates) { try { return await loadViaScript(`${resolveLvAssetBase(pid || undefined)}${chunkName}.js?rev=${rev}`); } catch (err) { lastErr = err; } }
         throw lastErr instanceof Error ? lastErr : new Error(`Failed chunk ${chunkName}`);
     })();
     w.__LV_KIT_CHUNK_PROMISES__[chunkName] = loadPromise;
@@ -2154,16 +2250,31 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
         } catch {}
     }
 
-    if (DOC && typeof MutationObserver === "function" && document.body) {
+    if (DOC && document.body) {
         const compassSync = getInitializedChunkSync(CK_CMP);
         if (compassSync?.wireExternalModalHarmonizer) {
             harmonizerDisposer = compassSync.wireExternalModalHarmonizer(hub);
-        } else {
-            void loadLvKitChunk(CK_CMP).then((c) => {
-                if (!harmonizerDisposed && c?.wireExternalModalHarmonizer) {
-                    harmonizerDisposer = c.wireExternalModalHarmonizer(hub);
+        } else if (typeof MutationObserver === "function" && getLvEcosystemToggles().externalModalHarmonizer !== false) {
+            // 冷启动不再无条件强拉 334KB 罗盘分包：先用 0 依赖轻量哨兵盯 body 直插弹层，
+            // 真正出现第三方提醒弹窗时才懒装载罗盘并交给 wireExternalModalHarmonizer 收拢。
+            const upgrade = () => {
+                const stop = harmonizerDisposer;
+                harmonizerDisposer = undefined;
+                stop?.();
+                void loadLvKitChunk(CK_CMP).then((c) => {
+                    if (!harmonizerDisposed && c?.wireExternalModalHarmonizer) harmonizerDisposer = c.wireExternalModalHarmonizer(hub);
+                }).catch(() => {
+                    lvNotify.capsule({ message: "收拢器加载失败" });
+                });
+            };
+            const obs = new MutationObserver((muts) => {
+                for (const m of muts) for (const n of m.addedNodes) {
+                    const el: any = n;
+                    if (/tm-|horizon|remind|notif|dialog|modal/i.test(`${el?.className || ""} ${el?.id || ""}`)) { upgrade(); return; }
                 }
-            }).catch(() => {});
+            });
+            harmonizerDisposer = () => obs.disconnect();
+            obs.observe(document.body, { childList: true, subtree: false });
         }
     }
 
@@ -4052,9 +4163,13 @@ export function hapticFeedback(durationMs = 10): void {
 type MobileEntryCleanup = () => void;
 let mobileEntryRetryTimers: number[] = [];
 
-/* ===== 入口模式设置（顶栏 / 悬浮球 / 两者并行 / 都不要）——用户主权，持久化 ===== */
+/* ===== 入口模式设置（智能单入口 / 顶栏 / 悬浮球 / 都不要）——用户主权，持久化 ===== */
 
-export type LvMobileEntryMode = "topbar" | "ball" | "both" | "none";
+/**
+ * `auto` 是 v3 默认智能单入口：顶栏可用时只显顶栏，顶栏缺失/塌陷时自动退化为悬浮球。
+ * `both` 仅为旧配置兼容保留，读取时迁移为 `auto`，不再作为可选默认。
+ */
+export type LvMobileEntryMode = "auto" | "topbar" | "ball" | "both" | "none";
 const MOBILE_ENTRY_MODE_KEY = "lv_launchpad_entry_mode";
 const MOBILE_BALL_POS_KEY = "lv_launchpad_ball_pos";
 const MOBILE_BALL_ID = "lv-launchpad-mobile-ball";
@@ -4064,12 +4179,13 @@ const MOBILE_BALL_DRAG_SLOP_PX = 8;
 
 export function getMobileEntryMode(): LvMobileEntryMode {
     const ls = getSafeLocalStorage();
-    if (!ls) return "both";
+    if (!ls) return "auto";
     try {
         const raw = ls.getItem(MOBILE_ENTRY_MODE_KEY);
-        if (raw === "topbar" || raw === "ball" || raw === "both" || raw === "none") return raw;
+        // v3 默认收敛为智能单入口；旧 `both` 仅作为兼容态保留，不再出现在默认选项里。
+        if (raw === "auto" || raw === "topbar" || raw === "ball" || raw === "both" || raw === "none") return raw;
     } catch { /* ignore */ }
-    return "both";
+    return "auto";
 }
 
 export function setMobileEntryMode(mode: LvMobileEntryMode): void {
@@ -4206,23 +4322,12 @@ function buildMobileEntryButton(): boolean {
     btn.className = "toolbar__button";
     btn.setAttribute("aria-label", "小驴罗盘");
     btn.setAttribute("aria-haspopup", "dialog");
-    btn.setAttribute("title", "小驴罗盘 · 单击打开弹射坞，双击进入 LifeLog");
+    btn.setAttribute("title", "小驴罗盘 · 单击打开弹射坞");
     btn.style.position = "relative";
 
     btn.innerHTML = entryInnerHtml("top:4px;right:4px;width:6px;height:6px");
-    btn.addEventListener("click", (ev) => {
-        const now = Date.now();
-        const cx = (ev as MouseEvent).clientX || 0;
-        const cy = (ev as MouseEvent).clientY || 0;
-        const bag = getLaunchpadRuntimeBag();
-        if (now - bag.lastMobileTopbarTap.ts < 340) {
-            bag.lastMobileTopbarTap = { ts: 0, x: 0, y: 0 };
-            hapticFeedback(14);
-            closeMobileSheet(true);
-            openLifeLogDialog();
-            return;
-        }
-        bag.lastMobileTopbarTap = { ts: now, x: cx, y: cy };
+    btn.addEventListener("click", () => {
+        // v3：顶栏入口单击即开，不再做「双击闪记」的二次判定，消除首点迟滞。
         hapticFeedback(8);
         openMobileSheet();
     });
@@ -4333,7 +4438,7 @@ function buildMobileBallButton(): boolean {
     ball.type = "button";
     ball.id = MOBILE_BALL_ID;
     ball.className = "lv-ball";
-    ball.setAttribute("aria-label", "小驴罗盘悬浮球 · 单击打开全家桶，双击进入 LifeLog，拖拽移动，长按切换沉浸");
+    ball.setAttribute("aria-label", "小驴罗盘悬浮球 · 单击打开全家桶，拖拽移动，长按切换沉浸");
     ball.setAttribute("aria-haspopup", "dialog");
     ball.setAttribute("title", "小驴罗盘");
     ball.innerHTML = `${COMPASS_SVG}<span class="lv-entry-moon" aria-hidden="true" style="display:none;position:absolute;top:-3px;left:-3px;font-size:12px;line-height:1;">🌙</span><span class="lv-entry-dot" aria-hidden="true" style="display:none;position:absolute;top:2px;right:2px;width:9px;height:9px;border-radius:999px;background:var(--b3-theme-primary,#3576c7);box-shadow:0 0 0 2px var(--b3-theme-surface,#fff);"></span>`;
@@ -4408,31 +4513,12 @@ function buildMobileBallButton(): boolean {
         ball.addEventListener("touchcancel", pressCancel, { passive: true });
     }
 
-    let lastBallClickTime = 0;
-    let ballSingleTimer: number | undefined;
-
     ball.addEventListener("click", (e) => {
         if (suppressClick) { suppressClick = false; e?.preventDefault?.(); e?.stopPropagation?.(); return; } // 拖拽或长按结束的合成 click 不开坞
-        const now = Date.now();
-        if (now - lastBallClickTime < 250) {
-
-            lastBallClickTime = 0;
-            if (ballSingleTimer !== undefined) {
-                try { window.clearTimeout(ballSingleTimer); } catch { /* ignore */ }
-                ballSingleTimer = undefined;
-            }
-            hapticFeedback(14);
-            closeMobileSheet(true);
-            openLifeLogDialog();
-            return;
-        }
-        lastBallClickTime = now;
-        ballSingleTimer = window.setTimeout(() => {
-            ballSingleTimer = undefined;
-            hapticFeedback(8);
-            openMobileSheet();
-            scheduleBallIdle(ball, pos);
-        }, 250);
+        // v3：去掉 250ms 单双击判定，单击立即开坞（不再有首点迟滞/双击闪记）。
+        hapticFeedback(8);
+        openMobileSheet();
+        scheduleBallIdle(ball, pos);
     });
     ball.addEventListener("contextmenu", (e) => {
         e.preventDefault();
@@ -4477,11 +4563,23 @@ function unwireViewportWatch(): void {
     if (bag.ballResizeTimer !== undefined) { try { window.clearTimeout(bag.ballResizeTimer); } catch { /* ignore */ } bag.ballResizeTimer = undefined; }
 }
 
+/**
+ * 把入口模式解析成「本次应显示哪些入口」。
+ * `auto`：顶栏可用只显顶栏；顶栏缺失/塌陷只显悬浮球（单入口，永不双显）。
+ */
+function resolveMobileEntryTargets(mode = getMobileEntryMode()): { topbar: boolean; ball: boolean } {
+    if (mode === "auto") {
+        const topbar = Boolean(DOC && mobileTopBarUsable(document.getElementById("mobileTopBar")));
+        return { topbar, ball: !topbar };
+    }
+    return { topbar: mode === "topbar" || mode === "both", ball: mode === "ball" || mode === "both" };
+}
+
 function syncMobileEntryDom(): void {
     if (!DOC || !isMobileFrontend()) return;
     ensureStyles();
-    const mode = getMobileEntryMode();
-    if (mode === "topbar" || mode === "both") {
+    const targets = resolveMobileEntryTargets();
+    if (targets.topbar) {
         buildMobileEntryButton();
     } else {
         try { document.getElementById(MOBILE_ENTRY_ID)?.remove(); } catch { /* ignore */ }
@@ -4502,7 +4600,7 @@ function syncMobileEntryDom(): void {
             bag.mobileSyncRetryTimers.push(tid);
         }
     }
-    if (mode === "ball" || mode === "both") {
+    if (targets.ball) {
         buildMobileBallButton();
     } else {
         try { document.getElementById(MOBILE_BALL_ID)?.remove(); } catch { /* ignore */ }
@@ -4517,6 +4615,15 @@ function syncMobileEntryDom(): void {
  * 检测到宿主塌陷时把入口提升为固定定位钉在视口左上，宿主恢复后还原内联。 */
 function selfHealMobileEntryPlacement(): void {
     if (!DOC) return;
+    // 智能单入口：顶栏「从无到有 / 从有到塌陷」时切换入口形态。
+    // 先比对目标形态与现状，交给 sync 一次性收敛，避免这里与 sync 互相递归。
+    const targets = resolveMobileEntryTargets();
+    const hasTopbar = Boolean(document.getElementById(MOBILE_ENTRY_ID));
+    const hasBall = Boolean(document.getElementById(MOBILE_BALL_ID));
+    if (targets.topbar !== hasTopbar || targets.ball !== hasBall) {
+        syncMobileEntryDom();
+        return;
+    }
     const entry = document.getElementById(MOBILE_ENTRY_ID);
     if (!entry) { updateBallSuppression(); return; }
     const topBar = document.getElementById("mobileTopBar");
@@ -4529,11 +4636,9 @@ function selfHealMobileEntryPlacement(): void {
 }
 
 function mobileEntryFullyApplied(): boolean {
-    const mode = getMobileEntryMode();
-    const wantTopbar = mode === "topbar" || mode === "both";
-    const wantBall = mode === "ball" || mode === "both";
-    const topbarOk = !wantTopbar || Boolean(document.getElementById(MOBILE_ENTRY_ID));
-    const ballOk = !wantBall || Boolean(document.getElementById(MOBILE_BALL_ID));
+    const targets = resolveMobileEntryTargets();
+    const topbarOk = !targets.topbar || Boolean(document.getElementById(MOBILE_ENTRY_ID));
+    const ballOk = !targets.ball || Boolean(document.getElementById(MOBILE_BALL_ID));
     return topbarOk && ballOk;
 }
 
@@ -5065,8 +5170,13 @@ function wireDesktopGlobalHotkey(): void {
     bag.desktopGlobalHotkeyWired = true;
     bag.desktopGlobalHotkeyHandler = (e: KeyboardEvent) => {
         if (!e || e.metaKey || isMobileFrontend()) return;
+        // 已被宿主或前置处理器消费（如思源原生快捷键）时不再二次触发，
+        // 否则 Ctrl+Alt+Shift+K 会「秒开秒关」。
+        if (e.defaultPrevented) return;
         const k = e.key?.toLowerCase();
-        if ((e.altKey && !e.ctrlKey && k === "l") || (e.altKey && e.ctrlKey && e.shiftKey && k === "k")) {
+        // 2026-12-13 v3：去掉裸 Alt+L —— 它会劫持思源原生「左对齐」，
+        // 罗盘只保留不冲突的三键组合 Ctrl+Alt+Shift+K。
+        if (e.altKey && e.ctrlKey && e.shiftKey && k === "k") {
             try { e.preventDefault(); e.stopPropagation(); } catch { /* ignore */ }
             toggleDesktopLaunchpadPopover();
         }
@@ -5419,9 +5529,7 @@ function wireMobileSuppression(): void {
 
             bag.ballDialogObserver.observe(document.body, {
                 childList: true,
-                subtree: true,
-                attributes: true,
-                attributeFilter: ["open"],
+                subtree: false,
             });
         } catch { /* ignore */ }
     }
@@ -6670,7 +6778,7 @@ const BLOCK_ASSISTANT_MASTER_STORAGE_KEY = "lv_block_assistant_enabled_v1";
 
 function invalidateBlockAssistantConfigCache(key?: string | null): void {
     if (!key || key === BLOCK_ASSISTANT_MASTER_STORAGE_KEY) getBaSharedState().cachedEnabled = null;
-    if (!key || key === LV_ECOSYSTEM_TOGGLES_KEY || key === BLOCK_ASSISTANT_MASTER_STORAGE_KEY) cachedEcosystemToggles = null;
+    if (!key || key === LV_ECOSYSTEM_TOGGLES_KEY || key === BLOCK_ASSISTANT_MASTER_STORAGE_KEY) getEcosystemToggleCache().value = null;
     if (!key || key === "lv_block_assistant_store_v1" || key === "lv_block_action_store_v1") {
         getInitializedChunkSync(CK_BA)?.invalidateStoreConfigCache?.();
     }
@@ -6697,7 +6805,7 @@ function writeBlockAssistantEnabled(enabled: boolean): void {
     const ba = getBaSharedState() as any;
     ba.cachedEnabled = normalized;
     ba.noExplicitLs = false;
-    cachedEcosystemToggles = null;
+    getEcosystemToggleCache().value = null;
     try {
         if (typeof localStorage !== "undefined") {
             localStorage.setItem(BLOCK_ASSISTANT_MASTER_STORAGE_KEY, normalized ? "true" : "false");
@@ -6816,15 +6924,32 @@ function getBaSharedState(): LvBaSharedState {
 class Tier4AuthorizationError extends Error {
     constructor(message: string) { super(message); this.name = "Tier4AuthorizationError"; }
 }
+/** 判定「降级桩」：由 lv-notice-kit 本地兜底创建的 hub 副本。
+ *  桩必须可被真 hub 升级替换 —— 旧实现把桩永久钉在 window.__LV_AI_HUB__ 上，
+ *  之后真 AI hub chunk 加载完也拿回桩，导致全生态一直走离线兜底。 */
+function isDegradedAiHubStub(hub: any): boolean {
+    return Boolean(hub && typeof hub === "object" && hub.__lvDegradedStub === true);
+}
 function ensureNoticeKitAiHubMounted(): any {
     const g = typeof globalThis !== "undefined" ? (globalThis as any) : null;
     const w = typeof window !== "undefined" ? (window as any) : null;
-    if (w?.__LV_AI_HUB__) return w.__LV_AI_HUB__;
-    if (g?.__LV_AI_HUB__) { if (w) w.__LV_AI_HUB__ = g.__LV_AI_HUB__; return g.__LV_AI_HUB__; }
+    const existing = w?.__LV_AI_HUB__ ?? g?.__LV_AI_HUB__ ?? null;
+    if (existing && !isDegradedAiHubStub(existing)) {
+        if (w && w.__LV_AI_HUB__ !== existing) w.__LV_AI_HUB__ = existing;
+        return existing;
+    }
+    // 真 hub 优先：共享路由代理 / 外置 hub chunk 一旦可用就顶掉降级桩
     try {
-        if (typeof w?.ensureSharedAiHubMounted === "function") { const h = w.ensureSharedAiHubMounted(); if (h) return h; }
-        if (typeof w?.getSharedAiRouter === "function") { const h = w.getSharedAiRouter()?.getHubDelegate?.(); if (h) { if (w) w.__LV_AI_HUB__ = h; if (g) g.__LV_AI_HUB__ = h; return h; } }
-    } catch {}
+        if (typeof w?.ensureSharedAiHubMounted === "function") {
+            const h = w.ensureSharedAiHubMounted();
+            if (h && !isDegradedAiHubStub(h)) { if (w) w.__LV_AI_HUB__ = h; if (g) g.__LV_AI_HUB__ = h; return h; }
+        }
+        if (typeof w?.getSharedAiRouter === "function") {
+            const h = w.getSharedAiRouter()?.getHubDelegate?.();
+            if (h && !isDegradedAiHubStub(h)) { if (w) w.__LV_AI_HUB__ = h; if (g) g.__LV_AI_HUB__ = h; return h; }
+        }
+    } catch { /* ignore */ }
+    if (existing) return existing;
     const stats = { activeRequests: 0, totalRequests: 0, fallbackCount: 0 };
     const api = {
         protocol: 200,
@@ -6870,7 +6995,11 @@ function ensureNoticeKitAiHubMounted(): any {
             requiresBatchConfirm: so?.requiresBatchConfirm, batchMutation: so?.batchMutation, batchAuth: so?.batchAuth, signal: so?.signal, onChunk: so?.onChunk,
         }),
         getStats: () => ({ ...stats }),
+        __lvDegradedStub: true,
     };
+    // 创建期间真 hub 可能已经挂上（并发调用），再查一次，避免桩覆盖真 hub
+    const late = (w?.__LV_AI_HUB__ ?? g?.__LV_AI_HUB__) ?? null;
+    if (late && !isDegradedAiHubStub(late)) return late;
     if (w) w.__LV_AI_HUB__ = api;
     if (g) g.__LV_AI_HUB__ = api;
     return api;

@@ -74,8 +74,23 @@ function isElementFocusable(el: HTMLElement): boolean {
   return true;
 }
 
-// 活跃的 FocusTrap 栈，用于处理嵌套弹窗
-const trapStack: FocusTrapInstance[] = [];
+// 活跃的 FocusTrap 栈，用于处理嵌套弹窗；挂在 window 上做跨 bundle 真单例。
+const TRAP_STACK_KEY = "__LV_FOCUS_TRAP_STACK__";
+const fallbackTrapStack: FocusTrapInstance[] = [];
+
+function getTrapStack(): FocusTrapInstance[] {
+  if (typeof window !== "undefined") {
+    const w = window as unknown as Record<string, unknown>;
+    if (!Array.isArray(w[TRAP_STACK_KEY])) w[TRAP_STACK_KEY] = [];
+    return w[TRAP_STACK_KEY] as FocusTrapInstance[];
+  }
+  if (typeof globalThis !== "undefined") {
+    const g = globalThis as unknown as Record<string, unknown>;
+    if (!Array.isArray(g[TRAP_STACK_KEY])) g[TRAP_STACK_KEY] = [];
+    return g[TRAP_STACK_KEY] as FocusTrapInstance[];
+  }
+  return fallbackTrapStack;
+}
 
 /**
  * 获取容器内所有真正可见且可聚焦的 DOM 元素
@@ -240,11 +255,12 @@ export function createFocusTrap(
       }
 
       // 如果已有其他激活的 trap，先暂停它
-      const topTrap = trapStack[trapStack.length - 1];
+      const stack = getTrapStack();
+      const topTrap = stack[stack.length - 1];
       if (topTrap && topTrap !== instance) {
         topTrap.pause();
       }
-      trapStack.push(instance);
+      stack.push(instance);
 
       active = true;
       paused = false;
@@ -313,13 +329,14 @@ export function createFocusTrap(
       }
 
       // 从栈中移除
-      const index = trapStack.indexOf(instance);
+      const stack = getTrapStack();
+      const index = stack.indexOf(instance);
       if (index !== -1) {
-        trapStack.splice(index, 1);
+        stack.splice(index, 1);
       }
 
       // 恢复栈顶前一个 trap
-      const previousTrap = trapStack[trapStack.length - 1];
+      const previousTrap = stack[stack.length - 1];
       if (previousTrap) {
         previousTrap.unpause();
       }

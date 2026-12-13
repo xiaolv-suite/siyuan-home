@@ -548,7 +548,7 @@ function encodeUtf8Bytes(str: string): Uint8Array {
     }
     const bytes: number[] = [];
     for (let i = 0; i < str.length; i++) {
-        let code = str.charCodeAt(i);
+        const code = str.charCodeAt(i);
         if (code < 0x80) {
             bytes.push(code);
         } else if (code < 0x800) {
@@ -1343,7 +1343,7 @@ export class SiyuanAiProvider {
                                     if ((!currentEvent || currentEvent === "content") && dataObj.token) {
                                         sseContent += dataObj.token;
                                     }
-                                } catch {}
+                                } catch { /* ignore */ }
                             }
                         }
                         if (sseContent) content = sseContent.trim();
@@ -2022,7 +2022,7 @@ export class RuleFallbackProvider {
         const lastMsg = payload.messages[payload.messages.length - 1]?.content || "";
         const taskType = payload.taskType || "chat";
 
-        let fallbackText = "";
+        let fallbackText: string;
 
         switch (taskType) {
             case "question_gen":
@@ -2277,7 +2277,6 @@ export class LvAiRouter {
     }
 
     private createBuiltinHubAdapter(): any {
-        const routerRef = this;
         const stats = {
             activeRequests: 0,
             totalRequests: 0,
@@ -2293,7 +2292,7 @@ export class LvAiRouter {
                 }
                 const piiPolicy = hubPayload?.piiPolicy || "standard";
                 const safeText = buildHubContextInput(hubPayload?.context, piiPolicy, 12000);
-                const allowFree = taskType === "block_skill" ? false : (hubPayload?.allowFreePool === true && routerRef.config.publicFree?.enabled === true);
+                const allowFree = taskType === "block_skill" ? false : (hubPayload?.allowFreePool === true && this.config.publicFree?.enabled === true);
                 const preferredProvider = mapPreferredTierToProvider(hubPayload?.preferredTier);
                 const templateId = resolveTemplateForTask(taskType);
                 const sourceHash = computeSourceHash16(hubPayload?.context?.focusBlockContent || "");
@@ -2326,7 +2325,7 @@ export class LvAiRouter {
                 }
 
                 // 单次请求级传入 allowPublicFree 与 signal，绝不改写全局单例 routerRef.config.publicFree
-                const chatRes: AiChatResult = await routerRef.chat({
+                const chatRes: AiChatResult = await this.chat({
                     messages: [{ role: "user", content: safeText }],
                     taskType,
                     preferredProvider,
@@ -2432,9 +2431,9 @@ export class LvAiRouter {
                 signal: skillOpts?.signal,
                 onChunk: skillOpts?.onChunk,
             }),
-            probeAllTiers: () => routerRef.testAllTiers(),
+            probeAllTiers: () => this.testAllTiers(),
             getStats: () => ({ ...stats }),
-            updateOptions: (patch: Partial<AiRouterConfig>) => routerRef.updateConfig(patch),
+            updateOptions: (patch: Partial<AiRouterConfig>) => this.updateConfig(patch),
         };
         return api;
     }
@@ -2513,7 +2512,7 @@ export class LvAiRouter {
      */
     reloadFromStorage(epoch?: number): boolean {
         const storage = getSafeStorage();
-        let raw: string | null = null;
+        let raw: string | null;
         try {
             raw = storage ? storage.getItem(LV_AI_ROUTER_STORAGE_KEY) : null;
         } catch {
@@ -3028,7 +3027,7 @@ export class LvAiRouter {
         fallbackHistory: Array<{ provider: AiProviderType; error: string; latencyMs: number }>,
         start: number
     ): AiChatResult {
-        let content = "";
+        let content: string;
         try {
             const draft = this.ruleFallbackProvider.call(payload);
             content = typeof draft.content === "string" ? draft.content : "";
@@ -3199,7 +3198,7 @@ export function describeAiRoute(config?: AiRouterConfig, query: AiRouteQuery = {
     const source = query.source;
     const preferred = query.preferredProvider || cfg.preferredProvider;
     const forcedOffline = preferred === "rule_fallback" || query.preferredTier === "rule_fallback";
-    let aiSiyuanOnly = false;
+    let aiSiyuanOnly: boolean;
     try {
         aiSiyuanOnly = resolveAiGateBridge().getLvEcosystemToggles().aiSiyuanOnly === true;
     } catch {

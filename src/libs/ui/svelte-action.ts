@@ -46,7 +46,7 @@ export function lvxAction<T = any>(node: HTMLElement, params: LvxActionParams<T>
     const cleanup = () => {
         if (currentChild) {
             if (typeof (currentChild as any).destroy === "function") {
-                try { (currentChild as any).destroy(); } catch (_) {}
+                try { (currentChild as any).destroy(); } catch { /* ignore */ }
             }
             if (currentChild.parentNode === node) {
                 node.removeChild(currentChild);
@@ -108,7 +108,7 @@ export function lvxAutoRoot(node: HTMLElement, opts?: { surface?: "dock" | "tab"
         for (const [key, val] of Object.entries(aliases)) {
             node.style.setProperty(key, val);
         }
-    } catch (_) {}
+    } catch { /* ignore */ }
 
     if (opts?.surface) {
         node.setAttribute("data-lv-surface", opts.surface);
@@ -117,7 +117,7 @@ export function lvxAutoRoot(node: HTMLElement, opts?: { surface?: "dock" | "tab"
         destroy() {
             try {
                 delete (node as any).dataset.lvUi;
-            } catch (_) {}
+            } catch { /* ignore */ }
         },
     };
 }

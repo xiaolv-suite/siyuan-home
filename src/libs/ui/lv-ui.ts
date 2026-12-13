@@ -35,7 +35,7 @@ export function ensureLvUiStyles(): void {
     if (typeof document === "undefined" || document.getElementById("lv-ui-styles")) return;
     const s = document.createElement("style"); s.id = "lv-ui-styles"; s.textContent = LV_UI_CSS;
     (document.head || document.documentElement).appendChild(s);
-  } catch {}
+  } catch { /* */ }
 }
 if (typeof document !== "undefined") ensureLvUiStyles();
 
@@ -64,7 +64,7 @@ export function applyLegacyTokenBridge(el: HTMLElement): void {
   }
 }
 export function setupLvUiRoot<T extends HTMLElement>(el: T): T {
-  try { ensureLvUiStyles(); el.setAttribute("data-lv-ui", "1"); applyLegacyTokenBridge(el); } catch {}
+  try { ensureLvUiStyles(); el.setAttribute("data-lv-ui", "1"); applyLegacyTokenBridge(el); } catch { /* */ }
   return el;
 }
 function mountSurface(el: HTMLElement, kind: string, css: string) {
@@ -135,7 +135,7 @@ export function lvxPromptDialog(title: string, placeholder = ""): Promise<string
           lvxH("button", { class: "b3-button b3-button--text", type: "button", text: "确定", onclick: () => close(inp.value.trim() || null) }))));
     document.addEventListener("keydown", onKey, true);
     document.body.appendChild(mask);
-    if (typeof window !== "undefined") window.setTimeout(() => { try { inp.focus(); } catch {} }, 30);
+    if (typeof window !== "undefined") window.setTimeout(() => { try { inp.focus(); } catch { /* */ } }, 30);
   });
 }
 

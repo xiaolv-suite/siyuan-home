@@ -2574,7 +2574,7 @@ function importantDayCivilDayNumber(year: number, month: number, day: number): n
 }
 
 function importantDayCivilFromDayNumber(value: number): {year: number; month: number; day: number} {
-    let z = value + 719468;
+    const z = value + 719468;
     const era = Math.floor(z / 146097);
     const doe = z - era * 146097;
     const yoe = Math.floor((doe - Math.floor(doe / 1460) + Math.floor(doe / 36524) - Math.floor(doe / 146096)) / 365);

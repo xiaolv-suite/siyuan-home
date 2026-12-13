@@ -59,6 +59,8 @@ export function createLvModuleCircuitBreaker(options?: { threshold?: number; nam
         store.set(key(entry.module), entry);
         return entry;
     };
+    const listStatus = (): LvSafeModeEntry[] =>
+        Array.from(store.values()).filter((e) => e && typeof e.module === "string");
 
     return {
         threshold,
@@ -92,10 +94,10 @@ export function createLvModuleCircuitBreaker(options?: { threshold?: number; nam
             return next;
         },
         getStatus() {
-            return Array.from(store.values()).filter((e) => e && typeof e.module === "string");
+            return listStatus();
         },
         describe() {
-            return this.getStatus().map((e) => ({
+            return listStatus().map((e) => ({
                 module: e.module,
                 label: e.disabled ? LV_SAFE_MODE_DISABLED_LABEL : "正常",
                 disabled: e.disabled,

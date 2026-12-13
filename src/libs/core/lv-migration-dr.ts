@@ -178,7 +178,7 @@ export async function withPreMigrationSnapshot<T>(
         result = await host.runBackupNow(options.pluginId, { force: options.force === true });
     } catch (err) {
         throw new PreMigrationSnapshotError(
-            `快照失败，已阻断「${options.reason ?? "批量修复"}」：${err instanceof Error ? err.message : String(err)}`,
+            `快照失败，已阻断「${options.reason ?? "批量修复"}」：${errorMessage(err)}`,
             err,
         );
     }
@@ -220,7 +220,7 @@ export async function quarantineCorruptFile(
     try {
         raw = await host.getFileText(filePath);
     } catch (err) {
-        return { ok: true, healthy: false, quarantinedPath: "", error: err instanceof Error ? err.message : String(err) };
+        return { ok: true, healthy: false, quarantinedPath: "", error: errorMessage(err) };
     }
     if (raw === null || raw === undefined) {
         return { ok: true, healthy: true, quarantinedPath: "", error: "" };
@@ -241,14 +241,14 @@ export async function quarantineCorruptFile(
                 ok: false,
                 healthy: false,
                 quarantinedPath: "",
-                error: putErr instanceof Error ? putErr.message : String(putErr),
+                error: errorMessage(putErr),
             };
         }
         return {
             ok: true,
             healthy: false,
             quarantinedPath: quarantinePath,
-            error: err instanceof Error ? err.message : String(err),
+            error: errorMessage(err),
         };
     }
 }
@@ -271,7 +271,7 @@ function utf8Bytes(str: string): Uint8Array {
     }
     const bytes: number[] = [];
     for (let i = 0; i < str.length; i++) {
-        let c = str.charCodeAt(i);
+        const c = str.charCodeAt(i);
         if (c < 0x80) {
             bytes.push(c);
         } else if (c < 0x800) {
@@ -318,15 +318,17 @@ export function sha256Hex(input: string): string {
             w[i] = view.getUint32(offset + i * 4, false);
         }
         for (let i = 16; i < 64; i++) {
+            const w15 = w[i - 15] ?? 0;
+            const w2 = w[i - 2] ?? 0;
             const s0 =
-                ((w[i - 15] >>> 7) | (w[i - 15] << 25)) ^
-                ((w[i - 15] >>> 18) | (w[i - 15] << 14)) ^
-                (w[i - 15] >>> 3);
+                ((w15 >>> 7) | (w15 << 25)) ^
+                ((w15 >>> 18) | (w15 << 14)) ^
+                (w15 >>> 3);
             const s1 =
-                ((w[i - 2] >>> 17) | (w[i - 2] << 15)) ^
-                ((w[i - 2] >>> 19) | (w[i - 2] << 13)) ^
-                (w[i - 2] >>> 10);
-            w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+                ((w2 >>> 17) | (w2 << 15)) ^
+                ((w2 >>> 19) | (w2 << 13)) ^
+                (w2 >>> 10);
+            w[i] = ((w[i - 16] ?? 0) + s0 + (w[i - 7] ?? 0) + s1) >>> 0;
         }
 
         let a = h0;
@@ -341,7 +343,7 @@ export function sha256Hex(input: string): string {
         for (let i = 0; i < 64; i++) {
             const S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
             const ch = (e & f) ^ (~e & g);
-            const temp1 = (h + S1 + ch + SHA256_K[i] + w[i]) >>> 0;
+            const temp1 = (h + S1 + ch + (SHA256_K[i] ?? 0) + (w[i] ?? 0)) >>> 0;
             const S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
             const maj = (a & b) ^ (a & c) ^ (b & c);
             const temp2 = (S0 + maj) >>> 0;
@@ -380,10 +382,14 @@ function escapeSqlLiteral(value: string): string {
     return String(value).replace(/'/g, "''");
 }
 
+function errorMessage(err: unknown): string {
+    return err instanceof Error ? err.message : String(err);
+}
+
 export function extractLiveTextFromDom(domHtml: string | undefined | null): string {
     if (!domHtml) return "";
     const matches = [...domHtml.matchAll(/<div[^>]*contenteditable="true"[^>]*>([\s\S]*?)<\/div>/gi)];
-    const raw = matches.map((m) => m[1].replace(/<[^>]+>/g, "")).join("\n");
+    const raw = matches.map((m) => (m[1] ?? "").replace(/<[^>]+>/g, "")).join("\n");
     return raw
         .replace(/&amp;/g, "&")
         .replace(/&lt;/g, "<")
@@ -473,18 +479,18 @@ async function existsIdempotencyBlock(
         try {
             const dom = await transport.getBlockDOM(expectedBlockId);
             if (dom && dom.id === expectedBlockId) return expectedBlockId;
-        } catch {}
+        } catch { /* ignore */ }
     }
     const rows = await transport.sql(
         `SELECT b.id FROM attributes a JOIN blocks b ON b.id=a.block_id WHERE a.name='custom-lv-idempotency' AND a.value='${escapeSqlLiteral(eventId)}' LIMIT 1`
     );
     if (!rows || rows.length === 0) return null;
-    const candidateId = String(rows[0].id || "");
+    const candidateId = String(rows[0]?.id || "");
     if (!candidateId) return null;
     try {
         const dom = await transport.getBlockDOM(candidateId);
         if (dom && dom.id === candidateId) return candidateId;
-    } catch {}
+    } catch { /* ignore */ }
     return null;
 }
 
@@ -517,7 +523,7 @@ LIMIT ${safeLimit}`
                 amount: String(r.amount || "0"),
             });
         }
-        const nextId = String(page[page.length - 1].id || "");
+        const nextId = String(page[page.length - 1]?.id || "");
         if (!nextId || nextId === lastId || page.length < safeLimit) break;
         lastId = nextId;
     }
@@ -694,8 +700,8 @@ export async function runEightStateMigration(
             if (options.onBeforeChunkRow) {
                 await options.onBeforeChunkRow({ index: i, cursor: manifest.cursor, manifest });
             }
-            const row = batchRows[offset];
-            const eventId = deterministicIds[offset];
+            const row = batchRows[offset]!;
+            const eventId = deterministicIds[offset]!;
             const blockId = deterministicMigrationBlockId(row);
             const built = buildMigratedDiaryItemDom({ blockId, eventId, row });
 
@@ -803,7 +809,7 @@ export async function rollbackFromMigration(
     try {
         manifest = (await store.getJsonFresh<MigrationManifest>("migration-manifest.json")).obj;
     } catch (err) {
-        throw new RollbackFailClosedError(`Missing migration-manifest.json: ${(err as Error).message}`);
+        throw new RollbackFailClosedError(`Missing migration-manifest.json: ${errorMessage(err)}`);
     }
 
     if (manifest.committedAt) {
@@ -827,7 +833,7 @@ export async function rollbackFromMigration(
         try {
             fresh = await store.getJsonFresh(bakName);
         } catch (err) {
-            throw new RollbackFailClosedError(`Backup file missing (${bakName}): ${(err as Error).message}`);
+            throw new RollbackFailClosedError(`Backup file missing (${bakName}): ${errorMessage(err)}`);
         }
         if (fresh.sha256 !== expectedSha) {
             throw new RollbackFailClosedError(
@@ -842,7 +848,7 @@ export async function rollbackFromMigration(
     const attrsToStrip: Array<{ id: string; attrs: Record<string, string | null> }> = [];
 
     for (const [eventId, blockId] of Object.entries(manifest.migratedBlockIds || {})) {
-        let domRes: { id: string; dom: string } | null = null;
+        let domRes: { id: string; dom: string } | null;
         try {
             domRes = await transport.getBlockDOM(blockId);
         } catch {
@@ -911,7 +917,7 @@ function isSensitiveSecretField(key: string, val: unknown): boolean {
     if (SECRET_EXACT_FIELD_NAME_REGEX.test(key)) {
         // 纯计数/布尔元数据字段不按明文密钥剥离
         if (typeof val === "number" || typeof val === "boolean") {
-            return /^(?:password|passwd|secret|token|api[-_]?key|private[-_]?key)$/i.test(key) ? false : false;
+            return false;
         }
         return true;
     }
@@ -1034,7 +1040,7 @@ export function verifyDrBundleV2(rawJsonString: string): DrBundleV2 {
     try {
         parsed = JSON.parse(rawJsonString) as Record<string, unknown>;
     } catch (err) {
-        throw new DrFailClosedError(`Invalid DR JSON: ${(err as Error).message}`);
+        throw new DrFailClosedError(`Invalid DR JSON: ${errorMessage(err)}`);
     }
 
     if (!parsed || typeof parsed !== "object") {
@@ -1235,7 +1241,7 @@ export async function restoreDrBundleV2(
         } catch (err) {
             failedPlugins.push({
                 pluginId,
-                error: err instanceof Error ? err.message : String(err),
+                error: errorMessage(err),
             });
             break;
         }
@@ -1280,7 +1286,7 @@ export async function restoreDrBundleV2(
                 remainingRestored.push(pid);
                 rollbackFailedPlugins.push({
                     pluginId: pid,
-                    error: rbErr instanceof Error ? rbErr.message : String(rbErr),
+                    error: errorMessage(rbErr),
                 });
             }
         }

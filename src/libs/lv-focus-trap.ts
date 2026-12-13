@@ -135,7 +135,7 @@ function safeNodeContains(parent: unknown, child: unknown): boolean {
 
 function isTopmostDialogContext(container: HTMLElement, doc: Document | null, current: HTMLElement | null): boolean {
   if (!doc || typeof doc.querySelectorAll !== 'function') return true;
-  let dialogs: HTMLElement[] = [];
+  let dialogs: HTMLElement[];
   try {
     dialogs = Array.from(doc.querySelectorAll<HTMLElement>('.b3-dialog__container')).filter((d) => {
       if (!d) return false;

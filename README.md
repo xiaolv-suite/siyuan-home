@@ -8,10 +8,10 @@
 
 家庭私有资料沉淀 · 成员中心视角 · 客观规则衍生提醒 · 闭环业务办理
 
-**当前版本：v2026.12.16** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
+**当前版本：v2026.12.17** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.16-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.17-blue)](./CHANGELOG.md)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/官网文档-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License: MIT](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -25,6 +25,19 @@
 </div>
 
 ---
+
+## 🚀 本次更新要点（v2026.12.17 · 稳定性与迁移底座）
+
+> 承接 v2026.12.16。本版不新增台账页：补齐生态接入（EN-wire）、移动端与 i18n 兼容，并把数据底座做扎实——首页五块按需加载、写入守卫、S0–S5 无损迁移与回滚。
+
+### 2026.12.17 本版要点
+
+- **首页按需加载（H0）**：io-tools / vehicle-anniv / study / settings-dr / quick-flow 五块改为确定性 IIFE 懒分包，主包 gzip 655,586 → 543,183 B；分包缓存绑定宿主 epoch，停用重启用或热更新时强制失效。
+- **数据守卫（H1a）**：建库单飞、撕裂不改绑、成员失效标记、写入校验、时间轴归属、删除引用拦截；复审补孤立 AV 完整性、旧 ID 历史与引用阻断、provisional 跳过。
+- **无损迁移（H1b）**：S0–S5 迁移引擎 + IdRemapTable 四处联动 + 三代 RowLog 兼容 + 成员写前校验 + 30 天回滚门禁；迁移/回滚幂等，relation 改写每 50 格落 journal 断点续跑。
+- **生态接入（EN-wire）**：写入目标 Doctor 探针、实体迁移前快照、加密本选库横幅、学业截断/孤儿/共享 AI 通道探针。
+- **兼容（OPT-11a/11b）**：dvh 回退与 44px 触控目标，拍照走特性检测；i18n 构建别名 + plugin.json 语言键。
+- **验证**：全量测试、tsc、svelte-check、i18n、构建与 smoke 全绿；主包 gzip 543,183 B，距 660,000 B 预警线余 113 KB。
 
 ## 🚀 本次更新要点（v2026.12.16 · 学业量表与家长报告单）
 

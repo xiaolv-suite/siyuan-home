@@ -1,4 +1,4 @@
-> **Production Readiness**: **v2026.12.16** is guarded by 288 test files (2,075 automated tests) and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
+> **Production Readiness**: **v2026.12.17** is guarded by 302 test files (2,191 automated tests) and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
 
 <div align="center">
 
@@ -10,7 +10,7 @@
 **Private Family Archive · Member-Centric Perspective · Fact-Derived Expiry Reminders · Closed-Loop Action Workflow**
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.16-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.17-blue)](./CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-2%2C075%20passed-brightgreen)](./CHANGELOG.md)
 [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -26,6 +26,19 @@
 </div>
 
 ---
+
+## 🚀 What's New in v2026.12.17 (Stability & Migration Bedrock)
+
+> Follows v2026.12.16. No new ledger pages: this release completes ecosystem wiring (EN-wire), mobile and i18n compatibility, and hardens the data layer — lazy home chunks, write guards, and the S0–S5 lossless migration with rollback.
+
+### Highlights in v2026.12.17
+
+- **Lazy home chunks (H0)**: io-tools / vehicle-anniv / study / settings-dr / quick-flow now load as deterministic IIFE chunks; the main gzip drops from 655,586 to 543,183 B, and chunk caches are bound to the host epoch so disable/re-enable or hot update invalidates them.
+- **Write guards (H1a)**: single-flight schema creation, no rebinding on torn state, invalid-member marking, write validation, timeline ownership and deletion-reference blocking; review closed orphan-AV integrity, legacy-ID history/reference blocking and provisional skipping.
+- **Lossless migration (H1b)**: S0–S5 engine with IdRemapTable across four touchpoints, three-generation RowLog compatibility, pre-write member validation and a 30-day rollback gate; migration and rollback are idempotent and resume from a journal checkpoint every 50 relation cells.
+- **EN-wire**: write-target Doctor probes, pre-migration snapshots, encrypted-notebook library banner, and study truncation/orphan/shared-AI-channel probes.
+- **Compatibility (OPT-11a/11b)**: dvh fallbacks and 44px touch targets, feature-detected camera capture; i18n build aliases plus plugin.json language keys.
+- **Checks**: full tests, tsc, svelte-check, i18n, build and smoke are green; main gzip is 543,183 B, 113 KB below the 660,000 B warning line.
 
 ## 🚀 What's New in v2026.12.16 (Grade Scales & Parent Report)
 

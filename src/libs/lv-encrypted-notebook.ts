@@ -373,3 +373,140 @@ export function formatEncryptedNotebookBlocked(
         .replace("${extra}", extra)
         .replace("${action}", action);
 }
+
+/* ---------- OPT-00：写入口统一守卫（fail-closed on encrypted, fail-open on IO） ---------- */
+
+/**
+ * 写入口统一准入：命中加密本就抛出可识别的 `EncryptedNotebookError`，普通本 / 3.8 无字段直接放行。
+ * 各仓写入口只需在真正落库前 `await assertNotebookWriteAllowed(gate, notebookID, "动作")`。
+ */
+export async function assertNotebookWriteAllowed(
+    gate: Pick<EncryptedNotebookGate, "checkNotebook">,
+    notebookID: string | null | undefined,
+    action: string,
+): Promise<void> {
+    const id = String(notebookID ?? "").trim();
+    if (!id || !gate || typeof gate.checkNotebook !== "function") return;
+    const res = await gate.checkNotebook(id);
+    if (res.ok) return;
+    const name = res.names[0] || "";
+    throw new EncryptedNotebookError(name, formatEncryptedNotebookBlocked(name, { action, extraCount: Math.max(0, res.names.length - 1) }), res.notebookIDs);
+}
+
+/**
+ * 批量块写入口：命中加密本内的块即拒绝（用于批量制卡 / 批量标签 / 批量 OCR）。
+ * 调用方必须在真正写库前 await；普通块 / 3.8 无字段直接放行。
+ */
+export async function assertBlocksWriteAllowed(
+    gate: Pick<EncryptedNotebookGate, "checkBlocks">,
+    blockIDs: readonly string[],
+    action: string,
+): Promise<void> {
+    const ids = normalizeIDs(blockIDs);
+    if (ids.length === 0 || !gate || typeof gate.checkBlocks !== "function") return;
+    const res = await gate.checkBlocks(ids);
+    if (res.ok) return;
+    const name = res.names[0] || "";
+    throw new EncryptedNotebookError(name, formatEncryptedNotebookBlocked(name, { action, extraCount: Math.max(0, res.names.length - 1) }), res.notebookIDs);
+}
+
+/* ---------- EN-04：配置期选库标灰 + 表单前全局横幅 ---------- */
+
+export interface NotebookOptionInput {
+    id?: unknown;
+    name?: unknown;
+    encrypted?: unknown;
+    unlocked?: unknown;
+    state?: unknown;
+    [key: string]: unknown;
+}
+
+export interface AnnotatedNotebookOption extends NotebookOptionInput {
+    value: string;
+    label: string;
+    /** 下拉框直接绑 `disabled`：加密本一律不可选，不等用户填完表单再报错。 */
+    disabled: boolean;
+    /** 中文原因，接在下拉项后面（`title` / 徽标）。 */
+    disabledReason: string;
+    encrypted: boolean;
+}
+
+export interface AnnotateNotebookOptionsOptions {
+    /** 被拒绝的动作描述，例如「打卡写入」「附件上传」。 */
+    action?: string;
+    /** 自定义禁用原因；默认走 `formatEncryptedNotebookBlocked` 文案。 */
+    reason?: string;
+}
+
+/**
+ * EN-04：把 `lsNotebooks` 结果转成「可直接绑进 `<select>` 的选项」。
+ * 加密本（含已解锁 `unlocked:true` / `state` 四态）统一 `disabled: true` 并给出中文原因，
+ * 不改变原对象其他字段，调用方只多读 `disabled` / `disabledReason`。
+ */
+export function annotateNotebookOptions<T extends NotebookOptionInput>(
+    notebooks: readonly T[] | null | undefined,
+    opts?: AnnotateNotebookOptionsOptions,
+): AnnotatedNotebookOption[] {
+    const list = Array.isArray(notebooks) ? notebooks : [];
+    return list.map((notebook) => {
+        const id = String(notebook?.id ?? "").trim();
+        const name = String(notebook?.name ?? "").trim() || id;
+        const encrypted = isEncryptedNotebookBlocked(notebook as NotebookAccessLike);
+        const reason = encrypted
+            ? (String(opts?.reason ?? "").trim() || formatEncryptedNotebookBlocked(name, { action: opts?.action }))
+            : "";
+        return {
+            ...(notebook as T),
+            value: id,
+            label: name,
+            disabled: encrypted,
+            disabledReason: reason,
+            encrypted,
+        };
+    });
+}
+
+export interface WorkspaceWriteBannerInput {
+    /** 当前工作区只读（发布态 / 订阅只读 / 内核只读）。 */
+    readOnly?: boolean;
+    /** 文档处于发布态（`.protyle-attr` 里 custom-riff-decks 之外只读）。 */
+    published?: boolean;
+    /** 3.8 内核降级：加密本相关接口不可用。 */
+    degraded38?: boolean;
+    /** 命中的加密本名称（可空）。 */
+    notebookName?: string;
+    /** 被限制的动作描述。 */
+    action?: string;
+}
+
+export interface WorkspaceWriteBanner {
+    show: boolean;
+    level: "info" | "warning";
+    /** 中文横幅文案，直接渲染在表单上方。 */
+    text: string;
+    reasons: Array<"read_only" | "published" | "degraded_3_8" | "encrypted">;
+}
+
+/**
+ * EN-04：写入前全局横幅。四种情况任一命中就返回 `{show:true}`；
+ * 都没有命中返回 `{show:false}`（调用方按 `show` 决定是否插入横幅，不猜文案）。
+ */
+export function getWorkspaceWriteBanner(input?: WorkspaceWriteBannerInput): WorkspaceWriteBanner {
+    const reasons: WorkspaceWriteBanner["reasons"] = [];
+    if (input?.readOnly === true) reasons.push("read_only");
+    if (input?.published === true) reasons.push("published");
+    if (input?.degraded38 === true) reasons.push("degraded_3_8");
+    const name = String(input?.notebookName ?? "").trim();
+    if (name) reasons.push("encrypted");
+    if (reasons.length === 0) {
+        return { show: false, level: "info", text: "", reasons };
+    }
+    const action = String(input?.action ?? "").trim() || "写入";
+    const parts: string[] = [];
+    if (reasons.includes("encrypted")) parts.push(formatEncryptedNotebookBlocked(name, { action }));
+    if (reasons.includes("read_only")) parts.push("当前工作区为只读，保存会被内核拒绝");
+    if (reasons.includes("published")) parts.push("当前文档处于发布态，正文不可改写");
+    if (reasons.includes("degraded_3_8")) parts.push("思源 3.8 降级模式：加密本相关接口不可用，已按普通只读处理");
+    const level: WorkspaceWriteBanner["level"] = reasons.includes("encrypted") || reasons.includes("read_only") ? "warning" : "info";
+    return { show: true, level, text: `${parts.join("；")}。可改为只读浏览或换普通笔记本。`, reasons };
+}

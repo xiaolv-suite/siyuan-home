@@ -65,7 +65,17 @@ export const DEFAULT_LV_UI_PREFS: LvUiPrefs = {
     glowEffects: true,
 };
 
-let inMemoryPrefsCache: LvUiPrefs | null = null;
+/**
+ * 真单例热缓存：8 仓各自内联 lv-ui-prefs 时共享同一份内存值，
+ * 避免 A 仓保存后 B 仓仍返回旧偏好。
+ */
+function getUiPrefsCache(): { value: LvUiPrefs | null } {
+    const g: any = typeof window !== "undefined" ? window : (typeof globalThis !== "undefined" ? globalThis : {});
+    if (!g.__LV_UI_PREFS_CACHE_V1__ || typeof g.__LV_UI_PREFS_CACHE_V1__ !== "object") {
+        g.__LV_UI_PREFS_CACHE_V1__ = { value: null };
+    }
+    return g.__LV_UI_PREFS_CACHE_V1__ as { value: LvUiPrefs | null };
+}
 
 function getSafeStorage(): any {
     try {
@@ -99,20 +109,21 @@ export function loadLvUiPrefs(): LvUiPrefs {
             const raw = storage.getItem(LV_UI_PREFS_STORAGE_KEY);
             if (raw) {
                 const parsed = normalizeLvUiPrefs(JSON.parse(raw));
-                inMemoryPrefsCache = parsed;
+                getUiPrefsCache().value = parsed;
                 return parsed;
             }
         }
     } catch {
         // ignore
     }
-    return inMemoryPrefsCache ? { ...inMemoryPrefsCache } : { ...DEFAULT_LV_UI_PREFS };
+    const cached = getUiPrefsCache().value;
+    return cached ? { ...cached } : { ...DEFAULT_LV_UI_PREFS };
 }
 
 /** 保存全生态统一外观偏好到 localStorage，并向当前窗口广播变更事件 */
 export function saveLvUiPrefs(prefs: LvUiPrefs): void {
     const normalized = normalizeLvUiPrefs(prefs);
-    inMemoryPrefsCache = normalized;
+    getUiPrefsCache().value = normalized;
     try {
         const storage = getSafeStorage();
         if (storage) {

@@ -2251,8 +2251,10 @@ export class LvAiRouter {
     getHubDelegate(): any {
         const g = typeof globalThis !== "undefined" ? (globalThis as any) : null;
         if (!this.customFetchRef) {
-            if (g?.__LV_AI_HUB__) return g.__LV_AI_HUB__;
-            if (typeof window !== "undefined" && (window as any).__LV_AI_HUB__) return (window as any).__LV_AI_HUB__;
+            // 降级桩不是真 hub：不能让 __LV_AI_HUB__ 的早退锁死真 hub 升级（msg#13721 #4）。
+            if (g?.__LV_AI_HUB__ && !isDegradedAiHubStub(g.__LV_AI_HUB__)) return g.__LV_AI_HUB__;
+            const winHub = typeof window !== "undefined" ? (window as any).__LV_AI_HUB__ : null;
+            if (winHub && !isDegradedAiHubStub(winHub)) return winHub;
         }
         try {
             const dynRequire = g && typeof g.require === "function" ? g.require : null;
@@ -3580,20 +3582,31 @@ export function describeSharedAiRoute(query: AiRouteQuery = {}): AiRoutePlan {
     return getSharedAiRouter().describeRoute(query);
 }
 
+/** 判定 lv-notice-kit 创建的离线兜底桩；桩必须允许被真 hub 顶替。 */
+function isDegradedAiHubStub(hub: any): boolean {
+    return Boolean(hub && typeof hub === "object" && hub.__lvDegradedStub === true);
+}
+
 export function ensureSharedAiHubMounted(): any {
     const g = typeof globalThis !== "undefined" ? (globalThis as any) : null;
-    if (g?.__LV_AI_HUB__) return g.__LV_AI_HUB__;
-    if (typeof window !== "undefined" && (window as any).__LV_AI_HUB__) return (window as any).__LV_AI_HUB__;
+    const w = typeof window !== "undefined" ? (window as any) : null;
+    // 已有真 hub 直接复用；降级桩不得早退，否则真 AI hub 加载后永远无法升级。
+    const existing = [w?.__LV_AI_HUB__, g?.__LV_AI_HUB__].find((hub) => hub && !isDegradedAiHubStub(hub)) || null;
+    if (existing) {
+        if (w && w.__LV_AI_HUB__ !== existing) w.__LV_AI_HUB__ = existing;
+        if (g && g.__LV_AI_HUB__ !== existing) g.__LV_AI_HUB__ = existing;
+        return existing;
+    }
+    const stub = w?.__LV_AI_HUB__ ?? g?.__LV_AI_HUB__ ?? null;
     try {
         const hub = getSharedAiRouter().getHubDelegate();
-        if (hub) {
+        if (hub && !isDegradedAiHubStub(hub)) {
             if (g) g.__LV_AI_HUB__ = hub;
-            if (typeof window !== "undefined") (window as any).__LV_AI_HUB__ = hub;
+            if (w) w.__LV_AI_HUB__ = hub;
+            return hub;
         }
-        return hub;
-    } catch {
-        return null;
-    }
+    } catch { /* 路由未就绪时保留降级桩，等待下次升级 */ }
+    return stub;
 }
 
 // 自动挂载至全局 window，供小驴全家桶任意插件与罗盘免 import 无缝复用

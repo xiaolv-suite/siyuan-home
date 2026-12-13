@@ -2425,6 +2425,7 @@
   "ledger.batchLocationTitle": "Batch Update Location",
   "ledger.batchMember": "Batch Member",
   "ledger.batchMemberTitle": "Batch Assign Member",
+  "ledger.pickMember": "Pick Member",
   "ledger.defaultBlankTitle": "Default Blank Ledger (Not Provisioned)",
   "ledger.defaultBlankDesc": "This module has standard fields configured. You can use it as a blank ledger, provision it in SiYuan anytime, or add a record to auto-provision.",
   "ledger.buildNow": "Provision in SiYuan",

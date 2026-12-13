@@ -6,6 +6,7 @@ import { setCellResilient } from "./siyuan";
 import type { FamilyMember, DbRef } from "@/types";
 import { bindDialogA11y } from "./dialog-a11y";
 import { escapeHtml } from "./modal-shell";
+import { memberChips } from "./members";
 
 export interface BatchMemberDialogOptions {
     targetCol: string;
@@ -77,6 +78,124 @@ export function openBatchMemberDialog(options: BatchMemberDialogOptions): void {
             }
         };
     });
+}
+
+export interface MemberRelationDialogOptions {
+    targetCol: string;
+    itemID: string;
+    currentIds?: string[];
+    avId: string;
+    plugin?: any;
+    moduleId?: string;
+    ref?: DbRef;
+    colKey?: string;
+    t: (k: string) => string;
+    DialogCls: any;
+    showMessageFn: (msg: string, timeout?: number, type?: string) => void;
+    onSaved?: () => Promise<void>;
+}
+
+/**
+ * 单行成员关系选择器（详情抽屉专用）：复用 memberChips 的多选/一家人一起/清空语义，
+ * 确认后按 relation payload 写入目标列的当前行。
+ */
+export function openMemberRelationDialog(options: MemberRelationDialogOptions): void {
+    if (typeof document === "undefined") return;
+    const { targetCol, itemID, currentIds = [], avId, plugin, moduleId, ref, colKey = "member", t, DialogCls, showMessageFn, onSaved } = options;
+    if (!avId || !itemID) return;
+    const members = ((plugin?.settings?.members ?? []) as FamilyMember[]).filter((m) => !!m.avItemId);
+    if (!members.length) {
+        showMessageFn(t("members.notLinked"), 4000, "info");
+        return;
+    }
+
+    let draft: string[] = currentIds.map(String).filter(Boolean);
+    const dlg = new DialogCls({
+        title: t("ledger.pickMember"),
+        content: `
+            <div class="b3-dialog__content lv-dialog-col" id="lv-member-relation-dialog">
+                <label class="lv-caption">${escapeHtml(t("field.member"))}：</label>
+                <div class="lv-chips-wrap" id="lv-member-relation-chips"></div>
+            </div>
+            <div class="b3-dialog__action">
+                <button class="b3-button b3-button--cancel">${escapeHtml(t("cancel"))}</button>
+                <button class="b3-button b3-button--text" id="lv-member-relation-clear">${escapeHtml(t("clear"))}</button>
+                <button class="b3-button lv-btn primary" id="lv-member-relation-save">${escapeHtml(t("save"))}</button>
+            </div>
+        `,
+        width: "min(420px, 94vw)",
+    });
+
+    const host = dlg.element.querySelector("#lv-member-relation-chips") as HTMLElement | null;
+    const chips = host
+        ? memberChips(host, {
+            members,
+            value: draft,
+            useAvItemId: true,
+            allText: t("members.allFamily"),
+            onChange: (val) => {
+                draft = Array.isArray(val) ? val.map(String).filter(Boolean) : (val ? [String(val)] : []);
+            },
+        })
+        : null;
+
+    const cancelBtn = dlg.element.querySelector(".b3-button--cancel") as HTMLButtonElement | null;
+    if (cancelBtn) cancelBtn.onclick = () => dlg.destroy();
+    const clearBtn = dlg.element.querySelector("#lv-member-relation-clear") as HTMLButtonElement | null;
+    if (clearBtn) {
+        clearBtn.onclick = () => {
+            draft = [];
+            chips?.update({
+                members,
+                value: draft,
+                useAvItemId: true,
+                allText: t("members.allFamily"),
+                onChange: (val) => {
+                    draft = Array.isArray(val) ? val.map(String).filter(Boolean) : (val ? [String(val)] : []);
+                },
+            });
+        };
+    }
+    const saveBtn = dlg.element.querySelector("#lv-member-relation-save") as HTMLButtonElement | null;
+    bindDialogA11y({ dlg, defaultFocus: saveBtn ?? cancelBtn });
+
+    if (saveBtn) {
+        saveBtn.onclick = async () => {
+            if (saveBtn.disabled) return;
+            saveBtn.disabled = true;
+            if (cancelBtn) cancelBtn.disabled = true;
+            if (clearBtn) clearBtn.disabled = true;
+            try {
+                const blockIDs = Array.from(new Set(draft)).filter((id) => members.some((m) => m.avItemId === id || m.id === id));
+                const before = Array.from(new Set(currentIds.map(String).filter(Boolean))).sort();
+                const after = [...blockIDs].sort();
+                if (JSON.stringify(before) === JSON.stringify(after)) {
+                    dlg.destroy();
+                    return;
+                }
+                showMessageFn(t("ledger.saving"), 2000, "info");
+                await setCellResilient({
+                    avID: avId,
+                    keyID: targetCol,
+                    itemID,
+                    value: { type: "relation", relation: { blockIDs, contents: null } },
+                    plugin,
+                    moduleId,
+                    colKey,
+                    ref,
+                    schemaCol: { key: colKey, type: "relation" },
+                });
+                dlg.destroy();
+                showMessageFn(t("ledger.editSaved"), 2500, "info");
+                if (onSaved) await onSaved();
+            } catch (e) {
+                saveBtn.disabled = false;
+                if (cancelBtn) cancelBtn.disabled = false;
+                if (clearBtn) clearBtn.disabled = false;
+                showMessageFn(String(e), 5000, "error");
+            }
+        };
+    }
 }
 
 export interface BatchLocationDialogOptions {

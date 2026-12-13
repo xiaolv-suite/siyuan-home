@@ -20,13 +20,38 @@ export interface InlineEditOptions {
     showMessageFn: (msg: string, timeout?: number, type?: string) => void;
     hasContactsBridge?: boolean;
     onPickContact?: (callback: (picked: string) => void) => void;
+    DialogCls?: any;
     onSaveSuccess?: () => Promise<void>;
 }
 
 export function beginInlineEdit(options: InlineEditOptions): void {
     if (typeof document === "undefined") return;
-    const { col, keyID, line, valueEl, row, ref, active, plugin, t, rawFromValueFn, showMessageFn, hasContactsBridge, onPickContact, onSaveSuccess } = options;
+    const { col, keyID, line, valueEl, row, ref, active, plugin, t, rawFromValueFn, showMessageFn, hasContactsBridge, onPickContact, DialogCls, onSaveSuccess } = options;
     const EDITABLE = new Set(["text", "number", "date", "checkbox", "select", "url", "block"]);
+    if (col.type === "relation") {
+        // relation 没有通用行内控件：成员列交给专用选择器，其它关系列保持只读（换证链等有独立入口）。
+        if (col.key === "member" && DialogCls && line.dataset.lvEditing !== "true") {
+            if (plugin?.runtime?.guestModeActive) {
+                showMessageFn(t("guest.writeBlocked"), 3500, "info");
+                return;
+            }
+            import("./batch-dialog").then(({ openMemberRelationDialog }) => openMemberRelationDialog({
+                targetCol: keyID,
+                itemID: row.itemID,
+                currentIds: (row.cells?.[keyID]?.relation?.blockIDs ?? []).map(String),
+                avId: ref.avId!,
+                plugin,
+                moduleId: active,
+                ref: ref as any,
+                colKey: "member",
+                t,
+                DialogCls,
+                showMessageFn,
+                onSaved: onSaveSuccess,
+            }));
+        }
+        return;
+    }
     if (!EDITABLE.has(col.type) || line.dataset.lvEditing === "true") return;
 
     valueEl.setAttribute("aria-hidden", "true");

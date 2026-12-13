@@ -52,6 +52,21 @@ describe("字段编辑面收口（标签可编辑 / 分类自定义 / 防清空�
         expect(modal).toContain("datalist");
     });
 
+    it("快速记录分类与新建/详情一致：allowCustom 走 combobox，封闭字段保持 select", () => {
+        const quick = read("src/panels/quick-capture-form.svelte");
+        expect(quick).toContain("f.allowCustom");
+        expect(quick).toContain("lv-cap-choices");
+        expect(quick).toContain("canonicalSelectValue");
+        expect(quick).toContain(".isComposing");
+        // 新建记录/更多字段的 combobox 也走同源反映射与 IME 让路
+        const modal = read("src/panels/screens/ledger-record-modal.svelte");
+        expect(modal).toContain("canonicalSelectValue");
+        expect(modal).toContain(".isComposing");
+        const more = read("src/panels/screens/ledger-record-more.svelte");
+        expect(more).toContain("canonicalSelectValue");
+        expect(more).toContain(".isComposing");
+    });
+
     it("移动端 390/触屏：标签 chips 触达高度 ≥ 44px", () => {
         const scss = read("src/styles/design-system.scss");
         expect(scss).toMatch(/\.lv-inline-mselect \.lv-preset-tag[\s\S]{0,120}min-height:\s*44px/);

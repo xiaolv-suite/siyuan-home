@@ -231,7 +231,10 @@ export async function executeLedgerRecordSave(options: SaveLedgerRecordOptions):
         const schemaCol = schemaColByKey.get(e.key) ?? e;
         let v = form[e.key];
         if (e.type === "select") {
-            const normalized = normalizeSelectValue(v, schemaCol, { fallbackToDefault: schemaCol?.default !== undefined });
+            const normalized = normalizeSelectValue(v, schemaCol, {
+                fallbackToDefault: String(v ?? "").trim() === "" && schemaCol?.default !== undefined,
+                preserveUnknown: Boolean(schemaCol?.allowCustom),
+            });
             if (normalized !== undefined) v = normalized;
         }
         if (e.key !== "name" && (v === undefined || v === "" || v === false || (Array.isArray(v) && v.length === 0))) continue;
@@ -250,7 +253,10 @@ export async function executeLedgerRecordSave(options: SaveLedgerRecordOptions):
         const schemaCol = schemaColByKey.get(e.key) ?? e;
         let v = form[e.key];
         if (e.type === "select") {
-            const normalized = normalizeSelectValue(v, schemaCol, { fallbackToDefault: schemaCol?.default !== undefined });
+            const normalized = normalizeSelectValue(v, schemaCol, {
+                fallbackToDefault: String(v ?? "").trim() === "" && schemaCol?.default !== undefined,
+                preserveUnknown: Boolean(schemaCol?.allowCustom),
+            });
             if (normalized !== undefined) v = normalized;
         }
         if (v === undefined || v === "" || v === false || (Array.isArray(v) && v.length === 0)) continue;

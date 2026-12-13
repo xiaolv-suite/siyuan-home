@@ -184,4 +184,97 @@ describe("drawer edit mode (编辑全部) 成员关系字段", () => {
         expect(errorBox?.textContent).toContain("成员关联已失效");
         expect(errorBox?.style.display).toBe("block");
     });
+
+    it("编辑全部分类：未改动保持枚举键；界面标签反映射；自定义落原文", async () => {
+        const created: any[] = [];
+        (globalThis as any).document = {
+            createElement: (tag: string) => {
+                const el = makeEl(tag);
+                created.push(el);
+                return el;
+            },
+        };
+        const body = makeEl();
+        const save = makeEl("button");
+        const cancel = makeEl("button");
+        const dlg = {
+            element: {
+                querySelector: (sel: string) => sel === "#lv-detail-edit"
+                    ? save
+                    : sel === "#lv-detail-close"
+                        ? cancel
+                        : null,
+            },
+            destroy: vi.fn(),
+        };
+        const t = (k: string) => (k === "field.category.opt.id" ? "身份" : k === "field.category.opt.passport" ? "护照" : k);
+        const row = {
+            itemID: "row-cat",
+            cells: { c_cat: { type: "select", mSelect: [{ content: "id" }] } },
+        };
+        (setCellResilient as any).mockClear();
+        renderDrawerEditMode({
+            body,
+            dlg,
+            row,
+            ref: { avId: "av-1", columns: { category: "c_cat" } },
+            active: "certs",
+            schemaCols: [{ key: "category", name: "分类", type: "select", options: ["id", "passport"], allowCustom: true }],
+            plugin: { settings: { dbRefs: {}, members: [] }, runtime: {}, refreshHub: vi.fn() },
+            t,
+            rawFromValueFn: (type: string, cell: any) => type === "select"
+                ? (cell?.mSelect?.[0]?.content ?? "")
+                : (cell?.text?.content ?? ""),
+            showMessageFn: vi.fn(),
+            onCancel: vi.fn(),
+            onReload: vi.fn().mockResolvedValue(undefined),
+        });
+
+        const categoryInput = created.find((el) => el.tagName === "INPUT" && el.type === "text")!;
+        expect(categoryInput.value).toBe("身份");
+
+        // 正向：未改动（只可能改了别的字段）→ 不写 category，绝不会写 "身份"
+        await save.onclick();
+        expect(setCellResilient).not.toHaveBeenCalled();
+
+        // 负向：输入中文标签仍写回英文枚举键
+        (setCellResilient as any).mockClear();
+        save.disabled = false;
+        categoryInput.value = "护照";
+        await save.onclick();
+        expect(setCellResilient).toHaveBeenCalledWith(expect.objectContaining({
+            keyID: "c_cat",
+            value: { type: "select", select: { content: "passport" }, mSelect: [{ content: "passport" }] },
+        }));
+
+        // 自定义分类原样写入（内核自动建选项）
+        (setCellResilient as any).mockClear();
+        row.cells.c_cat = { type: "select", mSelect: [{ content: "id" }] };
+        categoryInput.value = "电子产品";
+        body.children.length = 0;
+        dlg.destroy.mockClear();
+        renderDrawerEditMode({
+            body,
+            dlg,
+            row,
+            ref: { avId: "av-1", columns: { category: "c_cat" } },
+            active: "certs",
+            schemaCols: [{ key: "category", name: "分类", type: "select", options: ["id", "passport"], allowCustom: true }],
+            plugin: { settings: { dbRefs: {}, members: [] }, runtime: {}, refreshHub: vi.fn() },
+            t,
+            rawFromValueFn: (type: string, cell: any) => type === "select"
+                ? (cell?.mSelect?.[0]?.content ?? "")
+                : (cell?.text?.content ?? ""),
+            showMessageFn: vi.fn(),
+            onCancel: vi.fn(),
+            onReload: vi.fn().mockResolvedValue(undefined),
+        });
+        const customInput = created.filter((el) => el.tagName === "INPUT" && el.type === "text").pop()!;
+        customInput.value = "电子产品";
+        save.disabled = false;
+        await save.onclick();
+        expect(setCellResilient).toHaveBeenCalledWith(expect.objectContaining({
+            value: { type: "select", select: { content: "电子产品" }, mSelect: [{ content: "电子产品" }] },
+        }));
+    });
 });

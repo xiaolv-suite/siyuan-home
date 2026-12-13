@@ -76,6 +76,53 @@ describe("planImport", () => {
         expect(plan.rows[0].warnings).toEqual([{ key: "qty", message: "多个 CSV 列映射到同一字段，已忽略后续列" }]);
     });
 
+    it("标签列支持多标签拆分；分类 allowCustom 放行自定义值", () => {
+        const cols = [
+            { key: "name", type: "text" },
+            { key: "tags", type: "mSelect" },
+            { key: "category", type: "select", options: ["id", "passport"], allowCustom: true },
+        ];
+        const plan = planImport(
+            [["h"], ["证件", "读书, 礼物，家庭", "电子产品"]],
+            { 0: "name", 1: "tags", 2: "category" },
+            cols,
+            "name",
+        );
+        expect(plan.rows[0].warnings).toEqual([]);
+        expect(plan.rows[0].cells).toEqual([
+            { key: "tags", type: "mSelect", value: "读书,礼物,家庭" },
+            { key: "category", type: "select", value: "电子产品" },
+        ]);
+        // 已知枚举标签也归一化回键
+        const plan2 = planImport(
+            [["h"], ["证件", "读书", "护照"]],
+            { 0: "name", 1: "tags", 2: "category" },
+            cols,
+            "name",
+            { labelOf: (colKey, opt) => (colKey === "category" && opt === "passport" ? "护照" : opt) },
+        );
+        expect(plan2.rows[0].cells.find((c) => c.key === "category")?.value).toBe("passport");
+    });
+
+    it("负向：封闭 select 与固定选项 mSelect 仍拒绝未知值", () => {
+        const cols = [
+            { key: "name", type: "text" },
+            { key: "status", type: "select", options: ["active", "archived"] },
+            { key: "labels", type: "mSelect", options: ["urgent", "family"] },
+        ];
+        const plan = planImport(
+            [["h"], ["相机", "custom", "other"]],
+            { 0: "name", 1: "status", 2: "labels" },
+            cols,
+            "name",
+        );
+        expect(plan.rows[0].cells).toEqual([]);
+        expect(plan.rows[0].warnings).toEqual([
+            { key: "status", message: "「custom」不是该字段的有效选项" },
+            { key: "labels", message: "「other」不是该字段的有效选项" },
+        ]);
+    });
+
     it("名称为空整行跳过；name 列不重复入 cells；checkbox 中文/符号识别", () => {
         const plan = planImport(
             [["h"], ["", "1"], ["保险", "是", "1"]],

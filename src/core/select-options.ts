@@ -44,11 +44,39 @@ export function liveSelectOptions(avCols: any[] | undefined, keyID: string | und
     return normalizeOptionList(live?.options);
 }
 
+/** schema 选项 → i18n 标签（缺键回退原值）。 */
+export type OptionLabeler = (opt: string) => string;
+
+/**
+ * 把编辑器里可能出现的「展示标签 / 枚举键 / 大小写变体」统一映射回规范枚举键。
+ * 自定义值原样返回（allowCustom 时由调用方 preserveUnknown 保留）。
+ * 这是「只改备注也把 category 从 id 覆写成 身份」这类问题的唯一收口点：
+ * combobox / 表单保存都必须拿规范键，而不是界面标签。
+ */
+export function canonicalSelectValue(raw: unknown, options: readonly string[], labelOf: OptionLabeler): string {
+    const text = String(raw ?? "").trim();
+    if (!text) return "";
+    if (options.includes(text)) return text;
+    const lower = text.toLowerCase();
+    const byLabel = options.find((opt) => labelOf(opt).trim().toLowerCase() === lower);
+    if (byLabel) return byLabel;
+    const byKeyCase = options.find((opt) => opt.toLowerCase() === lower);
+    return byKeyCase ?? text;
+}
+
+/** 规范枚举键 → 界面展示：已知值显示翻译标签，自定义值原样显示。 */
+export function selectDisplayValue(value: unknown, options: readonly string[], labelOf: OptionLabeler): string {
+    const text = typeof value === "string" ? value : "";
+    if (!text) return "";
+    return options.includes(text) ? labelOf(text) : text;
+}
+
 export interface SelectEditor {
     /** 挂载到表单行的元素（combobox 时是包裹 input + datalist 的容器） */
     element: HTMLElement;
     /** 读值/聚焦/禁用用的原生控件 */
     control: HTMLSelectElement | HTMLInputElement;
+    /** 规范枚举键（不是界面标签） */
     get(): string;
     set(value: string): void;
 }
@@ -66,7 +94,7 @@ export interface SelectEditorOptions {
     disabled?: boolean;
 }
 
-/** 构造闭集下拉或 combobox；allowCustom 时输入允许任意文本，保存仍写原生 select 值。 */
+/** 构造闭集下拉或 combobox；allowCustom 时输入允许任意文本，get() 始终返回规范枚举键。 */
 export function buildSelectEditor(doc: Document, opts: SelectEditorOptions): SelectEditor {
     const { colKey, t, options } = opts;
     const current = typeof opts.value === "string" ? opts.value : String(opts.value ?? "");
@@ -100,14 +128,17 @@ export function buildSelectEditor(doc: Document, opts: SelectEditorOptions): Sel
     input.type = "text";
     input.className = "b3-text-field fn__flex-1";
     input.autocomplete = "off";
-    const listId = `lv-combo-options-${colKey.replace(/[^\w-]/g, "_")}`;
+    // 同页可能出现多个浮层（新建记录 / 详情抽屉 / 快速记录），datalist id 必须唯一。
+    comboSeq += 1;
+    const listId = `lv-combo-options-${colKey.replace(/[^\w-]/g, "_")}-${comboSeq}`;
     input.setAttribute("list", listId);
     const placeholderFallback = t("ledger.categoryCustomPlaceholder");
     input.placeholder = opts.placeholder
         ?? (placeholderFallback !== "ledger.categoryCustomPlaceholder" ? placeholderFallback : "选择或输入新分类");
     input.disabled = Boolean(opts.disabled);
-    // 已知值显示翻译后的标签；自定义值原样显示，保存时再按标签反查回枚举键。
-    input.value = current ? (options.includes(current) ? labelOf(current) : current) : "";
+    // 已知值显示翻译后的标签；自定义值原样显示。get() 会反查回枚举键。
+    const toDisplay = (value: string) => selectDisplayValue(value, options, labelOf);
+    input.value = toDisplay(current);
 
     const datalist = doc.createElement("datalist");
     datalist.id = listId;
@@ -122,7 +153,10 @@ export function buildSelectEditor(doc: Document, opts: SelectEditorOptions): Sel
     return {
         element: wrapper,
         control: input,
-        get: () => input.value,
-        set: (value: string) => { input.value = value; },
+        get: () => canonicalSelectValue(input.value, options, labelOf),
+        set: (value: string) => { input.value = toDisplay(value); },
     };
 }
+
+/** combobox 的自增序号：避免同页多个浮层复用同一 datalist id。 */
+let comboSeq = 0;

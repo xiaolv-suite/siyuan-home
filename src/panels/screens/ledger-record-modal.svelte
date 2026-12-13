@@ -7,6 +7,7 @@
     import { parseIdNumber } from "@/core/idcard";
     import { getCertificateProfile, type ColumnDef } from "@/core/schema";
     import { getCaptureFields, getFormFields, getFieldPlaceholder } from "@/core/capture";
+    import { canonicalSelectValue, selectDisplayValue } from "@/core/select-options";
     import { executeLedgerRecordSave, smartExtractTitleFields } from "@/core/ledger-record-saver";
     import {
         getCertificateScalarCols,
@@ -172,16 +173,11 @@
     }
     /** 「分类」combobox：已存枚举值显示标签，自定义值原样显示 */
     function fieldDisplayValue(field: ColumnDef): string {
-        const v = form[field.key];
-        if (typeof v !== "string" || !v) return "";
-        return (field.options ?? []).includes(v) ? optionLabel(field.key, v) : v;
+        return selectDisplayValue(form[field.key], field.options ?? [], (opt) => optionLabel(field.key, opt));
     }
-    /** 「分类」combobox：把用户输入映射回枚举键；枚举外文本原样保留（内核会自动新建选项） */
+    /** 「分类」combobox：把用户输入（可能是标签）映射回枚举键；枚举外文本原样保留 */
     function applyFieldInput(field: ColumnDef, raw: string) {
-        const text = String(raw ?? "").trim();
-        if (!text) { form[field.key] = ""; return; }
-        const hit = (field.options ?? []).find((opt) => opt === text || optionLabel(field.key, opt) === text);
-        form[field.key] = hit ?? text;
+        form[field.key] = canonicalSelectValue(raw, field.options ?? [], (opt) => optionLabel(field.key, opt));
     }
     function fieldMetaText(key: string | undefined): string {
         if (!key) return "";
@@ -554,9 +550,16 @@
                                         value={fieldDisplayValue(e)}
                                         placeholder={t("ledger.categoryCustomPlaceholder")}
                                         onfocus={active === "certs" && e.key === "category" ? () => { lastCertificateCategory = String(form.category ?? ""); } : undefined}
-                                        onchange={(event) => {
+                                        oninput={(event) => {
+                                            if ((event as any).isComposing) return;
+                                            // 证件分类切换要先过草稿保护，留到 onchange 统一处理。
+                                            if (active === "certs" && e.key === "category") return;
                                             applyFieldInput(e, (event.currentTarget as HTMLInputElement).value);
-                                            if (active === "certs" && e.key === "category") handleCertificateCategoryChange(String(form.category ?? ""));
+                                        }}
+                                        onchange={(event) => {
+                                            if (active !== "certs" || e.key !== "category") return;
+                                            applyFieldInput(e, (event.currentTarget as HTMLInputElement).value);
+                                            handleCertificateCategoryChange(String(form.category ?? ""));
                                         }}
                                         disabled={saving || identityPending} aria-invalid={!!formFieldError(e)} aria-describedby={formFieldError(e) ? `lv-new-${e.key}-error` : undefined} />
                                     <datalist id="lv-new-choices-{e.key}">

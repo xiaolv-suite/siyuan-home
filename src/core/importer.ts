@@ -57,6 +57,7 @@ function coerce(
     options?: string[],
     defaultOpt?: string,
     labelOfOpt?: (opt: string) => string,
+    allowCustom?: boolean,
 ): { value?: string | boolean; error?: string } {
     const v = raw.trim();
     if (v === "—" && type !== "text") return { value: "" };
@@ -80,9 +81,24 @@ function coerce(
             if (!options || options.length === 0) return { value: v };
             const normalized = normalizeSelectValue(v, { options, default: defaultOpt }, {
                 fallbackToDefault: false,
+                // 分类类字段允许枚举外新值（内核会自动新建选项）；封闭字段仍严格。
+                preserveUnknown: Boolean(allowCustom),
                 labelOf: labelOfOpt,
             });
             return normalized ? { value: normalized } : { error: `「${raw}」不是该字段的有效选项` };
+        }
+        case "mSelect": {
+            if (v === "" || v === "—") return { value: "" };
+            // 多标签：中英文逗号/顿号/分号拆分，逐值归一化后去重，最后回写逗号串（写入层再拆分）。
+            const tokens = Array.from(new Set(v.split(/[,，、;；]+/).map((tok) => tok.trim()).filter(Boolean)));
+            if (!options || options.length === 0) return { value: tokens.join(",") };
+            const out: string[] = [];
+            for (const tok of tokens) {
+                const normalized = normalizeSelectValue(tok, { options }, { fallbackToDefault: false, labelOf: labelOfOpt });
+                if (!normalized) return { error: `「${tok}」不是该字段的有效选项` };
+                if (!out.includes(normalized)) out.push(normalized);
+            }
+            return { value: out.join(",") };
         }
         default:
             return { value: v === "—" ? "" : raw };
@@ -93,12 +109,12 @@ export function planImport(
     csv: string[][],
     /** CSV 列索引 → schema 列 key（undefined = 跳过该列） */
     mapping: Record<number, string | undefined>,
-    schemaColumns: { key: string; type: string; options?: string[]; default?: string }[],
+    schemaColumns: { key: string; type: string; options?: string[]; default?: string; allowCustom?: boolean }[],
     nameKey: string,
     opts?: PlanImportOptions,
 ): ImportPlan {
     const columnOf = new Map(schemaColumns.map((c) => [c.key, c]));
-    const supported = new Set(["text", "number", "date", "checkbox", "select"]);
+    const supported = new Set(["text", "number", "date", "checkbox", "select", "mSelect"]);
     const plan: ImportPlan = { rows: [], skipped: 0 };
     const dataRows = csv.slice(1);
     for (let rowIndex = 0; rowIndex < dataRows.length; rowIndex++) {
@@ -134,6 +150,7 @@ export function planImport(
                 column.options,
                 opts?.fillDefaults ? column.default : undefined,
                 opts?.labelOf ? (opt) => opts.labelOf!(column.key, opt) : undefined,
+                column.allowCustom,
             );
             if (res.error) {
                 if (type === "select") invalidSelectKeys.add(key);

@@ -10,6 +10,9 @@ import { homeInline } from "@/libs/notice";
 import { getContactsBridge } from "@/libs/contact-picker";
 import { renderEditableFormFields } from "./record-form";
 import { validateMemberAvLinks } from "./members";
+import { normalizeSelectValue } from "./avcell";
+import { optLabel } from "./format";
+import { canonicalSelectValue, liveSelectOptions, mergeSelectOptions } from "./select-options";
 import { formatUserKernelError } from "./siyuan-transport";
 import { loadHomeChunk } from "./home-chunks/loader";
 
@@ -393,8 +396,23 @@ export function renderDrawerEditMode(options: RenderDrawerEditModeOptions): void
 
             for (const e of inputs) {
                 const effectiveType = e.colKey === "name" ? "block" : e.type;
-                const v = e.get();
+                const rawValue = e.get();
                 const orig = rawFromValueFn(effectiveType, row.cells[e.keyID]);
+                // 防御：select 必须写回规范枚举键（而不是 combobox 的界面标签），自定义值原样保留。
+                const schemaCol = schemaCols.find((c: any) => c.key === e.colKey);
+                const knownOptions = e.type === "select"
+                    ? mergeSelectOptions(schemaCol?.options, liveSelectOptions(avCols, e.keyID))
+                    : [];
+                const canonical = e.type === "select"
+                    ? canonicalSelectValue(rawValue, knownOptions, (opt: string) => optLabel(t, e.colKey, opt))
+                    : rawValue;
+                const v = e.type === "select"
+                    ? (normalizeSelectValue(canonical, { ...(schemaCol ?? { key: e.colKey, type: "select" }), options: knownOptions }, {
+                        fallbackToDefault: String(canonical ?? "").trim() === "" && schemaCol?.default !== undefined,
+                        preserveUnknown: true,
+                        labelOf: (opt) => optLabel(t, e.colKey, opt),
+                    }) ?? canonical)
+                    : rawValue;
                 const same = e.type === "checkbox"
                     ? v === orig
                     : e.type === "mSelect" || e.type === "relation"

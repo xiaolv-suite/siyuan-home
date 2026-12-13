@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { parseTagTokens, renderTagEditor } from "@/core/tag-editor";
+import { parseTagTokens, renderTagEditor, tagEditor } from "@/core/tag-editor";
 import { makeElement, makeFakeDocument } from "../helpers/fake-dom";
 
 describe("tag-editor (标签自由输入 chips 编辑器)", () => {
@@ -67,5 +67,27 @@ describe("tag-editor (标签自由输入 chips 编辑器)", () => {
         })!;
         expect(handle.get()).toEqual([]);
         expect(handle.input.placeholder).toBe("输入标签");
+    });
+
+    it("Svelte action：父组件刷新不清空未回车的输入；外部值变化才重置", () => {
+        const doc = makeFakeDocument();
+        const node = makeElement("div");
+        const action = tagEditor(node, { colKey: "tags", t: (k) => k, value: ["读书"], doc });
+        const input = node.children.find((child) => child.tagName === "INPUT")!;
+        const chips = node.children.find((child) => child.className === "lv-chips-wrap")!;
+
+        input.value = "未回车的草稿";
+        // 同值刷新（如保存态变化）不得清空输入
+        action.update({ colKey: "tags", t: (k) => k, value: ["读书"], doc });
+        expect(input.value).toBe("未回车的草稿");
+
+        // 外部值真的变化才重绘
+        action.update({ colKey: "tags", t: (k) => k, value: ["读书", "礼物"], doc });
+        expect(input.value).toBe("");
+        expect(chips.children.map((chip: any) => chip.title)).toEqual(["读书", "礼物"]);
+
+        // 负向：外部清空草稿 → chips 清空
+        action.update({ colKey: "tags", t: (k) => k, value: [], doc });
+        expect(chips.children).toHaveLength(0);
     });
 });

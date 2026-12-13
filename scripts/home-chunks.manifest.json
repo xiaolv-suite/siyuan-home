@@ -6,10 +6,10 @@
     {
       "name": "io-tools",
       "file": "home-io-tools.js",
-      "bytes": 61794,
-      "gzipBytes": 23245,
-      "sha256": "db5760d27922c3c2b387c9acf06706eab428031ddb444cd945e2d87843ebb0de",
-      "rev": "2026.12.17-db5760d27922",
+      "bytes": 62260,
+      "gzipBytes": 23367,
+      "sha256": "2106a779354ce2cf89b28d22eed021a3235e5e4d48f80d57f08d9d1f6a4145d5",
+      "rev": "2026.12.17-2106a779354c",
       "entry": "src/core/home-chunks/entries/io-tools.ts"
     },
     {
@@ -42,10 +42,10 @@
     {
       "name": "quick-flow",
       "file": "home-quick-flow.js",
-      "bytes": 97965,
-      "gzipBytes": 25224,
-      "sha256": "da5249f6fc8bf8749d951f0216b1979ed8c1ab1712a1807923c9c86d612a9df9",
-      "rev": "2026.12.17-da5249f6fc8b",
+      "bytes": 99468,
+      "gzipBytes": 25514,
+      "sha256": "8ab64b3ccd3e3f0100583900bcede856af8eaee8766c476c0e53d27aef445de4",
+      "rev": "2026.12.17-8ab64b3ccd3e",
       "entry": "src/core/home-chunks/entries/quick-flow.ts"
     }
   ]

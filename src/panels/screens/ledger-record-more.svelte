@@ -2,6 +2,7 @@
     import type { ColumnDef } from "@/core/schema";
     import { memberChips } from "@/core/members";
     import { tagEditor } from "@/core/tag-editor";
+    import { canonicalSelectValue, selectDisplayValue } from "@/core/select-options";
 
     let {
         form = $bindable(),
@@ -42,15 +43,10 @@
         return t(`field.${key}.opt.${opt}`) !== `field.${key}.opt.${opt}` ? t(`field.${key}.opt.${opt}`) : opt;
     }
     function fieldDisplayValue(field: ColumnDef): string {
-        const v = form[field.key];
-        if (typeof v !== "string" || !v) return "";
-        return (field.options ?? []).includes(v) ? optionLabel(field.key, v) : v;
+        return selectDisplayValue(form[field.key], field.options ?? [], (opt) => optionLabel(field.key, opt));
     }
     function applyFieldInput(field: ColumnDef, raw: string) {
-        const text = String(raw ?? "").trim();
-        if (!text) { form[field.key] = ""; return; }
-        const hit = (field.options ?? []).find((opt) => opt === text || optionLabel(field.key, opt) === text);
-        form[field.key] = hit ?? text;
+        form[field.key] = canonicalSelectValue(raw, field.options ?? [], (opt) => optionLabel(field.key, opt));
     }
 </script>
 
@@ -73,6 +69,7 @@
                             {#if e.allowCustom}
                                 <input id="lv-new-{e.key}" class="b3-text-field" type="text" list="lv-new-choices-{e.key}" autocomplete="off"
                                     value={fieldDisplayValue(e)} placeholder={t("ledger.categoryCustomPlaceholder")}
+                                    oninput={(event) => { if ((event as any).isComposing) return; applyFieldInput(e, (event.currentTarget as HTMLInputElement).value); }}
                                     onchange={(event) => applyFieldInput(e, (event.currentTarget as HTMLInputElement).value)}
                                     disabled={saving || identityPending} aria-invalid={!!formFieldError(e)} aria-describedby={formFieldError(e) ? `lv-new-${e.key}-error` : undefined} />
                                 <datalist id="lv-new-choices-{e.key}">

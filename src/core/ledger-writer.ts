@@ -163,7 +163,10 @@ export async function writeLedgerRow(opts: WriteLedgerRowOptions): Promise<Write
         const schemaCol = SCHEMA_CATALOG[moduleId]?.columns?.find((c) => c.key === key);
         const colType = columnTypeOf(moduleId, key);
         const normalizedValue = colType === "select" && schemaCol
-            ? (normalizeSelectValue(value, schemaCol, { fallbackToDefault: schemaCol.default !== undefined }) ?? value)
+            ? (normalizeSelectValue(value, schemaCol, {
+                fallbackToDefault: String(value ?? "").trim() === "" && schemaCol.default !== undefined,
+                preserveUnknown: Boolean(schemaCol.allowCustom),
+            }) ?? value)
             : value;
         const cell = toLedgerCell(colType, normalizedValue, members, { itemID, keyID: keyId, clearEmpty: clearNulls });
         if (cell === null) { failed.push(key); continue; }

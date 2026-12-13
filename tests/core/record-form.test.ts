@@ -173,4 +173,47 @@ describe("record-form (详情抽屉动态编辑表单控件生成器)", () => {
             else delete (globalThis as any).document;
         }
     });
+
+    it("只改其它字段时 category 保持枚举键；标签输入写成枚举键；自定义落原文", () => {
+        const originalDoc = (globalThis as any).document;
+        (globalThis as any).document = makeFakeDocument();
+        try {
+            const container = makeElement("div");
+            const inputs = renderEditableFormFields({
+                container,
+                active: "certs",
+                schemaCols: [
+                    { key: "note", type: "text" },
+                    { key: "category", type: "select", options: ["id", "passport"], allowCustom: true },
+                ],
+                columns: { note: "c-note", category: "c-cat" },
+                rowCells: {
+                    "c-note": { type: "text", text: { content: "旧备注" } },
+                    "c-cat": { type: "select", mSelect: [{ content: "id" }] },
+                },
+                t: (k) => (k === "field.category.opt.id" ? "身份" : k === "field.category.opt.passport" ? "护照" : k),
+                rawFromValueFn: (type, cell) => type === "select"
+                    ? (cell?.mSelect?.[0]?.content ?? "")
+                    : (cell?.text?.content ?? ""),
+            });
+            const note = inputs.find((entry) => entry.colKey === "note")!;
+            const category = inputs.find((entry) => entry.colKey === "category")!;
+            // 界面显示中文标签，但值必须是英文枚举键（仅改备注也不能把 id 覆写成 身份）
+            expect(category.get()).toBe("id");
+            note.get();
+            expect(category.get()).toBe("id");
+
+            // 用户在 combobox 里选/输「护照」→ 规范键 passport
+            const categoryInput = findAll(container.children[1], "input")[0];
+            categoryInput.value = "护照";
+            expect(category.get()).toBe("passport");
+
+            // 自定义分类原样保留
+            categoryInput.value = "电子产品";
+            expect(category.get()).toBe("电子产品");
+        } finally {
+            if (originalDoc !== undefined) (globalThis as any).document = originalDoc;
+            else delete (globalThis as any).document;
+        }
+    });
 });

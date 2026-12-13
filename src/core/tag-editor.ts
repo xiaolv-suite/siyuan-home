@@ -140,10 +140,15 @@ export function renderTagEditor(host: HTMLElement, options: TagEditorOptions): T
 /** Svelte action 形态：`<div use:tagEditor={{ ... }}>`（新建记录弹窗用）。 */
 export function tagEditor(node: HTMLElement, options: TagEditorOptions) {
     const handle = renderTagEditor(node, options);
+    // 外部值签名：只有父组件真的重置/回填时才重绘，避免每次刷新把未回车的输入清空。
+    let externalSignature = JSON.stringify(parseTagTokens(options.value));
     return {
         update(next: TagEditorOptions) {
-            // 只同步外部重置与禁用态；编辑中的输入由 handle 自身维护，避免逐键重建丢失输入。
-            handle?.set(next.value);
+            const nextSignature = JSON.stringify(parseTagTokens(next.value));
+            if (nextSignature !== externalSignature) {
+                externalSignature = nextSignature;
+                handle?.set(next.value);
+            }
             handle?.setDisabled(Boolean(next.disabled));
         },
         destroy() {

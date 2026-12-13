@@ -5,7 +5,7 @@
 import { setCellResilient } from "./siyuan";
 import { cellValue, extractPrimaryBlockBinding, normalizeSelectValue } from "./avcell";
 import { optLabel } from "./format";
-import { buildSelectEditor, mergeSelectOptions } from "./select-options";
+import { buildSelectEditor, mergeSelectOptions, type SelectEditor } from "./select-options";
 import { renderTagEditor, type TagEditorHandle } from "./tag-editor";
 
 export interface InlineEditOptions {
@@ -70,6 +70,7 @@ export function beginInlineEdit(options: InlineEditOptions): void {
     let control: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
     let controlHost: HTMLElement | undefined;
     let tagHandle: TagEditorHandle | null = null;
+    let selectHandle: SelectEditor | null = null;
     const longText = col.type === "text" && /(^|_)(note|memo|description|remark|address)($|_)/i.test(String(col.key));
 
     if (col.type === "mSelect") {
@@ -85,7 +86,7 @@ export function beginInlineEdit(options: InlineEditOptions): void {
         controlHost = host;
     } else if (col.type === "select") {
         // 选项 = schema 枚举 ∪ 表里真实选项 ∪ 当前值：当前值不在枚举时仍显示且保存不清空。
-        const editor = buildSelectEditor(document, {
+        selectHandle = buildSelectEditor(document, {
             colKey: col.key,
             t,
             options: mergeSelectOptions(col.options, liveOptions, current),
@@ -93,8 +94,8 @@ export function beginInlineEdit(options: InlineEditOptions): void {
             allowCustom: Boolean(col.allowCustom),
             className: "b3-select lv-inline-input",
         });
-        control = editor.control as HTMLSelectElement | HTMLInputElement;
-        controlHost = editor.element;
+        control = selectHandle.control as HTMLSelectElement | HTMLInputElement;
+        controlHost = selectHandle.element;
     } else if (longText) {
         const area = document.createElement("textarea");
         area.className = "b3-text-field lv-inline-textarea";
@@ -155,7 +156,7 @@ export function beginInlineEdit(options: InlineEditOptions): void {
 
     const saveInline = async () => {
         if (save.disabled) return;
-        const value = tagHandle ? tagHandle.get() : inlineValue(control);
+        const value = tagHandle ? tagHandle.get() : selectHandle ? selectHandle.get() : inlineValue(control);
         if (col.type === "number" && value !== "" && !Number.isFinite(Number(value))) {
             showMessageFn(t("ledger.logInvalid"), 3000, "error");
             control.focus();

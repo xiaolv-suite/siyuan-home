@@ -115,7 +115,10 @@ export function captureCellValue(field: ColumnDef, value: unknown): unknown | un
     if (value === undefined || value === null || value === "") return undefined;
     switch (field.type) {
         case "select": {
-            const normalized = normalizeSelectValue(value, field, { fallbackToDefault: field.default !== undefined }) ?? String(value);
+            const normalized = normalizeSelectValue(value, field, {
+                fallbackToDefault: String(value ?? "").trim() === "" && field.default !== undefined,
+                preserveUnknown: Boolean(field.allowCustom),
+            }) ?? String(value);
             return selectCellValue(normalized);
         }
         case "relation": {

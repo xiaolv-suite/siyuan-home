@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildSelectEditor, liveSelectOptions, mergeSelectOptions, normalizeOptionList } from "@/core/select-options";
+import { buildSelectEditor, canonicalSelectValue, liveSelectOptions, mergeSelectOptions, normalizeOptionList, selectDisplayValue } from "@/core/select-options";
 import { makeFakeDocument } from "../helpers/fake-dom";
 
 const t = (k: string) => (k === "field.category.opt.digital" ? "数码" : k);
@@ -54,11 +54,54 @@ describe("select-options (选项来源合并 · 防清空 · 分类 combobox)", 
         });
         expect(editor.element.tagName).toBe("SPAN");
         expect(editor.control.tagName).toBe("INPUT");
-        // 已知值展示中文标签
-        expect(editor.get()).toBe("数码");
+        // 已知值展示中文标签，但 get() 始终给枚举键
+        expect(editor.control.value).toBe("数码");
+        expect(editor.get()).toBe("digital");
         editor.control.value = "电子产品";
         expect(editor.get()).toBe("电子产品");
         // 负向：combobox 不是 select，不会被枚举限制住
         expect(editor.element.children.some((child: any) => child.tagName === "SELECT")).toBe(false);
+    });
+
+    it("canonicalSelectValue：界面标签/大小写都反映射回枚举键，自定义值原样保留", () => {
+        const options = ["id", "passport"];
+        const label = (opt: string) => (opt === "id" ? "身份" : opt === "passport" ? "护照" : opt);
+        expect(canonicalSelectValue("身份", options, label)).toBe("id");
+        expect(canonicalSelectValue("护照", options, label)).toBe("passport");
+        expect(canonicalSelectValue("ID", options, label)).toBe("id");
+        expect(canonicalSelectValue(" 电子产品 ", options, label)).toBe("电子产品");
+        expect(canonicalSelectValue("", options, label)).toBe("");
+        // 展示方向：枚举键显示标签，自定义值原样
+        expect(selectDisplayValue("id", options, label)).toBe("身份");
+        expect(selectDisplayValue("电子产品", options, label)).toBe("电子产品");
+    });
+
+    it("combobox get() 只产出枚举键：combobox 打开未改动不会把 id 写成 身份", () => {
+        const doc = makeFakeDocument();
+        const label = (opt: string) => (opt === "id" ? "身份" : opt === "passport" ? "护照" : opt);
+        const editor = buildSelectEditor(doc, {
+            colKey: "category",
+            t: (k) => (k === "field.category.opt.id" ? "身份" : k === "field.category.opt.passport" ? "护照" : k),
+            options: ["id", "passport"],
+            value: "id",
+            allowCustom: true,
+        });
+        expect(editor.control.value).toBe("身份");
+        expect(editor.get()).toBe("id");
+        editor.control.value = "护照";
+        expect(editor.get()).toBe("passport");
+        editor.set("custom-new");
+        expect(editor.control.value).toBe("custom-new");
+        expect(editor.get()).toBe("custom-new");
+        expect(label("id")).toBe("身份");
+    });
+
+    it("combobox datalist id 唯一：同页多个浮层不冲突", () => {
+        const doc = makeFakeDocument();
+        const first = buildSelectEditor(doc, { colKey: "category", t, options: ["a"], allowCustom: true });
+        const second = buildSelectEditor(doc, { colKey: "category", t, options: ["a"], allowCustom: true });
+        expect(first.control.attributes.list).toBeTruthy();
+        expect(second.control.attributes.list).toBeTruthy();
+        expect(first.control.attributes.list).not.toBe(second.control.attributes.list);
     });
 });

@@ -5,6 +5,7 @@
     import { SCHEMA_CATALOG } from "@/core/schema-catalog";
     import { localDateKey } from "@/core/hub/rule";
     import { filterCertCaptureFields, getCaptureAssetFields, getFieldPlaceholder } from "@/core/capture";
+    import { canonicalSelectValue, selectDisplayValue } from "@/core/select-options";
     import { capturePhotoFromDevice, preparePhotoFile } from "@/core/camera-capture";
     import { smartExtractFieldsFromTitle } from "@/core/block-capture";
     import UiIcon from "@/ui/icon.svelte";
@@ -62,6 +63,18 @@
     }
     function fieldRequired(field: ColumnDef): boolean {
         return field.required === true;
+    }
+    function optionLabel(key: string, opt: string): string {
+        return t(`field.${key}.opt.${opt}`) !== `field.${key}.opt.${opt}` ? t(`field.${key}.opt.${opt}`) : opt;
+    }
+    /** 分类 combobox：已存枚举值显示标签，自定义值原样显示 */
+    function fieldDisplayValue(field: ColumnDef): string {
+        return selectDisplayValue(values[field.key], field.options ?? [], (opt) => optionLabel(field.key, opt));
+    }
+    /** 分类 combobox：输入映射回枚举键；枚举外文本原样保留（内核自动新建选项） */
+    function applyFieldInput(field: ColumnDef, raw: string) {
+        values[field.key] = canonicalSelectValue(raw, field.options ?? [], (opt) => optionLabel(field.key, opt));
+        onClearFieldError(field.key);
     }
 
     function applyDatePreset(key: string, daysAhead: number) {
@@ -196,12 +209,25 @@
             <label for="lv-cap-{f.key}">{fieldLabel(f)}{#if fieldRequired(f)} <small class="lv-capture-required">{t("capture.required")}</small>{/if}</label>
         {/if}
         {#if f.key !== "name" && f.type === "select"}
-            <select id="lv-cap-{f.key}" class="b3-select" bind:value={values[f.key]} disabled={saving} required={fieldRequired(f)} aria-invalid={fieldErrors[f.key] ? "true" : undefined} aria-describedby={fieldDescriptionIds(f)} onchange={() => onClearFieldError(f.key)}>
-                <option value="">{t("capture.selectOptional")}</option>
-                {#each f.options ?? [] as opt (opt)}
-                    <option value={opt}>{t(`field.${f.key}.opt.${opt}`) !== `field.${f.key}.opt.${opt}` ? t(`field.${f.key}.opt.${opt}`) : opt}</option>
-                {/each}
-            </select>
+            {#if f.allowCustom}
+                <input id="lv-cap-{f.key}" class="b3-text-field" type="text" list="lv-cap-choices-{f.key}" autocomplete="off"
+                    value={fieldDisplayValue(f)} placeholder={t("ledger.categoryCustomPlaceholder")}
+                    disabled={saving} required={fieldRequired(f)} aria-invalid={fieldErrors[f.key] ? "true" : undefined} aria-describedby={fieldDescriptionIds(f)}
+                    oninput={(event) => { if ((event as any).isComposing) return; applyFieldInput(f, (event.currentTarget as HTMLInputElement).value); }}
+                    onchange={(event) => applyFieldInput(f, (event.currentTarget as HTMLInputElement).value)} />
+                <datalist id="lv-cap-choices-{f.key}">
+                    {#each f.options ?? [] as opt (opt)}
+                        <option value={optionLabel(f.key, opt)}></option>
+                    {/each}
+                </datalist>
+            {:else}
+                <select id="lv-cap-{f.key}" class="b3-select" bind:value={values[f.key]} disabled={saving} required={fieldRequired(f)} aria-invalid={fieldErrors[f.key] ? "true" : undefined} aria-describedby={fieldDescriptionIds(f)} onchange={() => onClearFieldError(f.key)}>
+                    <option value="">{t("capture.selectOptional")}</option>
+                    {#each f.options ?? [] as opt (opt)}
+                        <option value={opt}>{t(`field.${f.key}.opt.${opt}`) !== `field.${f.key}.opt.${opt}` ? t(`field.${f.key}.opt.${opt}`) : opt}</option>
+                    {/each}
+                </select>
+            {/if}
         {:else if f.key !== "name" && f.type === "relation"}
             <div id="lv-cap-chips-{f.key}" use:memberChips={{ id: `lv-cap-${f.key}`, members: plugin.settings?.members, value: values[f.key], disabled: saving, useAvItemId: true, allText: t("members.allFamily"), onChange: (v) => { values[f.key] = v; onClearFieldError(f.key); } }}></div>
         {:else if f.key !== "name" && f.type === "date"}

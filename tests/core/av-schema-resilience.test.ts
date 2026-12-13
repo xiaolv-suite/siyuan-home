@@ -409,6 +409,19 @@ describe("AV Schema Hardening & Resilience (33 ledgers)", () => {
             };
             setTransport(async (endpoint, payload: any) => {
                 if (endpoint === "/api/av/renderAttributeView") {
+                    if (payload.id === "av-members") {
+                        // H1a：成员 relation 写入前会校验 avItemId 在成员 AV 中真实存在
+                        return {
+                            code: 0, msg: "",
+                            data: {
+                                view: {
+                                    columns: [{ id: "k-name", name: "名称", type: "block" }],
+                                    rows: [{ id: "av-m1", cells: [{ keyID: "k-name", value: { type: "block", block: { content: "本人" } } }] }],
+                                    rowCount: 1,
+                                },
+                            },
+                        };
+                    }
                     return { code: 0, msg: "", data: { view: { columns: state.columns, rows: [], rowCount: 0 } } };
                 }
                 if (endpoint === "/api/av/addAttributeViewKey") {

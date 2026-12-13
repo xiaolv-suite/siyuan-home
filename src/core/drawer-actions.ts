@@ -9,6 +9,7 @@ import { localDateKey } from "./hub/rule";
 import { homeInline } from "@/libs/notice";
 import { getContactsBridge } from "@/libs/contact-picker";
 import { renderEditableFormFields } from "./record-form";
+import { validateMemberAvLinks } from "./members";
 import { formatUserKernelError } from "./siyuan-transport";
 import { loadHomeChunk } from "./home-chunks/loader";
 
@@ -365,6 +366,27 @@ export function renderDrawerEditMode(options: RenderDrawerEditModeOptions): void
         })();
 
         try {
+            // H1a：成员 relation 先整体校验，失效 avItemId 一律不写进台账（能按姓名唯一解析则替换）
+            const memberLinkPlan = new Map<string, string[]>();
+            for (const e of inputs) {
+                if (e.type !== "relation" || e.colKey !== "member") continue;
+                const raw = e.get();
+                const linkIds = (Array.isArray(raw) ? raw.map(String) : raw ? [String(raw)] : []).filter(Boolean);
+                const original = rawFromValueFn("relation", row.cells[e.keyID]);
+                const originalIds = (Array.isArray(original) ? original.map(String) : []).filter(Boolean);
+                // 只有会真正写回的成员字段才校验；未改动的旧值保持原样，不阻断其它字段保存
+                if (JSON.stringify([...linkIds].sort()) === JSON.stringify([...originalIds].sort())) continue;
+                const check = await validateMemberAvLinks(plugin, linkIds);
+                if (!check.ok) {
+                    errorBox.textContent = check.error || t("ledger.memberLinkInvalid");
+                    errorBox.style.display = "block";
+                    save.disabled = false;
+                    if (cancel) cancel.disabled = false;
+                    return;
+                }
+                memberLinkPlan.set(e.colKey, check.validIds);
+            }
+
             for (const e of inputs) {
                 const effectiveType = e.colKey === "name" ? "block" : e.type;
                 const v = e.get();
@@ -382,8 +404,11 @@ export function renderDrawerEditMode(options: RenderDrawerEditModeOptions): void
                     const binding = effectiveType === "block"
                         ? extractPrimaryBlockBinding(row.cells[e.keyID], row.itemID)
                         : undefined;
+                    const linkIds = e.colKey === "member" && memberLinkPlan.has(e.colKey)
+                        ? memberLinkPlan.get(e.colKey)!
+                        : (Array.isArray(v) ? v.map(String) : v ? [String(v)] : []).filter(Boolean);
                     const nextCell = e.type === "relation"
-                        ? { type: "relation", relation: { blockIDs: (Array.isArray(v) ? v.map(String) : v ? [String(v)] : []).filter(Boolean), contents: null } }
+                        ? { type: "relation", relation: { blockIDs: linkIds, contents: null } }
                         : cellValue(effectiveType, v, {
                             itemID: row.itemID,
                             keyID: e.keyID,
@@ -589,7 +614,11 @@ export function bindDrawerRowOperations(options: BindDrawerRowOperationsOptions)
                         },
                         entries: [{ row, title: deletedTitle }],
                         idempotencyKey: `ledger:delete:${ref.avId!}:${row.itemID}:${Date.now()}`,
+                        confirmReferenced: (summary) => new Promise<boolean>((resolve) => {
+                            confirm(t("ledger.deleteRefTitle"), t("ledger.deleteRefBody").replace("${refs}", summary), () => resolve(true), () => resolve(false));
+                        }),
                     });
+                    if (delRes.cancelled) return;
                     followupErrors = delRes.followupErrors;
                 } catch (e) {
                     showMessageFn(t("ledger.delFailed").replace("${msg}", errMsg(e)), 6000, "error");

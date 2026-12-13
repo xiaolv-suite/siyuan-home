@@ -6,7 +6,7 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { setTransport } from "@/core/siyuan";
 import {
     addMember, updateMember, reorderMembers, syncMembersToAv, backfillMemberLinks,
-    reassignMemberRows,
+    reassignMemberRows, relinkStaleMember, clearStaleMemberLink,
 } from "@/core/members";
 import { defaultSettings } from "@/core/settings";
 import type { HomeSettings, FamilyMember } from "@/types";
@@ -341,20 +341,52 @@ describe("backfillMemberLinks（D06）", () => {
         expect(st.members.find((m) => m.name === "同名")!.avItemId).toBeUndefined(); // 不静默共用行
     });
 
-    it("已有 avItemId 但行已删 → 清除关联进 stale；重复运行不新增成员", async () => {
+    it("已有 avItemId 但行已删 → 标记 staleAvItemId、不静默清空；重复运行不新增成员", async () => {
         const av = fakeAv();
         const { plugin } = memoryPlugin();
         const st = settings([]);
         const m = member({ name: "会失效" });
         await addMember(plugin, st, m);
-        expect(m.avItemId).toBeTruthy();
-        av.rows.delete(m.avItemId!); // 模拟台账行被删
+        const staleId = m.avItemId;
+        expect(staleId).toBeTruthy();
+        av.rows.delete(staleId!); // 模拟台账行被删
         const res1 = await backfillMemberLinks(plugin, st);
         expect(res1.stale).toEqual(["会失效"]);
-        expect(m.avItemId).toBeUndefined();
+        // H1a：原 ID 保留（不静默清空），打上 staleAvItemId 供成员页显式重新关联
+        expect(m.avItemId).toBe(staleId);
+        expect(m.staleAvItemId).toBe(staleId);
         const res2 = await backfillMemberLinks(plugin, st); // 再跑一遍：不误回填（行已不在）
         expect(res2.linked).toHaveLength(0);
         expect(st.members).toHaveLength(1);
+        expect(m.avItemId).toBe(staleId);
+        expect(m.staleAvItemId).toBe(staleId);
+    });
+
+    it("显式重新关联/清除失效关联：只有用户操作才会改/清 avItemId", async () => {
+        const av = fakeAv();
+        const { plugin } = memoryPlugin();
+        const st = settings([]);
+        const m = member({ name: "会失效" });
+        await addMember(plugin, st, m);
+        const staleId = m.avItemId!;
+        av.rows.delete(staleId);
+        await backfillMemberLinks(plugin, st);
+        expect(m.staleAvItemId).toBe(staleId);
+
+        // 台账里人工补了同名行 → 重新关联换成新行，旧标记清除
+        av.rows.set("row-manual", { [COLS.name]: { text: { content: "会失效" } } });
+        const relinked = await relinkStaleMember(plugin, st, m.id);
+        expect(relinked.ok, JSON.stringify(relinked)).toBe(true);
+        expect(m.avItemId).toBe("row-manual");
+        expect(m.staleAvItemId).toBeUndefined();
+
+        // 再次失效后，显式清除才把 avItemId 置空
+        av.rows.delete("row-manual");
+        await backfillMemberLinks(plugin, st);
+        expect(m.avItemId).toBe("row-manual");
+        expect(await clearStaleMemberLink(plugin, st, m.id)).toBe(true);
+        expect(m.avItemId).toBeUndefined();
+        expect(m.staleAvItemId).toBeUndefined();
     });
 });
 

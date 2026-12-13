@@ -838,7 +838,7 @@ describe("v4.2 Wave 2 小驴管家一物一档 .sy + 3步无损迁移 + 双栈�
         // 从回收站一键双栈还原
         const restoreRes = await restoreTrashItem(plugin as any, "row-m1");
         expect(restoreRes.success).toBe(true);
-        expect(restoreRes.restoredRowId).toBeTruthy();
+        expect(restoreRes.restoredRowId).toBe("row-m1"); // H1a：恢复复用原行 ID，避免跨表 relation 断链
         expect(restoreRes.restoredDocId).toBeTruthy();
         const restoredDoc = harness.docs.get(restoreRes.restoredDocId!)!;
         expect(restoredDoc.markdown).toContain("手写用药备注：需做青霉素皮试");

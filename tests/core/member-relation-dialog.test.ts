@@ -1,7 +1,16 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 vi.mock("@/core/dialog-a11y", () => ({ bindDialogA11y: vi.fn() }));
-vi.mock("@/core/siyuan", () => ({ setCellResilient: vi.fn() }));
+vi.mock("@/core/siyuan", () => ({
+    setCellResilient: vi.fn(),
+    renderLedgerAll: vi.fn().mockResolvedValue({
+        complete: true,
+        rows: [
+            { itemID: "mem-1", cells: { m_name: { text: { content: "爸爸" } } } },
+            { itemID: "mem-2", cells: { m_name: { text: { content: "妈妈" } } } },
+        ],
+    }),
+}));
 
 import { setCellResilient } from "@/core/siyuan";
 import { openMemberRelationDialog } from "@/core/batch-dialog";
@@ -78,7 +87,12 @@ function openPicker(currentIds: string[], onSaved = vi.fn().mockResolvedValue(un
         itemID: "row-1",
         currentIds,
         avId: "av-1",
-        plugin: { settings: { members: memberList } },
+        plugin: {
+            settings: {
+                members: memberList,
+                dbRefs: { members: { avId: "av-members", columns: { name: "m_name" } } },
+            },
+        },
         moduleId: "assets-real",
         ref: { avId: "av-1", columns: { member: "c_member" } },
         colKey: "member",
@@ -141,5 +155,30 @@ describe("member-relation-dialog (详情抽屉单行成员选择器)", () => {
         await saveBtn.onclick();
         expect(setCellResilient).not.toHaveBeenCalled();
         expect(onSaved).not.toHaveBeenCalled();
+    });
+
+    it("失效 avItemId 按姓名唯一解析后写入有效行 ID（不把失效 ID 写进台账）", async () => {
+        const { host, saveBtn } = openPicker(
+            [],
+            undefined,
+            [{ id: "m1", name: "爸爸", role: "adult", avItemId: "mem-stale" }],
+        );
+        host.children[1].onclick(); // 选中该失效成员 → 触发保存差异
+        await saveBtn.onclick();
+        expect(setCellResilient).toHaveBeenCalledWith(expect.objectContaining({
+            value: { type: "relation", relation: { blockIDs: ["mem-1"], contents: null } },
+        }));
+    });
+
+    it("无法按姓名解析的失效 avItemId 明确报错且绝不写 relation", async () => {
+        const { host, saveBtn, showMessageFn } = openPicker(
+            [],
+            undefined,
+            [{ id: "m3", name: "查无此人", role: "adult", avItemId: "mem-ghost" }],
+        );
+        host.children[1].onclick();
+        await saveBtn.onclick();
+        expect(setCellResilient).not.toHaveBeenCalled();
+        expect(showMessageFn).toHaveBeenCalledWith(expect.stringContaining("成员关联已失效"), 5000, "error");
     });
 });

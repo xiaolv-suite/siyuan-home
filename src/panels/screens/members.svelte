@@ -3,7 +3,7 @@
     import { Dialog } from "siyuan";
     import { homeNotify as showMessage } from "@/libs/notice";
     import { confirm } from "@/libs/dialog";
-    import { removeMember } from "@/core/members";
+    import { clearStaleMemberLink, relinkStaleMember, removeMember } from "@/core/members";
     import { renderLedgerAll, setCellResilient, uploadAsset } from "@/core/siyuan";
     import { openNativeAssetPicker } from "@/libs/lv-notice-kit";
     import type { HomePluginLike } from "@/types/plugin";
@@ -339,6 +339,32 @@
         });
     }
 
+    // H1a：失效成员关联不静默清空，由用户显式「重新关联」或「清除失效关联」
+    async function relinkStale(m: FamilyMember) {
+        await runMemberAction(m.id, async () => {
+            const res = await relinkStaleMember(plugin as any, plugin.settings, m.id);
+            if (!res.ok) {
+                showMessage(res.error || t("members.relinkFailed"), 6000, "error");
+                return;
+            }
+            orderVersion += 1;
+            await plugin.refreshHub?.(["members"], true);
+            showMessage(t("members.relinkDone").replace("${name}", m.name), 3000, "info");
+        });
+    }
+    function clearStale(m: FamilyMember) {
+        if (guardGuestWrite()) return;
+        confirm(t("members.clearStaleTitle"), t("members.clearStaleBody").replace("${name}", m.name), async () => {
+            try {
+                const cleared = await clearStaleMemberLink(plugin as any, plugin.settings, m.id);
+                orderVersion += 1;
+                if (cleared) showMessage(t("members.clearStaleDone"), 2500, "info");
+            } catch (e) {
+                showMessage(t("ledger.saveFailed").replace("${msg}", errText(e)), 5000, "error");
+            }
+        });
+    }
+
     // D05 成员编辑：点"编辑"填入顶部表单，保存走 updateMember（av 行按 avItemId 精确写回）
     let name = $state("");
     let role = $state<import("@/types").MemberRole>("self");
@@ -657,6 +683,8 @@
                 actionBusy={memberActionBusy.has(m.id)}
                 onToggleExpand={() => toggleExpand(m.id)}
                 onStartEdit={() => startEdit(m)}
+                onRelinkStale={() => void relinkStale(m)}
+                onClearStale={() => clearStale(m)}
                 onPickAvatar={() => pickAvatar(m)}
                 onPickAssetAvatar={() => void pickAssetAvatar(m)}
                 onOpenAssetTimeline={() => void openMemberAssetTimeline(m)}

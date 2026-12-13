@@ -222,6 +222,7 @@ export async function openAmbiguityDialog(
                 const m = plugin.settings.members.find((x: any) => x.id === a.memberId);
                 if (m) {
                     m.avItemId = pick;
+                    m.staleAvItemId = undefined;
                     m.avRowCreatePending = undefined;
                     m.syncError = undefined;
                     applied++;

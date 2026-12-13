@@ -191,12 +191,100 @@ export interface DeleteToTrashEntry {
     title: string;
 }
 
+export interface LedgerRowReferenceHit {
+    moduleId: string;
+    colKey: string;
+    count: number;
+}
+
+export interface LedgerReferenceScan {
+    hits: LedgerRowReferenceHit[];
+    /** 无法读取的模块（引用检查未完成，需用户显式确认后才能继续删除） */
+    readErrors: string[];
+}
+
+export class LedgerRowReferencedError extends Error {
+    readonly references: LedgerRowReferenceHit[];
+    readonly readErrors: string[];
+    constructor(references: LedgerRowReferenceHit[], readErrors: string[], message: string) {
+        super(message);
+        this.name = "LedgerRowReferencedError";
+        this.references = references;
+        this.readErrors = readErrors;
+    }
+}
+
+export function formatLedgerReferenceSummary(hits: LedgerRowReferenceHit[], readErrors: string[] = []): string {
+    const parts = hits.map((hit) => `${hit.moduleId}.${hit.colKey} ×${hit.count}`);
+    if (readErrors.length > 0) parts.push(`以下模块读取失败：${readErrors.join("；")}`);
+    return parts.join("、");
+}
+
+/**
+ * 删除前引用扫描（H1a）：遍历 settings.dbRefs 中所有已建库台账的 relation 单元格，
+ * 以及 settings.members 的成员行绑定，找出仍指向待删行的引用。
+ * 任一模块读取失败也会记录，由调用方决定是否继续（默认阻断）。
+ */
+export async function findLedgerRowReferences(plugin: any, targetIds: string[]): Promise<LedgerReferenceScan> {
+    const ids = new Set((Array.isArray(targetIds) ? targetIds : []).map(String).filter(Boolean));
+    const hits: LedgerRowReferenceHit[] = [];
+    const readErrors: string[] = [];
+    if (ids.size === 0) return { hits, readErrors };
+    const agg = new Map<string, LedgerRowReferenceHit>();
+
+    const refs = (plugin?.settings?.dbRefs ?? {}) as Record<string, { avId?: string; avBlockId?: string; columns?: Record<string, string> }>;
+    for (const [moduleId, ref] of Object.entries(refs)) {
+        if (!ref?.avId) continue;
+        let read;
+        try {
+            read = await renderLedgerAll(ref.avId, 200, ref.avBlockId ? { blockID: ref.avBlockId } : undefined);
+        } catch (error) {
+            readErrors.push(`${moduleId}（${error instanceof Error ? error.message : String(error)}）`);
+            continue;
+        }
+        if (!read.complete) {
+            readErrors.push(`${moduleId}（读取不完整）`);
+            continue;
+        }
+        const colKeyById = new Map<string, string>();
+        for (const [colKey, colId] of Object.entries(ref.columns ?? {})) {
+            if (colId) colKeyById.set(String(colId), colKey);
+        }
+        for (const row of read.rows) {
+            for (const [colId, cell] of Object.entries(row.cells ?? {})) {
+                const blockIDs: unknown = (cell as any)?.relation?.blockIDs;
+                if (!Array.isArray(blockIDs)) continue;
+                if (!blockIDs.some((id) => typeof id === "string" && ids.has(id))) continue;
+                const colKey = colKeyById.get(String(colId)) || String(colId);
+                const key = `${moduleId}:${colKey}`;
+                const hit = agg.get(key) ?? { moduleId, colKey, count: 0 };
+                hit.count++;
+                agg.set(key, hit);
+            }
+        }
+    }
+
+    // 成员设置侧绑定也算引用：删除成员台账行前必须让用户知情
+    const members: any[] = Array.isArray(plugin?.settings?.members) ? plugin.settings.members : [];
+    const memberLinks = members.filter((m) => (m?.avItemId && ids.has(String(m.avItemId))) || (m?.staleAvItemId && ids.has(String(m.staleAvItemId))));
+    if (memberLinks.length > 0) {
+        agg.set("members:settings", { moduleId: "members", colKey: "settings", count: memberLinks.length });
+    }
+
+    hits.push(...agg.values());
+    return { hits, readErrors };
+}
+
 export interface SnapshotAndDeleteOptions {
     plugin: any;
     moduleId: string;
     ref: { avId: string; docId?: string; notebook?: string; columns?: Record<string, string> };
     entries: DeleteToTrashEntry[];
     idempotencyKey?: string;
+    /** 用户已确认继续删除（跳过引用阻断；恢复仍会保留快照） */
+    allowReferenced?: boolean;
+    /** 发现引用或读取失败时向用户确认；返回 false 则取消删除 */
+    confirmReferenced?: (summary: string) => Promise<boolean> | boolean;
 }
 
 /**
@@ -210,6 +298,7 @@ export async function snapshotAndDeleteLedgerRows(
     deletedCount: number;
     snapshots: TrashItem[];
     followupErrors: string[];
+    cancelled?: boolean;
 }> {
     const { plugin, moduleId, ref, entries, idempotencyKey } = options;
     if (plugin?.runtime?.guestModeActive) {
@@ -220,6 +309,21 @@ export async function snapshotAndDeleteLedgerRows(
     }
 
     const targetIds = entries.map((e) => e.row.itemID).filter(Boolean);
+
+    // H1a：删行前检查其它台账 relation / 成员设置引用；默认阻断，用户确认后才继续
+    if (!options.allowReferenced && targetIds.length > 0) {
+        const scan = await findLedgerRowReferences(plugin, targetIds);
+        if (scan.hits.length > 0 || scan.readErrors.length > 0) {
+            const summary = formatLedgerReferenceSummary(scan.hits, scan.readErrors);
+            if (!options.confirmReferenced) {
+                throw new LedgerRowReferencedError(scan.hits, scan.readErrors, `删除已拦截：${summary}`);
+            }
+            const approved = await options.confirmReferenced(summary);
+            if (!approved) {
+                return { deletedCount: 0, snapshots: [], followupErrors: [], cancelled: true };
+            }
+        }
+    }
     let currentLogs: Record<string, any> = {};
     if (typeof plugin?.loadData === "function") {
         try {
@@ -368,6 +472,8 @@ export interface RestoreTrashResult {
     restoredRowId?: string;
     restoredDocId?: string;
     error?: string;
+    /** 非阻断提示：原行 ID 未能复用，跨表引用可能断链（H1b 迁移会做 IdRemap） */
+    warning?: string;
 }
 
 const inFlightTrashRestores = new WeakMap<object, Set<string>>();
@@ -441,7 +547,8 @@ export async function restoreTrashItem(
             ? { ...item.pendingRestore }
             : {
                 opNonce: `${Date.now()}:${Math.random().toString(36).slice(2, 8)}`,
-                desiredItemID: newSiYuanId(),
+                // H1a：恢复优先复用原行 ID，避免其它台账 relation 仍指向旧 ID 时断链
+                desiredItemID: item.id || newSiYuanId(),
             };
         const opNonce = pending.opNonce;
         const desiredItemID = pending.itemID || pending.desiredItemID;
@@ -537,10 +644,17 @@ export async function restoreTrashItem(
         }
 
         if (!newRowId) {
-            newRowId = await addDetachedRow(dbRef.avId, title, {
-                idempotencyKey: `trash:restore:${item.id}:${opNonce}`,
-                rowIdentity: { avID: dbRef.avId, desiredItemID, before: [], submitted: false },
-            });
+            // 原行 ID 若仍在 AV 中（删除未落盘/重复恢复），直接复用，避免新增副本
+            try {
+                const live = await renderLedgerAll(dbRef.avId, 200, { blockID: dbRef.avBlockId });
+                if (live.rows.some((r) => r.itemID === desiredItemID)) newRowId = desiredItemID;
+            } catch { /* 读取失败时交给 addDetachedRow 自身的身份核对 */ }
+            if (!newRowId) {
+                newRowId = await addDetachedRow(dbRef.avId, title, {
+                    idempotencyKey: `trash:restore:${item.id}:${opNonce}`,
+                    rowIdentity: { avID: dbRef.avId, desiredItemID, before: [], submitted: false },
+                });
+            }
         }
         if (newRowId && pending.itemID !== newRowId) {
             pending.itemID = newRowId;
@@ -659,10 +773,14 @@ export async function restoreTrashItem(
         }
         try { await plugin.refreshHub?.([item.moduleId], true); } catch { /* ignore */ }
 
+        const idRemapped = Boolean(item.id && newRowId !== item.id);
         return {
             success: true,
             restoredRowId: newRowId,
             ...(restoredDocId ? { restoredDocId } : {}),
+            ...(idRemapped
+                ? { warning: `原行 ID ${item.id} 未能复用（内核返回 ${newRowId}），其它台账对旧 ID 的引用可能断链，请在恢复后核对关联。` }
+                : {}),
         };
     } catch (e) {
         if (e instanceof RowIdentityPendingError) {

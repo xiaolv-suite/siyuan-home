@@ -39,6 +39,11 @@ export interface FamilyMember {
     sex?: "male" | "female";
     /** members 台账行的 itemID（addMember 建行后回填；成员过滤/下钻的关联键） */
     avItemId?: string;
+    /**
+     * 回填时发现 avItemId 在成员台账中已失效（行被删/AV 重建）时的原关联 ID。
+     * H1a：不静默清空 avItemId，改为保留并在此标记，成员设置页可见，需用户显式「重新关联」或「清除失效关联」。
+     */
+    staleAvItemId?: string;
     /** 成员一物一档绑定文档 ID（isDetached:false 绑定后回填） */
     entityDocId?: string;
     /** 最近一次台账行同步失败的摘要（D05：可见可重试；成功后清除） */

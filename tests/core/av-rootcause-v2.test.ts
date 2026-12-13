@@ -76,6 +76,7 @@ describe("msg#3265 四处实锤根因全覆盖单测 (Wave 2 Pilot 1)", () => {
         const orphanRows = [
             { id: "row-orphan-1", cells: [{ keyID: "k-old-name", value: { type: "block", block: { id: "row-orphan-1", content: "孤立车辆A" } } }] },
         ];
+        const liveRows: any[] = [];
         const appendedBatches: any[] = [];
 
         setTransport(async (endpoint, payload: any) => {
@@ -103,11 +104,25 @@ describe("msg#3265 四处实锤根因全覆盖单测 (Wave 2 Pilot 1)", () => {
                 return {
                     code: 0,
                     msg: "",
-                    data: { view: { columns: [{ id: "k-new-name", name: "名称", type: "block" }], rows: [], rowCount: 0 } },
+                    data: {
+                        view: {
+                            columns: [{ id: "k-new-name", name: "名称", type: "block" }],
+                            rows: liveRows,
+                            rowCount: liveRows.length,
+                        },
+                    },
                 };
             }
             if (endpoint === "/api/av/appendAttributeViewDetachedBlocksWithValues") {
                 appendedBatches.push(payload);
+                // 模拟内核落盘：迁移后可见 AV 能回读到新行
+                for (const cells of payload.blocksValues ?? []) {
+                    const pk = cells.find((c: any) => c.keyID === "k-new-name");
+                    liveRows.push({
+                        id: pk?.itemID ?? `row-${liveRows.length + 1}`,
+                        cells: cells.map((c: any) => ({ keyID: c.keyID, value: c })),
+                    });
+                }
                 return { code: 0, msg: "", data: {} };
             }
             return { code: 0, msg: "", data: {} };
@@ -128,6 +143,70 @@ describe("msg#3265 四处实锤根因全覆盖单测 (Wave 2 Pilot 1)", () => {
         expect(healed).toEqual({ migratedRows: 1, newAvId: "av-live-visible", newAvBlockId: "blk-live-1" });
         expect(tornRef.avId).toBe("av-live-visible");
         expect(appendedBatches).toHaveLength(1);
+    });
+
+    it("2b. 迁移写入失败绝不改绑：保留原 avId 并留下可读 provisionError", async () => {
+        setTransport(async (endpoint, payload: any) => {
+            if (endpoint === "/api/block/getBlockDOM") {
+                return {
+                    code: 0,
+                    msg: "",
+                    data: { id: "blk-live-1", dom: `<div data-type="NodeAttributeView" data-av-id="av-live-visible"></div>` },
+                };
+            }
+            if (endpoint === "/api/query/sql") {
+                return { code: 0, msg: "", data: [{ id: "blk-live-1", root_id: "doc-1", markdown: "" }] };
+            }
+            if (endpoint === "/api/av/renderAttributeView") {
+                if (payload.id === "av-orphan-stale") {
+                    return { code: 0, msg: "", data: { view: { columns: [{ id: "k-old-name", name: "名称", type: "block" }], rows: [{ id: "row-o1", cells: [{ keyID: "k-old-name", value: { type: "block", block: { content: "孤立行" } } }] }], rowCount: 1 } } };
+                }
+                return { code: 0, msg: "", data: { view: { columns: [{ id: "k-new-name", name: "名称", type: "block" }], rows: [], rowCount: 0 } } };
+            }
+            if (endpoint === "/api/av/appendAttributeViewDetachedBlocksWithValues") {
+                return { code: -1, msg: "append rejected", data: null };
+            }
+            return { code: 0, msg: "", data: {} };
+        });
+
+        const tornRef: any = { docId: "doc-1", avId: "av-orphan-stale", avBlockId: "blk-live-1", columns: { name: "k-old-name" } };
+        const healed = await reconcileTornAvRef(tornRef);
+        expect(healed).toBeNull();
+        expect(tornRef.avId).toBe("av-orphan-stale");
+        expect(tornRef.avBlockId).toBe("blk-live-1");
+        expect(String(tornRef.provisionError)).toContain("撕裂 AV 迁移失败");
+    });
+
+    it("2c. 迁移后回读验真失败绝不改绑（不静默）", async () => {
+        setTransport(async (endpoint, payload: any) => {
+            if (endpoint === "/api/block/getBlockDOM") {
+                return {
+                    code: 0,
+                    msg: "",
+                    data: { id: payload.id, dom: `<div data-type="NodeAttributeView" data-av-id="av-live-visible"></div>` },
+                };
+            }
+            if (endpoint === "/api/query/sql") {
+                return { code: 0, msg: "", data: [{ id: "blk-live-1", root_id: "doc-1", markdown: "" }] };
+            }
+            if (endpoint === "/api/av/renderAttributeView") {
+                if (payload.id === "av-orphan-stale") {
+                    return { code: 0, msg: "", data: { view: { columns: [{ id: "k-old-name", name: "名称", type: "block" }], rows: [{ id: "row-o1", cells: [{ keyID: "k-old-name", value: { type: "block", block: { content: "孤立行" } } }] }], rowCount: 1 } } };
+                }
+                // 模拟内核写入丢失：回读仍为空
+                return { code: 0, msg: "", data: { view: { columns: [{ id: "k-new-name", name: "名称", type: "block" }], rows: [], rowCount: 0 } } };
+            }
+            if (endpoint === "/api/av/appendAttributeViewDetachedBlocksWithValues") {
+                return { code: 0, msg: "", data: {} };
+            }
+            return { code: 0, msg: "", data: {} };
+        });
+
+        const tornRef: any = { docId: "doc-1", avId: "av-orphan-stale", avBlockId: "blk-live-1", columns: { name: "k-old-name" } };
+        const healed = await reconcileTornAvRef(tornRef);
+        expect(healed).toBeNull();
+        expect(tornRef.avId).toBe("av-orphan-stale");
+        expect(String(tornRef.provisionError)).toContain("回读未找到迁移行");
     });
 
     it("3. findLedgerDoc 排除 (冲突 副本", async () => {

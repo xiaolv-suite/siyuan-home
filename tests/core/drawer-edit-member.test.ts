@@ -2,6 +2,13 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 
 vi.mock("@/core/siyuan", () => ({
     setCellResilient: vi.fn().mockResolvedValue({ keyID: "c_member", healed: false }),
+    renderLedgerAll: vi.fn().mockResolvedValue({
+        complete: true,
+        rows: [
+            { itemID: "mem-1", cells: { m_name: { text: { content: "爸爸" } } } },
+            { itemID: "mem-2", cells: { m_name: { text: { content: "妈妈" } } } },
+        ],
+    }),
 }));
 
 import { setCellResilient } from "@/core/siyuan";
@@ -74,6 +81,7 @@ describe("drawer edit mode (编辑全部) 成员关系字段", () => {
                         { id: "m1", name: "爸爸", role: "adult", avItemId: "mem-1" },
                         { id: "m2", name: "妈妈", role: "adult", avItemId: "mem-2" },
                     ],
+                    dbRefs: { members: { avId: "av-members", columns: { name: "m_name" } } },
                 },
                 runtime: {},
                 refreshHub: vi.fn(),
@@ -110,5 +118,70 @@ describe("drawer edit mode (编辑全部) 成员关系字段", () => {
         }));
         expect(onReload).toHaveBeenCalled();
         expect(showMessageFn).toHaveBeenCalledWith("ledger.editSaved", 2500, "info");
+    });
+
+    it("失效成员 ID 无法按姓名解析时阻止整次保存，绝不写 relation", async () => {
+        (setCellResilient as any).mockClear();
+        (globalThis as any).document = { createElement: (tag: string) => makeEl(tag) };
+        const body = makeEl();
+        const save = makeEl("button");
+        const cancel = makeEl("button");
+        const dlg = {
+            element: {
+                querySelector: (sel: string) => sel === "#lv-detail-edit"
+                    ? save
+                    : sel === "#lv-detail-close"
+                        ? cancel
+                        : null,
+            },
+            destroy: vi.fn(),
+        };
+        const showMessageFn = vi.fn();
+        renderDrawerEditMode({
+            body,
+            dlg,
+            row: {
+                itemID: "row-1",
+                cells: { c_member: { type: "relation", relation: { blockIDs: ["mem-ghost"] } } },
+            },
+            ref: { avId: "av-1", columns: { member: "c_member" } },
+            active: "assets-real",
+            schemaCols: [{ key: "member", name: "成员", type: "relation" }],
+            plugin: {
+                settings: {
+                    members: [
+                        { id: "m1", name: "爸爸", role: "adult", avItemId: "mem-1" },
+                        { id: "m3", name: "查无此人", role: "adult", avItemId: "mem-ghost" },
+                    ],
+                    dbRefs: { members: { avId: "av-members", columns: { name: "m_name" } } },
+                },
+                runtime: {},
+                refreshHub: vi.fn(),
+            },
+            t: (k: string) => k,
+            rawFromValueFn: (type: string, cell: any) => type === "relation"
+                ? (cell?.relation?.blockIDs ?? [])
+                : (cell?.text?.content ?? ""),
+            showMessageFn,
+            onCancel: vi.fn(),
+            onReload: vi.fn().mockResolvedValue(undefined),
+        });
+
+        const chipsHost = (function find(node: any): any {
+            const children = node?.children ?? [];
+            if (children.length >= 2 && children[1]?.textContent?.includes("爸爸")) return node;
+            for (const child of children) {
+                const hit = find(child);
+                if (hit) return hit;
+            }
+            return null;
+        })(body);
+        chipsHost.children[1].onclick();
+
+        await save.onclick();
+        expect(setCellResilient).not.toHaveBeenCalled();
+        const errorBox = body.children.find((child: any) => child.className === "lv-record-error");
+        expect(errorBox?.textContent).toContain("成员关联已失效");
+        expect(errorBox?.style.display).toBe("block");
     });
 });

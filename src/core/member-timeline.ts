@@ -13,6 +13,16 @@ import { bindDialogA11y } from "./dialog-a11y";
 export type AssetModuleType = "certs" | "contracts";
 export type AssetNodeStatus = "valid" | "expiring_soon" | "expired" | "terminated";
 
+/**
+ * 「未指定成员」时间轴范围（H1a）：无成员 relation 的行归入此桶，
+ * 不再泄漏进每个成员的个人视图。空字符串按未指定处理，保持纯函数调用兼容。
+ */
+export const UNASSIGNED_MEMBER_SCOPE = "__unassigned__";
+
+export function isUnassignedMemberScope(memberAvItemId: string | undefined | null): boolean {
+    return !memberAvItemId || memberAvItemId === UNASSIGNED_MEMBER_SCOPE;
+}
+
 export interface MemberTimelineNode {
     id: string;
     module: AssetModuleType;
@@ -40,6 +50,10 @@ export interface MemberTimelineReport {
     totalContractsCount: number;
     activeContractsCount: number;
     totalDepositAmount: number;
+    /** 未指定成员、未计入本视图的证件数（H1a：归属到「未指定」桶） */
+    unassignedCertsCount: number;
+    /** 未指定成员、未计入本视图的合同数 */
+    unassignedContractsCount: number;
     timeline: MemberTimelineNode[];
 }
 
@@ -110,27 +124,35 @@ export function buildMemberAssetTimeline(
     const today = options?.today || getTodayStr();
     const warnDays = options?.expiringDaysThreshold ?? 90;
     const timeline: MemberTimelineNode[] = [];
+    const unassignedScope = isUnassignedMemberScope(memberAvItemId);
 
     let totalCerts = 0;
     let validCerts = 0;
     let expiringCerts = 0;
     let expiredCerts = 0;
+    let unassignedCerts = 0;
 
     let totalContracts = 0;
     let activeContracts = 0;
     let totalDeposit = 0;
+    let unassignedContracts = 0;
 
     // 1. 处理该成员的证件行 (certs)
     if (Array.isArray(certRows) && certCols) {
         for (const row of certRows) {
-            // 校验是否归属该成员
-            const relBlock = certCols.member ? cellRelationBlockId(row.cells[certCols.member]) : undefined;
-            if (memberAvItemId && relBlock && relBlock !== memberAvItemId) {
-                continue;
-            }
-
             const title = (certCols.name && cellText(row.cells[certCols.name])) || "";
             if (!title || title === "—") continue;
+
+            // 校验是否归属该成员：未指定成员的行只进「未指定」桶，绝不泄漏进每个成员视图
+            const relBlock = certCols.member ? cellRelationBlockId(row.cells[certCols.member]) : undefined;
+            if (!relBlock) {
+                unassignedCerts++;
+                if (!unassignedScope) continue;
+            } else if (unassignedScope) {
+                continue;
+            } else if (relBlock !== memberAvItemId) {
+                continue;
+            }
 
             totalCerts++;
             const category = certCols.category ? cellText(row.cells[certCols.category]) : undefined;
@@ -192,13 +214,18 @@ export function buildMemberAssetTimeline(
     // 2. 处理该成员的合同协议行 (contracts)
     if (Array.isArray(contractRows) && contractCols) {
         for (const row of contractRows) {
-            const relBlock = contractCols.member ? cellRelationBlockId(row.cells[contractCols.member]) : undefined;
-            if (memberAvItemId && relBlock && relBlock !== memberAvItemId) {
-                continue;
-            }
-
             const title = (contractCols.name && cellText(row.cells[contractCols.name])) || "";
             if (!title || title === "—") continue;
+
+            const relBlock = contractCols.member ? cellRelationBlockId(row.cells[contractCols.member]) : undefined;
+            if (!relBlock) {
+                unassignedContracts++;
+                if (!unassignedScope) continue;
+            } else if (unassignedScope) {
+                continue;
+            } else if (relBlock !== memberAvItemId) {
+                continue;
+            }
 
             totalContracts++;
             const category = contractCols.category ? cellText(row.cells[contractCols.category]) : undefined;
@@ -284,6 +311,8 @@ export function buildMemberAssetTimeline(
         totalContractsCount: totalContracts,
         activeContractsCount: activeContracts,
         totalDepositAmount: Math.round(totalDeposit * 100) / 100,
+        unassignedCertsCount: unassignedCerts,
+        unassignedContractsCount: unassignedContracts,
         timeline,
     };
 }
@@ -348,6 +377,13 @@ export async function openMemberTimelineFlow(
     }
     const certRef = plugin.settings.dbRefs?.certs;
     const contractRef = plugin.settings.dbRefs?.contracts;
+    const scope = String(m?.avItemId ?? "");
+    const unassignedScope = scope === UNASSIGNED_MEMBER_SCOPE;
+    if (!scope) {
+        // 成员没有 AV 行时不得退化成「全部行」，否则会把别人的记录显示在该成员名下
+        showMessageFn?.(t("members.timelineNoRow"), 4000, "info");
+        return;
+    }
 
     let certRows: AvRow[] = [];
     let contractRows: AvRow[] = [];
@@ -360,24 +396,44 @@ export async function openMemberTimelineFlow(
     if (contractRef?.avId) contractRows = (await reads.read("contracts", () => renderLedgerAll(contractRef.avId)))?.rows ?? [];
 
     const report = buildMemberAssetTimeline(
-        m.avItemId ?? "",
+        scope,
         certRows,
         certRef?.columns ?? {},
         contractRows,
         contractRef?.columns ?? {},
-        { memberName: m.name },
+        { memberName: unassignedScope ? t("members.unassigned") : m.name },
     );
 
+    const dialogTitle = unassignedScope
+        ? t("members.timelineUnassignedTitle")
+        : t("members.timelineTitle").replace("${name}", m.name);
+    const unassignedTotal = report.unassignedCertsCount + report.unassignedContractsCount;
+    const unassignedButton = !unassignedScope && unassignedTotal > 0
+        ? `<button class="b3-button b3-button--outline" id="lv-member-timeline-unassigned">${escapeHtml(t("members.timelineUnassigned").replace("${n}", String(unassignedTotal)))}</button>`
+        : "";
     const dlg = new DialogCls({
-        title: escapeHtml(t("members.timelineTitle").replace("${name}", m.name)),
+        title: escapeHtml(dialogTitle),
         content: `<div class="b3-dialog__content lv-dialog-scroll-body" id="lv-member-timeline-body">${modalWarningHtml(reads.failed.length ? [t("modal.readIncomplete").replace("${modules}", reads.failed.map((id) => t(`module.${id}`)).join("、"))] : [])}</div>
-<div class="b3-dialog__action"><button class="b3-button b3-button--cancel" id="lv-member-timeline-close">${t("close")}</button><button class="b3-button" id="lv-member-timeline-copy">${t("members.timelineCopy")}</button></div>`,
+<div class="b3-dialog__action"><button class="b3-button b3-button--cancel" id="lv-member-timeline-close">${t("close")}</button>${unassignedButton}<button class="b3-button" id="lv-member-timeline-copy">${t("members.timelineCopy")}</button></div>`,
         width: "min(600px, 94vw)",
     });
 
     const body = dlg.element.querySelector("#lv-member-timeline-body") as HTMLElement;
     const copyBtn = dlg.element.querySelector("#lv-member-timeline-copy") as HTMLButtonElement;
     (dlg.element.querySelector("#lv-member-timeline-close") as HTMLButtonElement).onclick = () => dlg.destroy();
+    const unassignedBtn = dlg.element.querySelector("#lv-member-timeline-unassigned") as HTMLButtonElement | null;
+    if (unassignedBtn) {
+        unassignedBtn.onclick = () => {
+            dlg.destroy();
+            void openMemberTimelineFlow(
+                { name: t("members.unassigned"), avItemId: UNASSIGNED_MEMBER_SCOPE },
+                plugin,
+                t,
+                DialogCls,
+                showMessageFn,
+            );
+        };
+    }
     bindDialogA11y({ dlg });
 
     const metrics = document.createElement("div");

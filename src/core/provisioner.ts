@@ -37,9 +37,16 @@ import {
     DEFAULT_HUB_ROOT_PATH,
 } from "./provision-common";
 import { invalidateSQLCache } from "./sql-coalescer";
+import { createKeyedSingleFlight } from "./single-flight";
 
 export * from "./provision-common";
 export * from "./provision-adoption";
+
+/**
+ * H1a：模块级建库单飞锁。启动补库与「修复模块」等入口并发时共享同一次执行，
+ * 防止同一模块同一秒重复创建 AV 或重复补列。锁键含模块与既有文档，不同模块互不阻塞。
+ */
+const moduleProvisionFlight = createKeyedSingleFlight();
 
 /**
  * D07 错误分类（保守方向：宁可不重建，不误重建）：
@@ -89,6 +96,17 @@ export async function provisionModule(
     titleI18n: string,
     opts: ProvisionOptions = {},
 ): Promise<ProvisionResult> {
+    const flightKey = `provision:${moduleId}`;
+    return moduleProvisionFlight(flightKey, () => provisionModuleInner(settings, moduleId, schema, titleI18n, opts));
+}
+
+async function provisionModuleInner(
+    settings: HomeSettings,
+    moduleId: string,
+    schema: ModuleSchema,
+    titleI18n: string,
+    opts: ProvisionOptions,
+): Promise<ProvisionResult> {
     const existing = settings.dbRefs[moduleId];
     if (existing?.docId && !existing.provisional) {
         let docMissing = false;
@@ -119,7 +137,16 @@ export async function provisionModule(
             } catch (bindErr) {
                 if (bindErr instanceof AvBindingMismatchError) {
                     if (opts.reconcileGhostColumns) {
-                        await reconcileTornAvRef(existing).catch(() => null);
+                        const healed = await reconcileTornAvRef(existing).catch(() => null);
+                        // H1a：迁移/回读验真失败绝不改绑，也不继续向孤立 AV 补列；错误留在 dbRef 上可见
+                        if (!healed && existing.provisionError) {
+                            const dbRef: DbRef = {
+                                ...existing,
+                                notebook: actualNotebook,
+                            };
+                            settings.dbRefs[moduleId] = dbRef;
+                            return { dbRef, created: false };
+                        }
                     } else {
                         const dbRef: DbRef = {
                             ...existing,

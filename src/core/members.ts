@@ -528,9 +528,13 @@ export async function backfillMemberLinks(
         }
         if (m.avItemId) {
             if (!rowIds.has(m.avItemId)) {
-                m.avItemId = undefined;
+                // H1a：失效关联不静默清空，保留原 ID 并标记，等用户显式「重新关联」或清除
+                m.staleAvItemId = m.avItemId;
                 m.syncError = "ledger row missing";
                 result.stale.push(m.name);
+                dirty = true;
+            } else if (m.staleAvItemId) {
+                m.staleAvItemId = undefined;
                 dirty = true;
             }
             continue;
@@ -538,6 +542,7 @@ export async function backfillMemberLinks(
         const cands = byName.get(m.name.trim()) ?? [];
         if (cands.length === 1) {
             m.avItemId = cands[0];
+            m.staleAvItemId = undefined;
             m.syncError = undefined;
             result.linked.push(m.name);
             dirty = true;
@@ -554,6 +559,158 @@ export async function backfillMemberLinks(
     if (dirty) await saveSettings(plugin, settings);
     return result;
 }
+
+export interface MemberAvLinkValidation {
+    ok: boolean;
+    ids: string[];
+    /** 校验后可安全写入的成员行 ID（失效项按姓名唯一解析后替换） */
+    validIds: string[];
+    /** 失效 ID → 按姓名重新解析出的有效行 ID */
+    resolved: Array<{ from: string; to: string; memberName: string }>;
+    /** 无法解析的失效 ID（含成员名，便于提示） */
+    invalid: string[];
+    error?: string;
+}
+
+/**
+ * 写入前校验成员 relation 目标（H1a）：
+ * 每个 avItemId 必须存在于当前成员 AV（settings.dbRefs.members）。
+ * 失效项只按「唯一同名成员行」解析；仍无法唯一确定时明确报错（调用方必须阻止写入），
+ * 绝不把失效 ID 写进 26 张台账。
+ */
+export async function validateMemberAvLinks(plugin: any, ids: string[]): Promise<MemberAvLinkValidation> {
+    const unique = Array.from(new Set((Array.isArray(ids) ? ids : []).map(String).filter(Boolean)));
+    const base: MemberAvLinkValidation = { ok: true, ids: unique, validIds: [], resolved: [], invalid: [] };
+    if (unique.length === 0) return base;
+
+    const ref = plugin?.settings?.dbRefs?.members;
+    if (!ref?.avId) {
+        return { ...base, ok: false, error: "成员台账尚未初始化，已阻止写入成员关联（请先完成成员建库）" };
+    }
+    let read;
+    try {
+        read = await renderLedgerAll(ref.avId, 200, ref.avBlockId ? { blockID: ref.avBlockId } : undefined);
+    } catch (error) {
+        return { ...base, ok: false, error: `成员台账读取失败，已阻止写入成员关联：${errText(error)}` };
+    }
+    if (!read.complete) {
+        return { ...base, ok: false, error: "成员台账未完整读取，已阻止写入成员关联" };
+    }
+
+    const live = new Set(read.rows.map((row) => row.itemID));
+    const nameKey = ref.columns?.name;
+    const byName = new Map<string, string[]>();
+    if (nameKey) {
+        for (const row of read.rows) {
+            const name = cellText(row, nameKey);
+            if (!name) continue;
+            byName.set(name, [...(byName.get(name) ?? []), row.itemID]);
+        }
+    }
+    const members: FamilyMember[] = Array.isArray(plugin?.settings?.members) ? plugin.settings.members : [];
+    const validIds: string[] = [];
+    const resolved: MemberAvLinkValidation["resolved"] = [];
+    const invalid: string[] = [];
+
+    for (const id of unique) {
+        if (live.has(id)) {
+            if (!validIds.includes(id)) validIds.push(id);
+            continue;
+        }
+        const linked = members.filter((m) => m.avItemId === id || m.staleAvItemId === id);
+        const memberName = linked.length === 1 ? String(linked[0].name ?? "").trim() : "";
+        const candidates = memberName ? (byName.get(memberName) ?? []) : [];
+        if (candidates.length === 1) {
+            if (!validIds.includes(candidates[0])) validIds.push(candidates[0]);
+            resolved.push({ from: id, to: candidates[0], memberName });
+        } else {
+            invalid.push(memberName ? `${memberName}（${id}）` : id);
+        }
+    }
+
+    if (invalid.length > 0) {
+        return {
+            ...base,
+            ok: false,
+            validIds,
+            resolved,
+            invalid,
+            error: `成员关联已失效且无法按姓名唯一解析：${invalid.join("、")}；已阻止写入，请到成员设置页重新关联后再保存`,
+        };
+    }
+    return { ...base, ok: true, validIds, resolved };
+}
+
+const STALE_MEMBER_LINK_MESSAGE = "成员台账行已失效；请在成员设置页点「重新关联」或「清除失效关联」";
+
+/** 显式「重新关联」：按成员姓名在成员台账中唯一匹配后恢复关联（不自动清空原 ID）。 */
+export async function relinkStaleMember(
+    plugin: Plugin,
+    settings: HomeSettings,
+    memberId: string,
+): Promise<{ ok: boolean; avItemId?: string; candidates?: AmbiguousCandidate[]; error?: string }> {
+    guardGuestMemberWrite(plugin);
+    return enqueueMemberWrite(plugin, async () => {
+        const ref = settings.dbRefs.members;
+        const target = settings.members.find((m) => m.id === memberId);
+        if (!target) return { ok: false, error: "member not found" };
+        if (!ref?.avId) return { ok: false, error: "成员台账尚未初始化" };
+        const ledger = await renderLedgerAll(ref.avId, 200, ref.avBlockId ? { blockID: ref.avBlockId } : undefined);
+        if (!ledger.complete) return { ok: false, error: "成员台账未完整读取，暂不能重新关联" };
+        const nameKey = ref.columns?.name;
+        const name = target.name.trim();
+        const candidates = nameKey
+            ? ledger.rows.filter((row) => cellText(row, nameKey) === name).map((row) => row.itemID)
+            : [];
+        if (candidates.length === 0) {
+            return { ok: false, error: `成员台账中未找到同名行「${name}」` };
+        }
+        if (candidates.length > 1) {
+            const roleKey = ref.columns?.role;
+            const birthdayKey = ref.columns?.birthday;
+            return {
+                ok: false,
+                error: `成员台账存在多个同名行（${candidates.length}），请到台账中确认后再关联`,
+                candidates: candidates.map((id) => {
+                    const row = ledger.rows.find((r) => r.itemID === id);
+                    const parts: string[] = [];
+                    if (row && roleKey) {
+                        const v = row.cells[roleKey];
+                        const role = v?.mSelect?.[0]?.content ?? v?.select?.content ?? v?.text?.content ?? "";
+                        if (role) parts.push(String(role));
+                    }
+                    if (row && birthdayKey) {
+                        const v = row.cells[birthdayKey];
+                        const d = v?.date?.isNotEmpty ? colMsToLocalDate(v.date.content) : undefined;
+                        if (d) parts.push(d);
+                    }
+                    return { id, summary: parts.join(" · ") };
+                }),
+            };
+        }
+        target.avItemId = candidates[0];
+        target.staleAvItemId = undefined;
+        target.syncError = undefined;
+        await saveSettings(plugin, settings);
+        return { ok: true, avItemId: candidates[0] };
+    });
+}
+
+/** 显式「清除失效关联」：只有用户操作才把失效 avItemId 清空（H1a 不静默清）。 */
+export async function clearStaleMemberLink(plugin: Plugin, settings: HomeSettings, memberId: string): Promise<boolean> {
+    guardGuestMemberWrite(plugin);
+    return enqueueMemberWrite(plugin, async () => {
+        const target = settings.members.find((m) => m.id === memberId);
+        if (!target || !target.staleAvItemId) return false;
+        target.avItemId = undefined;
+        target.staleAvItemId = undefined;
+        target.syncError = undefined;
+        await saveSettings(plugin, settings);
+        return true;
+    });
+}
+
+export { STALE_MEMBER_LINK_MESSAGE };
 
 export interface ReassignOptions {
     /** 来源成员的 avItemId；或者 "unassigned" / undefined 表示改派未指定成员或失效成员的行 */

@@ -22,6 +22,7 @@ import {
     isWriteResultUnknown,
 } from "./siyuan";
 import { errText } from "./settings";
+import { createKeyedSingleFlight } from "./single-flight";
 
 export const DEFAULT_NOTEBOOK_NAME = "🏠 小驴管家";
 export const DEFAULT_HUB_ROOT_PATH = "/02-小驴管家";
@@ -254,6 +255,12 @@ export function stableAvSeed(moduleId: string, docId: string): string {
     return `${timestamp}-${(hash >>> 0).toString(36).padStart(7, "0")}`;
 }
 
+/**
+ * AV 级别的补列单飞锁（H1a）：同一 AV 的并发补列请求共享同一次执行与结果，
+ * 防止同一秒内重复创建「成员」等列；模块级 AV 创建单飞在 provisioner 中。
+ */
+const ensureColumnsFlight = createKeyedSingleFlight();
+
 export interface FoundLedgerDoc {
     id: string;
     box: string;
@@ -473,10 +480,17 @@ export async function verifyAvRefBound(ref: DbRef | undefined): Promise<void> {
     }
 }
 
+function ledgerCellText(cell: any): string {
+    return String(cell?.text?.content ?? cell?.block?.content ?? "").trim();
+}
+
 /**
  * 撕裂恢复/合并路径：当旧 dbRef.avId 指向孤立 AV 而文档可见块为 live data-av-id 时，
  * 将孤立 AV 中尚未存在于文档可见 AV 的行通过 appendAttributeViewDetachedBlocksWithValues 迁入可见 AV，
- * 并重绑 dbRef 到文档真实 data-av-id 与 avBlockId。
+ * 逐行回读验真通过后才重绑 dbRef 到文档真实 data-av-id 与 avBlockId。
+ *
+ * H1a：迁移或回读验真任一失败都绝不改绑，保留原 avId/avBlockId 并在 ref.provisionError
+ * 留下可读错误（同时返回 null 让调用方感知），不再静默吞错后强行改绑。
  */
 export async function reconcileTornAvRef(ref: DbRef): Promise<{ migratedRows: number; newAvId: string; newAvBlockId: string } | null> {
     if (!ref.docId || !ref.avId) return null;
@@ -484,11 +498,19 @@ export async function reconcileTornAvRef(ref: DbRef): Promise<{ migratedRows: nu
     if (!live || live.avId === ref.avId) return null;
 
     let migratedRows = 0;
+    let expectedNames: string[] = [];
     try {
         const orphan = await renderLedgerAll(ref.avId, 100);
         const visible = await renderLedgerAll(live.avId, 100, { blockID: live.avBlockId });
+        if (!visible.complete) throw new Error("可见 AV 未完整读取");
         const pkCol = visible.columns.find((c: any) => c.type === "block") || visible.columns[0];
+        if (orphan.rows.length > 0 && !pkCol?.id) {
+            throw new Error("可见 AV 缺少主键列，无法迁移孤立行");
+        }
         const visibleIds = new Set(visible.rows.map((r) => r.itemID));
+        const visibleNames = new Set(
+            visible.rows.map((r) => (pkCol?.id ? ledgerCellText(r.cells[pkCol.id]) : "")).filter(Boolean),
+        );
 
         const colIdMap = new Map<string, string>();
         for (const oCol of orphan.columns) {
@@ -497,6 +519,7 @@ export async function reconcileTornAvRef(ref: DbRef): Promise<{ migratedRows: nu
         }
 
         const orphanItems: Array<{ extKey: string; cells: Array<Record<string, unknown>> }> = [];
+        const pendingNames: string[] = [];
         for (const oRow of orphan.rows) {
             if (visibleIds.has(oRow.itemID)) continue;
             const rowCells: Array<Record<string, unknown>> = [];
@@ -505,7 +528,7 @@ export async function reconcileTornAvRef(ref: DbRef): Promise<{ migratedRows: nu
                 const targetKeyId = colIdMap.get(oldColId) ?? (pkCol?.id && cell?.type === "block" ? pkCol.id : undefined);
                 if (!targetKeyId || !cell) continue;
                 if (pkCol && targetKeyId === pkCol.id) {
-                    rowName = String(cell?.block?.content ?? cell?.text?.content ?? "").trim() || "未命名";
+                    rowName = ledgerCellText(cell) || "未命名";
                     rowCells.push(buildPrimaryBlockCell({ keyID: pkCol.id, itemID: oRow.itemID, content: rowName, includeRichNull: true }));
                 } else {
                     rowCells.push({ ...cell, keyID: targetKeyId, itemID: oRow.itemID });
@@ -516,7 +539,10 @@ export async function reconcileTornAvRef(ref: DbRef): Promise<{ migratedRows: nu
                 rowCells.unshift(buildPrimaryBlockCell({ keyID: pkCol.id, itemID: oRow.itemID, content: rowName, includeRichNull: true }));
             }
             if (rowCells.length > 0 && pkCol?.id) {
-                orphanItems.push({ extKey: rowName || oRow.itemID, cells: rowCells });
+                const extKey = rowName || oRow.itemID;
+                // 同名行已存在时 idempotentAppendDetachedRows 会跳过，验真只要求该姓名已存在
+                if (!visibleNames.has(rowName)) pendingNames.push(rowName);
+                orphanItems.push({ extKey, cells: rowCells });
             }
         }
 
@@ -530,8 +556,30 @@ export async function reconcileTornAvRef(ref: DbRef): Promise<{ migratedRows: nu
                 toCells: (item) => item.cells,
             });
             migratedRows = batchRes.inserted;
+            expectedNames = Array.from(new Set(pendingNames.filter(Boolean)));
         }
-    } catch { /* 如果孤立表已不可读，仍重绑到文档可见 AV */ }
+
+        if (expectedNames.length > 0) {
+            // 逐行回读验真：迁移后必须能在可见 AV 中按主键姓名找到每一行
+            const after = await renderLedgerAll(live.avId, 100, { blockID: live.avBlockId });
+            if (!after.complete) throw new Error("迁移后回读可见 AV 不完整");
+            const remaining = new Map<string, number>();
+            for (const r of after.rows) {
+                const name = pkCol?.id ? ledgerCellText(r.cells[pkCol.id]) : "";
+                if (name) remaining.set(name, (remaining.get(name) ?? 0) + 1);
+            }
+            for (const name of expectedNames) {
+                const left = remaining.get(name) ?? 0;
+                if (left <= 0) throw new Error(`回读未找到迁移行「${name}」`);
+                remaining.set(name, left - 1);
+            }
+        }
+    } catch (error) {
+        const message = `撕裂 AV 迁移失败，已保留原绑定 ${ref.avId}：${errText(error)}`;
+        ref.provisionError = message;
+        console.warn("[LvHome]", message);
+        return null;
+    }
 
     ref.avId = live.avId;
     ref.avBlockId = live.avBlockId;
@@ -761,8 +809,29 @@ export function reconcileLiveColumns(params: {
     };
 }
 
-/** 补列（D08 只增不改）：先做真实列元数据对账（含类型漂移检测，绝不覆盖用户原列），再安全找回或补齐缺失列 */
+/**
+ * 补列（D08 只增不改）：先做真实列元数据对账（含类型漂移检测，绝不覆盖用户原列），再安全找回或补齐缺失列。
+ * H1a：同一 AV 的并发补列共享一次执行（单飞），且新增列前再次回读真实列，已有同名/别名列优先复用，绝不重复新建。
+ */
 export async function ensureColumns(
+    avId: string | undefined,
+    schema: ModuleSchema,
+    existing: Record<string, string> | undefined,
+    moduleId: string,
+    opts: ProvisionOptions,
+    memberAvId?: string,
+): Promise<{
+    columns: Record<string, string>;
+    error?: string;
+    typeDrifts?: ColumnTypeDriftIssue[];
+    schemaIssues?: SchemaColumnIssue[];
+}> {
+    // 锁键只含模块/AV：同一 AV 的并发补列一律共享同一次执行（含 reconcile 选项不同时）
+    const flightKey = `ensure-columns:${moduleId}:${avId ?? "none"}`;
+    return ensureColumnsFlight(flightKey, () => ensureColumnsInner(avId, schema, existing, moduleId, opts, memberAvId));
+}
+
+async function ensureColumnsInner(
     avId: string | undefined,
     schema: ModuleSchema,
     existing: Record<string, string> | undefined,
@@ -831,6 +900,42 @@ export async function ensureColumns(
             }
             delete columns[col.key];
         }
+
+        // H1a：新建前再次回读真实列，检测同秒/并发产生的重复列并复用，绝不重复新建
+        try {
+            const fresh = await renderLedger(avId);
+            const freshColumns = fresh.columns ?? [];
+            if (freshColumns.length > 0) {
+                knownColumns = freshColumns;
+                const claimed = new Set(
+                    Object.entries(columns)
+                        .filter(([key]) => key !== col.key)
+                        .map(([, id]) => String(id))
+                        .filter(Boolean),
+                );
+                const reused = freshColumns.find((c: any) =>
+                    !claimed.has(String(c?.id))
+                    && (colAliases.has(c?.name) || colAliases.has(c?.keyName) || (col.key === "name" && c?.type === "block")),
+                );
+                if (reused?.id) {
+                    columns[col.key] = String(reused.id);
+                    if (reused.type && !isCompatibleLiveColumnType(col.key, col.type, String(reused.type))
+                        && !typeDrifts.some((d) => d.colKey === col.key)) {
+                        typeDrifts.push({
+                            moduleId,
+                            colKey: col.key,
+                            expectedType: col.type,
+                            actualType: String(reused.type),
+                            liveColumnId: String(reused.id),
+                            liveColumnName: reused.name ?? reused.keyName,
+                            guidance: formatTypeDriftGuidance(moduleId, col.key, columnName, col.type, String(reused.type)),
+                        });
+                    }
+                    lastKeyID = columns[col.key];
+                    continue;
+                }
+            }
+        } catch { /* 回读失败时沿用开跑快照，最终由新增失败恢复逻辑兜底 */ }
 
         const keyID = newSiYuanId();
         const usedColIds = new Set(Object.values(columns).filter(Boolean));

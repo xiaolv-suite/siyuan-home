@@ -3,6 +3,7 @@ import {
     buildMemberAssetTimeline,
     diffCalendarDays,
     formatMemberTimelineReportText,
+    UNASSIGNED_MEMBER_SCOPE,
 } from "@/core/member-timeline";
 import type { AvRow } from "@/core/siyuan";
 
@@ -176,6 +177,35 @@ describe("core/member-timeline 个人资产与合同全景时间轴（296波）"
             expect(report.timeline).toEqual([]);
             const text = formatMemberTimelineReportText(report);
             expect(text).toContain("暂无关联的到期时间轴节点");
+        });
+
+        it("未指定成员的行不泄漏进成员视图，归入「未指定」且统计一致", () => {
+            const rows: AvRow[] = [
+                {
+                    id: "u1",
+                    cells: {
+                        col_c_name: { text: { content: "无主护照" } },
+                        col_c_expiry: { text: { content: "2026-11-19" } },
+                    },
+                },
+                {
+                    id: "u2",
+                    cells: {
+                        col_c_name: { text: { content: "空关系驾照" } },
+                        col_c_member: { relation: { blockIDs: [] } },
+                        col_c_expiry: { text: { content: "2027-01-01" } },
+                    },
+                },
+            ];
+            const memberReport = buildMemberAssetTimeline(memberId, rows, certCols, [], contractCols, { today });
+            expect(memberReport.totalCertsCount).toBe(0);
+            expect(memberReport.timeline).toEqual([]);
+            expect(memberReport.unassignedCertsCount).toBe(2);
+
+            const unassignedReport = buildMemberAssetTimeline(UNASSIGNED_MEMBER_SCOPE, rows, certCols, [], contractCols, { today });
+            expect(unassignedReport.totalCertsCount).toBe(2);
+            expect(unassignedReport.timeline.map((n) => n.title).sort()).toEqual(["无主护照", "空关系驾照"]);
+            expect(unassignedReport.unassignedCertsCount).toBe(2);
         });
     });
 });

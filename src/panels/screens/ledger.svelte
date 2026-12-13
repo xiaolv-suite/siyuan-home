@@ -684,7 +684,7 @@
         confirm(t("ledger.delTitle"), t("ledger.delBody").replace("${name}", rowTitle), async () => {
             try {
                 const { snapshotAndDeleteLedgerRows } = await import("@/core/trash");
-                await snapshotAndDeleteLedgerRows({
+                const delRes = await snapshotAndDeleteLedgerRows({
                     plugin,
                     moduleId: active,
                     ref: {
@@ -695,7 +695,11 @@
                     },
                     entries: [{ row: r, title: rowTitle }],
                     idempotencyKey: `ledger:delete:${ref!.avId!}:${r.itemID}:${Date.now()}`,
+                    confirmReferenced: (summary) => new Promise<boolean>((resolve) => {
+                        confirm(t("ledger.deleteRefTitle"), t("ledger.deleteRefBody").replace("${refs}", summary), () => resolve(true), () => resolve(false));
+                    }),
                 });
+                if (delRes.cancelled) return;
                 showMessage(t("ledger.delDone"), 2500, "info");
                 await load();
                 try { await plugin.refreshHub?.([active]); } catch { /* ignore */ }

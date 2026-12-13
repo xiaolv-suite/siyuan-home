@@ -6,7 +6,7 @@ import { setCellResilient } from "./siyuan";
 import type { FamilyMember, DbRef } from "@/types";
 import { bindDialogA11y } from "./dialog-a11y";
 import { escapeHtml } from "./modal-shell";
-import { memberChips, parseMemberIdList } from "./members";
+import { memberChips, parseMemberIdList, validateMemberAvLinks } from "./members";
 
 export interface BatchMemberDialogOptions {
     targetCol: string;
@@ -56,13 +56,19 @@ export function openBatchMemberDialog(options: BatchMemberDialogOptions): void {
             const count = selectedItemIds.length;
             showMessageFn(t("ledger.saving"), 2000, "info");
             try {
+                // H1a：写 relation 前校验目标成员行仍在当前成员 AV 中，失效即阻止写入
+                const check = await validateMemberAvLinks(plugin, [memId]);
+                if (!check.ok || check.validIds.length === 0) {
+                    throw new Error(check.error || "成员关联已失效，已阻止写入");
+                }
+                const targetMemberId = check.validIds[0];
                 let currentCol = targetCol;
                 for (const rowId of selectedItemIds) {
                     const res = await setCellResilient({
                         avID: avId,
                         keyID: currentCol,
                         itemID: rowId,
-                        value: { type: "relation", relation: { blockIDs: [memId] } },
+                        value: { type: "relation", relation: { blockIDs: [targetMemberId] } },
                         plugin,
                         moduleId,
                         colKey,
@@ -173,11 +179,16 @@ export function openMemberRelationDialog(options: MemberRelationDialogOptions): 
                     return;
                 }
                 showMessageFn(t("ledger.saving"), 2000, "info");
+                // H1a：写 relation 前逐个校验 avItemId 在当前成员 AV 存在；失效按姓名唯一解析，否则明确报错
+                const check = await validateMemberAvLinks(plugin, blockIDs);
+                if (!check.ok) {
+                    throw new Error(check.error || "成员关联已失效，已阻止写入");
+                }
                 await setCellResilient({
                     avID: avId,
                     keyID: targetCol,
                     itemID,
-                    value: { type: "relation", relation: { blockIDs, contents: null } },
+                    value: { type: "relation", relation: { blockIDs: check.validIds, contents: null } },
                     plugin,
                     moduleId,
                     colKey,

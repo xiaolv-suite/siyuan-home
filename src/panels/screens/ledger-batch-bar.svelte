@@ -218,7 +218,7 @@
                         const title = String(rawTitle || matchedRow?.itemID || t("ledger.batchDeletedItems").replace("${n}", String(count))).trim();
                         return { row: matchedRow, title };
                     });
-                    await snapshotAndDeleteLedgerRows({
+                    const delRes = await snapshotAndDeleteLedgerRows({
                         plugin,
                         moduleId: active,
                         ref: {
@@ -229,7 +229,11 @@
                         },
                         entries,
                         idempotencyKey: `ledger:batch-del:${ref!.avId!}:${Date.now()}`,
+                        confirmReferenced: (summary) => new Promise<boolean>((resolve) => {
+                            confirm(t("ledger.deleteRefTitle"), t("ledger.deleteRefBody").replace("${refs}", summary), () => resolve(true), () => resolve(false));
+                        }),
                     });
+                    if (delRes.cancelled) return;
                     selectedItemIds = [];
                     showMessage(t("ledger.delDone") + ` (${count})`, 3000, "info");
                     if (onReload) await onReload();

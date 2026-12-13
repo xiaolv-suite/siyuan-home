@@ -39,6 +39,8 @@
         actionBusy = false,
         onToggleExpand,
         onStartEdit,
+        onRelinkStale,
+        onClearStale,
         onPickAvatar,
         onPickAssetAvatar,
         onOpenAssetTimeline,
@@ -76,6 +78,8 @@
         actionBusy?: boolean;
         onToggleExpand: () => void;
         onStartEdit: () => void;
+        onRelinkStale?: () => void;
+        onClearStale?: () => void;
         onPickAvatar: () => void;
         onPickAssetAvatar?: () => void;
         onOpenAssetTimeline: () => void;
@@ -212,7 +216,13 @@
         <button type="button" class="b3-button b3-button--text" title={t("members.moreActions")} aria-label={t("members.moreActions")}
             onclick={(e) => openCardMenu(e)}><UiIcon name="moreHorizontal" size={14} /></button>
     </div>
-    {#if m.syncError}
+    {#if m.staleAvItemId}
+        <div class="lv-caption lv-member-sync-error" role="alert">{t("members.syncError")}: {t("members.staleLink")}</div>
+        <div class="lv-person-actions-row">
+            <button type="button" class="b3-button b3-button--text" disabled={guestMode} onclick={() => onRelinkStale?.()}>{t("members.relinkStale")}</button>
+            <button type="button" class="b3-button b3-button--text" disabled={guestMode} onclick={() => onClearStale?.()}>{t("members.clearStale")}</button>
+        </div>
+    {:else if m.syncError}
         <div class="lv-caption lv-member-sync-error" role="alert">{t("members.syncError")}: {m.syncError}</div>
     {/if}
     {#if stats.chips.length > 0 || stats.birthday}

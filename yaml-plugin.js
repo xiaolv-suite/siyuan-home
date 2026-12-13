@@ -60,6 +60,20 @@ export default function vitePluginYamlI18n(options = {}) {
                     }
                 }
             }
+
+            // 兼容别名：思源原生 locale 文件名是 zh_CN.json / en_US.json，源目录沿用
+            // zh-CN.json / en.json 作为唯一权威。构建时按内容生成别名副本，不手工维护第二份源。
+            const localeAliases = [
+                ['zh-CN.json', 'zh_CN.json'],
+                ['en.json', 'en_US.json'],
+            ];
+            for (const [sourceName, aliasName] of localeAliases) {
+                const sourcePath = resolve(inDir, sourceName);
+                if (!fs.existsSync(sourcePath)) continue;
+                const outputFilePath = resolve(outDir, aliasName);
+                fs.copyFileSync(sourcePath, outputFilePath);
+                console.log(`-- Aliasing ${sourceName} -> ${aliasName}`);
+            }
         },
     };
 }

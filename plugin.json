@@ -33,11 +33,17 @@
   ],
   "displayName": {
     "default": "Lv Home",
-    "zh-CN": "小驴管家"
+    "zh-CN": "小驴管家",
+    "zh_CN": "小驴管家",
+    "en_US": "Lv Home",
+    "en": "Lv Home"
   },
   "description": {
     "default": "Family & life butler: members, assets, education, health, media, travel - local-first, database-powered, with a unified expiry reminder hub.",
-    "zh-CN": "家庭与生活管家：成员档案、资产管理、育儿上学、病历社保、影音书库、出行旅行。台账进数据库、效期进统一提醒中枢，一切按需开启。"
+    "zh-CN": "家庭与生活管家：成员档案、资产管理、育儿上学、病历社保、影音书库、出行旅行。台账进数据库、效期进统一提醒中枢，一切按需开启。",
+    "zh_CN": "家庭与生活管家：成员档案、资产管理、育儿上学、病历社保、影音书库、出行旅行。台账进数据库、效期进统一提醒中枢，一切按需开启。",
+    "en_US": "Family & life butler: members, assets, education, health, media, travel - local-first, database-powered, with a unified expiry reminder hub.",
+    "en": "Family & life butler: members, assets, education, health, media, travel - local-first, database-powered, with a unified expiry reminder hub."
   },
   "readme": {
     "default": "README.md",

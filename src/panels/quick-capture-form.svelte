@@ -5,7 +5,7 @@
     import { SCHEMA_CATALOG } from "@/core/schema-catalog";
     import { localDateKey } from "@/core/hub/rule";
     import { filterCertCaptureFields, getCaptureAssetFields, getFieldPlaceholder } from "@/core/capture";
-    import { canonicalSelectValue, selectDisplayValue } from "@/core/select-options";
+    import { canonicalSelectValue, selectDisplayValue, shouldSyncComboboxInput } from "@/core/select-options";
     import { capturePhotoFromDevice, preparePhotoFile } from "@/core/camera-capture";
     import { smartExtractFieldsFromTitle } from "@/core/block-capture";
     import UiIcon from "@/ui/icon.svelte";
@@ -213,7 +213,8 @@
                 <input id="lv-cap-{f.key}" class="b3-text-field" type="text" list="lv-cap-choices-{f.key}" autocomplete="off"
                     value={fieldDisplayValue(f)} placeholder={t("ledger.categoryCustomPlaceholder")}
                     disabled={saving} required={fieldRequired(f)} aria-invalid={fieldErrors[f.key] ? "true" : undefined} aria-describedby={fieldDescriptionIds(f)}
-                    oninput={(event) => { if ((event as any).isComposing) return; applyFieldInput(f, (event.currentTarget as HTMLInputElement).value); }}
+                    oninput={(event) => { if (!shouldSyncComboboxInput(event)) return; applyFieldInput(f, (event.currentTarget as HTMLInputElement).value); }}
+                    oncompositionend={(event) => { if (!shouldSyncComboboxInput(event)) return; applyFieldInput(f, (event.currentTarget as HTMLInputElement).value); }}
                     onchange={(event) => applyFieldInput(f, (event.currentTarget as HTMLInputElement).value)} />
                 <datalist id="lv-cap-choices-{f.key}">
                     {#each f.options ?? [] as opt (opt)}

@@ -71,6 +71,22 @@ export function selectDisplayValue(value: unknown, options: readonly string[], l
     return options.includes(text) ? labelOf(text) : text;
 }
 
+/**
+ * combobox 的 input / compositionend 事件是否应立即写入表单：
+ * - IME 合成期一律跳过（Chromium 拼音选词上屏时最后一个 input 事件 isComposing=true）；
+ * - certs 分类切换要过草稿保护，延迟到 change 统一处理；
+ * - 其余场景（含 compositionend 的 isComposing=false）立即写入，
+ *   否则选词后不失焦直接点保存会丢值。
+ */
+export function shouldSyncComboboxInput(
+    event: unknown,
+    opts?: { deferToChange?: boolean },
+): boolean {
+    const composing = Boolean((event as { isComposing?: boolean } | null | undefined)?.isComposing);
+    if (composing) return false;
+    return !opts?.deferToChange;
+}
+
 export interface SelectEditor {
     /** 挂载到表单行的元素（combobox 时是包裹 input + datalist 的容器） */
     element: HTMLElement;

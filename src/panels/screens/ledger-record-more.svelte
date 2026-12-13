@@ -2,7 +2,7 @@
     import type { ColumnDef } from "@/core/schema";
     import { memberChips } from "@/core/members";
     import { tagEditor } from "@/core/tag-editor";
-    import { canonicalSelectValue, selectDisplayValue } from "@/core/select-options";
+    import { canonicalSelectValue, selectDisplayValue, shouldSyncComboboxInput } from "@/core/select-options";
 
     let {
         form = $bindable(),
@@ -69,7 +69,8 @@
                             {#if e.allowCustom}
                                 <input id="lv-new-{e.key}" class="b3-text-field" type="text" list="lv-new-choices-{e.key}" autocomplete="off"
                                     value={fieldDisplayValue(e)} placeholder={t("ledger.categoryCustomPlaceholder")}
-                                    oninput={(event) => { if ((event as any).isComposing) return; applyFieldInput(e, (event.currentTarget as HTMLInputElement).value); }}
+                                    oninput={(event) => { if (!shouldSyncComboboxInput(event)) return; applyFieldInput(e, (event.currentTarget as HTMLInputElement).value); }}
+                                    oncompositionend={(event) => { if (!shouldSyncComboboxInput(event)) return; applyFieldInput(e, (event.currentTarget as HTMLInputElement).value); }}
                                     onchange={(event) => applyFieldInput(e, (event.currentTarget as HTMLInputElement).value)}
                                     disabled={saving || identityPending} aria-invalid={!!formFieldError(e)} aria-describedby={formFieldError(e) ? `lv-new-${e.key}-error` : undefined} />
                                 <datalist id="lv-new-choices-{e.key}">

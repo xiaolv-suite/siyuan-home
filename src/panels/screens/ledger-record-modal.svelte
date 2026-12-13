@@ -7,7 +7,7 @@
     import { parseIdNumber } from "@/core/idcard";
     import { getCertificateProfile, type ColumnDef } from "@/core/schema";
     import { getCaptureFields, getFormFields, getFieldPlaceholder } from "@/core/capture";
-    import { canonicalSelectValue, selectDisplayValue } from "@/core/select-options";
+    import { canonicalSelectValue, selectDisplayValue, shouldSyncComboboxInput } from "@/core/select-options";
     import { executeLedgerRecordSave, smartExtractTitleFields } from "@/core/ledger-record-saver";
     import {
         getCertificateScalarCols,
@@ -551,15 +551,17 @@
                                         placeholder={t("ledger.categoryCustomPlaceholder")}
                                         onfocus={active === "certs" && e.key === "category" ? () => { lastCertificateCategory = String(form.category ?? ""); } : undefined}
                                         oninput={(event) => {
-                                            if ((event as any).isComposing) return;
-                                            // 证件分类切换要先过草稿保护，留到 onchange 统一处理。
-                                            if (active === "certs" && e.key === "category") return;
+                                            if (!shouldSyncComboboxInput(event, { deferToChange: active === "certs" && e.key === "category" })) return;
+                                            applyFieldInput(e, (event.currentTarget as HTMLInputElement).value);
+                                        }}
+                                        oncompositionend={(event) => {
+                                            // 拼音选词上屏后 Chromium 不再补 isComposing=false 的 input，只发 compositionend。
+                                            if (!shouldSyncComboboxInput(event, { deferToChange: active === "certs" && e.key === "category" })) return;
                                             applyFieldInput(e, (event.currentTarget as HTMLInputElement).value);
                                         }}
                                         onchange={(event) => {
-                                            if (active !== "certs" || e.key !== "category") return;
                                             applyFieldInput(e, (event.currentTarget as HTMLInputElement).value);
-                                            handleCertificateCategoryChange(String(form.category ?? ""));
+                                            if (active === "certs" && e.key === "category") handleCertificateCategoryChange(String(form.category ?? ""));
                                         }}
                                         disabled={saving || identityPending} aria-invalid={!!formFieldError(e)} aria-describedby={formFieldError(e) ? `lv-new-${e.key}-error` : undefined} />
                                     <datalist id="lv-new-choices-{e.key}">

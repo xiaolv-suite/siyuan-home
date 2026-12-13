@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildSelectEditor, canonicalSelectValue, liveSelectOptions, mergeSelectOptions, normalizeOptionList, selectDisplayValue } from "@/core/select-options";
+import { buildSelectEditor, canonicalSelectValue, liveSelectOptions, mergeSelectOptions, normalizeOptionList, selectDisplayValue, shouldSyncComboboxInput } from "@/core/select-options";
 import { makeFakeDocument } from "../helpers/fake-dom";
 
 const t = (k: string) => (k === "field.category.opt.digital" ? "数码" : k);
@@ -103,5 +103,31 @@ describe("select-options (选项来源合并 · 防清空 · 分类 combobox)", 
         expect(first.control.attributes.list).toBeTruthy();
         expect(second.control.attributes.list).toBeTruthy();
         expect(first.control.attributes.list).not.toBe(second.control.attributes.list);
+    });
+
+    it("中文 IME：合成期 input 跳过，compositionend 立即同步；certs 分类延迟到 change", () => {
+        const options = ["id", "passport"];
+        const label = (opt: string) => (opt === "id" ? "身份" : opt === "passport" ? "护照" : opt);
+        const state: Record<string, string> = { category: "" };
+        const sync = (event: { isComposing?: boolean }, deferToChange = false) => {
+            if (shouldSyncComboboxInput(event, { deferToChange })) {
+                state.category = canonicalSelectValue("护照", options, label);
+            }
+        };
+
+        // 合成期最后一个 input 事件（isComposing=true）不得写值
+        sync({ isComposing: true });
+        expect(state.category).toBe("");
+        // compositionend（isComposing=false）立即同步，避免选词后不失焦直接提交丢值
+        sync({ isComposing: false });
+        expect(state.category).toBe("passport");
+
+        // certs 分类：input/compositionend 都让路，change 才写（草稿保护）
+        state.category = "";
+        sync({ isComposing: false }, true);
+        expect(state.category).toBe("");
+        expect(shouldSyncComboboxInput({ isComposing: false }, { deferToChange: true })).toBe(false);
+        expect(shouldSyncComboboxInput({ isComposing: true }, { deferToChange: false })).toBe(false);
+        expect(shouldSyncComboboxInput({ isComposing: false }, { deferToChange: false })).toBe(true);
     });
 });

@@ -57,14 +57,30 @@ describe("字段编辑面收口（标签可编辑 / 分类自定义 / 防清空�
         expect(quick).toContain("f.allowCustom");
         expect(quick).toContain("lv-cap-choices");
         expect(quick).toContain("canonicalSelectValue");
-        expect(quick).toContain(".isComposing");
+        expect(quick).toContain("shouldSyncComboboxInput");
         // 新建记录/更多字段的 combobox 也走同源反映射与 IME 让路
         const modal = read("src/panels/screens/ledger-record-modal.svelte");
         expect(modal).toContain("canonicalSelectValue");
-        expect(modal).toContain(".isComposing");
+        expect(modal).toContain("shouldSyncComboboxInput");
         const more = read("src/panels/screens/ledger-record-more.svelte");
         expect(more).toContain("canonicalSelectValue");
-        expect(more).toContain(".isComposing");
+        expect(more).toContain("shouldSyncComboboxInput");
+    });
+
+    it("三处 combobox 都有 compositionend 同步，模态 onchange 不再早退（24 模块中文输入）", () => {
+        const modal = read("src/panels/screens/ledger-record-modal.svelte");
+        const more = read("src/panels/screens/ledger-record-more.svelte");
+        const quick = read("src/panels/quick-capture-form.svelte");
+        for (const src of [modal, more, quick]) {
+            expect(src).toContain("oncompositionend");
+            expect(src).toContain("shouldSyncComboboxInput");
+        }
+        // 旧早退会把非 certs 模块的 oninput/onchange 全跳过，导致 form.category 一直为空
+        expect(modal).not.toContain('if (active !== "certs" || e.key !== "category") return;');
+        // change 始终写值；仅 certs 分类额外触发草稿保护
+        expect(modal).toMatch(/onchange=\{\(event\) => \{[\s\S]{0,300}?applyFieldInput\(e,[\s\S]{0,300}?if \(active === "certs" && e\.key === "category"\) handleCertificateCategoryChange/);
+        // certs 分类的 input/compositionend 让路到 change
+        expect(modal).toMatch(/oninput=\{\(event\) => \{[\s\S]{0,200}?deferToChange: active === "certs" && e\.key === "category"/);
     });
 
     it("移动端 390/触屏：标签 chips 触达高度 ≥ 44px", () => {

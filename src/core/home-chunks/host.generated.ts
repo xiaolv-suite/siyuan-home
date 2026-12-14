@@ -27,54 +27,56 @@ import { createDefaultGuestConfig as __v113, filterGuestReminders as __v114, fil
 import { openGuestPinSetupDialog as __v116 } from "@/core/guest-pin-dialog";
 import { redactMembersForGuest as __v117, redactTextForGuest as __v118 } from "@/core/guest-redaction";
 import { runHealthCheck as __v119 } from "@/core/health";
-import { loadHomeChunk as __v120, tryLoadHomeChunk as __v121 } from "@/core/home-chunks/loader";
-import { STANDARD_BUDGET_CATEGORIES as __v122 } from "@/core/household-finance";
-import { withRuntime as __v123 } from "@/core/hub/actions";
-import { formatLunarMonthDay as __v124, lunarLeapMonth as __v125, lunarToSolarSync as __v126, nextLunarAnniversarySync as __v127, solarToLunarParts as __v128 } from "@/core/hub/lunar-lazy";
-import { classifyMemoDedupeRestoreError as __v129 } from "@/core/hub/memo-dedupe-backup";
-import { localDateKey as __v130, parseDate as __v131, parseLunarYmd as __v132, rollCaptureDay as __v133 } from "@/core/hub/rule";
-import { saveRuntime as __v134 } from "@/core/hub/runtime";
-import { loadRuntime as __v135, saveRuntime as __v136 } from "@/core/hub/runtime-store";
-import { openCsvImportModal as __v137 } from "@/core/ledger-modals";
-import { invalidateSharedLedgerCache as __v138, readLedgerCoalesced as __v139 } from "@/core/ledger-read-cache";
-import { DEFAULT_LOCATIONS as __v140 } from "@/core/ledger-view-model";
-import { toLedgerCell as __v141, writeLedgerRow as __v142 } from "@/core/ledger-writer";
-import { calculateFamilyLifeIndex as __v143, collectFamilyLifeContext as __v144 } from "@/core/life-index";
-import { addMember as __v145, backfillMemberLinks as __v146, memberChips as __v147, removeMember as __v148, syncMembersToAv as __v149, validateMemberAvLinks as __v150 } from "@/core/members";
-import { createReadTracker as __v151, escapeHtml as __v152, modalWarningHtml as __v153 } from "@/core/modal-shell";
-import { BUILT_IN_MODULES as __v154, MODULE_GROUPS as __v155, getGroupedModules as __v156, moduleIcon as __v157, modulesByGroup as __v158 } from "@/core/modules";
-import { findDuplicateLedgers as __v159, healColumnMapping as __v160 } from "@/core/provision-adoption";
-import { verifyAvRefBound as __v161 } from "@/core/provision-common";
-import { blockDeepLink as __v162, generateQRDataUrl as __v163 } from "@/core/qr";
-import { currentLocalHHMM as __v164, validateFuelingInput as __v165, validateShoppingInput as __v166, validateVitalInput as __v167 } from "@/core/quick-actions";
-import { loadQuickDefaults as __v168 } from "@/core/quick-defaults";
-import { dispatchBackgroundSync as __v169, saveQuickChoreRecord as __v170, saveQuickFuelingRecord as __v171, saveQuickShoppingRecord as __v172, saveQuickSnippetRecord as __v173, saveQuickVitalRecord as __v174 } from "@/core/quick-event-saver";
-import { getLastQuickTemplate as __v175, getQuickTemplates as __v176, saveLastQuickTemplate as __v177 } from "@/core/quick-templates";
-import { ROWLOGS_NAME as __v178, ROWLOGS_RETIREMENT_META_NAME as __v179, appendEntry as __v180, countTotalLogEntries as __v181, getEntries as __v182, loadRowLogs as __v183, loadRowLogsStrict as __v184, logKey as __v185, mergeSingleRowLog as __v186, readRowLogFromEntityDoc as __v187, removeEntry as __v188, retireLegacyRowLogs as __v189, saveRowLogs as __v190, updateRowLogs as __v191, upgradeLegacyRowLogs as __v192, writeRowLogToEntityDoc as __v193 } from "@/core/rowlog";
-import { SCHEMA_CATALOG as __v194, STUDY_EXAM_TYPE_OPTIONS as __v195, STUDY_GRADE_LEVEL_OPTIONS as __v196, STUDY_HW_SOURCE_OPTIONS as __v197, STUDY_HW_STATUS_OPTIONS as __v198, STUDY_HW_TYPE_OPTIONS as __v199, STUDY_INDEPENDENCE_OPTIONS as __v200, STUDY_QUALITY_OPTIONS as __v201, STUDY_SCORE_KIND_OPTIONS as __v202, STUDY_SCORE_STATUS_OPTIONS as __v203, STUDY_SOURCE_OPTIONS as __v204, STUDY_SUBJECT_OPTIONS as __v205 } from "@/core/schema-catalog";
-import { calculateSchoolingStage as __v206 } from "@/core/schooling";
-import { canonicalSelectValue as __v207, selectDisplayValue as __v208, shouldSyncComboboxInput as __v209 } from "@/core/select-options";
-import { beginPluginSelfWrite as __v210, endPluginSelfWrite as __v211 } from "@/core/self-write-guard";
-import { loadDataSafe as __v212, newMember as __v213, normalizeCheckinBindings as __v214, normalizeImportedSettings as __v215, saveSettings as __v216 } from "@/core/settings";
-import { setHomeSheetLayer as __v217 } from "@/core/sheet-layer";
-import { AvEncryptionBoundaryError as __v218, KernelError as __v219, MAX_AV_BATCH_SIZE as __v220, RowIdentityPendingError as __v221, addDetachedRow as __v222, appendAttributeViewDetachedBlocksWithValues as __v223, appendBlockDom as __v224, assertAvRefBound as __v225, batchReplaceAttributeViewBlocks as __v226, batchSetBlockAttrs as __v227, buildPrimaryBlockCell as __v228, createDocWithMd as __v229, deleteBlock as __v230, getAttributeViewKeysByAvID as __v231, getBlockDOM as __v232, getBlockKramdown as __v233, getFileText as __v234, idempotentAppendDetachedRows as __v235, isWriteResultUnknown as __v236, listNotebooks as __v237, newSiYuanId as __v238, putFileText as __v239, removeDoc as __v240, removeLedgerRows as __v241, renderLedgerAll as __v242, setBlockAttrs as __v243, setCellResilient as __v244, sql as __v245, uploadAsset as __v246, validateAvRowCells as __v247 } from "@/core/siyuan";
-import { formatUserKernelError as __v248, isWriteResultUnknown as __v249, post as __v250 } from "@/core/siyuan-transport";
-import { childLabel as __v251, listStudyChildren as __v252, resolveStudyChild as __v253 } from "@/core/study/study-context";
-import { consumeStudyTarget as __v254 } from "@/core/study/study-target";
-import { restoreTrashItem as __v255 } from "@/core/trash";
-import { sanitizeHomeSettingsForBackup as __v256 } from "@/core/vault-adapter";
-import { calculateMaintenanceStats as __v257, calculateVehicleCostSummary as __v258, computeNextMaintenancePlan as __v259 } from "@/core/vehicle";
-import { syncVehicleSummaryToAv as __v260 } from "@/core/vehicle-summary-sync";
-import { assessBloodGlucose as __v261, assessBloodPressure as __v262, assessTemperature as __v263, resolveDefaultVitalMember as __v264 } from "@/core/vitals";
-import { sendWebhook as __v265 } from "@/core/webhook";
-import { getContactsBridge as __v266, openContactPicker as __v267 } from "@/libs/contact-picker";
-import { confirm as __v268 } from "@/libs/dialog";
-import { readExamMockScores as __v269 } from "@/libs/ecosystem-bridge-kit";
-import { withPreMigrationSnapshot as __v270 } from "@/libs/lv-en-wire";
-import { lvSnapshotVault as __v271, lvSurfaceStack as __v272 } from "@/libs/lv-notice-kit";
-import { homeNotify as __v273, lvBackup as __v274, lvEcosystem as __v275, lvLaunchpad as __v276, lvNotify as __v277, lvSurfaceStack as __v278, lvTicker as __v279, showMessage as __v280 } from "@/libs/notice";
-import { panelSession as __v281 } from "@/panels/panel-session";
-import { SIYUAN_NATIVE_ICON_MAP as __v282, UI_ICON_PATHS as __v283, uiIcon as __v284 } from "@/ui/icons";
+import { isHealthPrivacyModule as __v120, privacySafeReminderTitle as __v121 } from "@/core/health-privacy";
+import { loadHomeChunk as __v122, tryLoadHomeChunk as __v123 } from "@/core/home-chunks/loader";
+import { STANDARD_BUDGET_CATEGORIES as __v124 } from "@/core/household-finance";
+import { withRuntime as __v125 } from "@/core/hub/actions";
+import { formatLunarMonthDay as __v126, lunarLeapMonth as __v127, lunarToSolarSync as __v128, nextLunarAnniversarySync as __v129, solarToLunarParts as __v130 } from "@/core/hub/lunar-lazy";
+import { classifyMemoDedupeRestoreError as __v131 } from "@/core/hub/memo-dedupe-backup";
+import { localDateKey as __v132, parseDate as __v133, parseLunarYmd as __v134, rollCaptureDay as __v135 } from "@/core/hub/rule";
+import { saveRuntime as __v136 } from "@/core/hub/runtime";
+import { loadRuntime as __v137, saveRuntime as __v138 } from "@/core/hub/runtime-store";
+import { openCsvImportModal as __v139 } from "@/core/ledger-modals";
+import { invalidateSharedLedgerCache as __v140, readLedgerCoalesced as __v141 } from "@/core/ledger-read-cache";
+import { DEFAULT_LOCATIONS as __v142 } from "@/core/ledger-view-model";
+import { toLedgerCell as __v143, writeLedgerRow as __v144 } from "@/core/ledger-writer";
+import { calculateFamilyLifeIndex as __v145, collectFamilyLifeContext as __v146 } from "@/core/life-index";
+import { addMember as __v147, backfillMemberLinks as __v148, memberChips as __v149, removeMember as __v150, syncMembersToAv as __v151, validateMemberAvLinks as __v152 } from "@/core/members";
+import { createReadTracker as __v153, escapeHtml as __v154, modalWarningHtml as __v155 } from "@/core/modal-shell";
+import { BUILT_IN_MODULES as __v156, MODULE_GROUPS as __v157, getGroupedModules as __v158, moduleIcon as __v159, modulesByGroup as __v160 } from "@/core/modules";
+import { findDuplicateLedgers as __v161, healColumnMapping as __v162 } from "@/core/provision-adoption";
+import { verifyAvRefBound as __v163 } from "@/core/provision-common";
+import { blockDeepLink as __v164, generateQRDataUrl as __v165 } from "@/core/qr";
+import { currentLocalHHMM as __v166, validateFuelingInput as __v167, validateShoppingInput as __v168, validateVitalInput as __v169 } from "@/core/quick-actions";
+import { loadQuickDefaults as __v170 } from "@/core/quick-defaults";
+import { dispatchBackgroundSync as __v171, saveQuickChoreRecord as __v172, saveQuickFuelingRecord as __v173, saveQuickShoppingRecord as __v174, saveQuickSnippetRecord as __v175, saveQuickVitalRecord as __v176 } from "@/core/quick-event-saver";
+import { getLastQuickTemplate as __v177, getQuickTemplates as __v178, saveLastQuickTemplate as __v179 } from "@/core/quick-templates";
+import { parseRelationFormIDs as __v180, validateSelfRelationTargets as __v181 } from "@/core/relation-guard";
+import { ROWLOGS_NAME as __v182, ROWLOGS_RETIREMENT_META_NAME as __v183, appendEntry as __v184, countTotalLogEntries as __v185, getEntries as __v186, loadRowLogs as __v187, loadRowLogsStrict as __v188, logKey as __v189, mergeSingleRowLog as __v190, readRowLogFromEntityDoc as __v191, removeEntry as __v192, retireLegacyRowLogs as __v193, saveRowLogs as __v194, updateRowLogs as __v195, upgradeLegacyRowLogs as __v196, writeRowLogToEntityDoc as __v197 } from "@/core/rowlog";
+import { SCHEMA_CATALOG as __v198, STUDY_EXAM_TYPE_OPTIONS as __v199, STUDY_GRADE_LEVEL_OPTIONS as __v200, STUDY_HW_SOURCE_OPTIONS as __v201, STUDY_HW_STATUS_OPTIONS as __v202, STUDY_HW_TYPE_OPTIONS as __v203, STUDY_INDEPENDENCE_OPTIONS as __v204, STUDY_QUALITY_OPTIONS as __v205, STUDY_SCORE_KIND_OPTIONS as __v206, STUDY_SCORE_STATUS_OPTIONS as __v207, STUDY_SOURCE_OPTIONS as __v208, STUDY_SUBJECT_OPTIONS as __v209 } from "@/core/schema-catalog";
+import { calculateSchoolingStage as __v210 } from "@/core/schooling";
+import { canonicalSelectValue as __v211, selectDisplayValue as __v212, shouldSyncComboboxInput as __v213 } from "@/core/select-options";
+import { beginPluginSelfWrite as __v214, endPluginSelfWrite as __v215 } from "@/core/self-write-guard";
+import { loadDataSafe as __v216, newMember as __v217, normalizeCheckinBindings as __v218, normalizeImportedSettings as __v219, saveSettings as __v220 } from "@/core/settings";
+import { setHomeSheetLayer as __v221 } from "@/core/sheet-layer";
+import { AvEncryptionBoundaryError as __v222, KernelError as __v223, MAX_AV_BATCH_SIZE as __v224, RowIdentityPendingError as __v225, addDetachedRow as __v226, appendAttributeViewDetachedBlocksWithValues as __v227, appendBlockDom as __v228, assertAvRefBound as __v229, batchReplaceAttributeViewBlocks as __v230, batchSetBlockAttrs as __v231, buildPrimaryBlockCell as __v232, createDocWithMd as __v233, deleteBlock as __v234, getAttributeViewKeysByAvID as __v235, getBlockDOM as __v236, getBlockKramdown as __v237, getFileText as __v238, idempotentAppendDetachedRows as __v239, isWriteResultUnknown as __v240, listNotebooks as __v241, newSiYuanId as __v242, putFileText as __v243, removeDoc as __v244, removeLedgerRows as __v245, renderLedgerAll as __v246, setBlockAttrs as __v247, setCellResilient as __v248, sql as __v249, uploadAsset as __v250, validateAvRowCells as __v251 } from "@/core/siyuan";
+import { formatUserKernelError as __v252, isWriteResultUnknown as __v253, post as __v254 } from "@/core/siyuan-transport";
+import { childLabel as __v255, listStudyChildren as __v256, resolveStudyChild as __v257 } from "@/core/study/study-context";
+import { consumeStudyTarget as __v258 } from "@/core/study/study-target";
+import { restoreTrashItem as __v259 } from "@/core/trash";
+import { sanitizeHomeSettingsForBackup as __v260 } from "@/core/vault-adapter";
+import { calculateMaintenanceStats as __v261, calculateVehicleCostSummary as __v262, computeNextMaintenancePlan as __v263 } from "@/core/vehicle";
+import { syncVehicleSummaryToAv as __v264 } from "@/core/vehicle-summary-sync";
+import { assessBloodGlucose as __v265, assessBloodPressure as __v266, assessTemperature as __v267, resolveDefaultVitalMember as __v268 } from "@/core/vitals";
+import { sendWebhook as __v269 } from "@/core/webhook";
+import { getContactsBridge as __v270, openContactPicker as __v271 } from "@/libs/contact-picker";
+import { confirm as __v272 } from "@/libs/dialog";
+import { readExamMockScores as __v273 } from "@/libs/ecosystem-bridge-kit";
+import { withPreMigrationSnapshot as __v274 } from "@/libs/lv-en-wire";
+import { lvSnapshotVault as __v275, lvSurfaceStack as __v276 } from "@/libs/lv-notice-kit";
+import { homeNotify as __v277, lvBackup as __v278, lvEcosystem as __v279, lvLaunchpad as __v280, lvNotify as __v281, lvSurfaceStack as __v282, lvTicker as __v283, showMessage as __v284 } from "@/libs/notice";
+import { panelSession as __v285 } from "@/panels/panel-session";
+import { SIYUAN_NATIVE_ICON_MAP as __v286, UI_ICON_PATHS as __v287, uiIcon as __v288 } from "@/ui/icons";
 
 const MODULES: Record<string, Record<string, unknown>> = {
     "__LVH_pkg_siyuan": { "Dialog": __v0 },
@@ -102,54 +104,56 @@ const MODULES: Record<string, Record<string, unknown>> = {
     "__LVH_src_core_guest_pin_dialog": { "openGuestPinSetupDialog": __v116 },
     "__LVH_src_core_guest_redaction": { "redactMembersForGuest": __v117, "redactTextForGuest": __v118 },
     "__LVH_src_core_health": { "runHealthCheck": __v119 },
-    "__LVH_src_core_home_chunks_loader": { "loadHomeChunk": __v120, "tryLoadHomeChunk": __v121 },
-    "__LVH_src_core_household_finance": { "STANDARD_BUDGET_CATEGORIES": __v122 },
-    "__LVH_src_core_hub_actions": { "withRuntime": __v123 },
-    "__LVH_src_core_hub_lunar_lazy": { "formatLunarMonthDay": __v124, "lunarLeapMonth": __v125, "lunarToSolarSync": __v126, "nextLunarAnniversarySync": __v127, "solarToLunarParts": __v128 },
-    "__LVH_src_core_hub_memo_dedupe_backup": { "classifyMemoDedupeRestoreError": __v129 },
-    "__LVH_src_core_hub_rule": { "localDateKey": __v130, "parseDate": __v131, "parseLunarYmd": __v132, "rollCaptureDay": __v133 },
-    "__LVH_src_core_hub_runtime": { "saveRuntime": __v134 },
-    "__LVH_src_core_hub_runtime_store": { "loadRuntime": __v135, "saveRuntime": __v136 },
-    "__LVH_src_core_ledger_modals": { "openCsvImportModal": __v137 },
-    "__LVH_src_core_ledger_read_cache": { "invalidateSharedLedgerCache": __v138, "readLedgerCoalesced": __v139 },
-    "__LVH_src_core_ledger_view_model": { "DEFAULT_LOCATIONS": __v140 },
-    "__LVH_src_core_ledger_writer": { "toLedgerCell": __v141, "writeLedgerRow": __v142 },
-    "__LVH_src_core_life_index": { "calculateFamilyLifeIndex": __v143, "collectFamilyLifeContext": __v144 },
-    "__LVH_src_core_members": { "addMember": __v145, "backfillMemberLinks": __v146, "memberChips": __v147, "removeMember": __v148, "syncMembersToAv": __v149, "validateMemberAvLinks": __v150 },
-    "__LVH_src_core_modal_shell": { "createReadTracker": __v151, "escapeHtml": __v152, "modalWarningHtml": __v153 },
-    "__LVH_src_core_modules": { "BUILT_IN_MODULES": __v154, "MODULE_GROUPS": __v155, "getGroupedModules": __v156, "moduleIcon": __v157, "modulesByGroup": __v158 },
-    "__LVH_src_core_provision_adoption": { "findDuplicateLedgers": __v159, "healColumnMapping": __v160 },
-    "__LVH_src_core_provision_common": { "verifyAvRefBound": __v161 },
-    "__LVH_src_core_qr": { "blockDeepLink": __v162, "generateQRDataUrl": __v163 },
-    "__LVH_src_core_quick_actions": { "currentLocalHHMM": __v164, "validateFuelingInput": __v165, "validateShoppingInput": __v166, "validateVitalInput": __v167 },
-    "__LVH_src_core_quick_defaults": { "loadQuickDefaults": __v168 },
-    "__LVH_src_core_quick_event_saver": { "dispatchBackgroundSync": __v169, "saveQuickChoreRecord": __v170, "saveQuickFuelingRecord": __v171, "saveQuickShoppingRecord": __v172, "saveQuickSnippetRecord": __v173, "saveQuickVitalRecord": __v174 },
-    "__LVH_src_core_quick_templates": { "getLastQuickTemplate": __v175, "getQuickTemplates": __v176, "saveLastQuickTemplate": __v177 },
-    "__LVH_src_core_rowlog": { "ROWLOGS_NAME": __v178, "ROWLOGS_RETIREMENT_META_NAME": __v179, "appendEntry": __v180, "countTotalLogEntries": __v181, "getEntries": __v182, "loadRowLogs": __v183, "loadRowLogsStrict": __v184, "logKey": __v185, "mergeSingleRowLog": __v186, "readRowLogFromEntityDoc": __v187, "removeEntry": __v188, "retireLegacyRowLogs": __v189, "saveRowLogs": __v190, "updateRowLogs": __v191, "upgradeLegacyRowLogs": __v192, "writeRowLogToEntityDoc": __v193 },
-    "__LVH_src_core_schema_catalog": { "SCHEMA_CATALOG": __v194, "STUDY_EXAM_TYPE_OPTIONS": __v195, "STUDY_GRADE_LEVEL_OPTIONS": __v196, "STUDY_HW_SOURCE_OPTIONS": __v197, "STUDY_HW_STATUS_OPTIONS": __v198, "STUDY_HW_TYPE_OPTIONS": __v199, "STUDY_INDEPENDENCE_OPTIONS": __v200, "STUDY_QUALITY_OPTIONS": __v201, "STUDY_SCORE_KIND_OPTIONS": __v202, "STUDY_SCORE_STATUS_OPTIONS": __v203, "STUDY_SOURCE_OPTIONS": __v204, "STUDY_SUBJECT_OPTIONS": __v205 },
-    "__LVH_src_core_schooling": { "calculateSchoolingStage": __v206 },
-    "__LVH_src_core_select_options": { "canonicalSelectValue": __v207, "selectDisplayValue": __v208, "shouldSyncComboboxInput": __v209 },
-    "__LVH_src_core_self_write_guard": { "beginPluginSelfWrite": __v210, "endPluginSelfWrite": __v211 },
-    "__LVH_src_core_settings": { "loadDataSafe": __v212, "newMember": __v213, "normalizeCheckinBindings": __v214, "normalizeImportedSettings": __v215, "saveSettings": __v216 },
-    "__LVH_src_core_sheet_layer": { "setHomeSheetLayer": __v217 },
-    "__LVH_src_core_siyuan": { "AvEncryptionBoundaryError": __v218, "KernelError": __v219, "MAX_AV_BATCH_SIZE": __v220, "RowIdentityPendingError": __v221, "addDetachedRow": __v222, "appendAttributeViewDetachedBlocksWithValues": __v223, "appendBlockDom": __v224, "assertAvRefBound": __v225, "batchReplaceAttributeViewBlocks": __v226, "batchSetBlockAttrs": __v227, "buildPrimaryBlockCell": __v228, "createDocWithMd": __v229, "deleteBlock": __v230, "getAttributeViewKeysByAvID": __v231, "getBlockDOM": __v232, "getBlockKramdown": __v233, "getFileText": __v234, "idempotentAppendDetachedRows": __v235, "isWriteResultUnknown": __v236, "listNotebooks": __v237, "newSiYuanId": __v238, "putFileText": __v239, "removeDoc": __v240, "removeLedgerRows": __v241, "renderLedgerAll": __v242, "setBlockAttrs": __v243, "setCellResilient": __v244, "sql": __v245, "uploadAsset": __v246, "validateAvRowCells": __v247 },
-    "__LVH_src_core_siyuan_transport": { "formatUserKernelError": __v248, "isWriteResultUnknown": __v249, "post": __v250 },
-    "__LVH_src_core_study_study_context": { "childLabel": __v251, "listStudyChildren": __v252, "resolveStudyChild": __v253 },
-    "__LVH_src_core_study_study_target": { "consumeStudyTarget": __v254 },
-    "__LVH_src_core_trash": { "restoreTrashItem": __v255 },
-    "__LVH_src_core_vault_adapter": { "sanitizeHomeSettingsForBackup": __v256 },
-    "__LVH_src_core_vehicle": { "calculateMaintenanceStats": __v257, "calculateVehicleCostSummary": __v258, "computeNextMaintenancePlan": __v259 },
-    "__LVH_src_core_vehicle_summary_sync": { "syncVehicleSummaryToAv": __v260 },
-    "__LVH_src_core_vitals": { "assessBloodGlucose": __v261, "assessBloodPressure": __v262, "assessTemperature": __v263, "resolveDefaultVitalMember": __v264 },
-    "__LVH_src_core_webhook": { "sendWebhook": __v265 },
-    "__LVH_src_libs_contact_picker": { "getContactsBridge": __v266, "openContactPicker": __v267 },
-    "__LVH_src_libs_dialog": { "confirm": __v268 },
-    "__LVH_src_libs_ecosystem_bridge_kit": { "readExamMockScores": __v269 },
-    "__LVH_src_libs_lv_en_wire": { "withPreMigrationSnapshot": __v270 },
-    "__LVH_src_libs_lv_notice_kit": { "lvSnapshotVault": __v271, "lvSurfaceStack": __v272 },
-    "__LVH_src_libs_notice": { "homeNotify": __v273, "lvBackup": __v274, "lvEcosystem": __v275, "lvLaunchpad": __v276, "lvNotify": __v277, "lvSurfaceStack": __v278, "lvTicker": __v279, "showMessage": __v280 },
-    "__LVH_src_panels_panel_session": { "panelSession": __v281 },
-    "__LVH_src_ui_icons": { "SIYUAN_NATIVE_ICON_MAP": __v282, "UI_ICON_PATHS": __v283, "uiIcon": __v284 },
+    "__LVH_src_core_health_privacy": { "isHealthPrivacyModule": __v120, "privacySafeReminderTitle": __v121 },
+    "__LVH_src_core_home_chunks_loader": { "loadHomeChunk": __v122, "tryLoadHomeChunk": __v123 },
+    "__LVH_src_core_household_finance": { "STANDARD_BUDGET_CATEGORIES": __v124 },
+    "__LVH_src_core_hub_actions": { "withRuntime": __v125 },
+    "__LVH_src_core_hub_lunar_lazy": { "formatLunarMonthDay": __v126, "lunarLeapMonth": __v127, "lunarToSolarSync": __v128, "nextLunarAnniversarySync": __v129, "solarToLunarParts": __v130 },
+    "__LVH_src_core_hub_memo_dedupe_backup": { "classifyMemoDedupeRestoreError": __v131 },
+    "__LVH_src_core_hub_rule": { "localDateKey": __v132, "parseDate": __v133, "parseLunarYmd": __v134, "rollCaptureDay": __v135 },
+    "__LVH_src_core_hub_runtime": { "saveRuntime": __v136 },
+    "__LVH_src_core_hub_runtime_store": { "loadRuntime": __v137, "saveRuntime": __v138 },
+    "__LVH_src_core_ledger_modals": { "openCsvImportModal": __v139 },
+    "__LVH_src_core_ledger_read_cache": { "invalidateSharedLedgerCache": __v140, "readLedgerCoalesced": __v141 },
+    "__LVH_src_core_ledger_view_model": { "DEFAULT_LOCATIONS": __v142 },
+    "__LVH_src_core_ledger_writer": { "toLedgerCell": __v143, "writeLedgerRow": __v144 },
+    "__LVH_src_core_life_index": { "calculateFamilyLifeIndex": __v145, "collectFamilyLifeContext": __v146 },
+    "__LVH_src_core_members": { "addMember": __v147, "backfillMemberLinks": __v148, "memberChips": __v149, "removeMember": __v150, "syncMembersToAv": __v151, "validateMemberAvLinks": __v152 },
+    "__LVH_src_core_modal_shell": { "createReadTracker": __v153, "escapeHtml": __v154, "modalWarningHtml": __v155 },
+    "__LVH_src_core_modules": { "BUILT_IN_MODULES": __v156, "MODULE_GROUPS": __v157, "getGroupedModules": __v158, "moduleIcon": __v159, "modulesByGroup": __v160 },
+    "__LVH_src_core_provision_adoption": { "findDuplicateLedgers": __v161, "healColumnMapping": __v162 },
+    "__LVH_src_core_provision_common": { "verifyAvRefBound": __v163 },
+    "__LVH_src_core_qr": { "blockDeepLink": __v164, "generateQRDataUrl": __v165 },
+    "__LVH_src_core_quick_actions": { "currentLocalHHMM": __v166, "validateFuelingInput": __v167, "validateShoppingInput": __v168, "validateVitalInput": __v169 },
+    "__LVH_src_core_quick_defaults": { "loadQuickDefaults": __v170 },
+    "__LVH_src_core_quick_event_saver": { "dispatchBackgroundSync": __v171, "saveQuickChoreRecord": __v172, "saveQuickFuelingRecord": __v173, "saveQuickShoppingRecord": __v174, "saveQuickSnippetRecord": __v175, "saveQuickVitalRecord": __v176 },
+    "__LVH_src_core_quick_templates": { "getLastQuickTemplate": __v177, "getQuickTemplates": __v178, "saveLastQuickTemplate": __v179 },
+    "__LVH_src_core_relation_guard": { "parseRelationFormIDs": __v180, "validateSelfRelationTargets": __v181 },
+    "__LVH_src_core_rowlog": { "ROWLOGS_NAME": __v182, "ROWLOGS_RETIREMENT_META_NAME": __v183, "appendEntry": __v184, "countTotalLogEntries": __v185, "getEntries": __v186, "loadRowLogs": __v187, "loadRowLogsStrict": __v188, "logKey": __v189, "mergeSingleRowLog": __v190, "readRowLogFromEntityDoc": __v191, "removeEntry": __v192, "retireLegacyRowLogs": __v193, "saveRowLogs": __v194, "updateRowLogs": __v195, "upgradeLegacyRowLogs": __v196, "writeRowLogToEntityDoc": __v197 },
+    "__LVH_src_core_schema_catalog": { "SCHEMA_CATALOG": __v198, "STUDY_EXAM_TYPE_OPTIONS": __v199, "STUDY_GRADE_LEVEL_OPTIONS": __v200, "STUDY_HW_SOURCE_OPTIONS": __v201, "STUDY_HW_STATUS_OPTIONS": __v202, "STUDY_HW_TYPE_OPTIONS": __v203, "STUDY_INDEPENDENCE_OPTIONS": __v204, "STUDY_QUALITY_OPTIONS": __v205, "STUDY_SCORE_KIND_OPTIONS": __v206, "STUDY_SCORE_STATUS_OPTIONS": __v207, "STUDY_SOURCE_OPTIONS": __v208, "STUDY_SUBJECT_OPTIONS": __v209 },
+    "__LVH_src_core_schooling": { "calculateSchoolingStage": __v210 },
+    "__LVH_src_core_select_options": { "canonicalSelectValue": __v211, "selectDisplayValue": __v212, "shouldSyncComboboxInput": __v213 },
+    "__LVH_src_core_self_write_guard": { "beginPluginSelfWrite": __v214, "endPluginSelfWrite": __v215 },
+    "__LVH_src_core_settings": { "loadDataSafe": __v216, "newMember": __v217, "normalizeCheckinBindings": __v218, "normalizeImportedSettings": __v219, "saveSettings": __v220 },
+    "__LVH_src_core_sheet_layer": { "setHomeSheetLayer": __v221 },
+    "__LVH_src_core_siyuan": { "AvEncryptionBoundaryError": __v222, "KernelError": __v223, "MAX_AV_BATCH_SIZE": __v224, "RowIdentityPendingError": __v225, "addDetachedRow": __v226, "appendAttributeViewDetachedBlocksWithValues": __v227, "appendBlockDom": __v228, "assertAvRefBound": __v229, "batchReplaceAttributeViewBlocks": __v230, "batchSetBlockAttrs": __v231, "buildPrimaryBlockCell": __v232, "createDocWithMd": __v233, "deleteBlock": __v234, "getAttributeViewKeysByAvID": __v235, "getBlockDOM": __v236, "getBlockKramdown": __v237, "getFileText": __v238, "idempotentAppendDetachedRows": __v239, "isWriteResultUnknown": __v240, "listNotebooks": __v241, "newSiYuanId": __v242, "putFileText": __v243, "removeDoc": __v244, "removeLedgerRows": __v245, "renderLedgerAll": __v246, "setBlockAttrs": __v247, "setCellResilient": __v248, "sql": __v249, "uploadAsset": __v250, "validateAvRowCells": __v251 },
+    "__LVH_src_core_siyuan_transport": { "formatUserKernelError": __v252, "isWriteResultUnknown": __v253, "post": __v254 },
+    "__LVH_src_core_study_study_context": { "childLabel": __v255, "listStudyChildren": __v256, "resolveStudyChild": __v257 },
+    "__LVH_src_core_study_study_target": { "consumeStudyTarget": __v258 },
+    "__LVH_src_core_trash": { "restoreTrashItem": __v259 },
+    "__LVH_src_core_vault_adapter": { "sanitizeHomeSettingsForBackup": __v260 },
+    "__LVH_src_core_vehicle": { "calculateMaintenanceStats": __v261, "calculateVehicleCostSummary": __v262, "computeNextMaintenancePlan": __v263 },
+    "__LVH_src_core_vehicle_summary_sync": { "syncVehicleSummaryToAv": __v264 },
+    "__LVH_src_core_vitals": { "assessBloodGlucose": __v265, "assessBloodPressure": __v266, "assessTemperature": __v267, "resolveDefaultVitalMember": __v268 },
+    "__LVH_src_core_webhook": { "sendWebhook": __v269 },
+    "__LVH_src_libs_contact_picker": { "getContactsBridge": __v270, "openContactPicker": __v271 },
+    "__LVH_src_libs_dialog": { "confirm": __v272 },
+    "__LVH_src_libs_ecosystem_bridge_kit": { "readExamMockScores": __v273 },
+    "__LVH_src_libs_lv_en_wire": { "withPreMigrationSnapshot": __v274 },
+    "__LVH_src_libs_lv_notice_kit": { "lvSnapshotVault": __v275, "lvSurfaceStack": __v276 },
+    "__LVH_src_libs_notice": { "homeNotify": __v277, "lvBackup": __v278, "lvEcosystem": __v279, "lvLaunchpad": __v280, "lvNotify": __v281, "lvSurfaceStack": __v282, "lvTicker": __v283, "showMessage": __v284 },
+    "__LVH_src_panels_panel_session": { "panelSession": __v285 },
+    "__LVH_src_ui_icons": { "SIYUAN_NATIVE_ICON_MAP": __v286, "UI_ICON_PATHS": __v287, "uiIcon": __v288 },
 };
 
 export function installHomeChunkHost(target?: unknown): void {

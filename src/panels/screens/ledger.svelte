@@ -384,6 +384,7 @@
                 schemaCatalog: plugin.schemaCatalog,
                 members: plugin.settings.members,
                 guestModeActive: Boolean(plugin.runtime?.guestModeActive),
+                DialogCls: Dialog,
                 t,
                 showMessageFn: showMessage,
                 renderLedgerAllFn: renderLedgerAll,

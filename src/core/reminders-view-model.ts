@@ -10,6 +10,7 @@ import { localDateKey } from "@/core/hub/rule";
 import { setReminderPlanDate, clearReminderPlanDate } from "@/core/hub/runtime-views";
 import { saveRuntime } from "@/core/hub/runtime-store";
 import { homeInline } from "@/libs/notice";
+import { isHealthPrivacyModule, privacySafeReminderTitle } from "@/core/health-privacy";
 
 /** 提取规则显示文本 */
 export function getReminderRuleText(ruleKey: string, t: (k: string) => string): string {
@@ -151,19 +152,22 @@ export async function copyReminderAsTaskBlock(
 /** 格式化为家庭群通知文本 (CAND-24) */
 export function formatFamilyNotice(
     r: Reminder,
-    options?: { memberName?: string; moduleName?: string; note?: string },
+    options?: { memberName?: string; moduleName?: string; note?: string; t?: (k: string) => string },
 ): string {
     const target = options?.memberName || "全家";
     const mod = options?.moduleName ? ` · ${options.moduleName}` : "";
     const dueHint = r.daysLeft < 0 ? `（已逾期 ${Math.abs(r.daysLeft)} 天）`
         : r.daysLeft === 0 ? "（今日到期）"
         : `（还剩 ${r.daysLeft} 天）`;
+    // GJ4：健康/育儿提醒的家庭群文案不带记录标题与备注，只保留模块级聚合信息。
+    const safeTitle = privacySafeReminderTitle(r, options?.t);
+    const showNote = Boolean(options?.note) && !isHealthPrivacyModule(r.moduleId);
     return [
         `📢【家庭提醒${mod}】`,
-        `📌 事项：${r.title}`,
+        `📌 事项：${safeTitle}`,
         `📅 截止：${r.dueDate} ${dueHint}`,
         `👤 责任人：${target}`,
-        ...(options?.note ? [`📝 备注：${options.note}`] : []),
+        ...(showNote ? [`📝 备注：${options!.note}`] : []),
         `💡 来自小驴管家智能提醒`,
     ].join("\n");
 }
@@ -180,6 +184,7 @@ export async function copyReminderFamilyNotice(
         memberName: options?.memberName,
         moduleName: modTitle,
         note: r.tag ? `#${r.tag}` : undefined,
+        t,
     });
     try {
         await navigator.clipboard.writeText(text);

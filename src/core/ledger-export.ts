@@ -7,6 +7,8 @@ import { blockDeepLink, generateQRDataUrl } from "./qr";
 import { confirm } from "@/libs/dialog";
 import { localDateKey } from "./hub/rule";
 import { canGuestAccessModule, redactFieldForGuest, redactMembersForGuest, redactTextForGuest } from "./guest-redaction";
+import { isHealthPrivacyModule, maskHealthExportCell } from "./health-privacy";
+import { bindDialogA11y } from "./dialog-a11y";
 
 export const HIGH_CONSEQUENCE_MODULES = new Set([
     "health",
@@ -34,7 +36,93 @@ export interface ExportCsvOptions {
     cellTextFn: (cell: any, key?: string, raw?: boolean) => string;
     rowMatchesSearchFn: (row: any, q: string, columns?: Record<string, string>) => boolean;
     sortRowsFn: (rows: any[], sortField?: string, ascending?: boolean, sortType?: string) => any[];
+    /** 健康导出「脱敏 / 包含明细」选择弹窗宿主（缺省时只走脱敏导出） */
+    DialogCls?: new (options: { title: string; content: string; width?: string }) => { element: any; destroy: () => void };
 }
+
+export interface BuildLedgerCsvOptions {
+    moduleId: string;
+    columns: Record<string, string>;
+    rows: any[];
+    schemaCatalog?: Record<string, any>;
+    guestModeActive?: boolean;
+    /** 本人主动选择「包含健康明细」后为 true */
+    includeHealthDetails?: boolean;
+    t: (k: string) => string;
+    cellTextFn: (cell: any, key?: string, raw?: boolean) => string;
+}
+
+/**
+ * 组装台账 CSV 文本（纯函数，只读入参）：健康/育儿模块默认遮盖病名、检查详情与附件，
+ * 只有显式 includeHealthDetails 才输出明细；取消导出不会改写任何原记录。
+ */
+export function buildLedgerCsv(options: BuildLedgerCsvOptions): string {
+    const {
+        moduleId,
+        columns,
+        rows,
+        schemaCatalog,
+        guestModeActive = false,
+        includeHealthDetails = false,
+        t,
+        cellTextFn,
+    } = options;
+    const cols = (schemaCatalog?.[moduleId]?.columns ?? []).filter((c: any) => columns[c.key]);
+    const label = (c: any) => (t(`field.${c.key}`) !== `field.${c.key}` ? t(`field.${c.key}`) : c.key);
+    const maskDetails = isHealthPrivacyModule(moduleId) && !includeHealthDetails;
+    return buildCsv(
+        cols.map(label),
+        rows.map((r) => cols.map((c: any) => {
+            const rawCell = r.cells?.[columns[c.key]];
+            const formatted = cellTextFn(rawCell, c.key, !guestModeActive);
+            const masked = maskHealthExportCell(moduleId, c.key, formatted, {
+                includeDetails: !maskDetails,
+                t,
+                attachmentCount: Array.isArray(rawCell?.mAsset) ? rawCell.mAsset.length : 0,
+            });
+            return guestModeActive ? String(redactFieldForGuest(c.key, masked, true)) : masked;
+        })),
+    );
+}
+
+/** 健康台账导出选择：默认脱敏；「包含健康明细」需本人主动点击；取消零写入 */
+export function openHealthExportChoice(options: {
+    t: (k: string) => string;
+    DialogCls?: ExportCsvOptions["DialogCls"];
+    onMasked: () => void;
+    onFull: () => void;
+    onCancel?: () => void;
+}): void {
+    const { t, DialogCls, onMasked, onFull, onCancel } = options;
+    if (typeof document === "undefined") return;
+    if (!DialogCls) {
+        // 没有弹窗宿主时宁可脱敏导出，也绝不静默输出健康明细。
+        onMasked();
+        return;
+    }
+    const dlg = new DialogCls({
+        title: t("privacy.exportTitle"),
+        content: `<div class="b3-dialog__content lv-dialog-col">
+  <p class="b3-label">${t("privacy.exportBody")}</p>
+  <p class="b3-label__text ft__secondary">${t("privacy.exportHint")}</p>
+</div>
+<div class="b3-dialog__action">
+  <button class="b3-button b3-button--cancel" id="lv-health-export-cancel">${t("cancel")}</button>
+  <button class="b3-button b3-button--outline" id="lv-health-export-full">${t("privacy.exportFullBtn")}</button>
+  <button class="b3-button" id="lv-health-export-masked">${t("privacy.exportMaskedBtn")}</button>
+</div>`,
+        width: "min(460px, 94vw)",
+    });
+    bindDialogA11y({ dlg });
+    const bind = (selector: string, fn: () => void) => {
+        const el = dlg.element?.querySelector?.(selector) as HTMLButtonElement | null;
+        if (el) el.onclick = () => { dlg.destroy(); fn(); };
+    };
+    bind("#lv-health-export-cancel", () => onCancel?.());
+    bind("#lv-health-export-masked", onMasked);
+    bind("#lv-health-export-full", onFull);
+}
+
 
 export async function exportLedgerCsv(options: ExportCsvOptions): Promise<void> {
     if (typeof document === "undefined") return;
@@ -62,7 +150,7 @@ export async function exportLedgerCsv(options: ExportCsvOptions): Promise<void> 
     const query = searchText.trim().toLowerCase();
     const sortField = sortKey ? sourceRef.columns[sortKey] : undefined;
 
-    const download = async () => {
+    const download = async (includeHealthDetails: boolean) => {
         try {
             const all = await renderLedgerAllFn(sourceRef.avId!);
             if (!all.complete) {
@@ -74,15 +162,16 @@ export async function exportLedgerCsv(options: ExportCsvOptions): Promise<void> 
             const sortType = sortKey ? schemaCatalog?.[moduleId]?.columns?.find((column: any) => column.key === sortKey)?.type : undefined;
             list = sortRowsFn(list, sortField, sortAsc, sortType);
 
-            const cols = (schemaCatalog?.[moduleId]?.columns ?? []).filter((c: any) => sourceRef.columns?.[c.key]);
-            const label = (c: any) => (t(`field.${c.key}`) !== `field.${c.key}` ? t(`field.${c.key}`) : c.key);
-            const csv = buildCsv(
-                cols.map(label),
-                list.map((r) => cols.map((c: any) => {
-                    const formatted = cellTextFn(r.cells?.[sourceRef.columns![c.key]], c.key, !guestModeActive);
-                    return guestModeActive ? String(redactFieldForGuest(c.key, formatted, true)) : formatted;
-                }))
-            );
+            const csv = buildLedgerCsv({
+                moduleId,
+                columns: sourceRef.columns,
+                rows: list,
+                schemaCatalog,
+                guestModeActive,
+                includeHealthDetails,
+                t,
+                cellTextFn,
+            });
             const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
             const a = document.createElement("a");
             a.href = URL.createObjectURL(blob);
@@ -90,24 +179,42 @@ export async function exportLedgerCsv(options: ExportCsvOptions): Promise<void> 
             a.download = `小驴管家-${moduleTitle}-${localDateKey(new Date())}.csv`;
             a.click();
             setTimeout(() => URL.revokeObjectURL(a.href), 0);
-            showMessageFn(t("ledger.exportCsvDone") || `${moduleTitle} CSV 导出完成`, 2500, "info");
+            showMessageFn(
+                t(isHealthPrivacyModule(moduleId)
+                    ? (includeHealthDetails ? "privacy.exportFullDone" : "privacy.exportMaskedDone")
+                    : "ledger.exportCsvDone")
+                    || `${moduleTitle} CSV 导出完成`,
+                2500,
+                "info",
+            );
         } catch (e) {
             showMessageFn(t("ledger.readFailed").replace("${msg}", e instanceof Error ? e.message : String(e)), 5000, "error");
         }
     };
 
+    // GJ4：健康/育儿台账默认脱敏，只有本人主动点「包含健康明细」才导出原文；取消是纯 no-op。
+    if (isHealthPrivacyModule(moduleId)) {
+        openHealthExportChoice({
+            t,
+            DialogCls: options.DialogCls,
+            onMasked: () => { void download(false); },
+            onFull: () => { void download(true); },
+        });
+        return;
+    }
+
     if (HIGH_CONSEQUENCE_MODULES.has(moduleId)) {
         confirm(
             t("ledger.exportSensitiveTitle"),
             t("ledger.exportSensitiveBody").replace("${module}", t(`module.${moduleId}`)),
-            () => { void download(); }
+            () => { void download(false); }
         );
         return;
     }
-    await download();
+    await download(false);
 }
 
-/** 仅将用户选中的行导出为独立 CSV（CAND-18 / POOL-FEAT-14） */
+/** 仅将用户选中的行导出为独立 CSV（CAND-18 / POOL-FEAT-14）：健康明细同样默认遮盖 */
 export function exportSelectedRowsToCsv(options: {
     rows: any[];
     moduleId: string;
@@ -120,15 +227,16 @@ export function exportSelectedRowsToCsv(options: {
     if (typeof document === "undefined" || !options.sourceRef?.columns) return;
     const { rows, moduleId, sourceRef, schemaCatalog, guestModeActive = false, t, cellTextFn } = options;
     if (!canGuestAccessModule(moduleId, guestModeActive)) return;
-    const cols = (schemaCatalog?.[moduleId]?.columns ?? []).filter((c: any) => sourceRef.columns?.[c.key]);
-    const label = (c: any) => (t(`field.${c.key}`) !== `field.${c.key}` ? t(`field.${c.key}`) : c.key);
-    const csv = buildCsv(
-        cols.map(label),
-        rows.map((r) => cols.map((c: any) => {
-            const formatted = cellTextFn(r.cells?.[sourceRef.columns![c.key]], c.key, !guestModeActive);
-            return guestModeActive ? String(redactFieldForGuest(c.key, formatted, true)) : formatted;
-        }))
-    );
+    const csv = buildLedgerCsv({
+        moduleId,
+        columns: sourceRef.columns,
+        rows,
+        schemaCatalog,
+        guestModeActive,
+        includeHealthDetails: false,
+        t,
+        cellTextFn,
+    });
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -179,13 +287,18 @@ export async function exportArchiveManifestFile(options: ExportArchiveManifestOp
         const { buildArchiveManifest, formatArchiveManifestMarkdown, formatArchiveManifestTableMarkdown } = await import("./archive");
         const safeMembers = redactMembersForGuest(members as any, guestModeActive);
         const memberMap = new Map(safeMembers.map((m) => [m.avItemId, m.name]));
+        const privacyModule = isHealthPrivacyModule(moduleId);
 
         const records = all.rows.map((row) => {
             const rawTitle = sourceRef.columns?.name ? cellTextFn(row.cells?.[sourceRef.columns.name]) : "未命名记录";
             const title = redactTextForGuest(rawTitle, guestModeActive);
             const memId = sourceRef.columns?.member ? String(row.cells?.[sourceRef.columns.member]?.relation?.blockIDs?.[0] ?? "") : "";
             const memberName = memId ? (memberMap.get(memId) ?? "") : "";
-            const attList = row.cells?.[attCol]?.mAsset ?? [];
+            const rawAssets = row.cells?.[attCol]?.mAsset ?? [];
+            // GJ4：健康/育儿归档默认不输出附件名与路径，只保留「已隐藏附件 N」占位与总数。
+            const attList = privacyModule
+                ? rawAssets.map((_: any, index: number) => ({ name: `${t("privacy.exportMasked")} ${index + 1}`, content: "" }))
+                : rawAssets;
             return {
                 id: row.itemID,
                 module: moduleId,
@@ -203,7 +316,7 @@ export async function exportArchiveManifestFile(options: ExportArchiveManifestOp
         }
 
         const manifest = buildArchiveManifest(records, {
-            maskSensitive: guestModeActive,
+            maskSensitive: guestModeActive || privacyModule,
         });
         const md = `${formatArchiveManifestMarkdown(manifest, t)}\n\n## 📊 归档汇总对比富表格\n\n${formatArchiveManifestTableMarkdown(manifest, t)}`;
         const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
@@ -321,7 +434,11 @@ export async function exportLedgerIcsFile(options: ExportIcsOptions): Promise<vo
 
         const { buildLedgerRowsIcs } = await import("./ics");
         const moduleTitle = t(`module.${moduleId}`) !== `module.${moduleId}` ? t(`module.${moduleId}`) : moduleId;
-        const { count, icsText } = buildLedgerRowsIcs(all.rows, sourceRef.columns, `小驴管家 · ${moduleTitle}`, cellTextFn);
+        // GJ4：健康/育儿 ICS 默认遮盖检查详情（note），附件不进入日历事件。
+        const safeCellText = isHealthPrivacyModule(moduleId)
+            ? (cell: any, key?: string) => maskHealthExportCell(moduleId, key, cellTextFn(cell, key), { t })
+            : cellTextFn;
+        const { count, icsText } = buildLedgerRowsIcs(all.rows, sourceRef.columns, `小驴管家 · ${moduleTitle}`, safeCellText);
 
         if (count === 0) {
             showMessageFn(t("ledger.exportIcsEmpty"), 4000, "info");
@@ -355,6 +472,7 @@ export interface LedgerExportContext {
     cellTextFn: (cell: any, key?: string, raw?: boolean) => string;
     rowMatchesSearchFn: (row: any, q: string, columns?: Record<string, string>) => boolean;
     sortRowsFn: (rows: any[], sortField?: string, ascending?: boolean, sortType?: string) => any[];
+    DialogCls?: ExportCsvOptions["DialogCls"];
 }
 
 /** 统一分发台账导出、归档清单生成与实物标签打印动作 */

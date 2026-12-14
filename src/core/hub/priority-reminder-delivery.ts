@@ -14,6 +14,7 @@ import type { HubRuntime } from "./runtime";
 import { inSilentHours } from "./notify";
 import { lvNotify } from "@/libs/lv-notice-kit";
 import { shouldNotifyAtStage, markStageNotified, stageBadgeLabel } from "@/core/reminder-stage";
+import { privacySafeReminderTitle } from "@/core/health-privacy";
 
 export const PRIORITY_CATEGORY = "priority-reminders";
 
@@ -99,7 +100,7 @@ export function formatPriorityItemLine(
     }
     const stageRule = findStageRuleForReminder(r, schemaCatalog);
     const stageTxt = stageRule ? stageBadgeLabel(r.daysLeft, stageRule, t) : "";
-    return `·【${modLabel}】${r.title}（${dueStatus}${stageTxt ? ` · ${stageTxt}` : ""}）`;
+    return `·【${modLabel}】${privacySafeReminderTitle(r, t)}（${dueStatus}${stageTxt ? ` · ${stageTxt}` : ""}）`;
 }
 
 /**

@@ -5,6 +5,7 @@
 import { localDateKey } from "./hub/rule";
 import { createDefaultGuestConfig, filterGuestReminders, filterGuestVisibleModules } from "./guest-mode";
 import { redactMembersForGuest, redactTextForGuest } from "./guest-redaction";
+import { privacySafeReminderTitle } from "./health-privacy";
 import type { Reminder, FamilyMember } from "@/types";
 
 export interface ManualExportData {
@@ -47,7 +48,7 @@ export function generateOfflineHtmlManual(data: ManualExportData): string {
         const badgeCls = r.level === "overdue" ? "badge-danger" : r.level === "soon" ? "badge-warn" : "badge-gray";
         const levelText = r.daysLeft < 0 ? `逾期 ${-r.daysLeft} 天` : r.daysLeft === 0 ? "今天到期" : `${r.daysLeft} 天后`;
         return `<tr>
-            <td style="font-weight:600;">${escapeHtml(r.title)}</td>
+            <td style="font-weight:600;">${escapeHtml(privacySafeReminderTitle(r, t))}</td>
             <td><span class="badge badge-gray">${escapeHtml(modTitle)}</span></td>
             <td>${escapeHtml(r.dueDate)}</td>
             <td><span class="badge ${badgeCls}">${escapeHtml(levelText)}</span></td>

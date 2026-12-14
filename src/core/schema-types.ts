@@ -80,4 +80,12 @@ export interface ModuleSchema {
      * 语义定案：值 ≤ 阈值触发（降到阈值即提醒）；值或阈值缺列/缺值不提醒（0 算有值）；
      * 补货到阈值之上自动解除（每次扫描重算）；忽略/恢复由运行态 mute/restore 管理。 */
     numericRules?: NumericRuleSpec[];
+    /** 隐私可见范围（GJ4）：先声明哪些字段属于健康明细，通知/导出默认只给聚合或脱敏信息；
+     * 明细只在台账/详情页可见，导出需本人主动选择「包含健康明细」。 */
+    privacy?: {
+        /** 默认遮盖的明细字段 key（病名、检查详情、附件等） */
+        detailFields: string[];
+        /** 通知（桌面/手机推送/摘要/家庭群）不显示记录标题，只显示模块级聚合提示 */
+        maskTitleInNotifications?: boolean;
+    };
 }

@@ -1,4 +1,7 @@
 
+import { lvChunkRuntime } from "./lv-safe-mode";
+const K = lvChunkRuntime;
+
 /* ========================================================================= */
 /* 1. 通知套件类型定义与协议信封                                             */
 /* ========================================================================= */
@@ -92,6 +95,18 @@ const PROTOCOL_VERSION = 210;
 export const LV_ECOSYSTEM_VERSION = 210;
 // 体积逼近 180 KiB 棘轮（只降不升，见 packages/lv-kit/README.md「体积预算」）：document 守卫统一走模块级快照，避免重复的 typeof 长表达式。
 const DOC = typeof document !== "undefined" ? document : null;
+const getGlobal = (): any => typeof globalThis !== "undefined" ? (globalThis as any) : null;
+const getSafeLocation = (): Location | undefined => (typeof window !== "undefined" && window.location) ? window.location : (typeof location !== "undefined" ? location : undefined);
+const getWinTimeout = () => (typeof window !== "undefined" && typeof window.setTimeout === "function" ? window.setTimeout : setTimeout);
+const hasWindowEvents = (): boolean => typeof window !== "undefined" && typeof window.addEventListener === "function";
+const getViewportWidth = (): number => typeof window !== "undefined" && Number.isFinite(window.innerWidth) ? window.innerWidth : 390;
+const getViewportHeight = (): number => typeof window !== "undefined" && Number.isFinite(window.innerHeight) ? window.innerHeight : 800;
+const MUTE_EVT = "lv-notice-mute-changed";
+const WIN_CONTROLS = "#windowControls";
+const TOPBAR_UNFIT = "__LV_MOBILE_TOPBAR_UNFIT__";
+const ENTRY_RECONCILERS = "__LV_MOBILE_ENTRY_RECONCILERS__";
+const ENTRY_HEAL = "__LV_MOBILE_ENTRY_HEAL__";
+const COMPASS_KEEPALIVE = "__LV_COMPASS_KEEPALIVE__";
 
 export function safeNodeContains(parent: unknown, child: unknown): boolean {
     if (!parent || !child || typeof parent !== "object" || typeof child !== "object") return false;
@@ -119,7 +134,7 @@ export function bumpLvAiConfigEpoch(reason = "config_changed", detail?: Record<s
     }
     let next = 1;
     try {
-        const g = typeof globalThis !== "undefined" ? (globalThis as any) : null;
+        const g = getGlobal();
         const w = typeof window !== "undefined" ? (window as any) : null;
         const prev = Number(w?.__LV_AI_CONFIG_EPOCH__ ?? g?.__LV_AI_CONFIG_EPOCH__ ?? 0) || 0;
         next = prev + 1;
@@ -231,8 +246,19 @@ export interface LvQuickWorkspaceConfig {
 export interface LvPluginBackupPayload {
     plugin: string;
     version: string;
+    /** 数据代际：v1 = 12.17 及更早旧包，v2 = LP1 起带校验值的包。 */
+    generation?: number;
     exportedAt: string;
     data: Record<string, unknown>;
+}
+
+export interface LvEcosystemBackupManifest {
+    algorithm: "sha256";
+    generation: number;
+    createdAt: string;
+    producer: string;
+    pluginVersions: Record<string, string>;
+    digests: Record<string, string>;
 }
 
 export interface LvEcosystemFullBackup {
@@ -243,6 +269,19 @@ export interface LvEcosystemFullBackup {
     expectedPlugins?: string[];
     failed?: string[];
     partial?: boolean;
+    /** 数据代际；旧包缺省，按 1 处理。 */
+    generation?: number;
+    /** 内容校验值/插件版本/代际清单；旧包缺省，按旧格式隔离预检。 */
+    manifest?: LvEcosystemBackupManifest;
+}
+
+export interface LvBackupRestoreResult {
+    success: string[];
+    failed: string[];
+    skipped?: string[];
+    rolledBack?: boolean;
+    rollbackFailed?: string[];
+    error?: string;
 }
 
 export interface LvEcosystemDiagnostics {
@@ -359,7 +398,10 @@ interface LvBackupHub {
     version: number;
     register: (plugin: string, backupFn: () => Promise<Record<string, unknown>>, restoreFn: (data: Record<string, unknown>) => Promise<boolean>) => () => void;
     exportFull: (options?: { timeoutMs?: number; authorization?: LvBackupAuthorization }) => Promise<LvEcosystemFullBackup>;
-    restoreFull: (bundle: LvEcosystemFullBackup, options?: { authorization?: LvBackupAuthorization }) => Promise<{ success: string[]; failed: string[] }>;
+    restoreFull: (
+        bundle: LvEcosystemFullBackup,
+        options?: { authorization?: LvBackupAuthorization; allowLegacy?: boolean; timeoutMs?: number },
+    ) => Promise<LvBackupRestoreResult>;
     openExportDialog: () => Promise<void>;
     openRestoreDialog: (file?: File) => Promise<void>;
     getRegisteredPlugins?: () => string[];
@@ -434,7 +476,7 @@ declare global {
 const LV_DARK_SEL = ":is([data-theme-mode=dark],[data-appearance=dark],body.body--dark,body.theme--dark,body.dark,[data-lv-theme=dark],html.dark)";
 const LV_HOST_MOB = "#lv-notice-host{right:0;left:0;top:calc(var(--mobile-topbar-height,48px) + env(safe-area-inset-top,0px) + 8px);bottom:auto;align-items:center;padding:0 max(12px,env(safe-area-inset-right,0px)) 0 max(12px,env(safe-area-inset-left,0px));max-height:calc(100dvh - 140px);overflow-y:auto;overscroll-behavior:contain}";
 const LV_STYLE_SCOPE = ":is([data-lv-ui],#lv-notice-host,#lv-launchpad-sheet-mask,#lv-launchpad-mobile-ball,#lvLaunchpadDesktopEntry,#lvLaunchpadMobileEntry,#lv-shared-block-capsule,.lv-shared-ba-capsule,.lv-bam,.lv-bam-mobile-mask,.lv-toast,.lv-qw-mask,.lv-desktop-launchpad-popover,.b3-dialog.xlc-sovereign-dialog)";
-const STYLES = `${LV_STYLE_SCOPE}{--lv-z-float:960;--lv-z-pop:1000;--lv-z-sheet:1080;--lv-z-quick:1095;--lv-z-ai:1120;--lv-z-dock:1140;--lv-z-notice:1200;--lv-z-modal:1300;--lv-z-confirm:1350;--lv-brand:var(--b3-theme-primary,#2563eb);--lv-font-mono:var(--b3-font-family-code,monospace);--lv-safe-surface: #ffffff;--lv-safe-surface-sub:#f8fafc;--lv-safe-text:#0f172a;--lv-safe-text-muted:#64748b;--lv-safe-border:#00000014}:is([data-theme-mode=dark],[data-appearance=dark],body.body--dark,body.theme--dark,html.dark,body.dark) ${LV_STYLE_SCOPE},${LV_STYLE_SCOPE}[data-lv-theme=dark]{--lv-safe-surface: #1e222b;--lv-safe-surface-sub:#272c37;--lv-safe-text:#f1f5f9;--lv-safe-text-muted:#94a3b8;--lv-safe-border:#ffffff1a}#lv-notice-host,#lv-launchpad-sheet-mask,#lv-launchpad-mobile-ball,#lvLaunchpadMobileEntry{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;letter-spacing:normal;text-transform:none;-webkit-font-smoothing:antialiased;&,*,*:before,*:after{box-sizing:border-box}button{font-family:inherit;text-transform:none;letter-spacing:normal}}#lvLaunchpadMobileEntry{position:relative}#lv-notice-host{position:fixed;right:max(20px,env(safe-area-inset-right,0px));bottom:max(38px,calc(var(--b3-toolbar-height,0px) + 12px + env(safe-area-inset-bottom,0px)));transition:bottom .16s,right .16s;z-index:var(--lv-z-notice,1200);pointer-events:none;display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-height:calc(100dvh - 64px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}#lv-notice-host::-webkit-scrollbar{display:none}.lv-notice-more{pointer-events:auto;align-self:flex-end;border:1px solid #0f172a1a;background:#f1f5f9;color:#475569;font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;cursor:pointer;-webkit-tap-highlight-color:transparent}${LV_DARK_SEL} .lv-notice-more{background:#ffffff14;border-color:#ffffff1f;color:#cbd5e1}.lv-notice-card{--lv-nt-bg:#fffffff7;--lv-nt-border:#0f172a16;--lv-nt-text:#0f172a;--lv-nt-text-sub:#475569;--lv-nt-pill-bg:#f1f5f9;--lv-nt-accent:var(--lv-brand,#2563eb);--lv-nt-on-accent:#fff;pointer-events:auto;width:min(380px,calc(100dvw - 32px));padding:13px 15px;border-radius:14px;background:var(--lv-nt-bg);border:1px solid var(--lv-nt-border);box-shadow:0 10px 28px -6px #0f172a24;backdrop-filter:blur(14px) saturate(180%);-webkit-backdrop-filter:blur(14px) saturate(180%);color:var(--lv-nt-text);font-size:13px;line-height:1.45;transition:transform .25s ease-out,opacity .2s;position:relative;overflow:hidden}${LV_DARK_SEL} .lv-notice-card{--lv-nt-bg:#1c212df5;--lv-nt-border:#ffffff1a;--lv-nt-text:#f8fafc;--lv-nt-text-sub:#cbd5e1;--lv-nt-pill-bg:#ffffff14;box-shadow:0 14px 36px -6px #00000073}.lv-notice-card:before{content:"";position:absolute;top:0;left:0;bottom:0;width:3.5px;background:var(--lv-nt-accent);border-radius:14px 0 0 14px}.lv-notice-card[data-level=error]:before{background:var(--b3-theme-error,#ef4444)}.lv-notice-card[data-level=warn]:before{background:#f59e0b}.lv-notice-card[data-level=success]:before{background:#10b981}.lv-notice-header{display:flex;align-items:center;gap:6px;margin-bottom:6px}.lv-notice-source-badge{font-size:10.5px;font-weight:600;padding:1.5px 7px;border-radius:6px;background:#2563eb1a;color:var(--lv-nt-accent);line-height:1.4;white-space:nowrap}.lv-notice-title{font-weight:650;font-size:13px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--lv-nt-text)}.lv-notice-repeat{font-size:10px;font-weight:700;font-variant-numeric:tabular-nums;padding:1px 5px;border-radius:10px;background:var(--lv-nt-accent);color:#fff}.lv-notice-close-btn{background:transparent;border:none;cursor:pointer;min-width:28px;min-height:28px;display:inline-flex;align-items:center;justify-content:center;padding:0;margin:-4px -4px 0 0;color:var(--lv-nt-text-sub);font-size:14px;line-height:1;border-radius:6px;touch-action:manipulation;transition:transform .15s,background .15s,color .15s}.lv-notice-close-btn:hover{background:var(--lv-nt-pill-bg);color:var(--lv-nt-text);transform:scale(1.08)}.lv-notice-close-btn:active{transform:scale(.92)}.lv-notice-body{font-size:12.5px;color:var(--lv-nt-text-sub);margin-bottom:8px;word-break:break-word;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;cursor:default}.lv-notice-body--expanded{-webkit-line-clamp:999;cursor:zoom-out}.lv-notice-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:4px}.lv-notice-btn{border:1px solid var(--lv-nt-border);cursor:pointer;font-size:11.5px;font-weight:600;padding:4px 10px;border-radius:7px;background:var(--lv-nt-pill-bg);color:var(--lv-nt-text);transition:background .15s,transform .1s;white-space:nowrap}.lv-notice-btn:hover{border-color:var(--lv-nt-accent);color:var(--lv-nt-accent)}.lv-notice-btn:active{transform:scale(.97)}.lv-notice-btn--primary{border-color:transparent;background:var(--lv-nt-accent);color:#fff!important}.lv-notice-btn--primary:hover{background:var(--lv-nt-accent)!important;color:#fff!important;filter:brightness(1.08)}.lv-notice-mute-toggle{margin-left:auto;flex-shrink:0}.lv-notice-mute-menu{display:flex;flex-wrap:wrap;align-items:center;gap:5px;width:100%;margin-top:6px;padding-top:6px;border-top:1px dashed var(--lv-nt-border)}.lv-notice-btn--mute{font-size:11px;font-weight:500;padding:3px 8px;border-radius:6px;background:transparent;color:var(--lv-nt-text-sub);border:1px solid var(--lv-nt-border)}.lv-notice-btn--mute:hover{background:var(--lv-nt-pill-bg);color:var(--lv-nt-text);border-color:var(--lv-nt-accent)}.lv-notice-capsule{pointer-events:auto;display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:999px;max-width:min(520px,calc(100vw - 40px));background:#fffffff7;border:1px solid #0f172a17;box-shadow:0 8px 24px -4px #0f172a24;backdrop-filter:blur(14px);font-size:12.5px;font-weight:500;color:#0f172a;animation:lvNoticeFadeIn .25s ease-out}.lv-notice-capsule>:not(.lv-notice-capsule-msg){flex-shrink:0}.lv-notice-capsule-msg{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1 1 auto}${LV_DARK_SEL} .lv-notice-capsule{background:#1c212df5;border-color:#ffffff1a;color:#f8fafc;box-shadow:0 10px 28px -4px #00000073}.lv-notice-capsule-action{background:var(--lv-nt-accent,#3576c7);color:var(--lv-nt-on-accent,#fff);border:none;border-radius:999px;padding:2px 10px;font-size:11px;font-weight:500;cursor:pointer;margin-left:6px;line-height:1.4;transition:transform .15s ease-out,opacity .15s;white-space:nowrap}.lv-notice-capsule-action:hover{filter:brightness(1.1);transform:scale(1.05)}.lv-notice-capsule-action:active{transform:scale(.95)}@keyframes lvInlinePop{0%{transform:scale(1)}40%{transform:scale(1.12)}to{transform:scale(1)}}.lv-inline-feedback-active{animation:lvInlinePop .3s ease-out!important}.lv-inline-feedback--success{color:#10b981!important}.lv-inline-feedback--error{color:#ef4444!important}:is(body.body--mobile,[data-is-mobile=true]) ${LV_HOST_MOB}@media(max-width:640px){${LV_HOST_MOB}.lv-notice-card{width:100%;max-width:380px;padding:10px 12px;box-shadow:0 6px 20px #00000029;touch-action:pan-y}.lv-notice-header{margin-bottom:4px}.lv-notice-body{-webkit-line-clamp:2;margin-bottom:6px}.lv-notice-capsule{max-width:calc(100dvw - 24px);touch-action:pan-y}.lv-notice-close-btn,.lv-notice-btn,.lv-notice-capsule-action{touch-action:manipulation!important;-webkit-tap-highlight-color:transparent!important}.lv-notice-close-btn{min-width:38px!important;min-height:38px!important;padding:8px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important}.lv-notice-btn{min-height:34px!important;padding:4px 10px!important;font-size:12px!important}.lv-notice-capsule-action{min-height:32px!important;padding:4px 12px!important;font-size:12px!important}}@keyframes lvNoticeFadeIn{0%{opacity:0;transform:translateY(8px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}#lv-launchpad-mobile-ball{position:fixed;z-index:var(--lv-z-float,960);width:46px;height:46px;border-radius:999px;display:grid;place-items:center;color:#0f172a;background:#ffffffeb;border:1px solid #0f172a1a;box-shadow:0 6px 20px #0f172a29,inset 0 1px #fffc;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);-webkit-tap-highlight-color:transparent;touch-action:none;cursor:pointer;transition:left .22s ease-out,transform .26s ease-out,opacity .2s,box-shadow .2s}${LV_DARK_SEL} #lv-launchpad-mobile-ball{color:#f8fafc;background:#1e2431e6;border-color:#ffffff1f;box-shadow:0 6px 22px #00000073,inset 0 1px #ffffff14}#lv-launchpad-mobile-ball:active,#lv-launchpad-mobile-ball.lv-ball-pressing{transform:scale(.92);box-shadow:0 4px 16px #2563eb47,0 0 0 3px #2563eb29}#lv-launchpad-mobile-ball.lv-ball-edge-left.lv-ball-idle,#lv-launchpad-mobile-ball.lv-ball-edge-left.lv-ball-immersive{transform:translate(-40%) scale(.9);opacity:.55}#lv-launchpad-mobile-ball.lv-ball-edge-right.lv-ball-idle,#lv-launchpad-mobile-ball.lv-ball-edge-right.lv-ball-immersive{transform:translate(40%) scale(.9);opacity:.55}#lv-launchpad-mobile-ball.lv-ball-dragging{transition:none;transform:scale(1.1);opacity:.96;z-index:calc(var(--lv-z-float,960) + 30)}#lv-launchpad-mobile-ball.lv-ball-suppressed{display:none!important;pointer-events:none!important}@keyframes lvSpin{0%{transform:rotate(0)}to{transform:rotate(360deg)}}#lv-shared-block-capsule.lv-shared-ba-capsule{position:fixed;top:0;left:0;will-change:transform;z-index:var(--lv-z-float,960);pointer-events:auto;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border-radius:var(--b3-border-radius,6px);background:transparent;color:var(--b3-theme-on-surface-light,var(--b3-theme-on-surface,#64748b));border:none;box-shadow:none;opacity:.42;transition:opacity .15s,background-color .15s;user-select:none}#lv-shared-block-capsule.lv-shared-ba-capsule:hover,#lv-shared-block-capsule.lv-shared-ba-capsule:focus-within{opacity:.95;background:var(--b3-list-hover,#8080801a)}#lv-shared-block-capsule .lv-shared-ba-capsule__trigger{width:26px;height:26px;padding:0;border:none;background:transparent;color:inherit;cursor:pointer;border-radius:var(--b3-border-radius,6px);display:inline-flex;align-items:center;justify-content:center}#lv-shared-block-capsule.lv-shared-ba-capsule[data-readonly=true] .lv-shared-ba-capsule__trigger{color:var(--b3-card-warning-color,#d97706)}@media(max-width:640px),(pointer:coarse){.lv-bam{position:fixed!important;left:0!important;right:0!important;bottom:0!important;top:auto!important;width:100%!important;max-width:100vw!important;max-height:75dvh!important;border-radius:16px 16px 0 0!important;padding-bottom:max(12px,env(safe-area-inset-bottom,12px))!important}.lv-bam .lv-bam-item,.lv-bam .lv-bam-store-btn{min-height:44px!important;padding:10px 14px!important;font-size:14px!important}.lv-bam .lv-bam__kbd-num,.lv-bam .lv-bam__footer{display:none!important}#lv-shared-block-capsule{display:none!important}}@media print{#lvLaunchpadDesktopEntry,#lvLaunchpadMobileEntry,#lv-desktop-launchpad-popover,#lv-launchpad-sheet-mask,#lv-launchpad-mobile-ball,#lv-notice-host,#lv-quick-workspace-mask,#lv-block-assistant-portal,#lv-shared-block-capsule,#lv-block-ai-result-card,#lv-block-type-picker-root,#lv-block-action-store-mask,#lv-ai-tier4-confirm-mask,#lv-ai-wait-overlay-mask,.lv-ai-wait-mask,.lv-bam,.lv-bam-mobile-mask,.lv-card-badge-pill,.lv-shared-ba-capsule,.lv-toast,.lv-floating-note,.lv-qw-mask,.lv-desktop-launchpad-popover{display:none!important;visibility:hidden!important}}`;
+const STYLES = `${LV_STYLE_SCOPE}{--lv-z-float:960;--lv-z-pop:1000;--lv-z-sheet:1080;--lv-z-quick:1095;--lv-z-ai:1120;--lv-z-dock:1140;--lv-z-notice:1200;--lv-z-modal:1300;--lv-z-confirm:1350;--lv-brand:var(--b3-theme-primary,#2563eb);--lv-font-mono:var(--b3-font-family-code,monospace);--lv-safe-surface: #ffffff;--lv-safe-surface-sub:#f8fafc;--lv-safe-text:#0f172a;--lv-safe-text-muted:#64748b;--lv-safe-border:#00000014}:is([data-theme-mode=dark],[data-appearance=dark],body.body--dark,body.theme--dark,html.dark,body.dark) ${LV_STYLE_SCOPE},${LV_STYLE_SCOPE}[data-lv-theme=dark]{--lv-safe-surface: #1e222b;--lv-safe-surface-sub:#272c37;--lv-safe-text:#f1f5f9;--lv-safe-text-muted:#94a3b8;--lv-safe-border:#ffffff1a}#lv-notice-host,#lv-launchpad-sheet-mask,#lv-launchpad-mobile-ball,#lvLaunchpadMobileEntry{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;letter-spacing:normal;text-transform:none;-webkit-font-smoothing:antialiased;&,*,*:before,*:after{box-sizing:border-box}button{font-family:inherit;text-transform:none;letter-spacing:normal}}#lvLaunchpadMobileEntry{position:relative}html.lv-entry-topbar-only #lv-launchpad-mobile-ball,html.lv-entry-ball-only #lvLaunchpadMobileEntry{display:none!important}#lv-notice-host{position:fixed;right:max(20px,env(safe-area-inset-right,0px));bottom:max(38px,calc(var(--b3-toolbar-height,0px) + 12px + env(safe-area-inset-bottom,0px)));transition:bottom .16s,right .16s;z-index:var(--lv-z-notice,1200);pointer-events:none;display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-height:calc(100dvh - 64px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}#lv-notice-host::-webkit-scrollbar{display:none}.lv-notice-more{pointer-events:auto;align-self:flex-end;border:1px solid #0f172a1a;background:#f1f5f9;color:#475569;font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;cursor:pointer;-webkit-tap-highlight-color:transparent}${LV_DARK_SEL} .lv-notice-more{background:#ffffff14;border-color:#ffffff1f;color:#cbd5e1}.lv-notice-card{--lv-nt-bg:#fffffff7;--lv-nt-border:#0f172a16;--lv-nt-text:#0f172a;--lv-nt-text-sub:#475569;--lv-nt-pill-bg:#f1f5f9;--lv-nt-accent:var(--lv-brand,#2563eb);--lv-nt-on-accent:#fff;pointer-events:auto;width:min(380px,calc(100dvw - 32px));padding:13px 15px;border-radius:14px;background:var(--lv-nt-bg);border:1px solid var(--lv-nt-border);box-shadow:0 10px 28px -6px #0f172a24;backdrop-filter:blur(14px) saturate(180%);-webkit-backdrop-filter:blur(14px) saturate(180%);color:var(--lv-nt-text);font-size:13px;line-height:1.45;transition:transform .25s ease-out,opacity .2s;position:relative;overflow:hidden}${LV_DARK_SEL} .lv-notice-card{--lv-nt-bg:#1c212df5;--lv-nt-border:#ffffff1a;--lv-nt-text:#f8fafc;--lv-nt-text-sub:#cbd5e1;--lv-nt-pill-bg:#ffffff14;box-shadow:0 14px 36px -6px #00000073}.lv-notice-card:before{content:"";position:absolute;top:0;left:0;bottom:0;width:3.5px;background:var(--lv-nt-accent);border-radius:14px 0 0 14px}.lv-notice-card[data-level=error]:before{background:var(--b3-theme-error,#ef4444)}.lv-notice-card[data-level=warn]:before{background:#f59e0b}.lv-notice-card[data-level=success]:before{background:#10b981}.lv-notice-header{display:flex;align-items:center;gap:6px;margin-bottom:6px}.lv-notice-source-badge{font-size:10.5px;font-weight:600;padding:1.5px 7px;border-radius:6px;background:#2563eb1a;color:var(--lv-nt-accent);line-height:1.4;white-space:nowrap}.lv-notice-title{font-weight:650;font-size:13px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--lv-nt-text)}.lv-notice-repeat{font-size:10px;font-weight:700;font-variant-numeric:tabular-nums;padding:1px 5px;border-radius:10px;background:var(--lv-nt-accent);color:#fff}.lv-notice-close-btn{background:transparent;border:none;cursor:pointer;min-width:28px;min-height:28px;display:inline-flex;align-items:center;justify-content:center;padding:0;margin:-4px -4px 0 0;color:var(--lv-nt-text-sub);font-size:14px;line-height:1;border-radius:6px;touch-action:manipulation;transition:transform .15s,background .15s,color .15s}.lv-notice-close-btn:hover{background:var(--lv-nt-pill-bg);color:var(--lv-nt-text);transform:scale(1.08)}.lv-notice-close-btn:active{transform:scale(.92)}.lv-notice-body{font-size:12.5px;color:var(--lv-nt-text-sub);margin-bottom:8px;word-break:break-word;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;cursor:default}.lv-notice-body--expanded{-webkit-line-clamp:999;cursor:zoom-out}.lv-notice-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:4px}.lv-notice-btn{border:1px solid var(--lv-nt-border);cursor:pointer;font-size:11.5px;font-weight:600;padding:4px 10px;border-radius:7px;background:var(--lv-nt-pill-bg);color:var(--lv-nt-text);transition:background .15s,transform .1s;white-space:nowrap}.lv-notice-btn:hover{border-color:var(--lv-nt-accent);color:var(--lv-nt-accent)}.lv-notice-btn:active{transform:scale(.97)}.lv-notice-btn--primary{border-color:transparent;background:var(--lv-nt-accent);color:#fff!important}.lv-notice-btn--primary:hover{background:var(--lv-nt-accent)!important;color:#fff!important;filter:brightness(1.08)}.lv-notice-mute-toggle{margin-left:auto;flex-shrink:0}.lv-notice-mute-menu{display:flex;flex-wrap:wrap;align-items:center;gap:5px;width:100%;margin-top:6px;padding-top:6px;border-top:1px dashed var(--lv-nt-border)}.lv-notice-btn--mute{font-size:11px;font-weight:500;padding:3px 8px;border-radius:6px;background:transparent;color:var(--lv-nt-text-sub);border:1px solid var(--lv-nt-border)}.lv-notice-btn--mute:hover{background:var(--lv-nt-pill-bg);color:var(--lv-nt-text);border-color:var(--lv-nt-accent)}.lv-notice-capsule{pointer-events:auto;display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:999px;max-width:min(520px,calc(100vw - 40px));background:#fffffff7;border:1px solid #0f172a17;box-shadow:0 8px 24px -4px #0f172a24;backdrop-filter:blur(14px);font-size:12.5px;font-weight:500;color:#0f172a;animation:lvNoticeFadeIn .25s ease-out}.lv-notice-capsule>:not(.lv-notice-capsule-msg){flex-shrink:0}.lv-notice-capsule-msg{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1 1 auto}${LV_DARK_SEL} .lv-notice-capsule{background:#1c212df5;border-color:#ffffff1a;color:#f8fafc;box-shadow:0 10px 28px -4px #00000073}.lv-notice-capsule-action{background:var(--lv-nt-accent,#3576c7);color:var(--lv-nt-on-accent,#fff);border:none;border-radius:999px;padding:2px 10px;font-size:11px;font-weight:500;cursor:pointer;margin-left:6px;line-height:1.4;transition:transform .15s ease-out,opacity .15s;white-space:nowrap}.lv-notice-capsule-action:hover{filter:brightness(1.1);transform:scale(1.05)}.lv-notice-capsule-action:active{transform:scale(.95)}@keyframes lvInlinePop{0%{transform:scale(1)}40%{transform:scale(1.12)}to{transform:scale(1)}}.lv-inline-feedback-active{animation:lvInlinePop .3s ease-out!important}.lv-inline-feedback--success{color:#10b981!important}.lv-inline-feedback--error{color:#ef4444!important}:is(body.body--mobile,[data-is-mobile=true]) ${LV_HOST_MOB}@media(max-width:640px){${LV_HOST_MOB}.lv-notice-card{width:100%;max-width:380px;padding:10px 12px;box-shadow:0 6px 20px #00000029;touch-action:pan-y}.lv-notice-header{margin-bottom:4px}.lv-notice-body{-webkit-line-clamp:2;margin-bottom:6px}.lv-notice-capsule{max-width:calc(100dvw - 24px);touch-action:pan-y}.lv-notice-close-btn,.lv-notice-btn,.lv-notice-capsule-action{touch-action:manipulation!important;-webkit-tap-highlight-color:transparent!important}.lv-notice-close-btn{min-width:38px!important;min-height:38px!important;padding:8px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important}.lv-notice-btn{min-height:34px!important;padding:4px 10px!important;font-size:12px!important}.lv-notice-capsule-action{min-height:32px!important;padding:4px 12px!important;font-size:12px!important}}@keyframes lvNoticeFadeIn{0%{opacity:0;transform:translateY(8px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}#lv-launchpad-mobile-ball{position:fixed;z-index:var(--lv-z-float,960);width:46px;height:46px;border-radius:999px;display:grid;place-items:center;color:#0f172a;background:#ffffffeb;border:1px solid #0f172a1a;box-shadow:0 6px 20px #0f172a29,inset 0 1px #fffc;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);-webkit-tap-highlight-color:transparent;touch-action:none;cursor:pointer;transition:left .22s ease-out,transform .26s ease-out,opacity .2s,box-shadow .2s}${LV_DARK_SEL} #lv-launchpad-mobile-ball{color:#f8fafc;background:#1e2431e6;border-color:#ffffff1f;box-shadow:0 6px 22px #00000073,inset 0 1px #ffffff14}#lv-launchpad-mobile-ball:active,#lv-launchpad-mobile-ball.lv-ball-pressing{transform:scale(.92);box-shadow:0 4px 16px #2563eb47,0 0 0 3px #2563eb29}#lv-launchpad-mobile-ball.lv-ball-edge-left.lv-ball-idle,#lv-launchpad-mobile-ball.lv-ball-edge-left.lv-ball-immersive{transform:translate(-40%) scale(.9);opacity:.55}#lv-launchpad-mobile-ball.lv-ball-edge-right.lv-ball-idle,#lv-launchpad-mobile-ball.lv-ball-edge-right.lv-ball-immersive{transform:translate(40%) scale(.9);opacity:.55}#lv-launchpad-mobile-ball.lv-ball-dragging{transition:none;transform:scale(1.1);opacity:.96;z-index:calc(var(--lv-z-float,960) + 30)}#lv-launchpad-mobile-ball.lv-ball-suppressed{display:none!important;pointer-events:none!important}@keyframes lvSpin{0%{transform:rotate(0)}to{transform:rotate(360deg)}}#lv-shared-block-capsule.lv-shared-ba-capsule{position:fixed;top:0;left:0;will-change:transform;z-index:var(--lv-z-float,960);pointer-events:auto;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border-radius:var(--b3-border-radius,6px);background:transparent;color:var(--b3-theme-on-surface-light,var(--b3-theme-on-surface,#64748b));border:none;box-shadow:none;opacity:.42;transition:opacity .15s,background-color .15s;user-select:none}#lv-shared-block-capsule.lv-shared-ba-capsule:hover,#lv-shared-block-capsule.lv-shared-ba-capsule:focus-within{opacity:.95;background:var(--b3-list-hover,#8080801a)}#lv-shared-block-capsule .lv-shared-ba-capsule__trigger{width:26px;height:26px;padding:0;border:none;background:transparent;color:inherit;cursor:pointer;border-radius:var(--b3-border-radius,6px);display:inline-flex;align-items:center;justify-content:center}#lv-shared-block-capsule.lv-shared-ba-capsule[data-readonly=true] .lv-shared-ba-capsule__trigger{color:var(--b3-card-warning-color,#d97706)}@media(max-width:640px),(pointer:coarse){.lv-bam{position:fixed!important;left:0!important;right:0!important;bottom:0!important;top:auto!important;width:100%!important;max-width:100vw!important;max-height:75dvh!important;border-radius:16px 16px 0 0!important;padding-bottom:max(12px,env(safe-area-inset-bottom,12px))!important}.lv-bam .lv-bam-item,.lv-bam .lv-bam-store-btn{min-height:44px!important;padding:10px 14px!important;font-size:14px!important}.lv-bam .lv-bam__kbd-num,.lv-bam .lv-bam__footer{display:none!important}#lv-shared-block-capsule{display:none!important}}@media print{#lvLaunchpadDesktopEntry,#lvLaunchpadMobileEntry,#lv-desktop-launchpad-popover,#lv-launchpad-sheet-mask,#lv-launchpad-mobile-ball,#lv-notice-host,#lv-quick-workspace-mask,#lv-block-assistant-portal,#lv-shared-block-capsule,#lv-block-ai-result-card,#lv-block-type-picker-root,#lv-block-action-store-mask,#lv-ai-tier4-confirm-mask,#lv-ai-wait-overlay-mask,.lv-ai-wait-mask,.lv-bam,.lv-bam-mobile-mask,.lv-card-badge-pill,.lv-shared-ba-capsule,.lv-toast,.lv-floating-note,.lv-qw-mask,.lv-desktop-launchpad-popover{display:none!important;visibility:hidden!important}}`;
 
 const STYLES_VERSION = "4.2";
 const cmpVer = (a: string | null | undefined, b: string): number => {
@@ -530,7 +572,7 @@ export type LvAiPolicyBlockedError = LvAiPolicyBlockedErrorImpl;
 
 function getCoreAiGateDelegate(): any {
     const w = typeof window !== "undefined" ? (window as any) : null;
-    const g = typeof globalThis !== "undefined" ? (globalThis as any) : null;
+    const g = getGlobal();
     const ex = w?.__LV_AI_GATE__ || g?.__LV_AI_GATE__;
     if (ex?.assertLvAiChannelAllowed && !ex.__isShellBridge) return ex;
     return null;
@@ -727,7 +769,7 @@ const getHostPlugins = (w: any): any[] => w?.siyuan?.ws?.app?.plugins || w?.app?
 
 export function resolveLvAssetBase(preferredPluginId?: string): string {
     try {
-        const loc = (typeof window !== "undefined" && window.location) ? window.location : (typeof location !== "undefined" ? location : undefined);
+        const loc = getSafeLocation();
         const proto = String(loc?.protocol || "").toLowerCase();
         if (proto !== "http:" && proto !== "https:") return "./";
         const pathname = String(loc?.pathname || "");
@@ -756,6 +798,14 @@ function getChunkInstanceMap(): Map<string, any> {
 }
 
 const CK_AI = "lv-kit-ai-hub", CK_BA = "lv-kit-ba-store", CK_CMP = "lv-kit-compass", CK_CMP_SET = "lv-kit-compass-settings", CK_DCK = "lv-kit-compass-dock", CK_REC = "lv-kit-reconcile", CK_VLT = "lv-kit-vault", BRIDGE_REV = 215;
+const PROMISES_KEY = "__LV_KIT_CHUNK_PROMISES__", CHUNKS_KEY = "__LV_KIT_CHUNKS__";
+
+/* ===== LP4：分包故障隔离。重逻辑在 lv-safe-mode.ts，这里只保留薄入口。 ===== */
+export function retryLvKitChunk<T = any>(chunkName: string): Promise<T> {
+    if (typeof window === "object") delete (window as any)[PROMISES_KEY]?.[chunkName];
+    K?.reset?.(chunkName);
+    return loadLvKitChunk<T>(chunkName);
+}
 
 /* ===== OPT-00：写入口加密本守卫（自包含，chunk 通过 host 调用，避免运行时 import） ===== */
 
@@ -845,19 +895,15 @@ function buildChunkHostBridge(): any {
         const v = g[k] !== undefined ? g[k] : w[k];
         return bindGlobal && typeof v === "function" ? v.bind(g) : v;
     };
-    return {
-        bridgeRev: BRIDGE_REV, pushDiagError, assertLvEncryptedWriteTarget,
+    const bridge: any = {
+        pushDiagError, assertLvEncryptedWriteTarget,
         window: w, document: d, localStorage: getSafeLocalStorage(),
-        Date: gOrW("Date"), location: gOrW("location"), navigator: gOrW("navigator"), fetch: gOrW("fetch", true),
-        setTimeout: gOrW("setTimeout"), clearTimeout: gOrW("clearTimeout"), setInterval: gOrW("setInterval"), clearInterval: gOrW("clearInterval"),
-        requestAnimationFrame: gOrW("requestAnimationFrame"), cancelAnimationFrame: gOrW("cancelAnimationFrame"),
-        CustomEvent: gOrW("CustomEvent"), Event: gOrW("Event"), AbortController: gOrW("AbortController"), MutationObserver: gOrW("MutationObserver"),
         PROTOCOL_VERSION, ensureStyles, injectChunkStyles, safeRequire, resolveLvAssetBase, safeNodeContains, bumpLvAiConfigEpoch,
-        getLvEcosystemToggles, setLvEcosystemToggles, normalizeLvPluginId, isLvPluginSharedKeyAllowed, resolveLvAiDestinationLabel, assertLvAiChannelAllowed,
+        getLvEcosystemToggles, setLvEcosystemToggles, resolveLvAiDestinationLabel,
         getTodayKey, getSafeLocalStorage, escapeHtml, lvSurfaceStack, withDocLock, getNotifyFocusUntil, isNotifyFocusActive, setNotifyFocusUntil, clearNotifyFocus,
         lvNotify, persistSecretToSiyuanSlot, getAiHub, getActivityHub, lvActivity, lvBackup, LV_FEEDBACK_QQ_GROUP, LV_FEEDBACK_EMAIL, openJoinQqGroup, lvEcosystem,
         getMuteSyncBag, loadMuteUntilMap, saveMuteUntilMap, NOTICE_MUTE_FILE_PATH, isXiaoLvHubNotebook,
-        getSharedDailyNoteFlightMap: () => getSharedDailyNotePromiseLock().flightMap, withDailyNoteLock, acquireDailyNoteLock,
+        getSharedDailyNoteFlightMap: () => getSharedDailyNotePromiseLock().flightMap, withDailyNoteLock,
         getCompassChunkSync: () => getInitializedChunkSync(CK_CMP),
         loadCompassChunk: () => loadLvKitChunk(CK_CMP),
         getCompassSettingsChunkSync: () => getInitializedChunkSync(CK_CMP_SET),
@@ -901,6 +947,9 @@ function buildChunkHostBridge(): any {
         lvPrompt: (t: string, p?: string, d?: string) => getInitializedChunkSync(CK_CMP)?.lvPrompt?.(t, p, d) ?? loadCompass().then((c) => c.lvPrompt(t, p, d)),
         openVaultRestoreWizard: async () => { await lvSnapshotVault.openRestoreWizardDialog(); },
     };
+    for (const k of ["Date", "location", "navigator", "setTimeout", "clearTimeout", "setInterval", "clearInterval", "requestAnimationFrame", "cancelAnimationFrame", "CustomEvent", "Event", "AbortController", "MutationObserver"]) bridge[k] = gOrW(k);
+    bridge.fetch = gOrW("fetch", true);
+    return bridge;
 }
 
 function isChunkCurrent(inst: any, reg: any): boolean {
@@ -917,11 +966,14 @@ function initializeChunkEntry(chunkName: string, entry: any): any {
     const instMap = getChunkInstanceMap();
     const existing = instMap.get(chunkName);
     if (existing && isChunkCurrent(existing, entry)) return existing;
+    const init = () => typeof entry.init === "function" ? entry.init(buildChunkHostBridge()) : entry;
+    const instance: any = K?.init ? K.init(chunkName, () => existing || null, init) : init();
+    if (!instance) throw new Error(`[LvKitChunk] empty entry: ${chunkName}`);
     // 热替换旧版本时必须让旧实例释放监听/定时器，避免 8 仓反复热更后叠加泄漏。
-    if (existing && existing !== entry && typeof existing.dispose === "function") {
+    // 顺序：新实例构造成功后再 dispose 旧实例；失败路径不碰旧实例。
+    if (existing && existing !== instance && typeof existing.dispose === "function") {
         try { existing.dispose(); } catch { /* 旧实例清理异常不得阻断新实例挂载 */ }
     }
-    const instance = typeof entry.init === "function" ? entry.init(buildChunkHostBridge()) : entry;
     if (instance && typeof instance === "object") {
         instance.__lvBridgeRev = BRIDGE_REV;
         instance.__lvEntryRev = typeof entry.entryRev === "number" ? entry.entryRev : 0;
@@ -930,13 +982,24 @@ function initializeChunkEntry(chunkName: string, entry: any): any {
     return instance;
 }
 
+function isChunkEntry(e: any): boolean {
+    return Boolean(e && (typeof e.init === "function" || (typeof e.protocol === "number" && e.protocol >= 200)));
+}
+
+function readKitChunkReg(chunkName: string, isValid: (e: any) => boolean): any {
+    const wReg = typeof window !== "undefined" ? (window as any)[CHUNKS_KEY]?.[chunkName] : undefined;
+    if (isValid(wReg)) return wReg;
+    const gReg = getGlobal()?.[CHUNKS_KEY]?.[chunkName];
+    return isValid(gReg) ? gReg : null;
+}
+
 /** Node/SSR 下没有 <script> 注入能力，只能从随包的 public/<chunk>.js 本地加载。 */
 function getLocalChunkSync<T = any>(chunkName: string): T | null {
     // Node 单测默认不加载浏览器 chunk，避免引入浏览器侧副作用；
     // 隔离 E2E 通过 XIAOLV_E2E_NODE_CHUNKS=1 显式开启本地 chunk 加载。
     const proc = (globalThis as any).process;
     if (proc?.env?.XIAOLV_E2E_NODE_CHUNKS !== "1") return null;
-    const loc = (typeof window !== "undefined" && window.location) ? window.location : (typeof location !== "undefined" ? location : undefined);
+    const loc = getSafeLocation();
     const proto = String(loc?.protocol || "").toLowerCase();
     if (proto === "http:" || proto === "https:") return null;
     const nodeReq = getNodeRequire();
@@ -952,13 +1015,8 @@ function getLocalChunkSync<T = any>(chunkName: string): T | null {
         p.join(packageDir, "dist-chunks", fileName),
         p.join(packageDir, "public", fileName),
     ];
-    const isValid = (e: any): boolean => Boolean(e && (typeof e.init === "function" || (typeof e.protocol === "number" && e.protocol >= 200)));
-    const readReg = (): any => {
-        const wReg = typeof window !== "undefined" ? (window as any).__LV_KIT_CHUNKS__?.[chunkName] : undefined;
-        if (isValid(wReg)) return wReg;
-        const gReg = typeof globalThis !== "undefined" ? (globalThis as any).__LV_KIT_CHUNKS__?.[chunkName] : undefined;
-        return isValid(gReg) ? gReg : null;
-    };
+    const isValid = isChunkEntry;
+    const readReg = (): any => readKitChunkReg(chunkName, isValid);
     for (const c of candidates) {
         if (!isApprovedLocalChunkPath(p, c, packageDir)) continue;
         let mod = safeRequire<any>(c);
@@ -1003,20 +1061,15 @@ function isApprovedLocalChunkPath(pathMod: any, candidate: string, packageDir: s
 function getInitializedChunkSync<T = any>(chunkName: string): T | null {
     if (!isApprovedChunkName(chunkName)) return null;
     const instMap = getChunkInstanceMap();
-    const isValidEntry = (e: any): boolean => Boolean(e && (typeof e.init === "function" || (typeof e.protocol === "number" && e.protocol >= 200)));
-    const readGlobalChunkReg = (): any => {
-        const wReg = typeof window !== "undefined" ? (window as any).__LV_KIT_CHUNKS__?.[chunkName] : undefined;
-        if (isValidEntry(wReg)) return wReg;
-        const gReg = typeof globalThis !== "undefined" ? (globalThis as any).__LV_KIT_CHUNKS__?.[chunkName] : undefined;
-        return isValidEntry(gReg) ? gReg : null;
-    };
+    const isValidEntry = isChunkEntry;
+    const readGlobalChunkReg = (): any => readKitChunkReg(chunkName, isValidEntry);
     if (instMap.has(chunkName)) {
         const existingInst = instMap.get(chunkName), reg = readGlobalChunkReg();
         return isChunkCurrent(existingInst, reg) ? existingInst as T : initializeChunkEntry(chunkName, reg) as T;
     }
     const preReg = readGlobalChunkReg();
     if (preReg) return initializeChunkEntry(chunkName, preReg) as T;
-    const loc = (typeof window !== "undefined" && window.location) ? window.location : (typeof location !== "undefined" ? location : undefined);
+    const loc = getSafeLocation();
     const proto = String(loc?.protocol || "").toLowerCase();
     if (proto !== "http:" && proto !== "https:") {
         const p = safeRequire<any>("path");
@@ -1042,6 +1095,12 @@ function getInitializedChunkSync<T = any>(chunkName: string): T | null {
 }
 
 export async function loadLvKitChunk<T = any>(chunkName: string, preferredPluginId?: string): Promise<T> {
+    const run = () => loadLvKitChunkInner<T>(chunkName, preferredPluginId);
+    const fallback = () => getChunkInstanceMap().get(chunkName) || null;
+    return K?.guard ? await K.guard<T>(chunkName, run, fallback) : await run();
+}
+
+async function loadLvKitChunkInner<T = any>(chunkName: string, preferredPluginId?: string): Promise<T> {
     if (!isApprovedChunkName(chunkName)) throw new Error(`[LvKitChunk] rejected chunk source: ${chunkName}`);
     const existing = getInitializedChunkSync<T>(chunkName);
     if (existing) return existing;
@@ -1054,9 +1113,17 @@ export async function loadLvKitChunk<T = any>(chunkName: string, preferredPlugin
         return null as unknown as T;
     }
     const w = window as any;
-    if (!w.__LV_KIT_CHUNKS__) w.__LV_KIT_CHUNKS__ = {};
-    if (!w.__LV_KIT_CHUNK_PROMISES__) w.__LV_KIT_CHUNK_PROMISES__ = {};
-    if (w.__LV_KIT_CHUNK_PROMISES__[chunkName]) return initializeChunkEntry(chunkName, await w.__LV_KIT_CHUNK_PROMISES__[chunkName]) as T;
+    if (!w[CHUNKS_KEY]) w[CHUNKS_KEY] = {};
+    if (!w[PROMISES_KEY]) w[PROMISES_KEY] = {};
+    if (w[PROMISES_KEY][chunkName]) {
+        const pending = w[PROMISES_KEY][chunkName];
+        try { return initializeChunkEntry(chunkName, await pending) as T; }
+        catch (err) {
+            // 迟到/混版留下的 rejected promise 不能永久占位，否则该分包再无重试入口。
+            if (w[PROMISES_KEY][chunkName] === pending) delete w[PROMISES_KEY][chunkName];
+            throw err;
+        }
+    }
     const candidates: string[] = [];
     const addCand = (id?: unknown) => { const v = String(id || "").trim(); if (v && !candidates.includes(v)) candidates.push(v); };
     addCand(preferredPluginId);
@@ -1076,7 +1143,7 @@ export async function loadLvKitChunk<T = any>(chunkName: string, preferredPlugin
         const sid = `lv-kit-chunk-${chunkName}`;
         try { document.getElementById(sid)?.remove(); } catch { /* ignore */ }
         const s = document.createElement("script"); s.id = sid; s.src = srcUrl; s.async = false;
-        s.onload = () => { const e = w.__LV_KIT_CHUNKS__?.[chunkName]; if (e) resolve(e); else reject(new Error(`Chunk ${chunkName} missing registration`)); };
+        s.onload = () => { const e = w[CHUNKS_KEY]?.[chunkName]; if (e) resolve(e); else reject(new Error(`Chunk ${chunkName} missing registration`)); };
         s.onerror = () => { try { s.remove(); } catch { /* ignore */ } reject(new Error(`Failed script: ${srcUrl}`)); };
         targetParent.appendChild(s);
     });
@@ -1087,14 +1154,25 @@ export async function loadLvKitChunk<T = any>(chunkName: string, preferredPlugin
         for (const pid of candidates) { try { return await loadViaScript(`${resolveLvAssetBase(pid || undefined)}${chunkName}.js?rev=${rev}`); } catch (err) { lastErr = err; } }
         throw lastErr instanceof Error ? lastErr : new Error(`Failed chunk ${chunkName}`);
     })();
-    w.__LV_KIT_CHUNK_PROMISES__[chunkName] = loadPromise;
-    try { return initializeChunkEntry(chunkName, await loadPromise) as T; } catch (err) { delete w.__LV_KIT_CHUNK_PROMISES__[chunkName]; throw err; }
+    w[PROMISES_KEY][chunkName] = loadPromise;
+    try { return initializeChunkEntry(chunkName, await loadPromise) as T; } catch (err) { delete w[PROMISES_KEY][chunkName]; throw err; }
 }
 
 const loadCompass = () => loadLvKitChunk(CK_CMP);
-function runWithCompassChunk<T>(fn: (c: any) => T): T | undefined { const s = getInitializedChunkSync(CK_CMP); if (s) return fn(s); void loadCompass().then((c) => fn(c)).catch(() => {}); return undefined; }
-function runWithReconcileChunk<T>(fn: (c: any) => T): T | undefined { const s = getInitializedChunkSync(CK_REC); if (s) return fn(s); void loadLvKitChunk(CK_REC).then((c) => fn(c)).catch(() => {}); return undefined; }
-function runWithBaStoreChunk<T>(fn: (c: any) => T): T | undefined { const s = getInitializedChunkSync(CK_BA); if (s) return fn(s); void loadLvKitChunk(CK_BA).then((c) => fn(c)).catch(() => {}); return undefined; }
+/**
+ * LP4：用户触发某分包功能时，同步调用只在本分包实例可用时执行；
+ * 失败只记录本分包并保留入口，下一次点击/一键恢复可单独重试，不牵连其他分包。
+ */
+function runWithChunk<T>(chunkName: string, fn: (c: any) => T): T | undefined {
+    if (K?.run) return K.run(chunkName, () => getInitializedChunkSync(chunkName), () => loadLvKitChunk(chunkName), fn);
+    const s = getInitializedChunkSync(chunkName);
+    if (s) return fn(s);
+    void loadLvKitChunk(chunkName).then(fn).catch(() => {});
+    return undefined;
+}
+function runWithCompassChunk<T>(fn: (c: any) => T): T | undefined { return runWithChunk(CK_CMP, fn); }
+function runWithReconcileChunk<T>(fn: (c: any) => T): T | undefined { return runWithChunk(CK_REC, fn); }
+function runWithBaStoreChunk<T>(fn: (c: any) => T): T | undefined { return runWithChunk(CK_BA, fn); }
 
 export interface LvVaultPluginAdapter {
     pluginId: string; label: string; schemaVersion: number;
@@ -1321,8 +1399,8 @@ function emitMuteChanged(detail: { category: string; action: "mute" | "clear"; u
     try {
         if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
             const ev = typeof CustomEvent === "function"
-                ? new CustomEvent("lv-notice-mute-changed", { detail })
-                : ({ type: "lv-notice-mute-changed", detail } as unknown as Event);
+                ? new CustomEvent(MUTE_EVT, { detail })
+                : ({ type: MUTE_EVT, detail } as unknown as Event);
             window.dispatchEvent(ev);
         }
     } catch { /* ignore */ }
@@ -1624,7 +1702,7 @@ function wrapFirstRunDismiss(packet: LvNoticePacket, flush: () => void): LvNotic
     out.__onFirstRunCleanup = () => {
         const shared = getFirstRunShared();
         shared.active = Math.max(0, shared.active - 1);
-        const schedule = typeof window !== "undefined" && typeof window.setTimeout === "function" ? window.setTimeout : setTimeout;
+        const schedule = getWinTimeout();
         schedule(() => flush(), 400);
     };
     return out;
@@ -1974,7 +2052,7 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
                     else bag.items.push(packet);
                     if (!bag.timer) {
                         const waitMs = Math.max(10, bag.bootAt + bag.windowMs - Date.now());
-                        const sched = typeof window !== "undefined" && typeof window.setTimeout === "function" ? window.setTimeout : setTimeout;
+                        const sched = getWinTimeout();
                         bag.timer = sched(() => flushStartupDigest(), waitMs);
                     }
                     return;
@@ -2734,10 +2812,10 @@ export const lvNotify = {
     snooze: (id: string, ms: number) => window.__LV_NOTICE_HUB__?.snooze(id, ms),
     flushStartupDigest: () => window.__LV_NOTICE_HUB__?.flushStartupDigest?.(),
     onMuteChanged: (cb: (detail: { category: string; action: "mute" | "clear"; until?: number }) => void): () => void => {
-        if (typeof window === "undefined" || typeof window.addEventListener !== "function") return () => {};
+        if (!hasWindowEvents()) return () => {};
         const h = (e: Event) => { try { cb((e as CustomEvent).detail); } catch { /* ignore */ } };
-        window.addEventListener("lv-notice-mute-changed", h);
-        return () => window.removeEventListener("lv-notice-mute-changed", h);
+        window.addEventListener(MUTE_EVT, h);
+        return () => window.removeEventListener(MUTE_EVT, h);
     },
     snoozeCategory: (c: string, ms: number) => { snoozeCategoryImpl(c, ms); (getHub() as any).snoozeCategory?.(c, ms); },
     isCategorySnoozed: isCategorySnoozedImpl, clearCategorySnooze: clearCategorySnoozeImpl,
@@ -2772,7 +2850,7 @@ let pendingLegacySharedMigration: { key: string; promise: Promise<{ ok: boolean;
 
 function hasPersistedSharedSecretInHost(): boolean {
     try {
-        const w = typeof window !== "undefined" ? (window as any) : (typeof globalThis !== "undefined" ? (globalThis as any) : null);
+        const w = typeof window !== "undefined" ? (window as any) : getGlobal();
         const pluginReader = w?.__LV_SECRET_PLUGIN__ || w?.__LV_HOST_API__?.plugin;
         if (pluginReader && typeof pluginReader.getSecret === "function") {
             const k = String(pluginReader.getSecret(SHARED_SECRET_SLOT) || "").trim();
@@ -2823,7 +2901,7 @@ function resolveSharedSecretFromHost(source?: string): string {
     if (source && !isLvPluginSharedKeyAllowed(source)) return "";
     if (inMemorySharedApiKey && inMemorySharedApiKey.trim()) return inMemorySharedApiKey.trim();
     try {
-        const w = typeof window !== "undefined" ? (window as any) : (typeof globalThis !== "undefined" ? (globalThis as any) : null);
+        const w = typeof window !== "undefined" ? (window as any) : getGlobal();
         if (typeof w?.resolveTier2ApiKey === "function") {
             const k = String(w.resolveTier2ApiKey() || "").trim();
             if (k) return k;
@@ -3242,9 +3320,12 @@ function getBackupHub(): LvBackupHub {
             authorizeBackup(options?.authorization, "export");
             return await (await loadLvKitChunk(CK_CMP)).exportBackupFull(registry, options);
         },
-        async restoreFull(bundle: LvEcosystemFullBackup, options?: { authorization?: LvBackupAuthorization }): Promise<{ success: string[]; failed: string[] }> {
+        async restoreFull(
+            bundle: LvEcosystemFullBackup,
+            options?: { authorization?: LvBackupAuthorization; allowLegacy?: boolean; timeoutMs?: number },
+        ): Promise<LvBackupRestoreResult> {
             authorizeBackup(options?.authorization, "restore");
-            return await (await loadLvKitChunk(CK_CMP)).restoreBackupFull(registry, bundle);
+            return await (await loadLvKitChunk(CK_CMP)).restoreBackupFull(registry, bundle, options);
         },
         async openExportDialog(): Promise<void> {
             const compass = await loadLvKitChunk<any>(CK_CMP);
@@ -3271,7 +3352,10 @@ function getBackupHub(): LvBackupHub {
 export const lvBackup = {
     register: (p: string, b: () => Promise<Record<string, unknown>>, r: (d: Record<string, unknown>) => Promise<boolean>): () => void => getBackupHub().register(p, b, r),
     exportFull: (o?: { timeoutMs?: number; authorization?: LvBackupAuthorization }): Promise<LvEcosystemFullBackup> => getBackupHub().exportFull(o),
-    restoreFull: (b: LvEcosystemFullBackup, o?: { authorization?: LvBackupAuthorization }): Promise<{ success: string[]; failed: string[] }> => getBackupHub().restoreFull(b, o),
+    restoreFull: (
+        b: LvEcosystemFullBackup,
+        o?: { authorization?: LvBackupAuthorization; allowLegacy?: boolean; timeoutMs?: number },
+    ): Promise<LvBackupRestoreResult> => getBackupHub().restoreFull(b, o),
     openExportDialog: (): Promise<void> => getBackupHub().openExportDialog(),
     openRestoreDialog: (f?: File): Promise<void> => getBackupHub().openRestoreDialog(f),
 };
@@ -4122,6 +4206,12 @@ export const lvLaunchpad = {
 /* ========================================================================= */
 
 const MOBILE_ENTRY_ID = "lvLaunchpadMobileEntry";
+const MOBILE_TOPBAR_ID = "mobileTopBar";
+const BALL_PRESS = "lv-ball-pressing";
+const BALL_DRAG = "lv-ball-dragging";
+const BALL_IDLE = "lv-ball-idle";
+const BALL_EDGE_L = "lv-ball-edge-left";
+const BALL_EDGE_R = "lv-ball-edge-right";
 const DESKTOP_ENTRY_ID = "lvLaunchpadDesktopEntry";
 const MOBILE_SHEET_ID = "lv-launchpad-sheet-mask";
 
@@ -4132,7 +4222,7 @@ export function isMobileFrontend(): boolean {
         if (typeof location !== "undefined" && location.pathname.includes("/stage/build/mobile/")) return true;
     } catch { /* ignore */ }
     try {
-        if (document.getElementById("mobileTopBar")) return true;
+        if (document.getElementById(MOBILE_TOPBAR_ID)) return true;
     } catch { /* ignore */ }
     try {
         const syMobile = (globalThis as { siyuan?: { mobile?: unknown } }).siyuan?.mobile;
@@ -4309,7 +4399,7 @@ function placeMobileEntryInTopBar(entry: HTMLElement, topBar: HTMLElement): void
 function buildMobileEntryButton(): boolean {
     if (!DOC) return false;
     ensureStyles();
-    const topBar = document.getElementById("mobileTopBar");
+    const topBar = document.getElementById(MOBILE_TOPBAR_ID);
     const existing = document.getElementById(MOBILE_ENTRY_ID);
     if (existing) { // 已存在即幂等成功；顶栏就绪时顺手迁入
         if (topBar && mobileTopBarUsable(topBar)) placeMobileEntryInTopBar(existing, topBar);
@@ -4394,21 +4484,23 @@ function applyBallPosition(ball: HTMLElement, pos: LvBallPosition, idle: boolean
     ensureStyles();
     getLaunchpadRuntimeBag().ballCurrentPos = pos; // 供旋转/折叠屏开合后重钳制使用
     try {
-        const vw = typeof window !== "undefined" && Number.isFinite(window.innerWidth) ? window.innerWidth : 390;
-        const vh = typeof window !== "undefined" && Number.isFinite(window.innerHeight) ? window.innerHeight : 800;
+        const vw = getViewportWidth();
+        const vv = typeof window !== "undefined" ? (window as any).visualViewport : null;
+        const vh = Number.isFinite(vv?.height) ? vv.height : getViewportHeight();
+        const vTop = Number.isFinite(vv?.offsetTop) ? vv.offsetTop : 0;
 
-        const top = Math.min(vh - 88, Math.max(56, Math.round(pos.yRatio * vh)));
+        const top = Math.min(vTop + vh - 88, Math.max(vTop + 56, Math.round(pos.yRatio * vh)));
         ball.style.position = "fixed";
         ball.style.width = "46px";
         ball.style.height = "46px";
         ball.style.borderRadius = "999px";
         ball.style.zIndex = "970";
-        ball.style.top = `${top}px`;
-        ball.style.left = pos.edge === "right" ? `${Math.max(8, vw - 56)}px` : "10px";
-        ball.classList.remove("lv-ball-edge-left", "lv-ball-edge-right");
-        ball.classList.add(pos.edge === "right" ? "lv-ball-edge-right" : "lv-ball-edge-left");
+        ball.style.top = `max(${top}px, calc(env(safe-area-inset-top, 0px) + 8px))`;
+        ball.style.left = pos.edge === "right" ? `max(8px, calc(${Math.max(8, vw - 56)}px - env(safe-area-inset-right, 0px)))` : "max(10px, env(safe-area-inset-left, 0px))";
+        ball.classList.remove(BALL_EDGE_L, BALL_EDGE_R);
+        ball.classList.add(pos.edge === "right" ? BALL_EDGE_R : BALL_EDGE_L);
         ball.classList.toggle("lv-ball-immersive", pos.immersive);
-        ball.classList.toggle("lv-ball-idle", idle && !pos.immersive);
+        ball.classList.toggle(BALL_IDLE, idle && !pos.immersive);
     } catch { /* ignore */ }
 }
 
@@ -4459,7 +4551,7 @@ function buildMobileBallButton(): boolean {
 
     const pressStart = (x: number, y: number): void => {
         startX = x; startY = y; moved = dragging = suppressClick = false;
-        ball.classList.remove("lv-ball-idle"); ball.classList.add("lv-ball-pressing");
+        ball.classList.remove(BALL_IDLE); ball.classList.add(BALL_PRESS);
         clearLongPress();
         longPressTimer = window.setTimeout(() => {
             longPressTimer = undefined;
@@ -4467,7 +4559,7 @@ function buildMobileBallButton(): boolean {
             suppressClick = true;
             pos = { ...pos, immersive: !pos.immersive };
             persistBallPosition(pos); applyBallPosition(ball, pos, false);
-            ball.classList.remove("lv-ball-pressing");
+            ball.classList.remove(BALL_PRESS);
             hapticFeedback(12);
             lvNotify.capsule({ source: "罗盘", message: pos.immersive ? "🫧 悬浮球已切换为半隐沉浸态" : "🔘 悬浮球已恢复常亮态", duration: 1800, archive: false });
         }, MOBILE_BALL_LONG_PRESS_MS);
@@ -4476,31 +4568,31 @@ function buildMobileBallButton(): boolean {
     const pressMove = (x: number, y: number): void => {
         if (!moved && Math.hypot(x - startX, y - startY) > MOBILE_BALL_DRAG_SLOP_PX) {
             moved = dragging = true; clearLongPress();
-            ball.classList.remove("lv-ball-pressing"); ball.classList.add("lv-ball-dragging");
+            ball.classList.remove(BALL_PRESS); ball.classList.add(BALL_DRAG);
         }
         if (!dragging) return;
         try {
-            const vw = typeof window !== "undefined" && Number.isFinite(window.innerWidth) ? window.innerWidth : 390;
-            const vh = typeof window !== "undefined" && Number.isFinite(window.innerHeight) ? window.innerHeight : 800;
+            const vw = getViewportWidth();
+            const vh = getViewportHeight();
             const top = Math.min(vh - 88, Math.max(56, y)), yMin = 56 / vh;
             ball.style.top = `${top}px`;
             pos = { ...pos, edge: x < vw / 2 ? "left" : "right", yRatio: Math.min(Math.max(yMin, (vh - 88) / vh), Math.max(yMin, top / vh)) };
             ball.style.left = `${Math.min(vw - 56, Math.max(10, Math.round(x - 23)))}px`;
-            ball.classList.remove("lv-ball-edge-left", "lv-ball-edge-right");
-            ball.classList.add(pos.edge === "right" ? "lv-ball-edge-right" : "lv-ball-edge-left");
+            ball.classList.remove(BALL_EDGE_L, BALL_EDGE_R);
+            ball.classList.add(pos.edge === "right" ? BALL_EDGE_R : BALL_EDGE_L);
         } catch { /* ignore */ }
     };
     const pressEnd = (): void => {
-        clearLongPress(); ball.classList.remove("lv-ball-pressing");
+        clearLongPress(); ball.classList.remove(BALL_PRESS);
         if (dragging) {
-            dragging = false; suppressClick = true; ball.classList.remove("lv-ball-dragging");
+            dragging = false; suppressClick = true; ball.classList.remove(BALL_DRAG);
             persistBallPosition(pos); applyBallPosition(ball, pos, false); hapticFeedback(6); scheduleBallIdle(ball, pos);
             try { window.dispatchEvent(new CustomEvent("lv:launchpad:ball-moved", { detail: { edge: pos.edge, yRatio: pos.yRatio } })); } catch { /* ignore */ }
             return;
         }
         scheduleBallIdle(ball, pos);
     };
-    const pressCancel = (): void => { clearLongPress(); dragging = false; ball.classList.remove("lv-ball-pressing", "lv-ball-dragging"); };
+    const pressCancel = (): void => { clearLongPress(); dragging = false; ball.classList.remove(BALL_PRESS, BALL_DRAG); };
     if (typeof window !== "undefined" && typeof (window as any).PointerEvent === "function") {
         ball.addEventListener("pointerdown", (ev: PointerEvent) => { if (ev.pointerType === "mouse" && ev.button !== 0) return; try { ball.setPointerCapture?.(ev.pointerId); } catch { /* ignore */ } pressStart(ev.clientX, ev.clientY); });
         ball.addEventListener("pointermove", (ev: PointerEvent) => { if (!dragging && ev.buttons === 0 && ev.pointerType === "mouse") return; pressMove(ev.clientX, ev.clientY); });
@@ -4537,11 +4629,12 @@ function buildMobileBallButton(): boolean {
 /* ===== 横竖屏切换 / 折叠屏开合 / 窗口尺寸变化：悬浮球位置重钳制（防越界出屏） ===== */
 function wireViewportWatch(): void {
     const bag = getLaunchpadRuntimeBag();
-    if (bag.ballResizeHandler || typeof window === "undefined" || typeof window.addEventListener !== "function") return;
+    if (bag.ballResizeHandler || !hasWindowEvents()) return;
     bag.ballResizeHandler = () => {
         if (bag.ballResizeTimer !== undefined) { try { window.clearTimeout(bag.ballResizeTimer); } catch { /* ignore */ } }
         bag.ballResizeTimer = window.setTimeout(() => {
             bag.ballResizeTimer = undefined;
+            (window as any)[TOPBAR_UNFIT] = 0;
             const ball = DOC ? document.getElementById(MOBILE_BALL_ID) : null;
             if (ball && bag.ballCurrentPos) applyBallPosition(ball, bag.ballCurrentPos, false);
             selfHealMobileEntryPlacement();
@@ -4549,6 +4642,9 @@ function wireViewportWatch(): void {
     };
     window.addEventListener("resize", bag.ballResizeHandler);
     window.addEventListener("orientationchange", bag.ballResizeHandler);
+    const vv = (window as any).visualViewport;
+    vv?.addEventListener?.("resize", bag.ballResizeHandler);
+    vv?.addEventListener?.("scroll", bag.ballResizeHandler);
 }
 
 function unwireViewportWatch(): void {
@@ -4557,6 +4653,9 @@ function unwireViewportWatch(): void {
         try {
             window.removeEventListener("resize", bag.ballResizeHandler);
             window.removeEventListener("orientationchange", bag.ballResizeHandler);
+            const vv = (window as any).visualViewport;
+            vv?.removeEventListener?.("resize", bag.ballResizeHandler);
+            vv?.removeEventListener?.("scroll", bag.ballResizeHandler);
         } catch { /* ignore */ }
     }
     bag.ballResizeHandler = undefined;
@@ -4569,7 +4668,8 @@ function unwireViewportWatch(): void {
  */
 function resolveMobileEntryTargets(mode = getMobileEntryMode()): { topbar: boolean; ball: boolean } {
     if (mode === "auto") {
-        const topbar = Boolean(DOC && mobileTopBarUsable(document.getElementById("mobileTopBar")));
+        const unfit = typeof window !== "undefined" && Boolean((window as any)[TOPBAR_UNFIT]);
+        const topbar = Boolean(DOC && !unfit && mobileTopBarUsable(document.getElementById(MOBILE_TOPBAR_ID)) && (!document.getElementById(MOBILE_ENTRY_ID) || isMobileTopbarEntryVisible(true)));
         return { topbar, ball: !topbar };
     }
     return { topbar: mode === "topbar" || mode === "both", ball: mode === "ball" || mode === "both" };
@@ -4578,13 +4678,27 @@ function resolveMobileEntryTargets(mode = getMobileEntryMode()): { topbar: boole
 function syncMobileEntryDom(): void {
     if (!DOC || !isMobileFrontend()) return;
     ensureStyles();
-    const targets = resolveMobileEntryTargets();
+    const mode = getMobileEntryMode();
+    const targets = resolveMobileEntryTargets(mode);
+    if (mode === "auto" && targets.ball && document.getElementById(MOBILE_ENTRY_ID) && !isMobileTopbarEntryVisible(true)) {
+        (window as any)[TOPBAR_UNFIT] = 1;
+    }
     if (targets.topbar) {
         buildMobileEntryButton();
+        if (mode === "auto" && !isMobileTopbarEntryVisible(true)) {
+            // 顶栏在但入口被主题/弹性布局压窄或裁掉：立刻退化为悬浮球，避免“有按钮却点不到”。
+            if (typeof window !== "undefined") (window as any)[TOPBAR_UNFIT] = 1;
+            targets.topbar = false; targets.ball = true;
+            try { document.getElementById(MOBILE_ENTRY_ID)?.remove(); } catch { /* ignore */ }
+        }
     } else {
         try { document.getElementById(MOBILE_ENTRY_ID)?.remove(); } catch { /* ignore */ }
     }
-
+    if (targets.ball) {
+        buildMobileBallButton();
+    } else {
+        try { document.getElementById(MOBILE_BALL_ID)?.remove(); } catch { /* ignore */ }
+    }
     const bag = getLaunchpadRuntimeBag();
     if (Array.isArray(bag.mobileSyncRetryTimers) && bag.mobileSyncRetryTimers.length > 0) {
         bag.mobileSyncRetryTimers.forEach((t) => { try { window.clearTimeout(t); } catch { /* ignore */ } });
@@ -4600,10 +4714,11 @@ function syncMobileEntryDom(): void {
             bag.mobileSyncRetryTimers.push(tid);
         }
     }
-    if (targets.ball) {
-        buildMobileBallButton();
-    } else {
-        try { document.getElementById(MOBILE_BALL_ID)?.remove(); } catch { /* ignore */ }
+    const single = mode !== "both" && mode !== "none";
+    const root = document.documentElement;
+    if (root?.classList) {
+        root.classList.toggle("lv-entry-topbar-only", single && targets.topbar);
+        root.classList.toggle("lv-entry-ball-only", single && targets.ball);
     }
     selfHealMobileEntryPlacement();
     updateBallSuppression();
@@ -4626,7 +4741,7 @@ function selfHealMobileEntryPlacement(): void {
     }
     const entry = document.getElementById(MOBILE_ENTRY_ID);
     if (!entry) { updateBallSuppression(); return; }
-    const topBar = document.getElementById("mobileTopBar");
+    const topBar = document.getElementById(MOBILE_TOPBAR_ID);
 
     if (mobileTopBarUsable(topBar) && topBar) placeMobileEntryInTopBar(entry, topBar);
     else placeMobileEntryFallback(entry);
@@ -4747,7 +4862,7 @@ let mobileTopBarObserverTarget: HTMLElement | null = null;
  */
 function wireMobileTopBarObserver(): void {
     if (!DOC || !isMobileFrontend() || typeof MutationObserver === "undefined") return;
-    const topBar = document.getElementById("mobileTopBar");
+    const topBar = document.getElementById(MOBILE_TOPBAR_ID);
     const target: HTMLElement = topBar || document.body;
     if (!target) return;
     if (mobileTopBarObserver && mobileTopBarObserverTarget === target) return;
@@ -4762,17 +4877,18 @@ function wireMobileTopBarObserver(): void {
     const observer = new MutationObserver(() => {
         if (bag.mobileTopBarDebounceTimer != null || getSharedMobileEntryOwners().size === 0) return;
         // body 兜底观察阶段：顶栏还没出现且入口已在 body 上时无需任何动作，避免编辑期空转。
-        if (observedTarget === document.body && !document.getElementById("mobileTopBar") && document.getElementById(MOBILE_ENTRY_ID)) return;
+        if (observedTarget === document.body && !document.getElementById(MOBILE_TOPBAR_ID) && document.getElementById(MOBILE_ENTRY_ID)) return;
         bag.mobileTopBarDebounceTimer = window.setTimeout(() => {
             bag.mobileTopBarDebounceTimer = null;
             if (getSharedMobileEntryOwners().size === 0) return;
+            (window as any)[TOPBAR_UNFIT] = 0;
             if (!document.getElementById(MOBILE_ENTRY_ID)) {
                 syncMobileEntryDom();
             } else {
                 selfHealMobileEntryPlacement();
             }
             // 顶栏出现（或已换成新节点）后，把观察目标从 body 切回顶栏。
-            if (document.getElementById("mobileTopBar")) wireMobileTopBarObserver();
+            if (document.getElementById(MOBILE_TOPBAR_ID)) wireMobileTopBarObserver();
         }, 120);
     });
 
@@ -4787,6 +4903,7 @@ function wireMobileTopBarObserver(): void {
 }
 
 /* 移动入口塌陷自愈哨兵：共享 window 单例定时器，8 仓模块实例共用一个 */
+const getMobileEntryReconcilers = (): Set<() => void> => sharedWinSlot(ENTRY_RECONCILERS, () => new Set<() => void>());
 let mobileEntryHealTimer: number | null = null;
 function startMobileEntryHealSentinel(): void {
     if (typeof window === "undefined") return;
@@ -4796,17 +4913,23 @@ function startMobileEntryHealSentinel(): void {
     mobileEntryHealTimer = Number(window.setInterval(() => {
         try {
             if (DOC && document.hidden) return; // 页面隐藏失焦时杜绝空转开销
-            if (getSharedMobileEntryOwners().size === 0) { stopMobileEntryHealSentinel(); return; }
-            selfHealMobileEntryPlacement();
+            const reconcile = getMobileEntryReconcilers().values().next().value;
+            if (!reconcile) { stopMobileEntryHealSentinel(); return; }
+            (window as any)[TOPBAR_UNFIT] = 0;
+            reconcile();
         } catch { /* ignore */ }
     }, 30000));
     w.__LV_MOBILE_ENTRY_HEAL__ = mobileEntryHealTimer;
 }
+function stopSharedWinTimer(key: string, timer: number | null): null {
+    if (typeof window === "undefined") return null;
+    const w = window as unknown as Record<string, number | undefined>;
+    if (timer) { try { clearInterval(timer); } catch { /* ignore */ } }
+    if (w[key]) { try { window.clearInterval(w[key]); } catch { /* ignore */ } delete w[key]; }
+    return null;
+}
 function stopMobileEntryHealSentinel(): void {
-    if (typeof window === "undefined") return;
-    const w = window as unknown as { __LV_MOBILE_ENTRY_HEAL__?: number };
-    if (mobileEntryHealTimer) { try { clearInterval(mobileEntryHealTimer); } catch { /* ignore */ } mobileEntryHealTimer = null; }
-    if (w.__LV_MOBILE_ENTRY_HEAL__) { try { window.clearInterval(w.__LV_MOBILE_ENTRY_HEAL__); } catch { /* ignore */ } delete w.__LV_MOBILE_ENTRY_HEAL__; }
+    mobileEntryHealTimer = stopSharedWinTimer(ENTRY_HEAL, mobileEntryHealTimer);
 }
 
 const clrTimerArr = (arr: number[]) => { arr.forEach((t) => { try { clearTimeout(t); } catch { /* ignore */ } }); arr.length = 0; };
@@ -4819,13 +4942,17 @@ function ensureMobileEntry(): MobileEntryCleanup {
 
     const owners = getSharedMobileEntryOwners();
     const owner = `owner_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const reconcile = () => { try { selfHealMobileEntryPlacement(); } catch { /* ignore */ } };
     owners.add(owner);
+    getMobileEntryReconcilers().add(reconcile);
+    (window as any)[TOPBAR_UNFIT] = 0;
     const firstOwner = owners.size === 1;
     clrTimerArr(mobileEntryRetryTimers);
     syncMobileEntryDom();
     if (firstOwner) {
         wireMobileSuppression();
         wireMobileTopBarObserver();
+        wireViewportWatch();
         startMobileEntryHealSentinel();
         maybeStartBedlineReminder();
     }
@@ -4838,8 +4965,13 @@ function ensureMobileEntry(): MobileEntryCleanup {
     }
     return () => {
         owners.delete(owner);
+        getMobileEntryReconcilers().delete(reconcile);
         clrTimerArr(mobileEntryRetryTimers);
-        if (owners.size > 0) return;
+        if (owners.size > 0) {
+            (window as any)[TOPBAR_UNFIT] = 0;
+            syncMobileEntryDom();
+            return;
+        }
         stopMobileEntryHealSentinel();
         try {
             mobileTopBarObserver?.disconnect();
@@ -4898,7 +5030,7 @@ function findPluginTopBarElementInToolbar(item: LvLaunchpadItem): HTMLElement | 
             if (el.id && SIYUAN_NATIVE_BUTTON_IDS.has(el.id)) continue;
 
             if (el.closest && typeof el.closest === "function" &&
-                (el.closest(".toolbar__window") || el.closest("#windowControls") || el.hasAttribute("data-window-topbar-entry"))) {
+                (el.closest(".toolbar__window") || el.closest(WIN_CONTROLS) || el.hasAttribute("data-window-topbar-entry"))) {
                 continue;
             }
             if (el.classList && typeof el.classList.contains === "function") {
@@ -5083,7 +5215,7 @@ function placeCompassInRightZone(toolbar: HTMLElement, btn: HTMLElement): void {
             return;
         }
     } catch { /* ignore */ }
-    const winCtrl = toolbar.querySelector<HTMLElement>("#windowControls");
+    const winCtrl = toolbar.querySelector<HTMLElement>(WIN_CONTROLS);
     if (winCtrl && winCtrl.parentElement === toolbar && winCtrl !== btn) {
         toolbar.insertBefore(btn, winCtrl);
         return;
@@ -5166,7 +5298,7 @@ export function toggleDesktopLaunchpadPopover(anchorEl?: HTMLElement | null): vo
 
 function wireDesktopGlobalHotkey(): void {
     const bag = getLaunchpadRuntimeBag();
-    if (bag.desktopGlobalHotkeyWired || typeof window === "undefined" || typeof window.addEventListener !== "function") return;
+    if (bag.desktopGlobalHotkeyWired || !hasWindowEvents()) return;
     bag.desktopGlobalHotkeyWired = true;
     bag.desktopGlobalHotkeyHandler = (e: KeyboardEvent) => {
         if (!e || e.metaKey || isMobileFrontend()) return;
@@ -5189,7 +5321,7 @@ function insertDesktopEntryButton(toolbar: HTMLElement, btn: HTMLElement): void 
 
     const drag = toolbar.querySelector<HTMLElement>("#drag");
     const barMore = toolbar.querySelector<HTMLElement>("#barMore");
-    const winCtrl = toolbar.querySelector<HTMLElement>("#windowControls");
+    const winCtrl = toolbar.querySelector<HTMLElement>(WIN_CONTROLS);
     if (!drag && !barMore && !winCtrl) {
         return;
     }
@@ -5230,7 +5362,7 @@ function buildDesktopEntryButton(forceRebuild = false): boolean {
     if (!toolbar) return false;
     if (document.getElementById(DESKTOP_ENTRY_ID)) { refreshEntryBadgeDot(); scheduleTopBarConvergence(80); return true; }
 
-    if (!toolbar.querySelector("#drag") && !toolbar.querySelector("#barMore") && !toolbar.querySelector("#windowControls")) {
+    if (!toolbar.querySelector("#drag") && !toolbar.querySelector("#barMore") && !toolbar.querySelector(WIN_CONTROLS)) {
         wireDesktopToolbarObserver();
         return false;
     }
@@ -5328,10 +5460,7 @@ function startCompassKeepAlive(): void {
     w.__LV_COMPASS_KEEPALIVE__ = compassKeepAliveTimer;
 }
 function stopCompassKeepAlive(): void {
-    if (typeof window === "undefined") return;
-    const w = window as unknown as { __LV_COMPASS_KEEPALIVE__?: number };
-    if (compassKeepAliveTimer) { try { clearInterval(compassKeepAliveTimer); } catch { /* ignore */ } compassKeepAliveTimer = null; }
-    if (w.__LV_COMPASS_KEEPALIVE__) { try { window.clearInterval(w.__LV_COMPASS_KEEPALIVE__); } catch { /* ignore */ } delete w.__LV_COMPASS_KEEPALIVE__; }
+    compassKeepAliveTimer = stopSharedWinTimer(COMPASS_KEEPALIVE, compassKeepAliveTimer);
 }
 
 function wireDesktopToolbarObserver(): void {
@@ -5453,10 +5582,10 @@ function isOverlayElementVisible(el: Element): boolean {
     return true;
 }
 
-function isMobileTopbarEntryVisible(): boolean {
+function isMobileTopbarEntryVisible(ignoreSuppressed = false): boolean {
     if (!DOC) return false;
     const entry = document.getElementById(MOBILE_ENTRY_ID);
-    if (!entry || entry.isConnected === false || entry.classList?.contains?.("lv-entry-suppressed")) return false;
+    if (!entry || entry.isConnected === false || (!ignoreSuppressed && entry.classList?.contains?.("lv-entry-suppressed"))) return false;
     for (let cur: Element | null = entry, d = 0; cur && d < 12 && cur !== document.body && cur !== document.documentElement; d++, cur = cur.parentElement) {
         const h = cur as HTMLElement;
         if (h.hidden === true || h.classList?.contains?.("fn__none") || h.style?.display === "none" || h.style?.visibility === "hidden") return false;
@@ -5519,14 +5648,13 @@ function wireMobileSuppression(): void {
     if (typeof MutationObserver === "function") {
         bag.ballDialogObserver = new MutationObserver(() => {
             if (bag.ballDialogDebounceTimer !== undefined) return;
-            const schedule = typeof window !== "undefined" && typeof window.setTimeout === "function" ? window.setTimeout : setTimeout;
+            const schedule = getWinTimeout();
             bag.ballDialogDebounceTimer = Number(schedule(() => {
                 bag.ballDialogDebounceTimer = undefined;
                 recomputeBallSuppression();
             }, 50));
         });
         try {
-
             bag.ballDialogObserver.observe(document.body, {
                 childList: true,
                 subtree: false,
@@ -5537,7 +5665,7 @@ function wireMobileSuppression(): void {
     if (typeof document.addEventListener === "function") {
         bag.ballFocusHandler = () => recomputeBallSuppression();
         bag.ballBlurHandler = () => {
-            const schedule = typeof window !== "undefined" && typeof window.setTimeout === "function" ? window.setTimeout : setTimeout;
+            const schedule = getWinTimeout();
             schedule(() => recomputeBallSuppression(), 40);
         };
         document.addEventListener("focusin", bag.ballFocusHandler, true);
@@ -5595,7 +5723,12 @@ export function iconIdCandidates(svgIcon: string): string[] {
 function rcSync(m: string, ...a: any[]) { return runWithCompassChunk((c) => c[m](...a)); }
 async function rcAsync(m: string, ...a: any[]) { return await (await loadCompass())[m](...a); }
 export function buildLaunchpadPopoverHtml(items: ReadonlyArray<LvLaunchpadItem & { state: "pinned" | "docked" | "hidden" }>, isMobile: boolean, opts?: LvPopoverBuildOptions): string { return getInitializedChunkSync(CK_CMP)?.buildLaunchpadPopoverHtml(items, isMobile, opts) ?? ""; }
-export function openDesktopLaunchpadPopover(anchorEl?: HTMLElement | null): void { if (getLvEcosystemToggles().launchpad) rcSync("openDesktopLaunchpadPopover", anchorEl); }
+export function openDesktopLaunchpadPopover(anchorEl?: HTMLElement | null): void {
+    if (!getLvEcosystemToggles().launchpad) return;
+    // 分包注入中重复点击只保留第一次打开请求，避免加载完成后一次性弹多个浮层。
+    if (!getChunkInstanceMap().has(CK_CMP) && (window as any)[PROMISES_KEY]?.[CK_CMP]) return;
+    rcSync("openDesktopLaunchpadPopover", anchorEl);
+}
 export function openMobileSheet(): void { if (getLvEcosystemToggles().launchpad) rcSync("openMobileSheet"); }
 export function openConflictResolverDialog(): void { runWithReconcileChunk((c) => c.openConflictResolverDialog()); }
 export function openQuickNoteDialog(initialPrefix = ""): void { rcSync("openQuickNoteDialog", initialPrefix); }
@@ -6587,7 +6720,7 @@ export function safeDocTitleFromHPath(docOrPath: unknown, fallback = ""): string
 
 function getHostSiyuan(): any {
     try {
-        const g = typeof globalThis !== "undefined" ? (globalThis as any) : null;
+        const g = getGlobal();
         const w = typeof window !== "undefined" ? (window as any) : null;
         const req = typeof g?.require === "function" ? g.require : (typeof w?.require === "function" ? w.require : null);
         if (req) { try { const s = req("siyuan"); if (s) return s; } catch { /* ignore */ } }

@@ -150,18 +150,21 @@ export function registerLvSafeModeRecovery(module: string, recover: (entry: LvSa
     return () => { if (map.get(key) === recover) map.delete(key); };
 }
 
-/** 一键恢复单个模块：清计数 + disabled，并让模块自行重建定时器/观察器。 */
+/**
+ * 一键恢复单个模块：只恢复已熔断的模块，清计数 + disabled，并让模块自行重建定时器/观察器。
+ * 幂等：未熔断（或已被恢复）时直接返回 false，避免重复点击「一键恢复」把监听/弹窗叠加挂两遍。
+ */
 export function recoverLvSafeModeModule(module: string): boolean {
     const key = String(module || "").trim();
     if (!key) return false;
     const recover = recoveryMap().get(key);
-    let matched = false;
+    let recovered = false;
     for (const entry of lvSafeMode.getStatus()) {
-        if (entry.module !== key) continue;
-        matched = true;
+        if (entry.module !== key || !entry.disabled) continue;
+        recovered = true;
         lvSafeMode.reset(key, (next) => { try { recover?.(next); } catch { /* 恢复回调异常不得扩散 */ } });
     }
-    return matched;
+    return recovered;
 }
 
 /** 罗盘「一键恢复」：恢复全部已安全停用的模块，返回恢复数量。 */
@@ -171,3 +174,111 @@ export function recoverAllLvSafeModules(): number {
     for (const entry of disabled) if (recoverLvSafeModeModule(entry.module)) recovered += 1;
     return recovered;
 }
+
+/* ===== LP4：分包运行时故障隔离（notice-kit 的薄入口只调用这里） ===== */
+
+export interface LvChunkRuntimeStatus {
+    chunk: string;
+    failures: number;
+    disabled: boolean;
+    lastError: string;
+    disabledAt: number;
+}
+
+function markLvChunkError(error: unknown): Error {
+    const err = error instanceof Error ? error : new Error(String(error ?? ""));
+    try { (err as any).__lvt = true; } catch { /* ignore */ }
+    return err;
+}
+
+/** 记录一次分包加载/初始化失败；达到阈值只熔断该分包，不牵连其他分包。 */
+export function failLvChunk(chunk: string, error: unknown): Error {
+    lvSafeMode.recordFailure(`chunk.${chunk}`, error);
+    return markLvChunkError(error);
+}
+
+/** 分包成功装载/初始化：清零该分包的连续失败计数（已熔断的只能显式 reset）。 */
+export function okLvChunk(chunk: string): void {
+    lvSafeMode.recordSuccess(`chunk.${chunk}`);
+}
+
+export function isLvChunkDisabled(chunk: string): boolean {
+    return lvSafeMode.isDisabled(`chunk.${chunk}`);
+}
+
+/** 只清该分包的熔断状态，供入口点击/一键恢复单独重试。 */
+export function resetLvChunk(chunk: string): void {
+    lvSafeMode.reset(`chunk.${chunk}`);
+}
+
+/** 已熔断且无处重建时的可识别错误（不重复累计失败次数）。 */
+export function disabledLvChunk(chunk: string): Error {
+    return markLvChunkError(new Error(`[LvKitChunk] ${chunk} disabled after repeated failures`));
+}
+
+export function getLvChunkStatus(): LvChunkRuntimeStatus[] {
+    return lvSafeMode.getStatus()
+        .filter((entry) => entry.module.startsWith("chunk."))
+        .map((entry) => ({
+            chunk: entry.module.slice(6),
+            failures: entry.failures,
+            disabled: entry.disabled,
+            lastError: entry.lastError,
+            disabledAt: entry.disabledAt,
+        }));
+}
+
+function runLvChunkSync<T>(chunk: string, run: () => T): T | undefined {
+    try { return run(); } catch (error) { failLvChunk(chunk, error); return undefined; }
+}
+function gateLvChunk(chunk: string): void {
+    if (isLvChunkDisabled(chunk)) resetLvChunk(chunk);
+}
+
+/** notice-kit 只引 reset/init/run/guard 四个薄入口；status 供诊断页直接读取。 */
+export const lvChunkRuntime = {
+    reset: resetLvChunk,
+    init: <T>(chunk: string, existing: () => T | null, init: () => T): T => {
+        if (isLvChunkDisabled(chunk)) {
+            const old = existing();
+            if (old) return old;
+            throw disabledLvChunk(chunk);
+        }
+        try { return init(); } catch (error) {
+            try { (error as any).__lvi = 1; } catch { /* ignore */ }
+            throw error;
+        }
+    },
+    run: <T>(chunk: string, get: () => any, load: () => Promise<any>, fn: (c: any) => T): T | undefined => {
+        let s: any = null, initFailed = false;
+        try { s = get(); }
+        catch (error) {
+            initFailed = Boolean((error as any)?.__lvi);
+            if (!(error as any)?.__lvt) failLvChunk(chunk, error);
+        }
+        if (s) return runLvChunkSync(chunk, () => fn(s));
+        if (initFailed) return undefined;
+        gateLvChunk(chunk);
+        void load().then((chunkInst) => runLvChunkSync(chunk, () => fn(chunkInst))).catch(() => {});
+        return undefined;
+    },
+    guard: async <T>(chunk: string, load: () => Promise<T>, fallback: () => T | null): Promise<T> => {
+        if (isLvChunkDisabled(chunk)) {
+            const old = fallback();
+            if (old) return old;
+            throw disabledLvChunk(chunk);
+        }
+        try {
+            const out = await load();
+            if (out) okLvChunk(chunk);
+            return out;
+        } catch (error) {
+            if (!(error as any)?.__lvt) failLvChunk(chunk, error);
+            if ((error as any)?.__lvi) {
+                const old = fallback();
+                if (old) return old;
+            }
+            throw error;
+        }
+    },
+};

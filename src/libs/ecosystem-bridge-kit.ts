@@ -395,6 +395,8 @@ export interface RaikiriBridgeApi {
     readonly protocol: 1;
     readonly protocolName?: string;
     readonly capabilities: readonly string[];
+    /** 新雷切：工作台表面退役后为 true；提供方应先协商 capabilities 再决定是否注册。 */
+    readonly homeSurfaceRetired?: boolean;
     whenReady(): boolean | Promise<boolean>;
     hasCapability?(name: string): boolean;
     openSwitcher(focusSearch?: boolean): ActionResult<boolean>;
@@ -1680,15 +1682,66 @@ export async function pushToGleanReadingSafely(options: {
 
 /**
  * 向小驴雷切工作台安全注册小组件
+ *
+ * GH3：先按能力协商，再决定是否注册。新雷切已退役工作台表面后仍保留
+ * registerHomeModule 方法但会抛 HOME_SURFACE_RETIRED；不能用 try/catch 当探测器，
+ * 否则每次重载都会重复触发异常。协商顺序：
+ * 1. homeSurfaceRetired === true → 不支持；
+ * 2. 有 capabilities 数组 → 以声明为准（homeModule.retired 视为退役；
+ *    registerHomeModule 才视为支持）；
+ * 3. 只有 hasCapability 探测函数 → 用退役标记与支持能力两次探测；
+ * 4. 无任何能力元数据的旧桥 → 按 registerHomeModule 函数存在性判断。
+ * 同一 moduleId 在同一桥实例上只注册一次，重复调用返回同一个幂等注销句柄。
  */
+export const RAIKIRI_HOME_MODULE_CAPABILITY = "registerHomeModule";
+export const RAIKIRI_HOME_SURFACE_RETIRED_CAPABILITY = "homeModule.retired";
+
+function raikiriSupportsHomeModule(raikiri: RaikiriBridgeApi | undefined): boolean {
+    if (!raikiri || typeof raikiri.registerHomeModule !== "function") return false;
+    if (raikiri.homeSurfaceRetired === true) return false;
+    const capabilities = (raikiri as { capabilities?: unknown }).capabilities;
+    if (Array.isArray(capabilities)) {
+        if (capabilities.includes(RAIKIRI_HOME_SURFACE_RETIRED_CAPABILITY)) return false;
+        return capabilities.includes(RAIKIRI_HOME_MODULE_CAPABILITY);
+    }
+    if (typeof raikiri.hasCapability === "function") {
+        try {
+            if (raikiri.hasCapability(RAIKIRI_HOME_SURFACE_RETIRED_CAPABILITY)) return false;
+            return raikiri.hasCapability(RAIKIRI_HOME_MODULE_CAPABILITY) === true;
+        } catch {
+            return false;
+        }
+    }
+    return true;
+}
+
+const raikiriHomeModuleRegistrations = new Map<string, { bridge: RaikiriBridgeApi; dispose: () => void }>();
+
 export function registerRaikiriModuleSafely(options: RaikiriHomeModuleOptions): () => void {
     if (typeof window === "undefined") return () => {};
     const raikiri = getBridgeSafely<RaikiriBridgeApi>("raikiri");
-    if (!raikiri || typeof raikiri.registerHomeModule !== "function") return () => {};
+    if (!raikiriSupportsHomeModule(raikiri)) return () => {};
+    const moduleId = typeof options?.moduleId === "string" ? options.moduleId.trim() : "";
+    const existing = moduleId ? raikiriHomeModuleRegistrations.get(moduleId) : undefined;
+    if (existing && existing.bridge === raikiri) return existing.dispose;
+    if (existing) raikiriHomeModuleRegistrations.delete(moduleId);
     try {
-        const handle = raikiri.registerHomeModule(options);
-        if (typeof handle === "function") return handle;
-        if (handle && typeof handle.unregister === "function") return () => handle.unregister!();
+        const handle = raikiri!.registerHomeModule!(options);
+        let release: () => void;
+        if (typeof handle === "function") release = handle;
+        else if (handle && typeof handle.unregister === "function") release = () => handle.unregister!();
+        else release = () => {};
+        let active = true;
+        const dispose = () => {
+            if (!active) return;
+            active = false;
+            if (moduleId && raikiriHomeModuleRegistrations.get(moduleId)?.dispose === dispose) {
+                raikiriHomeModuleRegistrations.delete(moduleId);
+            }
+            try { release(); } catch { /* 宿主注销异常不得扩散 */ }
+        };
+        if (moduleId) raikiriHomeModuleRegistrations.set(moduleId, { bridge: raikiri!, dispose });
+        return dispose;
     } catch (e) {
         console.warn("[小驴生态联邦] 注册雷切小组件失败:", e);
     }

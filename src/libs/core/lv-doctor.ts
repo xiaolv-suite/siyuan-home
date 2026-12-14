@@ -536,7 +536,7 @@ export function evaluateDoctor(snapshot: LvDoctorSnapshot | null | undefined): L
 
 /* ---------------- 脱敏导出 ---------------- */
 
-const KEY_PATTERN = /sk-[A-Za-z0-9_-]{8,}|AIza[0-9A-Za-z_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|xox[abposr]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}|Bearer\s+[A-Za-z0-9._-]{8,}|(?:api[_-]?key|access[_-]?token|token|secret|password|authorization|cookie)\s*[:=]\s*[^\s,;]{4,}|[?&](?:access_token|token|api_key|apikey|key)=[^&\s]{4,}/gi;
+const KEY_PATTERN = /sk-[A-Za-z0-9_-]{8,}|AIza[0-9A-Za-z_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|xox[abposr]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}|(?:authorization\s*[:=]\s*)?(?:bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}|(?:api[_-]?key|access[_-]?token|token|secret|password|cookie)\s*[:=]\s*[^\s,;]{4,}|authorization\s*[:=]\s*[^\s,;]{4,}|[?&](?:access_token|token|api_key|apikey|key)=[^&\s]{4,}/gi;
 const LONG_TOKEN_PATTERN = /\b[A-Za-z0-9_-]{48,}\b/g;
 
 /** 单行脱敏：移除 Key / Token / Cookie 形态与超长串，最多保留 160 字。 */
@@ -622,7 +622,7 @@ export function doctorExportJson(report: LvDoctorReport, versions?: LvDoctorVers
     return JSON.stringify(buildDoctorExport(report, versions), null, 2);
 }
 
-const KEY_PATTERN_EXPORT = /sk-[A-Za-z0-9_-]{8,}|AIza[0-9A-Za-z_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|xox[abposr]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|Bearer\s+[A-Za-z0-9._-]{8,}/i;
+const KEY_PATTERN_EXPORT = /sk-[A-Za-z0-9_-]{8,}|AIza[0-9A-Za-z_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|xox[abposr]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|(?:authorization\s*[:=]\s*)?(?:bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}/i;
 const PROSE_PUNCT = /[，。！？；]/g;
 
 /** 长正文启发式：一句真实用户文本通常含 ≥2 个句读符号，内置检查都是短句/计数。 */
@@ -642,7 +642,7 @@ export function assertDoctorExportSafe(json: string): { ok: boolean; violations:
     const violations: string[] = [];
     const raw = String(json ?? "");
     if (/sk-[A-Za-z0-9_-]{8,}/.test(raw)) violations.push("api-key");
-    if (/Bearer\s+[A-Za-z0-9._-]{8,}/i.test(raw)) violations.push("bearer-token");
+    if (/(?:authorization\s*[:=]\s*)?(?:bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}/i.test(raw)) violations.push("bearer-token");
     if (/(?:api[_-]?key|access[_-]?token|token|secret|password|authorization|cookie)\s*[:=]\s*[^\s,;"]{4,}/i.test(raw)) violations.push("secret-field");
     if (/[?&](?:access_token|token|api_key|apikey|key)=[^&\s"]{4,}/i.test(raw)) violations.push("query-token");
     if (/"body"\s*:/.test(raw) || /"content"\s*:/.test(raw) || /"markdown"\s*:/.test(raw)) violations.push("body-field");

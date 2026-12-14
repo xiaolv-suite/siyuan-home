@@ -128,7 +128,7 @@ function load(name, window = {}, extra = {}) {
         exports: {}, window, console: { warn() {}, error() {}, log() {} },
         fetch: typeof globalThis.fetch === 'function' ? globalThis.fetch.bind(globalThis) : undefined,
         localStorage: defaultStorage,
-        require,
+        require: (id) => id === './lv-safe-mode' ? {} : require(id),
         __dirname: path.dirname(file),
         __filename: file,
         setTimeout(fn, ms) { const timer = setTimeout(() => { timers.delete(timer); fn(); }, ms); timers.add(timer); return timer; },
@@ -344,7 +344,7 @@ test('LV-V41: chunk source gate, compass-only UI bridge, and legacy-call migrati
 });
 
 test('LV-V41: missing or unapproved chunks fail closed at runtime', async () => {
-    const c = load('lv-notice-kit.ts', {}, { exposeBackupIssuer: true, skipChunkAssets: true, require: undefined, document: undefined });
+    const c = load('lv-notice-kit.ts', {}, { exposeBackupIssuer: true, skipChunkAssets: true, require: (id) => { if (id === './lv-safe-mode') return {}; throw new Error('no require'); }, document: undefined });
     try {
         c.api.lvBackup.register('safe', async () => ({ value: 1 }), async () => true);
         const auth = c.issueBackupGestureToken('lv-compass:export', c.makeUserGesture());
@@ -673,9 +673,9 @@ test('ECO-015: 罗盘弹窗键盘导航在 IME 合成期整体让路 (isComposin
         const handlerIdx = src.indexOf('desktopPopoverKeyDownHandler = (e: KeyboardEvent) => {');
         assert.ok(handlerIdx > 0, 'desktopPopoverKeyDownHandler 必须存在');
         const handlerBody = src.slice(handlerIdx, handlerIdx + 400);
-        assert.match(handlerBody, /e\.isComposing \|\| e\.keyCode === 229/, 'handler 顶部必须有 IME 合成期守卫');
+        assert.match(handlerBody, /e\.isComposing \|\| e\.keyCode === 229|isImeKey\(e\)/, 'handler 顶部必须有 IME 合成期守卫');
         // 守卫必须位于 Escape 分支之前：合成期 Escape 优先归还输入法（取消候选），而非关闭弹窗
-        const guardIdx = handlerBody.indexOf('if (e.isComposing');
+        const guardIdx = handlerBody.search(/if \(e\.isComposing|if \(isImeKey\(e\)\)/);
         const escapeIdx = handlerBody.indexOf('e.key === "Escape"');
         assert.ok(guardIdx >= 0 && escapeIdx > guardIdx, 'IME 守卫必须先于 Escape 分支');
     } else {

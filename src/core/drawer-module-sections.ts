@@ -68,9 +68,24 @@ export async function renderModuleSpecificSections(options: RenderModuleSpecific
     const at = () => new Date().toISOString();
 
     if (active === "assets-real") {
+        const { assetTierOf, isNetValueAssetTier } = await import("./asset-hierarchy");
         const costVal = Number(row.cells?.[ref.columns?.amount ?? ""]?.number?.content);
         const dateVal = String(rawFromValue("date", row.cells?.[ref.columns?.date ?? ""]) ?? "").slice(0, 10);
-        if (Number.isFinite(costVal) && costVal > 0 && /^\d{4}-\d{2}-\d{2}$/.test(dateVal)) {
+        const tier = assetTierOf(row, { tier: ref.columns?.asset_tier });
+        if (!isNetValueAssetTier(tier)) {
+            const holdingCard = document.createElement("section");
+            holdingCard.className = "lv-card lv-notice-card fn__text-left";
+            holdingCard.dataset.role = "asset-holding-cost-card";
+            holdingCard.innerHTML = `
+                <div class="lv-row-split" style="margin-bottom:6px">
+                    <b>${uiIcon("money", "", 13)} ${t("ledger.assetHoldingCost")}</b>
+                    <span class="lv-badge">${t(`ledger.assetLevel${tier.charAt(0).toUpperCase()}${tier.slice(1)}`)}</span>
+                </div>
+                <div class="lv-caption lv-tx-muted">${t("ledger.assetHierarchyHint")}</div>
+                <div style="margin-top:4px">¥${formatAmount(costVal || 0)}</div>
+            `;
+            body.appendChild(holdingCard);
+        } else if (Number.isFinite(costVal) && costVal > 0 && /^\d{4}-\d{2}-\d{2}$/.test(dateVal)) {
             const { calculateAssetDepreciation } = await import("./depreciation");
             const dep = calculateAssetDepreciation({ initialCost: costVal, purchaseDate: dateVal });
             if (dep) {
@@ -122,6 +137,17 @@ export async function renderModuleSpecificSections(options: RenderModuleSpecific
             },
             remove: async (e) => { await rl.updateRowLogs(plugin, (current) => rl.removeEntry(current, ref.avId!, row.itemID, "moves", e)); },
             format: (e) => `${esc(e.date)} · ${esc(e.from)} ${uiIcon("forward", "", 12)} ${esc(e.to)}`,
+        });
+        const { renderAssetHierarchySection } = await import("./asset-hierarchy-section");
+        await renderAssetHierarchySection({
+            body,
+            row,
+            ref,
+            plugin,
+            t,
+            showMessageFn,
+            renderLedgerAllFn,
+            cellTextFn,
         });
     } else if (active === "shopping") {
         (async () => {

@@ -961,8 +961,11 @@ async function ensureColumnsInner(
             lastKeyID = columns[col.key];
             continue;
         }
-        if (col.type === "relation" && !memberAvId) {
-            error = `relation column "${col.key}" deferred: members ledger pending`;
+        const relationTargetAvID = col.type === "relation"
+            ? resolveRelationTargetAvID(col, moduleId, avId, memberAvId)
+            : undefined;
+        if (col.type === "relation" && !relationTargetAvID) {
+            error = `relation column "${col.key}" deferred: target ledger pending`;
             continue;
         }
         try {
@@ -970,7 +973,7 @@ async function ensureColumnsInner(
                 keyID,
                 name: columnName,
                 type: col.type,
-                relationTargetAvID: col.type === "relation" ? memberAvId : undefined,
+                relationTargetAvID,
                 previousKeyID: lastKeyID,
                 options: col.options,
             }, { idempotencyKey: `pcol:${avId}:${col.key}:${Date.now().toString(36)}`, retries: 0 });
@@ -1014,6 +1017,20 @@ async function ensureColumnsInner(
     };
 }
 
+/** relation 列的目标 AV：显式 relationTarget 优先；assets-real.parent_asset 这类自关联写本台账。 */
+export function resolveRelationTargetAvID(
+    column: Pick<ColumnDef, "type" | "relationTarget">,
+    moduleId: string,
+    selfAvId: string | undefined,
+    memberAvId?: string,
+): string | undefined {
+    if (column.type !== "relation") return undefined;
+    if (!column.relationTarget) return memberAvId;
+    if (column.relationTarget === moduleId) return selfAvId;
+    if (column.relationTarget === "members") return memberAvId;
+    return undefined;
+}
+
 export interface NonDestructiveColumnRecreateResult {
     newKeyID: string;
     newColumnName: string;
@@ -1030,7 +1047,7 @@ export interface NonDestructiveColumnRecreateResult {
 export async function createNonDestructiveTypedColumn(params: {
     avId: string;
     moduleId: string;
-    schemaCol: Pick<ColumnDef, "key" | "type" | "options">;
+    schemaCol: Pick<ColumnDef, "key" | "type" | "options" | "relationTarget">;
     ref: DbRef;
     memberAvId?: string;
     resolveName?: (colKey: string) => string;
@@ -1049,8 +1066,8 @@ export async function createNonDestructiveTypedColumn(params: {
         newColumnName = `${baseName} (${schemaCol.type}) #${suffix++}`;
     }
 
-    if (schemaCol.type === "relation" && !memberAvId) {
-        throw new Error(`relation column "${schemaCol.key}" cannot be created while members ledger is unavailable`);
+    if (schemaCol.type === "relation" && !resolveRelationTargetAvID(schemaCol, moduleId, avId, memberAvId)) {
+        throw new Error(`relation column "${schemaCol.key}" cannot be created while its target ledger is unavailable`);
     }
 
     const lastKeyID = String(knownColumns[knownColumns.length - 1]?.id ?? "");
@@ -1058,7 +1075,9 @@ export async function createNonDestructiveTypedColumn(params: {
         name: newColumnName,
         type: schemaCol.type,
         options: schemaCol.options,
-        relationTargetAvID: schemaCol.type === "relation" ? memberAvId : undefined,
+        relationTargetAvID: schemaCol.type === "relation"
+            ? resolveRelationTargetAvID(schemaCol, moduleId, avId, memberAvId)
+            : undefined,
         previousKeyID: lastKeyID,
     }, { idempotencyKey: `recreate:${avId}:${schemaCol.key}:${Date.now().toString(36)}`, retries: 0 });
 

@@ -803,6 +803,41 @@ exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
       "labelKey": "field.channel",
       "type": "text",
     },
+    {
+      "default": "main",
+      "key": "asset_tier",
+      "labelKey": "field.asset_tier",
+      "options": [
+        "main",
+        "companion",
+        "accessory",
+        "coverage",
+      ],
+      "type": "select",
+    },
+    {
+      "key": "parent_asset",
+      "labelKey": "field.parent_asset",
+      "relationTarget": "assets-real",
+      "type": "relation",
+    },
+    {
+      "key": "accessory_role",
+      "labelKey": "field.accessory_role",
+      "options": [
+        "case",
+        "film",
+        "lens",
+        "battery",
+        "bag",
+        "cable",
+        "consumable",
+        "warranty",
+        "repair",
+        "other",
+      ],
+      "type": "select",
+    },
   ],
   "reminders": [
     {

@@ -362,14 +362,18 @@ export async function healColumnMapping(
 
         // 2. 若思源中连同名列都没有（被删除），则自动在思源属性视图中补建该列
         const memberAvId = moduleId === "members" ? undefined : plugin.settings?.dbRefs?.members?.avId;
-        if (expectedType === "relation" && !memberAvId) {
+        const { resolveRelationTargetAvID } = await import("./provision-common");
+        const relationTargetAvID = schemaCol?.type === "relation"
+            ? resolveRelationTargetAvID(schemaCol, moduleId, ref.avId, memberAvId)
+            : undefined;
+        if (expectedType === "relation" && !relationTargetAvID) {
             return undefined;
         }
         const newKeyID = await addAttributeViewColumn(ref.avId, {
             name: colName,
             type: expectedType,
             options: schemaCol?.options,
-            relationTargetAvID: expectedType === "relation" ? memberAvId : undefined,
+            relationTargetAvID,
         }, { idempotencyKey: `heal:${ref.avId}:${colKey}:${Date.now().toString(36)}`, retries: 1 });
 
         ref.columns = { ...(ref.columns ?? {}), [colKey]: newKeyID };

@@ -219,7 +219,7 @@ export async function computeOverviewFinancialSummary(
     if (assetsRef?.avId && assetsRef.columns && assetsSlot?.res && !assetsSlot.failed) {
         const report = calculateAssetValuationStats(assetsSlot.res.rows ?? [], assetsRef.columns, rowLogs, assetsRef.avId);
         assetTotalAmount = Math.round(report.totalCurrentValuation * 100) / 100;
-        assetCount = report.activeItems;
+        assetCount = report.netAssetItems;
     }
 
     let subscriptionMonthCost = 0;

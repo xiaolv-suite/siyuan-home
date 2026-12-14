@@ -394,6 +394,54 @@ export function renderDrawerEditMode(options: RenderDrawerEditModeOptions): void
                 memberLinkPlan.set(e.colKey, check.validIds);
             }
 
+            // GJ3：资产层级改级前按全表校验，避免主机被改成配件父级或留下三层/环。
+            if (active === "assets-real") {
+                const tierInput = inputs.find((input) => input.colKey === "asset_tier");
+                if (tierInput) {
+                    const nextTier = tierInput.get();
+                    const currentTier = rawFromValueFn("select", row.cells[tierInput.keyID]);
+                    if (String(nextTier ?? "") !== String(currentTier ?? "")) {
+                        if (!ref.avId) {
+                            errorBox.textContent = t("ledger.assetLedgerIncomplete");
+                            errorBox.style.display = "block";
+                            save.disabled = false;
+                            if (cancel) cancel.disabled = false;
+                            return;
+                        }
+                        const { validateAssetAssignment } = await import("./asset-hierarchy");
+                        const { renderLedgerAll } = await import("./siyuan");
+                        const read = await renderLedgerAll(ref.avId!);
+                        const parentKeyID = ref.columns?.parent_asset;
+                        const parentID = parentKeyID
+                            ? String(row.cells?.[parentKeyID]?.relation?.blockIDs?.[0] ?? "") || null
+                            : null;
+                        const check = validateAssetAssignment({
+                            rows: read.rows ?? [],
+                            columns: {
+                                name: ref.columns?.name,
+                                amount: ref.columns?.amount,
+                                status: ref.columns?.status,
+                                tier: tierInput.keyID,
+                                parent: parentKeyID,
+                                role: ref.columns?.accessory_role,
+                            },
+                            sourceRowID: row.itemID,
+                            tier: nextTier as any,
+                            parentID,
+                        });
+                        if (!read.complete || !check.ok) {
+                            errorBox.textContent = !read.complete
+                                ? t("ledger.assetLedgerIncomplete")
+                                : (check.error || t("ledger.relationInvalid"));
+                            errorBox.style.display = "block";
+                            save.disabled = false;
+                            if (cancel) cancel.disabled = false;
+                            return;
+                        }
+                    }
+                }
+            }
+
             for (const e of inputs) {
                 const effectiveType = e.colKey === "name" ? "block" : e.type;
                 const rawValue = e.get();

@@ -206,6 +206,10 @@ export const ASSETS_REAL_SCHEMA: ModuleSchema = {
         txt("brand_model"),
         dat("warranty_expiry"),
         txt("channel"),
+        // GJ3：资产分层（空值/旧数据按 main）与主机自关联；仅 companion 可再挂一层。
+        sel("asset_tier", ["main", "companion", "accessory", "coverage"], "main"),
+        { key: "parent_asset", type: "relation", labelKey: "field.parent_asset", relationTarget: "assets-real" },
+        sel("accessory_role", ["case", "film", "lens", "battery", "bag", "cable", "consumable", "warranty", "repair", "other"]),
     ],
     capture: ["name", "category", "amount", "date", "attachments"],
     activity: act(["category", "amount", "location"]),

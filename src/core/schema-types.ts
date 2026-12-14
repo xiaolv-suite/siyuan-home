@@ -37,6 +37,8 @@ export interface ColumnDef {
     min?: number;
     max?: number;
     step?: number | "any";
+    /** 关联列的目标模块 id（缺省 members；自关联写本模块 id） */
+    relationTarget?: string;
     /** 视图默认宽度占比（相对） */
     width?: number;
 }

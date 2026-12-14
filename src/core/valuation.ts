@@ -8,6 +8,7 @@ import { rowCellString } from "@/core/avcell";
 import type { RowLogs, ValuationEntry } from "@/core/rowlog";
 import { getValuations } from "@/core/rowlog";
 import { calculateAssetDepreciation } from "./depreciation";
+import { assetTierOf, isNetValueAssetTier, type AssetHierarchyColumns, type AssetTier } from "./asset-hierarchy";
 import { bindDialogA11y } from "./dialog-a11y";
 
 const mk = (t: string, c = "", s = "") => {
@@ -44,6 +45,14 @@ export interface AssetValuationReport {
     disposedItems: number;
     totalInitialCost: number;
     totalCurrentValuation: number;
+    /** GJ3：未折旧净值口径下的主资产+独立配套件数 */
+    netAssetItems: number;
+    /** GJ3：当前在役的附属配件/耗材件数（只计入 TCO） */
+    accessoryItems: number;
+    /** GJ3：当前在役的延保/维保保障件数（只计入 TCO） */
+    coverageItems: number;
+    /** GJ3：总持有成本 TCO = 在役主资产/独立配套 + 配件耗材/延保（含已废弃的历史支出） */
+    totalHoldingCost: number;
     netValuationChange: number;
     overallChangeRate: number; // 百分比
     categoryBreakdown: AssetCategoryValuation[];
@@ -95,14 +104,23 @@ export function calculateAssetValuationStats(
 ): AssetValuationReport {
     let activeItems = 0;
     let disposedItems = 0;
+    let netAssetItems = 0;
+    let accessoryItems = 0;
+    let coverageItems = 0;
     let totalInitialCost = 0;
     let totalCurrentValuation = 0;
+    let totalHoldingCost = 0;
     let totalDepreciationNetValue = 0;
     let totalDepreciationAccumulated = 0;
     let depreciationEligibleCount = 0;
 
     const items: AssetItemValuation[] = [];
     const catMap = new Map<string, { count: number; totalPurchase: number; totalCurrent: number }>();
+    const hierarchyCols: AssetHierarchyColumns = {
+        tier: cols.asset_tier ?? cols.tier,
+        parent: cols.parent_asset ?? cols.parent,
+        role: cols.accessory_role ?? cols.role,
+    };
 
     for (const row of rows) {
         const name = cellString(row, cols.name) || "未命名资产";
@@ -110,13 +128,26 @@ export function calculateAssetValuationStats(
         const category = cellString(row, cols.category) || "other_ar";
         const purchaseAmount = cellNumber(row, cols.amount) ?? 0;
         const location = cellString(row, cols.location);
+        const tier: AssetTier = assetTierOf(row, hierarchyCols);
+        const netValueTier = isNetValueAssetTier(tier);
 
         if (status === "disposed") {
             disposedItems++;
+            // 已废弃的配件/耗材/延保保留历史支出进 TCO；已处置的主资产/独立配套退出家庭净值与 TCO。
+            if (!netValueTier) totalHoldingCost += purchaseAmount;
             continue; // 已处置资产不计入在役净值
         }
 
         activeItems++;
+        totalHoldingCost += purchaseAmount;
+
+        if (!netValueTier) {
+            if (tier === "accessory") accessoryItems++;
+            else coverageItems++;
+            continue; // 配件/延保只影响 TCO，不进入家庭净值、折旧与品类估值
+        }
+
+        netAssetItems++;
 
         // 获取最新估值记录；若无估值流水则以原购入价作为基准估值
         let currentValue = purchaseAmount;
@@ -201,6 +232,10 @@ export function calculateAssetValuationStats(
         totalItems: activeItems + disposedItems,
         activeItems,
         disposedItems,
+        netAssetItems,
+        accessoryItems,
+        coverageItems,
+        totalHoldingCost: Math.round(totalHoldingCost * 100) / 100,
         totalInitialCost: Math.round(totalInitialCost * 100) / 100,
         totalCurrentValuation: Math.round(totalCurrentValuation * 100) / 100,
         netValuationChange: Math.round(netValuationChange * 100) / 100,
@@ -308,7 +343,7 @@ export function openAssetValuationDialog(options: AssetValuationDialogOptions): 
 
     const metrics = mk("div", "lv-metric-grid-3");
     const initCard = mk("div", "lv-metric-lg");
-    initCard.innerHTML = `<span class="lv-caption">${t("ledger.assetInitialCost")}</span><b class="lv-num lv-metric-val">¥${formatAmountStr(report.totalInitialCost)}</b><span class="lv-caption">${report.activeItems} 件在役</span>`;
+    initCard.innerHTML = `<span class="lv-caption">${t("ledger.assetInitialCost")}</span><b class="lv-num lv-metric-val">¥${formatAmountStr(report.totalInitialCost)}</b><span class="lv-caption">${report.netAssetItems} 件净值资产</span>`;
 
     const valCard = mk("div", "lv-metric-lg");
     valCard.innerHTML = `<span class="lv-caption">${t("ledger.assetCurrentValuation")}</span><b class="lv-num lv-metric-val lv-tx-data-accent">¥${formatAmountStr(report.totalCurrentValuation)}</b><span class="lv-caption">最新总估值</span>`;
@@ -324,6 +359,13 @@ export function openAssetValuationDialog(options: AssetValuationDialogOptions): 
         const depBanner = mk("div", "lv-notice-card lv-row-split");
         depBanner.innerHTML = `<span>📉 <b>财务直线折旧测算 (${report.depreciationEligibleCount} 件)</b></span><span>折后净残值: <b class="lv-tx-data-accent">¥${formatAmountStr(report.totalDepreciationNetValue)}</b> · 累计折旧: <b class="lv-tx-danger">¥${formatAmountStr(report.totalDepreciationAccumulated)}</b></span>`;
         body.appendChild(depBanner);
+    }
+
+    if (report.accessoryItems > 0 || report.coverageItems > 0) {
+        const tcoBanner = mk("div", "lv-notice-card lv-row-split");
+        tcoBanner.dataset.role = "asset-holding-cost";
+        tcoBanner.innerHTML = `<span>🧩 <b>总持有成本 TCO</b> <span class="lv-caption">含配件耗材 ${report.accessoryItems} 件 / 延保 ${report.coverageItems} 件</span></span><span>合计 <b class="lv-tx-data-accent">¥${formatAmountStr(report.totalHoldingCost)}</b> <span class="lv-caption">（净值只计主资产 + 独立配套）</span></span>`;
+        body.appendChild(tcoBanner);
     }
 
     if (report.topValuedItems.length > 0) {
@@ -354,9 +396,10 @@ export function openAssetValuationDialog(options: AssetValuationDialogOptions): 
         copyBtn.onclick = async () => {
             const lines = [
                 `【实物资产估值与净值报告】`,
-                `· 在役资产：${report.activeItems} 件`,
+                `· 净值资产：${report.netAssetItems} 件`,
                 `· 初始总成本：¥${formatAmountStr(report.totalInitialCost)}`,
                 `· 当前总估值：¥${formatAmountStr(report.totalCurrentValuation)}`,
+                `· 总持有成本 TCO：¥${formatAmountStr(report.totalHoldingCost)}（含配件 ${report.accessoryItems} / 延保 ${report.coverageItems}）`,
                 `· 资产净变动：${report.netValuationChange >= 0 ? "+" : "-"}¥${formatAmountStr(Math.abs(report.netValuationChange))} (${report.overallChangeRate >= 0 ? "+" : ""}${report.overallChangeRate}% )`,
                 `---------------------------`,
                 `【高价值资产 TOP】`,

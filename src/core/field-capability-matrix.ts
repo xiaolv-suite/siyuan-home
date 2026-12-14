@@ -98,6 +98,9 @@ export function getFieldCapability(
     } else if (col.type === "relation" && moduleId === "certs" && col.key === "renewed_to") {
         editSurface = "specialized";
         specializedHandler = "certs-renew-chain";
+    } else if (col.type === "relation" && moduleId === "assets-real" && col.key === "parent_asset") {
+        editSurface = "specialized";
+        specializedHandler = "asset-hierarchy";
     } else {
         editSurface = "native-only";
         specializedHandler = "siyuan-native-av";

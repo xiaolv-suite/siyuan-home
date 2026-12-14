@@ -180,6 +180,48 @@ export function beginInlineEdit(options: InlineEditOptions): void {
                 : String(normalizedVal) === String(original);
         if (same) { restore(); return; }
 
+        // GJ3：资产层级/归属改级前按全表校验，避免把主机改成配件父级或留下三层/环。
+        if (active === "assets-real" && col.key === "asset_tier") {
+            if (!ref.avId) {
+                showMessageFn(t("ledger.assetLedgerIncomplete"), 5000, "error");
+                return;
+            }
+            const { validateAssetAssignment } = await import("./asset-hierarchy");
+            const { renderLedgerAll } = await import("./siyuan");
+            try {
+                const read = await renderLedgerAll(ref.avId!);
+                if (!read.complete) {
+                    showMessageFn(t("ledger.assetLedgerIncomplete"), 5000, "error");
+                    return;
+                }
+                const parentKeyID = ref.columns?.parent_asset;
+                const parentID = parentKeyID
+                    ? String(row.cells?.[parentKeyID]?.relation?.blockIDs?.[0] ?? "") || null
+                    : null;
+                const check = validateAssetAssignment({
+                    rows: read.rows ?? [],
+                    columns: {
+                        name: ref.columns?.name,
+                        amount: ref.columns?.amount,
+                        status: ref.columns?.status,
+                        tier: keyID,
+                        parent: parentKeyID,
+                        role: ref.columns?.accessory_role,
+                    },
+                    sourceRowID: row.itemID,
+                    tier: normalizedVal as any,
+                    parentID,
+                });
+                if (!check.ok) {
+                    showMessageFn(check.error ?? t("ledger.relationInvalid"), 6000, "error");
+                    return;
+                }
+            } catch (error) {
+                showMessageFn(t("ledger.saveFailed").replace("${msg}", error instanceof Error ? error.message : String(error)), 6000, "error");
+                return;
+            }
+        }
+
         save.disabled = true;
         cancel.disabled = true;
         control.disabled = true;

@@ -45,6 +45,21 @@ jobs:
       - name: Install Playwright browser
         run: pnpm exec playwright install --with-deps chromium
 
+      # GH5：发版任务显式补齐 Noto CJK，并记录实际命中的字体；缺字体直接失败。
+      - name: Install Noto CJK fonts (GH5 browser font parity)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+
+      - name: Record CJK font evidence (GH5)
+        run: node scripts/gh5-font-evidence.cjs
+
+      - name: Upload CJK font evidence (GH5)
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: gh5-font-evidence
+          path: ${{ runner.temp }}/gh5-font-evidence
+          retention-days: 7
+
       - name: Validate release version
         shell: bash
         run: |

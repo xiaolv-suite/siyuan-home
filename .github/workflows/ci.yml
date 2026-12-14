@@ -5,6 +5,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 # CI never needs to write to the repository or publish a release.
 permissions:
@@ -39,6 +40,13 @@ jobs:
       - name: Install Playwright browser
         run: pnpm exec playwright install --with-deps chromium
 
+      # GH5：与发版任务安装同一套 CJK 字体，并记录实际命中与 390×844 截图。
+      - name: Install Noto CJK fonts (GH5 browser font parity)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+
+      - name: Record CJK font evidence (GH5)
+        run: node scripts/gh5-font-evidence.cjs
+
       - name: Check (types + svelte + i18n + meta + audit)
         run: pnpm run check
 
@@ -62,3 +70,11 @@ jobs:
           name: package
           path: package.zip
           retention-days: 14
+
+      - name: Upload CJK font evidence (GH5)
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: gh5-font-evidence
+          path: ${{ runner.temp }}/gh5-font-evidence
+          retention-days: 7

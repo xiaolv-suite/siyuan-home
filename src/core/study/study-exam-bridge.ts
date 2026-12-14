@@ -139,7 +139,7 @@ export async function readStudyExamMockScores(
     const data = outcome.data as ExamMockScoresResult;
     const result: StudyExamMockScoresResult = {
         state: "ok",
-        items: data.items,
+        items: dedupeStudyExamMockScores(data.items),
         generatedAt: data.generatedAt,
         message: "",
     };
@@ -150,6 +150,43 @@ export async function readStudyExamMockScores(
 }
 
 /** 导入前判断某条模考是否已存在于该孩子成绩中。 */
+function isRealRunId(runId: unknown): boolean {
+    const value = String(runId ?? "").trim();
+    return value !== "" && !value.startsWith("legacy-");
+}
+
+/** 同一场考试 = 蓝图 id + 开考时刻；兼容旧记录无 runId 与新记录有 runId 并存。 */
+function examItemIdentity(item: ExamMockScoreDto): string {
+    const id = String(item?.id ?? "").trim();
+    const startedAt = Number(item?.startedAt);
+    if (id && Number.isFinite(startedAt)) return `${id}::${startedAt}`;
+    const runId = String(item?.runId ?? "").trim();
+    return runId ? `run:${runId}` : `item:${id}`;
+}
+
+/**
+ * 考试端旧版本可能把同一场考试存成两条（一条无 runId、一条已有 runId）。
+ * 导入前按「蓝图 + 开考时刻」合成一条，并优先保留带真实 runId 的记录，
+ * 保证连续导入只落一份、升级后仍能追到原考试运行。
+ */
+export function dedupeStudyExamMockScores(items: readonly ExamMockScoreDto[]): ExamMockScoreDto[] {
+    const out: ExamMockScoreDto[] = [];
+    const index = new Map<string, number>();
+    for (const item of items) {
+        if (!item || typeof item !== "object") continue;
+        const key = examItemIdentity(item);
+        const at = index.get(key);
+        if (at === undefined) {
+            index.set(key, out.length);
+            out.push(item);
+            continue;
+        }
+        if (!isRealRunId(out[at].runId) && isRealRunId(item.runId)) out[at] = item;
+    }
+    return out;
+}
+
+/** 由当前记录判断某场模考是否已存在于该孩子成绩中。 */
 export function examMockScoreExtKey(
     memberAvItemId: string,
     item: ExamMockScoreDto,

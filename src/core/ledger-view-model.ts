@@ -379,6 +379,12 @@ export function buildDuplicateRowValues(options: {
         if (!v) continue;
         if (col.type === "select") {
             copiedValues[col.key] = selectCellContent(v);
+        } else if (col.type === "mSelect") {
+            // 多标签必须保持数组：拼成逗号串再回填会把多个标签并成一个（或把逗号标签拆错）。
+            const tags = Array.isArray(v.mSelect)
+                ? v.mSelect.map((option: any) => String(option?.content ?? "").trim()).filter(Boolean)
+                : [];
+            copiedValues[col.key] = Array.from(new Set(tags));
         } else if (col.type === "number") {
             if (v.number?.isNotEmpty === false || (v as any).value?.number?.isNotEmpty === false) continue;
             const raw = v.number?.content ?? (v as any).content ?? (v as any).value?.number?.content ?? v;

@@ -27,7 +27,9 @@ export function convertFormCellValue(type: string, v: any, members?: any[], ctx?
         }
         case "select": return selectCellValue(v);
         case "mSelect": {
-            const list = (Array.isArray(v) ? v : [v]).map((item) => String(item ?? "").trim()).filter(Boolean);
+            // 表单/模板/草稿可能给数组，也可能是 , ， 、 ; ； 分隔的字符串：统一拆分去重。
+            const rawList = Array.isArray(v) ? v : typeof v === "string" ? v.split(/[,，、;；]+/) : [];
+            const list = Array.from(new Set(rawList.map((item) => String(item ?? "").trim()).filter(Boolean)));
             return list.length ? { type: "mSelect", mSelect: list.map((content) => ({ content })) } : null;
         }
         case "relation": {

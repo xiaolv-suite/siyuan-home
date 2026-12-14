@@ -206,6 +206,53 @@ describe("inline-edit (台账行内编辑微控件与状态流转)", () => {
         }
     });
 
+    it("行内标签：旧自定义标签 + 输入逗号串，保存后逐标签写入且不重复", async () => {
+        const dom = installFakeDom();
+        const writes: any[] = [];
+        setTransport(async (url, body) => {
+            if (url === "/api/av/setAttributeViewBlockAttr") writes.push(body);
+            return { code: 0, msg: "", data: {} };
+        });
+        try {
+            const line = makeLine();
+            const valueEl = makeElement("span");
+            const row: any = {
+                itemID: "row-tags",
+                cells: { "c-tags": { type: "mSelect", mSelect: [{ content: "旧标签" }, { content: "自定义标签" }] } },
+            };
+            beginInlineEdit({
+                col: { key: "tags", type: "mSelect" },
+                keyID: "c-tags",
+                line: line as any,
+                valueEl: valueEl as any,
+                row,
+                ref: { avId: "av-1", columns: { tags: "c-tags" } },
+                active: "assets-real",
+                t,
+                rawFromValueFn: (type, cell) => type === "mSelect"
+                    ? (cell?.mSelect ?? []).map((o: any) => o.content)
+                    : (cell?.text?.content ?? ""),
+                showMessageFn: vi.fn(),
+            });
+            // 已有两个自定义标签 chip；输入框追加逗号串，未回车直接点保存也要落库
+            expect(findAll(line, "button").filter((btn) => btn.className === "lv-preset-tag").map((btn) => btn.title))
+                .toEqual(["旧标签", "自定义标签"]);
+            const input = findAll(line, "input")[0];
+            input.value = "家庭, 旧标签，含逗号标签";
+            const save = findAll(line, "button").find((btn) => btn.textContent === "save")!;
+            save.onclick!();
+            await flush();
+
+            expect(writes).toHaveLength(1);
+            expect(writes[0].value).toEqual({
+                type: "mSelect",
+                mSelect: [{ content: "旧标签" }, { content: "自定义标签" }, { content: "家庭" }, { content: "含逗号标签" }],
+            });
+        } finally {
+            dom.restore();
+        }
+    });
+
     it("封闭字段（status）不带 allowCustom 时仍是下拉，不出现自由输入框", () => {
         const dom = installFakeDom();
         try {

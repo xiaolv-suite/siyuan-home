@@ -7,6 +7,7 @@
 
 import { localDateKey } from "./hub/rule";
 import { parseLocationBreadcrumbs } from "./location-index";
+import { privacySafeReminderTitle } from "./health-privacy";
 
 export interface DigestReminder {
     id: string;
@@ -132,6 +133,7 @@ export function buildReminderDigest(
 export function formatDigestMarkdown(
     digest: ReminderDigest,
     moduleName: (id: string) => string = (id) => id,
+    t?: (k: string) => string,
 ): string {
     const { counts } = digest;
     const deltaText =
@@ -165,7 +167,7 @@ export function formatDigestMarkdown(
                     : r.daysLeft === 0
                         ? "今天到期"
                         : `${r.daysLeft} 天后`;
-            lines.push(`- ${badge(r.level)} **${r.title}** · ${moduleName(r.moduleId)} · ${when}（${r.dueDate}）`);
+            lines.push(`- ${badge(r.level)} **${privacySafeReminderTitle(r, t)}** · ${moduleName(r.moduleId)} · ${when}（${r.dueDate}）`);
         }
         lines.push("");
     } else {

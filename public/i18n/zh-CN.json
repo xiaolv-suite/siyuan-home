@@ -3065,5 +3065,16 @@
   "anniv.monthShort": "${m}月",
   "anniv.giftLikes": "喜好：${v}",
   "anniv.giftSizes": "尺码：${v}",
-  "anniv.giftAvoid": "忌口：${v}"
+  "anniv.giftAvoid": "忌口：${v}",
+  "privacy.healthTitleMasked": "健康提醒（明细已隐藏）",
+  "privacy.parentingTitleMasked": "育儿记录提醒（明细已隐藏）",
+  "privacy.exportTitle": "导出健康台账",
+  "privacy.exportBody": "默认只导出聚合与脱敏信息：病名、检查详情和附件不会写入文件。只有你主动选择「包含健康明细」时才导出原文。",
+  "privacy.exportHint": "取消导出不会改动任何原记录；导出文件请妥善保管。",
+  "privacy.exportMaskedBtn": "脱敏导出",
+  "privacy.exportFullBtn": "包含健康明细",
+  "privacy.exportMasked": "已隐藏",
+  "privacy.exportAttachmentsMasked": "已隐藏（${n} 个附件）",
+  "privacy.exportMaskedDone": "已按脱敏方式导出：病名、检查详情与附件已隐藏",
+  "privacy.exportFullDone": "已包含健康明细导出，请妥善保管文件"
 }

@@ -17,6 +17,7 @@ import { bindDialogA11y } from "./dialog-a11y";
 import { createReadTracker, modalWarningHtml } from "./modal-shell";
 import { localDateKey } from "./hub/rule";
 import { aggregateFamilyMilestones, type MilestoneSourceRow } from "./milestones";
+import { isHealthPrivacyModule, privacySafeReminderTitle } from "./health-privacy";
 import type { AvRow } from "./siyuan";
 import type { AvCellLike } from "./avcell";
 import type { Reminder } from "@/types";
@@ -93,7 +94,7 @@ export async function openYearlyShareCardDialog(opts: ShareCardDialogOptions): P
                     milestoneSourceRows.push({
                         moduleId: mod,
                         rowId: r.itemID,
-                        title,
+                        title: isHealthPrivacyModule(mod) ? privacySafeReminderTitle({ moduleId: mod, title }, t) : title,
                         date,
                         memberId: memId,
                         memberName: memName,

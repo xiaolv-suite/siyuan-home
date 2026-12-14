@@ -8,6 +8,7 @@ import type { Reminder } from "@/types";
 import { saveRuntime } from "./hub/runtime";
 import { withRuntime } from "./hub/actions";
 import { escapeHtml, openModalShell } from "./modal-shell";
+import { privacySafeReminderTitle } from "./health-privacy";
 
 export interface OpenReminderDigestDialogOptions {
     filtered: Reminder[];
@@ -37,7 +38,7 @@ export async function openReminderDigestDialog(options: OpenReminderDigestDialog
             periodLabel: t("hub.digestThisWeek"),
             previousOverdue: typeof history?.overdue === "number" ? history.overdue : null,
         });
-        const markdown = formatDigestMarkdown(digest, (id) => (t(`module.${id}`) !== `module.${id}` ? t(`module.${id}`) : id));
+        const markdown = formatDigestMarkdown(digest, (id) => (t(`module.${id}`) !== `module.${id}` ? t(`module.${id}`) : id), t);
 
         const shell = openModalShell({
             DialogCls,
@@ -113,7 +114,7 @@ export async function exportReminderIcs(options: ExportReminderIcsOptions): Prom
             const events = list.map((r: Reminder) => ({
                 uid: `${r.id}@lvhome.local`,
                 date: r.dueDate,
-                summary: r.title,
+                summary: privacySafeReminderTitle(r, t),
                 description: r.moduleId === "adhoc" ? t("adhoc.name") : (t(`module.${r.moduleId}`) !== `module.${r.moduleId}` ? t(`module.${r.moduleId}`) : r.moduleId),
             }));
             const ics = buildIcs(t("hub.title"), events);

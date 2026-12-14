@@ -911,6 +911,14 @@ exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
       "type": "date",
     },
   ],
+  "privacy": {
+    "detailFields": [
+      "diagnosis",
+      "note",
+      "attachments",
+    ],
+    "maskTitleInNotifications": true,
+  },
   "reminders": [
     {
       "field": "followup_date",
@@ -3183,6 +3191,16 @@ exports[`33 模块 schema 契约快照（21 组） > 每个 schema 的结构快�
       "type": "number",
     },
   ],
+  "privacy": {
+    "detailFields": [
+      "note",
+      "attachments",
+      "vaccine_batch",
+      "vaccine_site",
+      "metric_value",
+    ],
+    "maskTitleInNotifications": true,
+  },
   "reminders": [
     {
       "field": "due",

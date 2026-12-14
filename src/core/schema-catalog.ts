@@ -229,6 +229,8 @@ export const HEALTH_SCHEMA: ModuleSchema = {
     templates: [{ key: "checkup_plan", nameKey: "tpl.checkupPlan", file: "health/checkup-plan.tpl" }],
     views: [VIEW_BY_MEMBER],
     reminders: [rem("followup", "followup_date", 7)],
+    // GJ4：病名/检查详情/附件只在台账与详情页可见；通知与默认导出只给聚合或脱敏信息。
+    privacy: { detailFields: ["diagnosis", "note", "attachments"], maskTitleInNotifications: true },
 };
 
 export const SHOPPING_SCHEMA: ModuleSchema = {
@@ -419,6 +421,8 @@ export const PARENTING_SCHEMA: ModuleSchema = {
     capture: ["name", "member", "category", "date"],
     activity: act(["category", "vaccine_name", "dose_no", "metric_type", "metric_value"]),
     reminders: [rem("next_visit", "due", 7)],
+    // GJ4：儿童疫苗/生长明细与附件同属健康隐私，通知与默认导出默认遮盖。
+    privacy: { detailFields: ["note", "attachments", "vaccine_batch", "vaccine_site", "metric_value"], maskTitleInNotifications: true },
 };
 
 export const SCHOOLING_SCHEMA: ModuleSchema = {

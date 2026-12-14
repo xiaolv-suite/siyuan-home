@@ -366,12 +366,14 @@ export class ScannerOrchestrator {
         if (shouldSendWebhook) {
             try {
                 const { sendWebhook, buildDigestBody } = await import("@/core/webhook");
+                const { privacySafeReminderTitle } = await import("@/core/health-privacy");
                 const topTitles = finalScan.reminders
                     .filter((r) => r.level === "overdue" || (r.level === "soon" && r.daysLeft <= 7))
                     .sort((a, b) => a.daysLeft - b.daysLeft)
                     .slice(0, 3)
-                    .map((r) => r.title);
-                await sendWebhook(this.plugin.settings, buildDigestBody(finalScan.counts, topTitles));
+                    .map((r) => privacySafeReminderTitle(r, (k) => this.plugin.i18nText(k)));
+                // 健康/育儿提醒共用同一聚合标题：去重后只发一条，避免重复刷屏。
+                await sendWebhook(this.plugin.settings, buildDigestBody(finalScan.counts, [...new Set(topTitles)]));
             } catch { /* soft */ }
         }
 

@@ -8,6 +8,7 @@ import { renderLedgerAll, type AvRow, type RequestOptions } from "./siyuan";
 import { loadRowLogs, type LogKind, type RowLogs } from "./rowlog";
 import { queryDiaryEventsFromSql, type QueriedDiaryEvent } from "./diary-envelope";
 import type { ModuleSchema } from "./schema";
+import { redactHealthActivityDetails } from "./health-privacy";
 
 export interface ActivityDetail {
     key: string;
@@ -269,7 +270,7 @@ export function projectLedgerActivity(input: {
     const effectiveTime = recordedAt ? new Date(recordedAt).getTime() : eventTimestamp(eventDate);
     if (effectiveTime === undefined) return undefined;
     const title = rowName(row, columns);
-    const details = cellDetails(row, columns, schema.activity?.detailFields ?? []);
+    const details = redactHealthActivityDetails(moduleId, cellDetails(row, columns, schema.activity?.detailFields ?? []));
     if (eventDate && recordedAt && eventDate !== recordedAt.slice(0, 10)) details.unshift({ key: dateKey ?? "date", value: eventDate });
     return {
         id: `${moduleId}|${row.itemID}|ledger`, moduleId, avId, rowId: row.itemID,

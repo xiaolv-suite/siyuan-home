@@ -8,6 +8,7 @@
 
 import type { Reminder } from "@/types";
 import { localDateKey } from "./hub/rule";
+import { privacySafeReminderTitle } from "./health-privacy";
 import { withRuntime } from "./hub/actions";
 import {
     assertLvAiChannelAllowed,
@@ -100,6 +101,8 @@ export function parseAiDecompositionOutput(raw: string): string[] {
 export interface AiDecompositionOptions {
     reminder: Reminder;
     signal?: AbortSignal;
+    /** i18n 文案（健康/育儿隐私固定标题的本地化；缺省中文兜底） */
+    t?: (k: string) => string;
     chatImpl?: (opts: any) => Promise<{ content: string }>;
     getConfigImpl?: () => { apiKey?: string; hasSecret?: boolean; publicFreeEnabled?: boolean; [key: string]: any } | null;
 }
@@ -174,7 +177,8 @@ export async function requestAiDecomposition(options: AiDecompositionOptions): P
     }
 
     const systemPrompt = "你是一位敏捷行动力专家与拖延降阻大师。用户的某个事项已拖延顺延多次，请将其拆解为 2~3 个具体、立即可执行、5 分钟内能做完的微步骤（Micro-steps）。每步不超过 25 个字，必须包含明确动词和即时终点（例如：打开XX网页、写出前两句话、找出发票拍个照）。严格只输出一个包含 3 个字符串的 JSON 数组，不要任何 markdown 标记、不要包含反引号、不要任何前言后语。示例格式：[\"步骤1\", \"步骤2\", \"步骤3\"]";
-    const userPrompt = `事项名称：${reminder.title}\n逾期或距今：${Math.abs(reminder.daysLeft)}天\n请拆解为 3 个 5 分钟微步骤。`;
+    // 发往 AI 的提示词 payload：健康/育儿提醒不携带原始记录标题
+    const userPrompt = `事项名称：${privacySafeReminderTitle(reminder, options.t)}\n逾期或距今：${Math.abs(reminder.daysLeft)}天\n请拆解为 3 个 5 分钟微步骤。`;
 
     const messages: Array<{ role: "system" | "user" | "assistant"; content: string }> = [
         { role: "system", content: systemPrompt },

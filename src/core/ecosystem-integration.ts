@@ -2,6 +2,7 @@ import { mountLvHomeBridge } from "@/bridge/external-bridge";
 import { registerRaikiriModuleSafely } from "@/libs/ecosystem-bridge-kit";
 import type { IDisposable } from "./disposer";
 import { findAnniversaryReminderByExternalRef } from "./anniversary-hub";
+import { privacySafeReminderTitle } from "./health-privacy";
 
 const PLUGIN_VERSION = typeof __PLUGIN_VERSION__ !== "undefined" ? __PLUGIN_VERSION__ : "2026.12.17";
 
@@ -22,6 +23,27 @@ export interface EcosystemController extends IDisposable {
     buildHomeSummarySnapshot(): Record<string, unknown>;
     ensureSpeedSwitchActions(attempt?: number): void;
     dispose(): void;
+}
+
+/**
+ * 雷切到期提醒小组件 payload（健康/育儿提醒走隐私固定文案，非健康原样）。
+ * 纯函数便于单测：组件 read() 与测试共用同一口径。
+ */
+export function buildExpiryReminderWidgetPayload(
+    reminders: any[],
+    t?: (k: string) => string,
+): { title: string; items: Array<{ label: string; value: string }> } {
+    const rems = reminders ?? [];
+    const overdue = rems.filter((r: any) => r.daysLeft < 0);
+    const soon = rems.filter((r: any) => r.daysLeft >= 0 && r.daysLeft <= 7);
+    const items = [...overdue, ...soon].slice(0, 5).map((r: any) => ({
+        label: privacySafeReminderTitle(r, t) || "待办事项",
+        value: r.daysLeft < 0 ? `逾期 ${Math.abs(r.daysLeft)} 天` : r.daysLeft === 0 ? "今天到期" : `${r.daysLeft} 天后到期`,
+    }));
+    return {
+        title: `家庭提醒 (${overdue.length} 项逾期 · ${soon.length} 项临期)`,
+        items: items.length > 0 ? items : [{ label: "近期无紧急到期事项", value: "✓" }],
+    };
 }
 
 export function initEcosystemIntegration(options: EcosystemIntegrationOptions): EcosystemController {
@@ -187,19 +209,7 @@ export function initEcosystemIntegration(options: EcosystemIntegrationOptions): 
         category: "life",
         description: "展示小驴管家汇总的家庭各类证件、合同、账单、药品到期与超期事项",
         source: { pluginId: "siyuan-home", name: "小驴管家", version: PLUGIN_VERSION },
-        read: async () => {
-            const rems = plugin.scan?.reminders ?? [];
-            const overdue = rems.filter((r: any) => r.daysLeft < 0);
-            const soon = rems.filter((r: any) => r.daysLeft >= 0 && r.daysLeft <= 7);
-            const items = [...overdue, ...soon].slice(0, 5).map((r: any) => ({
-                label: r.title || "待办事项",
-                value: r.daysLeft < 0 ? `逾期 ${Math.abs(r.daysLeft)} 天` : r.daysLeft === 0 ? "今天到期" : `${r.daysLeft} 天后到期`,
-            }));
-            return {
-                title: `家庭提醒 (${overdue.length} 项逾期 · ${soon.length} 项临期)`,
-                items: items.length > 0 ? items : [{ label: "近期无紧急到期事项", value: "✓" }],
-            };
-        },
+        read: async () => buildExpiryReminderWidgetPayload(plugin.scan?.reminders ?? [], t),
         open: () => openRemindersScreen(),
     });
     if (unregRaikiri) speedSwitchDisposers.push(unregRaikiri);
@@ -207,6 +217,7 @@ export function initEcosystemIntegration(options: EcosystemIntegrationOptions): 
     // 服务桥挂载
     disposeLvHomeBridge = mountLvHomeBridge({
         settings: plugin.settings,
+        i18nText: (k: string) => plugin.i18nText?.(k) ?? k,
         get scan() { return plugin.scan; },
         showTab: () => showTab(),
         openRemindersTab: () => openRemindersScreen(),

@@ -131,15 +131,25 @@ export function getReminderStage(
     return { label, isUrgent: badge.isUrgentStage, stages: stagesOf(rule) };
 }
 
-/** 复制为思源原生任务块语法 */
+/** 复制为思源原生任务块语法（外发/剪贴板 payload：健康/育儿标题走隐私固定文案） */
+export function formatReminderTaskBlock(r: Reminder, t: (k: string) => string): string {
+    const modTitle = t(`module.${r.moduleId}`) !== `module.${r.moduleId}` ? t(`module.${r.moduleId}`) : r.moduleId;
+    return formatAsTaskBlock(privacySafeReminderTitle(r, t), r.dueDate, r.rowId || r.id, { moduleName: modTitle });
+}
+
+/** 提醒块双链引用文本（剪贴板 payload：健康/育儿标题脱敏，其余模块原样） */
+export function formatReminderBlockRef(r: Reminder, t?: (k: string) => string): string {
+    const safeTitle = privacySafeReminderTitle(r, t).replace(/[\r\n]+/g, " ").replace(/'/g, "’");
+    return `((${r.rowId || r.id} '${safeTitle}'))`;
+}
+
 export async function copyReminderAsTaskBlock(
     r: Reminder,
     t: (k: string) => string,
     showMessage: (msg: string, time?: number, type?: string) => void,
     targetEl?: HTMLElement | null,
 ): Promise<void> {
-    const modTitle = t(`module.${r.moduleId}`) !== `module.${r.moduleId}` ? t(`module.${r.moduleId}`) : r.moduleId;
-    const text = formatAsTaskBlock(r.title, r.dueDate, r.rowId || r.id, { moduleName: modTitle });
+    const text = formatReminderTaskBlock(r, t);
     try {
         await navigator.clipboard.writeText(text);
         if (targetEl) homeInline(targetEl, t("hub.taskBlockCopied"));

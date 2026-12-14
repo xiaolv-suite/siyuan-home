@@ -21,6 +21,7 @@ import { localDateKey } from "./rule";
 import { logCheckinEventSafely } from "@/libs/ecosystem-bridge-kit";
 import { getHomeBridgeCallerProof } from "@/core/bridge-caller-proof";
 import { listHandled } from "./runtime";
+import { privacySafeReminderTitle } from "../health-privacy";
 import type { CheckinBinding } from "@/types";
 
 /**
@@ -67,8 +68,10 @@ export class RemindersController {
         }
 
         // 待办完成活动广播 (lvActivity)
+        const privacyT = (k: string) => this.plugin?.i18nText?.(k) ?? k;
         try {
-            const taskTitle = r?.title || (r?.moduleId ? `事项（${r.moduleId}）` : "家庭事项");
+            const safeTaskTitle = r ? privacySafeReminderTitle(r, privacyT) : "";
+            const taskTitle = safeTaskTitle || (r?.moduleId ? `事项（${r.moduleId}）` : "家庭事项");
             lvActivity.record({
                 source: "管家",
                 category: "task",
@@ -91,7 +94,7 @@ export class RemindersController {
                 await logCheckinEventSafely({
                     itemId: binding.itemId,
                     externalRef: `home:${modId}:${rowId}:${today}`,
-                    note: r.title ? `办结家庭事项：${r.title}` : `办结家庭事项（${modId}）`,
+                    note: r.title ? `办结家庭事项：${privacySafeReminderTitle(r, privacyT)}` : `办结家庭事项（${modId}）`,
                     callerProof: getHomeBridgeCallerProof(),
                 });
             }

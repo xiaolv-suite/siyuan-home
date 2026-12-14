@@ -15,6 +15,7 @@ import { addDays, calculateNextRecurrenceDate, localDateKey, parseDate } from ".
 import { findActiveMemoDuplicate } from "./dedupe";
 import { readMemoDedupeBackup, clearMemoDedupeBackup } from "./memo-dedupe-backup";
 import { loadRuntime, normalizeMemo, persistRuntimeUnderLock, withRuntimeSaveLock, reminderKind, toggleReminderPinInRuntime, type HubRuntime, type HandledRecord } from "./runtime";
+import { privacySafeReminderTitle } from "../health-privacy";
 
 export interface WithRuntimeOptions {
     allowInGuestMode?: boolean;
@@ -161,7 +162,8 @@ export function unmute(plugin: Plugin, reminderId: string) {
 export function complete(plugin: Plugin, r: Reminder, year = new Date().getFullYear(), today = new Date()) {
     return withRuntime(plugin, (rt) => {
         const rec: HandledRecord = {
-            title: r.title, moduleId: r.moduleId, ruleKey: r.ruleKey,
+            title: privacySafeReminderTitle(r, (k) => (plugin as any)?.i18nText?.(k) ?? k),
+            moduleId: r.moduleId, ruleKey: r.ruleKey,
             dueDate: r.dueDate, at: new Date().toISOString(),
         };
         if (r.moduleId === "adhoc") {
@@ -291,7 +293,7 @@ export async function renew(
                 avId: dbRef.avId,
                 bizDate: localDateKey(),
                 recordedAt: new Date().toISOString(),
-                text: `🪪 证件续期：${r.title} (${r.dueDate} → ${newDueISO}) #证件 #续期`,
+                text: `🪪 证件续期：${privacySafeReminderTitle(r, (k) => (plugin as any)?.i18nText?.(k) ?? k)} (${r.dueDate} → ${newDueISO}) #证件 #续期`,
                 extraAttrs: {
                     "custom-lv-from-date": r.dueDate,
                     "custom-lv-to-date": newDueISO,

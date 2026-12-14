@@ -28,7 +28,7 @@ export async function openReminderDigestDialog(options: OpenReminderDigestDialog
         const input = filtered.map((r) => ({
             id: r.id,
             moduleId: r.moduleId,
-            title: r.title,
+            title: privacySafeReminderTitle(r, t),
             dueDate: r.dueDate,
             daysLeft: r.daysLeft,
             level: r.level,

@@ -19,6 +19,16 @@ import { renderLedger } from "@/core/siyuan";
 import { saveSettings } from "@/core/settings";
 import { localDateKey } from "./rule";
 import { invalidateSharedLedgerCache } from "@/core/ledger-read-cache";
+import { privacySafeReminderTitle } from "@/core/health-privacy";
+
+/** 到期事项跨插件自动化事件 payload（健康/育儿标题脱敏，非健康原样） */
+export function buildExpiringItemAutomationPayload(item: any, t?: (k: string) => string): { id: string; title: string; dueDate: string } {
+    return {
+        id: item.id,
+        title: privacySafeReminderTitle(item, t),
+        dueDate: item.dueDate,
+    };
+}
 
 export class ScannerOrchestrator {
     private readonly plugin: any;
@@ -366,7 +376,6 @@ export class ScannerOrchestrator {
         if (shouldSendWebhook) {
             try {
                 const { sendWebhook, buildDigestBody } = await import("@/core/webhook");
-                const { privacySafeReminderTitle } = await import("@/core/health-privacy");
                 const topTitles = finalScan.reminders
                     .filter((r) => r.level === "overdue" || (r.level === "soon" && r.daysLeft <= 7))
                     .sort((a, b) => a.daysLeft - b.daysLeft)
@@ -400,11 +409,7 @@ export class ScannerOrchestrator {
         if (expiringItemsToTrigger.length > 0) {
             for (const item of expiringItemsToTrigger) {
                 try {
-                    await lvAutomation.trigger("siyuan-home", "expiring-item", {
-                        id: item.id,
-                        title: item.title,
-                        dueDate: item.dueDate,
-                    });
+                    await lvAutomation.trigger("siyuan-home", "expiring-item", buildExpiringItemAutomationPayload(item, (k) => this.plugin.i18nText(k)));
                 } catch {
                     /* 容错降级 */
                 }

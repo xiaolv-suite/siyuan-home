@@ -14,6 +14,7 @@ import {
     executeMicroDecomposition,
 } from "./micro-decomposition";
 import { resolveHomeAiDestinationInfo } from "./ai-nlp";
+import { privacySafeReminderTitle } from "./health-privacy";
 
 export interface OpenMicroDecompositionDialogOptions {
     plugin: any;
@@ -46,7 +47,7 @@ export function openMicroDecompositionDialog(options: OpenMicroDecompositionDial
             <div class="lv-stale-intro lv-card" style="padding: 12px 14px; background: var(--lv-surface-2, var(--lv-surface-2)); border: 1px solid var(--lv-line); border-radius: var(--lv-r-2, 8px);">
                 <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
                     <b style="font-size: 14px; color: var(--lv-tx); line-height: 1.4; word-break: break-all;">
-                        🧩 ${esc(reminder.title)}
+                        🧩 ${esc(privacySafeReminderTitle(reminder, t))}
                     </b>
                     <span class="lv-badge orange" style="flex-shrink: 0; font-size: 11px;">
                         顺延 ${postponeCount} 次
@@ -172,7 +173,7 @@ export function openMicroDecompositionDialog(options: OpenMicroDecompositionDial
             activeThinking = thinking;
 
             try {
-                const steps = await requestAiDecomposition({ reminder, signal: thinking.signal });
+                const steps = await requestAiDecomposition({ reminder, signal: thinking.signal, t });
                 if (thinking.aborted) return;
                 if (steps.length > 0) {
                     if (steps[0]) step1Inp.value = steps[0];

@@ -13,6 +13,7 @@
 import type { Reminder, ReminderKind, ReminderLevel } from "@/types";
 import { localDateKey } from "./rule";
 import { dedupeRemindersForDisplay } from "./dedupe";
+import { privacySafeReminderTitle } from "../health-privacy";
 import type { HubRuntime } from "./runtime-types";
 export * from "./runtime-types";
 
@@ -238,27 +239,32 @@ export function listHandled(rt: HubRuntime, derived: Reminder[]): HandledEntry[]
     const byId = new Map(derived.map((r) => [r.id, r]));
     const memoById = new Map((rt.memos ?? []).map((m) => [`adhoc::${m.id}`, m]));
     const out: HandledEntry[] = [];
+    const safeTitleOf = (moduleId: string, title: string): string =>
+        privacySafeReminderTitle({ moduleId, title } as Reminder);
     for (const [id, rec] of Object.entries(rt.handled)) {
-        out.push({ id, title: rec.title, moduleId: rec.moduleId, dueDate: rec.dueDate, at: rec.at, kind: "done" });
+        out.push({ id, title: safeTitleOf(rec.moduleId, rec.title), moduleId: rec.moduleId, dueDate: rec.dueDate, at: rec.at, kind: "done" });
     }
     for (const id of Object.keys(rt.muted)) {
         const r = byId.get(id);
         const m = memoById.get(id);
+        const moduleId = r?.moduleId ?? (m ? "adhoc" : moduleIdFromReminderId(id));
         out.push({
             id,
-            title: r?.title ?? m?.title ?? "",
-            moduleId: r?.moduleId ?? (m ? "adhoc" : moduleIdFromReminderId(id)),
+            title: r ? safeTitleOf(moduleId, r.title) : (m?.title ?? ""),
+            moduleId,
             dueDate: r?.dueDate ?? m?.dueDate,
             kind: "muted",
         });
     }
     for (const [id, year] of Object.entries(rt.handledYear)) {
         const r = byId.get(id);
-        out.push({ id, title: r?.title ?? "", moduleId: r?.moduleId ?? moduleIdFromReminderId(id), dueDate: r?.dueDate, at: String(year), kind: "year" });
+        const moduleId = r?.moduleId ?? moduleIdFromReminderId(id);
+        out.push({ id, title: r ? safeTitleOf(moduleId, r.title) : "", moduleId, dueDate: r?.dueDate, at: String(year), kind: "year" });
     }
     for (const [id, until] of Object.entries(rt.handledUntil)) {
         const r = byId.get(id);
-        out.push({ id, title: r?.title ?? "", moduleId: r?.moduleId ?? moduleIdFromReminderId(id), dueDate: until, kind: "period" });
+        const moduleId = r?.moduleId ?? moduleIdFromReminderId(id);
+        out.push({ id, title: r ? safeTitleOf(moduleId, r.title) : "", moduleId, dueDate: until, kind: "period" });
     }
     for (const m of rt.memos ?? []) {
         if (!m.doneAt) continue;

@@ -6,6 +6,7 @@
  * 契约文档：docs/BRIDGE.md（本文件为实现的唯一事实源）。
  */
 import type { HomeSettings } from "@/types";
+import { privacySafeReminderTitle } from "@/core/health-privacy";
 
 export const LVHOME_BRIDGE_PROTOCOL = 1;
 
@@ -107,6 +108,8 @@ export interface LvHomeBridgeApi {
 export interface BridgeHost {
     settings: HomeSettings;
     scan?: { reminders: Array<{ id?: string; level: string; daysLeft: number }>; stale: boolean };
+    /** 可选 i18n（健康/育儿隐私标题本地化；缺省中文兜底） */
+    i18nText?: (k: string) => string;
     showTab(): void;
     openRemindersTab(): void;
     openModuleTab?(moduleId: string): void;
@@ -204,7 +207,8 @@ export function buildLvHomeBridge(host: BridgeHost): LvHomeBridgeApi {
         getReminders() {
             return (host.scan?.reminders ?? []).map((r: any) => ({
                 id: r.id ?? "",
-                title: r.title ?? "",
+                // 外部服务桥 payload：健康/育儿标题固定文案，非健康原样
+                title: privacySafeReminderTitle(r, host.i18nText),
                 dueDate: r.dueDate ?? "",
                 daysLeft: r.daysLeft ?? 0,
                 level: r.level ?? "normal",

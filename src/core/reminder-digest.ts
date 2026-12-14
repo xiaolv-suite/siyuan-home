@@ -197,6 +197,7 @@ export interface DailyHomeBoardItem extends DigestReminder {
 export interface DailyHomeBoardOptions {
     date?: string; // YYYY-MM-DD
     label?: (moduleId: string) => string;
+    t?: (k: string) => string;
 }
 
 /**
@@ -249,7 +250,7 @@ export function formatDailyHomeBoardMarkdown(
             const locTag = locParts.length > 0 ? ` \`📍 ${locParts.join(" › ")}\`` : "";
             const ial = `{: custom-type="home-reminder" custom-home-id="${item.id}" custom-home-due="${item.dueDate}" custom-home-level="${item.level}" }`;
 
-            lines.push(`> - [ ] ${badgeIcon} **${item.title}** ${modTag}${locTag} (${whenText} · ${item.dueDate}) ${ial}`);
+            lines.push(`> - [ ] ${badgeIcon} **${privacySafeReminderTitle(item, options.t)}** ${modTag}${locTag} (${whenText} · ${item.dueDate}) ${ial}`);
         }
     }
 

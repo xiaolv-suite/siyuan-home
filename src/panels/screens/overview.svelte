@@ -716,6 +716,7 @@
             }));
             const md = formatDailyHomeBoardMarkdown(boardItems, {
                 label: (mid) => (t(`module.${mid}`) !== `module.${mid}` ? t(`module.${mid}`) : mid),
+                t,
             });
             await navigator.clipboard.writeText(md);
             if (e?.currentTarget) homeInline(e.currentTarget as HTMLElement, t("overview.copyDailyBoardDone"));

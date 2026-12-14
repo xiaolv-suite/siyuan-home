@@ -19,6 +19,7 @@ import {
 import { confirm } from "@/libs/dialog";
 import { homeNotify } from "@/libs/notice";
 import { isWriteResultUnknown } from "./siyuan-transport";
+import { privacySafeReminderTitle } from "./health-privacy";
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -68,7 +69,7 @@ export function openReminderPlanDialog(options: OpenReminderPlanDialogOptions): 
         content: `<div class="b3-dialog__content lv-dialog-col">
             <p class="lv-caption">${t("hub.planScheduleIntro")}</p>
             <div class="lv-caption ft__on-surface">
-                <b>${escapeHtml(r.title)}</b> · ${t("hub.summaryDue")}: ${escapeHtml(r.dueDate)}
+                <b>${escapeHtml(privacySafeReminderTitle(r, t))}</b> · ${t("hub.summaryDue")}: ${escapeHtml(r.dueDate)}
             </div>
             <div class="lv-chips-wrap">
                 <button class="b3-button b3-button--outline lv-preset-tag" id="lv-plan-preset-today">${t("hub.planPresetToday")}</button>
@@ -255,7 +256,7 @@ export function openReminderRenewDialog(options: OpenReminderRenewDialogOptions)
     const dateInput = dlg.element.querySelector("#lv-renew-date") as HTMLInputElement;
     dateInput.value = r.dueDate;
     const sub = dlg.element.querySelector("#lv-renew-sub") as HTMLElement;
-    sub.textContent = r.title;
+    sub.textContent = privacySafeReminderTitle(r, t);
     dateInput?.focus();
     bindDialogA11y({ dlg, defaultFocus: "#lv-renew-date" });
     dlg.element.querySelector("#lv-renew-cancel")?.addEventListener("click", () => dlg.destroy());

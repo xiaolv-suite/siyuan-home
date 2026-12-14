@@ -12,6 +12,7 @@ import {
 import type { LvAiDestinationInfo } from "@/libs/lv-ai-gate";
 import { parseQuickAdd, type QuickAddResult } from "./quick-add";
 import { localDateKey } from "./hub/rule";
+import { privacySafeReminderTitle } from "./health-privacy";
 import type { Reminder } from "@/types";
 
 export { LvAiPolicyBlockedError };
@@ -495,17 +496,18 @@ export async function auditLifeHealthWithAi(
     const urgentCount = urgentItems.length;
     const upcomingCount = upcomingItems.length;
 
-    // 汇总体检数据摘要
+    const safeT = (k: string) => plugin?.i18nText?.(k) ?? k;
+    // 汇总体检数据摘要（发往 AI 的提示词 payload：健康/育儿标题脱敏）
     const summary = {
         today: todayISO,
         urgentList: urgentItems.slice(0, 15).map((r) => ({
-            title: r.title,
+            title: privacySafeReminderTitle(r, safeT),
             module: r.moduleId,
             dueDate: r.dueDate,
             daysLeft: r.daysLeft,
         })),
         upcomingList: upcomingItems.slice(0, 15).map((r) => ({
-            title: r.title,
+            title: privacySafeReminderTitle(r, safeT),
             module: r.moduleId,
             dueDate: r.dueDate,
             daysLeft: r.daysLeft,
@@ -565,7 +567,7 @@ export async function auditLifeHealthWithAi(
         lines.push(`#### 🚨 高危与即将到期项（共 ${urgentCount} 项）`);
         urgentItems.slice(0, 8).forEach((item) => {
             const statusText = item.daysLeft <= 0 ? "已逾期" : `剩余 ${item.daysLeft} 天`;
-            lines.push(`- **[${item.moduleId}]** ${item.title} — *${statusText}*（到期日: ${item.dueDate}）`);
+            lines.push(`- **[${item.moduleId}]** ${privacySafeReminderTitle(item, safeT)} — *${statusText}*（到期日: ${item.dueDate}）`);
         });
         lines.push("");
     } else {
@@ -576,7 +578,7 @@ export async function auditLifeHealthWithAi(
     if (upcomingCount > 0) {
         lines.push(`#### ⚠️ 30天内近期关注（共 ${upcomingCount} 项）`);
         upcomingItems.slice(0, 8).forEach((item) => {
-            lines.push(`- **[${item.moduleId}]** ${item.title} — 剩余 ${item.daysLeft} 天（${item.dueDate}）`);
+            lines.push(`- **[${item.moduleId}]** ${privacySafeReminderTitle(item, safeT)} — 剩余 ${item.daysLeft} 天（${item.dueDate}）`);
         });
         lines.push("");
     }

@@ -40,6 +40,7 @@
         toggleReminderQuickPlanToday,
     } from "@/core/reminders-view-model";
     import type { Reminder } from "@/types";
+    import { privacySafeReminderTitle } from "@/core/health-privacy";
     import { formatUserKernelError } from "@/core/siyuan-transport";
 
     let { plugin, t, version }: { plugin: HomePluginLike; t: (k: string) => string; version?: number } = $props();
@@ -259,7 +260,7 @@
     // H03：未处理备忘的显式删除（确认后物理删除；这是备忘唯一的物理删除路径）
     function confirmDeleteMemo(r: Reminder) {
         if (guardGuestWrite()) return;
-        confirm(t("delete"), t("hub.memoDeleteBody").replace("${title}", r.title), async () => {
+        confirm(t("delete"), t("hub.memoDeleteBody").replace("${title}", privacySafeReminderTitle(r, t)), async () => {
             await runReminderAction(async () => {
                 await plugin.removeMemo(r.id);
                 showMessage(t("hub.memoDeleted"), 2500, "info");

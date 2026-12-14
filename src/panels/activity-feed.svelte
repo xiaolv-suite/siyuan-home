@@ -9,6 +9,7 @@
     import { resolveEffectiveMotion } from "@/libs/lv-ui-prefs";
     import type { ActivityRecord, ActivitySnapshot } from "@/core/activity";
     import { loadActivitySnapshot } from "@/core/activity";
+    import { privacySafeReminderTitle } from "@/core/health-privacy";
     import type { HomePluginLike } from "@/types/plugin";
     import UiIcon from "@/ui/icon.svelte";
 
@@ -99,7 +100,7 @@
             if (moduleFilter !== "all" && record.moduleId !== moduleFilter) return false;
             if (!needle) return true;
             const details = record.details.map((item) => `${t(`field.${item.key}`)} ${translated(item.valueKey, item.value)}`).join(" ");
-            return `${record.title} ${t(`module.${record.moduleId}`)} ${details} ${memberName(record.memberId)}`.toLocaleLowerCase().includes(needle);
+            return `${recordTitle(record)} ${t(`module.${record.moduleId}`)} ${details} ${memberName(record.memberId)}`.toLocaleLowerCase().includes(needle);
         });
     });
     const pageCount = $derived(Math.max(1, Math.ceil(records.length / pageSize)));
@@ -114,6 +115,10 @@
         const found = new Set((snapshot?.records ?? []).filter((r) => !memberId || r.memberId === memberId).map((r) => r.moduleId));
         return [...found].sort((a, b) => t(`module.${a}`).localeCompare(t(`module.${b}`), undefined, { numeric: true }));
     });
+
+    function recordTitle(record: ActivityRecord): string {
+        return privacySafeReminderTitle({ moduleId: record.moduleId, title: record.title }, t);
+    }
 
     function translated(key: string | undefined, fallback: string): string {
         if (!key) return fallback;
@@ -403,7 +408,7 @@
                             <div class="lv-activity-main">
                                 <div class="lv-activity-title-row">
                                     <button class="lv-activity-open" type="button" onclick={() => open(record)} title={t("activity.openRecord")}>
-                                        <b>{record.title || t("ledger.unnamed")}</b>
+                                        <b>{recordTitle(record) || t("ledger.unnamed")}</b>
                                         <span class="lv-activity-module">{t(`module.${record.moduleId}`)}{record.memberId ? ` · ${memberName(record.memberId)}` : ` · ${t("members.unassigned")}`}</span>
                                     </button>
                                     {#if record.sourceInvalidated}

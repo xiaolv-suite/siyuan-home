@@ -27,7 +27,7 @@ describe("活动记录投影", () => {
             memberByAvItem: new Map([["member-row", "member-1"]]),
         });
         expect(result).toMatchObject({
-            moduleId: "health", rowId: "row-a", title: "年度体检", eventDate: "2026-05-08",
+            moduleId: "health", rowId: "row-a", title: "健康提醒（明细已隐藏）", eventDate: "2026-05-08",
             memberId: "member-1", source: "ledger",
             details: [
                 { key: "category", value: "checkup", valueKey: "field.category.opt.checkup" },

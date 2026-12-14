@@ -8,7 +8,7 @@ import { renderLedgerAll, type AvRow, type RequestOptions } from "./siyuan";
 import { loadRowLogs, type LogKind, type RowLogs } from "./rowlog";
 import { queryDiaryEventsFromSql, type QueriedDiaryEvent } from "./diary-envelope";
 import type { ModuleSchema } from "./schema";
-import { redactHealthActivityDetails } from "./health-privacy";
+import { privacySafeReminderTitle, redactHealthActivityDetails } from "./health-privacy";
 
 export interface ActivityDetail {
     key: string;
@@ -167,6 +167,11 @@ function rowName(row: AvRow, columns: Record<string, string> | undefined): strin
     return scalarFromCell(row.cells[columns.name])?.text ?? "";
 }
 
+/** 活动流记录标题：健康/育儿模块统一使用隐私固定文案，非健康模块保持原文。 */
+function activityTitle(moduleId: string, title: string): string {
+    return privacySafeReminderTitle({ moduleId, title });
+}
+
 function relationMember(row: AvRow, columns: Record<string, string> | undefined, memberByAvItem: Map<string, string>): string | undefined {
     const relationKey = columns?.member;
     if (!relationKey) return undefined;
@@ -227,7 +232,7 @@ export function projectRowLogActivities(input: {
             if (LOG_KINDS.some((kind) => Array.isArray(grouped[kind]) && grouped[kind]!.length > 0)) orphaned++;
             continue;
         }
-        const title = rowName(row, columns) || "未命名记录";
+        const title = activityTitle(moduleId, rowName(row, columns) || "未命名记录");
         for (const kind of LOG_KINDS) {
             const entries = grouped[kind];
             if (!Array.isArray(entries)) continue;
@@ -269,7 +274,7 @@ export function projectLedgerActivity(input: {
     const eventDate = dateKey && columns?.[dateKey] ? dateFromCell(row.cells[columns[dateKey]]) : undefined;
     const effectiveTime = recordedAt ? new Date(recordedAt).getTime() : eventTimestamp(eventDate);
     if (effectiveTime === undefined) return undefined;
-    const title = rowName(row, columns);
+    const title = activityTitle(moduleId, rowName(row, columns));
     const details = redactHealthActivityDetails(moduleId, cellDetails(row, columns, schema.activity?.detailFields ?? []));
     if (eventDate && recordedAt && eventDate !== recordedAt.slice(0, 10)) details.unshift({ key: dateKey ?? "date", value: eventDate });
     return {
@@ -308,10 +313,11 @@ export function projectDiaryActivities(input: {
         const eventDate = validDate(ev.bizDate) || validDate(ev.recordedAt);
         const recordedAt = normalizedTimestamp(ev.recordedAt);
         const sortAt = recordedAt ? new Date(recordedAt).getTime() : (eventTimestamp(eventDate) ?? Date.now());
-        const resolvedTitle =
+        const rawTitle =
             (ev.target ? input.rowTitleById?.get(ev.target) : undefined) ||
             ev.content.replace(/^\[补记\s+\d{4}-\d{2}-\d{2}\]\s*/, "").slice(0, 60) ||
             "日记流水";
+        const resolvedTitle = activityTitle(mod, rawTitle);
         const details: ActivityDetail[] = [];
         if (ev.amount !== undefined) {
             const signed = ev.sign === -1 ? -ev.amount : ev.amount;
@@ -439,7 +445,7 @@ export async function loadActivitySnapshot(plugin: HomePluginLike, options: { fo
                 for (const row of read.rows) {
                     liveSet.add(row.itemID);
                     const t = rowName(row, module.columns);
-                    if (t) rowTitleById.set(row.itemID, t);
+                    if (t) rowTitleById.set(row.itemID, activityTitle(module.moduleId, t));
                     const m = relationMember(row, module.columns, memberByAvItem);
                     if (m) memberByRowId.set(row.itemID, m);
                 }

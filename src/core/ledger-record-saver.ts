@@ -7,6 +7,7 @@
 import { addDetachedRow, setCellResilient, buildPrimaryBlockCell, RowIdentityPendingError, type DetachedRowIdentity } from "./siyuan";
 import { verifyAvRefBound } from "./provision-common";
 import { validateMemberAvLinks } from "./members";
+import { parseRelationFormIDs, validateSelfRelationTargets } from "./relation-guard";
 import { selectCellValue, normalizeSelectValue } from "./avcell";
 import { smartExtractFieldsFromTitle } from "./block-capture";
 
@@ -146,7 +147,9 @@ export async function executeLedgerRecordSave(options: SaveLedgerRecordOptions):
 
     // H1b：成员 relation 写入前校验目标行存活；失效 ID 只按姓名唯一解析，否则阻止整单写入。
     // 必须在 addDetachedRow 之前完成，避免“先建行再失败”留下半截记录。
+    const cols = plugin.settings?.dbRefs?.[active]?.columns ?? ref.columns ?? {};
     const memberRelationPlan = new Map<string, string[]>();
+    const selfRelationPlan = new Map<string, string[]>();
     const memberIdToAvItemId = new Map<string, string>(
         (plugin?.settings?.members ?? [])
             .filter((member: any) => member?.id && member?.avItemId)
@@ -174,6 +177,34 @@ export async function executeLedgerRecordSave(options: SaveLedgerRecordOptions):
         memberRelationPlan.set(field.key, check.validIds);
     }
 
+    // GJ2：非成员 relation（certs.renewed_to 等）同样在 addDetachedRow 之前校验目标存活、
+    // 跨库与循环；任何一项失败都整单拒绝，避免先建行再留下缺关联的半截记录。
+    const selfRelationFields = [...supportableCols, ...certificateScalarCols]
+        .filter((field) => field.type === "relation" && field.key !== "member");
+    for (const field of selfRelationFields) {
+        const ids = parseRelationFormIDs(form[field.key]);
+        if (ids.length === 0) continue;
+        const check = await validateSelfRelationTargets({
+            plugin,
+            moduleId: active,
+            ref: ref as any,
+            columnKey: field.key,
+            keyID: cols[field.key],
+            ids,
+            sourceRowID: initialPendingID,
+        });
+        if (!check.ok) {
+            return {
+                success: false,
+                savedName: String(form.name ?? "").trim(),
+                failedFields: [t(`field.${field.key}`)],
+                recordOperationKey: recordOperationKey ?? "",
+                error: check.error || t("ledger.relationInvalid"),
+            };
+        }
+        selfRelationPlan.set(field.key, check.validIds);
+    }
+
     let itemID = initialPendingID;
     // Legacy drafts without an operation witness cannot safely be adopted.
     if (!itemID && hadIdentityPending && !rowIdentity?.submitted) throw new RowIdentityPendingError([]);
@@ -185,7 +216,6 @@ export async function executeLedgerRecordSave(options: SaveLedgerRecordOptions):
         });
     }
 
-    const cols = plugin.settings?.dbRefs?.[active]?.columns ?? ref.columns ?? {};
     const failed: string[] = [];
     const members = plugin.settings?.members ?? [];
 
@@ -219,9 +249,12 @@ export async function executeLedgerRecordSave(options: SaveLedgerRecordOptions):
     const schemaColByKey = new Map<string, any>(schemaColsAll.map((c: any) => [c.key, c]));
 
     const buildCell = (field: { key: string; type: string }, effectiveType: string, value: unknown) => {
-        if (field.key === "member" && field.type === "relation" && memberRelationPlan.has(field.key)) {
-            // 使用写前校验后的有效 avItemId（已按姓名唯一解析失效 ID）
-            return { type: "relation", relation: { blockIDs: memberRelationPlan.get(field.key)!, contents: null } };
+        if (field.type === "relation") {
+            const planned = field.key === "member" ? memberRelationPlan.get(field.key) : selfRelationPlan.get(field.key);
+            if (planned) {
+                // 使用写前校验后的有效 ID（成员失效 ID 已按姓名唯一解析）
+                return { type: "relation", relation: { blockIDs: planned, contents: null } };
+            }
         }
         return convertFormCellValue(effectiveType, value, members, {
             itemID: itemID!,

@@ -14,7 +14,7 @@ import { resolveTriageMember } from "@/core/triage-to-ledger";
 
 const MEMBERS_REF = { avId: "av-members", avBlockId: "blk-members", columns: { name: "k-name", role: "k-role" } };
 
-function installMemberAv(rows: Array<{ id: string; name: string }>) {
+function installMemberAv(rows: Array<{ id: string; name: string }>, certRows: Array<{ id: string; name: string }> = []) {
     let addCalls = 0;
     setTransport(async (endpoint, payload: any) => {
         if (endpoint === "/api/av/renderAttributeView") {
@@ -33,7 +33,19 @@ function installMemberAv(rows: Array<{ id: string; name: string }>) {
                     },
                 };
             }
-            return { code: 0, data: { view: { columns: [{ id: "c-name", name: "名称", type: "block" }], rows: [], rowCount: 0 } } };
+            return {
+                code: 0,
+                data: {
+                    view: {
+                        columns: [{ id: "c-name", name: "名称", type: "block" }, { id: "c-renewed", name: "换证后新证", type: "relation" }],
+                        rows: certRows.map((row) => ({
+                            id: row.id,
+                            cells: [{ keyID: "c-name", value: { type: "block", block: { id: row.id, content: row.name } } }],
+                        })),
+                        rowCount: certRows.length,
+                    },
+                },
+            };
         }
         if (endpoint === "/api/av/addAttributeViewBlocks") {
             addCalls += 1;
@@ -61,21 +73,34 @@ describe("H1b 幂等键与写前校验边界", () => {
         expect(a).toContain(":apply:");
     });
 
-    it("certs.renewed_to 等非成员 relation 不被成员校验误拦", async () => {
-        installMemberAv([{ id: "live-1", name: "孙堃" }]);
+    it("certs.renewed_to 等非成员 relation 不再套用成员校验，但仍校验本台账目标存活", async () => {
+        installMemberAv([{ id: "live-1", name: "孙堃" }], [{ id: "cert-1", name: "旧证" }]);
         const plugin = {
             settings: { members: [{ id: "m1", name: "孙堃", avItemId: "live-1" }], dbRefs: { members: MEMBERS_REF } },
         } as any;
-        // 旧 ID 不在成员 AV 中，但字段不是 member：应放行到建行（mock 未确认 → 抛身份待确认）
+        // 目标在本台账存在：不走成员校验，放行到建行（mock 未确认 → 抛身份待确认）
         await expect(executeLedgerRecordSave({
+            plugin,
+            active: "certs",
+            ref: { avId: "av-certs", columns: { name: "c-name", renewed_to: "c-renewed" } },
+            form: { name: "换证", renewed_to: "cert-1" },
+            supportableCols: [{ key: "name", type: "text" }, { key: "renewed_to", type: "relation" }],
+            recordOperationKey: "op-renewed",
+            t: (key) => key,
+        })).rejects.toThrow("identity not confirmed");
+
+        // 本台账不存在：GJ2 整单拦截，0 建行
+        const blocked = await executeLedgerRecordSave({
             plugin,
             active: "certs",
             ref: { avId: "av-certs", columns: { name: "c-name", renewed_to: "c-renewed" } },
             form: { name: "换证", renewed_to: "not-a-member-id" },
             supportableCols: [{ key: "name", type: "text" }, { key: "renewed_to", type: "relation" }],
-            recordOperationKey: "op-renewed",
+            recordOperationKey: "op-renewed-bad",
             t: (key) => key,
-        })).rejects.toThrow("identity not confirmed");
+        });
+        expect(blocked.success).toBe(false);
+        expect(blocked.error).toContain("阻止写入");
     });
 
     it("成员页预览弹窗自带 action 按钮并绑定关闭/导入（不依赖内核默认按钮）", () => {

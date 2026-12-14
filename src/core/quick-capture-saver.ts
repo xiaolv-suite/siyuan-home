@@ -4,6 +4,7 @@ import { verifyAvRefBound } from "@/core/provision-common";
 import { saveRuntime } from "@/core/hub/runtime";
 import { captureCellValue, getCaptureAssetFields, validateCaptureInput } from "@/core/capture";
 import { validateMemberAvLinks } from "@/core/members";
+import { parseRelationFormIDs, validateSelfRelationTargets } from "@/core/relation-guard";
 import { preparePhotoFile } from "@/core/camera-capture";
 import { SCHEMA_CATALOG } from "@/core/schema-catalog";
 import type { ColumnDef } from "@/core/schema";
@@ -81,6 +82,7 @@ export async function executeQuickCaptureSave(options: ExecuteQuickCaptureSaveOp
     // H1b：成员 relation 写入前校验目标行在当前成员 AV 中存活；
     // 失效 ID 只按姓名唯一解析，无法解析则明确阻止写入（绝不把坏 ID 写进台账）。
     const memberRelationPlan = new Map<string, string[]>();
+    const selfRelationPlan = new Map<string, string[]>();
     const memberIdToAvItemId = new Map<string, string>(
         (plugin?.settings?.members ?? [])
             .filter((member: any) => member?.id && member?.avItemId)
@@ -120,6 +122,33 @@ export async function executeQuickCaptureSave(options: ExecuteQuickCaptureSaveOp
 
     let r = await ensureTargetRef(moduleId);
     await verifyAvRefBound(r);
+
+    // GJ2：快速记录里的非成员 relation 同样先校验目标存活/跨库/循环，失败 0 建行。
+    for (const field of captureFields) {
+        if (field.type !== "relation" || field.key === "member") continue;
+        const ids = parseRelationFormIDs(values[field.key]);
+        if (ids.length === 0) continue;
+        const check = await validateSelfRelationTargets({
+            plugin,
+            moduleId,
+            ref: r as any,
+            columnKey: field.key,
+            keyID: r.columns?.[field.key],
+            ids,
+            sourceRowID: pendingRowId,
+        });
+        if (!check.ok) {
+            const message = check.error || t("ledger.relationInvalid");
+            return {
+                success: false,
+                fieldErrors: { [field.key]: message },
+                error: message,
+                focusFieldKey: field.key,
+            };
+        }
+        selfRelationPlan.set(field.key, check.validIds);
+    }
+
     let missingColumn = captureFields.find((field) => {
         const value = values[field.key];
         const hasValue = field.key === "name" || (value !== undefined && value !== null && value !== "" && value !== false);
@@ -204,7 +233,7 @@ export async function executeQuickCaptureSave(options: ExecuteQuickCaptureSaveOp
             if (f.key === "name" || f.type === "mAsset") continue;
             const v = values[f.key];
             if (v === undefined || v === null || (v === "" && f.type !== "checkbox")) continue;
-            const planned = memberRelationPlan.get(f.key);
+            const planned = memberRelationPlan.get(f.key) ?? selfRelationPlan.get(f.key);
             const cell = planned
                 ? { type: "relation", relation: { blockIDs: planned, contents: null } }
                 : captureCellValue(f, v);

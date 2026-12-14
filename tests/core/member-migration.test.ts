@@ -63,7 +63,7 @@ class FakeHost implements MemberMigrationHost {
             silentTo: 8,
             dbRefs: {
                 members: { avId: "av-new", avBlockId: "blk-new", columns: { name: "k-name", role: "k-role", birthday: "k-bday" } },
-                certs: { avId: "av-certs", avBlockId: "blk-certs", columns: { name: "c-name", member: "c-member" } },
+                certs: { avId: "av-certs", avBlockId: "blk-certs", columns: { name: "c-name", member: "c-member", renewed_to: "c-renew" } },
                 health: { avId: "av-health", avBlockId: "blk-health", columns: { name: "h-name", member: "h-member" } },
             },
         };
@@ -104,7 +104,11 @@ class FakeHost implements MemberMigrationHost {
         this.avs.set("av-certs", {
             avId: "av-certs",
             avBlockId: "blk-certs",
-            columns: [{ id: "c-name", name: "名称", type: "block" }, { id: "c-member", name: "成员", type: "relation" }],
+            columns: [
+                { id: "c-name", name: "名称", type: "block" },
+                { id: "c-member", name: "成员", type: "relation" },
+                { id: "c-renew", name: "换证到", type: "relation" },
+            ],
             rows: [
                 { itemID: "cert-1", cells: { "c-name": memberCell("房产证", "cert-1"), "c-member": relationCell(["old-sun", "old-bai"]) } },
                 { itemID: "cert-2", cells: { "c-name": memberCell("驾驶证", "cert-2"), "c-member": relationCell(["old-bai"]) } },
@@ -210,6 +214,28 @@ class FakeHost implements MemberMigrationHost {
                     const blockIDs = (cell as any)?.relation?.blockIDs;
                     if (!Array.isArray(blockIDs)) continue;
                     if (!blockIDs.some((id: string) => wanted.has(id))) continue;
+                    sites.push({
+                        moduleId: avId === "av-certs" ? "certs" : avId === "av-health" ? "health" : "members",
+                        avId,
+                        avBlockId: av.avBlockId,
+                        rowItemID: row.itemID,
+                        keyID,
+                        blockIDs: [...blockIDs],
+                    });
+                }
+            }
+        }
+        return { sites, readErrors };
+    }
+    async scanRelationCells() {
+        const sites = [];
+        const readErrors: string[] = [];
+        for (const [avId, av] of this.avs) {
+            if (!av.avBlockId) continue;
+            for (const row of av.rows) {
+                for (const [keyID, cell] of Object.entries(row.cells)) {
+                    const blockIDs = (cell as any)?.relation?.blockIDs;
+                    if (!Array.isArray(blockIDs) || blockIDs.length === 0) continue;
                     sites.push({
                         moduleId: avId === "av-certs" ? "certs" : avId === "av-health" ? "health" : "members",
                         avId,
@@ -467,5 +493,152 @@ describe("H1b S5 回滚保护新数据", () => {
         backup.files[0].content += "tampered";
         host.files.set(backupPath, JSON.stringify(backup));
         await expect(rollbackMemberMigration(host)).rejects.toThrow(/SHA-256|不一致/);
+    });
+});
+
+describe("GJ2 非成员关联：换证链影响预览 / 失效 / 跨库 / 循环 / 中断与回滚", () => {
+    const snapshot = (host: FakeHost) => JSON.stringify({
+        settings: host.settings,
+        runtime: host.runtime,
+        rowlogs: host.rowlogs,
+        avs: [...host.avs.values()],
+    });
+
+    function addCert(host: FakeHost, id: string, name: string) {
+        const certs = host.avs.get("av-certs")!;
+        certs.rows.push({ itemID: id, cells: { "c-name": memberCell(name, id) } });
+        return certs;
+    }
+
+    it("旧库 A：Dry-Run 预览换证链与子配件影响，迁移/回滚不破坏链路并保护新数据", async () => {
+        const host = new FakeHost();
+        const certs = addCert(host, "cert-3", "新房产证");
+        certs.rows[0].cells["c-renew"] = relationCell(["cert-2"]);
+        certs.rows[1].cells["c-renew"] = relationCell(["cert-3"]);
+
+        const before = snapshot(host);
+        const inventory = await inspectMemberMigration(host);
+        expect(snapshot(host)).toBe(before); // S1 只读
+        expect(inventory.executable).toBe(true);
+        const impact = inventory.relationImpacts.find((item) => item.moduleId === "certs" && item.columnKey === "renewed_to");
+        expect(impact).toBeTruthy();
+        expect(impact!.cells).toBe(2);
+        expect(impact!.rows).toBe(2);
+        expect(impact!.samples.map((sample) => sample.title)).toEqual(expect.arrayContaining(["房产证", "驾驶证"]));
+        expect(inventory.relationProblems).toEqual([]);
+
+        const result = await executeMemberMigration(host, { confirmed: true });
+        expect(result.phase).toBe("committed");
+        expect(certs.rows[0].cells["c-renew"].relation.blockIDs).toEqual(["cert-2"]);
+        expect(certs.rows[1].cells["c-renew"].relation.blockIDs).toEqual(["cert-3"]);
+
+        // 迁移后新增：另一条证件继续挂到新证；回滚必须保留
+        certs.rows.push({ itemID: "cert-after", cells: { "c-name": memberCell("迁移后新证", "cert-after"), "c-renew": relationCell(["cert-2"]) } });
+        const rollback = await rollbackMemberMigration(host);
+        expect(rollback.phase).toBe("rolled_back");
+        expect(certs.rows.find((row) => row.itemID === "cert-after")).toBeTruthy();
+        expect(certs.rows.find((row) => row.itemID === "cert-after")!.cells["c-renew"].relation.blockIDs).toEqual(["cert-2"]);
+        expect(host.settings.members.find((member) => member.id === "m1")!.avItemId).toBe("old-sun");
+    });
+
+    it("旧库 B：换证链目标已删除时预览阻断，执行 0 写入", async () => {
+        const host = new FakeHost();
+        const certs = host.avs.get("av-certs")!;
+        certs.rows[0].cells["c-renew"] = relationCell(["cert-gone"]);
+
+        const before = snapshot(host);
+        const inventory = await inspectMemberMigration(host);
+        expect(inventory.executable).toBe(false);
+        expect(inventory.relationProblems.join("；")).toContain("失效");
+        expect(inventory.plan.blockers.join("；")).toContain("失效");
+        expect(snapshot(host)).toBe(before);
+        expect(host.journal).toBeNull();
+
+        await expect(executeMemberMigration(host, { confirmed: true })).rejects.toThrow(/失效|阻断/);
+        expect(snapshot(host)).toBe(before);
+        expect(host.journal).toBeNull();
+    });
+
+    it("旧库 B2：预览通过后目标被删，执行前复检拦截且台账/settings 0 修改", async () => {
+        const host = new FakeHost();
+        const certs = addCert(host, "cert-3", "新房产证");
+        certs.rows[0].cells["c-renew"] = relationCell(["cert-3"]);
+
+        const inventory = await inspectMemberMigration(host);
+        expect(inventory.executable).toBe(true);
+        // 已生成 S2 备份/journal，但还没开始改行
+        await expect(executeMemberMigration(host, { confirmed: true, abortAfterPhase: "backed_up" }))
+            .rejects.toThrow(/SIMULATED-ABORT.*backed_up/);
+        expect(host.journal?.phase).toBe("backed_up");
+
+        // 预览/备份后用户删除了目标行
+        const index = certs.rows.findIndex((row) => row.itemID === "cert-3");
+        certs.rows.splice(index, 1);
+        const beforeSettings = JSON.stringify(host.settings);
+        const afterDeleteAvs = JSON.stringify([...host.avs.values()]);
+
+        await expect(executeMemberMigration(host, { confirmed: true })).rejects.toThrow(/关联预检失败|目标已删除|目标已删/);
+        expect(JSON.stringify(host.settings)).toBe(beforeSettings);
+        expect(JSON.stringify([...host.avs.values()])).toBe(afterDeleteAvs);
+        expect(host.journal?.phase).toBe("backed_up");
+        expect(host.journal?.error ?? "").toMatch(/目标已删除|目标已删|失效/);
+    });
+
+    it("旧库 C：换证链跨库引用时预览阻断，执行 0 写入", async () => {
+        const host = new FakeHost();
+        const certs = host.avs.get("av-certs")!;
+        certs.rows[0].cells["c-renew"] = relationCell(["health-1"]);
+
+        const before = snapshot(host);
+        const inventory = await inspectMemberMigration(host);
+        expect(inventory.executable).toBe(false);
+        expect(inventory.relationProblems.join("；")).toContain("跨库");
+        expect(snapshot(host)).toBe(before);
+
+        await expect(executeMemberMigration(host, { confirmed: true })).rejects.toThrow(/跨库|阻断/);
+        expect(snapshot(host)).toBe(before);
+        expect(host.journal).toBeNull();
+    });
+
+    it("旧库 D：换证链成环时预览阻断，执行 0 写入", async () => {
+        const host = new FakeHost();
+        const certs = host.avs.get("av-certs")!;
+        certs.rows[0].cells["c-renew"] = relationCell(["cert-2"]);
+        certs.rows[1].cells["c-renew"] = relationCell(["cert-1"]);
+
+        const before = snapshot(host);
+        const inventory = await inspectMemberMigration(host);
+        expect(inventory.executable).toBe(false);
+        expect(inventory.relationProblems.join("；")).toContain("循环");
+        expect(snapshot(host)).toBe(before);
+
+        await expect(executeMemberMigration(host, { confirmed: true })).rejects.toThrow(/循环|阻断/);
+        expect(snapshot(host)).toBe(before);
+        expect(host.journal).toBeNull();
+    });
+
+    it("旧库 E：S3 半迁移中断后按 journal 续跑，换证链与成员行不重复且可回滚", async () => {
+        const host = new FakeHost();
+        const certs = addCert(host, "cert-3", "新房产证");
+        certs.rows[0].cells["c-renew"] = relationCell(["cert-2"]);
+        certs.rows[1].cells["c-renew"] = relationCell(["cert-3"]);
+
+        await expect(executeMemberMigration(host, { confirmed: true, abortAfterPhase: "applying_rows" }))
+            .rejects.toThrow(/SIMULATED-ABORT/);
+        expect(host.journal?.phase).toBe("applying_relations");
+        expect(certs.rows[0].cells["c-renew"].relation.blockIDs).toEqual(["cert-2"]);
+
+        const resumed = await executeMemberMigration(host, { confirmed: true });
+        expect(resumed.phase).toBe("committed");
+        const target = host.avs.get("av-new")!;
+        expect(target.rows.filter((row) => row.cells["k-name"]?.block?.content === "孙堃")).toHaveLength(1);
+        expect(target.rows.filter((row) => row.cells["k-name"]?.block?.content === "白晓华")).toHaveLength(1);
+        expect(certs.rows[0].cells["c-renew"].relation.blockIDs).toEqual(["cert-2"]);
+        expect(certs.rows[1].cells["c-renew"].relation.blockIDs).toEqual(["cert-3"]);
+
+        const rollback = await rollbackMemberMigration(host);
+        expect(rollback.phase).toBe("rolled_back");
+        expect(certs.rows[0].cells["c-renew"].relation.blockIDs).toEqual(["cert-2"]);
+        expect(host.settings.members.find((member) => member.id === "m2")!.avItemId).toBe("old-bai");
     });
 });

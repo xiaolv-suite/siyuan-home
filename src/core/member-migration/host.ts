@@ -59,6 +59,8 @@ export interface MemberMigrationHost {
     readMemberAvs(): Promise<{ target: MemberAvRef; orphans: MemberAvRef[]; warnings: string[] }>;
     /** 扫描所有台账 relation 单元格里引用指定旧 ID 的位置（只读） */
     scanRelationSites(ids: string[]): Promise<{ sites: MemberRelationSite[]; readErrors: string[] }>;
+    /** GJ2：只读扫描所有非空 relation 单元格（含换证链等非成员关联），用于迁移前影响预览 */
+    scanRelationCells?(): Promise<{ sites: MemberRelationSite[]; readErrors: string[] }>;
     /** 扫描未被 dbRef 使用、但与成员主列同义的历史重复列 */
     scanDuplicateMemberColumns(): Promise<DuplicateMemberColumnRef[]>;
     /** 复制历史成员行到目标 AV（保留原 itemID 优先；内核换 ID 由回读解析） */

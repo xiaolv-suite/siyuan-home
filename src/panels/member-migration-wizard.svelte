@@ -167,6 +167,22 @@
             <span>{t("memberMig.runtimeKeys")}：<b>{inventory.summary.runtimeReminderKeys}</b></span>
         </div>
 
+        {#if inventory.relationImpacts.length > 0 && !isCommitted && !isPendingJournal}
+            <div class="lv-caption" style="font-weight:600;margin-top:12px;">{t("memberMig.relationImpacts")}</div>
+            {#each inventory.relationImpacts as impact (impact.moduleId + impact.keyID)}
+                <div class="lv-caption" style="padding:4px 0;">
+                    <b>{impact.moduleId}.{impact.columnName ?? impact.columnKey}</b>
+                    <span class="lv-tx-muted" style="margin-left:6px;">{impact.cells} / {impact.rows}</span>
+                    {#if impact.samples.length > 0}
+                        <span class="lv-tx-muted" style="margin-left:6px;">{impact.samples.map((sample) => sample.title).join("、")}</span>
+                    {/if}
+                    {#if impact.problems.length > 0}
+                        <div class="lv-tx-danger" style="white-space:pre-wrap;">{impact.problems.join("；")}</div>
+                    {/if}
+                </div>
+            {/each}
+        {/if}
+
         {#if inventory.plan.clean && inventory.plan.blockers.length === 0 && !isCommitted}
             <div class="lv-caption lv-tx-accent" style="margin-top:8px;">{t("memberMig.healthy")}</div>
         {/if}

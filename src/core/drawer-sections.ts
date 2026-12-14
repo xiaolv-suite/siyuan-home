@@ -5,6 +5,7 @@ const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").
  */
 
 import { setCellResilient } from "./siyuan";
+import { previewRelationImpact, type RelationImpactPreview } from "./relation-guard";
 import { bindDialogA11y } from "./dialog-a11y";
 import { saveRuntime } from "./hub/runtime";
 import { blockDeepLink, generateQRDataUrl } from "./qr";
@@ -46,6 +47,43 @@ export function renderRenewChainSection(options: RenewChainSectionOptions): void
     const forward = (row.cells[relKey]?.relation?.blockIDs ?? []) as string[];
     const backward = rows.filter((r) => ((r.cells[relKey]?.relation?.blockIDs ?? []) as string[]).includes(row.itemID));
 
+    // GJ2：写入换证链前先展示受影响记录；取消时 0 写入。
+    const confirmImpact = (preview: RelationImpactPreview) => new Promise<boolean>((resolve) => {
+        if (typeof document === "undefined") { resolve(false); return; }
+        const lines = preview.affected.slice(0, 12).map((entry) => {
+            const kind = entry.direction === "forward"
+                ? t("ledger.newCert")
+                : entry.direction === "backward"
+                    ? t("ledger.oldCert")
+                    : t("field.renewed_to");
+            return `<li><b>${esc(entry.title)}</b> <span class="ft__on-surface">${esc(kind)}</span></li>`;
+        }).join("");
+        const dlg = new DialogCls({
+            title: t("ledger.renewImpactTitle"),
+            content: `<div class="b3-dialog__content lv-dialog-col" id="lv-renew-impact">
+                <div>${esc(t("ledger.renewImpactBody").replace("${n}", String(preview.affected.length)))}</div>
+                <ul style="max-height:240px;overflow:auto;margin:8px 0 0;padding-left:18px;">${lines}</ul>
+            </div>
+            <div class="b3-dialog__action">
+                <button class="b3-button b3-button--cancel" id="lv-renew-impact-cancel">${esc(t("cancel"))}</button>
+                <button class="b3-button b3-button--text" id="lv-renew-impact-ok">${esc(t("ledger.renewImpactConfirm"))}</button>
+            </div>`,
+            width: "min(460px, 94vw)",
+        });
+        let settled = false;
+        const finish = (value: boolean, destroy: boolean) => {
+            if (settled) return;
+            settled = true;
+            if (destroy) dlg.destroy();
+            resolve(value);
+        };
+        bindDialogA11y({ dlg, onClose: () => finish(false, false) });
+        const cancelBtn = dlg.element.querySelector("#lv-renew-impact-cancel") as HTMLButtonElement | null;
+        const okBtn = dlg.element.querySelector("#lv-renew-impact-ok") as HTMLButtonElement | null;
+        if (cancelBtn) cancelBtn.onclick = () => finish(false, true);
+        if (okBtn) okBtn.onclick = () => finish(true, true);
+    });
+
     const linkBtn = () => {
         const isGuest = Boolean(plugin?.runtime?.guestModeActive);
         const btn = document.createElement("button");
@@ -78,6 +116,22 @@ export function renderRenewChainSection(options: RenewChainSectionOptions): void
                 b.onclick = async () => {
                     b.disabled = true;
                     try {
+                        const impact = previewRelationImpact({
+                            rows,
+                            keyID: relKey,
+                            sourceRowID: row.itemID,
+                            targetIDs: [r.itemID],
+                            titleKeyID: ref.columns?.name,
+                        });
+                        if (!impact.ok) {
+                            showMessageFn(impact.error || t("ledger.relationInvalid"), 6000, "error");
+                            b.disabled = false;
+                            return;
+                        }
+                        if (impact.affected.length > 0 && !(await confirmImpact(impact))) {
+                            b.disabled = false;
+                            return;
+                        }
                         await setCellResilient({
                             avID: ref.avId!,
                             keyID: relKey,

@@ -30,6 +30,7 @@ import {
     filterMemberMigrationPlan,
     normalizeMemberName,
     type MemberMigrationPlan,
+    type MemberRelationSite,
 } from "./plan";
 import {
     remapRowLogs,
@@ -59,12 +60,34 @@ export interface MemberMigrationSummary {
     runtimeReminderKeys: number;
 }
 
+export interface MemberRelationImpactSample {
+    rowItemID: string;
+    title: string;
+    targetIDs: string[];
+}
+
+export interface MemberRelationImpact {
+    moduleId: string;
+    keyID: string;
+    columnKey: string;
+    columnName?: string;
+    kind: "member" | "self" | "unknown";
+    cells: number;
+    rows: number;
+    samples: MemberRelationImpactSample[];
+    problems: string[];
+}
+
 export interface MemberMigrationInventory {
     plan: MemberMigrationPlan;
     summary: MemberMigrationSummary;
     warnings: string[];
     readErrors: string[];
     journal: MemberMigrationJournal | null;
+    /** GJ2：按台账/列汇总的关联影响（换证链、子配件等），供 Dry-Run 预览 */
+    relationImpacts: MemberRelationImpact[];
+    /** GJ2：失效/跨库/成环等必须阻断的关联问题（0 写入） */
+    relationProblems: string[];
     /** S1 只读；有读错误/阻断项时不可执行 */
     executable: boolean;
 }
@@ -138,6 +161,346 @@ function findMemberByName(
         .map((row) => ({ itemID: row.itemID }));
 }
 
+interface RelationPolicy {
+    columnKey: string;
+    columnName?: string;
+    isMember: boolean;
+    targetAvId: string;
+    targetAvBlockId?: string;
+    kind: "member" | "self";
+}
+
+function memberKeyIdMap(settings: HomeSettings, duplicates: Array<{ moduleId: string; duplicateKeyId: string }> = []): Map<string, Set<string>> {
+    const out = new Map<string, Set<string>>();
+    for (const [moduleId, ref] of Object.entries(settings.dbRefs ?? {})) {
+        const keyId = ref?.columns?.member;
+        if (keyId) out.set(moduleId, new Set([String(keyId)]));
+    }
+    for (const dup of duplicates) {
+        out.set(dup.moduleId, new Set([...(out.get(dup.moduleId) ?? []), dup.duplicateKeyId]));
+    }
+    return out;
+}
+
+function relationPolicy(
+    settings: HomeSettings,
+    site: { moduleId: string; avId: string; avBlockId?: string; keyID: string },
+    memberKeys: Map<string, Set<string>>,
+): RelationPolicy {
+    const ref = settings.dbRefs?.[site.moduleId];
+    const mapped = Object.entries(ref?.columns ?? {}).find(([, id]) => String(id) === String(site.keyID));
+    const isMember = memberKeys.get(site.moduleId)?.has(String(site.keyID)) ?? false;
+    const columnKey = isMember ? "member" : (mapped?.[0] ?? String(site.keyID));
+    const memberRef = settings.dbRefs?.members;
+    return {
+        columnKey,
+        columnName: mapped?.[0] ?? columnKey,
+        isMember,
+        targetAvId: isMember ? String(memberRef?.avId ?? "") : site.avId,
+        targetAvBlockId: isMember ? memberRef?.avBlockId : site.avBlockId,
+        kind: isMember ? "member" : "self",
+    };
+}
+
+async function readRelationAv(
+    host: MemberMigrationHost,
+    cache: Map<string, AvLedgerRaw | null>,
+    avId: string,
+    avBlockId?: string,
+): Promise<AvLedgerRaw | null> {
+    const key = `${avId}|${avBlockId ?? ""}`;
+    if (cache.has(key)) return cache.get(key) ?? null;
+    if (!avId) { cache.set(key, null); return null; }
+    try {
+        const raw = await host.readAv(avId, avBlockId);
+        const value = raw.complete ? raw : null;
+        cache.set(key, value);
+        return value;
+    } catch {
+        cache.set(key, null);
+        return null;
+    }
+}
+
+async function classifyMissingRelationIds(
+    host: MemberMigrationHost,
+    settings: HomeSettings,
+    missing: string[],
+    excludeAvIds: Set<string>,
+    cache: Map<string, AvLedgerRaw | null>,
+): Promise<Map<string, string>> {
+    const found = new Map<string, string>();
+    if (missing.length === 0) return found;
+    const wanted = new Set(missing);
+    for (const [moduleId, ref] of Object.entries(settings.dbRefs ?? {})) {
+        if (!ref?.avId || ref?.provisional || excludeAvIds.has(String(ref.avId))) continue;
+        const raw = await readRelationAv(host, cache, String(ref.avId), ref.avBlockId);
+        if (!raw) continue;
+        for (const row of raw.rows) {
+            if (!wanted.has(row.itemID) || found.has(row.itemID)) continue;
+            found.set(row.itemID, moduleId);
+        }
+        if (found.size === wanted.size) break;
+    }
+    return found;
+}
+
+function findRelationCycle(edges: Map<string, string[]>): string[] {
+    const state = new Map<string, 0 | 1 | 2>();
+    const stack: string[] = [];
+    const visit = (id: string): string[] => {
+        state.set(id, 1);
+        stack.push(id);
+        for (const next of edges.get(id) ?? []) {
+            if (next === id) return [...stack, next];
+            const status = state.get(next) ?? 0;
+            if (status === 1) {
+                const at = stack.indexOf(next);
+                return [...stack.slice(at >= 0 ? at : 0), next];
+            }
+            if (status === 0) {
+                const cycle = visit(next);
+                if (cycle.length > 0) return cycle;
+            }
+        }
+        stack.pop();
+        state.set(id, 2);
+        return [];
+    };
+    for (const id of edges.keys()) {
+        if ((state.get(id) ?? 0) !== 0) continue;
+        const cycle = visit(id);
+        if (cycle.length > 0) return cycle;
+    }
+    return [];
+}
+
+async function buildRelationImpacts(
+    host: MemberMigrationHost,
+    settings: HomeSettings,
+    sites: MemberRelationSite[],
+    plan: MemberMigrationPlan,
+): Promise<{ impacts: MemberRelationImpact[]; problems: string[]; readErrors: string[] }> {
+    const impacts: MemberRelationImpact[] = [];
+    const problems: string[] = [];
+    const readErrors: string[] = [];
+    const memberKeys = memberKeyIdMap(settings, plan.duplicateColumns);
+    const knownOldIds = new Set(collectOldIds(plan, settings));
+    const cache = new Map<string, AvLedgerRaw | null>();
+    const groups = new Map<string, MemberRelationSite[]>();
+    for (const site of sites) {
+        const key = `${site.moduleId}|${site.keyID}`;
+        groups.set(key, [...(groups.get(key) ?? []), site]);
+    }
+    for (const group of groups.values()) {
+        if (group.length === 0) continue;
+        const first = group[0];
+        const policy = relationPolicy(settings, first, memberKeys);
+        if (!policy.targetAvId) {
+            const problem = `关联 ${first.moduleId}.${policy.columnKey} 的目标台账未初始化，已阻断迁移`;
+            problems.push(problem);
+            impacts.push({
+                moduleId: first.moduleId,
+                keyID: first.keyID,
+                columnKey: policy.columnKey,
+                columnName: policy.columnName,
+                kind: policy.kind,
+                cells: group.length,
+                rows: new Set(group.map((site) => site.rowItemID)).size,
+                samples: [],
+                problems: [problem],
+            });
+            continue;
+        }
+        const target = await readRelationAv(host, cache, policy.targetAvId, policy.targetAvBlockId);
+        if (!target) {
+            const problem = `关联 ${first.moduleId}.${policy.columnKey} 的目标台账未完整读取，已阻断迁移`;
+            problems.push(problem);
+            readErrors.push(`${first.moduleId}.${policy.columnKey} 目标台账读取失败`);
+            impacts.push({
+                moduleId: first.moduleId,
+                keyID: first.keyID,
+                columnKey: policy.columnKey,
+                columnName: policy.columnName,
+                kind: policy.kind,
+                cells: group.length,
+                rows: new Set(group.map((site) => site.rowItemID)).size,
+                samples: [],
+                problems: [problem],
+            });
+            continue;
+        }
+        const live = new Set(target.rows.map((row) => row.itemID));
+        const groupMissing: string[] = [];
+        for (const site of group) {
+            for (const id of site.blockIDs) {
+                if (live.has(id)) continue;
+                if (policy.isMember && knownOldIds.has(id)) continue;
+                groupMissing.push(id);
+            }
+        }
+        const uniqueMissing = uniqueStrings(groupMissing);
+        const crossMap = uniqueMissing.length > 0
+            ? await classifyMissingRelationIds(host, settings, uniqueMissing, new Set([policy.targetAvId]), cache)
+            : new Map<string, string>();
+        const cross = uniqueMissing.filter((id) => crossMap.has(id));
+        const invalid = uniqueMissing.filter((id) => !crossMap.has(id));
+        const groupProblems: string[] = [];
+        if (cross.length > 0) {
+            const detail = cross.slice(0, 6).map((id) => `${id}（${crossMap.get(id)}）`).join("、");
+            groupProblems.push(`关联 ${first.moduleId}.${policy.columnKey} 存在跨库引用：${detail}${cross.length > 6 ? " 等" : ""}；已阻断迁移，避免把坏引用继续写入`);
+        }
+        if (invalid.length > 0) {
+            groupProblems.push(`关联 ${first.moduleId}.${policy.columnKey} 存在失效/已归档目标：${invalid.slice(0, 6).join("、")}${invalid.length > 6 ? " 等" : ""}；已阻断迁移，避免把坏引用继续写入`);
+        }
+        if (policy.kind === "self") {
+            const edges = new Map<string, string[]>();
+            for (const site of group) edges.set(site.rowItemID, [...site.blockIDs]);
+            const cycle = findRelationCycle(edges);
+            if (cycle.length > 0) {
+                groupProblems.push(`关联 ${first.moduleId}.${policy.columnKey} 存在循环：${cycle.slice(0, 8).join(" → ")}；已阻断迁移，禁止把成环的换证链落账`);
+            }
+        }
+        problems.push(...groupProblems);
+        const source = await readRelationAv(host, cache, first.avId, first.avBlockId);
+        const sourceRows = new Map((source?.rows ?? []).map((row) => [row.itemID, row]));
+        const samples: MemberRelationImpactSample[] = uniqueStrings(group.map((site) => site.rowItemID)).slice(0, 5).map((rowItemID) => {
+            const row = sourceRows.get(rowItemID);
+            const site = group.find((entry) => entry.rowItemID === rowItemID);
+            return {
+                rowItemID,
+                title: row && source ? rowName(row, source.columns) || rowItemID : rowItemID,
+                targetIDs: site ? [...site.blockIDs] : [],
+            };
+        });
+        impacts.push({
+            moduleId: first.moduleId,
+            keyID: first.keyID,
+            columnKey: policy.columnKey,
+            columnName: policy.columnName,
+            kind: policy.kind,
+            cells: group.length,
+            rows: new Set(group.map((site) => site.rowItemID)).size,
+            samples,
+            problems: groupProblems,
+        });
+    }
+    return { impacts, problems, readErrors };
+}
+
+/**
+ * GJ2：迁移执行/验真阶段的关联目标复检。
+ * pre：S3a 之前只复检非成员自关联，防止预览后目标被删/跨库/成环仍继续复制行；
+ * apply：S3b 写 relation 之前复检全部目标（成员新 ID 必须已在目标成员表）；
+ * verify：S4 提交 settings 之前再复检一次，失败则不提交。
+ */
+async function checkJournalRelations(
+    host: MemberMigrationHost,
+    settings: HomeSettings,
+    journal: MemberMigrationJournal,
+    stage: "pre" | "apply" | "verify",
+): Promise<{ problems: string[]; readErrors: string[] }> {
+    const problems: string[] = [];
+    const readErrors: string[] = [];
+    const memberKeys = memberKeyIdMap(settings, journal.duplicateColumns);
+    const cache = new Map<string, AvLedgerRaw | null>();
+    const groups = new Map<string, RelationRewriteRecord[]>();
+    for (const rewrite of journal.relationRewrites) {
+        const key = `${rewrite.site.avId}|${rewrite.site.avBlockId ?? ""}|${rewrite.site.keyID}`;
+        groups.set(key, [...(groups.get(key) ?? []), rewrite]);
+    }
+    for (const group of groups.values()) {
+        if (group.length === 0) continue;
+        const first = group[0].site;
+        const policy = relationPolicy(settings, first, memberKeys);
+        if (stage === "pre" && policy.isMember) continue;
+        if (!policy.targetAvId) {
+            problems.push(`关联 ${first.moduleId}.${policy.columnKey} 的目标台账未初始化，已阻断迁移`);
+            continue;
+        }
+        const target = await readRelationAv(host, cache, policy.targetAvId, policy.targetAvBlockId);
+        if (!target) {
+            problems.push(`关联 ${first.moduleId}.${policy.columnKey} 的目标台账未完整读取，已阻断迁移`);
+            readErrors.push(`${first.moduleId}.${policy.columnKey}`);
+            continue;
+        }
+        const live = new Set(target.rows.map((row) => row.itemID));
+        const missing = uniqueStrings(group.flatMap((rewrite) => rewrite.after.filter((id) => !live.has(id))));
+        if (missing.length > 0) {
+            const cross = await classifyMissingRelationIds(host, settings, missing, new Set([policy.targetAvId]), cache);
+            const crossIds = missing.filter((id) => cross.has(id));
+            const invalid = missing.filter((id) => !cross.has(id));
+            if (crossIds.length > 0) {
+                problems.push(`关联 ${first.moduleId}.${policy.columnKey} 存在跨库目标：${crossIds.slice(0, 6).join("、")}；已停止，未继续写 relation`);
+            }
+            if (invalid.length > 0) {
+                problems.push(`关联 ${first.moduleId}.${policy.columnKey} 的目标已删除或归档：${invalid.slice(0, 6).join("、")}；已停止，未继续写 relation`);
+            }
+        }
+        if (policy.kind === "self") {
+            const source = await readRelationAv(host, cache, first.avId, first.avBlockId);
+            const edges = new Map<string, string[]>();
+            for (const row of source?.rows ?? []) edges.set(row.itemID, cellBlockIds(row.cells?.[first.keyID]));
+            for (const rewrite of group) edges.set(rewrite.site.rowItemID, [...rewrite.after]);
+            const cycle = findRelationCycle(edges);
+            if (cycle.length > 0) {
+                problems.push(`关联 ${first.moduleId}.${policy.columnKey} 会形成循环：${cycle.slice(0, 8).join(" → ")}；已停止，未继续写 relation`);
+            }
+        }
+    }
+    return { problems: uniqueStrings(problems), readErrors: uniqueStrings(readErrors) };
+}
+
+/**
+ * S3 之前复检“当前库里所有非空 relation”，不依赖 journal 只记录成员站点的局限。
+ * 预览后目标被删、跨库或成环时在这里 0 写入拦截；续跑时也使用当前 journal 的旧 ID 白名单。
+ */
+async function validateLiveRelations(
+    host: MemberMigrationHost,
+    settings: HomeSettings,
+    journal: MemberMigrationJournal,
+): Promise<{ problems: string[]; readErrors: string[] }> {
+    if (!host.scanRelationCells) return { problems: [], readErrors: [] };
+    let scan: { sites: MemberRelationSite[]; readErrors: string[] };
+    try {
+        scan = await host.scanRelationCells();
+    } catch (error) {
+        return {
+            problems: [`关联只读盘点失败，已阻断迁移：${error instanceof Error ? error.message : String(error)}`],
+            readErrors: [],
+        };
+    }
+    const preview = journal.moves.map((move) => ({ oldAvId: move.oldAvId, oldItemID: move.oldItemID, name: move.name }));
+    const seenOldIds = new Set(preview.map((item) => item.oldItemID));
+    // 未勾选的历史行仍是合法的旧引用：把来源 AV 的全部旧行纳入白名单，避免误判失效。
+    for (const avId of uniqueStrings(journal.sourceAvIds)) {
+        try {
+            const raw = await host.readAv(avId);
+            if (!raw.complete) continue;
+            for (const row of raw.rows) {
+                if (!row.itemID || seenOldIds.has(row.itemID)) continue;
+                seenOldIds.add(row.itemID);
+                preview.push({ oldAvId: avId, oldItemID: row.itemID, name: rowName(row, raw.columns) });
+            }
+        } catch {
+            // 读不到旧 AV 时由后续关联校验决定是否阻断
+        }
+    }
+    const pseudoPlan = {
+        preview,
+        remaps: journal.remaps,
+        duplicateColumns: journal.duplicateColumns.map((dup) => ({
+            moduleId: dup.moduleId,
+            duplicateKeyId: dup.duplicateKeyId,
+        })),
+    } as MemberMigrationPlan;
+    const result = await buildRelationImpacts(host, settings, scan.sites, pseudoPlan);
+    return {
+        problems: uniqueStrings(result.problems),
+        readErrors: uniqueStrings([...scan.readErrors, ...result.readErrors]),
+    };
+}
+
 async function saveJournal(host: MemberMigrationHost, journal: MemberMigrationJournal, patch: Partial<MemberMigrationJournal> = {}): Promise<MemberMigrationJournal> {
     const next: MemberMigrationJournal = {
         ...journal,
@@ -178,6 +541,20 @@ export async function inspectMemberMigration(
         plan.blockers.push(`以下台账无法完整读取，迁移会漏改引用：${scan.readErrors.join("；")}`);
         plan.executable = false;
     }
+    // GJ2：S1 同时只读盘点非成员关联（换证链/子配件），让用户在变更主项前看到影响面；
+    // 失效、跨库、成环等任一问题直接阻断，绝不带着坏引用进入 S2/S3。
+    const allScan = host.scanRelationCells
+        ? await host.scanRelationCells()
+        : { sites: scan.sites, readErrors: [] };
+    const relation = await buildRelationImpacts(host, settings, allScan.sites, plan);
+    const relationReadErrors = uniqueStrings([...scan.readErrors, ...allScan.readErrors, ...relation.readErrors]);
+    for (const error of uniqueStrings([...allScan.readErrors, ...relation.readErrors])) {
+        if (!scan.readErrors.includes(error)) plan.blockers.push(`关联只读盘点失败：${error}`);
+    }
+    if (relation.problems.length > 0) {
+        plan.blockers.push(...uniqueStrings(relation.problems));
+        plan.executable = false;
+    }
 
     const rowlog = await host.rowLogSummary();
     const runtime = await host.loadRuntime();
@@ -208,9 +585,11 @@ export async function inspectMemberMigration(
         plan,
         summary,
         warnings: [...warnings, ...plan.warnings],
-        readErrors: scan.readErrors,
+        readErrors: relationReadErrors,
         journal,
-        executable: plan.executable && !journalBlocksNewRun,
+        relationImpacts: relation.impacts,
+        relationProblems: uniqueStrings(relation.problems),
+        executable: plan.executable && relation.problems.length === 0 && relationReadErrors.length === 0 && !journalBlocksNewRun,
     };
 }
 
@@ -363,6 +742,21 @@ export async function executeMemberMigration(
         let rewrittenCells = 0;
         let mergedDuplicateCells = 0;
 
+        // GJ2：S3a 之前先复检当前库的全部非成员关联（换证链等），预览后目标被删/跨库/成环时 0 写入。
+        const settingsNow = host.loadSettings();
+        const preRelation = await checkJournalRelations(host, settingsNow, journal, "pre");
+        const liveRelation = await validateLiveRelations(host, settingsNow, journal);
+        const preProblems = uniqueStrings([
+            ...preRelation.problems,
+            ...preRelation.readErrors,
+            ...liveRelation.problems,
+            ...liveRelation.readErrors,
+        ]);
+        if (preProblems.length > 0) {
+            journal = await saveJournal(host, journal, { error: preProblems.join("；") });
+            throw new Error(`关联预检失败，0 写入：${preProblems.join("；")}`);
+        }
+
         // ── S3a：把历史成员行复制进目标 AV（保留 itemID 优先；换 ID 立即进 IdRemapTable） ──
         if (journal.phase === "backed_up" || journal.phase === "applying_rows") {
             journal = await saveJournal(host, journal, { phase: "applying_rows" });
@@ -453,6 +847,14 @@ export async function executeMemberMigration(
                 // 单表读取失败属于安全风险，不允许带着未知引用继续
                 journal = await saveJournal(host, journal, { error: String(error instanceof Error ? error.message : error) });
                 throw new Error(`relation 复查失败，已停止：${error instanceof Error ? error.message : String(error)}`);
+            }
+            // GJ2：写 relation 之前复检全部目标（含成员新 ID），任何失效/跨库/成环都不落账。
+            const applyRelation = await checkJournalRelations(host, host.loadSettings(), journal, "apply");
+            if (applyRelation.problems.length > 0 || applyRelation.readErrors.length > 0) {
+                journal = await saveJournal(host, journal, {
+                    error: [...applyRelation.problems, ...applyRelation.readErrors].join("；"),
+                });
+                throw new Error(`S3 relation 目标复检失败，未继续写入：${[...applyRelation.problems, ...applyRelation.readErrors].join("；")}`);
             }
             for (const group of groupSites(journal.relationRewrites).values()) {
                 const pending = group.filter((rewrite) => !rewrite.done);
@@ -700,6 +1102,14 @@ async function verifyMemberMigration(
                 errors.push(`relation ${rewrite.site.moduleId}.${rewrite.site.keyID}@${rewrite.site.rowItemID} 仍残留旧 ID`);
             }
         }
+    }
+
+    // GJ2：回读验真同时确认每个 relation 目标仍真实存在；目标在迁移中被删/跨库/成环则
+    // relationOk=false，绝不提交 settings 指针。
+    const relationTargets = await checkJournalRelations(host, host.loadSettings(), journal, "verify");
+    if (relationTargets.problems.length > 0 || relationTargets.readErrors.length > 0) {
+        relationOk = false;
+        errors.push(...relationTargets.problems, ...relationTargets.readErrors.map((item) => `关联目标台账读取失败：${item}`));
     }
 
     const runtime = await host.loadRuntime();

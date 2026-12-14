@@ -227,6 +227,48 @@ export function createMemberMigrationHost(plugin: Plugin): MemberMigrationHost {
         return out;
     };
 
+    /** GJ2：只读扫描全部非空 relation 单元格（含换证链等非成员关联）。 */
+    const scanAllRelationCells = async (): Promise<{ sites: MemberRelationSite[]; readErrors: string[] }> => {
+        const sites: MemberRelationSite[] = [];
+        const readErrors: string[] = [];
+        const refs = Object.entries(settings()?.dbRefs ?? {}).filter(([, ref]) => Boolean(ref?.avId) && !ref?.provisional);
+        let cursor = 0;
+        const worker = async () => {
+            while (true) {
+                const index = cursor++;
+                if (index >= refs.length) return;
+                const [moduleId, ref] = refs[index];
+                let read: Awaited<ReturnType<typeof renderLedgerAll>>;
+                try {
+                    read = await renderLedgerAll(ref.avId!, 200, ref.avBlockId ? { blockID: ref.avBlockId } : undefined);
+                } catch (error) {
+                    readErrors.push(`${moduleId}（${error instanceof Error ? error.message : String(error)}）`);
+                    continue;
+                }
+                if (!read.complete) {
+                    readErrors.push(`${moduleId}（读取不完整）`);
+                    continue;
+                }
+                for (const row of read.rows) {
+                    for (const [keyID, cell] of Object.entries(row.cells ?? {})) {
+                        const blockIDs = (cell as any)?.relation?.blockIDs;
+                        if (!Array.isArray(blockIDs) || blockIDs.length === 0) continue;
+                        sites.push({
+                            moduleId,
+                            avId: ref.avId!,
+                            avBlockId: ref.avBlockId,
+                            rowItemID: row.itemID,
+                            keyID,
+                            blockIDs: blockIDs.map(String),
+                        });
+                    }
+                }
+            }
+        };
+        await Promise.all(Array.from({ length: Math.min(4, refs.length) }, () => worker()));
+        return { sites, readErrors };
+    };
+
     return {
         now: () => Date.now(),
         deviceId: () => {
@@ -297,47 +339,14 @@ export function createMemberMigrationHost(plugin: Plugin): MemberMigrationHost {
         },
         scanRelationSites: async (ids) => {
             const wanted = new Set((ids ?? []).map(String).filter(Boolean));
-            const sites: MemberRelationSite[] = [];
-            const readErrors: string[] = [];
-            if (wanted.size === 0) return { sites, readErrors };
-            const refs = Object.entries(settings()?.dbRefs ?? {}).filter(([, ref]) => Boolean(ref?.avId) && !ref?.provisional);
-            let cursor = 0;
-            const worker = async () => {
-                while (true) {
-                    const index = cursor++;
-                    if (index >= refs.length) return;
-                    const [moduleId, ref] = refs[index];
-                    let read: Awaited<ReturnType<typeof renderLedgerAll>>;
-                    try {
-                        read = await renderLedgerAll(ref.avId!, 200, ref.avBlockId ? { blockID: ref.avBlockId } : undefined);
-                    } catch (error) {
-                        readErrors.push(`${moduleId}（${error instanceof Error ? error.message : String(error)}）`);
-                        continue;
-                    }
-                    if (!read.complete) {
-                        readErrors.push(`${moduleId}（读取不完整）`);
-                        continue;
-                    }
-                    for (const row of read.rows) {
-                        for (const [keyID, cell] of Object.entries(row.cells ?? {})) {
-                            const blockIDs = (cell as any)?.relation?.blockIDs;
-                            if (!Array.isArray(blockIDs) || blockIDs.length === 0) continue;
-                            if (!blockIDs.some((id) => typeof id === "string" && wanted.has(id))) continue;
-                            sites.push({
-                                moduleId,
-                                avId: ref.avId!,
-                                avBlockId: ref.avBlockId,
-                                rowItemID: row.itemID,
-                                keyID,
-                                blockIDs: blockIDs.map(String),
-                            });
-                        }
-                    }
-                }
+            if (wanted.size === 0) return { sites: [], readErrors: [] };
+            const all = await scanAllRelationCells();
+            return {
+                sites: all.sites.filter((site) => site.blockIDs.some((id) => wanted.has(id))),
+                readErrors: all.readErrors,
             };
-            await Promise.all(Array.from({ length: Math.min(4, refs.length) }, () => worker()));
-            return { sites, readErrors };
         },
+        scanRelationCells: scanAllRelationCells,
         scanDuplicateMemberColumns,
         copyMemberRows: async ({ target, source, rowItemIDs }) => {
             const sourceRead = await readAv(source.avId, source.avBlockId);

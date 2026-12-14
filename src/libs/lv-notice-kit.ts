@@ -2460,25 +2460,11 @@ function getSurfaceStack(): LvSurfaceHandle[] {
         window.addEventListener("keydown", (e: KeyboardEvent) => {
             if (e.isComposing || e.keyCode === 229) return;
             if (e.key !== "Escape") return;
-            const stack = window.__LV_SURFACE_STACK__;
-            if (!stack || stack.length === 0) return;
-            const hasHigherSurface = stack.some((s) => getSurfaceTierPriority(s) > 100);
-            const ordered = [...stack].sort((a, b) => getSurfaceTierPriority(a) - getSurfaceTierPriority(b));
-            for (let i = ordered.length - 1; i >= 0; i--) {
-                const item = ordered[i];
-                if (!item) continue;
-                if (hasHigherSurface && getSurfaceTierPriority(item) <= 100) continue;
-                const handled = item.dismiss();
-                if (handled !== false) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    (e as any).stopImmediatePropagation?.();
-                    if (handled !== "keep") {
-                        const curIdx = stack.indexOf(item);
-                        if (curIdx >= 0) stack.splice(curIdx, 1);
-                    }
-                    break;
-                }
+            if (!window.__LV_SURFACE_STACK__?.length) return;
+            if (lvSurfaceStack.dismissTop()) {
+                e.preventDefault();
+                e.stopPropagation();
+                (e as any).stopImmediatePropagation?.();
             }
         }, true);
     }
@@ -2490,15 +2476,30 @@ export const lvSurfaceStack = {
         const stack = getSurfaceStack(), idx = stack.findIndex(s => s.id === handle.id);
         if (idx >= 0) stack.splice(idx, 1);
         const prio = getSurfaceTierPriority(handle);
-        let at = stack.length;
+        let at = 0;
         for (let i = stack.length - 1; i >= 0; i--) {
             if (getSurfaceTierPriority(stack[i]!) <= prio) { at = i + 1; break; }
-            if (i === 0) at = 0;
         }
         stack.splice(at, 0, handle);
         return () => this.pop(handle.id);
     },
     pop(id: string): void { const s = getSurfaceStack(), i = s.findIndex(x => x.id === id); if (i >= 0) s.splice(i, 1); },
+    dismissTop(): boolean {
+        const stack = getSurfaceStack(), hasHigherSurface = stack.some((s) => getSurfaceTierPriority(s) > 100);
+        const ordered = [...stack].sort((a, b) => getSurfaceTierPriority(a) - getSurfaceTierPriority(b));
+        for (let i = ordered.length - 1; i >= 0; i--) {
+            const item = ordered[i]!;
+            if (hasHigherSurface && getSurfaceTierPriority(item) <= 100) continue;
+            const handled = item.dismiss();
+            if (handled === false) continue;
+            if (handled !== "keep") {
+                const curIdx = stack.indexOf(item);
+                if (curIdx >= 0) stack.splice(curIdx, 1);
+            }
+            return true;
+        }
+        return false;
+    },
     top(): LvSurfaceHandle | undefined {
         const s = getSurfaceStack();
         return s.reduce<LvSurfaceHandle | undefined>((b, c) => (!b || getSurfaceTierPriority(c) >= getSurfaceTierPriority(b) ? c : b), undefined);

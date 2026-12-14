@@ -18,8 +18,8 @@ import { invalidateSharedLedgerCache } from "./ledger-read-cache";
 import {
     bindEncryptedNotebookGate,
     createEncryptedNotebookGate,
-    assertBlockAcceptsTags,
-    assertNotebookAcceptsTags,
+    assertBlockAcceptsWrite,
+    assertNotebookAcceptsWrite,
 } from "./encrypted-notebook";
 
 export const MAX_AV_BATCH_SIZE = 20;
@@ -106,6 +106,29 @@ bindEncryptedNotebookGate(createEncryptedNotebookGate({
     blockNotebooks: (ids) => lookupBlockNotebooks(ids),
 }));
 
+/**
+ * GH6：属性视图写入前按 AV 载体块解析所属笔记本；命中加密本（含已解锁）即抛错。
+ * 查不到载体（新建 AV、索引未就绪）时保持旧行为放行，不缓存坏结果。
+ */
+const avNotebookBoxCache = new Map<string, string>();
+async function assertAvAcceptsWrite(avID: string, options?: RequestOptions): Promise<void> {
+    const id = String(avID ?? "").trim();
+    if (!/^\d{14}-[a-z0-9]{7}$/i.test(id)) return;
+    let box = avNotebookBoxCache.get(id) ?? "";
+    if (!box) {
+        const rows = await sql<{ box?: string }>(
+            `SELECT box FROM blocks WHERE type = 'av' AND markdown LIKE '%data-av-id="${id}"%' LIMIT 1`,
+            options,
+        ).catch(() => []);
+        box = String(rows?.[0]?.box ?? "").trim();
+        if (box) {
+            if (avNotebookBoxCache.size >= 500) avNotebookBoxCache.clear();
+            avNotebookBoxCache.set(id, box);
+        }
+    }
+    if (box) await assertNotebookAcceptsWrite(box);
+}
+
 export function getNotebookConf(
     notebook: string,
     options?: RequestOptions,
@@ -163,8 +186,8 @@ export function docIdFromCreateResponse(data: unknown): string {
 
 /** path 为 hpath；返回 docID */
 export async function createDocWithMd(notebook: string, hpath: string, markdown: string, options?: RequestOptions): Promise<string> {
-    // 3.9 加密笔记本准入：正文带内联标签时内核会拒绝整篇创建，先给可读提示。
-    await assertNotebookAcceptsTags(notebook, markdown);
+    // 3.9 加密笔记本准入（GH6）：任何建文都先判定目标本，命中加密本（含已解锁）0 写。
+    await assertNotebookAcceptsWrite(notebook);
     const data = await post<unknown>("/api/filetree/createDocWithMd", { notebook, path: hpath, markdown }, options);
     const docId = docIdFromCreateResponse(data);
     if (!docId) {
@@ -177,8 +200,9 @@ export function getHPathByID(id: string, options?: RequestOptions): Promise<stri
     return post<string>("/api/filetree/getHPathByID", { id }, options);
 }
 
-export function removeDoc(notebook: string, path: string, options?: RequestOptions): Promise<void> {
-    return post("/api/filetree/removeDoc", { notebook, path }, options);
+export async function removeDoc(notebook: string, path: string, options?: RequestOptions): Promise<void> {
+    await assertNotebookAcceptsWrite(notebook);
+    await post("/api/filetree/removeDoc", { notebook, path }, options);
 }
 
 // ── 块与数据库（av）─────────────────────────────────────────
@@ -209,18 +233,23 @@ export function getBlockAttrs(id: string, options?: RequestOptions): Promise<Rec
     return post<Record<string, string> | null>("/api/attr/getBlockAttrs", { id }, options);
 }
 
-export function setBlockAttrs(id: string, attrs: Record<string, string | null>, options?: RequestOptions): Promise<void> {
-    return post("/api/attr/setBlockAttrs", { id, attrs }, options);
+export async function setBlockAttrs(id: string, attrs: Record<string, string | null>, options?: RequestOptions): Promise<void> {
+    await assertBlockAcceptsWrite(id);
+    await post("/api/attr/setBlockAttrs", { id, attrs }, options);
 }
 
-export function batchSetBlockAttrs(
+export async function batchSetBlockAttrs(
     blockAttrs: Array<{ id: string; attrs: Record<string, string | null> }>,
     options?: RequestOptions,
 ): Promise<void> {
-    return post("/api/attr/batchSetBlockAttrs", { blockAttrs }, options);
+    for (const entry of blockAttrs) {
+        await assertBlockAcceptsWrite(String(entry?.id ?? ""));
+    }
+    await post("/api/attr/batchSetBlockAttrs", { blockAttrs }, options);
 }
 
-export function deleteBlock(id: string, options?: RequestOptions): Promise<unknown> {
+export async function deleteBlock(id: string, options?: RequestOptions): Promise<unknown> {
+    await assertBlockAcceptsWrite(id);
     return post("/api/block/deleteBlock", { id }, { ...options, retries: 0 });
 }
 
@@ -432,34 +461,34 @@ function extractBlockOpId(d: any): string {
 
 /** 插入 markdown 块，返回新块 ID */
 export async function insertBlock(parentID: string, markdown: string, options?: RequestOptions): Promise<string> {
-    // 3.9 加密笔记本准入：带 `#标签#` 的块写入会被内核拒绝，先给可读提示。
-    await assertBlockAcceptsTags(parentID, markdown);
+    // 3.9 加密笔记本准入（GH6）：任何内容写入都先判定宿主块，命中加密本（含已解锁）0 写。
+    await assertBlockAcceptsWrite(parentID);
     const d = await post<any>("/api/block/insertBlock", { dataType: "markdown", parentID, data: markdown }, { ...options, retries: 0 });
     return extractBlockOpId(d);
 }
 
 /** 在文档末尾追加 markdown 块，返回新块 ID */
 export async function appendBlock(parentID: string, markdown: string, options?: RequestOptions): Promise<string> {
-    await assertBlockAcceptsTags(parentID, markdown);
+    await assertBlockAcceptsWrite(parentID);
     const d = await post<any>("/api/block/appendBlock", { dataType: "markdown", parentID, data: markdown }, { ...options, retries: 0 });
     return extractBlockOpId(d);
 }
 
 /** 在文档末尾原子追加 DOM 块，返回操作结果（含真实 node id） */
 export async function appendBlockDom(parentID: string, domHtml: string, options?: RequestOptions): Promise<any> {
-    await assertBlockAcceptsTags(parentID, domHtml);
+    await assertBlockAcceptsWrite(parentID);
     return post<any>("/api/block/appendBlock", { dataType: "dom", parentID, data: domHtml }, { ...options, retries: 0 });
 }
 
 /** 原地更新指定块 ID 的 markdown 内容 */
 export async function updateBlock(id: string, markdown: string, options?: RequestOptions): Promise<void> {
-    await assertBlockAcceptsTags(id, markdown);
+    await assertBlockAcceptsWrite(id);
     await post("/api/block/updateBlock", { dataType: "markdown", id, data: markdown }, options);
 }
 
 /** 原地更新指定块 ID 的 DOM 内容 */
 export async function updateBlockDom(id: string, domHtml: string, options?: RequestOptions): Promise<void> {
-    await assertBlockAcceptsTags(id, domHtml);
+    await assertBlockAcceptsWrite(id);
     await post("/api/block/updateBlock", { dataType: "dom", id, data: domHtml }, options);
 }
 
@@ -544,6 +573,7 @@ export async function addAttributeViewColumn(avID: string, col: AvColumnSpec, op
     if (col.type === "relation" && col.relationTargetAvID) {
         payload.relation = { avID: col.relationTargetAvID, isTwoWay: false, backKeyID: "" };
     }
+    await assertAvAcceptsWrite(avID, options);
     await post("/api/av/addAttributeViewKey", payload, options);
     if ((col.type === "select" || col.type === "mSelect") && col.options?.length) {
         await syncAttributeViewColumnOptions(avID, keyID, col.options, options);
@@ -560,6 +590,7 @@ export async function appendAttributeViewDetachedBlocksWithValues(
     blocksValues: Array<Array<Record<string, unknown>>>,
     options?: RequestOptions,
 ): Promise<unknown> {
+    await assertAvAcceptsWrite(avID, options);
     const res = await post("/api/av/appendAttributeViewDetachedBlocksWithValues", { avID, blocksValues }, { ...options, retries: 0 });
     invalidateSharedLedgerCache(avID);
     return res;
@@ -830,6 +861,7 @@ export async function addDetachedRow(avID: string, content: string, options?: Re
     let d: any;
     try {
         if (identity) identity.submitted = true;
+        await assertAvAcceptsWrite(avID, options);
         d = await post<any>("/api/av/addAttributeViewBlocks", {
             avID, blockID: blockID ?? "", srcs: [{ blockID: "", content, isDetached: true, itemID: desiredItemID, id: desiredItemID }],
         }, { ...options, retries: 0 });
@@ -926,6 +958,7 @@ async function renderRowIDs(avID: string, options?: RequestOptions & { blockID?:
 /** 删除 av 行（同时清理 AV 绑定关系与非主列孤儿细胞；2026-10-03 真机确认参数名为 srcIDs） */
 export async function removeLedgerRows(avID: string, rowIDs: string[], options?: RequestOptions): Promise<void> {
     if (!avID || !Array.isArray(rowIDs) || rowIDs.length === 0) return;
+    await assertAvAcceptsWrite(avID, options);
     await post("/api/av/removeAttributeViewBlocks", { avID, srcIDs: rowIDs }, options);
     invalidateSharedLedgerCache(avID);
 }
@@ -961,12 +994,12 @@ export async function batchReplaceAttributeViewBlocks(
             }
         }
     }
+    await assertAvAcceptsWrite(avID, options);
     const res = await post(
         "/api/av/batchReplaceAttributeViewBlocks",
         { avID, isDetached, oldNew },
         { ...options, retries: options?.retries ?? 0 },
-    );
-    invalidateSharedLedgerCache(avID);
+    );    invalidateSharedLedgerCache(avID);
     return res;
 }
 
@@ -995,6 +1028,7 @@ export async function addBoundRows(
             ...(s.itemID ? { itemID: s.itemID } : {}),
         };
     });
+    await assertAvAcceptsWrite(avID, options);
     await post<unknown>(
         "/api/av/addAttributeViewBlocks",
         { avID, blockID: options?.blockID ?? "", srcs: payloadSrcs },
@@ -1071,6 +1105,7 @@ export async function setCell(avID: string, keyID: string, itemID: string, value
         }
     }
 
+    await assertAvAcceptsWrite(avID, requestOptions);
     await post("/api/av/setAttributeViewBlockAttr", { avID, keyID, itemID, value: payloadValue }, requestOptions);
     invalidateSharedLedgerCache(avID);
 }

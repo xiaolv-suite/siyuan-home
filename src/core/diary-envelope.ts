@@ -31,7 +31,7 @@ import {
     KernelError,
     type NotebookInfo,
 } from "./siyuan";
-import { assertBlockAcceptsTags } from "./encrypted-notebook";
+import { assertBlockAcceptsWrite } from "./encrypted-notebook";
 import {
     ensureXiaolvDiaryZone,
     findTodayDailyNoteProbe,
@@ -503,13 +503,13 @@ export function createSiyuanDiaryTransport(plugin?: { data?: Record<string, unkn
         appendBlock: (parentID, data, dataType) =>
             dataType === "dom"
                 ? appendBlockDom(parentID, data)
-                : assertBlockAcceptsTags(parentID, data).then(() =>
+                : assertBlockAcceptsWrite(parentID).then(() =>
                       import("./siyuan-transport").then((m) =>
                           m.post<any>("/api/block/appendBlock", { dataType: "markdown", parentID, data }, { retries: 0 }),
                       ),
                   ),
         insertBlock: (previousID, data, dataType, parentID) =>
-            assertBlockAcceptsTags(parentID || previousID, data).then(() =>
+            assertBlockAcceptsWrite(parentID || previousID).then(() =>
                 import("./siyuan-transport").then((m) =>
                     m.post<any>(
                         "/api/block/insertBlock",

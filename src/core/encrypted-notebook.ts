@@ -87,20 +87,35 @@ export function encryptedNotebookBlockedMessage(
 
 /* ---------- 写入口卫兵：目标加密本时抛 EncryptedNotebookError ---------- */
 
-/** 写入口卫兵：目标笔记本是加密本时抛 EncryptedNotebookError。 */
-export async function assertNotebookAcceptsAssets(notebookID: string): Promise<void> {
+/**
+ * 通用写入卫兵（GH6）：任何内容写入前都判定目标笔记本，命中加密本（含已解锁）即抛错。
+ * 旧实现只在正文带 `#标签#` 时才判定，导致无标签的台账/正文可写进已解锁的加密本。
+ */
+export async function assertNotebookAcceptsWrite(notebookID: string): Promise<void> {
     if (!notebookID || !defaultGate) return;
     const hit = await defaultGate.checkNotebook(notebookID);
     if (!hit.ok) throw new EncryptedNotebookError(hit.names[0] || hit.notebookIDs[0], undefined, hit.notebookIDs);
 }
 
-/** 建文档卫兵：正文带 `#标签#` 且目标笔记本是加密本时抛错；不带标签的建文档放行。 */
+/** 写入口卫兵：目标笔记本是加密本时抛 EncryptedNotebookError。 */
+export async function assertNotebookAcceptsAssets(notebookID: string): Promise<void> {
+    await assertNotebookAcceptsWrite(notebookID);
+}
+
+/** 通用块卫兵（GH6）：块落在加密本（含已解锁）时抛错，与写入内容是否带标签无关。 */
+export async function assertBlockAcceptsWrite(blockID: string): Promise<void> {
+    if (!blockID || !defaultGate) return;
+    const hit = await defaultGate.checkBlocks([blockID]);
+    if (!hit.ok) throw new EncryptedNotebookError(hit.names[0] || hit.notebookIDs[0], undefined, hit.notebookIDs);
+}
+
+/** 标签专项卫兵（保留兼容）：仅当正文带 `#标签#` 时判定；通用写入口请用 assertNotebookAcceptsWrite。 */
 export async function assertNotebookAcceptsTags(notebookID: string, markdown: string | null | undefined): Promise<void> {
     if (!notebookID || !defaultGate || !containsSiyuanTag(markdown)) return;
     await assertNotebookAcceptsAssets(notebookID);
 }
 
-/** 写入口卫兵：块落在加密本内且本次写入带标签时抛错；不带标签的普通写入放行。 */
+/** 标签专项块卫兵（保留兼容）：仅当本次写入带标签时判定；通用写入口请用 assertBlockAcceptsWrite。 */
 export async function assertBlockAcceptsTags(blockID: string, markdown: string | null | undefined): Promise<void> {
     if (!blockID || !defaultGate || !containsSiyuanTag(markdown)) return;
     const hit = await defaultGate.checkBlocks([blockID]);

@@ -26,6 +26,7 @@ import { normalizeLifelogTime } from "./format";
 import { loadRowLogs, setRowLogSyncHook, type LogKind, type RowLog, type RowLogs } from "./rowlog";
 import { localDateKey } from "./hub/rule";
 import { withDocLock } from "@/libs/notice";
+import { assertBlockAcceptsWrite } from "./encrypted-notebook";
 import type { FamilyMember } from "@/types";
 
 export const DAILY_JOURNAL_TITLE = "日常流水与备忘";
@@ -1058,14 +1059,14 @@ export async function deleteMemoFromDailyNote(_plugin: any, memoId: string): Pro
     try {
         const cleanId = String(memoId || "").replace(/^adhoc::/, "").trim();
         if (!cleanId) return false;
-        const { sql, post } = await import("@/core/siyuan");
+        const { sql, deleteBlock: deleteBlockSafe } = await import("@/core/siyuan");
         const safeMemoId = cleanId.replace(/'/g, "''");
         const rows = await sql<Array<{ id: string; root_id?: string }>>(
             `SELECT id, root_id FROM blocks WHERE instr(ial, 'custom-lvhome-memo="${safeMemoId}"') > 0 LIMIT 1`
         ).catch(() => []);
         const blockId = Array.isArray(rows) && rows[0]?.id ? rows[0].id : null;
         if (blockId) {
-            await post("/api/block/deleteBlock", { id: blockId }).catch(() => undefined);
+            await deleteBlockSafe(blockId).catch(() => undefined);
             return true;
         }
         return false;
@@ -1286,6 +1287,7 @@ export async function appendMemoToDailyNote(
             let insData: any;
             let insertErr: unknown = null;
             try {
+                await assertBlockAcceptsWrite(ensured.docId);
                 insData = await post<any>("/api/block/insertBlock", {
                     dataType: "markdown",
                     previousID: zone.anchorBlockId,

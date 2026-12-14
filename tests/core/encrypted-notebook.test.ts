@@ -11,7 +11,7 @@ import {
     isEncryptedNotebookError,
     notebookIDOfAssetPath,
 } from "@/core/encrypted-notebook";
-import { appendBlock, createDocWithMd, getImageOCRText, recognizeAsset, setTransport } from "@/core/siyuan";
+import { addAttributeViewColumn, appendBlock, createDocWithMd, deleteBlock, getImageOCRText, recognizeAsset, removeDoc, setBlockAttrs, setTransport } from "@/core/siyuan";
 
 const ENC = "20261101000000-box0001";
 
@@ -117,11 +117,19 @@ describe("写入口卫兵（内核传输 mock）", () => {
         setTransport(async (endpoint, payload: any) => {
             calls.push(endpoint);
             if (endpoint === "/api/notebook/lsNotebooks") {
-                return { code: 0, msg: "", data: { notebooks: [{ id: ENC, name: "私密本", closed: false, encrypted: true }] } };
+                return { code: 0, msg: "", data: { notebooks: [
+                    { id: ENC, name: "私密本", closed: false, encrypted: true },
+                    { id: "box-plain", name: "工作", closed: false, encrypted: false },
+                ] } };
             }
             if (endpoint === "/api/query/sql") {
-                const rows = String(payload?.stmt ?? "").includes("doc-enc") ? [{ id: "doc-enc", box: ENC }] : [];
-                return { code: 0, msg: "", data: rows };
+                const stmt = String(payload?.stmt ?? "");
+                if (stmt.includes("type = 'av'")) {
+                    return { code: 0, msg: "", data: stmt.includes("20261101000000-avenc01") ? [{ id: "avblk-enc", box: ENC }] : [] };
+                }
+                if (stmt.includes("doc-enc")) return { code: 0, msg: "", data: [{ id: "doc-enc", box: ENC }] };
+                if (stmt.includes("doc-plain")) return { code: 0, msg: "", data: [{ id: "doc-plain", box: "box-plain" }] };
+                return { code: 0, msg: "", data: [] };
             }
             if (endpoint === "/api/block/appendBlock") {
                 return { code: 0, msg: "", data: [{ doOperations: [{ id: "20261101000001-newblk1" }] }] };
@@ -138,10 +146,10 @@ describe("写入口卫兵（内核传输 mock）", () => {
         resetGate();
     });
 
-    it("带标签的块写入被拒且不发请求；不带标签的普通写入照常", async () => {
+    it("GH6：无标签的块写入同样被拒且不发请求；普通本照常", async () => {
         let blocked: unknown = null;
         try {
-            await appendBlock("doc-enc", "- 今天 #日常#");
+            await appendBlock("doc-enc", "- 普通记录，无标签");
         } catch (error) {
             blocked = error;
         }
@@ -149,17 +157,46 @@ describe("写入口卫兵（内核传输 mock）", () => {
         expect((blocked as EncryptedNotebookError).notebookName).toBe("私密本");
         expect(calls).not.toContain("/api/block/appendBlock");
 
-        const id = await appendBlock("doc-enc", "- 普通记录，无标签");
+        calls.length = 0;
+        blocked = null;
+        try {
+            await appendBlock("doc-enc", "- 今天 #日常#");
+        } catch (error) {
+            blocked = error;
+        }
+        expect(isEncryptedNotebookError(blocked)).toBe(true);
+        expect(calls).not.toContain("/api/block/appendBlock");
+
+        const id = await appendBlock("doc-plain", "- 普通记录，无标签");
         expect(id).toBe("20261101000001-newblk1");
         expect(calls).toContain("/api/block/appendBlock");
     });
 
-    it("加密本带标签的建文档被拒；无标签建文档放行", async () => {
-        await expect(createDocWithMd(ENC, "/日记/2026-12-10", "# 2026-12-10\n#日常#")).rejects.toBeInstanceOf(EncryptedNotebookError);
+    it("GH6：无标签的建文、删块、改属性、删文档、AV 列写入均零写入；普通本照常", async () => {
+        await expect(createDocWithMd(ENC, "/台账/车辆", "# 台账")).rejects.toBeInstanceOf(EncryptedNotebookError);
         expect(calls).not.toContain("/api/filetree/createDocWithMd");
 
-        const docId = await createDocWithMd(ENC, "/台账/车辆", "# 台账");
+        await expect(deleteBlock("doc-enc")).rejects.toBeInstanceOf(EncryptedNotebookError);
+        expect(calls).not.toContain("/api/block/deleteBlock");
+
+        await expect(setBlockAttrs("doc-enc", { "custom-x": "1" })).rejects.toBeInstanceOf(EncryptedNotebookError);
+        expect(calls).not.toContain("/api/attr/setBlockAttrs");
+
+        await expect(removeDoc(ENC, "/台账/车辆")).rejects.toBeInstanceOf(EncryptedNotebookError);
+        expect(calls).not.toContain("/api/filetree/removeDoc");
+
+        await expect(addAttributeViewColumn("20261101000000-avenc01", { name: "金额", type: "text" })).rejects.toBeInstanceOf(EncryptedNotebookError);
+        expect(calls).not.toContain("/api/av/addAttributeViewKey");
+
+        const docId = await createDocWithMd("box-plain", "/台账/车辆", "# 台账");
         expect(docId).toBe("20261101000002-docnew1");
+    });
+
+    it("加密本带标签的建文档被拒；无标签建文档同样被拒；普通本放行", async () => {
+        await expect(createDocWithMd(ENC, "/日记/2026-12-10", "# 2026-12-10\n#日常#")).rejects.toBeInstanceOf(EncryptedNotebookError);
+        expect(calls).not.toContain("/api/filetree/createDocWithMd");
+        await expect(createDocWithMd(ENC, "/台账/车辆", "# 台账")).rejects.toBeInstanceOf(EncryptedNotebookError);
+        await expect(createDocWithMd("box-plain", "/台账/车辆", "# 台账")).resolves.toBeTruthy();
     });
 
     it("OCR 写入被拒；读取 OCR 文本保持可用", async () => {

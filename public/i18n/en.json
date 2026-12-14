@@ -2194,6 +2194,7 @@
   "ledger.assetNoChildren": "No accessories or coverage yet. Attach a lens, bag, or extended warranty to this host; net value counts only the host and independent companions.",
   "ledger.assetLedgerIncomplete": "Asset ledger was not fully read; archive/transfer writes are paused",
   "ledger.assetParentLabel": "Belongs to: ${name}",
+  "ledger.assetNoParent": "Not attached (independent)",
   "ledger.assetDetach": "Detach",
   "ledger.assetDetached": "Detached",
   "ledger.assetTransferTarget": "Transfer target",

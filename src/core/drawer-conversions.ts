@@ -9,8 +9,14 @@
 import { confirm } from "@/libs/dialog";
 import { bindDialogA11y } from "./dialog-a11y";
 import { uiIcon } from "@/ui/icons";
+import { assetTierOf, validateAssetAssignment, type AssetTier } from "./asset-hierarchy";
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const escapeHtml = (value: unknown) => String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 
 export type DrawerShowMessageFn = (
     msg: string,
@@ -375,6 +381,29 @@ export function renderShoppingToAssetButton(options: ShoppingToAssetButtonOption
         try {
             const { mapShoppingToAssetReal } = await import("./valuation");
             const draft = mapShoppingToAssetReal(row, ref.columns!);
+            const { renderLedgerAll } = await import("./siyuan");
+            let assetRows: any[] = [];
+            try {
+                const live = await renderLedgerAll(assetsRef.avId);
+                assetRows = live.rows ?? [];
+            } catch { /* 归属列表读取失败不阻断建档，仍按主资产写入 */ }
+            const assetNameCol = assetsRef.columns?.name;
+            const assetTierCol = assetsRef.columns?.asset_tier;
+            const assetStatusCol = assetsRef.columns?.status;
+            const parentOptions = assetRows
+                .filter((assetRow) => {
+                    const tier = assetTierOf(assetRow, { tier: assetTierCol });
+                    const status = String(assetStatusCol ? cellTextFn(assetRow.cells?.[assetStatusCol]) : "").trim();
+                    return (tier === "main" || tier === "companion") && status !== "disposed";
+                })
+                .map((assetRow) => {
+                    const label = assetNameCol ? String(cellTextFn(assetRow.cells?.[assetNameCol]) ?? "").trim() : "";
+                    return `<option value="${escapeHtml(assetRow.itemID)}">${escapeHtml(label || assetRow.itemID)}</option>`;
+                })
+                .join("");
+            const tierOptions = (["main", "companion", "accessory", "coverage"] as AssetTier[])
+                .map((tier) => `<option value="${tier}">${t(`ledger.assetLevel${tier.charAt(0).toUpperCase()}${tier.slice(1)}`)}</option>`)
+                .join("");
 
             const catOptions = [
                 "digital",
@@ -392,7 +421,7 @@ export function renderShoppingToAssetButton(options: ShoppingToAssetButtonOption
                     <p class="lv-caption">${t("ledger.shoppingToAssetIntro")}</p>
                     <label class="lv-form-group">
                         <span class="lv-caption">${t("field.name")}</span>
-                        <input class="b3-text-field" id="lv-s2a-name" value="${draft.name}" />
+                        <input class="b3-text-field" id="lv-s2a-name" value="${escapeHtml(draft.name)}" />
                     </label>
                     <label class="lv-form-group">
                         <span class="lv-caption">${t("field.category")}</span>
@@ -401,6 +430,18 @@ export function renderShoppingToAssetButton(options: ShoppingToAssetButtonOption
                     <label class="lv-form-group">
                         <span class="lv-caption">${t("field.amount")}</span>
                         <input class="b3-text-field" id="lv-s2a-amount" type="number" inputMode="numeric" value="${draft.amount ?? ""}" />
+                    </label>
+                    <label class="lv-form-group">
+                        <span class="lv-caption">${t("field.asset_tier")}</span>
+                        <select class="b3-select" id="lv-s2a-tier">${tierOptions}</select>
+                    </label>
+                    <label class="lv-form-group" id="lv-s2a-parent-wrap">
+                        <span class="lv-caption">${t("field.parent_asset")}</span>
+                        <select class="b3-select" id="lv-s2a-parent"><option value="">${t("ledger.assetNoParent")}</option>${parentOptions}</select>
+                    </label>
+                    <label class="lv-form-group" id="lv-s2a-role-wrap" style="display:none">
+                        <span class="lv-caption">${t("field.accessory_role")}</span>
+                        <select class="b3-select" id="lv-s2a-role"><option value="other" selected>${t("field.accessory_role.opt.other")}</option><option value="bag">${t("field.accessory_role.opt.bag")}</option><option value="lens">${t("field.accessory_role.opt.lens")}</option><option value="battery">${t("field.accessory_role.opt.battery")}</option><option value="consumable">${t("field.accessory_role.opt.consumable")}</option><option value="warranty">${t("field.accessory_role.opt.warranty")}</option></select>
                     </label>
                 </div>
                 <div class="b3-dialog__action">
@@ -424,6 +465,20 @@ export function renderShoppingToAssetButton(options: ShoppingToAssetButtonOption
             const cancelBtn = dlg.element.querySelector("#lv-s2a-cancel") as HTMLButtonElement | null;
             if (cancelBtn) cancelBtn.onclick = () => dlg.destroy();
 
+            const tierSelect = dlg.element.querySelector("#lv-s2a-tier") as HTMLSelectElement | null;
+            const parentSelect = dlg.element.querySelector("#lv-s2a-parent") as HTMLSelectElement | null;
+            const roleSelect = dlg.element.querySelector("#lv-s2a-role") as HTMLSelectElement | null;
+            const parentWrap = dlg.element.querySelector("#lv-s2a-parent-wrap") as HTMLElement | null;
+            const roleWrap = dlg.element.querySelector("#lv-s2a-role-wrap") as HTMLElement | null;
+            const syncTier = () => {
+                const tier = tierSelect?.value || "main";
+                if (roleWrap?.style) roleWrap.style.display = tier === "accessory" ? "" : "none";
+                if (parentWrap?.style) parentWrap.style.display = tier === "main" ? "none" : "";
+                if (parentSelect && tier === "main") parentSelect.value = "";
+            };
+            if (tierSelect) tierSelect.onchange = syncTier;
+            syncTier();
+
             const saveBtn = dlg.element.querySelector("#lv-s2a-save") as HTMLButtonElement | null;
             if (saveBtn) {
                 saveBtn.onclick = async function (this: HTMLButtonElement) {
@@ -431,6 +486,28 @@ export function renderShoppingToAssetButton(options: ShoppingToAssetButtonOption
                     const nameVal = (dlg.element.querySelector("#lv-s2a-name") as HTMLInputElement)?.value.trim() || draft.name;
                     const catVal = (dlg.element.querySelector("#lv-s2a-cat") as HTMLSelectElement)?.value || draft.suggestedCategory;
                     const amtVal = Number((dlg.element.querySelector("#lv-s2a-amount") as HTMLInputElement)?.value) || draft.amount;
+                    const tierVal = (tierSelect?.value || "main") as AssetTier;
+                    const parentVal = parentSelect?.value || "";
+                    const roleVal = roleSelect?.value || "other";
+                    const check = validateAssetAssignment({
+                        rows: assetRows,
+                        columns: {
+                            tier: assetsRef.columns?.asset_tier,
+                            parent: assetsRef.columns?.parent_asset,
+                            status: assetsRef.columns?.status,
+                            name: assetsRef.columns?.name,
+                            amount: assetsRef.columns?.amount,
+                        },
+                        sourceRowID: null,
+                        tier: tierVal,
+                        parentID: parentVal || null,
+                    });
+                    if (!check.ok) {
+                        s2aSaving = false;
+                        this.disabled = false;
+                        showMessageFn(check.error || t("ledger.relationInvalid"), 6000, "error");
+                        return;
+                    }
 
                     this.disabled = true;
                     dlg.destroy();
@@ -447,6 +524,9 @@ export function renderShoppingToAssetButton(options: ShoppingToAssetButtonOption
                                 date: draft.date,
                                 channel: draft.channel,
                                 member: draft.memberId,
+                                asset_tier: tierVal,
+                                parent_asset: parentVal ? [parentVal] : undefined,
+                                accessory_role: tierVal === "accessory" ? roleVal : undefined,
                                 note: draft.note ? `${draft.note} (来自购物记录)` : "来自购物记录",
                             },
                         });

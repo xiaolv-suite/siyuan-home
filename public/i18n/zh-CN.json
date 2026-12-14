@@ -2194,6 +2194,7 @@
   "ledger.assetNoChildren": "还没有配件或延保；把镜头、相机包、延保挂到这台主机上，净值只算主机与独立配套。",
   "ledger.assetLedgerIncomplete": "资产台账未完整读取，已暂缓归档/转挂写入",
   "ledger.assetParentLabel": "归属：${name}",
+  "ledger.assetNoParent": "不归属其他资产（独立）",
   "ledger.assetDetach": "解除归属",
   "ledger.assetDetached": "已解除归属",
   "ledger.assetTransferTarget": "转挂目标",

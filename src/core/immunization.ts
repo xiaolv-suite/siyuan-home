@@ -57,6 +57,14 @@ export function doseDate(birthISO: string, d: VaccineDose): string {
 
 export type VaccineDoseStatus = "given" | "overdue" | "due_soon" | "upcoming";
 
+/**
+ * 疫苗名归一（GJ5）：NFKC 全半角、去全部空白、拉丁字母小写。
+ * 只用于比较，不改变展示名；去重与排期匹配共用同一口径。
+ */
+export function normalizeVaccineName(raw: string): string {
+    return String(raw ?? "").normalize("NFKC").replace(/\s+/g, "").toLowerCase();
+}
+
 export interface GivenDoseRecord {
     id?: string;
     vaccineName: string;
@@ -90,6 +98,8 @@ export interface VaccineScheduleReport {
     upcomingCount: number;
     completionRate: number; // 0-100
     items: ScheduledDoseItem[];
+    /** 台账里有、但无法严格匹配到程序表剂次的记录（缺剂次或程序表外疫苗），供界面核对。 */
+    unmatchedGiven: GivenDoseRecord[];
 }
 
 /**
@@ -123,13 +133,12 @@ export function calculateVaccineSchedule(
         const targetTime = new Date(dy, (dm ?? 1) - 1, dd ?? 1).getTime();
         const daysDiff = Math.round((targetTime - todayTime) / (24 * 60 * 60 * 1000));
 
-        // 优先严格匹配疫苗名称与剂次
+        // 只按「疫苗名 + 剂次」严格匹配（GJ5）：
+        // 旧版在这里按同疫苗任意剩余记录兜底，重复的第 1 剂会被当成第 2 剂，
+        // 造成不同剂次互相覆盖。缺剂次的记录不再猜，留给界面核对。
         let matchedIndex = remainingGiven.findIndex((g) =>
-            g.vaccineName.trim() === dose.vaccine.trim() && (g.doseNo === dose.dose || !g.doseNo)
+            normalizeVaccineName(g.vaccineName) === normalizeVaccineName(dose.vaccine) && g.doseNo === dose.dose
         );
-        if (matchedIndex < 0) {
-            matchedIndex = remainingGiven.findIndex((g) => g.vaccineName.trim() === dose.vaccine.trim());
-        }
 
         let status: VaccineDoseStatus;
         let givenDate: string | undefined;
@@ -184,6 +193,7 @@ export function calculateVaccineSchedule(
         upcomingCount,
         completionRate,
         items,
+        unmatchedGiven: remainingGiven,
     };
 }
 

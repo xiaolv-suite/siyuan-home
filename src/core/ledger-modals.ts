@@ -83,7 +83,7 @@ export async function openGrowthChartModal(ctx: LedgerModalContext): Promise<voi
 }
 
 export async function openVaccineScheduleModal(ctx: LedgerModalContext): Promise<void> {
-    const { ref, plugin, t, DialogCls, showMessageFn, cellTextFn, onReload } = ctx;
+    const { ref, plugin, t, DialogCls, showMessageFn, cellTextFn, renderLedgerAllFn, onReload } = ctx;
     if (!ref?.avId || !ref.columns) {
         showMessageFn(t("diag.missing"), 3000, "info");
         return;
@@ -98,6 +98,9 @@ export async function openVaccineScheduleModal(ctx: LedgerModalContext): Promise
             DialogCls,
             showMessageFn,
             cellTextFn,
+            health: plugin.settings?.dbRefs?.health,
+            renderLedgerAllFn,
+            plugin,
             onRecordSaved: async () => {
                 if (onReload) await onReload();
             },

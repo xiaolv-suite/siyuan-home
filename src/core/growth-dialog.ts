@@ -4,8 +4,23 @@
 
 import { collectGrowthSeries, whoBand, whoPercentile } from "./growth";
 import { bindDialogA11y } from "./dialog-a11y";
-import { calculateVaccineSchedule, type GivenDoseRecord } from "./immunization";
-import { addDetachedRow, setCell, renderLedgerAll, type AvRow } from "./siyuan";
+import { calculateVaccineSchedule, normalizeVaccineName } from "./immunization";
+import {
+    applyVaccineMigration,
+    buildVaccineMigrationPlan,
+    collectVaccineRecords,
+    isVaccineMigrationJournal,
+    mergeVaccineRecords,
+    rollbackVaccineMigration,
+    VACCINE_MIGRATION_JOURNAL_NAME,
+    vaccineSnapshotFromRow,
+    type VaccineMergeReport,
+    type VaccineMigrationItem,
+    type VaccineMigrationJournal,
+    type VaccineMigrationPlan,
+    type VaccineSourceRecord,
+} from "./vaccine-dedupe";
+import { addDetachedRow, removeLedgerRows, setCell, renderLedgerAll, type AvRow } from "./siyuan";
 import { writeLedgerRow } from "./ledger-writer";
 import { pointsToSmoothBezierPath } from "./chart";
 import { uiIcon } from "@/ui/icons";
@@ -177,6 +192,49 @@ export function openGrowthChartDialog(options: GrowthChartDialogOptions): void {
     }
 }
 
+const VACCINE_ISSUE_I18N: Record<string, string> = {
+    "missing-member": "ledger.vaccineIssue.missingMember",
+    "missing-dose": "ledger.vaccineIssue.missingDose",
+    "missing-date": "ledger.vaccineIssue.missingDate",
+    duplicate: "ledger.vaccineIssue.duplicate",
+    "dose-date-conflict": "ledger.vaccineIssue.doseDateConflict",
+    "field-conflict": "ledger.vaccineIssue.fieldConflict",
+    "ambiguous-dose": "ledger.vaccineIssue.ambiguousDose",
+};
+
+function vaccineIssueText(t: (k: string) => string, issue: string): string {
+    return t(VACCINE_ISSUE_I18N[issue] ?? issue);
+}
+
+/** 头部已经展示「缺剂次/缺日期」时，问题行不再重复同一句。 */
+function visibleVaccineIssues(issues: readonly string[], values: { doseNo?: number; date?: string }): string[] {
+    return issues
+        .filter((i) => i !== "duplicate")
+        .filter((i) => !(i === "missing-dose" && values.doseNo === undefined))
+        .filter((i) => !(i === "missing-date" && !values.date));
+}
+
+function vaccineSourceText(t: (k: string) => string, source: string): string {
+    return source === "health" ? t("ledger.vaccineSourceHealth") : t("ledger.vaccineSourceParenting");
+}
+
+async function loadVaccineJournal(plugin: any): Promise<VaccineMigrationJournal | null> {
+    if (typeof plugin?.loadData !== "function") return null;
+    try {
+        const raw = await plugin.loadData(VACCINE_MIGRATION_JOURNAL_NAME);
+        return isVaccineMigrationJournal(raw) ? raw : null;
+    } catch {
+        return null;
+    }
+}
+
+async function persistVaccineJournal(plugin: any, journal: VaccineMigrationJournal | null): Promise<void> {
+    if (typeof plugin?.saveData !== "function") return;
+    await plugin.saveData(VACCINE_MIGRATION_JOURNAL_NAME, journal);
+    // 思源 saveData 会缓存内存副本；清掉再读才能拿到刚写入的 journal。
+    if (plugin?.data && typeof plugin.data === "object") delete plugin.data[VACCINE_MIGRATION_JOURNAL_NAME];
+}
+
 export interface VaccineScheduleDialogOptions {
     t: (k: string) => string;
     members: FamilyMember[];
@@ -186,10 +244,24 @@ export interface VaccineScheduleDialogOptions {
     showMessageFn: (msg: string, timeout?: number, type?: string) => void;
     cellTextFn: (v: any) => string;
     onRecordSaved?: () => Promise<void>;
+    /** 健康台账引用；提供时只读合并健康侧疫苗记录（category=vaccine）。 */
+    health?: { avId?: string; columns?: Record<string, string> };
+    /** 测试/复用注入：默认 renderLedgerAll。 */
+    renderLedgerAllFn?: (avId: string) => Promise<{ complete: boolean; rows: any[] }>;
+    /** 插件实例：访客模式判断、迁移 journal 持久化。 */
+    plugin?: any;
+    /** 测试注入：默认 removeLedgerRows。 */
+    removeRowsFn?: (avId: string, rowIds: string[]) => Promise<void>;
 }
 
+/**
+ * 儿童疫苗排期弹窗。
+ *
+ * GJ5：排期名额来自「健康 + 育儿」两侧去重后的记录（只读，默认零写入）。
+ * 健康侧独有的记录可在预览后显式迁移到育儿台账；取消不写，迁移留 journal 可回滚。
+ */
 export async function openVaccineScheduleDialog(options: VaccineScheduleDialogOptions): Promise<void> {
-    const { t, members, avId, columns, DialogCls, showMessageFn, cellTextFn, onRecordSaved } = options;
+    const { t, members, avId, columns, DialogCls, showMessageFn, onRecordSaved, health, renderLedgerAllFn, plugin, removeRowsFn } = options;
     const children = members.filter((m) => m.birthday && (m.role === "child" || !m.role));
     const candidate = children.length > 0 ? children : members.filter((m) => m.birthday);
 
@@ -198,12 +270,30 @@ export async function openVaccineScheduleDialog(options: VaccineScheduleDialogOp
         return;
     }
 
+    const readAll = renderLedgerAllFn ?? renderLedgerAll;
+    const removeRows = removeRowsFn ?? removeLedgerRows;
+
     try {
-        const all = await renderLedgerAll(avId);
+        let all = await readAll(avId);
         if (!all.complete) {
             showMessageFn(t("ledger.loadIncomplete"), 5000, "error");
             return;
         }
+
+        const healthCols: Record<string, string> = health?.columns ?? {};
+        let healthRows: any[] = [];
+        let healthState: "none" | "ok" | "incomplete" | "error" = health?.avId && health.columns ? "ok" : "none";
+        if (healthState === "ok") {
+            try {
+                const healthAll = await readAll(health!.avId!);
+                if (healthAll.complete) healthRows = healthAll.rows;
+                else healthState = "incomplete";
+            } catch {
+                healthState = "error";
+            }
+        }
+        let journal = await loadVaccineJournal(plugin);
+        const guest = Boolean(plugin?.runtime?.guestModeActive);
 
         let selectedChildId = candidate[0].id;
         const dlg = new DialogCls({
@@ -216,36 +306,350 @@ export async function openVaccineScheduleDialog(options: VaccineScheduleDialogOp
         (dlg.element.querySelector("#lv-vaccine-sched-close") as HTMLButtonElement).onclick = () => dlg.destroy();
         bindDialogA11y({ dlg });
 
+        const refreshAfterWrite = async () => {
+            try {
+                const next = await readAll(avId);
+                if (next.complete) all = next;
+            } catch { /* 保留旧行，界面仍可继续 */ }
+            render();
+            if (onRecordSaved) await onRecordSaved();
+        };
+
+        const renderSourceSummary = (report: VaccineMergeReport, child: FamilyMember) => {
+            const box = mk("div", "lv-domain-box lv-mb-10");
+            const top = mk("div", "lv-row-split");
+            top.style.flexWrap = "wrap";
+            top.append(
+                mk("span", "lv-caption", `${t("ledger.vaccineSourceSummary")}：${t("ledger.vaccineSourceParenting")} ${report.stats.parentingRows} · ${t("ledger.vaccineSourceHealth")} ${report.stats.healthRows} · ${t("ledger.vaccineDeduped")} ${report.stats.counted}`),
+                mk("span", "lv-caption", child.name),
+            );
+            box.appendChild(top);
+
+            const badges = mk("div", "lv-dialog-row__left lv-mt-2");
+            badges.style.flexWrap = "wrap";
+            if (report.stats.duplicates > 0) {
+                badges.appendChild(mk("span", "lv-badge green", t("ledger.vaccineDuplicateBadge").replace("${n}", String(report.stats.duplicates))));
+            }
+            if (report.stats.conflicts > 0) {
+                badges.appendChild(mk("span", "lv-badge orange", t("ledger.vaccineConflictBadge").replace("${n}", String(report.stats.conflicts))));
+            }
+            if (report.stats.review > 0) {
+                badges.appendChild(mk("span", "lv-badge gray", t("ledger.vaccineReviewBadge").replace("${n}", String(report.stats.review))));
+            }
+            if (healthState === "incomplete") badges.appendChild(mk("span", "lv-badge orange", t("ledger.vaccineHealthIncomplete")));
+            if (healthState === "error") badges.appendChild(mk("span", "lv-badge red", t("ledger.vaccineHealthReadFailed")));
+            if (report.unattributed > 0) {
+                badges.appendChild(mk("span", "lv-badge gray", t("ledger.vaccineUnattributed").replace("${n}", String(report.unattributed))));
+            }
+            if (badges.childElementCount > 0) box.appendChild(badges);
+            body.appendChild(box);
+        };
+
+        const renderReviewList = (report: VaccineMergeReport) => {
+            if (report.reviewGroups.length === 0) return;
+            const details = document.createElement("details");
+            details.className = "lv-dialog-sec";
+            const summary = document.createElement("summary");
+            summary.className = "lv-caption";
+            summary.textContent = t("ledger.vaccineReviewTitle").replace("${n}", String(report.reviewGroups.length));
+            details.appendChild(summary);
+            for (const group of report.reviewGroups) {
+                const item = mk("div", "lv-domain-item");
+                item.style.flexDirection = "column";
+                item.style.alignItems = "flex-start";
+                item.style.overflowWrap = "anywhere";
+                const head = mk("div", "lv-dialog-row__left");
+                head.style.flexWrap = "wrap";
+                head.append(
+                    mk("b", "lv-dialog-name", group.vaccineName),
+                    mk("span", "lv-caption", group.doseNo ? t("ledger.vaccineDoseN").replace("${n}", String(group.doseNo)) : t("ledger.vaccineMissingDose")),
+                    mk("span", `lv-badge ${group.counted ? "gray" : "orange"}`, group.counted ? t("ledger.vaccineCountedOnce") : t("ledger.vaccineNotCounted")),
+                );
+                const metas = [
+                    group.date ?? t("ledger.vaccineMissingDate"),
+                    group.sources.map((s) => vaccineSourceText(t, s.source)).join(" + "),
+                ];
+                if (group.site) metas.push(group.site);
+                const issues = visibleVaccineIssues(group.issues, group).map((i) => vaccineIssueText(t, i));
+                item.append(head, mk("span", "lv-caption", metas.join(" · ")));
+                if (issues.length > 0) item.appendChild(mk("span", "lv-caption", issues.join(" / ")));
+                details.appendChild(item);
+            }
+            body.appendChild(details);
+        };
+
+        const renderMigrationActions = (report: VaccineMergeReport) => {
+            const row = mk("div", "lv-domain-action-row");
+            row.style.flexWrap = "wrap";
+            const plan = buildVaccineMigrationPlan(report);
+            const canWriteColumns = ["category", "date", "vaccine_name", "dose_no", "member"].every((key) => Boolean(columns[key]));
+
+            if (healthState === "ok" && report.stats.healthRows > 0) {
+                if (plan.items.length > 0) {
+                    const btn = document.createElement("button");
+                    btn.type = "button";
+                    btn.className = "b3-button b3-button--outline lv-btn-text-sm";
+                    btn.textContent = t("ledger.vaccineMigrateButton").replace("${n}", String(plan.items.length));
+                    if (guest) {
+                        btn.disabled = true;
+                        btn.title = t("guest.writeBlocked");
+                    } else if (!canWriteColumns) {
+                        btn.disabled = true;
+                        btn.title = t("ledger.vaccineMigrateMissingColumns");
+                    } else {
+                        btn.onclick = () => openMigrationPreview(plan);
+                    }
+                    row.appendChild(btn);
+                    if (plan.skippedExisting > 0) {
+                        row.appendChild(mk("span", "lv-caption", t("ledger.vaccineMigrateSkipped").replace("${n}", String(plan.skippedExisting))));
+                    }
+                } else if (plan.skippedExisting > 0) {
+                    row.appendChild(mk("span", "lv-caption", t("ledger.vaccineMigrateNothing")));
+                } else if (plan.skippedUnattributed > 0) {
+                    row.appendChild(mk("span", "lv-caption", t("ledger.vaccineMigrateUnattributed").replace("${n}", String(plan.skippedUnattributed))));
+                }
+            }
+
+            if (journal && journal.avId === avId && journal.created.length > 0) {
+                const rb = document.createElement("button");
+                rb.type = "button";
+                rb.className = "b3-button b3-button--text lv-btn-text-sm";
+                rb.textContent = t("ledger.vaccineRollbackButton").replace("${n}", String(journal.created.length));
+                if (guest) {
+                    rb.disabled = true;
+                    rb.title = t("guest.writeBlocked");
+                } else {
+                    rb.onclick = () => openRollbackDialog();
+                }
+                row.appendChild(rb);
+            }
+            if (row.childElementCount > 0) body.appendChild(row);
+        };
+
+        const openMigrationPreview = (plan: VaccineMigrationPlan) => {
+            const checked = new Set(plan.items.filter((i) => i.selected).map((i) => i.key));
+            const doseOverrides = new Map<string, number>();
+            const mDlg = new DialogCls({
+                title: t("ledger.vaccineMigrateTitle"),
+                content: `<div class="b3-dialog__content lv-dialog-scroll-body" id="lv-vaccine-mig-body"></div>
+<div class="b3-dialog__action">
+  <button class="b3-button b3-button--cancel" id="lv-vaccine-mig-cancel">${t("cancel")}</button>
+  <button class="b3-button" id="lv-vaccine-mig-confirm"></button>
+</div>`,
+                width: "min(560px, 94vw)",
+            });
+            const mBody = mDlg.element.querySelector("#lv-vaccine-mig-body") as HTMLElement;
+            const confirmBtn = mDlg.element.querySelector("#lv-vaccine-mig-confirm") as HTMLButtonElement;
+            const cancelBtn = mDlg.element.querySelector("#lv-vaccine-mig-cancel") as HTMLButtonElement;
+            bindDialogA11y({ dlg: mDlg, defaultFocus: "#lv-vaccine-mig-confirm" });
+
+            mBody.appendChild(mk("p", "lv-caption", t("ledger.vaccineMigrateIntro").replace("${n}", String(plan.items.length))));
+            const list = mk("div", "lv-dialog-sec");
+            for (const item of plan.items) {
+                const labelEl = document.createElement("label");
+                labelEl.className = "lv-domain-item lv-dialog-row";
+                labelEl.style.alignItems = "flex-start";
+                labelEl.style.gap = "8px";
+
+                const cb = document.createElement("input");
+                cb.type = "checkbox";
+                cb.className = "b3-checkbox";
+                cb.checked = checked.has(item.key);
+                cb.style.width = "16px";
+                cb.style.height = "16px";
+                cb.style.flex = "0 0 auto";
+                cb.style.marginTop = "3px";
+                cb.onchange = () => {
+                    if (cb.checked) checked.add(item.key);
+                    else checked.delete(item.key);
+                    updateConfirm();
+                };
+
+                const col = mk("div", "lv-dialog-col");
+                col.style.flex = "1";
+                col.style.minWidth = "0";
+                col.style.overflowWrap = "anywhere";
+                const head = mk("div", "lv-dialog-row__left");
+                head.append(mk("b", "lv-dialog-name", item.vaccineName));
+                head.appendChild(item.doseNo
+                    ? mk("span", "lv-caption", t("ledger.vaccineDoseN").replace("${n}", String(item.doseNo)))
+                    : mk("span", "lv-badge orange", t("ledger.vaccineMissingDose")));
+                const metas = [
+                    item.date ?? t("ledger.vaccineMissingDate"),
+                    t("ledger.vaccineSourceHealth"),
+                ];
+                if (item.site) metas.push(item.site);
+                if (item.batch) metas.push(`${t("field.vaccine_batch")}: ${item.batch}`);
+                col.appendChild(head);
+                col.appendChild(mk("span", "lv-caption", metas.join(" · ")));
+                if (item.issues.length > 0) {
+                    const visible = visibleVaccineIssues(item.issues, item);
+                    if (visible.length > 0) col.appendChild(mk("span", "lv-caption", visible.map((i) => vaccineIssueText(t, i)).join(" / ")));
+                }
+                if (!item.doseNo) {
+                    const doseLabel = mk("label", "lv-form-group");
+                    doseLabel.style.marginTop = "6px";
+                    doseLabel.appendChild(mk("span", "lv-caption", t("ledger.vaccineMigDoseLabel")));
+                    const doseInput = document.createElement("input");
+                    doseInput.type = "number";
+                    doseInput.min = "1";
+                    doseInput.step = "1";
+                    doseInput.className = "b3-text-field";
+                    doseInput.style.width = "96px";
+                    doseInput.placeholder = t("ledger.vaccineMigDosePlaceholder");
+                    doseInput.oninput = () => {
+                        const n = Number(doseInput.value);
+                        if (Number.isFinite(n) && n > 0) doseOverrides.set(item.key, Math.floor(n));
+                        else doseOverrides.delete(item.key);
+                    };
+                    doseLabel.appendChild(doseInput);
+                    col.appendChild(doseLabel);
+                }
+                labelEl.append(cb, col);
+                list.appendChild(labelEl);
+            }
+            mBody.appendChild(list);
+            const foot = mk("p", "lv-caption", t("ledger.vaccineMigrateFooter"));
+            mBody.appendChild(foot);
+
+            const updateConfirm = () => {
+                const n = checked.size;
+                confirmBtn.textContent = `${t("ledger.vaccineMigrateConfirm")}（${n}）`;
+                confirmBtn.disabled = n === 0;
+            };
+            updateConfirm();
+
+            cancelBtn.onclick = () => mDlg.destroy();
+
+            confirmBtn.onclick = async () => {
+                if (confirmBtn.disabled) return;
+                confirmBtn.disabled = true;
+                cancelBtn.disabled = true;
+                const selectedItems = plan.items
+                    .filter((i) => checked.has(i.key))
+                    .map((i) => ({ ...i, doseNo: doseOverrides.get(i.key) ?? i.doseNo }));
+                const selectedKeys = new Set(selectedItems.map((i) => i.key));
+                const effectivePlan: VaccineMigrationPlan = {
+                    ...plan,
+                    items: plan.items.map((i) => selectedItems.find((s) => s.key === i.key) ?? i),
+                };
+                try {
+                    const result = await applyVaccineMigration(effectivePlan, {
+                        confirmed: true,
+                        avId,
+                        selectedKeys: [...selectedKeys],
+                        deps: {
+                            writeRow: async (item: VaccineMigrationItem) => {
+                                const { itemID, failed } = await writeLedgerRow({
+                                    moduleId: "parenting",
+                                    target: { avId, columns },
+                                    name: item.vaccineName,
+                                    fields: {
+                                        category: "vaccine_p",
+                                        date: item.date,
+                                        vaccine_name: item.vaccineName,
+                                        dose_no: item.doseNo,
+                                        vaccine_batch: item.batch,
+                                        vaccine_site: item.site,
+                                        member: item.memberId,
+                                        note: item.note,
+                                    },
+                                    plugin,
+                                    members: plugin?.settings?.members,
+                                    addRowFn: addDetachedRow,
+                                    setCellFn: setCell,
+                                });
+                                if (failed.length > 0) throw new Error(`vaccine migration partial: ${failed.join(",")}`);
+                                return itemID;
+                            },
+                            removeRow: async (rowId) => removeRows(avId, [rowId]),
+                            saveJournal: (j) => persistVaccineJournal(plugin, j),
+                        },
+                    });
+                    if (result.status === "completed" || result.status === "partial") {
+                        journal = result.journal;
+                        mDlg.destroy();
+                        showMessageFn(
+                            t(result.status === "completed" ? "ledger.vaccineMigrateDone" : "ledger.vaccineMigratePartial").replace("${n}", String(result.written)),
+                            result.status === "completed" ? 3500 : 6000,
+                            result.status === "completed" ? "info" : "error",
+                        );
+                        await refreshAfterWrite();
+                    } else {
+                        showMessageFn(t("ledger.vaccineMigrateFailed"), 6000, "error");
+                        confirmBtn.disabled = false;
+                        cancelBtn.disabled = false;
+                    }
+                } catch (err) {
+                    showMessageFn(t("ledger.saveFailed").replace("${msg}", err instanceof Error ? err.message : String(err)), 6000, "error");
+                    confirmBtn.disabled = false;
+                    cancelBtn.disabled = false;
+                }
+            };
+        };
+
+        const openRollbackDialog = () => {
+            if (!journal) return;
+            const current = journal;
+            const rDlg = new DialogCls({
+                title: t("ledger.vaccineRollbackTitle"),
+                content: `<div class="b3-dialog__content lv-dialog-col">
+                    <p class="lv-caption" style="margin:0">${t("ledger.vaccineRollbackIntro").replace("${n}", String(current.created.length))}</p>
+                    <p class="lv-caption" style="margin:0">${t("ledger.vaccineRollbackKeep")}</p>
+                </div>
+                <div class="b3-dialog__action">
+                    <button class="b3-button b3-button--cancel" id="lv-vaccine-rb-cancel">${t("cancel")}</button>
+                    <button class="b3-button" id="lv-vaccine-rb-confirm">${t("ledger.vaccineRollbackConfirm")}</button>
+                </div>`,
+                width: "min(440px, 94vw)",
+            });
+            bindDialogA11y({ dlg: rDlg, defaultFocus: "#lv-vaccine-rb-cancel" });
+            (rDlg.element.querySelector("#lv-vaccine-rb-cancel") as HTMLButtonElement).onclick = () => rDlg.destroy();
+            (rDlg.element.querySelector("#lv-vaccine-rb-confirm") as HTMLButtonElement).onclick = async function (this: HTMLButtonElement) {
+                this.disabled = true;
+                try {
+                    const rowsNow = await readAll(current.avId || avId);
+                    const snapshots = new Map<string, ReturnType<typeof vaccineSnapshotFromRow>>();
+                    if (rowsNow.complete) {
+                        for (const row of rowsNow.rows) snapshots.set(row.itemID, vaccineSnapshotFromRow(row, columns));
+                    }
+                    const result = await rollbackVaccineMigration(current, {
+                        confirmed: true,
+                        deps: {
+                            readRow: async (rowId) => snapshots.get(rowId) ?? null,
+                            removeRows: (rowIds) => removeRows(current.avId || avId, rowIds),
+                            saveJournal: (j) => persistVaccineJournal(plugin, j),
+                        },
+                    });
+                    rDlg.destroy();
+                    journal = null;
+                    showMessageFn(
+                        t("ledger.vaccineRollbackDone").replace("${n}", String(result.removed)).replace("${skipped}", String(result.skipped + result.missing)),
+                        4500,
+                        "info",
+                    );
+                    await refreshAfterWrite();
+                } catch (err) {
+                    this.disabled = false;
+                    showMessageFn(t("ledger.saveFailed").replace("${msg}", err instanceof Error ? err.message : String(err)), 6000, "error");
+                }
+            };
+        };
+
         const render = () => {
             body.replaceChildren();
             const child = members.find((m) => m.id === selectedChildId) || candidate[0];
             if (!child.birthday) return;
 
-            const givenRecords: GivenDoseRecord[] = [];
-            for (const r of all.rows) {
-                const mBlock = columns.member ? r.cells?.[columns.member]?.relation?.blockIDs?.[0] : undefined;
-                if (mBlock && child.avItemId && mBlock !== child.avItemId) continue;
+            const parentingRecords: VaccineSourceRecord[] = collectVaccineRecords(all.rows, columns, "parenting");
+            const healthRecords: VaccineSourceRecord[] = healthState === "ok"
+                ? collectVaccineRecords(healthRows, healthCols, "health")
+                : [];
+            const belongs = (r: VaccineSourceRecord) => child.avItemId ? r.memberId === child.avItemId : !r.memberId;
+            const report = mergeVaccineRecords([...parentingRecords.filter(belongs), ...healthRecords.filter(belongs)]);
 
-                const vname = columns.vaccine_name ? cellTextFn(r.cells?.[columns.vaccine_name]) : (columns.name ? cellTextFn(r.cells?.[columns.name]) : "");
-                const doseRaw = columns.dose_no ? cellTextFn(r.cells?.[columns.dose_no]) : "";
-                const dateVal = columns.date ? cellTextFn(r.cells?.[columns.date]) : "";
-                const batchVal = columns.vaccine_batch ? cellTextFn(r.cells?.[columns.vaccine_batch]) : "";
-                const siteVal = columns.vaccine_site ? cellTextFn(r.cells?.[columns.vaccine_site]) : "";
-
-                if (vname && vname !== "—") {
-                    givenRecords.push({
-                        id: r.itemID,
-                        vaccineName: vname,
-                        doseNo: Number(doseRaw) || undefined,
-                        date: dateVal !== "—" ? dateVal : undefined,
-                        batch: batchVal !== "—" ? batchVal : undefined,
-                        site: siteVal !== "—" ? siteVal : undefined,
-                    });
-                }
-            }
-
-            const report = calculateVaccineSchedule(child.birthday, givenRecords);
-            if (!report) return;
+            const schedule = calculateVaccineSchedule(child.birthday, report.countedShots);
+            if (!schedule) return;
 
             const topBar = mk("div", "lv-domain-head");
             if (candidate.length > 1) {
@@ -257,12 +661,12 @@ export async function openVaccineScheduleDialog(options: VaccineScheduleDialogOp
                 topBar.appendChild(mk("b", "lv-dialog-name", `${child.name} · ${child.birthday}`));
             }
             const rateSpan = mk("span", "lv-caption");
-            rateSpan.innerHTML = `${t("ledger.vaccineCompletionRate")}: <b class="lv-num lv-metric-val" style="color:var(--lv-data-accent);font-size:14px">${report.completionRate}%</b>`;
+            rateSpan.innerHTML = `${t("ledger.vaccineCompletionRate")}: <b class="lv-num lv-metric-val" style="color:var(--lv-data-accent);font-size:14px">${schedule.completionRate}%</b>`;
             topBar.appendChild(rateSpan);
             body.appendChild(topBar);
 
             const progressTrack = mk("div", "lv-member-retire-bar lv-mb-10");
-            progressTrack.innerHTML = `<div style="height:100%;background:var(--lv-data-accent);width:${report.completionRate}%;border-radius:3px"></div>`;
+            progressTrack.innerHTML = `<div style="height:100%;background:var(--lv-data-accent);width:${schedule.completionRate}%;border-radius:3px"></div>`;
             body.appendChild(progressTrack);
 
             const metrics = mk("div", "lv-metric-grid-4 lv-mb-10");
@@ -272,19 +676,28 @@ export async function openVaccineScheduleDialog(options: VaccineScheduleDialogOp
                 return d;
             };
             metrics.append(
-                metricBox(t("ledger.vaccineGiven"), report.givenCount, "lv-tx-accent"),
-                metricBox(t("ledger.vaccineOverdue"), report.overdueCount, "lv-tx-danger"),
-                metricBox(t("ledger.vaccineDueSoon"), report.dueSoonCount, "lv-tx-warn"),
-                metricBox(t("ledger.vaccineUpcoming"), report.upcomingCount)
+                metricBox(t("ledger.vaccineGiven"), schedule.givenCount, "lv-tx-accent"),
+                metricBox(t("ledger.vaccineOverdue"), schedule.overdueCount, "lv-tx-danger"),
+                metricBox(t("ledger.vaccineDueSoon"), schedule.dueSoonCount, "lv-tx-warn"),
+                metricBox(t("ledger.vaccineUpcoming"), schedule.upcomingCount)
             );
             body.appendChild(metrics);
 
+            renderSourceSummary(report, child);
+            renderReviewList(report);
+
+            const groupByShot = new Map<string, (typeof report.groups)[number]>();
+            for (const group of report.groups) {
+                if (!group.counted) continue;
+                groupByShot.set(`${normalizeVaccineName(group.vaccineName)}|${group.doseNo}`, group);
+            }
             const list = mk("div", "lv-dialog-sec");
-            for (const it of report.items) {
+            for (const it of schedule.items) {
                 const itemEl = mk("div", "lv-domain-item lv-dialog-row");
 
                 const left = mk("div", "lv-dialog-col");
                 const titleLine = mk("div", "lv-dialog-row__left");
+                titleLine.style.flexWrap = "wrap";
                 titleLine.append(
                     mk("b", "lv-dialog-name", `${it.vaccine}（第 ${it.dose} 剂）`),
                     mk("span", "lv-caption", it.monthAge === 0 ? "出生时" : `${it.monthAge}月龄`)
@@ -294,6 +707,13 @@ export async function openVaccineScheduleDialog(options: VaccineScheduleDialogOp
                 if (it.note) metaParts.push(it.note);
                 if (it.givenDate) metaParts.push(`实种日: ${it.givenDate}`);
                 if (it.batch) metaParts.push(`批号: ${it.batch}`);
+                const mergedSources = it.status === "given"
+                    ? groupByShot.get(`${normalizeVaccineName(it.vaccine)}|${it.dose}`)?.sources ?? []
+                    : [];
+                if (mergedSources.length > 1) {
+                    const labels = [...new Set(mergedSources.map((s) => vaccineSourceText(t, s.source)))];
+                    metaParts.push(`${t("ledger.vaccineSourceSummary")}: ${labels.join(" + ")}`);
+                }
                 left.append(titleLine, mk("span", "lv-caption", metaParts.join(" · ")));
 
                 const right = mk("div", "lv-dialog-row__right");
@@ -387,6 +807,7 @@ export async function openVaccineScheduleDialog(options: VaccineScheduleDialogOp
                 list.appendChild(itemEl);
             }
             body.appendChild(list);
+            renderMigrationActions(report);
         };
         render();
     } catch (e) {

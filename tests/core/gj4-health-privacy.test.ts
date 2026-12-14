@@ -4,6 +4,8 @@
  * 正：默认导出/通知/活动流/手动只给聚合或脱敏信息；负：普通模块与「主动包含明细」不被误伤。
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
 import {
     HEALTH_PRIVACY_MODULES,
     healthPrivacyPolicy,
@@ -386,5 +388,40 @@ describe("GJ4 通知/摘要/活动流默认遮盖健康明细", () => {
 
         expect(redactHealthActivityDetails("health", [{ key: "diagnosis" }, { key: "category" }])).toEqual([{ key: "category" }]);
         expect(redactHealthActivityDetails("shopping", [{ key: "diagnosis" }])).toEqual([{ key: "diagnosis" }]);
+    });
+
+    it("提醒卡片/成员待办/首页待办/日历标题与 aria-label 统一走 privacySafeReminderTitle", () => {
+        const read = (rel: string) => fs.readFileSync(path.resolve(import.meta.dirname, "../..", rel), "utf8");
+
+        const card = read("src/panels/screens/reminder-card.svelte");
+        expect(card).toContain('import { privacySafeReminderTitle } from "@/core/health-privacy"');
+        expect(card).toContain("const safeTitle = $derived(privacySafeReminderTitle(r, t))");
+        expect(card).toContain('aria-label={`${t("hub.select")}: ${safeTitle}`}');
+        expect(card).toContain('<span class="lv-rem-title-text">{safeTitle}');
+        expect(card).not.toContain("${r.title}");
+
+        const member = read("src/panels/screens/member-card.svelte");
+        expect(member).toContain('import { privacySafeReminderTitle } from "@/core/health-privacy"');
+        expect(member).toContain("<span>{privacySafeReminderTitle(r, t)}</span>");
+        expect(member).not.toContain("<span>{r.title}</span>");
+
+        const overview = read("src/panels/screens/overview.svelte");
+        expect(overview).toContain('import { privacySafeReminderTitle } from "@/core/health-privacy"');
+        expect(overview).toContain("{@const safeTitle = privacySafeReminderTitle(r, t)}");
+        expect(overview).toContain('aria-label={`${t("home.markDone")}：${safeTitle}`}');
+        expect(overview).toContain('<div class="lv-todo-title">{safeTitle}</div>');
+        expect(overview).not.toContain('<div class="lv-todo-title">{r.title}</div>');
+        expect(overview).not.toContain("：${r.title}");
+
+        const calendar = read("src/panels/screens/calendar.svelte");
+        expect(calendar).toContain('import { privacySafeReminderTitle } from "@/core/health-privacy"');
+        expect(calendar).not.toContain("{r.title}");
+        expect(calendar).not.toContain("title={r.title}");
+    });
+
+    it("未传翻译函数时健康/育儿标题仍有安全兜底，非隐私模块保持原标题", () => {
+        expect(privacySafeReminderTitle({ moduleId: "health", title: "复查：CT示结节" })).toBe("健康提醒（明细已隐藏）");
+        expect(privacySafeReminderTitle({ moduleId: "parenting", title: "疫苗：麻腮风第2剂" })).toBe("育儿记录提醒（明细已隐藏）");
+        expect(privacySafeReminderTitle({ moduleId: "certs", title: "护照到期" })).toBe("护照到期");
     });
 });

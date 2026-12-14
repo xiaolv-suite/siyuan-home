@@ -5,7 +5,7 @@
 import { parseCsv } from "./csv";
 import { decodeCsvBytes, planBillCsvImport, type ExistingBillRef } from "./bill-csv";
 import { bindDialogA11y } from "./dialog-a11y";
-import { planImport, guessMapping, type PlannedRow } from "./importer";
+import { planImport, guessMapping, dedupePlannedRowsAgainstExisting, type PlannedRow } from "./importer";
 import {
     addDetachedRow,
     appendAttributeViewDetachedBlocksWithValues,
@@ -299,7 +299,8 @@ export async function executeCsvPlannedRows(options: ExecuteCsvPlannedRowsOption
             for (const c of r.cells) {
                 const colKeyId = ref.columns?.[c.key];
                 if (!colKeyId || colKeyId === pkKeyId) continue;
-                const val = toLedgerCell(c.type, c.value, plugin?.settings?.members, {
+                const rawValue = c.type === "mSelect" && Array.isArray(c.tokens) && c.tokens.length > 0 ? c.tokens : c.value;
+                const val = toLedgerCell(c.type, rawValue, plugin?.settings?.members, {
                     itemID,
                     keyID: colKeyId,
                 }) as Record<string, any> | null;
@@ -372,21 +373,43 @@ export async function executeCsvPlannedRows(options: ExecuteCsvPlannedRowsOption
             if (ref.avBlockId) {
                 await assertAvRefBound(ref);
             }
-            const pendingCells = plannedRows.map((r) => {
-                const cells = buildRowCells(r);
+            // 业务键去重：同一文件重复导入 / 批内重复行不叠行；读取失败时退回原行为（软降级不阻断）
+            let activeEntries = plannedRows.map((row, index) => ({ row, index }));
+            let dedupeSkipped = 0;
+            try {
+                const existing = await renderLedgerAll(ref.avId!, 200);
+                if (existing.complete) {
+                    const dedupe = dedupePlannedRowsAgainstExisting({
+                        rows: plannedRows,
+                        existingRows: (existing.rows ?? []) as any[],
+                        columns: ref.columns ?? {},
+                        schemaCols,
+                        nameKey: "name",
+                        moduleId: active,
+                        labelOf: (key, value) => optLabel(t, key, value),
+                    });
+                    dedupeSkipped = dedupe.skippedExisting + dedupe.skippedDuplicateInFile;
+                    const keptRows = new Set(dedupe.rows);
+                    activeEntries = activeEntries.filter((entry) => keptRows.has(entry.row));
+                }
+            } catch { /* soft fallback: 保持原导入行为 */ }
+            skippedExisting += dedupeSkipped;
+            const pendingEntries = activeEntries.map((entry) => {
+                const cells = buildRowCells(entry.row);
                 validateAvRowCells(cells, pkKeyId);
-                return cells;
+                return { cells, rowNumber: rowNumberAt(entry.index) };
             });
-            for (let i = 0; i < pendingCells.length; i += MAX_AV_BATCH_SIZE) {
-                const chunk = pendingCells.slice(i, i + MAX_AV_BATCH_SIZE);
+            for (let i = 0; i < pendingEntries.length; i += MAX_AV_BATCH_SIZE) {
+                const chunk = pendingEntries.slice(i, i + MAX_AV_BATCH_SIZE);
                 try {
-                    await appendAttributeViewDetachedBlocksWithValues(ref.avId!, chunk);
+                    await appendAttributeViewDetachedBlocksWithValues(ref.avId!, chunk.map((entry) => entry.cells));
                     ok += chunk.length;
                 } catch (e) {
                     // 分批写入失败：已成功批次照常计数，本次批次按确定/不确定分别记 failed / pending；
                     // 其后尚未发送的分片确认没有请求发出，五态语义下记 failed 并进入重试队列，避免静默丢行
-                    markBatchFailure(i, chunk.length, e);
-                    markRows(i + chunk.length, pendingCells.length - (i + chunk.length), failed);
+                    const target = isWriteResultUnknown(e) ? pending : failed;
+                    for (const entry of chunk) target.push(entry.rowNumber);
+                    for (const entry of pendingEntries.slice(i + chunk.length)) failed.push(entry.rowNumber);
                     break;
                 }
             }
@@ -405,11 +428,12 @@ export async function executeCsvPlannedRows(options: ExecuteCsvPlannedRowsOption
                 created = true;
                 for (const c of row.cells) {
                     const schemaCol = schemaCols.find((sc: any) => sc.key === c.key);
+                    const rawValue = c.type === "mSelect" && Array.isArray(c.tokens) && c.tokens.length > 0 ? c.tokens : c.value;
                     await setCellResilient({
                         avID: ref.avId!,
                         keyID: ref.columns?.[c.key],
                         itemID,
-                        value: toLedgerCell(c.type, c.value, plugin?.settings?.members, {
+                        value: toLedgerCell(c.type, rawValue, plugin?.settings?.members, {
                             itemID,
                             keyID: ref.columns?.[c.key],
                         }),

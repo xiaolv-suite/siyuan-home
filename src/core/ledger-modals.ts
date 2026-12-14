@@ -549,6 +549,16 @@ export async function openEmergencyKitModal(ctx: LedgerModalContext): Promise<vo
     }
 }
 
+/** CSV 映射可导入字段：文本/数字/日期/复选框/单选/多选（标签）；附件、关联等仍不支持。 */
+export const CSV_IMPORTABLE_TYPES: ReadonlySet<string> = new Set(["text", "number", "date", "checkbox", "select", "mSelect"]);
+
+export function importableCsvSchemaCols(plugin: any, active: string): any[] {
+    const isStudy = active === "study-scores" || active === "study-homework";
+    return (plugin?.schemaCatalog?.[active]?.columns ?? []).filter((c: any) =>
+        CSV_IMPORTABLE_TYPES.has(c.type)
+        && (!isStudy || (c.key !== "name" && !String(c.key).startsWith("x_"))));
+}
+
 export async function openCsvImportModal(ctx: LedgerModalContext): Promise<void> {
     const { active, ref, plugin, t, DialogCls, showMessageFn, onReload } = ctx;
     if (!ref?.avId) {
@@ -561,10 +571,7 @@ export async function openCsvImportModal(ctx: LedgerModalContext): Promise<void>
     }
     try {
         const isStudy = active === "study-scores" || active === "study-homework";
-        const importableTypes = new Set(["text", "number", "date", "checkbox", "select"]);
-        const schemaCols = (plugin.schemaCatalog?.[active]?.columns ?? []).filter((c: any) =>
-            importableTypes.has(c.type)
-            && (!isStudy || (c.key !== "name" && !String(c.key).startsWith("x_"))));
+        const schemaCols = importableCsvSchemaCols(plugin, active);
         const ioChunk = await loadHomeChunk("io-tools");
         const { openCsvImportDialog } = ioChunk;
         let studyOptions: any = {};

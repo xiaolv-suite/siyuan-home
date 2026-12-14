@@ -4,8 +4,12 @@ const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").
  * 包含：证件换证链 (Certs Renew Chain)、人情转人脉 (Favors to Contacts)、购物转资产 (Shopping to Asset)
  */
 
-import { setCellResilient } from "./siyuan";
-import { previewRelationImpact, type RelationImpactPreview } from "./relation-guard";
+import { renderLedgerAll, setCellResilient } from "./siyuan";
+import {
+    previewRelationImpact,
+    validateSelfRelationTargets,
+    type RelationImpactPreview,
+} from "./relation-guard";
 import { bindDialogA11y } from "./dialog-a11y";
 import { saveRuntime } from "./hub/runtime";
 import { blockDeepLink, generateQRDataUrl } from "./qr";
@@ -30,6 +34,107 @@ export interface RenewChainSectionOptions {
     showMessageFn: (msg: string, timeout?: number, type?: string) => void;
     cellTextFn: (cell: any) => string;
     onChainUpdated?: (targetRowId: string) => Promise<void>;
+}
+
+export interface LinkRenewTargetOptions {
+    rowID: string;
+    targetID: string;
+    ref: { avId?: string; avBlockId?: string; columns?: Record<string, string> };
+    active: string;
+    plugin?: any;
+    t: (k: string) => string;
+    confirmImpact: (preview: RelationImpactPreview) => Promise<boolean>;
+}
+
+export interface LinkRenewTargetResult {
+    ok: boolean;
+    cancelled?: boolean;
+    error?: string;
+    preview?: RelationImpactPreview;
+}
+
+/**
+ * GJ2：换证链 picker 点击目标后的写前门卫。
+ * picker 列表是打开时的快照；并发删除/归档/跨库/成环必须在确认写前重新校验：
+ * 1) 与 ledger-record-saver 同门卫 validateSelfRelationTargets（目标存活/跨库/成环）；
+ * 2) 重新读取最新台账，用最新行计算影响预览；
+ * 3) 用户在影响确认框确认后，再校验一次才落盘，全程失败 0 写入。
+ */
+export async function linkRenewTarget(options: LinkRenewTargetOptions): Promise<LinkRenewTargetResult> {
+    const { rowID, targetID, ref, active, plugin, t, confirmImpact } = options;
+    const relKey = ref.columns?.renewed_to;
+    if (!ref.avId || !relKey) {
+        return { ok: false, error: t("ledger.relationInvalid") };
+    }
+    const check = await validateSelfRelationTargets({
+        plugin,
+        moduleId: active,
+        ref: ref as any,
+        columnKey: "renewed_to",
+        keyID: relKey,
+        ids: [targetID],
+        sourceRowID: rowID,
+    });
+    if (!check.ok) {
+        return { ok: false, error: check.error || t("ledger.relationInvalid") };
+    }
+
+    let fresh: { rows: any[]; columns?: Array<{ id?: string; type?: string }>; complete: boolean };
+    try {
+        fresh = await renderLedgerAll(ref.avId, 200);
+    } catch (error) {
+        return {
+            ok: false,
+            error: `${t("ledger.relationInvalid")}（${errMsg(error)}）`,
+        };
+    }
+    if (!fresh.complete) {
+        return { ok: false, error: t("ledger.loadIncomplete") };
+    }
+    const impact = previewRelationImpact({
+        rows: fresh.rows,
+        keyID: relKey,
+        sourceRowID: rowID,
+        targetIDs: [targetID],
+        titleKeyID: ref.columns?.name,
+        columns: (fresh.columns ?? []).map((column: any) => ({ id: String(column?.id ?? ""), type: column?.type })),
+    });
+    if (!impact.ok) {
+        return { ok: false, error: impact.error || t("ledger.relationInvalid"), preview: impact };
+    }
+    if (impact.affected.length > 0 && !(await confirmImpact(impact))) {
+        return { ok: false, cancelled: true, preview: impact };
+    }
+
+    // 确认框可能停留数秒：落盘前再挡一次并发删除/归档/跨库/成环变更。
+    const finalCheck = await validateSelfRelationTargets({
+        plugin,
+        moduleId: active,
+        ref: ref as any,
+        columnKey: "renewed_to",
+        keyID: relKey,
+        ids: [targetID],
+        sourceRowID: rowID,
+    });
+    if (!finalCheck.ok) {
+        return { ok: false, error: finalCheck.error || t("ledger.relationInvalid"), preview: impact };
+    }
+    await setCellResilient({
+        avID: ref.avId,
+        keyID: relKey,
+        itemID: rowID,
+        value: { type: "relation", relation: { blockIDs: [targetID], contents: null } },
+        plugin,
+        moduleId: active,
+        colKey: "renewed_to",
+        ref,
+        schemaCol: { key: "renewed_to", type: "relation" },
+        requestOptions: {
+            idempotencyKey: `ledger:renew-link:${rowID}:${targetID}`,
+            retries: 1,
+        },
+    });
+    return { ok: true, preview: impact };
 }
 
 export function renderRenewChainSection(options: RenewChainSectionOptions): void {
@@ -116,37 +221,22 @@ export function renderRenewChainSection(options: RenewChainSectionOptions): void
                 b.onclick = async () => {
                     b.disabled = true;
                     try {
-                        const impact = previewRelationImpact({
-                            rows,
-                            keyID: relKey,
-                            sourceRowID: row.itemID,
-                            targetIDs: [r.itemID],
-                            titleKeyID: ref.columns?.name,
-                        });
-                        if (!impact.ok) {
-                            showMessageFn(impact.error || t("ledger.relationInvalid"), 6000, "error");
-                            b.disabled = false;
-                            return;
-                        }
-                        if (impact.affected.length > 0 && !(await confirmImpact(impact))) {
-                            b.disabled = false;
-                            return;
-                        }
-                        await setCellResilient({
-                            avID: ref.avId!,
-                            keyID: relKey,
-                            itemID: row.itemID,
-                            value: { type: "relation", relation: { blockIDs: [r.itemID], contents: null } },
-                            plugin,
-                            moduleId: active,
-                            colKey: "renewed_to",
+                        const linked = await linkRenewTarget({
+                            rowID: row.itemID,
+                            targetID: r.itemID,
                             ref,
-                            schemaCol: { key: "renewed_to", type: "relation" },
-                            requestOptions: {
-                                idempotencyKey: `ledger:renew-link:${row.itemID}:${r.itemID}`,
-                                retries: 1,
-                            },
+                            active,
+                            plugin,
+                            t,
+                            confirmImpact,
                         });
+                        if (!linked.ok) {
+                            if (!linked.cancelled) {
+                                showMessageFn(linked.error || t("ledger.relationInvalid"), 6000, "error");
+                            }
+                            b.disabled = false;
+                            return;
+                        }
                         picker.destroy();
                         showMessageFn(t("ledger.linked").replace("${name}", String(cellTextFn(r.cells[ref.columns!.name]))), 2500, "info");
                         if (onChainUpdated) await onChainUpdated(row.itemID);

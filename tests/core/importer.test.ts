@@ -90,7 +90,7 @@ describe("planImport", () => {
         );
         expect(plan.rows[0].warnings).toEqual([]);
         expect(plan.rows[0].cells).toEqual([
-            { key: "tags", type: "mSelect", value: "读书,礼物,家庭" },
+            { key: "tags", type: "mSelect", value: "读书,礼物,家庭", tokens: ["读书", "礼物", "家庭"] },
             { key: "category", type: "select", value: "电子产品" },
         ]);
         // 已知枚举标签也归一化回键

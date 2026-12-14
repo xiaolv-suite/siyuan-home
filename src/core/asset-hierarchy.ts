@@ -109,10 +109,17 @@ const EMPTY_COUNTS = () => ({ detached: 0, transferred: 0, archivedTogether: 0 }
 
 function cellText(cell: any): string | undefined {
     if (!cell || typeof cell !== "object") return undefined;
-    const select = cell.select?.content;
-    if (typeof select === "string" && select.trim()) return select.trim();
-    const text = cell.text?.content;
-    if (typeof text === "string" && text.trim()) return text.trim();
+    // 思源 3.9：select 列实际返回 mSelect[{content}]，主键名称列返回 block.content；
+    // 旧内核/旧测试夹具仍使用 select.content 与 text.content，需同时兼容。
+    if (Array.isArray(cell.mSelect)) {
+        const first = cell.mSelect
+            .map((item: any) => item?.content)
+            .find((content: any) => typeof content === "string" && content.trim());
+        if (typeof first === "string") return first.trim();
+    }
+    for (const raw of [cell.block?.content, cell.select?.content, cell.text?.content]) {
+        if (typeof raw === "string" && raw.trim()) return raw.trim();
+    }
     return undefined;
 }
 
@@ -413,6 +420,20 @@ export function reverseAssetChanges(changes: AssetFieldChange[]): AssetFieldChan
     }));
 }
 
+/** 写盘/内存预览共用的单元格载荷：select 采用双形态（select + mSelect），内核 3.9 只认 mSelect。 */
+export function assetChangeCellValue(field: AssetChangeField, after: string | undefined): Record<string, any> {
+    if (field === "parent_asset") {
+        const ids = after ? [after] : [];
+        return { type: "relation", relation: { blockIDs: ids, contents: null } };
+    }
+    const content = after ?? "";
+    return {
+        type: "select",
+        select: { content },
+        mSelect: content ? [{ content }] : [],
+    };
+}
+
 /** 把变更应用到内存行，供预览/测试与写盘前的最终校验使用。 */
 export function applyAssetChanges(rows: AssetRowLike[], columns: AssetHierarchyColumns, changes: AssetFieldChange[]): AvRow[] {
     const cloned: AvRow[] = rows.map((row) => ({ itemID: row.itemID, cells: { ...(row.cells ?? {}) } }));
@@ -423,12 +444,7 @@ export function applyAssetChanges(rows: AssetRowLike[], columns: AssetHierarchyC
         const key = change.field === "parent_asset" ? columns.parent : change.field === "status" ? columns.status : columns.tier;
         if (!key) continue;
         const cell = row.cells[key];
-        if (change.field === "parent_asset") {
-            const ids = change.after ? [change.after] : [];
-            row.cells[key] = { ...(cell ?? {}), type: "relation", relation: { blockIDs: ids, contents: null } };
-        } else {
-            row.cells[key] = { ...(cell ?? {}), type: "select", select: { content: change.after ?? "" } };
-        }
+        row.cells[key] = { ...(cell ?? {}), ...assetChangeCellValue(change.field, change.after) };
     }
     return cloned;
 }

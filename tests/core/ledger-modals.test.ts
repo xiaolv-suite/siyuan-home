@@ -20,8 +20,11 @@ import {
     openStoreModeModal,
     openEmergencyKitModal,
     openCsvImportModal,
+    importableCsvSchemaCols,
+    CSV_IMPORTABLE_TYPES,
     type LedgerModalContext,
 } from "@/core/ledger-modals";
+import { SCHEMA_CATALOG } from "@/core/schema-catalog";
 
 describe("ledger-modals (台账专业分析模态框统一分发中心)", () => {
     const makeCtx = (active = "vehicles", columns: Record<string, string> = {}): LedgerModalContext => ({
@@ -75,5 +78,20 @@ describe("ledger-modals (台账专业分析模态框统一分发中心)", () => 
         await expect(openStoreModeModal(ctx)).resolves.not.toThrow();
         await expect(openEmergencyKitModal(ctx)).resolves.not.toThrow();
         await expect(openCsvImportModal(ctx)).resolves.not.toThrow();
+    });
+
+    it("CSV 导入映射字段包含 mSelect 标签（snippets.tags 可选，mAsset/relation 仍排除）", () => {
+        expect(CSV_IMPORTABLE_TYPES.has("mSelect")).toBe(true);
+        const plugin = { schemaCatalog: SCHEMA_CATALOG };
+        const cols = importableCsvSchemaCols(plugin, "snippets");
+        const keys = cols.map((col: any) => col.key);
+        expect(keys).toContain("name");
+        expect(keys).toContain("tags");
+        expect(keys).toContain("category");
+        expect(keys).not.toContain("attachments");
+        // 学业导入仍排除 name 与扩展 x_* 列
+        const studyCols = importableCsvSchemaCols(plugin, "study-scores").map((col: any) => col.key);
+        expect(studyCols).not.toContain("name");
+        expect(studyCols.every((key: string) => !key.startsWith("x_"))).toBe(true);
     });
 });

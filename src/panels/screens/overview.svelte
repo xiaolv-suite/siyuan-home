@@ -25,6 +25,7 @@
     import { formatUserKernelError } from "@/core/siyuan-transport";
     import { formatLocalTime } from "@/core/date-display";
     import { formatAmount } from "@/core/format";
+    import { privacySafeReminderTitle } from "@/core/health-privacy";
     import { resolveBudgetCategoryLabel, openBudgetLimitConfigDialog } from "@/core/budget-dialog";
     import { openHouseholdReconciliationDialog } from "@/core/expense-dialog";
     import { Dialog } from "siyuan";
@@ -707,7 +708,7 @@
             const boardItems = allReminders.map((r: Reminder) => ({
                 id: r.id,
                 moduleId: r.moduleId,
-                title: r.title,
+                title: privacySafeReminderTitle(r, t),
                 dueDate: r.dueDate,
                 daysLeft: r.daysLeft,
                 level: r.level,
@@ -975,20 +976,21 @@
                             {#each buckets.soon as r (r.id)}
                                 {@const badge = urgencyBadge(r)}
                                 {@const mem = memberOf(r.memberId)}
+                                {@const safeTitle = privacySafeReminderTitle(r, t)}
                                 {@const modName = t(`module.${r.moduleId}`) !== `module.${r.moduleId}` ? t(`module.${r.moduleId}`) : t("adhoc.name")}
                                 <div class="lv-todo-row">
                                     <div class="lv-todo-left">
                                         <button
                                             type="button"
                                             class="lv-todo-check"
-                                            aria-label={`${t("home.markDone")}：${r.title}`}
+                                            aria-label={`${t("home.markDone")}：${safeTitle}`}
                                             disabled={overviewBusy.has(r.id)}
                                             onclick={() => void runOverviewAction(r.id, () => plugin.complete(r))}
                                         >
                                             <UiIcon name="check" size={11} />
                                         </button>
                                         <div class="lv-todo-body">
-                                            <div class="lv-todo-title">{r.title}</div>
+                                            <div class="lv-todo-title">{safeTitle}</div>
                                             <div class="lv-todo-meta">
                                                 <span class="lv-pill-badge {badge.cls}">{badge.text}</span>
                                                 <span>{modName} · {r.dueDate}{mem ? ` · ${mem.name}` : ""}</span>
@@ -1015,20 +1017,21 @@
                             {#each buckets.month as r (r.id)}
                                 {@const badge = urgencyBadge(r)}
                                 {@const mem = memberOf(r.memberId)}
+                                {@const safeTitle = privacySafeReminderTitle(r, t)}
                                 {@const modName = t(`module.${r.moduleId}`) !== `module.${r.moduleId}` ? t(`module.${r.moduleId}`) : t("adhoc.name")}
                                 <div class="lv-todo-row">
                                     <div class="lv-todo-left">
                                         <button
                                             type="button"
                                             class="lv-todo-check"
-                                            aria-label={`${t("home.markDone")}：${r.title}`}
+                                            aria-label={`${t("home.markDone")}：${safeTitle}`}
                                             disabled={overviewBusy.has(r.id)}
                                             onclick={() => void runOverviewAction(r.id, () => plugin.complete(r))}
                                         >
                                             <UiIcon name="check" size={11} />
                                         </button>
                                         <div class="lv-todo-body">
-                                            <div class="lv-todo-title">{r.title}</div>
+                                            <div class="lv-todo-title">{safeTitle}</div>
                                             <div class="lv-todo-meta">
                                                 <span class="lv-pill-badge {badge.cls}">{badge.text}</span>
                                                 <span>{modName} · {r.dueDate}{mem ? ` · ${mem.name}` : ""}</span>

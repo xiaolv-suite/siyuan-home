@@ -6,6 +6,7 @@
     import UiIcon from "@/ui/icon.svelte";
     import { moduleUiIcon } from "@/ui/icons";
     import { isStaleTask } from "@/core/micro-decomposition";
+    import { privacySafeReminderTitle } from "@/core/health-privacy";
     import type { Reminder } from "@/types";
 
     let {
@@ -89,6 +90,7 @@
         return () => window.removeEventListener("lv-home:rem-more-open", onOtherMoreOpen);
     });
 
+    const safeTitle = $derived(privacySafeReminderTitle(r, t));
     const plan = $derived(planStatusOf(r));
     const member = $derived(memberOf(r.memberId));
     const stage = $derived(stageOf(r));
@@ -294,7 +296,7 @@
         out:fade={{ duration: 150 }}
     >
     {#if batchMode && viewMode === "list" && filter !== "handled"}
-        <input type="checkbox" class="b3-checkbox lv-batch-chk" aria-label={`${t("hub.select")}: ${r.title}`}
+        <input type="checkbox" class="b3-checkbox lv-batch-chk" aria-label={`${t("hub.select")}: ${safeTitle}`}
             checked={isSelected} disabled={batchBusy} onchange={() => onToggleSelect?.(r.id)} />
     {/if}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -335,7 +337,7 @@
                     <UiIcon name="bookmark" size={11} /> #{r.tag}
                 </span>
             {/if}
-            <span class="lv-rem-title-text">{r.title}{r.ruleKey === "reciprocate" ? ` · ${t("rule.reciprocate")}` : ""}</span>
+            <span class="lv-rem-title-text">{safeTitle}{r.ruleKey === "reciprocate" ? ` · ${t("rule.reciprocate")}` : ""}</span>
             {#if isStale}
                 <button
                     type="button"

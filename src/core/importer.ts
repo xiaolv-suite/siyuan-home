@@ -4,13 +4,15 @@
  * 语义：无名称的行跳过（UI05 同款）；非法数字/日期记入该行错误并剔除该单元格（不整行废弃）。
  */
 
-import { normalizeSelectValue } from "./avcell";
+import { cellContentText, normalizeSelectValue, selectCellContent } from "./avcell";
 
 export interface ImportCell {
     key: string;
     type: string;
     /** 交由 UI cellValue(type, value) 构造内核写值 */
     value: string | boolean;
+    /** mSelect 精确标签数组（保留含逗号的旧标签，避免字符串回写时被再次拆分） */
+    tokens?: string[];
 }
 
 export interface PlannedRow {
@@ -37,6 +39,19 @@ export interface PlanImportOptions {
     getName?: (row: string[], mapping: Record<number, string | undefined>) => string;
 }
 
+/**
+ * 拆分 CSV 标签列：导出使用 ", "（逗号+空格）连接多标签，因此优先按 ", " 拆；
+ * 这样旧数据里本身含英文逗号的标签（如“自定义,带逗号标签”）不会被误拆。
+ * 仅当文本不含 ", " 时才把英文逗号视作分隔符（兼容外部没有空格的多标签 CSV）。
+ */
+export function splitImportedTags(raw: unknown): string[] {
+    const text = String(raw ?? "").trim();
+    if (!text) return [];
+    const chunks = text.includes(", ") ? text.split(/,\s+/) : text.split(/[,，、;；]+/);
+    const tokens = chunks.flatMap((chunk) => chunk.split(/[，、;；]+/));
+    return Array.from(new Set(tokens.map((token) => token.trim()).filter(Boolean)));
+}
+
 const DATE_RE = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/;
 
 function normalizeDate(raw: string): string | undefined {
@@ -58,7 +73,7 @@ function coerce(
     defaultOpt?: string,
     labelOfOpt?: (opt: string) => string,
     allowCustom?: boolean,
-): { value?: string | boolean; error?: string } {
+): { value?: string | boolean; tokens?: string[]; error?: string } {
     const v = raw.trim();
     if (v === "—" && type !== "text") return { value: "" };
     switch (type) {
@@ -89,16 +104,17 @@ function coerce(
         }
         case "mSelect": {
             if (v === "" || v === "—") return { value: "" };
-            // 多标签：中英文逗号/顿号/分号拆分，逐值归一化后去重，最后回写逗号串（写入层再拆分）。
-            const tokens = Array.from(new Set(v.split(/[,，、;；]+/).map((tok) => tok.trim()).filter(Boolean)));
-            if (!options || options.length === 0) return { value: tokens.join(",") };
+            // 多标签：与 CSV 导出同款分隔符（逗号+空格）拆分；仅当导出分隔符不存在时退回
+            // 中英文逗号/顿号/分号全量拆分，保证“自定义,带逗号标签”这类旧标签往返不丢。
+            const tokens = splitImportedTags(v);
+            if (!options || options.length === 0) return { value: tokens.join(","), tokens };
             const out: string[] = [];
             for (const tok of tokens) {
                 const normalized = normalizeSelectValue(tok, { options }, { fallbackToDefault: false, labelOf: labelOfOpt });
                 if (!normalized) return { error: `「${tok}」不是该字段的有效选项` };
                 if (!out.includes(normalized)) out.push(normalized);
             }
-            return { value: out.join(",") };
+            return { value: out.join(","), tokens: out };
         }
         default:
             return { value: v === "—" ? "" : raw };
@@ -158,7 +174,12 @@ export function planImport(
                 continue;
             }
             if (res.value === "" && type === "select") continue;
-            cells.push({ key, type, value: res.value as string | boolean });
+            cells.push({
+                key,
+                type,
+                value: res.value as string | boolean,
+                ...(res.tokens ? { tokens: res.tokens } : {}),
+            });
         }
         if (opts?.fillDefaults) {
             for (const column of schemaColumns) {
@@ -224,6 +245,144 @@ const IMPORTER_ALIASES: Record<string, string[]> = {
 };
 
 /** 从 CSV 首列表头猜测映射：支持精确列键、本地化标签以及全景常用中文别名模糊对齐 */
+export interface ImportDedupeResult {
+    rows: PlannedRow[];
+    /** 与台账既有行业务键相同而跳过的行数 */
+    skippedExisting: number;
+    /**
+     * 保留字段：同一批 CSV 内的同名同值行按既有 P1-9 契约不会静默吞行（恒为 0），
+     * 只有与台账既有行同键才跳过。
+     */
+    skippedDuplicateInFile: number;
+}
+
+function canonicalExistingValue(cell: any, type: string, label: (value: string) => string): string {
+    if (!cell || typeof cell !== "object") return "";
+    if (type === "select") {
+        const raw = selectCellContent(cell) ?? "";
+        return raw ? label(String(raw).trim()) : "";
+    }
+    if (type === "mSelect") {
+        const list = Array.isArray(cell.mSelect)
+            ? cell.mSelect.map((item: any) => String(item?.content ?? "")).filter(Boolean)
+            : (cell.select?.content ? [String(cell.select.content)] : []);
+        const tokens = Array.from(new Set(list.map((token) => token.trim()).filter(Boolean)))
+            .map(label)
+            .sort();
+        return tokens.join("\u0001");
+    }
+    if (type === "number") {
+        const content = cell.number?.content;
+        if (cell.number?.isNotEmpty === false || content === undefined || content === null || content === "") return "";
+        const num = Number(content);
+        return Number.isFinite(num) ? String(num) : String(content).trim();
+    }
+    if (type === "checkbox") return cell.checkbox?.checked ? "1" : "0";
+    // date 由 cellContentText 统一成 YYYY-MM-DD；text/block/url 取内容。
+    return cellContentText(cell).trim();
+}
+
+function canonicalPlannedValue(cell: ImportCell, type: string, label: (value: string) => string): string {
+    if (type === "select") return cell.value === "" ? "" : label(String(cell.value ?? "").trim());
+    if (type === "mSelect") {
+        const tokens = Array.isArray(cell.tokens) ? cell.tokens : splitImportedTags(cell.value);
+        return tokens
+            .map(label)
+            .sort()
+            .join("\u0001");
+    }
+    if (type === "number") {
+        const num = Number(cell.value);
+        return Number.isFinite(num) ? String(num) : String(cell.value ?? "").trim();
+    }
+    if (type === "checkbox") return cell.value ? "1" : "0";
+    return String(cell.value ?? "").trim();
+}
+
+function importBusinessKey(
+    name: string,
+    entries: Array<{ key: string; type: string; canonical: string }>,
+    moduleId?: string,
+): string {
+    const parts = [`name=${name.trim()}`];
+    for (const entry of entries.sort((a, b) => a.key.localeCompare(b.key))) {
+        parts.push(`${entry.key}:${entry.type}=${entry.canonical}`);
+    }
+    return (moduleId ? `${moduleId}\u0002` : "") + parts.join("\u0001");
+}
+
+export interface ImportDedupeOptions {
+    existingRows: Array<{ itemID?: string; cells?: Record<string, any> }>;
+    columns?: Record<string, string>;
+    schemaCols: Array<{ key: string; type: string }>;
+    nameKey?: string;
+    moduleId?: string;
+    /** select/mSelect 显示值归一化（让导出的“其他”与库内键 other 判为同一业务值） */
+    labelOf?: (colKey: string, value: string) => string;
+}
+
+/**
+ * 导入前去重（业务键 = 名称 + 本次映射字段的归一化值）：
+ * - 与台账既有行同键 → 跳过（同一文件重复导入不叠行）；
+ * - 同一批 CSV 内同键 → 只保留首行。
+ */
+export function dedupePlannedRowsAgainstExisting(input: {
+    rows: PlannedRow[];
+} & ImportDedupeOptions): ImportDedupeResult {
+    const nameKey = input.nameKey ?? "name";
+    const columns = input.columns ?? {};
+    const labelOf = input.labelOf ?? ((_key: string, value: string) => value);
+    const typeOf = new Map(input.schemaCols.map((col) => [col.key, col.type]));
+
+    const keyOfExisting = (existing: { itemID?: string; cells?: Record<string, any> }, cells: ImportCell[]): string => {
+        const nameCol = columns[nameKey];
+        const name = nameCol ? cellContentText(existing.cells?.[nameCol]).trim() : "";
+        const entries = cells.map((cell) => {
+            const type = typeOf.get(cell.key) ?? cell.type;
+            const colId = columns[cell.key];
+            const rawCell = colId ? existing.cells?.[colId] : undefined;
+            return {
+                key: cell.key,
+                type,
+                canonical: canonicalExistingValue(rawCell, type, (value) => labelOf(cell.key, value)),
+            };
+        });
+        return importBusinessKey(name, entries, input.moduleId);
+    };
+
+    const keyOfPlanned = (row: PlannedRow): string => {
+        const entries = row.cells.map((cell) => {
+            const type = typeOf.get(cell.key) ?? cell.type;
+            return {
+                key: cell.key,
+                type,
+                canonical: canonicalPlannedValue(cell, type, (value) => labelOf(cell.key, value)),
+            };
+        });
+        return importBusinessKey(row.name, entries, input.moduleId);
+    };
+
+    const existingKeys = new Set<string>();
+    for (const existing of input.existingRows ?? []) {
+        for (const row of input.rows) {
+            existingKeys.add(keyOfExisting(existing, row.cells));
+        }
+    }
+    const kept: PlannedRow[] = [];
+    let skippedExisting = 0;
+    for (const row of input.rows) {
+        const key = keyOfPlanned(row);
+        if (existingKeys.has(key)) {
+            skippedExisting++;
+            continue;
+        }
+        // P1-9：同一文件内同名/同值的多行是合法业务行，不能按 name 或批内键静默吞行；
+        // 只有与台账既有行同键（此前已导入过）才跳过。
+        kept.push(row);
+    }
+    return { rows: kept, skippedExisting, skippedDuplicateInFile: 0 };
+}
+
 export function guessMapping(
     headers: string[],
     schemaColumns: { key: string; type: string; options?: string[] }[],

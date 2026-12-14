@@ -7,6 +7,7 @@ import * as siyuan from "@/core/siyuan";
 import { executeLedgerRecordSave } from "@/core/ledger-record-saver";
 import { executeQuickCaptureSave } from "@/core/quick-capture-saver";
 import { previewRelationImpact } from "@/core/relation-guard";
+import { linkRenewTarget } from "@/core/drawer-sections";
 
 function nameCell(id: string, text: string) {
     return { type: "block", block: { id, content: text }, itemID: id, isDetached: true, rich: null };
@@ -201,5 +202,105 @@ describe("GJ2 relation guard · 台账保存", () => {
         });
         expect(impact.ok).toBe(false);
         expect(impact.error).toContain("失效");
+    });
+});
+
+describe("GJ2 换证链 picker · 写前重新校验（并发删除/成环）", () => {
+    const ref = { avId: "av-certs", columns: { name: "c-name", renewed_to: "c-renewed" } };
+    const linkOptions = (overrides: Record<string, any> = {}) => ({
+        rowID: "cert-d",
+        targetID: "cert-e",
+        ref,
+        active: "certs",
+        plugin: plugin(),
+        t: (key: string) => key,
+        confirmImpact: vi.fn().mockResolvedValue(true),
+        ...overrides,
+    });
+
+    beforeEach(() => {
+        vi.spyOn(siyuan, "setCellResilient").mockResolvedValue({ keyID: "c-renewed", keyType: "relation" } as any);
+    });
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
+    it("负：picker 打开后目标被并发删除 → 拦截提示、0 写入、不弹影响确认", async () => {
+        vi.spyOn(siyuan, "renderLedgerAll").mockImplementation(async (avId: string) => {
+            if (avId === "av-certs") {
+                return ledger([
+                    { itemID: "cert-d", cells: { "c-name": nameCell("cert-d", "交强险") } },
+                ], CERT_COLUMNS) as any;
+            }
+            return ledger([], [{ id: "h-name", name: "名称", type: "block" }]) as any;
+        });
+        const opts = linkOptions();
+        const result = await linkRenewTarget(opts);
+        expect(result.ok).toBe(false);
+        expect(result.error).toContain("失效");
+        expect(opts.confirmImpact).not.toHaveBeenCalled();
+        expect(siyuan.setCellResilient).not.toHaveBeenCalled();
+    });
+
+    it("负：目标在影响确认框停留期间被删除 → 落盘前第二次门卫拦截、0 写入", async () => {
+        let calls = 0;
+        vi.spyOn(siyuan, "renderLedgerAll").mockImplementation(async (avId: string) => {
+            if (avId !== "av-certs") return ledger([], [{ id: "h-name", name: "名称", type: "block" }]) as any;
+            calls++;
+            const rows = calls <= 2
+                ? [
+                    { itemID: "cert-a", cells: { "c-name": nameCell("cert-a", "旧证") } },
+                    { itemID: "cert-b", cells: { "c-name": nameCell("cert-b", "新证"), "c-renewed": relationCell(["cert-c"]) } },
+                    { itemID: "cert-c", cells: { "c-name": nameCell("cert-c", "最新证") } },
+                ]
+                : [
+                    { itemID: "cert-a", cells: { "c-name": nameCell("cert-a", "旧证") } },
+                    { itemID: "cert-c", cells: { "c-name": nameCell("cert-c", "最新证") } },
+                ];
+            return ledger(rows, CERT_COLUMNS) as any;
+        });
+        const opts = linkOptions({ rowID: "cert-a", targetID: "cert-b" });
+        const result = await linkRenewTarget(opts);
+        expect(opts.confirmImpact).toHaveBeenCalledTimes(1);
+        expect(calls).toBe(3);
+        expect(result.ok).toBe(false);
+        expect(result.error).toContain("失效");
+        expect(siyuan.setCellResilient).not.toHaveBeenCalled();
+    });
+
+    it("负：成环目标被门卫拦截，0 写入", async () => {
+        vi.spyOn(siyuan, "renderLedgerAll").mockResolvedValue(ledger([
+            { itemID: "cert-a", cells: { "c-name": nameCell("cert-a", "旧证"), "c-renewed": relationCell(["cert-b"]) } },
+            { itemID: "cert-b", cells: { "c-name": nameCell("cert-b", "新证"), "c-renewed": relationCell(["cert-c"]) } },
+            { itemID: "cert-c", cells: { "c-name": nameCell("cert-c", "护照") } },
+        ], CERT_COLUMNS) as any);
+        const result = await linkRenewTarget(linkOptions({ rowID: "cert-c", targetID: "cert-a" }));
+        expect(result.ok).toBe(false);
+        expect(result.error).toContain("循环");
+        expect(siyuan.setCellResilient).not.toHaveBeenCalled();
+    });
+
+    it("正：影响预览可取消（0 写）；确认后最终校验通过才写关系", async () => {
+        const rows = [
+            { itemID: "cert-a", cells: { "c-name": nameCell("cert-a", "旧证") } },
+            { itemID: "cert-b", cells: { "c-name": nameCell("cert-b", "新证"), "c-renewed": relationCell(["cert-c"]) } },
+            { itemID: "cert-c", cells: { "c-name": nameCell("cert-c", "最新证") } },
+        ];
+        vi.spyOn(siyuan, "renderLedgerAll").mockResolvedValue(ledger(rows, CERT_COLUMNS) as any);
+
+        const cancelConfirm = vi.fn().mockResolvedValue(false);
+        const cancelled = await linkRenewTarget(linkOptions({ rowID: "cert-a", targetID: "cert-b", confirmImpact: cancelConfirm }));
+        expect(cancelConfirm).toHaveBeenCalledTimes(1);
+        expect(cancelled.ok).toBe(false);
+        expect(cancelled.cancelled).toBe(true);
+        expect(siyuan.setCellResilient).not.toHaveBeenCalled();
+
+        const okConfirm = vi.fn().mockResolvedValue(true);
+        const confirmed = await linkRenewTarget(linkOptions({ rowID: "cert-a", targetID: "cert-b", confirmImpact: okConfirm }));
+        expect(confirmed.ok).toBe(true);
+        expect(siyuan.setCellResilient).toHaveBeenCalledTimes(1);
+        const payload = (siyuan.setCellResilient as any).mock.calls[0][0];
+        expect(payload.value).toEqual(relationCell(["cert-b"]));
+        expect(payload.itemID).toBe("cert-a");
     });
 });

@@ -9,6 +9,7 @@ import { formatAmount, optLabel } from "./format";
 import { setCellResilient, type AvRow } from "./siyuan";
 import {
     ACCESSORY_ROLE_OPTIONS,
+    assetChangeCellValue,
     assetTierOf,
     buildAssetGraph,
     calculateAssetTco,
@@ -117,9 +118,7 @@ export async function renderAssetHierarchySection(options: RenderAssetHierarchyS
             : change.field === "status"
                 ? columns.status
                 : columns.tier;
-        const value = change.field === "parent_asset"
-            ? { type: "relation", relation: { blockIDs: change.after ? [change.after] : [], contents: null } }
-            : { type: "select", select: { content: change.after ?? "" } };
+        const value = assetChangeCellValue(change.field, change.after);
         const result = await setCellResilient({
             avID: avId,
             keyID,
@@ -210,15 +209,14 @@ export async function renderAssetHierarchySection(options: RenderAssetHierarchyS
                 });
                 if (!check.ok) { showMessageFn(check.error ?? t("ledger.relationInvalid"), 5000, "error"); return; }
                 busy = true;
+                let ok = false;
                 try {
-                    const ok = await writeChanges(columns, [{ itemID: rowID, field: "parent_asset", before: parent.id, after: undefined }]);
-                    if (ok) {
-                        showMessageFn(t("ledger.assetDetached"), 2500, "info");
-                        await render();
-                    }
+                    ok = await writeChanges(columns, [{ itemID: rowID, field: "parent_asset", before: parent.id, after: undefined }]);
+                    if (ok) showMessageFn(t("ledger.assetDetached"), 2500, "info");
                 } finally {
                     busy = false;
                 }
+                if (ok) await render();
             };
             parentLine.appendChild(detach);
             card.appendChild(parentLine);
@@ -245,12 +243,13 @@ export async function renderAssetHierarchySection(options: RenderAssetHierarchyS
                     detach.onclick = async () => {
                         if (busy) return;
                         busy = true;
+                        let ok = false;
                         try {
-                            const ok = await writeChanges(columns, [{ itemID: child.id, field: "parent_asset", before: rowID, after: undefined }]);
-                            if (ok) await render();
+                            ok = await writeChanges(columns, [{ itemID: child.id, field: "parent_asset", before: rowID, after: undefined }]);
                         } finally {
                             busy = false;
                         }
+                        if (ok) await render();
                     };
                     right.appendChild(detach);
                 }
@@ -273,18 +272,15 @@ export async function renderAssetHierarchySection(options: RenderAssetHierarchyS
                 const changes = undoChanges;
                 undoChanges = null;
                 busy = true;
+                let ok = false;
                 try {
-                    const ok = await writeChanges(columns, reverseAssetChanges(changes));
-                    if (ok) {
-                        showMessageFn(t("ledger.assetUndone"), 3000, "info");
-                        await render();
-                    } else {
-                        undoChanges = changes;
-                        await render();
-                    }
+                    ok = await writeChanges(columns, reverseAssetChanges(changes));
+                    if (ok) showMessageFn(t("ledger.assetUndone"), 3000, "info");
                 } finally {
                     busy = false;
                 }
+                if (!ok) undoChanges = changes;
+                await render();
             };
             undoLine.appendChild(undo);
             card.appendChild(undoLine);
@@ -400,6 +396,7 @@ export async function renderAssetHierarchySection(options: RenderAssetHierarchyS
                 busy = true;
                 save.disabled = true;
                 cancel.disabled = true;
+                let saved = false;
                 try {
                     const memberIDs = ctx.columns.member ? row.cells?.[ctx.columns.member]?.relation?.blockIDs : undefined;
                     const location = ctx.columns.location ? options.cellTextFn(row.cells?.[ctx.columns.location], "location") : "";
@@ -430,8 +427,7 @@ export async function renderAssetHierarchySection(options: RenderAssetHierarchyS
                         showMessageFn(t("ledger.assetChildAdded").replace("${name}", nextName), 2500, "info");
                     }
                     adding = false;
-                    await render();
-                    void plugin?.refreshHub?.(["assets-real"]);
+                    saved = true;
                 } catch (error) {
                     showMessageFn(
                         t("ledger.saveFailed").replace("${msg}", error instanceof Error ? error.message : String(error)),
@@ -442,6 +438,10 @@ export async function renderAssetHierarchySection(options: RenderAssetHierarchyS
                     cancel.disabled = false;
                 } finally {
                     busy = false;
+                }
+                if (saved) {
+                    await render();
+                    void plugin?.refreshHub?.(["assets-real"]);
                 }
             };
             return form;
@@ -484,6 +484,7 @@ export async function renderAssetHierarchySection(options: RenderAssetHierarchyS
                 transferSelect = document.createElement("select");
                 transferSelect.className = "b3-select";
                 transferSelect.setAttribute("aria-label", t("ledger.assetTransferTarget"));
+                transferSelect.onchange = () => { if (transferRadio) transferRadio.checked = true; };
                 for (const child of ctx.companionChildren) {
                     const opt = document.createElement("option");
                     opt.value = child.id;
@@ -540,20 +541,23 @@ export async function renderAssetHierarchySection(options: RenderAssetHierarchyS
                 busy = true;
                 confirm.disabled = true;
                 cancel.disabled = true;
+                let ok = false;
                 try {
-                    const ok = await writeChanges(ctx.columns, plan.changes);
+                    ok = await writeChanges(ctx.columns, plan.changes);
                     if (ok) {
                         undoChanges = plan.changes;
                         archiving = false;
                         showMessageFn(t("ledger.assetArchiveDone"), 3500, "info");
-                        await render();
-                        void plugin?.refreshHub?.(["assets-real"]);
                     } else {
                         confirm.disabled = false;
                         cancel.disabled = false;
                     }
                 } finally {
                     busy = false;
+                }
+                if (ok) {
+                    await render();
+                    void plugin?.refreshHub?.(["assets-real"]);
                 }
             };
             return form;

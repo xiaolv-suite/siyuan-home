@@ -403,6 +403,7 @@ describe("AV Schema Hardening & Resilience (33 ledgers)", () => {
         function setupAutoHealKernel() {
             const state = {
                 columns: [{ id: "k-name", name: "名称", type: "block" }] as Array<{ id: string; name: string; type: string }>,
+                rows: [] as any[],
                 addedCols: [] as any[],
                 cellWrites: [] as Array<{ avID: string; keyID: string; itemID: string; value: any }>,
                 nextRowSeq: 1,
@@ -422,7 +423,7 @@ describe("AV Schema Hardening & Resilience (33 ledgers)", () => {
                             },
                         };
                     }
-                    return { code: 0, msg: "", data: { view: { columns: state.columns, rows: [], rowCount: 0 } } };
+                    return { code: 0, msg: "", data: { view: { columns: state.columns, rows: state.rows, rowCount: state.rows.length } } };
                 }
                 if (endpoint === "/api/av/addAttributeViewKey") {
                     state.addedCols.push(payload);
@@ -799,6 +800,11 @@ describe("AV Schema Hardening & Resilience (33 ledgers)", () => {
                 expect(state.addedCols.some((c) => c.keyName === "数量")).toBe(true);
 
                 // 3) drawer-sections.renderRenewChainSection
+                // GJ2 写前门卫会重新读取台账：模拟真实后端返回两张证行
+                state.rows = [
+                    { id: "cert-old", cells: [{ keyID: "k-name", value: { type: "text", keyID: "k-name", text: { content: "旧证" } } }] },
+                    { id: "cert-new", cells: [{ keyID: "k-name", value: { type: "text", keyID: "k-name", text: { content: "新证" } } }] },
+                ];
                 const secBody = dom.makeEl("div");
                 renderRenewChainSection({
                     body: secBody,
@@ -819,6 +825,7 @@ describe("AV Schema Hardening & Resilience (33 ledgers)", () => {
                 const pickBody = createdDlgs.at(-1)!.element.querySelector("#lv-pick-body");
                 await pickBody.children[0].onclick();
                 expect(state.addedCols.some((c) => c.keyName === "换证去向")).toBe(true);
+                state.rows = [];
 
                 // 4) drawer-conversions.renderStockInButton（重置独立药箱 av-med 列的缺列状态）
                 const medColsBefore = state.addedCols.length;

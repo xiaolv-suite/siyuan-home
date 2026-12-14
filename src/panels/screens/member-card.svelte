@@ -10,6 +10,7 @@
     import { localDateKey, parseDate, parseLunarYmd } from "@/core/hub/rule";
     import { getContactsBridge } from "@/libs/contact-picker";
     import { redactTextForGuest } from "@/core/guest-redaction";
+    import { privacySafeReminderTitle } from "@/core/health-privacy";
     import ActivityFeed from "../activity-feed.svelte";
     import UiIcon from "@/ui/icon.svelte";
 
@@ -284,7 +285,7 @@
                 {#each alerts as r (r.id)}
                     <div class="lv-person-row-between">
                         <span class="lv-badge {r.level === 'overdue' ? 'red' : r.level === 'soon' ? 'orange' : 'yellow'}">{r.dueDate}</span>
-                        <span>{r.title}</span>
+                        <span>{privacySafeReminderTitle(r, t)}</span>
                         <span class="lv-flex-spacer"></span>
                         <button type="button" class="b3-button b3-button--text" disabled={guestMode || actionBusy} aria-busy={actionBusy} onclick={() => onCompleteAlert(r)}>{actionBusy ? t("ledger.saving") : t("act.done")}</button>
                     </div>

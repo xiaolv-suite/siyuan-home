@@ -10,6 +10,7 @@
     import { moduleUiIcon } from "@/ui/icons";
     import { homeNotify as showMessage, homeInline } from "@/libs/notice";
     import { formatAsTaskBlock } from "@/core/block-capture";
+    import { privacySafeReminderTitle } from "@/core/health-privacy";
 
     let { items, t, version, isGuest = false, onComplete, onAddMemo, onConvert, initialMode, onModeChange, onTogglePin, isPinnedFn, onLocate, onReschedule }: {
         items: Reminder[];
@@ -159,7 +160,7 @@
         if (dayItems.length === 0) return;
         const text = dayItems.map((r) => {
             const modTitle = t(`module.${r.moduleId}`) !== `module.${r.moduleId}` ? t(`module.${r.moduleId}`) : r.moduleId;
-            return formatAsTaskBlock(r.title, r.dueDate, r.rowId || r.id, { moduleName: modTitle });
+            return formatAsTaskBlock(privacySafeReminderTitle(r, t), r.dueDate, r.rowId || r.id, { moduleName: modTitle });
         }).join("\n");
         try {
             await navigator.clipboard.writeText(text);
@@ -175,7 +176,7 @@
 
     async function copySingleTask(r: Reminder, e?: MouseEvent) {
         const modTitle = t(`module.${r.moduleId}`) !== `module.${r.moduleId}` ? t(`module.${r.moduleId}`) : r.moduleId;
-        const text = formatAsTaskBlock(r.title, r.dueDate, r.rowId || r.id, { moduleName: modTitle });
+        const text = formatAsTaskBlock(privacySafeReminderTitle(r, t), r.dueDate, r.rowId || r.id, { moduleName: modTitle });
         try {
             await navigator.clipboard.writeText(text);
             if (e?.currentTarget) {
@@ -195,7 +196,7 @@
         draggingReminderId = r.id;
         if (e.dataTransfer) {
             e.dataTransfer.setData("text/plain", r.id);
-            e.dataTransfer.setData("application/json", JSON.stringify({ id: r.id, dueDate: r.dueDate, title: r.title }));
+            e.dataTransfer.setData("application/json", JSON.stringify({ id: r.id, dueDate: r.dueDate, title: privacySafeReminderTitle(r, t) }));
             e.dataTransfer.effectAllowed = "move";
         }
     }
@@ -287,7 +288,7 @@
             const events = matched.map((r: Reminder) => ({
                 uid: `${r.id}@lvhome.local`,
                 date: r.dueDate,
-                summary: r.title,
+                summary: privacySafeReminderTitle(r, t),
                 description: r.moduleId === "adhoc" ? t("adhoc.name") : (t(`module.${r.moduleId}`) !== `module.${r.moduleId}` ? t(`module.${r.moduleId}`) : r.moduleId),
             }));
             const label = mode === "month" ? `${viewYear}-${String(viewMonth + 1).padStart(2, "0")}` : weekLabel.replace(/\s+/g, "");
@@ -344,14 +345,14 @@
                         <span class="d" class:today={c.key === todayKey} class:has-overdue={hasOverdue}>{c.day}</span>
                         <span class="dots">
                             {#each dayReminders.slice(0, 5) as r (r.id)}
-                                <i class={dotCls(r)} title={r.title}></i>
+                                <i class={dotCls(r)} title={privacySafeReminderTitle(r, t)}></i>
                             {/each}
                             {#if dayReminders.length > 5}<i class="more" title={`${dayReminders.length - 5} more`}><UiIcon name="add" size={9} /></i>{/if}
                         </span>
                         {#if mode === "week"}
                             <span class="tt">
                                 {#each dayReminders.slice(0, 3) as r (r.id)}
-                                    <span class="tt-line {r.level}">{r.title}</span>
+                                    <span class="tt-line {r.level}">{privacySafeReminderTitle(r, t)}</span>
                                 {/each}
                                 {#if dayReminders.length > 3}
                                     <span class="tt-line">+{dayReminders.length - 3}</span>
@@ -391,7 +392,7 @@
                                 onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onLocate?.(r); } }}>
                                 <b>
                                     {#if isPinnedFn?.(r)}<span class="lv-tx-accent lv-cal-pin-mark"><UiIcon name="bookmark" size={12} /></span>{/if}
-                                    {r.title}
+                                    {privacySafeReminderTitle(r, t)}
                                 </b>
                                 <span class="lv-caption">{t(`module.${r.moduleId}`) !== `module.${r.moduleId}` ? t(`module.${r.moduleId}`) : r.moduleId}</span>
                             </div>
@@ -399,7 +400,7 @@
                             <div class="lv-cal-item-t">
                                 <b>
                                     {#if isPinnedFn?.(r)}<span class="lv-tx-accent lv-cal-pin-mark"><UiIcon name="bookmark" size={12} /></span>{/if}
-                                    {r.title}
+                                    {privacySafeReminderTitle(r, t)}
                                 </b>
                                 <span class="lv-caption">{t(`module.${r.moduleId}`) !== `module.${r.moduleId}` ? t(`module.${r.moduleId}`) : r.moduleId}</span>
                             </div>

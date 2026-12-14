@@ -14,6 +14,7 @@
   "tabAbout": "About",
   "save": "Save",
   "settings.unsaved": "Unsaved changes",
+  "settings.degraded38Notice": "SiYuan 3.8 does not report encrypted-notebook state: encrypted-write guards and read-only checks are unavailable. Upgrade to 3.9 or newer.",
   "saved": "Saved",
   "cancel": "Cancel",
   "delete": "Delete",

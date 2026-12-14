@@ -14,6 +14,7 @@
   "tabAbout": "关于",
   "save": "保存",
   "settings.unsaved": "有未保存更改",
+  "settings.degraded38Notice": "思源 3.8 不提供加密本状态，加密本写入拦截与只读判断均不可用；建议升级到 3.9 或更新版本。",
   "saved": "已保存",
   "cancel": "取消",
   "delete": "删除",

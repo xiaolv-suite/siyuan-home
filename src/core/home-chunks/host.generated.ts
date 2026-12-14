@@ -19,7 +19,7 @@ import { formatLocalDateTime as __v81 } from "@/core/date-display";
 import { bindDialogA11y as __v82, hasBlockingDialogAbove as __v83 } from "@/core/dialog-a11y";
 import { HOME_STORAGE_PREFIX as __v84, deleteDiaryEventWithTombstone as __v85, escapeSqlLiteral as __v86, escapeXmlAttr as __v87, extractLiveTextFromDom as __v88, getOrCreateDeviceId as __v89, isConfirmedFileNotFoundError as __v90, queryDiaryEventsFromSql as __v91, recordHighFrequencyDiaryEvent as __v92, resolveTargetDailyNoteDoc as __v93, sha256Hex as __v94 } from "@/core/diary-envelope";
 import { openModuleOrJournalDoc as __v95, syncModuleDocSection as __v96 } from "@/core/doc-sync";
-import { annotateNotebookOptions as __v97, getWorkspaceWriteBanner as __v98, isEncryptedNotebookBlocked as __v99 } from "@/core/encrypted-notebook";
+import { annotateNotebookOptions as __v97, isEncryptedNotebookBlocked as __v98, kernel38WriteBanner as __v99 } from "@/core/encrypted-notebook";
 import { ENTITY_DOC_ATTR_AV_ID as __v100, ENTITY_DOC_ATTR_ENTITY_ID as __v101, READY_ENTITY_MODULES as __v102, assertSameEncryptionBoundary as __v103, createAndBindEntityDocForRow as __v104, inspectRowEntityBinding as __v105, maybeBindNewEntityRow as __v106, resolveEntityTargetParentHPath as __v107, sanitizeEntityFileSegment as __v108 } from "@/core/entity-doc-binding";
 import { formatAmount as __v109, optLabel as __v110 } from "@/core/format";
 import { calculateEnergyStats as __v111, normalizeEnergyRecords as __v112 } from "@/core/fuel";
@@ -96,7 +96,7 @@ const MODULES: Record<string, Record<string, unknown>> = {
     "__LVH_src_core_dialog_a11y": { "bindDialogA11y": __v82, "hasBlockingDialogAbove": __v83 },
     "__LVH_src_core_diary_envelope": { "HOME_STORAGE_PREFIX": __v84, "deleteDiaryEventWithTombstone": __v85, "escapeSqlLiteral": __v86, "escapeXmlAttr": __v87, "extractLiveTextFromDom": __v88, "getOrCreateDeviceId": __v89, "isConfirmedFileNotFoundError": __v90, "queryDiaryEventsFromSql": __v91, "recordHighFrequencyDiaryEvent": __v92, "resolveTargetDailyNoteDoc": __v93, "sha256Hex": __v94 },
     "__LVH_src_core_doc_sync": { "openModuleOrJournalDoc": __v95, "syncModuleDocSection": __v96 },
-    "__LVH_src_core_encrypted_notebook": { "annotateNotebookOptions": __v97, "getWorkspaceWriteBanner": __v98, "isEncryptedNotebookBlocked": __v99 },
+    "__LVH_src_core_encrypted_notebook": { "annotateNotebookOptions": __v97, "isEncryptedNotebookBlocked": __v98, "kernel38WriteBanner": __v99 },
     "__LVH_src_core_entity_doc_binding": { "ENTITY_DOC_ATTR_AV_ID": __v100, "ENTITY_DOC_ATTR_ENTITY_ID": __v101, "READY_ENTITY_MODULES": __v102, "assertSameEncryptionBoundary": __v103, "createAndBindEntityDocForRow": __v104, "inspectRowEntityBinding": __v105, "maybeBindNewEntityRow": __v106, "resolveEntityTargetParentHPath": __v107, "sanitizeEntityFileSegment": __v108 },
     "__LVH_src_core_format": { "formatAmount": __v109, "optLabel": __v110 },
     "__LVH_src_core_fuel": { "calculateEnergyStats": __v111, "normalizeEnergyRecords": __v112 },

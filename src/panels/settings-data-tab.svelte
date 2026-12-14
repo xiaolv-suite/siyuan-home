@@ -5,7 +5,7 @@
     import { lvBackup, lvEcosystem, homeNotify, showMessage } from "@/libs/notice";
     import { lvSnapshotVault } from "@/libs/lv-notice-kit";
     import { classifyMemoDedupeRestoreError } from "@/core/hub/memo-dedupe-backup";
-    import { getWorkspaceWriteBanner, type AnnotatedNotebookOption } from "@/core/encrypted-notebook";
+    import { kernel38WriteBanner, type AnnotatedNotebookOption } from "@/core/encrypted-notebook";
     import EntityMigrationWizard from "./entity-migration-wizard.svelte";
     import MemberMigrationWizard from "./member-migration-wizard.svelte";
 
@@ -45,7 +45,7 @@
 
     let dataSection: "migration" | "trash" | "demo" | "ecosystem" | "shortcuts" = $state("migration");
     const selectedTarget = $derived(notebookList.find((nb) => nb.value === String(plugin.settings?.targetNotebookId ?? "")));
-    const targetWriteBanner = $derived(getWorkspaceWriteBanner({ notebookName: selectedTarget?.encrypted ? selectedTarget.label : "", action: "管家写入" }));
+    const targetWriteBanner = $derived(kernel38WriteBanner({ notebookName: selectedTarget?.encrypted ? selectedTarget.label : "", action: "管家写入" }, t("settings.degraded38Notice")));
     let importInput: HTMLInputElement | undefined = $state();
     let ecoImportInput: HTMLInputElement | undefined = $state();
     let ecoBackupBusy = $state(false);

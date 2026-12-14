@@ -3,12 +3,14 @@ import {
     applyVaccineMigration,
     buildVaccineMigrationPlan,
     collectVaccineRecords,
+    countUnattributedVaccineRecords,
     isVaccineMigrationJournal,
     mergeVaccineRecords,
     normalizeVaccineDate,
     rollbackVaccineMigration,
     vaccineMigrationSnapshotMatches,
     vaccineSnapshotFromRow,
+    writeVaccineMigrationRow,
     type VaccineMigrationItem,
     type VaccineMigrationJournal,
     type VaccineSourceRecord,
@@ -457,5 +459,51 @@ describe("vaccine-dedupe 可选迁移（确认才写、可取消、可回滚）"
             batch: "B1",
             site: "社区医院",
         });
+    });
+
+    it("回滚读到不全表：fail-closed 保留 journal，不查行、不删行", async () => {
+        const journal: VaccineMigrationJournal = {
+            id: "j-inc",
+            startedAt: 1,
+            status: "completed",
+            created: [{ rowId: "row-a", sourceRowId: "h2", key: "k1", snapshot: { vaccineName: "卡介苗", doseNo: 1 } }],
+            failed: [],
+        };
+        const deps = {
+            readRow: vi.fn(async () => null),
+            removeRows: vi.fn(async () => undefined),
+            saveJournal: vi.fn(async () => undefined),
+        };
+        const result = await rollbackVaccineMigration(journal, { confirmed: true, readComplete: false, deps });
+        expect(result).toEqual({ status: "incomplete", removed: 0, skipped: 0, missing: 0 });
+        expect(deps.readRow).not.toHaveBeenCalled();
+        expect(deps.removeRows).not.toHaveBeenCalled();
+        expect(deps.saveJournal).not.toHaveBeenCalled();
+    });
+
+    it("迁移写行部分单元格失败：先删掉已建行再抛错，不留孤儿", async () => {
+        const removeRow = vi.fn(async () => undefined);
+        const write = vi.fn(async () => ({ itemID: "row-x", failed: ["vaccine_batch", "member"] }));
+        await expect(writeVaccineMigrationRow(write, removeRow)).rejects.toThrow(/partial/);
+        expect(removeRow).toHaveBeenCalledWith("row-x");
+
+        removeRow.mockClear();
+        const ok = await writeVaccineMigrationRow(async () => ({ itemID: "row-y", failed: [] }), removeRow);
+        expect(ok).toBe("row-y");
+        expect(removeRow).not.toHaveBeenCalled();
+
+        await expect(writeVaccineMigrationRow(
+            async () => ({ itemID: "row-z", failed: ["vaccine_batch"] }),
+            async () => { throw new Error("remove failed"); },
+        )).rejects.toThrow(/cleanup failed: row-z/);
+    });
+
+    it("未归属健康记录在按孩子过滤前单独计数", () => {
+        const records = [
+            rec({ source: "health", rowId: "h1", memberId: undefined }),
+            rec({ source: "health", rowId: "h2" }),
+            rec({ source: "parenting", rowId: "p1" }),
+        ];
+        expect(countUnattributedVaccineRecords(records)).toBe(1);
     });
 });

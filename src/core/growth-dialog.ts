@@ -9,11 +9,13 @@ import {
     applyVaccineMigration,
     buildVaccineMigrationPlan,
     collectVaccineRecords,
+    countUnattributedVaccineRecords,
     isVaccineMigrationJournal,
     mergeVaccineRecords,
     rollbackVaccineMigration,
     VACCINE_MIGRATION_JOURNAL_NAME,
     vaccineSnapshotFromRow,
+    writeVaccineMigrationRow,
     type VaccineMergeReport,
     type VaccineMigrationItem,
     type VaccineMigrationJournal,
@@ -315,7 +317,7 @@ export async function openVaccineScheduleDialog(options: VaccineScheduleDialogOp
             if (onRecordSaved) await onRecordSaved();
         };
 
-        const renderSourceSummary = (report: VaccineMergeReport, child: FamilyMember) => {
+        const renderSourceSummary = (report: VaccineMergeReport, child: FamilyMember, unattributedHealth: number) => {
             const box = mk("div", "lv-domain-box lv-mb-10");
             const top = mk("div", "lv-row-split");
             top.style.flexWrap = "wrap";
@@ -338,8 +340,9 @@ export async function openVaccineScheduleDialog(options: VaccineScheduleDialogOp
             }
             if (healthState === "incomplete") badges.appendChild(mk("span", "lv-badge orange", t("ledger.vaccineHealthIncomplete")));
             if (healthState === "error") badges.appendChild(mk("span", "lv-badge red", t("ledger.vaccineHealthReadFailed")));
-            if (report.unattributed > 0) {
-                badges.appendChild(mk("span", "lv-badge gray", t("ledger.vaccineUnattributed").replace("${n}", String(report.unattributed))));
+            if (report.unattributed > 0 || unattributedHealth > 0) {
+                const count = Math.max(report.unattributed, unattributedHealth);
+                badges.appendChild(mk("span", "lv-badge gray", t("ledger.vaccineUnattributed").replace("${n}", String(count))));
             }
             if (badges.childElementCount > 0) box.appendChild(badges);
             body.appendChild(box);
@@ -378,9 +381,10 @@ export async function openVaccineScheduleDialog(options: VaccineScheduleDialogOp
             body.appendChild(details);
         };
 
-        const renderMigrationActions = (report: VaccineMergeReport) => {
+        const renderMigrationActions = (report: VaccineMergeReport, unattributedHealth: number) => {
             const row = mk("div", "lv-domain-action-row");
             row.style.flexWrap = "wrap";
+            row.style.gap = "8px";
             const plan = buildVaccineMigrationPlan(report);
             const canWriteColumns = ["category", "date", "vaccine_name", "dose_no", "member"].every((key) => Boolean(columns[key]));
 
@@ -400,13 +404,12 @@ export async function openVaccineScheduleDialog(options: VaccineScheduleDialogOp
                         btn.onclick = () => openMigrationPreview(plan);
                     }
                     row.appendChild(btn);
-                    if (plan.skippedExisting > 0) {
-                        row.appendChild(mk("span", "lv-caption", t("ledger.vaccineMigrateSkipped").replace("${n}", String(plan.skippedExisting))));
-                    }
-                } else if (plan.skippedExisting > 0) {
-                    row.appendChild(mk("span", "lv-caption", t("ledger.vaccineMigrateNothing")));
-                } else if (plan.skippedUnattributed > 0) {
-                    row.appendChild(mk("span", "lv-caption", t("ledger.vaccineMigrateUnattributed").replace("${n}", String(plan.skippedUnattributed))));
+                }
+                if (plan.skippedExisting > 0) {
+                    row.appendChild(mk("span", "lv-caption", t(plan.items.length > 0 ? "ledger.vaccineMigrateSkipped" : "ledger.vaccineMigrateNothing").replace("${n}", String(plan.skippedExisting))));
+                }
+                if (unattributedHealth > 0) {
+                    row.appendChild(mk("span", "lv-caption", t("ledger.vaccineMigrateUnattributed").replace("${n}", String(unattributedHealth))));
                 }
             }
 
@@ -539,8 +542,8 @@ export async function openVaccineScheduleDialog(options: VaccineScheduleDialogOp
                         avId,
                         selectedKeys: [...selectedKeys],
                         deps: {
-                            writeRow: async (item: VaccineMigrationItem) => {
-                                const { itemID, failed } = await writeLedgerRow({
+                            writeRow: async (item: VaccineMigrationItem) => writeVaccineMigrationRow(
+                                () => writeLedgerRow({
                                     moduleId: "parenting",
                                     target: { avId, columns },
                                     name: item.vaccineName,
@@ -558,10 +561,9 @@ export async function openVaccineScheduleDialog(options: VaccineScheduleDialogOp
                                     members: plugin?.settings?.members,
                                     addRowFn: addDetachedRow,
                                     setCellFn: setCell,
-                                });
-                                if (failed.length > 0) throw new Error(`vaccine migration partial: ${failed.join(",")}`);
-                                return itemID;
-                            },
+                                }),
+                                (rowId) => removeRows(avId, [rowId]),
+                            ),
                             removeRow: async (rowId) => removeRows(avId, [rowId]),
                             saveJournal: (j) => persistVaccineJournal(plugin, j),
                         },
@@ -609,18 +611,28 @@ export async function openVaccineScheduleDialog(options: VaccineScheduleDialogOp
                 this.disabled = true;
                 try {
                     const rowsNow = await readAll(current.avId || avId);
-                    const snapshots = new Map<string, ReturnType<typeof vaccineSnapshotFromRow>>();
-                    if (rowsNow.complete) {
-                        for (const row of rowsNow.rows) snapshots.set(row.itemID, vaccineSnapshotFromRow(row, columns));
+                    if (!rowsNow.complete) {
+                        // 读不全表时不能把所有行当作“已删除”并清空 journal；保留凭证，允许重试。
+                        this.disabled = false;
+                        showMessageFn(t("ledger.loadIncomplete"), 5000, "error");
+                        return;
                     }
+                    const snapshots = new Map<string, ReturnType<typeof vaccineSnapshotFromRow>>();
+                    for (const row of rowsNow.rows) snapshots.set(row.itemID, vaccineSnapshotFromRow(row, columns));
                     const result = await rollbackVaccineMigration(current, {
                         confirmed: true,
+                        readComplete: true,
                         deps: {
                             readRow: async (rowId) => snapshots.get(rowId) ?? null,
                             removeRows: (rowIds) => removeRows(current.avId || avId, rowIds),
                             saveJournal: (j) => persistVaccineJournal(plugin, j),
                         },
                     });
+                    if (result.status === "incomplete") {
+                        this.disabled = false;
+                        showMessageFn(t("ledger.loadIncomplete"), 5000, "error");
+                        return;
+                    }
                     rDlg.destroy();
                     journal = null;
                     showMessageFn(
@@ -647,6 +659,8 @@ export async function openVaccineScheduleDialog(options: VaccineScheduleDialogOp
                 : [];
             const belongs = (r: VaccineSourceRecord) => child.avItemId ? r.memberId === child.avItemId : !r.memberId;
             const report = mergeVaccineRecords([...parentingRecords.filter(belongs), ...healthRecords.filter(belongs)]);
+            // report 只含当前孩子的记录，未归属健康记录要在过滤前单独计数，否则提示恒为 0。
+            const unattributedHealth = countUnattributedVaccineRecords(healthRecords);
 
             const schedule = calculateVaccineSchedule(child.birthday, report.countedShots);
             if (!schedule) return;
@@ -683,7 +697,7 @@ export async function openVaccineScheduleDialog(options: VaccineScheduleDialogOp
             );
             body.appendChild(metrics);
 
-            renderSourceSummary(report, child);
+            renderSourceSummary(report, child, unattributedHealth);
             renderReviewList(report);
 
             const groupByShot = new Map<string, (typeof report.groups)[number]>();
@@ -807,7 +821,7 @@ export async function openVaccineScheduleDialog(options: VaccineScheduleDialogOp
                 list.appendChild(itemEl);
             }
             body.appendChild(list);
-            renderMigrationActions(report);
+            renderMigrationActions(report, unattributedHealth);
         };
         render();
     } catch (e) {

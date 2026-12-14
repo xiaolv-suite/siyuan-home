@@ -543,7 +543,7 @@ export interface RollbackVaccineMigrationDeps {
 }
 
 export interface RollbackVaccineMigrationResult {
-    status: "cancelled" | "removed" | "none";
+    status: "cancelled" | "incomplete" | "removed" | "none";
     removed: number;
     /** 行还在但字段已被用户改动，未删除。 */
     skipped: number;
@@ -585,9 +585,11 @@ export function vaccineSnapshotFromRow(row: any, columns: Record<string, string 
 /** 回滚只删除「行 ID 在 journal 里、且字段与迁移快照一致」的行；健康台账原件不经过这里，永不删除。 */
 export async function rollbackVaccineMigration(
     journal: VaccineMigrationJournal | null,
-    options: { confirmed: boolean; deps: RollbackVaccineMigrationDeps },
+    options: { confirmed: boolean; readComplete?: boolean; deps: RollbackVaccineMigrationDeps },
 ): Promise<RollbackVaccineMigrationResult> {
     if (!options.confirmed) return { status: "cancelled", removed: 0, skipped: 0, missing: 0 };
+    // 读不全表时所有行都会“查无此行动”，绝不能据此清空 journal；fail-closed 保留凭证。
+    if (options.readComplete === false) return { status: "incomplete", removed: 0, skipped: 0, missing: 0 };
     if (!journal || journal.created.length === 0) return { status: "none", removed: 0, skipped: 0, missing: 0 };
     const owned: string[] = [];
     let skipped = 0;
@@ -609,4 +611,28 @@ export function isVaccineMigrationJournal(value: unknown): value is VaccineMigra
     if (!value || typeof value !== "object") return false;
     const v = value as Partial<VaccineMigrationJournal>;
     return typeof v.id === "string" && Array.isArray(v.created) && typeof v.startedAt === "number";
+}
+
+/** 未关联成员的健康疫苗记录数（不能归属到任何孩子，需在健康台账补成员）。 */
+export function countUnattributedVaccineRecords(records: readonly VaccineSourceRecord[]): number {
+    return records.reduce((count, record) => count + (record.memberId ? 0 : 1), 0);
+}
+
+/**
+ * 迁移写行包装：`writeLedgerRow` 先建行再逐格写，部分单元格失败时 itemID 已存在。
+ * 这里在抛错前删掉刚建的行，避免 `applyVaccineMigration` 拿不到 rowId 而留下孤儿。
+ * 清理失败也按失败返回（`catch` 吞掉清理异常），由调用方提示核对。
+ */
+export async function writeVaccineMigrationRow(
+    write: () => Promise<{ itemID: string; failed: string[] }>,
+    removeRow: (rowId: string) => Promise<void>,
+): Promise<string> {
+    const { itemID, failed } = await write();
+    if (!itemID) throw new Error("vaccine migration: empty row id");
+    if (failed.length > 0) {
+        let cleanupFailed = false;
+        await removeRow(itemID).catch(() => { cleanupFailed = true; });
+        throw new Error(`vaccine migration partial: ${failed.join(",")}${cleanupFailed ? ` (cleanup failed: ${itemID})` : ""}`);
+    }
+    return itemID;
 }

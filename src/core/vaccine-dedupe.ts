@@ -185,6 +185,10 @@ export function collectVaccineRecords(
     return out;
 }
 
+/**
+ * 已知限制（P3）：有剂次时键不含日期，同一剂次跨年会被合并并标
+ * `dose-date-conflict`（只计一次）；不同剂次仍分开。
+ */
 function groupKey(memberId: string | undefined, vaccineKey: string, doseNo: number | undefined): string {
     return `${memberId ?? ""}\u0001${vaccineKey}\u0001${doseNo ?? ""}`;
 }
@@ -427,6 +431,8 @@ export interface VaccineMigrationSnapshot {
     memberId?: string;
     batch?: string;
     site?: string;
+    /** 迁移写入的备注也要自证：用户改过备注时回滚必须保留该行。 */
+    note?: string;
 }
 
 export interface VaccineMigrationJournalCreated {
@@ -474,6 +480,20 @@ export interface ApplyVaccineMigrationResult {
     journal: VaccineMigrationJournal | null;
 }
 
+/** 迁移写行失败（部分字段/清理失败）时携带 rowId，apply 可重试清理或记入 journal。 */
+export class VaccineMigrationWriteError extends Error {
+    readonly rowId?: string;
+    readonly failed: string[];
+    readonly cleanupFailed: boolean;
+    constructor(message: string, options: { rowId?: string; failed?: string[]; cleanupFailed?: boolean } = {}) {
+        super(message);
+        this.name = "VaccineMigrationWriteError";
+        this.rowId = options.rowId;
+        this.failed = options.failed ?? [];
+        this.cleanupFailed = options.cleanupFailed === true;
+    }
+}
+
 export async function applyVaccineMigration(
     plan: VaccineMigrationPlan,
     options: ApplyVaccineMigrationOptions,
@@ -496,32 +516,48 @@ export async function applyVaccineMigration(
     const save = options.deps.saveJournal ?? (async () => undefined);
     await save(journal);
 
+    const snapshotOf = (item: VaccineMigrationItem): VaccineMigrationSnapshot => ({
+        vaccineName: item.vaccineName,
+        doseNo: item.doseNo,
+        date: item.date,
+        memberId: item.memberId,
+        batch: item.batch,
+        site: item.site,
+        note: item.note,
+    });
+
     for (const item of items) {
         let rowId: string | undefined;
-        let pushed = false;
         try {
             rowId = await options.deps.writeRow(item);
-            if (!rowId) throw new Error("vaccine migration: empty row id");
+            if (!rowId) throw new VaccineMigrationWriteError("vaccine migration: empty row id", { failed: [] });
             journal.created.push({
                 rowId,
                 sourceRowId: item.sourceRowId,
                 key: item.key,
-                snapshot: {
-                    vaccineName: item.vaccineName,
-                    doseNo: item.doseNo,
-                    date: item.date,
-                    memberId: item.memberId,
-                    batch: item.batch,
-                    site: item.site,
-                },
+                snapshot: snapshotOf(item),
             });
-            pushed = true;
             await save(journal);
-        } catch {
-            if (pushed) journal.created.pop();
+        } catch (err) {
             journal.failed.push(item.key);
-            if (rowId) {
-                try { await options.deps.removeRow?.(rowId); } catch { /* 清理失败留给 journal 核对 */ }
+            // writeRow 抛错时可能已建行（部分单元格/清理失败），错误上会带 rowId。
+            const failedRowId = (err as Partial<VaccineMigrationWriteError>)?.rowId ?? rowId;
+            if (!failedRowId) continue;
+            const wasPushed = journal.created.some((entry) => entry.rowId === failedRowId);
+            let cleaned = false;
+            try { await options.deps.removeRow?.(failedRowId); cleaned = true; } catch { cleaned = false; }
+            if (cleaned) {
+                if (wasPushed) journal.created = journal.created.filter((entry) => entry.rowId !== failedRowId);
+                await save(journal).catch(() => undefined);
+            } else if (!wasPushed) {
+                // 清理失败：行还在，必须进 journal 才能回滚/核对，不能谎报“未写入”。
+                journal.created.push({
+                    rowId: failedRowId,
+                    sourceRowId: item.sourceRowId,
+                    key: item.key,
+                    snapshot: snapshotOf(item),
+                });
+                await save(journal).catch(() => undefined);
             }
         }
     }
@@ -563,7 +599,8 @@ export function vaccineMigrationSnapshotMatches(expected: VaccineMigrationSnapsh
         && sameOptional(expected.date, current.date)
         && sameOptional(expected.memberId, current.memberId)
         && sameOptional(expected.batch, current.batch)
-        && sameOptional(expected.site, current.site);
+        && sameOptional(expected.site, current.site)
+        && sameOptional(expected.note, current.note);
 }
 
 /** 从育儿台账行读取迁移快照（回滚自证用，只读）。 */
@@ -579,6 +616,7 @@ export function vaccineSnapshotFromRow(row: any, columns: Record<string, string 
         memberId: columns.member ? relationCellBlockIDs(cells[columns.member])[0] : undefined,
         batch: columns.vaccine_batch ? readCellText(cells[columns.vaccine_batch]) : undefined,
         site: columns.vaccine_site ? readCellText(cells[columns.vaccine_site]) : undefined,
+        note: columns.note ? readCellText(cells[columns.note]) : undefined,
     };
 }
 
@@ -597,6 +635,8 @@ export async function rollbackVaccineMigration(
     for (const entry of journal.created) {
         if (!entry.snapshot) { skipped++; continue; }
         let current: VaccineMigrationSnapshot | null = null;
+        // P3 已知限制：单行 readRow 异常按 missing（不删）；UI 仅在 readComplete 全表
+        // 读取后调用，正常不可达。若所有行都读异常，仍可能清空 journal，契约由 UI 保证。
         try { current = await options.deps.readRow(entry.rowId); } catch { current = null; }
         if (!current) { missing++; continue; }
         if (vaccineMigrationSnapshotMatches(entry.snapshot, current)) owned.push(entry.rowId);
@@ -628,11 +668,14 @@ export async function writeVaccineMigrationRow(
     removeRow: (rowId: string) => Promise<void>,
 ): Promise<string> {
     const { itemID, failed } = await write();
-    if (!itemID) throw new Error("vaccine migration: empty row id");
+    if (!itemID) throw new VaccineMigrationWriteError("vaccine migration: empty row id", { failed });
     if (failed.length > 0) {
         let cleanupFailed = false;
-        await removeRow(itemID).catch(() => { cleanupFailed = true; });
-        throw new Error(`vaccine migration partial: ${failed.join(",")}${cleanupFailed ? ` (cleanup failed: ${itemID})` : ""}`);
+        try { await removeRow(itemID); } catch { cleanupFailed = true; }
+        throw new VaccineMigrationWriteError(
+            `vaccine migration partial: ${failed.join(",")}${cleanupFailed ? ` (cleanup failed: ${itemID})` : ""}`,
+            { rowId: itemID, failed, cleanupFailed },
+        );
     }
     return itemID;
 }

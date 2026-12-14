@@ -10,6 +10,7 @@ import {
     rollbackVaccineMigration,
     vaccineMigrationSnapshotMatches,
     vaccineSnapshotFromRow,
+    VaccineMigrationWriteError,
     writeVaccineMigrationRow,
     type VaccineMigrationItem,
     type VaccineMigrationJournal,
@@ -47,7 +48,7 @@ const row = (itemID: string, cells: Record<string, unknown>) => ({ itemID, cells
 
 function parentingRow(
     id: string,
-    opts: { member?: string; name?: string; vaccine?: string; dose?: number; date?: string; batch?: string; site?: string; category?: string },
+    opts: { member?: string; name?: string; vaccine?: string; dose?: number; date?: string; batch?: string; site?: string; note?: string; category?: string },
 ) {
     const cells: Record<string, unknown> = {
         [PARENTING_COLUMNS.name]: text(opts.name ?? opts.vaccine ?? ""),
@@ -59,6 +60,7 @@ function parentingRow(
     if (opts.date) cells[PARENTING_COLUMNS.date] = date(opts.date);
     if (opts.batch) cells[PARENTING_COLUMNS.vaccine_batch] = text(opts.batch);
     if (opts.site) cells[PARENTING_COLUMNS.vaccine_site] = text(opts.site);
+    if (opts.note) cells[PARENTING_COLUMNS.note] = text(opts.note);
     return row(id, cells);
 }
 
@@ -438,17 +440,18 @@ describe("vaccine-dedupe 可选迁移（确认才写、可取消、可回滚）"
         expect(isVaccineMigrationJournal({ id: "x" })).toBe(false);
     });
 
-    it("快照比对：疫苗名空白归一、日期毫秒/文本等价；剂次变化即不匹配", () => {
-        const base = { vaccineName: "乙肝疫苗", doseNo: 1, date: "2024-01-01", memberId: "m-child" };
+    it("快照比对：疫苗名空白归一、日期毫秒/文本等价；剂次或备注变化即不匹配", () => {
+        const base = { vaccineName: "乙肝疫苗", doseNo: 1, date: "2024-01-01", memberId: "m-child", note: "接种后无异常" };
         expect(vaccineMigrationSnapshotMatches(base, { ...base, vaccineName: " 乙肝疫苗 " })).toBe(true);
         expect(vaccineMigrationSnapshotMatches(base, { ...base, date: normalizeVaccineDate(new Date(2024, 0, 1).getTime()) })).toBe(true);
         expect(vaccineMigrationSnapshotMatches(base, { ...base, doseNo: 2 })).toBe(false);
+        expect(vaccineMigrationSnapshotMatches(base, { ...base, note: "用户补充：低烧" })).toBe(false);
         expect(vaccineMigrationSnapshotMatches(base, null)).toBe(false);
     });
 
-    it("从育儿台账行读取回滚快照（成员/剂次/日期/批号/接种点）", () => {
+    it("从育儿台账行读取回滚快照（成员/剂次/日期/批号/接种点/备注）", () => {
         const snap = vaccineSnapshotFromRow(
-            parentingRow("p1", { member: "m-child", vaccine: "乙肝疫苗", dose: 1, date: "2026-06-01", batch: "B1", site: "社区医院" }),
+            parentingRow("p1", { member: "m-child", vaccine: "乙肝疫苗", dose: 1, date: "2026-06-01", batch: "B1", site: "社区医院", note: "无异常" }),
             PARENTING_COLUMNS,
         );
         expect(snap).toEqual({
@@ -458,7 +461,28 @@ describe("vaccine-dedupe 可选迁移（确认才写、可取消、可回滚）"
             memberId: "m-child",
             batch: "B1",
             site: "社区医院",
+            note: "无异常",
         });
+    });
+
+    it("用户改过迁移备注：回滚保留该行不删除", async () => {
+        const snapshot = { vaccineName: "卡介苗", doseNo: 1, date: "2024-01-02", memberId: "m-child", note: "迁移时备注" };
+        const journal: VaccineMigrationJournal = {
+            id: "j-note",
+            startedAt: 1,
+            status: "completed",
+            created: [{ rowId: "row-note", sourceRowId: "h1", key: "k1", snapshot }],
+            failed: [],
+        };
+        const deps = {
+            readRow: vi.fn(async () => ({ ...snapshot, note: "用户后来补充：低烧" })),
+            removeRows: vi.fn(async () => undefined),
+            saveJournal: vi.fn(async () => undefined),
+        };
+        const result = await rollbackVaccineMigration(journal, { confirmed: true, deps });
+        expect(result).toEqual({ status: "none", removed: 0, skipped: 1, missing: 0 });
+        expect(deps.removeRows).not.toHaveBeenCalled();
+        expect(deps.saveJournal).toHaveBeenCalledWith(null);
     });
 
     it("回滚读到不全表：fail-closed 保留 journal，不查行、不删行", async () => {
@@ -492,10 +516,42 @@ describe("vaccine-dedupe 可选迁移（确认才写、可取消、可回滚）"
         expect(ok).toBe("row-y");
         expect(removeRow).not.toHaveBeenCalled();
 
-        await expect(writeVaccineMigrationRow(
+        const err = await writeVaccineMigrationRow(
             async () => ({ itemID: "row-z", failed: ["vaccine_batch"] }),
             async () => { throw new Error("remove failed"); },
-        )).rejects.toThrow(/cleanup failed: row-z/);
+        ).catch((e) => e);
+        expect(err).toBeInstanceOf(VaccineMigrationWriteError);
+        expect(err.rowId).toBe("row-z");
+        expect(err.cleanupFailed).toBe(true);
+        expect(String(err.message)).toMatch(/cleanup failed: row-z/);
+    });
+
+    it("写行抛错带 rowId：apply 重试清理成功后无孤儿，状态 failed / 0 行", async () => {
+        const deps = migrationDeps({
+            writeRow: vi.fn(async () => {
+                throw new VaccineMigrationWriteError("partial", { rowId: "row-x", failed: ["note"], cleanupFailed: true });
+            }),
+            removeRow: vi.fn(async () => undefined),
+        });
+        const result = await applyVaccineMigration(plan, { confirmed: true, selectedKeys: [plan.items[0].key], deps });
+        expect(result).toEqual({ status: "failed", written: 0, journal: null });
+        expect(deps.removeRow).toHaveBeenCalledWith("row-x");
+        expect(deps.saveJournal).toHaveBeenLastCalledWith(null);
+    });
+
+    it("写行抛错且清理仍失败：该行进 journal、状态 partial / 1 行，不谎报未写入", async () => {
+        const deps = migrationDeps({
+            writeRow: vi.fn(async () => {
+                throw new VaccineMigrationWriteError("partial", { rowId: "row-x", failed: ["note"], cleanupFailed: true });
+            }),
+            removeRow: vi.fn(async () => { throw new Error("still locked"); }),
+        });
+        const result = await applyVaccineMigration(plan, { confirmed: true, selectedKeys: [plan.items[0].key], deps });
+        expect(result.status).toBe("partial");
+        expect(result.written).toBe(1);
+        expect(result.journal).not.toBeNull();
+        expect(result.journal!.created[0]).toMatchObject({ rowId: "row-x", key: plan.items[0].key });
+        expect(deps.saveJournal).toHaveBeenLastCalledWith(expect.objectContaining({ status: "partial" }));
     });
 
     it("未归属健康记录在按孩子过滤前单独计数", () => {

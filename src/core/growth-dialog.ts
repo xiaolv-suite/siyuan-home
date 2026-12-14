@@ -341,6 +341,7 @@ export async function openVaccineScheduleDialog(options: VaccineScheduleDialogOp
             if (healthState === "incomplete") badges.appendChild(mk("span", "lv-badge orange", t("ledger.vaccineHealthIncomplete")));
             if (healthState === "error") badges.appendChild(mk("span", "lv-badge red", t("ledger.vaccineHealthReadFailed")));
             if (report.unattributed > 0 || unattributedHealth > 0) {
+                // P3 已知限制：成员绑定失效时 report.unattributed 与健康侧计数可能串源，取 max 避免重复计数。
                 const count = Math.max(report.unattributed, unattributedHealth);
                 badges.appendChild(mk("span", "lv-badge gray", t("ledger.vaccineUnattributed").replace("${n}", String(count))));
             }
@@ -485,6 +486,11 @@ export async function openVaccineScheduleDialog(options: VaccineScheduleDialogOp
                 if (item.batch) metas.push(`${t("field.vaccine_batch")}: ${item.batch}`);
                 col.appendChild(head);
                 col.appendChild(mk("span", "lv-caption", metas.join(" · ")));
+                if (item.note) {
+                    const noteLine = mk("span", "lv-caption", `${t("field.note")}: ${item.note}`);
+                    noteLine.style.overflowWrap = "anywhere";
+                    col.appendChild(noteLine);
+                }
                 if (item.issues.length > 0) {
                     const visible = visibleVaccineIssues(item.issues, item);
                     if (visible.length > 0) col.appendChild(mk("span", "lv-caption", visible.map((i) => vaccineIssueText(t, i)).join(" / ")));

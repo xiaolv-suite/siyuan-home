@@ -111,7 +111,7 @@ async function readPlatformFonts(page, selector) {
             computedFontFamily: metrics.computedFontFamily,
             platformFonts,
             cjkHits,
-            quickstartItemHeights: metrics.quickstartItemHeights,
+            cardHeights: metrics.quickstartItemHeights,
             buttonHeight: metrics.buttonHeight,
             horizontalOverflow: metrics.horizontalOverflow,
             screenshot,

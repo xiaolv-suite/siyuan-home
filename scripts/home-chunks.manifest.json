@@ -24,10 +24,10 @@
     {
       "name": "study",
       "file": "home-study.js",
-      "bytes": 137616,
-      "gzipBytes": 35376,
-      "sha256": "ab4581513ea7de8f2ab64b30f2bc3fc11986817b22bd7b83d9dbab070898f06b",
-      "rev": "2026.12.17-ab4581513ea7",
+      "bytes": 138089,
+      "gzipBytes": 35551,
+      "sha256": "43e67679868c2daaa0e7e35b2afc49b1f0ff6ca2ea21505a9e622a4a9259ea94",
+      "rev": "2026.12.17-43e67679868c",
       "entry": "src/core/home-chunks/entries/study.ts"
     },
     {

@@ -8,10 +8,10 @@
 
 家庭私有资料沉淀 · 成员中心视角 · 客观规则衍生提醒 · 闭环业务办理
 
-**当前版本：v2026.12.17** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
+**当前版本：v2026.12.18** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.17-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.18-blue)](./CHANGELOG.md)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/官网文档-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License: MIT](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -25,6 +25,21 @@
 </div>
 
 ---
+
+## 🚀 本次更新要点（v2026.12.18 · 走查修复与数据安全加固）
+
+> 承接 v2026.12.17。本版不新增台账页，集中完成走查中的管家项（GJ1–GJ5）、GH6 加密本写入全量 fail-closed、GH3 能力协商 SDK、GH5 字体门禁与 lv-kit 同步；LP5（低频工作台拆包）按裁决 blocked，不在本版。
+
+### 2026.12.18 本版要点
+
+- **台账字段往返（GJ1）**：复制副本/新建预填保留 mSelect 多标签数组，保存层统一按分隔符拆分去重；「编辑全部」只改其它字段不写旧分类/标签；CSV 导出再导入保留含逗号旧标签、支持多选标签映射并按业务键去重；详情、行内、编辑全部、新建与 CSV 五入口往返不丢不重。
+- **关联写入与迁移（GJ2）**：换证链等非成员 relation 写入前校验目标存活、跨库与成环，失效整单 0 写入；详情抽屉变更前预览受影响记录并在确认前复检目标；成员迁移 S1 只读预览影响，S3/S4 前复检，已删/跨库/成环不落账。
+- **资产分层与 TCO（GJ3）**：`assets-real` 增量新增 `asset_tier` / `parent_asset` / `accessory_role`（旧行 0 迁移）；主资产与独立配套计入净值/折旧，配件耗材/延保只入 TCO；1 层层级 + 独立配套可再挂 1 层，写前判环；归档支持解除归属/转挂/同归档与逐格撤销；兼容 3.9 mSelect/block 单元格与 select 双形态。
+- **健康隐私全链路（GJ4）**：健康/育儿默认遮盖明细——CSV/归档/ICS 导出、提醒卡/待办/日历标题与 aria-label、推送/摘要/家庭群/外部桥/小组件/自动化事件、AI 提示与复制/看板/摘要把原始标题统一为聚合文案；活动流列表、搜索与 aria-label 不再直出原标题；健康导出默认脱敏，主动选择才输出原文，取消零写入。
+- **疫苗去重与可选迁移（GJ5）**：健康/育儿按「成员 + 疫苗 + 日期 + 剂次」只读去重，缺剂次/缺日期/冲突转待核对；可选迁移预览、取消零写、journal 快照回滚、读不全 fail-closed、部分失败清理与备注快照，健康原件保留。
+- **加密本守卫（GH6）**：3.9 宿主（含已解锁加密本）建文/追加/插入/更新/改属性/删除/AV 写入全量 fail-closed（命中即 0 写入）；3.8 宿主在数据与帮助页显示限制提示，3.9 不显示；Doctor 凭据整段脱敏。
+- **能力协商与底座**：同步 GH3 能力协商 SDK（`homeModule.retired` + `registerRaikiriModuleSafely`）、GH5 中文字体门禁（CI/发布安装 Noto CJK 并留字体证据）与 lv-kit LP1–LP4/GH6 同步；学业考试模考导入按场次去重。
+- **验证**：全量测试、tsc、svelte-check、i18n、构建与 smoke 全绿；主包 gzip 564,386 B（预算 660,000 B，ratchet 656,642 B，余 92,256 B）。
 
 ## 🚀 本次更新要点（v2026.12.17 · 稳定性与迁移底座）
 

@@ -1,4 +1,4 @@
-> **Production Readiness**: **v2026.12.17** is guarded by 302 test files (2,191 automated tests) and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
+> **Production Readiness**: **v2026.12.18** is guarded by 316 passing test files (2,345 automated tests) and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
 
 <div align="center">
 
@@ -10,7 +10,7 @@
 **Private Family Archive · Member-Centric Perspective · Fact-Derived Expiry Reminders · Closed-Loop Action Workflow**
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.17-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.18-blue)](./CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-2%2C075%20passed-brightgreen)](./CHANGELOG.md)
 [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -26,6 +26,21 @@
 </div>
 
 ---
+
+## 🚀 What's New in v2026.12.18 (Audit Fixes & Data-Safety Hardening)
+
+> Follows v2026.12.17. No new ledger pages: this release completes the housekeeping audit items (GJ1–GJ5), GH6 full fail-closed writes in encrypted notebooks, the GH3 capability-negotiation SDK, GH5 CJK font gates and lv-kit sync. LP5 (low-frequency workbench chunk split) is blocked by ruling and is not part of this release.
+
+### Highlights in v2026.12.18
+
+- **Ledger field round-trip (GJ1)**: copy/new prefill keeps mSelect tags as arrays and the save layer normalizes separators; "edit all" changing other fields no longer rewrites old categories/tags; CSV export→import preserves legacy tags containing commas, supports mSelect tag mapping and deduplicates by business key across repeated imports; all five entry points keep tags without loss or duplication.
+- **Relation write guards & migration impact (GJ2)**: non-member relations such as renewal chains validate target existence, cross-library references and cycles before writing (invalid target means zero writes); the drawer previews affected rows before changes and re-checks the target before confirmation; member migration previews impact in S1 read-only, re-checks before S3/S4 and refuses deleted/cross-library/cyclic targets.
+- **Asset hierarchy & TCO (GJ3)**: `assets-real` gains `asset_tier` / `parent_asset` / `accessory_role` (old rows read as main assets, zero migration); net worth and depreciation count main assets and standalone companions only, while accessories and warranties count only toward TCO; one hierarchy level plus one optional child under companions with pre-write cycle checks; archiving supports detach, transfer or archive-together with per-cell undo; 3.9 mSelect/block cell reading and dual-shape select writes are supported.
+- **Health privacy end to end (GJ4)**: health/parenting details are masked by default across CSV/archive/ICS exports, reminder cards/todos/calendar titles and aria-labels, push/summary/family-group/external-bridge/widgets/automation events, AI prompts and copy/board/ICS output; activity-feed list, search and aria-label no longer expose raw titles (non-health modules unchanged); health export defaults to masked with an explicit opt-in for full details, and cancel writes nothing.
+- **Vaccine dedupe & optional migration (GJ5)**: health/parenting records are read-deduplicated by member + vaccine + date + dose (missing dose/date or conflicts go to review); optional migration offers preview, zero-write cancel, journal snapshot rollback, fail-closed incomplete reads, partial-failure cleanup and note snapshots, keeping health originals intact.
+- **Encrypted-notebook write guard (GH6)**: on 3.9 hosts (including unlocked encrypted notebooks) create/append/insert/update/set-attrs/delete/AV writes are all fail-closed before writing; 3.8 hosts show a limitation notice in Data & Help settings while 3.9 hides it and behaves unchanged; Doctor redacts full credentials.
+- **Capability negotiation & base kit**: syncs the GH3 capability-negotiation SDK (`homeModule.retired` + `registerRaikiriModuleSafely`), GH5 CJK font gates (CI/release install Noto CJK and record font evidence) and lv-kit LP1–LP4/GH6; exam mock-score imports are deduplicated by exam run.
+- **Checks**: full tests, tsc, svelte-check, i18n, build and smoke are green; main gzip is 564,386 B (660,000 B warning line, 656,642 B ratchet, 92,256 B headroom).
 
 ## 🚀 What's New in v2026.12.17 (Stability & Migration Bedrock)
 

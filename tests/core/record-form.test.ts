@@ -151,6 +151,32 @@ describe("record-form (详情抽屉动态编辑表单控件生成器)", () => {
         }
     });
 
+    it("「编辑全部」空状态下拉显示占位文案而不是空白", () => {
+        const originalDoc = (globalThis as any).document;
+        (globalThis as any).document = makeFakeDocument();
+        try {
+            const container = makeElement("div");
+            const inputs = renderEditableFormFields({
+                container,
+                active: "certs",
+                schemaCols: [{ key: "status", type: "select", options: ["valid", "expired", "renewed", "void"] }],
+                columns: { status: "c-status" },
+                rowCells: {},
+                t: (k) => (k === "capture.selectOptional" ? "请选择（可选）" : k),
+                rawFromValueFn: () => "",
+            });
+            const statusCol = container.children[0];
+            const select = findAll(statusCol, "select")[0];
+            expect(select).toBeTruthy();
+            expect(select.children[0].textContent).toBe("请选择（可选）");
+            expect(select.children[0].value).toBe("");
+            expect(inputs[0].get()).toBe("");
+        } finally {
+            if (originalDoc !== undefined) (globalThis as any).document = originalDoc;
+            else delete (globalThis as any).document;
+        }
+    });
+
     it("「编辑全部」select 当前值不在选项表时不丢值（补齐为可选项）", () => {
         const originalDoc = (globalThis as any).document;
         (globalThis as any).document = makeFakeDocument();

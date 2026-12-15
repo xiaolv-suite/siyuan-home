@@ -77,6 +77,10 @@
     let draftModuleId = $state("");
     let nameInput: HTMLInputElement | undefined = $state();
     let modalEl: HTMLDivElement | undefined = $state();
+    let sheetBodyEl: HTMLDivElement | undefined = $state();
+    let keyboardOpen = $state(false);
+    let modalStyle = $state("");
+    let baseViewportH = 0;
     let closeAfterSave = $state(true);
     let newRecordTrigger: HTMLElement | null = null;
     let saving = $state(false);
@@ -92,6 +96,7 @@
     $effect(() => {
         if (open && !wasOpen) {
             wasOpen = true;
+            baseViewportH = Math.max(window.innerHeight || 0, window.visualViewport?.height || 0);
             document.querySelector(".lv-main-stage")?.classList.add("lv-scroll-locked");
             document.querySelector(".lv-home")?.classList.add("lv-scroll-locked");
             if (!newRecordTrigger && document.activeElement instanceof HTMLElement) {
@@ -100,10 +105,59 @@
             requestAnimationFrame(() => nameInput?.focus());
         } else if (!open && wasOpen) {
             wasOpen = false;
+            keyboardOpen = false;
+            modalStyle = "";
             document.querySelector(".lv-main-stage")?.classList.remove("lv-scroll-locked");
             document.querySelector(".lv-home")?.classList.remove("lv-scroll-locked");
             restoreNewRecordFocus();
         }
+    });
+
+    /** 软键盘/visualViewport 缩小时把弹层收进可视区，并把聚焦字段滚进可见滚动区（关闭后还原）。 */
+    function scrollFocusedFieldIntoView() {
+        if (!open || !modalEl || !sheetBodyEl) return;
+        const active = document.activeElement as HTMLElement | null;
+        if (!active || !sheetBodyEl.contains(active)) return;
+        const target = (active.closest(".lv-record-field") as HTMLElement | null) || active;
+        const br = sheetBodyEl.getBoundingClientRect();
+        const er = target.getBoundingClientRect();
+        if (er.width === 0 || er.height === 0) return;
+        const pad = 14;
+        if (er.top < br.top + pad) sheetBodyEl.scrollTop += er.top - br.top - pad;
+        else if (er.bottom > br.bottom - pad) sheetBodyEl.scrollTop += er.bottom - br.bottom + pad;
+    }
+
+    $effect(() => {
+        if (!open || typeof window === "undefined") {
+            keyboardOpen = false;
+            modalStyle = "";
+            return;
+        }
+        const vv = window.visualViewport;
+        const scheduleScroll = () => {
+            requestAnimationFrame(() => requestAnimationFrame(() => scrollFocusedFieldIntoView()));
+        };
+        const sync = () => {
+            const vh = Math.round((vv && Number.isFinite(vv.height) ? vv.height : window.innerHeight) || 0);
+            if (!baseViewportH || vh > baseViewportH) baseViewportH = Math.max(baseViewportH, vh, window.innerHeight || 0);
+            const kb = baseViewportH > 0 && vh > 0 && baseViewportH - vh > 110;
+            keyboardOpen = kb;
+            if (kb && vv) {
+                modalStyle = `top:${Math.max(0, Math.round(vv.offsetTop || 0))}px;height:${vh}px;bottom:auto;`;
+            } else {
+                modalStyle = "";
+            }
+            scheduleScroll();
+        };
+        sync();
+        vv?.addEventListener("resize", sync);
+        vv?.addEventListener("scroll", sync);
+        window.addEventListener("resize", sync);
+        return () => {
+            vv?.removeEventListener("resize", sync);
+            vv?.removeEventListener("scroll", sync);
+            window.removeEventListener("resize", sync);
+        };
     });
 
     $effect(() => {
@@ -517,7 +571,7 @@
 
 <svelte:window onkeydown={onNewRecordKeydown} />
 <div class="lv-mask" class:open aria-hidden="true" onclick={closeNewRecord}></div>
-<div bind:this={modalEl} class="lv-modal lv-record-modal" class:open role="dialog" aria-modal="true" aria-labelledby="lv-new-record-title" aria-busy={saving || duplicateConfirmPending} tabindex="-1" inert={!open || duplicateConfirmPending}>
+<div bind:this={modalEl} class="lv-modal lv-record-modal" class:open role="dialog" aria-modal="true" aria-labelledby="lv-new-record-title" aria-busy={saving || duplicateConfirmPending} tabindex="-1" inert={!open || duplicateConfirmPending} data-keyboard-open={keyboardOpen ? "true" : undefined} style={modalStyle || undefined}>
     <div class="lv-sheet lv-record-sheet">
         <div class="lv-sheet-head">
             <div class="lv-record-title">
@@ -526,7 +580,7 @@
             </div>
             <button type="button" class="lv-iconbtn" aria-label={t("ledger.closeKeepDraft")} title={t("ledger.closeKeepDraft")} onclick={closeNewRecord} disabled={saving}><UiIcon name="close" size={16} /></button>
         </div>
-        <div class="lv-sheet-body lv-record-body">
+        <div bind:this={sheetBodyEl} class="lv-sheet-body lv-record-body" onfocusin={() => requestAnimationFrame(() => scrollFocusedFieldIntoView())}>
             <section class="lv-record-section">
                 <h3>{t("ledger.newRecordBasic")}</h3>
                 {#if currentLedgerTemplates.length > 0}

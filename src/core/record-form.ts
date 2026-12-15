@@ -159,12 +159,14 @@ export function renderEditableFormFields(options: RenderEditableFormFieldsOption
                 }) ?? rawStr)
                 : "";
             const options = mergeSelectOptions(knownOptions, [], normalizedCur);
+            const emptyLabel = t("capture.selectOptional");
             const editor = buildSelectEditor(document, {
                 colKey: col.key,
                 t,
                 options,
                 value: normalizedCur,
                 allowCustom: Boolean(col.allowCustom),
+                placeholder: emptyLabel !== "capture.selectOptional" ? emptyLabel : "请选择（可选）",
                 className: "b3-select fn__flex-1",
             });
             editor.control.setAttribute("aria-label", colLabel(col));

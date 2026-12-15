@@ -104,7 +104,7 @@
     .anniv-brief h2 { margin: 3px 0 2px; font-size: 16px; font-weight: 650; color: var(--lv-tx, #25241f); }
     .anniv-brief p { margin: 0; font-size: 12px; color: var(--lv-tx-3, #8b857a); }
     .anniv-brief__enter {
-        border: 0; background: transparent; color: var(--lv-brand, #3f6b5a);
+        border: 0; background: transparent; color: var(--lv-data-2, #1f5e42);
         font-size: 12.5px; cursor: pointer; padding: 5px 2px; display: inline-flex; align-items: center; gap: 4px;
         white-space: nowrap;
     }
@@ -140,14 +140,16 @@
     .anniv-brief__stage.soon { color: var(--lv-warn, #a96b25); background: var(--lv-warn-soft, #fbf0df); }
     .anniv-brief__stage.mid { color: var(--lv-info, #4f6f8f); background: var(--lv-info-soft, #eaf0f6); }
     .anniv-brief__stage.early,
-    .anniv-brief__stage.done { color: var(--lv-brand, #3f6b5a); background: var(--lv-brand-soft, #e8f0ea); }
+    .anniv-brief__stage.done { color: var(--lv-data-2, #1f5e42); background: var(--lv-data-soft, #e8f0ea); }
     .anniv-brief__empty { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 8px 0 2px; font-size: 12px; color: var(--lv-tx-3, #8b857a); }
-    .anniv-link { border: 0; background: transparent; color: var(--lv-brand, #3f6b5a); font-size: 12px; cursor: pointer; padding: 0; }
+    .anniv-link { border: 0; background: transparent; color: var(--lv-data-2, #1f5e42); font-size: 12px; cursor: pointer; padding: 0; }
     .anniv-link:hover { text-decoration: underline; text-underline-offset: 3px; }
     @media (max-width: 560px) {
         .anniv-brief { padding: 13px 14px; }
         .anniv-brief__stats { gap: 12px; }
-        .anniv-brief__row { grid-template-columns: 38px minmax(0, 1fr); }
+        .anniv-brief__row { grid-template-columns: 38px minmax(0, 1fr); min-height: 44px; }
         .anniv-brief__stage { grid-column: 2; justify-self: start; }
+        .anniv-brief__enter { min-height: 44px; }
+        .anniv-link { min-height: 44px; display: inline-flex; align-items: center; padding: 0 4px; }
     }
 </style>

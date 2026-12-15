@@ -126,7 +126,7 @@ export function buildSelectEditor(doc: Document, opts: SelectEditorOptions): Sel
             option.textContent = label;
             select.appendChild(option);
         };
-        addOption("", "");
+        addOption("", opts.placeholder ?? "");
         for (const opt of options) addOption(opt, labelOf(opt));
         select.value = current;
         select.disabled = Boolean(opts.disabled);

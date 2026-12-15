@@ -5419,24 +5419,25 @@ body.theme--dark .lv-home {
       .lv-members-hero-count b { font-size: 20px !important; }
       .lv-life-score, .lv-rewards-score { font-size: 20px !important; }
       .b3-button--text {
-        min-height: 38px !important;
+        min-height: 44px !important;
         padding: 6px 10px !important;
         touch-action: manipulation !important;
       }
       .lv-chip {
-        min-height: 36px !important;
+        min-height: 44px !important;
         padding: 4px 10px !important;
         touch-action: manipulation !important;
       }
       .lv-q-tab,
-      .lv-m-pill {
-        min-height: 36px !important;
+      .lv-m-pill,
+      .lv-q-chip {
+        min-height: 44px !important;
         padding: 6px 8px !important;
         touch-action: manipulation !important;
       }
       .lv-iconbtn {
-        min-width: 38px !important;
-        min-height: 38px !important;
+        min-width: 44px !important;
+        min-height: 44px !important;
         touch-action: manipulation !important;
       }
       :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea, .b3-text-field, .b3-select) {
@@ -5624,6 +5625,44 @@ body.theme--dark .lv-home-dialog {
     .lv-record-check:hover {
         background: color-mix(in srgb, var(--lv-accent) 7%, transparent);
     }
+}
+
+/* ══════════ 移动端 P2 触控/排版收口（仅窄屏，桌面布局不变） ══════════ */
+.lv-lib-open-btn { min-height: 28px; padding: 0 8px; font-size: 12px; }
+
+@container lv-home (max-width: 380px) {
+  .lv-home .lv-metric-cell small { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.35; }
+}
+
+@media (max-width: 680px) {
+  :is(.lv-home, .lv-home-dialog, .lv-home-detail-dialog, .lv-settings) {
+    .lv-d-tab { min-height: 44px; }
+    .lv-empty-fold-btn { min-height: 44px; }
+    #lv-detail-close, #lv-detail-edit { min-height: 44px !important; }
+    .b3-chip.lv-pill-chip { min-height: 44px; }
+    .lv-detail-kv-line :is(.b3-text-field, .b3-select, input:not([type="checkbox"]), select, textarea) { min-height: 44px; }
+    .lv-ledger-mod-select, .lv-search-input, .lv-ledger-toolbar .b3-button--outline, .lv-ledger-card__title-btn { min-height: 44px; }
+    .lv-setnav__item { min-height: 44px !important; }
+    .lv-settings .b3-button--outline,
+    .lv-settings .b3-button--text { min-height: 44px !important; }
+    .lv-settings :is(.b3-text-field, .b3-select, input:not([type="checkbox"]):not([type="radio"]), select) { min-height: 44px !important; }
+    .b3-switch { width: 44px !important; height: 24px !important; border-radius: 999px !important; }
+    .b3-switch::after { left: 11px !important; width: 10px !important; height: 10px !important; }
+    .b3-switch:checked::after { left: 33px !important; width: 12px !important; height: 12px !important; }
+    .b3-switch::before { left: 11px !important; }
+    .b3-switch:checked::before { left: 33px !important; }
+    .lv-seg-btn,
+    .lv-pin-btn,
+    .lv-lib-open-btn { min-height: 44px !important; padding-top: 0; padding-bottom: 0; }
+    .lv-lib-toolbar .lv-search-field { padding-top: 0; padding-bottom: 0; }
+    .lv-search-field input { min-height: 44px; }
+    .lv-lib-group__head { min-height: 44px; }
+    .lv-lib-mod-row .lv-switch-btn { width: 44px; height: 26px; }
+    .lv-lib-mod-row .lv-switch-btn::after { width: 18px; height: 18px; top: 3px; left: 3px; }
+    .lv-lib-mod-row .lv-switch-btn.on::after { transform: translateX(18px); }
+    .lv-pin-chip button { min-width: 32px; min-height: 32px; padding: 6px; }
+    .lv-todo-check { width: 28px; height: 28px; margin-top: 0; }
+  }
 }
 
 /* ══════════ OPT-11a：390 宽/触屏 44px 主触控目标（桌面鼠标环境保持原尺寸） ══════════ */

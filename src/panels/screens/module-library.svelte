@@ -352,8 +352,7 @@
                                     {#if enabled}
                                         <button
                                             type="button"
-                                            class="lv-btn ghost sm"
-                                            style="min-height:28px;padding:0 8px;font-size:12px;"
+                                            class="lv-btn ghost sm lv-lib-open-btn"
                                             onclick={() => openModule(mod.id)}
                                         >
                                             {t("lib.openLedger")}

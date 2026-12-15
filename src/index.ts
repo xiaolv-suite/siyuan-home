@@ -706,6 +706,7 @@ export default class LvHomePlugin extends Plugin {
             if (typeof localStorage !== "undefined") {
                 localStorage.removeItem("lv_home_device_id_v1");
                 localStorage.removeItem("siyuan_home_quick_defaults");
+                localStorage.removeItem("lv_home_last_quick_tpl_v1");
             }
         } catch {
             /* soft cleanup */

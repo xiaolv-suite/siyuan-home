@@ -78,17 +78,78 @@ export const QUICK_TEMPLATES: Record<string, QuickRecordTemplate[]> = {
 };
 
 const LAST_TPL_KEY = "lv_home_last_quick_tpl_v1";
+const LAST_TPL_TTL_MS = 24 * 60 * 60 * 1000;
+/** 隐私敏感模块（健康/育儿/成员生日/证件/药品/保单金额/合同）：明文绝不在 localStorage 缓存「复用上一条」 */
+const PRIVATE_QUICK_MODULES = new Set(["health", "parenting", "members", "certs", "medicine", "insurance", "contracts"]);
+const SENSITIVE_QUICK_VALUE_KEY_RE = /^(?:id_?card|cert_?id|id_?number|phone|mobile|email|birthday|diagnosis|note|notes|remarks?|premium|coverage|insured_amount|sum_insured)$/i;
 const lastTemplateMemory = new Map<string, QuickRecordTemplate>();
+
+interface StoredQuickTemplate extends QuickRecordTemplate {
+    savedAt?: number;
+}
+
+function loadStoredTemplates(): { map: Record<string, StoredQuickTemplate>; changed: boolean } {
+    if (typeof localStorage === "undefined") return { map: {}, changed: false };
+    try {
+        const raw = localStorage.getItem(LAST_TPL_KEY);
+        if (!raw) return { map: {}, changed: false };
+        let parsed: unknown;
+        try {
+            parsed = JSON.parse(raw);
+        } catch {
+            return { map: {}, changed: true };
+        }
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return { map: {}, changed: true };
+        const now = Date.now();
+        const map: Record<string, StoredQuickTemplate> = {};
+        let changed = false;
+        for (const [moduleId, entry] of Object.entries(parsed as Record<string, StoredQuickTemplate>)) {
+            if (PRIVATE_QUICK_MODULES.has(moduleId)) {
+                changed = true;
+                continue;
+            }
+            if (!entry || typeof entry !== "object" || !entry.values || typeof entry.values !== "object") {
+                changed = true;
+                continue;
+            }
+            if (typeof entry.savedAt !== "number" || !Number.isFinite(entry.savedAt) || now - entry.savedAt > LAST_TPL_TTL_MS || now < entry.savedAt) {
+                changed = true;
+                continue;
+            }
+            map[moduleId] = entry;
+        }
+        if (Object.keys(map).length !== Object.keys(parsed as object).length) changed = true;
+        return { map, changed };
+    } catch {
+        return { map: {}, changed: false };
+    }
+}
+
+function writeStoredTemplates(map: Record<string, StoredQuickTemplate>): void {
+    if (typeof localStorage === "undefined") return;
+    if (Object.keys(map).length === 0) localStorage.removeItem(LAST_TPL_KEY);
+    else localStorage.setItem(LAST_TPL_KEY, JSON.stringify(map));
+}
+
+/** 清除全部「复用上一条」缓存（卸载/隐私清理） */
+export function clearLastQuickTemplates(): void {
+    lastTemplateMemory.clear();
+    try {
+        if (typeof localStorage !== "undefined") localStorage.removeItem(LAST_TPL_KEY);
+    } catch { /* soft */ }
+}
 
 /** 记住某模块最近一次保存成功的参数，支持「复用上一条」 */
 export function saveLastQuickTemplate(
     moduleId: string,
     values: Record<string, string | number | boolean | undefined>,
+    options: { persist?: boolean } = {},
 ): void {
-    if (!moduleId) return;
+    if (!moduleId || PRIVATE_QUICK_MODULES.has(moduleId) || options.persist === false) return;
     const cleaned: Record<string, string | number | boolean> = {};
     for (const [k, v] of Object.entries(values ?? {})) {
-        if (v !== undefined && v !== "") cleaned[k] = v;
+        if (v === undefined || v === "" || SENSITIVE_QUICK_VALUE_KEY_RE.test(k)) continue;
+        cleaned[k] = v;
     }
     if (Object.keys(cleaned).length === 0) return;
     const record: QuickRecordTemplate = {
@@ -99,27 +160,23 @@ export function saveLastQuickTemplate(
     };
     lastTemplateMemory.set(moduleId, record);
     try {
-        if (typeof localStorage !== "undefined") {
-            const raw = localStorage.getItem(LAST_TPL_KEY);
-            const map = raw ? JSON.parse(raw) : {};
-            map[moduleId] = record;
-            localStorage.setItem(LAST_TPL_KEY, JSON.stringify(map));
-        }
+        const { map } = loadStoredTemplates();
+        map[moduleId] = { ...record, savedAt: Date.now() };
+        writeStoredTemplates(map);
     } catch { /* soft */ }
 }
 
 /** 读取某模块「复用上一条」模板 */
 export function getLastQuickTemplate(moduleId: string): QuickRecordTemplate | undefined {
-    if (!moduleId) return undefined;
+    if (!moduleId || PRIVATE_QUICK_MODULES.has(moduleId)) return undefined;
     const mem = lastTemplateMemory.get(moduleId);
     if (mem) return mem;
     try {
-        if (typeof localStorage !== "undefined") {
-            const raw = localStorage.getItem(LAST_TPL_KEY);
-            if (raw) {
-                const map = JSON.parse(raw);
-                if (map?.[moduleId]?.values) return map[moduleId] as QuickRecordTemplate;
-            }
+        const { map, changed } = loadStoredTemplates();
+        if (changed) writeStoredTemplates(map);
+        const entry = map[moduleId];
+        if (entry?.values) {
+            return { id: entry.id, label: entry.label, icon: entry.icon, values: entry.values };
         }
     } catch { /* soft */ }
     return undefined;

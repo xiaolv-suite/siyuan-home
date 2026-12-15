@@ -12,6 +12,7 @@ import { saveSettings } from "@/core/settings";
 import { exportHomeSnapshot, restoreHomeSnapshotMerge } from "@/core/vault-adapter";
 import { formatUserKernelError } from "@/core/siyuan-transport";
 import { canGuestAccessModule, redactMemberForGuest, redactTextForGuest } from "@/core/guest-redaction";
+import { isHealthPrivacyModule, privacySafeReminderTitle } from "@/core/health-privacy";
 
 const PLUGIN_VERSION = typeof __PLUGIN_VERSION__ !== "undefined" ? __PLUGIN_VERSION__ : "2026.12.18";
 
@@ -261,9 +262,13 @@ export class LaunchpadController {
     searchHomeItems(keyword: string): LvSearchResultItem[] {
         const kw = keyword.trim().toLowerCase();
         if (!kw) return [];
-        const results: LvSearchResultItem[] = [];
+        type HomeSearchResultItem = LvSearchResultItem & { privacySafe?: boolean };
+        const results: HomeSearchResultItem[] = [];
 
         const isGuest = Boolean(this.plugin.runtime?.guestModeActive);
+        const i18nText = typeof this.plugin.i18nText === "function"
+            ? (k: string) => this.plugin.i18nText(k)
+            : undefined;
         const memos = this.plugin.runtime?.memos ?? [];
         for (const m of memos) {
             const safeTitle = redactTextForGuest(m.title, isGuest);
@@ -303,12 +308,20 @@ export class LaunchpadController {
             contracts: "合同",
             vehicles: "车辆",
             adhoc: "待办",
+            health: "健康",
+            parenting: "育儿",
         };
 
         for (const r of reminders) {
             if (r.moduleId === "adhoc" && results.some((item) => item.id.includes(r.id))) continue;
             if (isGuest && r.moduleId && r.moduleId !== "adhoc" && !canGuestAccessModule(r.moduleId, true)) continue;
-            const safeTitle = redactTextForGuest(r.title, isGuest);
+            const privacySafe = isHealthPrivacyModule(r.moduleId ?? "");
+            const displayTitle = privacySafe
+                ? privacySafeReminderTitle({ moduleId: r.moduleId, title: r.title ?? "" }, i18nText)
+                : (r.title ?? "");
+            const safeTitle = redactTextForGuest(displayTitle, isGuest);
+            // GJ4：共享搜索面（罗盘穿透搜索）永远不直出健康/育儿原文标题；
+            // 访客态只允许按脱敏后的文本匹配，非访客态匹配仍可命中原始记录。
             const matchTarget = isGuest ? safeTitle : (r.title ?? "");
             const hit =
                 matchTarget.toLowerCase().includes(kw) ||
@@ -326,6 +339,7 @@ export class LaunchpadController {
                     snippet: isGuest ? redactTextForGuest(rawSnippet, true) : rawSnippet,
                     badge,
                     linkBlockId: r.rowId || r.id,
+                    privacySafe: privacySafe || undefined,
                     onClick: () => {
                         this.plugin.openRemindersScreen();
                     },

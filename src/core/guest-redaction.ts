@@ -45,6 +45,15 @@ export function maskDisplayNameForGuest(name: string | undefined | null): string
 }
 
 /** 对自由文本（备注、标题、摘要、流水）中的手机号、邮箱、身份证号统一脱敏 */
+/** 访客态活动流白名单模块：洞察、模块下拉与记录列表统一使用，避免泄露健康/育儿/财务等模块存在性 */
+export const GUEST_ACTIVITY_MODULE_IDS: readonly string[] = ["medicine", "address", "food", "stock", "chores", "pets"];
+
+export function canGuestViewActivityRecord(record: { moduleId?: string }, guestActive: boolean): boolean {
+    if (!guestActive) return true;
+    if (!record.moduleId) return true;
+    return GUEST_ACTIVITY_MODULE_IDS.includes(record.moduleId);
+}
+
 export function redactTextForGuest(text: string | undefined | null, guestActive: boolean): string {
     const raw = String(text ?? "");
     if (!guestActive || !raw || raw === "—") return raw;

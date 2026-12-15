@@ -8,7 +8,7 @@ import { renderLedgerAll, type AvRow, type RequestOptions } from "./siyuan";
 import { loadRowLogs, type LogKind, type RowLogs } from "./rowlog";
 import { queryDiaryEventsFromSql, type QueriedDiaryEvent } from "./diary-envelope";
 import type { ModuleSchema } from "./schema";
-import { privacySafeReminderTitle, redactHealthActivityDetails } from "./health-privacy";
+import { privacySafeReminderTitle, redactHealthActivityDetails, redactHealthRowLogDetails } from "./health-privacy";
 
 export interface ActivityDetail {
     key: string;
@@ -247,11 +247,12 @@ export function projectRowLogActivities(input: {
                 const entryMemberId = typeof entry.memberId === "string" && entry.memberId.trim()
                     ? (memberByAvItem.get(entry.memberId.trim()) ?? entry.memberId.trim())
                     : relationMember(row, columns, memberByAvItem);
+                const details = redactHealthRowLogDetails(moduleId, kind, entryDetails(kind, entry));
                 records.push({
                     id: rowLogActivityId(moduleId, rowId, kind, entry),
                     moduleId, avId, rowId, title, memberId: entryMemberId,
                     eventDate, recordedAt, sortAt: baseTime, source: "rowlog", logKind: kind,
-                    details: entryDetails(kind, entry),
+                    details,
                 });
             }
         }

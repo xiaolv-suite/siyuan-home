@@ -10,6 +10,7 @@
     import type { ActivityRecord, ActivitySnapshot } from "@/core/activity";
     import { loadActivitySnapshot } from "@/core/activity";
     import { privacySafeReminderTitle } from "@/core/health-privacy";
+    import { canGuestViewActivityRecord, maskDisplayNameForGuest } from "@/core/guest-redaction";
     import type { HomePluginLike } from "@/types/plugin";
     import UiIcon from "@/ui/icon.svelte";
 
@@ -87,15 +88,14 @@
         activeController = undefined;
     });
     const pageSize = $derived(compact ? 3 : 20);
+    const isGuest = $derived(Boolean(plugin.runtime?.guestModeActive));
+    // 访客态唯一数据入口：记录列表、模块下拉、洞察与跳转全部复用同一白名单过滤
+    const visibleRecords = $derived((snapshot?.records ?? []).filter((record) => canGuestViewActivityRecord(record, isGuest)));
 
     const records = $derived.by(() => {
         void version;
-        const source = snapshot?.records ?? [];
-        const isGuest = Boolean(plugin.runtime?.guestModeActive);
-        const guestAllowed = new Set(["medicine", "address", "food", "stock", "chores", "pets"]);
         const needle = query.trim().toLocaleLowerCase();
-        return source.filter((record) => {
-            if (isGuest && record.moduleId && !guestAllowed.has(record.moduleId)) return false;
+        return visibleRecords.filter((record) => {
             if (memberId && record.memberId !== memberId) return false;
             if (moduleFilter !== "all" && record.moduleId !== moduleFilter) return false;
             if (!needle) return true;
@@ -112,7 +112,7 @@
         }
     });
     const moduleOptions = $derived.by(() => {
-        const found = new Set((snapshot?.records ?? []).filter((r) => !memberId || r.memberId === memberId).map((r) => r.moduleId));
+        const found = new Set(visibleRecords.filter((r) => !memberId || r.memberId === memberId).map((r) => r.moduleId));
         return [...found].sort((a, b) => t(`module.${a}`).localeCompare(t(`module.${b}`), undefined, { numeric: true }));
     });
 
@@ -128,7 +128,8 @@
 
     function memberName(id: string | undefined): string {
         if (!id) return t("members.unassigned");
-        return plugin.settings.members.find((member) => member.id === id)?.name ?? t("members.unassigned");
+        const raw = plugin.settings.members.find((member) => member.id === id)?.name ?? t("members.unassigned");
+        return isGuest ? maskDisplayNameForGuest(raw) : raw;
     }
 
     // 307 波：时间轴活跃度洞察（模块/成员热度 + 长期空窗预警）
@@ -138,13 +139,13 @@
         insightBusy = true;
         try {
             const { buildTimelineInsight, formatTimelineInsight } = await import("@/core/timeline-insight");
-            const input = (snapshot?.records ?? []).map((r) => ({
+            const input = visibleRecords.map((r) => ({
                 id: r.id,
                 moduleId: r.moduleId,
                 memberId: r.memberId,
                 date: r.recordedAt ?? r.eventDate,
             }));
-            const knownModules = [...new Set((snapshot?.records ?? []).map((r) => r.moduleId))].slice(0, 40);
+            const knownModules = [...new Set(visibleRecords.map((r) => r.moduleId))].slice(0, 40);
             const insight = buildTimelineInsight(input, { knownModules, windowDays: 180, gapDays: 60 });
             const text = formatTimelineInsight(insight, (id) =>
                 t(`module.${id}`) !== `module.${id}` ? t(`module.${id}`) : memberName(id));
@@ -283,7 +284,7 @@
     }
 
     function goToLedger() {
-        const target = memberId ? (snapshot?.records.find((record) => record.memberId === memberId) ?? snapshot?.records[0]) : snapshot?.records[0];
+        const target = memberId ? (visibleRecords.find((record) => record.memberId === memberId) ?? visibleRecords[0]) : visibleRecords[0];
         const moduleId = target?.moduleId ?? moduleOptions[0];
         if (!moduleId) return;
         plugin.setActiveLedger(moduleId);
@@ -325,7 +326,7 @@
                     {#if loading}<span class="lv-activity-spinner lv-activity-spinner--small" aria-hidden="true"></span>{:else}<UiIcon name="history" size={14} />{/if}{t("activity.refresh")}
                 </button>
                 <!-- 307 波：时间轴活跃度洞察（模块/成员热度 + 长期空窗预警） -->
-                <button type="button" class="b3-button b3-button--text" disabled={!snapshot?.records.length || insightBusy} onclick={openInsightDialog}>{t("activity.insight")}</button>
+                <button type="button" class="b3-button b3-button--text" disabled={!visibleRecords.length || insightBusy} onclick={openInsightDialog}>{t("activity.insight")}</button>
             {/if}
             <button type="button" class="lv-iconbtn" aria-expanded={!collapsed} aria-controls={memberId ? `lv-activity-body-${memberId}` : "lv-activity-body"}
                 aria-label={collapsed ? t("activity.expand") : t("activity.collapse")} onclick={(event) => { collapsed = !collapsed; if (collapsed && event.currentTarget instanceof HTMLElement) event.currentTarget.focus(); }}>

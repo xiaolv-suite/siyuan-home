@@ -533,7 +533,7 @@
             if (values.member && typeof values.member === "string") {
                 lastMemberId = values.member;
             }
-            saveLastQuickTemplate(moduleId, values);
+            saveLastQuickTemplate(moduleId, values, { persist: !(plugin.runtime as { guestModeActive?: boolean } | undefined)?.guestModeActive });
             lastTemplateVersion += 1;
             if (continueAfter) {
                 if (keepContext) {

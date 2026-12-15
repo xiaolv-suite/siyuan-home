@@ -94,3 +94,24 @@ export function redactHealthActivityDetails<T extends { key?: string }>(moduleId
     if (!isHealthPrivacyModule(moduleId)) return details;
     return details.filter((detail) => !isHealthDetailField(moduleId, detail.key));
 }
+
+/**
+ * rowlog 明细的隐私键：体征读数/备注等即使不在台账表格列里，也属于健康明细，
+ * 活动流与搜索只保留聚合信息（GJ4）。
+ */
+const HEALTH_ROWLOG_PRIVATE_KEYS: Record<string, readonly string[]> = {
+    vitals: ["val1", "val2", "pulse", "note"],
+};
+
+/** rowlog 投影明细脱敏：在台账明细字段基础上再剔除体征等 rowlog 专属隐私键 */
+export function redactHealthRowLogDetails<T extends { key?: string }>(
+    moduleId: string,
+    logKind: string | undefined,
+    details: T[],
+): T[] {
+    if (!isHealthPrivacyModule(moduleId)) return details;
+    const privateKeys = logKind ? HEALTH_ROWLOG_PRIVATE_KEYS[logKind] ?? [] : [];
+    return redactHealthActivityDetails(moduleId, details).filter(
+        (detail) => !privateKeys.includes(String(detail.key ?? "")),
+    );
+}

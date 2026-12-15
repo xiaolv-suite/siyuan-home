@@ -292,16 +292,36 @@ export function mergeSingleRowLog(primary?: RowLog | null, fallback?: RowLog | n
     return Object.keys(merged).length > 0 ? merged : undefined;
 }
 
-export async function readRowLogFromEntityDoc(docId: string): Promise<RowLog | null> {
+export class RowLogEntitySyncError extends Error {
+    readonly failures: Array<{ key: string; docId: string; message: string }>;
+    readonly failedKeys: string[];
+
+    constructor(failures: Array<{ key: string; docId: string; message: string }>) {
+        super(
+            `[ROWLOG-ENTITY-SYNC-FAILED] 实体文档流水写入失败，已保留 rowlogs.json 副本并可重试：${
+                failures.map((f) => `${f.key}(${f.docId}): ${f.message}`).join("; ")
+            }`,
+        );
+        this.name = "RowLogEntitySyncError";
+        this.failures = failures;
+        this.failedKeys = failures.map((f) => f.key);
+    }
+}
+
+export async function readRowLogFromEntityDoc(docId: string, options: { strict?: boolean } = {}): Promise<RowLog | null> {
     if (!docId) return null;
     try {
-        const attrs = await getBlockAttrs(docId).catch(() => null);
+        const attrs = await getBlockAttrs(docId).catch((err) => {
+            if (options.strict) throw err;
+            return null;
+        });
         const { decodeEntityRowLogAttr } = await import("./entity-doc-binding");
         const decoded = decodeEntityRowLogAttr(attrs?.["custom-lv-rowlogs"]);
         if (!decoded) return null;
         upgradeLegacyRowLogs({ single: decoded });
         return decoded;
-    } catch {
+    } catch (err) {
+        if (options.strict) throw err;
         return null;
     }
 }
@@ -407,7 +427,13 @@ export async function loadRowLogs(plugin: Plugin): Promise<RowLogs> {
             if (!avId || !entityId) continue;
             let docLog = decodeEntityRowLogAttr(parseIalAttr(r.ial, "custom-lv-rowlogs"));
             if (!docLog) {
-                docLog = await readRowLogFromEntityDoc(r.id);
+                try {
+                    docLog = await readRowLogFromEntityDoc(r.id, { strict: true });
+                } catch (err) {
+                    // 区分“无 rowlog”与“读取失败”：失败时保留 rowlogs.json 旧副本并告警
+                    console.warn(`[LvHome] rowlog entity read failed (doc=${r.id}); keeping rowlogs.json fallback`, err);
+                    continue;
+                }
             }
             if (!docLog) continue;
             upgradeLegacyRowLogs({ single: docLog });
@@ -539,6 +565,7 @@ async function persistLogsAcrossTargets(
     const boundDocs = await resolveBoundEntityDocsMap(plugin);
     const retirementMeta = await loadRowLogsRetirementMeta(plugin);
     const retiredAvIds = new Set(retirementMeta?.retiredAvIds ?? []);
+    const legacyBefore = await loadLegacyRowLogsFile(plugin);
 
     const changedKeys = new Set<string>();
     for (const k of Object.keys(snapshot)) {
@@ -552,24 +579,50 @@ async function persistLogsAcrossTargets(
         }
     }
 
-    for (const key of changedKeys) {
+    // 已退役模块的键仍残留在 rowlogs.json 中，说明上一次实体文档写入失败并已降级双写；
+    // 本次持久化自动把它们作为待重试队列重新同步到实体文档。
+    const writeKeys = new Set<string>(changedKeys);
+    for (const key of Object.keys(legacyBefore)) {
+        const avId = key.split("|")[0];
+        if (boundDocs.has(key) && retiredAvIds.has(avId) && key in snapshot) {
+            writeKeys.add(key);
+        }
+    }
+
+    const failures: Array<{ key: string; docId: string; message: string }> = [];
+    const failedEntityKeys = new Set<string>();
+    for (const key of writeKeys) {
         const docId = boundDocs.get(key);
-        if (docId) {
-            await writeRowLogToEntityDoc(docId, snapshot[key] ?? {}).catch(() => false);
+        if (!docId) continue;
+        try {
+            const ok = await writeRowLogToEntityDoc(docId, snapshot[key] ?? {});
+            if (!ok) throw new Error("entity rowlog write returned false");
+        } catch (err) {
+            failedEntityKeys.add(key);
+            const message = err instanceof Error ? err.message : String(err);
+            failures.push({ key, docId, message });
+            console.warn(
+                `[LvHome] rowlog entity doc write failed; keeping rowlogs.json fallback (key=${key}, doc=${docId}):`,
+                err,
+            );
         }
     }
 
     // 若某个 ready 模块已正式退役 rowlogs.json，则其已绑定实体的日志不再重复写回 rowlogs.json，
     // 未绑定行及任何非空 skeleton/planned 台账的流水严格保留在 rowlogs.json。
+    // 实体写入失败的键不得剔除，降级保留在 rowlogs.json 中等待重试/重启恢复。
     const fileSnapshot: RowLogs = {};
     for (const [key, val] of Object.entries(snapshot)) {
         const avId = key.split("|")[0];
-        if (boundDocs.has(key) && retiredAvIds.has(avId)) {
+        if (boundDocs.has(key) && retiredAvIds.has(avId) && !failedEntityKeys.has(key)) {
             continue;
         }
         fileSnapshot[key] = val;
     }
     await saveRowLogsVerified(plugin, fileSnapshot);
+    if (failures.length > 0) {
+        throw new RowLogEntitySyncError(failures);
+    }
 }
 
 export async function saveRowLogs(plugin: Plugin, logs: RowLogs): Promise<void> {

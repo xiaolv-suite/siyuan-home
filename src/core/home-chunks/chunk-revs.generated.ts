@@ -6,5 +6,5 @@ export const HOME_CHUNK_REVS: Record<string, string> = {
     "vehicle-anniv": "2026.12.18-50035cf2ac4b",
     "study": "2026.12.18-43e67679868c",
     "settings-dr": "2026.12.18-451c0ca607ba",
-    "quick-flow": "2026.12.18-8609b2ec1249"
+    "quick-flow": "2026.12.18-37dd3fefc053"
 };

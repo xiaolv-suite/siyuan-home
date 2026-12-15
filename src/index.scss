@@ -105,6 +105,13 @@
     }
 }
 
+/* topic 116: desktop tab root above notice host z=10; mobile <=640 unchanged. */
+@media (min-width: 641px) {
+    .lv-home {
+        z-index: 11;
+    }
+}
+
 // 注意：思源原生 .b3-tab-bar 样式不得在此全局重定义（会污染主界面）——
 // settings 面板的页签样式改由 design-system 的 .lv-tabbar 承担（C1c 遗留已迁移）
 

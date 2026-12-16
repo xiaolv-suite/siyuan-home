@@ -441,7 +441,9 @@ export async function loadActivitySnapshot(plugin: HomePluginLike, options: { fo
                     ...(module.avBlockId ? { blockID: module.avBlockId } : {}),
                 };
                 const read = await renderLedgerAll(module.avId, 200, requestOptions);
-                if (!read.complete) throw new Error(`读取不完整：${read.rows.length}/${read.rowCount}`);
+                const partialWarning = read.complete
+                    ? undefined
+                    : `读取不完整：仅显示已读取的 ${read.rows.length} 条（共 ${read.rowCount} 条，完整数据请到台账查看）`;
                 const liveSet = new Set<string>();
                 for (const row of read.rows) {
                     liveSet.add(row.itemID);
@@ -470,7 +472,7 @@ export async function loadActivitySnapshot(plugin: HomePluginLike, options: { fo
                 const logProjection = projectRowLogActivities({ moduleId: module.moduleId, avId: module.avId, rows: read.rows, logs: dedupedLogs, columns: module.columns, memberByAvItem });
                 done++;
                 options.onProgress?.(done, eligible.length);
-                return { moduleId: module.moduleId, records: projected.concat(logProjection.records), orphaned: logProjection.orphaned };
+                return { moduleId: module.moduleId, records: projected.concat(logProjection.records), orphaned: logProjection.orphaned, partialWarning };
             } catch (error) {
                 done++;
                 options.onProgress?.(done, eligible.length);
@@ -483,6 +485,7 @@ export async function loadActivitySnapshot(plugin: HomePluginLike, options: { fo
             coveredModules.push(result.moduleId);
             orphanedRowLogs += result.orphaned;
             records.push(...result.records);
+            if (result.partialWarning) errors.push({ moduleId: result.moduleId, message: result.partialWarning });
         }
         if (diaryEvents.length > 0) {
             const diaryRecords = projectDiaryActivities({

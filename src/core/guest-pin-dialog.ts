@@ -2,8 +2,19 @@
  * 访客模式本地 PIN 门禁弹窗（设置/修改/关闭 4~6 位数字 PIN 与退出访客验证）
  */
 import { escapeHtml, openModalShell } from "./modal-shell";
-import { hashGuestPin, isValidGuestPin, verifyGuestPin } from "./guest-mode";
+import {
+    createGuestPinThrottleState,
+    hashGuestPin,
+    isValidGuestPin,
+    registerGuestPinFailure,
+    resetGuestPinThrottle,
+    verifyGuestPin,
+    type GuestPinThrottleState,
+} from "./guest-mode";
 import { saveSettings } from "./settings";
+
+/** 会话级失败计数与退避：重开弹窗不能绕过等待窗口。 */
+const guestPinVerifyThrottle: GuestPinThrottleState = createGuestPinThrottleState();
 
 export interface GuestPinVerifyOptions {
     storedHash: string;
@@ -45,6 +56,14 @@ export function openGuestPinVerifyDialog(opts: GuestPinVerifyOptions): void {
     requestAnimationFrame(() => input?.focus());
 
     const submit = () => void shell.runBusy("confirm", async () => {
+        const now = Date.now();
+        const remainingMs = Math.max(0, guestPinVerifyThrottle.lockedUntil - now);
+        if (remainingMs > 0) {
+            const waitSec = Math.ceil(remainingMs / 1000);
+            const msg = t("guest.pinRetryAfter").replace("${s}", String(waitSec));
+            if (errEl) errEl.textContent = msg && msg !== "guest.pinRetryAfter" ? msg : `${waitSec}s`;
+            return;
+        }
         const pin = (input?.value ?? "").trim();
         if (!isValidGuestPin(pin)) {
             if (errEl) errEl.textContent = t("guest.pinFormatError");
@@ -53,13 +72,22 @@ export function openGuestPinVerifyDialog(opts: GuestPinVerifyOptions): void {
         }
         const ok = await verifyGuestPin(pin, storedHash);
         if (!ok) {
-            if (errEl) errEl.textContent = t("guest.pinMismatch");
+            const waitMs = registerGuestPinFailure(guestPinVerifyThrottle, now);
+            if (errEl) {
+                if (waitMs > 0) {
+                    const msg = t("guest.pinRetryAfter").replace("${s}", String(Math.ceil(waitMs / 1000)));
+                    errEl.textContent = msg && msg !== "guest.pinRetryAfter" ? msg : `${Math.ceil(waitMs / 1000)}s`;
+                } else {
+                    errEl.textContent = t("guest.pinMismatch");
+                }
+            }
             if (input) {
                 input.value = "";
                 input.focus();
             }
             return;
         }
+        resetGuestPinThrottle(guestPinVerifyThrottle);
         shell.close();
         await onVerified();
     });

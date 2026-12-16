@@ -19,6 +19,8 @@ import { privacySafeReminderTitle } from "../health-privacy";
 
 export interface WithRuntimeOptions {
     allowInGuestMode?: boolean;
+    /** 调用方在回调内判定本次操作已被更新的扫描/操作取代时返回 true：放弃落盘并恢复旧引用。 */
+    skipPersistIf?: () => boolean;
 }
 
 const GUEST_WRITE_BLOCKED_MSG = "当前处于访客只读模式，已拦截写入操作";
@@ -56,6 +58,11 @@ export function withRuntime(
         pluginWithRuntime.runtime = rt;
         try {
             await fn(rt);
+            if (options?.skipPersistIf?.()) {
+                restoreRuntime(rt, snapshot);
+                pluginWithRuntime.runtime = previousRuntime;
+                return previousRuntime ?? rt;
+            }
             await persistRuntimeUnderLock(plugin, rt);
             return rt;
         } catch (error) {

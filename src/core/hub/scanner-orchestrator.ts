@@ -209,19 +209,20 @@ export class ScannerOrchestrator {
         const scan = await runScan(providers, this.plugin.settings, this.plugin.runtime, now, onlySet, moduleStats);
 
         if (!onlySet) {
-            if (startFullSeq !== this.fullScanSeq) return scan;
+            if (startFullSeq !== this.fullScanSeq) return this.plugin.scan ?? scan;
         } else {
-            if (myIncSeq !== this.incScanSeq || startFullSeq !== this.fullScanSeq) return scan;
+            if (myIncSeq !== this.incScanSeq || startFullSeq !== this.fullScanSeq) return this.plugin.scan ?? scan;
         }
 
         let finalScan: ScanResult = scan;
+        let staleAborted = false;
         let shouldSendWebhook = false;
         let expiringItemsToTrigger: ScanResult["reminders"] = [];
         const enabledSet = new Set<string>(this.plugin.settings?.enabledModules ?? []);
 
         await withRuntime(this.plugin, async (rt) => {
-            if (!onlySet && startFullSeq !== this.fullScanSeq) return;
-            if (onlySet && (myIncSeq !== this.incScanSeq || startFullSeq !== this.fullScanSeq)) return;
+            if (!onlySet && startFullSeq !== this.fullScanSeq) { staleAborted = true; return; }
+            if (onlySet && (myIncSeq !== this.incScanSeq || startFullSeq !== this.fullScanSeq)) { staleAborted = true; return; }
 
             const mergedByModule: ScanResult["byModule"] = {};
             if (onlySet) {
@@ -368,8 +369,12 @@ export class ScannerOrchestrator {
                 const { recordModuleHistory } = await import("@/core/hub/runtime");
                 recordModuleHistory(rt, finalScan.reminders, now);
             }
-        }, { allowInGuestMode: true });
+        }, { allowInGuestMode: true, skipPersistIf: () => staleAborted });
 
+        if (staleAborted) {
+            // 已被更新一轮全量/增量扫描取代：不落盘、不写状态栏、不广播、不触发自动化，直接返回已提交快照。
+            return this.plugin.scan ?? scan;
+        }
         if (!onlySet && startFullSeq === this.fullScanSeq) {
             this.lastScanAt = Date.now();
         }

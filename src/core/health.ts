@@ -6,7 +6,7 @@
  * 不与其他内核错误混作一团。
  */
 import type { HomeSettings } from "@/types";
-import { listNotebooks, openNotebook, renderLedgerAll, sql } from "./siyuan";
+import { listNotebooks, renderLedgerAll, sql } from "./siyuan";
 import { registerDoctorChecks, type LvDoctorCheckResult } from "@/libs/lv-en-wire";
 import { lastStudyReadStatus } from "./study/study-read";
 import {
@@ -47,6 +47,8 @@ export interface ModuleHealth {
         nativeOnlyCount: number;
         nativeOnlyFields: string[];
     };
+    /** 台账所在笔记本当前处于关闭状态（健康检查只读，不会替用户解锁/打开笔记本） */
+    notebookClosed?: boolean;
     error?: string;
 }
 
@@ -59,13 +61,11 @@ export async function runHealthCheck(
     settings: HomeSettings,
     schemaCatalog: Record<string, { columns?: Array<{ key: string; type?: string; options?: string[]; default?: string }> }>,
 ): Promise<HealthReport> {
-    const modules: ModuleHealth[] = [];
-    for (const moduleId of settings.enabledModules) {
+    const checkModule = async (moduleId: string): Promise<ModuleHealth> => {
         const ref = settings.dbRefs[moduleId];
         const schema = schemaCatalog[moduleId];
         if (!ref?.avId || !ref.columns) {
-            modules.push({ moduleId, ok: false, error: "not provisioned" });
-            continue;
+            return { moduleId, ok: false, error: "not provisioned" };
         }
         try {
             if (ref.docId) {
@@ -74,7 +74,9 @@ export async function runHealthCheck(
                 const exists = async () =>
                     (await sql<{ id: string }>(`SELECT id FROM blocks WHERE id='${ref.docId!.replace(/'/g, "''")}' LIMIT 1`)).length > 0;
                 if (!(await exists())) {
-                    let unlockedClosedNotebook = false;
+                    // L-02：健康检查声明只读，绝不替用户 openNotebook 解锁关闭的笔记本；
+                    // 只报告“笔记本关闭/台账不可读”，由用户主动打开后重试。
+                    let closedTarget = false;
                     const candidateNotebookId = ref.notebook || settings.targetNotebookId;
                     try {
                         const notebooks = await listNotebooks();
@@ -82,22 +84,26 @@ export async function runHealthCheck(
                             const closedTargets = candidateNotebookId
                                 ? notebooks.filter((nb) => nb.id === candidateNotebookId && nb.closed)
                                 : notebooks.filter((nb) => nb.closed);
-                            for (const nb of closedTargets) {
-                                await openNotebook(nb.id, { retries: 1 });
-                                unlockedClosedNotebook = true;
-                            }
+                            closedTarget = closedTargets.length > 0;
                         }
                     } catch {
-                        // ignore notebook unlock failure and fall through to delayed re-check
+                        // 列表读取失败时按“未关闭”继续只读复检，不产生任何写/解锁副作用
                     }
-                    await new Promise((r) => setTimeout(r, unlockedClosedNotebook ? 300 : 600));
+                    if (closedTarget) {
+                        return {
+                            moduleId,
+                            ok: false,
+                            notebookClosed: true,
+                            error: "ledger notebook is closed — open the notebook in SiYuan and retry",
+                        };
+                    }
+                    await new Promise((r) => setTimeout(r, 600));
                     if (!(await exists())) {
-                        modules.push({
+                        return {
                             moduleId,
                             ok: false,
                             error: "ledger document missing (deleted or in trash?) — rebuild from the ledger page",
-                        });
-                        continue;
+                        };
                     }
                 }
             }
@@ -143,7 +149,7 @@ export async function runHealthCheck(
                     `column type drift (user column preserved): ${typeDrifts.map((d) => `${d.colKey}(expected ${d.expectedType}, actual ${d.actualType})`).join(", ")}`,
                 );
             }
-            modules.push({
+            return {
                 moduleId,
                 // A complete read is necessary but not sufficient: the provisioned
                 // attribute view must also contain every schema-declared column with compatible types.
@@ -156,11 +162,24 @@ export async function runHealthCheck(
                 ...(selectEnumCoverage ? { selectEnumCoverage } : {}),
                 ...(fieldCapabilitySummary ? { fieldCapabilitySummary } : {}),
                 error: errors.length > 0 ? errors.join("; ") : undefined,
-            });
+            };
         } catch (e) {
-            modules.push({ moduleId, ok: false, error: e instanceof Error ? e.message : String(e) });
+            return { moduleId, ok: false, error: e instanceof Error ? e.message : String(e) };
         }
-    }
+    };
+
+    // 有界并发读取：大库多模块时避免 30 个台账完全串行阻塞，同时控制内核瞬时压力。
+    const ids = settings.enabledModules;
+    const modules = new Array<ModuleHealth>(ids.length);
+    let cursor = 0;
+    const worker = async () => {
+        while (true) {
+            const index = cursor++;
+            if (index >= ids.length) return;
+            modules[index] = await checkModule(ids[index]);
+        }
+    };
+    await Promise.all(Array.from({ length: Math.min(4, ids.length) }, worker));
     return { at: new Date().toISOString(), modules };
 }
 

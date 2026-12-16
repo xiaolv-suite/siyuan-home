@@ -169,6 +169,44 @@ export function isValidGuestPin(pin: string): boolean {
     return /^\d{4,6}$/.test((pin ?? "").trim());
 }
 
+/**
+ * 访客 PIN 会话级失败退避（L-01）：
+ * 共享屏幕防误看场景下的会话级节流，不是账号/强安全体系；
+ * 前 3 次失败即时可重试，之后每次失败按 5s/10s/20s/30s 封顶递增。
+ */
+export const GUEST_PIN_FREE_ATTEMPTS = 3;
+
+export interface GuestPinThrottleState {
+    failures: number;
+    lockedUntil: number;
+}
+
+export function createGuestPinThrottleState(): GuestPinThrottleState {
+    return { failures: 0, lockedUntil: 0 };
+}
+
+export function guestPinBackoffMs(failures: number): number {
+    const count = Math.max(0, Math.floor(Number(failures) || 0));
+    if (count <= GUEST_PIN_FREE_ATTEMPTS) return 0;
+    return Math.min(30_000, 5_000 * 2 ** (count - GUEST_PIN_FREE_ATTEMPTS - 1));
+}
+
+export function guestPinRetryRemainingMs(state: GuestPinThrottleState, now = Date.now()): number {
+    return Math.max(0, state.lockedUntil - now);
+}
+
+export function registerGuestPinFailure(state: GuestPinThrottleState, now = Date.now()): number {
+    state.failures += 1;
+    const waitMs = guestPinBackoffMs(state.failures);
+    state.lockedUntil = waitMs > 0 ? now + waitMs : 0;
+    return waitMs;
+}
+
+export function resetGuestPinThrottle(state: GuestPinThrottleState): void {
+    state.failures = 0;
+    state.lockedUntil = 0;
+}
+
 /** 轻量纯 JS SHA-256（无外部依赖，在无 crypto.subtle 的 WebView/Node 环境稳定可用） */
 function sha256HexFallback(input: string): string {
     const bytes = new TextEncoder().encode(input);

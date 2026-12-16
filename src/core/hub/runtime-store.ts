@@ -70,6 +70,12 @@ export function normalizeReminder(value: unknown): Reminder | undefined {
     if (typeof value.cycle === "string" && value.cycle) reminder.cycle = value.cycle;
     if (typeof value.lunar === "boolean") reminder.lunar = value.lunar;
     if (typeof value.autoRenew === "boolean") reminder.autoRenew = value.autoRenew;
+    if (Array.isArray(value.leadStages)) {
+        // 多段提醒提前量（如 [60, 30, 7]）：必须随缓存持久化，否则重载后丢段且
+        // 与扫描快照指纹不一致，触发每次后台扫描都整文件重写 hub-runtime.json。
+        const stages = value.leadStages.filter((n): n is number => typeof n === "number" && Number.isFinite(n) && n > 0);
+        if (stages.length > 0) reminder.leadStages = stages;
+    }
     if (value.recurrenceAnchor === "due" || value.recurrenceAnchor === "completion") reminder.recurrenceAnchor = value.recurrenceAnchor;
     if (typeof value.snoozeCount === "number" && Number.isFinite(value.snoozeCount)) {
         reminder.snoozeCount = value.snoozeCount;
@@ -381,6 +387,15 @@ function sortCanonical(value: unknown): unknown {
  * 并对全部可选 Record/Array 做键序与空值（{}/[] ↔ undefined）双态等价归一，
  * 确保在台账数据与用户操作无实质变动时指纹严格一致，杜绝后台扫描引起频繁写盘及内核重载抖动。
  */
+function normalizeFingerprintReminders(value: unknown): unknown[] {
+    if (!Array.isArray(value)) return [];
+    return value
+        .map(normalizeReminder)
+        .filter((r): r is Reminder => !!r)
+        .sort((a, b) => a.id.localeCompare(b.id))
+        .map(sortCanonical);
+}
+
 export function semanticRuntimeFingerprint(rt: HubRuntime): string {
     const byModuleFiltered = rt.cache?.byModule
         ? Object.fromEntries(
@@ -389,7 +404,7 @@ export function semanticRuntimeFingerprint(rt: HubRuntime): string {
                 .map(([k, v]) => [
                     k,
                     {
-                        reminders: Array.isArray(v.reminders) ? [...v.reminders].sort((a, b) => a.id.localeCompare(b.id)).map(sortCanonical) : [],
+                        reminders: normalizeFingerprintReminders(v.reminders),
                         rowCount: v.rowCount,
                         memberCounts: sortCanonical(v.memberCounts),
                     },
@@ -457,10 +472,10 @@ export function semanticRuntimeFingerprint(rt: HubRuntime): string {
         namedViews: normalizedNamedViews,
         activeNamedViewId: rt.activeNamedViewId,
         cache: rt.cache ? {
-            reminders: Array.isArray(rt.cache.reminders) ? [...rt.cache.reminders].sort((a, b) => a.id.localeCompare(b.id)).map(sortCanonical) : [],
+            reminders: normalizeFingerprintReminders(rt.cache.reminders),
             counts: sortCanonical(rt.cache.counts),
             errors: Array.isArray(rt.cache.errors) ? rt.cache.errors.map(sortCanonical) : [],
-            derived: Array.isArray(rt.cache.derived) ? [...rt.cache.derived].sort((a, b) => a.id.localeCompare(b.id)).map(sortCanonical) : [],
+            derived: normalizeFingerprintReminders(rt.cache.derived),
             byModule: byModuleFiltered,
         } : undefined,
         snoozed: sortCanonical(stringRecord(rt.snoozed)),

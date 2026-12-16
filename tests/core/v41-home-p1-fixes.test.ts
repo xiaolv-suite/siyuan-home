@@ -118,8 +118,8 @@ describe("v4.1 小驴管家 P1/P2 修复回归测试", () => {
         }
     });
 
-    it("3. health.runHealthCheck 对已关闭/加密笔记本执行 openNotebook 解锁重查，消除误报缺失", async () => {
-        let notebookClosed = true;
+    it("3. health.runHealthCheck 对已关闭/加密笔记本保持只读：不调用 openNotebook，明确回报关闭并提示用户手动打开", async () => {
+        const notebookClosed = true;
         const openedNotebooks: string[] = [];
 
         setTransport(async (endpoint, payload: any) => {
@@ -132,12 +132,10 @@ describe("v4.1 小驴管家 P1/P2 修复回归测试", () => {
             }
             if (endpoint === "/api/notebook/openNotebook") {
                 openedNotebooks.push(String(payload?.notebook ?? ""));
-                if (payload?.notebook === "nb-enc") notebookClosed = false;
                 return { code: 0, msg: "", data: null };
             }
             if (endpoint === "/api/query/sql") {
-                if (notebookClosed) return { code: 0, msg: "", data: [] };
-                return { code: 0, msg: "", data: [{ id: "doc-enc-1" }] };
+                return { code: 0, msg: "", data: [] };
             }
             if (endpoint === "/api/av/renderAttributeView") {
                 return { code: 0, msg: "", data: { view: { columns: [{ id: "k1", name: "名称", type: "text" }], rows: [], rowCount: 0 } } };
@@ -155,8 +153,9 @@ describe("v4.1 小驴管家 P1/P2 修复回归测试", () => {
             { certs: { columns: [{ key: "name" }] } },
         );
 
-        expect(openedNotebooks).toEqual(["nb-enc"]);
-        expect(report.modules[0].ok).toBe(true);
+        expect(openedNotebooks).toEqual([]);
+        expect(report.modules[0]).toMatchObject({ moduleId: "certs", ok: false, notebookClosed: true });
+        expect(report.modules[0].error).toMatch(/closed|未打开|关闭/);
     });
 
     it("4. 生态笔记本精确匹配 ID / 注册全名，不误排除用户的 Homework 与 读书管家", async () => {

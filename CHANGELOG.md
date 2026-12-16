@@ -1,3 +1,15 @@
+## v2026.12.19 - 2026-12-16
+
+### 生态 2026.12.19 · 波次 2：审计 P0 修复、runtime 同步写盘收敛、资产详情宽屏与罗盘 D4
+
+> 承接 `v2026.12.18`。本版集中修复审计 P0（M-03/M-04/M-15）、runtime 同步写盘回路与健康检查/活动流降级/访客 PIN 退避，重构资产详情抽屉宽屏布局与记录卡片，并同步小驴罗盘 D4。
+
+- **审计 P0（M-03/M-04/M-15）**：实体 rowlog 写入失败时错误可见、`rowlogs.json` 保留副本且重启不丢，恢复后可重试同步；读取失败保留旧副本并告警不静默丢失；活动流 rowlog 投影剔除健康体征 note/读数（非健康模块不误伤）；罗盘穿透搜索对健康/育儿提醒标题与片段按 GJ4 脱敏，访客态不可按原文匹配；访客活动流洞察/模块下拉/跳转统一走白名单与成员名脱敏；快速记录缓存对健康等敏感模块与字段不落 `localStorage`，旧明文自动清理，带 TTL 与清除入口。
+- **runtime 写盘与降级（wave2）**：`loadRuntime` 保留多段提醒 `leadStages`/`autoRenew` 并与写入前语义指纹一致，后台扫描仅刷新 `scannedAt`/`byModule.at` 时不再反复重写 `hub-runtime.json`；被新一轮全量扫描取代的陈旧扫描不落盘、不更新状态栏/广播并返回已提交快照；访客 PIN 会话级退避（前 3 次即时重试，之后 5s/10s/20s/30s 封顶，重置归零）；`runHealthCheck` 遵守只读纪律（台账暂不可见且笔记本关闭时不调用 `openNotebook` 并明确回报）；活动流读取不完整时保留已读记录并给出降级说明。
+- **资产详情抽屉 UI**：折旧/持有成本、保障与配件改用专用 `lv-detail-card` 类，`.lv-notice-card` 宽度兜底限定在 `#lv-detail-body` 内，避免 lv-kit 全局 380px 通知卡宽度污染；资产详情桌面宽屏容器放宽到 `min(920px, 94vw)`，核心字段/折旧/记录/保障配件双列铺满，估值/位置记录输入改自适应 flex 宽度并补 `aria-label`，≤760px 折单列、≤640px 保持全屏且输入纵向铺满；新增 4 项 UI 契约/渲染测试。
+- **罗盘 D4（lv-kit 同步）**：同步 `public/lv-kit-compass.js` 与 `public/lv-kit-compass-dock.js`（快捷栏确认、通知条数清空确认、搜索范围截断说明）；本仓业务代码不变。
+- **门禁**：`check:types`、`check:svelte` 0 error/0 warning、`check:i18n`（3184 keys）、`check:meta`、`pnpm build`、`pnpm smoke`、全量 `pnpm test`（320 test files passed / 1 skipped，2,368 tests passed / 1 skipped）全绿；主包 gzip 566,752 B（预算 660,000 B，ratchet 656,642 B，余 89,890 B）。
+
 ## v2026.12.18 - 2026-12-15
 
 ### 生态 2026.12.18 · 走查修复与数据安全加固

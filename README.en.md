@@ -1,4 +1,4 @@
-> **Production Readiness**: **v2026.12.18** is guarded by 316 passing test files (2,345 automated tests) and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
+> **Production Readiness**: **v2026.12.19** is guarded by 320 passing test files (2,368 automated tests) and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
 
 <div align="center">
 
@@ -10,8 +10,8 @@
 **Private Family Archive · Member-Centric Perspective · Fact-Derived Expiry Reminders · Closed-Loop Action Workflow**
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.18-blue)](./CHANGELOG.md)
-[![Tests](https://img.shields.io/badge/tests-2%2C075%20passed-brightgreen)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.19-blue)](./CHANGELOG.md)
+[![Tests](https://img.shields.io/badge/tests-2%2C368%20passed-brightgreen)](./CHANGELOG.md)
 [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
 
@@ -27,7 +27,19 @@
 
 ---
 
-## 🚀 What's New in v2026.12.18 (Audit Fixes & Data-Safety Hardening)
+## 🚀 What's New in v2026.12.19 (Wave 2: Audit P0, Runtime Write Convergence & Wide Asset Detail)
+
+> Follows v2026.12.18. This release fixes audit P0 items (rowlog failure retention, health-privacy redaction, guest and quick-record privacy), converges runtime writes and health-check/activity-feed degradation/guest PIN backoff, rebuilds the asset detail drawer for wide desktop and record cards, and syncs Lv Compass D4.
+
+### Highlights in v2026.12.19
+
+- **Audit P0 (M-03/M-04/M-15)**: entity rowlog write/read failures keep a `rowlogs.json` copy with visible warnings, survive restart and can retry after recovery; activity-feed rowlog projections and Launchpad search redact health/parenting data per GJ4; guest activity feed uses a whitelist and masked member names; quick-record cache no longer stores sensitive modules/fields in localStorage, purges old plaintext with TTL and a clear action.
+- **Runtime writes & degradation**: `loadRuntime` preserves `leadStages`/`autoRenew` with a matching semantic fingerprint so timestamp-only background scans stop rewriting `hub-runtime.json`; superseded stale scans neither write nor broadcast; guest PIN uses session backoff (5s/10s/20s/30s cap); `runHealthCheck` stays read-only and reports closed notebooks instead of opening them; incomplete activity reads keep read rows with a degradation notice.
+- **Wide asset detail drawer**: business cards use dedicated `lv-detail-card` classes instead of inheriting the 380px notice-card width; the desktop container expands to `min(920px, 94vw)` with two-column core fields/depreciation/records/hierarchy cards, flexible record inputs with aria-labels, single column at ≤760px and full-screen stacked inputs at ≤640px.
+- **Base sync**: syncs lv-kit Compass D4 (quick-bar confirmation, notice-count clear confirmation, search-scope truncation notes).
+- **Checks**: full tests 2,368 passed (1 skipped), types/svelte/i18n/meta, build and smoke green; main gzip 566,752 B (660,000 B warning line, 656,642 B ratchet, 89,890 B headroom).
+
+## 🚀 Previous Release · v2026.12.18 (Audit Fixes & Data-Safety Hardening)
 
 > Follows v2026.12.17. No new ledger pages: this release completes the housekeeping audit items (GJ1–GJ5), GH6 full fail-closed writes in encrypted notebooks, the GH3 capability-negotiation SDK, GH5 CJK font gates and lv-kit sync. LP5 (low-frequency workbench chunk split) is blocked by ruling and is not part of this release.
 
@@ -42,7 +54,7 @@
 - **Capability negotiation & base kit**: syncs the GH3 capability-negotiation SDK (`homeModule.retired` + `registerRaikiriModuleSafely`), GH5 CJK font gates (CI/release install Noto CJK and record font evidence) and lv-kit LP1–LP4/GH6; exam mock-score imports are deduplicated by exam run.
 - **Checks**: full tests, tsc, svelte-check, i18n, build and smoke are green; main gzip is 564,386 B (660,000 B warning line, 656,642 B ratchet, 92,256 B headroom).
 
-## 🚀 What's New in v2026.12.17 (Stability & Migration Bedrock)
+## 🚀 Earlier Release · v2026.12.17 (Stability & Migration Bedrock)
 
 > Follows v2026.12.16. No new ledger pages: this release completes ecosystem wiring (EN-wire), mobile and i18n compatibility, and hardens the data layer — lazy home chunks, write guards, and the S0–S5 lossless migration with rollback.
 

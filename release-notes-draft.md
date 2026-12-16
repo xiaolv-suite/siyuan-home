@@ -1,26 +1,23 @@
-# v2026.12.18 · 小驴管家 走查修复与数据安全加固（发版说明草稿）
+# v2026.12.19 · 小驴管家 波次 2 修复与资产详情宽屏（发版说明草稿）
 
-> **单一事实来源说明（2026-12-15）**：本文件为 v2026.12.18 发布说明草稿，完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准；本版尚未 tag / Release / 同步 6806。
+> **单一事实来源说明（2026-12-16）**：本文件为 v2026.12.19 发布说明草稿，完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准；本版尚未 tag / Release / 同步 6806。
 
 ## 变更摘要
 
-- **台账字段往返（GJ1）**：复制副本/新建预填保留 mSelect 多标签数组；「编辑全部」只改其它字段不写旧分类/标签；CSV 导出再导入保留含逗号旧标签、支持多选标签映射并按业务键去重；详情、行内、编辑全部、新建与批量 CSV 五入口往返不丢不重。
-- **关联写入与迁移（GJ2）**：换证链等非成员 relation 写入前校验目标存活、跨库与成环，失效整单 0 写入；变更前预览受影响记录，确认前复检目标；成员迁移 S1 只读预览影响，S3/S4 前复检，已删/跨库/成环不落账。
-- **资产分层与 TCO（GJ3）**：`assets-real` 增量新增 `asset_tier` / `parent_asset` / `accessory_role`（旧行 0 迁移）；净值/折旧只计主资产与独立配套，配件耗材/延保只入 TCO；归档支持解除归属、转挂、同归档与逐格撤销；兼容 3.9 mSelect/block 单元格与 select 双形态，修复归档/添加/撤销 busy 期间按钮禁用。
-- **健康隐私全链路（GJ4）**：健康/育儿明细默认遮盖，覆盖 CSV/归档/ICS 导出、提醒卡/待办/日历标题与 aria-label、推送/摘要/家庭群/外部桥/小组件/自动化事件、AI 提示、复制/看板/摘要与活动流列表/搜索；健康导出默认脱敏，主动选择才输出原文，取消零写入。
-- **疫苗去重与可选迁移（GJ5）**：按「成员 + 疫苗 + 日期 + 剂次」只读去重，缺剂次/缺日期/冲突转待核对；可选迁移支持预览、取消零写、journal 快照回滚、读不全 fail-closed、部分失败清理与备注快照，健康原件保留。
-- **加密本写入守卫（GH6）**：3.9 宿主（含已解锁加密本）写入全量 fail-closed（命中即 0 写入）；3.8 宿主在数据与帮助页显示限制提示，3.9 不显示；Doctor 凭据整段脱敏。
-- **能力协商、字体与底座**：同步 GH3 能力协商 SDK（`homeModule.retired` + `registerRaikiriModuleSafely`）、GH5 中文字体门禁（CI/发布安装 Noto CJK 并留证据）与 lv-kit LP1–LP4/GH6 同步；学业考试模考导入按场次去重。
+- **审计 P0（M-03/M-04/M-15）**：实体 rowlog 写入/读取失败均保留 `rowlogs.json` 副本并可见告警，重启不丢、恢复后可重试同步；活动流 rowlog 投影与罗盘穿透搜索对健康/育儿信息按 GJ4 脱敏，访客态不可按原文匹配；访客活动流洞察/模块下拉/跳转统一走白名单与成员名脱敏；快速记录缓存敏感模块/字段不落 localStorage、旧明文自动清理、带 TTL 与清除入口。
+- **runtime 写盘与降级（wave2）**：`loadRuntime` 保留多段提醒 `leadStages`/`autoRenew` 并与语义指纹一致，后台扫描仅刷新时间戳时不再反复重写 `hub-runtime.json`；被新一轮全量扫描取代的陈旧扫描不落盘、不更新状态栏/广播；访客 PIN 会话级退避（前 3 次即时，之后 5s/10s/20s/30s 封顶，重置归零）；`runHealthCheck` 只读纪律，笔记本关闭时不唤起并明确回报；活动流读取不完整时保留已读记录并给降级说明。
+- **资产详情抽屉 UI**：业务卡片改用专用 `lv-detail-card` 类，`.lv-notice-card` 宽度兜底限定在 `#lv-detail-body`；桌面宽屏容器放宽到 `min(920px, 94vw)`，核心字段/折旧/记录/保障配件双列铺满，记录输入自适应并补 `aria-label`，≤760px 单列、≤640px 全屏纵向铺满。
+- **罗盘 D4（lv-kit 同步）**：同步 `public/lv-kit-compass.js` 与 `public/lv-kit-compass-dock.js`；本仓业务代码不变。
 - **未包含**：LP5（低频工作台拆包）按裁决 blocked，不在本版。
 
-## 验证口径
+## 验证口径与构建产物（2026-12-16 本地工作树实测）
 
-- 全量 `pnpm test`、`pnpm check`、`pnpm build`、`pnpm smoke`、`pnpm check:bundle` 全绿（以本次发版分支 CI/本地实测数字为准）。
-- 主包 gzip 预算：564,386 B / 656,642 B（警告线 660,000 B）。
-- 走查与修复证据见 topic#116（`topics/116/audit/group-c.md`、`group-d.md`、`walkthrough/final-C/`）。
+- `check:types` 通过；`check:svelte` 0 errors / 0 warnings；`check:i18n` 3184 keys aligned / 2141 static keys verified；`check:meta` 通过；`pnpm build`、`pnpm smoke` 通过；全量 `pnpm test` **320 files passed / 1 skipped**，**2,368 tests passed / 1 skipped**。
+- 主包 gzip **566,752 B**（警告线 660,000 B，ratchet 656,642 B，余量 89,890 B）；`dist/index.js` 1,818,475 B；`dist/index.css` 396,033 B。
+- 本地构建 `package.zip` **1,987,465 B**，SHA-256 `9581d0dd7cce2a3492b1d83ce60de662948d2e546528ed21b38a16c09f14678c`（见 `package.zip.sha256`；Windows 本地快照，管家 tag Release 在 Ubuntu 上生成 zip，字节/散列以实际 Release 资产为准，发版时按 Release 实际 zip 回写 sidecar）。
 
 ## 已知边界
 
-- 本版不改产品逻辑范围外的数据协议，不迁移旧台账行；`asset_tier` 等新列对旧行按主资产读取。
-- 疫苗去重键不含跨年同剂次区分（表外疫苗如流感可能合并计一次，已留档 P3）；回滚单行读异常按缺失处理。
-- 本版不包含 LP5 低频工作台拆包；其两阶段方案（先下沉 `lv-kit-prefs`，再懒加载块助手中枢）留待后续版本。
+- 本版不改数据协议；rowlog/缓存变化仅增强失败保留与隐私清理，不迁移旧台账行。
+- 资产详情宽屏布局以 CSS 静态页面与契约/渲染测试复核，未在真实 3848 实例点测；真机走查留待终走查。
+- `pnpm check` 含 `pnpm audit --prod` 需外网审计源，本轮以 `check:types/check:svelte/check:i18n/check:meta` 分项实测代替。

@@ -1,6 +1,6 @@
 # 当前开发状态（唯一短摘要）
 
-> **2026-12-15 当前事实（以此为准）**：版本 `v2026.12.18`（准备中，尚未 tag/Release）；**33 类台账**（按 `devStatus` 为 12 ready / 8 skeleton / 13 planned）。本版承接 v2026.12.17，包含走查 GJ 项：GJ1 台账自定义分类/标签五入口与 CSV 往返、GJ2 非成员关联写前校验与迁移影响预览、GJ3 资产分层/净值与 TCO/归档转挂撤销/3.9 mSelect 兼容、GJ4 健康隐私默认遮盖全链路（导出/推送/服务桥/AI/复制/活动流）、GJ5 疫苗只读去重与可选迁移回滚、GH6 3.9 加密本写入全量 fail-closed 与 3.8 限制提示、GH3 退役接口能力协商 SDK、GH5 中文字体门禁与 lv-kit 同步。LP5（低频工作台拆包）按裁决 blocked，不在本版。
+> **2026-12-16 当前事实（以此为准）**：版本 `v2026.12.19`（准备中，尚未 tag/Release，候选分支 `release/2026.12.19` 基线 `origin/main` `eba897f9`）；**33 类台账**（按 `devStatus` 为 12 ready / 8 skeleton / 13 planned）。本版承接 v2026.12.18，包含审计 P0（M-03 rowlog 失败保留副本与恢复重试、M-04 活动流/罗盘健康隐私脱敏、M-15 访客活动流白名单与快速记录缓存脱敏/TTL/清理）、runtime 同步写盘回路与陈旧扫描中止、访客 PIN 会话级退避（5s/10s/20s/30s）、runHealthCheck 只读纪律、活动流读取不完整降级、资产详情抽屉宽屏/记录卡片 UI 与罗盘 D4（lv-kit）同步。验证：types/svelte（0 error/0 warning）、i18n、meta、build、smoke 与全量 vitest（320 files passed / 1 skipped，2,368 tests passed / 1 skipped）全绿；主包 gzip 566,752 B（预算 660,000 B，ratchet 656,642 B，余 89,890 B）；本地构建 `package.zip` 1,987,465 B、SHA-256 `9581d0dd7cce2a3492b1d83ce60de662948d2e546528ed21b38a16c09f14678c`（本地 Windows 快照，Linux CI/Release 平台差以实际 Release 资产为准）。LP5（低频工作台拆包）按裁决 blocked，不在本版。
 >
 > 历史元数据说明：`devStatus` 的 12 ready / 8 skeleton / 13 planned 为长期 schema 元数据，不代表每个业务的现场成熟度。下面 2026-11-09 段落为历史快照，不再代表当前基线。
 

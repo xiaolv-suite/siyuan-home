@@ -8,10 +8,10 @@
 
 家庭私有资料沉淀 · 成员中心视角 · 客观规则衍生提醒 · 闭环业务办理
 
-**当前版本：v2026.12.18** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
+**当前版本：v2026.12.19** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.18-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.19-blue)](./CHANGELOG.md)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/官网文档-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License: MIT](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -26,7 +26,19 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.18 · 走查修复与数据安全加固）
+## 🚀 本次更新要点（v2026.12.19 · 波次 2：审计 P0、同步写盘收敛与资产详情宽屏）
+
+> 承接 v2026.12.18。本版修复审计 P0（rowlog 失败保留、健康隐私脱敏、访客与快速记录隐私）、runtime 同步写盘回路与健康检查/活动流降级/访客 PIN 退避，重构资产详情抽屉宽屏与记录卡片，并同步小驴罗盘 D4。
+
+### 2026.12.19 本版要点
+
+- **审计 P0（M-03/M-04/M-15）**：实体 rowlog 写入/读取失败均保留 `rowlogs.json` 副本并可见告警，重启不丢、恢复后可重试；活动流 rowlog 投影与罗盘穿透搜索对健康/育儿信息按 GJ4 脱敏；访客活动流白名单与成员名脱敏；快速记录缓存敏感模块/字段不落 localStorage、旧明文自动清理、带 TTL 与清除入口。
+- **runtime 写盘与降级**：`loadRuntime` 保留 `leadStages`/`autoRenew` 与语义指纹一致，后台扫描只刷新时间戳时不再反复重写 `hub-runtime.json`，陈旧扫描不落盘不广播；访客 PIN 会话级退避（5s/10s/20s/30s 封顶）；`runHealthCheck` 只读不唤起关闭的笔记本；活动流读取不完整时保留已读记录并降级提示。
+- **资产详情抽屉宽屏**：详情内业务卡片改用专用 `lv-detail-card` 不再被通知卡 380px 宽度限制；桌面宽屏容器 `min(920px, 94vw)`，核心字段/折旧/记录/保障配件双列铺满，记录输入自适应并补无障碍标签，≤760px 单列、≤640px 全屏纵向铺满。
+- **底座同步**：同步 lv-kit 罗盘 D4（快捷栏确认、通知条数清空确认、搜索范围截断说明）。
+- **验证**：全量测试 2,368 通过（另有 1 项跳过）、types/svelte/i18n/meta、构建与 smoke 全绿；主包 gzip 566,752 B（预算 660,000 B，ratchet 656,642 B，余 89,890 B）。
+
+## 🚀 上一版要点（v2026.12.18 · 走查修复与数据安全加固）
 
 > 承接 v2026.12.17。本版不新增台账页，集中完成走查中的管家项（GJ1–GJ5）、GH6 加密本写入全量 fail-closed、GH3 能力协商 SDK、GH5 字体门禁与 lv-kit 同步；LP5（低频工作台拆包）按裁决 blocked，不在本版。
 
@@ -41,7 +53,7 @@
 - **能力协商与底座**：同步 GH3 能力协商 SDK（`homeModule.retired` + `registerRaikiriModuleSafely`）、GH5 中文字体门禁（CI/发布安装 Noto CJK 并留字体证据）与 lv-kit LP1–LP4/GH6 同步；学业考试模考导入按场次去重。
 - **验证**：全量测试、tsc、svelte-check、i18n、构建与 smoke 全绿；主包 gzip 564,386 B（预算 660,000 B，ratchet 656,642 B，余 92,256 B）。
 
-## 🚀 本次更新要点（v2026.12.17 · 稳定性与迁移底座）
+## 🚀 更早版本要点（v2026.12.17 · 稳定性与迁移底座）
 
 > 承接 v2026.12.16。本版不新增台账页：补齐生态接入（EN-wire）、移动端与 i18n 兼容，并把数据底座做扎实——首页五块按需加载、写入守卫、S0–S5 无损迁移与回滚。
 

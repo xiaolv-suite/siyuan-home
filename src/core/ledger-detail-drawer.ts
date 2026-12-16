@@ -88,6 +88,10 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
 
     dlg.element?.classList?.add?.("lv-home-detail-dialog");
     dlg.element?.querySelector?.(".b3-dialog")?.classList?.add?.("lv-home-detail-dialog");
+    if (active === "assets-real") {
+        dlg.element?.classList?.add?.("lv-home-detail-dialog--asset");
+        dlg.element?.querySelector?.(".b3-dialog")?.classList?.add?.("lv-home-detail-dialog--asset");
+    }
     const body = dlg.element.querySelector("#lv-detail-body") as HTMLElement;
     bindDialogA11y({ dlg, defaultFocus: "#lv-detail-close" });
     const vehicleActionQueue = createVehicleActionQueue();
@@ -101,6 +105,7 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
     };
 
     body.classList.toggle("lv-detail-body-vehicle", active === "vehicles");
+    body.classList.toggle("lv-detail-body-asset", active === "assets-real");
     const rowCategory = active === "certs" ? selectCellContent(row.cells?.[ref.columns.category ?? ""]) : undefined;
     const activeCertFields = active === "certs" ? new Set(getCertificateProfile(rowCategory).fieldKeys) : null;
     const schemaCols: any[] = (plugin.schemaCatalog?.[active]?.columns ?? []).filter((col: any) =>

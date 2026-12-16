@@ -24,6 +24,7 @@ import {
     type AssetTier,
 } from "./asset-hierarchy";
 import { writeLedgerRow } from "./ledger-writer";
+import { uiIcon } from "@/ui/icons";
 
 export interface RenderAssetHierarchySectionOptions {
     body: HTMLElement;
@@ -64,7 +65,7 @@ export async function renderAssetHierarchySection(options: RenderAssetHierarchyS
     const avId = ref.avId;
     if (!rowID || !avId) return;
 
-    const card = el("section", "lv-card lv-notice-card");
+    const card = el("section", "lv-card lv-detail-card lv-asset-hierarchy-card");
     if (card.dataset) card.dataset.role = "asset-hierarchy";
     card.style.textAlign = "left";
     body.appendChild(card);
@@ -169,26 +170,26 @@ export async function renderAssetHierarchySection(options: RenderAssetHierarchyS
         const guest = Boolean(plugin?.runtime?.guestModeActive);
 
         card.replaceChildren();
-        const head = el("div", "lv-row-split");
-        head.style.alignItems = "flex-start";
+        const head = el("div", "lv-asset-card-head lv-row-split");
         const headText = el("div");
-        headText.appendChild(el("b", "", `🧩 ${t("ledger.assetHierarchy")}`));
-        headText.appendChild(el("div", "lv-caption lv-tx-muted", t("ledger.assetHierarchyHint")));
+        const title = el("b", "lv-asset-card-title");
+        title.innerHTML = `${uiIcon("shield", "", 14)} <span>${t("ledger.assetHierarchy")}</span>`;
+        headText.appendChild(title);
+        headText.appendChild(el("div", "lv-asset-card-hint", t("ledger.assetHierarchyHint")));
         head.appendChild(headText);
         card.appendChild(head);
 
         if (!complete) {
             const warn = el("div", "lv-caption lv-tx-danger", t("ledger.assetLedgerIncomplete"));
-            warn.dataset.role = "asset-hierarchy-incomplete";
+            if (warn.dataset) warn.dataset.role = "asset-hierarchy-incomplete";
             card.appendChild(warn);
         }
 
-        const metrics = el("div", "lv-diag-grid");
-        metrics.style.margin = "8px 0";
-        const net = el("div");
-        net.innerHTML = `${t("ledger.assetNetValue")}: <b class="lv-tx-accent">¥${formatAmount(tco.netValue)}</b>`;
-        const cost = el("div");
-        cost.innerHTML = `${t("ledger.assetTco")}: <b class="lv-tx-data-accent">¥${formatAmount(tco.holdingCost)}</b>`;
+        const metrics = el("div", "lv-asset-metric-grid");
+        const net = el("div", "lv-asset-metric");
+        net.innerHTML = `<span class="lv-asset-metric-label">${t("ledger.assetNetValue")}</span><b class="lv-asset-metric-value lv-tx-accent">¥${formatAmount(tco.netValue)}</b>`;
+        const cost = el("div", "lv-asset-metric");
+        cost.innerHTML = `<span class="lv-asset-metric-label">${t("ledger.assetTco")}</span><b class="lv-asset-metric-value lv-tx-data-accent">¥${formatAmount(tco.holdingCost)}</b>`;
         metrics.append(net, cost);
         card.appendChild(metrics);
 
@@ -226,19 +227,16 @@ export async function renderAssetHierarchySection(options: RenderAssetHierarchyS
             const list = el("div");
             list.dataset.role = "asset-hierarchy-children";
             for (const child of children) {
-                const line = el("div", "fn__flex lv-row-split");
-                line.style.padding = "4px 0";
-                line.dataset.itemId = child.id;
-                const left = el("div");
-                left.appendChild(el("b", "", child.name));
+                const line = el("div", "lv-asset-child-row");
+                if (line.dataset) line.dataset.itemId = child.id;
+                const left = el("div", "lv-asset-child-main");
+                left.appendChild(el("b", "lv-asset-child-name", child.name));
                 const meta = [tierLabel(child.tier), roleLabel(child.role), statusLabel(child.status)].filter(Boolean).join(" · ");
                 left.appendChild(el("div", "lv-caption lv-tx-muted", meta));
-                const right = el("div", "fn__flex");
-                right.style.alignItems = "center";
-                right.style.gap = "6px";
-                right.appendChild(el("span", "lv-caption", `¥${formatAmount(child.amount)}`));
+                const right = el("div", "lv-asset-child-side");
+                right.appendChild(el("span", "lv-asset-child-amount", `¥${formatAmount(child.amount)}`));
                 if (child.status !== "disposed") {
-                    const detach = button(t("ledger.assetDetach"));
+                    const detach = button(t("ledger.assetDetach"), "b3-button b3-button--text lv-btn-text-sm");
                     detach.disabled = guest || busy || !complete;
                     detach.onclick = async () => {
                         if (busy) return;
@@ -286,10 +284,7 @@ export async function renderAssetHierarchySection(options: RenderAssetHierarchyS
             card.appendChild(undoLine);
         }
 
-        const actions = el("div", "fn__flex");
-        actions.style.gap = "8px";
-        actions.style.flexWrap = "wrap";
-        actions.style.marginTop = "8px";
+        const actions = el("div", "lv-asset-card-actions");
 
         if (isNetValueAssetTier(self?.tier ?? "main")) {
             const add = button(`+ ${t("ledger.assetAddChild")}`, "b3-button b3-button--outline lv-btn-text-sm");
@@ -314,10 +309,9 @@ export async function renderAssetHierarchySection(options: RenderAssetHierarchyS
             complete: boolean;
             guest: boolean;
         }): HTMLElement {
-            const form = el("div", "lv-card");
-            form.dataset.role = "asset-add-form";
-            form.style.marginTop = "8px";
-            form.appendChild(el("div", "lv-caption lv-section-title", t("ledger.assetAddChildTitle")));
+            const form = el("div", "lv-asset-subform");
+            if (form.dataset) form.dataset.role = "asset-add-form";
+            form.appendChild(el("div", "lv-asset-subform-title", t("ledger.assetAddChildTitle")));
 
             const selfTier = self?.tier ?? assetTierOf(row, ctx.columns);
             const tierOptions: AssetTier[] = selfTier === "companion"
@@ -359,18 +353,13 @@ export async function renderAssetHierarchySection(options: RenderAssetHierarchyS
             tier.onchange = syncRole;
             syncRole();
 
-            const row1 = el("div", "fn__flex");
-            row1.style.gap = "6px";
+            const row1 = el("div", "lv-asset-subform-row");
             row1.append(name, amount);
-            const row2 = el("div", "fn__flex");
-            row2.style.gap = "6px";
-            row2.style.marginTop = "6px";
+            const row2 = el("div", "lv-asset-subform-row");
             row2.append(tier, role);
-            const row3 = el("div", "fn__flex");
-            row3.style.gap = "6px";
-            row3.style.marginTop = "6px";
+            const row3 = el("div", "lv-asset-subform-actions");
             const save = button(t("save"), "b3-button");
-            save.dataset.role = "asset-add-save";
+            if (save.dataset) save.dataset.role = "asset-add-save";
             const cancel = button(t("cancel"), "b3-button b3-button--cancel");
             cancel.onclick = () => { adding = false; void render(); };
             row3.append(save, cancel);
@@ -455,10 +444,9 @@ export async function renderAssetHierarchySection(options: RenderAssetHierarchyS
             companionChildren: AssetNode[];
             attachedChildren: AssetNode[];
         }): HTMLElement {
-            const form = el("div", "lv-card");
-            form.dataset.role = "asset-archive-form";
-            form.style.marginTop = "8px";
-            form.appendChild(el("div", "lv-caption lv-section-title", t("ledger.assetArchiveTitle")));
+            const form = el("div", "lv-asset-subform");
+            if (form.dataset) form.dataset.role = "asset-archive-form";
+            form.appendChild(el("div", "lv-asset-subform-title", t("ledger.assetArchiveTitle")));
 
             const radioName = `lv-gj3-archive-${rowID}`;
             const detachRadio = document.createElement("input");
@@ -507,11 +495,9 @@ export async function renderAssetHierarchySection(options: RenderAssetHierarchyS
                 form.appendChild(line);
             }
 
-            const actions = el("div", "fn__flex");
-            actions.style.gap = "6px";
-            actions.style.marginTop = "8px";
+            const actions = el("div", "lv-asset-subform-actions");
             const confirm = button(t("ledger.assetArchiveConfirm"), "b3-button");
-            confirm.dataset.role = "asset-archive-confirm";
+            if (confirm.dataset) confirm.dataset.role = "asset-archive-confirm";
             const cancel = button(t("cancel"), "b3-button b3-button--cancel");
             cancel.onclick = () => { archiving = false; void render(); };
             actions.append(confirm, cancel);

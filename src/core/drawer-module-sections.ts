@@ -9,7 +9,7 @@ import { formatAmount } from "./format";
 import { localDateKey } from "./hub/rule";
 import * as rl from "./rowlog";
 import type { LogKind } from "./rowlog";
-import { uiIcon } from "@/ui/icons";
+import { uiIcon, type UiIconName } from "@/ui/icons";
 import {
     renderHouseWarrantySection,
     renderFoodDietarySection,
@@ -39,6 +39,9 @@ export interface RenderModuleSpecificSectionsOptions {
         emptyText: string;
         addLabel: string;
         kind: LogKind;
+        body?: HTMLElement;
+        card?: boolean;
+        icon?: UiIconName;
         fields: { key: string; type: "text" | "number" | "date"; placeholder: string; width: number }[];
         load: () => Promise<any[]>;
         add: (values: Record<string, string>) => Promise<boolean>;
@@ -74,15 +77,15 @@ export async function renderModuleSpecificSections(options: RenderModuleSpecific
         const tier = assetTierOf(row, { tier: ref.columns?.asset_tier });
         if (!isNetValueAssetTier(tier)) {
             const holdingCard = document.createElement("section");
-            holdingCard.className = "lv-card lv-notice-card fn__text-left";
-            holdingCard.dataset.role = "asset-holding-cost-card";
+            holdingCard.className = "lv-detail-card lv-asset-summary-card";
+            if (holdingCard.dataset) holdingCard.dataset.role = "asset-holding-cost-card";
             holdingCard.innerHTML = `
-                <div class="lv-row-split" style="margin-bottom:6px">
-                    <b>${uiIcon("money", "", 13)} ${t("ledger.assetHoldingCost")}</b>
+                <div class="lv-asset-card-head">
+                    <b class="lv-asset-card-title">${uiIcon("money", "", 14)} <span>${t("ledger.assetHoldingCost")}</span></b>
                     <span class="lv-badge">${t(`ledger.assetLevel${tier.charAt(0).toUpperCase()}${tier.slice(1)}`)}</span>
                 </div>
-                <div class="lv-caption lv-tx-muted">${t("ledger.assetHierarchyHint")}</div>
-                <div style="margin-top:4px">¥${formatAmount(costVal || 0)}</div>
+                <div class="lv-asset-card-hint">${t("ledger.assetHierarchyHint")}</div>
+                <div class="lv-asset-holding-amount">¥${formatAmount(costVal || 0)}</div>
             `;
             body.appendChild(holdingCard);
         } else if (Number.isFinite(costVal) && costVal > 0 && /^\d{4}-\d{2}-\d{2}$/.test(dateVal)) {
@@ -90,24 +93,42 @@ export async function renderModuleSpecificSections(options: RenderModuleSpecific
             const dep = calculateAssetDepreciation({ initialCost: costVal, purchaseDate: dateVal });
             if (dep) {
                 const depCard = document.createElement("section");
-                depCard.className = "lv-card lv-notice-card fn__text-left";
+                depCard.className = "lv-detail-card lv-asset-summary-card";
+                if (depCard.dataset) depCard.dataset.role = "asset-depreciation-card";
                 depCard.innerHTML = `
-                    <div class="lv-row-split" style="margin-bottom:6px">
-                        <b>${uiIcon("money", "", 13)} 资产折旧与法定残值测算</b>
+                    <div class="lv-asset-card-head">
+                        <b class="lv-asset-card-title">${uiIcon("money", "", 14)} <span>资产折旧与法定残值测算</span></b>
                         <span class="lv-badge">${dep.statusLabel}</span>
                     </div>
-                    <div class="lv-diag-grid" style="font-size:11.5px;color:var(--lv-tx-2)">
-                        <div>购入原值: <b class="lv-tx">¥${formatAmount(dep.initialCost)}</b></div>
-                        <div>当前估算净值: <b class="lv-tx-accent">¥${formatAmount(dep.currentNetValue)}</b></div>
-                        <div>已服役月数: <b class="lv-tx">${dep.usedMonths} / ${dep.lifespanMonths} 月</b></div>
-                        <div>累计计提折旧: <b class="lv-tx-danger">¥${formatAmount(dep.accumulatedDepreciation)}</b></div>
+                    <div class="lv-asset-metric-grid">
+                        <div class="lv-asset-metric">
+                            <span class="lv-asset-metric-label">购入原值</span>
+                            <b class="lv-asset-metric-value">¥${formatAmount(dep.initialCost)}</b>
+                        </div>
+                        <div class="lv-asset-metric">
+                            <span class="lv-asset-metric-label">当前估算净值</span>
+                            <b class="lv-asset-metric-value lv-tx-accent">¥${formatAmount(dep.currentNetValue)}</b>
+                        </div>
+                        <div class="lv-asset-metric">
+                            <span class="lv-asset-metric-label">已服役月数</span>
+                            <b class="lv-asset-metric-value">${dep.usedMonths} / ${dep.lifespanMonths} 月</b>
+                        </div>
+                        <div class="lv-asset-metric">
+                            <span class="lv-asset-metric-label">累计计提折旧</span>
+                            <b class="lv-asset-metric-value lv-tx-danger">¥${formatAmount(dep.accumulatedDepreciation)}</b>
+                        </div>
                     </div>
-                    <div class="lv-caption lv-tx-muted" style="margin-top:6px;display:flex;align-items:center;gap:4px">${uiIcon("sparkle", "", 12)} <span>${dep.suggestion}</span></div>
+                    <div class="lv-asset-card-note">${uiIcon("sparkle", "", 12)} <span>${dep.suggestion}</span></div>
                 `;
                 body.appendChild(depCard);
             }
         }
+        const recordsGrid = document.createElement("div");
+        recordsGrid.className = "lv-asset-records-grid";
+        if (recordsGrid.dataset) recordsGrid.dataset.role = "asset-records";
+        body.appendChild(recordsGrid);
         await addRowLogSection({
+            body: recordsGrid, card: true, icon: "money",
             title: t("ledger.valuations"), emptyText: t("ledger.noValuations"), addLabel: t("ledger.valAdd"), kind: "valuations",
             fields: [
                 { key: "date", type: "date", placeholder: "", width: 130 },
@@ -123,6 +144,7 @@ export async function renderModuleSpecificSections(options: RenderModuleSpecific
             format: (e) => `${esc(e.date)} · ${e.value}`,
         });
         await addRowLogSection({
+            body: recordsGrid, card: true, icon: "mapPin",
             title: t("ledger.moves"), emptyText: t("ledger.noMoves"), addLabel: t("ledger.valAdd"), kind: "moves",
             fields: [
                 { key: "date", type: "date", placeholder: "", width: 130 },

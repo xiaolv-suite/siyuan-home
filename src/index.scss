@@ -1311,6 +1311,322 @@
     }
 }
 
+// topic#116：资产详情宽屏布局与卡片化梳理。
+// 1) 防止 lv-kit 通知卡的全局 .lv-notice-card 宽度(380px) 误命中详情内业务卡片；
+// 2) 资产详情放宽到 min(920px, 94vw)，折旧/记录/保障配件占满内容区，桌面端记录卡片双列、移动端单列。
+.b3-dialog.lv-home-detail-dialog {
+    #lv-detail-body .lv-notice-card {
+        width: auto;
+        max-width: none;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        box-shadow: none;
+        pointer-events: auto;
+        &::before { display: none; }
+    }
+}
+
+.b3-dialog.lv-home-detail-dialog.lv-home-detail-dialog--asset {
+    .b3-dialog__container {
+        width: min(920px, 94vw) !important;
+        max-height: min(90dvh, 900px, calc(100dvh - max(12px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom)))) !important;
+    }
+
+    #lv-detail-body.lv-detail-body-asset {
+        > #lv-detail-pane-core > .lv-kv-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 0 24px;
+            > .lv-dialog-sec-head { grid-column: 1 / -1; }
+        }
+
+        .lv-detail-card {
+            width: 100%;
+            max-width: none;
+            box-sizing: border-box;
+            margin-top: 12px;
+            padding: 14px 16px;
+            border: 1px solid var(--lv-line);
+            border-radius: 14px;
+            background: var(--lv-surface);
+            box-shadow: none;
+            text-align: left;
+            font-size: 13px;
+            color: var(--lv-tx);
+        }
+
+        .lv-asset-card-head {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 10px;
+        }
+        .lv-asset-card-title {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 13.5px;
+            font-weight: 650;
+            color: var(--lv-tx);
+            line-height: 1.4;
+        }
+        .lv-asset-card-hint {
+            margin-top: 4px;
+            font-size: 12px;
+            line-height: 1.55;
+            color: var(--lv-tx-3);
+        }
+        .lv-asset-card-note {
+            display: flex;
+            align-items: flex-start;
+            gap: 5px;
+            margin-top: 10px;
+            font-size: 12px;
+            line-height: 1.55;
+            color: var(--lv-tx-2);
+        }
+        .lv-asset-holding-amount {
+            margin-top: 8px;
+            font-size: 20px;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            color: var(--lv-tx);
+        }
+        .lv-asset-metric-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 8px;
+            margin: 12px 0 0;
+        }
+        .lv-asset-metric {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            min-width: 0;
+            padding: 9px 12px;
+            border: 1px solid var(--lv-line);
+            border-radius: 10px;
+            background: var(--lv-surface-2);
+        }
+        .lv-asset-metric-label {
+            font-size: 12px;
+            line-height: 1.35;
+            color: var(--lv-tx-3);
+        }
+        .lv-asset-metric-value {
+            font-size: 15px;
+            font-weight: 700;
+            line-height: 1.35;
+            font-variant-numeric: tabular-nums;
+            overflow-wrap: anywhere;
+        }
+
+        .lv-asset-records-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 12px;
+            margin-top: 12px;
+        }
+        .lv-asset-records-grid > .lv-detail-record-card {
+            margin-top: 0;
+            padding: 12px 14px 14px;
+        }
+        .lv-detail-record-head {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin: 0 0 8px;
+            padding: 0;
+            border-top: 0;
+            font-size: 13px;
+            font-weight: 650;
+            color: var(--lv-tx);
+        }
+        .lv-detail-record-list {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            min-width: 0;
+        }
+        .lv-detail-record-item {
+            gap: 8px;
+            padding: 7px 10px;
+            border: 1px solid var(--lv-line);
+            border-radius: 9px;
+            background: var(--lv-surface-2);
+            font-size: 12.5px;
+            line-height: 1.5;
+            > span:first-child {
+                flex: 1 1 auto;
+                min-width: 0;
+                overflow-wrap: anywhere;
+            }
+            .b3-button { flex: none; white-space: nowrap; }
+        }
+        .lv-detail-record-empty {
+            padding: 10px 12px;
+            border: 1px dashed var(--lv-line-strong, var(--lv-line));
+            border-radius: 10px;
+            background: var(--lv-surface-2);
+            font-size: 12px;
+            line-height: 1.5;
+            color: var(--lv-tx-3);
+        }
+        .lv-detail-record-form {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px dashed var(--lv-line);
+        }
+        .lv-detail-record-input {
+            flex: 1 1 80px;
+            width: auto !important;
+            min-width: 0;
+            box-sizing: border-box;
+        }
+        .lv-detail-record-input[data-field-type="date"] { flex: 1.15 1 118px; }
+        .lv-detail-record-add {
+            flex: 0 0 auto;
+            white-space: nowrap;
+        }
+
+        .lv-asset-hierarchy-card {
+            .lv-asset-metric-grid { margin-bottom: 10px; }
+            .lv-asset-card-hint { margin-top: 6px; }
+        }
+        .lv-asset-child-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 8px 10px;
+            margin-top: 6px;
+            border: 1px solid var(--lv-line);
+            border-radius: 10px;
+            background: var(--lv-surface-2);
+            min-width: 0;
+        }
+        .lv-asset-child-main {
+            flex: 1 1 160px;
+            min-width: 0;
+        }
+        .lv-asset-child-name {
+            display: block;
+            font-size: 12.5px;
+            line-height: 1.4;
+            color: var(--lv-tx);
+            overflow-wrap: anywhere;
+        }
+        .lv-asset-child-side {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex: none;
+        }
+        .lv-asset-child-amount {
+            font-size: 12.5px;
+            font-weight: 650;
+            font-variant-numeric: tabular-nums;
+            color: var(--lv-tx);
+            white-space: nowrap;
+        }
+        .lv-asset-card-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 10px;
+        }
+        .lv-asset-subform {
+            margin-top: 10px;
+            padding: 10px 12px;
+            border: 1px solid var(--lv-line);
+            border-radius: 10px;
+            background: var(--lv-surface-2);
+        }
+        .lv-asset-subform-title {
+            margin-bottom: 2px;
+            font-size: 12.5px;
+            font-weight: 600;
+            color: var(--lv-tx-2);
+        }
+        .lv-asset-subform-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 8px;
+            align-items: center;
+        }
+        .lv-asset-subform-row > :is(.b3-text-field, .b3-select) {
+            flex: 1 1 120px;
+            min-width: 0;
+            width: auto;
+        }
+        .lv-asset-subform-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 8px;
+        }
+        .lv-asset-subform .lv-record-check {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-top: 8px;
+            font-size: 12.5px;
+            color: var(--lv-tx-2);
+            .b3-select { flex: 1 1 120px; min-width: 0; }
+        }
+
+        .lv-att-row {
+            margin-top: 6px;
+            padding: 8px 10px;
+            border: 1px solid var(--lv-line);
+            border-radius: 10px;
+            background: var(--lv-surface-2);
+        }
+        .lv-att-upload-btn,
+        .lv-att-camera-btn { margin-top: 10px; }
+        .lv-qr-wrap {
+            margin-top: 12px;
+            padding: 12px;
+            border: 1px solid var(--lv-line);
+            border-radius: 14px;
+            background: var(--lv-surface-2);
+        }
+    }
+}
+
+@media (max-width: 760px) {
+    .b3-dialog.lv-home-detail-dialog.lv-home-detail-dialog--asset #lv-detail-body.lv-detail-body-asset {
+        > #lv-detail-pane-core > .lv-kv-grid { grid-template-columns: 1fr; }
+        .lv-asset-records-grid { grid-template-columns: 1fr; }
+    }
+}
+
+@media (max-width: 640px) {
+    .b3-dialog.lv-home-detail-dialog.lv-home-detail-dialog--asset {
+        .b3-dialog__container {
+            width: 100vw !important;
+            max-width: 100vw !important;
+            height: 100dvh !important;
+            max-height: 100dvh !important;
+            border-radius: 0 !important;
+        }
+        #lv-detail-body.lv-detail-body-asset {
+            .lv-detail-record-form { gap: 8px; }
+            .lv-detail-record-input,
+            .lv-detail-record-input[data-field-type="date"] { flex: 1 1 100%; }
+            .lv-detail-record-add { width: 100%; justify-content: center; min-height: 44px; }
+            .lv-asset-records-grid > .lv-detail-record-card { padding: 12px; }
+        }
+    }
+}
+
 // 17 组：紧急信息卡打印样式——隐藏导航/操作/输入，保留核心数据。
 // 258 波重写：① lv token 在打印媒介下整体翻纸面（此前只覆写根节点，暗色主题会留下
 //   深色卡片块+浅字）；② 打印色板为独立媒介固定色值，不跟随屏幕主题（07 §1 豁免的

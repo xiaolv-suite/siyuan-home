@@ -16,7 +16,7 @@ import { blockDeepLink, generateQRDataUrl } from "./qr";
 import { localDateKey } from "./hub/rule";
 import type { LogKind } from "./rowlog";
 import { markActivityLine, rowLogActivityId, type ActivityTarget } from "./activity";
-import { uiIcon } from "@/ui/icons";
+import { uiIcon, type UiIconName } from "@/ui/icons";
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -387,6 +387,10 @@ export interface RenderRowLogSectionOptions {
     emptyText: string;
     addLabel: string;
     kind?: LogKind;
+    /** 可选：区块标题矢量图标（仅卡片变体渲染）。 */
+    icon?: UiIconName;
+    /** 可选：以独立卡片承载标题/记录/新增表单（资产详情等宽布局使用）。 */
+    card?: boolean;
     fields: { key: string; type: "date" | "number" | "text"; placeholder: string; width: number }[];
     load: () => Promise<Record<string, any>[]>;
     add: (vals: Record<string, string>) => Promise<boolean>;
@@ -396,10 +400,17 @@ export interface RenderRowLogSectionOptions {
 
 export async function renderRowLogSection(options: RenderRowLogSectionOptions): Promise<void> {
     if (typeof document === "undefined") return;
-    const { body, row, active, plugin, isGuestReadOnly, activityTarget, t, showMessageFn, title, emptyText, addLabel, kind, fields, load, add, remove, format } = options;
+    const { body, row, active, plugin, isGuestReadOnly, activityTarget, t, showMessageFn, title, emptyText, addLabel, kind, icon, card, fields, load, add, remove, format } = options;
     const isGuest = Boolean(isGuestReadOnly || plugin?.runtime?.guestModeActive);
 
+    const host = card ? document.createElement("section") : body;
+    if (card) {
+        host.className = "lv-detail-card lv-detail-record-card";
+        if (host.dataset) host.dataset.role = `asset-${kind ?? "log"}-section`;
+        body.appendChild(host);
+    }
     const section = document.createElement("div");
+    if (card) section.className = "lv-detail-record-list";
     let loaded: Record<string, any>[] = [];
     let loadFailed = false;
 
@@ -407,7 +418,7 @@ export async function renderRowLogSection(options: RenderRowLogSectionOptions): 
         section.replaceChildren();
         for (const e of loaded) {
             const line = document.createElement("div");
-            line.className = "lv-dialog-row lv-dialog-row-text";
+            line.className = card ? "lv-dialog-row lv-dialog-row-text lv-detail-record-item" : "lv-dialog-row lv-dialog-row-text";
             line.style.gap = "6px";
             if (kind) {
                 line.dataset.lvActivityId = rowLogActivityId(active, row.itemID, kind, e);
@@ -458,27 +469,36 @@ export async function renderRowLogSection(options: RenderRowLogSectionOptions): 
             section.appendChild(error);
         } else if (loaded.length === 0) {
             const none = document.createElement("div");
-            none.className = "ft__on-surface lv-caption";
+            none.className = card ? "lv-detail-record-empty" : "ft__on-surface lv-caption";
             none.textContent = emptyText;
             section.appendChild(none);
         }
     };
 
     const head = document.createElement("div");
-    head.className = "ft__on-surface lv-dialog-sec-head";
-    head.textContent = title;
-    body.appendChild(head);
-    body.appendChild(section);
+    head.className = card ? "ft__on-surface lv-dialog-sec-head lv-detail-record-head" : "ft__on-surface lv-dialog-sec-head";
+    if (icon) {
+        head.innerHTML = `${uiIcon(icon, "", 13)} <span>${esc(title)}</span>`;
+    } else {
+        head.textContent = title;
+    }
+    host.appendChild(head);
+    host.appendChild(section);
 
     const form = document.createElement("div");
-    form.className = "lv-dialog-form-row";
+    form.className = card ? "lv-dialog-form-row lv-detail-record-form" : "lv-dialog-form-row";
     const inputs: Record<string, HTMLInputElement> = {};
     for (const f of fields) {
         const inp = document.createElement("input");
         inp.type = f.type;
-        inp.className = "b3-text-field lv-select-sm";
+        inp.className = card ? "b3-text-field lv-select-sm lv-detail-record-input" : "b3-text-field lv-select-sm";
         inp.placeholder = f.placeholder;
-        inp.style.width = `${f.width}px`;
+        if (card) {
+            if (inp.dataset) inp.dataset.fieldType = f.type;
+        } else {
+            inp.style.width = `${f.width}px`;
+        }
+        inp.setAttribute("aria-label", f.placeholder || f.key);
         if (f.type === "date") inp.value = localDateKey(new Date());
         inp.onkeydown = (e: KeyboardEvent) => {
             if (e.key === "Enter" && !e.isComposing) {
@@ -495,7 +515,7 @@ export async function renderRowLogSection(options: RenderRowLogSectionOptions): 
     }
     const addBtn = document.createElement("button");
     addBtn.type = "button";
-    addBtn.className = "b3-button b3-button--outline lv-btn-text-sm";
+    addBtn.className = card ? "b3-button b3-button--outline lv-btn-text-sm lv-detail-record-add" : "b3-button b3-button--outline lv-btn-text-sm";
     addBtn.textContent = addLabel;
     if (isGuest) {
         addBtn.disabled = true;
@@ -532,7 +552,7 @@ export async function renderRowLogSection(options: RenderRowLogSectionOptions): 
         }
     };
     form.appendChild(addBtn);
-    body.appendChild(form);
+    host.appendChild(form);
     try {
         loaded = await load();
     } catch (err) {

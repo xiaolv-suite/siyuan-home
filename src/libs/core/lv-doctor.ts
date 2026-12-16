@@ -392,12 +392,22 @@ function checkHotkeys(snapshot: LvDoctorSnapshot): LvDoctorCheckResult {
     ];
     if (conflicts.length > 0) {
         const nativeHit = conflicts.some((c) => c.native);
+        const assistantConflicts = conflicts.filter((c) =>
+            c.hotkey === "alt+b"
+            || c.commands.some((cmd) => /blockActionCenter|blockAssistant|block-assistant|lv-kit/i.test(cmd))
+        );
+        const assistantDetails = assistantConflicts.map((c) => {
+            const nativeCmd = c.commands.find((cmd) => /backlinks/i.test(cmd));
+            return nativeCmd
+                ? `块助手键位 ${c.hotkey} 与思源原生 ${nativeCmd} 冲突（${c.commands.join(" / ")}）`
+                : `块助手键位 ${c.hotkey} 与其他命令冲突（${c.commands.join(" / ")}）`;
+        });
         return result(
             "hotkey-conflict",
             "快捷键冲突",
             nativeHit ? "fail" : "warn",
             `${conflicts.length} 组快捷键重复（含原生冲突：${nativeHit ? "是" : "否"}）`,
-            [...details, ...conflicts.slice(0, 6).map((c) => `${c.hotkey} ← ${c.commands.join(" / ")}`)],
+            [...details, ...assistantDetails, ...conflicts.slice(0, 6).map((c) => `${c.hotkey} ← ${c.commands.join(" / ")}`)],
         );
     }
     if (missing.length > 0) {

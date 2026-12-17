@@ -5,7 +5,7 @@ vi.mock("@/index.scss", () => ({}));
 
 import LvHomePlugin from "@/index";
 import { defaultSettings } from "@/core/settings";
-import { defaultRuntime, loadRuntime, saveRuntime, RUNTIME_NAME } from "@/core/hub/runtime-store";
+import { defaultRuntime, loadRuntime, saveRuntime, semanticRuntimeFingerprint, RUNTIME_NAME } from "@/core/hub/runtime-store";
 import { withRuntime } from "@/core/hub/actions";
 
 function makePlugin(disk: Map<string, string>): any {
@@ -124,5 +124,79 @@ describe("hub-runtime 自激写盘回路回归", () => {
 
         expect(plugin.runtime.muted.user).toBe(true);
         expect(plugin.saveData).toHaveBeenCalledTimes(1);
+    });
+
+    it("topic#133 回归 A：byModule.memberCounts={} 与缺省在语义指纹中等价", () => {
+        const make = (memberCounts?: Record<string, number>) => ({
+            ...defaultRuntime(),
+            cache: {
+                reminders: [],
+                counts: { overdue: 0, soon: 0, lead: 0 },
+                errors: [],
+                derived: [],
+                byModule: {
+                    certs: {
+                        reminders: [],
+                        at: "2026-12-17T00:00:00.000Z",
+                        rowCount: 0,
+                        ...(memberCounts !== undefined ? { memberCounts } : {}),
+                    },
+                },
+            },
+        });
+        expect(semanticRuntimeFingerprint(make({}) as any)).toBe(semanticRuntimeFingerprint(make(undefined) as any));
+        // 非空 memberCounts 仍必须进入语义指纹，不能被误删
+        expect(semanticRuntimeFingerprint(make({ a: 1 }) as any)).not.toBe(semanticRuntimeFingerprint(make(undefined) as any));
+    });
+
+    it("topic#133 回归 B：读盘归一化 + 连续 3 次扫描仅改时间戳并重建空 memberCounts 不再写盘", async () => {
+        const disk = new Map<string, string>();
+        const rtWithEmpty = {
+            ...defaultRuntime(),
+            cache: {
+                reminders: [],
+                counts: { overdue: 0, soon: 0, lead: 0 },
+                errors: [],
+                derived: [],
+                byModule: {
+                    certs: { reminders: [], at: "2026-12-17T00:00:00.000Z", rowCount: 0, memberCounts: {} },
+                },
+            },
+        };
+        disk.set(RUNTIME_NAME, JSON.stringify(rtWithEmpty));
+        const plugin = makePlugin(disk);
+        plugin.runtime = await loadRuntime(plugin);
+        plugin.saveData.mockClear();
+
+        for (let i = 1; i <= 3; i++) {
+            await withRuntime(plugin, (rt: any) => {
+                const at = `2026-12-17T00:0${i}:04.000Z`;
+                rt.scannedAt = at;
+                rt.cache.byModule.certs.at = at;
+                rt.cache.byModule.certs.memberCounts = {};
+            }, { allowInGuestMode: true });
+        }
+        expect(plugin.saveData).not.toHaveBeenCalled();
+    });
+
+    it("topic#133 回归 C：自写 overwrite 回响在语义相同时不触发 refreshHub 也不写盘", async () => {
+        const disk = new Map<string, string>();
+        disk.set(RUNTIME_NAME, JSON.stringify({
+            ...defaultRuntime(),
+            cache: {
+                reminders: [], counts: { overdue: 0, soon: 0, lead: 0 }, errors: [], derived: [],
+                byModule: { certs: { reminders: [], at: "2026-12-17T00:00:00.000Z", rowCount: 0, memberCounts: {} } },
+            },
+        }));
+        const plugin = makePlugin(disk);
+        plugin.runtime = await loadRuntime(plugin);
+        plugin.runtime.cache!.byModule.certs.memberCounts = {};
+        plugin.refreshHub.mockClear();
+        plugin.saveData.mockClear();
+
+        await plugin.onDataChanged("overwrite");
+
+        expect(plugin.refreshHub).not.toHaveBeenCalled();
+        expect(plugin.saveData).not.toHaveBeenCalled();
     });
 });

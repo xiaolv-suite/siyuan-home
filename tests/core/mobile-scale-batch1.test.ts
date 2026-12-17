@@ -12,7 +12,7 @@ describe("topic#75 第一批：管家手机端尺度", () => {
     });
 
     it("底栏单项 49→44，容器去掉上下多余内边距但保留 safe-area", () => {
-        expect(indexSource).toMatch(/\.lv-mobile-bottom-nav\s*\{[^}]*padding:\s*0 12px env\(safe-area-inset-bottom, 0px\);/s);
+        expect(indexSource).toMatch(/\.lv-mobile-bottom-nav\s*\{[^}]*padding:\s*0 12px max\(env\(safe-area-inset-bottom, 0px\), 16px\);/s);
         expect(indexSource).toMatch(/\.lv-mob-nav-item\s*\{[^}]*min-height:\s*var\(--lv-m-control, 44px\);[^}]*height:\s*var\(--lv-m-control, 44px\);[^}]*padding:\s*0;/s);
     });
 

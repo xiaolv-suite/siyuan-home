@@ -401,14 +401,22 @@ export function semanticRuntimeFingerprint(rt: HubRuntime): string {
         ? Object.fromEntries(
             Object.entries(rt.cache.byModule)
                 .sort(([a], [b]) => a.localeCompare(b))
-                .map(([k, v]) => [
-                    k,
-                    {
-                        reminders: normalizeFingerprintReminders(v.reminders),
-                        rowCount: v.rowCount,
-                        memberCounts: sortCanonical(v.memberCounts),
-                    },
-                ]),
+                .map(([k, v]) => {
+                    // topic#133：与 normalizeCache/loadRuntime 同口径——空 memberCounts:{} 省略为缺省，
+                    // 仅保留合法有限数字键，避免“磁盘扫描态(有 {}) vs 读盘归一化态(无键)”指纹永不相等。
+                    const memberCounts = isPlainObject(v.memberCounts) ? numberRecord(v.memberCounts) : {};
+                    const rowCount = typeof v.rowCount === "number" && Number.isFinite(v.rowCount) && v.rowCount >= 0
+                        ? v.rowCount
+                        : undefined;
+                    return [
+                        k,
+                        {
+                            reminders: normalizeFingerprintReminders(v.reminders),
+                            rowCount,
+                            ...(Object.keys(memberCounts).length > 0 ? { memberCounts: sortCanonical(memberCounts) } : {}),
+                        },
+                    ];
+                }),
         )
         : undefined;
 

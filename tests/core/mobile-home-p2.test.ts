@@ -59,6 +59,20 @@ describe("MC-HOME-04 360 KPI 副标题不裁切", () => {
     it("窄容器允许 KPI 副标题换行", () => {
         expect(src).toMatch(/@container lv-home \(max-width: 380px\)\s*\{\s*\.lv-home \.lv-metric-cell small\s*\{[^}]*white-space:\s*normal;[^}]*overflow:\s*visible;/s);
     });
+
+    it("窄容器副标题均衡换行避免「保/单」「备/选」孤字", () => {
+        expect(src).toMatch(/@container lv-home \(max-width: 380px\)\s*\{\s*\.lv-home \.lv-metric-cell small\s*\{[^}]*white-space:\s*normal;[^}]*overflow:\s*visible;[^}]*text-wrap:\s*balance;/s);
+    });
+});
+
+describe("topic#132 管家手机首页纪念日空态收紧", () => {
+    const src = read("src/panels/screens/anniversary-brief.svelte");
+
+    it("0 条纪念日不渲染三零统计，空态压缩视觉行高但保留 44px 命中区", () => {
+        expect(src).toMatch(/\{#if entries\.length > 0\}\s*<div class="anniv-brief__stats">/);
+        expect(src).toMatch(/\.anniv-brief__empty\s*\{[^}]*padding:\s*2px 0 0;[^}]*margin-top:\s*6px;/s);
+        expect(src).toMatch(/\.anniv-brief__empty \.anniv-link\s*\{[^}]*min-height:\s*44px;[^}]*margin-block:\s*-10px;/s);
+    });
 });
 
 describe("MC-HOME-05 空状态下拉占位", () => {

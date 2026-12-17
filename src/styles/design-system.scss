@@ -5631,7 +5631,7 @@ body.theme--dark .lv-home-dialog {
 .lv-lib-open-btn { min-height: 28px; padding: 0 8px; font-size: 12px; }
 
 @container lv-home (max-width: 380px) {
-  .lv-home .lv-metric-cell small { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.35; }
+  .lv-home .lv-metric-cell small { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.35; text-wrap: balance; }
 }
 
 @media (max-width: 680px) {

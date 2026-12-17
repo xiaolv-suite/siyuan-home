@@ -13,3 +13,8 @@
 - 家庭共享细粒度权限/第三方实时票务账务等仍为规划，不能从通用台账注册推断已有。
 
 任务顺序见TODO；ROADMAP、README版本段及旧波次均为历史来源，不能覆盖本页当前基线。
+
+## 开放待办与历史归档（G0-3，2026-12-17）
+
+- 当前开放待办只在本文件维护；历史 TODO/ROADMAP/backlog 池已移至 [docs/archive/README.md](archive/README.md)，原路径（除特殊说明外）保留短指针。
+- 归档注记：旧 TODO 池（原 966 未勾）与 ROADMAP 历史快照仅作追溯，不重复排期；开放待办只在 docs/CURRENT-STATUS.md 维护。

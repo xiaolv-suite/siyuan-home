@@ -8,10 +8,10 @@
 
 家庭私有资料沉淀 · 成员中心视角 · 客观规则衍生提醒 · 闭环业务办理
 
-**当前版本：v2026.12.21** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
+**当前版本：v2026.12.22** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.21-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.22-blue)](./CHANGELOG.md)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/官网文档-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License: MIT](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -26,9 +26,17 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.21 · 共享底座同步：确认框键盘安全、通知/搜索/设置/恢复/AI 诚实文案与块助手修复）
+## 🚀 本次更新要点（v2026.12.22 · 移动总览首屏重排、触控 44px/24px、台账未知分类展示与 M-16 默认值）
 
-> 承接 v2026.12.19。本版含共享 lv-kit 底座同步（P0 确认框键盘安全与「完成全部今日待办」诚实口径/回执；通知/搜索/速记/设置 9 分区/恢复校验与结果面板/AI 诚实文案与清除 Key；块助手多候选与冲突处理/Alt+B 改绑；治理门禁与全产物基线），同时包含管家同步 churn 修复（runtime 语义指纹对空 memberCounts/非法 rowCount 归一，scan-only 刷新不再重复写 hub-runtime.json）与手机首页 UI 修复（指标说明平衡换行、纪念日 0 条隐藏三零统计并收紧空态、移动底栏 16px 安全区）；不改用户 Markdown。
+> 承接 v2026.12.21。本版聚焦管家移动端体验收口与数据安全口径：移动总览首屏重排与提醒前 3 条前置、粗指针关键目标 ≥44px、未知台账分类展示为「未分类」且不删原值、纪念日聚合新装默认关闭（老用户保留旧值并提示）；不改用户 Markdown。
+
+### 2026.12.22 本版要点
+
+- **HM-B1 移动总览首屏重排**：≤760px 或粗指针切换紧凑总览，成员筛选单行横滑；最近要处理提醒前 3 条 +「查看全部」前置，重要日子与一行可展开统计摘要随后，快捷记一笔保持可达。
+- **HM-B2/HM-B4 触控**：移动/粗指针成员 chip、快捷 chip、实用工具、标记已办、查看、完整录入、调整置顶、引导角色 chip 与顶栏图标 ≥44px；桌面「标记已办」勾选 18px → 24px。
+- **HM-B3 台账展示映射**：未知分类/状态展示层映射为「未分类 / 未知状态」并保留原值 tooltip，筛选 chips 与详情抽屉一致，导出/编辑仍走原值不删数据；1440 到期列不裁切并补横向渐隐/滚动提示。
+- **M-16 纪念日聚合 opt-in**：新装默认 false，老 settings.json 缺字段保留旧隐式 true，导入缺字段走默认 false；纪念日面板开关与迁移提示文案对齐，i18n 中英新增 10 键。
+- **验证**：`pnpm check`、`pnpm test`、`pnpm build`、预算门禁与 `pnpm smoke` 结果见发版记录。
 
 ### 2026.12.21 本版要点
 

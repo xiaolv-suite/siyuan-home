@@ -1,4 +1,4 @@
-> **Production Readiness**: **v2026.12.21** is guarded by the full automated test suite and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
+> **Production Readiness**: **v2026.12.22** is guarded by the full automated test suite and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
 
 <div align="center">
 
@@ -10,7 +10,7 @@
 **Private Family Archive · Member-Centric Perspective · Fact-Derived Expiry Reminders · Closed-Loop Action Workflow**
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.21-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.22-blue)](./CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-2%2C368%20passed-brightgreen)](./CHANGELOG.md)
 [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -27,9 +27,17 @@
 
 ---
 
-## 🚀 What's New in v2026.12.21 (Shared Base Sync: Safe Confirm Keyboard, Notice/Search/Settings/Recovery/AI Honest Copy & Block Assistant Fixes)
+## 🚀 What's New in v2026.12.22 (Mobile Overview Reorder, 44px/24px Touch Targets, Unknown Ledger Category Display & M-16 Defaults)
 
-> Follows v2026.12.19. This release includes the shared lv-kit base sync; it also includes Lv Home sync churn fixes (runtime semantic fingerprint normalizes empty memberCounts / invalid rowCount so scan-only refreshes stop rewriting hub-runtime.json) and mobile home UI fixes (balanced metric notes, zero-count anniversary stats hidden with tighter empty state, 16px mobile bottom safe area); user Markdown is unchanged. Other per-repo business UX refinements are deferred to the next release. LP5 (low-frequency workbench split) is blocked by ruling and is not part of this release.
+> Follows v2026.12.21. This release closes out mobile Lv Home experience polish and data-safety semantics: the mobile overview is reordered with the first three reminders up front, coarse-pointer key targets are at least 44px, unknown ledger categories display as "Uncategorized" without deleting raw values, and contact anniversary aggregation is opt-in by default (existing users keep their value with a migration note); user Markdown is unchanged. LP5 (low-frequency workbench split) stays blocked by ruling and is not part of this release.
+
+### Highlights in v2026.12.22
+
+- **HM-B1 mobile overview reorder**: at ≤760px or coarse pointer, the compact overview becomes active; member filters scroll in one row, the top three reminders plus "View all" move up front, important dates and a one-line expandable stats summary follow, and quick record stays reachable.
+- **HM-B2/HM-B4 touch targets**: mobile/coarse-pointer member chips, quick chips, utility tools, mark-done, view, full entry, pin-adjust, onboarding role chips and top-bar icons are at least 44px; desktop mark-done checkbox grows from 18px to 24px.
+- **HM-B3 ledger display mapping**: unknown categories/states map to "Uncategorized / Unknown" in the display layer with the raw value kept in the tooltip; filter chips and the detail drawer agree, export/edit still use raw values, and the 1440 due column is not clipped with horizontal fade/scroll hints.
+- **M-16 anniversary aggregation opt-in**: fresh installs default to false, older settings.json files missing the field keep the implicit true, imports missing the field use false; anniversary toggle and migration copy are aligned with 10 new zh/en i18n keys.
+- **Verification**: `pnpm check`, `pnpm test`, `pnpm build`, budget gates and `pnpm smoke` results per release record.
 
 ### Highlights in v2026.12.21
 

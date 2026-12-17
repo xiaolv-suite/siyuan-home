@@ -1,6 +1,6 @@
 # v2026.12.21 · 小驴管家 共享底座同步（发版说明草稿）
 
-> **单一事实来源说明（2026-12-17）**：本文件为 v2026.12.21 发布说明草稿，完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准；本版尚未 tag / Release / 同步 6806。
+> **单一事实来源说明（2026-12-17）**：本文件为 v2026.12.21 发布说明草稿，完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准；本版已发布 GitHub Release `v2026.12.21`；live 6806 同步以发布记录为准。
 
 ## 本版摘要
 
@@ -17,4 +17,4 @@
 ## 验证口径与构建产物（本地构建实测）
 
 - 验证：`pnpm check`（types/svelte/i18n/meta/audit）、`pnpm test`、`pnpm build`、`pnpm smoke` 结果以发版记录/CI 为准。
-- 本地构建 `package.zip` **2004856 B**，SHA-256 `7b41aff06ace70e0aa1916f5188abeb8d30136b28fd8362a739a58278ca9fa22`（Windows 本地快照；管家 tag Release 由 Ubuntu CI 重新打包 zip，字节/散列可能不同，发行以实际 Release 资产为准）。
+- Release 实际构建 `package.zip` **2026320 B**，SHA-256 `fba4113bf232258ef4a477e31a878cf153d2059a7a2c04798e69fd1ee1cb29ac`（`v2026.12.21` tag CI Ubuntu `zip -r` 实测，已回写 `package.zip.sha256`；本地 Windows 快照 2004856 B 与 Release 字节不同，发行以实际 Release 资产为准）。

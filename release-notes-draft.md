@@ -14,4 +14,4 @@
 ## 验证口径与构建产物（本地构建实测）
 
 - 验证：`pnpm check`（types/svelte/i18n/meta/audit）、`pnpm test`、`pnpm build`、`pnpm smoke` 结果以发版记录/CI 为准。
-- 本地构建 `package.zip` **2003793 B**，SHA-256 `f9542d5e34ed5d5f5d18fce567a04865cf15871dd99fc32f5a242923f9737da6`（Windows 本地快照；管家 tag Release 由 Ubuntu CI 重新打包 zip，字节/散列可能不同，发行以实际 Release 资产为准）。
+- 本地构建 `package.zip` **2003784 B**，SHA-256 `93cc528b3e5b84ab690e68bb0eb2c52c3ef9046e2a9fa02104f3f0756ef10101`（Windows 本地快照；管家 tag Release 由 Ubuntu CI 重新打包 zip，字节/散列可能不同，发行以实际 Release 资产为准）。

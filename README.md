@@ -8,10 +8,10 @@
 
 家庭私有资料沉淀 · 成员中心视角 · 客观规则衍生提醒 · 闭环业务办理
 
-**当前版本：v2026.12.19** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
+**当前版本：v2026.12.21** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.19-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.21-blue)](./CHANGELOG.md)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/官网文档-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License: MIT](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -26,9 +26,17 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.19 · 波次 2：审计 P0、同步写盘收敛与资产详情宽屏）
+## 🚀 本次更新要点（v2026.12.21 · 共享底座同步：确认框键盘安全、通知/搜索/设置/恢复/AI 诚实文案与块助手修复）
 
-> 承接 v2026.12.18。本版修复审计 P0（rowlog 失败保留、健康隐私脱敏、访客与快速记录隐私）、runtime 同步写盘回路与健康检查/活动流降级/访客 PIN 退避，重构资产详情抽屉宽屏与记录卡片，并同步小驴罗盘 D4。
+> 承接 v2026.12.19。本版以共享 lv-kit 底座同步为主，不新增管家业务功能，不改用户 Markdown；8 仓业务 UX 留下一版。
+
+### 2026.12.21 本版要点
+
+- **确认框键盘安全（P0）**：危险确认初始焦点落在「取消」，焦点在取消/关闭/弹窗外按 Enter 不确认，Esc 仍取消。
+- **「完成全部今日待办」诚实口径/回执**：不拿含补卡机会的徽标数冒充将完成数，0 待办不提供继续执行；成功带真实打开打卡入口，失败给错误回执，不承诺批量撤销。
+- **通知/搜索/速记/设置/恢复**：通知来源筛选与清空已读（保留未读）、动作按钮字号/触控达标；搜索接力可点并恢复查询词；速记入口改名分流保留旧别名；设置中心 9 分区与移动端去重；恢复校验 M-23 修复、导出失败清单入口与恢复结果面板。
+- **AI 与块助手**：AI 诚实说明 Key 存储/清除 Key、公开池掩码范围与自配通道脱敏边界；块助手联系人多候选/冲突状态分派、AI 伴读去拾遗与 Alt+B 改绑让位原生反链。
+- **治理门禁**：release-gate 真话修复、check-kit 真实 dist-chunk 冒烟、全产物基线与 artifact-meta 校验。
 
 ### 2026.12.19 本版要点
 

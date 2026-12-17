@@ -2,7 +2,7 @@
   "name": "siyuan-home",
   "author": "xiaolv-suite",
   "url": "https://github.com/xiaolv-suite/siyuan-home",
-  "version": "2026.12.19",
+  "version": "2026.12.21",
   "minAppVersion": "3.8.4",
   "settingsWindow": true,
   "kernels": [
@@ -84,4 +84,3 @@
     ]
   }
 }
-

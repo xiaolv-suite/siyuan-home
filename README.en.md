@@ -1,4 +1,4 @@
-> **Production Readiness**: **v2026.12.19** is guarded by 320 passing test files (2,368 automated tests) and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
+> **Production Readiness**: **v2026.12.21** is guarded by the full automated test suite and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
 
 <div align="center">
 
@@ -10,7 +10,7 @@
 **Private Family Archive · Member-Centric Perspective · Fact-Derived Expiry Reminders · Closed-Loop Action Workflow**
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.19-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.21-blue)](./CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-2%2C368%20passed-brightgreen)](./CHANGELOG.md)
 [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -27,9 +27,16 @@
 
 ---
 
-## 🚀 What's New in v2026.12.19 (Wave 2: Audit P0, Runtime Write Convergence & Wide Asset Detail)
+## 🚀 What's New in v2026.12.21 (Shared Base Sync: Safe Confirm Keyboard, Notice/Search/Settings/Recovery/AI Honest Copy & Block Assistant Fixes)
 
-> Follows v2026.12.18. This release fixes audit P0 items (rowlog failure retention, health-privacy redaction, guest and quick-record privacy), converges runtime writes and health-check/activity-feed degradation/guest PIN backoff, rebuilds the asset detail drawer for wide desktop and record cards, and syncs Lv Compass D4.
+> Follows v2026.12.19. Mainly a shared lv-kit base sync; no new Lv Home business features and user Markdown is unchanged. Per-repo business UX fixes are deferred to the next release. LP5 (low-frequency workbench split) is blocked by ruling and is not part of this release.
+
+### Highlights in v2026.12.21
+
+- **Safe confirm keyboard (P0)**: danger confirmations focus Cancel first; Enter on Cancel/Close/outside the dialog does not confirm and Esc cancels.
+- **Honest "complete all today's tasks" copy/receipt**: the badge count (which may include make-up chances) is no longer presented as the number to complete; zero pending skips the continue confirmation; success offers a real "open check-in" action, failures give an error receipt and no batch undo is promised.
+- **Notices/search/quick actions/settings/recovery**: dynamic notice source filters and clear-read (keeping unread), action button font/touch sizes; clickable search relay with query restore; renamed and routed quick actions keeping legacy aliases; 9 settings sections with deduped mobile entry; M-23 restore checksum fix, export failure list entry and restore result panel.
+- **AI & block assistant & governance**: honest AI copy on key storage/clear-key, public-pool masking scope and custom-channel masking limits; contacts multi-candidate/conflict status dispatch, de-gleaned read-only AI companion and Alt+B rebind yielding to native backlinks; release-gate truth fixes, real dist-chunk smoke in check-kit, down-only artifact baselines and artifact-meta version checks.
 
 ### Highlights in v2026.12.19
 

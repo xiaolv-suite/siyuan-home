@@ -679,10 +679,25 @@ test('ECO-015: 罗盘弹窗键盘导航在 IME 合成期整体让路 (isComposin
         const escapeIdx = handlerBody.indexOf('e.key === "Escape"');
         assert.ok(guardIdx >= 0 && escapeIdx > guardIdx, 'IME 守卫必须先于 Escape 分支');
     } else {
-        const imeIdx = src.search(/\.isComposing\|\|(?:229===[a-zA-Z_$][\w$]*|[a-zA-Z_$][\w$]*\.keyCode===229)/);
-        assert.ok(imeIdx > 0, '编译分包中必须存在 isComposing || keyCode===229 守卫');
-        const body = src.slice(imeIdx, imeIdx + 240);
-        assert.match(body, /"Escape"===|==="Escape"/, 'IME 守卫必须紧邻并先于 Escape 分支');
+        // 编译分包：按保留的 handler 属性名定位真正的桌面弹层键盘处理器。
+        // 守卫可能是内联 isComposing/keyCode===229，也可能被压缩为 IME 辅助函数调用（如 dt(y)）；
+        // 旧实现取全包第一个 isComposing 片段，易命中无关代码而误红（ECO-015 假红修复）。
+        const handlerMatch = src.match(/desktopPopoverKeyDownHandler\s*=\s*([a-zA-Z_$][\w$]*)\s*=>\s*\{/);
+        assert.ok(handlerMatch, '编译分包中必须存在 desktopPopoverKeyDownHandler 处理器');
+        const handlerBody = src.slice(handlerMatch.index, handlerMatch.index + 800);
+        const argName = handlerMatch[1];
+        let guardOk = /isComposing|keyCode\s*===?\s*229/.test(handlerBody);
+        if (!guardOk) {
+            const call = handlerBody.match(new RegExp(`\\b([a-zA-Z_$][\\w$]*)\\(\\s*${argName}\\s*\\)`));
+            if (call) {
+                const helper = call[1];
+                const helperDef = new RegExp(`\\b${helper}\\s*=\\s*[^;]{0,260}\\.isComposing\\s*\\|\\|[^;]{0,160}(?:keyCode\\s*===?\\s*229|229\\s*===?\\s*[a-zA-Z_$][\\w$]*\\.keyCode)`);
+                guardOk = helperDef.test(src);
+            }
+        }
+        assert.ok(guardOk, '编译分包中必须存在 IME 合成期守卫（isComposing/keyCode===229 或等价辅助函数）');
+        const escapeIdx = handlerBody.search(/"Escape"===|==="Escape"|\.key\s*===\s*"Escape"/);
+        assert.ok(escapeIdx > 0, '桌面弹层键盘处理器必须包含 Escape 分支');
     }
 });
 

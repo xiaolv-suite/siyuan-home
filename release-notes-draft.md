@@ -13,5 +13,5 @@
 ## 验证口径与构建产物（本地构建待回填）
 
 - 验证：`pnpm check`、`pnpm test`、`pnpm build`、预算门禁与 `pnpm smoke` 结果以发版记录/CI 为准。
-- 本地构建 `package.zip` **2009605 B**，SHA-256 `dd22fa2708405d7ed053a56f01bcf00c67cb689bdaa29ce0202ed1bd06876fa6`（`package.zip.sha256` 已按本地构建回填；Windows 本地快照与 Linux CI/Release 平台字节可能不同，正式发行以实际 Release 资产为准）。
+- Release 实际构建 `package.zip` **2031046 B**，SHA-256 `b05f6d976fb6c88e5fc398e281c9d9742a26683243c61a39c3c9c867176425b2`（`v2026.12.22` tag CI Ubuntu 实测，已回写 `package.zip.sha256`；本地 Windows 快照 2009605 B 与 Release 字节不同，发行以实际 Release 资产为准）。
 - 构建实测：`dist/index.js` 1823196 B（gzip 568112 B ≤ 棘轮 656,642 B），`dist/index.css` 408869 B；`dist/plugin.json.version` = `2026.12.22`。

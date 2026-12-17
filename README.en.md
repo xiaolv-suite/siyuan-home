@@ -29,7 +29,7 @@
 
 ## 🚀 What's New in v2026.12.21 (Shared Base Sync: Safe Confirm Keyboard, Notice/Search/Settings/Recovery/AI Honest Copy & Block Assistant Fixes)
 
-> Follows v2026.12.19. Mainly a shared lv-kit base sync; no new Lv Home business features and user Markdown is unchanged. Per-repo business UX fixes are deferred to the next release. LP5 (low-frequency workbench split) is blocked by ruling and is not part of this release.
+> Follows v2026.12.19. This release includes the shared lv-kit base sync; it also includes Lv Home sync churn fixes (runtime semantic fingerprint normalizes empty memberCounts / invalid rowCount so scan-only refreshes stop rewriting hub-runtime.json) and mobile home UI fixes (balanced metric notes, zero-count anniversary stats hidden with tighter empty state, 16px mobile bottom safe area); user Markdown is unchanged. Other per-repo business UX refinements are deferred to the next release. LP5 (low-frequency workbench split) is blocked by ruling and is not part of this release.
 
 ### Highlights in v2026.12.21
 
@@ -37,6 +37,9 @@
 - **Honest "complete all today's tasks" copy/receipt**: the badge count (which may include make-up chances) is no longer presented as the number to complete; zero pending skips the continue confirmation; success offers a real "open check-in" action, failures give an error receipt and no batch undo is promised.
 - **Notices/search/quick actions/settings/recovery**: dynamic notice source filters and clear-read (keeping unread), action button font/touch sizes; clickable search relay with query restore; renamed and routed quick actions keeping legacy aliases; 9 settings sections with deduped mobile entry; M-23 restore checksum fix, export failure list entry and restore result panel.
 - **AI & block assistant & governance**: honest AI copy on key storage/clear-key, public-pool masking scope and custom-channel masking limits; contacts multi-candidate/conflict status dispatch, de-gleaned read-only AI companion and Alt+B rebind yielding to native backlinks; release-gate truth fixes, real dist-chunk smoke in check-kit, down-only artifact baselines and artifact-meta version checks.
+
+- **Lv Home sync churn fixes**: `semanticRuntimeFingerprint` aligns with normalized cache so empty `memberCounts` / invalid `rowCount` do not affect the fingerprint; timestamp-only scans or equivalent refresh write `saveData` 0 times and `refreshHub` 0 times, stopping the ~4-second `hub-runtime.json` rewrite loop.
+- **Lv Home mobile home UI fixes**: `text-wrap: balance` for metric notes at `≤380px`; anniversary cards hide the three-zero stats when empty, tighten spacing while keeping a 44px hit target and 12px small text; mobile bottom bar uses `max(safe-area-inset-bottom, 16px)` padding.
 
 ### Highlights in v2026.12.19
 

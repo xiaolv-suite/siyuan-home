@@ -6,6 +6,8 @@
     import { showMessage } from "@/libs/notice";
     import { raiseNativeMenuAboveMobilePanel } from "@/core/native-menu-layer";
     import { computeLedgerNumericSummary, round2 } from "@/core/ledger-view-model";
+    import { displayOptLabel, isUnknownOptValue } from "@/core/format";
+    import { selectCellContent } from "@/core/avcell";
     import type { TableDensity } from "../panel-session";
 
     type LedgerTone = "danger" | "warn" | "ok" | "none";
@@ -76,6 +78,30 @@
     let ledgerTableEl = $state<HTMLTableElement | undefined>(undefined);
     let virtualRoot: HTMLElement | undefined;
     let isMobileCardView = $state(typeof window !== "undefined" ? window.innerWidth <= 680 : false);
+    // HM-B3：桌面/宽屏表格横向溢出提示（右缘渐隐 + 可见提示），避免到期列被静默裁切。
+    let hasHorizontalOverflow = $state(false);
+    let canScrollTableRight = $state(false);
+    let canScrollTableLeft = $state(false);
+
+    function measureTableOverflow() {
+        const wrap = tableWrapEl;
+        if (!wrap || isMobileCardView) {
+            hasHorizontalOverflow = false;
+            canScrollTableRight = false;
+            canScrollTableLeft = false;
+            return;
+        }
+        const overflow = wrap.scrollWidth - wrap.clientWidth;
+        hasHorizontalOverflow = overflow > 1;
+        canScrollTableRight = hasHorizontalOverflow && wrap.scrollLeft + wrap.clientWidth < wrap.scrollWidth - 1;
+        canScrollTableLeft = hasHorizontalOverflow && wrap.scrollLeft > 1;
+    }
+
+    function scrollTableByPage(direction: 1 | -1) {
+        const wrap = tableWrapEl;
+        if (!wrap) return;
+        wrap.scrollBy({ left: direction * Math.max(120, Math.round(wrap.clientWidth * 0.7)), behavior: "smooth" });
+    }
 
     let lastCheckedIndex = $state<number | null>(null);
 
@@ -372,8 +398,38 @@
             if (virtualRoot === root) virtualRoot = undefined;
         };
     });
+
+    $effect(() => {
+        const wrap = tableWrapEl;
+        if (!wrap) return;
+        void visibleRows.length;
+        void tableKeys.join("|");
+        void isMobileCardView;
+        void JSON.stringify(currentModuleColWidths);
+        let raf = 0;
+        const schedule = () => {
+            if (raf) return;
+            raf = requestAnimationFrame(() => {
+                raf = 0;
+                measureTableOverflow();
+            });
+        };
+        schedule();
+        wrap.addEventListener("scroll", schedule, { passive: true });
+        const resize = typeof ResizeObserver !== "undefined" ? new ResizeObserver(schedule) : null;
+        resize?.observe(wrap);
+        if (ledgerTableEl) resize?.observe(ledgerTableEl);
+        if (typeof window !== "undefined") window.addEventListener("resize", schedule, { passive: true });
+        return () => {
+            if (raf) cancelAnimationFrame(raf);
+            wrap.removeEventListener("scroll", schedule);
+            resize?.disconnect();
+            if (typeof window !== "undefined") window.removeEventListener("resize", schedule);
+        };
+    });
 </script>
 
+<div class="lv-table-shell" class:is-overflowing={hasHorizontalOverflow && !isMobileCardView}>
 <div bind:this={tableWrapEl} class="lv-card lv-table-wrap lv-table lv-table-margin-top" class:lv-table--compact={tableDensity === "compact"} class:lv-table--mobile-cards={isMobileCardView}>
     <div class="lv-sr-only" aria-live="polite" aria-atomic="true">
         {sortAnnouncement}
@@ -458,8 +514,12 @@
                         {@const colWidth = currentModuleColWidths[k]}
                         {@const v = r.cells?.[ref?.columns?.[k]]}
                         {@const cellVal = cellText(v, k)}
+                        {@const rawOption = (k === "category" || k === "status") ? (selectCellContent(v) ?? "") : ""}
+                        {@const mappedUnknownOption = rawOption !== "" && rawOption !== "—" && isUnknownOptValue(t, k, rawOption)}
+                        {@const displayVal = rawOption !== "" && rawOption !== "—" ? displayOptLabel(t, k, rawOption) : cellVal}
                         <td class="lv-num" data-label={resolveFieldLabel(k)} data-col={k}
-                            class:is-empty-cell={!cellVal || cellVal === "—"}
+                            title={mappedUnknownOption ? rawOption : undefined}
+                            class:is-empty-cell={!displayVal || displayVal === "—"}
                             class:lv-tx-danger={(k === "expiry" || k === "due") && tone === "danger"} class:lv-tx-warn={(k === "expiry" || k === "due") && tone === "warn"}
                             style={colWidth ? `width:${colWidth}px;min-width:${colWidth}px;max-width:${colWidth}px;overflow:hidden;text-overflow:ellipsis` : undefined}>
                             {#if k === "qty" || k === "stock_qty"}
@@ -471,7 +531,7 @@
                                         title={t("ledger.quickInc")} aria-label={t("ledger.quickInc")} onclick={(e) => { e.stopPropagation(); onAdjustQty(r, k, 1); }}><UiIcon name="add" size={10} /></button>
                                 </div>
                             {:else}
-                                {cellVal}
+                                {displayVal}
                             {/if}
                         </td>
                     {/each}
@@ -518,5 +578,23 @@
             {/if}
         </div>
     {/if}
+</div>
+{#if hasHorizontalOverflow && !isMobileCardView}
+    <div class="lv-table-scroll-fade is-right" class:is-hidden={!canScrollTableRight} aria-hidden="true"></div>
+    <div class="lv-table-scroll-fade is-left" class:is-hidden={!canScrollTableLeft} aria-hidden="true"></div>
+    <div class="lv-table-scroll-hint" role="status">
+        <span>{canScrollTableRight ? t("ledger.scrollHint") : t("ledger.scrollEndHint")}</span>
+        {#if canScrollTableRight}
+            <button type="button" class="lv-btn ghost sm" aria-label={t("ledger.scrollNextCols")} onclick={() => scrollTableByPage(1)}>
+                <UiIcon name="forward" size={12} />
+            </button>
+        {/if}
+        {#if canScrollTableLeft}
+            <button type="button" class="lv-btn ghost sm" aria-label={t("ledger.scrollPrevCols")} onclick={() => scrollTableByPage(-1)}>
+                <UiIcon name="back" size={12} />
+            </button>
+        {/if}
+    </div>
+{/if}
 </div>
 

@@ -320,7 +320,7 @@
         <div class="anniv-switches">
             <label class="anniv-switch">
                 <input type="checkbox" aria-label={t("anniv.aggregate")}
-                    checked={plugin.settings.aggregateContactAnniversaries !== false}
+                    checked={plugin.settings.aggregateContactAnniversaries === true}
                     disabled={saving}
                     onchange={(event) => patchSettings({aggregateContactAnniversaries: (event.currentTarget as HTMLInputElement).checked})} />
                 <span><b>{t("anniv.aggregate")}</b><small>{t("anniv.aggregateHint")}</small></span>
@@ -333,6 +333,10 @@
                 <span><b>{t("anniv.bridge")}</b><small>{t("anniv.bridgeHint")}</small></span>
             </label>
         </div>
+    </div>
+
+    <div class="anniv-note anniv-migrate-note" role="note">
+        {plugin.settings.aggregateContactAnniversaries === true ? t("anniv.aggregateMigrateOn") : t("anniv.aggregateMigrateOff")}
     </div>
 
     {#if loadError}
@@ -531,6 +535,7 @@
     .anniv-switch span { display: flex; flex-direction: column; gap: 1px; }
     .anniv-switch b { font-size: 11.5px; font-weight: 600; color: var(--lv-tx, #25241f); }
     .anniv-switch small { font-size: 10.5px; color: var(--lv-tx-3, #8b857a); line-height: 1.4; }
+    .anniv-migrate-note { margin-top: 8px; line-height: 1.5; }
     .anniv-note { margin: 10px 0; padding: 8px 10px; border: 1px solid var(--lv-line, #e5e1d8); border-radius: 8px; background: var(--lv-surface-2, #f7f3eb); font-size: 11.5px; color: var(--lv-tx-3, #8b857a); }
     .anniv-form { margin: 12px 0; padding: 13px; border: 1px solid var(--lv-line, #e5e1d8); border-radius: 12px; background: var(--lv-surface-2, #f7f3eb); }
     .anniv-form__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; font-size: 13px; }

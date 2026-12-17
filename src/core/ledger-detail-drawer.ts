@@ -8,7 +8,7 @@ import type { ActivityTarget } from "./activity";
 import { selectCellContent } from "./avcell";
 import { getCertificateProfile } from "./schema";
 import { maskCredentialNumber, maskIdNumber, parseIdNumber } from "./idcard";
-import { AMOUNT_KEYS, formatAmount, optLabel, SENSITIVE_ID_KEYS, SENSITIVE_CREDENTIAL_KEYS } from "./format";
+import { AMOUNT_KEYS, displayOptLabel, formatAmount, SENSITIVE_ID_KEYS, SENSITIVE_CREDENTIAL_KEYS } from "./format";
 import { liveSelectOptions } from "./select-options";
 import { localDateKey } from "./hub/rule";
 import { blockDeepLink } from "./qr";
@@ -132,7 +132,7 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
         for (const tag of Array.from(new Set(tags))) {
             const chip = document.createElement("span");
             chip.className = "lv-preset-tag";
-            chip.textContent = optLabel(t, colKey, tag);
+            chip.textContent = displayOptLabel(t, colKey, tag);
             chip.title = tag;
             host.appendChild(chip);
         }

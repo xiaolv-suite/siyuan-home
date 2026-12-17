@@ -144,7 +144,7 @@
     .anniv-brief__stage.early,
     .anniv-brief__stage.done { color: var(--lv-data-2, #1f5e42); background: var(--lv-data-soft, #e8f0ea); }
     .anniv-brief__empty { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 2px 0 0; margin-top: 6px; font-size: 12px; color: var(--lv-tx-3, #8b857a); }
-    .anniv-link { border: 0; background: transparent; color: var(--lv-data-2, #1f5e42); font-size: 12px; cursor: pointer; padding: 0; }
+    .anniv-link { border: 0; background: transparent; color: var(--lv-data-2, #1f5e42); font-size: 12px; cursor: pointer; padding: 0 2px; min-height: 24px; display: inline-flex; align-items: center; }
     .anniv-link:hover { text-decoration: underline; text-underline-offset: 3px; }
     @media (max-width: 560px) {
         .anniv-brief { padding: 13px 14px; }

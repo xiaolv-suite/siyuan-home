@@ -3728,7 +3728,7 @@
       min-width: 0;
       overflow: hidden;
       gap: 6px;
-      height: 34px;
+      height: 44px;
     }
     .lv-appbrand-sep,
     .lv-appbrand-t span,
@@ -3754,17 +3754,18 @@
       flex-wrap: nowrap !important;
       flex: 0 0 auto;
       gap: 4px;
-      height: 34px;
+      height: auto;
+      min-height: 44px;
       margin-left: auto;
       /* 手机端保留搜索、隐私盾、设置与关闭按钮，仅隐藏与首屏重复的快捷记录图标 */
       .lv-rail-dup--capture {
         display: none !important;
       }
       .lv-iconbtn {
-        width: 34px !important;
-        height: 34px !important;
-        min-width: 34px !important;
-        min-height: 34px !important;
+        width: 44px !important;
+        height: 44px !important;
+        min-width: 44px !important;
+        min-height: 44px !important;
         padding: 0;
       }
     }
@@ -5129,7 +5130,7 @@ body.theme--dark .lv-home {
   }
   .lv-todo-left { display: flex; align-items: flex-start; gap: 10px; min-width: 0; flex: 1 1 200px; }
   .lv-todo-check {
-    appearance: none; width: 18px; height: 18px; margin-top: 2px; border-radius: 999px;
+    appearance: none; position: relative; width: 24px; height: 24px; margin-top: 0; border-radius: 999px;
     border: 1.5px solid var(--lv-line-strong); background: var(--lv-surface);
     display: grid; place-items: center; cursor: pointer; flex-shrink: 0; color: transparent;
     &:hover { border-color: var(--lv-accent); color: var(--lv-accent); }
@@ -5158,6 +5159,7 @@ body.theme--dark .lv-home {
   }
   .lv-pinned-card--add b { color: inherit; }
   .lv-pinned-card__top { display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%; }
+  .lv-pinned-card__top .lv-pill-badge[role="button"] { display: inline-flex; align-items: center; justify-content: center; min-height: 24px; }
   .lv-pinned-ic {
     width: 26px; height: 26px; border-radius: 7px; background: var(--lv-surface-2); color: var(--lv-tx-2);
     display: grid; place-items: center; flex-shrink: 0;
@@ -5697,5 +5699,142 @@ body.theme--dark .lv-home-dialog {
             min-height: 44px;
         }
     }
+}
+
+/* ══════════ topic#132 · HM-B3 台账展示层与到期列可见性 ══════════ */
+.lv-metric-cells { display: contents; }
+.lv-metric-summary-toggle { display: none; }
+
+.lv-table-shell { position: relative; min-width: 0; }
+.lv-table-shell .lv-table-wrap { scrollbar-width: thin; scrollbar-color: var(--lv-line-strong) transparent; }
+/* 单元格默认可换行收缩，避免长名称把整张表撑出容器导致最右「到期」列在 1440 被裁切 */
+.lv-table table { width: 100%; }
+.lv-table tbody td { white-space: normal; overflow-wrap: anywhere; }
+.lv-table tbody td:is([data-col="date"], [data-col="expiry"], [data-col="due"], [data-col="status"], [data-col="category"], [data-col="member"], .lv-check-cell, .lv-sev-cell) {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+.lv-table-scroll-fade {
+  position: absolute; top: 0; bottom: 0; width: 28px; pointer-events: none; z-index: 3;
+  transition: opacity .15s ease;
+  &.is-right { right: 0; background: linear-gradient(to left, var(--lv-surface), transparent); border-radius: 0 10px 10px 0; }
+  &.is-left { left: 0; background: linear-gradient(to right, var(--lv-surface), transparent); border-radius: 10px 0 0 10px; }
+  &.is-hidden { opacity: 0; }
+}
+.lv-table-scroll-hint {
+  display: flex; align-items: center; justify-content: flex-end; gap: 6px;
+  margin-top: 6px; font-size: 12px; color: var(--lv-tx-3);
+  .lv-btn { min-height: 32px; min-width: 32px; padding: 0 8px; }
+}
+
+@mixin overview-mobile-layout {
+  .lv-home .lv-overview { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .lv-home .lv-overview > .lv-home-top,
+  .lv-home .lv-overview > .lv-metric-strip,
+  .lv-home .lv-overview > .anniv-brief,
+  .lv-home .lv-overview > .lv-home-sheet { margin-bottom: 0; }
+  .lv-home .lv-overview .lv-home-sheet,
+  .lv-home .lv-overview .lv-home-main,
+  .lv-home .lv-overview .lv-home-rail { display: contents; }
+  .lv-home .lv-overview .lv-home-top { order: 0; }
+  .lv-home .lv-overview .lv-home-todo { order: 1; }
+  .lv-home .lv-overview .anniv-brief { order: 2; margin: 0; }
+  .lv-home .lv-overview .lv-metric-strip { order: 3; }
+  .lv-home .lv-overview .lv-quick-add-unified { order: 4; }
+  .lv-home .lv-overview .lv-home-pinned-sec { order: 5; }
+  .lv-home .lv-overview .lv-spend-block { order: 6; }
+  .lv-home .lv-overview .lv-home-todo,
+  .lv-home .lv-overview .lv-metric-strip,
+  .lv-home .lv-overview .lv-quick-add-unified,
+  .lv-home .lv-overview .lv-home-pinned-sec,
+  .lv-home .lv-overview .lv-spend-block {
+    background: var(--lv-surface);
+    border: 1px solid var(--lv-line);
+    border-radius: 10px;
+    padding: 14px;
+    min-width: 0;
+  }
+  .lv-home .lv-overview .lv-home-pinned-sec { padding-top: 14px; border-top: 1px solid var(--lv-line); }
+  .lv-home .lv-overview .lv-quick-add-unified { border-bottom: 1px solid var(--lv-line); background: var(--lv-rail); }
+  .lv-home .lv-overview .lv-spend-block { border-top: 1px solid var(--lv-line); background: var(--lv-rail); }
+
+  /* HM-B1：成员筛选单行横滑 + 右缘渐隐 */
+  .lv-home .lv-overview .lv-home-top { align-items: flex-start; }
+  .lv-home .lv-overview .lv-home-top__right { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; width: 100%; min-width: 0; }
+  .lv-home .lv-overview .lv-member-pills {
+    flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden;
+    -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; scrollbar-width: none;
+    padding-right: 14px;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent 100%);
+    mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent 100%);
+  }
+  .lv-home .lv-overview .lv-member-pills::-webkit-scrollbar { display: none; }
+  .lv-home .lv-overview .lv-member-pills .lv-m-pill { flex: 0 0 auto; white-space: nowrap; }
+  .lv-home .lv-overview .lv-tools-popover { flex: 0 0 auto; margin-left: 0; }
+
+  /* HM-B1：统计压成一行摘要 + 展开 2×2 指标 */
+  .lv-home .lv-overview .lv-metric-strip { display: block; overflow: hidden; }
+  .lv-home .lv-overview .lv-metric-summary-toggle {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%;
+    min-height: 44px; padding: 10px 12px; border: 0; background: transparent; color: var(--lv-tx);
+    text-align: left; cursor: pointer; touch-action: manipulation;
+  }
+  .lv-home .lv-overview .lv-metric-summary-copy { display: flex; align-items: baseline; gap: 8px; min-width: 0; flex: 1 1 auto; overflow: hidden; }
+  .lv-home .lv-overview .lv-metric-summary-copy b { font-size: 13px; font-weight: 620; white-space: nowrap; flex: none; }
+  .lv-home .lv-overview .lv-metric-summary-copy small { font-size: 12px; color: var(--lv-tx-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lv-home .lv-overview .lv-metric-summary-toggle > svg { flex: none; color: var(--lv-tx-3); }
+  .lv-home .lv-overview .lv-metric-cells { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--lv-line); }
+  .lv-home .lv-overview .lv-metric-strip.is-summary-collapsed .lv-metric-cells { display: none; }
+  .lv-home .lv-overview .lv-metric-cell { border-right: 1px solid var(--lv-line); border-bottom: 1px solid var(--lv-line); }
+  .lv-home .lv-overview .lv-metric-cell:nth-child(2n) { border-right: 0; }
+  .lv-home .lv-overview .lv-metric-cell:nth-last-child(-n+2) { border-bottom: 0; }
+}
+
+@mixin overview-touch-targets-44 {
+  .lv-home .lv-overview .lv-m-pill,
+  .lv-home .lv-overview .lv-q-chip { min-height: 44px !important; min-width: 44px; padding: 6px 12px; }
+  .lv-home .lv-overview .lv-hero-tools-toggle,
+  .lv-home .lv-overview .lv-rail-nav__sec-link,
+  .lv-home .lv-overview .lv-sec-head .lv-btn,
+  .lv-home .lv-overview .lv-todo-actions .lv-btn,
+  .lv-home .lv-overview .lv-tools-popover__menu .lv-btn,
+  .lv-home .lv-overview .lv-quick-add-unified .lv-btn.primary { min-height: 44px !important; min-width: 44px; }
+  .lv-home .lv-overview .lv-sec-head .lv-btn { height: auto; }
+  .lv-home .lv-overview .lv-hero-tools-toggle,
+  .lv-home .lv-overview .lv-rail-nav__sec-link { display: inline-flex; align-items: center; justify-content: center; padding: 0 10px; }
+  .lv-home .lv-overview .lv-todo-check {
+    width: 44px; height: 44px; min-width: 44px; min-height: 44px; margin: 0;
+    border: 0; background: transparent; color: transparent;
+    &::before {
+      content: ""; position: absolute; left: 50%; top: 50%; width: 26px; height: 26px;
+      transform: translate(-50%, -50%); border: 1.5px solid var(--lv-line-strong);
+      border-radius: 999px; background: var(--lv-surface);
+    }
+    &:hover { border-color: transparent; color: var(--lv-accent); &::before { border-color: var(--lv-accent); } }
+    > svg { position: relative; z-index: 1; }
+  }
+  .lv-home .lv-overview .lv-pinned-card__top .lv-pill-badge[role="button"] { min-height: 44px; min-width: 44px; padding: 0 10px; }
+  .lv-home .lv-overview .anniv-brief .anniv-link,
+  .lv-home .lv-overview .anniv-brief .anniv-brief__enter { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; }
+  .lv-home .lv-start-guide__step button { min-height: 44px; min-width: 44px; }
+  .lv-home .lv-start-guide__summary { min-height: 44px; }
+  .lv-home .lv-onboarding .lv-rolechip { min-height: 44px !important; min-width: 44px; padding: 9px 14px; }
+  .lv-home .lv-onboarding .lv-wiz__actions .lv-btn { min-height: 44px; }
+  .lv-home .lv-tabbar .lv-tabbar-actions .lv-iconbtn {
+    width: 44px !important; height: 44px !important; min-width: 44px !important; min-height: 44px !important;
+  }
+  .lv-home .lv-tabbar .lv-tabbar-actions { min-height: 44px; }
+  .lv-home .lv-tabbar .lv-avatar-trigger { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
+  .lv-home .lv-tabbar .lv-hubstatus { min-height: 44px; min-width: 44px; }
+}
+
+@container lv-home (max-width: 760px) {
+  @include overview-mobile-layout;
+  @include overview-touch-targets-44;
+}
+
+@media (max-width: 760px), (pointer: coarse) {
+  @include overview-mobile-layout;
+  @include overview-touch-targets-44;
 }
 

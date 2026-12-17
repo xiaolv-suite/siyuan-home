@@ -21,7 +21,9 @@ export function defaultSettings(): HomeSettings {
         enabledModules: BUILT_IN_MODULES.filter((m) => m.defaultEnabled).map((m) => m.id),
         members: [],
         familyAnniversaries: [],
-        aggregateContactAnniversaries: true,
+        // M-16（与人脉 D6 同口径）：新装默认关闭人脉纪念日聚合（显式 opt-in）；
+        // 老版本 settings.json 缺字段时在 loadSettings 中保留旧隐式 true。
+        aggregateContactAnniversaries: false,
         anniversaryBridgeEnabled: true,
         contactLeadStages: {},
         contactMuted: {},
@@ -362,7 +364,11 @@ export async function loadSettings(plugin: Plugin): Promise<HomeSettings> {
         guestPinHash: typeof data.guestPinHash === "string" && data.guestPinHash.trim() ? data.guestPinHash.trim() : undefined,
         dedupeContactBirthdays: typeof data.dedupeContactBirthdays === "boolean" ? data.dedupeContactBirthdays : undefined,
         familyAnniversaries: normalizeFamilyAnniversaries(data.familyAnniversaries),
-        aggregateContactAnniversaries: typeof data.aggregateContactAnniversaries === "boolean" ? data.aggregateContactAnniversaries : defaults.aggregateContactAnniversaries,
+        // 旧版 settings.json 已存在但缺该字段：保留旧隐式 true（老用户原设置不受影响）；
+        // 新装空存储走 defaults=false。显式布尔值始终尊重用户选择。
+        aggregateContactAnniversaries: typeof data.aggregateContactAnniversaries === "boolean"
+            ? data.aggregateContactAnniversaries
+            : true,
         anniversaryBridgeEnabled: typeof data.anniversaryBridgeEnabled === "boolean" ? data.anniversaryBridgeEnabled : defaults.anniversaryBridgeEnabled,
         contactLeadStages: normalizeContactLeadStages(data.contactLeadStages),
         contactMuted: normalizeContactMuted(data.contactMuted),
@@ -553,6 +559,7 @@ export function normalizeImportedSettings(input: unknown): NormalizedImport {
         guestPinHash: typeof data.guestPinHash === "string" && data.guestPinHash.trim() ? data.guestPinHash.trim() : undefined,
         dedupeContactBirthdays: typeof data.dedupeContactBirthdays === "boolean" ? data.dedupeContactBirthdays : undefined,
         familyAnniversaries: normalizeFamilyAnniversaries(data.familyAnniversaries),
+        // 导入旧备份缺该字段时沿用 defaults（新装默认 false）；显式值原样保留。
         aggregateContactAnniversaries: typeof data.aggregateContactAnniversaries === "boolean" ? data.aggregateContactAnniversaries : defaults.aggregateContactAnniversaries,
         anniversaryBridgeEnabled: typeof data.anniversaryBridgeEnabled === "boolean" ? data.anniversaryBridgeEnabled : defaults.anniversaryBridgeEnabled,
         contactLeadStages: normalizeContactLeadStages(data.contactLeadStages),

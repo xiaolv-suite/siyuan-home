@@ -35,6 +35,28 @@ export function optLabelText(t: (k: string) => string, colKey: string, joined: s
     return joined.split("、").map((x) => optLabel(t, colKey, x)).join("、");
 }
 
+/** HM-B3：展示层兜底——分类/状态的未知内部键不直出原始值（如 legacy_cat_x），
+ *  映射为可读标签「未分类 / 未知状态」，原值仍保存在数据与编辑态；tooltip 由调用方挂原值。 */
+export function isUnknownOptValue(t: (k: string) => string, colKey: string, value: string): boolean {
+    if (!value || value === "—") return false;
+    const k = `field.${colKey}.opt.${value}`;
+    return t(k) === k;
+}
+
+export function displayOptLabel(t: (k: string) => string, colKey: string, value: string): string {
+    if (!value || value === "—") return value;
+    const label = optLabel(t, colKey, value);
+    if (label !== value) return label;
+    if (colKey === "category") return t("ledger.uncategorized");
+    if (colKey === "status") return t("ledger.unknownStatus");
+    return value;
+}
+
+export function displayOptLabelText(t: (k: string) => string, colKey: string, joined: string): string {
+    if (!joined || joined === "—") return joined;
+    return joined.split("、").map((x) => displayOptLabel(t, colKey, x)).join("、");
+}
+
 /** 成员头像稳定色相（0-359）：id 哈希 → 同一成员恒定色相（总览 chips / 成员卡共用） */
 export function memberHue(id: string): number {
     let h = 0;

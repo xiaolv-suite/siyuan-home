@@ -32,7 +32,8 @@ export function localAnniversaryEntries(plugin: HomePluginLike): AnniversaryEntr
 
 export async function loadAnniversaryEntries(plugin: HomePluginLike): Promise<AnniversaryLoadResult> {
     const local = localAnniversaryEntries(plugin);
-    if (plugin.settings.aggregateContactAnniversaries === false) {
+    // M-16（与人脉 D6 同口径）：显式 opt-in；新装默认 false，老用户设置读取时保留 true。
+    if (plugin.settings.aggregateContactAnniversaries !== true) {
         return {entries: local, contactsStatus: "off"};
     }
     const bridge = getBridgeSafely<ContactsBridgeApi>("contacts");

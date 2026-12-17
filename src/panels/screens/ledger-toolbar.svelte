@@ -2,7 +2,7 @@
     import { onDestroy } from "svelte";
     import type { HomePluginLike } from "@/types/plugin";
     import type { TableDensity } from "../panel-session";
-    import { optLabel } from "@/core/format";
+    import { displayOptLabel, isUnknownOptValue } from "@/core/format";
     import UiIcon from "@/ui/icon.svelte";
 
     let {
@@ -387,7 +387,8 @@
                 <select class="b3-select lv-filter-select" aria-label={t("field.category")} bind:value={filterCategory}>
                     <option value="">{t("field.category")}: {t("ledger.allCategories")}</option>
                     {#each availableCategories as catVal (catVal)}
-                        <option value={catVal}>{optLabel(t, "category", catVal)}</option>
+                        {@const unknownCat = isUnknownOptValue(t, "category", catVal)}
+                        <option value={catVal} title={unknownCat ? catVal : undefined}>{displayOptLabel(t, "category", catVal)}</option>
                     {/each}
                 </select>
             {:else}
@@ -395,8 +396,9 @@
                     <span class="lv-caption lv-filter-pill-icon"><UiIcon name="note" size={13} /></span>
                     <button type="button" class="lv-preset-tag" class:active={!filterCategory} aria-pressed={!filterCategory} onclick={() => { filterCategory = ""; }}>{t("ledger.allCategories")}</button>
                     {#each availableCategories as catVal (catVal)}
-                        <button type="button" class="lv-preset-tag" class:active={filterCategory === catVal} aria-pressed={filterCategory === catVal} onclick={() => { filterCategory = filterCategory === catVal ? "" : catVal; }}>
-                            {optLabel(t, "category", catVal)}
+                        {@const unknownCat = isUnknownOptValue(t, "category", catVal)}
+                        <button type="button" class="lv-preset-tag" class:active={filterCategory === catVal} aria-pressed={filterCategory === catVal} title={unknownCat ? catVal : undefined} onclick={() => { filterCategory = filterCategory === catVal ? "" : catVal; }}>
+                            {displayOptLabel(t, "category", catVal)}
                         </button>
                     {/each}
                 </div>

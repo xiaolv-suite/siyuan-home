@@ -1,5 +1,7 @@
 <script lang="ts">
     import UiIcon from "@/ui/icon.svelte";
+    import { displayOptLabel, isUnknownOptValue } from "@/core/format";
+    import { selectCellContent } from "@/core/avcell";
 
     type LedgerTone = "danger" | "warn" | "ok" | "none";
 
@@ -117,6 +119,9 @@
                     {#each detailKeys as k (k)}
                         {@const v = r.cells?.[ref?.columns?.[k]]}
                         {@const cellVal = cellText(v, k)}
+                        {@const rawOption = (k === "category" || k === "status") ? (selectCellContent(v) ?? "") : ""}
+                        {@const mappedUnknownOption = rawOption !== "" && rawOption !== "—" && isUnknownOptValue(t, k, rawOption)}
+                        {@const displayVal = rawOption !== "" && rawOption !== "—" ? displayOptLabel(t, k, rawOption) : cellVal}
                         {#if k === "qty" || k === "stock_qty"}
                             <div class="lv-ledger-card__kv lv-ledger-card__kv--stepper" data-col={k}>
                                 <span class="lv-ledger-card__k">{resolveFieldLabel(k)}</span>
@@ -138,14 +143,15 @@
                                     ><UiIcon name="add" size={10} /></button>
                                 </div>
                             </div>
-                        {:else if cellVal && cellVal !== "—"}
+                        {:else if displayVal && displayVal !== "—"}
                             <div class="lv-ledger-card__kv" data-col={k}>
                                 <span class="lv-ledger-card__k">{resolveFieldLabel(k)}</span>
                                 <span
                                     class="lv-ledger-card__v lv-num"
+                                    title={mappedUnknownOption ? rawOption : undefined}
                                     class:lv-tx-danger={(k === "expiry" || k === "due") && tone === "danger"}
                                     class:lv-tx-warn={(k === "expiry" || k === "due") && tone === "warn"}
-                                >{cellVal}</span>
+                                >{displayVal}</span>
                             </div>
                         {/if}
                     {/each}

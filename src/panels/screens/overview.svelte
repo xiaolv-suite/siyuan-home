@@ -102,6 +102,34 @@
 
     // svelte-ignore state_referenced_locally
     let memberFilter = $state<string | undefined>(plugin.runtime.filterMemberId);
+    // HM-B1：移动/窄容器总览按容器宽度（与 @container lv-home <=760 同口径）切换首屏编排。
+    let overviewRootEl = $state<HTMLDivElement | undefined>(undefined);
+    let compactOverview = $state(false);
+    let metricsExpanded = $state(false);
+    const MOBILE_OVERVIEW_REMINDER_LIMIT = 3;
+    $effect(() => {
+        const root = overviewRootEl;
+        if (!root || typeof window === "undefined") return;
+        const container = root.closest<HTMLElement>(".lv-home");
+        let mq: MediaQueryList | undefined;
+        const compute = () => {
+            const width = container?.clientWidth ?? window.innerWidth;
+            compactOverview = width <= 760 || Boolean(mq?.matches);
+        };
+        compute();
+        const resizeObserver = typeof ResizeObserver !== "undefined" ? new ResizeObserver(compute) : null;
+        if (container) resizeObserver?.observe(container);
+        if (typeof window.matchMedia === "function") {
+            mq = window.matchMedia("(pointer: coarse)");
+            mq.addEventListener?.("change", compute);
+        }
+        window.addEventListener("resize", compute);
+        return () => {
+            resizeObserver?.disconnect();
+            mq?.removeEventListener?.("change", compute);
+            window.removeEventListener("resize", compute);
+        };
+    });
     let anniversaryView = $state(false);
     let AnniversaryHub = $state<any>(null);
     let anniversaryLoadError = $state("");
@@ -123,6 +151,12 @@
     );
 
     const buckets = $derived(bucketUpcomingReminders(reminders));
+    const shownSoon = $derived(compactOverview ? buckets.soon.slice(0, MOBILE_OVERVIEW_REMINDER_LIMIT) : buckets.soon);
+    const shownMonth = $derived(
+        compactOverview
+            ? buckets.month.slice(0, Math.max(0, MOBILE_OVERVIEW_REMINDER_LIMIT - shownSoon.length))
+            : buckets.month,
+    );
 
     const firstScanPending = $derived.by(() => {
         void version;
@@ -774,6 +808,7 @@
             </div>
         {/if}
     {:else}
+    <div class="lv-overview" bind:this={overviewRootEl}>
     <div class="lv-home-top">
         <div>
             <h1>{t("home.title")}</h1>
@@ -855,8 +890,28 @@
         </div>
     </div>
 
-    <!-- 顶部 1px 分割极简 4 格指标带 -->
-    <div class="lv-metric-strip">
+    <!-- 顶部 1px 分割 4 格指标带（移动端折叠为一行摘要，可展开） -->
+    <div class="lv-metric-strip" class:is-summary-collapsed={compactOverview && !metricsExpanded}>
+        {#if compactOverview}
+            <button
+                type="button"
+                class="lv-metric-summary-toggle"
+                aria-expanded={metricsExpanded}
+                aria-controls="lv-metric-cells"
+                onclick={() => (metricsExpanded = !metricsExpanded)}
+            >
+                <span class="lv-metric-summary-copy">
+                    <b>{t("home.metricSummary")}</b>
+                    <small>
+                        {t("home.metricSummaryLine")
+                            .replace("${due}", String(buckets.due30Count))
+                            .replace("${spend}", isGuest ? "***" : formatCnyCompact(financialSummary.householdMonthTotal))}
+                    </small>
+                </span>
+                <UiIcon name={metricsExpanded ? "chevronUp" : "chevronDown"} size={14} />
+            </button>
+        {/if}
+        <div id="lv-metric-cells" class="lv-metric-cells">
         <button type="button" class="lv-metric-cell is-clickable" onclick={openExpiringReminders}>
             <span>{t("home.metricDue")}</span>
             <b>{buckets.due30Count} 项</b>
@@ -903,6 +958,7 @@
                     .replace("${off}", String(availableLibraryCount))}
             </small>
         </button>
+        </div>
     </div>
 
     <AnniversaryBrief {plugin} {t} {version} onOpen={() => void openAnniversaryHub()} />
@@ -911,7 +967,7 @@
     <div class="lv-home-sheet">
         <div class="lv-home-main">
             <!-- 最近要处理的事 -->
-            <div>
+            <div class="lv-home-todo">
                 <div class="lv-sec-head">
                     <div class="lv-sec-head__left">
                         <b>{t("home.todoTitle")}</b>
@@ -974,7 +1030,7 @@
                     {#if buckets.soon.length > 0}
                         <div class="lv-tier-label">{t("home.todoTierSoon")}</div>
                         <div class="lv-todo-rows">
-                            {#each buckets.soon as r (r.id)}
+                            {#each shownSoon as r (r.id)}
                                 {@const badge = urgencyBadge(r)}
                                 {@const mem = memberOf(r.memberId)}
                                 {@const safeTitle = privacySafeReminderTitle(r, t)}
@@ -1012,10 +1068,10 @@
                         </div>
                     {/if}
 
-                    {#if buckets.month.length > 0}
+                    {#if shownMonth.length > 0}
                         <div class="lv-tier-label">{t("home.todoTierMonth")}</div>
                         <div class="lv-todo-rows">
-                            {#each buckets.month as r (r.id)}
+                            {#each shownMonth as r (r.id)}
                                 {@const badge = urgencyBadge(r)}
                                 {@const mem = memberOf(r.memberId)}
                                 {@const safeTitle = privacySafeReminderTitle(r, t)}
@@ -1278,6 +1334,7 @@
                 {/if}
             </div>
         </aside>
+    </div>
     </div>
     {/if}
 {/if}

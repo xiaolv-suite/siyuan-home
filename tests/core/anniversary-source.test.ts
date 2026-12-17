@@ -5,7 +5,8 @@ import type { HomePluginLike } from "@/types/plugin";
 
 function pluginLike(overrides: Record<string, unknown> = {}): HomePluginLike {
     return {
-        settings: defaultSettings(),
+        // M-16：新装默认 false；本文件其余用例沿用老用户 opt-in=true 验证聚合/降级路径。
+        settings: { ...defaultSettings(), aggregateContactAnniversaries: true },
         scan: undefined,
         ...overrides,
     } as unknown as HomePluginLike;
@@ -91,6 +92,7 @@ describe("纪念日来源：人脉只读聚合与降级", () => {
         const plugin = pluginLike({
             settings: {
                 ...defaultSettings(),
+                aggregateContactAnniversaries: true,
                 members: [{
                     id: "m1",
                     name: "妈妈",

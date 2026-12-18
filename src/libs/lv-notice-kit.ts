@@ -96,12 +96,12 @@ export const LV_ECOSYSTEM_VERSION = 210;
 // 体积逼近 180 KiB 棘轮（只降不升，见 packages/lv-kit/README.md「体积预算」）：document 守卫统一走模块级快照，避免重复的 typeof 长表达式。
 const DOC = typeof document !== "undefined" ? document : null;
 const getW = (): any => typeof window !== "undefined" ? (window as any) : null;
-const isFn = (v: any): boolean => typeof v === "function";
-const isStr = (v: any): boolean => typeof v === "string";
-const isObj = (v: any): boolean => typeof v === "object";
-const isNum = (v: any): boolean => typeof v === "number";
-const isArr = (v: any): boolean => Array.isArray(v);
-const isFin = (v: any): boolean => Number.isFinite(v);
+const isFn = (v: any): v is (...args: any[]) => any => typeof v === "function";
+const isStr = (v: any): v is string => typeof v === "string";
+const isObj = (v: any): v is Record<string, any> => typeof v === "object";
+const isNum = (v: any): v is number => typeof v === "number";
+const isArr = (v: any): v is any[] => Array.isArray(v);
+const isFin = (v: any): v is number => Number.isFinite(v);
 const rid = (n = 6): string => Math.random().toString(36).slice(2, n);
 const getGlobal = (): any => typeof globalThis !== "undefined" ? (globalThis as any) : null;
 const getSafeLocation = (): Location | undefined => { const w = getW(); return (w && w.location) ? w.location : (typeof location !== "undefined" ? location : undefined); };
@@ -2838,7 +2838,7 @@ export const lvNotify = {
     getUnreadCount: (): number => {
         if (getW() && DOC) {
             const h = getW().__LV_NOTICE_HUB__;
-            return h ? (h.getUnreadCount?.() ?? h.getHistory?.().filter((p) => !p.read).length ?? 0) : loadTodayNoticeHistory().filter((p) => !p.read).length;
+            return h ? (h.getUnreadCount?.() ?? h.getHistory?.().filter((p: LvNoticePacket) => !p.read).length ?? 0) : loadTodayNoticeHistory().filter((p) => !p.read).length;
         }
         const h = getHub(); return h.getUnreadCount?.() ?? h.getHistory?.().filter((p) => !p.read).length ?? 0;
     },
@@ -3512,7 +3512,7 @@ function installDiagErrorCapture(): void {
             return;
         }
         w.__LV_DIAG_CAPTURE__ = true;
-        getW().addEventListener("error", (ev) => {
+        getW().addEventListener("error", (ev: ErrorEvent) => {
             try {
                 const err = ev.error as Error | undefined;
                 pushDiagError({
@@ -3522,7 +3522,7 @@ function installDiagErrorCapture(): void {
                 });
             } catch { /* ignore */ }
         });
-        getW().addEventListener("unhandledrejection", (ev) => {
+        getW().addEventListener("unhandledrejection", (ev: PromiseRejectionEvent) => {
             try {
                 const reason = (ev as PromiseRejectionEvent).reason;
                 pushDiagError({

@@ -453,7 +453,8 @@
     .lv-entity-mig-backdrop {
         position: fixed;
         inset: 0;
-        z-index: 1200;
+        /* Q-01：统一模态层令牌（1300），低于确认框令牌 1350。 */
+        z-index: var(--lv-z-modal, 1300);
         background: rgba(15, 23, 42, 0.48);
         display: flex;
         align-items: center;

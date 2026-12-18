@@ -37,7 +37,8 @@ export const confirm = (
             if (dialogs.length > 0) {
                 const top = dialogs[dialogs.length - 1];
                 top.classList.add("lv-top-confirm", "lv-home-dialog");
-                top.style.setProperty("z-index", "2000", "important");
+                // Q-01：确认框使用统一确认层令牌（1350），低于/等于确认层且高于模态层 1300。
+                top.style.setProperty("z-index", "var(--lv-z-confirm, 1350)", "important");
                 const cancelBtn = top.querySelector<HTMLButtonElement>(".b3-button--cancel");
                 cancelBtn?.focus();
                 let confirmTrap: FocusTrapInstance | null = null;

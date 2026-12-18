@@ -773,7 +773,8 @@
 .b3-dialog--lvmobile,
 .lv-home-detail-dialog,
 .lv-home-dialog {
-    z-index: 1000 !important;
+    // Q-01：统一模态层令牌（1300），低于确认框令牌 1350；避免手写 1000 与宿主/确认框层级冲突。
+    z-index: var(--lv-z-modal, 1300) !important;
 
     .b3-dialog__container {
         max-width: calc(100vw - 20px) !important;

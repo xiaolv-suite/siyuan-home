@@ -1,4 +1,4 @@
-> **Production Readiness**: **v2026.12.22** is guarded by the full automated test suite and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
+> **Production Readiness**: **v2026.12.28** is guarded by the full automated test suite and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
 
 <div align="center">
 
@@ -10,7 +10,7 @@
 **Private Family Archive · Member-Centric Perspective · Fact-Derived Expiry Reminders · Closed-Loop Action Workflow**
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.22-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.28-blue)](./CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-2%2C368%20passed-brightgreen)](./CHANGELOG.md)
 [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -27,9 +27,14 @@
 
 ---
 
-## 🚀 What's New in v2026.12.22 (Mobile Overview Reorder, 44px/24px Touch Targets, Unknown Ledger Category Display & M-16 Defaults)
+## 🚀 What's New in v2026.12.28 (Shared Base K-01/K-02 Chunk Sync)
 
-> Follows v2026.12.21. This release closes out mobile Lv Home experience polish and data-safety semantics: the mobile overview is reordered with the first three reminders up front, coarse-pointer key targets are at least 44px, unknown ledger categories display as "Uncategorized" without deleting raw values, and contact anniversary aggregation is opt-in by default (existing users keep their value with a migration note); user Markdown is unchanged. LP5 (low-frequency workbench split) stays blocked by ruling and is not part of this release.
+> Follows v2026.12.22. No new features: syncs the shared lv-kit K-01 notice-kit zero-behavior slimming and the K-02 Compass `lv-kit-capture.js` lazy chunk (backup/restore moved into `lv-kit-vault.js`); user Markdown is unchanged and Stage 1 items are deferred by the cut line. LP5 (low-frequency workbench split) stays blocked by ruling and is not part of this release.
+
+### Highlights in v2026.12.28
+
+- **Shared base (K-01/K-02)**: zero-behavior slimming of `lv-notice-kit`; Compass splits out `lv-kit-capture.js` with backup/restore in `lv-kit-vault.js`; `publish.resources` updated and K-01 type predicates synced.
+- **Verification**: `pnpm check`, `pnpm test`, `pnpm build`, budget gates and `pnpm smoke` per release record.
 
 ### Highlights in v2026.12.22
 

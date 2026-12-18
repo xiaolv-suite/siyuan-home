@@ -8,10 +8,10 @@
 
 家庭私有资料沉淀 · 成员中心视角 · 客观规则衍生提醒 · 闭环业务办理
 
-**当前版本：v2026.12.22** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
+**当前版本：v2026.12.28** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.22-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.28-blue)](./CHANGELOG.md)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/官网文档-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License: MIT](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -26,7 +26,16 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.22 · 移动总览首屏重排、触控 44px/24px、台账未知分类展示与 M-16 默认值）
+## 🚀 本次更新要点（v2026.12.28 · 共享底座 K-01/K-02 分包同步）
+
+> 承接 v2026.12.22。本版不新增功能：同步共享 lv-kit 的 K-01 通知套件零行为瘦身与 K-02 罗盘 `lv-kit-capture.js` 懒分包（备份/恢复族并入 `lv-kit-vault.js`）；不改用户 Markdown，阶段 1 项按 cut line 顺延。
+
+### 2026.12.28 本版要点
+
+- **共享底座（K-01/K-02）**：`lv-notice-kit` 零行为瘦身；罗盘拆出 `lv-kit-capture.js` 懒分包、备份/恢复族并入 `lv-kit-vault.js`；`publish.resources` 同步登记。
+- **验证**：`pnpm check`、`pnpm test`、`pnpm build`、预算门禁与 `pnpm smoke` 结果见发版记录。
+
+## 🚀 上一版要点（v2026.12.22 · 移动总览首屏重排、触控 44px/24px、台账未知分类展示与 M-16 默认值）
 
 > 承接 v2026.12.21。本版聚焦管家移动端体验收口与数据安全口径：移动总览首屏重排与提醒前 3 条前置、粗指针关键目标 ≥44px、未知台账分类展示为「未分类」且不删原值、纪念日聚合新装默认关闭（老用户保留旧值并提示）；不改用户 Markdown。
 

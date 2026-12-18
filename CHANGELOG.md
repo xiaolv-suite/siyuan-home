@@ -1,3 +1,12 @@
+## v2026.12.28 - 2026-12-18
+
+### 生态 2026.12.28 · 共享底座 K-01/K-02 分包同步（无行为变化）
+
+> 承接 v2026.12.22。本版不新增功能：同步共享 lv-kit 本轮 K-01（通知套件零行为瘦身）与 K-02（罗盘拆出 `lv-kit-capture.js` 懒分包，备份/恢复族并入 `lv-kit-vault.js`）；不改用户 Markdown，阶段 1 项按 cut line 顺延。LP5（低频工作台拆包）按裁决 blocked，不在本版。
+
+- **共享底座（K-01/K-02）**：`lv-notice-kit` 零行为瘦身（minified 184,122→178,050 B）；罗盘拆出 `lv-kit-capture.js` 懒分包，备份/恢复族并入 `lv-kit-vault.js`；`plugin.json publish.resources` 已登记 `lv-kit-capture.js`，K-01 类型谓词同步。
+- **验证**：`pnpm check`、`pnpm test`、`pnpm build`、预算门禁与 `pnpm smoke` 结果见发版记录。
+
 ## v2026.12.22 - 2026-12-17
 
 ### 体验 2026.12.22 · 移动总览首屏重排、触控 44px/24px、台账未知分类展示与 M-16 默认值

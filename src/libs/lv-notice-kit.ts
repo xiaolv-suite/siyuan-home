@@ -49,6 +49,8 @@ export interface CapsuleNoticeOptions {
     level?: LvNoticeLevel;
     duration?: number;
     archive?: boolean;
+    /** 遗留轻提示（showMessage info）保留即时展示，不参与浮层挂起合并。 */
+    immediate?: boolean;
     action?: {
         label: string;
         onClick?: () => void | Promise<void>;
@@ -69,6 +71,7 @@ export interface LvNoticePacket extends CardNoticeOptions {
     repeatCount: number;
     read?: boolean;
     archive?: boolean;
+    immediate?: boolean;
     action?: {
         label: string;
         onClick?: () => void | Promise<void>;
@@ -908,7 +911,7 @@ function buildChunkHostBridge(): any {
         window: w, document: d, localStorage: getSafeLocalStorage(),
         PROTOCOL_VERSION, ensureStyles, injectChunkStyles, safeRequire, resolveLvAssetBase, safeNodeContains, bumpLvAiConfigEpoch,
         getLvEcosystemToggles, setLvEcosystemToggles, resolveLvAiDestinationLabel,
-        getTodayKey, getSafeLocalStorage, escapeHtml, lvSurfaceStack, withDocLock, getNotifyFocusUntil, isNotifyFocusActive, setNotifyFocusUntil, clearNotifyFocus,
+        getTodayKey, getSafeLocalStorage, escapeHtml, lvSurfaceStack, withDocLock, getNotifyFocusUntil, isNotifyFocusActive, setNotifyFocusUntil, clearNotifyFocus, isSiyuanSyncInProgress,
         lvNotify, persistSecretToSiyuanSlot, getAiHub, getActivityHub, lvActivity, lvBackup, LV_FEEDBACK_QQ_GROUP, LV_FEEDBACK_EMAIL, openJoinQqGroup, lvEcosystem,
         getMuteSyncBag, loadMuteUntilMap, saveMuteUntilMap, NOTICE_MUTE_FILE_PATH, isXiaoLvHubNotebook,
         getSharedDailyNoteFlightMap: () => getSharedDailyNotePromiseLock().flightMap, withDailyNoteLock,
@@ -1802,6 +1805,20 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
         }
     }
 
+    /** K-06：浮层栈顶 z-index（按层映射；忽略通知自身注册的 surface）。 */
+    function openLayerZ(): number {
+        let z = 0;
+        try {
+            for (const h of getSurfaceStack()) {
+                if (!h || h.id === "lv-notice-active-card" || h.layer === "notice-card" || h.type === "card") continue;
+                z = Math.max(z, h.layer === "modal" ? 1300 : h.layer === "sheet" ? 1080 : h.layer === "popover" ? 1000 : 1300);
+            }
+        } catch { /* ignore */ }
+        return z;
+    }
+    const hasOpenLayer = (): boolean => openLayerZ() > 0;
+    const sysZ = (): number => { const z = getW()?.siyuan?.zIndex; return isFin(z) ? z : 0; };
+
     function syncNoticeSurface() {
         const hasVis = activePackets.length > 0;
         if (hasVis && !avoidanceCleanup && getW() && DOC && isFn(document.querySelectorAll)) {
@@ -1845,8 +1862,12 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
         if (!hostEl) return;
         if (activePackets.length > 0) ensureStyles();
         syncNoticeHostAvoidance();
-        // 通知层级统一交给 CSS 变量 --lv-z-notice（桌面 10：高于普通页面固定栏 z<=9 / 移动端 10；低于所有插件全屏层 z>=11 与罗盘 1095 遮罩），不再内联写高 z-index 压住插件层。
-        try { hostEl.style.removeProperty?.("z-index"); } catch { /* ignore */ }
+        // K-06 决策 1：error/warn 或浮层上的即时轻提示立即贴顶（max(浮层栈顶, 原生对话框 zIndex)+1，上限 1349 低于确认框 1350）；其余恢复默认 token 层级。
+        try {
+            if (activePackets.length > 0 && (activePackets.some((p) => p.level === "error" || p.level === "warn") || hasOpenLayer())) {
+                hostEl.style.setProperty?.("z-index", String(Math.min(Math.max(openLayerZ(), sysZ(), 10) + 1, 1349)), "important");
+            } else hostEl.style.removeProperty?.("z-index");
+        } catch { /* ignore */ }
         hostEl.innerHTML = "";
 
         const activeCards = activePackets.filter((p) => p.mode !== "capsule");
@@ -1858,9 +1879,11 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
         }
         const topCap = activeCaps[activeCaps.length - 1];
         const visible: LvNoticePacket[] = [...(topCard ? [topCard] : []), ...(topCap ? [topCap] : [])];
+        const openLayer = hasOpenLayer();
         visible.forEach((packet) => {
+            const asCapsule = packet.mode === "capsule" || (openLayer && (packet.level === "error" || packet.level === "warn"));
             const card = document.createElement("div");
-            card.className = packet.mode === "capsule" ? "lv-notice-capsule" : "lv-notice-card";
+            card.className = asCapsule ? "lv-notice-capsule" : "lv-notice-card";
             card.dataset.id = packet.id;
             card.dataset.level = packet.level || "info";
 
@@ -1869,7 +1892,7 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
                 pushDiagError({ source: packet.source || "通知中心", message: `动作执行失败：${err instanceof Error ? err.message : String(err)}` });
                 hub.post({ id: `cap_${Date.now()}_${rid()}`, mode: "capsule", source: "通知中心", message: "⚠️ 动作执行失败，已记录诊断", level: "error", duration: 2600, archive: false, createdAt: Date.now(), repeatCount: 1 });
             };
-            if (packet.mode === "capsule") {
+            if (asCapsule) {
                 const actionHtml = packet.action ? `<button type="button" class="lv-notice-capsule-action" data-role="capsule-action">${escapeHtml(packet.action.label)}</button>` : "";
                 const repeatHtml = (packet.repeatCount || 1) > 1 ? `<span class="lv-notice-repeat">×${packet.repeatCount}</span>` : "";
                 card.innerHTML = `<span class="lv-notice-source-badge">${escapeHtml(packet.source || "提示")}</span><span class="lv-notice-capsule-msg" title="${escapeHtml(packet.message)}">${escapeHtml(packet.message)}</span>${repeatHtml}${actionHtml}`;
@@ -1969,7 +1992,7 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
                 }
             }, { passive: true });
 
-            if (packet.mode === "capsule") {
+            if (asCapsule) {
                 card.addEventListener("click", (e) => {
                     const isBtn = (e.target as HTMLElement)?.closest?.("[data-role='capsule-action']");
                     if (!isBtn) {
@@ -2038,6 +2061,31 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
         });
     };
 
+    const pendingSurfacePackets: LvNoticePacket[] = [];
+    let pendingSurfaceTimer: ReturnType<typeof setTimeout> | null = null;
+    const schedulePendingSurfaceFlush = (): void => {
+        if (pendingSurfaceTimer !== null || !pendingSurfacePackets.length) return;
+        pendingSurfaceTimer = getWinTimeout()(() => {
+            pendingSurfaceTimer = null;
+            if (harmonizerDisposed || !pendingSurfacePackets.length) return;
+            if (hasOpenLayer()) { schedulePendingSurfaceFlush(); return; }
+            const batch = pendingSurfacePackets.splice(0, pendingSurfacePackets.length);
+            const msgs = Array.from(new Set(batch.map((p) => p.message).filter(Boolean)));
+            const merged: LvNoticePacket = batch.length === 1 ? batch[0]! : {
+                id: mkNid("merged"),
+                mode: "capsule",
+                source: batch[batch.length - 1]?.source || batch[0]?.source,
+                message: msgs.join("；"),
+                level: batch.every((p) => p.level === "success") ? "success" : "info",
+                duration: 4000,
+                createdAt: Date.now(),
+                repeatCount: 1,
+            };
+            const h = getW()?.__LV_NOTICE_HUB__;
+            if (h) h.post(merged);
+        }, 120);
+    };
+
     const hub: LvNoticeHub = {
         version: PROTOCOL_VERSION,
         hostPlugin: initialPlugin,
@@ -2071,6 +2119,12 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
             const effectiveMode = isNotifyFocusActive() && (packet.mode === "card" || packet.mode === "capsule") ? "silent" : packet.mode;
             const shouldArchive = packet.archive !== false || packet.level === "warn" || packet.level === "error";
             if (effectiveMode === "silent") { if (shouldArchive) { recordIntoHistory(historyList, packet); saveTodayNoticeHistory(historyList); } return; }
+            const lvl = packet.level || "info";
+            if (!packet.immediate && lvl !== "error" && lvl !== "warn" && hasOpenLayer()) {
+                pendingSurfacePackets.push(packet);
+                schedulePendingSurfaceFlush();
+                return;
+            }
             const existing = activePackets.find((p) => (packet.category && p.category === packet.category) || (p.message === packet.message && p.source === packet.source));
             if (existing) {
                 existing.repeatCount += 1; existing.message = packet.message; existing.createdAt = Date.now(); existing.read = false;
@@ -2114,6 +2168,7 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
                 }
             }
             if (cardEl && activePackets.length === 0 && !hostEl?.querySelector(".lv-notice-more")) {
+                try { hostEl?.style.removeProperty?.("z-index"); } catch { /* ignore */ }
                 try { cardEl.remove(); } catch { /* ignore */ }
                 syncNoticeSurface();
             } else render();
@@ -2195,6 +2250,8 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
             } catch { /* ignore */ }
             try { harmonizerDisposer?.(); } catch { /* ignore */ } harmonizerDisposer = undefined;
             try { aiProgressSuppressorDisposer?.(); } catch { /* ignore */ } aiProgressSuppressorDisposer = undefined;
+            if (pendingSurfaceTimer !== null) { try { clearTimeout(pendingSurfaceTimer); } catch { /* ignore */ } pendingSurfaceTimer = null; }
+            pendingSurfacePackets.length = 0;
             timers.forEach((t) => clearTimeout(t)); timers.clear();
             const dBag = getW() ? (getW() as any).__LV_STARTUP_DIGEST__ : null;
             if (dBag) {
@@ -2789,7 +2846,7 @@ export const lvNotify = {
         const msg = String(o.message || "").trim();
         if (msg && msg === lastInlineTip.text && Date.now() - lastInlineTip.at < 1500) return "";
         const id = mkNid("cap");
-        getHub(o.source).post({ id, mode: "capsule", source: o.source, category: o.category, message: o.message, level: o.level || "info", duration: o.duration ?? 2500, archive: o.archive, action: o.action, createdAt: Date.now(), repeatCount: 1 });
+        getHub(o.source).post({ id, mode: "capsule", source: o.source, category: o.category, message: o.message, level: o.level || "info", duration: o.duration ?? 2500, archive: o.archive, immediate: o.immediate, action: o.action, createdAt: Date.now(), repeatCount: 1 });
         return id;
     },
     undo(o: { source?: string; message: string; undoLabel?: string; duration?: number; onUndo: () => void | Promise<void> }): string {
@@ -5769,7 +5826,7 @@ export function showMessage(message: string, timeout = 3000, type: "info" | "err
     if (type === "error") {
         lvNotify.card({ source, title: source ? `${source}提示` : undefined, message: raw, level: "error", duration: Math.max(timeout, 6000) });
     } else {
-        lvNotify.capsule({ source, message: raw, duration: timeout });
+        lvNotify.capsule({ source, message: raw, duration: timeout, immediate: true });
     }
 }
 
@@ -6070,6 +6127,19 @@ export interface LvDailyNoteFindOrCreateOptions extends LvDailyNoteResolveOption
     allowStaleSyncCreate?: boolean;
 }
 
+export interface LvDailyNoteResolutionResult {
+    docId: string | null;
+    errorCode?: number;
+    errorMsg?: string;
+    isAmbiguousAncestor?: boolean;
+    isAmbiguousSameDay?: boolean;
+    isSyncStale?: boolean;
+    conflictAncestorPath?: string;
+    isSyncing?: boolean;
+    cancelled?: boolean;
+    notebookId?: string;
+}
+
 async function listOpenNotebooks(force = false, postFn?: LvDailyNotePostFn): Promise<Array<{ id: string; name: string }>> {
     return await (await loadCompass()).listOpenNotebooks(force, postFn);
 }
@@ -6221,6 +6291,10 @@ export function findOrCreateTodayDailyNoteDocId(notebook?: string, opts?: LvDail
 export function findOrCreateTodayDailyNoteDocId(notebook?: string, d?: Date, opts?: LvDailyNoteFindOrCreateOptions): Promise<string | null>;
 export function findOrCreateTodayDailyNoteDocId(nb?: string, o?: LvDailyNoteFindOrCreateOptions | Date, e?: LvDailyNoteFindOrCreateOptions): Promise<string | null> {
     return rcAsync("findOrCreateTodayDailyNoteDocId", nb, o instanceof Date ? { ...(e || {}), date: o } : o);
+}
+/** 白名单转发罗盘 rich result：调用方可读取失败原因（errorMsg/isSyncing/isSyncStale/isAmbiguousSameDay 等）。 */
+export function resolveOrCreateTodayDailyNoteResult(notebook?: string, opts?: LvDailyNoteFindOrCreateOptions): Promise<LvDailyNoteResolutionResult> {
+    return rcAsync("resolveOrCreateTodayDailyNoteResult", notebook, opts);
 }
 export function ensureXiaolvDiaryZone(docId: string, opts?: EnsureXiaolvDiaryZoneOptions): Promise<EnsureXiaolvDiaryZoneResult> {
     return rcAsync("ensureXiaolvDiaryZone", docId, opts);

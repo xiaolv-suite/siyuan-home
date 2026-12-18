@@ -95,12 +95,20 @@ const PROTOCOL_VERSION = 210;
 export const LV_ECOSYSTEM_VERSION = 210;
 // 体积逼近 180 KiB 棘轮（只降不升，见 packages/lv-kit/README.md「体积预算」）：document 守卫统一走模块级快照，避免重复的 typeof 长表达式。
 const DOC = typeof document !== "undefined" ? document : null;
+const getW = (): any => typeof window !== "undefined" ? (window as any) : null;
+const isFn = (v: any): boolean => typeof v === "function";
+const isStr = (v: any): boolean => typeof v === "string";
+const isObj = (v: any): boolean => typeof v === "object";
+const isNum = (v: any): boolean => typeof v === "number";
+const isArr = (v: any): boolean => Array.isArray(v);
+const isFin = (v: any): boolean => Number.isFinite(v);
+const rid = (n = 6): string => Math.random().toString(36).slice(2, n);
 const getGlobal = (): any => typeof globalThis !== "undefined" ? (globalThis as any) : null;
-const getSafeLocation = (): Location | undefined => (typeof window !== "undefined" && window.location) ? window.location : (typeof location !== "undefined" ? location : undefined);
-const getWinTimeout = () => (typeof window !== "undefined" && typeof window.setTimeout === "function" ? window.setTimeout : setTimeout);
-const hasWindowEvents = (): boolean => typeof window !== "undefined" && typeof window.addEventListener === "function";
-const getViewportWidth = (): number => typeof window !== "undefined" && Number.isFinite(window.innerWidth) ? window.innerWidth : 390;
-const getViewportHeight = (): number => typeof window !== "undefined" && Number.isFinite(window.innerHeight) ? window.innerHeight : 800;
+const getSafeLocation = (): Location | undefined => { const w = getW(); return (w && w.location) ? w.location : (typeof location !== "undefined" ? location : undefined); };
+const getWinTimeout = () => { const w = getW(); return w && isFn(w.setTimeout) ? w.setTimeout : setTimeout; };
+const hasWindowEvents = (): boolean => { const w = getW(); return Boolean(w && isFn(w.addEventListener)); };
+const getViewportWidth = (): number => { const w = getW(); return w && isFin(w.innerWidth) ? w.innerWidth : 390; };
+const getViewportHeight = (): number => { const w = getW(); return w && isFin(w.innerHeight) ? w.innerHeight : 800; };
 const MUTE_EVT = "lv-notice-mute-changed";
 const WIN_CONTROLS = "#windowControls";
 const TOPBAR_UNFIT = "__LV_MOBILE_TOPBAR_UNFIT__";
@@ -109,9 +117,9 @@ const ENTRY_HEAL = "__LV_MOBILE_ENTRY_HEAL__";
 const COMPASS_KEEPALIVE = "__LV_COMPASS_KEEPALIVE__";
 
 export function safeNodeContains(parent: unknown, child: unknown): boolean {
-    if (!parent || !child || typeof parent !== "object" || typeof child !== "object") return false;
+    if (!parent || !child || !isObj(parent) || !isObj(child)) return false;
     const p = parent as { contains?: unknown };
-    if (typeof p.contains !== "function") return false;
+    if (!isFn(p.contains)) return false;
     try {
         if (typeof Node === "function") {
             const isParentRealNode = parent instanceof Node;
@@ -129,19 +137,19 @@ export function safeNodeContains(parent: unknown, child: unknown): boolean {
 
 export function bumpLvAiConfigEpoch(reason = "config_changed", detail?: Record<string, unknown>): number {
     const d = getCoreAiGateDelegate();
-    if (typeof d?.bumpLvAiConfigEpoch === "function") {
+    if (isFn(d?.bumpLvAiConfigEpoch)) {
         return d.bumpLvAiConfigEpoch(reason, detail);
     }
     let next = 1;
     try {
         const g = getGlobal();
-        const w = typeof window !== "undefined" ? (window as any) : null;
+        const w = getW() ? (getW() as any) : null;
         const prev = Number(w?.__LV_AI_CONFIG_EPOCH__ ?? g?.__LV_AI_CONFIG_EPOCH__ ?? 0) || 0;
         next = prev + 1;
         if (g) g.__LV_AI_CONFIG_EPOCH__ = next;
         if (w) {
             w.__LV_AI_CONFIG_EPOCH__ = next;
-            if (typeof w.dispatchEvent === "function") {
+            if (isFn(w.dispatchEvent)) {
                 const ev = typeof CustomEvent === "function"
                     ? new CustomEvent("lv:ai-config-changed", { detail: { epoch: next, reason, ...(detail || {}) } })
                     : ({ type: "lv:ai-config-changed", detail: { epoch: next, reason, ...(detail || {}) } } as unknown as Event);
@@ -490,7 +498,7 @@ const cmpVer = (a: string | null | undefined, b: string): number => {
 const getStyleTarget = () => {
     const d = DOC ? document : null;
     const t = d?.head || d?.body;
-    return d && typeof d.createElement === "function" && t && typeof t.appendChild === "function" ? [d, t] as const : null;
+    return d && isFn(d.createElement) && t && isFn(t.appendChild) ? [d, t] as const : null;
 };
 
 function ensureStyles(): void {
@@ -507,8 +515,8 @@ function ensureStyles(): void {
     el.removeAttribute?.("data-lv-chunks");
     el.textContent = STYLES;
     if (!ex) t.appendChild(el);
-    const bag = typeof window !== "undefined" ? (window as any).__LV_KIT_CHUNK_STYLES__ : null;
-    if (bag && typeof bag === "object") for (const [k, v] of Object.entries(bag)) if (typeof v === "string" && v) injectChunkStyles(k, v, true);
+    const bag = getW() ? (getW() as any).__LV_KIT_CHUNK_STYLES__ : null;
+    if (bag && isObj(bag)) for (const [k, v] of Object.entries(bag)) if (isStr(v) && v) injectChunkStyles(k, v, true);
     if (had) {
         const m = old.indexOf("/*__LV_CHUNK__*/"), nl = m >= 0 ? m + 16 : old.indexOf("\n") + 1;
         const leg = nl > 0 ? old.slice(nl).trim() : "";
@@ -564,22 +572,22 @@ class LvAiPolicyBlockedErrorImpl extends Error {
  * 保证 `window.__LV_AI_GATE__` 被 gate 覆盖后抛出的错误仍能通过
  * `instanceof LvAiPolicyBlockedError`（闪卡 Wave 1 真机风险）。
  */
-const lvAiErrHost: any = typeof window !== "undefined" ? window : globalThis;
+const lvAiErrHost: any = getW() ?? globalThis;
 export const LvAiPolicyBlockedError: typeof LvAiPolicyBlockedErrorImpl =
     lvAiErrHost.__LV_AI_BLOCKED_ERR__ || (lvAiErrHost.__LV_AI_BLOCKED_ERR__ = LvAiPolicyBlockedErrorImpl);
 /** 与同名 const 合并到类型空间：插件侧可继续把 `LvAiPolicyBlockedError` 当类型标注（TS2749 修复）。 */
 export type LvAiPolicyBlockedError = LvAiPolicyBlockedErrorImpl;
 
 function getCoreAiGateDelegate(): any {
-    const w = typeof window !== "undefined" ? (window as any) : null;
+    const w = getW() ? (getW() as any) : null;
     const g = getGlobal();
     const ex = w?.__LV_AI_GATE__ || g?.__LV_AI_GATE__;
     if (ex?.assertLvAiChannelAllowed && !ex.__isShellBridge) return ex;
     return null;
 }
 
-if (typeof window !== "undefined") {
-    const wAny = window as any;
+if (getW()) {
+    const wAny = getW() as any;
     if (!wAny.__LV_AI_GATE__) {
         wAny.__LV_AI_GATE__ = {
             __isShellBridge: true, normalizeLvPluginId, resolveLvAiDestinationLabel,
@@ -656,7 +664,7 @@ export function setLvEcosystemToggles(patch: Partial<LvEcosystemToggles>): LvEco
         getEcosystemToggleCache().value = next;
         const ls = getSafeLocalStorage();
         try { ls?.setItem(LV_ECOSYSTEM_TOGGLES_KEY, JSON.stringify(next)); if (typeof patch.blockAssistant === "boolean") ls?.setItem("lv_block_assistant_enabled_v1", patch.blockAssistant ? "true" : "false"); } catch { /* ignore */ }
-        try { if (typeof window !== "undefined") window.dispatchEvent?.(new CustomEvent("lv-ecosystem-toggles-changed", { detail: next })); } catch { /* ignore */ }
+        try { if (getW()) getW().dispatchEvent?.(new CustomEvent("lv-ecosystem-toggles-changed", { detail: next })); } catch { /* ignore */ }
         if (patch.aiSiyuanOnly !== undefined || patch.aiSharedKeyAllowedPlugins !== undefined) {
             bumpLvAiConfigEpoch("ai_privacy_toggle", { aiSiyuanOnly: next.aiSiyuanOnly });
         }
@@ -700,8 +708,8 @@ function applyEcosystemToggleSideEffects(toggles: LvEcosystemToggles): void {
         }
         if (toggles.blockAssistant === false || toggles.blockAssistantAltBOnly === true) { try { getBlockAssistantHub().dispose(); } catch { /* ignore */ } }
         if (toggles.autoSnapshotVault === false) { try { lvSnapshotVault.cancelScheduledBackups(); } catch { /* ignore */ } }
-        if (typeof window !== "undefined") {
-            const mh = (window as any).__LV_MODAL_HARMONIZER__;
+        if (getW()) {
+            const mh = (getW() as any).__LV_MODAL_HARMONIZER__;
             if (toggles.externalModalHarmonizer === false) {
                 try { mh?.restoreHidden?.(); } catch { /* ignore */ }
             } else {
@@ -711,12 +719,12 @@ function applyEcosystemToggleSideEffects(toggles: LvEcosystemToggles): void {
     } catch { /* ignore */ }
 }
 
-if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
-    const wAny = window as any;
+if (getW() && isFn(getW().addEventListener)) {
+    const wAny = getW() as any;
     if (!wAny.__LV_TOGGLE_LISTENER_WIRED__) {
         wAny.__LV_TOGGLE_LISTENER_WIRED__ = true;
-        window.addEventListener("lv-ecosystem-toggles-changed", (ev: Event) => { const d = (ev as CustomEvent<LvEcosystemToggles>)?.detail; if (d) { getEcosystemToggleCache().value = d; applyEcosystemToggleSideEffects(d); } });
-        window.addEventListener("storage", (ev: Event) => {
+        getW().addEventListener("lv-ecosystem-toggles-changed", (ev: Event) => { const d = (ev as CustomEvent<LvEcosystemToggles>)?.detail; if (d) { getEcosystemToggleCache().value = d; applyEcosystemToggleSideEffects(d); } });
+        getW().addEventListener("storage", (ev: Event) => {
             const k = (ev as StorageEvent)?.key;
             if (!k || k === LV_ECOSYSTEM_TOGGLES_KEY || k === "lv_block_assistant_enabled_v1") getEcosystemToggleCache().value = null;
         });
@@ -724,10 +732,10 @@ if (typeof window !== "undefined" && typeof window.addEventListener === "functio
 }
 
 export function bindVisualViewportInset(el: HTMLElement | null | undefined, options?: { keyboardThreshold?: number; maxHeightProp?: string; onUpdate?: (s: { keyboardOpen: boolean; viewportHeight: number; offsetTop: number }) => void }): () => void {
-    if (!el || typeof window === "undefined") return () => {};
+    if (!el || !getW()) return () => {};
     const threshold = options?.keyboardThreshold ?? 110;
     const sync = () => {
-        const vv = (window as any).visualViewport; const winH = window.innerHeight || 800; const vvH = vv?.height ?? winH; const vvTop = vv?.offsetTop ?? 0; const keyboardOpen = winH - vvH > threshold;
+        const vv = (getW() as any).visualViewport; const winH = getW().innerHeight || 800; const vvH = vv?.height ?? winH; const vvTop = vv?.offsetTop ?? 0; const keyboardOpen = winH - vvH > threshold;
         try {
             el.style.setProperty("--lv-vv-h", `${Math.round(vvH)}px`);
             if (options?.maxHeightProp) el.style.setProperty(options.maxHeightProp, `${Math.max(180, Math.round(vvH - 24))}px`);
@@ -736,9 +744,9 @@ export function bindVisualViewportInset(el: HTMLElement | null | undefined, opti
         options?.onUpdate?.({ keyboardOpen, viewportHeight: vvH, offsetTop: vvTop });
     };
     sync();
-    const vv = (window as any).visualViewport;
-    vv?.addEventListener?.("resize", sync); vv?.addEventListener?.("scroll", sync); window.addEventListener?.("resize", sync);
-    return () => { vv?.removeEventListener?.("resize", sync); vv?.removeEventListener?.("scroll", sync); window.removeEventListener?.("resize", sync); };
+    const vv = (getW() as any).visualViewport;
+    vv?.addEventListener?.("resize", sync); vv?.addEventListener?.("scroll", sync); getW().addEventListener?.("resize", sync);
+    return () => { vv?.removeEventListener?.("resize", sync); vv?.removeEventListener?.("scroll", sync); getW().removeEventListener?.("resize", sync); };
 }
 
 function injectChunkStyles(chunkId: string, cssText: string, skipEnsure?: boolean): void {
@@ -749,7 +757,7 @@ function injectChunkStyles(chunkId: string, cssText: string, skipEnsure?: boolea
     const [d, t] = p;
     const sid = String(chunkId || "").replace(/[^a-zA-Z0-9_-]/g, "-") || "chunk";
     const id = `lv-chunk-style-${sid}`, len = String(cssText.length);
-    const w = typeof window !== "undefined" ? (window as any) : null;
+    const w = getW() ? (getW() as any) : null;
     if (w) (w.__LV_KIT_CHUNK_STYLES__ ||= {})[chunkId] = cssText;
     const ex = d.getElementById?.(id);
     if (ex) {
@@ -777,9 +785,9 @@ export function resolveLvAssetBase(preferredPluginId?: string): string {
         const basePrefix = stageIdx >= 0 ? pathname.slice(0, stageIdx) : "";
         let pid = String(preferredPluginId || "").trim();
         if (!pid) { try { pid = String(getSharedLaunchpadRegistry().keys().next().value || ""); } catch { /* ignore */ } }
-        if (!pid && typeof window !== "undefined") {
-            const ps = getHostPlugins(window);
-            const found = Array.isArray(ps) ? ps.find((p: any) => p?.name && LV_PLUGIN_ID_RE.test(p.name)) : null;
+        if (!pid && getW()) {
+            const ps = getHostPlugins(getW());
+            const found = isArr(ps) ? ps.find((p: any) => p?.name && LV_PLUGIN_ID_RE.test(p.name)) : null;
             if (found?.name) pid = found.name;
         }
         return pid ? `${basePrefix}/plugins/${encodeURIComponent(pid)}/` : "./";
@@ -789,11 +797,11 @@ export function resolveLvAssetBase(preferredPluginId?: string): string {
 const fallbackChunkInstanceCache = new Map<string, any>();
 
 function getChunkInstanceMap(): Map<string, any> {
-    if (typeof window !== "object") return fallbackChunkInstanceCache;
-    const w = window as any, cur = w.__LV_KIT_CHUNK_INSTANCES__;
-    if (cur && typeof cur.get === "function" && typeof cur.set === "function") return cur;
+    if (!getW()) return fallbackChunkInstanceCache;
+    const w = getW() as any, cur = w.__LV_KIT_CHUNK_INSTANCES__;
+    if (cur && isFn(cur.get) && isFn(cur.set)) return cur;
     const map = new Map<string, any>();
-    if (cur && typeof cur === "object") for (const [k, v] of Object.entries(cur)) if (v) map.set(k, v);
+    if (cur && isObj(cur)) for (const [k, v] of Object.entries(cur)) if (v) map.set(k, v);
     return (w.__LV_KIT_CHUNK_INSTANCES__ = map);
 }
 
@@ -802,7 +810,7 @@ const PROMISES_KEY = "__LV_KIT_CHUNK_PROMISES__", CHUNKS_KEY = "__LV_KIT_CHUNKS_
 
 /* ===== LP4：分包故障隔离。重逻辑在 lv-safe-mode.ts，这里只保留薄入口。 ===== */
 export function retryLvKitChunk<T = any>(chunkName: string): Promise<T> {
-    if (typeof window === "object") delete (window as any)[PROMISES_KEY]?.[chunkName];
+    if (getW()) delete (getW() as any)[PROMISES_KEY]?.[chunkName];
     K?.reset?.(chunkName);
     return loadLvKitChunk<T>(chunkName);
 }
@@ -833,7 +841,7 @@ async function loadEncryptedNotebookMap(): Promise<Map<string, string>> {
     const task = (async (): Promise<Map<string, string>> => {
         try {
             const res = await lvKernelPost("/api/notebook/lsNotebooks", {});
-            const list = res?.code === 0 && Array.isArray((res as any)?.data?.notebooks) ? (res as any).data.notebooks : null;
+            const list = res?.code === 0 && isArr((res as any)?.data?.notebooks) ? (res as any).data.notebooks : null;
             if (!list) return encryptedNotebookCache.map ?? new Map<string, string>();
             const next = new Map<string, string>();
             for (const nb of list) {
@@ -870,7 +878,7 @@ export async function assertLvEncryptedWriteTarget(target: LvEncryptedWriteTarge
             const docId = String(target.docId).trim();
             if (!docId) return;
             const res = await lvKernelPost("/api/query/sql", { stmt: `SELECT box FROM blocks WHERE id='${escapeSql(docId)}' LIMIT 1` });
-            notebookID = res?.code === 0 && Array.isArray(res.data) ? String(res.data[0]?.box ?? "").trim() : "";
+            notebookID = res?.code === 0 && isArr(res.data) ? String(res.data[0]?.box ?? "").trim() : "";
         }
         if (!notebookID) return;
         const map = await loadEncryptedNotebookMap();
@@ -882,18 +890,18 @@ export async function assertLvEncryptedWriteTarget(target: LvEncryptedWriteTarge
         (err as any).notebookIDs = [notebookID];
         throw err;
     } catch (err) {
-        if (err && typeof err === "object" && (err as any).name === "EncryptedNotebookError") throw err;
+        if (err && isObj(err) && (err as any).name === "EncryptedNotebookError") throw err;
         // IO 异常不得误伤普通本：放行交给内核兜底。
     }
 }
 
 function buildChunkHostBridge(): any {
-    const w = typeof window !== "undefined" ? window : ({} as any);
+    const w = getW() ? getW() : ({} as any);
     const d = DOC ? document : undefined;
     const ba = getBaSharedState();
     const g = globalThis as any, gOrW = (k: string, bindGlobal = false) => {
         const v = g[k] !== undefined ? g[k] : w[k];
-        return bindGlobal && typeof v === "function" ? v.bind(g) : v;
+        return bindGlobal && isFn(v) ? v.bind(g) : v;
     };
     const bridge: any = {
         pushDiagError, assertLvEncryptedWriteTarget,
@@ -930,7 +938,7 @@ function buildChunkHostBridge(): any {
         lvOmnisearch, lvAutomation, customConfigSections: getSharedCustomConfigSections(), showDocTreeNativeMenu, sanitizeFileNameSegment, lvBlockAssistant,
         getDoubleClickActionId, setDoubleClickActionId, syncEntryOpenState, openQuickWorkspaceConfig,
         readBlockAssistantEnabled, getBaSharedState, applyEcosystemToggleSideEffects,
-        setBlockAssistantEnabledInternal: (next: boolean, opts?: { keepStoreDialog?: boolean }) => { getBlockAssistantHub(); (window as any)?.__LV_BA_SET_ENABLED__?.(next, opts); },
+        setBlockAssistantEnabledInternal: (next: boolean, opts?: { keepStoreDialog?: boolean }) => { getBlockAssistantHub(); (getW() as any)?.__LV_BA_SET_ENABLED__?.(next, opts); },
         DEFAULT_DOUBLE_CLICK_ACTION_ID, DOUBLE_CLICK_ACTION_DISABLED,
         sharedBlockActions: ba.sharedBlockActions, blockAssistantOwners: ba.owners, customRegisteredActionIds: ba.customRegisteredActionIds,
         ensureNoticeKitAiHubMounted, getCleanBlockText, isInsidePluginReviewOrPreviewSubtree, isExcludedBlockAssistElement,
@@ -939,8 +947,8 @@ function buildChunkHostBridge(): any {
         getBlockAssistantLeader: () => ba.leader,
         invalidateBlockAssistantConfigCache,
         cleanupLegacyBlockAssistantDomResidues: (opts?: { keepStoreDialog?: boolean }) => cleanupLegacyBlockAssistantDomResiduesGlobal(opts),
-        cancelPendingCapsuleSchedule: () => { (window as any)?.__LV_BA_CANCEL_SCHEDULE__?.(); },
-        unmountSharedCapsule: (destroy?: boolean) => { (window as any)?.__LV_BA_UNMOUNT__?.(destroy); },
+        cancelPendingCapsuleSchedule: () => { (getW() as any)?.__LV_BA_CANCEL_SCHEDULE__?.(); },
+        unmountSharedCapsule: (destroy?: boolean) => { (getW() as any)?.__LV_BA_UNMOUNT__?.(destroy); },
         isReadOnlySafeBlockAction, isActionAllowedForSnapshot, queryBlockElementById, queryActiveProtyle, getBlockAssistantHub,
         removeDetachedBodyPortalById, removeDetachedBodyPortalsBySelector, sanitizeLvUserError,
         lvConfirm: (t: string, m: string) => getInitializedChunkSync(CK_CMP)?.lvConfirm?.(t, m) ?? loadCompass().then((c) => c.lvConfirm(t, m)),
@@ -954,10 +962,10 @@ function buildChunkHostBridge(): any {
 
 function isChunkCurrent(inst: any, reg: any): boolean {
     if (!reg) return true;
-    const rp = typeof reg.protocol === "number" ? reg.protocol : 0, re = typeof reg.entryRev === "number" ? reg.entryRev : 0;
-    const cp = typeof inst?.version === "number" ? inst.version : (typeof inst?.protocol === "number" ? inst.protocol : 0);
+    const rp = isNum(reg.protocol) ? reg.protocol : 0, re = isNum(reg.entryRev) ? reg.entryRev : 0;
+    const cp = isNum(inst?.version) ? inst.version : (isNum(inst?.protocol) ? inst.protocol : 0);
     if (cp > rp && cp > PROTOCOL_VERSION) return true;
-    const ce = typeof inst?.__lvEntryRev === "number" ? inst.__lvEntryRev : 0, cr = typeof inst?.__lvBridgeRev === "number" ? inst.__lvBridgeRev : 0;
+    const ce = isNum(inst?.__lvEntryRev) ? inst.__lvEntryRev : 0, cr = isNum(inst?.__lvBridgeRev) ? inst.__lvBridgeRev : 0;
     return (rp <= 0 || cp >= rp) && ce >= re && (cp > PROTOCOL_VERSION || cr >= BRIDGE_REV);
 }
 
@@ -966,7 +974,7 @@ function initializeChunkEntry(chunkName: string, entry: any): any {
     const instMap = getChunkInstanceMap();
     const existing = instMap.get(chunkName);
     if (existing && isChunkCurrent(existing, entry)) return existing;
-    const init = () => typeof entry.init === "function" ? entry.init(buildChunkHostBridge()) : entry;
+    const init = () => isFn(entry.init) ? entry.init(buildChunkHostBridge()) : entry;
     const instance: any = K?.init ? K.init(chunkName, () => existing || null, init) : init();
     if (!instance) throw new Error(`[LvKitChunk] empty entry: ${chunkName}`);
     // 热替换旧版本时必须让旧实例释放监听/定时器，避免 8 仓反复热更后叠加泄漏。
@@ -974,20 +982,20 @@ function initializeChunkEntry(chunkName: string, entry: any): any {
     if (existing && existing !== instance && typeof existing.dispose === "function") {
         try { existing.dispose(); } catch { /* 旧实例清理异常不得阻断新实例挂载 */ }
     }
-    if (instance && typeof instance === "object") {
+    if (instance && isObj(instance)) {
         instance.__lvBridgeRev = BRIDGE_REV;
-        instance.__lvEntryRev = typeof entry.entryRev === "number" ? entry.entryRev : 0;
+        instance.__lvEntryRev = isNum(entry.entryRev) ? entry.entryRev : 0;
     }
     instMap.set(chunkName, instance);
     return instance;
 }
 
 function isChunkEntry(e: any): boolean {
-    return Boolean(e && (typeof e.init === "function" || (typeof e.protocol === "number" && e.protocol >= 200)));
+    return Boolean(e && (isFn(e.init) || (isNum(e.protocol) && e.protocol >= 200)));
 }
 
 function readKitChunkReg(chunkName: string, isValid: (e: any) => boolean): any {
-    const wReg = typeof window !== "undefined" ? (window as any)[CHUNKS_KEY]?.[chunkName] : undefined;
+    const wReg = getW() ? (getW() as any)[CHUNKS_KEY]?.[chunkName] : undefined;
     if (isValid(wReg)) return wReg;
     const gReg = getGlobal()?.[CHUNKS_KEY]?.[chunkName];
     return isValid(gReg) ? gReg : null;
@@ -1006,7 +1014,7 @@ function getLocalChunkSync<T = any>(chunkName: string): T | null {
     const p = safeRequire<any>("path") ?? (nodeReq ? nodeReq("path") : null);
     let dir = typeof __dirname !== "undefined" ? __dirname : "";
     if (!dir && nodeReq && p) {
-        try { dir = typeof proc?.cwd === "function" ? proc.cwd() : ""; } catch { dir = ""; }
+        try { dir = isFn(proc?.cwd) ? proc.cwd() : ""; } catch { dir = ""; }
     }
     if (!p || !dir) return null;
     const packageDir = p.basename(dir).toLowerCase() === "libs" ? p.resolve(dir, "../..") : dir;
@@ -1106,13 +1114,13 @@ async function loadLvKitChunkInner<T = any>(chunkName: string, preferredPluginId
     if (existing) return existing;
     const local = getLocalChunkSync<T>(chunkName);
     if (local) return local;
-    if (typeof window === "undefined" || !DOC || typeof document.createElement !== "function") {
+    if (!getW() || !DOC || !isFn(document.createElement)) {
         // Node/SSR 没有 window/DOM，无法注入 <script> 加载浏览器 chunk。
         // 这里返回 null 让调用方安全降级；不要 reject，否则 Node 侧 E2E/单测会因
         // unhandled rejection 直接失败（msg#10921）。
         return null as unknown as T;
     }
-    const w = window as any;
+    const w = getW() as any;
     if (!w[CHUNKS_KEY]) w[CHUNKS_KEY] = {};
     if (!w[PROMISES_KEY]) w[PROMISES_KEY] = {};
     if (w[PROMISES_KEY][chunkName]) {
@@ -1131,12 +1139,12 @@ async function loadLvKitChunkInner<T = any>(chunkName: string, preferredPluginId
     try { for (const k of getSharedLaunchpadRegistry().keys()) addCand(k); } catch { /* ignore */ }
     try {
         const ps = getHostPlugins(w);
-        if (Array.isArray(ps)) for (const p of ps) if (p?.name && LV_PLUGIN_ID_RE.test(p.name)) addCand(p.name);
+        if (isArr(ps)) for (const p of ps) if (p?.name && LV_PLUGIN_ID_RE.test(p.name)) addCand(p.name);
     } catch { /* ignore */ }
     if (candidates.length === 0) candidates.push("");
     const loadViaScript = (srcUrl: string) => new Promise<any>((resolve, reject) => {
         const targetParent = DOC ? (document.head || document.body) : null;
-        if (!targetParent || typeof targetParent.appendChild !== "function" || typeof document.createElement !== "function") {
+        if (!targetParent || !isFn(targetParent.appendChild) || !isFn(document.createElement)) {
             reject(new Error(`DOM unavailable for chunk: ${chunkName}`));
             return;
         }
@@ -1187,18 +1195,18 @@ let vaultIdleGen = 0;
 let vaultIdleCancel: (() => void) | null = null;
 
 function getSharedVaultAdapters(): Map<string, LvVaultPluginAdapter> {
-    if (typeof window !== "object" || !window) return fallbackVaultAdapters;
-    const w = window as any, cur = w.__LV_VAULT_ADAPTERS__;
-    if (cur && typeof cur.get === "function" && typeof cur.set === "function" && typeof cur.delete === "function") return cur;
+    if (!getW()) return fallbackVaultAdapters;
+    const w = getW() as any, cur = w.__LV_VAULT_ADAPTERS__;
+    if (cur && isFn(cur.get) && isFn(cur.set) && isFn(cur.delete)) return cur;
     const map = new Map<string, LvVaultPluginAdapter>();
-    if (Array.isArray(cur)) { for (const x of cur) if (x?.pluginId) map.set(x.pluginId, x); }
-    else if (cur && typeof cur === "object") { for (const [k, v] of Object.entries(cur)) if ((v as any)?.pluginId) map.set((v as any).pluginId || k, v as LvVaultPluginAdapter); }
+    if (isArr(cur)) { for (const x of cur) if (x?.pluginId) map.set(x.pluginId, x); }
+    else if (cur && isObj(cur)) { for (const [k, v] of Object.entries(cur)) if ((v as any)?.pluginId) map.set((v as any).pluginId || k, v as LvVaultPluginAdapter); }
     return (w.__LV_VAULT_ADAPTERS__ = map);
 }
 
 function clearVaultIdle(): void {
     vaultIdleGen++;
-    const w = typeof window === "object" && window ? (window as any) : null;
+    const w = getW();
     if (w) {
         w.__LV_VAULT_IDLE_GEN__ = Math.max(w.__LV_VAULT_IDLE_GEN__ | 0, vaultIdleGen - 1) + 1;
         w.__LV_VAULT_IDLE_SCHEDULED__ = false;
@@ -1206,11 +1214,11 @@ function clearVaultIdle(): void {
     const fn = vaultIdleCancel || w?.__LV_VAULT_IDLE_CANCEL__;
     vaultIdleCancel = null;
     if (w) w.__LV_VAULT_IDLE_CANCEL__ = null;
-    if (typeof fn === "function") try { fn(); } catch { /* ignore */ }
+    if (isFn(fn)) try { fn(); } catch { /* ignore */ }
 }
 
 function syncVaultAdaptersToChunk(v: any): void {
-    if (typeof v?.register === "function") for (const ad of getSharedVaultAdapters().values()) v.register(ad);
+    if (isFn(v?.register)) for (const ad of getSharedVaultAdapters().values()) v.register(ad);
 }
 
 async function withVaultChunk(fn: (v: any) => Promise<any>): Promise<any> {
@@ -1226,7 +1234,7 @@ export const lvSnapshotVault = {
         getSharedVaultAdapters().set(adapter.pluginId, adapter);
         const l = getInitializedChunkSync(CK_VLT);
         if (l) return l.register(adapter);
-        const wAny = typeof window === "object" && window ? (window as any) : null;
+        const wAny = getW();
         if (getLvEcosystemToggles().autoSnapshotVault && wAny && !wAny.__LV_VAULT_IDLE_SCHEDULED__) {
             const g = Math.max(wAny.__LV_VAULT_IDLE_GEN__ | 0, vaultIdleGen) + 1;
             vaultIdleGen = wAny.__LV_VAULT_IDLE_GEN__ = g;
@@ -1235,14 +1243,14 @@ export const lvSnapshotVault = {
             let done = false;
             const cb = () => {
                 done = true;
-                if (typeof window === "undefined" || !window || window !== winRef || (winRef.__LV_VAULT_IDLE_GEN__ | 0) !== g) return;
+                if (!getW() || !getW() || getW() !== winRef || (winRef.__LV_VAULT_IDLE_GEN__ | 0) !== g) return;
                 winRef.__LV_VAULT_IDLE_SCHEDULED__ = false;
                 vaultIdleCancel = winRef.__LV_VAULT_IDLE_CANCEL__ = null;
                 if (getSharedVaultAdapters().size > 0 && getLvEcosystemToggles().autoSnapshotVault) {
                     void loadLvKitChunk(CK_VLT).then(syncVaultAdaptersToChunk).catch(() => {});
                 }
             };
-            const useIdle = typeof winRef.requestIdleCallback === "function";
+            const useIdle = isFn(winRef.requestIdleCallback);
             const id = useIdle ? winRef.requestIdleCallback(cb) : winRef.setTimeout(cb, 15000);
             if (!done) {
                 vaultIdleCancel = winRef.__LV_VAULT_IDLE_CANCEL__ = () => {
@@ -1307,25 +1315,25 @@ function cleanCategoryKey(category: string): string {
 
 function loadTimedCategoryMap(lsKey: string, winKey: string, mem: Record<string, number>): Record<string, number> {
     const ls = getSafeLocalStorage(), now = Date.now(), active: Record<string, number> = {};
-    const wc = typeof window !== "undefined" ? (window as any)[winKey] || mem : mem;
-    for (const [k, v] of Object.entries(wc)) if (typeof v === "number" && Number.isFinite(v) && v > now) active[k] = v;
+    const wc = getW() ? (getW() as any)[winKey] || mem : mem;
+    for (const [k, v] of Object.entries(wc)) if (isNum(v) && isFin(v) && v > now) active[k] = v;
     if (ls) try {
         const p = JSON.parse(ls.getItem(lsKey) || "null");
-        if (p && typeof p === "object" && !Array.isArray(p)) for (const [k, v] of Object.entries(p)) if (typeof v === "number" && Number.isFinite(v) && v > now) active[k] = Math.max(active[k] ?? 0, v);
+        if (p && isObj(p) && !isArr(p)) for (const [k, v] of Object.entries(p)) if (isNum(v) && isFin(v) && v > now) active[k] = Math.max(active[k] ?? 0, v);
     } catch { /* ignore */ }
     const copy = { ...active };
-    if (typeof window !== "undefined") (window as any)[winKey] = copy;
+    if (getW()) (getW() as any)[winKey] = copy;
     return active;
 }
 function saveTimedCategoryMap(lsKey: string, winKey: string, map: Record<string, number>): Record<string, number> {
     const copy = { ...map };
-    if (typeof window !== "undefined") (window as any)[winKey] = copy;
+    if (getW()) (getW() as any)[winKey] = copy;
     try { getSafeLocalStorage()?.setItem(lsKey, JSON.stringify(map)); } catch { /* ignore */ }
     return copy;
 }
 const loadSnoozeUntilMap = () => (memorySnoozeUntilCache = loadTimedCategoryMap(SNOOZE_UNTIL_STORAGE_KEY, "__LV_SNOOZE_UNTIL_CACHE__", memorySnoozeUntilCache));
 const saveSnoozeUntilMap = (m: Record<string, number>) => { memorySnoozeUntilCache = saveTimedCategoryMap(SNOOZE_UNTIL_STORAGE_KEY, "__LV_SNOOZE_UNTIL_CACHE__", m); };
-const snoozeCategoryImpl = (c: string, ms: number) => { if (!c || !Number.isFinite(ms) || ms <= 0) return; const m = loadSnoozeUntilMap(); m[c] = Date.now() + ms; saveSnoozeUntilMap(m); };
+const snoozeCategoryImpl = (c: string, ms: number) => { if (!c || !isFin(ms) || ms <= 0) return; const m = loadSnoozeUntilMap(); m[c] = Date.now() + ms; saveSnoozeUntilMap(m); };
 function hasActiveCategoryMatch(map: Record<string, number>, category: string): boolean {
     const now = Date.now(), clean = cleanCategoryKey(category);
     if (map[category] && map[category] > now) return true;
@@ -1340,7 +1348,7 @@ function clearCategorySnoozeImpl(category: string): void {
     if (ch) saveSnoozeUntilMap(map);
 }
 function loadMuteUntilMap(): Record<string, number> {
-    if (!getMuteSyncBag().hasSyncedMuteFromDisk && typeof window !== "undefined") void syncMuteUntilFromDisk().catch(() => {});
+    if (!getMuteSyncBag().hasSyncedMuteFromDisk && getW()) void syncMuteUntilFromDisk().catch(() => {});
     return (memoryMuteUntilCache = loadTimedCategoryMap(MUTE_UNTIL_STORAGE_KEY, "__LV_MUTE_UNTIL_CACHE__", memoryMuteUntilCache));
 }
 
@@ -1354,8 +1362,8 @@ interface LvMuteSyncBag {
 }
 const sharedWinMap = new Map<string, any>();
 function sharedWinSlot<T>(key: string, init: () => T): T {
-    if (typeof window !== "undefined") {
-        const w = window as any;
+    if (getW()) {
+        const w = getW() as any;
         return (w[key] ??= init()) as T;
     }
     if (!sharedWinMap.has(key)) sharedWinMap.set(key, init());
@@ -1371,19 +1379,19 @@ function getMuteSyncBag(): LvMuteSyncBag {
 
 async function syncMuteUntilFromDisk(): Promise<void> {
     const g = globalThis as any;
-    if (typeof window === "undefined" || (typeof g.process !== "undefined" && (g.process.env?.NODE_ENV === "test" || g.process.env?.VITEST))) return;
+    if (!getW() || (typeof g.process !== "undefined" && (g.process.env?.NODE_ENV === "test" || g.process.env?.VITEST))) return;
     await (await loadLvKitChunk(CK_CMP)).syncMuteUntilFromDisk?.();
 }
 
 function scheduleSaveMuteUntilToDisk(map: Record<string, number>): void {
     const g = globalThis as any;
-    if (typeof window === "undefined" || (typeof g.process !== "undefined" && (g.process.env?.NODE_ENV === "test" || g.process.env?.VITEST))) return;
+    if (!getW() || (typeof g.process !== "undefined" && (g.process.env?.NODE_ENV === "test" || g.process.env?.VITEST))) return;
     runWithCompassChunk((c) => { c.scheduleSaveMuteUntilToDisk?.(map); });
 }
 
 function saveMuteUntilMap(map: Record<string, number>, persistToDisk = true): void {
     memoryMuteUntilCache = { ...map };
-    if (typeof window !== "undefined") (window as any).__LV_MUTE_UNTIL_CACHE__ = memoryMuteUntilCache;
+    if (getW()) (getW() as any).__LV_MUTE_UNTIL_CACHE__ = memoryMuteUntilCache;
     const ls = getSafeLocalStorage();
     if (ls) {
         try {
@@ -1397,17 +1405,17 @@ function saveMuteUntilMap(map: Record<string, number>, persistToDisk = true): vo
 
 function emitMuteChanged(detail: { category: string; action: "mute" | "clear"; until?: number }): void {
     try {
-        if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
+        if (getW() && isFn(getW().dispatchEvent)) {
             const ev = typeof CustomEvent === "function"
                 ? new CustomEvent(MUTE_EVT, { detail })
                 : ({ type: MUTE_EVT, detail } as unknown as Event);
-            window.dispatchEvent(ev);
+            getW().dispatchEvent(ev);
         }
     } catch { /* ignore */ }
 }
 
 function muteCategoryUntilImpl(category: string, untilTimestamp: number): void {
-    if (!category || !Number.isFinite(untilTimestamp)) return;
+    if (!category || !isFin(untilTimestamp)) return;
     const muteBag = getMuteSyncBag();
     const cleanCat = cleanCategoryKey(category);
     for (const k of Array.from(muteBag.pendingDeletedMuteKeys)) {
@@ -1422,7 +1430,7 @@ function muteCategoryUntilImpl(category: string, untilTimestamp: number): void {
 }
 
 function muteCategoryDaysImpl(category: string, days: number): void {
-    if (!category || !Number.isFinite(days) || days <= 0) return;
+    if (!category || !isFin(days) || days <= 0) return;
     const d = new Date();
 
     d.setDate(d.getDate() + Math.floor(days));
@@ -1445,7 +1453,7 @@ function muteCategoryTodayImpl(category: string): void {
     try {
         const key = `${STORAGE_PREFIX}${getTodayKey()}`;
         try {
-            if (typeof ls.length === "number" && typeof ls.key === "function" && typeof ls.removeItem === "function") {
+            if (isNum(ls.length) && isFn(ls.key) && isFn(ls.removeItem)) {
                 for (let i = ls.length - 1; i >= 0; i--) {
                     const k = ls.key(i);
 
@@ -1457,7 +1465,7 @@ function muteCategoryTodayImpl(category: string): void {
         } catch { /* ignore */ }
         const raw = ls.getItem(key) || "[]";
         const list = JSON.parse(raw);
-        if (Array.isArray(list) && !list.includes(category)) {
+        if (isArr(list) && !list.includes(category)) {
             list.push(category);
             ls.setItem(key, JSON.stringify(list));
         }
@@ -1482,7 +1490,7 @@ function isCategoryMutedImpl(category: string): boolean {
         const raw = ls.getItem(key) || ls.getItem(`lv_notice_mute_${getTodayKey()}`);
         if (!raw) return false;
         const list = JSON.parse(raw);
-        if (Array.isArray(list)) {
+        if (isArr(list)) {
             if (list.includes(category)) return true;
             for (const c of list) {
                 if (cleanCategoryKey(String(c)) === cleanCat) return true;
@@ -1516,7 +1524,7 @@ function clearCategoryMuteImpl(category: string): void {
         const raw = ls.getItem(key);
         if (raw) {
             const list = JSON.parse(raw);
-            if (Array.isArray(list)) {
+            if (isArr(list)) {
                 ls.setItem(key, JSON.stringify(list.filter((c: string) => c !== category && cleanCategoryKey(c) !== cleanCat)));
             }
         }
@@ -1584,7 +1592,7 @@ function parseHistoryKeyDateMs(key: string): number | null {
     const m = key.slice(HISTORY_STORAGE_PREFIX.length).match(/^(\d{4})-(\d{2})-(\d{2})$/);
     if (!m) return null;
     const ts = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-    return Number.isFinite(ts) ? ts : null;
+    return isFin(ts) ? ts : null;
 }
 function loadTodayNoticeHistory(): LvNoticePacket[] {
     const ls = getSafeLocalStorage();
@@ -1598,7 +1606,7 @@ function loadTodayNoticeHistory(): LvNoticePacket[] {
             if (!raw) continue;
             try {
                 const parsed = JSON.parse(raw);
-                if (Array.isArray(parsed)) for (const p of parsed) if (p && typeof p.id === "string" && typeof p.message === "string") { rawList.push(p); if (rawList.length >= MAX_PERSISTED_HISTORY) break; }
+                if (isArr(parsed)) for (const p of parsed) if (p && isStr(p.id) && isStr(p.message)) { rawList.push(p); if (rawList.length >= MAX_PERSISTED_HISTORY) break; }
             } catch { /* ignore */ }
             if (rawList.length >= MAX_PERSISTED_HISTORY) break;
         }
@@ -1621,7 +1629,7 @@ function saveTodayNoticeHistory(list: ReadonlyArray<LvNoticePacket>): void {
         if (noticeHistoryPrunedKey !== key) {
             noticeHistoryPrunedKey = key;
             try {
-                if (typeof ls.length === "number" && typeof ls.key === "function" && typeof ls.removeItem === "function") {
+                if (isNum(ls.length) && isFn(ls.key) && isFn(ls.removeItem)) {
                     const todayMs = parseHistoryKeyDateMs(key) ?? Date.now(), maxAgeMs = (NOTICE_HISTORY_RETENTION_DAYS - 1) * 86_400_000;
                     for (let i = ls.length - 1; i >= 0; i--) {
                         const k = ls.key(i);
@@ -1652,8 +1660,8 @@ interface FirstRunSharedState {
 }
 
 function getFirstRunShared(): FirstRunSharedState {
-    if (typeof window !== "undefined") {
-        const w = window as unknown as { __LV_FIRST_RUN_STATE__?: FirstRunSharedState };
+    if (getW()) {
+        const w = getW() as unknown as { __LV_FIRST_RUN_STATE__?: FirstRunSharedState };
         if (!w.__LV_FIRST_RUN_STATE__) w.__LV_FIRST_RUN_STATE__ = { active: 0, pending: [] };
         return w.__LV_FIRST_RUN_STATE__;
     }
@@ -1674,7 +1682,7 @@ function loadFirstRunDoneSet(): Set<string> {
         const today = getTodayKey();
         if (raw) {
             const parsed = JSON.parse(raw) as { day?: string; keys?: string[] };
-            if (parsed?.day === today && Array.isArray(parsed.keys)) return new Set(parsed.keys);
+            if (parsed?.day === today && isArr(parsed.keys)) return new Set(parsed.keys);
         }
     } catch { /* ignore */ }
     return new Set();
@@ -1719,8 +1727,8 @@ function flushFirstRunPending(repost: () => ((p: LvNoticePacket) => void)): void
     post(replay);
 }
 
-function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl = typeof document.getElementById === "function" ? document.getElementById("lv-notice-host") : null;
-    if (!hostEl && document.body && typeof document.createElement === "function") {
+function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl = isFn(document.getElementById) ? document.getElementById("lv-notice-host") : null;
+    if (!hostEl && document.body && isFn(document.createElement)) {
         hostEl = document.createElement("div");
         hostEl.id = "lv-notice-host";
         hostEl.setAttribute("role", "region");
@@ -1742,9 +1750,9 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
         // 移动端 host 固定在顶部且左右全宽（见 LV_HOST_MOB）；桌面通知坞/悬浮球的避让会写入
         // inline right/bottom，压缩顶部宿主宽度并把卡片推向屏幕左侧。移动端必须清掉这些内联值。
         // 同时按 CSS 的 (max-width: 640px) 命中口径兜底：桌面浏览器窄窗也会套顶部全宽布局。
-        const narrowViewport = typeof window !== "undefined"
-            && typeof window.matchMedia === "function"
-            && window.matchMedia("(max-width: 640px)").matches;
+        const narrowViewport = getW()
+            && isFn(getW().matchMedia)
+            && getW().matchMedia("(max-width: 640px)").matches;
         if (isMobileFrontend() || narrowViewport) {
             hostEl.style.bottom = "";
             hostEl.style.right = "";
@@ -1753,7 +1761,7 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
             return;
         }
         try {
-            const vw = typeof window !== "undefined" ? (window.innerWidth || 1440) : 1440, vh = typeof window !== "undefined" ? (window.innerHeight || 900) : 900;
+            const vw = getW() ? (getW().innerWidth || 1440) : 1440, vh = getW() ? (getW().innerHeight || 900) : 900;
             let avoidBottom = 0;
             document.querySelectorAll<HTMLElement>(".lv-bam, .b3-dialog.xlc-dialog--pinned, .xlc-dialog--pinned, .xlc-dialog--mini, .sw-floating-ball").forEach((node) => {
                 if (!node || node.closest?.(".fn__none")) return;
@@ -1776,8 +1784,8 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
             if (avoidRight > 0) hostEl.setAttribute?.("data-lv-avoiding-popover", "true"); else hostEl.removeAttribute?.("data-lv-avoiding-popover");
         } catch { /* ignore */ }
     }
-    if (typeof window !== "undefined") {
-        (window as any).__LV_SYNC_NOTICE_AVOIDANCE__ = syncNoticeHostAvoidance;
+    if (getW()) {
+        (getW() as any).__LV_SYNC_NOTICE_AVOIDANCE__ = syncNoticeHostAvoidance;
     }
 
     function teardownAvoidanceWatchers() {
@@ -1796,7 +1804,7 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
 
     function syncNoticeSurface() {
         const hasVis = activePackets.length > 0;
-        if (hasVis && !avoidanceCleanup && typeof window !== "undefined" && DOC && typeof document.querySelectorAll === "function") {
+        if (hasVis && !avoidanceCleanup && getW() && DOC && isFn(document.querySelectorAll)) {
             const sched = () => {
                 if (activePackets.length === 0 || hostEl?.isConnected === false) { teardownAvoidanceWatchers(); return; }
                 if (document.hidden || avoidanceRafId !== null) return;
@@ -1805,17 +1813,17 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
                     if (activePackets.length === 0 || hostEl?.isConnected === false) { teardownAvoidanceWatchers(); return; }
                     syncNoticeHostAvoidance();
                 };
-                avoidanceRafId = typeof requestAnimationFrame === "function" ? requestAnimationFrame(run) : window.setTimeout(run, 16);
+                avoidanceRafId = typeof requestAnimationFrame === "function" ? requestAnimationFrame(run) : getW().setTimeout(run, 16);
             };
             let ro: ResizeObserver | null = null, mo: MutationObserver | null = null;
             if (typeof ResizeObserver === "function" && document.body) try { ro = new ResizeObserver(sched); ro.observe(document.body); } catch { ro = null; }
             if (typeof MutationObserver === "function" && document.body) try { mo = new MutationObserver(sched); mo.observe(document.body, { childList: true, subtree: false }); } catch { mo = null; }
             const onVis = () => { if (!document.hidden) sched(); };
-            try { window.addEventListener?.("resize", sched, { passive: true } as any); } catch { /* ignore */ }
+            try { getW().addEventListener?.("resize", sched, { passive: true } as any); } catch { /* ignore */ }
             try { document.addEventListener?.("visibilitychange", onVis, { passive: true } as any); } catch { /* ignore */ }
             avoidanceCleanup = () => {
                 try { ro?.disconnect(); } catch { /* ignore */ } try { mo?.disconnect(); } catch { /* ignore */ }
-                try { window.removeEventListener?.("resize", sched as any); } catch { /* ignore */ }
+                try { getW().removeEventListener?.("resize", sched as any); } catch { /* ignore */ }
                 try { document.removeEventListener?.("visibilitychange", onVis as any); } catch { /* ignore */ }
             };
         } else if (!hasVis && avoidanceCleanup) teardownAvoidanceWatchers();
@@ -1859,7 +1867,7 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
             const onActErr = (err: unknown) => {
                 console.error("[LvNotice]", err);
                 pushDiagError({ source: packet.source || "通知中心", message: `动作执行失败：${err instanceof Error ? err.message : String(err)}` });
-                hub.post({ id: `cap_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, mode: "capsule", source: "通知中心", message: "⚠️ 动作执行失败，已记录诊断", level: "error", duration: 2600, archive: false, createdAt: Date.now(), repeatCount: 1 });
+                hub.post({ id: `cap_${Date.now()}_${rid()}`, mode: "capsule", source: "通知中心", message: "⚠️ 动作执行失败，已记录诊断", level: "error", duration: 2600, archive: false, createdAt: Date.now(), repeatCount: 1 });
             };
             if (packet.mode === "capsule") {
                 const actionHtml = packet.action ? `<button type="button" class="lv-notice-capsule-action" data-role="capsule-action">${escapeHtml(packet.action.label)}</button>` : "";
@@ -1928,7 +1936,7 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
                             hub.dismiss(packet.id, "snooze");
                             const desc = opt.muteDays >= 365 ? "永久" : opt.muteDays === 7 ? "未来一周" : `未来 ${opt.muteDays} 天`;
                             lvNotify.capsule({ source: packet.source || "免打扰", message: `🔕 已关闭「${packet.title || packet.category}」提醒（${desc}不通知）`, duration: 2800, archive: false });
-                            if (opt.muteDays >= 365 && typeof window !== "undefined") try { window.dispatchEvent(new CustomEvent("lv-notice-mute-forever", { detail: { category: packet.category, source: packet.source, days: opt.muteDays } })); } catch { /* ignore */ }
+                            if (opt.muteDays >= 365 && getW()) try { getW().dispatchEvent(new CustomEvent("lv-notice-mute-forever", { detail: { category: packet.category, source: packet.source, days: opt.muteDays } })); } catch { /* ignore */ }
                         } else if (opt?.muteToday) {
                             if (packet.category) { muteCategoryTodayImpl(packet.category); hub.muteToday?.(packet.category); }
                             else if (tmFb?.onClick) try { await tmFb.onClick(); } catch { /* ignore */ }
@@ -1992,7 +2000,7 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
     let aiProgressSuppressorDisposer: (() => void) | undefined;
 
     const getDigestBag = () => {
-        const w = typeof window !== "undefined" ? (window as any) : null;
+        const w = getW() ? (getW() as any) : null;
         if (w) return (w.__LV_STARTUP_DIGEST__ ||= { bootAt: Date.now(), windowMs: 12000, sealed: false, timer: null as any, items: [] as LvNoticePacket[] });
         return { bootAt: Date.now(), windowMs: 12000, sealed: true, timer: null as any, items: [] as LvNoticePacket[] };
     };
@@ -2038,7 +2046,7 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
         post(packet: LvNoticePacket) {
             if ((getLvEcosystemToggles().noticeCenter === false && packet.mode !== "silent") || (packet.category && (isCategoryMutedImpl(packet.category) || isCategorySnoozedImpl(packet.category)))) return;
             packet.read = packet.read ?? false;
-            packet.repeatCount = typeof packet.repeatCount === "number" && packet.repeatCount > 0 ? packet.repeatCount : 1;
+            packet.repeatCount = isNum(packet.repeatCount) && packet.repeatCount > 0 ? packet.repeatCount : 1;
             if (shouldRecordNoticeDiagError(packet)) pushDiagError({ source: packet.source || "unknown", message: `${packet.title ? `${packet.title}：` : ""}${packet.message || ""}`.trim() });
             if (packet.startupDigest && packet.mode === "card" && packet.level !== "error" && !packet.firstRun) {
                 const bag = getDigestBag();
@@ -2068,7 +2076,7 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
                 existing.repeatCount += 1; existing.message = packet.message; existing.createdAt = Date.now(); existing.read = false;
                 if (timers.has(existing.id)) { clearTimeout(timers.get(existing.id)); timers.delete(existing.id); }
                 const nd = packet.duration ?? (packet.level === "error" ? 0 : 4000);
-                if (nd > 0) timers.set(existing.id, window.setTimeout(() => this.dismiss(existing.id, "timeout"), nd));
+                if (nd > 0) timers.set(existing.id, getW().setTimeout(() => this.dismiss(existing.id, "timeout"), nd));
                 if (shouldArchive) {
                     const hi = historyList.indexOf(existing);
                     if (hi < 0) recordIntoHistory(historyList, { ...packet, createdAt: existing.createdAt });
@@ -2085,7 +2093,7 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
             if (shouldArchive) { recordIntoHistory(historyList, packet); saveTodayNoticeHistory(historyList); }
             render();
             const dur = packet.duration ?? (packet.level === "error" ? 0 : 8000);
-            if (dur > 0) timers.set(packet.id, window.setTimeout(() => this.dismiss(packet.id, "timeout"), dur));
+            if (dur > 0) timers.set(packet.id, getW().setTimeout(() => this.dismiss(packet.id, "timeout"), dur));
         },
 
         dismiss(id: string, reason: LvNoticeDismissReason = "user") {
@@ -2114,14 +2122,14 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
         snooze(id: string, durationMs: number) {
             const item = activePackets.find((p) => p.id === id);
             if (!item) return;
-            if (item.category && Number.isFinite(durationMs) && durationMs > 0) snoozeCategoryImpl(item.category, durationMs);
+            if (item.category && isFin(durationMs) && durationMs > 0) snoozeCategoryImpl(item.category, durationMs);
             this.dismiss(id, "snooze");
             const snoozeKey = `snooze:${id}:${Date.now()}`;
-            timers.set(snoozeKey, window.setTimeout(() => {
+            timers.set(snoozeKey, getW().setTimeout(() => {
                 timers.delete(snoozeKey);
                 if (harmonizerDisposed) return;
                 if (item.category) clearCategorySnoozeImpl(item.category);
-                this.post({ ...item, id: `snoozed_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, createdAt: Date.now(), startupDigest: false, title: item.title ? `[稍后提醒] ${item.title}` : undefined });
+                this.post({ ...item, id: `snoozed_${Date.now()}_${rid()}`, createdAt: Date.now(), startupDigest: false, title: item.title ? `[稍后提醒] ${item.title}` : undefined });
             }, durationMs));
         },
 
@@ -2181,22 +2189,22 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
             harmonizerDisposed = true;
             if (unregisterNoticeSurface) { unregisterNoticeSurface(); unregisterNoticeSurface = null; }
             try {
-                const wBus = window as any, bus = wBus.__LV_SNACK_BUS__, bridge = wBus.__LV_SNACK_BRIDGE__;
+                const wBus = getW() as any, bus = wBus.__LV_SNACK_BUS__, bridge = wBus.__LV_SNACK_BRIDGE__;
                 if (bus) { bus.subs.delete(snackHandler); if (bus.subs.size === 0 && bus.boxObs) { try { bus.boxObs.disconnect(); } catch { /* ignore */ } bus.boxObs = null; } }
                 if (bridge) { bridge.attachSubs.delete(tryAttachSnackObserver); if (bridge.attachSubs.size === 0 && bridge.obs) { try { bridge.obs.disconnect(); } catch { /* ignore */ } bridge.obs = null; } }
             } catch { /* ignore */ }
             try { harmonizerDisposer?.(); } catch { /* ignore */ } harmonizerDisposer = undefined;
             try { aiProgressSuppressorDisposer?.(); } catch { /* ignore */ } aiProgressSuppressorDisposer = undefined;
             timers.forEach((t) => clearTimeout(t)); timers.clear();
-            const dBag = typeof window !== "undefined" ? (window as any).__LV_STARTUP_DIGEST__ : null;
+            const dBag = getW() ? (getW() as any).__LV_STARTUP_DIGEST__ : null;
             if (dBag) {
                 if (dBag.timer) { clearTimeout(dBag.timer); dBag.timer = null; }
-                if (Array.isArray(dBag.items)) dBag.items.length = 0;
+                if (isArr(dBag.items)) dBag.items.length = 0;
             }
             teardownAvoidanceWatchers();
-            if (typeof window !== "undefined" && (window as any).__LV_SYNC_NOTICE_AVOIDANCE__ === syncNoticeHostAvoidance) delete (window as any).__LV_SYNC_NOTICE_AVOIDANCE__;
+            if (getW() && (getW() as any).__LV_SYNC_NOTICE_AVOIDANCE__ === syncNoticeHostAvoidance) delete (getW() as any).__LV_SYNC_NOTICE_AVOIDANCE__;
             hostEl?.remove(); hostEl = null;
-            if (window.__LV_NOTICE_HUB__ === this) delete window.__LV_NOTICE_HUB__;
+            if (getW().__LV_NOTICE_HUB__ === this) delete getW().__LV_NOTICE_HUB__;
         }
     };
 
@@ -2204,7 +2212,7 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
 
     const extractSnackbarText = (el: HTMLElement): string => {
         try {
-            const c = typeof el.querySelector === "function" ? el.querySelector<HTMLElement>(".b3-snackbar__content") : null;
+            const c = isFn(el.querySelector) ? el.querySelector<HTMLElement>(".b3-snackbar__content") : null;
             const raw = c ? (c.innerText || c.textContent || "") : (el.innerText || el.textContent || "");
             return raw.trim();
         } catch {
@@ -2214,7 +2222,7 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
 
     const isSnackbarError = (el: HTMLElement): boolean => {
         try {
-            return Boolean(el.classList && typeof el.classList.contains === "function" && el.classList.contains("b3-snackbar--error"));
+            return Boolean(el.classList && isFn(el.classList.contains) && el.classList.contains("b3-snackbar--error"));
         } catch {
             return false;
         }
@@ -2270,14 +2278,14 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
         for (const m of muts) {
             m.addedNodes?.forEach?.((n) => {
                 const el = n as HTMLElement;
-                if (!el || typeof el.classList?.contains !== "function") {
+                if (!el || !isFn(el.classList?.contains)) {
                     updateNativeSnackbar(n);
                     return;
                 }
                 if (el.classList.contains("b3-snackbar")) {
                     recordNativeSnackbar(el);
                 } else {
-                    if (typeof el.querySelectorAll === "function") {
+                    if (isFn(el.querySelectorAll)) {
                         const nested = el.querySelectorAll<HTMLElement>(".b3-snackbar");
                         if (nested.length > 0) {
                             nested.forEach((sn) => recordNativeSnackbar(sn));
@@ -2300,7 +2308,7 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
         if (!box) return false;
         try {
             box.querySelectorAll?.<HTMLElement>(".b3-snackbar").forEach((el) => recordNativeSnackbar(el));
-            const wBus = window as any, bus = (wBus.__LV_SNACK_BUS__ ||= { boxObs: null, subs: new Set() });
+            const wBus = getW() as any, bus = (wBus.__LV_SNACK_BUS__ ||= { boxObs: null, subs: new Set() });
             if (!bus.boxObs) {
                 bus.boxObs = new MutationObserver((muts: MutationRecord[]) => { for (const fn of bus.subs) try { fn(muts); } catch { /* ignore */ } });
                 bus.boxObs.observe(box, { childList: true, subtree: true, characterData: true });
@@ -2312,7 +2320,7 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
 
     if (DOC && typeof MutationObserver === "function" && !tryAttachSnackObserver() && document.body) {
         try {
-            const wBus = window as any, bridge = (wBus.__LV_SNACK_BRIDGE__ ||= { obs: null, attachSubs: new Set() });
+            const wBus = getW() as any, bridge = (wBus.__LV_SNACK_BRIDGE__ ||= { obs: null, attachSubs: new Set() });
             bridge.attachSubs.add(tryAttachSnackObserver);
             if (!bridge.obs) {
                 bridge.obs = new MutationObserver(() => {
@@ -2399,7 +2407,7 @@ function getNodeHub(callerPlugin: string): LvNoticeHub {
             dismiss() {},
             snooze(id: string, durationMs: number) {
                 const item = nodeHistoryList.find((p) => p.id === id);
-                if (item?.category && Number.isFinite(durationMs) && durationMs > 0) snoozeCategoryImpl(item.category, durationMs);
+                if (item?.category && isFin(durationMs) && durationMs > 0) snoozeCategoryImpl(item.category, durationMs);
             },
             ...createSharedMuteHubMethods(),
             getHistory() { return [...nodeHistoryList]; },
@@ -2416,26 +2424,26 @@ function getNodeHub(callerPlugin: string): LvNoticeHub {
 }
 
 function getHub(callerPlugin = "小驴"): LvNoticeHub {
-    if (typeof window === "undefined" || !DOC) {
+    if (!getW() || !DOC) {
         return getNodeHub(callerPlugin);
     }
 
     installDiagErrorCapture();
 
-    if (window.__LV_NOTICE_HUB__) {
-        if (window.__LV_NOTICE_HUB__.version < PROTOCOL_VERSION) {
+    if (getW().__LV_NOTICE_HUB__) {
+        if (getW().__LV_NOTICE_HUB__.version < PROTOCOL_VERSION) {
             try {
-                window.__LV_NOTICE_HUB__.destroy();
+                getW().__LV_NOTICE_HUB__.destroy();
             } catch { /* ignore */ }
             const newHub = createCoordinator(callerPlugin);
-            window.__LV_NOTICE_HUB__ = newHub;
+            getW().__LV_NOTICE_HUB__ = newHub;
             return newHub;
         }
-        return window.__LV_NOTICE_HUB__;
+        return getW().__LV_NOTICE_HUB__;
     }
 
     const hub = createCoordinator(callerPlugin);
-    window.__LV_NOTICE_HUB__ = hub;
+    getW().__LV_NOTICE_HUB__ = hub;
     return hub;
 }
 
@@ -2444,20 +2452,20 @@ function getHub(callerPlugin = "小驴"): LvNoticeHub {
 /* ========================================================================= */
 
 function getSurfaceTierPriority(h: LvSurfaceHandle): number {
-    if (typeof h?.priority === "number" && Number.isFinite(h.priority)) return h.priority;
+    if (isNum(h?.priority) && isFin(h.priority)) return h.priority;
     if (h?.layer === "notice-card" || h?.type === "card" || h?.id === "lv-notice-active-card") return 100;
     return 200;
 }
 
 function getSurfaceStack(): LvSurfaceHandle[] {
-    if (typeof window === "undefined") return [];
-    if (!window.__LV_SURFACE_STACK__) {
-        window.__LV_SURFACE_STACK__ = [];
+    if (!getW()) return [];
+    if (!getW().__LV_SURFACE_STACK__) {
+        getW().__LV_SURFACE_STACK__ = [];
 
-        window.addEventListener("keydown", (e: KeyboardEvent) => {
+        getW().addEventListener("keydown", (e: KeyboardEvent) => {
             if (e.isComposing || e.keyCode === 229) return;
             if (e.key !== "Escape") return;
-            if (!window.__LV_SURFACE_STACK__?.length) return;
+            if (!getW().__LV_SURFACE_STACK__?.length) return;
             if (lvSurfaceStack.dismissTop()) {
                 e.preventDefault();
                 e.stopPropagation();
@@ -2465,7 +2473,7 @@ function getSurfaceStack(): LvSurfaceHandle[] {
             }
         }, true);
     }
-    return window.__LV_SURFACE_STACK__;
+    return getW().__LV_SURFACE_STACK__;
 }
 
 export const lvSurfaceStack = {
@@ -2523,11 +2531,11 @@ function getNodeTicker(callerPlugin: string): LvTickerHub {
 }
 
 function getTicker(callerPlugin = "小驴"): LvTickerHub {
-    if (typeof window === "undefined") return getNodeTicker(callerPlugin);
-    if (window.__LV_TICKER__ && window.__LV_TICKER__.version >= PROTOCOL_VERSION) return window.__LV_TICKER__;
+    if (!getW()) return getNodeTicker(callerPlugin);
+    if (getW().__LV_TICKER__ && getW().__LV_TICKER__.version >= PROTOCOL_VERSION) return getW().__LV_TICKER__;
     let migratedSubs: Array<[string, LvTickerSubscription]> = [], migratedDateCross: Array<[string, (todayKey: string) => void]> = [];
-    if (window.__LV_TICKER__) {
-        const old = window.__LV_TICKER__ as any;
+    if (getW().__LV_TICKER__) {
+        const old = getW().__LV_TICKER__ as any;
         try { const snap = old._snapshot?.(); if (snap) { migratedSubs = snap.subs; migratedDateCross = snap.dateCross; } } catch { /* ignore */ }
         try { old.destroy(); } catch { /* ignore */ }
     }
@@ -2538,34 +2546,34 @@ function getTicker(callerPlugin = "小驴"): LvTickerHub {
         if (today !== lastDay) { lastDay = today; dcSubs.forEach((cb) => { try { cb(today); } catch (e) { console.error("[LvTicker]", e); } }); }
         subs.forEach((s) => { if (nowTs - s.lastRun >= s.intervalMs - 500) { s.lastRun = nowTs; try { void s.callback(now); } catch (e) { console.error(`[LvTicker] Subscriber ${s.plugin}/${s.id} error:`, e); } } });
     };
-    const setupTimer = (ms: number) => { if (timerId !== null) clearInterval(timerId); timerId = window.setInterval(tick, ms); };
+    const setupTimer = (ms: number) => { if (timerId !== null) clearInterval(timerId); timerId = getW().setInterval(tick, ms); };
     setupTimer(10000);
     const onVis = () => { if (!DOC) return; if (document.hidden) setupTimer(60000); else { setupTimer(10000); tick(); } };
-    if (DOC && typeof document.addEventListener === "function") document.addEventListener("visibilitychange", onVis);
+    if (DOC && isFn(document.addEventListener)) document.addEventListener("visibilitychange", onVis);
     const rm = (m: Map<string, any>, id: string) => { m.delete(id); if (subs.size === 0 && dcSubs.size === 0) tickerHub.destroy(); };
     const tickerHub: LvTickerHub & { _snapshot?: () => any; _removeSub?: (id: string) => void; _removeDateCross?: (id: string) => void } = {
         version: PROTOCOL_VERSION, hostPlugin: callerPlugin,
         subscribe(plugin, intervalMs, callback) {
             const id = mkNid("sub");
             subs.set(id, { id, plugin, intervalMs: Math.max(5000, intervalMs), lastRun: Date.now(), callback });
-            return () => { const a = (window as any)?.__LV_TICKER__; if (a?._removeSub) a._removeSub(id); else rm(subs, id); };
+            return () => { const a = (getW() as any)?.__LV_TICKER__; if (a?._removeSub) a._removeSub(id); else rm(subs, id); };
         },
         onDateCross(plugin, cb) {
             const id = mkNid(`dc_${plugin}`);
             dcSubs.set(id, cb);
-            return () => { const a = (window as any)?.__LV_TICKER__; if (a?._removeDateCross) a._removeDateCross(id); else rm(dcSubs, id); };
+            return () => { const a = (getW() as any)?.__LV_TICKER__; if (a?._removeDateCross) a._removeDateCross(id); else rm(dcSubs, id); };
         },
         _snapshot: () => ({ subs: Array.from(subs.entries()), dateCross: Array.from(dcSubs.entries()) }),
         _removeSub: (id) => rm(subs, id),
         _removeDateCross: (id) => rm(dcSubs, id),
         destroy() {
             if (timerId !== null) { clearInterval(timerId); timerId = null; }
-            if (DOC && typeof document.removeEventListener === "function") document.removeEventListener("visibilitychange", onVis);
+            if (DOC && isFn(document.removeEventListener)) document.removeEventListener("visibilitychange", onVis);
             subs.clear(); dcSubs.clear();
-            if (window.__LV_TICKER__ === this) delete window.__LV_TICKER__;
+            if (getW().__LV_TICKER__ === this) delete getW().__LV_TICKER__;
         }
     };
-    return (window.__LV_TICKER__ = tickerHub);
+    return (getW().__LV_TICKER__ = tickerHub);
 }
 
 export const lvTicker = {
@@ -2606,7 +2614,7 @@ const getLockTokenMap = (): Map<string, Set<string>> => sharedWinSlot("__LV_ACTI
 
 async function runWithCrossWindowMutex<T>(ns: string, key: string, task: (ctx?: { token: string }) => Promise<T>, opts?: number | LvLockOptions, inWinMap?: Map<string, Promise<unknown>>): Promise<T> {
     if (!key) return task();
-    const o: LvLockOptions = typeof opts === "number" ? { timeoutMs: opts } : (opts || {});
+    const o: LvLockOptions = isNum(opts) ? { timeoutMs: opts } : (opts || {});
     const timeoutMs = o.timeoutMs ?? 20000, fullKey = `${ns}:${key}`;
     const als = getLockAls(), alsSet = als?.getStore?.(), tokMap = getLockTokenMap(), tokSet = tokMap.get(fullKey);
     if (alsSet?.has(fullKey) || lockSyncStack.includes(fullKey) || (o.reentrantToken && tokSet?.has(o.reentrantToken))) {
@@ -2669,17 +2677,17 @@ async function runWithCrossWindowMutex<T>(ns: string, key: string, task: (ctx?: 
             if (aborted || ac?.signal?.aborted) { try { bc?.close?.(); } catch { /* ignore */ } throw waitErr(); }
             await new Promise<void>((res) => {
                 let d = false;
-                const done = () => { if (d) return; d = true; clearTimeout(pt); try { bc?.removeEventListener?.("message", wake); } catch { /* ignore */ } try { if (typeof window !== "undefined") window.removeEventListener?.("storage", wake); } catch { /* ignore */ } ac?.signal?.removeEventListener?.("abort", done); res(); };
+                const done = () => { if (d) return; d = true; clearTimeout(pt); try { bc?.removeEventListener?.("message", wake); } catch { /* ignore */ } try { if (getW()) getW().removeEventListener?.("storage", wake); } catch { /* ignore */ } ac?.signal?.removeEventListener?.("abort", done); res(); };
                 const wake = (ev: any) => { if (!(ev?.data?.k || ev?.key) || (ev?.data?.k || ev?.key) === lKey) done(); };
                 const pt = setTimeout(done, 35);
                 try { bc?.addEventListener?.("message", wake); } catch { /* ignore */ }
-                try { if (typeof window !== "undefined") window.addEventListener?.("storage", wake); } catch { /* ignore */ }
+                try { if (getW()) getW().addEventListener?.("storage", wake); } catch { /* ignore */ }
                 ac?.signal?.addEventListener?.("abort", done, { once: true });
             });
         }
         clrW();
-        const si = typeof setInterval === "function" ? setInterval : (typeof window !== "undefined" && typeof window.setInterval === "function" ? window.setInterval.bind(window) : null);
-        const ci = typeof clearInterval === "function" ? clearInterval : (typeof window !== "undefined" && typeof window.clearInterval === "function" ? window.clearInterval.bind(window) : null);
+        const si = typeof setInterval === "function" ? setInterval : (getW() && isFn(getW().setInterval) ? getW().setInterval.bind(getW()) : null);
+        const ci = typeof clearInterval === "function" ? clearInterval : (getW() && isFn(getW().clearInterval) ? getW().clearInterval.bind(getW()) : null);
         const renew = ls && si ? si(() => { try { if (JSON.parse(ls.getItem(lKey) || "{}").owner === token) ls.setItem(lKey, JSON.stringify({ owner: token, exp: Date.now() + ttl })); } catch { /* ignore */ } }, Math.max(1000, Math.floor(ttl / 3))) : undefined;
         cleanupCross = () => {
             if (renew !== undefined && ci) try { ci(renew); } catch { /* ignore */ }
@@ -2738,7 +2746,7 @@ export function getNotifyFocusUntil(): number {
     if (!ls) return 0;
     try {
         const n = Number(ls.getItem(NOTIFY_FOCUS_KEY));
-        return Number.isFinite(n) && n > 0 ? n : 0;
+        return isFin(n) && n > 0 ? n : 0;
     } catch { return 0; }
 }
 
@@ -2772,7 +2780,7 @@ export function clearNotifyFocus(): void {
     refreshEntryFocusState();
 }
 
-const mkNid = (p: string) => `${p}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+const mkNid = (p: string) => `${p}_${Date.now()}_${rid()}`;
 let lastInlineTip = { text: "", at: 0 };
 export const lvNotify = {
     setFocusUntil: setNotifyFocusUntil, clearFocus: clearNotifyFocus, isFocusActive: isNotifyFocusActive, getFocusUntil: getNotifyFocusUntil,
@@ -2797,7 +2805,7 @@ export const lvNotify = {
         setTimeout(() => { target.classList.remove("lv-inline-feedback-active", sc); if (orig !== null) target.setAttribute("title", orig); else target.removeAttribute("title"); }, 1000);
         if (tipText) {
             try {
-                if (typeof isMobileFrontend === "function" && isMobileFrontend()) {
+                if (isFn(isMobileFrontend) && isMobileFrontend()) {
                     const id = mkNid("cap");
                     getHub("提示").post({ id, mode: "capsule", source: "提示", message: tipText, duration: 1600, level: isSuccess ? "success" : "error", createdAt: Date.now(), repeatCount: 1 });
                 }
@@ -2806,14 +2814,14 @@ export const lvNotify = {
         }
     },
     silent: (o: SilentNoticeOptions): void => getHub(o.source).post({ id: mkNid("sil"), mode: "silent", source: o.source, category: o.category, message: o.message, level: o.level || "info", createdAt: Date.now(), repeatCount: 1 }),
-    dismiss: (id: string, reason: LvNoticeDismissReason = "user") => window.__LV_NOTICE_HUB__?.dismiss(id, reason),
-    snooze: (id: string, ms: number) => window.__LV_NOTICE_HUB__?.snooze(id, ms),
-    flushStartupDigest: () => window.__LV_NOTICE_HUB__?.flushStartupDigest?.(),
+    dismiss: (id: string, reason: LvNoticeDismissReason = "user") => getW().__LV_NOTICE_HUB__?.dismiss(id, reason),
+    snooze: (id: string, ms: number) => getW().__LV_NOTICE_HUB__?.snooze(id, ms),
+    flushStartupDigest: () => getW().__LV_NOTICE_HUB__?.flushStartupDigest?.(),
     onMuteChanged: (cb: (detail: { category: string; action: "mute" | "clear"; until?: number }) => void): () => void => {
         if (!hasWindowEvents()) return () => {};
         const h = (e: Event) => { try { cb((e as CustomEvent).detail); } catch { /* ignore */ } };
-        window.addEventListener(MUTE_EVT, h);
-        return () => window.removeEventListener(MUTE_EVT, h);
+        getW().addEventListener(MUTE_EVT, h);
+        return () => getW().removeEventListener(MUTE_EVT, h);
     },
     snoozeCategory: (c: string, ms: number) => { snoozeCategoryImpl(c, ms); (getHub() as any).snoozeCategory?.(c, ms); },
     isCategorySnoozed: isCategorySnoozedImpl, clearCategorySnooze: clearCategorySnoozeImpl,
@@ -2824,12 +2832,12 @@ export const lvNotify = {
     clearCategoryMute: (c: string) => { const h = getHub(); if (h.clearCategoryMute) h.clearCategoryMute(c); else clearCategoryMuteImpl(c); },
     getMutedCategories: () => { const h = getHub(); return h.getMutedCategories ? h.getMutedCategories() : getMutedCategoriesImpl(); },
     registerPlugin: (p: string, cb: () => void = () => {}) => getHub(p).registerPlugin(p, cb),
-    getHistory: (): LvNoticePacket[] => (typeof window !== "undefined" && DOC) ? (window.__LV_NOTICE_HUB__ ? (window.__LV_NOTICE_HUB__.getHistory?.() ?? []) : loadTodayNoticeHistory()) : (getHub().getHistory?.() ?? []),
+    getHistory: (): LvNoticePacket[] => (getW() && DOC) ? (getW().__LV_NOTICE_HUB__ ? (getW().__LV_NOTICE_HUB__.getHistory?.() ?? []) : loadTodayNoticeHistory()) : (getHub().getHistory?.() ?? []),
     clearHistory: () => getHub().clearHistory?.(), markAllRead: () => getHub().markAllRead?.(),
     markRead(id: string): void { if (!id) return; const h = getHub(); if (h.markRead) h.markRead(id); else { const t = (h.getHistory?.() ?? []).find((p) => p.id === id); if (t) t.read = true; } },
     getUnreadCount: (): number => {
-        if (typeof window !== "undefined" && DOC) {
-            const h = window.__LV_NOTICE_HUB__;
+        if (getW() && DOC) {
+            const h = getW().__LV_NOTICE_HUB__;
             return h ? (h.getUnreadCount?.() ?? h.getHistory?.().filter((p) => !p.read).length ?? 0) : loadTodayNoticeHistory().filter((p) => !p.read).length;
         }
         const h = getHub(); return h.getUnreadCount?.() ?? h.getHistory?.().filter((p) => !p.read).length ?? 0;
@@ -2848,16 +2856,16 @@ let pendingLegacySharedMigration: { key: string; promise: Promise<{ ok: boolean;
 
 function hasPersistedSharedSecretInHost(): boolean {
     try {
-        const w = typeof window !== "undefined" ? (window as any) : getGlobal();
+        const w = getW() ? (getW() as any) : getGlobal();
         const pluginReader = w?.__LV_SECRET_PLUGIN__ || w?.__LV_HOST_API__?.plugin;
-        if (pluginReader && typeof pluginReader.getSecret === "function") {
+        if (pluginReader && isFn(pluginReader.getSecret)) {
             const k = String(pluginReader.getSecret(SHARED_SECRET_SLOT) || "").trim();
             if (k.length > 3) return true;
         }
         const items = w?.siyuan?.config?.secrets?.items;
-        if (Array.isArray(items)) {
+        if (isArr(items)) {
             const hit = items.find((it: any) => it && (it.name === SHARED_SECRET_SLOT || it.key === SHARED_SECRET_SLOT));
-            if (hit && typeof hit.value === "string" && hit.value.trim().length > 3) return true;
+            if (hit && isStr(hit.value) && hit.value.trim().length > 3) return true;
         }
     } catch { /* ignore */ }
     return false;
@@ -2877,8 +2885,8 @@ function scrubLegacyAiKeyInStorage(matchKey?: string): void {
         const curRaw = localStorage.getItem(AI_STORAGE_KEY);
         if (!curRaw) return;
         const curObj = JSON.parse(curRaw);
-        if (!curObj || typeof curObj !== "object") return;
-        if (matchKey !== undefined && (typeof curObj.apiKey !== "string" || curObj.apiKey.trim() !== matchKey)) return;
+        if (!curObj || !isObj(curObj)) return;
+        if (matchKey !== undefined && (!isStr(curObj.apiKey) || curObj.apiKey.trim() !== matchKey)) return;
         const { apiKey: _s, ...restCur } = curObj;
         localStorage.setItem(AI_STORAGE_KEY, JSON.stringify({ ...restCur, hasSecret: true, secretSlot: SHARED_SECRET_SLOT }));
     } catch { /* ignore */ }
@@ -2899,20 +2907,20 @@ function resolveSharedSecretFromHost(source?: string): string {
     if (source && !isLvPluginSharedKeyAllowed(source)) return "";
     if (inMemorySharedApiKey && inMemorySharedApiKey.trim()) return inMemorySharedApiKey.trim();
     try {
-        const w = typeof window !== "undefined" ? (window as any) : getGlobal();
-        if (typeof w?.resolveTier2ApiKey === "function") {
+        const w = getW() ? (getW() as any) : getGlobal();
+        if (isFn(w?.resolveTier2ApiKey)) {
             const k = String(w.resolveTier2ApiKey() || "").trim();
             if (k) return k;
         }
         const pluginReader = w?.__LV_SECRET_PLUGIN__ || w?.__LV_HOST_API__?.plugin;
-        if (pluginReader && typeof pluginReader.getSecret === "function") {
+        if (pluginReader && isFn(pluginReader.getSecret)) {
             const k = String(pluginReader.getSecret(SHARED_SECRET_SLOT) || "").trim();
             if (k) return k;
         }
         const items = w?.siyuan?.config?.secrets?.items;
-        if (Array.isArray(items)) {
+        if (isArr(items)) {
             const hit = items.find((it: any) => it && (it.name === SHARED_SECRET_SLOT || it.key === SHARED_SECRET_SLOT));
-            if (hit && typeof hit.value === "string" && hit.value.trim()) return hit.value.trim();
+            if (hit && isStr(hit.value) && hit.value.trim()) return hit.value.trim();
         }
     } catch { /* ignore */ }
     return "";
@@ -2921,8 +2929,8 @@ function resolveSharedSecretFromHost(source?: string): string {
 function persistSecretToSiyuanSlot(val: string): Promise<{ ok: boolean; reason?: string }> {
     const trimmed = val.trim();
     inMemorySharedApiKey = trimmed;
-    const w = typeof window !== "undefined" ? (window as any) : null;
-    if (w && typeof w.saveTier2SecretToHost === "function") {
+    const w = getW() ? (getW() as any) : null;
+    if (w && isFn(w.saveTier2SecretToHost)) {
         return w.saveTier2SecretToHost(trimmed);
     }
     if (typeof fetch !== "function" || w?.siyuan?.isReadOnly === true || w?.isReadOnly === true || w?.isAdmin === false) {
@@ -2930,7 +2938,7 @@ function persistSecretToSiyuanSlot(val: string): Promise<{ ok: boolean; reason?:
     }
     const task = sharedSecretQueue.catch(() => {}).then(async () => {
         const aiChunk = await loadLvKitChunk(CK_AI).catch((): any => null);
-        if (aiChunk && typeof aiChunk.persistSecretToSiyuanSlot === "function") {
+        if (aiChunk && isFn(aiChunk.persistSecretToSiyuanSlot)) {
             return await aiChunk.persistSecretToSiyuanSlot(trimmed);
         }
         return { ok: false, reason: "ai_hub_chunk_unavailable" };
@@ -2940,7 +2948,7 @@ function persistSecretToSiyuanSlot(val: string): Promise<{ ok: boolean; reason?:
 }
 
 function getAiHub(): LvAiGatewayHub {
-    if (typeof window === "undefined") {
+    if (!getW()) {
         return {
             version: PROTOCOL_VERSION,
             setConfig: (cfg) => { fallbackAiConfig = cfg; },
@@ -2949,8 +2957,8 @@ function getAiHub(): LvAiGatewayHub {
         };
     }
 
-    if (window.__LV_AI_GATEWAY__ && window.__LV_AI_GATEWAY__.version >= PROTOCOL_VERSION) {
-        return window.__LV_AI_GATEWAY__;
+    if (getW().__LV_AI_GATEWAY__ && getW().__LV_AI_GATEWAY__.version >= PROTOCOL_VERSION) {
+        return getW().__LV_AI_GATEWAY__;
     }
 
     function readRouterUserCustomFallback(): LvAiConfig | null {
@@ -2960,9 +2968,9 @@ function getAiHub(): LvAiGatewayHub {
             if (!routerRaw) return null;
             const parsed = JSON.parse(routerRaw);
             const uc = parsed?.userCustom;
-            if (!uc || typeof uc !== "object") return null;
-            const ep = typeof uc.baseUrl === "string" ? uc.baseUrl.trim() : "";
-            const mdl = typeof uc.model === "string" ? uc.model.trim() : "";
+            if (!uc || !isObj(uc)) return null;
+            const ep = isStr(uc.baseUrl) ? uc.baseUrl.trim() : "";
+            const mdl = isStr(uc.model) ? uc.model.trim() : "";
             const hasSec = hasPersistedSharedSecretInHost() || uc.hasSecret === true;
             if (!ep && !mdl && !hasSec) return null;
             return {
@@ -2993,7 +3001,7 @@ function getAiHub(): LvAiGatewayHub {
         const targetUrl = endpoint.endsWith("/chat/completions") ? endpoint : `${endpoint}/chat/completions`;
         const model = opts.model || cfg?.model || routerFallback?.model || "deepseek-chat";
         const aiChunk = await loadLvKitChunk(CK_AI);
-        const runFn = typeof aiChunk.queueAiChatRequest === "function" ? aiChunk.queueAiChatRequest : aiChunk.executeAiChatRequest;
+        const runFn = isFn(aiChunk.queueAiChatRequest) ? aiChunk.queueAiChatRequest : aiChunk.executeAiChatRequest;
         return await runFn({
             targetUrl, apiKey, model, messages: opts.messages,
             temperature: opts.temperature ?? cfg?.temperature ?? 0.7,
@@ -3006,14 +3014,14 @@ function getAiHub(): LvAiGatewayHub {
         version: PROTOCOL_VERSION,
         setConfig(cfg: LvAiConfig) {
             try {
-                const rawKey = typeof cfg?.apiKey === "string" ? cfg.apiKey.trim() : "";
+                const rawKey = isStr(cfg?.apiKey) ? cfg.apiKey.trim() : "";
                 let existingLegacyKey = "";
                 if (!rawKey && typeof localStorage !== "undefined") {
                     try {
                         const prevRaw = localStorage.getItem(AI_STORAGE_KEY);
                         if (prevRaw) {
                             const prevParsed = JSON.parse(prevRaw);
-                            if (prevParsed && typeof prevParsed === "object" && typeof prevParsed.apiKey === "string") {
+                            if (prevParsed && isObj(prevParsed) && isStr(prevParsed.apiKey)) {
                                 existingLegacyKey = prevParsed.apiKey.trim();
                             }
                         }
@@ -3057,8 +3065,8 @@ function getAiHub(): LvAiGatewayHub {
                     const raw = localStorage.getItem(AI_STORAGE_KEY);
                     if (raw) {
                         const parsed = JSON.parse(raw);
-                        if (parsed && typeof parsed === "object") {
-                            const legacyKey = typeof parsed.apiKey === "string" ? parsed.apiKey.trim() : "";
+                        if (parsed && isObj(parsed)) {
+                            const legacyKey = isStr(parsed.apiKey) ? parsed.apiKey.trim() : "";
                             if (legacyKey) {
                                 inMemorySharedApiKey = legacyKey;
 
@@ -3092,7 +3100,7 @@ function getAiHub(): LvAiGatewayHub {
         }
     };
 
-    window.__LV_AI_GATEWAY__ = aiHub;
+    getW().__LV_AI_GATEWAY__ = aiHub;
     return aiHub;
 }
 
@@ -3118,9 +3126,9 @@ export const lvAi = {
 let fallbackActivityHub: LvActivityStreamHub | null = null;
 
 function getActivityHub(): LvActivityStreamHub {
-    const hasWin = typeof window !== "undefined";
-    if (hasWin && window.__LV_ACTIVITY_STREAM__ && window.__LV_ACTIVITY_STREAM__.version >= PROTOCOL_VERSION) {
-        return window.__LV_ACTIVITY_STREAM__;
+    const hasWin = getW();
+    if (hasWin && getW().__LV_ACTIVITY_STREAM__ && getW().__LV_ACTIVITY_STREAM__.version >= PROTOCOL_VERSION) {
+        return getW().__LV_ACTIVITY_STREAM__;
     }
     if (!hasWin && fallbackActivityHub) return fallbackActivityHub;
 
@@ -3139,9 +3147,9 @@ function getActivityHub(): LvActivityStreamHub {
     try {
         const raw = activityLs?.getItem(ACTIVITY_STORE_KEY);
         const parsed: any = raw ? JSON.parse(raw) : null;
-        if (parsed && parsed.date === lastDateKey && Array.isArray(parsed.items)) {
+        if (parsed && parsed.date === lastDateKey && isArr(parsed.items)) {
             for (const it of parsed.items.slice(-1000)) {
-                if (!it || typeof it.id !== "string" || typeof it.timestamp !== "number") continue;
+                if (!it || !isStr(it.id) || !isNum(it.timestamp)) continue;
                 todayActivities.push({ ...it, source: String(it.source || ""), title: String(it.title || ""), timeStr: String(it.timeStr || "") } as LvActivityRecord);
             }
         } else if (raw) {
@@ -3160,7 +3168,7 @@ function getActivityHub(): LvActivityStreamHub {
 
     if (hasWin) {
         try {
-            const wAct = window as unknown as { __LV_ACTIVITY_TICKER_OFF__?: (() => void) | null };
+            const wAct = getW() as unknown as { __LV_ACTIVITY_TICKER_OFF__?: (() => void) | null };
             try { wAct.__LV_ACTIVITY_TICKER_OFF__?.(); } catch { /* ignore */ }
             wAct.__LV_ACTIVITY_TICKER_OFF__ = lvTicker.onDateCross("lv-activity", (newDay) => {
                 lastDateKey = newDay;
@@ -3177,7 +3185,7 @@ function getActivityHub(): LvActivityStreamHub {
             checkAndResetDay();
             const record: LvActivityRecord = {
                 ...item,
-                id: `act_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+                id: `act_${Date.now()}_${rid(5)}`,
                 timestamp: now.getTime(),
                 timeStr: `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`,
             };
@@ -3202,7 +3210,7 @@ function getActivityHub(): LvActivityStreamHub {
         }
     };
 
-    if (hasWin) window.__LV_ACTIVITY_STREAM__ = activityHub;
+    if (hasWin) getW().__LV_ACTIVITY_STREAM__ = activityHub;
     else fallbackActivityHub = activityHub;
     return activityHub;
 }
@@ -3260,10 +3268,10 @@ const backupRegistry = new Map<string, BackupProvider>();
 let localBackupHub: LvBackupHub | null = null;
 
 function getSharedRegistry<T>(key: string, local: Map<string, T>): Map<string, T> {
-    if (typeof window === "undefined") return local;
-    const host = window as unknown as Record<string, unknown>;
+    if (!getW()) return local;
+    const host = getW() as unknown as Record<string, unknown>;
     const existing = host[key] as Map<string, T> | undefined;
-    if (existing && typeof existing.get === "function" && typeof existing.set === "function") return existing;
+    if (existing && isFn(existing.get) && isFn(existing.set)) return existing;
     host[key] = local;
     return local;
 }
@@ -3278,7 +3286,7 @@ const BACKUP_SOURCE_RE = /^lv-compass:(?:export|restore)$/;
 const backupGestureTokens = new Map<string, { source: string; expiresAt: number }>();
 
 function createBackupToken(): string {
-    const random = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+    const random = typeof crypto !== "undefined" && isFn(crypto.randomUUID)
         ? crypto.randomUUID()
         : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
     return `lvb-${random}`;
@@ -3343,7 +3351,7 @@ function getBackupHub(): LvBackupHub {
     };
 
     localBackupHub = hub;
-    if (typeof window !== "undefined") window.__LV_BACKUP_HUB__ = hub; // informational legacy slot only; never trusted on read
+    if (getW()) getW().__LV_BACKUP_HUB__ = hub; // informational legacy slot only; never trusted on read
     return hub;
 }
 
@@ -3404,7 +3412,7 @@ function loadDiagRing(): LvDiagErrorEntry[] {
     try {
         const raw = localStorage.getItem(DIAG_ERROR_RING_KEY);
         const arr = raw ? JSON.parse(raw) : [];
-        return Array.isArray(arr) ? arr.filter((e) => e && typeof e.message === "string" && !DIAG_BIZ_MSG_RE.test(e.message)).slice(-DIAG_ERROR_RING_MAX) : [];
+        return isArr(arr) ? arr.filter((e) => e && isStr(e.message) && !DIAG_BIZ_MSG_RE.test(e.message)).slice(-DIAG_ERROR_RING_MAX) : [];
     } catch {
         return [];
     }
@@ -3496,15 +3504,15 @@ export function clearRecentDiagErrors(): void {
 let diagCaptureInstalled = false;
 
 function installDiagErrorCapture(): void {
-    if (diagCaptureInstalled || typeof window === "undefined") return;
+    if (diagCaptureInstalled || !getW()) return;
     try {
-        const w = window as unknown as { __LV_DIAG_CAPTURE__?: boolean };
+        const w = getW() as unknown as { __LV_DIAG_CAPTURE__?: boolean };
         if (w.__LV_DIAG_CAPTURE__) {
             diagCaptureInstalled = true;
             return;
         }
         w.__LV_DIAG_CAPTURE__ = true;
-        window.addEventListener("error", (ev) => {
+        getW().addEventListener("error", (ev) => {
             try {
                 const err = ev.error as Error | undefined;
                 pushDiagError({
@@ -3514,12 +3522,12 @@ function installDiagErrorCapture(): void {
                 });
             } catch { /* ignore */ }
         });
-        window.addEventListener("unhandledrejection", (ev) => {
+        getW().addEventListener("unhandledrejection", (ev) => {
             try {
                 const reason = (ev as PromiseRejectionEvent).reason;
                 pushDiagError({
                     source: "unhandledrejection",
-                    message: typeof reason === "string" ? reason : (reason as Error)?.message || String(reason ?? "未知 Promise 拒绝"),
+                    message: isStr(reason) ? reason : (reason as Error)?.message || String(reason ?? "未知 Promise 拒绝"),
                     stack: (reason as Error)?.stack,
                 });
             } catch { /* ignore */ }
@@ -3535,12 +3543,12 @@ function installDiagErrorCapture(): void {
 
 export const lvEcosystem = {
     getDiagnostics(): LvEcosystemDiagnostics {
-        const noticeHub = typeof window !== "undefined" ? window.__LV_NOTICE_HUB__ : undefined;
-        const aiHub = typeof window !== "undefined" ? window.__LV_AI_GATEWAY__ : undefined;
+        const noticeHub = getW() ? getW().__LV_NOTICE_HUB__ : undefined;
+        const aiHub = getW() ? getW().__LV_AI_GATEWAY__ : undefined;
         const aiCfg = aiHub?.getConfig();
-        const activities = typeof window !== "undefined" ? window.__LV_ACTIVITY_STREAM__?.getTodayRecords() ?? [] : [];
+        const activities = getW() ? getW().__LV_ACTIVITY_STREAM__?.getTodayRecords() ?? [] : [];
         const registered = getBackupHub().getRegisteredPlugins?.() ?? [];
-        return { version: PROTOCOL_VERSION, coordinatorHost: noticeHub?.hostPlugin ?? "none", registeredPlugins: registered, todayActivitiesCount: activities.length, hasSharedAiConfig: Boolean(aiCfg?.apiKey || aiCfg?.hasSecret || (typeof window !== "undefined" && (window as any).hasTier2SecretConfigured?.())), sharedAiModel: aiCfg?.model, recentErrorCount: getRecentDiagErrors().length };
+        return { version: PROTOCOL_VERSION, coordinatorHost: noticeHub?.hostPlugin ?? "none", registeredPlugins: registered, todayActivitiesCount: activities.length, hasSharedAiConfig: Boolean(aiCfg?.apiKey || aiCfg?.hasSecret || (getW() && (getW() as any).hasTier2SecretConfigured?.())), sharedAiModel: aiCfg?.model, recentErrorCount: getRecentDiagErrors().length };
     },
     getRecentErrors(): LvDiagErrorEntry[] { return getRecentDiagErrors(); },
     clearRecentErrors(): void { clearRecentDiagErrors(); },
@@ -3620,7 +3628,7 @@ export function getReconciliationWhitelist(): Set<string> {
         const raw = ls?.getItem(RECONCILIATION_WHITELIST_KEY);
         if (raw) {
             const arr = JSON.parse(raw);
-            if (Array.isArray(arr)) return new Set(arr.map((s) => String(s).trim()).filter(Boolean));
+            if (isArr(arr)) return new Set(arr.map((s) => String(s).trim()).filter(Boolean));
         }
     } catch { /* ignore */ }
     return new Set();
@@ -3733,17 +3741,17 @@ const launchpadRegistry = new Map<string, LvLaunchpadItem>();
 let memoryLaunchpadStates: Record<string, "pinned" | "docked" | "hidden"> = {};
 
 function getSharedLaunchpadRegistry(): Map<string, LvLaunchpadItem> {
-    if (typeof window !== "undefined") {
-        if (!window.__LV_LAUNCHPAD_REGISTRY__ || typeof window.__LV_LAUNCHPAD_REGISTRY__.get !== "function") {
-            window.__LV_LAUNCHPAD_REGISTRY__ = launchpadRegistry;
-        } else if (window.__LV_LAUNCHPAD_REGISTRY__ !== launchpadRegistry) {
+    if (getW()) {
+        if (!getW().__LV_LAUNCHPAD_REGISTRY__ || !isFn(getW().__LV_LAUNCHPAD_REGISTRY__.get)) {
+            getW().__LV_LAUNCHPAD_REGISTRY__ = launchpadRegistry;
+        } else if (getW().__LV_LAUNCHPAD_REGISTRY__ !== launchpadRegistry) {
             for (const [k, v] of launchpadRegistry.entries()) {
-                if (!window.__LV_LAUNCHPAD_REGISTRY__.has(k)) {
-                    window.__LV_LAUNCHPAD_REGISTRY__.set(k, v);
+                if (!getW().__LV_LAUNCHPAD_REGISTRY__.has(k)) {
+                    getW().__LV_LAUNCHPAD_REGISTRY__.set(k, v);
                 }
             }
         }
-        return window.__LV_LAUNCHPAD_REGISTRY__;
+        return getW().__LV_LAUNCHPAD_REGISTRY__;
     }
     return launchpadRegistry;
 }
@@ -3752,10 +3760,10 @@ let healingInProgress = false;
 let lastHealTime = 0;
 let lastHealPluginCount = -1;
 function healMissingPluginsFromHost(reg: Map<string, LvLaunchpadItem>): void {
-    if (healingInProgress || typeof window === "undefined") return;
-    const w = window as any;
+    if (healingInProgress || !getW()) return;
+    const w = getW() as any;
     const plugins: any[] = w.siyuan?.ws?.app?.plugins || w.app?.plugins || [];
-    if (!Array.isArray(plugins) || plugins.length === 0) return;
+    if (!isArr(plugins) || plugins.length === 0) return;
     const now = Date.now();
     if (reg.size > 0 && lastHealPluginCount === plugins.length && now - lastHealTime < 2500) return;
     lastHealTime = now;
@@ -3763,17 +3771,17 @@ function healMissingPluginsFromHost(reg: Map<string, LvLaunchpadItem>): void {
     healingInProgress = true;
     try {
         for (const p of plugins) {
-            if (!p || typeof p.name !== "string") continue;
+            if (!p || !isStr(p.name)) continue;
             if (p.isUnloaded || p.unloaded || p.disposing) continue;
             if (reg.has(p.name)) continue;
             try {
-                if (typeof p.syncLaunchpadRegistry === "function") {
+                if (isFn(p.syncLaunchpadRegistry)) {
                     p.syncLaunchpadRegistry();
-                } else if (typeof p.registerLaunchpadEntry === "function") {
+                } else if (isFn(p.registerLaunchpadEntry)) {
                     p.registerLaunchpadEntry();
-                } else if (typeof p.registerLaunchpad === "function") {
+                } else if (isFn(p.registerLaunchpad)) {
                     p.registerLaunchpad();
-                } else if (p.launchpadItem && typeof p.launchpadItem === "object") {
+                } else if (p.launchpadItem && isObj(p.launchpadItem)) {
                     reg.set(p.launchpadItem.id || p.name, p.launchpadItem);
                 }
             } catch { /* 单个插件唤醒异常隔离 */ }
@@ -3797,7 +3805,7 @@ function getLaunchpadStates(): Record<string, "pinned" | "docked" | "hidden"> {
 
                 try {
                     const parsedStates = JSON.parse(raw);
-                    cachedLaunchpadStatesParsed = (parsedStates && typeof parsedStates === "object" && !Array.isArray(parsedStates))
+                    cachedLaunchpadStatesParsed = (parsedStates && isObj(parsedStates) && !isArr(parsedStates))
                         ? parsedStates
                         : null;
                 } catch {
@@ -3822,8 +3830,8 @@ function getLaunchpadTileOrder(): string[] {
         const raw = ls.getItem(LAUNCHPAD_ORDER_STORAGE_KEY);
         if (raw) {
             const parsed = JSON.parse(raw);
-            if (Array.isArray(parsed)) {
-                const clean = parsed.filter((x: unknown): x is string => typeof x === "string" && x.trim().length > 0);
+            if (isArr(parsed)) {
+                const clean = parsed.filter((x: unknown): x is string => isStr(x) && x.trim().length > 0);
                 memoryLaunchpadTileOrder = clean;
                 return [...clean];
             }
@@ -3836,7 +3844,7 @@ function saveLaunchpadTileOrder(order: string[]): void {
     const clean: string[] = [];
     const seen = new Set<string>();
     for (const id of order) {
-        if (typeof id === "string" && id.trim() && !seen.has(id)) {
+        if (isStr(id) && id.trim() && !seen.has(id)) {
             seen.add(id);
             clean.push(id);
         }
@@ -3920,7 +3928,7 @@ function saveLaunchpadStates(states: Record<string, "pinned" | "docked" | "hidde
 }
 
 function filterRetiredCompassActions(actions?: string[]): string[] | undefined {
-    if (!Array.isArray(actions)) return actions;
+    if (!isArr(actions)) return actions;
     return actions.filter((act) => {
         const s = String(act || "").trim();
         return s.length > 0 && !/开关动作悬浮球|动作悬浮球|floatingball|exoskeleton|外骨骼/i.test(s);
@@ -3930,19 +3938,19 @@ function filterRetiredCompassActions(actions?: string[]): string[] | undefined {
 let fallbackLaunchpadHub: LvLaunchpadHub | null = null;
 
 function getLaunchpadHub(): LvLaunchpadHub {
-    const hasWin = typeof window !== "undefined";
+    const hasWin = getW();
     const sharedRegistry = getSharedLaunchpadRegistry();
 
-    if (hasWin && window.__LV_LAUNCHPAD__ && window.__LV_LAUNCHPAD__.version >= PROTOCOL_VERSION && (window.__LV_LAUNCHPAD__ as any).__v220 === true) {
-        return window.__LV_LAUNCHPAD__;
+    if (hasWin && getW().__LV_LAUNCHPAD__ && getW().__LV_LAUNCHPAD__.version >= PROTOCOL_VERSION && (getW().__LV_LAUNCHPAD__ as any).__v220 === true) {
+        return getW().__LV_LAUNCHPAD__;
     }
     if (!hasWin && fallbackLaunchpadHub) return fallbackLaunchpadHub;
 
-    if (hasWin && window.__LV_LAUNCHPAD__ && typeof window.__LV_LAUNCHPAD__.getItems === "function") {
+    if (hasWin && getW().__LV_LAUNCHPAD__ && isFn(getW().__LV_LAUNCHPAD__.getItems)) {
         try {
-            const prevHub = window.__LV_LAUNCHPAD__ as any;
+            const prevHub = getW().__LV_LAUNCHPAD__ as any;
             const prevItems = prevHub.getItems();
-            if (Array.isArray(prevItems)) for (const prev of prevItems) if (prev?.id && !sharedRegistry.has(prev.id)) { const { state: _s, ...rest } = prev; sharedRegistry.set(prev.id, { ...rest, actions: filterRetiredCompassActions(rest.actions) }); }
+            if (isArr(prevItems)) for (const prev of prevItems) if (prev?.id && !sharedRegistry.has(prev.id)) { const { state: _s, ...rest } = prev; sharedRegistry.set(prev.id, { ...rest, actions: filterRetiredCompassActions(rest.actions) }); }
             try { prevHub.close?.(); prevHub.destroy?.(); } catch { /* ignore */ }
             if (DOC) for (const oid of ["lvLaunchpadDesktopEntry","lvLaunchpadMobileEntry","lv-launchpad-mobile-ball"]) { try { document.getElementById(oid)?.remove(); } catch { /* ignore */ } }
         } catch { /* ignore */ }
@@ -4016,7 +4024,7 @@ function getLaunchpadHub(): LvLaunchpadHub {
             const item = reg.get(id);
             if (!item) return false;
             if (item.onAction) {
-                if (Array.isArray(item.actions) && item.actions.length > 0 && !item.actions.includes(actionName)) return false;
+                if (isArr(item.actions) && item.actions.length > 0 && !item.actions.includes(actionName)) return false;
                 try {
                     const res: unknown = item.onAction(actionName);
                     if (res === false) return false;
@@ -4032,7 +4040,7 @@ function getLaunchpadHub(): LvLaunchpadHub {
 
         open(_mode?: "popover" | "center"): void {
             if (!hasWin) return;
-            window.dispatchEvent(new CustomEvent("lv:launchpad:open", { detail: { mode: _mode || "popover" } }));
+            getW().dispatchEvent(new CustomEvent("lv:launchpad:open", { detail: { mode: _mode || "popover" } }));
             if (_mode === "popover" || (!isMobileFrontend() && _mode !== "center" && DOC && Boolean(document.getElementById("toolbar")))) {
                 openDesktopLaunchpadPopover();
             } else {
@@ -4042,7 +4050,7 @@ function getLaunchpadHub(): LvLaunchpadHub {
 
         close(): void {
             if (!hasWin) return;
-            window.dispatchEvent(new CustomEvent("lv:launchpad:close"));
+            getW().dispatchEvent(new CustomEvent("lv:launchpad:close"));
             closeDesktopLaunchpadPopover();
             closeMobileSheet();
         },
@@ -4070,7 +4078,7 @@ function getLaunchpadHub(): LvLaunchpadHub {
     (hub as any).openDesktopPopover = openDesktopLaunchpadPopover;
     (hub as any).getTodaySummary = () => getTodaySummary(hub.getItems());
     if (hasWin) {
-        window.__LV_LAUNCHPAD__ = hub;
+        getW().__LV_LAUNCHPAD__ = hub;
         healMissingPluginsFromHost(sharedRegistry);
     } else {
         fallbackLaunchpadHub = hub;
@@ -4084,9 +4092,9 @@ function isIsolatedSettingsOrChildWindow(pluginHost?: unknown): boolean {
         return true;
     }
     try {
-        const sy = typeof window !== "undefined" ? (window as unknown as { siyuan?: Record<string, unknown> }).siyuan : undefined;
+        const sy = getW() ? (getW() as unknown as { siyuan?: Record<string, unknown> }).siyuan : undefined;
         if (sy && (sy.isSettingsWindow === true || sy.openInWindow === true)) return true;
-        if (typeof location !== "undefined" && typeof location.search === "string" && /[?&](?:settingsWindow|openInWindow)=true\b/i.test(location.search)) {
+        if (typeof location !== "undefined" && isStr(location.search) && /[?&](?:settingsWindow|openInWindow)=true\b/i.test(location.search)) {
             return true;
         }
     } catch { /* ignore */ }
@@ -4108,8 +4116,8 @@ export const lvLaunchpad = {
     getTodaySummary: () => getTodaySummary(getLaunchpadHub().getItems()),
     isMobileFrontend, ensureMobileEntry, ensureDesktopEntry,
     registerHostApi(api: { openTab?: (opts: any) => any; openMobileFileById?: (app: any, id: string, action?: any) => any; fetchSyncPost?: (url: string, data?: any) => Promise<any>; app?: unknown }) {
-        if (typeof window === "undefined") return;
-        const w = window as any; const prev = w.__LV_HOST_API__ || {};
+        if (!getW()) return;
+        const w = getW() as any; const prev = w.__LV_HOST_API__ || {};
         w.__LV_HOST_API__ = { openTab: api.openTab || prev.openTab, openMobileFileById: api.openMobileFileById || prev.openMobileFileById, fetchSyncPost: api.fetchSyncPost || prev.fetchSyncPost, app: api.app || prev.app };
     },
     ensureUnifiedEntry(pluginHost?: unknown): () => void {
@@ -4118,15 +4126,15 @@ export const lvLaunchpad = {
         const cleanM = ensureMobileEntry();
         const cleanD = ensureDesktopEntry();
         const host = pluginHost as any;
-        if (host?.app && typeof window !== "undefined") {
-            const w = window as any;
+        if (host?.app && getW()) {
+            const w = getW() as any;
             if (!w.__LV_HOST_API__) w.__LV_HOST_API__ = {};
             if (!w.__LV_HOST_API__.app) w.__LV_HOST_API__.app = host.app;
         }
         const wakeAndOpen = (fromGlobal = false) => {
             if (fromGlobal) {
                 try {
-                    const el = safeRequire<any>("electron") || (typeof window !== "undefined" && (window as any).require ? (window as any).require("electron") : null);
+                    const el = safeRequire<any>("electron") || (getW() && (getW() as any).require ? (getW() as any).require("electron") : null);
                     const win = (el?.remote || safeRequire<any>("@electron/remote"))?.getCurrentWindow?.();
                     if (win) {
                         if (win.isMinimized?.()) win.restore();
@@ -4134,23 +4142,23 @@ export const lvLaunchpad = {
                         if (win.setAlwaysOnTop) { win.setAlwaysOnTop(true); setTimeout(() => { try { win.setAlwaysOnTop(false); } catch { /* ignore */ } }, 300); }
                     }
                 } catch { /* ignore */ }
-                try { window.focus?.(); } catch { /* ignore */ }
-                window.setTimeout(() => { if (isMobileFrontend()) openMobileSheet(); else openDesktopLaunchpadPopover(); }, 80);
+                try { getW().focus?.(); } catch { /* ignore */ }
+                getW().setTimeout(() => { if (isMobileFrontend()) openMobileSheet(); else openDesktopLaunchpadPopover(); }, 80);
                 return;
             }
             if (isMobileFrontend()) openMobileSheet(); else toggleDesktopLaunchpadPopover();
         };
         const regCmd = (th: any, tw: (fg?: boolean) => void) => {
-            if (!th?.addCommand || typeof window === "undefined") return false;
-            const w = window as any;
+            if (!th?.addCommand || !getW()) return false;
+            const w = getW() as any;
             w.__LV_LAUNCHPAD_CMD_REGISTERED__ = true; w.__LV_LAUNCHPAD_CMD_OWNER__ = th;
             try { th.addCommand({ langKey: "openLaunchpad", langText: "小驴罗盘：全家桶极速直达与工作台 (Ctrl+Alt+Shift+K 支持最小化呼出)", hotkey: "⌥⇧⌘K", callback: () => tw(false), globalCallback: () => tw(true) }); return true; }
             catch { w.__LV_LAUNCHPAD_CMD_REGISTERED__ = false; w.__LV_LAUNCHPAD_CMD_OWNER__ = undefined; return false; }
         };
         let didReg = false;
-        if (host?.addCommand && typeof window !== "undefined") {
-            const w = window as any;
-            if (!Array.isArray(w.__LV_LAUNCHPAD_CMD_CANDIDATES__)) w.__LV_LAUNCHPAD_CMD_CANDIDATES__ = [];
+        if (host?.addCommand && getW()) {
+            const w = getW() as any;
+            if (!isArr(w.__LV_LAUNCHPAD_CMD_CANDIDATES__)) w.__LV_LAUNCHPAD_CMD_CANDIDATES__ = [];
             if (!w.__LV_LAUNCHPAD_CMD_CANDIDATES__.some((c: any) => c.host === host)) w.__LV_LAUNCHPAD_CMD_CANDIDATES__.push({ host, wakeAndOpen });
             if (!w.__LV_LAUNCHPAD_CMD_REGISTERED__) didReg = regCmd(host, wakeAndOpen);
         }
@@ -4170,9 +4178,9 @@ export const lvLaunchpad = {
         }
         return () => {
             cleanM(); cleanD(); urlCleanup?.(); nativeBaDispose(); autoBaDispose?.();
-            if (typeof window !== "undefined") {
-                const w = window as any;
-                if (Array.isArray(w.__LV_LAUNCHPAD_CMD_CANDIDATES__)) w.__LV_LAUNCHPAD_CMD_CANDIDATES__ = w.__LV_LAUNCHPAD_CMD_CANDIDATES__.filter((c: any) => c.host !== host);
+            if (getW()) {
+                const w = getW() as any;
+                if (isArr(w.__LV_LAUNCHPAD_CMD_CANDIDATES__)) w.__LV_LAUNCHPAD_CMD_CANDIDATES__ = w.__LV_LAUNCHPAD_CMD_CANDIDATES__.filter((c: any) => c.host !== host);
                 if ((didReg || w.__LV_LAUNCHPAD_CMD_OWNER__ === host) && w.__LV_LAUNCHPAD_CMD_OWNER__ === host) {
                     w.__LV_LAUNCHPAD_CMD_REGISTERED__ = false; w.__LV_LAUNCHPAD_CMD_OWNER__ = undefined;
                     for (const next of (w.__LV_LAUNCHPAD_CMD_CANDIDATES__ || [])) if (regCmd(next.host, next.wakeAndOpen)) break;
@@ -4214,7 +4222,7 @@ const DESKTOP_ENTRY_ID = "lvLaunchpadDesktopEntry";
 const MOBILE_SHEET_ID = "lv-launchpad-sheet-mask";
 
 export function isMobileFrontend(): boolean {
-    if (!DOC || typeof document.getElementById !== "function") return false;
+    if (!DOC || !isFn(document.getElementById)) return false;
     try {
 
         if (typeof location !== "undefined" && location.pathname.includes("/stage/build/mobile/")) return true;
@@ -4224,7 +4232,7 @@ export function isMobileFrontend(): boolean {
     } catch { /* ignore */ }
     try {
         const syMobile = (globalThis as { siyuan?: { mobile?: unknown } }).siyuan?.mobile;
-        if (syMobile === true || (typeof syMobile === "object" && syMobile !== null)) return true;
+        if (syMobile === true || (isObj(syMobile) && syMobile !== null)) return true;
     } catch { /* ignore */ }
     try {
         const syConfig = (globalThis as { siyuan?: { config?: { system?: { container?: string; isMobile?: boolean } } } }).siyuan?.config?.system;
@@ -4244,7 +4252,7 @@ export function isMobileFrontend(): boolean {
 export function hapticFeedback(durationMs = 10): void {
     try {
         const nav = navigator as Navigator & { vibrate?: (p: number | number[]) => boolean };
-        if (typeof nav?.vibrate === "function") nav.vibrate(durationMs);
+        if (isFn(nav?.vibrate)) nav.vibrate(durationMs);
     } catch { /* 触感不可用即忽略 */ }
 }
 
@@ -4287,9 +4295,9 @@ export function setMobileEntryMode(mode: LvMobileEntryMode): void {
 interface LvBallPosition { edge: "left" | "right"; yRatio: number; immersive: boolean; }
 
 export function normalizeBallPosition(raw: unknown): LvBallPosition {
-    const obj = (raw && typeof raw === "object") ? raw as Record<string, unknown> : {};
+    const obj = (raw && isObj(raw)) ? raw as Record<string, unknown> : {};
     const edge = obj.edge === "right" ? "right" : "left";
-    const y = typeof obj.yRatio === "number" && Number.isFinite(obj.yRatio) ? obj.yRatio : 0.5;
+    const y = isNum(obj.yRatio) && isFin(obj.yRatio) ? obj.yRatio : 0.5;
     return { edge, yRatio: Math.min(0.85, Math.max(0.15, y)), immersive: obj.immersive === true };
 }
 
@@ -4320,13 +4328,13 @@ function refreshEntryBadgeDot(): void {
         for (const root of [document.getElementById(MOBILE_ENTRY_ID), document.getElementById(MOBILE_BALL_ID), document.getElementById(DESKTOP_ENTRY_ID)]) {
             if (!root) continue;
             const dot = root.querySelector(".lv-entry-dot");
-            if (dot && typeof dot === "object" && "style" in dot && (dot as HTMLElement).style) {
+            if (dot && isObj(dot) && "style" in dot && (dot as HTMLElement).style) {
                 const ds = (dot as HTMLElement).style;
                 if (ds.display !== targetDotDisplay) ds.display = targetDotDisplay;
                 if (ds.background !== targetDotBg) ds.background = targetDotBg;
             }
             const moon = root.querySelector(".lv-entry-moon");
-            if (moon && typeof moon === "object" && "style" in moon && (moon as HTMLElement).style) {
+            if (moon && isObj(moon) && "style" in moon && (moon as HTMLElement).style) {
                 const ms = (moon as HTMLElement).style;
                 if (ms.display !== targetMoonDisplay) ms.display = targetMoonDisplay;
             }
@@ -4379,7 +4387,7 @@ function placeMobileEntryInTopBar(entry: HTMLElement, topBar: HTMLElement): void
             let inserted = false;
             const nativeButtons = topBar.querySelectorAll(":scope > .toolbar__button");
             const last = nativeButtons.length ? nativeButtons[nativeButtons.length - 1] : null;
-            if (last && last.parentElement === topBar && typeof topBar.insertBefore === "function") {
+            if (last && last.parentElement === topBar && isFn(topBar.insertBefore)) {
                 topBar.insertBefore(entry, last);
                 inserted = true;
             }
@@ -4483,9 +4491,9 @@ function applyBallPosition(ball: HTMLElement, pos: LvBallPosition, idle: boolean
     getLaunchpadRuntimeBag().ballCurrentPos = pos; // 供旋转/折叠屏开合后重钳制使用
     try {
         const vw = getViewportWidth();
-        const vv = typeof window !== "undefined" ? (window as any).visualViewport : null;
-        const vh = Number.isFinite(vv?.height) ? vv.height : getViewportHeight();
-        const vTop = Number.isFinite(vv?.offsetTop) ? vv.offsetTop : 0;
+        const vv = getW() ? (getW() as any).visualViewport : null;
+        const vh = isFin(vv?.height) ? vv.height : getViewportHeight();
+        const vTop = isFin(vv?.offsetTop) ? vv.offsetTop : 0;
 
         const top = Math.min(vTop + vh - 88, Math.max(vTop + 56, Math.round(pos.yRatio * vh)));
         ball.style.position = "fixed";
@@ -4510,8 +4518,8 @@ function persistBallPosition(pos: LvBallPosition): void {
 
 function scheduleBallIdle(ball: HTMLElement, pos: LvBallPosition): void {
     const bag = getLaunchpadRuntimeBag();
-    if (bag.ballIdleTimer !== undefined) { try { window.clearTimeout(bag.ballIdleTimer); } catch { /* ignore */ } }
-    bag.ballIdleTimer = window.setTimeout(() => {
+    if (bag.ballIdleTimer !== undefined) { try { getW().clearTimeout(bag.ballIdleTimer); } catch { /* ignore */ } }
+    bag.ballIdleTimer = getW().setTimeout(() => {
         bag.ballIdleTimer = undefined;
         applyBallPosition(ball, pos, true);
     }, MOBILE_BALL_IDLE_MS);
@@ -4544,14 +4552,14 @@ function buildMobileBallButton(): boolean {
     let longPressTimer: number | undefined;
 
     const clearLongPress = () => {
-        if (longPressTimer !== undefined) { try { window.clearTimeout(longPressTimer); } catch { /* ignore */ } longPressTimer = undefined; }
+        if (longPressTimer !== undefined) { try { getW().clearTimeout(longPressTimer); } catch { /* ignore */ } longPressTimer = undefined; }
     };
 
     const pressStart = (x: number, y: number): void => {
         startX = x; startY = y; moved = dragging = suppressClick = false;
         ball.classList.remove(BALL_IDLE); ball.classList.add(BALL_PRESS);
         clearLongPress();
-        longPressTimer = window.setTimeout(() => {
+        longPressTimer = getW().setTimeout(() => {
             longPressTimer = undefined;
             if (moved) return;
             suppressClick = true;
@@ -4585,13 +4593,13 @@ function buildMobileBallButton(): boolean {
         if (dragging) {
             dragging = false; suppressClick = true; ball.classList.remove(BALL_DRAG);
             persistBallPosition(pos); applyBallPosition(ball, pos, false); hapticFeedback(6); scheduleBallIdle(ball, pos);
-            try { window.dispatchEvent(new CustomEvent("lv:launchpad:ball-moved", { detail: { edge: pos.edge, yRatio: pos.yRatio } })); } catch { /* ignore */ }
+            try { getW().dispatchEvent(new CustomEvent("lv:launchpad:ball-moved", { detail: { edge: pos.edge, yRatio: pos.yRatio } })); } catch { /* ignore */ }
             return;
         }
         scheduleBallIdle(ball, pos);
     };
     const pressCancel = (): void => { clearLongPress(); dragging = false; ball.classList.remove(BALL_PRESS, BALL_DRAG); };
-    if (typeof window !== "undefined" && typeof (window as any).PointerEvent === "function") {
+    if (getW() && typeof (getW() as any).PointerEvent === "function") {
         ball.addEventListener("pointerdown", (ev: PointerEvent) => { if (ev.pointerType === "mouse" && ev.button !== 0) return; try { ball.setPointerCapture?.(ev.pointerId); } catch { /* ignore */ } pressStart(ev.clientX, ev.clientY); });
         ball.addEventListener("pointermove", (ev: PointerEvent) => { if (!dragging && ev.buttons === 0 && ev.pointerType === "mouse") return; pressMove(ev.clientX, ev.clientY); });
         ball.addEventListener("pointerup", pressEnd);
@@ -4629,35 +4637,35 @@ function wireViewportWatch(): void {
     const bag = getLaunchpadRuntimeBag();
     if (bag.ballResizeHandler || !hasWindowEvents()) return;
     bag.ballResizeHandler = () => {
-        if (bag.ballResizeTimer !== undefined) { try { window.clearTimeout(bag.ballResizeTimer); } catch { /* ignore */ } }
-        bag.ballResizeTimer = window.setTimeout(() => {
+        if (bag.ballResizeTimer !== undefined) { try { getW().clearTimeout(bag.ballResizeTimer); } catch { /* ignore */ } }
+        bag.ballResizeTimer = getW().setTimeout(() => {
             bag.ballResizeTimer = undefined;
-            (window as any)[TOPBAR_UNFIT] = 0;
+            (getW() as any)[TOPBAR_UNFIT] = 0;
             const ball = DOC ? document.getElementById(MOBILE_BALL_ID) : null;
             if (ball && bag.ballCurrentPos) applyBallPosition(ball, bag.ballCurrentPos, false);
             selfHealMobileEntryPlacement();
         }, 150); // 折叠屏开合/旋转会连发多次 resize，防抖合并
     };
-    window.addEventListener("resize", bag.ballResizeHandler);
-    window.addEventListener("orientationchange", bag.ballResizeHandler);
-    const vv = (window as any).visualViewport;
+    getW().addEventListener("resize", bag.ballResizeHandler);
+    getW().addEventListener("orientationchange", bag.ballResizeHandler);
+    const vv = (getW() as any).visualViewport;
     vv?.addEventListener?.("resize", bag.ballResizeHandler);
     vv?.addEventListener?.("scroll", bag.ballResizeHandler);
 }
 
 function unwireViewportWatch(): void {
     const bag = getLaunchpadRuntimeBag();
-    if (bag.ballResizeHandler && typeof window !== "undefined" && typeof window.removeEventListener === "function") {
+    if (bag.ballResizeHandler && getW() && isFn(getW().removeEventListener)) {
         try {
-            window.removeEventListener("resize", bag.ballResizeHandler);
-            window.removeEventListener("orientationchange", bag.ballResizeHandler);
-            const vv = (window as any).visualViewport;
+            getW().removeEventListener("resize", bag.ballResizeHandler);
+            getW().removeEventListener("orientationchange", bag.ballResizeHandler);
+            const vv = (getW() as any).visualViewport;
             vv?.removeEventListener?.("resize", bag.ballResizeHandler);
             vv?.removeEventListener?.("scroll", bag.ballResizeHandler);
         } catch { /* ignore */ }
     }
     bag.ballResizeHandler = undefined;
-    if (bag.ballResizeTimer !== undefined) { try { window.clearTimeout(bag.ballResizeTimer); } catch { /* ignore */ } bag.ballResizeTimer = undefined; }
+    if (bag.ballResizeTimer !== undefined) { try { getW().clearTimeout(bag.ballResizeTimer); } catch { /* ignore */ } bag.ballResizeTimer = undefined; }
 }
 
 /**
@@ -4666,7 +4674,7 @@ function unwireViewportWatch(): void {
  */
 function resolveMobileEntryTargets(mode = getMobileEntryMode()): { topbar: boolean; ball: boolean } {
     if (mode === "auto") {
-        const unfit = typeof window !== "undefined" && Boolean((window as any)[TOPBAR_UNFIT]);
+        const unfit = getW() && Boolean((getW() as any)[TOPBAR_UNFIT]);
         const topbar = Boolean(DOC && !unfit && mobileTopBarUsable(document.getElementById(MOBILE_TOPBAR_ID)) && (!document.getElementById(MOBILE_ENTRY_ID) || isMobileTopbarEntryVisible(true)));
         return { topbar, ball: !topbar };
     }
@@ -4679,13 +4687,13 @@ function syncMobileEntryDom(): void {
     const mode = getMobileEntryMode();
     const targets = resolveMobileEntryTargets(mode);
     if (mode === "auto" && targets.ball && document.getElementById(MOBILE_ENTRY_ID) && !isMobileTopbarEntryVisible(true)) {
-        (window as any)[TOPBAR_UNFIT] = 1;
+        (getW() as any)[TOPBAR_UNFIT] = 1;
     }
     if (targets.topbar) {
         buildMobileEntryButton();
         if (mode === "auto" && !isMobileTopbarEntryVisible(true)) {
             // 顶栏在但入口被主题/弹性布局压窄或裁掉：立刻退化为悬浮球，避免“有按钮却点不到”。
-            if (typeof window !== "undefined") (window as any)[TOPBAR_UNFIT] = 1;
+            if (getW()) (getW() as any)[TOPBAR_UNFIT] = 1;
             targets.topbar = false; targets.ball = true;
             try { document.getElementById(MOBILE_ENTRY_ID)?.remove(); } catch { /* ignore */ }
         }
@@ -4698,14 +4706,14 @@ function syncMobileEntryDom(): void {
         try { document.getElementById(MOBILE_BALL_ID)?.remove(); } catch { /* ignore */ }
     }
     const bag = getLaunchpadRuntimeBag();
-    if (Array.isArray(bag.mobileSyncRetryTimers) && bag.mobileSyncRetryTimers.length > 0) {
-        bag.mobileSyncRetryTimers.forEach((t) => { try { window.clearTimeout(t); } catch { /* ignore */ } });
+    if (isArr(bag.mobileSyncRetryTimers) && bag.mobileSyncRetryTimers.length > 0) {
+        bag.mobileSyncRetryTimers.forEach((t) => { try { getW().clearTimeout(t); } catch { /* ignore */ } });
         bag.mobileSyncRetryTimers = [];
     }
     if (!mobileEntryFullyApplied()) {
-        if (!Array.isArray(bag.mobileSyncRetryTimers)) bag.mobileSyncRetryTimers = [];
+        if (!isArr(bag.mobileSyncRetryTimers)) bag.mobileSyncRetryTimers = [];
         for (const delay of [1200, 4000]) {
-            const tid = Number(window.setTimeout(() => {
+            const tid = Number(getW().setTimeout(() => {
                 if (getSharedMobileEntryOwners().size === 0) return;
                 syncMobileEntryDom();
             }, delay));
@@ -4763,8 +4771,8 @@ export function markLaunchpadOnboardingDonePermanently(): void {
     const ls = getSafeLocalStorage();
     try { ls?.setItem(ONBOARDING_KEY, "1"); } catch { /* ignore */ }
     try { ls?.setItem(DESKTOP_CONVERGENCE_ONBOARDING_KEY, "1"); } catch { /* ignore */ }
-    if (typeof window !== "undefined") {
-        (window as unknown as { __LV_LAUNCHPAD_ONBOARDING_DONE__?: boolean }).__LV_LAUNCHPAD_ONBOARDING_DONE__ = true;
+    if (getW()) {
+        (getW() as unknown as { __LV_LAUNCHPAD_ONBOARDING_DONE__?: boolean }).__LV_LAUNCHPAD_ONBOARDING_DONE__ = true;
     }
     try {
         lvNotify.muteDays("launchpad-convergence", 3650);
@@ -4774,7 +4782,7 @@ export function markLaunchpadOnboardingDonePermanently(): void {
 }
 
 export function isLaunchpadOnboardingDone(): boolean {
-    if (typeof window !== "undefined" && (window as unknown as { __LV_LAUNCHPAD_ONBOARDING_DONE__?: boolean }).__LV_LAUNCHPAD_ONBOARDING_DONE__) {
+    if (getW() && (getW() as unknown as { __LV_LAUNCHPAD_ONBOARDING_DONE__?: boolean }).__LV_LAUNCHPAD_ONBOARDING_DONE__) {
         return true;
     }
     const ls = getSafeLocalStorage();
@@ -4821,8 +4829,8 @@ export function checkAndTriggerBedline(now = new Date()): boolean {
 }
 
 function maybeStartBedlineReminder(): void {
-    if (typeof window === "undefined") return;
-    const w = window as unknown as { __LV_BEDLINE_TICKER__?: boolean; __LV_BEDLINE_TICKER_OFF__?: (() => void) | null };
+    if (!getW()) return;
+    const w = getW() as unknown as { __LV_BEDLINE_TICKER__?: boolean; __LV_BEDLINE_TICKER_OFF__?: (() => void) | null };
     if (w.__LV_BEDLINE_TICKER__) return;
     w.__LV_BEDLINE_TICKER__ = true;
     w.__LV_BEDLINE_TICKER_OFF__ = lvTicker.onMinute("lv-launchpad", (now) => {
@@ -4833,18 +4841,18 @@ function maybeStartBedlineReminder(): void {
 }
 
 function stopBedlineReminder(): void {
-    if (typeof window === "undefined") return;
-    const w = window as unknown as { __LV_BEDLINE_TICKER__?: boolean; __LV_BEDLINE_TICKER_OFF__?: (() => void) | null };
+    if (!getW()) return;
+    const w = getW() as unknown as { __LV_BEDLINE_TICKER__?: boolean; __LV_BEDLINE_TICKER_OFF__?: (() => void) | null };
     try { w.__LV_BEDLINE_TICKER_OFF__?.(); } catch { /* ignore */ }
     w.__LV_BEDLINE_TICKER_OFF__ = null;
     w.__LV_BEDLINE_TICKER__ = false;
 }
 
 function cleanupSharedLaunchpadTickerIfIdle(): void {
-    if (typeof window === "undefined") return;
+    if (!getW()) return;
     if (getSharedDesktopEntryOwners().size > 0 || getSharedMobileEntryOwners().size > 0) return;
     stopBedlineReminder();
-    const w = window as unknown as { __LV_ACTIVITY_TICKER_OFF__?: (() => void) | null };
+    const w = getW() as unknown as { __LV_ACTIVITY_TICKER_OFF__?: (() => void) | null };
     try { w.__LV_ACTIVITY_TICKER_OFF__?.(); } catch { /* ignore */ }
     w.__LV_ACTIVITY_TICKER_OFF__ = null;
 }
@@ -4864,7 +4872,7 @@ function wireMobileTopBarObserver(): void {
     const target: HTMLElement = topBar || document.body;
     if (!target) return;
     if (mobileTopBarObserver && mobileTopBarObserverTarget === target) return;
-    if (typeof window !== "undefined" && (window as unknown as { __LV_MOBILE_TOPBAR_OBS__?: MutationObserver }).__LV_MOBILE_TOPBAR_OBS__) {
+    if (getW() && (getW() as unknown as { __LV_MOBILE_TOPBAR_OBS__?: MutationObserver }).__LV_MOBILE_TOPBAR_OBS__) {
         // 共享 window 上已有其他模块实例的观察器：不重复注册，由其统一驱动 DOM 同步。
         if (!mobileTopBarObserver) return;
     }
@@ -4876,10 +4884,10 @@ function wireMobileTopBarObserver(): void {
         if (bag.mobileTopBarDebounceTimer != null || getSharedMobileEntryOwners().size === 0) return;
         // body 兜底观察阶段：顶栏还没出现且入口已在 body 上时无需任何动作，避免编辑期空转。
         if (observedTarget === document.body && !document.getElementById(MOBILE_TOPBAR_ID) && document.getElementById(MOBILE_ENTRY_ID)) return;
-        bag.mobileTopBarDebounceTimer = window.setTimeout(() => {
+        bag.mobileTopBarDebounceTimer = getW().setTimeout(() => {
             bag.mobileTopBarDebounceTimer = null;
             if (getSharedMobileEntryOwners().size === 0) return;
-            (window as any)[TOPBAR_UNFIT] = 0;
+            (getW() as any)[TOPBAR_UNFIT] = 0;
             if (!document.getElementById(MOBILE_ENTRY_ID)) {
                 syncMobileEntryDom();
             } else {
@@ -4896,7 +4904,7 @@ function wireMobileTopBarObserver(): void {
             : { childList: true, attributes: true, attributeFilter: ["class", "style"] });
         mobileTopBarObserver = observer;
         mobileTopBarObserverTarget = observedTarget;
-        if (typeof window !== "undefined") (window as unknown as { __LV_MOBILE_TOPBAR_OBS__?: MutationObserver }).__LV_MOBILE_TOPBAR_OBS__ = observer;
+        if (getW()) (getW() as unknown as { __LV_MOBILE_TOPBAR_OBS__?: MutationObserver }).__LV_MOBILE_TOPBAR_OBS__ = observer;
     } catch { /* ignore */ }
 }
 
@@ -4904,26 +4912,26 @@ function wireMobileTopBarObserver(): void {
 const getMobileEntryReconcilers = (): Set<() => void> => sharedWinSlot(ENTRY_RECONCILERS, () => new Set<() => void>());
 let mobileEntryHealTimer: number | null = null;
 function startMobileEntryHealSentinel(): void {
-    if (typeof window === "undefined") return;
-    const w = window as unknown as { __LV_MOBILE_ENTRY_HEAL__?: number };
+    if (!getW()) return;
+    const w = getW() as unknown as { __LV_MOBILE_ENTRY_HEAL__?: number };
     if (w.__LV_MOBILE_ENTRY_HEAL__ || mobileEntryHealTimer) return;
-    if (typeof window.setInterval !== "function" || typeof window.clearInterval !== "function") return;
-    mobileEntryHealTimer = Number(window.setInterval(() => {
+    if (!isFn(getW().setInterval) || !isFn(getW().clearInterval)) return;
+    mobileEntryHealTimer = Number(getW().setInterval(() => {
         try {
             if (DOC && document.hidden) return; // 页面隐藏失焦时杜绝空转开销
             const reconcile = getMobileEntryReconcilers().values().next().value;
             if (!reconcile) { stopMobileEntryHealSentinel(); return; }
-            (window as any)[TOPBAR_UNFIT] = 0;
+            (getW() as any)[TOPBAR_UNFIT] = 0;
             reconcile();
         } catch { /* ignore */ }
     }, 30000));
     w.__LV_MOBILE_ENTRY_HEAL__ = mobileEntryHealTimer;
 }
 function stopSharedWinTimer(key: string, timer: number | null): null {
-    if (typeof window === "undefined") return null;
-    const w = window as unknown as Record<string, number | undefined>;
+    if (!getW()) return null;
+    const w = getW() as unknown as Record<string, number | undefined>;
     if (timer) { try { clearInterval(timer); } catch { /* ignore */ } }
-    if (w[key]) { try { window.clearInterval(w[key]); } catch { /* ignore */ } delete w[key]; }
+    if (w[key]) { try { getW().clearInterval(w[key]); } catch { /* ignore */ } delete w[key]; }
     return null;
 }
 function stopMobileEntryHealSentinel(): void {
@@ -4939,11 +4947,11 @@ function ensureMobileEntry(): MobileEntryCleanup {
     if (!isMobileFrontend()) return () => {};
 
     const owners = getSharedMobileEntryOwners();
-    const owner = `owner_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const owner = `owner_${Date.now()}_${rid(8)}`;
     const reconcile = () => { try { selfHealMobileEntryPlacement(); } catch { /* ignore */ } };
     owners.add(owner);
     getMobileEntryReconcilers().add(reconcile);
-    (window as any)[TOPBAR_UNFIT] = 0;
+    (getW() as any)[TOPBAR_UNFIT] = 0;
     const firstOwner = owners.size === 1;
     clrTimerArr(mobileEntryRetryTimers);
     syncMobileEntryDom();
@@ -4956,7 +4964,7 @@ function ensureMobileEntry(): MobileEntryCleanup {
     }
     if (!mobileEntryFullyApplied()) {
         for (const delay of [800, 1500, 4000, 10000]) {
-            mobileEntryRetryTimers.push(window.setTimeout(() => {
+            mobileEntryRetryTimers.push(getW().setTimeout(() => {
                 if (getSharedMobileEntryOwners().size > 0 && !mobileEntryFullyApplied()) syncMobileEntryDom();
             }, delay));
         }
@@ -4966,15 +4974,15 @@ function ensureMobileEntry(): MobileEntryCleanup {
         getMobileEntryReconcilers().delete(reconcile);
         clrTimerArr(mobileEntryRetryTimers);
         if (owners.size > 0) {
-            (window as any)[TOPBAR_UNFIT] = 0;
+            (getW() as any)[TOPBAR_UNFIT] = 0;
             syncMobileEntryDom();
             return;
         }
         stopMobileEntryHealSentinel();
         try {
             mobileTopBarObserver?.disconnect();
-            if (typeof window !== "undefined") {
-                const w = window as any;
+            if (getW()) {
+                const w = getW() as any;
                 w.__LV_MOBILE_TOPBAR_OBS__?.disconnect();
                 delete w.__LV_MOBILE_TOPBAR_OBS__;
             }
@@ -4983,7 +4991,7 @@ function ensureMobileEntry(): MobileEntryCleanup {
         mobileTopBarObserverTarget = null;
         const bag = getLaunchpadRuntimeBag();
         clrWinTimer(bag.mobileTopBarDebounceTimer); bag.mobileTopBarDebounceTimer = null;
-        if (Array.isArray(bag.mobileSyncRetryTimers)) clrTimerArr(bag.mobileSyncRetryTimers);
+        if (isArr(bag.mobileSyncRetryTimers)) clrTimerArr(bag.mobileSyncRetryTimers);
         clrWinTimer(mobileEntryDebounceTimer); mobileEntryDebounceTimer = null;
         clrWinTimer(bag.ballIdleTimer); bag.ballIdleTimer = undefined;
         unwireMobileSuppression();
@@ -5016,7 +5024,7 @@ function findPluginTopBarElementInToolbar(item: LvLaunchpadItem): HTMLElement | 
         return item.topBarElement;
     }
 
-    if (typeof toolbar.querySelectorAll !== "function") {
+    if (!isFn(toolbar.querySelectorAll)) {
         return null;
     }
 
@@ -5027,22 +5035,22 @@ function findPluginTopBarElementInToolbar(item: LvLaunchpadItem): HTMLElement | 
 
             if (el.id && SIYUAN_NATIVE_BUTTON_IDS.has(el.id)) continue;
 
-            if (el.closest && typeof el.closest === "function" &&
+            if (el.closest && isFn(el.closest) &&
                 (el.closest(".toolbar__window") || el.closest(WIN_CONTROLS) || el.hasAttribute("data-window-topbar-entry"))) {
                 continue;
             }
-            if (el.classList && typeof el.classList.contains === "function") {
+            if (el.classList && isFn(el.classList.contains)) {
                 if (el.classList.contains("toolbar__item--drag") || el.classList.contains("toolbar__window-control")) {
                     continue;
                 }
             }
 
-            if (el.id === item.id || (typeof el.getAttribute === "function" && el.getAttribute("data-plugin-id") === item.id)) {
+            if (el.id === item.id || (isFn(el.getAttribute) && el.getAttribute("data-plugin-id") === item.id)) {
                 return el;
             }
 
-            const ariaLabel = (typeof el.getAttribute === "function" ? el.getAttribute("aria-label") : "") || "";
-            const title = (typeof el.getAttribute === "function" ? el.getAttribute("title") : "") || "";
+            const ariaLabel = (isFn(el.getAttribute) ? el.getAttribute("aria-label") : "") || "";
+            const title = (isFn(el.getAttribute) ? el.getAttribute("title") : "") || "";
 
             if (item.fullName && (ariaLabel.includes(item.fullName) || title.includes(item.fullName))) {
                 return el;
@@ -5050,14 +5058,14 @@ function findPluginTopBarElementInToolbar(item: LvLaunchpadItem): HTMLElement | 
 
             if (item.name && (ariaLabel.includes(item.name) || title.includes(item.name))) {
                 if (item.svgIcon) {
-                    const useEl = typeof el.querySelector === "function" ? el.querySelector("use") : null;
-                    const href = (useEl && typeof useEl.getAttribute === "function")
+                    const useEl = isFn(el.querySelector) ? el.querySelector("use") : null;
+                    const href = (useEl && isFn(useEl.getAttribute))
                         ? (useEl.getAttribute("xlink:href") || useEl.getAttribute("href") || "")
                         : "";
                     if (href && href.includes(item.svgIcon)) {
                         return el;
                     }
-                    if (typeof el.innerHTML === "string" && el.innerHTML.includes(item.svgIcon)) {
+                    if (isStr(el.innerHTML) && el.innerHTML.includes(item.svgIcon)) {
                         return el;
                     }
                 }
@@ -5073,12 +5081,12 @@ function maybeShowDesktopConvergenceOnboarding(itemCount: number): void {
 }
 
 export function scheduleTopBarConvergence(delayMs = 80): void {
-    if (typeof window === "undefined" || !DOC || isMobileFrontend() || typeof window.setTimeout !== "function") return;
-    const w = window as unknown as { __LV_TOPBAR_CONVERGENCE_TIMER__?: number | null };
+    if (!getW() || !DOC || isMobileFrontend() || !isFn(getW().setTimeout)) return;
+    const w = getW() as unknown as { __LV_TOPBAR_CONVERGENCE_TIMER__?: number | null };
     if (w.__LV_TOPBAR_CONVERGENCE_TIMER__ !== undefined && w.__LV_TOPBAR_CONVERGENCE_TIMER__ !== null) {
-        window.clearTimeout(w.__LV_TOPBAR_CONVERGENCE_TIMER__);
+        getW().clearTimeout(w.__LV_TOPBAR_CONVERGENCE_TIMER__);
     }
-    w.__LV_TOPBAR_CONVERGENCE_TIMER__ = window.setTimeout(() => {
+    w.__LV_TOPBAR_CONVERGENCE_TIMER__ = getW().setTimeout(() => {
         w.__LV_TOPBAR_CONVERGENCE_TIMER__ = null;
         syncTopBarConvergence();
     }, delayMs);
@@ -5086,11 +5094,11 @@ export function scheduleTopBarConvergence(delayMs = 80): void {
 
 let mobileEntryDebounceTimer: number | null = null;
 export function scheduleMobileEntryDom(delayMs = 35): void {
-    if (typeof window === "undefined" || !DOC || !isMobileFrontend() || typeof window.setTimeout !== "function") return;
+    if (!getW() || !DOC || !isMobileFrontend() || !isFn(getW().setTimeout)) return;
     if (mobileEntryDebounceTimer !== null) {
-        window.clearTimeout(mobileEntryDebounceTimer);
+        getW().clearTimeout(mobileEntryDebounceTimer);
     }
-    mobileEntryDebounceTimer = window.setTimeout(() => {
+    mobileEntryDebounceTimer = getW().setTimeout(() => {
         mobileEntryDebounceTimer = null;
         syncMobileEntryDom();
     }, delayMs);
@@ -5099,7 +5107,7 @@ export function scheduleMobileEntryDom(delayMs = 35): void {
 const DESKTOP_RIGHT_ANCHOR_SELECTOR = "#barMore, #barSetting, #barSettings, #barHelp, #barMode, #barExit, #windowControls";
 
 function findDesktopRightAnchor(toolbar: HTMLElement): HTMLElement | null {
-    if (!toolbar || typeof toolbar.querySelector !== "function") return null;
+    if (!toolbar || !isFn(toolbar.querySelector)) return null;
     try {
         const candidates = DESKTOP_RIGHT_ANCHOR_SELECTOR.split(",").map((s) => s.trim());
         for (const sel of candidates) {
@@ -5125,10 +5133,10 @@ export function syncTopBarConvergence(opts?: { ignoreHysteresis?: boolean }): vo
         const needConverge = hasAnyActive;
 
         const compassBtn = document.getElementById(DESKTOP_ENTRY_ID);
-        if (compassBtn && typeof compassBtn === "object" && "style" in compassBtn && compassBtn.style) {
+        if (compassBtn && isObj(compassBtn) && "style" in compassBtn && compassBtn.style) {
 
             const toolbar = document.getElementById("toolbar");
-            if (toolbar && compassBtn.parentElement === toolbar && typeof toolbar.querySelector === "function") {
+            if (toolbar && compassBtn.parentElement === toolbar && isFn(toolbar.querySelector)) {
                 ensureCompassOnRightSide(toolbar, compassBtn);
             }
             const nextDisplay = needShowCompass ? "inline-flex" : "none";
@@ -5143,25 +5151,25 @@ export function syncTopBarConvergence(opts?: { ignoreHysteresis?: boolean }): vo
 
         for (const item of items) {
             let el = item.topBarElement;
-            if ((!el || !(el as HTMLElement).isConnected) && typeof document.getElementById === "function") {
+            if ((!el || !(el as HTMLElement).isConnected) && isFn(document.getElementById)) {
                 const found = findPluginTopBarElementInToolbar(item);
                 if (found) {
                     el = found;
                     item.topBarElement = found;
                 }
             }
-            if (el && typeof el === "object" && "style" in el && el.style) {
+            if (el && isObj(el) && "style" in el && el.style) {
                 const isPinned = needConverge ? item.state === "pinned" : item.state !== "hidden";
                 const targetDisplay = isPinned ? "" : "none";
                 if (el.style.display !== targetDisplay) {
                     el.style.display = targetDisplay;
                 }
                 if (isPinned) {
-                    if (typeof el.getAttribute !== "function" || el.getAttribute("data-lv-pinned") !== "true") {
+                    if (!isFn(el.getAttribute) || el.getAttribute("data-lv-pinned") !== "true") {
                         el.setAttribute?.("data-lv-pinned", "true");
                     }
                 } else {
-                    if (typeof el.hasAttribute !== "function" || el.hasAttribute("data-lv-pinned")) {
+                    if (!isFn(el.hasAttribute) || el.hasAttribute("data-lv-pinned")) {
                         el.removeAttribute?.("data-lv-pinned");
                     }
                 }
@@ -5184,8 +5192,8 @@ export function resetTopBarConvergenceHysteresis(): void {
 
 export function resetLaunchpadRegistryForTesting(): void {
     launchpadRegistry.clear();
-    if (typeof window !== "undefined" && (window as any).__LV_LAUNCHPAD_REGISTRY__) {
-        try { (window as any).__LV_LAUNCHPAD_REGISTRY__.clear(); } catch { /* ignore */ }
+    if (getW() && (getW() as any).__LV_LAUNCHPAD_REGISTRY__) {
+        try { (getW() as any).__LV_LAUNCHPAD_REGISTRY__.clear(); } catch { /* ignore */ }
     }
     resetTopBarConvergenceHysteresis();
 }
@@ -5195,7 +5203,7 @@ function placeCompassInRightZone(toolbar: HTMLElement, btn: HTMLElement): void {
 
     const barMore = toolbar.querySelector<HTMLElement>("#barMore");
     if (barMore && barMore.parentElement === toolbar && barMore !== btn) {
-        if (typeof barMore.after === "function") {
+        if (isFn(barMore.after)) {
             barMore.after(btn);
             return;
         }
@@ -5244,13 +5252,13 @@ function ensureCompassOnRightSide(toolbar: HTMLElement, btn: HTMLElement): void 
 const DESKTOP_POPOVER_ID = "lv-desktop-launchpad-popover";
 
 function syncEntryOpenState(open: boolean): void {
-    if (!DOC || typeof document.getElementById !== "function") return;
+    if (!DOC || !isFn(document.getElementById)) return;
     for (const entryId of [DESKTOP_ENTRY_ID, MOBILE_ENTRY_ID]) {
         try {
             const btn = document.getElementById(entryId);
             if (!btn) continue;
-            if (typeof btn.setAttribute === "function") btn.setAttribute("aria-expanded", open ? "true" : "false");
-            if (btn.classList && typeof btn.classList.toggle === "function") btn.classList.toggle("lv-entry-open", open);
+            if (isFn(btn.setAttribute)) btn.setAttribute("aria-expanded", open ? "true" : "false");
+            if (btn.classList && isFn(btn.classList.toggle)) btn.classList.toggle("lv-entry-open", open);
         } catch { /* ignore */ }
     }
 }
@@ -5311,7 +5319,7 @@ function wireDesktopGlobalHotkey(): void {
             toggleDesktopLaunchpadPopover();
         }
     };
-    window.addEventListener("keydown", bag.desktopGlobalHotkeyHandler);
+    getW().addEventListener("keydown", bag.desktopGlobalHotkeyHandler);
 }
 
 function insertDesktopEntryButton(toolbar: HTMLElement, btn: HTMLElement): void {
@@ -5333,7 +5341,7 @@ function insertDesktopEntryButton(toolbar: HTMLElement, btn: HTMLElement): void 
         }
     }
 
-    const duplicates: HTMLElement[] = typeof toolbar.querySelectorAll === "function" ? Array.from(toolbar.querySelectorAll<HTMLElement>("#" + DESKTOP_ENTRY_ID)) : [];
+    const duplicates: HTMLElement[] = isFn(toolbar.querySelectorAll) ? Array.from(toolbar.querySelectorAll<HTMLElement>("#" + DESKTOP_ENTRY_ID)) : [];
     if (duplicates.length > 0) {
         let kept = false;
         duplicates.forEach((el) => {
@@ -5365,7 +5373,7 @@ function buildDesktopEntryButton(forceRebuild = false): boolean {
         return false;
     }
 
-    const w = typeof window !== "undefined" ? (window as unknown as { __LV_DESKTOP_ENTRY_CREATING__?: boolean }) : null;
+    const w = getW() ? (getW() as unknown as { __LV_DESKTOP_ENTRY_CREATING__?: boolean }) : null;
     if (w) {
         if (w.__LV_DESKTOP_ENTRY_CREATING__) return true;
         w.__LV_DESKTOP_ENTRY_CREATING__ = true;
@@ -5378,7 +5386,7 @@ function buildDesktopEntryButton(forceRebuild = false): boolean {
             if (lastCompassRebuildAt && nowGuard - lastCompassRebuildAt < 250) {
                 const bag = getLaunchpadRuntimeBag();
                 if (bag.compassTrailingRetryTimer === null) {
-                    const scheduleFn = typeof window !== "undefined" ? window.setTimeout : setTimeout;
+                    const scheduleFn = getW() ? getW().setTimeout : setTimeout;
                     bag.compassTrailingRetryTimer = Number(scheduleFn(() => {
                         bag.compassTrailingRetryTimer = null;
                         if (getSharedDesktopEntryOwners().size === 0) return;
@@ -5436,11 +5444,11 @@ let desktopThemeObserver: MutationObserver | null = null;
  * 彻底杜绝"突然消失且不再回来"。共享单例挂 window，8 仓模块实例共用一个定时器。 */
 let compassKeepAliveTimer: number | null = null;
 function startCompassKeepAlive(): void {
-    if (typeof window === "undefined") return;
-    const w = window as unknown as { __LV_COMPASS_KEEPALIVE__?: number };
+    if (!getW()) return;
+    const w = getW() as unknown as { __LV_COMPASS_KEEPALIVE__?: number };
     if (w.__LV_COMPASS_KEEPALIVE__ || compassKeepAliveTimer) return;
 
-    if (typeof window.setInterval !== "function" || typeof window.clearInterval !== "function") return;
+    if (!isFn(getW().setInterval) || !isFn(getW().clearInterval)) return;
     const tick = () => {
         try {
             if (DOC && document.hidden) return; // 页面隐藏失焦时杜绝空转开销
@@ -5454,7 +5462,7 @@ function startCompassKeepAlive(): void {
             if (toolbar && btn.parentElement === toolbar) ensureCompassOnRightSide(toolbar, btn);
         } catch { /* ignore */ }
     };
-    compassKeepAliveTimer = Number(window.setInterval(tick, 30000));
+    compassKeepAliveTimer = Number(getW().setInterval(tick, 30000));
     w.__LV_COMPASS_KEEPALIVE__ = compassKeepAliveTimer;
 }
 function stopCompassKeepAlive(): void {
@@ -5465,13 +5473,13 @@ function wireDesktopToolbarObserver(): void {
     if (!DOC || isMobileFrontend()) return;
     const toolbar = document.getElementById("toolbar");
     if (!toolbar || typeof MutationObserver === "undefined") return;
-    const w = typeof window !== "undefined" ? (window as unknown as { __LV_DESKTOP_TOOLBAR_OBS__?: MutationObserver; __LV_DESKTOP_THEME_OBS__?: MutationObserver }) : {};
+    const w = getW() ? (getW() as unknown as { __LV_DESKTOP_TOOLBAR_OBS__?: MutationObserver; __LV_DESKTOP_THEME_OBS__?: MutationObserver }) : {};
     const bag = getLaunchpadRuntimeBag();
 
     if (!desktopToolbarObserver && !w.__LV_DESKTOP_TOOLBAR_OBS__) {
         desktopToolbarObserver = new MutationObserver(() => {
             if (bag.desktopToolbarDebounceTimer !== null || getSharedDesktopEntryOwners().size === 0) return;
-            bag.desktopToolbarDebounceTimer = window.setTimeout(() => {
+            bag.desktopToolbarDebounceTimer = getW().setTimeout(() => {
                 bag.desktopToolbarDebounceTimer = null;
                 if (getSharedDesktopEntryOwners().size === 0) return;
                 if (!document.getElementById(DESKTOP_ENTRY_ID)) {
@@ -5492,7 +5500,7 @@ function wireDesktopToolbarObserver(): void {
     if (!desktopThemeObserver && !w.__LV_DESKTOP_THEME_OBS__ && document.documentElement) {
         desktopThemeObserver = new MutationObserver(() => {
             if (bag.desktopThemeDebounceTimer !== null || getSharedDesktopEntryOwners().size === 0) return;
-            bag.desktopThemeDebounceTimer = window.setTimeout(() => {
+            bag.desktopThemeDebounceTimer = getW().setTimeout(() => {
                 bag.desktopThemeDebounceTimer = null;
                 if (getSharedDesktopEntryOwners().size === 0) return;
                 scheduleTopBarConvergence(120);
@@ -5509,14 +5517,14 @@ function ensureDesktopEntry(): MobileEntryCleanup {
     if (!DOC || isIsolatedSettingsOrChildWindow() || isMobileFrontend()) return () => {};
     ensureStyles();
     const owners = getSharedDesktopEntryOwners();
-    const owner = `owner_desktop_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const owner = `owner_desktop_${Date.now()}_${rid(8)}`;
     owners.add(owner);
     if (owners.size === 1) {
         clrTimerArr(desktopEntryRetryTimers);
         wireDesktopGlobalHotkey();
         buildDesktopEntryButton(true);
         for (const delay of [800, 2000, 5000]) {
-            const sched = typeof window !== "undefined" ? window.setTimeout : setTimeout;
+            const sched = getW() ? getW().setTimeout : setTimeout;
             desktopEntryRetryTimers.push(Number(sched(() => {
                 if (getSharedDesktopEntryOwners().size > 0 && !document.getElementById(DESKTOP_ENTRY_ID)) buildDesktopEntryButton();
             }, delay)));
@@ -5532,7 +5540,7 @@ function ensureDesktopEntry(): MobileEntryCleanup {
         clrTimerArr(desktopEntryRetryTimers);
         if (owners.size > 0) return;
         stopCompassKeepAlive();
-        const w = typeof window !== "undefined" ? (window as any) : null;
+        const w = getW() ? (getW() as any) : null;
         try { desktopToolbarObserver?.disconnect(); w?.__LV_DESKTOP_TOOLBAR_OBS__?.disconnect?.(); if (w) { delete w.__LV_DESKTOP_TOOLBAR_OBS__; clrWinTimer(w.__LV_TOPBAR_CONVERGENCE_TIMER__); w.__LV_TOPBAR_CONVERGENCE_TIMER__ = null; } } catch { /* ignore */ }
         desktopToolbarObserver = null;
         try { desktopThemeObserver?.disconnect(); w?.__LV_DESKTOP_THEME_OBS__?.disconnect?.(); if (w) delete w.__LV_DESKTOP_THEME_OBS__; } catch { /* ignore */ }
@@ -5572,7 +5580,7 @@ function isOverlayElementVisible(el: Element): boolean {
         if (cur === document.body) break;
         const htmlEl = cur as HTMLElement;
         if (htmlEl.hidden === true) return false;
-        if (htmlEl.classList && typeof htmlEl.classList.contains === "function" && htmlEl.classList.contains("fn__none")) {
+        if (htmlEl.classList && isFn(htmlEl.classList.contains) && htmlEl.classList.contains("fn__none")) {
             return false;
         }
         if (htmlEl.style && htmlEl.style.display === "none") return false;
@@ -5589,10 +5597,10 @@ function isMobileTopbarEntryVisible(ignoreSuppressed = false): boolean {
         if (h.hidden === true || h.classList?.contains?.("fn__none") || h.style?.display === "none" || h.style?.visibility === "hidden") return false;
     }
     try {
-        const cs = typeof window !== "undefined" ? window.getComputedStyle?.(entry) : null;
+        const cs = getW() ? getW().getComputedStyle?.(entry) : null;
         if (cs && (cs.display === "none" || cs.visibility === "hidden" || cs.opacity === "0")) return false;
         const r = entry.getBoundingClientRect?.();
-        if (r && (r.width <= 0 || r.height <= 0 || r.bottom <= 0 || r.top >= (window?.innerHeight || 844) || r.right <= 0 || r.left >= (window?.innerWidth || 390))) return false;
+        if (r && (r.width <= 0 || r.height <= 0 || r.bottom <= 0 || r.top >= (getW()?.innerHeight || 844) || r.right <= 0 || r.left >= (getW()?.innerWidth || 390))) return false;
     } catch { /* ignore */ }
     return true;
 }
@@ -5617,7 +5625,7 @@ function recomputeBallSuppression(): void {
     const bag = getLaunchpadRuntimeBag();
     let open = false;
     try {
-        if (typeof document.querySelectorAll === "function") {
+        if (isFn(document.querySelectorAll)) {
             const matches = document.querySelectorAll(MOBILE_OVERLAY_SELECTOR);
             for (let i = 0; i < matches.length; i++) {
                 const candidate = matches[i];
@@ -5626,7 +5634,7 @@ function recomputeBallSuppression(): void {
                     break;
                 }
             }
-        } else if (typeof document.querySelector === "function") {
+        } else if (isFn(document.querySelector)) {
             const first = document.querySelector(MOBILE_OVERLAY_SELECTOR);
             open = Boolean(first && isOverlayElementVisible(first));
         }
@@ -5660,7 +5668,7 @@ function wireMobileSuppression(): void {
         } catch { /* ignore */ }
     }
 
-    if (typeof document.addEventListener === "function") {
+    if (isFn(document.addEventListener)) {
         bag.ballFocusHandler = () => recomputeBallSuppression();
         bag.ballBlurHandler = () => {
             const schedule = getWinTimeout();
@@ -5676,14 +5684,14 @@ function unwireMobileSuppression(): void {
     const bag = getLaunchpadRuntimeBag();
     if (bag.ballDialogDebounceTimer !== undefined) {
         try {
-            if (typeof window !== "undefined" && typeof window.clearTimeout === "function") window.clearTimeout(bag.ballDialogDebounceTimer);
+            if (getW() && isFn(getW().clearTimeout)) getW().clearTimeout(bag.ballDialogDebounceTimer);
             else clearTimeout(bag.ballDialogDebounceTimer);
         } catch { /* ignore */ }
         bag.ballDialogDebounceTimer = undefined;
     }
     try { bag.ballDialogObserver?.disconnect(); } catch { /* ignore */ }
     bag.ballDialogObserver = undefined;
-    if (DOC && typeof document.removeEventListener === "function") {
+    if (DOC && isFn(document.removeEventListener)) {
         if (bag.ballFocusHandler) {
             try { document.removeEventListener("focusin", bag.ballFocusHandler, true); } catch { /* ignore */ }
         }
@@ -5724,7 +5732,7 @@ export function buildLaunchpadPopoverHtml(items: ReadonlyArray<LvLaunchpadItem &
 export function openDesktopLaunchpadPopover(anchorEl?: HTMLElement | null): void {
     if (!getLvEcosystemToggles().launchpad) return;
     // 分包注入中重复点击只保留第一次打开请求，避免加载完成后一次性弹多个浮层。
-    if (!getChunkInstanceMap().has(CK_CMP) && (window as any)[PROMISES_KEY]?.[CK_CMP]) return;
+    if (!getChunkInstanceMap().has(CK_CMP) && (getW() as any)[PROMISES_KEY]?.[CK_CMP]) return;
     rcSync("openDesktopLaunchpadPopover", anchorEl);
 }
 export function openMobileSheet(): void { if (getLvEcosystemToggles().launchpad) rcSync("openMobileSheet"); }
@@ -5746,7 +5754,7 @@ export function openDiaryBottom(): Promise<void> { return rcAsync("openDiaryBott
  */
 export function isSiyuanSyncInProgress(): boolean {
     try {
-        if (typeof window !== "undefined" && (window as any)?.siyuan?.config?.sync?.enabled === false) return false;
+        if (getW() && (getW() as any)?.siyuan?.config?.sync?.enabled === false) return false;
         if (!DOC) return false;
         const desk = DOC.querySelector("#barSync");
         if (desk && (desk.classList.contains("toolbar__item--active") || desk.querySelector(".fn__rotate"))) return true;
@@ -5791,14 +5799,14 @@ export function getQuickWorkspaceConfig(): LvQuickWorkspaceConfig {
         if (raw) {
             const data = JSON.parse(raw);
             return {
-                lifeLogCategories: Array.isArray(data.lifeLogCategories) && data.lifeLogCategories.length > 0 ? data.lifeLogCategories : DEFAULT_LIFELOG_CATEGORIES,
-                lifeLogNotebookId: typeof data.lifeLogNotebookId === "string" ? data.lifeLogNotebookId : undefined,
-                lifeLogDocumentId: typeof data.lifeLogDocumentId === "string" ? data.lifeLogDocumentId : undefined,
-                lifeLogDocumentTitle: typeof data.lifeLogDocumentTitle === "string" ? data.lifeLogDocumentTitle : undefined,
-                diaryNotebookId: typeof data.diaryNotebookId === "string" ? data.diaryNotebookId : undefined,
-                quickNoteNotebookId: typeof data.quickNoteNotebookId === "string" ? data.quickNoteNotebookId : undefined,
-                quickNoteDocumentId: typeof data.quickNoteDocumentId === "string" ? data.quickNoteDocumentId : undefined,
-                quickNoteDocumentTitle: typeof data.quickNoteDocumentTitle === "string" ? data.quickNoteDocumentTitle : undefined,
+                lifeLogCategories: isArr(data.lifeLogCategories) && data.lifeLogCategories.length > 0 ? data.lifeLogCategories : DEFAULT_LIFELOG_CATEGORIES,
+                lifeLogNotebookId: isStr(data.lifeLogNotebookId) ? data.lifeLogNotebookId : undefined,
+                lifeLogDocumentId: isStr(data.lifeLogDocumentId) ? data.lifeLogDocumentId : undefined,
+                lifeLogDocumentTitle: isStr(data.lifeLogDocumentTitle) ? data.lifeLogDocumentTitle : undefined,
+                diaryNotebookId: isStr(data.diaryNotebookId) ? data.diaryNotebookId : undefined,
+                quickNoteNotebookId: isStr(data.quickNoteNotebookId) ? data.quickNoteNotebookId : undefined,
+                quickNoteDocumentId: isStr(data.quickNoteDocumentId) ? data.quickNoteDocumentId : undefined,
+                quickNoteDocumentTitle: isStr(data.quickNoteDocumentTitle) ? data.quickNoteDocumentTitle : undefined,
                 quickNoteAttachMode: data.quickNoteAttachMode === "local-link" ? "local-link" : "assets",
                 diaryZoneDefaultFolded: data.diaryZoneDefaultFolded !== undefined ? Boolean(data.diaryZoneDefaultFolded) : undefined,
                 diaryZoneHeadingLevel: data.diaryZoneHeadingLevel === 3 ? 3 : (data.diaryZoneHeadingLevel === 4 ? 4 : undefined),
@@ -5822,8 +5830,8 @@ export function saveQuickWorkspaceConfig(patch: Partial<LvQuickWorkspaceConfig>)
 function safeRequire<T = any>(moduleName: string): T | null {
     try {
         const g = globalThis as any;
-        const req = typeof g.require === "function" ? g.require : (g.window && typeof g.window.require === "function" ? g.window.require : null);
-        if (typeof req === "function") {
+        const req = isFn(g.require) ? g.require : (g.window && isFn(g.window.require) ? g.window.require : null);
+        if (isFn(req)) {
             return req(moduleName);
         }
     } catch { /* ignore */ }
@@ -5835,9 +5843,9 @@ function getNodeRequire(): ((id: string) => any) | null {
     try {
         const proc = (globalThis as any).process;
         const getBuiltin = proc?.getBuiltinModule;
-        if (typeof getBuiltin !== "function") return null;
+        if (!isFn(getBuiltin)) return null;
         const mod = getBuiltin("module");
-        if (typeof mod?.createRequire !== "function") return null;
+        if (!isFn(mod?.createRequire)) return null;
         return mod.createRequire(proc.cwd() + "/package.json");
     } catch {
         return null;
@@ -5846,7 +5854,7 @@ function getNodeRequire(): ((id: string) => any) | null {
 
 export function sanitizeLvUserError(err: unknown, fallback = "操作未完成，请稍后重试"): string {
     let raw = "";
-    try { raw = typeof err === "string" ? err : String((err as any)?.msg || (err as any)?.message || ""); } catch { /* ignore */ }
+    try { raw = isStr(err) ? err : String((err as any)?.msg || (err as any)?.message || ""); } catch { /* ignore */ }
     if (!raw) return fallback;
     if (isLvSyncLockError(raw)) return "思源正在同步数据，请稍候再试";
     const cleaned = raw.replace(/\[?\/api\/[a-z0-9_/-]+\]?/gi, "").replace(/\bkernel\s*error\b|\(?\bcode\s*[:=：]\s*-?\d+\)?|\bmsg\s*[:=：]|\(\s*fatal\s*\)/gi, "").replace(/^[\s:：()\-.,]+|[\s:：()\-.,]+$/g, "").trim();
@@ -5858,28 +5866,28 @@ export function sanitizeLvUserError(err: unknown, fallback = "操作未完成，
 
 async function lvKernelPost(endpoint: string, payload: Record<string, unknown>): Promise<{ code: number; msg: string; data?: any }> {
     const normalizeKernelResponse = (raw: any): { code: number; msg: string; data?: any } => {
-        if (!raw || typeof raw !== "object") {
+        if (!raw || !isObj(raw)) {
             return { code: -1, msg: "内核返回异常" };
         }
-        if (typeof raw.code === "number") {
-            return { code: raw.code, msg: typeof raw.msg === "string" ? raw.msg : "", data: raw.data };
+        if (isNum(raw.code)) {
+            return { code: raw.code, msg: isStr(raw.msg) ? raw.msg : "", data: raw.data };
         }
-        return { code: -1, msg: typeof raw.msg === "string" ? raw.msg : "内核返回缺少状态码", data: raw.data };
+        return { code: -1, msg: isStr(raw.msg) ? raw.msg : "内核返回缺少状态码", data: raw.data };
     };
 
     const isAi = endpoint.startsWith("/api/ai/") || endpoint.includes("/ai/chat") || endpoint.startsWith("/api/network/");
     const execOnce = async (): Promise<{ code: number; msg: string; data?: any }> => {
         if (!isAi) {
             try {
-                const hostApi = typeof window !== "undefined" ? (window as any).__LV_HOST_API__ : null;
-                if (hostApi && typeof hostApi.fetchSyncPost === "function") {
+                const hostApi = getW() ? (getW() as any).__LV_HOST_API__ : null;
+                if (hostApi && isFn(hostApi.fetchSyncPost)) {
                     return normalizeKernelResponse(await hostApi.fetchSyncPost(endpoint, payload));
                 }
                 if (typeof (globalThis as any).fetchSyncPost === "function") {
                     return normalizeKernelResponse(await (globalThis as any).fetchSyncPost(endpoint, payload));
                 }
                 const sy = safeRequire("siyuan");
-                if (sy && typeof sy.fetchSyncPost === "function") {
+                if (sy && isFn(sy.fetchSyncPost)) {
                     return normalizeKernelResponse(await sy.fetchSyncPost(endpoint, payload));
                 }
             } catch (err) {
@@ -5894,10 +5902,10 @@ async function lvKernelPost(endpoint: string, payload: Record<string, unknown>):
             });
             const json = await res.json().catch((): any => null);
             if (!res.ok) {
-                if (json && typeof json === "object" && typeof json.code === "number" && json.code !== 0) {
-                    return { code: json.code, msg: typeof json.msg === "string" ? json.msg : `HTTP ${res.status}`, data: json.data };
+                if (json && isObj(json) && isNum(json.code) && json.code !== 0) {
+                    return { code: json.code, msg: isStr(json.msg) ? json.msg : `HTTP ${res.status}`, data: json.data };
                 }
-                return { code: -1, msg: (json && typeof json.msg === "string" && json.msg) ? json.msg : `HTTP ${res.status}` };
+                return { code: -1, msg: (json && isStr(json.msg) && json.msg) ? json.msg : `HTTP ${res.status}` };
             }
             return normalizeKernelResponse(json);
         } catch (err) {
@@ -5912,7 +5920,7 @@ async function lvKernelPost(endpoint: string, payload: Record<string, unknown>):
             return r;
         }, { maxRetries: 2, baseDelayMs: 250 });
     } catch (err: any) {
-        if (err && typeof err.code === "number") return err;
+        if (err && isNum(err.code)) return err;
         return { code: -1, msg: sanitizeLvUserError(err, "请求异常") };
     }
 }
@@ -5981,7 +5989,7 @@ export interface LvAiWaitOverlayHandle extends LvAiThinkingCardHandle { readonly
 function createSafeAbortController(): AbortController {
     if (typeof AbortController !== "undefined") return new AbortController();
     const ls = new Set<() => void>();
-    const sig: any = { aborted: false, reason: undefined, addEventListener(_t: string, f: any) { if (typeof f === "function") ls.add(f); }, removeEventListener(_t: string, f: any) { ls.delete(f); }, dispatchEvent() { return true; }, onabort: null, throwIfAborted() { if (sig.aborted) throw sig.reason ?? new Error("Aborted"); } };
+    const sig: any = { aborted: false, reason: undefined, addEventListener(_t: string, f: any) { if (isFn(f)) ls.add(f); }, removeEventListener(_t: string, f: any) { ls.delete(f); }, dispatchEvent() { return true; }, onabort: null, throwIfAborted() { if (sig.aborted) throw sig.reason ?? new Error("Aborted"); } };
     return { signal: sig, abort(r?: any) { if (sig.aborted) return; sig.aborted = true; sig.reason = r; ls.forEach((f) => { try { f(); } catch { /* ignore */ } }); try { sig.onabort?.(); } catch { /* ignore */ } } } as AbortController;
 }
 export function createLvAiProgressTracker(options: any = {}): LvAiProgressTracker {
@@ -6013,7 +6021,7 @@ export async function ensureLvAiThinkingReady(): Promise<void> {
 }
 
 function queryActiveProtyle(): HTMLElement | null {
-    if (!DOC || typeof document.querySelector !== "function") return null;
+    if (!DOC || !isFn(document.querySelector)) return null;
     try {
         return (
             document.querySelector<HTMLElement>(".layout__wnd--active .protyle:not(.fn__none)") ||
@@ -6125,22 +6133,22 @@ function acquireDailyNoteLockOnMap(mutexMap: Map<string, Promise<unknown>>, key 
 }
 
 function getSharedDailyNotePromiseLock(): LvDailyNotePromiseLockHub {
-    const w = typeof window !== "undefined" ? (window as any) : null;
+    const w = getW() ? (getW() as any) : null;
     const existing = w?.__LV_DAILY_NOTE_PROMISE_LOCK__;
-    if (existing && typeof existing.acquireDailyNoteLock === "function" && typeof existing.withDailyNoteLock === "function" && typeof existing.flightMap?.get === "function") {
+    if (existing && isFn(existing.acquireDailyNoteLock) && isFn(existing.withDailyNoteLock) && isFn(existing.flightMap?.get)) {
         return existing as LvDailyNotePromiseLockHub;
     }
-    const flightMap: Map<string, Promise<DailyNoteSingleFlightResult | null>> = typeof existing?.flightMap?.get === "function" ? existing.flightMap : fallbackDailyNoteFlightMap;
-    const mutexMap: Map<string, Promise<unknown>> = typeof existing?.mutexMap?.get === "function" ? existing.mutexMap : fallbackDailyNoteMutexMap;
+    const flightMap: Map<string, Promise<DailyNoteSingleFlightResult | null>> = isFn(existing?.flightMap?.get) ? existing.flightMap : fallbackDailyNoteFlightMap;
+    const mutexMap: Map<string, Promise<unknown>> = isFn(existing?.mutexMap?.get) ? existing.mutexMap : fallbackDailyNoteMutexMap;
     const hub: LvDailyNotePromiseLockHub = {
         version: PROTOCOL_VERSION,
         flightMap,
         mutexMap,
         acquireDailyNoteLock: (key = "daily-note") => acquireDailyNoteLockOnMap(mutexMap, key),
         withDailyNoteLock: async <T>(keyOrTask: string | ((ctx?: { token: string }) => Promise<T>), maybeTask?: (ctx?: { token: string }) => Promise<T>, lockOpts?: LvLockOptions): Promise<T> => {
-            const key = typeof keyOrTask === "string" ? keyOrTask : "daily-note";
-            const task = typeof keyOrTask === "function" ? keyOrTask : maybeTask;
-            if (typeof task !== "function") return undefined as unknown as T;
+            const key = isStr(keyOrTask) ? keyOrTask : "daily-note";
+            const task = isFn(keyOrTask) ? keyOrTask : maybeTask;
+            if (!isFn(task)) return undefined as unknown as T;
             return await runWithCrossWindowMutex("daily", key, task, lockOpts ?? 20000, mutexMap);
         },
     };
@@ -6371,7 +6379,7 @@ export function buildXiaolvLifeLogAttrs(entry: XiaolvLifeLogEntry): Record<strin
     const cleanType = normalizeKitLifeLogType(entry.type);
     const cleanSource = String(entry.source || "lv-launchpad").trim() || "lv-launchpad";
     const cleanModule = String(entry.module || "lifelog").trim() || "lifelog";
-    const eventId = String(entry.eventId || `ll-${cleanSource.replace(/[^a-zA-Z0-9_-]/g, "")}-${cleanModule.replace(/[^a-zA-Z0-9_-]/g, "")}-${dateStr.replace(/-/g, "")}-${timeStr.replace(/:/g, "")}-${Math.random().toString(36).slice(2, 8)}`).trim();
+    const eventId = String(entry.eventId || `ll-${cleanSource.replace(/[^a-zA-Z0-9_-]/g, "")}-${cleanModule.replace(/[^a-zA-Z0-9_-]/g, "")}-${dateStr.replace(/-/g, "")}-${timeStr.replace(/:/g, "")}-${rid(8)}`).trim();
     const attrs: Record<string, string> = {
         "custom-lifelog-type": cleanType, "custom-lv-lifelog": "1",
         "custom-lv-source": cleanSource, "custom-lv-module": cleanModule,
@@ -6426,7 +6434,7 @@ export async function appendQuickNoteToDailyNote(
     textOrOpts: string | { text: string; notebook?: string; tags?: string[]; source?: string; module?: string },
     notebook?: string
 ): Promise<{ ok: boolean; msg?: string; docId?: string; blockId?: string; ids?: string[]; zoneHeadingId?: string }> {
-    if (typeof textOrOpts === "string") {
+    if (isStr(textOrOpts)) {
         return appendMarkdownToDailyNote(textOrOpts, notebook);
     }
     const md = textOrOpts.text;
@@ -6504,7 +6512,7 @@ function getOmnisearchHub(): LvOmnisearchHub {
                     });
                     const providerPromise = Promise.resolve(provider(kw));
                     const items = await Promise.race([providerPromise, timeoutPromise]);
-                    if (Array.isArray(items) && items.length > 0) {
+                    if (isArr(items) && items.length > 0) {
                         accumulated.push(...items);
                     }
                 } catch (err) {
@@ -6530,9 +6538,9 @@ function getOmnisearchHub(): LvOmnisearchHub {
         return sortOmniResults(accumulated, kw);
     };
 
-    const hasWin = typeof window !== "undefined";
-    if (hasWin && window.__LV_OMNISEARCH__ && window.__LV_OMNISEARCH__.version >= PROTOCOL_VERSION && window.__LV_OMNISEARCH__.ownerSafe === true) {
-        return window.__LV_OMNISEARCH__;
+    const hasWin = getW();
+    if (hasWin && getW().__LV_OMNISEARCH__ && getW().__LV_OMNISEARCH__.version >= PROTOCOL_VERSION && getW().__LV_OMNISEARCH__.ownerSafe === true) {
+        return getW().__LV_OMNISEARCH__;
     }
 
     const hub: LvOmnisearchHub = {
@@ -6543,7 +6551,7 @@ function getOmnisearchHub(): LvOmnisearchHub {
         searchStream: runSearchStream,
     };
 
-    if (hasWin) window.__LV_OMNISEARCH__ = hub;
+    if (hasWin) getW().__LV_OMNISEARCH__ = hub;
     return hub;
 }
 
@@ -6552,7 +6560,7 @@ export const lvOmnisearch = {
     search: (keyword: string): Promise<LvSearchResultItem[]> => getOmnisearchHub().search(keyword),
     searchStream(keyword: string, onUpdate: (hits: LvSearchResultItem[], status: LvOmnisearchStreamStatus) => void): Promise<LvSearchResultItem[]> {
         const hub = getOmnisearchHub();
-        if (typeof hub.searchStream === "function") return hub.searchStream(keyword, onUpdate);
+        if (isFn(hub.searchStream)) return hub.searchStream(keyword, onUpdate);
         return hub.search(keyword).then((hits) => { onUpdate(hits, { done: true, pending: 0, total: 1 }); return hits; });
     }
 };
@@ -6584,10 +6592,10 @@ function saveStoredRuleStates(states: Record<string, boolean>): void {
 let fallbackAutomationHub: LvAutomationHub | null = null;
 
 function getAutomationHub(): LvAutomationHub {
-    const hasWin = typeof window !== "undefined";
+    const hasWin = getW();
     const registry = getSharedRegistry("__LV_AUTOMATION_RULES__", automationRules);
-    if (hasWin && window.__LV_AUTOMATION__ && window.__LV_AUTOMATION__.version >= PROTOCOL_VERSION && window.__LV_AUTOMATION__.ownerSafe === true) {
-        return window.__LV_AUTOMATION__;
+    if (hasWin && getW().__LV_AUTOMATION__ && getW().__LV_AUTOMATION__.version >= PROTOCOL_VERSION && getW().__LV_AUTOMATION__.ownerSafe === true) {
+        return getW().__LV_AUTOMATION__;
     }
     if (!hasWin && fallbackAutomationHub) return fallbackAutomationHub;
 
@@ -6623,7 +6631,7 @@ function getAutomationHub(): LvAutomationHub {
         }
     };
 
-    if (hasWin) window.__LV_AUTOMATION__ = hub;
+    if (hasWin) getW().__LV_AUTOMATION__ = hub;
     else fallbackAutomationHub = hub;
     return hub;
 }
@@ -6659,9 +6667,9 @@ export interface LvConfigSectionDef {
 }
 
 function getSharedCustomConfigSections(): LvConfigSectionDef[] {
-    if (typeof window !== "undefined") {
-        const w = window as any;
-        if (!Array.isArray(w.__LV_CUSTOM_CONFIG_SECTIONS_V1__)) w.__LV_CUSTOM_CONFIG_SECTIONS_V1__ = [];
+    if (getW()) {
+        const w = getW() as any;
+        if (!isArr(w.__LV_CUSTOM_CONFIG_SECTIONS_V1__)) w.__LV_CUSTOM_CONFIG_SECTIONS_V1__ = [];
         return w.__LV_CUSTOM_CONFIG_SECTIONS_V1__;
     }
     return sharedWinSlot<LvConfigSectionDef[]>("__LV_CUSTOM_CONFIG_SECTIONS_V1__", (): LvConfigSectionDef[] => []);
@@ -6686,20 +6694,20 @@ export function safeDocTitleFromHPath(docOrPath: unknown, fallback = ""): string
     let rawTitle = "";
     let rawPath = "";
 
-    if (typeof docOrPath === "object" && docOrPath !== null) {
+    if (isObj(docOrPath) && docOrPath !== null) {
         const obj = docOrPath as Record<string, unknown>;
-        if (typeof obj.title === "string" && obj.title.trim()) {
+        if (isStr(obj.title) && obj.title.trim()) {
             rawTitle = obj.title.trim();
-        } else if (typeof obj.name === "string" && obj.name.trim()) {
+        } else if (isStr(obj.name) && obj.name.trim()) {
             rawTitle = obj.name.trim();
         }
 
         if (!rawTitle) {
-            if (typeof obj.hPath === "string") rawPath = obj.hPath;
-            else if (typeof obj.hpath === "string") rawPath = obj.hpath;
-            else if (typeof obj.path === "string") rawPath = obj.path;
+            if (isStr(obj.hPath)) rawPath = obj.hPath;
+            else if (isStr(obj.hpath)) rawPath = obj.hpath;
+            else if (isStr(obj.path)) rawPath = obj.path;
         }
-    } else if (typeof docOrPath === "string") {
+    } else if (isStr(docOrPath)) {
         rawPath = docOrPath;
     }
 
@@ -6719,8 +6727,8 @@ export function safeDocTitleFromHPath(docOrPath: unknown, fallback = ""): string
 function getHostSiyuan(): any {
     try {
         const g = getGlobal();
-        const w = typeof window !== "undefined" ? (window as any) : null;
-        const req = typeof g?.require === "function" ? g.require : (typeof w?.require === "function" ? w.require : null);
+        const w = getW() ? (getW() as any) : null;
+        const req = isFn(g?.require) ? g.require : (isFn(w?.require) ? w.require : null);
         if (req) { try { const s = req("siyuan"); if (s) return s; } catch { /* ignore */ } }
         return g?.siyuan || g?.window?.siyuan || w?.siyuan || null;
     } catch { return null; }
@@ -6748,7 +6756,7 @@ export function toggleNativeDock(dock: NativeDockDirection, visible?: boolean): 
         const siyuan = getHostSiyuan();
         const norm = (dock.charAt(0).toUpperCase() + dock.slice(1).toLowerCase()) as "Left" | "Right" | "Bottom";
         const fn = siyuan?.[`toggle${norm}Dock`];
-        if (typeof fn === "function") {
+        if (isFn(fn)) {
             fn(visible);
             return true;
         }
@@ -6761,7 +6769,7 @@ export function isNativeDockVisible(dock: NativeDockDirection): boolean | null {
         const siyuan = getHostSiyuan();
         const norm = (dock.charAt(0).toUpperCase() + dock.slice(1).toLowerCase()) as "Left" | "Right" | "Bottom";
         const fn = siyuan?.[`is${norm}DockVisible`];
-        if (typeof fn === "function") {
+        if (isFn(fn)) {
             return Boolean(fn());
         }
     } catch { /* ignore */ }
@@ -6771,11 +6779,11 @@ export function isNativeDockVisible(dock: NativeDockDirection): boolean | null {
 export function isLvSyncLockError(err: unknown): boolean {
     if (!err) return false;
     let msg = "";
-    if (typeof err === "string") {
+    if (isStr(err)) {
         msg = err;
     } else if (err instanceof Error) {
         msg = `${err.message || ""} ${err.stack || ""}`;
-    } else if (typeof err === "object") {
+    } else if (isObj(err)) {
         const obj = err as Record<string, unknown>;
         msg = `${String(obj.msg || "")} ${String(obj.message || "")} ${String(obj.data || "")}`;
     }
@@ -7022,7 +7030,7 @@ function readStoreConfigFromStorage(): BlockActionStoreConfig {
         const raw = ls?.getItem("lv_block_assistant_store_v1") || ls?.getItem("lv_block_action_store_v1");
         if (raw) {
             const p = JSON.parse(raw);
-            if (p && Array.isArray(p.enabledActionIds) && Array.isArray(p.pinnedActionIds)) {
+            if (p && isArr(p.enabledActionIds) && isArr(p.pinnedActionIds)) {
                 return { ...p, doubleClickActionId: normalizeDoubleClickActionId(p.doubleClickActionId) };
             }
         }
@@ -7059,7 +7067,7 @@ class Tier4AuthorizationError extends Error {
  *  桩必须可被真 hub 升级替换 —— 旧实现把桩永久钉在 window.__LV_AI_HUB__ 上，
  *  之后真 AI hub chunk 加载完也拿回桩，导致全生态一直走离线兜底。 */
 function isDegradedAiHubStub(hub: any): boolean {
-    return Boolean(hub && typeof hub === "object" && hub.__lvDegradedStub === true);
+    return Boolean(hub && isObj(hub) && hub.__lvDegradedStub === true);
 }
 function ensureNoticeKitAiHubMounted(): any {
     const g = typeof globalThis !== "undefined" ? (globalThis as any) : null;
@@ -7142,7 +7150,7 @@ export function escapeSql(value: unknown): string {
 const WINDOWS_RESERVED_NAMES = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
 
 export function sanitizeFileNameSegment(name: string, fallback = "未命名", maxLength = 80): string {
-    const raw = typeof name === "string" ? name.trim() : "";
+    const raw = isStr(name) ? name.trim() : "";
     if (!raw) return fallback;
     let clean = raw
         .replace(/[<>:"/\\|?*\u0000-\u001f\r\n\t#~]/g, " ")
@@ -7159,7 +7167,7 @@ export function sanitizeFileNameSegment(name: string, fallback = "未命名", ma
 }
 
 export function sanitizeHPath(rawPath: string, fallback = "/未命名"): string {
-    if (!rawPath || typeof rawPath !== "string") return fallback;
+    if (!rawPath || !isStr(rawPath)) return fallback;
     const parts = rawPath.split("/").map((seg) => sanitizeFileNameSegment(seg, "")).filter(Boolean);
     if (parts.length === 0) return fallback;
     return "/" + parts.join("/");
@@ -7182,7 +7190,7 @@ const LV_BLOCK_ASSIST_NON_EDITABLE_PLUGIN_CLASSES = "lv-review,lv-cards-root,lv-
 function hasClassInAncestors(el: Element | null | undefined, classNames: readonly string[]): boolean {
     let cur: Element | null | undefined = el;
     while (cur) {
-        const cls = (cur.className && typeof cur.className === "string") ? cur.className.split(/\s+/) : [];
+        const cls = (cur.className && isStr(cur.className)) ? cur.className.split(/\s+/) : [];
         for (const c of classNames) {
             if (cls.includes(c)) return true;
         }
@@ -7194,7 +7202,7 @@ function hasClassInAncestors(el: Element | null | undefined, classNames: readonl
 function isInsidePluginReviewOrPreviewSubtree(el: Element | null | undefined): boolean {
     if (!el) return false;
     try {
-        if (typeof el.closest === "function" && el.closest(LV_BLOCK_ASSIST_NON_EDITABLE_PLUGIN_CLASSES.map(c => `.${c}`).join(","))) return true;
+        if (isFn(el.closest) && el.closest(LV_BLOCK_ASSIST_NON_EDITABLE_PLUGIN_CLASSES.map(c => `.${c}`).join(","))) return true;
     } catch { /* ignore */ }
     return hasClassInAncestors(el, LV_BLOCK_ASSIST_NON_EDITABLE_PLUGIN_CLASSES);
 }
@@ -7202,7 +7210,7 @@ function isInsidePluginReviewOrPreviewSubtree(el: Element | null | undefined): b
 function isExcludedBlockAssistElement(el: Element | null | undefined): boolean {
     if (!el) return false;
     try {
-        if (typeof el.closest === "function" && (el.closest(LV_BLOCK_ASSIST_EXCLUDED_SELECTOR) || el.closest("dialog[open]"))) {
+        if (isFn(el.closest) && (el.closest(LV_BLOCK_ASSIST_EXCLUDED_SELECTOR) || el.closest("dialog[open]"))) {
             return true;
         }
     } catch { /* ignore */ }
@@ -7250,7 +7258,7 @@ export const READ_ONLY_SAFE_BLOCK_ACTION_IDS: ReadonlySet<string> = new Set([
 
 export function isReadOnlySafeBlockAction(action: { id?: string; readOnlySafe?: boolean } | string | null | undefined): boolean {
     if (!action) return false;
-    if (typeof action === "string") return READ_ONLY_SAFE_BLOCK_ACTION_IDS.has(action);
+    if (isStr(action)) return READ_ONLY_SAFE_BLOCK_ACTION_IDS.has(action);
     if (action.readOnlySafe === true) return true;
     return Boolean(action.id && READ_ONLY_SAFE_BLOCK_ACTION_IDS.has(action.id));
 }
@@ -7258,7 +7266,7 @@ export function isReadOnlySafeBlockAction(action: { id?: string; readOnlySafe?: 
 export function isBlockOrProtyleReadOnly(blockID?: string, el?: HTMLElement | null): boolean {
     const c = getInitializedChunkSync(CK_BA);
     if (c?.isBlockOrProtyleReadOnly) return c.isBlockOrProtyleReadOnly(blockID, el);
-    const w = typeof window !== "undefined" ? (window as any) : null;
+    const w = getW() ? (getW() as any) : null;
     return Boolean(w?.siyuan?.isReadOnly === true || w?.isReadOnly === true || w?.siyuan?.config?.readonly === true || w?.siyuan?.isPublish === true);
 }
 
@@ -7267,7 +7275,7 @@ export function isFlashcardBlockElement(el: HTMLElement | null | undefined): boo
 }
 
 function promoteListItemPrimaryAnchor(el: HTMLElement | null | undefined): HTMLElement | null {
-    if (!el || typeof el.getAttribute !== "function" || el.getAttribute("data-type") !== "NodeParagraph") return el || null;
+    if (!el || !isFn(el.getAttribute) || el.getAttribute("data-type") !== "NodeParagraph") return el || null;
     const p = el.parentElement as HTMLElement | null;
     if (!p || p.getAttribute?.("data-type") !== "NodeListItem" || !p.getAttribute?.("data-node-id")) return el;
     const ch = p.children;
@@ -7299,7 +7307,7 @@ export function isActionAllowedForSnapshot(action: UniversalBlockAction, snapsho
     if (snapshot?.isReadOnly && !isReadOnlySafeBlockAction(action)) {
         return false;
     }
-    if (typeof action.isAvailable === "function" && snapshot) {
+    if (isFn(action.isAvailable) && snapshot) {
         try {
             return Boolean(action.isAvailable(snapshot));
         } catch {
@@ -7310,7 +7318,7 @@ export function isActionAllowedForSnapshot(action: UniversalBlockAction, snapsho
 }
 
 export function queryBlockElementById(blockID: string, anchor?: Element | null): HTMLElement | null {
-    if (!DOC || typeof document.querySelectorAll !== "function" || !blockID) return null;
+    if (!DOC || !isFn(document.querySelectorAll) || !blockID) return null;
     try {
         const pick = (nodes: Iterable<HTMLElement> | null | undefined): HTMLElement | null => {
             if (nodes) for (const el of nodes) if (!isExcludedBlockAssistElement(el)) return el;
@@ -7352,7 +7360,7 @@ export const BLOCK_MORPH_TARGETS: readonly BlockMorphTarget[] = ([
 ] as const).map(([id, name, glyph, shortcut, catIdx, formatMarkdown]) => ({ id, name, glyph, shortcut, category: (["basic", "heading", "container"] as const)[catIdx]!, description: name, formatMarkdown }));
 
 export function extractCoreMarkdown(rawMd: string): string {
-    if (!rawMd || typeof rawMd !== "string") return "";
+    if (!rawMd || !isStr(rawMd)) return "";
     let text = rawMd.replace(/\{:[^}]*\}\s*$/g, "").trim();
     const superMatch = text.match(/^\{\{\{(?:row|col)?\s*\r?\n([\s\S]*?)\r?\n\}\}\}$/);
     if (superMatch) return extractCoreMarkdown((superMatch[1] ?? "").trim());
@@ -7419,7 +7427,7 @@ export function openBlockTypeMorphPicker(blockID: string, anchor?: HTMLElement |
     const isInsideEditorZeroTouchSubtree = (el: Element | null | undefined): boolean => {
         if (!el) return false;
         const htmlEl = el as HTMLElement;
-        if (typeof htmlEl.closest === "function") {
+        if (isFn(htmlEl.closest)) {
             try {
                 if (htmlEl.closest(EDITOR_ZERO_TOUCH_ANCESTOR_SELECTOR)) return true;
             } catch { /* ignore */ }
@@ -7460,7 +7468,7 @@ export function openBlockTypeMorphPicker(blockID: string, anchor?: HTMLElement |
     };
 
     const removeDetachedBodyPortalsBySelector = (selector: string): void => {
-        if (!DOC || !document.body || typeof document.querySelectorAll !== "function") return;
+        if (!DOC || !document.body || !isFn(document.querySelectorAll)) return;
         try {
             document.querySelectorAll(selector)?.forEach((el) => {
                 try {
@@ -7481,12 +7489,12 @@ export function openBlockTypeMorphPicker(blockID: string, anchor?: HTMLElement |
 
 function getBlockAssistantHub(): UniversalBlockAssistantHub {
     const ba = getBaSharedState();
-    const w = typeof window !== "undefined" ? (window as unknown as { __LV_BLOCK_ASSISTANT_HUB__?: UniversalBlockAssistantHub }) : {};
+    const w = getW() ? (getW() as unknown as { __LV_BLOCK_ASSISTANT_HUB__?: UniversalBlockAssistantHub }) : {};
     const existingHub = w.__LV_BLOCK_ASSISTANT_HUB__ as any;
-    if (existingHub && typeof existingHub.getStoreConfig === "function" && typeof existingHub.protocolVersion === "number" && existingHub.protocolVersion >= 500) return existingHub;
+    if (existingHub && isFn(existingHub.getStoreConfig) && isNum(existingHub.protocolVersion) && existingHub.protocolVersion >= 500) return existingHub;
     if (existingHub) {
         try {
-            if (typeof existingHub.getActions === "function") for (const act of existingHub.getActions()) if (act?.id && !ba.sharedBlockActions.has(act.id)) ba.sharedBlockActions.set(act.id, act);
+            if (isFn(existingHub.getActions)) for (const act of existingHub.getActions()) if (act?.id && !ba.sharedBlockActions.has(act.id)) ba.sharedBlockActions.set(act.id, act);
             if (existingHub.leaderPlugin) ba.owners.add(existingHub.leaderPlugin);
             existingHub.dispose?.();
         } catch { /* ignore */ }
@@ -7551,8 +7559,8 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
             syncSharedCapsuleState();
         }
         try {
-            if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
-                window.dispatchEvent(new CustomEvent("lv-block-assistant-toggle", { detail: { enabled } }));
+            if (getW() && isFn(getW().dispatchEvent)) {
+                getW().dispatchEvent(new CustomEvent("lv-block-assistant-toggle", { detail: { enabled } }));
             }
         } catch { /* ignore */ }
     };
@@ -7568,7 +7576,7 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
     };
     const resolveBlockSnapshot = (blockIDOrSnapshot?: BlockSnapshot | string | null): BlockSnapshot | null => {
         if (!blockIDOrSnapshot) return null;
-        if (typeof blockIDOrSnapshot === "string") {
+        if (isStr(blockIDOrSnapshot)) {
             return buildBlockSnapshot(blockIDOrSnapshot);
         }
         return blockIDOrSnapshot;
@@ -7589,7 +7597,7 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
     const hub: UniversalBlockAssistantHub = {
         version: "5.0.0", protocolVersion: 500, hotkey: "Alt+B",
         registerBadgeProvider(id: string, fn: LvBaBadgeProvider): () => void {
-            if (!id || typeof fn !== "function") return () => {};
+            if (!id || !isFn(fn)) return () => {};
             ba.badgeProviders.set(id, fn); refreshCapsuleInternal();
             return () => { if (ba.badgeProviders.get(id) === fn) { ba.badgeProviders.delete(id); refreshCapsuleInternal(); } };
         },
@@ -7605,7 +7613,7 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
             disposeBlockAssistantUi();
         },
         onDisable(cb: () => void): () => void {
-            if (typeof cb !== "function") return () => {};
+            if (!isFn(cb)) return () => {};
             ba.disableHooks.add(cb);
             return () => {
                 ba.disableHooks.delete(cb);
@@ -7696,8 +7704,8 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
         getScanCacheStatus: () => getInitializedChunkSync(CK_BA)?.getScanCacheStatus?.() ?? { lastScanTime: 0, scanCount: 0, fingerprint: "", ttlMs: 5000 },
     };
 
-    if (typeof window !== "undefined") {
-        const wAny = window as any;
+    if (getW()) {
+        const wAny = getW() as any;
         wAny.__LV_BLOCK_ASSISTANT_HUB__ = hub;
         wAny.__LV_BA_SET_ENABLED__ = setBlockAssistantEnabledInternal;
         wAny.__LV_BA_CANCEL_SCHEDULE__ = () => getInitializedChunkSync(CK_BA)?.cancelPendingCapsuleSchedule?.();
@@ -7751,7 +7759,7 @@ export const lvBlockAssistant = {
         try { return await (getBlockAssistantHub().executeDoubleClickAction?.(blockID, snapshot || null) ?? { ok: false, status: "hub_unavailable", actionId: DEFAULT_DOUBLE_CLICK_ACTION_ID }); }
         catch { return { ok: false, status: "hub_unavailable", actionId: DEFAULT_DOUBLE_CLICK_ACTION_ID }; }
     },
-    getSharedCapsuleStatus: () => { const fb = { wired: false, mounted: false, activeBlockId: null as string | null, cardsLeaderActive: false }; return baSafe(() => (window as any)?.LvBlockAssistant?.getSharedCapsuleStatus?.() ?? fb, fb); },
+    getSharedCapsuleStatus: () => { const fb = { wired: false, mounted: false, activeBlockId: null as string | null, cardsLeaderActive: false }; return baSafe(() => (getW() as any)?.LvBlockAssistant?.getSharedCapsuleStatus?.() ?? fb, fb); },
     openStoreDialog: baCall("openStoreDialog", undefined),
     scanInstalledPlugins: baCall("scanPlugins", []),
     scanPlugins: (force = false) => lvBlockAssistant.scanInstalledPlugins(force),
@@ -7761,11 +7769,11 @@ export const lvBlockAssistant = {
     get morphTargets(): readonly BlockMorphTarget[] { return BLOCK_MORPH_TARGETS; },
 };
 function ensureBlockAssistantAltBFallback(): void {
-    if (typeof window === "undefined" || !DOC || typeof window.addEventListener !== "function") return;
-    const w = window as unknown as { __LV_BA_ALT_B_WIRED__?: boolean };
+    if (!getW() || !DOC || !isFn(getW().addEventListener)) return;
+    const w = getW() as unknown as { __LV_BA_ALT_B_WIRED__?: boolean };
     if (w.__LV_BA_ALT_B_WIRED__) return;
     w.__LV_BA_ALT_B_WIRED__ = true;
-    window.addEventListener("keydown", (e: KeyboardEvent) => {
+    getW().addEventListener("keydown", (e: KeyboardEvent) => {
         if (!e || e.defaultPrevented || !e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
         const k = String(e.key || "").toLowerCase();
         const code = String(e.code || "").toLowerCase();
@@ -7780,9 +7788,9 @@ function ensureBlockAssistantAltBFallback(): void {
 }
 
 function registerBaNativeSlotsHost(host: any): () => void {
-    if (typeof window === "undefined" || !host || typeof host !== "object") return () => {};
-    const w = window as any;
-    if (!Array.isArray(w.__LV_BA_NATIVE_HOSTS__)) w.__LV_BA_NATIVE_HOSTS__ = [];
+    if (!getW() || !host || !isObj(host)) return () => {};
+    const w = getW() as any;
+    if (!isArr(w.__LV_BA_NATIVE_HOSTS__)) w.__LV_BA_NATIVE_HOSTS__ = [];
     const hosts: any[] = w.__LV_BA_NATIVE_HOSTS__;
     let disposed = false;
     if (!hosts.includes(host)) hosts.push(host);
@@ -7807,7 +7815,7 @@ export function setDoubleClickActionId(actionId: string): string {
     return lvBlockAssistant.setDoubleClickActionId(actionId);
 }
 
-if (typeof window !== "undefined") {
+if (getW()) {
     getSharedDailyNotePromiseLock();
     ensureNoticeKitAiHubMounted();
     ensureBlockAssistantAltBFallback();

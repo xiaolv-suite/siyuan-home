@@ -1152,7 +1152,7 @@ export const DIARY_SHARD_RETRY_BASE_MS = 2000;
 export const DIARY_SHARD_RETRY_MAX_MS = 30_000;
 export const DIARY_SHARD_MAX_RETRIES = 5;
 const SHARD_OUTBOX_FILE_NAME = ".pending-outbox.json";
-const SHARD_OUTBOX_LOCAL_STORAGE_PREFIX = "lv_home_pending_shard_outbox_v1::";
+export const SHARD_OUTBOX_LOCAL_STORAGE_PREFIX = "lv_home_pending_shard_outbox_v1::";
 
 export interface PendingShardOutboxEntry {
     storagePrefix: string;
@@ -1232,18 +1232,79 @@ function readLocalStorageOutbox(storagePrefix: string): PendingShardOutboxEntry[
     }
 }
 
+let shardOutboxPersistenceSuspended = false;
+// 记录本模块写入过的 outbox 键，兼容仅实现 getItem/setItem/removeItem 的轻量 storage mock
+const knownOutboxLocalStorageKeys = new Set<string>();
+
 function writeLocalStorageOutbox(storagePrefix: string, entries: PendingShardOutboxEntry[]): void {
     try {
+        // 卸载清理后，在途失败重试不得再把旧分片写回 localStorage 造成重装回放
+        if (shardOutboxPersistenceSuspended) return;
         if (typeof localStorage === "undefined") return;
         const key = outboxLocalStorageKey(storagePrefix);
         if (entries.length === 0) {
             localStorage.removeItem(key);
+            knownOutboxLocalStorageKeys.delete(key);
         } else {
             localStorage.setItem(key, JSON.stringify({ schemaVersion: 1, updatedAt: Date.now(), entries }));
+            knownOutboxLocalStorageKeys.add(key);
         }
     } catch {
         /* ignore localStorage quota/availability */
     }
+}
+
+function listLocalStorageKeys(): string[] {
+    try {
+        if (typeof localStorage === "undefined") return [];
+        if (typeof localStorage.key === "function" && typeof localStorage.length === "number") {
+            const keys: string[] = [];
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                if (typeof key === "string") keys.push(key);
+            }
+            return keys;
+        }
+    } catch {
+        /* fallback below */
+    }
+    try {
+        return Object.keys(localStorage);
+    } catch {
+        return [];
+    }
+}
+
+/** 删除所有分片前缀的 localStorage outbox 键（卸载/清理流程使用），返回删除数量。 */
+export function clearPendingShardOutboxLocalStorage(): number {
+    let removed = 0;
+    const keys = new Set<string>([...listLocalStorageKeys(), ...knownOutboxLocalStorageKeys]);
+    for (const key of keys) {
+        if (!key.startsWith(SHARD_OUTBOX_LOCAL_STORAGE_PREFIX)) continue;
+        knownOutboxLocalStorageKeys.delete(key);
+        try {
+            if (typeof localStorage !== "undefined") localStorage.removeItem(key);
+            removed++;
+        } catch {
+            /* soft cleanup */
+        }
+    }
+    return removed;
+}
+
+/**
+ * 卸载：丢弃内存待重试队列、清掉所有分片的 localStorage outbox，并暂停 outbox 持久化，
+ * 防止卸载瞬间仍在途的失败回写重新落键；下一次 onload 调用 resumeShardOutboxPersistence 恢复。
+ */
+export function clearPendingShardOutboxOnUninstall(): number {
+    shardOutboxPersistenceSuspended = true;
+    clearPendingShardQueues();
+    return clearPendingShardOutboxLocalStorage();
+}
+
+/** 重新启用分片 outbox localStorage 持久化（插件 onload 时调用，恢复正常生命周期）。 */
+export function resumeShardOutboxPersistence(): void {
+    shardOutboxPersistenceSuspended = false;
 }
 
 export async function readPendingShardOutboxEntries(
@@ -1334,6 +1395,7 @@ async function removePendingShardOutboxEntries(
 }
 
 export function snapshotPendingShardQueuesToOutboxSync(): number {
+    if (shardOutboxPersistenceSuspended) return 0;
     let count = 0;
     const byPrefix = new Map<string, PendingShardOutboxEntry[]>();
     const now = Date.now();
@@ -1583,6 +1645,7 @@ export function enqueueShardRecord(
         outboxOnFail?: boolean;
     },
 ): Promise<ShardAppendResult> {
+    shardOutboxPersistenceSuspended = false;
     const timestamp = record.recordedAt || record.deletedAt || record.updatedAt;
     const shardMonth = getWriteShardMonth(timestamp);
     const shardPath = `${storagePrefix}/events/${deviceId}-${shardMonth}.json`;

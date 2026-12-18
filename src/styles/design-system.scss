@@ -2666,6 +2666,11 @@
       background: var(--lv-ok-soft);
       color: var(--lv-ok);
     }
+
+    // H-01：移动端/粗指针下横滑操作 chip 有效热区 ≥44px；桌面保持 36px 紧凑尺寸
+    @media (max-width: 780px), (pointer: coarse) {
+      min-height: 44px;
+    }
   }
 
   .lv-stale-decompose-badge {

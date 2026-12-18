@@ -144,10 +144,10 @@ export function registerPluginEntrypoints(options: PluginEntrypointsOptions): Pl
     // 启动前排查并清除任何残留的历史顶栏与状态栏节点，确保全局唯一
     if (typeof document !== "undefined") {
         const staleIcons = document.querySelectorAll(
-            '#toolbar [data-id="siyuan-home-topbar"], #toolbar [id^="plugin_siyuan-home"], #toolbar [aria-label="小驴管家"], #toolbar [aria-label="Lv Home"]',
+            '#toolbar [data-id="siyuan-home-topbar"], #toolbar [id^="plugin_siyuan-home"]',
         );
         staleIcons.forEach((el) => el.remove());
-        const staleStatus = document.querySelectorAll('#status .lv-statusbar, .lv-statusbar');
+        const staleStatus = document.querySelectorAll("#status .lv-statusbar");
         staleStatus.forEach((el) => el.remove());
         const staleMobile = document.querySelectorAll("#lvHomeMobileTopBarButton");
         staleMobile.forEach((el) => el.remove());
@@ -246,7 +246,7 @@ export function registerPluginEntrypoints(options: PluginEntrypointsOptions): Pl
             if (isDisposed) return;
             // 自动排重守护：查找 toolbar 中所有属于管家的按钮
             const icons = toolbar.querySelectorAll(
-                '[data-id="siyuan-home-topbar"], [id^="plugin_siyuan-home"], [aria-label="小驴管家"], [aria-label="Lv Home"]',
+                '[data-id="siyuan-home-topbar"], [id^="plugin_siyuan-home"]',
             );
             if (icons.length > 1) {
                 // 如果发现多个同名图标，自动清理多余的，严格只保留 1 个！
@@ -266,7 +266,7 @@ export function registerPluginEntrypoints(options: PluginEntrypointsOptions): Pl
                 topBarReviveTimer = undefined;
                 if (isDisposed) return;
                 const checkAgain = toolbar.querySelectorAll(
-                    '[data-id="siyuan-home-topbar"], [id^="plugin_siyuan-home"], [aria-label="小驴管家"], [aria-label="Lv Home"]',
+                    '[data-id="siyuan-home-topbar"], [id^="plugin_siyuan-home"]',
                 );
                 if (checkAgain.length > 0) {
                     for (let i = 1; i < checkAgain.length; i++) checkAgain[i].remove();
@@ -358,7 +358,7 @@ export function registerPluginEntrypoints(options: PluginEntrypointsOptions): Pl
     // 9. 思源原生编辑器斜杠菜单（Slash Commands）深度联动
     plugin.protyleSlash = [
         {
-            filter: ["lvhome", "guanjiia", "xiaolv", "管家", "快速记录", "记一笔", "记账"],
+            filter: ["lvhome", "guanjia", "xiaolv", "管家", "快速记录", "记一笔", "记账"],
             html: `<div class="b3-list-item__first"><span class="b3-list-item__text">⚡ ${butlerLabel}：${i18n["faq.quickCapture"] ?? "快速记录流水/便签"}</span></div>`,
             id: "lvHomeSlashQuickCapture",
             callback: (_protyle: any, nodeElement: HTMLElement) => {
@@ -367,7 +367,7 @@ export function registerPluginEntrypoints(options: PluginEntrypointsOptions): Pl
             },
         },
         {
-            filter: ["lvhome", "home", "guanjiia", "管家", "家庭管家", "小驴管家"],
+            filter: ["lvhome", "home", "guanjia", "管家", "家庭管家", "小驴管家"],
             html: `<div class="b3-list-item__first"><span class="b3-list-item__text">🏠 ${butlerLabel}：${t("openButler")}</span></div>`,
             id: "lvHomeSlashOpen",
             callback: () => showTab(),
@@ -411,13 +411,13 @@ export function registerPluginEntrypoints(options: PluginEntrypointsOptions): Pl
         topBarEl = undefined;
         if (typeof document !== "undefined") {
             const staleIcons = document.querySelectorAll(
-                '#toolbar [data-id="siyuan-home-topbar"], #toolbar [id^="plugin_siyuan-home"], #toolbar [aria-label="小驴管家"], #toolbar [aria-label="Lv Home"]',
+                '#toolbar [data-id="siyuan-home-topbar"], #toolbar [id^="plugin_siyuan-home"]',
             );
             staleIcons.forEach((el) => el.remove());
         }
         statusEl?.remove();
         if (typeof document !== "undefined") {
-            document.querySelectorAll(".lv-statusbar").forEach((el) => el.remove());
+            document.querySelectorAll("#status .lv-statusbar").forEach((el) => el.remove());
         }
         if (dockElement) {
             const um = unmounts.get(dockElement);

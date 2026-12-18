@@ -25,10 +25,12 @@ import { NavigationController } from "@/core/hub/navigation-controller";
 import { LaunchpadController } from "@/core/hub/launchpad-controller";
 import { setRowLogSyncLoader } from "@/core/rowlog";
 import {
+    clearPendingShardOutboxOnUninstall,
     createSiyuanDiaryTransport,
     drainPendingShardOutbox,
     flushAllShardQueues,
     HOME_STORAGE_PREFIX,
+    resumeShardOutboxPersistence,
     snapshotPendingShardQueuesToOutboxSync,
 } from "@/core/diary-envelope";
 import { saveRuntime, semanticRuntimeFingerprint } from "@/core/hub/runtime-store";
@@ -180,6 +182,7 @@ export default class LvHomePlugin extends Plugin {
 
     async onload() {
         this.isUnloading = false;
+        resumeShardOutboxPersistence();
         configureHomeChunks({ pluginId: this.name });
         initHomeBridgeCallerProof(this);
         this.disposer.dispose();
@@ -708,6 +711,12 @@ export default class LvHomePlugin extends Plugin {
                 localStorage.removeItem("siyuan_home_quick_defaults");
                 localStorage.removeItem("lv_home_last_quick_tpl_v1");
             }
+        } catch {
+            /* soft cleanup */
+        }
+        try {
+            // 清掉所有分片的 pending shard outbox，避免卸载重装后回放旧分片
+            clearPendingShardOutboxOnUninstall();
         } catch {
             /* soft cleanup */
         }

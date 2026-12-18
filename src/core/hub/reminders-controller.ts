@@ -47,8 +47,9 @@ export class RemindersController {
     async markReminderDoneByBlockId(blockId: string): Promise<boolean> {
         if (!blockId) return false;
         const bid = String(blockId).trim();
+        // 精确匹配 rowId 或完整提醒 id，禁止 includes 子串匹配导致短 blockId 误命中其他块/记录
         const target = (this.plugin.scan?.reminders ?? []).find(
-            (r: any) => r.rowId === bid || r.id === bid || (r.id && r.id.includes(bid)),
+            (r: any) => r?.rowId === bid || r?.id === bid,
         );
         if (target) {
             await this.complete(target);

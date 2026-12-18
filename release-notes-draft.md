@@ -1,6 +1,6 @@
 # v2026.12.28 · 小驴管家 共享底座 K-01/K-02 分包同步（发版说明草稿）
 
-> **单一事实来源说明（2026-12-18）**：本文件为 v2026.12.28 发布说明草稿，完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准；当前为本地发布候选，尚未 tag / Release / 同步 6806，live 同步以正式发布记录为准。
+> **单一事实来源说明（2026-12-18）**：本文件为 v2026.12.28 发布说明草稿，完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准；当前已发布 GitHub Release v2026.12.28（`package.zip` 2035924 B / SHA-256 `971dc08827cb6d501da6689232d9655c33f7098c426d56358c7eac7da982760e`）；live 同步以正式发布记录为准。
 
 ## 本版摘要
 
@@ -10,4 +10,4 @@
 ## 验证口径与构建产物
 
 - 验证：`pnpm check`、`pnpm test`、`pnpm build`、预算门禁与 `pnpm smoke` 结果以发版记录/CI 为准。
-- 本地构建 `package.zip` 尺寸与 SHA-256 见仓库根 `package.zip.sha256` 及根仓发版记录（本地 Windows 构建字节与 Linux CI/Release 不同，Release 后以 Release 实际资产回填）。
+- Release 实际构建 `package.zip` **2035924 B**，SHA-256 `971dc08827cb6d501da6689232d9655c33f7098c426d56358c7eac7da982760e`（`v2026.12.28` tag CI Linux 实测，已回写 `package.zip.sha256`；本地 Windows 快照 2014741 B 与 Release 字节不同，发行以实际 Release 资产为准）。

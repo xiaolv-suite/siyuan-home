@@ -1,6 +1,6 @@
 # 当前开发状态（唯一短摘要）
 
-> **2026-12-18 当前事实（以此为准）**：版本 `v2026.12.28`（准备中，尚未 tag/Release）；**33 类台账**（按 `devStatus` 为 12 ready / 8 skeleton / 13 planned）。本版承接 v2026.12.22，不新增功能：同步共享 lv-kit K-01 通知套件零行为瘦身与 K-02 罗盘 `lv-kit-capture.js` 懒分包（备份/恢复族并入 `lv-kit-vault.js`）；不改用户 Markdown，阶段 1 项按 cut line 顺延。验证与构建产物以发版记录/CI 为准（本地 Windows 快照与 Linux CI/Release 平台字节可能不同，以实际 Release 资产为准）。LP5（低频工作台拆包）按裁决 blocked，不在本版。
+> **2026-12-18 当前事实（以此为准）**：版本 `v2026.12.28`（已发布 GitHub Release；`package.zip` 2035924 B / SHA-256 `971dc08827cb6d501da6689232d9655c33f7098c426d56358c7eac7da982760e`）；**33 类台账**（按 `devStatus` 为 12 ready / 8 skeleton / 13 planned）。本版承接 v2026.12.22，不新增功能：同步共享 lv-kit K-01 通知套件零行为瘦身与 K-02 罗盘 `lv-kit-capture.js` 懒分包（备份/恢复族并入 `lv-kit-vault.js`）；不改用户 Markdown，阶段 1 项按 cut line 顺延。验证与构建产物以发版记录/CI 为准（本地 Windows 快照与 Linux CI/Release 平台字节可能不同，以实际 Release 资产为准）。LP5（低频工作台拆包）按裁决 blocked，不在本版。
 >
 > 历史元数据说明：`devStatus` 的 12 ready / 8 skeleton / 13 planned 为长期 schema 元数据，不代表每个业务的现场成熟度。下面 2026-11-09 段落为历史快照，不再代表当前基线。
 

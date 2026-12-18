@@ -1,0 +1,242 @@
+name: Linux Zip Preflight
+
+# 推 tag 前只读预检：在 GitHub Hosted Ubuntu 上按 release.yml 同口径构建 package.zip，
+# 输出实测 bytes / SHA-256 / 解包条目与版本完整性，不创建 Release、不写仓库、不推引用。
+# 触发：Actions 页面手动运行，或 gh workflow run linux-zip-preflight.yml --repo xiaolv-suite/<repo> --ref <branch>
+# 消费与回填：根仓 node scripts/linux-zip-preflight.mjs check|apply（见 docs/linux-zip-preflight.md）。
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-zip-preflight-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+        with:
+          run_install: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build production package (release.yml parity)
+        shell: bash
+        run: |
+          pnpm build
+          cd dist
+          zip -r ../package.zip ./*
+
+      - name: Measure and validate package.zip (read-only)
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          import path from "node:path";
+          import crypto from "node:crypto";
+          import zlib from "node:zlib";
+
+          const errors = [];
+          const readJson = (p) => JSON.parse(fs.readFileSync(p, "utf8"));
+          const sha256 = (buf) => crypto.createHash("sha256").update(buf).digest("hex");
+          const firstToken = (text) => String(text || "").trim().split(/\s+/)[0]?.toLowerCase() || "";
+
+          let pkg = null;
+          let plugin = null;
+          let distPlugin = null;
+          try { pkg = readJson("package.json"); } catch (e) { errors.push(`package.json unreadable: ${e.message}`); }
+          try { plugin = readJson("plugin.json"); } catch (e) { errors.push(`plugin.json unreadable: ${e.message}`); }
+          try { distPlugin = readJson("dist/plugin.json"); } catch (e) { errors.push(`dist/plugin.json unreadable: ${e.message}`); }
+
+          const repoId = String(pkg?.name || process.env.PREFLIGHT_REPO_ID || "");
+          const pluginVersion = String(plugin?.version || "");
+          const packageJsonVersion = String(pkg?.version || "");
+          const distPluginVersion = String(distPlugin?.version || "");
+          if (pkg && plugin && packageJsonVersion !== pluginVersion) errors.push(`package.json version ${packageJsonVersion} != plugin.json ${pluginVersion}`);
+          if (plugin && distPlugin && distPluginVersion !== pluginVersion) errors.push(`dist/plugin.json version ${distPluginVersion} != plugin.json ${pluginVersion}`);
+
+          let zipBytes = 0;
+          let zipSha = "";
+          let zipPluginVersion = "";
+          const entries = [];
+          const entryNames = [];
+          const zipPath = "package.zip";
+          if (!fs.existsSync(zipPath)) {
+            errors.push("package.zip missing");
+          } else {
+            const buf = fs.readFileSync(zipPath);
+            zipBytes = buf.length;
+            zipSha = sha256(buf);
+            if (zipBytes <= 0) errors.push("package.zip empty");
+            try {
+              let eocd = -1;
+              for (let i = buf.length - 22; i >= Math.max(0, buf.length - 22 - 0xffff); i -= 1) {
+                if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+              }
+              if (eocd < 0) throw new Error("EOCD not found");
+              const total = buf.readUInt16LE(eocd + 10);
+              let p = buf.readUInt32LE(eocd + 16);
+              for (let i = 0; i < total; i += 1) {
+                if (buf.readUInt32LE(p) !== 0x02014b50) throw new Error("central directory corrupt");
+                const flags = buf.readUInt16LE(p + 8);
+                const method = buf.readUInt16LE(p + 10);
+                const csize = buf.readUInt32LE(p + 20);
+                const usize = buf.readUInt32LE(p + 24);
+                const nameLen = buf.readUInt16LE(p + 28);
+                const extraLen = buf.readUInt16LE(p + 30);
+                const commentLen = buf.readUInt16LE(p + 32);
+                const localOffset = buf.readUInt32LE(p + 42);
+                const rawName = buf.subarray(p + 46, p + 46 + nameLen).toString(flags & 0x800 ? "utf8" : "latin1");
+                const name = rawName.replace(/^\.\//, "").replace(/^\/+/, "");
+                if (name && !name.endsWith("/")) {
+                  entryNames.push(name);
+                  entries.push({ name, bytes: usize, compressedBytes: csize });
+                  if (name === "plugin.json") {
+                    const localNameLen = buf.readUInt16LE(localOffset + 26);
+                    const localExtraLen = buf.readUInt16LE(localOffset + 28);
+                    const start = localOffset + 30 + localNameLen + localExtraLen;
+                    const compressedData = buf.subarray(start, start + csize);
+                    let content = null;
+                    if (method === 0) content = compressedData;
+                    else if (method === 8) content = zlib.inflateRawSync(compressedData);
+                    else throw new Error(`unsupported zip method ${method} for plugin.json`);
+                    zipPluginVersion = String(JSON.parse(content.toString("utf8")).version || "");
+                  }
+                }
+                p += 46 + nameLen + extraLen + commentLen;
+              }
+            } catch (e) {
+              errors.push(`zip parse failed: ${e.message}`);
+            }
+          }
+          const entrySet = new Set(entryNames);
+          const hasIndexJs = entrySet.has("index.js");
+          const hasIndexCss = entrySet.has("index.css");
+          const hasPluginJson = entrySet.has("plugin.json");
+          const publishResources = Array.isArray(plugin?.publish?.resources) ? plugin.publish.resources.map(String) : [];
+          const publishResourcesMissing = publishResources.filter((r) => !entrySet.has(String(r).replace(/^\.\//, "").replace(/^\/+/, "")));
+          if (zipBytes > 0) {
+            if (!hasIndexJs) errors.push("package.zip missing index.js");
+            if (!hasIndexCss) errors.push("package.zip missing index.css");
+            if (!hasPluginJson) errors.push("package.zip missing plugin.json");
+            if (publishResourcesMissing.length) errors.push(`package.zip missing publish.resources: ${publishResourcesMissing.join(", ")}`);
+            if (zipPluginVersion && pluginVersion && zipPluginVersion !== pluginVersion) errors.push(`package.zip plugin.json version ${zipPluginVersion} != ${pluginVersion}`);
+          }
+
+          const distIndexJsBytes = fs.existsSync("dist/index.js") ? fs.statSync("dist/index.js").size : null;
+          const distIndexCssBytes = fs.existsSync("dist/index.css") ? fs.statSync("dist/index.css").size : null;
+
+          let trackedSidecar = { present: false, sha256: null, raw: null };
+          try {
+            if (fs.existsSync("package.zip.sha256")) {
+              const raw = fs.readFileSync("package.zip.sha256", "utf8");
+              const token = firstToken(raw);
+              trackedSidecar = { present: true, sha256: /^[0-9a-f]{64}$/.test(token) ? token : null, raw: raw.trim() };
+            }
+          } catch (e) {
+            errors.push(`package.zip.sha256 unreadable: ${e.message}`);
+          }
+          const sidecarMatches = Boolean(zipSha && trackedSidecar.sha256 && trackedSidecar.sha256 === zipSha);
+
+          let readiness = { present: false };
+          if (fs.existsSync("docs/release-readiness.md")) {
+            const text = fs.readFileSync("docs/release-readiness.md", "utf8");
+            const bundleM = text.match(/`dist\/index\.js`\s+(\d+)\s+bytes/);
+            const cssM = text.match(/`dist\/index\.css`\s+(\d+)\s+bytes/);
+            const zipM = text.match(/`package\.zip`\s+(\d+)\s+bytes/);
+            const shaM = text.match(/`package\.zip`\s+\d+\s+bytes[^\n]*?SHA-256\s*`([0-9a-fA-F]{64})`/);
+            readiness = {
+              present: true,
+              bundleBytes: bundleM ? Number(bundleM[1]) : null,
+              cssBytes: cssM ? Number(cssM[1]) : null,
+              zipBytes: zipM ? Number(zipM[1]) : null,
+              zipSha256: shaM ? shaM[1].toLowerCase() : null,
+            };
+            readiness.matches = readiness.zipBytes === zipBytes
+              && readiness.bundleBytes === distIndexJsBytes
+              && readiness.cssBytes === distIndexCssBytes
+              && readiness.zipSha256 === zipSha;
+          }
+
+          const result = {
+            schema: "linux-zip-preflight/v1",
+            repoId,
+            ref: process.env.GITHUB_REF || "",
+            refName: process.env.GITHUB_REF_NAME || "",
+            commit: process.env.GITHUB_SHA || "",
+            runId: process.env.GITHUB_RUN_ID || "",
+            checkedAt: new Date().toISOString(),
+            runnerOs: process.env.RUNNER_OS || "",
+            runnerImage: process.env.ImageOS || "",
+            nodeVersion: process.version,
+            pluginVersion,
+            packageJsonVersion,
+            distPluginVersion,
+            zip: { bytes: zipBytes, sha256: zipSha, entries: entries.length, entryNames },
+            dist: { indexJsBytes: distIndexJsBytes, indexCssBytes: distIndexCssBytes },
+            hasIndexJs,
+            hasIndexCss,
+            hasPluginJson,
+            publishResources: publishResources.length,
+            publishResourcesMissing,
+            zipPluginVersion,
+            trackedSidecar,
+            sidecarMatches,
+            readiness,
+            errors,
+            ok: errors.length === 0,
+          };
+
+          const outDir = process.env.RUNNER_TEMP || ".";
+          fs.mkdirSync(outDir, { recursive: true });
+          fs.writeFileSync(path.join(outDir, "linux-zip-preflight.json"), JSON.stringify(result, null, 2) + "\n", "utf8");
+          const summary = `repoId=${repoId} commit=${result.commit} pluginVersion=${pluginVersion} bytes=${zipBytes} sha256=${zipSha} entries=${entries.length} sidecarMatches=${sidecarMatches} readiness=${readiness.present ? readiness.matches : "n/a"} ok=${result.ok}`;
+          console.log(summary);
+          console.log(`::notice title=linux-zip-preflight::${summary}`);
+          if (process.env.GITHUB_STEP_SUMMARY) {
+            const md = [
+              "## Linux zip preflight",
+              "",
+              `- repo: \`${repoId}\``,
+              `- ref: \`${result.ref}\` @ \`${result.commit}\``,
+              `- plugin version: \`${pluginVersion}\``,
+              `- package.zip: **${zipBytes} B**`,
+              `- SHA-256: \`${zipSha}\``,
+              `- entries: ${entries.length}`,
+              `- dist/index.js: ${distIndexJsBytes} B, dist/index.css: ${distIndexCssBytes} B`,
+              `- tracked sidecar matches: **${sidecarMatches}**`,
+              readiness.present ? `- readiness matches: **${readiness.matches}**` : null,
+              errors.length ? `- errors: ${errors.join("; ")}` : "- integrity: OK",
+              "",
+            ].filter(Boolean).join("\n");
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md + "\n", "utf8");
+          }
+          if (!result.ok) process.exit(1);
+          NODE
+
+      - name: Upload preflight result (read-only artifact)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-zip-preflight
+          path: ${{ runner.temp }}/linux-zip-preflight.json
+          retention-days: 7
+          if-no-files-found: warn

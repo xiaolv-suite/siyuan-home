@@ -1350,7 +1350,7 @@
         &:focus-visible { outline: 2px solid var(--lv-accent); outline-offset: 1px; border-radius: var(--lv-r-1, 4px); } }
       .lv-col-resizer { position: absolute; top: 0; right: 0; width: 6px; height: 100%; cursor: col-resize; user-select: none; z-index: 3; transition: background var(--lv-t-fast);
         &:hover, &.is-resizing { background: var(--lv-accent, #3b82f6); opacity: 0.8; } } }
-    tbody td { padding: 7px 16px; border-bottom: 1px solid var(--lv-line); white-space: nowrap; }
+    tbody td { padding: 7px 16px; border-bottom: 1px solid var(--lv-line); }
     .lv-check-col, tbody .lv-check-cell { width: 42px; padding: 4px 10px 4px 12px; text-align: center; }
     // 252 波：首列状态色点（留足边距不压字不贴边）
     .lv-sev-col { width: 52px; padding-right: 8px; }

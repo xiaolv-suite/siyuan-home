@@ -10,4 +10,5 @@
 ## 验证口径与构建产物
 
 - 验证：`pnpm check`、`pnpm test`、`pnpm build`、预算门禁与 `pnpm smoke` 结果以发版记录/CI 为准。
+- Release 实际构建（2026.12.29，GitHub Actions Linux）：`package.zip` **2033037 B** / SHA-256 `633f6243439769f709a05bf1bc223d110d1867f7381e60a9a941e96207f13eca`（`v2026.12.29` tag CI 实测，已回写 `package.zip.sha256`；本地 Windows 快照 2012014 B 字节不同，发行以实际 Release 资产为准）。
 - Release 实际构建 `package.zip` **2035924 B**，SHA-256 `971dc08827cb6d501da6689232d9655c33f7098c426d56358c7eac7da982760e`（`v2026.12.28` tag CI Linux 实测，已回写 `package.zip.sha256`；本地 Windows 快照 2014741 B 与 Release 字节不同，发行以实际 Release 资产为准）。

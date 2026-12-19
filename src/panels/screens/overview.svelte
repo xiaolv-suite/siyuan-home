@@ -130,6 +130,46 @@
             window.removeEventListener("resize", compute);
         };
     });
+    // 管家-1：成员 chips 右缘渐隐只在实际横向溢出时显示（3/8 人不足滚动时末 pill 不发灰；
+    // 15 人溢出保留渐隐提示，+ 可滚达）。ResizeObserver 管容器宽度，MutationObserver 管成员变化。
+    let memberPillsEl = $state<HTMLDivElement | undefined>(undefined);
+    let memberPillsOverflow = $state(false);
+    $effect(() => {
+        const el = memberPillsEl;
+        if (!el || typeof window === "undefined") return;
+        let frame = 0;
+        let timer: number | undefined;
+        let disposed = false;
+        const measure = () => {
+            if (disposed) return;
+            frame = 0;
+            timer = undefined;
+            memberPillsOverflow = el.scrollWidth > el.clientWidth + 1;
+        };
+        const schedule = () => {
+            if (disposed || frame || timer !== undefined) return;
+            if (typeof requestAnimationFrame === "function") frame = requestAnimationFrame(measure);
+            else timer = window.setTimeout(measure, 16);
+        };
+        measure();
+        const resizeObserver = typeof ResizeObserver !== "undefined" ? new ResizeObserver(schedule) : null;
+        resizeObserver?.observe(el);
+        const mutationObserver = typeof MutationObserver !== "undefined" ? new MutationObserver(schedule) : null;
+        mutationObserver?.observe(el, { childList: true, subtree: true, characterData: true });
+        window.addEventListener("resize", schedule);
+        document.fonts?.ready?.then(schedule).catch(() => {});
+        return () => {
+            disposed = true;
+            if (frame) {
+                if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(frame);
+                else window.clearTimeout(frame);
+            }
+            if (timer !== undefined) window.clearTimeout(timer);
+            resizeObserver?.disconnect();
+            mutationObserver?.disconnect();
+            window.removeEventListener("resize", schedule);
+        };
+    });
     let anniversaryView = $state(false);
     let AnniversaryHub = $state<any>(null);
     let anniversaryLoadError = $state("");
@@ -819,7 +859,7 @@
             </p>
         </div>
         <div class="lv-home-top__right">
-            <div class="lv-member-pills" role="group" aria-label={t("tabMembers")}>
+            <div class="lv-member-pills" class:is-overflowing={memberPillsOverflow} bind:this={memberPillsEl} role="group" aria-label={t("tabMembers")}>
                 <button
                     type="button"
                     class="lv-m-pill"

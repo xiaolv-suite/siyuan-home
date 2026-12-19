@@ -193,7 +193,7 @@ export async function openSpotlightDialog(options: SpotlightDialogOptions): Prom
         const matchedCmds = filterSpotlightCommandsForGuest(searchSpotlightCommands(query), isGuest);
         statusEl.innerHTML = `
             <span>${query ? t("spotlight.resultsCount").replace("${n}", String(matched.length + matchedCmds.length)) : t("spotlight.totalIndexed").replace("${n}", String(allItems.length))}</span>
-            <span style="font-size:11px">${t("spotlight.hint")}${t("spotlight.cmdTriggerHint")} · ${t("spotlight.filterTagHint")}</span>
+            <span style="font-size:12px">${t("spotlight.hint")}${t("spotlight.cmdTriggerHint")} · ${t("spotlight.filterTagHint")}</span>
         `;
         listEl.innerHTML = "";
 

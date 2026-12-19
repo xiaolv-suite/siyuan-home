@@ -5743,6 +5743,9 @@ body.theme--dark .lv-home-dialog {
     overflow-x: auto; overflow-y: hidden;
     -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain;
     scrollbar-width: none; padding-right: 14px;
+  }
+  /* 管家-1：只有真实横向溢出时才显示右缘渐隐，避免 3/8 人末 pill 也发灰 */
+  .lv-home .lv-overview .lv-member-pills.is-overflowing {
     -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent 100%);
     mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent 100%);
   }
@@ -5790,6 +5793,8 @@ body.theme--dark .lv-home-dialog {
     flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden;
     -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; scrollbar-width: none;
     padding-right: 14px;
+  }
+  .lv-home .lv-overview .lv-member-pills.is-overflowing {
     -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent 100%);
     mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent 100%);
   }

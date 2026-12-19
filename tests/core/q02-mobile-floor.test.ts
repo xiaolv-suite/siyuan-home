@@ -121,7 +121,17 @@ describe("Q-02 静态：小驴管家移动/窄屏字号与触控地板", () => {
         expect(hits).toEqual([]);
     });
 
-    it("src 全仓 SCSS/Svelte 源文件不再写死 <12px 字号（含内联样式）", () => {
+    it("src 全仓 SCSS/Svelte/TS 源文件不再写死 <12px 字号（含内联样式；TS 仅导出 HTML/共享 kit 白名单豁免）", () => {
+        // 仅以下 TS 类别允许保留既有 <12px（不属于插件内可见 UI / 不属本仓写集）：
+        // 1) 导出/打印 HTML 模板；2) 6~8 仓同步的共享 kit（本仓不改 kit）。
+        const tsWhitelist = new Map<string, string>([
+            ["src/core/ledger-export.ts", "导出/打印二维码标签 HTML（window.open 打印），非插件内 UI"],
+            ["src/core/study/study-report.ts", "导出的 A4 打印学习报告 HTML，非插件内 UI"],
+            ["src/core/offline-manual-exporter.ts", "离线手册 HTML 导出模板，非插件内 UI"],
+            ["src/libs/lv-notice-kit.ts", "共享 lv-kit（8 仓同步；本仓不改 kit，另行在 kit 源治）"],
+            ["src/libs/lv-ui-prefs.ts", "共享生态 UI 偏好 kit（6 仓同哈希，suite:sync-kit 投映；本仓不改 kit）"],
+            ["src/libs/ui/mascots.ts", "共享吉祥物 kit（6 仓同哈希；本仓不改 kit）"],
+        ]);
         const files: string[] = [];
         const walk = (dir: string) => {
             for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -129,22 +139,34 @@ describe("Q-02 静态：小驴管家移动/窄屏字号与触控地板", () => {
                 if (entry.isDirectory()) {
                     if (entry.name === "node_modules" || entry.name === "dist") continue;
                     walk(full);
-                } else if (/\.(scss|svelte)$/.test(entry.name)) {
+                } else if (/\.(scss|svelte|ts)$/.test(entry.name)) {
                     files.push(full);
                 }
             }
         };
         walk(path.join(ROOT, "src"));
         const hits: string[] = [];
+        const whitelistedHitFiles = new Set<string>();
         for (const file of files) {
+            const rel = path.relative(ROOT, file).replace(/\\/g, "/");
             const raw = fs.readFileSync(file, "utf8")
                 .replace(/\/\*[\s\S]*?\*\//g, "")
                 .replace(/\/\/[^\n]*/g, "");
-            for (const match of raw.matchAll(/(?:font-size\s*:\s*|font\s*:\s*[^;\n]*?)(\d+(?:\.\d+)?)px/g)) {
-                if (Number.parseFloat(match[1]) < 12) hits.push(`${path.relative(ROOT, file)}: ${match[0].trim().slice(0, 80)}`);
+            const pattern = /(?:font-size\s*:\s*|fontSize\s*[:=]\s*["'`]?\s*|font\s*:\s*[^;\n]*?)(\d+(?:\.\d+)?)px/g;
+            for (const match of raw.matchAll(pattern)) {
+                if (Number.parseFloat(match[1]) >= 12) continue;
+                if (file.endsWith(".ts") && tsWhitelist.has(rel)) {
+                    whitelistedHitFiles.add(rel);
+                    continue;
+                }
+                hits.push(`${rel}: ${match[0].trim().slice(0, 80)}`);
             }
         }
         expect(hits).toEqual([]);
+        for (const [rel, reason] of tsWhitelist) {
+            expect(reason.length, `TS 白名单 ${rel} 需写明豁免依据`).toBeGreaterThan(8);
+            expect(whitelistedHitFiles.has(rel), `TS 白名单 ${rel} 当前已无 <12px 字号，请同步删除白名单项`).toBe(true);
+        }
     });
 
     it("6 处窄屏字号目标均保留 12px 下限（含审计表外的向导说明）", () => {

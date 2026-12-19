@@ -49,7 +49,7 @@ export function openMicroDecompositionDialog(options: OpenMicroDecompositionDial
                     <b style="font-size: 14px; color: var(--lv-tx); line-height: 1.4; word-break: break-all;">
                         🧩 ${esc(privacySafeReminderTitle(reminder, t))}
                     </b>
-                    <span class="lv-badge orange" style="flex-shrink: 0; font-size: 11px;">
+                    <span class="lv-badge orange" style="flex-shrink: 0; font-size: 12px;">
                         顺延 ${postponeCount} 次
                     </span>
                 </div>
@@ -63,7 +63,7 @@ export function openMicroDecompositionDialog(options: OpenMicroDecompositionDial
                     <span>🤖</span>
                     <span id="lv-stale-ai-label">${esc(t("stale.aiDecompose") || "AI 帮我拆解")}</span>
                 </button>
-                <span id="lv-stale-ai-tip" class="lv-caption" style="font-size: 11.5px; color: var(--lv-tx-3);">
+                <span id="lv-stale-ai-tip" class="lv-caption" style="font-size: 12px; color: var(--lv-tx-3);">
                     ${aiReady ? (t("stale.aiReadyHint") || "小驴 AI 专家一键解析为 3 条极小微行动") : (t("stale.aiNotConfigured") || "未检测到独立 AI 密钥时将自动尝试思源/共享 AI 路由（点击查看引导，手动拆解随时可用）")}
                 </span>
             </div>

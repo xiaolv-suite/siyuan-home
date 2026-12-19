@@ -291,7 +291,7 @@ export async function renderPetCareSection(options: RenderPetCareSectionOptions)
                 <span class="lv-badge purple">${summary.ageInfo.lifeStageLabel}</span>
             `;
             const desc = mk("div", "lv-caption", summary.ageInfo.description);
-            desc.style.fontSize = "11px";
+            desc.style.fontSize = "12px";
             desc.style.lineHeight = "1.4";
             contentWrap.append(ageLine, desc);
         }
@@ -305,7 +305,7 @@ export async function renderPetCareSection(options: RenderPetCareSectionOptions)
                 <span style="font-weight:500">${t("field.vaccine_due")}</span>
                 <span class="lv-badge ${badgeCls(summary.vaccine.urgency)}">${summary.vaccine.label}</span>
             </div>
-            <span class="lv-caption" style="font-size:11px">${summary.vaccine.dueDate ? summary.vaccine.dueDate : "未填写"}</span>
+            <span class="lv-caption" style="font-size:12px">${summary.vaccine.dueDate ? summary.vaccine.dueDate : "未填写"}</span>
         `;
 
         const dBox = mk("div", "lv-domain-subbox");
@@ -314,7 +314,7 @@ export async function renderPetCareSection(options: RenderPetCareSectionOptions)
                 <span style="font-weight:500">${t("field.deworm_due")}</span>
                 <span class="lv-badge ${badgeCls(summary.deworm.urgency)}">${summary.deworm.label}</span>
             </div>
-            <span class="lv-caption" style="font-size:11px">${summary.deworm.dueDate ? summary.deworm.dueDate : "未填写"}</span>
+            <span class="lv-caption" style="font-size:12px">${summary.deworm.dueDate ? summary.deworm.dueDate : "未填写"}</span>
         `;
 
         careGrid.append(vBox, dBox);

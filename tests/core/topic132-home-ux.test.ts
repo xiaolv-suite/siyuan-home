@@ -31,7 +31,7 @@ describe("HM-B1 移动总览首屏重排", () => {
 
     it("成员筛选单行横滑 + 右缘渐隐，不再多行堆叠", () => {
         expect(css).toMatch(/@mixin overview-mobile-layout[\s\S]*?\.lv-member-pills\s*\{[^}]*flex-wrap:\s*nowrap;[^}]*overflow-x:\s*auto;/);
-        expect(css).toMatch(/@mixin overview-mobile-layout[\s\S]*?\.lv-member-pills\s*\{[^}]*mask-image:\s*linear-gradient\(to right/);
+        expect(css).toMatch(/@mixin overview-mobile-layout[\s\S]*?\.lv-member-pills\.is-overflowing\s*\{[^}]*mask-image:\s*linear-gradient\(to right/);
         expect(css).toMatch(/@mixin overview-mobile-layout[\s\S]*?\.lv-member-pills \.lv-m-pill\s*\{[^}]*flex:\s*0 0 auto;[^}]*white-space:\s*nowrap;/);
     });
 

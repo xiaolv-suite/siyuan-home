@@ -591,7 +591,7 @@
     }
 
     &__badge {
-      font-size: 10.5px;
+      font-size: 12px;
       font-weight: 600;
       padding: 1px 6px;
       border-radius: 999px;
@@ -624,7 +624,7 @@
     // 品牌名来自插件标题，窄面板下允许它收缩，避免挤压页签和右侧动作。
     b { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
       font-size: 14px; font-weight: 600; letter-spacing: 0; }
-    span { font-size: 10.5px; font-weight: 600; letter-spacing: .16em; color: var(--lv-tx-3); } }
+    span { font-size: 12px; font-weight: 600; letter-spacing: .16em; color: var(--lv-tx-3); } }
   .lv-tabbar__title { font-size: 15px; font-weight: 600; }
   .lv-tabbar__meta { display: flex; gap: 6px; align-items: center; }
   .lv-hubstatus {
@@ -1087,13 +1087,13 @@
     &.green { background: var(--lv-ok); box-shadow: 0 0 0 3px var(--lv-ok-soft); }
     &.gray { background: var(--lv-tx-3); } }
   .lv-avatar { width: 18px; height: 18px; border-radius: 50%; display: inline-grid; place-items: center;
-    font-size: 10.5px; font-weight: 650; color: var(--lv-tx-2); background: var(--lv-surface-2); border: 1px solid var(--lv-line); box-shadow: none;
+    font-size: 12px; font-weight: 650; color: var(--lv-tx-2); background: var(--lv-surface-2); border: 1px solid var(--lv-line); box-shadow: none;
     &.lg { width: 40px; height: 40px; border-radius: 10px; font-size: 16px;
       box-shadow: none; } }
   .lv-chip.on .lv-avatar { background: rgba(255, 255, 255, 0.18); color: var(--lv-on-accent); border-color: transparent; }
   // 262 波：提醒 meta 行的成员微头像（克制中性灰阶芯片）
   .lv-miniava { width: 18px; height: 18px; border-radius: 50%; display: inline-grid; place-items: center;
-    font-size: 10px; font-weight: 650; color: var(--lv-tx-2); background: var(--lv-surface-2); border: 1px solid var(--lv-line); vertical-align: -2px; margin-right: 4px;
+    font-size: 12px; font-weight: 650; color: var(--lv-tx-2); background: var(--lv-surface-2); border: 1px solid var(--lv-line); vertical-align: -2px; margin-right: 4px;
     box-shadow: none; }
 
   // ── 7. 提醒行（色轨四级）───────────────────────────────
@@ -1154,7 +1154,7 @@
       display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
       position: relative; z-index: 5;
       border: 1px solid transparent; background: transparent; color: var(--lv-tx-3); cursor: pointer;
-      width: 28px; height: 28px; min-width: 28px; min-height: 28px; padding: 0; margin-left: 6px; font-size: 10px; line-height: 1;
+      width: 28px; height: 28px; min-width: 28px; min-height: 28px; padding: 0; margin-left: 6px; font-size: 12px; line-height: 1;
       border-radius: 6px; vertical-align: middle;
       transition: transform var(--lv-t-fast) var(--lv-ease), background var(--lv-t-fast) var(--lv-ease), border-color var(--lv-t-fast) var(--lv-ease), box-shadow var(--lv-t-fast) var(--lv-ease), color var(--lv-t-fast) var(--lv-ease), opacity var(--lv-t-fast) var(--lv-ease);
       &:hover { background: var(--lv-surface); border-color: var(--lv-line); color: var(--lv-tx); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04); }
@@ -2017,7 +2017,7 @@
     padding: 1px 6px;
   }
   .lv-badge--cmd-num {
-    font-size: 10.5px;
+    font-size: 12px;
     font-weight: 700;
     min-width: 17px;
     height: 17px;
@@ -2767,7 +2767,7 @@
   }
 
   .lv-expiring-tag {
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 600;
     padding: 1px 5px;
     border-radius: 4px;
@@ -2830,7 +2830,7 @@
   .lv-keep-context-label { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer; color: var(--lv-tx-2); user-select: none; }
   .lv-keep-context-switch { transform: scale(0.85); transform-origin: left center; flex-shrink: 0; }
   .lv-keep-context-text { white-space: nowrap; }
-  .lv-keep-context-sub { opacity: 0.6; font-size: 10.5px; }
+  .lv-keep-context-sub { opacity: 0.6; font-size: 12px; }
   @media (max-width: 680px), (pointer: coarse) {
     .lv-keep-context-sub { display: none; }
   }
@@ -3076,12 +3076,12 @@
     button { min-height: 68px; display: grid; justify-items: center; align-content: center; gap: 4px; border: 1px solid var(--lv-line); border-radius: var(--lv-r-2); background: var(--lv-surface); color: var(--lv-tx-2); cursor: pointer;
       &:hover, &[aria-pressed="true"] { border-color: var(--lv-accent); background: var(--lv-surface); color: var(--lv-tx); }
       > span { font-size: 18px; line-height: 1.1; } }
-    small { color: var(--lv-tx-3); font-size: 10.5px; } }
+    small { color: var(--lv-tx-3); font-size: 12px; } }
   .lv-avatar-custom { display: grid; gap: 6px; margin-top: 16px;
     label { font-size: 12px; font-weight: 600; }
     > div { display: flex; gap: 8px; }
     input { flex: 1; min-width: 0; }
-    small { color: var(--lv-tx-3); font-size: 10.5px; } }
+    small { color: var(--lv-tx-3); font-size: 12px; } }
   .lv-avatar-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 16px;
     > :first-child { margin-right: auto; } }
   .lv-avatar-status { min-height: 18px; }
@@ -3137,7 +3137,7 @@
     > span:not(.lv-badge) { max-width:min(100%, 300px); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } }
   .lv-activity-time { display:flex; flex-direction:column; align-items:flex-end; gap:2px; white-space:nowrap;
     b { color:var(--lv-tx-2); font-size:12px; font-weight:550; }
-    span { color:var(--lv-tx-3); font-size:10px; } }
+    span { color:var(--lv-tx-3); font-size:12px; } }
   .lv-activity-footer { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; color:var(--lv-tx-3); font-size:12px; padding:6px 0;
     :is(div, nav).lv-activity-pagination { display:flex; align-items:center; gap:6px; }
     .lv-activity-page-select { height: 26px; padding: 0 4px; font-size: 12px; line-height: 1; border-radius: var(--lv-r-control); background: var(--lv-surface); cursor: pointer; color: var(--lv-tx-2); }
@@ -4381,7 +4381,7 @@
                 &.danger { background: var(--lv-danger); box-shadow: 0 0 0 2px color-mix(in srgb, var(--lv-danger) 22%, transparent); }
                 &.warn { background: var(--lv-warn); box-shadow: 0 0 0 2px color-mix(in srgb, var(--lv-warn) 22%, transparent); }
                 &.amber { background: var(--lv-amber); box-shadow: 0 0 0 2px color-mix(in srgb, var(--lv-amber) 22%, transparent); }
-                &.more { width: auto; height: auto; border-radius: 0; font-style: normal; font-size: 10px; font-weight: 700; line-height: 1; color: var(--lv-tx-3); margin-left: 1px; } } } }
+                &.more { width: auto; height: auto; border-radius: 0; font-style: normal; font-size: 12px; font-weight: 700; line-height: 1; color: var(--lv-tx-3); margin-left: 1px; } } } }
     &-day-panel { margin-top: 14px; padding: 16px 18px; border-radius: var(--lv-r-card); min-width: 0; }
     &-day-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
     &-copy-btn { font-size: 12px; }
@@ -4643,7 +4643,7 @@ body.theme--dark .lv-home {
     gap: 6px;
   }
   .lv-badge--xs {
-    font-size: 10px;
+    font-size: 12px;
     padding: 1px 4px;
   }
   .lv-btn-xs {
@@ -5007,7 +5007,7 @@ body.theme--dark .lv-home {
     min-width: 0;
   }
   .lv-monthly-amount {
-    font-size: 10px;
+    font-size: 12px;
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -5020,7 +5020,7 @@ body.theme--dark .lv-home {
     border-radius: 4px 4px 1px 1px;
   }
   .lv-monthly-label {
-    font-size: 10px;
+    font-size: 12px;
     white-space: nowrap;
   }
   .lv-vehicle-log-row {

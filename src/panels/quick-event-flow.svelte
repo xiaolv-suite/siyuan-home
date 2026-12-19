@@ -692,7 +692,7 @@
                         {#each currentPresetAmounts as amt}
                             <button type="button" class="b3-chip lv-dt-chip" class:b3-chip--primary={fuelingAmount === amt} onclick={() => onAmountInput(amt)} disabled={saving}>¥{amt}</button>
                         {/each}
-                        <button type="button" class="b3-button b3-button--text lv-dt-chip-edit" style="font-size: 11px; padding: 2px 6px;" title={t("capture.customPresets")} onclick={openPresetEditor} disabled={saving}>
+                        <button type="button" class="b3-button b3-button--text lv-dt-chip-edit" style="font-size: 12px; padding: 2px 6px;" title={t("capture.customPresets")} onclick={openPresetEditor} disabled={saving}>
                             <UiIcon name="settings" size={12} /> {t("capture.customPresetsShort")}
                         </button>
                     </div>

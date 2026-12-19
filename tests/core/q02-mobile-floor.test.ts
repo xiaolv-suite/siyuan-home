@@ -106,6 +106,47 @@ describe("Q-02 静态：小驴管家移动/窄屏字号与触控地板", () => {
         expect(hits).toEqual([]);
     });
 
+    it("全仓所有规则无 <12px 字号声明（含基线/非媒体块；显式白名单为空）", () => {
+        const whitelist = new Map<string, string>([
+            // key: `${selector} { font-size: ${value} } @ ${ctx}` -> reason
+        ]);
+        const hits: string[] = [];
+        for (const rule of rules) {
+            for (const value of pxFontSizes(rule.body)) {
+                if (Number.parseFloat(value) >= 12) continue;
+                const key = `${rule.selector} { font-size: ${value} } @ ${rule.context.join(" | ")}`;
+                if (!whitelist.has(key)) hits.push(key);
+            }
+        }
+        expect(hits).toEqual([]);
+    });
+
+    it("src 全仓 SCSS/Svelte 源文件不再写死 <12px 字号（含内联样式）", () => {
+        const files: string[] = [];
+        const walk = (dir: string) => {
+            for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+                const full = path.join(dir, entry.name);
+                if (entry.isDirectory()) {
+                    if (entry.name === "node_modules" || entry.name === "dist") continue;
+                    walk(full);
+                } else if (/\.(scss|svelte)$/.test(entry.name)) {
+                    files.push(full);
+                }
+            }
+        };
+        walk(path.join(ROOT, "src"));
+        const hits: string[] = [];
+        for (const file of files) {
+            const raw = fs.readFileSync(file, "utf8")
+                .replace(/\/\*[\s\S]*?\*\//g, "")
+                .replace(/\/\/[^\n]*/g, "");
+            for (const match of raw.matchAll(/(?:font-size\s*:\s*|font\s*:\s*[^;\n]*?)(\d+(?:\.\d+)?)px/g)) {
+                if (Number.parseFloat(match[1]) < 12) hits.push(`${path.relative(ROOT, file)}: ${match[0].trim().slice(0, 80)}`);
+            }
+        }
+        expect(hits).toEqual([]);
+    });
+
     it("6 处窄屏字号目标均保留 12px 下限（含审计表外的向导说明）", () => {
         const targets: Array<{ name: string; match: (selector: string) => boolean }> = [
             { name: "提醒计划徽标", match: (s) => s.includes(".lv-rem") && s.includes(".lv-plan-badge") },

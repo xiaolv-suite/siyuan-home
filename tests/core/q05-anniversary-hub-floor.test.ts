@@ -271,7 +271,7 @@ const browserTest = systemChrome() ? it : it.skip;
 
 describe("管家-05 真实计算：390 粗指针 / 1440 桌面", () => {
     browserTest("390×844 粗指针：可点元素热区 ≥44、字号 ≥12、无横向溢出", { timeout: 60_000 }, async () => {
-        const browser = await chromium.launch({ channel: "chrome", headless: true });
+        const browser = await chromium.launch({ headless: true });
         try {
             const context = await browser.newContext({
                 viewport: { width: 390, height: 844 },
@@ -337,7 +337,7 @@ describe("管家-05 真实计算：390 粗指针 / 1440 桌面", () => {
     });
 
     browserTest("1440×900 精细指针：桌面紧凑基线（关闭 28px、阶段按钮不撑到 44px），字号仍 ≥12", { timeout: 60_000 }, async () => {
-        const browser = await chromium.launch({ channel: "chrome", headless: true });
+        const browser = await chromium.launch({ headless: true });
         try {
             const context = await browser.newContext({
                 viewport: { width: 1440, height: 900 },

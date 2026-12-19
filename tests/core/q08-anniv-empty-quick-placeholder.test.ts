@@ -149,7 +149,7 @@ const browserTest = systemChrome() ? it : it.skip;
 
 describe("管家-08 真实 Chrome：空态占高与占位不截断", () => {
     browserTest("390×844 空态：占高明显低于 140px、文案「未来 30 天」仅 1 次、加按钮 ≥44px", { timeout: 60_000 }, async () => {
-        const browser = await chromium.launch({ channel: "chrome", headless: true });
+        const browser = await chromium.launch({ headless: true });
         try {
             const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 });
             const page = await context.newPage();
@@ -190,7 +190,7 @@ describe("管家-08 真实 Chrome：空态占高与占位不截断", () => {
     });
 
     browserTest("390×844 与 1440×900 非空回归：头部/统计/列表保留、标题只提一次「未来 30 天」", { timeout: 60_000 }, async () => {
-        const browser = await chromium.launch({ channel: "chrome", headless: true });
+        const browser = await chromium.launch({ headless: true });
         try {
             for (const [width, height, mobile] of [[390, 844, true], [1440, 900, false]] as const) {
                 const context = await browser.newContext({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile, deviceScaleFactor: mobile ? 3 : 1 });
@@ -225,7 +225,7 @@ describe("管家-08 真实 Chrome：空态占高与占位不截断", () => {
     });
 
     browserTest("390×844 / 1440×900 快捷记一笔：4 个预设占位实测不截断（无省略裁切）", { timeout: 60_000 }, async () => {
-        const browser = await chromium.launch({ channel: "chrome", headless: true });
+        const browser = await chromium.launch({ headless: true });
         try {
             for (const [width, height, mobile] of [[390, 844, true], [1440, 900, false]] as const) {
                 const context = await browser.newContext({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile, deviceScaleFactor: mobile ? 3 : 1 });

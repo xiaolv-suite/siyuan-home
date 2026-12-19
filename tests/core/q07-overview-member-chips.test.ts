@@ -126,7 +126,7 @@ const browserTest = systemChrome() ? it : it.skip;
 
 describe("管家-07 真实 Chrome：1440 桌面 / 390 移动", () => {
     browserTest("1440×900 成员 3 / 8 / 15：chips 单行、「+」非孤行、实用工具同行、头部单行高度", { timeout: 90_000 }, async () => {
-        const browser = await chromium.launch({ channel: "chrome", headless: true });
+        const browser = await chromium.launch({ headless: true });
         try {
             const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, hasTouch: false, isMobile: false });
             const page = await context.newPage();
@@ -164,7 +164,7 @@ describe("管家-07 真实 Chrome：1440 桌面 / 390 移动", () => {
     });
 
     browserTest("390×844 移动粗指针回归：chips 仍单行横滑、44px 热区、工具同行、无横向溢出", { timeout: 90_000 }, async () => {
-        const browser = await chromium.launch({ channel: "chrome", headless: true });
+        const browser = await chromium.launch({ headless: true });
         try {
             const context = await browser.newContext({
                 viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3,

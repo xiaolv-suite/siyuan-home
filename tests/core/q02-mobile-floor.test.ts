@@ -185,7 +185,7 @@ const browserTest = systemChrome() ? it : it.skip;
 
 describe("Q-02 真实计算：390×844 / 320 窄容器", () => {
     browserTest("390×844 字号 ≥12、全选热区 ≥44；320 窄容器日历/脉冲字号 ≥12", { timeout: 60_000 }, async () => {
-        const browser = await chromium.launch({ channel: "chrome", headless: true });
+        const browser = await chromium.launch({ headless: true });
         try {
             const context = await browser.newContext({
                 viewport: { width: 390, height: 844 },

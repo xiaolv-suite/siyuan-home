@@ -140,7 +140,7 @@ const browserTest = systemChrome() ? it : it.skip;
 
 describe("罗盘停靠工具条触控热区 · Chrome 真实计算", () => {
     browserTest("390×844 粗指针 rect.height=44；1440×900 细指针保持 40 不变", { timeout: 60_000 }, async () => {
-        const browser = await chromium.launch({ channel: "chrome", headless: true });
+        const browser = await chromium.launch({ headless: true });
         try {
             const mobileCtx = await browser.newContext({
                 viewport: { width: 390, height: 844 },

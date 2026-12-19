@@ -199,7 +199,7 @@ const browserTest = systemChrome() ? it : it.skip;
 
 describe("Q-03 真实计算：Chrome light/dark 主题", () => {
     browserTest("四处控件 computed 颜色与对比度在亮/暗主题均达标", { timeout: 60_000 }, async () => {
-        const browser = await chromium.launch({ channel: "chrome", headless: true });
+        const browser = await chromium.launch({ headless: true });
         try {
             for (const dark of [false, true]) {
                 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });

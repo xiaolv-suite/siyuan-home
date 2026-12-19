@@ -121,7 +121,7 @@ const browserTest = systemChrome() ? it : it.skip;
 
 describe("管家-06 真实 Chrome：1440 到期列首屏可见", () => {
     browserTest("1440×900 八列台账：无横向溢出，到期日/下次到期均在容器可见范围", { timeout: 60_000 }, async () => {
-        const browser = await chromium.launch({ channel: "chrome", headless: true });
+        const browser = await chromium.launch({ headless: true });
         try {
             const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, hasTouch: false, isMobile: false });
             const page = await context.newPage();
@@ -175,7 +175,7 @@ describe("管家-06 真实 Chrome：1440 到期列首屏可见", () => {
     });
 
     browserTest("1000px 编辑器面板（1440 窗口内）与列少数据：仍不溢出，其他列不被挤坏", { timeout: 60_000 }, async () => {
-        const browser = await chromium.launch({ channel: "chrome", headless: true });
+        const browser = await chromium.launch({ headless: true });
         try {
             const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, hasTouch: false, isMobile: false });
             const page = await context.newPage();
@@ -240,7 +240,7 @@ describe("管家-06 真实 Chrome：1440 到期列首屏可见", () => {
     });
 
     browserTest("390×844 移动端：卡片容器不套用桌面表格 nowrap/换行规则", { timeout: 60_000 }, async () => {
-        const browser = await chromium.launch({ channel: "chrome", headless: true });
+        const browser = await chromium.launch({ headless: true });
         try {
             const context = await browser.newContext({
                 viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3,

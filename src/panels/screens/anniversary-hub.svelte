@@ -533,25 +533,25 @@
     .anniv-switch { display: flex; align-items: flex-start; gap: 6px; cursor: pointer; max-width: 250px; }
     .anniv-switch input { margin: 3px 0 0; accent-color: var(--lv-brand, #3f6b5a); }
     .anniv-switch span { display: flex; flex-direction: column; gap: 1px; }
-    .anniv-switch b { font-size: 11.5px; font-weight: 600; color: var(--lv-tx, #25241f); }
-    .anniv-switch small { font-size: 10.5px; color: var(--lv-tx-3, #8b857a); line-height: 1.4; }
+    .anniv-switch b { font-size: 12px; font-weight: 600; color: var(--lv-tx, #25241f); }
+    .anniv-switch small { font-size: 12px; color: var(--lv-tx-3, #8b857a); line-height: 1.4; }
     .anniv-migrate-note { margin-top: 8px; line-height: 1.5; }
-    .anniv-note { margin: 10px 0; padding: 8px 10px; border: 1px solid var(--lv-line, #e5e1d8); border-radius: 8px; background: var(--lv-surface-2, #f7f3eb); font-size: 11.5px; color: var(--lv-tx-3, #8b857a); }
+    .anniv-note { margin: 10px 0; padding: 8px 10px; border: 1px solid var(--lv-line, #e5e1d8); border-radius: 8px; background: var(--lv-surface-2, #f7f3eb); font-size: 12px; color: var(--lv-tx-3, #8b857a); }
     .anniv-form { margin: 12px 0; padding: 13px; border: 1px solid var(--lv-line, #e5e1d8); border-radius: 12px; background: var(--lv-surface-2, #f7f3eb); }
     .anniv-form__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; font-size: 13px; }
     .anniv-form__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-    .anniv-form label { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 11px; color: var(--lv-tx-3, #8b857a); }
+    .anniv-form label { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 12px; color: var(--lv-tx-3, #8b857a); }
     .anniv-form input, .anniv-form select, .anniv-form textarea { width: 100%; min-width: 0; }
-    .anniv-form__date small { font-size: 10px; color: var(--lv-tx-3, #8b857a); }
+    .anniv-form__date small { font-size: 12px; color: var(--lv-tx-3, #8b857a); }
     .anniv-form__check { flex-direction: row !important; align-items: center; gap: 5px !important; padding-top: 18px; }
     .anniv-form__note { grid-column: span 2; }
     .anniv-form__actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
     .anniv-filters { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin: 14px 0 8px; }
-    .anniv-filters button { border: 1px solid var(--lv-line, #e5e1d8); background: var(--lv-surface, #fff); color: var(--lv-tx-3, #8b857a); border-radius: 999px; padding: 4px 9px; font-size: 11.5px; cursor: pointer; }
+    .anniv-filters button { border: 1px solid var(--lv-line, #e5e1d8); background: var(--lv-surface, #fff); color: var(--lv-tx-3, #8b857a); border-radius: 999px; padding: 4px 9px; font-size: 12px; cursor: pointer; }
     .anniv-filters button:hover { color: var(--lv-tx, #25241f); }
     .anniv-filters button.on { color: var(--lv-brand, #3f6b5a); border-color: var(--lv-brand, #3f6b5a); background: var(--lv-brand-soft, #e8f0ea); font-weight: 600; }
-    .anniv-filters__count { margin-left: auto; font-size: 11px; color: var(--lv-tx-3, #8b857a); }
-    .anniv-month { margin: 14px 0 6px; font-size: 11px; color: var(--lv-tx-3, #8b857a); letter-spacing: .06em; }
+    .anniv-filters__count { margin-left: auto; font-size: 12px; color: var(--lv-tx-3, #8b857a); }
+    .anniv-month { margin: 14px 0 6px; font-size: 12px; color: var(--lv-tx-3, #8b857a); letter-spacing: .06em; }
     .anniv-row {
         display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; gap: 10px; align-items: center;
         padding: 9px 11px; margin-bottom: 6px; border: 1px solid var(--lv-line, #e5e1d8); border-radius: 10px;
@@ -561,45 +561,45 @@
     .anniv-row.is-muted { opacity: .68; }
     .anniv-row time { text-align: center; line-height: 1.12; }
     .anniv-row time b { display: block; font-size: 18px; font-weight: 650; color: var(--lv-tx, #25241f); }
-    .anniv-row time span { font-size: 10px; color: var(--lv-tx-3, #8b857a); }
+    .anniv-row time span { font-size: 12px; color: var(--lv-tx-3, #8b857a); }
     .anniv-row__main { min-width: 0; }
     .anniv-row__title { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
     .anniv-row__title b { font-size: 13px; font-weight: 600; color: var(--lv-tx, #25241f); }
-    .anniv-row__sub { margin-top: 1px; font-size: 11px; color: var(--lv-tx-3, #8b857a); overflow-wrap: anywhere; }
+    .anniv-row__sub { margin-top: 1px; font-size: 12px; color: var(--lv-tx-3, #8b857a); overflow-wrap: anywhere; }
     .anniv-row__side { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
-    .anniv-tag { font-size: 9.5px; padding: 1px 5px; border-radius: 999px; color: var(--lv-tx-3, #8b857a); background: var(--lv-surface-2, #f7f3eb); border: 1px solid var(--lv-line, #e5e1d8); }
+    .anniv-tag { font-size: 12px; padding: 1px 5px; border-radius: 999px; color: var(--lv-tx-3, #8b857a); background: var(--lv-surface-2, #f7f3eb); border: 1px solid var(--lv-line, #e5e1d8); }
     .anniv-tag.is-lunar { color: var(--lv-warn, #a96b25); background: var(--lv-warn-soft, #fbf0df); border-color: transparent; }
     .anniv-tag.is-muted { color: var(--lv-tx-3, #8b857a); }
-    .anniv-stage { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; border-radius: 999px; font-size: 10px; white-space: nowrap; }
+    .anniv-stage { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; border-radius: 999px; font-size: 12px; white-space: nowrap; }
     .anniv-stage::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
     .anniv-stage.urgent { color: var(--lv-danger, #a95141); background: var(--lv-danger-soft, #f8e9e5); }
     .anniv-stage.soon { color: var(--lv-warn, #a96b25); background: var(--lv-warn-soft, #fbf0df); }
     .anniv-stage.mid { color: var(--lv-info, #4f6f8f); background: var(--lv-info-soft, #eaf0f6); }
     .anniv-stage.early, .anniv-stage.done { color: var(--lv-brand, #3f6b5a); background: var(--lv-brand-soft, #e8f0ea); }
     .anniv-stages { display: inline-flex; gap: 2px; }
-    .anniv-stages button { border: 1px solid var(--lv-line, #e5e1d8); background: var(--lv-surface, #fff); color: var(--lv-tx-3, #8b857a); border-radius: 5px; padding: 1px 5px; font-size: 10px; cursor: pointer; }
+    .anniv-stages button { border: 1px solid var(--lv-line, #e5e1d8); background: var(--lv-surface, #fff); color: var(--lv-tx-3, #8b857a); border-radius: 5px; padding: 1px 5px; font-size: 12px; cursor: pointer; }
     .anniv-stages button.on { color: var(--lv-brand, #3f6b5a); border-color: var(--lv-brand, #3f6b5a); background: var(--lv-brand-soft, #e8f0ea); }
-    .anniv-mute { border: 1px solid var(--lv-line, #e5e1d8); background: var(--lv-surface, #fff); color: var(--lv-tx-3, #8b857a); border-radius: 5px; padding: 2px 5px; cursor: pointer; display: inline-flex; align-items: center; gap: 3px; font-size: 10px; }
+    .anniv-mute { border: 1px solid var(--lv-line, #e5e1d8); background: var(--lv-surface, #fff); color: var(--lv-tx-3, #8b857a); border-radius: 5px; padding: 2px 5px; cursor: pointer; display: inline-flex; align-items: center; gap: 3px; font-size: 12px; }
     .anniv-mute.on { color: var(--lv-warn, #a96b25); border-color: var(--lv-warn, #a96b25); background: var(--lv-warn-soft, #fbf0df); }
     .anniv-empty { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 30px 10px; color: var(--lv-tx-3, #8b857a); text-align: center; }
     .anniv-empty b { color: var(--lv-tx, #25241f); font-size: 13px; }
-    .anniv-empty span { font-size: 11.5px; }
+    .anniv-empty span { font-size: 12px; }
     .anniv-overlay { position: fixed; inset: 0; z-index: var(--lv-z-drawer, 260); background: rgba(20, 20, 18, .34); display: flex; justify-content: flex-end; }
     .anniv-detail { width: min(420px, 100vw); height: 100%; overflow-y: auto; background: var(--lv-surface, #fff); border-left: 1px solid var(--lv-line, #e5e1d8); padding: 18px; box-shadow: -10px 0 30px rgba(20, 20, 18, .16); }
     .anniv-detail__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
     .anniv-detail__head h2 { margin: 0; font-size: 17px; color: var(--lv-tx, #25241f); }
-    .anniv-detail__head p { margin: 2px 0 0; font-size: 11.5px; color: var(--lv-tx-3, #8b857a); }
+    .anniv-detail__head p { margin: 2px 0 0; font-size: 12px; color: var(--lv-tx-3, #8b857a); }
     .anniv-close { border: 1px solid var(--lv-line, #e5e1d8); background: var(--lv-surface, #fff); color: var(--lv-tx-3, #8b857a); width: 28px; height: 28px; border-radius: 7px; cursor: pointer; flex: none; }
     .anniv-detail__date { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin: 13px 0; padding: 9px 10px; border: 1px solid var(--lv-line, #e5e1d8); border-radius: 9px; background: var(--lv-surface-2, #f7f3eb); font-size: 12px; color: var(--lv-tx-3, #8b857a); }
     .anniv-detail__date b { color: var(--lv-tx, #25241f); }
-    .anniv-detail__stage { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; font-size: 11px; color: var(--lv-tx-3, #8b857a); }
+    .anniv-detail__stage { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; font-size: 12px; color: var(--lv-tx-3, #8b857a); }
     .anniv-detail__note { margin: 12px 0; font-size: 12px; color: var(--lv-tx, #25241f); overflow-wrap: anywhere; }
     .anniv-detail__box { margin: 14px 0; padding: 11px 12px; border: 1px solid var(--lv-line, #e5e1d8); border-radius: 10px; background: var(--lv-surface-2, #f7f3eb); font-size: 12px; color: var(--lv-tx-3, #8b857a); }
     .anniv-detail__box-title { display: flex; align-items: center; gap: 5px; color: var(--lv-tx, #25241f); font-weight: 600; margin-bottom: 4px; }
     .anniv-detail__box p { margin: 3px 0; }
-    .anniv-muted-text { color: var(--lv-tx-3, #8b857a); font-size: 11px; }
+    .anniv-muted-text { color: var(--lv-tx-3, #8b857a); font-size: 12px; }
     .anniv-detail__actions { display: flex; gap: 8px; margin-top: 14px; }
-    .anniv-detail__foot { margin-top: 16px; padding-top: 10px; border-top: 1px solid var(--lv-line, #e5e1d8); color: var(--lv-tx-3, #8b857a); font-size: 10.5px; line-height: 1.5; }
+    .anniv-detail__foot { margin-top: 16px; padding-top: 10px; border-top: 1px solid var(--lv-line, #e5e1d8); color: var(--lv-tx-3, #8b857a); font-size: 12px; line-height: 1.5; }
     @media (max-width: 900px) {
         .anniv-form__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         .anniv-form__note { grid-column: span 2; }
@@ -615,6 +615,25 @@
         .anniv-overlay { box-sizing: border-box; padding-top: calc(48px + env(safe-area-inset-top, 0px)); }
         .anniv-detail { width: 100vw; border-left: 0; padding: 15px; height: 100%; }
         .anniv-filters__count { width: 100%; margin-left: 0; }
+    }
+    /* 窄屏与粗指针：可点元素统一 44px 触控地板（桌面基础规则保持紧凑，不撑大）。 */
+    @media (max-width: 680px), (pointer: coarse) {
+        .anniv-back, .anniv-add { min-height: 44px; min-width: 44px; }
+        .anniv-back { padding: 0 6px; }
+        .anniv-add { padding-left: 14px; padding-right: 14px; }
+        .anniv-switch { min-height: 44px; align-items: center; }
+        .anniv-switch input { margin: 0; flex: none; }
+        .anniv-filters button { min-height: 44px; padding: 0 14px; display: inline-flex; align-items: center; justify-content: center; }
+        .anniv-row { min-height: 44px; }
+        .anniv-row__side { gap: 6px 8px; }
+        .anniv-stages { gap: 4px; }
+        .anniv-stages button { min-width: 44px; min-height: 44px; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center; }
+        .anniv-mute { min-width: 44px; min-height: 44px; padding: 0 8px; justify-content: center; }
+        .anniv-close { width: 44px; height: 44px; min-width: 44px; min-height: 44px; font-size: 16px; }
+        .anniv-form__check { min-height: 44px; padding-top: 0; }
+        .anniv-form input:not([type="checkbox"]), .anniv-form select, .anniv-form textarea { min-height: 44px; }
+        .anniv-form .b3-button, .anniv-empty .b3-button, .anniv-detail__actions .b3-button { min-height: 44px; min-width: 44px; }
+        .anniv-detail__actions { flex-wrap: wrap; }
     }
 </style>
 

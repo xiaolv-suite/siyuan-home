@@ -139,15 +139,15 @@ export function buildLedgerCsv(options: BuildLedgerCsvOptions): string {
 export function openHealthExportChoice(options: {
     t: (k: string) => string;
     DialogCls?: ExportCsvOptions["DialogCls"];
-    onMasked: () => void;
-    onFull: () => void;
-    onCancel?: () => void;
+    onMasked: () => void | Promise<void>;
+    onFull: () => void | Promise<void>;
+    onCancel?: () => void | Promise<void>;
 }): void {
     const { t, DialogCls, onMasked, onFull, onCancel } = options;
     if (typeof document === "undefined") return;
     if (!DialogCls) {
         // 没有弹窗宿主时宁可脱敏导出，也绝不静默输出健康明细。
-        onMasked();
+        void onMasked();
         return;
     }
     const dlg = new DialogCls({
@@ -164,9 +164,9 @@ export function openHealthExportChoice(options: {
         width: "min(460px, 94vw)",
     });
     bindDialogA11y({ dlg });
-    const bind = (selector: string, fn: () => void) => {
+    const bind = (selector: string, fn: () => void | Promise<void>) => {
         const el = dlg.element?.querySelector?.(selector) as HTMLButtonElement | null;
-        if (el) el.onclick = () => { dlg.destroy(); fn(); };
+        if (el) el.onclick = () => { dlg.destroy(); return fn(); };
     };
     bind("#lv-health-export-cancel", () => onCancel?.());
     bind("#lv-health-export-masked", onMasked);
@@ -252,11 +252,16 @@ export async function exportLedgerCsv(options: ExportCsvOptions): Promise<void> 
 
     // GJ4：健康/育儿台账默认脱敏，只有本人主动点「包含健康明细」才导出原文；取消是纯 no-op。
     if (isHealthPrivacyModule(moduleId)) {
+        if (!options.DialogCls) {
+            // 无弹窗宿主（低层/测试）时直接 await 脱敏导出，避免悬空 Promise 与竞态。
+            await download(false);
+            return;
+        }
         openHealthExportChoice({
             t,
             DialogCls: options.DialogCls,
-            onMasked: () => { void download(false); },
-            onFull: () => { void download(true); },
+            onMasked: () => download(false),
+            onFull: () => download(true),
         });
         return;
     }
@@ -421,11 +426,16 @@ export async function exportArchiveManifestFile(options: ExportArchiveManifestOp
     };
 
     if (isHealthPrivacyModule(moduleId)) {
+        if (!options.DialogCls) {
+            // 无弹窗宿主（低层/测试）时直接 await 脱敏导出，输出可确定性等待。
+            await run(false);
+            return;
+        }
         openHealthExportChoice({
             t,
             DialogCls: options.DialogCls,
-            onMasked: () => { void run(false); },
-            onFull: () => { void run(true); },
+            onMasked: () => run(false),
+            onFull: () => run(true),
         });
         return;
     }

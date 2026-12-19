@@ -109,9 +109,9 @@ function captureDownload<T>(fn: () => Promise<T>): { read: () => string; run: Pr
     return { read: () => captured, run: fn() };
 }
 
-const waitTick = () => new Promise((resolve) => setTimeout(resolve, 20));
-
-afterEach(() => {
+afterEach(async () => {
+    // 等本轮导出链路的异步收尾/timer 全部落定，再撤掉全局 stub，防跨用例串扰。
+    await new Promise((resolve) => setTimeout(resolve, 0));
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
 });
@@ -398,9 +398,8 @@ describe("健康台账 CSV：新字段 + 体征列（默认脱敏 / 主动含明
             loadRowLogsFn: async () => rowLogs,
         }));
         await capture.run;
-        await waitTick();
+        await vi.waitFor(() => expect(capture.read()).toContain("体征记录"), { timeout: 2000 });
         const csv = capture.read();
-        expect(csv).toContain("体征记录");
         expect(csv).toContain("体征 6 条");
         expect(csv).not.toContain("130/85");
         expect(csv).not.toContain("李医生");
@@ -415,9 +414,9 @@ describe("健康台账 CSV：新字段 + 体征列（默认脱敏 / 主动含明
                 cellTextFn: cellText,
                 rowLogs,
             });
-            await waitTick();
         });
         await capture2.run;
+        await vi.waitFor(() => expect(capture2.read()).toContain("体征 6 条"), { timeout: 2000 });
         const selected = capture2.read();
         expect(selected).toContain("体征 6 条");
         expect(selected).not.toContain("130/85");
@@ -437,9 +436,8 @@ describe("健康归档 Markdown：体征段落（默认脱敏 / 主动含明细 
             loadRowLogsFn: async () => rowLogs,
         }));
         await capture.run;
-        await waitTick();
+        await vi.waitFor(() => expect(capture.read()).toContain("体征记录"), { timeout: 2000 });
         const md = capture.read();
-        expect(md).toContain("体征记录");
         expect(md).toContain("体征 7 条");
         expect(md).toContain("2026-12-01");
         expect(md).toContain("2026-12-08");
@@ -473,8 +471,9 @@ describe("健康归档 Markdown：体征段落（默认脱敏 / 主动含明细 
         }));
         await capture.run;
         expect(typeof buttons["#lv-health-export-full"].onclick).toBe("function");
-        buttons["#lv-health-export-full"].onclick();
-        await waitTick();
+        const pending = buttons["#lv-health-export-full"].onclick();
+        if (pending && typeof pending.then === "function") await pending;
+        await vi.waitFor(() => expect(capture.read()).toContain("血压 130/85 mmHg"), { timeout: 2000 });
         const md = capture.read();
         expect(md).toContain("体征记录");
         expect(md).toContain("体征 6 条");

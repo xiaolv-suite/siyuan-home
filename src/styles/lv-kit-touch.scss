@@ -1,0 +1,14 @@
+// 小驴罗盘移动端停靠工具条 · 粗指针触控热区
+// 仅改管家自有样式，不动 public/lv-kit-compass*.js 共享分包。
+// 桌面细指针不命中该媒体查询，保持原高度不变。
+@media (pointer: coarse) {
+    #lv-launchpad-sheet-mask .lv-sheet-dock-top .lv-dock-tools .lv-dock-tool-btn.lv-mob-more-btn,
+    #lv-launchpad-sheet-mask .lv-sheet-dock-top .lv-dock-tools .lv-dock-tool-btn.lv-mob-edit-btn {
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        min-height: 44px !important;
+        padding: 6px 10px !important;
+        box-sizing: border-box !important;
+    }
+}

@@ -149,7 +149,7 @@ describe("管家-05 静态：纪念日 Hub scoped 字号与触控", () => {
             expect(pxValues(body, "min-width").some((v) => v >= 44), `${sel} min-width`).toBe(true);
             expect(pxValues(body, "min-height").some((v) => v >= 44), `${sel} min-height`).toBe(true);
         }
-        for (const sel of [".anniv-back", ".anniv-add", ".anniv-filters button", ".anniv-row", ".anniv-switch", ".anniv-form .b3-button"]) {
+        for (const sel of [".anniv-back", ".anniv-add", ".anniv-filters button", ".anniv-row", ".anniv-switch", ".anniv-form__check", ".anniv-form .b3-button", '.anniv-form input:not([type="checkbox"])', ".anniv-form select", ".anniv-form textarea"]) {
             const body = pick(sel);
             expect(pxValues(body, "min-height").some((v) => v >= 44), `${sel} min-height`).toBe(true);
         }
@@ -228,6 +228,20 @@ body{font-family:system-ui,"Microsoft YaHei",sans-serif;background:#f7f3eb;color
       </div>
     </div>
   </div>
+  <div class="anniv-form">
+    <div class="anniv-form__head"><b>添加家庭纪念日</b><button type="button" class="anniv-close" aria-label="取消">✕</button></div>
+    <div class="anniv-form__grid">
+      <label><span>名称</span><input class="b3-text-field" aria-label="名称" placeholder="如：结婚纪念日" /></label>
+      <label><span>日历</span><select class="b3-select" aria-label="日历"><option>公历</option><option>农历</option></select></label>
+      <label class="anniv-form__date"><span>日期</span><input class="b3-text-field" aria-label="日期" placeholder="2026-12-20" /><small>公历，如 2026-12-20</small></label>
+      <label><span>关系</span><select class="b3-select" aria-label="关系"><option>家人</option><option>亲友</option></select></label>
+      <label class="anniv-form__note"><span>备注</span><textarea class="b3-text-field" aria-label="备注" rows="2"></textarea></label>
+    </div>
+    <div class="anniv-form__actions">
+      <button type="button" class="b3-button b3-button--cancel">取消</button>
+      <button type="submit" class="b3-button b3-button--outline">保存</button>
+    </div>
+  </div>
   <div class="anniv-overlay" role="presentation">
     <div class="anniv-detail" role="dialog" aria-modal="true">
       <div class="anniv-detail__head">
@@ -279,7 +293,7 @@ describe("管家-05 真实计算：390 粗指针 / 1440 桌面", () => {
                     if (!el) throw new Error(`fixture 缺少 ${selector}`);
                     return Number.parseFloat(getComputedStyle(el).fontSize);
                 };
-                const targets = Array.from(document.querySelectorAll(".anniv-hub button, .anniv-hub .anniv-row, .anniv-hub label.anniv-switch, .anniv-detail button"))
+                const targets = Array.from(document.querySelectorAll(".anniv-hub button, .anniv-hub .anniv-row, .anniv-hub label.anniv-switch, .anniv-detail button, .anniv-form input:not([type='checkbox']), .anniv-form select, .anniv-form textarea"))
                     .filter((el) => {
                         const style = getComputedStyle(el);
                         return style.display !== "none" && style.visibility !== "hidden";

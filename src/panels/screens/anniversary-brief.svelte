@@ -44,7 +44,8 @@
     }
 </script>
 
-<section class="anniv-brief" aria-labelledby="anniv-brief-title">
+<section class="anniv-brief" class:is-empty={entries.length === 0} aria-labelledby={entries.length > 0 ? "anniv-brief-title" : undefined} aria-label={entries.length === 0 ? t("anniv.briefTitle") : undefined}>
+    {#if entries.length > 0}
     <div class="anniv-brief__head">
         <div>
             <div class="anniv-brief__eyebrow"><UiIcon name="calendar" size={13} /> {t("anniv.briefEyebrow")}</div>
@@ -55,6 +56,7 @@
             {t("anniv.enter")} <UiIcon name="forward" size={12} />
         </button>
     </div>
+    {/if}
 
     {#if entries.length > 0}
         <div class="anniv-brief__stats">
@@ -101,6 +103,9 @@
         box-shadow: none;
         min-width: 0;
     }
+    /* 管家-08：空态收成一句话（只保留单句提示 + 添加入口），占高明显低于 140px */
+    .anniv-brief.is-empty { padding: 12px 14px; }
+    .anniv-brief.is-empty .anniv-brief__empty { margin-top: 0; padding-top: 0; }
     .anniv-brief__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
     .anniv-brief__eyebrow { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--lv-tx-3, #8b857a); letter-spacing: .06em; }
     .anniv-brief h2 { margin: 3px 0 2px; font-size: 16px; font-weight: 650; color: var(--lv-tx, #25241f); }

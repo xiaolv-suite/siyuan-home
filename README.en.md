@@ -1,4 +1,4 @@
-> **Production Readiness**: **v2026.12.28** is guarded by the full automated test suite and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
+> **Production Readiness**: **v2026.12.29** is guarded by the full automated test suite and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
 
 <div align="center">
 
@@ -10,7 +10,7 @@
 **Private Family Archive · Member-Centric Perspective · Fact-Derived Expiry Reminders · Closed-Loop Action Workflow**
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.28-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.29-blue)](./CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-2%2C368%20passed-brightgreen)](./CHANGELOG.md)
 [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -26,6 +26,20 @@
 </div>
 
 ---
+
+## 🚀 What's New in v2026.12.29 (Q-Wave UX Fixes: AA Contrast, 44px Touch, Layer Tokens)
+
+> Follows v2026.12.28. This release focuses on UX fixes: compass/inbox control text raised to WCAG AA in light/dark, compass mobile dock tool buttons at 44px on coarse pointers, modal/confirm layers unified on lv-z layer tokens, mobile sub-12px fonts cleared with 44px touch floors, and Stage 1 critical defects H-01/H-02 fixed; user Markdown is unchanged.
+
+### Highlights in v2026.12.29
+
+- **AA contrast**: compass and inbox control text raised to WCAG AA in light/dark themes.
+- **Compass dock toolbar 44px**: dock tool buttons reach a 44px minimum height on coarse pointers (desktop fine-pointer unchanged).
+- **Q-01 layer tokens**: modal/confirm layers converge on lv-z tokens; high hardcoded z-index values removed.
+- **Q-02 mobile**: sub-12px fonts cleared; select-all and other touch targets reach the 44px floor.
+- **Stage 1 critical fixes**: H-01/H-02, precise redemption, narrowed sweep selectors and slash-pinyin fix.
+- **Shared base**: lv-kit Wave1 K-03~K-06 sync.
+- **Build/CI**: settings-dr chunk artifact and revs write-back; new read-only Linux zip preflight workflow.
 
 ## 🚀 What's New in v2026.12.28 (Shared Base K-01/K-02 Chunk Sync)
 

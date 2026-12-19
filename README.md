@@ -8,10 +8,10 @@
 
 家庭私有资料沉淀 · 成员中心视角 · 客观规则衍生提醒 · 闭环业务办理
 
-**当前版本：v2026.12.28** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
+**当前版本：v2026.12.29** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.28-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.29-blue)](./CHANGELOG.md)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/官网文档-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License: MIT](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -26,7 +26,21 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.28 · 共享底座 K-01/K-02 分包同步）
+## 🚀 本次更新要点（v2026.12.29 · Q 波体验修复：对比度 AA、44px 触控、层级令牌收敛）
+
+> 承接 v2026.12.28。本版聚焦体验修复：罗盘/收件箱控件文本对比度抬到 WCAG AA（浅/深双色）、罗盘移动端停靠工具条按钮粗指针 44px、弹窗/确认层统一 lv-z 层级令牌、移动端 <12px 字号清零与触控底座补齐、阶段 1 S 级 H-01/H-02 等缺陷修复；不改用户 Markdown。
+
+### 2026.12.29 本版要点
+
+- **对比度 AA**：罗盘与收件箱控件文本浅/深双色抬到 WCAG AA。
+- **罗盘停靠工具条 44px**：粗指针下停靠工具条按钮最小高度抬到 44px（桌面细指针保持原样）。
+- **Q-01 层级令牌**：弹窗/确认层统一收敛到 lv-z 层级令牌，移除高值硬编码 z-index。
+- **Q-02 移动端**：<12px 字号清零；全选等触控目标抬到 44px 底座。
+- **阶段 1 S 级**：H-01/H-02、精确核销、清扫选择器收窄与斜杠拼音修正。
+- **共享底座**：lv-kit Wave1 K-03~K-06 同步。
+- **构建/CI**：settings-dr 分包产物与 revs 回写；新增只读 Linux zip preflight 工作流。
+
+## 🚀 上一版要点（v2026.12.28 · 共享底座 K-01/K-02 分包同步）
 
 > 承接 v2026.12.22。本版不新增功能：同步共享 lv-kit 的 K-01 通知套件零行为瘦身与 K-02 罗盘 `lv-kit-capture.js` 懒分包（备份/恢复族并入 `lv-kit-vault.js`）；不改用户 Markdown，阶段 1 项按 cut line 顺延。
 

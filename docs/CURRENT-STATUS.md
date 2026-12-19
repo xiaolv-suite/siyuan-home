@@ -1,6 +1,6 @@
 # 当前开发状态（唯一短摘要）
 
-> **发布状态口径（2026-12-19）**：已发布的是 `v2026.12.28`（GitHub Release；本机 live 仍为 `v2026.12.28`）。当前本地 HEAD（本轮文档提交前为 `6eb97b92`）领先 `v2026.12.28` tag 的提交属于**下一版本本地候选**：未发布、未 push、未打新 tag、未同步 live；`package.json` / `plugin.json` 版本号仍为 `2026.12.28`（未升版）。下面「2026-12-18 当前事实」及历史段落描述的是已发布 `v2026.12.28` 及更早基线，本地候选增量单列见文末。
+> **发布状态口径（2026-12-19）**：已发布的是 `v2026.12.28`（GitHub Release；本机 live 仍为 `v2026.12.28`）。当前本地 HEAD（本轮文档提交前为 `6eb97b92`）领先 `v2026.12.28` tag 的提交属于**下一版本本地候选**：未 push、未打新 tag、未同步 live；`package.json` / `plugin.json` 与 src 版本常量已统一升版 `2026.12.29`（发版准备中：构建、门禁与快照进行中）。下面「2026-12-18 当前事实」及历史段落描述的是已发布 `v2026.12.28` 及更早基线，本地候选增量单列见文末。
 
 > **2026-12-18 当前事实（以此为准，指已发布的 v2026.12.28）**：版本 `v2026.12.28`（已发布 GitHub Release；`package.zip` 2035924 B / SHA-256 `971dc08827cb6d501da6689232d9655c33f7098c426d56358c7eac7da982760e`）；**33 类台账**（按 `devStatus` 为 12 ready / 8 skeleton / 13 planned）。本版承接 v2026.12.22，不新增功能：同步共享 lv-kit K-01 通知套件零行为瘦身与 K-02 罗盘 `lv-kit-capture.js` 懒分包（备份/恢复族并入 `lv-kit-vault.js`）；不改用户 Markdown，阶段 1 项按 cut line 顺延。验证与构建产物以发版记录/CI 为准（本地 Windows 快照与 Linux CI/Release 平台字节可能不同，以实际 Release 资产为准）。LP5（低频工作台拆包）按裁决 blocked，不在本版。
 >
@@ -21,7 +21,7 @@
 - 当前开放待办只在本文件维护；历史 TODO/ROADMAP/backlog 池已移至 [docs/archive/README.md](archive/README.md)，原路径（除特殊说明外）保留短指针。
 - 归档注记：旧 TODO 池（原 966 未勾）与 ROADMAP 历史快照仅作追溯，不重复排期；开放待办只在 docs/CURRENT-STATUS.md 维护。
 
-## 下一版本本地候选（未发布，版本号仍 2026.12.28）
+## 下一版本候选（已升版 2026.12.29，发版准备中：未 push、未打 tag）
 
 - tag `v2026.12.28` 之后的本地提交：Release sidecar 回写与 Linux zip preflight CI；Wave1 kit 同步（共享 K-03~K-06 与 sponsor-card 无损重压）；阶段 1 H-01/H-02（滑动操作 chip 36→44px、卸载清 `lv_home_pending_shard_outbox_v1::*`）、`markReminderDoneByBlockId` 去 `includes` 子串匹配、清扫选择器收窄、`guanjiia` 拼写修正；Q-01 模态/确认框层级统一到 `--lv-z-*` 令牌与 `lvSurfaceStack`。
 - 以上仅为本地提交与本地验证记录，不代表已发布或已同步 live；发版仍需门禁、构建与验收复核。

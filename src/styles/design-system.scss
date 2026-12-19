@@ -3678,7 +3678,7 @@
     .lv-rem.lv-rem--batch > .lv-rem-when { grid-column: 3; grid-row: 2; text-align: left; }
     .lv-rem.lv-rem--batch > .lv-rem-ops { grid-column: 1 / -1; grid-row: 3; }
     .lv-rem .lv-rem-badges { max-width: 100%; flex-wrap: wrap; gap: 3px; }
-    .lv-rem .lv-plan-badge { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 5px; font-size: 10.5px; margin: 0; }
+    .lv-rem .lv-plan-badge { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 5px; font-size: 12px; margin: 0; }
     .lv-rem .lv-rem-when { grid-column: 2; margin-left: 0; text-align: left; }
     .lv-rem .lv-rem-ops { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-start; }
     .lv-rem .lv-rem-ops > .b3-button { padding: 4px 10px; font-size: 12px; min-height: 38px; touch-action: manipulation; }
@@ -4315,7 +4315,7 @@
       min-height: 36px !important;
     }
     .lv-pulse-pill { padding: 6px 1px !important; font-size: 12px !important; }
-    .lv-pulse-pill .d { font-size: 10px !important; }
+    .lv-pulse-pill .d { font-size: 12px !important; }
   }
 
   @media (max-height: 500px) {
@@ -4411,7 +4411,7 @@
 @container lv-home (max-width: 340px) {
     .lv-cal-row { gap: 2px; }
     .lv-cal-cell { min-height: 38px; padding: 3px 1px; border-radius: 6px;
-        .d { font-size: 10.5px; min-width: 18px; height: 18px; }
+        .d { font-size: 12px; min-width: 18px; height: 18px; }
         .dots i { width: 4px; height: 4px; } }
     .lv-cal-day-panel { padding: 10px; }
 }
@@ -4426,7 +4426,7 @@
 .lv-cal-grid.wk .lv-cal-cell { min-height: 110px; align-items: stretch; }
 @container lv-home (max-width: 540px) {
   .lv-cal-grid.wk .lv-cal-cell { min-height: 72px; padding: 4px; }
-  .lv-cal-grid.wk .lv-cal-cell .tt-line { font-size: 10px; }
+  .lv-cal-grid.wk .lv-cal-cell .tt-line { font-size: 12px; }
 }
 .lv-cal-cell .tt { display: flex; flex-direction: column; gap: 2px; min-width: 0; width: 100%;
     .tt-line { font-size: 12px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -4495,7 +4495,7 @@
     .lv-wiz-flow .lv-wiz-flow__item { gap: 5px; }
     .lv-wiz-flow .lv-wiz-flow__num { width: 20px; height: 20px; }
     .lv-wiz-flow b { font-size: 12px; }
-    .lv-wiz-flow span:not(.lv-wiz-flow__num) { font-size: 10.5px; }
+    .lv-wiz-flow span:not(.lv-wiz-flow__num) { font-size: 12px; }
 }
 .lv-rolechip { display: inline-flex; align-items: center; gap: var(--lv-space-2); padding: 9px 16px; border-radius: 999px;
     border: 1px solid var(--lv-line); font-size: 13.5px; color: var(--lv-tx); background: var(--lv-surface); cursor: pointer;
@@ -5648,7 +5648,7 @@ body.theme--dark .lv-home-dialog {
     #lv-detail-close, #lv-detail-edit { min-height: 44px !important; }
     .b3-chip.lv-pill-chip { min-height: 44px; }
     .lv-detail-kv-line :is(.b3-text-field, .b3-select, input:not([type="checkbox"]), select, textarea) { min-height: 44px; }
-    .lv-ledger-mod-select, .lv-search-input, .lv-ledger-toolbar .b3-button--outline, .lv-ledger-card__title-btn { min-height: 44px; }
+    .lv-ledger-mod-select, .lv-search-input, .lv-ledger-toolbar .b3-button--outline, .lv-ledger-card__title-btn, .lv-ledger-cards-selectall { min-height: 44px; }
     .lv-setnav__item { min-height: 44px !important; }
     .lv-settings .b3-button--outline,
     .lv-settings .b3-button--text { min-height: 44px !important; }

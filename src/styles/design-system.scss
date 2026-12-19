@@ -5732,6 +5732,26 @@ body.theme--dark .lv-home-dialog {
   .lv-btn { min-height: 32px; min-width: 32px; padding: 0 8px; }
 }
 
+/* 管家-07：桌面总览成员 chips 单行横滑 + 实用工具固定同行，不再把「+」挤成孤行或另起第三行 */
+@container lv-home (min-width: 761px) {
+  .lv-home .lv-overview .lv-home-top__right {
+    display: flex; flex-wrap: nowrap; align-items: center; gap: 8px;
+    flex: 1 1 0; min-width: 0; max-width: 100%; justify-content: flex-end;
+  }
+  .lv-home .lv-overview .lv-member-pills {
+    display: flex; flex: 0 1 auto; min-width: 0; flex-wrap: nowrap;
+    overflow-x: auto; overflow-y: hidden;
+    -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain;
+    scrollbar-width: none; padding-right: 14px;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent 100%);
+    mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent 100%);
+  }
+  .lv-home .lv-overview .lv-member-pills::-webkit-scrollbar { display: none; }
+  .lv-home .lv-overview .lv-member-pills .lv-m-pill { flex: 0 0 auto; white-space: nowrap; }
+  .lv-home .lv-overview .lv-tools-popover { flex: 0 0 auto; margin-left: 0; }
+  .lv-home .lv-overview .lv-tools-popover > .lv-hero-tools-toggle { white-space: nowrap; }
+}
+
 @mixin overview-mobile-layout {
   .lv-home .lv-overview { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
   .lv-home .lv-overview > .lv-home-top,

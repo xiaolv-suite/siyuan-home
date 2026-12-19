@@ -227,14 +227,25 @@ export const HEALTH_SCHEMA: ModuleSchema = {
         txt("department"),
         txt("diagnosis"),
         dat("followup_date"),
+        // 追加式补齐（旧 11 列顺序不变，兼容旧导出/旧读者）：按 category 语义在表单中分列展示。
+        txt("doctor"),
+        num("cost", { min: 0, step: 0.01, unitKey: "capture.unitCny" }),
+        txt("checkup_item"),
+        txt("medication"),
+        txt("dosage"),
+        txt("frequency"),
+        txt("vaccine_batch"),
     ],
     capture: ["name", "member", "category", "date", "attachments"],
     activity: act(["category", "hospital", "department", "diagnosis"]),
     templates: [{ key: "checkup_plan", nameKey: "tpl.checkupPlan", file: "health/checkup-plan.tpl" }],
     views: [VIEW_BY_MEMBER],
     reminders: [rem("followup", "followup_date", 7)],
-    // GJ4：病名/检查详情/附件只在台账与详情页可见；通知与默认导出只给聚合或脱敏信息。
-    privacy: { detailFields: ["diagnosis", "note", "attachments"], maskTitleInNotifications: true },
+    // GJ4：病名/检查详情/附件/新增健康字段只在台账与详情页可见；通知与默认导出只给聚合或脱敏信息。
+    privacy: {
+        detailFields: ["diagnosis", "note", "attachments", "doctor", "cost", "checkup_item", "medication", "dosage", "frequency", "vaccine_batch"],
+        maskTitleInNotifications: true,
+    },
 };
 
 export const SHOPPING_SCHEMA: ModuleSchema = {

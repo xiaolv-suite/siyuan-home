@@ -144,7 +144,7 @@ afterEach(() => {
 describe("GJ4 健康隐私可见范围（schema 单一事实源）", () => {
     it("health/parenting 声明健康明细字段；普通模块不受影响", () => {
         expect(HEALTH_PRIVACY_MODULES).toEqual(["health", "parenting"]);
-        expect(healthPrivacyPolicy("health")?.detailFields).toEqual(["diagnosis", "note", "attachments"]);
+        expect(healthPrivacyPolicy("health")?.detailFields).toEqual(["diagnosis", "note", "attachments", "doctor", "cost", "checkup_item", "medication", "dosage", "frequency", "vaccine_batch"]);
         expect(healthPrivacyPolicy("parenting")?.detailFields).toEqual(["note", "attachments", "vaccine_batch", "vaccine_site", "metric_value"]);
         expect(healthPrivacyPolicy("shopping")).toBeUndefined();
         expect(isHealthPrivacyModule("health")).toBe(true);

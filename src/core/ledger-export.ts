@@ -8,7 +8,40 @@ import { confirm } from "@/libs/dialog";
 import { localDateKey } from "./hub/rule";
 import { canGuestAccessModule, redactFieldForGuest, redactMembersForGuest, redactTextForGuest } from "./guest-redaction";
 import { isHealthPrivacyModule, maskHealthExportCell } from "./health-privacy";
+import { formatVitalReadingText, normalizeVitalReading, type VitalReading } from "./vitals";
 import { bindDialogA11y } from "./dialog-a11y";
+
+/** 收集某条健康台账行挂载的体征读数（rowlogs key = `${avId}|${rowId}`，旧键由 normalizeVitalReading 兼容） */
+export function collectRowVitals(
+    rowLogs: Record<string, any> | undefined,
+    avId: string | undefined,
+    rowId: string,
+): VitalReading[] {
+    if (!rowLogs || typeof rowLogs !== "object" || !avId || !rowId) return [];
+    const group = rowLogs[`${avId}|${rowId}`];
+    const raw = group && typeof group === "object" ? (group as Record<string, unknown>).vitals : undefined;
+    if (!Array.isArray(raw)) return [];
+    const out: VitalReading[] = [];
+    for (const entry of raw) {
+        const normalized = normalizeVitalReading(entry);
+        if (normalized) out.push(normalized);
+    }
+    return out;
+}
+
+/** 单行体征导出文本：默认只保留条数/日期/类型并遮盖读数；includeDetails=true 才输出原值/脉搏/备注 */
+export function formatRowVitalsForExport(
+    readings: readonly VitalReading[],
+    options: { includeDetails?: boolean; t?: (k: string) => string } = {},
+): string {
+    if (readings.length === 0) return "";
+    const { includeDetails = false, t } = options;
+    const rawCount = t?.("vitals.countLabel");
+    const countLabel = (rawCount && rawCount !== "vitals.countLabel" ? rawCount : "${n} vital reading(s)")
+        .replace("${n}", String(readings.length));
+    const lines = readings.map((reading) => formatVitalReadingText(reading, { includeDetails, t }));
+    return `${countLabel}: ${lines.join("; ")}`;
+}
 
 export const HIGH_CONSEQUENCE_MODULES = new Set([
     "health",
@@ -38,6 +71,10 @@ export interface ExportCsvOptions {
     sortRowsFn: (rows: any[], sortField?: string, ascending?: boolean, sortType?: string) => any[];
     /** 健康导出「脱敏 / 包含明细」选择弹窗宿主（缺省时只走脱敏导出） */
     DialogCls?: new (options: { title: string; content: string; width?: string }) => { element: any; destroy: () => void };
+    /** 健康台账导出时读取 rowlogs（含 vitals）；缺省时 CSV 不追加体征列 */
+    loadRowLogsFn?: () => Promise<Record<string, any>>;
+    /** 测试/低层调用可直接传入已加载 rowlogs */
+    rowLogs?: Record<string, any>;
 }
 
 export interface BuildLedgerCsvOptions {
@@ -50,6 +87,9 @@ export interface BuildLedgerCsvOptions {
     includeHealthDetails?: boolean;
     t: (k: string) => string;
     cellTextFn: (cell: any, key?: string, raw?: boolean) => string;
+    /** 健康模块：rowlogs 与对应台账 avId（传入时在 CSV 末尾追加「体征记录」列，旧列顺序不变） */
+    rowLogs?: Record<string, any>;
+    avId?: string;
 }
 
 /**
@@ -70,18 +110,28 @@ export function buildLedgerCsv(options: BuildLedgerCsvOptions): string {
     const cols = (schemaCatalog?.[moduleId]?.columns ?? []).filter((c: any) => columns[c.key]);
     const label = (c: any) => (t(`field.${c.key}`) !== `field.${c.key}` ? t(`field.${c.key}`) : c.key);
     const maskDetails = isHealthPrivacyModule(moduleId) && !includeHealthDetails;
+    // 健康台账：仅在传入 rowlogs 时追加末列「体征记录」，既有列/顺序/行数完全不变（旧版本读新导出可忽略未知列）
+    const withVitals = moduleId === "health" && options.rowLogs !== undefined;
+    const head = [...cols.map(label), ...(withVitals ? [t("vitals.csvHeader")] : [])];
     return buildCsv(
-        cols.map(label),
-        rows.map((r) => cols.map((c: any) => {
-            const rawCell = r.cells?.[columns[c.key]];
-            const formatted = cellTextFn(rawCell, c.key, !guestModeActive);
-            const masked = maskHealthExportCell(moduleId, c.key, formatted, {
-                includeDetails: !maskDetails,
-                t,
-                attachmentCount: Array.isArray(rawCell?.mAsset) ? rawCell.mAsset.length : 0,
+        head,
+        rows.map((r) => {
+            const cells = cols.map((c: any) => {
+                const rawCell = r.cells?.[columns[c.key]];
+                const formatted = cellTextFn(rawCell, c.key, !guestModeActive);
+                const masked = maskHealthExportCell(moduleId, c.key, formatted, {
+                    includeDetails: !maskDetails,
+                    t,
+                    attachmentCount: Array.isArray(rawCell?.mAsset) ? rawCell.mAsset.length : 0,
+                });
+                return guestModeActive ? String(redactFieldForGuest(c.key, masked, true)) : masked;
             });
-            return guestModeActive ? String(redactFieldForGuest(c.key, masked, true)) : masked;
-        })),
+            if (withVitals) {
+                const readings = collectRowVitals(options.rowLogs, options.avId, r.itemID);
+                cells.push(formatRowVitalsForExport(readings, { includeDetails: includeHealthDetails, t }));
+            }
+            return cells;
+        }),
     );
 }
 
@@ -162,6 +212,13 @@ export async function exportLedgerCsv(options: ExportCsvOptions): Promise<void> 
             const sortType = sortKey ? schemaCatalog?.[moduleId]?.columns?.find((column: any) => column.key === sortKey)?.type : undefined;
             list = sortRowsFn(list, sortField, sortAsc, sortType);
 
+            let rowLogs: Record<string, any> | undefined;
+            if (moduleId === "health") {
+                if (options.rowLogs) rowLogs = options.rowLogs;
+                else if (options.loadRowLogsFn) {
+                    try { rowLogs = await options.loadRowLogsFn(); } catch { rowLogs = {}; }
+                }
+            }
             const csv = buildLedgerCsv({
                 moduleId,
                 columns: sourceRef.columns,
@@ -171,6 +228,7 @@ export async function exportLedgerCsv(options: ExportCsvOptions): Promise<void> 
                 includeHealthDetails,
                 t,
                 cellTextFn,
+                ...(rowLogs !== undefined ? { rowLogs, avId: sourceRef.avId } : {}),
             });
             const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
             const a = document.createElement("a");
@@ -223,6 +281,8 @@ export function exportSelectedRowsToCsv(options: {
     guestModeActive?: boolean;
     t: (k: string) => string;
     cellTextFn: (cell: any, key?: string, raw?: boolean) => string;
+    /** 健康模块已选行导出：传入 rowlogs 才追加体征列（保持默认脱敏） */
+    rowLogs?: Record<string, any>;
 }): void {
     if (typeof document === "undefined" || !options.sourceRef?.columns) return;
     const { rows, moduleId, sourceRef, schemaCatalog, guestModeActive = false, t, cellTextFn } = options;
@@ -236,6 +296,7 @@ export function exportSelectedRowsToCsv(options: {
         includeHealthDetails: false,
         t,
         cellTextFn,
+        ...(moduleId === "health" && options.rowLogs !== undefined ? { rowLogs: options.rowLogs, avId: sourceRef.avId } : {}),
     });
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
@@ -255,6 +316,11 @@ export interface ExportArchiveManifestOptions {
     showMessageFn: (msg: string, timeout?: number, type?: string) => void;
     renderLedgerAllFn: (avId: string) => Promise<{ complete: boolean; rows: any[] }>;
     cellTextFn: (cell: any, key?: string) => string;
+    /** 健康/育儿归档的脱敏/包含明细选择弹窗宿主（缺省时只走脱敏） */
+    DialogCls?: ExportCsvOptions["DialogCls"];
+    /** 健康归档时读取 rowlogs（含 vitals） */
+    loadRowLogsFn?: () => Promise<Record<string, any>>;
+    rowLogs?: Record<string, any>;
 }
 
 export async function exportArchiveManifestFile(options: ExportArchiveManifestOptions): Promise<void> {
@@ -277,58 +343,93 @@ export async function exportArchiveManifestFile(options: ExportArchiveManifestOp
         return;
     }
 
-    try {
-        const all = await renderLedgerAllFn(sourceRef.avId);
-        if (!all.complete) {
-            showMessageFn(t("ledger.loadIncomplete"), 5000, "error");
-            return;
+    const run = async (includeHealthDetails: boolean) => {
+        try {
+            const all = await renderLedgerAllFn(sourceRef.avId!);
+            if (!all.complete) {
+                showMessageFn(t("ledger.loadIncomplete"), 5000, "error");
+                return;
+            }
+
+            const { buildArchiveManifest, formatArchiveManifestMarkdown, formatArchiveManifestTableMarkdown } = await import("./archive");
+            const safeMembers = redactMembersForGuest(members as any, guestModeActive);
+            const memberMap = new Map(safeMembers.map((m) => [m.avItemId, m.name]));
+            const privacyModule = isHealthPrivacyModule(moduleId);
+            const maskDetails = privacyModule && !includeHealthDetails;
+
+            const records = all.rows.map((row) => {
+                const rawTitle = sourceRef.columns?.name ? cellTextFn(row.cells?.[sourceRef.columns.name]) : "未命名记录";
+                const title = redactTextForGuest(rawTitle, guestModeActive);
+                const memId = sourceRef.columns?.member ? String(row.cells?.[sourceRef.columns.member]?.relation?.blockIDs?.[0] ?? "") : "";
+                const memberName = memId ? (memberMap.get(memId) ?? "") : "";
+                const rawAssets = row.cells?.[attCol]?.mAsset ?? [];
+                // GJ4：健康/育儿归档默认不输出附件名与路径，只保留「已隐藏附件 N」占位与总数；主动选含明细才出原文。
+                const attList = maskDetails
+                    ? rawAssets.map((_: any, index: number) => ({ name: `${t("privacy.exportMasked")} ${index + 1}`, content: "" }))
+                    : rawAssets;
+                return {
+                    id: row.itemID,
+                    module: moduleId,
+                    title,
+                    memberName,
+                    date: sourceRef.columns?.date ? cellTextFn(row.cells?.[sourceRef.columns.date]) : undefined,
+                    expiry: sourceRef.columns?.expiry ? cellTextFn(row.cells?.[sourceRef.columns.expiry]) : undefined,
+                    attachments: attList,
+                };
+            }).filter((r) => r.attachments.length > 0);
+
+            let rowLogs: Record<string, any> | undefined;
+            let vitalsReadings: VitalReading[] = [];
+            if (moduleId === "health") {
+                if (options.rowLogs) rowLogs = options.rowLogs;
+                else if (options.loadRowLogsFn) {
+                    try { rowLogs = await options.loadRowLogsFn(); } catch { rowLogs = {}; }
+                }
+                if (rowLogs) {
+                    for (const row of all.rows) vitalsReadings.push(...collectRowVitals(rowLogs, sourceRef.avId, row.itemID));
+                }
+            }
+
+            if (records.length === 0 && vitalsReadings.length === 0) {
+                showMessageFn(t("ledger.exportArchiveEmpty"), 4000, "info");
+                return;
+            }
+
+            const manifest = buildArchiveManifest(records, {
+                maskSensitive: guestModeActive || maskDetails,
+            });
+            let md = `${formatArchiveManifestMarkdown(manifest, t)}\n\n## 📊 归档汇总对比富表格\n\n${formatArchiveManifestTableMarkdown(manifest, t)}`;
+            if (vitalsReadings.length > 0) {
+                const countTpl = t("vitals.countLabel");
+                const countLabel = (countTpl && countTpl !== "vitals.countLabel" ? countTpl : "${n} vital reading(s)")
+                    .replace("${n}", String(vitalsReadings.length));
+                const bullets = vitalsReadings
+                    .map((reading) => `- ${formatVitalReadingText(reading, { t, includeDetails: includeHealthDetails })}`)
+                    .join("\n");
+                md += `\n\n## ${t("vitals.archiveTitle")}\n\n> ${countLabel}\n\n${bullets}`;
+            }
+            const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = `lv-archive-${moduleId}-${localDateKey(new Date())}.md`;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 0);
+            showMessageFn(t("ledger.exportArchiveSuccess").replace("${n}", String(manifest.totalFiles)), 3500, "info");
+        } catch (e) {
+            showMessageFn(t("ledger.readFailed").replace("${msg}", e instanceof Error ? e.message : String(e)), 5000, "error");
         }
+    };
 
-        const { buildArchiveManifest, formatArchiveManifestMarkdown, formatArchiveManifestTableMarkdown } = await import("./archive");
-        const safeMembers = redactMembersForGuest(members as any, guestModeActive);
-        const memberMap = new Map(safeMembers.map((m) => [m.avItemId, m.name]));
-        const privacyModule = isHealthPrivacyModule(moduleId);
-
-        const records = all.rows.map((row) => {
-            const rawTitle = sourceRef.columns?.name ? cellTextFn(row.cells?.[sourceRef.columns.name]) : "未命名记录";
-            const title = redactTextForGuest(rawTitle, guestModeActive);
-            const memId = sourceRef.columns?.member ? String(row.cells?.[sourceRef.columns.member]?.relation?.blockIDs?.[0] ?? "") : "";
-            const memberName = memId ? (memberMap.get(memId) ?? "") : "";
-            const rawAssets = row.cells?.[attCol]?.mAsset ?? [];
-            // GJ4：健康/育儿归档默认不输出附件名与路径，只保留「已隐藏附件 N」占位与总数。
-            const attList = privacyModule
-                ? rawAssets.map((_: any, index: number) => ({ name: `${t("privacy.exportMasked")} ${index + 1}`, content: "" }))
-                : rawAssets;
-            return {
-                id: row.itemID,
-                module: moduleId,
-                title,
-                memberName,
-                date: sourceRef.columns?.date ? cellTextFn(row.cells?.[sourceRef.columns.date]) : undefined,
-                expiry: sourceRef.columns?.expiry ? cellTextFn(row.cells?.[sourceRef.columns.expiry]) : undefined,
-                attachments: attList,
-            };
-        }).filter((r) => r.attachments.length > 0);
-
-        if (records.length === 0) {
-            showMessageFn(t("ledger.exportArchiveEmpty"), 4000, "info");
-            return;
-        }
-
-        const manifest = buildArchiveManifest(records, {
-            maskSensitive: guestModeActive || privacyModule,
+    if (isHealthPrivacyModule(moduleId)) {
+        openHealthExportChoice({
+            t,
+            DialogCls: options.DialogCls,
+            onMasked: () => { void run(false); },
+            onFull: () => { void run(true); },
         });
-        const md = `${formatArchiveManifestMarkdown(manifest, t)}\n\n## 📊 归档汇总对比富表格\n\n${formatArchiveManifestTableMarkdown(manifest, t)}`;
-        const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(blob);
-        a.download = `lv-archive-${moduleId}-${localDateKey(new Date())}.md`;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 0);
-        showMessageFn(t("ledger.exportArchiveSuccess").replace("${n}", String(manifest.totalFiles)), 3500, "info");
-    } catch (e) {
-        showMessageFn(t("ledger.readFailed").replace("${msg}", e instanceof Error ? e.message : String(e)), 5000, "error");
+        return;
     }
+    await run(false);
 }
 
 export interface PrintLabelsOptions {
@@ -473,6 +574,9 @@ export interface LedgerExportContext {
     rowMatchesSearchFn: (row: any, q: string, columns?: Record<string, string>) => boolean;
     sortRowsFn: (rows: any[], sortField?: string, ascending?: boolean, sortType?: string) => any[];
     DialogCls?: ExportCsvOptions["DialogCls"];
+    /** 健康台账导出时读取 rowlogs（含 vitals）；由调用方按需加载，缺省时不追加体征 */
+    loadRowLogsFn?: () => Promise<Record<string, any>>;
+    rowLogs?: Record<string, any>;
 }
 
 /** 统一分发台账导出、归档清单生成与实物标签打印动作 */

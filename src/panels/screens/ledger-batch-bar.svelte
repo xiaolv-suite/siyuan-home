@@ -184,6 +184,15 @@
         const selectedRows = currentVisibleRows.filter((r) => targetIds.includes(r.itemID));
         if (selectedRows.length === 0) return;
         const { exportSelectedRowsToCsv } = await import("@/core/ledger-export");
+        let rowLogs: Record<string, any> | undefined;
+        if (active === "health" && ref?.avId) {
+            try {
+                const { loadRowLogs } = await import("@/core/rowlog");
+                rowLogs = await loadRowLogs(plugin as any);
+            } catch {
+                rowLogs = {};
+            }
+        }
         exportSelectedRowsToCsv({
             rows: selectedRows,
             moduleId: active,
@@ -192,6 +201,7 @@
             guestModeActive: Boolean(plugin.runtime?.guestModeActive),
             t,
             cellTextFn: cellText ?? ((c: any) => String(c?.text?.content || c?.content || "")),
+            ...(active === "health" && rowLogs !== undefined ? { rowLogs } : {}),
         });
         showMessage(t("ledger.exportSuccess"), 2000, "info");
     }

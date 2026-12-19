@@ -67,6 +67,36 @@ export function filterCertCaptureFields(
     });
 }
 
+/**
+ * 健康台账分类语义字段（H2 补齐）：按 category 只展示语义相关的扩展列，
+ * 草稿已有值的字段始终保留（防切分类/编辑旧记录时藏掉已填内容），未选分类时先不摊开。
+ */
+const HEALTH_CATEGORY_FIELDS: Record<string, readonly string[]> = {
+    visit: ["doctor", "cost"],
+    report: ["doctor", "cost", "checkup_item"],
+    vaccine: ["vaccine_batch", "cost"],
+    medication: ["medication", "dosage", "frequency", "cost"],
+    allergy: ["medication", "doctor"],
+    checkup: ["checkup_item", "doctor", "cost"],
+};
+const HEALTH_EXTRA_FIELD_KEYS = new Set(["doctor", "cost", "checkup_item", "medication", "dosage", "frequency", "vaccine_batch"]);
+
+export function filterHealthCategoryFields(
+    fields: readonly ColumnDef[],
+    moduleId: string,
+    category: unknown,
+    values?: Record<string, unknown>,
+): ColumnDef[] {
+    if (moduleId !== "health") return [...fields];
+    const cat = typeof category === "string" ? category.trim() : "";
+    const allowed = new Set(cat ? (HEALTH_CATEGORY_FIELDS[cat] ?? []) : []);
+    return fields.filter((field) => {
+        if (!HEALTH_EXTRA_FIELD_KEYS.has(field.key)) return true;
+        if (allowed.has(field.key)) return true;
+        return hasCaptureDraftValue(values?.[field.key]);
+    });
+}
+
 function isEmpty(value: unknown): boolean {
     return value === undefined || value === null || value === "" || (typeof value === "string" && value.trim() === "");
 }

@@ -6,7 +6,7 @@
     import type { HomePluginLike } from "@/types/plugin";
     import { parseIdNumber } from "@/core/idcard";
     import { getCertificateProfile, type ColumnDef } from "@/core/schema";
-    import { getCaptureFields, getFormFields, getFieldPlaceholder } from "@/core/capture";
+    import { getCaptureFields, getFormFields, getFieldPlaceholder, filterHealthCategoryFields } from "@/core/capture";
     import { canonicalSelectValue, selectDisplayValue, shouldSyncComboboxInput } from "@/core/select-options";
     import { executeLedgerRecordSave, smartExtractTitleFields } from "@/core/ledger-record-saver";
     import {
@@ -64,9 +64,12 @@
             return !registeredId || !existingIds.has(registeredId);
         });
     });
-    const supportableCols = $derived(getFormFields(plugin.schemaCatalog?.[active]).filter((field) =>
-        !(active === "certs" && field.key.startsWith("x_cert_"))
-        && !(field.type === "relation" && field.key !== "member")));
+    const supportableCols = $derived.by(() => {
+        const fields = getFormFields(plugin.schemaCatalog?.[active]).filter((field) =>
+            !(active === "certs" && field.key.startsWith("x_cert_"))
+            && !(field.type === "relation" && field.key !== "member"));
+        return filterHealthCategoryFields(fields, active, form.category, form);
+    });
     const captureKeys = $derived(new Set(captureCols.map((field) => field.key)));
     const additionalCols = $derived(supportableCols.filter((field) =>
         !captureKeys.has(field.key)

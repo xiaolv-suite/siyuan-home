@@ -391,6 +391,11 @@
                 cellTextFn: cellText,
                 rowMatchesSearchFn: rowMatchesSearch,
                 sortRowsFn: sortRows,
+                loadRowLogsFn: async () => {
+                    if (active !== "health") return {};
+                    const { loadRowLogs } = await import("@/core/rowlog");
+                    return await loadRowLogs(plugin as any);
+                },
             });
         } finally {
             exporting = false;

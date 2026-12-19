@@ -9,11 +9,14 @@ export type VitalType = "bp" | "bg" | "hr" | "weight" | "temp";
 export interface VitalReading {
     date: string;
     type: VitalType;
-    /** 血压：收缩压（高压）；血糖/心率：具体数值 */
+    /** 血压：收缩压（高压）；血糖/心率/体重/体温：具体数值 */
     val1: number;
     /** 血压：舒张压（低压）；血糖：餐前/餐后标记（0=空腹/1=餐后2h）；心率不填 */
     val2?: number;
+    /** 血压读数可同时附带心率（快速体征一次录入） */
+    pulse?: number;
     at?: string;
+    time?: string;
     note?: string;
 }
 
@@ -153,6 +156,120 @@ export function formatVitalsReportText(summary: VitalSummary): string {
         lines.push("🟢 所有读数均处于平稳范围");
     }
     return lines.join("\n");
+}
+
+/** 所有体征类型（导出/归档五类全含） */
+export const VITAL_TYPES: readonly VitalType[] = ["bp", "bg", "hr", "weight", "temp"];
+const VITAL_TYPE_SET = new Set<string>(VITAL_TYPES);
+
+const VITAL_TYPE_LABEL_KEYS: Record<VitalType, string> = {
+    bp: "ledger.vitalBp",
+    bg: "ledger.vitalBg",
+    hr: "ledger.vitalHr",
+    weight: "ledger.vitalWeight",
+    temp: "ledger.vitalTemp",
+};
+const VITAL_TYPE_UNITS: Record<VitalType, string> = {
+    bp: "mmHg",
+    bg: "mmol/L",
+    hr: "bpm",
+    weight: "kg",
+    temp: "°C",
+};
+
+function finiteNumber(value: unknown): number | undefined {
+    const n = typeof value === "string" && value.trim() !== "" ? Number(value) : value;
+    return typeof n === "number" && Number.isFinite(n) ? n : undefined;
+}
+
+/**
+ * 读取 rowlog 里的体征条目并归一（不修改入参）：
+ * 兼容新格式 { date, type, val1, val2, pulse, note } 与旧 v0.5.184 的
+ * { cost/liters, systolic/diastolic, glucose/glucoseTiming } 旧键，坏条目返回 null（不炸导出）。
+ */
+export function normalizeVitalReading(raw: unknown): VitalReading | null {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+    const entry = raw as Record<string, unknown>;
+    const date = typeof entry.date === "string" ? entry.date.trim() : "";
+    if (!date) return null;
+    let type = typeof entry.type === "string" ? entry.type : "";
+    let val1 = finiteNumber(entry.val1);
+    let val2 = finiteNumber(entry.val2);
+    if (!type) {
+        const systolic = finiteNumber(entry.systolic);
+        const diastolic = finiteNumber(entry.diastolic);
+        const glucose = finiteNumber(entry.glucose);
+        if (systolic !== undefined) {
+            type = "bp";
+            val1 = systolic;
+            if (diastolic !== undefined) val2 = diastolic;
+        } else if (glucose !== undefined) {
+            type = "bg";
+            val1 = glucose;
+            val2 = entry.glucoseTiming === "postprandial" ? 1 : 0;
+        } else if (finiteNumber(entry.weight) !== undefined) {
+            type = "weight";
+            val1 = finiteNumber(entry.weight);
+        } else if (finiteNumber(entry.temperature) !== undefined) {
+            type = "temp";
+            val1 = finiteNumber(entry.temperature);
+        }
+    }
+    if (!VITAL_TYPE_SET.has(type) || val1 === undefined || val1 <= 0) return null;
+    const pulse = finiteNumber(entry.pulse);
+    return {
+        date,
+        type: type as VitalType,
+        val1,
+        ...(val2 !== undefined ? { val2 } : {}),
+        ...(pulse !== undefined && pulse > 0 ? { pulse } : {}),
+        ...(typeof entry.at === "string" ? { at: entry.at } : {}),
+        ...(typeof entry.time === "string" ? { time: entry.time } : {}),
+        ...(typeof entry.note === "string" ? { note: entry.note } : {}),
+    };
+}
+
+export interface VitalFormatOptions {
+    t?: (key: string) => string;
+    /** 默认脱敏：只保留日期/类型，读数、心率、备注一律遮盖；true 才按原值输出 */
+    includeDetails?: boolean;
+}
+
+/**
+ * 把一条体征读数格式化为单行文本（CSV/归档/摘要共用）；脱敏由调用方以 includeDetails 控制。
+ * 例：2026-12-01 血压 130/85 mmHg；2026-12-02 体温 36.5 °C。
+ */
+export function formatVitalReadingText(reading: VitalReading, options: VitalFormatOptions = {}): string {
+    const { t, includeDetails = false } = options;
+    const tr = (key: string, fallback: string) => {
+        const val = t?.(key);
+        return val && val !== key ? val : fallback;
+    };
+    const typeLabel = tr(VITAL_TYPE_LABEL_KEYS[reading.type], reading.type);
+    const head = `${reading.date} ${typeLabel}`;
+    if (!includeDetails) {
+        const masked = tr("privacy.exportMasked", "Hidden");
+        return `${head} ${masked}`;
+    }
+    const unit = VITAL_TYPE_UNITS[reading.type];
+    let value = "";
+    if (reading.type === "bp") {
+        value = reading.val2 !== undefined && reading.val2 > 0 ? `${reading.val1}/${reading.val2}` : String(reading.val1);
+    } else if (reading.type === "bg") {
+        value = String(reading.val1);
+    } else {
+        value = String(reading.val1);
+    }
+    let line = `${head} ${value} ${unit}`;
+    if (reading.type === "bg" && reading.val2 !== undefined) {
+        const timing = reading.val2 === 1 ? tr("vitals.postMeal", "post-meal") : tr("vitals.fasting", "fasting");
+        line += ` (${timing})`;
+    }
+    if (reading.pulse !== undefined && reading.pulse > 0) {
+        line += ` (${tr("vitals.pulse", "pulse")} ${reading.pulse} bpm)`;
+    }
+    if (reading.note && reading.note.trim()) line += ` - ${reading.note.trim()}`;
+    return line;
 }
 
 /** 时间感知智能解析默认健康测量成员（晨起长辈、晚间孩子、日常本人） */

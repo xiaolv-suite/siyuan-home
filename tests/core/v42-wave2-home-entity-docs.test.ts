@@ -31,13 +31,16 @@ import {
 } from "@/core/entity-doc-binding";
 import {
     ENTITY_MIGRATION_BACKUP_NAME,
+    ENTITY_MIGRATION_JOURNAL_NAME,
     EntityMigrationBackupError,
     EntityMigrationConflictError,
+    EntityMigrationLedgerIncompleteError,
     EntityMigrationRollbackError,
     executeEntityMigration,
     previewEntityMigrationDryRun,
     rollbackEntityMigration,
 } from "@/core/entity-migration";
+import { EntityMigrationBusyError, withEntityMigrationLock } from "@/core/entity-migration-lock";
 import {
     loadRowLogs,
     logKey,
@@ -1597,5 +1600,335 @@ describe("v4.2 Wave 2 小驴管家一物一档 .sy + 3步无损迁移 + 双栈�
         // 仅首次缺受控区时 append 一次；后续复用都走 updateBlock 原地合并
         expect(harness.apiLog.filter((x) => x.endpoint === "/api/block/appendBlock")).toHaveLength(1);
         expect(harness.apiLog.filter((x) => x.endpoint === "/api/block/updateBlock").length).toBeGreaterThanOrEqual(2);
+    });
+
+    it("19. HM-A-05 台账读取不完整/异常 → dry-run 与 execute 均 Fail-Closed 中止且零写入", async () => {
+        const harness = createFakeWorkspaceHarness();
+        setTransport(harness.transport);
+        harness.seedAv({
+            avId: "av-certs",
+            avBlockId: "blk-av-certs",
+            docId: "doc-ledger-certs",
+            notebookId: "nb-home",
+            hpath: "/02-小驴管家/01-家庭与健康/台账 · 证件管理",
+            columns: [{ id: "c-name", name: "名称", type: "block" }],
+        });
+        const av = harness.avs.get("av-certs")!;
+        av.rows.set("row-a", {
+            itemID: "row-a",
+            isDetached: true,
+            cells: { "c-name": { type: "block", isDetached: true, itemID: "row-a", block: { id: "row-a", content: "身份证" } } },
+        });
+        const plugin = harness.createPlugin({
+            settings: {
+                enabledModules: ["certs"],
+                rootPath: "/02-小驴管家",
+                members: [],
+                dbRefs: {
+                    certs: { avId: "av-certs", avBlockId: "blk-av-certs", docId: "doc-ledger-certs", notebook: "nb-home", columns: { name: "c-name" } },
+                },
+            },
+        });
+        const orig = harness.transport;
+        // 分页截断：首页只有 1 行但 rowCount=5，第二页空 → ledger.complete=false
+        setTransport(async (endpoint, body) => {
+            const res: any = await (orig as any)(endpoint, body);
+            if (endpoint === "/api/av/renderAttributeView" && res?.data?.view) {
+                if (body.page && body.page > 1) res.data.view.rows = [];
+                else res.data.view.rowCount = 5;
+            }
+            return res;
+        });
+        await expect(previewEntityMigrationDryRun(plugin)).rejects.toThrow(EntityMigrationLedgerIncompleteError);
+        await expect(executeEntityMigration(plugin, { retireRowLogs: false })).rejects.toThrow(/ENTITY-MIGRATION-LEDGER-INCOMPLETE/);
+        expect(plugin.saveData).not.toHaveBeenCalled();
+        expect(av.rows.get("row-a")!.isDetached).toBe(true);
+
+        // 读取异常（内核错误）同样不得继续
+        setTransport(async (endpoint, body) => {
+            if (endpoint === "/api/av/renderAttributeView") return { code: -1, msg: "kernel busy" };
+            return (orig as any)(endpoint, body);
+        });
+        await expect(previewEntityMigrationDryRun(plugin)).rejects.toThrow(EntityMigrationLedgerIncompleteError);
+        await expect(executeEntityMigration(plugin, { retireRowLogs: false })).rejects.toThrow(EntityMigrationLedgerIncompleteError);
+        expect(plugin.saveData).not.toHaveBeenCalled();
+        expect(av.rows.get("row-a")!.isDetached).toBe(true);
+    });
+
+    it("20. HM-A-05 IN_PROGRESS 续跑保留并合并原始完整备份（行与 rowlogs 不被剩余快照覆盖）且可完整回滚", async () => {
+        const harness = createFakeWorkspaceHarness();
+        setTransport(harness.transport);
+        harness.seedAv({
+            avId: "av-certs",
+            avBlockId: "blk-av-certs",
+            docId: "doc-ledger-certs",
+            notebookId: "nb-home",
+            hpath: "/02-小驴管家/01-家庭与健康/台账 · 证件管理",
+            columns: [
+                { id: "c-name", name: "名称", type: "block" },
+                { id: "c-note", name: "备注", type: "text" },
+            ],
+        });
+        const av = harness.avs.get("av-certs")!;
+        av.rows.set("row-a", {
+            itemID: "row-a",
+            isDetached: true,
+            cells: {
+                "c-name": { type: "block", isDetached: true, itemID: "row-a", block: { id: "row-a", content: "甲证件" } },
+                "c-note": { type: "text", text: { content: "原始备注A" } },
+            },
+        });
+        const plugin = harness.createPlugin({
+            settings: {
+                enabledModules: ["certs"],
+                rootPath: "/02-小驴管家",
+                members: [],
+                dbRefs: {
+                    certs: { avId: "av-certs", avBlockId: "blk-av-certs", docId: "doc-ledger-certs", notebook: "nb-home", columns: { name: "c-name", note: "c-note" } },
+                },
+            },
+        });
+        await saveRowLogs(plugin as any, {
+            [logKey("av-certs", "row-a")]: { checks: [{ date: "2026-12-01", result: "原始A", at: "t-a" }] } as any,
+        });
+        const first = await executeEntityMigration(plugin, { retireRowLogs: false });
+        expect(first.migratedCount).toBe(1);
+        const backupBefore = JSON.parse(JSON.stringify(harness.store[ENTITY_MIGRATION_BACKUP_NAME]));
+        expect(backupBefore.payload.rows).toHaveLength(1);
+        expect(backupBefore.payload.rows[0].itemID).toBe("row-a");
+        expect(backupBefore.payload.rows[0].row.cells["c-note"].text).toEqual({ content: "原始备注A" });
+
+        // 模拟中途崩溃：journal 停留 IN_PROGRESS（已建 doc 在检查点 createdDocs 中），新增待迁移行 row-b 尚未处理
+        harness.store[ENTITY_MIGRATION_JOURNAL_NAME].status = "IN_PROGRESS";
+        av.rows.set("row-b", {
+            itemID: "row-b",
+            isDetached: true,
+            cells: {
+                "c-name": { type: "block", isDetached: true, itemID: "row-b", block: { id: "row-b", content: "乙证件" } },
+                "c-note": { type: "text", text: { content: "原始备注B" } },
+            },
+        });
+        const logs = await loadRowLogs(plugin as any);
+        logs[logKey("av-certs", "row-b")] = { checks: [{ date: "2026-12-02", result: "原始B", at: "t-b" }] } as any;
+        await saveRowLogs(plugin as any, logs);
+
+        const resumed = await executeEntityMigration(plugin, { retireRowLogs: false });
+        expect(resumed.status).toBe("COMMITTED");
+        expect(resumed.migratedCount).toBe(1);
+        expect(resumed.migrationId).toBe(backupBefore.migrationId);
+        const backupAfter = harness.store[ENTITY_MIGRATION_BACKUP_NAME];
+        // 原始备份 SHA 未沿用旧值（已合并追加），但首行原始数据与迁移前 rowlogs 完整保留
+        expect(backupAfter.migrationId).toBe(backupBefore.migrationId);
+        expect(backupAfter.sha256).not.toBe(backupBefore.sha256);
+        expect(backupAfter.payload.rows.map((r: any) => r.itemID)).toEqual(["row-a", "row-b"]);
+        expect(backupAfter.payload.rows[0].row.cells["c-note"].text).toEqual({ content: "原始备注A" });
+        expect(backupAfter.payload.rows[0].title).toBe("甲证件");
+        expect(backupAfter.payload.rowlogsSnapshot[logKey("av-certs", "row-a")].checks[0].result).toBe("原始A");
+        expect(backupAfter.payload.rowlogsSnapshot[logKey("av-certs", "row-b")].checks[0].result).toBe("原始B");
+        expect(resumed.backupSha256).toBe(backupAfter.sha256);
+        expect(resumed.createdDocs.map((d) => d.itemID).sort()).toEqual(["row-a", "row-b"]);
+
+        // 回滚必须覆盖两批行与两批日志
+        const rb = await rollbackEntityMigration(plugin);
+        expect(rb.restoredRowsCount).toBe(2);
+        expect(av.rows.get("row-a")!.isDetached).toBe(true);
+        expect(av.rows.get("row-b")!.isDetached).toBe(true);
+        expect(av.rows.get("row-a")!.cells["c-note"].text).toEqual({ content: "原始备注A" });
+        expect(av.rows.get("row-b")!.cells["c-note"].text).toEqual({ content: "原始备注B" });
+        const restoredLogs = await loadRowLogs(plugin as any);
+        expect(restoredLogs[logKey("av-certs", "row-a")].checks[0].result).toBe("原始A");
+        expect(restoredLogs[logKey("av-certs", "row-b")].checks[0].result).toBe("原始B");
+    });
+
+    it("21. HM-A-05 续跑时原始备份缺失/被篡改 → Fail-Closed 拒绝覆盖并保持 0 写入", async () => {
+        const harness = createFakeWorkspaceHarness();
+        setTransport(harness.transport);
+        harness.seedAv({
+            avId: "av-certs",
+            avBlockId: "blk-av-certs",
+            docId: "doc-ledger-certs",
+            notebookId: "nb-home",
+            hpath: "/02-小驴管家/01-家庭与健康/台账 · 证件管理",
+            columns: [{ id: "c-name", name: "名称", type: "block" }],
+        });
+        const av = harness.avs.get("av-certs")!;
+        av.rows.set("row-a", {
+            itemID: "row-a",
+            isDetached: true,
+            cells: { "c-name": { type: "block", isDetached: true, itemID: "row-a", block: { id: "row-a", content: "甲证件" } } },
+        });
+        const plugin = harness.createPlugin({
+            settings: {
+                enabledModules: ["certs"],
+                rootPath: "/02-小驴管家",
+                members: [],
+                dbRefs: {
+                    certs: { avId: "av-certs", avBlockId: "blk-av-certs", docId: "doc-ledger-certs", notebook: "nb-home", columns: { name: "c-name" } },
+                },
+            },
+        });
+        await executeEntityMigration(plugin, { retireRowLogs: false });
+        harness.store[ENTITY_MIGRATION_JOURNAL_NAME].status = "IN_PROGRESS";
+        av.rows.set("row-b", {
+            itemID: "row-b",
+            isDetached: true,
+            cells: { "c-name": { type: "block", isDetached: true, itemID: "row-b", block: { id: "row-b", content: "乙证件" } } },
+        });
+        const docsBefore = harness.docs.size;
+        const backupRaw = JSON.parse(JSON.stringify(harness.store[ENTITY_MIGRATION_BACKUP_NAME]));
+
+        // 备份被篡改
+        harness.store[ENTITY_MIGRATION_BACKUP_NAME].payload.rows[0].title = "篡改";
+        await expect(executeEntityMigration(plugin, { retireRowLogs: false })).rejects.toThrow(EntityMigrationBackupError);
+        expect(av.rows.get("row-b")!.isDetached).toBe(true);
+        expect(harness.docs.size).toBe(docsBefore);
+
+        // 备份缺失
+        harness.store[ENTITY_MIGRATION_BACKUP_NAME] = backupRaw;
+        delete harness.store[ENTITY_MIGRATION_BACKUP_NAME];
+        await expect(executeEntityMigration(plugin, { retireRowLogs: false })).rejects.toThrow(EntityMigrationBackupError);
+        expect(av.rows.get("row-b")!.isDetached).toBe(true);
+        expect(harness.docs.size).toBe(docsBefore);
+    });
+
+    it("22. HM-A-05 回滚读取当前台账异常/不完整 → Fail-Closed 中止，不假定全部 itemID 有效", async () => {
+        const harness = createFakeWorkspaceHarness();
+        setTransport(harness.transport);
+        harness.seedAv({
+            avId: "av-certs",
+            avBlockId: "blk-av-certs",
+            docId: "doc-ledger-certs",
+            notebookId: "nb-home",
+            hpath: "/02-小驴管家/01-家庭与健康/台账 · 证件管理",
+            columns: [{ id: "c-name", name: "名称", type: "block" }],
+        });
+        const av = harness.avs.get("av-certs")!;
+        av.rows.set("row-a", {
+            itemID: "row-a",
+            isDetached: true,
+            cells: { "c-name": { type: "block", isDetached: true, itemID: "row-a", block: { id: "row-a", content: "甲证件" } } },
+        });
+        const plugin = harness.createPlugin({
+            settings: {
+                enabledModules: ["certs"],
+                rootPath: "/02-小驴管家",
+                members: [],
+                dbRefs: {
+                    certs: { avId: "av-certs", avBlockId: "blk-av-certs", docId: "doc-ledger-certs", notebook: "nb-home", columns: { name: "c-name" } },
+                },
+            },
+        });
+        await saveRowLogs(plugin as any, {
+            [logKey("av-certs", "row-a")]: { checks: [{ date: "2026-12-01", result: "原始A", at: "t-a" }] } as any,
+        });
+        await executeEntityMigration(plugin, { retireRowLogs: false });
+        const detachReqsBefore = harness.apiLog.filter(
+            (x) => x.endpoint === "/api/av/batchReplaceAttributeViewBlocks" && x.body?.isDetached === true,
+        ).length;
+
+        const orig = harness.transport;
+        setTransport(async (endpoint, body) => {
+            if (endpoint === "/api/av/renderAttributeView") return { code: -1, msg: "kernel busy" };
+            return (orig as any)(endpoint, body);
+        });
+        await expect(rollbackEntityMigration(plugin)).rejects.toThrow(EntityMigrationRollbackError);
+        expect(av.rows.get("row-a")!.isDetached).toBe(false);
+
+        setTransport(async (endpoint, body) => {
+            const res: any = await (orig as any)(endpoint, body);
+            if (endpoint === "/api/av/renderAttributeView" && res?.data?.view) {
+                if (body.page && body.page > 1) res.data.view.rows = [];
+                else res.data.view.rowCount = 9;
+            }
+            return res;
+        });
+        await expect(rollbackEntityMigration(plugin)).rejects.toThrow(/读取不完整/);
+        expect(av.rows.get("row-a")!.isDetached).toBe(false);
+        expect(
+            harness.apiLog.filter((x) => x.endpoint === "/api/av/batchReplaceAttributeViewBlocks" && x.body?.isDetached === true).length,
+        ).toBe(detachReqsBefore);
+        // 未覆盖/破坏备份，台账恢复后仍可正常回滚
+        setTransport(harness.transport);
+        const rb = await rollbackEntityMigration(plugin);
+        expect(rb.restoredRowsCount).toBe(1);
+        expect(av.rows.get("row-a")!.isDetached).toBe(true);
+    });
+
+    it("23. HM-A-05 execute/rollback 全程互斥：并发第二入口被拒且零写入，释放后可继续", async () => {
+        const harness = createFakeWorkspaceHarness();
+        setTransport(harness.transport);
+        harness.seedAv({
+            avId: "av-certs",
+            avBlockId: "blk-av-certs",
+            docId: "doc-ledger-certs",
+            notebookId: "nb-home",
+            hpath: "/02-小驴管家/01-家庭与健康/台账 · 证件管理",
+            columns: [{ id: "c-name", name: "名称", type: "block" }],
+        });
+        const av = harness.avs.get("av-certs")!;
+        av.rows.set("row-a", {
+            itemID: "row-a",
+            isDetached: true,
+            cells: { "c-name": { type: "block", isDetached: true, itemID: "row-a", block: { id: "row-a", content: "甲证件" } } },
+        });
+        const plugin = harness.createPlugin({
+            settings: {
+                enabledModules: ["certs"],
+                rootPath: "/02-小驴管家",
+                members: [],
+                dbRefs: {
+                    certs: { avId: "av-certs", avBlockId: "blk-av-certs", docId: "doc-ledger-certs", notebook: "nb-home", columns: { name: "c-name" } },
+                },
+            },
+        });
+
+        // Web Locks 被另一窗口占用
+        const held = new Set<string>();
+        const fakeLocks = {
+            request: async (name: string, _options: any, cb: (lock: { name: string } | null) => Promise<unknown>) => {
+                if (held.has(name)) return cb(null);
+                held.add(name);
+                try {
+                    return await cb({ name });
+                } finally {
+                    held.delete(name);
+                }
+            },
+        };
+        vi.stubGlobal("navigator", { locks: fakeLocks });
+        let release!: () => void;
+        const gate = new Promise<void>((resolve) => { release = resolve; });
+        const blocker = withEntityMigrationLock(async () => { await gate; });
+        try {
+            await expect(executeEntityMigration(plugin, { retireRowLogs: false })).rejects.toBeInstanceOf(EntityMigrationBusyError);
+            await expect(rollbackEntityMigration(plugin)).rejects.toBeInstanceOf(EntityMigrationBusyError);
+            expect(plugin.saveData).not.toHaveBeenCalled();
+            expect(harness.store[ENTITY_MIGRATION_JOURNAL_NAME]).toBeUndefined();
+            expect(harness.store[ENTITY_MIGRATION_BACKUP_NAME]).toBeUndefined();
+            expect(av.rows.get("row-a")!.isDetached).toBe(true);
+        } finally {
+            release();
+            await blocker.catch(() => undefined);
+            vi.unstubAllGlobals();
+        }
+
+        // 无 Web Locks 回退进程内互斥
+        vi.stubGlobal("navigator", {});
+        let release2!: () => void;
+        const gate2 = new Promise<void>((resolve) => { release2 = resolve; });
+        const blocker2 = withEntityMigrationLock(async () => { await gate2; });
+        try {
+            await expect(executeEntityMigration(plugin, { retireRowLogs: false })).rejects.toBeInstanceOf(EntityMigrationBusyError);
+            expect(plugin.saveData).not.toHaveBeenCalled();
+        } finally {
+            release2();
+            await blocker2.catch(() => undefined);
+            vi.unstubAllGlobals();
+        }
+
+        // 锁释放后正常执行并完成
+        const journal = await executeEntityMigration(plugin, { retireRowLogs: false });
+        expect(journal.status).toBe("COMMITTED");
+        expect(journal.migratedCount).toBe(1);
     });
 });

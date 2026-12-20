@@ -43,6 +43,7 @@ import {
 } from "./rowlog";
 import { setBlockAttrs } from "./siyuan";
 import { loadDataSafe, saveSettings } from "./settings";
+import { withEntityMigrationLock } from "./entity-migration-lock";
 
 export const ENTITY_MIGRATION_BACKUP_NAME = "entity-migration-backup.json";
 export const ENTITY_MIGRATION_JOURNAL_NAME = "entity-migration-journal.json";
@@ -69,6 +70,15 @@ export class EntityMigrationRollbackError extends Error {
     constructor(message: string) {
         super(`[ENTITY-MIGRATION-ROLLBACK-FAIL-CLOSED] ${message}`);
         this.name = "EntityMigrationRollbackError";
+    }
+}
+
+/** 台账读取不完整（分页截断/读取异常）时 fail-closed 抛出的错误（HM-A-05）。 */
+export class EntityMigrationLedgerIncompleteError extends Error {
+    readonly code = "ENTITY_MIGRATION_LEDGER_INCOMPLETE";
+    constructor(message: string) {
+        super(`[ENTITY-MIGRATION-LEDGER-INCOMPLETE] ${message}`);
+        this.name = "EntityMigrationLedgerIncompleteError";
     }
 }
 
@@ -249,7 +259,19 @@ export async function previewEntityMigrationDryRun(
             boundaryError = err instanceof Error ? err.message : String(err);
         }
 
-        const ledger = await renderLedgerAll(ref.avId, 200, { blockID: ref.avBlockId });
+        let ledger: Awaited<ReturnType<typeof renderLedgerAll>>;
+        try {
+            ledger = await renderLedgerAll(ref.avId, 200, { blockID: ref.avBlockId });
+        } catch (err) {
+            throw new EntityMigrationLedgerIncompleteError(
+                `台账「${moduleLabel}」(${ref.avId}) 读取失败，已 Fail-Closed 中止预览：${err instanceof Error ? err.message : String(err)}`,
+            );
+        }
+        if (!ledger.complete) {
+            throw new EntityMigrationLedgerIncompleteError(
+                `台账「${moduleLabel}」(${ref.avId}) 读取不完整（${ledger.rows.length}/${ledger.rowCount} 行），已 Fail-Closed 中止预览，避免漏行误判为已迁移`,
+            );
+        }
         const targetParentHPath = await resolveEntityTargetParentHPath(
             moduleId,
             ref,
@@ -423,6 +445,8 @@ export async function executeEntityMigration(
         throw new Error("当前处于访客只读模式，已拦截迁移写操作");
     }
 
+    // HM-A-05：execute/rollback 全程互斥，防止并发执行互相踩踏备份/行状态
+    return withEntityMigrationLock(async () => {
     const t = options.t ?? ((k: string) => (typeof plugin?.i18nText === "function" ? plugin.i18nText(k) : k));
     const preview = await previewEntityMigrationDryRun(plugin, { t });
     const nowMs = options.now ?? Date.now();
@@ -488,55 +512,116 @@ export async function executeEntityMigration(
     }
 
     // 2. 写前生成 30 天 SHA-256 备份快照并强制回读验真（失败即中止，绝不半途改库）
-    const backupPayload: EntityMigrationBackupPayload = {
-        schemaVersion: 1,
-        migrationId,
-        createdAt,
-        modules: preview.modules.map((m) => {
-            const ref = plugin.settings?.dbRefs?.[m.moduleId];
-            return {
-                moduleId: m.moduleId,
-                avId: m.avId,
-                docId: ref?.docId,
-                notebook: ref?.notebook,
-                columns: ref?.columns ? { ...ref.columns } : undefined,
-            };
-        }),
-        rows: rowsToBackup,
-        rowlogsSnapshot: JSON.parse(JSON.stringify(allLogs)),
-    };
-    const canonicalPayloadStr = JSON.stringify(backupPayload);
-    const backupSha256 = sha256Hex(canonicalPayloadStr);
-    const backupFile: EntityMigrationBackupFile = {
-        schemaVersion: 1,
-        migrationId,
-        createdAt,
-        expiresAt,
-        retentionDays: ENTITY_MIGRATION_RETENTION_DAYS,
-        sha256: backupSha256,
-        payload: backupPayload,
-    };
-
     if (typeof plugin?.saveData !== "function" || typeof plugin?.loadData !== "function") {
         throw new EntityMigrationBackupError("插件持久化通道不可用，无法创建 30 天可回滚备份");
     }
-
-    await plugin.saveData(ENTITY_MIGRATION_BACKUP_NAME, backupFile);
-    if (plugin?.data && typeof plugin.data === "object") {
-        delete plugin.data[ENTITY_MIGRATION_BACKUP_NAME];
+    // HM-A-05：检查是否存在未完成迁移检查点；续跑时合并保留原始完整备份（已迁移行原始数据与迁移前 rowlogs 不得被覆盖）
+    const previousJournal = await loadEntityMigrationJournal(plugin);
+    const resuming = previousJournal?.status === "IN_PROGRESS";
+    let originalBackup: EntityMigrationBackupFile | undefined;
+    if (resuming) {
+        const { data: existingRaw, corrupted: existingCorrupted } = await loadDataSafe<EntityMigrationBackupFile>(plugin, ENTITY_MIGRATION_BACKUP_NAME);
+        const existing = existingRaw && typeof existingRaw === "object" ? existingRaw : null;
+        const existingPayloadSha = existing?.payload ? sha256Hex(JSON.stringify(existing.payload)) : "";
+        if (existingCorrupted || !existing || !existing.payload || !existing.sha256 || existingPayloadSha !== existing.sha256) {
+            throw new EntityMigrationBackupError("检测到未完成的迁移检查点，但原始备份缺失或 SHA-256 校验失败；为避免覆盖回滚数据已拒绝续跑");
+        }
+        if (existing.expiresAt && !Number.isNaN(Date.parse(existing.expiresAt)) && nowMs > Date.parse(existing.expiresAt)) {
+            throw new EntityMigrationBackupError("原始迁移备份已超过 30 天保留期，已拒绝续跑覆盖备份");
+        }
+        originalBackup = existing;
     }
-    const readbackRaw = await plugin.loadData(ENTITY_MIGRATION_BACKUP_NAME);
-    const readback = typeof readbackRaw === "string"
-        ? (() => { try { return JSON.parse(readbackRaw); } catch { return null; } })()
-        : readbackRaw;
-    const readbackSha = readback?.payload ? sha256Hex(JSON.stringify(readback.payload)) : "";
-    if (!readback || readback.sha256 !== backupSha256 || readbackSha !== backupSha256) {
-        throw new EntityMigrationBackupError("30 天迁移备份写后 SHA-256 校验失败，已安全中止迁移");
+    const previewModules = preview.modules.map((m) => {
+        const ref = plugin.settings?.dbRefs?.[m.moduleId];
+        return {
+            moduleId: m.moduleId,
+            avId: m.avId,
+            docId: ref?.docId,
+            notebook: ref?.notebook,
+            columns: ref?.columns ? { ...ref.columns } : undefined,
+        };
+    });
+    const effectiveMigrationId = originalBackup?.migrationId || migrationId;
+    const effectiveCreatedAt = originalBackup?.createdAt || createdAt;
+    const effectiveExpiresAt = originalBackup?.expiresAt || expiresAt;
+    let backupPayload: EntityMigrationBackupPayload;
+    if (originalBackup) {
+        const original = originalBackup.payload;
+        // 保留原始备份全部行快照（已迁移行是迁移前原始数据，绝不以剩余行快照覆盖），仅追加原快照中没有的新待迁移行
+        const mergedRows: EntityMigrationBackupRowSnapshot[] = (original.rows ?? []).map((r) => JSON.parse(JSON.stringify(r)));
+        const seenRowKeys = new Set(mergedRows.map((r) => `${r.avId}:${r.itemID}`));
+        for (const r of rowsToBackup) {
+            const key = `${r.avId}:${r.itemID}`;
+            if (!seenRowKeys.has(key)) {
+                seenRowKeys.add(key);
+                mergedRows.push(r);
+            }
+        }
+        const mergedRowLogs: RowLogs = JSON.parse(JSON.stringify(original.rowlogsSnapshot ?? {}));
+        for (const r of rowsToBackup) {
+            const key = logKey(r.avId, r.itemID);
+            if (!(key in mergedRowLogs) && allLogs[key]) {
+                mergedRowLogs[key] = JSON.parse(JSON.stringify(allLogs[key]));
+            }
+        }
+        const mergedModules = (original.modules ?? []).map((m) => JSON.parse(JSON.stringify(m)));
+        const seenModules = new Set(mergedModules.map((m) => `${m.moduleId}:${m.avId}`));
+        for (const m of previewModules) {
+            const key = `${m.moduleId}:${m.avId}`;
+            if (!seenModules.has(key)) {
+                seenModules.add(key);
+                mergedModules.push(m);
+            }
+        }
+        backupPayload = {
+            schemaVersion: 1,
+            migrationId: effectiveMigrationId,
+            createdAt: effectiveCreatedAt,
+            modules: mergedModules,
+            rows: mergedRows,
+            rowlogsSnapshot: mergedRowLogs,
+        };
+    } else {
+        backupPayload = {
+            schemaVersion: 1,
+            migrationId,
+            createdAt,
+            modules: previewModules,
+            rows: rowsToBackup,
+            rowlogsSnapshot: JSON.parse(JSON.stringify(allLogs)),
+        };
+    }
+    const canonicalPayloadStr = JSON.stringify(backupPayload);
+    const resumeBackupUnchanged = Boolean(originalBackup && JSON.stringify(originalBackup.payload) === canonicalPayloadStr);
+    let backupSha256 = originalBackup?.sha256 ?? "";
+    if (!resumeBackupUnchanged) {
+        backupSha256 = sha256Hex(canonicalPayloadStr);
+        const backupFile: EntityMigrationBackupFile = {
+            schemaVersion: 1,
+            migrationId: effectiveMigrationId,
+            createdAt: effectiveCreatedAt,
+            expiresAt: effectiveExpiresAt,
+            retentionDays: ENTITY_MIGRATION_RETENTION_DAYS,
+            sha256: backupSha256,
+            payload: backupPayload,
+        };
+
+        await plugin.saveData(ENTITY_MIGRATION_BACKUP_NAME, backupFile);
+        if (plugin?.data && typeof plugin.data === "object") {
+            delete plugin.data[ENTITY_MIGRATION_BACKUP_NAME];
+        }
+        const readbackRaw = await plugin.loadData(ENTITY_MIGRATION_BACKUP_NAME);
+        const readback = typeof readbackRaw === "string"
+            ? (() => { try { return JSON.parse(readbackRaw); } catch { return null; } })()
+            : readbackRaw;
+        const readbackSha = readback?.payload ? sha256Hex(JSON.stringify(readback.payload)) : "";
+        if (!readback || readback.sha256 !== backupSha256 || readbackSha !== backupSha256) {
+            throw new EntityMigrationBackupError("30 天迁移备份写后 SHA-256 校验失败，已安全中止迁移");
+        }
     }
 
     // 3. 逐项原子迁移（增量持久化 journal 检查点，任何中途中断重入或回滚均完整感知已建文档）
-    const previousJournal = await loadEntityMigrationJournal(plugin);
-    const resumedDocs = previousJournal?.status === "IN_PROGRESS" ? [...(previousJournal.createdDocs ?? [])] : [];
+    const resumedDocs = resuming ? [...(previousJournal?.createdDocs ?? [])] : [];
     const createdDocs: MigratedDocRecord[] = [...resumedDocs];
     const failures: EntityMigrationJournal["failures"] = [];
     const migratedKeys = new Set<string>();
@@ -548,10 +633,10 @@ export async function executeEntityMigration(
 
     const buildJournalSnapshot = (status: EntityMigrationJournal["status"], rowLogsRetired = false): EntityMigrationJournal => ({
         schemaVersion: 1,
-        migrationId,
+        migrationId: effectiveMigrationId,
         status,
-        committedAt: createdAt,
-        expiresAt,
+        committedAt: effectiveCreatedAt,
+        expiresAt: effectiveExpiresAt,
         backupFile: ENTITY_MIGRATION_BACKUP_NAME,
         backupSha256,
         beforeTotalRows: preview.totalRows,
@@ -658,6 +743,7 @@ export async function executeEntityMigration(
     const journal = buildJournalSnapshot("COMMITTED", rowLogsRetired);
     await plugin.saveData(ENTITY_MIGRATION_JOURNAL_NAME, journal);
     return journal;
+    });
 }
 
 export async function loadEntityMigrationJournal(plugin: any): Promise<EntityMigrationJournal | null> {
@@ -685,6 +771,7 @@ export async function rollbackEntityMigration(
     if (plugin?.runtime?.guestModeActive) {
         throw new EntityMigrationRollbackError("当前处于访客只读模式，已拦截回滚操作");
     }
+    return withEntityMigrationLock(async () => {
     if (typeof plugin?.loadData !== "function" || typeof plugin?.saveData !== "function") {
         throw new EntityMigrationRollbackError("插件持久化通道不可用");
     }
@@ -733,16 +820,29 @@ export async function rollbackEntityMigration(
     }
 
     // 1. 仅对当前仍存在于 AV 中的已迁移行执行原子回退（若用户迁移后已主动删除某行则跳过，不阻断其余行回滚）
+    // HM-A-05：读取异常/不完整时绝不假定全部 itemID 仍有效（旧实现 fail-open 回退为全集，会对不存在/已删行下发写请求）
     const liveIdsByAv = new Map<string, Set<string>>();
-    for (const avId of migratedItemIdsByAv.keys()) {
+    const avIdsToValidate = new Set<string>([...migratedItemIdsByAv.keys()]);
+    for (const m of backup.payload.modules ?? []) {
+        if (m?.avId) avIdsToValidate.add(m.avId);
+    }
+    for (const avId of avIdsToValidate) {
         const modEntry = backup.payload.modules.find((m) => m.avId === avId);
         const avBlockId = modEntry ? plugin.settings?.dbRefs?.[modEntry.moduleId]?.avBlockId : undefined;
+        let live: Awaited<ReturnType<typeof renderLedgerAll>>;
         try {
-            const live = await renderLedgerAll(avId, 200, { blockID: avBlockId });
-            liveIdsByAv.set(avId, new Set(live.rows.map((r) => r.itemID)));
-        } catch {
-            liveIdsByAv.set(avId, new Set(migratedItemIdsByAv.get(avId) ?? []));
+            live = await renderLedgerAll(avId, 200, { blockID: avBlockId });
+        } catch (err) {
+            throw new EntityMigrationRollbackError(
+                `读取当前台账 ${avId} 失败，无法确认现存行；已 Fail-Closed 中止回滚：${err instanceof Error ? err.message : String(err)}`,
+            );
         }
+        if (!live.complete) {
+            throw new EntityMigrationRollbackError(
+                `当前台账 ${avId} 读取不完整（${live.rows.length}/${live.rowCount} 行）；已 Fail-Closed 中止回滚，避免漏读误删/误改`,
+            );
+        }
+        liveIdsByAv.set(avId, new Set(live.rows.map((r) => r.itemID)));
     }
 
     for (const [avId, itemIDs] of migratedItemIdsByAv) {
@@ -858,4 +958,5 @@ export async function rollbackEntityMigration(
         deletedUnmodifiedDocs,
         protectedModifiedDocs,
     };
+    });
 }

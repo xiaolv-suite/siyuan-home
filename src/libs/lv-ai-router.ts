@@ -11,6 +11,8 @@
  * 6. 零外部 npm 依赖：单个独立 .ts 文件，复制即可在任何小驴插件内使用。
  */
 
+import { getLvSecretHostService } from "./lv-secret-host";
+
 /* ========================================================================= */
 /* 1. 类型契约定义 (Type Contracts)                                          */
 /* ========================================================================= */
@@ -1396,10 +1398,7 @@ async function getRouterSecretHostSession(): Promise<any | null> {
         const w = typeof window !== "undefined" ? (window as any) : (typeof globalThis !== "undefined" ? (globalThis as any) : null);
         let svc = w?.__LV_SECRET_HOST_SERVICE__;
         if (!svc || typeof svc.installSession !== "function") {
-            try {
-                const mod: any = await import("./lv-secret-host");
-                svc = mod?.getLvSecretHostService?.() ?? w?.__LV_SECRET_HOST_SERVICE__;
-            } catch { svc = null; }
+            svc = getLvSecretHostService();
         }
         if (!svc || typeof svc.installSession !== "function") return null;
         if (!routerSecretHostSession || typeof routerSecretHostSession.saveSlots !== "function") {

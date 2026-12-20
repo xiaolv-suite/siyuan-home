@@ -112,6 +112,17 @@ const readAllKitSource = () => {
     }
     return parts.join('\n');
 };
+function loadLvSecretHostStub() {
+    return {
+        LV_SECRET_HOST_PROTOCOL: 'lv-secret-host/v1',
+        LV_SECRET_SLOTS: {},
+        LV_KNOWN_SECRET_SLOTS: [],
+        getLvSecretHostService: () => null,
+        installLvSecretHost: () => null,
+        getRecentSecretHostDiagnostics: () => [],
+        clearSecretHostDiagnostics: () => {},
+    };
+}
 function load(name, window = {}, extra = {}) {
     const file = find(name);
     const timers = new Set();
@@ -128,7 +139,7 @@ function load(name, window = {}, extra = {}) {
         exports: {}, window, console: { warn() {}, error() {}, log() {} },
         fetch: typeof globalThis.fetch === 'function' ? globalThis.fetch.bind(globalThis) : undefined,
         localStorage: defaultStorage,
-        require: (id) => id === './lv-safe-mode' ? {} : require(id),
+        require: (id) => id === './lv-safe-mode' ? {} : (id === './lv-secret-host' ? loadLvSecretHostStub() : require(id)),
         __dirname: path.dirname(file),
         __filename: file,
         setTimeout(fn, ms) { const timer = setTimeout(() => { timers.delete(timer); fn(); }, ms); timers.add(timer); return timer; },
@@ -344,7 +355,7 @@ test('LV-V41: chunk source gate, compass-only UI bridge, and legacy-call migrati
 });
 
 test('LV-V41: missing or unapproved chunks fail closed at runtime', async () => {
-    const c = load('lv-notice-kit.ts', {}, { exposeBackupIssuer: true, skipChunkAssets: true, require: (id) => { if (id === './lv-safe-mode') return {}; throw new Error('no require'); }, document: undefined });
+    const c = load('lv-notice-kit.ts', {}, { exposeBackupIssuer: true, skipChunkAssets: true, require: (id) => { if (id === './lv-safe-mode') return {}; if (id === './lv-secret-host') return loadLvSecretHostStub(); throw new Error('no require'); }, document: undefined });
     try {
         c.api.lvBackup.register('safe', async () => ({ value: 1 }), async () => true);
         const auth = c.issueBackupGestureToken('lv-compass:export', c.makeUserGesture());

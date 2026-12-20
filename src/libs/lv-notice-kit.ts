@@ -1,5 +1,6 @@
 
 import { lvChunkRuntime } from "./lv-safe-mode";
+import { getLvSecretHostService } from "./lv-secret-host";
 const K = lvChunkRuntime;
 
 /* ========================================================================= */
@@ -2921,10 +2922,7 @@ async function getNoticeSecretHostSession(): Promise<any | null> {
         const w = getW() ? (getW() as any) : getGlobal();
         let svc = w?.__LV_SECRET_HOST_SERVICE__;
         if (!svc || !isFn(svc.installSession)) {
-            try {
-                const mod: any = await import("./lv-secret-host");
-                svc = mod?.getLvSecretHostService?.() ?? w?.__LV_SECRET_HOST_SERVICE__;
-            } catch { svc = null; }
+            svc = getLvSecretHostService();
         }
         if (!svc || !isFn(svc.installSession)) return null;
         if (!noticeSecretHostSession || !isFn(noticeSecretHostSession.saveSlots)) {

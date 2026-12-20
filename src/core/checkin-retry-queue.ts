@@ -123,16 +123,32 @@ async function attemptLogCheckinEvent(event: CheckinEventPayload): Promise<{ ok:
     }
 }
 
+// HM-A-11 返工：队列文件读改写（enqueue / flush 落盘）按插件串行化，避免 load→save 丢并发新事件
+const queueMutationChains = new WeakMap<object, Promise<unknown>>();
+
+function withQueueMutationLock<T>(plugin: object, task: () => Promise<T>): Promise<T> {
+    const previous = queueMutationChains.get(plugin) ?? Promise.resolve();
+    const run = previous.catch(() => undefined).then(task);
+    const tail = run.catch(() => undefined);
+    queueMutationChains.set(plugin, tail);
+    void tail.finally(() => {
+        if (queueMutationChains.get(plugin) === tail) queueMutationChains.delete(plugin);
+    });
+    return run;
+}
+
 export async function enqueueCheckinEvent(plugin: any, event: CheckinEventPayload): Promise<boolean> {
     if (!isUsablePlugin(plugin)) return false;
     const normalized = normalizeQueuedEvent({ ...event, enqueuedAt: new Date().toISOString(), attempts: 0 });
     if (!normalized) return false;
-    const events = await loadCheckinRetryQueue(plugin);
-    const key = queueKeyOf(normalized);
-    if (events.some((e) => queueKeyOf(e) === key)) return true;
-    events.push(normalized);
-    while (events.length > MAX_QUEUE_EVENTS) events.shift();
-    return await saveCheckinRetryQueue(plugin, events);
+    return await withQueueMutationLock(plugin, async () => {
+        const events = await loadCheckinRetryQueue(plugin);
+        const key = queueKeyOf(normalized);
+        if (events.some((e) => queueKeyOf(e) === key)) return true;
+        events.push(normalized);
+        while (events.length > MAX_QUEUE_EVENTS) events.shift();
+        return await saveCheckinRetryQueue(plugin, events);
+    });
 }
 
 const inFlightFlushes = new WeakMap<object, Promise<CheckinRetryFlushResult>>();
@@ -172,31 +188,56 @@ export function flushCheckinRetryQueue(plugin: any): Promise<CheckinRetryFlushRe
     const existing = inFlightFlushes.get(plugin);
     if (existing) return existing;
     const run = (async (): Promise<CheckinRetryFlushResult> => {
-        const events = await loadCheckinRetryQueue(plugin);
+        const events = await withQueueMutationLock(plugin, () => loadCheckinRetryQueue(plugin));
         if (events.length === 0) {
             clearRetryTimer(plugin);
             return { attempted: 0, succeeded: 0, remaining: 0 };
         }
-        const remaining: QueuedCheckinEvent[] = [];
+        // attempt 期间不持锁（可能等满桥超时）；先记录本次结果，最后在锁内与队列最新状态合并
+        const succeededKeys = new Set<string>();
+        const failuresByKey = new Map<string, { attempts: number; lastAttemptAt: string; lastError: string }>();
         let attempted = 0;
         let succeeded = 0;
         for (const event of events) {
+            const key = queueKeyOf(event);
             attempted++;
             const res = await attemptLogCheckinEvent(event);
             if (res.ok) {
                 succeeded++;
+                succeededKeys.add(key);
                 continue;
             }
-            remaining.push({
-                ...event,
+            failuresByKey.set(key, {
                 attempts: event.attempts + 1,
                 lastAttemptAt: new Date().toISOString(),
                 lastError: res.error || "bridge-false",
             });
         }
-        const saved = await saveCheckinRetryQueue(plugin, remaining);
-        if (remaining.length === 0 && saved) clearRetryTimer(plugin);
-        return { attempted, succeeded, remaining: remaining.length };
+        const merged = await withQueueMutationLock(plugin, async () => {
+            // 锁内重新 load：保留 flush 等待 attempt 期间并发入队的新事件，只移除本次成功项、只更新本次失败项
+            const current = await loadCheckinRetryQueue(plugin);
+            const next: QueuedCheckinEvent[] = [];
+            for (const item of current) {
+                const key = queueKeyOf(item);
+                if (succeededKeys.has(key)) continue; // 已成功投递：移出队列，过期快照不使其复活
+                const failure = failuresByKey.get(key);
+                if (failure) {
+                    next.push({
+                        ...item,
+                        attempts: Math.max(item.attempts, failure.attempts),
+                        lastAttemptAt: failure.lastAttemptAt,
+                        lastError: failure.lastError,
+                    });
+                } else {
+                    next.push(item); // 并发新入队 / 非本次快照项：原样保留
+                }
+            }
+            const saved = await saveCheckinRetryQueue(plugin, next);
+            return { next, saved };
+        });
+        if (merged.next.length === 0 && merged.saved) clearRetryTimer(plugin);
+        else if (merged.next.length > 0 && !retryTimers.has(plugin)) scheduleRetryFlush(plugin);
+        return { attempted, succeeded, remaining: merged.next.length };
     })();
     inFlightFlushes.set(plugin, run);
     void run.finally(() => {

@@ -10,6 +10,7 @@ import * as ecosystemBridgeKit from "@/libs/ecosystem-bridge-kit";
 import {
     CHECKIN_RETRY_QUEUE_NAME,
     deliverCheckinEventSafely,
+    enqueueCheckinEvent,
     flushCheckinRetryQueue,
     loadCheckinRetryQueue,
 } from "@/core/checkin-retry-queue";
@@ -171,6 +172,79 @@ describe("topic#150 HM-A-11 打卡联动重试队列与幂等", () => {
         expect(kept.lastError).toBe("bridge-false");
         const okRes = await flushCheckinRetryQueue(plugin);
         expect(okRes).toEqual({ attempted: 1, succeeded: 1, remaining: 0 });
+        expect(store[CHECKIN_RETRY_QUEUE_NAME].events).toHaveLength(0);
+    });
+
+    it("HM-A-11 返工：flush 等待 attempt 期间 enqueue 新事件 B 不丢失；成功项不复活，失败项仅累计 attempts", async () => {
+        const { store, plugin } = makeStore();
+        const spy = vi.spyOn(ecosystemBridgeKit, "logCheckinEventSafely");
+        const eventA = {
+            itemId: "habit-a",
+            value: 1,
+            unit: "次",
+            externalRef: "home:chores:chore-a:2026-12-20:10:00:m1:evt-a",
+            note: "事件A",
+            occurredAt: "2026-12-20T02:00:00.000Z",
+        };
+        const eventB = {
+            itemId: "habit-b",
+            value: 2,
+            unit: "次",
+            externalRef: "home:chores:chore-b:2026-12-20:10:00:m2:evt-b",
+            note: "事件B",
+            occurredAt: "2026-12-20T02:05:00.000Z",
+        };
+        const waitUntilSpyCalled = async (times: number) => {
+            for (let i = 0; i < 100 && spy.mock.calls.length < times; i++) {
+                await new Promise((resolve) => setTimeout(resolve, 1));
+            }
+        };
+
+        // 场景 1：A 成功，attempt 等待期间并发入队 B → B 必须保留且之后可被补写成功
+        expect(await enqueueCheckinEvent(plugin, eventA)).toBe(true);
+        let resolveA!: (ok: boolean) => void;
+        spy.mockImplementationOnce(() => new Promise<boolean>((resolve) => { resolveA = resolve; }));
+        const flushing = flushCheckinRetryQueue(plugin);
+        await waitUntilSpyCalled(1);
+        expect(await enqueueCheckinEvent(plugin, eventB)).toBe(true);
+        expect(store[CHECKIN_RETRY_QUEUE_NAME].events.map((e: any) => e.externalRef)).toEqual([eventA.externalRef, eventB.externalRef]);
+        resolveA(true);
+        const res = await flushing;
+        expect(res).toEqual({ attempted: 1, succeeded: 1, remaining: 1 });
+        const afterSuccess = store[CHECKIN_RETRY_QUEUE_NAME].events;
+        expect(afterSuccess.map((e: any) => e.externalRef)).toEqual([eventB.externalRef]);
+        expect(afterSuccess[0]).toMatchObject({ ...eventB, attempts: 0 });
+        // 成功项 A 不复活
+        expect(afterSuccess.some((e: any) => e.externalRef === eventA.externalRef)).toBe(false);
+
+        spy.mockReset();
+        spy.mockResolvedValue(true as any);
+        const flushB = await flushCheckinRetryQueue(plugin);
+        expect(flushB).toEqual({ attempted: 1, succeeded: 1, remaining: 0 });
+        expect(spy).toHaveBeenCalledTimes(1);
+        expect(spy.mock.calls[0][0]).toMatchObject({ itemId: eventB.itemId, externalRef: eventB.externalRef });
+        expect(store[CHECKIN_RETRY_QUEUE_NAME].events).toHaveLength(0);
+
+        // 场景 2：A 失败、attempt 等待期间并发入队 B → A 仅 attempts+1，B 原样保留（attempts=0），随后可一起重试成功
+        expect(await enqueueCheckinEvent(plugin, eventA)).toBe(true);
+        spy.mockReset();
+        let resolveFail!: (ok: boolean) => void;
+        spy.mockImplementationOnce(() => new Promise<boolean>((resolve) => { resolveFail = resolve; }));
+        const flushing2 = flushCheckinRetryQueue(plugin);
+        await waitUntilSpyCalled(1);
+        expect(await enqueueCheckinEvent(plugin, eventB)).toBe(true);
+        resolveFail(false);
+        const resFail = await flushing2;
+        expect(resFail).toEqual({ attempted: 1, succeeded: 0, remaining: 2 });
+        const left = store[CHECKIN_RETRY_QUEUE_NAME].events;
+        expect(left.map((e: any) => e.externalRef)).toEqual([eventA.externalRef, eventB.externalRef]);
+        expect(left[0]).toMatchObject({ attempts: 1, lastError: "bridge-false" });
+        expect(left[1]).toMatchObject({ ...eventB, attempts: 0 });
+
+        spy.mockReset();
+        spy.mockResolvedValue(true as any);
+        const resAll = await flushCheckinRetryQueue(plugin);
+        expect(resAll).toEqual({ attempted: 2, succeeded: 2, remaining: 0 });
         expect(store[CHECKIN_RETRY_QUEUE_NAME].events).toHaveLength(0);
     });
 

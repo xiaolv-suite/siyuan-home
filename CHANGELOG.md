@@ -1,3 +1,15 @@
+## v2026.12.33 - 2026-12-20
+
+### 生态 2026.12.33 · 移动端空间与密度规范 v1（第一批：人脉/管家/闪卡/雷切，本仓管家）
+
+> 承接 v2026.12.32。本版落地管家移动端空间与密度规范 v1，不改用户 Markdown；桌面 1440×900 与共享 kit 不变。
+
+- **移动端密度 token 与区间覆盖**：`src/index.scss` 末尾新增仅 `@media (max-width: 640px)` 生效的覆盖块（`.lv-home / .lv-home-dialog / .b3-dialog--lvmobile` 作用域 `--lv-m-*`），不修改 `design-system.scss` / mixin 旧契约原句，桌面布局零影响。
+- **今日总览收屏**：顶栏标题 18px、副题单行省略；区块头单行省略 + 动作 34px 视觉/44px 命中；待办空态去双重 padding（卡 162.4→75.2px）；重要日子空态 50→46px；指标带 74→50px；快捷记一笔预设胶囊单行横滚（282→216px）；置顶卡 120→108px（drill 仍 44px）。
+- **快速记录弹窗**：页头 77→53px；子分类 2 列 3 行 → 单行横滚 44px；字段行 57.2→44px、标签 84px + 控件 1fr、input/select 本体 44px；油品/金额/里程快捷胶囊单行横滚视觉 34px；底栏两行 117→单行三键 65px（取消/保存并继续/保存并关闭，保留安全区）。
+- **真实 44×44 热区与命中矩阵**：5 类带 1px 边框的 34px 视觉控件（`.lv-sec-head .lv-btn` / `.lv-q-chip` / `.lv-event-subbtn` / `.lv-pill-chip` / `.lv-dt-chip`）`::after` 用显式 `height:var(--lv-m-hit,44px); top:50%; transform:translateY(-50%)` 修复 border-box 下 42→44px；390 浅/深 28 控件 ±21.5px 边缘探针 252/252 全过；320×568/字体 130%/深色无横向溢出，桌面 1440×900 测量值不变。
+- **验证**：新增 `tests/core/mobile-density-v1.test.ts`（6 tests）；`pnpm check`、`pnpm test`、`pnpm build`、预算门禁与 `pnpm smoke` 见发版记录。
+
 ## v2026.12.32 - 2026-12-20
 
 ### 生态 2026.12.32 · KIT P1（顶栏/桥/路由/安全宿主）+ KIT-09~05 生命周期与流式/弹层收口

@@ -8,10 +8,10 @@
 
 家庭私有资料沉淀 · 成员中心视角 · 客观规则衍生提醒 · 闭环业务办理
 
-**当前版本：v2026.12.32** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
+**当前版本：v2026.12.33** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.32-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.33-blue)](./CHANGELOG.md)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/官网文档-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License: MIT](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -26,7 +26,18 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.32 · KIT P1 + KIT-09~05 安全/生命周期/路由与弹层收口）
+## 🚀 本次更新要点（v2026.12.33 · 移动端空间与密度规范 v1）
+
+> 承接 v2026.12.32。本版落地管家移动端空间与密度规范 v1：仅 ≤640px 手机端生效，不改用户 Markdown；桌面 1440×900 与共享 kit 不变。
+
+### 2026.12.33 本版要点
+
+- **今日总览收屏**：移动端 token 上 `.lv-home` 作用域；顶栏标题 18px + 副题单行省略；区块头单行省略与动作 34px 视觉/44px 命中；待办空态去双重 padding（卡 162→75px）；重要日子空态 50→46px；指标带 74→50px；快捷记一笔预设胶囊单行横滚（卡 282→216px）；置顶卡 120→108px。
+- **快速记录弹窗**：页头 77→53px；子分类 2 列 3 行 → 单行横滚 44px；字段行 57.2→44px，标签 84px + 控件 1fr，input/select 本体 44px；油品/金额/里程快捷胶囊单行横滚（视觉 34px）；底栏两行 117px → 单行三键 65px（取消/保存并继续/保存并关闭，保留安全区）。
+- **44×44 真实热区**：5 类带 1px 边框的 34px 视觉控件（sec-head 按钮/快捷预设/子分类/油品/金额快捷胶囊）用显式 44px 高 `::after` 命中区（修复 border-box 42→44px）；390 浅/深命中矩阵、320×568、字体 130% 与桌面 1440×900 回归全过。
+- **验证**：`pnpm check`、`pnpm test`（2507 passed / 1 skipped）、`pnpm build`、预算门禁与 `pnpm smoke` 见发版记录。
+
+## 🚀 上一版要点（v2026.12.32 · KIT P1 + KIT-09~05 安全/生命周期/路由与弹层收口）
 
 > 承接 v2026.12.31。本版聚焦共享层 KIT P1 与剩余 P1 安全、生命周期、路由与弹层收口，以及 CI 收口；不改用户 Markdown。
 

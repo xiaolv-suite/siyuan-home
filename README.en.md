@@ -1,4 +1,4 @@
-> **Production Readiness**: **v2026.12.32** is guarded by the full automated test suite and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
+> **Production Readiness**: **v2026.12.33** is guarded by the full automated test suite and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
 
 <div align="center">
 
@@ -10,8 +10,8 @@
 **Private Family Archive · Member-Centric Perspective · Fact-Derived Expiry Reminders · Closed-Loop Action Workflow**
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.32-blue)](./CHANGELOG.md)
-[![Tests](https://img.shields.io/badge/tests-2%2C501%20passed-brightgreen)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.33-blue)](./CHANGELOG.md)
+[![Tests](https://img.shields.io/badge/tests-2%2C507%20passed-brightgreen)](./CHANGELOG.md)
 [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
 
@@ -26,6 +26,17 @@
 </div>
 
 ---
+
+## 🚀 What's New in v2026.12.33 (Mobile Space & Density Spec v1)
+
+> Follows v2026.12.32. This release implements the mobile space and density specification v1 for Lv Home: mobile-only (≤640px), user Markdown unchanged, desktop 1440×900 and shared kit untouched.
+
+### Highlights in v2026.12.33
+
+- **Today overview compaction**: mobile tokens scoped on `.lv-home`; compact 18px title with single-line ellipsis subtitle; single-line section heads with 34px-visual/44px-hit actions; todo empty state double-padding removed (card 162→75px); empty anniversary 50→46px; metric strip 74→50px; quick-add preset chips single-line horizontal scroll (card 282→216px); pinned cards 120→108px.
+- **Quick capture sheet**: header 77→53px; sub-category grid → single-line horizontal scroll 44px; field rows 57.2→44px with 84px labels and 1fr controls, 44px inputs/selects; oil/amount/mileage chips single-line horizontal scroll (34px visual); footer two rows 117px → single-row three buttons 65px with safe area preserved.
+- **True 44×44 hit areas**: five 34px-visual controls with 1px borders (section-head button, quick preset, event sub-tab, pill chip, quick-value chip) use explicit 44px-high `::after` hit boxes (fixing border-box 42→44px); 390 light/dark hit matrix, 320×568, 130% font and desktop 1440×900 regressions all pass.
+- **Verification**: `pnpm check`, `pnpm test` (2507 passed / 1 skipped), `pnpm build`, budget gates and `pnpm smoke` per release record.
 
 ## 🚀 What's New in v2026.12.32 (KIT P1 + KIT-09~05 Security, Lifecycle, Router & Overlay Wrap-up)
 

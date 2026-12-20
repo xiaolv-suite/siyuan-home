@@ -603,7 +603,7 @@ function getCoreAiGateDelegate(): any {
 
 function createLvAiGateShell() {
     return {
-        __isShellBridge: true, normalizeLvPluginId, resolveLvAiDestinationLabel,
+        __isShellBridge: true, __lvNoticeGateShell: true, normalizeLvPluginId, resolveLvAiDestinationLabel,
         getLvEcosystemToggles, setLvEcosystemToggles, isLvPluginSharedKeyAllowed,
         assertLvAiChannelAllowed, LvAiPolicyBlockedError,
     };
@@ -7407,6 +7407,10 @@ function ensureNoticeKitAiHubMounted(): any {
     // 创建期间真 hub 可能已经挂上（并发调用），再查一次，避免桩覆盖真 hub
     const late = (w?.__LV_AI_HUB__ ?? g?.__LV_AI_HUB__) ?? null;
     if (late && !isDegradedAiHubStub(late)) return late;
+    try {
+        const slot = getNoticeRuntimeModule("notice");
+        if (slot) slot.rt.aiHub.managedHub = api;
+    } catch { /* ignore */ }
     if (w) w.__LV_AI_HUB__ = api;
     if (g) g.__LV_AI_HUB__ = api;
     return api;
@@ -8082,6 +8086,7 @@ export function setDoubleClickActionId(actionId: string): string {
 /* ========================================================================= */
 
 const LV_KIT_RUNTIME_KEY = "__LV_KIT_RUNTIME_V2__";
+const NOTICE_LEGACY_COMPAT_OWNER = "legacy-compat";
 
 function getNoticeRuntimeHost(): any {
     try {
@@ -8117,14 +8122,17 @@ function ensureNoticeCompatRuntime(): void {
     try {
         if (!getW()) return;
         const slot = getNoticeRuntimeModule("notice");
-        if (slot && slot.mod.owners && typeof slot.mod.owners.size === "number" && slot.mod.owners.size > 0) return;
-        installLvNoticeRuntime("legacy-compat");
+        if (slot && (slot.mod.mounted || (slot.mod.owners && typeof slot.mod.owners.size === "number" && slot.mod.owners.size > 0))) return;
+        installLvNoticeRuntime(NOTICE_LEGACY_COMPAT_OWNER);
     } catch { /* ignore */ }
 }
 
 export function isLvNoticeRuntimeInstalled(): boolean {
-    const slot = getNoticeRuntimeModule("notice");
-    return Boolean(slot && slot.mod.owners && slot.mod.owners.size > 0);
+    try {
+        const w = getNoticeRuntimeHost();
+        const mod = w?.[LV_KIT_RUNTIME_KEY]?.modules?.notice;
+        return Boolean(mod && (mod.mounted || (mod.owners && mod.owners.size > 0)));
+    } catch { return false; }
 }
 
 export function installLvNoticeRuntime(owner: string): () => void {
@@ -8132,9 +8140,17 @@ export function installLvNoticeRuntime(owner: string): () => void {
     const slot = ownerId ? getNoticeRuntimeModule("notice") : null;
     if (!slot) return () => { /* noop */ };
     const { rt, mod } = slot;
-    if (mod.owners.has(ownerId)) return () => { /* idempotent existing owner */ };
+    const legacy = ownerId === NOTICE_LEGACY_COMPAT_OWNER;
     if (!(mod.handlers && typeof mod.handlers.set === "function" && typeof mod.handlers.get === "function")) mod.handlers = new Map<string, any>();
     const handlers: Map<string, any> = mod.handlers;
+    if (legacy) {
+        if (mod.mounted || mod.legacyCompat) return () => { /* noop */ };
+    } else {
+        if (mod.owners.has(ownerId)) return () => { /* idempotent existing owner */ };
+        if (mod.legacyCompat || handlers.has(NOTICE_LEGACY_COMPAT_OWNER)) {
+            try { handlers.delete(NOTICE_LEGACY_COMPAT_OWNER); mod.legacyCompat = false; } catch { /* ignore */ }
+        }
+    }
     const latestHandler = (): any => {
         let last: any = null;
         try { for (const h of handlers.values()) last = h; } catch { /* ignore */ }
@@ -8170,7 +8186,11 @@ export function installLvNoticeRuntime(owner: string): () => void {
         onAltB(e: KeyboardEvent) { handleBlockAssistantAltBKey(e); },
     };
     handlers.set(ownerId, handler);
-    mod.owners.add(ownerId);
+    if (legacy) mod.legacyCompat = true;
+    else {
+        mod.owners.add(ownerId);
+        try { rt?.aiHub?.owners?.add?.("notice:" + ownerId); } catch { /* ignore */ }
+    }
     const registerListener = (type: string, fn: (ev: any) => void, options?: any): void => {
         const w = getW();
         if (!w || !isFn(w.addEventListener)) return;
@@ -8180,7 +8200,8 @@ export function installLvNoticeRuntime(owner: string): () => void {
             mod.listeners.push({ type, fn, options });
         } catch { /* ignore */ }
     };
-    if (mod.owners.size === 1) {
+    if (!mod.mounted) {
+        mod.mounted = true;
         registerListener("lv-ecosystem-toggles-changed", (ev: Event) => { const d = (ev as CustomEvent<LvEcosystemToggles>)?.detail; latestHandler()?.onToggles?.(d); });
         registerListener("storage", (ev: Event) => latestHandler()?.onStorage?.(ev));
         registerListener("keydown", (e: KeyboardEvent) => latestHandler()?.onEsc?.(e), true);
@@ -8201,14 +8222,25 @@ export function installLvNoticeRuntime(owner: string): () => void {
             }
         } catch { /* ignore */ }
         try { ensureNoticeKitAiHubMounted(); } catch { /* ignore */ }
+    } else if (!legacy) {
+        try {
+            const gateSlot = getNoticeRuntimeModule("gate");
+            if (gateSlot) gateSlot.mod.shellFactory = createLvAiGateShell;
+        } catch { /* ignore */ }
     }
     let disposed = false;
     return (): void => {
         if (disposed) return;
         disposed = true;
         try { handlers.delete(ownerId); } catch { /* ignore */ }
-        try { mod.owners.delete(ownerId); } catch { /* ignore */ }
-        if (!mod.owners || mod.owners.size > 0) return;
+        if (!legacy) {
+            try { mod.owners.delete(ownerId); } catch { /* ignore */ }
+            try { rt?.aiHub?.owners?.delete?.("notice:" + ownerId); } catch { /* ignore */ }
+            if (mod.owners && mod.owners.size > 0) return;
+        } else if (mod.owners && mod.owners.size > 0) {
+            mod.legacyCompat = false;
+            return;
+        }
         try {
             if (Array.isArray(mod.listeners)) {
                 for (const rec of mod.listeners) {
@@ -8225,24 +8257,44 @@ export function installLvNoticeRuntime(owner: string): () => void {
                     delete w.__LV_DIAG_CAPTURE__;
                     delete w.__LV_BA_ALT_B_WIRED__;
                     const hub = w.__LV_NOTICE_HUB__;
-                    if (hub && isFn(hub.destroy)) hub.destroy();
-                    delete w.__LV_NOTICE_HUB__;
-                    if (mod.shellInstalled && w.__LV_AI_GATE__ === mod.shellInstalled) delete w.__LV_AI_GATE__;
-                    const gateMod = rt?.modules?.gate;
-                    if (gateMod && gateMod.shellFactory === createLvAiGateShell) {
-                        try { delete gateMod.shellFactory; } catch { gateMod.shellFactory = undefined; }
-                    }
+                    if (hub && isFn(hub.destroy)) { try { hub.destroy(); } catch { /* ignore */ } }
+                    try { delete w.__LV_NOTICE_HUB__; } catch { /* ignore */ }
                 } catch { /* ignore */ }
             }
-            // 仅清理 notice 自己创建的降级 AI hub stub；真实 hub 由 router runtime 负责恢复
             try {
-                const owners = rt?.aiHub?.owners;
-                if (!owners || (typeof owners.size === "number" && owners.size === 0)) {
-                    for (const target of [typeof window !== "undefined" ? window : null, typeof globalThis !== "undefined" ? globalThis : null]) {
-                        if (target && isDegradedAiHubStub((target as any).__LV_AI_HUB__)) delete (target as any).__LV_AI_HUB__;
+                const shellTargets: any[] = [w];
+                if (typeof globalThis !== "undefined" && globalThis !== w) shellTargets.push(globalThis as any);
+                for (const target of shellTargets) {
+                    if (target && target.__LV_AI_GATE__ && target.__LV_AI_GATE__.__lvNoticeGateShell === true) {
+                        try { delete target.__LV_AI_GATE__; } catch { /* ignore */ }
+                    }
+                }
+                const gateMod = rt?.modules?.gate;
+                if (gateMod) {
+                    if (gateMod.shellFactory) { try { delete gateMod.shellFactory; } catch { gateMod.shellFactory = undefined; } }
+                    if (!gateMod.owners || (typeof gateMod.owners.size === "number" && gateMod.owners.size === 0)) {
+                        if (rt?.modules?.gate === gateMod) delete rt.modules.gate;
                     }
                 }
             } catch { /* ignore */ }
+            // 最后 aiHub owner 退出时清理本套件安装的降级桩/真实 hub；外部 hub 保留
+            try {
+                const owners = rt?.aiHub?.owners;
+                if (!owners || (typeof owners.size === "number" && owners.size === 0)) {
+                    const managed = rt?.aiHub?.managedHub;
+                    const hubTargets: any[] = [typeof window !== "undefined" ? window : null, typeof globalThis !== "undefined" ? globalThis : null];
+                    for (const target of hubTargets) {
+                        if (!target) continue;
+                        const hub = (target as any).__LV_AI_HUB__;
+                        if (isDegradedAiHubStub(hub) || (managed && hub === managed)) {
+                            try { delete (target as any).__LV_AI_HUB__; } catch { /* ignore */ }
+                        }
+                    }
+                    if (rt?.aiHub) rt.aiHub.managedHub = null;
+                }
+            } catch { /* ignore */ }
+            mod.mounted = false;
+            mod.legacyCompat = false;
             if (rt?.modules?.notice === mod) delete rt.modules.notice;
         } catch { /* ignore */ }
     };

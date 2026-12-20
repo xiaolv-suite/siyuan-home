@@ -529,12 +529,16 @@ function patchRuntimeGlobal(target: any, key: string, nextValue: any, saved: Arr
     saved.push({ target, key, had, value, written: nextValue });
 }
 
+function isNoticeGateShell(value: any): boolean {
+    return Boolean(value && typeof value === "object" && (value as any).__lvNoticeGateShell === true);
+}
+
 function restoreRuntimeGlobals(saved: Array<{ target: any; key: string; had: boolean; value: any; written: any }>): void {
     for (let i = saved.length - 1; i >= 0; i--) {
         const rec = saved[i]!;
         try {
             if (rec.target[rec.key] !== rec.written) continue;
-            if (rec.had) rec.target[rec.key] = rec.value;
+            if (rec.had && !(rec.key === "__LV_AI_GATE__" && isNoticeGateShell(rec.value))) rec.target[rec.key] = rec.value;
             else delete rec.target[rec.key];
         } catch { /* ignore */ }
     }
@@ -567,10 +571,17 @@ export function installLvAiGateRuntime(owner: string): () => void {
         try {
             const noticeActive = Boolean(rt?.modules?.notice?.owners && rt.modules.notice.owners.size > 0);
             const shellFactory = typeof mod.shellFactory === "function" ? mod.shellFactory : null;
-            if (noticeActive && shellFactory) {
-                const shell = shellFactory();
-                for (const target of gateRuntimeGlobalTargets()) {
-                    try { target.__LV_AI_GATE__ = shell; } catch { /* ignore */ }
+            if (noticeActive) {
+                if (shellFactory) {
+                    const shell = shellFactory();
+                    try { (shell as any).__lvNoticeGateShell = true; } catch { /* ignore */ }
+                    for (const target of gateRuntimeGlobalTargets()) {
+                        try { target.__LV_AI_GATE__ = shell; } catch { /* ignore */ }
+                    }
+                } else {
+                    for (const target of gateRuntimeGlobalTargets()) {
+                        try { if (target.__LV_AI_GATE__ === lvAiGate) delete target.__LV_AI_GATE__; } catch { /* ignore */ }
+                    }
                 }
             } else {
                 restoreRuntimeGlobals(Array.isArray(mod.savedGlobals) ? mod.savedGlobals : []);

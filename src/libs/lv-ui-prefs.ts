@@ -641,13 +641,24 @@ export function installLvUiPrefsRuntime(owner: string, options: { rootEl?: any }
     const roots: Map<string, any> = mod.roots;
     const applyAll = (): void => {
         try { applyLvUiPrefs(); } catch { /* ignore */ }
-        for (const r of roots.values()) {
-            if (!r) continue;
-            try { applyLvUiPrefs(r); } catch { /* ignore */ }
+        for (const entry of roots.values()) {
+            if (entry && typeof entry.forEach === "function") entry.forEach((r: any) => { if (r) try { applyLvUiPrefs(r); } catch { /* ignore */ } });
+            else if (entry) try { applyLvUiPrefs(entry); } catch { /* ignore */ }
         }
     };
+    const normalizeRoots = (rootInput: any): Set<any> => {
+        const set = new Set<any>();
+        if (rootInput) {
+            const list = Array.isArray(rootInput) ? rootInput : [rootInput];
+            for (const r of list) if (r) set.add(r);
+        }
+        return set;
+    };
     mod.owners.add(ownerId);
-    if (options.rootEl) roots.set(ownerId, options.rootEl);
+    if (options.rootEl) {
+        const set = normalizeRoots(options.rootEl);
+        if (set.size) roots.set(ownerId, set);
+    }
     if (mod.owners.size === 1) {
         const attrs = [LV_MOTION_ATTR, LV_CELEBRATION_ATTR, LV_MASCOT_ATTR, LV_GLOW_ATTR];
         const docEl: any = typeof document !== "undefined" ? (document as any).documentElement : null;
@@ -677,6 +688,7 @@ export function installLvUiPrefsRuntime(owner: string, options: { rootEl?: any }
             }
         } catch { /* ignore */ }
         mod.cleanup = () => { try { unsubPrefs(); } catch { /* ignore */ } try { unsubMedia(); } catch { /* ignore */ } };
+        mod.installedGlobalApi = lvUiPrefsGlobalApi;
         if (winAny) { try { winAny.LvUiPrefs = lvUiPrefsGlobalApi; } catch { /* ignore */ } }
         applyAll();
     } else if (options.rootEl) {
@@ -700,10 +712,12 @@ export function installLvUiPrefsRuntime(owner: string, options: { rootEl?: any }
                     } catch { /* ignore */ }
                 }
             }
-            if (mod.savedWindow?.host && mod.savedWindow.host.LvUiPrefs === lvUiPrefsGlobalApi) {
+            if (mod.savedWindow?.host && mod.savedWindow.host.LvUiPrefs === mod.installedGlobalApi) {
                 if (mod.savedWindow.had) mod.savedWindow.host.LvUiPrefs = mod.savedWindow.value;
                 else delete mod.savedWindow.host.LvUiPrefs;
             }
+            mod.savedWindow = null;
+            mod.installedGlobalApi = null;
             if (rt?.modules?.uiPrefs === mod) delete rt.modules.uiPrefs;
         } catch { /* ignore */ }
     };
@@ -714,6 +728,11 @@ export function updateLvUiPrefsRoot(owner: string, rootEl?: any): void {
     const slot = ownerId ? getKitRuntimeModule("uiPrefs") : null;
     if (!slot || !slot.mod.owners.has(ownerId)) return;
     if (!(slot.mod.roots instanceof Map)) slot.mod.roots = new Map<string, any>();
-    if (rootEl) slot.mod.roots.set(ownerId, rootEl); else slot.mod.roots.delete(ownerId);
-    if (rootEl) { try { applyLvUiPrefs(rootEl); } catch { /* ignore */ } }
+    const set = new Set<any>();
+    if (rootEl) {
+        const list = Array.isArray(rootEl) ? rootEl : [rootEl];
+        for (const r of list) if (r) set.add(r);
+    }
+    if (set.size) slot.mod.roots.set(ownerId, set); else slot.mod.roots.delete(ownerId);
+    for (const r of set) { try { applyLvUiPrefs(r); } catch { /* ignore */ } }
 }

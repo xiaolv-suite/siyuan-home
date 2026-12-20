@@ -3986,6 +3986,210 @@ test('KIT-09/10/11/04/05 共享运行时与安全收口契约', async (t) => {
         }
     });
 
+    await t.test('KIT-10/11 返工: 兼容接管、跨 bundle 恢复与组合清理', async () => {
+        const makeWin = () => {
+            const listeners = new Map();
+            const added = [];
+            const win = {
+                setTimeout: (fn) => globalThis.setTimeout(fn, 0),
+                clearTimeout: (t) => globalThis.clearTimeout(t),
+                setInterval: () => 1,
+                clearInterval() {},
+                addEventListener(type, fn) {
+                    added.push(type);
+                    if (!listeners.has(type)) listeners.set(type, new Set());
+                    listeners.get(type).add(fn);
+                },
+                removeEventListener(type, fn) { listeners.get(type)?.delete(fn); },
+                dispatchEvent() { return true; },
+                matchMedia() {
+                    return {
+                        matches: false,
+                        addEventListener(type, fn) {
+                            const key = `media:${type}`;
+                            added.push(key);
+                            if (!listeners.has(key)) listeners.set(key, new Set());
+                            listeners.get(key).add(fn);
+                        },
+                        removeEventListener(type, fn) { listeners.get(`media:${type}`)?.delete(fn); },
+                    };
+                },
+                __listeners: listeners,
+                __added: added,
+            };
+            return win;
+        };
+        const makeEl = () => {
+            const attrs = new Map();
+            return {
+                hasAttribute: (n) => attrs.has(n),
+                getAttribute: (n) => (attrs.has(n) ? attrs.get(n) : null),
+                setAttribute: (n, v) => { attrs.set(n, String(v)); },
+                removeAttribute: (n) => { attrs.delete(n); },
+            };
+        };
+        const makeDoc = (docEl) => ({
+            documentElement: docEl,
+            body: { appendChild() {}, querySelectorAll: () => [] },
+            head: { appendChild() {} },
+            getElementById() { return null; },
+            querySelector() { return null; },
+            querySelectorAll() { return []; },
+            createElement() { return { style: { setProperty() {} }, setAttribute() {}, appendChild() {}, querySelector() { return null; }, addEventListener() {} }; },
+        });
+        const ls = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => { m.set(String(k), String(v)); }, removeItem: (k) => { m.delete(k); }, clear: () => m.clear() }; };
+
+        // 1) 兼容 getter 懒建无 owner 临时状态；正式 owner 接管后最后退出须清理监听/hub/shell。
+        {
+            const win = makeWin();
+            const docEl = makeEl();
+            const c = load('lv-notice-kit.ts', win, { document: makeDoc(docEl), localStorage: ls(), skipChunkAssets: true });
+            const count = (type) => win.__listeners.get(type)?.size || 0;
+            try {
+                assert.equal(c.api.isLvNoticeRuntimeInstalled(), false);
+                c.api.getLvEcosystemToggles();
+                c.api.lvNotify.clearHistory();
+                assert.ok(win.__LV_NOTICE_HUB__, 'legacy compat getHub path still works');
+                const rt = win.__LV_KIT_RUNTIME_V2__;
+                assert.equal(rt.modules.notice.owners.size, 0, 'legacy compat must not add a permanent owner');
+                assert.equal(rt.modules.notice.legacyCompat, true);
+                assert.equal(count('lv-ecosystem-toggles-changed'), 1, 'legacy compat keeps old getter API alive');
+                assert.equal(count('keydown'), 2);
+                assert.equal(win.__LV_AI_GATE__?.__isShellBridge, true);
+                const off = c.api.installLvNoticeRuntime('siyuan-exam');
+                assert.equal(rt.modules.notice.owners.size, 1, 'formal owner takes over legacy state');
+                assert.equal(rt.modules.notice.handlers.size, 1, 'legacy handler removed on takeover');
+                assert.equal(count('lv-ecosystem-toggles-changed'), 1, 'takeover does not duplicate listeners');
+                off();
+                assert.equal(c.api.isLvNoticeRuntimeInstalled(), false);
+                assert.equal(rt.modules.notice, undefined);
+                assert.equal(count('lv-ecosystem-toggles-changed'), 0);
+                assert.equal(count('storage'), 0);
+                assert.equal(count('keydown'), 0);
+                assert.equal(count('error'), 0);
+                assert.equal(count('unhandledrejection'), 0);
+                assert.equal(win.__LV_AI_GATE__, undefined, 'legacy shell removed after formal owner exits');
+                assert.equal(win.__LV_AI_HUB__, undefined, 'legacy hub stub removed after formal owner exits');
+                assert.equal(win.__LV_NOTICE_HUB__, undefined, 'legacy notice hub removed after formal owner exits');
+                assert.equal(rt.modules.gate, undefined, 'empty gate shell factory module cleaned');
+            } finally { c.close(); }
+        }
+
+        // 2) ui-prefs 跨 bundle 先 A 后 B 卸载恢复 window.LvUiPrefs；多 root 登记共享同一订阅。
+        {
+            const win = makeWin();
+            const docEl = makeEl();
+            docEl.setAttribute('data-lv-motion', 'prior-motion');
+            win.LvUiPrefs = 'previous-prefs';
+            const doc = makeDoc(docEl);
+            const a = load('lv-ui-prefs.ts', win, { document: doc });
+            const b = load('lv-ui-prefs.ts', win, { document: doc });
+            try {
+                const root1 = makeEl(), root2 = makeEl();
+                const offA = a.api.installLvUiPrefsRuntime('u-a');
+                a.api.updateLvUiPrefsRoot('u-a', [root1, root2]);
+                assert.ok(root1.hasAttribute('data-lv-motion') && root2.hasAttribute('data-lv-motion'), 'multi-root registration applies attrs');
+                const installedApi = win.LvUiPrefs;
+                assert.equal(typeof installedApi, 'object');
+                assert.equal(win.__added.filter((x) => x === 'lv-ui-prefs-updated').length, 1);
+                assert.equal(win.__added.filter((x) => x === 'storage').length, 1);
+                assert.equal(win.__added.filter((x) => x === 'media:change').length, 1);
+                const offB = b.api.installLvUiPrefsRuntime('u-b', { rootEl: makeEl() });
+                assert.equal(win.__added.filter((x) => x === 'lv-ui-prefs-updated').length, 1, 'cross-bundle owners share one subscription');
+                offA();
+                assert.equal(win.LvUiPrefs, installedApi, 'window API remains while bundle B lives');
+                offB();
+                assert.equal(win.LvUiPrefs, 'previous-prefs', 'last cross-bundle owner restores window.LvUiPrefs');
+                assert.equal(win.__listeners.get('lv-ui-prefs-updated')?.size || 0, 0);
+                assert.equal(win.__listeners.get('storage')?.size || 0, 0);
+                assert.equal(win.__listeners.get('media:change')?.size || 0, 0);
+                assert.equal(docEl.getAttribute('data-lv-motion'), 'prior-motion');
+            } finally { a.close(); b.close(); }
+        }
+        const checkinIndexPath = path.join(repo, 'src', 'index.ts');
+        if (fs.existsSync(path.join(repo, 'src', 'render', 'lv-ui-prefs.ts')) && fs.existsSync(checkinIndexPath)) {
+            const checkinIndexSrc = fs.readFileSync(checkinIndexPath, 'utf8');
+            assert.equal(checkinIndexSrc.includes('installLvUiPrefsAutoApply'), false, 'checkin must not keep legacy ui-prefs subscription');
+            assert.ok(checkinIndexSrc.includes('updateLvUiPrefsRoot("siyuan-checkin"'), 'checkin must register roots with shared ui-prefs runtime');
+        }
+
+        // 3) gate <-> notice shell 两种卸载顺序均不残留 shell。
+        {
+            const win = makeWin();
+            const doc = makeDoc(makeEl());
+            const lsMap = ls();
+            win.localStorage = lsMap;
+            const notice = load('lv-notice-kit.ts', win, { document: doc, localStorage: lsMap, skipChunkAssets: true });
+            const gate = load('lv-ai-gate.ts', win, { document: doc });
+            try {
+                const offN = notice.api.installLvNoticeRuntime('n-a');
+                assert.equal(win.__LV_AI_GATE__?.__lvNoticeGateShell, true);
+                const offG = gate.api.installLvAiGateRuntime('g-a');
+                assert.equal(win.__LV_AI_GATE__, gate.api.lvAiGate);
+                offG();
+                assert.equal(win.__LV_AI_GATE__?.__lvNoticeGateShell, true, 'gate unload restores notice shell while notice lives');
+                offN();
+                assert.equal(win.__LV_AI_GATE__, undefined, 'notice->gate->off gate->off notice leaves no shell');
+            } finally { notice.close(); gate.close(); }
+        }
+        {
+            const win = makeWin();
+            const doc = makeDoc(makeEl());
+            const lsMap = ls();
+            win.localStorage = lsMap;
+            const notice = load('lv-notice-kit.ts', win, { document: doc, localStorage: lsMap, skipChunkAssets: true });
+            const gate = load('lv-ai-gate.ts', win, { document: doc });
+            try {
+                const offN = notice.api.installLvNoticeRuntime('n-b');
+                assert.equal(win.__LV_AI_GATE__?.__lvNoticeGateShell, true);
+                const offG = gate.api.installLvAiGateRuntime('g-b');
+                offN();
+                assert.equal(win.__LV_AI_GATE__, gate.api.lvAiGate, 'notice cleanup preserves active real gate');
+                assert.equal(win.__LV_KIT_RUNTIME_V2__.modules.gate?.shellFactory, undefined, 'notice cleanup removes shellFactory across bundles');
+                offG();
+                assert.equal(win.__LV_AI_GATE__, undefined, 'notice->gate->off notice->off gate leaves no shell');
+            } finally { notice.close(); gate.close(); }
+        }
+
+        // 4) notice/ router AI hub 组合：notice 也登记 aiHub owner，最后退出不把降级桩写回。
+        {
+            const win = makeWin();
+            const doc = makeDoc(makeEl());
+            const lsMap = ls();
+            win.localStorage = lsMap;
+            const notice = load('lv-notice-kit.ts', win, { document: doc, localStorage: lsMap, skipChunkAssets: true });
+            const router = load('lv-ai-router.ts', win, { document: doc, localStorage: lsMap, TextDecoder });
+            try {
+                const offNA = notice.api.installLvNoticeRuntime('n-a');
+                assert.equal(win.__LV_AI_HUB__?.__lvDegradedStub, true, 'notice provides degraded stub when router absent');
+                const offR = router.api.installLvAiRouterRuntime('r-b');
+                assert.ok(win.__LV_AI_HUB__ && win.__LV_AI_HUB__.__lvDegradedStub !== true, 'router upgrades hub');
+                const offNB = notice.api.installLvNoticeRuntime('n-b');
+                offNA();
+                offNB();
+                assert.ok(win.__LV_AI_HUB__ && win.__LV_AI_HUB__.__lvDegradedStub !== true, 'real hub remains while router owner lives');
+                offR();
+                assert.equal(win.__LV_AI_HUB__, undefined, 'router unload must not restore notice degraded stub');
+            } finally { notice.close(); router.close(); }
+        }
+        {
+            const win = makeWin();
+            const doc = makeDoc(makeEl());
+            const lsMap = ls();
+            win.localStorage = lsMap;
+            const notice = load('lv-notice-kit.ts', win, { document: doc, localStorage: lsMap, skipChunkAssets: true });
+            const router = load('lv-ai-router.ts', win, { document: doc, localStorage: lsMap, TextDecoder });
+            try {
+                const offN = notice.api.installLvNoticeRuntime('n-c');
+                const offR = router.api.installLvAiRouterRuntime('r-c');
+                offN();
+                assert.ok(win.__LV_AI_HUB__ && win.__LV_AI_HUB__.__lvDegradedStub !== true, 'real hub stays after notice exits while router lives');
+                offR();
+                assert.equal(win.__LV_AI_HUB__, undefined, 'notice->router->off notice->off router leaves no degraded stub');
+            } finally { notice.close(); router.close(); }
+        }
+    });
+
     await t.test('KIT-04: 原生 snackbar 先投递后隐藏（post receipt）与升级文案收窄', async () => {
         const observers = [];
         class MockMutationObserver {

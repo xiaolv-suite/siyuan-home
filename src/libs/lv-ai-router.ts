@@ -3829,18 +3829,23 @@ function detachSharedRouterConfigWatch(mod: any): void {
 
 function cleanupRouterAiHub(rt: any, mod: any): void {
     try {
-        const owners = rt?.aiHub?.owners;
-        if (owners && typeof owners.size === "number" && owners.size > 0) return;
         const saved = Array.isArray(mod?.aiHubSaved) ? mod.aiHubSaved : [];
         const installed = mod?.installedHub;
+        const noticeActive = Boolean(rt?.modules?.notice?.owners && rt.modules.notice.owners.size > 0);
         for (const rec of saved) {
             try {
                 const current = rec.target[rec.key];
                 if (installed && current !== installed) continue;
-                if (rec.had) rec.target[rec.key] = rec.value;
-                else delete rec.target[rec.key];
+                const prev = rec.value;
+                if (isDegradedAiHubStub(prev) && !noticeActive) {
+                    if (Object.prototype.hasOwnProperty.call(rec.target, rec.key)) delete rec.target[rec.key];
+                    continue;
+                }
+                if (rec.had) rec.target[rec.key] = prev;
+                else if (Object.prototype.hasOwnProperty.call(rec.target, rec.key)) delete rec.target[rec.key];
             } catch { /* ignore */ }
         }
+        if (rt?.aiHub && installed && rt.aiHub.managedHub === installed) rt.aiHub.managedHub = null;
         if (mod) { mod.aiHubSaved = null; mod.installedHub = null; }
     } catch { /* ignore */ }
 }
@@ -3911,6 +3916,7 @@ export function installLvAiRouterRuntime(owner: string, options: { config?: AiRo
             mod.installedHub = (typeof window !== "undefined" ? (window as any).__LV_AI_HUB__ : null)
                 ?? (typeof globalThis !== "undefined" ? (globalThis as any).__LV_AI_HUB__ : null)
                 ?? null;
+            if (mod.installedHub && rt.aiHub) rt.aiHub.managedHub = mod.installedHub;
         }
     } else if (options.config && mod.router) {
         mod.router.updateConfig(options.config);

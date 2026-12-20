@@ -4094,4 +4094,85 @@ test('KIT-09/10/11/04/05 共享运行时与安全收口契约', async (t) => {
             c.close();
         }
     });
+
+    await t.test('KIT-05: 外部弹窗收拢默认关闭、显式开启与压缩块只隐藏不代点', async () => {
+        const makeStore = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => { m.set(String(k), String(v)); }, removeItem: (k) => { m.delete(k); }, clear: () => m.clear() }; };
+
+        // A. gate 默认关闭：缺省/旧设置无字段 → false；显式 true 才 true
+        const gateLs = makeStore();
+        const gateWin = { localStorage: gateLs, addEventListener() {}, removeEventListener() {}, setTimeout: (fn) => globalThis.setTimeout(fn, 0), clearTimeout: (t) => globalThis.clearTimeout(t) };
+        const gate = load('lv-ai-gate.ts', gateWin, { document: { documentElement: { hasAttribute: () => false, getAttribute: () => null, setAttribute() {}, removeAttribute() {} } }, localStorage: gateLs });
+        try {
+            assert.equal(gate.api.createDefaultLvEcosystemToggles().externalModalHarmonizer, false, 'gate default externalModalHarmonizer must be false');
+            assert.equal(gate.api.getLvEcosystemToggles().externalModalHarmonizer, false, 'missing stored field defaults false');
+            gateLs.setItem('lv_ecosystem_toggles_v1', JSON.stringify({ launchpad: true, noticeCenter: true }));
+            assert.equal(gate.api.getLvEcosystemToggles().externalModalHarmonizer, false, 'legacy stored JSON without field defaults false');
+            gateLs.setItem('lv_ecosystem_toggles_v1', JSON.stringify({ externalModalHarmonizer: true }));
+            assert.equal(gate.api.getLvEcosystemToggles().externalModalHarmonizer, true, 'explicit true is honored');
+            gateLs.setItem('lv_ecosystem_toggles_v1', JSON.stringify({ externalModalHarmonizer: false }));
+            assert.equal(gate.api.getLvEcosystemToggles().externalModalHarmonizer, false, 'explicit false stays false');
+        } finally { gate.close(); }
+
+        // B. notice-kit：默认关闭不 wire 罗盘收拢器；显式开启才 wire，关闭 restoreHidden、再开 resume，且不重复 wire
+        let wireCalls = 0;
+        let chunkInitCalls = 0;
+        let cleanupCalls = 0;
+        let restoreCalls = 0;
+        let resumeCalls = 0;
+        const nLs = makeStore();
+        const nWin = {
+            localStorage: nLs,
+            setTimeout: (fn) => globalThis.setTimeout(fn, 0),
+            clearTimeout: (t) => globalThis.clearTimeout(t),
+            addEventListener() {},
+            removeEventListener() {},
+            dispatchEvent() { return true; },
+            __LV_KIT_CHUNKS__: {
+                'lv-kit-compass': {
+                    protocol: 500, version: 500, entryRev: 999,
+                    init() { chunkInitCalls++; return { wireExternalModalHarmonizer() { wireCalls++; return () => { cleanupCalls++; }; } }; },
+                },
+            },
+        };
+        const nDocEl = { hasAttribute: () => false, getAttribute: () => null, setAttribute() {}, removeAttribute() {} };
+        const nDoc = {
+            documentElement: nDocEl,
+            body: { appendChild() {}, querySelectorAll: () => [] },
+            head: { appendChild() {} },
+            getElementById() { return null; },
+            querySelector() { return null; },
+            querySelectorAll() { return []; },
+            createElement() { return { style: { setProperty() {} }, setAttribute() {}, appendChild() {}, querySelector() { return null; }, addEventListener() {} }; },
+        };
+        const c = load('lv-notice-kit.ts', nWin, { document: nDoc, localStorage: nLs, skipChunkAssets: true });
+        try {
+            assert.equal(c.api.getLvEcosystemToggles().externalModalHarmonizer, false, 'notice fallback default is false');
+            c.api.lvNotify.clearHistory(); // 创建 hub，默认关闭不应加载/接通收拢器
+            assert.equal(wireCalls, 0, 'default-off must not wire external modal harmonizer');
+            assert.equal(chunkInitCalls, 0, 'default-off must not load compass chunk');
+            nWin.__LV_MODAL_HARMONIZER__ = {
+                restoreHidden() { restoreCalls++; },
+                resume() { resumeCalls++; },
+            };
+            c.api.setLvEcosystemToggles({ externalModalHarmonizer: true });
+            assert.equal(wireCalls, 1, 'explicit true wires compass harmonizer exactly once');
+            assert.equal(resumeCalls, 1, 'enabling resumes harmonizer');
+            c.api.setLvEcosystemToggles({ externalModalHarmonizer: false });
+            assert.equal(restoreCalls, 1, 'disabling restores hidden external modals');
+            c.api.setLvEcosystemToggles({ externalModalHarmonizer: true });
+            assert.equal(resumeCalls, 2, 're-enabling resumes without duplicate wiring');
+            assert.equal(wireCalls, 1, 'no duplicate compass wiring');
+        } finally { c.close(); }
+
+        // C. 压缩块源码契约：默认显式 true 守门 + 删除自动 .click() 代点 + 只可恢复隐藏
+        const compassSrc = fs.readFileSync(path.join(repo, 'public', 'lv-kit-compass.js'), 'utf8');
+        assert.equal(compassSrc.includes('[data-tm-penalty-action="close"]'), false, 'auto-click penality close selector must be gone');
+        assert.equal(compassSrc.includes('.tm-calendar-reminder-close'), false, 'auto-click reminder close selector must be gone');
+        assert.equal(compassSrc.includes('externalModalHarmonizer!==!1'), false, 'default-unless-false guards replaced');
+        assert.equal(compassSrc.includes('externalModalHarmonizer===!1'), false, 'disabled-check guards replaced');
+        assert.ok(compassSrc.includes('externalModalHarmonizer===!0'), 'explicit opt-in guard present');
+        assert.ok(compassSrc.includes('externalModalHarmonizer!==!0'), 'explicit opt-out guard present');
+        assert.ok(compassSrc.includes('x.classList?.add?.("lv-ext-modal-hidden")'), 'recoverable hidden class applied');
+        assert.ok(compassSrc.includes('restoreHidden'), 'restore API preserved');
+    });
 });

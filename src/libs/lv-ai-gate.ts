@@ -67,7 +67,7 @@ export interface LvEcosystemToggles {
     launchpad: boolean;
     /** ③ 统一通知中心（默认 true） */
     noticeCenter: boolean;
-    /** ③-a 第三方弹窗收拢哨兵（默认 true） */
+    /** ③-a 第三方弹窗收拢哨兵（默认 false，仅显式开启生效） */
     externalModalHarmonizer: boolean;
     /** ③-b 原生 #message 接管（默认 true） */
     nativeMessageBridge: boolean;
@@ -239,7 +239,7 @@ export function createDefaultLvEcosystemToggles(): LvEcosystemToggles {
         blockAssistantAltBOnly: false,
         launchpad: true,
         noticeCenter: true,
-        externalModalHarmonizer: true,
+        externalModalHarmonizer: false,
         nativeMessageBridge: true,
         aiSiyuanOnly: false,
         aiSharedKeyAllowedPlugins: createDefaultAllowedAiPlugins(),
@@ -278,7 +278,7 @@ export function getLvEcosystemToggles(storage?: LvGateStorageLike | null): LvEco
             blockAssistantAltBOnly: parsed?.blockAssistantAltBOnly === true,
             launchpad: parsed?.launchpad !== false,
             noticeCenter: parsed?.noticeCenter !== false,
-            externalModalHarmonizer: parsed?.externalModalHarmonizer !== false,
+            externalModalHarmonizer: parsed?.externalModalHarmonizer === true,
             nativeMessageBridge: parsed?.nativeMessageBridge !== false,
             aiSiyuanOnly: parsed?.aiSiyuanOnly === true,
             aiSharedKeyAllowedPlugins: allowedMap,

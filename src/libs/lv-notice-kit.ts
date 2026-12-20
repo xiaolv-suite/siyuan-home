@@ -653,14 +653,14 @@ export function getLvEcosystemToggles(): LvEcosystemToggles {
     const ls = getSafeLocalStorage();
     const allowed: Record<string, boolean> = {};
     for (const id of LV_ECOSYSTEM_PLUGIN_IDS) allowed[id] = true;
-    const def: LvEcosystemToggles = { blockAssistant: false, blockAssistantAltBOnly: false, launchpad: true, noticeCenter: true, externalModalHarmonizer: true, nativeMessageBridge: true, aiSiyuanOnly: false, aiSharedKeyAllowedPlugins: allowed, activityLog: true, autoSnapshotVault: true };
+    const def: LvEcosystemToggles = { blockAssistant: false, blockAssistantAltBOnly: false, launchpad: true, noticeCenter: true, externalModalHarmonizer: false, nativeMessageBridge: true, aiSiyuanOnly: false, aiSharedKeyAllowedPlugins: allowed, activityLog: true, autoSnapshotVault: true };
     if (!ls) return def;
     try {
         const parsedRaw = ls.getItem(LV_ECOSYSTEM_TOGGLES_KEY);
         const p = parsedRaw ? JSON.parse(parsedRaw) : null;
         const ba = ls.getItem("lv_block_assistant_enabled_v1");
         if (p?.aiSharedKeyAllowedPlugins) for (const [k, v] of Object.entries(p.aiSharedKeyAllowedPlugins)) if (typeof v === "boolean") allowed[normalizeLvPluginId(k) || k] = v;
-        cache.value = { blockAssistant: ba === "true" ? true : ba === "false" ? false : p?.blockAssistant === true, blockAssistantAltBOnly: p?.blockAssistantAltBOnly === true, launchpad: p?.launchpad !== false, noticeCenter: p?.noticeCenter !== false, externalModalHarmonizer: p?.externalModalHarmonizer !== false, nativeMessageBridge: p?.nativeMessageBridge !== false, aiSiyuanOnly: p?.aiSiyuanOnly === true, aiSharedKeyAllowedPlugins: allowed, activityLog: p?.activityLog !== false, autoSnapshotVault: p?.autoSnapshotVault !== false };
+        cache.value = { blockAssistant: ba === "true" ? true : ba === "false" ? false : p?.blockAssistant === true, blockAssistantAltBOnly: p?.blockAssistantAltBOnly === true, launchpad: p?.launchpad !== false, noticeCenter: p?.noticeCenter !== false, externalModalHarmonizer: p?.externalModalHarmonizer === true, nativeMessageBridge: p?.nativeMessageBridge !== false, aiSiyuanOnly: p?.aiSiyuanOnly === true, aiSharedKeyAllowedPlugins: allowed, activityLog: p?.activityLog !== false, autoSnapshotVault: p?.autoSnapshotVault !== false };
         return cache.value;
     } catch { return def; }
 }
@@ -725,11 +725,13 @@ function applyEcosystemToggleSideEffects(toggles: LvEcosystemToggles): void {
         if (toggles.blockAssistant === false || toggles.blockAssistantAltBOnly === true) { try { getBlockAssistantHub().dispose(); } catch { /* ignore */ } }
         if (toggles.autoSnapshotVault === false) { try { lvSnapshotVault.cancelScheduledBackups(); } catch { /* ignore */ } }
         if (getW()) {
-            const mh = (getW() as any).__LV_MODAL_HARMONIZER__;
-            if (toggles.externalModalHarmonizer === false) {
+            const wAny = getW() as any;
+            const mh = wAny.__LV_MODAL_HARMONIZER__;
+            if (toggles.externalModalHarmonizer !== true) {
                 try { mh?.restoreHidden?.(); } catch { /* ignore */ }
             } else {
-                try { mh?.resume?.(); } catch { /* ignore */ }
+                try { wAny.__LV_MODAL_HARMONIZER_WIRER__?.(); } catch { /* ignore */ }
+                try { wAny.__LV_MODAL_HARMONIZER__?.resume?.(); } catch { /* ignore */ }
             }
         }
     } catch { /* ignore */ }
@@ -2257,6 +2259,7 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
                 if (bridge) { bridge.attachSubs.delete(tryAttachSnackObserver); if (bridge.attachSubs.size === 0 && bridge.obs) { try { bridge.obs.disconnect(); } catch { /* ignore */ } bridge.obs = null; } }
             } catch { /* ignore */ }
             try { harmonizerDisposer?.(); } catch { /* ignore */ } harmonizerDisposer = undefined;
+            try { if ((getW() as any)?.__LV_MODAL_HARMONIZER_WIRER__ === wireHarmonizer) delete (getW() as any).__LV_MODAL_HARMONIZER_WIRER__; } catch { /* ignore */ }
             try { aiProgressSuppressorDisposer?.(); } catch { /* ignore */ } aiProgressSuppressorDisposer = undefined;
             if (pendingSurfaceTimer !== null) { try { clearTimeout(pendingSurfaceTimer); } catch { /* ignore */ } pendingSurfaceTimer = null; }
             pendingSurfacePackets.length = 0;
@@ -2407,32 +2410,40 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
         } catch { /* ignore */ }
     }
 
-    if (DOC && document.body) {
+    const wireHarmonizer = (): void => {
+        if (!DOC || !document.body || harmonizerDisposed || harmonizerDisposer) return;
+        if (getLvEcosystemToggles().externalModalHarmonizer !== true) return;
         const compassSync = getInitializedChunkSync(CK_CMP);
         if (compassSync?.wireExternalModalHarmonizer) {
             harmonizerDisposer = compassSync.wireExternalModalHarmonizer(hub);
-        } else if (typeof MutationObserver === "function" && getLvEcosystemToggles().externalModalHarmonizer !== false) {
-            // 冷启动不再无条件强拉 334KB 罗盘分包：先用 0 依赖轻量哨兵盯 body 直插弹层，
-            // 真正出现第三方提醒弹窗时才懒装载罗盘并交给 wireExternalModalHarmonizer 收拢。
-            const upgrade = () => {
-                const stop = harmonizerDisposer;
-                harmonizerDisposer = undefined;
-                stop?.();
-                void loadLvKitChunk(CK_CMP).then((c) => {
-                    if (!harmonizerDisposed && c?.wireExternalModalHarmonizer) harmonizerDisposer = c.wireExternalModalHarmonizer(hub);
-                }).catch(() => {
-                    lvNotify.capsule({ message: "收拢器加载失败" });
-                });
-            };
-            const obs = new MutationObserver((muts) => {
-                for (const m of muts) for (const n of m.addedNodes) {
-                    const el: any = n;
-                    if (/tm-|horizon|remind|notif|dialog|modal/i.test(`${el?.className || ""} ${el?.id || ""}`)) { upgrade(); return; }
-                }
-            });
-            harmonizerDisposer = () => obs.disconnect();
-            obs.observe(document.body, { childList: true, subtree: false });
+            return;
         }
+        if (typeof MutationObserver !== "function") return;
+        // 冷启动不再无条件强拉 334KB 罗盘分包：先用 0 依赖轻量哨兵盯 body 直插弹层，
+        // 真正出现第三方提醒弹窗时才懒装载罗盘并交给 wireExternalModalHarmonizer 收拢。
+        const upgrade = () => {
+            if (getLvEcosystemToggles().externalModalHarmonizer !== true) return;
+            const stop = harmonizerDisposer;
+            harmonizerDisposer = undefined;
+            stop?.();
+            void loadLvKitChunk(CK_CMP).then((c) => {
+                if (!harmonizerDisposed && getLvEcosystemToggles().externalModalHarmonizer === true && c?.wireExternalModalHarmonizer) harmonizerDisposer = c.wireExternalModalHarmonizer(hub);
+            }).catch(() => {
+                lvNotify.capsule({ message: "收拢器加载失败" });
+            });
+        };
+        const obs = new MutationObserver((muts) => {
+            for (const m of muts) for (const n of m.addedNodes) {
+                const el: any = n;
+                if (/tm-|horizon|remind|notif|dialog|modal/i.test(`${el?.className || ""} ${el?.id || ""}`)) { upgrade(); return; }
+            }
+        });
+        harmonizerDisposer = () => obs.disconnect();
+        obs.observe(document.body, { childList: true, subtree: false });
+    };
+    if (DOC && document.body) {
+        try { (getW() as any).__LV_MODAL_HARMONIZER_WIRER__ = wireHarmonizer; } catch { /* ignore */ }
+        if (getLvEcosystemToggles().externalModalHarmonizer === true) wireHarmonizer();
     }
 
     if (DOC && document.body) {

@@ -409,13 +409,64 @@ export async function snapshotAndDeleteLedgerRows(
         });
     }
 
-    // 2. 删除 AV 绑定行（同步清理非主列孤儿细胞，不留残影行）
-    await removeLedgerRows(ref.avId, targetIds, {
-        idempotencyKey: idempotencyKey ?? `ledger:delete:${ref.avId}:${targetIds.join(",")}:${Date.now()}`,
-        retries: 1,
-    });
+    const maxTrashCap = Math.max(200, snapshots.length);
+    const applySnapshotsToTrash = (rt: HubRuntime) => {
+        const trashList = rt.trash ?? [];
+        for (let i = snapshots.length - 1; i >= 0; i--) {
+            trashList.unshift(JSON.parse(JSON.stringify(snapshots[i])) as any);
+        }
+        if (trashList.length > maxTrashCap) trashList.length = maxTrashCap;
+        rt.trash = trashList;
+    };
+    const removeSnapshotsFromTrash = (rt: HubRuntime) => {
+        const pending = snapshots.slice();
+        const trashList: any[] = Array.isArray(rt.trash) ? rt.trash : [];
+        rt.trash = trashList.filter((item) => {
+            const idx = pending.findIndex((snap) => item
+                && item.id === snap.id
+                && item.avId === snap.avId
+                && item.deletedAt === snap.deletedAt
+                && item.moduleId === snap.moduleId);
+            if (idx >= 0) {
+                pending.splice(idx, 1);
+                return false;
+            }
+            return true;
+        });
+    };
+    const rollbackPersistedSnapshots = async () => {
+        try {
+            if (typeof plugin?.loadData === "function" && typeof plugin?.saveData === "function") {
+                await withRuntime(plugin, removeSnapshotsFromTrash);
+            } else if (plugin?.runtime) {
+                removeSnapshotsFromTrash(plugin.runtime);
+            }
+        } catch {
+            // 行与文档均未删除；即使回滚落盘失败，残余回收站影子条目也比丢失数据安全
+        }
+    };
+
+    // 1.5 WAL 顺序：先把快照原样持久化到回收站并确认落盘成功，任何失败都在删除前中止
+    if (snapshots.length > 0) {
+        if (typeof plugin?.loadData === "function" && typeof plugin?.saveData === "function") {
+            await withRuntime(plugin, applySnapshotsToTrash);
+        } else if (plugin?.runtime) {
+            applySnapshotsToTrash(plugin.runtime);
+        }
+    }
 
     const followupErrors: string[] = [];
+
+    // 2. 删除 AV 绑定行（同步清理非主列孤儿细胞，不留残影行）；失败时回滚已落盘快照，原行保持完好
+    try {
+        await removeLedgerRows(ref.avId, targetIds, {
+            idempotencyKey: idempotencyKey ?? `ledger:delete:${ref.avId}:${targetIds.join(",")}:${Date.now()}`,
+            retries: 1,
+        });
+    } catch (err) {
+        await rollbackPersistedSnapshots();
+        throw err;
+    }
 
     // 3. 清理受控托管 .sy 文档（失败显式记入告警与残余路径，绝不静默吞错）
     for (const docTarget of managedDocsToRemove) {
@@ -449,31 +500,23 @@ export async function snapshotAndDeleteLedgerRows(
         }
     }
 
-    // 5. 写入回收站 & 清理活跃 rowlogs
-    try {
-        if (typeof plugin?.loadData === "function" && typeof plugin?.saveData === "function") {
-            await withRuntime(plugin, (rt) => {
-                const trashList = rt.trash ?? [];
-                for (let i = snapshots.length - 1; i >= 0; i--) {
-                    trashList.unshift(snapshots[i] as any);
-                }
-                const maxCap = Math.max(200, snapshots.length);
-                if (trashList.length > maxCap) trashList.length = maxCap;
-                rt.trash = trashList;
+    // 5. 行已删除：清理活跃运行态数据（失败只记 followupErrors，快照已持久化可恢复）
+    if (targetIds.length > 0) {
+        try {
+            if (typeof plugin?.loadData === "function" && typeof plugin?.saveData === "function") {
+                await withRuntime(plugin, (rt) => {
+                    for (const id of targetIds) {
+                        cleanupRowRuntimeData(rt, id);
+                    }
+                });
+            } else if (plugin?.runtime) {
                 for (const id of targetIds) {
-                    cleanupRowRuntimeData(rt, id);
+                    cleanupRowRuntimeData(plugin.runtime, id);
                 }
-            });
-        } else if (plugin?.runtime) {
-            const trashList = plugin.runtime.trash ?? [];
-            for (let i = snapshots.length - 1; i >= 0; i--) {
-                trashList.unshift(snapshots[i]);
             }
-            if (trashList.length > 200) trashList.length = 200;
-            plugin.runtime.trash = trashList;
+        } catch (e) {
+            followupErrors.push(e instanceof Error ? e.message : String(e));
         }
-    } catch (e) {
-        followupErrors.push(e instanceof Error ? e.message : String(e));
     }
 
     if (typeof plugin?.loadData === "function" && typeof plugin?.saveData === "function") {

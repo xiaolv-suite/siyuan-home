@@ -18,8 +18,7 @@ import {
 import { lvLaunchpad, lvActivity } from "@/libs/lv-notice-kit";
 import { homeNotify } from "@/libs/notice";
 import { localDateKey } from "./rule";
-import { logCheckinEventSafely } from "@/libs/ecosystem-bridge-kit";
-import { getHomeBridgeCallerProof } from "@/core/bridge-caller-proof";
+import { deliverCheckinEventSafely } from "@/core/checkin-retry-queue";
 import { listHandled } from "./runtime";
 import { privacySafeReminderTitle } from "../health-privacy";
 import type { CheckinBinding } from "@/types";
@@ -92,11 +91,11 @@ export class RemindersController {
                 const today = localDateKey(new Date());
                 const rowId = r.rowId || r.id || "item";
                 const modId = r.moduleId || "general";
-                await logCheckinEventSafely({
+                // HM-A-11：桥返回 false/抛错时持久化重试，不再静默丢弃打卡联动
+                await deliverCheckinEventSafely(this.plugin, {
                     itemId: binding.itemId,
                     externalRef: `home:${modId}:${rowId}:${today}`,
                     note: r.title ? `办结家庭事项：${privacySafeReminderTitle(r, privacyT)}` : `办结家庭事项（${modId}）`,
-                    callerProof: getHomeBridgeCallerProof(),
                 });
             }
         } catch {

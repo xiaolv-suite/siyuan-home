@@ -6,7 +6,7 @@
 import { renderLedgerAll, newSiYuanId } from "./siyuan";
 import { cellContentText, selectCellContent } from "./avcell";
 import { verifyAvRefBound } from "./provision-common";
-import { DiaryShardWriteError, recordHighFrequencyDiaryEvent, type RecordDiaryEventInput } from "./diary-envelope";
+import { DiaryShardWriteError, recordHighFrequencyDiaryEvent, sha256Hex, type RecordDiaryEventInput } from "./diary-envelope";
 import {
     buildChoreLog,
     buildFuelingLog,
@@ -20,12 +20,34 @@ import { writeLedgerRow } from "./ledger-writer";
 import { syncVehicleSummaryToAv } from "./vehicle-summary-sync";
 import { syncModuleDocSection } from "./doc-sync";
 import { homeNotify } from "@/libs/notice";
+import { deliverCheckinEventSafely } from "./checkin-retry-queue";
 
 function warnIfPartialFields(failed: string[], context: string): void {
     if (!failed || failed.length === 0) return;
     try {
         homeNotify(`${context}：行已保存，但部分字段写入失败（${failed.join(", ")}）`, 5000, "error");
     } catch { /* ignore */ }
+}
+
+function canonicalJson(value: unknown): string {
+    if (Array.isArray(value)) return `[${value.map((v) => canonicalJson(v)).join(",")}]`;
+    if (value && typeof value === "object") {
+        const obj = value as Record<string, unknown>;
+        return `{${Object.keys(obj).sort()
+            .filter((k) => obj[k] !== undefined)
+            .map((k) => `${JSON.stringify(k)}:${canonicalJson(obj[k])}`)
+            .join(",")}}`;
+    }
+    return JSON.stringify(value ?? null);
+}
+
+/**
+ * HM-A-11：稳定幂等键（由完整写入载荷派生）。
+ * 同一份输入在幂等窗口内重复提交得到同一 operationKey，内核幂等缓存可真正拦下重复建行/重复写格；
+ * 不再使用 Date.now()+Math.random() 这种每次重试都变化的随机串。
+ */
+export function stableQuickOperationKey(prefix: string, payload: unknown): string {
+    return `${prefix}:${sha256Hex(canonicalJson(payload)).slice(0, 24)}`;
 }
 
 async function recordDiarySafely(
@@ -285,7 +307,14 @@ export async function saveQuickVitalRecord(params: QuickVitalSaveParams): Promis
             name: memberName,
             plugin,
             members: plugin.settings?.members,
-            operationKey: `vital:init:${memberId || "default"}:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`,
+            operationKey: stableQuickOperationKey("vital:init", {
+                memberId: memberId || "default",
+                memberName,
+                metricType,
+                date,
+                time,
+                fields: vitalFields,
+            }),
             fields: vitalFields,
         });
         warnIfPartialFields(writeRes.failed, "健康体征");
@@ -298,7 +327,14 @@ export async function saveQuickVitalRecord(params: QuickVitalSaveParams): Promis
             name: "",
             plugin,
             members: plugin.settings?.members,
-            operationKey: `vital:upd:${row.itemID}:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`,
+            operationKey: stableQuickOperationKey("vital:upd", {
+                itemId: row.itemID,
+                memberId: memberId || "default",
+                metricType,
+                date,
+                time,
+                fields: vitalFields,
+            }),
             fields: vitalFields,
         });
         warnIfPartialFields(writeRes.failed, "健康体征");
@@ -326,20 +362,19 @@ export async function saveQuickVitalRecord(params: QuickVitalSaveParams): Promis
     });
 
     // 跨插件联邦联动：体征录入打卡自动协同（Epoch 6 标准）
+    // HM-A-11：externalRef 绑定本次保存的稳定事件 ID（不随重试时间变化），桥失败入持久队列重试
+    const vitalCheckinEventId = vitalDiaryRes?.eventId || newSiYuanId();
     queueMicrotask(async () => {
         try {
-            const { logCheckinEventSafely } = await import("@/libs/ecosystem-bridge-kit");
-            const { getHomeBridgeCallerProof } = await import("@/core/bridge-caller-proof");
             const matchedBinding = resolveQuickCheckinBinding(plugin.settings?.checkinBindings, memberId, metricType);
             if (matchedBinding?.itemId) {
-                await logCheckinEventSafely({
+                await deliverCheckinEventSafely(plugin, {
                     itemId: matchedBinding.itemId,
                     value: metricType === "weight" ? weight : metricType === "glucose" ? glucose : 1,
                     unit: metricType === "weight" ? "kg" : metricType === "glucose" ? "mmol/L" : "次",
-                    externalRef: `home:health:${row?.itemID || "vital"}:${metricType}:${vitalRecordedAt}`,
+                    externalRef: `home:health:${row?.itemID || "vital"}:${metricType}:${vitalCheckinEventId}`,
                     note: `${memberName} ${summaryDiag}`,
                     occurredAt: composeLifelogIsoAt(date, time || "08:00"),
-                    callerProof: getHomeBridgeCallerProof(),
                 });
             }
         } catch { /* 优雅降级 */ }
@@ -389,6 +424,10 @@ export async function saveQuickChoreRecord(params: QuickChoreSaveParams): Promis
             ...(choreDiaryRes ? { diaryEventId: choreDiaryRes.eventId, diaryBlockId: choreDiaryRes.blockId, diaryDocId: choreDiaryRes.docId } : {}),
         }));
 
+    const choreFields = {
+        date,
+        member: memberIds.length > 1 ? memberIds : (memberIds[0] || ""),
+    };
     const choreWriteRes = await writeLedgerRow({
         moduleId: "chores",
         target: choreRef,
@@ -396,11 +435,15 @@ export async function saveQuickChoreRecord(params: QuickChoreSaveParams): Promis
         name: "",
         plugin,
         members: plugin.settings?.members,
-        operationKey: `quick:chore:${choreRowId}:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`,
-        fields: {
-            date,
-            member: memberIds.length > 1 ? memberIds : (memberIds[0] || ""),
-        },
+        operationKey: stableQuickOperationKey("quick:chore", {
+            choreRowId,
+            time,
+            points,
+            note,
+            memberIds: [...(memberIds ?? [])].sort(),
+            fields: choreFields,
+        }),
+        fields: choreFields,
     });
     warnIfPartialFields(choreWriteRes.failed, "家务打卡");
 
@@ -411,22 +454,29 @@ export async function saveQuickChoreRecord(params: QuickChoreSaveParams): Promis
     });
 
     // 跨插件联邦联动：家务打卡自动协同打卡连击（Epoch 6 标准）
+    // HM-A-11：按全部参与成员逐一记账；externalRef 带完成时间+本次完成唯一 ID（同日第二次不被去重吞掉）；
+    // occurredAt 用本地时区合成后转 UTC ISO（不再把本地时间硬拼 Z 导致东八区 0–8 点错位前一天）。
+    const choreCompletionId = choreDiaryRes?.eventId || newSiYuanId();
+    const choreTimeKey = time || "12:00";
+    const choreOccurredAt = composeLifelogIsoAt(date, choreTimeKey);
     queueMicrotask(async () => {
         try {
-            const { logCheckinEventSafely } = await import("@/libs/ecosystem-bridge-kit");
-            const { getHomeBridgeCallerProof } = await import("@/core/bridge-caller-proof");
-            const primaryMemberId = memberIds[0];
-            const matchedBinding = resolveQuickCheckinBinding(plugin.settings?.checkinBindings, primaryMemberId);
-            if (matchedBinding?.itemId) {
-                await logCheckinEventSafely({
-                    itemId: matchedBinding.itemId,
-                    value: points || 1,
-                    unit: points ? "分" : "次",
-                    externalRef: `home:chores:${choreRowId}:${date}`,
-                    note: note ? `家务打卡：${note}` : "家务打卡完成",
-                    occurredAt: `${date}T${time || "12:00"}:00.000Z`,
-                    callerProof: getHomeBridgeCallerProof(),
-                });
+            const uniqueMemberIds = [...new Set((memberIds ?? []).filter(
+                (id): id is string => typeof id === "string" && id.trim().length > 0,
+            ))];
+            for (const memberId of uniqueMemberIds) {
+                try {
+                    const matchedBinding = resolveQuickCheckinBinding(plugin.settings?.checkinBindings, memberId);
+                    if (!matchedBinding?.itemId) continue;
+                    await deliverCheckinEventSafely(plugin, {
+                        itemId: matchedBinding.itemId,
+                        value: points || 1,
+                        unit: points ? "分" : "次",
+                        externalRef: `home:chores:${choreRowId}:${date}:${choreTimeKey}:${memberId}:${choreCompletionId}`,
+                        note: note ? `家务打卡：${note}` : "家务打卡完成",
+                        occurredAt: choreOccurredAt,
+                    });
+                } catch { /* 单个成员打卡失败不阻断其余成员 */ }
             }
         } catch { /* 优雅降级 */ }
     });
@@ -454,19 +504,24 @@ export async function saveQuickShoppingRecord(params: QuickShoppingSaveParams): 
     }
     const normalizedCategory = category === "food" ? "food_sh" : category === "other" ? "other_sh" : (category || "daily");
     const shopRef = await ensureModuleTargetRef(plugin, "shopping");
+    const shoppingFields = {
+        qty: qty || 1,
+        date,
+        category: normalizedCategory,
+        ...(price !== undefined && price !== null ? { price } : {}),
+    };
     const { itemID, failed: shopFailed } = await writeLedgerRow({
         moduleId: "shopping",
         target: shopRef,
         name,
         plugin,
         members: plugin.settings?.members,
-        operationKey: `quick:shop:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`,
-        fields: {
-            qty: qty || 1,
-            date,
-            category: normalizedCategory,
-            ...(price !== undefined && price !== null ? { price } : {}),
-        },
+        operationKey: stableQuickOperationKey("quick:shop", {
+            name,
+            time,
+            fields: shoppingFields,
+        }),
+        fields: shoppingFields,
     });
     warnIfPartialFields(shopFailed, "待买清单");
     const shopDiaryRes = await recordDiarySafely(plugin, {
@@ -513,18 +568,23 @@ export async function saveQuickSnippetRecord(params: QuickSnippetSaveParams): Pr
     const { plugin, date, time, text, tag, linkedVehicleId, linkedVehicleName } = params;
     const snipRef = await ensureModuleTargetRef(plugin, "snippets");
     const title = text.slice(0, 30);
+    const snippetFields = {
+        content: text,
+        category: "other_sn",
+        note: linkedVehicleName ? `[关联车辆: ${linkedVehicleName}] ${text}` : text,
+    };
     const { itemID, failed: snipFailed } = await writeLedgerRow({
         moduleId: "snippets",
         target: snipRef,
         name: title,
         plugin,
         members: plugin.settings?.members,
-        operationKey: `quick:snip:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`,
-        fields: {
-            content: text,
-            category: "other_sn",
-            note: linkedVehicleName ? `[关联车辆: ${linkedVehicleName}] ${text}` : text,
-        },
+        operationKey: stableQuickOperationKey("quick:snip", {
+            title,
+            time,
+            fields: snippetFields,
+        }),
+        fields: snippetFields,
     });
     warnIfPartialFields(snipFailed, "随手便签");
 

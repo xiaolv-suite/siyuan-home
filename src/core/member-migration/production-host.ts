@@ -16,6 +16,7 @@ import { beginPluginSelfWrite, endPluginSelfWrite } from "../self-write-guard";
 import { scanRowLogSources } from "../rowlog-repository";
 import {
     MEMBER_MIGRATION_JOURNAL_NAME,
+    MemberMigrationJournalCorruptedError,
     pruneArchiveEntries,
     type MemberMigrationJournal,
     type MigrationJournalStore,
@@ -137,10 +138,19 @@ export function createMemberMigrationHost(plugin: Plugin): MemberMigrationHost {
 
     const journalStore: MigrationJournalStore = {
         load: async () => {
-            const { data, corrupted } = await loadDataSafe(plugin, MEMBER_MIGRATION_JOURNAL_NAME);
-            if (corrupted || !data || typeof data !== "object" || Array.isArray(data)) return null;
+            const { data, corrupted, reason } = await loadDataSafe(plugin, MEMBER_MIGRATION_JOURNAL_NAME);
+            if (corrupted) {
+                // 损坏日志 fail-closed：保留原 journal 证据（loadDataSafe 另写 .corrupted.json 标记），绝不返回 null 让引擎重建覆盖
+                throw new MemberMigrationJournalCorruptedError(reason || "corrupted root data");
+            }
+            if (data === null || data === undefined) return null;
+            if (!data || typeof data !== "object" || Array.isArray(data)) {
+                throw new MemberMigrationJournalCorruptedError("invalid journal payload");
+            }
             const journal = data as MemberMigrationJournal;
-            if (journal.schemaVersion !== 1 || !journal.migrationId) return null;
+            if (journal.schemaVersion !== 1 || !journal.migrationId) {
+                throw new MemberMigrationJournalCorruptedError("invalid schemaVersion or migrationId");
+            }
             return journal;
         },
         save: async (journal) => {

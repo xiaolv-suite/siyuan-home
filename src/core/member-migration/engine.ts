@@ -16,6 +16,7 @@ import type { RowLogs } from "@/core/rowlog";
 import {
     acquireJournalLock,
     archiveExpiry,
+    isMemberMigrationJournalCorruptedError,
     isTerminalPhase,
     newMigrationId,
     pruneArchiveEntries,
@@ -572,7 +573,8 @@ export async function inspectMemberMigration(
     if (!options.ignoreJournal) {
         try {
             journal = await host.journalStore.load();
-        } catch {
+        } catch (err) {
+            if (isMemberMigrationJournalCorruptedError(err)) throw err;
             journal = null;
         }
     }

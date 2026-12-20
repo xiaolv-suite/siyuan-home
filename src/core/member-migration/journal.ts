@@ -106,6 +106,21 @@ export interface MemberMigrationJournal {
     rollbackProtected?: { relations: number; runtime: number; rowlogs: number; settings: number; duplicates: number };
 }
 
+export class MemberMigrationJournalCorruptedError extends Error {
+    readonly code = "MEMBER_MIGRATION_JOURNAL_CORRUPTED";
+    readonly reason: string;
+    constructor(reason: string) {
+        super(`成员迁移日志已损坏或格式无效（${reason}）；已保留原日志证据并阻断迁移/回滚，请先恢复或手动隔离该日志后再试`);
+        this.name = "MemberMigrationJournalCorruptedError";
+        this.reason = reason;
+    }
+}
+
+export function isMemberMigrationJournalCorruptedError(err: unknown): err is MemberMigrationJournalCorruptedError {
+    return err instanceof MemberMigrationJournalCorruptedError
+        || (err as { code?: string } | null | undefined)?.code === "MEMBER_MIGRATION_JOURNAL_CORRUPTED";
+}
+
 export interface MigrationJournalStore {
     load(): Promise<MemberMigrationJournal | null>;
     save(journal: MemberMigrationJournal): Promise<void>;

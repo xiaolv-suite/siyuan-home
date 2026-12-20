@@ -1,4 +1,4 @@
-> **Production Readiness**: **v2026.12.29** is guarded by the full automated test suite and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
+> **Production Readiness**: **v2026.12.30** is guarded by the full automated test suite and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
 
 <div align="center">
 
@@ -10,7 +10,7 @@
 **Private Family Archive · Member-Centric Perspective · Fact-Derived Expiry Reminders · Closed-Loop Action Workflow**
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.29-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.30-blue)](./CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-2%2C368%20passed-brightgreen)](./CHANGELOG.md)
 [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -26,6 +26,18 @@
 </div>
 
 ---
+
+## 🚀 What's New in v2026.12.30 (Second UI Walkthrough Fixes & Shared Overlay Sync)
+
+> Follows v2026.12.29. This release focuses on second-round real-device UI walkthrough fixes and shared overlay sync; user Markdown is unchanged.
+
+### Highlights in v2026.12.30
+
+- **Overview & touch**: desktop member chips scroll in a single row beside utility tools; mobile/coarse-pointer 44px touch floors and sub-12px font cleanup; quick-log input raised to 44px with shortened placeholders; important-date empty state collapsed to one line.
+- **Ledger & anniversaries**: 1440 ledger due column stays visible and base cells no longer override wrapping; anniversary hub text ≥12px and coarse-pointer controls 44px.
+- **Pinned cards & i18n**: pinned cards become a non-button container with separate open/drill buttons (whole-card hit area and keyboard order preserved); 3 remaining hardcoded Chinese strings in the English UI moved to dictionary keys.
+- **Shared overlays & data**: sync lv-kit overlay B-plan card styling and mobile/coarse-pointer 44px hotspots; remove home's global CSS overrides of the shared compass/launchpad; health ledger fields completed and vitals logs included in export/archive (redacted by default).
+- **Verification**: `pnpm check`, `pnpm test`, `pnpm build`, budget gates and `pnpm smoke` per release record.
 
 ## 🚀 What's New in v2026.12.29 (Q-Wave UX Fixes: AA Contrast, 44px Touch, Layer Tokens)
 

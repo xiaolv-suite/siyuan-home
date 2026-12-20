@@ -8,10 +8,10 @@
 
 家庭私有资料沉淀 · 成员中心视角 · 客观规则衍生提醒 · 闭环业务办理
 
-**当前版本：v2026.12.29** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
+**当前版本：v2026.12.30** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.29-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.30-blue)](./CHANGELOG.md)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/官网文档-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License: MIT](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -26,7 +26,19 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.29 · Q 波体验修复：对比度 AA、44px 触控、层级令牌收敛）
+## 🚀 本次更新要点（v2026.12.30 · 第二轮 UI 走查修复与共享浮层同步）
+
+> 承接 v2026.12.29。本版聚焦第二轮真机 UI 走查修复与共享浮层同步，不改用户 Markdown。
+
+### 2026.12.30 本版要点
+
+- **总览与触控**：桌面成员 chips 单行横滑与实用工具同排；移动/粗指针 44px 触控底座与 <12px 字号清零；快捷记一笔输入框 44px、占位收短不截断；重要日子空态收成一句话。
+- **台账与纪念日**：台账 1440 到期列可见、基础单元格不再压过换行；纪念日 Hub 字号 ≥12px / 粗指针 44px。
+- **置顶卡与 i18n**：置顶卡改非按钮容器 + 打开/待办两个独立按钮（整卡热区、键盘顺序保留）；英文界面残留 3 处硬编码中文改由词典 key 提供。
+- **共享浮层与数据**：同步 lv-kit 浮层 B 方案卡片样式与移动/粗指针 44px 热区；移除管家对共享罗盘/启动台的全局 CSS 覆盖；健康台账补齐字段并把体征流水纳入导出/归档（默认脱敏）。
+- **验证**：`pnpm check`、`pnpm test`、`pnpm build`、预算门禁与 `pnpm smoke` 见发版记录。
+
+## 🚀 上一版要点（v2026.12.29 · Q 波体验修复：对比度 AA、44px 触控、层级令牌收敛）
 
 > 承接 v2026.12.28。本版聚焦体验修复：罗盘/收件箱控件文本对比度抬到 WCAG AA（浅/深双色）、罗盘移动端停靠工具条按钮粗指针 44px、弹窗/确认层统一 lv-z 层级令牌、移动端 <12px 字号清零与触控底座补齐、阶段 1 S 级 H-01/H-02 等缺陷修复；不改用户 Markdown。
 

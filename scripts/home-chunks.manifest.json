@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "builder": "scripts/build-home-chunks.mjs",
-  "pluginVersion": "2026.12.29",
+  "pluginVersion": "2026.12.30",
   "chunks": [
     {
       "name": "io-tools",
@@ -9,16 +9,16 @@
       "bytes": 65140,
       "gzipBytes": 24254,
       "sha256": "7485fd3532034040b9661efc2a09d4437d15ba06c05457a3d84c020485878260",
-      "rev": "2026.12.29-7485fd353203",
+      "rev": "2026.12.30-7485fd353203",
       "entry": "src/core/home-chunks/entries/io-tools.ts"
     },
     {
       "name": "vehicle-anniv",
       "file": "home-vehicle-anniv.js",
-      "bytes": 66446,
-      "gzipBytes": 18644,
-      "sha256": "b497990ba99186e4713b1b197bf743e94f1db92b129182edcca303e55f0ab73a",
-      "rev": "2026.12.29-b497990ba991",
+      "bytes": 68204,
+      "gzipBytes": 18997,
+      "sha256": "6afec5324d51883137d7d104471c093c66011e24aaf6464713fd34e8033646ba",
+      "rev": "2026.12.30-6afec5324d51",
       "entry": "src/core/home-chunks/entries/vehicle-anniv.ts"
     },
     {
@@ -27,7 +27,7 @@
       "bytes": 138089,
       "gzipBytes": 35551,
       "sha256": "43e67679868c2daaa0e7e35b2afc49b1f0ff6ca2ea21505a9e622a4a9259ea94",
-      "rev": "2026.12.29-43e67679868c",
+      "rev": "2026.12.30-43e67679868c",
       "entry": "src/core/home-chunks/entries/study.ts"
     },
     {
@@ -36,16 +36,16 @@
       "bytes": 244337,
       "gzipBytes": 65393,
       "sha256": "b2c9c23cc4bf301a585a1a4ed854c610323186eb87e2e24ce16230a882b02778",
-      "rev": "2026.12.29-b2c9c23cc4bf",
+      "rev": "2026.12.30-b2c9c23cc4bf",
       "entry": "src/core/home-chunks/entries/settings-dr.ts"
     },
     {
       "name": "quick-flow",
       "file": "home-quick-flow.js",
       "bytes": 100102,
-      "gzipBytes": 25694,
-      "sha256": "37dd3fefc0534acfd6a7d187d0cb9a0e21d858437b46ac2242d6a2e84a7bc789",
-      "rev": "2026.12.29-37dd3fefc053",
+      "gzipBytes": 25690,
+      "sha256": "65b4111741eee93edee8f1c00a49a41033cc6587042518b073366e7fcbab245e",
+      "rev": "2026.12.30-65b4111741ee",
       "entry": "src/core/home-chunks/entries/quick-flow.ts"
     }
   ]

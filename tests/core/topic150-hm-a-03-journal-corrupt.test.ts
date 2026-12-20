@@ -68,9 +68,57 @@ describe("topic#150 HM-A-03 迁移 journal 损坏 fail-closed", () => {
         expect(saveCalls.some((c) => c.name === MEMBER_MIGRATION_JOURNAL_NAME)).toBe(false);
     });
 
-    it("真正不存在 journal 才返回 null（允许首次新建迁移）", async () => {
-        const { plugin } = makePlugin({});
-        const host = createMemberMigrationHost(plugin);
-        await expect(host.journalStore.load()).resolves.toBeNull();
+    it("非对象合法 JSON（[] / 标量 / 内核非 404 错误信封）一律 fail-closed，不写 journal 也不覆盖原文件", async () => {
+        const cases: Array<{ label: string; raw: unknown }> = [
+            { label: "顶层数组 []", raw: [] },
+            { label: "JSON 数组字符串 []", raw: "[]" },
+            { label: "非 JSON 字符串 text", raw: "text" },
+            { label: "JSON 标量字符串 \"text\"", raw: "\"text\"" },
+            { label: "数字 42", raw: 42 },
+            { label: "JSON 数字字符串 42", raw: "42" },
+            { label: "布尔 true", raw: true },
+            { label: "JSON 布尔字符串 true", raw: "true" },
+            { label: "内核错误信封 {code:500}", raw: { code: 500, msg: "x" } },
+            { label: "内核错误信封 JSON 字符串", raw: JSON.stringify({ code: 500, msg: "x" }) },
+            { label: "JSON null 字符串", raw: "null" },
+        ];
+        for (const { label, raw } of cases) {
+            const { plugin, store, saveCalls } = makePlugin({ [MEMBER_MIGRATION_JOURNAL_NAME]: raw });
+            const host = createMemberMigrationHost(plugin);
+            await expect(host.journalStore.load(), `${label}: load`).rejects.toBeInstanceOf(MemberMigrationJournalCorruptedError);
+            await expect(inspectMemberMigration(host), `${label}: inspect`).rejects.toMatchObject({ code: "MEMBER_MIGRATION_JOURNAL_CORRUPTED" });
+            await expect(executeMemberMigration(host, { confirmed: true }), `${label}: execute`).rejects.toMatchObject({ code: "MEMBER_MIGRATION_JOURNAL_CORRUPTED" });
+            await expect(rollbackMemberMigration(host), `${label}: rollback`).rejects.toMatchObject({ code: "MEMBER_MIGRATION_JOURNAL_CORRUPTED" });
+            expect(store.get(MEMBER_MIGRATION_JOURNAL_NAME), `${label}: 原值不改写`).toEqual(raw);
+            expect(saveCalls.some((c) => c.name === MEMBER_MIGRATION_JOURNAL_NAME), `${label}: 不写 journal`).toBe(false);
+        }
+    });
+
+    it("真正缺失/空文件/404 错误信封/not found 才返回 null（允许首次新建迁移）", async () => {
+        const missingValues: Array<{ label: string; raw: unknown }> = [
+            { label: "null", raw: null },
+            { label: "空字符串", raw: "" },
+            { label: "空白字符串", raw: "   " },
+            { label: "404 错误信封对象", raw: { code: 404, msg: "not found", data: null } },
+            { label: "404 错误信封 JSON 字符串", raw: JSON.stringify({ code: 404, msg: "not found", data: null }) },
+        ];
+        for (const { label, raw } of missingValues) {
+            const { plugin, store, saveCalls } = makePlugin(raw === null ? {} : { [MEMBER_MIGRATION_JOURNAL_NAME]: raw });
+            const host = createMemberMigrationHost(plugin);
+            await expect(host.journalStore.load(), `${label}: 应视为缺失`).resolves.toBeNull();
+            expect(saveCalls.some((c) => c.name === MEMBER_MIGRATION_JOURNAL_NAME), `${label}: 不写 journal`).toBe(false);
+            expect(store.has(`${MEMBER_MIGRATION_JOURNAL_NAME}.corrupted.json`), `${label}: 不应写损坏标记`).toBe(false);
+        }
+        // loadData 抛 not found 系错误（真实首装缺失）也返回 null
+        const saveCalls: Array<{ name: string }> = [];
+        const pluginMissing: any = {
+            settings: { dbRefs: {}, members: [] },
+            runtime: {},
+            loadData: async () => { throw new Error("not found"); },
+            saveData: async (name: string) => { saveCalls.push({ name }); },
+        };
+        const hostMissing = createMemberMigrationHost(pluginMissing);
+        await expect(hostMissing.journalStore.load()).resolves.toBeNull();
+        expect(saveCalls.some((c) => c.name === MEMBER_MIGRATION_JOURNAL_NAME)).toBe(false);
     });
 });

@@ -60,22 +60,59 @@ function looksLikeKernelErrorEnvelope(o: Record<string, unknown>): boolean {
  *  2. 部分内核把存储内容以原始字符串返回而非解析对象——先尝试 JSON 解析，
  *     解析出对象即合法数据直接采用；非对象标量按缺失处理；
  *  3. 只有"解析失败的字符串内容"（真写坏）与未知异常才落损坏标记。 */
-export async function loadDataSafe<T = unknown>(plugin: Plugin, name: string): Promise<{ data: T | null; corrupted: boolean; reason?: string }> {
+export interface LoadDataSafeOptions {
+    /** 区分“确认缺失”与“返回了非对象/非 404 错误信封但未损坏”的合法 JSON（供关键 journal 等 fail-closed 读取使用） */
+    strictShapes?: boolean;
+}
+
+export interface LoadDataSafeResult<T = unknown> {
+    data: T | null;
+    corrupted: boolean;
+    reason?: string;
+    /** strictShapes 下：确认文件缺失/空文件/404 找不到 */
+    missing?: boolean;
+    /** strictShapes 下：内容为合法 JSON 但不是 plain object（数组/标量/非 404 错误信封） */
+    invalidShape?: "non_object_json" | "kernel_error_envelope";
+}
+
+function isMissingKernelErrorEnvelope(o: Record<string, unknown>): boolean {
+    return o.code === 404;
+}
+
+export async function loadDataSafe<T = unknown>(plugin: Plugin, name: string, options?: LoadDataSafeOptions): Promise<LoadDataSafeResult<T>> {
+    const strict = options?.strictShapes === true;
+    const missingResult = (): LoadDataSafeResult<T> => (strict ? { data: null, corrupted: false, missing: true } : { data: null, corrupted: false });
+    const invalidShapeResult = (shape: "non_object_json" | "kernel_error_envelope", reason: string): LoadDataSafeResult<T> => {
+        if (strict) return { data: null, corrupted: false, invalidShape: shape, reason };
+        return { data: null, corrupted: false };
+    };
     try {
         const pluginData = (plugin as unknown as { data?: Record<string, unknown> })?.data;
         if (pluginData && typeof pluginData === "object" && Object.prototype.hasOwnProperty.call(pluginData, name)) {
             delete pluginData[name];
         }
         const data = await plugin.loadData(name);
-        if (data === null || data === undefined) return { data: null, corrupted: false };
-        if (isPlainObject(data) && looksLikeKernelErrorEnvelope(data)) return { data: null, corrupted: false };
+        if (data === null || data === undefined) return missingResult();
+        if (isPlainObject(data)) {
+            if (looksLikeKernelErrorEnvelope(data)) {
+                if (isMissingKernelErrorEnvelope(data)) return missingResult();
+                return invalidShapeResult("kernel_error_envelope", `kernel error envelope code ${String(data.code)}: ${String(data.msg)}`);
+            }
+            return { data: data as T, corrupted: false };
+        }
         if (typeof data === "string") {
             const t = data.trim();
-            if (t === "") return { data: null, corrupted: false };
+            if (t === "") return missingResult();
             try {
                 const parsed = JSON.parse(t);
-                if (isPlainObject(parsed) && looksLikeKernelErrorEnvelope(parsed)) return { data: null, corrupted: false };
-                return { data: (isPlainObject(parsed) ? parsed : null) as T | null, corrupted: false };
+                if (isPlainObject(parsed)) {
+                    if (looksLikeKernelErrorEnvelope(parsed)) {
+                        if (isMissingKernelErrorEnvelope(parsed)) return missingResult();
+                        return invalidShapeResult("kernel_error_envelope", `kernel error envelope code ${String(parsed.code)}: ${String(parsed.msg)}`);
+                    }
+                    return { data: parsed as T, corrupted: false };
+                }
+                return invalidShapeResult("non_object_json", `JSON root is ${parsed === null ? "null" : Array.isArray(parsed) ? "array" : typeof parsed}, expected object`);
             } catch {
                 // 非法 JSON 字符串 = 文件真被写坏——保留标记（原始文件不动，留给思源备份）
                 const reason = "non-JSON string content";
@@ -83,12 +120,11 @@ export async function loadDataSafe<T = unknown>(plugin: Plugin, name: string): P
                 return { data: null, corrupted: true, reason };
             }
         }
-        if (!isPlainObject(data)) return { data: null, corrupted: false };
-        return { data: data as T, corrupted: false };
+        return invalidShapeResult("non_object_json", `root value is ${Array.isArray(data) ? "array" : typeof data}, expected object`);
     } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         // 内核对缺失存储文件抛 not found 系错误——首次安装的正常路径，不是损坏
-        if (/not found|no such|missing|enoent|不存在/i.test(msg)) return { data: null, corrupted: false };
+        if (/not found|no such|missing|enoent|不存在/i.test(msg)) return missingResult();
         console.warn(`[LvHome] loadData(${name}) failed: ${msg}`);
         await backupCorruptMarker(plugin, name, msg);
         return { data: null, corrupted: true, reason: msg };

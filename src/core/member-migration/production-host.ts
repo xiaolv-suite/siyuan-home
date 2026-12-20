@@ -138,15 +138,16 @@ export function createMemberMigrationHost(plugin: Plugin): MemberMigrationHost {
 
     const journalStore: MigrationJournalStore = {
         load: async () => {
-            const { data, corrupted, reason } = await loadDataSafe(plugin, MEMBER_MIGRATION_JOURNAL_NAME);
+            const { data, corrupted, reason, invalidShape } = await loadDataSafe(plugin, MEMBER_MIGRATION_JOURNAL_NAME, { strictShapes: true });
+            if (invalidShape) {
+                // 合法 JSON 但非 plain object（[]/标量/非 404 内核错误信封）：不是“无日志”，必须 fail-closed 保留原证据
+                throw new MemberMigrationJournalCorruptedError(reason || invalidShape);
+            }
             if (corrupted) {
                 // 损坏日志 fail-closed：保留原 journal 证据（loadDataSafe 另写 .corrupted.json 标记），绝不返回 null 让引擎重建覆盖
                 throw new MemberMigrationJournalCorruptedError(reason || "corrupted root data");
             }
             if (data === null || data === undefined) return null;
-            if (!data || typeof data !== "object" || Array.isArray(data)) {
-                throw new MemberMigrationJournalCorruptedError("invalid journal payload");
-            }
             const journal = data as MemberMigrationJournal;
             if (journal.schemaVersion !== 1 || !journal.migrationId) {
                 throw new MemberMigrationJournalCorruptedError("invalid schemaVersion or migrationId");

@@ -187,6 +187,38 @@ describe("topic#150 HM-B-03 人脉桥统一 callBridgeOutcome", () => {
         });
     });
 
+    it("KIT-13 返工：联系选择框重叠搜索与连续保存人脉成员不再被单飞误拒", async () => {
+        setBridge({ searchPeople: vi.fn() });
+        const pendingSearchResolvers: Array<(v: any) => void> = [];
+        const searchSpy = vi.fn((keyword: string) => new Promise((resolve) => { pendingSearchResolvers.push(() => resolve([{ docId: `doc-${keyword}`, name: keyword }])); }));
+        setBridge({ searchPeople: searchSpy });
+        const p1 = searchContactsSafely("张");
+        const p2 = searchContactsSafely("张三");
+        await Promise.resolve(); await Promise.resolve();
+        expect(searchSpy).toHaveBeenCalledTimes(2);
+        pendingSearchResolvers.forEach((resolve) => resolve(undefined));
+        const [r1, r2] = await Promise.all([p1, p2]);
+        expect(r1.state).toBe("applied");
+        expect(r2.state).toBe("applied");
+        expect(r1.people).toEqual([{ docId: "doc-张", name: "张" }]);
+        expect(r2.people).toEqual([{ docId: "doc-张三", name: "张三" }]);
+
+        bindProof();
+        const saveResolvers: Array<() => void> = [];
+        const ensureSpy = vi.fn((name: string) => new Promise((resolve) => { saveResolvers.push(() => resolve({ docId: `doc-${name}`, name, created: true })); }));
+        setBridge({ ensurePerson: ensureSpy });
+        const s1 = ensureContactPersonSafely("甲");
+        const s2 = ensureContactPersonSafely("乙");
+        await Promise.resolve(); await Promise.resolve();
+        expect(ensureSpy).toHaveBeenCalledTimes(2);
+        saveResolvers.forEach((resolve) => resolve());
+        const [e1, e2] = await Promise.all([s1, s2]);
+        expect(e1.ok).toBe(true);
+        expect(e2.ok).toBe(true);
+        expect(e1.state).toBe("applied");
+        expect(e2.state).toBe("applied");
+    });
+
     it("源码守卫：人脉调用统一直走 callBridgeOutcome；member 保存不再直调 bridge.ensurePerson", () => {
         const contactSrc = fs.readFileSync(path.resolve(__dirname, "../../src/libs/contact-picker.ts"), "utf8");
         expect((contactSrc.match(/callBridgeOutcome</g) || []).length).toBeGreaterThanOrEqual(5);
@@ -195,6 +227,7 @@ describe("topic#150 HM-B-03 人脉桥统一 callBridgeOutcome", () => {
         expect((contactSrc.match(/timeoutMs: /g) || []).length).toBeGreaterThanOrEqual(5);
         expect(contactSrc).toContain("state === \"unavailable\"");
         expect(contactSrc).toContain("state === \"unsupported\"");
+        expect((contactSrc.match(/allowConcurrent:\s*true/g) || []).length).toBeGreaterThanOrEqual(5);
 
         const membersSrc = fs.readFileSync(path.resolve(__dirname, "../../src/panels/screens/members.svelte"), "utf8");
         expect(membersSrc).toContain("ensureContactPersonSafely(targetName)");

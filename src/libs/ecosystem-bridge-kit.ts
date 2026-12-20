@@ -1577,6 +1577,73 @@ function releaseBridgeInFlight(key: string): void {
     try { map.delete(key); } catch { /* ignore */ }
 }
 
+interface ActiveBridgeCallFrame {
+    id: string;
+    target: string;
+    targetPluginId: string;
+    callerId: string;
+    normalizedCallerId: string;
+    chain: string[];
+    hop: number;
+    at: number;
+}
+
+const BRIDGE_ACTIVE_FRAMES_MAX = 64;
+
+function getActiveBridgeFrames(): ActiveBridgeCallFrame[] {
+    const w = getBridgeGlobalWindow();
+    if (!w) return [];
+    try {
+        if (!Array.isArray(w.__LV_BRIDGE_ACTIVE_FRAMES__)) w.__LV_BRIDGE_ACTIVE_FRAMES__ = [];
+        const frames = w.__LV_BRIDGE_ACTIVE_FRAMES__ as ActiveBridgeCallFrame[];
+        const now = Date.now();
+        for (let i = frames.length - 1; i >= 0; i--) {
+            const frame = frames[i];
+            if (!frame || now - Number(frame.at || 0) > 120000) frames.splice(i, 1);
+        }
+        if (frames.length > BRIDGE_ACTIVE_FRAMES_MAX) frames.splice(0, frames.length - BRIDGE_ACTIVE_FRAMES_MAX);
+        return frames;
+    } catch { return []; }
+}
+
+/**
+ * KIT-13 返工：跨 bundle 共享的活动调用链归因（保守）。
+ * 仅当新调用的 caller 与某活动帧的目标插件相同且目标不同（排除同目标并发）时，
+ * 继承该帧的 chain 并 hop+1；若调用方显式传 callChain/hop 则优先显式值。
+ */
+function inferActiveBridgeContext(targetLabel: string, normalizedCallerId: string): { chain: string[]; hop: number } | null {
+    const isAnonymous = !normalizedCallerId || normalizedCallerId === "anonymous";
+    if (!isAnonymous && !normalizedCallerId) return null;
+    const frames = getActiveBridgeFrames();
+    for (let i = frames.length - 1; i >= 0; i--) {
+        const f = frames[i];
+        if (!f || f.target === targetLabel) continue;
+        if (isAnonymous || f.targetPluginId === normalizedCallerId) {
+            return {
+                chain: Array.isArray(f.chain) ? f.chain.slice() : [],
+                hop: Number.isFinite(Number(f.hop)) ? Number(f.hop) + 1 : 1,
+            };
+        }
+    }
+    return null;
+}
+
+function pushActiveBridgeFrame(frame: ActiveBridgeCallFrame): void {
+    const frames = getActiveBridgeFrames();
+    frames.push(frame);
+    if (frames.length > BRIDGE_ACTIVE_FRAMES_MAX) frames.splice(0, frames.length - BRIDGE_ACTIVE_FRAMES_MAX);
+}
+
+function removeActiveBridgeFrame(id: string): void {
+    try {
+        const w = getBridgeGlobalWindow();
+        const frames = w?.__LV_BRIDGE_ACTIVE_FRAMES__;
+        if (!Array.isArray(frames)) return;
+        const idx = frames.findIndex((f: ActiveBridgeCallFrame) => f && f.id === id);
+        if (idx >= 0) frames.splice(idx, 1);
+    } catch { /* ignore */ }
+}
+
 /** A write timeout ends the wait, not the operation. Consumers must reconcile unknown results. */
 export async function callBridgeOutcome<TBridge, TResult>(
     target: keyof typeof BRIDGE_ALIASES,
@@ -1586,15 +1653,19 @@ export async function callBridgeOutcome<TBridge, TResult>(
 ): Promise<BridgeCallOutcome<TResult>> {
     const timeoutMs = options.timeoutMs ?? 2500;
     const requiredList = (Array.isArray(requiredCapability) ? requiredCapability : [requiredCapability]).filter((cap): cap is string => typeof cap === "string" && cap.length > 0);
-    const baseChain = Array.isArray(options.callChain) ? options.callChain.slice() : [];
-    const hop = Number.isFinite(Number(options.hop)) ? Math.max(0, Math.floor(Number(options.hop))) : baseChain.length;
+    const targetLabel = String(target);
+    const callerId = String((options.callerProof as any)?.pluginId || options.callerPluginId || "anonymous");
+    const normalizedCallerId = normalizeBridgeActorId(callerId);
+    const hasExplicitChain = Array.isArray(options.callChain);
+    const hasExplicitHop = options.hop !== undefined && Number.isFinite(Number(options.hop));
+    const inferredContext = !hasExplicitChain && !hasExplicitHop ? inferActiveBridgeContext(targetLabel, normalizedCallerId) : null;
+    const baseChain = hasExplicitChain ? options.callChain!.slice() : (inferredContext?.chain ?? []);
+    const hop = hasExplicitHop ? Math.max(0, Math.floor(Number(options.hop))) : (inferredContext?.hop ?? (hasExplicitChain ? baseChain.length : 0));
     const maxHopsRaw = Number(options.maxHops);
     const maxHops = Number.isFinite(maxHopsRaw) ? Math.max(1, Math.floor(maxHopsRaw)) : 6;
-    const nextChain = [...baseChain, String(target)];
-    const callerId = String((options.callerProof as any)?.pluginId || options.callerPluginId || "anonymous");
+    const nextChain = [...baseChain, targetLabel];
     const capabilityKey = requiredList.slice().sort().join("|");
-    const inflightKey = `${callerId}|${String(target)}|${capabilityKey}`;
-    const targetLabel = String(target);
+    const inflightKey = `${callerId}|${targetLabel}|${capabilityKey}`;
     const capabilityLabel = requiredList.join(",");
     const rawOutcome = (state: BridgeCallOutcome<TResult>["state"], message?: string, code?: string): BridgeCallOutcome<TResult> => ({
         state,
@@ -1635,6 +1706,17 @@ export async function callBridgeOutcome<TBridge, TResult>(
                     ]);
                 } finally { if (timer !== undefined) clearTimeout(timer); }
             };
+            const activeFrameId = `bf_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+            pushActiveBridgeFrame({
+                id: activeFrameId,
+                target: targetLabel,
+                targetPluginId: BRIDGE_TARGET_TO_PLUGIN_ID[target] || targetLabel,
+                callerId,
+                normalizedCallerId,
+                chain: nextChain.slice(),
+                hop,
+                at: Date.now(),
+            });
             let bridge: TBridge | undefined;
             try {
                 bridge = getBridgeSafely<TBridge>(target);
@@ -1681,6 +1763,8 @@ export async function callBridgeOutcome<TBridge, TResult>(
                 }
             } catch {
                 result = rawOutcome("unavailable", "bridge-probe-failed", "bridge-probe-failed");
+            } finally {
+                removeActiveBridgeFrame(activeFrameId);
             }
         }
     } catch (error) {

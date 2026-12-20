@@ -67,6 +67,8 @@ export async function searchContactsSafely(keyword: string): Promise<ContactSear
             callerProof: getHomeBridgeCallerProof(),
             timeoutMs: CONTACTS_BRIDGE_TIMEOUT_MS,
             operationId: `home:contact-search:${keyword || "*"}`,
+            // 联系人选择框每次按键合法重叠，结果由调用方 seq 丢弃旧值；显式允许并发。
+            allowConcurrent: true,
         },
     );
     return {
@@ -105,6 +107,7 @@ export async function ensureContactPersonSafely(
             callerProof: getHomeBridgeCallerProof(),
             timeoutMs: CONTACTS_BRIDGE_TIMEOUT_MS,
             operationId: `home:ensure-person:${cleanName}`,
+            allowConcurrent: true,
         },
     );
     if (outcome.state === "applied" && outcome.data?.docId) {
@@ -150,6 +153,7 @@ export async function logContactInteractionSafely(options: {
             callerProof: getHomeBridgeCallerProof(),
             timeoutMs: CONTACTS_BRIDGE_TIMEOUT_MS,
             operationId: ref,
+            allowConcurrent: true,
         },
     );
     return outcome.state === "applied" && outcome.data === true;
@@ -236,6 +240,7 @@ export async function syncFavorExchangeSafely(options: {
                     callerProof,
                     timeoutMs: CONTACTS_BRIDGE_TIMEOUT_MS,
                     operationId: `${externalRef}:exchange`,
+                    allowConcurrent: true,
                 },
             );
             if (outcome.state === "applied" && outcome.data?.accepted) {
@@ -269,6 +274,7 @@ export async function syncFavorExchangeSafely(options: {
                     callerProof,
                     timeoutMs: CONTACTS_BRIDGE_TIMEOUT_MS,
                     operationId: `${externalRef}:interaction`,
+                    allowConcurrent: true,
                 },
             );
             if (inter.state === "applied" && inter.data === true) {

@@ -6,6 +6,7 @@
 import { escapeHtml, openModalShell } from "./modal-shell";
 import { STANDARD_BUDGET_CATEGORIES } from "./household-finance";
 import { saveSettings } from "./settings";
+import { dispatchSettingsReplaced } from "./settings-events";
 
 export function resolveBudgetCategoryLabel(category: string, t: (k: string) => string): string {
     const fieldKey = `field.category.opt.${category}`;
@@ -156,9 +157,7 @@ export function openBudgetLimitConfigDialog(opts: OpenBudgetLimitConfigOptions):
             plugin.settings.budgetLimits = nextLimits;
             await saveSettings(plugin, plugin.settings);
             plugin.emitHubChanged?.();
-            if (typeof window !== "undefined") {
-                window.dispatchEvent(new CustomEvent("siyuan-home:settings-replaced", { detail: { plugin, settings: plugin.settings } }));
-            }
+            dispatchSettingsReplaced(plugin, ["budgetLimits"]);
             shell.close();
             showMessageFn(t("budget.saved"), 2500, "info");
             if (onSaved) await onSaved(nextLimits);

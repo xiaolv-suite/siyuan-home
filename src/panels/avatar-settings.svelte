@@ -2,6 +2,7 @@
     import { onDestroy, onMount, tick } from "svelte";
     import { confirm } from "@/libs/dialog";
     import { saveSettings } from "@/core/settings";
+import { SETTINGS_REPLACED_EVENT } from "@/core/settings-events";
     import { AVATAR_IMAGE_LIMIT, AVATAR_PRESETS, DEFAULT_AVATAR, normalizeAvatarImage, normalizeAvatarText } from "@/core/avatar";
     import UiIcon from "@/ui/icon.svelte";
     import type { HomeSettings } from "@/types";
@@ -51,15 +52,15 @@
 
     onMount(() => {
         const onSettingsReplaced = (event: Event) => {
-            const detail = (event as CustomEvent<{ plugin?: HomePluginLike; settings?: HomeSettings }>).detail;
-            if (detail?.plugin !== plugin || !detail.settings) return;
-            avatarText = normalizeAvatarText(detail.settings.avatar);
-            avatarImage = normalizeAvatarImage(detail.settings.avatarImage);
+            const detail = (event as CustomEvent<{ plugin?: HomePluginLike }>).detail;
+            if (detail?.plugin !== plugin || !plugin.settings) return;
+            avatarText = normalizeAvatarText(plugin.settings.avatar);
+            avatarImage = normalizeAvatarImage(plugin.settings.avatarImage);
             avatarImageFailed = false;
             customText = presetLabels[avatarText] ? "" : avatarText;
         };
-        window.addEventListener("siyuan-home:settings-replaced", onSettingsReplaced);
-        return () => window.removeEventListener("siyuan-home:settings-replaced", onSettingsReplaced);
+        window.addEventListener(SETTINGS_REPLACED_EVENT, onSettingsReplaced);
+        return () => window.removeEventListener(SETTINGS_REPLACED_EVENT, onSettingsReplaced);
     });
 
     function openSettings() {

@@ -7,6 +7,7 @@
     import { annotateNotebookOptions, type AnnotatedNotebookOption } from "@/core/encrypted-notebook";
     import { MODULE_GROUPS, modulesByGroup } from "@/core/modules";
     import { newMember, saveSettings, normalizeCheckinBindings } from "@/core/settings";
+import { changedSettingsKeys, dispatchSettingsReplaced } from "@/core/settings-events";
     import type { ProvisioningReport } from "@/core/provisioner";
     import type { HomeSettings, FamilyMember, CheckinBinding } from "@/types";
     import { formatLocalDateTime } from "@/core/date-display";
@@ -214,7 +215,7 @@
         }
         syncDraftFromSettings(next);
         savedTick += 1;
-        window.dispatchEvent(new CustomEvent("siyuan-home:settings-replaced", { detail: { plugin, settings: next } }));
+        dispatchSettingsReplaced(plugin, changedSettingsKeys(previous, next));
     }
 
     /** 草稿是否偏离已保存设置（footer 徽章；四种生效参数全部覆盖） */

@@ -58,25 +58,26 @@ import { calculateSchoolingStage as __v210 } from "@/core/schooling";
 import { canonicalSelectValue as __v211, selectDisplayValue as __v212, shouldSyncComboboxInput as __v213 } from "@/core/select-options";
 import { beginPluginSelfWrite as __v214, endPluginSelfWrite as __v215 } from "@/core/self-write-guard";
 import { loadDataSafe as __v216, newMember as __v217, normalizeCheckinBindings as __v218, normalizeImportedSettings as __v219, saveSettings as __v220 } from "@/core/settings";
-import { setHomeSheetLayer as __v221 } from "@/core/sheet-layer";
-import { AvEncryptionBoundaryError as __v222, KernelError as __v223, MAX_AV_BATCH_SIZE as __v224, RowIdentityPendingError as __v225, addDetachedRow as __v226, appendAttributeViewDetachedBlocksWithValues as __v227, appendBlockDom as __v228, assertAvRefBound as __v229, batchReplaceAttributeViewBlocks as __v230, batchSetBlockAttrs as __v231, buildPrimaryBlockCell as __v232, createDocWithMd as __v233, deleteBlock as __v234, getAttributeViewKeysByAvID as __v235, getBlockDOM as __v236, getBlockKramdown as __v237, getFileText as __v238, idempotentAppendDetachedRows as __v239, isWriteResultUnknown as __v240, listNotebooks as __v241, newSiYuanId as __v242, putFileText as __v243, removeDoc as __v244, removeLedgerRows as __v245, renderLedgerAll as __v246, setBlockAttrs as __v247, setCellResilient as __v248, sql as __v249, uploadAsset as __v250, validateAvRowCells as __v251 } from "@/core/siyuan";
-import { formatUserKernelError as __v252, isWriteResultUnknown as __v253, post as __v254 } from "@/core/siyuan-transport";
-import { childLabel as __v255, listStudyChildren as __v256, resolveStudyChild as __v257 } from "@/core/study/study-context";
-import { consumeStudyTarget as __v258 } from "@/core/study/study-target";
-import { restoreTrashItem as __v259 } from "@/core/trash";
-import { sanitizeHomeSettingsForBackup as __v260 } from "@/core/vault-adapter";
-import { calculateMaintenanceStats as __v261, calculateVehicleCostSummary as __v262, computeNextMaintenancePlan as __v263 } from "@/core/vehicle";
-import { syncVehicleSummaryToAv as __v264 } from "@/core/vehicle-summary-sync";
-import { assessBloodGlucose as __v265, assessBloodPressure as __v266, assessTemperature as __v267, resolveDefaultVitalMember as __v268 } from "@/core/vitals";
-import { sendWebhook as __v269 } from "@/core/webhook";
-import { getContactsBridge as __v270, openContactPicker as __v271 } from "@/libs/contact-picker";
-import { confirm as __v272 } from "@/libs/dialog";
-import { readExamMockScores as __v273 } from "@/libs/ecosystem-bridge-kit";
-import { withPreMigrationSnapshot as __v274 } from "@/libs/lv-en-wire";
-import { lvSnapshotVault as __v275, lvSurfaceStack as __v276 } from "@/libs/lv-notice-kit";
-import { homeNotify as __v277, lvBackup as __v278, lvEcosystem as __v279, lvLaunchpad as __v280, lvNotify as __v281, lvSurfaceStack as __v282, lvTicker as __v283, showMessage as __v284 } from "@/libs/notice";
-import { panelSession as __v285 } from "@/panels/panel-session";
-import { SIYUAN_NATIVE_ICON_MAP as __v286, UI_ICON_PATHS as __v287, uiIcon as __v288 } from "@/ui/icons";
+import { changedSettingsKeys as __v221, dispatchSettingsReplaced as __v222 } from "@/core/settings-events";
+import { setHomeSheetLayer as __v223 } from "@/core/sheet-layer";
+import { AvEncryptionBoundaryError as __v224, KernelError as __v225, MAX_AV_BATCH_SIZE as __v226, RowIdentityPendingError as __v227, addDetachedRow as __v228, appendAttributeViewDetachedBlocksWithValues as __v229, appendBlockDom as __v230, assertAvRefBound as __v231, batchReplaceAttributeViewBlocks as __v232, batchSetBlockAttrs as __v233, buildPrimaryBlockCell as __v234, createDocWithMd as __v235, deleteBlock as __v236, getAttributeViewKeysByAvID as __v237, getBlockDOM as __v238, getBlockKramdown as __v239, getFileText as __v240, idempotentAppendDetachedRows as __v241, isWriteResultUnknown as __v242, listNotebooks as __v243, newSiYuanId as __v244, putFileText as __v245, removeDoc as __v246, removeLedgerRows as __v247, renderLedgerAll as __v248, setBlockAttrs as __v249, setCellResilient as __v250, sql as __v251, sqlAll as __v252, uploadAsset as __v253, validateAvRowCells as __v254 } from "@/core/siyuan";
+import { formatUserKernelError as __v255, isWriteResultUnknown as __v256, post as __v257 } from "@/core/siyuan-transport";
+import { childLabel as __v258, listStudyChildren as __v259, resolveStudyChild as __v260 } from "@/core/study/study-context";
+import { consumeStudyTarget as __v261 } from "@/core/study/study-target";
+import { restoreTrashItem as __v262 } from "@/core/trash";
+import { sanitizeHomeSettingsForBackup as __v263 } from "@/core/vault-adapter";
+import { calculateMaintenanceStats as __v264, calculateVehicleCostSummary as __v265, computeNextMaintenancePlan as __v266 } from "@/core/vehicle";
+import { syncVehicleSummaryToAv as __v267 } from "@/core/vehicle-summary-sync";
+import { assessBloodGlucose as __v268, assessBloodPressure as __v269, assessTemperature as __v270, resolveDefaultVitalMember as __v271 } from "@/core/vitals";
+import { sendWebhook as __v272 } from "@/core/webhook";
+import { getContactsBridge as __v273, openContactPicker as __v274 } from "@/libs/contact-picker";
+import { confirm as __v275 } from "@/libs/dialog";
+import { readExamMockScores as __v276 } from "@/libs/ecosystem-bridge-kit";
+import { withPreMigrationSnapshot as __v277 } from "@/libs/lv-en-wire";
+import { lvSnapshotVault as __v278, lvSurfaceStack as __v279 } from "@/libs/lv-notice-kit";
+import { homeNotify as __v280, lvBackup as __v281, lvEcosystem as __v282, lvLaunchpad as __v283, lvNotify as __v284, lvSurfaceStack as __v285, lvTicker as __v286, showMessage as __v287 } from "@/libs/notice";
+import { panelSession as __v288 } from "@/panels/panel-session";
+import { SIYUAN_NATIVE_ICON_MAP as __v289, UI_ICON_PATHS as __v290, uiIcon as __v291 } from "@/ui/icons";
 
 const MODULES: Record<string, Record<string, unknown>> = {
     "__LVH_pkg_siyuan": { "Dialog": __v0 },
@@ -135,25 +136,26 @@ const MODULES: Record<string, Record<string, unknown>> = {
     "__LVH_src_core_select_options": { "canonicalSelectValue": __v211, "selectDisplayValue": __v212, "shouldSyncComboboxInput": __v213 },
     "__LVH_src_core_self_write_guard": { "beginPluginSelfWrite": __v214, "endPluginSelfWrite": __v215 },
     "__LVH_src_core_settings": { "loadDataSafe": __v216, "newMember": __v217, "normalizeCheckinBindings": __v218, "normalizeImportedSettings": __v219, "saveSettings": __v220 },
-    "__LVH_src_core_sheet_layer": { "setHomeSheetLayer": __v221 },
-    "__LVH_src_core_siyuan": { "AvEncryptionBoundaryError": __v222, "KernelError": __v223, "MAX_AV_BATCH_SIZE": __v224, "RowIdentityPendingError": __v225, "addDetachedRow": __v226, "appendAttributeViewDetachedBlocksWithValues": __v227, "appendBlockDom": __v228, "assertAvRefBound": __v229, "batchReplaceAttributeViewBlocks": __v230, "batchSetBlockAttrs": __v231, "buildPrimaryBlockCell": __v232, "createDocWithMd": __v233, "deleteBlock": __v234, "getAttributeViewKeysByAvID": __v235, "getBlockDOM": __v236, "getBlockKramdown": __v237, "getFileText": __v238, "idempotentAppendDetachedRows": __v239, "isWriteResultUnknown": __v240, "listNotebooks": __v241, "newSiYuanId": __v242, "putFileText": __v243, "removeDoc": __v244, "removeLedgerRows": __v245, "renderLedgerAll": __v246, "setBlockAttrs": __v247, "setCellResilient": __v248, "sql": __v249, "uploadAsset": __v250, "validateAvRowCells": __v251 },
-    "__LVH_src_core_siyuan_transport": { "formatUserKernelError": __v252, "isWriteResultUnknown": __v253, "post": __v254 },
-    "__LVH_src_core_study_study_context": { "childLabel": __v255, "listStudyChildren": __v256, "resolveStudyChild": __v257 },
-    "__LVH_src_core_study_study_target": { "consumeStudyTarget": __v258 },
-    "__LVH_src_core_trash": { "restoreTrashItem": __v259 },
-    "__LVH_src_core_vault_adapter": { "sanitizeHomeSettingsForBackup": __v260 },
-    "__LVH_src_core_vehicle": { "calculateMaintenanceStats": __v261, "calculateVehicleCostSummary": __v262, "computeNextMaintenancePlan": __v263 },
-    "__LVH_src_core_vehicle_summary_sync": { "syncVehicleSummaryToAv": __v264 },
-    "__LVH_src_core_vitals": { "assessBloodGlucose": __v265, "assessBloodPressure": __v266, "assessTemperature": __v267, "resolveDefaultVitalMember": __v268 },
-    "__LVH_src_core_webhook": { "sendWebhook": __v269 },
-    "__LVH_src_libs_contact_picker": { "getContactsBridge": __v270, "openContactPicker": __v271 },
-    "__LVH_src_libs_dialog": { "confirm": __v272 },
-    "__LVH_src_libs_ecosystem_bridge_kit": { "readExamMockScores": __v273 },
-    "__LVH_src_libs_lv_en_wire": { "withPreMigrationSnapshot": __v274 },
-    "__LVH_src_libs_lv_notice_kit": { "lvSnapshotVault": __v275, "lvSurfaceStack": __v276 },
-    "__LVH_src_libs_notice": { "homeNotify": __v277, "lvBackup": __v278, "lvEcosystem": __v279, "lvLaunchpad": __v280, "lvNotify": __v281, "lvSurfaceStack": __v282, "lvTicker": __v283, "showMessage": __v284 },
-    "__LVH_src_panels_panel_session": { "panelSession": __v285 },
-    "__LVH_src_ui_icons": { "SIYUAN_NATIVE_ICON_MAP": __v286, "UI_ICON_PATHS": __v287, "uiIcon": __v288 },
+    "__LVH_src_core_settings_events": { "changedSettingsKeys": __v221, "dispatchSettingsReplaced": __v222 },
+    "__LVH_src_core_sheet_layer": { "setHomeSheetLayer": __v223 },
+    "__LVH_src_core_siyuan": { "AvEncryptionBoundaryError": __v224, "KernelError": __v225, "MAX_AV_BATCH_SIZE": __v226, "RowIdentityPendingError": __v227, "addDetachedRow": __v228, "appendAttributeViewDetachedBlocksWithValues": __v229, "appendBlockDom": __v230, "assertAvRefBound": __v231, "batchReplaceAttributeViewBlocks": __v232, "batchSetBlockAttrs": __v233, "buildPrimaryBlockCell": __v234, "createDocWithMd": __v235, "deleteBlock": __v236, "getAttributeViewKeysByAvID": __v237, "getBlockDOM": __v238, "getBlockKramdown": __v239, "getFileText": __v240, "idempotentAppendDetachedRows": __v241, "isWriteResultUnknown": __v242, "listNotebooks": __v243, "newSiYuanId": __v244, "putFileText": __v245, "removeDoc": __v246, "removeLedgerRows": __v247, "renderLedgerAll": __v248, "setBlockAttrs": __v249, "setCellResilient": __v250, "sql": __v251, "sqlAll": __v252, "uploadAsset": __v253, "validateAvRowCells": __v254 },
+    "__LVH_src_core_siyuan_transport": { "formatUserKernelError": __v255, "isWriteResultUnknown": __v256, "post": __v257 },
+    "__LVH_src_core_study_study_context": { "childLabel": __v258, "listStudyChildren": __v259, "resolveStudyChild": __v260 },
+    "__LVH_src_core_study_study_target": { "consumeStudyTarget": __v261 },
+    "__LVH_src_core_trash": { "restoreTrashItem": __v262 },
+    "__LVH_src_core_vault_adapter": { "sanitizeHomeSettingsForBackup": __v263 },
+    "__LVH_src_core_vehicle": { "calculateMaintenanceStats": __v264, "calculateVehicleCostSummary": __v265, "computeNextMaintenancePlan": __v266 },
+    "__LVH_src_core_vehicle_summary_sync": { "syncVehicleSummaryToAv": __v267 },
+    "__LVH_src_core_vitals": { "assessBloodGlucose": __v268, "assessBloodPressure": __v269, "assessTemperature": __v270, "resolveDefaultVitalMember": __v271 },
+    "__LVH_src_core_webhook": { "sendWebhook": __v272 },
+    "__LVH_src_libs_contact_picker": { "getContactsBridge": __v273, "openContactPicker": __v274 },
+    "__LVH_src_libs_dialog": { "confirm": __v275 },
+    "__LVH_src_libs_ecosystem_bridge_kit": { "readExamMockScores": __v276 },
+    "__LVH_src_libs_lv_en_wire": { "withPreMigrationSnapshot": __v277 },
+    "__LVH_src_libs_lv_notice_kit": { "lvSnapshotVault": __v278, "lvSurfaceStack": __v279 },
+    "__LVH_src_libs_notice": { "homeNotify": __v280, "lvBackup": __v281, "lvEcosystem": __v282, "lvLaunchpad": __v283, "lvNotify": __v284, "lvSurfaceStack": __v285, "lvTicker": __v286, "showMessage": __v287 },
+    "__LVH_src_panels_panel_session": { "panelSession": __v288 },
+    "__LVH_src_ui_icons": { "SIYUAN_NATIVE_ICON_MAP": __v289, "UI_ICON_PATHS": __v290, "uiIcon": __v291 },
 };
 
 export function installHomeChunkHost(target?: unknown): void {

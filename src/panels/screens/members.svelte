@@ -10,7 +10,7 @@
     import { saveRuntime } from "@/core/hub/runtime";
     import { solarToLunarParts } from "@/core/hub/lunar-lazy";
     import { parseDate } from "@/core/hub/rule";
-    import { openContactPicker, getContactsBridge } from "@/libs/contact-picker";
+    import { openContactPicker, getContactsBridge, ensureContactPersonSafely } from "@/libs/contact-picker";
     import MemberFormEditor from "./member-form-editor.svelte";
     import MemberCard from "./member-card.svelte";
     import MembersHeader from "./members-header.svelte";
@@ -605,14 +605,14 @@
         const savedMember = [...(plugin.settings.members ?? [])].reverse().find((m) => m.name.trim() === targetName);
         const returnToStudy = studyOnboarding && savedMember?.role === "child";
         if (studyOnboarding) studyOnboarding = false;
-        const bridge = getContactsBridge();
-        if (bridge?.ensurePerson && targetName) {
+        // HM-B-03：统一走 callBridgeOutcome（超时/能力校验/调用方凭证），按 state 分支优雅降级不阻断成员保存
+        if (targetName) {
             try {
-                const person = await bridge.ensurePerson(targetName);
-                if (person?.docId) {
+                const linked = await ensureContactPersonSafely(targetName);
+                if (linked.state === "applied" && linked.person?.docId) {
                     const target = (plugin.settings.members ?? []).find((m: any) => m.name.trim() === targetName);
                     if (target && !target.contactSnapshot) {
-                        target.contactSnapshot = `${person.name} [${person.docId}]`;
+                        target.contactSnapshot = `${linked.person.name} [${linked.person.docId}]`;
                         const { saveSettings } = await import("@/core/settings");
                         await saveSettings(plugin as any, plugin.settings);
                     }

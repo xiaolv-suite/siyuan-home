@@ -1,5 +1,21 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
+import { initHomeBridgeCallerProof, clearHomeBridgeCallerProof } from "@/core/bridge-caller-proof";
 import { syncFavorExchangeSafely } from "@/libs/contact-picker";
+
+let proofPlugin: any;
+function bindHomeCallerProof() {
+    (globalThis as any).window = globalThis;
+    proofPlugin = { name: "siyuan-home", loadData: async () => null, saveData: async () => undefined };
+    (globalThis as any).siyuan = { ws: { app: { plugins: [proofPlugin] } } };
+    initHomeBridgeCallerProof(proofPlugin);
+}
+function clearHomeCallerProof() {
+    if (proofPlugin) {
+        clearHomeBridgeCallerProof(proofPlugin);
+        proofPlugin = undefined;
+    }
+    delete (globalThis as any).siyuan;
+}
 
 describe("contacts-interop (成员页面与小驴人脉生态互通与优雅降级)", () => {
     it("当装有小驴人脉时，保存成员自动双向触发 ensurePerson 关联", async () => {
@@ -61,8 +77,8 @@ describe("contacts-interop (成员页面与小驴人脉生态互通与优雅降�
         });
         expect(resNoBridge).toBe(false);
 
-        // 2. 模拟宿主有桥对象时的互动写入
-        (globalThis as any).window = globalThis;
+        // 2. 模拟宿主有桥对象时的互动写入（写入需可信调用方凭证）
+        bindHomeCallerProof();
         const mockRecordInteraction = vi.fn().mockResolvedValue({ recorded: 1, complete: true });
         (globalThis as any).siyuanContacts = {
             recordInteraction: mockRecordInteraction,
@@ -81,6 +97,7 @@ describe("contacts-interop (成员页面与小驴人脉生态互通与优雅降�
             ref: "home:ledger:row-1",
         });
 
+        clearHomeCallerProof();
         delete (globalThis as any).siyuanContacts;
         delete (globalThis as any).window;
     });
@@ -88,6 +105,7 @@ describe("contacts-interop (成员页面与小驴人脉生态互通与优雅降�
 
 describe("syncFavorExchangeSafely 与小驴人脉 recordExchange 运行时契约适配", () => {
     afterEach(() => {
+        clearHomeCallerProof();
         vi.restoreAllMocks();
         delete (globalThis as any).LvContacts;
         delete (globalThis as any).siyuanContacts;
@@ -165,7 +183,7 @@ describe("syncFavorExchangeSafely 与小驴人脉 recordExchange 运行时契约
     }
 
     it("payload 可直接被小驴人脉实现接受：in/out -> receivable/payable，补齐 description 与 occurredOn，并归一处理 recorded/record 幂等返回", async () => {
-        (globalThis as any).window = globalThis;
+        bindHomeCallerProof();
         const mock = createContactsCompatibleMockBridge("20261128120000-docp001", "陈敏");
         (globalThis as any).LvContacts = mock.bridge;
 
@@ -238,7 +256,7 @@ describe("syncFavorExchangeSafely 与小驴人脉 recordExchange 运行时契约
     });
 
     it("兼容 legacy { ok: true, id } 返回与 { ok: false }/无 record 失败回退", async () => {
-        (globalThis as any).window = globalThis;
+        bindHomeCallerProof();
         const recordInteraction = vi.fn().mockResolvedValue({ recorded: 1, complete: true });
 
         // legacy { ok: true }
@@ -303,7 +321,7 @@ describe("syncFavorExchangeSafely 与小驴人脉 recordExchange 运行时契约
     });
 
     it("旧版人脉仅提供 recordInteraction 时保持平滑回退与 externalRef 幂等语义", async () => {
-        (globalThis as any).window = globalThis;
+        bindHomeCallerProof();
         const recordInteraction = vi.fn().mockResolvedValue({ recorded: 1, complete: true });
         (globalThis as any).LvContacts = {
             ensurePerson: vi.fn().mockResolvedValue({ docId: "doc-old-1", name: "韩梅梅", created: false }),

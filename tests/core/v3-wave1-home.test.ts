@@ -26,6 +26,7 @@ import { MembersProvider, NumericRuleProvider, SchemaLedgerProvider } from "@/co
 import { CHORES_SCHEMA, MEDICINE_SCHEMA, VEHICLES_SCHEMA } from "@/core/schema";
 import { computeNextMaintenancePlan } from "@/core/vehicle";
 import { syncFavorExchangeSafely } from "@/libs/contact-picker";
+import { initHomeBridgeCallerProof, clearHomeBridgeCallerProof } from "@/core/bridge-caller-proof";
 import { setTransport } from "@/core/siyuan";
 import type { HomeSettings, Reminder } from "@/types";
 
@@ -425,6 +426,9 @@ describe("Wave 1 小驴管家第三版深度优化全量专项回归", () => {
 
     it("6. 跨插件人情幂等桥接与绑定人脉成员生日去重开关", async () => {
         (globalThis as any).window = globalThis;
+        const proofPlugin = { name: "siyuan-home", loadData: async () => null, saveData: async () => undefined };
+        (globalThis as any).siyuan = { ws: { app: { plugins: [proofPlugin] } } };
+        initHomeBridgeCallerProof(proofPlugin);
         const recordExchange = vi.fn().mockResolvedValue({
             recorded: true,
             record: { id: "20261128000000-ex00001", externalRef: "favor:row-fav-1" },
@@ -435,15 +439,21 @@ describe("Wave 1 小驴管家第三版深度优化全量专项回归", () => {
             recordInteraction: vi.fn(),
         };
 
-        const res = await syncFavorExchangeSafely({
-            personRaw: "陈敏 [doc-p1]",
-            direction: "out",
-            amount: 800,
-            category: "wedding",
-            date: "2026-11-28",
-            note: "新婚随礼",
-            externalRef: "favor:row-fav-1",
-        });
+        let res: any;
+        try {
+            res = await syncFavorExchangeSafely({
+                personRaw: "陈敏 [doc-p1]",
+                direction: "out",
+                amount: 800,
+                category: "wedding",
+                date: "2026-11-28",
+                note: "新婚随礼",
+                externalRef: "favor:row-fav-1",
+            });
+        } finally {
+            clearHomeBridgeCallerProof(proofPlugin);
+            delete (globalThis as any).siyuan;
+        }
         expect(res).toEqual({ ok: true, mode: "exchange", personDocId: "doc-p1", personName: "陈敏" });
         expect(recordExchange).toHaveBeenCalledWith(expect.objectContaining({
             personDocId: "doc-p1",

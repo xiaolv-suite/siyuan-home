@@ -1,7 +1,7 @@
 /**
  * H1b：S0–S5 无损迁移引擎单测（正/负各一），以及 IdRemapTable 四处联动。
  */
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import type { HomeSettings } from "@/types";
 import type { HubRuntime } from "@/core/hub/runtime-types";
 import type { RowLogs } from "@/core/rowlog";
@@ -13,6 +13,7 @@ import {
     inspectMemberMigration,
     rollbackMemberMigration,
 } from "@/core/member-migration/engine";
+import { MemberMigrationBusyError, withMemberMigrationLock } from "@/core/member-migration/lock";
 import { MIGRATION_BACKUP_ROOT } from "@/core/member-migration/snapshot";
 
 interface FakeAv {
@@ -666,5 +667,64 @@ describe("GJ2 非成员关联：换证链影响预览 / 失效 / 跨库 / 循环
             }
             await expect(executeMemberMigration(host, { confirmed: true }), target).rejects.toThrow(/MIGRATION-SNAPSHOT-FAILED/);
         }
+    });
+
+    it("HM-A-07 跨窗口锁被占用时 execute/rollback 立即被拒且不写 journal", async () => {
+        const held = new Set<string>();
+        const fakeLocks = {
+            request: async (name: string, _options: any, cb: (lock: { name: string } | null) => Promise<unknown>) => {
+                if (held.has(name)) return cb(null);
+                held.add(name);
+                try {
+                    return await cb({ name });
+                } finally {
+                    held.delete(name);
+                }
+            },
+        };
+        vi.stubGlobal("navigator", { locks: fakeLocks });
+        let release!: () => void;
+        const gate = new Promise<void>((resolve) => { release = resolve; });
+        const blocker = withMemberMigrationLock(async () => { await gate; });
+        try {
+            const host = new FakeHost();
+            await expect(executeMemberMigration(host, { confirmed: true })).rejects.toBeInstanceOf(MemberMigrationBusyError);
+            await expect(rollbackMemberMigration(host)).rejects.toBeInstanceOf(MemberMigrationBusyError);
+            expect(host.journal).toBeNull();
+            expect(host.files.has(`${host.storageRoot}/member-migration-journal.json`)).toBe(false);
+        } finally {
+            release();
+            await blocker.catch(() => undefined);
+            vi.unstubAllGlobals();
+        }
+    });
+
+    it("HM-A-07 rollback 全程保持 journal lock，rolled_back 终态才释放", async () => {
+        const host = new FakeHost();
+        await executeMemberMigration(host, { confirmed: true });
+        const saves: Array<{ phase: string; lock?: { owner: string; leaseExpiresAt: string } }> = [];
+        const originalSave = host.journalStore.save;
+        host.journalStore.save = async (journal: MemberMigrationJournal) => {
+            saves.push({ phase: journal.phase, lock: journal.lock ? { ...journal.lock } : undefined });
+            await originalSave(journal);
+        };
+        const rollback = await rollbackMemberMigration(host);
+        expect(rollback.phase).toBe("rolled_back");
+        const rolling = saves.find((s) => s.phase === "rolling_back");
+        expect(rolling?.lock?.owner).toBe("device-A");
+        expect(rolling?.lock?.leaseExpiresAt).toBeTruthy();
+        const final = saves.filter((s) => s.phase === "rolled_back").at(-1);
+        expect(final).toBeTruthy();
+        expect(final?.lock).toBeUndefined();
+        expect(host.journal?.lock).toBeUndefined();
+    });
+
+    it("HM-A-07 执行失败释放 journal lock，随后重试可继续", async () => {
+        const host = new FakeHost();
+        await expect(executeMemberMigration(host, { confirmed: true, abortAfterPhase: "applying_relations" })).rejects.toThrow(/SIMULATED-ABORT/);
+        expect(host.journal?.phase === "rolled_back" || host.journal?.phase === "committed").toBe(false);
+        expect(host.journal?.lock).toBeUndefined();
+        const resumed = await executeMemberMigration(host, { confirmed: true });
+        expect(resumed.phase).toBe("committed");
     });
 });

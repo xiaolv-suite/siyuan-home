@@ -26,6 +26,7 @@ import {
     type MemberMoveRecord,
     type RelationRewriteRecord,
 } from "./journal";
+import { withMemberMigrationLock } from "./lock";
 import {
     buildMemberMigrationPlan,
     filterMemberMigrationPlan,
@@ -633,7 +634,7 @@ export async function executeMemberMigration(
     if (!options.confirmed) {
         throw new Error("成员迁移需要先看 Dry-Run 预览并显式确认（S1 → S2 闸门），已 0 修改");
     }
-    return runExclusive(async () => {
+    return runExclusive(() => withMemberMigrationLock(async () => {
         let journal = await host.journalStore.load();
         if (journal?.phase === "committed" && !isArchiveExpired(journal, host.now())) {
             throw new Error("本次迁移已完成；如需重做，请先在设置页回滚");
@@ -739,6 +740,7 @@ export async function executeMemberMigration(
         if (lockError) throw new Error(lockError);
         journal = await saveJournal(host, journal, withJournalLock(journal, owner, host.now()));
 
+        try {
         const remapById = () => new Map(journal!.remaps.map((entry) => [entry.oldId, entry.newId]));
         let copiedRows = 0;
         let rewrittenCells = 0;
@@ -1063,7 +1065,16 @@ export async function executeMemberMigration(
             mergedDuplicateCells,
             verification,
         };
-    });
+        } catch (err) {
+            // 执行失败时尽力释放持久化 journal 锁（Web Lock 由 API 在回调 reject 后自动释放）
+            try {
+                if (journal && !isTerminalPhase(journal.phase)) {
+                    await saveJournal(host, journal, { lock: undefined });
+                }
+            } catch { /* 保留原始错误 */ }
+            throw err;
+        }
+    }));
 }
 
 async function verifyMemberMigration(
@@ -1322,7 +1333,7 @@ export interface RollbackMemberMigrationResult {
 export async function rollbackMemberMigration(
     host: MemberMigrationHost,
 ): Promise<RollbackMemberMigrationResult> {
-    return runExclusive(async () => {
+    return runExclusive(() => withMemberMigrationLock(async () => {
         const journal = await host.journalStore.load();
         if (!journal) throw new Error("没有可回滚的成员迁移日志");
         if (journal.phase === "rolled_back") throw new Error("该迁移已经回滚过");
@@ -1333,9 +1344,14 @@ export async function rollbackMemberMigration(
             throw new Error("该迁移已超过 30 天归档期，旧 AV/重复列已转为长期只读保留，无法再一键回滚");
         }
         await loadAndVerifyMigrationSnapshot(host.snapshotIo, journal.backupPath, journal.migrationId);
-        const lockError = acquireJournalLock(journal, host.deviceId() || "local", host.now());
+        const owner = host.deviceId() || "local";
+        const lockError = acquireJournalLock(journal, owner, host.now());
         if (lockError) throw new Error(lockError);
-        let current = await saveJournal(host, journal, { phase: "rolling_back", lock: undefined });
+        // HM-A-07：滚动期间保持 journal lock（含 rolling_back 写入与各恢复阶段），直到最终 rolled_back 才清空
+        let current = await saveJournal(host, journal, {
+            phase: "rolling_back",
+            lock: withJournalLock(journal, owner, host.now()).lock,
+        });
         const errors: string[] = [];
         let restoredRelations = 0;
         let restoredRuntime = 0;
@@ -1476,7 +1492,7 @@ export async function rollbackMemberMigration(
             protectedCount,
             errors,
         };
-    });
+    }));
 }
 
 /** 30 天后清理归档清单（只清 settings 清单，不删任何 AV/列/行数据）。 */

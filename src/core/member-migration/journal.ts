@@ -128,8 +128,21 @@ export interface MigrationJournalStore {
 }
 
 export function newMigrationId(now = Date.now()): string {
-    return `mm-${now.toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    const cryptoApi = (globalThis as { crypto?: Crypto }).crypto;
+    if (cryptoApi && typeof cryptoApi.randomUUID === "function") {
+        return `mm-${now.toString(36)}-${cryptoApi.randomUUID().replace(/-/g, "").slice(0, 16)}`;
+    }
+    if (cryptoApi && typeof cryptoApi.getRandomValues === "function") {
+        const bytes = new Uint8Array(8);
+        cryptoApi.getRandomValues(bytes);
+        return `mm-${now.toString(36)}-${Array.from(bytes).map((b) => b.toString(16).padStart(2, "0")).join("")}`;
+    }
+    // 无 Web Crypto 的极端环境：退化为时间戳+进程内递增计数（仍保持唯一）
+    migrationIdFallbackCounter += 1;
+    return `mm-${now.toString(36)}-${migrationIdFallbackCounter.toString(36).padStart(6, "0")}`;
 }
+
+let migrationIdFallbackCounter = 0;
 
 export function isPendingPhase(phase: MemberMigrationPhase): boolean {
     return phase !== "committed" && phase !== "rolled_back" && phase !== "failed";

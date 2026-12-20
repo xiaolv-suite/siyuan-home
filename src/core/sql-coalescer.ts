@@ -10,6 +10,7 @@
  */
 
 import { sql } from "./siyuan";
+import { sqlAllWith } from "./sql-page";
 
 export interface SQLQueryCoalescerOptions {
     sqlExecutor?: <T = any>(stmt: string) => Promise<T[]>;
@@ -158,7 +159,10 @@ export class SQLQueryCoalescer {
                     const inList = chunk.map((id) => `'${id.replace(/'/g, "''")}'`).join(",");
                     const stmt = `SELECT id, box FROM blocks WHERE id IN (${inList})`;
                     return this.withTimeout(
-                        this.sqlExecutor<{ id: string; box: string }>(stmt),
+                        sqlAllWith<{ id: string; box: string }>(
+                            (statement: string) => this.sqlExecutor<{ id: string; box: string }>(statement),
+                            stmt,
+                        ),
                         this.timeoutMs,
                         `[SQLQueryCoalescer] queryDocBox batch timed out after ${this.timeoutMs}ms`
                     );
@@ -269,7 +273,10 @@ export class SQLQueryCoalescer {
                     const inList = chunk.map((id) => `'${id.replace(/'/g, "''")}'`).join(",");
                     const stmt = `SELECT id FROM blocks WHERE id IN (${inList})`;
                     return this.withTimeout(
-                        this.sqlExecutor<{ id: string }>(stmt),
+                        sqlAllWith<{ id: string }>(
+                            (statement: string) => this.sqlExecutor<{ id: string }>(statement),
+                            stmt,
+                        ),
                         this.timeoutMs,
                         `[SQLQueryCoalescer] checkBlockExists batch timed out after ${this.timeoutMs}ms`
                     );

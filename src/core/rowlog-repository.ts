@@ -26,7 +26,7 @@ import {
     type RowLog,
     type RowLogs,
 } from "./rowlog";
-import { sql } from "./siyuan";
+import { sqlAll } from "./siyuan";
 import { sha256Hex } from "./diary-envelope";
 import { beginPluginSelfWrite, endPluginSelfWrite } from "./self-write-guard";
 
@@ -76,7 +76,7 @@ export async function scanRowLogSources(plugin: Plugin): Promise<RowLogSourceSca
     const entityDocs: RowLogSourceScan["entityDocs"] = [];
     const boundById = new Map<string, { key: string; avId: string; rowId: string; docId: string }>();
     try {
-        const rows = await sql<{ id: string; ial?: string }>(
+        const rows = await sqlAll<{ id: string; ial?: string }>(
             `SELECT id, ial FROM blocks WHERE type='d' AND instr(ial, 'custom-lv-source="siyuan-home"') > 0 AND instr(ial, 'custom-lv-rowlogs=') > 0`,
             { retries: 0 },
         );
@@ -91,7 +91,7 @@ export async function scanRowLogSources(plugin: Plugin): Promise<RowLogSourceSca
         warnings.push(`实体文档流水扫描失败：${error instanceof Error ? error.message : String(error)}`);
     }
     try {
-        const rows = await sql<{ id: string; ial?: string }>(
+        const rows = await sqlAll<{ id: string; ial?: string }>(
             `SELECT id, ial FROM blocks WHERE type='d' AND instr(ial, 'custom-lv-source="siyuan-home"') > 0 AND instr(ial, 'custom-lv-entity-id=') > 0`,
             { retries: 0 },
         );

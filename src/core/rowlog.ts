@@ -9,7 +9,7 @@ import type { Plugin } from "siyuan";
 import { loadDataSafe } from "./settings";
 import { scheduleHomeVaultBackup } from "./vault-trigger";
 import { beginPluginSelfWrite, endPluginSelfWrite } from "./self-write-guard";
-import { getBlockAttrs, getChildBlocks, hasCustomTransport, setBlockAttrs, sql, updateBlock } from "./siyuan";
+import { getBlockAttrs, getChildBlocks, hasCustomTransport, setBlockAttrs, sqlAll, updateBlock } from "./siyuan";
 
 export const ROWLOGS_NAME = "rowlogs.json";
 export const ROWLOGS_RETIREMENT_META_NAME = "rowlogs-retirement-meta.json";
@@ -369,7 +369,7 @@ async function resolveBoundEntityDocsMap(plugin: unknown): Promise<Map<string, s
         return map;
     }
     try {
-        const rows = await sql<{ id: string; ial?: string }>(
+        const rows = await sqlAll<{ id: string; ial?: string }>(
             `SELECT id, ial FROM blocks WHERE type='d' AND instr(ial, 'custom-lv-source="siyuan-home"') > 0 AND instr(ial, 'custom-lv-entity-id=') > 0`,
             { retries: 0 },
         );
@@ -413,7 +413,7 @@ export async function loadRowLogs(plugin: Plugin): Promise<RowLogs> {
         return legacy;
     }
     try {
-        const rows = await sql<{ id: string; ial?: string }>(
+        const rows = await sqlAll<{ id: string; ial?: string }>(
             `SELECT id, ial FROM blocks WHERE type='d' AND instr(ial, 'custom-lv-source="siyuan-home"') > 0 AND instr(ial, 'custom-lv-rowlogs=') > 0`,
             { retries: 0 },
         );
@@ -459,7 +459,7 @@ export async function loadRowLogsStrict(plugin: Plugin): Promise<RowLogs> {
     if (!hasCustomTransport() && !(plugin as unknown as { app?: unknown })?.app) {
         return legacy;
     }
-    const rows = await sql<{ id: string; ial?: string }>(
+    const rows = await sqlAll<{ id: string; ial?: string }>(
         `SELECT id, ial FROM blocks WHERE type='d' AND instr(ial, 'custom-lv-source="siyuan-home"') > 0 AND instr(ial, 'custom-lv-rowlogs=') > 0`,
         { retries: 0 },
     );

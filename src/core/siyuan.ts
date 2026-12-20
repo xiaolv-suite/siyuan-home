@@ -14,6 +14,7 @@ import {
     isWriteResultUnknown,
     type RequestOptions,
 } from "./siyuan-transport";
+import { sqlAllWith, type SqlAllOptions } from "./sql-page";
 import { invalidateSharedLedgerCache } from "./ledger-read-cache";
 import {
     bindEncryptedNotebookGate,
@@ -53,6 +54,14 @@ export function sql<T = Record<string, any>>(stmt: string, options?: RequestOpti
     return post<T[]>("/api/query/sql", { stmt }, options);
 }
 
+/**
+ * 不带 LIMIT 的 SELECT 全量读取（按 id/指定排序显式 LIMIT/OFFSET 翻页）。
+ * 思源 /api/query/sql 默认只返回 64 行，所有会命中 blocks 多行的 SELECT 必须走本函数。
+ */
+export function sqlAll<T = Record<string, any>>(stmt: string, options?: SqlAllOptions): Promise<T[]> {
+    return sqlAllWith<T>(sql, stmt, options);
+}
+
 // ── 笔记本与文档 ────────────────────────────────────────────
 
 export interface NotebookInfo {
@@ -87,7 +96,7 @@ async function lookupBlockNotebooks(blockIDs: readonly string[]): Promise<Map<st
     for (let start = 0; start < missing.length; start += 500) {
         const chunk = missing.slice(start, start + 500);
         const quoted = chunk.map((id) => `'${id.replace(/'/g, "''")}'`).join(",");
-        const rows = await sql<{ id?: string; box?: string }>(`SELECT id, box FROM blocks WHERE id IN (${quoted})`);
+        const rows = await sqlAll<{ id?: string; box?: string }>(`SELECT id, box FROM blocks WHERE id IN (${quoted})`);
         for (const row of Array.isArray(rows) ? rows : []) {
             const id = String(row?.id ?? "").trim();
             const box = String(row?.box ?? "").trim();

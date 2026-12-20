@@ -55,7 +55,7 @@ describe("S2 SQLQueryCoalescer 微任务合并、短缓存与熔断降级", () =
         ]);
 
         expect(mockExecutor).toHaveBeenCalledTimes(1);
-        expect(executedQueries[0]).toBe("SELECT id, box FROM blocks WHERE id IN ('doc-same')");
+        expect(executedQueries[0]).toBe("SELECT id, box FROM blocks WHERE id IN ('doc-same') ORDER BY id ASC LIMIT 50 OFFSET 0");
         expect(r1).toBe("box-shared");
         expect(r2).toBe("box-shared");
         expect(r3).toBe("box-shared");
@@ -165,7 +165,7 @@ describe("S2 SQLQueryCoalescer 微任务合并、短缓存与熔断降级", () =
         expect(e1).toBe(true);
         expect(e2).toBe(false);
         expect(mockExecutor).toHaveBeenCalledTimes(1);
-        expect(executedQueries[0]).toBe("SELECT id FROM blocks WHERE id IN ('b-exists','b-missing')");
+        expect(executedQueries[0]).toBe("SELECT id FROM blocks WHERE id IN ('b-exists','b-missing') ORDER BY id ASC LIMIT 50 OFFSET 0");
     });
 
     it("7. 包含单引号的 ID 严格进行 SQL 双单引号安全转义", async () => {
@@ -179,7 +179,7 @@ describe("S2 SQLQueryCoalescer 微任务合并、短缓存与熔断降级", () =
         const result = await coalescer.queryDocBox("doc'quoted'id");
         expect(result).toBe("box-quoted");
         expect(mockExecutor).toHaveBeenCalledTimes(1);
-        expect(executedQueries[0]).toBe("SELECT id, box FROM blocks WHERE id IN ('doc''quoted''id')");
+        expect(executedQueries[0]).toBe("SELECT id, box FROM blocks WHERE id IN ('doc''quoted''id') ORDER BY id ASC LIMIT 50 OFFSET 0");
     });
 
     it("8. 超过 100 项的大批次自动分块查询 (MAX_BATCH_SIZE 守护)", async () => {

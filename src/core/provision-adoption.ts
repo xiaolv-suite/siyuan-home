@@ -7,6 +7,7 @@ import type { HomeSettings, DbRef, SchemaColumnIssue } from "@/types";
 import type { ModuleSchema } from "./schema";
 import {
     sql,
+    sqlAll,
     getHPathByID,
     createAndBindAttributeView,
     openNotebook,
@@ -42,14 +43,15 @@ export async function findDuplicateLedgers(settings: HomeSettings): Promise<Dupl
     if (!notebookId) return [];
     const escapedBox = notebookId.replace(/'/g, "''");
     const escapedPrefix = DOC_TITLE_PREFIX.replace(/'/g, "''");
-    const rows = await sql<{ hpath: string; cnt: number }>(
+    const rows = await sqlAll<{ hpath: string; cnt: number }>(
         `SELECT hpath, COUNT(id) AS cnt FROM blocks
          WHERE type='d' AND box='${escapedBox}' AND (hpath LIKE '%/${escapedPrefix}%' OR hpath LIKE '/${escapedPrefix}%')
          GROUP BY hpath HAVING cnt > 1`,
+        { orderBy: "hpath ASC" },
     );
     const out: DuplicateFinding[] = [];
     for (const r of rows) {
-        const ids = await sql<{ id: string }>(
+        const ids = await sqlAll<{ id: string }>(
             `SELECT id FROM blocks WHERE type='d' AND box='${escapedBox}' AND hpath='${r.hpath.replace(/'/g, "''")}'`,
         );
         out.push({ hpath: r.hpath, docIds: ids.map((x) => x.id) });

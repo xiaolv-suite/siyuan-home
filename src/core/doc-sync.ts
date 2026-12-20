@@ -1081,8 +1081,8 @@ export async function deleteMemoFromDailyNote(_plugin: any, memoId: string): Pro
 export async function autoHealMemosFromDailyNote(plugin: any): Promise<number> {
     if (!plugin?.runtime?.memos?.length) return 0;
     try {
-        const { sql } = await import("@/core/siyuan");
-        const rows = await sql<Array<{ id: string; ial: string; markdown: string }>>(
+        const { sqlAll } = await import("@/core/siyuan");
+        const rows = await sqlAll<{ id: string; ial: string; markdown: string }>(
             `SELECT id, ial, markdown FROM blocks WHERE instr(ial, 'custom-lvhome-memo="') > 0 AND (markdown LIKE '- [x]%' OR markdown LIKE '- [X]%' OR markdown LIKE '* [x]%' OR markdown LIKE '* [X]%' OR markdown LIKE '+ [x]%' OR markdown LIKE '+ [X]%')`
         ).catch(() => []);
         if (!Array.isArray(rows) || rows.length === 0) return 0;
@@ -1430,8 +1430,8 @@ export async function cleanupLegacyJournalDocs(plugin: any): Promise<{ cleanedCo
             sqlConditions.push(`id IN (${inList})`);
         }
 
-        const { sql, getBlockKramdown } = await import("./siyuan");
-        const targetRows = await sql<{ id: string; content: string; hpath: string; box: string; ial?: string; path?: string }>(
+        const { sql, sqlAll, getBlockKramdown } = await import("./siyuan");
+        const targetRows = await sqlAll<{ id: string; content: string; hpath: string; box: string; ial?: string; path?: string }>(
             `SELECT id, content, hpath, box, ial, path FROM blocks WHERE type='d' AND (${sqlConditions.join(" OR ")})`
         );
 

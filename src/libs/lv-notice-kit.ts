@@ -703,6 +703,7 @@ export function assertLvAiChannelAllowed(ctx: { source?: string; pluginId?: stri
 function applyEcosystemToggleSideEffects(toggles: LvEcosystemToggles): void {
     try {
         if (!toggles.launchpad && DOC) {
+            restoreTopBarConvergence();
             closeDesktopLaunchpadPopover(true); closeMobileSheet(true);
             for (const id of [DESKTOP_ENTRY_ID, MOBILE_ENTRY_ID, MOBILE_BALL_ID]) { try { document.getElementById(id)?.remove(); } catch { /* ignore */ } }
         } else if (toggles.launchpad && DOC) {
@@ -5177,6 +5178,10 @@ function findDesktopRightAnchor(toolbar: HTMLElement): HTMLElement | null {
 
 export function syncTopBarConvergence(opts?: { ignoreHysteresis?: boolean }): void {
     if (!DOC || isMobileFrontend()) return;
+    if (getLvEcosystemToggles().launchpad === false) {
+        restoreTopBarConvergence();
+        return;
+    }
     try {
         const hub = getLaunchpadHub();
         const items = hub.getItems();
@@ -5206,34 +5211,179 @@ export function syncTopBarConvergence(opts?: { ignoreHysteresis?: boolean }): vo
             }
         }
 
-        for (const item of items) {
+        const managedItems = items.filter(it => isConvergencePluginId(it.id));
+        if (managedItems.length === 0) {
+            restoreTopBarConvergence();
+            return;
+        }
+        ensureTopBarConvergenceStyle();
+        try {
+            const toolbarEl = document.getElementById("toolbar");
+            toolbarEl?.setAttribute?.(TOPBAR_CONVERGENCE_SCOPE_ATTR, "1");
+        } catch { /* ignore */ }
+
+        for (const item of managedItems) {
             let el = item.topBarElement;
-            if ((!el || !(el as HTMLElement).isConnected) && isFn(document.getElementById)) {
+            const connected = el && (el as HTMLElement).isConnected !== false;
+            if ((!el || !connected) && isFn(document.getElementById)) {
                 const found = findPluginTopBarElementInToolbar(item);
                 if (found) {
                     el = found;
                     item.topBarElement = found;
                 }
             }
-            if (el && isObj(el) && "style" in el && el.style) {
-                const isPinned = needConverge ? item.state === "pinned" : item.state !== "hidden";
-                const targetDisplay = isPinned ? "" : "none";
-                if (el.style.display !== targetDisplay) {
-                    el.style.display = targetDisplay;
-                }
-                if (isPinned) {
-                    if (!isFn(el.getAttribute) || el.getAttribute("data-lv-pinned") !== "true") {
-                        el.setAttribute?.("data-lv-pinned", "true");
-                    }
-                } else {
-                    if (!isFn(el.hasAttribute) || el.hasAttribute("data-lv-pinned")) {
-                        el.removeAttribute?.("data-lv-pinned");
-                    }
-                }
-            }
+            if (!el || !isObj(el) || !("style" in el) || !el.style) continue;
+            if (!isAllowedTopBarElementId((el as HTMLElement).id, item.id)) continue;
+            const isPinned = needConverge ? item.state === "pinned" : item.state !== "hidden";
+            applyTopBarConvergenceElement(el as HTMLElement, isPinned);
         }
     } catch (err) {
         console.warn("[LvLaunchpad]", err);
+    }
+}
+
+const TOPBAR_CONVERGENCE_STYLE_ID = "lv-topbar-convergence-style";
+const TOPBAR_CONVERGENCE_SCOPE_ATTR = "data-lv-topbar-converging";
+const TOPBAR_MANAGED_ATTR = "data-lv-convergence-managed";
+const TOPBAR_PREV_DISPLAY_ATTR = "data-lv-conv-prev-display";
+const TOPBAR_PREV_PINNED_ATTR = "data-lv-conv-prev-pinned";
+const TOPBAR_PREV_PINNED_ABSENT = "__LV_ABSENT__";
+
+function isConvergencePluginId(id: unknown): boolean {
+    const raw = String(id ?? "").trim();
+    if (!raw) return false;
+    return (LV_ECOSYSTEM_PLUGIN_IDS as readonly string[]).includes(raw);
+}
+
+function isAllowedTopBarElementId(elId: string | undefined | null, pluginId: string): boolean {
+    const id = String(elId ?? "").trim();
+    if (!id || !isConvergencePluginId(pluginId)) return false;
+    const base = `plugin_${pluginId}`;
+    return id === base || id.startsWith(`${base}_`) || id.startsWith(`${base}:`);
+}
+
+function getTopBarConvergenceSelector(): string {
+    const ids = (LV_ECOSYSTEM_PLUGIN_IDS as readonly string[]).flatMap((id) => {
+        const base = `plugin_${id}`;
+        return [`[id="${base}"]`, `[id^="${base}_"]`, `[id^="${base}:"]`];
+    });
+    return `#toolbar[${TOPBAR_CONVERGENCE_SCOPE_ATTR}="1"] > :is(${ids.join(",")})[${TOPBAR_MANAGED_ATTR}="true"]:not([data-lv-pinned="true"]){display:none !important;}`;
+}
+
+function ensureTopBarConvergenceStyle(): void {
+    if (!DOC) return;
+    try {
+        let styleEl = document.getElementById(TOPBAR_CONVERGENCE_STYLE_ID) as HTMLStyleElement | null;
+        if (!styleEl) {
+            styleEl = document.createElement("style");
+            styleEl.id = TOPBAR_CONVERGENCE_STYLE_ID;
+            styleEl.setAttribute?.(TOPBAR_MANAGED_ATTR, "style");
+            (document.head || document.documentElement)?.appendChild?.(styleEl);
+        }
+        const css = getTopBarConvergenceSelector();
+        if (styleEl.textContent !== css) styleEl.textContent = css;
+    } catch { /* ignore */ }
+}
+
+function readTopBarAttr(el: HTMLElement, name: string): string | null {
+    try {
+        return isFn(el.getAttribute) ? el.getAttribute(name) : ((el as any)[name] ?? null);
+    } catch { return null; }
+}
+function writeTopBarAttr(el: HTMLElement, name: string, value: string): void {
+    try {
+        if (isFn(el.setAttribute)) el.setAttribute(name, value);
+        else (el as any)[name] = value;
+    } catch { /* ignore */ }
+}
+function removeTopBarAttr(el: HTMLElement, name: string): void {
+    try {
+        if (isFn(el.removeAttribute)) el.removeAttribute(name);
+        else delete (el as any)[name];
+    } catch { /* ignore */ }
+}
+function hasTopBarAttr(el: HTMLElement, name: string): boolean {
+    try {
+        return isFn(el.hasAttribute) ? el.hasAttribute(name) : Object.prototype.hasOwnProperty.call(el, name);
+    } catch { return false; }
+}
+
+function applyTopBarConvergenceElement(el: HTMLElement, isPinned: boolean): void {
+    if (!isPinned) {
+        if (!hasTopBarAttr(el, TOPBAR_PREV_PINNED_ATTR)) {
+            const hadPinned = hasTopBarAttr(el, "data-lv-pinned");
+            writeTopBarAttr(el, TOPBAR_PREV_PINNED_ATTR, hadPinned ? String(readTopBarAttr(el, "data-lv-pinned") ?? "true") : TOPBAR_PREV_PINNED_ABSENT);
+        }
+    }
+    if (!hasTopBarAttr(el, TOPBAR_PREV_DISPLAY_ATTR)) {
+        const prev = String(el.style.display ?? "");
+        writeTopBarAttr(el, TOPBAR_PREV_DISPLAY_ATTR, prev === "none" ? "__LV_NONE__" : prev);
+    }
+    const prevRaw = readTopBarAttr(el, TOPBAR_PREV_DISPLAY_ATTR);
+    const originalDisplay = prevRaw === "__LV_NONE__" ? "none" : String(prevRaw ?? "");
+    const targetDisplay = isPinned ? (originalDisplay === "none" ? "" : originalDisplay) : "none";
+    if (el.style.display !== targetDisplay) el.style.display = targetDisplay;
+    writeTopBarAttr(el, TOPBAR_MANAGED_ATTR, "true");
+    if (isPinned) {
+        if (readTopBarAttr(el, "data-lv-pinned") !== "true") writeTopBarAttr(el, "data-lv-pinned", "true");
+    } else if (hasTopBarAttr(el, "data-lv-pinned")) {
+        removeTopBarAttr(el, "data-lv-pinned");
+    }
+}
+
+function restoreTopBarConvergenceElement(el: HTMLElement): void {
+    if (!el || !el.style) return;
+    const prevRaw = readTopBarAttr(el, TOPBAR_PREV_DISPLAY_ATTR);
+    if (prevRaw !== null) {
+        const originalDisplay = prevRaw === "__LV_NONE__" ? "none" : prevRaw;
+        try {
+            if (!originalDisplay && isFn((el.style as any).removeProperty)) (el.style as any).removeProperty("display");
+            else el.style.display = originalDisplay;
+        } catch { /* ignore */ }
+    }
+    const prevPinned = readTopBarAttr(el, TOPBAR_PREV_PINNED_ATTR);
+    if (prevPinned !== null) {
+        if (prevPinned === TOPBAR_PREV_PINNED_ABSENT) removeTopBarAttr(el, "data-lv-pinned");
+        else writeTopBarAttr(el, "data-lv-pinned", prevPinned);
+    } else {
+        removeTopBarAttr(el, "data-lv-pinned");
+    }
+    removeTopBarAttr(el, TOPBAR_MANAGED_ATTR);
+    removeTopBarAttr(el, TOPBAR_PREV_DISPLAY_ATTR);
+    removeTopBarAttr(el, TOPBAR_PREV_PINNED_ATTR);
+}
+
+/** KIT-01：关闭罗盘总入口 / 最后 owner 退出时恢复所有被接管的 8 插件顶栏按钮。 */
+export function restoreTopBarConvergence(): void {
+    try {
+        const w = getW() as unknown as { __LV_TOPBAR_CONVERGENCE_TIMER__?: number | null } | null;
+        if (w && w.__LV_TOPBAR_CONVERGENCE_TIMER__ !== undefined && w.__LV_TOPBAR_CONVERGENCE_TIMER__ !== null) {
+            getW()?.clearTimeout?.(w.__LV_TOPBAR_CONVERGENCE_TIMER__);
+            w.__LV_TOPBAR_CONVERGENCE_TIMER__ = null;
+        }
+    } catch { /* ignore */ }
+    if (DOC) {
+        try {
+            const toolbar = document.getElementById("toolbar");
+            toolbar?.removeAttribute?.(TOPBAR_CONVERGENCE_SCOPE_ATTR);
+            const nodes = isFn(document.querySelectorAll)
+                ? Array.from(document.querySelectorAll<HTMLElement>(`[${TOPBAR_MANAGED_ATTR}="true"]`))
+                : [];
+            const seen = new Set<HTMLElement>();
+            for (const el of nodes) {
+                if (seen.has(el)) continue;
+                seen.add(el);
+                restoreTopBarConvergenceElement(el);
+            }
+            try {
+                const registry = getSharedLaunchpadRegistry();
+                for (const item of registry.values()) {
+                    const el = item?.topBarElement as HTMLElement | undefined;
+                    if (el && !seen.has(el)) { seen.add(el); restoreTopBarConvergenceElement(el); }
+                }
+            } catch { /* ignore */ }
+            document.getElementById(TOPBAR_CONVERGENCE_STYLE_ID)?.remove?.();
+        } catch { /* ignore */ }
     }
 }
 
@@ -5612,6 +5762,7 @@ function ensureDesktopEntry(): MobileEntryCleanup {
         cleanupSharedLaunchpadTickerIfIdle();
         closeDesktopLaunchpadPopover();
         try { document.getElementById(DESKTOP_ENTRY_ID)?.remove(); } catch { /* ignore */ }
+        restoreTopBarConvergence();
     };
 }
 

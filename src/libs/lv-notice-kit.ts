@@ -684,7 +684,9 @@ export function setLvEcosystemToggles(patch: Partial<LvEcosystemToggles>): LvEco
 
 function isLvPluginSharedKeyAllowed(source?: string | null): boolean {
     const t = getLvEcosystemToggles(); const pid = normalizeLvPluginId(source);
-    return !pid || !Object.prototype.hasOwnProperty.call(t.aiSharedKeyAllowedPlugins, pid) || t.aiSharedKeyAllowedPlugins[pid] !== false;
+    // KIT-08：本地/独立加载默认拒绝；空/未知/非白名单来源必须显式为 true 才允许。
+    if (!pid) return false;
+    return t.aiSharedKeyAllowedPlugins[pid] === true;
 }
 
 export function assertLvAiChannelAllowed(ctx: { source?: string; pluginId?: string; channel?: string; endpoint?: string; url?: string; usesSharedKey?: boolean; expectedOrigin?: string }) {
@@ -2974,6 +2976,10 @@ function scheduleLegacySharedSecretMigration(legacyKey: string): void {
     if (!legacyKey || (pendingLegacySharedMigration && pendingLegacySharedMigration.key === legacyKey)) return;
     const promise = persistSecretToSiyuanSlot(legacyKey).then((res) => {
         if (res.ok) scrubLegacyAiKeyInStorage(legacyKey);
+        else {
+            // KIT-08：迁移失败仅保留当前页面内存，明文已剥离且绝不写回，显式告警提示用户重新保存/授权。
+            try { console.warn("[LvNoticeKit] 旧共享 API Key 未写入宿主安全库，仅本次会话内存有效，请重启/授权后重新保存"); } catch { /* ignore */ }
+        }
         return res;
     }).finally(() => {
         if (pendingLegacySharedMigration?.promise === promise) pendingLegacySharedMigration = null;
@@ -2982,7 +2988,10 @@ function scheduleLegacySharedSecretMigration(legacyKey: string): void {
 }
 
 function resolveSharedSecretFromHost(source?: string): string {
-    if (source && !isLvPluginSharedKeyAllowed(source)) return "";
+    // KIT-08：无/空 source 不读取共享/宿主槽位，与 gate 默认拒绝一致。
+    const sourceText = typeof source === "string" ? source.trim() : "";
+    if (!sourceText) return "";
+    if (!isLvPluginSharedKeyAllowed(sourceText)) return "";
     if (inMemorySharedApiKey && inMemorySharedApiKey.trim()) return inMemorySharedApiKey.trim();
     try {
         const w = getW() ? (getW() as any) : getGlobal();
@@ -3122,6 +3131,9 @@ function getAiHub(): LvAiGatewayHub {
                     inMemorySharedApiKey = rawKey;
                     const p = persistSecretToSiyuanSlot(rawKey).then((res) => {
                         if (res.ok) scrubLegacyAiKeyInStorage();
+                        else {
+                            try { console.warn("[LvNoticeKit] 共享 API Key 未写入宿主安全库，仅本次会话内存有效，请重启/授权后重新保存"); } catch { /* ignore */ }
+                        }
                         return res;
                     });
                     pendingLegacySharedMigration = { key: rawKey, promise: p };

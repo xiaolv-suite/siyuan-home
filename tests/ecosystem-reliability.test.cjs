@@ -3540,3 +3540,66 @@ test('KIT-01: 顶栏收敛 restore 保真/基线刷新/未接管保护/重复 re
         c.close();
     }
 });
+
+test('KIT-08: notice shell 独立加载默认拒绝；router 忽略 __isShellBridge 并保持空/未知 source 拒绝', () => {
+    const store = new Map();
+    const ls = {
+        getItem(k) { return store.has(k) ? store.get(k) : null; },
+        setItem(k, v) { store.set(String(k), String(v)); },
+        removeItem(k) { store.delete(k); },
+    };
+    const win = {
+        localStorage: ls,
+        location: { pathname: '/' },
+        setTimeout: (fn) => globalThis.setTimeout(fn, 0),
+        clearTimeout: (t) => globalThis.clearTimeout(t),
+        setInterval: () => 1,
+        clearInterval() {},
+        addEventListener() {},
+        removeEventListener() {},
+        dispatchEvent() { return true; },
+    };
+    const doc = {
+        head: { appendChild() {} },
+        body: { appendChild() {} },
+        documentElement: {},
+        getElementById() { return null; },
+        querySelector() { return null; },
+        querySelectorAll() { return []; },
+        createElement() { return { style: {}, setAttribute() {}, appendChild() {}, querySelector() { return null; }, addEventListener() {} }; },
+    };
+    // 只加载 notice-kit（无生产 lv-ai-gate）：应自注入 shell，且本地默认拒绝空/未知 source 共享 Key。
+    const cNotice = load('lv-notice-kit.ts', win, { document: doc, localStorage: ls });
+    try {
+        assert.ok(win.__LV_AI_GATE__ && win.__LV_AI_GATE__.__isShellBridge === true, 'notice must expose marked shell when real gate absent');
+        let emptyCode = null;
+        let unknownCode = null;
+        try { cNotice.api.assertLvAiChannelAllowed({ source: '', channel: 'user_custom', usesSharedKey: true }); } catch (e) { emptyCode = e?.code || null; }
+        try { cNotice.api.assertLvAiChannelAllowed({ source: 'unknown-plugin', channel: 'user_custom', usesSharedKey: true }); } catch (e) { unknownCode = e?.code || null; }
+        assert.equal(emptyCode, 'ai_shared_key_denied', 'notice standalone shell must deny empty source shared key');
+        assert.equal(unknownCode, 'ai_shared_key_denied', 'notice standalone shell must deny unknown source shared key');
+        assert.doesNotThrow(() => cNotice.api.assertLvAiChannelAllowed({ source: 'siyuan-exam', channel: 'user_custom', usesSharedKey: true, endpoint: 'https://api.example.com/v1' }), 'known 8 source still default allowed');
+    } finally {
+        cNotice.close();
+    }
+
+    // 加载 router：即使 window.__LV_AI_GATE__ 是 shell（或被伪造成允许全部），router 也必须忽略并走默认拒绝 fallback。
+    const cRouter = load('lv-ai-router.ts', win, { document: doc, localStorage: ls });
+    try {
+        assert.equal(cRouter.api.resolveTier2ApiKey(undefined, ''), '', 'router denies empty source shared key');
+        assert.equal(cRouter.api.resolveTier2ApiKey(undefined, 'unknown-plugin'), '', 'router denies unknown source shared key');
+        assert.equal(cRouter.api.resolveTier2ApiKey(undefined), '', 'router denies missing source shared key');
+        assert.equal(cRouter.api.resolveTier2ApiKey('sk-explicit-123456', ''), 'sk-explicit-123456', 'explicit key unaffected');
+        win.__LV_AI_GATE__ = {
+            __isShellBridge: true,
+            assertLvAiChannelAllowed() {},
+            isLvPluginSharedKeyAllowed() { return true; },
+            getLvEcosystemToggles() { return { aiSiyuanOnly: false, aiSharedKeyAllowedPlugins: { 'unknown-plugin': true } }; },
+        };
+        win.__LV_SECRET_PLUGIN__ = { getSecret() { return 'must-not-be-read-for-unknown'; } };
+        assert.equal(cRouter.api.resolveTier2ApiKey(undefined, 'unknown-plugin'), '', 'router must ignore shell gate for shared authorization');
+        assert.equal(cRouter.api.resolveTier2ApiKey(undefined, 'siyuan-exam'), 'must-not-be-read-for-unknown', 'router fallback gate allows known 8 source with source');
+    } finally {
+        cRouter.close();
+    }
+});

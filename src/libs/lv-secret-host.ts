@@ -382,23 +382,43 @@ async function runWithExclusiveLock<T>(
     const nav = w?.navigator;
     if (nav && nav.locks && typeof nav.locks.request === "function") {
         let timedOut = false;
+        let resolveAcquired!: () => void;
+        let rejectAcquired!: (error: unknown) => void;
+        const acquiredOrFailed = new Promise<void>((resolve, reject) => {
+            resolveAcquired = resolve;
+            rejectAcquired = reject;
+        });
+        const lockPromise = Promise.resolve(nav.locks.request(LV_SECRET_HOST_WRITE_LOCK, async () => {
+            if (timedOut) return undefined as unknown as T;
+            resolveAcquired();
+            return await task();
+        }));
+        const swallowLockError = (): undefined => undefined;
+        // 若锁获取本身失败，立即让等待方感知；同时抑制超时后才发生的 late rejection。
+        lockPromise.catch((error: unknown) => {
+            try { rejectAcquired(error); } catch { /* ignore */ }
+        });
         let timer: ReturnType<typeof setTimeout> | undefined;
         try {
-            const lockPromise = nav.locks.request(LV_SECRET_HOST_WRITE_LOCK, async () => {
-                if (timedOut) return undefined as unknown as T;
-                return await task();
-            });
-            const timeoutPromise = new Promise<never>((_, reject) => {
-                timer = setTimeout(() => { timedOut = true; reject(new Error("locked_timeout")); }, lockTimeoutMs);
-            });
-            const value = await Promise.race([lockPromise, timeoutPromise]);
-            return { value };
+            await Promise.race([
+                acquiredOrFailed,
+                new Promise<never>((_, reject) => {
+                    timer = setTimeout(() => { timedOut = true; reject(new Error("locked_timeout")); }, lockTimeoutMs);
+                }),
+            ]);
         } catch (error) {
-            if (timedOut || (error instanceof Error && error.message === "locked_timeout")) return { timedOut: true };
+            if (timedOut || (error instanceof Error && error.message === "locked_timeout")) {
+                lockPromise.catch(swallowLockError);
+                return { timedOut: true };
+            }
             throw error;
         } finally {
             if (timer !== undefined) clearTimeout(timer);
         }
+        // KIT-08 返工：lockTimeoutMs 只限制「获取锁」等待，拿到锁后 task 执行不再被它中止；
+        // task 内每次 fetch 自带 timeoutMs，总耗时超时不产生「返回超时但后台仍落盘」的假失败。
+        const value = await lockPromise;
+        return { value };
     }
 
     // 无 Web Locks：同源同窗口共享 Promise 队列（跨 bundle 同 window 单例）；跨页面竞态由回读校验兜底。
@@ -717,7 +737,7 @@ export function installLvSecretHost(options: InstallLvSecretHostOptions): LvSecr
     const owner = String(options?.owner || "").trim();
     if (!owner) throw new Error("[LvSecretHost] owner is required");
     const service = options.service || getLvSecretHostService();
-    const allowed = options.allowedSlots && options.allowedSlots.length > 0
+    const allowed = options.allowedSlots !== undefined
         ? options.allowedSlots
         : LV_KNOWN_SECRET_SLOTS;
     return service.installSession(owner, allowed, options.plugin);

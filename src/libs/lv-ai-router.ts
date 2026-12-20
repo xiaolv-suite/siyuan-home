@@ -1425,7 +1425,7 @@ function resolveAiGateBridge(): {
     const g = typeof globalThis !== "undefined" ? (globalThis as any) : null;
     const w = typeof window !== "undefined" ? (window as any) : null;
     const gate = w?.__LV_AI_GATE__ || g?.__LV_AI_GATE__;
-    if (gate && typeof gate.assertLvAiChannelAllowed === "function") {
+    if (gate && !gate.__isShellBridge && typeof gate.assertLvAiChannelAllowed === "function") {
         return gate;
     }
     try {
@@ -1539,7 +1539,10 @@ function resolveAiGateBridge(): {
 export function resolveTier2ApiKey(explicitKey?: string, source?: string): string {
     const direct = typeof explicitKey === "string" ? explicitKey.trim() : "";
     if (direct) return direct;
-    if (source && !resolveAiGateBridge().isLvPluginSharedKeyAllowed(source)) {
+    // KIT-08：无 source/空 source 不读取共享/宿主槽位，与 gate 默认拒绝及 describeAiRoute 一致。
+    const sourceText = typeof source === "string" ? source.trim() : "";
+    if (!sourceText) return "";
+    if (!resolveAiGateBridge().isLvPluginSharedKeyAllowed(sourceText)) {
         return "";
     }
     if (inMemoryTier2ApiKey && inMemoryTier2ApiKey.trim()) return inMemoryTier2ApiKey.trim();
@@ -3544,8 +3547,9 @@ function scheduleLegacyRouterSecretMigration(legacyKey: string, storage: any): v
                 }
             } catch { /* ignore */ }
         } else if (!res.ok) {
-            // 迁移失败：明文已剥离且绝不写回；legacyKey 仅保留在当前页面内存供本会话临时使用。
+            // 迁移失败：明文已剥离且绝不写回；legacyKey 仅保留在当前页面内存供本会话临时使用，显式告警。
             try { inMemoryTier2ApiKey = legacyKey; } catch { /* ignore */ }
+            try { console.warn("[LvAiRouter] 旧明文 API Key 未写入宿主安全库，仅本次会话内存有效，请重启/授权后重新保存"); } catch { /* ignore */ }
         }
         return res;
     })().finally(() => {

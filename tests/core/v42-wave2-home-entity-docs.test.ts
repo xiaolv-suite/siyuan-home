@@ -1507,4 +1507,95 @@ describe("v4.2 Wave 2 小驴管家一物一档 .sy + 3步无损迁移 + 双栈�
         expect((finalLogs[logKey("av-med", secondTry.restoredRowId!)] as any)?.checks?.[0]?.result).toBe("现货30粒");
         expect(plugin.runtime.trash).toHaveLength(0);
     });
+
+    it("17. HM-A-09 新建文档后绑定失败：补偿删除新建文档，不留孤儿、不绑定", async () => {
+        const harness = createFakeWorkspaceHarness();
+        harness.seedAv({
+            avId: "av-certs",
+            avBlockId: "blk-av-certs",
+            docId: "doc-ledger-certs",
+            notebookId: "nb-home",
+            hpath: "/02-小驴管家/01-家庭与健康/台账 · 证件管理",
+            columns: [{ id: "c-name", name: "名称", type: "block" }],
+        });
+        const av = harness.avs.get("av-certs")!;
+        av.rows.set("row-c1", {
+            itemID: "row-c1",
+            isDetached: true,
+            cells: { "c-name": { type: "block", isDetached: true, itemID: "row-c1", block: { id: "row-c1", content: "中国护照" } } },
+        });
+        const orig = harness.transport;
+        setTransport(async (endpoint, body) => {
+            if (endpoint === "/api/av/batchReplaceAttributeViewBlocks") {
+                return { code: -1, msg: "simulated bind failure" };
+            }
+            return orig(endpoint, body);
+        });
+
+        await expect(createAndBindEntityDocForRow({
+            moduleId: "certs",
+            dbRef: { avId: "av-certs", avBlockId: "blk-av-certs", docId: "doc-ledger-certs", notebook: "nb-home", columns: { name: "c-name" } },
+            itemID: "row-c1",
+            title: "中国护照",
+            row: { itemID: "row-c1", cells: av.rows.get("row-c1")!.cells },
+        })).rejects.toThrow();
+
+        // 新建文档已被补偿删除，不再残留孤儿；AV 行仍为游离态未绑定
+        expect([...harness.docs.values()].filter((d) => d.attrs?.[ENTITY_DOC_ATTR_ENTITY_ID] === "row-c1")).toHaveLength(0);
+        expect([...harness.docs.values()].filter((d) => d.hpath.includes("中国护照"))).toHaveLength(0);
+        expect(av.rows.get("row-c1")!.isDetached).toBe(true);
+        expect(harness.apiLog.some((x) => x.endpoint === "/api/filetree/removeDoc")).toBe(true);
+    });
+
+    it("18. HM-A-09 复用已有文档受控区原地合并写回：多次绑定不重复追加摘要/流水/SQL 嵌入块", async () => {
+        const harness = createFakeWorkspaceHarness();
+        harness.seedAv({
+            avId: "av-certs",
+            avBlockId: "blk-av-certs",
+            docId: "doc-ledger-certs",
+            notebookId: "nb-home",
+            hpath: "/02-小驴管家/01-家庭与健康/台账 · 证件管理",
+            columns: [{ id: "c-name", name: "名称", type: "block" }],
+        });
+        harness.addDoc({
+            id: "doc-reuse-2",
+            box: "nb-home",
+            hpath: "/02-小驴管家/01-家庭与健康/台账 · 证件管理/港澳通行证",
+            markdown: "# 港澳通行证\n\n用户手写笔记甲\n",
+            attrs: {},
+        });
+        const av = harness.avs.get("av-certs")!;
+        av.rows.set("row-c2", {
+            itemID: "row-c2",
+            isDetached: true,
+            cells: { "c-name": { type: "block", isDetached: true, itemID: "row-c2", block: { id: "row-c2", content: "港澳通行证" } } },
+        });
+        setTransport(harness.transport);
+        const row = { itemID: "row-c2", cells: av.rows.get("row-c2")!.cells };
+        const dbRef = { avId: "av-certs", avBlockId: "blk-av-certs", docId: "doc-ledger-certs", notebook: "nb-home", columns: { name: "c-name" } };
+        const count = (source: string, needle: string) => source.split(needle).length - 1;
+
+        await createAndBindEntityDocForRow({
+            moduleId: "certs", dbRef, itemID: "row-c2", title: "港澳通行证", row,
+            rowLog: { checks: [{ date: "2026-12-01", result: "首次", at: "2026-12-01T10:00:00Z" }] } as any,
+            existingDocIdToReuse: "doc-reuse-2",
+        });
+        for (const resultText of ["第二次", "第三次"]) {
+            await createAndBindEntityDocForRow({
+                moduleId: "certs", dbRef, itemID: "row-c2", title: "港澳通行证", row,
+                rowLog: { checks: [{ date: "2026-12-01", result: resultText, at: "2026-12-01T10:00:00Z" }] } as any,
+                existingDocIdToReuse: "doc-reuse-2",
+            });
+        }
+        const finalMd = harness.docs.get("doc-reuse-2")!.markdown;
+        expect(finalMd).toContain("用户手写笔记甲");
+        expect(count(finalMd, "<!-- lv-home:summary:start -->")).toBe(1);
+        expect(count(finalMd, "<!-- lv-home:rowlogs:start -->")).toBe(1);
+        expect(count(finalMd, "<!-- lv-home:sql-embed:start -->")).toBe(1);
+        expect(finalMd).toContain("第三次");
+        expect(finalMd).not.toContain("第二次");
+        // 仅首次缺受控区时 append 一次；后续复用都走 updateBlock 原地合并
+        expect(harness.apiLog.filter((x) => x.endpoint === "/api/block/appendBlock")).toHaveLength(1);
+        expect(harness.apiLog.filter((x) => x.endpoint === "/api/block/updateBlock").length).toBeGreaterThanOrEqual(2);
+    });
 });

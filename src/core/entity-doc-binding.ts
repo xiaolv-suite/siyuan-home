@@ -598,6 +598,7 @@ export async function createAndBindEntityDocForRow(
     let docId = existingDocIdToReuse || "";
     let hpath = "";
     let reused = false;
+    let createdNewDoc = false;
     let initialMarkdown = "";
 
     const attrs: Record<string, string> = {
@@ -640,14 +641,10 @@ export async function createAndBindEntityDocForRow(
                 sqlEmbedMarkdown: sqlMd,
             });
             if (merged !== currentKd.kramdown) {
-                const lastChild = childBlocks.length > 0 ? childBlocks[childBlocks.length - 1] : null;
-                if (lastChild?.id) {
-                    // Prefer non-destructive block append for missing zones to avoid overwriting user blocks
-                    await appendBlock(docId, `${summaryMd}${rowLogsMd ? `\n\n${rowLogsMd}` : ""}\n\n${sqlMd}`, requestOptions);
-                }
+                // 复用路径原地写回受控区合并结果（保留用户手写笔记），不再 appendBlock 重复追加摘要/流水/SQL 嵌入块
+                await updateBlock(docId, merged, requestOptions);
             }
         }
-        await setBlockAttrs(docId, attrs, requestOptions);
     } else {
         const parentHPath = await resolveEntityTargetParentHPath(moduleId, dbRef, rootPath, moduleTitle, requestOptions);
         const leaf = sanitizeEntityFileSegment(title);
@@ -669,20 +666,31 @@ export async function createAndBindEntityDocForRow(
             ...requestOptions,
             idempotencyKey: requestOptions?.idempotencyKey ?? `entity-doc:create:${moduleId}:${itemID}`,
         });
-        await setBlockAttrs(docId, attrs, requestOptions);
+        createdNewDoc = true;
     }
 
-    await batchReplaceAttributeViewBlocks(
-        dbRef.avId,
-        [{ [itemID]: docId }],
-        {
-            ...requestOptions,
-            isDetached: false,
-            idempotencyKey: requestOptions?.idempotencyKey
-                ? `${requestOptions.idempotencyKey}:bind`
-                : `entity-doc:bind:${dbRef.avId}:${itemID}:${docId}`,
-        },
-    );
+    try {
+        await setBlockAttrs(docId, attrs, requestOptions);
+        await batchReplaceAttributeViewBlocks(
+            dbRef.avId,
+            [{ [itemID]: docId }],
+            {
+                ...requestOptions,
+                isDetached: false,
+                idempotencyKey: requestOptions?.idempotencyKey
+                    ? `${requestOptions.idempotencyKey}:bind`
+                    : `entity-doc:bind:${dbRef.avId}:${itemID}:${docId}`,
+            },
+        );
+    } catch (err) {
+        if (createdNewDoc && docId) {
+            // 新建文档在属性写入或 AV 绑定失败时无补偿会留下孤儿文档，重试还会再建一篇；失败即尽力清理新建文档
+            try {
+                await safeRemoveEntityDoc(boundary.notebookId, docId);
+            } catch { /* 保留原始错误，清理失败不掩盖根因 */ }
+        }
+        throw err;
+    }
 
     return {
         docId,

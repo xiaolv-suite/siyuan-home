@@ -107,7 +107,7 @@ describe("Wave 2 · 小驴管家 lvSnapshotVault 容灾接入 + 隐蔽备份修�
             expect(countHomeSnapshotRecords(fullSnap)).toBe(9);
         });
 
-        it("严格脱敏 Bark webhookUrl / API Key / Bearer Token / base64 大头像，0 明文泄漏", async () => {
+        it("KIT-02：快照/手动导出/DR 无损保留普通文本与字段，不再启发式脱敏或丢字段", async () => {
             const plugin = createInMemoryPlugin();
             plugin.settings.onboarded = true;
             plugin.settings.webhookEnabled = true;
@@ -133,28 +133,43 @@ describe("Wave 2 · 小驴管家 lvSnapshotVault 容灾接入 + 隐蔽备份修�
             const snap = await exportHomeSnapshot(plugin);
             const json = JSON.stringify(snap);
 
-            expect(json).not.toContain("webhookUrl");
-            expect(json).not.toContain("SUPER_SECRET_BARK_TOKEN_999");
-            expect(json).not.toContain("BARK2");
-            expect(json).not.toContain("sk-secretkey123456789");
-            expect(json).not.toContain("sk-rawApiKeyShouldNeverExport123");
-            expect(json).not.toContain("token_abc_xyz_999");
-            expect(json).not.toContain("secret-row-token");
-            expect(json).not.toContain("data:image/png;base64");
-            expect((snap.settings as any).hasWebhookConfigured).toBe(true);
+            expect(json).toContain("webhookUrl");
+            expect(json).toContain("SUPER_SECRET_BARK_TOKEN_999");
+            expect(json).toContain("BARK2");
+            expect(json).toContain("sk-secretkey123456789");
+            expect(json).toContain("sk-rawApiKeyShouldNeverExport123");
+            expect(json).toContain("token_abc_xyz_999");
+            expect(json).toContain("secret-row-token");
+            expect(json).toContain("data:image/png;base64");
+            expect((snap.settings as any).hasWebhookConfigured).toBeUndefined();
+            expect((snap.settings as any).apiKey).toBe("sk-rawApiKeyShouldNeverExport123");
+            expect((snap.settings as any).webhookUrl).toBe(plugin.settings.webhookUrl);
+            expect((snap.settings as any).avatarImage).toBe(plugin.settings.avatarImage);
+            expect(((snap.rowlogs as any)["av-1|r-1"].quickflows[0]).token).toBe("secret-row-token");
 
-            // 同步核验手动导出脱敏与 migration-v2 脱敏
+            // 同步核验手动导出与 migration-v2 DR 无损
             const manualSanitized = sanitizeHomeSettingsForBackup(plugin.settings);
-            expect(JSON.stringify(manualSanitized)).not.toContain("SUPER_SECRET_BARK_TOKEN_999");
-            expect(manualSanitized.webhookUrl).toBeUndefined();
-            expect(manualSanitized.hasWebhookConfigured).toBe(true);
+            expect(manualSanitized).toEqual(plugin.settings);
+            expect(manualSanitized.webhookUrl).toBe(plugin.settings.webhookUrl);
 
-            const drSanitized = sanitizeValueForDr({
+            const drInput = {
                 webhookUrl: "https://api.day.app/DR_BARK_SECRET/msg",
-                note: "https://api.day.app/DR_BARK_2/x",
-            });
-            expect(JSON.stringify(drSanitized)).not.toContain("DR_BARK_SECRET");
-            expect(JSON.stringify(drSanitized)).not.toContain("DR_BARK_2");
+                note: "task-list-template / risk-assessment-2025 / sk-DR_KEY_12345678",
+                apiKey: "sk-rawApiKeyShouldNeverExport123",
+            };
+            const drSanitized = sanitizeValueForDr(drInput);
+            expect(drSanitized).toEqual(drInput);
+
+            // 恢复不静默改：写回快照的普通字段/文本
+            const target = createInMemoryPlugin();
+            expect(await restoreHomeSnapshotMerge(target, JSON.parse(JSON.stringify(snap)))).toBe(true);
+            expect((target.settings as any).apiKey).toBe("sk-rawApiKeyShouldNeverExport123");
+            expect((target.settings as any).webhookUrl).toBe(plugin.settings.webhookUrl);
+            expect((target.settings as any).avatarImage).toBe(plugin.settings.avatarImage);
+            expect((target.settings as any).members[0].notes).toContain("sk-secretkey123456789");
+            const restoredRowLogs = target._store.get("rowlogs.json") as any;
+            expect(restoredRowLogs["av-1|r-1"].quickflows[0].token).toBe("secret-row-token");
+            expect(restoredRowLogs["av-1|r-1"].quickflows[0].note).toContain("BARK2");
         });
 
         it("previewDiff 返回清晰差异摘要，importMerge 无损合并 rowlogs/runtime/settings 且不覆盖本机 webhookUrl", async () => {

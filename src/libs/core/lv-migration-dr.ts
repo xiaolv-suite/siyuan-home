@@ -899,59 +899,32 @@ export async function rollbackFromMigration(
     };
 }
 
-const SECRET_SAFE_BUSINESS_KEY_REGEX =
-    /^(?:hasSecret|secretSlot|secretSlots|configuredSecretSlots|secretSlotsToRebind|tokenCount|totalTokens|promptTokens|completionTokens|maxTokens|tokensUsed|tokenUsage|tokenBudget|tokenLimit|tokensPerMinute)$/i;
-const SECRET_EXACT_FIELD_NAME_REGEX =
-    /^(?:api[-_]?key|fallback[-_]?key|access[-_]?token|refresh[-_]?token|auth[-_]?token|bearer[-_]?token|gist[-_]?token|bot[-_]?token|client[-_]?secret|app[-_]?secret|secret[-_]?key|private[-_]?key|password|passwd|credential|aiKey|backupKey|wereadApiKey|token|secret)$/i;
-const SECRET_SUFFIX_FIELD_NAME_REGEX =
-    /(?:api[-_]?key|fallback[-_]?key|access[-_]?token|refresh[-_]?token|auth[-_]?token|bearer[-_]?token|gist[-_]?token|bot[-_]?token|client[-_]?secret|app[-_]?secret|secret[-_]?key|private[-_]?key|password|passwd|credential)$/i;
 const PLAINTEXT_SECRET_VALUE_REGEXES = [
-    /sk-[A-Za-z0-9_-]{8,}/g,
+    // KIT-02：`sk-` 必须以词/键边界起始，避免把 task-list-template / risk-assessment-2025 等普通文本误判为密钥。
+    /(?<![A-Za-z0-9_-])sk-[A-Za-z0-9_-]{8,}/g,
     /Bearer\s+[A-Za-z0-9._-]{6,}/gi,
     /ghp_[A-Za-z0-9]{10,}/g,
     /xox[baprs]-[A-Za-z0-9-]{8,}/g,
 ];
 
-function isSensitiveSecretField(key: string, val: unknown): boolean {
-    if (SECRET_SAFE_BUSINESS_KEY_REGEX.test(key)) return false;
-    if (SECRET_EXACT_FIELD_NAME_REGEX.test(key)) {
-        // 纯计数/布尔元数据字段不按明文密钥剥离
-        if (typeof val === "number" || typeof val === "boolean") {
-            return false;
-        }
-        return true;
-    }
-    if (SECRET_SUFFIX_FIELD_NAME_REGEX.test(key)) {
-        if (typeof val === "number" || typeof val === "boolean") return false;
-        return true;
-    }
-    if (typeof val === "string" && /(?:token|secret|key|password)$/i.test(key) && !/(?:count|limit|budget|usage|slot|slots|name|label|mode|type)$/i.test(key)) {
-        return true;
-    }
-    return false;
-}
-
+/**
+ * KIT-02：DR 导出用的无损快照副本。
+ *
+ * 不再对普通用户文本做泛化 `sk-` 正则替换，也不再按字段名（key/token/secret/credential…）
+ * 整段丢弃用户数据；只做 JSON 兼容值的递归拷贝，保证导出→恢复往返逐字节一致。
+ * 函数名保留以兼容既有调用方；密钥隔离由配置/密钥槽位层负责（configuredSecretSlots 仅作恢复后重绑提示）。
+ */
 export function sanitizeValueForDr(value: unknown): unknown {
     if (value === null || value === undefined) return value;
-    if (typeof value === "string") {
-        let out = value;
-        for (const rx of PLAINTEXT_SECRET_VALUE_REGEXES) {
-            out = out.replace(rx, "[REDACTED_SECRET]");
-        }
-        return out;
-    }
     if (Array.isArray(value)) {
         return value.map((item) => sanitizeValueForDr(item));
     }
     if (typeof value === "object") {
-        const clean: Record<string, unknown> = {};
+        const copy: Record<string, unknown> = {};
         for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-            if (isSensitiveSecretField(k, v)) {
-                continue; // 完全剥离明确密钥字段，绝不误删 tokenCount 等业务数值
-            }
-            clean[k] = sanitizeValueForDr(v);
+            copy[k] = sanitizeValueForDr(v);
         }
-        return clean;
+        return copy;
     }
     return value;
 }
@@ -968,9 +941,9 @@ export function scanForPlaintextSecrets(serializedJson: string, extraForbiddenPa
 }
 
 /**
- * lvBackup v2 三层脱敏 DR 导出：
+ * lvBackup v2 无损 DR 导出（KIT-02）：
  * - 导出前调用 await flush()
- * - 强制脱敏并硬断言 0 明文密钥（仅保留 configuredSecretSlots[] 槽位名）
+ * - 保留插件用户数据原样（不再启发式脱敏/丢字段，不再因文本模式阻断导出）；configuredSecretSlots[] 仅作恢复后重绑提示
  * - 计算每插件 pluginChecksums、refMapDigest 与整包 bundleSha256
  */
 export async function exportDrBundleV2(
@@ -990,14 +963,14 @@ export async function exportDrBundleV2(
         await options.flush();
     }
 
-    const sanitizedPlugins: Record<string, unknown> = {};
+    const snapshotPlugins: Record<string, unknown> = {};
     const pluginChecksums: Record<string, string> = {};
     const sortedPluginIds = Object.keys(options.plugins || {}).sort();
 
     for (const pluginId of sortedPluginIds) {
-        const sanitized = sanitizeValueForDr(options.plugins[pluginId]);
-        sanitizedPlugins[pluginId] = sanitized;
-        pluginChecksums[pluginId] = sha256Hex(JSON.stringify(sanitized));
+        const snapshot = sanitizeValueForDr(options.plugins[pluginId]);
+        snapshotPlugins[pluginId] = snapshot;
+        pluginChecksums[pluginId] = sha256Hex(JSON.stringify(snapshot));
     }
 
     const refMapDigest = sha256Hex(JSON.stringify([...(options.refIds || [])].sort()));
@@ -1007,7 +980,7 @@ export async function exportDrBundleV2(
         configuredSecretSlots: [...(options.configuredSecretSlots || [])],
         pluginChecksums,
         refMapDigest,
-        plugins: sanitizedPlugins,
+        plugins: snapshotPlugins,
     };
 
     const bundleSha256 = sha256Hex(JSON.stringify(corePayload));
@@ -1017,13 +990,8 @@ export async function exportDrBundleV2(
     };
     const bundleJson = JSON.stringify(bundle, null, 2);
 
-    const secretLeaks = scanForPlaintextSecrets(bundleJson, options.extraForbiddenPatterns);
-    if (secretLeaks.length > 0) {
-        throw new DrSecretLeakError(
-            `Detected ${secretLeaks.length} plaintext secret pattern(s) in DR export; aborting`
-        );
-    }
-
+    // KIT-02：不再以启发式明文模式扫描阻断导出（普通文本含 sk- 时也必须可无损恢复）。
+    // scanForPlaintextSecrets 仍作为诊断工具导出；是否处理密钥由明确槽位/适配层决定。
     if (options.saveToStorage !== false) {
         const store = new MigrationStorageStore(transport, options.storagePrefix);
         await store.putJson("xiaolv-dr-bundle-v2.json", bundle);

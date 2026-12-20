@@ -168,15 +168,27 @@ describe("migration-v2：8态无损迁移、断点续传、30天回滚与零全�
         await expect(rollbackFromMigration(transport)).rejects.toThrow(RollbackFailClosedError);
     });
 
-    it("3. DR v2 导出严格剥离明文密钥并校验 bundleSha256", async () => {
+    it("3. DR v2 无损导出保留普通文本与字段并校验 bundleSha256", async () => {
         const { transport } = makeMigTransport();
-        const { bundleJson } = await exportDrBundleV2(transport, {
+        const pluginPayload = {
+            settings: {
+                apiKey: "sk-SECRET-1234567890",
+                enabledModules: ["vehicles"],
+                note: "task-list-template / risk-assessment-2025",
+                nested: { token: "user-token", secret: "user-secret" },
+            },
+        };
+        const { bundle, bundleJson } = await exportDrBundleV2(transport, {
             configuredSecretSlots: ["lv_ai_secret_tier2_apikey"],
             plugins: {
-                "siyuan-home": { settings: { apiKey: "sk-SECRET-1234567890", enabledModules: ["vehicles"] } },
+                "siyuan-home": pluginPayload,
             },
         });
-        expect(bundleJson).not.toContain("sk-SECRET");
+        expect(JSON.parse(bundleJson).plugins["siyuan-home"]).toEqual(pluginPayload);
+        expect(bundle.configuredSecretSlots).toEqual(["lv_ai_secret_tier2_apikey"]);
+        expect(bundleJson).toContain("sk-SECRET-1234567890");
+        expect(bundleJson).toContain("task-list-template");
+        expect(bundleJson).toContain("risk-assessment-2025");
         expect(verifyDrBundleV2(bundleJson).schemaVersion).toBe(2);
     });
 

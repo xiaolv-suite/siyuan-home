@@ -6,7 +6,7 @@
  *    IDLE → PREFLIGHT_LOCK_CHECK → BACKUP_CREATED → DRY_RUN_PREVIEWED → MIGRATING_CHUNK → VERIFIED → COMMITTED_SCHEMA_V2 / ROLLBACK_RESTORED
  * 2. 50/批写入 + pendingCursor 确定性 legacy-${sha256_16} ID + 实时 getBlockDOM / 显式 LIMIT 分页 SQL 幂等防重；
  * 3. 30 天 *.migrated.bak SHA-256 校验回滚（损坏即 ROLLBACK-FAIL-CLOSED，100% 保护提交后用户手工编辑块并仅剥离 custom-lv-idempotency）；
- * 4. lvBackup v2 三层脱敏 DR 导出（await flush() + 0 明文密钥硬断言，仅导出 configuredSecretSlots[]）+ SHA-256 校验 + Dry-Run 预览 + pre-restore-*.json 保护快照。
+ * 4. lvBackup v2 无损 DR 导出（KIT-02：普通文本/字段逐字节保留，不再启发式脱敏或因文本模式阻断；configuredSecretSlots[] 仅作恢复重绑元数据）+ SHA-256 校验 + Dry-Run 预览 + pre-restore-*.json 保护快照。
  */
 
 import {
@@ -1198,32 +1198,28 @@ export async function executeHomeV2Rollback(plugin: any) {
     return rollbackFromMigration(transport, { storagePrefix: HOME_STORAGE_PREFIX });
 }
 
-const SECRET_FIELD_NAME_REGEX = /api[-_]?key|fallback[-_]?key|token|secret|password|credential|private[-_]?key|webhookUrl|barkUrl/i;
 const PLAINTEXT_SECRET_VALUE_REGEXES = [
-    /sk-[A-Za-z0-9_-]{8,}/g,
+    // KIT-02：`sk-` 必须以词/键边界起始，避免把 task-list-template / risk-assessment-2025 等普通文本误判为密钥。
+    /(?<![A-Za-z0-9_-])sk-[A-Za-z0-9_-]{8,}/g,
     /Bearer\s+[A-Za-z0-9._-]{6,}/gi,
     /ghp_[A-Za-z0-9]{10,}/g,
     /xox[baprs]-[A-Za-z0-9-]{8,}/g,
     /https?:\/\/api\.day\.app\/[^\s"']+/gi,
 ];
 
+/**
+ * KIT-02：DR 导出用的无损副本。
+ * 不再对普通用户文本做泛化 `sk-` 替换，也不再按字段名（key/token/secret/credential…）丢字段。
+ */
 export function sanitizeValueForDr(value: unknown): unknown {
     if (value === null || value === undefined) return value;
-    if (typeof value === "string") {
-        let out = value;
-        for (const rx of PLAINTEXT_SECRET_VALUE_REGEXES) {
-            out = out.replace(rx, "[REDACTED_SECRET]");
-        }
-        return out;
-    }
     if (Array.isArray(value)) return value.map((item) => sanitizeValueForDr(item));
     if (typeof value === "object") {
-        const clean: Record<string, unknown> = {};
+        const copy: Record<string, unknown> = {};
         for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-            if (SECRET_FIELD_NAME_REGEX.test(k)) continue;
-            clean[k] = sanitizeValueForDr(v);
+            copy[k] = sanitizeValueForDr(v);
         }
-        return clean;
+        return copy;
     }
     return value;
 }
@@ -1272,10 +1268,8 @@ export async function exportDrBundleV2(
     const bundleSha256 = sha256Hex(JSON.stringify(corePayload));
     const bundle: DrBundleV2 = { ...corePayload, bundleSha256 };
     const bundleJson = JSON.stringify(bundle, null, 2);
-    const secretLeaks = scanForPlaintextSecrets(bundleJson, options.extraForbiddenPatterns);
-    if (secretLeaks.length > 0) {
-        throw new DrSecretLeakError(`Detected ${secretLeaks.length} plaintext secret pattern(s) in DR export; aborting`);
-    }
+    // KIT-02：不再以启发式明文模式扫描阻断导出（普通文本含 sk- 也必须可无损恢复）。
+    // scanForPlaintextSecrets 仍作为诊断工具导出；是否处理密钥由明确槽位/适配层决定。
     if (options.saveToStorage !== false) {
         const store = new MigrationStorageStore(transport, options.storagePrefix);
         await store.putJson("xiaolv-dr-bundle-v2.json", bundle);

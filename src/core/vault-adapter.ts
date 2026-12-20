@@ -3,7 +3,7 @@
  *
  * 职责：
  * 1. 导出覆盖 settings + runtime + rowlogs.json 的完整快照；
- * 2. 强制脱敏剥离 Bark webhookUrl、API Key、Token、Secret 与大图 base64，仅保留 hasWebhookConfigured 布尔占位；
+ * 2. KIT-02：快照导出/恢复为无损深拷贝，保留普通文本与所有用户字段，不再做启发式密钥替换/按字段名丢弃；
  * 3. 精确统计核心配置、台账绑定/规则、计划待办与 rowlogs 记录数（空库严格返回 0）；
  * 4. 提供可读差异摘要 (previewDiff) 与幂等合并恢复 (importMerge)；
  * 5. 在核心持久化写盘后触发 60s 节流自动备份，并在 onunload 时彻底注销。
@@ -26,64 +26,30 @@ export { isHomeVaultRegistered, scheduleHomeVaultBackup };
 
 const PLUGIN_VERSION = typeof __PLUGIN_VERSION__ !== "undefined" ? __PLUGIN_VERSION__ : "2026.12.30";
 
-const SECRET_FIELD_EXACT_RX =
-    /^(?:api[-_]?key|fallback[-_]?key|access[-_]?token|refresh[-_]?token|auth[-_]?token|bearer[-_]?token|gist[-_]?token|bot[-_]?token|client[-_]?secret|app[-_]?secret|secret[-_]?key|private[-_]?key|password|passwd|credential|aiKey|backupKey|wereadApiKey|wereadIntegration|webhookUrl|barkUrl|token|secret)$/i;
-const SECRET_FIELD_SUFFIX_RX =
-    /(?:api[-_]?key|fallback[-_]?key|access[-_]?token|refresh[-_]?token|auth[-_]?token|bearer[-_]?token|gist[-_]?token|bot[-_]?token|client[-_]?secret|app[-_]?secret|secret[-_]?key|private[-_]?key|password|passwd|credential|webhookUrl|barkUrl)$/i;
-const VALUE_SECRET_PATTERNS = [
-    /sk-[A-Za-z0-9_-]{8,}/g,
-    /Bearer\s+[A-Za-z0-9._-]{6,}/gi,
-    /ghp_[A-Za-z0-9]{10,}/g,
-    /xox[baprs]-[A-Za-z0-9-]{8,}/g,
-    /https?:\/\/api\.day\.app\/[^\s"']+/gi,
-];
-
-const SAFE_META_KEY_RX = /^(?:hasWebhookConfigured|hasSecret|secretSlot|secretSlots|configuredSecretSlots)$/i;
-
-export function sanitizeHomeValueForBackup(value: unknown): unknown {
+function cloneJsonValue<T>(value: T): T {
     if (value === null || value === undefined) return value;
-    if (typeof value === "string") {
-        let out = value;
-        for (const rx of VALUE_SECRET_PATTERNS) {
-            out = out.replace(rx, "[REDACTED_SECRET]");
-        }
-        return out;
-    }
-    if (Array.isArray(value)) {
-        return value.map((item) => sanitizeHomeValueForBackup(item));
-    }
+    if (Array.isArray(value)) return value.map((item) => cloneJsonValue(item)) as unknown as T;
     if (typeof value === "object") {
-        const clean: Record<string, unknown> = {};
+        const copy: Record<string, unknown> = {};
         for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-            if (!SAFE_META_KEY_RX.test(k) && (SECRET_FIELD_EXACT_RX.test(k) || SECRET_FIELD_SUFFIX_RX.test(k))) {
-                continue;
-            }
-            if (k === "avatarImage" && typeof v === "string" && v.startsWith("data:")) {
-                continue;
-            }
-            clean[k] = sanitizeHomeValueForBackup(v);
+            copy[k] = cloneJsonValue(v);
         }
-        return clean;
+        return copy as T;
     }
     return value;
 }
 
+/** KIT-02：快照备份用无损深拷贝（保留函数名/导出兼容）。 */
+export function sanitizeHomeValueForBackup(value: unknown): unknown {
+    return cloneJsonValue(value);
+}
+
+/** KIT-02：设置快照无损深拷贝，不再剥离 webhook/API Key 或改写字段。 */
 export function sanitizeHomeSettingsForBackup(
     settings: Partial<HomeSettings> | Record<string, unknown> | undefined,
 ): Record<string, unknown> {
     if (!settings || typeof settings !== "object") return {};
-    const raw = JSON.parse(JSON.stringify(settings)) as Record<string, unknown>;
-    const rawWebhook = typeof raw.webhookUrl === "string" ? raw.webhookUrl.trim() : "";
-    const hasWebhookConfigured = Boolean(rawWebhook || raw.hasWebhookConfigured === true);
-    delete raw.webhookUrl;
-    delete raw.barkUrl;
-    delete raw.corruptedSettings;
-    if (typeof raw.avatarImage === "string" && raw.avatarImage.startsWith("data:")) {
-        delete raw.avatarImage;
-    }
-    const sanitized = sanitizeHomeValueForBackup(raw) as Record<string, unknown>;
-    sanitized.hasWebhookConfigured = hasWebhookConfigured;
-    return sanitized;
+    return cloneJsonValue(settings) as Record<string, unknown>;
 }
 
 function extractCoreRuntimeForBackup(runtime: Partial<HubRuntime> | Record<string, unknown> | undefined): Record<string, unknown> {

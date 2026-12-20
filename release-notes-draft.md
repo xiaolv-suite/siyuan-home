@@ -14,7 +14,7 @@
 
 - 验证：`pnpm check`、`pnpm test`、`pnpm build`、预算门禁与 `pnpm smoke` 结果以发版记录/CI 为准。
 - 本地 Windows 构建（2026-12-20）：`package.zip` **2020013 B** / SHA-256 `dc7cbb1a0fcf4193891a513574b816101901a614a1f7e5fe78812a350d2e69c3`（`package.zip.sha256` 已回填本地 Windows 真实值；Linux CI Release 资产字节可能不同，发行以实际 Release 资产为准）。
-- 发布构建：以 `v2026.12.30` tag 的 GitHub Actions Linux Release 资产为准；实际 `package.zip` 尺寸/SHA-256 与 sidecar 由发版负责人在 Release 后统一回写。
+- Release 实际构建（2026.12.30，GitHub Actions Linux）：`package.zip` **2041173 B** / SHA-256 `5d497199a64c5f0fe3339795fedd375871e8ba3c6f413c30f6beaedb0a5efdda`（`v2026.12.30` tag CI 实测，已回写 `package.zip.sha256`；本地 Windows 快照 2020013 B 字节不同，发行以实际 Release 资产为准）。
 
 ---
 

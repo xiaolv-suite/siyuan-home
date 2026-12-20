@@ -1388,6 +1388,26 @@ export class SiyuanAiProvider {
 export const LV_AI_TIER2_SECRET_SLOT = "lv_ai_secret_tier2_apikey";
 let inMemoryTier2ApiKey = "";
 let secretWriteQueue: Promise<unknown> = Promise.resolve();
+let routerSecretHostSession: any = null;
+
+/** KIT-07/08 阶段1：写入统一委托 lv-secret-host 单写入口；宿主服务不可用时才走旧兼容路径。 */
+async function getRouterSecretHostSession(): Promise<any | null> {
+    try {
+        const w = typeof window !== "undefined" ? (window as any) : (typeof globalThis !== "undefined" ? (globalThis as any) : null);
+        let svc = w?.__LV_SECRET_HOST_SERVICE__;
+        if (!svc || typeof svc.installSession !== "function") {
+            try {
+                const mod: any = await import("./lv-secret-host");
+                svc = mod?.getLvSecretHostService?.() ?? w?.__LV_SECRET_HOST_SERVICE__;
+            } catch { svc = null; }
+        }
+        if (!svc || typeof svc.installSession !== "function") return null;
+        if (!routerSecretHostSession || typeof routerSecretHostSession.saveSlots !== "function") {
+            routerSecretHostSession = svc.installSession("lv-ai-router", [LV_AI_TIER2_SECRET_SLOT]);
+        }
+        return routerSecretHostSession;
+    } catch { return null; }
+}
 
 function resolveAiGateBridge(): {
     assertLvAiChannelAllowed: (ctx: {
@@ -1600,6 +1620,26 @@ export async function saveTier2SecretToHost(
     const fetchImpl = getSafeFetch(fetchFunc);
     if (!fetchImpl) {
         return { ok: false, readOnlyFallback: true, reason: "fetch_unavailable" };
+    }
+    const hostSession = await getRouterSecretHostSession();
+    if (hostSession) {
+        try {
+            const res = await hostSession.saveSlots(
+                { [LV_AI_TIER2_SECRET_SLOT]: trimmed },
+                { fetch: fetchImpl, source: "lv-ai-router", reason: "save-tier2", timeoutMs: 10000 }
+            );
+            if (res?.ok) {
+                bumpRouterAiConfigEpoch("secret_updated", { slot: LV_AI_TIER2_SECRET_SLOT });
+                return { ok: true };
+            }
+            return {
+                ok: false,
+                reason: res?.reason || "secret_host_failed",
+                ...(res?.readOnlyFallback ? { readOnlyFallback: true } : {}),
+            };
+        } catch (err: any) {
+            return { ok: false, reason: err?.message || "secret_host_failed" };
+        }
     }
     const task = secretWriteQueue.catch(() => {}).then(async () => {
         try {
@@ -3421,7 +3461,7 @@ function getSafeStorage(): any {
     return null;
 }
 
-function sanitizeAiRouterConfigForStorage(config: AiRouterConfig, preservedLegacyKey = ""): AiRouterConfig {
+function sanitizeAiRouterConfigForStorage(config: AiRouterConfig): AiRouterConfig {
     const out: AiRouterConfig = {
         ...config,
         publicFree: {
@@ -3431,14 +3471,11 @@ function sanitizeAiRouterConfigForStorage(config: AiRouterConfig, preservedLegac
         },
     };
     const hostHasSecret = hasPersistedTier2SecretInHost();
-    if (config.userCustom || preservedLegacyKey) {
-        const rawKey = typeof config.userCustom?.apiKey === "string" ? config.userCustom.apiKey.trim() : "";
+    if (config.userCustom) {
         const { apiKey: _stripped, ...restCustom } = config.userCustom || {};
         out.userCustom = {
             ...restCustom,
-            // 若调用方未显式覆写 apiKey，且本地仍存在未确认迁入 setSecrets 的旧明文 Key，必须保留等待迁移成功后再剥离
-            ...(!rawKey && preservedLegacyKey ? { apiKey: preservedLegacyKey } : {}),
-            // hasSecret 只能由宿主真实持久凭据决定，绝不由内存 Key 推导
+            // hasSecret 只能由宿主真实持久凭据决定，绝不由内存 Key 推导；apiKey 永不写入 localStorage
             hasSecret: hostHasSecret,
             secretSlot: LV_AI_TIER2_SECRET_SLOT,
         };
@@ -3465,36 +3502,50 @@ function scheduleLegacyRouterSecretMigration(legacyKey: string, storage: any): v
         const res = await saveTier2SecretToHost(legacyKey);
         if (res.ok && storage) {
             try {
+                // 明文已在读取/保存时立即剥离，迁移成功后只回填 metadata hasSecret=true，绝不写回 key。
                 const latestRaw = storage.getItem(LV_AI_ROUTER_STORAGE_KEY);
                 if (latestRaw) {
                     const latestParsed = JSON.parse(latestRaw);
                     if (latestParsed && typeof latestParsed === "object") {
-                        const latestLegacy = typeof latestParsed.userCustom?.apiKey === "string" ? latestParsed.userCustom.apiKey.trim() : "";
-                        // 仅当该 legacyKey 对应的 setSecrets 确认成功，且重新核对 localStorage 仍为同一 legacyKey 时才执行剥离并置 hasSecret: true
-                        if (latestLegacy === legacyKey) {
-                            const { apiKey: _stripped, ...restCustom } = latestParsed.userCustom || {};
-                            const cleaned: AiRouterConfig = {
-                                ...latestParsed,
-                                publicFree: (!latestParsed.publicFree || typeof latestParsed.publicFree !== "object")
-                                    ? { enabled: false }
-                                    : { ...latestParsed.publicFree, enabled: latestParsed.publicFree.enabled === true },
-                                userCustom: {
-                                    ...restCustom,
-                                    hasSecret: true,
-                                    secretSlot: LV_AI_TIER2_SECRET_SLOT,
-                                },
-                            };
-                            storage.setItem(LV_AI_ROUTER_STORAGE_KEY, JSON.stringify(cleaned));
-                            if (sharedRouterInstance) {
-                                sharedRouterInstance.updateConfig(cleaned);
+                        const { apiKey: _strippedLegacy, ...restCustom } = latestParsed.userCustom || {};
+                        const cleaned: AiRouterConfig = {
+                            ...latestParsed,
+                            publicFree: (!latestParsed.publicFree || typeof latestParsed.publicFree !== "object")
+                                ? { enabled: false }
+                                : { ...latestParsed.publicFree, enabled: latestParsed.publicFree.enabled === true },
+                            userCustom: {
+                                ...restCustom,
+                                hasSecret: true,
+                                secretSlot: LV_AI_TIER2_SECRET_SLOT,
+                            },
+                        };
+                        storage.setItem(LV_AI_ROUTER_STORAGE_KEY, JSON.stringify(cleaned));
+                        try {
+                            const sharedRaw = storage.getItem("lv_ai_shared_config");
+                            if (sharedRaw) {
+                                const sharedParsed = JSON.parse(sharedRaw);
+                                if (sharedParsed && typeof sharedParsed === "object") {
+                                    const { apiKey: _sharedLegacy, ...restShared } = sharedParsed;
+                                    storage.setItem("lv_ai_shared_config", JSON.stringify({
+                                        ...restShared,
+                                        hasSecret: true,
+                                        secretSlot: LV_AI_TIER2_SECRET_SLOT,
+                                    }));
+                                }
                             }
-                            if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
-                                window.dispatchEvent(new CustomEvent("lv-ai-router-config-updated", { detail: cleaned }));
-                            }
+                        } catch { /* ignore */ }
+                        if (sharedRouterInstance) {
+                            sharedRouterInstance.updateConfig(cleaned);
+                        }
+                        if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
+                            window.dispatchEvent(new CustomEvent("lv-ai-router-config-updated", { detail: cleaned }));
                         }
                     }
                 }
             } catch { /* ignore */ }
+        } else if (!res.ok) {
+            // 迁移失败：明文已剥离且绝不写回；legacyKey 仅保留在当前页面内存供本会话临时使用。
+            try { inMemoryTier2ApiKey = legacyKey; } catch { /* ignore */ }
         }
         return res;
     })().finally(() => {
@@ -3522,17 +3573,24 @@ export function loadAiRouterConfig(): AiRouterConfig {
                     const legacyKey = typeof parsed.userCustom?.apiKey === "string" ? parsed.userCustom.apiKey.trim() : "";
                     if (legacyKey) {
                         inMemoryTier2ApiKey = legacyKey;
-                        // 严禁先剥离 localStorage 或假置 hasSecret: true；仅当 setSecrets 真实落盘成功后再剥离
-                        scheduleLegacyRouterSecretMigration(legacyKey, storage);
                         const { apiKey: _omitPlaintext, ...restCustom } = parsed.userCustom || {};
-                        return {
+                        const sanitized: AiRouterConfig = {
                             ...parsed,
+                            publicFree: {
+                                enabled: parsed.publicFree?.enabled === true,
+                                ...(parsed.publicFree?.endpoint ? { endpoint: parsed.publicFree.endpoint } : {}),
+                                ...(parsed.publicFree?.fallbackModel ? { fallbackModel: parsed.publicFree.fallbackModel } : {}),
+                            },
                             userCustom: {
                                 ...restCustom,
                                 hasSecret: hasPersistedTier2SecretInHost(),
                                 secretSlot: LV_AI_TIER2_SECRET_SLOT,
                             },
                         };
+                        // KIT-07/08 阶段1：旧明文立即从 localStorage 剥离；迁移失败也绝不写回，仅保留当前页面内存。
+                        try { storage.setItem(LV_AI_ROUTER_STORAGE_KEY, JSON.stringify(sanitized)); } catch { /* ignore */ }
+                        scheduleLegacyRouterSecretMigration(legacyKey, storage);
+                        return sanitized;
                     }
                     return parsed;
                 }
@@ -3570,7 +3628,7 @@ export function saveAiRouterConfig(config: AiRouterConfig): void {
             }
         } catch { /* ignore */ }
     }
-    const toPersist = sanitizeAiRouterConfigForStorage(config || {}, existingLegacyKey);
+    const toPersist = sanitizeAiRouterConfigForStorage(config || {});
     const runtimeView = sanitizeAiRouterConfigForStorage(config || {});
     try {
         if (storage) {
@@ -3594,19 +3652,21 @@ export function saveAiRouterConfig(config: AiRouterConfig): void {
                             ...restShared,
                             ...(nextEndpoint ? { endpoint: nextEndpoint } : {}),
                             ...(nextModel ? { model: nextModel } : {}),
-                            ...(prevLegacy ? { apiKey: prevLegacy } : {}),
-                            hasSecret: prevLegacy && typeof prevShared.hasSecret === "boolean"
-                                ? prevShared.hasSecret
-                                : toPersist.userCustom.hasSecret === true,
+                            hasSecret: toPersist.userCustom.hasSecret === true,
                             secretSlot: LV_AI_TIER2_SECRET_SLOT,
                         };
                         storage.setItem("lv_ai_shared_config", JSON.stringify(syncedShared));
+                        if (prevLegacy) {
+                            inMemoryTier2ApiKey = inMemoryTier2ApiKey || prevLegacy;
+                            scheduleLegacyRouterSecretMigration(prevLegacy, storage);
+                        }
                     }
                 } catch { /* ignore */ }
             }
-            if (existingLegacyKey) {
-                inMemoryTier2ApiKey = existingLegacyKey;
-                scheduleLegacyRouterSecretMigration(existingLegacyKey, storage);
+            const keyToMigrate = rawKey || existingLegacyKey;
+            if (keyToMigrate) {
+                if (!inMemoryTier2ApiKey) inMemoryTier2ApiKey = keyToMigrate;
+                scheduleLegacyRouterSecretMigration(keyToMigrate, storage);
             }
         }
         if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {

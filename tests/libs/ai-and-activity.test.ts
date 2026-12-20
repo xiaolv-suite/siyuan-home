@@ -60,9 +60,17 @@ describe("lvAi & lvActivity (Epoch 7 Phase 3: AI 网关与今日活动流测试)
 
     it("lvAi 支持读取与保存共享全局凭据配置", async () => {
         const origFetch = globalThis.fetch;
-        (globalThis as any).fetch = async (url: string) => {
+        let secretItems: Array<{ name: string; value: string }> = [];
+        (globalThis as any).fetch = async (url: string, init?: any) => {
+            if (String(url).includes("/api/system/getConf")) {
+                return { ok: true, status: 200, json: async () => ({ code: 0, data: { conf: { secrets: { items: secretItems.map((it) => ({ ...it })) } } } }) };
+            }
             if (String(url).includes("/api/setting/setSecrets")) {
-                return { ok: true, status: 200, json: async () => ({ code: 0, data: {} }) };
+                try {
+                    const body = typeof init?.body === "string" ? JSON.parse(init.body) : null;
+                    if (body && Array.isArray(body.items)) secretItems = body.items.map((it: any) => ({ ...it }));
+                } catch { /* ignore */ }
+                return { ok: true, status: 200, json: async () => ({ code: 0, data: { items: secretItems.map((it) => ({ ...it })) } }) };
             }
             return { ok: true, status: 200, json: async () => ({ code: 0, data: {} }) };
         };

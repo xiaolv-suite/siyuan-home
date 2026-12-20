@@ -330,7 +330,7 @@ const LV_UI_PREFS_CSS = `
 .lv-uipref__card{border:1px solid var(--lvx-border,rgba(52,55,86,.13));border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:12px;background:var(--lvx-surface,color-mix(in srgb,currentColor 4%,transparent));box-shadow:var(--lvx-inner-sheen,inset 0 1px 0 rgba(255,255,255,.65)),var(--lvx-shadow-1,0 1px 3px rgba(28,27,38,.06));box-sizing:border-box;width:100%}
 .lv-uipref__row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px;min-height:36px}
 .lv-uipref__row-label{flex:1 1 140px;min-width:0;font-weight:500}
-.lv-uipref__row-sub{font-size:11px;opacity:.62;display:block;font-weight:400;margin-top:2px}
+.lv-uipref__row-sub{font-size:12px;opacity:.62;display:block;font-weight:400;margin-top:2px}
 .lv-uipref__seg{display:inline-flex;flex-shrink:0;background:var(--lvx-surface-sunken,color-mix(in srgb,currentColor 8%,transparent));border:1px solid var(--lvx-border,rgba(52,55,86,.13));box-shadow:var(--lvx-inner-recess,inset 0 1px 2px rgba(28,27,38,.08));border-radius:999px;padding:3px;gap:3px;max-width:100%}
 .lv-uipref__seg-btn{border:none;background:transparent;color:inherit;font:inherit;font-size:12px;font-weight:500;padding:4px 14px;border-radius:999px;cursor:pointer;transition:background .15s ease,color .15s ease,box-shadow .15s ease}
 .lv-uipref__seg-btn:hover:not([aria-pressed="true"]){background:var(--lvx-neutral-bg,rgba(52,55,86,.08))}

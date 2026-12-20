@@ -336,11 +336,10 @@ export function isLvPluginSharedKeyAllowed(
 ): boolean {
     const toggles = getLvEcosystemToggles(storage);
     const pid = normalizeLvPluginId(source);
-    if (!pid) return true;
-    if (Object.prototype.hasOwnProperty.call(toggles.aiSharedKeyAllowedPlugins, pid)) {
-        return toggles.aiSharedKeyAllowedPlugins[pid] !== false;
-    }
-    return true;
+    // KIT-08：共享 Key 授权默认拒绝；空/未知/非白名单来源必须显式 true 才允许。
+    // 8 个已知插件在 createDefaultAllowedAiPlugins() 中默认 true，用户取消勾选即 false。
+    if (!pid) return false;
+    return toggles.aiSharedKeyAllowedPlugins[pid] === true;
 }
 
 export interface LvAiDestinationInfo {

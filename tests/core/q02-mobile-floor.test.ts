@@ -129,8 +129,6 @@ describe("Q-02 静态：小驴管家移动/窄屏字号与触控地板", () => {
             ["src/core/study/study-report.ts", "导出的 A4 打印学习报告 HTML，非插件内 UI"],
             ["src/core/offline-manual-exporter.ts", "离线手册 HTML 导出模板，非插件内 UI"],
             ["src/libs/lv-notice-kit.ts", "共享 lv-kit（8 仓同步；本仓不改 kit，另行在 kit 源治）"],
-            ["src/libs/lv-ui-prefs.ts", "共享生态 UI 偏好 kit（6 仓同哈希，suite:sync-kit 投映；本仓不改 kit）"],
-            ["src/libs/ui/mascots.ts", "共享吉祥物 kit（6 仓同哈希；本仓不改 kit）"],
         ]);
         const files: string[] = [];
         const walk = (dir: string) => {

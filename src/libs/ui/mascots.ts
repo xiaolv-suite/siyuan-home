@@ -397,7 +397,7 @@ export function lvMascotEmpty(
     root.appendChild(t);
     if (opts.hint) {
         const h = document.createElement("div");
-        h.style.cssText = "font-size:11px;color:var(--lvx-text-faint,rgba(38,38,46,.44));line-height:1.5;";
+        h.style.cssText = "font-size:12px;color:var(--lvx-text-faint,rgba(38,38,46,.44));line-height:1.5;";
         h.textContent = opts.hint;
         root.appendChild(h);
     }
@@ -467,7 +467,7 @@ export function lvMascotInlineTip(opts: { message: string; submessage?: string; 
     textWrap.appendChild(m);
     if (opts.submessage) {
         const sub = document.createElement("div");
-        sub.style.cssText = "font-size:11px;color:var(--lvx-text-muted,rgba(38,38,46,0.65));margin-top:2px;";
+        sub.style.cssText = "font-size:12px;color:var(--lvx-text-muted,rgba(38,38,46,0.65));margin-top:2px;";
         sub.textContent = opts.submessage;
         textWrap.appendChild(sub);
     }

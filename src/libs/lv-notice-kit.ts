@@ -2911,6 +2911,26 @@ const SHARED_SECRET_SLOT = "lv_ai_secret_tier2_apikey";
 let inMemorySharedApiKey = "";
 let sharedSecretQueue: Promise<unknown> = Promise.resolve();
 let pendingLegacySharedMigration: { key: string; promise: Promise<{ ok: boolean; reason?: string }> } | null = null;
+let noticeSecretHostSession: any = null;
+
+/** KIT-07/08 阶段1：统一委托 lv-secret-host；服务不可用时才回退旧兼容路径。 */
+async function getNoticeSecretHostSession(): Promise<any | null> {
+    try {
+        const w = getW() ? (getW() as any) : getGlobal();
+        let svc = w?.__LV_SECRET_HOST_SERVICE__;
+        if (!svc || !isFn(svc.installSession)) {
+            try {
+                const mod: any = await import("./lv-secret-host");
+                svc = mod?.getLvSecretHostService?.() ?? w?.__LV_SECRET_HOST_SERVICE__;
+            } catch { svc = null; }
+        }
+        if (!svc || !isFn(svc.installSession)) return null;
+        if (!noticeSecretHostSession || !isFn(noticeSecretHostSession.saveSlots)) {
+            noticeSecretHostSession = svc.installSession("lv-notice-kit", [SHARED_SECRET_SLOT]);
+        }
+        return noticeSecretHostSession;
+    } catch { return null; }
+}
 
 function hasPersistedSharedSecretInHost(): boolean {
     try {
@@ -2944,7 +2964,7 @@ function scrubLegacyAiKeyInStorage(matchKey?: string): void {
         if (!curRaw) return;
         const curObj = JSON.parse(curRaw);
         if (!curObj || !isObj(curObj)) return;
-        if (matchKey !== undefined && (!isStr(curObj.apiKey) || curObj.apiKey.trim() !== matchKey)) return;
+        if (matchKey !== undefined && isStr(curObj.apiKey) && curObj.apiKey.trim() && curObj.apiKey.trim() !== matchKey) return;
         const { apiKey: _s, ...restCur } = curObj;
         localStorage.setItem(AI_STORAGE_KEY, JSON.stringify({ ...restCur, hasSecret: true, secretSlot: SHARED_SECRET_SLOT }));
     } catch { /* ignore */ }
@@ -2984,10 +3004,23 @@ function resolveSharedSecretFromHost(source?: string): string {
     return "";
 }
 
-function persistSecretToSiyuanSlot(val: string): Promise<{ ok: boolean; reason?: string }> {
+async function persistSecretToSiyuanSlot(val: string): Promise<{ ok: boolean; reason?: string }> {
     const trimmed = val.trim();
     inMemorySharedApiKey = trimmed;
     const w = getW() ? (getW() as any) : null;
+    const hostSession = await getNoticeSecretHostSession();
+    if (hostSession) {
+        try {
+            const res = await hostSession.saveSlots(
+                { [SHARED_SECRET_SLOT]: trimmed },
+                { source: "lv-notice-kit", reason: "persist-shared-secret", timeoutMs: 10000 }
+            );
+            if (res?.ok) return { ok: true };
+            return { ok: false, ...(res?.reason ? { reason: res.reason } : {}) };
+        } catch (err: any) {
+            return { ok: false, reason: err?.message || "secret_host_failed" };
+        }
+    }
     if (w && isFn(w.saveTier2SecretToHost)) {
         return w.saveTier2SecretToHost(trimmed);
     }
@@ -3102,8 +3135,7 @@ function getAiHub(): LvAiGatewayHub {
                 const persistedInHost = hasPersistedSharedSecretInHost();
                 const sanitized: LvAiConfig = {
                     ...rest,
-
-                    ...(!rawKey && existingLegacyKey ? { apiKey: existingLegacyKey } : {}),
+                    // KIT-07/08 阶段1：明文 apiKey 永不写入 localStorage；仅保留宿主 metadata。
                     hasSecret: persistedInHost,
                     secretSlot: SHARED_SECRET_SLOT,
                 };
@@ -3127,14 +3159,16 @@ function getAiHub(): LvAiGatewayHub {
                             const legacyKey = isStr(parsed.apiKey) ? parsed.apiKey.trim() : "";
                             if (legacyKey) {
                                 inMemorySharedApiKey = legacyKey;
-
-                                scheduleLegacySharedSecretMigration(legacyKey);
                                 const { apiKey: _omitPlaintext, ...rest } = parsed;
-                                return {
+                                const sanitized = {
                                     ...rest,
                                     hasSecret: hasPersistedSharedSecretInHost(),
                                     secretSlot: SHARED_SECRET_SLOT,
-                                } as LvAiConfig;
+                                };
+                                // KIT-07/08 阶段1：旧明文立即从 localStorage 剥离并写回脱敏 metadata；迁移失败也不再写回明文。
+                                try { localStorage.setItem(AI_STORAGE_KEY, JSON.stringify(sanitized)); } catch { /* ignore */ }
+                                scheduleLegacySharedSecretMigration(legacyKey);
+                                return sanitized as LvAiConfig;
                             }
                             if (!parsed.endpoint || !parsed.model) {
                                 const fb = readRouterUserCustomFallback();

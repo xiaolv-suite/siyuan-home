@@ -3985,4 +3985,113 @@ test('KIT-09/10/11/04/05 共享运行时与安全收口契约', async (t) => {
             c.close();
         }
     });
+
+    await t.test('KIT-04: 原生 snackbar 先投递后隐藏（post receipt）与升级文案收窄', async () => {
+        const observers = [];
+        class MockMutationObserver {
+            constructor(cb) { this.cb = cb; this.disconnected = false; observers.push(this); }
+            observe() {}
+            disconnect() { this.disconnected = true; }
+        }
+        const makeEl = (tag, cls = '', text = '') => {
+            const classes = new Set(cls ? cls.split(/\s+/).filter(Boolean) : []);
+            const children = [];
+            return {
+                tagName: String(tag).toUpperCase(), style: {}, dataset: {}, textContent: text, innerText: text,
+                classList: { add: (...c) => c.forEach((x) => classes.add(x)), remove: (...c) => c.forEach((x) => classes.delete(x)), contains: (c) => classes.has(c) },
+                setAttribute() {}, getAttribute() { return null; }, addEventListener() {}, appendChild(ch) { children.push(ch); return ch; },
+                querySelector(sel) {
+                    if (sel === '.b3-snackbar__content') return children.find((x) => x.classList?.contains('b3-snackbar__content')) || null;
+                    return null;
+                },
+                querySelectorAll() { return []; },
+                closest(sel) { return sel === '.b3-snackbar' && classes.has('b3-snackbar') ? this : null; },
+                remove() {},
+            };
+        };
+        const makeSnack = (text, isErr = false) => {
+            const classes = new Set(['b3-snackbar', ...(isErr ? ['b3-snackbar--error'] : [])]);
+            return {
+                style: {},
+                classList: { add: (...c) => c.forEach((x) => classes.add(x)), remove: (...c) => c.forEach((x) => classes.delete(x)), contains: (c) => classes.has(c) },
+                querySelector(sel) { return sel === '.b3-snackbar__content' ? { innerText: text, textContent: text } : null; },
+                querySelectorAll: () => [],
+                closest(sel) { return sel === '.b3-snackbar' ? this : null; },
+                textContent: text, innerText: text, remove() {},
+            };
+        };
+        const msgBox = makeEl('div');
+        const hostDiv = makeEl('div');
+        const mockDoc = {
+            body: makeEl('body'), head: makeEl('head'),
+            getElementById(id) { if (id === 'message') return msgBox; if (id === 'lv-notice-host') return hostDiv; return null; },
+            createElement(tag) { return makeEl(tag); },
+        };
+        const store = new Map();
+        const fakeStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => { store.set(String(k), String(v)); }, removeItem: (k) => { store.delete(k); }, clear: () => store.clear() };
+        const fakeWin = { setTimeout: (fn) => globalThis.setTimeout(fn, 0), clearTimeout: (t) => globalThis.clearTimeout(t), addEventListener() {}, removeEventListener() {} };
+        const c = load('lv-notice-kit.ts', fakeWin, { localStorage: fakeStorage, document: mockDoc, MutationObserver: MockMutationObserver, skipChunkAssets: true });
+        try {
+            c.api.lvNotify.clearHistory();
+            c.api.lvNotify.registerPlugin('测试插件');
+            const hub = c.window.__LV_NOTICE_HUB__;
+            assert.ok(hub && typeof hub.post === 'function', 'notice hub initialized');
+            const msgObs = observers.find((o) => !o.disconnected);
+            assert.ok(msgObs, 'native snackbar observer attached');
+
+            const rOk = hub.post({ id: 'k4-ok', mode: 'capsule', message: '正常提示', level: 'info', duration: 0, immediate: true });
+            assert.equal(rOk.accepted, true);
+            assert.equal(rOk.visible, true);
+            c.api.setLvEcosystemToggles({ noticeCenter: false });
+            const rCenter = hub.post({ id: 'k4-center', mode: 'capsule', message: '通知中心关闭', level: 'info', duration: 0, immediate: true });
+            assert.equal(rCenter.accepted, false);
+            assert.equal(rCenter.visible, false);
+            assert.equal(rCenter.reason, 'notice_center_off');
+            c.api.setLvEcosystemToggles({ noticeCenter: true });
+
+            c.api.lvNotify.muteToday('k4-muted');
+            const rMuted = hub.post({ id: 'k4-muted', mode: 'capsule', message: '静音分类', category: 'k4-muted', level: 'info', duration: 0, immediate: true });
+            assert.equal(rMuted.accepted, false);
+            assert.equal(rMuted.reason, 'category_muted');
+            c.api.lvNotify.snoozeCategory('k4-snoozed', 60000);
+            const rSnoozed = hub.post({ id: 'k4-snoozed', mode: 'capsule', message: '暂缓分类', category: 'k4-snoozed', level: 'info', duration: 0, immediate: true });
+            assert.equal(rSnoozed.accepted, false);
+            assert.equal(rSnoozed.reason, 'category_snoozed');
+            c.api.lvNotify.clearCategorySnooze('k4-snoozed');
+
+            fakeStorage.setItem('lv_notify_focus_until', String(Date.now() + 60000));
+            const rFocus = hub.post({ id: 'k4-focus', mode: 'capsule', message: '专注模式', level: 'info', duration: 0, immediate: true });
+            assert.equal(rFocus.accepted, true);
+            assert.equal(rFocus.visible, false);
+            assert.equal(rFocus.reason, 'focus_silent');
+            fakeStorage.removeItem('lv_notify_focus_until');
+
+            const errSnack = makeSnack('SQL 查询语法错误', true);
+            msgObs.cb([{ type: 'childList', addedNodes: [errSnack] }]);
+            assert.equal(errSnack.style.display, 'none', 'visible replacement hides native error snackbar');
+
+            c.api.setLvEcosystemToggles({ noticeCenter: false });
+            const errSnackHidden = makeSnack('通知中心关闭时的原生错误', true);
+            msgObs.cb([{ type: 'childList', addedNodes: [errSnackHidden] }]);
+            assert.notEqual(errSnackHidden.style.display, 'none', 'post rejected by noticeCenter must leave native snackbar visible');
+            c.api.setLvEcosystemToggles({ noticeCenter: true });
+
+            const upgSnack = makeSnack('可升级到 3.1.2', false);
+            msgObs.cb([{ type: 'childList', addedNodes: [upgSnack] }]);
+            assert.equal(upgSnack.style.display, 'none', 'explicit upgrade text is recognized and hidden');
+            assert.equal(c.api.lvNotify.getHistory()[0].category, 'siyuan-upgrade');
+
+            const falsePos = makeSnack('Please update the table', false);
+            msgObs.cb([{ type: 'childList', addedNodes: [falsePos] }]);
+            assert.notEqual(falsePos.style.display, 'none', 'ordinary update text must not be treated as upgrade');
+            assert.notEqual(c.api.lvNotify.getHistory()[0].category, 'siyuan-upgrade');
+
+            const falsePos2 = makeSnack('version control failed', false);
+            msgObs.cb([{ type: 'childList', addedNodes: [falsePos2] }]);
+            assert.notEqual(falsePos2.style.display, 'none', 'ordinary version text must not be treated as upgrade');
+            assert.notEqual(c.api.lvNotify.getHistory()[0].category, 'siyuan-upgrade');
+        } finally {
+            c.close();
+        }
+    });
 });

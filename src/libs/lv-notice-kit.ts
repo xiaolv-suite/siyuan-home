@@ -79,6 +79,17 @@ export interface LvNoticePacket extends CardNoticeOptions {
     };
 }
 
+export type LvNoticePostReason =
+    | "notice_center_off" | "category_muted" | "category_snoozed"
+    | "focus_silent" | "startup_digest" | "first_run_gate"
+    | "first_run_queued" | "open_layer_deferred" | "render_failed" | "node_mode";
+export interface LvNoticePostResult {
+    accepted: boolean;
+    visible: boolean;
+    deferred?: boolean;
+    reason?: LvNoticePostReason;
+}
+
 /* ========================================================================= */
 /* 2. 浮层与焦点栈类型定义                                                   */
 /* ========================================================================= */
@@ -348,7 +359,7 @@ export interface LvActivityRecord {
 interface LvNoticeHub {
     version: number;
     hostPlugin: string;
-    post: (packet: LvNoticePacket) => void;
+    post: (packet: LvNoticePacket) => LvNoticePostResult | void;
     dismiss: (id: string, reason?: LvNoticeDismissReason) => void;
     snooze: (id: string, durationMs: number) => void;
     flushStartupDigest?: () => void;
@@ -2081,8 +2092,10 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
         hostPlugin: initialPlugin,
         flushStartupDigest,
 
-        post(packet: LvNoticePacket) {
-            if ((getLvEcosystemToggles().noticeCenter === false && packet.mode !== "silent") || (packet.category && (isCategoryMutedImpl(packet.category) || isCategorySnoozedImpl(packet.category)))) return;
+        post(packet: LvNoticePacket): LvNoticePostResult | void {
+            if (getLvEcosystemToggles().noticeCenter === false && packet.mode !== "silent") return { accepted: false, visible: false, reason: "notice_center_off" };
+            if (packet.category && isCategoryMutedImpl(packet.category)) return { accepted: false, visible: false, reason: "category_muted" };
+            if (packet.category && isCategorySnoozedImpl(packet.category)) return { accepted: false, visible: false, reason: "category_snoozed" };
             packet.read = packet.read ?? false;
             packet.repeatCount = isNum(packet.repeatCount) && packet.repeatCount > 0 ? packet.repeatCount : 1;
             if (shouldRecordNoticeDiagError(packet)) pushDiagError({ source: packet.source || "unknown", message: `${packet.title ? `${packet.title}：` : ""}${packet.message || ""}`.trim() });
@@ -2098,22 +2111,25 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
                         const sched = getWinTimeout();
                         bag.timer = sched(() => flushStartupDigest(), waitMs);
                     }
-                    return;
+                    return { accepted: true, visible: false, deferred: true, reason: "startup_digest" };
                 }
             }
             if (packet.firstRun && packet.mode === "card") {
                 const rp = packet as unknown as { __frqReplay?: boolean }, isR = rp.__frqReplay === true;
                 if (isR) delete rp.__frqReplay;
-                else { if (!gateFirstRunNotice(packet)) return; if (getFirstRunShared().active > 0) { getFirstRunShared().pending.push(packet); return; } }
+                else {
+                    if (!gateFirstRunNotice(packet)) return { accepted: false, visible: false, reason: "first_run_gate" };
+                    if (getFirstRunShared().active > 0) { getFirstRunShared().pending.push(packet); return { accepted: true, visible: false, deferred: true, reason: "first_run_queued" }; }
+                }
             }
             const effectiveMode = isNotifyFocusActive() && (packet.mode === "card" || packet.mode === "capsule") ? "silent" : packet.mode;
             const shouldArchive = packet.archive !== false || packet.level === "warn" || packet.level === "error";
-            if (effectiveMode === "silent") { if (shouldArchive) { recordIntoHistory(historyList, packet); saveTodayNoticeHistory(historyList); } return; }
+            if (effectiveMode === "silent") { if (shouldArchive) { recordIntoHistory(historyList, packet); saveTodayNoticeHistory(historyList); } return { accepted: true, visible: false, reason: "focus_silent" }; }
             const lvl = packet.level || "info";
             if (!packet.immediate && lvl !== "error" && lvl !== "warn" && hasOpenLayer()) {
                 pendingSurfacePackets.push(packet);
                 schedulePendingSurfaceFlush();
-                return;
+                return { accepted: true, visible: false, deferred: true, reason: "open_layer_deferred" };
             }
             const existing = activePackets.find((p) => (packet.category && p.category === packet.category) || (p.message === packet.message && p.source === packet.source));
             if (existing) {
@@ -2127,7 +2143,8 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
                     else if (hi > 0) { historyList.splice(hi, 1); historyList.unshift(existing); }
                     saveTodayNoticeHistory(historyList);
                 }
-                render(); return;
+                try { render(); } catch { return { accepted: false, visible: false, reason: "render_failed" }; }
+                return { accepted: true, visible: true };
             }
             if (packet.firstRun && packet.mode === "card") {
                 getFirstRunShared().active++;
@@ -2135,9 +2152,10 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
             }
             activePackets.push(packet);
             if (shouldArchive) { recordIntoHistory(historyList, packet); saveTodayNoticeHistory(historyList); }
-            render();
+            try { render(); } catch { return { accepted: false, visible: false, reason: "render_failed" }; }
             const dur = packet.duration ?? (packet.level === "error" ? 0 : 8000);
             if (dur > 0) timers.set(packet.id, getW().setTimeout(() => this.dismiss(packet.id, "timeout"), dur));
+            return { accepted: true, visible: true };
         },
 
         dismiss(id: string, reason: LvNoticeDismissReason = "user") {
@@ -2303,18 +2321,27 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
             const text = extractSnackbarText(el);
             if (!text) return;
             const err = isSnackbarError(el), isSync = SYNC_HINT_RE.test(text), isNoise = NATIVE_NOISE_RE.test(text) || isSync;
-            const isUpg = !isSync && /新版本|可升级|升级到|新版|version|update/i.test(text);
+            const UPGRADE_RE = /(?:发现|检测到|推送|发布)?新版本(?:可用|已发布|上线)?|可升级(?:到|至)?\s*v?\d|升级到\s*v?\d+(?:\.\d+)+|新版(?:本)?\s*v?\d|(?:version|update)\s+v?\d+\.\d+(?:\.\d+)?/i;
+            const isUpg = !isSync && UPGRADE_RE.test(text);
             const effErr = err && !isSync, pid = mkNid("sy_native");
-            if ((effErr || isUpg) && el.style) try { el.style.display = "none"; } catch { /* ignore */ }
-            hub.post({
-                id: pid, mode: (effErr || isUpg) ? "capsule" : (isNoise ? "silent" : "capsule"),
-                duration: isUpg ? 8000 : (effErr ? 4200 : 3500),
-                source: isUpg ? "思源官方" : "思源原生",
-                category: isUpg ? "siyuan-upgrade" : (isSync ? "siyuan-sync-transient" : (effErr ? "siyuan-error" : "siyuan-native")),
-                title: isUpg ? "🎉 发现思源新版本" : (isSync ? "思源同步提示" : (effErr ? "思源异常" : undefined)),
-                message: text, level: effErr ? "error" : "info", createdAt: Date.now(), repeatCount: 1,
-                read: !effErr && !isUpg, archive: isNoise ? false : undefined,
-            });
+            let posted = true;
+            let receipt: LvNoticePostResult | void = undefined;
+            try {
+                receipt = hub.post({
+                    id: pid, mode: (effErr || isUpg) ? "capsule" : (isNoise ? "silent" : "capsule"),
+                    duration: isUpg ? 8000 : (effErr ? 4200 : 3500),
+                    source: isUpg ? "思源官方" : "思源原生",
+                    category: isUpg ? "siyuan-upgrade" : (isSync ? "siyuan-sync-transient" : (effErr ? "siyuan-error" : "siyuan-native")),
+                    title: isUpg ? "🎉 发现思源新版本" : (isSync ? "思源同步提示" : (effErr ? "思源异常" : undefined)),
+                    message: text, level: effErr ? "error" : "info", createdAt: Date.now(), repeatCount: 1,
+                    read: !effErr && !isUpg, archive: isNoise ? false : undefined,
+                });
+            } catch { posted = false; }
+            const replacementVisible = posted && (receipt && typeof receipt === "object" ? receipt.visible === true : true);
+            // KIT-04：先投递，只有替代通知确认可见时才隐藏原生 snackbar；被静音/关闭/专注静默时保留原生可见
+            if ((effErr || isUpg) && replacementVisible && el.style) {
+                try { el.style.display = "none"; } catch { /* ignore */ }
+            }
             const top = historyList[0];
             nativeSnackbarToPacketId.set(el, top?.message === text ? top.id : pid);
         } catch { /* ignore */ }
@@ -2847,7 +2874,7 @@ export const lvNotify = {
             lastInlineTip = { text: tipText.trim(), at: Date.now() };
         }
     },
-    silent: (o: SilentNoticeOptions): void => getHub(o.source).post({ id: mkNid("sil"), mode: "silent", source: o.source, category: o.category, message: o.message, level: o.level || "info", createdAt: Date.now(), repeatCount: 1 }),
+    silent: (o: SilentNoticeOptions): void => { getHub(o.source).post({ id: mkNid("sil"), mode: "silent", source: o.source, category: o.category, message: o.message, level: o.level || "info", createdAt: Date.now(), repeatCount: 1 }); },
     dismiss: (id: string, reason: LvNoticeDismissReason = "user") => getW().__LV_NOTICE_HUB__?.dismiss(id, reason),
     snooze: (id: string, ms: number) => getW().__LV_NOTICE_HUB__?.snooze(id, ms),
     flushStartupDigest: () => getW().__LV_NOTICE_HUB__?.flushStartupDigest?.(),

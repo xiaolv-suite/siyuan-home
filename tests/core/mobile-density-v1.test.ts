@@ -80,13 +80,20 @@ describe("topic#151 移动端密度 v1 · 静态门禁", () => {
         // 区块头单行 + 34 视觉 / 44 外扩
         expect(block).toMatch(/\.lv-home \.lv-overview \.lv-sec-head__actions\s*\{[^}]*flex-wrap:\s*nowrap/);
         expect(block).toMatch(/\.lv-home \.lv-overview \.lv-sec-head \.lv-btn\s*\{[^}]*height:\s*34px;[^}]*min-height:\s*34px !important/);
-        expect(block).toMatch(/\.lv-home \.lv-overview \.lv-sec-head \.lv-btn::after\s*\{[^}]*inset:\s*-5px 0/);
+        expect(block).toMatch(/\.lv-home \.lv-overview \.lv-sec-head \.lv-btn::after\s*\{[^}]*top:\s*50%;[^}]*height:\s*var\(--lv-m-hit, 44px\);[^}]*transform:\s*translateY\(-50%\)/);
         // 空态去双计（覆盖内联 padding）
         expect(block).toMatch(/\.lv-home \.lv-overview \.lv-home-todo > :not\(\.lv-sec-head\):not\(\.lv-todo-rows\):not\(\.lv-todo-list\)\s*\{[^}]*padding-top:\s*0 !important;[^}]*padding-bottom:\s*0 !important/);
         // 快捷预设单行横滚 + 视觉 34 / 外扩 44
         expect(block).toMatch(/\.lv-home \.lv-overview \.lv-quick-preset-chips\s*\{[^}]*flex-wrap:\s*nowrap;[^}]*height:\s*44px/);
         expect(block).toMatch(/\.lv-home \.lv-overview \.lv-quick-preset-chips \.lv-q-chip\s*\{[^}]*height:\s*var\(--lv-m-chip, 34px\);[^}]*min-height:\s*var\(--lv-m-chip, 34px\) !important/);
-        expect(block).toMatch(/\.lv-home \.lv-overview \.lv-quick-preset-chips \.lv-q-chip::after\s*\{[^}]*inset:\s*-5px 0/);
+        expect(block).toMatch(/\.lv-home \.lv-overview \.lv-quick-preset-chips \.lv-q-chip::after\s*\{[^}]*top:\s*50%;[^}]*height:\s*var\(--lv-m-hit, 44px\);[^}]*transform:\s*translateY\(-50%\)/);
+        // 5 类带 1px 边框的 34px 视觉控件统一用真实 44px 绝对高度（border-box 的 padding-box 内 -5px 只有 42px，禁止回归）
+        expect(block).not.toMatch(/inset:\s*-5px 0/);
+        expect((block.match(/height:\s*var\(--lv-m-hit, 44px\)/g) || []).length).toBeGreaterThanOrEqual(5);
+        for (const cls of [".lv-sec-head .lv-btn", ".lv-q-chip", ".lv-event-subbtn", ".lv-pill-chip", ".lv-dt-chip"]) {
+            expect(block, `${cls}::after 必须显式 44px 高度`).toMatch(new RegExp(`${cls.replace(/\./g, "\\.")}::after\\s*\\{[^}]*height:\\s*var\\(--lv-m-hit, 44px\\)`));
+        }
+        expect((block.match(/left:\s*-1px;\s*right:\s*-1px/g) || []).length).toBeGreaterThanOrEqual(5);
         // 快速记录：子分类单行横滚、字段两列 flex、底栏单行（取消/继续/关闭三键同排）
         expect(block).toMatch(/\.lv-home \.lv-modal \.lv-capture-sheet \.lv-event-subnav\s*\{[^}]*display:\s*flex;[^}]*flex-wrap:\s*nowrap;[^}]*height:\s*44px/);
         expect(block).toMatch(/\.lv-home \.lv-modal \.lv-capture-sheet \.lv-event-subbtn\s*\{[^}]*height:\s*var\(--lv-m-chip, 34px\)/);
@@ -149,14 +156,21 @@ async function pageData(page: import("playwright").Page) {
         const hit = (sel: string) => {
             const el = q(sel); if (!el) return null;
             const r = el.getBoundingClientRect();
+            const a = getComputedStyle(el, "::after");
+            const aOn = a.content && a.content !== "none" && a.content !== "normal";
+            const effW = Math.max(r.width, aOn ? parseFloat(a.width) || 0 : 0);
+            const effH = Math.max(r.height, aOn ? parseFloat(a.height) || 0 : 0);
             const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-            const points: Array<[number, number]> = [[cx, cy], [cx, cy - 20], [cx, cy + 20], [cx - Math.min(r.width / 2, 22) + 2, cy], [cx + Math.min(r.width / 2, 22) - 2, cy]];
+            // 按真实有效盒边缘内 0.5px 探针：44px 有效区探到 ±21.5px（不是估算的 ±20px）
+            const dx = Math.min(effW, 44) / 2 - 0.5;
+            const dy = Math.min(effH, 44) / 2 - 0.5;
+            const points: Array<[number, number]> = [[cx, cy], [cx, cy - dy], [cx, cy + dy], [cx - dx, cy], [cx + dx, cy], [cx - 14, cy - 14], [cx + 14, cy - 14], [cx - 14, cy + 14], [cx + 14, cy + 14]];
             return points.map(([x, y]) => { const h = document.elementFromPoint(x, y); return h === el || Boolean(h && el.contains(h)); });
         };
         const after = (sel: string) => {
             const el = q(sel); if (!el) return null;
             const a = getComputedStyle(el, "::after"); const r = el.getBoundingClientRect();
-            return { content: a.content, top: a.top, bottom: a.bottom, inset: a.inset, pos: a.position, h: +r.height.toFixed(1) };
+            return { content: a.content, top: a.top, bottom: a.bottom, left: a.left, right: a.right, inset: a.inset, pos: a.position, transform: a.transform, pseudoW: parseFloat(a.width) || 0, pseudoH: parseFloat(a.height) || 0, elemH: +r.height.toFixed(1) };
         };
         return {
             overflowX: document.documentElement.scrollWidth > innerWidth + 1,
@@ -187,8 +201,10 @@ async function pageData(page: import("playwright").Page) {
             frowSelect: box(".lv-frow > .b3-select"),
             frowInput: box(".lv-frow > .b3-text-field"),
             pillChip: box(".lv-pill-chip"),
+            pillChipAfter: after(".lv-pill-chip"),
             pillChipHit: hit(".lv-pill-chip"),
             dtChip: box(".lv-dt-chip"),
+            dtChipAfter: after(".lv-dt-chip"),
             dtChipHit: hit(".lv-dt-chip"),
             dtBar: box(".lv-dt-quick-bar"),
             checkboxLabel: box(".lv-checkbox-label"),
@@ -216,11 +232,13 @@ describe("topic#151 移动端密度 v1 · 真实计算门禁（Playwright）", (
             expect(m.h1!.fs).toBe("18px");
             expect(m.todo!.h).toBeLessThanOrEqual(80);
             expect(m.secBtn!.h).toBe(34);
-            expect(m.secBtnAfter!.inset).toContain("-5px");
+            expect(m.secBtnAfter!.pseudoH).toBeGreaterThanOrEqual(44);
+            expect(m.secBtnAfter!.pseudoW).toBeGreaterThanOrEqual(44);
             expect(m.secBtnHit!.every(Boolean)).toBe(true);
             expect(m.pill!.h).toBeGreaterThanOrEqual(44);
             expect(m.qchip!.h).toBe(34);
-            expect(m.qchipAfter!.top).toBe("-5px");
+            expect(m.qchipAfter!.pseudoH).toBeGreaterThanOrEqual(44);
+            expect(m.qchipAfter!.pseudoW).toBeGreaterThanOrEqual(44);
             expect(m.qchipHit!.every(Boolean)).toBe(true);
             expect(m.quickChips!.h).toBe(44);
             expect(m.quickInput!.h).toBe(44);
@@ -248,7 +266,8 @@ describe("topic#151 移动端密度 v1 · 真实计算门禁（Playwright）", (
             expect(m.subnav!.wrap).toBe("nowrap");
             expect(m.subnav!.h).toBe(44);
             expect(m.subbtn!.h).toBe(34);
-            expect(m.subbtnAfter!.top).toBe("-5px");
+            expect(m.subbtnAfter!.pseudoH).toBeGreaterThanOrEqual(44);
+            expect(m.subbtnAfter!.pseudoW).toBeGreaterThanOrEqual(44);
             expect(m.subbtnHit!.every(Boolean)).toBe(true);
             expect(m.frow!.display).toBe("flex");
             expect(m.frow!.wrap).toBe("nowrap");
@@ -257,8 +276,12 @@ describe("topic#151 移动端密度 v1 · 真实计算门禁（Playwright）", (
             expect(m.frowSelect!.h).toBe(44);
             expect(m.frowInput!.h).toBe(44);
             expect(m.pillChip!.h).toBe(34);
+            expect(m.pillChipAfter!.pseudoH).toBeGreaterThanOrEqual(44);
+            expect(m.pillChipAfter!.pseudoW).toBeGreaterThanOrEqual(44);
             expect(m.pillChipHit!.every(Boolean)).toBe(true);
             expect(m.dtChip!.h).toBe(34);
+            expect(m.dtChipAfter!.pseudoH).toBeGreaterThanOrEqual(44);
+            expect(m.dtChipAfter!.pseudoW).toBeGreaterThanOrEqual(44);
             expect(m.dtChipHit!.every(Boolean)).toBe(true);
             expect(m.dtBar!.h).toBe(44);
             expect(m.checkboxLabel!.w).toBeGreaterThan(160);

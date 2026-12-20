@@ -2578,7 +2578,7 @@ body.lv-home-sheet-open .lv-mobile-bottom-nav {
 
     /* 区块头：单行标题 + 副题省略 + 44px 链接/动作 */
     .lv-home .lv-overview .lv-sec-head {
-        flex-wrap: nowrap; align-items: center; gap: 6px; margin-bottom: 4px; min-width: 0;
+        flex-wrap: nowrap; align-items: center; gap: 6px; margin-bottom: 5px; min-width: 0;
     }
     .lv-home .lv-overview .lv-sec-head__left {
         flex: 1 1 auto; flex-wrap: nowrap; overflow: hidden; min-width: 0; align-items: baseline;
@@ -2593,7 +2593,7 @@ body.lv-home-sheet-open .lv-mobile-bottom-nav {
         position: relative; white-space: nowrap; padding: 0 8px; height: 34px; min-height: 34px !important;
     }
     .lv-home .lv-overview .lv-sec-head .lv-btn::after {
-        content: ""; position: absolute; inset: -5px 0; border-radius: inherit;
+        content: ""; position: absolute; top: 50%; left: -1px; right: -1px; height: var(--lv-m-hit, 44px); transform: translateY(-50%); border-radius: inherit;
     }
 
     /* 最近要处理的事：内衬收紧 + 空态上下 padding 去双计（覆盖内联 style） */
@@ -2624,7 +2624,7 @@ body.lv-home-sheet-open .lv-mobile-bottom-nav {
         padding: 0 11px !important; min-width: 44px; font-size: 12px; line-height: 1; white-space: nowrap;
     }
     .lv-home .lv-overview .lv-quick-preset-chips .lv-q-chip::after {
-        content: ""; position: absolute; inset: -5px 0; border-radius: inherit;
+        content: ""; position: absolute; top: 50%; left: -1px; right: -1px; height: var(--lv-m-hit, 44px); transform: translateY(-50%); border-radius: inherit;
     }
     .lv-home .lv-overview .lv-quick-inline-row { gap: 6px; }
     .lv-home .lv-overview .lv-quick-add-unified .lv-st-input {
@@ -2633,6 +2633,7 @@ body.lv-home-sheet-open .lv-mobile-bottom-nav {
     .lv-home .lv-overview .lv-quick-add-unified .lv-btn.primary { min-height: 44px; height: 44px; }
 
     /* 置顶台账：2 列紧凑卡（整卡点击与 drill 44px 保持） */
+    .lv-home .lv-overview .lv-home-pinned-sec .lv-sec-head { margin-bottom: 6px; }
     .lv-home .lv-overview .lv-home-pinned-sec { padding-top: 10px; padding-inline: 10px; padding-bottom: 10px; }
     .lv-home .lv-overview .lv-pinned-grid { gap: 6px; }
     .lv-home .lv-overview .lv-pinned-card {
@@ -2661,7 +2662,7 @@ body.lv-home-sheet-open .lv-mobile-bottom-nav {
         padding: 0 11px; font-size: 12px; line-height: 1; white-space: nowrap;
     }
     .lv-home .lv-modal .lv-capture-sheet .lv-event-subbtn::after {
-        content: ""; position: absolute; inset: -5px 0; border-radius: inherit;
+        content: ""; position: absolute; top: 50%; left: -1px; right: -1px; height: var(--lv-m-hit, 44px); transform: translateY(-50%); border-radius: inherit;
     }
 
     .lv-home .lv-modal .lv-capture-sheet .lv-event-card { padding: 8px 10px; gap: 6px; }
@@ -2700,7 +2701,7 @@ body.lv-home-sheet-open .lv-mobile-bottom-nav {
         padding: 0 11px; font-size: 12px; line-height: 1; white-space: nowrap;
     }
     .lv-home .lv-modal .lv-capture-sheet .lv-pill-chips .lv-pill-chip::after {
-        content: ""; position: absolute; inset: -5px 0; border-radius: inherit;
+        content: ""; position: absolute; top: 50%; left: -1px; right: -1px; height: var(--lv-m-hit, 44px); transform: translateY(-50%); border-radius: inherit;
     }
     .lv-home .lv-modal .lv-capture-sheet .lv-dt-quick-bar {
         flex-wrap: nowrap !important; overflow-x: auto; overflow-y: hidden; gap: 8px !important;
@@ -2713,7 +2714,7 @@ body.lv-home-sheet-open .lv-mobile-bottom-nav {
         padding: 0 11px; font-size: 12px; line-height: 1; white-space: nowrap;
     }
     .lv-home .lv-modal .lv-capture-sheet .lv-dt-quick-bar .lv-dt-chip::after {
-        content: ""; position: absolute; inset: -5px 0; border-radius: inherit;
+        content: ""; position: absolute; top: 50%; left: -1px; right: -1px; height: var(--lv-m-hit, 44px); transform: translateY(-50%); border-radius: inherit;
     }
 
     /* 底栏：单行 64px（取消文本 + 保存并继续 + 保存并关闭），保留安全区 */

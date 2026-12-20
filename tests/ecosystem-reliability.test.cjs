@@ -3614,3 +3614,94 @@ test('KIT-08: notice shell 独立加载默认拒绝；router 忽略 __isShellBri
         cRouter.close();
     }
 });
+
+test('KIT-09/10/11/04/05 共享运行时与安全收口契约', async (t) => {
+    await t.test('KIT-09: 流式 reader 释放、仅 404/405 回退与无 User-Agent 头', async () => {
+        const c = load('lv-ai-router.ts', {}, { TextDecoder });
+        try {
+            const { consumeStream, SiyuanAiProvider, PublicFreeAiProvider } = c.api;
+            let cancelCount = 0;
+            let releaseCount = 0;
+            const makeStream = (chunks, readErrorAt = -1) => {
+                let idx = 0;
+                const mkReader = () => ({
+                    async read() {
+                        if (readErrorAt >= 0 && idx === readErrorAt) {
+                            idx++;
+                            throw new Error('stream read failed');
+                        }
+                        if (idx >= chunks.length) return { done: true, value: undefined };
+                        return { done: false, value: new TextEncoder().encode(chunks[idx++]) };
+                    },
+                    async cancel() { cancelCount++; },
+                    releaseLock() { releaseCount++; },
+                });
+                return { getReader: mkReader };
+            };
+            const extract = (line) => { try { return JSON.parse(line).t || ''; } catch { return ''; } };
+
+            let text = '';
+            const normal = await consumeStream(makeStream(['{"t":"A"}\n{"t":"B"}\n']), extract, (d) => { text += d; });
+            assert.equal(normal, 'AB');
+            assert.equal(text, 'AB');
+            assert.equal(cancelCount, 1, 'consumeStream normal path cancels/releases reader');
+            assert.equal(releaseCount, 1);
+
+            cancelCount = 0; releaseCount = 0;
+            await assert.rejects(() => consumeStream(makeStream(['{"t":"A"}\n']), extract, () => { throw new Error('chunk boom'); }), /chunk boom/);
+            assert.equal(cancelCount, 1, 'consumeStream cancels reader when onChunk throws');
+            assert.equal(releaseCount, 1, 'consumeStream releases lock when onChunk throws');
+
+            cancelCount = 0; releaseCount = 0;
+            await assert.rejects(() => consumeStream(makeStream([], 0), extract), /stream read failed/);
+            assert.equal(cancelCount, 1, 'consumeStream cancels reader on read reject');
+            assert.equal(releaseCount, 1, 'consumeStream releases lock on read reject');
+
+            const calls = [];
+            const netFail = new SiyuanAiProvider(async (url) => {
+                calls.push(String(url));
+                throw new Error('ECONNREFUSED');
+            });
+            const netRes = await netFail.call({ messages: [{ role: 'user', content: 'hi' }] });
+            assert.equal(netRes.ok, false);
+            assert.ok(String(netRes.error).includes('ECONNREFUSED'), 'network error preserved');
+            assert.deepEqual(calls, ['/api/ai/editor/chat'], 'non-abort fetch failure must not retry legacy /api/ai/chat');
+
+            const fallbackCalls = [];
+            const notFound = new SiyuanAiProvider(async (url) => {
+                fallbackCalls.push(String(url));
+                if (url === '/api/ai/editor/chat') return { ok: false, status: 404, headers: { get: () => '' } };
+                return { ok: true, status: 200, headers: { get: () => '' }, text: async () => JSON.stringify({ code: 0, data: { content: 'legacy-ok' } }) };
+            });
+            const fbRes = await notFound.call({ messages: [{ role: 'user', content: 'hi' }] });
+            assert.equal(fbRes.ok, true);
+            assert.equal(fbRes.content, 'legacy-ok');
+            assert.deepEqual(fallbackCalls, ['/api/ai/editor/chat', '/api/ai/chat'], '404 still falls back to legacy endpoint');
+
+            cancelCount = 0; releaseCount = 0;
+            const sseFetch = async () => ({
+                ok: true,
+                status: 200,
+                headers: { get: (k) => String(k).toLowerCase() === 'content-type' ? 'text/event-stream' : '' },
+                body: makeStream(['event: error\ndata: {"msg":"sse-boom"}\n']),
+            });
+            const sseRes = await new SiyuanAiProvider(sseFetch).call({ messages: [{ role: 'user', content: 'hi' }] });
+            assert.equal(sseRes.ok, false);
+            assert.ok(String(sseRes.error).includes('sse-boom'), 'SSE error event propagated');
+            assert.equal(cancelCount, 1, 'SSE error releases reader via cancel');
+            assert.equal(releaseCount, 1, 'SSE error releases reader lock');
+
+            const headersSeen = [];
+            const pf = new PublicFreeAiProvider({ endpoint: 'https://text.pollinations.ai/' }, async (url, opts) => {
+                headersSeen.push({ ...(opts?.headers || {}) });
+                return { ok: true, status: 200, text: async () => 'public-ok' };
+            });
+            const pfRes = await pf.call({ source: 'siyuan-exam', messages: [{ role: 'user', content: 'hi' }] });
+            assert.equal(pfRes.ok, true);
+            assert.equal(headersSeen.length, 1);
+            assert.equal(Object.keys(headersSeen[0]).some((k) => k.toLowerCase() === 'user-agent'), false, 'forbidden User-Agent header removed');
+        } finally {
+            c.close();
+        }
+    });
+});

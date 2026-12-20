@@ -887,28 +887,32 @@ export async function consumeStream(
         const reader = stream.getReader();
         const decoder = new TextDecoder("utf-8");
         let buffer = "";
+        try {
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                buffer += decoder.decode(value, { stream: true });
+                const lines = buffer.split("\n");
+                buffer = lines.pop() || "";
 
-        while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            buffer += decoder.decode(value, { stream: true });
-            const lines = buffer.split("\n");
-            buffer = lines.pop() || "";
-
-            for (const line of lines) {
-                const delta = extractor(line);
+                for (const line of lines) {
+                    const delta = extractor(line);
+                    if (delta) {
+                        fullText += delta;
+                        onChunk?.(delta);
+                    }
+                }
+            }
+            if (buffer) {
+                const delta = extractor(buffer);
                 if (delta) {
                     fullText += delta;
                     onChunk?.(delta);
                 }
             }
-        }
-        if (buffer) {
-            const delta = extractor(buffer);
-            if (delta) {
-                fullText += delta;
-                onChunk?.(delta);
-            }
+        } finally {
+            try { await reader.cancel?.(); } catch { /* ignore */ }
+            try { reader.releaseLock?.(); } catch { /* ignore */ }
         }
     }
     return fullText;
@@ -1232,6 +1236,7 @@ export class SiyuanAiProvider {
 
             // 1. 唯一首选流式 SSE 主链：POST /api/ai/editor/chat (v3.8.12 原生接口，支持 start/reasoning/content/truncated/error/done)
             let resp: Response | null = null;
+            let fetchError: unknown = null;
             try {
                 resp = await this.customFetch("/api/ai/editor/chat", {
                     method: "POST",
@@ -1252,11 +1257,13 @@ export class SiyuanAiProvider {
                 if (isAbortLikeError(err, controller, payload.signal)) {
                     throw err;
                 }
+                fetchError = err;
                 resp = null;
             }
 
-            // 2. 仅当 404/405 老宿主时回退至 /api/ai/chat（取消/超时绝不继续请求 /api/ai/chat）
-            if (!resp || resp.status === 404 || resp.status === 405) {
+            // 2. 仅当 404/405 老宿主时回退至 /api/ai/chat（网络失败/取消/超时绝不重试）
+            if (fetchError) throw fetchError;
+            if (resp && (resp.status === 404 || resp.status === 405)) {
                 if (controller?.signal?.aborted || payload.signal?.aborted) {
                     throw new DOMException("The operation was aborted", "AbortError");
                 }
@@ -1271,6 +1278,9 @@ export class SiyuanAiProvider {
                 });
             }
 
+            if (!resp) {
+                throw new Error("思源 AI 接口无响应");
+            }
             if (!resp.ok) {
                 throw new Error(`思源 AI 接口 HTTP 响应异常: ${resp.status}`);
             }
@@ -1284,34 +1294,39 @@ export class SiyuanAiProvider {
                 const decoder = new TextDecoder("utf-8");
                 let buffer = "";
                 let currentEvent = "";
-                while (true) {
-                    const { done, value } = await reader.read();
-                    if (done) break;
-                    buffer += decoder.decode(value, { stream: true });
-                    const lines = buffer.split(/\r?\n/);
-                    buffer = lines.pop() || "";
-                    for (const rawLine of lines) {
-                        const line = rawLine.trim();
-                        if (!line) {
-                            currentEvent = "";
-                        } else if (line.startsWith("event:")) {
-                            currentEvent = line.slice(6).trim();
-                        } else if (line.startsWith("data:")) {
-                            const rawData = line.slice(5).trim();
-                            if (rawData === "[DONE]") continue;
-                            try {
-                                const dataObj = JSON.parse(rawData);
-                                if ((currentEvent === "content" || !currentEvent) && dataObj.token) {
-                                    content += dataObj.token;
-                                    payload.onChunk?.(dataObj.token);
-                                } else if (currentEvent === "error" && (dataObj.msg || dataObj.message)) {
-                                    throw new Error(String(dataObj.msg || dataObj.message));
+                try {
+                    while (true) {
+                        const { done, value } = await reader.read();
+                        if (done) break;
+                        buffer += decoder.decode(value, { stream: true });
+                        const lines = buffer.split(/\r?\n/);
+                        buffer = lines.pop() || "";
+                        for (const rawLine of lines) {
+                            const line = rawLine.trim();
+                            if (!line) {
+                                currentEvent = "";
+                            } else if (line.startsWith("event:")) {
+                                currentEvent = line.slice(6).trim();
+                            } else if (line.startsWith("data:")) {
+                                const rawData = line.slice(5).trim();
+                                if (rawData === "[DONE]") continue;
+                                try {
+                                    const dataObj = JSON.parse(rawData);
+                                    if ((currentEvent === "content" || !currentEvent) && dataObj.token) {
+                                        content += dataObj.token;
+                                        payload.onChunk?.(dataObj.token);
+                                    } else if (currentEvent === "error" && (dataObj.msg || dataObj.message)) {
+                                        throw new Error(String(dataObj.msg || dataObj.message));
+                                    }
+                                } catch (sseErr: any) {
+                                    if (currentEvent === "error" && sseErr?.message) throw sseErr;
                                 }
-                            } catch (sseErr: any) {
-                                if (currentEvent === "error" && sseErr?.message) throw sseErr;
                             }
                         }
                     }
+                } finally {
+                    try { await reader.cancel?.(); } catch { /* ignore */ }
+                    try { reader.releaseLock?.(); } catch { /* ignore */ }
                 }
             } else if (typeof (resp as any).json === "function" && typeof (resp as any).text !== "function") {
                 const data = await (resp as any).json();
@@ -2033,7 +2048,6 @@ export class PublicFreeAiProvider {
                     method: "POST",
                     headers: {
                         "Content-Type": "application/json",
-                        "User-Agent": "Xiaolv-Suite-AI-Router/1.0",
                     },
                     body: JSON.stringify(body),
                     signal: controller?.signal,

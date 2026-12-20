@@ -1,3 +1,22 @@
+# v2026.12.32 · 小驴管家 KIT P1 + KIT-09~05 安全/生命周期/路由与弹层收口（发版说明草稿）
+
+> **草稿说明（2026-12-20）**：本文件顶部为 v2026.12.32 发布说明草稿（本地候选，未发布、未 push、未打 tag）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.31 及更早发布记录保留在下文。
+
+## 本版摘要
+
+- **KIT P1（KIT-01/13/06/07/08）**：顶栏收敛精确 8 插件白名单与关闭/最后 owner 恢复、restore 保真/外部基线刷新/未接管保护；bridge 循环/重入防护、结构化打卡 outcome 与 caller-proof 懒重试、跨包活动链 hop/cycle、人脉调用显式 allowConcurrent；AI 路由策略拒绝降级不中断与 source 感知 isConfigured；统一 secret-host 单写入口、gate 默认拒绝、router/notice 接入与 shell 默认拒绝、Web Locks 超时仅限取锁与迁移失败告警、AI 去向预检补 source 与 notice router 内存兜底、静态 secret-host 导入与错误文案/体积门禁收口。
+- **KIT-09/10/11/04/05**：流式 reader try/finally 释放与仅 404/405 回退、移除死 User-Agent；router/gate/ui-prefs 显式 install 生命周期与全局别名可恢复；notice 监听与导入期副作用随 owner 启停并可重载；原生 snackbar 先投递后隐藏（post receipt）与升级文案收窄；外部弹窗收拢默认关闭、压缩块只隐藏不代点且可恢复；KIT-10/11 生命周期返工（notice 兼容路径无永久 owner、跨 bundle 恢复、gate/hub 组合清理、打卡 ui-prefs 单订阅）。
+- **私有项与 CI**：管家 README 测试徽章同步实际全量测试数；共享 kit 静态副本与构建产物同步。
+- **范围边界**：不改用户 Markdown；不改共享 kit 内容与 chunk/bundle 预算基线数值。
+
+## 验证口径与构建产物
+
+- 验证：`pnpm check`、`pnpm test`、`pnpm build`、预算门禁与 `pnpm smoke` 结果以发版记录/CI 为准。
+- 本地 Windows 构建（2026-12-20）：待构建回填（见随后 `chore(build)` 提交）。
+- 发布构建：以 `v2026.12.32` tag 的 GitHub Actions Linux Release 资产为准；实际 `package.zip` 尺寸/SHA-256 与 sidecar 由发版负责人在 Release 后统一回写。
+
+---
+
 # v2026.12.31 · 小驴管家 数据完整性 P0 加固 + KIT-02 无损快照/DR + P1 快修第 1 批（发版说明草稿）
 
 > **草稿说明（2026-12-20）**：本文件顶部为 v2026.12.31 发布说明草稿（本地候选，未发布、未 push、未打 tag）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.30 及更早发布记录保留在下文。

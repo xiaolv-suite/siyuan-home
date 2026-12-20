@@ -1,3 +1,18 @@
+## v2026.12.32 - 2026-12-20
+
+### 生态 2026.12.32 · KIT P1（顶栏/桥/路由/安全宿主）+ KIT-09~05 生命周期与流式/弹层收口
+
+> 承接 v2026.12.31。本版聚焦共享层 KIT P1 与剩余 P1（KIT-09/10/11/04/05）安全、生命周期与路由/弹层收口，以及各仓 CI 收口；不改用户 Markdown。
+
+- **KIT-01 顶栏收敛**：顶栏精确 8 插件白名单与关闭/最后 owner 恢复；restore 保真、外部基线刷新与未接管保护。
+- **KIT-13 桥安全**：bridge 循环/重入防护、结构化打卡 outcome 与 caller-proof 懒重试、跨包活动链 hop/cycle 生效、人脉调用显式 allowConcurrent。
+- **KIT-06 / KIT-07/08 路由与安全宿主**：AI 路由策略拒绝降级不中断与 source 感知 isConfigured；统一 `secret-host` 单写入口、gate 默认拒绝、router/notice 接入与 ai-hub 补丁/12px 对齐；notice shell 默认拒绝、router 忽略 shell、Web Locks 超时仅限取锁与迁移失败告警、AI 去向预检补 source 与 notice router 内存兜底、静态 secret-host 导入与体积门禁收口。
+- **KIT-09 流式 reader**：流式 reader `try/finally` 释放、仅 404/405 回退、移除死 User-Agent。
+- **KIT-10 / KIT-11 生命周期**：router/gate/ui-prefs 显式 install 生命周期与全局别名可恢复；notice 监听与导入期副作用随 owner 启停并可重载；返工修正 notice 兼容路径永久 owner、跨 bundle 恢复、gate/hub 组合清理与打卡 ui-prefs 单订阅。
+- **KIT-04 / KIT-05 体验收口**：原生 snackbar 先投递后隐藏（post receipt）与升级文案收窄；外部弹窗收拢默认关闭、压缩块只隐藏不代点且可恢复。
+- **管家私有项与 CI**：README 测试徽章同步实际全量测试数；错误文案门禁与体积门禁收口；共享 kit 静态副本与构建产物同步。
+- **验证**：`pnpm check`、`pnpm test`、`pnpm build`、预算门禁与 `pnpm smoke` 结果见发版记录。
+
 ## v2026.12.31 - 2026-12-20
 
 ### 生态 2026.12.31 · 数据完整性 P0 加固 + KIT-02 无损快照/DR + P1 快修第 1 批

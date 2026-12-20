@@ -1,6 +1,6 @@
 # 当前开发状态（唯一短摘要）
 
-> **发布状态口径（2026-12-20）**：已发布的是 `v2026.12.30`（GitHub Release）。当前本地 HEAD 领先 `v2026.12.30` tag 的提交属于**下一版本本地候选**：未 push、未打新 tag、未同步 live；`package.json` / `plugin.json` 与 src 版本常量已统一升版 `2026.12.31`（发版准备中：构建、门禁与快照进行中）。下面「2026-12-18 当前事实」及历史段落描述的是 `v2026.12.28` 及更早基线，本地候选增量单列见文末。
+> **发布状态口径（2026-12-20）**：已发布的是 `v2026.12.31`（GitHub Release）。当前本地 HEAD 领先 `v2026.12.31` tag 的提交属于**下一版本本地候选**：未 push、未打新 tag、未同步 live；`package.json` / `plugin.json` 与 src 版本常量已统一升版 `2026.12.32`（发版准备中：构建、门禁与快照进行中）。下面「2026-12-18 当前事实」及历史段落描述的是 `v2026.12.28` 及更早基线，本地候选增量单列见文末。
 
 > **2026-12-18 当前事实（以此为准，指已发布的 v2026.12.28）**：版本 `v2026.12.28`（已发布 GitHub Release；`package.zip` 2035924 B / SHA-256 `971dc08827cb6d501da6689232d9655c33f7098c426d56358c7eac7da982760e`）；**33 类台账**（按 `devStatus` 为 12 ready / 8 skeleton / 13 planned）。本版承接 v2026.12.22，不新增功能：同步共享 lv-kit K-01 通知套件零行为瘦身与 K-02 罗盘 `lv-kit-capture.js` 懒分包（备份/恢复族并入 `lv-kit-vault.js`）；不改用户 Markdown，阶段 1 项按 cut line 顺延。验证与构建产物以发版记录/CI 为准（本地 Windows 快照与 Linux CI/Release 平台字节可能不同，以实际 Release 资产为准）。LP5（低频工作台拆包）按裁决 blocked，不在本版。
 >
@@ -21,9 +21,9 @@
 - 当前开放待办只在本文件维护；历史 TODO/ROADMAP/backlog 池已移至 [docs/archive/README.md](archive/README.md)，原路径（除特殊说明外）保留短指针。
 - 归档注记：旧 TODO 池（原 966 未勾）与 ROADMAP 历史快照仅作追溯，不重复排期；开放待办只在 docs/CURRENT-STATUS.md 维护。
 
-## 下一版本候选（已升版 2026.12.31，发版准备中：未 push、未打 tag）
+## 下一版本候选（已升版 2026.12.32，发版准备中：未 push、未打 tag）
 
-- tag `v2026.12.30` 之后的本地提交：数据完整性与 P0 加固——回收站先持久化快照后删除、实体属性/块查询全量分页消除 64 行截断、迁移 journal 损坏 fail-closed 并隔离、日记分片对账写前比对托管哈希保留用户手工编辑；KIT-02 共享层快照/DR 无损化，不再按启发式剥离密钥或误伤普通文本/字段，设置导出提示同步新口径；P1 快修第 1 批——实体迁移续跑合并保留原始完整备份+台账不完整 fail-closed+互斥锁（HM-A-05）、成员迁移 Web Locks 全程互斥与 UUID migrationId（HM-A-07）、成员迁移续跑仅校验白名单（HM-A-08）、实体文档绑定失败补偿删除/复用原地合并（HM-A-09）、打卡联动持久重试队列+家务时区/全成员/唯一 externalRef+稳定幂等键（HM-A-11）、settings-replaced 广播脱敏为插件引用与变更字段名（HM-B-01）、人脉桥调用统一 callBridgeOutcome 超时/能力/凭证并按 state 降级（HM-B-03）。
+- tag `v2026.12.31` 之后的本地提交：KIT P1（顶栏精确 8 插件白名单/关闭与最后 owner 恢复、restore 保真与外部基线/未接管保护、bridge 循环/重入防护与结构化打卡 outcome/caller-proof 懒重试、跨包活动链 hop/cycle、人脉调用显式 allowConcurrent、AI 路由策略拒绝降级与 source 感知 isConfigured、统一 secret-host 单写入口与 gate/notice shell 默认拒绝、router/notice 接入与 ai-hub 12px 对齐、AI 去向预检补 source 与 notice router 内存兜底、静态 secret-host 导入与错误文案/体积门禁收口）；KIT-09/10/11/04/05（流式 reader try/finally 释放与仅 404/405 回退、router/gate/ui-prefs 显式 install 生命周期与可恢复全局别名、notice 监听与导入期副作用随 owner 启停并可重载、原生 snackbar 先投递后隐藏、外部弹窗收拢默认关闭与压缩块只隐藏不代点可恢复、KIT-10/11 生命周期返工）；管家 README 测试徽章同步实际全量测试数；共享 kit 静态副本与构建产物同步。
 - 以上仅为本地提交与本地验证记录，不代表已发布或已同步 live；发版仍需门禁、构建与验收复核。
 
 ## 遗留编号速查（本仓相关）

@@ -8,10 +8,10 @@
 
 家庭私有资料沉淀 · 成员中心视角 · 客观规则衍生提醒 · 闭环业务办理
 
-**当前版本：v2026.12.31** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
+**当前版本：v2026.12.32** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.31-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.32-blue)](./CHANGELOG.md)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/官网文档-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License: MIT](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -26,7 +26,18 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.31 · 数据完整性 P0 加固 + KIT-02 无损快照/DR + P1 快修第 1 批）
+## 🚀 本次更新要点（v2026.12.32 · KIT P1 + KIT-09~05 安全/生命周期/路由与弹层收口）
+
+> 承接 v2026.12.31。本版聚焦共享层 KIT P1 与剩余 P1 安全、生命周期、路由与弹层收口，以及 CI 收口；不改用户 Markdown。
+
+### 2026.12.32 本版要点
+
+- **KIT P1 安全与路由**：顶栏收敛精确 8 插件白名单与关闭/最后 owner 恢复；bridge 循环/重入防护、结构化打卡 outcome 与 caller-proof 懒重试；AI 路由策略拒绝降级不中断与 source 感知 isConfigured；统一 secret-host 单写入口、gate 默认拒绝、router/notice 接入与 shell 默认拒绝、Web Locks 超时仅限取锁与迁移失败告警。
+- **KIT-09~05 生命周期与体验**：流式 reader try/finally 释放与仅 404/405 回退；router/gate/ui-prefs 显式 install 生命周期与可恢复全局别名；notice 监听随 owner 启停（兼容路径无永久 owner、跨 bundle 恢复）；原生 snackbar 先投递后隐藏；外部弹窗收拢默认关闭、压缩块只隐藏不代点且可恢复。
+- **CI 与私有项**：README 测试徽章同步实际全量测试数；KIT-01/07/08/10/11 返工与错误文案/体积门禁收口；共享 kit 静态副本与构建产物同步。
+- **验证**：`pnpm check`、`pnpm test`、`pnpm build`、预算门禁与 `pnpm smoke` 见发版记录。
+
+## 🚀 上一版要点（v2026.12.31 · 数据完整性 P0 加固 + KIT-02 无损快照/DR + P1 快修第 1 批）
 
 > 承接 v2026.12.30。本版聚焦数据完整性与跨插件联动可靠性，不改用户 Markdown；KIT P1 设计项不在本版。
 

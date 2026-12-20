@@ -3700,7 +3700,64 @@ export function saveAiRouterConfig(config: AiRouterConfig): void {
 }
 
 let sharedRouterInstance: LvAiRouter | null = null;
-let sharedRouterConfigWatchAttached = false;
+
+const LV_KIT_RUNTIME_KEY = "__LV_KIT_RUNTIME_V2__";
+
+function getRouterRuntimeHost(): any {
+    try {
+        if (typeof window !== "undefined") return window;
+        if (typeof globalThis !== "undefined") return globalThis;
+    } catch { /* ignore */ }
+    return null;
+}
+
+function getRouterRuntimeModule(): { rt: any; mod: any } | null {
+    const w = getRouterRuntimeHost();
+    if (!w) return null;
+    try {
+        let rt = w[LV_KIT_RUNTIME_KEY];
+        if (!rt || rt.version !== 2 || !rt.modules || typeof rt.modules !== "object") {
+            rt = { version: 2, modules: {}, aiHub: { owners: new Set<string>() } };
+            w[LV_KIT_RUNTIME_KEY] = rt;
+        }
+        if (!rt.aiHub || !rt.aiHub.owners || typeof rt.aiHub.owners.add !== "function") rt.aiHub = { owners: new Set<string>() };
+        let mod = rt.modules.router;
+        if (!mod || typeof mod !== "object") {
+            mod = { owners: new Set<string>() };
+            rt.modules.router = mod;
+        }
+        if (!mod.owners || typeof mod.owners.add !== "function" || typeof mod.owners.has !== "function") {
+            mod.owners = new Set<string>(Array.isArray(mod.owners) ? mod.owners : []);
+        }
+        return { rt, mod };
+    } catch { return null; }
+}
+
+function patchRouterGlobal(target: any, key: string, nextValue: any, saved: Array<{ target: any; key: string; had: boolean; value: any; written: any }>): void {
+    if (!target) return;
+    let had = false, value: any;
+    try { had = Object.prototype.hasOwnProperty.call(target, key); value = target[key]; } catch { /* ignore */ }
+    try { target[key] = nextValue; } catch { return; }
+    saved.push({ target, key, had, value, written: nextValue });
+}
+
+function restoreRouterGlobals(saved: Array<{ target: any; key: string; had: boolean; value: any; written: any }>): void {
+    for (let i = saved.length - 1; i >= 0; i--) {
+        const rec = saved[i]!;
+        try {
+            if (rec.target[rec.key] !== rec.written) continue;
+            if (rec.had) rec.target[rec.key] = rec.value;
+            else delete rec.target[rec.key];
+        } catch { /* ignore */ }
+    }
+}
+
+function routerAiHubTargets(): any[] {
+    const out: any[] = [];
+    try { if (typeof window !== "undefined") out.push(window); } catch { /* ignore */ }
+    try { if (typeof globalThis !== "undefined" && !out.includes(globalThis as any)) out.push(globalThis); } catch { /* ignore */ }
+    return out;
+}
 
 function isCompatibleSharedRouter(candidate: any): candidate is LvAiRouter {
     if (!candidate || typeof candidate.chat !== "function") return false;
@@ -3709,53 +3766,184 @@ function isCompatibleSharedRouter(candidate: any): candidate is LvAiRouter {
     return Number.isFinite(protocol) && protocol >= LV_AI_ROUTER_PROTOCOL_VERSION;
 }
 
-function mountSharedRouterGlobal(router: LvAiRouter): void {
-    if (typeof window === "undefined") return;
+function mountRouterGlobals(mod: any, router: LvAiRouter): void {
+    if (typeof window === "undefined" || mod.mountedGlobals) return;
     const w = window as any;
+    const saved: Array<{ target: any; key: string; had: boolean; value: any; written: any }> = [];
     const prev = w.__LV_AI_ROUTER__;
     if (prev && prev !== router) {
-        // 协议版本守卫：旧 bundle 挂的实例不兼容时记录下来，便于诊断，但不阻断当前实现
-        w.__LV_AI_ROUTER_PROTOCOL_CONFLICT__ = {
-            previousProtocol: prev?.lvAiRouterProtocol ?? null,
-            expectedProtocol: LV_AI_ROUTER_PROTOCOL_VERSION,
-            at: Date.now(),
-        };
+        try {
+            w.__LV_AI_ROUTER_PROTOCOL_CONFLICT__ = {
+                previousProtocol: prev?.lvAiRouterProtocol ?? null,
+                expectedProtocol: LV_AI_ROUTER_PROTOCOL_VERSION,
+                at: Date.now(),
+            };
+        } catch { /* ignore */ }
     }
-    w.__LV_AI_ROUTER__ = router;
-    w.getSharedAiRouter = getSharedAiRouter;
-    w.describeAiRoute = describeAiRoute;
+    const aliases: Array<[string, any]> = [
+        ["LvAiRouter", LvAiRouter],
+        ["getSharedAiRouter", getSharedAiRouter],
+        ["describeAiRoute", describeAiRoute],
+        ["describeSharedAiRoute", describeSharedAiRoute],
+        ["LV_AI_ROUTER_PROTOCOL_VERSION", LV_AI_ROUTER_PROTOCOL_VERSION],
+        ["loadAiRouterConfig", loadAiRouterConfig],
+        ["saveAiRouterConfig", saveAiRouterConfig],
+        // KIT-10 兼容期保留旧裸入口（API 弃用；安全收口留 KIT-07/08 阶段2）
+        ["saveTier2SecretToHost", saveTier2SecretToHost],
+        ["resolveTier2ApiKey", resolveTier2ApiKey],
+        ["hasTier2SecretConfigured", hasTier2SecretConfigured],
+        ["waitForLegacyAiRouterSecretMigration", waitForLegacyAiRouterSecretMigration],
+        ["ensureSharedAiHubMounted", ensureSharedAiHubMounted],
+        ["AI_PROVIDER_REFERRALS", AI_PROVIDER_REFERRALS],
+        ["AI_TIER_DESCRIPTIONS", AI_TIER_DESCRIPTIONS],
+        ["__LV_AI_ROUTER__", router],
+    ];
+    for (const [key, value] of aliases) patchRouterGlobal(w, key, value, saved);
+    mod.savedGlobals = saved;
+    mod.mountedGlobals = true;
 }
 
-/**
- * 配置热更监听：其他 bundle / 设置页写入共享配置并广播 lv:ai-config-changed 时，
- * 共享实例重读配置并重建 Provider（不只是清缓存）。
- * 自身 updateConfig 触发的广播带 reason=router_update_config，跳过，避免回读覆盖内存配置。
- */
-function attachSharedRouterConfigWatch(): void {
-    if (sharedRouterConfigWatchAttached) return;
+function attachSharedRouterConfigWatch(mod: any): void {
     if (typeof window === "undefined" || typeof window.addEventListener !== "function") return;
-    window.addEventListener("lv:ai-config-changed", (ev: Event) => {
-        const router = sharedRouterInstance;
+    if (mod.watchAttached && typeof mod.watchHandler === "function") return;
+    const handler = (ev: Event) => {
+        const router = mod.router;
         if (!router) return;
         const detail = (ev as CustomEvent<{ epoch?: number; reason?: string }>)?.detail;
         if (detail?.reason === "router_update_config") return;
         router.reloadFromStorage(typeof detail?.epoch === "number" ? detail.epoch : undefined);
-    });
-    sharedRouterConfigWatchAttached = true;
+    };
+    window.addEventListener("lv:ai-config-changed", handler);
+    mod.watchAttached = true;
+    mod.watchHandler = handler;
+}
+
+function detachSharedRouterConfigWatch(mod: any): void {
+    try {
+        if (mod?.watchHandler && typeof window !== "undefined" && typeof window.removeEventListener === "function") {
+            window.removeEventListener("lv:ai-config-changed", mod.watchHandler);
+        }
+    } catch { /* ignore */ }
+    if (mod) { mod.watchHandler = null; mod.watchAttached = false; }
+}
+
+function cleanupRouterAiHub(rt: any, mod: any): void {
+    try {
+        const owners = rt?.aiHub?.owners;
+        if (owners && typeof owners.size === "number" && owners.size > 0) return;
+        const saved = Array.isArray(mod?.aiHubSaved) ? mod.aiHubSaved : [];
+        const installed = mod?.installedHub;
+        for (const rec of saved) {
+            try {
+                const current = rec.target[rec.key];
+                if (installed && current !== installed) continue;
+                if (rec.had) rec.target[rec.key] = rec.value;
+                else delete rec.target[rec.key];
+            } catch { /* ignore */ }
+        }
+        if (mod) { mod.aiHubSaved = null; mod.installedHub = null; }
+    } catch { /* ignore */ }
+}
+
+export function isLvAiRouterRuntimeInstalled(): boolean {
+    const slot = getRouterRuntimeModule();
+    return Boolean(slot && slot.mod.owners && slot.mod.owners.size > 0);
+}
+
+export function installLvAiRouterRuntime(owner: string, options: { config?: AiRouterConfig; fetch?: typeof fetch } = {}): () => void {
+    const ownerId = String(owner || "").trim();
+    const slot = ownerId ? getRouterRuntimeModule() : null;
+    if (!slot) return () => { /* noop */ };
+    const { rt, mod } = slot;
+    if (mod.owners.has(ownerId)) return () => { /* idempotent existing owner */ };
+    let disposed = false;
+    const uninstall = (): void => {
+        if (disposed) return;
+        disposed = true;
+        try { mod.owners.delete(ownerId); } catch { /* ignore */ }
+        try { rt?.aiHub?.owners?.delete?.("router:" + ownerId); } catch { /* ignore */ }
+        if (!mod.owners || mod.owners.size > 0) return;
+        detachSharedRouterConfigWatch(mod);
+        if (mod.routerOwned !== false) {
+            try { mod.router?.dispose?.(); } catch { /* ignore */ }
+            if (sharedRouterInstance === mod.router) sharedRouterInstance = null;
+        }
+        restoreRouterGlobals(Array.isArray(mod.savedGlobals) ? mod.savedGlobals : []);
+        mod.mountedGlobals = false;
+        mod.savedGlobals = [];
+        mod.router = null;
+        mod.routerOwned = undefined;
+        cleanupRouterAiHub(rt, mod);
+        if (rt?.modules?.router === mod) delete rt.modules.router;
+    };
+    mod.owners.add(ownerId);
+    if (rt.aiHub?.owners) {
+        try { rt.aiHub.owners.add("router:" + ownerId); } catch { /* ignore */ }
+    }
+    if (mod.owners.size === 1) {
+        let router = mod.router as LvAiRouter | null;
+        if (!router) {
+            const w = typeof window !== "undefined" ? (window as any) : null;
+            const external = w?.__LV_AI_ROUTER__;
+            if (isCompatibleSharedRouter(external)) {
+                router = external;
+                mod.routerOwned = false;
+            } else {
+                router = new LvAiRouter(options.config || loadAiRouterConfig(), options.fetch);
+                mod.routerOwned = true;
+            }
+            mod.router = router;
+        } else if (options.config) {
+            router.updateConfig(options.config);
+        }
+        sharedRouterInstance = router;
+        mountRouterGlobals(mod, router);
+        attachSharedRouterConfigWatch(mod);
+        if (!mod.aiHubSaved) {
+            const savedHub: Array<{ target: any; key: string; had: boolean; value: any; written: any }> = [];
+            for (const target of routerAiHubTargets()) {
+                let had = false, value: any;
+                try { had = Object.prototype.hasOwnProperty.call(target, "__LV_AI_HUB__"); value = target.__LV_AI_HUB__; } catch { /* ignore */ }
+                savedHub.push({ target, key: "__LV_AI_HUB__", had, value, written: value });
+            }
+            mod.aiHubSaved = savedHub;
+            try { ensureSharedAiHubMounted(); } catch { /* ignore */ }
+            mod.installedHub = (typeof window !== "undefined" ? (window as any).__LV_AI_HUB__ : null)
+                ?? (typeof globalThis !== "undefined" ? (globalThis as any).__LV_AI_HUB__ : null)
+                ?? null;
+        }
+    } else if (options.config && mod.router) {
+        mod.router.updateConfig(options.config);
+    }
+    return uninstall;
 }
 
 export function getSharedAiRouter(config?: AiRouterConfig): LvAiRouter {
-    if (!sharedRouterInstance) {
-        const w = typeof window !== "undefined" ? (window as any) : null;
-        const external = w?.__LV_AI_ROUTER__;
-        if (isCompatibleSharedRouter(external)) {
-            // 跨 bundle 复用：已有同协议版本的共享实例就直接复用，避免同一页面多个路由器各自缓存/超时
-            sharedRouterInstance = external;
-        } else {
-            sharedRouterInstance = new LvAiRouter(config || loadAiRouterConfig());
-            mountSharedRouterGlobal(sharedRouterInstance);
+    const slot = getRouterRuntimeModule();
+    if (slot) {
+        const { mod } = slot;
+        let router = mod.router as LvAiRouter | undefined;
+        if (!router) {
+            const w = typeof window !== "undefined" ? (window as any) : null;
+            const external = w?.__LV_AI_ROUTER__;
+            if (isCompatibleSharedRouter(external)) {
+                router = external;
+                mod.routerOwned = false;
+            } else {
+                router = new LvAiRouter(config || loadAiRouterConfig());
+                mod.routerOwned = true;
+            }
+            mod.router = router;
+            // 旧调用方未 install 时仍懒创建兼容别名，但不挂永久配置监听（兼容期）
+            mountRouterGlobals(mod, router);
+        } else if (config) {
+            router.updateConfig(config);
         }
-        attachSharedRouterConfigWatch();
+        sharedRouterInstance = router;
+        return router;
+    }
+    if (!sharedRouterInstance) {
+        sharedRouterInstance = new LvAiRouter(config || loadAiRouterConfig());
     } else if (config) {
         sharedRouterInstance.updateConfig(config);
     }
@@ -3792,23 +3980,4 @@ export function ensureSharedAiHubMounted(): any {
         }
     } catch { /* 路由未就绪时保留降级桩，等待下次升级 */ }
     return stub;
-}
-
-// 自动挂载至全局 window，供小驴全家桶任意插件与罗盘免 import 无缝复用
-if (typeof window !== "undefined") {
-    (window as any).LvAiRouter = LvAiRouter;
-    (window as any).getSharedAiRouter = getSharedAiRouter;
-    (window as any).describeAiRoute = describeAiRoute;
-    (window as any).describeSharedAiRoute = describeSharedAiRoute;
-    (window as any).LV_AI_ROUTER_PROTOCOL_VERSION = LV_AI_ROUTER_PROTOCOL_VERSION;
-    (window as any).loadAiRouterConfig = loadAiRouterConfig;
-    (window as any).saveAiRouterConfig = saveAiRouterConfig;
-    (window as any).saveTier2SecretToHost = saveTier2SecretToHost;
-    (window as any).resolveTier2ApiKey = resolveTier2ApiKey;
-    (window as any).hasTier2SecretConfigured = hasTier2SecretConfigured;
-    (window as any).waitForLegacyAiRouterSecretMigration = waitForLegacyAiRouterSecretMigration;
-    (window as any).ensureSharedAiHubMounted = ensureSharedAiHubMounted;
-    (window as any).AI_PROVIDER_REFERRALS = AI_PROVIDER_REFERRALS;
-    (window as any).AI_TIER_DESCRIPTIONS = AI_TIER_DESCRIPTIONS;
-    ensureSharedAiHubMounted();
 }

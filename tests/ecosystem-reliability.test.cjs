@@ -2022,9 +2022,13 @@ test('ECO-029: UI prefs settings section renders, persists, and disables per mas
         dispatchEvent(ev) { for (const fn of (wListeners[ev.type] || []).slice()) fn(ev); return true; },
     };
     const c = load('lv-ui-prefs.ts', w, { document: mockDoc });
+    let offUiRuntime = null;
     try {
-        // 0. 生态自举：套件导入即把默认偏好写到 document 根（无接线全局生效）
-        assert.equal(mockDoc.documentElement.getAttribute('data-lv-motion'), 'full', 'self-bootstrap applies global attrs on import');
+        // 0. KIT-10：导入不再自举；显式 install owner 后写入 document 根（无接线全局生效）
+        assert.equal(mockDoc.documentElement.getAttribute('data-lv-motion'), null, 'import must not self-bootstrap global attrs');
+        assert.equal(mockDoc.documentElement.getAttribute('data-lv-mascot'), null);
+        offUiRuntime = c.api.installLvUiPrefsRuntime('test-eco-027');
+        assert.equal(mockDoc.documentElement.getAttribute('data-lv-motion'), 'full', 'runtime install applies global attrs');
         assert.equal(mockDoc.documentElement.getAttribute('data-lv-mascot'), 'on');
         const { createLvUiPrefsSection, loadLvUiPrefs, resolveEffectiveMotion, LV_UI_PREFS_STORAGE_KEY, LV_UI_PREFS_EVENT } = c.api;
 
@@ -2075,7 +2079,7 @@ test('ECO-029: UI prefs settings section renders, persists, and disables per mas
         assert.equal(eff.glowEffects, false);
         const celeWrap = findByClass(section, 'lv-uipref__switch');
         assert.equal(celeWrap.classList.contains('is-disabled'), true);
-    } finally { c.close(); }
+    } finally { try { offUiRuntime?.(); } catch {} c.close(); }
 });
 
 test('ECO-030: 对账清理 safeRemoveDocToRecycle 真实路径删除与失效跳过机制', async () => {
@@ -3702,6 +3706,172 @@ test('KIT-09/10/11/04/05 共享运行时与安全收口契约', async (t) => {
             assert.equal(Object.keys(headersSeen[0]).some((k) => k.toLowerCase() === 'user-agent'), false, 'forbidden User-Agent header removed');
         } finally {
             c.close();
+        }
+    });
+
+    await t.test('KIT-10: gate/ui-prefs/router 显式 install、多 owner、重装与全局恢复', async () => {
+        const ls = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => { m.set(String(k), String(v)); }, removeItem: (k) => { m.delete(k); }, clear: () => m.clear() }; };
+        const makeWin = () => {
+            const listeners = new Map();
+            const added = [];
+            const removed = [];
+            const win = {
+                setTimeout: (fn) => globalThis.setTimeout(fn, 0),
+                clearTimeout: (t) => globalThis.clearTimeout(t),
+                setInterval: () => 1,
+                clearInterval() {},
+                addEventListener(type, fn) {
+                    added.push(type);
+                    if (!listeners.has(type)) listeners.set(type, new Set());
+                    listeners.get(type).add(fn);
+                },
+                removeEventListener(type, fn) {
+                    removed.push(type);
+                    listeners.get(type)?.delete(fn);
+                },
+                dispatchEvent() { return true; },
+                matchMedia() {
+                    return {
+                        matches: false,
+                        addEventListener(type, fn) {
+                            added.push(`media:${type}`);
+                            if (!listeners.has(`media:${type}`)) listeners.set(`media:${type}`, new Set());
+                            listeners.get(`media:${type}`).add(fn);
+                        },
+                        removeEventListener(type, fn) {
+                            removed.push(`media:${type}`);
+                            listeners.get(`media:${type}`)?.delete(fn);
+                        },
+                    };
+                },
+                __listeners: listeners,
+                __added: added,
+                __removed: removed,
+            };
+            return win;
+        };
+        const makeEl = (initial = {}) => {
+            const attrs = new Map(Object.entries(initial));
+            return {
+                __attrs: attrs,
+                hasAttribute: (n) => attrs.has(n),
+                getAttribute: (n) => (attrs.has(n) ? attrs.get(n) : null),
+                setAttribute: (n, v) => { attrs.set(n, String(v)); },
+                removeAttribute: (n) => { attrs.delete(n); },
+            };
+        };
+        const makeDoc = (docEl) => ({
+            documentElement: docEl,
+            body: { appendChild() {} },
+            head: { appendChild() {} },
+            getElementById() { return null; },
+            querySelector() { return null; },
+            querySelectorAll() { return []; },
+            createElement() { return { style: { setProperty() {} }, setAttribute() {}, appendChild() {}, querySelector() { return null; }, addEventListener() {} }; },
+        });
+
+        // A. gate: 导入不写全局；install 覆盖旧值，A 退出保留，B 退出恢复旧值。
+        const gw = makeWin();
+        gw.localStorage = ls();
+        gw.__LV_AI_GATE__ = 'prev-gate';
+        const gate = load('lv-ai-gate.ts', gw, { document: makeDoc(makeEl()) });
+        try {
+            assert.equal(gw.__LV_AI_GATE__, 'prev-gate', 'gate import must not write global');
+            const offA = gate.api.installLvAiGateRuntime('g-a');
+            const offB = gate.api.installLvAiGateRuntime('g-b');
+            assert.equal(gate.api.isLvAiGateRuntimeInstalled(), true);
+            assert.equal(gw.__LV_AI_GATE__, gate.api.lvAiGate, 'first install mounts real gate');
+            offA();
+            offA();
+            assert.equal(gw.__LV_AI_GATE__, gate.api.lvAiGate, 'gate stays mounted while owner B lives');
+            offB();
+            assert.equal(gw.__LV_AI_GATE__, 'prev-gate', 'last owner restores previous gate');
+            assert.equal(gate.api.isLvAiGateRuntimeInstalled(), false);
+            const offA2 = gate.api.installLvAiGateRuntime('g-a');
+            assert.equal(gw.__LV_AI_GATE__, gate.api.lvAiGate, 're-install works');
+            offA2();
+            assert.equal(gw.__LV_AI_GATE__, 'prev-gate');
+        } finally {
+            gate.close();
+        }
+
+        // B. ui-prefs: 导入不自举/不挂监听；共享一份订阅+media；最后 owner 恢复 document 属性与 window.LvUiPrefs。
+        const pw = makeWin();
+        const pDocEl = makeEl({ 'data-lv-motion': 'prior-motion' });
+        const pDoc = makeDoc(pDocEl);
+        const rootA = makeEl();
+        const rootB = makeEl();
+        const prefs = load('lv-ui-prefs.ts', pw, { document: pDoc });
+        try {
+            assert.equal(pw.LvUiPrefs, undefined, 'ui-prefs import must not mount window.LvUiPrefs');
+            assert.equal(pw.__added.length, 0, 'ui-prefs import must not add listeners');
+            const pA = prefs.api.installLvUiPrefsRuntime('u-a', { rootEl: rootA });
+            assert.ok(pw.LvUiPrefs, 'runtime mounts window.LvUiPrefs');
+            assert.equal(pw.__added.filter((x) => x === 'lv-ui-prefs-updated').length, 1);
+            assert.equal(pw.__added.filter((x) => x === 'storage').length, 1);
+            assert.ok(pDocEl.hasAttribute('data-lv-motion'));
+            assert.ok(rootA.hasAttribute('data-lv-motion'));
+            const pB = prefs.api.installLvUiPrefsRuntime('u-b', { rootEl: rootB });
+            assert.equal(pw.__added.filter((x) => x === 'lv-ui-prefs-updated').length, 1, 'second owner reuses single subscription');
+            assert.ok(rootB.hasAttribute('data-lv-motion'));
+            pA();
+            assert.ok(pw.LvUiPrefs, 'window.LvUiPrefs remains while owner B lives');
+            pB();
+            assert.equal(pw.LvUiPrefs, undefined, 'last owner restores window.LvUiPrefs');
+            assert.equal(pDocEl.getAttribute('data-lv-motion'), 'prior-motion', 'restore prior motion attr');
+            assert.equal(pDocEl.hasAttribute('data-lv-celebration'), false, 'remove attrs absent before install');
+            assert.equal(pw.__listeners.get('lv-ui-prefs-updated')?.size || 0, 0);
+            assert.equal(pw.__listeners.get('storage')?.size || 0, 0);
+            const pC = prefs.api.installLvUiPrefsRuntime('u-c');
+            assert.equal(pw.__added.filter((x) => x === 'lv-ui-prefs-updated').length, 2, 're-install reattaches once');
+            pC();
+            assert.equal(pw.__listeners.get('lv-ui-prefs-updated')?.size || 0, 0);
+        } finally {
+            prefs.close();
+        }
+
+        // C. router: 导入不挂全局/监听；首 owner 只挂一份 config watch；跨 bundle 复用实例；最后 owner dispose/恢复。
+        const rw = makeWin();
+        rw.localStorage = ls();
+        rw.getSharedAiRouter = 'prev-get';
+        rw.__LV_AI_ROUTER__ = 'prev-router';
+        const rDoc = makeDoc(makeEl());
+        const routerMod = load('lv-ai-router.ts', rw, { document: rDoc, TextDecoder });
+        try {
+            assert.equal(rw.getSharedAiRouter, 'prev-get', 'router import must not write global');
+            assert.equal(rw.__LV_AI_ROUTER__, 'prev-router');
+            assert.equal(rw.__added.filter((x) => x === 'lv:ai-config-changed').length, 0, 'router import must not attach config watch');
+            const rA = routerMod.api.installLvAiRouterRuntime('r-a');
+            const sharedInstance = rw.__LV_AI_ROUTER__;
+            assert.equal(rw.getSharedAiRouter, routerMod.api.getSharedAiRouter);
+            assert.equal(typeof sharedInstance?.chat, 'function', 'shared router instance mounted');
+            const cfgCount = () => rw.__listeners.get('lv:ai-config-changed')?.size || 0;
+            assert.equal(cfgCount(), 2, 'one constructor listener + one shared config watch');
+            const reloads = [];
+            sharedInstance.reloadFromStorage = (epoch) => { reloads.push(epoch); };
+            for (const fn of rw.__listeners.get('lv:ai-config-changed') || []) fn({ detail: { epoch: 77, reason: 'external' } });
+            assert.deepEqual(reloads, [77], 'single config watch reloads shared instance once');
+            const rB = routerMod.api.installLvAiRouterRuntime('r-b');
+            assert.equal(cfgCount(), 2, 'second owner does not add watcher');
+            const routerMod2 = load('lv-ai-router.ts', rw, { document: rDoc, TextDecoder });
+            const rC = routerMod2.api.installLvAiRouterRuntime('r-c');
+            assert.equal(cfgCount(), 2, 'second bundle does not add duplicate watcher');
+            assert.equal(rw.__LV_AI_ROUTER__, sharedInstance, 'second bundle reuses shared instance');
+            rA();
+            rB();
+            assert.equal(cfgCount(), 2, 'watcher stays while cross-bundle owner C lives');
+            assert.equal(rw.getSharedAiRouter, routerMod.api.getSharedAiRouter, 'globals stay mounted while owner C lives');
+            rC();
+            rC();
+            assert.equal(cfgCount(), 0, 'last owner removes all config listeners');
+            assert.equal(rw.getSharedAiRouter, 'prev-get', 'last owner restores previous window.getSharedAiRouter');
+            assert.equal(rw.__LV_AI_ROUTER__, 'prev-router', 'last owner restores previous __LV_AI_ROUTER__');
+            const rA2 = routerMod.api.installLvAiRouterRuntime('r-a2');
+            assert.equal(cfgCount(), 2, 're-install recreates single watcher');
+            rA2();
+            assert.equal(cfgCount(), 0);
+        } finally {
+            routerMod.close();
         }
     });
 });

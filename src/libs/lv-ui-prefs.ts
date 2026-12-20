@@ -579,42 +579,141 @@ export function mountLvUiPrefsSection(container: any, options?: LvUiPrefsSection
 }
 
 /* ========================================================================= */
-/* 7. 生态自举 (Self-Bootstrap，任一插件导入即全局接管)                       */
+/* 7. Owner 生命周期（KIT-10）：显式 install/uninstall，禁止 import 期自举      */
 /* ========================================================================= */
 
-// DL2 阶段0：套件被任一小驴插件导入时，立即把生效偏好写入 document 根。
-// data-lv-* 属性是全文档级的（插件 UI 与 body 挂载的庆祝特效都会命中），
-// 因此插件仓无需任何挂载点接线；多插件各加载一份拷贝属幂等写，无副作用。
-if (typeof document !== "undefined") {
+const LV_KIT_RUNTIME_KEY = "__LV_KIT_RUNTIME_V2__";
+
+function getKitRuntimeHost(): any {
     try {
-        applyLvUiPrefs();
-        subscribeLvUiPrefs(() => {
-            try {
-                applyLvUiPrefs();
-            } catch {
-                // ignore
-            }
-        });
-    } catch {
-        // ignore
-    }
+        if (typeof window !== "undefined") return window;
+        if (typeof globalThis !== "undefined") return globalThis;
+    } catch { /* ignore */ }
+    return null;
 }
 
-/* ========================================================================= */
-/* 8. 全局挂载 (Window Mount，供罗盘 / Launchpad 免 import 复用)              */
-/* ========================================================================= */
+function getKitRuntimeModule(name: string): { rt: any; mod: any } | null {
+    const w = getKitRuntimeHost();
+    if (!w) return null;
+    try {
+        let rt = w[LV_KIT_RUNTIME_KEY];
+        if (!rt || rt.version !== 2 || !rt.modules || typeof rt.modules !== "object") {
+            rt = { version: 2, modules: {}, aiHub: { owners: new Set<string>() } };
+            w[LV_KIT_RUNTIME_KEY] = rt;
+        }
+        if (!rt.aiHub || !rt.aiHub.owners || typeof rt.aiHub.owners.add !== "function") rt.aiHub = { owners: new Set<string>() };
+        let mod = rt.modules[name];
+        if (!mod || typeof mod !== "object") {
+            mod = { owners: new Set<string>() };
+            rt.modules[name] = mod;
+        }
+        if (!mod.owners || typeof mod.owners.add !== "function" || typeof mod.owners.has !== "function") {
+            mod.owners = new Set<string>(Array.isArray(mod.owners) ? mod.owners : []);
+        }
+        return { rt, mod };
+    } catch { return null; }
+}
 
-// 自动挂载至全局 window，供小驴全家桶任意插件与罗盘设置抽屉无缝复用
-if (typeof window !== "undefined") {
-    (window as any).LvUiPrefs = {
-        loadLvUiPrefs,
-        saveLvUiPrefs,
-        normalizeLvUiPrefs,
-        resolveEffectiveMotion,
-        applyLvUiPrefs,
-        subscribeLvUiPrefs,
-        installLvUiPrefsAutoApply,
-        createLvUiPrefsSection,
-        mountLvUiPrefsSection,
+const lvUiPrefsGlobalApi = {
+    loadLvUiPrefs,
+    saveLvUiPrefs,
+    normalizeLvUiPrefs,
+    resolveEffectiveMotion,
+    applyLvUiPrefs,
+    subscribeLvUiPrefs,
+    installLvUiPrefsAutoApply,
+    createLvUiPrefsSection,
+    mountLvUiPrefsSection,
+};
+
+export function isLvUiPrefsRuntimeInstalled(): boolean {
+    const slot = getKitRuntimeModule("uiPrefs");
+    return Boolean(slot && slot.mod.owners && slot.mod.owners.size > 0);
+}
+
+export function installLvUiPrefsRuntime(owner: string, options: { rootEl?: any } = {}): () => void {
+    const ownerId = String(owner || "").trim();
+    const slot = ownerId ? getKitRuntimeModule("uiPrefs") : null;
+    if (!slot) return () => { /* noop */ };
+    const { rt, mod } = slot;
+    if (mod.owners.has(ownerId)) return () => { /* idempotent existing owner */ };
+    if (!(mod.roots && typeof mod.roots.get === "function" && typeof mod.roots.set === "function" && typeof mod.roots.delete === "function")) mod.roots = new Map<string, any>();
+    const roots: Map<string, any> = mod.roots;
+    const applyAll = (): void => {
+        try { applyLvUiPrefs(); } catch { /* ignore */ }
+        for (const r of roots.values()) {
+            if (!r) continue;
+            try { applyLvUiPrefs(r); } catch { /* ignore */ }
+        }
     };
+    mod.owners.add(ownerId);
+    if (options.rootEl) roots.set(ownerId, options.rootEl);
+    if (mod.owners.size === 1) {
+        const attrs = [LV_MOTION_ATTR, LV_CELEBRATION_ATTR, LV_MASCOT_ATTR, LV_GLOW_ATTR];
+        const docEl: any = typeof document !== "undefined" ? (document as any).documentElement : null;
+        mod.savedAttrs = docEl ? attrs.map((name) => {
+            let had = false, value: string | null = null;
+            try { had = typeof docEl.hasAttribute === "function" ? docEl.hasAttribute(name) : false; value = typeof docEl.getAttribute === "function" ? docEl.getAttribute(name) : null; } catch { /* ignore */ }
+            return { el: docEl, name, had, value };
+        }) : [];
+        let winAny: any = null;
+        try { if (typeof window !== "undefined") winAny = window; } catch { /* ignore */ }
+        mod.savedWindow = winAny ? { host: winAny, had: Object.prototype.hasOwnProperty.call(winAny, "LvUiPrefs"), value: winAny.LvUiPrefs } : null;
+        let unsubPrefs = (): void => { /* noop */ };
+        let unsubMedia = (): void => { /* noop */ };
+        try { unsubPrefs = subscribeLvUiPrefs(() => applyAll()); } catch { /* ignore */ }
+        try {
+            const w = typeof window !== "undefined" ? window : undefined;
+            if (w && typeof w.matchMedia === "function") {
+                const mql = w.matchMedia("(prefers-reduced-motion: reduce)");
+                const mediaHandler = () => applyAll();
+                if (typeof mql.addEventListener === "function") {
+                    mql.addEventListener("change", mediaHandler);
+                    unsubMedia = () => mql.removeEventListener("change", mediaHandler);
+                } else if (typeof (mql as any).addListener === "function") {
+                    (mql as any).addListener(mediaHandler);
+                    unsubMedia = () => (mql as any).removeListener(mediaHandler);
+                }
+            }
+        } catch { /* ignore */ }
+        mod.cleanup = () => { try { unsubPrefs(); } catch { /* ignore */ } try { unsubMedia(); } catch { /* ignore */ } };
+        if (winAny) { try { winAny.LvUiPrefs = lvUiPrefsGlobalApi; } catch { /* ignore */ } }
+        applyAll();
+    } else if (options.rootEl) {
+        try { applyLvUiPrefs(options.rootEl); } catch { /* ignore */ }
+    }
+    let disposed = false;
+    return (): void => {
+        if (disposed) return;
+        disposed = true;
+        try { mod.owners.delete(ownerId); } catch { /* ignore */ }
+        try { roots.delete(ownerId); } catch { /* ignore */ }
+        if (!mod.owners || mod.owners.size > 0) return;
+        try { mod.cleanup?.(); } catch { /* ignore */ }
+        try {
+            if (Array.isArray(mod.savedAttrs)) {
+                for (const rec of mod.savedAttrs) {
+                    try {
+                        if (!rec?.el) continue;
+                        if (rec.had) rec.el.setAttribute(rec.name, rec.value ?? "");
+                        else rec.el.removeAttribute(rec.name);
+                    } catch { /* ignore */ }
+                }
+            }
+            if (mod.savedWindow?.host && mod.savedWindow.host.LvUiPrefs === lvUiPrefsGlobalApi) {
+                if (mod.savedWindow.had) mod.savedWindow.host.LvUiPrefs = mod.savedWindow.value;
+                else delete mod.savedWindow.host.LvUiPrefs;
+            }
+            if (rt?.modules?.uiPrefs === mod) delete rt.modules.uiPrefs;
+        } catch { /* ignore */ }
+    };
+}
+
+export function updateLvUiPrefsRoot(owner: string, rootEl?: any): void {
+    const ownerId = String(owner || "").trim();
+    const slot = ownerId ? getKitRuntimeModule("uiPrefs") : null;
+    if (!slot || !slot.mod.owners.has(ownerId)) return;
+    if (!(slot.mod.roots instanceof Map)) slot.mod.roots = new Map<string, any>();
+    if (rootEl) slot.mod.roots.set(ownerId, rootEl); else slot.mod.roots.delete(ownerId);
+    if (rootEl) { try { applyLvUiPrefs(rootEl); } catch { /* ignore */ } }
 }

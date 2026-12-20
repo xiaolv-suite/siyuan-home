@@ -485,8 +485,104 @@ export const lvAiGate = {
     bumpLvAiConfigEpoch,
 };
 
-try {
-    const g = typeof globalThis !== "undefined" ? (globalThis as Record<string, unknown>) : null;
-    if (g) g.__LV_AI_GATE__ = lvAiGate;
-    if (typeof window !== "undefined") (window as unknown as Record<string, unknown>).__LV_AI_GATE__ = lvAiGate;
-} catch { /* ignore */ }
+/* ========================================================================= */
+/* 9. Owner 生命周期（KIT-10）：显式 install/uninstall，禁止 import 期写全局   */
+/* ========================================================================= */
+
+const LV_KIT_RUNTIME_KEY = "__LV_KIT_RUNTIME_V2__";
+
+function getKitRuntimeHost(): any {
+    try {
+        if (typeof window !== "undefined") return window;
+        if (typeof globalThis !== "undefined") return globalThis;
+    } catch { /* ignore */ }
+    return null;
+}
+
+function getKitRuntimeModule(name: string): { rt: any; mod: any } | null {
+    const w = getKitRuntimeHost();
+    if (!w) return null;
+    try {
+        let rt = w[LV_KIT_RUNTIME_KEY];
+        if (!rt || rt.version !== 2 || !rt.modules || typeof rt.modules !== "object") {
+            rt = { version: 2, modules: {}, aiHub: { owners: new Set<string>() } };
+            w[LV_KIT_RUNTIME_KEY] = rt;
+        }
+        if (!rt.aiHub || !rt.aiHub.owners || typeof rt.aiHub.owners.add !== "function") rt.aiHub = { owners: new Set<string>() };
+        let mod = rt.modules[name];
+        if (!mod || typeof mod !== "object") {
+            mod = { owners: new Set<string>() };
+            rt.modules[name] = mod;
+        }
+        if (!mod.owners || typeof mod.owners.add !== "function" || typeof mod.owners.has !== "function") {
+            mod.owners = new Set<string>(Array.isArray(mod.owners) ? mod.owners : []);
+        }
+        return { rt, mod };
+    } catch { return null; }
+}
+
+function patchRuntimeGlobal(target: any, key: string, nextValue: any, saved: Array<{ target: any; key: string; had: boolean; value: any; written: any }>): void {
+    if (!target) return;
+    let had = false, value: any;
+    try { had = Object.prototype.hasOwnProperty.call(target, key); value = target[key]; } catch { /* ignore */ }
+    try { target[key] = nextValue; } catch { return; }
+    saved.push({ target, key, had, value, written: nextValue });
+}
+
+function restoreRuntimeGlobals(saved: Array<{ target: any; key: string; had: boolean; value: any; written: any }>): void {
+    for (let i = saved.length - 1; i >= 0; i--) {
+        const rec = saved[i]!;
+        try {
+            if (rec.target[rec.key] !== rec.written) continue;
+            if (rec.had) rec.target[rec.key] = rec.value;
+            else delete rec.target[rec.key];
+        } catch { /* ignore */ }
+    }
+}
+
+const gateRuntimeGlobalTargets = (): any[] => {
+    const out: any[] = [];
+    try { if (typeof window !== "undefined") out.push(window); } catch { /* ignore */ }
+    try { if (typeof globalThis !== "undefined" && !out.includes(globalThis as any)) out.push(globalThis); } catch { /* ignore */ }
+    return out;
+};
+
+export function isLvAiGateRuntimeInstalled(): boolean {
+    const slot = getKitRuntimeModule("gate");
+    return Boolean(slot && slot.mod.owners && slot.mod.owners.size > 0);
+}
+
+export function installLvAiGateRuntime(owner: string): () => void {
+    const ownerId = String(owner || "").trim();
+    const slot = ownerId ? getKitRuntimeModule("gate") : null;
+    if (!slot) return () => { /* noop */ };
+    const { rt, mod } = slot;
+    if (mod.owners.has(ownerId)) return () => { /* idempotent existing owner */ };
+    let disposed = false;
+    const uninstall = (): void => {
+        if (disposed) return;
+        disposed = true;
+        try { mod.owners.delete(ownerId); } catch { /* ignore */ }
+        if (!mod.owners || mod.owners.size > 0) return;
+        try {
+            const noticeActive = Boolean(rt?.modules?.notice?.owners && rt.modules.notice.owners.size > 0);
+            const shellFactory = typeof mod.shellFactory === "function" ? mod.shellFactory : null;
+            if (noticeActive && shellFactory) {
+                const shell = shellFactory();
+                for (const target of gateRuntimeGlobalTargets()) {
+                    try { target.__LV_AI_GATE__ = shell; } catch { /* ignore */ }
+                }
+            } else {
+                restoreRuntimeGlobals(Array.isArray(mod.savedGlobals) ? mod.savedGlobals : []);
+            }
+            if (rt?.modules?.gate === mod) delete rt.modules.gate;
+        } catch { /* ignore */ }
+    };
+    mod.owners.add(ownerId);
+    if (mod.owners.size === 1) {
+        const saved: Array<{ target: any; key: string; had: boolean; value: any; written: any }> = [];
+        for (const target of gateRuntimeGlobalTargets()) patchRuntimeGlobal(target, "__LV_AI_GATE__", lvAiGate, saved);
+        mod.savedGlobals = saved;
+    }
+    return uninstall;
+}

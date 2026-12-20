@@ -5,12 +5,24 @@
 
 import { openTab, openMobileFileById } from "siyuan";
 import { lvNotify, lvTicker, lvBackup, lvLaunchpad, lvOmnisearch } from "@/libs/lv-notice-kit";
+import { installLvAiGateRuntime } from "@/libs/lv-ai-gate";
+import { installLvAiRouterRuntime } from "@/libs/lv-ai-router";
+import { installLvUiPrefsRuntime } from "@/libs/lv-ui-prefs";
 import { homeNotify } from "@/libs/notice";
 import { registerPluginContextMenus } from "@/core/plugin-context-menus";
 import { initEcosystemIntegration } from "@/core/ecosystem-integration";
 import { registerHomeSnapshotVault } from "@/core/vault-adapter";
 
 export function initPluginBootstrap(plugin: any): void {
+    // 0. KIT-10：共享 kit 显式 owner 安装（替代模块 import 期全局副作用）
+    try {
+        plugin.disposer.add(installLvAiGateRuntime("siyuan-home"));
+        plugin.disposer.add(installLvAiRouterRuntime("siyuan-home"));
+        plugin.disposer.add(installLvUiPrefsRuntime("siyuan-home"));
+    } catch {
+        /* 优雅降级 */
+    }
+
     // 1. 全端入口接入小驴罗盘统一管理
     try {
         plugin.disposer.add(lvLaunchpad.ensureUnifiedEntry(plugin));

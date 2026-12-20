@@ -5149,12 +5149,14 @@ body.theme--dark .lv-home {
   .lv-home-pinned-sec { padding-top: 16px; border-top: 1px solid var(--lv-line); }
   .lv-pinned-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .lv-pinned-card {
-    appearance: none; border: 1px solid var(--lv-line); background: var(--lv-surface);
-    border-radius: var(--lv-r-card); padding: 11px 12px; text-align: left; cursor: pointer;
+    position: relative;
+    border: 1px solid var(--lv-line); background: var(--lv-surface);
+    border-radius: var(--lv-r-card); padding: 11px 12px; text-align: left;
     display: flex; flex-direction: column; gap: 6px; min-width: 0;
     transition: border-color 0.14s ease, background 0.14s ease;
     &:hover { border-color: var(--lv-line-strong); background: var(--lv-rail); }
     &--add {
+      appearance: none; cursor: pointer;
       border-style: dashed; border-color: var(--lv-line-strong); background: var(--lv-rail);
       justify-content: center; align-items: flex-start; color: var(--lv-tx-3);
       &:hover { border-color: var(--lv-accent); color: var(--lv-accent-2); background: var(--lv-accent-soft); }
@@ -5163,8 +5165,21 @@ body.theme--dark .lv-home {
     small { font-size: 12px; color: var(--lv-tx-3); display: block; }
   }
   .lv-pinned-card--add b { color: inherit; }
-  .lv-pinned-card__top { display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%; }
-  .lv-pinned-card__top .lv-pill-badge[role="button"] { display: inline-flex; align-items: center; justify-content: center; min-height: 24px; }
+  .lv-pinned-card__open {
+    appearance: none; border: 0; background: transparent; padding: 0; margin: 0;
+    display: flex; flex-direction: column; gap: 6px; align-items: flex-start;
+    width: 100%; min-width: 0; color: inherit; font: inherit; text-align: left; cursor: pointer;
+    order: 2;
+    &::after { content: ""; position: absolute; inset: 0; border-radius: var(--lv-r-card); }
+    &:focus-visible { outline: none; }
+    &:focus-visible::after { outline: 2px solid var(--lv-accent); outline-offset: 2px; }
+  }
+  .lv-pinned-card__top { order: 1; display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%; }
+  .lv-pinned-card__top .lv-pill-badge.lv-pinned-card__drill {
+    position: relative; z-index: 1;
+    display: inline-flex; align-items: center; justify-content: center; min-height: 24px;
+    appearance: none; border: 0; font-family: inherit; cursor: pointer;
+  }
   .lv-pinned-ic {
     width: 26px; height: 26px; border-radius: 7px; background: var(--lv-surface-2); color: var(--lv-tx-2);
     display: grid; place-items: center; flex-shrink: 0;
@@ -5843,7 +5858,8 @@ body.theme--dark .lv-home-dialog {
     &:hover { border-color: transparent; color: var(--lv-accent); &::before { border-color: var(--lv-accent); } }
     > svg { position: relative; z-index: 1; }
   }
-  .lv-home .lv-overview .lv-pinned-card__top .lv-pill-badge[role="button"] { min-height: 44px; min-width: 44px; padding: 0 10px; }
+  .lv-home .lv-overview .lv-pinned-card__top .lv-pill-badge.lv-pinned-card__drill { min-height: 44px; min-width: 44px; padding: 0 10px; }
+  .lv-home .lv-overview .lv-quick-add-unified .lv-st-input { min-height: 44px; box-sizing: border-box; }
   .lv-home .lv-overview .anniv-brief .anniv-link,
   .lv-home .lv-overview .anniv-brief .anniv-brief__enter { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; }
   .lv-home .lv-start-guide__step button { min-height: 44px; min-width: 44px; }

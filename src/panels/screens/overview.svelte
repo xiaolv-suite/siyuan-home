@@ -1168,29 +1168,27 @@
                     {#each pinnedModules.slice(0, 5) as mid (mid)}
                         {@const count = rowCountOf(mid)}
                         {@const pending = pendingByModule.get(mid) ?? 0}
-                        <button type="button" class="lv-pinned-card" onclick={() => openLedgerFor(mid)}>
+                        <div class="lv-pinned-card">
+                            <button type="button" class="lv-pinned-card__open" onclick={() => openLedgerFor(mid)}>
+                                <b>{t(`module.${mid}`)}</b>
+                                <small>{t("home.pinnedCardSub")}</small>
+                            </button>
                             <div class="lv-pinned-card__top">
                                 <span class="lv-pinned-ic" aria-hidden="true">
                                     <UiIcon name={moduleUiIcon(mid)} size={15} />
                                 </span>
                                 {#if pending > 0}
-                                    <span
-                                        role="button"
-                                        tabindex="0"
-                                        class="lv-pill-badge lv-pill-badge--warn"
+                                    <button
+                                        type="button"
+                                        class="lv-pill-badge lv-pill-badge--warn lv-pinned-card__drill"
                                         title={t("mod.pendingDrill")}
-                                        onclick={(e: MouseEvent) => { e.stopPropagation(); drillReminders(mid); }}
-                                        onkeydown={(e: KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); drillReminders(mid); } }}
-                                    >{pending} 待办</span>
+                                        onclick={() => drillReminders(mid)}
+                                    >{t("home.pinnedPendingBadge").replace("${n}", String(pending))}</button>
                                 {:else if typeof count === "number"}
                                     <span class="lv-caption">{count} {t("mod.records")}</span>
                                 {/if}
                             </div>
-                            <div>
-                                <b>{t(`module.${mid}`)}</b>
-                                <small>{t("home.pinnedCardSub")}</small>
-                            </div>
-                        </button>
+                        </div>
                     {/each}
                     <button type="button" class="lv-pinned-card lv-pinned-card--add" onclick={() => onGoto("library")}>
                         <div class="lv-pinned-card__top">

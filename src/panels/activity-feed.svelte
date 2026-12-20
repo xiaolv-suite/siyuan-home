@@ -425,7 +425,7 @@
                                     {/if}
                                     {#if plugin.settings?.dbRefs?.[record.moduleId]?.docId}
                                         <button type="button" class="b3-button b3-button--text lv-activity-doc-btn"
-                                            title={`${t("ledger.openDoc")}（右键打开原生文档树菜单）`}
+                                            title={t("activity.openDocNativeMenu")}
                                             aria-label={t("ledger.openDoc")}
                                             onclick={() => openRecordDoc(record)}
                                             oncontextmenu={async (e) => {

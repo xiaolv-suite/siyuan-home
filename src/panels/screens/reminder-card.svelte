@@ -416,7 +416,7 @@
                     <button type="button" class="b3-button b3-button--text" role="menuitem" disabled={batchBusy || isBusy || isGuestMode} onclick={() => handleMoreAction(() => onRenew?.(r))}>{t("act.renew")}</button>
                 {/if}
                 {#if hasTargetDoc}
-                    <button type="button" class="b3-button b3-button--text" role="menuitem" disabled={batchBusy} title={`${t("act.locate")}（右键打开原生菜单）`} onclick={() => handleMoreAction(() => void openReminderDoc())} oncontextmenu={async (e) => { e.preventDefault(); e.stopPropagation(); moreOpen = false; await openReminderDocTreeMenu(e); }}>{t("act.locate")}</button>
+                    <button type="button" class="b3-button b3-button--text" role="menuitem" disabled={batchBusy} title={t("act.locateNativeMenu")} onclick={() => handleMoreAction(() => void openReminderDoc())} oncontextmenu={async (e) => { e.preventDefault(); e.stopPropagation(); moreOpen = false; await openReminderDocTreeMenu(e); }}>{t("act.locate")}</button>
                 {/if}
                 <button type="button" class="b3-button b3-button--text" role="menuitem" disabled={batchBusy || isBusy || isGuestMode} onclick={() => handleMoreAction(() => onSchedulePlan?.(r))}>{plan.hasPlan ? t("hub.editPlanDate") : t("hub.setPlanDate")}</button>
                 <button type="button" class="b3-button b3-button--text" role="menuitem" disabled={batchBusy} onclick={() => handleMoreAction(() => onCopyTask?.(r))}>{t("hub.copyTaskBlock")}</button>

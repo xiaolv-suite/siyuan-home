@@ -209,7 +209,7 @@ describe("GJ4 通知/推送 payload 面脱敏（健康/育儿固定文案，非�
             notifyHubChanged: vi.fn(async () => undefined),
         };
         const activitySpy = vi.spyOn(lvActivity, "record").mockImplementation(() => undefined as any);
-        const checkinSpy = vi.spyOn(ecosystemBridgeKit, "logCheckinEventSafely").mockResolvedValue({ ok: true } as any);
+        const checkinSpy = vi.spyOn(ecosystemBridgeKit, "logCheckinEventOutcome").mockResolvedValue({ state: "applied", data: true } as any);
 
         const reminder = { ...healthReminder, id: "row-1::health.followup", memberId: "m-1" };
         await complete(plugin, reminder);

@@ -105,9 +105,9 @@ async function saveCheckinRetryQueue(plugin: any, events: QueuedCheckinEvent[]):
 
 async function attemptLogCheckinEvent(event: CheckinEventPayload): Promise<{ ok: boolean; error?: string }> {
     try {
-        const { logCheckinEventSafely } = await import("@/libs/ecosystem-bridge-kit");
+        const { logCheckinEventOutcome } = await import("@/libs/ecosystem-bridge-kit");
         const { getHomeBridgeCallerProof } = await import("@/core/bridge-caller-proof");
-        const result: any = await logCheckinEventSafely({
+        const outcome: any = await logCheckinEventOutcome({
             itemId: event.itemId,
             ...(event.value !== undefined ? { value: event.value } : {}),
             ...(event.unit !== undefined ? { unit: event.unit } : {}),
@@ -116,7 +116,8 @@ async function attemptLogCheckinEvent(event: CheckinEventPayload): Promise<{ ok:
             ...(event.occurredAt !== undefined ? { occurredAt: event.occurredAt } : {}),
             callerProof: getHomeBridgeCallerProof(),
         });
-        if (result) return { ok: true };
+        if (outcome?.state === "applied" && outcome.data === true) return { ok: true };
+        if (outcome?.state === "unknown") return { ok: false, error: outcome.message || "bridge-unknown" };
         return { ok: false, error: "bridge-false" };
     } catch (err) {
         return { ok: false, error: err instanceof Error ? err.message : String(err) };

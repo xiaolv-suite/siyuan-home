@@ -790,6 +790,20 @@ export interface BridgeCallOutcome<T> {
     data?: T;
     operationId?: string;
     message?: string;
+    hop?: number;
+    code?: string;
+}
+
+export interface BridgeDiagnosticEntry {
+    at: number;
+    target: string;
+    capability: string;
+    state: BridgeCallOutcome<unknown>["state"];
+    message?: string;
+    operationId?: string;
+    callerId?: string;
+    hop?: number;
+    chain?: string[];
 }
 
 export interface BridgeCallerProof {
@@ -819,6 +833,16 @@ export interface BridgeCallOptions {
     accessMode?: "read" | "write" | "ui-register";
     isExternal?: boolean;
     origin?: string;
+    /** KIT-13：当前跳数（默认 0；kit 内部转发时 +1） */
+    hop?: number;
+    /** KIT-13：最大跳数（默认 6） */
+    maxHops?: number;
+    /** KIT-13：已经过的桥目标链，用于检测 A→B→A 循环 */
+    callChain?: readonly string[];
+    /** KIT-13：允许同 caller+target+capability 并发（显式 opt-in；默认单飞防重入） */
+    allowConcurrent?: boolean;
+    /** KIT-13：结果回调（兼容 callBridge 适配器用于通知调用方/诊断） */
+    onOutcome?: (outcome: BridgeCallOutcome<unknown>) => void;
 }
 
 export const BRIDGE_AUTH_POLICY_STORAGE_KEY = "lv_ecosystem_bridge_policy_v1";
@@ -1206,6 +1230,67 @@ export function unbindTrustedBridgeCaller(plugin: unknown): void {
     }
 }
 
+export interface BridgeCallerProofSession {
+    getProof(): BridgeCallerProof | undefined;
+    ensureBound(): BridgeCallerProof | undefined;
+    dispose(): void;
+}
+
+/**
+ * KIT-13：懒重试的桥调用凭据绑定会话。
+ * 宿主注册表尚未就绪导致首次 bind 失败时只写诊断，不把失败永久固化；后续 getProof/ensureBound 会自动重试。
+ */
+export function createBridgeCallerProofSession(
+    plugin: unknown,
+    options: { source?: string; onDiagnostic?: (entry: BridgeDiagnosticEntry) => void } = {}
+): BridgeCallerProofSession {
+    let proof: BridgeCallerProof | undefined;
+    let disposed = false;
+    let lastDiagnosticAt = 0;
+    const callerId = String((plugin as { name?: unknown } | null | undefined)?.name ?? "") || "unknown";
+    const reportFailure = (message: string) => {
+        const now = Date.now();
+        if (now - lastDiagnosticAt < 1000) return;
+        lastDiagnosticAt = now;
+        const entry: BridgeDiagnosticEntry = {
+            at: now,
+            target: String(options.source || "caller-proof"),
+            capability: "bindTrustedBridgeCaller",
+            state: "rejected",
+            message,
+            callerId,
+        };
+        try { options.onDiagnostic?.(entry); } catch { /* ignore */ }
+        pushBridgeDiagnostic(entry);
+    };
+    const ensureBound = (): BridgeCallerProof | undefined => {
+        if (disposed) return undefined;
+        if (proof) return proof;
+        try {
+            proof = bindTrustedBridgeCaller(plugin);
+            return proof;
+        } catch (error) {
+            const msg = error instanceof Error ? error.message : "caller-proof-bind-failed";
+            reportFailure(msg || "caller-proof-bind-failed");
+            return undefined;
+        }
+    };
+    return {
+        ensureBound,
+        getProof() {
+            return proof || ensureBound();
+        },
+        dispose() {
+            disposed = true;
+            proof = undefined;
+            try { unbindTrustedBridgeCaller(plugin); } catch { /* ignore */ }
+        },
+    };
+}
+
+/** 设计别名：createBridgeCallerProof 与 createBridgeCallerProofSession 等价。 */
+export const createBridgeCallerProof = createBridgeCallerProofSession;
+
 export function issueLvBridgeWriteAuthorization(
     target: keyof typeof BRIDGE_ALIASES,
     capability: string | readonly string[],
@@ -1419,6 +1504,79 @@ function validateBridgeProtocolAndVersion(
     return null;
 }
 
+const BRIDGE_DIAGNOSTIC_LIMIT = 200;
+
+function getBridgeGlobalWindow(): any {
+    try {
+        if (typeof window !== "undefined") return window as any;
+        if (typeof globalThis !== "undefined") return globalThis as any;
+    } catch { /* ignore */ }
+    return null;
+}
+
+/** KIT-13：读取近期桥调用诊断（不含参数/正文/密钥）。 */
+export function getRecentBridgeDiagnostics(): BridgeDiagnosticEntry[] {
+    const w = getBridgeGlobalWindow();
+    const arr = w?.__LV_BRIDGE_DIAGNOSTICS__;
+    return Array.isArray(arr) ? arr.slice() : [];
+}
+
+export function clearBridgeDiagnostics(): void {
+    const w = getBridgeGlobalWindow();
+    if (!w) return;
+    try { w.__LV_BRIDGE_DIAGNOSTICS__ = []; } catch { /* ignore */ }
+}
+
+function pushBridgeDiagnostic(entry: BridgeDiagnosticEntry): void {
+    const w = getBridgeGlobalWindow();
+    if (!w) return;
+    try {
+        if (!Array.isArray(w.__LV_BRIDGE_DIAGNOSTICS__)) w.__LV_BRIDGE_DIAGNOSTICS__ = [];
+        const ring: BridgeDiagnosticEntry[] = w.__LV_BRIDGE_DIAGNOSTICS__;
+        ring.push(entry);
+        if (ring.length > BRIDGE_DIAGNOSTIC_LIMIT) ring.splice(0, ring.length - BRIDGE_DIAGNOSTIC_LIMIT);
+    } catch { /* ignore */ }
+    try {
+        const EventCtor = typeof CustomEvent === "function" ? CustomEvent : null;
+        if (typeof w.dispatchEvent === "function") {
+            w.dispatchEvent(EventCtor ? new EventCtor("lv:bridge-diagnostic", { detail: entry }) : { type: "lv:bridge-diagnostic", detail: entry });
+        }
+    } catch { /* ignore */ }
+}
+
+function getBridgeInFlightMap(): Map<string, { at: number; timeoutMs: number }> {
+    const w = getBridgeGlobalWindow();
+    if (!w) return new Map();
+    try {
+        if (!(w.__LV_BRIDGE_INFLIGHT__ instanceof Map)) w.__LV_BRIDGE_INFLIGHT__ = new Map();
+        return w.__LV_BRIDGE_INFLIGHT__ as Map<string, { at: number; timeoutMs: number }>;
+    } catch {
+        return new Map();
+    }
+}
+
+function pruneBridgeInFlight(map: Map<string, { at: number; timeoutMs: number }>): void {
+    const now = Date.now();
+    try {
+        for (const [k, v] of map.entries()) {
+            if (!v || now - Number(v.at || 0) > Math.max(60_000, Number(v.timeoutMs || 0) * 4)) map.delete(k);
+        }
+    } catch { /* ignore */ }
+}
+
+function acquireBridgeInFlight(key: string, timeoutMs: number): boolean {
+    const map = getBridgeInFlightMap();
+    pruneBridgeInFlight(map);
+    if (map.has(key)) return false;
+    map.set(key, { at: Date.now(), timeoutMs });
+    return true;
+}
+
+function releaseBridgeInFlight(key: string): void {
+    const map = getBridgeInFlightMap();
+    try { map.delete(key); } catch { /* ignore */ }
+}
+
 /** A write timeout ends the wait, not the operation. Consumers must reconcile unknown results. */
 export async function callBridgeOutcome<TBridge, TResult>(
     target: keyof typeof BRIDGE_ALIASES,
@@ -1427,63 +1585,126 @@ export async function callBridgeOutcome<TBridge, TResult>(
     options: BridgeCallOptions = {},
 ): Promise<BridgeCallOutcome<TResult>> {
     const timeoutMs = options.timeoutMs ?? 2500;
-    const outcome = (state: BridgeCallOutcome<TResult>["state"], message?: string): BridgeCallOutcome<TResult> => ({ state, operationId: options.operationId, message });
     const requiredList = (Array.isArray(requiredCapability) ? requiredCapability : [requiredCapability]).filter((cap): cap is string => typeof cap === "string" && cap.length > 0);
-    const auth = authorizeBridgeCall({
-        target,
-        capability: requiredList,
-        callerPluginId: options.callerPluginId,
-        callerProof: options.callerProof,
-        writeAuthToken: options.writeAuthToken,
-        accessMode: options.accessMode,
-        isExternal: options.isExternal,
-        origin: options.origin,
+    const baseChain = Array.isArray(options.callChain) ? options.callChain.slice() : [];
+    const hop = Number.isFinite(Number(options.hop)) ? Math.max(0, Math.floor(Number(options.hop))) : baseChain.length;
+    const maxHopsRaw = Number(options.maxHops);
+    const maxHops = Number.isFinite(maxHopsRaw) ? Math.max(1, Math.floor(maxHopsRaw)) : 6;
+    const nextChain = [...baseChain, String(target)];
+    const callerId = String((options.callerProof as any)?.pluginId || options.callerPluginId || "anonymous");
+    const capabilityKey = requiredList.slice().sort().join("|");
+    const inflightKey = `${callerId}|${String(target)}|${capabilityKey}`;
+    const targetLabel = String(target);
+    const capabilityLabel = requiredList.join(",");
+    const rawOutcome = (state: BridgeCallOutcome<TResult>["state"], message?: string, code?: string): BridgeCallOutcome<TResult> => ({
+        state,
+        operationId: options.operationId,
+        message,
+        ...(code ? { code } : {}),
     });
-    if (!auth.allowed) {
-        return outcome("rejected", auth.code || "bridge-write-denied");
-    }
-    const timeoutSentinel = {};
-    const bounded = async <T>(task: () => Promise<T> | T): Promise<T> => {
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        try {
-            return await Promise.race([
-                Promise.resolve().then(task),
-                new Promise<never>((_, reject) => { timer = setTimeout(() => reject(timeoutSentinel), timeoutMs); }),
-            ]);
-        } finally { if (timer !== undefined) clearTimeout(timer); }
-    };
-    let bridge: TBridge | undefined;
+    let inflightAcquired = false;
+    let result: BridgeCallOutcome<TResult>;
     try {
-        bridge = getBridgeSafely<TBridge>(target);
-        if (!bridge) return outcome("unavailable");
-        const probe = bridge as Record<string, unknown>;
-        const protoErr = validateBridgeProtocolAndVersion(target, probe, options);
-        if (protoErr) return outcome("unsupported", protoErr);
-        if (typeof probe.whenReady === "function") {
+        const auth = authorizeBridgeCall({
+            target,
+            capability: requiredList,
+            callerPluginId: options.callerPluginId,
+            callerProof: options.callerProof,
+            writeAuthToken: options.writeAuthToken,
+            accessMode: options.accessMode,
+            isExternal: options.isExternal,
+            origin: options.origin,
+        });
+        if (!auth.allowed) {
+            result = rawOutcome("rejected", auth.code || "bridge-write-denied", auth.code || "bridge-write-denied");
+        } else if (hop >= maxHops) {
+            result = rawOutcome("rejected", "bridge-hop-limit", "bridge-hop-limit");
+        } else if (nextChain.slice(0, -1).includes(targetLabel)) {
+            result = rawOutcome("rejected", "bridge-cycle-detected", "bridge-cycle-detected");
+        } else if (!options.allowConcurrent && !acquireBridgeInFlight(inflightKey, timeoutMs)) {
+            result = rawOutcome("rejected", "bridge-reentrant-call", "bridge-reentrant-call");
+        } else {
+            if (!options.allowConcurrent) inflightAcquired = true;
+            const timeoutSentinel = {};
+            const bounded = async <T>(task: () => Promise<T> | T): Promise<T> => {
+                let timer: ReturnType<typeof setTimeout> | undefined;
+                try {
+                    return await Promise.race([
+                        Promise.resolve().then(task),
+                        new Promise<never>((_, reject) => { timer = setTimeout(() => reject(timeoutSentinel), timeoutMs); }),
+                    ]);
+                } finally { if (timer !== undefined) clearTimeout(timer); }
+            };
+            let bridge: TBridge | undefined;
             try {
-                const ready = await bounded(() => (probe.whenReady as () => unknown).call(probe));
-                if (ready === false) return outcome("not_ready");
-            } catch { return outcome("not_ready"); }
-        }
-        if (requiredList.length > 0) {
-            if (typeof probe.hasCapability === "function") {
-                const hasCap = probe.hasCapability as (name: string) => boolean;
-                if (!requiredList.some((cap) => hasCap.call(probe, cap))) {
-                    return outcome("unsupported");
+                bridge = getBridgeSafely<TBridge>(target);
+                if (!bridge) {
+                    result = rawOutcome("unavailable");
+                } else {
+                    const probe = bridge as Record<string, unknown>;
+                    const protoErr = validateBridgeProtocolAndVersion(target, probe, options);
+                    if (protoErr) {
+                        result = rawOutcome("unsupported", protoErr, protoErr);
+                    } else {
+                        let early: BridgeCallOutcome<TResult> | null = null;
+                        if (typeof probe.whenReady === "function") {
+                            try {
+                                const ready = await bounded(() => (probe.whenReady as () => unknown).call(probe));
+                                if (ready === false) early = rawOutcome("not_ready");
+                            } catch { early = rawOutcome("not_ready"); }
+                        }
+                        if (early) {
+                            result = early;
+                        } else {
+                            let capOk = true;
+                            if (requiredList.length > 0) {
+                                if (typeof probe.hasCapability === "function") {
+                                    const hasCap = probe.hasCapability as (name: string) => boolean;
+                                    if (!requiredList.some((cap) => hasCap.call(probe, cap))) { capOk = false; early = rawOutcome("unsupported"); }
+                                } else if (Array.isArray(probe.capabilities)) {
+                                    if (!requiredList.some((cap) => (probe.capabilities as unknown[]).includes(cap))) { capOk = false; early = rawOutcome("unsupported"); }
+                                }
+                            }
+                            if (!capOk && early) {
+                                result = early;
+                            } else {
+                                try {
+                                    result = { state: "applied", data: await bounded(() => caller(bridge!)), operationId: options.operationId };
+                                } catch (error) {
+                                    // A thrown transport error may arrive after the side effect committed.
+                                    const msg = error === timeoutSentinel ? "operation-timeout" : "operation-result-unconfirmed";
+                                    result = rawOutcome("unknown", msg, msg);
+                                }
+                            }
+                        }
+                    }
                 }
-            } else if (Array.isArray(probe.capabilities)) {
-                if (!requiredList.some((cap) => (probe.capabilities as unknown[]).includes(cap))) {
-                    return outcome("unsupported");
-                }
+            } catch {
+                result = rawOutcome("unavailable", "bridge-probe-failed", "bridge-probe-failed");
             }
         }
-    } catch { return outcome("unavailable", "bridge-probe-failed"); }
-    try {
-        return { state: "applied", data: await bounded(() => caller(bridge!)), operationId: options.operationId };
     } catch (error) {
-        // A thrown transport error may arrive after the side effect committed.
-        return outcome("unknown", error === timeoutSentinel ? "operation-timeout" : "operation-result-unconfirmed");
+        const msg = error instanceof Error ? error.message : "bridge-call-error";
+        result = rawOutcome("unknown", msg, "bridge-call-error");
+    } finally {
+        if (inflightAcquired) releaseBridgeInFlight(inflightKey);
     }
+    result.hop = hop;
+    try { options.onOutcome?.(result as BridgeCallOutcome<unknown>); } catch { /* ignore */ }
+    if (result.state !== "applied") {
+        pushBridgeDiagnostic({
+            at: Date.now(),
+            target: targetLabel,
+            capability: capabilityLabel,
+            state: result.state,
+            message: result.message,
+            operationId: options.operationId,
+            callerId,
+            hop,
+            chain: nextChain,
+        });
+    }
+    return result;
 }
 
 /** Legacy read/boolean adapter. Write callers needing reconciliation use callBridgeOutcome. */
@@ -1495,7 +1716,8 @@ export async function callBridge<TBridge, TResult>(
     timeoutMs = 2500,
     options?: Omit<BridgeCallOptions, "timeoutMs">
 ): Promise<TResult> {
-    const result = await callBridgeOutcome(target, requiredCapability, caller, { ...options, timeoutMs });
+    // KIT-13：legacy 适配器保持既有并发行为；需要循环防护的新调用应直接用 callBridgeOutcome。
+    const result = await callBridgeOutcome(target, requiredCapability, caller, { ...options, timeoutMs, allowConcurrent: options?.allowConcurrent ?? true });
     return result.state === "applied" ? result.data as TResult : fallback();
 }
 
@@ -1507,7 +1729,7 @@ export async function callBridge<TBridge, TResult>(
  * 自动向小驴打卡记录行为事实（考试、闪卡、拾遗、人脉等专用）
  * 自动处理打卡插件存在性探测与回执对账，未安装时安静返回 false，绝不报错
  */
-export async function logCheckinEventSafely(options: {
+export interface LogCheckinEventOptions {
     itemId: string;
     value?: number;
     unit?: string;
@@ -1517,8 +1739,22 @@ export async function logCheckinEventSafely(options: {
     callerPluginId?: string;
     callerProof?: BridgeCallerProof;
     writeAuthToken?: LvBridgeWriteAuthorization;
-}): Promise<boolean> {
-    return await callBridge<CheckinBridgeApi, boolean>(
+    /** KIT-13：稳定幂等/对账 operationId，缺省由 caller+externalRef 派生 */
+    operationId?: string;
+    hop?: number;
+    maxHops?: number;
+    callChain?: readonly string[];
+    allowConcurrent?: boolean;
+}
+
+/**
+ * KIT-13：向打卡记录行为事实的结构化结果版本。
+ * 返回六态 outcome：applied=已确认 recorded/duplicate；unknown=超时/未确认（须按 operationId+externalRef 幂等对账）。
+ */
+export async function logCheckinEventOutcome(options: LogCheckinEventOptions): Promise<BridgeCallOutcome<boolean>> {
+    const callerId = String((options.callerProof as any)?.pluginId || options.callerPluginId || "anonymous");
+    const operationId = options.operationId || `checkin:${callerId}:${options.externalRef}`;
+    const outcome = await callBridgeOutcome<CheckinBridgeApi, boolean>(
         "checkin",
         "events.record.batch",
         async (bridge) => {
@@ -1534,10 +1770,45 @@ export async function logCheckinEventSafely(options: {
             const r = results[0];
             return r?.kind === "recorded" || r?.kind === "duplicate";
         },
-        () => false,
-        2500,
-        { callerPluginId: options.callerPluginId, callerProof: options.callerProof, writeAuthToken: options.writeAuthToken }
+        {
+            callerPluginId: options.callerPluginId,
+            callerProof: options.callerProof,
+            writeAuthToken: options.writeAuthToken,
+            accessMode: "write",
+            timeoutMs: 2500,
+            operationId,
+            hop: options.hop,
+            maxHops: options.maxHops,
+            callChain: options.callChain,
+            // 现有调用点会并发写多条不同 externalRef 的事件；凭据由幂等 externalRef/operationId 对账，显式允许并发。
+            allowConcurrent: options.allowConcurrent ?? true,
+        }
     );
+    if (outcome.state === "applied" && outcome.data !== true) {
+        const rejected: BridgeCallOutcome<boolean> = { ...outcome, state: "rejected", data: false, message: outcome.message || "checkin-not-recorded", code: "checkin-not-recorded" };
+        pushBridgeDiagnostic({
+            at: Date.now(),
+            target: "checkin",
+            capability: "events.record.batch",
+            state: rejected.state,
+            message: rejected.message,
+            operationId,
+            callerId,
+            hop: outcome.hop,
+            chain: ["checkin"],
+        });
+        return rejected;
+    }
+    return outcome;
+}
+
+/**
+ * 自动向小驴打卡记录行为事实（考试、闪卡、拾遗、人脉等专用）
+ * 兼容 boolean 包装；写入型调用方需处理 unknown 时改用 logCheckinEventOutcome。
+ */
+export async function logCheckinEventSafely(options: LogCheckinEventOptions): Promise<boolean> {
+    const outcome = await logCheckinEventOutcome(options);
+    return outcome.state === "applied" && outcome.data === true;
 }
 
 /**
@@ -1577,7 +1848,7 @@ export async function createCardSafely(options: {
             }
             return { ok: false, message: "createCard-not-supported" };
         },
-        { operationId: options.requestId, callerPluginId: options.callerPluginId, callerProof: options.callerProof, writeAuthToken: options.writeAuthToken },
+        { operationId: options.requestId, callerPluginId: options.callerPluginId, callerProof: options.callerProof, writeAuthToken: options.writeAuthToken, allowConcurrent: true },
     );
     if (outcome.state !== "applied") return { ok: false, state: outcome.state, message: outcome.message };
     const res = outcome.data;
@@ -1621,7 +1892,7 @@ export async function ingestClipToGleanSafely(
                     : ingestOptions
             );
         },
-        { callerPluginId, callerProof, writeAuthToken },
+        { callerPluginId, callerProof, writeAuthToken, allowConcurrent: true },
     );
     if (result.state !== "applied") {
         return { ok: false, state: result.state, message: result.message };
@@ -1672,7 +1943,7 @@ export async function pushToGleanReadingSafely(options: {
                 ...(options.url ? { url: options.url } : {}),
                 ...(verified ? { callerPluginId: verified.pluginId, callerPlugin: verified.plugin } : {}),
             });
-    }, { callerPluginId: options.callerPluginId, callerProof: options.callerProof, writeAuthToken: options.writeAuthToken });
+    }, { callerPluginId: options.callerPluginId, callerProof: options.callerProof, writeAuthToken: options.writeAuthToken, allowConcurrent: true });
     if (result.state === "applied" && result.data?.ok === true && result.data.docId) {
         return { mode: "bridge", text: fallbackText, state: "applied", docId: result.data.docId };
     }
@@ -1956,7 +2227,7 @@ export async function sendExtractToCardsSafely(envelope: {
             if (typeof bridge.receiveExtract !== "function") return { ok: false, message: "not-supported" };
             return await bridge.receiveExtract(payload);
         },
-        { operationId: envelope.requestId, callerPluginId, callerProof, writeAuthToken },
+        { operationId: envelope.requestId, callerPluginId, callerProof, writeAuthToken, allowConcurrent: true },
     );
     if (outcome.state !== "applied") return { ok: false, state: outcome.state, message: outcome.message || "cards-not-available" };
     const res = outcome.data;
@@ -2210,7 +2481,7 @@ export async function readExamMockScores(
             }
             return await bridge.getMockScores(options);
         },
-        { accessMode: "read", timeoutMs: 2500, expectedProtocol: 1 },
+        { accessMode: "read", timeoutMs: 2500, expectedProtocol: 1, allowConcurrent: true },
     );
     if (outcome.state !== "applied") return outcome;
     const data = outcome.data;
@@ -2236,6 +2507,7 @@ export async function getExamStatsSafely(todayDateKey?: string): Promise<ExamSta
             }
             return null;
         },
+        { allowConcurrent: true },
     );
     if (outcome.state !== "applied" || !outcome.data || typeof outcome.data !== "object" || Array.isArray(outcome.data)) {
         return null;

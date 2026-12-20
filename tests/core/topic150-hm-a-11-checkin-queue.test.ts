@@ -120,7 +120,7 @@ afterEach(() => {
 describe("topic#150 HM-A-11 打卡联动重试队列与幂等", () => {
     it("桥返回 false / 抛错 → 事件持久化入队；flush 重试成功后清空且重试载荷不变", async () => {
         const { store, plugin } = makeStore();
-        const spy = vi.spyOn(ecosystemBridgeKit, "logCheckinEventSafely");
+        const spy = vi.spyOn(ecosystemBridgeKit, "logCheckinEventOutcome");
         const event = {
             itemId: "habit-1",
             value: 2,
@@ -129,7 +129,7 @@ describe("topic#150 HM-A-11 打卡联动重试队列与幂等", () => {
             note: "家务打卡：拖地",
             occurredAt: "2026-12-19T16:30:00.000Z",
         };
-        spy.mockResolvedValueOnce(false as any);
+        spy.mockResolvedValueOnce({ state: "rejected", data: false } as any);
         expect(await deliverCheckinEventSafely(plugin, event)).toBe(false);
         let queued = store[CHECKIN_RETRY_QUEUE_NAME]?.events ?? [];
         expect(queued).toHaveLength(1);
@@ -139,14 +139,14 @@ describe("topic#150 HM-A-11 打卡联动重试队列与幂等", () => {
         // 抛错同样入队；同一事件重复入队按 itemId+externalRef 去重
         spy.mockRejectedValueOnce(new Error("bridge timeout"));
         expect(await deliverCheckinEventSafely(plugin, { ...event, externalRef: "ref-2" })).toBe(false);
-        spy.mockResolvedValueOnce(false as any);
+        spy.mockResolvedValueOnce({ state: "rejected", data: false } as any);
         expect(await deliverCheckinEventSafely(plugin, event)).toBe(false);
         queued = store[CHECKIN_RETRY_QUEUE_NAME]?.events ?? [];
         expect(queued).toHaveLength(2);
         expect(queued.map((e: any) => e.externalRef)).toEqual([event.externalRef, "ref-2"]);
 
         spy.mockReset();
-        spy.mockResolvedValue(true as any);
+        spy.mockResolvedValue({ state: "applied", data: true } as any);
         const res = await flushCheckinRetryQueue(plugin);
         expect(res).toEqual({ attempted: 2, succeeded: 2, remaining: 0 });
         expect(store[CHECKIN_RETRY_QUEUE_NAME]?.events ?? []).toHaveLength(0);
@@ -162,7 +162,7 @@ describe("topic#150 HM-A-11 打卡联动重试队列与幂等", () => {
 
         // flush 仍失败时保留事件并累计 attempts / lastError
         spy.mockReset();
-        spy.mockResolvedValueOnce(false as any).mockResolvedValueOnce(false as any).mockResolvedValueOnce(true as any);
+        spy.mockResolvedValueOnce({ state: "rejected", data: false } as any).mockResolvedValueOnce({ state: "rejected", data: false } as any).mockResolvedValueOnce({ state: "applied", data: true } as any);
         await deliverCheckinEventSafely(plugin, { ...event, externalRef: "ref-3" });
         const failRes = await flushCheckinRetryQueue(plugin);
         expect(failRes).toEqual({ attempted: 1, succeeded: 0, remaining: 1 });
@@ -177,7 +177,7 @@ describe("topic#150 HM-A-11 打卡联动重试队列与幂等", () => {
 
     it("HM-A-11 返工：flush 等待 attempt 期间 enqueue 新事件 B 不丢失；成功项不复活，失败项仅累计 attempts", async () => {
         const { store, plugin } = makeStore();
-        const spy = vi.spyOn(ecosystemBridgeKit, "logCheckinEventSafely");
+        const spy = vi.spyOn(ecosystemBridgeKit, "logCheckinEventOutcome");
         const eventA = {
             itemId: "habit-a",
             value: 1,
@@ -202,13 +202,13 @@ describe("topic#150 HM-A-11 打卡联动重试队列与幂等", () => {
 
         // 场景 1：A 成功，attempt 等待期间并发入队 B → B 必须保留且之后可被补写成功
         expect(await enqueueCheckinEvent(plugin, eventA)).toBe(true);
-        let resolveA!: (ok: boolean) => void;
-        spy.mockImplementationOnce(() => new Promise<boolean>((resolve) => { resolveA = resolve; }));
+        let resolveA!: (v: any) => void;
+        spy.mockImplementationOnce(() => new Promise<any>((resolve) => { resolveA = resolve; }));
         const flushing = flushCheckinRetryQueue(plugin);
         await waitUntilSpyCalled(1);
         expect(await enqueueCheckinEvent(plugin, eventB)).toBe(true);
         expect(store[CHECKIN_RETRY_QUEUE_NAME].events.map((e: any) => e.externalRef)).toEqual([eventA.externalRef, eventB.externalRef]);
-        resolveA(true);
+        resolveA({ state: "applied", data: true });
         const res = await flushing;
         expect(res).toEqual({ attempted: 1, succeeded: 1, remaining: 1 });
         const afterSuccess = store[CHECKIN_RETRY_QUEUE_NAME].events;
@@ -218,7 +218,7 @@ describe("topic#150 HM-A-11 打卡联动重试队列与幂等", () => {
         expect(afterSuccess.some((e: any) => e.externalRef === eventA.externalRef)).toBe(false);
 
         spy.mockReset();
-        spy.mockResolvedValue(true as any);
+        spy.mockResolvedValue({ state: "applied", data: true } as any);
         const flushB = await flushCheckinRetryQueue(plugin);
         expect(flushB).toEqual({ attempted: 1, succeeded: 1, remaining: 0 });
         expect(spy).toHaveBeenCalledTimes(1);
@@ -228,12 +228,12 @@ describe("topic#150 HM-A-11 打卡联动重试队列与幂等", () => {
         // 场景 2：A 失败、attempt 等待期间并发入队 B → A 仅 attempts+1，B 原样保留（attempts=0），随后可一起重试成功
         expect(await enqueueCheckinEvent(plugin, eventA)).toBe(true);
         spy.mockReset();
-        let resolveFail!: (ok: boolean) => void;
-        spy.mockImplementationOnce(() => new Promise<boolean>((resolve) => { resolveFail = resolve; }));
+        let resolveFail!: (v: any) => void;
+        spy.mockImplementationOnce(() => new Promise<any>((resolve) => { resolveFail = resolve; }));
         const flushing2 = flushCheckinRetryQueue(plugin);
         await waitUntilSpyCalled(1);
         expect(await enqueueCheckinEvent(plugin, eventB)).toBe(true);
-        resolveFail(false);
+        resolveFail({ state: "rejected", data: false });
         const resFail = await flushing2;
         expect(resFail).toEqual({ attempted: 1, succeeded: 0, remaining: 2 });
         const left = store[CHECKIN_RETRY_QUEUE_NAME].events;
@@ -242,7 +242,7 @@ describe("topic#150 HM-A-11 打卡联动重试队列与幂等", () => {
         expect(left[1]).toMatchObject({ ...eventB, attempts: 0 });
 
         spy.mockReset();
-        spy.mockResolvedValue(true as any);
+        spy.mockResolvedValue({ state: "applied", data: true } as any);
         const resAll = await flushCheckinRetryQueue(plugin);
         expect(resAll).toEqual({ attempted: 2, succeeded: 2, remaining: 0 });
         expect(store[CHECKIN_RETRY_QUEUE_NAME].events).toHaveLength(0);
@@ -252,7 +252,7 @@ describe("topic#150 HM-A-11 打卡联动重试队列与幂等", () => {
         installSimpleTransport();
         const { store, plugin } = makeStore();
         const quickPlugin = makeQuickPlugin(store);
-        const spy = vi.spyOn(ecosystemBridgeKit, "logCheckinEventSafely").mockResolvedValue(true as any);
+        const spy = vi.spyOn(ecosystemBridgeKit, "logCheckinEventOutcome").mockResolvedValue({ state: "applied", data: true } as any);
 
         await saveQuickChoreRecord({
             plugin: quickPlugin,
@@ -301,7 +301,7 @@ describe("topic#150 HM-A-11 打卡联动重试队列与幂等", () => {
         installSimpleTransport();
         const { store } = makeStore();
         const quickPlugin = makeQuickPlugin(store);
-        const spy = vi.spyOn(ecosystemBridgeKit, "logCheckinEventSafely").mockResolvedValueOnce(false as any);
+        const spy = vi.spyOn(ecosystemBridgeKit, "logCheckinEventOutcome").mockResolvedValueOnce({ state: "rejected", data: false } as any);
 
         await saveQuickVitalRecord({
             plugin: quickPlugin,
@@ -328,7 +328,7 @@ describe("topic#150 HM-A-11 打卡联动重试队列与幂等", () => {
 
         // 桥恢复后重试：沿用队列中的 externalRef/occurredAt，不因重试时刻变化产生重复记录
         spy.mockReset();
-        spy.mockResolvedValue(true as any);
+        spy.mockResolvedValue({ state: "applied", data: true } as any);
         const res = await flushCheckinRetryQueue(quickPlugin);
         expect(res).toEqual({ attempted: 1, succeeded: 1, remaining: 0 });
         expect(spy).toHaveBeenCalledTimes(1);
@@ -353,7 +353,7 @@ describe("topic#150 HM-A-11 打卡联动重试队列与幂等", () => {
             saveData: async (n: string, v: any) => { store[n] = JSON.parse(JSON.stringify(v)); },
             notifyHubChanged: vi.fn(async () => undefined),
         };
-        const spy = vi.spyOn(ecosystemBridgeKit, "logCheckinEventSafely").mockResolvedValueOnce(false as any);
+        const spy = vi.spyOn(ecosystemBridgeKit, "logCheckinEventOutcome").mockResolvedValueOnce({ state: "rejected", data: false } as any);
         const controller = new RemindersController(plugin);
         const reminder = {
             id: "row-rem-1::health.followup",
@@ -374,7 +374,7 @@ describe("topic#150 HM-A-11 打卡联动重试队列与幂等", () => {
         });
 
         spy.mockReset();
-        spy.mockResolvedValue(true as any);
+        spy.mockResolvedValue({ state: "applied", data: true } as any);
         const res = await flushCheckinRetryQueue(plugin);
         expect(res).toEqual({ attempted: 1, succeeded: 1, remaining: 0 });
         expect(spy).toHaveBeenCalledTimes(1);

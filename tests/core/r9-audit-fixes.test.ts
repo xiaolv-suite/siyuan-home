@@ -690,9 +690,9 @@ describe("R9 全生态盲区补查 — 小驴管家全量修复回归守卫", ()
             if (url === "/api/file/putFile") { vitalFiles.set(body.path, body.content); return { code: 0, msg: "", data: null }; }
             return { code: 0, msg: "", data: {} };
         });
-        vi.spyOn(ecosystemBridgeKit, "logCheckinEventSafely").mockImplementation(async (payload: any) => {
+        vi.spyOn(ecosystemBridgeKit, "logCheckinEventOutcome").mockImplementation(async (payload: any) => {
             capturedOccurredAt = payload.occurredAt;
-            return { ok: true, mode: "created" } as any;
+            return { state: "applied", data: true } as any;
         });
         const mockPlugin: any = {
             loadData: async () => ({}),

@@ -2996,7 +2996,8 @@ function resolveSharedSecretFromHost(source?: string): string {
     try {
         const w = getW() ? (getW() as any) : getGlobal();
         if (isFn(w?.resolveTier2ApiKey)) {
-            const k = String(w.resolveTier2ApiKey() || "").trim();
+            // KIT-08 返工：显式传 source（空/未知 source 已在上面拒绝），否则失败迁移仅存 router 内存兜底的 Key 读不到。
+            const k = String(w.resolveTier2ApiKey(undefined, sourceText) || "").trim();
             if (k) return k;
         }
         const pluginReader = w?.__LV_SECRET_PLUGIN__ || w?.__LV_HOST_API__?.plugin;

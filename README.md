@@ -8,10 +8,10 @@
 
 家庭私有资料沉淀 · 成员中心视角 · 客观规则衍生提醒 · 闭环业务办理
 
-**当前版本：v2026.12.30** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
+**当前版本：v2026.12.31** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.30-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.31-blue)](./CHANGELOG.md)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/官网文档-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License: MIT](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -26,7 +26,19 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.30 · 第二轮 UI 走查修复与共享浮层同步）
+## 🚀 本次更新要点（v2026.12.31 · 数据完整性 P0 加固 + KIT-02 无损快照/DR + P1 快修第 1 批）
+
+> 承接 v2026.12.30。本版聚焦数据完整性与跨插件联动可靠性，不改用户 Markdown；KIT P1 设计项不在本版。
+
+### 2026.12.31 本版要点
+
+- **P0 数据完整性（HM-A-01~04）**：回收站先持久化快照后删除，失败不丢数据；实体属性/块查询全量分页，消除 64 行静默截断；迁移 journal 损坏 fail-closed 并隔离，不覆盖回滚清单；日记分片对账写前比对托管哈希，保留用户手工编辑。
+- **KIT-02 快照/DR 无损化**：共享层快照导出/恢复与 DR 改为无损克隆，不再按字段名/文本模式剥离密钥或误伤普通文本与用户字段；设置导出提示文案同步新口径。
+- **P1 快修第 1 批（HM-A-05/07/08/09/11）**：实体迁移续跑合并保留原始完整备份、台账不完整 fail-closed 并加互斥锁；成员迁移接入 Web Locks 全程互斥与 UUID migrationId；成员迁移续跑仅校验目标白名单文件；实体文档绑定失败补偿删除、复用分支原地合并写回；打卡联动接入持久重试队列，家务时区/全成员记账/唯一 externalRef，5 处幂等键改稳定 ID。
+- **P1 快修第 1 批（HM-B-01/03）**：settings-replaced 广播仅携带插件引用与变更字段名，不泄露设置；人脉桥调用统一走 callBridgeOutcome（超时/能力校验/调用方凭证）并按 state 分支降级。
+- **验证**：`pnpm check`、`pnpm test`、`pnpm build`、预算门禁与 `pnpm smoke` 见发版记录。
+
+## 🚀 上一版要点（v2026.12.30 · 第二轮 UI 走查修复与共享浮层同步）
 
 > 承接 v2026.12.29。本版聚焦第二轮真机 UI 走查修复与共享浮层同步，不改用户 Markdown。
 

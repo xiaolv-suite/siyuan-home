@@ -1,4 +1,4 @@
-> **Production Readiness**: **v2026.12.30** is guarded by the full automated test suite and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
+> **Production Readiness**: **v2026.12.31** is guarded by the full automated test suite and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
 
 <div align="center">
 
@@ -10,8 +10,8 @@
 **Private Family Archive · Member-Centric Perspective · Fact-Derived Expiry Reminders · Closed-Loop Action Workflow**
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.30-blue)](./CHANGELOG.md)
-[![Tests](https://img.shields.io/badge/tests-2%2C368%20passed-brightgreen)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.31-blue)](./CHANGELOG.md)
+[![Tests](https://img.shields.io/badge/tests-2%2C499%20passed-brightgreen)](./CHANGELOG.md)
 [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
 
@@ -26,6 +26,18 @@
 </div>
 
 ---
+
+## 🚀 What's New in v2026.12.31 (Data Integrity P0 Hardening, KIT-02 Lossless Snapshot/DR & P1 Quick Fixes Batch 1)
+
+> Follows v2026.12.30. This release focuses on data integrity and cross-plugin linkage reliability; user Markdown is unchanged; KIT P1 design items are not part of this release.
+
+### Highlights in v2026.12.31
+
+- **P0 data integrity (HM-A-01~04)**: trash snapshots are persisted before deletion so failures never lose data; entity attribute/block queries paginate fully, eliminating silent 64-row truncation; corrupted migration journals fail closed and are quarantined without overwriting rollback manifests; diary shard reconciliation compares managed hashes before writing to preserve manual edits.
+- **KIT-02 lossless snapshot/DR**: shared snapshot export/restore and DR use lossless cloning, no longer stripping key fields or rewriting ordinary text and user fields by field-name/value heuristics; settings export warning copy is updated to the new lossless wording.
+- **P1 quick fixes batch 1 (HM-A-05/07/08/09/11)**: entity migration resume merges and preserves the full original backup, fails closed on incomplete ledgers and adds a concurrency lock; member migration holds a Web Lock across execute/rollback with UUID migrationId; member migration resume validates only whitelisted target files; failed entity-doc binding compensates by deleting the new doc and reuse writes in place; check-in linkage gains a persistent retry queue with correct chore timezone, all-member attribution, unique externalRefs and 5 stable idempotency keys.
+- **P1 quick fixes batch 1 (HM-B-01/03)**: settings-replaced events carry only the plugin reference and changed field names (no settings leakage); contacts bridge calls go through callBridgeOutcome (timeout, capability checks, caller proof) with state-based graceful degradation.
+- **Verification**: `pnpm check`, `pnpm test`, `pnpm build`, budget gates and `pnpm smoke` per release record.
 
 ## 🚀 What's New in v2026.12.30 (Second UI Walkthrough Fixes & Shared Overlay Sync)
 

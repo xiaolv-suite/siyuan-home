@@ -1904,7 +1904,7 @@
   "settings.restoreBtn": "Restore pre-import settings",
   "settings.restoreTitle": "Restore pre-import settings",
   "settings.exportWarningTitle": "Export settings file",
-  "settings.exportWarningBody": "The settings file contains member profiles and ledger references (Bark webhook URLs and secrets are stripped; no ledger content). Keep it safe and do not share it casually.",
+  "settings.exportWarningBody": "The settings file is a lossless snapshot containing member profiles, ledger references and complete settings (including Bark webhook URLs and secret fields — no stripping or redaction; no ledger content). Keep it safe and do not share it casually.",
   "copied": "Copied to clipboard",
   "settings.diagExport": "Export diagnostics",
   "settings.diagPreview": "Preview diagnostics",

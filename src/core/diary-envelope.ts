@@ -179,7 +179,8 @@ export interface AppliedRevisionEntry {
 export interface DiaryConflictItem {
     kind:
         | "missing_projected_block_without_tombstone"
-        | "tombstone_user_edited_block_protected";
+        | "tombstone_user_edited_block_protected"
+        | "patch_user_edited_block_protected";
     eventId: string;
     deviceId?: string;
     shardMonth?: string;
@@ -188,6 +189,9 @@ export interface DiaryConflictItem {
     expectedHash?: string;
     actualHash?: string;
     actualContent?: string;
+    /** 因用户已手工编辑原块而被保护时，保留本次托管更新文本/哈希，避免新内容丢失 */
+    incomingManagedText?: string;
+    incomingManagedTextHash?: string;
 }
 
 export interface ReconcileEngineState {
@@ -1015,6 +1019,8 @@ export interface ConflictCopyReplaySummary {
     replayedFiles: number;
     replayedEvents: number;
     skippedDuplicates: number;
+    /** 因目标块已被用户手工编辑而跳过覆盖并记入 conflictQueue 的事件数 */
+    skippedUserEdited: number;
     conflictsQueued: number;
     removedFiles: string[];
     errors: Array<{ file: string; error: string }>;
@@ -1977,6 +1983,28 @@ export function buildRecordAttrs(rec: {
 }
 
 /**
+ * HM-A-04：patch 覆盖目标块前的保护判定。
+ * 只有实时正文哈希等于上次托管文本（cur.managedTextHash）或本次目标文本（rec.managedTextHash/managedText）
+ * 才允许原地 updateBlock；否则说明用户手工改过正文，必须保留原块并入 conflictQueue。
+ */
+function patchTargetProtection(
+    liveContent: string,
+    rec: Pick<ShardEventRecord, "managedText" | "managedTextHash">,
+    cur?: AppliedRevisionEntry,
+): { protectedByUserEdit: boolean; actualHash: string; expectedHash: string } {
+    const actualHash = sha256Hex(String(liveContent ?? "").trim());
+    const expectedHashes = new Set<string>();
+    if (rec.managedTextHash) expectedHashes.add(rec.managedTextHash);
+    if (cur?.managedTextHash) expectedHashes.add(cur.managedTextHash);
+    if (typeof rec.managedText === "string") expectedHashes.add(sha256Hex(rec.managedText.trim()));
+    return {
+        protectedByUserEdit: !expectedHashes.has(actualHash),
+        actualHash,
+        expectedHash: cur?.managedTextHash || rec.managedTextHash,
+    };
+}
+
+/**
  * 分片对账自愈核心：
  * - 按 (deviceId, shardMonth) 追踪连续 ackedSeq 与 gaps[]；
  * - 缺目标块级证据排除手删时一律入 conflictQueue（默认 autoBackfillOnMissing = false）；
@@ -1997,6 +2025,8 @@ export async function reconcileDeviceShard(
 ): Promise<{
     skippedUnchanged: boolean;
     processed: number;
+    skippedUserEdited: number;
+    conflicts: number;
     cursor: SyncCursorState;
 }> {
     const { storagePrefix, deviceId, shardMonth, ensureDiaryDoc, blockLevelOverwriteProof, simulateReadbackFail } = options;
@@ -2011,12 +2041,14 @@ export async function reconcileDeviceShard(
     };
 
     if (prevCursor.fileHash === fileHash && prevCursor.gaps.length === 0) {
-        return { skippedUnchanged: true, processed: 0, cursor: prevCursor };
+        return { skippedUnchanged: true, processed: 0, skippedUserEdited: 0, conflicts: 0, cursor: prevCursor };
     }
 
     const seenSet = new Set<number>(prevCursor.seenSeqs);
     const maxSeqInFile = records.reduce((m, r) => Math.max(m, r.seq), prevCursor.ackedSeq);
     let processed = 0;
+    let skippedUserEdited = 0;
+    let conflicts = 0;
 
     const sortedRecords = [...records].sort((a, b) => a.seq - b.seq);
     for (const rec of sortedRecords) {
@@ -2111,6 +2143,27 @@ export async function reconcileDeviceShard(
                 const targetId = liveRows[0]?.id || rec.blockId;
                 const attrs = buildRecordAttrs(rec);
                 if (liveRows.length > 0) {
+                    // HM-A-04：写回前校验实时正文仍等于上次托管文本；用户改过的块保留原块并入 conflictQueue
+                    const protection = patchTargetProtection(liveRows[0].content, rec, cur);
+                    if (protection.protectedByUserEdit) {
+                        state.conflictQueue.push({
+                            kind: "patch_user_edited_block_protected",
+                            eventId: rec.eventId,
+                            deviceId,
+                            shardMonth,
+                            blockId: targetId,
+                            expectedHash: protection.expectedHash,
+                            actualHash: protection.actualHash,
+                            actualContent: liveRows[0].content,
+                            incomingManagedText: rec.managedText,
+                            incomingManagedTextHash: rec.managedTextHash,
+                        });
+                        skippedUserEdited++;
+                        conflicts++;
+                        seenSet.add(rec.seq);
+                        processed++;
+                        continue;
+                    }
                     const innerDom = buildDiaryListItemDom({
                         blockId: targetId,
                         text: rec.managedText || "",
@@ -2224,7 +2277,7 @@ export async function reconcileDeviceShard(
     };
     state.syncCursors[deviceId][shardMonth] = nextCursor;
 
-    return { skippedUnchanged: false, processed, cursor: nextCursor };
+    return { skippedUnchanged: false, processed, skippedUserEdited, conflicts, cursor: nextCursor };
 }
 
 export function parseDiaryShardFileName(fileName: string): {
@@ -2550,6 +2603,7 @@ export async function scanAndReplayShardConflictCopies(
         replayedFiles: 0,
         replayedEvents: 0,
         skippedDuplicates: 0,
+        skippedUserEdited: 0,
         conflictsQueued: 0,
         removedFiles: [],
         errors: [],
@@ -2650,6 +2704,24 @@ export async function scanAndReplayShardConflictCopies(
                         const targetId = liveRows[0]?.id || rec.blockId;
                         const attrs = buildRecordAttrs(rec);
                         if (liveRows.length > 0) {
+                            // HM-A-04：冲突副本回放同样先比对实时正文哈希，用户改过的块不覆盖
+                            const protection = patchTargetProtection(liveRows[0].content, rec, cur);
+                            if (protection.protectedByUserEdit) {
+                                state.conflictQueue.push({
+                                    kind: "patch_user_edited_block_protected",
+                                    eventId: rec.eventId,
+                                    deviceId: sourceDeviceId,
+                                    shardMonth,
+                                    blockId: targetId,
+                                    expectedHash: protection.expectedHash,
+                                    actualHash: protection.actualHash,
+                                    actualContent: liveRows[0].content,
+                                    incomingManagedText: rec.managedText,
+                                    incomingManagedTextHash: rec.managedTextHash,
+                                });
+                                summary.skippedUserEdited++;
+                                continue;
+                            }
                             const innerDom = buildDiaryListItemDom({
                                 blockId: targetId,
                                 text: rec.managedText || "",

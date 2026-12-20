@@ -1,6 +1,6 @@
 # 当前开发状态（唯一短摘要）
 
-> **发布状态口径（2026-12-20）**：已发布的是 `v2026.12.32`（GitHub Release）。当前本地 HEAD 领先 `v2026.12.32` tag 的提交属于**下一版本本地候选**：未 push、未打新 tag、未同步 live；`package.json` / `plugin.json` 与 src 版本常量已统一升版 `2026.12.33`（发版准备中：构建、门禁与快照进行中）。下面「2026-12-18 当前事实」及历史段落描述的是 `v2026.12.28` 及更早基线，本地候选增量单列见文末。
+> **发布状态口径（2026-12-21）**：已发布的是 `v2026.12.33`（GitHub Release id `490177242`；Linux CI `package.zip` 2060809 B / SHA-256 `e1757e17066d9d8c678bcfea1ff1c90f9a6d12a5912a8c0ee5d6b84c367f602c`；本地 Windows 快照 2039565 B / `c401e5df…` 不同，以 Release 为准）。当前本地 HEAD 与 `v2026.12.33` Release 提交一致（无下一版本候选提交）；`package.json` / `plugin.json` 与 src 版本常量均为 `2026.12.33`。下面「2026-12-18 当前事实」及历史段落描述的是 `v2026.12.28` 及更早基线，本版增量见文末。
 
 > **2026-12-18 当前事实（以此为准，指已发布的 v2026.12.28）**：版本 `v2026.12.28`（已发布 GitHub Release；`package.zip` 2035924 B / SHA-256 `971dc08827cb6d501da6689232d9655c33f7098c426d56358c7eac7da982760e`）；**33 类台账**（按 `devStatus` 为 12 ready / 8 skeleton / 13 planned）。本版承接 v2026.12.22，不新增功能：同步共享 lv-kit K-01 通知套件零行为瘦身与 K-02 罗盘 `lv-kit-capture.js` 懒分包（备份/恢复族并入 `lv-kit-vault.js`）；不改用户 Markdown，阶段 1 项按 cut line 顺延。验证与构建产物以发版记录/CI 为准（本地 Windows 快照与 Linux CI/Release 平台字节可能不同，以实际 Release 资产为准）。LP5（低频工作台拆包）按裁决 blocked，不在本版。
 >
@@ -21,10 +21,11 @@
 - 当前开放待办只在本文件维护；历史 TODO/ROADMAP/backlog 池已移至 [docs/archive/README.md](archive/README.md)，原路径（除特殊说明外）保留短指针。
 - 归档注记：旧 TODO 池（原 966 未勾）与 ROADMAP 历史快照仅作追溯，不重复排期；开放待办只在 docs/CURRENT-STATUS.md 维护。
 
-## 下一版本候选（已升版 2026.12.33，发版准备中：未 push、未打 tag）
+## 当前发布版本（2026.12.33，已发布 GitHub Release id `490177242`）
 
 - tag `v2026.12.32` 之后的本地提交：移动端空间与密度规范 v1（第一批，管家）——`src/index.scss` 末尾仅 `@media (max-width:640px)` 覆盖块（移动 token；顶栏副题省略、区块头单行 + 动作 34px 视觉/44px 命中、待办空态去双重 padding 162→75px、重要日子空态 50→46px、指标带 74→50px、快捷预设单行横滚 282→216px、置顶卡 120→108px；快速记录页头 77→53px、子分类 148→44px 单行横滚、字段 57.2→44px + 34px 快捷胶囊单行横滚、底栏两行 117→单行三键 65px；5 类带 1px 边框 34px 视觉控件 `::after` 显式 44px 高修复 border-box 42→44px，390/320/字体 130%/深色无溢出、桌面 1440×900 不变）；新增 `tests/core/mobile-density-v1.test.ts`；README 测试徽章同步 2507 passed。
-- 以上仅为本地提交与本地验证记录，不代表已发布或已同步 live；发版仍需门禁、构建与验收复核。
+- Release 实际构建（2026.12.33，GitHub Actions Linux，release id `490177242`）：`package.zip` **2060809 B** / SHA-256 `e1757e17066d9d8c678bcfea1ff1c90f9a6d12a5912a8c0ee5d6b84c367f602c`（tag CI 实测，已回写 `package.zip.sha256`；本地 Windows 快照 2039565 B / `c401e5df…` 字节不同，以实际 Release 资产为准）。
+- 本地验证记录：`pnpm check`、`pnpm build`、`check:bundle`、`smoke` 通过；全量 `pnpm test` 342 passed / 1 skipped（343 files）、2507 passed / 1 skipped（2508 tests）。
 
 ## 遗留编号速查（本仓相关）
 

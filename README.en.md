@@ -37,6 +37,7 @@
 - **Quick capture sheet**: header 77→53px; sub-category grid → single-line horizontal scroll 44px; field rows 57.2→44px with 84px labels and 1fr controls, 44px inputs/selects; oil/amount/mileage chips single-line horizontal scroll (34px visual); footer two rows 117px → single-row three buttons 65px with safe area preserved.
 - **True 44×44 hit areas**: five 34px-visual controls with 1px borders (section-head button, quick preset, event sub-tab, pill chip, quick-value chip) use explicit 44px-high `::after` hit boxes (fixing border-box 42→44px); 390 light/dark hit matrix, 320×568, 130% font and desktop 1440×900 regressions all pass.
 - **Verification**: `pnpm check`, `pnpm test` (2507 passed / 1 skipped), `pnpm build`, budget gates and `pnpm smoke` per release record.
+- **Release**: v2026.12.33 GitHub Release id `490177242`; Linux CI `package.zip` **2,060,809 B** / SHA-256 `e1757e17066d9d8c678bcfea1ff1c90f9a6d12a5912a8c0ee5d6b84c367f602c` (local Windows snapshot 2,039,565 B differs; Release artifact is authoritative).
 
 ## 🚀 What's New in v2026.12.32 (KIT P1 + KIT-09~05 Security, Lifecycle, Router & Overlay Wrap-up)
 

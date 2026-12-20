@@ -36,6 +36,7 @@
 - **快速记录弹窗**：页头 77→53px；子分类 2 列 3 行 → 单行横滚 44px；字段行 57.2→44px，标签 84px + 控件 1fr，input/select 本体 44px；油品/金额/里程快捷胶囊单行横滚（视觉 34px）；底栏两行 117px → 单行三键 65px（取消/保存并继续/保存并关闭，保留安全区）。
 - **44×44 真实热区**：5 类带 1px 边框的 34px 视觉控件（sec-head 按钮/快捷预设/子分类/油品/金额快捷胶囊）用显式 44px 高 `::after` 命中区（修复 border-box 42→44px）；390 浅/深命中矩阵、320×568、字体 130% 与桌面 1440×900 回归全过。
 - **验证**：`pnpm check`、`pnpm test`（2507 passed / 1 skipped）、`pnpm build`、预算门禁与 `pnpm smoke` 见发版记录。
+- **发行**：v2026.12.33 GitHub Release id `490177242`；Linux CI `package.zip` **2060809 B** / SHA-256 `e1757e17066d9d8c678bcfea1ff1c90f9a6d12a5912a8c0ee5d6b84c367f602c`（本地 Windows 快照 2039565 B 不同，以 Release 为准）。
 
 ## 🚀 上一版要点（v2026.12.32 · KIT P1 + KIT-09~05 安全/生命周期/路由与弹层收口）
 

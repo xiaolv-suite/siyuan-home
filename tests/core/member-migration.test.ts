@@ -641,4 +641,30 @@ describe("GJ2 非成员关联：换证链影响预览 / 失效 / 跨库 / 循环
         expect(certs.rows[0].cells["c-renew"].relation.blockIDs).toEqual(["cert-2"]);
         expect(host.settings.members.find((member) => member.id === "m2")!.avItemId).toBe("old-bai");
     });
+
+    it("HM-A-08 backed_up 续跑：后台写 hub-runtime.json / reconcile-state.json 不再误阻断", async () => {
+        const host = new FakeHost();
+        host.files.set(`${host.storageRoot}/reconcile-state.json`, JSON.stringify({ version: 1, appliedRevisions: {} }));
+        await expect(executeMemberMigration(host, { confirmed: true, abortAfterPhase: "backed_up" }))
+            .rejects.toThrow(/SIMULATED-ABORT.*backed_up/);
+        // 模拟后台 30 分钟扫描/提醒刷新/对账写入运行态文件（都在全目录快照内但非迁移目标）
+        host.files.set(`${host.storageRoot}/hub-runtime.json`, JSON.stringify({ schemaVersion: 1, scannedAt: "2026-12-20T09:50:00Z", scanner: "background" }));
+        host.files.set(`${host.storageRoot}/reconcile-state.json`, JSON.stringify({ version: 1, appliedRevisions: { x: { revision: 9 } } }));
+        const resumed = await executeMemberMigration(host, { confirmed: true });
+        expect(resumed.phase).toBe("committed");
+    });
+
+    it("HM-A-08 backed_up 续跑：迁移目标 settings/rowlogs/AV 原件被改仍阻断", async () => {
+        for (const target of ["settings.json", "rowlogs.json", "av"] as const) {
+            const host = new FakeHost();
+            await expect(executeMemberMigration(host, { confirmed: true, abortAfterPhase: "backed_up" }))
+                .rejects.toThrow(/SIMULATED-ABORT.*backed_up/);
+            if (target === "av") {
+                host.files.set("/data/storage/av/av-old.json", JSON.stringify({ changed: true }));
+            } else {
+                host.files.set(`${host.storageRoot}/${target}`, JSON.stringify({ changed: true }));
+            }
+            await expect(executeMemberMigration(host, { confirmed: true }), target).rejects.toThrow(/MIGRATION-SNAPSHOT-FAILED/);
+        }
+    });
 });

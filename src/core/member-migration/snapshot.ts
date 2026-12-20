@@ -208,15 +208,39 @@ export async function loadAndVerifyMigrationSnapshot(
     return snapshot;
 }
 
+const LIVE_MIGRATION_CHECK_BASENAMES = new Set(["settings.json", "rowlogs.json"]);
+
 /**
- * 回读比对：确认备份后 live 文件未被并发改动。
- * 任一现有文件 hash 不一致 → 抛错（调用方保持 0 修改，让用户重开预览）。
+ * HM-A-08：续跑只校验成员迁移真正依赖/改写的目标文件。
+ * 全目录快照里的 hub-runtime.json / reconcile-state.json 等运行态文件会被后台扫描/提醒刷新持续改写，
+ * 不应让 backed_up 续跑被误判为 LIVE_FILES_CHANGED；AV 原件由 snapshot.avFiles 单独校验。
+ */
+export function isMigrationLiveCheckFile(path: string): boolean {
+    const normalized = String(path ?? "").replace(/\\/g, "/");
+    const base = normalized.slice(normalized.lastIndexOf("/") + 1);
+    return LIVE_MIGRATION_CHECK_BASENAMES.has(base);
+}
+
+export interface AssertLiveFilesOptions {
+    /** 覆盖 live 校验白名单判定（默认 settings.json / rowlogs.json；avFiles 始终校验） */
+    fileWhitelist?: (path: string) => boolean;
+}
+
+/**
+ * 回读比对：确认备份后迁移真正依赖的 live 目标文件未被并发改动。
+ * 任一现有目标文件 hash 不一致 → 抛错（调用方保持 0 修改，让用户重开预览）。
  */
 export async function assertLiveFilesUnchanged(
     io: SnapshotIo,
     snapshot: MigrationSnapshot,
+    options: AssertLiveFilesOptions = {},
 ): Promise<void> {
-    for (const file of snapshot.files) {
+    const allow = options.fileWhitelist ?? isMigrationLiveCheckFile;
+    const watched = [
+        ...snapshot.files.filter((file) => allow(file.path)),
+        ...(snapshot.avFiles ?? []),
+    ];
+    for (const file of watched) {
         let current: string;
         try {
             current = await io.readFile(file.path);

@@ -5309,11 +5309,10 @@ function hasTopBarAttr(el: HTMLElement, name: string): boolean {
 }
 
 function applyTopBarConvergenceElement(el: HTMLElement, isPinned: boolean): void {
-    if (!isPinned) {
-        if (!hasTopBarAttr(el, TOPBAR_PREV_PINNED_ATTR)) {
-            const hadPinned = hasTopBarAttr(el, "data-lv-pinned");
-            writeTopBarAttr(el, TOPBAR_PREV_PINNED_ATTR, hadPinned ? String(readTopBarAttr(el, "data-lv-pinned") ?? "true") : TOPBAR_PREV_PINNED_ABSENT);
-        }
+    // KIT-01 返工：无论本次是否 pinned，首次接管都记录原 data-lv-pinned，restore 才能保真。
+    if (!hasTopBarAttr(el, TOPBAR_PREV_PINNED_ATTR)) {
+        const hadPinned = hasTopBarAttr(el, "data-lv-pinned");
+        writeTopBarAttr(el, TOPBAR_PREV_PINNED_ATTR, hadPinned ? String(readTopBarAttr(el, "data-lv-pinned") ?? "true") : TOPBAR_PREV_PINNED_ABSENT);
     }
     if (!hasTopBarAttr(el, TOPBAR_PREV_DISPLAY_ATTR)) {
         const prev = String(el.style.display ?? "");
@@ -5333,24 +5332,48 @@ function applyTopBarConvergenceElement(el: HTMLElement, isPinned: boolean): void
 
 function restoreTopBarConvergenceElement(el: HTMLElement): void {
     if (!el || !el.style) return;
-    const prevRaw = readTopBarAttr(el, TOPBAR_PREV_DISPLAY_ATTR);
-    if (prevRaw !== null) {
-        const originalDisplay = prevRaw === "__LV_NONE__" ? "none" : prevRaw;
-        try {
-            if (!originalDisplay && isFn((el.style as any).removeProperty)) (el.style as any).removeProperty("display");
-            else el.style.display = originalDisplay;
-        } catch { /* ignore */ }
+    // KIT-01 返工：仅恢复真正被本套件接管的元素；未接管元素的外部 data-lv-pinned 绝不触碰，重复 restore 幂等。
+    const managed = readTopBarAttr(el, TOPBAR_MANAGED_ATTR) === "true";
+    const hasPrevDisplay = hasTopBarAttr(el, TOPBAR_PREV_DISPLAY_ATTR);
+    const hasPrevPinned = hasTopBarAttr(el, TOPBAR_PREV_PINNED_ATTR);
+    if (!managed && !hasPrevDisplay && !hasPrevPinned) return;
+    if (hasPrevDisplay) {
+        const prevRaw = readTopBarAttr(el, TOPBAR_PREV_DISPLAY_ATTR);
+        if (prevRaw !== null) {
+            const originalDisplay = prevRaw === "__LV_NONE__" ? "none" : prevRaw;
+            try {
+                if (!originalDisplay && isFn((el.style as any).removeProperty)) (el.style as any).removeProperty("display");
+                else el.style.display = originalDisplay;
+            } catch { /* ignore */ }
+        }
     }
-    const prevPinned = readTopBarAttr(el, TOPBAR_PREV_PINNED_ATTR);
-    if (prevPinned !== null) {
+    if (hasPrevPinned) {
+        const prevPinned = readTopBarAttr(el, TOPBAR_PREV_PINNED_ATTR);
         if (prevPinned === TOPBAR_PREV_PINNED_ABSENT) removeTopBarAttr(el, "data-lv-pinned");
-        else writeTopBarAttr(el, "data-lv-pinned", prevPinned);
-    } else {
-        removeTopBarAttr(el, "data-lv-pinned");
+        else if (prevPinned !== null) writeTopBarAttr(el, "data-lv-pinned", prevPinned);
     }
     removeTopBarAttr(el, TOPBAR_MANAGED_ATTR);
     removeTopBarAttr(el, TOPBAR_PREV_DISPLAY_ATTR);
     removeTopBarAttr(el, TOPBAR_PREV_PINNED_ATTR);
+}
+
+/**
+ * KIT-01 返工：外部（如闪卡直连复习开关）在收敛接管期间直接改写 display/data-lv-pinned 后，
+ * 调用本 helper 刷新 restore 基线；未接管元素 no-op，不影响外部 data-lv-pinned。
+ */
+export function refreshTopBarConvergenceBaseline(el: HTMLElement | null | undefined): void {
+    if (!el || !isObj(el) || !("style" in el) || !el.style) return;
+    const tracked = readTopBarAttr(el, TOPBAR_MANAGED_ATTR) === "true"
+        || hasTopBarAttr(el, TOPBAR_PREV_DISPLAY_ATTR)
+        || hasTopBarAttr(el, TOPBAR_PREV_PINNED_ATTR);
+    if (!tracked) return;
+    const currentDisplay = String(el.style.display ?? "");
+    writeTopBarAttr(el, TOPBAR_PREV_DISPLAY_ATTR, currentDisplay === "none" ? "__LV_NONE__" : currentDisplay);
+    if (hasTopBarAttr(el, "data-lv-pinned")) {
+        writeTopBarAttr(el, TOPBAR_PREV_PINNED_ATTR, String(readTopBarAttr(el, "data-lv-pinned") ?? "true"));
+    } else {
+        writeTopBarAttr(el, TOPBAR_PREV_PINNED_ATTR, TOPBAR_PREV_PINNED_ABSENT);
+    }
 }
 
 /** KIT-01：关闭罗盘总入口 / 最后 owner 退出时恢复所有被接管的 8 插件顶栏按钮。 */

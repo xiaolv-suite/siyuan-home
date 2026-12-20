@@ -1375,15 +1375,15 @@ test('ECO-022: diagnostic error ring buffer (merge/cap/persist) and one-click di
         const emptyReport = await c.api.lvEcosystem.buildDiagnosticReport();
         assert.match(emptyReport, /✅ 无错误记录/);
 
-        // ⑦ 源码契约：窗口级幂等捕获 + 双端诊断按钮 + 独立存储键
+        // ⑦ 源码契约：owner runtime 显式安装 + 双端诊断按钮 + 独立存储键（KIT-11：监听随最后 owner 摘除）
         const src = readAllKitSource();
-        assert.match(src, /__LV_DIAG_CAPTURE__/, 'window-level idempotent capture guard required');
-        assert.match(src, /addEventListener\("error"|addEventListener\('error'/, 'window.error capture required');
-        assert.match(src, /addEventListener\("unhandledrejection"|addEventListener\('unhandledrejection'/, 'unhandledrejection capture required');
+        assert.match(src, /__LV_DIAG_CAPTURE__/, 'legacy window capture flag cleaned by runtime cleanup');
+        assert.match(src, /registerListener\("error"/, 'window.error capture required');
+        assert.match(src, /registerListener\("unhandledrejection"/, 'unhandledrejection capture required');
         assert.match(src, /lv-inbox-diag-btn/, 'desktop compass inbox diag button required');
         assert.match(src, /lv-mobile-inbox-diag/, 'mobile compass sheet diag chip required');
         assert.match(src, /lv_diag_error_ring_v1/, 'ring storage key required');
-        assert.match(src, /installDiagErrorCapture\(\)/, 'capture must be installed from hub acquisition path');
+        assert.match(src, /export function installLvNoticeRuntime\(/, 'capture must be installed via owner runtime');
         assert.match(src, /LV_FEEDBACK_QQ_GROUP = "871707735"/, 'feedback QQ group constant required');
         assert.match(src, /LV_FEEDBACK_EMAIL = "68298100@qq\.com"/, 'feedback email constant required');
     } finally { c.close(); }
@@ -3585,8 +3585,11 @@ test('KIT-08: notice shell 独立加载默认拒绝；router 忽略 __isShellBri
     };
     // 只加载 notice-kit（无生产 lv-ai-gate）：应自注入 shell，且本地默认拒绝空/未知 source 共享 Key。
     const cNotice = load('lv-notice-kit.ts', win, { document: doc, localStorage: ls });
+    let offNoticeShell = null;
     try {
-        assert.ok(win.__LV_AI_GATE__ && win.__LV_AI_GATE__.__isShellBridge === true, 'notice must expose marked shell when real gate absent');
+        assert.equal(win.__LV_AI_GATE__, undefined, 'KIT-11: notice import must not inject shell before runtime install');
+        offNoticeShell = cNotice.api.installLvNoticeRuntime('test-kit08');
+        assert.ok(win.__LV_AI_GATE__ && win.__LV_AI_GATE__.__isShellBridge === true, 'notice runtime exposes marked shell when real gate absent');
         let emptyCode = null;
         let unknownCode = null;
         try { cNotice.api.assertLvAiChannelAllowed({ source: '', channel: 'user_custom', usesSharedKey: true }); } catch (e) { emptyCode = e?.code || null; }
@@ -3595,6 +3598,7 @@ test('KIT-08: notice shell 独立加载默认拒绝；router 忽略 __isShellBri
         assert.equal(unknownCode, 'ai_shared_key_denied', 'notice standalone shell must deny unknown source shared key');
         assert.doesNotThrow(() => cNotice.api.assertLvAiChannelAllowed({ source: 'siyuan-exam', channel: 'user_custom', usesSharedKey: true, endpoint: 'https://api.example.com/v1' }), 'known 8 source still default allowed');
     } finally {
+        try { offNoticeShell?.(); } catch {}
         cNotice.close();
     }
 
@@ -3872,6 +3876,113 @@ test('KIT-09/10/11/04/05 共享运行时与安全收口契约', async (t) => {
             assert.equal(cfgCount(), 0);
         } finally {
             routerMod.close();
+        }
+    });
+
+    await t.test('KIT-11: notice 监听按 owner 安装/摘除、动态分发与重装', async () => {
+        const records = [];
+        const listeners = new Map();
+        const win = {
+            setTimeout: (fn) => globalThis.setTimeout(fn, 0),
+            clearTimeout: (t) => globalThis.clearTimeout(t),
+            setInterval: () => 1,
+            clearInterval() {},
+            addEventListener(type, fn, options) {
+                records.push({ type, fn, options });
+                if (!listeners.has(type)) listeners.set(type, []);
+                listeners.get(type).push({ fn, options });
+            },
+            removeEventListener(type, fn, options) {
+                const arr = listeners.get(type) || [];
+                const i = arr.findIndex((x) => x.fn === fn);
+                if (i >= 0) arr.splice(i, 1);
+            },
+            dispatchEvent() { return true; },
+        };
+        const lsMap = new Map();
+        const ls = { getItem: (k) => (lsMap.has(k) ? lsMap.get(k) : null), setItem: (k, v) => { lsMap.set(String(k), String(v)); }, removeItem: (k) => { lsMap.delete(k); }, clear: () => lsMap.clear() };
+        const docEl = { hasAttribute: () => false, getAttribute: () => null, setAttribute() {}, removeAttribute() {} };
+        const doc = {
+            documentElement: docEl,
+            body: { appendChild() {}, querySelectorAll: () => [] },
+            head: { appendChild() {} },
+            getElementById() { return null; },
+            querySelector() { return null; },
+            querySelectorAll() { return []; },
+            createElement() { return { style: { setProperty() {} }, setAttribute() {}, appendChild() {}, querySelector() { return null; }, addEventListener() {} }; },
+        };
+        const c = load('lv-notice-kit.ts', win, { document: doc, localStorage: ls, skipChunkAssets: true });
+        try {
+            const count = (type) => (listeners.get(type) || []).length;
+            assert.equal(records.length, 0, 'notice-kit import must not attach listeners');
+            assert.equal(win.__LV_AI_GATE__, undefined, 'notice-kit import must not write shell gate');
+            assert.equal(win.__LV_SURFACE_STACK__, undefined, 'notice-kit import must not init surface stack');
+            const offA = c.api.installLvNoticeRuntime('n-a');
+            const offB = c.api.installLvNoticeRuntime('n-b');
+            assert.equal(c.api.isLvNoticeRuntimeInstalled(), true);
+            assert.equal(count('lv-ecosystem-toggles-changed'), 1);
+            assert.equal(count('storage'), 1);
+            assert.equal(count('keydown'), 2, 'one capture Esc + one Alt+B listener');
+            assert.equal(count('error'), 1);
+            assert.equal(count('unhandledrejection'), 1);
+            assert.equal(win.__LV_AI_GATE__?.__isShellBridge, true, 'runtime provides gate shell when real gate absent');
+            const handlers = win.__LV_KIT_RUNTIME_V2__?.modules?.notice?.handlers;
+            assert.equal(handlers?.size, 2, 'both owners registered handlers');
+            // Esc：捕获监听里 dismissTop 生效并阻止传播
+            let dismissed = false;
+            const offPush = c.api.lvSurfaceStack.push({ id: 'n-esc', dismiss: () => { dismissed = true; return true; } });
+            let prevented = 0;
+            const escRec = (listeners.get('keydown') || []).find((x) => x.options === true);
+            assert.ok(escRec, 'capture Esc listener installed');
+            escRec.fn({ key: 'Escape', isComposing: false, keyCode: 27, preventDefault() { prevented++; }, stopPropagation() {}, stopImmediatePropagation() {} });
+            assert.equal(dismissed, true);
+            assert.equal(prevented, 1);
+            assert.equal(win.__LV_SURFACE_STACK__.length, 0, 'dismissed surface removed from shared stack');
+            offPush();
+            // diag error 捕获
+            const errRec = (listeners.get('error') || [])[0];
+            errRec.fn({ error: new Error('kit11-diag-boom'), message: 'kit11-diag-boom' });
+            assert.ok(c.api.getRecentDiagErrors().some((e) => String(e.message || '').includes('kit11-diag-boom')), 'window error captured while runtime installed');
+            // 详情广播更新共享 toggle cache；首个 owner 退出后监听与回调仍工作
+            const toggles = c.api.getLvEcosystemToggles();
+            const toggleRec = (listeners.get('lv-ecosystem-toggles-changed') || [])[0];
+            toggleRec.fn({ detail: { ...toggles, blockAssistant: true, blockAssistantAltBOnly: false, launchpad: true, autoSnapshotVault: true, externalModalHarmonizer: false } });
+            assert.equal(win.__LV_ECOSYSTEM_TOGGLES_CACHE_V1__?.value?.blockAssistant, true, 'latest owner handler received toggles detail');
+            offA();
+            offA();
+            assert.equal(handlers?.size, 1, 'disposed owner handler removed');
+            assert.equal(count('lv-ecosystem-toggles-changed'), 1, 'listeners stay while owner B lives');
+            assert.equal(count('keydown'), 2);
+            // 最后 owner 退出：全部监听/标志/壳/surface stack 清理；重装不累加
+            win.__LV_NOTICE_HUB__ = { destroy() { win.__hubDestroyed = true; } };
+            offB();
+            offB();
+            assert.equal(c.api.isLvNoticeRuntimeInstalled(), false);
+            assert.equal(records.length > 0, true);
+            assert.equal(count('lv-ecosystem-toggles-changed'), 0);
+            assert.equal(count('storage'), 0);
+            assert.equal(count('keydown'), 0);
+            assert.equal(count('error'), 0);
+            assert.equal(count('unhandledrejection'), 0);
+            assert.equal(win.__LV_AI_GATE__, undefined, 'notice gate shell removed on last owner cleanup');
+            assert.equal(win.__LV_NOTICE_HUB__, undefined);
+            assert.equal(win.__hubDestroyed, true, 'shared notice hub destroyed on last owner cleanup');
+            assert.equal(win.__LV_SURFACE_STACK__, undefined);
+            const offC = c.api.installLvNoticeRuntime('n-c');
+            assert.equal(count('lv-ecosystem-toggles-changed'), 1, 're-install attaches one listener set');
+            assert.equal(count('keydown'), 2);
+            offC();
+            assert.equal(count('lv-ecosystem-toggles-changed'), 0);
+            // 真实 gate 已存在时 notice 不覆盖也不在其退出时删除
+            const realGate = { assertLvAiChannelAllowed() {}, __isShellBridge: false };
+            win.__LV_AI_GATE__ = realGate;
+            const offD = c.api.installLvNoticeRuntime('n-d');
+            assert.equal(win.__LV_AI_GATE__, realGate, 'real gate preserved');
+            offD();
+            assert.equal(win.__LV_AI_GATE__, realGate, 'real gate preserved after notice uninstall');
+            delete win.__LV_AI_GATE__;
+        } finally {
+            c.close();
         }
     });
 });

@@ -4,7 +4,7 @@
  */
 
 import { openTab, openMobileFileById } from "siyuan";
-import { lvNotify, lvTicker, lvBackup, lvLaunchpad, lvOmnisearch } from "@/libs/lv-notice-kit";
+import { installLvNoticeRuntime, lvNotify, lvTicker, lvBackup, lvLaunchpad, lvOmnisearch } from "@/libs/lv-notice-kit";
 import { installLvAiGateRuntime } from "@/libs/lv-ai-gate";
 import { installLvAiRouterRuntime } from "@/libs/lv-ai-router";
 import { installLvUiPrefsRuntime } from "@/libs/lv-ui-prefs";
@@ -19,6 +19,7 @@ export function initPluginBootstrap(plugin: any): void {
         plugin.disposer.add(installLvAiGateRuntime("siyuan-home"));
         plugin.disposer.add(installLvAiRouterRuntime("siyuan-home"));
         plugin.disposer.add(installLvUiPrefsRuntime("siyuan-home"));
+        plugin.disposer.add(installLvNoticeRuntime("siyuan-home"));
     } catch {
         /* 优雅降级 */
     }

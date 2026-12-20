@@ -590,15 +590,12 @@ function getCoreAiGateDelegate(): any {
     return null;
 }
 
-if (getW()) {
-    const wAny = getW() as any;
-    if (!wAny.__LV_AI_GATE__) {
-        wAny.__LV_AI_GATE__ = {
-            __isShellBridge: true, normalizeLvPluginId, resolveLvAiDestinationLabel,
-            getLvEcosystemToggles, setLvEcosystemToggles, isLvPluginSharedKeyAllowed,
-            assertLvAiChannelAllowed, LvAiPolicyBlockedError,
-        };
-    }
+function createLvAiGateShell() {
+    return {
+        __isShellBridge: true, normalizeLvPluginId, resolveLvAiDestinationLabel,
+        getLvEcosystemToggles, setLvEcosystemToggles, isLvPluginSharedKeyAllowed,
+        assertLvAiChannelAllowed, LvAiPolicyBlockedError,
+    };
 }
 
 export function normalizeLvPluginId(source?: string | null): string {
@@ -633,6 +630,7 @@ export function resolveLvAiDestinationLabel(ctx: { channel?: string; endpoint?: 
  * module-local 缓存会让其余 7 仓一直读旧值（本仓刷新后别仓仍是脏的）。
  */
 function getEcosystemToggleCache(): { value: LvEcosystemToggles | null } {
+    ensureNoticeCompatRuntime();
     return sharedWinSlot<{ value: LvEcosystemToggles | null }>("__LV_ECOSYSTEM_TOGGLES_CACHE_V1__", () => ({ value: null }));
 }
 
@@ -724,18 +722,6 @@ function applyEcosystemToggleSideEffects(toggles: LvEcosystemToggles): void {
             }
         }
     } catch { /* ignore */ }
-}
-
-if (getW() && isFn(getW().addEventListener)) {
-    const wAny = getW() as any;
-    if (!wAny.__LV_TOGGLE_LISTENER_WIRED__) {
-        wAny.__LV_TOGGLE_LISTENER_WIRED__ = true;
-        getW().addEventListener("lv-ecosystem-toggles-changed", (ev: Event) => { const d = (ev as CustomEvent<LvEcosystemToggles>)?.detail; if (d) { getEcosystemToggleCache().value = d; applyEcosystemToggleSideEffects(d); } });
-        getW().addEventListener("storage", (ev: Event) => {
-            const k = (ev as StorageEvent)?.key;
-            if (!k || k === LV_ECOSYSTEM_TOGGLES_KEY || k === "lv_block_assistant_enabled_v1") getEcosystemToggleCache().value = null;
-        });
-    }
 }
 
 export function bindVisualViewportInset(el: HTMLElement | null | undefined, options?: { keyboardThreshold?: number; maxHeightProp?: string; onUpdate?: (s: { keyboardOpen: boolean; viewportHeight: number; offsetTop: number }) => void }): () => void {
@@ -2488,8 +2474,7 @@ function getHub(callerPlugin = "小驴"): LvNoticeHub {
     if (!getW() || !DOC) {
         return getNodeHub(callerPlugin);
     }
-
-    installDiagErrorCapture();
+    ensureNoticeCompatRuntime();
 
     if (getW().__LV_NOTICE_HUB__) {
         if (getW().__LV_NOTICE_HUB__.version < PROTOCOL_VERSION) {
@@ -2520,20 +2505,8 @@ function getSurfaceTierPriority(h: LvSurfaceHandle): number {
 
 function getSurfaceStack(): LvSurfaceHandle[] {
     if (!getW()) return [];
-    if (!getW().__LV_SURFACE_STACK__) {
-        getW().__LV_SURFACE_STACK__ = [];
-
-        getW().addEventListener("keydown", (e: KeyboardEvent) => {
-            if (e.isComposing || e.keyCode === 229) return;
-            if (e.key !== "Escape") return;
-            if (!getW().__LV_SURFACE_STACK__?.length) return;
-            if (lvSurfaceStack.dismissTop()) {
-                e.preventDefault();
-                e.stopPropagation();
-                (e as any).stopImmediatePropagation?.();
-            }
-        }, true);
-    }
+    ensureNoticeCompatRuntime();
+    if (!getW().__LV_SURFACE_STACK__) getW().__LV_SURFACE_STACK__ = [];
     return getW().__LV_SURFACE_STACK__;
 }
 
@@ -3594,6 +3567,7 @@ export function pushDiagError(entry: { source: string; message: string; stack?: 
 }
 
 export function getRecentDiagErrors(): LvDiagErrorEntry[] {
+    ensureNoticeCompatRuntime();
     return loadDiagRing();
 }
 
@@ -3602,43 +3576,6 @@ export function clearRecentDiagErrors(): void {
     try {
         localStorage.removeItem(DIAG_ERROR_RING_KEY);
     } catch { /* ignore */ }
-}
-
-let diagCaptureInstalled = false;
-
-function installDiagErrorCapture(): void {
-    if (diagCaptureInstalled || !getW()) return;
-    try {
-        const w = getW() as unknown as { __LV_DIAG_CAPTURE__?: boolean };
-        if (w.__LV_DIAG_CAPTURE__) {
-            diagCaptureInstalled = true;
-            return;
-        }
-        w.__LV_DIAG_CAPTURE__ = true;
-        getW().addEventListener("error", (ev: ErrorEvent) => {
-            try {
-                const err = ev.error as Error | undefined;
-                pushDiagError({
-                    source: "window.error",
-                    message: err?.message || ev.message || "未知脚本错误",
-                    stack: err?.stack,
-                });
-            } catch { /* ignore */ }
-        });
-        getW().addEventListener("unhandledrejection", (ev: PromiseRejectionEvent) => {
-            try {
-                const reason = (ev as PromiseRejectionEvent).reason;
-                pushDiagError({
-                    source: "unhandledrejection",
-                    message: isStr(reason) ? reason : (reason as Error)?.message || String(reason ?? "未知 Promise 拒绝"),
-                    stack: (reason as Error)?.stack,
-                });
-            } catch { /* ignore */ }
-        });
-        diagCaptureInstalled = true;
-    } catch {
-        diagCaptureInstalled = false;
-    }
 }
 
 /* 13. 全生态健康自省与指示器 (Lv Ecosystem Diagnostics)                       */
@@ -4225,6 +4162,7 @@ export const lvLaunchpad = {
     },
     ensureUnifiedEntry(pluginHost?: unknown): () => void {
         if (isIsolatedSettingsOrChildWindow(pluginHost)) return () => {};
+        ensureNoticeCompatRuntime();
         ensureStyles();
         const cleanM = ensureMobileEntry();
         const cleanD = ensureDesktopEntry();
@@ -4269,7 +4207,6 @@ export const lvLaunchpad = {
         let autoBaDispose: (() => void) | null = null;
         if (hostPid) { try { autoBaDispose = getBlockAssistantHub().ensureLeader(hostPid); } catch { /* ignore */ } }
         const nativeBaDispose = registerBaNativeSlotsHost(host);
-        ensureBlockAssistantAltBFallback();
         if (!(getBaSharedState() as any).prefsSynced) runWithBaStoreChunk((c) => c.syncPrefsFromDisk?.());
         let urlCleanup: (() => void) | null = null;
         if (host?.eventBus?.on) {
@@ -8061,22 +7998,16 @@ export const lvBlockAssistant = {
     morphType: (blockID: string, targetType: string) => morphBlockTypeTo(blockID, targetType),
     get morphTargets(): readonly BlockMorphTarget[] { return BLOCK_MORPH_TARGETS; },
 };
-function ensureBlockAssistantAltBFallback(): void {
-    if (!getW() || !DOC || !isFn(getW().addEventListener)) return;
-    const w = getW() as unknown as { __LV_BA_ALT_B_WIRED__?: boolean };
-    if (w.__LV_BA_ALT_B_WIRED__) return;
-    w.__LV_BA_ALT_B_WIRED__ = true;
-    getW().addEventListener("keydown", (e: KeyboardEvent) => {
-        if (!e || e.defaultPrevented || !e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-        const k = String(e.key || "").toLowerCase();
-        const code = String(e.code || "").toLowerCase();
-        if ((k !== "b" && code !== "keyb") || !readBlockAssistantEnabled()) return;
-        const hub = getBlockAssistantHub();
-        const owners = getBaSharedState().owners;
-        if (!hub.leaderPlugin && owners.size === 0) return;
-        runWithBaStoreChunk((c) => {
-            if (readBlockAssistantEnabled() && (hub.leaderPlugin || owners.size > 0)) c.handleAltBKeyDown(e);
-        });
+function handleBlockAssistantAltBKey(e: KeyboardEvent): void {
+    if (!e || e.defaultPrevented || !e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const k = String(e.key || "").toLowerCase();
+    const code = String(e.code || "").toLowerCase();
+    if ((k !== "b" && code !== "keyb") || !readBlockAssistantEnabled()) return;
+    const hub = getBlockAssistantHub();
+    const owners = getBaSharedState().owners;
+    if (!hub.leaderPlugin && owners.size === 0) return;
+    runWithBaStoreChunk((c) => {
+        if (readBlockAssistantEnabled() && (hub.leaderPlugin || owners.size > 0)) c.handleAltBKeyDown(e);
     });
 }
 
@@ -8108,8 +8039,173 @@ export function setDoubleClickActionId(actionId: string): string {
     return lvBlockAssistant.setDoubleClickActionId(actionId);
 }
 
-if (getW()) {
-    getSharedDailyNotePromiseLock();
-    ensureNoticeKitAiHubMounted();
-    ensureBlockAssistantAltBFallback();
+/* ========================================================================= */
+/* 24. Owner 生命周期（KIT-11）：监听与副作用随 owner 启停，最后 owner 摘除     */
+/* ========================================================================= */
+
+const LV_KIT_RUNTIME_KEY = "__LV_KIT_RUNTIME_V2__";
+
+function getNoticeRuntimeHost(): any {
+    try {
+        if (typeof window !== "undefined") return window;
+        if (typeof globalThis !== "undefined") return globalThis;
+    } catch { /* ignore */ }
+    return null;
+}
+
+function getNoticeRuntimeModule(name: string): { rt: any; mod: any } | null {
+    const w = getNoticeRuntimeHost();
+    if (!w) return null;
+    try {
+        let rt = w[LV_KIT_RUNTIME_KEY];
+        if (!rt || rt.version !== 2 || !rt.modules || typeof rt.modules !== "object") {
+            rt = { version: 2, modules: {}, aiHub: { owners: new Set<string>() } };
+            w[LV_KIT_RUNTIME_KEY] = rt;
+        }
+        if (!rt.aiHub || !rt.aiHub.owners || typeof rt.aiHub.owners.add !== "function") rt.aiHub = { owners: new Set<string>() };
+        let mod = rt.modules[name];
+        if (!mod || typeof mod !== "object") {
+            mod = { owners: new Set<string>() };
+            rt.modules[name] = mod;
+        }
+        if (!mod.owners || typeof mod.owners.add !== "function" || typeof mod.owners.has !== "function") {
+            mod.owners = new Set<string>(Array.isArray(mod.owners) ? mod.owners : []);
+        }
+        return { rt, mod };
+    } catch { return null; }
+}
+
+function ensureNoticeCompatRuntime(): void {
+    try {
+        if (!getW()) return;
+        const slot = getNoticeRuntimeModule("notice");
+        if (slot && slot.mod.owners && typeof slot.mod.owners.size === "number" && slot.mod.owners.size > 0) return;
+        installLvNoticeRuntime("legacy-compat");
+    } catch { /* ignore */ }
+}
+
+export function isLvNoticeRuntimeInstalled(): boolean {
+    const slot = getNoticeRuntimeModule("notice");
+    return Boolean(slot && slot.mod.owners && slot.mod.owners.size > 0);
+}
+
+export function installLvNoticeRuntime(owner: string): () => void {
+    const ownerId = String(owner || "").trim();
+    const slot = ownerId ? getNoticeRuntimeModule("notice") : null;
+    if (!slot) return () => { /* noop */ };
+    const { rt, mod } = slot;
+    if (mod.owners.has(ownerId)) return () => { /* idempotent existing owner */ };
+    if (!(mod.handlers && typeof mod.handlers.set === "function" && typeof mod.handlers.get === "function")) mod.handlers = new Map<string, any>();
+    const handlers: Map<string, any> = mod.handlers;
+    const latestHandler = (): any => {
+        let last: any = null;
+        try { for (const h of handlers.values()) last = h; } catch { /* ignore */ }
+        return last;
+    };
+    const handler = {
+        onToggles(detail: any) { if (detail) { getEcosystemToggleCache().value = detail; applyEcosystemToggleSideEffects(detail); } },
+        onStorage(ev: any) {
+            const k = ev?.key;
+            if (!k || k === LV_ECOSYSTEM_TOGGLES_KEY || k === "lv_block_assistant_enabled_v1") getEcosystemToggleCache().value = null;
+        },
+        onEsc(e: KeyboardEvent) {
+            if (!e || e.isComposing || e.keyCode === 229 || e.key !== "Escape") return;
+            if (!getW()?.__LV_SURFACE_STACK__?.length) return;
+            if (lvSurfaceStack.dismissTop()) {
+                e.preventDefault();
+                e.stopPropagation();
+                (e as any).stopImmediatePropagation?.();
+            }
+        },
+        onDiagError(ev: any) {
+            try {
+                const err = ev?.error as Error | undefined;
+                pushDiagError({ source: "window.error", message: err?.message || ev?.message || "未知脚本错误", stack: err?.stack });
+            } catch { /* ignore */ }
+        },
+        onDiagRejection(ev: any) {
+            try {
+                const reason = ev?.reason;
+                pushDiagError({ source: "unhandledrejection", message: isStr(reason) ? reason : (reason as Error)?.message || String(reason ?? "未知 Promise 拒绝"), stack: (reason as Error)?.stack });
+            } catch { /* ignore */ }
+        },
+        onAltB(e: KeyboardEvent) { handleBlockAssistantAltBKey(e); },
+    };
+    handlers.set(ownerId, handler);
+    mod.owners.add(ownerId);
+    const registerListener = (type: string, fn: (ev: any) => void, options?: any): void => {
+        const w = getW();
+        if (!w || !isFn(w.addEventListener)) return;
+        try {
+            w.addEventListener(type, fn, options);
+            if (!Array.isArray(mod.listeners)) mod.listeners = [];
+            mod.listeners.push({ type, fn, options });
+        } catch { /* ignore */ }
+    };
+    if (mod.owners.size === 1) {
+        registerListener("lv-ecosystem-toggles-changed", (ev: Event) => { const d = (ev as CustomEvent<LvEcosystemToggles>)?.detail; latestHandler()?.onToggles?.(d); });
+        registerListener("storage", (ev: Event) => latestHandler()?.onStorage?.(ev));
+        registerListener("keydown", (e: KeyboardEvent) => latestHandler()?.onEsc?.(e), true);
+        registerListener("error", (ev: ErrorEvent) => latestHandler()?.onDiagError?.(ev));
+        registerListener("unhandledrejection", (ev: PromiseRejectionEvent) => latestHandler()?.onDiagRejection?.(ev));
+        registerListener("keydown", (e: KeyboardEvent) => latestHandler()?.onAltB?.(e));
+        // gate shell 协调：有真实 gate 时不动；无 gate 时由 notice runtime 提供兼容 shell 工厂
+        try {
+            const gateSlot = getNoticeRuntimeModule("gate");
+            if (gateSlot) {
+                gateSlot.mod.shellFactory = createLvAiGateShell;
+                const w = getW();
+                if (w && !(w as any).__LV_AI_GATE__) {
+                    const shell = createLvAiGateShell();
+                    (w as any).__LV_AI_GATE__ = shell;
+                    mod.shellInstalled = shell;
+                }
+            }
+        } catch { /* ignore */ }
+        try { ensureNoticeKitAiHubMounted(); } catch { /* ignore */ }
+    }
+    let disposed = false;
+    return (): void => {
+        if (disposed) return;
+        disposed = true;
+        try { handlers.delete(ownerId); } catch { /* ignore */ }
+        try { mod.owners.delete(ownerId); } catch { /* ignore */ }
+        if (!mod.owners || mod.owners.size > 0) return;
+        try {
+            if (Array.isArray(mod.listeners)) {
+                for (const rec of mod.listeners) {
+                    try { getW()?.removeEventListener?.(rec.type, rec.fn, rec.options); } catch { /* ignore */ }
+                }
+            }
+            mod.listeners = [];
+            const w = getW() as any;
+            if (w) {
+                try {
+                    if (Array.isArray(w.__LV_SURFACE_STACK__)) w.__LV_SURFACE_STACK__.length = 0;
+                    delete w.__LV_SURFACE_STACK__;
+                    delete w.__LV_TOGGLE_LISTENER_WIRED__;
+                    delete w.__LV_DIAG_CAPTURE__;
+                    delete w.__LV_BA_ALT_B_WIRED__;
+                    const hub = w.__LV_NOTICE_HUB__;
+                    if (hub && isFn(hub.destroy)) hub.destroy();
+                    delete w.__LV_NOTICE_HUB__;
+                    if (mod.shellInstalled && w.__LV_AI_GATE__ === mod.shellInstalled) delete w.__LV_AI_GATE__;
+                    const gateMod = rt?.modules?.gate;
+                    if (gateMod && gateMod.shellFactory === createLvAiGateShell) {
+                        try { delete gateMod.shellFactory; } catch { gateMod.shellFactory = undefined; }
+                    }
+                } catch { /* ignore */ }
+            }
+            // 仅清理 notice 自己创建的降级 AI hub stub；真实 hub 由 router runtime 负责恢复
+            try {
+                const owners = rt?.aiHub?.owners;
+                if (!owners || (typeof owners.size === "number" && owners.size === 0)) {
+                    for (const target of [typeof window !== "undefined" ? window : null, typeof globalThis !== "undefined" ? globalThis : null]) {
+                        if (target && isDegradedAiHubStub((target as any).__LV_AI_HUB__)) delete (target as any).__LV_AI_HUB__;
+                    }
+                }
+            } catch { /* ignore */ }
+            if (rt?.modules?.notice === mod) delete rt.modules.notice;
+        } catch { /* ignore */ }
+    };
 }

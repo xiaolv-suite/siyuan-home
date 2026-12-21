@@ -13,7 +13,16 @@ import { registerPluginContextMenus } from "@/core/plugin-context-menus";
 import { initEcosystemIntegration } from "@/core/ecosystem-integration";
 import { registerHomeSnapshotVault } from "@/core/vault-adapter";
 
+const bootstrapOwners = new WeakMap<object, object>();
+
 export function initPluginBootstrap(plugin: any): void {
+    // HM-A-12：卸载后或同一 disposer 重复引导时幂等跳过，避免全局监听/注册重复挂载。
+    if (!plugin || (typeof plugin !== "object" && typeof plugin !== "function")) return;
+    const disposer = plugin.disposer;
+    if (!disposer || disposer.isDisposed === true || plugin.isUnloading === true) return;
+    if (bootstrapOwners.get(plugin) === disposer) return;
+    bootstrapOwners.set(plugin, disposer);
+
     // 0. KIT-10：共享 kit 显式 owner 安装（替代模块 import 期全局副作用）
     try {
         plugin.disposer.add(installLvAiGateRuntime("siyuan-home"));
@@ -70,12 +79,14 @@ export function initPluginBootstrap(plugin: any): void {
     // 4. 心跳与零点跨日刷新
     plugin.disposer.add(
         lvTicker.subscribe("siyuan-home", 30 * 60 * 1000, () => {
+            if (plugin.isUnloading === true || disposer.isDisposed === true) return;
             plugin.refreshHub().catch((e: unknown) => console.warn("[LvHome] heartbeat scan failed:", e));
         }),
     );
 
     plugin.disposer.add(
         lvTicker.onDateCross("siyuan-home", (todayKey: string) => {
+            if (plugin.isUnloading === true || disposer.isDisposed === true) return;
             plugin
                 .refreshHub(undefined, true)
                 .then(() => console.debug("[LvHome] date-cross-refresh:", todayKey))

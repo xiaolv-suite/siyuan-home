@@ -9,7 +9,7 @@
  */
 import type { Plugin } from "siyuan";
 import type { Reminder } from "@/types";
-import { listNotebooks, setCellResilient } from "../siyuan";
+import { listNotebooks, renderLedgerAll, setCellResilient } from "../siyuan";
 import { post } from "../siyuan-transport";
 import { addDays, calculateNextRecurrenceDate, localDateKey, parseDate } from "./rule";
 import { findActiveMemoDuplicate } from "./dedupe";
@@ -244,7 +244,7 @@ export async function renew(
     plugin: Plugin,
     r: Reminder,
     newDueISO: string,
-    dbRef: { avId?: string; columns?: Record<string, string> },
+    dbRef: { avId?: string; avBlockId?: string; columns?: Record<string, string> },
     fieldKey = "expiry",
 ) {
     if ((plugin as unknown as { runtime?: HubRuntime }).runtime?.guestModeActive) {
@@ -270,10 +270,31 @@ export async function renew(
     const nextCell = {
         type: "date", date: { content: ms, isNotEmpty: true, hasEndDate: false, isNotTime: true },
     };
+    // HM-A-15：续期前从真实 AV 单元格读取原日期（而非信任可能过期的 r.dueDate），
+    // 用于运行态失败时回滚；读取失败时退回 r.dueDate 保持旧行为兼容。
     const oldParts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(r.dueDate);
-    const oldMs = oldParts ? new Date(`${r.dueDate}T00:00:00`).getTime() : Number.NaN;
+    let oldMs = oldParts ? new Date(`${r.dueDate}T00:00:00`).getTime() : Number.NaN;
+    let oldDateText = Number.isFinite(oldMs) ? localDateKey(new Date(oldMs)) : r.dueDate;
+    try {
+        const read = await renderLedgerAll(dbRef.avId, 200, dbRef.avBlockId ? { blockID: dbRef.avBlockId } : undefined);
+        const row = read.rows.find((item) => item.itemID === r.rowId);
+        const cell = row?.cells?.[targetKey];
+        const raw = cell?.date?.content ?? cell?.content;
+        const cellMs = typeof raw === "number" && Number.isFinite(raw)
+            ? raw
+            : typeof raw === "string" && raw.trim() !== "" && Number.isFinite(Number(raw))
+                ? Number(raw)
+                : Number.NaN;
+        if (Number.isFinite(cellMs) && cell?.date?.isNotEmpty !== false) {
+            oldMs = cellMs;
+            oldDateText = localDateKey(new Date(cellMs));
+        }
+    } catch {
+        /* soft: AV 单元格预读失败时退回 r.dueDate，避免阻断续期 */
+    }
     const renewNonce = nextActionNonce();
     let activeKey = targetKey;
+    let diaryEvent: { eventId: string; blockId: string; bizDate: string } | null = null;
     try {
         const writeRes = await setCellResilient({
             avID: dbRef.avId,
@@ -293,19 +314,26 @@ export async function renew(
         // v4：同步写入当日日记证件换证/续期事件（保留 AV renewed_to 链，不再依赖私有 runtime.renewHistory）
         try {
             const { recordHighFrequencyDiaryEvent } = await import("../diary-envelope");
-            await recordHighFrequencyDiaryEvent(plugin, {
+            const recorded = await recordHighFrequencyDiaryEvent(plugin, {
                 module: r.moduleId,
                 action: "renew",
                 target: r.rowId,
                 avId: dbRef.avId,
                 bizDate: localDateKey(),
                 recordedAt: new Date().toISOString(),
-                text: `🪪 证件续期：${privacySafeReminderTitle(r, (k) => (plugin as any)?.i18nText?.(k) ?? k)} (${r.dueDate} → ${newDueISO}) #证件 #续期`,
+                text: `🪪 证件续期：${privacySafeReminderTitle(r, (k) => (plugin as any)?.i18nText?.(k) ?? k)} (${oldDateText} → ${newDueISO}) #证件 #续期`,
                 extraAttrs: {
-                    "custom-lv-from-date": r.dueDate,
+                    "custom-lv-from-date": oldDateText,
                     "custom-lv-to-date": newDueISO,
                 },
             });
+            if (recorded && typeof recorded.eventId === "string" && typeof recorded.blockId === "string") {
+                diaryEvent = {
+                    eventId: recorded.eventId,
+                    blockId: recorded.blockId,
+                    bizDate: typeof recorded.bizDate === "string" && recorded.bizDate ? recorded.bizDate : localDateKey(),
+                };
+            }
         } catch { /* soft: diary failure does not roll back AV renew */ }
         return await withRuntime(plugin, (rt) => {
             delete rt.snoozed[r.id];
@@ -316,7 +344,7 @@ export async function renew(
             if (rt.notifiedStages?.[r.id]) delete rt.notifiedStages[r.id];
             rt.renewHistory[r.rowId] = [
                 ...(rt.renewHistory[r.rowId] ?? []),
-                { from: r.dueDate, to: newDueISO, at: new Date().toISOString() },
+                { from: oldDateText, to: newDueISO, at: new Date().toISOString() },
             ];
         });
     } catch (error) {
@@ -337,11 +365,27 @@ export async function renew(
                     colKey: resolvedColKey,
                     ref: dbRef as any,
                     schemaCol: { key: resolvedColKey, type: "date" },
-                    requestOptions: { idempotencyKey: `renew:rollback:${r.rowId}:${activeKey}:${r.dueDate}:${renewNonce}` },
+                    requestOptions: { idempotencyKey: `renew:rollback:${r.rowId}:${activeKey}:${oldDateText}:${renewNonce}` },
                 });
             } catch {
                 // Preserve the original error; the caller still surfaces a
                 // retry action and diagnostics can report the AV mismatch.
+            }
+        }
+        // HM-A-15：已写入的日记续期事件若仍存在，回滚时用墓碑同步撤回，避免留下幽灵流水。
+        if (diaryEvent) {
+            try {
+                const { deleteDiaryEventWithTombstone } = await import("../diary-envelope");
+                await deleteDiaryEventWithTombstone(plugin, {
+                    eventId: diaryEvent.eventId,
+                    blockId: diaryEvent.blockId,
+                    module: r.moduleId,
+                    action: "renew",
+                    target: r.rowId,
+                    bizDate: diaryEvent.bizDate,
+                });
+            } catch {
+                /* soft: 保留原始续期错误，避免补偿异常覆盖根因 */
             }
         }
         throw error;

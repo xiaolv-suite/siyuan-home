@@ -40,6 +40,7 @@ import { formatUserKernelError } from "@/core/siyuan-transport";
 import { clearHomeBridgeCallerProof, initHomeBridgeCallerProof } from "@/core/bridge-caller-proof";
 import { isWithinSelfWriteWindow } from "@/core/self-write-guard";
 import { registerHomeEnwire } from "@/core/encrypted-notebook";
+import { disposeStudyExamBridge } from "@/core/study/study-exam-bridge";
 import { configureHomeChunks, disposeHomeChunks, tryLoadHomeChunk } from "@/core/home-chunks/loader";
 
 /**
@@ -187,6 +188,8 @@ export default class LvHomePlugin extends Plugin {
         initHomeBridgeCallerProof(this);
         this.disposer.dispose();
         this.disposer = new CompositeDisposer();
+        const disposer = this.disposer;
+        const isAlive = (): boolean => !this.isUnloading && !disposer.isDisposed && this.disposer === disposer;
         this.launchpadScope = undefined;
         this.warmupScheduler.cancel();
         this.warmupScheduler.isCompleted = false;
@@ -223,13 +226,20 @@ export default class LvHomePlugin extends Plugin {
         this.disposer.add(() => setRowLogSyncLoader(null));
 
         this.settings = await loadSettings(this);
+        if (!isAlive()) return;
         this.runtime = await loadRuntime(this);
+        if (!isAlive()) return;
         this.initScanFromCache();
-        registerHomeEnwire(() => String(this.settings?.targetNotebookId || ""));
+        disposer.add(registerHomeEnwire(() => String(this.settings?.targetNotebookId || ""), isAlive));
         // EN-01 Wave 1b：数据质量探针懒加载，避免把健康检查整块并入主包（bundle 预算）。
         void import("@/core/health")
-            .then((mod) => mod.registerHomeDoctorChecks())
+            .then((mod) => {
+                if (!isAlive()) return;
+                const disposeDoctorChecks = mod.registerHomeDoctorChecks(isAlive);
+                if (typeof disposeDoctorChecks === "function") disposer.add(disposeDoctorChecks);
+            })
             .catch(() => undefined);
+        if (!isAlive()) return;
 
         this.authGuardController = initPluginAuthGuard({
             plugin: this,
@@ -242,6 +252,7 @@ export default class LvHomePlugin extends Plugin {
         this.authGuardController.checkRestoredAuth();
 
         initPluginBootstrap(this);
+        if (!isAlive()) return;
 
         if (typeof window !== "undefined") {
             const flushOnHide = () => {
@@ -533,6 +544,7 @@ export default class LvHomePlugin extends Plugin {
     }
 
     async notifyHubChanged(): Promise<void> {
+        if (this.isUnloading || this.disposer?.isDisposed) return;
         const { scan, nextCache, todayDueCount } = applyRuntimeActionToSnapshot(this.runtime.cache, this.settings, this.runtime, this.scan);
         this.scan = scan;
         this.runtime.cache = nextCache;
@@ -540,12 +552,14 @@ export default class LvHomePlugin extends Plugin {
             try {
                 await saveRuntime(this, this.runtime);
             } catch (e) {
+                if (this.isUnloading || this.disposer?.isDisposed) return;
                 const detail = formatUserKernelError(e);
                 const message = this.i18nText("hub.cacheSaveFailed").replace("${msg}", detail);
                 this.scan = { ...this.scan, stale: true, errors: [...(this.scan.errors ?? []), { moduleId: "runtime", message: detail }] };
                 homeNotify(message, 6500, "error");
             }
         }
+        if (this.isUnloading || this.disposer?.isDisposed) return;
         this.updateStatusbar(todayDueCount);
         this.emitHubChanged();
         this.registerLaunchpadEntry();
@@ -699,6 +713,7 @@ export default class LvHomePlugin extends Plugin {
         this.contextMenusController = undefined;
         this.ecosystemController?.dispose();
         this.ecosystemController = undefined;
+        disposeStudyExamBridge();
         this.hubListeners.clear();
         this.scanSeq++;
     }

@@ -70,9 +70,15 @@ export function initEcosystemIntegration(options: EcosystemIntegrationOptions): 
     let homeModuleDisposer: (() => void) | undefined;
     let lastCheckinPull = 0;
     let checkinPulledOnce = false;
+    let disposed = false;
     const WS_RESCAN_MIN_MS = 60 * 1000;
+    /** HM-A-15：卸载/dispose 后禁止再写状态或刷 UI（含等待外部桥期间）。 */
+    const isInactive = (): boolean => disposed
+        || Boolean((plugin as any)?.isUnloading)
+        || Boolean((plugin as any)?.disposer?.isDisposed);
 
     const pullCheckinSummary = async (): Promise<void> => {
+        if (isInactive()) return;
         try {
             const w = (typeof window !== "undefined" ? window : {}) as Record<string, unknown>;
             const checkin = (w.siyuanCheckin || w.LvCheckin || w.xiaolvCheckin || w.lvCheckin) as {
@@ -81,9 +87,10 @@ export function initEcosystemIntegration(options: EcosystemIntegrationOptions): 
             } | undefined;
             if (!checkin?.whenReady || !checkin.getStrengthSummary) return;
             const ready = await checkin.whenReady();
-            if (!ready) return;
+            if (!ready || isInactive()) return;
             const summary = checkin.getStrengthSummary({ windowDays: 30 });
             if (!summary?.items?.length) return;
+            if (isInactive()) return;
             const nextItems = summary.items.slice(0, 5); // 有界：top 5
             const prev = plugin.runtime?.lastCheckinSummary;
             const prevFingerprint = prev
@@ -103,15 +110,42 @@ export function initEcosystemIntegration(options: EcosystemIntegrationOptions): 
             };
             try {
                 const { saveRuntime } = await import("@/core/hub/runtime-store");
+                if (isInactive()) {
+                    plugin.runtime.lastCheckinSummary = prevSummary;
+                    return;
+                }
                 await saveRuntime(plugin, plugin.runtime);
             } catch (saveErr) {
                 plugin.runtime.lastCheckinSummary = prevSummary;
                 throw saveErr;
             }
+            if (isInactive()) return;
             checkinPulledOnce = true;
             emitHubChanged();
         } catch (e) {
             console.warn("[LvHome] checkin summary pull failed:", e instanceof Error ? e.message : e);
+        }
+    };
+
+    const safeMarkDoneByBlockId = (blockId: string): void => {
+        if (isInactive()) return;
+        try {
+            void Promise.resolve(markReminderDoneByBlockId(blockId)).catch((e: unknown) => {
+                console.warn("[LvHome] mark reminder done failed:", e instanceof Error ? e.message : e);
+            });
+        } catch (e) {
+            console.warn("[LvHome] mark reminder done failed:", e instanceof Error ? e.message : e);
+        }
+    };
+
+    const safeComplete = (reminder: any): void => {
+        if (isInactive()) return;
+        try {
+            void Promise.resolve(complete(reminder)).catch((e: unknown) => {
+                console.warn("[LvHome] complete reminder failed:", e instanceof Error ? e.message : e);
+            });
+        } catch (e) {
+            console.warn("[LvHome] complete reminder failed:", e instanceof Error ? e.message : e);
         }
     };
 
@@ -140,6 +174,7 @@ export function initEcosystemIntegration(options: EcosystemIntegrationOptions): 
     };
 
     const ensureSpeedSwitchActions = (attempt = 0): void => {
+        if (isInactive()) return;
         if (speedSwitchDisposers.length > 0) return;
         const plugins = (plugin.app as { plugins?: unknown } | undefined)?.plugins;
         const candidates = Array.isArray(plugins)
@@ -239,6 +274,7 @@ export function initEcosystemIntegration(options: EcosystemIntegrationOptions): 
     if (typeof window !== "undefined") {
         // EC21：消费 lv-exam:stats 聚合
         examStatsHandler = (e: Event) => {
+            if (isInactive()) return;
             const detail = (e as CustomEvent).detail as { streak?: unknown; accuracy?: unknown; attempts?: unknown; generatedAt?: unknown } | undefined;
             if (!detail || typeof detail !== "object") return;
             const streak = Number(detail.streak);
@@ -257,26 +293,31 @@ export function initEcosystemIntegration(options: EcosystemIntegrationOptions): 
             }
             let updated = false;
             void import("@/core/hub/actions")
-                .then((m) => m.withRuntime(plugin, (rt) => {
-                    const cur = rt.lastExamStats;
-                    if (
-                        cur &&
-                        cur.streak === streak &&
-                        cur.accuracy === accuracy &&
-                        cur.attempts === attempts
-                    ) {
-                        return;
-                    }
-                    rt.lastExamStats = { streak, accuracy, attempts, generatedAt };
-                    updated = true;
-                }, { allowInGuestMode: true }))
-                .then(() => { if (updated) emitHubChanged(); })
+                .then((m) => {
+                    if (isInactive()) return;
+                    return m.withRuntime(plugin, (rt) => {
+                        if (isInactive()) return;
+                        const cur = rt.lastExamStats;
+                        if (
+                            cur &&
+                            cur.streak === streak &&
+                            cur.accuracy === accuracy &&
+                            cur.attempts === attempts
+                        ) {
+                            return;
+                        }
+                        rt.lastExamStats = { streak, accuracy, attempts, generatedAt };
+                        updated = true;
+                    }, { allowInGuestMode: true, skipPersistIf: () => isInactive() });
+                })
+                .then(() => { if (updated && !isInactive()) emitHubChanged(); })
                 .catch(() => undefined);
         };
         window.addEventListener("lv-exam:stats", examStatsHandler);
 
         // Epoch 6：消费 lv-cards:reviewed 闪卡复习事件
         cardsReviewedHandler = (e: Event) => {
+            if (isInactive()) return;
             const detail = (e as CustomEvent).detail as Record<string, unknown> | undefined;
             if (!detail || typeof detail !== "object") return;
             emitHubChanged();
@@ -285,6 +326,7 @@ export function initEcosystemIntegration(options: EcosystemIntegrationOptions): 
 
         // EC09/EC10：打卡集成事件（checkin:*）
         checkinEventHandler = () => {
+            if (isInactive()) return;
             if (Date.now() - lastCheckinPull < WS_RESCAN_MIN_MS) return;
             lastCheckinPull = Date.now();
             void pullCheckinSummary();
@@ -295,6 +337,7 @@ export function initEcosystemIntegration(options: EcosystemIntegrationOptions): 
 
         // 联动小驴打卡：纪念日/事项打卡完成双向同步
         checkinOccasionCompletedHandler = (e: Event) => {
+            if (isInactive()) return;
             const detail = (e as CustomEvent).detail as Record<string, unknown> | undefined;
             if (!detail) return;
             // 纪念日完成回写可被用户独立关闭；关闭后仍刷新打卡摘要，不误伤其他联动。
@@ -304,12 +347,10 @@ export function initEcosystemIntegration(options: EcosystemIntegrationOptions): 
                     ? findAnniversaryReminderByExternalRef(plugin.scan?.reminders ?? [], externalRef)
                     : undefined;
                 if (externalTarget) {
-                    void complete(externalTarget).catch(() => undefined);
+                    safeComplete(externalTarget);
                 } else {
                     const targetBlockId = detail.blockId || detail.contextBlockId || detail.id;
-                    if (targetBlockId) {
-                        void markReminderDoneByBlockId(String(targetBlockId));
-                    }
+                    if (targetBlockId) safeMarkDoneByBlockId(String(targetBlockId));
                 }
             }
             if (Date.now() - lastCheckinPull >= WS_RESCAN_MIN_MS) {
@@ -322,20 +363,19 @@ export function initEcosystemIntegration(options: EcosystemIntegrationOptions): 
 
         // 联动 Task Horizon：监听任务完成事件
         taskHorizonCompletedHandler = (e: Event) => {
+            if (isInactive()) return;
             const detail = (e as CustomEvent).detail as Record<string, unknown> | undefined;
             if (!detail) return;
             const targetBlockId = detail.blockId || detail.id || detail.taskBlockId;
-            if (targetBlockId) {
-                void markReminderDoneByBlockId(String(targetBlockId));
-            }
+            if (targetBlockId) safeMarkDoneByBlockId(String(targetBlockId));
             emitHubChanged();
         };
         window.addEventListener("tm:task-completed", taskHorizonCompletedHandler);
 
         // 启动时拉取一次（3s 成功后跳过 5s 冗余兜底拉取）
-        checkinPullTimers.push(window.setTimeout(() => void pullCheckinSummary(), 3000));
+        checkinPullTimers.push(window.setTimeout(() => { if (!isInactive()) void pullCheckinSummary(); }, 3000));
         checkinPullTimers.push(window.setTimeout(() => {
-            if (!checkinPulledOnce) void pullCheckinSummary();
+            if (!isInactive() && !checkinPulledOnce) void pullCheckinSummary();
         }, 5000));
 
         ensureSpeedSwitchActions();
@@ -346,6 +386,8 @@ export function initEcosystemIntegration(options: EcosystemIntegrationOptions): 
         buildHomeSummarySnapshot,
         ensureSpeedSwitchActions,
         dispose: () => {
+            if (disposed) return;
+            disposed = true;
             for (const t of checkinPullTimers) window.clearTimeout(t);
             checkinPullTimers.length = 0;
             if (typeof window !== "undefined") {

@@ -13,7 +13,7 @@
 ## 验证口径与构建产物
 
 - 验证：`pnpm check`、`pnpm test`、`pnpm build`、预算门禁与 `pnpm smoke` 结果以发版记录/CI 为准。
-- 本地 Windows 构建（2026-12-21）：待构建回填（见随后 `chore(build)` 提交）。
+- 本地 Windows 构建（2026-12-21）：`package.zip` **2042963 B** / SHA-256 `059bfe42518394da52842c99dc584b5db5eecdb6d3cd8cbfe6c3c55c62e94946`；`package.zip.sha256` 已回填本地 Windows 真实值（Linux CI Release 资产字节可能不同，以实际 Release 资产为准）。
 - 发布构建：以 `v2026.12.34` tag 的 GitHub Actions Linux Release 资产为准；实际 `package.zip` 尺寸/SHA-256 与 sidecar 由发版负责人在 Release 后统一回写。
 
 ---

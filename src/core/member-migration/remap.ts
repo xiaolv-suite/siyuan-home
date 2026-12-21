@@ -86,6 +86,7 @@ const RUNTIME_REMINDER_MAPS = [
     "handledUntil",
     "handled",
     "notifiedStages",
+    "notifiedPriorityKeys",
     "expiringAlertDates",
 ] as const;
 

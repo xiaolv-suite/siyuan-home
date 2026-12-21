@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -16,7 +16,8 @@ import {
     RUNTIME_NAME,
 } from "@/core/hub/runtime-store";
 import { buildDiagnosticPackage } from "@/core/diagnostics";
-import { complete, restore } from "@/core/hub/actions";
+import { complete, restore, renew } from "@/core/hub/actions";
+import { setTransport } from "@/core/siyuan";
 import {
     clearSyncReconcileFailures,
     getSyncReconcileFailures,
@@ -29,6 +30,9 @@ describe("topic#158 HM-A-13：sync 对账/冲突副本回放/月度压实失败�
     beforeEach(() => {
         clearSyncReconcileFailures();
         vi.restoreAllMocks();
+    });
+    afterEach(() => {
+        setTransport(null);
     });
 
     it("recordSyncReconcileFailure 记录结构化阶段/消息/上下文并限制环形队列长度", () => {
@@ -154,6 +158,37 @@ describe("topic#158 HM-A-13：sync 对账/冲突副本回放/月度压实失败�
         plugin.runtime.notifiedPriorityKeys[reminder.id] = "2026-11-02|overdue|overdue";
         await restore(plugin, reminder.id);
         expect(plugin.runtime.notifiedPriorityKeys?.[reminder.id]).toBeUndefined();
+    });
+
+    it("续期清理 notifiedPriorityKeys，不误清其它提醒状态", async () => {
+        setTransport(async (endpoint: string) => {
+            if (endpoint === "/api/av/setAttributeViewBlockAttr") return { code: 0, msg: "", data: null } as any;
+            throw new Error(`unexpected endpoint in renew test: ${endpoint}`);
+        });
+        const plugin: any = {
+            runtime: defaultRuntime(),
+            loadData: async () => JSON.parse(JSON.stringify(plugin.runtime)),
+            saveData: async (_name: string, data: any) => {
+                plugin.runtime = JSON.parse(JSON.stringify(data));
+            },
+        };
+        plugin.runtime.notifiedPriorityKeys = {
+            "cert-2::certs.expiry": "2026-11-02|overdue|overdue",
+            "other::x.y": "2026-12-01|soon|active",
+        };
+        const reminder: any = {
+            id: "cert-2::certs.expiry",
+            moduleId: "certs",
+            ruleKey: "expiry",
+            rowId: "cert-2",
+            title: "居民身份证",
+            dueDate: "2026-11-02",
+            daysLeft: -1,
+            level: "overdue",
+        };
+        await renew(plugin, reminder, "2027-01-01", { avId: "av-certs", columns: { expiry: "k-expiry" } }, "expiry");
+        expect(plugin.runtime.notifiedPriorityKeys?.[reminder.id]).toBeUndefined();
+        expect(plugin.runtime.notifiedPriorityKeys?.["other::x.y"]).toBe("2026-12-01|soon|active");
     });
 
     it("index.ts sync 分支与相关 diary-envelope 链路不再用空 catch 吞错", () => {

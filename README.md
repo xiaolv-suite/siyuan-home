@@ -37,6 +37,7 @@
 - **WP4 续期回滚与生命周期守卫**：续期失败时回滚真实 AV 原日期并撤回日记事件（日记墓碑）；补齐 onload 早退、Doctor 清理、bootstrap 幂等与卸载生命周期守卫。
 - **WP5 首启建库**：思源 3.9 新建笔记本 `createDocWithMd` 元数据/索引瞬态失败按 5 次退避重试；members 修复后按最新报告二次 `ensureCoreLedgers` 补齐 relation 列，并用最新报告提示；新增 `tests/core/topic158-home-first-provision.test.ts`。
 - **验证**：`pnpm check`、`pnpm test`（2530 passed / 1 skipped）、`pnpm build`、预算门禁与 `pnpm smoke` 见发版记录。
+- **发行**：v2026.12.34 GitHub Release id `491277206`；Linux CI `package.zip` **2064116 B** / SHA-256 `57a6b396ddf870780d282897496ce6019e2120266df39e1a9363c301942d403e`（本地 Windows 快照 2042963 B 不同，以 Release 为准）。
 
 ## 🚀 上一版要点（v2026.12.33 · 移动端空间与密度规范 v1）
 

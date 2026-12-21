@@ -38,6 +38,7 @@
 - **WP4 renewal rollback & lifecycle guards**: failed renewal rolls back real AV due dates and withdraws diary events; onload early-return, Doctor cleanup, bootstrap idempotence and unload lifecycle guards hardened.
 - **WP5 first-run provisioning**: 5-attempt backoff retry for transient SiYuan 3.9 notebook `createDocWithMd` metadata/index failures; second `ensureCoreLedgers` pass after members repair backfills relation columns and uses the latest report; added `tests/core/topic158-home-first-provision.test.ts`.
 - **Verification**: `pnpm check`, `pnpm test` (2530 passed / 1 skipped), `pnpm build`, budget gates and `pnpm smoke` per release record.
+- **Release**: v2026.12.34 GitHub Release id `491277206`; Linux CI `package.zip` **2,064,116 B** / SHA-256 `57a6b396ddf870780d282897496ce6019e2120266df39e1a9363c301942d403e` (local Windows snapshot 2,042,963 B differs; Release artifact is authoritative).
 
 ## 🚀 What's New in v2026.12.33 (Mobile Space & Density Spec v1)
 

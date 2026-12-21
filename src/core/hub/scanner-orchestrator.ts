@@ -44,6 +44,24 @@ export class ScannerOrchestrator {
         this.plugin = plugin;
     }
 
+    /** HM-A-12/15：已卸载（isUnloading）或 disposer 已销毁后禁止再写状态/弹窗/刷 UI。 */
+    private isInactive(): boolean {
+        const plugin = this.plugin;
+        return Boolean(plugin?.isUnloading || plugin?.disposer?.isDisposed || plugin?.isDisposed);
+    }
+
+    private fallbackScan(): ScanResult {
+        return this.plugin.scan ?? {
+            reminders: [],
+            counts: { overdue: 0, soon: 0, lead: 0 },
+            scannedAt: new Date().toISOString(),
+            errors: [],
+            stale: false,
+            derived: [],
+            byModule: {},
+        };
+    }
+
     private columnSignature(refs: Record<string, any>): string {
         return JSON.stringify(Object.entries(refs ?? {})
             .map(([id, ref]) => [id, ref?.avId ?? "", ref?.columns ?? {}])
@@ -58,6 +76,7 @@ export class ScannerOrchestrator {
      * 有变化时落盘，后续表格/检索/统计/提醒都读取新映射。
      */
     async ensureColumnMappings(): Promise<void> {
+        if (this.isInactive()) return;
         if (this.columnHealInFlight) return this.columnHealInFlight;
         const refs = (this.plugin.settings?.dbRefs ?? {}) as Record<string, any>;
         const beforeSig = this.columnSignature(refs);
@@ -74,8 +93,10 @@ export class ScannerOrchestrator {
                 try {
                     liveColumns = (await renderLedger(ref.avId, 1)).columns ?? [];
                 } catch {
+                    if (this.isInactive()) return;
                     continue;
                 }
+                if (this.isInactive()) return;
                 if (liveColumns.length === 0) continue;
                 const reconciled = reconcileLiveColumns({
                     moduleId,
@@ -99,9 +120,11 @@ export class ScannerOrchestrator {
                         console.warn("[LvHome] saveSettings after column reconcile failed:", e);
                     }
                 }
+                if (this.isInactive()) return;
                 // 即使 refreshHub 命中缓存提前返回，也要让已挂载的表格/总览重算并读取新映射。
                 this.plugin.emitHubChanged?.();
             }
+            if (this.isInactive()) return;
             this.columnHealSignature = this.columnSignature(this.plugin.settings?.dbRefs ?? {});
         })();
         this.columnHealInFlight = run;
@@ -160,11 +183,14 @@ export class ScannerOrchestrator {
         force = false,
         options?: { internalWarmup?: boolean },
     ): Promise<ScanResult> {
+        if (this.isInactive()) return this.fallbackScan();
         // 先按真实 AV 列名校准映射，再扫描/读取；否则旧列 ID 会把整表读空。
         await this.ensureColumnMappings();
+        if (this.isInactive()) return this.fallbackScan();
         // 若后台延迟预热正在进行中且本次为外部非强制全量扫描，直接复用其 in-flight 结果
         if (!only && !options?.internalWarmup && this.plugin.deferredWarmupPromise) {
             await this.plugin.deferredWarmupPromise;
+            if (this.isInactive()) return this.fallbackScan();
             if (this.plugin.scan) return this.plugin.scan;
         }
 
@@ -207,6 +233,7 @@ export class ScannerOrchestrator {
         const providers = buildScanProviders(this.plugin.schemaCatalog, deps);
         const now = new Date();
         const scan = await runScan(providers, this.plugin.settings, this.plugin.runtime, now, onlySet, moduleStats);
+        if (this.isInactive()) return this.plugin.scan ?? scan;
 
         if (!onlySet) {
             if (startFullSeq !== this.fullScanSeq) return this.plugin.scan ?? scan;
@@ -221,6 +248,7 @@ export class ScannerOrchestrator {
         const enabledSet = new Set<string>(this.plugin.settings?.enabledModules ?? []);
 
         await withRuntime(this.plugin, async (rt) => {
+            if (this.isInactive()) { staleAborted = true; return; }
             if (!onlySet && startFullSeq !== this.fullScanSeq) { staleAborted = true; return; }
             if (onlySet && (myIncSeq !== this.incScanSeq || startFullSeq !== this.fullScanSeq)) { staleAborted = true; return; }
 
@@ -367,10 +395,12 @@ export class ScannerOrchestrator {
                     [monthKey]: safeDueTotal,
                 };
                 const { recordModuleHistory } = await import("@/core/hub/runtime");
+                if (this.isInactive()) { staleAborted = true; return; }
                 recordModuleHistory(rt, finalScan.reminders, now);
             }
         }, { allowInGuestMode: true, skipPersistIf: () => staleAborted });
 
+        if (this.isInactive()) return this.fallbackScan();
         if (staleAborted) {
             // 已被更新一轮全量/增量扫描取代：不落盘、不写状态栏、不广播、不触发自动化，直接返回已提交快照。
             return this.plugin.scan ?? scan;
@@ -390,6 +420,7 @@ export class ScannerOrchestrator {
                 await sendWebhook(this.plugin.settings, buildDigestBody(finalScan.counts, [...new Set(topTitles)]));
             } catch { /* soft */ }
         }
+        if (this.isInactive()) return this.fallbackScan();
 
         const scanDigest = `${finalScan.counts.overdue}|${finalScan.counts.soon}|${finalScan.reminders.length}`;
         if (scanDigest !== this.lastHubScanDigest) {
@@ -413,6 +444,7 @@ export class ScannerOrchestrator {
 
         if (expiringItemsToTrigger.length > 0) {
             for (const item of expiringItemsToTrigger) {
+                if (this.isInactive()) return this.fallbackScan();
                 try {
                     await lvAutomation.trigger("siyuan-home", "expiring-item", buildExpiringItemAutomationPayload(item, (k) => this.plugin.i18nText(k)));
                 } catch {
@@ -420,6 +452,7 @@ export class ScannerOrchestrator {
                 }
             }
         }
+        if (this.isInactive()) return this.fallbackScan();
 
         this.plugin.emitHubChanged();
         return finalScan;

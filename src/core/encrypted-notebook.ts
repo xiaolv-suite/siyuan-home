@@ -36,6 +36,7 @@ import {
     type WorkspaceWriteBannerInput,
 } from "@/libs/lv-encrypted-notebook";
 import { registerDoctorChecks, type LvDoctorCheckResult, type LvDoctorSnapshot } from "@/libs/lv-en-wire";
+import { unregisterDoctorCheck } from "./doctor-check-cleanup";
 
 export {
     EncryptedNotebookError,
@@ -162,30 +163,41 @@ export async function assertAssetPathAcceptsWrite(path: string | null | undefine
 const ENWIRE_CHECK_ID = "home.target-notebook";
 const ENWIRE_CHECK_TITLE = "管家 · 写入目标";
 
-/** 注册写入目标的只读探针；只读设置台采集的 `snapshot.notebooks`，零写入。 */
-export function registerHomeEnwire(getTargetNotebookId: () => string): void {
+/** 注册写入目标的只读探针；只读设置台采集的 `snapshot.notebooks`，零写入。
+ * HM-A-12：支持 isActive/cleanup 幂等注销；卸载后旧闭包不再返回数据。 */
+export function registerHomeEnwire(getTargetNotebookId: () => string, isActive?: () => boolean): () => void {
+    let active = true;
+    const run = (snapshot: LvDoctorSnapshot): LvDoctorCheckResult | undefined => {
+        if (!active || (isActive && !isActive())) return undefined;
+        const targetId = String(getTargetNotebookId() || "").trim();
+        if (!snapshot?.notebooks) {
+            return { id: ENWIRE_CHECK_ID, title: ENWIRE_CHECK_TITLE, status: "skipped", summary: "未采集笔记本清单", safeForExport: true };
+        }
+        if (!targetId) {
+            return { id: ENWIRE_CHECK_ID, title: ENWIRE_CHECK_TITLE, status: "ok", summary: "写入目标为管家库（未指定笔记本）", safeForExport: true };
+        }
+        const target = (snapshot.notebooks.list || []).find((nb) => String(nb?.id || "") === targetId);
+        if (!target) {
+            return { id: ENWIRE_CHECK_ID, title: ENWIRE_CHECK_TITLE, status: "warn", summary: `目标笔记本 ${targetId} 不在当前工作区`, safeForExport: true };
+        }
+        const name = String(target.name || targetId);
+        if (isEncryptedNotebookBlocked({ ...target, id: targetId })) {
+            return { id: ENWIRE_CHECK_ID, title: ENWIRE_CHECK_TITLE, status: "warn", summary: `写入目标「${name}」是加密本，写入会被拒`, safeForExport: true };
+        }
+        return { id: ENWIRE_CHECK_ID, title: ENWIRE_CHECK_TITLE, status: "ok", summary: `写入目标「${name}」为普通本`, safeForExport: true };
+    };
     registerDoctorChecks([
         {
             id: ENWIRE_CHECK_ID,
             title: ENWIRE_CHECK_TITLE,
-            run(snapshot: LvDoctorSnapshot): LvDoctorCheckResult {
-                const targetId = String(getTargetNotebookId() || "").trim();
-                if (!snapshot?.notebooks) {
-                    return { id: ENWIRE_CHECK_ID, title: ENWIRE_CHECK_TITLE, status: "skipped", summary: "未采集笔记本清单", safeForExport: true };
-                }
-                if (!targetId) {
-                    return { id: ENWIRE_CHECK_ID, title: ENWIRE_CHECK_TITLE, status: "ok", summary: "写入目标为管家库（未指定笔记本）", safeForExport: true };
-                }
-                const target = (snapshot.notebooks.list || []).find((nb) => String(nb?.id || "") === targetId);
-                if (!target) {
-                    return { id: ENWIRE_CHECK_ID, title: ENWIRE_CHECK_TITLE, status: "warn", summary: `目标笔记本 ${targetId} 不在当前工作区`, safeForExport: true };
-                }
-                const name = String(target.name || targetId);
-                if (isEncryptedNotebookBlocked({ ...target, id: targetId })) {
-                    return { id: ENWIRE_CHECK_ID, title: ENWIRE_CHECK_TITLE, status: "warn", summary: `写入目标「${name}」是加密本，写入会被拒`, safeForExport: true };
-                }
-                return { id: ENWIRE_CHECK_ID, title: ENWIRE_CHECK_TITLE, status: "ok", summary: `写入目标「${name}」为普通本`, safeForExport: true };
-            },
+            run,
         },
     ]);
+    let disposed = false;
+    return () => {
+        if (disposed) return;
+        disposed = true;
+        active = false;
+        unregisterDoctorCheck(ENWIRE_CHECK_ID, run);
+    };
 }

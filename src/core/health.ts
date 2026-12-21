@@ -7,7 +7,8 @@
  */
 import type { HomeSettings } from "@/types";
 import { listNotebooks, renderLedgerAll, sql } from "./siyuan";
-import { registerDoctorChecks, type LvDoctorCheckResult } from "@/libs/lv-en-wire";
+import { registerDoctorChecks, type LvDoctorCheckResult, type LvDoctorSnapshot } from "@/libs/lv-en-wire";
+import { unregisterDoctorCheck } from "./doctor-check-cleanup";
 import { lastStudyReadStatus } from "./study/study-read";
 import {
     reconcileLiveColumns,
@@ -200,20 +201,27 @@ function doctorAiConfig(): any {
  * 注册学业截断 / 孤儿行 / AI 通道探针（写入目标探针见 encrypted-notebook.registerHomeEnwire）。
  * 只读最近一次学业读取摘要与共享 AI 配置，零写入；无事实时返回 undefined，由设置台显示「未接入」。
  */
-export function registerHomeDoctorChecks(): void {
+/** HM-A-12：注册探针并返回幂等清理函数；isActive=false/卸载后运行返回 undefined（不再输出旧闭包数据）。 */
+export function registerHomeDoctorChecks(isActive?: () => boolean): () => void {
+    let active = true;
+    const isLive = () => active && (!isActive || isActive());
+    const registered: Array<{ id: string; run: (snapshot: LvDoctorSnapshot) => LvDoctorCheckResult | undefined }> = [];
     const register = (
         id: string,
         title: string,
         run: () => Omit<LvDoctorCheckResult, "id" | "title"> | undefined,
     ): void => {
+        const checkRun = (_snapshot: LvDoctorSnapshot): LvDoctorCheckResult | undefined => {
+            if (!isLive()) return undefined;
+            const result = run();
+            return result ? { id, title, ...result } : undefined;
+        };
         registerDoctorChecks([{
             id,
             title,
-            run: () => {
-                const result = run();
-                return result ? { id, title, ...result } : undefined;
-            },
+            run: checkRun,
         }]);
+        registered.push({ id, run: checkRun });
     };
 
     register("home.study-truncated", "学业台账截断", () => {
@@ -259,4 +267,13 @@ export function registerHomeDoctorChecks(): void {
         }
         return { status: "ok", summary: `${channels.length} 个 AI 通道已启用，未发现缺密钥`, details: channels, safeForExport: true };
     });
+
+    let disposed = false;
+    return () => {
+        if (disposed) return;
+        disposed = true;
+        active = false;
+        for (const entry of registered) unregisterDoctorCheck(entry.id, entry.run);
+        registered.length = 0;
+    };
 }

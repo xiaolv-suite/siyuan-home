@@ -143,6 +143,8 @@ export interface HubRuntime {
     guestModeActive?: boolean;
     /** 多段提醒已通知割点记录：提醒 id → 已通知过的割点天数数组（如 [60, 30]） */
     notifiedStages?: Record<string, number[]>;
+    /** 单段/无割点高优提醒已通知状态记录：提醒 id → 稳定状态键（到期日+级别+逾期态） */
+    notifiedPriorityKeys?: Record<string, string>;
     /** 首页速记栏带入完整捕获弹窗的临时草稿（内存态） */
     hubQuickDraft?: {
         title?: string;

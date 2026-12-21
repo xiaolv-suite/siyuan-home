@@ -45,6 +45,16 @@ export function booleanRecord(value: unknown): Record<string, boolean> {
     return Object.fromEntries(Object.entries(value).filter((entry): entry is [string, boolean] => typeof entry[1] === "boolean"));
 }
 
+function nonEmptyStringRecord(value: unknown): Record<string, string> | undefined {
+    if (!isPlainObject(value)) return undefined;
+    const clean = Object.fromEntries(
+        Object.entries(value)
+            .filter(([, entry]) => typeof entry === "string" && entry.length > 0)
+            .map(([key, entry]) => [key, entry as string]),
+    );
+    return Object.keys(clean).length > 0 ? clean : undefined;
+}
+
 export function numberRecord(value: unknown): Record<string, number> {
     if (!isPlainObject(value)) return {};
     return Object.fromEntries(Object.entries(value).filter((entry): entry is [string, number] => typeof entry[1] === "number" && Number.isFinite(entry[1])));
@@ -297,6 +307,7 @@ export async function loadRuntime(plugin: Plugin): Promise<HubRuntime> {
                     .filter(([, arr]) => (arr as number[]).length > 0),
             )
             : undefined,
+        notifiedPriorityKeys: nonEmptyStringRecord(data.notifiedPriorityKeys),
         nonExpenseRowIds: Array.isArray(data.nonExpenseRowIds)
             ? [...new Set(data.nonExpenseRowIds.filter((id: unknown): id is string => typeof id === "string" && !!id.trim()))]
             : undefined,
@@ -443,6 +454,13 @@ export function semanticRuntimeFingerprint(rt: HubRuntime): string {
         )
         : {};
 
+    const normalizedNotifiedPriorityKeys = isPlainObject(rt.notifiedPriorityKeys)
+        ? Object.fromEntries(
+            Object.entries(rt.notifiedPriorityKeys)
+                .filter(([, value]) => typeof value === "string" && value.length > 0),
+        )
+        : {};
+
     const normalizedMemos = Array.isArray(rt.memos)
         ? rt.memos.map(normalizeMemo).filter((m): m is AdhocMemo => !!m).map(sortCanonical)
         : [];
@@ -522,6 +540,7 @@ export function semanticRuntimeFingerprint(rt: HubRuntime): string {
         moduleHistory: sortCanonical(normalizeNestedCounts(rt.moduleHistory)),
         guestModeActive: rt.guestModeActive === true ? true : undefined,
         notifiedStages: sortCanonical(normalizedNotifiedStages),
+        notifiedPriorityKeys: sortCanonical(normalizedNotifiedPriorityKeys),
         nonExpenseRowIds: normalizedNonExpenseRowIds,
         trash: normalizedTrash,
     });

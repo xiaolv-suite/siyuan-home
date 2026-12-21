@@ -41,7 +41,19 @@ export interface PriorityReminderDeliveryResult {
     cardId?: string;
     itemCount: number;
     stageTriggeredIds?: string[];
+    priorityTriggeredIds?: string[];
     reason?: string;
+}
+
+/**
+ * 无多段割点的核心优先项：按「到期日 + 级别 + 逾期态」生成稳定状态键。
+ * 同一状态跨扫描心跳/重载复用同一键（不重复弹窗）；到期日调整或 soon→overdue 等状态变化会换键，允许再次提醒。
+ */
+export function priorityReminderStateKey(
+    r: Pick<Reminder, "dueDate" | "daysLeft" | "level">,
+): string {
+    const isOverdue = r.level === "overdue" || r.daysLeft < 0;
+    return `${r.dueDate}|${r.level}|${isOverdue ? "overdue" : "active"}`;
 }
 
 /** 查找提醒对应的 schema 分段规则（含 [60, 30, 7] 等 leadStages） */
@@ -66,15 +78,21 @@ export function filterPriorityReminders(
     reminders: Reminder[],
     options?: { schemaCatalog?: Record<string, ModuleSchema>; runtime?: HubRuntime },
 ): Reminder[] {
-    const notifiedMap = options?.runtime?.notifiedStages ?? {};
+    const notifiedStages = options?.runtime?.notifiedStages ?? {};
+    const notifiedPriorityKeys = options?.runtime?.notifiedPriorityKeys ?? {};
     return (reminders || [])
         .filter((r) => {
             const isPriorityMod = CORE_PRIORITY_MODULES.has(r.moduleId);
             const isUrgent = r.level === "overdue" || (r.level === "soon" && r.daysLeft <= 7) || r.daysLeft <= 7;
-            if (isPriorityMod && isUrgent) return true;
             const stageRule = findStageRuleForReminder(r, options?.schemaCatalog);
             if (stageRule) {
-                return shouldNotifyAtStage(r.daysLeft, stageRule, notifiedMap[r.id] ?? []);
+                // 多段提醒（含核心优先模块的 [60, 30, 7] 分段项）统一按割点去重：每段只唤醒一次，
+                // 不再因 isPriorityMod && isUrgent 绕过 notifiedStages。
+                return shouldNotifyAtStage(r.daysLeft, stageRule, notifiedStages[r.id] ?? []);
+            }
+            if (isPriorityMod && isUrgent) {
+                // 单段/无割点核心优先项：用持久化稳定状态键去重，状态变化才再次提醒。
+                return notifiedPriorityKeys[r.id] !== priorityReminderStateKey(r);
             }
             return false;
         })
@@ -167,16 +185,24 @@ export function deliverPriorityReminderCard(
         ],
     } as Parameters<typeof lvNotify.card>[0] & { allowMute?: boolean });
 
-    // 记录已触达的多段割点（保证 [60, 30, 7] 每段各唤醒一次）
+    // 记录已触达的多段割点（保证 [60, 30, 7] 每段各唤醒一次）；无割点核心项记录稳定状态键
     const stageTriggeredIds: string[] = [];
+    const priorityTriggeredIds: string[] = [];
     for (const r of priorityItems) {
         const stageRule = findStageRuleForReminder(r, schemaCatalog);
-        if (!stageRule) continue;
-        const prev = runtime.notifiedStages?.[r.id] ?? [];
-        const next = markStageNotified(prev, stageRule, r.daysLeft);
-        if (next !== prev) {
-            runtime.notifiedStages = { ...(runtime.notifiedStages ?? {}), [r.id]: next };
-            stageTriggeredIds.push(r.id);
+        if (stageRule) {
+            const prev = runtime.notifiedStages?.[r.id] ?? [];
+            const next = markStageNotified(prev, stageRule, r.daysLeft);
+            if (next !== prev) {
+                runtime.notifiedStages = { ...(runtime.notifiedStages ?? {}), [r.id]: next };
+                stageTriggeredIds.push(r.id);
+            }
+            continue;
+        }
+        const key = priorityReminderStateKey(r);
+        if (runtime.notifiedPriorityKeys?.[r.id] !== key) {
+            runtime.notifiedPriorityKeys = { ...(runtime.notifiedPriorityKeys ?? {}), [r.id]: key };
+            priorityTriggeredIds.push(r.id);
         }
     }
 
@@ -185,5 +211,6 @@ export function deliverPriorityReminderCard(
         cardId,
         itemCount: priorityItems.length,
         ...(stageTriggeredIds.length ? { stageTriggeredIds } : {}),
+        ...(priorityTriggeredIds.length ? { priorityTriggeredIds } : {}),
     };
 }

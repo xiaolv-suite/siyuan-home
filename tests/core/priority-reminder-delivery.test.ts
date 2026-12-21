@@ -202,4 +202,128 @@ describe("priority-reminder-delivery (重点到期卡片化通知引擎)", () =>
         expect(res.reason).toBe("no_priority_items");
         expect(cardSpy).not.toHaveBeenCalled();
     });
+
+    it("核心优先模块逾期/临期项按稳定状态键去重：跨心跳/重载不重复弹窗", () => {
+        const cardSpy = vi.spyOn(lvNotify, "card").mockReturnValue("card-dedup");
+        vi.spyOn(lvNotify, "isMutedToday").mockReturnValue(false);
+        const runtime = { planDates: {} } as unknown as HubRuntime;
+        const overdue: Reminder = {
+            id: "cert-1::certs.expiry",
+            moduleId: "certs",
+            ruleKey: "expiry",
+            rowId: "cert-1",
+            title: "居民身份证",
+            dueDate: "2026-11-02",
+            daysLeft: -1,
+            level: "overdue",
+        };
+        const args = {
+            reminders: [overdue],
+            settings: mockSettings,
+            runtime,
+            t,
+            onOpenReminders: vi.fn(),
+        };
+        const daytime = new Date("2026-11-03T10:00:00Z");
+
+        const first = deliverPriorityReminderCard(args, daytime);
+        expect(first.delivered).toBe(true);
+        expect(first.priorityTriggeredIds).toEqual([overdue.id]);
+        expect(runtime.notifiedPriorityKeys?.[overdue.id]).toBe("2026-11-02|overdue|overdue");
+        expect(cardSpy).toHaveBeenCalledTimes(1);
+
+        // 30 分钟心跳/重复全量扫描：同一状态不再弹窗
+        const second = deliverPriorityReminderCard(args, daytime);
+        expect(second.delivered).toBe(false);
+        expect(cardSpy).toHaveBeenCalledTimes(1);
+
+        // 重载：仅持久化运行态经 JSON 往返后仍不重复
+        const reloaded = JSON.parse(JSON.stringify(runtime)) as HubRuntime;
+        const third = deliverPriorityReminderCard({ ...args, runtime: reloaded }, daytime);
+        expect(third.delivered).toBe(false);
+        expect(cardSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it("核心优先项状态变化后仍能再次提醒（soon→overdue、到期日调整），同状态不重复", () => {
+        const cardSpy = vi.spyOn(lvNotify, "card").mockReturnValue("card-state");
+        vi.spyOn(lvNotify, "isMutedToday").mockReturnValue(false);
+        const runtime = { planDates: {} } as unknown as HubRuntime;
+        const soon: Reminder = {
+            id: "cert-2::certs.expiry",
+            moduleId: "certs",
+            ruleKey: "expiry",
+            rowId: "cert-2",
+            title: "驾驶证",
+            dueDate: "2026-11-05",
+            daysLeft: 2,
+            level: "soon",
+        };
+        const daytime = new Date("2026-11-03T10:00:00Z");
+        const send = (reminder: Reminder) =>
+            deliverPriorityReminderCard(
+                { reminders: [reminder], settings: mockSettings, runtime, t, onOpenReminders: vi.fn() },
+                daytime,
+            );
+
+        expect(send(soon).delivered).toBe(true);
+        expect(send(soon).delivered).toBe(false);
+        expect(cardSpy).toHaveBeenCalledTimes(1);
+
+        const overdue = { ...soon, daysLeft: -1, level: "overdue" as const };
+        expect(send(overdue).delivered).toBe(true);
+        expect(runtime.notifiedPriorityKeys?.[soon.id]).toBe("2026-11-05|overdue|overdue");
+        expect(send({ ...overdue, daysLeft: -2 }).delivered).toBe(false);
+        expect(cardSpy).toHaveBeenCalledTimes(2);
+
+        const rescheduled = { ...overdue, dueDate: "2026-11-01", daysLeft: -2 };
+        expect(send(rescheduled).delivered).toBe(true);
+        expect(runtime.notifiedPriorityKeys?.[soon.id]).toBe("2026-11-01|overdue|overdue");
+        expect(cardSpy).toHaveBeenCalledTimes(3);
+    });
+
+    it("带多段割点的核心优先项同样受 notifiedStages 去重，不再被紧急态绕过", () => {
+        const cardSpy = vi.spyOn(lvNotify, "card").mockReturnValue("card-stage");
+        vi.spyOn(lvNotify, "isMutedToday").mockReturnValue(false);
+        const runtime = { planDates: {} } as unknown as HubRuntime;
+        const schemaCatalog = {
+            vehicles: { reminders: [{ key: "inspection", field: "inspection_due", leadDays: 60, leadStages: [60, 30, 7] }] },
+        } as any;
+        const inspection: Reminder = {
+            id: "v1::vehicles.inspection",
+            moduleId: "vehicles",
+            ruleKey: "inspection",
+            rowId: "v1",
+            title: "车辆年检",
+            dueDate: "2026-11-08",
+            daysLeft: 5,
+            level: "soon",
+        };
+        const args = {
+            reminders: [inspection],
+            settings: mockSettings,
+            runtime,
+            schemaCatalog,
+            t,
+            onOpenReminders: vi.fn(),
+        };
+        const daytime = new Date("2026-11-03T10:00:00Z");
+
+        expect(deliverPriorityReminderCard(args, daytime).delivered).toBe(true);
+        expect(runtime.notifiedStages?.[inspection.id]).toEqual([7]);
+        expect(runtime.notifiedPriorityKeys?.[inspection.id]).toBeUndefined();
+        expect(deliverPriorityReminderCard(args, daytime).delivered).toBe(false);
+        // 逾期仍在 [60,30,7] 的最后一个段位，不因 isUrgent 绕过 notifiedStages 重复弹窗
+        expect(
+            deliverPriorityReminderCard(
+                { ...args, reminders: [{ ...inspection, daysLeft: -1, level: "overdue" }] },
+                daytime,
+            ).delivered,
+        ).toBe(false);
+        expect(cardSpy).toHaveBeenCalledTimes(1);
+
+        // 续期/完成后清理 notifiedStages 后，新任务可再次提醒
+        delete runtime.notifiedStages![inspection.id];
+        expect(deliverPriorityReminderCard(args, daytime).delivered).toBe(true);
+        expect(cardSpy).toHaveBeenCalledTimes(2);
+    });
 });

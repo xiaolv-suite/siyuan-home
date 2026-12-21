@@ -213,6 +213,7 @@ export function complete(plugin: Plugin, r: Reminder, year = new Date().getFullY
             rt.handled[r.id] = rec;
         }
         if (rt.notifiedStages?.[r.id]) delete rt.notifiedStages[r.id];
+        if (rt.notifiedPriorityKeys?.[r.id]) delete rt.notifiedPriorityKeys[r.id];
         // 29 组月度完成率：按月计数（restore 不递减——"恢复 ≠ 取消完成事实"）
         const monthKey = rec.at.slice(0, 7);
         rt.monthlyCompletions = { ...(rt.monthlyCompletions ?? {}), [monthKey]: (rt.monthlyCompletions?.[monthKey] ?? 0) + 1 };
@@ -227,6 +228,7 @@ export function restore(plugin: Plugin, reminderId: string) {
         delete rt.handledYear[reminderId];
         delete rt.handledUntil[reminderId];
         if (rt.notifiedStages?.[reminderId]) delete rt.notifiedStages[reminderId];
+        if (rt.notifiedPriorityKeys?.[reminderId]) delete rt.notifiedPriorityKeys[reminderId];
         const memoId = reminderId.startsWith("adhoc::") ? reminderId.slice("adhoc::".length) : undefined;
         if (memoId) {
             const m = rt.memos.find((m) => m.id === memoId);
@@ -314,6 +316,7 @@ export async function renew(
             delete rt.handledUntil[r.id];
             delete rt.handledYear[r.id];
             if (rt.notifiedStages?.[r.id]) delete rt.notifiedStages[r.id];
+            if (rt.notifiedPriorityKeys?.[r.id]) delete rt.notifiedPriorityKeys[r.id];
             rt.renewHistory[r.rowId] = [
                 ...(rt.renewHistory[r.rowId] ?? []),
                 { from: r.dueDate, to: newDueISO, at: new Date().toISOString() },

@@ -49,6 +49,38 @@ export * from "./provision-adoption";
 const moduleProvisionFlight = createKeyedSingleFlight();
 
 /**
+ * SiYuan 3.9 新建笔记本后索引异步就绪：立即 createDocWithMd 可能返回
+ * `document metadata is not ready` / `indexUnavailable`（文档尚未创建，可安全重试）。
+ * 仅对这些确定未落盘的瞬态错误短退避重试；网络丢响应/409 仍走下方回读与自愈后缀路径。
+ */
+const CREATE_DOC_RETRY_DELAYS_MS = [200, 400, 800, 1600] as const;
+const CREATE_DOC_TRANSIENT_RE = /metadata(?:\s+is)?\s+not\s+ready|indexUnavailable|index\s+(?:is\s+)?(?:not\s+ready|unavailable)/i;
+
+function isCreateDocTransientError(error: unknown): boolean {
+    return CREATE_DOC_TRANSIENT_RE.test(errText(error));
+}
+
+async function createDocWithTransientRetry(
+    notebookId: string,
+    hpath: string,
+    markdown: string,
+    options: Parameters<typeof createDocWithMd>[3],
+): Promise<string> {
+    let lastError: unknown;
+    for (let attempt = 0; attempt <= CREATE_DOC_RETRY_DELAYS_MS.length; attempt++) {
+        try {
+            return await createDocWithMd(notebookId, hpath, markdown, options);
+        } catch (error) {
+            lastError = error;
+            const delay = CREATE_DOC_RETRY_DELAYS_MS[attempt];
+            if (delay === undefined || !isCreateDocTransientError(error)) throw error;
+            await new Promise((resolve) => setTimeout(resolve, delay));
+        }
+    }
+    throw lastError;
+}
+
+/**
  * D07 错误分类（保守方向：宁可不重建，不误重建）：
  * - 网络层异常 / malformed envelope（TypeError、code=-1 且非"找不到"消息）→ 瞬态，不重建；
  * - 内核非 -1 错误码，或内核明确返回 "not found/不存在" → 文档缺失，走重建。
@@ -246,7 +278,7 @@ async function provisionModuleInner(
         let docId: string;
         const docHeaderMarkdown = `# ${titleI18n}\n\n> 🏠 **小驴管家 · ${titleI18n}台账**\n> 💡 快捷直达：按 \`Ctrl+Alt+H\` 可在任意界面随时呼出管家面板；下方为思源原生属性视图数据库（AttributeView），支持直接编辑、增减行与双向同步。\n\n`;
         try {
-            docId = await createDocWithMd(notebookId, hpath, docHeaderMarkdown, {
+            docId = await createDocWithTransientRetry(notebookId, hpath, docHeaderMarkdown, {
                 idempotencyKey: `provision:doc:${moduleId}:${notebookId}:${hpath}`,
                 retries: 0,
             });
@@ -263,7 +295,7 @@ async function provisionModuleInner(
                 const errStr = String(error);
                 if (errStr.includes("409") || errStr.includes("exist") || errStr.includes("conflict")) {
                     const fallbackHPath = `${hpath}_${Date.now().toString(36)}`;
-                    docId = await createDocWithMd(notebookId, fallbackHPath, docHeaderMarkdown, { retries: 1 });
+                    docId = await createDocWithTransientRetry(notebookId, fallbackHPath, docHeaderMarkdown, { retries: 1 });
                 } else {
                     throw error;
                 }

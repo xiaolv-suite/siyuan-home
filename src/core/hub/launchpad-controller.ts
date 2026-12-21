@@ -394,12 +394,22 @@ export class LaunchpadController {
         } else {
             homeNotify(this.plugin.i18nText("wiz.provisioningBase"), 3000, "info");
         }
-        const provisioning = await this.plugin.ensureCoreLedgers();
+        let provisioning = await this.plugin.ensureCoreLedgers();
         if (!this.plugin.settings.dbRefs?.members?.avId) {
             try {
                 await this.plugin.repairModule("members");
             } catch {
                 /* soft */
+            }
+        }
+        // 首启新建笔记本/成员台账失败会级联导致其余模块 relation 列 deferred；members 修复后重跑一轮建库补齐，
+        // 并用重跑后的最新报告生成下方 toast/诊断，避免旧报告把已修复的 members 和待补列一起误报。
+        if (provisioning.issues.length > 0 && this.plugin.settings.dbRefs?.members?.avId) {
+            try {
+                const repaired = await this.plugin.ensureCoreLedgers();
+                if (repaired && Array.isArray(repaired.issues)) provisioning = repaired;
+            } catch {
+                /* 保留首轮报告，诊断仍可从 settings.dbRefs 查看 */
             }
         }
         if (shouldInitMembers) {

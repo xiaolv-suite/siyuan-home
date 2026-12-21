@@ -1,3 +1,15 @@
+## v2026.12.34 - 2026-12-21
+
+### 生态 2026.12.34 · 移动端交付与质量收口：对比度 / 提醒对账 / 续期 / 首启建库（本仓管家）
+
+> 承接 v2026.12.33。本版完成 12.34 收口版管家修复：WP2 对比度、WP4 提醒去重/续期回滚/生命周期守卫、WP5 首启建库可靠性；不改用户 Markdown，桌面 1440×900 与共享 kit 不变。
+
+- **WP2 对比度**：设计系统普通文本与占位符对比度抬升至 ≥4.5:1（12 处 token/颜色）；新增 `tests/core/topic158-contrast.test.ts` 锁定阈值。
+- **WP4 提醒去重与对账诊断**：高优逾期提醒稳定去重；`notifiedPriorityKeys` 纳入 runtime store、成员迁移映射与续期清理；新增 `src/core/sync-reconcile-diagnostics.ts` 与诊断记录，sync 对账失败可定位。
+- **WP4 续期回滚与生命周期守卫**：续期失败回滚真实 AV 原日期并撤回日记事件（日记墓碑）；补齐 onload 早退、`doctor-check-cleanup`、bootstrap 幂等与卸载生命周期守卫。
+- **WP5 首启建库**：思源 3.9 新建笔记本 `createDocWithMd` 元数据/索引瞬态失败按 200/400/800/1600ms 退避重试（共 5 次尝试）；members 修复后按最新报告二次 `ensureCoreLedgers` 补齐 relation 列并用最新报告提示；新增 `tests/core/topic158-home-first-provision.test.ts`（2 项）。
+- **验证**：`pnpm check`、`pnpm test`（2530 passed / 1 skipped，346 files passed + 1 skipped）、`pnpm build`、预算门禁、`pnpm smoke`、`verify:loader` 见发版记录。
+
 ## v2026.12.33 - 2026-12-20
 
 ### 生态 2026.12.33 · 移动端空间与密度规范 v1（第一批：人脉/管家/闪卡/雷切，本仓管家）

@@ -1,4 +1,4 @@
-> **Production Readiness**: **v2026.12.33** is guarded by the full automated test suite and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
+> **Production Readiness**: **v2026.12.34** is guarded by the full automated test suite and strict isolated SiYuan browser E2E verification. Community feedback and feature requests are welcome in QQ Group **871707735**.
 
 <div align="center">
 
@@ -10,8 +10,8 @@
 **Private Family Archive · Member-Centric Perspective · Fact-Derived Expiry Reminders · Closed-Loop Action Workflow**
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.33-blue)](./CHANGELOG.md)
-[![Tests](https://img.shields.io/badge/tests-2%2C507%20passed-brightgreen)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.34-blue)](./CHANGELOG.md)
+[![Tests](https://img.shields.io/badge/tests-2%2C530%20passed-brightgreen)](./CHANGELOG.md)
 [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
 
@@ -26,6 +26,18 @@
 </div>
 
 ---
+
+## 🚀 What's New in v2026.12.34 (Mobile Delivery & Quality Wrap-up: Contrast / Reminder Reconciliation / Renewal / First-run Provisioning)
+
+> Follows v2026.12.33. This release lands the 12.34 wrap-up fixes for Lv Home: WP2 contrast, WP4 reminder dedup/renewal rollback/lifecycle guards, and WP5 first-run provisioning reliability; user Markdown is unchanged; desktop 1440×900 and shared kit are untouched.
+
+### Highlights in v2026.12.34
+
+- **WP2 contrast**: normal text and placeholder contrast raised to ≥4.5:1 across 12 design-system entries; added `tests/core/topic158-contrast.test.ts` locking the 4.5:1 threshold.
+- **WP4 reminder dedup & sync diagnostics**: stable dedup for high-priority overdue reminders, with `notifiedPriorityKeys` covered by runtime store, member-migration remap and renewal cleanup; added sync reconciliation failure diagnostics (`sync-reconcile-diagnostics`).
+- **WP4 renewal rollback & lifecycle guards**: failed renewal rolls back real AV due dates and withdraws diary events; onload early-return, Doctor cleanup, bootstrap idempotence and unload lifecycle guards hardened.
+- **WP5 first-run provisioning**: 5-attempt backoff retry for transient SiYuan 3.9 notebook `createDocWithMd` metadata/index failures; second `ensureCoreLedgers` pass after members repair backfills relation columns and uses the latest report; added `tests/core/topic158-home-first-provision.test.ts`.
+- **Verification**: `pnpm check`, `pnpm test` (2530 passed / 1 skipped), `pnpm build`, budget gates and `pnpm smoke` per release record.
 
 ## 🚀 What's New in v2026.12.33 (Mobile Space & Density Spec v1)
 

@@ -1,3 +1,23 @@
+# v2026.12.34 · 小驴管家 移动端交付与质量收口：对比度 / 提醒对账 / 续期 / 首启建库（发版说明草稿）
+
+> **草稿说明（2026-12-21）**：本文件顶部为 v2026.12.34 发布说明草稿（本地候选，未发布、未 push、未打 tag）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.33 及更早发布记录保留在下文。
+
+## 本版摘要
+
+- **对比度**：设计系统普通文本与占位符对比度抬升至 ≥4.5:1（12 处），新增 `tests/core/topic158-contrast.test.ts`。
+- **提醒去重与对账诊断**：高优逾期提醒稳定去重；`notifiedPriorityKeys` 纳入 runtime store / 成员迁移映射 / 续期清理；新增 sync 对账失败诊断。
+- **续期回滚与生命周期守卫**：续期失败回滚真实 AV 原日期并撤回日记事件；补齐 onload 早退、Doctor 清理、bootstrap 幂等与卸载守卫。
+- **首启建库**：思源 3.9 首启新建笔记本元数据/索引瞬态失败退避重试；members 修复后二次建库补齐 relation 列并用最新报告提示。
+- **范围边界**：不改用户 Markdown；桌面 1440×900 与共享 kit 不变。
+
+## 验证口径与构建产物
+
+- 验证：`pnpm check`、`pnpm test`、`pnpm build`、预算门禁与 `pnpm smoke` 结果以发版记录/CI 为准。
+- 本地 Windows 构建（2026-12-21）：待构建回填（见随后 `chore(build)` 提交）。
+- 发布构建：以 `v2026.12.34` tag 的 GitHub Actions Linux Release 资产为准；实际 `package.zip` 尺寸/SHA-256 与 sidecar 由发版负责人在 Release 后统一回写。
+
+---
+
 # v2026.12.33 · 小驴管家 移动端空间与密度规范 v1（发版说明草稿）
 
 > **草稿说明（2026-12-20）**：本文件顶部为 v2026.12.33 发布说明草稿（本地候选，未发布、未 push、未打 tag）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.32 及更早发布记录保留在下文。

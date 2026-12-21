@@ -472,7 +472,8 @@ export function createMemberMigrationHost(plugin: Plugin): MemberMigrationHost {
             const maps = [
                 runtime.snoozed, runtime.snoozeCounts, runtime.decomposedReminders, runtime.planDates,
                 runtime.muted, runtime.handledYear, runtime.handledUntil, runtime.handled,
-                runtime.notifiedStages, runtime.expiringAlertDates, runtime.renewHistory, runtime.favorSyncs,
+                runtime.notifiedStages, runtime.notifiedPriorityKeys,
+                runtime.expiringAlertDates, runtime.renewHistory, runtime.favorSyncs,
             ];
             return maps.reduce((sum, map) => sum + Object.keys(map ?? {}).length, 0);
         },

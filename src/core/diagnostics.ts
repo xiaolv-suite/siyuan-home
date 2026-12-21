@@ -11,6 +11,7 @@ export interface DiagnosticInput {
         errors: { moduleId: string; message: string }[];
         ledgers: { id: string; provisioned: boolean; provisional: boolean; columns: number; error?: string }[];
         contracts: string[];
+        syncReconcileErrors?: { stage: string; at?: string; message: string }[];
     };
     enabledModules: string[];
     platform: string;
@@ -33,6 +34,11 @@ export function buildDiagnosticPackage(input: DiagnosticInput) {
         })),
         // 内核端点消息（低敏但可能含块 ID）→ 截断；确认框已声明该残余风险
         scanErrors: input.diag.errors.map((e) => ({ moduleId: e.moduleId, message: String(e.message ?? "").slice(0, MSG_MAX) })),
+        syncReconcileErrors: (input.diag.syncReconcileErrors ?? []).map((e) => ({
+            stage: String(e.stage ?? "").slice(0, 120),
+            at: String(e.at ?? "").slice(0, 40),
+            message: String(e.message ?? "").slice(0, MSG_MAX),
+        })),
         schemaIssues: [...input.diag.contracts],
     };
 }

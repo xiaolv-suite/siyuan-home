@@ -37,7 +37,7 @@ export const HANDLED_KEEP_DAYS = 30;
 export function cleanupRowRuntimeData(rt: HubRuntime, rowId: string): boolean {
     let dirty = false;
     const prefix = `${rowId}::`;
-    for (const map of [rt.handled, rt.handledYear, rt.handledUntil, rt.snoozed, rt.muted, rt.snoozeCounts ?? {}, rt.planDates ?? {}, rt.notifiedStages ?? {}]) {
+    for (const map of [rt.handled, rt.handledYear, rt.handledUntil, rt.snoozed, rt.muted, rt.snoozeCounts ?? {}, rt.planDates ?? {}, rt.notifiedStages ?? {}, rt.notifiedPriorityKeys ?? {}]) {
         for (const key of Object.keys(map)) {
             if (key.startsWith(prefix)) { delete map[key]; dirty = true; }
         }

@@ -36,6 +36,7 @@ function runtime(): HubRuntime {
         handledYear: {},
         handledUntil: {},
         handled: {},
+        notifiedPriorityKeys: { "old-1::certs.expiry": "2026-12-01|soon|active" },
         renewHistory: { "old-1": [{ from: "a", to: "b", at: "x" }] },
         memos: [],
         pinnedReminderIds: ["old-1::certs.expiry", "adhoc::memo"],
@@ -50,6 +51,8 @@ describe("IdRemapTable · hub-runtime", () => {
         const first = remapRuntime(runtime(), REMAP);
         expect(first.runtime.snoozed["new-1::certs.expiry"]).toBe("2026-12-20");
         expect(first.runtime.snoozed["old-1::certs.expiry"]).toBeUndefined();
+        expect(first.runtime.notifiedPriorityKeys?.["new-1::certs.expiry"]).toBe("2026-12-01|soon|active");
+        expect(first.runtime.notifiedPriorityKeys?.["old-1::certs.expiry"]).toBeUndefined();
         expect(first.runtime.pinnedReminderIds).toEqual(["new-1::certs.expiry", "adhoc::memo"]);
         expect(first.runtime.filterMemberId).toBe("new-1");
         expect(first.runtime.hubMemberId).toBe("new-1");

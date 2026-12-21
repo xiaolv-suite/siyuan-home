@@ -39,6 +39,7 @@ import {
     withDailyNoteLock,
 } from "@/libs/lv-notice-kit";
 import { isRegisteredEcosystemNotebook } from "./ecosystem-notebooks";
+import { recordSyncReconcileFailure } from "./sync-reconcile-diagnostics";
 
 export const CUSTOM_IAL_NAME_REGEX = /^custom-[a-z][a-z0-9-]*$/;
 export const DEFAULT_SQL_PAGE_SIZE = 100;
@@ -1524,7 +1525,9 @@ export async function flushShardQueue(
                     outboxEntryKey({ deviceId: bucket.deviceId, shardMonth: bucket.shardMonth, record: item.record }),
                 ),
             );
-            await removePendingShardOutboxEntries(bucket.transport, bucket.storagePrefix, flushedKeys).catch(() => undefined);
+            await removePendingShardOutboxEntries(bucket.transport, bucket.storagePrefix, flushedKeys).catch((err) => {
+                recordSyncReconcileFailure("diary.flush.remove-outbox", err, { shardPath });
+            });
             items.forEach((item, idx) => {
                 item.resolve({
                     shardPath: res.shardPath,
@@ -1561,7 +1564,9 @@ export async function flushShardQueue(
                             bucket.transport,
                             bucket.storagePrefix,
                             immediateOutbox,
-                        ).catch(() => undefined);
+                        ).catch((err) => {
+                            recordSyncReconcileFailure("diary.flush.append-outbox", err, { shardPath, retryCount: bucket.retryCount });
+                        });
                     }
                     nonRetryableItems.forEach((item) => item.reject(err));
                 }
@@ -1576,7 +1581,9 @@ export async function flushShardQueue(
                             bucket.transport,
                             bucket.storagePrefix,
                             toOutboxEntries(retryableItems, bucket.retryCount),
-                        ).catch(() => undefined);
+                        ).catch((err) => {
+                            recordSyncReconcileFailure("diary.flush.append-outbox", err, { shardPath, retryCount: bucket.retryCount });
+                        });
                     } else if (bucket.retryCount < DIARY_SHARD_MAX_RETRIES) {
                         bucket.retryCount += 1;
                         bucket.items.unshift(...retryableItems);
@@ -1594,7 +1601,9 @@ export async function flushShardQueue(
                             bucket.transport,
                             bucket.storagePrefix,
                             toOutboxEntries(retryableItems, bucket.retryCount),
-                        ).catch(() => undefined);
+                        ).catch((err) => {
+                            recordSyncReconcileFailure("diary.flush.append-outbox", err, { shardPath, retryCount: bucket.retryCount });
+                        });
                     } else {
                         bucket.pausedAfterExhaustion = true;
                         bucket.items.unshift(...retryableItems);
@@ -1603,7 +1612,9 @@ export async function flushShardQueue(
                             bucket.transport,
                             bucket.storagePrefix,
                             toOutboxEntries(retryableItems, bucket.retryCount),
-                        ).catch(() => undefined);
+                        ).catch((err) => {
+                            recordSyncReconcileFailure("diary.flush.append-outbox", err, { shardPath, retryCount: bucket.retryCount });
+                        });
                         retryableItems.forEach((item) => item.reject(err));
                     }
                 } else if (bucket.items.length === 0) {
@@ -1797,7 +1808,13 @@ export async function drainPendingShardOutbox(
                 transport,
                 group.storagePrefix,
                 group.entries.map((e) => ({ deviceId: group.deviceId, record: e.record })),
-            ).catch(() => undefined);
+            ).catch((err) => {
+                recordSyncReconcileFailure("diary.drain.commit-applied", err, { key: gKey });
+                summary.errors.push({
+                    key: gKey,
+                    error: err instanceof Error ? err.message : String(err),
+                });
+            });
 
             for (const entry of group.entries) {
                 drainedKeys.add(outboxEntryKey(entry));
@@ -3274,7 +3291,9 @@ export async function recordHighFrequencyDiaryEvent(
             .then(async () => {
                 await commitAppliedRevisionsToReconcileState(transport, HOME_STORAGE_PREFIX, [
                     { deviceId, record: shardRecord },
-                ]).catch(() => undefined);
+                ]).catch((err) => {
+                    recordSyncReconcileFailure("diary.record-hf.commit-applied", err, { eventId, deviceId, shardMonth });
+                });
             })
             .catch((err) => {
                 console.warn("[LvHome] 写月分片合并防抖落盘失败（已转存 Durable Outbox，未提交 appliedRevisions）:", err);
@@ -3294,7 +3313,9 @@ export async function recordHighFrequencyDiaryEvent(
         }
         await commitAppliedRevisionsToReconcileState(transport, HOME_STORAGE_PREFIX, [
             { deviceId, record: shardRecord },
-        ]).catch(() => undefined);
+        ]).catch((err) => {
+            recordSyncReconcileFailure("diary.record-hf.commit-applied", err, { eventId, deviceId, shardMonth });
+        });
     }
 
     return {

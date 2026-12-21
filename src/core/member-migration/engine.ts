@@ -1222,6 +1222,7 @@ function countRuntimeStaleKeys(runtime: HubRuntime, remaps: IdRemapEntry[]): num
         runtime.handledUntil,
         runtime.handled,
         runtime.notifiedStages ?? {},
+        runtime.notifiedPriorityKeys ?? {},
         runtime.expiringAlertDates ?? {},
         runtime.renewHistory,
         runtime.favorSyncs ?? {},

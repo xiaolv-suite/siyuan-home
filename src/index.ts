@@ -37,6 +37,7 @@ import { saveRuntime, semanticRuntimeFingerprint } from "@/core/hub/runtime-stor
 import { createSingleFlightUntilStable } from "@/core/single-flight";
 import { initPluginBootstrap } from "@/core/hub/plugin-bootstrap";
 import { formatUserKernelError } from "@/core/siyuan-transport";
+import { getSyncReconcileFailures, recordSyncReconcileFailure } from "@/core/sync-reconcile-diagnostics";
 import { clearHomeBridgeCallerProof, initHomeBridgeCallerProof } from "@/core/bridge-caller-proof";
 import { isWithinSelfWriteWindow } from "@/core/self-write-guard";
 import { registerHomeEnwire } from "@/core/encrypted-notebook";
@@ -445,6 +446,7 @@ export default class LvHomePlugin extends Plugin {
             }
             if (reason === "sync") {
                 // sync 模式下检查设备写月分片自愈对账、冲突副本重放与本设备分片安全压缩
+                // HM-A-13：各步失败写入可诊断记录（getDiagnostics/诊断包可读）并保留不阻断主流程的兜底。
                 try {
                     const {
                         compactAllOwnDeviceShards,
@@ -471,46 +473,96 @@ export default class LvHomePlugin extends Plugin {
                         });
                         return docId;
                     };
-                    await drainPendingShardOutbox(transport, {
-                        storagePrefix: HOME_STORAGE_PREFIX,
-                    }).catch(() => undefined);
-                    await withDocLock(`reconcile-shard:${deviceId}:${shardMonth}`, async () => { const state = await loadReconcileState(transport, HOME_STORAGE_PREFIX, { autoBackfillOnMissing: false }); const res = await reconcileDeviceShard(state, transport, {
-                        storagePrefix: HOME_STORAGE_PREFIX,
-                        deviceId,
-                        shardMonth,
-                        ensureDiaryDoc,
-                    });
-                    const discovered = await discoverAllDeviceShards(transport, HOME_STORAGE_PREFIX).catch(() => ({ shards: [], conflictFiles: [] }));
-                    let extraChanged = false;
-                    for (const s of discovered.shards) {
-                        if (s.deviceId === deviceId && s.shardMonth === shardMonth) continue;
-                        const subRes = await reconcileDeviceShard(state, transport, {
+                    try {
+                        const drainSummary = await drainPendingShardOutbox(transport, {
                             storagePrefix: HOME_STORAGE_PREFIX,
-                            deviceId: s.deviceId,
-                            shardMonth: s.shardMonth,
+                        });
+                        for (const entry of drainSummary?.errors ?? []) {
+                            recordSyncReconcileFailure("sync.drain-outbox", entry.error, {
+                                key: String(entry.key ?? ""),
+                            });
+                        }
+                    } catch (err) {
+                        recordSyncReconcileFailure("sync.drain-outbox", err);
+                    }
+                    try {
+                        await withDocLock(`reconcile-shard:${deviceId}:${shardMonth}`, async () => { const state = await loadReconcileState(transport, HOME_STORAGE_PREFIX, { autoBackfillOnMissing: false }); const res = await reconcileDeviceShard(state, transport, {
+                            storagePrefix: HOME_STORAGE_PREFIX,
+                            deviceId,
+                            shardMonth,
                             ensureDiaryDoc,
-                        }).catch(() => null);
-                        if (subRes && (!subRes.skippedUnchanged || subRes.processed > 0)) extraChanged = true;
+                        });
+                            let discovered: Awaited<ReturnType<typeof discoverAllDeviceShards>> = { shards: [], conflictFiles: [] };
+                            try {
+                                discovered = await discoverAllDeviceShards(transport, HOME_STORAGE_PREFIX);
+                            } catch (err) {
+                                recordSyncReconcileFailure("sync.discover-shards", err);
+                            }
+                            let extraChanged = false;
+                            for (const s of discovered.shards) {
+                                if (s.deviceId === deviceId && s.shardMonth === shardMonth) continue;
+                                try {
+                                    const subRes = await reconcileDeviceShard(state, transport, {
+                                        storagePrefix: HOME_STORAGE_PREFIX,
+                                        deviceId: s.deviceId,
+                                        shardMonth: s.shardMonth,
+                                        ensureDiaryDoc,
+                                    });
+                                    if (subRes && (!subRes.skippedUnchanged || subRes.processed > 0)) extraChanged = true;
+                                } catch (err) {
+                                    recordSyncReconcileFailure("sync.reconcile-subdevice", err, {
+                                        deviceId: s.deviceId,
+                                        shardMonth: s.shardMonth,
+                                    });
+                                }
+                            }
+                            let conflictSummary: Awaited<ReturnType<typeof scanAndReplayShardConflictCopies>> | null = null;
+                            try {
+                                conflictSummary = await scanAndReplayShardConflictCopies(state, transport, {
+                                    storagePrefix: HOME_STORAGE_PREFIX,
+                                    ownDeviceId: deviceId,
+                                    ensureDiaryDoc,
+                                    persistCheckpoint: async (s) => {
+                                        await saveReconcileState(transport, HOME_STORAGE_PREFIX, s);
+                                    },
+                                });
+                            } catch (err) {
+                                recordSyncReconcileFailure("sync.replay-conflict-copies", err);
+                            }
+                            if (conflictSummary) {
+                                for (const entry of conflictSummary.errors ?? []) {
+                                    recordSyncReconcileFailure("sync.replay-conflict-copies", entry.error, {
+                                        file: String(entry.file ?? ""),
+                                    });
+                                }
+                                if (conflictSummary.replayedEvents > 0 || conflictSummary.conflictsQueued > 0) {
+                                    extraChanged = true;
+                                }
+                            }
+                            try {
+                                await compactAllOwnDeviceShards(transport, {
+                                    storagePrefix: HOME_STORAGE_PREFIX,
+                                    ownDeviceId: deviceId,
+                                });
+                            } catch (err) {
+                                recordSyncReconcileFailure("sync.compact-own-shards", err, { deviceId, shardMonth });
+                            }
+                            if (!res.skippedUnchanged || res.processed > 0 || extraChanged || state.conflictQueue.length > 0) {
+                                try {
+                                    await saveReconcileState(transport, HOME_STORAGE_PREFIX, state);
+                                } catch (err) {
+                                    recordSyncReconcileFailure("sync.save-reconcile-state", err, { deviceId, shardMonth });
+                                }
+                            }
+                        }).catch((err) => {
+                            recordSyncReconcileFailure("sync.reconcile-shard", err, { deviceId, shardMonth });
+                        });
+                    } catch (err) {
+                        recordSyncReconcileFailure("sync.with-doc-lock", err, { deviceId, shardMonth });
                     }
-                    const conflictSummary = await scanAndReplayShardConflictCopies(state, transport, {
-                        storagePrefix: HOME_STORAGE_PREFIX,
-                        ownDeviceId: deviceId,
-                        ensureDiaryDoc,
-                        persistCheckpoint: async (s) => {
-                            await saveReconcileState(transport, HOME_STORAGE_PREFIX, s);
-                        },
-                    }).catch(() => null);
-                    if (conflictSummary && (conflictSummary.replayedEvents > 0 || conflictSummary.conflictsQueued > 0)) {
-                        extraChanged = true;
-                    }
-                    await compactAllOwnDeviceShards(transport, {
-                        storagePrefix: HOME_STORAGE_PREFIX,
-                        ownDeviceId: deviceId,
-                    }).catch(() => undefined);
-                    if (!res.skippedUnchanged || res.processed > 0 || extraChanged || state.conflictQueue.length > 0) {
-                        await saveReconcileState(transport, HOME_STORAGE_PREFIX, state);
-                    } }).catch(() => undefined);
-                } catch { /* soft sync reconcile */ }
+                } catch (err) {
+                    recordSyncReconcileFailure("sync", err);
+                }
             }
             // 仅 runtime 变化（且不是外部 sync/overwrite）只刷新内存/界面，不强制全量扫描；
             // 全量扫描只留给 settings 变更或明确的外部同步，避免自写回响再次触发扫描链。
@@ -617,7 +669,12 @@ export default class LvHomePlugin extends Plugin {
     runLifeHealthAudit() { return this.launchpadController.runLifeHealthAudit(); }
     registerLaunchpadEntry() { this.launchpadController.registerLaunchpadEntry(); }
     searchHomeItems(keyword: string): LvSearchResultItem[] { return this.launchpadController.searchHomeItems(keyword); }
-    getDiagnostics() { return this.launchpadController.getDiagnostics(); }
+    getDiagnostics() {
+        return {
+            ...this.launchpadController.getDiagnostics(),
+            syncReconcileErrors: getSyncReconcileFailures(),
+        };
+    }
 
     mountPanel(element: HTMLElement) {
         const inst = mount(TabPanel, { target: element, props: { plugin: this } });

@@ -142,6 +142,7 @@ function load(name, window = {}, extra = {}) {
         require: (id) => id === './lv-safe-mode' ? {} : (id === './lv-secret-host' ? loadLvSecretHostStub() : require(id)),
         __dirname: path.dirname(file),
         __filename: file,
+        URL, URLSearchParams, TextEncoder, TextDecoder,
         setTimeout(fn, ms) { const timer = setTimeout(() => { timers.delete(timer); fn(); }, ms); timers.add(timer); return timer; },
         clearTimeout(timer) { timers.delete(timer); clearTimeout(timer); },
         CustomEvent: class { constructor(type, opts) { this.type = type; this.detail = opts?.detail; } },
@@ -2898,7 +2899,12 @@ test('DL2-GLUE: Svelte 5 胶水指令 (use:lvxAction / use:lvxAutoRoot) 与四�
 });
 
 test('ECO-035: Universal block type morphing engine (extractCoreMarkdown/BLOCK_MORPH_TARGETS/morphBlockTypeTo/openBlockTypeMorphPicker)', async () => {
-    const c = load('lv-notice-kit.ts');
+    const kernelMock = {
+        fetchSyncPost: async (endpoint) => endpoint === '/api/notebook/lsNotebooks'
+            ? { code: 0, msg: '', data: { notebooks: [] } }
+            : { code: 0, msg: '', data: [{ box: 'nb-plain' }] },
+    };
+    const c = load('lv-notice-kit.ts', { __LV_HOST_API__: kernelMock }, { __LV_HOST_API__: kernelMock });
     try {
         const {
             BLOCK_MORPH_TARGETS,
@@ -4190,7 +4196,7 @@ test('KIT-09/10/11/04/05 共享运行时与安全收口契约', async (t) => {
         }
     });
 
-    await t.test('KIT-04: 原生 snackbar 先投递后隐藏（post receipt）与升级文案收窄', async () => {
+    await t.test('KIT-04: 原生 snackbar 静默留档保留原样显示与升级文案收窄', async () => {
         const observers = [];
         class MockMutationObserver {
             constructor(cb) { this.cb = cb; this.disconnected = false; observers.push(this); }
@@ -4272,18 +4278,29 @@ test('KIT-09/10/11/04/05 共享运行时与安全收口契约', async (t) => {
 
             const errSnack = makeSnack('SQL 查询语法错误', true);
             msgObs.cb([{ type: 'childList', addedNodes: [errSnack] }]);
-            assert.equal(errSnack.style.display, 'none', 'visible replacement hides native error snackbar');
+            assert.notEqual(errSnack.style.display, 'none', 'native error snackbar stays visible; notice hub archives silently');
+            const errHist = c.api.lvNotify.getHistory().find((x) => x.message === 'SQL 查询语法错误');
+            assert.ok(errHist, 'native error snackbar archived');
+            assert.equal(errHist.category, 'siyuan-error');
+            assert.equal(errHist.source, '思源原生');
+            assert.equal(errHist.level, 'error');
+            assert.equal(errHist.read, false);
 
             c.api.setLvEcosystemToggles({ noticeCenter: false });
             const errSnackHidden = makeSnack('通知中心关闭时的原生错误', true);
             msgObs.cb([{ type: 'childList', addedNodes: [errSnackHidden] }]);
-            assert.notEqual(errSnackHidden.style.display, 'none', 'post rejected by noticeCenter must leave native snackbar visible');
+            assert.notEqual(errSnackHidden.style.display, 'none', 'noticeCenter=false still leaves native snackbar visible');
+            const silentArchived = c.api.lvNotify.getHistory().find((x) => x.message === '通知中心关闭时的原生错误');
+            assert.ok(silentArchived, 'mode silent still archives when noticeCenter=false');
+            assert.equal(silentArchived.read, false);
             c.api.setLvEcosystemToggles({ noticeCenter: true });
 
             const upgSnack = makeSnack('可升级到 3.1.2', false);
             msgObs.cb([{ type: 'childList', addedNodes: [upgSnack] }]);
-            assert.equal(upgSnack.style.display, 'none', 'explicit upgrade text is recognized and hidden');
+            assert.notEqual(upgSnack.style.display, 'none', 'upgrade native snackbar stays visible');
             assert.equal(c.api.lvNotify.getHistory()[0].category, 'siyuan-upgrade');
+            assert.equal(c.api.lvNotify.getHistory()[0].source, '思源官方');
+            assert.equal(c.api.lvNotify.getHistory()[0].read, false);
 
             const falsePos = makeSnack('Please update the table', false);
             msgObs.cb([{ type: 'childList', addedNodes: [falsePos] }]);
@@ -4369,7 +4386,12 @@ test('KIT-09/10/11/04/05 共享运行时与安全收口契约', async (t) => {
         } finally { c.close(); }
 
         // C. 压缩块源码契约：默认显式 true 守门 + 删除自动 .click() 代点 + 只可恢复隐藏
-        const compassSrc = fs.readFileSync(path.join(repo, 'public', 'lv-kit-compass.js'), 'utf8');
+        const compassAssetPath = [
+            path.join(repo, 'public', 'lv-kit-compass.js'),
+            path.join(__dirname, 'dist-chunks', 'lv-kit-compass.js'),
+        ].find((p) => fs.existsSync(p));
+        assert.ok(compassAssetPath, 'lv-kit-compass.js asset must exist (public or root dist-chunks)');
+        const compassSrc = fs.readFileSync(compassAssetPath, 'utf8');
         assert.equal(compassSrc.includes('[data-tm-penalty-action="close"]'), false, 'auto-click penality close selector must be gone');
         assert.equal(compassSrc.includes('.tm-calendar-reminder-close'), false, 'auto-click reminder close selector must be gone');
         assert.equal(compassSrc.includes('externalModalHarmonizer!==!1'), false, 'default-unless-false guards replaced');

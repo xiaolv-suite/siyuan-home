@@ -68,6 +68,8 @@ export interface SecretWriteOptions {
     applyLocalCache?: boolean;
     /** 允许诊断中记录的操作来源/用途，不含任何值 */
     purpose?: string;
+    /** 可选绑定目标槽位的 allowedHosts；未传保持旧行为/旧字段不动 */
+    allowedHosts?: string[];
 }
 
 export interface SecretReadOptions {
@@ -182,7 +184,13 @@ function itemName(it: Record<string, unknown>): string {
     return typeof n === "string" ? n : String(n ?? "");
 }
 
-function mergeTargetSlots(freshItems: Array<Record<string, unknown>>, updates: Record<string, string>): Array<Record<string, unknown>> {
+function normalizeAllowedHosts(raw: unknown): string[] | null {
+    if (!Array.isArray(raw) || raw.length < 1 || raw.length > 8) return null;
+    const list = raw.map((v) => (typeof v === "string" ? v.trim().toLowerCase() : ""));
+    return list.every((h) => !h.includes("..") && /^(?:[a-z0-9.-]{1,253}|\[[0-9a-f:]+\])$/.test(h)) ? list : null;
+}
+
+function mergeTargetSlots(freshItems: Array<Record<string, unknown>>, updates: Record<string, string>, allowedHosts?: string[]): Array<Record<string, unknown>> {
     const targetSlots = Object.keys(updates);
     let result = freshItems.map((it) => ({ ...it }));
     for (const slot of targetSlots) {
@@ -203,7 +211,7 @@ function mergeTargetSlots(freshItems: Array<Record<string, unknown>>, updates: R
                 }
                 if (replaced) continue; // 防御性去重：同名旧槽只保留一份
                 replaced = true;
-                const updated: Record<string, unknown> = { ...it, value: rawValue };
+                const updated: Record<string, unknown> = { ...it, value: rawValue, ...(allowedHosts ? { allowedHosts } : {}) };
                 if (!("name" in it) && "key" in it) {
                     updated.key = slot;
                 } else {
@@ -213,7 +221,7 @@ function mergeTargetSlots(freshItems: Array<Record<string, unknown>>, updates: R
             }
             result = next;
         } else {
-            result.push({ name: slot, value: rawValue });
+            result.push({ name: slot, value: rawValue, ...(allowedHosts ? { allowedHosts } : {}) });
         }
     }
     return result;
@@ -249,7 +257,8 @@ function nonTargetSlotsUnchanged(
 
 function verifyTargetSlots(
     readbackItems: Array<Record<string, unknown>>,
-    updates: Record<string, string>
+    updates: Record<string, string>,
+    allowedHosts?: string[]
 ): SecretWriteReason | null {
     for (const [slot, rawValue] of Object.entries(updates)) {
         const expected = String(rawValue);
@@ -260,6 +269,7 @@ function verifyTargetSlots(
         }
         if (matches.length !== 1) return "secret_readback_mismatch";
         if (String(matches[0]?.value ?? "") !== expected) return "secret_readback_mismatch";
+        if (allowedHosts && stableStringify(matches[0]?.allowedHosts) !== stableStringify(allowedHosts)) return "secret_readback_mismatch";
     }
     return null;
 }
@@ -573,6 +583,8 @@ function createService(): LvSecretHostService {
             if (!updates || typeof updates !== "object" || Array.isArray(updates)) {
                 return finish({ ok: false, persisted: false, reason: "invalid_value" });
             }
+            const allowedHosts = options.allowedHosts === undefined ? undefined : normalizeAllowedHosts(options.allowedHosts);
+            if (allowedHosts === null) return finish({ ok: false, persisted: false, reason: "invalid_value", slots });
             for (const slot of slots) {
                 if (typeof slot !== "string" || !slot || !state.allowedSlots.has(slot)) {
                     return finish({ ok: false, persisted: false, reason: "invalid_slot", slots: [String(slot)] });
@@ -602,7 +614,7 @@ function createService(): LvSecretHostService {
                         const freshErr = fresh as { reason?: SecretWriteReason; readOnly?: boolean };
                         return { ok: false, persisted: false, reason: freshErr.reason || "secrets_read_failed", ...(freshErr.readOnly ? { readOnlyFallback: true } : {}), slots };
                     }
-                    const nextItems = mergeTargetSlots((fresh as { items: Array<Record<string, unknown>> }).items, updates);
+                    const nextItems = mergeTargetSlots((fresh as { items: Array<Record<string, unknown>> }).items, updates, allowedHosts);
                     const post = await postSetSecrets(fetchFn, nextItems, timeoutMs);
                     if (!post.ok) {
                         const postErr = post as { reason?: SecretWriteReason; readOnly?: boolean };
@@ -614,7 +626,7 @@ function createService(): LvSecretHostService {
                         if (!verifyRead.ok) return { ok: false, persisted: false, reason: "secret_unverified", slots };
                         readbackItems = (verifyRead as { items: Array<Record<string, unknown>> }).items;
                     }
-                    const targetError = verifyTargetSlots(readbackItems, updates);
+                    const targetError = verifyTargetSlots(readbackItems, updates, allowedHosts);
                     if (targetError) {
                         return { ok: false, persisted: false, reason: targetError, verified: false, slots };
                     }

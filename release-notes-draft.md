@@ -1,3 +1,21 @@
+# v2026.12.36 · 小驴管家 八仓统一发版：批次 0 共享底座安全热修与通知修复（发版说明草稿）
+
+> **草稿说明（2026-12-22）**：本文件顶部为 v2026.12.36 发布说明草稿（本地候选，未发布、未 push、未打 tag）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.34 及更早发布记录保留在下文。
+
+## 本版摘要
+
+- **共享底座批次 0 安全热修**：vault 兼容 2026↔2027 跨年联合备份，分片读错 fail-closed 不清空整月、多行/坏行隔离 quarantine，备份/恢复文案诚实说明无损、确认框 fail-closed；reconcile 日志目录空壳清理去掉 300 篇截断、≤250 分批核验、删除前逐篇严格空壳复验、SQL 异常 fail-closed；AI 官方 ID 精确白名单、缓存源隔离、secret 写入 fail-closed、Tier2 Key allowedHosts 绑定与 URL/私网/重定向/路径穿越校验，ai-hub 外链仅 http(s)、公共池 expectedOrigin 实际外发绑定；罗盘确认/输入框 z-index fallback 1350、Enter 仅输入/确认提交。
+- **通知修复**：思源官方/第三方 `#message` 右上角 snackbar 保留原样显示，小驴通知中心静默归档，error/升级未读；思源筛选纳入官方/升级/错误；第三方提醒弹窗仅在回执可见时收拢。
+- **范围边界**：不改用户 Markdown；桌面 1440×900 布局与预算 JSON 不变。
+
+## 验证口径与构建产物
+
+- 验证：`pnpm check`、`pnpm test`、`pnpm build`、预算门禁与 `pnpm smoke` 结果以发版记录/CI 为准。
+- 本地 Windows 构建（2026-12-22）：待构建回填（见随后 `chore(build)` 提交）。
+- 发布构建：以 `v2026.12.36` tag 的 GitHub Actions Linux Release 资产为准；实际 `package.zip` 尺寸/SHA-256 与 sidecar 由发版负责人在 Release 后统一回写。
+
+---
+
 # v2026.12.34 · 小驴管家 移动端交付与质量收口：对比度 / 提醒对账 / 续期 / 首启建库（发版说明草稿）
 
 > **草稿说明（2026-12-21）**：本文件顶部为 v2026.12.34 发布说明草稿（本地候选，未发布、未 push、未打 tag）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.33 及更早发布记录保留在下文。

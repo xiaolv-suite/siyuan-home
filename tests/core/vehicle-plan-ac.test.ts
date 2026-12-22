@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
+import { installLvKitEncryptionFixture } from "../helpers/lv-kit-encryption-fixture";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { VEHICLES_SCHEMA } from "@/core/schema";
@@ -236,6 +237,7 @@ describe("老板 msg#3880：汽车台账与快速记录方案 A + 方案 C 联�
     });
 
     it("方案 A2-自由随手记关联车辆：日记块自动带 custom-lv-module='vehicles'、custom-lv-target 与 #车辆，并同步写入车辆流水", async () => {
+        installLvKitEncryptionFixture();
         const files = new Map<string, string>();
         const blocks = new Map<string, { dom: string; attrs: Record<string, string> }>();
 

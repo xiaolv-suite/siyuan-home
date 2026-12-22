@@ -23,6 +23,7 @@ import {
 import { findLedgerDoc } from "@/core/provision-common";
 import { discoverAndAdoptAllLedgers } from "@/core/provision-adoption";
 import { saveQuickFuelingRecord } from "@/core/quick-event-saver";
+import { installLvKitEncryptionFixture } from "../helpers/lv-kit-encryption-fixture";
 
 function todayIso(): string {
     const d = new Date();
@@ -287,6 +288,7 @@ describe("小驴管家 P0/P1 数据安全止血回归测试", () => {
     });
 
     it("P1-5b: appendMemoToDailyNote 移除 insertBlock 失败/未知后的根末尾 appendBlock 回退，未确认 fail-closed 返回 ok=false", async () => {
+        installLvKitEncryptionFixture();
         const rootContentAppends: any[] = [];
         const zoneBlocks: any[] = [];
         const today = todayIso();

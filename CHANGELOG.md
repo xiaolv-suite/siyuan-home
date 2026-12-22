@@ -1,3 +1,13 @@
+## v2026.12.36 - 2026-12-22
+
+### 生态 2026.12.36 · 八仓统一发版：批次 0 共享底座安全热修与通知修复（本仓管家）
+
+> 承接 v2026.12.34。本版回归八仓统一 CalVer `2026.12.36`，落地批次 0 共享底座安全热修与思源通知中心收发修复；不改用户 Markdown，桌面 1440×900 布局与预算 JSON 不变。
+
+- **共享底座批次 0 安全热修**：vault 兼容 2026↔2027 跨年联合备份，分片读错 fail-closed 不清空整月、多行/坏行隔离 quarantine，备份/恢复文案诚实说明无损、确认框 fail-closed；reconcile 日志目录空壳清理去掉 300 篇截断，改为 ≤250 分批核验、删除前逐篇严格空壳复验、SQL 异常 fail-closed；AI 官方 ID 精确白名单、缓存源隔离、secret 写入 fail-closed、Tier2 Key allowedHosts 绑定与 URL/私网/重定向/路径穿越校验，ai-hub 外链仅 http(s)、公共池 expectedOrigin 实际外发绑定；罗盘确认/输入框 z-index fallback 1350、Enter 仅输入/确认提交。
+- **通知修复**：思源官方/第三方 `#message` 右上角 snackbar 保留原样显示，小驴通知中心静默归档（不再隐藏原生或替代胶囊），error/升级未读；思源筛选纳入官方/升级/错误；第三方提醒弹窗仅在回执可见时收拢。
+- **验证**：`pnpm check`、`pnpm test`、`pnpm build`、`pnpm smoke`、`verify:loader`、`check-bundle-budget` 与 `bazaar-release-preflight` 结果见 `docs/CURRENT-STATUS.md`。
+
 ## v2026.12.34 - 2026-12-21
 
 ### 生态 2026.12.34 · 移动端交付与质量收口：对比度 / 提醒对账 / 续期 / 首启建库（本仓管家）

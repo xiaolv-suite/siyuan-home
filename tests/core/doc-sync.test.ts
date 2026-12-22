@@ -15,6 +15,7 @@ import {
 } from "@/core/doc-sync";
 import { setTransport } from "@/core/siyuan";
 import { projectRowLogActivities } from "@/core/activity";
+import { installLvKitEncryptionFixture } from "../helpers/lv-kit-encryption-fixture";
 
 describe("doc-sync (LifeLog 标准语法、年/月/日倒序可折叠大纲与思源文档同步契约)", () => {
     afterEach(() => {
@@ -450,6 +451,7 @@ describe("doc-sync (LifeLog 标准语法、年/月/日倒序可折叠大纲与�
     });
 
     it("回归（P1）：未初始化当日日记时 appendMemoToDailyNote 自动探测开放笔记本传 { notebook }，绝不空参调用报 Field [notebook] is required", async () => {
+        installLvKitEncryptionFixture();
         vi.useFakeTimers({ toFake: ["Date"] });
         vi.setSystemTime(new Date(2026, 11, 1, 10, 0, 0));
         try {

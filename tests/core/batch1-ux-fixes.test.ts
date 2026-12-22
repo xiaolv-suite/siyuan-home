@@ -14,6 +14,7 @@ import {
 } from "@/core/reminders-view-model";
 import { openLedgerDetailDrawer } from "@/core/ledger-detail-drawer";
 import type { Reminder } from "@/types";
+import { installLvKitEncryptionFixture } from "../helpers/lv-kit-encryption-fixture";
 
 function createDomEnvironment() {
     class MockElement {
@@ -175,6 +176,7 @@ describe("Batch 1 小驴管家 5 项用户体验与缺陷回归守卫", () => {
     });
 
     it("[Batch1-1 & 4] 油电删改同步清理日记块、维保编辑不留重复僵尸日记块，且顶部全寿命费用总览实时刷新", async () => {
+        installLvKitEncryptionFixture();
         const dom = createDomEnvironment();
         const originalDoc = (globalThis as any).document;
         const origInput = (globalThis as any).HTMLInputElement;

@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { installLvKitEncryptionFixture } from "../helpers/lv-kit-encryption-fixture";
 import {
     appendShardRecord,
     clearPendingShardQueues,
@@ -856,6 +857,7 @@ describe("Wave 1B · 小驴管家写月分片升级与高 ROI 体验", () => {
     });
 
     it("12. Durable Outbox 跨重启恢复 + 延迟提交 appliedRevisions（未落盘绝不提前标已应用）", async () => {
+        installLvKitEncryptionFixture();
         vi.useFakeTimers();
         try {
             const base = makeMemoryShardTransport();
@@ -1098,6 +1100,7 @@ describe("Wave 1B · 小驴管家写月分片升级与高 ROI 体验", () => {
     });
 
     it("14. immediate: true 写失败同样落入 Durable Outbox 且不提交 appliedRevisions，重启后可恢复", async () => {
+        installLvKitEncryptionFixture();
         const base = makeMemoryShardTransport();
         let outboxRaw: string | null = null;
         setShardOutboxAdapter({
@@ -1224,6 +1227,7 @@ describe("Wave 1B · 小驴管家写月分片升级与高 ROI 体验", () => {
     });
 
     it("15. immediate:true 写失败且 Outbox readRaw 挂起期间触发 pagehide 快照，不漏事件且重启完整恢复", async () => {
+        installLvKitEncryptionFixture();
         const base = makeMemoryShardTransport();
         vi.stubGlobal("localStorage", (() => {
             const kv = new Map<string, string>();

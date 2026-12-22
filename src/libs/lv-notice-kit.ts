@@ -572,10 +572,10 @@ class LvAiPolicyBlockedErrorImpl extends Error {
     constructor(code: LvAiPolicyBlockCode, pluginId = "", channel = "", message?: string) {
         const defaultMsg =
             code === "ai_siyuan_only"
-                ? "已开启「仅允许思源本体 AI」隐私保护，已拦截外部 AI 外发请求"
+                ? "仅允许思源本体 AI"
                 : code === "ai_shared_key_denied"
-                ? `插件「${pluginId || "未知"}」未被授权读取生态共享 AI Key`
-                : "外部 AI 目标域名与预检确认不一致，已拦截潜在漂移外发";
+                ? "未授权共享 AI Key"
+                : "目标域名不一致";
         super(message || defaultMsg);
         this.name = "LvAiPolicyBlockedError"; this.code = code; this.pluginId = pluginId; this.channel = channel;
     }
@@ -615,7 +615,6 @@ export function normalizeLvPluginId(source?: string | null): string {
     const raw = String(source || "").trim().toLowerCase();
     if (!raw) return "";
     if (SOURCE_ALIAS_MAP[raw]) return SOURCE_ALIAS_MAP[raw]!;
-    for (const [k, v] of Object.entries(SOURCE_ALIAS_MAP)) if (raw.includes(k)) return v;
     return raw;
 }
 
@@ -625,8 +624,10 @@ export function resolveLvAiDestinationLabel(ctx: { channel?: string; endpoint?: 
     const ch = String(ctx?.channel || "").trim().toLowerCase();
     const rawUrl = String(ctx?.url || ctx?.endpoint || "").trim();
     let origin = "", hostname = "", pathname = "";
-    if (rawUrl.startsWith("/") && !rawUrl.startsWith("//")) pathname = rawUrl;
-    else if (rawUrl) { try { const u = new URL(rawUrl); origin = u.origin; hostname = u.hostname; pathname = u.pathname; } catch { /* ignore */ } }
+    if (rawUrl.startsWith("/") && !rawUrl.startsWith("//")) {
+        try { pathname = decodeURIComponent(rawUrl); } catch { /* ignore */ }
+        if (/[\\?#]|\.\.|%(?:2e|5c)/i.test(pathname)) pathname = "";
+    } else if (rawUrl) { try { const u = new URL(rawUrl); origin = u.origin; hostname = u.hostname; pathname = u.pathname; } catch { /* ignore */ } }
     if (ch === "rule_fallback") return { kind: "rule_fallback", label: "本地离线规则", hostname: "local", origin: "" };
     if (((ch === "siyuan" || ch === "siyuan_editor" || ch === "siyuan_legacy") && (!rawUrl || (!origin && pathname.startsWith("/api/ai/")))) || (!ch && !origin && pathname.startsWith("/api/ai/"))) {
         return { kind: "siyuan", label: "思源内置 AI", hostname: "siyuan-kernel", origin: "" };
@@ -695,7 +696,7 @@ export function setLvEcosystemToggles(patch: Partial<LvEcosystemToggles>): LvEco
 function isLvPluginSharedKeyAllowed(source?: string | null): boolean {
     const t = getLvEcosystemToggles(); const pid = normalizeLvPluginId(source);
     // KIT-08：本地/独立加载默认拒绝；空/未知/非白名单来源必须显式为 true 才允许。
-    if (!pid) return false;
+    if (!pid || !(LV_ECOSYSTEM_PLUGIN_IDS as readonly string[]).includes(pid)) return false;
     return t.aiSharedKeyAllowedPlugins[pid] === true;
 }
 
@@ -848,7 +849,7 @@ async function loadEncryptedNotebookMap(): Promise<Map<string, string>> {
         try {
             const res = await lvKernelPost("/api/notebook/lsNotebooks", {});
             const list = res?.code === 0 && isArr((res as any)?.data?.notebooks) ? (res as any).data.notebooks : null;
-            if (!list) return encryptedNotebookCache.map ?? new Map<string, string>();
+            if (!list) throw 0;
             const next = new Map<string, string>();
             for (const nb of list) {
                 const id = String(nb?.id ?? "").trim();
@@ -861,9 +862,6 @@ async function loadEncryptedNotebookMap(): Promise<Map<string, string>> {
             encryptedNotebookCache.map = next;
             encryptedNotebookCache.at = Date.now();
             return next;
-        } catch {
-            // 内核不可达 / 3.8 无加密字段：fail-open，保持旧行为。
-            return encryptedNotebookCache.map ?? new Map<string, string>();
         } finally {
             encryptedNotebookCache.pending = null;
         }
@@ -874,19 +872,19 @@ async function loadEncryptedNotebookMap(): Promise<Map<string, string>> {
 
 /**
  * OPT-00 写入口统一守卫：命中加密本立即抛 `EncryptedNotebookError`（可被 `isEncryptedNotebookError` 识别）；
- * 3.8 / 内核 IO 异常 fail-open，避免误伤普通本。只读，不写任何数据。
+ * 3.8 内核 IO/查询异常 fail-open，3.9+ 及版本未知时 fail-closed。只读，不写任何数据。
  */
 export async function assertLvEncryptedWriteTarget(target: LvEncryptedWriteTarget | null | undefined): Promise<void> {
     const action = String(target?.action ?? "").trim() || "写入";
     let notebookID = String(target?.notebookID ?? "").trim();
     try {
-        if (!notebookID && target?.docId) {
-            const docId = String(target.docId).trim();
+        if (!notebookID) {
+            const docId = String(target?.docId ?? "").trim();
             if (!docId) return;
             const res = await lvKernelPost("/api/query/sql", { stmt: `SELECT box FROM blocks WHERE id='${escapeSql(docId)}' LIMIT 1` });
             notebookID = res?.code === 0 && isArr(res.data) ? String(res.data[0]?.box ?? "").trim() : "";
+            if (!notebookID) throw 0;
         }
-        if (!notebookID) return;
         const map = await loadEncryptedNotebookMap();
         const name = map.get(notebookID);
         if (!name) return;
@@ -896,8 +894,9 @@ export async function assertLvEncryptedWriteTarget(target: LvEncryptedWriteTarge
         (err as any).notebookIDs = [notebookID];
         throw err;
     } catch (err) {
-        if (err && isObj(err) && (err as any).name === "EncryptedNotebookError") throw err;
-        // IO 异常不得误伤普通本：放行交给内核兜底。
+        if ((err as any)?.name === "EncryptedNotebookError") throw err;
+        if (/^3\.8(?:\.|$)/.test((globalThis as any).siyuan?.config?.system?.kernelVersion)) return;
+        throw Object.assign(Error("无法确认加密笔记本状态，已阻止写入"), { name: "EncryptedNotebookError" });
     }
 }
 
@@ -2327,26 +2326,23 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
             const UPGRADE_RE = /(?:发现|检测到|推送|发布)?新版本(?:可用|已发布|上线)?|可升级(?:到|至)?\s*v?\d|升级到\s*v?\d+(?:\.\d+)+|新版(?:本)?\s*v?\d|(?:version|update)\s+v?\d+\.\d+(?:\.\d+)?/i;
             const isUpg = !isSync && UPGRADE_RE.test(text);
             const effErr = err && !isSync, pid = mkNid("sy_native");
-            let posted = true;
-            let receipt: LvNoticePostResult | void = undefined;
+            const source = isUpg ? "思源官方" : "思源原生";
+            const category = isUpg ? "siyuan-upgrade" : (isSync ? "siyuan-sync-transient" : (effErr ? "siyuan-error" : "siyuan-native"));
+            const level = effErr ? "error" : "info";
+            let accepted = false;
             try {
-                receipt = hub.post({
-                    id: pid, mode: (effErr || isUpg) ? "capsule" : (isNoise ? "silent" : "capsule"),
-                    duration: isUpg ? 8000 : (effErr ? 4200 : 3500),
-                    source: isUpg ? "思源官方" : "思源原生",
-                    category: isUpg ? "siyuan-upgrade" : (isSync ? "siyuan-sync-transient" : (effErr ? "siyuan-error" : "siyuan-native")),
-                    title: isUpg ? "🎉 发现思源新版本" : (isSync ? "思源同步提示" : (effErr ? "思源异常" : undefined)),
-                    message: text, level: effErr ? "error" : "info", createdAt: Date.now(), repeatCount: 1,
+                // 原生/第三方通知保留右上角原样显示；小驴通知中心仅静默归档留档，不再隐藏原生 snackbar
+                const receipt = hub.post({
+                    id: pid, mode: "silent", source, category,
+                    message: text, level, createdAt: Date.now(), repeatCount: 1,
                     read: !effErr && !isUpg, archive: isNoise ? false : undefined,
-                });
-            } catch { posted = false; }
-            const replacementVisible = posted && (receipt && typeof receipt === "object" ? receipt.visible === true : true);
-            // KIT-04：先投递，只有替代通知确认可见时才隐藏原生 snackbar；被静音/关闭/专注静默时保留原生可见
-            if ((effErr || isUpg) && replacementVisible && el.style) {
-                try { el.style.display = "none"; } catch { /* ignore */ }
-            }
-            const top = historyList[0];
-            nativeSnackbarToPacketId.set(el, top?.message === text ? top.id : pid);
+                }) as LvNoticePostResult | undefined;
+                accepted = receipt?.accepted !== false;
+            } catch { /* ignore */ }
+            const archived = accepted && (!isNoise || effErr);
+            const top = archived ? historyList[0] : null;
+            const actual = top && top.message === text && top.source === source && (top.level || "info") === level && (top.category || "") === category ? top : null;
+            nativeSnackbarToPacketId.set(el, actual?.id || pid);
         } catch { /* ignore */ }
     };
 
@@ -4604,7 +4600,7 @@ function scheduleBallIdle(ball: HTMLElement, pos: LvBallPosition): void {
 }
 
 function buildMobileBallButton(): boolean {
-    const _ballDblHint = "双击悬浮球：极速直达 LifeLog"; void _ballDblHint;
+    // 双击悬浮球：极速直达 LifeLog
     if (!DOC || !document.body || !getLvEcosystemToggles().launchpad) return false;
     ensureStyles();
     const existing = document.getElementById(MOBILE_BALL_ID);
@@ -6181,6 +6177,7 @@ export async function lvAiPost(
     payload: Record<string, unknown>,
     options?: { signal?: AbortSignal; timeoutMs?: number }
 ): Promise<{ code: number; msg: string; data?: any }> {
+    assertLvAiChannelAllowed({ endpoint, url: payload.url as string });
     const endAiWait = beginLvAiWaitSession();
     const timeoutMs = options?.timeoutMs ?? 90000;
     const ctrl = new AbortController();
@@ -6196,6 +6193,7 @@ export async function lvAiPost(
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(payload),
             signal: ctrl.signal,
+            redirect: "error",
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return await res.json();

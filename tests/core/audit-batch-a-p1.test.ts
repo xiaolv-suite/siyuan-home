@@ -15,6 +15,7 @@ import {
 import { openLedgerDetailDrawer } from "@/core/ledger-detail-drawer";
 import { beginInlineEdit } from "@/core/inline-edit";
 import { discoverAndAdoptAllLedgers } from "@/core/provision-adoption";
+import { installLvKitEncryptionFixture } from "../helpers/lv-kit-encryption-fixture";
 
 vi.mock("@/panels/tab-panel.svelte", () => ({ default: class MockTabPanel {} }));
 vi.mock("@/panels/settings.svelte", () => ({ default: class MockSettingsPanel {} }));
@@ -152,7 +153,7 @@ describe("Batch A 独立审核 7 项 P1 缺陷全链路回归守卫", () => {
         };
 
         setTransport(kernelHandler as any);
-        (globalThis as any).fetchSyncPost = kernelHandler;
+        installLvKitEncryptionFixture(kernelHandler);
 
         // 注册真实 onload 相同的惰性同步加载器
         setRowLogSyncLoader(() => import("@/core/doc-sync"));

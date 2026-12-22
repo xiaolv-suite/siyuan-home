@@ -15,6 +15,7 @@ import {
 } from "@/core/diary-envelope";
 import { projectDiaryActivities, computeNetExpenseTotal } from "@/core/activity";
 import { setTransport } from "@/core/siyuan";
+import { installLvKitEncryptionFixture } from "../helpers/lv-kit-encryption-fixture";
 
 function makeMemoryDiaryTransport() {
     const blocks = new Map<string, { id: string; rootId: string; dom: string; text: string; attrs: Record<string, string> }>();
@@ -594,6 +595,7 @@ describe("diary-envelope v2：DOM 原子写、Fail-Closed、分片 Tombstone 自
     });
 
     it("8. 回归（R10-B）：reconcileDeviceShard upsert 与 patch 补写分支均先走 ensureXiaolvDiaryZone 落入折叠区，不裸调根末尾 appendBlock", async () => {
+        installLvKitEncryptionFixture();
         const blocks = new Map<string, { id: string; rootId: string; type?: string; subType?: string; dom: string; text: string; attrs: Record<string, string>; afterId?: string }>();
         const files = new Map<string, string>();
         const insertedAfterIds: Array<{ previousID: string; blockId: string; op: string }> = [];
@@ -717,6 +719,7 @@ describe("diary-envelope v2：DOM 原子写、Fail-Closed、分片 Tombstone 自
     });
 
     it("9a. 回归（msg#4208 HOLD）：折叠区 insertBlock 拒绝时严禁降级根末尾 appendBlock，且不推进 processed/appliedRevisions/syncCursors", async () => {
+        installLvKitEncryptionFixture();
         const blocks = new Map<string, { id: string; rootId: string; type?: string; subType?: string; dom: string; text: string; attrs: Record<string, string> }>();
         const files = new Map<string, string>();
         const rejectedInserts: Array<{ previousID: string; data: string }> = [];
@@ -849,6 +852,7 @@ describe("diary-envelope v2：DOM 原子写、Fail-Closed、分片 Tombstone 自
     });
 
     it("9b. 回归（msg#4208 HOLD）：回执缺 ID 且区内无块时显式失败不落根；区内已成块时按事件核对复用不双写，且保留 useDiaryZone=false 传统路径", async () => {
+        installLvKitEncryptionFixture();
         const blocks = new Map<string, { id: string; rootId: string; type?: string; subType?: string; dom: string; text: string; attrs: Record<string, string> }>();
         const files = new Map<string, string>();
         const rootAppendedIds: string[] = [];

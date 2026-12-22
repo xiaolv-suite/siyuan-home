@@ -111,6 +111,7 @@ export interface PublicFreeConfig {
     enabled?: boolean;
     endpoint?: string;   // 默认 "https://text.pollinations.ai/"
     fallbackModel?: string;
+    expectedOrigin?: string;
 }
 
 export interface AiRouterConfig {
@@ -679,12 +680,12 @@ export function maskPiiText(text: string, options: PiiMaskOptions = DEFAULT_PII_
 
     // 3. 手机号码 (11 位)
     if (options.maskPhone) {
-        out = out.replace(/(?<!\d)(1[3-9]\d)(\d{4})(\d{4})(?!\d)/g, "$1****$3");
+        out = out.replace(/(^|[^\d])(1[3-9]\d)(\d{4})(\d{4})(?!\d)/g, "$1$2****$4");
     }
 
     // 4. 银行卡号 (16-19 位)
     if (options.maskBankCard) {
-        out = out.replace(/(?<!\d)([4-6]\d{3})\s?(\d{4})\s?(\d{4})\s?(\d{4,7})(?!\d)/g, "$1 **** **** [BANK_CARD]");
+        out = out.replace(/(^|[^\d])([4-6]\d{3})\s?(\d{4})\s?(\d{4})\s?(\d{4,7})(?!\d)/g, "$1$2 **** **** [BANK_CARD]");
     }
 
     // 5. 电子邮箱
@@ -790,10 +791,11 @@ export class AiResponseCache {
             preferredTier?: string;
             model?: string;
             allowPublicFree?: boolean;
+            source?: string;
         }
     ): string {
         const scope = options
-            ? `${options.preferredProvider || ""}|${options.preferredTier || ""}|${options.model || ""}|${options.allowPublicFree === undefined ? "" : String(options.allowPublicFree)}::`
+            ? `${options.preferredProvider || ""}|${options.preferredTier || ""}|${options.model || ""}|${options.allowPublicFree === undefined ? "" : String(options.allowPublicFree)}|${options.source || ""}::`
             : "";
         const str = `${taskType}::${scope}` + messages.map((m) => `${m.role}:${m.content}`).join("||");
         let hash = 2166136261;
@@ -1022,9 +1024,11 @@ function createBudgetGuard(maxTotalMs: number, externalSignal?: AbortSignal): {
     };
 }
 
+const BLOCKED_AI_HOST_RE = /^(localhost|0\.|10\.|127\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.|::1?$|::ffff:|f[cd]|fe[89ab]|ff)/;
+
 function isLocalEndpointHost(hostname: string): boolean {
     const h = String(hostname || "").trim().toLowerCase().replace(/^\[|\]$/g, "");
-    return h === "localhost" || h === "127.0.0.1" || h === "::1" || h === "0.0.0.0" || h.endsWith(".localhost") || h.endsWith(".local");
+    return h === "localhost" || h === "127.0.0.1" || h === "::1" || h === "0.0.0.0" || h.endsWith(".localhost") || h.endsWith(".local") || /^::ffff:7f00:/.test(h) || h === "::ffff:127.0.0.1";
 }
 
 function classifyRouteEgress(endpoint: string, fallback: AiRouteEgress = "third_party"): AiRouteEgress {
@@ -1033,12 +1037,19 @@ function classifyRouteEgress(endpoint: string, fallback: AiRouteEgress = "third_
     if (/^(local|rule|offline|inline):/i.test(raw)) return "local";
     try {
         const u = new URL(raw, "http://127.0.0.1");
-        if (isLocalEndpointHost(u.hostname)) return "local";
-        if (/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(u.hostname)) return "lan";
+        const h = u.hostname.replace(/^\[|\]$/g, "").toLowerCase();
+        if (isLocalEndpointHost(h)) return "local";
+        if (BLOCKED_AI_HOST_RE.test(h)) return "lan";
         return "third_party";
     } catch {
         return fallback;
     }
+}
+
+function statusText(status: number): string {
+    return status === 401 ? "认证失败" : status === 403 ? "权限拒绝" : status === 404 ? "接口不存在"
+        : status === 408 ? "请求超时" : status === 429 ? "请求过于频繁" : status >= 500 ? "服务端异常"
+        : status >= 400 ? "请求错误" : "异常响应";
 }
 
 function resolveUserCustomChatEndpoint(baseUrl?: string): string {
@@ -1404,7 +1415,6 @@ export class SiyuanAiProvider {
  */
 export const LV_AI_TIER2_SECRET_SLOT = "lv_ai_secret_tier2_apikey";
 let inMemoryTier2ApiKey = "";
-let secretWriteQueue: Promise<unknown> = Promise.resolve();
 let routerSecretHostSession: any = null;
 
 /** KIT-07/08 阶段1：写入统一委托 lv-secret-host 单写入口；宿主服务不可用时才走旧兼容路径。 */
@@ -1424,6 +1434,7 @@ async function getRouterSecretHostSession(): Promise<any | null> {
 }
 
 function resolveAiGateBridge(): {
+    normalizeLvPluginId?: (source?: string | null) => string;
     assertLvAiChannelAllowed: (ctx: {
         source?: string;
         pluginId?: string;
@@ -1456,95 +1467,61 @@ function resolveAiGateBridge(): {
         }
     } catch { /* fallback below */ }
 
-    const aliasMap: Record<string, string> = {
-        "打卡": "siyuan-checkin", "小驴打卡": "siyuan-checkin", "checkin": "siyuan-checkin", "siyuan-checkin": "siyuan-checkin",
-        "管家": "siyuan-home", "小驴管家": "siyuan-home", "home": "siyuan-home", "siyuan-home": "siyuan-home",
-        "人脉": "siyuan-contacts", "小驴人脉": "siyuan-contacts", "contacts": "siyuan-contacts", "siyuan-contacts": "siyuan-contacts",
-        "拾遗": "siyuan-glean", "小驴拾遗": "siyuan-glean", "glean": "siyuan-glean", "siyuan-glean": "siyuan-glean",
-        "闪卡": "siyuan-lv-cards", "小驴闪卡": "siyuan-lv-cards", "cards": "siyuan-lv-cards", "lv-cards": "siyuan-lv-cards", "siyuan-lv-cards": "siyuan-lv-cards",
-        "考试": "siyuan-exam", "小驴考试": "siyuan-exam", "exam": "siyuan-exam", "siyuan-exam": "siyuan-exam",
-        "常用": "xiaolv-common", "小驴常用": "xiaolv-common", "common": "xiaolv-common", "xiaolv-common": "xiaolv-common",
-        "雷切": "siyuan-speed-switch", "小驴雷切": "siyuan-speed-switch", "speed-switch": "siyuan-speed-switch", "raikiri": "siyuan-speed-switch", "leiqie": "siyuan-speed-switch", "siyuan-speed-switch": "siyuan-speed-switch",
-    };
-    const normalizePid = (src?: string | null): string => {
-        const s = String(src || "").trim().toLowerCase();
-        return aliasMap[s] || s;
-    };
-    const DEFAULT_ALLOWED_SHARED_KEY_PIDS = [
-        "siyuan-checkin", "siyuan-home", "siyuan-contacts", "siyuan-glean",
-        "siyuan-lv-cards", "siyuan-exam", "xiaolv-common", "siyuan-speed-switch",
-    ];
+    const normalizePid = (src?: string | null): string => String(src || "").trim().toLowerCase();
+
     const getToggles = () => {
-        const allowed: Record<string, boolean> = {};
-        for (const id of DEFAULT_ALLOWED_SHARED_KEY_PIDS) allowed[id] = true;
-        const ls = getSafeStorage();
+        const allowed: Record<string, boolean> = {
+            "siyuan-checkin": true, "siyuan-home": true, "siyuan-contacts": true, "siyuan-glean": true,
+            "siyuan-lv-cards": true, "siyuan-exam": true, "xiaolv-common": true, "siyuan-speed-switch": true,
+        };
+        let aiSiyuanOnly = false;
         try {
-            const raw = ls?.getItem("lv_ecosystem_toggles_v1");
-            const p = raw ? JSON.parse(raw) : null;
-            if (p?.aiSharedKeyAllowedPlugins && typeof p.aiSharedKeyAllowedPlugins === "object") {
-                for (const [k, v] of Object.entries(p.aiSharedKeyAllowedPlugins)) {
-                    if (typeof v === "boolean") {
-                        const pid = normalizePid(k) || k;
-                        allowed[pid] = v;
-                    }
+            const p = JSON.parse(getSafeStorage()?.getItem("lv_ecosystem_toggles_v1") || "null");
+            aiSiyuanOnly = p?.aiSiyuanOnly === true;
+            const m = p?.aiSharedKeyAllowedPlugins;
+            if (m && typeof m === "object") {
+                for (const [k, v] of Object.entries(m)) {
+                    const pid = normalizePid(k);
+                    if (typeof v === "boolean" && typeof allowed[pid] === "boolean") allowed[pid] = v;
                 }
             }
-            return {
-                aiSiyuanOnly: p?.aiSiyuanOnly === true,
-                aiSharedKeyAllowedPlugins: allowed,
-            };
-        } catch {
-            return { aiSiyuanOnly: false, aiSharedKeyAllowedPlugins: allowed };
-        }
+        } catch { /* ignore */ }
+        return { aiSiyuanOnly, aiSharedKeyAllowedPlugins: allowed };
     };
-    const isAllowed = (src?: string | null) => {
-        const pid = normalizePid(src);
-        // KIT-08：共享 Key 来源授权默认拒绝，未知/空 source 不得默认放行。
-        if (!pid) return false;
-        return getToggles().aiSharedKeyAllowedPlugins[pid] === true;
-    };
-    const isSafeSiyuanRelativeAiPath = (rawUrl?: string | null): boolean => {
-        const text = String(rawUrl || "").trim();
-        if (!text || !text.startsWith("/") || text.startsWith("//")) return false;
-        return text.startsWith("/api/ai/") && !text.includes("..") && !text.includes("\\");
-    };
-    const isSafeSiyuanChannel = (ch: string, rawUrl?: string | null): boolean => {
-        if (ch === "rule_fallback") return true;
-        const text = String(rawUrl || "").trim();
-        if (ch === "siyuan" || ch === "siyuan_editor" || ch === "siyuan_legacy") {
-            return !text || isSafeSiyuanRelativeAiPath(text);
-        }
-        return !ch && isSafeSiyuanRelativeAiPath(text);
+    const isAllowed = (src?: string | null) => getToggles().aiSharedKeyAllowedPlugins[normalizePid(src)] === true;
+    const safeRel = (raw?: string | null, aiOnly = true): boolean => {
+        try {
+            const s = decodeURIComponent(String(raw || "").trim());
+            return s.startsWith(aiOnly ? "/api/ai/" : "/api/") && !/[\\?#]|\.\.|%(?:2e|5c)/i.test(s);
+        } catch { return false; }
     };
     return {
+        normalizeLvPluginId: normalizePid,
         getLvEcosystemToggles: getToggles,
         isLvPluginSharedKeyAllowed: isAllowed,
         assertLvAiChannelAllowed: (ctx) => {
             const t = getToggles();
             const ch = String(ctx?.channel || "").trim().toLowerCase();
             const rawUrl = String(ctx?.url || ctx?.endpoint || "").trim();
-            const isSiyuan = isSafeSiyuanChannel(ch, rawUrl);
-            if (t.aiSiyuanOnly && !isSiyuan) {
-                const err = new Error("已开启「仅允许思源本体 AI」隐私保护，已拦截外部 AI 外发请求") as Error & { code?: string };
+            const siyuanCh = /^siyuan(_editor|_legacy)?$/.test(ch);
+            const isSiyuan = ch === "rule_fallback" || (siyuanCh ? !rawUrl || safeRel(rawUrl) : !ch && safeRel(rawUrl));
+            const deny = (code: string, msg: string): never => {
+                const err = new Error(msg) as Error & { code?: string };
                 err.name = "LvAiPolicyBlockedError";
-                err.code = "ai_siyuan_only";
+                err.code = code;
                 throw err;
-            }
-            if (ctx?.usesSharedKey && !isAllowed(ctx?.pluginId || ctx?.source)) {
-                const err = new Error("当前插件未被授权读取生态共享 AI Key") as Error & { code?: string };
-                err.name = "LvAiPolicyBlockedError";
-                err.code = "ai_shared_key_denied";
-                throw err;
-            }
+            };
+            if (t.aiSiyuanOnly && !isSiyuan) deny("ai_siyuan_only", "仅允许思源本体 AI");
+            if (ctx?.usesSharedKey && !isAllowed(ctx?.pluginId || ctx?.source)) deny("ai_shared_key_denied", "未授权共享 AI Key");
             if (ctx?.expectedOrigin && !isSiyuan && rawUrl) {
                 let actualOrigin = "";
                 try { actualOrigin = new URL(rawUrl).origin; } catch { /* ignore */ }
-                if (!actualOrigin || actualOrigin !== ctx.expectedOrigin) {
-                    const err = new Error("外部 AI 目标域名与预检确认不一致") as Error & { code?: string };
-                    err.name = "LvAiPolicyBlockedError";
-                    err.code = "ai_origin_mismatch";
-                    throw err;
-                }
+                if (!actualOrigin || actualOrigin !== ctx.expectedOrigin) deny("ai_origin_mismatch", "外部 AI 目标域名不一致");
+            }
+            if (siyuanCh) {
+                if (rawUrl && !safeRel(rawUrl)) deny("ai_endpoint_blocked", "AI 端点不安全");
+            } else if (!ch && rawUrl.startsWith("/") && !rawUrl.startsWith("//")) {
+                if (!safeRel(rawUrl, false)) deny("ai_endpoint_blocked", "AI 端点不安全");
             }
         },
     };
@@ -1620,12 +1597,18 @@ function isLvAiPolicyBlockedError(err: unknown): boolean {
     return getLvAiPolicyCode(err) !== null;
 }
 
+function resolveTier2AllowedHost(): string | null {
+    const c = loadAiRouterConfig()?.userCustom?.baseUrl;
+    const base = c === undefined ? "https://api.siliconflow.cn/v1" : typeof c === "string" ? c.trim() || "https://api.siliconflow.cn/v1" : "";
+    const m = /^https?:\/\/([^/@:?#\s]+|\[[0-9a-f:]+\])(?::\d+)?(?:\/|$)/i.exec(base);
+    return m ? m[1]!.toLowerCase() : null;
+}
+
 export async function saveTier2SecretToHost(
     value: string,
     fetchFunc?: typeof fetch
 ): Promise<{ ok: boolean; reason?: string; readOnlyFallback?: boolean }> {
     const trimmed = typeof value === "string" ? value.trim() : "";
-    inMemoryTier2ApiKey = trimmed;
     const w = typeof window !== "undefined" ? (window as any) : (typeof globalThis !== "undefined" ? (globalThis as any) : null);
     const isReadOnly =
         w?.siyuan?.isReadOnly === true ||
@@ -1639,77 +1622,31 @@ export async function saveTier2SecretToHost(
         return { ok: false, readOnlyFallback: true, reason: "fetch_unavailable" };
     }
     const hostSession = await getRouterSecretHostSession();
-    if (hostSession) {
-        try {
-            const res = await hostSession.saveSlots(
-                { [LV_AI_TIER2_SECRET_SLOT]: trimmed },
-                { fetch: fetchImpl, source: "lv-ai-router", reason: "save-tier2", timeoutMs: 10000 }
-            );
-            if (res?.ok) {
-                bumpRouterAiConfigEpoch("secret_updated", { slot: LV_AI_TIER2_SECRET_SLOT });
-                return { ok: true };
-            }
-            return {
-                ok: false,
-                reason: res?.reason || "secret_host_failed",
-                ...(res?.readOnlyFallback ? { readOnlyFallback: true } : {}),
-            };
-        } catch (err: any) {
-            return { ok: false, reason: err?.message || "secret_host_failed" };
-        }
+    if (!hostSession) {
+        return { ok: false, reason: "secret_host_unavailable" };
     }
-    const task = secretWriteQueue.catch(() => {}).then(async () => {
-        try {
-            const existingItems: Array<{ name: string; value: string; allowedHosts?: string[] | null }> = Array.isArray(w?.siyuan?.config?.secrets?.items)
-                ? w.siyuan.config.secrets.items.filter(Boolean).map((it: any) => ({
-                    name: it.name || it.key || "",
-                    value: String(it.value ?? ""),
-                    allowedHosts: it.allowedHosts ?? null,
-                }))
-                : [];
-            const idx = existingItems.findIndex((it) => it.name === LV_AI_TIER2_SECRET_SLOT);
-            const nextEntry = {
-                name: LV_AI_TIER2_SECRET_SLOT,
-                value: trimmed,
-                allowedHosts: idx >= 0 ? existingItems[idx]?.allowedHosts ?? null : null,
-            };
-            if (idx >= 0) existingItems[idx] = nextEntry;
-            else existingItems.push(nextEntry);
-
-            const resp = await fetchImpl("/api/setting/setSecrets", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ items: existingItems }),
-            });
-            if (resp.status === 401 || resp.status === 403) {
-                return { ok: false, readOnlyFallback: true, reason: `http_${resp.status}` };
-            }
-            if (!resp.ok) {
-                return { ok: false, reason: `http_${resp.status}` };
-            }
-            try {
-                const json = await resp.json();
-                if (typeof json?.code === "number" && json.code !== 0) {
-                    return { ok: false, reason: json.msg || `code_${json.code}` };
-                }
-                if (w?.siyuan?.config) {
-                    if (!w.siyuan.config.secrets) w.siyuan.config.secrets = { items: [] };
-                    w.siyuan.config.secrets.items = Array.isArray(json?.data?.items) ? json.data.items : existingItems;
-                }
-            } catch {
-                if (w?.siyuan?.config) {
-                    if (!w.siyuan.config.secrets) w.siyuan.config.secrets = { items: [] };
-                    w.siyuan.config.secrets.items = existingItems;
-                }
-            }
+    const allowedHost = resolveTier2AllowedHost();
+    if (!allowedHost) {
+        return { ok: false, reason: "invalid_allowed_hosts" };
+    }
+    try {
+        const res = await hostSession.saveSlots(
+            { [LV_AI_TIER2_SECRET_SLOT]: trimmed },
+            { fetch: fetchImpl, source: "lv-ai-router", reason: "save-tier2", timeoutMs: 10000, allowedHosts: [allowedHost] }
+        );
+        if (res?.ok) {
+            inMemoryTier2ApiKey = trimmed;
             bumpRouterAiConfigEpoch("secret_updated", { slot: LV_AI_TIER2_SECRET_SLOT });
             return { ok: true };
-        } catch (err: any) {
-            return { ok: false, reason: err?.message || "setSecrets_error" };
         }
-    });
-    secretWriteQueue = task;
-    return task;
+        return {
+            ok: false,
+            reason: res?.reason || "secret_host_failed",
+            ...(res?.readOnlyFallback ? { readOnlyFallback: true } : {}),
+        };
+    } catch (err: any) {
+        return { ok: false, reason: err?.message || "secret_host_failed" };
+    }
 }
 
 export class UserCustomAiProvider {
@@ -1791,18 +1728,11 @@ export class UserCustomAiProvider {
                 },
                 body: JSON.stringify(reqBody),
                 signal: controller?.signal,
+                redirect: "error",
             });
 
             if (!resp.ok) {
-                const statusLabel = resp.status === 401 ? "认证失败"
-                    : resp.status === 403 ? "权限拒绝"
-                    : resp.status === 404 ? "接口不存在"
-                    : resp.status === 408 ? "请求超时"
-                    : resp.status === 429 ? "请求过于频繁"
-                    : resp.status >= 500 ? "服务端异常"
-                    : resp.status >= 400 ? "请求错误"
-                    : "异常响应";
-                throw new Error(`用户自配 API ${statusLabel} [HTTP ${resp.status}]`);
+                throw new Error(`用户自配 API ${statusText(resp.status)} [HTTP ${resp.status}]`);
             }
 
             const data = await resp.json();
@@ -1855,6 +1785,7 @@ export class OllamaAiProvider {
         if (toggles.aiSiyuanOnly === true) {
             return { available: false, activeModel: "" };
         }
+        try { resolveAiGateBridge().assertLvAiChannelAllowed({ channel: "ollama", endpoint: this.baseUrl }); } catch { return { available: false, activeModel: "" }; }
         const now = Date.now();
         if (!forceRefresh && this.cachedStatus && this.cachedStatus.expireAt > now) {
             const m = this.specifiedModel || this.cachedStatus.models[0] || "qwen2.5:latest";
@@ -1868,6 +1799,7 @@ export class OllamaAiProvider {
             const resp = await this.customFetch(`${this.baseUrl}/api/tags`, {
                 method: "GET",
                 signal: controller?.signal,
+                redirect: "error",
             });
 
             if (!resp.ok) {
@@ -1944,18 +1876,11 @@ export class OllamaAiProvider {
                     },
                 }),
                 signal: controller?.signal,
+                redirect: "error",
             });
 
             if (!resp.ok) {
-                const statusLabel = resp.status === 401 ? "认证失败"
-                    : resp.status === 403 ? "权限拒绝"
-                    : resp.status === 404 ? "接口不存在"
-                    : resp.status === 408 ? "请求超时"
-                    : resp.status === 429 ? "请求过于频繁"
-                    : resp.status >= 500 ? "服务端异常"
-                    : resp.status >= 400 ? "请求错误"
-                    : "异常响应";
-                throw new Error(`Ollama ${statusLabel} [HTTP ${resp.status}]`);
+                throw new Error(`Ollama ${statusText(resp.status)} [HTTP ${resp.status}]`);
             }
 
             const data = await resp.json();
@@ -2006,7 +1931,7 @@ export class PublicFreeAiProvider {
             source: payload.source,
             channel: "public_free",
             endpoint: this.endpoints[0] || "https://text.pollinations.ai",
-            expectedOrigin: payload.expectedOrigin,
+            expectedOrigin: payload.expectedOrigin || boundFreeOrigin(),
         });
         if (payload.signal?.aborted) {
             return {
@@ -2051,6 +1976,7 @@ export class PublicFreeAiProvider {
                     },
                     body: JSON.stringify(body),
                     signal: controller?.signal,
+                    redirect: "error",
                 });
 
                 if (!resp.ok) {
@@ -2929,7 +2855,29 @@ export class LvAiRouter {
             start
         );
 
-        // 1. 尝试从 LRU 内存缓存中读取（仅针对非流式且未禁缓存的请求；按渠道/模型/层级隔离）
+        // 1. 先做隐私/共享 Key 闸门校验，再按规范化 source/渠道/模型读 LRU 缓存
+        const gateBridge = resolveAiGateBridge();
+        const aiSiyuanOnly = gateBridge.getLvEcosystemToggles().aiSiyuanOnly === true;
+        const normalizedSource = gateBridge.normalizeLvPluginId ? gateBridge.normalizeLvPluginId(payload.source) : String(payload.source || "").trim().toLowerCase();
+        const hasExplicitPrivateKey = !!(this.config.userCustom?.apiKey && this.config.userCustom.apiKey.trim().length > 3);
+        const preferredEndpoint =
+            effectivePreferred === "user_custom" ? (this.config.userCustom?.baseUrl || "https://api.siliconflow.cn/v1") :
+            effectivePreferred === "ollama" ? (this.config.ollama?.baseUrl || "http://127.0.0.1:11434") :
+            (this.config.publicFree?.endpoint || "https://text.pollinations.ai");
+        const externalPreferred = effectivePreferred === "user_custom" || effectivePreferred === "ollama" || effectivePreferred === "public_free";
+        let preCachePolicyError: unknown = null;
+        if (externalPreferred) {
+            try {
+                gateBridge.assertLvAiChannelAllowed({
+                    source: payload.source, channel: effectivePreferred, endpoint: preferredEndpoint,
+                    usesSharedKey: effectivePreferred === "user_custom" && !hasExplicitPrivateKey,
+                    expectedOrigin: payload.expectedOrigin,
+                });
+            } catch (err) {
+                if (!isLvAiPolicyBlockedError(err)) throw err;
+                preCachePolicyError = err;
+            }
+        }
         const activeModelHint =
             effectivePreferred === "user_custom" ? (this.config.userCustom?.model || "") :
             effectivePreferred === "ollama" ? (this.config.ollama?.model || "") :
@@ -2940,23 +2888,23 @@ export class LvAiRouter {
             preferredTier: payload.preferredTier || "",
             model: activeModelHint,
             allowPublicFree: allowPublicFreeForReq,
+            source: normalizedSource + (effectivePreferred === "public_free" || allowPublicFreeForReq ? "|" + boundFreeOrigin() : ""),
         });
-        if (!payload.stream) {
+        const sharedAllowed = gateBridge.isLvPluginSharedKeyAllowed(payload.source);
+        if (!payload.stream && !preCachePolicyError && (hasExplicitPrivateKey || sharedAllowed)) {
             const curEpoch = getRouterKnownEpoch();
             if (curEpoch !== this.lastKnownEpoch) {
                 this.cache.clear();
                 this.lastKnownEpoch = curEpoch;
             }
             const cached = this.cache.get(cacheKey);
-            if (cached) {
+            if (cached && !(aiSiyuanOnly && cached.provider !== "siyuan" && cached.provider !== "rule_fallback")) {
                 payload.onChunk?.(cached.content);
                 return cached;
             }
         }
 
         // 2. 若用户指定首选通道，优先调度（含单一真相隐私闸门硬校验）
-        const gateBridge = resolveAiGateBridge();
-        const aiSiyuanOnly = gateBridge.getLvEcosystemToggles().aiSiyuanOnly === true;
         const pushPolicyBlock = (provider: AiProviderType, err: unknown): string => {
             const policyCode = getLvAiPolicyCode(err) || "ai_policy_blocked";
             fallbackHistory.push({ provider, error: "ai_policy_blocked", latencyMs: 0, policyCode });
@@ -2964,26 +2912,9 @@ export class LvAiRouter {
         };
         if (effectivePreferred) {
             let preferredBlockedByPolicy = false;
-            if (effectivePreferred === "user_custom" || effectivePreferred === "ollama" || effectivePreferred === "public_free") {
-                const ep =
-                    effectivePreferred === "user_custom"
-                        ? (this.config.userCustom?.baseUrl || "https://api.siliconflow.cn/v1")
-                        : effectivePreferred === "ollama"
-                        ? (this.config.ollama?.baseUrl || "http://127.0.0.1:11434")
-                        : (this.config.publicFree?.endpoint || "https://text.pollinations.ai");
-                try {
-                    gateBridge.assertLvAiChannelAllowed({
-                        source: payload.source,
-                        channel: effectivePreferred,
-                        endpoint: ep,
-                        usesSharedKey: effectivePreferred === "user_custom" && !(this.config.userCustom?.apiKey && this.config.userCustom.apiKey.trim().length > 3),
-                        expectedOrigin: payload.expectedOrigin,
-                    });
-                } catch (err) {
-                    if (!isLvAiPolicyBlockedError(err)) throw err;
-                    pushPolicyBlock(effectivePreferred, err);
-                    preferredBlockedByPolicy = true;
-                }
+            if (externalPreferred && preCachePolicyError) {
+                pushPolicyBlock(effectivePreferred, preCachePolicyError);
+                preferredBlockedByPolicy = true;
             }
             if (preferredBlockedByPolicy) {
                 // KIT-06：首选外部通道被隐私闸门拒绝时记录 blocked hop，继续默认瀑布/本地规则降级。
@@ -3477,6 +3408,14 @@ function getSafeStorage(): any {
     return null;
 }
 
+function boundFreeOrigin(): string {
+    const g: any = globalThis;
+    const w: any = typeof window !== "undefined" ? window : g;
+    let raw = w.__LV_AI_PUBLIC_FREE_EXPECTED_ORIGIN__ || g.__LV_AI_PUBLIC_FREE_EXPECTED_ORIGIN__;
+    if (!raw) try { raw = getSafeStorage()?.getItem("lv_ai_public_free_expected_origin_v1"); } catch { /* ignore */ }
+    try { const u = new URL(raw); return /^https?:$/.test(u.protocol) ? u.origin : ""; } catch { return ""; }
+}
+
 function sanitizeAiRouterConfigForStorage(config: AiRouterConfig): AiRouterConfig {
     const out: AiRouterConfig = {
         ...config,
@@ -3486,6 +3425,7 @@ function sanitizeAiRouterConfigForStorage(config: AiRouterConfig): AiRouterConfi
             ...(config.publicFree?.fallbackModel ? { fallbackModel: config.publicFree.fallbackModel } : {}),
         },
     };
+    try { const u = new URL(config.publicFree?.expectedOrigin || ""); if (/^https?:$/.test(u.protocol)) out.publicFree!.expectedOrigin = u.origin; } catch { /* ignore */ }
     const hostHasSecret = hasPersistedTier2SecretInHost();
     if (config.userCustom) {
         const { apiKey: _stripped, ...restCustom } = config.userCustom || {};
@@ -3591,19 +3531,7 @@ export function loadAiRouterConfig(): AiRouterConfig {
                     if (legacyKey) {
                         inMemoryTier2ApiKey = legacyKey;
                         const { apiKey: _omitPlaintext, ...restCustom } = parsed.userCustom || {};
-                        const sanitized: AiRouterConfig = {
-                            ...parsed,
-                            publicFree: {
-                                enabled: parsed.publicFree?.enabled === true,
-                                ...(parsed.publicFree?.endpoint ? { endpoint: parsed.publicFree.endpoint } : {}),
-                                ...(parsed.publicFree?.fallbackModel ? { fallbackModel: parsed.publicFree.fallbackModel } : {}),
-                            },
-                            userCustom: {
-                                ...restCustom,
-                                hasSecret: hasPersistedTier2SecretInHost(),
-                                secretSlot: LV_AI_TIER2_SECRET_SLOT,
-                            },
-                        };
+                        const sanitized = sanitizeAiRouterConfigForStorage({ ...parsed, userCustom: restCustom });
                         // KIT-07/08 阶段1：旧明文立即从 localStorage 剥离；迁移失败也绝不写回，仅保留当前页面内存。
                         try { storage.setItem(LV_AI_ROUTER_STORAGE_KEY, JSON.stringify(sanitized)); } catch { /* ignore */ }
                         scheduleLegacyRouterSecretMigration(legacyKey, storage);

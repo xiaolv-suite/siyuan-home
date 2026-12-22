@@ -4,6 +4,7 @@ import * as path from "node:path";
 import * as sass from "sass";
 import { setTransport } from "@/core/siyuan";
 import { buildFavorsReport } from "@/core/favors";
+import { installLvKitEncryptionFixture } from "../helpers/lv-kit-encryption-fixture";
 import { calculateAssetValuationStats } from "@/core/valuation";
 import { calculateSubscriptionStats } from "@/core/subscriptions";
 import { calculateMediaReport } from "@/core/media";
@@ -281,6 +282,7 @@ describe("R9 全生态盲区补查 — 小驴管家全量修复回归守卫", ()
     });
 
     it("[P1-R9-HOME-4] 分片/tombstone 写失败显式抛错、快捷键 ⌥⌘H、Dock unmount、停用重载与联合还原校验", async () => {
+        installLvKitEncryptionFixture();
         // 1. diary-envelope 分片与 tombstone 失败抛 DiaryShardWriteError，且不删块
         const deletedIds: string[] = [];
         const storedBlocks = new Map<string, { dom: string; attrs: Record<string, string> }>();

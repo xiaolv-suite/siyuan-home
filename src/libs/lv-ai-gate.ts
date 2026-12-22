@@ -18,27 +18,23 @@ export const LV_AI_CONFIG_CHANGED_EVENT = "lv:ai-config-changed";
 
 export function getLvAiConfigEpoch(): number {
     try {
-        const w = typeof window !== "undefined" ? (window as unknown as Record<string, unknown>) : null;
-        const g = typeof globalThis !== "undefined" ? (globalThis as unknown as Record<string, unknown>) : null;
-        const raw = w?.__LV_AI_CONFIG_EPOCH__ ?? g?.__LV_AI_CONFIG_EPOCH__;
+        const g: any = globalThis;
+        const raw = (typeof window !== "undefined" ? (window as any) : null)?.__LV_AI_CONFIG_EPOCH__ ?? g.__LV_AI_CONFIG_EPOCH__;
         return typeof raw === "number" && Number.isFinite(raw) ? raw : 0;
-    } catch {
-        return 0;
-    }
+    } catch { return 0; }
 }
 
 export function bumpLvAiConfigEpoch(reason = "config_changed", detail?: Record<string, unknown>): number {
     const next = getLvAiConfigEpoch() + 1;
     try {
-        const g = typeof globalThis !== "undefined" ? (globalThis as unknown as Record<string, unknown>) : null;
-        if (g) g.__LV_AI_CONFIG_EPOCH__ = next;
+        const g: any = globalThis;
+        g.__LV_AI_CONFIG_EPOCH__ = next;
         if (typeof window !== "undefined") {
-            (window as unknown as Record<string, unknown>).__LV_AI_CONFIG_EPOCH__ = next;
-            if (typeof window.dispatchEvent === "function") {
-                const ev = typeof CustomEvent === "function"
-                    ? new CustomEvent(LV_AI_CONFIG_CHANGED_EVENT, { detail: { epoch: next, reason, ...(detail || {}) } })
-                    : ({ type: LV_AI_CONFIG_CHANGED_EVENT, detail: { epoch: next, reason, ...(detail || {}) } } as unknown as Event);
-                window.dispatchEvent(ev);
+            const w: any = window;
+            w.__LV_AI_CONFIG_EPOCH__ = next;
+            if (typeof w.dispatchEvent === "function") {
+                const d = { epoch: next, reason, ...(detail || {}) };
+                w.dispatchEvent(typeof CustomEvent === "function" ? new CustomEvent(LV_AI_CONFIG_CHANGED_EVENT, { detail: d }) : { type: LV_AI_CONFIG_CHANGED_EVENT, detail: d });
             }
         }
     } catch { /* ignore */ }
@@ -86,77 +82,25 @@ export interface LvGateStorageLike {
     setItem(key: string, value: string): void;
 }
 
-export const SOURCE_ALIAS_TO_PLUGIN_ID: Record<string, string> = {
-    // 1. 小驴打卡
-    "siyuan-checkin": "siyuan-checkin",
-    "checkin": "siyuan-checkin",
-    "lv-checkin": "siyuan-checkin",
-    "xiaolv-checkin": "siyuan-checkin",
-    "打卡": "siyuan-checkin",
-    "小驴打卡": "siyuan-checkin",
-    // 2. 小驴管家
-    "siyuan-home": "siyuan-home",
-    "home": "siyuan-home",
-    "lv-home": "siyuan-home",
-    "xiaolv-home": "siyuan-home",
-    "管家": "siyuan-home",
-    "小驴管家": "siyuan-home",
-    // 3. 小驴人脉
-    "siyuan-contacts": "siyuan-contacts",
-    "contacts": "siyuan-contacts",
-    "lv-contacts": "siyuan-contacts",
-    "xiaolv-contacts": "siyuan-contacts",
-    "人脉": "siyuan-contacts",
-    "小驴人脉": "siyuan-contacts",
-    // 4. 小驴拾遗
-    "siyuan-glean": "siyuan-glean",
-    "glean": "siyuan-glean",
-    "lv-glean": "siyuan-glean",
-    "xiaolv-glean": "siyuan-glean",
-    "拾遗": "siyuan-glean",
-    "小驴拾遗": "siyuan-glean",
-    // 5. 小驴闪卡
-    "siyuan-lv-cards": "siyuan-lv-cards",
-    "lv-cards": "siyuan-lv-cards",
-    "cards": "siyuan-lv-cards",
-    "xiaolv-cards": "siyuan-lv-cards",
-    "闪卡": "siyuan-lv-cards",
-    "小驴闪卡": "siyuan-lv-cards",
-    // 6. 小驴考试
-    "siyuan-exam": "siyuan-exam",
-    "exam": "siyuan-exam",
-    "lv-exam": "siyuan-exam",
-    "xiaolv-exam": "siyuan-exam",
-    "考试": "siyuan-exam",
-    "小驴考试": "siyuan-exam",
-    // 7. 小驴常用
-    "xiaolv-common": "xiaolv-common",
-    "siyuan-common": "xiaolv-common",
-    "common": "xiaolv-common",
-    "lv-common": "xiaolv-common",
-    "常用": "xiaolv-common",
-    "小驴常用": "xiaolv-common",
-    // 8. 小驴雷切
-    "siyuan-speed-switch": "siyuan-speed-switch",
-    "speed-switch": "siyuan-speed-switch",
-    "raikiri": "siyuan-speed-switch",
-    "leiqie": "siyuan-speed-switch",
-    "雷切": "siyuan-speed-switch",
-    "小驴雷切": "siyuan-speed-switch",
-    // 生态通用源
-    "罗盘": "lv-launchpad",
-    "小驴罗盘": "lv-launchpad",
-    "launchpad": "lv-launchpad",
-    "lv-launchpad": "lv-launchpad",
-    "块助手": "lv-block-assistant",
-    "block-assistant": "lv-block-assistant",
-    "lv-block-assistant": "lv-block-assistant",
-};
+export const SOURCE_ALIAS_TO_PLUGIN_ID: Record<string, string> = {};
+for (const [i, id] of LV_ECOSYSTEM_PLUGIN_IDS.entries()) {
+    const short = id === "siyuan-lv-cards" ? "cards" : id.replace(/^(?:siyuan|xiaolv)-/, "");
+    const zh = "打卡 管家 人脉 拾遗 闪卡 考试 常用 雷切".split(" ")[i]!;
+    const list = [id, short, zh, "小驴" + zh];
+    if (id !== "siyuan-speed-switch") list.push("lv-" + short, "xiaolv-" + short);
+    if (id === "xiaolv-common") list.push("siyuan-common");
+    for (const a of list) SOURCE_ALIAS_TO_PLUGIN_ID[a!] = id;
+}
+for (const [id, ...list] of [["lv-launchpad", "罗盘", "小驴罗盘", "launchpad"], ["lv-block-assistant", "块助手", "block-assistant"], ["siyuan-speed-switch", "raikiri", "leiqie"]]) {
+    SOURCE_ALIAS_TO_PLUGIN_ID[id!] = id!;
+    for (const a of list) SOURCE_ALIAS_TO_PLUGIN_ID[a!] = id!;
+}
 
 export type LvAiPolicyBlockCode =
     | "ai_siyuan_only"
     | "ai_shared_key_denied"
-    | "ai_origin_mismatch";
+    | "ai_origin_mismatch"
+    | "ai_endpoint_blocked";
 
 class LvAiPolicyBlockedErrorImpl extends Error {
     readonly code: LvAiPolicyBlockCode;
@@ -171,10 +115,10 @@ class LvAiPolicyBlockedErrorImpl extends Error {
     ) {
         const defaultMsg =
             code === "ai_siyuan_only"
-                ? "已开启「仅允许思源本体 AI」隐私保护，已拦截外部 AI 外发请求"
+                ? "仅允许思源本体 AI"
                 : code === "ai_shared_key_denied"
-                ? `插件「${pluginId || "未知"}」未被授权读取生态共享 AI Key`
-                : "外部 AI 目标域名与预检确认不一致，已拦截潜在漂移外发";
+                ? "未授权共享 AI Key"
+                : "目标域名不一致";
         super(message || defaultMsg);
         this.name = "LvAiPolicyBlockedError";
         this.code = code;
@@ -198,19 +142,16 @@ export function normalizeLvPluginId(source?: string | null): string {
     const raw = String(source || "").trim();
     if (!raw) return "";
     const lower = raw.toLowerCase();
-    if (Object.prototype.hasOwnProperty.call(SOURCE_ALIAS_TO_PLUGIN_ID, lower)) {
-        return SOURCE_ALIAS_TO_PLUGIN_ID[lower]!;
-    }
-    if (Object.prototype.hasOwnProperty.call(SOURCE_ALIAS_TO_PLUGIN_ID, raw)) {
-        return SOURCE_ALIAS_TO_PLUGIN_ID[raw]!;
-    }
-    // 尝试前缀/包含匹配常见中文插件名
-    for (const [alias, id] of Object.entries(SOURCE_ALIAS_TO_PLUGIN_ID)) {
-        if (alias.length >= 2 && (lower === alias || lower.startsWith(`${alias}:`) || lower.startsWith(`${alias}-`) || lower.includes(alias))) {
-            return id;
+    return Object.prototype.hasOwnProperty.call(SOURCE_ALIAS_TO_PLUGIN_ID, lower) ? SOURCE_ALIAS_TO_PLUGIN_ID[lower]! : lower;
+}
+
+function mergeAllowedAiPlugins(base: Record<string, boolean>, src: any): Record<string, boolean> {
+    if (src && typeof src === "object") {
+        for (const [k, v] of Object.entries(src)) {
+            if (typeof v === "boolean") base[normalizeLvPluginId(k) || k] = v;
         }
     }
-    return lower;
+    return base;
 }
 
 function resolveStorage(explicit?: LvGateStorageLike | null): LvGateStorageLike | null {
@@ -256,22 +197,8 @@ export function getLvEcosystemToggles(storage?: LvGateStorageLike | null): LvEco
         const raw = ls.getItem(LV_ECOSYSTEM_TOGGLES_KEY);
         const parsed = raw ? JSON.parse(raw) : null;
         const baRaw = ls.getItem(LV_BLOCK_ASSISTANT_MASTER_KEY);
-        const blockAssistant =
-            baRaw === "true"
-                ? true
-                : baRaw === "false"
-                ? false
-                : parsed && typeof parsed.blockAssistant === "boolean"
-                ? parsed.blockAssistant
-                : false;
-
-        const allowedMap = createDefaultAllowedAiPlugins();
-        if (parsed && parsed.aiSharedKeyAllowedPlugins && typeof parsed.aiSharedKeyAllowedPlugins === "object") {
-            for (const [k, v] of Object.entries(parsed.aiSharedKeyAllowedPlugins)) {
-                const norm = normalizeLvPluginId(k) || k;
-                if (typeof v === "boolean") allowedMap[norm] = v;
-            }
-        }
+        const blockAssistant = baRaw === "true" || (baRaw !== "false" && parsed?.blockAssistant === true);
+        const allowedMap = mergeAllowedAiPlugins(createDefaultAllowedAiPlugins(), parsed?.aiSharedKeyAllowedPlugins);
 
         return {
             blockAssistant,
@@ -296,13 +223,7 @@ export function setLvEcosystemToggles(
 ): LvEcosystemToggles {
     const ls = resolveStorage(storage);
     const current = getLvEcosystemToggles(ls);
-    const nextAllowed: Record<string, boolean> = { ...current.aiSharedKeyAllowedPlugins };
-    if (patch.aiSharedKeyAllowedPlugins && typeof patch.aiSharedKeyAllowedPlugins === "object") {
-        for (const [k, v] of Object.entries(patch.aiSharedKeyAllowedPlugins)) {
-            const norm = normalizeLvPluginId(k) || k;
-            if (typeof v === "boolean") nextAllowed[norm] = v;
-        }
-    }
+    const nextAllowed = mergeAllowedAiPlugins({ ...current.aiSharedKeyAllowedPlugins }, patch.aiSharedKeyAllowedPlugins);
     const next: LvEcosystemToggles = {
         ...current,
         ...patch,
@@ -339,7 +260,7 @@ export function isLvPluginSharedKeyAllowed(
     // KIT-08：共享 Key 授权默认拒绝；空/未知/非白名单来源必须显式 true 才允许。
     // 8 个已知插件在 createDefaultAllowedAiPlugins() 中默认 true，用户取消勾选即 false。
     if (!pid) return false;
-    return toggles.aiSharedKeyAllowedPlugins[pid] === true;
+    return (LV_ECOSYSTEM_PLUGIN_IDS as readonly string[]).includes(pid) && toggles.aiSharedKeyAllowedPlugins[pid] === true;
 }
 
 export interface LvAiDestinationInfo {
@@ -349,18 +270,26 @@ export interface LvAiDestinationInfo {
     origin: string;
 }
 
-function parseUrlSafe(raw?: string | null): { origin: string; hostname: string; pathname: string } | null {
+function isSafeRelPath(raw: string, aiOnly: boolean): boolean {
+    let s: string;
+    try { s = decodeURIComponent(raw); } catch { return false; }
+    return s.startsWith(aiOnly ? "/api/ai/" : "/api/") && !/[\\?#]|\.\.|%(?:2e|5c)/i.test(s);
+}
+
+function parseUrlSafe(raw?: string | null, loopback = false): { origin: string; hostname: string; pathname: string } | null {
     const text = String(raw || "").trim();
     if (!text) return null;
     if (text.startsWith("/") && !text.startsWith("//")) {
-        return { origin: "", hostname: "", pathname: text };
+        return isSafeRelPath(text, true) ? { origin: "", hostname: "", pathname: text } : null;
     }
+    if (!text.includes("://") || /[@?#]/.test(text)) return null;
     try {
         const u = new URL(text);
+        const h = u.hostname.replace(/^\[|\]$/g, "");
+        if (loopback ? !/^https?:$/.test(u.protocol) || !/^(localhost|127\.0\.0\.1|::1)$/.test(h)
+            : u.protocol !== "https:" || /^(localhost|0\.|10\.|127\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.|::1?$|::ffff:|f[cd]|fe[89ab]|ff)/.test(h)) return null;
         return { origin: u.origin, hostname: u.hostname, pathname: u.pathname };
-    } catch {
-        return null;
-    }
+    } catch { return null; }
 }
 
 export function resolveLvAiDestinationLabel(ctx: {
@@ -370,36 +299,29 @@ export function resolveLvAiDestinationLabel(ctx: {
 }): LvAiDestinationInfo {
     const ch = String(ctx?.channel || "").trim().toLowerCase();
     const rawUrl = String(ctx?.url || ctx?.endpoint || "").trim();
-    const parsed = parseUrlSafe(rawUrl);
+    const parsed = parseUrlSafe(rawUrl, ch === "ollama");
 
     if (ch === "rule_fallback") {
         return { kind: "rule_fallback", label: "本地离线规则", hostname: "local", origin: "" };
     }
-    if (
-        (ch === "siyuan" || ch === "siyuan_editor" || ch === "siyuan_legacy") &&
-        (!rawUrl || (parsed && !parsed.origin && parsed.pathname.startsWith("/api/ai/")))
-    ) {
-        return { kind: "siyuan", label: "思源内置 AI", hostname: "siyuan-kernel", origin: "" };
-    }
-    if (!ch && parsed && !parsed.origin && parsed.pathname.startsWith("/api/ai/")) {
+    const localSiyuan = Boolean(parsed && !parsed.origin && parsed.pathname.startsWith("/api/ai/"));
+    if ((/^siyuan(_editor|_legacy)?$/.test(ch) && (!rawUrl || localSiyuan)) || (!ch && localSiyuan)) {
         return { kind: "siyuan", label: "思源内置 AI", hostname: "siyuan-kernel", origin: "" };
     }
     if (ch === "public_free") {
-        const fallbackParsed = parsed || parseUrlSafe("https://text.pollinations.ai")!;
         return {
             kind: "public_free",
             label: "免密公用池",
-            hostname: fallbackParsed.hostname || "text.pollinations.ai",
-            origin: fallbackParsed.origin || "https://text.pollinations.ai",
+            hostname: parsed?.hostname || "text.pollinations.ai",
+            origin: parsed?.origin || "https://text.pollinations.ai",
         };
     }
     if (ch === "ollama") {
-        const fallbackParsed = parsed || parseUrlSafe("http://127.0.0.1:11434")!;
         return {
             kind: "ollama",
             label: "本地 Ollama",
-            hostname: fallbackParsed.hostname || "127.0.0.1",
-            origin: fallbackParsed.origin || "http://127.0.0.1:11434",
+            hostname: parsed?.hostname || "127.0.0.1",
+            origin: parsed?.origin || "http://127.0.0.1:11434",
         };
     }
     const host = parsed?.hostname || "";
@@ -432,33 +354,31 @@ export function assertLvAiChannelAllowed(
     if (toggles.aiSiyuanOnly === true) {
         const isSiyuanPath = dest.kind === "siyuan" || dest.kind === "rule_fallback";
         if (!isSiyuanPath) {
-            throw new LvAiPolicyBlockedError(
-                "ai_siyuan_only",
-                pluginId,
-                dest.kind,
-                "已开启「仅允许思源本体 AI」隐私保护，已拦截外部 AI 外发请求"
-            );
+            throw new LvAiPolicyBlockedError("ai_siyuan_only", pluginId, dest.kind);
         }
     }
 
     if (ctx?.usesSharedKey === true && !isLvPluginSharedKeyAllowed(pluginId, ctx?.storage)) {
-        throw new LvAiPolicyBlockedError(
-            "ai_shared_key_denied",
-            pluginId,
-            dest.kind,
-            `插件「${pluginId || "未知"}」未被授权读取生态共享 AI Key`
-        );
+        throw new LvAiPolicyBlockedError("ai_shared_key_denied", pluginId, dest.kind);
     }
 
     const expectedOrigin = String(ctx?.expectedOrigin || "").trim();
     if (expectedOrigin && dest.kind !== "siyuan" && dest.kind !== "rule_fallback") {
         if (!dest.origin || dest.origin !== expectedOrigin) {
-            throw new LvAiPolicyBlockedError(
-                "ai_origin_mismatch",
-                pluginId,
-                dest.kind,
-                `外部 AI 目标域名已偏离预检确认（期望 ${expectedOrigin}，实际 ${dest.origin || "未知"}）`
-            );
+            throw new LvAiPolicyBlockedError("ai_origin_mismatch", pluginId, dest.kind);
+        }
+    }
+
+    if (dest.kind !== "rule_fallback") {
+        const ch = String(ctx?.channel || "").trim().toLowerCase();
+        const raw = String(ctx?.url || ctx?.endpoint || "").trim();
+        const bad = () => { throw new LvAiPolicyBlockedError("ai_endpoint_blocked", pluginId, dest.kind, "AI 端点不安全"); };
+        if (/^siyuan(_editor|_legacy)?$/.test(ch)) {
+            if (raw && !isSafeRelPath(raw, true)) bad();
+        } else if (!ch && raw.startsWith("/") && !raw.startsWith("//")) {
+            if (!isSafeRelPath(raw, false)) bad();
+        } else if (raw && (raw.startsWith("/") || raw.startsWith("\\") || !parseUrlSafe(raw, dest.kind === "ollama"))) {
+            bad();
         }
     }
 

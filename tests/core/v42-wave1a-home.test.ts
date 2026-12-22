@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, it, expect, afterEach, vi } from "vitest";
+import { installLvKitEncryptionFixture } from "../helpers/lv-kit-encryption-fixture";
 
 vi.mock("@/panels/tab-panel.svelte", () => ({ default: {} }));
 vi.mock("@/panels/settings.svelte", () => ({ default: {} }));
@@ -649,6 +650,7 @@ describe("v4.2 Wave 1A 小驴管家回归测试集 (P0/P1/P2/R5)", () => {
     });
 
     it("[R5] diary-envelope 持久化 reconcile-state 并禁止复活用户手删块 + 关键 JSON 写后回读校验", async () => {
+        installLvKitEncryptionFixture();
         const { transport, blocks, files } = makeMemoryDiaryTransport();
         vi.stubGlobal("localStorage", { getItem: () => "dev-r5", setItem: () => undefined });
         setTransport(async (url, body: any) => {

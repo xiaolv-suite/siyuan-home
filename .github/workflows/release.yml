@@ -94,6 +94,9 @@ jobs:
 
       - name: Package SHA-256 sidecar
         run: sha256sum package.zip > package.zip.sha256
+      # 思源集市规则发版硬前提（bazaar#2728：四段版本/清单/产包不合规直接失败，不创建 Release）。
+      - name: Bazaar release preflight (hard gate)
+        run: node scripts/bazaar-release-preflight.mjs
 
       - name: Check source
         run: pnpm check

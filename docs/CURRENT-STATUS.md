@@ -1,6 +1,6 @@
 # 当前开发状态（唯一短摘要）
 
-> **发布状态口径（2026-12-21）**：已发布的是 `v2026.12.34`（GitHub Release id `491277206`；Linux CI `package.zip` 2064116 B / SHA-256 `57a6b396ddf870780d282897496ce6019e2120266df39e1a9363c301942d403e`；本地 Windows 快照 2042963 B / `059bfe42…` 不同，以 Release 为准）。当前本地 HEAD 在 `v2026.12.34` 基础上纳入批次 0 共享底座安全热修与通知修复并升版 `v2026.12.36`（八仓统一发版准备中：未 push、未打 tag，构建/门禁/回填进行中）；`package.json` / `plugin.json` 与 src 版本常量均为 `2026.12.36`。下面「2026-12-18 当前事实」及历史段落描述的是 `v2026.12.28` 及更早基线，本版增量见文末。
+> **发布状态口径（2026-12-21）**：已发布的是 `v2026.12.34`（GitHub Release id `491277206`；Linux CI `package.zip` 2064116 B / SHA-256 `57a6b396ddf870780d282897496ce6019e2120266df39e1a9363c301942d403e`；本地 Windows 快照 2042963 B / `059bfe42…` 不同，以 Release 为准）。当前本地 HEAD 在 `v2026.12.34` 基础上纳入批次 0 共享底座安全热修与通知修复并升版 `v2026.12.36`（八仓统一发版准备中：本地构建与门禁完成，待推送；未 push、未打 tag）；`package.json` / `plugin.json` 与 src 版本常量均为 `2026.12.36`。下面「2026-12-18 当前事实」及历史段落描述的是 `v2026.12.28` 及更早基线，本版增量见文末。
 
 > **2026-12-18 当前事实（以此为准，指已发布的 v2026.12.28）**：版本 `v2026.12.28`（已发布 GitHub Release；`package.zip` 2035924 B / SHA-256 `971dc08827cb6d501da6689232d9655c33f7098c426d56358c7eac7da982760e`）；**33 类台账**（按 `devStatus` 为 12 ready / 8 skeleton / 13 planned）。本版承接 v2026.12.22，不新增功能：同步共享 lv-kit K-01 通知套件零行为瘦身与 K-02 罗盘 `lv-kit-capture.js` 懒分包（备份/恢复族并入 `lv-kit-vault.js`）；不改用户 Markdown，阶段 1 项按 cut line 顺延。验证与构建产物以发版记录/CI 为准（本地 Windows 快照与 Linux CI/Release 平台字节可能不同，以实际 Release 资产为准）。LP5（低频工作台拆包）按裁决 blocked，不在本版。
 >
@@ -24,7 +24,7 @@
 ## 下一版本候选（已升版 2026.12.36，发版准备中：未 push、未打 tag）
 
 - tag `v2026.12.34` 之后的本地提交：批次 0 共享底座安全热修与通知修复（topic#165）——同步 `public/lv-kit-*.js`、`src/libs/lv-*.ts` 与 `tests/ecosystem-reliability.test.cjs`；vault 跨年联合备份兼容、分片读错 fail-closed 与 quarantine；reconcile 空壳清理 ≤250 分批核验与删除前逐篇严格复验；AI 官方 ID 精确白名单、secret 写入 fail-closed、Tier2 allowedHosts 绑定与 URL/路径校验；通知中心保留思源原生 snackbar 并静默归档、error/升级未读；不改用户 Markdown 与预算 JSON。
-- 版本与文档已升版 `v2026.12.36`；构建、门禁与回填进行中（完成后更新本行）。
+- 本地 Windows 构建（2026-12-22）：`package.zip` **2029042 B** / SHA-256 `db31e6e1dccbbca543bb87cb540c00536c76ac00b73011664078080097636da9`；`package.zip.sha256` 已回填本地真值；`dist/index.js` 1872443 B（gzip 585707 B）、`dist/index.css` 420852 B、`dist/plugin.json` 2443 B（version 2026.12.36）；`check-bundle-budget` PASS（585707 ≤ 656642，硬限 700000）。Linux CI Release 资产字节可能不同，以实际 Release 资产为准。
 
 ## 当前发布版本（2026.12.34，已发布 GitHub Release id `491277206`）
 

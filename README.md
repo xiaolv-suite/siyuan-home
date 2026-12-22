@@ -35,6 +35,7 @@
 - **共享底座批次 0 安全热修**：vault 兼容 2026↔2027 跨年联合备份，分片读错 fail-closed 不清空整月、多行/坏行隔离 quarantine，备份/恢复文案诚实说明无损、确认框 fail-closed；reconcile 日志目录空壳清理去掉 300 篇截断，改为 ≤250 分批核验、删除前逐篇严格空壳复验、SQL 异常 fail-closed；AI 官方 ID 精确白名单、缓存源隔离、secret 写入 fail-closed、Tier2 Key allowedHosts 绑定与 URL/私网/重定向/路径穿越校验，ai-hub 外链仅 http(s)、公共池 expectedOrigin 实际外发绑定；罗盘确认/输入框 z-index fallback 1350、Enter 仅输入/确认提交。
 - **通知修复**：思源官方/第三方 `#message` 右上角 snackbar 保留原样显示，小驴通知中心静默归档（不再隐藏原生或替代胶囊），error/升级未读；思源筛选纳入官方/升级/错误；第三方提醒弹窗仅在回执可见时收拢。
 - **验证**：`pnpm check`、`pnpm test`、`pnpm build`、`pnpm smoke`、`verify:loader`、`check-bundle-budget` 与 `bazaar-release-preflight` 结果见 `docs/CURRENT-STATUS.md`。
+- **发行**：v2026.12.36 GitHub Release id `493091693`；Linux CI `package.zip` **2050434 B** / SHA-256 `5ad5d88bd8a5d689bc79f5854cb36a8c06065d57999ff88b5208145714095127`（本地 Windows 快照 2029042 B 不同，以 Release 为准）。
 
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>

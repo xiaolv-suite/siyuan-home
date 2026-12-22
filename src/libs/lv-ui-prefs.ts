@@ -1,3 +1,4 @@
+// GENERATED — do not edit. Projected from packages/lv-kit/lv-ui-prefs.ts by sync-kit --emit-lock.
 /**
  * 小驴全生态 UI 外观与动效偏好 · 标准核心套件 (Lv Ecosystem UI Prefs Kit)
  * DL2 Epoch · Protocol v1.0.0 (阶段 0：全生态统一外观偏好键)

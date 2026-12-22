@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// GENERATED — do not edit. Template: templates/bazaar-release-preflight.mjs; regenerate with `node scripts/suite.mjs sync-kit --emit-lock`.
 /**
  * 思源社区集市（siyuan-note/bazaar）发版硬前提预检 —— 纯 Node、零依赖、断网 fail-closed。
  *

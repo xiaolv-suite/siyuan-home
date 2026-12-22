@@ -1,3 +1,4 @@
+// GENERATED — do not edit. Projected from packages/lv-kit/core/lv-doctor.ts by sync-kit --emit-lock.
 /**
  * EN-01 · 全生态只读 Doctor 体检核心（纯 DI，零写入、零内核依赖）
  *

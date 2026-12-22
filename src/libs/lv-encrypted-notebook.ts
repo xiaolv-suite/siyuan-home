@@ -1,3 +1,4 @@
+// GENERATED — do not edit. Projected from packages/lv-kit/lv-encrypted-notebook.ts by sync-kit --emit-lock.
 /**
  * 加密笔记本准入（SiYuan 3.9 适配 · doc#139 v2 契约 A 唯一事实源）
  *

@@ -1,3 +1,4 @@
+// GENERATED — do not edit. Projected from packages/lv-kit/lv-safe-mode.ts by sync-kit --emit-lock.
 /**
  * EN-02（限边界版）：模块级熔断器 / 安全模式。
  *

@@ -1,3 +1,4 @@
+// GENERATED — do not edit. Projected from packages/lv-kit/core/lv-migration-dr.ts by sync-kit --emit-lock.
 /**
  * 小驴全生态 · 8 态无损迁移状态机与三层脱敏 DR 引擎 (lv-migration-dr.ts)
  *

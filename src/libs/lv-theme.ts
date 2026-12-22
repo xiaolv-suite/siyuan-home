@@ -1,3 +1,4 @@
+// GENERATED — do not edit. Projected from packages/lv-kit/lv-theme.ts by sync-kit --emit-lock.
 /**
  * 小驴全生态主题通道 · 标准核心套件 (Lv Ecosystem Theme Channel Kit)
  * DL2 Epoch · Protocol v1.0.0 (阶段 0：单例 MutationObserver 主题模式通道)

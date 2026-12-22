@@ -1,3 +1,4 @@
+// GENERATED — do not edit. Projected from packages/lv-kit/ecosystem-reliability.test.cjs by sync-kit --emit-lock.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

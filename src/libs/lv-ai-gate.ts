@@ -1,3 +1,4 @@
+// GENERATED — do not edit. Projected from packages/lv-kit/lv-ai-gate.ts by sync-kit --emit-lock.
 /**
  * 小驴全生态 · 单一真相 AI 隐私闸门与共用生态开关契约 (lv-ai-gate.ts)
  * Protocol v200

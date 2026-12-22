@@ -2,3 +2,36 @@
 *.ps1 -text
 *.bat -text
 *.cmd -text
+
+# >>> WP-06 generated kit files (managed by sync-kit --emit-lock; do not edit) >>>
+.lv-kit.lock.json linguist-generated=true
+public/lv-kit-ai-hub.js linguist-generated=true
+public/lv-kit-ba-store.js linguist-generated=true
+public/lv-kit-capture.js linguist-generated=true
+public/lv-kit-compass-dock.js linguist-generated=true
+public/lv-kit-compass-settings.js linguist-generated=true
+public/lv-kit-compass.js linguist-generated=true
+public/lv-kit-reconcile.js linguist-generated=true
+public/lv-kit-vault.js linguist-generated=true
+public/lv-sponsor-card.png linguist-generated=true
+scripts/bazaar-release-preflight.mjs linguist-generated=true
+src/libs/core/lv-doctor.ts linguist-generated=true
+src/libs/core/lv-migration-dr.ts linguist-generated=true
+src/libs/ecosystem-bridge-kit.ts linguist-generated=true
+src/libs/lv-ai-gate.ts linguist-generated=true
+src/libs/lv-ai-router.ts linguist-generated=true
+src/libs/lv-en-wire.ts linguist-generated=true
+src/libs/lv-encrypted-notebook.ts linguist-generated=true
+src/libs/lv-focus-trap.ts linguist-generated=true
+src/libs/lv-notice-kit.ts linguist-generated=true
+src/libs/lv-safe-mode.ts linguist-generated=true
+src/libs/lv-secret-host.ts linguist-generated=true
+src/libs/lv-theme.ts linguist-generated=true
+src/libs/lv-ui-prefs.ts linguist-generated=true
+src/libs/ui/icons.ts linguist-generated=true
+src/libs/ui/lv-ui.css linguist-generated=true
+src/libs/ui/lv-ui.ts linguist-generated=true
+src/libs/ui/mascots.ts linguist-generated=true
+src/libs/ui/svelte-action.ts linguist-generated=true
+tests/ecosystem-reliability.test.cjs linguist-generated=true
+# <<< WP-06 generated kit files <<<

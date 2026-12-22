@@ -1,3 +1,4 @@
+// GENERATED — do not edit. Projected from packages/lv-kit/lv-ai-router.ts by sync-kit --emit-lock.
 /**
  * 小驴全生态 AI 智能调度中枢 · 标准核心套件 (Lv Ecosystem AI Router Kit)
  * Epoch 8 Standard · Protocol v1.2.0 (Phase 3: 5-Tier Adaptive AI Router)

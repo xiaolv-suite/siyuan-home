@@ -1,3 +1,4 @@
+// GENERATED — do not edit. Projected from packages/lv-kit/ecosystem-bridge-kit.ts by sync-kit --emit-lock.
 /**
  * 小驴全生态跨插件联邦 SDK（零外部依赖，直接复制到各插件工程内使用）
  * Lv Ecosystem Federation SDK · Epoch 7 / Wave 1A-1B Standard

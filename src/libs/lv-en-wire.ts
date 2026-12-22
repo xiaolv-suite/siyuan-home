@@ -1,3 +1,4 @@
+// GENERATED — do not edit. Projected from packages/lv-kit/lv-en-wire.ts by sync-kit --emit-lock.
 /**
  * EN-wire 导出壳（Wave 1b 8 仓统一入口）
  *

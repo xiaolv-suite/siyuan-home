@@ -1,3 +1,4 @@
+// GENERATED — do not edit. Projected from packages/lv-kit/lv-focus-trap.ts by sync-kit --emit-lock.
 /**
  * 小驴生态通用焦点陷阱与循环管理工具 (LvFocusTrap)
  * Protocol: Lv-Ergonomics-v1.0.0

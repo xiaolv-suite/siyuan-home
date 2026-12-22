@@ -1,3 +1,4 @@
+// GENERATED — do not edit. Projected from packages/lv-kit/lv-secret-host.ts by sync-kit --emit-lock.
 /**
  * 小驴全生态统一安全秘密宿主服务 (Lv Secret Host · KIT-07/KIT-08 Phase 1)
  *

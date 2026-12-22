@@ -1,3 +1,4 @@
+// GENERATED — do not edit. Projected from packages/lv-kit/lv-notice-kit.ts by sync-kit --emit-lock.
 
 import { lvChunkRuntime } from "./lv-safe-mode";
 import { getLvSecretHostService } from "./lv-secret-host";

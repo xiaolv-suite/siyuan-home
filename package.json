@@ -52,7 +52,8 @@
     "ui:activity": "node scripts/ui-walkthrough/check-activity-navigation.mjs",
     "ui:read-recovery": "node scripts/ui-walkthrough/check-ledger-read-recovery.mjs",
     "ui:history": "node scripts/ui-walkthrough/check-tab-history.mjs",
-    "check:bundle": "node scripts/bundle-budget.mjs"
+    "check:bundle": "node scripts/check-bundle-budget.mjs",
+    "report:bundle": "node scripts/bundle-budget.mjs"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.1",

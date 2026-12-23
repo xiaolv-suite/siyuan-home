@@ -3617,9 +3617,9 @@ test('KIT-08: notice shell 独立加载默认拒绝；router 忽略 __isShellBri
         assert.equal(cRouter.api.resolveTier2ApiKey(undefined), '', 'router denies missing source shared key');
         assert.equal(cRouter.api.resolveTier2ApiKey('sk-explicit-123456', ''), '', 'explicit key rejected without authorized source (P2-4)');
         assert.equal(cRouter.api.resolveTier2ApiKey('sk-explicit-123456', 'unknown-plugin'), '', 'explicit key rejected for unknown source (P2-4)');
-        assert.equal(cRouter.api.resolvePrivateTier2ApiKey('sk-explicit-123456', 'siyuan-exam'), 'sk-explicit-123456', 'private key explicit API allowed for official plugin source (P2-4)');
-        assert.equal(cRouter.api.resolvePrivateTier2ApiKey('sk-explicit-123456', ''), '', 'private key explicit API rejects missing source (P2-4)');
-        assert.equal(cRouter.api.resolvePrivateTier2ApiKey('sk-explicit-123456', 'unknown-plugin'), '', 'private key explicit API rejects unknown source (P2-4)');
+        assert.equal(cRouter.api.resolveTier2ApiKey('sk-explicit-123456', 'xiaolv-common'), 'sk-explicit-123456', 'explicit key allowed for authorized source (P2-4)');
+        assert.equal(typeof cRouter.api.resolvePrivateTier2ApiKey, 'undefined', 'private key API converged into shared whitelist (P2-4)');
+        assert.equal(typeof cRouter.api.isKnownOfficialPluginSource, 'undefined', 'official-source regex converged into shared whitelist (P2-4)');
         win.__LV_AI_GATE__ = {
             __isShellBridge: true,
             assertLvAiChannelAllowed() {},

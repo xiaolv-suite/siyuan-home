@@ -8,9 +8,9 @@
  * - 写失败时明确返回 reason/readOnlyFallback；绝不写回 localStorage/配置 JSON。
  */
 
-/** P2-5：清洗错误文案中的凭据/PII（授权头、Bearer/sk-*、URL/表单凭据、邮箱、身份证、手机号）。 */
+/** P2-5：清洗错误文案中的凭据/PII（授权头、Bearer/token/sk-/ghp_/github_pat、URL/表单凭据、邮箱、身份证、手机号）。 */
 export function redactLvErrorMessageText(raw: string): string {
-    return String(raw || "").replace(/\b(?:(?:proxy-)?authorization\s*[:=]\s*(?:(?:bearer|token|basic)\s+)?|(?:bearer|token)\s+)[A-Za-z0-9._~+/=-]{4,}|\b(?:sk|rk|ghp|gho|ghu|ghs|ghr|github_pat|glpat|xox[baprs])[-_][A-Za-z0-9_-]{8,}|[?&](?:key|api[_-]?key|apikey|token|access[_-]?token|refresh[_-]?token|auth|secret|signature|sig|password|passwd|pwd)=[^&#\s]+|\b(?:api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|token|secret|signature|password|passwd|pwd)\s*[:=：]\s*["']?[^\s"',;&，。]+|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}|\b\d{17}[\dXx]\b|\b1[3-9]\d{9}\b/gi, "[REDACTED]");
+    return String(raw || "").replace(/(?:auth\w*|bearer|token|basic)[\s:=：]+\S+(?:\s+\S+)?|\b(?:[sr]k|g[hil]\w*|xox\w)[-_][\w-]{8,}|(?:key|tok|sec|sig|pass|pwd)[\w-]*\s*[:=：]\s*\S+|\S+@\S+\.\w+|\b(?:\d{11}|\d{17}\w)\b/gi, "***");
 }
 
 export const LV_SECRET_HOST_PROTOCOL = "lv-secret-host/v1";

@@ -5,13 +5,12 @@
   "changeClass": "additive",
   "esbuild": "0.28.2",
   "legacyPatches": [
-    "lv-kit-ai-hub.js",
     "lv-kit-compass-dock.js",
     "lv-kit-compass-settings.js",
     "lv-kit-compass.js"
   ],
   "generated": {
-    "public/lv-kit-ai-hub.js": "sha256:965d1eeae4710bff8ce63f2e39ea8db0586a9f1a09d36a0db6410a8fc313dce1",
+    "public/lv-kit-ai-hub.js": "sha256:6eeaf1f94ddca4102f8f980c1b8735616d3f39e2073ac49c7059302e9367cf35",
     "public/lv-kit-ba-store.js": "sha256:5b1fc9d8882a314dd060e729577f8f5a74dcf5d5ddf80853e6148a7522622b54",
     "public/lv-kit-capture.js": "sha256:1f048698d556f35e98fbf8d2a66cacda0f861cee2168bdadae31fc4f12ddb215",
     "public/lv-kit-compass-dock.js": "sha256:9618d37bb2bb5c7997280add1c204cda6eaf20f2abe4c8c416f4d27849fd3861",

@@ -1,6 +1,6 @@
 # 当前开发状态（唯一短摘要）
 
-> **发布状态口径（2026-12-22）**：已发布的是 `v2026.12.34`（GitHub Release id `491277206`；Linux CI `package.zip` 2064116 B / SHA-256 `57a6b396ddf870780d282897496ce6019e2120266df39e1a9363c301942d403e`；本地 Windows 快照 2042963 B / `059bfe42…` 不同，以 Release 为准）与 `v2026.12.36`（GitHub Release id `493091693`；Linux CI `package.zip` 2050434 B / SHA-256 `5ad5d88bd8a5d689bc79f5854cb36a8c06065d57999ff88b5208145714095127`；本地 Windows 快照 2029042 B / `db31e6e1…` 不同，以 Release 为准）。当前本地 HEAD 在 `v2026.12.36` Release 基础上纳入 12.37 共享底座 AI 安全与工程变更并升版 `2026.12.37`（八仓统一发版准备中：未 push、未打 tag，构建/门禁/回填进行中）；`package.json` / `plugin.json` 与 src 版本常量均为 `2026.12.37`。下面「2026-12-18 当前事实」及历史段落描述的是 `v2026.12.28` 及更早基线，本版增量见文末。
+> **发布状态口径（2026-12-22）**：已发布的是 `v2026.12.34`（GitHub Release id `491277206`；Linux CI `package.zip` 2064116 B / SHA-256 `57a6b396ddf870780d282897496ce6019e2120266df39e1a9363c301942d403e`；本地 Windows 快照 2042963 B / `059bfe42…` 不同，以 Release 为准）与 `v2026.12.36`（GitHub Release id `493091693`；Linux CI `package.zip` 2050434 B / SHA-256 `5ad5d88bd8a5d689bc79f5854cb36a8c06065d57999ff88b5208145714095127`；本地 Windows 快照 2029042 B / `db31e6e1…` 不同，以 Release 为准）。当前本地 HEAD 在 `v2026.12.36` Release 基础上纳入 12.37 共享底座 AI 安全与工程变更并升版 `2026.12.37`（八仓统一发版准备中：未 push、未打 tag，本地构建与门禁完成、待推送）；`package.json` / `plugin.json` 与 src 版本常量均为 `2026.12.37`。下面「2026-12-18 当前事实」及历史段落描述的是 `v2026.12.28` 及更早基线，本版增量见文末。
 
 > **2026-12-18 当前事实（以此为准，指已发布的 v2026.12.28）**：版本 `v2026.12.28`（已发布 GitHub Release；`package.zip` 2035924 B / SHA-256 `971dc08827cb6d501da6689232d9655c33f7098c426d56358c7eac7da982760e`）；**33 类台账**（按 `devStatus` 为 12 ready / 8 skeleton / 13 planned）。本版承接 v2026.12.22，不新增功能：同步共享 lv-kit K-01 通知套件零行为瘦身与 K-02 罗盘 `lv-kit-capture.js` 懒分包（备份/恢复族并入 `lv-kit-vault.js`）；不改用户 Markdown，阶段 1 项按 cut line 顺延。验证与构建产物以发版记录/CI 为准（本地 Windows 快照与 Linux CI/Release 平台字节可能不同，以实际 Release 资产为准）。LP5（低频工作台拆包）按裁决 blocked，不在本版。
 >
@@ -24,7 +24,7 @@
 ## 下一版本候选（已升版 2026.12.37，发版准备中：未 push、未打 tag）
 
 - tag `v2026.12.36` 之后的本地提交：AI 安全 4 条（P2-4~P2-7）、WP-11 legacy 分包清零同步（`public/lv-kit-*.js` 与 `.lv-kit.lock.json`，`legacyPatches: []`）、B-01 capture 安全修复与共享 focus-trap `parentNode` 判重；`release.yml` 已切组织 reusable 模板；不改用户 Markdown 与预算 JSON。
-- 版本与文档已升版 `v2026.12.37`；构建、门禁与回填进行中（完成后更新本行）。
+- 版本与文档已升版 `v2026.12.37`；本地 Windows 构建（2026-12-23）：`package.zip` **2029422 B** / SHA-256 `13b184c97307fdc99be3cfc1a6270204536de6b0a9f0353433bf1f14bf828be0`；`package.zip.sha256` 已回填本地真值；`dist/index.js` 1871031 B（gzip 585617 B）、`dist/index.css` 420852 B、`dist/plugin.json` 2443 B（version 2026.12.37）；`check-bundle-budget` PASS（585617 ≤ 656642，硬限 700000）。Linux CI Release 资产字节可能不同，以实际 Release 资产为准。
 
 ## 当前发布版本（2026.12.36，已发布 GitHub Release id `493091693`）
 

@@ -40,6 +40,7 @@
 - **B-01 capture & focus-trap**: `lv-kit-capture` HTML-escapes title/data-doc-id and sanitizes upload extensions against path traversal via an allowlist (57,406 B); `mountPortalOverlay` dedupes via `parentNode` so test/DOM roots without `parentElement` no longer double-mount (ai-hub 91,504 B).
 - **Release CI**: `release.yml` switches to the org `reusable-plugin-release.yml@main` template (same shape as CI).
 - **Verification**: `pnpm check`, `pnpm test`, `pnpm build`, `pnpm smoke`, `verify:loader`, `check-bundle-budget` and `bazaar-release-preflight` results per `docs/CURRENT-STATUS.md`.
+- **Release**: v2026.12.37 published as GitHub Release (release id 494515759; tag CI Linux `package.zip` 2050848 B / SHA-256 `dd75c49bea4de259f0793eaec5e6cbe278b25cc51e61431df2319cbc27e19d58`; local Windows snapshot 2029422 B differs; Release artifact is authoritative).
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>

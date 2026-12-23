@@ -9,6 +9,7 @@
 - **B-01 capture 与 focus-trap**：`lv-kit-capture` 的 title/data-doc-id HTML 转义、上传扩展名白名单清洗防路径穿越（57,406 B）；`mountPortalOverlay` 用 `parentNode` 判重，避免测试/无 parentElement DOM 重复挂载（ai-hub 同步 91,504 B）。
 - **发版 CI**：`release.yml` 切组织 `reusable-plugin-release.yml@main` 模板（与 CI 同构；`zip-from-dist: true` 保持）。
 - **验证**：`pnpm check`、`pnpm test`、`pnpm build`、`pnpm smoke`、`verify:loader`、`check-bundle-budget` 与 `bazaar-release-preflight` 结果见 `docs/CURRENT-STATUS.md`。
+- **发行**：v2026.12.37（GitHub Release id `494515759`）Linux CI `package.zip` **2050848 B** / SHA-256 `dd75c49bea4de259f0793eaec5e6cbe278b25cc51e61431df2319cbc27e19d58`；本地 Windows 快照 2029422 B / `13b184c9…`（以 Release 资产为准）。
 
 ## v2026.12.36 - 2026-12-22
 

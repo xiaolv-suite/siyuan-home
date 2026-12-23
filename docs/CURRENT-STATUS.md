@@ -1,6 +1,6 @@
 # 当前开发状态（唯一短摘要）
 
-> **发布状态口径（2026-12-22）**：已发布的是 `v2026.12.34`（GitHub Release id `491277206`；Linux CI `package.zip` 2064116 B / SHA-256 `57a6b396ddf870780d282897496ce6019e2120266df39e1a9363c301942d403e`；本地 Windows 快照 2042963 B / `059bfe42…` 不同，以 Release 为准）与 `v2026.12.36`（GitHub Release id `493091693`；Linux CI `package.zip` 2050434 B / SHA-256 `5ad5d88bd8a5d689bc79f5854cb36a8c06065d57999ff88b5208145714095127`；本地 Windows 快照 2029042 B / `db31e6e1…` 不同，以 Release 为准）。当前本地 HEAD 在 `v2026.12.36` Release 基础上纳入 12.37 共享底座 AI 安全与工程变更并升版 `2026.12.37`（八仓统一发版准备中：未 push、未打 tag，本地构建与门禁完成、待推送）；`package.json` / `plugin.json` 与 src 版本常量均为 `2026.12.37`。下面「2026-12-18 当前事实」及历史段落描述的是 `v2026.12.28` 及更早基线，本版增量见文末。
+> **发布状态口径（2026-12-23）**：已发布的是 `v2026.12.34`（GitHub Release id `491277206`；Linux CI `package.zip` 2064116 B / SHA-256 `57a6b396ddf870780d282897496ce6019e2120266df39e1a9363c301942d403e`；本地 Windows 快照 2042963 B / `059bfe42…` 不同，以 Release 为准）、`v2026.12.36`（GitHub Release id `493091693`；Linux CI `package.zip` 2050434 B / SHA-256 `5ad5d88bd8a5d689bc79f5854cb36a8c06065d57999ff88b5208145714095127`；本地 Windows 快照 2029042 B / `db31e6e1…` 不同，以 Release 为准）与 `v2026.12.37`（GitHub Release id `494515759`；Linux CI `package.zip` 2050848 B / SHA-256 `dd75c49bea4de259f0793eaec5e6cbe278b25cc51e61431df2319cbc27e19d58`；本地 Windows 快照 2029422 B / `13b184c9…` 不同，以 Release 为准）。当前本地 HEAD 与 `v2026.12.37` Release 提交一致（无下一版本候选提交）；`package.json` / `plugin.json` 与 src 版本常量均为 `2026.12.37`。下面「2026-12-18 当前事实」及历史段落描述的是 `v2026.12.28` 及更早基线，本版增量见文末。
 
 > **2026-12-18 当前事实（以此为准，指已发布的 v2026.12.28）**：版本 `v2026.12.28`（已发布 GitHub Release；`package.zip` 2035924 B / SHA-256 `971dc08827cb6d501da6689232d9655c33f7098c426d56358c7eac7da982760e`）；**33 类台账**（按 `devStatus` 为 12 ready / 8 skeleton / 13 planned）。本版承接 v2026.12.22，不新增功能：同步共享 lv-kit K-01 通知套件零行为瘦身与 K-02 罗盘 `lv-kit-capture.js` 懒分包（备份/恢复族并入 `lv-kit-vault.js`）；不改用户 Markdown，阶段 1 项按 cut line 顺延。验证与构建产物以发版记录/CI 为准（本地 Windows 快照与 Linux CI/Release 平台字节可能不同，以实际 Release 资产为准）。LP5（低频工作台拆包）按裁决 blocked，不在本版。
 >
@@ -21,12 +21,13 @@
 - 当前开放待办只在本文件维护；历史 TODO/ROADMAP/backlog 池已移至 [docs/archive/README.md](archive/README.md)，原路径（除特殊说明外）保留短指针。
 - 归档注记：旧 TODO 池（原 966 未勾）与 ROADMAP 历史快照仅作追溯，不重复排期；开放待办只在 docs/CURRENT-STATUS.md 维护。
 
-## 下一版本候选（已升版 2026.12.37，发版准备中：未 push、未打 tag）
+## 当前发布版本（2026.12.37，已发布 GitHub Release id `494515759`）
 
 - tag `v2026.12.36` 之后的本地提交：AI 安全 4 条（P2-4~P2-7）、WP-11 legacy 分包清零同步（`public/lv-kit-*.js` 与 `.lv-kit.lock.json`，`legacyPatches: []`）、B-01 capture 安全修复与共享 focus-trap `parentNode` 判重；`release.yml` 已切组织 reusable 模板；不改用户 Markdown 与预算 JSON。
-- 版本与文档已升版 `v2026.12.37`；本地 Windows 构建（2026-12-23）：`package.zip` **2029422 B** / SHA-256 `13b184c97307fdc99be3cfc1a6270204536de6b0a9f0353433bf1f14bf828be0`；`package.zip.sha256` 已回填本地真值；`dist/index.js` 1871031 B（gzip 585617 B）、`dist/index.css` 420852 B、`dist/plugin.json` 2443 B（version 2026.12.37）；`check-bundle-budget` PASS（585617 ≤ 656642，硬限 700000）。Linux CI Release 资产字节可能不同，以实际 Release 资产为准。
+- Release 实际构建（2026.12.37，GitHub Actions Linux，release id `494515759`）：`package.zip` **2050848 B** / SHA-256 `dd75c49bea4de259f0793eaec5e6cbe278b25cc51e61431df2319cbc27e19d58`（tag CI 实测，已回写 `package.zip.sha256`；本地 Windows 快照 2029422 B / `13b184c9…` 字节不同，以实际 Release 资产为准）。
+- 本地验证记录：`pnpm check`、`pnpm build`、`check-bundle-budget`、`smoke`、`verify:loader` 通过；全量 `pnpm test` 346 passed / 1 skipped（347 files）、2530 passed / 1 skipped（2531 tests）。
 
-## 当前发布版本（2026.12.36，已发布 GitHub Release id `493091693`）
+## 上一发布版本（2026.12.36，已发布 GitHub Release id `493091693`）
 
 - tag `v2026.12.34` 之后的本地提交：批次 0 共享底座安全热修与通知修复（topic#165）——同步 `public/lv-kit-*.js`、`src/libs/lv-*.ts` 与 `tests/ecosystem-reliability.test.cjs`；vault 跨年联合备份兼容、分片读错 fail-closed 与 quarantine；reconcile 空壳清理 ≤250 分批核验与删除前逐篇严格复验；AI 官方 ID 精确白名单、secret 写入 fail-closed、Tier2 allowedHosts 绑定与 URL/路径校验；通知中心保留思源原生 snackbar 并静默归档、error/升级未读；不改用户 Markdown 与预算 JSON。
 - Release 实际构建（2026.12.36，GitHub Actions Linux，release id `493091693`）：`package.zip` **2050434 B** / SHA-256 `5ad5d88bd8a5d689bc79f5854cb36a8c06065d57999ff88b5208145714095127`（tag CI 实测，已回写 `package.zip.sha256`；本地 Windows 快照 2029042 B / `db31e6e1…` 字节不同，以实际 Release 资产为准）。

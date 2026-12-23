@@ -1,9 +1,17 @@
+# Release：Tag v* 正式发版 + workflow_dispatch dry-run 演练（WP-08 阶段 2 试点：复用 xiaolv-suite/.github 模板）
 name: Create Release on Tag Push
 
 on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: "Rehearsal mode (skip tag checks & Release publish, upload dry-run artifacts)"
+        required: false
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -13,114 +21,33 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
-    # Keep the tag build reproducible across the ubuntu-latest migration.
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
+  release:
     permissions:
       contents: write
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-
-      - name: Install pnpm
-        uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
-        with:
-          run_install: false
-        # 版本取自 package.json 的 packageManager，避免 CI 与发布流程漂移。
-
-      - name: Install Node.js
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
-        with:
-          node-version: 24
-          registry-url: "https://registry.npmjs.org"
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      # tests/core/lunar-birthday-ui-mount.test.ts 真起 Chromium；runner 默认没有浏览器。
-      - name: Install Playwright browser
-        run: pnpm exec playwright install --with-deps chromium
-
-      # GH5：发版任务显式补齐 Noto CJK，并记录实际命中的字体；缺字体直接失败。
-      - name: Install Noto CJK fonts (GH5 browser font parity)
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fonts-noto-cjk
-
-      - name: Record CJK font evidence (GH5)
-        run: node scripts/gh5-font-evidence.cjs
-
-      - name: Upload CJK font evidence (GH5)
-        if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: gh5-font-evidence
-          path: ${{ runner.temp }}/gh5-font-evidence
-          retention-days: 7
-
-      - name: Validate release version
-        shell: bash
-        run: |
-          tag_version="${GITHUB_REF_NAME#v}"
-          package_version="$(node -p "require('./package.json').version")"
-          plugin_version="$(node -p "require('./plugin.json').version")"
-
-          if [[ "$GITHUB_REF_NAME" != v* || -z "$tag_version" ]]; then
-            echo "Invalid release tag: $GITHUB_REF_NAME (expected v<version>)"
-            exit 1
-          fi
-
-          if [[ "$tag_version" != "$package_version" ]]; then
-            echo "Tag version ($tag_version) does not match package.json ($package_version)"
-            exit 1
-          fi
-
-          if [[ "$tag_version" != "$plugin_version" ]]; then
-            echo "Tag version ($tag_version) does not match plugin.json ($plugin_version)"
-            exit 1
-          fi
-
-          echo "Release version validated: $tag_version"
-
-      # Build 先于 Test/Check：EN-06 release-gate 要求同 job 内 Build 在 Test/Check 之前，
-      # 构建失败直接中断 CI；产物与 tag 的 HEAD 同源。
-      - name: Build production package
-        run: |
-          pnpm build
-          cd dist
-          zip -r ../package.zip ./*
-
-      - name: Package SHA-256 sidecar
-        run: sha256sum package.zip > package.zip.sha256
-      # 思源集市规则发版硬前提（bazaar#2728：四段版本/清单/产包不合规直接失败，不创建 Release）。
-      - name: Bazaar release preflight (hard gate)
-        run: node scripts/bazaar-release-preflight.mjs
-
-      - name: Check source
-        run: pnpm check
-
-      # 发布门禁与 CI 对齐；单测失败时不创建 release。
-      - name: Unit tests
-        run: pnpm test
-
-      # 包内容/体积门禁（必需文件、禁入文件泄漏、i18n 键位与体积预算）。
-      - name: Verify loader semantics
-        run: node scripts/verify-loader-semantics.mjs
-
-      - name: Package smoke test
-        run: pnpm run smoke
-
-      # 与 CI 共用同一预算脚本：硬失败 700,000 B、告警 660,000 B、相对发布基线 +2% ratchet。
-      - name: Bundle size gate (index.js gzip budget + 2% ratchet)
-        run: node scripts/check-bundle-budget.mjs
-
-      - name: Release
-        uses: ncipollo/release-action@339a81892b84b4eeb0f6e744e4574d79d0d9b8dd # v1
-        with:
-          allowUpdates: true
-          artifactErrorsFailBuild: true
-          artifacts: "package.zip,package.zip.sha256"
-          token: ${{ secrets.GITHUB_TOKEN }}
-          prerelease: false
+    uses: xiaolv-suite/.github/.github/workflows/reusable-plugin-release.yml@main
+    with:
+      plugin-name: siyuan-home
+      node-version: "24"
+      browser-mode: playwright
+      install-cjk-fonts: true
+      cjk-evidence-script: scripts/gh5-font-evidence.cjs
+      build-command: pnpm build
+      zip-from-dist: true
+      checksum-mode: sidecar
+      bundle-budget-command: node scripts/check-bundle-budget.mjs
+      verify-commands: |-
+        pnpm check
+        pnpm test
+      post-verify-commands: |-
+        node scripts/verify-loader-semantics.mjs
+        pnpm run smoke
+      # src/core/pinyin.ts:32 loads asset/pinyin-dict.json at runtime (copied by vite.config.ts:86),
+      # so template's reject-^asset/ check must be disabled here; bazaar-release-preflight.mjs
+      # still unconditionally enforces non-empty package.zip, root README.md/plugin.json/index.js,
+      # and rejects dot-prefixed entries.
+      verify-archive-layout: false
+      release-notes-mode: generated
+      timeout-minutes: 25
+      # Manual workflow_dispatch runs always execute as dry-run (cannot cut a Release from main);
+      # push to v* tags runs the full strict release flow.
+      dry-run: ${{ github.event_name == 'workflow_dispatch' }}

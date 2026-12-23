@@ -7,6 +7,7 @@
     import { annotateNotebookOptions, type AnnotatedNotebookOption } from "@/core/encrypted-notebook";
     import { MODULE_GROUPS, modulesByGroup } from "@/core/modules";
     import { newMember, saveSettings, normalizeCheckinBindings } from "@/core/settings";
+    import { findDuplicateMemberDraft, validateMemberDraft } from "@/core/member-validation";
 import { changedSettingsKeys, dispatchSettingsReplaced } from "@/core/settings-events";
     import type { ProvisioningReport } from "@/core/provisioner";
     import type { HomeSettings, FamilyMember, CheckinBinding } from "@/types";
@@ -45,20 +46,165 @@ import { changedSettingsKeys, dispatchSettingsReplaced } from "@/core/settings-e
     } = $props();
 
     let settingsRootEl: HTMLElement | undefined = $state();
+    let membersTab: any = $state();
+    let memberNameErrors = $state<Record<string, string>>({});
+    let confirmCloseDialogOpen = false;
+    let closingApproved = false;
+    let closeDialogEl: any = null;
+
+    function resolveSettingsDialogRoot(): HTMLElement | null {
+        const root = settingsRootEl;
+        if (!root) return null;
+        const dialog = root.closest<HTMLElement>(".b3-dialog");
+        if (dialog) return dialog;
+        const container = root.closest<HTMLElement>(".b3-dialog__container");
+        return container?.parentElement ?? root.parentElement ?? null;
+    }
+
+    function closeSettingsNow() {
+        closingApproved = true;
+        try {
+            if (onClose) {
+                onClose();
+                return;
+            }
+            const dlg = resolveSettingsDialogRoot();
+            const closeBtn = dlg?.querySelector<HTMLElement>(".b3-dialog__close, .lv-dialog-mobile-close-btn, [data-type='cancel']");
+            if (closeBtn) closeBtn.click();
+            else dlg?.remove();
+        } finally {
+            closingApproved = false;
+        }
+    }
+
+    function openUnsavedChangesDialog() {
+        const esc = (v: string) => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+        confirmCloseDialogOpen = true;
+        const dlg = new Dialog({
+            title: t("settings.unsavedTitle"),
+            width: "min(460px, calc(100vw - 32px))",
+            content: `
+                <div class="lv-settings-unsaved" role="alertdialog" aria-label="${esc(t("settings.unsavedTitle"))}">
+                    <p class="lv-caption" style="margin:0 0 12px;">${esc(t("settings.unsavedBody"))}</p>
+                    <div class="b3-dialog__action lv-settings-unsaved__actions">
+                        <button type="button" class="b3-button b3-button--cancel" data-action="continue">${esc(t("settings.continueEditing"))}</button>
+                        <button type="button" class="b3-button b3-button--outline" data-action="discard">${esc(t("settings.discardChanges"))}</button>
+                        <button type="button" class="lv-btn primary" data-action="save">${esc(t("settings.saveChanges"))}</button>
+                    </div>
+                </div>`,
+            destroyCallback: () => {
+                confirmCloseDialogOpen = false;
+                if (closeDialogEl === dlg) closeDialogEl = null;
+            },
+        });
+        closeDialogEl = dlg;
+        const continueBtn = dlg.element.querySelector<HTMLButtonElement>('[data-action="continue"]');
+        const discardBtn = dlg.element.querySelector<HTMLButtonElement>('[data-action="discard"]');
+        const saveBtn = dlg.element.querySelector<HTMLButtonElement>('[data-action="save"]');
+        if (continueBtn) {
+            continueBtn.onclick = () => {
+                dlg.destroy();
+                requestAnimationFrame(() => settingsRootEl?.querySelector<HTMLElement>(".lv-settings-close-btn")?.focus());
+            };
+        }
+        if (discardBtn) {
+            discardBtn.onclick = () => {
+                revertDraft(false);
+                dlg.destroy();
+                closeSettingsNow();
+            };
+        }
+        if (saveBtn) {
+            saveBtn.onclick = async () => {
+                if (saving) return;
+                if (continueBtn) continueBtn.disabled = true;
+                if (discardBtn) discardBtn.disabled = true;
+                saveBtn.disabled = true;
+                const saved = await save();
+                if (saved) {
+                    dlg.destroy();
+                    closeSettingsNow();
+                } else {
+                    if (continueBtn) continueBtn.disabled = false;
+                    if (discardBtn) discardBtn.disabled = false;
+                    saveBtn.disabled = false;
+                }
+            };
+        }
+        requestAnimationFrame(() => continueBtn?.focus());
+    }
+
+    async function requestCloseSettings() {
+        if (saving || migrationBusy || demoBusy) return;
+        if (!dirty) {
+            closeSettingsNow();
+            return;
+        }
+        if (confirmCloseDialogOpen) return;
+        openUnsavedChangesDialog();
+    }
+
+    function handleCloseSettings() {
+        void requestCloseSettings();
+    }
+
     onMount(() => {
         settingsRootEl?.closest?.(".dialog-content")?.classList?.add?.("lv-dialog-content--home");
         settingsRootEl?.closest?.(".b3-dialog")?.classList?.add?.("lv-home-panel-dialog");
+
+        // HM-UX-04：X / Esc / 遮罩关闭统一走未保存草稿守卫；保存中禁止关闭。
+        const onCloseButtonClick = (event: MouseEvent) => {
+            if (closingApproved) return;
+            const target = event.target as Element | null;
+            const btn = target?.closest?.(".b3-dialog__close, .lv-dialog-mobile-close-btn, .lv-settings-close-btn");
+            if (!btn) return;
+            const dialogRoot = resolveSettingsDialogRoot();
+            if (!dialogRoot?.contains(btn)) return;
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            event.stopPropagation();
+            void requestCloseSettings();
+        };
+        const onScrimClick = (event: MouseEvent) => {
+            if (closingApproved) return;
+            const target = event.target as HTMLElement | null;
+            if (!target) return;
+            const isScrim = target.classList?.contains("b3-dialog__scrim");
+            const dialogRoot = resolveSettingsDialogRoot();
+            if (!isScrim && target !== dialogRoot) return;
+            if (dialogRoot && target !== dialogRoot && !dialogRoot.contains(target)) return;
+            if (saving || migrationBusy || demoBusy || dirty) {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                event.stopPropagation();
+                void requestCloseSettings();
+            }
+        };
+        const onGuardKeydown = (event: KeyboardEvent) => {
+            if (event.key !== "Escape" || event.isComposing || event.keyCode === 229 || event.defaultPrevented) return;
+            if (confirmCloseDialogOpen || closingApproved) return;
+            const dialogRoot = resolveSettingsDialogRoot();
+            if (!dialogRoot?.isConnected) return;
+            const openDialogs = Array.from(document.querySelectorAll<HTMLElement>(".b3-dialog"))
+                .filter((el) => el.isConnected && !el.hasAttribute("inert"));
+            const top = openDialogs[openDialogs.length - 1];
+            if (top && top !== dialogRoot && !dialogRoot.contains(top)) return;
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            event.stopPropagation();
+            void requestCloseSettings();
+        };
+        document.addEventListener("click", onCloseButtonClick, true);
+        document.addEventListener("click", onScrimClick, true);
+        document.addEventListener("keydown", onGuardKeydown, true);
+        return () => {
+            document.removeEventListener("click", onCloseButtonClick, true);
+            document.removeEventListener("click", onScrimClick, true);
+            document.removeEventListener("keydown", onGuardKeydown, true);
+            closeDialogEl?.destroy?.();
+            closeDialogEl = null;
+        };
     });
-    function handleCloseSettings() {
-        if (onClose) {
-            onClose();
-            return;
-        }
-        const dlg = settingsRootEl?.closest(".b3-dialog");
-        const closeBtn = dlg?.querySelector<HTMLElement>(".b3-dialog__close, .lv-dialog-mobile-close-btn, [data-type='cancel']");
-        if (closeBtn) closeBtn.click();
-        else dlg?.remove();
-    }
 
     let notebookList = $state<AnnotatedNotebookOption[]>([]);
     $effect(() => {
@@ -196,11 +342,12 @@ import { changedSettingsKeys, dispatchSettingsReplaced } from "@/core/settings-e
         draftBindings = (source.checkinBindings ?? []).map((b) => ({ ...b }));
         draftBudgetLimits = Object.fromEntries(Object.entries(source.budgetLimits ?? {}).filter(([, v]) => Number(v) > 0).map(([k, v]) => [k, String(v)]));
         draftDedupeBirthdays = Boolean(source.dedupeContactBirthdays);
+        memberNameErrors = {};
     }
 
-    function revertDraft() {
+    function revertDraft(showToast = true) {
         syncDraftFromSettings(plugin.settings ?? settings);
-        showMessage(t("cancel"), 1500, "info");
+        if (showToast) showMessage(t("cancel"), 1500, "info");
     }
 
     async function persistReplacement(next: HomeSettings): Promise<void> {
@@ -251,7 +398,13 @@ import { changedSettingsKeys, dispatchSettingsReplaced } from "@/core/settings-e
     }
 
     function addMember() {
-        draftMembers = [...draftMembers, newMember(" ", "other")];
+        const added = newMember("", "other");
+        draftMembers = [...draftMembers, added];
+        if (memberNameErrors[added.id]) {
+            const next = { ...memberNameErrors };
+            delete next[added.id];
+            memberNameErrors = next;
+        }
     }
 
     function removeMember(id: string) {
@@ -374,9 +527,55 @@ import { changedSettingsKeys, dispatchSettingsReplaced } from "@/core/settings-e
         await executeImportSettings(file, plugin, t, showMessage, persistReplacement);
     };
 
-    async function save() {
-        if (guardGuestAction()) return;
-        if (saving || migrationBusy) return;
+    function confirmDuplicateMember(name: string, memberId: string): Promise<boolean> {
+        return new Promise((resolve) => {
+            let settled = false;
+            const finish = (value: boolean) => {
+                if (settled) return;
+                settled = true;
+                resolve(value);
+            };
+            confirm(
+                t("members.dupTitle"),
+                t("members.dupBody").replace("${name}", name),
+                () => finish(true),
+                () => {
+                    requestAnimationFrame(() => membersTab?.focusMemberName?.(memberId));
+                    finish(false);
+                },
+            );
+        });
+    }
+
+    async function save(skipDuplicateCheck = false): Promise<boolean> {
+        if (guardGuestAction()) return false;
+        if (saving || migrationBusy) return false;
+        const savedMembers: any[] = plugin.settings?.members ?? settings.members ?? [];
+        // HM-UX-05：设置页成员草稿与成员页共用 validateMemberDraft：空名阻止保存 + 行内错误 + 聚焦。
+        const errors: Record<string, string> = {};
+        for (const m of draftMembers) {
+            const isExisting = savedMembers.some((p: any) => p.id === m.id);
+            const check = validateMemberDraft(m, savedMembers, { editId: isExisting ? m.id : null });
+            if (!check.ok) errors[m.id] = t(check.error);
+        }
+        if (Object.keys(errors).length > 0) {
+            memberNameErrors = errors;
+            const firstBad = draftMembers.find((m) => errors[m.id]);
+            requestAnimationFrame(() => {
+                if (firstBad) membersTab?.focusMemberName?.(firstBad.id);
+            });
+            showMessage(t("ledger.nameRequired"), 4000, "info");
+            return false;
+        }
+        memberNameErrors = {};
+        if (!skipDuplicateCheck) {
+            const duplicate = findDuplicateMemberDraft(draftMembers, savedMembers);
+            if (duplicate) {
+                const confirmed = await confirmDuplicateMember(duplicate.name, duplicate.id);
+                if (!confirmed) return false;
+                if (saving || migrationBusy) return false;
+            }
+        }
         saving = true;
         let persisted = false;
         let provisioningWarning = "";
@@ -390,7 +589,7 @@ import { changedSettingsKeys, dispatchSettingsReplaced } from "@/core/settings-e
             const next: HomeSettings = {
                 ...previous,
                 enabledModules: [...draftEnabled],
-                members: draftMembers.map((m) => ({ ...m, name: m.name.trim() || "?", sex: m.sex || undefined })),
+                members: draftMembers.map((m) => ({ ...m, name: m.name.trim(), sex: m.sex || undefined })),
                 // C8c：提醒设置落盘（无效时段值忽略，保持 0-23 界内）；263 波起与脏检查共用 clampHour
                 notifyHour: clampHour(draftNotifyHour, 8),
                 silentFrom: clampHour(draftSilentFrom, 22),
@@ -450,6 +649,7 @@ import { changedSettingsKeys, dispatchSettingsReplaced } from "@/core/settings-e
         } finally {
             saving = false;
         }
+        return persisted;
     }
 
     const generateDemo = async () => {
@@ -508,10 +708,18 @@ import { changedSettingsKeys, dispatchSettingsReplaced } from "@/core/settings-e
         />
     {:else if area === "members"}
         <SettingsMembersTab
+            bind:this={membersTab}
             bind:draftMembers
+            nameErrors={memberNameErrors}
             {t}
             onAddMember={addMember}
             onRemoveMember={removeMember}
+            onMemberNameInput={(id) => {
+                if (!memberNameErrors[id]) return;
+                const next = { ...memberNameErrors };
+                delete next[id];
+                memberNameErrors = next;
+            }}
         />
     {:else if area === "reminders"}
         <SettingsRemindersTab
@@ -583,9 +791,9 @@ import { changedSettingsKeys, dispatchSettingsReplaced } from "@/core/settings-e
              让"改了但还没保存"可见，不再靠猜 -->
         {#if dirty}
             <span class="lv-badge orange" role="status"><UiIcon name="clock" size={11} /> {t("settings.unsaved")}</span>
-            <button type="button" class="b3-button b3-button--text lv-tx-muted lv-btn-text-sm" disabled={saving || migrationBusy || demoBusy} onclick={revertDraft}>{t("cancel")}</button>
+            <button type="button" class="b3-button b3-button--text lv-tx-muted lv-btn-text-sm" disabled={saving || migrationBusy || demoBusy} onclick={() => revertDraft()}>{t("cancel")}</button>
         {/if}
         <!-- 256 波：保存是设置视图唯一核心动作，升为主按钮（对齐原型"主按钮每视图 ≤1 个"） -->
-        <button type="button" class="lv-btn primary" disabled={saving || migrationBusy || demoBusy} onclick={save}>{saving || demoBusy ? t("ledger.saving") : t("save")}</button>
+        <button type="button" class="lv-btn primary" disabled={saving || migrationBusy || demoBusy} onclick={() => void save()}>{saving || demoBusy ? t("ledger.saving") : t("save")}</button>
     </div>
 </div>

@@ -1,0 +1,138 @@
+import { describe, it, expect } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
+import {
+    filterOverviewRemindersByMember,
+    selectOverdueReminderIds,
+} from "@/core/overview-view-model";
+import { resolveStoredFuelVehicle } from "@/core/fuel";
+import { getLedgerModuleSession, panelSession, setLedgerModuleSession } from "@/panels/panel-session";
+import { findDuplicateMemberDraft, validateMemberDraft } from "@/core/member-validation";
+
+const ROOT = path.resolve(__dirname, "../..");
+const read = (rel: string) => fs.readFileSync(path.join(ROOT, rel), "utf8");
+
+describe("2026.12.38 体验首包（topic#170）管家 P0 复现回归", () => {
+    it("HM-P0-1: 成员筛选后批量顺延只动当前筛选成员的逾期提醒，文案注明名下 N 条", () => {
+        const reminders = [
+            { id: "a-overdue", memberId: "member-a", level: "overdue" as const, daysLeft: -2 },
+            { id: "b-overdue", memberId: "member-b", level: "overdue" as const, daysLeft: -1 },
+            { id: "a-soon", memberId: "member-a", level: "soon" as const, daysLeft: 3 },
+        ];
+        const scoped = filterOverviewRemindersByMember(reminders, "member-a");
+        expect(scoped.map((r) => r.id)).toEqual(["a-overdue", "a-soon"]);
+        expect(selectOverdueReminderIds(scoped)).toEqual(["a-overdue"]);
+        expect(selectOverdueReminderIds(filterOverviewRemindersByMember(reminders, undefined)))
+            .toEqual(["a-overdue", "b-overdue"]);
+
+        const overviewSrc = read("src/panels/screens/overview.svelte");
+        expect(overviewSrc).toContain("selectOverdueReminderIds(reminders)");
+        expect(overviewSrc).not.toContain("allReminders.filter((r: Reminder) => r.level === \"overdue\")");
+        expect(overviewSrc).toContain("dash.overduePostponedFor");
+        const zh = JSON.parse(read("public/i18n/zh-CN.json"));
+        expect(zh["dash.overduePostponedFor"]).toContain("\${name}");
+        expect(zh["dash.overduePostponedFor"]).toContain("\${n}");
+        expect(zh["dash.overduePostponedFor"]).toContain("已顺延");
+    });
+
+    it("HM-P0-2: 快捷加油打开完整弹层，必须显式选车（两车/无车不静默首车/建默认车/写死估值）", () => {
+        const vehicles = [{ itemID: "veh-a", name: "A" }, { itemID: "veh-b", name: "B" }];
+        expect(resolveStoredFuelVehicle(vehicles, undefined)).toBeUndefined();
+        expect(resolveStoredFuelVehicle(vehicles, "missing")).toBeUndefined();
+        expect(resolveStoredFuelVehicle(vehicles, "veh-b")).toEqual(vehicles[1]);
+        expect(resolveStoredFuelVehicle([], "veh-a")).toBeUndefined();
+
+        const overviewSrc = read("src/panels/screens/overview.svelte");
+        expect(overviewSrc).not.toContain("saveQuickFuelingRecord");
+        expect(overviewSrc).not.toContain("home-quick:vehicles:init");
+        expect(overviewSrc).not.toContain("let targetVehicleId = vRows[0]");
+        expect(overviewSrc).not.toContain("const unitPrice = isCharging ? 1.2 : 8.2");
+        expect(overviewSrc).toMatch(/if \(quickPreset === "fuel"\) \{\s*openQuickCaptureWithDraft\(\);/);
+        expect(overviewSrc).toContain("home.quickFuelModalHint");
+
+        const quickFlowSrc = read("src/panels/quick-event-flow.svelte");
+        expect(quickFlowSrc).not.toContain("selectedVehicleId = vehiclesList[0].itemID");
+        expect(quickFlowSrc).toContain("resolveStoredFuelVehicle");
+        expect(quickFlowSrc).toContain("capture.selectVehiclePlaceholder");
+        expect(quickFlowSrc).toContain("capture.unitPrice");
+        expect(quickFlowSrc).toContain("capture.fuelLiters");
+    });
+
+    it("HM-P0-3: 台账搜索/筛选按模块 keyed 隔离，证件搜护照不会带给购物", () => {
+        const plugin: object = {};
+        const session = panelSession(plugin);
+        setLedgerModuleSession(session, "certs", { search: "护照", memberId: "m-1", category: "cert" });
+        expect(getLedgerModuleSession(session, "certs")).toEqual({ search: "护照", memberId: "m-1", category: "cert" });
+        expect(getLedgerModuleSession(session, "shopping")).toEqual({ search: "", memberId: "", category: "" });
+        setLedgerModuleSession(session, "shopping", { search: "牛奶", category: "food" });
+        expect(getLedgerModuleSession(session, "certs")).toEqual({ search: "护照", memberId: "m-1", category: "cert" });
+        expect(getLedgerModuleSession(session, "shopping")).toEqual({ search: "牛奶", memberId: "", category: "food" });
+        setLedgerModuleSession(session, "certs", { search: "", memberId: "", category: "" });
+        expect(getLedgerModuleSession(session, "certs")).toEqual({ search: "", memberId: "", category: "" });
+
+        const ledgerSrc = read("src/panels/screens/ledger.svelte");
+        expect(ledgerSrc).toContain("ledgerSearchByModule");
+        expect(ledgerSrc).toContain("ledgerFilterByModule");
+        expect(ledgerSrc).toContain("searchByModule[active] ?? \"\"");
+        expect(ledgerSrc).toMatch(/delete searchByModule\[next\];/);
+        expect(ledgerSrc).toMatch(/delete filterByModule\[next\];/);
+    });
+});
+
+describe("2026.12.38 体验首包（topic#170）管家 U1/U2 改善回归", () => {
+    it("HM-UX-04: 设置页未保存关闭三选一守卫与保存中禁关已接线", () => {
+        const settingsSrc = read("src/panels/settings.svelte");
+        expect(settingsSrc).toContain("openUnsavedChangesDialog");
+        expect(settingsSrc).toContain("requestCloseSettings");
+        expect(settingsSrc).toContain("if (saving || migrationBusy || demoBusy) return;");
+        expect(settingsSrc).toContain('data-action="continue"');
+        expect(settingsSrc).toContain('data-action="discard"');
+        expect(settingsSrc).toContain('data-action="save"');
+        expect(settingsSrc).toContain("settings.saveChanges");
+        expect(settingsSrc).toContain("settings.discardChanges");
+        expect(settingsSrc).toContain("settings.continueEditing");
+        expect(settingsSrc).toContain("onGuardKeydown");
+        expect(settingsSrc).toContain("onScrimClick");
+        expect(settingsSrc).toContain("onCloseButtonClick");
+        expect(settingsSrc).toContain("revertDraft(false)");
+    });
+
+    it("HM-UX-05①: 模块停用确认取消后开关视觉回写为开启（不卡在关闭态）", () => {
+        const modulesSrc = read("src/panels/settings-modules-tab.svelte");
+        expect(modulesSrc).toContain("if (input) input.checked = true;");
+        expect(modulesSrc).toMatch(/onchange=\{\(e\) => toggleModule\(mod\.id, mod\.alwaysOn, e\.currentTarget as HTMLInputElement\)\}/);
+        expect(modulesSrc).toMatch(/confirm\([\s\S]*?draftEnabled = draftEnabled\.filter[\s\S]*?\(\) => \{\s*if \(input\) input\.checked = true;/);
+    });
+
+    it("HM-UX-05②: 成员草稿共用 validateMemberDraft，空名/重名与设置页内联错误聚焦一致", () => {
+        const existing = [{ id: "m-1", name: "妈妈" }, { id: "m-2", name: "爸爸" }];
+        expect(validateMemberDraft({ id: "m-new", name: "   " }, existing)).toEqual({
+            ok: false, name: "", error: "ledger.nameRequired", duplicate: false,
+        });
+        expect(validateMemberDraft({ id: "m-new", name: "妈妈" }, existing).duplicate).toBe(true);
+        expect(validateMemberDraft({ id: "m-1", name: "妈妈" }, existing, { editId: "m-1" }).duplicate).toBe(false);
+        expect(findDuplicateMemberDraft([...existing, { id: "m-new", name: "妈妈" }], existing))
+            .toEqual({ id: "m-new", name: "妈妈" });
+        expect(findDuplicateMemberDraft(existing, existing)).toBeNull();
+
+        const settingsSrc = read("src/panels/settings.svelte");
+        expect(settingsSrc).toContain("validateMemberDraft");
+        expect(settingsSrc).toContain("findDuplicateMemberDraft");
+        expect(settingsSrc).toContain("membersTab?.focusMemberName");
+        expect(settingsSrc).toContain("nameErrors={memberNameErrors}");
+        expect(settingsSrc).toContain('newMember("", "other")');
+        expect(settingsSrc).toContain("name: m.name.trim()");
+        expect(settingsSrc).not.toContain('name: m.name.trim() || "?"');
+
+        const membersTabSrc = read("src/panels/settings-members-tab.svelte");
+        expect(membersTabSrc).toContain("export function focusMemberName");
+        expect(membersTabSrc).toContain("data-member-name-id={m.id}");
+        expect(membersTabSrc).toContain("aria-invalid={Boolean(nameErrors?.[m.id])}");
+        expect(membersTabSrc).toContain("lv-record-field-error");
+        expect(membersTabSrc).toMatch(/if \(count > lastMemberCount\)/);
+
+        const editorSrc = read("src/panels/screens/member-form-editor.svelte");
+        expect(editorSrc).toContain("validateMemberDraft");
+        expect(editorSrc).not.toContain('(plugin.settings.members ?? []).some((m: any) => m.name.trim() === name.trim())');
+    });
+});

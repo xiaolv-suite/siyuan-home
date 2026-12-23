@@ -7,17 +7,42 @@
 
     let {
         draftMembers = $bindable([]),
+        nameErrors = {},
         t,
         onAddMember,
         onRemoveMember,
+        onMemberNameInput,
     }: {
         draftMembers: FamilyMember[];
+        nameErrors?: Record<string, string>;
         t: (k: string) => string;
         onAddMember: () => void;
         onRemoveMember: (id: string) => void;
+        onMemberNameInput?: (id: string) => void;
     } = $props();
 
     const ROLES: MemberRole[] = ["self", "spouse", "partner", "child", "elder", "kin", "other"];
+    let memberScrollEl = $state<HTMLDivElement | undefined>(undefined);
+    export function focusMemberName(id: string) {
+        if (!memberScrollEl) return;
+        const input = Array.from(memberScrollEl.querySelectorAll<HTMLInputElement>("input[data-member-name-id]"))
+            .find((el) => el.dataset.memberNameId === id);
+        if (input) {
+            input.scrollIntoView?.({ block: "nearest" });
+            input.focus();
+        }
+    }
+    // 新增成员后自动聚焦姓名输入（与成员页表单新增聚焦一致）
+    // svelte-ignore state_referenced_locally
+    let lastMemberCount = draftMembers.length;
+    $effect(() => {
+        const count = draftMembers.length;
+        if (count > lastMemberCount) {
+            const added = draftMembers[count - 1];
+            if (added) requestAnimationFrame(() => focusMemberName(added.id));
+        }
+        lastMemberCount = count;
+    });
 
     function handleSettingsLunarToggle(i: number, checked: boolean) {
         const cur = draftMembers[i];
@@ -66,7 +91,7 @@
 </script>
 
 <div class="lv-settings__pane-title">{t("tabMembers")}</div>
-<div class="lv-settings__scroll">
+<div class="lv-settings__scroll" bind:this={memberScrollEl}>
 <div class="lv-card lv-setcard">
     <div class="lv-setcard__hint">{t("settings.membersHint")}</div>
     {#if draftMembers.length === 0}
@@ -87,7 +112,20 @@
             <div class="lv-settings-member__fields">
                 <label class="lv-settings-member__field">
                     <span>{t("members.name")}</span>
-                    <input class="b3-text-field" placeholder={t("members.name")} aria-label={t("members.name")} bind:value={draftMembers[i].name} />
+                    <input
+                        class="b3-text-field"
+                        class:is-invalid={Boolean(nameErrors?.[m.id])}
+                        data-member-name-id={m.id}
+                        placeholder={t("members.name")}
+                        aria-label={t("members.name")}
+                        aria-invalid={Boolean(nameErrors?.[m.id])}
+                        aria-describedby={nameErrors?.[m.id] ? `lv-settings-member-${m.id}-name-error` : undefined}
+                        bind:value={draftMembers[i].name}
+                        oninput={() => onMemberNameInput?.(m.id)}
+                    />
+                    {#if nameErrors?.[m.id]}
+                        <small id={`lv-settings-member-${m.id}-name-error`} class="lv-record-field-error" role="alert">{nameErrors[m.id]}</small>
+                    {/if}
                 </label>
                 <label class="lv-settings-member__field">
                     <span>{t("members.role")}</span>

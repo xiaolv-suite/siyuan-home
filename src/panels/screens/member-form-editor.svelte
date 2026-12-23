@@ -2,6 +2,7 @@
     import { showMessage } from "@/libs/notice";
     import { confirm } from "@/libs/dialog";
     import { addMember, updateMember } from "@/core/members";
+    import { validateMemberDraft } from "@/core/member-validation";
     import { newSiYuanId } from "@/core/siyuan";
     import { formatLunarMonthDay, lunarLeapMonth, lunarToSolarSync, nextLunarAnniversarySync } from "@/core/hub/lunar-lazy";
     import { localDateKey, parseLunarYmd } from "@/core/hub/rule";
@@ -189,17 +190,18 @@
             showMessage(t("guest.writeBlocked"), 4000, "info");
             return;
         }
-        if (!name.trim()) {
+        // HM-UX-05：与设置页成员维护共用同一份 validateMemberDraft 规则
+        const check = validateMemberDraft({ id: editId ?? undefined, name }, plugin.settings.members ?? [], { editId });
+        if (!check.ok) {
             nameError = true;
             nameInput?.focus();
-            showMessage(t("ledger.nameRequired"), 4000, "info");
+            showMessage(t(check.error), 4000, "info");
             return;
         }
         nameError = false;
         // D06 配套：同名成员会让按姓名回填产生歧义——新增时提示确认（编辑不受影响）
-        const dup = !editId && (plugin.settings.members ?? []).some((m: any) => m.name.trim() === name.trim());
-        if (dup) {
-            confirm(t("members.dupTitle"), t("members.dupBody").replace("${name}", name.trim()), () => { void doSave(true); });
+        if (check.duplicate) {
+            confirm(t("members.dupTitle"), t("members.dupBody").replace("${name}", check.name), () => { void doSave(true); });
             return;
         }
         await doSave(true);

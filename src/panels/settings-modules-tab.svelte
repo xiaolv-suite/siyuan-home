@@ -31,14 +31,29 @@
             : modulesByGroup(moduleGroup).filter((m) => m.devStatus === "planned" && !enabledIds.has(m.id))
     );
 
-    function toggleModule(id: string, alwaysOn?: boolean) {
-        if (alwaysOn) return;
+    function toggleModule(id: string, alwaysOn?: boolean, input?: HTMLInputElement) {
+        if (alwaysOn) {
+            // 常驻模块不可关：回写视觉状态，避免浏览器已把 checkbox 切走却无 draft 变化
+            if (input) input.checked = enabledIds.has(id);
+            return;
+        }
         if (enabledIds.has(id)) {
-            confirm(t("settings.disableTitle"), t("settings.disableBody").replace("${name}", t(`module.${id}`)), () => {
-                draftEnabled = draftEnabled.filter((x) => x !== id);
-            });
+            // HM-UX-05：先保持草稿不变，取消确认时把开关视觉恢复为已启用；
+            // 下一次点击仍会再次进入停用确认。
+            if (input) input.checked = true;
+            confirm(
+                t("settings.disableTitle"),
+                t("settings.disableBody").replace("${name}", t(`module.${id}`)),
+                () => {
+                    draftEnabled = draftEnabled.filter((x) => x !== id);
+                },
+                () => {
+                    if (input) input.checked = true;
+                },
+            );
         } else {
             draftEnabled = [...draftEnabled, id];
+            if (input) input.checked = true;
             const mod = modulesByGroup("kids").find((m) => m.id === id);
             if (mod?.suggestRoles?.length) {
                 const has = draftMembers.some((m) => mod.suggestRoles!.includes(m.role));
@@ -97,7 +112,7 @@
                         aria-label={t(`module.${mod.id}`)}
                         checked={enabledIds.has(mod.id)}
                         disabled={mod.alwaysOn}
-                        onchange={() => toggleModule(mod.id, mod.alwaysOn)}
+                        onchange={(e) => toggleModule(mod.id, mod.alwaysOn, e.currentTarget as HTMLInputElement)}
                     />
                     <div class="fn__flex-1 fn__flex-column">
                         <span>
@@ -148,7 +163,7 @@
                                 aria-label={t(`module.${mod.id}`)}
                                 checked={enabledIds.has(mod.id)}
                                 disabled={mod.alwaysOn}
-                                onchange={() => toggleModule(mod.id, mod.alwaysOn)}
+                                onchange={(e) => toggleModule(mod.id, mod.alwaysOn, e.currentTarget as HTMLInputElement)}
                             />
                             <div class="fn__flex-1 fn__flex-column">
                                 <span>

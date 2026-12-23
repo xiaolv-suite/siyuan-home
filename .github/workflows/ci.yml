@@ -1,4 +1,4 @@
-# CI：PR 与 main push 的质量门禁
+# CI：PR 与 main push 的质量门禁（WP-08 阶段 2A：复用 xiaolv-suite/.github 两级模板）
 name: CI
 
 on:
@@ -16,65 +16,18 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  quality:
-    # Pin the image so the release gate does not change under us on 2026-10-19.
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-
-      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
-        # 版本由 package.json 的 packageManager 字段唯一声明（避免双源冲突）
-
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
-        with:
-          node-version: 24
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      # tests/core/lunar-birthday-ui-mount.test.ts 真起 Chromium；runner 默认没有浏览器。
-      - name: Install Playwright browser
-        run: pnpm exec playwright install --with-deps chromium
-
-      # GH5：与发版任务安装同一套 CJK 字体，并记录实际命中与 390×844 截图。
-      - name: Install Noto CJK fonts (GH5 browser font parity)
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fonts-noto-cjk
-
-      - name: Record CJK font evidence (GH5)
-        run: node scripts/gh5-font-evidence.cjs
-
-      - name: Check (types + svelte + i18n + meta + audit)
-        run: pnpm run check
-
-      - name: Unit tests
-        run: pnpm test
-
-      - name: Build
-        run: pnpm run build
-
-      - name: Package smoke test
-        run: pnpm run smoke
-
-      # 思源加载器要求单文件 bundle。预算口径与基线见 bundle-budget.json / docs/testing/bundle-budget.md：
-      # 硬失败 700,000 B、告警 660,000 B、相对发布基线 +2% ratchet。CI 只读，不会自动抬高基线。
-      - name: Bundle size gate (index.js gzip budget + 2% ratchet)
-        run: node scripts/check-bundle-budget.mjs
-
-      - name: Upload package artifact
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: package
-          path: package.zip
-          retention-days: 14
-
-      - name: Upload CJK font evidence (GH5)
-        if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: gh5-font-evidence
-          path: ${{ runner.temp }}/gh5-font-evidence
-          retention-days: 7
+  ci:
+    uses: xiaolv-suite/.github/.github/workflows/reusable-plugin-ci.yml@main
+    with:
+      plugin-name: siyuan-home
+      node-version: "24"
+      install-args: --frozen-lockfile
+      browser-mode: playwright
+      install-cjk-fonts: true
+      cjk-evidence-script: scripts/gh5-font-evidence.cjs
+      check-command: pnpm run check
+      build-command: pnpm run build
+      bundle-budget-command: node scripts/check-bundle-budget.mjs
+      test-command: pnpm test
+      post-test-commands: pnpm run smoke
+      artifact-path: package.zip

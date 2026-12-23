@@ -24,13 +24,13 @@
     "src/libs/core/lv-migration-dr.ts": "sha256:3fdeefabcffdba329b9f2685a83986cfbefec449e2e779681b3b518b53a55942",
     "src/libs/ecosystem-bridge-kit.ts": "sha256:c51a4f2bc7e46ebd190e425da0135d3f8f7f0daf1af39402ec7b1599e8d4722d",
     "src/libs/lv-ai-gate.ts": "sha256:c39d302a34d460f064cae35860b4477a5746affd7e90051029509b9a5d27533b",
-    "src/libs/lv-ai-router.ts": "sha256:2abe12480c23e49246333ae4137eb6c6320b690de76d014642d605018ab22fbd",
+    "src/libs/lv-ai-router.ts": "sha256:17e31c55a76c2b8f435e1c118508b2240dfc174f1b1c32283f58170efcd0185b",
     "src/libs/lv-en-wire.ts": "sha256:ac849e56fd44f1d2fdd4d6dcb49ae0b64eab115418b4f4e33dcfd54b92d8fdc1",
     "src/libs/lv-encrypted-notebook.ts": "sha256:2470b9de186081ecaa9f6a74a25258c679e705b98b59c823b13530b0fca16768",
     "src/libs/lv-focus-trap.ts": "sha256:9eb5dcd4a0469621e0ebfce994c109a75821298d1b1226f2bcbb0c69f7abc7ec",
-    "src/libs/lv-notice-kit.ts": "sha256:a6567897b9bacceb8890d159c5f61361c7907923e675facf70f7d6e6e5942c3e",
+    "src/libs/lv-notice-kit.ts": "sha256:de1dc07379af0c8473a7974caa9b07273d36ad7cd591bc09b5b8a7193a533f30",
     "src/libs/lv-safe-mode.ts": "sha256:aeb5e5fcda7b865fc04c9999eed05acffd35c125df4b63a1b24f627a7a737d47",
-    "src/libs/lv-secret-host.ts": "sha256:3177cb2028ab9aacb6ff5279fb3549bb3011556323fb7d0142dddcada742bb98",
+    "src/libs/lv-secret-host.ts": "sha256:bfe11284141f2b6b05ab6a2efbe87370c6d58e5a4e6c7370806bc46552be15a8",
     "src/libs/lv-theme.ts": "sha256:ba77c1a3212648b2c2614f406c71801a9621d8110a4ef7cf1015924242a3b613",
     "src/libs/lv-ui-prefs.ts": "sha256:d5b5820cbc2d50f43a8e52c07935826e6ebf7354249749da2722a5d002c51eb1",
     "src/libs/ui/icons.ts": "sha256:680968ef651b15a9ab8331bc92328558a0e68f78ad1d769f6650882b21cf51ea",
@@ -38,6 +38,6 @@
     "src/libs/ui/lv-ui.ts": "sha256:485d8ea2ba7e7198d0c601ad4d8b085a4f7fc03627a97004405ffdf9478500ff",
     "src/libs/ui/mascots.ts": "sha256:62455369f06031481b2b67d762e03e33a33901581f150fcf2fa8a72de97c05f8",
     "src/libs/ui/svelte-action.ts": "sha256:b7e47f4fe9d976fccbc935d5519a78d83dcf94248cedf82d3ac73d64a6b94e85",
-    "tests/ecosystem-reliability.test.cjs": "sha256:e873343002a9517fb7d5370b8fcefcb5733a2a4712a50d1b089818d323a5394a"
+    "tests/ecosystem-reliability.test.cjs": "sha256:41a097da5b501fd47df78949f6b0e3fec43b3c3bde41eeda78cad7543df69a33"
   }
 }

@@ -61,6 +61,12 @@ export interface AiChatPayload {
     allowPublicFree?: boolean;
     /** 发起请求的来源插件 ID 或中文简称（用于共享 Key 授权与闸门校验） */
     source?: string;
+    /**
+     * 插件私有请求级 Key（仅本次请求使用，不读写共享配置/宿主槽）。
+     * 必须配合已登记的小驴官方插件 source 使用；无 source 或非官方 source 一律拒绝。
+     * 共享配置的 userCustom.apiKey 不得填入本字段（它只按共享 Key 白名单授权）。
+     */
+    privateApiKey?: string;
     /** 预检弹窗锁定的目标 Origin（防止外发时临时漂移） */
     expectedOrigin?: string;
     /** 外部取消信号 */
@@ -93,7 +99,11 @@ export interface AiChatResult {
 export interface UserCustomConfig {
     enabled?: boolean;
     baseUrl?: string;    // 如 "https://api.siliconflow.cn/v1" 或 "https://api.deepseek.com/v1"
-    /** 仅允许在内存/运行时传入；持久化到 localStorage 前必须剥离并通过 /api/setting/setSecrets 存入思源密钥库 */
+    /**
+     * 共享配置遗留明文 Key 字段：只按共享 Key 白名单授权使用，严禁当作插件私有 Key
+     * 绕过 source/共享 Key 授权；持久化前必须剥离并迁移到宿主密钥库。
+     * 插件自己的请求级私有 Key 请用 AiChatPayload.privateApiKey。
+     */
     apiKey?: string;
     /** 脱敏状态标记：密钥是否已安全存入思源密钥库 */
     hasSecret?: boolean;
@@ -758,7 +768,15 @@ export function cleanAndParseJson<T = any>(rawText: string, fallback?: T): T {
         return fallback;
     }
 
-    throw new Error(`无法从大模型响应中解析合规 JSON: ${rawText.slice(0, 120)}...`);
+    // P2-5：错误消息严禁携带原始模型输出（可能含 PII/密钥），只报长度与形态类别便于排障。
+    const failureRaw = typeof rawText === "string" ? rawText : String(rawText ?? "");
+    const trimmedFailure = failureRaw.trim();
+    const shapeKind = !trimmedFailure
+        ? "empty"
+        : trimmedFailure.startsWith("{") || trimmedFailure.startsWith("[")
+            ? "json_like_invalid"
+            : "non_json_text";
+    throw new Error(`无法从大模型响应中解析合规 JSON（length=${failureRaw.length}, shape=${shapeKind}）`);
 }
 
 /* ========================================================================= */
@@ -1528,11 +1546,68 @@ function resolveAiGateBridge(): {
     };
 }
 
-export function resolveTier2ApiKey(explicitKey?: string, source?: string): string {
+/** 已登记的小驴官方插件 ID（与 lv-ai-gate LV_ECOSYSTEM_PLUGIN_IDS 保持一致）。 */
+const KNOWN_OFFICIAL_PLUGIN_IDS = new Set([
+    "siyuan-checkin", "siyuan-home", "siyuan-contacts", "siyuan-glean",
+    "siyuan-lv-cards", "siyuan-exam", "xiaolv-common", "siyuan-speed-switch",
+]);
+const KNOWN_OFFICIAL_PLUGIN_ALIASES: Record<string, string> = {};
+for (const [i, id] of ["siyuan-checkin", "siyuan-home", "siyuan-contacts", "siyuan-glean", "siyuan-lv-cards", "siyuan-exam", "xiaolv-common", "siyuan-speed-switch"].entries()) {
+    const short = id === "siyuan-lv-cards" ? "cards" : id.replace(/^(?:siyuan|xiaolv)-/, "");
+    const zh = ["打卡", "管家", "人脉", "拾遗", "闪卡", "考试", "常用", "雷切"][i]!;
+    const list = [id, short, zh, "小驴" + zh];
+    if (id !== "siyuan-speed-switch") list.push("lv-" + short, "xiaolv-" + short);
+    if (id === "xiaolv-common") list.push("siyuan-common");
+    if (id === "siyuan-speed-switch") list.push("raikiri", "leiqie");
+    for (const alias of list) KNOWN_OFFICIAL_PLUGIN_ALIASES[alias.toLowerCase()] = id;
+}
+
+/** 规范化 source 并判断是否属于已登记官方插件（显式私有 Key 的唯一合法上下文）。 */
+export function isKnownOfficialPluginSource(source?: string | null): boolean {
+    const raw = String(source || "").trim();
+    if (!raw) return false;
+    let pid = raw.toLowerCase();
+    try {
+        const bridge = resolveAiGateBridge();
+        if (bridge && typeof bridge.normalizeLvPluginId === "function") {
+            pid = String(bridge.normalizeLvPluginId(raw) || "").trim().toLowerCase();
+        }
+    } catch { /* fallback below */ }
+    if (KNOWN_OFFICIAL_PLUGIN_ALIASES[pid]) pid = KNOWN_OFFICIAL_PLUGIN_ALIASES[pid]!;
+    else if (KNOWN_OFFICIAL_PLUGIN_ALIASES[raw.toLowerCase()]) pid = KNOWN_OFFICIAL_PLUGIN_ALIASES[raw.toLowerCase()]!;
+    return KNOWN_OFFICIAL_PLUGIN_IDS.has(pid);
+}
+
+export interface Tier2KeyResolveOptions {
+    /**
+     * true=调用方明确声明 explicitKey 是「插件私有请求级 Key」：
+     * 仅当 source 为已登记官方插件时返回该 Key；无 source/未知 source 一律返回空。
+     * 共享配置 userCustom.apiKey 不得通过本选项传入。
+     */
+    allowPrivateKey?: boolean;
+}
+
+/** 解析插件私有请求级 Key（清晰 API）：仅官方插件 source 可用，绝不读写共享配置/宿主槽。 */
+export function resolvePrivateTier2ApiKey(privateKey?: string, source?: string | null): string {
+    return resolveTier2ApiKey(privateKey, source || undefined, { allowPrivateKey: true });
+}
+
+export function resolveTier2ApiKey(explicitKey?: string, source?: string, options?: Tier2KeyResolveOptions): string {
     const direct = typeof explicitKey === "string" ? explicitKey.trim() : "";
-    if (direct) return direct;
-    // KIT-08：无 source/空 source 不读取共享/宿主槽位，与 gate 默认拒绝及 describeAiRoute 一致。
     const sourceText = typeof source === "string" ? source.trim() : "";
+    if (direct) {
+        if (options?.allowPrivateKey === true) {
+            // 私有请求级 Key：只认官方插件 source，且不触碰共享槽
+            return isKnownOfficialPluginSource(sourceText) ? direct : "";
+        }
+        // 兼容旧签名：explicitKey 不再天然视为私有后门。
+        // 无 source / 未获共享 Key 授权的 source 一律拒绝；仅已授权 source 可用（不绕过白名单）。
+        if (sourceText && resolveAiGateBridge().isLvPluginSharedKeyAllowed(sourceText)) {
+            return direct;
+        }
+        return "";
+    }
+    // KIT-08：无 source/空 source 不读取共享/宿主槽位，与 gate 默认拒绝及 describeAiRoute 一致。
     if (!sourceText) return "";
     if (!resolveAiGateBridge().isLvPluginSharedKeyAllowed(sourceText)) {
         return "";
@@ -1663,7 +1738,9 @@ export class UserCustomAiProvider {
         this.customFetch = getSafeFetch(fetchFunc);
     }
 
-    isConfigured(source?: string): boolean {
+    isConfigured(source?: string, options?: { privateApiKey?: string }): boolean {
+        const privateKey = typeof options?.privateApiKey === "string" ? options.privateApiKey.trim() : "";
+        if (privateKey) return resolvePrivateTier2ApiKey(privateKey, source).length > 3;
         return resolveTier2ApiKey(this.config.apiKey, source).length > 3;
     }
 
@@ -1673,7 +1750,10 @@ export class UserCustomAiProvider {
         if (!rawEndpoint.endsWith("/chat/completions")) {
             rawEndpoint = `${rawEndpoint}/chat/completions`;
         }
-        const usesSharedKey = !(typeof this.config.apiKey === "string" && this.config.apiKey.trim().length > 3);
+        // 共享配置 userCustom.apiKey 只按共享 Key 授权使用；只有 payload.privateApiKey（官方插件 source）才免共享槽授权。
+        const privateKey = typeof payload.privateApiKey === "string" ? payload.privateApiKey.trim() : "";
+        const privateAllowed = privateKey.length > 0 && isKnownOfficialPluginSource(payload.source);
+        const usesSharedKey = !privateAllowed;
         resolveAiGateBridge().assertLvAiChannelAllowed({
             source: payload.source,
             channel: "user_custom",
@@ -1681,7 +1761,9 @@ export class UserCustomAiProvider {
             usesSharedKey,
             expectedOrigin: payload.expectedOrigin,
         });
-        const resolvedKey = resolveTier2ApiKey(this.config.apiKey, payload.source);
+        const resolvedKey = privateAllowed
+            ? resolvePrivateTier2ApiKey(privateKey, payload.source)
+            : resolveTier2ApiKey(this.config.apiKey, payload.source);
         if (resolvedKey.length <= 3) {
             return {
                 ok: false,
@@ -2650,8 +2732,7 @@ export class LvAiRouter {
             };
         }
         if (!this.userCustomProvider.isConfigured(source)) {
-            const explicit = typeof this.config.userCustom?.apiKey === "string" && this.config.userCustom.apiKey.trim().length > 3;
-            const denied = Boolean(source) && !explicit && !resolveAiGateBridge().isLvPluginSharedKeyAllowed(source);
+            const denied = Boolean(source) && !resolveAiGateBridge().isLvPluginSharedKeyAllowed(source);
             return {
                 provider: "user_custom",
                 tier: 2,
@@ -2860,7 +2941,8 @@ export class LvAiRouter {
         const gateBridge = resolveAiGateBridge();
         const aiSiyuanOnly = gateBridge.getLvEcosystemToggles().aiSiyuanOnly === true;
         const normalizedSource = gateBridge.normalizeLvPluginId ? gateBridge.normalizeLvPluginId(payload.source) : String(payload.source || "").trim().toLowerCase();
-        const hasExplicitPrivateKey = !!(this.config.userCustom?.apiKey && this.config.userCustom.apiKey.trim().length > 3);
+        const payloadPrivateKey = typeof payload.privateApiKey === "string" ? payload.privateApiKey.trim() : "";
+        const hasExplicitPrivateKey = payloadPrivateKey.length > 0 && isKnownOfficialPluginSource(payload.source);
         const preferredEndpoint =
             effectivePreferred === "user_custom" ? (this.config.userCustom?.baseUrl || "https://api.siliconflow.cn/v1") :
             effectivePreferred === "ollama" ? (this.config.ollama?.baseUrl || "http://127.0.0.1:11434") :
@@ -2983,7 +3065,7 @@ export class LvAiRouter {
         }
 
         if (!aiSiyuanOnly) {
-            if (this.userCustomProvider.isConfigured(payload.source) && effectivePreferred !== "user_custom") {
+            if ((hasExplicitPrivateKey || this.userCustomProvider.isConfigured(payload.source)) && effectivePreferred !== "user_custom") {
                 pipeline.push("user_custom");
             }
 
@@ -3234,7 +3316,6 @@ function buildRouteHop(
         case "user_custom": {
             const endpoint = resolveUserCustomChatEndpoint(config.userCustom?.baseUrl);
             const egress = classifyRouteEgress(endpoint, "third_party");
-            const explicitKey = typeof config.userCustom?.apiKey === "string" ? config.userCustom.apiKey.trim() : "";
             const hasKey = resolveTier2ApiKey(config.userCustom?.apiKey, query.source).length > 3;
             return {
                 ...base,
@@ -3244,8 +3325,8 @@ function buildRouteHop(
                 leavesDevice: egress === "third_party",
                 configured: hasKey,
                 requiresKey: true,
-                sharedKey: hasKey && explicitKey.length <= 3,
-                note: hasKey ? undefined : "未配置 API Key，会快速失败后继续降级",
+                sharedKey: hasKey,
+                note: hasKey ? undefined : "未配置 API Key 或 shared Key 未授权（需官方插件 source），会快速失败后继续降级",
             };
         }
         case "ollama": {
@@ -3720,6 +3801,8 @@ function mountRouterGlobals(mod: any, router: LvAiRouter): void {
         // KIT-10 兼容期保留旧裸入口（API 弃用；安全收口留 KIT-07/08 阶段2）
         ["saveTier2SecretToHost", saveTier2SecretToHost],
         ["resolveTier2ApiKey", resolveTier2ApiKey],
+        ["resolvePrivateTier2ApiKey", resolvePrivateTier2ApiKey],
+        ["isKnownOfficialPluginSource", isKnownOfficialPluginSource],
         ["hasTier2SecretConfigured", hasTier2SecretConfigured],
         ["waitForLegacyAiRouterSecretMigration", waitForLegacyAiRouterSecretMigration],
         ["ensureSharedAiHubMounted", ensureSharedAiHubMounted],

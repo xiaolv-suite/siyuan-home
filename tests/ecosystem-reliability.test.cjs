@@ -1609,7 +1609,7 @@ test('ECO-026: LvAiRouter 5-tier waterfall scheduling, LRU cache, PII sanitizati
             apiKey: 'sk-test-mock-key-12345',
             model: 'Qwen/Qwen2.5-7B-Instruct',
         }, userMockFetch);
-        const uRes = await uProvider.call({ messages: [{ role: 'user', content: '测试自定义Key' }] });
+        const uRes = await uProvider.call({ messages: [{ role: 'user', content: '测试自定义Key' }], source: 'xiaolv-common' });
         assert.equal(uRes.ok, true);
         assert.equal(uRes.provider, 'user_custom');
         assert.equal(uRes.content, '来自硅基流动的生成结果');
@@ -3615,7 +3615,11 @@ test('KIT-08: notice shell 独立加载默认拒绝；router 忽略 __isShellBri
         assert.equal(cRouter.api.resolveTier2ApiKey(undefined, ''), '', 'router denies empty source shared key');
         assert.equal(cRouter.api.resolveTier2ApiKey(undefined, 'unknown-plugin'), '', 'router denies unknown source shared key');
         assert.equal(cRouter.api.resolveTier2ApiKey(undefined), '', 'router denies missing source shared key');
-        assert.equal(cRouter.api.resolveTier2ApiKey('sk-explicit-123456', ''), 'sk-explicit-123456', 'explicit key unaffected');
+        assert.equal(cRouter.api.resolveTier2ApiKey('sk-explicit-123456', ''), '', 'explicit key rejected without authorized source (P2-4)');
+        assert.equal(cRouter.api.resolveTier2ApiKey('sk-explicit-123456', 'unknown-plugin'), '', 'explicit key rejected for unknown source (P2-4)');
+        assert.equal(cRouter.api.resolvePrivateTier2ApiKey('sk-explicit-123456', 'siyuan-exam'), 'sk-explicit-123456', 'private key explicit API allowed for official plugin source (P2-4)');
+        assert.equal(cRouter.api.resolvePrivateTier2ApiKey('sk-explicit-123456', ''), '', 'private key explicit API rejects missing source (P2-4)');
+        assert.equal(cRouter.api.resolvePrivateTier2ApiKey('sk-explicit-123456', 'unknown-plugin'), '', 'private key explicit API rejects unknown source (P2-4)');
         win.__LV_AI_GATE__ = {
             __isShellBridge: true,
             assertLvAiChannelAllowed() {},

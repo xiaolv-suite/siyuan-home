@@ -1,7 +1,7 @@
 // GENERATED — do not edit. Projected from packages/lv-kit/lv-notice-kit.ts by sync-kit --emit-lock.
 
 import { lvChunkRuntime } from "./lv-safe-mode";
-import { getLvSecretHostService } from "./lv-secret-host";
+import { getLvSecretHostService, redactLvErrorMessageText } from "./lv-secret-host";
 const K = lvChunkRuntime;
 
 /* ========================================================================= */
@@ -320,6 +320,7 @@ export interface LvEcosystemDiagnostics {
 
 export interface LvAiConfig {
     endpoint: string;    // e.g. "https://api.deepseek.com/v1" or "https://dashscope.aliyuncs.com/compatible-mode/v1"
+    /** 共享配置遗留明文 Key：只按共享 Key 白名单授权使用，禁止当作插件私有 Key 绕过 source 授权 */
     apiKey?: string;
     hasSecret?: boolean;
     secretSlot?: string;
@@ -332,7 +333,13 @@ export interface LvAiRequestOptions {
     source: string;              // 调用插件名，如 "闪卡"、"考试"、"拾遗"
     messages: Array<{ role: "system" | "user" | "assistant"; content: string }>;
     endpoint?: string;           // 可选，单次请求独立覆写端点
-    apiKey?: string;             // 可选，单次请求独立覆写 Key
+    /**
+     * 插件私有请求级 Key（仅本次请求使用，不读写共享配置/宿主槽）。
+     * 必须配合已登记的小驴官方插件 source；无 source/非官方 source 会被拒绝。
+     */
+    privateApiKey?: string;
+    /** @deprecated 兼容旧插件的请求级私有 Key 别名；新代码请用 privateApiKey */
+    apiKey?: string;
     model?: string;              // 可选，覆盖模型
     temperature?: number;
     priority?: "high" | "low";   // 默认 high (前台交互即时响应)；low 为后台批量
@@ -3094,15 +3101,23 @@ function getAiHub(): LvAiGatewayHub {
     async function executeChatRequest(cfg: LvAiConfig | null, opts: LvAiRequestOptions): Promise<LvAiResponse> {
         const routerFallback = (!cfg?.endpoint || !cfg?.model) ? readRouterUserCustomFallback() : null;
         const rawEndpoint = opts.endpoint || cfg?.endpoint || routerFallback?.endpoint || "https://api.deepseek.com/v1";
+        const optPrivateKey = (opts as any).privateApiKey;
+        const rawPrivateKey = typeof optPrivateKey === "string" ? optPrivateKey.trim() : "";
+        const legacyRequestKey = typeof opts.apiKey === "string" ? opts.apiKey.trim() : "";
+        // P2-4：privateApiKey=明确私有上下文（仅官方插件 source）；旧 apiKey 仅随共享 Key 授权；cfg.apiKey 属共享配置。
+        const explicitPrivateAllowed = Boolean(rawPrivateKey) && (LV_ECOSYSTEM_PLUGIN_IDS as readonly string[]).includes(normalizeLvPluginId(opts.source));
+        const privateKeyAllowed = explicitPrivateAllowed || (Boolean(legacyRequestKey) && isLvPluginSharedKeyAllowed(opts.source));
         assertLvAiChannelAllowed({
             source: opts.source, channel: "user_custom", endpoint: rawEndpoint,
-            usesSharedKey: !(opts.apiKey && opts.apiKey.trim()) && !(cfg?.apiKey && cfg.apiKey.trim()),
+            usesSharedKey: !privateKeyAllowed,
             expectedOrigin: (opts as LvAiRequestOptions & { expectedOrigin?: string }).expectedOrigin,
         });
         if (opts.signal?.aborted) {
             throw new DOMException("The operation was aborted", "AbortError");
         }
-        const apiKey = (opts.apiKey?.trim() || cfg?.apiKey?.trim() || resolveSharedSecretFromHost(opts.source) || "").trim();
+        const apiKey = (explicitPrivateAllowed ? rawPrivateKey
+            : privateKeyAllowed ? legacyRequestKey
+            : ((isStr(cfg?.apiKey) && cfg.apiKey.trim()) || resolveSharedSecretFromHost(opts.source) || "")).trim();
         if (!apiKey) throw new Error("[LvAiGateway] 未配置共享 API Key（请在任意小驴插件设置中配置）");
         const endpoint = rawEndpoint.replace(/\/+$/, "");
         const targetUrl = endpoint.endsWith("/chat/completions") ? endpoint : `${endpoint}/chat/completions`;
@@ -6105,7 +6120,9 @@ export function sanitizeLvUserError(err: unknown, fallback = "操作未完成，
     try { raw = isStr(err) ? err : String((err as any)?.msg || (err as any)?.message || ""); } catch { /* ignore */ }
     if (!raw) return fallback;
     if (isLvSyncLockError(raw)) return "思源正在同步数据，请稍候再试";
-    const cleaned = raw.replace(/\[?\/api\/[a-z0-9_/-]+\]?/gi, "").replace(/\bkernel\s*error\b|\(?\bcode\s*[:=：]\s*-?\d+\)?|\bmsg\s*[:=：]|\(\s*fatal\s*\)/gi, "").replace(/^[\s:：()\-.,]+|[\s:：()\-.,]+$/g, "").trim();
+    // P2-5：先脱敏凭据/PII，再清理内部路由/code/fatal，避免错误文本经通知/界面外泄。
+    const redacted = typeof redactLvErrorMessageText === "function" ? redactLvErrorMessageText(raw) : raw;
+    const cleaned = redacted.replace(/\[?\/api\/[a-z0-9_/-]+\]?/gi, "").replace(/\bkernel\s*error\b|\(?\bcode\s*[:=：]\s*-?\d+\)?|\bmsg\s*[:=：]|\(\s*fatal\s*\)/gi, "").replace(/^[\s:：()\-.,]+|[\s:：()\-.,]+$/g, "").trim();
     if (!cleaned || /^(TypeError|Error|AbortError|NetworkError|Failed to fetch|HTTP\s+\d+)/i.test(cleaned)) {
         return /abort/i.test(raw) ? "操作已取消" : (/fetch|network|timeout/i.test(raw) ? "连接服务超时，请稍后重试" : fallback);
     }

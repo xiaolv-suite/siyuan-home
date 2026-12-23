@@ -8,11 +8,6 @@
  * - 写失败时明确返回 reason/readOnlyFallback；绝不写回 localStorage/配置 JSON。
  */
 
-/** P2-5：清洗错误文案中的凭据/PII（授权头、Bearer/token/sk-/ghp_/github_pat、URL/表单凭据、邮箱、身份证、手机号）。 */
-export function redactLvErrorMessageText(raw: string): string {
-    return String(raw || "").replace(/(?:auth\w*|bearer|token|basic)[\s:=：]+\S+(?:\s+\S+)?|\b(?:[sr]k|g[hil]\w*|xox\w)[-_][\w-]{8,}|(?:key|tok|sec|sig|pass|pwd)[\w-]*\s*[:=：]\s*\S+|\S+@\S+\.\w+|\b(?:\d{11}|\d{17}\w)\b/gi, "***");
-}
-
 export const LV_SECRET_HOST_PROTOCOL = "lv-secret-host/v1";
 export const LV_SECRET_HOST_SERVICE_KEY = "__LV_SECRET_HOST_SERVICE__";
 export const LV_SECRET_HOST_WRITE_LOCK = "lv-secret-host-write-v1";

@@ -1,7 +1,7 @@
 // GENERATED — do not edit. Projected from packages/lv-kit/lv-notice-kit.ts by sync-kit --emit-lock.
 
 import { lvChunkRuntime } from "./lv-safe-mode";
-import { getLvSecretHostService, redactLvErrorMessageText } from "./lv-secret-host";
+import { getLvSecretHostService } from "./lv-secret-host";
 const K = lvChunkRuntime;
 
 /* ========================================================================= */
@@ -550,18 +550,19 @@ export interface LvEcosystemToggles {
     aiSharedKeyAllowedPlugins: Record<string, boolean>; activityLog: boolean; autoSnapshotVault: boolean;
 }
 
+export const STANDARD_SUBDIR_MAP = Object.freeze({
+    "siyuan-checkin": "/01-小驴打卡", "siyuan-home": "/02-小驴管家",
+    "siyuan-contacts": "/03-小驴人脉", "siyuan-glean": "/04-小驴拾遗",
+    "siyuan-lv-cards": "/05-小驴闪卡", "siyuan-exam": "/06-小驴考试",
+    "xiaolv-common": "/07-小驴常用", "siyuan-speed-switch": "/08-小驴雷切",
+} as const);
+
 const SOURCE_ALIAS_MAP: Record<string, string> = {};
-for (const [id, ...aliases] of [
-    ["siyuan-checkin", "checkin", "打卡", "小驴打卡"],
-    ["siyuan-home", "home", "管家", "小驴管家"],
-    ["siyuan-contacts", "contacts", "人脉", "小驴人脉"],
-    ["siyuan-glean", "glean", "拾遗", "小驴拾遗"],
-    ["siyuan-lv-cards", "lv-cards", "cards", "闪卡", "小驴闪卡"],
-    ["siyuan-exam", "exam", "考试", "小驴考试"],
-    ["xiaolv-common", "common", "常用", "小驴常用"],
-    ["siyuan-speed-switch", "speed-switch", "raikiri", "leiqie", "雷切", "小驴雷切"],
-] as const) {
-    SOURCE_ALIAS_MAP[id] = id;
+for (const [id, dir] of Object.entries(STANDARD_SUBDIR_MAP)) {
+    const zh = dir.slice(4), short = id === "xiaolv-common" ? "common" : id.replace(/^(?:siyuan|xiaolv)-/, "");
+    const aliases = [short, zh.slice(2), zh];
+    if (id === "siyuan-lv-cards") aliases.push("cards");
+    if (id === "siyuan-speed-switch") aliases.push("raikiri", "leiqie");
     for (const a of aliases) SOURCE_ALIAS_MAP[a] = id;
 }
 
@@ -3629,12 +3630,6 @@ export const lvEcosystem = {
     isHubNotebook(name?: string): boolean { return Boolean(name && /^(🐴\s*)?小驴(生态|空间|笔记本)/.test(name.trim())); },
 };
 export const CANONICAL_HUB_NOTEBOOK_NAME = "🐴 小驴生态";
-export const STANDARD_SUBDIR_MAP = Object.freeze({
-    "siyuan-checkin": "/01-小驴打卡", "siyuan-home": "/02-小驴管家",
-    "siyuan-contacts": "/03-小驴人脉", "siyuan-glean": "/04-小驴拾遗",
-    "siyuan-lv-cards": "/05-小驴闪卡", "siyuan-exam": "/06-小驴考试",
-    "xiaolv-common": "/07-小驴常用", "siyuan-speed-switch": "/08-小驴雷切",
-} as const);
 const SUBDIR_ALIAS_PACK = "siyuan-checkin:/02-小驴打卡,/小驴打卡,/打卡|siyuan-home:/01-小驴管家,/小驴管家,/管家|siyuan-contacts:/小驴人脉,/人脉,/城市,/出差行程|siyuan-glean:/小驴拾遗,/拾遗,/读库数据库,/摘录导出|siyuan-lv-cards:/07-小驴闪卡,/小驴闪卡,/闪卡,/Obsidian SR,/Anki,/小驴闪卡/分享导入|siyuan-exam:/小驴考试,/考试,/题库中心|xiaolv-common:/小驴常用,/常用|siyuan-speed-switch:/小驴雷切,/雷切";
 export function getStandardSubdir(idOrAlias: string): string {
     return (STANDARD_SUBDIR_MAP as Record<string, string>)[normalizeLvPluginId(idOrAlias)] || "";
@@ -6102,7 +6097,7 @@ export function sanitizeLvUserError(err: unknown, fallback = "操作未完成，
     if (!raw) return fallback;
     if (isLvSyncLockError(raw)) return "思源正在同步数据，请稍候再试";
     // P2-5：先脱敏凭据/PII，再清理内部路由/code/fatal，避免错误文本经通知/界面外泄。
-    const cleaned = (redactLvErrorMessageText?.(raw) || raw).replace(/\[?\/api\/[\w/-]+\]?/gi, "").replace(/kernel\s*error|\(?\bcode\s*[:=：]\s*-?\d+\)?|msg\s*[:=：]|\(\s*fatal\s*\)/gi, "").replace(/^[\s:：().,-]+|[\s:：().,-]+$/g, "");
+    const cleaned = raw.replace(/(?:auth\w*|bearer|token|basic)[\s:=：]+\S+(?:\s+\S+)?|\b(?:[sr]k|g[hil]\w*|xox\w)[-_][\w-]{8,}|(?:key|tok|sec|sig|pass|pwd)[\w-]*\s*[:=：]\s*\S+|\S+@\S+\.\w+|\b(?:\d{11}|\d{17}\w)\b/gi, "***").replace(/\[?\/api\/[\w/-]+\]?/gi, "").replace(/kernel\s*error|\(?\bcode\s*[:=：]\s*-?\d+\)?|msg\s*[:=：]|\(\s*fatal\s*\)/gi, "").replace(/^[\s:：().,-]+|[\s:：().,-]+$/g, "");
     if (!cleaned || /^(\w*Error|Failed to fetch|HTTP\s+\d+)/i.test(cleaned)) {
         return /abort/i.test(raw) ? "操作已取消" : (/fetch|network|timeout/i.test(raw) ? "连接服务超时，请稍后重试" : fallback);
     }

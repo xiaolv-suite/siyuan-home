@@ -1,21 +1,41 @@
-# 依赖自动升级（TODO 25）：PR 形式提交，先过 CI 再人工合并
+# 依赖自动升级：PR 形式提交，先过 CI 再人工合并（WP-08 阶段 2A 统一分组与冷却）
 version: 2
 updates:
   - package-ecosystem: "npm"
     directory: "/"
+    target-branch: "main"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     labels:
       - "dependencies"
+      - "npm"
+    groups:
+      npm-minor-patch:
+        update-types:
+          - "minor"
+          - "patch"
+        exclude-patterns:
+          - "siyuan"
     # 只开 patch/minor 自动 PR；major 升级由维护者手动评估（lunar/date-fns 等运行时依赖变更需跑回归）
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+
   - package-ecosystem: "github-actions"
     directory: "/"
+    target-branch: "main"
     schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
+      interval: "monthly"
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 3
     labels:
-      - "ci"
+      - "dependencies"
+      - "github-actions"
+    groups:
+      github-actions:
+        patterns:
+          - "*"

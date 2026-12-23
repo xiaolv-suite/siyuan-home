@@ -1,3 +1,22 @@
+# v2026.12.37 · 小驴管家 八仓统一发版：AI 安全 4 条与 WP-11 legacy 清零（发版说明草稿）
+
+> **草稿说明（2026-12-23）**：本文件顶部为 v2026.12.37 发布说明草稿（本地候选，未发布、未 push、未打 tag）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.36 及更早发布记录保留在下文。
+
+## 本版摘要
+
+- **AI 安全 4 条**：P2-4 所有显式/共享 API Key 一律必须通过已授权 source 白名单（移除私有 Key 绕过）；P2-5 模型原始响应不再进错误文案，错误脱敏 Bearer/`sk-`/手机号/邮箱/身份证/URL query；P2-6 AI 等待浮层每实例唯一 id、只清自身栈层，并发不再互拆；P2-7 浮层记录触发元素→初始焦点→Tab 焦点陷阱→关闭恢复焦点（`lv-kit-ai-hub` 重建）；`lv-notice-kit`/`lv-secret-host` 同步接入。
+- **WP-11 legacy 全清零**：`lv-kit-ai-hub`、`lv-kit-compass-settings`、`lv-kit-compass-dock`、`lv-kit-compass` 主包全部由 TypeScript 重建并同步 `public/lv-kit-*.js` 与 `.lv-kit.lock.json`（`legacyPatches: []`）；`lv-kit-capture` 完成 B-01 HTML 转义与上传扩展名白名单清洗；`mountPortalOverlay` 用 `parentNode` 判重。
+- **发版 CI**：`release.yml` 已切组织 `reusable-plugin-release.yml@main` 模板（与 CI 同构，保持 `zip-from-dist: true`）。
+- **范围边界**：不改用户 Markdown；桌面 1440×900 布局与预算 JSON 不变。
+
+## 验证口径与构建产物
+
+- 验证：`pnpm check`、`pnpm test`、`pnpm build`、预算门禁与 `pnpm smoke` 结果以发版记录/CI 为准。
+- 本地 Windows 构建（2026-12-23）：待构建回填（见随后 `chore(build)` 提交）。
+- 发布构建：以 `v2026.12.37` tag 的 GitHub Actions Linux Release 资产为准；实际 `package.zip` 尺寸/SHA-256 与 sidecar 由发版负责人在 Release 后统一回写。
+
+---
+
 # v2026.12.36 · 小驴管家 八仓统一发版：批次 0 共享底座安全热修与通知修复（发版说明草稿）
 
 > **草稿说明（2026-12-22）**：本文件顶部为 v2026.12.36 发布说明草稿（本地候选，未发布、未 push、未打 tag）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.34 及更早发布记录保留在下文。

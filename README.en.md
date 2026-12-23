@@ -8,10 +8,10 @@
 
 **Private Family Archive · Member-Centric Perspective · Fact-Derived Expiry Reminders · Closed-Loop Action Workflow**
 
-**Current version: v2026.12.36** ｜ [📖 Official Docs](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [简体中文](./README.md) ｜ [Changelog](./CHANGELOG.md)
+**Current version: v2026.12.37** ｜ [📖 Official Docs](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [简体中文](./README.md) ｜ [Changelog](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.36-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.37-blue)](./CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-2%2C530%20passed-brightgreen)](./CHANGELOG.md)
 [![SiYuan](https://img.shields.io/badge/SiYuan-%3E%3D%203.8.4-blue)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
@@ -29,20 +29,22 @@
 
 ---
 
-## 🚀 What's New in v2026.12.36 (Unified Release: Batch 0 Shared-Base Security Hotfix & Notice Fixes)
+## 🚀 What's New in v2026.12.37 (Unified Release: Four AI Security Fixes & WP-11 Legacy Clear-Out)
 
-> Follows the previous release. This release returns to the unified eight-plugin CalVer `2026.12.36` and lands the Batch 0 shared-base security hotfix and SiYuan notice-center intake fixes; user Markdown is unchanged, and desktop 1440×900 layout and budget JSON are untouched.
+> Follows the previous release, returning to the unified eight-plugin CalVer `2026.12.37`. This release lands the four AI security fixes (P2-4–P2-7), full WP-11 legacy chunk clear-out, the B-01 capture security fix and the shared focus-trap `parentNode` dedupe fix, and switches the release CI to the org reusable template; user Markdown is unchanged, and desktop 1440×900 layout and budget JSON are untouched.
 
-### Highlights in v2026.12.36
+### Highlights in v2026.12.37
 
-- **Batch 0 shared-base security hotfix**: vault handles 2026↔2027 cross-year joint backups, fails closed on shard read errors without wiping the month, isolates corrupt/multi-line records to quarantine, states lossless backup/restore wording honestly and fails closed on confirmation dialogs; reconcile removes the 300-doc cap in empty log-directory cleanup, verifies in batches of ≤250, strictly re-verifies each doc before deletion and fails closed on SQL errors; AI official-ID exact allowlist, cache-source isolation, fail-closed secret writes, Tier2 Key allowedHosts binding and URL/private-network/redirect/path-traversal validation; ai-hub links are http(s)-only and public-pool expectedOrigin is bound to the actual outbound request; Compass confirmation/input z-index fallback 1350 and Enter only submits from input/confirm.
-- **Notice fixes**: SiYuan official/third-party `#message` top-right snackbars stay visible as-is while the XiaoLv notice center silently archives them (no more hiding native notices or replacing them with capsules), with error/upgrade unread counts; SiYuan filters include official/upgrade/error; third-party reminder popups collapse only when the receipt is visible.
+- **Four AI security fixes**: P2-4 all explicit/shared API keys must pass the authorized source allowlist (private-key bypass removed); P2-5 raw model responses no longer appear in error copy, and errors redact Bearer/`sk-`/phone numbers/emails/ID numbers/URL query strings; P2-6 each AI waiting overlay gets a unique per-instance id and clears only its own stack layer so concurrent waits no longer tear each other down; P2-7 the overlay records trigger element → initial focus → Tab focus trap → focus restore on close (`lv-kit-ai-hub` rebuilt).
+- **WP-11 legacy clear-out**: all 8 legacy chunks are now rebuilt from TypeScript — `lv-kit-ai-hub` (with P2-6/P2-7), `lv-kit-compass-settings` (equivalent rebuild), `lv-kit-compass-dock` (equivalent rebuild), and the `lv-kit-compass` main chunk (aligned with B-02 toast hide-only without clicking through, plus C-08 fixes to 51 stray closing parentheses restoring borders/backgrounds/shadows); `public/lv-kit-*.js` and `.lv-kit.lock.json` are synced across all 8 repos, with `legacyPatches: []`.
+- **B-01 capture & focus-trap**: `lv-kit-capture` HTML-escapes title/data-doc-id and sanitizes upload extensions against path traversal via an allowlist (57,406 B); `mountPortalOverlay` dedupes via `parentNode` so test/DOM roots without `parentElement` no longer double-mount (ai-hub 91,504 B).
+- **Release CI**: `release.yml` switches to the org `reusable-plugin-release.yml@main` template (same shape as CI).
 - **Verification**: `pnpm check`, `pnpm test`, `pnpm build`, `pnpm smoke`, `verify:loader`, `check-bundle-budget` and `bazaar-release-preflight` results per `docs/CURRENT-STATUS.md`.
-- **Release**: v2026.12.36 GitHub Release id `493091693`; Linux CI `package.zip` **2,050,434 B** / SHA-256 `5ad5d88bd8a5d689bc79f5854cb36a8c06065d57999ff88b5208145714095127` (local Windows snapshot 2,029,042 B differs; Release artifact is authoritative).
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.36**: unified eight-plugin release: Batch 0 shared-base security hotfix and SiYuan notice-center intake fixes; user Markdown unchanged, desktop 1440×900 layout and budget JSON untouched.
 - **v2026.12.34**: mobile delivery & quality wrap-up: ≥4.5:1 contrast, reminder dedup and sync reconciliation diagnostics, renewal rollback and lifecycle guards, SiYuan 3.9 first-run `createDocWithMd` backoff retry and second provisioning pass.
 - **v2026.12.33**: mobile space & density spec v1 (≤640px only): compact overview / quick capture layout and true 44×44 hit areas; desktop 1440×900 and shared kit unchanged.
 - **v2026.12.32**: shared-layer KIT P1 (top-bar allowlist, bridge safety, AI routing, secret-host) and KIT-09~05 lifecycle / streaming / overlay wrap-up; README test badge synced to the actual full-suite count.

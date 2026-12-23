@@ -1,3 +1,15 @@
+## v2026.12.37 - 2026-12-23
+
+### 生态 2026.12.37 · 八仓统一发版：AI 安全 4 条与 WP-11 legacy 清零（本仓管家）
+
+> 承接上一版，回归八仓统一 CalVer `2026.12.37`。本版落地 AI 安全 4 条（P2-4~P2-7）、WP-11 legacy 分包全清零、B-01 capture 安全修复与共享 focus-trap `parentNode` 判重修复，并将发版 CI 切到组织 reusable 模板；不改用户 Markdown，桌面 1440×900 布局与预算 JSON 不变。
+
+- **AI 安全 4 条**：P2-4 所有显式/共享 API Key 一律必须通过已授权 source 白名单（移除私有 Key 绕过）；P2-5 模型原始响应不再进错误文案，错误脱敏 Bearer/`sk-`/手机号/邮箱/身份证/URL query；P2-6 AI 等待浮层每实例唯一 id、只清自身栈层，并发不再互拆；P2-7 浮层记录触发元素→初始焦点→Tab 焦点陷阱→关闭恢复焦点（`lv-kit-ai-hub` 重建）。
+- **WP-11 legacy 全清零**：8 个 legacy 分包全部由 TypeScript 重建——`lv-kit-ai-hub`（含 P2-6/P2-7）、`lv-kit-compass-settings`（等价重建）、`lv-kit-compass-dock`（等价重建）、`lv-kit-compass` 主包（对齐 B-02 toast 只隐藏不代点 + 修复 C-08 51 处多余右括号恢复边框/背景/阴影）；8 仓 `public/lv-kit-*.js` 与 `.lv-kit.lock.json` 同步，`legacyPatches: []`。
+- **B-01 capture 与 focus-trap**：`lv-kit-capture` 的 title/data-doc-id HTML 转义、上传扩展名白名单清洗防路径穿越（57,406 B）；`mountPortalOverlay` 用 `parentNode` 判重，避免测试/无 parentElement DOM 重复挂载（ai-hub 同步 91,504 B）。
+- **发版 CI**：`release.yml` 切组织 `reusable-plugin-release.yml@main` 模板（与 CI 同构；`zip-from-dist: true` 保持）。
+- **验证**：`pnpm check`、`pnpm test`、`pnpm build`、`pnpm smoke`、`verify:loader`、`check-bundle-budget` 与 `bazaar-release-preflight` 结果见 `docs/CURRENT-STATUS.md`。
+
 ## v2026.12.36 - 2026-12-22
 
 ### 生态 2026.12.36 · 八仓统一发版：批次 0 共享底座安全热修与通知修复（本仓管家）

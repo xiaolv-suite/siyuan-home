@@ -4,16 +4,14 @@
   "sourceCommit": "2397956b46ce158e4eb69607b1dcce4b92fe2c2e",
   "changeClass": "additive",
   "esbuild": "0.28.2",
-  "legacyPatches": [
-    "lv-kit-compass.js"
-  ],
+  "legacyPatches": [],
   "generated": {
     "public/lv-kit-ai-hub.js": "sha256:76501587866fe34d0fb7afc692e291cb800b197a60fa375817c899df66c5e819",
     "public/lv-kit-ba-store.js": "sha256:5b1fc9d8882a314dd060e729577f8f5a74dcf5d5ddf80853e6148a7522622b54",
     "public/lv-kit-capture.js": "sha256:be6c45ac91660a4f3d46701995be4a1fd14f79bd695f2451644cbfaf9afff00c",
     "public/lv-kit-compass-dock.js": "sha256:9618d37bb2bb5c7997280add1c204cda6eaf20f2abe4c8c416f4d27849fd3861",
     "public/lv-kit-compass-settings.js": "sha256:b794d90c3071cb31bb9a768d5c4e84c208aa772517850c68ca4f588b1d7dab60",
-    "public/lv-kit-compass.js": "sha256:50526e4d3bfb3b682e09fa4379cd94e052a7ede110bb6acc86ab25c176a1d280",
+    "public/lv-kit-compass.js": "sha256:d1becf9f5dc79e317f3d591b39ae7be9826bab1058e9470c37990f7aae479b30",
     "public/lv-kit-reconcile.js": "sha256:e72f55ae6ccc8e2142063e077c78dde511911522a008e692985712ef7d09a73c",
     "public/lv-kit-vault.js": "sha256:940adcc24673e47239749bce638de28e6b65c98fc7d34fb95044101ddc34070f",
     "public/lv-sponsor-card.png": "sha256:49a7c72e469a34d642823182811d2e6dcca251450e6cc2824d176d48c68e77cf",

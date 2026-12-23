@@ -268,9 +268,17 @@ describe("topic#150 HM-A-11 打卡联动重试队列与幂等", () => {
         // m3 未绑定打卡项 → 跳过；m1/m2 均记账
         expect(firstPayloads.map((p) => p.itemId).sort()).toEqual(["habit-m1", "habit-m2"]);
         const expectedOccurredAt = new Date(2026, 11, 20, 0, 30, 0).toISOString();
+        const expectedLocal = new Date(2026, 11, 20, 0, 30, 0);
         for (const p of firstPayloads) {
             expect(p.occurredAt.slice(0, 16)).toBe(expectedOccurredAt.slice(0, 16));
-            expect(p.occurredAt).not.toBe("2026-12-20T00:30:00.000Z");
+            const actualLocal = new Date(p.occurredAt);
+            expect([
+                actualLocal.getFullYear(), actualLocal.getMonth(), actualLocal.getDate(),
+                actualLocal.getHours(), actualLocal.getMinutes(),
+            ]).toEqual([
+                expectedLocal.getFullYear(), expectedLocal.getMonth(), expectedLocal.getDate(),
+                expectedLocal.getHours(), expectedLocal.getMinutes(),
+            ]);
             expect(p.value).toBe(5);
             expect(p.unit).toBe("分");
             expect(p.note).toBe("家务打卡：拖地");

@@ -452,7 +452,7 @@ export function mountPortalOverlay(options: MountPortalOverlayOptions): PortalOv
   }
 
   const targetParent = mountParent || (typeof document !== 'undefined' ? document.body : null);
-  if (targetParent && element.parentElement !== targetParent && typeof targetParent.appendChild === 'function') {
+  if (targetParent && element.parentNode !== targetParent && typeof targetParent.appendChild === 'function') {
     targetParent.appendChild(element);
   }
 

@@ -8,7 +8,7 @@
     "lv-kit-compass.js"
   ],
   "generated": {
-    "public/lv-kit-ai-hub.js": "sha256:6eeaf1f94ddca4102f8f980c1b8735616d3f39e2073ac49c7059302e9367cf35",
+    "public/lv-kit-ai-hub.js": "sha256:76501587866fe34d0fb7afc692e291cb800b197a60fa375817c899df66c5e819",
     "public/lv-kit-ba-store.js": "sha256:5b1fc9d8882a314dd060e729577f8f5a74dcf5d5ddf80853e6148a7522622b54",
     "public/lv-kit-capture.js": "sha256:be6c45ac91660a4f3d46701995be4a1fd14f79bd695f2451644cbfaf9afff00c",
     "public/lv-kit-compass-dock.js": "sha256:9618d37bb2bb5c7997280add1c204cda6eaf20f2abe4c8c416f4d27849fd3861",
@@ -25,7 +25,7 @@
     "src/libs/lv-ai-router.ts": "sha256:32453dd3b18706ce2d4eb9ec29469f1825b0569edf74566db762781425a2e4a6",
     "src/libs/lv-en-wire.ts": "sha256:ac849e56fd44f1d2fdd4d6dcb49ae0b64eab115418b4f4e33dcfd54b92d8fdc1",
     "src/libs/lv-encrypted-notebook.ts": "sha256:2470b9de186081ecaa9f6a74a25258c679e705b98b59c823b13530b0fca16768",
-    "src/libs/lv-focus-trap.ts": "sha256:9eb5dcd4a0469621e0ebfce994c109a75821298d1b1226f2bcbb0c69f7abc7ec",
+    "src/libs/lv-focus-trap.ts": "sha256:c1ddb3bab12fc9ec7fb5dec1481c3fd865c026af3899faaf8d2d601408a2b1af",
     "src/libs/lv-notice-kit.ts": "sha256:665edd1124d3ae5d3800b1c581d3d500983baa90497eba41173eb95e9707a627",
     "src/libs/lv-safe-mode.ts": "sha256:aeb5e5fcda7b865fc04c9999eed05acffd35c125df4b63a1b24f627a7a737d47",
     "src/libs/lv-secret-host.ts": "sha256:3177cb2028ab9aacb6ff5279fb3549bb3011556323fb7d0142dddcada742bb98",

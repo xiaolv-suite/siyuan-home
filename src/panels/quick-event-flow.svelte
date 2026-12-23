@@ -11,7 +11,7 @@
         validateVitalInput,
         validateShoppingInput,
     } from "@/core/quick-actions";
-    import type { EnergyKind } from "@/core/fuel";
+    import { resolveStoredFuelVehicle, type EnergyKind } from "@/core/fuel";
     import { loadQuickDefaults } from "@/core/quick-defaults";
     import {
         dispatchBackgroundSync,
@@ -464,15 +464,14 @@
                     return { itemID: r.itemID, name, plate, mileage: Number.isFinite(rawMileage) ? rawMileage : undefined };
                 });
                 if (vehiclesList.length > 0) {
-                    const prevSelected = selectedVehicleId;
-                    if (!selectedVehicleId || !vehiclesList.some((v) => v.itemID === selectedVehicleId)) {
-                        selectedVehicleId = vehiclesList[0].itemID;
-                    }
-                    const curVeh = vehiclesList.find((v) => v.itemID === selectedVehicleId);
-                    if (selectedVehicleId !== prevSelected) {
-                        fuelingMileage = curVeh?.mileage ?? undefined;
-                    } else if (curVeh?.mileage !== undefined && fuelingMileage === undefined) {
-                        fuelingMileage = curVeh.mileage;
+                    // HM-P0-2：不再静默替用户选首车。只保留上次明确保存过的车辆；
+                    // 没有有效记忆时必须由用户在完整弹层里显式选择车辆。
+                    const saved = resolveStoredFuelVehicle(vehiclesList, selectedVehicleId);
+                    if (!saved) {
+                        selectedVehicleId = "";
+                        fuelingMileage = undefined;
+                    } else if (saved.mileage !== undefined && fuelingMileage === undefined) {
+                        fuelingMileage = saved.mileage;
                     }
                 }
             } catch { /* soft */ }
@@ -595,6 +594,7 @@
                     const sel = vehiclesList.find((v) => v.itemID === (e.currentTarget as HTMLSelectElement).value);
                     fuelingMileage = sel?.mileage ?? undefined;
                 }}>
+                    <option value="" disabled>{t("capture.selectVehiclePlaceholder")}</option>
                     {#each vehiclesList as v (v.itemID)}
                         <option value={v.itemID}>{v.name} {v.plate ? `(${v.plate})` : ""}</option>
                     {/each}

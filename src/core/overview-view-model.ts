@@ -61,6 +61,24 @@ export function bucketUpcomingReminders(reminders: readonly Reminder[]): Overvie
     };
 }
 
+/** HM-P0-1：总览提醒列表与批量顺延共用同一成员筛选口径（未归属提醒跟随当前筛选）。 */
+export function filterOverviewRemindersByMember<T extends { memberId?: string }>(
+    reminders: readonly T[],
+    memberFilter?: string,
+): T[] {
+    if (!memberFilter) return [...reminders];
+    return reminders.filter((r) => !r.memberId || r.memberId === memberFilter);
+}
+
+/** HM-P0-1：只返回当前范围内真正逾期的提醒，避免把未筛选成员一起顺延。 */
+export function selectOverdueReminderIds(
+    reminders: readonly Pick<Reminder, "id" | "level" | "daysLeft">[],
+): string[] {
+    return reminders
+        .filter((r) => r.level === "overdue" || r.daysLeft < 0)
+        .map((r) => r.id);
+}
+
 export interface OverviewFinancialSummary {
     loaded: boolean;
     /** 已纳管实物资产当前估值合计（元） */

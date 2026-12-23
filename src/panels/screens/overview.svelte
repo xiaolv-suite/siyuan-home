@@ -13,15 +13,15 @@
         buildOverviewQuickRepairPlan,
         computeOverviewFinancialSummary,
         emptyOverviewFinancialSummary,
+        filterOverviewRemindersByMember,
         formatCnyCompact,
         getCachedOverviewFinancialSummary,
+        selectOverdueReminderIds,
         setCachedOverviewFinancialSummary,
     } from "@/core/overview-view-model";
     import { parseQuickAdd } from "@/core/quick-add";
-    import { currentLocalHHMM } from "@/core/quick-actions";
-    import { ensureModuleTargetRef, saveQuickFuelingRecord } from "@/core/quick-event-saver";
+    import { ensureModuleTargetRef } from "@/core/quick-event-saver";
     import { writeLedgerRow } from "@/core/ledger-writer";
-    import { renderLedgerAll } from "@/core/siyuan";
     import { formatUserKernelError } from "@/core/siyuan-transport";
     import { formatLocalTime } from "@/core/date-display";
     import { formatAmount } from "@/core/format";
@@ -184,11 +184,12 @@
         if (chunk) AnniversaryHub = chunk.AnniversaryHub ?? chunk.default;
     }
 
-    const reminders = $derived(
-        memberFilter
-            ? allReminders.filter((r: Reminder) => !r.memberId || r.memberId === memberFilter)
-            : allReminders,
-    );
+    const reminders = $derived(filterOverviewRemindersByMember(allReminders, memberFilter));
+    const memberFilterName = $derived.by(() => {
+        if (!memberFilter) return "";
+        const hit = members.find((m: any) => m.id === memberFilter);
+        return String(hit?.name ?? "").trim();
+    });
 
     const buckets = $derived(bucketUpcomingReminders(reminders));
     const shownSoon = $derived(compactOverview ? buckets.soon.slice(0, MOBILE_OVERVIEW_REMINDER_LIMIT) : buckets.soon);
@@ -471,13 +472,19 @@
     let lastPostponedOverdueMap = $state<Record<string, string | undefined> | null>(null);
     async function handleBatchPostponeOverdue() {
         await runOverviewAction("batch-postpone", async () => {
-            const overdueIds = allReminders.filter((r: Reminder) => r.level === "overdue").map((r: Reminder) => r.id);
+            // HM-P0-1：按钮数字来自当前成员筛选后的 buckets.overdueCount；顺延集合必须同源，
+            // 绝不能再从 allReminders 取逾期项把其他成员的逾期一起顺延。
+            const overdueIds = selectOverdueReminderIds(reminders);
             if (overdueIds.length === 0) return;
             const todayKey = localDateKey(new Date());
             const prev = await plugin.batchSnooze?.(overdueIds, todayKey);
             lastPostponedOverdueMap = prev ?? {};
             try { lvLaunchpad.haptic(10); } catch { /* soft */ }
-            showMessage(t("dash.overduePostponed").replace("${n}", String(overdueIds.length)), 3500, "info");
+            const scopedLabel = memberFilterName || memberFilter || "";
+            const message = scopedLabel
+                ? t("dash.overduePostponedFor").replace("${name}", scopedLabel).replace("${n}", String(overdueIds.length))
+                : t("dash.overduePostponed").replace("${n}", String(overdueIds.length));
+            showMessage(message, 3500, "info");
         });
     }
 
@@ -604,6 +611,12 @@
             showMessage(t("guest.writeBlocked"), 3500, "info");
             return;
         }
+        // HM-P0-2：快捷加油/充电不再静默选首车、无车建默认车、按写死单价估算并直接写台账；
+        // 改为打开完整加油弹层（预填金额/里程/标题），由用户选车并确认可编辑单价/升数。
+        if (quickPreset === "fuel") {
+            openQuickCaptureWithDraft();
+            return;
+        }
         const preset = activePreset;
         const amtText = quickAmountText();
         const fallbackPresetTitle = amtText && preset.defaultTitle ? preset.defaultTitle : "";
@@ -643,57 +656,6 @@
                 quickSub = "";
                 financialRefreshSeq += 1;
                 showQuickFeedback(t("home.quickAdded").replace("${target}", t("adhoc.name")).replace("${title}", title));
-                return;
-            }
-
-            if (quickPreset === "fuel") {
-                const parsedMileage = Number(subText.replace(/[^\d.]/g, ""));
-                const hasMileage = subText !== "" && Number.isFinite(parsedMileage) && parsedMileage > 0;
-                const vRef = await ensureModuleTargetRef(plugin, "vehicles", { autoEnable: true });
-                let vRows = vRef?.avId ? ((await renderLedgerAll(vRef.avId)).rows ?? []) : [];
-                let targetVehicleId = vRows[0]?.itemID as string | undefined;
-                if (!targetVehicleId) {
-                    const created = await writeLedgerRow({
-                        moduleId: "vehicles",
-                        target: vRef,
-                        name: t("module.vehicles"),
-                        plugin,
-                        members: plugin.settings.members,
-                        operationKey: `home-quick:vehicles:init:${Date.now()}:${Math.random().toString(36).slice(2, 7)}`,
-                        fields: hasMileage ? { mileage: parsedMileage } : {},
-                    });
-                    if (created.failed.length > 0) {
-                        showMessage(t("ledger.savePartial").replace("${fields}", created.failed.join(", ")), 5000, "error");
-                    }
-                    targetVehicleId = created.itemID;
-                }
-                const isCharging = /电|kwh|充电/i.test(rawTitle);
-                const mileage = hasMileage ? parsedMileage : 0;
-                const unitPrice = isCharging ? 1.2 : 8.2;
-                const liters = validAmount !== undefined ? Math.max(0.1, Number((validAmount / unitPrice).toFixed(2))) : 0;
-                await saveQuickFuelingRecord({
-                    plugin,
-                    date: today,
-                    time: currentLocalHHMM(),
-                    vehicleId: targetVehicleId,
-                    kind: isCharging ? "charging" : "fuel",
-                    amount: validAmount,
-                    liters,
-                    mileage,
-                    unitPrice,
-                    note: rawTitle,
-                });
-                await plugin.refreshHub?.(["vehicles"], true).catch(() => undefined);
-                financialRefreshSeq += 1;
-                plugin.emitHubChanged?.();
-                quickTitle = "";
-                quickAmount = "";
-                quickSub = "";
-                showQuickFeedback(
-                    t("home.quickAdded")
-                        .replace("${target}", t("module.vehicles"))
-                        .replace("${title}", rawTitle + (validAmount !== undefined ? ` · ¥${validAmount}` : "")),
-                );
                 return;
             }
 
@@ -1274,6 +1236,9 @@
                             }}
                         />
                     {/if}
+                    {#if quickPreset === "fuel"}
+                        <div class="lv-quick-hint">{t("home.quickFuelModalHint")}</div>
+                    {/if}
                     <button
                         type="button"
                         class="lv-btn primary"
@@ -1281,7 +1246,7 @@
                         aria-busy={quickSaving}
                         onclick={() => void submitQuickAdd()}
                     >
-                        {quickSaving ? t("ledger.saving") : `${t("home.quickSubmitPrefix")}「${quickModeConfig.targetLabel}」`}
+                        {quickSaving ? t("ledger.saving") : quickPreset === "fuel" ? t("home.quickFuelSubmit") : `${t("home.quickSubmitPrefix")}「${quickModeConfig.targetLabel}」`}
                     </button>
                     {#if quickError}
                         <div class="lv-quick-error" role="alert">{quickError}</div>

@@ -12,6 +12,15 @@ import { bindDialogA11y } from "./dialog-a11y";
 
 export type EnergyKind = "fuel" | "charging";
 
+/** HM-P0-2：完整加油弹层只复用用户上次明确保存过的车辆；绝不静默回退到第一辆车。 */
+export function resolveStoredFuelVehicle<T extends { itemID: string }>(
+    vehicles: readonly T[] | null | undefined,
+    savedVehicleId: string | undefined,
+): T | undefined {
+    if (!savedVehicleId || !Array.isArray(vehicles)) return undefined;
+    return vehicles.find((v) => v?.itemID === savedVehicleId);
+}
+
 /** 油品枚举保持开放字符串，避免不同国家/车型新增油品时需要迁移数据库。 */
 export type FuelGrade = "92" | "95" | "98" | "0" | "diesel" | "other" | (string & {});
 

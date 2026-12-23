@@ -100,8 +100,13 @@
     // The panel session belongs to the stable plugin instance mounted here.
     // svelte-ignore state_referenced_locally
     const panelMemory = panelSession(plugin);
+    // HM-P0-3：搜索/筛选按模块 keyed 保存；旧版全局 ledgerSearch/ledgerFilter* 仅作兼容镜像，
+    // 初始值不再从全局字段恢复，避免从总览/侧栏打开另一模块时继承上一个模块的搜索词。
+    const searchByModule = (panelMemory.ledgerSearchByModule ??= {});
+    const filterByModule = (panelMemory.ledgerFilterByModule ??= {});
     // Search matches title/note and pinyin; it is independent from member filtering.
-    let searchText = $state(panelMemory.ledgerSearch);
+    // svelte-ignore state_referenced_locally
+    let searchText = $state(searchByModule[active] ?? "");
     let savedDismissTimer: ReturnType<typeof setTimeout> | undefined;
     onDestroy(() => {
         loadRequest++;
@@ -190,14 +195,29 @@
     }
     // svelte-ignore state_referenced_locally
     const session = panelSession(plugin);
-    let filterMemberId = $state(session.ledgerFilterMemberId ?? "");
-    let filterCategory = $state(session.ledgerFilterCategory ?? "");
+    // svelte-ignore state_referenced_locally
+    let filterMemberId = $state(filterByModule[active]?.memberId ?? "");
+    // svelte-ignore state_referenced_locally
+    let filterCategory = $state(filterByModule[active]?.category ?? "");
     let filterStatus = $state<"all" | "soon" | "ok">("all");
     let selectedItemIds = $state<string[]>([]);
 
     $effect(() => {
+        const key = active;
+        const bucket = (filterByModule[key] ??= {});
+        if (filterMemberId) bucket.memberId = filterMemberId;
+        else delete bucket.memberId;
+        if (filterCategory) bucket.category = filterCategory;
+        else delete bucket.category;
+        if (Object.keys(bucket).length === 0) delete filterByModule[key];
         session.ledgerFilterMemberId = filterMemberId;
         session.ledgerFilterCategory = filterCategory;
+    });
+    $effect(() => {
+        const key = active;
+        if (searchText) searchByModule[key] = searchText;
+        else delete searchByModule[key];
+        panelMemory.ledgerSearch = searchText;
     });
 
     const columnSuggestions = $derived(computeColumnSuggestions(rows, ref?.columns, cellText));
@@ -350,6 +370,12 @@
             return;
         }
         if (next !== active && plugin.pendingActivityTarget?.moduleId !== next) plugin.pendingActivityTarget = undefined;
+        if (next !== active) {
+            // 显式切换模块时清掉目标模块缓存的旧筛选，保证新表以干净初始态展示；
+            // 旧模块自己的 keyed 状态保留，只有同模块重新打开才可能恢复。
+            delete searchByModule[next];
+            delete filterByModule[next];
+        }
         active = next;
         filterMemberId = "";
         filterCategory = "";

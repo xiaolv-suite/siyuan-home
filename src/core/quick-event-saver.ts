@@ -15,7 +15,7 @@ import {
 } from "./quick-actions";
 import type { EnergyKind } from "./fuel";
 import { appendEntry, updateRowLogs } from "./rowlog";
-import { saveQuickDefaults } from "./quick-defaults";
+import { buildFuelingQuickDefaults, saveQuickDefaults } from "./quick-defaults";
 import { writeLedgerRow } from "./ledger-writer";
 import { syncVehicleSummaryToAv } from "./vehicle-summary-sync";
 import { syncModuleDocSection } from "./doc-sync";
@@ -209,23 +209,16 @@ export async function saveQuickFuelingRecord(params: QuickFuelingSaveParams): Pr
     });
     await syncModuleDocSection(plugin, "vehicles", nextLogs).catch(() => undefined);
 
-    saveQuickDefaults(plugin, {
-        fuelVehicleId: vehicleId,
-        fuelKind: kind,
-        ...(isCharging ? {
-            chargingMode,
-            chargePrice: unitPrice,
-            chargeAmount: amount,
-            chargeLiters: liters,
-            chargeIsFull: isFull,
-        } : {
-            fuelGrade,
-            fuelPrice: unitPrice,
-            fuelAmount: amount,
-            fuelLiters: liters,
-            fuelIsFull: isFull,
-        }),
-    });
+    saveQuickDefaults(plugin, buildFuelingQuickDefaults({
+        vehicleId,
+        kind,
+        unitPrice,
+        amount,
+        liters,
+        isFull,
+        fuelGrade,
+        chargingMode,
+    }));
 
     return nextLogs;
 }

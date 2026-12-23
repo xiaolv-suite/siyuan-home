@@ -58,6 +58,61 @@ describe("2026.12.38 体验首包（topic#170）管家 P0 复现回归", () => {
         expect(quickFlowSrc).toContain("capture.fuelLiters");
     });
 
+    it("HM-P0-2 回归：无保存单价不预填/回写估价，仅在已有保存值或用户手动输入后写回", async () => {
+        const fuelMod: any = await import("@/core/fuel");
+        const defaultsMod: any = await import("@/core/quick-defaults");
+        const resolveStoredUnitPrice = fuelMod.resolveStoredUnitPrice;
+        const buildFuelingQuickDefaults = defaultsMod.buildFuelingQuickDefaults;
+        expect(typeof resolveStoredUnitPrice).toBe("function");
+        expect(typeof buildFuelingQuickDefaults).toBe("function");
+        // 无保存值：不预填硬编码 8.25 / 1.20
+        expect(resolveStoredUnitPrice(undefined)).toBeUndefined();
+        expect(resolveStoredUnitPrice(undefined)).not.toBe(8.25);
+        expect(resolveStoredUnitPrice(undefined)).not.toBe(1.2);
+        // 已有保存值/用户手动输入：保留并写回
+        expect(resolveStoredUnitPrice(7.68)).toBe(7.68);
+
+        const plugin: any = { runtime: {} };
+        const noPricePatch = buildFuelingQuickDefaults({
+            vehicleId: "veh-1", kind: "fuel", amount: 300, liters: 36.36, unitPrice: undefined,
+        });
+        expect(Object.prototype.hasOwnProperty.call(noPricePatch, "fuelPrice")).toBe(false);
+        defaultsMod.saveQuickDefaults(plugin, noPricePatch);
+        const savedNoPrice = defaultsMod.loadQuickDefaults(plugin);
+        expect(savedNoPrice.fuelVehicleId).toBe("veh-1");
+        expect(savedNoPrice.fuelAmount).toBe(300);
+        expect(Object.prototype.hasOwnProperty.call(savedNoPrice, "fuelPrice")).toBe(false);
+
+        const chargeNoPricePatch = buildFuelingQuickDefaults({
+            vehicleId: "veh-1", kind: "charging", amount: 50, liters: 40, unitPrice: undefined,
+        });
+        expect(Object.prototype.hasOwnProperty.call(chargeNoPricePatch, "chargePrice")).toBe(false);
+
+        const manualPatch = buildFuelingQuickDefaults({
+            vehicleId: "veh-2", kind: "fuel", amount: 300, liters: 36.36, unitPrice: 8.25,
+        });
+        expect(manualPatch.fuelPrice).toBe(8.25);
+        defaultsMod.saveQuickDefaults(plugin, manualPatch);
+        expect(defaultsMod.loadQuickDefaults(plugin).fuelPrice).toBe(8.25);
+
+        const quickFlowSrc = read("src/panels/quick-event-flow.svelte");
+        expect(quickFlowSrc).not.toContain("qDefs.fuelPrice ?? 8.25");
+        expect(quickFlowSrc).not.toContain("qDefs.chargePrice ?? 1.20");
+        expect(quickFlowSrc).toContain("resolveStoredUnitPrice");
+    });
+
+    it("HM-P0-1 回归：逾期计数与顺延集合共用同一谓词（level=overdue 与 daysLeft<0 不漂移）", async () => {
+        const { bucketUpcomingReminders } = await import("@/core/overview-view-model");
+        const reminders: any[] = [
+            { id: "neg", memberId: "a", level: "soon", daysLeft: -1 },
+            { id: "lvl", memberId: "a", level: "overdue", daysLeft: 2 },
+            { id: "normal", memberId: "a", level: "soon", daysLeft: 5 },
+        ];
+        const buckets = bucketUpcomingReminders(reminders);
+        expect(buckets.overdueCount).toBe(2);
+        expect(selectOverdueReminderIds(reminders)).toEqual(["neg", "lvl"]);
+    });
+
     it("HM-P0-3: 台账搜索/筛选按模块 keyed 隔离，证件搜护照不会带给购物", () => {
         const plugin: object = {};
         const session = panelSession(plugin);

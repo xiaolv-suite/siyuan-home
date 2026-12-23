@@ -12,6 +12,11 @@ import { bindDialogA11y } from "./dialog-a11y";
 
 export type EnergyKind = "fuel" | "charging";
 
+/** HM-P0-2：只承认已有保存值或用户手动输入的正数单价；无保存值时不预填硬编码估价。 */
+export function resolveStoredUnitPrice(price: number | undefined): number | undefined {
+    return typeof price === "number" && Number.isFinite(price) && price > 0 ? price : undefined;
+}
+
 /** HM-P0-2：完整加油弹层只复用用户上次明确保存过的车辆；绝不静默回退到第一辆车。 */
 export function resolveStoredFuelVehicle<T extends { itemID: string }>(
     vehicles: readonly T[] | null | undefined,

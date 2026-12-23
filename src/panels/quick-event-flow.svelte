@@ -11,7 +11,7 @@
         validateVitalInput,
         validateShoppingInput,
     } from "@/core/quick-actions";
-    import { resolveStoredFuelVehicle, type EnergyKind } from "@/core/fuel";
+    import { resolveStoredFuelVehicle, resolveStoredUnitPrice, type EnergyKind } from "@/core/fuel";
     import { loadQuickDefaults } from "@/core/quick-defaults";
     import {
         dispatchBackgroundSync,
@@ -101,9 +101,11 @@
 
     // 补充：油价/电价、油品标号/充电模式、加满充满
     let fuelGrade = $state(qDefs.fuelGrade || "95");
-    let fuelPrice = $state<number | undefined>(qDefs.fuelPrice ?? 8.25);
+    // HM-P0-2：无保存值时不预填硬编码估价（仅占位提示用户可手动输入单价），
+    // 只有已有保存值或用户手动输入的有效单价才会参与本次估算并回写默认。
+    let fuelPrice = $state<number | undefined>(resolveStoredUnitPrice(qDefs.fuelPrice));
     let chargingMode = $state(qDefs.chargingMode || "dc");
-    let chargePrice = $state<number | undefined>(qDefs.chargePrice ?? 1.20);
+    let chargePrice = $state<number | undefined>(resolveStoredUnitPrice(qDefs.chargePrice));
     let isEnergyFull = $state(qDefs.fuelIsFull ?? true);
 
     // 默认带入上次加油/充电的价格（实付金额）与升数
@@ -542,8 +544,8 @@
         refreshDayKeys();
         eventTime = currentLocalHHMM();
         const defs = loadQuickDefaults(plugin);
-        fuelPrice = defs.fuelPrice ?? fuelPrice;
-        chargePrice = defs.chargePrice ?? chargePrice;
+        fuelPrice = resolveStoredUnitPrice(defs.fuelPrice) ?? fuelPrice;
+        chargePrice = resolveStoredUnitPrice(defs.chargePrice) ?? chargePrice;
         fuelGrade = defs.fuelGrade ?? fuelGrade;
         isEnergyFull = defs.fuelIsFull ?? isEnergyFull;
         chargingMode = defs.chargingMode ?? chargingMode;

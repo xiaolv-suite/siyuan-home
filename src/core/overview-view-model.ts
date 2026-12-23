@@ -28,6 +28,11 @@ export interface OverviewReminderBuckets {
     overdueCount: number;
 }
 
+/** 单一逾期谓词：分桶计数与批量顺延集合必须永远同源。 */
+export function isOverdueReminder(r: Pick<Reminder, "level" | "daysLeft">): boolean {
+    return r.daysLeft < 0 || r.level === "overdue";
+}
+
 /**
  * 将筛选后的提醒按紧急度归入「已临期 / 14 天内」与「本月到期 / 后续关注」。
  */
@@ -40,7 +45,7 @@ export function bucketUpcomingReminders(reminders: readonly Reminder[]): Overvie
     let overdueCount = 0;
 
     for (const r of sorted) {
-        if (r.daysLeft < 0) overdueCount++;
+        if (isOverdueReminder(r)) overdueCount++;
         if (r.daysLeft <= 7) due7Count++;
         if (r.daysLeft <= 30) due30Count++;
         if (r.daysLeft <= 14) soon.push(r);
@@ -75,7 +80,7 @@ export function selectOverdueReminderIds(
     reminders: readonly Pick<Reminder, "id" | "level" | "daysLeft">[],
 ): string[] {
     return reminders
-        .filter((r) => r.level === "overdue" || r.daysLeft < 0)
+        .filter((r) => isOverdueReminder(r))
         .map((r) => r.id);
 }
 

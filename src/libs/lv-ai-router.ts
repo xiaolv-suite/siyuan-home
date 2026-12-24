@@ -2395,13 +2395,22 @@ export class LvAiRouter {
                 stats.activeRequests = Math.max(0, stats.activeRequests - 1);
             }
         };
+        const resolveBlockAssistantSourcePlugin = (): string => {
+            try {
+                const w = typeof window !== "undefined" ? (window as unknown as Record<string, any>) : null;
+                const g = typeof globalThis !== "undefined" ? (globalThis as unknown as Record<string, any>) : null;
+                const leader = String(w?.__LV_BLOCK_ASSISTANT_HUB__?.leaderPlugin ?? g?.__LV_BLOCK_ASSISTANT_HUB__?.leaderPlugin ?? "").trim();
+                if (leader && ["siyuan-checkin", "siyuan-home", "siyuan-contacts", "siyuan-glean", "siyuan-lv-cards", "siyuan-exam", "xiaolv-common", "siyuan-speed-switch"].includes(leader)) return leader;
+            } catch { /* ignore */ }
+            return "siyuan-lv-cards";
+        };
         const api = {
             protocol: 200,
             runTask,
             runBlockSkill: async (skillOpts: any) => runTask({
                 requestId: `blk-${skillOpts?.blockId || "0"}-${Date.now()}`,
                 generationNonce: 1,
-                sourcePlugin: skillOpts?.sourcePlugin || "lv-block-assistant",
+                sourcePlugin: skillOpts?.sourcePlugin || resolveBlockAssistantSourcePlugin(),
                 capability: skillOpts?.capability || "L3",
                 taskType: "block_skill",
                 promptId: `block-skill:${skillOpts?.skillId || "default"}`,

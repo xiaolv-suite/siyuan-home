@@ -959,7 +959,7 @@ function buildChunkHostBridge(): any {
         unmountSharedCapsule: (destroy?: boolean) => { (getW() as any)?.__LV_BA_UNMOUNT__?.(destroy); },
         isReadOnlySafeBlockAction, isActionAllowedForSnapshot, queryBlockElementById, queryActiveProtyle, getBlockAssistantHub,
         removeDetachedBodyPortalById, removeDetachedBodyPortalsBySelector, sanitizeLvUserError,
-        lvConfirm: (t: string, m: string) => getInitializedChunkSync(CK_CMP)?.lvConfirm?.(t, m) ?? loadCompass().then((c) => c.lvConfirm(t, m)),
+        lvConfirm: (t: string, m: string, o?: any) => getInitializedChunkSync(CK_CMP)?.lvConfirm?.(t, m, o) ?? loadCompass().then((c) => c.lvConfirm(t, m, o)),
         lvPrompt: (t: string, p?: string, d?: string) => getInitializedChunkSync(CK_CMP)?.lvPrompt?.(t, p, d) ?? loadCompass().then((c) => c.lvPrompt(t, p, d)),
         openVaultRestoreWizard: async () => { await lvSnapshotVault.openRestoreWizardDialog(); },
     };
@@ -1743,6 +1743,7 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
         hostEl.setAttribute("aria-label", "小驴通知中心");
         document.body.appendChild(hostEl);
     }
+    hostEl?.setAttribute("aria-live", "polite");
 
     const activePackets: LvNoticePacket[] = [];
     const historyList: LvNoticePacket[] = loadTodayNoticeHistory();
@@ -1873,7 +1874,11 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
                 hostEl.style.setProperty?.("z-index", String(Math.min(Math.max(openLayerZ(), sysZ(), 10) + 1, 1349)), "important");
             } else hostEl.style.removeProperty?.("z-index");
         } catch { /* ignore */ }
-        hostEl.innerHTML = "";
+        const oldCards = new Map<string, HTMLElement>();
+        for (const el of Array.from(hostEl.children || []) as HTMLElement[]) {
+            const id = el.dataset?.id || "";
+            if (id) oldCards.set(id, el); else el.remove();
+        }
 
         const activeCards = activePackets.filter((p) => p.mode !== "capsule");
         const activeCaps = activePackets.filter((p) => p.mode === "capsule");
@@ -1887,6 +1892,18 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
         const openLayer = hasOpenLayer();
         visible.forEach((packet) => {
             const asCapsule = packet.mode === "capsule" || (openLayer && (packet.level === "error" || packet.level === "warn"));
+            const prevCard = oldCards.get(packet.id);
+            let focusIdx = -1;
+            if (prevCard) {
+                if ((prevCard as any).__p === packet && (prevCard as any).__c === asCapsule && (prevCard as any).__r === (packet.repeatCount || 1)) {
+                    oldCards.delete(packet.id);
+                    return;
+                }
+                const ae = document.activeElement;
+                if (ae && prevCard.contains?.(ae)) focusIdx = Array.from(prevCard.querySelectorAll("button")).indexOf(ae as HTMLButtonElement);
+                prevCard.remove();
+                oldCards.delete(packet.id);
+            }
             const card = document.createElement("div");
             card.className = asCapsule ? "lv-notice-capsule" : "lv-notice-card";
             card.dataset.id = packet.id;
@@ -2006,8 +2023,13 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
                 });
             }
 
+            (card as any).__p = packet;
+            (card as any).__c = asCapsule;
+            (card as any).__r = packet.repeatCount || 1;
             hostEl?.appendChild(card);
+            if (focusIdx >= 0) try { (card.querySelectorAll("button")[focusIdx] as HTMLElement | undefined)?.focus?.(); } catch { /* ignore */ }
         });
+        oldCards.forEach((el) => el.remove());
 
         const overflowCount = Math.max(0, activeCards.length - (topCard ? 1 : 0));
         if (overflowCount > 0) {
@@ -7322,6 +7344,14 @@ function getBaSharedState(): LvBaSharedState {
 class Tier4AuthorizationError extends Error {
     constructor(message: string) { super(message); this.name = "Tier4AuthorizationError"; }
 }
+function resolveBlockAssistantSourcePlugin(): string {
+    try {
+        const leader = getBaSharedState().leader;
+        const pid = leader ? normalizeLvPluginId(leader) : "";
+        if (pid && (LV_ECOSYSTEM_PLUGIN_IDS as readonly string[]).includes(pid)) return pid;
+    } catch { /* ignore */ }
+    return "siyuan-lv-cards";
+}
 /** 判定「降级桩」：由 lv-notice-kit 本地兜底创建的 hub 副本。
  *  桩必须可被真 hub 升级替换 —— 旧实现把桩永久钉在 window.__LV_AI_HUB__ 上，
  *  之后真 AI hub chunk 加载完也拿回桩，导致全生态一直走离线兜底。 */
@@ -7386,7 +7416,7 @@ function ensureNoticeKitAiHubMounted(): any {
         },
         runBlockSkill: (so: any) => api.runTask({
             requestId: `blk-${so?.blockId || "0"}-${Date.now()}`, generationNonce: 1,
-            sourcePlugin: so?.sourcePlugin || "lv-block-assistant", capability: so?.capability || "L3", taskType: "block_skill",
+            sourcePlugin: so?.sourcePlugin || resolveBlockAssistantSourcePlugin(), capability: so?.capability || "L3", taskType: "block_skill",
             promptId: `block-skill:${so?.skillId || "default"}`, promptVersion: 1,
             context: { focusBlockContent: so?.focusBlockContent || `[${so?.blockType}] ${so?.blockId}`, docAttributes: { blockId: so?.blockId, blockType: so?.blockType } },
             piiPolicy: so?.piiPolicy || "standard", allowFreePool: false,

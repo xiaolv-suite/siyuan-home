@@ -1206,16 +1206,17 @@
     .lv-detail-more:not([open]) > .lv-detail-more-menu { display: none; }
     .lv-detail-more[open] > .lv-detail-more-menu { display: grid; }
     .lv-detail-more-menu {
-        position: absolute;
-        z-index: 3;
-        left: 0;
+        position: fixed;
+        z-index: 120;
+        left: var(--lv-detail-more-left, 12px);
         right: auto;
-        bottom: calc(100% + 8px);
+        bottom: calc(var(--lv-detail-more-bottom, 12px) + env(safe-area-inset-bottom, 0px));
         display: none;
         grid-template-columns: 1fr;
         gap: 2px;
+        width: max-content;
         min-width: 190px;
-        max-width: calc(100vw - 48px);
+        max-width: min(320px, calc(100vw - 16px));
         max-height: min(380px, calc(100dvh - 128px));
         overflow: auto;
         overscroll-behavior: contain;

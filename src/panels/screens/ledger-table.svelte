@@ -214,6 +214,57 @@
         }
     }
 
+    function setColWidth(k: string, width: number) {
+        const nextWidth = Math.max(50, Math.round(width));
+        currentModuleColWidths = {
+            ...currentModuleColWidths,
+            [k]: nextWidth,
+        };
+        return nextWidth;
+    }
+
+    async function persistColumnWidths() {
+        if (!plugin?.settings) return;
+        const modKey = activeModuleId || ref?.avId || "default";
+        if (!plugin.settings.ledgerColumnWidths) {
+            plugin.settings.ledgerColumnWidths = {};
+        }
+        plugin.settings.ledgerColumnWidths[modKey] = { ...currentModuleColWidths };
+        try {
+            const { saveSettings } = await import("@/core/settings");
+            await saveSettings(plugin, plugin.settings);
+        } catch { /* soft fail */ }
+    }
+
+    function getColDisplayWidth(k: string, th: HTMLElement) {
+        const current = currentModuleColWidths[k];
+        if (typeof current === "number" && Number.isFinite(current)) return Math.round(current);
+        return Math.max(50, Math.round(th.getBoundingClientRect?.().width || 120));
+    }
+
+    function handleColResizerKeydown(e: KeyboardEvent, k: string) {
+        const el = e.currentTarget as HTMLElement;
+        const th = el.closest("th");
+        if (!th) return;
+        if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+            e.preventDefault();
+            e.stopPropagation();
+            const step = e.shiftKey ? 2 : 10;
+            const delta = e.key === "ArrowRight" ? step : -step;
+            setColWidth(k, getColDisplayWidth(k, th) + delta);
+        } else if (e.key === "Home") {
+            e.preventDefault();
+            e.stopPropagation();
+            resetColWidth(k);
+        }
+    }
+
+    function handleColResizerKeyup(e: KeyboardEvent) {
+        if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+            void persistColumnWidths();
+        }
+    }
+
     function handleRowContextMenu(e: MouseEvent, r: any) {
         e.preventDefault();
         e.stopPropagation();
@@ -471,11 +522,22 @@
                         onclick={() => handleSortClick(k)}>
                         {resolveFieldLabel(k)}{#if sortKey === k}<span class="lv-sort-arrow" aria-hidden="true"><UiIcon name={sortAsc ? "chevronUp" : "chevronDown"} size={11} /></span>{/if}
                     </button>
-                    <!-- svelte-ignore a11y_click_events_have_key_events -->
+                    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+                    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
                     <!-- svelte-ignore a11y_no_static_element_interactions -->
                     <span class="lv-col-resizer" class:is-resizing={resizingColKey === k}
+                        role="separator"
+                        aria-orientation="vertical"
+                        aria-label={`${resolveFieldLabel(k)}：${t("ledger.colResizeHint")}`}
+                        aria-valuemin={50}
+                        aria-valuemax={960}
+                        aria-valuenow={colWidth ? Math.round(colWidth) : undefined}
+                        aria-valuetext={colWidth ? `${resolveFieldLabel(k)} ${Math.round(colWidth)}px` : resolveFieldLabel(k)}
+                        tabindex="0"
                         title={t("ledger.colResizeHint")}
                         ondblclick={(e) => { e.stopPropagation(); resetColWidth(k); }}
+                        onkeydown={(e) => handleColResizerKeydown(e, k)}
+                        onkeyup={(e) => handleColResizerKeyup(e)}
                         onmousedown={(e) => {
                             const th = (e.currentTarget as HTMLElement).closest("th");
                             if (th) startColResize(e, k, th);

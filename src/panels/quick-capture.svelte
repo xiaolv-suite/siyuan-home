@@ -648,13 +648,13 @@
                     {/each}
                 </select>
                 {#if plugin.settings.dbRefs?.[moduleId]?.docId}
-                    <button type="button" class="b3-button b3-button--text" onclick={openPendingLedger} title={t("ledger.openDoc")} disabled={saving}>
+                    <button type="button" class="b3-button b3-button--text" onclick={openPendingLedger} title={t("ledger.openDoc")} aria-label={t("ledger.openDoc")} disabled={saving}>
                         <UiIcon name="folder" size={14} />
                     </button>
                 {/if}
             {:else}
                 <span class="fn__flex-1"></span>
-                <button type="button" class="b3-button b3-button--text" onclick={() => eventFlowRef?.openCurrentTargetDoc?.()} title={t("ledger.openDoc")} disabled={saving}>
+                <button type="button" class="b3-button b3-button--text" onclick={() => eventFlowRef?.openCurrentTargetDoc?.()} title={t("ledger.openDoc")} aria-label={t("ledger.openDoc")} disabled={saving}>
                     <UiIcon name="folder" size={14} /> <span>{t("ledger.openDoc")}</span>
                 </button>
             {/if}
@@ -662,11 +662,12 @@
         </div>
         <div class="lv-sheet-body lv-cap-body" style={keyboardOffset > 0 ? `scroll-padding-bottom: ${keyboardOffset + 36}px;` : undefined}>
             <div class="lv-capture-mode-bar" role="tablist" aria-label={t("capture.title")}>
-                <button type="button" class="lv-capture-mode-btn" class:active={captureTab === "event"} role="tab" aria-selected={captureTab === "event"} tabindex={captureTab === "event" ? 0 : -1} onclick={() => switchMode("event")} onkeydown={onModeKey}><span>{t("capture.tabEvent")}</span></button>
-                <button type="button" class="lv-capture-mode-btn" class:active={captureTab === "ledger"} role="tab" aria-selected={captureTab === "ledger"} tabindex={captureTab === "ledger" ? 0 : -1} onclick={() => switchMode("ledger")} onkeydown={onModeKey}><span>{t("capture.tabLedger")}</span></button>
+                <button type="button" id="lv-capture-tab-event" class="lv-capture-mode-btn" class:active={captureTab === "event"} role="tab" aria-selected={captureTab === "event"} aria-controls="lv-capture-panel-event" tabindex={captureTab === "event" ? 0 : -1} onclick={() => switchMode("event")} onkeydown={onModeKey}><span>{t("capture.tabEvent")}</span></button>
+                <button type="button" id="lv-capture-tab-ledger" class="lv-capture-mode-btn" class:active={captureTab === "ledger"} role="tab" aria-selected={captureTab === "ledger"} aria-controls="lv-capture-panel-ledger" tabindex={captureTab === "ledger" ? 0 : -1} onclick={() => switchMode("ledger")} onkeydown={onModeKey}><span>{t("capture.tabLedger")}</span></button>
             </div>
 
             {#if captureTab === "event"}
+                <div id="lv-capture-panel-event" class="lv-capture-panel" role="tabpanel" aria-labelledby="lv-capture-tab-event">
                 <QuickEventFlow
                     bind:this={eventFlowRef}
                     {plugin}
@@ -681,7 +682,9 @@
                         returnToEventSub = returnSub;
                     }}
                 />
+                </div>
             {:else}
+                <div id="lv-capture-panel-ledger" class="lv-capture-panel" role="tabpanel" aria-labelledby="lv-capture-tab-ledger">
                 <!-- 实体台账建档模式 -->
                 {#if modules.length === 0 || captureFields.length === 0}
                     <div class="lv-capture-empty">
@@ -730,6 +733,7 @@
                     onDiscardUncertain={discardUncertainDraft}
                 />
             {/if}
+                </div>
             {/if}
         </div>
         <QuickCaptureFoot

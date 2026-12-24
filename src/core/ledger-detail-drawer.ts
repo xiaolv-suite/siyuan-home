@@ -353,41 +353,70 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
         tabsBar.setAttribute("role", "tablist");
         const tabCore = document.createElement("button");
         tabCore.type = "button";
+        tabCore.id = "lv-detail-tab-core";
         tabCore.className = `lv-d-tab${activeTab === "core" ? " on" : ""}`;
         tabCore.dataset.dtab = "core";
         tabCore.setAttribute("role", "tab");
         tabCore.setAttribute("aria-selected", String(activeTab === "core"));
+        tabCore.setAttribute("aria-controls", "lv-detail-pane-core");
+        tabCore.tabIndex = activeTab === "core" ? 0 : -1;
         tabCore.textContent = t("drawer.tabCore");
 
         const tabHistory = document.createElement("button");
         tabHistory.type = "button";
+        tabHistory.id = "lv-detail-tab-history";
         tabHistory.className = `lv-d-tab${activeTab === "history" ? " on" : ""}`;
         tabHistory.dataset.dtab = "history";
         tabHistory.setAttribute("role", "tab");
         tabHistory.setAttribute("aria-selected", String(activeTab === "history"));
+        tabHistory.setAttribute("aria-controls", "lv-detail-pane-history");
+        tabHistory.tabIndex = activeTab === "history" ? 0 : -1;
         tabHistory.textContent = t("drawer.tabHistory");
         tabsBar.append(tabCore, tabHistory);
         body.appendChild(tabsBar);
 
         const paneCore = document.createElement("div");
         paneCore.id = "lv-detail-pane-core";
+        paneCore.setAttribute("role", "tabpanel");
+        paneCore.setAttribute("aria-labelledby", "lv-detail-tab-core");
+        paneCore.tabIndex = 0;
         paneCore.classList.toggle("lv-drawer-pane--hidden", activeTab !== "core");
         const paneHistory = document.createElement("div");
         paneHistory.id = "lv-detail-pane-history";
+        paneHistory.setAttribute("role", "tabpanel");
+        paneHistory.setAttribute("aria-labelledby", "lv-detail-tab-history");
+        paneHistory.tabIndex = 0;
         paneHistory.classList.toggle("lv-drawer-pane--hidden", activeTab !== "history");
         body.append(paneCore, paneHistory);
 
-        const setDrawerTab = (next: "core" | "history") => {
+        const setDrawerTab = (next: "core" | "history", focusTab = false) => {
             activeTab = next;
             tabCore.classList.toggle("on", next === "core");
             tabCore.setAttribute("aria-selected", String(next === "core"));
+            tabCore.tabIndex = next === "core" ? 0 : -1;
             tabHistory.classList.toggle("on", next === "history");
             tabHistory.setAttribute("aria-selected", String(next === "history"));
+            tabHistory.tabIndex = next === "history" ? 0 : -1;
             paneCore.classList.toggle("lv-drawer-pane--hidden", next !== "core");
             paneHistory.classList.toggle("lv-drawer-pane--hidden", next !== "history");
+            if (focusTab) (next === "core" ? tabCore : tabHistory).focus();
+        };
+        const handleTabKeydown = (event: KeyboardEvent, current: "core" | "history") => {
+            const keys: Array<"core" | "history"> = ["core", "history"];
+            const currentIndex = keys.indexOf(current);
+            let nextIndex = currentIndex;
+            if (event.key === "ArrowRight" || event.key === "ArrowDown") nextIndex = (currentIndex + 1) % keys.length;
+            else if (event.key === "ArrowLeft" || event.key === "ArrowUp") nextIndex = (currentIndex - 1 + keys.length) % keys.length;
+            else if (event.key === "Home") nextIndex = 0;
+            else if (event.key === "End") nextIndex = keys.length - 1;
+            else return;
+            event.preventDefault();
+            setDrawerTab(keys[nextIndex], true);
         };
         tabCore.onclick = () => setDrawerTab("core");
         tabHistory.onclick = () => setDrawerTab("history");
+        tabCore.onkeydown = (event) => handleTabKeydown(event, "core");
+        tabHistory.onkeydown = (event) => handleTabKeydown(event, "history");
 
         const intro = document.createElement("p");
         intro.className = "lv-detail-wide lv-detail-intro";
@@ -879,15 +908,40 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
     }
 
     const moreDetails = dlg.element?.querySelector?.(".lv-detail-more") as HTMLDetailsElement | null;
+    const closeMoreMenu = () => {
+        if (moreDetails?.open) moreDetails.open = false;
+    };
+    const positionMoreMenu = () => {
+        const summaryEl = moreDetails?.querySelector?.("summary") as HTMLElement | null;
+        const menuEl = moreDetails?.querySelector?.(".lv-detail-more-menu") as HTMLElement | null;
+        if (!summaryEl || !menuEl || typeof window === "undefined") return;
+        if (typeof summaryEl.getBoundingClientRect !== "function" || typeof menuEl.getBoundingClientRect !== "function") return;
+        const summaryRect = summaryEl.getBoundingClientRect();
+        const innerWidth = window.innerWidth || document.documentElement?.clientWidth || 1024;
+        const innerHeight = window.innerHeight || document.documentElement?.clientHeight || 768;
+        const margin = 8;
+        const bottomPx = Math.max(margin, Math.round(innerHeight - summaryRect.top + 8));
+        menuEl.style.setProperty("--lv-detail-more-bottom", `${bottomPx}px`);
+        const menuRect = menuEl.getBoundingClientRect();
+        const menuWidth = Math.min(menuRect.width || 190, innerWidth - margin * 2);
+        let leftPx = summaryRect.left;
+        if (leftPx + menuWidth > innerWidth - margin) leftPx = innerWidth - margin - menuWidth;
+        leftPx = Math.max(margin, Math.round(leftPx));
+        menuEl.style.setProperty("--lv-detail-more-left", `${leftPx}px`);
+    };
     moreDetails?.addEventListener?.("toggle", () => {
-        if (!moreDetails.open) return;
-        const actionsBar = dlg.element?.querySelector?.(".lv-detail-actions") as HTMLElement | null;
-        const menuEl = moreDetails.querySelector<HTMLElement>(".lv-detail-more-menu");
-        if (actionsBar && menuEl && typeof actionsBar.getBoundingClientRect === "function" && typeof window !== "undefined") {
-            const rect = actionsBar.getBoundingClientRect();
-            const bottomPx = Math.max(68, Math.round(window.innerHeight - rect.top + 8));
-            menuEl.style.setProperty("--lv-detail-more-bottom", `${bottomPx}px`);
+        if (!moreDetails.open) {
+            if (typeof window !== "undefined") window.removeEventListener?.("resize", closeMoreMenu);
+            return;
         }
+        positionMoreMenu();
+        if (typeof window !== "undefined") window.addEventListener?.("resize", closeMoreMenu);
+    });
+    moreDetails?.addEventListener?.("keydown", (event: KeyboardEvent) => {
+        if (event.key !== "Escape" || !moreDetails.open) return;
+        event.preventDefault();
+        moreDetails.open = false;
+        (moreDetails.querySelector?.("summary") as HTMLElement | null)?.focus?.();
     });
     dlg.element?.addEventListener?.("click", (event: Event) => {
         if (!moreDetails?.open) return;

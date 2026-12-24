@@ -253,6 +253,7 @@
     let quickShopCategory = $state(qDefs.shoppingCategory || "daily");
     let quickShopPrice = $state<number | undefined>();
     let draftShoppingMemberId = $state("");
+    let prefilledMemberName = $state("");
 
     // 常用流水：随手便签（可选关联车辆台账对象）
     let quickSnippetText = $state("");
@@ -414,6 +415,7 @@
                 quickShopQty = 1;
                 quickShopPrice = undefined;
                 draftShoppingMemberId = "";
+                prefilledMemberName = "";
             }, continueAfter);
         } catch (e) {
             onSaveErr(e);
@@ -518,7 +520,7 @@
         }
     }
 
-    export function applyDraft(draft: { title?: string; amount?: string; sub?: string; eventSub?: string; memberId?: string }) {
+    export function applyDraft(draft: { title?: string; amount?: string; sub?: string; eventSub?: string; memberId?: string; memberName?: string }) {
         if (draft.eventSub && (subActions as readonly string[]).includes(draft.eventSub)) {
             eventSub = draft.eventSub as EventSubAction;
         }
@@ -536,11 +538,14 @@
         } else if (eventSub === "snippet") {
             if (draft.title) quickSnippetText = draft.title;
         }
-        // HM-UX-07：首页成员筛选带入草稿时，健康体征/家务/购物记录自动归属该成员
+        // HM-UX-07：首页成员筛选带入草稿时，健康体征/家务/购物记录自动归属该成员并提示
         if (draft.memberId) {
+            prefilledMemberName = draft.memberName || draft.memberId;
             if (eventSub === "vital") vitalMemberId = draft.memberId;
             else if (eventSub === "chore") choreMemberIds = [draft.memberId];
             else if (eventSub === "shopping") draftShoppingMemberId = draft.memberId;
+        } else {
+            prefilledMemberName = "";
         }
     }
 
@@ -593,6 +598,11 @@
 </div>
 
 <div class="lv-event-card">
+    {#if prefilledMemberName && (eventSub === "vital" || eventSub === "chore" || eventSub === "shopping")}
+        <div class="lv-caption" role="status" data-testid="quick-event-member-hint" style="margin-bottom:6px;color:var(--lv-accent);">
+            {t("home.autoAssignedMember").replace("${name}", prefilledMemberName)}
+        </div>
+    {/if}
     {#if eventSub === "fuel"}
         {#if vehiclesList.length === 0}
             <div class="lv-capture-empty">

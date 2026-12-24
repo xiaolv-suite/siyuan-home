@@ -88,6 +88,7 @@
     }
     let pendingModuleId = $state<string | undefined>();
     let pendingRowId = $state<string | undefined>();
+    let prefilledMemberName = $state("");
     let modalEl = $state<HTMLDivElement | undefined>();
     let wasOpen = false;
     $effect(() => {
@@ -142,7 +143,14 @@
                     }
                 }
                 if (reqDraft.note && hasField("note")) values["note"] = reqDraft.note;
-                if (reqDraft.memberId && hasField("member")) values["member"] = reqDraft.memberId;
+                if (reqDraft.memberId && hasField("member")) {
+                    values["member"] = reqDraft.memberId;
+                    prefilledMemberName = reqDraft.memberName || reqDraft.memberId;
+                } else {
+                    prefilledMemberName = "";
+                }
+            } else {
+                prefilledMemberName = "";
             }
             if (reqDraft) {
                 const draftText = reqDraft.rawText || reqDraft.title;
@@ -150,6 +158,7 @@
             }
         } else if (!open) {
             wasOpen = false;
+            prefilledMemberName = "";
             document.querySelector(".lv-main-stage")?.classList.remove("lv-scroll-locked");
             document.querySelector(".lv-home")?.classList.remove("lv-scroll-locked");
         } else if (!identityPending && !pendingRowId && moduleId && !modules.includes(moduleId)) {
@@ -680,6 +689,11 @@
                         <button type="button" class="b3-button b3-button--outline" onclick={() => plugin.openSetting()}>{t("startGuide.openSettings")}</button>
                     </div>
                 {:else}
+                {#if prefilledMemberName}
+                    <div class="lv-caption" role="status" data-testid="quick-capture-member-hint" style="margin:0 0 6px;color:var(--lv-accent);">
+                        {t("home.autoAssignedMember").replace("${name}", prefilledMemberName)}
+                    </div>
+                {/if}
                 <QuickSmartBar
                     bind:moduleId
                     bind:smartInputText

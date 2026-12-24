@@ -2919,6 +2919,7 @@
   "home.quickTitleRequired": "Please enter a title or note first",
   "home.quickFuelRequired": "Please enter amount or mileage before saving",
   "home.quickAdded": "Saved to ${target}: ${title}",
+  "home.autoAssignedMember": "Auto-assigned to: ${name}",
   "home.quickNoVehicle": "No vehicle yet; opened full form",
   "home.spendTitle": "Monthly Fixed Spend & Assets",
   "home.spendMonthTag": "Month ${m}",

@@ -378,6 +378,26 @@
         onGoto("ledger");
     }
 
+    function openReminderTarget(r: Reminder) {
+        if (r.moduleId === "adhoc") {
+            onGoto("reminders");
+            return;
+        }
+        if (r.rowId && typeof plugin.openActivityTarget === "function") {
+            plugin.openActivityTarget({ moduleId: r.moduleId, rowId: r.rowId, source: "ledger" });
+            return;
+        }
+        if (r.rowId) {
+            plugin.pendingActivityTarget = {
+                requestId: `ov-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                moduleId: r.moduleId,
+                rowId: r.rowId,
+                source: "ledger",
+            };
+        }
+        openLedgerFor(r.moduleId);
+    }
+
     function drillReminders(mid: string) {
         applyRemindersDrillFilter(plugin.runtime, mid);
         onGoto("reminders");
@@ -722,7 +742,8 @@
                 showQuickFeedback(
                     t("home.quickAdded")
                         .replace("${target}", t("module.shopping"))
-                        .replace("${title}", shopTitle + (validAmount !== undefined ? ` · ¥${validAmount}` : "")),
+                        .replace("${title}", shopTitle + (validAmount !== undefined ? ` · ¥${validAmount}` : ""))
+                    + (memberFilter && memberFilterName ? ` · ${t("home.autoAssignedMember").replace("${name}", memberFilterName)}` : ""),
                 );
             }
         } catch (err) {
@@ -1010,6 +1031,16 @@
                     </div>
                 </div>
 
+                {#if !firstScanPending && scanErrors.length > 0}
+                    <div
+                        role="alert"
+                        data-testid="overview-scan-errors-banner"
+                        style="padding:10px 12px;margin-bottom:8px;border-radius:var(--lv-r-sm, 8px);background:color-mix(in srgb, var(--lv-danger, #c0394b) 8%, var(--lv-surface, #fff));border:1px solid color-mix(in srgb, var(--lv-danger, #c0394b) 28%, transparent);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;"
+                    >
+                        <span class="lv-caption">{initialScanError || t("dash.focusDataErr").replace("${t}", snapshotLabel).replace("${n}", String(scanErrors.length))}</span>
+                        <button type="button" class="lv-btn sm" disabled={retryingScan} onclick={retryScan}>{t("hub.rescan")}</button>
+                    </div>
+                {/if}
                 {#if firstScanPending}
                     <div class="lv-todo-rows" role="status" aria-busy="true">
                         {#each [0, 1, 2] as idx (idx)}
@@ -1019,18 +1050,15 @@
                             </div>
                         {/each}
                     </div>
-                {:else if reminders.length === 0 && scanErrors.length > 0}
-                    <div style="padding:14px 0;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-                        <span class="lv-caption">{initialScanError || t("dash.focusDataErr").replace("${t}", snapshotLabel).replace("${n}", String(scanErrors.length))}</span>
-                        <button type="button" class="lv-btn sm" disabled={retryingScan} onclick={retryScan}>{t("hub.rescan")}</button>
-                    </div>
                 {:else if buckets.soon.length === 0 && buckets.month.length === 0}
-                    <div style="padding:16px 0;font-size:13px;color:var(--lv-tx-3);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-                        <span>{t("home.todoEmpty")}</span>
-                        {#if memberFilter}
-                            <button type="button" class="lv-btn ghost sm" onclick={() => void setMemberFilter(undefined)}>{t("dash.clearFilter")}</button>
-                        {/if}
-                    </div>
+                    {#if scanErrors.length === 0}
+                        <div style="padding:16px 0;font-size:13px;color:var(--lv-tx-3);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                            <span>{t("home.todoEmpty")}</span>
+                            {#if memberFilter}
+                                <button type="button" class="lv-btn ghost sm" onclick={() => void setMemberFilter(undefined)}>{t("dash.clearFilter")}</button>
+                            {/if}
+                        </div>
+                    {/if}
                 {:else}
                     {#if buckets.soon.length > 0}
                         <div class="lv-tier-label">{t("home.todoTierSoon")}</div>
@@ -1063,7 +1091,7 @@
                                         <button
                                             type="button"
                                             class="lv-btn ghost sm"
-                                            onclick={() => r.moduleId !== "adhoc" ? openLedgerFor(r.moduleId) : onGoto("reminders")}
+                                            onclick={() => openReminderTarget(r)}
                                         >
                                             {t("home.viewItem")}
                                         </button>
@@ -1104,7 +1132,7 @@
                                         <button
                                             type="button"
                                             class="lv-btn ghost sm"
-                                            onclick={() => r.moduleId !== "adhoc" ? openLedgerFor(r.moduleId) : onGoto("reminders")}
+                                            onclick={() => openReminderTarget(r)}
                                         >
                                             {t("home.viewItem")}
                                         </button>

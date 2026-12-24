@@ -382,6 +382,7 @@ export interface OpenSnoozeMenuOptions {
 }
 
 import { getSnoozePresets } from "./snooze-presets";
+import { raiseNativeMenuAboveMobilePanel } from "./native-menu-layer";
 
 export function openSnoozeMenu(options: OpenSnoozeMenuOptions): void {
     if (typeof window === "undefined") return;
@@ -410,6 +411,7 @@ export function openSnoozeMenu(options: OpenSnoozeMenuOptions): void {
             });
         }
         menu.open({ x, y });
+        raiseNativeMenuAboveMobilePanel(menu);
     }, 0);
 }
 

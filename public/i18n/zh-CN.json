@@ -2919,6 +2919,7 @@
   "home.quickTitleRequired": "请先输入记录名称或内容",
   "home.quickFuelRequired": "请输入金额或当前里程，避免写入无效记录",
   "home.quickAdded": "已记入「${target}」：${title}",
+  "home.autoAssignedMember": "已自动归属：${name}",
   "home.quickNoVehicle": "尚未登记车辆，已打开完整表单供建档或补充",
   "home.spendTitle": "本月家庭固定支出与资产",
   "home.spendMonthTag": "${m} 月汇总",

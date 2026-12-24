@@ -8,10 +8,10 @@
 
 **Private Family Archive · Member-Centric Perspective · Fact-Derived Expiry Reminders · Closed-Loop Action Workflow**
 
-**Current version: v2026.12.40** ｜ [📖 Official Docs](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [简体中文](./README.md) ｜ [Changelog](./CHANGELOG.md)
+**Current version: v2026.12.41** ｜ [📖 Official Docs](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [简体中文](./README.md) ｜ [Changelog](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.40-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.41-blue)](./CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-2%2C530%20passed-brightgreen)](./CHANGELOG.md)
 [![SiYuan](https://img.shields.io/badge/SiYuan-%3E%3D%203.8.4-blue)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
@@ -29,22 +29,21 @@
 
 ---
 
-## 🚀 What's New in v2026.12.40 (UI Detail Polish: More Menu Clamp, Drawer Tabs Keyboard, Resizable Column ARIA & Quick Capture Touch)
+## 🚀 What's New in v2026.12.41 (Maintenance Sync: Unified 2026.12.41 Release, No Functional Changes)
 
-> Follows the previous release. The 2026.12.40 release focuses on P1 UI detail polish for Lv Home: the detail "More" menu becomes fixed with viewport clamping (and the dialog pop animation ends with `transform:none` so no fixed containing block shifts it); drawer tabs gain ARIA and arrow/Home/End roving; ledger column resizing becomes a focusable separator with keyboard steps/reset, measured-width initialization and [50,960] clamping; quick capture adds ARIA and mobile touch targets; user Markdown is unchanged, and desktop 1440×900 layout and budget JSON are untouched.
+> Follows the previous release. This is the Lv Home maintenance release for the unified 2026.12.41 eight-plugin release: no functional, interaction, styling, data-model or budget changes; only version numbers, release documentation and the current-status baseline are synchronized. User Markdown is unchanged, and desktop 1440×900 layout and budget JSON are untouched.
 
-### Highlights in v2026.12.40
+### Highlights in v2026.12.41
 
-- **Detail "More" menu**: `position:fixed` with toggle-time viewport clamping around the summary (8px above, ≥8px from viewport edges), auto-close on resize/Esc; `lv-home-dialog-pop` now ends at `transform:none` so it no longer becomes a fixed containing block.
-- **Drawer tabs**: added `aria-controls`/`tabpanel`/`aria-labelledby`, roving tabindex and ←/→/↑/↓/Home/End switching with focus.
-- **Quick capture & touch**: folder icon button gets `aria-label`; tabs/panel are linked; the event-doc button is ≥44px at ≤640px/coarse pointers.
-- **Ledger column resize**: focusable `role=separator` with ARIA values; ←/→ steps (Shift 2px), Home/double-click reset; initializes from measured `th` width and clamps to [50,960].
-- **Verification**: `pnpm check`, targeted vitest, `pnpm build`, `check:bundle`, geometry assertions and four-condition screenshots per `docs/CURRENT-STATUS.md` / `release-notes-draft.md`.
-- **Release**: v2026.12.40 published as GitHub Release (release id 496083609, published 2026-12-24T12:26:23Z; tag CI Linux `package.zip` 2056254 B / SHA-256 `f487821bdbcebe1d01343df726194ff58c54f187632b157a9964f81c43b31ee8`; local Windows snapshot 2034630 B differs; Release artifact is authoritative).
+- **Version sync**: `package.json` / `plugin.json` and source version fallbacks are bumped to `2026.12.41`.
+- **Docs baseline**: README, CHANGELOG, release-notes draft and `docs/CURRENT-STATUS.md` now describe 2026.12.41.
+- **Scope**: no functional, interaction, styling or data-model changes; budget JSON, release gates and shared kit are untouched.
+- **Verification**: `pnpm check`, full `pnpm test`, `pnpm build` and `check:bundle` results are recorded in `docs/CURRENT-STATUS.md`; build artifacts are backfilled separately.
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.40**: UI detail polish (Lv Home P1): fixed viewport-clamped "More" menu, drawer tab ARIA/arrow-key roving, focusable ledger column-resize separator, quick-capture ARIA and mobile touch targets; user Markdown and budget JSON unchanged.
 - **v2026.12.39**: experience batch 2: quick capture inherits the filtered member with attribution notice, one-step to-do "View" jump with failed-scan warning/retry, mobile reminder "More → Postpone" layering fix, and `afterAll` timeout stability; user Markdown and budget JSON unchanged.
 - **v2026.12.38**: experience first batch: overdue postponement honors the member filter, quick fuel/charge capture opens the full editable dialog with explicit vehicle selection (no hard-coded estimate prefills or write-backs), per-module ledger filters, Save/Discard/Keep-editing guard on closing dirty settings, module-disable cancel rollback and shared member validation; user Markdown and budget JSON unchanged.
 - **v2026.12.37**: unified eight-plugin release: four AI security fixes (P2-4–P2-7), full WP-11 legacy chunk clear-out, the B-01 capture security fix and the shared focus-trap `parentNode` dedupe fix, and the release CI switch to the org reusable template; user Markdown unchanged, desktop 1440×900 layout and budget JSON untouched.

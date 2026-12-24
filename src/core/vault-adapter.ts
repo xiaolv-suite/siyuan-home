@@ -24,7 +24,7 @@ import {
 
 export { isHomeVaultRegistered, scheduleHomeVaultBackup };
 
-const PLUGIN_VERSION = typeof __PLUGIN_VERSION__ !== "undefined" ? __PLUGIN_VERSION__ : "2026.12.39";
+const PLUGIN_VERSION = typeof __PLUGIN_VERSION__ !== "undefined" ? __PLUGIN_VERSION__ : "2026.12.40";
 
 function cloneJsonValue<T>(value: T): T {
     if (value === null || value === undefined) return value;

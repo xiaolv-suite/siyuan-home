@@ -1,3 +1,23 @@
+# v2026.12.40 · 小驴管家 UI 细节优化专项：更多菜单视口钳制、抽屉页签键盘、列宽拖拽无障碍、快速记录 ARIA 与触控（发版说明草稿）
+
+> **草稿说明（2026-12-24）**：本文件顶部为 v2026.12.40 发布说明草稿（本地候选，未发布、未 push、未打 tag）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.39 及更早发布记录保留在下文。
+
+## 本版摘要
+
+- **详情「更多」菜单**：改 fixed + 按 summary 位置做视口 clamp（距 summary 上方 8px、左右/上下距视口 ≥8px），resize/Esc 自动关闭；弹窗入场动画 `lv-home-dialog-pop` 末态改 `transform:none`，消除动画 forwards 持续建立 fixed 包含块的偏移/出屏问题。
+- **详情抽屉页签**：补 `aria-controls`/`role=tabpanel`/`aria-labelledby`、整组 roving tabindex 与 ←/→/↑/↓/Home/End 切页并聚焦。
+- **快速记录与触控**：文件夹图标按钮补 `aria-label`；页签补 id/aria-controls 与 tabpanel 包裹；事件文档按钮 ≤640px/粗指针下 ≥44px。
+- **台账列宽拖拽**：可聚焦 `role=separator` + aria 值；←/→ 步进（Shift 2px）、Home/双击复位；初始化读取 th 实测宽并统一 clamp [50,960]。
+- **范围边界**：不改用户 Markdown；桌面 1440×900 布局与预算 JSON 不变。
+
+## 验证口径与构建产物
+
+- 验证：`pnpm check`、相关 vitest、`pnpm build`、`check-bundle-budget`、几何断言与四条件截图结果以发版记录/CI 为准。
+- 本地 Windows 构建（2026-12-24）：待构建回填（见随后 `chore(build)` 提交）。
+- 发布构建：以 `v2026.12.40` tag 的 GitHub Actions Linux Release 资产为准；实际 `package.zip` 尺寸/SHA-256 与 sidecar 由发版负责人在 Release 后统一回写。
+
+---
+
 # v2026.12.39 · 小驴管家 体验二包：成员归属、待办直达与菜单层级打磨（发版说明草稿）
 
 > **草稿说明（2026-12-24）**：本文件顶部为 v2026.12.39 发布说明草稿（本地候选，未发布、未 push、未打 tag）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.38 及更早发布记录保留在下文。

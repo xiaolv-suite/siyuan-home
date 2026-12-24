@@ -1,3 +1,15 @@
+## v2026.12.40 - 2026-12-24
+
+### 体验 2026.12.40 · 全插件 UI 细节优化专项：管家 P1（更多菜单视口钳制、抽屉页签键盘、列宽拖拽无障碍、快速记录 ARIA 与触控）
+
+> 承接上一版。本版为 2026.12.40 全插件 UI 细节优化专项之管家仓 P1：详情「更多」菜单改 fixed 并按视口 clamp（弹窗入场动画末态改 transform:none 消除 fixed 包含块偏移）；详情抽屉页签补齐 ARIA 与方向键/Home/End roving；台账列宽拖拽支持键盘可聚焦与整列 aria 值；快速记录文件夹按钮与 tabpanel 补 ARIA、事件文档按钮移动 ≥44px；不改用户 Markdown，桌面 1440×900 布局与预算 JSON 不变。
+
+- **详情「更多」菜单**：`.lv-detail-more-menu` 改 `position:fixed`，JS 在 toggle 时按 summary 位置钳制左右/底边（距 summary 上方 8px、距视口边缘 ≥8px），resize/Esc 自动关闭；`@keyframes lv-home-dialog-pop` 100% 改 `transform:none`，避免动画 forwards 持续建立 fixed 包含块导致菜单偏移/出屏。
+- **详情抽屉分区页签**：补 `aria-controls`/`role=tabpanel`/`aria-labelledby`、整组 roving tabindex 与 ←/→/↑/↓/Home/End 切页并聚焦。
+- **快速记录与触控**：文件夹图标按钮补 `aria-label`；捕获页签补 id/aria-controls 并用 `.lv-capture-panel` 包裹（保持 flex/gap）；`.lv-event-doc-btn` 在 ≤640px/粗指针下 ≥44px。
+- **台账列宽拖拽**：拖拽分隔条改可聚焦 `role=separator`，补 `aria-orientation/valuemin/valuemax/valuenow/valuetext`；←/→ 步进（Shift 2px）、Home/双击复位；初始化读取 `th[data-col]` 实测宽（clamp [50,960]）保证 `aria-valuenow` 不缺省，拖拽/键盘/持久化统一 clamp。
+- **验证与范围**：`pnpm check`、定向 vitest、`pnpm build`、`check:bundle`、几何断言与四条件截图见 `docs/CURRENT-STATUS.md` / `release-notes-draft.md`；不改预算 JSON、版本门禁、用户 Markdown 与共享 kit。
+
 ## v2026.12.39 - 2026-12-24
 
 ### 体验 2026.12.39 · 体验二包：成员归属、待办直达与菜单层级打磨（本仓管家）

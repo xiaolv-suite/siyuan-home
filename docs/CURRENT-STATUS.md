@@ -1,6 +1,6 @@
 # 当前开发状态（唯一短摘要）
 
-> **发布状态口径（2026-12-24）**：已发布的是 `v2026.12.34`（GitHub Release id `491277206`；Linux CI `package.zip` 2064116 B / SHA-256 `57a6b396ddf870780d282897496ce6019e2120266df39e1a9363c301942d403e`；本地 Windows 快照 2042963 B / `059bfe42…` 不同，以 Release 为准）、`v2026.12.36`（GitHub Release id `493091693`；Linux CI `package.zip` 2050434 B / SHA-256 `5ad5d88bd8a5d689bc79f5854cb36a8c06065d57999ff88b5208145714095127`；本地 Windows 快照 2029042 B / `db31e6e1…` 不同，以 Release 为准）与 `v2026.12.37`（GitHub Release id `494515759`；Linux CI `package.zip` 2050848 B / SHA-256 `dd75c49bea4de259f0793eaec5e6cbe278b25cc51e61431df2319cbc27e19d58`；本地 Windows 快照 2029422 B / `13b184c9…` 不同，以 Release 为准）、`v2026.12.38`（GitHub Release id `495465630`；Linux CI `package.zip` 2053054 B / SHA-256 `d27abf803d624463c37b35ed4e18f14c0725fd8371ed9dab7433eaed1f048dc7`；本地 Windows 快照 2031552 B / `fa80fbda…` 不同，以 Release 为准）、`v2026.12.39`（GitHub Release id `495799362`；Linux CI `package.zip` 2054476 B / SHA-256 `b1b723f403b87f7c7f77f89c9965821274e5d9b39efca42bbbfb4be4f829e7c5`；本地 Windows 快照 2032913 B / `773cf4f0…` 不同，以 Release 为准）。当前本地 HEAD 为 `v2026.12.39` 回写提交（无下一版本候选提交）；`package.json` / `plugin.json` 与 src 版本常量均为 `2026.12.39`。下面「2026-12-18 当前事实」及历史段落描述的是 `v2026.12.28` 及更早基线，本版增量见文末。
+> **发布状态口径（2026-12-24）**：已发布的是 `v2026.12.34`（GitHub Release id `491277206`；Linux CI `package.zip` 2064116 B / SHA-256 `57a6b396ddf870780d282897496ce6019e2120266df39e1a9363c301942d403e`；本地 Windows 快照 2042963 B / `059bfe42…` 不同，以 Release 为准）、`v2026.12.36`（GitHub Release id `493091693`；Linux CI `package.zip` 2050434 B / SHA-256 `5ad5d88bd8a5d689bc79f5854cb36a8c06065d57999ff88b5208145714095127`；本地 Windows 快照 2029042 B / `db31e6e1…` 不同，以 Release 为准）与 `v2026.12.37`（GitHub Release id `494515759`；Linux CI `package.zip` 2050848 B / SHA-256 `dd75c49bea4de259f0793eaec5e6cbe278b25cc51e61431df2319cbc27e19d58`；本地 Windows 快照 2029422 B / `13b184c9…` 不同，以 Release 为准）、`v2026.12.38`（GitHub Release id `495465630`；Linux CI `package.zip` 2053054 B / SHA-256 `d27abf803d624463c37b35ed4e18f14c0725fd8371ed9dab7433eaed1f048dc7`；本地 Windows 快照 2031552 B / `fa80fbda…` 不同，以 Release 为准）、`v2026.12.39`（GitHub Release id `495799362`；Linux CI `package.zip` 2054476 B / SHA-256 `b1b723f403b87f7c7f77f89c9965821274e5d9b39efca42bbbfb4be4f829e7c5`；本地 Windows 快照 2032913 B / `773cf4f0…` 不同，以 Release 为准）。当前本地 HEAD 在 `v2026.12.39` Release 基础上纳入 12.40 UI 细节优化专项（管家 P1）并升版 `2026.12.40`（发版准备中：未 push、未打 tag，构建/门禁/回填进行中）；`package.json` / `plugin.json` 与 src 版本常量均为 `2026.12.40`。下面「2026-12-18 当前事实」及历史段落描述的是 `v2026.12.28` 及更早基线，本版增量见文末。
 
 > **2026-12-18 当前事实（以此为准，指已发布的 v2026.12.28）**：版本 `v2026.12.28`（已发布 GitHub Release；`package.zip` 2035924 B / SHA-256 `971dc08827cb6d501da6689232d9655c33f7098c426d56358c7eac7da982760e`）；**33 类台账**（按 `devStatus` 为 12 ready / 8 skeleton / 13 planned）。本版承接 v2026.12.22，不新增功能：同步共享 lv-kit K-01 通知套件零行为瘦身与 K-02 罗盘 `lv-kit-capture.js` 懒分包（备份/恢复族并入 `lv-kit-vault.js`）；不改用户 Markdown，阶段 1 项按 cut line 顺延。验证与构建产物以发版记录/CI 为准（本地 Windows 快照与 Linux CI/Release 平台字节可能不同，以实际 Release 资产为准）。LP5（低频工作台拆包）按裁决 blocked，不在本版。
 >
@@ -20,6 +20,11 @@
 
 - 当前开放待办只在本文件维护；历史 TODO/ROADMAP/backlog 池已移至 [docs/archive/README.md](archive/README.md)，原路径（除特殊说明外）保留短指针。
 - 归档注记：旧 TODO 池（原 966 未勾）与 ROADMAP 历史快照仅作追溯，不重复排期；开放待办只在 docs/CURRENT-STATUS.md 维护。
+
+## 下一版本候选（已升版 2026.12.40，发版准备中：未 push、未打 tag）
+
+- tag `v2026.12.39` 之后的本地提交：全插件 UI 细节优化专项（管家 P1）——详情「更多」菜单 fixed + 视口 clamp（弹窗入场动画末态改 transform:none 消除 fixed 包含块偏移）、详情抽屉 tabs 补 ARIA 与方向键/Home/End roving、快速记录文件夹按钮与 tabpanel ARIA + 事件文档按钮移动 ≥44px、台账列宽拖拽可聚焦 separator/键盘步进/Home+双击复位、重新读取 th 实测宽并统一 clamp [50,960] 保证 aria-valuenow 不缺省。
+- 版本与文档已升版 `2026.12.40`；构建、门禁与回填进行中（完成后更新本行）。
 
 ## 当前发布版本（2026.12.39，已发布 GitHub Release id `495799362`）
 

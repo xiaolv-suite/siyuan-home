@@ -8,10 +8,10 @@
 
 家庭私有资料沉淀 · 成员中心视角 · 客观规则衍生提醒 · 闭环业务办理
 
-**当前版本：v2026.12.39** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
+**当前版本：v2026.12.40** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.39-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.40-blue)](./CHANGELOG.md)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/官网文档-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License: MIT](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -26,21 +26,22 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.39 · 体验二包：成员归属、待办直达与菜单层级打磨）
+## 🚀 本次更新要点（v2026.12.40 · UI 细节优化：更多菜单视口钳制、抽屉页签键盘、列宽拖拽无障碍、快速记录 ARIA 与触控）
 
-> 承接上一版。本版为 2026.12.39 体验二包（管家）：聚焦快速记录成员归属与待办直达体验；不改用户 Markdown，桌面 1440×900 布局与预算 JSON 不变。
+> 承接上一版。本版为 2026.12.40 全插件 UI 细节优化专项之管家 P1：详情「更多」菜单改 fixed 并按视口 clamp（弹窗动画末态 transform:none 消除 fixed 包含块偏移）；详情抽屉 tabs 补 ARIA 与方向键/Home/End roving；台账列宽拖拽支持可聚焦 separator、键盘步进/复位与实测宽 clamp；快速记录补 ARIA 与移动触控；不改用户 Markdown，桌面 1440×900 布局与预算 JSON 不变。
 
-### 2026.12.39 本版要点
+### 2026.12.40 本版要点
 
-- **成员筛选下快捷记一笔自动归属（HM-UX-07）**：顶部选中成员后，快捷新增消费/人情自动写入该成员归属并在成功提示中显示；未筛选时保持未指定。
-- **待办「查看」一步直达（HM-UX-08）**：待办点「查看」按 `moduleId + rowId` 直达对应台账记录并滚动/高亮/打开详情；某模块扫描失败时在总览/提醒工具栏显示常驻告警与重试；移动端提醒「更多 → 延后」菜单层级修正，不再被移动面板遮挡。
-- **测试稳定性**：并行全量测试下懒分包挂载用例的 `afterAll` 改安全超时，降低偶发 hook timeout（内部质量改进）。
-- **验证**：`pnpm check`、`pnpm test`、`pnpm build`、`pnpm smoke`、`verify:loader`、`check-bundle-budget` 与 `bazaar-release-preflight` 结果见 `docs/CURRENT-STATUS.md`。
-- **发行**：v2026.12.39 已发布 GitHub Release（release id 495799362，tag CI Linux 实测 `package.zip` 2054476 B / SHA-256 `b1b723f403b87f7c7f77f89c9965821274e5d9b39efca42bbbfb4be4f829e7c5`；本地 Windows 快照 2032913 B 不同，以 Release 为准）。
+- **详情「更多」菜单**：`position:fixed` + toggle 时按 summary 位置做视口 clamp（上方 8px、四边 ≥8px 安全距），resize/Esc 自动关闭；`lv-home-dialog-pop` 动画末态改 `transform:none` 消除 fixed 包含块偏移。
+- **详情抽屉页签**：补 `aria-controls`/`tabpanel`/`aria-labelledby`、roving tabindex 与 ←/→/↑/↓/Home/End 切页聚焦。
+- **快速记录与触控**：文件夹按钮补 `aria-label`；页签与 tabpanel 关联；事件文档按钮 ≤640px/粗指针下 ≥44px。
+- **台账列宽拖拽**：可聚焦 `role=separator` + aria 值；←/→ 步进（Shift 2px）、Home/双击复位；初始化读取 th 实测宽并统一 clamp [50,960]。
+- **验证**：`pnpm check`、定向 vitest、`pnpm build`、`check:bundle`、几何断言与四条件截图结果见 `docs/CURRENT-STATUS.md` / `release-notes-draft.md`。
 
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
 
+- **v2026.12.39**：体验二包：成员筛选下快捷记一笔自动归属当前成员并提示、待办「查看」按 moduleId+rowId 一步直达、扫描失败常驻告警与重试、移动端延后菜单抬层；并行全量测试 afterAll 安全超时；不改用户 Markdown 与预算 JSON。
 - **v2026.12.38**：体验首包：成员筛选下逾期顺延仅作用于筛选范围、快捷加油/充电改完整可编辑弹层与显式选车（不预填/不回写硬编码估价）、台账搜索筛选按模块隔离、设置未保存关闭三选一守卫、模块停用确认取消回弹与设置内成员校验共用；不改用户 Markdown 与预算 JSON。
 - **v2026.12.37**：八仓统一发版：AI 安全 4 条（P2-4~P2-7）、WP-11 legacy 分包全清零、B-01 capture 安全修复与共享 focus-trap `parentNode` 判重，发版 CI 切组织 reusable 模板；不改用户 Markdown，桌面 1440×900 布局与预算 JSON 不变。
 - **v2026.12.36**：八仓统一发版：批次 0 共享底座安全热修与思源通知中心收发修复；不改用户 Markdown，桌面 1440×900 布局与预算 JSON 不变。

@@ -24,7 +24,7 @@
 ## 下一版本候选（已升版 2026.12.39，发版准备中：未 push、未打 tag）
 
 - tag `v2026.12.38` 之后的本地提交：体验二包（管家）——成员筛选下快捷记一笔自动归属当前成员并提示、待办「查看」按 moduleId+rowId 一步直达、扫描失败常驻告警与重试、移动端延后菜单抬层；另含并行全量测试 afterAll 安全超时稳定性修复（内部测试稳定性）。
-- 版本与文档已升版 `2026.12.39`；本地 Windows 构建（2026-12-24）：`package.zip` **2032913 B** / SHA-256 `a130a475f86b7aaff041f7d14289ac2d0a2dc870af8b88882904f705f5925561`；`package.zip.sha256` 已回填本地真值；`dist/index.js` 1874353 B（gzip 586677 B）、`dist/index.css` 420852 B、`dist/plugin.json` 2443 B（version 2026.12.39）；`check-bundle-budget` PASS（586677 ≤ 656642，硬限 700000）。Linux CI Release 资产字节可能不同，以实际 Release 资产为准。
+- 版本与文档已升版 `2026.12.39`；本地 Windows 构建（2026-12-24）：`package.zip` **2032913 B** / SHA-256 `773cf4f02a46469adcc3b8cce6a4a226eed3d15da64d6d1e462605f1ec24b168`；`package.zip.sha256` 已回填本地真值；`dist/index.js` 1874353 B（gzip 586677 B）、`dist/index.css` 420852 B、`dist/plugin.json` 2443 B（version 2026.12.39）；`check-bundle-budget` PASS（586677 ≤ 656642，硬限 700000）。Linux CI Release 资产字节可能不同，以实际 Release 资产为准。
 - 本地验证记录：`pnpm check`（tsc/svelte-check/i18n/meta/audit）通过；全量 `pnpm test` 349 passed / 1 skipped（350 files）、2544 passed / 1 skipped（2545 tests）；`verify:loader` 与 `smoke` 通过；`bazaar-release-preflight --tag v2026.12.39` BAZAAR_PREFLIGHT_OK。
 
 ## 当前发布版本（2026.12.38，已发布 GitHub Release id `495465630`）

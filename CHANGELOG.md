@@ -8,7 +8,7 @@
 - **快捷加油/充电（HM-P0-2）**：改为完整可编辑弹层，显式选车，单价/升数/里程可见可改；无保存值不预填、不回写硬编码估价，无车不建默认车。
 - **台账筛选隔离（HM-P0-3）**：搜索/成员/分类按模块 keyed 隔离，切换模块不再残留。
 - **设置防丢与成员校验（HM-UX-04/05）**：设置页有未保存更改时关闭/Esc/遮罩三选一（保存/放弃/继续编辑）；模块停用确认取消后开关回弹；设置内成员校验共用（空行内错误+聚焦、重名确认、新增成员自动聚焦）。
-- **验证**：`pnpm check`、`pnpm test`、`pnpm build`、`pnpm smoke`、`verify:loader`、`check-bundle-budget` 与 `bazaar-release-preflight` 结果见 `docs/CURRENT-STATUS.md`。
+- **发行**：v2026.12.38（GitHub Release id `495465630`）Linux CI `package.zip` **2053054 B** / SHA-256 `d27abf803d624463c37b35ed4e18f14c0725fd8371ed9dab7433eaed1f048dc7`；本地 Windows 快照 2031552 B / `fa80fbda34…`（以 Release 资产为准）。
 
 ## v2026.12.37 - 2026-12-23
 

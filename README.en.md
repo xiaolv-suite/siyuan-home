@@ -40,6 +40,7 @@
 - **Per-module ledger filters (HM-P0-3)**: search/member/category filters are isolated per module key, so switching modules no longer leaks stale filters.
 - **Settings guard & member validation (HM-UX-04/05)**: closing settings with unsaved changes (X/Esc/scrim) offers Save / Discard / Keep editing; cancelling a module-disable confirmation restores the switch; shared member validation shows inline empty-name errors with focus, confirms duplicates and auto-focuses a new member's name.
 - **Verification**: `pnpm check`, `pnpm test`, `pnpm build`, `pnpm smoke`, `verify:loader`, `check-bundle-budget` and `bazaar-release-preflight` results per `docs/CURRENT-STATUS.md`.
+- **Release**: v2026.12.38 published as GitHub Release (release id 495465630; tag CI Linux `package.zip` 2053054 B / SHA-256 `d27abf803d624463c37b35ed4e18f14c0725fd8371ed9dab7433eaed1f048dc7`; local Windows snapshot 2031552 B differs; Release artifact is authoritative).
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>

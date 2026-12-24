@@ -8,10 +8,10 @@
 
 **Private Family Archive · Member-Centric Perspective · Fact-Derived Expiry Reminders · Closed-Loop Action Workflow**
 
-**Current version: v2026.12.37** ｜ [📖 Official Docs](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [简体中文](./README.md) ｜ [Changelog](./CHANGELOG.md)
+**Current version: v2026.12.38** ｜ [📖 Official Docs](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [简体中文](./README.md) ｜ [Changelog](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.37-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.38-blue)](./CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-2%2C530%20passed-brightgreen)](./CHANGELOG.md)
 [![SiYuan](https://img.shields.io/badge/SiYuan-%3E%3D%203.8.4-blue)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
@@ -29,22 +29,22 @@
 
 ---
 
-## 🚀 What's New in v2026.12.37 (Unified Release: Four AI Security Fixes & WP-11 Legacy Clear-Out)
+## 🚀 What's New in v2026.12.38 (Experience First Batch: Filter, Quick Capture & Settings Guard Polish)
 
-> Follows the previous release, returning to the unified eight-plugin CalVer `2026.12.37`. This release lands the four AI security fixes (P2-4–P2-7), full WP-11 legacy chunk clear-out, the B-01 capture security fix and the shared focus-trap `parentNode` dedupe fix, and switches the release CI to the org reusable template; user Markdown is unchanged, and desktop 1440×900 layout and budget JSON are untouched.
+> Follows the previous release. This 2026.12.38 experience batch focuses on filter, quick-capture and settings-flow fixes and data safety; user Markdown is unchanged, and desktop 1440×900 layout and budget JSON are untouched.
 
-### Highlights in v2026.12.37
+### Highlights in v2026.12.38
 
-- **Four AI security fixes**: P2-4 all explicit/shared API keys must pass the authorized source allowlist (private-key bypass removed); P2-5 raw model responses no longer appear in error copy, and errors redact Bearer/`sk-`/phone numbers/emails/ID numbers/URL query strings; P2-6 each AI waiting overlay gets a unique per-instance id and clears only its own stack layer so concurrent waits no longer tear each other down; P2-7 the overlay records trigger element → initial focus → Tab focus trap → focus restore on close (`lv-kit-ai-hub` rebuilt).
-- **WP-11 legacy clear-out**: all 8 legacy chunks are now rebuilt from TypeScript — `lv-kit-ai-hub` (with P2-6/P2-7), `lv-kit-compass-settings` (equivalent rebuild), `lv-kit-compass-dock` (equivalent rebuild), and the `lv-kit-compass` main chunk (aligned with B-02 toast hide-only without clicking through, plus C-08 fixes to 51 stray closing parentheses restoring borders/backgrounds/shadows); `public/lv-kit-*.js` and `.lv-kit.lock.json` are synced across all 8 repos, with `legacyPatches: []`.
-- **B-01 capture & focus-trap**: `lv-kit-capture` HTML-escapes title/data-doc-id and sanitizes upload extensions against path traversal via an allowlist (57,406 B); `mountPortalOverlay` dedupes via `parentNode` so test/DOM roots without `parentElement` no longer double-mount (ai-hub 91,504 B).
-- **Release CI**: `release.yml` switches to the org `reusable-plugin-release.yml@main` template (same shape as CI).
+- **Overdue postponement under member filter (HM-P0-1)**: postponing overdue reminders only affects the current filtered scope, the notice names how many belong to that member, and undo restores only the actually postponed set.
+- **Quick fuel/charge capture (HM-P0-2)**: opens the full editable dialog with explicit vehicle selection and visible/editable unit price, quantity and mileage; saved values are never prefilled with hard-coded estimates, estimates are not written back as defaults, and no default vehicle is auto-created.
+- **Per-module ledger filters (HM-P0-3)**: search/member/category filters are isolated per module key, so switching modules no longer leaks stale filters.
+- **Settings guard & member validation (HM-UX-04/05)**: closing settings with unsaved changes (X/Esc/scrim) offers Save / Discard / Keep editing; cancelling a module-disable confirmation restores the switch; shared member validation shows inline empty-name errors with focus, confirms duplicates and auto-focuses a new member's name.
 - **Verification**: `pnpm check`, `pnpm test`, `pnpm build`, `pnpm smoke`, `verify:loader`, `check-bundle-budget` and `bazaar-release-preflight` results per `docs/CURRENT-STATUS.md`.
-- **Release**: v2026.12.37 published as GitHub Release (release id 494515759; tag CI Linux `package.zip` 2050848 B / SHA-256 `dd75c49bea4de259f0793eaec5e6cbe278b25cc51e61431df2319cbc27e19d58`; local Windows snapshot 2029422 B differs; Release artifact is authoritative).
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.37**: unified eight-plugin release: four AI security fixes (P2-4–P2-7), full WP-11 legacy chunk clear-out, the B-01 capture security fix and the shared focus-trap `parentNode` dedupe fix, and the release CI switch to the org reusable template; user Markdown unchanged, desktop 1440×900 layout and budget JSON untouched.
 - **v2026.12.36**: unified eight-plugin release: Batch 0 shared-base security hotfix and SiYuan notice-center intake fixes; user Markdown unchanged, desktop 1440×900 layout and budget JSON untouched.
 - **v2026.12.34**: mobile delivery & quality wrap-up: ≥4.5:1 contrast, reminder dedup and sync reconciliation diagnostics, renewal rollback and lifecycle guards, SiYuan 3.9 first-run `createDocWithMd` backoff retry and second provisioning pass.
 - **v2026.12.33**: mobile space & density spec v1 (≤640px only): compact overview / quick capture layout and true 44×44 hit areas; desktop 1440×900 and shared kit unchanged.

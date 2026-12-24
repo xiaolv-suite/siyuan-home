@@ -8,10 +8,10 @@
 
 家庭私有资料沉淀 · 成员中心视角 · 客观规则衍生提醒 · 闭环业务办理
 
-**当前版本：v2026.12.37** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
+**当前版本：v2026.12.38** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.37-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.38-blue)](./CHANGELOG.md)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/官网文档-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License: MIT](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -26,22 +26,22 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.37 · 八仓统一发版：AI 安全 4 条与 WP-11 legacy 清零）
+## 🚀 本次更新要点（v2026.12.38 · 体验首包：筛选/快捷记录/设置防丢与成员校验打磨）
 
-> 承接上一版，回归八仓统一 CalVer `2026.12.37`。本版落地 AI 安全 4 条（P2-4~P2-7）、WP-11 legacy 分包全清零、B-01 capture 安全修复与共享 focus-trap `parentNode` 判重修复，并将发版 CI 切到组织 reusable 模板；不改用户 Markdown，桌面 1440×900 布局与预算 JSON 不变。
+> 承接上一版。本版为 2026.12.38 体验首包（管家）：聚焦筛选、快捷记录与设置流程的体验与数据安全修复，不改用户 Markdown，桌面 1440×900 布局与预算 JSON 不变。
 
-### 2026.12.37 本版要点
+### 2026.12.38 本版要点
 
-- **AI 安全 4 条**：P2-4 所有显式/共享 API Key 一律必须通过已授权 source 白名单（移除私有 Key 绕过）；P2-5 模型原始响应不再进错误文案，错误脱敏 Bearer/`sk-`/手机号/邮箱/身份证/URL query；P2-6 AI 等待浮层每实例唯一 id、只清自身栈层，并发不再互拆；P2-7 浮层记录触发元素→初始焦点→Tab 焦点陷阱→关闭恢复焦点（`lv-kit-ai-hub` 重建）。
-- **WP-11 legacy 全清零**：8 个 legacy 分包全部由 TypeScript 重建——`lv-kit-ai-hub`（含 P2-6/P2-7）、`lv-kit-compass-settings`（等价重建）、`lv-kit-compass-dock`（等价重建）、`lv-kit-compass` 主包（对齐 B-02 toast 只隐藏不代点 + 修复 C-08 51 处多余右括号恢复边框/背景/阴影）；8 仓 `public/lv-kit-*.js` 与 `.lv-kit.lock.json` 同步，`legacyPatches: []`。
-- **B-01 capture 与 focus-trap**：`lv-kit-capture` 的 title/data-doc-id HTML 转义、上传扩展名白名单清洗防路径穿越（57,406 B）；`mountPortalOverlay` 用 `parentNode` 判重，避免测试/无 parentElement DOM 重复挂载（ai-hub 同步 91,504 B）。
-- **发版 CI**：`release.yml` 切组织 `reusable-plugin-release.yml@main` 模板（与 CI 同构）。
+- **筛选项下顺延（HM-P0-1）**：成员筛选下逾期顺延只作用于当前筛选范围，提示写明成员名下数量，撤销仅回滚实际顺延集合。
+- **快捷加油/充电（HM-P0-2）**：改为完整可编辑弹层，显式选车，单价/升数/里程可见可改；无保存值不预填、不回写硬编码估价，无车不建默认车。
+- **台账筛选隔离（HM-P0-3）**：搜索/成员/分类按模块 keyed 隔离，切换模块不再残留。
+- **设置防丢与成员校验（HM-UX-04/05）**：设置页有未保存更改时关闭/Esc/遮罩三选一（保存/放弃/继续编辑）；模块停用确认取消后开关回弹；设置内成员校验共用（空名行内错误+聚焦、重名确认、新增成员自动聚焦）。
 - **验证**：`pnpm check`、`pnpm test`、`pnpm build`、`pnpm smoke`、`verify:loader`、`check-bundle-budget` 与 `bazaar-release-preflight` 结果见 `docs/CURRENT-STATUS.md`。
-- **发行**：v2026.12.37 已发布 GitHub Release（release id 494515759，tag CI Linux 实测 `package.zip` 2050848 B / SHA-256 `dd75c49bea4de259f0793eaec5e6cbe278b25cc51e61431df2319cbc27e19d58`；本地 Windows 快照 2029422 B 不同，以 Release 为准）。
 
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
 
+- **v2026.12.37**：八仓统一发版：AI 安全 4 条（P2-4~P2-7）、WP-11 legacy 分包全清零、B-01 capture 安全修复与共享 focus-trap `parentNode` 判重，发版 CI 切组织 reusable 模板；不改用户 Markdown，桌面 1440×900 布局与预算 JSON 不变。
 - **v2026.12.36**：八仓统一发版：批次 0 共享底座安全热修与思源通知中心收发修复；不改用户 Markdown，桌面 1440×900 布局与预算 JSON 不变。
 - **v2026.12.34**：移动端交付与质量收口：对比度 ≥4.5:1、提醒去重与 sync 对账诊断、续期回滚与生命周期守卫、思源 3.9 首启建库退避重试与二次建库收口。
 - **v2026.12.33**：移动端空间与密度规范 v1：仅 ≤640px 生效，总览/快速记录收屏与 44×44 真实热区，桌面 1440×900 与共享 kit 不变。

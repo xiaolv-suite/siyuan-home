@@ -16,9 +16,18 @@ describe("Wave H0 懒分包真实浏览器回归", () => {
     let browser: Browser | undefined;
 
     afterAll(async () => {
-        await browser?.close().catch(() => {});
-        await server?.close().catch(() => {});
-    });
+        const closeWithin = (start: () => Promise<unknown> | undefined, ms = 5000) => {
+            let p: Promise<unknown> | undefined;
+            try { p = start(); } catch { return Promise.resolve(); }
+            if (!p) return Promise.resolve();
+            return Promise.race([
+                p.catch(() => undefined),
+                new Promise((resolve) => setTimeout(resolve, ms)),
+            ]);
+        };
+        await closeWithin(() => browser?.close());
+        await closeWithin(() => server?.close());
+    }, 30_000);
 
     it("冷启动不加载分包；点学业时才下载 home-study.js 并成功 mount StudyEmpty", async () => {
         expect(fs.existsSync(path.join(ROOT, "public/home-study.js"))).toBe(true);

@@ -33,7 +33,7 @@
             hubQuickModule?: string;
             hubQuickMode?: "event" | "ledger";
             hubQuickEventSub?: string;
-            hubQuickDraft?: { title?: string; amount?: string; date?: string; note?: string; rawText?: string; sub?: string; presetId?: string; moduleId?: string; eventSub?: string };
+            hubQuickDraft?: { title?: string; amount?: string; date?: string; note?: string; rawText?: string; sub?: string; presetId?: string; moduleId?: string; eventSub?: string; memberId?: string; memberName?: string };
         };
         openSetting: () => void;
         refreshHub?: (only?: string | string[], force?: boolean) => Promise<unknown>;
@@ -142,6 +142,7 @@
                     }
                 }
                 if (reqDraft.note && hasField("note")) values["note"] = reqDraft.note;
+                if (reqDraft.memberId && hasField("member")) values["member"] = reqDraft.memberId;
             }
             if (reqDraft) {
                 const draftText = reqDraft.rawText || reqDraft.title;

@@ -252,6 +252,7 @@
     let quickShopQty = $state(1);
     let quickShopCategory = $state(qDefs.shoppingCategory || "daily");
     let quickShopPrice = $state<number | undefined>();
+    let draftShoppingMemberId = $state("");
 
     // 常用流水：随手便签（可选关联车辆台账对象）
     let quickSnippetText = $state("");
@@ -406,11 +407,13 @@
                 qty: quickShopQty,
                 price: quickShopPrice,
                 category: quickShopCategory || "daily",
+                memberId: draftShoppingMemberId || undefined,
             });
             onEventSaved("shopping", nextLogs, () => {
                 quickShopName = "";
                 quickShopQty = 1;
                 quickShopPrice = undefined;
+                draftShoppingMemberId = "";
             }, continueAfter);
         } catch (e) {
             onSaveErr(e);
@@ -515,7 +518,7 @@
         }
     }
 
-    export function applyDraft(draft: { title?: string; amount?: string; sub?: string; eventSub?: string }) {
+    export function applyDraft(draft: { title?: string; amount?: string; sub?: string; eventSub?: string; memberId?: string }) {
         if (draft.eventSub && (subActions as readonly string[]).includes(draft.eventSub)) {
             eventSub = draft.eventSub as EventSubAction;
         }
@@ -529,8 +532,15 @@
         } else if (eventSub === "shopping") {
             if (draft.title) quickShopName = draft.title;
             if (validAmt !== undefined) quickShopPrice = validAmt;
+            draftShoppingMemberId = draft.memberId || "";
         } else if (eventSub === "snippet") {
             if (draft.title) quickSnippetText = draft.title;
+        }
+        // HM-UX-07：首页成员筛选带入草稿时，健康体征/家务/购物记录自动归属该成员
+        if (draft.memberId) {
+            if (eventSub === "vital") vitalMemberId = draft.memberId;
+            else if (eventSub === "chore") choreMemberIds = [draft.memberId];
+            else if (eventSub === "shopping") draftShoppingMemberId = draft.memberId;
         }
     }
 

@@ -156,6 +156,8 @@ export interface HubRuntime {
         presetId?: string;
         moduleId?: string;
         eventSub?: string;
+        memberId?: string;
+        memberName?: string;
     };
     /** 标记为“不计入日常消费”的台账行 ID（如押金/垫付/内部划转，0 破坏 AV Schema） */
     nonExpenseRowIds?: string[];

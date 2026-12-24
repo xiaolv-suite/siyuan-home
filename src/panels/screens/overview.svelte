@@ -571,6 +571,8 @@
                 presetId: quickPreset,
                 moduleId: preset.moduleId,
                 eventSub: preset.eventSub,
+                memberId: memberFilter || undefined,
+                memberName: memberFilterName || undefined,
             };
         }
         if (preset.eventSub) openQuickEvent(preset.eventSub as any);
@@ -704,6 +706,7 @@
                     category: shopCat,
                     date: today,
                     qty: 1,
+                    ...(memberFilter ? { member: memberFilter } : {}),
                     ...(validAmount !== undefined ? { amount: validAmount } : {}),
                 },
             });

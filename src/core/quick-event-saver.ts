@@ -485,10 +485,11 @@ export interface QuickShoppingSaveParams {
     qty: number;
     price?: number;
     category: string;
+    memberId?: string;
 }
 
 export async function saveQuickShoppingRecord(params: QuickShoppingSaveParams): Promise<any> {
-    const { plugin, date, time, name, qty, price, category } = params;
+    const { plugin, date, time, name, qty, price, category, memberId } = params;
     if (typeof qty !== "number" || !Number.isFinite(qty) || qty <= 0) {
         throw new Error("数量必须大于 0");
     }
@@ -501,6 +502,7 @@ export async function saveQuickShoppingRecord(params: QuickShoppingSaveParams): 
         qty: qty || 1,
         date,
         category: normalizedCategory,
+        ...(memberId ? { member: memberId } : {}),
         ...(price !== undefined && price !== null ? { price } : {}),
     };
     const { itemID, failed: shopFailed } = await writeLedgerRow({

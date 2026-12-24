@@ -37,6 +37,7 @@
 - **快速记录与触控**：文件夹按钮补 `aria-label`；页签与 tabpanel 关联；事件文档按钮 ≤640px/粗指针下 ≥44px。
 - **台账列宽拖拽**：可聚焦 `role=separator` + aria 值；←/→ 步进（Shift 2px）、Home/双击复位；初始化读取 th 实测宽并统一 clamp [50,960]。
 - **验证**：`pnpm check`、定向 vitest、`pnpm build`、`check:bundle`、几何断言与四条件截图结果见 `docs/CURRENT-STATUS.md` / `release-notes-draft.md`。
+- **发行**：v2026.12.40 已发布 GitHub Release（release id 496083609，published 2026-12-24T12:26:23Z，tag CI Linux 实测 `package.zip` 2056254 B / SHA-256 `f487821bdbcebe1d01343df726194ff58c54f187632b157a9964f81c43b31ee8`；本地 Windows 快照 2034630 B 不同，以 Release 为准）。
 
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>

@@ -9,6 +9,7 @@
 - **快速记录与触控**：文件夹图标按钮补 `aria-label`；捕获页签补 id/aria-controls 并用 `.lv-capture-panel` 包裹（保持 flex/gap）；`.lv-event-doc-btn` 在 ≤640px/粗指针下 ≥44px。
 - **台账列宽拖拽**：拖拽分隔条改可聚焦 `role=separator`，补 `aria-orientation/valuemin/valuemax/valuenow/valuetext`；←/→ 步进（Shift 2px）、Home/双击复位；初始化读取 `th[data-col]` 实测宽（clamp [50,960]）保证 `aria-valuenow` 不缺省，拖拽/键盘/持久化统一 clamp。
 - **验证与范围**：`pnpm check`、定向 vitest、`pnpm build`、`check:bundle`、几何断言与四条件截图见 `docs/CURRENT-STATUS.md` / `release-notes-draft.md`；不改预算 JSON、版本门禁、用户 Markdown 与共享 kit。
+- **发行**：v2026.12.40（GitHub Release id `496083609`，published 2026-12-24T12:26:23Z）Linux CI `package.zip` **2056254 B** / SHA-256 `f487821bdbcebe1d01343df726194ff58c54f187632b157a9964f81c43b31ee8`；本地 Windows 快照 2034630 B / `c97f2eab…`（以 Release 资产为准）。
 
 ## v2026.12.39 - 2026-12-24
 

@@ -40,6 +40,7 @@
 - **Quick capture & touch**: folder icon button gets `aria-label`; tabs/panel are linked; the event-doc button is ≥44px at ≤640px/coarse pointers.
 - **Ledger column resize**: focusable `role=separator` with ARIA values; ←/→ steps (Shift 2px), Home/double-click reset; initializes from measured `th` width and clamps to [50,960].
 - **Verification**: `pnpm check`, targeted vitest, `pnpm build`, `check:bundle`, geometry assertions and four-condition screenshots per `docs/CURRENT-STATUS.md` / `release-notes-draft.md`.
+- **Release**: v2026.12.40 published as GitHub Release (release id 496083609, published 2026-12-24T12:26:23Z; tag CI Linux `package.zip` 2056254 B / SHA-256 `f487821bdbcebe1d01343df726194ff58c54f187632b157a9964f81c43b31ee8`; local Windows snapshot 2034630 B differs; Release artifact is authoritative).
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>

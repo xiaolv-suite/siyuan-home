@@ -8,10 +8,10 @@
 
 家庭私有资料沉淀 · 成员中心视角 · 客观规则衍生提醒 · 闭环业务办理
 
-**当前版本：v2026.12.38** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
+**当前版本：v2026.12.39** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.38-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.39-blue)](./CHANGELOG.md)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/官网文档-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License: MIT](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -26,22 +26,21 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.38 · 体验首包：筛选/快捷记录/设置防丢与成员校验打磨）
+## 🚀 本次更新要点（v2026.12.39 · 体验二包：成员归属、待办直达与菜单层级打磨）
 
-> 承接上一版。本版为 2026.12.38 体验首包（管家）：聚焦筛选、快捷记录与设置流程的体验与数据安全修复，不改用户 Markdown，桌面 1440×900 布局与预算 JSON 不变。
+> 承接上一版。本版为 2026.12.39 体验二包（管家）：聚焦快速记录成员归属与待办直达体验；不改用户 Markdown，桌面 1440×900 布局与预算 JSON 不变。
 
-### 2026.12.38 本版要点
+### 2026.12.39 本版要点
 
-- **筛选项下顺延（HM-P0-1）**：成员筛选下逾期顺延只作用于当前筛选范围，提示写明成员名下数量，撤销仅回滚实际顺延集合。
-- **快捷加油/充电（HM-P0-2）**：改为完整可编辑弹层，显式选车，单价/升数/里程可见可改；无保存值不预填、不回写硬编码估价，无车不建默认车。
-- **台账筛选隔离（HM-P0-3）**：搜索/成员/分类按模块 keyed 隔离，切换模块不再残留。
-- **设置防丢与成员校验（HM-UX-04/05）**：设置页有未保存更改时关闭/Esc/遮罩三选一（保存/放弃/继续编辑）；模块停用确认取消后开关回弹；设置内成员校验共用（空名行内错误+聚焦、重名确认、新增成员自动聚焦）。
+- **成员筛选下快捷记一笔自动归属（HM-UX-07）**：顶部选中成员后，快捷新增消费/人情自动写入该成员归属并在成功提示中显示；未筛选时保持未指定。
+- **待办「查看」一步直达（HM-UX-08）**：待办点「查看」按 `moduleId + rowId` 直达对应台账记录并滚动/高亮/打开详情；某模块扫描失败时在总览/提醒工具栏显示常驻告警与重试；移动端提醒「更多 → 延后」菜单层级修正，不再被移动面板遮挡。
+- **测试稳定性**：并行全量测试下懒分包挂载用例的 `afterAll` 改安全超时，降低偶发 hook timeout（内部质量改进）。
 - **验证**：`pnpm check`、`pnpm test`、`pnpm build`、`pnpm smoke`、`verify:loader`、`check-bundle-budget` 与 `bazaar-release-preflight` 结果见 `docs/CURRENT-STATUS.md`。
-- **发行**：v2026.12.38 已发布 GitHub Release（release id 495465630，tag CI Linux 实测 `package.zip` 2053054 B / SHA-256 `d27abf803d624463c37b35ed4e18f14c0725fd8371ed9dab7433eaed1f048dc7`；本地 Windows 快照 2031552 B 不同，以 Release 为准）。
 
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
 
+- **v2026.12.38**：体验首包：成员筛选下逾期顺延仅作用于筛选范围、快捷加油/充电改完整可编辑弹层与显式选车（不预填/不回写硬编码估价）、台账搜索筛选按模块隔离、设置未保存关闭三选一守卫、模块停用确认取消回弹与设置内成员校验共用；不改用户 Markdown 与预算 JSON。
 - **v2026.12.37**：八仓统一发版：AI 安全 4 条（P2-4~P2-7）、WP-11 legacy 分包全清零、B-01 capture 安全修复与共享 focus-trap `parentNode` 判重，发版 CI 切组织 reusable 模板；不改用户 Markdown，桌面 1440×900 布局与预算 JSON 不变。
 - **v2026.12.36**：八仓统一发版：批次 0 共享底座安全热修与思源通知中心收发修复；不改用户 Markdown，桌面 1440×900 布局与预算 JSON 不变。
 - **v2026.12.34**：移动端交付与质量收口：对比度 ≥4.5:1、提醒去重与 sync 对账诊断、续期回滚与生命周期守卫、思源 3.9 首启建库退避重试与二次建库收口。

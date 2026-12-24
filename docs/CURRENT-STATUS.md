@@ -24,7 +24,8 @@
 ## 下一版本候选（已升版 2026.12.40，发版准备中：未 push、未打 tag）
 
 - tag `v2026.12.39` 之后的本地提交：全插件 UI 细节优化专项（管家 P1）——详情「更多」菜单 fixed + 视口 clamp（弹窗入场动画末态改 transform:none 消除 fixed 包含块偏移）、详情抽屉 tabs 补 ARIA 与方向键/Home/End roving、快速记录文件夹按钮与 tabpanel ARIA + 事件文档按钮移动 ≥44px、台账列宽拖拽可聚焦 separator/键盘步进/Home+双击复位、重新读取 th 实测宽并统一 clamp [50,960] 保证 aria-valuenow 不缺省。
-- 版本与文档已升版 `2026.12.40`；构建、门禁与回填进行中（完成后更新本行）。
+- 版本与文档已升版 `2026.12.40`；本地 Windows 构建（2026-12-24）：`package.zip` **2034630 B** / SHA-256 `c97f2eab8812eec148b4ed1f1963ac996eb63a83c493d3f38f637ff4f74117fe`；`package.zip.sha256` 已回填本地真值；`dist/index.js` 1877480 B（gzip 587572 B）、`dist/index.css` 421381 B、`dist/plugin.json` 2443 B（version 2026.12.40）；`check-bundle-budget` PASS（587572 ≤ 656642，硬限 700000）。Linux CI Release 资产字节可能不同，以实际 Release 资产为准。
+- 本地验证记录：`pnpm check`（tsc/svelte-check/i18n/meta/audit）通过；全量 `pnpm test` 2546 passed / 1 skipped（2547 tests）；`verify:loader` 与 `check:meta` 通过；`bazaar-release-preflight --tag v2026.12.40` BAZAAR_PREFLIGHT_OK。
 
 ## 当前发布版本（2026.12.39，已发布 GitHub Release id `495799362`）
 

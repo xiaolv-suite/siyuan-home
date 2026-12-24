@@ -13,7 +13,7 @@
 ## 验证口径与构建产物
 
 - 验证：`pnpm check`、相关 vitest、`pnpm build`、`check-bundle-budget`、几何断言与四条件截图结果以发版记录/CI 为准。
-- 本地 Windows 构建（2026-12-24）：待构建回填（见随后 `chore(build)` 提交）。
+- 本地 Windows 构建（2026-12-24）：`package.zip` **2034630 B** / SHA-256 `c97f2eab8812eec148b4ed1f1963ac996eb63a83c493d3f38f637ff4f74117fe`；`package.zip.sha256` 已回填本地真值；`dist/index.js` 1877480 B（gzip 587572 B）、`dist/index.css` 421381 B、`dist/plugin.json` 2443 B（version 2026.12.40）；`check-bundle-budget` PASS（587572 ≤ 656642，硬限 700000）；Linux CI Release 资产字节可能不同，以实际 Release 资产为准。
 - 发布构建：以 `v2026.12.40` tag 的 GitHub Actions Linux Release 资产为准；实际 `package.zip` 尺寸/SHA-256 与 sidecar 由发版负责人在 Release 后统一回写。
 
 ---

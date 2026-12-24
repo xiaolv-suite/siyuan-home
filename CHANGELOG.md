@@ -7,7 +7,7 @@
 - **成员筛选下快捷记一笔自动归属（HM-UX-07）**：顶部选中成员后，快捷新增消费/人情自动写入该成员归属并在成功提示中显示；未筛选时保持未指定。
 - **待办「查看」一步直达（HM-UX-08）**：待办点「查看」按 `moduleId + rowId` 直达对应台账记录并滚动/高亮/打开详情；某模块扫描失败时在总览/提醒工具栏显示常驻告警与重试；移动端提醒「更多 → 延后」菜单层级修正。
 - **测试稳定性**：并行全量测试下懒分包挂载用例 `afterAll` 改安全超时（内部质量改进）。
-- **验证**：`pnpm check`、`pnpm test`、`pnpm build`、`pnpm smoke`、`verify:loader`、`check-bundle-budget` 与 `bazaar-release-preflight` 结果见 `docs/CURRENT-STATUS.md`。
+- **发行**：v2026.12.39（GitHub Release id `495799362`）Linux CI `package.zip` **2054476 B** / SHA-256 `b1b723f403b87f7c7f77f89c9965821274e5d9b39efca42bbbfb4be4f829e7c5`；本地 Windows 快照 2032913 B / `773cf4f02a…`（以 Release 资产为准）。
 
 ## v2026.12.38 - 2026-12-24
 

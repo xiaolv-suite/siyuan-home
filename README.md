@@ -36,6 +36,7 @@
 - **待办「查看」一步直达（HM-UX-08）**：待办点「查看」按 `moduleId + rowId` 直达对应台账记录并滚动/高亮/打开详情；某模块扫描失败时在总览/提醒工具栏显示常驻告警与重试；移动端提醒「更多 → 延后」菜单层级修正，不再被移动面板遮挡。
 - **测试稳定性**：并行全量测试下懒分包挂载用例的 `afterAll` 改安全超时，降低偶发 hook timeout（内部质量改进）。
 - **验证**：`pnpm check`、`pnpm test`、`pnpm build`、`pnpm smoke`、`verify:loader`、`check-bundle-budget` 与 `bazaar-release-preflight` 结果见 `docs/CURRENT-STATUS.md`。
+- **发行**：v2026.12.39 已发布 GitHub Release（release id 495799362，tag CI Linux 实测 `package.zip` 2054476 B / SHA-256 `b1b723f403b87f7c7f77f89c9965821274e5d9b39efca42bbbfb4be4f829e7c5`；本地 Windows 快照 2032913 B 不同，以 Release 为准）。
 
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>

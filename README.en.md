@@ -39,6 +39,7 @@
 - **One-step to-do "View" jump (HM-UX-08)**: "View" on a to-do jumps by `moduleId + rowId` to the exact ledger record with scroll/highlight/detail; failed module scans show a persistent warning with retry in the overview/reminders toolbar; the mobile reminder "More → Postpone" menu now layers above the panel.
 - **Test stability**: the lazy-chunk mount test's `afterAll` now uses a safe timeout under parallel full runs, reducing occasional hook timeouts (internal quality fix).
 - **Verification**: `pnpm check`, `pnpm test`, `pnpm build`, `pnpm smoke`, `verify:loader`, `check-bundle-budget` and `bazaar-release-preflight` results per `docs/CURRENT-STATUS.md`.
+- **Release**: v2026.12.39 published as GitHub Release (release id 495799362; tag CI Linux `package.zip` 2054476 B / SHA-256 `b1b723f403b87f7c7f77f89c9965821274e5d9b39efca42bbbfb4be4f829e7c5`; local Windows snapshot 2032913 B differs; Release artifact is authoritative).
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>

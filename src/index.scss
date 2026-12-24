@@ -924,7 +924,9 @@
         transform: scale(0.985) translateY(-2px);
     }
     100% {
-        transform: scale(1) translateY(0);
+        // Keep the final computed transform as none so the dialog container does
+        // not remain a fixed-position containing block for the clamped "more" menu.
+        transform: none;
     }
 }
 

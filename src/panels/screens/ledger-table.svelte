@@ -140,7 +140,11 @@
     });
 
     // 列宽拖拽与持久化记忆 (CAND-27)
+    const COL_MIN_WIDTH = 50;
+    const COL_MAX_WIDTH = 960;
+    const clampColWidth = (width: number) => Math.min(COL_MAX_WIDTH, Math.max(COL_MIN_WIDTH, Math.round(width)));
     let currentModuleColWidths = $state<Record<string, number>>({});
+    let measuredColWidths = $state<Record<string, number>>({});
     let resizingColKey = $state<string | null>(null);
     let activeResizeCleanup: (() => void) | null = null;
 
@@ -150,17 +154,31 @@
         currentModuleColWidths = { ...saved };
     });
 
+    function measureColumnWidths() {
+        const table = ledgerTableEl;
+        if (!table || typeof table.querySelectorAll !== "function") return;
+        const next: Record<string, number> = {};
+        table.querySelectorAll<HTMLTableCellElement>("thead th[data-col]").forEach((th) => {
+            const key = th.getAttribute("data-col") || "";
+            const width = th.getBoundingClientRect?.().width;
+            if (key && typeof width === "number" && Number.isFinite(width) && width > 0) {
+                next[key] = clampColWidth(width);
+            }
+        });
+        if (Object.keys(next).length > 0) measuredColWidths = next;
+    }
+
     function startColResize(e: MouseEvent, k: string, thElement: HTMLElement) {
         if (typeof window === "undefined") return;
         e.preventDefault();
         e.stopPropagation();
         resizingColKey = k;
         const startX = e.clientX;
-        const startWidth = thElement.getBoundingClientRect().width;
+        const startWidth = clampColWidth(thElement.getBoundingClientRect().width);
 
         const onMouseMove = (moveEv: MouseEvent) => {
             const diff = moveEv.clientX - startX;
-            const newWidth = Math.max(50, Math.round(startWidth + diff));
+            const newWidth = clampColWidth(startWidth + diff);
             currentModuleColWidths = {
                 ...currentModuleColWidths,
                 [k]: newWidth,
@@ -215,7 +233,7 @@
     }
 
     function setColWidth(k: string, width: number) {
-        const nextWidth = Math.max(50, Math.round(width));
+        const nextWidth = clampColWidth(width);
         currentModuleColWidths = {
             ...currentModuleColWidths,
             [k]: nextWidth,
@@ -238,8 +256,10 @@
 
     function getColDisplayWidth(k: string, th: HTMLElement) {
         const current = currentModuleColWidths[k];
-        if (typeof current === "number" && Number.isFinite(current)) return Math.round(current);
-        return Math.max(50, Math.round(th.getBoundingClientRect?.().width || 120));
+        if (typeof current === "number" && Number.isFinite(current)) return clampColWidth(current);
+        const measured = measuredColWidths[k];
+        if (typeof measured === "number" && Number.isFinite(measured)) return clampColWidth(measured);
+        return clampColWidth(th.getBoundingClientRect?.().width || 120);
     }
 
     function handleColResizerKeydown(e: KeyboardEvent, k: string) {
@@ -463,6 +483,7 @@
             raf = requestAnimationFrame(() => {
                 raf = 0;
                 measureTableOverflow();
+                measureColumnWidths();
             });
         };
         schedule();
@@ -515,7 +536,8 @@
             <th class="lv-sev-col"></th>
             {#each tableKeys as k (k)}
                 {@const colWidth = currentModuleColWidths[k]}
-                <th aria-sort={sortKey === k ? (sortAsc ? "ascending" : "descending") : "none"}
+                {@const displayColWidth = colWidth ?? measuredColWidths[k]}
+                <th data-col={k} aria-sort={sortKey === k ? (sortAsc ? "ascending" : "descending") : "none"}
                     style={colWidth ? `width:${colWidth}px;min-width:${colWidth}px;max-width:${colWidth}px` : undefined}>
                     <button type="button" class="b3-button b3-button--text lv-th-sort-btn" title={t("ledger.sortTip")}
                         aria-label={`${resolveFieldLabel(k)}${sortKey === k ? `，${sortAsc ? t("ledger.sortAsc") : t("ledger.sortDesc")}` : ""}`}
@@ -529,10 +551,10 @@
                         role="separator"
                         aria-orientation="vertical"
                         aria-label={`${resolveFieldLabel(k)}：${t("ledger.colResizeHint")}`}
-                        aria-valuemin={50}
-                        aria-valuemax={960}
-                        aria-valuenow={colWidth ? Math.round(colWidth) : undefined}
-                        aria-valuetext={colWidth ? `${resolveFieldLabel(k)} ${Math.round(colWidth)}px` : resolveFieldLabel(k)}
+                        aria-valuemin={COL_MIN_WIDTH}
+                        aria-valuemax={COL_MAX_WIDTH}
+                        aria-valuenow={Math.round(displayColWidth ?? COL_MIN_WIDTH)}
+                        aria-valuetext={`${resolveFieldLabel(k)} ${Math.round(displayColWidth ?? COL_MIN_WIDTH)}px`}
                         tabindex="0"
                         title={t("ledger.colResizeHint")}
                         ondblclick={(e) => { e.stopPropagation(); resetColWidth(k); }}

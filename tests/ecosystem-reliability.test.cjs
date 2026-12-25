@@ -2544,9 +2544,11 @@ test('ECO-034: 小驴全能块助手通用中枢与资产库 (Universal Block As
 
         // 原生增强覆盖
         assert.ok(allActions.some(a => a.id === 'focus-block' && a.group === 'native'));
-        assert.ok(allActions.some(a => a.id === 'toggle-fold-block' && a.group === 'native'));
+        assert.ok(allActions.some(a => a.id === 'toggle-block-fold' && a.group === 'native'));
+        assert.equal(allActions.some(a => a.id === 'toggle-fold-block'), false);
         assert.ok(allActions.some(a => a.id === 'native-move-up' && a.group === 'organization'));
-        assert.ok(allActions.some(a => a.id === 'native-clone-block' && a.group === 'organization'));
+        assert.ok(allActions.some(a => a.id === 'duplicate-block' && a.group === 'organization'));
+        assert.equal(allActions.some(a => a.id === 'native-clone-block'), false);
         assert.ok(allActions.some(a => a.id === 'copy-plain-text' && a.group === 'clipboard'));
         assert.ok(allActions.some(a => a.id === 'copy-block-id' && a.group === 'clipboard'));
 

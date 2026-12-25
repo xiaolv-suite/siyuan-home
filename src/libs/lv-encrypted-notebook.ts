@@ -37,6 +37,10 @@ export interface EncryptedCheckResult {
     names: string[];
     /** 加密笔记本内的块 ID（checkBlocks 才有）。 */
     blockedBlockIDs: string[];
+    /** checkBlocks 中无法确认归属（尚未入 blocks 索引 / 查不到）的块 ID；仅存在未确认块或命中原因为该值时返回。 */
+    unverifiedBlockIDs?: string[];
+    /** 拒绝原因分类：encrypted_notebook=命中加密本；unverified_block=块尚未入索引无法确认。 */
+    reason?: "encrypted_notebook" | "unverified_block";
 }
 
 export interface EncryptedNotebookGateDeps {
@@ -48,6 +52,11 @@ export interface EncryptedNotebookGateDeps {
     ttlMs?: number;
     /** 时钟注入（测试 / 长驻进程）；默认 Date.now。 */
     now?: () => number;
+    /**
+     * 缓存主动失效回调（lock/unlock 事件、同步/切换工作空间等）：
+     * invalidate/prime/handleNotebookLockChange 触发时调用，调用方可在此清理块归属 lookup 缓存。
+     */
+    onInvalidate?: () => void;
 }
 
 export interface EncryptedNotebookGate {
@@ -55,6 +64,11 @@ export interface EncryptedNotebookGate {
     invalidate(): void;
     /** 用一份最新笔记本列表刷新缓存（内部已拉过列表时顺手同步）。 */
     prime(notebooks: readonly NotebookAccessLike[]): void;
+    /**
+     * 加密本锁定/解锁事件主动失效接口：立即丢弃 gate 缓存并通知 onInvalidate（清理块归属缓存）。
+     * kind 仅作语义标注（lock/unlock/locked/unlocked），notebookID 可选。
+     */
+    handleNotebookLockChange(kind?: "lock" | "unlock" | "locked" | "unlocked" | string, notebookID?: string): void;
     encryptedNotebookIDs(): string[];
     isEncryptedNotebookID(notebookID: string): boolean;
     /** 已缓存的加密本名称（未知返回空串）。 */
@@ -72,11 +86,17 @@ export interface BlockNotebookLookupOptions {
     cacheLimit?: number;
     /** 单条 SQL 的 IN 分片大小，默认 500。 */
     chunkSize?: number;
+    /** 块 → 笔记本缓存 TTL（毫秒），默认 30_000；传 0 表示仅手动 clear/invalidate（兼容旧行为）。 */
+    ttlMs?: number;
+    /** 时钟注入（测试 / 长驻进程）；默认 Date.now。 */
+    now?: () => number;
 }
 
 export interface BlockNotebookLookup {
     lookup(blockIDs: readonly string[]): Promise<Map<string, string>>;
     clear(): void;
+    /** clear 的显式别名（lock/unlock 主动失效调用更语义化）。 */
+    invalidate(): void;
 }
 
 export interface EncryptedNotebookBlockedFormatOptions {
@@ -189,18 +209,32 @@ export function createEncryptedNotebookGate(deps: EncryptedNotebookGateDeps): En
         return tracked;
     };
 
+    const notifyInvalidate = () => {
+        try {
+            deps.onInvalidate?.();
+        } catch {
+            // 清理回调失败不影响主流程；下次 TTL/入口仍会重试。
+        }
+    };
+
     const gate: EncryptedNotebookGate = {
         invalidate() {
             generation++;
             encrypted = null;
             loadedAt = 0;
             pending = null;
+            notifyInvalidate();
         },
         prime(notebooks) {
             generation++;
             encrypted = buildMap(notebooks ?? []);
             loadedAt = now();
             pending = null;
+            notifyInvalidate();
+        },
+        handleNotebookLockChange(_kind?: string, _notebookID?: string) {
+            // 加密本锁定/解锁会改变内核侧可访问性，不能等 TTL：立即失效笔记本与块归属缓存。
+            gate.invalidate();
         },
         encryptedNotebookIDs() {
             return encrypted ? [...encrypted.keys()] : [];
@@ -225,22 +259,48 @@ export function createEncryptedNotebookGate(deps: EncryptedNotebookGateDeps): En
             const ids = normalizeIDs(blockIDs);
             if (ids.length === 0) return emptyResult();
             const map = await load();
+            // 3.8 / 无任何加密本：维持 fail-open 且零块归属 SQL。
             if (map.size === 0) return emptyResult();
             let blockMap: Map<string, string>;
             try {
                 blockMap = await deps.blockNotebooks(ids);
             } catch {
+                // 取块归属 IO 失败仍按原契约 fail-open 交给内核兜底，且不缓存坏结果。
                 return emptyResult();
             }
             const blockedBlockIDs: string[] = [];
+            const unverifiedBlockIDs: string[] = [];
             const hitNotebooks: string[] = [];
             for (const blockID of ids) {
                 const notebookID = String(blockMap?.get(blockID) ?? "").trim();
-                if (!notebookID || !map.has(notebookID)) continue;
+                if (!notebookID) {
+                    // 新块尚未写入 blocks 索引 / 查不到归属：存在加密本时不得静默放行，fail-closed 等待重试。
+                    unverifiedBlockIDs.push(blockID);
+                    continue;
+                }
+                if (!map.has(notebookID)) continue;
                 blockedBlockIDs.push(blockID);
                 if (!hitNotebooks.includes(notebookID)) hitNotebooks.push(notebookID);
             }
-            return collect(map, hitNotebooks, blockedBlockIDs);
+            const blocked = collect(map, hitNotebooks, blockedBlockIDs);
+            if (blockedBlockIDs.length > 0) {
+                return {
+                    ...blocked,
+                    reason: "encrypted_notebook",
+                    ...(unverifiedBlockIDs.length > 0 ? { unverifiedBlockIDs } : {}),
+                };
+            }
+            if (unverifiedBlockIDs.length > 0) {
+                return {
+                    ok: false,
+                    notebookIDs: [],
+                    names: [],
+                    blockedBlockIDs: [],
+                    unverifiedBlockIDs,
+                    reason: "unverified_block",
+                };
+            }
+            return blocked;
         },
     };
     return gate;
@@ -286,25 +346,38 @@ export function notebookIDOfAssetPath(path: string | null | undefined): string {
 
 /**
  * 构造块 → 笔记本查询器：只读 `SELECT id, box FROM blocks`，按分片避免超长 IN；
- * 结果按 `cacheLimit` 上限缓存，`blocks.box` 不可变，命中后进程内复用。
+ * 结果按 `cacheLimit` 上限与 `ttlMs`（默认 30s，0=仅手动清理）缓存；
+ * 未查询到的块不写负缓存，下一次入口仍会重试（等待 blocks 索引补齐）。
  * 查询异常原样抛给调用方（gate 会 fail-open 放行）。
  */
 export function createBlockNotebookLookup(
     querySql: (stmt: string) => Promise<Array<{ id?: string; box?: string }>>,
-    opts?: { cacheLimit?: number; chunkSize?: number },
+    opts?: { cacheLimit?: number; chunkSize?: number; ttlMs?: number; now?: () => number },
 ): BlockNotebookLookup {
     const cacheLimit = positiveInt(opts?.cacheLimit, DEFAULT_CACHE_LIMIT);
     const chunkSize = positiveInt(opts?.chunkSize, DEFAULT_CHUNK_SIZE);
-    const cache = new Map<string, string>();
+    const ttlMs = typeof opts?.ttlMs === "number" && Number.isFinite(opts.ttlMs)
+        ? Math.max(0, opts.ttlMs)
+        : DEFAULT_TTL_MS;
+    const now = opts?.now ?? (() => Date.now());
+    const cache = new Map<string, { box: string; at: number }>();
+    const freshBox = (id: string): string => {
+        const cached = cache.get(id);
+        if (!cached) return "";
+        if (ttlMs === 0) return cached.box;
+        if (now() - cached.at <= ttlMs) return cached.box;
+        cache.delete(id);
+        return "";
+    };
 
-    return {
+    const lookup: BlockNotebookLookup = {
         async lookup(blockIDs) {
             const out = new Map<string, string>();
             const missing: string[] = [];
             for (const raw of blockIDs ?? []) {
                 const id = String(raw ?? "").trim();
                 if (!id) continue;
-                const cached = cache.get(id);
+                const cached = freshBox(id);
                 if (cached) out.set(id, cached);
                 else if (!missing.includes(id)) missing.push(id);
             }
@@ -317,8 +390,8 @@ export function createBlockNotebookLookup(
                     const box = String(row?.box ?? "").trim();
                     if (!id || !box) continue;
                     out.set(id, box);
-                    if (cache.size >= cacheLimit) cache.clear();
-                    cache.set(id, box);
+                    if (!cache.has(id) && cache.size >= cacheLimit) cache.clear();
+                    cache.set(id, { box, at: now() });
                 }
             }
             return out;
@@ -326,7 +399,11 @@ export function createBlockNotebookLookup(
         clear() {
             cache.clear();
         },
+        invalidate() {
+            cache.clear();
+        },
     };
+    return lookup;
 }
 
 /* ---------- 统一异常与文案 ---------- */
@@ -408,7 +485,38 @@ export async function assertBlocksWriteAllowed(
     const res = await gate.checkBlocks(ids);
     if (res.ok) return;
     const name = res.names[0] || "";
+    if (!name && res.reason === "unverified_block" && (res.unverifiedBlockIDs?.length ?? 0) > 0) {
+        throw new EncryptedNotebookError(
+            "",
+            `内容所在块尚未完成索引，无法确认是否位于加密笔记本，暂不支持${String(action ?? "").trim() || "写入"}。请稍后重试或改用普通笔记本。`,
+            res.notebookIDs,
+        );
+    }
     throw new EncryptedNotebookError(name, formatEncryptedNotebookBlocked(name, { action, extraCount: Math.max(0, res.names.length - 1) }), res.notebookIDs);
+}
+
+/**
+ * lock/unlock 主动失效统一入口：调用 gate.handleNotebookLockChange 并清理可选块归属 lookup。
+ * 插件收到加密本锁定/解锁事件（或切换工作空间/lock 状态变化）时可直接调用，无需等 TTL。
+ */
+export function invalidateEncryptedNotebookCaches(
+    gate: Pick<EncryptedNotebookGate, "handleNotebookLockChange"> | null | undefined,
+    lookup?: Pick<BlockNotebookLookup, "clear"> | Pick<BlockNotebookLookup, "invalidate"> | null,
+): void {
+    try {
+        gate?.handleNotebookLockChange?.();
+    } catch {
+        // 忽略 gate 失效异常，仍尝试清理 lookup。
+    }
+    try {
+        if (lookup && typeof (lookup as { clear?: () => void }).clear === "function") {
+            (lookup as { clear: () => void }).clear();
+        } else if (lookup && typeof (lookup as { invalidate?: () => void }).invalidate === "function") {
+            (lookup as { invalidate: () => void }).invalidate();
+        }
+    } catch {
+        // 忽略清理异常。
+    }
 }
 
 /* ---------- EN-04：配置期选库标灰 + 表单前全局横幅 ---------- */

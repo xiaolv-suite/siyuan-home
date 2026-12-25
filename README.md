@@ -8,10 +8,10 @@
 
 家庭私有资料沉淀 · 成员中心视角 · 客观规则衍生提醒 · 闭环业务办理
 
-**当前版本：v2026.12.41** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
+**当前版本：v2026.12.42** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.41-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.42-blue)](./CHANGELOG.md)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/官网文档-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License: MIT](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -26,21 +26,21 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.41 · 维护性同步：随 2026.12.41 八仓统一发版，无功能改动）
+## 🚀 本次更新要点（v2026.12.42 · 维护补丁：8 仓统一维护性版本同步，无功能改动）
 
-> 承接上一版。本版为 2026.12.41 八仓统一发版之管家仓维护性版本：无功能、交互、样式、数据模型与预算改动，仅同步版本号、发布文档与当前状态基线；不改用户 Markdown，桌面 1440×900 布局与预算 JSON 不变。
+> 承接上一版。本版为 2026.12.42 八仓统一维护补丁之管家仓维护性版本：无功能、交互、样式、数据模型与预算改动，仅同步版本号、发布文档与当前状态基线；整体补丁用于修正发版后 CI 门禁兼容（本仓无源码改动）。不改用户 Markdown，桌面 1440×900 布局与预算 JSON 不变。
 
-### 2026.12.41 本版要点
+### 2026.12.42 本版要点
 
-- **版本同步**：`package.json` / `plugin.json` 与源码版本常量升至 `2026.12.41`。
-- **文档基线**：README、CHANGELOG、发布说明草稿与 `docs/CURRENT-STATUS.md` 同步 2026.12.41 口径。
+- **版本同步**：`package.json` / `plugin.json` 与源码版本常量升至 `2026.12.42`。
+- **文档基线**：README、CHANGELOG、发布说明草稿与 `docs/CURRENT-STATUS.md` 同步 2026.12.42 口径。
 - **范围边界**：无功能/交互/样式/数据模型改动；不改预算 JSON、门禁脚本与共享 kit。
 - **验证**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`check:bundle` 结果见 `docs/CURRENT-STATUS.md`；构建产物回填另行提交。
-- **发行**：v2026.12.41 已发布 GitHub Release（release id 496457413，published 2026-12-24T18:10:12Z，tag CI Linux 实测 `package.zip` 2055694 B / SHA-256 `221726eee44748eea8fc6b296b3c00a94cdde9354fc8c96901234465f45c6c9a`；本地 Windows 快照 2034070 B 不同，以 Release 为准）。
 
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
 
+- **v2026.12.41**：八仓统一维护性同步：版本号与发布文档基线升至 2026.12.41，无功能、交互、样式、数据模型与预算改动，不改用户 Markdown、预算 JSON 与共享 kit。
 - **v2026.12.40**：全插件 UI 细节优化专项（管家 P1）：详情「更多」菜单 fixed + 视口 clamp、抽屉页签 ARIA/方向键、台账列宽拖拽可聚焦 separator、快速记录 ARIA 与移动触控；不改用户 Markdown、预算 JSON。
 - **v2026.12.39**：体验二包：成员筛选下快捷记一笔自动归属当前成员并提示、待办「查看」按 moduleId+rowId 一步直达、扫描失败常驻告警与重试、移动端延后菜单抬层；并行全量测试 afterAll 安全超时；不改用户 Markdown 与预算 JSON。
 - **v2026.12.38**：体验首包：成员筛选下逾期顺延仅作用于筛选范围、快捷加油/充电改完整可编辑弹层与显式选车（不预填/不回写硬编码估价）、台账搜索筛选按模块隔离、设置未保存关闭三选一守卫、模块停用确认取消回弹与设置内成员校验共用；不改用户 Markdown 与预算 JSON。

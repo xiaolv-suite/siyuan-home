@@ -8,10 +8,10 @@
 
 **Private Family Archive · Member-Centric Perspective · Fact-Derived Expiry Reminders · Closed-Loop Action Workflow**
 
-**Current version: v2026.12.41** ｜ [📖 Official Docs](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [简体中文](./README.md) ｜ [Changelog](./CHANGELOG.md)
+**Current version: v2026.12.42** ｜ [📖 Official Docs](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [简体中文](./README.md) ｜ [Changelog](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.41-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.42-blue)](./CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-2%2C530%20passed-brightgreen)](./CHANGELOG.md)
 [![SiYuan](https://img.shields.io/badge/SiYuan-%3E%3D%203.8.4-blue)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
@@ -29,21 +29,21 @@
 
 ---
 
-## 🚀 What's New in v2026.12.41 (Maintenance Sync: Unified 2026.12.41 Release, No Functional Changes)
+## 🚀 What's New in v2026.12.42 (Maintenance Patch: Unified 2026.12.42 Release, No Functional Changes)
 
-> Follows the previous release. This is the Lv Home maintenance release for the unified 2026.12.41 eight-plugin release: no functional, interaction, styling, data-model or budget changes; only version numbers, release documentation and the current-status baseline are synchronized. User Markdown is unchanged, and desktop 1440×900 layout and budget JSON are untouched.
+> Follows the previous release. This is the Lv Home maintenance version for the unified 2026.12.42 eight-plugin maintenance patch: no functional, interaction, styling, data-model or budget changes; only version numbers, release documentation and the current-status baseline are synchronized. The patch fixes post-release CI gate compatibility in the ecosystem; this repository has no source or behavior changes. User Markdown is unchanged, and desktop 1440×900 layout and budget JSON are untouched.
 
-### Highlights in v2026.12.41
+### Highlights in v2026.12.42
 
-- **Version sync**: `package.json` / `plugin.json` and source version fallbacks are bumped to `2026.12.41`.
-- **Docs baseline**: README, CHANGELOG, release-notes draft and `docs/CURRENT-STATUS.md` now describe 2026.12.41.
+- **Version sync**: `package.json` / `plugin.json` and source version fallbacks are bumped to `2026.12.42`.
+- **Docs baseline**: README, CHANGELOG, release-notes draft and `docs/CURRENT-STATUS.md` now describe 2026.12.42.
 - **Scope**: no functional, interaction, styling or data-model changes; budget JSON, release gates and shared kit are untouched.
 - **Verification**: `pnpm check`, full `pnpm test`, `pnpm build` and `check:bundle` results are recorded in `docs/CURRENT-STATUS.md`; build artifacts are backfilled separately.
-- **Release**: v2026.12.41 published as GitHub Release (release id 496457413, published 2026-12-24T18:10:12Z; tag CI Linux `package.zip` 2055694 B / SHA-256 `221726eee44748eea8fc6b296b3c00a94cdde9354fc8c96901234465f45c6c9a`; local Windows snapshot 2034070 B differs; Release artifact is authoritative).
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.41**: unified eight-plugin maintenance release: version numbers and release documentation baseline bumped to 2026.12.41; no functional, interaction, styling, data-model or budget changes; user Markdown, budget JSON and shared kit unchanged.
 - **v2026.12.40**: UI detail polish (Lv Home P1): fixed viewport-clamped "More" menu, drawer tab ARIA/arrow-key roving, focusable ledger column-resize separator, quick-capture ARIA and mobile touch targets; user Markdown and budget JSON unchanged.
 - **v2026.12.39**: experience batch 2: quick capture inherits the filtered member with attribution notice, one-step to-do "View" jump with failed-scan warning/retry, mobile reminder "More → Postpone" layering fix, and `afterAll` timeout stability; user Markdown and budget JSON unchanged.
 - **v2026.12.38**: experience first batch: overdue postponement honors the member filter, quick fuel/charge capture opens the full editable dialog with explicit vehicle selection (no hard-coded estimate prefills or write-backs), per-module ledger filters, Save/Discard/Keep-editing guard on closing dirty settings, module-disable cancel rollback and shared member validation; user Markdown and budget JSON unchanged.

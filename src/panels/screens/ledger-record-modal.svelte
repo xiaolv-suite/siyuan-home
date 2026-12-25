@@ -18,6 +18,9 @@
         prepareCategoryChange,
         validateFieldInput,
         shouldResetDraftForModule,
+        numberInputMode,
+        applyTemplateDefaults,
+        pickContinueContext,
     } from "@/core/ledger-record-view-model";
     import LedgerRecordAttachments from "./ledger-record-attachments.svelte";
     import LedgerRecordMore from "./ledger-record-more.svelte";
@@ -85,6 +88,7 @@
     let modalStyle = $state("");
     let baseViewportH = 0;
     let closeAfterSave = $state(true);
+    let keepContext = $state(false);
     let newRecordTrigger: HTMLElement | null = null;
     let saving = $state(false);
     let saveError = $state("");
@@ -370,13 +374,11 @@
     }
 
     function applyLedgerTemplate(tpl: any) {
-        if (tpl.values) {
-            form = { ...form, ...tpl.values };
-        } else if (tpl.fields) {
-            form = { ...form, ...tpl.fields };
-        }
-        if (active === "certs" && (tpl.values?.category || tpl.fields?.category)) {
-            handleCertificateCategoryChange(String(tpl.values?.category ?? tpl.fields?.category));
+        const defaults = (tpl.values ?? tpl.fields ?? {}) as Record<string, any>;
+        const categoryWasBlank = !form.category;
+        form = applyTemplateDefaults(form, defaults);
+        if (active === "certs" && categoryWasBlank && defaults.category) {
+            handleCertificateCategoryChange(String(defaults.category));
         }
         if (tpl.files?.length && active === "certs") {
             const previous = certificateFiles["attachments"] ?? [];
@@ -418,13 +420,16 @@
             showMessage(saveError, 4000, "error");
             return;
         }
-        if (active === "certs" && form.x_cert_id_number && idcardCheck && !idcardCheck.ok) {
+        if (active === "certs" && certificateProfile?.category === "id" && String(form.x_cert_id_number ?? "").trim() && idcardCheck && !idcardCheck.ok) {
             saveError = t("ledger.idcardBad").replace("${reason}", t(`ledger.idcardReason.${idcardCheck.reason ?? "format"}`));
             focusCaptureField("x_cert_id_number");
             showMessage(saveError, 4500, "error");
             return;
         }
-        for (const field of supportableCols) {
+        const fieldsToValidate = active === "certs"
+            ? [...supportableCols, ...(certificateScalarCols as ColumnDef[])]
+            : supportableCols;
+        for (const field of fieldsToValidate) {
             const error = formFieldError(field);
             if (!error) continue;
             saveError = error;
@@ -502,12 +507,19 @@
                 }
             } else {
                 const savedName = res.savedName;
-                resetForm();
                 if (closeAfterSave) {
+                    resetForm();
                     open = false;
                     restoreNewRecordFocus();
                 } else {
+                    const retained = keepContext ? pickContinueContext(form) : undefined;
+                    resetForm();
+                    if (retained) {
+                        form = { ...retained };
+                        if (active === "certs" && retained.category) lastCertificateCategory = String(retained.category);
+                    }
                     showMessage(t("capture.savedEvent") + (savedName ? ` (${savedName})` : ""), 2500, "info");
+                    requestAnimationFrame(() => nameInput?.focus());
                 }
                 if (onRecordSaved) {
                     await onRecordSaved({ docId: ref?.docId, name: savedName, module: active });
@@ -525,6 +537,20 @@
             saving = false;
         }
     }
+
+    function handleFieldEnter(event: KeyboardEvent) {
+        if (event.key !== "Enter" || event.isComposing || event.keyCode === 229) return;
+        if (event.ctrlKey || event.metaKey || event.altKey) return;
+        if (saving || identityPending || duplicateConfirmPending) return;
+        event.preventDefault();
+        saveNewRecord(false);
+    }
+
+    const showDesktopAltK = $derived.by(() => {
+        if (typeof window === "undefined") return true;
+        const coarse = Boolean(window.matchMedia?.("(pointer: coarse)")?.matches);
+        return !coarse && (window.innerWidth || 1024) > 680;
+    });
 
     function onNewRecordKeydown(event: KeyboardEvent) {
         if (!open) return;
@@ -556,6 +582,12 @@
             }
         }
         if (saving) return;
+        if (event.altKey && (event.key === "k" || event.key === "K")) {
+            event.preventDefault();
+            keepContext = !keepContext;
+            showMessage(keepContext ? `${t("capture.keepContext")} ON` : `${t("capture.keepContext")} OFF`, 1500, "info");
+            return;
+        }
         if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
             event.preventDefault();
             if (canSubmitNewRecord) void saveNewRecord(event.altKey);
@@ -620,6 +652,7 @@
                                             applyFieldInput(e, (event.currentTarget as HTMLInputElement).value);
                                             if (active === "certs" && e.key === "category") handleCertificateCategoryChange(String(form.category ?? ""));
                                         }}
+                                        onkeydown={handleFieldEnter}
                                         disabled={saving || identityPending} aria-invalid={!!formFieldError(e)} aria-describedby={formFieldError(e) ? `lv-new-${e.key}-error` : undefined} />
                                     <datalist id="lv-new-choices-{e.key}">
                                         {#each e.options ?? [] as opt (opt)}
@@ -644,17 +677,17 @@
                                     <button type="button" class="lv-preset-tag" onclick={() => applyDatePreset(e.key, 7)}>{t("capture.presetNextWeek")}</button>
                                 </div>
                             {:else if e.type === "number"}
-                                <input id="lv-new-{e.key}" class="b3-text-field" type="number" inputMode="numeric" min={e.min} max={e.max} step={e.step ?? "any"} placeholder={fieldMetaPlaceholder(e)} bind:value={form[e.key]} disabled={saving || identityPending} aria-invalid={!!formFieldError(e)} aria-describedby={formFieldError(e) ? `lv-new-${e.key}-error` : undefined} />
+                                <input id="lv-new-{e.key}" class="b3-text-field" type="number" inputMode={numberInputMode(e)} min={e.min} max={e.max} step={e.step ?? "any"} placeholder={fieldMetaPlaceholder(e)} bind:value={form[e.key]} disabled={saving || identityPending} aria-invalid={!!formFieldError(e)} aria-describedby={formFieldError(e) ? `lv-new-${e.key}-error` : undefined} onkeydown={handleFieldEnter} />
                             {:else if e.type === "url"}
-                                <input id="lv-new-{e.key}" class="b3-text-field" type="url" placeholder={fieldMetaPlaceholder(e)} bind:value={form[e.key]} disabled={saving || identityPending} aria-invalid={!!formFieldError(e)} aria-describedby={formFieldError(e) ? `lv-new-${e.key}-error` : undefined} />
+                                <input id="lv-new-{e.key}" class="b3-text-field" type="url" placeholder={fieldMetaPlaceholder(e)} bind:value={form[e.key]} disabled={saving || identityPending} aria-invalid={!!formFieldError(e)} aria-describedby={formFieldError(e) ? `lv-new-${e.key}-error` : undefined} onkeydown={handleFieldEnter} />
                             {:else if e.type === "checkbox"}
                                 <label class="lv-record-check"><input id="lv-new-{e.key}" type="checkbox" class="b3-switch" bind:checked={form[e.key]} disabled={saving || identityPending} aria-invalid={!!formFieldError(e)} aria-describedby={formFieldError(e) ? `lv-new-${e.key}-error` : undefined} />{fieldLabel(e.key)}{e.required ? " *" : ""}</label>
                             {:else if e.key === "name"}
-                                <input bind:this={nameInput} id="lv-new-{e.key}" class="b3-text-field" type="text" placeholder={fieldMetaPlaceholder(e)} bind:value={form[e.key]} disabled={saving || identityPending} aria-invalid={!!formFieldError(e)} aria-describedby={formFieldError(e) ? `lv-new-${e.key}-error` : undefined} onblur={handleNewRecordNameBlur} onkeydown={(event: KeyboardEvent) => { if (event.key === "Enter" && !event.isComposing && event.keyCode !== 229) saveNewRecord(false); }} />
+                                <input bind:this={nameInput} id="lv-new-{e.key}" class="b3-text-field" type="text" placeholder={fieldMetaPlaceholder(e)} bind:value={form[e.key]} disabled={saving || identityPending} aria-invalid={!!formFieldError(e)} aria-describedby={formFieldError(e) ? `lv-new-${e.key}-error` : undefined} onblur={handleNewRecordNameBlur} onkeydown={handleFieldEnter} />
                             {:else if ["note", "violations", "diagnosis"].includes(e.key)}
                                 <textarea id="lv-new-{e.key}" class="b3-text-field lv-record-textarea" rows="3" placeholder={fieldMetaPlaceholder(e)} bind:value={form[e.key]} disabled={saving || identityPending} aria-invalid={!!formFieldError(e)} aria-describedby={formFieldError(e) ? `lv-new-${e.key}-error` : undefined}></textarea>
                             {:else}
-                                <input id="lv-new-{e.key}" class="b3-text-field" type="text" list={columnSuggestions[e.key] ? `lv-datalist-${e.key}` : undefined} placeholder={fieldMetaPlaceholder(e)} bind:value={form[e.key]} disabled={saving || identityPending} aria-invalid={!!formFieldError(e)} aria-describedby={formFieldError(e) ? `lv-new-${e.key}-error` : undefined} />
+                                <input id="lv-new-{e.key}" class="b3-text-field" type="text" list={columnSuggestions[e.key] ? `lv-datalist-${e.key}` : undefined} placeholder={fieldMetaPlaceholder(e)} bind:value={form[e.key]} disabled={saving || identityPending} aria-invalid={!!formFieldError(e)} aria-describedby={formFieldError(e) ? `lv-new-${e.key}-error` : undefined} onkeydown={handleFieldEnter} />
                                 {#if columnSuggestions[e.key]}
                                     <datalist id="lv-datalist-{e.key}">
                                         {#each columnSuggestions[e.key] as suggestion (suggestion)}
@@ -699,6 +732,7 @@
                 {fieldLabel}
                 {fieldMetaPlaceholder}
                 {formFieldError}
+                onFieldEnter={handleFieldEnter}
             />
 
             <LedgerRecordAttachments
@@ -713,6 +747,13 @@
                 {t}
                 {fieldLabel}
             />
+
+            <div class="lv-keep-context-wrap">
+                <label class="lv-keep-context-label" title={showDesktopAltK ? `${t("capture.keepContext")} (Alt+K)` : t("capture.keepContext")}>
+                    <input type="checkbox" class="b3-switch lv-keep-context-switch" bind:checked={keepContext} aria-label={showDesktopAltK ? `${t("capture.keepContext")} (Alt+K)` : t("capture.keepContext")} />
+                    <span class="lv-caption lv-keep-context-text">{t("capture.keepContext")}{#if showDesktopAltK} <span class="lv-keep-context-sub">(Alt+K)</span>{/if}</span>
+                </label>
+            </div>
 
             {#if saveError}
                 <div class="lv-record-error" role="alert">{saveError}</div>

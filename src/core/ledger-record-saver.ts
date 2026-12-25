@@ -4,7 +4,8 @@
  * 解耦自 ledger-record-modal.svelte，实现表现层与事务持久化彻底分离
  */
 
-import { addDetachedRow, setCellResilient, buildPrimaryBlockCell, RowIdentityPendingError, type DetachedRowIdentity } from "./siyuan";
+import { addDetachedRow, setCellResilient, buildPrimaryBlockCell, RowIdentityPendingError, assertAssetUploadTargetAcceptsWrite, type DetachedRowIdentity } from "./siyuan";
+import { isEncryptedNotebookError, encryptedNotebookBlockedMessage } from "./encrypted-notebook";
 import { verifyAvRefBound } from "./provision-common";
 import { validateMemberAvLinks } from "./members";
 import { parseRelationFormIDs, validateSelfRelationTargets } from "./relation-guard";
@@ -303,6 +304,23 @@ export async function executeLedgerRecordSave(options: SaveLedgerRecordOptions):
     const nextUploadedFiles = { ...uploadedCertificateFiles };
 
     if (quickAssetCols.length > 0) {
+        const hasPendingUpload = quickAssetCols.some((target) => (nextCertificateFiles[target.key] ?? []).length > 0);
+        if (hasPendingUpload) {
+            try {
+                await assertAssetUploadTargetAcceptsWrite(plugin, ref as {avId?: string; docId?: string});
+            } catch (e) {
+                const error = isEncryptedNotebookError(e) ? encryptedNotebookBlockedMessage(e.notebookName, t) : (e instanceof Error ? e.message : String(e));
+                return {
+                    success: false,
+                    savedName: String(form.name ?? "").trim(),
+                    failedFields: quickAssetCols.filter((target) => (nextCertificateFiles[target.key] ?? []).length > 0).map((target) => t(`field.${target.key}`)),
+                    recordOperationKey,
+                    error,
+                    remainingFiles: nextCertificateFiles,
+                    uploadedFiles: nextUploadedFiles,
+                };
+            }
+        }
         for (const target of quickAssetCols) {
             const previous = nextUploadedFiles[target.key] ?? [];
             const uploaded = [...previous];

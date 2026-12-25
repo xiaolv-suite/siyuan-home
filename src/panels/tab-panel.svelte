@@ -17,8 +17,15 @@
     import { resolveStudyChild } from "@/core/study/study-context";
     import { loadHomeChunk } from "@/core/home-chunks/loader";
     import { panelSession, type PluginScreen } from "./panel-session";
+    import {
+        createPanelHistoryState,
+        normalizePanelHistoryState,
+        pushPanelHistory,
+        replacePanelHistory,
+        registerPanelHistoryRestorer,
+    } from "@/core/panel-history";
 
-    let { plugin, onMobileClose }: { plugin: IHomeUIContext; onMobileClose?: () => void } = $props();
+    let { plugin, tabId, onMobileClose }: { plugin: IHomeUIContext; tabId?: string; onMobileClose?: () => void } = $props();
     // i18n 取值统一转 string（1.2.8 起 JSONValue；screens 以 props 接收 string 返回的 t）
     const t = (key: string) => String(plugin.i18n[key] ?? key);
 
@@ -56,26 +63,48 @@
     let CaptureView = $state<Component<CaptureProps> | null>(null);
     let captureLoadRequest = 0;
     const HISTORY_KEY = "__siyuanHomeScreen";
+    // svelte-ignore state_referenced_locally
+    const isNativeTab = Boolean(tabId);
+    let restoringHistory = false;
     function isScreen(value: unknown): value is ScreenId {
         return value === "overview" || value === "reminders" || value === "ledger" || value === "members" || value === "library" || value === "study";
     }
     function historyScreen(state: unknown): ScreenId | undefined {
         if (!state || typeof state !== "object") return undefined;
-        const value = (state as Record<string, unknown>)[HISTORY_KEY];
+        const value = (state as Record<string, unknown>)[HISTORY_KEY] ?? (state as Record<string, unknown>).screen;
         return isScreen(value) ? value : undefined;
     }
-    function writeScreenHistory(target: ScreenId, mode: "push" | "replace") {
+    function readBrowserHistoryState(state: unknown) {
+        if (!state || typeof state !== "object" || Array.isArray(state)) return undefined;
+        const raw = state as Record<string, unknown>;
+        return normalizePanelHistoryState({screen: raw[HISTORY_KEY] ?? raw.screen, moduleId: raw.moduleId, scrollTop: raw.scrollTop}, isScreen);
+    }
+    function buildScreenState(target: ScreenId, moduleId = activeLedger): ReturnType<typeof createPanelHistoryState> {
+        return createPanelHistoryState(target, target === "ledger" ? moduleId : undefined, session.scrollTop[target] ?? 0);
+    }
+    function writeScreenHistory(target: ScreenId, mode: "push" | "replace", moduleId = activeLedger) {
+        if (restoringHistory) return;
+        const state = buildScreenState(target, moduleId);
+        try { sessionStorage.setItem("siyuan-home:last-screen", target); } catch { /* Storage can be disabled by the host. */ }
+        if (isNativeTab && tabId) {
+            if (mode === "push") pushPanelHistory(plugin, tabId, state);
+            else replacePanelHistory(plugin, tabId, state);
+            return;
+        }
         try {
             const current = history.state && typeof history.state === "object" && !Array.isArray(history.state)
                 ? history.state as Record<string, unknown> : {};
-            const next = { ...current, [HISTORY_KEY]: target };
+            const next = {
+                ...current,
+                [HISTORY_KEY]: target,
+                moduleId: state.moduleId,
+                scrollTop: state.scrollTop,
+            };
             if (mode === "push") history.pushState(next, "", window.location.href);
             else history.replaceState(next, "", window.location.href);
-            try { sessionStorage.setItem("siyuan-home:last-screen", target); } catch { /* Storage can be disabled by the host. */ }
         } catch (error) {
             // A host may keep a non-cloneable state object. Session restore still
             // works in that case, while plugin navigation itself remains usable.
-            try { sessionStorage.setItem("siyuan-home:last-screen", target); } catch { /* Storage can be disabled by the host. */ }
             console.warn("[LvHome] Could not add plugin tab to browser history:", error);
         }
     }
@@ -182,21 +211,49 @@
             if (request === captureLoadRequest) showMessage(String(error), 5000, "error");
         }
     }
+    function applyPanelHistoryState(state: {screen: string; moduleId?: string; scrollTop?: number}) {
+        if (!isScreen(state.screen)) return;
+        const next = state.screen;
+        restoringHistory = true;
+        try {
+            if (next === "ledger" && state.moduleId) {
+                const allowed = Boolean(plugin.settings?.dbRefs?.[state.moduleId])
+                    || (plugin.settings?.enabledModules ?? []).includes(state.moduleId);
+                if (allowed) {
+                    activeLedger = state.moduleId;
+                    plugin.setActiveLedger(state.moduleId);
+                }
+            }
+            if (next !== "ledger") plugin.pendingActivityTarget = undefined;
+            if (typeof state.scrollTop === "number") session.scrollTop[next] = state.scrollTop;
+            if (screen !== next) {
+                screen = next;
+                void loadScreen(next);
+            }
+            restoreScroll(next);
+        } finally {
+            restoringHistory = false;
+        }
+    }
     onMount(() => {
         void loadScreen(screen);
-        if (!historyScreen(history.state)) writeScreenHistory(screen, "replace");
+        let unregisterRestorer: (() => void) | undefined;
+        if (isNativeTab && tabId) {
+            unregisterRestorer = registerPanelHistoryRestorer(homeEl, (state) => applyPanelHistoryState(state));
+            replacePanelHistory(plugin, tabId, buildScreenState(screen));
+        } else if (!historyScreen(history.state)) {
+            writeScreenHistory(screen, "replace");
+        }
         const onPopState = (event: PopStateEvent) => {
-            const next = historyScreen(event.state);
-            if (!next || next === screen) return;
-            saveCurrentScroll();
-            if (next !== "ledger") plugin.pendingActivityTarget = undefined;
-            screen = next;
-            void loadScreen(next);
-            restoreScroll(next);
+            if (isNativeTab) return;
+            const next = readBrowserHistoryState(event.state);
+            if (!next) return;
+            applyPanelHistoryState(next);
         };
-        window.addEventListener("popstate", onPopState);
+        if (!isNativeTab) window.addEventListener("popstate", onPopState);
         return () => {
-            window.removeEventListener("popstate", onPopState);
+            if (!isNativeTab) window.removeEventListener("popstate", onPopState);
+            unregisterRestorer?.();
             restoreTimers.forEach((timer) => window.clearTimeout(timer));
             restoreTimers = [];
             if (pendingSwitchTimer) {
@@ -208,14 +265,28 @@
     // svelte-ignore state_referenced_locally
     let activeLedger = $state(plugin.activeLedger ?? "certs");
     function openLedger(moduleId: string) {
+        const changedModule = activeLedger !== moduleId;
         activeLedger = moduleId;
         plugin.setActiveLedger(moduleId);
         if (screen !== "ledger") gotoScreen("ledger");
+        else if (changedModule) {
+            saveCurrentScroll();
+            writeScreenHistory("ledger", "push", moduleId);
+            restoreScroll("ledger");
+        }
     }
     function handleActiveLedgerChange(moduleId: string) {
         if (!moduleId) return;
-        if (activeLedger !== moduleId) activeLedger = moduleId;
-        plugin.setActiveLedger(moduleId);
+        if (activeLedger !== moduleId) {
+            activeLedger = moduleId;
+            plugin.setActiveLedger(moduleId);
+            if (screen === "ledger") {
+                saveCurrentScroll();
+                writeScreenHistory("ledger", "push", moduleId);
+            }
+        } else {
+            plugin.setActiveLedger(moduleId);
+        }
     }
 
     function openActivityTarget(target: Omit<ActivityTarget, "requestId">) {

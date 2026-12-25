@@ -56,6 +56,44 @@ export function getQuickAssetCols(
     return out;
 }
 
+/** 金额 / 升数 / 剂量等小数字段使用 decimal 键盘；其余整数数量保留 numeric。 */
+const DECIMAL_NUMBER_KEYS = new Set([
+    "amount", "cost", "premium", "coverage", "claim_amount",
+    "target_amount", "refund_amount", "deposit", "purchase_price",
+    "current_value", "total_fuel_cost", "yearly_fuel_cost", "avg_consumption",
+    "battery_capacity", "metric_value", "initial_deposit", "covered_amount",
+]);
+export function numberInputMode(field: { key?: string; step?: number | string }): "decimal" | "numeric" {
+    if (field.key && DECIMAL_NUMBER_KEYS.has(field.key)) return "decimal";
+    const step = Number(field.step);
+    return Number.isFinite(step) && step > 0 && !Number.isInteger(step) ? "decimal" : "numeric";
+}
+
+/** 连录保留上下文：仅保留常用的公共上下文列，不保留易串行的名称/金额/备注。 */
+export const CONTINUE_CONTEXT_KEYS = [
+    "member", "date", "expiry", "due", "location", "store_place", "copy_location",
+    "category", "energy_type", "status",
+] as const;
+export function pickContinueContext(form: Record<string, any>, keys: readonly string[] = CONTINUE_CONTEXT_KEYS): Record<string, any> {
+    const retained: Record<string, any> = {};
+    for (const key of keys) {
+        if (form[key] !== undefined) retained[key] = form[key];
+    }
+    return retained;
+}
+
+/** 模板只填充空白字段，绝不覆写用户已手填的内容。 */
+export function applyTemplateDefaults(target: Record<string, any>, defaults: Record<string, any>): Record<string, any> {
+    const next = { ...target };
+    for (const [key, value] of Object.entries(defaults ?? {})) {
+        const current = next[key];
+        const blank = current === undefined || current === null || current === ""
+            || (typeof current === "string" && current.trim() === "");
+        if (blank) next[key] = value;
+    }
+    return next;
+}
+
 /** 检查表单是否存在用户已录入内容 */
 export function hasAnyFormInput(
     supportableCols: ColumnDef[],

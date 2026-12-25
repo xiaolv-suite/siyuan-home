@@ -6,7 +6,7 @@ const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").
 import { assetHref, downloadAsset, isImageAsset, isEncryptedNotebookAsset, compressImageTo300KB } from "./assets";
 import { capturePhotoFromDevice } from "./camera-capture";
 import { bindDialogA11y } from "./dialog-a11y";
-import { getOCRConfig, getImageOCRText, recognizeAsset, isKernelError, isRequestAborted, setCellResilient, uploadAsset } from "./siyuan";
+import { getOCRConfig, getImageOCRText, recognizeAsset, isKernelError, isRequestAborted, setCellResilient, uploadAsset, assertAssetUploadTargetAcceptsWrite } from "./siyuan";
 import { isEncryptedNotebookError, encryptedNotebookBlockedMessage } from "./encrypted-notebook";
 import { confirm } from "@/libs/dialog";
 import { ensureLvAiThinkingReady, lvLaunchpad, mountLvAiThinkingCard } from "@/libs/lv-notice-kit";
@@ -304,6 +304,14 @@ export function renderAttachmentDrawerSection(options: AttachmentDrawerSectionOp
             uploadBtn.disabled = true;
             const failed: string[] = [];
             try {
+                await assertAssetUploadTargetAcceptsWrite(plugin, ref as {avId?: string; docId?: string});
+            } catch (e) {
+                uploadBtn.disabled = false;
+                if (isEncryptedNotebookError(e)) showMessageFn(encryptedNotebookBlockedMessage(e.notebookName, t), 6000, "error");
+                else showMessageFn(t("ledger.saveFailed").replace("${msg}", errMsg(e)), 6000, "error");
+                return;
+            }
+            try {
                 const appended = [...existing];
                 for (const f of files) {
                     try {
@@ -374,6 +382,13 @@ export function renderAttachmentDrawerSection(options: AttachmentDrawerSectionOp
             cameraBtn.disabled = true;
             cameraBtn.textContent = `⏳ ${t("certs.compressing") || "压缩处理中..."}`;
             try {
+                try {
+                    await assertAssetUploadTargetAcceptsWrite(plugin, ref as {avId?: string; docId?: string});
+                } catch (e) {
+                    if (isEncryptedNotebookError(e)) showMessageFn(encryptedNotebookBlockedMessage(e.notebookName, t), 6000, "error");
+                    else showMessageFn(t("ledger.saveFailed").replace("${msg}", errMsg(e)), 6000, "error");
+                    return;
+                }
                 let targetFile = rawFile;
                 let isCompressed = false;
                 try {

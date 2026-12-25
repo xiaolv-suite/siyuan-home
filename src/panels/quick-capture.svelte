@@ -24,12 +24,16 @@
     import { hasBlockingDialogAbove } from "@/core/dialog-a11y";
     import { formatUserKernelError } from "@/core/siyuan-transport";
     import { setHomeSheetLayer } from "@/core/sheet-layer";
+    import { fetchLedgerDataset } from "@/core/ledger-data-loader";
+    import { computeDynamicLocations, formatLedgerCellText, DEFAULT_LOCATIONS } from "@/core/ledger-view-model";
+    import { applyTemplateDefaults } from "@/core/ledger-record-view-model";
 
     interface ICapturePluginLike {
         i18n: Record<string, unknown>;
         settings: HomeSettings;
         schemaCatalog?: Record<string, ModuleSchema>;
         runtime?: {
+            guestModeActive?: boolean;
             hubQuickModule?: string;
             hubQuickMode?: "event" | "ledger";
             hubQuickEventSub?: string;
@@ -485,11 +489,31 @@
     });
 
     function applyTemplate(template: QuickRecordTemplate) {
-        for (const [k, v] of Object.entries(template.values)) {
-            values[k] = v;
-            clearFieldError(k);
+        const next = applyTemplateDefaults(values, template.values);
+        for (const k of Object.keys(template.values)) {
+            if (next[k] === template.values[k]) clearFieldError(k);
         }
+        values = next;
     }
+
+    let dynamicLocationsByModule: Record<string, string[]> = $state({});
+    $effect(() => {
+        const isOpen = open;
+        const tab = captureTab;
+        const mod = moduleId;
+        const target = activeTarget;
+        void version;
+        if (!isOpen || tab !== "ledger" || !mod || !target?.avId || dynamicLocationsByModule[mod]) return;
+        let cancelled = false;
+        const guestMode = Boolean(plugin.runtime?.guestModeActive);
+        void fetchLedgerDataset({ avId: target.avId, moduleId: mod, t }).then((res) => {
+            if (cancelled || res.error) return;
+            const locations = computeDynamicLocations(res.rows, target.columns, (cell, key) => formatLedgerCellText(cell, key, t, guestMode, false, plugin.settings.members));
+            if (!cancelled) dynamicLocationsByModule = { ...dynamicLocationsByModule, [mod]: locations };
+        }).catch(() => { /* 历史地点预览失败不影响录入 */ });
+        return () => { cancelled = true; };
+    });
+    const dynamicLocations = $derived(dynamicLocationsByModule[moduleId] ?? [...DEFAULT_LOCATIONS]);
 
     function clearFieldError(key: string) {
         if (!fieldErrors[key]) return;
@@ -545,6 +569,11 @@
             }
             saveLastQuickTemplate(moduleId, values, { persist: !(plugin.runtime as { guestModeActive?: boolean } | undefined)?.guestModeActive });
             lastTemplateVersion += 1;
+            if ((values.location || values.store_place) && dynamicLocationsByModule[moduleId]) {
+                const nextLocations = { ...dynamicLocationsByModule };
+                delete nextLocations[moduleId];
+                dynamicLocationsByModule = nextLocations;
+            }
             if (continueAfter) {
                 if (keepContext) {
                     const retained: Record<string, string | number | boolean | undefined> = {};
@@ -726,6 +755,7 @@
                     bind:fieldErrors
                     bind:values
                     bind:keepContext
+                    {dynamicLocations}
                     {identityPending}
                     bind:nameEl
                     onSave={(continueAfter) => void save(continueAfter)}

@@ -1,5 +1,6 @@
 import { showMessage } from "@/libs/notice";
-import { addDetachedRow, setCellResilient, buildPrimaryBlockCell, RowIdentityPendingError, uploadAsset, type DetachedRowIdentity } from "@/core/siyuan";
+import { addDetachedRow, setCellResilient, buildPrimaryBlockCell, RowIdentityPendingError, uploadAsset, assertAssetUploadTargetAcceptsWrite, type DetachedRowIdentity } from "@/core/siyuan";
+import { isEncryptedNotebookError, encryptedNotebookBlockedMessage } from "@/core/encrypted-notebook";
 import { verifyAvRefBound } from "@/core/provision-common";
 import { saveRuntime } from "@/core/hub/runtime";
 import { captureCellValue, getCaptureAssetFields, validateCaptureInput } from "@/core/capture";
@@ -246,6 +247,20 @@ export async function executeQuickCaptureSave(options: ExecuteQuickCaptureSaveOp
             ...captureFields.filter((f) => f.type === "mAsset"),
             ...getCaptureAssetFields(schema).filter((af) => !captureFields.some((cf) => cf.key === af.key)),
         ];
+        const hasPendingFileUpload = assetCols.some((af) => Array.isArray(values[af.key])
+            && values[af.key].some((item: any) => typeof File !== "undefined" && item instanceof File));
+        if (hasPendingFileUpload) {
+            try {
+                await assertAssetUploadTargetAcceptsWrite(plugin, r as {avId?: string; docId?: string});
+            } catch (e) {
+                return {
+                    success: false,
+                    pendingRowId: itemID,
+                    pendingModuleId: moduleId,
+                    error: isEncryptedNotebookError(e) ? encryptedNotebookBlockedMessage(e.notebookName, t) : (e instanceof Error ? e.message : String(e)),
+                };
+            }
+        }
         for (const af of assetCols) {
             const rawList = values[af.key];
             if (!Array.isArray(rawList) || rawList.length === 0) continue;

@@ -1,6 +1,7 @@
 import { type Custom, getFrontend } from "siyuan";
 import { getCleanBlockText } from "../libs/lv-notice-kit";
 import { createMobileController, type MobileController } from "@/core/mobile-controller";
+import { restorePanelHistory } from "@/core/panel-history";
 
 export const TAB_TYPE = "hub-tab";
 
@@ -16,7 +17,7 @@ export interface PluginEntrypointsOptions {
     setPendingScreen: (screen: string) => void;
     getPanelScreenSwitch: () => ((screen: string) => void) | undefined;
     scheduleTimeout: (fn: () => void, delay: number) => number;
-    mountTab?: (element: HTMLElement | Element) => (() => void);
+    mountTab?: (element: HTMLElement | Element, context?: {tabId?: string}) => (() => void);
 }
 
 export interface PluginEntrypointsController {
@@ -83,9 +84,14 @@ export function registerPluginEntrypoints(options: PluginEntrypointsOptions): Pl
     const unmounts = new WeakMap<Element, () => void>();
     plugin.addTab({
         type: TAB_TYPE,
+        /* SiYuan 3.9.1 #22202：原生前进/后退恢复页签内屏幕与台账模块。 */
+        onHistoryRestore(this: Custom, state: unknown, direction?: "back" | "forward") {
+            return restorePanelHistory(this.element, state, direction);
+        },
         init(this: Custom) {
             if (mountTab) {
-                const um = mountTab(this.element);
+                const tabId = (this as unknown as {tab?: {id?: string}}).tab?.id;
+                const um = mountTab(this.element, {tabId});
                 if (um) unmounts.set(this.element, um);
             }
         },

@@ -116,6 +116,7 @@ export function normalizeCycleCost(amount: number, cycle: string | undefined): {
 export function calculateSubscriptionStats(
     rows: AvRow[],
     cols: Record<string, string>,
+    t?: (k: string) => string,
 ): SubscriptionOverviewReport {
     const items: SubscriptionItemStat[] = [];
     const catMap = new Map<string, { monthlyCost: number; annualCost: number; count: number }>();
@@ -131,9 +132,9 @@ export function calculateSubscriptionStats(
             continue;
         }
 
-        const name = cellString(row, cols.name) || "未命名服务";
+        const name = cellString(row, cols.name) || (t ? t("ledger.subscriptionUnnamed") : "Unnamed service");
         const amount = cellNumber(row, cols.amount) ?? 0;
-        const cycle = cellString(row, cols.cycle) || "year";
+        const cycle = cellString(row, cols.cycle) || "month";
         const autoRenew = cellBoolean(row, cols.auto_renew);
         const category = cellString(row, cols.category) || "subscription";
         const seatRole = cellString(row, cols.seat_role);
@@ -210,7 +211,7 @@ export interface SubscriptionStatsDialogOptions {
 export function openSubscriptionStatsDialog(options: SubscriptionStatsDialogOptions): void {
     const { rows, columns, t, DialogCls, showMessageFn } = options;
 
-    const stats = calculateSubscriptionStats(rows, columns);
+    const stats = calculateSubscriptionStats(rows, columns, t);
 
     const dlg = new DialogCls({
         title: t("ledger.subscriptionStats"),
@@ -238,15 +239,15 @@ export function openSubscriptionStatsDialog(options: SubscriptionStatsDialogOpti
 
     const mCard = document.createElement("div");
     mCard.className = "lv-metric-item";
-    mCard.innerHTML = `<span class="lv-caption">${t("ledger.subscriptionMonthly")}</span><b class="lv-num lv-metric-val lv-tx-accent">¥${formatAmount(stats.totalMonthlyCost)}</b><span class="lv-caption">${stats.activeCount} 项在保/在用</span>`;
+    mCard.innerHTML = `<span class="lv-caption">${t("ledger.subscriptionMonthly")}</span><b class="lv-num lv-metric-val lv-tx-accent">¥${formatAmount(stats.totalMonthlyCost)}</b><span class="lv-caption">${t("ledger.subscriptionActiveCount").replace("${n}", String(stats.activeCount))}</span>`;
 
     const aCard = document.createElement("div");
     aCard.className = "lv-metric-item";
-    aCard.innerHTML = `<span class="lv-caption">${t("ledger.subscriptionAnnual")}</span><b class="lv-num lv-metric-val lv-tx-warn">¥${formatAmount(stats.totalAnnualCost)}</b><span class="lv-caption">年化折算</span>`;
+    aCard.innerHTML = `<span class="lv-caption">${t("ledger.subscriptionAnnual")}</span><b class="lv-num lv-metric-val lv-tx-warn">¥${formatAmount(stats.totalAnnualCost)}</b><span class="lv-caption">${t("ledger.subscriptionAnnualNote")}</span>`;
 
     const rCard = document.createElement("div");
     rCard.className = "lv-metric-item";
-    rCard.innerHTML = `<span class="lv-caption">${t("ledger.subscriptionAutoRenew")}</span><b class="lv-num lv-metric-val">${stats.autoRenewRate}%</b><span class="lv-caption">${stats.autoRenewCount} 项自动续费</span>`;
+    rCard.innerHTML = `<span class="lv-caption">${t("ledger.subscriptionAutoRenew")}</span><b class="lv-num lv-metric-val">${stats.autoRenewRate}%</b><span class="lv-caption">${t("ledger.subscriptionAutoRenewCount").replace("${n}", String(stats.autoRenewCount))}</span>`;
 
     metrics.append(mCard, aCard, rCard);
     body.appendChild(metrics);
@@ -262,7 +263,7 @@ export function openSubscriptionStatsDialog(options: SubscriptionStatsDialogOpti
             const item = document.createElement("div");
             item.className = "lv-favor-person-row";
             const catLabel = t(`field.category.opt.${c.category}`) !== `field.category.opt.${c.category}` ? t(`field.category.opt.${c.category}`) : c.category;
-            item.innerHTML = `<span style="font-weight:500">${esc(catLabel)} <span class="lv-caption">(${c.count}项)</span></span><span><b class="lv-num">¥${formatAmount(c.monthlyCost)}</b><span class="lv-caption">/月 (年¥${formatAmount(c.annualCost)})</span></span>`;
+            item.innerHTML = `<span style="font-weight:500">${esc(catLabel)} <span class="lv-caption">(${c.count}${t("ledger.subscriptionItemUnit")})</span></span><span><b class="lv-num">¥${formatAmount(c.monthlyCost)}</b><span class="lv-caption">${t("ledger.subscriptionPerMonthShort")} (${t("ledger.subscriptionAnnualInline").replace("${amount}", formatAmount(c.annualCost))})</span></span>`;
             list.appendChild(item);
         }
         sec.appendChild(list);
@@ -271,12 +272,21 @@ export function openSubscriptionStatsDialog(options: SubscriptionStatsDialogOpti
 
     copyBtn.onclick = async () => {
         const lines = [
-            `【订阅与会员支出统计】`,
-            `月均支出: ¥${formatAmount(stats.totalMonthlyCost)} | 年化折算: ¥${formatAmount(stats.totalAnnualCost)}`,
-            `在用项: ${stats.activeCount} | 自动续费: ${stats.autoRenewCount} (${stats.autoRenewRate}%)`,
+            t("ledger.subscriptionCopyTitle"),
+            t("ledger.subscriptionCopySummary")
+                .replace("${monthly}", formatAmount(stats.totalMonthlyCost))
+                .replace("${annual}", formatAmount(stats.totalAnnualCost)),
+            t("ledger.subscriptionCopyCounts")
+                .replace("${count}", String(stats.activeCount))
+                .replace("${renew}", String(stats.autoRenewCount))
+                .replace("${rate}", String(stats.autoRenewRate)),
         ];
         for (const it of stats.items) {
-            lines.push(`· ${it.name}: ¥${it.rawAmount} (${it.cycle}) -> 月均 ¥${formatAmount(it.monthlyCost)}`);
+            lines.push(t("ledger.subscriptionCopyItem")
+                .replace("${name}", it.name)
+                .replace("${amount}", String(it.rawAmount))
+                .replace("${cycle}", it.cycle)
+                .replace("${monthly}", formatAmount(it.monthlyCost)));
         }
         try {
             await navigator.clipboard.writeText(lines.join("\n"));

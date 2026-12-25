@@ -42,10 +42,10 @@
     {
       "name": "quick-flow",
       "file": "home-quick-flow.js",
-      "bytes": 102170,
-      "gzipBytes": 26270,
-      "sha256": "b4b081824f31b22cfdabcedf0f0e43b0890330bc59b5f2910df3e535617ffdea",
-      "rev": "2026.12.42-b4b081824f31",
+      "bytes": 103930,
+      "gzipBytes": 26838,
+      "sha256": "64ccd5a14a3b1f4577ed46a7fe72a05ca63a12f6cce0f4c223970d8bd6ad3b74",
+      "rev": "2026.12.42-64ccd5a14a3b",
       "entry": "src/core/home-chunks/entries/quick-flow.ts"
     }
   ]

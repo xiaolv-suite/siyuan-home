@@ -138,6 +138,17 @@ async function assertAvAcceptsWrite(avID: string, options?: RequestOptions): Pro
     if (box) await assertNotebookAcceptsWrite(box);
 }
 
+/**
+ * 2026.12.43 Wave 1：上传附件前的加密本准入（目标本 / 载体文档 / AV 载体）。
+ * 必须在 uploadAsset 之前调用，避免明文先落到全局 /assets/siyuan-home/ 后才被拒写。
+ */
+export async function assertAssetUploadTargetAcceptsWrite(plugin: any, ref?: {avId?: string; docId?: string}): Promise<void> {
+    const targetNotebookId = String(plugin?.settings?.targetNotebookId ?? "").trim();
+    if (targetNotebookId) await assertNotebookAcceptsWrite(targetNotebookId);
+    if (ref?.docId) await assertBlockAcceptsWrite(ref.docId);
+    if (ref?.avId) await assertAvAcceptsWrite(ref.avId);
+}
+
 export function getNotebookConf(
     notebook: string,
     options?: RequestOptions,

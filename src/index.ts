@@ -211,9 +211,9 @@ export default class LvHomePlugin extends Plugin {
             setPendingScreen: (s) => { this.pendingScreen = s; },
             getPanelScreenSwitch: () => this.panelScreenSwitch,
             scheduleTimeout: (fn, delay) => this.scheduleTimeout(fn, delay),
-            mountTab: (element) => {
+            mountTab: (element, context) => {
                 void this.triggerDeferredWarmup();
-                const inst = mount(TabPanel, { target: element, props: { plugin: this } });
+                const inst = mount(TabPanel, { target: element, props: { plugin: this, tabId: context?.tabId } });
                 return () => {
                     if (typeof inst === "function") (inst as () => void)();
                     else if (inst) void unmount(inst);

@@ -11,6 +11,7 @@
     import UiIcon from "@/ui/icon.svelte";
     import { memberChips } from "@/core/members";
     import { DEFAULT_LOCATIONS } from "@/core/ledger-view-model";
+    import { numberInputMode } from "@/core/ledger-record-view-model";
     import { getContactsBridge, openContactPicker } from "@/libs/contact-picker";
 
     let {
@@ -24,6 +25,7 @@
         fieldErrors = $bindable({}),
         values = $bindable({}),
         keepContext = $bindable(false),
+        dynamicLocations = [],
         identityPending = false,
         nameEl = $bindable(),
         onSave,
@@ -40,6 +42,7 @@
         fieldErrors: Record<string, string>;
         values: Record<string, any>;
         keepContext: boolean;
+        dynamicLocations?: string[];
         identityPending: boolean;
         nameEl?: HTMLInputElement;
         onSave: (continueAfter: boolean) => void;
@@ -87,6 +90,26 @@
     function applyLocationPreset(key: string, loc: string) {
         values[key] = loc;
         onClearFieldError(key);
+    }
+
+    const locationPresets = $derived.by(() => {
+        const seen = new Set<string>();
+        const out: string[] = [];
+        for (const loc of [...dynamicLocations, ...DEFAULT_LOCATIONS]) {
+            const text = String(loc ?? "").trim();
+            if (!text || seen.has(text)) continue;
+            seen.add(text);
+            out.push(text);
+            if (out.length >= 12) break;
+        }
+        return out;
+    });
+
+    function handleEnterSave(e: KeyboardEvent) {
+        if (e.key !== "Enter" || e.isComposing || e.keyCode === 229) return;
+        if (e.ctrlKey || e.metaKey || e.altKey || saving) return;
+        e.preventDefault();
+        onSave(false);
     }
 
     function handleNameBlur() {
@@ -204,7 +227,7 @@
                 aria-describedby={fieldDescriptionIds(f)}
                 oninput={() => onClearFieldError(f.key)}
                 onblur={handleNameBlur}
-                onkeydown={(e: KeyboardEvent) => { if (e.key === "Enter" && !e.isComposing) onSave(false); }} />
+                onkeydown={handleEnterSave} />
         {:else}
             <label for="lv-cap-{f.key}">{fieldLabel(f)}{#if fieldRequired(f)} <small class="lv-capture-required">{t("capture.required")}</small>{/if}</label>
         {/if}
@@ -215,7 +238,8 @@
                     disabled={saving} required={fieldRequired(f)} aria-invalid={fieldErrors[f.key] ? "true" : undefined} aria-describedby={fieldDescriptionIds(f)}
                     oninput={(event) => { if (!shouldSyncComboboxInput(event)) return; applyFieldInput(f, (event.currentTarget as HTMLInputElement).value); }}
                     oncompositionend={(event) => { if (!shouldSyncComboboxInput(event)) return; applyFieldInput(f, (event.currentTarget as HTMLInputElement).value); }}
-                    onchange={(event) => applyFieldInput(f, (event.currentTarget as HTMLInputElement).value)} />
+                    onchange={(event) => applyFieldInput(f, (event.currentTarget as HTMLInputElement).value)}
+                    onkeydown={handleEnterSave} />
                 <datalist id="lv-cap-choices-{f.key}">
                     {#each f.options ?? [] as opt (opt)}
                         <option value={optionLabel(f.key, opt)}></option>
@@ -239,7 +263,7 @@
                 <button type="button" class="lv-preset-tag" onclick={() => applyDatePreset(f.key, 7)}>{t("capture.presetNextWeek")}</button>
             </div>
         {:else if f.key !== "name" && f.type === "number"}
-            <input id="lv-cap-{f.key}" class="b3-text-field" type="number" inputMode="numeric" min={f.min} max={f.max} step={f.step ?? "any"} placeholder={fieldPlaceholder(f)} bind:value={values[f.key]} disabled={saving} required={fieldRequired(f)} aria-invalid={fieldErrors[f.key] ? "true" : undefined} aria-describedby={fieldDescriptionIds(f)} oninput={() => onClearFieldError(f.key)} />
+            <input id="lv-cap-{f.key}" class="b3-text-field" type="number" inputMode={numberInputMode(f)} min={f.min} max={f.max} step={f.step ?? "any"} placeholder={fieldPlaceholder(f)} bind:value={values[f.key]} disabled={saving} required={fieldRequired(f)} aria-invalid={fieldErrors[f.key] ? "true" : undefined} aria-describedby={fieldDescriptionIds(f)} oninput={() => onClearFieldError(f.key)} onkeydown={handleEnterSave} />
         {:else if f.key !== "name" && f.type === "checkbox"}
             <input id="lv-cap-{f.key}" class="b3-switch" type="checkbox" checked={values[f.key] === true} disabled={saving} required={fieldRequired(f)} aria-invalid={fieldErrors[f.key] ? "true" : undefined} aria-describedby={fieldDescriptionIds(f)} onchange={(event) => { values[f.key] = event.currentTarget.checked; onClearFieldError(f.key); }} />
         {:else if f.key !== "name" && f.type === "mAsset"}
@@ -277,7 +301,7 @@
                 </div>
             {/if}
         {:else if f.key !== "name"}
-            <input id="lv-cap-{f.key}" class="b3-text-field" type={f.type === "url" ? "url" : "text"} placeholder={fieldPlaceholder(f)} bind:value={values[f.key]} disabled={saving} required={fieldRequired(f)} aria-invalid={fieldErrors[f.key] ? "true" : undefined} aria-describedby={fieldDescriptionIds(f)} oninput={() => onClearFieldError(f.key)} />
+            <input id="lv-cap-{f.key}" class="b3-text-field" type={f.type === "url" ? "url" : "text"} placeholder={fieldPlaceholder(f)} bind:value={values[f.key]} disabled={saving} required={fieldRequired(f)} aria-invalid={fieldErrors[f.key] ? "true" : undefined} aria-describedby={fieldDescriptionIds(f)} oninput={() => onClearFieldError(f.key)} onkeydown={handleEnterSave} />
             {#if (f.key === "contact" || (moduleId === "favors" && f.key === "person")) && getContactsBridge()}
                 <button type="button" class="b3-button b3-button--outline lv-btn-text-sm" style="margin-top:4px;align-self:flex-start;" disabled={saving}
                     onclick={() => openContactPicker({ t: (k, v) => { let s = t(k); if (v) for (const [a, b] of Object.entries(v)) s = s.replace(`\${${a}}`, b); return s; }, showMessage }, (snap) => { values[f.key] = snap; onClearFieldError(f.key); })}>
@@ -286,7 +310,7 @@
             {/if}
             {#if f.key === "location" || f.key === "store_place"}
                 <div class="lv-preset-tags">
-                    {#each DEFAULT_LOCATIONS as loc (loc)}
+                    {#each locationPresets as loc (loc)}
                         <button type="button" class="lv-preset-tag" onclick={() => applyLocationPreset(f.key, loc)}>{loc}</button>
                     {/each}
                 </div>

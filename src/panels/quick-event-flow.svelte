@@ -684,7 +684,7 @@
                     id="lv-unit-price"
                     class="b3-text-field"
                     type="number"
-                    inputMode="numeric"
+                    inputMode="decimal"
                     min="0"
                     step="0.01"
                     placeholder={fuelingKind === "fuel" ? t("capture.phUnitPrice") : t("capture.phChargeUnitPrice")}
@@ -701,7 +701,7 @@
                         id="lv-fuel-amount"
                         class="b3-text-field"
                         type="number"
-                        inputMode="numeric"
+                        inputMode="decimal"
                         min="0"
                         step="any"
                         placeholder={t("capture.phAmount")}
@@ -734,7 +734,7 @@
                     id="lv-fuel-liters"
                     class="b3-text-field"
                     type="number"
-                    inputMode="numeric"
+                    inputMode="decimal"
                     min="0"
                     step="any"
                     placeholder={t("capture.phQuantity")}
@@ -836,7 +836,7 @@
         {:else if vitalMetricType === "glucose"}
             <div class="lv-frow">
                 <label for="lv-vital-glu">{t("capture.glucoseVal")} *</label>
-                <input id="lv-vital-glu" class="b3-text-field" type="number" inputMode="numeric" min="0" step="0.1" placeholder={t("capture.phGlucose")} bind:value={vitalGlucose} disabled={saving} onkeydown={onEnter(submitQuickVital)} />
+                <input id="lv-vital-glu" class="b3-text-field" type="number" inputMode="decimal" min="0" step="0.1" placeholder={t("capture.phGlucose")} bind:value={vitalGlucose} disabled={saving} onkeydown={onEnter(submitQuickVital)} />
             </div>
             <div class="lv-frow">
                 <label for="lv-vital-tim">{t("capture.measureTiming")}</label>
@@ -854,12 +854,12 @@
         {:else if vitalMetricType === "weight"}
             <div class="lv-frow">
                 <label for="lv-vital-weight">{t("capture.weightVal")} *</label>
-                <input id="lv-vital-weight" class="b3-text-field" type="number" inputMode="numeric" min="1" max="500" step="0.1" placeholder={t("capture.phWeight")} bind:value={vitalWeight} disabled={saving} onkeydown={onEnter(submitQuickVital)} />
+                <input id="lv-vital-weight" class="b3-text-field" type="number" inputMode="decimal" min="1" max="500" step="0.1" placeholder={t("capture.phWeight")} bind:value={vitalWeight} disabled={saving} onkeydown={onEnter(submitQuickVital)} />
             </div>
         {:else if vitalMetricType === "temp"}
             <div class="lv-frow">
                 <label for="lv-vital-temp">{t("capture.tempVal")} *</label>
-                <input id="lv-vital-temp" class="b3-text-field" type="number" inputMode="numeric" min="30" max="45" step="0.1" placeholder={t("capture.phTemp")} bind:value={vitalTemp} disabled={saving} onkeydown={onEnter(submitQuickVital)} />
+                <input id="lv-vital-temp" class="b3-text-field" type="number" inputMode="decimal" min="30" max="45" step="0.1" placeholder={t("capture.phTemp")} bind:value={vitalTemp} disabled={saving} onkeydown={onEnter(submitQuickVital)} />
             </div>
             {#if tempAssessment}
                 <div class="lv-vital-status-pill" class:is-abnormal={tempAssessment.isAbnormal} class:is-elevated={tempAssessment.level === 'elevated'}>
@@ -930,7 +930,7 @@
         <div class="lv-frow">
             <label for="lv-shop-price">{t("capture.shopPrice")}</label>
             <div class="lv-col-stretch" style="width: 100%;">
-                <input bind:this={priceInputEl} id="lv-shop-price" class="b3-text-field" type="number" inputMode="numeric" min="0" step="any" placeholder={`¥ (${t("capture.optional")})`} bind:value={quickShopPrice} disabled={saving} onkeydown={onEnter(submitQuickShopping)} />
+                <input bind:this={priceInputEl} id="lv-shop-price" class="b3-text-field" type="number" inputMode="decimal" min="0" step="any" placeholder={`¥ (${t("capture.optional")})`} bind:value={quickShopPrice} disabled={saving} onkeydown={onEnter(submitQuickShopping)} />
                 <div class="lv-dt-quick-bar" style="margin-top: 5px; display: flex; flex-wrap: wrap; gap: 5px;">
                     {#each [20, 50, 100, 200, 500] as amt}
                         <button type="button" class="b3-chip lv-dt-chip" class:b3-chip--primary={quickShopPrice === amt} onclick={() => { quickShopPrice = amt; }} disabled={saving}>

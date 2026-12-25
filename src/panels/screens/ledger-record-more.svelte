@@ -3,6 +3,7 @@
     import { memberChips } from "@/core/members";
     import { tagEditor } from "@/core/tag-editor";
     import { canonicalSelectValue, selectDisplayValue, shouldSyncComboboxInput } from "@/core/select-options";
+    import { numberInputMode } from "@/core/ledger-record-view-model";
 
     let {
         form = $bindable(),
@@ -16,6 +17,7 @@
         fieldLabel,
         fieldMetaPlaceholder,
         formFieldError,
+        onFieldEnter,
     }: {
         form: Record<string, any>;
         additionalCols: ColumnDef[];
@@ -28,6 +30,7 @@
         fieldLabel: (k: string) => string;
         fieldMetaPlaceholder: (e: ColumnDef) => string;
         formFieldError: (e: ColumnDef) => string;
+        onFieldEnter?: (event: KeyboardEvent) => void;
     } = $props();
 
     const filledCount = $derived(
@@ -72,6 +75,7 @@
                                     oninput={(event) => { if (!shouldSyncComboboxInput(event)) return; applyFieldInput(e, (event.currentTarget as HTMLInputElement).value); }}
                                     oncompositionend={(event) => { if (!shouldSyncComboboxInput(event)) return; applyFieldInput(e, (event.currentTarget as HTMLInputElement).value); }}
                                     onchange={(event) => applyFieldInput(e, (event.currentTarget as HTMLInputElement).value)}
+                                    onkeydown={onFieldEnter}
                                     disabled={saving || identityPending} aria-invalid={!!formFieldError(e)} aria-describedby={formFieldError(e) ? `lv-new-${e.key}-error` : undefined} />
                                 <datalist id="lv-new-choices-{e.key}">
                                     {#each e.options ?? [] as opt (opt)}
@@ -93,15 +97,15 @@
                         {:else if e.type === "date"}
                             <input id="lv-new-{e.key}" class="b3-text-field" type="date" bind:value={form[e.key]} disabled={saving || identityPending} aria-invalid={!!formFieldError(e)} aria-describedby={formFieldError(e) ? `lv-new-${e.key}-error` : undefined} />
                         {:else if e.type === "number"}
-                            <input id="lv-new-{e.key}" class="b3-text-field" type="number" inputMode="numeric" min={e.min} max={e.max} step={e.step ?? "any"} placeholder={fieldMetaPlaceholder(e)} bind:value={form[e.key]} disabled={saving || identityPending} aria-invalid={!!formFieldError(e)} aria-describedby={formFieldError(e) ? `lv-new-${e.key}-error` : undefined} />
+                            <input id="lv-new-{e.key}" class="b3-text-field" type="number" inputMode={numberInputMode(e)} min={e.min} max={e.max} step={e.step ?? "any"} placeholder={fieldMetaPlaceholder(e)} bind:value={form[e.key]} disabled={saving || identityPending} aria-invalid={!!formFieldError(e)} aria-describedby={formFieldError(e) ? `lv-new-${e.key}-error` : undefined} onkeydown={onFieldEnter} />
                         {:else if e.type === "url"}
-                            <input id="lv-new-{e.key}" class="b3-text-field" type="url" placeholder={fieldMetaPlaceholder(e)} bind:value={form[e.key]} disabled={saving || identityPending} aria-invalid={!!formFieldError(e)} aria-describedby={formFieldError(e) ? `lv-new-${e.key}-error` : undefined} />
+                            <input id="lv-new-{e.key}" class="b3-text-field" type="url" placeholder={fieldMetaPlaceholder(e)} bind:value={form[e.key]} disabled={saving || identityPending} aria-invalid={!!formFieldError(e)} aria-describedby={formFieldError(e) ? `lv-new-${e.key}-error` : undefined} onkeydown={onFieldEnter} />
                         {:else if e.type === "checkbox"}
                             <label class="lv-record-check"><input id="lv-new-{e.key}" type="checkbox" class="b3-switch" bind:checked={form[e.key]} disabled={saving || identityPending} aria-invalid={!!formFieldError(e)} aria-describedby={formFieldError(e) ? `lv-new-${e.key}-error` : undefined} />{fieldLabel(e.key)}{e.required ? " *" : ""}</label>
                         {:else if ["note", "violations", "diagnosis"].includes(e.key)}
                             <textarea id="lv-new-{e.key}" class="b3-text-field lv-record-textarea" rows="3" placeholder={fieldMetaPlaceholder(e)} bind:value={form[e.key]} disabled={saving || identityPending} aria-invalid={!!formFieldError(e)} aria-describedby={formFieldError(e) ? `lv-new-${e.key}-error` : undefined}></textarea>
                         {:else}
-                            <input id="lv-new-{e.key}" class="b3-text-field" type="text" list={columnSuggestions[e.key] ? `lv-datalist-${e.key}` : undefined} placeholder={fieldMetaPlaceholder(e)} bind:value={form[e.key]} disabled={saving || identityPending} aria-invalid={!!formFieldError(e)} aria-describedby={formFieldError(e) ? `lv-new-${e.key}-error` : undefined} />
+                            <input id="lv-new-{e.key}" class="b3-text-field" type="text" list={columnSuggestions[e.key] ? `lv-datalist-${e.key}` : undefined} placeholder={fieldMetaPlaceholder(e)} bind:value={form[e.key]} disabled={saving || identityPending} aria-invalid={!!formFieldError(e)} aria-describedby={formFieldError(e) ? `lv-new-${e.key}-error` : undefined} onkeydown={onFieldEnter} />
                         {/if}
                         {#if formFieldError(e)}<small class="lv-record-field-error" id="lv-new-{e.key}-error" role="alert">{formFieldError(e)}</small>{/if}
                     </div>

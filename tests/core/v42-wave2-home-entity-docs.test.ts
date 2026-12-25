@@ -222,6 +222,12 @@ function createFakeWorkspaceHarness() {
         }
         if (endpoint === "/api/query/sql") {
             const stmt = String(body.stmt ?? "");
+            if (stmt.includes("FROM blocks WHERE id IN (")) {
+                // 2026.12.43 共享底座加密本 gate：批量查块归属，mock 按真实 blocks 索引返回。
+                const ids = [...stmt.matchAll(/'((?:[^']|'')+)'/g)].map((m) => m[1].replace(/''/g, "'"));
+                const rows = ids.map((id) => docs.get(id)).filter((d): d is FakeDoc => Boolean(d)).map((d) => ({ id: d.id, box: d.box }));
+                return { code: 0, data: rows };
+            }
             if (stmt.includes("WHERE id='")) {
                 const m = stmt.match(/WHERE id='([^']+)'/);
                 const id = m?.[1];

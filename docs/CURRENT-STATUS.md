@@ -24,7 +24,8 @@
 ## 下一版本候选（已升版 2026.12.42，发版准备中：未 push、未打 tag）
 
 - tag `v2026.12.41` 之后无功能改动：随 2026.12.42 八仓统一维护补丁做维护性版本同步，仅同步版本号与发布文档基线（无功能、交互、样式、数据模型与预算改动）；整体补丁用于修正发版后 CI 门禁兼容（本仓无源码改动）。
-- 版本与文档已升版 `2026.12.42`；构建、门禁与回填进行中（完成后更新本行）。
+- 版本与文档已升版 `2026.12.42`；本地 Windows 构建（2026-12-25）：`package.zip` **2034231 B** / SHA-256 `4105f930915406614ec68f2bc7c893c25f1feef504f2b62c8a60c5aaa26c8be0`；`package.zip.sha256` 已回填本地真值；`dist/index.js` 1877480 B（gzip 587572 B）、`dist/index.css` 421381 B、`dist/plugin.json` 2443 B（version 2026.12.42）；`check-bundle-budget` PASS（587572 ≤ 656642，硬限 700000）。Linux CI Release 资产字节可能不同，以实际 Release 资产为准。
+- 本地验证记录：`pnpm check`（tsc/svelte-check/i18n/meta/audit）通过；全量 `pnpm test` 2546 passed / 1 skipped（2547 tests）；`verify:loader`、`smoke` 与 `check:meta` 通过。
 
 ## 当前发布版本（2026.12.41，已发布 GitHub Release id `496457413`）
 

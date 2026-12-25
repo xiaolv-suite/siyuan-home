@@ -1,6 +1,6 @@
 # v2026.12.42 · 小驴管家 维护补丁：8 仓统一维护性版本同步，无功能改动（发版说明草稿）
 
-> **草稿说明（2026-12-25）**：本文件顶部为 v2026.12.42 发布说明草稿（本地候选，未发布、未 push、未打 tag）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.41 及更早发布记录保留在下文。
+> **说明（2026-12-25）**：本文件顶部为 v2026.12.42 发布记录（已发布 GitHub Release，release id `496753496`，published `2026-12-25T00:18:38Z`）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.41 及更早发布记录保留在下文。
 
 ## 本版摘要
 
@@ -11,8 +11,8 @@
 ## 验证口径与构建产物
 
 - 验证：`pnpm check`、全量 `pnpm test`、`pnpm build`、`check:bundle` 结果以发版记录/CI 为准。
-- 本地 Windows 构建（2026-12-25，v2026.12.42 发版准备）：`package.zip` **2034231 B** / SHA-256 `4105f930915406614ec68f2bc7c893c25f1feef504f2b62c8a60c5aaa26c8be0`；`package.zip.sha256` 已回填本地真值；`dist/index.js` 1877480 B（gzip 587572 B）、`dist/index.css` 421381 B、`dist/plugin.json` 2443 B（version 2026.12.42）；`check-bundle-budget` PASS（587572 ≤ 656642，硬限 700000）；Linux CI Release 资产字节可能不同，以实际 Release 资产为准。
-- 最终发行资产以 `v2026.12.42` tag 的 GitHub Actions Linux Release 为准；实际 `package.zip` 尺寸/SHA-256 与 sidecar 由发版负责人在 Release 后统一回写。
+- 本地 Windows 构建（2026-12-25，v2026.12.42 发版准备）：`package.zip` **2034231 B** / SHA-256 `4105f930915406614ec68f2bc7c893c25f1feef504f2b62c8a60c5aaa26c8be0`（本地快照留档）；`package.zip.sha256` 已按 Release 实际资产回写；`dist/index.js` 1877480 B（gzip 587572 B）、`dist/index.css` 421381 B、`dist/plugin.json` 2443 B（version 2026.12.42）；`check-bundle-budget` PASS（587572 ≤ 656642，硬限 700000）。
+- Release 实际构建（2026.12.42，GitHub Actions Linux，Release id `496753496`，published `2026-12-25T00:18:38Z`）：`package.zip` **2055849 B** / SHA-256 `4f424f100c0d13774f7a24e707bf428e5b870e494a2c95a067ea16a8f95aad84`（`v2026.12.42` tag CI 实测，已回写 `package.zip.sha256`；Release 资产 `package.zip.sha256` 78 B asset digest `bede5c728e7c7b1b5081410c4dc2beea6070fbe0bfa24544a59783f8820ecb78`；与本地 Windows 快照 2034231 B 字节不同，以实际 Release 资产为准）。
 
 ---
 

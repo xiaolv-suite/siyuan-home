@@ -7,6 +7,7 @@
 - **版本同步**：`package.json` / `plugin.json` 与源码版本常量升至 `2026.12.42`；README、CHANGELOG、发布说明草稿与 `docs/CURRENT-STATUS.md` 同步本版口径。
 - **范围边界**：不改用户 Markdown、预算 JSON、门禁脚本与共享 kit；桌面 1440×900 布局不变。
 - **验证与构建**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`check:bundle` 结果见 `docs/CURRENT-STATUS.md`；构建产物回填另行提交。
+- **发行**：v2026.12.42（GitHub Release id `496753496`，published `2026-12-25T00:18:38Z`）Linux CI `package.zip` **2055849 B** / SHA-256 `4f424f100c0d13774f7a24e707bf428e5b870e494a2c95a067ea16a8f95aad84`；本地 Windows 快照 2034231 B / `4105f930…`（以 Release 资产为准）；`package.zip.sha256` 78 B asset digest `bede5c72…`。
 
 ## v2026.12.41 - 2026-12-25
 

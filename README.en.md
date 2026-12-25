@@ -39,6 +39,7 @@
 - **Docs baseline**: README, CHANGELOG, release-notes draft and `docs/CURRENT-STATUS.md` now describe 2026.12.42.
 - **Scope**: no functional, interaction, styling or data-model changes; budget JSON, release gates and shared kit are untouched.
 - **Verification**: `pnpm check`, full `pnpm test`, `pnpm build` and `check:bundle` results are recorded in `docs/CURRENT-STATUS.md`; build artifacts are backfilled separately.
+- **Release**: v2026.12.42 published as GitHub Release (release id 496753496, published 2026-12-25T00:18:38Z; tag CI Linux `package.zip` 2055849 B / SHA-256 `4f424f100c0d13774f7a24e707bf428e5b870e494a2c95a067ea16a8f95aad84`; local Windows snapshot 2034231 B differs; Release artifact is authoritative; `package.zip.sha256` 78 B asset digest `bede5c72…`).
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>

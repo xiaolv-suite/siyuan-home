@@ -40,6 +40,7 @@
 - **Form polish**: decimal keyboards for money/liters/dose fields, IME-safe Enter submit, learned historical locations in quick capture, keep-context for continued entry (Alt+K), template defaults never overwrite manual input, and certificate scalar columns are validated before save.
 - **Navigation**: #22202 native tab forward/back restores screen, ledger module and scroll position; switching between real-assets and certs returns to the original module, and opening bound docs keeps the tab alive.
 - **Verification**: `pnpm check`, full `pnpm test`, `pnpm build` and `check:bundle` results are recorded in `docs/CURRENT-STATUS.md`; build artifacts are backfilled separately.
+- **Release**: v2026.12.43 published as GitHub Release (release id 496884722, published 2026-12-25T03:24:11Z; tag CI Linux `package.zip` 2064780 B / SHA-256 `2c9d12c6a52c353fa45d2b7339c4deb6a780529004d5d6eada7a29e325fb6bab`; local Windows snapshot 2043087 B differs; Release artifact is authoritative; `package.zip.sha256` 78 B asset digest `8b698f56…`).
 
 
 <details>

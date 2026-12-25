@@ -37,6 +37,7 @@
 - **录入顺手**：金额/升数/剂量等数值列改 decimal 键盘；Enter 提交与中文输入法（isComposing/229）保护；快速录入读取台账历史常用地点；连录支持“保留上下文”（Alt+K）；模板只填空白不覆写手填；证件扩展列纳入保存前校验。
 - **导航**：#22202 原生页签前进/后退恢复屏幕、台账模块与滚动位置，实物资产↔证件切换可返回原模块；打开绑定文档保留页签。
 - **验证**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`check:bundle` 结果见 `docs/CURRENT-STATUS.md`；构建产物回填另行提交。
+- **发行**：v2026.12.43 已发布 GitHub Release（release id 496884722，published 2026-12-25T03:24:11Z，tag CI Linux 实测 `package.zip` 2064780 B / SHA-256 `2c9d12c6a52c353fa45d2b7339c4deb6a780529004d5d6eada7a29e325fb6bab`；本地 Windows 快照 2043087 B 不同，以 Release 为准；`package.zip.sha256` 78 B asset digest `8b698f56…`）。
 
 
 <details>

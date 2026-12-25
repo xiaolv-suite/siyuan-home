@@ -9,6 +9,7 @@
 - **录入顺手**：金额/升数/剂量等小数键盘、Enter 与中文输入法保护、快速录入学习历史常用地点、连录保留上下文（Alt+K）、模板只补空白不覆写手填、证件扩展列校验。
 - **导航**：#22202 原生页签前进/后退恢复屏幕、台账模块与滚动位置，切换实物资产↔证件后可返回原模块。
 - **验证与构建**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`check:bundle` 结果见 `docs/CURRENT-STATUS.md`；构建产物回填另行提交。
+- **发行**：v2026.12.43（GitHub Release id `496884722`，published `2026-12-25T03:24:11Z`）Linux CI `package.zip` **2064780 B** / SHA-256 `2c9d12c6a52c353fa45d2b7339c4deb6a780529004d5d6eada7a29e325fb6bab`；本地 Windows 快照 2043087 B / `cd8c554e…`（以 Release 资产为准）；`package.zip.sha256` 78 B asset digest `8b698f56…`。
 
 ## v2026.12.42 - 2026-12-25
 

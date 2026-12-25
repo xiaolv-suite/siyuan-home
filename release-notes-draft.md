@@ -1,6 +1,6 @@
 # v2026.12.43 · 小驴管家 第一波核心流程打磨：上传前加密本准入、订阅口径修正、录入顺手与原生页签历史（发版说明草稿）
 
-> **草稿说明（2026-12-25）**：本文件顶部为 v2026.12.43 发布说明草稿（本地候选，未发布、未 push、未打 tag）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.42 及更早发布记录保留在下文。
+> **说明（2026-12-25）**：本文件顶部为 v2026.12.43 发布记录（已发布 GitHub Release，release id `496884722`，published `2026-12-25T03:24:11Z`）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.42 及更早发布记录保留在下文。
 
 ## 本版摘要
 
@@ -13,7 +13,8 @@
 ## 验证口径与构建产物
 
 - 验证：`pnpm check`、全量 `pnpm test`、`pnpm build`、`check:bundle` 结果以发版记录/CI 为准。
-- 本地 Windows 构建（2026-12-25，v2026.12.43 发版准备）：`package.zip` **2043087 B** / SHA-256 `cd8c554e9ff10b2151feba053882e9ccc4cae0c0577082e497e9e97edc084ff7`（本地快照留档）；`package.zip.sha256` 已按本地构建回填；`dist/index.js` 1883970 B（gzip 589539 B）、`dist/index.css` 421381 B、`dist/plugin.json` 2443 B（version 2026.12.43）；`check-bundle-budget` PASS（589539 ≤ 656642，ratchet 余 67103 B，硬限 700000）。最终发行资产以 `v2026.12.43` tag 的 GitHub Actions Linux Release 为准。
+- 本地 Windows 构建（2026-12-25，v2026.12.43 发版准备）：`package.zip` **2043087 B** / SHA-256 `cd8c554e9ff10b2151feba053882e9ccc4cae0c0577082e497e9e97edc084ff7`（本地快照留档）；`package.zip.sha256` 已按 Release 实际资产回写；`dist/index.js` 1883970 B（gzip 589539 B）、`dist/index.css` 421381 B、`dist/plugin.json` 2443 B（version 2026.12.43）；`check-bundle-budget` PASS（589539 ≤ 656642，ratchet 余 67103 B，硬限 700000）。
+- Release 实际构建（2026.12.43，GitHub Actions Linux，Release id `496884722`，published `2026-12-25T03:24:11Z`）：`package.zip` **2064780 B** / SHA-256 `2c9d12c6a52c353fa45d2b7339c4deb6a780529004d5d6eada7a29e325fb6bab`（`v2026.12.43` tag CI 实测，已回写 `package.zip.sha256`；Release 资产 `package.zip.sha256` 78 B asset digest `8b698f56143e4dada4d59a31ae43f4ef7ec082a87e70a10ec9b40249a22c927e`；与本地 Windows 快照 2043087 B 字节不同，以实际 Release 资产为准）。
 
 ---
 

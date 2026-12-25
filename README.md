@@ -8,10 +8,10 @@
 
 家庭私有资料沉淀 · 成员中心视角 · 客观规则衍生提醒 · 闭环业务办理
 
-**当前版本：v2026.12.42** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
+**当前版本：v2026.12.43** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.42-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.43-blue)](./CHANGELOG.md)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/官网文档-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License: MIT](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -26,21 +26,23 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.42 · 维护补丁：8 仓统一维护性版本同步，无功能改动）
+## 🚀 本次更新要点（v2026.12.43 · 第一波核心流程打磨：上传前加密本准入、订阅口径修正、录入顺手与原生页签历史）
 
-> 承接上一版。本版为 2026.12.42 八仓统一维护补丁之管家仓维护性版本：无功能、交互、样式、数据模型与预算改动，仅同步版本号、发布文档与当前状态基线；整体补丁用于修正发版后 CI 门禁兼容（本仓无源码改动）。不改用户 Markdown，桌面 1440×900 布局与预算 JSON 不变。
+> 承接上一版。本版为 2026.12.43 第一波核心流程打磨之管家仓：加密本上传附件前准入（避免先传明文到全局 assets 再被拒写）、订阅空周期默认月与中文硬编码 i18n、金额/升数/剂量小数键盘与 Enter/IME 保护/历史地点/连录保留上下文/模板不覆写/证件列校验、自定义页签原生前进后退与模块级历史恢复；不改用户 Markdown、桌面 1440×900 布局与预算 JSON。
 
-### 2026.12.42 本版要点
+### 2026.12.43 本版要点
 
-- **版本同步**：`package.json` / `plugin.json` 与源码版本常量升至 `2026.12.42`。
-- **文档基线**：README、CHANGELOG、发布说明草稿与 `docs/CURRENT-STATUS.md` 同步 2026.12.42 口径。
-- **范围边界**：无功能/交互/样式/数据模型改动；不改预算 JSON、门禁脚本与共享 kit。
+- **加密本上传前准入**：`src/core/siyuan.ts` 新增 `assertAssetUploadTargetAcceptsWrite`；附件抽屉本地/相机上传、台账批量附件与快速记录附件均在 `uploadAsset` 前检查目标本/文档/AV 载体归属，阻断明文先落全局 `/assets/siyuan-home/` 的泄漏/孤儿文件路径。
+- **订阅**：`src/core/subscriptions.ts` 空周期默认由 `year` 改为 `month`（消除 12 倍差价），未命名服务/统计卡/分类行/复制文本全部改 i18n，中英 11 个新键对齐。
+- **录入顺手**：金额/升数/剂量等数值列改 decimal 键盘；Enter 提交与中文输入法（isComposing/229）保护；快速录入读取台账历史常用地点；连录支持“保留上下文”（Alt+K）；模板只填空白不覆写手填；证件扩展列纳入保存前校验。
+- **导航**：#22202 原生页签前进/后退恢复屏幕、台账模块与滚动位置，实物资产↔证件切换可返回原模块；打开绑定文档保留页签。
 - **验证**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`check:bundle` 结果见 `docs/CURRENT-STATUS.md`；构建产物回填另行提交。
-- **发行**：v2026.12.42 已发布 GitHub Release（release id 496753496，published 2026-12-25T00:18:38Z，tag CI Linux 实测 `package.zip` 2055849 B / SHA-256 `4f424f100c0d13774f7a24e707bf428e5b870e494a2c95a067ea16a8f95aad84`；本地 Windows 快照 2034231 B 不同，以 Release 为准；`package.zip.sha256` 78 B asset digest `bede5c72…`）。
+
 
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
 
+- **v2026.12.42**：八仓统一维护补丁：版本号与发布文档基线升至 2026.12.42，无功能、交互、样式、数据模型与预算改动，不改用户 Markdown、预算 JSON 与共享 kit。
 - **v2026.12.41**：八仓统一维护性同步：版本号与发布文档基线升至 2026.12.41，无功能、交互、样式、数据模型与预算改动，不改用户 Markdown、预算 JSON 与共享 kit。
 - **v2026.12.40**：全插件 UI 细节优化专项（管家 P1）：详情「更多」菜单 fixed + 视口 clamp、抽屉页签 ARIA/方向键、台账列宽拖拽可聚焦 separator、快速记录 ARIA 与移动触控；不改用户 Markdown、预算 JSON。
 - **v2026.12.39**：体验二包：成员筛选下快捷记一笔自动归属当前成员并提示、待办「查看」按 moduleId+rowId 一步直达、扫描失败常驻告警与重试、移动端延后菜单抬层；并行全量测试 afterAll 安全超时；不改用户 Markdown 与预算 JSON。

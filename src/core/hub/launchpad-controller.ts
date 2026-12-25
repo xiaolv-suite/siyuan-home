@@ -14,7 +14,7 @@ import { formatUserKernelError } from "@/core/siyuan-transport";
 import { canGuestAccessModule, redactMemberForGuest, redactTextForGuest } from "@/core/guest-redaction";
 import { isHealthPrivacyModule, privacySafeReminderTitle } from "@/core/health-privacy";
 
-const PLUGIN_VERSION = typeof __PLUGIN_VERSION__ !== "undefined" ? __PLUGIN_VERSION__ : "2026.12.42";
+const PLUGIN_VERSION = typeof __PLUGIN_VERSION__ !== "undefined" ? __PLUGIN_VERSION__ : "2026.12.43";
 
 export class LaunchpadController {
     private readonly plugin: any;

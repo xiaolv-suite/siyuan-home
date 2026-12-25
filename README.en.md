@@ -8,10 +8,10 @@
 
 **Private Family Archive · Member-Centric Perspective · Fact-Derived Expiry Reminders · Closed-Loop Action Workflow**
 
-**Current version: v2026.12.42** ｜ [📖 Official Docs](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [简体中文](./README.md) ｜ [Changelog](./CHANGELOG.md)
+**Current version: v2026.12.43** ｜ [📖 Official Docs](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [简体中文](./README.md) ｜ [Changelog](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.42-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.43-blue)](./CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-2%2C530%20passed-brightgreen)](./CHANGELOG.md)
 [![SiYuan](https://img.shields.io/badge/SiYuan-%3E%3D%203.8.4-blue)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
@@ -29,21 +29,23 @@
 
 ---
 
-## 🚀 What's New in v2026.12.42 (Maintenance Patch: Unified 2026.12.42 Release, No Functional Changes)
+## 🚀 What's New in v2026.12.43 (Wave 1 Core UX: Pre-Upload Encrypted Gate, Subscription Fixes, Form Polish and Native Tab History)
 
-> Follows the previous release. This is the Lv Home maintenance version for the unified 2026.12.42 eight-plugin maintenance patch: no functional, interaction, styling, data-model or budget changes; only version numbers, release documentation and the current-status baseline are synchronized. The patch fixes post-release CI gate compatibility in the ecosystem; this repository has no source or behavior changes. User Markdown is unchanged, and desktop 1440×900 layout and budget JSON are untouched.
+> Follows the previous release. The 2026.12.43 Wave 1 core-UX release for Lv Home adds pre-upload encrypted-notebook admission (no plaintext assets leak before the write is rejected), fixes the subscription default cycle to month and localizes subscription copy, polishes numeric decimal keyboards / IME-safe Enter / learned locations / keep-context / template defaults / certificate validation, and wires SiYuan 3.9.1 native tab forward/back history with module restoration; user Markdown, desktop 1440×900 layout and budget JSON are unchanged.
 
-### Highlights in v2026.12.42
+### Highlights in v2026.12.43
 
-- **Version sync**: `package.json` / `plugin.json` and source version fallbacks are bumped to `2026.12.42`.
-- **Docs baseline**: README, CHANGELOG, release-notes draft and `docs/CURRENT-STATUS.md` now describe 2026.12.42.
-- **Scope**: no functional, interaction, styling or data-model changes; budget JSON, release gates and shared kit are untouched.
+- **Pre-upload encrypted gate**: `src/core/siyuan.ts` adds `assertAssetUploadTargetAcceptsWrite`; attachment drawer upload/camera paths, ledger batch attachments and quick-capture attachments all check target notebook/doc/AV ownership before `uploadAsset`, closing the plaintext-to-`/assets/siyuan-home/` leak/orphan path.
+- **Subscriptions**: `src/core/subscriptions.ts` defaults a missing cycle to `month` instead of `year` (12x cost fix), and unnamed service / metric cards / category rows / copy report all move to i18n with 11 aligned zh/en keys.
+- **Form polish**: decimal keyboards for money/liters/dose fields, IME-safe Enter submit, learned historical locations in quick capture, keep-context for continued entry (Alt+K), template defaults never overwrite manual input, and certificate scalar columns are validated before save.
+- **Navigation**: #22202 native tab forward/back restores screen, ledger module and scroll position; switching between real-assets and certs returns to the original module, and opening bound docs keeps the tab alive.
 - **Verification**: `pnpm check`, full `pnpm test`, `pnpm build` and `check:bundle` results are recorded in `docs/CURRENT-STATUS.md`; build artifacts are backfilled separately.
-- **Release**: v2026.12.42 published as GitHub Release (release id 496753496, published 2026-12-25T00:18:38Z; tag CI Linux `package.zip` 2055849 B / SHA-256 `4f424f100c0d13774f7a24e707bf428e5b870e494a2c95a067ea16a8f95aad84`; local Windows snapshot 2034231 B differs; Release artifact is authoritative; `package.zip.sha256` 78 B asset digest `bede5c72…`).
+
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.42**: unified eight-plugin maintenance patch: version numbers and release documentation baseline bumped to 2026.12.42; no functional, interaction, styling, data-model or budget changes; user Markdown, budget JSON and shared kit unchanged.
 - **v2026.12.41**: unified eight-plugin maintenance release: version numbers and release documentation baseline bumped to 2026.12.41; no functional, interaction, styling, data-model or budget changes; user Markdown, budget JSON and shared kit unchanged.
 - **v2026.12.40**: UI detail polish (Lv Home P1): fixed viewport-clamped "More" menu, drawer tab ARIA/arrow-key roving, focusable ledger column-resize separator, quick-capture ARIA and mobile touch targets; user Markdown and budget JSON unchanged.
 - **v2026.12.39**: experience batch 2: quick capture inherits the filtered member with attribution notice, one-step to-do "View" jump with failed-scan warning/retry, mobile reminder "More → Postpone" layering fix, and `afterAll` timeout stability; user Markdown and budget JSON unchanged.

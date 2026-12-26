@@ -2704,7 +2704,7 @@
     padding: 10px 14px;
     background: var(--lv-surface);
     border: 1px solid var(--lv-amber-line, rgba(217, 119, 6, 0.24));
-    border-left: 3px solid var(--lv-amber, #a15c07);
+    border-left: 3px solid var(--lv-amber);
     border-radius: var(--lv-r-inner, 10px);
     box-shadow: none;
   }
@@ -3319,23 +3319,10 @@
       outline-offset: 2px;
     }
   }
-  @media (max-width: 760px) {
-    .lv-tabbar { margin-bottom: 14px; }
-    .lv-hero { margin-top: var(--lv-space-4); padding: 20px; }
-    .lv-hero-art { width: 88px; height: 88px; border-radius: 22px; }
-    .lv-focus { gap: var(--lv-space-3); }
-    .lv-mods, .lv-people, .lv-vehicle-grid { gap: var(--lv-space-3); }
-    .lv-mod { min-height: 124px; padding: var(--lv-space-4); }
-    .lv-rem { padding: 13px 14px 13px 12px; }
-    .lv-hero h1 { font-size: 21px; }
-    // 252 波（对齐原型 760px 分支）：提醒行转网格——图标/标题/日期一行，操作钮换行铺满，
-    // 长标题允许折行；窄窗口与触屏都不再横向溢出
-    .lv-rem { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; gap: var(--lv-space-2) 10px; }
-    .lv-rem .lv-rem-t { min-width: 0; }
-    .lv-rem .lv-rem-t b { white-space: normal; }
-    .lv-rem .lv-rem-ops { position: static; top: auto; right: auto; max-width: 100%; padding: 0; background: transparent; pointer-events: auto; opacity: 1; transform: none; grid-column: 2 / -1; flex-wrap: wrap; }
-    // 窄屏 tabbar：始终保持单行 flex，防止头像胶囊 (.lv-avatar-wrap) 掉入不存在的 tabs 第二行。
+  // 760px 窄屏共用规则（@media 视口断点与 @container lv-home 容器断点共享，差异声明留在各自块内）
+  @mixin lv-home-760 {
     .lv-tabbar {
+      margin-bottom: 14px;
       position: sticky;
       top: 0;
       z-index: var(--lv-z-topbar);
@@ -3345,18 +3332,32 @@
       gap: 8px;
       padding: 8px 12px;
       background: var(--lv-surface);
-      box-shadow: none;
     }
+    .lv-hero { margin-top: var(--lv-space-4); padding: 20px; }
+    .lv-hero-art { width: 88px; height: 88px; border-radius: 22px; }
+    .lv-focus { gap: var(--lv-space-3); }
+    .lv-mods, .lv-people, .lv-vehicle-grid { gap: var(--lv-space-3); }
+    .lv-mod { min-height: 124px; padding: var(--lv-space-4); }
+    .lv-rem { padding: 13px 14px 13px 12px; display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; gap: var(--lv-space-2) 10px; }
+    .lv-rem .lv-rem-t { min-width: 0; }
+    .lv-rem .lv-rem-t b { white-space: normal; }
     .lv-appbrand { min-width: 0; flex: 0 1 auto; }
-    .lv-hubstatus { flex: 0 0 auto; }
+    .lv-hubstatus { flex: 0 0 auto; font-size: 12px; gap: 5px; }
     .lv-tabbar-actions { flex: 0 0 auto; }
     .lv-tabbar > .fn__flex-1 { display: block; min-width: 4px; }
-    .lv-tabbar__title { display: none; }
-    .lv-tabbar__meta { display: none; }
     .lv-appbrand-t span { display: none; }
     .lv-appbrand .lv-logo { width: 30px; height: 30px; font-size: 15px; border-radius: 8px; }
-    .lv-hubstatus { font-size: 12px; gap: 5px; }
     .lv-tabbar-actions .lv-iconbtn { width: 34px; height: 34px; }
+  }
+  @media (max-width: 760px) {
+    @include lv-home-760;
+    .lv-hero h1 { font-size: 21px; }
+    .lv-tabbar { box-shadow: none; }
+    .lv-tabbar__title,
+    .lv-tabbar__meta { display: none; }
+    // 252 波（对齐原型 760px 分支）：提醒行转网格——图标/标题/日期一行，操作钮换行铺满，
+    // 长标题允许折行；窄窗口与触屏都不再横向溢出
+    .lv-rem .lv-rem-ops { position: static; top: auto; right: auto; max-width: 100%; padding: 0; background: transparent; pointer-events: auto; opacity: 1; transform: none; grid-column: 2 / -1; flex-wrap: wrap; }
   }
   // 26.7 超窄屏（<400px）：页签等分收窄
   @media (max-width: 400px) {
@@ -3514,36 +3515,9 @@
   // 顶栏、重点卡和提醒控制区在窄面板中横向溢出。面板自身是 lv-home 容器，
   // 这里补齐和 viewport 断点一致的关键布局。
   @container lv-home (max-width: 760px) {
-    .lv-tabbar { margin-bottom: 14px; }
-    .lv-hero { margin-top: var(--lv-space-4); padding: 20px; }
-    .lv-hero-art { width: 88px; height: 88px; border-radius: 22px; }
-    .lv-focus { gap: var(--lv-space-3); }
-    .lv-mods, .lv-people, .lv-vehicle-grid { gap: var(--lv-space-3); }
-    .lv-mod { min-height: 124px; padding: var(--lv-space-4); }
-    .lv-rem { padding: 13px 14px 13px 12px; }
+    @include lv-home-760;
     .lv-focus { grid-template-columns: 1fr; }
-    .lv-tabbar {
-      position: sticky;
-      top: 0;
-      z-index: var(--lv-z-topbar);
-      display: flex;
-      flex-wrap: nowrap;
-      align-items: center;
-      gap: 8px;
-      padding: 8px 12px;
-      background: var(--lv-surface);
-    }
-    .lv-appbrand { min-width: 0; flex: 0 1 auto; }
-    .lv-hubstatus { flex: 0 0 auto; }
-    .lv-tabbar-actions { flex: 0 0 auto; }
-    .lv-tabbar > .fn__flex-1 { display: block; min-width: 4px; }
-    .lv-appbrand-t span { display: none; }
-    .lv-appbrand .lv-logo { width: 30px; height: 30px; font-size: 15px; border-radius: 8px; }
-    .lv-hubstatus { font-size: 12px; gap: 5px; }
-    .lv-tabbar-actions .lv-iconbtn { width: 34px; height: 34px; }
-    .lv-rem { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; gap: var(--lv-space-2) 10px; }
-    .lv-rem .lv-rem-t { min-width: 0; }
-    .lv-rem .lv-rem-t b { white-space: normal; overflow-wrap: anywhere; flex-wrap: wrap; }
+    .lv-rem .lv-rem-t b { overflow-wrap: anywhere; flex-wrap: wrap; }
     .lv-rem .lv-rem-title-text { white-space: normal; overflow-wrap: anywhere; }
     .lv-rem .lv-rem-ops { position: static; top: auto; right: auto; max-width: 100%; padding: 0; background: transparent; pointer-events: auto; opacity: 1; transform: none; grid-column: 2 / -1; flex-wrap: wrap; }
   }
@@ -5214,6 +5188,7 @@ body.theme--dark .lv-home {
     width: 100%; min-width: 0; border: 1px solid var(--lv-line-strong); background: var(--lv-surface);
     color: var(--lv-tx); border-radius: 7px; padding: 7px 10px; font: 13px/1.35 inherit; outline: none;
     &:focus { border-color: var(--lv-accent); }
+    &:focus-visible { outline: 2px solid var(--lv-accent); outline-offset: 2px; }
     &::placeholder { color: var(--lv-faint); }
     &:disabled { opacity: 0.55; cursor: not-allowed; }
   }

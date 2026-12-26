@@ -1865,7 +1865,7 @@ body.lv-home-sheet-open .lv-mobile-bottom-nav {
     padding: 0;
     border: none;
     background: transparent;
-    color: var(--lv-tx-3, var(--lv-tx-3));
+    color: var(--lv-tx-3, var(--lv-tx-2));
     cursor: pointer;
     user-select: none;
     touch-action: manipulation;
@@ -1876,11 +1876,11 @@ body.lv-home-sheet-open .lv-mobile-bottom-nav {
     }
 
     &.on {
-        color: var(--lv-accent, var(--lv-accent, #10b981));
+        color: var(--lv-accent, var(--lv-info));
         font-weight: 600;
 
         .lv-mob-nav-icon {
-            color: var(--lv-accent, var(--lv-accent, #10b981));
+            color: var(--lv-accent, var(--lv-info));
         }
     }
 }
@@ -1899,7 +1899,7 @@ body.lv-home-sheet-open .lv-mobile-bottom-nav {
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background: var(--lv-amber, #a15c07);
+    background: var(--lv-amber);
     position: absolute;
     top: 1px;
     right: 2px;
@@ -2449,12 +2449,12 @@ body.lv-home-sheet-open .lv-mobile-bottom-nav {
 /* ══════════ 输入框专项：光标 / 占位符 / 自旋钮 / 禁用态（管家弹窗域） ══════════ */
 .lv-home-dialog {
     :is(input[type="text"], input[type="search"], input[type="number"], input[type="time"], input[type="date"], input:not([type]), textarea, .b3-text-field) {
-        caret-color: var(--lv-accent, var(--lv-accent));
+        caret-color: var(--lv-accent);
         min-width: 0;
     }
 
     :is(input, textarea, .b3-text-field)::placeholder {
-        color: var(--lv-tx-3, var(--lv-tx-3));
+        color: var(--lv-tx-3, var(--lv-tx-2));
         opacity: 1;
     }
 

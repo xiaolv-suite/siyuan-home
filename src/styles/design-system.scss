@@ -720,7 +720,7 @@
     gap: 10px;
     margin: 8px 0 12px;
   }
-  // 5. 重点对比块 (深海蓝高质感 Hero 焦点卡)：富色彩饱和度，非死黑，醒目且温润
+  // 5. 重点对比块（Graphite Mist 石墨主卡语义令牌收口；旧深海蓝装饰已移除）
   .lv-bento-card--hero {
     position: relative;
     overflow: hidden;
@@ -729,30 +729,18 @@
     justify-content: space-between;
     padding: 12px 16px;
     min-height: 110px;
-    border: 1px solid rgba(79, 140, 201, 0.35);
-    border-radius: var(--lv-r-2, 10px);
-    background: linear-gradient(135deg, #1e3a5f 0%, #25446c 50%, #193352 100%);
-    color: #ffffff;
-    box-shadow: 0 4px 18px -2px rgba(30, 58, 95, 0.22);
+    border: 1px solid var(--lv-line);
+    border-radius: var(--lv-r-2);
+    background: var(--lv-primary-bg);
+    color: var(--lv-primary-fg);
+    box-shadow: var(--lv-shadow-2);
     cursor: pointer;
     text-align: left;
     transition: transform var(--lv-t-fast) var(--lv-ease-out), border-color var(--lv-t-fast) var(--lv-ease-out), box-shadow var(--lv-t-fast) var(--lv-ease-out);
-    // 6. 图形表达：深海蓝微光氛围
-    &::before {
-      content: "";
-      position: absolute;
-      top: -20px;
-      right: -20px;
-      width: 80px;
-      height: 80px;
-      border-radius: 50%;
-      background: radial-gradient(circle, rgba(94, 234, 212, 0.22) 0%, rgba(59, 130, 246, 0.15) 45%, transparent 70%);
-      pointer-events: none;
-    }
     &:hover {
-      border-color: rgba(147, 197, 253, 0.6);
+      border-color: var(--lv-line-strong);
       transform: translateY(-2px);
-      box-shadow: 0 6px 22px -2px rgba(30, 58, 95, 0.32);
+      box-shadow: var(--lv-shadow-3);
     }
     &:active {
       transform: translateY(0);
@@ -946,7 +934,7 @@
       &:active { transform: translateY(0) scale(.98); } }
     &.sm { min-height: var(--lv-control-sm); height: auto; padding: 0 10px; font-size: 12px; } }
 
-  .lv-iconbtn { width: 36px; height: 36px; min-width: 36px; min-height: var(--lv-control-md); border-radius: 10px; display: grid; place-items: center; background: transparent; cursor: pointer;
+  .lv-iconbtn { width: 36px; height: 36px; min-width: 36px; min-height: 36px; border-radius: var(--lv-r-3); display: grid; place-items: center; background: transparent; cursor: pointer;
     color: var(--lv-tx-2); border: 1px solid transparent; transition: transform var(--lv-t-fast) var(--lv-ease), background var(--lv-t-fast) var(--lv-ease), border-color var(--lv-t-fast) var(--lv-ease), box-shadow var(--lv-t-fast) var(--lv-ease), color var(--lv-t-fast) var(--lv-ease), opacity var(--lv-t-fast) var(--lv-ease);
     &:hover { background: var(--lv-surface-2); color: var(--lv-tx); border-color: var(--lv-line); box-shadow: var(--lv-shadow-1); transform: translateY(-1px); }
     &:active { transform: scale(.95); }
@@ -1665,7 +1653,7 @@
         max-width: 200px;
       }
       // 保证窄屏下关闭操作也有足够的触控面积。
-      .lv-iconbtn { width: 44px; height: 44px; min-width: 44px; min-height: 44px; flex: 0 0 44px; } }
+      .lv-iconbtn { width: 44px; height: 44px; flex: 0 0 44px; } }
     .lv-sheet-body { padding: 20px 22px; display: flex; flex-direction: column; gap: 14px;
       flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--lv-line-strong) transparent; scroll-padding-bottom: 24px; }
     .lv-sheet-foot { display: flex; flex: 0 0 auto; gap: var(--lv-space-2); justify-content: flex-end; padding: 14px 22px;
@@ -2703,9 +2691,9 @@
     margin-bottom: 12px;
     padding: 10px 14px;
     background: var(--lv-surface);
-    border: 1px solid var(--lv-amber-line, rgba(217, 119, 6, 0.24));
+    border: 1px solid var(--lv-amber-line);
     border-left: 3px solid var(--lv-amber);
-    border-radius: var(--lv-r-inner, 10px);
+    border-radius: var(--lv-r-inner);
     box-shadow: none;
   }
 
@@ -3149,7 +3137,7 @@
   .lv-activity-footer { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; color:var(--lv-tx-3); font-size:12px; padding:6px 0;
     :is(div, nav).lv-activity-pagination { display:flex; align-items:center; gap:6px; }
     .lv-activity-page-select { height: 26px; padding: 0 4px; font-size: 12px; line-height: 1; border-radius: var(--lv-r-control); background: var(--lv-surface); cursor: pointer; color: var(--lv-tx-2); }
-    .lv-iconbtn { width:28px; height:28px; }
+    .lv-iconbtn { width:32px; height:32px; }
     .lv-iconbtn:disabled { opacity:.42; cursor:not-allowed; } }
   .lv-activity-state { display:flex; align-items:center; gap:8px; min-height:56px; padding:12px; color:var(--lv-tx-2);
     > span:last-child { margin-left:auto; color:var(--lv-tx-3); } }
@@ -4679,9 +4667,9 @@ body.theme--dark .lv-home {
     width: 96px;
     height: 96px;
     border: 1px solid var(--lv-line);
-    border-radius: var(--lv-r-card, 8px);
+    border-radius: var(--lv-r-card);
     padding: 4px;
-    background: #fff;
+    background: #fff; /* QR 静区需恒白，不随深色主题反转 */
     flex-shrink: 0;
   }
   .lv-domain-sec {
@@ -5069,20 +5057,22 @@ body.theme--dark .lv-home {
     .lv-btn.ghost { justify-content: flex-start; width: 100%; font-size: 12px; min-height: 32px; }
   }
 
-  // 顶部 1px 分割 4 格指标带
+  // 顶部 1px 分割 4 格指标带（统一圆角/发丝分隔，24px 等宽数字 + 清晰焦点环）
   .lv-metric-strip {
     display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
     background: var(--lv-surface); border: 1px solid var(--lv-line);
-    border-radius: 10px; margin-bottom: 14px; overflow: hidden;
+    border-radius: var(--lv-r-card); margin-bottom: 14px; overflow: hidden;
   }
   .lv-metric-cell {
     appearance: none; border: 0; border-right: 1px solid var(--lv-line);
-    background: transparent; text-align: left; padding: 12px 15px; min-width: 0;
+    background: transparent; text-align: left; padding: 12px 15px; min-width: 0; min-height: 44px;
     display: flex; flex-direction: column; cursor: default;
+    transition: background-color .14s var(--lv-ease);
     &:last-child { border-right: 0; }
     &.is-clickable { cursor: pointer; &:hover { background: var(--lv-surface-hover); } }
+    &:focus-visible { outline: 2px solid var(--lv-accent); outline-offset: -2px; }
     span { display: block; font-size: 12px; color: var(--lv-tx-3); }
-    b { display: block; font-size: 20px; font-weight: 650; color: var(--lv-tx); margin: 2px 0; line-height: 1.25; font-variant-numeric: tabular-nums; }
+    b { display: block; font-size: 24px; font-weight: 650; color: var(--lv-tx); margin: 2px 0; line-height: 1.25; font-variant-numeric: tabular-nums; }
     small { display: block; font-size: 12px; color: var(--lv-tx-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   }
 
@@ -5161,7 +5151,7 @@ body.theme--dark .lv-home {
   .lv-pinned-card__top { order: 1; display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%; }
   .lv-pinned-card__top .lv-pill-badge.lv-pinned-card__drill {
     position: relative; z-index: 1;
-    display: inline-flex; align-items: center; justify-content: center; min-height: 24px;
+    display: inline-grid; place-items: center; min-height: 24px;
     appearance: none; border: 0; font-family: inherit; cursor: pointer;
   }
   .lv-pinned-ic {

@@ -9,6 +9,7 @@
 - **共享底座同步**：同步 lv-kit 2026.12.48（`lv-notice-kit.ts` 瘦身 + 动态 `getDoc()` 根治陈旧 `document` 引用；新增 `lv-kernel-mcp.ts` 内核 MCP capability 统一封装并兼容 8 仓 TS5/TS7）。
 - **验证与构建**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`check:bundle` 结果见 `docs/CURRENT-STATUS.md`（本地构建实测值已回填）。
 - **本地构建（2026-12-27）**：`dist/index.js` 1881162 B（gzip 589482 B，棘轮 656,642 B 余 67,160 B，hard 700,000 B 余 110,518 B）、`dist/index.css` 421712 B、`dist/plugin.json` 2443 B（version 2026.12.48）、`package.zip` 2042792 B / SHA-256 `e1017efeb01c5068bbc98a1b88debe82649e7bdbe104cc186dcb2245c17931f6`（`package.zip.sha256` 已按本地构建回填）；`check-bundle-budget` PASS；仅作本地记录，发行校验以 tag 后 CI Release 实际资产为准。
+- **发行**：v2026.12.48（GitHub Release id `499214722`，published `2026-12-27T05:33:14Z`）Linux CI `package.zip` **2064367 B** / SHA-256 `bd8020a5a59c0544b15efdb7701743d3d4490c0c1a4da087485bb16fc7d7ef2b`；本地 Windows 快照 2042792 B / `e1017efe…`（以 Release 资产为准）；`package.zip.sha256` 78 B asset digest `8e6a8603d6146f6b8840d4964287b180070766a6571f56b07ed7d3c1c34c2cdd`。
 
 ## v2026.12.43 - 2026-12-25
 

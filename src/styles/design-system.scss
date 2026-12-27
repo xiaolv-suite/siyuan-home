@@ -2939,7 +2939,7 @@
     .b3-button { min-height: 44px; }
   }
   .lv-member-check { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding-bottom: 1px; color: var(--lv-tx-2); font-size: 12px; white-space: nowrap; cursor: pointer; }
-  .lv-member-editor-actions { grid-column: 1 / -1; justify-content: flex-end; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 36px; position: sticky; bottom: 0; background: var(--lv-surface); padding-top: 8px; padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--lv-line); z-index: 2; }
+  .lv-member-editor-actions { grid-column: 1 / -1; justify-content: flex-end; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 36px; position: sticky; bottom: 0; background: var(--lv-surface); padding-top: 8px; padding-bottom: 8px; border-top: 1px solid var(--lv-line); z-index: 2; }
   @container lv-home (max-width: 680px) {
     .lv-member-editor-fields { grid-template-columns: 1fr; gap: 10px; }
     .lv-member-editor-actions { grid-column: 1 / -1; }
@@ -4219,12 +4219,17 @@
         .lv-search-input {
           width: 100%;
           min-height: 44px !important;
-          padding: 4px 96px 4px 10px !important;
+          padding: 4px 10px !important;
           font-size: 12.5px !important;
+        }
+        &.has-query .lv-search-input {
+          padding-right: 96px !important;
         }
         .lv-search-badge {
           right: 48px;
           max-width: 44px;
+          box-sizing: border-box;
+          padding: 1px 6px;
           overflow: hidden;
           text-overflow: ellipsis;
           white-space: nowrap;

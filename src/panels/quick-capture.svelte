@@ -418,8 +418,10 @@
             if (focusables.length === 0) return;
             const first = focusables[0];
             const last = focusables[focusables.length - 1];
-            if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-            else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+            const active = document.activeElement as HTMLElement | null;
+            const outsideSheet = !active || !sheet.contains(active);
+            if (e.shiftKey && (active === modalEl || outsideSheet || active === first)) { e.preventDefault(); last.focus(); }
+            else if (!e.shiftKey && (active === modalEl || outsideSheet || active === last)) { e.preventDefault(); first.focus(); }
         }
     }
     let triggerElement: HTMLElement | null = null;
@@ -626,7 +628,11 @@
         } finally {
             saving = false;
         }
-        if (refocusName) await tick().then(() => nameEl?.focus());
+        if (refocusName) {
+            await tick();
+            if (isLvHomeMobileViewport()) modalEl?.focus();
+            else nameEl?.focus();
+        }
     }
     function openPendingLedger() {
         const targetModule = pendingModuleId ?? moduleId;

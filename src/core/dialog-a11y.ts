@@ -118,20 +118,6 @@ export function bindDialogA11y(options: DialogA11yOptions): { restoreFocus: () =
     let wasConnected = Boolean(dlg.element?.isConnected);
     let destroyed = false;
     let focusTrap: FocusTrapInstance | null = null;
-    if (trapFocus && canUseLvFocusTrap(dlg.element)) {
-        try {
-            const guardMobileInput = !allowTouchInputFocus && isLvHomeMobileViewport();
-            if (guardMobileInput && dlg.element) dlg.element.tabIndex = -1;
-            focusTrap = createFocusTrap(dlg.element, {
-                initialFocus: guardMobileInput ? dlg.element : null,
-                restoreFocus: false,
-                fallbackToContainer: true,
-            });
-            focusTrap.activate();
-        } catch {
-            focusTrap = null;
-        }
-    }
 
     let parentObserver: MutationObserver | null = null;
     const cleanupListeners = () => {
@@ -178,23 +164,41 @@ export function bindDialogA11y(options: DialogA11yOptions): { restoreFocus: () =
             return;
         }
 
-        if (trapFocus && !focusTrap && e.key === "Tab") {
-            const focusables = Array.from(
-                dlg.element.querySelectorAll<HTMLElement>(
-                    'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-                )
-            ).filter((el) => el.offsetWidth > 0 || el.offsetHeight > 0 || el === document.activeElement);
-
-            if (focusables.length > 0) {
-                const first = focusables[0];
-                const last = focusables[focusables.length - 1];
-
-                if (e.shiftKey && document.activeElement === first) {
+        if (trapFocus && e.key === "Tab") {
+            const activeElement = typeof document !== "undefined" ? (document.activeElement as HTMLElement | null) : null;
+            const elementHasContains = typeof dlg.element?.contains === "function";
+            const outsideElement = !activeElement
+                || (elementHasContains && !dlg.element.contains(activeElement));
+            if (activeElement === dlg.element || outsideElement) {
+                const focusables = Array.from(
+                    dlg.element.querySelectorAll<HTMLElement>(
+                        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+                    )
+                ).filter((el) => el.offsetWidth > 0 || el.offsetHeight > 0 || el === activeElement);
+                if (focusables.length > 0) {
                     e.preventDefault();
-                    last.focus();
-                } else if (!e.shiftKey && document.activeElement === last) {
-                    e.preventDefault();
-                    first.focus();
+                    (e.shiftKey ? focusables[focusables.length - 1] : focusables[0]).focus();
+                    return;
+                }
+            }
+            if (!focusTrap) {
+                const focusables = Array.from(
+                    dlg.element.querySelectorAll<HTMLElement>(
+                        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+                    )
+                ).filter((el) => el.offsetWidth > 0 || el.offsetHeight > 0 || el === activeElement);
+
+                if (focusables.length > 0) {
+                    const first = focusables[0];
+                    const last = focusables[focusables.length - 1];
+
+                    if (e.shiftKey && activeElement === first) {
+                        e.preventDefault();
+                        last.focus();
+                    } else if (!e.shiftKey && activeElement === last) {
+                        e.preventDefault();
+                        first.focus();
+                    }
                 }
             }
         }
@@ -261,7 +265,76 @@ export function bindDialogA11y(options: DialogA11yOptions): { restoreFocus: () =
             }
         } catch { /* soft */ }
     };
+
+    const resolveFocusTarget = (guardMobileInput: boolean): HTMLElement | null => {
+        let target: HTMLElement | null | undefined;
+        if (defaultFocus) {
+            target = typeof defaultFocus === "string"
+                ? dlg.element?.querySelector?.<HTMLElement>(defaultFocus)
+                : defaultFocus;
+        } else {
+            const cancelBtn = dlg.element?.querySelector?.<HTMLElement>(CANCEL_OR_CLOSE_SELECTOR);
+            const fallback = dlg.element?.querySelector?.<HTMLElement>('input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])');
+            target = cancelBtn ?? fallback;
+        }
+        if (guardMobileInput && isTextEntryElement(target)) {
+            let safeTarget: HTMLElement | null = null;
+            try {
+                const candidates = dlg.element?.querySelectorAll?.<HTMLElement>(CANCEL_OR_CLOSE_SELECTOR);
+                if (candidates) {
+                    for (const candidate of Array.from(candidates)) {
+                        if (!candidate || typeof candidate.focus !== "function" || candidate.hasAttribute?.("disabled")) continue;
+                        try {
+                            if (typeof candidate.getClientRects === "function" && candidate.getClientRects().length === 0) continue;
+                            const cs = typeof getComputedStyle === "function" ? getComputedStyle(candidate) : null;
+                            if (cs && (cs.display === "none" || cs.visibility === "hidden")) continue;
+                        } catch { /* soft */ }
+                        safeTarget = candidate;
+                        break;
+                    }
+                } else {
+                    safeTarget = dlg.element?.querySelector?.<HTMLElement>(CANCEL_OR_CLOSE_SELECTOR) ?? null;
+                }
+            } catch {
+                safeTarget = null;
+            }
+            if (safeTarget) {
+                target = safeTarget;
+            } else if (dlg.element) {
+                dlg.element.tabIndex = -1;
+                target = dlg.element;
+            }
+        }
+        return target ?? null;
+    };
+
     normalizeButtons();
+
+    if (trapFocus && canUseLvFocusTrap(dlg.element)) {
+        try {
+            const guardMobileInput = !allowTouchInputFocus && isLvHomeMobileViewport();
+            if (guardMobileInput && dlg.element) dlg.element.tabIndex = -1;
+            // 把解析推迟到 lv-focus-trap 的 16ms 初始聚焦时统一执行，避免其默认“首个可聚焦元素”
+            // 与下方 rAF 目标（取消钮/桌面 defaultFocus）竞态覆盖。
+            const focusProxy = {
+                focus: () => {
+                    try {
+                        const guard = !allowTouchInputFocus && isLvHomeMobileViewport();
+                        if (guard && dlg.element) dlg.element.tabIndex = -1;
+                        resolveFocusTarget(guard)?.focus?.();
+                    } catch { /* soft */ }
+                },
+            } as unknown as HTMLElement;
+            focusTrap = createFocusTrap(dlg.element, {
+                initialFocus: focusProxy,
+                restoreFocus: false,
+                fallbackToContainer: true,
+            });
+            focusTrap.activate();
+        } catch {
+            focusTrap = null;
+        }
+    }
 
     const observer = typeof MutationObserver !== "undefined" && dlg.element instanceof Node
         ? new MutationObserver(() => normalizeButtons())
@@ -293,46 +366,10 @@ export function bindDialogA11y(options: DialogA11yOptions): { restoreFocus: () =
         try {
             attachRemovalObserver();
             normalizeButtons();
-            const guardMobileInput = !allowTouchInputFocus && isLvHomeMobileViewport();
-            let target: HTMLElement | null | undefined;
-            if (defaultFocus) {
-                target = typeof defaultFocus === "string"
-                    ? dlg.element?.querySelector?.<HTMLElement>(defaultFocus)
-                    : defaultFocus;
-            } else {
-                const cancelBtn = dlg.element?.querySelector?.<HTMLElement>(CANCEL_OR_CLOSE_SELECTOR);
-                const fallback = dlg.element?.querySelector?.<HTMLElement>('input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])');
-                target = cancelBtn ?? fallback;
+            if (!focusTrap) {
+                const guardMobileInput = !allowTouchInputFocus && isLvHomeMobileViewport();
+                resolveFocusTarget(guardMobileInput)?.focus?.();
             }
-            if (guardMobileInput && isTextEntryElement(target)) {
-                let safeTarget: HTMLElement | null = null;
-                try {
-                    const candidates = dlg.element?.querySelectorAll?.<HTMLElement>(CANCEL_OR_CLOSE_SELECTOR);
-                    if (candidates) {
-                        for (const candidate of Array.from(candidates)) {
-                            if (!candidate || typeof candidate.focus !== "function" || candidate.hasAttribute?.("disabled")) continue;
-                            try {
-                                if (typeof candidate.getClientRects === "function" && candidate.getClientRects().length === 0) continue;
-                                const cs = typeof getComputedStyle === "function" ? getComputedStyle(candidate) : null;
-                                if (cs && (cs.display === "none" || cs.visibility === "hidden")) continue;
-                            } catch { /* soft */ }
-                            safeTarget = candidate;
-                            break;
-                        }
-                    } else {
-                        safeTarget = dlg.element?.querySelector?.<HTMLElement>(CANCEL_OR_CLOSE_SELECTOR) ?? null;
-                    }
-                } catch {
-                    safeTarget = null;
-                }
-                if (safeTarget) {
-                    target = safeTarget;
-                } else if (dlg.element) {
-                    dlg.element.tabIndex = -1;
-                    target = dlg.element;
-                }
-            }
-            target?.focus?.();
         } catch { /* soft */ }
     });
 

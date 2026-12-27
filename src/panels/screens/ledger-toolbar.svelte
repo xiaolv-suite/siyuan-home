@@ -225,7 +225,7 @@
     {:else if !ref?.avId}
         <button type="button" class="b3-button" onclick={onRebuildLedger}>{t("ledger.rebuild")}</button>
     {:else}
-        <div class="lv-search-box">
+        <div class="lv-search-box" class:has-query={searchText.length > 0}>
             <input bind:this={searchInputEl} class="b3-text-field lv-search-input" type="search" placeholder={t("ledger.search")}
                 aria-label={t("ledger.search")}
                 value={searchText}

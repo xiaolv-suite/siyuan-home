@@ -26,6 +26,7 @@
     import { saveHomeworkBatch, type StudyHomeworkSaveInput } from "@/core/study/study-store";
     import { readStudyHomeworkAll } from "@/core/study/study-read";
     import { handleStudyDialogKeydown } from "@/core/study/study-a11y";
+    import { isLvHomeMobileViewport } from "@/core/dialog-a11y";
     import { setHomeSheetLayer } from "@/core/sheet-layer";
     import { lvSurfaceStack } from "@/libs/lv-notice-kit";
     import StudyReceipt from "./study-receipt.svelte";
@@ -116,8 +117,10 @@
     }
 
     async function focusFirstSubjectIfIdle() {
+        if (isLvHomeMobileViewport()) return;
         if (formEl?.contains(document.activeElement)) return;
         await tick();
+        if (isLvHomeMobileViewport()) return;
         formEl?.querySelector<HTMLElement>("[data-hw-subject]")?.focus();
     }
 
@@ -373,6 +376,10 @@
     });
 
     onMount(() => {
+        if (isLvHomeMobileViewport()) {
+            modalEl?.focus();
+            return;
+        }
         formEl?.querySelector<HTMLElement>("[data-hw-subject]")?.focus();
     });
 </script>

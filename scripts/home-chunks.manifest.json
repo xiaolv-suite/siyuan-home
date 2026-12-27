@@ -24,10 +24,10 @@
     {
       "name": "study",
       "file": "home-study.js",
-      "bytes": 138237,
-      "gzipBytes": 35612,
-      "sha256": "183df8c382976b018f9363569105bae96061c4a34ad3aa9c88cb8cbcf3283cc2",
-      "rev": "2026.12.48-183df8c38297",
+      "bytes": 138353,
+      "gzipBytes": 35648,
+      "sha256": "0e2ee2a0335a7c52124dd77f7f03a6ade5514b728c12c792072e968680f0cdef",
+      "rev": "2026.12.48-0e2ee2a0335a",
       "entry": "src/core/home-chunks/entries/study.ts"
     },
     {
@@ -42,10 +42,10 @@
     {
       "name": "quick-flow",
       "file": "home-quick-flow.js",
-      "bytes": 104005,
-      "gzipBytes": 26865,
-      "sha256": "2fb07caef39625f8b1778b54777e10efe763671ea1c3117ef130fb927dc8e724",
-      "rev": "2026.12.48-2fb07caef396",
+      "bytes": 104087,
+      "gzipBytes": 26908,
+      "sha256": "74d0be25ec2b6a4349a8cf1cf29a2f7a4211e391de03e72db4cb8e7344fe5dec",
+      "rev": "2026.12.48-74d0be25ec2b",
       "entry": "src/core/home-chunks/entries/quick-flow.ts"
     }
   ]

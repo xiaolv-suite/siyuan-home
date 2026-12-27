@@ -67,9 +67,14 @@ function errText(error: unknown): string {
     return String(error);
 }
 
+function stripTrailingHighSurrogate(text: string): string {
+    return text.replace(/[\uD800-\uDBFF]$/, "");
+}
+
 function shortText(value: string, max = 160): string {
     const text = String(value ?? "").replace(/\s+/g, " ").trim();
-    return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+    if (text.length <= max) return stripTrailingHighSurrogate(text);
+    return `${stripTrailingHighSurrogate(text.slice(0, Math.max(0, max - 1)))}…`;
 }
 
 function isMissingStorageError(message: string): boolean {

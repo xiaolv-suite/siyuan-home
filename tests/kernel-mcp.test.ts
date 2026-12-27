@@ -16,6 +16,10 @@ const MOVED_BLOCK = "20261228000004-movedblk";
 const MISSING_BLOCK = "20261228000005-missblk";
 const TRASHED_BLOCK = "20261228000006-trashblk";
 const INJECTION_ROW = "20261228000007-inj' OR 1=1 --";
+const MED_AV_BLOCK = "20261228000100-medblk1";
+const MED_AV_DOC = "20261228000101-meddoc1";
+const HEALTH_AV_BLOCK = "20261228000102-healblk1";
+const HEALTH_AV_DOC = "20261228000103-healdoc1";
 
 const SECRET_WEBHOOK = "https://api.example.invalid/SECRET_WEBHOOK_TOKEN_987654";
 const SECRET_AVATAR = "data:image/png;base64,SECRET_AVATAR_BASE64_CONTENT_AAAA";
@@ -62,8 +66,8 @@ function makeFixture(options: { guest?: boolean; runtimeOverride?: Record<string
             { id: "m4", name: "__proto__", role: "other" },
         ],
         dbRefs: JSON.parse(JSON.stringify({
-            medicine: { notebook: "nb-open", avId: "av-med", avBlockId: "20261228000100-medblk1", docId: "20261228000101-meddoc1" },
-            health: { notebook: "nb-open", avId: "av-health" },
+            medicine: { notebook: "nb-open", avId: "av-med", avBlockId: MED_AV_BLOCK, docId: MED_AV_DOC },
+            health: { notebook: "nb-open", avId: "av-health", avBlockId: HEALTH_AV_BLOCK, docId: HEALTH_AV_DOC },
             assets: { notebook: "nb-closed", avId: "av-assets" },
             address: { notebook: "nb-enc", avId: "av-addr" },
             locked: { notebook: "nb-locked", avId: "av-locked" },
@@ -131,7 +135,7 @@ function makeFixture(options: { guest?: boolean; runtimeOverride?: Record<string
     return { settings, runtime, rowlogs, files };
 }
 
-function makeMock(options: { files?: Record<string, unknown>; notebooks?: any[]; blockBoxes?: Record<string, string>; avRows?: Record<string, number | Error>; notebooksError?: boolean; sqlError?: boolean } = {}) {
+function makeMock(options: { files?: Record<string, unknown>; notebooks?: any[]; blockBoxes?: Record<string, string>; avRows?: Record<string, number | Error | Record<string, unknown>>; notebooksError?: boolean; sqlError?: boolean } = {}) {
     const files = { ...(options.files || {}) };
     const registered: any[] = [];
     const unregistered: string[] = [];
@@ -146,7 +150,7 @@ function makeMock(options: { files?: Record<string, unknown>; notebooks?: any[];
         { id: "nb-locked", state: "Locked" },
         { id: "nb-unlocked", unlocked: true },
     ];
-    const blockBoxes = options.blockBoxes || {
+    const blockBoxes: Record<string, string> = {
         [OPEN_BLOCK]: "nb-open",
         [HEALTH_BLOCK]: "nb-open",
         [MUTED_BLOCK]: "nb-open",
@@ -154,6 +158,11 @@ function makeMock(options: { files?: Record<string, unknown>; notebooks?: any[];
         [MOVED_BLOCK]: "nb-closed",
         [TRASHED_BLOCK]: "nb-open",
         "20261228000008-unknblk": "nb-open",
+        [MED_AV_BLOCK]: "nb-open",
+        [MED_AV_DOC]: "nb-open",
+        [HEALTH_AV_BLOCK]: "nb-open",
+        [HEALTH_AV_DOC]: "nb-open",
+        ...(options.blockBoxes || {}),
     };
     const avRows = options.avRows || { "av-med": 4, "av-health": 7, "av-assets": 3 };
     const respond = (payload: unknown) => ({ ok: true, status: 200, text: async () => JSON.stringify(payload) });
@@ -197,7 +206,10 @@ function makeMock(options: { files?: Record<string, unknown>; notebooks?: any[];
                     const avId = String(payload.id || "");
                     const row = avRows[avId];
                     if (row instanceof Error || row === undefined) return respond({ code: -1, msg: "av read failed" });
-                    return respond({ code: 0, data: { view: { rowCount: row, rows: [{}], columns: [] } } });
+                    if (typeof row === "number") {
+                        return respond({ code: 0, data: { view: { rowCount: row, rows: [{}], columns: [] } } });
+                    }
+                    return respond({ code: 0, data: { view: row } });
                 }
                 return respond({ code: 0, data: null });
             },
@@ -491,8 +503,16 @@ describe("lv_home kernel MCP", () => {
         expect(memos.ok).toBe(true);
         expect(memos.data.total).toBe(1);
         expect("category" in memos.data.memos[0]).toBe(false);
+        expect(memos.data.memos[0].title).toBe("健康提醒（明细已隐藏）");
         expect(memos.data.memos[0].title.includes("13800138000")).toBe(false);
         expectNoSecrets(memos);
+
+        const guestMemberFilter = await call(reg, { action: "list_reminders", memberId: "m1" });
+        expect(guestMemberFilter.ok).toBe(false);
+        expect(guestMemberFilter.error.code).toBe("INVALID_ARGUMENT");
+        const guestCategoryFilter = await call(reg, { action: "list_memos", category: "医疗" });
+        expect(guestCategoryFilter.ok).toBe(false);
+        expect(guestCategoryFilter.error.code).toBe("INVALID_ARGUMENT");
     });
 
     it("原样原型键防护：输入过滤拒绝 __proto__/constructor/prototype，数据侧跳过保留键且不污染原型", async () => {
@@ -647,6 +667,184 @@ describe("lv_home kernel MCP", () => {
         expect(stats.data.memberCount).toBe(3);
     });
 
+    it("H2：cache.reminders 空数组权威不复活；旧回退源过滤 handled/handledYear/handledUntil/snoozed 且坏表 fail-closed", async () => {
+        const base = makeFixture();
+        const rt = base.runtime as any;
+        rt.cache.reminders = [];
+        rt.reminders = [
+            { id: "legacy-1::medicine.expiry", moduleId: "medicine", ruleKey: "expiry", rowId: OPEN_BLOCK, title: "legacy root", dueDate: "2026-12-30", daysLeft: 2, level: "soon" },
+        ];
+        rt.cache.byModule = {
+            medicine: { reminders: [{ id: "legacy-2::medicine.expiry", moduleId: "medicine", ruleKey: "expiry", rowId: OPEN_BLOCK, title: "legacy module", dueDate: "2026-12-30", daysLeft: 2, level: "soon" }] },
+        };
+        const emptyCache = await boot({ files: base.files });
+        const remEmpty = await call(emptyCache.reg, { action: "list_reminders" });
+        expect(remEmpty.ok).toBe(true);
+        expect(remEmpty.data.total).toBe(0);
+        const statsEmpty = await call(emptyCache.reg, { action: "stats" });
+        expect(statsEmpty.data.reminderCount).toBe(0);
+
+        const year = new Date().getFullYear();
+        const fallback = makeFixture();
+        const frt = fallback.runtime as any;
+        delete frt.cache;
+        const makeRem = (id: string, dueDate: string) => ({
+            id, moduleId: "medicine", ruleKey: "expiry", rowId: OPEN_BLOCK, title: id, dueDate, daysLeft: 2, level: "soon",
+        });
+        frt.reminders = [
+            makeRem("r-handled::medicine.expiry", `${year}-12-30`),
+            makeRem("r-year::medicine.expiry", `${year}-12-30`),
+            makeRem("r-until::medicine.expiry", `${year}-12-30`),
+            makeRem("r-snooze::medicine.expiry", `${year}-12-30`),
+            makeRem("r-keep::medicine.expiry", `${year}-12-30`),
+        ];
+        frt.handled = { "r-handled::medicine.expiry": { at: "2026-12-20" } };
+        frt.handledYear = { "r-year::medicine.expiry": year };
+        frt.handledUntil = { "r-until::medicine.expiry": `${year}-12-31` };
+        frt.snoozed = { "r-snooze::medicine.expiry": `${year}-12-31` };
+        const fb = await boot({ files: fallback.files });
+        const remFb = await call(fb.reg, { action: "list_reminders" });
+        expect(remFb.ok).toBe(true);
+        expect(remFb.data.reminders.map((r: any) => r.id)).toEqual(["r-keep::medicine.expiry"]);
+
+        const bad = makeFixture();
+        const brt = bad.runtime as any;
+        delete brt.cache;
+        brt.reminders = [makeRem("r-bad::medicine.expiry", `${year}-12-30`)];
+        brt.handled = "unreadable";
+        const badBoot = await boot({ files: bad.files });
+        const remBad = await call(badBoot.reg, { action: "list_reminders" });
+        expect(remBad.ok).toBe(true);
+        expect(remBad.data.total).toBe(0);
+    });
+
+    it("H3：ledger/rowlogs 复用实时 blocks.box，复核 AV 文档归属；块缺失/SQL 失败 fail-closed + dataPartial", async () => {
+        const { files } = makeFixture();
+        const moved = await boot({ files, blockBoxes: { [HEALTH_AV_BLOCK]: "nb-closed" } });
+        const statsMoved = await call(moved.reg, { action: "stats" });
+        expect(statsMoved.ok).toBe(true);
+        expect(statsMoved.data.ledgerModules).toEqual([{ moduleId: "medicine", rowCount: 4 }]);
+        expect(statsMoved.data.ledgerRowCount).toBe(4);
+        expect(statsMoved.data.dataPartial).toBeUndefined();
+        const avIdsMoved = moved.fetchCalls.filter((c) => c.endpoint === "/api/av/renderAttributeView").map((c) => c.payload.id);
+        expect(avIdsMoved).toEqual(["av-med"]);
+
+        const missing = await boot({ files, blockBoxes: { [HEALTH_AV_BLOCK]: "" } });
+        const statsMissing = await call(missing.reg, { action: "stats" });
+        expect(statsMissing.data.dataPartial).toBe(true);
+        expect(statsMissing.data.ledgerModules).toEqual([{ moduleId: "medicine", rowCount: 4 }]);
+        const avIdsMissing = missing.fetchCalls.filter((c) => c.endpoint === "/api/av/renderAttributeView").map((c) => c.payload.id);
+        expect(avIdsMissing).toEqual(["av-med"]);
+
+        const sqlFail = await boot({ files, sqlError: true });
+        const statsSql = await call(sqlFail.reg, { action: "stats" });
+        expect(statsSql.data.dataPartial).toBe(true);
+        expect(statsSql.data.ledgerRowCount).toBe(0);
+    });
+
+    it("H4/M1/M4/M5/M6：脱敏边界、缺 rowCount、空 runtime/缺 settings、保留键与模块域收回站", async () => {
+        // M1/H4：base64 data URI、+86/0086/横杠/空格手机号、紧贴前缀证件号、邮箱；跨截断边界先脱敏
+        const fixture = makeFixture();
+        const rt = fixture.runtime as any;
+        const sensitive = "+8613800138000 008613800138000 138-0013-8000 138 0013 8000 A110101199001011234 11010119900101123X data:image/png;base64,QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo= a@b.com";
+        rt.memos.push({ id: "memo-sensitive", title: sensitive, dueDate: "2026-12-29", createdAt: "2026-12-20T00:00:00.000Z", category: "普通" });
+        rt.memos.push({ id: "memo-emoji", title: `😀`.repeat(150) + "尾巴", dueDate: "2026-12-29", createdAt: "2026-12-20T00:00:00.000Z", category: "普通" });
+        const b = await boot({ files: fixture.files });
+        const normalMemos = await call(b.reg, { action: "list_memos", limit: 50 });
+        expect(normalMemos.ok).toBe(true);
+        const sensitiveMemo = normalMemos.data.memos.find((m: any) => m.id === "memo-sensitive");
+        expect(sensitiveMemo).toBeTruthy();
+        for (const raw of [
+            "+8613800138000", "8613800138000", "008613800138000", "138-0013-8000", "138 0013 8000",
+            "110101199001011234", "11010119900101123X", "QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo=", "a@b.com",
+        ]) {
+            expect(sensitiveMemo.title.includes(raw), `raw secret leaked: ${raw}`).toBe(false);
+        }
+        expect(sensitiveMemo.title).toContain("+86138****8000");
+        expect(sensitiveMemo.title).toContain("0086138****8000");
+        expect(sensitiveMemo.title).toContain("A11****34");
+        expect(sensitiveMemo.title).toContain("11****3X");
+        expect(sensitiveMemo.title).toContain("[data-uri]");
+        expect(sensitiveMemo.title).toContain("***@b.com");
+        const emojiMemo = normalMemos.data.memos.find((m: any) => m.id === "memo-emoji");
+        expect(emojiMemo.title.length).toBeLessThanOrEqual(200);
+        expect(/[\uD800-\uDBFF]$/.test(emojiMemo.title)).toBe(false);
+        expect(normalMemos.data.memos.find((m: any) => m.id === "memo1").title).not.toBe("健康提醒（明细已隐藏）");
+
+        const shortTransport = createKernelReadonlyTransport({
+            storage: { get: async () => { throw new Error("😀".repeat(100)); } },
+            client: { fetch: async () => { throw new Error("unexpected"); } },
+        } as any);
+        const shortError = await shortTransport.readStorage("x");
+        expect(shortError.status).toBe("error");
+        if (shortError.status === "error") {
+            expect(/[\uD800-\uDBFF]$/.test(shortError.message)).toBe(false);
+            expect(shortError.message.endsWith("…")).toBe(true);
+        }
+
+        // M4：缺 rowCount 且返回满页 -> partial 且不计入；空 rows 才可当 0
+        const m4Missing = await boot({ files: makeFixture().files, avRows: { "av-med": { rows: [{}], columns: [] }, "av-health": 7 } });
+        const s4Missing = await call(m4Missing.reg, { action: "stats" });
+        expect(s4Missing.data.dataPartial).toBe(true);
+        expect(s4Missing.data.ledgerModules).toEqual([{ moduleId: "health", rowCount: 7 }]);
+        expect(s4Missing.data.ledgerRowCount).toBe(7);
+        const m4Empty = await boot({ files: makeFixture().files, avRows: { "av-med": { rows: [], columns: [] }, "av-health": 7 } });
+        const s4Empty = await call(m4Empty.reg, { action: "stats" });
+        expect(s4Empty.data.dataPartial).toBeUndefined();
+        expect(s4Empty.data.ledgerModules).toEqual([{ moduleId: "medicine", rowCount: 0 }, { moduleId: "health", rowCount: 7 }]);
+
+        // M5：0 字节 runtime 按损坏 fail-closed；settings 缺失但有缓存提醒 -> dataPartial
+        const emptyRuntime = makeFixture();
+        emptyRuntime.files["hub-runtime.json"] = "";
+        const er = await boot({ files: emptyRuntime.files });
+        const erStats = await call(er.reg, { action: "stats" });
+        expect(erStats.ok).toBe(true);
+        expect(erStats.data.dataPartial).toBe(true);
+        expect(erStats.data.guestModeActive).toBe(true);
+        for (const action of ["list_reminders", "list_members", "list_memos"]) {
+            const res = await call(er.reg, { action });
+            expect(res.ok).toBe(true);
+            expect(res.data.dataPartial).toBe(true);
+            expect(res.data.guestModeActive).toBe(true);
+        }
+        const missingSettings = makeFixture();
+        delete missingSettings.files["settings.json"];
+        const ms = await boot({ files: missingSettings.files });
+        const msStats = await call(ms.reg, { action: "stats" });
+        expect(msStats.data.dataPartial).toBe(true);
+        const msRem = await call(ms.reg, { action: "list_reminders" });
+        expect(msRem.data.dataPartial).toBe(true);
+        const msMembers = await call(ms.reg, { action: "list_members" });
+        expect(msMembers.data.dataPartial).toBe(true);
+        const msMemos = await call(ms.reg, { action: "list_memos" });
+        expect(msMemos.data.dataPartial).toBe(true);
+
+        // M6：保留键 id 跳过；moduleId 级收回站不跨模块误伤
+        const scoped = makeFixture();
+        const srt = scoped.runtime as any;
+        (scoped.settings.members as any[]).push({ id: "__proto__", name: "坏成员", role: "other" });
+        srt.memos.push({ id: "__proto__", title: "坏备忘", dueDate: "2026-12-29", createdAt: "2026-12-20T00:00:00.000Z" });
+        srt.cache.reminders.push({ id: "__proto__", moduleId: "medicine", ruleKey: "expiry", rowId: OPEN_BLOCK, title: "坏提醒", dueDate: "2026-12-29", daysLeft: 1, level: "overdue" });
+        srt.trash.push({ id: "__proto__", moduleId: "medicine", title: "x", deletedAt: "2026-12-27T00:00:00.000Z", rowSnapshot: {} });
+        srt.trash.push({ id: HEALTH_BLOCK, moduleId: "medicine", title: "x", deletedAt: "2026-12-27T00:00:00.000Z", rowSnapshot: {} });
+        srt.trash.push({ id: OPEN_BLOCK, moduleId: "health", title: "x", deletedAt: "2026-12-27T00:00:00.000Z", rowSnapshot: {} });
+        const sb = await boot({ files: scoped.files });
+        const sStats = await call(sb.reg, { action: "stats" });
+        expect(sStats.data.reminderCount).toBe(2);
+        expect(sStats.data.memberCount).toBe(3);
+        expect(sStats.data.memoCount).toBe(2);
+        const sRem = await call(sb.reg, { action: "list_reminders" });
+        expect(sRem.data.reminders.map((r: any) => r.id).sort()).toEqual([
+            `${OPEN_BLOCK}::medicine.expiry`,
+            `${HEALTH_BLOCK}::health.checkup`,
+        ]);
+        const sMembers = await call(sb.reg, { action: "list_members" });
+        expect(sMembers.data.members.some((m: any) => m.id === "__proto__")).toBe(false);
+        const sMemos = await call(sb.reg, { action: "list_memos" });
+        expect(sMemos.data.memos.some((m: any) => m.id === "__proto__")).toBe(false);
+        expect(({} as any).polluted).toBeUndefined();
+    });
+
     it("dist/kernel.js：goja 静态扫（含 ES2015 降级）与无 DOM 沙箱 vm 冒烟", async () => {
         const kernelPath = path.resolve(process.cwd(), "dist/kernel.js");
         if (!fs.existsSync(kernelPath)) {
@@ -675,6 +873,16 @@ describe("lv_home kernel MCP", () => {
             ["optional chaining", /\?\./],
             ["nullish coalescing", /\?\?/],
             ["optional catch", /\bcatch\s*\{/],
+            ["Intl.", /\bIntl\./],
+            ["TextEncoder", /\bTextEncoder\b/],
+            ["new URL", /\bnew\s+URL\b/],
+            ["bare fetch(", /(^|[^.\w$])fetch\s*\(/],
+            [".flatMap(", /\.flatMap\s*\(/],
+            ["fromEntries", /\bfromEntries\b/],
+            [".matchAll(", /\.matchAll\s*\(/],
+            [".trimStart/.trimEnd", /\.(?:trimStart|trimEnd)\s*\(/],
+            ["allSettled", /\ballSettled\b/],
+            ["BigInt", /\bBigInt\b/],
         ];
         for (const [label, pattern] of forbidden) {
             expect(pattern.test(code), `dist/kernel.js forbidden ${label}`).toBe(false);

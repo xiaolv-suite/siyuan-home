@@ -139,6 +139,16 @@ if (existsSync(kernelPath)) {
         ["optional chaining ?.", /\?\./],
         ["nullish coalescing ??", /\?\?/],
         ["optional catch binding", /\bcatch\s*\{/],
+        ["Intl.", /\bIntl\./],
+        ["TextEncoder", /\bTextEncoder\b/],
+        ["new URL", /\bnew\s+URL\b/],
+        ["bare fetch(", /(^|[^.\w$])fetch\s*\(/],
+        [".flatMap(", /\.flatMap\s*\(/],
+        ["fromEntries", /\bfromEntries\b/],
+        [".matchAll(", /\.matchAll\s*\(/],
+        [".trimStart/.trimEnd", /\.(?:trimStart|trimEnd)\s*\(/],
+        ["allSettled", /\ballSettled\b/],
+        ["BigInt", /\bBigInt\b/],
     ];
     for (const [label, pattern] of forbiddenKernel) {
         if (pattern.test(kernelJs)) errors.push(`kernel.js goja safety: forbidden ${label}`);

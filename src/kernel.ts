@@ -121,6 +121,7 @@ interface MemoLite {
 interface TrashSets {
     ids: Set<string>;
     moduleRows: Set<string>;
+    unscopedIds: Set<string>;
 }
 
 interface RuntimeLite {
@@ -183,10 +184,22 @@ function compareText(left: string, right: string): number {
     return left < right ? -1 : left > right ? 1 : 0;
 }
 
+function stripTrailingHighSurrogate(text: string): string {
+    return text.replace(/[\uD800-\uDBFF]$/, "");
+}
+
 function truncateText(text: string, max: number): string {
     const s = String(text ?? "");
-    if (s.length <= max) return s;
-    return `${s.slice(0, Math.max(0, max - 1))}…`;
+    if (max <= 0) return "";
+    if (s.length <= max) return stripTrailingHighSurrogate(s);
+    return `${stripTrailingHighSurrogate(s.slice(0, Math.max(0, max - 1)))}…`;
+}
+
+function isTrashed(trash: TrashSets, moduleId: string, id: string): boolean {
+    if (!id) return false;
+    if (trash.unscopedIds.has(id)) return true;
+    if (moduleId && trash.moduleRows.has(`${moduleId}\u0000${id}`)) return true;
+    return false;
 }
 
 function isSafeKey(key: string): boolean {
@@ -212,24 +225,45 @@ function maskDigits(value: string): string {
     return `${chars.slice(0, 2).join("")}****${chars.slice(-2).join("")}`;
 }
 
-/** 访客态自由文本脱敏：遮蔽手机号 / 邮箱 / 身份证号 / 证件类长数字。 */
+const DATA_URI_BASE64_RE = /data:[^,\s]+;base64,[A-Za-z0-9+/=_-]+/gi;
+
+function maskPhoneText(raw: string): string {
+    const digits = raw.replace(/[^\d]/g, "");
+    let prefix = "";
+    let mobile = digits;
+    if (digits.length === 15 && digits.indexOf("0086") === 0) {
+        prefix = "0086";
+        mobile = digits.slice(4);
+    } else if (digits.length === 13 && digits.indexOf("86") === 0) {
+        prefix = "86";
+        mobile = digits.slice(2);
+    }
+    if (mobile.length !== 11 || !/^1[3-9]/.test(mobile)) return raw;
+    const plus = raw.charAt(0) === "+" ? "+" : "";
+    const prefixText = prefix ? plus + prefix : "";
+    return prefixText + mobile.slice(0, 3) + "****" + mobile.slice(-4);
+}
+
+/** 访客态自由文本脱敏：遮蔽 base64 data URI / 手机号 / 邮箱 / 身份证号 / 证件类长数字。 */
 function redactGuestText(text: string): string {
     let out = String(text ?? "");
-    out = out.replace(/\b\d{15}(?:\d{2}[0-9Xx])?\b/g, (match) => maskDigits(match));
-    out = out.replace(/\b1[3-9]\d{9}\b/g, (match) => `${match.slice(0, 3)}****${match.slice(-4)}`);
+    out = out.replace(DATA_URI_BASE64_RE, "[data-uri]");
+    out = out.replace(/(^|[^\d])((?:(?:\+|00)?86[\s-]?)?1[3-9](?:[\s-]?\d){9})(?!\d)/g, (_match, lead: string, phone: string) => `${lead}${maskPhoneText(phone)}`);
+    out = out.replace(/(^|[^\d])(\d{17}[0-9Xx]|\d{15})(?!\d)/g, (_match, lead: string, id: string) => `${lead}${maskDigits(id)}`);
     out = out.replace(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, (match) => {
         const at = match.indexOf("@");
         return `***${at >= 0 ? match.slice(at) : ""}`;
     });
-    out = out.replace(/\b\d{16,19}\b/g, (match) => maskDigits(match));
+    out = out.replace(/(^|[^\d])(\d{16,19})(?!\d)/g, (_match, lead: string, digits: string) => `${lead}${maskDigits(digits)}`);
     return out;
 }
 
-/** 自由文本统一净化：密钥/令牌脱敏 + 联系方式/证件号遮蔽 + 有界截断。 */
+/** 自由文本统一净化：先完整脱敏（含 base64/联系方式/证件号/密钥），再按上限截断，避免截断边界漏脱敏。 */
 function sanitizeFreeText(value: unknown, maxLen = MAX_TEXT_LEN): string {
     const raw = asText(value);
     if (!raw) return "";
-    const redacted = redactSensitiveText(raw, 500);
+    const withoutDataUri = raw.replace(DATA_URI_BASE64_RE, "[data-uri]");
+    const redacted = redactSensitiveText(withoutDataUri, withoutDataUri.length + 1);
     const safe = redactGuestText(String(redacted ?? ""));
     return truncateText(safe.replace(/\s+/g, " ").trim(), maxLen);
 }
@@ -244,6 +278,53 @@ function maskDisplayNameForGuest(name: string): string {
 
 function isHealthPrivacyModuleId(moduleId: string): boolean {
     return typeof ownValue(HEALTH_PRIVACY_MODULES as Record<string, unknown>, moduleId) === "string";
+}
+
+/** 访客模式健康/医疗分类备忘的固定脱敏标题（复用 HEALTH_PRIVACY_MODULES 固定文案）。 */
+function guestHealthMemoTitle(category: string): string {
+    const key = String(category ?? "").trim().toLowerCase();
+    if (!key) return "";
+    const healthFixed = ownValue(HEALTH_PRIVACY_MODULES as Record<string, unknown>, "health");
+    const parentingFixed = ownValue(HEALTH_PRIVACY_MODULES as Record<string, unknown>, "parenting");
+    if (key === "parenting" || key.indexOf("parenting") !== -1 || key.indexOf("育儿") !== -1) {
+        return typeof parentingFixed === "string" ? parentingFixed : "";
+    }
+    if (key.indexOf("health") !== -1 || key.indexOf("medical") !== -1 || key.indexOf("medicine") !== -1 || key.indexOf("医疗") !== -1 || key.indexOf("健康") !== -1 || key.indexOf("医药") !== -1) {
+        return typeof healthFixed === "string" ? healthFixed : "";
+    }
+    return "";
+}
+
+type RuntimeMapRead = Record<string, unknown> | null | false;
+
+function readRuntimeRecordMap(value: unknown): RuntimeMapRead {
+    if (value === undefined || value === null) return null;
+    return isRecord(value) ? value : false;
+}
+
+/** 兼容旧版 runtime 回退源（无 cache.reminders 权威列表）时，补做已办/延后过滤，避免已处理提醒复活。 */
+function filterFallbackReminders(reminders: ReminderLite[], raw: Record<string, unknown>): ReminderLite[] {
+    const handled = readRuntimeRecordMap(raw.handled);
+    const handledYear = readRuntimeRecordMap(raw.handledYear);
+    const handledUntil = readRuntimeRecordMap(raw.handledUntil);
+    const snoozed = readRuntimeRecordMap(raw.snoozed);
+    if (handled === false || handledYear === false || handledUntil === false || snoozed === false) return [];
+    const yearNow = String(new Date().getFullYear());
+    return reminders.filter((reminder) => {
+        if (handled && ownValue(handled, reminder.id) !== undefined) return false;
+        if (handledYear && ownValue(handledYear, reminder.id) !== undefined) {
+            const year = ownValue(handledYear, reminder.id);
+            if (typeof year !== "number" && typeof year !== "string") return false;
+            if (String(year) === yearNow && reminder.dueDate.indexOf(yearNow) === 0) return false;
+        }
+        if (handledUntil && ownValue(handledUntil, reminder.id) !== undefined) {
+            const until = ownValue(handledUntil, reminder.id);
+            if (typeof until !== "string" || !until) return false;
+            if (reminder.dueDate <= until) return false;
+        }
+        if (snoozed && ownValue(snoozed, reminder.id) !== undefined) return false;
+        return true;
+    });
 }
 
 function privacySafeReminderTitle(moduleId: string, title: string): string {
@@ -330,7 +411,7 @@ async function loadJsonObjectFile(name: string): Promise<ParsedJsonFile> {
     if (loaded.status === "missing") return { value: null, missing: true, error: false };
     if (loaded.status === "error") return { value: null, missing: false, error: true };
     const text = loaded.text.trim();
-    if (!text) return { value: null, missing: true, error: false };
+    if (!text) return { value: null, missing: false, error: true };
     let parsed: unknown;
     try {
         parsed = JSON.parse(text);
@@ -382,11 +463,11 @@ function parseSettings(raw: Record<string, unknown> | null): SettingsLite {
             if (!isRecord(entry)) continue;
             const id = asText(entry.id).trim();
             const name = asText(entry.name).trim();
-            if (!id || !name || id.length > 128) continue;
+            if (!id || !isSafeKey(id) || !name || id.length > 128) continue;
             const roleRaw = asText(entry.role).trim();
             const member: MemberLite = {
                 id,
-                name: truncateText(name, MAX_NAME_LEN),
+                name: sanitizeFreeText(name, MAX_NAME_LEN),
                 role: MEMBER_ROLES.indexOf(roleRaw) >= 0 ? roleRaw : "other",
             };
             if (/^\d{4}-\d{2}-\d{2}$/.test(asText(entry.birthday))) member.birthday = asText(entry.birthday);
@@ -426,19 +507,22 @@ function normalizeReminder(raw: unknown): ReminderLite | null {
     const dueDate = asText(raw.dueDate).trim();
     const daysLeft = asNumber(raw.daysLeft);
     const level = asText(raw.level).trim();
-    if (!id || !moduleId || !ruleKey || !rowId || !dueDate || daysLeft === null || LEVELS.indexOf(level) === -1) return null;
+    if (!id || !isSafeKey(id) || !moduleId || !ruleKey || !rowId || !dueDate || daysLeft === null || LEVELS.indexOf(level) === -1) return null;
     if (!isSafeKey(moduleId) || moduleId.length > MAX_MODULE_ID_LEN) return null;
     const reminder: ReminderLite = {
         id: truncateText(id, 200),
         moduleId,
         ruleKey: truncateText(ruleKey, 80),
         rowId,
-        title: truncateText(title, 400),
+        title: sanitizeFreeText(title, 400),
         dueDate: truncateText(dueDate, 40),
         daysLeft,
         level,
     };
-    if (typeof raw.memberId === "string" && raw.memberId.trim()) reminder.memberId = raw.memberId.trim().slice(0, MAX_MEMBER_ID_LEN);
+    if (typeof raw.memberId === "string" && raw.memberId.trim()) {
+        const memberId = raw.memberId.trim();
+        if (isSafeKey(memberId)) reminder.memberId = memberId.slice(0, MAX_MEMBER_ID_LEN);
+    }
     if (["oneoff", "recurring", "anniversary", "after"].indexOf(asText(raw.kind)) >= 0) reminder.kind = asText(raw.kind);
     if (typeof raw.cycle === "string" && raw.cycle.trim()) reminder.cycle = raw.cycle.trim().slice(0, 40);
     if (raw.lunar === true) reminder.lunar = true;
@@ -458,7 +542,7 @@ function normalizeReminder(raw: unknown): ReminderLite | null {
         if (n !== null && n >= 0) reminder.snoozeCount = Math.floor(n);
     }
     if (raw.priority === "high" || raw.priority === "medium" || raw.priority === "low") reminder.priority = raw.priority;
-    if (typeof raw.tag === "string" && raw.tag.trim()) reminder.tag = raw.tag.trim().slice(0, 80);
+    if (typeof raw.tag === "string" && raw.tag.trim()) reminder.tag = sanitizeFreeText(raw.tag.trim(), 80);
     return reminder;
 }
 
@@ -468,16 +552,16 @@ function normalizeMemo(raw: unknown): MemoLite | null {
     const title = asText(raw.title);
     const dueDate = asText(raw.dueDate).trim();
     const createdAt = asText(raw.createdAt).trim();
-    if (!id || !dueDate || !createdAt) return null;
+    if (!id || !isSafeKey(id) || !dueDate || !createdAt) return null;
     const memo: MemoLite = {
         id: truncateText(id, 200),
-        title: truncateText(title, 400),
+        title: sanitizeFreeText(title, 400),
         dueDate: truncateText(dueDate, 40),
         createdAt: truncateText(createdAt, 40),
     };
     if (typeof raw.doneAt === "string" && raw.doneAt.trim()) memo.doneAt = raw.doneAt.trim().slice(0, 40);
     if (raw.priority === "high" || raw.priority === "medium" || raw.priority === "low") memo.priority = raw.priority;
-    if (typeof raw.category === "string" && raw.category.trim()) memo.category = raw.category.trim().slice(0, MAX_CATEGORY_LEN);
+    if (typeof raw.category === "string" && raw.category.trim()) memo.category = sanitizeFreeText(raw.category.trim(), MAX_CATEGORY_LEN);
     if (raw.recurrenceAnchor === "due" || raw.recurrenceAnchor === "completion") memo.recurrenceAnchor = raw.recurrenceAnchor;
     if (typeof raw.cycle === "string" && raw.cycle.trim()) memo.cycle = raw.cycle.trim().slice(0, 40);
     if (raw.snoozeCount !== undefined) {
@@ -497,7 +581,7 @@ function collectReminderArray(raw: unknown, sink: ReminderLite[]): void {
 }
 
 function parseRuntime(raw: Record<string, unknown> | null): RuntimeLite {
-    const trash: TrashSets = { ids: new Set(), moduleRows: new Set() };
+    const trash: TrashSets = { ids: new Set(), moduleRows: new Set(), unscopedIds: new Set() };
     const empty: RuntimeLite = {
         guestModeActive: false,
         reminders: [],
@@ -515,39 +599,48 @@ function parseRuntime(raw: Record<string, unknown> | null): RuntimeLite {
             if (!isRecord(entry)) continue;
             const id = asText(entry.id).trim();
             const moduleId = asText(entry.moduleId).trim();
-            if (!id) continue;
+            if (!id || !isSafeKey(id)) continue;
             trash.ids.add(id);
             if (moduleId && isSafeKey(moduleId)) trash.moduleRows.add(`${moduleId}\u0000${id}`);
+            else trash.unscopedIds.add(id);
             count += 1;
         }
     }
 
     const reminders: ReminderLite[] = [];
+    const collectByModule = (byModule: unknown): void => {
+        if (!isRecord(byModule)) return;
+        for (const key of Object.keys(byModule)) {
+            if (reminders.length >= MAX_REMINDERS) break;
+            if (!isSafeKey(key)) continue;
+            const moduleCache = ownValue(byModule, key);
+            if (isRecord(moduleCache)) collectReminderArray(moduleCache.reminders, reminders);
+        }
+    };
+
     const cache = isRecord(raw.cache) ? raw.cache : null;
+    let hasSource = false;
     if (cache) {
         if (Array.isArray(cache.reminders)) {
+            hasSource = true;
             collectReminderArray(cache.reminders, reminders);
         } else if (Array.isArray(cache.derived)) {
+            hasSource = true;
             collectReminderArray(cache.derived, reminders);
         } else if (isRecord(cache.byModule)) {
-            for (const key of Object.keys(cache.byModule)) {
-                if (reminders.length >= MAX_REMINDERS) break;
-                if (!isSafeKey(key)) continue;
-                const moduleCache = ownValue(cache.byModule, key);
-                if (isRecord(moduleCache)) collectReminderArray(moduleCache.reminders, reminders);
-            }
+            hasSource = true;
+            collectByModule(cache.byModule);
         }
     }
-    if (reminders.length === 0) {
+    if (!hasSource) {
         if (Array.isArray(raw.reminders)) collectReminderArray(raw.reminders, reminders);
-        else if (isRecord(raw.cache) && isRecord(raw.cache.byModule)) {
-            for (const key of Object.keys(raw.cache.byModule)) {
-                if (reminders.length >= MAX_REMINDERS) break;
-                if (!isSafeKey(key)) continue;
-                const moduleCache = ownValue(raw.cache.byModule, key);
-                if (isRecord(moduleCache)) collectReminderArray(moduleCache.reminders, reminders);
-            }
-        }
+        else if (cache && isRecord(cache.byModule)) collectByModule(cache.byModule);
+    }
+    const cacheReminderListAuthoritative = Boolean(cache && Array.isArray(cache.reminders));
+    if (!cacheReminderListAuthoritative) {
+        const filteredFallback = filterFallbackReminders(reminders, raw);
+        reminders.length = 0;
+        for (const reminder of filteredFallback) reminders.push(reminder);
     }
 
     const memos: MemoLite[] = [];
@@ -563,7 +656,8 @@ function parseRuntime(raw: Record<string, unknown> | null): RuntimeLite {
     const pinnedMemoIds = new Set<string>();
     if (Array.isArray(raw.pinnedMemoIds)) {
         for (const entry of raw.pinnedMemoIds) {
-            if (typeof entry === "string" && entry.trim()) pinnedMemoIds.add(entry.trim());
+            const id = typeof entry === "string" ? entry.trim() : "";
+            if (id && isSafeKey(id)) pinnedMemoIds.add(id);
             if (pinnedMemoIds.size >= MAX_MEMOS) break;
         }
     }
@@ -613,10 +707,9 @@ function filterReminderCandidates(
     const enabledSet = settings.enabledModules.known ? new Set(settings.enabledModules.ids) : null;
     const guestSet = new Set(GUEST_ALLOWED_MODULES);
     return runtime.reminders.filter((reminder) => {
-        if (runtime.trash.ids.has(reminder.id) || runtime.trash.ids.has(reminder.rowId)) return false;
-        if (runtime.trash.moduleRows.has(`${reminder.moduleId}\u0000${reminder.rowId}`)) return false;
-        if (enabledSet && reminder.moduleId !== "adhoc" && !enabledSet.has(reminder.moduleId)) return false;
-        if (guest && reminder.moduleId !== "adhoc" && !guestSet.has(reminder.moduleId)) return false;
+        if (isTrashed(runtime.trash, reminder.moduleId, reminder.id) || isTrashed(runtime.trash, reminder.moduleId, reminder.rowId)) return false;
+        if (enabledSet && !enabledSet.has(reminder.moduleId)) return false;
+        if (guest && !guestSet.has(reminder.moduleId)) return false;
         if (filters.moduleId && reminder.moduleId !== filters.moduleId) return false;
         if (filters.level && reminder.level !== filters.level) return false;
         if (filters.memberId && reminder.memberId !== filters.memberId) return false;
@@ -685,32 +778,87 @@ async function verifyReminderRows(
     return { reminders: visible, partial };
 }
 
-/** 只读聚合各启用模块的实时台账行数：仅访问可访问笔记本对应的 AV，pageSize=1 复核 rowCount。 */
+interface ResolvedBlockBoxes {
+    boxes: Map<string, string>;
+    failed: boolean;
+}
+
+async function resolveBlockBoxes(blockIds: string[]): Promise<ResolvedBlockBoxes> {
+    const boxes = new Map<string, string>();
+    const unique: string[] = [];
+    const seen = new Set<string>();
+    for (const rawId of blockIds) {
+        const id = asText(rawId).trim();
+        if (!isValidBlockId(id) || seen.has(id)) continue;
+        seen.add(id);
+        unique.push(id);
+    }
+    for (let offset = 0; offset < unique.length; offset += MAX_BLOCK_CHUNK) {
+        const chunk = unique.slice(offset, offset + MAX_BLOCK_CHUNK);
+        const statement = `SELECT id, box FROM blocks WHERE id IN (${chunk.map((id) => sqlQuote(id)).join(",")}) LIMIT ${chunk.length}`;
+        try {
+            const rows = await transport.sqlRows(statement);
+            for (const row of rows) {
+                const id = asText(row.id).trim();
+                const box = asText(row.box).trim();
+                if (id && box) boxes.set(id, box);
+            }
+        } catch {
+            return { boxes: new Map<string, string>(), failed: true };
+        }
+    }
+    return { boxes, failed: false };
+}
+
+/** 只读聚合各启用模块的实时台账行数：live blocks.box 复核块归属 + pageSize=1 复核 rowCount。 */
 async function collectLedgerCounts(settings: SettingsLite, guest: boolean, getAccess: AccessGetter): Promise<LedgerCountsResult> {
     const ledgerModules: Array<{ moduleId: string; rowCount: number }> = [];
     let ledgerRowCount = 0;
     let partial = false;
-    let checked = 0;
     const guestSet = new Set(GUEST_ALLOWED_MODULES);
+    const candidates: Array<{ moduleId: string; ref: DbRefLite; blockId: string }> = [];
     for (const moduleId of effectiveEnabledModuleIds(settings)) {
         if (guest && !guestSet.has(moduleId)) continue;
         const ref = settings.dbRefs.get(moduleId);
-        if (!ref) continue;
-        if (!ref.avId || !ref.notebook) continue;
-        const access = await getAccess();
-        if (access.failed || !access.map) {
+        if (!ref || !ref.avId || !ref.notebook) continue;
+        candidates.push({ moduleId, ref, blockId: asText(ref.avBlockId || ref.docId).trim() });
+    }
+    if (!candidates.length) return { ledgerRowCount, ledgerModules, partial };
+    const access = await getAccess();
+    if (access.failed || !access.map) return { ledgerRowCount, ledgerModules, partial: true };
+    const eligible: Array<{ moduleId: string; ref: DbRefLite; blockId: string }> = [];
+    const blockIds: string[] = [];
+    for (const candidate of candidates) {
+        if (isBlockedNotebook(access.map.get(candidate.ref.notebook))) continue;
+        if (!isValidBlockId(candidate.blockId)) {
             partial = true;
             continue;
         }
-        if (isBlockedNotebook(access.map.get(ref.notebook))) continue;
+        eligible.push(candidate);
+        blockIds.push(candidate.blockId);
+    }
+    if (!eligible.length) return { ledgerRowCount, ledgerModules, partial };
+    const lookup = await resolveBlockBoxes(blockIds);
+    if (lookup.failed) return { ledgerRowCount, ledgerModules, partial: true };
+    let checked = 0;
+    for (const candidate of eligible) {
+        const box = lookup.boxes.get(candidate.blockId);
+        if (!box) {
+            partial = true;
+            continue;
+        }
+        if (isBlockedNotebook(access.map.get(box))) continue;
         if (checked >= MAX_AV_MODULES) {
             partial = true;
             break;
         }
         checked += 1;
-        const payload: Record<string, unknown> = { id: ref.avId, page: 1, pageSize: 1 };
-        const blockID = ref.avBlockId || ref.docId;
-        if (blockID) payload.blockID = blockID;
+        const payload: Record<string, unknown> = {
+            id: candidate.ref.avId,
+            blockID: candidate.blockId,
+            page: 1,
+            pageSize: 1,
+        };
         try {
             const data = await transport.renderAttributeView(payload);
             const view = isRecord(data) && isRecord(data.view) ? data.view : null;
@@ -718,14 +866,14 @@ async function collectLedgerCounts(settings: SettingsLite, guest: boolean, getAc
             if (view) {
                 const count = asNumber(view.rowCount);
                 if (count !== null && count >= 0) rowCount = Math.floor(count);
-                else if (Array.isArray(view.rows)) rowCount = view.rows.length;
+                else if (Array.isArray(view.rows) && view.rows.length === 0) rowCount = 0;
             }
             if (rowCount === null) {
                 partial = true;
                 continue;
             }
             ledgerRowCount += rowCount;
-            ledgerModules.push({ moduleId, rowCount });
+            ledgerModules.push({ moduleId: candidate.moduleId, rowCount });
         } catch {
             partial = true;
         }
@@ -752,19 +900,19 @@ function countRowLogEntries(
         const avId = key.slice(0, sep);
         const rowId = key.slice(sep + 1);
         if (!allowedAvIds.has(avId)) continue;
-        if (runtime.trash.ids.has(rowId)) continue;
-        if (guest) {
-            let allowed = false;
-            for (const moduleId of effectiveEnabledModuleIds(settings)) {
-                if (!guestSet.has(moduleId)) continue;
-                const ref = settings.dbRefs.get(moduleId);
-                if (ref && ref.avId === avId && ref.notebook) {
-                    allowed = true;
-                    break;
-                }
+        let moduleMatched = false;
+        let trashed = false;
+        for (const moduleId of effectiveEnabledModuleIds(settings)) {
+            if (guest && !guestSet.has(moduleId)) continue;
+            const ref = settings.dbRefs.get(moduleId);
+            if (!ref || ref.avId !== avId || !ref.notebook) continue;
+            moduleMatched = true;
+            if (isTrashed(runtime.trash, moduleId, rowId)) {
+                trashed = true;
+                break;
             }
-            if (!allowed) continue;
         }
+        if (!moduleMatched || trashed) continue;
         const log = rowlogs[key];
         if (!isRecord(log)) continue;
         for (const kind of Object.keys(log)) {
@@ -780,22 +928,49 @@ function countRowLogEntries(
     return { count, partial };
 }
 
-function buildAllowedAvIds(
-    settings: SettingsLite,
-    guest: boolean,
-    access: NotebookAccessResult,
-): Set<string> {
+interface AllowedAvIdsResult {
+    allowed: Set<string>;
+    partial: boolean;
+}
+
+async function buildAllowedAvIds(settings: SettingsLite, guest: boolean, getAccess: AccessGetter): Promise<AllowedAvIdsResult> {
     const allowed = new Set<string>();
-    if (!access.map) return allowed;
     const guestSet = new Set(GUEST_ALLOWED_MODULES);
+    const candidates: Array<{ ref: DbRefLite; blockId: string }> = [];
     for (const moduleId of effectiveEnabledModuleIds(settings)) {
         if (guest && !guestSet.has(moduleId)) continue;
         const ref = settings.dbRefs.get(moduleId);
         if (!ref || !ref.avId || !ref.notebook) continue;
-        if (isBlockedNotebook(access.map.get(ref.notebook))) continue;
-        allowed.add(ref.avId);
+        candidates.push({ ref, blockId: asText(ref.avBlockId || ref.docId).trim() });
     }
-    return allowed;
+    if (!candidates.length) return { allowed, partial: false };
+    const access = await getAccess();
+    if (access.failed || !access.map) return { allowed, partial: true };
+    let partial = false;
+    const eligible: Array<{ ref: DbRefLite; blockId: string }> = [];
+    const blockIds: string[] = [];
+    for (const candidate of candidates) {
+        if (isBlockedNotebook(access.map.get(candidate.ref.notebook))) continue;
+        if (!isValidBlockId(candidate.blockId)) {
+            partial = true;
+            continue;
+        }
+        eligible.push(candidate);
+        blockIds.push(candidate.blockId);
+    }
+    if (!eligible.length) return { allowed, partial };
+    const lookup = await resolveBlockBoxes(blockIds);
+    if (lookup.failed) return { allowed: new Set<string>(), partial: true };
+    for (const candidate of eligible) {
+        const box = lookup.boxes.get(candidate.blockId);
+        if (!box) {
+            partial = true;
+            continue;
+        }
+        if (isBlockedNotebook(access.map.get(box))) continue;
+        if (candidate.ref.avId) allowed.add(candidate.ref.avId);
+    }
+    return { allowed, partial };
 }
 
 /* ============================ 只读 action ============================ */
@@ -807,21 +982,13 @@ async function actionStats(input: Record<string, unknown>): Promise<Record<strin
     const rowlogsLoad = await loadJsonObjectFile(ROWLOGS_FILE);
     const settings = parseSettings(settingsLoad.value);
     const runtime = parseRuntime(runtimeLoad.value);
-    let partial = settingsLoad.error || runtimeLoad.error || rowlogsLoad.error;
+    const settingsMissingWithCache = settingsLoad.missing && runtime.reminders.length > 0;
+    let partial = settingsLoad.error || runtimeLoad.error || rowlogsLoad.error || settingsMissingWithCache;
     const guest = runtimeLoad.error ? true : runtime.guestModeActive;
     const guestSet = new Set(GUEST_ALLOWED_MODULES);
     const visibleEnabled = effectiveEnabledModuleIds(settings).filter((moduleId) => !guest || guestSet.has(moduleId));
 
     const getAccess = makeAccessGetter();
-    let access: NotebookAccessResult = { map: null, failed: false };
-    let accessResolved = false;
-    const resolveAccess = async (): Promise<NotebookAccessResult> => {
-        if (!accessResolved) {
-            access = await getAccess();
-            accessResolved = true;
-        }
-        return access;
-    };
 
     const candidates = filterReminderCandidates(settings, runtime, guest, { includeMuted: false });
     const verified = await verifyReminderRows(candidates, settings, getAccess);
@@ -834,14 +1001,14 @@ async function actionStats(input: Record<string, unknown>): Promise<Record<strin
     let activeMemoCount = 0;
     let doneMemoCount = 0;
     for (const memo of runtime.memos) {
-        if (runtime.trash.ids.has(memo.id)) continue;
+        if (isTrashed(runtime.trash, "adhoc", memo.id)) continue;
         if (memo.doneAt) doneMemoCount += 1;
         else activeMemoCount += 1;
     }
 
     let memberCount = 0;
     for (const member of settings.members) {
-        if (runtime.trash.ids.has(member.id)) continue;
+        if (isTrashed(runtime.trash, "members", member.id)) continue;
         memberCount += 1;
     }
 
@@ -849,20 +1016,13 @@ async function actionStats(input: Record<string, unknown>): Promise<Record<strin
     if (ledger.partial) partial = true;
 
     const rowlogs = rowlogsLoad.value;
-    let hasAvRefs = false;
-    for (const moduleId of effectiveEnabledModuleIds(settings)) {
-        const ref = settings.dbRefs.get(moduleId);
-        if (ref && ref.avId && ref.notebook) {
-            hasAvRefs = true;
-            break;
-        }
+    let rowlogResult: { count: number; partial: boolean } = { count: 0, partial: false };
+    if (rowlogs) {
+        const allowedResult = await buildAllowedAvIds(settings, guest, getAccess);
+        if (allowedResult.partial) partial = true;
+        rowlogResult = countRowLogEntries(rowlogs, settings, guest, runtime, allowedResult.allowed);
+        if (rowlogResult.partial) partial = true;
     }
-    let accessState: NotebookAccessResult = { map: null, failed: false };
-    if (rowlogs && hasAvRefs) accessState = await resolveAccess();
-    const allowedAvIds = buildAllowedAvIds(settings, guest, accessState);
-    const rowlogResult = countRowLogEntries(rowlogs, settings, guest, runtime, allowedAvIds);
-    if (rowlogResult.partial) partial = true;
-    if (rowlogs && hasAvRefs && accessState.failed) partial = true;
 
     return {
         enabledModuleCount: visibleEnabled.length,
@@ -882,6 +1042,7 @@ async function actionStats(input: Record<string, unknown>): Promise<Record<strin
 }
 
 async function actionListReminders(input: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const hasMemberIdFilter = input.memberId !== undefined && input.memberId !== null;
     const filters: ReminderFilters = {
         moduleId: readSafeKey(input, "moduleId", MAX_MODULE_ID_LEN),
         level: readOptionalEnum(input, "level", LEVELS),
@@ -893,8 +1054,12 @@ async function actionListReminders(input: Record<string, unknown>): Promise<Reco
     const runtimeLoad = await loadJsonObjectFile(RUNTIME_FILE);
     const settings = parseSettings(settingsLoad.value);
     const runtime = parseRuntime(runtimeLoad.value);
-    let partial = settingsLoad.error || runtimeLoad.error;
+    const settingsMissingWithCache = settingsLoad.missing && runtime.reminders.length > 0;
+    let partial = settingsLoad.error || runtimeLoad.error || settingsMissingWithCache;
     const guest = runtimeLoad.error ? true : runtime.guestModeActive;
+    if (guest && hasMemberIdFilter) {
+        throw new McpToolError("INVALID_ARGUMENT", "访客模式下不可按成员筛选提醒");
+    }
     const getAccess = makeAccessGetter();
     const candidates = filterReminderCandidates(settings, runtime, guest, filters);
     const verified = await verifyReminderRows(candidates, settings, getAccess);
@@ -944,10 +1109,11 @@ async function actionListMembers(input: Record<string, unknown>): Promise<Record
     const runtimeLoad = await loadJsonObjectFile(RUNTIME_FILE);
     const settings = parseSettings(settingsLoad.value);
     const runtime = parseRuntime(runtimeLoad.value);
-    let partial = settingsLoad.error || runtimeLoad.error;
+    const settingsMissingWithCache = settingsLoad.missing && runtime.reminders.length > 0;
+    let partial = settingsLoad.error || runtimeLoad.error || settingsMissingWithCache;
     const guest = runtimeLoad.error ? true : runtime.guestModeActive;
     const filtered = settings.members.filter((member) => {
-        if (runtime.trash.ids.has(member.id)) return false;
+        if (isTrashed(runtime.trash, "members", member.id)) return false;
         if (roleFilter && member.role !== roleFilter) return false;
         return true;
     });
@@ -991,14 +1157,20 @@ async function actionListMembers(input: Record<string, unknown>): Promise<Record
 
 async function actionListMemos(input: Record<string, unknown>): Promise<Record<string, unknown>> {
     const includeDone = readBoolean(input, "includeDone", false);
+    const hasCategoryFilter = input.category !== undefined && input.category !== null;
     const categoryFilter = readSafeKey(input, "category", MAX_CATEGORY_LEN);
     const { limit, offset } = readPaging(input);
+    const settingsLoad = await loadJsonObjectFile(SETTINGS_FILE);
     const runtimeLoad = await loadJsonObjectFile(RUNTIME_FILE);
     const runtime = parseRuntime(runtimeLoad.value);
-    const partial = runtimeLoad.error;
+    const settingsMissingWithCache = settingsLoad.missing && runtime.reminders.length > 0;
+    const partial = runtimeLoad.error || settingsLoad.error || settingsMissingWithCache;
     const guest = runtimeLoad.error ? true : runtime.guestModeActive;
+    if (guest && hasCategoryFilter) {
+        throw new McpToolError("INVALID_ARGUMENT", "访客模式下不可按分类筛选备忘");
+    }
     const filtered = runtime.memos.filter((memo) => {
-        if (runtime.trash.ids.has(memo.id)) return false;
+        if (isTrashed(runtime.trash, "adhoc", memo.id)) return false;
         if (!includeDone && memo.doneAt) return false;
         if (categoryFilter !== null && (memo.category || "") !== categoryFilter) return false;
         return true;
@@ -1007,9 +1179,14 @@ async function actionListMemos(input: Record<string, unknown>): Promise<Record<s
         compareText(a.dueDate, b.dueDate) || compareText(a.createdAt, b.createdAt) || compareText(a.id, b.id),
     );
     const page = sorted.slice(offset, offset + limit).map((memo) => {
+        let title = sanitizeFreeText(memo.title, MAX_TEXT_LEN) || "未命名备忘";
+        if (guest) {
+            const fixed = guestHealthMemoTitle(memo.category || "");
+            if (fixed) title = fixed;
+        }
         const out: Record<string, unknown> = {
             id: memo.id,
-            title: sanitizeFreeText(memo.title, MAX_TEXT_LEN) || "未命名备忘",
+            title,
             dueDate: memo.dueDate,
             createdAt: memo.createdAt,
             done: Boolean(memo.doneAt),

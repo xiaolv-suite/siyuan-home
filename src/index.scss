@@ -547,6 +547,10 @@
             flex-basis: auto;
         }
     }
+    .lv-settings .lv-settings__row--toggle {
+        flex-direction: row-reverse;
+        gap: var(--lv-space-2);
+    }
 }
 
 .lv-settings__footer {
@@ -2688,8 +2692,10 @@ body.lv-home-sheet-open .lv-mobile-bottom-nav {
     .lv-home .lv-modal .lv-capture-sheet .lv-frow .lv-datetime-pair { gap: 4px; }
     .lv-home .lv-modal .lv-capture-sheet .lv-frow .lv-datetime-pair > :is(input, button) { min-height: 44px; height: 44px; }
     .lv-home .lv-modal .lv-capture-sheet .lv-frow .lv-snap-now-btn { padding-inline: 6px; font-size: 12px; }
-    .lv-home .lv-modal .lv-capture-sheet .lv-frow.lv-col-stretch { flex-direction: column; align-items: stretch; gap: 4px; }
-    .lv-home .lv-modal .lv-capture-sheet .lv-frow.lv-col-stretch > :is(label, .lv-frow-label) { flex: 0 0 auto; }
+    .lv-home .lv-modal .lv-capture-sheet .lv-frow.lv-col-stretch,
+    .lv-home .lv-modal .lv-capture-sheet .lv-frow.lv-frow--datetime { flex-direction: column; align-items: stretch; gap: 4px; }
+    .lv-home .lv-modal .lv-capture-sheet .lv-frow:is(.lv-col-stretch, .lv-frow--datetime) > :is(label, .lv-frow-label) { flex: 0 0 auto; }
+    .lv-home .lv-modal .lv-capture-sheet .lv-frow.lv-frow--datetime > .lv-datetime-col { flex: 0 0 auto; }
     .lv-home .lv-modal .lv-capture-sheet .lv-frow.lv-col-stretch > textarea.b3-text-field {
         flex: 1 1 auto; width: 100%; min-height: 72px; height: auto;
     }

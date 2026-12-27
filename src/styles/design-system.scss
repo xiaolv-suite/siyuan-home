@@ -5645,9 +5645,9 @@ body.theme--dark .lv-home-dialog {
     .lv-settings :is(.b3-text-field, .b3-select, input:not([type="checkbox"]):not([type="radio"]), select) { min-height: 44px !important; }
     .b3-switch { width: 44px !important; height: 24px !important; border-radius: 999px !important; }
     .b3-switch::after { left: 11px !important; width: 10px !important; height: 10px !important; }
-    .b3-switch:checked::after { left: 33px !important; width: 12px !important; height: 12px !important; }
+    .b3-switch:checked::after { left: 21px !important; width: 12px !important; height: 12px !important; }
     .b3-switch::before { left: 11px !important; }
-    .b3-switch:checked::before { left: 33px !important; }
+    .b3-switch:checked::before { left: 21px !important; }
     .lv-seg-btn,
     .lv-pin-btn,
     .lv-lib-open-btn { min-height: 44px !important; padding-top: 0; padding-bottom: 0; }
@@ -5852,6 +5852,11 @@ body.theme--dark .lv-home-dialog {
 @container lv-home (max-width: 760px) {
   @include overview-mobile-layout;
   @include overview-touch-targets-44;
+}
+
+/* 桌面窄面板（含 1440 带侧栏 1120 容器）：右区按内容宽度换行，成员项完整可见不再被裁 */
+@container lv-home (min-width: 761px) and (max-width: 1200px) {
+  .lv-home .lv-overview .lv-home-top__right { flex: 1 1 auto; }
 }
 
 @media (max-width: 760px), (pointer: coarse) {

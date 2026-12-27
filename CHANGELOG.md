@@ -1,3 +1,15 @@
+## v2026.12.48 - 2026-12-27
+
+### 第 0 档收尾小包：共享底座瘦身/实时 getDoc/内核 MCP + 管家 UI 现代化与实拍修复（管家）
+
+> 承接 `v2026.12.43`。本版为第 0 档收尾小包统一版本（管家仓）：管家 UI 现代化试点收口（总览四格指标带精修、主卡与图标钮令牌收口、误回退令牌/输入焦点环修复、760px 响应式块抽 `lv-home-760` 共享 mixin）、实拍修复（总览成员筛选换行、快速记录日期时间完整显示、设置开关对齐），同步 lv-kit 2026.12.48 共享底座（`lv-notice-kit.ts` 无损瘦身至 185,051 B、动态 `getDoc()`、`lv-kernel-mcp.ts` 内核 MCP capability 封装）。不改用户 Markdown、桌面 1440×900 布局与预算 JSON。
+
+- **管家 UI 现代化试点**：总览四格指标带 24px 等宽数字/焦点环/hover/44px 触控；主卡与图标钮令牌收口；误回退令牌与输入焦点环修复；760px 响应式块抽 lv-home-760 共享 mixin。
+- **实拍修复**：总览成员筛选换行、快速记录日期时间完整显示、设置开关对齐。
+- **共享底座同步**：同步 lv-kit 2026.12.48（`lv-notice-kit.ts` 瘦身 + 动态 `getDoc()` 根治陈旧 `document` 引用；新增 `lv-kernel-mcp.ts` 内核 MCP capability 统一封装并兼容 8 仓 TS5/TS7）。
+- **验证与构建**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`check:bundle` 结果见 `docs/CURRENT-STATUS.md`（本地构建实测值已回填）。
+- **本地构建（2026-12-27）**：`dist/index.js` 1881162 B（gzip 589482 B，棘轮 656,642 B 余 67,160 B，hard 700,000 B 余 110,518 B）、`dist/index.css` 421712 B、`dist/plugin.json` 2443 B（version 2026.12.48）、`package.zip` 2042792 B / SHA-256 `e1017efeb01c5068bbc98a1b88debe82649e7bdbe104cc186dcb2245c17931f6`（`package.zip.sha256` 已按本地构建回填）；`check-bundle-budget` PASS；仅作本地记录，发行校验以 tag 后 CI Release 实际资产为准。
+
 ## v2026.12.43 - 2026-12-25
 
 ### 2026.12.43 第一波核心流程打磨（管家）

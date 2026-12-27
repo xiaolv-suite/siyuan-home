@@ -8,10 +8,10 @@
 
 家庭私有资料沉淀 · 成员中心视角 · 客观规则衍生提醒 · 闭环业务办理
 
-**当前版本：v2026.12.43** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
+**当前版本：v2026.12.48** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.43-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.48-blue)](./CHANGELOG.md)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/官网文档-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License: MIT](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -26,23 +26,22 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.43 · 第一波核心流程打磨：上传前加密本准入、订阅口径修正、录入顺手与原生页签历史）
+## 🚀 本次更新要点（v2026.12.48 · 共享底座瘦身/实时 getDoc/内核 MCP + 管家 UI 现代化与实拍修复）
 
-> 承接上一版。本版为 2026.12.43 第一波核心流程打磨之管家仓：加密本上传附件前准入（避免先传明文到全局 assets 再被拒写）、订阅空周期默认月与中文硬编码 i18n、金额/升数/剂量小数键盘与 Enter/IME 保护/历史地点/连录保留上下文/模板不覆写/证件列校验、自定义页签原生前进后退与模块级历史恢复；不改用户 Markdown、桌面 1440×900 布局与预算 JSON。
+> 承接 v2026.12.43。本版为第 0 档收尾小包统一版本（管家仓）：管家 UI 现代化试点收口（总览四格指标带 24px 等宽数字/焦点环/hover/44px 触控、主卡与图标钮令牌收口、误回退令牌与输入焦点环修复、760px 响应式块抽 `lv-home-760` 共享 mixin）、实拍修复（总览成员筛选换行、快速记录日期时间完整显示、设置开关对齐），同步 lv-kit 2026.12.48 共享底座（`lv-notice-kit.ts` 无损瘦身至 185,051 B、动态 `getDoc()`、`lv-kernel-mcp.ts` 内核 MCP capability 封装）。不改用户 Markdown、桌面 1440×900 布局与预算 JSON。
 
-### 2026.12.43 本版要点
+### 2026.12.48 本版要点
 
-- **加密本上传前准入**：`src/core/siyuan.ts` 新增 `assertAssetUploadTargetAcceptsWrite`；附件抽屉本地/相机上传、台账批量附件与快速记录附件均在 `uploadAsset` 前检查目标本/文档/AV 载体归属，阻断明文先落全局 `/assets/siyuan-home/` 的泄漏/孤儿文件路径。
-- **订阅**：`src/core/subscriptions.ts` 空周期默认由 `year` 改为 `month`（消除 12 倍差价），未命名服务/统计卡/分类行/复制文本全部改 i18n，中英 11 个新键对齐。
-- **录入顺手**：金额/升数/剂量等数值列改 decimal 键盘；Enter 提交与中文输入法（isComposing/229）保护；快速录入读取台账历史常用地点；连录支持“保留上下文”（Alt+K）；模板只填空白不覆写手填；证件扩展列纳入保存前校验。
-- **导航**：#22202 原生页签前进/后退恢复屏幕、台账模块与滚动位置，实物资产↔证件切换可返回原模块；打开绑定文档保留页签。
-- **验证**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`check:bundle` 结果见 `docs/CURRENT-STATUS.md`；构建产物回填另行提交。
-- **发行**：v2026.12.43 已发布 GitHub Release（release id 496884722，published 2026-12-25T03:24:11Z，tag CI Linux 实测 `package.zip` 2064780 B / SHA-256 `2c9d12c6a52c353fa45d2b7339c4deb6a780529004d5d6eada7a29e325fb6bab`；本地 Windows 快照 2043087 B 不同，以 Release 为准；`package.zip.sha256` 78 B asset digest `8b698f56…`）。
+- **管家 UI 现代化试点**：四格指标带精修（24px 等宽数字、焦点环、hover、44px 触控）、主卡与图标钮令牌收口；修复误回退令牌与输入焦点环，760px 响应式块抽取为 `lv-home-760` 共享 mixin。
+- **实拍修复**：总览成员筛选 Chip 自动换行；快速记录日期时间完整显示；设置开关对齐。
+- **共享底座同步**：同步 lv-kit 2026.12.48（`lv-notice-kit.ts` 瘦身 + 动态 `getDoc()` 根治陈旧 `document` 引用；新增 `lv-kernel-mcp.ts` 内核 MCP capability 统一封装并兼容 8 仓 TS5/TS7）。
+- **验证**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`check:bundle` 结果见 `docs/CURRENT-STATUS.md`；发布资产以 `v2026.12.48` tag CI Release 实际资产为准。
 
 
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
 
+- **v2026.12.43**：第一波核心流程打磨（管家）：加密本上传前准入、订阅空周期默认月与文案 i18n、录入表单小数键盘/IME/历史地点/连录保留上下文/模板不覆写/证件列校验、#22202 原生页签前进后退与模块级历史恢复。
 - **v2026.12.42**：八仓统一维护补丁：版本号与发布文档基线升至 2026.12.42，无功能、交互、样式、数据模型与预算改动，不改用户 Markdown、预算 JSON 与共享 kit。
 - **v2026.12.41**：八仓统一维护性同步：版本号与发布文档基线升至 2026.12.41，无功能、交互、样式、数据模型与预算改动，不改用户 Markdown、预算 JSON 与共享 kit。
 - **v2026.12.40**：全插件 UI 细节优化专项（管家 P1）：详情「更多」菜单 fixed + 视口 clamp、抽屉页签 ARIA/方向键、台账列宽拖拽可聚焦 separator、快速记录 ARIA 与移动触控；不改用户 Markdown、预算 JSON。

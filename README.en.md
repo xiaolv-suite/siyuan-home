@@ -8,10 +8,10 @@
 
 **Private Family Archive · Member-Centric Perspective · Fact-Derived Expiry Reminders · Closed-Loop Action Workflow**
 
-**Current version: v2026.12.43** ｜ [📖 Official Docs](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [简体中文](./README.md) ｜ [Changelog](./CHANGELOG.md)
+**Current version: v2026.12.48** ｜ [📖 Official Docs](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [简体中文](./README.md) ｜ [Changelog](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.43-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.48-blue)](./CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-2%2C530%20passed-brightgreen)](./CHANGELOG.md)
 [![SiYuan](https://img.shields.io/badge/SiYuan-%3E%3D%203.8.4-blue)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
@@ -29,23 +29,22 @@
 
 ---
 
-## 🚀 What's New in v2026.12.43 (Wave 1 Core UX: Pre-Upload Encrypted Gate, Subscription Fixes, Form Polish and Native Tab History)
+## 🚀 What's New in v2026.12.48 (Shared Base Slimming, Live getDoc, Kernel MCP + Lv Home UI Modernization & Visual Fixes)
 
-> Follows the previous release. The 2026.12.43 Wave 1 core-UX release for Lv Home adds pre-upload encrypted-notebook admission (no plaintext assets leak before the write is rejected), fixes the subscription default cycle to month and localizes subscription copy, polishes numeric decimal keyboards / IME-safe Enter / learned locations / keep-context / template defaults / certificate validation, and wires SiYuan 3.9.1 native tab forward/back history with module restoration; user Markdown, desktop 1440×900 layout and budget JSON are unchanged.
+> Follows v2026.12.43. This 2026.12.48 Track 0 close-out release for Lv Home closes the UI modernization pilot (overview four-metric strip with 24px tabular numbers, focus rings, hover and 44px targets; card and icon-button token alignment; regressed-token and input-focus-ring fixes; 760px responsive blocks extracted into the shared `lv-home-760` mixin) and visual fixes (overview member filter wrapping, full quick-capture date/time display and settings switch alignment), and syncs the lv-kit 2026.12.48 shared base (`lv-notice-kit.ts` slimming to 185,051 B, live `getDoc()`, and the `lv-kernel-mcp.ts` kernel MCP capability wrapper). User Markdown, desktop 1440×900 layout and budget JSON remain unchanged.
 
-### Highlights in v2026.12.43
+### Highlights in v2026.12.48
 
-- **Pre-upload encrypted gate**: `src/core/siyuan.ts` adds `assertAssetUploadTargetAcceptsWrite`; attachment drawer upload/camera paths, ledger batch attachments and quick-capture attachments all check target notebook/doc/AV ownership before `uploadAsset`, closing the plaintext-to-`/assets/siyuan-home/` leak/orphan path.
-- **Subscriptions**: `src/core/subscriptions.ts` defaults a missing cycle to `month` instead of `year` (12x cost fix), and unnamed service / metric cards / category rows / copy report all move to i18n with 11 aligned zh/en keys.
-- **Form polish**: decimal keyboards for money/liters/dose fields, IME-safe Enter submit, learned historical locations in quick capture, keep-context for continued entry (Alt+K), template defaults never overwrite manual input, and certificate scalar columns are validated before save.
-- **Navigation**: #22202 native tab forward/back restores screen, ledger module and scroll position; switching between real-assets and certs returns to the original module, and opening bound docs keeps the tab alive.
-- **Verification**: `pnpm check`, full `pnpm test`, `pnpm build` and `check:bundle` results are recorded in `docs/CURRENT-STATUS.md`; build artifacts are backfilled separately.
-- **Release**: v2026.12.43 published as GitHub Release (release id 496884722, published 2026-12-25T03:24:11Z; tag CI Linux `package.zip` 2064780 B / SHA-256 `2c9d12c6a52c353fa45d2b7339c4deb6a780529004d5d6eada7a29e325fb6bab`; local Windows snapshot 2043087 B differs; Release artifact is authoritative; `package.zip.sha256` 78 B asset digest `8b698f56…`).
+- **Lv Home UI modernization pilot**: refined four-metric strip (24px tabular numbers, focus ring, hover, 44px targets), card and icon-button token alignment; fixed regressed tokens and input focus rings, extracted 760px responsive blocks into the shared `lv-home-760` mixin.
+- **Visual fixes**: overview member filter chips wrap cleanly; quick-capture date/time displays in full; settings switches align.
+- **Shared base sync**: syncs lv-kit 2026.12.48 (`lv-notice-kit.ts` slimming + live `getDoc()` removing stale `document` snapshots; new `lv-kernel-mcp.ts` kernel MCP capability wrapper compatible with TS5/TS7 across all 8 repos).
+- **Verification**: `pnpm check`, full `pnpm test`, `pnpm build` and `check:bundle` results are recorded in `docs/CURRENT-STATUS.md`; release artifacts follow the actual `v2026.12.48` tag CI Release assets.
 
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.43**: Wave 1 core-flow polish (Lv Home): pre-upload encrypted-notebook admission, subscription default month and copy i18n, form decimal keyboards/IME/learned locations/keep-context/template defaults/certificate validation, and #22202 native tab history with module restoration.
 - **v2026.12.42**: unified eight-plugin maintenance patch: version numbers and release documentation baseline bumped to 2026.12.42; no functional, interaction, styling, data-model or budget changes; user Markdown, budget JSON and shared kit unchanged.
 - **v2026.12.41**: unified eight-plugin maintenance release: version numbers and release documentation baseline bumped to 2026.12.41; no functional, interaction, styling, data-model or budget changes; user Markdown, budget JSON and shared kit unchanged.
 - **v2026.12.40**: UI detail polish (Lv Home P1): fixed viewport-clamped "More" menu, drawer tab ARIA/arrow-key roving, focusable ledger column-resize separator, quick-capture ARIA and mobile touch targets; user Markdown and budget JSON unchanged.

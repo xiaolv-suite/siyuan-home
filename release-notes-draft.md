@@ -1,3 +1,21 @@
+# v2026.12.48 · 小驴管家 第 0 档收尾小包：共享底座瘦身/实时 getDoc/内核 MCP + 管家 UI 现代化与实拍修复（发版说明草稿）
+
+> **草稿说明（2026-12-27）**：本文件顶部为 v2026.12.48 发布说明草稿（本地候选，未发布、未 push、未打 tag）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.43 及更早发布记录保留在下文。
+
+## 本版摘要
+
+- **管家 UI 现代化试点**：总览四格指标带 24px 等宽数字/焦点环/hover/44px 触控；主卡与图标钮令牌收口；误回退令牌与输入焦点环修复；760px 响应式块抽 `lv-home-760` 共享 mixin。
+- **实拍修复**：总览成员筛选换行、快速记录日期时间完整显示、设置开关对齐。
+- **共享底座同步**：同步 lv-kit 2026.12.48（`lv-notice-kit.ts` 瘦身 + 动态 `getDoc()` + `lv-kernel-mcp.ts` 内核 MCP capability 封装）。
+- **范围边界**：不改用户 Markdown；桌面 1440×900 布局、预算 JSON、门禁脚本不变。
+
+## 验证口径与构建产物
+
+- 验证：`pnpm check`、全量 `pnpm test`、`pnpm build`、`check:bundle` 结果以发版记录/CI 为准。
+- 本地 Windows 构建（2026-12-27，v2026.12.48 发版准备）：`package.zip` **2042792 B** / SHA-256 `e1017efeb01c5068bbc98a1b88debe82649e7bdbe104cc186dcb2245c17931f6`（本地快照留档）；`package.zip.sha256` 已按本地构建回填；`dist/index.js` 1881162 B（gzip 589482 B）、`dist/index.css` 421712 B、`dist/plugin.json` 2443 B（version 2026.12.48）；`check-bundle-budget` PASS（589482 ≤ 656642，ratchet 余 67160 B，硬限 700000）；最终发行资产以 `v2026.12.48` tag 的 GitHub Actions Linux Release 为准。
+
+---
+
 # v2026.12.43 · 小驴管家 第一波核心流程打磨：上传前加密本准入、订阅口径修正、录入顺手与原生页签历史（发版说明草稿）
 
 > **说明（2026-12-25）**：本文件顶部为 v2026.12.43 发布记录（已发布 GitHub Release，release id `496884722`，published `2026-12-25T03:24:11Z`）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.42 及更早发布记录保留在下文。

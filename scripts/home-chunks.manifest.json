@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "builder": "scripts/build-home-chunks.mjs",
-  "pluginVersion": "2026.12.48",
+  "pluginVersion": "2026.12.51",
   "chunks": [
     {
       "name": "io-tools",
@@ -9,7 +9,7 @@
       "bytes": 65140,
       "gzipBytes": 24254,
       "sha256": "7485fd3532034040b9661efc2a09d4437d15ba06c05457a3d84c020485878260",
-      "rev": "2026.12.48-7485fd353203",
+      "rev": "2026.12.51-7485fd353203",
       "entry": "src/core/home-chunks/entries/io-tools.ts"
     },
     {
@@ -18,7 +18,7 @@
       "bytes": 68204,
       "gzipBytes": 18997,
       "sha256": "6afec5324d51883137d7d104471c093c66011e24aaf6464713fd34e8033646ba",
-      "rev": "2026.12.48-6afec5324d51",
+      "rev": "2026.12.51-6afec5324d51",
       "entry": "src/core/home-chunks/entries/vehicle-anniv.ts"
     },
     {
@@ -27,7 +27,7 @@
       "bytes": 138353,
       "gzipBytes": 35648,
       "sha256": "0e2ee2a0335a7c52124dd77f7f03a6ade5514b728c12c792072e968680f0cdef",
-      "rev": "2026.12.48-0e2ee2a0335a",
+      "rev": "2026.12.51-0e2ee2a0335a",
       "entry": "src/core/home-chunks/entries/study.ts"
     },
     {
@@ -36,7 +36,7 @@
       "bytes": 254703,
       "gzipBytes": 68304,
       "sha256": "30ed00a538cad5a15af8e4af456547e2694a8b5c767cd1e6cf9d6adb752e7b64",
-      "rev": "2026.12.48-30ed00a538ca",
+      "rev": "2026.12.51-30ed00a538ca",
       "entry": "src/core/home-chunks/entries/settings-dr.ts"
     },
     {
@@ -45,7 +45,7 @@
       "bytes": 104087,
       "gzipBytes": 26908,
       "sha256": "74d0be25ec2b6a4349a8cf1cf29a2f7a4211e391de03e72db4cb8e7344fe5dec",
-      "rev": "2026.12.48-74d0be25ec2b",
+      "rev": "2026.12.51-74d0be25ec2b",
       "entry": "src/core/home-chunks/entries/quick-flow.ts"
     }
   ]

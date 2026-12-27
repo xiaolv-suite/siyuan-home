@@ -23,6 +23,7 @@ src/libs/lv-ai-router.ts linguist-generated=true
 src/libs/lv-en-wire.ts linguist-generated=true
 src/libs/lv-encrypted-notebook.ts linguist-generated=true
 src/libs/lv-focus-trap.ts linguist-generated=true
+src/libs/lv-kernel-mcp.ts linguist-generated=true
 src/libs/lv-notice-kit.ts linguist-generated=true
 src/libs/lv-safe-mode.ts linguist-generated=true
 src/libs/lv-secret-host.ts linguist-generated=true

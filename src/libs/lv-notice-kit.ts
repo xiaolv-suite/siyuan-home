@@ -110,7 +110,15 @@ export interface LvSurfaceHandle {
 const PROTOCOL_VERSION = 210;
 export const LV_ECOSYSTEM_VERSION = 210;
 // 体积逼近 180 KiB 棘轮（只降不升，见 packages/lv-kit/README.md「体积预算」）：document 守卫统一走模块级快照，避免重复的 typeof 长表达式。
-const DOC = typeof document !== "undefined" ? document : null;
+const DOC = (typeof document !== "undefined" ? document : null) as Document;
+const byId = (id: string): HTMLElement | null => DOC?.getElementById?.(id) ?? null;
+const mk = (t: any, tag: string): any => t.createElement(tag);
+const qs = <T extends Element = HTMLElement>(t: any, sel: string): T | null => t.querySelector(sel);
+const qsa = <T extends Element = HTMLElement>(t: any, sel: string): NodeListOf<T> => t.querySelectorAll(sel);
+const on = (t: any, ev: string, fn: (...args: any[]) => any, opt?: any): any => t.addEventListener(ev, fn, opt);
+const off = (t: any, ev: string, fn: (...args: any[]) => any, opt?: any): any => t.removeEventListener(ev, fn, opt);
+const setAttr = (t: any, k: string, v: string): any => t.setAttribute(k, v);
+const getAttr = (t: any, k: string): string | null => t.getAttribute(k);
 const getW = (): any => typeof window !== "undefined" ? (window as any) : null;
 const isFn = (v: any): v is (...args: any[]) => any => typeof v === "function";
 const isStr = (v: any): v is string => typeof v === "string";
@@ -513,7 +521,7 @@ const cmpVer = (a: string | null | undefined, b: string): number => {
     return 0;
 };
 const getStyleTarget = () => {
-    const d = DOC ? document : null;
+    const d = DOC ? DOC : null;
     const t = d?.head || d?.body;
     return d && isFn(d.createElement) && t && isFn(t.appendChild) ? [d, t] as const : null;
 };
@@ -526,7 +534,7 @@ function ensureStyles(): void {
     if (ex && ex.isConnected === false) t.appendChild(ex);
     if (ex && cmpVer(ex.getAttribute?.("data-lv-ver"), STYLES_VERSION) >= 0 && ex.textContent) return;
     const had = ex?.getAttribute?.("data-lv-chunks"), old = ex?.textContent || "";
-    const el = ex || d.createElement("style");
+    const el = ex || mk(d,"style");
     el.id = "lv-notice-styles";
     el.setAttribute?.("data-lv-ver", STYLES_VERSION);
     el.removeAttribute?.("data-lv-chunks");
@@ -721,7 +729,7 @@ function applyEcosystemToggleSideEffects(toggles: LvEcosystemToggles): void {
         if (!toggles.launchpad && DOC) {
             restoreTopBarConvergence();
             closeDesktopLaunchpadPopover(true); closeMobileSheet(true);
-            for (const id of [DESKTOP_ENTRY_ID, MOBILE_ENTRY_ID, MOBILE_BALL_ID]) { try { document.getElementById(id)?.remove(); } catch { /* ignore */ } }
+            for (const id of [DESKTOP_ENTRY_ID, MOBILE_ENTRY_ID, MOBILE_BALL_ID]) { try { byId(id)?.remove(); } catch { /* ignore */ } }
         } else if (toggles.launchpad && DOC) {
             if (getSharedDesktopEntryOwners().size > 0) { buildDesktopEntryButton(true); scheduleTopBarConvergence(40); }
             if (getSharedMobileEntryOwners().size > 0) scheduleMobileEntryDom(20);
@@ -774,7 +782,7 @@ function injectChunkStyles(chunkId: string, cssText: string, skipEnsure?: boolea
         if (ex.isConnected === false) t.appendChild(ex);
         if (ex.getAttribute?.("data-lv-chunk-len") === len && ex.textContent === cssText) return;
     }
-    const el = ex || d.createElement("style");
+    const el = ex || mk(d,"style");
     el.id = id;
     el.setAttribute?.("data-lv-chunk", chunkId);
     el.setAttribute?.("data-lv-chunk-len", len);
@@ -905,7 +913,7 @@ export async function assertLvEncryptedWriteTarget(target: LvEncryptedWriteTarge
 
 function buildChunkHostBridge(): any {
     const w = getW() ? getW() : ({} as any);
-    const d = DOC ? document : undefined;
+    const d = DOC ? DOC : undefined;
     const ba = getBaSharedState();
     const g = globalThis as any, gOrW = (k: string, bindGlobal = false) => {
         const v = g[k] !== undefined ? g[k] : w[k];
@@ -1122,7 +1130,7 @@ async function loadLvKitChunkInner<T = any>(chunkName: string, preferredPluginId
     if (existing) return existing;
     const local = getLocalChunkSync<T>(chunkName);
     if (local) return local;
-    if (!getW() || !DOC || !isFn(document.createElement)) {
+    if (!getW() || !DOC || !isFn(DOC.createElement)) {
         // Node/SSR 没有 window/DOM，无法注入 <script> 加载浏览器 chunk。
         // 这里返回 null 让调用方安全降级；不要 reject，否则 Node 侧 E2E/单测会因
         // unhandled rejection 直接失败（msg#10921）。
@@ -1151,14 +1159,14 @@ async function loadLvKitChunkInner<T = any>(chunkName: string, preferredPluginId
     } catch { /* ignore */ }
     if (candidates.length === 0) candidates.push("");
     const loadViaScript = (srcUrl: string) => new Promise<any>((resolve, reject) => {
-        const targetParent = DOC ? (document.head || document.body) : null;
-        if (!targetParent || !isFn(targetParent.appendChild) || !isFn(document.createElement)) {
+        const targetParent = DOC ? (DOC.head || DOC.body) : null;
+        if (!targetParent || !isFn(targetParent.appendChild) || !isFn(DOC.createElement)) {
             reject(new Error(`DOM unavailable for chunk: ${chunkName}`));
             return;
         }
         const sid = `lv-kit-chunk-${chunkName}`;
-        try { document.getElementById(sid)?.remove(); } catch { /* ignore */ }
-        const s = document.createElement("script"); s.id = sid; s.src = srcUrl; s.async = false;
+        try { byId(sid)?.remove(); } catch { /* ignore */ }
+        const s = mk(DOC,"script"); s.id = sid; s.src = srcUrl; s.async = false;
         s.onload = () => { const e = w[CHUNKS_KEY]?.[chunkName]; if (e) resolve(e); else reject(new Error(`Chunk ${chunkName} missing registration`)); };
         s.onerror = () => { try { s.remove(); } catch { /* ignore */ } reject(new Error(`Failed script: ${srcUrl}`)); };
         targetParent.appendChild(s);
@@ -1735,13 +1743,13 @@ function flushFirstRunPending(repost: () => ((p: LvNoticePacket) => void)): void
     post(replay);
 }
 
-function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl = isFn(document.getElementById) ? document.getElementById("lv-notice-host") : null;
-    if (!hostEl && document.body && isFn(document.createElement)) {
-        hostEl = document.createElement("div");
+function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl = isFn(DOC.getElementById) ? byId("lv-notice-host") : null;
+    if (!hostEl && DOC.body && isFn(DOC.createElement)) {
+        hostEl = mk(DOC,"div") as HTMLElement;
         hostEl.id = "lv-notice-host";
-        hostEl.setAttribute("role", "region");
-        hostEl.setAttribute("aria-label", "小驴通知中心");
-        document.body.appendChild(hostEl);
+        setAttr(hostEl,"role", "region");
+        setAttr(hostEl,"aria-label", "小驴通知中心");
+        DOC.body.appendChild(hostEl);
     }
     hostEl?.setAttribute("aria-live", "polite");
 
@@ -1755,7 +1763,7 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
     let avoidanceRafId: number | null = null;
 
     function syncNoticeHostAvoidance() {
-        if (!hostEl || !DOC || !document.querySelectorAll || document.hidden) return;
+        if (!hostEl || !DOC || !DOC.querySelectorAll || DOC.hidden) return;
         // 移动端 host 固定在顶部且左右全宽（见 LV_HOST_MOB）；桌面通知坞/悬浮球的避让会写入
         // inline right/bottom，压缩顶部宿主宽度并把卡片推向屏幕左侧。移动端必须清掉这些内联值。
         // 同时按 CSS 的 (max-width: 640px) 命中口径兜底：桌面浏览器窄窗也会套顶部全宽布局。
@@ -1772,7 +1780,7 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
         try {
             const vw = getW() ? (getW().innerWidth || 1440) : 1440, vh = getW() ? (getW().innerHeight || 900) : 900;
             let avoidBottom = 0;
-            document.querySelectorAll<HTMLElement>(".lv-bam, .b3-dialog.xlc-dialog--pinned, .xlc-dialog--pinned, .xlc-dialog--mini, .sw-floating-ball").forEach((node) => {
+            qsa(DOC,".lv-bam, .b3-dialog.xlc-dialog--pinned, .xlc-dialog--pinned, .xlc-dialog--mini, .sw-floating-ball").forEach((node) => {
                 if (!node || node.closest?.(".fn__none")) return;
                 const r = node.getBoundingClientRect?.();
                 if (r && (r.width > 0 || r.height > 0)) {
@@ -1783,7 +1791,7 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
             if (avoidBottom > 0) hostEl.setAttribute?.("data-lv-avoiding", "true"); else hostEl.removeAttribute?.("data-lv-avoiding");
 
             let avoidRight = 0;
-            const popEl = document.getElementById?.("lv-desktop-launchpad-popover");
+            const popEl = byId("lv-desktop-launchpad-popover");
             if (popEl && !popEl.classList?.contains?.("lv-popover-closing") && !popEl.classList?.contains?.("fn__none")) {
                 const pr = popEl.getBoundingClientRect?.();
                 if (pr && (pr.width > 0 || pr.height > 0)) { if (pr.right > vw - 460 && pr.bottom > vh - 420 && pr.left > 240) avoidRight = Math.max(20, Math.round(vw - pr.left + 16)); }
@@ -1827,10 +1835,10 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
 
     function syncNoticeSurface() {
         const hasVis = activePackets.length > 0;
-        if (hasVis && !avoidanceCleanup && getW() && DOC && isFn(document.querySelectorAll)) {
+        if (hasVis && !avoidanceCleanup && getW() && DOC && isFn(DOC.querySelectorAll)) {
             const sched = () => {
                 if (activePackets.length === 0 || hostEl?.isConnected === false) { teardownAvoidanceWatchers(); return; }
-                if (document.hidden || avoidanceRafId !== null) return;
+                if (DOC.hidden || avoidanceRafId !== null) return;
                 const run = () => {
                     avoidanceRafId = null;
                     if (activePackets.length === 0 || hostEl?.isConnected === false) { teardownAvoidanceWatchers(); return; }
@@ -1839,22 +1847,22 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
                 avoidanceRafId = typeof requestAnimationFrame === "function" ? requestAnimationFrame(run) : getW().setTimeout(run, 16);
             };
             let ro: ResizeObserver | null = null, mo: MutationObserver | null = null;
-            if (typeof ResizeObserver === "function" && document.body) try { ro = new ResizeObserver(sched); ro.observe(document.body); } catch { ro = null; }
-            if (typeof MutationObserver === "function" && document.body) try { mo = new MutationObserver(sched); mo.observe(document.body, { childList: true, subtree: false }); } catch { mo = null; }
-            const onVis = () => { if (!document.hidden) sched(); };
+            if (typeof ResizeObserver === "function" && DOC.body) try { ro = new ResizeObserver(sched); ro.observe(DOC.body); } catch { ro = null; }
+            if (typeof MutationObserver === "function" && DOC.body) try { mo = new MutationObserver(sched); mo.observe(DOC.body, { childList: true, subtree: false }); } catch { mo = null; }
+            const onVis = () => { if (!DOC.hidden) sched(); };
             try { getW().addEventListener?.("resize", sched, { passive: true } as any); } catch { /* ignore */ }
-            try { document.addEventListener?.("visibilitychange", onVis, { passive: true } as any); } catch { /* ignore */ }
+            try { DOC.addEventListener?.("visibilitychange", onVis, { passive: true } as any); } catch { /* ignore */ }
             avoidanceCleanup = () => {
                 try { ro?.disconnect(); } catch { /* ignore */ } try { mo?.disconnect(); } catch { /* ignore */ }
                 try { getW().removeEventListener?.("resize", sched as any); } catch { /* ignore */ }
-                try { document.removeEventListener?.("visibilitychange", onVis as any); } catch { /* ignore */ }
+                try { DOC.removeEventListener?.("visibilitychange", onVis as any); } catch { /* ignore */ }
             };
         } else if (!hasVis && avoidanceCleanup) teardownAvoidanceWatchers();
         if (hasVis && !unregisterNoticeSurface) {
             unregisterNoticeSurface = lvSurfaceStack.push({
                 id: "lv-notice-active-card", type: "card", layer: "notice-card",
                 dismiss: () => {
-                    if (getSurfaceStack().some((s) => getSurfaceTierPriority(s) > 100) || document.querySelector(".lvct-closeguard")) return false;
+                    if (getSurfaceStack().some((s) => getSurfaceTierPriority(s) > 100) || qs(DOC,".lvct-closeguard")) return false;
                     const top = activePackets[activePackets.length - 1];
                     if (top) { hub.dismiss(top.id); return true; }
                     return false;
@@ -1899,12 +1907,12 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
                     oldCards.delete(packet.id);
                     return;
                 }
-                const ae = document.activeElement;
-                if (ae && prevCard.contains?.(ae)) focusIdx = Array.from(prevCard.querySelectorAll("button")).indexOf(ae as HTMLButtonElement);
+                const ae = DOC.activeElement;
+                if (ae && prevCard.contains?.(ae)) focusIdx = Array.from(qsa(prevCard,"button")).indexOf(ae as HTMLButtonElement);
                 prevCard.remove();
                 oldCards.delete(packet.id);
             }
-            const card = document.createElement("div");
+            const card = mk(DOC,"div");
             card.className = asCapsule ? "lv-notice-capsule" : "lv-notice-card";
             card.dataset.id = packet.id;
             card.dataset.level = packet.level || "info";
@@ -1919,7 +1927,7 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
                 const repeatHtml = (packet.repeatCount || 1) > 1 ? `<span class="lv-notice-repeat">×${packet.repeatCount}</span>` : "";
                 card.innerHTML = `<span class="lv-notice-source-badge">${escapeHtml(packet.source || "提示")}</span><span class="lv-notice-capsule-msg" title="${escapeHtml(packet.message)}">${escapeHtml(packet.message)}</span>${repeatHtml}${actionHtml}`;
                 if (packet.action) {
-                    const actBtn = card.querySelector<HTMLElement>("[data-role='capsule-action']");
+                    const actBtn = qs(card,"[data-role='capsule-action']");
                     actBtn?.addEventListener("click", async (e) => {
                         e.stopPropagation();
                         try { await packet.action?.onClick?.(); } catch (err) { onActErr(err); }
@@ -1952,29 +1960,29 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
 
                 card.innerHTML = `<div class="lv-notice-header"><span class="lv-notice-source-badge">${escapeHtml(packet.source || "小驴")}</span><span class="lv-notice-title">${escapeHtml(packet.title || "")}</span>${packet.repeatCount > 1 ? `<span class="lv-notice-repeat">×${packet.repeatCount}</span>` : ""}<button type="button" class="lv-notice-close-btn" data-role="close" aria-label="关闭">✕</button></div><div class="lv-notice-body">${escapeHtml(packet.message)}</div>${footerHtml}`;
                 if (!footerHtml) {
-                    const bodyEl = card.querySelector<HTMLElement>(".lv-notice-body");
+                    const bodyEl = qs(card,".lv-notice-body");
                     bodyEl?.addEventListener("click", () => bodyEl.classList.toggle("lv-notice-body--expanded"));
                 }
-                card.querySelector('[data-role="close"]')?.addEventListener("click", () => hub.dismiss(packet.id, "close"));
-                const mTog = card.querySelector<HTMLButtonElement>('[data-role="mute-toggle"]');
-                const mMenu = card.querySelector<HTMLElement>('[data-role="mute-menu"]');
+                qs(card,'[data-role="close"]')?.addEventListener("click", () => hub.dismiss(packet.id, "close"));
+                const mTog = qs(card,'[data-role="mute-toggle"]');
+                const mMenu = qs(card,'[data-role="mute-menu"]');
                 mTog?.addEventListener("click", (e) => {
                     e.stopPropagation();
                     if (!mMenu) return;
                     const open = mMenu.style.display === "none";
                     mMenu.style.display = open ? "flex" : "none";
-                    mTog.setAttribute("aria-expanded", open ? "true" : "false");
+                    setAttr(mTog,"aria-expanded", open ? "true" : "false");
                 });
-                card.querySelectorAll("[data-action-idx]").forEach((btn) => {
-                    btn.addEventListener("click", async () => {
-                        const act = visibleActions[parseInt(btn.getAttribute("data-action-idx") || "0", 10)];
+                qsa(card,"[data-action-idx]").forEach((btn) => {
+                    on(btn,"click", async () => {
+                        const act = visibleActions[parseInt(getAttr(btn,"data-action-idx") || "0", 10)];
                         if (act?.onClick) try { await act.onClick(); } catch (err) { onActErr(err); }
                         if (act?.dismissAfterClick !== false) hub.dismiss(packet.id, "action");
                     });
                 });
-                card.querySelectorAll("[data-snooze-idx]").forEach((btn) => {
-                    btn.addEventListener("click", async () => {
-                        const opt = snoozeOpts[parseInt(btn.getAttribute("data-snooze-idx") || "0", 10)];
+                qsa(card,"[data-snooze-idx]").forEach((btn) => {
+                    on(btn,"click", async () => {
+                        const opt = snoozeOpts[parseInt(getAttr(btn,"data-snooze-idx") || "0", 10)];
                         if (opt?.muteDays && opt.muteDays > 0 && packet.category) {
                             muteCategoryDaysImpl(packet.category, opt.muteDays);
                             hub.muteDays?.(packet.category, opt.muteDays);
@@ -2001,11 +2009,11 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
 
             let touchStartX = 0;
             let touchStartY = 0;
-            card.addEventListener("touchstart", (e) => {
+            on(card,"touchstart", (e) => {
                 touchStartX = e.touches[0]?.clientX ?? 0;
                 touchStartY = e.touches[0]?.clientY ?? 0;
             }, { passive: true });
-            card.addEventListener("touchend", (e) => {
+            on(card,"touchend", (e) => {
                 const diffX = (e.changedTouches[0]?.clientX ?? 0) - touchStartX;
                 const diffY = (e.changedTouches[0]?.clientY ?? 0) - touchStartY;
                 if (diffY < -35 || Math.abs(diffX) > 60) {
@@ -2015,7 +2023,7 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
             }, { passive: true });
 
             if (asCapsule) {
-                card.addEventListener("click", (e) => {
+                on(card,"click", (e) => {
                     const isBtn = (e.target as HTMLElement)?.closest?.("[data-role='capsule-action']");
                     if (!isBtn) {
                         hub.dismiss(packet.id);
@@ -2027,18 +2035,18 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
             (card as any).__c = asCapsule;
             (card as any).__r = packet.repeatCount || 1;
             hostEl?.appendChild(card);
-            if (focusIdx >= 0) try { (card.querySelectorAll("button")[focusIdx] as HTMLElement | undefined)?.focus?.(); } catch { /* ignore */ }
+            if (focusIdx >= 0) try { (qsa(card,"button")[focusIdx] as HTMLElement | undefined)?.focus?.(); } catch { /* ignore */ }
         });
         oldCards.forEach((el) => el.remove());
 
         const overflowCount = Math.max(0, activeCards.length - (topCard ? 1 : 0));
         if (overflowCount > 0) {
-            const moreBtn = document.createElement("button");
+            const moreBtn = mk(DOC,"button");
             moreBtn.type = "button";
             moreBtn.className = "lv-notice-more";
-            moreBtn.setAttribute("aria-label", `还有 ${overflowCount} 条更早的通知，点按打开罗盘通知中心`);
+            setAttr(moreBtn,"aria-label", `还有 ${overflowCount} 条更早的通知，点按打开罗盘通知中心`);
             moreBtn.textContent = `＋${overflowCount}`;
-            moreBtn.addEventListener("click", () => {
+            on(moreBtn,"click", () => {
                 try { getLaunchpadHub().open(); } catch { /* ignore */ }
             });
             hostEl?.appendChild(moreBtn);
@@ -2304,7 +2312,7 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
 
     const extractSnackbarText = (el: HTMLElement): string => {
         try {
-            const c = isFn(el.querySelector) ? el.querySelector<HTMLElement>(".b3-snackbar__content") : null;
+            const c = isFn(el.querySelector) ? qs(el,".b3-snackbar__content") : null;
             const raw = c ? (c.innerText || c.textContent || "") : (el.innerText || el.textContent || "");
             return raw.trim();
         } catch {
@@ -2384,7 +2392,7 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
                     recordNativeSnackbar(el);
                 } else {
                     if (isFn(el.querySelectorAll)) {
-                        const nested = el.querySelectorAll<HTMLElement>(".b3-snackbar");
+                        const nested = qsa(el,".b3-snackbar");
                         if (nested.length > 0) {
                             nested.forEach((sn) => recordNativeSnackbar(sn));
                             return;
@@ -2402,7 +2410,7 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
     const tryAttachSnackObserver = (): boolean => {
         if (snackAttached) return true;
         if (getLvEcosystemToggles().nativeMessageBridge === false || !DOC || typeof MutationObserver !== "function") return false;
-        const box = document.getElementById?.("message");
+        const box = byId("message");
         if (!box) return false;
         try {
             box.querySelectorAll?.<HTMLElement>(".b3-snackbar").forEach((el) => recordNativeSnackbar(el));
@@ -2416,7 +2424,7 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
         } catch { return false; }
     };
 
-    if (DOC && typeof MutationObserver === "function" && !tryAttachSnackObserver() && document.body) {
+    if (DOC && typeof MutationObserver === "function" && !tryAttachSnackObserver() && DOC.body) {
         try {
             const wBus = getW() as any, bridge = (wBus.__LV_SNACK_BRIDGE__ ||= { obs: null, attachSubs: new Set() });
             bridge.attachSubs.add(tryAttachSnackObserver);
@@ -2426,13 +2434,13 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
                     for (const fn of bridge.attachSubs) try { if (!fn()) allAttached = false; } catch { allAttached = false; }
                     if (allAttached) { try { bridge.obs?.disconnect(); } catch { /* ignore */ } bridge.obs = null; }
                 });
-                bridge.obs.observe(document.body, { childList: true, subtree: false });
+                bridge.obs.observe(DOC.body, { childList: true, subtree: false });
             }
         } catch { /* ignore */ }
     }
 
     const wireHarmonizer = (): void => {
-        if (!DOC || !document.body || harmonizerDisposed || harmonizerDisposer) return;
+        if (!DOC || !DOC.body || harmonizerDisposed || harmonizerDisposer) return;
         if (getLvEcosystemToggles().externalModalHarmonizer !== true) return;
         const compassSync = getInitializedChunkSync(CK_CMP);
         if (compassSync?.wireExternalModalHarmonizer) {
@@ -2460,14 +2468,14 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
             }
         });
         harmonizerDisposer = () => obs.disconnect();
-        obs.observe(document.body, { childList: true, subtree: false });
+        obs.observe(DOC.body, { childList: true, subtree: false });
     };
     if (DOC && document.body) {
         try { (getW() as any).__LV_MODAL_HARMONIZER_WIRER__ = wireHarmonizer; } catch { /* ignore */ }
         if (getLvEcosystemToggles().externalModalHarmonizer === true) wireHarmonizer();
     }
 
-    if (DOC && document.body) {
+    if (DOC && DOC.body) {
         aiProgressSuppressorDisposer = installLvAiProgressSuppressor();
     }
 
@@ -2641,8 +2649,8 @@ function getTicker(callerPlugin = "小驴"): LvTickerHub {
     };
     const setupTimer = (ms: number) => { if (timerId !== null) clearInterval(timerId); timerId = getW().setInterval(tick, ms); };
     setupTimer(10000);
-    const onVis = () => { if (!DOC) return; if (document.hidden) setupTimer(60000); else { setupTimer(10000); tick(); } };
-    if (DOC && isFn(document.addEventListener)) document.addEventListener("visibilitychange", onVis);
+    const onVis = () => { if (!DOC) return; if (DOC.hidden) setupTimer(60000); else { setupTimer(10000); tick(); } };
+    if (DOC && isFn(DOC.addEventListener)) on(DOC,"visibilitychange", onVis);
     const rm = (m: Map<string, any>, id: string) => { m.delete(id); if (subs.size === 0 && dcSubs.size === 0) tickerHub.destroy(); };
     const tickerHub: LvTickerHub & { _snapshot?: () => any; _removeSub?: (id: string) => void; _removeDateCross?: (id: string) => void } = {
         version: PROTOCOL_VERSION, hostPlugin: callerPlugin,
@@ -2661,7 +2669,7 @@ function getTicker(callerPlugin = "小驴"): LvTickerHub {
         _removeDateCross: (id) => rm(dcSubs, id),
         destroy() {
             if (timerId !== null) { clearInterval(timerId); timerId = null; }
-            if (DOC && isFn(document.removeEventListener)) document.removeEventListener("visibilitychange", onVis);
+            if (DOC && isFn(DOC.removeEventListener)) off(DOC,"visibilitychange", onVis);
             subs.clear(); dcSubs.clear();
             if (getW().__LV_TICKER__ === this) delete getW().__LV_TICKER__;
         }
@@ -2850,9 +2858,9 @@ export function isNotifyFocusActive(): boolean {
 function refreshEntryFocusState(): void {
     if (!DOC) return;
     const focus = isNotifyFocusActive();
-    for (const root of [document.getElementById(MOBILE_ENTRY_ID), document.getElementById(MOBILE_BALL_ID)]) {
+    for (const root of [byId(MOBILE_ENTRY_ID), byId(MOBILE_BALL_ID)]) {
         if (!root) continue;
-        const moon = root.querySelector(".lv-entry-moon") as HTMLElement | null;
+        const moon = qs(root,".lv-entry-moon") as HTMLElement | null;
         if (moon) moon.style.display = focus ? "inline-block" : "none";
     }
 }
@@ -2892,10 +2900,10 @@ export const lvNotify = {
     },
     inline(target: HTMLElement | null | undefined, tipText?: string, isSuccess = true): void {
         if (!target) return;
-        const sc = isSuccess ? "lv-inline-feedback--success" : "lv-inline-feedback--error", orig = target.getAttribute("title");
+        const sc = isSuccess ? "lv-inline-feedback--success" : "lv-inline-feedback--error", orig = getAttr(target,"title");
         target.classList.add("lv-inline-feedback-active", sc);
-        if (tipText) target.setAttribute("title", tipText);
-        setTimeout(() => { target.classList.remove("lv-inline-feedback-active", sc); if (orig !== null) target.setAttribute("title", orig); else target.removeAttribute("title"); }, 1000);
+        if (tipText) setAttr(target,"title", tipText);
+        setTimeout(() => { target.classList.remove("lv-inline-feedback-active", sc); if (orig !== null) setAttr(target,"title", orig); else target.removeAttribute("title"); }, 1000);
         if (tipText) {
             try {
                 if (isFn(isMobileFrontend) && isMobileFrontend()) {
@@ -2913,8 +2921,8 @@ export const lvNotify = {
     onMuteChanged: (cb: (detail: { category: string; action: "mute" | "clear"; until?: number }) => void): () => void => {
         if (!hasWindowEvents()) return () => {};
         const h = (e: Event) => { try { cb((e as CustomEvent).detail); } catch { /* ignore */ } };
-        getW().addEventListener(MUTE_EVT, h);
-        return () => getW().removeEventListener(MUTE_EVT, h);
+        on(getW(),MUTE_EVT, h);
+        return () => off(getW(),MUTE_EVT, h);
     },
     snoozeCategory: (c: string, ms: number) => { snoozeCategoryImpl(c, ms); (getHub() as any).snoozeCategory?.(c, ms); },
     isCategorySnoozed: isCategorySnoozedImpl, clearCategorySnooze: clearCategorySnoozeImpl,
@@ -4040,7 +4048,7 @@ function getLaunchpadHub(): LvLaunchpadHub {
             const prevItems = prevHub.getItems();
             if (isArr(prevItems)) for (const prev of prevItems) if (prev?.id && !sharedRegistry.has(prev.id)) { const { state: _s, ...rest } = prev; sharedRegistry.set(prev.id, { ...rest, actions: filterRetiredCompassActions(rest.actions) }); }
             try { prevHub.close?.(); prevHub.destroy?.(); } catch { /* ignore */ }
-            if (DOC) for (const oid of ["lvLaunchpadDesktopEntry","lvLaunchpadMobileEntry","lv-launchpad-mobile-ball"]) { try { document.getElementById(oid)?.remove(); } catch { /* ignore */ } }
+            if (DOC) for (const oid of ["lvLaunchpadDesktopEntry","lvLaunchpadMobileEntry","lv-launchpad-mobile-ball"]) { try { byId(oid)?.remove(); } catch { /* ignore */ } }
         } catch { /* ignore */ }
     }
 
@@ -4129,7 +4137,7 @@ function getLaunchpadHub(): LvLaunchpadHub {
         open(_mode?: "popover" | "center"): void {
             if (!hasWin) return;
             getW().dispatchEvent(new CustomEvent("lv:launchpad:open", { detail: { mode: _mode || "popover" } }));
-            if (_mode === "popover" || (!isMobileFrontend() && _mode !== "center" && DOC && Boolean(document.getElementById("toolbar")))) {
+            if (_mode === "popover" || (!isMobileFrontend() && _mode !== "center" && DOC && Boolean(byId("toolbar")))) {
                 openDesktopLaunchpadPopover();
             } else {
                 openMobileSheet();
@@ -4157,7 +4165,7 @@ function getLaunchpadHub(): LvLaunchpadHub {
         openQuickWorkspaceConfig,
     };
 
-    (hub as any).destroy = () => { try { closeDesktopLaunchpadPopover(true); closeMobileSheet(true); } catch { /* ignore */ } if (DOC) for (const eid of [DESKTOP_ENTRY_ID,MOBILE_ENTRY_ID,MOBILE_BALL_ID]) { try { document.getElementById(eid)?.remove(); } catch { /* ignore */ } } };
+    (hub as any).destroy = () => { try { closeDesktopLaunchpadPopover(true); closeMobileSheet(true); } catch { /* ignore */ } if (DOC) for (const eid of [DESKTOP_ENTRY_ID,MOBILE_ENTRY_ID,MOBILE_BALL_ID]) { try { byId(eid)?.remove(); } catch { /* ignore */ } } };
     (hub as any).__v220 = true;
     (hub as any).__v210 = true;
     (hub as any).__v180 = true;
@@ -4310,7 +4318,7 @@ const DESKTOP_ENTRY_ID = "lvLaunchpadDesktopEntry";
 const MOBILE_SHEET_ID = "lv-launchpad-sheet-mask";
 
 export function isMobileFrontend(): boolean {
-    if (!DOC || !isFn(document.getElementById)) return false;
+    if (!DOC || !isFn(DOC.getElementById)) return false;
     try {
 
         if (typeof location !== "undefined" && location.pathname.includes("/stage/build/mobile/")) return true;
@@ -4327,7 +4335,7 @@ export function isMobileFrontend(): boolean {
         if (syConfig?.container === "mobile" || syConfig?.isMobile) return true;
     } catch { /* ignore */ }
     try {
-        if (DOC && (document.body?.classList?.contains("body--mobile") || Boolean(document.querySelector(".toolbar__mobile")))) return true;
+        if (DOC && (DOC.body?.classList?.contains("body--mobile") || Boolean(qs(DOC,".toolbar__mobile")))) return true;
     } catch { /* ignore */ }
     if (typeof navigator === "undefined") return false;
     const ua = navigator.userAgent || "";
@@ -4413,15 +4421,15 @@ function refreshEntryBadgeDot(): void {
         const targetDotDisplay = hasBadge ? "block" : "none";
         const targetDotBg = hasUrgent ? "var(--b3-theme-error, #ef4444)" : "var(--b3-theme-primary, #3576c7)";
         const targetMoonDisplay = focus ? "inline-block" : "none";
-        for (const root of [document.getElementById(MOBILE_ENTRY_ID), document.getElementById(MOBILE_BALL_ID), document.getElementById(DESKTOP_ENTRY_ID)]) {
+        for (const root of [byId(MOBILE_ENTRY_ID), byId(MOBILE_BALL_ID), byId(DESKTOP_ENTRY_ID)]) {
             if (!root) continue;
-            const dot = root.querySelector(".lv-entry-dot");
+            const dot = qs(root,".lv-entry-dot");
             if (dot && isObj(dot) && "style" in dot && (dot as HTMLElement).style) {
                 const ds = (dot as HTMLElement).style;
                 if (ds.display !== targetDotDisplay) ds.display = targetDotDisplay;
                 if (ds.background !== targetDotBg) ds.background = targetDotBg;
             }
-            const moon = root.querySelector(".lv-entry-moon");
+            const moon = qs(root,".lv-entry-moon");
             if (moon && isObj(moon) && "style" in moon && (moon as HTMLElement).style) {
                 const ms = (moon as HTMLElement).style;
                 if (ms.display !== targetMoonDisplay) ms.display = targetMoonDisplay;
@@ -4434,12 +4442,12 @@ function refreshEntryBadgeDot(): void {
                     const singleName = single.fullName || single.name;
                     const nextAria = `${singleName} · 小驴罗盘`;
                     const nextTitle = touchMode ? `${singleName} · 点按直达` : `${singleName} (左键直达 · 右键小驴罗盘)`;
-                    if (root.getAttribute("aria-label") !== nextAria) root.setAttribute("aria-label", nextAria);
-                    if (root.getAttribute("title") !== nextTitle) root.setAttribute("title", nextTitle);
+                    if (getAttr(root,"aria-label") !== nextAria) setAttr(root,"aria-label", nextAria);
+                    if (getAttr(root,"title") !== nextTitle) setAttr(root,"title", nextTitle);
                 }
             } else if (items.length > 1) {
-                root.setAttribute("aria-label", "小驴罗盘");
-                root.setAttribute("title", touchMode
+                setAttr(root,"aria-label", "小驴罗盘");
+                setAttr(root,"title", touchMode
                     ? `小驴罗盘 · ${items.length} 个插件已联结 · 点按展开`
                     : `小驴罗盘 · 全家桶极速直达 (${items.length} 插件已联结 · 快捷键 1~${items.length})`);
             }
@@ -4459,7 +4467,7 @@ function mobileTopBarUsable(topBar: HTMLElement | null): boolean {
 /** 兜底位：顶栏尚未创建/塌陷时先钉在视口左上，保证入口永远可点（12-03 移动红点根因）。 */
 function placeMobileEntryFallback(entry: HTMLElement): void {
     try {
-        if (entry.parentElement !== document.body) document.body.appendChild(entry);
+        if (entry.parentElement !== DOC.body) DOC.body.appendChild(entry);
     } catch { /* ignore */ }
     entry.style.position = "fixed";
     entry.style.left = "max(6px, env(safe-area-inset-left, 6px))";
@@ -4473,7 +4481,7 @@ function placeMobileEntryInTopBar(entry: HTMLElement, topBar: HTMLElement): void
     try {
         if (entry.parentElement !== topBar) {
             let inserted = false;
-            const nativeButtons = topBar.querySelectorAll(":scope > .toolbar__button");
+            const nativeButtons = qsa(topBar,":scope > .toolbar__button");
             const last = nativeButtons.length ? nativeButtons[nativeButtons.length - 1] : null;
             if (last && last.parentElement === topBar && isFn(topBar.insertBefore)) {
                 topBar.insertBefore(entry, last);
@@ -4493,29 +4501,29 @@ function placeMobileEntryInTopBar(entry: HTMLElement, topBar: HTMLElement): void
 function buildMobileEntryButton(): boolean {
     if (!DOC) return false;
     ensureStyles();
-    const topBar = document.getElementById(MOBILE_TOPBAR_ID);
-    const existing = document.getElementById(MOBILE_ENTRY_ID);
+    const topBar = byId(MOBILE_TOPBAR_ID);
+    const existing = byId(MOBILE_ENTRY_ID);
     if (existing) { // 已存在即幂等成功；顶栏就绪时顺手迁入
         if (topBar && mobileTopBarUsable(topBar)) placeMobileEntryInTopBar(existing, topBar);
         refreshEntryBadgeDot();
         return true;
     }
-    const btn = document.createElement("button");
+    const btn = mk(DOC,"button");
     btn.type = "button";
     btn.id = MOBILE_ENTRY_ID;
     btn.className = "toolbar__button";
-    btn.setAttribute("aria-label", "小驴罗盘");
-    btn.setAttribute("aria-haspopup", "dialog");
-    btn.setAttribute("title", "小驴罗盘 · 单击打开弹射坞");
+    setAttr(btn,"aria-label", "小驴罗盘");
+    setAttr(btn,"aria-haspopup", "dialog");
+    setAttr(btn,"title", "小驴罗盘 · 单击打开弹射坞");
     btn.style.position = "relative";
 
     btn.innerHTML = entryInnerHtml("top:4px;right:4px;width:6px;height:6px");
-    btn.addEventListener("click", () => {
+    on(btn,"click", () => {
         // v3：顶栏入口单击即开，不再做「双击闪记」的二次判定，消除首点迟滞。
         hapticFeedback(8);
         openMobileSheet();
     });
-    btn.addEventListener("contextmenu", (e) => {
+    on(btn,"contextmenu", (e) => {
         e.preventDefault();
         openMobileSheet();
     });
@@ -4615,18 +4623,18 @@ function scheduleBallIdle(ball: HTMLElement, pos: LvBallPosition): void {
 
 function buildMobileBallButton(): boolean {
     // 双击悬浮球：极速直达 LifeLog
-    if (!DOC || !document.body || !getLvEcosystemToggles().launchpad) return false;
+    if (!DOC || !DOC.body || !getLvEcosystemToggles().launchpad) return false;
     ensureStyles();
-    const existing = document.getElementById(MOBILE_BALL_ID);
+    const existing = byId(MOBILE_BALL_ID);
     if (existing) { refreshEntryBadgeDot(); return true; } // 幂等
 
-    const ball = document.createElement("button");
+    const ball = mk(DOC,"button");
     ball.type = "button";
     ball.id = MOBILE_BALL_ID;
     ball.className = "lv-ball";
-    ball.setAttribute("aria-label", "小驴罗盘悬浮球 · 单击打开全家桶，拖拽移动，长按切换沉浸");
-    ball.setAttribute("aria-haspopup", "dialog");
-    ball.setAttribute("title", "小驴罗盘");
+    setAttr(ball,"aria-label", "小驴罗盘悬浮球 · 单击打开全家桶，拖拽移动，长按切换沉浸");
+    setAttr(ball,"aria-haspopup", "dialog");
+    setAttr(ball,"title", "小驴罗盘");
     ball.innerHTML = `${COMPASS_SVG}<span class="lv-entry-moon" aria-hidden="true" style="display:none;position:absolute;top:-3px;left:-3px;font-size:12px;line-height:1;">🌙</span><span class="lv-entry-dot" aria-hidden="true" style="display:none;position:absolute;top:2px;right:2px;width:9px;height:9px;border-radius:999px;background:var(--b3-theme-primary,#3576c7);box-shadow:0 0 0 2px var(--b3-theme-surface,#fff);"></span>`;
 
     let pos = normalizeBallPosition(undefined);
@@ -4688,31 +4696,31 @@ function buildMobileBallButton(): boolean {
     };
     const pressCancel = (): void => { clearLongPress(); dragging = false; ball.classList.remove(BALL_PRESS, BALL_DRAG); };
     if (getW() && typeof (getW() as any).PointerEvent === "function") {
-        ball.addEventListener("pointerdown", (ev: PointerEvent) => { if (ev.pointerType === "mouse" && ev.button !== 0) return; try { ball.setPointerCapture?.(ev.pointerId); } catch { /* ignore */ } pressStart(ev.clientX, ev.clientY); });
-        ball.addEventListener("pointermove", (ev: PointerEvent) => { if (!dragging && ev.buttons === 0 && ev.pointerType === "mouse") return; pressMove(ev.clientX, ev.clientY); });
-        ball.addEventListener("pointerup", pressEnd);
-        ball.addEventListener("pointercancel", pressCancel);
+        on(ball,"pointerdown", (ev: PointerEvent) => { if (ev.pointerType === "mouse" && ev.button !== 0) return; try { ball.setPointerCapture?.(ev.pointerId); } catch { /* ignore */ } pressStart(ev.clientX, ev.clientY); });
+        on(ball,"pointermove", (ev: PointerEvent) => { if (!dragging && ev.buttons === 0 && ev.pointerType === "mouse") return; pressMove(ev.clientX, ev.clientY); });
+        on(ball,"pointerup", pressEnd);
+        on(ball,"pointercancel", pressCancel);
     } else {
-        ball.addEventListener("touchstart", (ev: TouchEvent) => { const t = ev.touches[0]; if (t) pressStart(t.clientX, t.clientY); }, { passive: true });
-        ball.addEventListener("touchmove", (ev: TouchEvent) => { const t = ev.touches[0]; if (t) pressMove(t.clientX, t.clientY); }, { passive: true });
-        ball.addEventListener("touchend", pressEnd, { passive: true });
-        ball.addEventListener("touchcancel", pressCancel, { passive: true });
+        on(ball,"touchstart", (ev: TouchEvent) => { const t = ev.touches[0]; if (t) pressStart(t.clientX, t.clientY); }, { passive: true });
+        on(ball,"touchmove", (ev: TouchEvent) => { const t = ev.touches[0]; if (t) pressMove(t.clientX, t.clientY); }, { passive: true });
+        on(ball,"touchend", pressEnd, { passive: true });
+        on(ball,"touchcancel", pressCancel, { passive: true });
     }
 
-    ball.addEventListener("click", (e) => {
+    ball.addEventListener("click", (e: MouseEvent) => {
         if (suppressClick) { suppressClick = false; e?.preventDefault?.(); e?.stopPropagation?.(); return; } // 拖拽或长按结束的合成 click 不开坞
         // v3：去掉 250ms 单双击判定，单击立即开坞（不再有首点迟滞/双击闪记）。
         hapticFeedback(8);
         openMobileSheet();
         scheduleBallIdle(ball, pos);
     });
-    ball.addEventListener("contextmenu", (e) => {
+    on(ball,"contextmenu", (e) => {
         e.preventDefault();
         if (suppressClick) return;
         openMobileSheet();
     });
 
-    document.body.appendChild(ball);
+    DOC.body.appendChild(ball);
     refreshEntryBadgeDot();
     scheduleBallIdle(ball, pos);
     wireViewportWatch();
@@ -4729,13 +4737,13 @@ function wireViewportWatch(): void {
         bag.ballResizeTimer = getW().setTimeout(() => {
             bag.ballResizeTimer = undefined;
             (getW() as any)[TOPBAR_UNFIT] = 0;
-            const ball = DOC ? document.getElementById(MOBILE_BALL_ID) : null;
+            const ball = DOC ? byId(MOBILE_BALL_ID) : null;
             if (ball && bag.ballCurrentPos) applyBallPosition(ball, bag.ballCurrentPos, false);
             selfHealMobileEntryPlacement();
         }, 150); // 折叠屏开合/旋转会连发多次 resize，防抖合并
     };
-    getW().addEventListener("resize", bag.ballResizeHandler);
-    getW().addEventListener("orientationchange", bag.ballResizeHandler);
+    on(getW(),"resize", bag.ballResizeHandler);
+    on(getW(),"orientationchange", bag.ballResizeHandler);
     const vv = (getW() as any).visualViewport;
     vv?.addEventListener?.("resize", bag.ballResizeHandler);
     vv?.addEventListener?.("scroll", bag.ballResizeHandler);
@@ -4745,8 +4753,8 @@ function unwireViewportWatch(): void {
     const bag = getLaunchpadRuntimeBag();
     if (bag.ballResizeHandler && getW() && isFn(getW().removeEventListener)) {
         try {
-            getW().removeEventListener("resize", bag.ballResizeHandler);
-            getW().removeEventListener("orientationchange", bag.ballResizeHandler);
+            off(getW(),"resize", bag.ballResizeHandler);
+            off(getW(),"orientationchange", bag.ballResizeHandler);
             const vv = (getW() as any).visualViewport;
             vv?.removeEventListener?.("resize", bag.ballResizeHandler);
             vv?.removeEventListener?.("scroll", bag.ballResizeHandler);
@@ -4774,7 +4782,7 @@ function syncMobileEntryDom(): void {
     ensureStyles();
     const mode = getMobileEntryMode();
     const targets = resolveMobileEntryTargets(mode);
-    if (mode === "auto" && targets.ball && document.getElementById(MOBILE_ENTRY_ID) && !isMobileTopbarEntryVisible(true)) {
+    if (mode === "auto" && targets.ball && byId(MOBILE_ENTRY_ID) && !isMobileTopbarEntryVisible(true)) {
         (getW() as any)[TOPBAR_UNFIT] = 1;
     }
     if (targets.topbar) {
@@ -4783,15 +4791,15 @@ function syncMobileEntryDom(): void {
             // 顶栏在但入口被主题/弹性布局压窄或裁掉：立刻退化为悬浮球，避免“有按钮却点不到”。
             if (getW()) (getW() as any)[TOPBAR_UNFIT] = 1;
             targets.topbar = false; targets.ball = true;
-            try { document.getElementById(MOBILE_ENTRY_ID)?.remove(); } catch { /* ignore */ }
+            try { byId(MOBILE_ENTRY_ID)?.remove(); } catch { /* ignore */ }
         }
     } else {
-        try { document.getElementById(MOBILE_ENTRY_ID)?.remove(); } catch { /* ignore */ }
+        try { byId(MOBILE_ENTRY_ID)?.remove(); } catch { /* ignore */ }
     }
     if (targets.ball) {
         buildMobileBallButton();
     } else {
-        try { document.getElementById(MOBILE_BALL_ID)?.remove(); } catch { /* ignore */ }
+        try { byId(MOBILE_BALL_ID)?.remove(); } catch { /* ignore */ }
     }
     const bag = getLaunchpadRuntimeBag();
     if (isArr(bag.mobileSyncRetryTimers) && bag.mobileSyncRetryTimers.length > 0) {
@@ -4809,7 +4817,7 @@ function syncMobileEntryDom(): void {
         }
     }
     const single = mode !== "both" && mode !== "none";
-    const root = document.documentElement;
+    const root = DOC.documentElement;
     if (root?.classList) {
         root.classList.toggle("lv-entry-topbar-only", single && targets.topbar);
         root.classList.toggle("lv-entry-ball-only", single && targets.ball);
@@ -4827,15 +4835,15 @@ function selfHealMobileEntryPlacement(): void {
     // 智能单入口：顶栏「从无到有 / 从有到塌陷」时切换入口形态。
     // 先比对目标形态与现状，交给 sync 一次性收敛，避免这里与 sync 互相递归。
     const targets = resolveMobileEntryTargets();
-    const hasTopbar = Boolean(document.getElementById(MOBILE_ENTRY_ID));
-    const hasBall = Boolean(document.getElementById(MOBILE_BALL_ID));
+    const hasTopbar = Boolean(byId(MOBILE_ENTRY_ID));
+    const hasBall = Boolean(byId(MOBILE_BALL_ID));
     if (targets.topbar !== hasTopbar || targets.ball !== hasBall) {
         syncMobileEntryDom();
         return;
     }
-    const entry = document.getElementById(MOBILE_ENTRY_ID);
+    const entry = byId(MOBILE_ENTRY_ID);
     if (!entry) { updateBallSuppression(); return; }
-    const topBar = document.getElementById(MOBILE_TOPBAR_ID);
+    const topBar = byId(MOBILE_TOPBAR_ID);
 
     if (mobileTopBarUsable(topBar) && topBar) placeMobileEntryInTopBar(entry, topBar);
     else placeMobileEntryFallback(entry);
@@ -4846,8 +4854,8 @@ function selfHealMobileEntryPlacement(): void {
 
 function mobileEntryFullyApplied(): boolean {
     const targets = resolveMobileEntryTargets();
-    const topbarOk = !targets.topbar || Boolean(document.getElementById(MOBILE_ENTRY_ID));
-    const ballOk = !targets.ball || Boolean(document.getElementById(MOBILE_BALL_ID));
+    const topbarOk = !targets.topbar || Boolean(byId(MOBILE_ENTRY_ID));
+    const ballOk = !targets.ball || Boolean(byId(MOBILE_BALL_ID));
     return topbarOk && ballOk;
 }
 
@@ -4956,8 +4964,8 @@ let mobileTopBarObserverTarget: HTMLElement | null = null;
  */
 function wireMobileTopBarObserver(): void {
     if (!DOC || !isMobileFrontend() || typeof MutationObserver === "undefined") return;
-    const topBar = document.getElementById(MOBILE_TOPBAR_ID);
-    const target: HTMLElement = topBar || document.body;
+    const topBar = byId(MOBILE_TOPBAR_ID);
+    const target: HTMLElement = topBar || DOC.body;
     if (!target) return;
     if (mobileTopBarObserver && mobileTopBarObserverTarget === target) return;
     if (getW() && (getW() as unknown as { __LV_MOBILE_TOPBAR_OBS__?: MutationObserver }).__LV_MOBILE_TOPBAR_OBS__) {
@@ -4971,23 +4979,23 @@ function wireMobileTopBarObserver(): void {
     const observer = new MutationObserver(() => {
         if (bag.mobileTopBarDebounceTimer != null || getSharedMobileEntryOwners().size === 0) return;
         // body 兜底观察阶段：顶栏还没出现且入口已在 body 上时无需任何动作，避免编辑期空转。
-        if (observedTarget === document.body && !document.getElementById(MOBILE_TOPBAR_ID) && document.getElementById(MOBILE_ENTRY_ID)) return;
+        if (observedTarget === DOC.body && !byId(MOBILE_TOPBAR_ID) && byId(MOBILE_ENTRY_ID)) return;
         bag.mobileTopBarDebounceTimer = getW().setTimeout(() => {
             bag.mobileTopBarDebounceTimer = null;
             if (getSharedMobileEntryOwners().size === 0) return;
             (getW() as any)[TOPBAR_UNFIT] = 0;
-            if (!document.getElementById(MOBILE_ENTRY_ID)) {
+            if (!byId(MOBILE_ENTRY_ID)) {
                 syncMobileEntryDom();
             } else {
                 selfHealMobileEntryPlacement();
             }
             // 顶栏出现（或已换成新节点）后，把观察目标从 body 切回顶栏。
-            if (document.getElementById(MOBILE_TOPBAR_ID)) wireMobileTopBarObserver();
+            if (byId(MOBILE_TOPBAR_ID)) wireMobileTopBarObserver();
         }, 120);
     });
 
     try {
-        observer.observe(observedTarget, observedTarget === document.body
+        observer.observe(observedTarget, observedTarget === DOC.body
             ? { childList: true, subtree: true }
             : { childList: true, attributes: true, attributeFilter: ["class", "style"] });
         mobileTopBarObserver = observer;
@@ -5006,7 +5014,7 @@ function startMobileEntryHealSentinel(): void {
     if (!isFn(getW().setInterval) || !isFn(getW().clearInterval)) return;
     mobileEntryHealTimer = Number(getW().setInterval(() => {
         try {
-            if (DOC && document.hidden) return; // 页面隐藏失焦时杜绝空转开销
+            if (DOC && DOC.hidden) return; // 页面隐藏失焦时杜绝空转开销
             const reconcile = getMobileEntryReconcilers().values().next().value;
             if (!reconcile) { stopMobileEntryHealSentinel(); return; }
             (getW() as any)[TOPBAR_UNFIT] = 0;
@@ -5086,7 +5094,7 @@ function ensureMobileEntry(): MobileEntryCleanup {
         unwireViewportWatch();
         cleanupSharedLaunchpadTickerIfIdle();
         bag.ballCurrentPos = undefined;
-        try { document.getElementById(MOBILE_ENTRY_ID)?.remove(); document.getElementById(MOBILE_BALL_ID)?.remove(); } catch { /* ignore */ }
+        try { byId(MOBILE_ENTRY_ID)?.remove(); byId(MOBILE_BALL_ID)?.remove(); } catch { /* ignore */ }
     };
 }
 
@@ -5105,7 +5113,7 @@ const SIYUAN_NATIVE_BUTTON_IDS = new Set([
 
 function findPluginTopBarElementInToolbar(item: LvLaunchpadItem): HTMLElement | null {
     if (!DOC) return null;
-    const toolbar = document.getElementById("toolbar");
+    const toolbar = byId("toolbar");
     if (!toolbar) return null;
 
     if (item.topBarElement && (item.topBarElement as HTMLElement).isConnected) {
@@ -5117,7 +5125,7 @@ function findPluginTopBarElementInToolbar(item: LvLaunchpadItem): HTMLElement | 
     }
 
     try {
-        const candidates = Array.from(toolbar.querySelectorAll<HTMLElement>(".toolbar__item, button"));
+        const candidates = Array.from(qsa(toolbar,".toolbar__item, button"));
         for (const el of candidates) {
             if (!el || el.id === DESKTOP_ENTRY_ID) continue;
 
@@ -5133,12 +5141,12 @@ function findPluginTopBarElementInToolbar(item: LvLaunchpadItem): HTMLElement | 
                 }
             }
 
-            if (el.id === item.id || (isFn(el.getAttribute) && el.getAttribute("data-plugin-id") === item.id)) {
+            if (el.id === item.id || (isFn(el.getAttribute) && getAttr(el,"data-plugin-id") === item.id)) {
                 return el;
             }
 
-            const ariaLabel = (isFn(el.getAttribute) ? el.getAttribute("aria-label") : "") || "";
-            const title = (isFn(el.getAttribute) ? el.getAttribute("title") : "") || "";
+            const ariaLabel = (isFn(el.getAttribute) ? getAttr(el,"aria-label") : "") || "";
+            const title = (isFn(el.getAttribute) ? getAttr(el,"title") : "") || "";
 
             if (item.fullName && (ariaLabel.includes(item.fullName) || title.includes(item.fullName))) {
                 return el;
@@ -5146,9 +5154,9 @@ function findPluginTopBarElementInToolbar(item: LvLaunchpadItem): HTMLElement | 
 
             if (item.name && (ariaLabel.includes(item.name) || title.includes(item.name))) {
                 if (item.svgIcon) {
-                    const useEl = isFn(el.querySelector) ? el.querySelector("use") : null;
+                    const useEl = isFn(el.querySelector) ? qs(el,"use") : null;
                     const href = (useEl && isFn(useEl.getAttribute))
-                        ? (useEl.getAttribute("xlink:href") || useEl.getAttribute("href") || "")
+                        ? (getAttr(useEl,"xlink:href") || getAttr(useEl,"href") || "")
                         : "";
                     if (href && href.includes(item.svgIcon)) {
                         return el;
@@ -5199,7 +5207,7 @@ function findDesktopRightAnchor(toolbar: HTMLElement): HTMLElement | null {
     try {
         const candidates = DESKTOP_RIGHT_ANCHOR_SELECTOR.split(",").map((s) => s.trim());
         for (const sel of candidates) {
-            const el = toolbar.querySelector<HTMLElement>(sel);
+            const el = qs(toolbar,sel);
             if (el && el.parentElement === toolbar) return el;
         }
     } catch { /* ignore */ }
@@ -5224,10 +5232,10 @@ export function syncTopBarConvergence(opts?: { ignoreHysteresis?: boolean }): vo
         const needShowCompass = hasAnyRegistered || (!opts?.ignoreHysteresis && (nowTs - lastCompassActiveAtLeastTwoAt < 6000));
         const needConverge = hasAnyActive;
 
-        const compassBtn = document.getElementById(DESKTOP_ENTRY_ID);
+        const compassBtn = byId(DESKTOP_ENTRY_ID);
         if (compassBtn && isObj(compassBtn) && "style" in compassBtn && compassBtn.style) {
 
-            const toolbar = document.getElementById("toolbar");
+            const toolbar = byId("toolbar");
             if (toolbar && compassBtn.parentElement === toolbar && isFn(toolbar.querySelector)) {
                 ensureCompassOnRightSide(toolbar, compassBtn);
             }
@@ -5248,14 +5256,14 @@ export function syncTopBarConvergence(opts?: { ignoreHysteresis?: boolean }): vo
         }
         ensureTopBarConvergenceStyle();
         try {
-            const toolbarEl = document.getElementById("toolbar");
+            const toolbarEl = byId("toolbar");
             toolbarEl?.setAttribute?.(TOPBAR_CONVERGENCE_SCOPE_ATTR, "1");
         } catch { /* ignore */ }
 
         for (const item of managedItems) {
             let el = item.topBarElement;
             const connected = el && (el as HTMLElement).isConnected !== false;
-            if ((!el || !connected) && isFn(document.getElementById)) {
+            if ((!el || !connected) && isFn(DOC.getElementById)) {
                 const found = findPluginTopBarElementInToolbar(item);
                 if (found) {
                     el = found;
@@ -5303,12 +5311,12 @@ function getTopBarConvergenceSelector(): string {
 function ensureTopBarConvergenceStyle(): void {
     if (!DOC) return;
     try {
-        let styleEl = document.getElementById(TOPBAR_CONVERGENCE_STYLE_ID) as HTMLStyleElement | null;
+        let styleEl = byId(TOPBAR_CONVERGENCE_STYLE_ID) as HTMLStyleElement | null;
         if (!styleEl) {
-            styleEl = document.createElement("style");
+            styleEl = mk(DOC,"style") as HTMLStyleElement;
             styleEl.id = TOPBAR_CONVERGENCE_STYLE_ID;
             styleEl.setAttribute?.(TOPBAR_MANAGED_ATTR, "style");
-            (document.head || document.documentElement)?.appendChild?.(styleEl);
+            (DOC.head || DOC.documentElement)?.appendChild?.(styleEl);
         }
         const css = getTopBarConvergenceSelector();
         if (styleEl.textContent !== css) styleEl.textContent = css;
@@ -5317,12 +5325,12 @@ function ensureTopBarConvergenceStyle(): void {
 
 function readTopBarAttr(el: HTMLElement, name: string): string | null {
     try {
-        return isFn(el.getAttribute) ? el.getAttribute(name) : ((el as any)[name] ?? null);
+        return isFn(el.getAttribute) ? getAttr(el,name) : ((el as any)[name] ?? null);
     } catch { return null; }
 }
 function writeTopBarAttr(el: HTMLElement, name: string, value: string): void {
     try {
-        if (isFn(el.setAttribute)) el.setAttribute(name, value);
+        if (isFn(el.setAttribute)) setAttr(el,name, value);
         else (el as any)[name] = value;
     } catch { /* ignore */ }
 }
@@ -5417,10 +5425,10 @@ export function restoreTopBarConvergence(): void {
     } catch { /* ignore */ }
     if (DOC) {
         try {
-            const toolbar = document.getElementById("toolbar");
+            const toolbar = byId("toolbar");
             toolbar?.removeAttribute?.(TOPBAR_CONVERGENCE_SCOPE_ATTR);
-            const nodes = isFn(document.querySelectorAll)
-                ? Array.from(document.querySelectorAll<HTMLElement>(`[${TOPBAR_MANAGED_ATTR}="true"]`))
+            const nodes = isFn(DOC.querySelectorAll)
+                ? Array.from(qsa(DOC,`[${TOPBAR_MANAGED_ATTR}="true"]`))
                 : [];
             const seen = new Set<HTMLElement>();
             for (const el of nodes) {
@@ -5435,7 +5443,7 @@ export function restoreTopBarConvergence(): void {
                     if (el && !seen.has(el)) { seen.add(el); restoreTopBarConvergenceElement(el); }
                 }
             } catch { /* ignore */ }
-            document.getElementById(TOPBAR_CONVERGENCE_STYLE_ID)?.remove?.();
+            byId(TOPBAR_CONVERGENCE_STYLE_ID)?.remove?.();
         } catch { /* ignore */ }
     }
 }
@@ -5461,7 +5469,7 @@ export function resetLaunchpadRegistryForTesting(): void {
 function placeCompassInRightZone(toolbar: HTMLElement, btn: HTMLElement): void {
     if (!toolbar || !btn) return;
 
-    const barMore = toolbar.querySelector<HTMLElement>("#barMore");
+    const barMore = qs(toolbar,"#barMore");
     if (barMore && barMore.parentElement === toolbar && barMore !== btn) {
         if (isFn(barMore.after)) {
             barMore.after(btn);
@@ -5481,7 +5489,7 @@ function placeCompassInRightZone(toolbar: HTMLElement, btn: HTMLElement): void {
             return;
         }
     } catch { /* ignore */ }
-    const winCtrl = toolbar.querySelector<HTMLElement>(WIN_CONTROLS);
+    const winCtrl = qs(toolbar,WIN_CONTROLS);
     if (winCtrl && winCtrl.parentElement === toolbar && winCtrl !== btn) {
         toolbar.insertBefore(btn, winCtrl);
         return;
@@ -5512,12 +5520,12 @@ function ensureCompassOnRightSide(toolbar: HTMLElement, btn: HTMLElement): void 
 const DESKTOP_POPOVER_ID = "lv-desktop-launchpad-popover";
 
 function syncEntryOpenState(open: boolean): void {
-    if (!DOC || !isFn(document.getElementById)) return;
+    if (!DOC || !isFn(DOC.getElementById)) return;
     for (const entryId of [DESKTOP_ENTRY_ID, MOBILE_ENTRY_ID]) {
         try {
-            const btn = document.getElementById(entryId);
+            const btn = byId(entryId);
             if (!btn) continue;
-            if (isFn(btn.setAttribute)) btn.setAttribute("aria-expanded", open ? "true" : "false");
+            if (isFn(btn.setAttribute)) setAttr(btn,"aria-expanded", open ? "true" : "false");
             if (btn.classList && isFn(btn.classList.toggle)) btn.classList.toggle("lv-entry-open", open);
         } catch { /* ignore */ }
     }
@@ -5525,7 +5533,7 @@ function syncEntryOpenState(open: boolean): void {
 
 export function isDesktopPopoverOpen(): boolean {
     if (!DOC) return false;
-    const el = document.getElementById(DESKTOP_POPOVER_ID);
+    const el = byId(DESKTOP_POPOVER_ID);
     return Boolean(el && !el.classList?.contains?.("lv-popover-closing"));
 }
 
@@ -5535,7 +5543,7 @@ export function closeDesktopLaunchpadPopover(immediate = false): void {
     if (c?.closeDesktopLaunchpadPopover) { c.closeDesktopLaunchpadPopover(immediate); return; }
     try { lvSurfaceStack.pop("lv-desktop-launchpad-popover"); } catch { /* ignore */ }
     syncEntryOpenState(false);
-    try { document.getElementById(DESKTOP_POPOVER_ID)?.remove(); } catch { /* ignore */ }
+    try { byId(DESKTOP_POPOVER_ID)?.remove(); } catch { /* ignore */ }
 }
 
 export interface LvPopoverBuildOptions {
@@ -5579,15 +5587,15 @@ function wireDesktopGlobalHotkey(): void {
             toggleDesktopLaunchpadPopover();
         }
     };
-    getW().addEventListener("keydown", bag.desktopGlobalHotkeyHandler);
+    on(getW(),"keydown", bag.desktopGlobalHotkeyHandler);
 }
 
 function insertDesktopEntryButton(toolbar: HTMLElement, btn: HTMLElement): void {
     if (!toolbar || !btn) return;
 
-    const drag = toolbar.querySelector<HTMLElement>("#drag");
-    const barMore = toolbar.querySelector<HTMLElement>("#barMore");
-    const winCtrl = toolbar.querySelector<HTMLElement>(WIN_CONTROLS);
+    const drag = qs(toolbar,"#drag");
+    const barMore = qs(toolbar,"#barMore");
+    const winCtrl = qs(toolbar,WIN_CONTROLS);
     if (!drag && !barMore && !winCtrl) {
         return;
     }
@@ -5601,7 +5609,7 @@ function insertDesktopEntryButton(toolbar: HTMLElement, btn: HTMLElement): void 
         }
     }
 
-    const duplicates: HTMLElement[] = isFn(toolbar.querySelectorAll) ? Array.from(toolbar.querySelectorAll<HTMLElement>("#" + DESKTOP_ENTRY_ID)) : [];
+    const duplicates: HTMLElement[] = isFn(toolbar.querySelectorAll) ? Array.from(qsa(toolbar,"#" + DESKTOP_ENTRY_ID)) : [];
     if (duplicates.length > 0) {
         let kept = false;
         duplicates.forEach((el) => {
@@ -5624,11 +5632,11 @@ function insertDesktopEntryButton(toolbar: HTMLElement, btn: HTMLElement): void 
 
 function buildDesktopEntryButton(forceRebuild = false): boolean {
     if (!DOC || isMobileFrontend() || !getLvEcosystemToggles().launchpad) return false;
-    const toolbar = document.getElementById("toolbar");
+    const toolbar = byId("toolbar");
     if (!toolbar) return false;
-    if (document.getElementById(DESKTOP_ENTRY_ID)) { refreshEntryBadgeDot(); scheduleTopBarConvergence(80); return true; }
+    if (byId(DESKTOP_ENTRY_ID)) { refreshEntryBadgeDot(); scheduleTopBarConvergence(80); return true; }
 
-    if (!toolbar.querySelector("#drag") && !toolbar.querySelector("#barMore") && !toolbar.querySelector(WIN_CONTROLS)) {
+    if (!qs(toolbar,"#drag") && !qs(toolbar,"#barMore") && !qs(toolbar,WIN_CONTROLS)) {
         wireDesktopToolbarObserver();
         return false;
     }
@@ -5650,7 +5658,7 @@ function buildDesktopEntryButton(forceRebuild = false): boolean {
                     bag.compassTrailingRetryTimer = Number(scheduleFn(() => {
                         bag.compassTrailingRetryTimer = null;
                         if (getSharedDesktopEntryOwners().size === 0) return;
-                        if (!document.getElementById(DESKTOP_ENTRY_ID)) buildDesktopEntryButton();
+                        if (!byId(DESKTOP_ENTRY_ID)) buildDesktopEntryButton();
                     }, 280));
                 }
                 return false;
@@ -5658,27 +5666,27 @@ function buildDesktopEntryButton(forceRebuild = false): boolean {
             lastCompassRebuildAt = nowGuard;
         }
 
-        const btn = document.createElement("button");
+        const btn = mk(DOC,"button");
         btn.type = "button";
         btn.id = DESKTOP_ENTRY_ID;
         btn.className = "toolbar__item ariaLabel";
 
-        btn.setAttribute("data-location", "right");
-        btn.setAttribute("aria-label", "小驴罗盘");
-        btn.setAttribute("aria-haspopup", "dialog");
-        btn.setAttribute("title", "小驴罗盘 · 全家桶极速直达 (左键展开 · 快捷键 1~8)");
+        setAttr(btn,"data-location", "right");
+        setAttr(btn,"aria-label", "小驴罗盘");
+        setAttr(btn,"aria-haspopup", "dialog");
+        setAttr(btn,"title", "小驴罗盘 · 全家桶极速直达 (左键展开 · 快捷键 1~8)");
         btn.style.position = "relative";
 
         const initialAllCount = getLaunchpadHub().getItems().length;
         btn.style.display = initialAllCount >= 1 ? "inline-flex" : "none";
         btn.innerHTML = entryInnerHtml("top:1px;right:1px;width:5.5px;height:5.5px");
 
-        btn.addEventListener("click", () => {
+        on(btn,"click", () => {
 
             toggleDesktopLaunchpadPopover(btn);
         });
 
-        btn.addEventListener("contextmenu", (e) => {
+        on(btn,"contextmenu", (e) => {
             e.preventDefault();
             toggleDesktopLaunchpadPopover(btn);
         });
@@ -5711,14 +5719,14 @@ function startCompassKeepAlive(): void {
     if (!isFn(getW().setInterval) || !isFn(getW().clearInterval)) return;
     const tick = () => {
         try {
-            if (DOC && document.hidden) return; // 页面隐藏失焦时杜绝空转开销
+            if (DOC && DOC.hidden) return; // 页面隐藏失焦时杜绝空转开销
             if (getSharedDesktopEntryOwners().size === 0) { stopCompassKeepAlive(); return; }
-            const btn = document.getElementById(DESKTOP_ENTRY_ID);
+            const btn = byId(DESKTOP_ENTRY_ID);
             if (!btn) {
                 buildDesktopEntryButton(true);
                 return;
             }
-            const toolbar = document.getElementById("toolbar");
+            const toolbar = byId("toolbar");
             if (toolbar && btn.parentElement === toolbar) ensureCompassOnRightSide(toolbar, btn);
         } catch { /* ignore */ }
     };
@@ -5731,7 +5739,7 @@ function stopCompassKeepAlive(): void {
 
 function wireDesktopToolbarObserver(): void {
     if (!DOC || isMobileFrontend()) return;
-    const toolbar = document.getElementById("toolbar");
+    const toolbar = byId("toolbar");
     if (!toolbar || typeof MutationObserver === "undefined") return;
     const w = getW() ? (getW() as unknown as { __LV_DESKTOP_TOOLBAR_OBS__?: MutationObserver; __LV_DESKTOP_THEME_OBS__?: MutationObserver }) : {};
     const bag = getLaunchpadRuntimeBag();
@@ -5742,7 +5750,7 @@ function wireDesktopToolbarObserver(): void {
             bag.desktopToolbarDebounceTimer = getW().setTimeout(() => {
                 bag.desktopToolbarDebounceTimer = null;
                 if (getSharedDesktopEntryOwners().size === 0) return;
-                if (!document.getElementById(DESKTOP_ENTRY_ID)) {
+                if (!byId(DESKTOP_ENTRY_ID)) {
                     buildDesktopEntryButton();
                 } else {
                     scheduleTopBarConvergence(120);
@@ -5757,7 +5765,7 @@ function wireDesktopToolbarObserver(): void {
         } catch { /* ignore */ }
     }
 
-    if (!desktopThemeObserver && !w.__LV_DESKTOP_THEME_OBS__ && document.documentElement) {
+    if (!desktopThemeObserver && !w.__LV_DESKTOP_THEME_OBS__ && DOC.documentElement) {
         desktopThemeObserver = new MutationObserver(() => {
             if (bag.desktopThemeDebounceTimer !== null || getSharedDesktopEntryOwners().size === 0) return;
             bag.desktopThemeDebounceTimer = getW().setTimeout(() => {
@@ -5767,7 +5775,7 @@ function wireDesktopToolbarObserver(): void {
             }, 150);
         });
         try {
-            desktopThemeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "data-theme"] });
+            desktopThemeObserver.observe(DOC.documentElement, { attributes: true, attributeFilter: ["class", "data-theme"] });
             w.__LV_DESKTOP_THEME_OBS__ = desktopThemeObserver;
         } catch { /* ignore */ }
     }
@@ -5786,11 +5794,11 @@ function ensureDesktopEntry(): MobileEntryCleanup {
         for (const delay of [800, 2000, 5000]) {
             const sched = getW() ? getW().setTimeout : setTimeout;
             desktopEntryRetryTimers.push(Number(sched(() => {
-                if (getSharedDesktopEntryOwners().size > 0 && !document.getElementById(DESKTOP_ENTRY_ID)) buildDesktopEntryButton();
+                if (getSharedDesktopEntryOwners().size > 0 && !byId(DESKTOP_ENTRY_ID)) buildDesktopEntryButton();
             }, delay)));
         }
         startCompassKeepAlive();
-    } else if (!document.getElementById(DESKTOP_ENTRY_ID)) {
+    } else if (!byId(DESKTOP_ENTRY_ID)) {
         buildDesktopEntryButton(true);
     } else {
         scheduleTopBarConvergence(80);
@@ -5809,12 +5817,12 @@ function ensureDesktopEntry(): MobileEntryCleanup {
         clrWinTimer(bag.desktopToolbarDebounceTimer); bag.desktopToolbarDebounceTimer = null;
         clrWinTimer(bag.desktopThemeDebounceTimer); bag.desktopThemeDebounceTimer = null;
         clrWinTimer(bag.compassTrailingRetryTimer); bag.compassTrailingRetryTimer = null;
-        if (bag.desktopGlobalHotkeyHandler && w?.removeEventListener) w.removeEventListener("keydown", bag.desktopGlobalHotkeyHandler);
+        if (bag.desktopGlobalHotkeyHandler && w?.removeEventListener) off(w,"keydown", bag.desktopGlobalHotkeyHandler);
         bag.desktopGlobalHotkeyHandler = null;
         bag.desktopGlobalHotkeyWired = false;
         cleanupSharedLaunchpadTickerIfIdle();
         closeDesktopLaunchpadPopover();
-        try { document.getElementById(DESKTOP_ENTRY_ID)?.remove(); } catch { /* ignore */ }
+        try { byId(DESKTOP_ENTRY_ID)?.remove(); } catch { /* ignore */ }
         restoreTopBarConvergence();
     };
 }
@@ -5838,7 +5846,7 @@ function isOverlayElementVisible(el: Element): boolean {
 
     let cur: Element | null = el;
     for (let depth = 0; cur && depth < 12; depth++, cur = cur.parentElement) {
-        if (cur === document.body) break;
+        if (cur === DOC.body) break;
         const htmlEl = cur as HTMLElement;
         if (htmlEl.hidden === true) return false;
         if (htmlEl.classList && isFn(htmlEl.classList.contains) && htmlEl.classList.contains("fn__none")) {
@@ -5851,9 +5859,9 @@ function isOverlayElementVisible(el: Element): boolean {
 
 function isMobileTopbarEntryVisible(ignoreSuppressed = false): boolean {
     if (!DOC) return false;
-    const entry = document.getElementById(MOBILE_ENTRY_ID);
+    const entry = byId(MOBILE_ENTRY_ID);
     if (!entry || entry.isConnected === false || (!ignoreSuppressed && entry.classList?.contains?.("lv-entry-suppressed"))) return false;
-    for (let cur: Element | null = entry, d = 0; cur && d < 12 && cur !== document.body && cur !== document.documentElement; d++, cur = cur.parentElement) {
+    for (let cur: Element | null = entry, d = 0; cur && d < 12 && cur !== DOC.body && cur !== DOC.documentElement; d++, cur = cur.parentElement) {
         const h = cur as HTMLElement;
         if (h.hidden === true || h.classList?.contains?.("fn__none") || h.style?.display === "none" || h.style?.visibility === "hidden") return false;
     }
@@ -5869,11 +5877,11 @@ function isMobileTopbarEntryVisible(ignoreSuppressed = false): boolean {
 function updateBallSuppression(): void {
     if (!DOC) return;
     const bag = getLaunchpadRuntimeBag();
-    const mobileEntry = document.getElementById(MOBILE_ENTRY_ID);
+    const mobileEntry = byId(MOBILE_ENTRY_ID);
     if (mobileEntry) {
         mobileEntry.classList.toggle("lv-entry-suppressed", bag.ballDialogOpen);
     }
-    const ball = document.getElementById(MOBILE_BALL_ID);
+    const ball = byId(MOBILE_BALL_ID);
     if (ball) {
         const suppressBall = bag.ballDialogOpen || bag.ballInputFocused || isMobileTopbarEntryVisible();
         ball.classList.toggle("lv-ball-suppressed", suppressBall);
@@ -5886,8 +5894,8 @@ function recomputeBallSuppression(): void {
     const bag = getLaunchpadRuntimeBag();
     let open = false;
     try {
-        if (isFn(document.querySelectorAll)) {
-            const matches = document.querySelectorAll(MOBILE_OVERLAY_SELECTOR);
+        if (isFn(DOC.querySelectorAll)) {
+            const matches = qsa(DOC,MOBILE_OVERLAY_SELECTOR);
             for (let i = 0; i < matches.length; i++) {
                 const candidate = matches[i];
                 if (candidate && isOverlayElementVisible(candidate)) {
@@ -5895,13 +5903,13 @@ function recomputeBallSuppression(): void {
                     break;
                 }
             }
-        } else if (isFn(document.querySelector)) {
-            const first = document.querySelector(MOBILE_OVERLAY_SELECTOR);
+        } else if (isFn(DOC.querySelector)) {
+            const first = qs(DOC,MOBILE_OVERLAY_SELECTOR);
             open = Boolean(first && isOverlayElementVisible(first));
         }
     } catch { /* ignore */ }
     if (open !== bag.ballDialogOpen) bag.ballDialogOpen = open;
-    const el = document.activeElement as HTMLElement | null;
+    const el = DOC.activeElement as HTMLElement | null;
 
     bag.ballInputFocused = Boolean(el) &&
         (el!.tagName === "INPUT" || el!.tagName === "TEXTAREA" || el!.isContentEditable === true || el!.getAttribute?.("contenteditable") === "true");
@@ -5929,14 +5937,14 @@ function wireMobileSuppression(): void {
         } catch { /* ignore */ }
     }
 
-    if (isFn(document.addEventListener)) {
+    if (isFn(DOC.addEventListener)) {
         bag.ballFocusHandler = () => recomputeBallSuppression();
         bag.ballBlurHandler = () => {
             const schedule = getWinTimeout();
             schedule(() => recomputeBallSuppression(), 40);
         };
-        document.addEventListener("focusin", bag.ballFocusHandler, true);
-        document.addEventListener("focusout", bag.ballBlurHandler, true);
+        on(DOC,"focusin", bag.ballFocusHandler, true);
+        on(DOC,"focusout", bag.ballBlurHandler, true);
     }
     recomputeBallSuppression();
 }
@@ -5952,12 +5960,12 @@ function unwireMobileSuppression(): void {
     }
     try { bag.ballDialogObserver?.disconnect(); } catch { /* ignore */ }
     bag.ballDialogObserver = undefined;
-    if (DOC && isFn(document.removeEventListener)) {
+    if (DOC && isFn(DOC.removeEventListener)) {
         if (bag.ballFocusHandler) {
-            try { document.removeEventListener("focusin", bag.ballFocusHandler, true); } catch { /* ignore */ }
+            try { off(DOC,"focusin", bag.ballFocusHandler, true); } catch { /* ignore */ }
         }
         if (bag.ballBlurHandler) {
-            try { document.removeEventListener("focusout", bag.ballBlurHandler, true); } catch { /* ignore */ }
+            try { off(DOC,"focusout", bag.ballBlurHandler, true); } catch { /* ignore */ }
         }
     }
     bag.ballFocusHandler = undefined;
@@ -5972,7 +5980,7 @@ function closeMobileSheet(immediate = false): void {
     if (c?.closeMobileSheet) { c.closeMobileSheet(immediate); return; }
     syncEntryOpenState(false);
     try { lvSurfaceStack.pop("lv-launchpad-mobile-sheet"); } catch { /* ignore */ }
-    try { document.getElementById(MOBILE_SHEET_ID)?.remove(); } catch { /* ignore */ }
+    try { byId(MOBILE_SHEET_ID)?.remove(); } catch { /* ignore */ }
 }
 
 export function iconIdCandidates(svgIcon: string): string[] {
@@ -6017,10 +6025,10 @@ export function isSiyuanSyncInProgress(): boolean {
     try {
         if (getW() && (getW() as any)?.siyuan?.config?.sync?.enabled === false) return false;
         if (!DOC) return false;
-        const desk = DOC.querySelector("#barSync");
-        if (desk && (desk.classList.contains("toolbar__item--active") || desk.querySelector(".fn__rotate"))) return true;
-        const mob = DOC.querySelector("#toolbarSync");
-        return Boolean(mob && (mob.parentElement?.classList.contains("fn__rotate") || mob.querySelector(".fn__rotate")));
+        const desk = qs(DOC,"#barSync");
+        if (desk && (desk.classList.contains("toolbar__item--active") || qs(desk,".fn__rotate"))) return true;
+        const mob = qs(DOC,"#toolbarSync");
+        return Boolean(mob && (mob.parentElement?.classList.contains("fn__rotate") || qs(mob,".fn__rotate")));
     } catch { return false; }
 }
 export function compressAndPutImageFile(file: File | Blob, stampBase: string, idx: number): Promise<{ path: string; thumb: string } | null> { return rcAsync("compressAndPutImageFile", file, stampBase, idx); }
@@ -6200,7 +6208,7 @@ export async function lvAiPost(
     const onAbort = () => ctrl.abort();
     if (options?.signal) {
         if (options.signal.aborted) ctrl.abort();
-        else options.signal.addEventListener("abort", onAbort, { once: true });
+        else on(options.signal,"abort", onAbort, { once: true });
     }
     try {
         const res = await fetch(endpoint, {
@@ -6222,7 +6230,7 @@ export async function lvAiPost(
         throw err;
     } finally {
         clearTimeout(timer);
-        if (options?.signal) options.signal.removeEventListener("abort", onAbort);
+        if (options?.signal) off(options.signal,"abort", onAbort);
         endAiWait();
     }
 }
@@ -6285,13 +6293,13 @@ export async function ensureLvAiThinkingReady(): Promise<void> {
 }
 
 function queryActiveProtyle(): HTMLElement | null {
-    if (!DOC || !isFn(document.querySelector)) return null;
+    if (!DOC || !isFn(DOC.querySelector)) return null;
     try {
         return (
-            document.querySelector<HTMLElement>(".layout__wnd--active .protyle:not(.fn__none)") ||
-            document.querySelector<HTMLElement>(".layout__wnd--active .protyle") ||
-            document.querySelector<HTMLElement>(".protyle:not(.fn__none)") ||
-            document.querySelector<HTMLElement>(".protyle")
+            qs(DOC,".layout__wnd--active .protyle:not(.fn__none)") ||
+            qs(DOC,".layout__wnd--active .protyle") ||
+            qs(DOC,".protyle:not(.fn__none)") ||
+            qs(DOC,".protyle")
         );
     } catch {
         return null;
@@ -6303,10 +6311,10 @@ function getCurrentOpenDocInfo(): { id: string; title: string } | null {
     try {
         const activeProtyle = queryActiveProtyle();
         if (!activeProtyle) return null;
-        const wysiwyg = activeProtyle.querySelector(".protyle-wysiwyg") as HTMLElement | null;
-        const docId = wysiwyg?.getAttribute("data-doc-id") || activeProtyle.querySelector("[data-node-id]")?.getAttribute("data-node-id");
+        const wysiwyg = qs(activeProtyle,".protyle-wysiwyg") as HTMLElement | null;
+        const docId = wysiwyg?.getAttribute("data-doc-id") || qs(activeProtyle,"[data-node-id]")?.getAttribute("data-node-id");
         if (!docId) return null;
-        const titleEl = activeProtyle.querySelector(".protyle-title, .protyle-title__input");
+        const titleEl = qs(activeProtyle,".protyle-title, .protyle-title__input");
         const title = titleEl?.textContent?.trim() || "当前文档";
         return { id: docId, title };
     } catch { return null; }
@@ -7468,9 +7476,9 @@ export function sanitizeHPath(rawPath: string, fallback = "/未命名"): string 
 
 export function getCleanBlockText(el: HTMLElement | null | undefined): string {
     if (!el) return "";
-    const src = el.querySelector<HTMLElement>(':scope > [contenteditable="true"]') || el.querySelector<HTMLElement>('[contenteditable="true"]') || el;
+    const src = qs(el,':scope > [contenteditable="true"]') || qs(el,'[contenteditable="true"]') || el;
     const clone = src.cloneNode(true) as HTMLElement;
-    clone.querySelectorAll(".protyle-attr, .protyle-action, .protyle-gutters, .lv-card-badge-pill, .protyle-action__drag, .protyle-action__menu").forEach(n => n.remove());
+    qsa(clone,".protyle-attr, .protyle-action, .protyle-gutters, .lv-card-badge-pill, .protyle-action__drag, .protyle-action__menu").forEach(n => n.remove());
     return (clone.textContent || "").replace(/[\u200B-\u200D\uFEFF]/g, "").trim();
 }
 
@@ -7568,7 +7576,7 @@ export function isFlashcardBlockElement(el: HTMLElement | null | undefined): boo
 }
 
 function promoteListItemPrimaryAnchor(el: HTMLElement | null | undefined): HTMLElement | null {
-    if (!el || !isFn(el.getAttribute) || el.getAttribute("data-type") !== "NodeParagraph") return el || null;
+    if (!el || !isFn(el.getAttribute) || getAttr(el,"data-type") !== "NodeParagraph") return el || null;
     const p = el.parentElement as HTMLElement | null;
     if (!p || p.getAttribute?.("data-type") !== "NodeListItem" || !p.getAttribute?.("data-node-id")) return el;
     const ch = p.children;
@@ -7611,7 +7619,7 @@ export function isActionAllowedForSnapshot(action: UniversalBlockAction, snapsho
 }
 
 export function queryBlockElementById(blockID: string, anchor?: Element | null): HTMLElement | null {
-    if (!DOC || !isFn(document.querySelectorAll) || !blockID) return null;
+    if (!DOC || !isFn(DOC.querySelectorAll) || !blockID) return null;
     try {
         const pick = (nodes: Iterable<HTMLElement> | null | undefined): HTMLElement | null => {
             if (nodes) for (const el of nodes) if (!isExcludedBlockAssistElement(el)) return el;
@@ -7620,10 +7628,10 @@ export function queryBlockElementById(blockID: string, anchor?: Element | null):
         const sel = `.protyle-wysiwyg [data-node-id="${blockID}"]`;
         const roots: Array<Element | Document | null | undefined> = [
             anchor?.closest?.(".protyle"),
-            document.querySelector?.(".layout__wnd--active .protyle:not(.fn__none)") || document.querySelector?.(".layout__wnd--active .protyle"),
+            DOC.querySelector?.(".layout__wnd--active .protyle:not(.fn__none)") || DOC.querySelector?.(".layout__wnd--active .protyle"),
         ];
         for (const r of roots) { const hit = pick(r?.querySelectorAll?.<HTMLElement>(sel)); if (hit) return hit; }
-        return pick(document.querySelectorAll<HTMLElement>(`.protyle:not(.fn__none) ${sel}`)) || pick(document.querySelectorAll<HTMLElement>(sel));
+        return pick(qsa(DOC,`.protyle:not(.fn__none) ${sel}`)) || pick(qsa(DOC,sel));
     } catch {
         return null;
     }
@@ -7670,7 +7678,7 @@ export function extractCoreMarkdown(rawMd: string): string {
 
 export function detectCurrentBlockType(el: HTMLElement | null, rawMd?: string): string {
     if (el) {
-        const type = el.getAttribute("data-type"), subtype = el.getAttribute("data-subtype");
+        const type = getAttr(el,"data-type"), subtype = getAttr(el,"data-subtype");
         if (type === "NodeSuperBlock") return "superblock";
         if (type === "NodeHeading") return subtype && /^h[1-6]$/i.test(subtype) ? subtype.toLowerCase() : "h1";
         if (type === "NodeCallout") return "callout";
@@ -7679,7 +7687,7 @@ export function detectCurrentBlockType(el: HTMLElement | null, rawMd?: string): 
         if (type === "NodeMathBlock") return "math";
         const li = el.closest?.('[data-type="NodeListItem"]');
         if (li) {
-            const ls = li.getAttribute("data-subtype");
+            const ls = getAttr(li,"data-subtype");
             if (li.classList?.contains?.("protyle-action--task") || Boolean(li.querySelector?.(".protyle-action--task")) || ls === "t" || el.classList?.contains?.("protyle-action--task")) return "task";
             if (ls === "o") return "ordered-list";
             if (ls === "u") return "list";
@@ -7725,7 +7733,7 @@ export function openBlockTypeMorphPicker(blockID: string, anchor?: HTMLElement |
                 if (htmlEl.closest(EDITOR_ZERO_TOUCH_ANCESTOR_SELECTOR)) return true;
             } catch { /* ignore */ }
         }
-        const body = DOC ? document.body : null;
+        const body = DOC ? DOC.body : null;
         let cur: HTMLElement | null = htmlEl;
         let depth = 0;
         while (cur && cur !== body && depth < 64) {
@@ -7744,16 +7752,16 @@ export function openBlockTypeMorphPicker(blockID: string, anchor?: HTMLElement |
     };
 
     const isDetachedBodyPortalNode = (el: Element | null | undefined): el is HTMLElement => {
-        if (!el || !DOC || !document.body) return false;
+        if (!el || !DOC || !DOC.body) return false;
         const htmlEl = el as HTMLElement;
         if (htmlEl.parentElement !== document.body) return false;
         return !isInsideEditorZeroTouchSubtree(htmlEl);
     };
 
     const removeDetachedBodyPortalById = (id: string): void => {
-        if (!DOC || !document.body) return;
+        if (!DOC || !DOC.body) return;
         try {
-            const el = document.getElementById(id);
+            const el = byId(id);
             if (isDetachedBodyPortalNode(el)) {
                 el.remove();
             }
@@ -7761,9 +7769,9 @@ export function openBlockTypeMorphPicker(blockID: string, anchor?: HTMLElement |
     };
 
     const removeDetachedBodyPortalsBySelector = (selector: string): void => {
-        if (!DOC || !document.body || !isFn(document.querySelectorAll)) return;
+        if (!DOC || !DOC.body || !isFn(DOC.querySelectorAll)) return;
         try {
-            document.querySelectorAll(selector)?.forEach((el) => {
+            qsa(DOC,selector)?.forEach((el) => {
                 try {
                     if (isDetachedBodyPortalNode(el)) {
                         el.remove();
@@ -7774,7 +7782,7 @@ export function openBlockTypeMorphPicker(blockID: string, anchor?: HTMLElement |
     };
 
     const cleanupLegacyBlockAssistantDomResiduesGlobal = (opts?: { keepStoreDialog?: boolean }) => {
-        if (!DOC || !document.body) return;
+        if (!DOC || !DOC.body) return;
         for (const id of ["lv-block-focus-highlight-overlay","lv-shared-block-capsule","lv-block-assistant-portal","lv-block-type-picker-root","lv-block-ai-result-card"]) removeDetachedBodyPortalById(id);
         if (!opts?.keepStoreDialog) removeDetachedBodyPortalById("lv-block-action-store-mask");
         removeDetachedBodyPortalsBySelector(".lv-shared-ba-capsule, .lv-bam, .lv-bam-mobile-mask, .lv-card-badge-pill");
@@ -7798,7 +7806,7 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
         return runWithBaStoreChunk((c) => { if (baUiEpoch === epoch) return c.openStoreDialog(opts); });
     };
     const scanPlugins = (force = false): UniversalBlockAction[] => getInitializedChunkSync(CK_BA)?.scanPlugins?.(force) ?? Array.from(ba.sharedBlockActions.values());
-    const isCardsLeaderActive = (): boolean => ba.openFns.has("siyuan-lv-cards") || Boolean(DOC && document.getElementById?.("lv-cards-floating-pill"));
+    const isCardsLeaderActive = (): boolean => ba.openFns.has("siyuan-lv-cards") || Boolean(DOC && byId("lv-cards-floating-pill"));
 
     const getDoubleClickActionIdInternal = (): string => {
         return normalizeDoubleClickActionId(readStoreConfigFromStorage().doubleClickActionId);
@@ -7859,7 +7867,7 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
     };
 
     const builtinFallbackOpenMenuFn = (blockID: string, anchor: HTMLElement): void => {
-        if (!readBlockAssistantEnabled() || !DOC || !document.body) return;
+        if (!readBlockAssistantEnabled() || !DOC || !DOC.body) return;
         const epoch = baUiEpoch;
         runWithBaStoreChunk((c) => {
             if (baUiEpoch === epoch && readBlockAssistantEnabled()) {
@@ -8216,7 +8224,7 @@ export function installLvNoticeRuntime(owner: string): () => void {
         const w = getW();
         if (!w || !isFn(w.addEventListener)) return;
         try {
-            w.addEventListener(type, fn, options);
+            on(w,type, fn, options);
             if (!Array.isArray(mod.listeners)) mod.listeners = [];
             mod.listeners.push({ type, fn, options });
         } catch { /* ignore */ }

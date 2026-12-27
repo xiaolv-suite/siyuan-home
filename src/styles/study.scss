@@ -1365,6 +1365,7 @@
         position: sticky;
         bottom: 0;
         background: var(--lv-surface);
+        padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)) !important;
     }
 
     // 12.15.2 走查：学业 onboarding 两个入口在 390 下补足 44px 触控。

@@ -21,7 +21,7 @@
     import type { HomeSettings } from "@/types";
     import UiIcon from "@/ui/icon.svelte";
     import type { ParsedCaptureResult } from "@/core/block-capture";
-    import { hasBlockingDialogAbove } from "@/core/dialog-a11y";
+    import { hasBlockingDialogAbove, isLvHomeMobileViewport } from "@/core/dialog-a11y";
     import { formatUserKernelError } from "@/core/siyuan-transport";
     import { setHomeSheetLayer } from "@/core/sheet-layer";
     import { fetchLedgerDataset } from "@/core/ledger-data-loader";
@@ -429,6 +429,10 @@
             focusWasOpen = true;
             triggerElement = document.activeElement as HTMLElement | null;
             void tick().then(() => {
+                if (isLvHomeMobileViewport()) {
+                    modalEl?.focus();
+                    return;
+                }
                 if (nameEl) nameEl.focus();
                 else {
                     const firstInput = document.querySelector<HTMLElement>(".lv-modal.open .lv-sheet input:not([type='hidden']), .lv-modal.open .lv-sheet textarea, .lv-modal.open .lv-sheet select");

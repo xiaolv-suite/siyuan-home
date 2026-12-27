@@ -27,7 +27,7 @@
     import LedgerRecordFoot from "./ledger-record-foot.svelte";
     import UiIcon from "@/ui/icon.svelte";
     import { memberChips } from "@/core/members";
-    import { hasBlockingDialogAbove } from "@/core/dialog-a11y";
+    import { hasBlockingDialogAbove, isLvHomeMobileViewport } from "@/core/dialog-a11y";
     import { setHomeSheetLayer } from "@/core/sheet-layer";
     import { getContactsBridge, openContactPicker } from "@/libs/contact-picker";
 
@@ -108,6 +108,17 @@
     let rowIdentity = $state.raw<import("@/core/siyuan").DetachedRowIdentity | undefined>(undefined);
     let duplicateConfirmPending = $state(false);
 
+    function focusRecordModalStart() {
+        requestAnimationFrame(() => {
+            if (isLvHomeMobileViewport()) {
+                const modal = modalEl ?? document.querySelector<HTMLElement>(".lv-record-modal.open[role='dialog']");
+                modal?.focus();
+                return;
+            }
+            nameInput?.focus();
+        });
+    }
+
     let wasOpen = false;
     $effect(() => {
         if (open && !wasOpen) {
@@ -118,7 +129,7 @@
             if (!newRecordTrigger && document.activeElement instanceof HTMLElement) {
                 newRecordTrigger = document.activeElement;
             }
-            requestAnimationFrame(() => nameInput?.focus());
+            focusRecordModalStart();
         } else if (!open && wasOpen) {
             wasOpen = false;
             keyboardOpen = false;
@@ -304,7 +315,7 @@
         saveError = "";
         if (initialForm) form = { ...initialForm };
         open = true;
-        requestAnimationFrame(() => nameInput?.focus());
+        focusRecordModalStart();
     }
 
     function restoreNewRecordFocus() {
@@ -528,7 +539,7 @@
                         if (active === "certs" && retained.category) lastCertificateCategory = String(retained.category);
                     }
                     showMessage(t("capture.savedEvent") + (savedName ? ` (${savedName})` : ""), 2500, "info");
-                    requestAnimationFrame(() => nameInput?.focus());
+                    focusRecordModalStart();
                 }
                 if (onRecordSaved) {
                     await onRecordSaved({ docId: ref?.docId, name: savedName, module: active });

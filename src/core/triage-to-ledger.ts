@@ -4,7 +4,7 @@
  */
 
 import type { Reminder } from "@/types";
-import { bindDialogA11y } from "./dialog-a11y";
+import { bindDialogA11y, shouldAvoidInputAutoFocus } from "./dialog-a11y";
 import type { DetachedRowIdentity } from "./siyuan";
 
 export interface OpenTriageToLedgerDialogOptions {
@@ -253,5 +253,5 @@ export function openTriageToLedgerDialog(options: OpenTriageToLedgerDialogOption
     action.append(cancel, ok, discardBtn);
     box.append(row1, rowM, row2, row3, err, action);
     bindDialogA11y({ dlg, defaultFocus: nameInput });
-    nameInput.focus();
+    if (!shouldAvoidInputAutoFocus(nameInput)) nameInput.focus();
 }

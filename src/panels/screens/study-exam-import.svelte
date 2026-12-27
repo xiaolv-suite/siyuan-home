@@ -15,6 +15,7 @@
     import { toLocalDateKey } from "@/core/study/study-term";
     import { handleStudyDialogKeydown } from "@/core/study/study-a11y";
     import { setHomeSheetLayer } from "@/core/sheet-layer";
+import { isLvHomeMobileViewport } from "@/core/dialog-a11y";
     import { lvSurfaceStack } from "@/libs/lv-notice-kit";
     import StudyReceipt from "./study-receipt.svelte";
     import UiIcon from "@/ui/icon.svelte";
@@ -240,6 +241,10 @@
     });
 
     onMount(() => {
+        if (isLvHomeMobileViewport()) {
+            modalEl?.focus();
+            return;
+        }
         modalEl?.querySelector<HTMLElement>("select,button,input")?.focus();
     });
 

@@ -8,6 +8,33 @@
 import { createFocusTrap, type FocusTrapInstance } from "@/libs/lv-focus-trap";
 
 const FLOATING_MENU_PASSTHROUGH_SELECTOR = '.b3-menu, #commonMenu, .protyle-hint, [role="menu"]';
+const TEXT_ENTRY_SELECTOR = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
+const CANCEL_OR_CLOSE_SELECTOR = ".b3-button--cancel, [data-type='cancel'], [data-role='close'], .lv-modal-close, .lv-dialog-mobile-close-btn, .b3-dialog__close, #lv-detail-close, #lv-loc-close, #lv-favors-close, #lv-life-index-close, #lv-sub-stats-close, #lv-util-tiers-close, #lv-asset-val-close, #lv-store-close, #lv-mealplan-close, #lv-med-supply-close, #lv-em-close, #lv-member-timeline-close, #lv-rewards-close, #lv-sc-close";
+
+export function isLvHomeMobileViewport(): boolean {
+    if (typeof window === "undefined") return false;
+    try {
+        const cfg = (window as any)?.siyuan?.config;
+        if (cfg?.system?.isMobile === true || cfg?.isMobile === true) return true;
+        if (typeof document !== "undefined" && document.body?.classList?.contains?.("body--mobile")) return true;
+        if (Number(window.innerWidth) <= 680) return true;
+        if (typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches === true) return true;
+    } catch { /* soft */ }
+    return false;
+}
+
+export function isTextEntryElement(el: Element | null | undefined): boolean {
+    if (!el || typeof (el as Element).matches !== "function") return false;
+    try {
+        return (el as Element).matches(TEXT_ENTRY_SELECTOR);
+    } catch {
+        return false;
+    }
+}
+
+export function shouldAvoidInputAutoFocus(el: Element | null | undefined): boolean {
+    return isLvHomeMobileViewport() && isTextEntryElement(el);
+}
 
 function isElementInFloatingMenu(el: Element | EventTarget | null | undefined): boolean {
     if (!el || typeof (el as Element).closest !== "function") return false;
@@ -74,10 +101,11 @@ export interface DialogA11yOptions {
     defaultFocus?: HTMLElement | string | null;
     onClose?: () => void;
     trapFocus?: boolean;
+    allowTouchInputFocus?: boolean;
 }
 
 export function bindDialogA11y(options: DialogA11yOptions): { restoreFocus: () => void; destroy: () => void } {
-    const { dlg, defaultFocus, onClose, trapFocus = true } = options;
+    const { dlg, defaultFocus, onClose, trapFocus = true, allowTouchInputFocus = false } = options;
     dlg.element?.classList?.add?.("lv-home-dialog");
     const triggerEl = (typeof document !== "undefined" ? document.activeElement : null) as HTMLElement | null;
 
@@ -92,8 +120,10 @@ export function bindDialogA11y(options: DialogA11yOptions): { restoreFocus: () =
     let focusTrap: FocusTrapInstance | null = null;
     if (trapFocus && canUseLvFocusTrap(dlg.element)) {
         try {
+            const guardMobileInput = !allowTouchInputFocus && isLvHomeMobileViewport();
+            if (guardMobileInput && dlg.element) dlg.element.tabIndex = -1;
             focusTrap = createFocusTrap(dlg.element, {
-                initialFocus: null,
+                initialFocus: guardMobileInput ? dlg.element : null,
                 restoreFocus: false,
                 fallbackToContainer: true,
             });
@@ -210,11 +240,7 @@ export function bindDialogA11y(options: DialogA11yOptions): { restoreFocus: () =
                     closeBtn.onclick = () => dlg.destroy();
                     header.appendChild(closeBtn);
                 } else {
-                    const isMobile = Boolean(
-                        (window as any)?.siyuan?.config?.system?.isMobile ||
-                        document.body?.classList?.contains?.("body--mobile") ||
-                        (typeof window !== "undefined" && window.innerWidth <= 640)
-                    );
+                    const isMobile = isLvHomeMobileViewport();
                     if (isMobile) {
                         const hasClose = dlg.element.querySelector(
                             ".b3-button--cancel, [data-type='cancel'], .lv-modal-close, .lv-mobile-close, .lv-dialog-mobile-close-btn, [aria-label*='关闭'], [aria-label*='close']"
@@ -267,16 +293,46 @@ export function bindDialogA11y(options: DialogA11yOptions): { restoreFocus: () =
         try {
             attachRemovalObserver();
             normalizeButtons();
+            const guardMobileInput = !allowTouchInputFocus && isLvHomeMobileViewport();
+            let target: HTMLElement | null | undefined;
             if (defaultFocus) {
-                const target = typeof defaultFocus === "string"
+                target = typeof defaultFocus === "string"
                     ? dlg.element?.querySelector?.<HTMLElement>(defaultFocus)
                     : defaultFocus;
-                target?.focus?.();
             } else {
-                const cancelBtn = dlg.element?.querySelector?.<HTMLElement>(".b3-button--cancel, #lv-detail-close, #lv-loc-close, #lv-favors-close, #lv-life-index-close, #lv-sub-stats-close, #lv-util-tiers-close, #lv-asset-val-close, #lv-store-close, #lv-mealplan-close, #lv-med-supply-close, #lv-em-close, #lv-member-timeline-close, #lv-rewards-close, #lv-sc-close");
+                const cancelBtn = dlg.element?.querySelector?.<HTMLElement>(CANCEL_OR_CLOSE_SELECTOR);
                 const fallback = dlg.element?.querySelector?.<HTMLElement>('input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])');
-                (cancelBtn ?? fallback)?.focus?.();
+                target = cancelBtn ?? fallback;
             }
+            if (guardMobileInput && isTextEntryElement(target)) {
+                let safeTarget: HTMLElement | null = null;
+                try {
+                    const candidates = dlg.element?.querySelectorAll?.<HTMLElement>(CANCEL_OR_CLOSE_SELECTOR);
+                    if (candidates) {
+                        for (const candidate of Array.from(candidates)) {
+                            if (!candidate || typeof candidate.focus !== "function" || candidate.hasAttribute?.("disabled")) continue;
+                            try {
+                                if (typeof candidate.getClientRects === "function" && candidate.getClientRects().length === 0) continue;
+                                const cs = typeof getComputedStyle === "function" ? getComputedStyle(candidate) : null;
+                                if (cs && (cs.display === "none" || cs.visibility === "hidden")) continue;
+                            } catch { /* soft */ }
+                            safeTarget = candidate;
+                            break;
+                        }
+                    } else {
+                        safeTarget = dlg.element?.querySelector?.<HTMLElement>(CANCEL_OR_CLOSE_SELECTOR) ?? null;
+                    }
+                } catch {
+                    safeTarget = null;
+                }
+                if (safeTarget) {
+                    target = safeTarget;
+                } else if (dlg.element) {
+                    dlg.element.tabIndex = -1;
+                    target = dlg.element;
+                }
+            }
+            target?.focus?.();
         } catch { /* soft */ }
     });
 

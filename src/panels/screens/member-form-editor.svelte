@@ -6,6 +6,7 @@
     import { newSiYuanId } from "@/core/siyuan";
     import { formatLunarMonthDay, lunarLeapMonth, lunarToSolarSync, nextLunarAnniversarySync } from "@/core/hub/lunar-lazy";
     import { localDateKey, parseLunarYmd } from "@/core/hub/rule";
+import { isLvHomeMobileViewport } from "@/core/dialog-a11y";
     import LunarDatePicker from "./lunar-date-picker.svelte";
     import UiIcon from "@/ui/icon.svelte";
     import type { MemberRole } from "@/types";
@@ -154,7 +155,7 @@
         if (editorOpen) {
             requestAnimationFrame(() => {
                 document.getElementById("lv-member-editor")?.scrollIntoView?.({ behavior: (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) ? "auto" : "smooth", block: "nearest" });
-                nameInput?.focus();
+                if (!isLvHomeMobileViewport()) nameInput?.focus();
             });
         } else {
             nameError = false;
@@ -163,7 +164,7 @@
 
     export function focusName() {
         document.getElementById("lv-member-editor")?.scrollIntoView?.({ behavior: (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) ? "auto" : "smooth", block: "nearest" });
-        nameInput?.focus();
+        if (!isLvHomeMobileViewport()) nameInput?.focus();
     }
 
     function cancelEdit() {

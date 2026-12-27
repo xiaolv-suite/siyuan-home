@@ -8,6 +8,7 @@
 import { Dialog } from "siyuan";
 import { localDateKey } from "@/core/hub/rule";
 import { getHomeBridgeCallerProof } from "@/core/bridge-caller-proof";
+import { shouldAvoidInputAutoFocus } from "@/core/dialog-a11y";
 import {
     callBridgeOutcome,
     getBridgeSafely,
@@ -312,8 +313,10 @@ export function openContactPicker(
     dlg.element?.classList?.add?.("lv-home-dialog");
     const kw = dlg.element.querySelector("#lv-pick-kw") as HTMLInputElement;
     const list = dlg.element.querySelector("#lv-pick-list") as HTMLElement;
-    (dlg.element.querySelector("#lv-pick-close") as HTMLButtonElement).onclick = () => dlg.destroy();
-    kw.focus();
+    const pickCloseBtn = dlg.element.querySelector("#lv-pick-close") as HTMLButtonElement;
+    pickCloseBtn.onclick = () => dlg.destroy();
+    if (shouldAvoidInputAutoFocus(kw)) pickCloseBtn.focus();
+    else kw.focus();
     let seq = 0;
     const renderSearchFailure = (state: string, message?: string) => {
         const err = document.createElement("div");

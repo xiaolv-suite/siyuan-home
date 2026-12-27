@@ -4,7 +4,7 @@
  */
 
 import { escapeHtml } from "./modal-shell";
-import { bindDialogA11y } from "./dialog-a11y";
+import { bindDialogA11y, shouldAvoidInputAutoFocus } from "./dialog-a11y";
 import type { Reminder } from "@/types";
 import { localDateKey } from "./hub/rule";
 import { parseQuickAdd } from "./quick-add";
@@ -180,7 +180,7 @@ export function openNamedViewSaveDialog(options: OpenNamedViewSaveDialogOptions)
             if (e.key === "Enter" && !e.isComposing) (dlg.element.querySelector("#lv-named-view-save") as HTMLButtonElement)?.click();
         });
     }
-    requestAnimationFrame(() => input?.focus());
+    if (!shouldAvoidInputAutoFocus(input)) requestAnimationFrame(() => input?.focus());
     (dlg.element.querySelector("#lv-named-view-cancel") as HTMLButtonElement).onclick = () => dlg.destroy();
     (dlg.element.querySelector("#lv-named-view-save") as HTMLButtonElement).onclick = async function (this: HTMLButtonElement) {
         const nameVal = input?.value.trim();
@@ -257,7 +257,7 @@ export function openReminderRenewDialog(options: OpenReminderRenewDialogOptions)
     dateInput.value = r.dueDate;
     const sub = dlg.element.querySelector("#lv-renew-sub") as HTMLElement;
     sub.textContent = privacySafeReminderTitle(r, t);
-    dateInput?.focus();
+    if (!shouldAvoidInputAutoFocus(dateInput)) dateInput?.focus();
     bindDialogA11y({ dlg, defaultFocus: "#lv-renew-date" });
     dlg.element.querySelector("#lv-renew-cancel")?.addEventListener("click", () => dlg.destroy());
     dlg.element.querySelector("#lv-renew-ok")?.addEventListener("click", async () => {
@@ -370,7 +370,7 @@ export function openMemoEditDialog(options: OpenMemoEditDialogOptions): void {
     const container = dlg.element.querySelector(".b3-dialog__container") || dlg.element;
     container.append(action);
     bindDialogA11y({ dlg, defaultFocus: titleInput });
-    requestAnimationFrame(() => titleInput.focus());
+    if (!shouldAvoidInputAutoFocus(titleInput)) requestAnimationFrame(() => titleInput.focus());
 }
 
 export interface OpenSnoozeMenuOptions {

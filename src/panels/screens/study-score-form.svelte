@@ -20,6 +20,7 @@
     import { STUDY_SCALES, studyScaleDescriptor, type StudyScale } from "@/core/study/study-scale";
     import { handleStudyDialogKeydown } from "@/core/study/study-a11y";
     import { setHomeSheetLayer } from "@/core/sheet-layer";
+import { isLvHomeMobileViewport } from "@/core/dialog-a11y";
     import { lvSurfaceStack } from "@/libs/lv-notice-kit";
     import StudyReceipt from "./study-receipt.svelte";
     import UiIcon from "@/ui/icon.svelte";
@@ -464,6 +465,10 @@
     }
 
     onMount(() => {
+        if (isLvHomeMobileViewport()) {
+            modalEl?.focus();
+            return;
+        }
         examNameEl?.focus();
     });
 </script>

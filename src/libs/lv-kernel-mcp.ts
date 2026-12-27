@@ -212,23 +212,29 @@ function errText(error: unknown): string {
 function summarizeText(text: string, maxLen: number): string {
     const s = String(text ?? "");
     if (s.length <= maxLen) return s;
-    return `${s.slice(0, maxLen)}…`;
+    let head = s.slice(0, maxLen);
+    if (/[\uD800-\uDBFF]$/.test(head)) head = head.slice(0, -1);
+    return `${head}…`;
 }
 
 /**
- * 脱敏文本：去除常见 Token/Bearer/API Key/sk-/长十六进制串并截断。
+ * 脱敏文本：去除常见 Token/Bearer/API Key/sk-/ghp_/AIza/xoxb-/data:image base64/长十六进制串并截断。
  * 仅用于日志与错误提示，不用于数据本身。
  */
 export function redactSensitiveText(input: unknown, maxLen = 400): string {
     let s = String(input ?? "");
-    s = s.replace(/(Authorization\s*[:=]\s*)(Token|Bearer)\s+[A-Za-z0-9._~+/=-]+/gi, "$1$2 [REDACTED]");
-    s = s.replace(/\b(Token|Bearer)\s+[A-Za-z0-9._~+/=-]{4,}/gi, "$1 [REDACTED]");
+    s = s.replace(/(Authorization\s*[:=：]\s*)(Token|Bearer)\s+[A-Za-z0-9._~+/=-]+/gi, "$1$2 [REDACTED]");
+    s = s.replace(/\b(Token|Bearer)(\s*[:：=]\s*|\s+)([A-Za-z0-9._~+/=-]+)/gi, "$1$2[REDACTED]");
     s = s.replace(
-        /((?:api[_-]?key|accessAuthCode|authorization|password|passwd|secret|token)["']?\s*[:=]\s*)("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[^\s,;"'{}]+)/gi,
+        /((?:api[_-]?key|accessAuthCode|authorization|password|passwd|secret|token)["']?\s*[:=：]\s*)("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[^\s,;"'{}]+)/gi,
         (_match: string, prefix: string, value: string) =>
             `${prefix}${value[0] === '"' || value[0] === "'" ? value[0] + "[REDACTED]" + value[0] : "[REDACTED]"}`,
     );
+    s = s.replace(/\bdata:image\/[A-Za-z0-9.+-]+(?:;[A-Za-z0-9=._-]+)*;base64,[A-Za-z0-9+/=_-]+/gi, "[REDACTED]");
     s = s.replace(/\bsk-[A-Za-z0-9_-]{8,}\b/g, "[REDACTED]");
+    s = s.replace(/\b(?:gh[pousr]|github_pat)_[0-9A-Za-z_]{4,}(?![0-9A-Za-z_])/g, "[REDACTED]");
+    s = s.replace(/\bAIza[0-9A-Za-z_-]{8,}(?![0-9A-Za-z_-])/g, "[REDACTED]");
+    s = s.replace(/\b(?:xox[baprcs]-|xapp-)[0-9A-Za-z_.-]{4,}(?![0-9A-Za-z_.-])/g, "[REDACTED]");
     s = s.replace(/\b[a-f0-9]{32,}\b/gi, "[REDACTED]");
     s = s.replace(/\s+/g, " ").trim();
     return summarizeText(s, maxLen);
@@ -260,7 +266,7 @@ function fnv1aHex(text: string, seed: number): string {
         hash ^= (text.charCodeAt(i) >>> 8) & 0xff;
         hash = Math.imul(hash, 0x01000193) >>> 0;
     }
-    return (hash >>> 0).toString(16).padStart(8, "0");
+    return ("00000000" + (hash >>> 0).toString(16)).slice(-8);
 }
 
 /** 仅对业务参数（剔除 action/dryRun/confirmToken/rollbackToken）计算稳定 hash。 */
@@ -341,7 +347,7 @@ function validateValueAgainstSchema(schema: McpSchema, value: unknown, path: str
             validationError(`参数 ${path || "(root)"} 类型错误：需要 ${allowed}`);
         }
     }
-    if (Array.isArray(schema.enum) && !schema.enum.includes(value)) {
+    if (Array.isArray(schema.enum) && schema.enum.indexOf(value) === -1) {
         const options = schema.enum.map((item) => String(item)).join(" / ");
         validationError(`参数 ${path || "(root)"} 必须是以下之一：${options}`);
     }
@@ -381,13 +387,14 @@ function validateObjectAgainstSchema(schema: McpSchema, value: Record<string, un
     const properties = isPlainRecord(schema.properties) ? (schema.properties as Record<string, unknown>) : {};
     const required = Array.isArray(schema.required) ? schema.required.filter((k): k is string => typeof k === "string") : [];
     for (const key of required) {
-        if (value[key] === undefined || value[key] === null) {
+        if (!Object.prototype.hasOwnProperty.call(value, key) || value[key] === undefined || value[key] === null) {
             validationError(`缺少必填参数 ${path ? `${path}.` : ""}${key}`);
         }
     }
     for (const key of Object.keys(value)) {
-        const propSchema = properties[key];
-        if (!isPlainRecord(propSchema)) {
+        const hasOwnProperty = Object.prototype.hasOwnProperty.call(properties, key);
+        const propSchema = hasOwnProperty ? properties[key] : undefined;
+        if (!hasOwnProperty || !isPlainRecord(propSchema)) {
             if (schema.additionalProperties === false) {
                 validationError(`参数 ${path ? `${path}.` : ""}${key} 不在允许字段内`);
             }
@@ -866,7 +873,7 @@ export function createKernelMcpRuntime(def: McpCapabilityDefinition): KernelMcpR
             }
         }
         for (const req of entry.required) {
-            if (raw[req] === undefined || raw[req] === null || raw[req] === "") {
+            if (!Object.prototype.hasOwnProperty.call(raw, req) || raw[req] === undefined || raw[req] === null || raw[req] === "") {
                 pushAudit("reject", action, false, "INVALID_ARGUMENT", undefined, startedAt);
                 return failEnvelope(action, "INVALID_ARGUMENT", `action ${action} 需要参数 ${req}`);
             }

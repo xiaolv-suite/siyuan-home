@@ -109,9 +109,9 @@ export interface LvSurfaceHandle {
 
 const PROTOCOL_VERSION = 210;
 export const LV_ECOSYSTEM_VERSION = 210;
-// 体积逼近 180 KiB 棘轮（只降不升，见 packages/lv-kit/README.md「体积预算」）：document 守卫统一走模块级快照，避免重复的 typeof 长表达式。
-const DOC = (typeof document !== "undefined" ? document : null) as Document;
-const byId = (id: string): HTMLElement | null => DOC?.getElementById?.(id) ?? null;
+// 体积逼近 180 KiB 棘轮（只降不升，见 packages/lv-kit/README.md「体积预算」）：document 守卫统一走动态 getDoc()，既避免重复 typeof 长表达式，又保证运行期替换 document 不读陈旧快照。
+const getDoc = (): Document => (typeof document !== "undefined" ? document : null) as Document;
+const byId = (id: string): HTMLElement | null => getDoc()?.getElementById?.(id) ?? null;
 const mk = (t: any, tag: string): any => t.createElement(tag);
 const qs = <T extends Element = HTMLElement>(t: any, sel: string): T | null => t.querySelector(sel);
 const qsa = <T extends Element = HTMLElement>(t: any, sel: string): NodeListOf<T> => t.querySelectorAll(sel);
@@ -521,7 +521,7 @@ const cmpVer = (a: string | null | undefined, b: string): number => {
     return 0;
 };
 const getStyleTarget = () => {
-    const d = DOC ? DOC : null;
+    const d = getDoc() ? getDoc() : null;
     const t = d?.head || d?.body;
     return d && isFn(d.createElement) && t && isFn(t.appendChild) ? [d, t] as const : null;
 };
@@ -726,11 +726,11 @@ export function assertLvAiChannelAllowed(ctx: { source?: string; pluginId?: stri
 
 function applyEcosystemToggleSideEffects(toggles: LvEcosystemToggles): void {
     try {
-        if (!toggles.launchpad && DOC) {
+        if (!toggles.launchpad && getDoc()) {
             restoreTopBarConvergence();
             closeDesktopLaunchpadPopover(true); closeMobileSheet(true);
             for (const id of [DESKTOP_ENTRY_ID, MOBILE_ENTRY_ID, MOBILE_BALL_ID]) { try { byId(id)?.remove(); } catch { /* ignore */ } }
-        } else if (toggles.launchpad && DOC) {
+        } else if (toggles.launchpad && getDoc()) {
             if (getSharedDesktopEntryOwners().size > 0) { buildDesktopEntryButton(true); scheduleTopBarConvergence(40); }
             if (getSharedMobileEntryOwners().size > 0) scheduleMobileEntryDom(20);
         }
@@ -913,7 +913,7 @@ export async function assertLvEncryptedWriteTarget(target: LvEncryptedWriteTarge
 
 function buildChunkHostBridge(): any {
     const w = getW() ? getW() : ({} as any);
-    const d = DOC ? DOC : undefined;
+    const d = getDoc() ? getDoc() : undefined;
     const ba = getBaSharedState();
     const g = globalThis as any, gOrW = (k: string, bindGlobal = false) => {
         const v = g[k] !== undefined ? g[k] : w[k];
@@ -1130,7 +1130,7 @@ async function loadLvKitChunkInner<T = any>(chunkName: string, preferredPluginId
     if (existing) return existing;
     const local = getLocalChunkSync<T>(chunkName);
     if (local) return local;
-    if (!getW() || !DOC || !isFn(DOC.createElement)) {
+    if (!getW() || !getDoc() || !isFn(getDoc().createElement)) {
         // Node/SSR 没有 window/DOM，无法注入 <script> 加载浏览器 chunk。
         // 这里返回 null 让调用方安全降级；不要 reject，否则 Node 侧 E2E/单测会因
         // unhandled rejection 直接失败（msg#10921）。
@@ -1159,14 +1159,14 @@ async function loadLvKitChunkInner<T = any>(chunkName: string, preferredPluginId
     } catch { /* ignore */ }
     if (candidates.length === 0) candidates.push("");
     const loadViaScript = (srcUrl: string) => new Promise<any>((resolve, reject) => {
-        const targetParent = DOC ? (DOC.head || DOC.body) : null;
-        if (!targetParent || !isFn(targetParent.appendChild) || !isFn(DOC.createElement)) {
+        const targetParent = getDoc() ? (getDoc().head || getDoc().body) : null;
+        if (!targetParent || !isFn(targetParent.appendChild) || !isFn(getDoc().createElement)) {
             reject(new Error(`DOM unavailable for chunk: ${chunkName}`));
             return;
         }
         const sid = `lv-kit-chunk-${chunkName}`;
         try { byId(sid)?.remove(); } catch { /* ignore */ }
-        const s = mk(DOC,"script"); s.id = sid; s.src = srcUrl; s.async = false;
+        const s = mk(getDoc(),"script"); s.id = sid; s.src = srcUrl; s.async = false;
         s.onload = () => { const e = w[CHUNKS_KEY]?.[chunkName]; if (e) resolve(e); else reject(new Error(`Chunk ${chunkName} missing registration`)); };
         s.onerror = () => { try { s.remove(); } catch { /* ignore */ } reject(new Error(`Failed script: ${srcUrl}`)); };
         targetParent.appendChild(s);
@@ -1743,13 +1743,13 @@ function flushFirstRunPending(repost: () => ((p: LvNoticePacket) => void)): void
     post(replay);
 }
 
-function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl = isFn(DOC.getElementById) ? byId("lv-notice-host") : null;
-    if (!hostEl && DOC.body && isFn(DOC.createElement)) {
-        hostEl = mk(DOC,"div") as HTMLElement;
+function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl = isFn(getDoc().getElementById) ? byId("lv-notice-host") : null;
+    if (!hostEl && getDoc().body && isFn(getDoc().createElement)) {
+        hostEl = mk(getDoc(),"div") as HTMLElement;
         hostEl.id = "lv-notice-host";
         setAttr(hostEl,"role", "region");
         setAttr(hostEl,"aria-label", "小驴通知中心");
-        DOC.body.appendChild(hostEl);
+        getDoc().body.appendChild(hostEl);
     }
     hostEl?.setAttribute("aria-live", "polite");
 
@@ -1763,7 +1763,7 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
     let avoidanceRafId: number | null = null;
 
     function syncNoticeHostAvoidance() {
-        if (!hostEl || !DOC || !DOC.querySelectorAll || DOC.hidden) return;
+        if (!hostEl || !getDoc() || !getDoc().querySelectorAll || getDoc().hidden) return;
         // 移动端 host 固定在顶部且左右全宽（见 LV_HOST_MOB）；桌面通知坞/悬浮球的避让会写入
         // inline right/bottom，压缩顶部宿主宽度并把卡片推向屏幕左侧。移动端必须清掉这些内联值。
         // 同时按 CSS 的 (max-width: 640px) 命中口径兜底：桌面浏览器窄窗也会套顶部全宽布局。
@@ -1780,7 +1780,7 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
         try {
             const vw = getW() ? (getW().innerWidth || 1440) : 1440, vh = getW() ? (getW().innerHeight || 900) : 900;
             let avoidBottom = 0;
-            qsa(DOC,".lv-bam, .b3-dialog.xlc-dialog--pinned, .xlc-dialog--pinned, .xlc-dialog--mini, .sw-floating-ball").forEach((node) => {
+            qsa(getDoc(),".lv-bam, .b3-dialog.xlc-dialog--pinned, .xlc-dialog--pinned, .xlc-dialog--mini, .sw-floating-ball").forEach((node) => {
                 if (!node || node.closest?.(".fn__none")) return;
                 const r = node.getBoundingClientRect?.();
                 if (r && (r.width > 0 || r.height > 0)) {
@@ -1835,10 +1835,10 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
 
     function syncNoticeSurface() {
         const hasVis = activePackets.length > 0;
-        if (hasVis && !avoidanceCleanup && getW() && DOC && isFn(DOC.querySelectorAll)) {
+        if (hasVis && !avoidanceCleanup && getW() && getDoc() && isFn(getDoc().querySelectorAll)) {
             const sched = () => {
                 if (activePackets.length === 0 || hostEl?.isConnected === false) { teardownAvoidanceWatchers(); return; }
-                if (DOC.hidden || avoidanceRafId !== null) return;
+                if (getDoc().hidden || avoidanceRafId !== null) return;
                 const run = () => {
                     avoidanceRafId = null;
                     if (activePackets.length === 0 || hostEl?.isConnected === false) { teardownAvoidanceWatchers(); return; }
@@ -1847,22 +1847,22 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
                 avoidanceRafId = typeof requestAnimationFrame === "function" ? requestAnimationFrame(run) : getW().setTimeout(run, 16);
             };
             let ro: ResizeObserver | null = null, mo: MutationObserver | null = null;
-            if (typeof ResizeObserver === "function" && DOC.body) try { ro = new ResizeObserver(sched); ro.observe(DOC.body); } catch { ro = null; }
-            if (typeof MutationObserver === "function" && DOC.body) try { mo = new MutationObserver(sched); mo.observe(DOC.body, { childList: true, subtree: false }); } catch { mo = null; }
-            const onVis = () => { if (!DOC.hidden) sched(); };
+            if (typeof ResizeObserver === "function" && getDoc().body) try { ro = new ResizeObserver(sched); ro.observe(getDoc().body); } catch { ro = null; }
+            if (typeof MutationObserver === "function" && getDoc().body) try { mo = new MutationObserver(sched); mo.observe(getDoc().body, { childList: true, subtree: false }); } catch { mo = null; }
+            const onVis = () => { if (!getDoc().hidden) sched(); };
             try { getW().addEventListener?.("resize", sched, { passive: true } as any); } catch { /* ignore */ }
-            try { DOC.addEventListener?.("visibilitychange", onVis, { passive: true } as any); } catch { /* ignore */ }
+            try { getDoc().addEventListener?.("visibilitychange", onVis, { passive: true } as any); } catch { /* ignore */ }
             avoidanceCleanup = () => {
                 try { ro?.disconnect(); } catch { /* ignore */ } try { mo?.disconnect(); } catch { /* ignore */ }
                 try { getW().removeEventListener?.("resize", sched as any); } catch { /* ignore */ }
-                try { DOC.removeEventListener?.("visibilitychange", onVis as any); } catch { /* ignore */ }
+                try { getDoc().removeEventListener?.("visibilitychange", onVis as any); } catch { /* ignore */ }
             };
         } else if (!hasVis && avoidanceCleanup) teardownAvoidanceWatchers();
         if (hasVis && !unregisterNoticeSurface) {
             unregisterNoticeSurface = lvSurfaceStack.push({
                 id: "lv-notice-active-card", type: "card", layer: "notice-card",
                 dismiss: () => {
-                    if (getSurfaceStack().some((s) => getSurfaceTierPriority(s) > 100) || qs(DOC,".lvct-closeguard")) return false;
+                    if (getSurfaceStack().some((s) => getSurfaceTierPriority(s) > 100) || qs(getDoc(),".lvct-closeguard")) return false;
                     const top = activePackets[activePackets.length - 1];
                     if (top) { hub.dismiss(top.id); return true; }
                     return false;
@@ -1907,12 +1907,12 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
                     oldCards.delete(packet.id);
                     return;
                 }
-                const ae = DOC.activeElement;
+                const ae = getDoc().activeElement;
                 if (ae && prevCard.contains?.(ae)) focusIdx = Array.from(qsa(prevCard,"button")).indexOf(ae as HTMLButtonElement);
                 prevCard.remove();
                 oldCards.delete(packet.id);
             }
-            const card = mk(DOC,"div");
+            const card = mk(getDoc(),"div");
             card.className = asCapsule ? "lv-notice-capsule" : "lv-notice-card";
             card.dataset.id = packet.id;
             card.dataset.level = packet.level || "info";
@@ -2041,7 +2041,7 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
 
         const overflowCount = Math.max(0, activeCards.length - (topCard ? 1 : 0));
         if (overflowCount > 0) {
-            const moreBtn = mk(DOC,"button");
+            const moreBtn = mk(getDoc(),"button");
             moreBtn.type = "button";
             moreBtn.className = "lv-notice-more";
             setAttr(moreBtn,"aria-label", `还有 ${overflowCount} 条更早的通知，点按打开罗盘通知中心`);
@@ -2409,7 +2409,7 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
     let snackAttached = false;
     const tryAttachSnackObserver = (): boolean => {
         if (snackAttached) return true;
-        if (getLvEcosystemToggles().nativeMessageBridge === false || !DOC || typeof MutationObserver !== "function") return false;
+        if (getLvEcosystemToggles().nativeMessageBridge === false || !getDoc() || typeof MutationObserver !== "function") return false;
         const box = byId("message");
         if (!box) return false;
         try {
@@ -2424,7 +2424,7 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
         } catch { return false; }
     };
 
-    if (DOC && typeof MutationObserver === "function" && !tryAttachSnackObserver() && DOC.body) {
+    if (getDoc() && typeof MutationObserver === "function" && !tryAttachSnackObserver() && getDoc().body) {
         try {
             const wBus = getW() as any, bridge = (wBus.__LV_SNACK_BRIDGE__ ||= { obs: null, attachSubs: new Set() });
             bridge.attachSubs.add(tryAttachSnackObserver);
@@ -2434,13 +2434,13 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
                     for (const fn of bridge.attachSubs) try { if (!fn()) allAttached = false; } catch { allAttached = false; }
                     if (allAttached) { try { bridge.obs?.disconnect(); } catch { /* ignore */ } bridge.obs = null; }
                 });
-                bridge.obs.observe(DOC.body, { childList: true, subtree: false });
+                bridge.obs.observe(getDoc().body, { childList: true, subtree: false });
             }
         } catch { /* ignore */ }
     }
 
     const wireHarmonizer = (): void => {
-        if (!DOC || !DOC.body || harmonizerDisposed || harmonizerDisposer) return;
+        if (!getDoc() || !getDoc().body || harmonizerDisposed || harmonizerDisposer) return;
         if (getLvEcosystemToggles().externalModalHarmonizer !== true) return;
         const compassSync = getInitializedChunkSync(CK_CMP);
         if (compassSync?.wireExternalModalHarmonizer) {
@@ -2468,14 +2468,14 @@ function createCoordinator(initialPlugin: string): LvNoticeHub {    let hostEl =
             }
         });
         harmonizerDisposer = () => obs.disconnect();
-        obs.observe(DOC.body, { childList: true, subtree: false });
+        obs.observe(getDoc().body, { childList: true, subtree: false });
     };
-    if (DOC && document.body) {
+    if (getDoc() && document.body) {
         try { (getW() as any).__LV_MODAL_HARMONIZER_WIRER__ = wireHarmonizer; } catch { /* ignore */ }
         if (getLvEcosystemToggles().externalModalHarmonizer === true) wireHarmonizer();
     }
 
-    if (DOC && DOC.body) {
+    if (getDoc() && getDoc().body) {
         aiProgressSuppressorDisposer = installLvAiProgressSuppressor();
     }
 
@@ -2538,7 +2538,7 @@ function getNodeHub(callerPlugin: string): LvNoticeHub {
 }
 
 function getHub(callerPlugin = "小驴"): LvNoticeHub {
-    if (!getW() || !DOC) {
+    if (!getW() || !getDoc()) {
         return getNodeHub(callerPlugin);
     }
     ensureNoticeCompatRuntime();
@@ -2649,8 +2649,8 @@ function getTicker(callerPlugin = "小驴"): LvTickerHub {
     };
     const setupTimer = (ms: number) => { if (timerId !== null) clearInterval(timerId); timerId = getW().setInterval(tick, ms); };
     setupTimer(10000);
-    const onVis = () => { if (!DOC) return; if (DOC.hidden) setupTimer(60000); else { setupTimer(10000); tick(); } };
-    if (DOC && isFn(DOC.addEventListener)) on(DOC,"visibilitychange", onVis);
+    const onVis = () => { if (!getDoc()) return; if (getDoc().hidden) setupTimer(60000); else { setupTimer(10000); tick(); } };
+    if (getDoc() && isFn(getDoc().addEventListener)) on(getDoc(),"visibilitychange", onVis);
     const rm = (m: Map<string, any>, id: string) => { m.delete(id); if (subs.size === 0 && dcSubs.size === 0) tickerHub.destroy(); };
     const tickerHub: LvTickerHub & { _snapshot?: () => any; _removeSub?: (id: string) => void; _removeDateCross?: (id: string) => void } = {
         version: PROTOCOL_VERSION, hostPlugin: callerPlugin,
@@ -2669,7 +2669,7 @@ function getTicker(callerPlugin = "小驴"): LvTickerHub {
         _removeDateCross: (id) => rm(dcSubs, id),
         destroy() {
             if (timerId !== null) { clearInterval(timerId); timerId = null; }
-            if (DOC && isFn(DOC.removeEventListener)) off(DOC,"visibilitychange", onVis);
+            if (getDoc() && isFn(getDoc().removeEventListener)) off(getDoc(),"visibilitychange", onVis);
             subs.clear(); dcSubs.clear();
             if (getW().__LV_TICKER__ === this) delete getW().__LV_TICKER__;
         }
@@ -2856,7 +2856,7 @@ export function isNotifyFocusActive(): boolean {
 }
 
 function refreshEntryFocusState(): void {
-    if (!DOC) return;
+    if (!getDoc()) return;
     const focus = isNotifyFocusActive();
     for (const root of [byId(MOBILE_ENTRY_ID), byId(MOBILE_BALL_ID)]) {
         if (!root) continue;
@@ -2933,11 +2933,11 @@ export const lvNotify = {
     clearCategoryMute: (c: string) => { const h = getHub(); if (h.clearCategoryMute) h.clearCategoryMute(c); else clearCategoryMuteImpl(c); },
     getMutedCategories: () => { const h = getHub(); return h.getMutedCategories ? h.getMutedCategories() : getMutedCategoriesImpl(); },
     registerPlugin: (p: string, cb: () => void = () => {}) => getHub(p).registerPlugin(p, cb),
-    getHistory: (): LvNoticePacket[] => (getW() && DOC) ? (getW().__LV_NOTICE_HUB__ ? (getW().__LV_NOTICE_HUB__.getHistory?.() ?? []) : loadTodayNoticeHistory()) : (getHub().getHistory?.() ?? []),
+    getHistory: (): LvNoticePacket[] => (getW() && getDoc()) ? (getW().__LV_NOTICE_HUB__ ? (getW().__LV_NOTICE_HUB__.getHistory?.() ?? []) : loadTodayNoticeHistory()) : (getHub().getHistory?.() ?? []),
     clearHistory: () => getHub().clearHistory?.(), markAllRead: () => getHub().markAllRead?.(),
     markRead(id: string): void { if (!id) return; const h = getHub(); if (h.markRead) h.markRead(id); else { const t = (h.getHistory?.() ?? []).find((p) => p.id === id); if (t) t.read = true; } },
     getUnreadCount: (): number => {
-        if (getW() && DOC) {
+        if (getW() && getDoc()) {
             const h = getW().__LV_NOTICE_HUB__;
             return h ? (h.getUnreadCount?.() ?? h.getHistory?.().filter((p: LvNoticePacket) => !p.read).length ?? 0) : loadTodayNoticeHistory().filter((p) => !p.read).length;
         }
@@ -4048,7 +4048,7 @@ function getLaunchpadHub(): LvLaunchpadHub {
             const prevItems = prevHub.getItems();
             if (isArr(prevItems)) for (const prev of prevItems) if (prev?.id && !sharedRegistry.has(prev.id)) { const { state: _s, ...rest } = prev; sharedRegistry.set(prev.id, { ...rest, actions: filterRetiredCompassActions(rest.actions) }); }
             try { prevHub.close?.(); prevHub.destroy?.(); } catch { /* ignore */ }
-            if (DOC) for (const oid of ["lvLaunchpadDesktopEntry","lvLaunchpadMobileEntry","lv-launchpad-mobile-ball"]) { try { byId(oid)?.remove(); } catch { /* ignore */ } }
+            if (getDoc()) for (const oid of ["lvLaunchpadDesktopEntry","lvLaunchpadMobileEntry","lv-launchpad-mobile-ball"]) { try { byId(oid)?.remove(); } catch { /* ignore */ } }
         } catch { /* ignore */ }
     }
 
@@ -4137,7 +4137,7 @@ function getLaunchpadHub(): LvLaunchpadHub {
         open(_mode?: "popover" | "center"): void {
             if (!hasWin) return;
             getW().dispatchEvent(new CustomEvent("lv:launchpad:open", { detail: { mode: _mode || "popover" } }));
-            if (_mode === "popover" || (!isMobileFrontend() && _mode !== "center" && DOC && Boolean(byId("toolbar")))) {
+            if (_mode === "popover" || (!isMobileFrontend() && _mode !== "center" && getDoc() && Boolean(byId("toolbar")))) {
                 openDesktopLaunchpadPopover();
             } else {
                 openMobileSheet();
@@ -4165,7 +4165,7 @@ function getLaunchpadHub(): LvLaunchpadHub {
         openQuickWorkspaceConfig,
     };
 
-    (hub as any).destroy = () => { try { closeDesktopLaunchpadPopover(true); closeMobileSheet(true); } catch { /* ignore */ } if (DOC) for (const eid of [DESKTOP_ENTRY_ID,MOBILE_ENTRY_ID,MOBILE_BALL_ID]) { try { byId(eid)?.remove(); } catch { /* ignore */ } } };
+    (hub as any).destroy = () => { try { closeDesktopLaunchpadPopover(true); closeMobileSheet(true); } catch { /* ignore */ } if (getDoc()) for (const eid of [DESKTOP_ENTRY_ID,MOBILE_ENTRY_ID,MOBILE_BALL_ID]) { try { byId(eid)?.remove(); } catch { /* ignore */ } } };
     (hub as any).__v220 = true;
     (hub as any).__v210 = true;
     (hub as any).__v180 = true;
@@ -4318,7 +4318,7 @@ const DESKTOP_ENTRY_ID = "lvLaunchpadDesktopEntry";
 const MOBILE_SHEET_ID = "lv-launchpad-sheet-mask";
 
 export function isMobileFrontend(): boolean {
-    if (!DOC || !isFn(DOC.getElementById)) return false;
+    if (!getDoc() || !isFn(getDoc().getElementById)) return false;
     try {
 
         if (typeof location !== "undefined" && location.pathname.includes("/stage/build/mobile/")) return true;
@@ -4335,7 +4335,7 @@ export function isMobileFrontend(): boolean {
         if (syConfig?.container === "mobile" || syConfig?.isMobile) return true;
     } catch { /* ignore */ }
     try {
-        if (DOC && (DOC.body?.classList?.contains("body--mobile") || Boolean(qs(DOC,".toolbar__mobile")))) return true;
+        if (getDoc() && (getDoc().body?.classList?.contains("body--mobile") || Boolean(qs(getDoc(),".toolbar__mobile")))) return true;
     } catch { /* ignore */ }
     if (typeof navigator === "undefined") return false;
     const ua = navigator.userAgent || "";
@@ -4405,7 +4405,7 @@ let lastBadgeDotCheckTime = 0;
 let lastBadgeDotState = "";
 
 function refreshEntryBadgeDot(): void {
-    if (!DOC) return;
+    if (!getDoc()) return;
     try {
         const items = getLaunchpadHub().getItems().filter((it) => it.state !== "hidden");
         const hasBadge = items.some((it) => Boolean(it.badge));
@@ -4467,7 +4467,7 @@ function mobileTopBarUsable(topBar: HTMLElement | null): boolean {
 /** 兜底位：顶栏尚未创建/塌陷时先钉在视口左上，保证入口永远可点（12-03 移动红点根因）。 */
 function placeMobileEntryFallback(entry: HTMLElement): void {
     try {
-        if (entry.parentElement !== DOC.body) DOC.body.appendChild(entry);
+        if (entry.parentElement !== getDoc().body) getDoc().body.appendChild(entry);
     } catch { /* ignore */ }
     entry.style.position = "fixed";
     entry.style.left = "max(6px, env(safe-area-inset-left, 6px))";
@@ -4499,7 +4499,7 @@ function placeMobileEntryInTopBar(entry: HTMLElement, topBar: HTMLElement): void
 }
 
 function buildMobileEntryButton(): boolean {
-    if (!DOC) return false;
+    if (!getDoc()) return false;
     ensureStyles();
     const topBar = byId(MOBILE_TOPBAR_ID);
     const existing = byId(MOBILE_ENTRY_ID);
@@ -4508,7 +4508,7 @@ function buildMobileEntryButton(): boolean {
         refreshEntryBadgeDot();
         return true;
     }
-    const btn = mk(DOC,"button");
+    const btn = mk(getDoc(),"button");
     btn.type = "button";
     btn.id = MOBILE_ENTRY_ID;
     btn.className = "toolbar__button";
@@ -4623,12 +4623,12 @@ function scheduleBallIdle(ball: HTMLElement, pos: LvBallPosition): void {
 
 function buildMobileBallButton(): boolean {
     // 双击悬浮球：极速直达 LifeLog
-    if (!DOC || !DOC.body || !getLvEcosystemToggles().launchpad) return false;
+    if (!getDoc() || !getDoc().body || !getLvEcosystemToggles().launchpad) return false;
     ensureStyles();
     const existing = byId(MOBILE_BALL_ID);
     if (existing) { refreshEntryBadgeDot(); return true; } // 幂等
 
-    const ball = mk(DOC,"button");
+    const ball = mk(getDoc(),"button");
     ball.type = "button";
     ball.id = MOBILE_BALL_ID;
     ball.className = "lv-ball";
@@ -4720,7 +4720,7 @@ function buildMobileBallButton(): boolean {
         openMobileSheet();
     });
 
-    DOC.body.appendChild(ball);
+    getDoc().body.appendChild(ball);
     refreshEntryBadgeDot();
     scheduleBallIdle(ball, pos);
     wireViewportWatch();
@@ -4737,7 +4737,7 @@ function wireViewportWatch(): void {
         bag.ballResizeTimer = getW().setTimeout(() => {
             bag.ballResizeTimer = undefined;
             (getW() as any)[TOPBAR_UNFIT] = 0;
-            const ball = DOC ? byId(MOBILE_BALL_ID) : null;
+            const ball = getDoc() ? byId(MOBILE_BALL_ID) : null;
             if (ball && bag.ballCurrentPos) applyBallPosition(ball, bag.ballCurrentPos, false);
             selfHealMobileEntryPlacement();
         }, 150); // 折叠屏开合/旋转会连发多次 resize，防抖合并
@@ -4771,14 +4771,14 @@ function unwireViewportWatch(): void {
 function resolveMobileEntryTargets(mode = getMobileEntryMode()): { topbar: boolean; ball: boolean } {
     if (mode === "auto") {
         const unfit = getW() && Boolean((getW() as any)[TOPBAR_UNFIT]);
-        const topbar = Boolean(DOC && !unfit && mobileTopBarUsable(document.getElementById(MOBILE_TOPBAR_ID)) && (!document.getElementById(MOBILE_ENTRY_ID) || isMobileTopbarEntryVisible(true)));
+        const topbar = Boolean(getDoc() && !unfit && mobileTopBarUsable(document.getElementById(MOBILE_TOPBAR_ID)) && (!document.getElementById(MOBILE_ENTRY_ID) || isMobileTopbarEntryVisible(true)));
         return { topbar, ball: !topbar };
     }
     return { topbar: mode === "topbar" || mode === "both", ball: mode === "ball" || mode === "both" };
 }
 
 function syncMobileEntryDom(): void {
-    if (!DOC || !isMobileFrontend()) return;
+    if (!getDoc() || !isMobileFrontend()) return;
     ensureStyles();
     const mode = getMobileEntryMode();
     const targets = resolveMobileEntryTargets(mode);
@@ -4817,7 +4817,7 @@ function syncMobileEntryDom(): void {
         }
     }
     const single = mode !== "both" && mode !== "none";
-    const root = DOC.documentElement;
+    const root = getDoc().documentElement;
     if (root?.classList) {
         root.classList.toggle("lv-entry-topbar-only", single && targets.topbar);
         root.classList.toggle("lv-entry-ball-only", single && targets.ball);
@@ -4831,7 +4831,7 @@ function syncMobileEntryDom(): void {
  * static 子项会被居中悬到视口上缘外（48px 按钮只露下半，触控目标减半——真机走查实证）。
  * 检测到宿主塌陷时把入口提升为固定定位钉在视口左上，宿主恢复后还原内联。 */
 function selfHealMobileEntryPlacement(): void {
-    if (!DOC) return;
+    if (!getDoc()) return;
     // 智能单入口：顶栏「从无到有 / 从有到塌陷」时切换入口形态。
     // 先比对目标形态与现状，交给 sync 一次性收敛，避免这里与 sync 互相递归。
     const targets = resolveMobileEntryTargets();
@@ -4898,7 +4898,7 @@ export function isLaunchpadOnboardingDone(): boolean {
 }
 
 function maybeShowOnboardingCard(): void {
-    if (!DOC || isLaunchpadOnboardingDone()) return;
+    if (!getDoc() || isLaunchpadOnboardingDone()) return;
     const items = getLaunchpadHub().getItems();
     if (items.length < 3) return;
     void loadLvKitChunk(CK_CMP).then((c) => c.maybeShowOnboardingCard?.()).catch(() => {});
@@ -4963,9 +4963,9 @@ let mobileTopBarObserverTarget: HTMLElement | null = null;
  * 随后切回顶栏局部观察，避免长期监听正文 DOM。
  */
 function wireMobileTopBarObserver(): void {
-    if (!DOC || !isMobileFrontend() || typeof MutationObserver === "undefined") return;
+    if (!getDoc() || !isMobileFrontend() || typeof MutationObserver === "undefined") return;
     const topBar = byId(MOBILE_TOPBAR_ID);
-    const target: HTMLElement = topBar || DOC.body;
+    const target: HTMLElement = topBar || getDoc().body;
     if (!target) return;
     if (mobileTopBarObserver && mobileTopBarObserverTarget === target) return;
     if (getW() && (getW() as unknown as { __LV_MOBILE_TOPBAR_OBS__?: MutationObserver }).__LV_MOBILE_TOPBAR_OBS__) {
@@ -4979,7 +4979,7 @@ function wireMobileTopBarObserver(): void {
     const observer = new MutationObserver(() => {
         if (bag.mobileTopBarDebounceTimer != null || getSharedMobileEntryOwners().size === 0) return;
         // body 兜底观察阶段：顶栏还没出现且入口已在 body 上时无需任何动作，避免编辑期空转。
-        if (observedTarget === DOC.body && !byId(MOBILE_TOPBAR_ID) && byId(MOBILE_ENTRY_ID)) return;
+        if (observedTarget === getDoc().body && !byId(MOBILE_TOPBAR_ID) && byId(MOBILE_ENTRY_ID)) return;
         bag.mobileTopBarDebounceTimer = getW().setTimeout(() => {
             bag.mobileTopBarDebounceTimer = null;
             if (getSharedMobileEntryOwners().size === 0) return;
@@ -4995,7 +4995,7 @@ function wireMobileTopBarObserver(): void {
     });
 
     try {
-        observer.observe(observedTarget, observedTarget === DOC.body
+        observer.observe(observedTarget, observedTarget === getDoc().body
             ? { childList: true, subtree: true }
             : { childList: true, attributes: true, attributeFilter: ["class", "style"] });
         mobileTopBarObserver = observer;
@@ -5014,7 +5014,7 @@ function startMobileEntryHealSentinel(): void {
     if (!isFn(getW().setInterval) || !isFn(getW().clearInterval)) return;
     mobileEntryHealTimer = Number(getW().setInterval(() => {
         try {
-            if (DOC && DOC.hidden) return; // 页面隐藏失焦时杜绝空转开销
+            if (getDoc() && getDoc().hidden) return; // 页面隐藏失焦时杜绝空转开销
             const reconcile = getMobileEntryReconcilers().values().next().value;
             if (!reconcile) { stopMobileEntryHealSentinel(); return; }
             (getW() as any)[TOPBAR_UNFIT] = 0;
@@ -5038,7 +5038,7 @@ const clrTimerArr = (arr: number[]) => { arr.forEach((t) => { try { clearTimeout
 const clrWinTimer = (id: any) => { if (id != null) try { clearTimeout(id); } catch { /* ignore */ } };
 
 function ensureMobileEntry(): MobileEntryCleanup {
-    if (!DOC || isIsolatedSettingsOrChildWindow() || !getLvEcosystemToggles().launchpad) return () => {};
+    if (!getDoc() || isIsolatedSettingsOrChildWindow() || !getLvEcosystemToggles().launchpad) return () => {};
     ensureStyles();
     if (!isMobileFrontend()) return () => {};
 
@@ -5112,7 +5112,7 @@ const SIYUAN_NATIVE_BUTTON_IDS = new Set([
 ]);
 
 function findPluginTopBarElementInToolbar(item: LvLaunchpadItem): HTMLElement | null {
-    if (!DOC) return null;
+    if (!getDoc()) return null;
     const toolbar = byId("toolbar");
     if (!toolbar) return null;
 
@@ -5172,12 +5172,12 @@ function findPluginTopBarElementInToolbar(item: LvLaunchpadItem): HTMLElement | 
 }
 
 function maybeShowDesktopConvergenceOnboarding(itemCount: number): void {
-    if (!DOC || isLaunchpadOnboardingDone()) return;
+    if (!getDoc() || isLaunchpadOnboardingDone()) return;
     void loadLvKitChunk(CK_CMP).then((c) => c.maybeShowDesktopConvergenceOnboarding?.(itemCount)).catch(() => {});
 }
 
 export function scheduleTopBarConvergence(delayMs = 80): void {
-    if (!getW() || !DOC || isMobileFrontend() || !isFn(getW().setTimeout)) return;
+    if (!getW() || !getDoc() || isMobileFrontend() || !isFn(getW().setTimeout)) return;
     const w = getW() as unknown as { __LV_TOPBAR_CONVERGENCE_TIMER__?: number | null };
     if (w.__LV_TOPBAR_CONVERGENCE_TIMER__ !== undefined && w.__LV_TOPBAR_CONVERGENCE_TIMER__ !== null) {
         getW().clearTimeout(w.__LV_TOPBAR_CONVERGENCE_TIMER__);
@@ -5190,7 +5190,7 @@ export function scheduleTopBarConvergence(delayMs = 80): void {
 
 let mobileEntryDebounceTimer: number | null = null;
 export function scheduleMobileEntryDom(delayMs = 35): void {
-    if (!getW() || !DOC || !isMobileFrontend() || !isFn(getW().setTimeout)) return;
+    if (!getW() || !getDoc() || !isMobileFrontend() || !isFn(getW().setTimeout)) return;
     if (mobileEntryDebounceTimer !== null) {
         getW().clearTimeout(mobileEntryDebounceTimer);
     }
@@ -5215,7 +5215,7 @@ function findDesktopRightAnchor(toolbar: HTMLElement): HTMLElement | null {
 }
 
 export function syncTopBarConvergence(opts?: { ignoreHysteresis?: boolean }): void {
-    if (!DOC || isMobileFrontend()) return;
+    if (!getDoc() || isMobileFrontend()) return;
     if (getLvEcosystemToggles().launchpad === false) {
         restoreTopBarConvergence();
         return;
@@ -5263,7 +5263,7 @@ export function syncTopBarConvergence(opts?: { ignoreHysteresis?: boolean }): vo
         for (const item of managedItems) {
             let el = item.topBarElement;
             const connected = el && (el as HTMLElement).isConnected !== false;
-            if ((!el || !connected) && isFn(DOC.getElementById)) {
+            if ((!el || !connected) && isFn(getDoc().getElementById)) {
                 const found = findPluginTopBarElementInToolbar(item);
                 if (found) {
                     el = found;
@@ -5309,14 +5309,14 @@ function getTopBarConvergenceSelector(): string {
 }
 
 function ensureTopBarConvergenceStyle(): void {
-    if (!DOC) return;
+    if (!getDoc()) return;
     try {
         let styleEl = byId(TOPBAR_CONVERGENCE_STYLE_ID) as HTMLStyleElement | null;
         if (!styleEl) {
-            styleEl = mk(DOC,"style") as HTMLStyleElement;
+            styleEl = mk(getDoc(),"style") as HTMLStyleElement;
             styleEl.id = TOPBAR_CONVERGENCE_STYLE_ID;
             styleEl.setAttribute?.(TOPBAR_MANAGED_ATTR, "style");
-            (DOC.head || DOC.documentElement)?.appendChild?.(styleEl);
+            (getDoc().head || getDoc().documentElement)?.appendChild?.(styleEl);
         }
         const css = getTopBarConvergenceSelector();
         if (styleEl.textContent !== css) styleEl.textContent = css;
@@ -5423,12 +5423,12 @@ export function restoreTopBarConvergence(): void {
             w.__LV_TOPBAR_CONVERGENCE_TIMER__ = null;
         }
     } catch { /* ignore */ }
-    if (DOC) {
+    if (getDoc()) {
         try {
             const toolbar = byId("toolbar");
             toolbar?.removeAttribute?.(TOPBAR_CONVERGENCE_SCOPE_ATTR);
-            const nodes = isFn(DOC.querySelectorAll)
-                ? Array.from(qsa(DOC,`[${TOPBAR_MANAGED_ATTR}="true"]`))
+            const nodes = isFn(getDoc().querySelectorAll)
+                ? Array.from(qsa(getDoc(),`[${TOPBAR_MANAGED_ATTR}="true"]`))
                 : [];
             const seen = new Set<HTMLElement>();
             for (const el of nodes) {
@@ -5520,7 +5520,7 @@ function ensureCompassOnRightSide(toolbar: HTMLElement, btn: HTMLElement): void 
 const DESKTOP_POPOVER_ID = "lv-desktop-launchpad-popover";
 
 function syncEntryOpenState(open: boolean): void {
-    if (!DOC || !isFn(DOC.getElementById)) return;
+    if (!getDoc() || !isFn(getDoc().getElementById)) return;
     for (const entryId of [DESKTOP_ENTRY_ID, MOBILE_ENTRY_ID]) {
         try {
             const btn = byId(entryId);
@@ -5532,13 +5532,13 @@ function syncEntryOpenState(open: boolean): void {
 }
 
 export function isDesktopPopoverOpen(): boolean {
-    if (!DOC) return false;
+    if (!getDoc()) return false;
     const el = byId(DESKTOP_POPOVER_ID);
     return Boolean(el && !el.classList?.contains?.("lv-popover-closing"));
 }
 
 export function closeDesktopLaunchpadPopover(immediate = false): void {
-    if (!DOC) return;
+    if (!getDoc()) return;
     const c = getInitializedChunkSync(CK_CMP);
     if (c?.closeDesktopLaunchpadPopover) { c.closeDesktopLaunchpadPopover(immediate); return; }
     try { lvSurfaceStack.pop("lv-desktop-launchpad-popover"); } catch { /* ignore */ }
@@ -5631,7 +5631,7 @@ function insertDesktopEntryButton(toolbar: HTMLElement, btn: HTMLElement): void 
 }
 
 function buildDesktopEntryButton(forceRebuild = false): boolean {
-    if (!DOC || isMobileFrontend() || !getLvEcosystemToggles().launchpad) return false;
+    if (!getDoc() || isMobileFrontend() || !getLvEcosystemToggles().launchpad) return false;
     const toolbar = byId("toolbar");
     if (!toolbar) return false;
     if (byId(DESKTOP_ENTRY_ID)) { refreshEntryBadgeDot(); scheduleTopBarConvergence(80); return true; }
@@ -5666,7 +5666,7 @@ function buildDesktopEntryButton(forceRebuild = false): boolean {
             lastCompassRebuildAt = nowGuard;
         }
 
-        const btn = mk(DOC,"button");
+        const btn = mk(getDoc(),"button");
         btn.type = "button";
         btn.id = DESKTOP_ENTRY_ID;
         btn.className = "toolbar__item ariaLabel";
@@ -5719,7 +5719,7 @@ function startCompassKeepAlive(): void {
     if (!isFn(getW().setInterval) || !isFn(getW().clearInterval)) return;
     const tick = () => {
         try {
-            if (DOC && DOC.hidden) return; // 页面隐藏失焦时杜绝空转开销
+            if (getDoc() && getDoc().hidden) return; // 页面隐藏失焦时杜绝空转开销
             if (getSharedDesktopEntryOwners().size === 0) { stopCompassKeepAlive(); return; }
             const btn = byId(DESKTOP_ENTRY_ID);
             if (!btn) {
@@ -5738,7 +5738,7 @@ function stopCompassKeepAlive(): void {
 }
 
 function wireDesktopToolbarObserver(): void {
-    if (!DOC || isMobileFrontend()) return;
+    if (!getDoc() || isMobileFrontend()) return;
     const toolbar = byId("toolbar");
     if (!toolbar || typeof MutationObserver === "undefined") return;
     const w = getW() ? (getW() as unknown as { __LV_DESKTOP_TOOLBAR_OBS__?: MutationObserver; __LV_DESKTOP_THEME_OBS__?: MutationObserver }) : {};
@@ -5765,7 +5765,7 @@ function wireDesktopToolbarObserver(): void {
         } catch { /* ignore */ }
     }
 
-    if (!desktopThemeObserver && !w.__LV_DESKTOP_THEME_OBS__ && DOC.documentElement) {
+    if (!desktopThemeObserver && !w.__LV_DESKTOP_THEME_OBS__ && getDoc().documentElement) {
         desktopThemeObserver = new MutationObserver(() => {
             if (bag.desktopThemeDebounceTimer !== null || getSharedDesktopEntryOwners().size === 0) return;
             bag.desktopThemeDebounceTimer = getW().setTimeout(() => {
@@ -5775,14 +5775,14 @@ function wireDesktopToolbarObserver(): void {
             }, 150);
         });
         try {
-            desktopThemeObserver.observe(DOC.documentElement, { attributes: true, attributeFilter: ["class", "data-theme"] });
+            desktopThemeObserver.observe(getDoc().documentElement, { attributes: true, attributeFilter: ["class", "data-theme"] });
             w.__LV_DESKTOP_THEME_OBS__ = desktopThemeObserver;
         } catch { /* ignore */ }
     }
 }
 
 function ensureDesktopEntry(): MobileEntryCleanup {
-    if (!DOC || isIsolatedSettingsOrChildWindow() || isMobileFrontend()) return () => {};
+    if (!getDoc() || isIsolatedSettingsOrChildWindow() || isMobileFrontend()) return () => {};
     ensureStyles();
     const owners = getSharedDesktopEntryOwners();
     const owner = `owner_desktop_${Date.now()}_${rid(8)}`;
@@ -5846,7 +5846,7 @@ function isOverlayElementVisible(el: Element): boolean {
 
     let cur: Element | null = el;
     for (let depth = 0; cur && depth < 12; depth++, cur = cur.parentElement) {
-        if (cur === DOC.body) break;
+        if (cur === getDoc().body) break;
         const htmlEl = cur as HTMLElement;
         if (htmlEl.hidden === true) return false;
         if (htmlEl.classList && isFn(htmlEl.classList.contains) && htmlEl.classList.contains("fn__none")) {
@@ -5858,10 +5858,10 @@ function isOverlayElementVisible(el: Element): boolean {
 }
 
 function isMobileTopbarEntryVisible(ignoreSuppressed = false): boolean {
-    if (!DOC) return false;
+    if (!getDoc()) return false;
     const entry = byId(MOBILE_ENTRY_ID);
     if (!entry || entry.isConnected === false || (!ignoreSuppressed && entry.classList?.contains?.("lv-entry-suppressed"))) return false;
-    for (let cur: Element | null = entry, d = 0; cur && d < 12 && cur !== DOC.body && cur !== DOC.documentElement; d++, cur = cur.parentElement) {
+    for (let cur: Element | null = entry, d = 0; cur && d < 12 && cur !== getDoc().body && cur !== getDoc().documentElement; d++, cur = cur.parentElement) {
         const h = cur as HTMLElement;
         if (h.hidden === true || h.classList?.contains?.("fn__none") || h.style?.display === "none" || h.style?.visibility === "hidden") return false;
     }
@@ -5875,7 +5875,7 @@ function isMobileTopbarEntryVisible(ignoreSuppressed = false): boolean {
 }
 
 function updateBallSuppression(): void {
-    if (!DOC) return;
+    if (!getDoc()) return;
     const bag = getLaunchpadRuntimeBag();
     const mobileEntry = byId(MOBILE_ENTRY_ID);
     if (mobileEntry) {
@@ -5890,12 +5890,12 @@ function updateBallSuppression(): void {
 }
 
 function recomputeBallSuppression(): void {
-    if (!DOC) return;
+    if (!getDoc()) return;
     const bag = getLaunchpadRuntimeBag();
     let open = false;
     try {
-        if (isFn(DOC.querySelectorAll)) {
-            const matches = qsa(DOC,MOBILE_OVERLAY_SELECTOR);
+        if (isFn(getDoc().querySelectorAll)) {
+            const matches = qsa(getDoc(),MOBILE_OVERLAY_SELECTOR);
             for (let i = 0; i < matches.length; i++) {
                 const candidate = matches[i];
                 if (candidate && isOverlayElementVisible(candidate)) {
@@ -5903,13 +5903,13 @@ function recomputeBallSuppression(): void {
                     break;
                 }
             }
-        } else if (isFn(DOC.querySelector)) {
-            const first = qs(DOC,MOBILE_OVERLAY_SELECTOR);
+        } else if (isFn(getDoc().querySelector)) {
+            const first = qs(getDoc(),MOBILE_OVERLAY_SELECTOR);
             open = Boolean(first && isOverlayElementVisible(first));
         }
     } catch { /* ignore */ }
     if (open !== bag.ballDialogOpen) bag.ballDialogOpen = open;
-    const el = DOC.activeElement as HTMLElement | null;
+    const el = getDoc().activeElement as HTMLElement | null;
 
     bag.ballInputFocused = Boolean(el) &&
         (el!.tagName === "INPUT" || el!.tagName === "TEXTAREA" || el!.isContentEditable === true || el!.getAttribute?.("contenteditable") === "true");
@@ -5918,7 +5918,7 @@ function recomputeBallSuppression(): void {
 
 function wireMobileSuppression(): void {
     const bag = getLaunchpadRuntimeBag();
-    if (bag.ballDialogObserver || !DOC) return;
+    if (bag.ballDialogObserver || !getDoc()) return;
 
     if (typeof MutationObserver === "function") {
         bag.ballDialogObserver = new MutationObserver(() => {
@@ -5937,14 +5937,14 @@ function wireMobileSuppression(): void {
         } catch { /* ignore */ }
     }
 
-    if (isFn(DOC.addEventListener)) {
+    if (isFn(getDoc().addEventListener)) {
         bag.ballFocusHandler = () => recomputeBallSuppression();
         bag.ballBlurHandler = () => {
             const schedule = getWinTimeout();
             schedule(() => recomputeBallSuppression(), 40);
         };
-        on(DOC,"focusin", bag.ballFocusHandler, true);
-        on(DOC,"focusout", bag.ballBlurHandler, true);
+        on(getDoc(),"focusin", bag.ballFocusHandler, true);
+        on(getDoc(),"focusout", bag.ballBlurHandler, true);
     }
     recomputeBallSuppression();
 }
@@ -5960,12 +5960,12 @@ function unwireMobileSuppression(): void {
     }
     try { bag.ballDialogObserver?.disconnect(); } catch { /* ignore */ }
     bag.ballDialogObserver = undefined;
-    if (DOC && isFn(DOC.removeEventListener)) {
+    if (getDoc() && isFn(getDoc().removeEventListener)) {
         if (bag.ballFocusHandler) {
-            try { off(DOC,"focusin", bag.ballFocusHandler, true); } catch { /* ignore */ }
+            try { off(getDoc(),"focusin", bag.ballFocusHandler, true); } catch { /* ignore */ }
         }
         if (bag.ballBlurHandler) {
-            try { off(DOC,"focusout", bag.ballBlurHandler, true); } catch { /* ignore */ }
+            try { off(getDoc(),"focusout", bag.ballBlurHandler, true); } catch { /* ignore */ }
         }
     }
     bag.ballFocusHandler = undefined;
@@ -5975,7 +5975,7 @@ function unwireMobileSuppression(): void {
 }
 
 function closeMobileSheet(immediate = false): void {
-    if (!DOC) return;
+    if (!getDoc()) return;
     const c = getInitializedChunkSync(CK_CMP);
     if (c?.closeMobileSheet) { c.closeMobileSheet(immediate); return; }
     syncEntryOpenState(false);
@@ -6024,10 +6024,10 @@ export function openDiaryBottom(): Promise<void> { return rcAsync("openDiaryBott
 export function isSiyuanSyncInProgress(): boolean {
     try {
         if (getW() && (getW() as any)?.siyuan?.config?.sync?.enabled === false) return false;
-        if (!DOC) return false;
-        const desk = qs(DOC,"#barSync");
+        if (!getDoc()) return false;
+        const desk = qs(getDoc(),"#barSync");
         if (desk && (desk.classList.contains("toolbar__item--active") || qs(desk,".fn__rotate"))) return true;
-        const mob = qs(DOC,"#toolbarSync");
+        const mob = qs(getDoc(),"#toolbarSync");
         return Boolean(mob && (mob.parentElement?.classList.contains("fn__rotate") || qs(mob,".fn__rotate")));
     } catch { return false; }
 }
@@ -6293,13 +6293,13 @@ export async function ensureLvAiThinkingReady(): Promise<void> {
 }
 
 function queryActiveProtyle(): HTMLElement | null {
-    if (!DOC || !isFn(DOC.querySelector)) return null;
+    if (!getDoc() || !isFn(getDoc().querySelector)) return null;
     try {
         return (
-            qs(DOC,".layout__wnd--active .protyle:not(.fn__none)") ||
-            qs(DOC,".layout__wnd--active .protyle") ||
-            qs(DOC,".protyle:not(.fn__none)") ||
-            qs(DOC,".protyle")
+            qs(getDoc(),".layout__wnd--active .protyle:not(.fn__none)") ||
+            qs(getDoc(),".layout__wnd--active .protyle") ||
+            qs(getDoc(),".protyle:not(.fn__none)") ||
+            qs(getDoc(),".protyle")
         );
     } catch {
         return null;
@@ -6307,7 +6307,7 @@ function queryActiveProtyle(): HTMLElement | null {
 }
 
 function getCurrentOpenDocInfo(): { id: string; title: string } | null {
-    if (!DOC) return null;
+    if (!getDoc()) return null;
     try {
         const activeProtyle = queryActiveProtyle();
         if (!activeProtyle) return null;
@@ -7619,7 +7619,7 @@ export function isActionAllowedForSnapshot(action: UniversalBlockAction, snapsho
 }
 
 export function queryBlockElementById(blockID: string, anchor?: Element | null): HTMLElement | null {
-    if (!DOC || !isFn(DOC.querySelectorAll) || !blockID) return null;
+    if (!getDoc() || !isFn(getDoc().querySelectorAll) || !blockID) return null;
     try {
         const pick = (nodes: Iterable<HTMLElement> | null | undefined): HTMLElement | null => {
             if (nodes) for (const el of nodes) if (!isExcludedBlockAssistElement(el)) return el;
@@ -7628,10 +7628,10 @@ export function queryBlockElementById(blockID: string, anchor?: Element | null):
         const sel = `.protyle-wysiwyg [data-node-id="${blockID}"]`;
         const roots: Array<Element | Document | null | undefined> = [
             anchor?.closest?.(".protyle"),
-            DOC.querySelector?.(".layout__wnd--active .protyle:not(.fn__none)") || DOC.querySelector?.(".layout__wnd--active .protyle"),
+            getDoc().querySelector?.(".layout__wnd--active .protyle:not(.fn__none)") || getDoc().querySelector?.(".layout__wnd--active .protyle"),
         ];
         for (const r of roots) { const hit = pick(r?.querySelectorAll?.<HTMLElement>(sel)); if (hit) return hit; }
-        return pick(qsa(DOC,`.protyle:not(.fn__none) ${sel}`)) || pick(qsa(DOC,sel));
+        return pick(qsa(getDoc(),`.protyle:not(.fn__none) ${sel}`)) || pick(qsa(getDoc(),sel));
     } catch {
         return null;
     }
@@ -7733,7 +7733,7 @@ export function openBlockTypeMorphPicker(blockID: string, anchor?: HTMLElement |
                 if (htmlEl.closest(EDITOR_ZERO_TOUCH_ANCESTOR_SELECTOR)) return true;
             } catch { /* ignore */ }
         }
-        const body = DOC ? DOC.body : null;
+        const body = getDoc() ? getDoc().body : null;
         let cur: HTMLElement | null = htmlEl;
         let depth = 0;
         while (cur && cur !== body && depth < 64) {
@@ -7752,14 +7752,14 @@ export function openBlockTypeMorphPicker(blockID: string, anchor?: HTMLElement |
     };
 
     const isDetachedBodyPortalNode = (el: Element | null | undefined): el is HTMLElement => {
-        if (!el || !DOC || !DOC.body) return false;
+        if (!el || !getDoc() || !getDoc().body) return false;
         const htmlEl = el as HTMLElement;
         if (htmlEl.parentElement !== document.body) return false;
         return !isInsideEditorZeroTouchSubtree(htmlEl);
     };
 
     const removeDetachedBodyPortalById = (id: string): void => {
-        if (!DOC || !DOC.body) return;
+        if (!getDoc() || !getDoc().body) return;
         try {
             const el = byId(id);
             if (isDetachedBodyPortalNode(el)) {
@@ -7769,9 +7769,9 @@ export function openBlockTypeMorphPicker(blockID: string, anchor?: HTMLElement |
     };
 
     const removeDetachedBodyPortalsBySelector = (selector: string): void => {
-        if (!DOC || !DOC.body || !isFn(DOC.querySelectorAll)) return;
+        if (!getDoc() || !getDoc().body || !isFn(getDoc().querySelectorAll)) return;
         try {
-            qsa(DOC,selector)?.forEach((el) => {
+            qsa(getDoc(),selector)?.forEach((el) => {
                 try {
                     if (isDetachedBodyPortalNode(el)) {
                         el.remove();
@@ -7782,7 +7782,7 @@ export function openBlockTypeMorphPicker(blockID: string, anchor?: HTMLElement |
     };
 
     const cleanupLegacyBlockAssistantDomResiduesGlobal = (opts?: { keepStoreDialog?: boolean }) => {
-        if (!DOC || !DOC.body) return;
+        if (!getDoc() || !getDoc().body) return;
         for (const id of ["lv-block-focus-highlight-overlay","lv-shared-block-capsule","lv-block-assistant-portal","lv-block-type-picker-root","lv-block-ai-result-card"]) removeDetachedBodyPortalById(id);
         if (!opts?.keepStoreDialog) removeDetachedBodyPortalById("lv-block-action-store-mask");
         removeDetachedBodyPortalsBySelector(".lv-shared-ba-capsule, .lv-bam, .lv-bam-mobile-mask, .lv-card-badge-pill");
@@ -7806,7 +7806,7 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
         return runWithBaStoreChunk((c) => { if (baUiEpoch === epoch) return c.openStoreDialog(opts); });
     };
     const scanPlugins = (force = false): UniversalBlockAction[] => getInitializedChunkSync(CK_BA)?.scanPlugins?.(force) ?? Array.from(ba.sharedBlockActions.values());
-    const isCardsLeaderActive = (): boolean => ba.openFns.has("siyuan-lv-cards") || Boolean(DOC && byId("lv-cards-floating-pill"));
+    const isCardsLeaderActive = (): boolean => ba.openFns.has("siyuan-lv-cards") || Boolean(getDoc() && byId("lv-cards-floating-pill"));
 
     const getDoubleClickActionIdInternal = (): string => {
         return normalizeDoubleClickActionId(readStoreConfigFromStorage().doubleClickActionId);
@@ -7818,7 +7818,7 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
     };
 
     const canSyncSharedCapsule = (): boolean =>
-        !!DOC &&
+        !!getDoc() &&
         readBlockAssistantEnabled() &&
         !isIsolatedSettingsOrChildWindow() &&
         !isCardsLeaderActive() &&
@@ -7840,7 +7840,7 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
     const disposeBlockAssistantUi = (opts?: { keepStoreDialog?: boolean }) => {
         baUiEpoch++;
         getInitializedChunkSync(CK_BA)?.teardownSharedCapsuleController?.();
-        if (DOC) {
+        if (getDoc()) {
             cleanupLegacyBlockAssistantDomResiduesGlobal(opts);
         }
         for (const hook of Array.from(ba.disableHooks)) {
@@ -7867,7 +7867,7 @@ function getBlockAssistantHub(): UniversalBlockAssistantHub {
     };
 
     const builtinFallbackOpenMenuFn = (blockID: string, anchor: HTMLElement): void => {
-        if (!readBlockAssistantEnabled() || !DOC || !DOC.body) return;
+        if (!readBlockAssistantEnabled() || !getDoc() || !getDoc().body) return;
         const epoch = baUiEpoch;
         runWithBaStoreChunk((c) => {
             if (baUiEpoch === epoch && readBlockAssistantEnabled()) {

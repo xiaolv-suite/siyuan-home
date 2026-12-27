@@ -8,6 +8,33 @@
 import { createFocusTrap, type FocusTrapInstance } from "@/libs/lv-focus-trap";
 
 const FLOATING_MENU_PASSTHROUGH_SELECTOR = '.b3-menu, #commonMenu, .protyle-hint, [role="menu"]';
+const TEXT_ENTRY_SELECTOR = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
+const CANCEL_OR_CLOSE_SELECTOR = ".b3-button--cancel, [data-type='cancel'], [data-role='close'], .lv-modal-close, .lv-dialog-mobile-close-btn, .b3-dialog__close, #lv-detail-close, #lv-loc-close, #lv-favors-close, #lv-life-index-close, #lv-sub-stats-close, #lv-util-tiers-close, #lv-asset-val-close, #lv-store-close, #lv-mealplan-close, #lv-med-supply-close, #lv-em-close, #lv-member-timeline-close, #lv-rewards-close, #lv-sc-close";
+
+export function isLvHomeMobileViewport(): boolean {
+    if (typeof window === "undefined") return false;
+    try {
+        const cfg = (window as any)?.siyuan?.config;
+        if (cfg?.system?.isMobile === true || cfg?.isMobile === true) return true;
+        if (typeof document !== "undefined" && document.body?.classList?.contains?.("body--mobile")) return true;
+        if (Number(window.innerWidth) <= 680) return true;
+        if (typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches === true) return true;
+    } catch { /* soft */ }
+    return false;
+}
+
+export function isTextEntryElement(el: Element | null | undefined): boolean {
+    if (!el || typeof (el as Element).matches !== "function") return false;
+    try {
+        return (el as Element).matches(TEXT_ENTRY_SELECTOR);
+    } catch {
+        return false;
+    }
+}
+
+export function shouldAvoidInputAutoFocus(el: Element | null | undefined): boolean {
+    return isLvHomeMobileViewport() && isTextEntryElement(el);
+}
 
 function isElementInFloatingMenu(el: Element | EventTarget | null | undefined): boolean {
     if (!el || typeof (el as Element).closest !== "function") return false;
@@ -74,10 +101,11 @@ export interface DialogA11yOptions {
     defaultFocus?: HTMLElement | string | null;
     onClose?: () => void;
     trapFocus?: boolean;
+    allowTouchInputFocus?: boolean;
 }
 
 export function bindDialogA11y(options: DialogA11yOptions): { restoreFocus: () => void; destroy: () => void } {
-    const { dlg, defaultFocus, onClose, trapFocus = true } = options;
+    const { dlg, defaultFocus, onClose, trapFocus = true, allowTouchInputFocus = false } = options;
     dlg.element?.classList?.add?.("lv-home-dialog");
     const triggerEl = (typeof document !== "undefined" ? document.activeElement : null) as HTMLElement | null;
 
@@ -90,18 +118,6 @@ export function bindDialogA11y(options: DialogA11yOptions): { restoreFocus: () =
     let wasConnected = Boolean(dlg.element?.isConnected);
     let destroyed = false;
     let focusTrap: FocusTrapInstance | null = null;
-    if (trapFocus && canUseLvFocusTrap(dlg.element)) {
-        try {
-            focusTrap = createFocusTrap(dlg.element, {
-                initialFocus: null,
-                restoreFocus: false,
-                fallbackToContainer: true,
-            });
-            focusTrap.activate();
-        } catch {
-            focusTrap = null;
-        }
-    }
 
     let parentObserver: MutationObserver | null = null;
     const cleanupListeners = () => {
@@ -148,23 +164,41 @@ export function bindDialogA11y(options: DialogA11yOptions): { restoreFocus: () =
             return;
         }
 
-        if (trapFocus && !focusTrap && e.key === "Tab") {
-            const focusables = Array.from(
-                dlg.element.querySelectorAll<HTMLElement>(
-                    'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-                )
-            ).filter((el) => el.offsetWidth > 0 || el.offsetHeight > 0 || el === document.activeElement);
-
-            if (focusables.length > 0) {
-                const first = focusables[0];
-                const last = focusables[focusables.length - 1];
-
-                if (e.shiftKey && document.activeElement === first) {
+        if (trapFocus && e.key === "Tab") {
+            const activeElement = typeof document !== "undefined" ? (document.activeElement as HTMLElement | null) : null;
+            const elementHasContains = typeof dlg.element?.contains === "function";
+            const outsideElement = !activeElement
+                || (elementHasContains && !dlg.element.contains(activeElement));
+            if (activeElement === dlg.element || outsideElement) {
+                const focusables = Array.from(
+                    dlg.element.querySelectorAll<HTMLElement>(
+                        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+                    )
+                ).filter((el) => el.offsetWidth > 0 || el.offsetHeight > 0 || el === activeElement);
+                if (focusables.length > 0) {
                     e.preventDefault();
-                    last.focus();
-                } else if (!e.shiftKey && document.activeElement === last) {
-                    e.preventDefault();
-                    first.focus();
+                    (e.shiftKey ? focusables[focusables.length - 1] : focusables[0]).focus();
+                    return;
+                }
+            }
+            if (!focusTrap) {
+                const focusables = Array.from(
+                    dlg.element.querySelectorAll<HTMLElement>(
+                        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+                    )
+                ).filter((el) => el.offsetWidth > 0 || el.offsetHeight > 0 || el === activeElement);
+
+                if (focusables.length > 0) {
+                    const first = focusables[0];
+                    const last = focusables[focusables.length - 1];
+
+                    if (e.shiftKey && activeElement === first) {
+                        e.preventDefault();
+                        last.focus();
+                    } else if (!e.shiftKey && activeElement === last) {
+                        e.preventDefault();
+                        first.focus();
+                    }
                 }
             }
         }
@@ -210,11 +244,7 @@ export function bindDialogA11y(options: DialogA11yOptions): { restoreFocus: () =
                     closeBtn.onclick = () => dlg.destroy();
                     header.appendChild(closeBtn);
                 } else {
-                    const isMobile = Boolean(
-                        (window as any)?.siyuan?.config?.system?.isMobile ||
-                        document.body?.classList?.contains?.("body--mobile") ||
-                        (typeof window !== "undefined" && window.innerWidth <= 640)
-                    );
+                    const isMobile = isLvHomeMobileViewport();
                     if (isMobile) {
                         const hasClose = dlg.element.querySelector(
                             ".b3-button--cancel, [data-type='cancel'], .lv-modal-close, .lv-mobile-close, .lv-dialog-mobile-close-btn, [aria-label*='关闭'], [aria-label*='close']"
@@ -235,7 +265,76 @@ export function bindDialogA11y(options: DialogA11yOptions): { restoreFocus: () =
             }
         } catch { /* soft */ }
     };
+
+    const resolveFocusTarget = (guardMobileInput: boolean): HTMLElement | null => {
+        let target: HTMLElement | null | undefined;
+        if (defaultFocus) {
+            target = typeof defaultFocus === "string"
+                ? dlg.element?.querySelector?.<HTMLElement>(defaultFocus)
+                : defaultFocus;
+        } else {
+            const cancelBtn = dlg.element?.querySelector?.<HTMLElement>(CANCEL_OR_CLOSE_SELECTOR);
+            const fallback = dlg.element?.querySelector?.<HTMLElement>('input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])');
+            target = cancelBtn ?? fallback;
+        }
+        if (guardMobileInput && isTextEntryElement(target)) {
+            let safeTarget: HTMLElement | null = null;
+            try {
+                const candidates = dlg.element?.querySelectorAll?.<HTMLElement>(CANCEL_OR_CLOSE_SELECTOR);
+                if (candidates) {
+                    for (const candidate of Array.from(candidates)) {
+                        if (!candidate || typeof candidate.focus !== "function" || candidate.hasAttribute?.("disabled")) continue;
+                        try {
+                            if (typeof candidate.getClientRects === "function" && candidate.getClientRects().length === 0) continue;
+                            const cs = typeof getComputedStyle === "function" ? getComputedStyle(candidate) : null;
+                            if (cs && (cs.display === "none" || cs.visibility === "hidden")) continue;
+                        } catch { /* soft */ }
+                        safeTarget = candidate;
+                        break;
+                    }
+                } else {
+                    safeTarget = dlg.element?.querySelector?.<HTMLElement>(CANCEL_OR_CLOSE_SELECTOR) ?? null;
+                }
+            } catch {
+                safeTarget = null;
+            }
+            if (safeTarget) {
+                target = safeTarget;
+            } else if (dlg.element) {
+                dlg.element.tabIndex = -1;
+                target = dlg.element;
+            }
+        }
+        return target ?? null;
+    };
+
     normalizeButtons();
+
+    if (trapFocus && canUseLvFocusTrap(dlg.element)) {
+        try {
+            const guardMobileInput = !allowTouchInputFocus && isLvHomeMobileViewport();
+            if (guardMobileInput && dlg.element) dlg.element.tabIndex = -1;
+            // 把解析推迟到 lv-focus-trap 的 16ms 初始聚焦时统一执行，避免其默认“首个可聚焦元素”
+            // 与下方 rAF 目标（取消钮/桌面 defaultFocus）竞态覆盖。
+            const focusProxy = {
+                focus: () => {
+                    try {
+                        const guard = !allowTouchInputFocus && isLvHomeMobileViewport();
+                        if (guard && dlg.element) dlg.element.tabIndex = -1;
+                        resolveFocusTarget(guard)?.focus?.();
+                    } catch { /* soft */ }
+                },
+            } as unknown as HTMLElement;
+            focusTrap = createFocusTrap(dlg.element, {
+                initialFocus: focusProxy,
+                restoreFocus: false,
+                fallbackToContainer: true,
+            });
+            focusTrap.activate();
+        } catch {
+            focusTrap = null;
+        }
+    }
 
     const observer = typeof MutationObserver !== "undefined" && dlg.element instanceof Node
         ? new MutationObserver(() => normalizeButtons())
@@ -267,15 +366,9 @@ export function bindDialogA11y(options: DialogA11yOptions): { restoreFocus: () =
         try {
             attachRemovalObserver();
             normalizeButtons();
-            if (defaultFocus) {
-                const target = typeof defaultFocus === "string"
-                    ? dlg.element?.querySelector?.<HTMLElement>(defaultFocus)
-                    : defaultFocus;
-                target?.focus?.();
-            } else {
-                const cancelBtn = dlg.element?.querySelector?.<HTMLElement>(".b3-button--cancel, #lv-detail-close, #lv-loc-close, #lv-favors-close, #lv-life-index-close, #lv-sub-stats-close, #lv-util-tiers-close, #lv-asset-val-close, #lv-store-close, #lv-mealplan-close, #lv-med-supply-close, #lv-em-close, #lv-member-timeline-close, #lv-rewards-close, #lv-sc-close");
-                const fallback = dlg.element?.querySelector?.<HTMLElement>('input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])');
-                (cancelBtn ?? fallback)?.focus?.();
+            if (!focusTrap) {
+                const guardMobileInput = !allowTouchInputFocus && isLvHomeMobileViewport();
+                resolveFocusTarget(guardMobileInput)?.focus?.();
             }
         } catch { /* soft */ }
     });

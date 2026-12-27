@@ -21,7 +21,7 @@
     import type { HomeSettings } from "@/types";
     import UiIcon from "@/ui/icon.svelte";
     import type { ParsedCaptureResult } from "@/core/block-capture";
-    import { hasBlockingDialogAbove } from "@/core/dialog-a11y";
+    import { hasBlockingDialogAbove, isLvHomeMobileViewport } from "@/core/dialog-a11y";
     import { formatUserKernelError } from "@/core/siyuan-transport";
     import { setHomeSheetLayer } from "@/core/sheet-layer";
     import { fetchLedgerDataset } from "@/core/ledger-data-loader";
@@ -418,8 +418,10 @@
             if (focusables.length === 0) return;
             const first = focusables[0];
             const last = focusables[focusables.length - 1];
-            if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-            else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+            const active = document.activeElement as HTMLElement | null;
+            const outsideSheet = !active || !sheet.contains(active);
+            if (e.shiftKey && (active === modalEl || outsideSheet || active === first)) { e.preventDefault(); last.focus(); }
+            else if (!e.shiftKey && (active === modalEl || outsideSheet || active === last)) { e.preventDefault(); first.focus(); }
         }
     }
     let triggerElement: HTMLElement | null = null;
@@ -429,6 +431,10 @@
             focusWasOpen = true;
             triggerElement = document.activeElement as HTMLElement | null;
             void tick().then(() => {
+                if (isLvHomeMobileViewport()) {
+                    modalEl?.focus();
+                    return;
+                }
                 if (nameEl) nameEl.focus();
                 else {
                     const firstInput = document.querySelector<HTMLElement>(".lv-modal.open .lv-sheet input:not([type='hidden']), .lv-modal.open .lv-sheet textarea, .lv-modal.open .lv-sheet select");
@@ -622,7 +628,11 @@
         } finally {
             saving = false;
         }
-        if (refocusName) await tick().then(() => nameEl?.focus());
+        if (refocusName) {
+            await tick();
+            if (isLvHomeMobileViewport()) modalEl?.focus();
+            else nameEl?.focus();
+        }
     }
     function openPendingLedger() {
         const targetModule = pendingModuleId ?? moduleId;

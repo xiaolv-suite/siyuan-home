@@ -12,6 +12,7 @@ import {
     type GuestPinThrottleState,
 } from "./guest-mode";
 import { saveSettings } from "./settings";
+import { shouldAvoidInputAutoFocus } from "./dialog-a11y";
 
 /** 会话级失败计数与退避：重开弹窗不能绕过等待窗口。 */
 const guestPinVerifyThrottle: GuestPinThrottleState = createGuestPinThrottleState();
@@ -53,7 +54,7 @@ export function openGuestPinVerifyDialog(opts: GuestPinVerifyOptions): void {
     const errEl = shell.body.querySelector<HTMLElement>("#lv-guest-pin-err");
     const confirmBtn = shell.button("confirm");
 
-    requestAnimationFrame(() => input?.focus());
+    if (!shouldAvoidInputAutoFocus(input)) requestAnimationFrame(() => input?.focus());
 
     const submit = () => void shell.runBusy("confirm", async () => {
         const now = Date.now();
@@ -156,7 +157,7 @@ ${hasExisting ? `
     const confirmEl = shell.body.querySelector<HTMLInputElement>("#lv-guest-pin-confirm");
     const errEl = shell.body.querySelector<HTMLElement>("#lv-guest-pin-setup-err");
 
-    requestAnimationFrame(() => (oldEl ?? newEl)?.focus());
+    if (!shouldAvoidInputAutoFocus(oldEl ?? newEl)) requestAnimationFrame(() => (oldEl ?? newEl)?.focus());
 
     const clearErr = () => { if (errEl) errEl.textContent = ""; };
     [oldEl, newEl, confirmEl].forEach((el) => el?.addEventListener("input", clearErr));

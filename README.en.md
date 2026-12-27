@@ -8,10 +8,10 @@
 
 **Private Family Archive · Member-Centric Perspective · Fact-Derived Expiry Reminders · Closed-Loop Action Workflow**
 
-**Current version: v2026.12.48** ｜ [📖 Official Docs](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [简体中文](./README.md) ｜ [Changelog](./CHANGELOG.md)
+**Current version: v2026.12.51** ｜ [📖 Official Docs](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [简体中文](./README.md) ｜ [Changelog](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.48-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.51-blue)](./CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-2%2C530%20passed-brightgreen)](./CHANGELOG.md)
 [![SiYuan](https://img.shields.io/badge/SiYuan-%3E%3D%203.8.4-blue)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
@@ -29,22 +29,23 @@
 
 ---
 
-## 🚀 What's New in v2026.12.48 (Shared Base Slimming, Live getDoc, Kernel MCP + Lv Home UI Modernization & Visual Fixes)
+## 🚀 What's New in v2026.12.51 (Mobile Walkthrough Fixes, Read-Only Kernel MCP lv_home, Bare-Chinese Zero & lv-kit Hardening)
 
-> Follows v2026.12.43. This 2026.12.48 Track 0 close-out release for Lv Home closes the UI modernization pilot (overview four-metric strip with 24px tabular numbers, focus rings, hover and 44px targets; card and icon-button token alignment; regressed-token and input-focus-ring fixes; 760px responsive blocks extracted into the shared `lv-home-760` mixin) and visual fixes (overview member filter wrapping, full quick-capture date/time display and settings switch alignment), and syncs the lv-kit 2026.12.48 shared base (`lv-notice-kit.ts` slimming to 185,051 B, live `getDoc()`, and the `lv-kernel-mcp.ts` kernel MCP capability wrapper). User Markdown, desktop 1440×900 layout and budget JSON remain unchanged.
+> Follows v2026.12.48. This 2026.12.51 unified release for Lv Home fixes mobile walkthrough issues (modal autofocus, duplicated safe areas and search badge overflow); adds the read-only kernel MCP `lv_home` (stats/reminders/members/memos) with tighter privacy redaction and live block validation; moves the remaining 26 bare-Chinese strings to i18n for zero bare Chinese; and syncs the hardened lv-kit 2026.12.51 shared base. User Markdown, desktop 1440×900 layout and budget JSON remain unchanged.
 
-### Highlights in v2026.12.48
+### Highlights in v2026.12.51
 
-- **Lv Home UI modernization pilot**: refined four-metric strip (24px tabular numbers, focus ring, hover, 44px targets), card and icon-button token alignment; fixed regressed tokens and input focus rings, extracted 760px responsive blocks into the shared `lv-home-760` mixin.
-- **Visual fixes**: overview member filter chips wrap cleanly; quick-capture date/time displays in full; settings switches align.
-- **Shared base sync**: syncs lv-kit 2026.12.48 (`lv-notice-kit.ts` slimming + live `getDoc()` removing stale `document` snapshots; new `lv-kernel-mcp.ts` kernel MCP capability wrapper compatible with TS5/TS7 across all 8 repos).
-- **Verification**: `pnpm check`, full `pnpm test`, `pnpm build` and `check:bundle` results are recorded in `docs/CURRENT-STATUS.md`; release artifacts follow the actual `v2026.12.48` tag CI Release assets.
-- **Release**: v2026.12.48 published as GitHub Release (release id 499214722, published 2026-12-27T05:33:14Z; tag CI Linux `package.zip` 2064367 B / SHA-256 `bd8020a5a59c0544b15efdb7701743d3d4490c0c1a4da087485bb16fc7d7ef2b`; local Windows snapshot 2042792 B differs; Release artifact is authoritative; `package.zip.sha256` 78 B asset digest `8e6a8603d6146f6b8840d4964287b180070766a6571f56b07ed7d3c1c34c2cdd`).
+- **Mobile walkthrough fixes**: modals opened on mobile/coarse pointers no longer autofocus input fields (no soft-keyboard pop on first paint); fixed duplicated safe-area padding on inline member-editor actions and search badge overflow; added mobile focus guards for quick capture and study homework forms plus a Shift+Tab focus boundary, and kept the empty settings search placeholder untruncated.
+- **Read-only kernel MCP `lv_home`**: new read-only `stats` / `reminders` / `members` / `memos` capabilities; guest mode rejects member/category filter oracles and masks health/medical memo titles; phone redaction covers `+86`/`0086`; AV notebook ownership is re-checked live with fail-closed behavior; SQL read-only guards, surrogate-pair truncation and 0-byte runtime cache audit items are all addressed.
+- **Bare-Chinese zero**: all remaining 26 bare-Chinese strings migrated to bilingual `t()` keys, keeping Chinese and English UI and runtime feedback aligned.
+- **Shared base sync**: syncs lv-kit 2026.12.51 hardening (PR #10), including kernel MCP `schema.type` union validation and shared component fixes; 8/8 isolated SiYuan 3.9.1 real-device walkthrough covered 52 pages / 206 screenshots / 0 anomalies.
+- **Verification**: `pnpm check`, full `pnpm test`, `pnpm build`, `check:bundle` and `ecosystem-reliability` results are recorded in `docs/CURRENT-STATUS.md`; release artifacts follow the actual `v2026.12.51` tag CI Release assets.
 
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.48**: Track 0 close-out batch for Lv Home — UI modernization pilot (four-metric strip, token alignment, 760px mixin), visual fixes (member filter wrapping, quick-capture date/time, settings switches) and lv-kit 2026.12.48 (`lv-notice-kit.ts` slimming + live `getDoc()` + `lv-kernel-mcp.ts` wrapper).
 - **v2026.12.43**: Wave 1 core-flow polish (Lv Home): pre-upload encrypted-notebook admission, subscription default month and copy i18n, form decimal keyboards/IME/learned locations/keep-context/template defaults/certificate validation, and #22202 native tab history with module restoration.
 - **v2026.12.42**: unified eight-plugin maintenance patch: version numbers and release documentation baseline bumped to 2026.12.42; no functional, interaction, styling, data-model or budget changes; user Markdown, budget JSON and shared kit unchanged.
 - **v2026.12.41**: unified eight-plugin maintenance release: version numbers and release documentation baseline bumped to 2026.12.41; no functional, interaction, styling, data-model or budget changes; user Markdown, budget JSON and shared kit unchanged.

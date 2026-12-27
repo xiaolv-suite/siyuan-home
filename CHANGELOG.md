@@ -1,3 +1,16 @@
+## v2026.12.51 - 2026-12-28
+
+### 2026.12.51 统一发版：移动端走查修复、只读内核 MCP lv_home、裸中文清零与 lv-kit 加固（管家）
+
+> 承接 `v2026.12.48`。本版为 2026.12.51 统一发版之管家仓：移动端走查问题修复、只读内核 MCP `lv_home` 上线并补齐隐私/实时块校验审计项、剩余 26 处裸中文迁入 i18n 清零，并同步 lv-kit 加固；不改用户 Markdown、桌面 1440×900 布局、预算 JSON 与门禁规则。
+
+- **移动端走查修复**：移动端/粗指针打开弹窗不再自动聚焦输入框（首屏不拉起软键盘）；修复成员编辑内联操作区重复 `env(safe-area-inset-bottom)` 与 `.lv-search-badge` 在 `content-box` 下溢出；快速记录与学业作业表单补齐移动端聚焦守卫及 Shift+Tab 焦点边界，设置搜索空态不再截断占位符。
+- **只读内核 MCP `lv_home`**：新增 `stats` / `reminders` / `members` / `memos` 只读能力；访客模式拒绝成员/分类筛选 oracle 并屏蔽健康医疗备忘标题，手机号脱敏覆盖 `+86`/`0086`，实时复核 AV 块所属笔记本（fail-closed），空缓存/0 字节运行缓存/代理对截断等审计项补齐。
+- **裸中文清零**：剩余 26 处裸中文全部迁移至 `t()` 双语词条，补齐 zh-CN/en 键值对齐。
+- **共享底座同步**：同步 lv-kit 2026.12.51 加固（PR #10）与内核 MCP `schema.type` 联合校验。
+- **本地构建（2026-12-28）**：`dist/index.js` 1884828 B（gzip 590621 B，ratchet 上限 656,642 B 余 66,021 B，hard 700,000 B 余 109,379 B）、`dist/index.css` 422870 B、`dist/plugin.json` 2443 B（version 2026.12.51）、`dist/kernel.js` 45033 B、`package.zip` 2061809 B / SHA-256 `398c939e6c083104b1527ecb105c792969544f4740e162053e2ce7a8ff9477aa`（本地 Windows 快照留档；`package.zip.sha256` 保留 v2026.12.48 Release 实际值，待 v2026.12.51 tag CI 发布后按 Linux 资产回写）。
+- **验证与发布**：`pnpm build` ✅、`pnpm check` ✅（tsc/svelte-check/i18n/meta/audit）、`pnpm check:bundle` ✅ PASS（590621 B ≤ 656642 B）、`pnpm test` ✅ 2581 passed / 1 skipped（2582 tests）、`ecosystem-reliability` ✅ 81/81、devkit `bazaar-check` ✅ **`BAZAAR_GATE_OK`**（issues 0）；最终发行资产以 `v2026.12.51` tag CI Release 为准。
+
 ## v2026.12.48 - 2026-12-27
 
 ### 第 0 档收尾小包：共享底座瘦身/实时 getDoc/内核 MCP + 管家 UI 现代化与实拍修复（管家）

@@ -1,6 +1,26 @@
+# v2026.12.51 · 小驴管家 统一发版：移动端走查修复、只读内核 MCP lv_home、裸中文清零与 lv-kit 加固（发版说明草稿）
+
+> **草稿说明（2026-12-28）**：本文件顶部为 v2026.12.51 发版说明草稿（本地候选，未发布、未 push、未打 tag）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.48 及更早发布记录保留在下文。
+
+## 本版摘要
+
+- **移动端走查修复**：移动端/粗指针弹窗禁自动聚焦；修复成员编辑内联操作区重复安全区与搜索徽标溢出；快速记录/学业作业表单补移动端聚焦守卫与 Shift+Tab 焦点边界。
+- **只读内核 MCP `lv_home`**：新增 `stats` / `reminders` / `members` / `memos` 只读能力，补齐访客筛选 oracle、健康备忘标题屏蔽、`+86`/`0086` 脱敏、实时块所属本复核等审计项。
+- **裸中文清零**：剩余 26 处裸中文迁移至 `t()` 双语词条。
+- **共享底座同步**：同步 lv-kit 2026.12.51 加固（PR #10）与内核 MCP `schema.type` 联合校验。
+- **范围边界**：不改用户 Markdown；桌面 1440×900 布局、预算 JSON、门禁脚本不变。
+
+## 验证口径与构建产物
+
+- 验证：`pnpm check`、全量 `pnpm test`、`pnpm build`、`check:bundle`、`ecosystem-reliability` 与 devkit `bazaar-check` 结果以发版记录/CI 为准。
+- 本地 Windows 构建（2026-12-28，v2026.12.51 发版准备）：`dist/index.js` 1884828 B（gzip 590621 B）、`dist/index.css` 422870 B、`dist/kernel.js` 45033 B、`package.zip` **2061809 B** / SHA-256 `398c939e6c083104b1527ecb105c792969544f4740e162053e2ce7a8ff9477aa`（本地快照留档）；`package.zip.sha256` 保留 v2026.12.48 Release 实际值，待 Release 后按 Linux 资产回写。
+- 最终发行资产以 `v2026.12.51` tag 的 GitHub Actions Linux Release 为准；实际 `package.zip` 尺寸/SHA-256 与 sidecar 由发版负责人在 Release 后统一回写。
+
+---
+
 # v2026.12.48 · 小驴管家 第 0 档收尾小包：共享底座瘦身/实时 getDoc/内核 MCP + 管家 UI 现代化与实拍修复（发版说明草稿）
 
-> **说明（2026-12-27）**：本文件顶部为 v2026.12.48 发布记录（已发布 GitHub Release，release id `499214722`，published `2026-12-27T05:33:14Z`）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.43 及更早发布记录保留在下文。
+> **说明（2026-12-27）**：本节为 v2026.12.48 发布记录（已发布 GitHub Release，release id `499214722`，published `2026-12-27T05:33:14Z`）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.43 及更早发布记录保留在下文。
 
 ## 本版摘要
 

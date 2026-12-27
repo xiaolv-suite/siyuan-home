@@ -114,6 +114,37 @@ for (const chunk of ["home-io-tools.js", "home-vehicle-anniv.js", "home-study.js
     if (!code.includes("__LV_HOME_CHUNKS__")) errors.push(`${chunk} does not register __LV_HOME_CHUNKS__`);
 }
 
+// 5c. B3 内核只读 MCP：kernel.js 必备产物 + goja 静态安全扫（含 ES2015 降级断言）
+const kernelPath = path.join(tmp, "kernel.js");
+if (existsSync(kernelPath)) {
+    const kernelJs = readFileSync(kernelPath, "utf8");
+    if (kernelJs.length <= 1000) errors.push("kernel.js suspiciously small — build artifact incomplete");
+    const forbiddenKernel = [
+        ["unicode property \\p{", /\\p\{/],
+        ["window", /\bwindow\b/],
+        ["crypto", /\bcrypto\b/],
+        ["setTimeout", /\bsetTimeout\b/],
+        ["document", /\bdocument\b/],
+        ["process.", /\bprocess\./],
+        ["node:", /\bnode:/],
+        ["globalThis", /\bglobalThis\b/],
+        ["Buffer", /\bBuffer\b/],
+        ["localStorage", /\blocalStorage\b/],
+        ["require(", /\brequire\s*\(/],
+        ["module.exports", /\bmodule\.exports\b/],
+        ["regex lookbehind", /\(\?<[=!]/],
+        [".at(", /\.at\s*\(/],
+        ["replaceAll", /\breplaceAll\s*\(/],
+        ["Object.hasOwn", /\bObject\.hasOwn\b/],
+        ["optional chaining ?.", /\?\./],
+        ["nullish coalescing ??", /\?\?/],
+        ["optional catch binding", /\bcatch\s*\{/],
+    ];
+    for (const [label, pattern] of forbiddenKernel) {
+        if (pattern.test(kernelJs)) errors.push(`kernel.js goja safety: forbidden ${label}`);
+    }
+}
+
 // 6. Svelte 5 props getter 响应式守卫：严禁 Terser 开启 pure_getters:true 把 `void $$props.version` 剔除
 if (!/\.version/.test(bundledJs)) {
     errors.push("index.js missing `.version` prop getter access — Terser pure_getters:true may have stripped Svelte 5 reactive dependency tracking");

@@ -33,18 +33,19 @@ export default defineConfig(buildTarget === "kernel" ? {
     build: {
         outDir: outputDir,
         emptyOutDir: false,
+        target: "es2015",
         minify: true,
         sourcemap: isSrcmap ? "inline" : false,
 
         lib: {
             entry: resolve(import.meta.dirname, "src/kernel.ts"),
-            name: "KernelPluginSample",
+            name: "LvHomeKernel",
             fileName: () => "kernel.js",
             formats: ["iife"],
         },
         rollupOptions: {
             plugins: isDev ? [
-                watchExternalFiles(["src/kernel.ts"])
+                watchExternalFiles(["src/kernel.ts", "src/libs/lv-kernel-mcp.ts", "src/api/kernel-readonly.ts"])
             ] : [
                 cleanupDistFiles({
                     patterns: ["i18n/*.yaml", "i18n/*.md"],

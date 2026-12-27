@@ -39,6 +39,7 @@
 - **Visual fixes**: overview member filter chips wrap cleanly; quick-capture date/time displays in full; settings switches align.
 - **Shared base sync**: syncs lv-kit 2026.12.48 (`lv-notice-kit.ts` slimming + live `getDoc()` removing stale `document` snapshots; new `lv-kernel-mcp.ts` kernel MCP capability wrapper compatible with TS5/TS7 across all 8 repos).
 - **Verification**: `pnpm check`, full `pnpm test`, `pnpm build` and `check:bundle` results are recorded in `docs/CURRENT-STATUS.md`; release artifacts follow the actual `v2026.12.48` tag CI Release assets.
+- **Release**: v2026.12.48 published as GitHub Release (release id 499214722, published 2026-12-27T05:33:14Z; tag CI Linux `package.zip` 2064367 B / SHA-256 `bd8020a5a59c0544b15efdb7701743d3d4490c0c1a4da087485bb16fc7d7ef2b`; local Windows snapshot 2042792 B differs; Release artifact is authoritative; `package.zip.sha256` 78 B asset digest `8e6a8603d6146f6b8840d4964287b180070766a6571f56b07ed7d3c1c34c2cdd`).
 
 
 <details>

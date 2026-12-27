@@ -36,6 +36,7 @@
 - **实拍修复**：总览成员筛选 Chip 自动换行；快速记录日期时间完整显示；设置开关对齐。
 - **共享底座同步**：同步 lv-kit 2026.12.48（`lv-notice-kit.ts` 瘦身 + 动态 `getDoc()` 根治陈旧 `document` 引用；新增 `lv-kernel-mcp.ts` 内核 MCP capability 统一封装并兼容 8 仓 TS5/TS7）。
 - **验证**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`check:bundle` 结果见 `docs/CURRENT-STATUS.md`；发布资产以 `v2026.12.48` tag CI Release 实际资产为准。
+- **发行**：v2026.12.48 已发布 GitHub Release（release id 499214722，published 2026-12-27T05:33:14Z，tag CI Linux 实测 `package.zip` 2064367 B / SHA-256 `bd8020a5a59c0544b15efdb7701743d3d4490c0c1a4da087485bb16fc7d7ef2b`；本地 Windows 快照 2042792 B 不同，以 Release 为准；`package.zip.sha256` 78 B asset digest `8e6a8603d6146f6b8840d4964287b180070766a6571f56b07ed7d3c1c34c2cdd`）。
 
 
 <details>

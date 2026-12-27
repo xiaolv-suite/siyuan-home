@@ -22,10 +22,23 @@ import { syncModuleDocSection } from "./doc-sync";
 import { homeNotify } from "@/libs/notice";
 import { deliverCheckinEventSafely } from "./checkin-retry-queue";
 
-function warnIfPartialFields(failed: string[], context: string): void {
+function tr(plugin: any, key: string, fallback: string): string {
+    try {
+        const value = plugin?.i18nText?.(key);
+        return typeof value === "string" && value && value !== key ? value : fallback;
+    } catch {
+        return fallback;
+    }
+}
+
+function warnIfPartialFields(plugin: any, failed: string[], contextKey: string, contextFallback: string): void {
     if (!failed || failed.length === 0) return;
     try {
-        homeNotify(`${context}：行已保存，但部分字段写入失败（${failed.join(", ")}）`, 5000, "error");
+        const context = tr(plugin, contextKey, contextFallback);
+        const notice = tr(plugin, "quick.partialFieldsSaved", "${context}：行已保存，但部分字段写入失败（${fields}）")
+            .replace("${context}", context)
+            .replace("${fields}", failed.join(", "));
+        homeNotify(notice, 5000, "error");
     } catch { /* ignore */ }
 }
 
@@ -60,7 +73,11 @@ async function recordDiarySafely(
         const msg = err instanceof Error ? err.message : String(err);
         console.warn("[LvHome] recordHighFrequencyDiaryEvent failed:", msg);
         if (err instanceof DiaryShardWriteError && err.blockId && err.eventId && err.docId) {
-            try { homeNotify(`日记块已写入，但同步分片写入失败：${msg}`, 5000, "error"); } catch { /* ignore */ }
+            try {
+                const notice = tr(plugin, "quick.diaryShardWriteFailed", "日记块已写入，但同步分片写入失败：${msg}")
+                    .replace("${msg}", msg);
+                homeNotify(notice, 5000, "error");
+            } catch { /* ignore */ }
             return { eventId: err.eventId, blockId: err.blockId, docId: err.docId };
         }
         return undefined;
@@ -310,7 +327,7 @@ export async function saveQuickVitalRecord(params: QuickVitalSaveParams): Promis
             }),
             fields: vitalFields,
         });
-        warnIfPartialFields(writeRes.failed, "健康体征");
+        warnIfPartialFields(plugin, writeRes.failed, "quick.contextVital", "健康体征");
         row = { itemID: writeRes.itemID, cells: {} };
     } else {
         const writeRes = await writeLedgerRow({
@@ -330,7 +347,7 @@ export async function saveQuickVitalRecord(params: QuickVitalSaveParams): Promis
             }),
             fields: vitalFields,
         });
-        warnIfPartialFields(writeRes.failed, "健康体征");
+        warnIfPartialFields(plugin, writeRes.failed, "quick.contextVital", "健康体征");
     }
 
     const vitalDiaryRes = await recordDiarySafely(plugin, {
@@ -438,7 +455,7 @@ export async function saveQuickChoreRecord(params: QuickChoreSaveParams): Promis
         }),
         fields: choreFields,
     });
-    warnIfPartialFields(choreWriteRes.failed, "家务打卡");
+    warnIfPartialFields(plugin, choreWriteRes.failed, "quick.contextChore", "家务打卡");
 
     saveQuickDefaults(plugin, {
         choreRowId,
@@ -518,7 +535,7 @@ export async function saveQuickShoppingRecord(params: QuickShoppingSaveParams): 
         }),
         fields: shoppingFields,
     });
-    warnIfPartialFields(shopFailed, "待买清单");
+    warnIfPartialFields(plugin, shopFailed, "quick.contextShopping", "待买清单");
     const shopDiaryRes = await recordDiarySafely(plugin, {
         module: "shopping",
         action: "quick-shop",
@@ -581,7 +598,7 @@ export async function saveQuickSnippetRecord(params: QuickSnippetSaveParams): Pr
         }),
         fields: snippetFields,
     });
-    warnIfPartialFields(snipFailed, "随手便签");
+    warnIfPartialFields(plugin, snipFailed, "quick.contextSnippet", "随手便签");
 
     const trimmedVehicleId = linkedVehicleId?.trim() || "";
     const vRef = trimmedVehicleId ? (plugin.settings?.dbRefs?.vehicles ?? await ensureModuleTargetRef(plugin, "vehicles").catch(() => undefined)) : undefined;

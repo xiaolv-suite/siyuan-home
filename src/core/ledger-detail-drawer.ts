@@ -22,6 +22,15 @@ import { calculateLedgerTone } from "./ledger-view-model";
 import { isGuestActive, redactFieldForGuest, redactTextForGuest } from "./guest-redaction";
 import { tryLoadHomeChunk } from "./home-chunks/loader";
 
+function tr(t: ((k: string) => string) | undefined, key: string, fallback: string): string {
+    try {
+        const value = typeof t === "function" ? t(key) : "";
+        return typeof value === "string" && value && value !== key ? value : fallback;
+    } catch {
+        return fallback;
+    }
+}
+
 export function isDrawerFieldEmpty(displayText: string, emptyPlaceholder: string): boolean {
     const trimmed = String(displayText ?? "").trim();
     return !trimmed || trimmed === "—" || trimmed === emptyPlaceholder;
@@ -579,7 +588,11 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
                             const match = findSiblingItemsInSameLocation(row.itemID, inputs);
                             if (match && match.siblings.length > 0) {
                                 const siblingNames = match.siblings.map((s) => s.name).join("、");
-                                showMessageFn(`${match.location} 存放的其他物品 (${match.siblings.length}): ${siblingNames}`, 5000, "info");
+                                const siblingsText = tr(t, "ledger.locSiblingsList", "${location} 存放的其他物品 (${n}): ${names}")
+                                    .replace("${location}", String(match.location))
+                                    .replace("${n}", String(match.siblings.length))
+                                    .replace("${names}", siblingNames);
+                                showMessageFn(siblingsText, 5000, "info");
                             } else {
                                 showMessageFn(t("ledger.locNoSiblings"), 3000, "info");
                             }

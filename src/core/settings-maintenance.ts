@@ -17,6 +17,15 @@ const loadDemoChunk = () => loadHomeChunk("io-tools");
 const errStr = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const errParen = (e: unknown) => (e ? ` (${errStr(e)})` : "");
 
+function tr(t: ((k: string) => string) | undefined, key: string, fallback: string): string {
+    try {
+        const value = typeof t === "function" ? t(key) : "";
+        return typeof value === "string" && value && value !== key ? value : fallback;
+    } catch {
+        return fallback;
+    }
+}
+
 export function settingHintText(t: (k: string) => string, zh: string, en: string): string {
     return /[\u3400-\u9fff]/.test(t("settings.importDone")) ? zh : en;
 }
@@ -127,7 +136,7 @@ export async function openDiagnosticsPreviewDialog(
             try {
                 const summaryText = `【小驴管家健康诊断摘要】\n- 版本：v${payload.plugin}\n- 启用模块：${payload.enabledModules?.join("、")}\n- 台账就绪：${provisionedCount}/${totalCount}\n- 扫描异常：${errorCount}\n- 生成时间：${payload.generatedAt}`;
                 await navigator.clipboard.writeText(summaryText);
-                showMessageFn(t("copied") !== "copied" ? t("copied") : "已复制", 2000, "info");
+                showMessageFn(tr(t, "copied", "已复制"), 2000, "info");
             } catch {
                 showMessageFn(t("ledger.copyAsImageFail"), 3000, "error");
             }
@@ -162,7 +171,7 @@ export async function exportDiagnosticsPackage(
             showMessageFn(t("settings.diagExportDone"), 3000, "info");
         } catch (error) {
             showMessageFn(
-                `${settingHintText(t, "诊断包导出失败", "Diagnostics export failed")}${errParen(error)}`,
+                tr(t, "settings.diagExportFailed", "诊断包导出失败${msg}").replace("${msg}", errParen(error)),
                 5000,
                 "error",
             );
@@ -235,7 +244,9 @@ export async function openAmbiguityDialog(
                 try {
                     await plugin.refreshHub?.(undefined, true);
                 } catch (error) {
-                    showMessageFn(`${t("diag.ambigDone").replace("${n}", String(applied))} (${settingHintText(t, "刷新失败", "refresh failed")}: ${errStr(error)})`, 6000, "error");
+                    const ambigDone = t("diag.ambigDone").replace("${n}", String(applied));
+                    const refreshFailed = tr(t, "diag.refreshFailed", "刷新失败");
+                    showMessageFn(`${ambigDone} (${refreshFailed}: ${errStr(error)})`, 6000, "error");
                     return;
                 }
             }
@@ -272,7 +283,7 @@ export async function executeBackfillMemberLinks(
             try {
                 await plugin.refreshHub?.(undefined, true);
             } catch (refreshError) {
-                showMessageFn(`${settingHintText(t, "关联已保存，但提醒刷新失败", "Links saved, but reminder refresh failed")}${errParen(refreshError)}`, 6000, "error");
+                showMessageFn(tr(t, "members.linksSavedRefreshFailed", "关联已保存，但提醒刷新失败${msg}").replace("${msg}", errParen(refreshError)), 6000, "error");
             }
         }
         if (res.ambiguous.length > 0) {
@@ -280,7 +291,7 @@ export async function executeBackfillMemberLinks(
         }
     } catch (error) {
         plugin.settings = previous;
-        showMessageFn(`${settingHintText(t, "成员关联回填失败", "Member link backfill failed")}${errParen(error)}`, 6000, "error");
+        showMessageFn(tr(t, "members.linkBackfillFailed", "成员关联回填失败${msg}").replace("${msg}", errParen(error)), 6000, "error");
     }
 }
 
@@ -294,7 +305,7 @@ export async function executeDuplicateLedgerCheck(
         const dups = await findDuplicateLedgers(plugin.settings);
         showMessageFn(dups.length === 0 ? t("diag.dupNone") : t("diag.dupFound").replace("${n}", String(dups.length)) + ": " + dups.map((d: any) => d.hpath).join(", "), 6000, dups.length ? "error" : "info");
     } catch (error) {
-        showMessageFn(`${settingHintText(t, "重复台账检测失败", "Duplicate ledger check failed")}${errParen(error)}`, 6000, "error");
+        showMessageFn(tr(t, "diag.dupCheckFailed", "重复台账检测失败${msg}").replace("${msg}", errParen(error)), 6000, "error");
     }
 }
 
@@ -477,7 +488,7 @@ export function openHealthCheckReportDialog(
             } catch (err) {
                 btn.disabled = false;
                 btn.removeAttribute("aria-busy");
-                showMessageFn(`${settingHintText(t, "补齐失败", "Repair failed")}${errParen(err)}`, 5000, "error");
+                showMessageFn(tr(t, "diag.repairFailed", "补齐失败${msg}").replace("${msg}", errParen(err)), 5000, "error");
             }
         };
     });
@@ -513,7 +524,7 @@ export async function executeDeepHealthCheck(
                 : t("diag.healthSummary").replace("${total}", String(report.modules.length))),
             7000, bad.length ? "error" : "info");
     } catch (error) {
-        showMessageFn(`${settingHintText(t, "健康检查失败", "Health check failed")}${errParen(error)}`, 6000, "error");
+        showMessageFn(tr(t, "diag.healthCheckFailed", "健康检查失败${msg}").replace("${msg}", errParen(error)), 6000, "error");
     }
 }
 
@@ -595,9 +606,10 @@ export async function executeRestorePreImport(
             } catch (error) {
                 followupError = error;
             }
+            const followupHint = tr(t, "settings.followupRefreshFailed", "后续刷新失败");
             showMessageFn(
                 followupError
-                    ? `${t("settings.restoreDone")} (${settingHintText(t, "后续刷新失败", "follow-up refresh failed")})`
+                    ? `${t("settings.restoreDone")} (${followupHint})`
                     : t("settings.restoreDone"),
                 followupError ? 7000 : 3000,
                 followupError ? "error" : "info",
@@ -675,13 +687,14 @@ export async function executeRerunOnboarding(
         try {
             await plugin.refreshHub?.(undefined, true);
         } catch (error) {
-            showMessageFn(`${settingHintText(t, "引导已重置，但提醒刷新失败", "Onboarding reset, but reminder refresh failed")} (${errStr(error)})`, 6000, "error");
+            const resetRefreshFailed = tr(t, "wiz.resetRefreshFailed", "引导已重置，但提醒刷新失败");
+            showMessageFn(`${resetRefreshFailed} (${errStr(error)})`, 6000, "error");
             return;
         }
         showMessageFn(t("wiz.rerunHint"), 3000, "info");
     } catch (error) {
         plugin.settings = previous;
-        showMessageFn(`${settingHintText(t, "重置引导失败", "Unable to reset onboarding")}${errParen(error)}`, 6000, "error");
+        showMessageFn(tr(t, "wiz.resetFailed", "重置引导失败${msg}").replace("${msg}", errParen(error)), 6000, "error");
     }
 }
 

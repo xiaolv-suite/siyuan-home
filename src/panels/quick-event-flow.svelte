@@ -996,7 +996,7 @@
         {/if}
     {/if}
 
-    <div class="lv-frow">
+    <div class="lv-frow lv-frow--datetime">
         <label for={`lv-${eventSub}-date`}>{t("field.date")}</label>
         <div class="lv-datetime-col">
             <div class="lv-datetime-pair">

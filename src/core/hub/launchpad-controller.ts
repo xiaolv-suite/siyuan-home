@@ -16,6 +16,15 @@ import { isHealthPrivacyModule, privacySafeReminderTitle } from "@/core/health-p
 
 const PLUGIN_VERSION = typeof __PLUGIN_VERSION__ !== "undefined" ? __PLUGIN_VERSION__ : "2026.12.48";
 
+function tr(plugin: any, key: string, fallback: string): string {
+    try {
+        const value = plugin?.i18nText?.(key);
+        return typeof value === "string" && value && value !== key ? value : fallback;
+    } catch {
+        return fallback;
+    }
+}
+
 export class LaunchpadController {
     private readonly plugin: any;
     private lifeHealthAuditRunning = false;
@@ -71,7 +80,7 @@ export class LaunchpadController {
                 this.plugin.openRemindersScreen();
                 break;
             case "批量归档已完成待办项":
-                homeNotify("已完成待办项状态核验", 2500, "info");
+                homeNotify(tr(this.plugin, "hub.todoVerified", "已完成待办项状态核验"), 2500, "info");
                 break;
             case "AI生活效期智能体检":
             case "全生态数据健康体检与清理":
@@ -208,10 +217,10 @@ export class LaunchpadController {
                             if (res.blockId) {
                                 homeNotify(this.plugin.i18nText("overview.aiAuditJournalOk"), 2500, "info");
                             } else {
-                                homeNotify("写入今日日记失败", 3000, "info");
+                                homeNotify(tr(this.plugin, "overview.aiAuditJournalFail", "写入今日日记失败"), 3000, "info");
                             }
                         } catch {
-                            homeNotify("写入今日日记失败", 3000, "info");
+                            homeNotify(tr(this.plugin, "overview.aiAuditJournalFail", "写入今日日记失败"), 3000, "info");
                         }
                     };
                 }

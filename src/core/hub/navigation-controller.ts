@@ -8,6 +8,15 @@ import { lvLaunchpad } from "@/libs/lv-notice-kit";
 import { homeNotify } from "@/libs/notice";
 import { TAB_TYPE } from "@/core/plugin-entrypoints";
 
+function tr(plugin: any, key: string, fallback: string): string {
+    try {
+        const value = plugin?.i18nText?.(key);
+        return typeof value === "string" && value && value !== key ? value : fallback;
+    } catch {
+        return fallback;
+    }
+}
+
 export class NavigationController {
     private readonly plugin: any;
     private readonly captureDedupe = new Map<string, number>();
@@ -108,7 +117,7 @@ export class NavigationController {
                         if (exists) {
                             openMobileFileById(this.plugin.app, blockId, ["cb-get-focus", "cb-get-hl"]);
                         } else {
-                            homeNotify(this.plugin.i18nText?.("ledger.detachedRowOpenedDoc") || "对应记录在思源中暂无独立块，已取消跳转", 2500, "info");
+                            homeNotify(tr(this.plugin, "ledger.detachedRowMissing", "对应记录在思源中暂无独立块，已取消跳转"), 2500, "info");
                         }
                     }).catch(() => undefined);
                 } else {
@@ -120,7 +129,7 @@ export class NavigationController {
                             if (exists) {
                                 openMobileFileById(this.plugin.app, blockId, ["cb-get-focus", "cb-get-hl"]);
                             } else {
-                                homeNotify(this.plugin.i18nText?.("ledger.detachedRowOpenedDoc") || "已打开台账所在文档（该数据行无独立块锚点）", 2500, "info");
+                                homeNotify(tr(this.plugin, "ledger.detachedRowOpenedDoc", "已打开台账所在文档（该数据行无独立块锚点）"), 2500, "info");
                             }
                         }).catch(() => undefined);
                     }

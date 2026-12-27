@@ -16,6 +16,15 @@ import {
 import { resolveHomeAiDestinationInfo } from "./ai-nlp";
 import { privacySafeReminderTitle } from "./health-privacy";
 
+function tr(t: ((k: string) => string) | undefined, key: string, fallback: string): string {
+    try {
+        const value = typeof t === "function" ? t(key) : "";
+        return typeof value === "string" && value && value !== key ? value : fallback;
+    } catch {
+        return fallback;
+    }
+}
+
 export interface OpenMicroDecompositionDialogOptions {
     plugin: any;
     reminder: Reminder;
@@ -230,7 +239,7 @@ export function openMicroDecompositionDialog(options: OpenMicroDecompositionDial
                 reminder,
                 steps: rawSteps,
             });
-            showMessageFn(t("stale.decomposedDone") || `已完成微拆解，${rawSteps.length} 项微步骤已排入今日！`, 3500, "info");
+            showMessageFn(tr(t, "stale.decomposedDone", `已完成微拆解，${rawSteps.length} 项微步骤已排入今日！`), 3500, "info");
             dlg.destroy();
             onSuccess?.();
         } catch (err) {

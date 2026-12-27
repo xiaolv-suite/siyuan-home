@@ -57,6 +57,15 @@
         onRecordSaved?: (info: { docId?: string; name: string; module: string; discarded?: boolean; partial?: boolean }) => Promise<void> | void;
     } = $props();
 
+    const tr = (key: string, fallback: string): string => {
+        try {
+            const value = t(key);
+            return typeof value === "string" && value && value !== key ? value : fallback;
+        } catch {
+            return fallback;
+        }
+    };
+
     const captureCols = $derived.by(() => getCaptureFields(plugin.schemaCatalog?.[active]));
     const schemaCols = $derived(plugin.schemaCatalog?.[active]?.columns ?? []);
     const missingSchemaCols = $derived.by(() => {
@@ -270,7 +279,7 @@
         const targetRef = ref?.avId ? ref : plugin.settings?.dbRefs?.[active];
         if (!targetRef?.avId) {
             if (typeof plugin.repairModule === "function") {
-                showMessage(t("wiz.provisioningShort") || "正在初始化台账...", 3000, "info");
+                showMessage(tr("wiz.provisioningShort", "正在初始化台账..."), 3000, "info");
                 void plugin.repairModule(active).then(() => {
                     const freshRef = plugin.settings?.dbRefs?.[active];
                     if (freshRef?.avId) {

@@ -63,6 +63,14 @@
         onActiveLedgerChange?: (moduleId: string) => void;
     } = $props();
     const errText = (e: unknown) => formatUserKernelError(e);
+    const tr = (key: string, fallback: string): string => {
+        try {
+            const value = t(key);
+            return typeof value === "string" && value && value !== key ? value : fallback;
+        } catch {
+            return fallback;
+        }
+    };
 
     // Ledger module selector includes provisioned and enabled-but-unprovisioned modules.
     // 263 波（262 波同款缺陷类）：enabledModules 无响应性——设置保存新启用模块后，
@@ -669,7 +677,7 @@
             }
         }
         if (!ref?.avId) {
-            showMessage(t("ledger.rebuildFailed").replace("${msg}", "台账数据库尚未就绪"), 4000, "error");
+            showMessage(t("ledger.rebuildFailed").replace("${msg}", tr("ledger.dbNotReady", "台账数据库尚未就绪")), 4000, "error");
             return;
         }
         recordModalRef?.openNewRecordModal(initialForm);

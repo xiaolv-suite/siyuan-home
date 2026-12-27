@@ -20,6 +20,15 @@ const mk = (t: string, c = "", s = "") => {
 };
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
+function tr(t: ((k: string) => string) | undefined, key: string, fallback: string): string {
+    try {
+        const value = typeof t === "function" ? t(key) : "";
+        return typeof value === "string" && value && value !== key ? value : fallback;
+    } catch {
+        return fallback;
+    }
+}
+
 export interface AttachmentDrawerSectionOptions {
     body: HTMLElement;
     assetCols: any[];
@@ -163,7 +172,7 @@ export function renderAttachmentDrawerSection(options: AttachmentDrawerSectionOp
                 showOCRText(fileName, result.text, () => { void recognizeImage(path, fileName, button, ocrHost); });
             } catch (error) {
                 if (thinking.aborted || isRequestAborted(error)) {
-                    showMessageFn("已取消图片 OCR 识别", 2000, "info");
+                    showMessageFn(tr(t, "ledger.ocrCancelled", "已取消图片 OCR 识别"), 2000, "info");
                     return;
                 }
                 if (isEncryptedNotebookError(error)) {

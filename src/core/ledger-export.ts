@@ -11,6 +11,15 @@ import { isHealthPrivacyModule, maskHealthExportCell } from "./health-privacy";
 import { formatVitalReadingText, normalizeVitalReading, type VitalReading } from "./vitals";
 import { bindDialogA11y } from "./dialog-a11y";
 
+function tr(t: ((k: string) => string) | undefined, key: string, fallback: string): string {
+    try {
+        const value = typeof t === "function" ? t(key) : "";
+        return typeof value === "string" && value && value !== key ? value : fallback;
+    } catch {
+        return fallback;
+    }
+}
+
 /** 收集某条健康台账行挂载的体征读数（rowlogs key = `${avId}|${rowId}`，旧键由 normalizeVitalReading 兼容） */
 export function collectRowVitals(
     rowLogs: Record<string, any> | undefined,
@@ -237,14 +246,11 @@ export async function exportLedgerCsv(options: ExportCsvOptions): Promise<void> 
             a.download = `小驴管家-${moduleTitle}-${localDateKey(new Date())}.csv`;
             a.click();
             setTimeout(() => URL.revokeObjectURL(a.href), 0);
-            showMessageFn(
-                t(isHealthPrivacyModule(moduleId)
-                    ? (includeHealthDetails ? "privacy.exportFullDone" : "privacy.exportMaskedDone")
-                    : "ledger.exportCsvDone")
-                    || `${moduleTitle} CSV 导出完成`,
-                2500,
-                "info",
-            );
+            const exportFallback = `${moduleTitle} CSV 导出完成`;
+            const exportDoneText = isHealthPrivacyModule(moduleId)
+                ? tr(t, includeHealthDetails ? "privacy.exportFullDone" : "privacy.exportMaskedDone", exportFallback)
+                : tr(t, "ledger.exportCsvDone", exportFallback);
+            showMessageFn(exportDoneText, 2500, "info");
         } catch (e) {
             showMessageFn(t("ledger.readFailed").replace("${msg}", e instanceof Error ? e.message : String(e)), 5000, "error");
         }

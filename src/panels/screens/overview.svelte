@@ -55,6 +55,15 @@
         onRetryScan?: () => Promise<void>;
     } = $props();
 
+    const tr = (key: string, fallback: string): string => {
+        try {
+            const value = t(key);
+            return typeof value === "string" && value && value !== key ? value : fallback;
+        } catch {
+            return fallback;
+        }
+    };
+
     type QuickPresetId = "food" | "grocery" | "daily" | "fuel" | "favor" | "memo";
     const QUICK_PRESETS: Array<{ id: QuickPresetId; labelKey: string; defaultTitle: string; category?: string; eventSub?: string; moduleId?: string }> = [
         { id: "food", labelKey: "home.qpFood", defaultTitle: "餐饮美食", category: "food_sh", eventSub: "shopping", moduleId: "shopping" },
@@ -940,7 +949,7 @@
         <div id="lv-metric-cells" class="lv-metric-cells">
         <button type="button" class="lv-metric-cell is-clickable" onclick={openExpiringReminders}>
             <span>{t("home.metricDue")}</span>
-            <b>{buckets.due30Count} 项</b>
+            <b>{tr("home.metricDueCount", "${n} 项").replace("${n}", String(buckets.due30Count))}</b>
             <small>{t("home.metricDueSub").replace("${soon}", String(buckets.due7Count))}</small>
         </button>
         <button
@@ -977,7 +986,7 @@
         </button>
         <button type="button" class="lv-metric-cell is-clickable" onclick={() => onGoto("library")}>
             <span>{t("home.metricPinned")}</span>
-            <b>{pinnedModules.length} 个</b>
+            <b>{tr("home.metricPinnedCount", "${n} 个").replace("${n}", String(pinnedModules.length))}</b>
             <small>
                 {t("home.metricPinnedSub")
                     .replace("${on}", String(enabledNonMemberCount))

@@ -308,13 +308,38 @@ function validationError(message: string): never {
     throw new McpToolError("INVALID_ARGUMENT", message);
 }
 
+function schemaTypeNames(raw: unknown): { declared: boolean; types: string[] } {
+    if (typeof raw === "string") {
+        return raw ? { declared: true, types: [raw] } : { declared: false, types: [] };
+    }
+    if (Array.isArray(raw)) {
+        const types: string[] = [];
+        for (let i = 0; i < raw.length; i++) {
+            const item: unknown = raw[i];
+            if (typeof item !== "string") continue;
+            const normalized = item.trim();
+            if (normalized.length > 0 && types.indexOf(normalized) === -1) types.push(normalized);
+        }
+        return { declared: true, types };
+    }
+    return { declared: false, types: [] };
+}
+
+function schemaTypeMatches(actual: string, expected: string): boolean {
+    if (expected === "number") return actual === "integer" || actual === "number";
+    if (expected === "object") return actual === "object";
+    return actual === expected;
+}
+
 function validateValueAgainstSchema(schema: McpSchema, value: unknown, path: string): void {
-    const type = typeof schema.type === "string" ? schema.type : "";
-    if (type) {
+    const typeSpec = schemaTypeNames(schema.type);
+    if (typeSpec.declared) {
         const actual = schemaTypeOf(value);
-        const typeOk =
-            type === "number" ? actual === "integer" || actual === "number" : type === "object" ? actual === "object" : actual === type;
-        if (!typeOk) validationError(`参数 ${path || "(root)"} 类型错误：需要 ${type}`);
+        const matched = typeSpec.types.some((expected) => schemaTypeMatches(actual, expected));
+        if (!matched) {
+            const allowed = typeSpec.types.length > 0 ? typeSpec.types.join(" | ") : "（允许类型为空）";
+            validationError(`参数 ${path || "(root)"} 类型错误：需要 ${allowed}`);
+        }
     }
     if (Array.isArray(schema.enum) && !schema.enum.includes(value)) {
         const options = schema.enum.map((item) => String(item)).join(" / ");

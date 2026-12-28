@@ -6,8 +6,8 @@
 
 - **依赖升级与适配（Dependabot #61）**：升级 `devDependencies` 并适配 Svelte 5.63 运行时初始化（PR #78），替代 Dependabot #61；不改运行时业务逻辑与用户数据。
 - **状态表修正（docs-only）**：`docs/CURRENT-STATUS.md` 将 H-01 / H-02 从「本地候选（未发布）」修正为已发布 `v2026.12.29`（commit `9731e357`，PR #79）；其余候选（H-04/H-05/H-06/H-09）保留。
-- **本地构建（2026-12-28）**：待回填（见随后 `chore(build)` 提交）。
-- **验证与发布**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`check:bundle`、`ecosystem-reliability` 与 devkit `bazaar-check` 结果见 `docs/CURRENT-STATUS.md`；最终发行资产以 `v2026.12.54` tag CI Release 为准。
+- **本地构建（2026-12-28）**：`dist/index.js` 1894074 B（gzip 594555 B，ratchet 上限 656,642 B 余 62,087 B，hard 700,000 B 余 105,445 B）、`dist/index.css` 422870 B、`dist/plugin.json` 2443 B（version 2026.12.54）、`dist/kernel.js` 44890 B、`package.zip` 2065606 B / SHA-256 `a646b3348617aacbaadd793f4c142ec6a32879fb14ea4c32dcfe38d754e47d72`（本地 Windows 快照留档；`package.zip.sha256` 已按本地构建回填，待 v2026.12.54 tag CI Release 发布后按 Linux 实际资产回写）。
+- **验证与发布**：`pnpm check` ✅（tsc 双配置 + svelte-check 0 errors / 192 既有 warnings + i18n 3256 keys aligned + `metadata OK: siyuan-home v2026.12.54` + audit 0 known vulnerabilities）、`pnpm build` ✅、`pnpm check:bundle` ✅ PASS（594555 B ≤ 656642 B）、`pnpm test` ✅ 353 passed / 1 skipped files、2581 passed / 1 skipped tests、`ecosystem-reliability` ✅ 81/81、`bazaar-release-preflight --tag v2026.12.54` ✅ **BAZAAR_PREFLIGHT_OK**（listed=2026.12.51，zip=2065606B）；最终发行资产以 `v2026.12.54` tag CI Release 为准。
 
 ## v2026.12.51 - 2026-12-28
 

@@ -8,10 +8,10 @@
 
 家庭私有资料沉淀 · 成员中心视角 · 客观规则衍生提醒 · 闭环业务办理
 
-**当前版本：v2026.12.54** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
+**当前版本：v2026.12.55** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.54-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.55-blue)](./CHANGELOG.md)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/官网文档-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License: MIT](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -26,19 +26,21 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.54 · Dependabot 依赖升级与 Svelte 5.63 运行时初始化修复、状态表修正）
+## 🚀 本次更新要点（v2026.12.55 · 合并补发 12.54 未发布内容：Dependabot/Svelte 5.63 修复、状态表修正与发布夹具 DOM 桩修复）
 
-> 承接 v2026.12.51（12.52/12.53 未发管家）。本版为 2026.12.54 统一发版之管家仓：合成 Dependabot #61 依赖升级并适配 Svelte 5.63 运行时初始化（PR #78）；修正 H-01/H-02 状态表为已发布 v2026.12.29（PR #79，docs-only）。不改用户 Markdown、桌面 1440×900 布局与预算 JSON。
+> 承接 v2026.12.51（12.52/12.53 未发管家；v2026.12.54 tag Release 在 Post-verify 失败未生成 Release，不复用/不移动该 tag）。本版 v2026.12.55 合并补发 12.54 未发布内容：Dependabot #61 依赖升级并适配 Svelte 5.63 运行时初始化（PR #78）、H-01/H-02 状态表修正为已发布 v2026.12.29（PR #79，docs-only）；并修复发布夹具 `verify-loader-semantics` 缺 DOM 构造器桩的缺口（PR #81，仅测试夹具、不改产品运行时）。不改用户 Markdown、桌面 1440×900 布局与预算 JSON。
 
-### 2026.12.54 本版要点
+### 2026.12.55 本版要点
 
-- **依赖升级与适配**：升级 `devDependencies` 并适配 Svelte 5.63 运行时初始化，替代 Dependabot #61（PR #78）；不改运行时业务逻辑与用户数据。
-- **状态表修正**：`docs/CURRENT-STATUS.md` 中 H-01/H-02 从「本地候选（未发布）」更正为已发布 `v2026.12.29`（commit `9731e357`，PR #79，docs-only），其他候选保留。
-- **验证**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`check:bundle` 与 `ecosystem-reliability` 结果见 `docs/CURRENT-STATUS.md`；发布资产以 `v2026.12.54` tag CI Release 实际资产为准。
+- **依赖升级与适配（并入 12.54）**：升级 `devDependencies` 并适配 Svelte 5.63 运行时初始化，替代 Dependabot #61（PR #78）；不改运行时业务逻辑与用户数据。
+- **状态表修正（并入 12.54，docs-only）**：`docs/CURRENT-STATUS.md` 将 H-01/H-02 从「本地候选（未发布）」修正为已发布 `v2026.12.29`（commit `9731e357`，PR #79）；其余候选保留。
+- **发布夹具修复（12.55）**：`scripts/verify-loader-semantics.mjs` 在 eval 前补最小 `Node`/`Element`/`Text` 原型桩，适配 Svelte 5.63 运行时初始化；不弱化 `require`/export/入口注册断言，不涉及产品运行时与业务逻辑（PR #81）。
+- **验证**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`check:bundle` 与 `ecosystem-reliability` 结果见 `docs/CURRENT-STATUS.md`；发布资产以 `v2026.12.55` tag CI Release 实际资产为准。
 
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
 
+- **v2026.12.54**：2026.12.54 统一发版筹备（管家）：Dependabot 依赖升级与 Svelte 5.63 运行时初始化适配、H-01/H-02 状态表修正（docs-only）；因 `v2026.12.54` tag Release Post-verify 失败未发布，内容并入 `v2026.12.55` 补发（tag 不复用/不移动）。
 - **v2026.12.51**：2026.12.51 统一发版（管家）：移动端走查修复、只读内核 MCP lv_home、裸中文清零与 lv-kit 加固。
 - **v2026.12.48**：第 0 档收尾小包（管家）：UI 现代化试点（四格指标带/令牌收口/760px mixin）、实拍修复（成员筛选换行/快速记录时间/设置开关）与 lv-kit 2026.12.48（`lv-notice-kit.ts` 瘦身 + 动态 `getDoc()` + `lv-kernel-mcp.ts` 封装）。
 - **v2026.12.43**：第一波核心流程打磨（管家）：加密本上传前准入、订阅空周期默认月与文案 i18n、录入表单小数键盘/IME/历史地点/连录保留上下文/模板不覆写/证件列校验、#22202 原生页签前进后退与模块级历史恢复。

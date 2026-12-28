@@ -1,7 +1,21 @@
-## v2026.12.54 - 2026-12-28
+## v2026.12.55 - 2026-12-29
+
+### 2026.12.55 管家补发：合并 12.54 未发布内容（Dependabot/Svelte 5.63 修复、H-01/H-02 状态表）+ 发布夹具 DOM 桩修复
+
+> 承接 `v2026.12.51`（12.52/12.53 未发管家；`v2026.12.54` tag 的 GitHub Release 在 Post-verify 失败未生成 Release，tag 不复用/不移动）。本版合并补发 12.54 未发布内容，并修复发布夹具 `verify-loader-semantics` 的 DOM 全局桩缺口；不改用户 Markdown、桌面 1440×900 布局、预算 JSON 与门禁规则。
+
+- **依赖升级与适配（并入 12.54，PR #78）**：升级 `devDependencies` 并适配 Svelte 5.63 运行时初始化，替代 Dependabot #61；不改运行时业务逻辑与用户数据。
+- **H-01/H-02 状态表修正（并入 12.54，PR #79，docs-only）**：`docs/CURRENT-STATUS.md` 将 H-01/H-02 从「本地候选（未发布）」修正为已发布 `v2026.12.29`（commit `9731e357`）；其余候选（H-04/H-05/H-06/H-09）保留。
+- **发布夹具修复（12.55，PR #81）**：`scripts/verify-loader-semantics.mjs` 在 eval 前补最小 `Node`/`Element`/`Text` 原型桩，适配 Svelte 5.63 运行时初始化在模块 eval 阶段读取原型；不弱化 `require` 桩、相对/Node 依赖拦截、export=function 与 onload 入口注册断言，不改产品运行时/业务逻辑。该缺口导致 `v2026.12.54` tag Release Post-verify 在 `verify-loader-semantics` 失败（本地 `pnpm run smoke` 通过）。
+- **本地构建（2026-12-29）**：`dist/index.js` 1894074 B（gzip 594556 B，ratchet 上限 656,642 B 余 62,086 B，hard 700,000 B 余 105,444 B）、`dist/index.css` 422870 B、`dist/plugin.json` 2443 B（version 2026.12.55）、`dist/kernel.js` 44890 B、`package.zip` 2066285 B / SHA-256 `1ed2ef2c95c7755bf6aedd6cfcaee8ef9b5700d84ad5e0f33c5a3c2b40aeec1a`（本地 Windows 快照留档；`package.zip.sha256` 已按本地构建回填，待 v2026.12.55 tag CI Release 发布后按 Linux 实际资产回写）。
+- **验证与发布**：`pnpm check` ✅（tsc 双配置 + svelte-check 0 errors / 192 既有 warnings + i18n 3256 keys aligned + `metadata OK: siyuan-home v2026.12.55` + audit 0 known vulnerabilities）、`pnpm build` ✅、`pnpm check:bundle` ✅ PASS（594556 B ≤ 656642 B）、`pnpm test` ✅ 353 passed / 1 skipped files、2581 passed / 1 skipped tests、`ecosystem-reliability` ✅ 81/81、`verify:loader` ✅ `loader-semantics verify OK`、`pnpm run smoke` ✅、`bazaar-release-preflight --tag v2026.12.55` ✅ **BAZAAR_PREFLIGHT_OK**（listed=2026.12.51，zip=2066285B）；最终发行资产以 `v2026.12.55` tag CI Release 为准。
+
+## v2026.12.54 - 2026-12-28（未发布：Release Post-verify 失败，内容并入 v2026.12.55）
 
 ### 2026.12.54 统一发版：Dependabot 依赖升级与 Svelte 5.63 运行时初始化修复、H-01/H-02 状态表修正（管家）
 
+> **发布状态（2026-12-29）**：`v2026.12.54` tag 的 GitHub Release 在 Post-verify（`verify-loader-semantics` 缺 DOM 原型桩）失败，未生成 GitHub Release；tag 不复用/不移动，本版内容并入 `v2026.12.55` 补发。
+>
 > 承接 `v2026.12.51`（12.52/12.53 未发管家）。本版为 2026.12.54 统一发版之管家仓：合成 Dependabot #61 依赖升级（PR #78，含 Svelte 5.63 运行时初始化修复）与 H-01/H-02 状态表修正（PR #79，docs-only）；不改用户 Markdown、桌面 1440×900 布局、预算 JSON 与门禁规则。
 
 - **依赖升级与适配（Dependabot #61）**：升级 `devDependencies` 并适配 Svelte 5.63 运行时初始化（PR #78），替代 Dependabot #61；不改运行时业务逻辑与用户数据。

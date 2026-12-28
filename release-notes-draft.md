@@ -1,6 +1,23 @@
+# v2026.12.54 · 小驴管家 统一发版：Dependabot 依赖升级与 Svelte 5.63 运行时初始化修复、H-01/H-02 状态表修正（发版说明草稿）
+
+> **草稿说明（2026-12-28）**：本文件顶部为 v2026.12.54 发版说明草稿（本地候选，未发布、未 push、未打 tag）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.51 及更早发布记录保留在下文。
+
+## 本版摘要
+
+- **依赖升级与适配（Dependabot #61）**：升级 `devDependencies` 并适配 Svelte 5.63 运行时初始化（PR #78）；不改运行时业务逻辑与用户数据。
+- **状态表修正（docs-only）**：`docs/CURRENT-STATUS.md` 将 H-01/H-02 从「本地候选（未发布）」修正为已发布 `v2026.12.29`（commit `9731e357`，PR #79）；其余候选保留。
+- **范围边界**：不改用户 Markdown；桌面 1440×900 布局、预算 JSON、门禁脚本不变；12.52/12.53 未发管家。
+
+## 验证口径与构建产物
+
+- 验证：`pnpm check`、全量 `pnpm test`、`pnpm build`、`check:bundle`、`ecosystem-reliability` 与 devkit `bazaar-check` 结果以发版记录/CI 为准。
+- 本地 Windows 构建（2026-12-28，v2026.12.54 发版准备）：待回填（见随后 `chore(build)` 提交）；最终发行资产以 `v2026.12.54` tag 的 GitHub Actions Linux Release 为准。
+
+---
+
 # v2026.12.51 · 小驴管家 统一发版：移动端走查修复、只读内核 MCP lv_home、裸中文清零与 lv-kit 加固（发版说明草稿）
 
-> **说明（2026-12-28）**：本文件顶部为 v2026.12.51 发布记录（已发布 GitHub Release，release id `500172080`，published `2026-12-28T00:35:29Z`）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.48 及更早发布记录保留在下文。
+> **说明（2026-12-28）**：本节为 v2026.12.51 发布记录（已发布 GitHub Release，release id `500172080`，published `2026-12-28T00:35:29Z`）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.48 及更早发布记录保留在下文。
 
 ## 本版摘要
 

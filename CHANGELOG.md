@@ -1,3 +1,14 @@
+## v2026.12.54 - 2026-12-28
+
+### 2026.12.54 统一发版：Dependabot 依赖升级与 Svelte 5.63 运行时初始化修复、H-01/H-02 状态表修正（管家）
+
+> 承接 `v2026.12.51`（12.52/12.53 未发管家）。本版为 2026.12.54 统一发版之管家仓：合成 Dependabot #61 依赖升级（PR #78，含 Svelte 5.63 运行时初始化修复）与 H-01/H-02 状态表修正（PR #79，docs-only）；不改用户 Markdown、桌面 1440×900 布局、预算 JSON 与门禁规则。
+
+- **依赖升级与适配（Dependabot #61）**：升级 `devDependencies` 并适配 Svelte 5.63 运行时初始化（PR #78），替代 Dependabot #61；不改运行时业务逻辑与用户数据。
+- **状态表修正（docs-only）**：`docs/CURRENT-STATUS.md` 将 H-01 / H-02 从「本地候选（未发布）」修正为已发布 `v2026.12.29`（commit `9731e357`，PR #79）；其余候选（H-04/H-05/H-06/H-09）保留。
+- **本地构建（2026-12-28）**：待回填（见随后 `chore(build)` 提交）。
+- **验证与发布**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`check:bundle`、`ecosystem-reliability` 与 devkit `bazaar-check` 结果见 `docs/CURRENT-STATUS.md`；最终发行资产以 `v2026.12.54` tag CI Release 为准。
+
 ## v2026.12.51 - 2026-12-28
 
 ### 2026.12.51 统一发版：移动端走查修复、只读内核 MCP lv_home、裸中文清零与 lv-kit 加固（管家）

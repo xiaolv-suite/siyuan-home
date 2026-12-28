@@ -33,6 +33,19 @@ globalThis.document = {
 globalThis.CustomEvent = globalThis.window.CustomEvent;
 globalThis.location = globalThis.window.location;
 
+// Svelte 5.63 运行时在模块 eval 阶段会读取 Element/Node/Text 原型（真实浏览器/思源
+// 前端始终存在）。此处只提供加载语义校验所需的最小 DOM 原型桩，不改变 window.eval/
+// require 桩与后续入口注册断言；Node.prototype 需带 firstChild/nextSibling getter。
+class NodeStub {
+    get firstChild() { return null; }
+    get nextSibling() { return null; }
+}
+class ElementStub extends NodeStub {}
+class TextStub extends NodeStub {}
+globalThis.Node = NodeStub;
+globalThis.Element = ElementStub;
+globalThis.Text = TextStub;
+
 // ---------- 思源加载语义的 require 桩 ----------
 const calls = [];
 class PluginStub {

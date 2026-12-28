@@ -97,7 +97,8 @@
 ## 遗留编号速查（本仓相关）
 
 - 已发布 `v2026.12.28`：`K-01` 通知套件零行为瘦身、`K-02` 罗盘拆 `lv-kit-capture.js` 懒分包（备份/恢复归 `lv-kit-vault.js`）。
-- 本地候选（未发布）：`H-01` 滑动操作 chip 36→44px；`H-02` 卸载清 `lv_home_pending_shard_outbox_v1::*`；`Q-01` 层级令牌统一。
+- 已发布 `v2026.12.29`（commit `9731e357`）：`H-01` 滑动操作 chip 36→44px（`src/styles/design-system.scss:2666-2670`，测试 `tests/core/phase1-home-s-defects.test.ts:48-77`）；`H-02` 卸载清 `lv_home_pending_shard_outbox_v1::*`（`src/index.ts:778-793` 调 `src/core/diary-envelope.ts:1306` `clearPendingShardOutboxOnUninstall()`，测试 `tests/core/phase1-home-s-defects.test.ts:114-293`）。
+- 本地候选（未发布）：`Q-01` 层级令牌统一。
 - 后移/属其他仓：`H-04`/`H-05`/`H-06`/`H-09` 本仓后移项；`P-08`（人脉）、`F-07`（闪卡）、`X-04`（常用）、`E-06`（考试）为其他仓后移项；完整清单见根仓方案 §六《12.22 遗留与验证债（逐项验收清单）》。
 
 ## 12.22 NOT_TESTED 与已知验证边界

@@ -1,6 +1,6 @@
 # v2026.12.51 · 小驴管家 统一发版：移动端走查修复、只读内核 MCP lv_home、裸中文清零与 lv-kit 加固（发版说明草稿）
 
-> **草稿说明（2026-12-28）**：本文件顶部为 v2026.12.51 发版说明草稿（本地候选，未发布、未 push、未打 tag）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.48 及更早发布记录保留在下文。
+> **说明（2026-12-28）**：本文件顶部为 v2026.12.51 发布记录（已发布 GitHub Release，release id `500172080`，published `2026-12-28T00:35:29Z`）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.48 及更早发布记录保留在下文。
 
 ## 本版摘要
 
@@ -13,8 +13,8 @@
 ## 验证口径与构建产物
 
 - 验证：`pnpm check`、全量 `pnpm test`、`pnpm build`、`check:bundle`、`ecosystem-reliability` 与 devkit `bazaar-check` 结果以发版记录/CI 为准。
-- 本地 Windows 构建（2026-12-28，v2026.12.51 发版准备）：`dist/index.js` 1884828 B（gzip 590621 B）、`dist/index.css` 422870 B、`dist/kernel.js` 45033 B、`package.zip` **2061809 B** / SHA-256 `398c939e6c083104b1527ecb105c792969544f4740e162053e2ce7a8ff9477aa`（本地快照留档）；`package.zip.sha256` 保留 v2026.12.48 Release 实际值，待 Release 后按 Linux 资产回写。
-- 最终发行资产以 `v2026.12.51` tag 的 GitHub Actions Linux Release 为准；实际 `package.zip` 尺寸/SHA-256 与 sidecar 由发版负责人在 Release 后统一回写。
+- 本地 Windows 构建（2026-12-28，v2026.12.51 发版准备）：`dist/index.js` 1884828 B（gzip 590621 B）、`dist/index.css` 422870 B、`dist/kernel.js` 45033 B、`package.zip` **2061809 B** / SHA-256 `398c939e6c083104b1527ecb105c792969544f4740e162053e2ce7a8ff9477aa`（本地快照留档）；`package.zip.sha256` 已按 Release 实际资产回写。
+- Release 实际构建（2026.12.51，GitHub Actions Linux，Release id `500172080`，published `2026-12-28T00:35:29Z`）：`package.zip` **2083519 B** / SHA-256 `2acc68023dcd57dea8cf9e4771ff2752754165817f7fb6d3239f2e8167c07734`（`v2026.12.51` tag CI 实测，已回写 `package.zip.sha256`；Release 资产 `package.zip.sha256` 78 B asset digest `323b94b18daa697a212cc3a98bd74f5d92c717ac6c08641a8a0dc8b9248d7a14`；与本地 Windows 快照 2061809 B 字节不同，以实际 Release 资产为准）。
 
 ---
 

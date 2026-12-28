@@ -8,7 +8,8 @@
 - **只读内核 MCP `lv_home`**：新增 `stats` / `reminders` / `members` / `memos` 只读能力；访客模式拒绝成员/分类筛选 oracle 并屏蔽健康医疗备忘标题，手机号脱敏覆盖 `+86`/`0086`，实时复核 AV 块所属笔记本（fail-closed），空缓存/0 字节运行缓存/代理对截断等审计项补齐。
 - **裸中文清零**：剩余 26 处裸中文全部迁移至 `t()` 双语词条，补齐 zh-CN/en 键值对齐。
 - **共享底座同步**：同步 lv-kit 2026.12.51 加固（PR #10）与内核 MCP `schema.type` 联合校验。
-- **本地构建（2026-12-28）**：`dist/index.js` 1884828 B（gzip 590621 B，ratchet 上限 656,642 B 余 66,021 B，hard 700,000 B 余 109,379 B）、`dist/index.css` 422870 B、`dist/plugin.json` 2443 B（version 2026.12.51）、`dist/kernel.js` 45033 B、`package.zip` 2061809 B / SHA-256 `398c939e6c083104b1527ecb105c792969544f4740e162053e2ce7a8ff9477aa`（本地 Windows 快照留档；`package.zip.sha256` 保留 v2026.12.48 Release 实际值，待 v2026.12.51 tag CI 发布后按 Linux 资产回写）。
+- **本地构建（2026-12-28）**：`dist/index.js` 1884828 B（gzip 590621 B，ratchet 上限 656,642 B 余 66,021 B，hard 700,000 B 余 109,379 B）、`dist/index.css` 422870 B、`dist/plugin.json` 2443 B（version 2026.12.51）、`dist/kernel.js` 45033 B、`package.zip` 2061809 B / SHA-256 `398c939e6c083104b1527ecb105c792969544f4740e162053e2ce7a8ff9477aa`（本地 Windows 快照留档；`package.zip.sha256` 已按 Release 实际资产回写）。
+- **发行**：v2026.12.51（GitHub Release id `500172080`，published `2026-12-28T00:35:29Z`）Linux CI `package.zip` **2083519 B** / SHA-256 `2acc68023dcd57dea8cf9e4771ff2752754165817f7fb6d3239f2e8167c07734`；本地 Windows 快照 2061809 B / `398c939e…`（以 Release 资产为准）；`package.zip.sha256` 78 B asset digest `323b94b18daa697a212cc3a98bd74f5d92c717ac6c08641a8a0dc8b9248d7a14`。
 - **验证与发布**：`pnpm build` ✅、`pnpm check` ✅（tsc/svelte-check/i18n/meta/audit）、`pnpm check:bundle` ✅ PASS（590621 B ≤ 656642 B）、`pnpm test` ✅ 2581 passed / 1 skipped（2582 tests）、`ecosystem-reliability` ✅ 81/81、devkit `bazaar-check` ✅ **`BAZAAR_GATE_OK`**（issues 0）；最终发行资产以 `v2026.12.51` tag CI Release 为准。
 
 ## v2026.12.48 - 2026-12-27

@@ -8,11 +8,11 @@
 
 **Private Family Archive · Member-Centric Perspective · Fact-Derived Expiry Reminders · Closed-Loop Action Workflow**
 
-**Current version: v2026.12.54** ｜ [📖 Official Docs](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [简体中文](./README.md) ｜ [Changelog](./CHANGELOG.md)
+**Current version: v2026.12.55** ｜ [📖 Official Docs](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [简体中文](./README.md) ｜ [Changelog](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.54-blue)](./CHANGELOG.md)
-[![Tests](https://img.shields.io/badge/tests-2%2C530%20passed-brightgreen)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.55-blue)](./CHANGELOG.md)
+[![Tests](https://img.shields.io/badge/tests-2%2C581%20passed-brightgreen)](./CHANGELOG.md)
 [![SiYuan](https://img.shields.io/badge/SiYuan-%3E%3D%203.8.4-blue)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -29,19 +29,21 @@
 
 ---
 
-## 🚀 What's New in v2026.12.54 (Dependabot Dependency Upgrade, Svelte 5.63 Runtime Init Fix & Status Table Correction)
+## 🚀 What's New in v2026.12.55 (Unreleased 12.54 Content Folded In: Dependabot / Svelte 5.63 Fix, Status Table Correction & Release-Fixture DOM Stub Fix)
 
-> Follows v2026.12.51 (12.52/12.53 did not release Lv Home). This 2026.12.54 unified release for Lv Home includes the Dependabot #61 dependency upgrade and Svelte 5.63 runtime initialization fix (PR #78) and corrects the H-01/H-02 status table to released v2026.12.29 (PR #79, docs-only). User Markdown, desktop 1440×900 layout and budget JSON remain unchanged.
+> Follows v2026.12.51 (12.52/12.53 did not release Lv Home; the v2026.12.54 tag Release failed Post-verify and produced no GitHub Release, and the tag is neither moved nor reused). This v2026.12.55 release folds in the unpublished 12.54 content: the Dependabot #61 dependency upgrade with Svelte 5.63 runtime initialization adaptation (PR #78) and the H-01/H-02 status table correction to released v2026.12.29 (PR #79, docs-only); it also fixes the release-fixture gap in `verify-loader-semantics` (PR #81, test fixture only, no product runtime change). User Markdown, desktop 1440×900 layout and budget JSON remain unchanged.
 
-### Highlights in v2026.12.54
+### Highlights in v2026.12.55
 
-- **Dependency upgrade & adaptation**: upgraded `devDependencies` and adapted Svelte 5.63 runtime initialization, replacing Dependabot #61 (PR #78); no runtime business-logic or user-data changes.
-- **Status table correction**: in `docs/CURRENT-STATUS.md`, H-01/H-02 are corrected from local candidates (unreleased) to released `v2026.12.29` (commit `9731e357`, PR #79, docs-only); other candidates remain.
-- **Verification**: `pnpm check`, full `pnpm test`, `pnpm build`, `check:bundle` and `ecosystem-reliability` results are recorded in `docs/CURRENT-STATUS.md`; release artifacts follow the actual `v2026.12.54` tag CI Release assets.
+- **Dependency upgrade & adaptation (folded in from 12.54)**: upgraded `devDependencies` and adapted Svelte 5.63 runtime initialization, replacing Dependabot #61 (PR #78); no runtime business-logic or user-data changes.
+- **Status table correction (folded in from 12.54, docs-only)**: in `docs/CURRENT-STATUS.md`, H-01/H-02 are corrected from local candidates (unreleased) to released `v2026.12.29` (commit `9731e357`, PR #79); other candidates remain.
+- **Release-fixture fix (12.55)**: `scripts/verify-loader-semantics.mjs` now provides minimal `Node`/`Element`/`Text` prototype stubs before evaluation for Svelte 5.63 runtime initialization; `require`/export/entry-registration assertions are not weakened and product runtime/business logic is unchanged (PR #81).
+- **Verification**: `pnpm check`, full `pnpm test`, `pnpm build`, `check:bundle` and `ecosystem-reliability` results are recorded in `docs/CURRENT-STATUS.md`; release artifacts follow the actual `v2026.12.55` tag CI Release assets.
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.54**: 2026.12.54 unified release preparation (Lv Home): Dependabot dependency upgrade and Svelte 5.63 runtime initialization adaptation, H-01/H-02 status table correction (docs-only); not released because the `v2026.12.54` tag Release failed Post-verify — content folded into `v2026.12.55` (tag neither reused nor moved).
 - **v2026.12.51**: 2026.12.51 unified release for Lv Home: mobile walkthrough fixes, read-only kernel MCP lv_home, bare-Chinese zero and lv-kit hardening.
 - **v2026.12.48**: Track 0 close-out batch for Lv Home — UI modernization pilot (four-metric strip, token alignment, 760px mixin), visual fixes (member filter wrapping, quick-capture date/time, settings switches) and lv-kit 2026.12.48 (`lv-notice-kit.ts` slimming + live `getDoc()` + `lv-kernel-mcp.ts` wrapper).
 - **v2026.12.43**: Wave 1 core-flow polish (Lv Home): pre-upload encrypted-notebook admission, subscription default month and copy i18n, form decimal keyboards/IME/learned locations/keep-context/template defaults/certificate validation, and #22202 native tab history with module restoration.

@@ -4,7 +4,7 @@ import type { IDisposable } from "./disposer";
 import { findAnniversaryReminderByExternalRef } from "./anniversary-hub";
 import { privacySafeReminderTitle } from "./health-privacy";
 
-const PLUGIN_VERSION = typeof __PLUGIN_VERSION__ !== "undefined" ? __PLUGIN_VERSION__ : "2026.12.54";
+const PLUGIN_VERSION = typeof __PLUGIN_VERSION__ !== "undefined" ? __PLUGIN_VERSION__ : "2026.12.55";
 
 export interface EcosystemIntegrationOptions {
     plugin: any;

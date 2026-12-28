@@ -57,6 +57,10 @@ describe("Wave H0 懒分包真实浏览器回归", () => {
                     load(id) {
                         if (id !== entryId) return null;
                         return `
+                            // Svelte 5.61+ 把 DOM operations 初始化改为由编译产物注入的
+                            // side-effect import；真实主包由 Svelte 组件编译产物触发，
+                            // 这里的合成探针没有编译后的组件，需显式引入以对齐生产运行时初始化。
+                            import "svelte/internal/init-operations";
                             import { mount } from "svelte";
                             import { configureHomeChunks, loadHomeChunk, isHomeChunkLoaded } from "/src/core/home-chunks/loader.ts";
                             configureHomeChunks({ base: "/" });
@@ -104,16 +108,29 @@ describe("Wave H0 懒分包真实浏览器回归", () => {
         browser = await chromium.launch();
         const page = await browser.newPage();
         const errors: string[] = [];
-        page.on("pageerror", (err) => errors.push(String(err)));
+        page.on("pageerror", (err) => {
+            errors.push(String(err));
+            console.error("[home-chunks-mount] pageerror:", String(err));
+        });
         page.on("console", (msg) => {
-            if (msg.type() === "error") errors.push(msg.text());
+            if (msg.type() === "error") {
+                errors.push(msg.text());
+                console.error("[home-chunks-mount] console.error:", msg.text());
+            }
         });
         const requested: string[] = [];
         page.on("request", (req) => {
             if (/home-.*\.js/.test(req.url())) requested.push(req.url());
         });
+        page.on("requestfailed", (req) => {
+            console.error("[home-chunks-mount] requestfailed:", req.url(), req.failure()?.errorText);
+        });
         await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: "domcontentloaded" });
-        await page.waitForFunction(() => Boolean((window as any).__h0), null, { timeout: 20_000 });
+        await page.waitForFunction(() => Boolean((window as any).__h0), null, { timeout: 20_000 })
+            .catch((error) => {
+                console.error("[home-chunks-mount] timeout diagnostics:", JSON.stringify({ errors, requested }));
+                throw error;
+            });
         const result = await page.evaluate(() => (window as any).__h0);
         expect(errors).toEqual([]);
         expect(result.coldStart).toBe(false);

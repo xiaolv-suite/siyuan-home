@@ -8,10 +8,10 @@
 
 家庭私有资料沉淀 · 成员中心视角 · 客观规则衍生提醒 · 闭环业务办理
 
-**当前版本：v2026.12.51** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
+**当前版本：v2026.12.54** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.51-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.54-blue)](./CHANGELOG.md)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/官网文档-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License: MIT](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -26,22 +26,20 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.51 · 移动端走查修复、只读内核 MCP lv_home、裸中文清零与 lv-kit 加固）
+## 🚀 本次更新要点（v2026.12.54 · Dependabot 依赖升级与 Svelte 5.63 运行时初始化修复、状态表修正）
 
-> 承接 v2026.12.48。本版为 2026.12.51 统一发版之管家仓：修复移动端走查发现的弹窗自动聚焦、安全区重复与搜索徽标溢出等问题；新增只读内核 MCP `lv_home`（stats/reminders/members/memos）并收紧隐私脱敏与实时块校验；剩余 26 处裸中文迁入 i18n 清零；同步 lv-kit 2026.12.51 共享底座加固。不改用户 Markdown、桌面 1440×900 布局与预算 JSON。
+> 承接 v2026.12.51（12.52/12.53 未发管家）。本版为 2026.12.54 统一发版之管家仓：合成 Dependabot #61 依赖升级并适配 Svelte 5.63 运行时初始化（PR #78）；修正 H-01/H-02 状态表为已发布 v2026.12.29（PR #79，docs-only）。不改用户 Markdown、桌面 1440×900 布局与预算 JSON。
 
-### 2026.12.51 本版要点
+### 2026.12.54 本版要点
 
-- **移动端走查修复**：移动端/粗指针打开弹窗不再自动聚焦输入框（首屏不拉起软键盘）；修复成员编辑内联操作区重复安全区与搜索徽标溢出；快速记录与学业作业表单补齐移动端聚焦守卫与 Shift+Tab 焦点边界，设置搜索空态不再截断占位符。
-- **只读内核 MCP `lv_home`**：新增 `stats` / `reminders` / `members` / `memos` 只读能力；访客模式过滤成员筛选 oracle、屏蔽健康医疗备忘标题，手机号脱敏覆盖 `+86`/`0086`，实时复核 AV 块所属笔记本并按 fail-closed 处理；SQL 只读校验、代理对截断与 0 字节运行缓存等审计项全部补齐。
-- **裸中文清零**：剩余 26 处裸中文全部迁移至 `t()` 双语词条，桌面/移动界面与运行反馈中英一致。
-- **共享底座同步**：同步 lv-kit 2026.12.51 加固（PR #10），含内核 MCP `schema.type` 联合校验与通用组件修复；8/8 隔离 SiYuan 3.9.1 实机走查 52 页 / 206 图 / 0 异常。
-- **验证**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`check:bundle` 与 `ecosystem-reliability` 结果见 `docs/CURRENT-STATUS.md`；发布资产以 `v2026.12.51` tag CI Release 实际资产为准。
-
+- **依赖升级与适配**：升级 `devDependencies` 并适配 Svelte 5.63 运行时初始化，替代 Dependabot #61（PR #78）；不改运行时业务逻辑与用户数据。
+- **状态表修正**：`docs/CURRENT-STATUS.md` 中 H-01/H-02 从「本地候选（未发布）」更正为已发布 `v2026.12.29`（commit `9731e357`，PR #79，docs-only），其他候选保留。
+- **验证**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`check:bundle` 与 `ecosystem-reliability` 结果见 `docs/CURRENT-STATUS.md`；发布资产以 `v2026.12.54` tag CI Release 实际资产为准。
 
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
 
+- **v2026.12.51**：2026.12.51 统一发版（管家）：移动端走查修复、只读内核 MCP lv_home、裸中文清零与 lv-kit 加固。
 - **v2026.12.48**：第 0 档收尾小包（管家）：UI 现代化试点（四格指标带/令牌收口/760px mixin）、实拍修复（成员筛选换行/快速记录时间/设置开关）与 lv-kit 2026.12.48（`lv-notice-kit.ts` 瘦身 + 动态 `getDoc()` + `lv-kernel-mcp.ts` 封装）。
 - **v2026.12.43**：第一波核心流程打磨（管家）：加密本上传前准入、订阅空周期默认月与文案 i18n、录入表单小数键盘/IME/历史地点/连录保留上下文/模板不覆写/证件列校验、#22202 原生页签前进后退与模块级历史恢复。
 - **v2026.12.42**：八仓统一维护补丁：版本号与发布文档基线升至 2026.12.42，无功能、交互、样式、数据模型与预算改动，不改用户 Markdown、预算 JSON 与共享 kit。

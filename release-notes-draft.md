@@ -12,7 +12,7 @@
 ## 验证口径与构建产物
 
 - 验证：`pnpm check`、全量 `pnpm test`、`pnpm build`、`check:bundle`、`ecosystem-reliability`、`verify-loader-semantics`、`smoke` 与 devkit `bazaar-check` 结果以发版记录/CI 为准。
-- 本地 Windows 构建（2026-12-29，v2026.12.55 发版准备）：待回填（见随后 `chore(build)` 提交）；最终发行资产以 `v2026.12.55` tag 的 GitHub Actions Linux Release 为准。
+- 本地 Windows 构建（2026-12-29，v2026.12.55 发版准备）：`dist/index.js` 1894074 B（gzip 594556 B，ratchet 上限 656,642 B 余 62,086 B，hard 700,000 B 余 105,444 B）、`dist/index.css` 422870 B、`dist/plugin.json` 2443 B（version 2026.12.55）、`dist/kernel.js` 44890 B、`package.zip` 2066285 B / SHA-256 `1ed2ef2c95c7755bf6aedd6cfcaee8ef9b5700d84ad5e0f33c5a3c2b40aeec1a`（本地 Windows 快照留档；`package.zip.sha256` 已按本地构建回填，待 v2026.12.55 tag CI Release 发布后按 Linux 实际资产回写）；`pnpm check` ✅、`pnpm build` ✅、`check:bundle` ✅ PASS（594556 ≤ 656642）、`pnpm test` ✅ 353 files / 2581 tests passed（1 skipped）、`ecosystem-reliability` ✅ 81/81、`verify:loader` ✅、`smoke` ✅、`bazaar-release-preflight --tag v2026.12.55` ✅ **BAZAAR_PREFLIGHT_OK**（listed=2026.12.51，zip=2066285B）。最终发行资产以 `v2026.12.55` tag 的 GitHub Actions Linux Release 为准。
 
 ---
 

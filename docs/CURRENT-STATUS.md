@@ -25,9 +25,9 @@
 
 - 2026.12.55 管家补发：合并 12.54 未发布内容——Dependabot #61 依赖升级适配（PR #78，含 Svelte 5.63 运行时初始化修复）+ H-01/H-02 状态表修正（PR #79，docs-only：将 H-01/H-02 标为已发布 v2026.12.29，commit 9731e357）——并补入发布夹具修复（PR #81：`scripts/verify-loader-semantics.mjs` eval 前补最小 Node/Element/Text 原型桩，不弱化加载器语义断言，不改产品运行时）；12.52/12.53 未发管家，上一已发布版本仍 12.51；不改用户 Markdown、桌面 1440×900 布局、预算 JSON 与门禁规则。
 - 版本与文档已升版 `2026.12.55`（`package.json` / `plugin.json` / 3 处 `PLUGIN_VERSION` 回退常量 / `tests/baseline.test.ts` / README 双语 / CHANGELOG / 本文件 / `release-notes-draft.md`）。
-- 本地 Windows 构建（2026-12-29）：待回填（见随后 `chore(build)` 提交）。
-- 本地验证（2026-12-29）：待回填（构建与全门禁完成后更新）。
-- 最终发行资产以 `v2026.12.55` tag CI Release 为准；`package.zip.sha256` 待 Release 后按 Linux 实际资产回写。
+- 本地 Windows 构建（2026-12-29）：`dist/index.js` **1894074 B**（gzip **594556 B**，ratchet 上限 656,642 B 余 62,086 B，hard 700,000 B 余 105,444 B）、`dist/index.css` **422870 B**、`dist/kernel.js` **44890 B**、`dist/plugin.json` 2443 B（version 2026.12.55）、`package.zip` **2066285 B** / SHA-256 `1ed2ef2c95c7755bf6aedd6cfcaee8ef9b5700d84ad5e0f33c5a3c2b40aeec1a`（本地快照留档；`package.zip.sha256` 已按本地构建回填，待 Release 后按 Linux 实际资产回写）。
+- 本地验证（2026-12-29）：`pnpm check` ✅ EXIT=0（tsc 双配置 + svelte-check 0 errors / 192 既有 warnings + i18n 3256 keys aligned + `metadata OK: siyuan-home v2026.12.55` + audit 0 known vulnerabilities）；`pnpm build` ✅ EXIT=0；`pnpm check:bundle` ✅ PASS（594556 B ≤ 656642 B）；`pnpm test` ✅ 353 passed / 1 skipped files、2581 passed / 1 skipped tests；`ecosystem-reliability` ✅ 81/81；`verify:loader` ✅ `[1] eval OK ... export = function` / `[2] onload OK` / `loader-semantics verify OK`；`pnpm run smoke` ✅；`bazaar-release-preflight --tag v2026.12.55` ✅ **BAZAAR_PREFLIGHT_OK**（listed=2026.12.51，zip=2066285B）。
+- 最终发行资产以 `v2026.12.55` tag CI Release 为准；`package.zip.sha256` 当前为本地 Windows 构建值（2066285 B / `1ed2ef2c…`），待 Release 后按 Linux 实际资产回写。
 
 ## 未发布记录（2026.12.54，2026-12-28 tag，Release Post-verify 失败）
 

@@ -1,6 +1,6 @@
 # v2026.12.60 · 小驴管家：Wave 2 统一底座、错误可读化与共享原语接入（发版说明草稿）
 
-> **说明（2026-12-29）**：本节为 v2026.12.60 发版准备记录（未发布）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.57 及更早发布记录保留在下文。
+> **说明（2026-12-29）**：本节为 v2026.12.60 发布记录（已发布 GitHub Release，release id `502704953`，published `2026-12-29T16:47:10Z`）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.57 及更早发布记录保留在下文。
 
 ## 本版摘要
 
@@ -8,6 +8,7 @@
 - 用户可见错误统一 `sanitizeLvUserError` 可读脱敏；引导建库新增分步进度与取消。
 - 接入共享 IME/农历/并发原语，收敛界面硬编码色值到语义 token。
 - 原样同步新版 `check-redlines.mjs`；保持 `readme.default=README.md`、MCP/中英文关键词与发布溯源配置。
+- 发布资产：GitHub Release `v2026.12.60` Linux CI `package.zip` 2093731 B / SHA-256 `23dc3eba3cc4308754766e05615bd80723b05264e80fecaf73eeee1680915014`（本地 Windows 快照 2071990 B / `e900038d…`，以 Release 为准）；`package.zip.sha256` 78 B asset digest `a647dcaa4ab1fba9c070ec396c57760e5b3ee4538a0a258ecb166751e3493281`，已按 Release 实际资产回写。
 - 本地验证与构建实测见 `docs/CURRENT-STATUS.md` 与 `CHANGELOG.md` 顶部。
 
 ---

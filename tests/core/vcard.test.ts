@@ -38,4 +38,11 @@ describe("vcard.buildVCard", () => {
         expect(buildVCard([{ uid: "", name: "x" }, { uid: "b", name: "" }], now)).toBe("");
         expect(buildVCard([], now)).toBe("");
     });
+
+    it("FN/NOTE 中孤立 CR 与 CRLF 统一转义为 \\n，输出行内不残留裸 CR", () => {
+        const out = buildVCard([{ uid: "a", name: "A\rB", note: "行1\r行2\r\n行3" }], now);
+        expect(out.replace(/\r\n/g, "")).not.toContain("\r");
+        expect(out).toContain("FN:A\\nB");
+        expect(out).toContain("NOTE:行1\\n行2\\n行3");
+    });
 });

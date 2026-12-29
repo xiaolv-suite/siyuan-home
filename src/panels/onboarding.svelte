@@ -97,7 +97,7 @@
             </div>
             <div class="lv-wiz__progress" aria-label={t("wiz.step").replace("${n}", String(step))}>
                 <span class="lv-wiz__step" aria-live="polite">{t("wiz.step").replace("${n}", String(step))}</span>
-                <div class="lv-wiz__progress-track" role="progressbar" aria-valuemin="1" aria-valuemax="2" aria-valuenow={step}
+                <div class="lv-wiz__progress-track" role="progressbar" aria-label={t("wiz.progressLabel")} aria-valuemin="1" aria-valuemax="2" aria-valuenow={step}
                     aria-valuetext={t("wiz.step").replace("${n}", String(step))}>
                     <span class:active={step >= 1}></span><span class:active={step >= 2}></span>
                 </div>

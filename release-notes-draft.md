@@ -1,3 +1,22 @@
+# v2026.12.56 · 小驴管家：ICS 换行与农历 2100 尾部修复 + 移动无障碍（发版说明草稿）
+
+> **说明（2026-12-29）**：本节为 v2026.12.56 发版说明草稿（发版准备中；Release 资产以 tag CI 实际资产为准）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.55 及更早发布记录保留在下文。
+
+## 本版摘要
+
+- **ICS 文本转义（F3，PR #84）**：`src/core/ics.ts` 的 `icsEscape` 统一将孤立 CR、LF、CRLF 转义为 `\n`，`buildIcs` / `buildVCard` 不再输出裸 CR；补孤立 CR/CRLF 回归单测。
+- **农历 2100 尾部（F6，PR #84）**：`src/core/hub/lunar-lazy.ts` 在公历 2101 年且农历表越界时回退到表末农历年 2100，修通 `2101-01-01..28`（农历 2100 十二月初二至廿九）往返；`2101-01-29` 仍返回 `undefined`。
+- **移动无障碍（AXE-HOME-01/02，PR #84）**：移动端底部主导航补 `role="tablist"`（保留本地化 `aria-label`）；引导进度条补本地化 `aria-label`（`wiz.progressLabel`，中英双语）。
+- **范围边界**：不改用户 Markdown；桌面 1440×900 布局、预算 JSON、共享 kit 与门禁基线不变。
+
+## 验证口径与构建产物
+
+- 验证：`pnpm check`、全量 `pnpm test`、`pnpm build`、`check:bundle`、`ecosystem-reliability`、`verify:loader`、`smoke` 与 devkit `bazaar-check` 结果以发版记录/CI 为准。
+- 本地 Windows 构建（2026-12-29，v2026.12.56 发版准备）：`dist/index.js` 1894165 B（gzip 594598 B，ratchet 上限 656,642 B 余 62,044 B，hard 700,000 B 余 105,402 B）、`dist/index.css` 422870 B、`dist/kernel.js` 44890 B、`dist/plugin.json` 2443 B（version 2026.12.56）、`package.zip` 2066627 B / SHA-256 `451f55794ff62c5c2d786eb458904a84235f3d36ba9e37f29b2694a85525245d`（本地 Windows 快照留档；`package.zip.sha256` 已按本地构建回填，Release 后按实际资产回写）；`scripts/home-chunks.manifest.json` 与 `src/core/home-chunks/chunk-revs.generated.ts` 已回填 2026.12.56 chunk rev；验证：`pnpm check` ✅（tsc 双配置 + svelte-check 0 errors / 193 既有 warnings + i18n 3257 keys aligned + `metadata OK: siyuan-home v2026.12.56` + audit 0 known vulnerabilities）；`pnpm build` ✅；`pnpm check:bundle` ✅ PASS（594598 B ≤ 656642 B）；`pnpm test` ✅ 353 passed / 1 skipped files、2587 passed / 1 skipped tests；`ecosystem-reliability` ✅ 81/81；`verify:loader` ✅；`smoke` ✅（zip 1.97 MB）；`bazaar-release-preflight --tag v2026.12.56` ✅ **BAZAAR_PREFLIGHT_OK**（listed=2026.12.55，zip=2066627B）；devkit `bazaar-check` ✅ **BAZAAR_GATE_OK**（issues=0，entries=32）；`v2026.12.56` Release 资产由后续 tag CI 发布并另行回写。
+- Release 实际构建：待 `v2026.12.56` tag CI Release 完成后补记。
+
+---
+
 # v2026.12.55 · 小驴管家补发：合并 12.54 未发布内容（Dependabot/Svelte 5.63 修复、H-01/H-02 状态表）+ 发布夹具 DOM 桩修复（发版说明草稿）
 
 > **说明（2026-12-29）**：本文件顶部为 v2026.12.55 发布记录（已发布 GitHub Release，release id `501294405`，published `2026-12-28T18:28:27Z`）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.51 及更早发布记录保留在下文（v2026.12.54 tag Release Post-verify 失败未发布，内容并入本版，tag 不复用/不移动）。

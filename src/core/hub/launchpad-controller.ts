@@ -14,7 +14,7 @@ import { formatUserKernelError } from "@/core/siyuan-transport";
 import { canGuestAccessModule, redactMemberForGuest, redactTextForGuest } from "@/core/guest-redaction";
 import { isHealthPrivacyModule, privacySafeReminderTitle } from "@/core/health-privacy";
 
-const PLUGIN_VERSION = typeof __PLUGIN_VERSION__ !== "undefined" ? __PLUGIN_VERSION__ : "2026.12.55";
+const PLUGIN_VERSION = typeof __PLUGIN_VERSION__ !== "undefined" ? __PLUGIN_VERSION__ : "2026.12.56";
 
 function tr(plugin: any, key: string, fallback: string): string {
     try {

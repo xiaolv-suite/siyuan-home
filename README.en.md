@@ -8,11 +8,11 @@
 
 **Private Family Archive · Member-Centric Perspective · Fact-Derived Expiry Reminders · Closed-Loop Action Workflow**
 
-**Current version: v2026.12.55** ｜ [📖 Official Docs](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [简体中文](./README.md) ｜ [Changelog](./CHANGELOG.md)
+**Current version: v2026.12.56** ｜ [📖 Official Docs](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [简体中文](./README.md) ｜ [Changelog](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.55-blue)](./CHANGELOG.md)
-[![Tests](https://img.shields.io/badge/tests-2%2C581%20passed-brightgreen)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.56-blue)](./CHANGELOG.md)
+[![Tests](https://img.shields.io/badge/tests-2%2C587%20passed-brightgreen)](./CHANGELOG.md)
 [![SiYuan](https://img.shields.io/badge/SiYuan-%3E%3D%203.8.4-blue)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -29,20 +29,21 @@
 
 ---
 
-## 🚀 What's New in v2026.12.55 (Unreleased 12.54 Content Folded In: Dependabot / Svelte 5.63 Fix, Status Table Correction & Release-Fixture DOM Stub Fix)
+## 🚀 What's New in v2026.12.56 (ICS Line Escaping, Lunar 2100 Tail & Mobile Accessibility)
 
-> Follows v2026.12.51 (12.52/12.53 did not release Lv Home; the v2026.12.54 tag Release failed Post-verify and produced no GitHub Release, and the tag is neither moved nor reused). This v2026.12.55 release folds in the unpublished 12.54 content: the Dependabot #61 dependency upgrade with Svelte 5.63 runtime initialization adaptation (PR #78) and the H-01/H-02 status table correction to released v2026.12.29 (PR #79, docs-only); it also fixes the release-fixture gap in `verify-loader-semantics` (PR #81, test fixture only, no product runtime change). User Markdown, desktop 1440×900 layout and budget JSON remain unchanged.
+> This release fixes four issues found during testing: lone CR in ICS text escaping, missing conversions for solar dates in 2101 that belong to lunar year 2100, missing tablist semantics on the mobile bottom navigation, and a missing accessible name on the onboarding progress bar. User Markdown, desktop 1440×900 layout, budget JSON, shared kit and gate baselines are unchanged.
 
-### Highlights in v2026.12.55
+### Highlights in v2026.12.56
 
-- **Dependency upgrade & adaptation (folded in from 12.54)**: upgraded `devDependencies` and adapted Svelte 5.63 runtime initialization, replacing Dependabot #61 (PR #78); no runtime business-logic or user-data changes.
-- **Status table correction (folded in from 12.54, docs-only)**: in `docs/CURRENT-STATUS.md`, H-01/H-02 are corrected from local candidates (unreleased) to released `v2026.12.29` (commit `9731e357`, PR #79); other candidates remain.
-- **Release-fixture fix (12.55)**: `scripts/verify-loader-semantics.mjs` now provides minimal `Node`/`Element`/`Text` prototype stubs before evaluation for Svelte 5.63 runtime initialization; `require`/export/entry-registration assertions are not weakened and product runtime/business logic is unchanged (PR #81).
-- **Verification**: `pnpm check`, full `pnpm test`, `pnpm build`, `check:bundle` and `ecosystem-reliability` results are recorded in `docs/CURRENT-STATUS.md`; release artifacts follow the actual `v2026.12.55` tag CI Release assets.
+- **ICS line escaping**: `icsEscape` in `src/core/ics.ts` now escapes lone CR, LF and CRLF as `\n`, so `buildIcs` and `buildVCard` never emit a raw CR; regression tests cover lone CR.
+- **Lunar 2100 tail**: `src/core/hub/lunar-lazy.ts` falls back to the last lunar year 2100 when the solar year is 2101, restoring date round-trips for `2101-01-01..28` (lunar 2100 month 12 days 2–29); `2101-01-29` still returns `undefined`.
+- **Mobile accessibility**: the mobile bottom navigation `.lv-mobile-bottom-nav` now declares `role="tablist"` (keeping its localized `aria-label`) so its four `role="tab"` items have a valid parent; the onboarding progress bar `.lv-wiz__progress-track` gets a localized `aria-label` (`wiz.progressLabel`, zh/en).
+- **Verification**: `pnpm check`, full `pnpm test`, `pnpm build`, `check:bundle`, `ecosystem-reliability`, `verify:loader`, `smoke` and the devkit `bazaar-check` results are recorded in `docs/CURRENT-STATUS.md` and `CHANGELOG.md`; release artifacts follow the actual `v2026.12.56` tag CI Release.
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.55**: 2026.12.55 Lv Home catch-up release folded in the unreleased 12.54 content (Dependabot / Svelte 5.63 runtime-init adaptation and H-01/H-02 status-table correction) and fixed the release-fixture DOM stubs / verify-loader.
 - **v2026.12.54**: 2026.12.54 unified release preparation (Lv Home): Dependabot dependency upgrade and Svelte 5.63 runtime initialization adaptation, H-01/H-02 status table correction (docs-only); not released because the `v2026.12.54` tag Release failed Post-verify — content folded into `v2026.12.55` (tag neither reused nor moved).
 - **v2026.12.51**: 2026.12.51 unified release for Lv Home: mobile walkthrough fixes, read-only kernel MCP lv_home, bare-Chinese zero and lv-kit hardening.
 - **v2026.12.48**: Track 0 close-out batch for Lv Home — UI modernization pilot (four-metric strip, token alignment, 760px mixin), visual fixes (member filter wrapping, quick-capture date/time, settings switches) and lv-kit 2026.12.48 (`lv-notice-kit.ts` slimming + live `getDoc()` + `lv-kernel-mcp.ts` wrapper).

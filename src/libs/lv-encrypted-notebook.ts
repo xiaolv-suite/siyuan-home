@@ -5,14 +5,15 @@
  * 合并管家 / 人脉 / 拾遗 / 闪卡 / 考试五套分叉实现，零内核依赖、纯 DI：
  * 1) 归一化 Notebook 访问标记（`encrypted` / `unlocked` / `state`）；
  * 2) 一个可缓存、可失效的 gate：笔记本 / 块 → 是否加密（IO 由调用方注入）；
- * 3) 块 → 笔记本的 SQL 查询构造器（带缓存上限与分片，避免超长 IN 语句）；
+ * 3) 唯一共享 SQL 读取助手（`sqlAll` 显式 LIMIT 分页 / `sqlChunked` 分片 ≤64），以及带缓存上限与分片的块 → 笔记本查询构造器；
  * 4) 资源路径归属判定（同时支持 `?box=` 与 `/<box>/assets/`）；
  * 5) 统一提示文案与异常类型，避免每个入口各写一套。
  *
  * 兼容契约：
  * - **3.8 fail-open**：3.8 的 `lsNotebooks` 没有 `encrypted` / `unlocked` / `state`
  *   字段，判定结果一律为「非加密本」，全部入口放行；只有拿到明确加密标记时才拦截。
- * - 取不到笔记本清单或块归属时放行（保持旧行为），且不缓存坏结果，下一次入口重试。
+ * - 取不到笔记本清单时放行（保持旧行为），且不缓存坏结果，下一次入口重试；
+ *   存在加密本时块归属查询失败不再 fail-open，按 `unverified_block` 拒绝并等待重试。
  * - 加密本即使已解锁也一律拒绝写入口（跨接口读写与 `?box=` 资源语义不稳定）。
  * - 读 / 搜索不受影响：本模块只提供写入口卫兵，不改变任何读路径。
  *
@@ -84,7 +85,7 @@ export interface EncryptedNotebookGate {
 export interface BlockNotebookLookupOptions {
     /** 块 → 笔记本缓存的条目上限，默认 2000；超限整体清空后重建。 */
     cacheLimit?: number;
-    /** 单条 SQL 的 IN 分片大小，默认 500。 */
+    /** 单条 SQL 的 IN 分片大小，默认 64（上限 64，超过自动钳制）。 */
     chunkSize?: number;
     /** 块 → 笔记本缓存 TTL（毫秒），默认 30_000；传 0 表示仅手动 clear/invalidate（兼容旧行为）。 */
     ttlMs?: number;
@@ -108,7 +109,7 @@ export interface EncryptedNotebookBlockedFormatOptions {
 
 const DEFAULT_TTL_MS = 30_000;
 const DEFAULT_CACHE_LIMIT = 2_000;
-const DEFAULT_CHUNK_SIZE = 500;
+const DEFAULT_CHUNK_SIZE = 64;
 const ENCRYPTED_STATES = new Set(["Locked", "Unlocked", "Unlocking", "Locking"]);
 
 /** 加密本判定：3.9 起 lsNotebooks 给 encrypted，同时可能带 unlocked/state。 */
@@ -152,6 +153,86 @@ function positiveInt(raw: unknown, fallback: number): number {
     if (!Number.isFinite(value)) return fallback;
     const rounded = Math.floor(value);
     return rounded > 0 ? rounded : fallback;
+}
+
+/* ---------- 唯一共享 SQL 读取助手：显式 LIMIT 分页 + ≤64 分片 ---------- */
+
+/** 思源 `/api/query/sql` 默认只返回前 64 行：分片上限与单页上限均为 64。 */
+export const SQL_MAX_LIMIT = 64;
+const DEFAULT_SQL_PAGE_SIZE = 50;
+const MAX_SQL_PAGES = 10000;
+const SAFE_SQL_ORDER_BY = /^[a-zA-Z_][\w.]*(?:\s+(?:ASC|DESC))?(?:\s*,\s*[a-zA-Z_][\w.]*(?:\s+(?:ASC|DESC))?)*$/i;
+
+export type SqlQueryExecutor<T = Record<string, any>> = (stmt: string) => Promise<T[]>;
+
+export interface SqlAllOptions {
+    /** 每页条数（1..64，默认 50；显式 LIMIT 避开默认 64 行截断）。 */
+    pageSize?: number;
+    /** 原语句无 ORDER BY 时的排序（默认 `id ASC`；仅接受简单列名/方向）。 */
+    orderBy?: string;
+}
+
+export interface SqlChunkedOptions extends SqlAllOptions {
+    /** 单条 IN 分片上限（1..64，默认 64；超过 64 一律钳制为 64）。 */
+    chunkSize?: number;
+}
+
+function safeSqlOrderBy(raw: string | undefined): string {
+    const value = String(raw ?? "").trim();
+    return value && SAFE_SQL_ORDER_BY.test(value) ? value : "id ASC";
+}
+
+/**
+ * 全量 SQL 读取：不带 LIMIT 的 SELECT 强制追加 `LIMIT 50 OFFSET n`（单页 ≤64）翻页，
+ * 直至不满页/重复页；已带 LIMIT 的语句原样单次执行；查询异常原样抛给调用方（绝不吞错放行）。
+ */
+export async function sqlAll<T = Record<string, any>>(
+    querySql: SqlQueryExecutor<T>,
+    stmt: string,
+    opts?: SqlAllOptions,
+): Promise<T[]> {
+    const base = String(stmt ?? "").trim().replace(/;+\s*$/, "");
+    if (!base) return [];
+    if (/\bLIMIT\s+\d+/i.test(base)) return querySql(base);
+    const requested = Number(opts?.pageSize);
+    const pageSize = Number.isFinite(requested) && requested > 0
+        ? Math.max(1, Math.min(SQL_MAX_LIMIT, Math.floor(requested)))
+        : DEFAULT_SQL_PAGE_SIZE;
+    const hasOrder = /\bORDER\s+BY\b/i.test(base);
+    const orderClause = hasOrder ? "" : ` ORDER BY ${safeSqlOrderBy(opts?.orderBy)}`;
+    const out: T[] = [];
+    let previousSignature = "";
+    for (let page = 0; page < MAX_SQL_PAGES; page++) {
+        const rows = await querySql(`${base}${orderClause} LIMIT ${pageSize} OFFSET ${page * pageSize}`);
+        if (!Array.isArray(rows) || rows.length === 0) break;
+        const signature = JSON.stringify(rows);
+        if (signature === previousSignature) break;
+        previousSignature = signature;
+        out.push(...rows);
+        // 执行器未遵守 LIMIT/OFFSET（旧 mock 返回全量）时直接收下，防止空转。
+        if (rows.length > pageSize || rows.length < pageSize) break;
+    }
+    return out;
+}
+
+/**
+ * 分片 SQL 读取：把参数按 ≤64 切片后逐片构造语句，经 sqlAll 强制显式 LIMIT 执行并合并结果。
+ * 任何一片的查询异常都会原样抛出，避免静默截断或 fail-open。
+ */
+export async function sqlChunked<T = Record<string, any>>(
+    querySql: SqlQueryExecutor<T>,
+    items: readonly string[],
+    buildStmt: (chunk: string[]) => string,
+    opts?: SqlChunkedOptions,
+): Promise<T[]> {
+    const size = Math.max(1, Math.min(SQL_MAX_LIMIT, positiveInt(opts?.chunkSize, SQL_MAX_LIMIT)));
+    const list = Array.isArray(items) ? items : [];
+    const out: T[] = [];
+    for (let start = 0; start < list.length; start += size) {
+        const stmt = buildStmt(list.slice(start, start + size));
+        if (stmt) out.push(...(await sqlAll<T>(querySql, stmt, opts)));
+    }
+    return out;
 }
 
 /**
@@ -265,8 +346,15 @@ export function createEncryptedNotebookGate(deps: EncryptedNotebookGateDeps): En
             try {
                 blockMap = await deps.blockNotebooks(ids);
             } catch {
-                // 取块归属 IO 失败仍按原契约 fail-open 交给内核兜底，且不缓存坏结果。
-                return emptyResult();
+                // 存在加密本时块归属查询失败无法确认安全：不得 fail-open 放行，按 unverified_block 拒绝等待重试。
+                return {
+                    ok: false,
+                    notebookIDs: [],
+                    names: [],
+                    blockedBlockIDs: [],
+                    unverifiedBlockIDs: ids,
+                    reason: "unverified_block",
+                };
             }
             const blockedBlockIDs: string[] = [];
             const unverifiedBlockIDs: string[] = [];
@@ -345,17 +433,17 @@ export function notebookIDOfAssetPath(path: string | null | undefined): string {
 /* ---------- 块 → 笔记本 SQL 查询（缓存上限 + 分片） ---------- */
 
 /**
- * 构造块 → 笔记本查询器：只读 `SELECT id, box FROM blocks`，按分片避免超长 IN；
+ * 构造块 → 笔记本查询器：只读 `SELECT id, box FROM blocks`，经 sqlChunked 按 ≤64 分片并显式 LIMIT；
  * 结果按 `cacheLimit` 上限与 `ttlMs`（默认 30s，0=仅手动清理）缓存；
- * 未查询到的块不写负缓存，下一次入口仍会重试（等待 blocks 索引补齐）。
- * 查询异常原样抛给调用方（gate 会 fail-open 放行）。
+ * 未查询到的块不写负缓存，下一次入口仍会重试（等待 blocks 索引补齐）；
+ * 查询异常原样抛给调用方，由 gate 按 `unverified_block` 拒绝写入（fail-closed，不再静默放行）。
  */
 export function createBlockNotebookLookup(
     querySql: (stmt: string) => Promise<Array<{ id?: string; box?: string }>>,
     opts?: { cacheLimit?: number; chunkSize?: number; ttlMs?: number; now?: () => number },
 ): BlockNotebookLookup {
     const cacheLimit = positiveInt(opts?.cacheLimit, DEFAULT_CACHE_LIMIT);
-    const chunkSize = positiveInt(opts?.chunkSize, DEFAULT_CHUNK_SIZE);
+    const chunkSize = Math.min(SQL_MAX_LIMIT, positiveInt(opts?.chunkSize, DEFAULT_CHUNK_SIZE));
     const ttlMs = typeof opts?.ttlMs === "number" && Number.isFinite(opts.ttlMs)
         ? Math.max(0, opts.ttlMs)
         : DEFAULT_TTL_MS;
@@ -381,18 +469,19 @@ export function createBlockNotebookLookup(
                 if (cached) out.set(id, cached);
                 else if (!missing.includes(id)) missing.push(id);
             }
-            for (let start = 0; start < missing.length; start += chunkSize) {
-                const chunk = missing.slice(start, start + chunkSize);
-                const quoted = chunk.map((id) => `'${id.replace(/'/g, "''")}'`).join(",");
-                const rows = await querySql(`SELECT id, box FROM blocks WHERE id IN (${quoted})`);
-                for (const row of Array.isArray(rows) ? rows : []) {
-                    const id = String(row?.id ?? "").trim();
-                    const box = String(row?.box ?? "").trim();
-                    if (!id || !box) continue;
-                    out.set(id, box);
-                    if (!cache.has(id) && cache.size >= cacheLimit) cache.clear();
-                    cache.set(id, { box, at: now() });
-                }
+            const rows = await sqlChunked(
+                querySql,
+                missing,
+                (chunk) => `SELECT id, box FROM blocks WHERE id IN (${chunk.map((id) => `'${id.replace(/'/g, "''")}'`).join(",")}) LIMIT ${SQL_MAX_LIMIT}`,
+                { chunkSize },
+            );
+            for (const row of rows) {
+                const id = String(row?.id ?? "").trim();
+                const box = String(row?.box ?? "").trim();
+                if (!id || !box) continue;
+                out.set(id, box);
+                if (!cache.has(id) && cache.size >= cacheLimit) cache.clear();
+                cache.set(id, { box, at: now() });
             }
             return out;
         },

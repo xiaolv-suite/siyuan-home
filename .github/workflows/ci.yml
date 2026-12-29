@@ -29,5 +29,7 @@ jobs:
       build-command: pnpm run build
       bundle-budget-command: node scripts/check-bundle-budget.mjs
       test-command: pnpm test
-      post-test-commands: pnpm run smoke
+      post-test-commands: |-
+        pnpm test:ecosystem:reliability
+        pnpm run smoke
       artifact-path: package.zip

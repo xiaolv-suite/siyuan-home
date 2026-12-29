@@ -887,6 +887,7 @@
   "wiz.featureRemindersTitle": "Get reminders",
   "wiz.featureRemindersBody": "Due dates collect on the overview and reminders screens.",
   "wiz.step": "STEP ${n} OF 2",
+  "wiz.progressLabel": "Setup progress",
   "wiz.s1Title": "Who lives at home?",
   "wiz.intro": "Xiaolv Butler keeps household details, documents, and due dates together, then turns dates into reminders. Choose your household first, then add records.",
   "wiz.s1Hint": "Choose the roles in your household to tailor module suggestions. After setup, add names, birthdays and sex in Members.",

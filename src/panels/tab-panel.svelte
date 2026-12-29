@@ -773,7 +773,7 @@
     </div>
 
     <!-- 移动端统一底部主导航 (4 项 ≥44px 触控目标：今日 / 常用台账 / 记一笔 / 台账库) -->
-    <nav class="lv-mobile-bottom-nav" aria-label={t("tab.title")}>
+    <nav class="lv-mobile-bottom-nav" role="tablist" aria-label={t("tab.title")}>
         {#each mobileNavItems as item (item.id)}
             {@const active = item.id !== "capture" && (screen === item.id || (screen === "study" && item.id === "ledger"))}
             <button

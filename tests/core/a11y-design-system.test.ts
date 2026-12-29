@@ -96,6 +96,23 @@ describe('Design System A11y & High-Contrast Contracts (Epoch 5)', () => {
     expect(tabPanelContent).toContain('lv-mobile-bottom-nav');
   });
 
+  it('移动端底部导航补齐 tablist 父级与本地化 aria-label（AXE-HOME-01）', () => {
+    const tabPanelPath = path.resolve(__dirname, '../../src/panels/tab-panel.svelte');
+    const tabPanelContent = fs.readFileSync(tabPanelPath, 'utf8');
+    expect(tabPanelContent).toMatch(/<nav[^>]*class="lv-mobile-bottom-nav"[^>]*role="tablist"[^>]*aria-label=\{t\("tab\.title"\)\}/);
+  });
+
+  it('引导进度条提供本地化 aria-label（AXE-HOME-02）', () => {
+    const onboardingPath = path.resolve(__dirname, '../../src/panels/onboarding.svelte');
+    const onboardingContent = fs.readFileSync(onboardingPath, 'utf8');
+    expect(onboardingContent).toMatch(/class="lv-wiz__progress-track"[^>]*role="progressbar"[^>]*aria-label=\{t\("wiz\.progressLabel"\)\}/);
+    for (const locale of ['zh-CN', 'en']) {
+      const dict = JSON.parse(fs.readFileSync(path.resolve(__dirname, `../../public/i18n/${locale}.json`), 'utf8'));
+      expect(typeof dict['wiz.progressLabel']).toBe('string');
+      expect(dict['wiz.progressLabel'].length).toBeGreaterThan(0);
+    }
+  });
+
   it('交互控件声明 touch-action: manipulation 消除触控设备 300ms 点击延迟', () => {
     expect(scssContent).toMatch(/touch-action:\s*manipulation;/);
   });

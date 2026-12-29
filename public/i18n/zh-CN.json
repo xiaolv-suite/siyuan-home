@@ -887,6 +887,7 @@
   "wiz.featureRemindersTitle": "提前提醒",
   "wiz.featureRemindersBody": "到期日会汇总到首页和提醒页，减少遗漏。",
   "wiz.step": "第 ${n} 步，共 2 步",
+  "wiz.progressLabel": "管家初始化进度",
   "wiz.s1Title": "先认识一下家里都有谁",
   "wiz.intro": "小驴管家把家庭资料、证件和到期事项放在一起管理，并自动生成提醒。先选家庭成员，再开始录入资料。",
   "wiz.s1Hint": "选择家中有哪些角色，用于推荐适合的模块；完成后可到「成员」页填写姓名、生日和性别。",

@@ -584,8 +584,8 @@
     .anniv-empty { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 30px 10px; color: var(--lv-tx-3, #8b857a); text-align: center; }
     .anniv-empty b { color: var(--lv-tx, #25241f); font-size: 13px; }
     .anniv-empty span { font-size: 12px; }
-    .anniv-overlay { position: fixed; inset: 0; z-index: var(--lv-z-drawer, 260); background: rgba(20, 20, 18, .34); display: flex; justify-content: flex-end; }
-    .anniv-detail { width: min(420px, 100vw); height: 100%; overflow-y: auto; background: var(--lv-surface, #fff); border-left: 1px solid var(--lv-line, #e5e1d8); padding: 18px; box-shadow: -10px 0 30px rgba(20, 20, 18, .16); }
+    .anniv-overlay { position: fixed; inset: 0; z-index: var(--lv-z-drawer, 260); background: var(--lv-overlay-scrim, rgba(20, 20, 18, .34)); display: flex; justify-content: flex-end; }
+    .anniv-detail { width: min(420px, 100vw); height: 100%; overflow-y: auto; background: var(--lv-surface, #fff); border-left: 1px solid var(--lv-line, #e5e1d8); padding: 18px; box-shadow: -10px 0 30px var(--lv-overlay-shadow, rgba(20, 20, 18, .16)); }
     .anniv-detail__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
     .anniv-detail__head h2 { margin: 0; font-size: 17px; color: var(--lv-tx, #25241f); }
     .anniv-detail__head p { margin: 2px 0 0; font-size: 12px; color: var(--lv-tx-3, #8b857a); }

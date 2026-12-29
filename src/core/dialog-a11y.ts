@@ -5,6 +5,7 @@
  * 3. 独立捕获 Escape 按键阻断式关闭弹窗（含中文 IME 合成守卫与思源悬浮菜单让路）
  * 4. 键盘 Tab / Shift+Tab 焦点环（接入通用 lv-focus-trap.ts，防止焦点泄露到底层界面）
  */
+import { isImeComposing } from "@/libs/core/lv-ime";
 import { createFocusTrap, type FocusTrapInstance } from "@/libs/lv-focus-trap";
 
 const FLOATING_MENU_PASSTHROUGH_SELECTOR = '.b3-menu, #commonMenu, .protyle-hint, [role="menu"]';
@@ -150,7 +151,7 @@ export function bindDialogA11y(options: DialogA11yOptions): { restoreFocus: () =
             finalizeClose(false);
             return;
         }
-        if (e.isComposing || e.keyCode === 229) return;
+        if (isImeComposing(e)) return;
         const activeEl = typeof document !== "undefined" ? (document.activeElement as Element | null) : null;
         if (isElementInFloatingMenu(e.target) || isElementInFloatingMenu(activeEl)) {
             return;

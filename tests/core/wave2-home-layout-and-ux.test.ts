@@ -35,7 +35,7 @@ describe("Wave 2 · 路A：小驴管家竖排挤字根治、快捷键、台账�
     it("2. tab-panel 补齐 G（含 PIN 校验保护）/ 1~5 / ? 工作台快捷键与输入态/IME 守卫", () => {
         const tabPanel = readSrc("src/panels/tab-panel.svelte");
         expect(tabPanel).toContain('const SCREEN_HOTKEYS: readonly ScreenId[] = ["overview", "reminders", "ledger", "members", "library"]');
-        expect(tabPanel).toContain("if (e.isComposing || e.keyCode === 229) return;");
+        expect(tabPanel).toContain("if (isImeComposing(e)) return;");
         expect(tabPanel).toMatch(/if\s*\(e\.key === "g" \|\| e\.key === "G"\)\s*\{[\s\S]*?toggleGuestMode\(\)/);
         expect(tabPanel).toMatch(/if\s*\(e\.key >= "1" && e\.key <= "5"\)/);
         expect(tabPanel).toMatch(/if\s*\(e\.key === "\?"\)\s*\{[\s\S]*?openShortcutHelp\(\)/);

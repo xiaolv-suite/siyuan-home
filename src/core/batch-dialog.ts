@@ -2,6 +2,7 @@
  * 表格行批量改派成员与存放位置弹窗（解耦抽取自 ledger.svelte，促进大文件瘦身）
  */
 
+import { isImeComposing } from "@/libs/core/lv-ime";
 import { formatUserKernelError } from "@/core/siyuan-transport";
 import { setCellResilient } from "./siyuan";
 import type { FamilyMember, DbRef } from "@/types";
@@ -256,7 +257,7 @@ export function openBatchLocationDialog(options: BatchLocationDialogOptions): vo
 
     if (inp) {
         inp.addEventListener("keydown", (e) => {
-            if (e.key === "Enter" && !e.isComposing) (dlg.element.querySelector("#lv-batch-loc-ok") as HTMLButtonElement)?.click();
+            if (e.key === "Enter" && !isImeComposing(e)) (dlg.element.querySelector("#lv-batch-loc-ok") as HTMLButtonElement)?.click();
         });
     }
 

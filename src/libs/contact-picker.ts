@@ -5,6 +5,7 @@
  * 按 state 分支降级（unavailable/not_ready/unsupported → 联系人不可用；rejected/unknown → 友好失败提示）。
  * 降级：人脉未装/未初始化/搜索失败各有提示；快照格式 `名称 [docId]`。
  */
+import { isImeComposing } from "@/libs/core/lv-ime";
 import { formatUserKernelError } from "@/core/siyuan-transport";
 import { Dialog } from "siyuan";
 import { localDateKey } from "@/core/hub/rule";
@@ -364,7 +365,7 @@ export function openContactPicker(
                 dlg.destroy();
             };
             rowEl.onclick = pick;
-            rowEl.onkeydown = (e: KeyboardEvent) => e.key === "Enter" && pick();
+            rowEl.onkeydown = (e: KeyboardEvent) => e.key === "Enter" && !isImeComposing(e) && pick();
             list.appendChild(rowEl);
         }
     };

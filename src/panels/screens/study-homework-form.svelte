@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { isImeComposing } from "@/libs/core/lv-ime";
     import { onMount, tick } from "svelte";
     import type { HomePluginLike } from "@/types/plugin";
     import { childLabel, listStudyChildren, resolveStudyChild } from "@/core/study/study-context";
@@ -338,7 +339,7 @@
 
     function onCellKeydown(event: KeyboardEvent) {
         if (handleStudyDialogKeydown(event, modalEl, close)) return;
-        if (event.key !== "Enter" || event.isComposing) return;
+        if (event.key !== "Enter" || isImeComposing(event)) return;
         const target = event.target as HTMLElement;
         if (!(target instanceof HTMLInputElement)) return;
         const cells = [...(formEl?.querySelectorAll<HTMLElement>("[data-hw-cell]") ?? [])]

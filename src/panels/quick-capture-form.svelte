@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { isImeComposing } from "@/libs/core/lv-ime";
     import { Dialog } from "siyuan";
     import { showMessage } from "@/libs/notice";
     import type { ColumnDef } from "@/core/schema";
@@ -106,7 +107,7 @@
     });
 
     function handleEnterSave(e: KeyboardEvent) {
-        if (e.key !== "Enter" || e.isComposing || e.keyCode === 229) return;
+        if (e.key !== "Enter" || isImeComposing(e)) return;
         if (e.ctrlKey || e.metaKey || e.altKey || saving) return;
         e.preventDefault();
         onSave(false);

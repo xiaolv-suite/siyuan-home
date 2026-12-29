@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { isImeComposing } from "@/libs/core/lv-ime";
     import { formatUserKernelError } from "@/core/siyuan-transport";
     import { showMessage } from "@/libs/notice";
     import { confirm } from "@/libs/dialog";
@@ -284,7 +285,7 @@ import { isLvHomeMobileViewport } from "@/core/dialog-a11y";
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div id="lv-member-editor" class="lv-card lv-member-editor" role="region" aria-labelledby="lv-member-editor-title" hidden={!editorOpen} onkeydown={(e: KeyboardEvent) => { if (e.isComposing || e.keyCode === 229) return; if (e.key === "Escape") { e.preventDefault(); cancelEdit(); } }}>
+<div id="lv-member-editor" class="lv-card lv-member-editor" role="region" aria-labelledby="lv-member-editor-title" hidden={!editorOpen} onkeydown={(e: KeyboardEvent) => { if (isImeComposing(e)) return; if (e.key === "Escape") { e.preventDefault(); cancelEdit(); } }}>
     <div class="lv-member-editor-head">
         <div>
             <h2 id="lv-member-editor-title">{editId ? t("members.editing") : t("add")}</h2>
@@ -298,7 +299,7 @@ import { isLvHomeMobileViewport } from "@/core/dialog-a11y";
             <input bind:this={nameInput} id="lv-member-name-input" type="text" class="b3-text-field" placeholder={t("members.name")} aria-label={t("members.name")} bind:value={name} disabled={memberSaving}
                 aria-invalid={nameError} aria-describedby={nameError ? "lv-member-name-error" : undefined}
                 oninput={() => { if (nameError) nameError = false; }}
-                onkeydown={(e: KeyboardEvent) => { if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) save(); }} />
+                onkeydown={(e: KeyboardEvent) => { if (e.key === "Enter" && !isImeComposing(e)) save(); }} />
             {#if suggestedNames.length > 0 && !editId}
                 <div class="lv-member-suggest-chips" aria-label={t("members.suggestAppellations")}>
                     {#each suggestedNames as sug (sug)}

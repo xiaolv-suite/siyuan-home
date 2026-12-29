@@ -32,6 +32,7 @@ import {
     type NotebookInfo,
 } from "./siyuan";
 import { assertBlockAcceptsWrite } from "./encrypted-notebook";
+import { mapConcurrent } from "@/libs/core/lv-concurrency";
 import {
     ensureXiaolvDiaryZone,
     findTodayDailyNoteProbe,
@@ -710,12 +711,20 @@ async function findConfirmedBlockInDiaryZone(
             if (parentId && zoneIds.has(parentId)) {
                 return { confirmed: true, zoneChildId: parentId, matchedBlockId: opts.blockId };
             }
-            for (let i = zoneChildren.length - 1; i >= 0; i--) {
-                const chId = String(zoneChildren[i].id || "");
-                if (!chId) continue;
-                const chDom = await transport.getBlockDOM(chId).catch(() => null);
-                if (chDom?.dom && chDom.dom.includes(`data-node-id="${opts.blockId}"`)) {
-                    return { confirmed: true, zoneChildId: chId, matchedBlockId: opts.blockId };
+            const reversedChildren = [...zoneChildren].reverse();
+            const childDoms = await mapConcurrent(
+                reversedChildren,
+                async (child) => {
+                    const chId = String(child.id || "");
+                    if (!chId) return null;
+                    const chDom = await transport.getBlockDOM(chId).catch(() => null);
+                    return { chId, chDom };
+                },
+                4,
+            );
+            for (const entry of childDoms) {
+                if (entry?.chDom?.dom && entry.chDom.dom.includes(`data-node-id="${opts.blockId}"`)) {
+                    return { confirmed: true, zoneChildId: entry.chId, matchedBlockId: opts.blockId };
                 }
             }
         }
@@ -723,23 +732,42 @@ async function findConfirmedBlockInDiaryZone(
 
     if (opts.eventId) {
         const liveByEvent = await findLiveBlocksByEventId(transport, opts.eventId).catch(() => []);
-        for (const row of liveByEvent) {
-            if (zoneIds.has(row.id)) {
-                return { confirmed: true, zoneChildId: row.id, matchedBlockId: row.id };
-            }
-            const rows = await transport
-                .sql(`SELECT parent_id FROM blocks WHERE id = '${escapeSqlLiteral(row.id)}' LIMIT 1`)
-                .catch(() => []);
-            const parentId = rows?.[0]?.parent_id ? String(rows[0].parent_id) : "";
-            if (parentId && zoneIds.has(parentId)) {
-                return { confirmed: true, zoneChildId: parentId, matchedBlockId: row.id };
-            }
-            for (let i = zoneChildren.length - 1; i >= 0; i--) {
-                const chId = String(zoneChildren[i].id || "");
-                if (!chId) continue;
-                const chDom = await transport.getBlockDOM(chId).catch(() => null);
-                if (chDom?.dom && (chDom.dom.includes(`data-node-id="${row.id}"`) || chDom.dom.includes(`custom-lv-event-id="${opts.eventId}"`))) {
-                    return { confirmed: true, zoneChildId: chId, matchedBlockId: row.id };
+        if (liveByEvent.length > 0) {
+            const reversedChildren = [...zoneChildren].reverse();
+            const [parentChecks, childDoms] = await Promise.all([
+                mapConcurrent(
+                    liveByEvent,
+                    async (row) => {
+                        if (zoneIds.has(row.id)) return { row, parentId: "" };
+                        const rows = await transport
+                            .sql(`SELECT parent_id FROM blocks WHERE id = '${escapeSqlLiteral(row.id)}' LIMIT 1`)
+                            .catch(() => []);
+                        return { row, parentId: rows?.[0]?.parent_id ? String(rows[0].parent_id) : "" };
+                    },
+                    4,
+                ),
+                mapConcurrent(
+                    reversedChildren,
+                    async (child) => {
+                        const chId = String(child.id || "");
+                        if (!chId) return null;
+                        const chDom = await transport.getBlockDOM(chId).catch(() => null);
+                        return { chId, chDom };
+                    },
+                    4,
+                ),
+            ]);
+            for (const { row, parentId } of parentChecks) {
+                if (zoneIds.has(row.id)) {
+                    return { confirmed: true, zoneChildId: row.id, matchedBlockId: row.id };
+                }
+                if (parentId && zoneIds.has(parentId)) {
+                    return { confirmed: true, zoneChildId: parentId, matchedBlockId: row.id };
+                }
+                for (const entry of childDoms) {
+                    if (entry?.chDom?.dom && (entry.chDom.dom.includes(`data-node-id="${row.id}"`) || entry.chDom.dom.includes(`custom-lv-event-id="${opts.eventId}"`))) {
+                        return { confirmed: true, zoneChildId: entry.chId, matchedBlockId: row.id };
+                    }
                 }
             }
         }
@@ -2008,25 +2036,40 @@ export async function findLiveBlocksByEventId(
         attrValue: eventId,
         pageSize: 50,
     });
-    const live: Array<{ id: string; content: string; dom: string; rootId?: string }> = [];
-    for (const row of candidates) {
-        const blockId = String(row.id || "");
-        if (!blockId) continue;
-        try {
-            const domRes = await transport.getBlockDOM(blockId);
-            if (domRes && domRes.id === blockId) {
-                live.push({
-                    id: blockId,
-                    content: extractLiveTextFromDom(domRes.dom) || String(row.content || ""),
-                    dom: domRes.dom,
-                    rootId: row.root_id ? String(row.root_id) : undefined,
-                });
+    const checked = await mapConcurrent(
+        candidates,
+        async (row): Promise<{ id: string; content: string; dom: string; rootId?: string } | null> => {
+            const blockId = String(row.id || "");
+            if (!blockId) return null;
+            try {
+                const domRes = await transport.getBlockDOM(blockId);
+                if (domRes && domRes.id === blockId) {
+                    return {
+                        id: blockId,
+                        content: extractLiveTextFromDom(domRes.dom) || String(row.content || ""),
+                        dom: domRes.dom,
+                        rootId: row.root_id ? String(row.root_id) : undefined,
+                    };
+                }
+            } catch {
+                // 实时 .sy 不存在：忽略 SQLite 异步索引延迟残留行
             }
-        } catch {
-            // 实时 .sy 不存在：忽略 SQLite 异步索引延迟残留行
-        }
-    }
-    return live;
+            return null;
+        },
+        4,
+    );
+    return checked.filter((item): item is { id: string; content: string; dom: string; rootId?: string } => Boolean(item));
+}
+
+async function readTombstoneCandidatesWithAttrs(
+    transport: SiyuanDiaryTransport,
+    liveRows: Array<{ id: string; content: string; dom: string; rootId?: string }>,
+): Promise<Array<{ row: { id: string; content: string; dom: string; rootId?: string }; rowAttrs: Record<string, string> }>> {
+    return mapConcurrent(
+        liveRows,
+        async (row) => ({ row, rowAttrs: (await transport.getBlockAttrs(row.id)) || {} }),
+        4,
+    );
 }
 
 export function buildRecordAttrs(rec: {
@@ -2307,8 +2350,7 @@ export async function reconcileDeviceShard(
             }
         } else if (rec.op === "tombstone") {
             const liveRows = await findLiveBlocksByEventId(transport, rec.eventId);
-            for (const row of liveRows) {
-                const rowAttrs = (await transport.getBlockAttrs(row.id)) || {};
+            for (const { row, rowAttrs } of await readTombstoneCandidatesWithAttrs(transport, liveRows)) {
                 const rowRev = Number(rowAttrs["custom-lv-revision"] || 0);
                 const currentTextHash = sha256Hex(row.content.trim());
                 if (
@@ -2852,8 +2894,7 @@ export async function scanAndReplayShardConflictCopies(
                     }
                 } else if (rec.op === "tombstone") {
                     const liveRows = await findLiveBlocksByEventId(transport, rec.eventId);
-                    for (const row of liveRows) {
-                        const rowAttrs = (await transport.getBlockAttrs(row.id)) || {};
+                    for (const { row, rowAttrs } of await readTombstoneCandidatesWithAttrs(transport, liveRows)) {
                         const rowRev = Number(rowAttrs["custom-lv-revision"] || 0);
                         const currentTextHash = sha256Hex(row.content.trim());
                         if (

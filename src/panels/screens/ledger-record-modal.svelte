@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { isImeComposing } from "@/libs/core/lv-ime";
     import { formatUserKernelError } from "@/core/siyuan-transport";
     import { RowIdentityPendingError } from "@/core/siyuan";
     import { showMessage, lvSurfaceStack } from "@/libs/notice";
@@ -560,7 +561,7 @@
     }
 
     function handleFieldEnter(event: KeyboardEvent) {
-        if (event.key !== "Enter" || event.isComposing || event.keyCode === 229) return;
+        if (event.key !== "Enter" || isImeComposing(event)) return;
         if (event.ctrlKey || event.metaKey || event.altKey) return;
         if (saving || identityPending || duplicateConfirmPending) return;
         event.preventDefault();
@@ -575,7 +576,7 @@
 
     function onNewRecordKeydown(event: KeyboardEvent) {
         if (!open) return;
-        if (event.isComposing || event.keyCode === 229) return;
+        if (isImeComposing(event)) return;
         if (duplicateConfirmPending || hasBlockingDialogAbove(modalEl)) return;
         if (event.key === "Tab") {
             if (saving) {

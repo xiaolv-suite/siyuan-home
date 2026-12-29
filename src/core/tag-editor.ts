@@ -4,6 +4,7 @@
  * 回车或分隔符（, ， 、 ; ；）提交、点击 chip 删除、IME 合成期 Enter 让路、去重去空。
  */
 
+import { isImeComposing } from "@/libs/core/lv-ime";
 import { optLabel } from "./format";
 
 const TAG_SEPARATOR = /[,，、;；]+/;
@@ -101,7 +102,7 @@ export function renderTagEditor(host: HTMLElement, options: TagEditorOptions): T
 
     input.addEventListener("keydown", (event: KeyboardEvent) => {
         /* IME 合成期让路：Enter 属确认选字，误触会以拼音半成品落库。 */
-        if (event.isComposing || event.keyCode === 229) return;
+        if (isImeComposing(event)) return;
         if (event.key === "Enter" || TAG_SEPARATOR_KEYS.has(event.key)) {
             event.preventDefault();
             commit();

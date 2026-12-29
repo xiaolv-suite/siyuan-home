@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { isImeComposing } from "@/libs/core/lv-ime";
     import { formatUserKernelError } from "@/core/siyuan-transport";
     import { onMount } from "svelte";
     import type { Component } from "svelte";
@@ -437,7 +438,7 @@
     const SCREEN_HOTKEYS: readonly ScreenId[] = ["overview", "reminders", "ledger", "members", "library"];
     $effect(() => {
         const onKey = (e: KeyboardEvent) => {
-            if (e.isComposing || e.keyCode === 229) return;
+            if (isImeComposing(e)) return;
             const el = e.target as HTMLElement | null;
             // 任意宿主弹窗、插件弹窗或生活检索打开时不响应快捷键，杜绝多层抢键与重复弹窗堆叠。
             // 2026-11-21 走查修复：移动宿主本身就是一个 .b3-dialog（b3-dialog--lvmobile），恒命中导致
@@ -455,7 +456,7 @@
             if (captureOpen) return;
             const inActiveHomePanel = Boolean(homeEl && homeEl.contains(el) && !homeEl.closest(".fn__none"));
             const isTypingEl = Boolean(el && (["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName) || el.isContentEditable || el.closest?.("[contenteditable='true']")));
-            if (!e.isComposing && e.keyCode !== 229 && !e.metaKey && !e.ctrlKey && !e.altKey && inActiveHomePanel && !isTypingEl) {
+            if (!isImeComposing(e) && !e.metaKey && !e.ctrlKey && !e.altKey && inActiveHomePanel && !isTypingEl) {
                 if (e.key === "g" || e.key === "G") {
                     e.preventDefault();
                     void toggleGuestMode();
@@ -477,7 +478,7 @@
                 }
             }
             if (e.key !== "n" && e.key !== "N") return;
-            if (e.isComposing || e.metaKey || e.ctrlKey || e.altKey) return;
+            if (isImeComposing(e) || e.metaKey || e.ctrlKey || e.altKey) return;
             // 严格限定焦点在小驴管家容器内且不在输入元素内才触发单键 N，绝不劫持思源其他区域或兄弟插件
             if (!homeEl || !homeEl.contains(el) || homeEl.closest(".fn__none")) return;
             if (el && (["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName) || el.isContentEditable || el.closest?.("[contenteditable='true']"))) return;

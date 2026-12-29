@@ -1,3 +1,4 @@
+import { isImeComposing } from "@/libs/core/lv-ime";
 import { formatUserKernelError } from "@/core/siyuan-transport";
 const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 /**
@@ -502,7 +503,7 @@ export async function renderRowLogSection(options: RenderRowLogSectionOptions): 
         inp.setAttribute("aria-label", f.placeholder || f.key);
         if (f.type === "date") inp.value = localDateKey(new Date());
         inp.onkeydown = (e: KeyboardEvent) => {
-            if (e.key === "Enter" && !e.isComposing) {
+            if (e.key === "Enter" && !isImeComposing(e)) {
                 e.preventDefault();
                 if (isGuestReadOnly || plugin?.runtime?.guestModeActive) {
                     showMessageFn(t("guest.writeBlocked"), 3500, "info");

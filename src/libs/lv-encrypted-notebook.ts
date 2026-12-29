@@ -708,3 +708,30 @@ export function getWorkspaceWriteBanner(input?: WorkspaceWriteBannerInput): Work
     const level: WorkspaceWriteBanner["level"] = reasons.includes("encrypted") || reasons.includes("read_only") ? "warning" : "info";
     return { show: true, level, text: `${parts.join("；")}。可改为只读浏览或换普通笔记本。`, reasons };
 }
+
+/* ---------- GH6：3.8 宿主能力受限提示（与各仓薄适配器同口径） ---------- */
+
+/**
+ * 仅读取宿主版本，不发起任何内核调用；3.8.x 返回 true，3.9+/3.80/4.x/空值返回 false。
+ * 各仓旧的 `isKernel38Host()` 薄适配器统一归位到本共享模块。
+ */
+export function isKernel38Host(): boolean {
+    const version = (globalThis as unknown as { siyuan?: { config?: { system?: { kernelVersion?: unknown } } } })
+        .siyuan?.config?.system?.kernelVersion;
+    return typeof version === "string" && /^3\.8(?:\.|$)/.test(version.trim());
+}
+
+/**
+ * 工作区写入横幅 + 3.8 降级提示。
+ * `degradedText` 由调用方从 i18n 取；只在「降级」是唯一原因时替换共享实现的中文兜底文案，
+ * 其余原因（加密本 / 只读 / 发布态）原样返回，3.9 及以上不显示。
+ */
+export function kernel38WriteBanner(
+    input: Omit<WorkspaceWriteBannerInput, "degraded38">,
+    degradedText: string,
+): WorkspaceWriteBanner {
+    const banner = getWorkspaceWriteBanner({ ...input, degraded38: isKernel38Host() });
+    return banner.reasons.length === 1 && banner.reasons[0] === "degraded_3_8"
+        ? { ...banner, text: degradedText }
+        : banner;
+}

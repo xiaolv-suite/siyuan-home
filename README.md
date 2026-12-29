@@ -8,10 +8,10 @@
 
 家庭私有资料沉淀 · 成员中心视角 · 客观规则衍生提醒 · 闭环业务办理
 
-**当前版本：v2026.12.60** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
+**当前版本：v2026.12.61** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.60-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.61-blue)](./CHANGELOG.md)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/官网文档-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License: MIT](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -26,19 +26,20 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.60 · Wave 2 统一底座、错误可读化与共享原语接入）
+## 🚀 本次更新要点（v2026.12.61 · Wave 3 架构治本：diary-envelope 五域拆分、附件与 PDF 安全、确定性打包）
 
-> 本版为 2026.12.60 统一发版之管家仓：同步 Wave 2 Stage B 共享 lv-kit（36 项 lock，含 6 个新 core 原语）；用户可见报错统一走 `sanitizeLvUserError` 可读脱敏；引导建库新增分步进度与取消；接入共享 IME/农历/并发原语并收敛硬编码色值；原样同步新版 `check-redlines.mjs`。不改用户 Markdown、桌面 1440×900 布局与预算 JSON。
+> 本版为 2026.12.61 统一发版之管家仓：承接 Wave 2 后全部改动，将 diary-envelope 巨石拆为五域门面并停用 rowlog 旧日记追写旁路；统一全域附件限额与 PDF 预览安全 URL；同步 Wave 3 Stage B lv-kit（42 项 lock 与 6 个新 core 原语）；修复 CalVer 确定性 zip mtime，使 2026.12.61 条目留在发版当月而不跨年。不改用户 Markdown、桌面 1440×900 布局、预算 JSON 与 lv-kit 托管文件。
 
-- **错误可读翻译（T-W2-07）**：用户可见错误统一走 `lv-notice-kit` 的 `sanitizeLvUserError`，脱敏凭据/PII 并清理内核路由/code；引导建库过程显示当前步骤、支持取消且失败保留重试入口。
-- **Stage B 共享底座（generated=36）**：同步 `lv-notice-kit` / `ecosystem-bridge-kit` / `lv-encrypted-notebook` / 共享校验回归与发布分包投影；新增 `lv-concurrency`、`lv-ime`、`lv-kernel-readonly`、`lv-lunar`、`lv-storage-layers`、`lv-sync-safe-persist` 6 个 core 原语，ABI 210。
-- **共享原语接入（T-W2-13/14/16/17）**：接入共享 IME 组合态守卫、农历换算与并发热路径，收敛界面硬编码色值到语义 token。
-- **门禁与元数据**：原样同步新版 `check-redlines.mjs`（不抬基线）；保持 `readme.default=README.md`、MCP/中英文高频关键词与发布溯源配置。
-- **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm verify:loader`、`pnpm smoke`、`node scripts/check-redlines.mjs` exit 0、`pnpm test:ecosystem:reliability` 81/81 与 bazaar preflight/bazaar-check 结果见 `docs/CURRENT-STATUS.md`；发布资产以 `v2026.12.60` tag CI Release 为准。
-
+- **diary-envelope 五域拆分（T-W3-06）**：`src/core/diary-envelope.ts` 3,595 行巨石拆为 `diary-envelope/` 下 `types` / `transport` / `outbox` / `reconcile` / `events` 五域模块，原文件仅保留兼容门面，原导出 100% 兼容且域内私有助手不外泄；保留静态契约锚点，同步 home-chunks 宿主注册表与 rev。
+- **停用 rowlog 旁路与日期口径统一**：`setRowLogSyncHook` 停用 rowlog 写盘后旧日记追写旁路（消除与日记信封双写/漂移），仅保留车辆台账动态 SQL 文档区块同步；`normalizeValidDate` 改用共享 `localDateKey` 统一本地日期。
+- **附件限额与 PDF 预览安全（T-W3-06）**：`assets.ts` 统一全域附件限额（单文件 10 MB、单字段 20 个、车辆照片维持 5 MB 更严限制），`validateAttachmentFiles` 统一类型/大小/数量拒绝原因并接入附件抽屉、台账附件与快速记录表单；PDF 仅同源本地 `/assets/` 可预览，`pdfPreviewHref` 关闭内置工具栏/导航面（`#toolbar=0&navpanes=0&view=FitH`）并加 `referrerpolicy=no-referrer`，未知类型不提供预览。
+- **Stage B 与确定性打包（T-W3-03）**：同步 Wave 3 lv-kit 42 项 lock 与 6 个新 core 原语（`lv-async-scope` / `lv-batch-write` / `lv-boundary-schema` / `lv-bounded-log` / `lv-host-readonly` / `lv-window-bus`）、`lv-notice-kit` 与 `lv-kit-compass` 瘦身；切换确定性 package.zip（`SOURCE_DATE_EPOCH` 优先，CalVer 兜底）。
+- **CalVer zip mtime 修复**：`vite.config.ts` 将 CalVer 第三段视为发版序号，超出当月天数时锚定当月最后一日 12:00Z 并按 DOS 2 秒精度单调递增（2026.12.61 → 2026-12-31 12:01Z），不再跨年溢出到 2027-01。
+- **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm verify:loader`、`pnpm smoke`、`node scripts/check-redlines.mjs` exit 0、`pnpm test:ecosystem:reliability` 81/81 与 bazaar preflight/bazaar-check 结果见 `docs/CURRENT-STATUS.md` 与 `CHANGELOG.md`；发布资产以 `v2026.12.61` tag CI Release 为准。
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
 
+- **v2026.12.60**：Wave 2 统一底座（Stage B lv-kit 36 项 lock/6 个新 core 原语）、用户可见错误统一 `sanitizeLvUserError` 可读脱敏、引导建库分步进度与取消、共享 IME/农历/并发原语接入与硬编码色值收敛。
 - **v2026.12.57**：日记坏分片 `DiaryCorruptError` 隔离与设置页导出、AV `setCell` 乐观锁冲突弹窗、3 处 XSS 修复、导入前备份 fail-closed 回读、成员生日本地 `localDateKey`、13 个 `planned` 模块默认折叠、Wave 1b 共享 lv-kit/`check-redlines.mjs`/CI 对齐。
 - **v2026.12.56**：ICS 孤立 CR 转义 + 农历 2100 尾部（2101-01-01..28）换算 + 移动底栏 `role="tablist"` / 引导进度条可访问名称。
 - **v2026.12.55**：2026.12.55 管家补发：合并 12.54 未发布内容（Dependabot / Svelte 5.63 运行时初始化适配、H-01/H-02 状态表修正）并修复发布夹具 DOM 桩与 verify-loader。

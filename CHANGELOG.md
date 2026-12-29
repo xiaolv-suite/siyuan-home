@@ -1,3 +1,17 @@
+## v2026.12.61 - 2026-12-30
+
+### 2026.12.61 管家：Wave 3 diary-envelope 五域拆分、附件与 PDF 安全、Stage B 与确定性打包
+
+> 承接 `v2026.12.60`。本版为 2026.12.61 统一发版之管家仓：汇总 Wave 2 后至 `ba9bce12` 的全部改动——将 `diary-envelope.ts` 巨石拆为五域门面并停用 rowlog 写盘后的旧日记追写旁路；统一全域附件限额与 PDF 预览安全 URL；同步 Wave 3 Stage B lv-kit（42 项 lock 与 6 个新 core 原语）；修复 CalVer 确定性 zip mtime，使 2026.12.61 条目留在发版当月。不改用户 Markdown、桌面 1440×900 布局、预算 JSON 与 lv-kit 托管文件。
+
+- **diary-envelope 五域拆分（T-W3-06）**：`src/core/diary-envelope.ts` 3,595 行拆为 `src/core/diary-envelope/{types,transport,outbox,reconcile,events}.ts`；原文件保留兼容门面与静态契约锚点，原导出 100% 兼容、域内私有助手不外泄；同步 `scripts/home-chunks.manifest.json` 与 `chunk-revs.generated.ts`。
+- **停用 rowlog 旁路与日期口径统一**：`doc-sync.ts` 的 `setRowLogSyncHook` 停用旧日记追写旁路，仅保留车辆台账动态 SQL 文档区块同步；`normalizeValidDate` 改用共享 `localDateKey`。
+- **附件限额与 PDF 预览安全（T-W3-06）**：`assets.ts` 统一全域附件限额（单文件 10 MB、单字段 20 个、车辆照片 5 MB），`validateAttachmentFiles` 统一类型/大小/数量拒绝原因并接入 `attachment-drawer.ts`、`ledger-record-attachments.svelte`、`quick-capture-form.svelte`；PDF 仅同源本地 `/assets/` 可预览，`pdfPreviewHref` 关闭内置工具栏/导航面并加 `referrerpolicy=no-referrer`，未知类型不提供预览。
+- **Stage B 与确定性打包（T-W3-03）**：同步 Wave 3 lv-kit 42 项 lock 与 `lv-async-scope` / `lv-batch-write` / `lv-boundary-schema` / `lv-bounded-log` / `lv-host-readonly` / `lv-window-bus` 6 个新 core 原语，`lv-notice-kit` 与 `lv-kit-compass` 瘦身；切换确定性 package.zip（`SOURCE_DATE_EPOCH` 优先，CalVer 兜底）。
+- **CalVer zip mtime 修复**：`vite.config.ts` 按发版序号处理 CalVer 第三段，超出当月天数时锚定当月最后一日 12:00Z 并按 DOS 2 秒精度单调递增（2026.12.61 → 2026-12-31 12:01Z），不跨年溢出到 2027-01。
+- **本地构建（2026-12-30，Windows，v2026.12.61 发版准备）**：`dist/index.js` 1911051 B（gzip 601300 B，ratchet 上限 656642 B 余 55342 B，hard 700000 B 余 98700 B）、`dist/index.css` 423202 B、`dist/kernel.js` 44890 B、`dist/plugin.json` 2833 B（version 2026.12.61）、`package.zip` 2074819 B / SHA-256 `3fc601e61b3502b558e9a986fabd9e874737e88a33e67b63c2352fc77d87ab49`（本地 Windows 快照留档；tracked `package.zip.sha256` 未改，entries=32，条目 mtime 2026-12-31 12:01 不跨年）；`scripts/home-chunks.manifest.json` 与 `src/core/home-chunks/chunk-revs.generated.ts` 已回填 2026.12.61 chunk rev；`pnpm check` PASS（tsc 双配置 + svelte-check 0 errors / 193 warnings + i18n 3278 keys aligned + `metadata OK: siyuan-home v2026.12.61` + audit 0）、`pnpm build` PASS、`pnpm check:bundle` PASS（601300 ≤ 656642）、全量 `pnpm test` 359 passed / 1 skipped files、2625 passed / 1 skipped tests、`pnpm test:ecosystem:reliability` 81/81、`node scripts/check-redlines.mjs` exit 0、`pnpm verify:loader`、`pnpm smoke`、`bazaar-release-preflight --tag v2026.12.61`（BAZAAR_PREFLIGHT_OK，listed=2026.12.60，zip=2074819B）与 devkit `bazaar-check --version 2026.12.61`（BAZAAR_GATE_OK，issues=0，entries=32）通过。
+- **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm verify:loader`、`pnpm smoke`、`node scripts/check-redlines.mjs` exit 0、`pnpm test:ecosystem:reliability` 81/81、`bazaar-release-preflight --tag v2026.12.61` 与 devkit `bazaar-check --version 2026.12.61` 结果见 `docs/CURRENT-STATUS.md`；发布资产以 `v2026.12.61` tag CI Release 为准。
+
 ## v2026.12.60 - 2026-12-29
 
 ### 2026.12.60 管家：Wave 2 统一底座、错误可读化与共享原语接入

@@ -11,6 +11,7 @@ import type {
 } from "@/types";
 import type { ContactsPerson, ContactsUpcomingAnniversary } from "@/libs/ecosystem-bridge-kit";
 import { nextLunarAnniversarySync } from "@/core/hub/lunar-lazy";
+import { localDateKey } from "@/core/hub/rule";
 
 export type AnniversaryGroup = AnniversaryRelation;
 export type AnniversarySource = "member" | "family" | "contact";
@@ -114,7 +115,7 @@ export function dedupeAnniversaryEntries(entries: readonly AnniversaryEntry[]): 
 }
 
 function dateKey(date: Date): string {
-    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    return localDateKey(date);
 }
 
 function daysBetween(from: Date, to: Date): number {

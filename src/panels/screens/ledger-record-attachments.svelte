@@ -10,7 +10,7 @@
     import { showMessage } from "@/libs/notice";
     import { confirm } from "@/libs/dialog";
     import { setCellResilient } from "@/core/siyuan";
-    import { assetHref, isImageAsset } from "@/core/assets";
+    import { assetHref, isImageAsset, validateAttachmentFiles, attachmentRejectMessageKey, VEHICLE_PHOTO_MAX_BYTES, ATTACHMENT_MAX_COUNT } from "@/core/assets";
     import { capturePhotoFromDevice, preparePhotoFile } from "@/core/camera-capture";
     import { openNativeAssetPicker } from "@/libs/lv-notice-kit";
     import UiIcon from "@/ui/icon.svelte";
@@ -58,9 +58,20 @@
     export function setCertificateFiles(key: string, files: File[]) {
         const vehiclePhoto = active === "vehicles" && key === "attachments";
         if (vehiclePhoto) {
-            const invalid = files.filter((file) => !file.type.startsWith("image/") || file.size > 5 * 1024 * 1024);
-            if (invalid.length) showMessage(t("vehicle.photoInvalid"), 4500, "error");
-            files = files.filter((file) => file.type.startsWith("image/") && file.size <= 5 * 1024 * 1024).slice(0, 1);
+            const checked = validateAttachmentFiles(files, {
+                imagesOnly: true,
+                maxCount: 1,
+                maxFileBytes: VEHICLE_PHOTO_MAX_BYTES,
+            });
+            if (checked.rejected.length) showMessage(t("vehicle.photoInvalid"), 4500, "error");
+            files = checked.accepted;
+        } else {
+            const existingCount = (certificateFiles[key]?.length ?? 0) + (uploadedCertificateFiles[key]?.length ?? 0);
+            const checked = validateAttachmentFiles(files, {existingCount});
+            if (checked.rejected.length) {
+                showMessage(t("ledger.uploadFailed").replace("${msg}", t(attachmentRejectMessageKey(checked.rejected[0]!.reason))), 5000, "error");
+            }
+            files = checked.accepted;
         }
         const previous = certificateFiles[key] ?? [];
         const seen = new Set(previous.map(fileFingerprint));
@@ -217,10 +228,15 @@
                                     const cleanPath = res.path.trim();
                                     const assetName = cleanPath.replace(/^.*[\\/]/, "") || "asset";
                                     const current = uploadedCertificateFiles[target.key] ?? [];
-                                    uploadedCertificateFiles = {
-                                        ...uploadedCertificateFiles,
-                                        [target.key]: [...current, { name: assetName, content: cleanPath }]
-                                    };
+                                    const totalCount = current.length + (certificateFiles[target.key]?.length ?? 0);
+                                    if (totalCount >= ATTACHMENT_MAX_COUNT) {
+                                        showMessage(t("ledger.uploadFailed").replace("${msg}", t("attachment.rejectedCount")), 5000, "error");
+                                    } else {
+                                        uploadedCertificateFiles = {
+                                            ...uploadedCertificateFiles,
+                                            [target.key]: [...current, { name: assetName, content: cleanPath }]
+                                        };
+                                    }
                                 }
                             }}
                         ><UiIcon name="link" size={12} /> <span>{t("ledger.pickExistingAsset")}</span></button>

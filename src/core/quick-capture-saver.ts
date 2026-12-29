@@ -8,6 +8,7 @@ import { captureCellValue, getCaptureAssetFields, validateCaptureInput } from "@
 import { validateMemberAvLinks } from "@/core/members";
 import { parseRelationFormIDs, validateSelfRelationTargets } from "@/core/relation-guard";
 import { preparePhotoFile } from "@/core/camera-capture";
+import { validateAttachmentFiles, attachmentRejectMessageKey, ATTACHMENT_MAX_COUNT } from "@/core/assets";
 import { SCHEMA_CATALOG } from "@/core/schema-catalog";
 import type { ColumnDef } from "@/core/schema";
 
@@ -265,9 +266,16 @@ export async function executeQuickCaptureSave(options: ExecuteQuickCaptureSaveOp
         for (const af of assetCols) {
             const rawList = values[af.key];
             if (!Array.isArray(rawList) || rawList.length === 0) continue;
+            if (rawList.length > ATTACHMENT_MAX_COUNT) {
+                throw new Error(t("ledger.uploadFailed").replace("${msg}", t("attachment.rejectedCount")));
+            }
             const mAsset: Array<{ name: string; content: string }> = [];
             for (const item of rawList) {
                 if (typeof File !== "undefined" && item instanceof File) {
+                    const checked = validateAttachmentFiles([item], {maxCount: 1});
+                    if (checked.rejected.length > 0) {
+                        throw new Error(t("ledger.uploadFailed").replace("${msg}", t(attachmentRejectMessageKey(checked.rejected[0]!.reason))));
+                    }
                     const prepared = await preparePhotoFile(item);
                     const uploaded = await uploadAsset(prepared, "/assets/siyuan-home/", {
                         idempotencyKey: `${saveOperationKey}:asset:${af.key}:${prepared.name}:${prepared.size}`,

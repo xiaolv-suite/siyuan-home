@@ -106,8 +106,7 @@ function normalizeValidDate(raw: unknown, fallbackAt?: unknown): string {
             if (/^\d{4}-\d{2}-\d{2}$/.test(slice)) return slice;
         }
     }
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    return localDateKey(new Date());
 }
 
 /**
@@ -1532,51 +1531,32 @@ export async function cleanupLegacyJournalDocs(plugin: any): Promise<{ cleanedCo
     return { cleanedCount };
 }
 
-// 注册 rowlog 写盘后的自动同步钩子（v4：彻底关闭旧 doc-sync 尾部追写，仅对未直接落盘日记信封的兼容条目增量写入）
+// v4 治本：停用 rowlog 写盘后的旧日记追写旁路（历史上会按差量再写一次今日日记，易与日记信封双写/漂移）。
+// 仅保留车辆台账动态 SQL 文档区块的同步；兼容读取路径（autoHealMemosFromDailyNote / appendRecentRowLogToDailyNote 显式调用）仍保留。
 setRowLogSyncHook(async (plugin, next, previous) => {
-    if (previous) {
-        const countEntries = (log?: RowLog): number => {
-            if (!log) return 0;
-            let sum = 0;
-            for (const v of Object.values(log)) {
-                if (Array.isArray(v)) sum += v.length;
-            }
-            return sum;
-        };
-        const countTotal = (logs: RowLogs): number => {
-            let sum = 0;
-            for (const log of Object.values(logs)) sum += countEntries(log);
-            return sum;
-        };
-        const currentCount = countTotal(previous);
-        const nextCount = countTotal(next);
-        if (nextCount > currentCount) {
-            for (const [key, val] of Object.entries(next)) {
-                const prevVal = previous[key];
-                if (!prevVal || countEntries(val) > countEntries(prevVal)) {
-                    const avId = key.split("|")[0];
-                    const matchedMod = Object.entries((plugin as any).settings?.dbRefs ?? {}).find(([, ref]: any) => ref?.avId === avId)?.[0];
-                    if (matchedMod === "vehicles") {
-                        await syncModuleDocSection(plugin, "vehicles", next).catch(() => undefined);
-                    }
-                    // 若新增条目已由 quick-event-saver / diary-envelope 直接写入当日日记，绝不重复双写
-                    let alreadyWrittenToDiary = false;
-                    for (const kind of ALL_LOG_KINDS) {
-                        const nextList = (val[kind] as Array<Record<string, unknown>> | undefined) ?? [];
-                        const prevList = (prevVal?.[kind] as Array<Record<string, unknown>> | undefined) ?? [];
-                        if (nextList.length > prevList.length) {
-                            const newest = nextList[nextList.length - 1];
-                            if (newest && typeof newest.diaryEventId === "string" && newest.diaryEventId) {
-                                alreadyWrittenToDiary = true;
-                            }
-                        }
-                    }
-                    if (alreadyWrittenToDiary) continue;
-                    if (matchedMod) {
-                        await appendRecentRowLogToDailyNote(plugin, matchedMod, next).catch(() => undefined);
-                    }
-                }
-            }
+    if (!previous) return;
+    const countEntries = (log?: RowLog): number => {
+        if (!log) return 0;
+        let sum = 0;
+        for (const v of Object.values(log)) {
+            if (Array.isArray(v)) sum += v.length;
         }
+        return sum;
+    };
+    const countTotal = (logs: RowLogs): number => {
+        let sum = 0;
+        for (const log of Object.values(logs)) sum += countEntries(log);
+        return sum;
+    };
+    if (countTotal(next) <= countTotal(previous)) return;
+    const touchedVehicles = Object.entries(next).some(([key, val]) => {
+        const prevVal = previous[key];
+        if (prevVal && countEntries(val) <= countEntries(prevVal)) return false;
+        const avId = key.split("|")[0];
+        const matchedMod = Object.entries((plugin as any).settings?.dbRefs ?? {}).find(([, ref]: any) => ref?.avId === avId)?.[0];
+        return matchedMod === "vehicles";
+    });
+    if (touchedVehicles) {
+        await syncModuleDocSection(plugin, "vehicles", next).catch(() => undefined);
     }
 });

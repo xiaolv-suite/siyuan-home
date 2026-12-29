@@ -12,6 +12,7 @@ import { validateMemberAvLinks } from "./members";
 import { parseRelationFormIDs, validateSelfRelationTargets } from "./relation-guard";
 import { selectCellValue, normalizeSelectValue } from "./avcell";
 import { smartExtractFieldsFromTitle } from "./block-capture";
+import { validateAttachmentFiles, attachmentRejectMessageKey } from "./assets";
 
 export function fileFingerprint(file: { name: string; size: number; lastModified?: number }): string {
     return `${file.name}:${file.size}:${file.lastModified ?? 0}`;
@@ -325,12 +326,19 @@ export async function executeLedgerRecordSave(options: SaveLedgerRecordOptions):
         for (const target of quickAssetCols) {
             const previous = nextUploadedFiles[target.key] ?? [];
             const uploaded = [...previous];
-            const failedFiles: File[] = [];
             if (!cols[target.key]) {
+                const checked = validateAttachmentFiles(nextCertificateFiles[target.key] ?? [], {existingCount: previous.length});
                 failed.push(t(`field.${target.key}`));
+                nextCertificateFiles[target.key] = checked.rejected.map((r) => r.file);
                 continue;
             }
-            for (const file of nextCertificateFiles[target.key] ?? []) {
+            const checked = validateAttachmentFiles(nextCertificateFiles[target.key] ?? [], {existingCount: previous.length});
+            const failedFiles: File[] = checked.rejected.map((r) => r.file);
+            if (checked.rejected.length > 0) {
+                const reason = t(attachmentRejectMessageKey(checked.rejected[0]!.reason));
+                failed.push(`${t(`field.${target.key}`)}: ${reason}`);
+            }
+            for (const file of checked.accepted) {
                 try {
                     const { uploadAsset } = await import("./siyuan");
                     const { name, path } = await uploadAsset(file, "/assets/siyuan-home/", {

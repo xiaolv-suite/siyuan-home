@@ -33,8 +33,22 @@ console.log("buildTarget=>", buildTarget);
 function resolveReleaseZipMtime(): Date {
     const envEpoch = Number.parseInt(process.env.SOURCE_DATE_EPOCH || "", 10);
     if (Number.isFinite(envEpoch) && envEpoch > 0) return new Date(envEpoch * 1000);
-    const calver = /^(\d{4})\.(\d{1,2})\.(\d{1,2})(?:$|[.-])/.exec(String(pluginManifest.version || ""));
-    if (calver) return new Date(Date.UTC(Number(calver[1]), Number(calver[2]) - 1, Number(calver[3]), 12, 0, 0));
+    const calver = /^(\d{4})\.(\d{1,2})\.(\d{1,3})(?:$|[.-])/.exec(String(pluginManifest.version || ""));
+    if (calver) {
+        const year = Number(calver[1]);
+        const month = Number(calver[2]);
+        const patch = Number(calver[3]);
+        if (year >= 2000 && month >= 1 && month <= 12 && patch >= 0) {
+            const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+            if (patch <= lastDay) {
+                return new Date(Date.UTC(year, month - 1, Math.max(1, patch), 12, 0, 0));
+            }
+            // 三段 CalVer 的第三段是构建序号，可能超过当月天数（如 2026.12.60）：
+            // 锚定当月最后一日 12:00Z，并按 DOS 2 秒精度单调递增，绝不跨月溢出到次年。
+            const extraSeconds = (patch - lastDay) * 2;
+            return new Date(Date.UTC(year, month - 1, lastDay, 12, 0, 0) + extraSeconds * 1000);
+        }
+    }
     return new Date(Date.UTC(2026, 0, 1, 12, 0, 0));
 }
 const RELEASE_ZIP_MTIME = resolveReleaseZipMtime();

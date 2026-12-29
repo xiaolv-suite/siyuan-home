@@ -1,3 +1,16 @@
+# v2026.12.61 · 小驴管家：Wave 3 diary-envelope 五域拆分、附件与 PDF 安全、Stage B 与确定性打包（发版说明草稿）
+
+> **说明（2026-12-30）**：本节为 v2026.12.61 发版准备记录（未发布）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.60 及更早发布记录保留在下文。
+
+## 本版摘要
+
+- **T-W3-06 diary-envelope 五域拆解**：3,595 行巨石拆为 `types` / `transport` / `outbox` / `reconcile` / `events` 五域模块，原导出 100% 兼容并保留静态契约锚点。
+- **停用 rowlog 旧日记追写旁路**：`setRowLogSyncHook` 仅保留车辆台账动态 SQL 文档区块同步，消除与日记信封双写/漂移；`normalizeValidDate` 统一 `localDateKey`。
+- **附件限额与 PDF 预览安全**：全域限额单文件 10 MB / 单字段 20 个 / 车辆照片 5 MB；PDF 仅同源本地 `/assets/` 可预览并关闭工具栏/导航面 + `no-referrer`。
+- **T-W3-03 Stage B 与确定性打包**：同步 Wave 3 lv-kit 42 项 lock、6 个新 core 原语与 `check-redlines`/`important-baseline` 基线；切换确定性 package.zip，修复 CalVer mtime 不跨年（2026.12.61 → 2026-12-31 12:01Z）。
+- 保持 `readme.default=README.md`、单 `<details>` 折叠历史；不改用户 Markdown、桌面 1440×900 布局、预算 JSON、tracked `package.zip.sha256` 与 lv-kit 托管文件。
+- 本地验证与构建实测见 `docs/CURRENT-STATUS.md` 与 `CHANGELOG.md` 顶部；发布资产以 `v2026.12.61` tag CI Release 为准。
+
 # v2026.12.60 · 小驴管家：Wave 2 统一底座、错误可读化与共享原语接入（发版说明草稿）
 
 > **说明（2026-12-29）**：本节为 v2026.12.60 发布记录（已发布 GitHub Release，release id `502704953`，published `2026-12-29T16:47:10Z`）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.57 及更早发布记录保留在下文。

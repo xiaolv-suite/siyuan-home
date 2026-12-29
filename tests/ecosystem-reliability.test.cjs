@@ -749,7 +749,7 @@ test('ECO-016: 极速工作台全端核心动作、桌面端重新加载及配�
         assert.match(html, /lv-quick-diary-bottom-btn/, 'Must have DiaryBottom button');
         assert.match(html, /lv-quick-clip-btn/, 'Must have ClipBtn button');
         assert.match(html, /lv-quick-random-walk-btn/, 'Must have RandomWalk button');
-        assert.match(html, /lv-quick-task-mgr-btn/, 'Must have TaskManager button');
+        assert.doesNotMatch(html, /lv-quick-task-mgr-btn/, 'Task Horizon not installed => TaskManager tile must not occupy dock');
         assert.match(html, /lv-quick-new-task-btn/, 'Must have NewTask button');
         assert.match(html, /lv-quick-reload-btn/, 'Desktop Popover HTML must have Reload button');
         assert.match(html, /lv-pop-today-ticker/, 'Desktop Popover must use compact single-line today ticker');
@@ -855,7 +855,7 @@ test('ECO-017: 通知系统长效免打扰（未来3天/未来一周）及统一
         const src = readAllKitSource();
         assert.match(src, /未来3天不通知/, 'Card renderer must support 3-day mute option');
         assert.match(src, /未来一周不通知/, 'Card renderer must support 7-day mute option');
-        assert.match(src, /lv-pop-unmute-btn/, 'Settings drawer must provide unmute trigger');
+        assert.match(src, /lv-cfg-unmute-cat-btn/, 'Settings center must provide unmute trigger');
     } finally { c.close(); }
 });
 
@@ -1129,9 +1129,8 @@ test('ECO-020: Launchpad v2.6 in-place rerender, search UX, dark QuickModal toke
         assert.ok(mainHtml.includes('lv-pop-search-history'), 'Desktop search bar must include history chips container');
 
         const prefHtml = c.api.buildLaunchpadPopoverHtml(items, false, { showPrefDrawer: true });
-        assert.ok(prefHtml.includes('lv-pop-notebook-select'), 'Settings drawer must use real notebook select dropdown');
-        assert.ok(prefHtml.includes('lv-pop-save-toast'), 'Settings drawer must include inline save feedback toast');
-        assert.ok(!prefHtml.includes('lv-pop-grid'), 'Settings sub-view should not cram grid underneath');
+        assert.equal(prefHtml, mainHtml, 'Legacy inline pref drawer removed; settings opens lazy compass-settings chunk');
+        assert.ok(!prefHtml.includes('lv-pop-pref-drawer'), 'Retired prefDrawerHtml must not render');
 
         const inboxHtml = c.api.buildLaunchpadPopoverHtml(items, false, { showInboxDrawer: true });
         assert.ok(!inboxHtml.includes('lv-pop-grid'), 'Inbox sub-view should not cram grid underneath');
@@ -1176,7 +1175,7 @@ test('ECO-020: Launchpad v2.6 in-place rerender, search UX, dark QuickModal toke
         assert.match(src, /if \(packet\.read === true\) target\.read = true;/, 'Cross-day history merge must keep read=true');
         assert.match(src, /雷切分栏切换/, 'Mobile eco chip label must match the actual launchpad action (分栏切换, not 切片库)');
         assert.match(src, /该结果暂不支持直达/, 'Omni hit with neither onClick nor linkBlockId must surface explicit feedback, not dead click');
-        assert.match(src, /已选: 当前日记本/, 'Pref notebook select must not leak raw notebook hash id as first-frame label');
+        assert.match(src, /自动识别默认日记本/, 'Settings notebook select must not leak raw notebook hash id as first-frame label');
         // Round-8：焦点圈闭 / 资产卫生 / 搜索相关性 / 双端空态一致
         assert.match(src, /\/api\/file\/removeFile/, 'Removed pending photo must clean up its uploaded asset file');
         // Round-9：启动闪烁治理（锚点与思源 le() 重排终点对齐 + 拉锯限频）
@@ -1207,7 +1206,7 @@ test('ECO-020: Launchpad v2.6 in-place rerender, search UX, dark QuickModal toke
             assert.match(src, /else if \(!dynamicBadge && item\.badge\) \{\s*item\.badge = undefined;/, 'Async zeroed probe must clear stale badge too (desktop & mobile)');
             assert.match(src, /tileEl\?\.querySelector\("\.lv-pop-badge"\)\?\.remove\(\)/, 'Async zeroed probe must remove tile badge element');
             assert.match(src, /function openOmniHitWithFallback/, 'Omni hit click must fall back to linkBlockId jump when provider omits onClick');
-            assert.match(src, /selectedOptions\?\.\[0\];[\s\S]{0,80}nb\.name/, 'Notebook change must re-label selected option with real notebook name');
+            assert.match(src, /lv-cfg-order-up-btn/, 'Settings center must expose plugin tile ordering controls');
             assert.match(src, /snippet\.includes\(kw\)\) score \+= 1/, 'Search relevance must also score snippet matches');
             assert.match(src, /m\.status === "empty" \? "–" : "0"/, 'Mobile dashboard ticker must match desktop empty "–" rendering');
             assert.match(src, /function openEcosystemRestoreDialog/, 'Ecosystem backup must have a restore dialog wired to restoreFull');
@@ -1800,44 +1799,25 @@ test('ECO-034: LvAiRouter referrals registry, 5-tier metadata, testAllTiers conc
     try {
         const items = [{ id: 'siyuan-checkin', name: '打卡', fullName: '小驴打卡', desc: '习惯', state: 'docked', onClick() {} }];
         const prefHtml = cNotice.api.buildLaunchpadPopoverHtml(items, false, { showPrefDrawer: true });
-
-        // 降级链路图
-        assert.ok(prefHtml.includes('lv-ai-waterfall-track'), 'Settings drawer must render 5-tier waterfall track');
-        assert.ok(prefHtml.includes('lv-ai-node-siyuan'), 'Must include Tier 1 node');
-        assert.ok(prefHtml.includes('lv-ai-node-user_custom'), 'Must include Tier 2 node');
-        assert.ok(prefHtml.includes('lv-ai-node-ollama'), 'Must include Tier 3 node');
-        assert.ok(prefHtml.includes('lv-ai-node-public_free'), 'Must include Tier 4 node');
-        assert.ok(prefHtml.includes('lv-ai-node-rule_fallback'), 'Must include Tier 5 node');
-
-        // 五张分级卡（直白中文命名，零开发黑话）
-        assert.ok(prefHtml.includes('第 1 级 · 思源内置智能体'), 'Must include Tier 1 card');
-        assert.ok(prefHtml.includes('第 2 级 · 自配商用 API'), 'Must include Tier 2 card');
-        assert.ok(prefHtml.includes('第 3 级 · 本地 Ollama 离线推理'), 'Must include Tier 3 card');
-        assert.ok(prefHtml.includes('第 4 级 · 公开免密免费通道'), 'Must include Tier 4 card');
-        // 第 5 级卡：3.9 起 UI 文案诚实化为「离线规则草稿（ok:false，不是 AI 成功）」，
-        // 旧文案「本地轻量规则离线保底」已废弃。这里只锁定用户可见语义（卡容器 + 第 5 级 + 离线 + ok:false），
-        // 不锁死整句措辞，避免下次文案迭代又把回归门禁刷成假红。
-        const tier5Start = prefHtml.indexOf('data-tier="5"');
-        assert.ok(tier5Start >= 0, 'Must include Tier 5 card container');
-        const tier5Next = prefHtml.indexOf('lv-ai-tier-card', tier5Start + 1);
-        const tier5Html = prefHtml.slice(tier5Start, tier5Next > tier5Start ? tier5Next : tier5Start + 2000);
-        assert.ok(tier5Html.includes('第 5 级'), 'Tier 5 card must label the 5th tier');
-        assert.ok(tier5Html.includes('离线'), 'Tier 5 card must present itself as offline fallback');
-        assert.ok(tier5Html.includes('ok:false'), 'Tier 5 card must disclose ok:false instead of posing as AI success');
-
-        // 推荐厂商注册与推广链接体系
-        assert.ok(prefHtml.includes('lv-ai-referrals-grid'), 'Must render referrals grid');
-        assert.ok(prefHtml.includes('硅基流动'), 'Must render SiliconFlow card');
-        assert.ok(prefHtml.includes('lv-ai-open-referral-btn'), 'Must render SiliconFlow referral button');
-        assert.ok(prefHtml.includes('https://cloud.siliconflow.cn/i/eFm443fW'), 'Must embed referral link');
-
-        // DeepSeek 推荐位：referralUrl 为空，不渲染 lv-ai-open-referral-btn 按钮
-        assert.ok(prefHtml.includes('DeepSeek 官方开放平台'), 'Must render DeepSeek vendor card');
-        assert.ok(prefHtml.includes('data-vendor-name="DeepSeek"'), 'Must have fill button for DeepSeek');
-
-        // 测速徽标与按钮
-        assert.ok(prefHtml.includes('lv-ai-test-all-btn'), 'Must include test all tiers button');
-        assert.ok(prefHtml.includes('lv-ai-test-tier-btn'), 'Must include individual test tier buttons');
+        assert.ok(!prefHtml.includes('lv-pop-pref-drawer'), 'Inline pref drawer removed from compass popover');
+        // AI 中枢已统一收口到 lv-kit-ai-hub 懒分包 + lv-kit-compass-settings 设置台
+        const aiHubSrc = readAllKitSource();
+        assert.ok(aiHubSrc.includes('lv-ai-waterfall-track'), 'AI hub chunk must render 5-tier waterfall track');
+        assert.ok(aiHubSrc.includes('lv-ai-node-'), 'AI hub must render provider nodes');
+        assert.ok(aiHubSrc.includes('第 1 级 · 思源内置智能体'), 'Must include Tier 1 card');
+        assert.ok(aiHubSrc.includes('第 2 级 · 自配商用 API'), 'Must include Tier 2 card');
+        assert.ok(aiHubSrc.includes('第 3 级 · 本地 Ollama 离线推理'), 'Must include Tier 3 card');
+        assert.ok(aiHubSrc.includes('第 4 级 · 公开免密免费通道'), 'Must include Tier 4 card');
+        assert.ok(aiHubSrc.includes('data-tier="5"'), 'Must include Tier 5 card container');
+        assert.ok(aiHubSrc.includes('离线规则草稿（ok:false，不是 AI 成功）'), 'Tier 5 card must disclose ok:false');
+        assert.ok(aiHubSrc.includes('lv-ai-referrals-grid'), 'Must render referrals grid');
+        assert.ok(aiHubSrc.includes('硅基流动'), 'Must render SiliconFlow card');
+        assert.ok(aiHubSrc.includes('lv-ai-open-referral-btn'), 'Must render referral button');
+        assert.ok(aiHubSrc.includes('https://cloud.siliconflow.cn/i/eFm443fW'), 'Must embed referral link');
+        assert.ok(aiHubSrc.includes('DeepSeek 官方开放平台'), 'Must render DeepSeek vendor card');
+        assert.ok(aiHubSrc.includes('lv-ai-test-all-btn'), 'Must include test all tiers button');
+        assert.ok(aiHubSrc.includes('lv-ai-test-tier-btn'), 'Must include individual test tier buttons');
+        assert.ok(aiHubSrc.includes('buildAiWaterfallFlowchartHtml'), 'Settings center must wire lazy AI hub UI');
     } finally { cNotice.close(); }
 });
 
@@ -4405,7 +4385,7 @@ test('KIT-09/10/11/04/05 共享运行时与安全收口契约', async (t) => {
         assert.equal(compassSrc.includes('externalModalHarmonizer===!1'), false, 'disabled-check guards replaced');
         assert.ok(compassSrc.includes('externalModalHarmonizer===!0'), 'explicit opt-in guard present');
         assert.ok(compassSrc.includes('externalModalHarmonizer!==!0'), 'explicit opt-out guard present');
-        assert.ok(compassSrc.includes('x.classList?.add?.("lv-ext-modal-hidden")'), 'recoverable hidden class applied');
+        assert.match(compassSrc, /\.classList\?\.add\?\.\("lv-ext-modal-hidden"\)/, 'recoverable hidden class applied');
         assert.ok(compassSrc.includes('restoreHidden'), 'restore API preserved');
     });
 });

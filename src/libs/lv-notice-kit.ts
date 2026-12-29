@@ -257,6 +257,11 @@ export interface LvLaunchpadItem {
     badgeProvider?: () => string | Promise<string> | null | undefined;
     actions?: string[];
     topBarElement?: HTMLElement | null;
+    /** 运行时选主元数据（可选；兼容旧插件缺省）：最高 ABI/kitVersion 确定性担任 Active Host Leader。 */
+    abiVersion?: number;
+    kitVersion?: string;
+    assetBase?: string;
+    pluginVersion?: string;
     onClick: () => void;
     onAction?: (actionName: string) => void;
 }
@@ -802,12 +807,23 @@ export function resolveLvAssetBase(preferredPluginId?: string): string {
         const stageIdx = pathname.indexOf("/stage/");
         const basePrefix = stageIdx >= 0 ? pathname.slice(0, stageIdx) : "";
         let pid = String(preferredPluginId || "").trim();
-        if (!pid) { try { pid = String(getSharedLaunchpadRegistry().keys().next().value || ""); } catch { /* ignore */ } }
+        let assetBase = "";
+        try {
+            const reg = getSharedLaunchpadRegistry();
+            if (!pid) {
+                const leader = selectLaunchpadLeader(reg);
+                if (leader) { pid = leader.id; assetBase = leader.rank.base; }
+            } else {
+                const item = reg.get(pid);
+                if (item) assetBase = getLaunchpadLeaderRank(item).base;
+            }
+        } catch { /* ignore */ }
         if (!pid && getW()) {
             const ps = getHostPlugins(getW());
             const found = isArr(ps) ? ps.find((p: any) => p?.name && LV_PLUGIN_ID_RE.test(p.name)) : null;
             if (found?.name) pid = found.name;
         }
+        if (assetBase) return assetBase.endsWith("/") ? assetBase : `${assetBase}/`;
         return pid ? `${basePrefix}/plugins/${encodeURIComponent(pid)}/` : "./";
     } catch { return "./"; }
 }
@@ -1151,8 +1167,8 @@ async function loadLvKitChunkInner<T = any>(chunkName: string, preferredPluginId
     const candidates: string[] = [];
     const addCand = (id?: unknown) => { const v = String(id || "").trim(); if (v && !candidates.includes(v)) candidates.push(v); };
     addCand(preferredPluginId);
+    try { for (const k of sortLaunchpadLeaderCandidates(getSharedLaunchpadRegistry())) addCand(k); } catch { /* ignore */ }
     addCand(w.__LV_KIT_ASSET_OWNER_PLUGIN__);
-    try { for (const k of getSharedLaunchpadRegistry().keys()) addCand(k); } catch { /* ignore */ }
     try {
         const ps = getHostPlugins(w);
         if (isArr(ps)) for (const p of ps) if (p?.name && LV_PLUGIN_ID_RE.test(p.name)) addCand(p.name);
@@ -1250,31 +1266,8 @@ export const lvSnapshotVault = {
         getSharedVaultAdapters().set(adapter.pluginId, adapter);
         const l = getInitializedChunkSync(CK_VLT);
         if (l) return l.register(adapter);
-        const wAny = getW();
-        if (getLvEcosystemToggles().autoSnapshotVault && wAny && !wAny.__LV_VAULT_IDLE_SCHEDULED__) {
-            const g = Math.max(wAny.__LV_VAULT_IDLE_GEN__ | 0, vaultIdleGen) + 1;
-            vaultIdleGen = wAny.__LV_VAULT_IDLE_GEN__ = g;
-            wAny.__LV_VAULT_IDLE_SCHEDULED__ = true;
-            const winRef = wAny;
-            let done = false;
-            const cb = () => {
-                done = true;
-                if (!getW() || !getW() || getW() !== winRef || (winRef.__LV_VAULT_IDLE_GEN__ | 0) !== g) return;
-                winRef.__LV_VAULT_IDLE_SCHEDULED__ = false;
-                vaultIdleCancel = winRef.__LV_VAULT_IDLE_CANCEL__ = null;
-                if (getSharedVaultAdapters().size > 0 && getLvEcosystemToggles().autoSnapshotVault) {
-                    void loadLvKitChunk(CK_VLT).then(syncVaultAdaptersToChunk).catch(() => {});
-                }
-            };
-            const useIdle = isFn(winRef.requestIdleCallback);
-            const id = useIdle ? winRef.requestIdleCallback(cb) : winRef.setTimeout(cb, 15000);
-            if (!done) {
-                vaultIdleCancel = winRef.__LV_VAULT_IDLE_CANCEL__ = () => {
-                    try { winRef.__LV_VAULT_IDLE_SCHEDULED__ = false; } catch { /* ignore */ }
-                    try { if (useIdle) winRef.cancelIdleCallback?.(id); else winRef.clearTimeout?.(id); } catch { /* ignore */ }
-                };
-            }
-        }
+        // 冷启零抢跑：注册适配器只登记内存记录，不调度 requestIdleCallback / 预载 vault 分包；
+        // vault 仅在真实备份/恢复/用户主动打开时按需懒加载，避免 8 仓启动期争抢解析与同步写。
         return () => {
             const cur = getSharedVaultAdapters();
             if (cur.get(adapter.pluginId) === adapter) cur.delete(adapter.pluginId);
@@ -3852,6 +3845,76 @@ function getSharedLaunchpadRegistry(): Map<string, LvLaunchpadItem> {
     return launchpadRegistry;
 }
 
+function parseKitVersionParts(raw: unknown): number[] {
+    return String(raw ?? "").trim().replace(/^v/i, "").split(/[.+-]/).map((seg) => {
+        const n = parseInt(seg, 10);
+        return Number.isFinite(n) ? n : 0;
+    }).slice(0, 4);
+}
+
+function compareKitVersionDesc(a: unknown, b: unknown): number {
+    const pa = parseKitVersionParts(a), pb = parseKitVersionParts(b);
+    const len = Math.max(pa.length, pb.length, 1);
+    for (let i = 0; i < len; i++) {
+        const d = (pa[i] || 0) - (pb[i] || 0);
+        if (d !== 0) return d;
+    }
+    return 0;
+}
+
+function getLaunchpadLeaderRank(item: LvLaunchpadItem | undefined): { abi: number; kit: string; plugin: string; base: string } {
+    const abi = Number((item as any)?.abiVersion);
+    return {
+        abi: Number.isFinite(abi) && abi > 0 ? abi : 0,
+        kit: String((item as any)?.kitVersion ?? "").trim(),
+        plugin: String((item as any)?.pluginVersion ?? "").trim(),
+        base: String((item as any)?.assetBase ?? "").trim(),
+    };
+}
+
+/** 最高 ABI → 最高 kitVersion → 最高插件版本 → 注册顺序确定性选主（同分保持原注册顺序）。 */
+function selectLaunchpadLeader(reg: Map<string, LvLaunchpadItem>): { id: string; item: LvLaunchpadItem; rank: { abi: number; kit: string; plugin: string; base: string } } | null {
+    let best: { id: string; item: LvLaunchpadItem; rank: { abi: number; kit: string; plugin: string; base: string } } | null = null;
+    for (const [id, item] of reg.entries()) {
+        if (!item || !id) continue;
+        const rank = getLaunchpadLeaderRank(item);
+        if (!best) { best = { id, item, rank }; continue; }
+        if (rank.abi !== best.rank.abi) {
+            if (rank.abi > best.rank.abi) best = { id, item, rank };
+            continue;
+        }
+        const kitCmp = compareKitVersionDesc(rank.kit, best.rank.kit);
+        if (kitCmp !== 0) {
+            if (kitCmp > 0) best = { id, item, rank };
+            continue;
+        }
+        const pvCmp = compareKitVersionDesc(rank.plugin, best.rank.plugin);
+        if (pvCmp > 0) best = { id, item, rank };
+    }
+    return best;
+}
+
+function sortLaunchpadLeaderCandidates(reg: Map<string, LvLaunchpadItem>): string[] {
+    return Array.from(reg.entries()).map(([id, item], idx) => ({ id, rank: getLaunchpadLeaderRank(item), idx }))
+        .sort((a, b) => (b.rank.abi - a.rank.abi)
+            || compareKitVersionDesc(b.rank.kit, a.rank.kit)
+            || compareKitVersionDesc(b.rank.plugin, a.rank.plugin)
+            || (a.idx - b.idx))
+        .map((x) => x.id);
+}
+
+function updateLaunchpadLeaderState(reg: Map<string, LvLaunchpadItem>): void {
+    const w = getW() as any;
+    if (!w) return;
+    const leader = selectLaunchpadLeader(reg);
+    const nextId = leader?.id || "";
+    const prevId = String(w.__LV_KIT_ASSET_OWNER_PLUGIN__ || "");
+    if (nextId && nextId !== prevId) {
+        w.__LV_KIT_ASSET_OWNER_PLUGIN__ = nextId;
+        w.__LV_KIT_LEADER_EPOCH__ = Math.max(Number(w.__LV_KIT_LEADER_EPOCH__) || 0, 0) + 1;
+    }
+}
+
 let healingInProgress = false;
 let lastHealTime = 0;
 let lastHealPluginCount = -1;
@@ -4062,19 +4125,33 @@ function getLaunchpadHub(): LvLaunchpadHub {
 
         register(item: LvLaunchpadItem): () => void {
             if (isBanned(item?.id)) return () => {};
-            const sanitized: LvLaunchpadItem = { ...item, actions: filterRetiredCompassActions(item.actions) };
+            let hostMeta: any = null;
+            try {
+                const ps = getW() ? getHostPlugins(getW()) : [];
+                hostMeta = isArr(ps) ? ps.find((p: any) => p && (p.name === item?.id || p.id === item?.id)) || null : null;
+            } catch { /* ignore */ }
+            const sanitized: LvLaunchpadItem = {
+                ...item,
+                actions: filterRetiredCompassActions(item.actions),
+                abiVersion: item.abiVersion ?? (Number(hostMeta?.abiVersion) || undefined),
+                kitVersion: item.kitVersion ?? (typeof hostMeta?.kitVersion === "string" ? hostMeta.kitVersion : undefined),
+                pluginVersion: item.pluginVersion ?? (typeof hostMeta?.version === "string" ? hostMeta.version : undefined),
+                assetBase: item.assetBase,
+            };
             const reg = getSharedLaunchpadRegistry();
             reg.set(item.id, sanitized);
+            updateLaunchpadLeaderState(reg);
             let baDisposer: (() => void) | null = null;
             if (hasWin) {
                 try { baDisposer = getBlockAssistantHub().ensureLeader(item.id); } catch { /* ignore */ }
                 maybeShowOnboardingCard();
-                scheduleTopBarConvergence(60);
+                scheduleTopBarConvergence(STARTUP_TOPBAR_COALESCE_MS);
             }
             return () => {
                 if (reg.get(item.id) === sanitized) reg.delete(item.id);
+                updateLaunchpadLeaderState(reg);
                 try { baDisposer?.(); } catch { /* ignore */ }
-                if (hasWin) scheduleTopBarConvergence(60);
+                if (hasWin) scheduleTopBarConvergence(STARTUP_TOPBAR_COALESCE_MS);
             };
         },
 
@@ -5125,6 +5202,14 @@ function findPluginTopBarElementInToolbar(item: LvLaunchpadItem): HTMLElement | 
     }
 
     try {
+        // O(1) 直查：优先使用已挂接的 plugin_<id> / data-plugin-id，避免启动期遍历 toolbar 与读取 innerHTML。
+        if (item.id && isFn(toolbar.querySelector)) {
+            const idEsc = String(item.id).replace(/["\\]/g, "\\$&");
+            const direct = toolbar.querySelector(
+                `#plugin_${idEsc}, [id^="plugin_${idEsc}_"], [id^="plugin_${idEsc}:"], [data-plugin-id="${idEsc}"]`
+            ) as HTMLElement | null;
+            if (direct && direct.id !== DESKTOP_ENTRY_ID) return direct;
+        }
         const candidates = Array.from(qsa(toolbar,".toolbar__item, button"));
         for (const el of candidates) {
             if (!el || el.id === DESKTOP_ENTRY_ID) continue;
@@ -5175,6 +5260,8 @@ function maybeShowDesktopConvergenceOnboarding(itemCount: number): void {
     if (!getDoc() || isLaunchpadOnboardingDone()) return;
     void loadLvKitChunk(CK_CMP).then((c) => c.maybeShowDesktopConvergenceOnboarding?.(itemCount)).catch(() => {});
 }
+
+const STARTUP_TOPBAR_COALESCE_MS = 500;
 
 export function scheduleTopBarConvergence(delayMs = 80): void {
     if (!getW() || !getDoc() || isMobileFrontend() || !isFn(getW().setTimeout)) return;
@@ -5227,10 +5314,15 @@ export function syncTopBarConvergence(opts?: { ignoreHysteresis?: boolean }): vo
 
         const hasAnyRegistered = items.length >= 1;
         const hasAnyActive = activeItems.length >= 1;
+        const singleActive = activeItems.length === 1 ? activeItems[0]! : null;
+        const singleItem = singleActive ? items.find((it) => it.id === singleActive.id) : null;
+        const singleNativeEl = singleItem?.topBarElement as HTMLElement | null | undefined;
+        const singleHasNative = Boolean(singleNativeEl && singleNativeEl.isConnected !== false && String((singleNativeEl as HTMLElement).style?.display ?? "") !== "none");
         const nowTs = Date.now();
         if (hasAnyRegistered) lastCompassActiveAtLeastTwoAt = nowTs;
-        const needShowCompass = hasAnyRegistered || (!opts?.ignoreHysteresis && (nowTs - lastCompassActiveAtLeastTwoAt < 6000));
-        const needConverge = hasAnyActive;
+        const needShowCompass = singleActive ? !singleHasNative : (hasAnyRegistered || (!opts?.ignoreHysteresis && (nowTs - lastCompassActiveAtLeastTwoAt < 6000)));
+        // N=1 隐形轻壳：保留该插件原生顶栏图标，不抢收、不收敛；仅在无原生按钮时以单入口直接直达。
+        const needConverge = singleActive ? false : hasAnyActive;
 
         const compassBtn = byId(DESKTOP_ENTRY_ID);
         if (compassBtn && isObj(compassBtn) && "style" in compassBtn && compassBtn.style) {
@@ -5250,6 +5342,12 @@ export function syncTopBarConvergence(opts?: { ignoreHysteresis?: boolean }): vo
         }
 
         const managedItems = items.filter(it => isConvergencePluginId(it.id));
+        if (items.length >= 2) {
+            wireDesktopToolbarObserver();
+            startCompassKeepAlive();
+        } else {
+            stopCompassKeepAlive();
+        }
         if (managedItems.length === 0) {
             restoreTopBarConvergence();
             return;
@@ -5570,6 +5668,23 @@ export function toggleDesktopLaunchpadPopover(anchorEl?: HTMLElement | null): vo
     }
 }
 
+function tryDirectSingleLaunchpadItem(): boolean {
+    try {
+        const active = getLaunchpadHub().getItems().filter((it) => it && it.state !== "hidden");
+        if (active.length !== 1) return false;
+        const single = active[0]!;
+        if (isDesktopPopoverOpen()) closeDesktopLaunchpadPopover();
+        const res: any = single.onClick?.();
+        if (res && typeof res.catch === "function") {
+            res.catch((err: unknown) => { try { console.warn("[LvLaunchpad]", err); } catch { /* ignore */ } });
+        }
+        return true;
+    } catch (err) {
+        try { console.warn("[LvLaunchpad]", err); } catch { /* ignore */ }
+        return false;
+    }
+}
+
 function wireDesktopGlobalHotkey(): void {
     const bag = getLaunchpadRuntimeBag();
     if (bag.desktopGlobalHotkeyWired || !hasWindowEvents()) return;
@@ -5682,7 +5797,7 @@ function buildDesktopEntryButton(forceRebuild = false): boolean {
         btn.innerHTML = entryInnerHtml("top:1px;right:1px;width:5.5px;height:5.5px");
 
         on(btn,"click", () => {
-
+            if (tryDirectSingleLaunchpadItem()) return;
             toggleDesktopLaunchpadPopover(btn);
         });
 
@@ -5695,7 +5810,7 @@ function buildDesktopEntryButton(forceRebuild = false): boolean {
         lastCompassRebuildAt = Date.now();
         refreshEntryBadgeDot();
         scheduleTopBarConvergence(80);
-        wireDesktopToolbarObserver();
+        if (initialAllCount >= 2) wireDesktopToolbarObserver();
         return true;
     } finally {
         if (w) w.__LV_DESKTOP_ENTRY_CREATING__ = false;
@@ -5791,13 +5906,15 @@ function ensureDesktopEntry(): MobileEntryCleanup {
         clrTimerArr(desktopEntryRetryTimers);
         wireDesktopGlobalHotkey();
         buildDesktopEntryButton(true);
-        for (const delay of [800, 2000, 5000]) {
-            const sched = getW() ? getW().setTimeout : setTimeout;
-            desktopEntryRetryTimers.push(Number(sched(() => {
-                if (getSharedDesktopEntryOwners().size > 0 && !byId(DESKTOP_ENTRY_ID)) buildDesktopEntryButton();
-            }, delay)));
+        if (getSharedLaunchpadRegistry().size >= 2) {
+            for (const delay of [800, 2000, 5000]) {
+                const sched = getW() ? getW().setTimeout : setTimeout;
+                desktopEntryRetryTimers.push(Number(sched(() => {
+                    if (getSharedDesktopEntryOwners().size > 0 && !byId(DESKTOP_ENTRY_ID)) buildDesktopEntryButton();
+                }, delay)));
+            }
+            startCompassKeepAlive();
         }
-        startCompassKeepAlive();
     } else if (!byId(DESKTOP_ENTRY_ID)) {
         buildDesktopEntryButton(true);
     } else {

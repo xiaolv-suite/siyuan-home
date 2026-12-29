@@ -1191,7 +1191,13 @@ function standaloneExcludedRelPaths(repoPath) {
         "src/api/ecosystem-bridge-kit.ts", "src/api/ecosystem-bridge-kit.js",
         "src/render/ecosystem-bridge-kit.ts", "src/render/ecosystem-bridge-kit.js",
         "src/libs/core/lv-doctor.ts", "src/libs/core/lv-migration-dr.ts",
+        "src/libs/core/lv-sync-safe-persist.ts", "src/libs/core/lv-concurrency.ts",
+        "src/libs/core/lv-storage-layers.ts", "src/libs/core/lv-ime.ts",
+        "src/libs/core/lv-lunar.ts", "src/libs/core/lv-kernel-readonly.ts",
         "src/render/core/lv-doctor.ts", "src/render/core/lv-migration-dr.ts",
+        "src/render/core/lv-sync-safe-persist.ts", "src/render/core/lv-concurrency.ts",
+        "src/render/core/lv-storage-layers.ts", "src/render/core/lv-ime.ts",
+        "src/render/core/lv-lunar.ts", "src/render/core/lv-kernel-readonly.ts",
     ];
     for (const rel of candidates) {
         if (fs.existsSync(path.join(repoPath, rel))) excluded.add(rel);

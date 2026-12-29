@@ -1,6 +1,6 @@
 # v2026.12.57 · 小驴管家：日记坏分片隔离、AV 乐观锁、XSS/导入防线与同步底座对齐（发版说明草稿）
 
-> **说明（2026-12-29）**：本节为 v2026.12.57 发版准备记录（未发布）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.56 及更早发布记录保留在下文。
+> **说明（2026-12-29）**：本节为 v2026.12.57 发布记录（已发布 GitHub Release，release id `502145585`，published `2026-12-29T09:26:06Z`）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.56 及更早发布记录保留在下文。
 
 ## 本版摘要
 
@@ -9,6 +9,7 @@
 - 修复宠物卡片、家务履历、`FormWrap` 3 处 XSS；成员生日日期单元格统一本地 `localDateKey` 口径。
 - 13 个 `planned` 模块默认折叠并同步 `MODULES.md`；同步 Wave 1b lv-kit、`check-redlines.mjs`、CI Node 24/eco。
 - 设置维护 3 处 notify-call-cjk 改具名占位替换归零（不抬根仓基线）。
+- 发布资产：GitHub Release `v2026.12.57` Linux CI `package.zip` 2095369 B / SHA-256 `febfa8afa7fde937f3826760db8ac06b56762cb30a7675aaa9088494fea1ea5d`（本地 Windows 快照 2073620 B / `64408504…`，以 Release 为准）；`package.zip.sha256` 78 B asset digest `c94101fccf6c311cc830bf36bd6e8fd1cf06f583b001808c43d0d1ebb0b76920`，已按 Release 实际资产回写。
 - 本地验证与构建实测见 `docs/CURRENT-STATUS.md` 与 `CHANGELOG.md` 顶部。
 
 ---

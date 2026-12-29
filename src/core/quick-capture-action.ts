@@ -1,3 +1,4 @@
+import { formatUserKernelError } from "@/core/siyuan-transport";
 import { showMessage } from "@/libs/notice";
 import { addDetachedRow, newSiYuanId, setCellResilient, RowIdentityPendingError } from "@/core/siyuan";
 
@@ -80,6 +81,6 @@ export async function executeCaptureTo(options: ExecuteCaptureToOptions): Promis
         captureDedupe.delete(dedupeKey);
         const { coalescedNotify } = await import("@/libs/notify-queue");
         coalescedNotify("capture-failed", () =>
-            showMessage(t("capture.failed").replace("${msg}", e instanceof Error ? e.message : String(e)), 5000, "error"));
+            showMessage(t("capture.failed").replace("${msg}", formatUserKernelError(e)), 5000, "error"));
     }
 }

@@ -1,6 +1,7 @@
 /**
  * 台账安全回收站管理与一键双栈恢复引擎（支持游离行 + 一物一档 .sy + rowlogs 完整打包与还原）
  */
+import { formatUserKernelError } from "@/core/siyuan-transport";
 import {
     addDetachedRow,
     batchReplaceAttributeViewBlocks,
@@ -496,7 +497,7 @@ export async function snapshotAndDeleteLedgerRows(
                 await saveSettings(plugin, plugin.settings);
             }
         } catch (e) {
-            followupErrors.push(e instanceof Error ? e.message : String(e));
+            followupErrors.push(formatUserKernelError(e));
         }
     }
 
@@ -515,7 +516,7 @@ export async function snapshotAndDeleteLedgerRows(
                 }
             }
         } catch (e) {
-            followupErrors.push(e instanceof Error ? e.message : String(e));
+            followupErrors.push(formatUserKernelError(e));
         }
     }
 
@@ -529,7 +530,7 @@ export async function snapshotAndDeleteLedgerRows(
                 return next;
             });
         } catch (e) {
-            followupErrors.push(e instanceof Error ? e.message : String(e));
+            followupErrors.push(formatUserKernelError(e));
         }
     }
 
@@ -859,7 +860,7 @@ export async function restoreTrashItem(
         if (e instanceof RowIdentityPendingError) {
             return { success: false, error: "记录可能已恢复，但系统暂时无法确认行身份；请先核对台账，再决定是否重试。" };
         }
-        return { success: false, error: e instanceof Error ? e.message : String(e) };
+        return { success: false, error: formatUserKernelError(e) };
     } finally {
         activeSet.delete(trashId);
     }

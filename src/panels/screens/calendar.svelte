@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { formatUserKernelError } from "@/core/siyuan-transport";
     // 原生日历视图（路线图"下一阶段"，230 波；233 波周视图 + 当日快捷新增）：
     // 月/周双模式——月历网格看全月分布，周视图按标题细看；数据只读自扫描结果，动作仅"完成"。
     import type { Reminder } from "@/types";
@@ -116,7 +117,7 @@
         completing = new Set([...completing, r.id]);
         try { await onComplete(r); }
         catch (e) {
-            showMessage(t("hub.actionFailed").replace("${msg}", e instanceof Error ? e.message : String(e)), 5000, "error");
+            showMessage(t("hub.actionFailed").replace("${msg}", formatUserKernelError(e)), 5000, "error");
         } finally {
             const next = new Set(completing);
             next.delete(r.id);
@@ -150,7 +151,7 @@
             // 2026-11-17 走查：日历页添加备忘成功分支原本零反馈（真缺失点，与总览快速记录同族）
             showMessage(t("memo.added"), 2500, "info");
         } catch (e) {
-            showMessage(t("ledger.saveFailed").replace("${msg}", e instanceof Error ? e.message : String(e)), 5000, "error");
+            showMessage(t("ledger.saveFailed").replace("${msg}", formatUserKernelError(e)), 5000, "error");
         } finally {
             savingMemo = false;
         }
@@ -301,7 +302,7 @@
             setTimeout(() => URL.revokeObjectURL(a.href), 0);
             showMessage(t("cal.icsExportDone").replace("${n}", String(matched.length)), 3000, "info");
         } catch (e) {
-            showMessage(t("hub.icsFailed").replace("${msg}", e instanceof Error ? e.message : String(e)), 5000, "error");
+            showMessage(t("hub.icsFailed").replace("${msg}", formatUserKernelError(e)), 5000, "error");
         }
     }
 </script>

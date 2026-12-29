@@ -2,6 +2,7 @@
  * 台账行内编辑微控件与状态流转（解耦抽取自 ledger.svelte，促进大文件瘦身）
  */
 
+import { formatUserKernelError } from "@/core/siyuan-transport";
 import { setCellResilient } from "./siyuan";
 import { cellValue, extractPrimaryBlockBinding, normalizeSelectValue } from "./avcell";
 import { optLabel } from "./format";
@@ -332,7 +333,7 @@ export async function quickAdjustRowQty(options: QuickAdjustRowQtyOptions): Prom
         void plugin.refreshHub?.(active);
         return next;
     } catch (e) {
-        showMessageFn(String(e), 3000, "error");
+        showMessageFn(formatUserKernelError(e), 3000, "error");
         return undefined;
     } finally {
         adjustingRowKeys.delete(lockKey);

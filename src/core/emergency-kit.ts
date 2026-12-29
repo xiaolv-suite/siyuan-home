@@ -6,6 +6,7 @@
  * 纯函数，100% 可单元测试。
  */
 
+import { formatUserKernelError } from "@/core/siyuan-transport";
 import { getTemplate } from "./templates";
 import { bindDialogA11y } from "./dialog-a11y";
 
@@ -310,7 +311,7 @@ export function openEmergencyKitDialog(options: EmergencyKitDialogOptions): void
             dlg.destroy();
             onCreatedCallback?.();
         } catch (e) {
-            showMessageFn(t("capture.failed").replace("${msg}", e instanceof Error ? e.message : String(e)), 5000, "error");
+            showMessageFn(t("capture.failed").replace("${msg}", formatUserKernelError(e)), 5000, "error");
             if (created > 0) onCreatedCallback?.();
         } finally {
             importBtn.disabled = false;

@@ -5,6 +5,7 @@
  * 影音追更出借、育儿辅食观察排查、家庭成员退休进度测算
  */
 
+import { formatUserKernelError } from "@/core/siyuan-transport";
 import { formatAmount } from "./format";
 import { localDateKey } from "./hub/rule";
 import * as rl from "./rowlog";
@@ -197,7 +198,7 @@ export async function renderModuleSpecificSections(options: RenderModuleSpecific
                 body.appendChild(head);
             }
         })().catch((e) => {
-            showMessageFn(t("ledger.logReadFailed").replace("${msg}", e instanceof Error ? e.message : String(e)), 5000, "error");
+            showMessageFn(t("ledger.logReadFailed").replace("${msg}", formatUserKernelError(e)), 5000, "error");
         });
         await addRowLogSection({
             title: t("ledger.deposits"), emptyText: t("ledger.noDeposits"), addLabel: t("ledger.valAdd"), kind: "deposits",

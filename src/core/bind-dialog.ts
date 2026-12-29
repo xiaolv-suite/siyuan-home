@@ -1,3 +1,4 @@
+import { formatUserKernelError } from "@/core/siyuan-transport";
 const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 /**
  * 绑定已有思源文档为台账向导弹窗（解耦抽取自 ledger.svelte，促进大文件瘦身）
@@ -104,7 +105,7 @@ export function openBindExistingDocDialog(options: BindExistingDocDialogOptions)
                 if (onSuccess) await onSuccess();
             } catch (e) {
                 this.disabled = false;
-                showMessageFn(String(e), 5000, "error");
+                showMessageFn(formatUserKernelError(e), 5000, "error");
             }
         };
     }

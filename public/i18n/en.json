@@ -3269,5 +3269,9 @@
   "av.conflictAttempted": "Attempted value",
   "av.conflictReload": "Reload latest",
   "av.conflictOverwrite": "Overwrite with my value",
-  "av.conflictCancel": "Cancel"
+  "av.conflictCancel": "Cancel",
+  "wiz.provisionProgress": "Setting up (${done}/${total})",
+  "wiz.provisionCancel": "Cancel setup",
+  "wiz.provisionCancelled": "Setup cancelled — you can try again.",
+  "ledger.importPartialSummary": "Batch import partially succeeded: ${ok} complete, ${partial} partial, ${pending} pending, ${failed} failed, ${skip} skipped"
 }

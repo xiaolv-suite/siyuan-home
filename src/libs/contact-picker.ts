@@ -5,6 +5,7 @@
  * 按 state 分支降级（unavailable/not_ready/unsupported → 联系人不可用；rejected/unknown → 友好失败提示）。
  * 降级：人脉未装/未初始化/搜索失败各有提示；快照格式 `名称 [docId]`。
  */
+import { formatUserKernelError } from "@/core/siyuan-transport";
 import { Dialog } from "siyuan";
 import { localDateKey } from "@/core/hub/rule";
 import { getHomeBridgeCallerProof } from "@/core/bridge-caller-proof";
@@ -334,7 +335,7 @@ export function openContactPicker(
         try {
             result = await searchContactsSafely(keyword);
         } catch (e) {
-            result = { state: "unknown", people: [], message: e instanceof Error ? e.message : String(e) };
+            result = { state: "unknown", people: [], message: formatUserKernelError(e) };
         }
         if (mine !== seq) return; // 旧请求结果丢弃（PF07 语义）
         list.innerHTML = "";

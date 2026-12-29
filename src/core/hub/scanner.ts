@@ -4,6 +4,7 @@
  * H04：失败模块保留上次成功快照（cache.byModule 带数据时间），成功模块更新自己的切片；
  * 禁用模块不发起请求、其旧快照剔除。
  */
+import { formatUserKernelError } from "@/core/siyuan-transport";
 import type { HomeSettings, Reminder } from "@/types";
 import type { DataProvider } from "./providers";
 import { applyRuntime, type HubRuntime } from "./runtime";
@@ -65,7 +66,7 @@ export async function runScan(
                 }
                 atByModule.set(p.moduleId, now);
             } catch (e) {
-                currentErrors.push({ moduleId: p.moduleId, message: e instanceof Error ? e.message : String(e) });
+                currentErrors.push({ moduleId: p.moduleId, message: formatUserKernelError(e) });
                 // H04：失败模块保留旧提醒，数据时间也是旧的（不冒充新扫描）
                 const prev = prevByModule[p.moduleId];
                 if (prev && !derivedByModule.has(p.moduleId)) {

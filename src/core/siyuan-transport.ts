@@ -63,10 +63,26 @@ export function isSyncLockResponse(res: IRawResponse | null | undefined): boolea
     return Boolean(res && res.code === -1 && isSyncLockMessage(res.msg));
 }
 
+function rawErrorText(err: unknown): string {
+    if (err instanceof KernelError) return err.kernelMsg;
+    if (err instanceof Error) return err.message;
+    if (typeof err === "string") return err;
+    if (err && typeof err === "object") {
+        const obj = err as Record<string, unknown>;
+        for (const key of ["msg", "message", "error"]) {
+            if (typeof obj[key] === "string" && obj[key]) return obj[key] as string;
+        }
+        try {
+            return JSON.stringify(err);
+        } catch {
+            return "";
+        }
+    }
+    return err === null || err === undefined ? "" : String(err);
+}
+
 export function formatUserKernelError(err: unknown, fallback = "操作未完成，请稍后重试"): string {
-    const raw = err instanceof KernelError
-        ? err.kernelMsg
-        : (err instanceof Error ? err.message : String(err ?? ""));
+    const raw = rawErrorText(err);
     const compact = raw.replace(/\s+/g, " ").trim();
     if (!compact) return fallback;
     if (isSyncLockMessage(compact)) {

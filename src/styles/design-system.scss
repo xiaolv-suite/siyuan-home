@@ -2980,6 +2980,9 @@
     .lv-wiz__actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding-top: 12px; border-top: 1px solid var(--lv-line); }
     .lv-wiz__actions--split { justify-content: space-between; }
     .lv-wiz__actions .lv-btn { min-height: 38px; }
+    .lv-wiz__provision { margin: 0 0 12px; }
+    .lv-wiz__provision-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--lv-tx-3); font-size: 12px; }
+    .lv-wiz__provision-bar { width: 100%; height: 6px; margin-top: 6px; accent-color: var(--lv-data-accent); }
     .lv-wiz__error { margin: 8px 0 0; color: var(--lv-danger); line-height: 1.5; overflow-wrap: anywhere; }
     .lv-wiz__actions--split .lv-wiz__error { flex: 1; margin: 0; }
     .lv-wiz__note { margin: 0 0 12px; color: var(--lv-accent); line-height: 1.5; }

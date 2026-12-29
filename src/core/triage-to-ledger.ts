@@ -3,6 +3,7 @@
  * 解耦自 reminder-dialogs.ts，封装模块选择、成员关联、自动建库、原子建行与安全写列
  */
 
+import { formatUserKernelError } from "@/core/siyuan-transport";
 import type { Reminder } from "@/types";
 import { bindDialogA11y, shouldAvoidInputAutoFocus } from "./dialog-a11y";
 import type { DetachedRowIdentity } from "./siyuan";
@@ -240,7 +241,7 @@ export function openTriageToLedgerDialog(options: OpenTriageToLedgerDialogOption
         err.textContent = "";
         doCreate().catch((e) => {
             if (pendingRowId) discardBtn.hidden = false;
-            err.textContent = t("ledger.saveFailed").replace("${msg}", e instanceof Error ? e.message : String(e));
+            err.textContent = t("ledger.saveFailed").replace("${msg}", formatUserKernelError(e));
         }).finally(() => { ok.disabled = false; ok.textContent = t("triage.create"); });
     });
     const cancel = document.createElement("button");

@@ -3,6 +3,7 @@
  * 解耦自 reminder-dialogs.ts，封装周报摘要 Markdown 生成、差值记录、日历 ICS 导出与隐私二次确认
  */
 
+import { formatUserKernelError } from "@/core/siyuan-transport";
 import { localDateKey } from "./hub/rule";
 import type { Reminder } from "@/types";
 import { saveRuntime } from "./hub/runtime";
@@ -85,7 +86,7 @@ export async function openReminderDigestDialog(options: OpenReminderDigestDialog
             }
         }
     } catch (e) {
-        showMessageFn(t("hub.digestFailed").replace("${msg}", e instanceof Error ? e.message : String(e)), 5000, "error");
+        showMessageFn(t("hub.digestFailed").replace("${msg}", formatUserKernelError(e)), 5000, "error");
     }
 }
 
@@ -126,7 +127,7 @@ export async function exportReminderIcs(options: ExportReminderIcsOptions): Prom
             setTimeout(() => URL.revokeObjectURL(a.href), 0);
             showMessageFn(t("hub.icsDone").replace("${n}", String(list.length)), 3000, "info");
         } catch (e) {
-            showMessageFn(t("hub.icsFailed").replace("${msg}", e instanceof Error ? e.message : String(e)), 5000, "error");
+            showMessageFn(t("hub.icsFailed").replace("${msg}", formatUserKernelError(e)), 5000, "error");
         }
     };
     if (list.some((r: Reminder) => HIGH_CONSEQUENCE_MODULES.has(r.moduleId))) {

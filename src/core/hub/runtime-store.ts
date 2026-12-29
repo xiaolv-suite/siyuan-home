@@ -2,6 +2,7 @@
  * 提醒中枢运行态持久化与序列化中枢（runtime-store）：
  * 负责 HubRuntime 数据规范化、业务语义指纹计算、基于 WeakMap 的实例写锁与去重持久化。
  */
+import { formatUserKernelError } from "@/core/siyuan-transport";
 import type { Plugin } from "siyuan";
 import type { Reminder } from "@/types";
 import type { HubRuntime, AdhocMemo, ReminderNamedView } from "./runtime-types";
@@ -372,7 +373,7 @@ export async function collapseMemoDuplicatesOnLoad(plugin: Plugin, rt: HubRuntim
     try {
         await writeMemoDedupeBackup(plugin, plan.entries);
     } catch (e) {
-        const detail = e instanceof Error ? e.message : String(e);
+        const detail = formatUserKernelError(e);
         // Fail-closed：宁可不合并，也不能在没有快照的情况下删掉用户数据。
         console.warn(`[LvHome] 备忘合并快照写入失败，已放弃本次合并：${detail}`);
         return { removed: 0, aliases: {}, backup: "failed", error: detail };

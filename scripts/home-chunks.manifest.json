@@ -6,10 +6,10 @@
     {
       "name": "io-tools",
       "file": "home-io-tools.js",
-      "bytes": 65194,
-      "gzipBytes": 24286,
-      "sha256": "2dac3961cd9e2598d7ca57cae8d8953dce8c250d7d4b55a40cbdd6a21556531f",
-      "rev": "2026.12.57-2dac3961cd9e",
+      "bytes": 65454,
+      "gzipBytes": 24329,
+      "sha256": "104409a1cc2ddf56217e600c6516581abd060ba6790fa4d4626c2282c862921f",
+      "rev": "2026.12.57-104409a1cc2d",
       "entry": "src/core/home-chunks/entries/io-tools.ts"
     },
     {
@@ -33,19 +33,19 @@
     {
       "name": "settings-dr",
       "file": "home-settings-dr.js",
-      "bytes": 256976,
-      "gzipBytes": 69027,
-      "sha256": "ac14b45538a3727ccc1affd694ebef346ba07dcfabeef44d3448d2d001857391",
-      "rev": "2026.12.57-ac14b45538a3",
+      "bytes": 256970,
+      "gzipBytes": 69042,
+      "sha256": "bc68b03035869f55981708b0f4c86161768a6cae7b4e759d0e9cc71540937edc",
+      "rev": "2026.12.57-bc68b0303586",
       "entry": "src/core/home-chunks/entries/settings-dr.ts"
     },
     {
       "name": "quick-flow",
       "file": "home-quick-flow.js",
-      "bytes": 104461,
-      "gzipBytes": 27020,
-      "sha256": "5571188108005cbda0e656f54c07d9f8781d14b63dae71936c3e3c6f16e93162",
-      "rev": "2026.12.57-557118810800",
+      "bytes": 104471,
+      "gzipBytes": 27029,
+      "sha256": "6861c7c782c4bba0a28ff4975553cba1f3b605532b998c90d1f4d246fcb4311f",
+      "rev": "2026.12.57-6861c7c782c4",
       "entry": "src/core/home-chunks/entries/quick-flow.ts"
     }
   ]

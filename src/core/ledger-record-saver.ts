@@ -4,6 +4,7 @@
  * 解耦自 ledger-record-modal.svelte，实现表现层与事务持久化彻底分离
  */
 
+import { formatUserKernelError } from "@/core/siyuan-transport";
 import { addDetachedRow, setCellResilient, buildPrimaryBlockCell, RowIdentityPendingError, assertAssetUploadTargetAcceptsWrite, type DetachedRowIdentity } from "./siyuan";
 import { isEncryptedNotebookError, encryptedNotebookBlockedMessage } from "./encrypted-notebook";
 import { verifyAvRefBound } from "./provision-common";
@@ -309,7 +310,7 @@ export async function executeLedgerRecordSave(options: SaveLedgerRecordOptions):
             try {
                 await assertAssetUploadTargetAcceptsWrite(plugin, ref as {avId?: string; docId?: string});
             } catch (e) {
-                const error = isEncryptedNotebookError(e) ? encryptedNotebookBlockedMessage(e.notebookName, t) : (e instanceof Error ? e.message : String(e));
+                const error = isEncryptedNotebookError(e) ? encryptedNotebookBlockedMessage(e.notebookName, t) : (formatUserKernelError(e));
                 return {
                     success: false,
                     savedName: String(form.name ?? "").trim(),
@@ -337,7 +338,7 @@ export async function executeLedgerRecordSave(options: SaveLedgerRecordOptions):
                     });
                     uploaded.push({ name, content: path });
                 } catch (e) {
-                    failed.push(`${t(`field.${target.key}`)}: ${file.name} (${e instanceof Error ? e.message : String(e)})`);
+                    failed.push(`${t(`field.${target.key}`)}: ${file.name} (${formatUserKernelError(e)})`);
                     failedFiles.push(file);
                 }
             }

@@ -490,7 +490,7 @@
         try {
             await action();
         } catch (e) {
-            showMessage(t("hub.actionFailed").replace("${msg}", e instanceof Error ? e.message : String(e)), 5000, "error");
+            showMessage(t("hub.actionFailed").replace("${msg}", formatUserKernelError(e)), 5000, "error");
         } finally {
             const next = new Set(overviewBusy);
             next.delete(key);

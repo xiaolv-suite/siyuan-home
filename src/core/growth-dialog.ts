@@ -2,6 +2,7 @@
  * 儿童生长发育曲线与疫苗接种日程弹窗（解耦抽取自 ledger.svelte，促进大文件瘦身）
  */
 
+import { formatUserKernelError } from "@/core/siyuan-transport";
 import { collectGrowthSeries, whoBand, whoPercentile } from "./growth";
 import { bindDialogA11y } from "./dialog-a11y";
 import { calculateVaccineSchedule, normalizeVaccineName } from "./immunization";
@@ -190,7 +191,7 @@ export function openGrowthChartDialog(options: GrowthChartDialogOptions): void {
     try {
         renderPanels();
     } catch (e) {
-        showMessageFn(t("ledger.growthFailed").replace("${msg}", e instanceof Error ? e.message : String(e)), 6000, "error");
+        showMessageFn(t("ledger.growthFailed").replace("${msg}", formatUserKernelError(e)), 6000, "error");
     }
 }
 
@@ -831,6 +832,6 @@ export async function openVaccineScheduleDialog(options: VaccineScheduleDialogOp
         };
         render();
     } catch (e) {
-        showMessageFn(t("ledger.logReadFailed") + " (" + (e instanceof Error ? e.message : String(e)) + ")", 6000, "error");
+        showMessageFn(t("ledger.logReadFailed") + " (" + (formatUserKernelError(e)) + ")", 6000, "error");
     }
 }

@@ -11,6 +11,7 @@ import { searchMatch } from "@/core/pinyin";
 import { saveSettings } from "@/core/settings";
 import { exportHomeSnapshot, restoreHomeSnapshotMerge } from "@/core/vault-adapter";
 import { formatUserKernelError } from "@/core/siyuan-transport";
+import { throwIfProvisionAborted, type ProvisionProgressOptions } from "@/core/provision-common";
 import { canGuestAccessModule, redactMemberForGuest, redactTextForGuest } from "@/core/guest-redaction";
 import { isHealthPrivacyModule, privacySafeReminderTitle } from "@/core/health-privacy";
 
@@ -393,17 +394,48 @@ export class LaunchpadController {
         return restoreHomeSnapshotMerge(this.plugin, data);
     }
 
-    async finishOnboarding(household: { roles: string[]; children: number }, moduleIds: string[]): Promise<void> {
+    async finishOnboarding(
+        household: { roles: string[]; children: number },
+        moduleIds: string[],
+        options: ProvisionProgressOptions = {},
+    ): Promise<void> {
+        const { signal, onProgress } = options;
         this.plugin.settings.household = household as any;
         this.plugin.settings.enabledModules = Array.from(new Set([...this.plugin.settings.enabledModules, ...moduleIds]));
         const shouldInitMembers = !this.plugin.settings.members || this.plugin.settings.members.length === 0;
+        const enabledCount = Math.max(1, new Set(this.plugin.settings.enabledModules ?? []).size);
+        const total = enabledCount + 3;
+        let done = 0;
+        const report = (nextDone: number, label?: string) => {
+            throwIfProvisionAborted(signal);
+            done = Math.max(done, Math.min(total, nextDone));
+            onProgress?.(done, total, label);
+        };
+        const reportStage = (label: string) => {
+            throwIfProvisionAborted(signal);
+            onProgress?.(done, total, label);
+        };
 
+        throwIfProvisionAborted(signal);
+        report(0, "provision");
         if (moduleIds.length > 0) {
             homeNotify(this.plugin.i18nText("wiz.provisioning").replace("${n}", String(moduleIds.length)), 4000, "info");
         } else {
             homeNotify(this.plugin.i18nText("wiz.provisioningBase"), 3000, "info");
         }
-        let provisioning = await this.plugin.ensureCoreLedgers();
+        let provisioning = await this.plugin.ensureCoreLedgers({
+            signal,
+            onProgress: (moduleDone: number, _moduleTotal: number, label?: string) => {
+                if (signal?.aborted) return;
+                const capped = Math.min(enabledCount, Math.max(0, moduleDone));
+                if (capped > done) {
+                    done = capped;
+                    onProgress?.(done, total, label ?? "provision");
+                }
+            },
+        });
+        throwIfProvisionAborted(signal);
+        report(enabledCount, "provision-done");
         if (!this.plugin.settings.dbRefs?.members?.avId) {
             try {
                 await this.plugin.repairModule("members");
@@ -411,16 +443,20 @@ export class LaunchpadController {
                 /* soft */
             }
         }
+        throwIfProvisionAborted(signal);
         // 首启新建笔记本/成员台账失败会级联导致其余模块 relation 列 deferred；members 修复后重跑一轮建库补齐，
         // 并用重跑后的最新报告生成下方 toast/诊断，避免旧报告把已修复的 members 和待补列一起误报。
         if (provisioning.issues.length > 0 && this.plugin.settings.dbRefs?.members?.avId) {
             try {
-                const repaired = await this.plugin.ensureCoreLedgers();
+                const repaired = await this.plugin.ensureCoreLedgers({ signal });
                 if (repaired && Array.isArray(repaired.issues)) provisioning = repaired;
-            } catch {
+            } catch (e) {
+                if (e instanceof Error && e.name === "AbortError") throw e;
                 /* 保留首轮报告，诊断仍可从 settings.dbRefs 查看 */
             }
+            throwIfProvisionAborted(signal);
         }
+        reportStage("members");
         if (shouldInitMembers) {
             const roleLabels: Record<string, string> = {
                 self: "我 (本人)",
@@ -450,14 +486,19 @@ export class LaunchpadController {
             if (this.plugin.settings.dbRefs?.members?.avId) {
                 const { addMember } = await import("@/core/members");
                 for (const m of initMembers) {
+                    throwIfProvisionAborted(signal);
                     await addMember(this.plugin, this.plugin.settings, m);
                 }
             } else {
                 this.plugin.settings.members = initMembers;
             }
         }
+        throwIfProvisionAborted(signal);
+        report(enabledCount + 1, "members-done");
         this.plugin.settings.onboarded = true;
         await saveSettings(this.plugin, this.plugin.settings);
+        throwIfProvisionAborted(signal);
+        report(enabledCount + 2, "save");
 
         const failed = provisioning.issues.map(({ moduleId }: any) => this.plugin.i18nText(`module.${moduleId}`));
         if (failed.length > 0) {
@@ -475,7 +516,10 @@ export class LaunchpadController {
             homeNotify(this.plugin.i18nText("wiz.provisionedBase"), 3000, "info");
         }
 
+        reportStage("refresh");
         await this.plugin.refreshHub(undefined, true);
+        throwIfProvisionAborted(signal);
+        report(total, "done");
     }
 
     getDiagnostics(): any {

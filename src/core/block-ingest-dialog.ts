@@ -5,6 +5,7 @@
  * 独立模块，按需延迟加载以降低主包负担。
  */
 
+import { formatUserKernelError } from "@/core/siyuan-transport";
 import { extractBlockId, parseBlockToLedgerRow, formatBlockIngestSnippet } from "./block-ingest";
 import { bindDialogA11y } from "./dialog-a11y";
 import { setCellResilient } from "./siyuan";
@@ -211,7 +212,7 @@ export function openBlockIngestDialog(opts: BlockIngestDialogOptions): void {
             dlg.destroy();
             await onSuccessCallback?.();
         } catch (e) {
-            showMessageFn(t("capture.failed").replace("${msg}", e instanceof Error ? e.message : String(e)), 5000, "error");
+            showMessageFn(t("capture.failed").replace("${msg}", formatUserKernelError(e)), 5000, "error");
         } finally {
             submitBtn.disabled = false;
         }

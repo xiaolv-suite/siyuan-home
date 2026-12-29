@@ -11,6 +11,7 @@
  * - 快照是独立存储槽 `memo-dedupe-backup.json`（不塞进 hub-runtime.json，避免污染运行态指纹）；
  * - 只保留最近一次合并批次：下一次合并覆盖它，恢复成功后可清空。
  */
+import { formatUserKernelError } from "@/core/siyuan-transport";
 import type { Plugin } from "siyuan";
 import type { MemoDedupeEntry } from "./dedupe";
 import { beginPluginSelfWrite, endPluginSelfWrite } from "../self-write-guard";
@@ -27,7 +28,7 @@ export interface MemoDedupeBackupFile {
     entries: MemoDedupeEntry[];
 }
 
-const errText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+const errText = (e: unknown): string => (formatUserKernelError(e));
 
 /** 校验快照载荷：版本 + 结构 + 每条记录的必备字段，任何一项不合格都视为不可恢复。 */
 export function isValidMemoDedupeBackup(value: unknown): value is MemoDedupeBackupFile {

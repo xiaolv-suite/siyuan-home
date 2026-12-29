@@ -32,4 +32,5 @@ jobs:
       post-test-commands: |-
         pnpm test:ecosystem:reliability
         pnpm run smoke
+        node scripts/verify-loader-semantics.mjs
       artifact-path: package.zip

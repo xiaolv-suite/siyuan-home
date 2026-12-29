@@ -4,6 +4,7 @@
  * 页面（ledger.svelte）只负责传入数据读取函数与 Dialog 类，本模块承担全部 DOM 构建，
  * 以降低 Svelte 页面的体积压力（页内大段 DOM 代码对 gzip 极不友好）。
  */
+import { formatUserKernelError } from "@/core/siyuan-transport";
 import { groupShoppingByCategory, storeModeProgress, toggleStoreItem, formatStoreModeText } from "./shopping";
 import type { AvCellLike } from "./avcell";
 import { bindDialogA11y } from "./dialog-a11y";
@@ -31,7 +32,7 @@ export async function openStoreModeDialog(opts: StoreModeDialogOptions): Promise
     try {
         res = await loadRows();
     } catch (e) {
-        showMessageFn(t("ledger.logReadFailed") + " (" + (e instanceof Error ? e.message : String(e)) + ")", 5000, "error");
+        showMessageFn(t("ledger.logReadFailed") + " (" + (formatUserKernelError(e)) + ")", 5000, "error");
         return;
     }
     if (!res.complete) {

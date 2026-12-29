@@ -3,6 +3,7 @@
  * 涵盖：配置导入/导出、回滚恢复、深度体检、重复检测、成员回填、示例数据管理与诊断包预览
  */
 
+import { formatUserKernelError } from "@/core/siyuan-transport";
 import { confirm } from "@/libs/dialog";
 import { bindDialogA11y } from "./dialog-a11y";
 import { escapeHtml } from "./modal-shell";
@@ -14,7 +15,7 @@ import { loadHomeChunk } from "./home-chunks/loader";
 
 const loadDemoChunk = () => loadHomeChunk("io-tools");
 
-const errStr = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const errStr = (e: unknown) => (formatUserKernelError(e));
 const errParen = (e: unknown) => (e ? ` (${errStr(e)})` : "");
 
 function tr(t: ((k: string) => string) | undefined, key: string, fallback: string): string {

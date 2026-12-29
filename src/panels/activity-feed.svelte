@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { formatUserKernelError } from "@/core/siyuan-transport";
     import { Dialog } from "siyuan";
     import { homeNotify as showMessage, homeInline } from "@/libs/notice";
     import { showDocTreeNativeMenu, lvLaunchpad } from "@/libs/lv-notice-kit";
@@ -173,7 +174,7 @@
                 }
             };
         } catch (e) {
-            showMessage(t("activity.insightFailed").replace("${msg}", e instanceof Error ? e.message : String(e)), 5000, "error");
+            showMessage(t("activity.insightFailed").replace("${msg}", formatUserKernelError(e)), 5000, "error");
         } finally {
             insightBusy = false;
         }

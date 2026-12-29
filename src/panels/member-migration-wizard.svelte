@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { formatUserKernelError } from "@/core/siyuan-transport";
     import { homeNotify } from "@/libs/notice";
     import { confirm } from "@/libs/dialog";
     import UiIcon from "@/ui/icon.svelte";
@@ -48,7 +49,7 @@
         && !isGuestMode
         && (plan.selectedOrphanIds.length > 0 || plan.relationSites.length > 0 || plan.duplicateColumns.length > 0),
     ));
-    const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+    const errText = (e: unknown) => (formatUserKernelError(e));
 
     function applyDefaults(next: MemberMigrationInventory) {
         selectedOrphans = new Set(next.plan.preview.filter((item) => item.selected && item.action !== "blocked").map((item) => item.oldItemID));

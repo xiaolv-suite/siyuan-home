@@ -35,6 +35,8 @@ import {
     ensureColumns,
     isXiaoLvHubNotebookName,
     DEFAULT_HUB_ROOT_PATH,
+    throwIfProvisionAborted,
+    isProvisionAbortError,
 } from "./provision-common";
 import { invalidateSQLCache } from "./sql-coalescer";
 import { createKeyedSingleFlight } from "./single-flight";
@@ -139,12 +141,15 @@ async function provisionModuleInner(
     titleI18n: string,
     opts: ProvisionOptions,
 ): Promise<ProvisionResult> {
+    throwIfProvisionAborted(opts.signal);
     const existing = settings.dbRefs[moduleId];
     if (existing?.docId && !existing.provisional) {
         let docMissing = false;
+        throwIfProvisionAborted(opts.signal);
         try {
             await getHPathByID(existing.docId);
         } catch (e) {
+            throwIfProvisionAborted(opts.signal);
             if (!isDocMissingError(e)) {
                 // D07：网络/瞬态错误 → 记录后原样返回，不重建（防误删/重复建库）
                 existing.provisionError = `doc check: ${errText(e)}`;
@@ -167,6 +172,7 @@ async function provisionModuleInner(
             try {
                 await verifyAvRefBound(existing);
             } catch (bindErr) {
+                throwIfProvisionAborted(opts.signal);
                 if (bindErr instanceof AvBindingMismatchError) {
                     // H1b / S0：成员 AV 默认升级即冻结，不自动迁移/改绑；
                     // 只有用户在 Dry-Run 预览后显式执行迁移，或显式打开 autoMemberReconcile 才自愈。
@@ -216,12 +222,15 @@ async function provisionModuleInner(
                 schemaIssues: schemaIssues?.length ? schemaIssues : undefined,
             };
             settings.dbRefs[moduleId] = dbRef;
+            throwIfProvisionAborted(opts.signal);
             await syncVehicleDiarySqlIfNeeded(settings, moduleId, dbRef);
             return { dbRef, created: false };
         }
     }
     try {
+        throwIfProvisionAborted(opts.signal);
         const notebookId = await ensureNotebook(existing?.notebook, settings.targetNotebookId);
+        throwIfProvisionAborted(opts.signal);
         let effectiveRootPath = settings.rootPath?.trim() || "";
         if (!effectiveRootPath) {
             try {
@@ -234,6 +243,7 @@ async function provisionModuleInner(
         }
         const hpath = ledgerHPath(titleI18n, effectiveRootPath ? { rootPath: effectiveRootPath, moduleId } : undefined);
         const found = await findLedgerDoc(notebookId, hpath, moduleId);
+        throwIfProvisionAborted(opts.signal);
         if (found) {
             const actualNotebookId = found.box || notebookId;
             try {
@@ -272,6 +282,8 @@ async function provisionModuleInner(
                 schemaIssues: schemaIssues?.length ? schemaIssues : undefined,
             };
             settings.dbRefs[moduleId] = dbRef;
+            throwIfProvisionAborted(opts.signal);
+            throwIfProvisionAborted(opts.signal);
             await syncVehicleDiarySqlIfNeeded(settings, moduleId, dbRef);
             return { dbRef, created: false };
         }
@@ -301,6 +313,7 @@ async function provisionModuleInner(
                 }
             }
         }
+        throwIfProvisionAborted(opts.signal);
         if (docId) invalidateSQLCache(docId);
         const avIdSeed = stableAvSeed(moduleId, docId);
         let avId: string | undefined;
@@ -316,6 +329,7 @@ async function provisionModuleInner(
             avBlockId = bound.avBlockId;
             if (avId) invalidateSQLCache(avId);
         } catch (e) {
+            throwIfProvisionAborted(opts.signal);
             provisional = true;
             provisionError = errText(e);
             console.warn(`[LvHome] module "${moduleId}" provisioned provisionally:`, provisionError);
@@ -334,10 +348,13 @@ async function provisionModuleInner(
             provisionError: provisionError ?? error,
             schemaIssues: schemaIssues?.length ? schemaIssues : undefined,
         };
+        throwIfProvisionAborted(opts.signal);
         settings.dbRefs[moduleId] = dbRef;
         await syncVehicleDiarySqlIfNeeded(settings, moduleId, dbRef);
         return { dbRef, created: true };
     } catch (e) {
+        if (isProvisionAbortError(e)) throw e;
+        throwIfProvisionAborted(opts.signal);
         // D07：笔记本/文档创建失败（含瞬态）→ 记录，不向上抛（不中断其他模块建库）
         const msg = errText(e);
         console.warn(`[LvHome] provision "${moduleId}" failed:`, msg);

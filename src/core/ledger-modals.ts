@@ -2,6 +2,7 @@
  * 台账所有专业领域模态框的按需触发器与统一分发中心（解耦抽取自 ledger.svelte，促进大文件瘦身）
  */
 
+import { formatUserKernelError } from "@/core/siyuan-transport";
 import { loadHomeChunk } from "./home-chunks/loader";
 
 export interface LedgerModalContext {
@@ -25,7 +26,7 @@ export interface LedgerModalContext {
     filterMemberId?: string;
 }
 
-const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const errMsg = (e: unknown) => (formatUserKernelError(e));
 const errFail = (showMessageFn: any, t: any, e: unknown) => {
     showMessageFn(t("ledger.logReadFailed") + " (" + errMsg(e) + ")", 5000, "error");
 };
@@ -615,7 +616,7 @@ export async function openCsvImportModal(ctx: LedgerModalContext): Promise<void>
             },
         });
     } catch (e) {
-        showMessageFn(String(e), 5000, "error");
+        showMessageFn(formatUserKernelError(e), 5000, "error");
     }
 }
 

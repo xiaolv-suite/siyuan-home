@@ -4,6 +4,7 @@
  * 按位置归集，提供实时关键词搜索、点击直达原文文档、一键复制文本。
  * 独立于页面存在，避免页面膨胀。
  */
+import { formatUserKernelError } from "@/core/siyuan-transport";
 import { modalWarningHtml } from "./modal-shell";
 import {
     buildLocationIndex,
@@ -77,7 +78,7 @@ export async function openLocationIndexDialog(opts: LocationDialogOptions): Prom
                 }
             }
         } catch (e) {
-            errors.push(`${mod}: ${e instanceof Error ? e.message : String(e)}`);
+            errors.push(`${mod}: ${formatUserKernelError(e)}`);
         }
     }
 

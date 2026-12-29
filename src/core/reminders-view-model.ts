@@ -2,6 +2,7 @@
  * 提醒中枢视图模型与纯计算引擎（reminders-view-model）：
  * 负责提醒列表多维过滤、已办条目关联筛选、分组与置顶排序、规则与段位徽章推算、任务块格式化及快速计划排程。
  */
+import { formatUserKernelError } from "@/core/siyuan-transport";
 import type { Reminder, ReminderKind } from "@/types";
 import type { HandledEntry } from "@/core/hub/runtime";
 import { stageBadgeLabel, stageBadge, stagesOf } from "@/core/reminder-stage";
@@ -233,7 +234,7 @@ export async function toggleReminderQuickPlanToday(
         } else {
             clearReminderPlanDate(plugin.runtime, r.id);
         }
-        showMessage(t("hub.filterSaveFailed").replace("${msg}", e instanceof Error ? e.message : String(e)), 5000, "error");
+        showMessage(t("hub.filterSaveFailed").replace("${msg}", formatUserKernelError(e)), 5000, "error");
     }
 }
 

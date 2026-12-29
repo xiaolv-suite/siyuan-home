@@ -37,6 +37,7 @@ import { saveRuntime, semanticRuntimeFingerprint } from "@/core/hub/runtime-stor
 import { createSingleFlightUntilStable } from "@/core/single-flight";
 import { initPluginBootstrap } from "@/core/hub/plugin-bootstrap";
 import { formatUserKernelError } from "@/core/siyuan-transport";
+import { setAvConflictHandler, showAvWriteConflictDialog } from "@/core/av-conflict";
 import { getSyncReconcileFailures, recordSyncReconcileFailure } from "@/core/sync-reconcile-diagnostics";
 import { clearHomeBridgeCallerProof, initHomeBridgeCallerProof } from "@/core/bridge-caller-proof";
 import { isWithinSelfWriteWindow } from "@/core/self-write-guard";
@@ -230,6 +231,12 @@ export default class LvHomePlugin extends Plugin {
         if (!isAlive()) return;
         this.runtime = await loadRuntime(this);
         if (!isAlive()) return;
+        // AV 写入乐观锁冲突弹窗：统一走插件 i18n + 思源 Dialog，每次写入后关闭时清理
+        setAvConflictHandler((info) => showAvWriteConflictDialog(info, {
+            t: (key) => this.i18nText(key),
+            DialogCls: Dialog,
+        }));
+        disposer.add(() => setAvConflictHandler(null));
         this.initScanFromCache();
         disposer.add(registerHomeEnwire(() => String(this.settings?.targetNotebookId || ""), isAlive));
         // EN-01 Wave 1b：数据质量探针懒加载，避免把健康检查整块并入主包（bundle 预算）。
@@ -289,6 +296,10 @@ export default class LvHomePlugin extends Plugin {
             if (this.settings?.onboarded && !this.isUnloading) {
                 void drainPendingShardOutbox(createSiyuanDiaryTransport(this), {
                     storagePrefix: HOME_STORAGE_PREFIX,
+                }).then(async () => {
+                    if (this.isUnloading) return;
+                    const { persistDiaryQuarantineFromFailures } = await import("@/core/diary-quarantine");
+                    await persistDiaryQuarantineFromFailures(this, getSyncReconcileFailures());
                 }).catch(() => undefined);
             }
             this.scheduleDeferredWarmup();
@@ -573,6 +584,13 @@ export default class LvHomePlugin extends Plugin {
                     }
                 } catch (err) {
                     recordSyncReconcileFailure("sync", err);
+                }
+                // 坏分片/坏对账状态异常已接住并记入诊断：同步维护隔离索引，供设置页「隔离导出」导出原件
+                try {
+                    const { persistDiaryQuarantineFromFailures } = await import("@/core/diary-quarantine");
+                    await persistDiaryQuarantineFromFailures(this, getSyncReconcileFailures());
+                } catch (err) {
+                    recordSyncReconcileFailure("sync.persist-quarantine", err);
                 }
             }
             // 仅 runtime 变化（且不是外部 sync/overwrite）只刷新内存/界面，不强制全量扫描；

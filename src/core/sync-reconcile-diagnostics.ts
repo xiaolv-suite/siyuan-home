@@ -45,6 +45,16 @@ export function recordSyncReconcileFailure(
             else if (typeof value === "number" && Number.isFinite(value)) cleanContext[k] = value;
         }
     }
+    if (err && typeof err === "object") {
+        const code = (err as { code?: unknown }).code;
+        const path = (err as { path?: unknown }).path;
+        if (typeof code === "string" && code.startsWith("DIARY_") && !cleanContext.code) {
+            cleanContext.code = code.slice(0, 64);
+        }
+        if (typeof path === "string" && path && !cleanContext.path) {
+            cleanContext.path = path.slice(0, 200);
+        }
+    }
     const record: SyncReconcileFailure = {
         stage: cleanStage,
         at: new Date().toISOString(),

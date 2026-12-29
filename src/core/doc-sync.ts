@@ -1098,9 +1098,14 @@ export async function autoHealMemosFromDailyNote(plugin: any): Promise<number> {
                     // 周期性备忘不被历史日记中的勾选项触发无限循环跳期
                     if (target.cycle) continue;
                     if (typeof plugin.complete === "function") {
-                        await plugin.complete({ id: `adhoc::${memoId}`, moduleId: "adhoc" }).catch(() => undefined);
+                        // 必须等待完成真正成功后才计入自愈数；失败/抛错不得静默算作已办
+                        try {
+                            await plugin.complete({ id: `adhoc::${memoId}`, moduleId: "adhoc" });
+                            healed++;
+                        } catch (err) {
+                            console.warn("[LvHome] 日记勾选自愈备忘完成失败:", memoId, err);
+                        }
                     }
-                    healed++;
                 }
             }
         }

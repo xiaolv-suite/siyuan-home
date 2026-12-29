@@ -286,10 +286,18 @@ export async function renderPetCareSection(options: RenderPetCareSectionOptions)
 
         if (summary.ageInfo) {
             const ageLine = mk("div", "lv-dialog-row");
-            ageLine.innerHTML = `
-                <span>${t("ledger.petAgeEquivalent")}: <b>${summary.ageInfo.humanEquivalentAge} 岁</b> (${summary.ageInfo.chronologicalYears} 岁 ${summary.ageInfo.chronologicalMonths} 个月)</span>
-                <span class="lv-badge purple">${summary.ageInfo.lifeStageLabel}</span>
-            `;
+            // 用户备注/宠物信息均可能进入摘要：逐节点 textContent 装配，禁止 HTML 字符串拼接
+            const ageText = mk("span");
+            const ageValue = mk("b");
+            ageValue.textContent = `${summary.ageInfo.humanEquivalentAge} 岁`;
+            ageText.append(
+                `${t("ledger.petAgeEquivalent")}: `,
+                ageValue,
+                ` (${summary.ageInfo.chronologicalYears} 岁 ${summary.ageInfo.chronologicalMonths} 个月)`,
+            );
+            const stageBadge = mk("span", "lv-badge purple");
+            stageBadge.textContent = String(summary.ageInfo.lifeStageLabel ?? "");
+            ageLine.append(ageText, stageBadge);
             const desc = mk("div", "lv-caption", summary.ageInfo.description);
             desc.style.fontSize = "12px";
             desc.style.lineHeight = "1.4";
@@ -298,24 +306,20 @@ export async function renderPetCareSection(options: RenderPetCareSectionOptions)
 
         const careGrid = mk("div", "lv-grid-2 lv-mt-2");
         const badgeCls = (u: string) => u === "overdue" ? "danger" : u === "soon" ? "orange" : u === "ok" ? "green" : "gray";
-
-        const vBox = mk("div", "lv-domain-subbox");
-        vBox.innerHTML = `
-            <div class="lv-row-split">
-                <span style="font-weight:500">${t("field.vaccine_due")}</span>
-                <span class="lv-badge ${badgeCls(summary.vaccine.urgency)}">${summary.vaccine.label}</span>
-            </div>
-            <span class="lv-caption" style="font-size:12px">${summary.vaccine.dueDate ? summary.vaccine.dueDate : "未填写"}</span>
-        `;
-
-        const dBox = mk("div", "lv-domain-subbox");
-        dBox.innerHTML = `
-            <div class="lv-row-split">
-                <span style="font-weight:500">${t("field.deworm_due")}</span>
-                <span class="lv-badge ${badgeCls(summary.deworm.urgency)}">${summary.deworm.label}</span>
-            </div>
-            <span class="lv-caption" style="font-size:12px">${summary.deworm.dueDate ? summary.deworm.dueDate : "未填写"}</span>
-        `;
+        const buildCareBox = (title: string, urgency: string, label: string, dueDate: string) => {
+            const box = mk("div", "lv-domain-subbox");
+            const row = mk("div", "lv-row-split");
+            const titleEl = mk("span", "", title);
+            titleEl.style.fontWeight = "500";
+            const badgeEl = mk("span", `lv-badge ${badgeCls(urgency)}`, label);
+            row.append(titleEl, badgeEl);
+            const dueEl = mk("span", "lv-caption", dueDate || "未填写");
+            dueEl.style.fontSize = "12px";
+            box.append(row, dueEl);
+            return box;
+        };
+        const vBox = buildCareBox(t("field.vaccine_due"), summary.vaccine.urgency, summary.vaccine.label, summary.vaccine.dueDate);
+        const dBox = buildCareBox(t("field.deworm_due"), summary.deworm.urgency, summary.deworm.label, summary.deworm.dueDate);
 
         careGrid.append(vBox, dBox);
         contentWrap.append(careGrid);

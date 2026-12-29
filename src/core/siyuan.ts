@@ -17,6 +17,15 @@ import {
 import { sqlAllWith, type SqlAllOptions } from "./sql-page";
 import { invalidateSharedLedgerCache } from "./ledger-read-cache";
 import {
+    AvWriteConflictError,
+    avCellValuesEqual,
+    resolveAvWriteConflict,
+    type AvConflictChoice,
+    type AvConflictHandler,
+    type AvWriteConflictInfo,
+} from "./av-conflict";
+export { AvWriteConflictError, setAvConflictHandler, getAvConflictHandler } from "./av-conflict";
+import {
     bindEncryptedNotebookGate,
     createEncryptedNotebookGate,
     assertBlockAcceptsWrite,
@@ -1074,16 +1083,81 @@ export {
     recognizeAsset,
 } from "./siyuan-asset-ocr";
 
+export interface SetCellOptions extends RequestOptions {
+    /** 乐观锁基线（用户打开编辑时的单元格快照）；传 null/undefined 表示预期单元格为空/不存在。 */
+    expectedValue?: unknown;
+    /** 冲突解决处理器：返回 overwrite 才继续写入，reload/cancel 抛 AvWriteConflictError。 */
+    onConflict?: AvConflictHandler;
+    /** 冲突弹窗文案解析（可选，默认中文/插件 i18n 处理器）。 */
+    conflictT?: (key: string) => string;
+    conflictDialogCls?: any;
+    /** 加密本/文档上下文读取参数。 */
+    blockID?: string;
+}
+
+async function readCellForOptimisticLock(
+    avID: string,
+    keyID: string,
+    itemID: string,
+    options: SetCellOptions,
+): Promise<{ found: boolean; value: unknown }> {
+    const { expectedValue: _e, onConflict: _o, conflictT: _t, conflictDialogCls: _d, blockID, ...rest } = options;
+    const readOptions: RequestOptions = { ...rest, latestKey: undefined, idempotencyKey: undefined };
+    const payloadBase: Record<string, unknown> = { id: avID, pageSize: 200 };
+    if (blockID) payloadBase.blockID = blockID;
+    const readPage = async (page: number): Promise<any> => {
+        const d = await post<any>("/api/av/renderAttributeView", { ...payloadBase, page }, readOptions);
+        const view = d?.view;
+        if (!view || !Array.isArray(view.columns) || !Array.isArray(view.rows)) {
+            throw new KernelError("/api/av/renderAttributeView", -3, "malformed ledger response while checking optimistic lock");
+        }
+        return view;
+    };
+    const first = await readPage(1);
+    const extractCell = (row: any): unknown => {
+        const rawCells = row?.cells ?? [];
+        if (Array.isArray(rawCells)) {
+            for (const c of rawCells) {
+                const v = (c?.value && typeof c.value === "object" && Object.keys(c.value).length > 0) ? c.value : c;
+                const key = v?.keyID ?? c?.keyID;
+                if (key === keyID) return v;
+            }
+            return undefined;
+        }
+        if (rawCells && typeof rawCells === "object") return rawCells[keyID];
+        return undefined;
+    };
+    let row = first.rows.find((r: any) => r?.id === itemID);
+    const rowCount = typeof first.rowCount === "number" ? first.rowCount : first.rows.length;
+    for (let page = 2; !row && page <= 100 && first.rows.length >= 200 && (page - 1) * 200 < rowCount; page++) {
+        const next = await readPage(page);
+        row = next.rows.find((r: any) => r?.id === itemID);
+        if (next.rows.length < 200) break;
+    }
+    if (!row) return { found: false, value: null };
+    const cell = extractCell(row);
+    return { found: cell !== undefined, value: cell ?? null };
+}
+
 /** 单元格写值（value 按列类型：{type:"block",block:{id,content},rich:null} / {type:"text",text:{content}} / {type:"date",date:{content,isNotEmpty}} / {type:"relation",relation:{blockIDs}} …）。
  * Format 17 强制：
  * - setAttributeViewBlockAttr 严格传 itemID（非废弃 rowID）；
  * - KeyTypeBlock 主键覆写必须发 { type:"block", block:{ id, content }, rich: null }（防 attribute_view_primary_rich.go:97 拒写）；
- * - 按 isDetached 分流：isDetached===false 时强制校验 block.id（绑定文档 ID，严禁回退覆盖为 itemID）。 */
-export async function setCell(avID: string, keyID: string, itemID: string, value: unknown, options?: RequestOptions): Promise<void> {
+ * - 按 isDetached 分流：isDetached===false 时强制校验 block.id（绑定文档 ID，严禁回退覆盖为 itemID）；
+ * - 传入 expectedValue 时启用乐观锁：先回读当前单元格，与基线不一致则弹冲突弹窗，仅明确覆盖才写入。 */
+export async function setCell(avID: string, keyID: string, itemID: string, value: unknown, options?: SetCellOptions): Promise<void> {
     if (!avID || !keyID || !itemID) {
         throw new AvValidationError("avID, keyID, and itemID are required for setCell");
     }
-    const requestOptions = { ...options, latestKey: options?.latestKey ?? `cell:${avID}:${keyID}:${itemID}` };
+    const {
+        expectedValue,
+        onConflict,
+        conflictT,
+        conflictDialogCls,
+        blockID: _blockID,
+        ...transportOptions
+    } = options ?? {};
+    const requestOptions: RequestOptions = { ...transportOptions, latestKey: options?.latestKey ?? `cell:${avID}:${keyID}:${itemID}` };
     let payloadValue: unknown = typeof value === "string" ? { type: "text", text: { content: value } }
         : typeof value === "number" ? { type: "number", number: { content: value, isNotEmpty: true } }
         : typeof value === "boolean" ? { type: "checkbox", checkbox: { checked: value } }
@@ -1122,6 +1196,38 @@ export async function setCell(avID: string, keyID: string, itemID: string, value
                 type: "number",
                 number: { ...rawNum, isNotEmpty: true },
             };
+        }
+    }
+
+    if (options && Object.prototype.hasOwnProperty.call(options, "expectedValue")) {
+        let current: { found: boolean; value: unknown };
+        try {
+            current = await readCellForOptimisticLock(avID, keyID, itemID, options);
+        } catch (lockReadError) {
+            const lockError = new Error(
+                `AV 乐观锁校验失败：无法回读最新单元格，已取消写入（${lockReadError instanceof Error ? lockReadError.message : String(lockReadError)}）`,
+            );
+            (lockError as { cause?: unknown }).cause = lockReadError;
+            throw lockError;
+        }
+        if (!avCellValuesEqual(expectedValue, current.value)) {
+            const info: AvWriteConflictInfo = {
+                avID,
+                keyID,
+                itemID,
+                expectedValue: expectedValue ?? null,
+                actualValue: current.value,
+                attemptedValue: payloadValue,
+                rowFound: current.found,
+            };
+            const choice: AvConflictChoice = await resolveAvWriteConflict(info, {
+                onConflict,
+                t: conflictT,
+                DialogCls: conflictDialogCls,
+            });
+            if (choice !== "overwrite") {
+                throw new AvWriteConflictError(info, choice);
+            }
         }
     }
 

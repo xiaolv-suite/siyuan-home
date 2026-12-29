@@ -406,6 +406,12 @@ export interface SetCellResilientOptions {
     memberAvId?: string;
     resolveName?: (colKey: string) => string;
     requestOptions?: RequestOptions;
+    /** 乐观锁基线：与内核当前单元格不一致时弹冲突弹窗（/仅覆盖才写入）。 */
+    expectedValue?: unknown;
+    onConflict?: import("./av-conflict").AvConflictHandler;
+    conflictT?: (key: string) => string;
+    conflictDialogCls?: any;
+    blockID?: string;
     setCellFn?: (avID: string, keyID: string, itemID: string, value: unknown, options?: RequestOptions) => Promise<unknown>;
 }
 
@@ -483,9 +489,21 @@ export async function setCellResilient(opts: SetCellResilientOptions): Promise<S
         throw new Error(`missing column mapping for ${modId}.${colKey ?? "unknown"}`);
     }
 
+    const conflictOptions = (): Record<string, unknown> => ({
+        ...(Object.prototype.hasOwnProperty.call(opts, "expectedValue") ? { expectedValue: opts.expectedValue } : {}),
+        ...(opts.onConflict ? { onConflict: opts.onConflict } : {}),
+        ...(opts.conflictT ? { conflictT: opts.conflictT } : {}),
+        ...(opts.conflictDialogCls ? { conflictDialogCls: opts.conflictDialogCls } : {}),
+        ...(opts.blockID ? { blockID: opts.blockID } : {}),
+    });
+    const writeOptions = (): RequestOptions | undefined => {
+        const extra = conflictOptions();
+        if (Object.keys(extra).length === 0 && !opts.requestOptions) return undefined;
+        return { ...(opts.requestOptions ?? {}), ...extra } as RequestOptions;
+    };
     const writeFn = opts.setCellFn ?? setCell;
     try {
-        await writeFn(opts.avID, currentKeyID, opts.itemID, opts.value, opts.requestOptions);
+        await writeFn(opts.avID, currentKeyID, opts.itemID, opts.value, writeOptions());
         return { keyID: currentKeyID, healed };
     } catch (err) {
         if (colKey && isColumnKeyNotFoundError(err)) {
@@ -499,7 +517,13 @@ export async function setCellResilient(opts: SetCellResilientOptions): Promise<S
                             : {}),
                     }
                     : undefined;
-                await writeFn(opts.avID, healedKey, opts.itemID, opts.value, retryOpts);
+                // 列映射被自愈到新 keyID 后，旧列的 expectedValue 不再对应当前列，重试时不再带基线
+                const { expectedValue: _dropExpected, ...retryConflict } = conflictOptions();
+                const retryWithConflict = {
+                    ...(retryOpts ?? {}),
+                    ...retryConflict,
+                } as RequestOptions;
+                await writeFn(opts.avID, healedKey, opts.itemID, opts.value, retryWithConflict);
                 return { keyID: healedKey, healed: true };
             }
         }

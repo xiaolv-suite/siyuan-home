@@ -26,7 +26,7 @@
     <div class="item-wrap b3-label">
         <div class="fn__block">
             <span class="title">{title}</span>
-            <div class="b3-label__text">{@html description}</div>
+            <div class="b3-label__text">{description}</div>
             <div class="fn__hr"></div>
             <div class="item-wrap__content">
                 {@render children?.()}
@@ -38,7 +38,7 @@
         <div class="fn__flex-1">
             <span class="title">{title}</span>
             <div class="b3-label__text">
-                {@html description}
+                {description}
             </div>
         </div>
         <span class="fn__space"></span>

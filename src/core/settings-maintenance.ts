@@ -179,6 +179,47 @@ export async function exportDiagnosticsPackage(
     });
 }
 
+/**
+ * 导出日记坏分片隔离舱数据（HM-A-13）：登记坏件路径 + 原始文本打包 JSON，供备份与人工修复。
+ * 只读原文件，不修改/不覆盖损坏分片。
+ */
+export async function exportDiaryQuarantineData(
+    plugin: any,
+    t: (k: string) => string,
+    showMessageFn: (msg: string, timeout?: number, type?: string) => void,
+): Promise<void> {
+    if (typeof document === "undefined") return;
+    try {
+        const { exportDiaryQuarantineBundle, listDiaryQuarantineEntries } = await import("./diary-quarantine");
+        const entries = await listDiaryQuarantineEntries(plugin);
+        if (entries.length === 0) {
+            showMessageFn(tr(t, "settings.quarantineExportNone", "暂无可导出的隔离日记分片记录；同步失败后会自动登记"), 3500, "info");
+            return;
+        }
+        confirm(
+            tr(t, "settings.quarantineExportTitle", "导出隔离分片数据"),
+            tr(t, "settings.quarantineExportBody", "将把隔离的损坏日记分片/对账状态原件打包为 JSON（含原始文本，仅供备份与人工修复，请妥善保管）。确定继续吗？"),
+            async () => {
+                try {
+                    const { createSiyuanDiaryTransport, HOME_STORAGE_PREFIX } = await import("./diary-envelope");
+                    const bundle = await exportDiaryQuarantineBundle(plugin, createSiyuanDiaryTransport(plugin), HOME_STORAGE_PREFIX);
+                    const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: "application/json" });
+                    const a = document.createElement("a");
+                    a.href = URL.createObjectURL(blob);
+                    a.download = `siyuan-home-diary-quarantine-${localDateKey()}.json`;
+                    a.click();
+                    setTimeout(() => URL.revokeObjectURL(a.href), 0);
+                    showMessageFn(tr(t, "settings.quarantineExportDone", "隔离分片数据已导出"), 3000, "info");
+                } catch (error) {
+                    showMessageFn(`${tr(t, "settings.quarantineExportFailed", "导出隔离分片失败")}${errParen(error)}`, 5000, "error");
+                }
+            },
+        );
+    } catch (error) {
+        showMessageFn(`${tr(t, "settings.quarantineExportFailed", "导出隔离分片失败")}${errParen(error)}`, 5000, "error");
+    }
+}
+
 export async function openAmbiguityDialog(
     ambiguous: { memberId: string; member: string; candidates: { id: string; summary: string }[] }[],
     plugin: any,
@@ -640,11 +681,23 @@ export async function executeImportSettings(
         }
         confirm(t("settings.importTitle"), t("settings.importBody").replace("${file}", file.name), async () => {
             try {
+                // Fail-Closed：先在宿主写入并回读预导入备份，备份不可用/不一致则取消导入，绝不触碰现有设置
                 try {
-                    if (plugin.saveData) {
-                        await plugin.saveData("settings.pre-import.json", cloneSettings(plugin.settings));
+                    if (typeof plugin.saveData !== "function") {
+                        throw new Error("宿主未提供 saveData");
                     }
-                } catch { /* soft backup failure */ }
+                    const backup = cloneSettings(plugin.settings);
+                    await plugin.saveData("settings.pre-import.json", backup);
+                    if (typeof plugin.loadData === "function") {
+                        const echoed = await plugin.loadData("settings.pre-import.json");
+                        if (!echoed || JSON.stringify(echoed) !== JSON.stringify(backup)) {
+                            throw new Error("预导入备份回读不一致");
+                        }
+                    }
+                } catch (backupErr) {
+                    showMessageFn(`${tr(t, "settings.preImportBackupFailed", "预导入备份失败，已取消导入（未修改任何设置）：")}${errParen(backupErr)}`, 6000, "error");
+                    return;
+                }
                 const { normalizeImportedSettings } = await import("./settings");
                 const norm = normalizeImportedSettings(data);
                 await persistReplacement(norm.settings);

@@ -106,11 +106,16 @@ export async function addChoreRotationSectionImpl(opts: ChoreSectionOptions): Pr
         for (const e of history.entries) {
             const line = mk("div", "lv-dialog-row");
             line.style.padding = "2px 0";
-            const ptsTag = e.points ? ` <span class="lv-badge green">+${e.points}分</span>` : "";
-            const safeNote = e.note ? String(e.note).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") : "";
-            const safeName = String(e.memberName || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+            // 日期/成员/备注均为用户输入：逐节点 textContent 装配，不再拼 innerHTML
             const txt = mk("span");
-            txt.innerHTML = `${e.date} · ${safeName}${ptsTag}${safeNote ? ` —— ${safeNote}` : ""}`;
+            txt.append(`${e.date} · ${String(e.memberName ?? "")}`);
+            if (e.points) {
+                const badge = mk("span", "lv-badge green", `+${e.points}分`);
+                txt.append(" ", badge);
+            }
+            if (e.note) {
+                txt.append(` —— ${String(e.note)}`);
+            }
             const del = mk("button", "b3-button b3-button--text lv-btn-text-sm", t("delete")) as HTMLButtonElement;
             if (isGuest) {
                 del.disabled = true;

@@ -1,6 +1,6 @@
 # v2026.12.56 · 小驴管家：ICS 换行与农历 2100 尾部修复 + 移动无障碍（发版说明草稿）
 
-> **说明（2026-12-29）**：本节为 v2026.12.56 发版说明草稿（发版准备中；Release 资产以 tag CI 实际资产为准）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.55 及更早发布记录保留在下文。
+> **说明（2026-12-29）**：本节为 v2026.12.56 发布记录（已发布 GitHub Release，release id `501755552`，published `2026-12-29T02:17:55Z`）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.55 及更早发布记录保留在下文。
 
 ## 本版摘要
 
@@ -12,8 +12,8 @@
 ## 验证口径与构建产物
 
 - 验证：`pnpm check`、全量 `pnpm test`、`pnpm build`、`check:bundle`、`ecosystem-reliability`、`verify:loader`、`smoke` 与 devkit `bazaar-check` 结果以发版记录/CI 为准。
-- 本地 Windows 构建（2026-12-29，v2026.12.56 发版准备）：`dist/index.js` 1894165 B（gzip 594598 B，ratchet 上限 656,642 B 余 62,044 B，hard 700,000 B 余 105,402 B）、`dist/index.css` 422870 B、`dist/kernel.js` 44890 B、`dist/plugin.json` 2443 B（version 2026.12.56）、`package.zip` 2066627 B / SHA-256 `451f55794ff62c5c2d786eb458904a84235f3d36ba9e37f29b2694a85525245d`（本地 Windows 快照留档；`package.zip.sha256` 已按本地构建回填，Release 后按实际资产回写）；`scripts/home-chunks.manifest.json` 与 `src/core/home-chunks/chunk-revs.generated.ts` 已回填 2026.12.56 chunk rev；验证：`pnpm check` ✅（tsc 双配置 + svelte-check 0 errors / 193 既有 warnings + i18n 3257 keys aligned + `metadata OK: siyuan-home v2026.12.56` + audit 0 known vulnerabilities）；`pnpm build` ✅；`pnpm check:bundle` ✅ PASS（594598 B ≤ 656642 B）；`pnpm test` ✅ 353 passed / 1 skipped files、2587 passed / 1 skipped tests；`ecosystem-reliability` ✅ 81/81；`verify:loader` ✅；`smoke` ✅（zip 1.97 MB）；`bazaar-release-preflight --tag v2026.12.56` ✅ **BAZAAR_PREFLIGHT_OK**（listed=2026.12.55，zip=2066627B）；devkit `bazaar-check` ✅ **BAZAAR_GATE_OK**（issues=0，entries=32）；`v2026.12.56` Release 资产由后续 tag CI 发布并另行回写。
-- Release 实际构建：待 `v2026.12.56` tag CI Release 完成后补记。
+- 本地 Windows 构建（2026-12-29，v2026.12.56 发版准备）：`dist/index.js` 1894165 B（gzip 594598 B，ratchet 上限 656,642 B 余 62,044 B，hard 700,000 B 余 105,402 B）、`dist/index.css` 422870 B、`dist/kernel.js` 44890 B、`dist/plugin.json` 2443 B（version 2026.12.56）、`package.zip` 2066627 B / SHA-256 `451f55794ff62c5c2d786eb458904a84235f3d36ba9e37f29b2694a85525245d`（本地 Windows 快照留档；`package.zip.sha256` 已按 Release 实际资产回写）；`scripts/home-chunks.manifest.json` 与 `src/core/home-chunks/chunk-revs.generated.ts` 已回填 2026.12.56 chunk rev；验证：`pnpm check` ✅（tsc 双配置 + svelte-check 0 errors / 193 既有 warnings + i18n 3257 keys aligned + `metadata OK: siyuan-home v2026.12.56` + audit 0 known vulnerabilities）；`pnpm build` ✅；`pnpm check:bundle` ✅ PASS（594598 B ≤ 656642 B）；`pnpm test` ✅ 353 passed / 1 skipped files、2587 passed / 1 skipped tests；`ecosystem-reliability` ✅ 81/81；`verify:loader` ✅；`smoke` ✅（zip 1.97 MB）；`bazaar-release-preflight --tag v2026.12.56` ✅ **BAZAAR_PREFLIGHT_OK**（listed=2026.12.55，zip=2066627B）；devkit `bazaar-check` ✅ **BAZAAR_GATE_OK**（issues=0，entries=32）；最终发行资产以 `v2026.12.56` tag CI Release 为准。
+- Release 实际构建（2026-12-29，GitHub Actions Linux，Release id `501755552`，published `2026-12-29T02:17:55Z`）：`package.zip` **2087974 B** / SHA-256 `c9f2f2fb630a14c5c7b0e61887d44e2149a6a46f11f667bc3ce0794e5aa00b48`（`v2026.12.56` tag CI 实测，已回写 `package.zip.sha256`；Release 资产 `package.zip.sha256` 78 B / digest `1f1cdc04e9c1825c0fa834bc03ba442b6ebe08c12828c389abdd2d26c2be2108d`；本地 Windows 2026.12.56 快照 2066627 B 字节不同，以实际 Release 资产为准）。
 
 ---
 

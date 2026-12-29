@@ -1,0 +1,22 @@
+{
+  "schema": "xiaolv-important-baseline/v1",
+  "schemaVersion": 1,
+  "description": "T-W3-11 !important / position:fixed 只降不升棘轮基线（扣共享 kit：排除各仓 src 下 lv-notice-kit.ts 副本）",
+  "source": "lead-思源插件 msg#23054 / msg#23057 (v2026.12.60 origin/main src/** 实测)",
+  "excludedFiles": ["src/render/lv-notice-kit.ts", "src/libs/lv-notice-kit.ts"],
+  "sharedKitReference": {
+    "important": 45,
+    "positionFixed": 4,
+    "fixed": 4
+  },
+  "repos": {
+    "siyuan-lv-cards": { "important": 669, "positionFixed": 23, "fixed": 23 },
+    "siyuan-exam": { "important": 690, "positionFixed": 32, "fixed": 32 },
+    "siyuan-glean": { "important": 1459, "positionFixed": 17, "fixed": 17 },
+    "siyuan-home": { "important": 585, "positionFixed": 10, "fixed": 10 },
+    "siyuan-checkin": { "important": 1177, "positionFixed": 10, "fixed": 10 },
+    "xiaolv-common": { "important": 805, "positionFixed": 8, "fixed": 8 },
+    "siyuan-contacts": { "important": 696, "positionFixed": 19, "fixed": 19 },
+    "siyuan-speed-switch": { "important": 652, "positionFixed": 20, "fixed": 20 }
+  }
+}

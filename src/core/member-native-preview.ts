@@ -10,6 +10,7 @@ import type { Plugin } from "siyuan";
 import type { HomeSettings } from "@/types";
 import { renderLedgerAll } from "./siyuan";
 import { saveSettings } from "./settings";
+import { localDateKey } from "./hub/rule";
 
 export interface NativeMemberRow {
     itemID: string;
@@ -78,7 +79,8 @@ export async function previewNativeMemberChanges(plugin: Plugin): Promise<Native
             const cell = row.cells?.[birthdayKey];
             if (cell?.date?.isNotEmpty) {
                 const ms = Number(cell.date.content);
-                if (Number.isFinite(ms)) parts.push(new Date(ms).toISOString().slice(0, 10));
+                // 生日以本地零点写入：必须按本地日期读取，toISOString() 在 UTC+8 会提前一天
+                if (Number.isFinite(ms)) parts.push(localDateKey(new Date(ms)));
             }
         }
         return { itemID: row.itemID, name: name || "未命名", summary: parts.join(" · ") };

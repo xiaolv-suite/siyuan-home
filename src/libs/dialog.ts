@@ -1,3 +1,4 @@
+import { isImeComposing } from "@/libs/core/lv-ime";
 /*
  * Copyright (c) 2024 by frostime. All Rights Reserved.
  * @Author       : frostime
@@ -56,7 +57,7 @@ export const confirm = (
                             window.removeEventListener("keydown", onTopEsc, true);
                             return;
                         }
-                        if (e.isComposing || e.keyCode === 229) return;
+                        if (isImeComposing(e)) return;
                         if (isFloatingMenuTarget(e.target) || isFloatingMenuTarget(document.activeElement)) return;
                         if (e.key !== "Escape") return;
                         const activeDialogs = Array.from(document.querySelectorAll<HTMLElement>(".b3-dialog"))

@@ -249,7 +249,7 @@ export class LaunchpadController {
                 name: "管家",
                 fullName: "小驴管家",
                 svgIcon: "iconLvHome",
-                color: "#10b981",
+                color: "var(--lv-data-accent, #10b981)",
                 desc: "事项归档 · 效期预警",
                 digit: 3,
                 badge: expiring > 0 ? `${expiring} 到期` : undefined,

@@ -1,6 +1,7 @@
 /**
  * 访客模式本地 PIN 门禁弹窗（设置/修改/关闭 4~6 位数字 PIN 与退出访客验证）
  */
+import { isImeComposing } from "@/libs/core/lv-ime";
 import { escapeHtml, openModalShell } from "./modal-shell";
 import {
     createGuestPinThrottleState,
@@ -97,7 +98,7 @@ export function openGuestPinVerifyDialog(opts: GuestPinVerifyOptions): void {
         if (errEl) errEl.textContent = "";
     });
     input?.addEventListener("keydown", (e: KeyboardEvent) => {
-        if (e.key === "Enter" && !e.isComposing) {
+        if (e.key === "Enter" && !isImeComposing(e)) {
             e.preventDefault();
             submit();
         }

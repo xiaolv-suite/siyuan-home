@@ -209,8 +209,8 @@ describe("W1 record forms UX wiring", () => {
             expect(at, id).toBeGreaterThanOrEqual(0);
             expect(flow.slice(at, at + 220), `${id} decimal`).toContain('inputMode="decimal"');
         }
-        expect(modal).toContain("event.isComposing || event.keyCode === 229");
-        expect(quickForm).toContain("e.isComposing || e.keyCode === 229");
+        expect(modal).toContain("isImeComposing(event)");
+        expect(quickForm).toContain("isImeComposing(e)");
         expect(quickForm).toContain("dynamicLocations");
         expect(quickForm).toContain("locationPresets");
         expect(quick).toContain("computeDynamicLocations");

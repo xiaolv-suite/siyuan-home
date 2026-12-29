@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { isImeComposing } from "@/libs/core/lv-ime";
     // 267 波：快速记录弹层（原型 .sheet 生产化）——480px 中央弹层，schema.capture 列集驱动，
     // 未建库自动建库（triage 同链路）。常驻挂载：关闭仅收起弹层，草稿保留到下次打开（对齐原型）。
     import { homeNotify as showMessage, lvNotify, lvLaunchpad, lvSurfaceStack } from "@/libs/notice";
@@ -355,7 +356,7 @@
     }
     function onWindowKeydown(e: KeyboardEvent) {
         if (!open) return;
-        if (e.isComposing || e.keyCode === 229) return;
+        if (isImeComposing(e)) return;
         if (hasBlockingDialogAbove(modalEl)) return;
         if (showDiscardConfirm) {
             if (e.key === "Escape") {

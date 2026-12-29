@@ -3,6 +3,7 @@
  * 包含：排期规划、命名视图保存/删除、续期对话框、备忘编辑、延后菜单
  */
 
+import { isImeComposing } from "@/libs/core/lv-ime";
 import { formatUserKernelError } from "@/core/siyuan-transport";
 import { escapeHtml } from "./modal-shell";
 import { bindDialogA11y, shouldAvoidInputAutoFocus } from "./dialog-a11y";
@@ -96,7 +97,7 @@ export function openReminderPlanDialog(options: OpenReminderPlanDialogOptions): 
     const setDate = (val: string) => { if (dateInput) dateInput.value = val; };
     if (dateInput) {
         dateInput.addEventListener("keydown", (e: KeyboardEvent) => {
-            if (e.key === "Enter" && !e.isComposing) (dlg.element.querySelector("#lv-plan-save") as HTMLButtonElement)?.click();
+            if (e.key === "Enter" && !isImeComposing(e)) (dlg.element.querySelector("#lv-plan-save") as HTMLButtonElement)?.click();
         });
     }
 
@@ -178,7 +179,7 @@ export function openNamedViewSaveDialog(options: OpenNamedViewSaveDialogOptions)
     const input = dlg.element.querySelector("#lv-named-view-input") as HTMLInputElement;
     if (input) {
         input.addEventListener("keydown", (e: KeyboardEvent) => {
-            if (e.key === "Enter" && !e.isComposing) (dlg.element.querySelector("#lv-named-view-save") as HTMLButtonElement)?.click();
+            if (e.key === "Enter" && !isImeComposing(e)) (dlg.element.querySelector("#lv-named-view-save") as HTMLButtonElement)?.click();
         });
     }
     if (!shouldAvoidInputAutoFocus(input)) requestAnimationFrame(() => input?.focus());
@@ -321,13 +322,13 @@ export function openMemoEditDialog(options: OpenMemoEditDialogOptions): void {
     row1.className = "lv-row-field";
     const l1 = document.createElement("span"); l1.className = "ft__on-surface"; l1.textContent = t("triage.name");
     const titleInput = document.createElement("input"); titleInput.className = "b3-text-field"; titleInput.value = r.title;
-    titleInput.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) save.click(); });
+    titleInput.addEventListener("keydown", (e) => { if (e.key === "Enter" && !isImeComposing(e)) save.click(); });
     row1.append(l1, titleInput);
     const row2 = document.createElement("label");
     row2.className = "lv-row-field";
     const l2 = document.createElement("span"); l2.className = "ft__on-surface"; l2.textContent = t("triage.due");
     const dateInput = document.createElement("input"); dateInput.className = "b3-text-field"; dateInput.type = "date"; dateInput.value = r.dueDate;
-    dateInput.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) save.click(); });
+    dateInput.addEventListener("keydown", (e) => { if (e.key === "Enter" && !isImeComposing(e)) save.click(); });
     row2.append(l2, dateInput);
     const save = document.createElement("button");
     save.type = "button";

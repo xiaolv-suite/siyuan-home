@@ -75,13 +75,14 @@ import { syncVehicleSummaryToAv as __v285 } from "@/core/vehicle-summary-sync";
 import { assessBloodGlucose as __v286, assessBloodPressure as __v287, assessTemperature as __v288, resolveDefaultVitalMember as __v289 } from "@/core/vitals";
 import { sendWebhook as __v290 } from "@/core/webhook";
 import { getContactsBridge as __v291, openContactPicker as __v292 } from "@/libs/contact-picker";
-import { confirm as __v293 } from "@/libs/dialog";
-import { readExamMockScores as __v294 } from "@/libs/ecosystem-bridge-kit";
-import { withPreMigrationSnapshot as __v295 } from "@/libs/lv-en-wire";
-import { lvSnapshotVault as __v296, lvSurfaceStack as __v297 } from "@/libs/lv-notice-kit";
-import { homeNotify as __v298, lvBackup as __v299, lvEcosystem as __v300, lvLaunchpad as __v301, lvNotify as __v302, lvSurfaceStack as __v303, lvTicker as __v304, showMessage as __v305 } from "@/libs/notice";
-import { panelSession as __v306 } from "@/panels/panel-session";
-import { SIYUAN_NATIVE_ICON_MAP as __v307, UI_ICON_PATHS as __v308, uiIcon as __v309 } from "@/ui/icons";
+import { isImeComposing as __v293 } from "@/libs/core/lv-ime";
+import { confirm as __v294 } from "@/libs/dialog";
+import { readExamMockScores as __v295 } from "@/libs/ecosystem-bridge-kit";
+import { withPreMigrationSnapshot as __v296 } from "@/libs/lv-en-wire";
+import { lvSnapshotVault as __v297, lvSurfaceStack as __v298 } from "@/libs/lv-notice-kit";
+import { homeNotify as __v299, lvBackup as __v300, lvEcosystem as __v301, lvLaunchpad as __v302, lvNotify as __v303, lvSurfaceStack as __v304, lvTicker as __v305, showMessage as __v306 } from "@/libs/notice";
+import { panelSession as __v307 } from "@/panels/panel-session";
+import { SIYUAN_NATIVE_ICON_MAP as __v308, UI_ICON_PATHS as __v309, uiIcon as __v310 } from "@/ui/icons";
 
 const MODULES: Record<string, Record<string, unknown>> = {
     "__LVH_pkg_siyuan": { "Dialog": __v0 },
@@ -157,13 +158,14 @@ const MODULES: Record<string, Record<string, unknown>> = {
     "__LVH_src_core_vitals": { "assessBloodGlucose": __v286, "assessBloodPressure": __v287, "assessTemperature": __v288, "resolveDefaultVitalMember": __v289 },
     "__LVH_src_core_webhook": { "sendWebhook": __v290 },
     "__LVH_src_libs_contact_picker": { "getContactsBridge": __v291, "openContactPicker": __v292 },
-    "__LVH_src_libs_dialog": { "confirm": __v293 },
-    "__LVH_src_libs_ecosystem_bridge_kit": { "readExamMockScores": __v294 },
-    "__LVH_src_libs_lv_en_wire": { "withPreMigrationSnapshot": __v295 },
-    "__LVH_src_libs_lv_notice_kit": { "lvSnapshotVault": __v296, "lvSurfaceStack": __v297 },
-    "__LVH_src_libs_notice": { "homeNotify": __v298, "lvBackup": __v299, "lvEcosystem": __v300, "lvLaunchpad": __v301, "lvNotify": __v302, "lvSurfaceStack": __v303, "lvTicker": __v304, "showMessage": __v305 },
-    "__LVH_src_panels_panel_session": { "panelSession": __v306 },
-    "__LVH_src_ui_icons": { "SIYUAN_NATIVE_ICON_MAP": __v307, "UI_ICON_PATHS": __v308, "uiIcon": __v309 },
+    "__LVH_src_libs_core_lv_ime": { "isImeComposing": __v293 },
+    "__LVH_src_libs_dialog": { "confirm": __v294 },
+    "__LVH_src_libs_ecosystem_bridge_kit": { "readExamMockScores": __v295 },
+    "__LVH_src_libs_lv_en_wire": { "withPreMigrationSnapshot": __v296 },
+    "__LVH_src_libs_lv_notice_kit": { "lvSnapshotVault": __v297, "lvSurfaceStack": __v298 },
+    "__LVH_src_libs_notice": { "homeNotify": __v299, "lvBackup": __v300, "lvEcosystem": __v301, "lvLaunchpad": __v302, "lvNotify": __v303, "lvSurfaceStack": __v304, "lvTicker": __v305, "showMessage": __v306 },
+    "__LVH_src_panels_panel_session": { "panelSession": __v307 },
+    "__LVH_src_ui_icons": { "SIYUAN_NATIVE_ICON_MAP": __v308, "UI_ICON_PATHS": __v309, "uiIcon": __v310 },
 };
 
 export function installHomeChunkHost(target?: unknown): void {

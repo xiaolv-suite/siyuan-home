@@ -89,7 +89,7 @@ export async function capturePhotoFromDevice(options: CapturePhotoOptions): Prom
     const dlg = new DialogCls({
         title: tx(t, "capture.cameraTitle", "拍照留存"),
         content: `<div class="b3-dialog__content lv-dialog-col" id="lv-camera-body">
-            <video id="lv-camera-video" autoplay playsinline muted style="width:100%;max-height:55vh;max-height:55dvh;border-radius:8px;background:#000;object-fit:cover;"></video>
+            <video id="lv-camera-video" autoplay playsinline muted style="width:100%;max-height:55vh;max-height:55dvh;border-radius:8px;background:var(--lv-media-bg, #000);object-fit:cover;"></video>
         </div>
         <div class="b3-dialog__action">
             <button type="button" class="b3-button b3-button--cancel" id="lv-camera-cancel">${tx(t, "cancel", "取消")}</button>

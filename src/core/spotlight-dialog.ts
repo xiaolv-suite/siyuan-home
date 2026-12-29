@@ -3,6 +3,7 @@
  * 跨所有已启用模块实时并发检索家庭数据，支持键盘上下导航、回车直达或点击直达对应台账。
  * 独立模块，按需延迟加载。
  */
+import { isImeComposing } from "@/libs/core/lv-ime";
 import { searchSpotlight, searchSpotlightCommands, type SpotlightCommandItem, type SpotlightItem } from "./spotlight";
 import { showMessage } from "@/libs/notice";
 import { ensurePinyin } from "./pinyin";
@@ -237,6 +238,7 @@ export async function openSpotlightDialog(options: SpotlightDialogOptions): Prom
             };
             card.onclick = runCmd;
             card.onkeydown = (e) => {
+                if (isImeComposing(e)) return;
                 if (e.key === "Enter") {
                     e.preventDefault();
                     runCmd();
@@ -311,6 +313,7 @@ export async function openSpotlightDialog(options: SpotlightDialogOptions): Prom
 
             card.append(top, meta);
             card.onkeydown = (e) => {
+                if (isImeComposing(e)) return;
                 if (e.key === "Enter") {
                     dlg.destroy();
                     onNavigateToTarget({ moduleId: item.moduleId, rowId: item.rowId });
@@ -347,7 +350,7 @@ export async function openSpotlightDialog(options: SpotlightDialogOptions): Prom
 
     inp.onkeydown = (e) => {
         /* IME 合成期让路：ArrowDown 属候选导航，Enter 属确认选字。 */
-        if (e.isComposing || e.keyCode === 229) return;
+        if (isImeComposing(e)) return;
         if (e.key === "Escape") {
             if (debounceTimer !== undefined) window.clearTimeout(debounceTimer);
             dlg.destroy();

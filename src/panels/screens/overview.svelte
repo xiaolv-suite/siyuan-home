@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { isImeComposing } from "@/libs/core/lv-ime";
     import { onDestroy } from "svelte";
     import type { Reminder } from "@/types";
     import Onboarding from "../onboarding.svelte";
@@ -1244,7 +1245,7 @@
                             disabled={quickSaving || isGuest}
                             oninput={() => { if (quickError) quickError = ""; }}
                             onkeydown={(e: KeyboardEvent) => {
-                                if (e.key === "Enter" && !e.isComposing) void submitQuickAdd();
+                                if (e.key === "Enter" && !isImeComposing(e)) void submitQuickAdd();
                             }}
                         />
                         <input
@@ -1259,7 +1260,7 @@
                             aria-label={quickModeConfig.phAmt || "¥ 金额"}
                             disabled={quickSaving || isGuest}
                             onkeydown={(e: KeyboardEvent) => {
-                                if (e.key === "Enter" && !e.isComposing) void submitQuickAdd();
+                                if (e.key === "Enter" && !isImeComposing(e)) void submitQuickAdd();
                             }}
                         />
                     </div>
@@ -1272,7 +1273,7 @@
                             aria-label={quickModeConfig.phSub}
                             disabled={quickSaving || isGuest}
                             onkeydown={(e: KeyboardEvent) => {
-                                if (e.key === "Enter" && !e.isComposing) void submitQuickAdd();
+                                if (e.key === "Enter" && !isImeComposing(e)) void submitQuickAdd();
                             }}
                         />
                     {/if}

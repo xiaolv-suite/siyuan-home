@@ -10,6 +10,7 @@
  * 内核会自动为不存在的值新建选项（只增不删）。
  */
 
+import { isImeComposing } from "@/libs/core/lv-ime";
 import { optLabel } from "./format";
 
 /** 归一化选项来源：schema 的 string[] 与内核列的 {name,color}[] 都转成去重字符串数组。 */
@@ -82,7 +83,7 @@ export function shouldSyncComboboxInput(
     event: unknown,
     opts?: { deferToChange?: boolean },
 ): boolean {
-    const composing = Boolean((event as { isComposing?: boolean } | null | undefined)?.isComposing);
+    const composing = isImeComposing(event as any);
     if (composing) return false;
     return !opts?.deferToChange;
 }

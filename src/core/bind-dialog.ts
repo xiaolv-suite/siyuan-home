@@ -1,3 +1,4 @@
+import { isImeComposing } from "@/libs/core/lv-ime";
 import { formatUserKernelError } from "@/core/siyuan-transport";
 const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 /**
@@ -52,7 +53,7 @@ export function openBindExistingDocDialog(options: BindExistingDocDialogOptions)
     bindDialogA11y({ dlg, defaultFocus: bindInput });
     if (bindInput) {
         bindInput.addEventListener("keydown", (e: KeyboardEvent) => {
-            if (e.key === "Enter" && !e.isComposing) (dlg.element.querySelector("#lv-bind-doc-ok") as HTMLButtonElement)?.click();
+            if (e.key === "Enter" && !isImeComposing(e)) (dlg.element.querySelector("#lv-bind-doc-ok") as HTMLButtonElement)?.click();
         });
     }
 

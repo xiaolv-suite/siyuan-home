@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { isImeComposing } from "@/libs/core/lv-ime";
     import { formatUserKernelError } from "@/core/siyuan-transport";
     // 原生日历视图（路线图"下一阶段"，230 波；233 波周视图 + 当日快捷新增）：
     // 月/周双模式——月历网格看全月分布，周视图按标题细看；数据只读自扫描结果，动作仅"完成"。
@@ -427,7 +428,7 @@
                 aria-label={t("cal.memoPlaceholder")}
                 disabled={savingMemo || isGuest}
                 bind:value={memoTitle}
-                onkeydown={(e: KeyboardEvent) => e.key === "Enter" && !e.isComposing && void addMemoForDay()} />
+                onkeydown={(e: KeyboardEvent) => e.key === "Enter" && !isImeComposing(e) && void addMemoForDay()} />
             <button type="button" class="lv-btn primary sm" disabled={savingMemo || isGuest || !memoTitle.trim()} aria-busy={savingMemo} onclick={addMemoForDay}>
                 {#if !savingMemo}<UiIcon name="add" size={12} /> {/if}{savingMemo ? t("ledger.saving") : t("memo.add")}
             </button>

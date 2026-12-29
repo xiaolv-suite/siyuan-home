@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { isImeComposing } from "@/libs/core/lv-ime";
     import { onMount } from "svelte";
     import { Dialog } from "siyuan";
     import { homeNotify as showMessage } from "@/libs/notice";
@@ -181,7 +182,7 @@ import { changedSettingsKeys, dispatchSettingsReplaced } from "@/core/settings-e
             }
         };
         const onGuardKeydown = (event: KeyboardEvent) => {
-            if (event.key !== "Escape" || event.isComposing || event.keyCode === 229 || event.defaultPrevented) return;
+            if (event.key !== "Escape" || isImeComposing(event) || event.defaultPrevented) return;
             if (confirmCloseDialogOpen || closingApproved) return;
             const dialogRoot = resolveSettingsDialogRoot();
             if (!dialogRoot?.isConnected) return;

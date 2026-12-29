@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { isImeComposing } from "@/libs/core/lv-ime";
     import { onDestroy } from "svelte";
     import type { HomePluginLike } from "@/types/plugin";
     import type { TableDensity } from "../panel-session";
@@ -230,7 +231,7 @@
                 aria-label={t("ledger.search")}
                 value={searchText}
                 oninput={handleSearchInput}
-                onkeydown={(event) => { if (event.isComposing || event.keyCode === 229) return; if (event.key === "Escape") handleSearchClear(); }}
+                onkeydown={(event) => { if (isImeComposing(event)) return; if (event.key === "Escape") handleSearchClear(); }}
                 title={t("ledger.search")} />
             {#if searchText}
                 <span class="lv-badge lv-search-badge {filteredRowsCount > 0 ? 'blue' : 'orange'}">

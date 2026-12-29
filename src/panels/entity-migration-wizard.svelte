@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { isImeComposing } from "@/libs/core/lv-ime";
     import { confirm } from "@/libs/dialog";
     import { homeNotify } from "@/libs/notice";
     import { lvSnapshotVault } from "@/libs/lv-notice-kit";
@@ -173,7 +174,7 @@
 
     function handleWizardKeydown(e: KeyboardEvent) {
         if (!open) return;
-        if (e.isComposing || e.keyCode === 229) return;
+        if (isImeComposing(e)) return;
         if (e.key === "Escape") {
             e.preventDefault();
             e.stopPropagation();
@@ -455,7 +456,7 @@
         inset: 0;
         /* Q-01：统一模态层令牌（1300），低于确认框令牌 1350。 */
         z-index: var(--lv-z-modal, 1300);
-        background: rgba(15, 23, 42, 0.48);
+        background: var(--lv-backdrop, rgba(15, 23, 42, 0.48));
         display: flex;
         align-items: center;
         justify-content: center;

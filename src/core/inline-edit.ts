@@ -2,6 +2,7 @@
  * 台账行内编辑微控件与状态流转（解耦抽取自 ledger.svelte，促进大文件瘦身）
  */
 
+import { isImeComposing } from "@/libs/core/lv-ime";
 import { formatUserKernelError } from "@/core/siyuan-transport";
 import { setCellResilient } from "./siyuan";
 import { cellValue, extractPrimaryBlockBinding, normalizeSelectValue } from "./avcell";
@@ -267,7 +268,7 @@ export function beginInlineEdit(options: InlineEditOptions): void {
     save.onclick = () => { void saveInline(); };
     control.addEventListener("keydown", (event: KeyboardEvent) => {
         /* IME 合成期让路：Enter 属确认选字，误触会以拼音半成品保存。 */
-        if (event.isComposing || event.keyCode === 229) return;
+        if (isImeComposing(event)) return;
         if (event.key === "Escape") { event.preventDefault(); restore(); }
         else if (!tagHandle && event.key === "Enter" && (String((control as any).tagName) !== "TEXTAREA" || event.ctrlKey || event.metaKey)) {
             // 标签编辑器自带「回车提交标签」，不在这里整格保存。

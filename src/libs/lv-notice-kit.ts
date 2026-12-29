@@ -138,7 +138,6 @@ const WIN_CONTROLS = "#windowControls";
 const TOPBAR_UNFIT = "__LV_MOBILE_TOPBAR_UNFIT__";
 const ENTRY_RECONCILERS = "__LV_MOBILE_ENTRY_RECONCILERS__";
 const ENTRY_HEAL = "__LV_MOBILE_ENTRY_HEAL__";
-const COMPASS_KEEPALIVE = "__LV_COMPASS_KEEPALIVE__";
 
 export function safeNodeContains(parent: unknown, child: unknown): boolean {
     if (!parent || !child || !isObj(parent) || !isObj(child)) return false;
@@ -2640,9 +2639,12 @@ function getTicker(callerPlugin = "小驴"): LvTickerHub {
         if (today !== lastDay) { lastDay = today; dcSubs.forEach((cb) => { try { cb(today); } catch (e) { console.error("[LvTicker]", e); } }); }
         subs.forEach((s) => { if (nowTs - s.lastRun >= s.intervalMs - 500) { s.lastRun = nowTs; try { void s.callback(now); } catch (e) { console.error(`[LvTicker] Subscriber ${s.plugin}/${s.id} error:`, e); } } });
     };
-    const setupTimer = (ms: number) => { if (timerId !== null) clearInterval(timerId); timerId = getW().setInterval(tick, ms); };
-    setupTimer(10000);
-    const onVis = () => { if (!getDoc()) return; if (getDoc().hidden) setupTimer(60000); else { setupTimer(10000); tick(); } };
+    const stopTimer = () => { if (timerId !== null) { clearInterval(timerId); timerId = null; } };
+    const setupTimer = (ms: number) => { stopTimer(); timerId = getW().setInterval(tick, ms); };
+    const isHidden = () => Boolean(getDoc() && getDoc().hidden);
+    // W3-T-W3-14: document.hidden 时彻底停表（不保留 60s 后台空转），可见时再恢复。
+    if (!isHidden()) setupTimer(10000);
+    const onVis = () => { if (!getDoc()) return; if (isHidden()) stopTimer(); else { setupTimer(10000); tick(); } };
     if (getDoc() && isFn(getDoc().addEventListener)) on(getDoc(),"visibilitychange", onVis);
     const rm = (m: Map<string, any>, id: string) => { m.delete(id); if (subs.size === 0 && dcSubs.size === 0) tickerHub.destroy(); };
     const tickerHub: LvTickerHub & { _snapshot?: () => any; _removeSub?: (id: string) => void; _removeDateCross?: (id: string) => void } = {
@@ -3903,16 +3905,86 @@ function sortLaunchpadLeaderCandidates(reg: Map<string, LvLaunchpadItem>): strin
         .map((x) => x.id);
 }
 
+function getLaunchpadLeaderEpoch(w: any = getW()): number {
+    return Math.max(Number(w?.__LV_KIT_LEADER_EPOCH__) || 0, 0);
+}
+
+function getLaunchpadLeaderId(w: any = getW()): string {
+    return String(w?.__LV_KIT_ASSET_OWNER_PLUGIN__ || "");
+}
+
+/**
+ * T-W3-14 RuntimeLeaderProxy 契约（与 core/lv-runtime-leader.ts 同语义）：
+ * 代理绑定选主 epoch，Leader 变化/热卸载后旧代理立即失效并返回 undefined，
+ * 不再解引用旧 Leader 闭包；8→7 卸载时由下一位候选无损接棒。
+ */
+function createLaunchpadLeaderProxy(epoch: number = getLaunchpadLeaderEpoch()): any {
+    const w = getW();
+    const isValid = () => Boolean(w && epoch === getLaunchpadLeaderEpoch(w) && Boolean(getLaunchpadLeaderId(w)));
+    const methodNames = new Set<string>();
+    const currentItem = w ? getSharedLaunchpadRegistry().get(getLaunchpadLeaderId(w)) : undefined;
+    if (currentItem) {
+        for (const key of Object.keys(currentItem)) {
+            if (typeof (currentItem as any)[key] === "function") methodNames.add(key);
+        }
+    }
+    const makeTarget = (): any => {
+        const target: any = {
+            epoch,
+            isCurrent: () => isValid(),
+            get leaderId() { return isValid() ? getLaunchpadLeaderId(w) : ""; },
+            invoke: (method: string, ...args: any[]) => {
+                if (!isValid()) return undefined;
+                const item = getSharedLaunchpadRegistry().get(getLaunchpadLeaderId(w));
+                if (!item) return undefined;
+                const fn = (item as any)[method];
+                if (typeof fn !== "function") return undefined;
+                try { return fn.apply(item, args); } catch { return undefined; }
+            },
+        };
+        return target;
+    };
+    if (typeof Proxy !== "function" || !w) return makeTarget();
+    const base = makeTarget();
+    return new Proxy(base, {
+        get(t, prop, receiver) {
+            if (prop === "epoch" || prop === "isCurrent" || prop === "leaderId" || prop === "invoke") {
+                return Reflect.get(t, prop, receiver);
+            }
+            const name = String(prop);
+            if (!isValid()) return methodNames.has(name) ? () => undefined : undefined;
+            const item = getSharedLaunchpadRegistry().get(getLaunchpadLeaderId(w));
+            if (!item) return undefined;
+            const value = (item as any)[prop];
+            if (typeof value === "function") {
+                methodNames.add(name);
+                return (...args: any[]) => {
+                    if (!isValid() || getSharedLaunchpadRegistry().get(getLaunchpadLeaderId(w)) !== item) return undefined;
+                    try { return value.apply(item, args); } catch { return undefined; }
+                };
+            }
+            return value;
+        },
+    });
+}
+
 function updateLaunchpadLeaderState(reg: Map<string, LvLaunchpadItem>): void {
     const w = getW() as any;
     if (!w) return;
     const leader = selectLaunchpadLeader(reg);
     const nextId = leader?.id || "";
     const prevId = String(w.__LV_KIT_ASSET_OWNER_PLUGIN__ || "");
-    if (nextId && nextId !== prevId) {
-        w.__LV_KIT_ASSET_OWNER_PLUGIN__ = nextId;
-        w.__LV_KIT_LEADER_EPOCH__ = Math.max(Number(w.__LV_KIT_LEADER_EPOCH__) || 0, 0) + 1;
-    }
+    if (nextId === prevId) return;
+    w.__LV_KIT_ASSET_OWNER_PLUGIN__ = nextId;
+    const epoch = getLaunchpadLeaderEpoch(w) + 1;
+    w.__LV_KIT_LEADER_EPOCH__ = epoch;
+    // 断开缓存代理对旧 Leader 的闭包引用；旧 epoch 代理自此 isCurrent()=false。
+    w.__LV_LAUNCHPAD_LEADER_PROXY__ = createLaunchpadLeaderProxy(epoch);
+    try {
+        if (typeof CustomEvent === "function" && typeof w.dispatchEvent === "function") {
+            w.dispatchEvent(new CustomEvent("lv:leader-change", { detail: { leaderId: nextId, previousLeaderId: prevId, epoch } }));
+        }
+    } catch { /* ignore */ }
 }
 
 let healingInProgress = false;
@@ -4250,6 +4322,8 @@ function getLaunchpadHub(): LvLaunchpadHub {
     (hub as any).closeMobileSheet = closeMobileSheet;
     (hub as any).openDesktopPopover = openDesktopLaunchpadPopover;
     (hub as any).getTodaySummary = () => getTodaySummary(hub.getItems());
+    (hub as any).getLeaderInfo = () => ({ id: getLaunchpadLeaderId(), epoch: getLaunchpadLeaderEpoch() });
+    (hub as any).getLeaderProxy = (epoch?: number) => createLaunchpadLeaderProxy(epoch);
     if (hasWin) {
         getW().__LV_LAUNCHPAD__ = hub;
         healMissingPluginsFromHost(sharedRegistry);
@@ -4287,6 +4361,9 @@ export const lvLaunchpad = {
     open: (m?: "popover" | "center") => getLaunchpadHub().open(m),
     close: () => getLaunchpadHub().close(),
     getTodaySummary: () => getTodaySummary(getLaunchpadHub().getItems()),
+    getLeaderInfo: () => ({ id: getLaunchpadLeaderId(), epoch: getLaunchpadLeaderEpoch() }),
+    getLeaderEpoch: () => getLaunchpadLeaderEpoch(),
+    getLeaderProxy: (epoch?: number) => createLaunchpadLeaderProxy(epoch),
     isMobileFrontend, ensureMobileEntry, ensureDesktopEntry,
     registerHostApi(api: { openTab?: (opts: any) => any; openMobileFileById?: (app: any, id: string, action?: any) => any; fetchSyncPost?: (url: string, data?: any) => Promise<any>; app?: unknown }) {
         if (!getW()) return;
@@ -5342,12 +5419,7 @@ export function syncTopBarConvergence(opts?: { ignoreHysteresis?: boolean }): vo
         }
 
         const managedItems = items.filter(it => isConvergencePluginId(it.id));
-        if (items.length >= 2) {
-            wireDesktopToolbarObserver();
-            startCompassKeepAlive();
-        } else {
-            stopCompassKeepAlive();
-        }
+        if (items.length >= 2) wireDesktopToolbarObserver();
         if (managedItems.length === 0) {
             restoreTopBarConvergence();
             return;
@@ -5820,38 +5892,6 @@ function buildDesktopEntryButton(forceRebuild = false): boolean {
 let desktopToolbarObserver: MutationObserver | null = null;
 let desktopThemeObserver: MutationObserver | null = null;
 
-/* ===== 罗盘保活哨兵（Compass Keep-Alive Sentry） =====
- * 思源在工作区切换/设置保存/布局加载等时机会整表重刷 #toolbar；虽然 MutationObserver
- * 会补位重建，但 observer 本身也可能被竞态断开（如旧实例清理误伤了共享观察器）。
- * 只要有任一存活小驴插件持有罗盘，就以 5s 低频哨兵兜底重校「存在 + 右侧锚位」，
- * 彻底杜绝"突然消失且不再回来"。共享单例挂 window，8 仓模块实例共用一个定时器。 */
-let compassKeepAliveTimer: number | null = null;
-function startCompassKeepAlive(): void {
-    if (!getW()) return;
-    const w = getW() as unknown as { __LV_COMPASS_KEEPALIVE__?: number };
-    if (w.__LV_COMPASS_KEEPALIVE__ || compassKeepAliveTimer) return;
-
-    if (!isFn(getW().setInterval) || !isFn(getW().clearInterval)) return;
-    const tick = () => {
-        try {
-            if (getDoc() && getDoc().hidden) return; // 页面隐藏失焦时杜绝空转开销
-            if (getSharedDesktopEntryOwners().size === 0) { stopCompassKeepAlive(); return; }
-            const btn = byId(DESKTOP_ENTRY_ID);
-            if (!btn) {
-                buildDesktopEntryButton(true);
-                return;
-            }
-            const toolbar = byId("toolbar");
-            if (toolbar && btn.parentElement === toolbar) ensureCompassOnRightSide(toolbar, btn);
-        } catch { /* ignore */ }
-    };
-    compassKeepAliveTimer = Number(getW().setInterval(tick, 30000));
-    w.__LV_COMPASS_KEEPALIVE__ = compassKeepAliveTimer;
-}
-function stopCompassKeepAlive(): void {
-    compassKeepAliveTimer = stopSharedWinTimer(COMPASS_KEEPALIVE, compassKeepAliveTimer);
-}
-
 function wireDesktopToolbarObserver(): void {
     if (!getDoc() || isMobileFrontend()) return;
     const toolbar = byId("toolbar");
@@ -5913,7 +5953,6 @@ function ensureDesktopEntry(): MobileEntryCleanup {
                     if (getSharedDesktopEntryOwners().size > 0 && !byId(DESKTOP_ENTRY_ID)) buildDesktopEntryButton();
                 }, delay)));
             }
-            startCompassKeepAlive();
         }
     } else if (!byId(DESKTOP_ENTRY_ID)) {
         buildDesktopEntryButton(true);
@@ -5924,7 +5963,6 @@ function ensureDesktopEntry(): MobileEntryCleanup {
         owners.delete(owner);
         clrTimerArr(desktopEntryRetryTimers);
         if (owners.size > 0) return;
-        stopCompassKeepAlive();
         const w = getW() ? (getW() as any) : null;
         try { desktopToolbarObserver?.disconnect(); w?.__LV_DESKTOP_TOOLBAR_OBS__?.disconnect?.(); if (w) { delete w.__LV_DESKTOP_TOOLBAR_OBS__; clrWinTimer(w.__LV_TOPBAR_CONVERGENCE_TIMER__); w.__LV_TOPBAR_CONVERGENCE_TIMER__ = null; } } catch { /* ignore */ }
         desktopToolbarObserver = null;
@@ -6861,6 +6899,7 @@ export async function appendLifeLogEntryToDailyNote(
 /* 15. 统一全局万物穿透搜索引擎 (Lv Omnisearch Engine)                         */
 /* ========================================================================= */
 
+export const LV_OMNISEARCH_PROVIDER_TIMEOUT_MS = 300;
 const searchProviders = new Map<string, LvSearchProvider>();
 
 function sortOmniResults(results: LvSearchResultItem[], kw: string): LvSearchResultItem[] {
@@ -6906,9 +6945,8 @@ function getOmnisearchHub(): LvOmnisearchHub {
 
         let remaining = total;
         let timedOut = 0;
-        // 冷启动 provider（动态 import + riff/SQL 首查）1s 内常来不及返回，结果会被静默丢弃；
-        // 放宽到 2.5s，并把超时单独计数，让空态能区分「部分插件超时」与「确实无结果」。
-        const PROVIDER_TIMEOUT_MS = 2500;
+        // W3-T-W3-14：单插件 300ms 超时隔离，慢/坏插件不拖累其它来源；超时单独计数供空态诚实提示。
+        const PROVIDER_TIMEOUT_MS = 300;
         await Promise.all(
             providers.map(async ([plugin, provider]) => {
                 let timerId: any = null;

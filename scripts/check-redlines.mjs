@@ -317,6 +317,165 @@ export const REDLINE_HARD_RULES = [
 ];
 
 export const REDLINE_WHITELIST_RE = /(?:\/\/|\/\*|<!--)\s*(?:suite-)?redline-(?:ok|ignore)(?:\s*:\s*([\w,-]+))?/i;
+/* ========================================================================= */
+/* T-W3-11：!important / position:fixed 只降不升棘轮（独立基线 JSON）          */
+/* ========================================================================= */
+
+export const IMPORTANT_BASELINE_REL = path.join("scripts", "important-baseline.json");
+export const IMPORTANT_SCAN_EXTS = /\.(ts|tsx|js|jsx|mjs|cjs|svelte|css|scss|less|sass|styl|html|vue)$/i;
+const IMPORTANT_STYLE_EXTS = /\.(css|scss|less|sass|styl)$/i;
+const POPUP_FIXED_CONTEXT_RE = /(?:dialog|modal|popup|popover|sheet|mask|overlay|弹窗|浮层|弹框|toast|抽屉|面板)/i;
+
+export function importantBaselinePath(rootDir = process.cwd()) {
+    return path.join(rootDir, IMPORTANT_BASELINE_REL);
+}
+
+export function loadImportantBaseline(baselinePath = path.join(path.dirname(fileURLToPath(import.meta.url)), "important-baseline.json")) {
+    const raw = fs.readFileSync(baselinePath, "utf8");
+    const data = JSON.parse(raw);
+    if (!data || typeof data !== "object" || !data.repos || typeof data.repos !== "object") {
+        throw new Error(`invalid important baseline: ${baselinePath}`);
+    }
+    return data;
+}
+
+/** 扫描单仓 src/** 的 !important 与 position:fixed（排除共享 lv-notice-kit.ts 副本）。 */
+export function scanImportantRepo(repoPath, options = {}) {
+    const srcDir = path.join(repoPath, "src");
+    const excluded = new Set((options.excludedFiles || ["src/render/lv-notice-kit.ts", "src/libs/lv-notice-kit.ts"]).map((x) => String(x).replace(/\\/g, "/")));
+    const excludedBaseNames = new Set((options.excludedBaseNames || ["lv-notice-kit.ts"]).map(String));
+    let important = 0, positionFixed = 0, importantStyle = 0, importantScript = 0, fixedStyle = 0, fixedScript = 0;
+    let sharedKitImportant = 0, sharedKitFixed = 0, scannedFiles = 0;
+    const byFile = {};
+    const popupFixedWarnings = [];
+    const walk = (dir) => {
+        if (!fs.existsSync(dir)) return;
+        for (const entry of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+            const full = path.join(dir, entry.name);
+            const rel = path.relative(repoPath, full).split(path.sep).join("/");
+            if (entry.isDirectory()) {
+                if (["node_modules", "dist", "tests", "__tests__", ".git"].includes(entry.name)) continue;
+                walk(full);
+                continue;
+            }
+            if (!IMPORTANT_SCAN_EXTS.test(entry.name)) continue;
+            if (/\.(?:test|spec)\.[^.]+$/i.test(entry.name)) continue;
+            const content = fs.readFileSync(full, "utf8");
+            const impMatches = content.match(/!important/gi) || [];
+            const fixedMatches = content.match(/position\s*:\s*fixed/gi) || [];
+            if (excluded.has(rel) || excludedBaseNames.has(entry.name)) {
+                sharedKitImportant += impMatches.length;
+                sharedKitFixed += fixedMatches.length;
+                continue;
+            }
+            scannedFiles += 1;
+            const isStyle = IMPORTANT_STYLE_EXTS.test(entry.name);
+            important += impMatches.length;
+            positionFixed += fixedMatches.length;
+            if (isStyle) { importantStyle += impMatches.length; fixedStyle += fixedMatches.length; }
+            else { importantScript += impMatches.length; fixedScript += fixedMatches.length; }
+            if (impMatches.length || fixedMatches.length) {
+                byFile[rel] = { important: impMatches.length, positionFixed: fixedMatches.length };
+            }
+            if (fixedMatches.length) {
+                const lines = content.split(/\r?\n/);
+                lines.forEach((line, idx) => {
+                    const count = (line.match(/position\s*:\s*fixed/gi) || []).length;
+                    if (!count) return;
+                    const context = `${lines[idx - 1] || ""} ${line} ${lines[idx + 1] || ""}`;
+                    if (!POPUP_FIXED_CONTEXT_RE.test(context)) return;
+                    popupFixedWarnings.push({
+                        file: rel,
+                        line: idx + 1,
+                        count,
+                        snippet: line.trim().slice(0, 160),
+                        reason: "弹窗/浮层内 position:fixed 需收敛到统一浮层栈或令牌",
+                    });
+                });
+            }
+        }
+    };
+    walk(srcDir);
+    return {
+        important,
+        positionFixed,
+        importantStyle,
+        importantScript,
+        fixedStyle,
+        fixedScript,
+        sharedKitImportant,
+        sharedKitFixed,
+        scannedFiles,
+        byFile,
+        popupFixedWarnings,
+    };
+}
+
+/** 对比基线（只降不升）：超额即违规；下降记录为 improvement。 */
+export function evaluateImportantRatchet(targets = [], rootDir = process.cwd(), options = {}) {
+    const baselinePath = options.baselinePath || (fs.existsSync(importantBaselinePath(rootDir))
+        ? importantBaselinePath(rootDir)
+        : path.join(path.dirname(fileURLToPath(import.meta.url)), "important-baseline.json"));
+    const baseline = options.baseline || loadImportantBaseline(baselinePath);
+    const reps = [];
+    const violations = [];
+    const improvements = [];
+    const popupFixedWarnings = [];
+    for (const target of targets) {
+        const id = typeof target === "string" ? target : target.id;
+        const dir = typeof target === "string" ? target : (target.dir || target.id);
+        const repoPath = path.isAbsolute(String(dir)) ? String(dir) : path.join(rootDir, String(dir));
+        if (!fs.existsSync(repoPath)) continue;
+        const metrics = scanImportantRepo(repoPath, { excludedFiles: baseline.excludedFiles, ...(options.scan || {}) });
+        const base = baseline.repos?.[id] || { important: 0, positionFixed: 0 };
+        const importantDelta = metrics.important - (Number(base.important) || 0);
+        const fixedDelta = metrics.positionFixed - (Number(base.positionFixed) || 0);
+        const repoViolations = [];
+        if (importantDelta > 0) repoViolations.push({ rule: "important-ratchet", id, metric: "important", count: metrics.important, allowed: Number(base.important) || 0, delta: importantDelta });
+        if (fixedDelta > 0) repoViolations.push({ rule: "position-fixed-ratchet", id, metric: "positionFixed", count: metrics.positionFixed, allowed: Number(base.positionFixed) || 0, delta: fixedDelta });
+        if (importantDelta < 0) improvements.push({ id, metric: "important", count: metrics.important, allowed: Number(base.important) || 0, saved: -importantDelta });
+        if (fixedDelta < 0) improvements.push({ id, metric: "positionFixed", count: metrics.positionFixed, allowed: Number(base.positionFixed) || 0, saved: -fixedDelta });
+        violations.push(...repoViolations);
+        popupFixedWarnings.push(...metrics.popupFixedWarnings.map((w) => ({ id, ...w })));
+        reps.push({
+            id,
+            dir,
+            important: metrics.important,
+            importantAllowed: Number(base.important) || 0,
+            importantDelta,
+            importantStyle: metrics.importantStyle,
+            importantScript: metrics.importantScript,
+            positionFixed: metrics.positionFixed,
+            positionFixedAllowed: Number(base.positionFixed) || 0,
+            positionFixedDelta: fixedDelta,
+            fixedStyle: metrics.fixedStyle,
+            fixedScript: metrics.fixedScript,
+            sharedKitImportant: metrics.sharedKitImportant,
+            sharedKitFixed: metrics.sharedKitFixed,
+            scannedFiles: metrics.scannedFiles,
+            byFile: metrics.byFile,
+            popupFixedWarnings: metrics.popupFixedWarnings,
+            violations: repoViolations,
+            ok: repoViolations.length === 0,
+        });
+    }
+    return {
+        checkedAt: new Date().toISOString(),
+        ok: violations.length === 0,
+        baselinePath,
+        totalViolations: violations.length,
+        totalPopupFixedWarnings: popupFixedWarnings.length,
+        violations,
+        improvements,
+        popupFixedWarnings,
+        repos: reps,
+        totals: reps.reduce((acc, r) => {
+            acc.important += r.important; acc.importantAllowed += r.importantAllowed;
+            acc.positionFixed += r.positionFixed; acc.positionFixedAllowed += r.positionFixedAllowed;
+            return acc;
+        }, { important: 0, importantAllowed: 0, positionFixed: 0, positionFixedAllowed: 0 }),
+    };
+}
 
 function parseWhitelistSpec(line) {
     const m = String(line || "").match(REDLINE_WHITELIST_RE);
@@ -1138,6 +1297,9 @@ export function scanRedlines(targets = [], rootDir = process.cwd()) {
                     path.join(path.dirname(p.kitRelPath || ""), "lv-kernel-mcp.ts"),
                     path.join(path.dirname(p.kitRelPath || ""), "core", "lv-doctor.ts"),
                     path.join(path.dirname(p.kitRelPath || ""), "core", "lv-migration-dr.ts"),
+                    path.join(path.dirname(p.kitRelPath || ""), "core", "lv-host-readonly.ts"),
+                    path.join(path.dirname(p.kitRelPath || ""), "core", "lv-window-bus.ts"),
+                    path.join(path.dirname(p.kitRelPath || ""), "core", "lv-bounded-log.ts"),
                 ])
                 .filter(Boolean)
                 .map((x) => String(x).split(path.sep).join("/"))
@@ -1159,12 +1321,17 @@ export function scanRedlines(targets = [], rootDir = process.cwd()) {
         repos.push(repo);
     }
 
+    const importantReport = evaluateImportantRatchet(targets, rootDir);
+    for (const r of repos) r.important = importantReport.repos.find((x) => x.id === r.id) || null;
     return {
         checkedAt: new Date().toISOString(),
-        ok: totalViolations === 0,
-        totalViolations,
+        ok: totalViolations === 0 && importantReport.ok,
+        totalViolations: totalViolations + importantReport.totalViolations,
         totalBaselines,
         totalAudits,
+        totalImportantViolations: importantReport.totalViolations,
+        totalPopupFixedWarnings: importantReport.totalPopupFixedWarnings,
+        important: importantReport,
         repos,
     };
 }
@@ -1194,10 +1361,14 @@ function standaloneExcludedRelPaths(repoPath) {
         "src/libs/core/lv-sync-safe-persist.ts", "src/libs/core/lv-concurrency.ts",
         "src/libs/core/lv-storage-layers.ts", "src/libs/core/lv-ime.ts",
         "src/libs/core/lv-lunar.ts", "src/libs/core/lv-kernel-readonly.ts",
+        "src/libs/core/lv-boundary-schema.ts", "src/libs/core/lv-async-scope.ts", "src/libs/core/lv-batch-write.ts",
+        "src/libs/core/lv-host-readonly.ts", "src/libs/core/lv-window-bus.ts", "src/libs/core/lv-bounded-log.ts",
         "src/render/core/lv-doctor.ts", "src/render/core/lv-migration-dr.ts",
         "src/render/core/lv-sync-safe-persist.ts", "src/render/core/lv-concurrency.ts",
         "src/render/core/lv-storage-layers.ts", "src/render/core/lv-ime.ts",
         "src/render/core/lv-lunar.ts", "src/render/core/lv-kernel-readonly.ts",
+        "src/render/core/lv-boundary-schema.ts", "src/render/core/lv-async-scope.ts", "src/render/core/lv-batch-write.ts",
+        "src/render/core/lv-host-readonly.ts", "src/render/core/lv-window-bus.ts", "src/render/core/lv-bounded-log.ts",
     ];
     for (const rel of candidates) {
         if (fs.existsSync(path.join(repoPath, rel))) excluded.add(rel);
@@ -1223,12 +1394,27 @@ export function scanStandaloneRepo(repoDir, options = {}) {
         content: fs.readFileSync(full, "utf8"),
     }));
     const repo = scanRepoContents({ id, name, repoPath, fileEntries });
+    let important = null;
+    try {
+        const baseline = loadImportantBaseline(fs.existsSync(importantBaselinePath(repoPath))
+            ? importantBaselinePath(repoPath)
+            : path.join(path.dirname(fileURLToPath(import.meta.url)), "important-baseline.json"));
+        if (baseline.repos && baseline.repos[id]) {
+            const ratchet = evaluateImportantRatchet([{ id, dir: repoPath }], repoPath, { baseline });
+            important = ratchet.repos[0] || null;
+        }
+    } catch { /* 基线缺失时单仓静态规则仍独立生效 */ }
+    repo.important = important;
+    const importantViolations = important ? important.violations.length : 0;
     const report = {
         checkedAt: new Date().toISOString(),
-        ok: repo.violations.length === 0,
-        totalViolations: repo.violations.length,
+        ok: repo.violations.length === 0 && importantViolations === 0,
+        totalViolations: repo.violations.length + importantViolations,
         totalBaselines: repo.baselines.length,
         totalAudits: repo.audits.length,
+        totalImportantViolations: importantViolations,
+        totalPopupFixedWarnings: important ? important.popupFixedWarnings.length : 0,
+        important,
         repos: [repo],
     };
     return report;
@@ -1250,6 +1436,12 @@ function formatReport(report) {
         for (const a of r.audits) {
             const rule = a.rule || "setBlockAttrs-empty-custom";
             lines.push(`    ⚠ [审计提示/${rule}] ${a.file}:L${a.line} -> ${a.snippet}`);
+        }
+        if (r.important) {
+            const imp = r.important;
+            lines.push(`    ℹ [T-W3-11 棘轮] !important ${imp.important}/${imp.importantAllowed}（样式 ${imp.importantStyle}/脚本 ${imp.importantScript}，共享 kit 已排除 ${imp.sharedKitImportant}） · position:fixed ${imp.positionFixed}/${imp.positionFixedAllowed}`);
+            for (const v of imp.violations) lines.push(`    ❌ [${v.rule}] ${v.metric} 命中 ${v.count} 超过基线 ${v.allowed}（+${v.delta}）`);
+            for (const w of imp.popupFixedWarnings || []) lines.push(`    ⚠ [弹窗 position:fixed 告警] ${w.file}:L${w.line} -> ${w.snippet}`);
         }
     }
     lines.push(report.ok ? "✅ check-redlines 全绿（0 新增违规）" : "❌ check-redlines 拦截：发现新增/超基线高危回潮");

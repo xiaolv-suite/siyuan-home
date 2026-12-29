@@ -1,3 +1,18 @@
+## v2026.12.57 - 2026-12-29
+
+### 2026.12.57 管家：日记坏分片隔离、AV 乐观锁、XSS/导入防线与同步底座对齐
+
+> 承接 `v2026.12.56`。本版为 2026.12.57 统一发版之管家仓：日记坏分片 typed `DiaryCorruptError` 隔离索引与设置页隔离导出；AV 计划表 optimistic lock 回读与冲突弹窗、行内编辑/库存步进；3 处 XSS 修复（宠物卡片/家务履历/FormWrap）；导入前备份 fail-closed 回读校验；成员生日本地日期口径修复；13 个 planned 模块默认折叠与 MODULES.md 同步；同步 Wave 1b 共享 lv-kit、`check-redlines.mjs` 与 CI Node 24/eco 对齐。不改用户 Markdown、桌面 1440×900 布局、预算 JSON 与门禁基线。
+
+- **日记坏分片与导入防线**：坏分片以 `DiaryCorruptError` 类型化、隔离索引并在设置页隔离导出（含原始文本）；`healed` 仅在 `await complete` 成功后计数；导入前备份 Fail-Closed 回读校验。
+- **AV 乐观锁与编辑**：`setCell` 乐观锁回读 + 冲突弹窗（reload/overwrite/cancel），接入行内编辑与库存步进。
+- **安全与日期**：修复宠物卡片、家务履历、`FormWrap` 3 处 XSS；成员生日预览/迁移宿主日期单元格改用 `localDateKey`，与成员写入本地零点口径一致（新增跨时区与防回退测试）。
+- **模块与共享底座（Wave 1b）**：13 个 `planned` 模块默认折叠并同步 `MODULES.md`；同步 lv-kit vault 60min/内容哈希、compass 迁内存/localStorage ≤50KB、encrypted-notebook fail-closed、`lv-ui` strict:false 修复；原样同步 `scripts/check-redlines.mjs`（未抬基线）；CI 统一 Node `"24"` 并显式执行 eco/redlines/bazaar preflight。
+- **设置维护 i18n 卫生（根仓 pins PR #23 阻塞修复）**：`src/core/settings-maintenance.ts` 3 处隔离导出/预导入备份失败提示改用 `tr(t, "…${msg}", "中文兜底${msg}").replace("${msg}", errParen(err))`，`notify-call-cjk` 命中归零、不抬根仓基线。
+- **本地构建（2026-12-29，Windows，v2026.12.57 发版准备）**：`dist/index.js` 1904537 B（gzip 598435 B，ratchet 上限 656642 B 余 58207 B，hard 700000 B 余 101565 B）、`dist/index.css` 422870 B、`dist/kernel.js` 44890 B、`dist/plugin.json` 2443 B（version 2026.12.57）、`package.zip` 2073620 B / SHA-256 `644085049b7511e1a703fe36e821c43e850089ee0a488c2565faec4e5d6330d2`（本地 Windows 快照留档）；`scripts/home-chunks.manifest.json` 与 `src/core/home-chunks/chunk-revs.generated.ts` 已回填 2026.12.57 chunk rev；`pnpm check`、`pnpm build`、`pnpm check:bundle` PASS（598435 ≤ 656642）、全量 `pnpm test` 357 passed / 1 skipped files、2606 passed / 1 skipped tests、`pnpm test:ecosystem:reliability` 81/81、`node scripts/check-redlines.mjs` exit 0、`pnpm verify:loader`、`pnpm smoke` 与 bazaar 预检见发版记录。
+- **验证与发布**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm verify:loader`、`pnpm smoke`、`node scripts/check-redlines.mjs` exit 0、`pnpm test:ecosystem:reliability` 81/81、`bazaar-release-preflight --tag v2026.12.57` 与 `release.py bazaar-check --version 2026.12.57` 结果见 `docs/CURRENT-STATUS.md`；本地构建实测在发版记录回填，发布资产以 `v2026.12.57` tag CI Release 为准。
+
+
 ## v2026.12.56 - 2026-12-29
 
 ### 2026.12.56 管家：ICS 换行与农历 2100 尾部修复 + 移动无障碍（tablist / 进度条可访问名称）

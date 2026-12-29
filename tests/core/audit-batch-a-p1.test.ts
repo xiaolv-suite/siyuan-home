@@ -436,8 +436,11 @@ describe("Batch A 独立审核 7 项 P1 缺陷全链路回归守卫", () => {
                     data: {
                         id: "av-certs",
                         view: {
-                            columns: [{ id: "col-healed-note", name: "备注", type: "text" }],
-                            rows: [],
+                            columns: [
+                                { id: "col-stale", name: "旧备注", type: "text" },
+                                { id: "col-healed-note", name: "备注", type: "text" },
+                            ],
+                            rows: [{ id: "row-1", cells: [{ value: { keyID: "col-stale", type: "text", text: { content: "旧值" } } }] }],
                         },
                     },
                 };

@@ -33,6 +33,7 @@
     let libFilter = $state<"all" | "enabled" | "disabled">("all");
     let busyModuleId = $state<string | null>(null);
     let starterBusy = $state(false);
+    // 2026-12-29 冻结口径（msg#22728）：13 个 planned 规划模块不新增功能，默认折叠在「更多 / 实验台账」区
     let showExperimental = $state(false);
     const STARTER_CORE_MODULES = ["certs", "assets-real", "health", "medicine", "house", "shopping"] as const;
     let expandedGroups = $state<Record<ModuleGroupId, boolean>>({
@@ -393,7 +394,7 @@
         {/each}
     {/if}
     {#if !searchQuery.trim() && experimentalModules.length > 0}
-        <section class="lv-lib-experimental" aria-label={t("lib.experimentalHead")}>
+        <section class="lv-lib-experimental" aria-label={t("lib.experimentalHead")} data-planned-frozen="true" data-planned-count={experimentalModules.length}>
             <button
                 type="button"
                 class="lv-lib-experimental__toggle"

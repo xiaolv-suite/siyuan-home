@@ -59,6 +59,30 @@ export class DiaryReadbackVerificationError extends Error {
     }
 }
 
+export type DiaryCorruptCode = "DIARY_SHARD_CORRUPT" | "DIARY_STATE_CORRUPT" | "DIARY_STATE_VERSION";
+
+/** 坏分片 / 坏对账状态：带可识别 code 与 path，供上层记录隔离舱与导出原件，不得静默当空分片。 */
+export class DiaryCorruptError extends Error {
+    readonly code: DiaryCorruptCode;
+    readonly path: string;
+    readonly reason: string;
+
+    constructor(code: DiaryCorruptCode, path: string, message: string, reason?: string) {
+        super(message);
+        this.name = "DiaryCorruptError";
+        this.code = code;
+        this.path = path;
+        this.reason = reason ?? message;
+    }
+}
+
+export function isDiaryCorruptError(value: unknown): value is DiaryCorruptError {
+    return value instanceof DiaryCorruptError
+        || Boolean(value && typeof value === "object"
+            && typeof (value as { code?: unknown }).code === "string"
+            && (value as { code: string }).code.startsWith("DIARY_"));
+}
+
 export class DiaryShardWriteError extends Error {
     readonly blockId?: string;
     readonly eventId?: string;
@@ -236,11 +260,21 @@ export function deserializeReconcileEngineState(
     options?: { autoBackfillOnMissing?: boolean },
 ): ReconcileEngineState {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
-        throw new Error("[DIARY-STATE-CORRUPT] Reconcile state is not a JSON object");
+        throw new DiaryCorruptError(
+            "DIARY_STATE_CORRUPT",
+            "reconcile-state.json",
+            "[DIARY-STATE-CORRUPT] Reconcile state is not a JSON object",
+            "Reconcile state is not a JSON object",
+        );
     }
     const obj = raw as Partial<PersistedReconcileState>;
     if (obj.version !== undefined && obj.version !== 1) {
-        throw new Error(`[DIARY-STATE-VERSION] Unsupported reconcile state version: ${String(obj.version)}`);
+        throw new DiaryCorruptError(
+            "DIARY_STATE_VERSION",
+            "reconcile-state.json",
+            `[DIARY-STATE-VERSION] Unsupported reconcile state version: ${String(obj.version)}`,
+            `Unsupported reconcile state version: ${String(obj.version)}`,
+        );
     }
     const state = createReconcileEngineState({
         autoBackfillOnMissing: options?.autoBackfillOnMissing ?? (obj.autoBackfillOnMissing === true),
@@ -269,7 +303,17 @@ export async function loadReconcileState(
     const statePath = `${storagePrefix}/reconcile-state.json`;
     try {
         const txt = await transport.getFileText(statePath);
-        const parsed = JSON.parse(txt);
+        let parsed: unknown;
+        try {
+            parsed = JSON.parse(txt);
+        } catch (parseErr) {
+            throw new DiaryCorruptError(
+                "DIARY_STATE_CORRUPT",
+                "reconcile-state.json",
+                `[DIARY-STATE-CORRUPT] Reconcile state is not valid JSON: ${parseErr instanceof Error ? parseErr.message : String(parseErr)}`,
+                "not valid JSON",
+            );
+        }
         return deserializeReconcileEngineState(parsed, options);
     } catch (err) {
         if (isConfirmedFileNotFoundError(err)) {
@@ -1061,9 +1105,24 @@ export async function appendShardRecordsBatch(
             let records: ShardEventRecord[] = [];
             try {
                 const txt = await transport.getFileText(shardPath);
-                const parsed = JSON.parse(txt);
+                let parsed: unknown;
+                try {
+                    parsed = JSON.parse(txt);
+                } catch (parseErr) {
+                    throw new DiaryCorruptError(
+                        "DIARY_SHARD_CORRUPT",
+                        shardPath,
+                        `[DIARY-SHARD-CORRUPT] Shard ${shardPath} is not valid JSON: ${parseErr instanceof Error ? parseErr.message : String(parseErr)}`,
+                        "not valid JSON",
+                    );
+                }
                 if (!Array.isArray(parsed)) {
-                    throw new Error(`[DIARY-SHARD-CORRUPT] Shard ${shardPath} is not a JSON array`);
+                    throw new DiaryCorruptError(
+                        "DIARY_SHARD_CORRUPT",
+                        shardPath,
+                        `[DIARY-SHARD-CORRUPT] Shard ${shardPath} is not a JSON array`,
+                        "not a JSON array",
+                    );
                 }
                 records = parsed as ShardEventRecord[];
             } catch (err) {
@@ -1838,6 +1897,8 @@ export async function drainPendingShardOutbox(
                 }
             }
         } catch (err) {
+            // 坏分片写回失败也进入诊断环 + 隔离索引，不能只留在本次返回值里被上层忽略
+            recordSyncReconcileFailure("diary.drain.append-outbox", err, { key: gKey });
             summary.errors.push({
                 key: gKey,
                 error: err instanceof Error ? err.message : String(err),
@@ -1866,12 +1927,20 @@ export async function readShardFresh(
         parsed = JSON.parse(txt);
     } catch (err) {
         // 坏 JSON 必须带可识别错误码，交给上层转「隔离舱/核对」而不是静默当空分片。
-        throw new Error(
+        throw new DiaryCorruptError(
+            "DIARY_SHARD_CORRUPT",
+            shardPath,
             `[DIARY-SHARD-CORRUPT] Shard ${shardPath} is not valid JSON: ${err instanceof Error ? err.message : String(err)}`,
+            "not valid JSON",
         );
     }
     if (!Array.isArray(parsed)) {
-        throw new Error(`[DIARY-SHARD-CORRUPT] Shard ${shardPath} is not a JSON array`);
+        throw new DiaryCorruptError(
+            "DIARY_SHARD_CORRUPT",
+            shardPath,
+            `[DIARY-SHARD-CORRUPT] Shard ${shardPath} is not a JSON array`,
+            "not a JSON array",
+        );
     }
     return { shardPath, records: parsed as ShardEventRecord[], fileHash: sha256Hex(txt) };
 }

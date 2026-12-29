@@ -444,6 +444,9 @@ import { changedSettingsKeys, dispatchSettingsReplaced } from "@/core/settings-e
     const previewDiagnostics = () => {
         import("@/core/settings-maintenance").then((m) => m.openDiagnosticsPreviewDialog(plugin, t, Dialog, showMessage));
     };
+    const exportDiaryQuarantine = () => {
+        import("@/core/settings-maintenance").then((m) => m.exportDiaryQuarantineData(plugin, t, showMessage));
+    };
     const runBackfillMemberLinks = async () => {
         if (diagnosticsBusy) return;
         diagnosticsBusy = "backfill";
@@ -772,6 +775,7 @@ import { changedSettingsKeys, dispatchSettingsReplaced } from "@/core/settings-e
             onRerunOnboarding={rerunOnboarding}
             onPreviewDiagnostics={previewDiagnostics}
             onExportDiagnostics={exportDiagnostics}
+            onExportDiaryQuarantine={exportDiaryQuarantine}
             onRunBackfill={runBackfillMemberLinks}
             onRunDuplicateCheck={runDuplicateCheck}
             onRunDeepHealthCheck={runDeepHealthCheck}

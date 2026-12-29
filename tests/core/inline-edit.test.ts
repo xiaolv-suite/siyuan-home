@@ -87,6 +87,9 @@ describe("inline-edit (台账行内编辑微控件与状态流转)", () => {
         const writes: any[] = [];
         setTransport(async (url, body) => {
             if (url === "/api/av/setAttributeViewBlockAttr") writes.push(body);
+            if (url === "/api/av/renderAttributeView") {
+                return { code: 0, msg: "", data: { view: { columns: [], rows: [{ id: "row-1", cells: [{ value: { keyID: "c-tags", type: "mSelect", mSelect: [] } }] }] } } };
+            }
             return { code: 0, msg: "", data: {} };
         });
         try {
@@ -167,6 +170,9 @@ describe("inline-edit (台账行内编辑微控件与状态流转)", () => {
         const writes: any[] = [];
         setTransport(async (url, body) => {
             if (url === "/api/av/setAttributeViewBlockAttr") writes.push(body);
+            if (url === "/api/av/renderAttributeView") {
+                return { code: 0, msg: "", data: { view: { columns: [], rows: [{ id: "row-1", cells: [{ value: { keyID: "c-cat", type: "select", mSelect: [{ content: "digital" }] } }] }] } } };
+            }
             return { code: 0, msg: "", data: {} };
         });
         try {
@@ -211,6 +217,9 @@ describe("inline-edit (台账行内编辑微控件与状态流转)", () => {
         const writes: any[] = [];
         setTransport(async (url, body) => {
             if (url === "/api/av/setAttributeViewBlockAttr") writes.push(body);
+            if (url === "/api/av/renderAttributeView") {
+                return { code: 0, msg: "", data: { view: { columns: [], rows: [{ id: "row-tags", cells: [{ value: { keyID: "c-tags", type: "mSelect", mSelect: [{ content: "旧标签" }, { content: "自定义标签" }] } }] }] } } };
+            }
             return { code: 0, msg: "", data: {} };
         });
         try {

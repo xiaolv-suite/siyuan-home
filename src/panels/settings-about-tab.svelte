@@ -14,6 +14,7 @@
         onRerunOnboarding,
         onPreviewDiagnostics,
         onExportDiagnostics,
+        onExportDiaryQuarantine,
         onRunBackfill,
         onRunDuplicateCheck,
         onRunDeepHealthCheck,
@@ -32,6 +33,7 @@
         onRerunOnboarding: () => void;
         onPreviewDiagnostics: () => void;
         onExportDiagnostics: () => void;
+        onExportDiaryQuarantine?: () => void;
         onRunBackfill: () => void;
         onRunDuplicateCheck: () => void;
         onRunDeepHealthCheck: () => void;
@@ -83,6 +85,7 @@
             <div class="lv-setcard__actions lv-mt-8">
                 <button type="button" class="b3-button b3-button--outline" onclick={onPreviewDiagnostics}><UiIcon name="search" size={13} /> {t("settings.diagPreview")}</button>
                 <button type="button" class="b3-button b3-button--outline" disabled={exportingDiagnostics || diagnosticsBusy !== null} onclick={onExportDiagnostics}>{exportingDiagnostics ? t("ledger.saving") : t("settings.diagExport")}</button>
+                <button type="button" class="b3-button b3-button--outline" data-testid="diary-quarantine-export" disabled={diagnosticsBusy !== null} onclick={() => onExportDiaryQuarantine?.()}>{t("settings.quarantineExportBtn")}</button>
                 {#if (plugin.settings?.members ?? []).some((m: any) => !m.avItemId || m.syncError)}
                     <button type="button" class="b3-button b3-button--outline"
                         disabled={diagnosticsBusy !== null || exportingDiagnostics}

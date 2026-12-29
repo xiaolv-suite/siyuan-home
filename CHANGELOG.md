@@ -1,3 +1,15 @@
+## v2026.12.56 - 2026-12-29
+
+### 2026.12.56 管家：ICS 换行与农历 2100 尾部修复 + 移动无障碍（tablist / 进度条可访问名称）
+
+> 承接 `v2026.12.55`。本版为 2026.12.56 统一发版之管家仓：修复 fast-check / axe 实测发现的 4 项缺陷（PR #84）；不改用户 Markdown、桌面 1440×900 布局、预算 JSON、共享 kit 与门禁基线。
+
+- **ICS 文本转义（F3）**：`src/core/ics.ts:21` `icsEscape` 换行正则改为 `/\r\n|\r|\n/g` → `\n`，`buildIcs` / `buildVCard` 不再输出裸 CR；补孤立 CR/CRLF 回归单测。
+- **农历 2100 尾部（F6）**：`src/core/hub/lunar-lazy.ts:44-55` `partsForDate` 在公历 2101 年且 `yearStart` 越界时回退到表末农历年 2100，修通 `2101-01-01..28`（农历 2100-12-02..29）往返，`2101-01-29` 仍返回 `undefined`；补 28 天逐日往返与边界单测。
+- **移动无障碍（AXE-HOME-01/02）**：`src/panels/tab-panel.svelte:776` `.lv-mobile-bottom-nav` 补 `role="tablist"`；`src/panels/onboarding.svelte:100` `.lv-wiz__progress-track` 补 `aria-label={t("wiz.progressLabel")}`（`public/i18n/zh-CN.json` / `en.json` 新增 `wiz.progressLabel`）；补 `a11y-design-system` 回归断言。
+- **本地构建（2026-12-29）**：`dist/index.js` 1894165 B（gzip 594598 B，ratchet 上限 656,642 B 余 62,044 B，hard 700,000 B 余 105,402 B）、`dist/index.css` 422870 B、`dist/kernel.js` 44890 B、`dist/plugin.json` 2443 B（version 2026.12.56）、`package.zip` 2066627 B / SHA-256 `451f55794ff62c5c2d786eb458904a84235f3d36ba9e37f29b2694a85525245d`（本地 Windows 快照留档；`package.zip.sha256` 已按本地构建回填，Release 后按实际资产回写）；`scripts/home-chunks.manifest.json` 与 `src/core/home-chunks/chunk-revs.generated.ts` 已回填 2026.12.56 chunk rev。
+- **验证与发布**：`pnpm check` ✅（tsc 双配置 + svelte-check 0 errors / 193 既有 warnings + i18n 3257 keys aligned + `metadata OK: siyuan-home v2026.12.56` + audit 0 known vulnerabilities）；`pnpm build` ✅；`pnpm check:bundle` ✅ PASS（594598 B ≤ 656642 B）；`pnpm test` ✅ 353 passed / 1 skipped files、2587 passed / 1 skipped tests；`ecosystem-reliability` ✅ 81/81；`verify:loader` ✅；`smoke` ✅（zip 1.97 MB）；`bazaar-release-preflight --tag v2026.12.56` ✅ **BAZAAR_PREFLIGHT_OK**（listed=2026.12.55，zip=2066627B）；devkit `bazaar-check` ✅ **BAZAAR_GATE_OK**（issues=0，entries=32）；`v2026.12.56` Release 资产由后续 tag CI 发布并另行回写。
+
 ## v2026.12.55 - 2026-12-29
 
 ### 2026.12.55 管家补发：合并 12.54 未发布内容（Dependabot/Svelte 5.63 修复、H-01/H-02 状态表）+ 发布夹具 DOM 桩修复

@@ -4,7 +4,7 @@
 
 import { formatUserKernelError } from "@/core/siyuan-transport";
 const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-import { assetHref, downloadAsset, isImageAsset, isEncryptedNotebookAsset, compressImageTo300KB } from "./assets";
+import { assetHref, downloadAsset, isImageAsset, isPdfAsset, pdfPreviewHref, isEncryptedNotebookAsset, compressImageTo300KB, validateAttachmentFiles, attachmentRejectMessageKey, VEHICLE_PHOTO_MAX_BYTES } from "./assets";
 import { capturePhotoFromDevice } from "./camera-capture";
 import { bindDialogA11y } from "./dialog-a11y";
 import { getOCRConfig, getImageOCRText, recognizeAsset, isKernelError, isRequestAborted, setCellResilient, uploadAsset, assertAssetUploadTargetAcceptsWrite } from "./siyuan";
@@ -215,14 +215,19 @@ export function renderAttachmentDrawerSection(options: AttachmentDrawerSectionOp
             line.appendChild(name);
 
             if (f.content) {
-                try {
-                    const preview = mk("a", "b3-button b3-button--text lv-att-btn", t("ledger.previewAttachment")) as HTMLAnchorElement;
-                    preview.href = assetHref(f.content);
-                    preview.target = "_blank";
-                    preview.rel = "noopener noreferrer";
-                    line.appendChild(preview);
-                } catch {
-                    /* safe */
+                const pdf = isPdfAsset(f.content);
+                if (isImageAsset(f.content) || pdf) {
+                    try {
+                        const preview = mk("a", "b3-button b3-button--text lv-att-btn", t("ledger.previewAttachment")) as HTMLAnchorElement;
+                        preview.href = pdf ? pdfPreviewHref(f.content) : assetHref(f.content);
+                        preview.target = "_blank";
+                        preview.rel = "noopener noreferrer";
+                        preview.setAttribute("referrerpolicy", "no-referrer");
+                        preview.dataset.xlcAttachmentPreview = pdf ? "pdf" : "image";
+                        line.appendChild(preview);
+                    } catch {
+                        /* safe */
+                    }
                 }
 
                 const download = mk("button", "b3-button b3-button--text lv-att-btn", t("ledger.downloadAttachment")) as HTMLButtonElement;
@@ -306,9 +311,23 @@ export function renderAttachmentDrawerSection(options: AttachmentDrawerSectionOp
             let files = Array.from(fileInput.files ?? []);
             if (files.length === 0) return;
             if (active === "vehicles" && attCol.key === "attachments") {
-                const valid = files.filter((file) => file.type.startsWith("image/") && file.size <= 5 * 1024 * 1024);
-                if (valid.length !== files.length) showMessageFn(t("vehicle.photoInvalid"), 4500, "error");
-                files = valid.slice(0, 1);
+                const checked = validateAttachmentFiles(files, {
+                    imagesOnly: true,
+                    maxCount: 1,
+                    maxFileBytes: VEHICLE_PHOTO_MAX_BYTES,
+                });
+                if (checked.rejected.length > 0) showMessageFn(t("vehicle.photoInvalid"), 4500, "error");
+                files = checked.accepted;
+            } else {
+                const checked = validateAttachmentFiles(files, {existingCount: existing.length});
+                if (checked.rejected.length > 0) {
+                    showMessageFn(
+                        t("ledger.uploadFailed").replace("${msg}", t(attachmentRejectMessageKey(checked.rejected[0]!.reason))),
+                        5000,
+                        "error",
+                    );
+                }
+                files = checked.accepted;
             }
             if (files.length === 0) return;
             uploadBtn.disabled = true;
@@ -383,11 +402,16 @@ export function renderAttachmentDrawerSection(options: AttachmentDrawerSectionOp
         cameraInput.style.display = "none";
 
         const processCapturedFile = async (rawFile: File) => {
-            if (active === "vehicles" && attCol.key === "attachments") {
-                if (!rawFile.type.startsWith("image/") || rawFile.size > 5 * 1024 * 1024) {
-                    showMessageFn(t("vehicle.photoInvalid"), 4500, "error");
-                    return;
-                }
+            const vehiclePhoto = active === "vehicles" && attCol.key === "attachments";
+            const checked = validateAttachmentFiles([rawFile], {
+                imagesOnly: true,
+                maxCount: 1,
+                maxFileBytes: vehiclePhoto ? VEHICLE_PHOTO_MAX_BYTES : undefined,
+            });
+            if (checked.rejected.length > 0) {
+                if (vehiclePhoto) showMessageFn(t("vehicle.photoInvalid"), 4500, "error");
+                else showMessageFn(t("ledger.uploadFailed").replace("${msg}", t(attachmentRejectMessageKey(checked.rejected[0]!.reason))), 5000, "error");
+                return;
             }
             cameraBtn.disabled = true;
             cameraBtn.textContent = `⏳ ${t("certs.compressing") || "压缩处理中..."}`;

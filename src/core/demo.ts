@@ -10,6 +10,7 @@ import { addDetachedRow, setCellResilient, removeLedgerRows, newSiYuanId, RowIde
 import { selectCellValue } from "./avcell";
 import { addMember, removeMember } from "./members";
 import { saveSettings } from "./settings";
+import { localDateKey } from "./hub/rule";
 
 const DEMO_PREFIX = "【示例】";
 
@@ -149,7 +150,7 @@ export async function generateDemoData(
 function dateStr(daysAhead: number): string {
     const d = new Date();
     d.setDate(d.getDate() + daysAhead);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    return localDateKey(d);
 }
 
 /** 清除示例数据：按生成清单删行（[待实测] 端点，失败逐行报告）+ 移除示例成员引用 */

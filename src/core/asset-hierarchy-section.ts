@@ -6,6 +6,7 @@
  * 所有写前校验走 asset-hierarchy 纯函数；任一步失败回滚已写入的单元格。
  */
 import { formatAmount, optLabel } from "./format";
+import { localDateKey } from "./hub/rule";
 import { setCellResilient, type AvRow } from "./siyuan";
 import {
     ACCESSORY_ROLE_OPTIONS,
@@ -53,9 +54,7 @@ function button(label: string, className = "b3-button b3-button--outline lv-btn-
 }
 
 function todayKey(): string {
-    const now = new Date();
-    const pad = (n: number) => String(n).padStart(2, "0");
-    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    return localDateKey(new Date());
 }
 
 export async function renderAssetHierarchySection(options: RenderAssetHierarchySectionOptions): Promise<void> {

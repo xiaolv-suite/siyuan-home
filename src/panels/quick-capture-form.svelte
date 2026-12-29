@@ -8,6 +8,7 @@
     import { filterCertCaptureFields, getCaptureAssetFields, getFieldPlaceholder } from "@/core/capture";
     import { canonicalSelectValue, selectDisplayValue, shouldSyncComboboxInput } from "@/core/select-options";
     import { capturePhotoFromDevice, preparePhotoFile } from "@/core/camera-capture";
+    import { validateAttachmentFiles, attachmentRejectMessageKey, VEHICLE_PHOTO_MAX_BYTES } from "@/core/assets";
     import { smartExtractFieldsFromTitle } from "@/core/block-capture";
     import UiIcon from "@/ui/icon.svelte";
     import { memberChips } from "@/core/members";
@@ -146,9 +147,20 @@
     function addAssetFiles(key: string, incoming: File[]) {
         if (!incoming.length) return;
         const current: File[] = Array.isArray(values[key]) ? values[key] : [];
+        const vehiclePhoto = moduleId === "vehicles" && key === "attachments";
+        const checked = validateAttachmentFiles(incoming, {
+            existingCount: current.length,
+            imagesOnly: vehiclePhoto,
+            maxFileBytes: vehiclePhoto ? VEHICLE_PHOTO_MAX_BYTES : undefined,
+        });
+        if (checked.rejected.length > 0) {
+            const keyName = attachmentRejectMessageKey(checked.rejected[0]!.reason);
+            showMessage(vehiclePhoto ? t("vehicle.photoInvalid") : t("ledger.uploadFailed").replace("${msg}", t(keyName)), 5000, "error");
+        }
+        if (checked.accepted.length === 0) return;
         const seen = new Set(current.map((f) => `${f.name}:${f.size}:${f.lastModified}`));
         const next = [...current];
-        for (const f of incoming) {
+        for (const f of checked.accepted) {
             const fp = `${f.name}:${f.size}:${f.lastModified}`;
             if (!seen.has(fp)) {
                 seen.add(fp);

@@ -7,6 +7,7 @@
 import type { FamilyMember } from "@/types";
 import { selectCellContent } from "@/core/avcell";
 import { WHO_REFS, type WhoBandTable } from "@/core/data/who-refs";
+import { localDateKey } from "@/core/hub/rule";
 
 export type GrowthMetric = "height" | "weight";
 export type WhoSex = keyof typeof WHO_REFS;
@@ -101,9 +102,7 @@ export function collectGrowthSeries(
 }
 
 function localKey(d: Date): string {
-    const m = String(d.getMonth() + 1).padStart(2, "0");
-    const day = String(d.getDate()).padStart(2, "0");
-    return `${d.getFullYear()}-${m}-${day}`;
+    return localDateKey(d);
 }
 
 export interface WhoBandPoint { p3: number; p15: number; p50: number; p85: number; p97: number }

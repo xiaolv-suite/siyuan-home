@@ -9,6 +9,7 @@ import { loadRowLogs, type LogKind, type RowLogs } from "./rowlog";
 import { queryDiaryEventsFromSql, type QueriedDiaryEvent } from "./diary-envelope";
 import type { ModuleSchema } from "./schema";
 import { privacySafeReminderTitle, redactHealthActivityDetails, redactHealthRowLogDetails } from "./health-privacy";
+import { localDateKey } from "./hub/rule";
 
 export interface ActivityDetail {
     key: string;
@@ -108,7 +109,7 @@ function dateFromCell(value: unknown): string | undefined {
     if (!Number.isFinite(parsed.getTime())) return undefined;
     const y = parsed.getFullYear();
     if (y < 1900 || y > 2200) return undefined;
-    return `${y}-${String(parsed.getMonth() + 1).padStart(2, "0")}-${String(parsed.getDate()).padStart(2, "0")}`;
+    return localDateKey(parsed);
 }
 
 function normalizedTimestamp(raw: unknown): string | undefined {
@@ -496,10 +497,7 @@ export async function loadActivitySnapshot(plugin: HomePluginLike, options: { fo
             });
             records.push(...diaryRecords);
         }
-        const dayKey = (ts: number) => {
-            const d = new Date(ts);
-            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-        };
+        const dayKey = (ts: number) => localDateKey(new Date(ts));
         const sourceWeight = (s: ActivityRecord["source"]) => (s === "diary" || s === "rowlog" ? 1 : 0);
         records.sort((a, b) => {
             const dayCmp = dayKey(b.sortAt).localeCompare(dayKey(a.sortAt));

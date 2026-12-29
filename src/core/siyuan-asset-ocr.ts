@@ -20,6 +20,7 @@ import {
     post,
 } from "./siyuan-transport";
 import { assertAssetPathAcceptsWrite } from "./encrypted-notebook";
+import { validateAttachmentFiles } from "./assets";
 
 export type UploadTransport = (formData: FormData, options?: TransportOptions) => Promise<IRawResponse>;
 
@@ -46,6 +47,12 @@ async function defaultUploadTransport(formData: FormData, options?: TransportOpt
  * 端点 /api/asset/upload 与响应 succMap 形态以 3.8.x 实例为准。
  */
 export async function uploadAsset(file: File, assetsPath = "/assets/siyuan-home/", options?: RequestOptions): Promise<{ name: string; path: string }> {
+    // 全域附件限额统一入口：类型仅图片/PDF、单文件 ≤10MB（压缩后再校验）。
+    const checked = validateAttachmentFiles([file], {maxCount: 1});
+    if (checked.rejected.length > 0) {
+        const reason = checked.rejected[0]!.reason;
+        throw new KernelError("asset.upload", -422, reason === "size" ? "attachment too large (max 10 MB)" : "unsupported attachment type (image/pdf only)");
+    }
     // 3.9 加密笔记本准入：资源落点归属加密本时内核拒绝写入。
     await assertAssetPathAcceptsWrite(assetsPath);
     const formData = new FormData();

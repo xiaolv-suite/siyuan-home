@@ -108,7 +108,7 @@ export async function ensureModuleTargetRef(
 
 export function dispatchBackgroundSync(plugin: any, mod: string, _nextLogs?: any): void {
     queueMicrotask(async () => {
-        // updateRowLogs() 已通过 rowLogSyncHook 完成台账文档同步与今日日记单一增量写入，此处仅刷新中枢视图
+        // 日记已由事件信封直接落盘、台账文档由 rowLogSyncHook 同步，此处仅刷新中枢视图
         try { await plugin.refreshHub?.([mod], true); } catch { /* soft */ }
     });
 }

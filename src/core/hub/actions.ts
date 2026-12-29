@@ -78,7 +78,7 @@ export function withRuntime(
 }
 
 function ymd(d: Date): string {
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    return localDateKey(d);
 }
 
 /** 延后 N 天（运行态，不改真实 due，记录推迟次数） */

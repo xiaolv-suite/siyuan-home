@@ -171,6 +171,110 @@ export async function downloadAsset(asset: AssetRef, options: DownloadAssetOptio
     }
 }
 
+/** 全域附件限额：单文件 10 MB、单字段最多 20 个；车辆专属照片维持 5 MB 更严限制。 */
+export const ATTACHMENT_MAX_FILE_BYTES = 10 * 1024 * 1024;
+export const ATTACHMENT_MAX_COUNT = 20;
+export const ATTACHMENT_MAX_FILE_COUNT = ATTACHMENT_MAX_COUNT;
+export const VEHICLE_PHOTO_MAX_BYTES = 5 * 1024 * 1024;
+export const AVATAR_MAX_FILE_BYTES = 10 * 1024 * 1024;
+
+export type AttachmentRejectReason = "type" | "size" | "count";
+
+export interface AttachmentValidationResult<T> {
+    accepted: T[];
+    rejected: Array<{file: T; reason: AttachmentRejectReason}>;
+}
+
+function filenameOf(path: string): string {
+    try {
+        const url = new URL(assetHref(path));
+        return decodeURIComponent(url.pathname.split("/").pop() ?? "");
+    } catch {
+        return String(path ?? "").split(/[?#]/, 1)[0]?.split(/[\\/]/).pop() ?? "";
+    }
+}
+
+/** 仅本地 /assets/ PDF 资源可作为 PDF 预览目标；未知类型不提供预览。 */
+export function isPdfAsset(path: string): boolean {
+    if (typeof path !== "string" || !path.trim()) return false;
+    try {
+        assetHref(path);
+    } catch {
+        return false;
+    }
+    return /\.pdf$/i.test(filenameOf(path));
+}
+
+export function isPreviewableAttachment(path: string): boolean {
+    return isImageAsset(path) || isPdfAsset(path);
+}
+
+/** PDF 预览安全 URL：同源 /assets/ + 关闭内置工具栏（避免嵌入脚本/外链导航面） */
+export function pdfPreviewHref(path: string, origin = runtimeOrigin()): string {
+    if (!isPdfAsset(path)) throw new TypeError("pdf asset path is required");
+    return `${assetHref(path, origin)}#toolbar=0&navpanes=0&view=FitH`;
+}
+
+function fileLooksImage(file: {name?: string; type?: string}): boolean {
+    const type = String(file?.type ?? "").toLowerCase();
+    const name = String(file?.name ?? "");
+    return type.startsWith("image/") || /\.(?:png|jpe?g|gif|webp|bmp|tiff?|heic|heif)$/i.test(name);
+}
+
+function fileLooksPdf(file: {name?: string; type?: string}): boolean {
+    const type = String(file?.type ?? "").toLowerCase();
+    const name = String(file?.name ?? "");
+    return type === "application/pdf" || /\.pdf$/i.test(name);
+}
+
+export function isAllowedAttachmentFile(
+    file: {name?: string; type?: string},
+    options: {imagesOnly?: boolean} = {},
+): boolean {
+    if (fileLooksImage(file)) return true;
+    return options.imagesOnly ? false : fileLooksPdf(file);
+}
+
+/**
+ * 全域附件选择校验：类型（仅图片/PDF；车辆照片仅图片）、单文件大小、单字段数量上限。
+ * 违规文件进入 rejected 并保留原因，调用点据此显示统一提示；不会静默吞掉超限文件。
+ */
+export function validateAttachmentFiles<T extends {name?: string; type?: string; size?: number}>(
+    files: readonly T[],
+    options: {existingCount?: number; maxCount?: number; maxFileBytes?: number; imagesOnly?: boolean} = {},
+): AttachmentValidationResult<T> {
+    const maxCount = options.maxCount ?? ATTACHMENT_MAX_COUNT;
+    const maxFileBytes = options.maxFileBytes ?? ATTACHMENT_MAX_FILE_BYTES;
+    const existingCount = Math.max(0, Number(options.existingCount) || 0);
+    const accepted: T[] = [];
+    const rejected: Array<{file: T; reason: AttachmentRejectReason}> = [];
+    let total = existingCount;
+    for (const file of files) {
+        if (!isAllowedAttachmentFile(file, {imagesOnly: options.imagesOnly})) {
+            rejected.push({file, reason: "type"});
+            continue;
+        }
+        const size = Number(file?.size);
+        if (!Number.isFinite(size) || size <= 0 || size > maxFileBytes) {
+            rejected.push({file, reason: "size"});
+            continue;
+        }
+        if (total >= maxCount) {
+            rejected.push({file, reason: "count"});
+            continue;
+        }
+        total += 1;
+        accepted.push(file);
+    }
+    return {accepted, rejected};
+}
+
+export function attachmentRejectMessageKey(reason: AttachmentRejectReason): string {
+    if (reason === "type") return "attachment.rejectedType";
+    if (reason === "size") return "attachment.rejectedSize";
+    return "attachment.rejectedCount";
+}
+
 /**
  * 将拍摄或选取的图片压缩至 ≤300KB（Mobile Spec v1 证件拍照留存轻量规范）
  */

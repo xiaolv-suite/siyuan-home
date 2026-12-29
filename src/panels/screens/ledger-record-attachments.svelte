@@ -1,4 +1,5 @@
 <script module lang="ts">
+    import { formatUserKernelError } from "@/core/siyuan-transport";
     export function fileFingerprint(file: File): string {
         return `${file.name}:${file.size}:${file.lastModified}`;
     }
@@ -110,7 +111,7 @@
                         attachmentWriteKeys.delete(slot);
                     });
                 } catch (e) {
-                    showMessage(t("ledger.attachmentRemoveFailed").replace("${msg}", e instanceof Error ? e.message : String(e)), 5000, "error");
+                    showMessage(t("ledger.attachmentRemoveFailed").replace("${msg}", formatUserKernelError(e)), 5000, "error");
                     return;
                 }
             }

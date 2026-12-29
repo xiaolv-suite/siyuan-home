@@ -5,6 +5,7 @@
  * §15/201 波：读取前先查文档存在性——被移入回收站/删除的台账给出明确的重建指引，
  * 不与其他内核错误混作一团。
  */
+import { formatUserKernelError } from "@/core/siyuan-transport";
 import type { HomeSettings } from "@/types";
 import { listNotebooks, renderLedgerAll, sql } from "./siyuan";
 import { registerDoctorChecks, type LvDoctorCheckResult, type LvDoctorSnapshot } from "@/libs/lv-en-wire";
@@ -165,7 +166,7 @@ export async function runHealthCheck(
                 error: errors.length > 0 ? errors.join("; ") : undefined,
             };
         } catch (e) {
-            return { moduleId, ok: false, error: e instanceof Error ? e.message : String(e) };
+            return { moduleId, ok: false, error: formatUserKernelError(e) };
         }
     };
 

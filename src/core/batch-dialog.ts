@@ -2,6 +2,7 @@
  * 表格行批量改派成员与存放位置弹窗（解耦抽取自 ledger.svelte，促进大文件瘦身）
  */
 
+import { formatUserKernelError } from "@/core/siyuan-transport";
 import { setCellResilient } from "./siyuan";
 import type { FamilyMember, DbRef } from "@/types";
 import { bindDialogA11y } from "./dialog-a11y";
@@ -80,7 +81,7 @@ export function openBatchMemberDialog(options: BatchMemberDialogOptions): void {
                 showMessageFn(t("ledger.batchMember") + ` (${count})`, 3000, "info");
                 if (onBatchSuccess) await onBatchSuccess(count);
             } catch (e) {
-                showMessageFn(String(e), 5000, "error");
+                showMessageFn(formatUserKernelError(e), 5000, "error");
             }
         };
     });
@@ -202,7 +203,7 @@ export function openMemberRelationDialog(options: MemberRelationDialogOptions): 
                 saveBtn.disabled = false;
                 if (cancelBtn) cancelBtn.disabled = false;
                 if (clearBtn) clearBtn.disabled = false;
-                showMessageFn(String(e), 5000, "error");
+                showMessageFn(formatUserKernelError(e), 5000, "error");
             }
         };
     }
@@ -295,7 +296,7 @@ export function openBatchLocationDialog(options: BatchLocationDialogOptions): vo
                 if (onBatchSuccess) await onBatchSuccess(count);
             } catch (e) {
                 this.disabled = false;
-                showMessageFn(String(e), 5000, "error");
+                showMessageFn(formatUserKernelError(e), 5000, "error");
             }
         };
     }

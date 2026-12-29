@@ -9,7 +9,7 @@ import type { HomeSettings, Reminder } from "./index";
 import type { HubRuntime, HandledEntry } from "@/core/hub/runtime";
 import type { ScanResult } from "@/core/hub/scanner";
 import type { ModuleSchema } from "@/core/schema";
-import type { ProvisioningReport } from "@/core/provisioner";
+import type { ProvisioningReport, ProvisionProgressOptions } from "@/core/provisioner";
 import type { ActivityTarget } from "@/core/activity";
 
 export interface IHomeUIContext {
@@ -34,7 +34,7 @@ export interface IHomeUIContext {
     emitHubChanged?(): void;
     notifyHubChanged?(): Promise<void>;
     refreshHub(only?: string | string[], force?: boolean): Promise<ScanResult>;
-    ensureCoreLedgers(): Promise<ProvisioningReport>;
+    ensureCoreLedgers(options?: ProvisionProgressOptions): Promise<ProvisioningReport>;
     adoptHistoryLedgers?(): Promise<any>;
     showTab(): void;
     showTabDocs(docId?: string, blockId?: string): void;
@@ -42,7 +42,7 @@ export interface IHomeUIContext {
     openSetting(): void;
     setActiveLedger(id: string): void;
     listHandled(): HandledEntry[];
-    finishOnboarding(household: { roles: string[]; children: number }, moduleIds: string[]): Promise<void>;
+    finishOnboarding(household: { roles: string[]; children: number }, moduleIds: string[], options?: ProvisionProgressOptions): Promise<void>;
     complete(r: Reminder): Promise<void>;
     snooze(id: string, days: number): Promise<void>;
     snoozeToDate?(id: string, targetDate: string): Promise<void>;

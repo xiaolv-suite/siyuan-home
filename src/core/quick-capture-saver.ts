@@ -1,3 +1,4 @@
+import { formatUserKernelError } from "@/core/siyuan-transport";
 import { showMessage } from "@/libs/notice";
 import { addDetachedRow, setCellResilient, buildPrimaryBlockCell, RowIdentityPendingError, uploadAsset, assertAssetUploadTargetAcceptsWrite, type DetachedRowIdentity } from "@/core/siyuan";
 import { isEncryptedNotebookError, encryptedNotebookBlockedMessage } from "@/core/encrypted-notebook";
@@ -257,7 +258,7 @@ export async function executeQuickCaptureSave(options: ExecuteQuickCaptureSaveOp
                     success: false,
                     pendingRowId: itemID,
                     pendingModuleId: moduleId,
-                    error: isEncryptedNotebookError(e) ? encryptedNotebookBlockedMessage(e.notebookName, t) : (e instanceof Error ? e.message : String(e)),
+                    error: isEncryptedNotebookError(e) ? encryptedNotebookBlockedMessage(e.notebookName, t) : (formatUserKernelError(e)),
                 };
             }
         }
@@ -322,7 +323,7 @@ export async function executeQuickCaptureSave(options: ExecuteQuickCaptureSaveOp
         }
     } catch (e) {
         if (plugin.runtime) plugin.runtime.hubQuickModule = previousQuickModule;
-        showMessage(t("capture.preferenceSaveFailed").replace("${msg}", e instanceof Error ? e.message : String(e)), 5000, "error");
+        showMessage(t("capture.preferenceSaveFailed").replace("${msg}", formatUserKernelError(e)), 5000, "error");
     }
 
     let refreshFailed = false;

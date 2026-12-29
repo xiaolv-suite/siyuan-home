@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { formatUserKernelError } from "@/core/siyuan-transport";
     import { onMount } from "svelte";
     import type { Component } from "svelte";
     import { Dialog } from "siyuan";
@@ -656,7 +657,7 @@
             await plugin.refreshHub(undefined, force);
             initialScanError = "";
         } catch (e) {
-            initialScanError = e instanceof Error ? e.message : String(e);
+            initialScanError = formatUserKernelError(e);
         }
     }
     $effect(() => {

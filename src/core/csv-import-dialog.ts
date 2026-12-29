@@ -2,6 +2,7 @@
  * CSV 批量导入向导弹窗（解耦抽取自 ledger.svelte，促进大文件瘦身）
  */
 
+import { formatUserKernelError } from "@/core/siyuan-transport";
 import { parseCsv } from "./csv";
 import { decodeCsvBytes, planBillCsvImport, type ExistingBillRef } from "./bill-csv";
 import { bindDialogA11y } from "./dialog-a11y";
@@ -150,6 +151,14 @@ export function formatCsvImportReceipt(
     }
     if (receipt.failed.length > 0) {
         parts.push(t("ledger.importRowFail").replace("${n}", receipt.failed.join("、")));
+    }
+    if (receipt.partial.length > 0 || receipt.pending.length > 0 || receipt.failed.length > 0) {
+        parts.push(t("ledger.importPartialSummary")
+            .replace("${ok}", String(receipt.ok))
+            .replace("${partial}", String(receipt.partial.length))
+            .replace("${pending}", String(receipt.pending.length))
+            .replace("${failed}", String(receipt.failed.length))
+            .replace("${skip}", String(receipt.skippedExisting)));
     }
     if (note) parts.push(note);
     return parts.join("；");
@@ -503,7 +512,7 @@ export function openCsvImportDialog(options: CsvImportDialogOptions): void {
             }
             table = parseCsv(rawText);
         } catch (e) {
-            showMessageFn(t("ledger.importBadCsv") + ` (${e instanceof Error ? e.message : String(e)})`, 5000, "error");
+            showMessageFn(t("ledger.importBadCsv") + ` (${formatUserKernelError(e)})`, 5000, "error");
             return;
         }
         if (table.length < 2) {
@@ -574,7 +583,7 @@ export function openCsvImportDialog(options: CsvImportDialogOptions): void {
                     } catch (e) {
                         // 导入本身已成功，刷新失败必须单独回执，不能误报为整批导入失败
                         notify(
-                            t("ledger.importRefreshFailed").replace("${msg}", e instanceof Error ? e.message : String(e)),
+                            t("ledger.importRefreshFailed").replace("${msg}", formatUserKernelError(e)),
                             5000,
                             "error",
                         );
@@ -595,7 +604,7 @@ export function openCsvImportDialog(options: CsvImportDialogOptions): void {
                     notify(msg, needsReview ? 8000 : 4000, needsReview ? "error" : "info");
                 }
             } catch (e) {
-                const msg = e instanceof Error ? e.message : String(e);
+                const msg = formatUserKernelError(e);
                 if (ui) {
                     importBusy = false;
                     retryQueue = { rows: [...plannedRows], rowNumbers: retryNumbersFor(plannedRows, ui.rowNumbers) };
@@ -795,7 +804,7 @@ export function openCsvImportDialog(options: CsvImportDialogOptions): void {
                         memberName: memberNameOf(selectedMemberId) || undefined,
                     });
                 } catch (e) {
-                    const message = e instanceof Error ? e.message : String(e);
+                    const message = formatUserKernelError(e);
                     statEl.textContent = message;
                     statEl.classList.add("lv-tx-danger");
                     showMessageFn(message, 5000, "error");

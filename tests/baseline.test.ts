@@ -20,8 +20,10 @@ describe("S0 基准测试防线固化 (Baseline Invariants)", () => {
 
     it("3. package.json 规范与依赖约束", () => {
         const pkg = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), "package.json"), "utf-8"));
+        const plugin = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), "plugin.json"), "utf-8"));
         expect(pkg.name).toBe("siyuan-home");
-        expect(pkg.version).toBe("2026.12.57");
+        expect(pkg.version).toMatch(/^\d{4}\.\d+\.\d+$/);
+        expect(pkg.version).toBe(plugin.version);
     });
 
     it("4. 入口上帝类 src/index.ts 初始行数在基线范围内 (不超过 1480 行)", () => {

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { formatUserKernelError } from "@/core/siyuan-transport";
     import { RowIdentityPendingError } from "@/core/siyuan";
     import { showMessage, lvSurfaceStack } from "@/libs/notice";
     import { confirm } from "@/libs/dialog";
@@ -366,7 +367,7 @@
                 if (onRecordSaved) await onRecordSaved({ docId: ref?.docId, name: "", module: active, discarded: true });
                 showMessage(t("ledger.discardPartialDone"), 3000, "info");
             } catch (e) {
-                showMessage(t("ledger.discardPartialFailed").replace("${msg}", e instanceof Error ? e.message : String(e)), 6000, "error");
+                showMessage(t("ledger.discardPartialFailed").replace("${msg}", formatUserKernelError(e)), 6000, "error");
             } finally {
                 saving = false;
             }
@@ -550,7 +551,7 @@
                 identityPending = true;
                 saveError = t("ledger.savePending");
             } else {
-                saveError = t("ledger.saveFailed").replace("${msg}", e instanceof Error ? e.message : String(e));
+                saveError = t("ledger.saveFailed").replace("${msg}", formatUserKernelError(e));
             }
             showMessage(saveError, 6000, "error");
         } finally {

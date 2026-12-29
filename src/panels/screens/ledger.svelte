@@ -260,7 +260,7 @@
                 onSuccess: async () => { await load(); },
             });
         } catch (e) {
-            showMessage(String(e), 5000, "error");
+            showMessage(formatUserKernelError(e), 5000, "error");
         }
     }
 
@@ -744,7 +744,7 @@
                 await load();
                 try { await plugin.refreshHub?.([active]); } catch { /* ignore */ }
             } catch (e) {
-                showMessage(t("ledger.delFailed").replace("${msg}", e instanceof Error ? e.message : String(e)), 5000, "error");
+                showMessage(t("ledger.delFailed").replace("${msg}", formatUserKernelError(e)), 5000, "error");
             }
         });
     }

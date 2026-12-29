@@ -3,6 +3,7 @@
  * 纯逻辑，无思源依赖，可单测。评估口径与 H15 数值阈值规则一致：
  * qty 与阈值均有值且 qty ≤ 阈值才入清单（缺列/缺值不评估，不误报）。
  */
+import { formatUserKernelError } from "@/core/siyuan-transport";
 import type { AvRow } from "./siyuan";
 import { bindDialogA11y } from "./dialog-a11y";
 import { localDateKey } from "./hub/rule";
@@ -266,7 +267,7 @@ export function openLowStockShoppingDialog(options: LowStockShoppingDialogOption
                     return;
                 }
                 writeBtn.disabled = false;
-                showMessageFn(String(e), 5000, "error");
+                showMessageFn(formatUserKernelError(e), 5000, "error");
             }
         };
     }

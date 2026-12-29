@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { formatUserKernelError } from "@/core/siyuan-transport";
     import { homeNotify as showMessage, homeInline } from "@/libs/notice";
     import { formatReminderTaskBlock, formatReminderBlockRef } from "@/core/reminders-view-model";
     import { privacySafeReminderTitle } from "@/core/health-privacy";
@@ -182,7 +183,7 @@
                 await plugin.refreshHub?.(undefined, true);
             }
         } catch (e) {
-            showMessage(t("hub.filterSaveFailed").replace("${msg}", e instanceof Error ? e.message : String(e)), 5000, "error");
+            showMessage(t("hub.filterSaveFailed").replace("${msg}", formatUserKernelError(e)), 5000, "error");
         } finally {
             batchBusy = false;
         }

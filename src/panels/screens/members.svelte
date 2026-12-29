@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { formatUserKernelError } from "@/core/siyuan-transport";
     import type { Reminder, FamilyMember, MemberRole } from "@/types";
     import { Dialog } from "siyuan";
     import { homeNotify as showMessage } from "@/libs/notice";
@@ -24,7 +25,7 @@
     // svelte-ignore state_referenced_locally
     const session = panelSession(plugin);
     let studyOnboarding = $state(false);
-    const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+    const errText = (e: unknown) => (formatUserKernelError(e));
     const isGuestMode = $derived.by(() => {
         void version;
         return Boolean(plugin.runtime?.guestModeActive);

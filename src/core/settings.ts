@@ -3,6 +3,7 @@
  * 走 loadData/saveData（data/storage/petal/siyuan-home/），随思源同步走。
  * 结构与 docs/design/01 ADR-7 一致：业务数据一律在思源侧，这里只放设置与运行态。
  */
+import { formatUserKernelError } from "@/core/siyuan-transport";
 import type { Plugin } from "siyuan";
 import type { HomeSettings, FamilyMember, MemberRole, CheckinBinding, FamilyAnniversary } from "@/types";
 import { BUILT_IN_MODULES } from "./modules";
@@ -122,7 +123,7 @@ export async function loadDataSafe<T = unknown>(plugin: Plugin, name: string, op
         }
         return invalidShapeResult("non_object_json", `root value is ${Array.isArray(data) ? "array" : typeof data}, expected object`);
     } catch (e) {
-        const msg = e instanceof Error ? e.message : String(e);
+        const msg = formatUserKernelError(e);
         // 内核对缺失存储文件抛 not found 系错误——首次安装的正常路径，不是损坏
         if (/not found|no such|missing|enoent|不存在/i.test(msg)) return missingResult();
         console.warn(`[LvHome] loadData(${name}) failed: ${msg}`);
@@ -454,10 +455,10 @@ export function errText(e: unknown): string {
         try {
             return JSON.stringify(e);
         } catch {
-            return String(e);
+            return formatUserKernelError(e);
         }
     }
-    return String(e);
+    return formatUserKernelError(e);
 }
 
 const lastSerializedSettingsByPlugin = new WeakMap<object, string>();

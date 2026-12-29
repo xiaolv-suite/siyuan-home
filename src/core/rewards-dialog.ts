@@ -5,6 +5,7 @@
  * 独立模块，按需延迟加载以减轻主包负担。
  */
 
+import { formatUserKernelError } from "@/core/siyuan-transport";
 import * as rl from "./rowlog";
 import {
     calculateMemberRewardPoints,
@@ -50,7 +51,7 @@ export async function openRewardsDialog(opts: RewardsDialogOptions): Promise<voi
     try {
         choresRes = await renderLedgerAllFn(choresRef.avId);
     } catch (e) {
-        showMessageFn(t("ledger.logReadFailed") + " (" + (e instanceof Error ? e.message : String(e)) + ")", 5000, "error");
+        showMessageFn(t("ledger.logReadFailed") + " (" + (formatUserKernelError(e)) + ")", 5000, "error");
         return;
     }
 
@@ -220,7 +221,7 @@ export async function openRewardsDialog(opts: RewardsDialogOptions): Promise<voi
                 dlg.destroy();
             }
         } catch (e) {
-            showMessageFn(t("capture.failed").replace("${msg}", e instanceof Error ? e.message : String(e)), 5000, "error");
+            showMessageFn(t("capture.failed").replace("${msg}", formatUserKernelError(e)), 5000, "error");
         } finally {
             settleBtn.disabled = false;
         }

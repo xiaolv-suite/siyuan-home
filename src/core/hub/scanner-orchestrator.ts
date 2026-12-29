@@ -14,7 +14,7 @@ import { withRuntime } from "./actions";
 import { loadRowLogs } from "@/core/rowlog";
 import { lvAutomation } from "@/libs/lv-notice-kit";
 import { provisionModule } from "@/core/provisioner";
-import { reconcileLiveColumns } from "@/core/provision-common";
+import { reconcileLiveColumns, throwIfProvisionAborted, type ProvisionProgressOptions } from "@/core/provision-common";
 import { renderLedger } from "@/core/siyuan";
 import { saveSettings } from "@/core/settings";
 import { localDateKey } from "./rule";
@@ -158,24 +158,36 @@ export class ScannerOrchestrator {
         return res;
     }
 
-    async provisionLedgers(): Promise<void> {
+    async provisionLedgers(options: ProvisionProgressOptions = {}): Promise<void> {
+        const { signal, onProgress } = options;
         const resolveName = (key: string) => String(this.plugin.i18n[`field.${key}`] ?? key);
         const enabled = new Set(this.plugin.settings.enabledModules);
-        for (const [id, schema] of Object.entries(this.plugin.schemaCatalog)) {
-            if (!enabled.has(id)) continue;
+        const entries = Object.entries(this.plugin.schemaCatalog).filter(([id]) => enabled.has(id));
+        const total = entries.length;
+        onProgress?.(0, total, "provision");
+        throwIfProvisionAborted(signal);
+        let done = 0;
+        for (const [id, schema] of entries) {
+            throwIfProvisionAborted(signal);
+            onProgress?.(done, total, id);
             await provisionModule(
                 this.plugin.settings,
                 id,
                 schema as any,
                 this.plugin.i18nText("module." + id),
-                { resolveName, reconcileGhostColumns: true },
+                { resolveName, reconcileGhostColumns: true, signal },
             );
+            done += 1;
+            onProgress?.(done, total, id);
         }
+        throwIfProvisionAborted(signal);
         try {
             await saveSettings(this.plugin, this.plugin.settings);
         } catch (e) {
             console.warn("[LvHome] saveSettings in provision failed:", e);
         }
+        throwIfProvisionAborted(signal);
+        onProgress?.(total, total, "provision-done");
     }
 
     async refreshHub(

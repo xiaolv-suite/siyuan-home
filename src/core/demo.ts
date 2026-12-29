@@ -3,6 +3,7 @@
  * 纪律：所有名称带【示例】前缀；只写已启用模块；记录生成的行/成员 ID，一键清除可回滚；
  * 清除走 removeLedgerRows（[待实测] 端点）——失败逐行报告，不静默假清成功。
  */
+import { formatUserKernelError } from "@/core/siyuan-transport";
 import type { Plugin } from "siyuan";
 import type { HomeSettings, MemberRole } from "@/types";
 import { addDetachedRow, setCellResilient, removeLedgerRows, newSiYuanId, RowIdentityPendingError } from "./siyuan";
@@ -138,7 +139,7 @@ export async function generateDemoData(
             if (await demoRow(plugin, settings, moduleId, schemaCatalog, fields)) result.created++;
         } catch (e) {
             if ((settings.demoRows?.[moduleId]?.length ?? 0) > before) result.created++;
-            result.errors.push(`${moduleId}: ${e instanceof Error ? e.message : String(e)}`);
+            result.errors.push(`${moduleId}: ${formatUserKernelError(e)}`);
         }
     }
     await saveSettings(plugin, settings);
@@ -168,7 +169,7 @@ export async function clearDemoData(plugin: Plugin, settings: HomeSettings): Pro
                 await removeLedgerRows(ref.avId, [itemID], { idempotencyKey: `demo:clear:${moduleId}:${itemID}`, retries: 1 });
                 result.cleared++;
             } catch (e) {
-                result.errors.push(`${moduleId}/${itemID}: ${e instanceof Error ? e.message : String(e)}`);
+                result.errors.push(`${moduleId}/${itemID}: ${formatUserKernelError(e)}`);
                 failedIds.push(itemID);
             }
         }
@@ -183,7 +184,7 @@ export async function clearDemoData(plugin: Plugin, settings: HomeSettings): Pro
             await removeMember(plugin, settings, id);
             result.cleared++;
         } catch (e) {
-            result.errors.push(`${m.name}: ${e instanceof Error ? e.message : String(e)}`);
+            result.errors.push(`${m.name}: ${formatUserKernelError(e)}`);
             remainingMembers.push(id);
         }
     }

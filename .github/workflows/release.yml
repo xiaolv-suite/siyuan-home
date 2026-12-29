@@ -30,6 +30,8 @@ jobs:
       build-command: pnpm build
       zip-from-dist: true
       checksum-mode: sidecar
+      run-provenance: true
+      extra-release-assets: dist/index.js,dist/index.css,plugin.json
       bundle-budget-command: node scripts/check-bundle-budget.mjs
       verify-commands: |-
         pnpm check

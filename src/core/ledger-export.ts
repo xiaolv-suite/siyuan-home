@@ -2,6 +2,7 @@
  * 台账数据导出、归档清单生成与实物标签打印引擎（解耦抽取自 ledger.svelte，促进大文件瘦身）
  */
 
+import { formatUserKernelError } from "@/core/siyuan-transport";
 import { buildCsv } from "./csv";
 import { blockDeepLink, generateQRDataUrl } from "./qr";
 import { confirm } from "@/libs/dialog";
@@ -252,7 +253,7 @@ export async function exportLedgerCsv(options: ExportCsvOptions): Promise<void> 
                 : tr(t, "ledger.exportCsvDone", exportFallback);
             showMessageFn(exportDoneText, 2500, "info");
         } catch (e) {
-            showMessageFn(t("ledger.readFailed").replace("${msg}", e instanceof Error ? e.message : String(e)), 5000, "error");
+            showMessageFn(t("ledger.readFailed").replace("${msg}", formatUserKernelError(e)), 5000, "error");
         }
     };
 
@@ -427,7 +428,7 @@ export async function exportArchiveManifestFile(options: ExportArchiveManifestOp
             setTimeout(() => URL.revokeObjectURL(a.href), 0);
             showMessageFn(t("ledger.exportArchiveSuccess").replace("${n}", String(manifest.totalFiles)), 3500, "info");
         } catch (e) {
-            showMessageFn(t("ledger.readFailed").replace("${msg}", e instanceof Error ? e.message : String(e)), 5000, "error");
+            showMessageFn(t("ledger.readFailed").replace("${msg}", formatUserKernelError(e)), 5000, "error");
         }
     };
 
@@ -524,7 +525,7 @@ export async function printLedgerLabels(options: PrintLabelsOptions): Promise<vo
         w.document.write(html);
         w.document.close();
     } catch (e) {
-        showMessageFn(t("ledger.readFailed").replace("${msg}", e instanceof Error ? e.message : String(e)), 5000, "error");
+        showMessageFn(t("ledger.readFailed").replace("${msg}", formatUserKernelError(e)), 5000, "error");
     }
 }
 
@@ -570,7 +571,7 @@ export async function exportLedgerIcsFile(options: ExportIcsOptions): Promise<vo
         setTimeout(() => URL.revokeObjectURL(a.href), 0);
         showMessageFn(t("ledger.exportIcsDone").replace("${n}", String(count)), 3000, "info");
     } catch (e) {
-        showMessageFn(t("ledger.readFailed").replace("${msg}", e instanceof Error ? e.message : String(e)), 5000, "error");
+        showMessageFn(t("ledger.readFailed").replace("${msg}", formatUserKernelError(e)), 5000, "error");
     }
 }
 

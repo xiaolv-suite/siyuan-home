@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { formatUserKernelError } from "@/core/siyuan-transport";
     import { showMessage } from "@/libs/notice";
     import { confirm } from "@/libs/dialog";
     import { addMember, updateMember } from "@/core/members";
@@ -264,7 +265,7 @@ import { isLvHomeMobileViewport } from "@/core/dialog-a11y";
                     }
                 }
             } catch (e) {
-                showMessage(t("ledger.saveFailed").replace("${msg}", e instanceof Error ? e.message : String(e)), 5000, "error");
+                showMessage(t("ledger.saveFailed").replace("${msg}", formatUserKernelError(e)), 5000, "error");
                 return;
             }
             try {
@@ -274,7 +275,7 @@ import { isLvHomeMobileViewport } from "@/core/dialog-a11y";
                     await plugin.refreshHub?.(undefined, true);
                 }
             } catch (e) {
-                showMessage(t("members.saveRefreshFailed").replace("${msg}", e instanceof Error ? e.message : String(e)), 6000, "error");
+                showMessage(t("members.saveRefreshFailed").replace("${msg}", formatUserKernelError(e)), 6000, "error");
             }
         } finally {
             memberSaving = false;

@@ -3,6 +3,7 @@
  * 包含：排期规划、命名视图保存/删除、续期对话框、备忘编辑、延后菜单
  */
 
+import { formatUserKernelError } from "@/core/siyuan-transport";
 import { escapeHtml } from "./modal-shell";
 import { bindDialogA11y, shouldAvoidInputAutoFocus } from "./dialog-a11y";
 import type { Reminder } from "@/types";
@@ -21,7 +22,7 @@ import { homeNotify } from "@/libs/notice";
 import { isWriteResultUnknown } from "./siyuan-transport";
 import { privacySafeReminderTitle } from "./health-privacy";
 
-const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const errMsg = (e: unknown) => (formatUserKernelError(e));
 
 /** 网络/超时等无法确认是否落盘的失败：必须提示用户先核对，绝不自动重试。 */
 export function isReminderRenewResultUnknown(error: unknown): boolean {

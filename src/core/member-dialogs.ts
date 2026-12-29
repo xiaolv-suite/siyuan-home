@@ -3,6 +3,7 @@
  * 包含：成员台账归属批量改派、vCard 4.0 格式导出
  */
 
+import { formatUserKernelError } from "@/core/siyuan-transport";
 import { localDateKey } from "./hub/rule";
 import { escapeHtml } from "./modal-shell";
 import { bindDialogA11y } from "./dialog-a11y";
@@ -111,7 +112,7 @@ export function openMemberReassignDialog(options: OpenMemberReassignDialogOption
                 }
             } catch (e) {
                 this.disabled = false;
-                showMessageFn(t("ledger.saveFailed").replace("${msg}", e instanceof Error ? e.message : String(e)), 6000, "error");
+                showMessageFn(t("ledger.saveFailed").replace("${msg}", formatUserKernelError(e)), 6000, "error");
             }
         };
     }
@@ -157,7 +158,7 @@ export function exportMemberVcf(options: ExportMemberVcfOptions): void {
             setTimeout(() => URL.revokeObjectURL(a.href), 0);
             showMessageFn(t("members.exportVcfDone").replace("${n}", String(members.length)), 3000, "info");
         }).catch((e) => {
-            showMessageFn(t("members.exportVcfFailed").replace("${msg}", e instanceof Error ? e.message : String(e)), 5000, "error");
+            showMessageFn(t("members.exportVcfFailed").replace("${msg}", formatUserKernelError(e)), 5000, "error");
         });
     });
 }

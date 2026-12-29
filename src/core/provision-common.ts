@@ -638,6 +638,28 @@ export interface ProvisionOptions {
     resolveName?: (colKey: string) => string;
     /** 真实性对齐：强制核实思源数据库中真实列存在性，清理幽灵列映射并在思源中补齐缺失列 */
     reconcileGhostColumns?: boolean;
+    /** 取消信号：在模块/阶段边界检查，AbortError 不被吞成普通建库失败。 */
+    signal?: AbortSignal;
+}
+
+/** 分步建库/引导进度与取消选项（供 onboarding 复用 onProgress 模式）。 */
+export interface ProvisionProgressOptions {
+    signal?: AbortSignal;
+    onProgress?: (done: number, total: number, label?: string) => void;
+}
+
+export function createProvisionAbortError(): Error {
+    const error = new Error("provisioning cancelled");
+    error.name = "AbortError";
+    return error;
+}
+
+export function isProvisionAbortError(error: unknown): boolean {
+    return Boolean(error && typeof error === "object" && (error as { name?: string }).name === "AbortError");
+}
+
+export function throwIfProvisionAborted(signal?: AbortSignal): void {
+    if (signal?.aborted) throw createProvisionAbortError();
 }
 
 export type ColumnTypeDriftIssue = SchemaColumnIssue;

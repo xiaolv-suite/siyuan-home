@@ -603,8 +603,12 @@ export default class LvHomePlugin extends Plugin {
         }
     }
 
-    async ensureCoreLedgers(): Promise<ProvisioningReport> {
-        await this.provisionLedgersSingleFlight();
+    async ensureCoreLedgers(options?: import("@/core/provisioner").ProvisionProgressOptions): Promise<ProvisioningReport> {
+        if (options && (options.onProgress || options.signal)) {
+            await this.scannerOrchestrator.provisionLedgers(options);
+        } else {
+            await this.provisionLedgersSingleFlight();
+        }
         const { getProvisioningReport } = await import("@/core/provisioner");
         return getProvisioningReport(this.settings);
     }
@@ -690,8 +694,8 @@ export default class LvHomePlugin extends Plugin {
         return result;
     }
 
-    finishOnboarding(household: { roles: string[]; children: number }, moduleIds: string[]) {
-        return this.launchpadController.finishOnboarding(household, moduleIds);
+    finishOnboarding(household: { roles: string[]; children: number }, moduleIds: string[], options?: import("@/core/provisioner").ProvisionProgressOptions) {
+        return this.launchpadController.finishOnboarding(household, moduleIds, options);
     }
     dumpEcosystemBackupData() { return this.launchpadController.dumpEcosystemBackupData(); }
     restoreEcosystemBackupData(data: Record<string, unknown>) { return this.launchpadController.restoreEcosystemBackupData(data); }

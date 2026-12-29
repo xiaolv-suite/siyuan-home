@@ -1,3 +1,4 @@
+import { formatUserKernelError } from "@/core/siyuan-transport";
 const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 /**
  * 台账详情抽屉专属扩展区块（解耦抽取自 ledger.svelte，促进大文件瘦身）
@@ -18,7 +19,7 @@ import type { LogKind } from "./rowlog";
 import { markActivityLine, rowLogActivityId, type ActivityTarget } from "./activity";
 import { uiIcon, type UiIconName } from "@/ui/icons";
 
-const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const errMsg = (e: unknown) => (formatUserKernelError(e));
 
 export * from "./drawer-conversions";
 

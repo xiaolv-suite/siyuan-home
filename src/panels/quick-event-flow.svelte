@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { formatUserKernelError } from "@/core/siyuan-transport";
     import { onMount } from "svelte";
     import { localDateKey, rollCaptureDay } from "@/core/hub/rule";
     import { homeNotify as showMessage, lvTicker } from "@/libs/notice";
@@ -273,7 +274,7 @@
         }
     }
 
-    const onSaveErr = (e: unknown) => { saveError = String(e); saving = false; };
+    const onSaveErr = (e: unknown) => { saveError = formatUserKernelError(e); saving = false; };
     function onEventSaved(mod: string, nextLogs: any, clearFn: () => void, continueAfter = false) {
         saving = false;
         showMessage(t("capture.savedEvent"), 2000, "info");

@@ -6,12 +6,13 @@
  * 3. 采购条目转固定资产档案 (Shopping to Asset-Real)
  */
 
+import { formatUserKernelError } from "@/core/siyuan-transport";
 import { confirm } from "@/libs/dialog";
 import { bindDialogA11y } from "./dialog-a11y";
 import { uiIcon } from "@/ui/icons";
 import { assetTierOf, validateAssetAssignment, type AssetTier } from "./asset-hierarchy";
 
-const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const errMsg = (e: unknown) => (formatUserKernelError(e));
 const escapeHtml = (value: unknown) => String(value ?? "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")

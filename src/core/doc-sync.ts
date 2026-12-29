@@ -10,6 +10,7 @@
  *    年、月、日及当日时刻全部严格按**倒序**排列；同步更新时自动检测并保留用户已折叠的年/月/日标题折叠态。
  */
 
+import { formatUserKernelError } from "@/core/siyuan-transport";
 import {
     appendBlock,
     foldBlock,
@@ -952,7 +953,7 @@ export async function appendRecentRowLogToDailyNote(
         });
         return { ok: true, line: lineText, docId: res.docId };
     } catch (e) {
-        return { ok: false, error: e instanceof Error ? e.message : String(e) };
+        return { ok: false, error: formatUserKernelError(e) };
     }
 }
 

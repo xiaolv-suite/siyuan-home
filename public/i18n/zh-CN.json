@@ -3269,5 +3269,9 @@
   "av.conflictAttempted": "本次尝试写入",
   "av.conflictReload": "重新加载最新值",
   "av.conflictOverwrite": "仍用我的值覆盖",
-  "av.conflictCancel": "取消"
+  "av.conflictCancel": "取消",
+  "wiz.provisionProgress": "正在初始化（${done}/${total}）",
+  "wiz.provisionCancel": "取消建库",
+  "wiz.provisionCancelled": "已取消建库，可稍后重试。",
+  "ledger.importPartialSummary": "批量导入部分成功：完全成功 ${ok} 行，部分成功 ${partial} 行，待确认 ${pending} 行，失败 ${failed} 行，跳过 ${skip} 行"
 }

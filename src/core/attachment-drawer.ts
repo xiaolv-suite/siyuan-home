@@ -2,6 +2,7 @@
  * 台账详情抽屉附件预览、下载、思源OCR识别与文件上传引擎（解耦抽取自 ledger.svelte，促进大文件瘦身）
  */
 
+import { formatUserKernelError } from "@/core/siyuan-transport";
 const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 import { assetHref, downloadAsset, isImageAsset, isEncryptedNotebookAsset, compressImageTo300KB } from "./assets";
 import { capturePhotoFromDevice } from "./camera-capture";
@@ -18,7 +19,7 @@ const mk = (t: string, c = "", s = "") => {
     if (s) el.textContent = s;
     return el;
 };
-const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const errMsg = (e: unknown) => (formatUserKernelError(e));
 
 function tr(t: ((k: string) => string) | undefined, key: string, fallback: string): string {
     try {

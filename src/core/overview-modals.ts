@@ -3,6 +3,7 @@
  * 包含：家庭年度生活指数、急救与应急联络卡、年度生活回顾长图与里程碑分享卡
  */
 
+import { formatUserKernelError } from "@/core/siyuan-transport";
 import type { Reminder } from "@/types";
 import { localDateKey } from "./hub/rule";
 import { tryLoadHomeChunk } from "./home-chunks/loader";
@@ -24,7 +25,7 @@ export async function openLifeIndexModal(ctx: OverviewModalContext): Promise<voi
         const report = calculateFamilyLifeIndex(lifeContext);
         openLifeIndexDialog(report, t, DialogCls, showMessageFn, lifeContext.failedModules);
     } catch (e) {
-        showMessageFn(t("ledger.logReadFailed") + " (" + (e instanceof Error ? e.message : String(e)) + ")", 5000, "error");
+        showMessageFn(t("ledger.logReadFailed") + " (" + (formatUserKernelError(e)) + ")", 5000, "error");
     }
 }
 
@@ -44,7 +45,7 @@ export async function openEmergencyCardModal(ctx: OverviewModalContext): Promise
             cellTextFn: cellContentText,
         });
     } catch (e) {
-        showMessageFn(t("ledger.logReadFailed") + " (" + (e instanceof Error ? e.message : String(e)) + ")", 5000, "error");
+        showMessageFn(t("ledger.logReadFailed") + " (" + (formatUserKernelError(e)) + ")", 5000, "error");
     }
 }
 
@@ -64,7 +65,7 @@ export async function openLocationSearchModal(ctx: OverviewModalContext): Promis
             cellTextFn: cellContentText,
         });
     } catch (e) {
-        showMessageFn(t("ledger.logReadFailed") + " (" + (e instanceof Error ? e.message : String(e)) + ")", 5000, "error");
+        showMessageFn(t("ledger.logReadFailed") + " (" + (formatUserKernelError(e)) + ")", 5000, "error");
     }
 }
 
@@ -87,6 +88,6 @@ export async function openYearlyShareCardModal(ctx: OverviewModalContext): Promi
             cellTextFn: cellContentText,
         });
     } catch (e) {
-        showMessageFn(t("ledger.logReadFailed") + " (" + (e instanceof Error ? e.message : String(e)) + ")", 5000, "error");
+        showMessageFn(t("ledger.logReadFailed") + " (" + (formatUserKernelError(e)) + ")", 5000, "error");
     }
 }

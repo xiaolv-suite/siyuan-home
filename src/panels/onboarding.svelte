@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { formatUserKernelError } from "@/core/siyuan-transport";
     import type { HomePluginLike } from "@/types/plugin";
     import UiIcon from "@/ui/icon.svelte";
     let { plugin, t, onGoto, onCapture }: {
@@ -12,6 +13,18 @@
     let provisioning = $state(false);
     let provisionError = $state("");
     let skipFailed = $state(false);
+    let provisionProgress = $state({ done: 0, total: 0 });
+    let provisionController: AbortController | null = null;
+    const provisionProgressText = $derived(
+        provisionProgress.total > 0
+            ? t("wiz.provisionProgress")
+                .replace("${done}", String(provisionProgress.done))
+                .replace("${total}", String(provisionProgress.total))
+            : t("wiz.provisioningShort")
+    );
+    function cancelProvisioning() {
+        provisionController?.abort();
+    }
     const roleOptions = ["spouse", "partner", "child", "elder", "kin"];
     let picked: string[] = $state(["self"]);
     let children = $state(0);
@@ -39,11 +52,21 @@
         provisioning = true;
         provisionError = "";
         skipFailed = false;
-        const timeout = window.setTimeout(() => {
-            provisionError = t("wiz.provisionStillRunning");
-        }, 120_000);
+        provisionProgress = { done: 0, total: 0 };
+        const controller = new AbortController();
+        provisionController = controller;
         try {
-            await plugin.finishOnboarding({ roles, children }, moduleIds);
+            await plugin.finishOnboarding({ roles, children }, moduleIds, {
+                signal: controller.signal,
+                onProgress: (done, total) => {
+                    if (controller.signal.aborted) return;
+                    provisionProgress = { done, total };
+                },
+            });
+            if (controller.signal.aborted) {
+                provisionError = t("wiz.provisionCancelled");
+                return;
+            }
             if (goToCapture) {
                 // Prefer newly recommended ledgers, then fall back to any
                 // enabled ledger that was successfully provisioned.
@@ -62,10 +85,15 @@
                 }
             }
         } catch (e) {
-            provisionError = e instanceof Error ? e.message : String(e);
-            skipFailed = !goToCapture;
+            if (controller.signal.aborted || (e instanceof Error && e.name === "AbortError")) {
+                provisionError = t("wiz.provisionCancelled");
+                skipFailed = false;
+            } else {
+                provisionError = formatUserKernelError(e);
+                skipFailed = !goToCapture;
+            }
         } finally {
-            window.clearTimeout(timeout);
+            if (provisionController === controller) provisionController = null;
             provisioning = false;
         }
     }
@@ -109,6 +137,17 @@
                 <p>{t("wiz.intro")}</p>
             </div>
         </details>
+        {#if provisioning}
+            <div class="lv-wiz__provision" role="status" aria-live="polite">
+                <div class="lv-wiz__provision-head">
+                    <span>{provisionProgressText}</span>
+                    <button type="button" class="lv-btn ghost" onclick={cancelProvisioning}>{t("wiz.provisionCancel")}</button>
+                </div>
+                {#if provisionProgress.total > 0}
+                    <progress class="lv-wiz__provision-bar" max={provisionProgress.total} value={provisionProgress.done} aria-label={t("wiz.progressLabel")}></progress>
+                {/if}
+            </div>
+        {/if}
         {#if step === 1}
             <div class="lv-wiz__current">
                 <h3 id="lv-wiz-title" class="lv-wiz__title" tabindex="-1">{t("wiz.s1Title")}</h3>

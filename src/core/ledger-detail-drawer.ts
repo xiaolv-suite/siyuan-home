@@ -3,6 +3,7 @@
  * 包含：行内详情字段展示、敏感脱敏、自定义列、各业务扩展板块、文档模板生成、编辑与删除
  */
 
+import { formatUserKernelError } from "@/core/siyuan-transport";
 import { createVehicleActionQueue, type VehicleQuickAction } from "./vehicle";
 import type { ActivityTarget } from "./activity";
 import { selectCellContent } from "./avcell";
@@ -514,7 +515,7 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
                                 birthFill.disabled = true;
                             } catch (e) {
                                 target.birthday = previousBirthday;
-                                showMessageFn(t("ledger.saveFailed").replace("${msg}", e instanceof Error ? e.message : String(e)), 5000, "error");
+                                showMessageFn(t("ledger.saveFailed").replace("${msg}", formatUserKernelError(e)), 5000, "error");
                             }
                         };
                         line.append(birthFill);

@@ -4,6 +4,7 @@
  * 所有读写都走现有 siyuan 内核封装；本文件不含业务判断，只做数据搬运。
  */
 import type { Plugin } from "siyuan";
+import { localDateKey } from "../hub/rule";
 import type { HomeSettings } from "@/types";
 import type { HubRuntime } from "@/core/hub/runtime-types";
 import { renderLedgerAll, setCellResilient, idempotentAppendDetachedRows, buildPrimaryBlockCell, getAttributeViewKeysByAvID, getFileText, putFileText } from "../siyuan";
@@ -50,7 +51,8 @@ function rowSummary(row: { cells: Record<string, any> }, columns: AvColumnInfo[]
         const cell = row.cells?.[column.id];
         if (column.type === "date") {
             const ms = cell?.date?.isNotEmpty ? Number(cell.date.content) : undefined;
-            if (Number.isFinite(ms)) parts.push(new Date(ms as number).toISOString().slice(0, 10));
+            // 成员生日按本地零点写入，读取统一用本地日期（禁止 toISOString 导致 UTC+8 提前一天）
+            if (Number.isFinite(ms)) parts.push(localDateKey(new Date(ms as number)));
             continue;
         }
         const value = cell?.mSelect?.[0]?.content ?? cell?.select?.content;

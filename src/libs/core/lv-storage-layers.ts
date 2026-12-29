@@ -413,7 +413,7 @@ function createIndexedDbBackend(db: IDBDatabase): L0bBackend {
             const store = getObjectStore(db, "readonly");
             const tx = store.transaction;
             const result = await requestResult<L0bRecord | undefined>(store.get(key) as IDBRequest<L0bRecord | undefined>);
-            await transactionDone(tx).catch(() => undefined);
+            await transactionDone(tx).catch((): void => undefined);
             return result ? { ...result } : null;
         },
         async put(record) {
@@ -432,7 +432,7 @@ function createIndexedDbBackend(db: IDBDatabase): L0bBackend {
             const store = getObjectStore(db, "readonly");
             const tx = store.transaction;
             const rows = await requestResult<L0bRecord[]>(store.getAll() as IDBRequest<L0bRecord[]>);
-            await transactionDone(tx).catch(() => undefined);
+            await transactionDone(tx).catch((): void => undefined);
             return Array.isArray(rows) ? rows.map((row) => ({ ...row })) : [];
         },
         async clear() {

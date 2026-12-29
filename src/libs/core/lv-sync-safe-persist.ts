@@ -206,7 +206,7 @@ export function lvSyncSafePersist<T>(options: LvSyncSafePersistOptions<T>): LvSy
 
     const flush = (): Promise<LvSyncSafePersistResult> => {
         if (inFlight) {
-            const next = inFlight.catch(() => undefined).then(() => runFlush());
+            const next = inFlight.catch((): void => undefined).then(() => runFlush());
             inFlight = next;
             return next.finally(() => { if (inFlight === next) inFlight = null; });
         }

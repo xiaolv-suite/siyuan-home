@@ -3952,7 +3952,7 @@ function createLaunchpadLeaderProxy(epoch: number = getLaunchpadLeaderEpoch()): 
                 return Reflect.get(t, prop, receiver);
             }
             const name = String(prop);
-            if (!isValid()) return methodNames.has(name) ? () => undefined : undefined;
+            if (!isValid()) return methodNames.has(name) ? (): void => undefined : undefined;
             const item = getSharedLaunchpadRegistry().get(getLaunchpadLeaderId(w));
             if (!item) return undefined;
             const value = (item as any)[prop];

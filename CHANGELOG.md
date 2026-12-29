@@ -1,3 +1,16 @@
+## v2026.12.60 - 2026-12-29
+
+### 2026.12.60 管家：Wave 2 统一底座、错误可读化与共享原语接入
+
+> 承接 `v2026.12.57`。本版为 2026.12.60 统一发版之管家仓：同步 Wave 2 Stage B 共享 lv-kit（`.lv-kit.lock.json generated=36`，含 6 个新 `core/` 原语：并发、IME、只读内核、农历、L0 分层、同步避让）；全仓用户可见报错统一复用 `sanitizeLvUserError` 可读脱敏；引导建库新增分步进度与取消；接入共享 IME/农历/并发原语并收敛硬编码色值；同步新版 `scripts/check-redlines.mjs`、发布溯源与 CI/元数据切片（`readme.default=README.md` 等）。不改用户 Markdown、桌面 1440×900 布局与预算 JSON。
+
+- **错误可读翻译（T-W2-07）**：用户可见错误统一走 `lv-notice-kit` 的 `sanitizeLvUserError`，脱敏凭据/PII 并清理内核路由/code，同时保留内部诊断与分类语义；引导建库过程拆分为可观察步骤并支持取消，失败保留重试入口。
+- **Stage B 共享底座（generated=36）**：原样同步根仓 `lv-kit` 投影（`lv-notice-kit`、`ecosystem-bridge-kit`、`lv-encrypted-notebook`、`tests/ecosystem-reliability` 与 9 个发布分包/UI 投影），新增 `lv-concurrency`、`lv-ime`、`lv-kernel-readonly`、`lv-lunar`、`lv-storage-layers`、`lv-sync-safe-persist` 6 个 core 原语；`.lv-kit.lock.json` 与 `.gitattributes` 同步生成，ABI 210、kit 1.0.0。
+- **共享原语接入（T-W2-13/14/16/17）**：接入共享 IME 组合态守卫、农历换算与并发热路径（批量/分页路径保持有序且受控），收敛界面硬编码色值到语义 token；不改变用户数据模型。
+- **CI/元数据与门禁**：原样同步新版 `scripts/check-redlines.mjs`（登记 6 个新 core 原语排除，不抬基线）；CI/Release 保持 `readme.default=README.md`、MCP/中英文高频关键词与发布溯源配置完整。
+- **本地构建（2026-12-29，Windows，v2026.12.60 发版准备）**：`dist/index.js` 1908329 B（gzip 600240 B，ratchet 上限 656642 B 余 56402 B，hard 700000 B 余 99760 B）、`dist/index.css` 423202 B、`dist/kernel.js` 44890 B、`dist/plugin.json` 2833 B（version 2026.12.60）、`package.zip` 2071990 B / SHA-256 `e900038dd3a9f1d71e037370cd688640ec8169b5211e81ee01b98bbeacbd2514`（本地 Windows 快照留档；tracked `package.zip.sha256` 未改）；`scripts/home-chunks.manifest.json` 与 `src/core/home-chunks/chunk-revs.generated.ts` 已回填 2026.12.60 chunk rev；`pnpm check` PASS（tsc 双配置 + svelte-check 0 errors + i18n 3275 keys aligned + `metadata OK: siyuan-home v2026.12.60` + audit 0）、`pnpm build` PASS、`pnpm check:bundle` PASS（600240 ≤ 656642）、全量 `pnpm test` 359 passed / 1 skipped files、2622 passed / 1 skipped tests、`pnpm test:ecosystem:reliability` 81/81、`node scripts/check-redlines.mjs` exit 0、`pnpm verify:loader`、`pnpm smoke`、`bazaar-release-preflight --tag v2026.12.60`（BAZAAR_PREFLIGHT_OK，listed=2026.12.39，zip=2071990B）与 devkit `release.py bazaar-check --repo siyuan-home --version 2026.12.60`（BAZAAR_GATE_OK，issues=0，entries=32）通过。
+- **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm verify:loader`、`pnpm smoke`、`node scripts/check-redlines.mjs` exit 0、`pnpm test:ecosystem:reliability` 81/81、`bazaar-release-preflight --tag v2026.12.60` 与 devkit `bazaar-check --version 2026.12.60` 结果见 `docs/CURRENT-STATUS.md`；发布资产以 `v2026.12.60` tag CI Release 为准。
+
 ## v2026.12.57 - 2026-12-29
 
 ### 2026.12.57 管家：日记坏分片隔离、AV 乐观锁、XSS/导入防线与同步底座对齐

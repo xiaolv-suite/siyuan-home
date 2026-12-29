@@ -8,11 +8,11 @@
 
 **Private Family Archive · Member-Centric Perspective · Fact-Derived Expiry Reminders · Closed-Loop Action Workflow**
 
-**Current version: v2026.12.57** ｜ [📖 Official Docs](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [简体中文](./README.md) ｜ [Changelog](./CHANGELOG.md)
+**Current version: v2026.12.60** ｜ [📖 Official Docs](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [简体中文](./README.md) ｜ [Changelog](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.57-blue)](./CHANGELOG.md)
-[![Tests](https://img.shields.io/badge/tests-2%2C606%20passed-brightgreen)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.60-blue)](./CHANGELOG.md)
+[![Tests](https://img.shields.io/badge/tests-2%2C622%20passed-brightgreen)](./CHANGELOG.md)
 [![SiYuan](https://img.shields.io/badge/SiYuan-%3E%3D%203.8.4-blue)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -29,19 +29,20 @@
 
 ---
 
-## 🚀 What's New in v2026.12.57 (Diary Corrupt-Shard Quarantine, AV Optimistic Lock, XSS/Import Guards & Shared-Base Alignment)
+## 🚀 What's New in v2026.12.60 (Wave 2 Shared Base, Readable Errors & Shared Primitives Wiring)
 
-> This 2026.12.57 unified release for Lv Home adds typed `DiaryCorruptError` handling with index isolation and isolated settings export, AV ledger `setCell` optimistic-lock readback with a conflict dialog (reload/overwrite/cancel) plus inline editing/inventory stepping, fixes three XSS issues (pet card, chore history, `FormWrap`), adds fail-closed import pre-backup readback validation, aligns member birthday date cells on local `localDateKey`, collapses 13 `planned` modules by default with `MODULES.md` sync, and syncs Wave 1b shared lv-kit, `check-redlines.mjs` and CI Node 24/eco alignment. User Markdown, desktop 1440×900 layout, budget JSON and gate baselines are unchanged.
+> This 2026.12.60 unified release for Lv Home syncs the Wave 2 Stage B shared lv-kit (36 lock entries including 6 new core primitives), routes user-facing errors through the readable `sanitizeLvUserError` redaction helper, adds step progress and cancel support to onboarding setup, wires shared IME/lunar/concurrency primitives and replaces hardcoded colors with semantic tokens, and syncs the updated `check-redlines.mjs`. User Markdown, desktop 1440×900 layout and budget JSON are unchanged.
 
-- **Diary corrupt shards & import guards**: typed `DiaryCorruptError`, isolated index and isolated settings export (including original text); `healed` counts only after `await complete`; fail-closed import pre-backup readback validation.
-- **AV optimistic lock & editing**: `setCell` optimistic-lock readback with reload/overwrite/cancel conflict dialog; inline edit and inventory stepping wired.
-- **Security & date fixes**: three XSS fixes (pet card, chore history, `FormWrap`); member birthday preview/migration-host date cells now use `localDateKey`, matching local-midnight writes (Asia/Shanghai and UTC-7 regressions).
-- **Modules & shared base (Wave 1b)**: 13 `planned` modules collapsed by default with `MODULES.md` sync; lv-kit vault 60min/content hash, Compass moved out of petal to memory/localStorage ≤50KB, encrypted-notebook fail-closed, `lv-ui` strict:false fix; verbatim `check-redlines.mjs` sync (baseline untouched); CI Node `"24"` with explicit eco/redlines/bazaar preflight.
-- **Verification**: `pnpm check`, full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm verify:loader`, `pnpm smoke`, `node scripts/check-redlines.mjs` exit 0, `pnpm test:ecosystem:reliability` 81/81 and bazaar preflight/bazaar-check results are recorded in `docs/CURRENT-STATUS.md` and `CHANGELOG.md`; release artifacts follow the actual `v2026.12.57` tag CI Release.
+- **Readable errors (T-W2-07)**: user-facing errors use `sanitizeLvUserError` from `lv-notice-kit` to redact credentials/PII and strip kernel routes/codes; onboarding setup exposes each step, supports cancellation and keeps a retry path on failure.
+- **Stage B shared base (generated=36)**: syncs `lv-notice-kit`, `ecosystem-bridge-kit`, `lv-encrypted-notebook`, shared reliability tests and publish-chunk projections; adds the 6 new core primitives `lv-concurrency`, `lv-ime`, `lv-kernel-readonly`, `lv-lunar`, `lv-storage-layers` and `lv-sync-safe-persist` at ABI 210.
+- **Shared primitives (T-W2-13/14/16/17)**: wires shared IME composition guards, lunar conversion and concurrency hot paths, and converges hardcoded UI colors onto semantic tokens.
+- **Gates & metadata**: verbatim updated `check-redlines.mjs` (baseline untouched); keeps `readme.default=README.md`, MCP/bilingual high-frequency keywords and release provenance wiring intact.
+- **Verification**: `pnpm check`, full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm verify:loader`, `pnpm smoke`, `node scripts/check-redlines.mjs` exit 0, `pnpm test:ecosystem:reliability` 81/81 and bazaar preflight/bazaar-check results are recorded in `docs/CURRENT-STATUS.md`; release artifacts follow the actual `v2026.12.60` tag CI Release.
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.57**: typed `DiaryCorruptError` quarantine and isolated settings export, AV `setCell` optimistic-lock conflict dialog, three XSS fixes, fail-closed import pre-backup readback, local `localDateKey` member birthdays, 13 `planned` modules collapsed by default, and Wave 1b shared lv-kit/`check-redlines.mjs`/CI alignment.
 - **v2026.12.56**: ICS lone-CR escaping, lunar 2100 tail (`2101-01-01..28`) round-trips, and mobile bottom-nav `role="tablist"` / onboarding progress accessible name.
 - **v2026.12.55**: 2026.12.55 Lv Home catch-up release folded in the unreleased 12.54 content (Dependabot / Svelte 5.63 runtime-init adaptation and H-01/H-02 status-table correction) and fixed the release-fixture DOM stubs / verify-loader.
 - **v2026.12.54**: 2026.12.54 unified release preparation (Lv Home): Dependabot dependency upgrade and Svelte 5.63 runtime initialization adaptation, H-01/H-02 status table correction (docs-only); not released because the `v2026.12.54` tag Release failed Post-verify — content folded into `v2026.12.55` (tag neither reused nor moved).

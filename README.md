@@ -8,10 +8,10 @@
 
 家庭私有资料沉淀 · 成员中心视角 · 客观规则衍生提醒 · 闭环业务办理
 
-**当前版本：v2026.12.57** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
+**当前版本：v2026.12.60** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.57-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.60-blue)](./CHANGELOG.md)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/官网文档-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License: MIT](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -26,19 +26,20 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.57 · 日记坏分片隔离、AV 乐观锁、XSS/导入防线与同步底座对齐）
+## 🚀 本次更新要点（v2026.12.60 · Wave 2 统一底座、错误可读化与共享原语接入）
 
-> 本版为 2026.12.57 统一发版之管家仓：日记坏分片以 typed `DiaryCorruptError` 隔离索引并支持设置页隔离导出；AV 计划表 `setCell` 乐观锁回读与冲突弹窗（reload/overwrite/cancel）、行内编辑/库存步进接入；修复宠物卡片、家务履历、`FormWrap` 3 处 XSS；导入前备份 fail-closed 回读校验；成员生日日期单元格统一本地 `localDateKey` 口径修复跨时区错一天；13 个 `planned` 模块默认折叠并同步 `MODULES.md`；同步 Wave 1b 共享 lv-kit、`check-redlines.mjs` 与 CI Node 24/eco 对齐。不改用户 Markdown、桌面 1440×900 布局、预算 JSON 与门禁基线。
+> 本版为 2026.12.60 统一发版之管家仓：同步 Wave 2 Stage B 共享 lv-kit（36 项 lock，含 6 个新 core 原语）；用户可见报错统一走 `sanitizeLvUserError` 可读脱敏；引导建库新增分步进度与取消；接入共享 IME/农历/并发原语并收敛硬编码色值；原样同步新版 `check-redlines.mjs`。不改用户 Markdown、桌面 1440×900 布局与预算 JSON。
 
-- **日记坏分片与导入防线**：日记坏分片 typed `DiaryCorruptError` 接住 + 隔离索引 + 设置页隔离导出（含原始文本）；`healed` 仅在 `await complete` 成功后计数；导入前备份 Fail-Closed 回读校验。
-- **AV 乐观锁与编辑**：`setCell` 乐观锁回读 + 冲突弹窗（reload/overwrite/cancel）与行内编辑/库存步进接入。
-- **安全与日期修复**：宠物卡片、家务履历、`FormWrap` 3 处 XSS 修复；成员生日预览/迁移宿主日期单元格改用 `localDateKey`，与成员写入本地零点口径一致（Asia/Shanghai 与 UTC-7 回归）。
-- **模块与共享底座（Wave 1b）**：13 个 `planned` 模块默认折叠并同步 `MODULES.md`；同步 lv-kit vault 60min/内容哈希、compass 迁内存/localStorage ≤50KB、encrypted-notebook fail-closed、`lv-ui` strict:false 修复；原样同步 `check-redlines.mjs`（未抬基线），CI 统一 Node `"24"` 并显式执行 eco/redlines/bazaar preflight。
-- **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm verify:loader`、`pnpm smoke`、`node scripts/check-redlines.mjs` exit 0、`pnpm test:ecosystem:reliability` 81/81 与 bazaar preflight/bazaar-check 结果见 `docs/CURRENT-STATUS.md` 与 `CHANGELOG.md`；发布资产以 `v2026.12.57` tag CI Release 为准。
+- **错误可读翻译（T-W2-07）**：用户可见错误统一走 `lv-notice-kit` 的 `sanitizeLvUserError`，脱敏凭据/PII 并清理内核路由/code；引导建库过程显示当前步骤、支持取消且失败保留重试入口。
+- **Stage B 共享底座（generated=36）**：同步 `lv-notice-kit` / `ecosystem-bridge-kit` / `lv-encrypted-notebook` / 共享校验回归与发布分包投影；新增 `lv-concurrency`、`lv-ime`、`lv-kernel-readonly`、`lv-lunar`、`lv-storage-layers`、`lv-sync-safe-persist` 6 个 core 原语，ABI 210。
+- **共享原语接入（T-W2-13/14/16/17）**：接入共享 IME 组合态守卫、农历换算与并发热路径，收敛界面硬编码色值到语义 token。
+- **门禁与元数据**：原样同步新版 `check-redlines.mjs`（不抬基线）；保持 `readme.default=README.md`、MCP/中英文高频关键词与发布溯源配置。
+- **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm verify:loader`、`pnpm smoke`、`node scripts/check-redlines.mjs` exit 0、`pnpm test:ecosystem:reliability` 81/81 与 bazaar preflight/bazaar-check 结果见 `docs/CURRENT-STATUS.md`；发布资产以 `v2026.12.60` tag CI Release 为准。
 
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
 
+- **v2026.12.57**：日记坏分片 `DiaryCorruptError` 隔离与设置页导出、AV `setCell` 乐观锁冲突弹窗、3 处 XSS 修复、导入前备份 fail-closed 回读、成员生日本地 `localDateKey`、13 个 `planned` 模块默认折叠、Wave 1b 共享 lv-kit/`check-redlines.mjs`/CI 对齐。
 - **v2026.12.56**：ICS 孤立 CR 转义 + 农历 2100 尾部（2101-01-01..28）换算 + 移动底栏 `role="tablist"` / 引导进度条可访问名称。
 - **v2026.12.55**：2026.12.55 管家补发：合并 12.54 未发布内容（Dependabot / Svelte 5.63 运行时初始化适配、H-01/H-02 状态表修正）并修复发布夹具 DOM 桩与 verify-loader。
 - **v2026.12.54**：2026.12.54 统一发版筹备（管家）：Dependabot 依赖升级与 Svelte 5.63 运行时初始化适配、H-01/H-02 状态表修正（docs-only）；因 `v2026.12.54` tag Release Post-verify 失败未发布，内容并入 `v2026.12.55` 补发（tag 不复用/不移动）。

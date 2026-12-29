@@ -1,3 +1,18 @@
+# v2026.12.57 · 小驴管家：日记坏分片隔离、AV 乐观锁、XSS/导入防线与同步底座对齐（发版说明草稿）
+
+> **说明（2026-12-29）**：本节为 v2026.12.57 发版准备记录（未发布）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.56 及更早发布记录保留在下文。
+
+## 本版摘要
+
+- 日记坏分片 `DiaryCorruptError` 隔离索引与设置页隔离导出；导入前备份 fail-closed 回读校验。
+- AV 计划表 `setCell` 乐观锁回读 + 冲突弹窗（reload/overwrite/cancel），接入行内编辑与库存步进。
+- 修复宠物卡片、家务履历、`FormWrap` 3 处 XSS；成员生日日期单元格统一本地 `localDateKey` 口径。
+- 13 个 `planned` 模块默认折叠并同步 `MODULES.md`；同步 Wave 1b lv-kit、`check-redlines.mjs`、CI Node 24/eco。
+- 设置维护 3 处 notify-call-cjk 改具名占位替换归零（不抬根仓基线）。
+- 本地验证与构建实测见 `docs/CURRENT-STATUS.md` 与 `CHANGELOG.md` 顶部。
+
+---
+
 # v2026.12.56 · 小驴管家：ICS 换行与农历 2100 尾部修复 + 移动无障碍（发版说明草稿）
 
 > **说明（2026-12-29）**：本节为 v2026.12.56 发布记录（已发布 GitHub Release，release id `501755552`，published `2026-12-29T02:17:55Z`）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.55 及更早发布记录保留在下文。

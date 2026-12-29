@@ -8,11 +8,11 @@
 
 **Private Family Archive · Member-Centric Perspective · Fact-Derived Expiry Reminders · Closed-Loop Action Workflow**
 
-**Current version: v2026.12.56** ｜ [📖 Official Docs](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [简体中文](./README.md) ｜ [Changelog](./CHANGELOG.md)
+**Current version: v2026.12.57** ｜ [📖 Official Docs](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [简体中文](./README.md) ｜ [Changelog](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.56-blue)](./CHANGELOG.md)
-[![Tests](https://img.shields.io/badge/tests-2%2C587%20passed-brightgreen)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.57-blue)](./CHANGELOG.md)
+[![Tests](https://img.shields.io/badge/tests-2%2C606%20passed-brightgreen)](./CHANGELOG.md)
 [![SiYuan](https://img.shields.io/badge/SiYuan-%3E%3D%203.8.4-blue)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -29,20 +29,20 @@
 
 ---
 
-## 🚀 What's New in v2026.12.56 (ICS Line Escaping, Lunar 2100 Tail & Mobile Accessibility)
+## 🚀 What's New in v2026.12.57 (Diary Corrupt-Shard Quarantine, AV Optimistic Lock, XSS/Import Guards & Shared-Base Alignment)
 
-> This release fixes four issues found during testing: lone CR in ICS text escaping, missing conversions for solar dates in 2101 that belong to lunar year 2100, missing tablist semantics on the mobile bottom navigation, and a missing accessible name on the onboarding progress bar. User Markdown, desktop 1440×900 layout, budget JSON, shared kit and gate baselines are unchanged.
+> This 2026.12.57 unified release for Lv Home adds typed `DiaryCorruptError` handling with index isolation and isolated settings export, AV ledger `setCell` optimistic-lock readback with a conflict dialog (reload/overwrite/cancel) plus inline editing/inventory stepping, fixes three XSS issues (pet card, chore history, `FormWrap`), adds fail-closed import pre-backup readback validation, aligns member birthday date cells on local `localDateKey`, collapses 13 `planned` modules by default with `MODULES.md` sync, and syncs Wave 1b shared lv-kit, `check-redlines.mjs` and CI Node 24/eco alignment. User Markdown, desktop 1440×900 layout, budget JSON and gate baselines are unchanged.
 
-### Highlights in v2026.12.56
-
-- **ICS line escaping**: `icsEscape` in `src/core/ics.ts` now escapes lone CR, LF and CRLF as `\n`, so `buildIcs` and `buildVCard` never emit a raw CR; regression tests cover lone CR.
-- **Lunar 2100 tail**: `src/core/hub/lunar-lazy.ts` falls back to the last lunar year 2100 when the solar year is 2101, restoring date round-trips for `2101-01-01..28` (lunar 2100 month 12 days 2–29); `2101-01-29` still returns `undefined`.
-- **Mobile accessibility**: the mobile bottom navigation `.lv-mobile-bottom-nav` now declares `role="tablist"` (keeping its localized `aria-label`) so its four `role="tab"` items have a valid parent; the onboarding progress bar `.lv-wiz__progress-track` gets a localized `aria-label` (`wiz.progressLabel`, zh/en).
-- **Verification**: `pnpm check`, full `pnpm test`, `pnpm build`, `check:bundle`, `ecosystem-reliability`, `verify:loader`, `smoke` and the devkit `bazaar-check` results are recorded in `docs/CURRENT-STATUS.md` and `CHANGELOG.md`; release artifacts follow the actual `v2026.12.56` tag CI Release.
+- **Diary corrupt shards & import guards**: typed `DiaryCorruptError`, isolated index and isolated settings export (including original text); `healed` counts only after `await complete`; fail-closed import pre-backup readback validation.
+- **AV optimistic lock & editing**: `setCell` optimistic-lock readback with reload/overwrite/cancel conflict dialog; inline edit and inventory stepping wired.
+- **Security & date fixes**: three XSS fixes (pet card, chore history, `FormWrap`); member birthday preview/migration-host date cells now use `localDateKey`, matching local-midnight writes (Asia/Shanghai and UTC-7 regressions).
+- **Modules & shared base (Wave 1b)**: 13 `planned` modules collapsed by default with `MODULES.md` sync; lv-kit vault 60min/content hash, Compass moved out of petal to memory/localStorage ≤50KB, encrypted-notebook fail-closed, `lv-ui` strict:false fix; verbatim `check-redlines.mjs` sync (baseline untouched); CI Node `"24"` with explicit eco/redlines/bazaar preflight.
+- **Verification**: `pnpm check`, full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm verify:loader`, `pnpm smoke`, `node scripts/check-redlines.mjs` exit 0, `pnpm test:ecosystem:reliability` 81/81 and bazaar preflight/bazaar-check results are recorded in `docs/CURRENT-STATUS.md` and `CHANGELOG.md`; release artifacts follow the actual `v2026.12.57` tag CI Release.
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.56**: ICS lone-CR escaping, lunar 2100 tail (`2101-01-01..28`) round-trips, and mobile bottom-nav `role="tablist"` / onboarding progress accessible name.
 - **v2026.12.55**: 2026.12.55 Lv Home catch-up release folded in the unreleased 12.54 content (Dependabot / Svelte 5.63 runtime-init adaptation and H-01/H-02 status-table correction) and fixed the release-fixture DOM stubs / verify-loader.
 - **v2026.12.54**: 2026.12.54 unified release preparation (Lv Home): Dependabot dependency upgrade and Svelte 5.63 runtime initialization adaptation, H-01/H-02 status table correction (docs-only); not released because the `v2026.12.54` tag Release failed Post-verify — content folded into `v2026.12.55` (tag neither reused nor moved).
 - **v2026.12.51**: 2026.12.51 unified release for Lv Home: mobile walkthrough fixes, read-only kernel MCP lv_home, bare-Chinese zero and lv-kit hardening.

@@ -211,12 +211,12 @@ export async function exportDiaryQuarantineData(
                     setTimeout(() => URL.revokeObjectURL(a.href), 0);
                     showMessageFn(tr(t, "settings.quarantineExportDone", "隔离分片数据已导出"), 3000, "info");
                 } catch (error) {
-                    showMessageFn(`${tr(t, "settings.quarantineExportFailed", "导出隔离分片失败")}${errParen(error)}`, 5000, "error");
+                    showMessageFn(tr(t, "settings.quarantineExportFailed", "导出隔离分片失败${msg}").replace("${msg}", errParen(error)), 5000, "error");
                 }
             },
         );
     } catch (error) {
-        showMessageFn(`${tr(t, "settings.quarantineExportFailed", "导出隔离分片失败")}${errParen(error)}`, 5000, "error");
+        showMessageFn(tr(t, "settings.quarantineExportFailed", "导出隔离分片失败${msg}").replace("${msg}", errParen(error)), 5000, "error");
     }
 }
 
@@ -695,7 +695,7 @@ export async function executeImportSettings(
                         }
                     }
                 } catch (backupErr) {
-                    showMessageFn(`${tr(t, "settings.preImportBackupFailed", "预导入备份失败，已取消导入（未修改任何设置）：")}${errParen(backupErr)}`, 6000, "error");
+                    showMessageFn(tr(t, "settings.preImportBackupFailed", "预导入备份失败，已取消导入（未修改任何设置）：${msg}").replace("${msg}", errParen(backupErr)), 6000, "error");
                     return;
                 }
                 const { normalizeImportedSettings } = await import("./settings");

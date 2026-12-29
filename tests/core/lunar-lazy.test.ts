@@ -3,7 +3,7 @@
  * 使用真实 lunar-typescript（日历库确定性）；2026 年春节 = 公历 2026-02-17 为已知锚点。
  */
 import { describe, it, expect } from "vitest";
-import { lunarToSolar, nextLunarAnniversary, lunarLabel, getSolarTerm, getLunarDisplay } from "@/core/hub/lunar-lazy";
+import { lunarToSolar, lunarToSolarSync, solarToLunarParts, nextLunarAnniversary, lunarLabel, getSolarTerm, getLunarDisplay } from "@/core/hub/lunar-lazy";
 import { Lunar } from "lunar-typescript";
 
 const solar = (y: number, m: number, d: number) => new Date(y, m - 1, d);
@@ -69,6 +69,22 @@ describe("lunar.nextLunarAnniversary", () => {
         const legacySolar = solar(2025, 10, 6); // 公历 2025-10-06 = 农历八月十五
         const next = await nextLunarAnniversary(legacySolar, solar(2026, 9, 1));
         expect(next).toEqual(solar(2026, 9, 25)); // 2026 农历八月十五
+    });
+});
+
+describe("lunar.2100 尾部跨公历 2101 往返（F6）", () => {
+    it("公历 2101-01-01..28 映射农历 2100 十二月初二至廿九并可逆", () => {
+        expect(lunarToSolarSync(2100, 12, 2)).toEqual(solar(2101, 1, 1));
+        for (let day = 1; day <= 28; day++) {
+            const g = solar(2101, 1, day);
+            const parts = solarToLunarParts(g);
+            expect(parts).toEqual({ year: 2100, month: 12, day: day + 1, leap: false });
+            expect(lunarToSolarSync(parts!.year, parts!.month, parts!.day)).toEqual(g);
+        }
+    });
+
+    it("公历 2101-01-29 已超出农历 2100 表范围 → undefined", () => {
+        expect(solarToLunarParts(solar(2101, 1, 29))).toBeUndefined();
     });
 });
 

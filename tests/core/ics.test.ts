@@ -10,6 +10,9 @@ describe("ics.icsEscape", () => {
         expect(icsEscape("证件;过期")).toBe("证件\\;过期");
         expect(icsEscape("a,b")).toBe("a\\,b");
         expect(icsEscape("行1\n行2")).toBe("行1\\n行2");
+        expect(icsEscape("行1\r行2")).toBe("行1\\n行2");
+        expect(icsEscape("行1\r\n行2")).toBe("行1\\n行2");
+        expect(icsEscape("\r")).toBe("\\n");
     });
 });
 
@@ -64,6 +67,16 @@ describe("ics.buildIcs", () => {
         expect(out.match(/BEGIN:VEVENT/g)).toHaveLength(1);
         expect(out).toContain("DTSTART;VALUE=DATE:20261130");
         expect(out).toContain("DTEND;VALUE=DATE:20261201");
+    });
+
+    it("孤立 CR / CRLF 统一转义为 \\n，输出行内不残留裸 CR", () => {
+        const out = buildIcs("c\r名称", [
+            { uid: "u@x", date: "2026-12-31", summary: "A\rB", description: "C\r\nD" },
+        ], now);
+        expect(out.replace(/\r\n/g, "")).not.toContain("\r");
+        expect(out).toContain("X-WR-CALNAME:c\\n名称");
+        expect(out).toContain("SUMMARY:A\\nB");
+        expect(out).toContain("DESCRIPTION:C\\nD");
     });
 
     it("buildLedgerRowsIcs 正确将台账行转换为 iCalendar 事项", () => {

@@ -43,7 +43,12 @@ function dayOffset(a: Date, b: Date): number {
 
 function partsForDate(date: Date): LunarParts | undefined {
     let year = date.getFullYear();
-    const start = yearStart(year);
+    let start = yearStart(year);
+    // 公历 2101 年头仍可能属于农历 2100 年末尾（2101-01-01..28），回退到表末年份换算
+    if (!start && year > END_YEAR) {
+        year = END_YEAR;
+        start = yearStart(year);
+    }
     if (!start) return undefined;
     if (date < start) year--;
     const i = info(year);

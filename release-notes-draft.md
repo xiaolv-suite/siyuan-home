@@ -1,13 +1,14 @@
 # v2026.12.65 · 小驴管家：移动端成员胶囊 32px 紧凑化、README MCP 互链与 Stage B 动作坞顺序修复（发版说明草稿）
 
-> **说明（2026-12-30）**：本节为 v2026.12.65 发版准备记录（未发布）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.64 及更早发布记录保留在下文。
+> **说明（2026-12-30）**：本节为 v2026.12.65 发布记录（已发布 GitHub Release，release id `503818786`，published `2026-12-30T11:18:14Z`）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.64 及更早发布记录保留在下文。
 
 ## 本版摘要
 
 - **移动端成员胶囊残存修复（PR #114 / topic#203 复测）**：面板弹窗容器内 `.lv-m-pill` 旧 0,4,0 规则压回 44px；提升选择器至 `.lv-home .lv-overview .lv-member-pills .lv-m-pill` 后视觉收至 32px，透明 `::after` 保留 44px 热区；行 `gap:8px`、`padding-left:2px` / `padding-right:14px`，不新增 `!important`（585/585）；新增 `tests/core/topic203-home-member-pills-panel.test.ts`。README 中英文顶部互链根仓 `docs/MCP-GUIDE.md`。
 - **Stage B 共享底座（PR #115，根仓 `11d555b8`）**：`sync-kit --emit-lock` 同步 `public/lv-kit-compass.js`（raw 301239 B / SHA-256 `513df13b…`，动作坞恢复到磁贴上方）与 `.lv-kit.lock.json`（generated 条目更新，其余 41 项不变）；home-chunks rev 回填 2026.12.65。
-- 保持 `readme.default=README.md`、单 `<details>` 折叠历史；不改用户 Markdown、桌面 1440×900 布局、预算 JSON 与 lv-kit 托管以外的内容，tracked `package.zip.sha256` 保持 v2026.12.64 官方 sidecar 等 Linux Release 回写。
-- 本地验证与构建实测见 `docs/CURRENT-STATUS.md` 与 `CHANGELOG.md` 顶部；发布资产以 `v2026.12.65` tag CI Release 为准。
+- 保持 `readme.default=README.md`、单 `<details>` 折叠历史；不改用户 Markdown、桌面 1440×900 布局、预算 JSON 与 lv-kit 托管文件。
+- 发布资产：GitHub Release `v2026.12.65` Linux CI `package.zip` 2104300 B / SHA-256 `3740f30dd3471060768291f67764518eb7c988463a24aaefbc3e2838525f8002`（本地 Windows 快照 2082214 B / `9b2a789b…`，以 Release 为准）；`package.zip.sha256` 78 B asset digest `74c76dca2fe94f9df8e2c5d0af27dedf5bfc669d51727eb498b2f9fd8a9e50b9`，已按 Release 实际资产回写；`release-provenance.json` 8268 B / SHA-256 `f267961bcdeab5bbb619fc4dc0c690d8f9d016dc70f1ef18d53032933317b045`。
+- 本地验证与构建实测见 `docs/CURRENT-STATUS.md` 与 `CHANGELOG.md` 顶部。
 
 # v2026.12.64 · 小驴管家：移动端 44px 成员胶囊/置顶徽标收紧与 Stage B 共享底座 44px（发版说明草稿）
 

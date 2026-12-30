@@ -102,6 +102,7 @@
       "lv-kit-compass-dock.js",
       "lv-kit-compass-settings.js",
       "lv-kit-reconcile.js",
+      "lv-kit-runtime.js",
       "lv-kit-vault.js",
       "lv-sponsor-card.png",
       "lv-kit-capture.js"

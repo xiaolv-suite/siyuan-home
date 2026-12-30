@@ -44,6 +44,7 @@ import { isWithinSelfWriteWindow } from "@/core/self-write-guard";
 import { registerHomeEnwire } from "@/core/encrypted-notebook";
 import { disposeStudyExamBridge } from "@/core/study/study-exam-bridge";
 import { configureHomeChunks, disposeHomeChunks, tryLoadHomeChunk } from "@/core/home-chunks/loader";
+import { disposeWave4CanaryShim, initWave4CanaryShim } from "@/libs/wave4-canary-shim";
 
 /**
  * 小驴管家（Lv Home）微内核装配器
@@ -187,10 +188,18 @@ export default class LvHomePlugin extends Plugin {
         this.isUnloading = false;
         resumeShardOutboxPersistence();
         configureHomeChunks({ pluginId: this.name });
+        // 启动接入不阻塞 onload：有 runtime 共享、缺失/异常静默降级。
+        const pluginVersion = typeof __PLUGIN_VERSION__ !== "undefined" ? __PLUGIN_VERSION__ : undefined;
+        void initWave4CanaryShim({
+            pluginId: this.name || "siyuan-home",
+            pluginVersion,
+            kitVersion: pluginVersion,
+        }).catch(() => undefined);
         initHomeBridgeCallerProof(this);
         this.disposer.dispose();
         this.disposer = new CompositeDisposer();
         const disposer = this.disposer;
+        disposer.add(() => disposeWave4CanaryShim());
         const isAlive = (): boolean => !this.isUnloading && !disposer.isDisposed && this.disposer === disposer;
         this.launchpadScope = undefined;
         this.warmupScheduler.cancel();
@@ -766,6 +775,7 @@ export default class LvHomePlugin extends Plugin {
 
     onunload() {
         this.isUnloading = true;
+        try { disposeWave4CanaryShim(); } catch { /* ignore */ }
         disposeHomeChunks();
         this.onDataChangedPending = false;
         this.onDataChangedPendingReason = undefined;

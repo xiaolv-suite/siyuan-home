@@ -274,7 +274,7 @@
 
 <div class="lv-rem-swipe-container" class:has-swipe={isOverdue}>
     {#if isOverdue}
-        <div bind:this={swipeActionsEl} class="lv-rem-swipe-actions" class:is-revealed={swipeOffset < 0} aria-label={t("reminder.swipeAria")} aria-hidden={swipeOffset === 0 ? "true" : undefined}>
+        <div bind:this={swipeActionsEl} class="lv-rem-swipe-actions" class:is-revealed={swipeOffset < 0} aria-label={t("reminder.swipeAria")} aria-hidden={swipeOffset === 0 ? "true" : undefined} inert={swipeOffset === 0}>
             {#if isStale}
                 <button type="button" class="lv-swipe-chip stale" disabled={isBusy || isGuestMode} onclick={() => void openDecompositionModal()}>{t("reminder.chipDecompose")}</button>
             {/if}

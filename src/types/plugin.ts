@@ -9,6 +9,8 @@ import type { IHomeUIContext } from "./ui-context";
 
 export * from "./ui-context";
 
+// siyuan 1.3.0 将 Plugin.i18n 收紧为 Record<string, string>；面板契约与宿主对齐，
+// 保持 HomePluginLike 可直接传入以 Plugin 为参数的核心函数。
 export interface HomePluginLike extends Omit<Plugin, "i18n" | "name" | "saveData">, IHomeUIContext {
     i18n: Record<string, string>;
 }

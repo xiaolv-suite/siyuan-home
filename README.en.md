@@ -8,12 +8,12 @@
 
 **Private Family Archive · Member-Centric Perspective · Fact-Derived Expiry Reminders · Closed-Loop Action Workflow**
 
-**Current version: v2026.12.67** ｜ [📖 Official Docs](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [简体中文](./README.md) ｜ [Changelog](./CHANGELOG.md)
+**Current version: v2026.12.68** ｜ [📖 Official Docs](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [简体中文](./README.md) ｜ [Changelog](./CHANGELOG.md)
 
 **MCP Integration**: [Xiaolv SiYuan Suite — Unified 7-Plugin MCP Spec & Integration Guide](https://github.com/xiaolv-suite/xiaolv-ecosystem-workspace/blob/master/docs/MCP-GUIDE.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.67-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.68-blue)](./CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-2%2C622%20passed-brightgreen)](./CHANGELOG.md)
 [![SiYuan](https://img.shields.io/badge/SiYuan-%3E%3D%203.8.4-blue)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
@@ -31,17 +31,21 @@
 
 ---
 
-## 🚀 What's New in v2026.12.67 (microkernel version injection & runtime dedupe, settings a11y and home-chunks rev backfill)
+## 🚀 What's New in v2026.12.68 (chunk export global-leak fix, Doctor result-card contrast and Stage B sync-kit)
 
-> This 2026.12.67 unified release for Lv Home syncs root `794fb398` (12.67-A real version injection for Doctor/About plus microkernel runtime injection dedupe; 12.67-B settings/Doctor a11y fixes; experience-gate 44px pseudo hit-area static false-positive fix); Stage B syncs `public/lv-kit-compass-settings.js` (130,844 B raw / 40,400 B gzip), `public/lv-kit-compass.js`, `.lv-kit.lock.json` and the vendored `lv-kit-shim.ts` / `wave4-canary-shim.ts` plus `public/lv-kit-runtime.js` (11,839 B raw / 3,823 B gzip), and backfills 2026.12.67 home-chunks revs. User Markdown, desktop 1440×900 layout, budget JSON and tracked `package.zip.sha256` are unchanged.
+> This 2026.12.68 unified release for Lv Home syncs root `526bf5dc` (W5-B3 P0: all 8 `public/lv-kit-*.js` wrap exports in an outer IIFE to remove the `__LV_KIT_CHUNK_EXPORT__` global leak; #53 Doctor result-card contrast; `lv-notice-kit.ts` topbar sentinel rename) and includes the home lazy-chunk export leak fix (PR #125: five `public/home-*.js` wrapped in an outer IIFE, removing the export-var window leak); Stage B syncs `.lv-kit.lock.json`, all 8 chunks and the notice-kit projection (PR #126), and backfills 2026.12.68 home-chunks revs. User Markdown, desktop 1440×900 layout, budget JSON and tracked `package.zip.sha256` are unchanged.
 
-- **Stage B sync-kit (PR #122, root `794fb398`)**: `.lv-kit.lock.json` (generated=42) syncs `public/lv-kit-compass-settings.js` (130,844 B raw / 40,400 B gzip, SHA-256 `de9a25c7…`, including 12.67-A version resolution and 12.67-B settings/Doctor a11y) and `public/lv-kit-compass.js` (301,547 B, SHA-256 `de6f3fdc…`), plus `tests/ecosystem-reliability.test.cjs`; backfills 2026.12.67 in `scripts/home-chunks.manifest.json` and `chunk-revs.generated.ts`.
-- **Microkernel version injection & runtime dedupe (12.67-A / root #50)**: updates vendored `src/libs/lv-kit-shim.ts` (`Symbol.for("xiaolv.kit.version")` real-version publishing, readable in light-shell) and `src/libs/wave4-canary-shim.ts` (DOM `script#lv-kit-runtime-script` + host Symbol Promise singleton dedupe, one script for 8 concurrent injectors); updates `public/lv-kit-runtime.js` (11,839 B raw / 3,823 B gzip, SHA-256 `2f1c60c6…`); updates runtime SHA/bytes constants in `tests/wave4-canary-shim.test.ts`.
-- **Settings a11y & gates (root #48/#49/#51)**: settings and Doctor areas now carry ARIA labels and WCAG AA semantic color tokens (synced via `lv-kit-compass-settings.js`); root experience-gate fixes the 44px pseudo hit-area false positive and wires it into root-governance CI (no plugin runtime code change).
-- **Verification**: `pnpm check` (metadata 2026.12.67), full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm verify:loader` and `pnpm smoke` are verified by PR CI; artifact sizes/digests follow the actual `v2026.12.67` tag CI Release (no budget/baseline/sidecar changes, no unpublished hashes pre-written).
+- **Stage B sync-kit (PR #126, root `526bf5dc`)**: `.lv-kit.lock.json` (generated=42) syncs all 8 `public/lv-kit-*.js` (compass 301,535 B / 85,944 B gzip, compass-settings 130,956 / 40,411, dock 132,075 / 38,016, capture 57,461 / 16,425, vault 84,628 / 30,857, ai-hub 92,237 / 29,619, ba-store 213,288 / 60,655, reconcile 157,105 / 40,161) and the `src/libs/lv-notice-kit.ts` projection; `scripts/home-chunks.manifest.json` and `chunk-revs.generated.ts` backfill 2026.12.68 revs.
+- **Kit chunk export leak fix (W5-B3 P0 / root #54)**: `build-chunks.mjs` wraps each chunk in an outer IIFE with local `lvKitChunkExport`; the footer fills `window.__LV_KIT_CHUNKS__[name]` and Node `module.exports` from inside the closure, so no global `var __LV_KIT_CHUNK_EXPORT__` is created; contract tests cover VM isolation and require compatibility.
+- **Home lazy-chunk export leak fix (PR #125 / W5-B3)**: `scripts/build-home-chunks.mjs` wraps the five home lazy chunks in an outer IIFE and renames the lib export to `__lvHomeChunkExport`; the footer still registers `window.__LV_HOME_CHUNKS__[chunk]` and `__LVH_*` host globals; regenerated five `public/home-*.js`, manifest and chunk-revs, with smoke-test and `tests/core/home-chunks.test.ts` assertions for no export-var global.
+- **Doctor result-card contrast (root #53)**: light `--lv-lp-text-sub` #64748b→#475569 and `--lv-lp-warn` #b45309→#92400e; Doctor status pills and summary/detail/verdict rows use semantic tokens (synced via `lv-kit-compass.js` / `lv-kit-compass-settings.js`).
+- **Non-global noise cleanup (root #54)**: topbar transient sentinels `__LV_NONE__`→`lv-topbar-display-none` and `__LV_ABSENT__`→`lv-topbar-pinned-absent` (internal DOM attribute values only); shared runtime keys are unchanged.
+- **Local build (2026-12-31, Windows, v2026.12.68 release prep)**: `dist/index.js` 1,920,098 B (gzip 604,379 B; ratchet 656,642 B / hard 700,000 B), `dist/index.css` 424,436 B, `dist/kernel.js` 44,890 B, `dist/plugin.json` 2,860 B (version 2026.12.68), `package.zip` 2,086,287 B / SHA-256 `4f9d11230134c88f326703b3d7ee15ec55c1d42f56dbdd9192d2f65e829e7a63` (local Windows snapshot; tracked `package.zip.sha256` stays at the v2026.12.67 official sidecar until Linux Release writeback).
+- **Verification**: `pnpm check` (metadata 2026.12.68), full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm verify:loader` and `pnpm smoke` are verified by PR CI; artifact sizes/digests follow the actual `v2026.12.68` tag CI Release (no budget/baseline/sidecar changes, no unpublished hashes pre-written).
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.67**: microkernel version injection & runtime dedupe, settings a11y and home-chunks rev backfill (PR #122).
 - **v2026.12.66**: axe-core accessibility gate, Stage B Doctor feedback loop, home-chunks rev backfill and mobile member-pill fixes (PR #118/#119).
 - **v2026.12.65**: mobile member pills 32px fix, README MCP interlinks and Stage B compass dock order fix (PR #114/#115).
 - **v2026.12.64**: mobile 44px member pills/pinned badge tuning, Stage B lv-kit 44px sync and 2026.12.64 home-chunks rev backfill (PR #110/#111).

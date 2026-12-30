@@ -1,3 +1,18 @@
+## v2026.12.68 - 2026-12-31
+
+### 2026.12.68 管家：分包导出全局泄漏修复、Doctor 结果卡片对比度与 Stage B sync-kit
+
+> 承接 `v2026.12.67`。本版为 v2026.12.68 统一发版之管家仓：同步根仓 `526bf5dc`（W5-B3 P0 8 个 `public/lv-kit-*.js` 外层 IIFE 去 `__LV_KIT_CHUNK_EXPORT__` 全局泄漏 + #53 Doctor 结果卡片对比度 + lv-notice-kit 顶栏哨兵改名）；合入 home 懒分包去全局泄漏修复（PR #125：5 个 `public/home-*.js` 外层 IIFE 包裹）；Stage B 同步 `.lv-kit.lock.json`、8 个分包与 notice-kit 投影（PR #126），并回填 2026.12.68 home-chunks rev。不改用户 Markdown、桌面 1440×900 布局、预算 JSON 与 tracked `package.zip.sha256`。
+
+- **Stage B sync-kit（PR #126，根仓 `526bf5dc`）**：`.lv-kit.lock.json`（generated=42）同步 8 个分包：compass 301,535 B / 85,944 B gzip、compass-settings 130,956 / 40,411（含 #53 Doctor 对比度 token）、dock 132,075 / 38,016、capture 57,461 / 16,425、vault 84,628 / 30,857、ai-hub 92,237 / 29,619、ba-store 213,288 / 60,655、reconcile 157,105 / 40,161；同步 `src/libs/lv-notice-kit.ts` 投影；`scripts/home-chunks.manifest.json` 与 `src/core/home-chunks/chunk-revs.generated.ts` 回填 2026.12.68 rev；根仓 `check-kit --lock` 4/4 通过。
+- **分包导出去全局泄漏（W5-B3 P0 / root #54）**：`build-chunks.mjs` 改为外层 `;(function(){ ... })();` IIFE 包裹 + 局部 `lvKitChunkExport`，footer 在函数作用域内回填 `window.__LV_KIT_CHUNKS__[name]` 与 Node `module.exports`，产物不再出现全局 `var __LV_KIT_CHUNK_EXPORT__`；保留各分包加载器与 Node `require` 契约并补 root 契约测试。
+- **home 懒分包去全局泄漏（PR #125 / W5-B3）**：`scripts/build-home-chunks.mjs` 用外层 IIFE 包裹 5 个 home 懒分包、lib 导出改名 `__lvHomeChunkExport`，footer 仍注册 `window.__LV_HOME_CHUNKS__[chunk]` 与 `__LVH_*` 宿主全局；重新生成 5 个 `public/home-*.js`、manifest 与 chunk-revs，smoke-test 与 `tests/core/home-chunks.test.ts` 增加无 `__LV_HOME_CHUNK_EXPORT__` / 无顶层 var 断言。
+- **Doctor 结果卡片对比度（root #53）**：浅色 `--lv-lp-text-sub` #64748b→#475569、`--lv-lp-warn` #b45309→#92400e；Doctor 状态胶囊、摘要/详情/结论行与体检失败提示改走语义 token（随 `lv-kit-compass.js` / `lv-kit-compass-settings.js` 同步）。
+- **非全局噪音清理（root #54）**：顶栏瞬态哨兵 `__LV_NONE__`→`lv-topbar-display-none`、`__LV_ABSENT__`→`lv-topbar-pinned-absent`（仅 DOM 属性内部值，非全局键）；运行时共享键本轮未改。
+- **本地构建（2026-12-31，Windows，v2026.12.68 发版准备）**：`dist/index.js` 1920098 B（gzip 604379 B，ratchet 656642 B 余 52263 B，hard 700000 B 余 95621 B）、`dist/index.css` 424436 B、`dist/kernel.js` 44890 B、`dist/plugin.json` 2860 B（version 2026.12.68）、`package.zip` 2086287 B / SHA-256 `4f9d11230134c88f326703b3d7ee15ec55c1d42f56dbdd9192d2f65e829e7a63`（本地 Windows 快照留档；tracked `package.zip.sha256` 保持 v2026.12.67 官方 sidecar 等 Linux Release 回写）。
+- **版本与文档**：`package.json`、`plugin.json`、`src/core/ecosystem-integration.ts` / `launchpad-controller.ts` / `vault-adapter.ts` 版本回退常量、`scripts/home-chunks.manifest.json`、`src/core/home-chunks/chunk-revs.generated.ts`、中英文 README、`CHANGELOG.md`、`docs/CURRENT-STATUS.md` 与 `release-notes-draft.md` 同步 `2026.12.68`；README 仅最新 `v2026.12.68` 直显，`v2026.12.67` 及历史移入唯一折叠区。
+- **验证口径**：`pnpm check`（metadata 2026.12.68）、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm verify:loader`、`pnpm smoke` 由 PR CI 复核；发布资产以 `v2026.12.68` tag CI Release 实际资产为准（本轮不改预算 JSON、基线或 sidecar，不预写未发布散列）。
+
 ## v2026.12.67 - 2026-12-31
 
 ### 2026.12.67 管家：微核版本注入与 runtime 去重、设置台 a11y 与 home-chunks rev 回填

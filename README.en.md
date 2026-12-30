@@ -10,6 +10,8 @@
 
 **Current version: v2026.12.64** ｜ [📖 Official Docs](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [简体中文](./README.md) ｜ [Changelog](./CHANGELOG.md)
 
+**MCP Integration**: [Xiaolv SiYuan Suite — Unified 7-Plugin MCP Spec & Integration Guide](https://github.com/xiaolv-suite/xiaolv-ecosystem-workspace/blob/master/docs/MCP-GUIDE.md)
+
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/badge/version-v2026.12.64-blue)](./CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-2%2C622%20passed-brightgreen)](./CHANGELOG.md)

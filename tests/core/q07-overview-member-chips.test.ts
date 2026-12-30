@@ -180,8 +180,8 @@ describe("管家-07 真实 Chrome：1440 桌面 / 390 移动", () => {
                 const m = await page.evaluate(readLayout);
                 expect(m.rowCount).toBe(1);
                 expect(m.pillSpreadY).toBeLessThanOrEqual(3);
-                // topic#203 · 孙堃 msg#23143：移动端成员胶囊视觉收到 34px，::after 保留 ≥44px 热区
-                expect(m.pillHeight).toBe(34);
+                // topic#203 · 孙堃 msg#23143 / 12.65 残存修复：移动端成员胶囊视觉收到 32px，::after 保留 ≥44px 热区
+                expect(m.pillHeight).toBe(32);
                 expect(m.pillHitHeight).toBeGreaterThanOrEqual(44);
                 expect(Math.abs(m.toolsCenterY - m.firstCenterY)).toBeLessThanOrEqual(2);
                 expect(m.toolsRightInTop).toBe(true);

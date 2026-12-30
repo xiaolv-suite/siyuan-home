@@ -1277,7 +1277,7 @@ test('ECO-020: Launchpad v2.6 in-place rerender, search UX, dark QuickModal toke
         assert.equal(dock2.findActionByHotkey('D', 'desktop')?.id, 'eco-reconcile', 'Launchpad shortcut D for dedup must be wired');
         // Round-25：按钮悬停高反差护盾（彻底根除白底白字与色彩丢失）
         assert.match(src, /\.lv-qw-btn:not\(\.lv-qw-btn-primary\):not\(\.lv-qw-btn-secondary\):hover/, 'General button hover must not override primary/secondary buttons');
-        assert.match(src, /\.lv-qw-btn-primary:hover:not\(:disabled\)\{background:var\(--lv-lp-accent,#2563eb\)!important;color:#ffffff!important/, 'Primary button hover must enforce high-contrast text and background');
+        assert.match(src, /\.lv-qw-btn-primary:hover:not\(:disabled\)\{background:var\(--lv-lp-btn-primary,#2563eb\)!important;color:#ffffff!important/, 'Primary button hover must enforce high-contrast text and background');
         assert.match(src, /\.lv-qw-btn-secondary:hover:not\(:disabled\)/, 'Secondary button hover must be defined with high contrast');
         assert.match(src, /\.lv-qw-cat-chip\.active:hover/, 'Active category chip hover must preserve white text on accent');
         // Round-26：移动端全屏弹窗触控滑动流与防截断保护

@@ -10,8 +10,8 @@
     "public/lv-kit-ba-store.js": "sha256:6878823e8d7b172747a6e8e27a98feec120df308b53ab67a5ba8569c02b13ec2",
     "public/lv-kit-capture.js": "sha256:8e865a27a6f44e5152feabd02f0041518020959e2847f332b36d5e6a5059c9fe",
     "public/lv-kit-compass-dock.js": "sha256:3d17584665607c5090c2ba226218eefd898335eef373eeb9be11cbe65b682c69",
-    "public/lv-kit-compass-settings.js": "sha256:1e2f4ff6f63d303b6d23d59dd1e4b7fad57e3c8a2b3248b0a0d421bc6dfe25dc",
-    "public/lv-kit-compass.js": "sha256:513df13b23f3f502b76d5ce5a630e8ed7fd50369e344737098e70f6820fc528e",
+    "public/lv-kit-compass-settings.js": "sha256:de9a25c7683bc06607ab595986280ab8ffdfbedff546396cb7f229bf82b7d28d",
+    "public/lv-kit-compass.js": "sha256:de6f3fdcfc1d16c49ad57dce82a85e8abffe2880a3e1cb0d99568c8d7586ba01",
     "public/lv-kit-reconcile.js": "sha256:e72f55ae6ccc8e2142063e077c78dde511911522a008e692985712ef7d09a73c",
     "public/lv-kit-vault.js": "sha256:fcafff52508ecae5f7dffb0ee60f6a3e70cda5561ce5c670e77f673fb1ad8545",
     "public/lv-sponsor-card.png": "sha256:49a7c72e469a34d642823182811d2e6dcca251450e6cc2824d176d48c68e77cf",
@@ -47,6 +47,6 @@
     "src/libs/ui/lv-ui.ts": "sha256:c0dca3060dd7757c7c96acb95e34917ec408d5f87e69e49e0331b720dea03bae",
     "src/libs/ui/mascots.ts": "sha256:62455369f06031481b2b67d762e03e33a33901581f150fcf2fa8a72de97c05f8",
     "src/libs/ui/svelte-action.ts": "sha256:b7e47f4fe9d976fccbc935d5519a78d83dcf94248cedf82d3ac73d64a6b94e85",
-    "tests/ecosystem-reliability.test.cjs": "sha256:31df9ffd7307fb2f1d183fbb5497d448978993fc7c76fc012f0bd47029f38f37"
+    "tests/ecosystem-reliability.test.cjs": "sha256:15f8c0ec86acfd792d048c8ce996c8a689e1592d53232875bbb96e22ffd1c81f"
   }
 }

@@ -227,8 +227,8 @@ importers:
         specifier: ^1.109.0
         version: 1.109.0
       siyuan:
-        specifier: 1.2.9
-        version: 1.2.9
+        specifier: 1.3.0
+        version: 1.3.0
       svelte:
         specifier: ^5.63.0
         version: 5.63.0
@@ -284,14 +284,14 @@ packages:
     resolution: {integrity: sha512-IchNf6dN4tHoMFIn/7OE8LWZ19Y6q/67Bmf6vnGREv8RSbBVb9LPJxEcnwrcwX6ixSvaiGoomAUvu4YSxXrVgw==}
     engines: {node: '>=12'}
 
-  '@dop251/types-goja_nodejs-buffer@0.0.0-20260918183711-b481721df8a2':
-    resolution: {integrity: sha512-RWaDBwsOPEtZhajOiOiMRIQYvQKZdtq9XrDhc49upOs3lIb5E9hj7AK90nUI9kI9qULQ4lDVvI94joTlDkH1Lg==}
+  '@dop251/types-goja_nodejs-buffer@0.0.0-20261204204235-85041cb04762':
+    resolution: {integrity: sha512-QNR1XDG4sQXUoQQWC7lDOHHHrxXjOrE/e8lPjzdFI7KuPKrQPvS1i/gOF1XiuVKv6qDJi9Mce77RO2AI27Ie0A==}
 
-  '@dop251/types-goja_nodejs-global@0.0.0-20260918183711-b481721df8a2':
-    resolution: {integrity: sha512-nE+7cM9ncPqboXC6jJ60AJJghVfIwN1iXT2E8lgzLJ2LM8b6BjteDU49jq03XAl+8IJG8AuID/pt3D7w5zcCjg==}
+  '@dop251/types-goja_nodejs-global@0.0.0-20261204204235-85041cb04762':
+    resolution: {integrity: sha512-RF5tgEmnp0BSt/CHyhS1rDMBjUYloEgJfHvQN7oqiI8CPh699rEwGTuJCSKcyIJC0ZExQ3HeZvv2a8rWNFHeog==}
 
-  '@dop251/types-goja_nodejs-url@0.0.0-20260918183711-b481721df8a2':
-    resolution: {integrity: sha512-o4k1jM2mA4lvmdPYYbDeslXQlfFb+ezk5T4HplpRW0lBTmABDIgBV/tbdXAhIkcEtL5jcQJ3Kgnw+N9E/WMFQw==}
+  '@dop251/types-goja_nodejs-url@0.0.0-20261204204235-85041cb04762':
+    resolution: {integrity: sha512-K6N48lDfHpzOoySJAUvOGyHCUoieDoJn5dWq199JBAwKu2sJqIXksJTNzrjXmVRXUhIxWwJ0GSsYqyrA1t2ONw==}
 
   '@epic-web/invariant@1.0.0':
     resolution: {integrity: sha512-lrTPqgvfFQtR/eY/qkIzp98OGdNJu0m5ji3q/nJI8v3SXkRKEnWiOxMmbvcSoAIzv/cGiuvRy57k4suKQSAdwA==}
@@ -1578,8 +1578,8 @@ packages:
     resolution: {integrity: sha512-6x6dK6zJdpTzF4sQeNYxwtvBzf6Eg4GtlesS94HOvTudUeyK2WXAaIfmDgsyslYrRBeFIlsi54AYsFGUuhmvrQ==}
     engines: {node: '>= 0.4'}
 
-  siyuan@1.2.9:
-    resolution: {integrity: sha512-2bZTzTZocnOxPqY4liGtY2ZDhnhkYgySrlVLCCKWHjmGZ4kJYru0T1hFz5Hro0bz7cvecIEAx7XRV4plIvW1jQ==}
+  siyuan@1.3.0:
+    resolution: {integrity: sha512-NiHoCjRzny3XXcYW9A0ae2UoVnN736gQ2L+woO4vHhAzLvPo/+la++Gpstmq/dmDUwAuh4eZMq+GuLOZ3Ak2Yg==}
 
   source-map-js@1.2.2:
     resolution: {integrity: sha512-KGj/8Y43x35aZVDtt+J4mK1hoLGHULMYfSkODJNQjNDC3oW1PqPoxMwo0pLUsWM/UEGzON/NxeHywEfNXNP3Vw==}
@@ -1908,9 +1908,6 @@ packages:
   zimmerframe@1.1.4:
     resolution: {integrity: sha512-B58NGBEoc8Y9MWWCQGl/gq9xBCe4IiKM0a2x7GZdQKOW5Exr8S1W24J6OgM1njK8xCRGvAJIL/MxXHf6SkmQKQ==}
 
-  zod@4.6.5:
-    resolution: {integrity: sha512-v5l/aFXZQeai4awLbOpSoHecE9UiMrnfx75tEXLjNonXVARxQ5mOeipTjROUchszUNCqnE+hqAMujRsRHsut2Q==}
-
 snapshots:
 
   '@babel/helper-string-parser@7.29.7': {}
@@ -1932,15 +1929,15 @@ snapshots:
     dependencies:
       '@jridgewell/trace-mapping': 0.3.9
 
-  '@dop251/types-goja_nodejs-buffer@0.0.0-20260918183711-b481721df8a2':
+  '@dop251/types-goja_nodejs-buffer@0.0.0-20261204204235-85041cb04762':
     dependencies:
-      '@dop251/types-goja_nodejs-global': 0.0.0-20260918183711-b481721df8a2
+      '@dop251/types-goja_nodejs-global': 0.0.0-20261204204235-85041cb04762
 
-  '@dop251/types-goja_nodejs-global@0.0.0-20260918183711-b481721df8a2': {}
+  '@dop251/types-goja_nodejs-global@0.0.0-20261204204235-85041cb04762': {}
 
-  '@dop251/types-goja_nodejs-url@0.0.0-20260918183711-b481721df8a2':
+  '@dop251/types-goja_nodejs-url@0.0.0-20261204204235-85041cb04762':
     dependencies:
-      '@dop251/types-goja_nodejs-global': 0.0.0-20260918183711-b481721df8a2
+      '@dop251/types-goja_nodejs-global': 0.0.0-20261204204235-85041cb04762
 
   '@epic-web/invariant@1.0.0': {}
 
@@ -3215,12 +3212,11 @@ snapshots:
       side-channel-map: 1.0.1
       side-channel-weakmap: 1.0.2
 
-  siyuan@1.2.9:
+  siyuan@1.3.0:
     dependencies:
-      '@dop251/types-goja_nodejs-buffer': 0.0.0-20260918183711-b481721df8a2
-      '@dop251/types-goja_nodejs-global': 0.0.0-20260918183711-b481721df8a2
-      '@dop251/types-goja_nodejs-url': 0.0.0-20260918183711-b481721df8a2
-      zod: 4.6.5
+      '@dop251/types-goja_nodejs-buffer': 0.0.0-20261204204235-85041cb04762
+      '@dop251/types-goja_nodejs-global': 0.0.0-20261204204235-85041cb04762
+      '@dop251/types-goja_nodejs-url': 0.0.0-20261204204235-85041cb04762
 
   source-map-js@1.2.2: {}
 
@@ -3568,5 +3564,3 @@ snapshots:
   yn@3.1.1: {}
 
   zimmerframe@1.1.4: {}
-
-  zod@4.6.5: {}

@@ -8,12 +8,12 @@
 
 **Private Family Archive · Member-Centric Perspective · Fact-Derived Expiry Reminders · Closed-Loop Action Workflow**
 
-**Current version: v2026.12.65** ｜ [📖 Official Docs](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [简体中文](./README.md) ｜ [Changelog](./CHANGELOG.md)
+**Current version: v2026.12.66** ｜ [📖 Official Docs](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [简体中文](./README.md) ｜ [Changelog](./CHANGELOG.md)
 
 **MCP Integration**: [Xiaolv SiYuan Suite — Unified 7-Plugin MCP Spec & Integration Guide](https://github.com/xiaolv-suite/xiaolv-ecosystem-workspace/blob/master/docs/MCP-GUIDE.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.65-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.66-blue)](./CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-2%2C622%20passed-brightgreen)](./CHANGELOG.md)
 [![SiYuan](https://img.shields.io/badge/SiYuan-%3E%3D%203.8.4-blue)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
@@ -31,18 +31,17 @@
 
 ---
 
-## 🚀 What's New in v2026.12.65 (Mobile member pills 32px, README MCP interlink & Stage B dock order fix)
+## 🚀 What's New in v2026.12.66 (axe-core accessibility gate, Stage B Doctor feedback loop & home-chunks rev backfill)
 
-> This 2026.12.65 unified release for Lv Home fixes the remaining mobile member filter pills inside the panel-dialog container to 32px visual with transparent 44px `::after` hit areas; adds root `docs/MCP-GUIDE.md` links to both READMEs; and syncs the Stage B `public/lv-kit-compass.js` from root `11d555b8` (PR #43: quick-action dock restored above plugin tiles in the "show all" layout) with 2026.12.65 home-chunks rev backfill. User Markdown, desktop 1440×900 layout, budget JSON and tracked `package.zip.sha256` are unchanged.
+> This 2026.12.66 unified release for Lv Home adds an `axe-core@^4.14.1` accessibility gate across real mounted TabPanel (overview/reminders/members) and Settings scenarios — 16 cases at 1440×900 and 390×844 in light/dark, zero critical/serious — and fixes hidden swipe actions with `inert` plus member-card accessible names; syncs the Stage B `public/lv-kit-compass-settings.js` from root `88387c20` (PR #45 / T-W4-08: 8-repo SLA feedback loop, 390×844 layout and contrast fixes) and backfills 2026.12.66 home-chunks revs. User Markdown, desktop 1440×900 layout, budget JSON and tracked `package.zip.sha256` are unchanged.
 
-- **Mobile member pills fix (PR #114 / topic#203 retest)**: the panel-dialog legacy rule `.lv-home-panel-dialog .b3-dialog__container .lv-home .lv-m-pill` (specificity 0,4,0) forced 44px height; `src/index.scss` now lifts the compact selector to `.lv-home .lv-overview .lv-member-pills .lv-m-pill` (0,4,0, later in cascade) with 32px visual, `min-width:44px` and transparent 44px `::after` hit areas; row `gap:8px`, `padding-left:2px` / `padding-right:14px` prevent overlap/clipping; no new `!important` (ratchet stays 585/585); adds `tests/core/topic203-home-member-pills-panel.test.ts`.
-- **README MCP interlink (PR #114)**: both READMEs link the root `docs/MCP-GUIDE.md` unified guide below the version line.
-- **Stage B sync-kit (PR #115, root `11d555b8`)**: `.lv-kit.lock.json` (generated=42) and `public/lv-kit-compass.js` move to the new compass chunk (raw 301239 B / SHA-256 `513df13b…`): desktop popover dock returns above tiles and the mobile sheet dock returns above the grid; `scripts/home-chunks.manifest.json` and `src/core/home-chunks/chunk-revs.generated.ts` backfill 2026.12.65 revs.
-- **Local build (2026-12-30, Windows, v2026.12.65 release prep)**: `dist/index.js` 1,918,281 B (gzip 603,775 B; ratchet 656,642 B / hard 700,000 B), `dist/index.css` 424,436 B, `dist/kernel.js` 44,890 B, `dist/plugin.json` 2,860 B (version 2026.12.65), `package.zip` 2,082,214 B / SHA-256 `9b2a789b6185847d8fa15600cda66d5423b5b6063aa695be632ac9366b1699f7` (local Windows snapshot; tracked `package.zip.sha256` stays at the v2026.12.64 official sidecar until Linux Release writeback, entries=33); `pnpm check` (metadata 2026.12.65), `pnpm build` and `pnpm check:bundle` (603,775 ≤ 656,642) pass.
-- **Verification**: `pnpm check`, full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm verify:loader`, `pnpm smoke`, `node scripts/check-redlines.mjs` exit 0, `pnpm test:ecosystem:reliability` 81/81 and bazaar preflight/bazaar-check results are recorded in `docs/CURRENT-STATUS.md` and `CHANGELOG.md`; release artifacts follow the actual `v2026.12.65` tag CI Release.
+- **axe-core accessibility gate (PR #118 / W5-A2)**: adds `devDependencies.axe-core: ^4.14.1` and `tests/core/w5-axe-a11y.test.ts`, mounting TabPanel and Settings with production `src/index.scss` across 16 desktop/mobile light/dark scenarios; local axe-core must report 0 critical/serious with no silent skip; adds `inert` to hidden swipe actions in `reminder-card.svelte` and removes mismatched `aria-label` from the member-card details button (keeping `aria-expanded`).
+- **Stage B sync-kit (PR #119, root `88387c20`)**: `.lv-kit.lock.json` (generated=42) and `public/lv-kit-compass-settings.js` move to the T-W4-08 chunk (129,884 B raw / 40,170 B gzip / SHA-256 `1e2f4ff6…`): 8-repo SLA mapping, four bug-template modes, URL cap ≤3800, allow-list fail-closed, 0-key/0-body redaction, 390×844 layout and axe contrast fixes; backfills 2026.12.66 in `scripts/home-chunks.manifest.json` and `chunk-revs.generated.ts`.
+- **Verification**: `pnpm check` (metadata 2026.12.66), full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm verify:loader` and `pnpm smoke` are verified by PR CI; artifact sizes/digests follow the actual `v2026.12.66` tag CI Release (no budget/baseline/sidecar changes in this bump).
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.65**: mobile member pills 32px fix, README MCP interlinks and Stage B compass dock order fix (PR #114/#115).
 - **v2026.12.64**: mobile 44px member pills/pinned badge tuning, Stage B lv-kit 44px sync and 2026.12.64 home-chunks rev backfill (PR #110/#111).
 - **v2026.12.62**: Wave 4 — shared microkernel shim canary (`lv-kit-shim.ts`/`wave4-canary-shim.ts` + external `lv-kit-runtime.js`), `siyuan` 1.2.9→1.3.0, Stage A0/B 42-entry lv-kit sync and 12.62 home-chunks rev backfill; user Markdown, budget JSON and sidecar unchanged.
 - **v2026.12.61**: Wave 3 architecture hardening — `diary-envelope` split into five domain modules (`types`/`transport`/`outbox`/`reconcile`/`events`) with the rowlog bypass shut off; unified attachment limits (10 MB / 20 items / 5 MB vehicle photos) and same-origin PDF preview security; Wave 3 Stage B lv-kit 42 lock entries, deterministic packaging and CalVer mtime no-cross-year fix.

@@ -1,3 +1,14 @@
+# v2026.12.66 · 小驴管家：axe-core 无障碍门禁、Stage B 罗盘设置 Doctor 反馈闭环与 home-chunks rev 回填（发版说明草稿）
+
+> **说明（2026-12-30）**：本节为 v2026.12.66 发版准备记录（未发布）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.65 及更早发布记录保留在下文。
+
+## 本版摘要
+
+- **axe-core 无障碍门禁（PR #118 / W5-A2）**：新增 `devDependencies.axe-core: ^4.14.1` 与 `tests/core/w5-axe-a11y.test.ts`，真实挂载 TabPanel（首页总览/提醒/成员）与 Settings，加载生产 `src/index.scss`，桌面 1440×900 与移动 390×844 × 浅/深共 16 场景，critical/serious 必须为 0 且禁止 skip；修复 `reminder-card.svelte` 隐藏 swipe 操作区 `inert` 与 `member-card.svelte` 详情按钮可访问名称。
+- **Stage B 共享底座（PR #119，根仓 `88387c20`）**：`sync-kit --emit-lock` 同步 `public/lv-kit-compass-settings.js`（T-W4-08：8 仓 SLA 反馈闭环、4 类 Bug 模板直达、390×844 适配与对比度修复；raw 129,884 B / gzip 40,170 B / SHA-256 `1e2f4ff6…`）与 `.lv-kit.lock.json`（generated=42，其余 41 项不变）；home-chunks rev 回填 2026.12.66。
+- 保持 `readme.default=README.md`、单 `<details>` 折叠历史；不改用户 Markdown、桌面 1440×900 布局、预算 JSON 与 lv-kit 托管以外的内容，tracked `package.zip.sha256` 保持 v2026.12.65 官方 sidecar 等 Linux Release 回写。
+- 本地验证与构建由 PR CI 复核，产物与散列以 `v2026.12.66` tag CI Release 为准。
+
 # v2026.12.65 · 小驴管家：移动端成员胶囊 32px 紧凑化、README MCP 互链与 Stage B 动作坞顺序修复（发版说明草稿）
 
 > **说明（2026-12-30）**：本节为 v2026.12.65 发布记录（已发布 GitHub Release，release id `503818786`，published `2026-12-30T11:18:14Z`）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.64 及更早发布记录保留在下文。

@@ -8,7 +8,8 @@
 - **微核版本注入与注入去重（12.67-A / root #50）**：更新 vendored `src/libs/lv-kit-shim.ts`（`Symbol.for("xiaolv.kit.version")` 真实版本发布、轻壳可读）与 `src/libs/wave4-canary-shim.ts`（DOM `script#lv-kit-runtime-script` + 宿主 Symbol Promise 单例去重，8 并发仅 1 script）；更新 `public/lv-kit-runtime.js`（11,839 B raw / 3,823 B gzip，SHA-256 `2f1c60c652b220b58bbb096376e09d95926b234968cd523862c787dbc272d7d4`）；`tests/wave4-canary-shim.test.ts` runtime SHA/bytes 常量同步实测。
 - **设置台 a11y 与门禁（root #48/#49/#51）**：设置台与 Doctor 区补齐 ARIA label 与 WCAG AA 语义颜色 token（随 `lv-kit-compass-settings.js` 同步）；根仓 experience-gate 修复 44px 伪元素热区静态误报并接入 root-governance CI（不改插件运行时代码）。
 - **版本与文档**：`package.json`、`plugin.json`、`src/core/ecosystem-integration.ts` / `launchpad-controller.ts` / `vault-adapter.ts` 版本回退常量、`scripts/home-chunks.manifest.json`、`src/core/home-chunks/chunk-revs.generated.ts`、中英文 README、`CHANGELOG.md`、`docs/CURRENT-STATUS.md` 与 `release-notes-draft.md` 同步 `2026.12.67`；README 仅最新 `v2026.12.67` 直显，`v2026.12.66` 及历史移入唯一折叠区。
-- **验证口径**：`pnpm check`（metadata 2026.12.67）、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm verify:loader`、`pnpm smoke` 由 PR CI 复核；制品体积与散列以 `v2026.12.67` tag CI Release 实际资产为准（本轮不改预算 JSON、基线或 sidecar，不预写未发布散列）。
+- **发行**：v2026.12.67（GitHub Release id `504360177`，published `2026-12-30T18:35:00Z`）Linux CI `package.zip` **2107863 B** / SHA-256 `6aebb1387cf94c0f2a60ec53d2bcff3679ffda7169b08df9039b26e00ec51997`；本地 Windows 快照未单独记录，以 Release 资产为准；`package.zip.sha256` 78 B / asset digest `d2274f26d611e4eb47ce7f98673c0e2a1a49786c5c7fff9b9c56080307bc0982`，已按 Release 实际资产回写；`release-provenance.json` 8268 B / SHA-256 `afa6a6cdac8f199f9c5cedfab32e684f8c3b57877025cdbd3b0230336e3c6f4c`。
+- **验证口径**：`pnpm check`（metadata 2026.12.67）、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm verify:loader`、`pnpm smoke` 由 PR CI 复核；发布资产以 `v2026.12.67` tag CI Release 实际资产为准。
 
 ## v2026.12.66 - 2026-12-30
 

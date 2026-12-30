@@ -8,10 +8,10 @@
 
 **Private Family Archive · Member-Centric Perspective · Fact-Derived Expiry Reminders · Closed-Loop Action Workflow**
 
-**Current version: v2026.12.62** ｜ [📖 Official Docs](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [简体中文](./README.md) ｜ [Changelog](./CHANGELOG.md)
+**Current version: v2026.12.64** ｜ [📖 Official Docs](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [简体中文](./README.md) ｜ [Changelog](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.62-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.64-blue)](./CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-2%2C622%20passed-brightgreen)](./CHANGELOG.md)
 [![SiYuan](https://img.shields.io/badge/SiYuan-%3E%3D%203.8.4-blue)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
@@ -29,19 +29,19 @@
 
 ---
 
-## 🚀 What's New in v2026.12.62 (Wave 4: Microkernel Shim Canary, SiYuan 1.3.0 & Stage B Shared Base)
+## 🚀 What's New in v2026.12.64 (Mobile 44px member pills/pinned badge & Stage B 44px shared base)
 
-> This 2026.12.62 unified release for Lv Home delivers Wave 4: integrates the shared microkernel shim canary (`lv-kit-shim.ts` / `wave4-canary-shim.ts` with the external `public/lv-kit-runtime.js` static runtime asset while preserving legacy host keys by contract); upgrades `siyuan` from 1.2.9 to 1.3.0 with the aligned `Plugin.i18n` type; and syncs Wave 4 Stage A0/B shared `lv-kit` (42 lock entries: Compass main area defaults to "show all"/tabbed option, compact quick-note capsules and × overlap fix, mobile tile CSS regression fix, `lv-notice-kit` config field) with home-chunks rev backfilled to 2026.12.62. User Markdown, desktop 1440×900 layout, budget JSON, tracked `package.zip.sha256` and tags are unchanged.
+> This 2026.12.64 unified release for Lv Home compacts mobile member filter pills and pinned/member badges while preserving 44px touch targets via transparent `::after`; syncs the lv-kit 44px assets from root `30d1624d` (`.lv-kit.lock.json generated=42`) and backfills home-chunks rev to 2026.12.64. User Markdown, desktop 1440×900 layout, budget JSON and tracked `package.zip.sha256` are unchanged.
 
-- **Microkernel shim canary & external runtime (T-W4-01 / PR #103)**: adds `src/libs/lv-kit-shim.ts` (`createLvKitShim`: shared/standalone negotiation, leader lease/epoch fencing, legacy host bridge), `src/libs/wave4-canary-shim.ts` and the external `public/lv-kit-runtime.js` static asset; wires startup in `src/index.ts` and runtime/shim contract checks in `scripts/smoke-test.mjs`; adds `tests/wave4-canary-shim.test.ts` (245 lines).
-- **Toolchain upgrade (T-W4-02)**: `siyuan` 1.2.9 → 1.3.0 (single variable) with `pnpm-lock.yaml` synced and `HomePluginLike.i18n` aligned to `Record<string, string>`; other build dependencies, version/tag/sidecar/budget and lv-kit source remain untouched.
-- **Stage A0/B shared base (PR #102 / #106)**: `sync-kit --emit-lock` syncs 42 generated assets and lock entries; updates `lv-storage-layers`, `lv-sync-safe-persist`, `lv-notice-kit` (`compassMainLayout` default `both`), `public/lv-kit-compass.js` (300,102 B), `public/lv-kit-compass-settings.js` (121,535 B) and `public/lv-kit-capture.js` (57,473 B).
-- **Local build (2026-12-30, Windows, v2026.12.62 release prep)**: `dist/index.js` 1,918,281 B (gzip 603,774 B; ratchet 656,642 B / hard 700,000 B), `dist/index.css` 423,202 B, `dist/kernel.js` 44,890 B, `dist/plugin.json` 2,860 B (version 2026.12.62), `package.zip` 2,081,454 B / SHA-256 `955dbade03bce43d37e6c21977341749377ffac4b7867d30481e953b19a96f9c` (local Windows snapshot; tracked `package.zip.sha256` stays at the v2026.12.61 official sidecar until the Linux Release rewrites it, entries=33); home-chunks manifest and generated revs backfilled to 2026.12.62; `pnpm check`, `pnpm build`, `pnpm check:bundle`, full `pnpm test` (360 passed / 1 skipped files, 2631 passed / 1 skipped tests), ecosystem-reliability 81/81, `check-redlines` exit 0, `verify:loader`, `smoke`, `bazaar-release-preflight --tag v2026.12.62` (BAZAAR_PREFLIGHT_OK) and devkit `bazaar-check --version 2026.12.62` (BAZAAR_GATE_OK, issues=0, entries=33) pass
-- **Verification**: `pnpm check`, full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm verify:loader`, `pnpm smoke`, `node scripts/check-redlines.mjs` exit 0, `pnpm test:ecosystem:reliability` 81/81 and bazaar preflight/bazaar-check results are recorded in `docs/CURRENT-STATUS.md` and `CHANGELOG.md`; release artifacts follow the actual `v2026.12.62` tag CI Release.
+- **Mobile 44px tuning (PR #110 / topic#203)**: compacts secondary member filter pills and pinned/member badges with transparent 44px `::after` hit areas; primary buttons/inputs stay ≥44px.
+- **Stage B sync-kit (PR #111, root 30d1624d)**: syncs `.lv-kit.lock.json` (generated=42), `public/lv-kit-compass{-dock,-settings}.js` and `src/libs/ui/lv-ui.{css,ts}` to the lv-kit 44px baseline.
+- **Local build (2026-12-30, Windows, v2026.12.64 release prep)**: `dist/index.js` 1,918,281 B (gzip 603,776 B; ratchet 656,642 B / hard 700,000 B), `dist/index.css` 424,400 B, `dist/kernel.js` 44,890 B, `dist/plugin.json` 2,860 B (version 2026.12.64), `package.zip` 2,082,890 B / SHA-256 `5b5566cc477836255415fb0a3d037f57fc9cca7189645b68c45691ff9e49528c` (local Windows snapshot; tracked `package.zip.sha256` stays at the v2026.12.62 official sidecar until Linux Release writeback, entries=33); home-chunks manifest/revs backfilled to 2026.12.64; `pnpm check` (versions 2026.12.64), `pnpm build`, `pnpm check:bundle` (603,776 ≤ 656,642) pass.
+- **Verification**: `pnpm check`, full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm verify:loader`, `pnpm smoke`, `node scripts/check-redlines.mjs` exit 0, `pnpm test:ecosystem:reliability` 81/81 and bazaar preflight/bazaar-check results are recorded in `docs/CURRENT-STATUS.md` and `CHANGELOG.md`; release artifacts follow the actual `v2026.12.64` tag CI Release.
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.62**: Wave 4 — shared microkernel shim canary (`lv-kit-shim.ts`/`wave4-canary-shim.ts` + external `lv-kit-runtime.js`), `siyuan` 1.2.9→1.3.0, Stage A0/B 42-entry lv-kit sync and 12.62 home-chunks rev backfill; user Markdown, budget JSON and sidecar unchanged.
 - **v2026.12.61**: Wave 3 architecture hardening — `diary-envelope` split into five domain modules (`types`/`transport`/`outbox`/`reconcile`/`events`) with the rowlog bypass shut off; unified attachment limits (10 MB / 20 items / 5 MB vehicle photos) and same-origin PDF preview security; Wave 3 Stage B lv-kit 42 lock entries, deterministic packaging and CalVer mtime no-cross-year fix.
 - **v2026.12.60**: Wave 2 unified base (Stage B lv-kit 36 lock entries / 6 new core primitives), readable `sanitizeLvUserError` redaction for user-facing errors, onboarding step progress/cancel, shared IME/lunar/concurrency primitive wiring and hardcoded color convergence.
 - **v2026.12.57**: typed `DiaryCorruptError` quarantine and isolated settings export, AV `setCell` optimistic-lock conflict dialog, three XSS fixes, fail-closed import pre-backup readback, local `localDateKey` member birthdays, 13 `planned` modules collapsed by default, and Wave 1b shared lv-kit/`check-redlines.mjs`/CI alignment.

@@ -8,10 +8,10 @@
 
 家庭私有资料沉淀 · 成员中心视角 · 客观规则衍生提醒 · 闭环业务办理
 
-**当前版本：v2026.12.62** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
+**当前版本：v2026.12.64** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.62-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.64-blue)](./CHANGELOG.md)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/官网文档-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License: MIT](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -26,19 +26,19 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.62 · Wave 4：微核 shim 金丝雀接入、思源 1.3.0 与 Stage B 共享底座）
+## 🚀 本次更新要点（v2026.12.64 · 移动端 44px 成员胶囊/置顶徽标收紧与 Stage B 共享底座 44px）
 
-> 本版为 2026.12.62 统一发版之管家仓（Wave 4）：接入共享微核 shim 金丝雀（`lv-kit-shim.ts` / `wave4-canary-shim.ts` 与 `public/lv-kit-runtime.js` 外置运行时静态资产，旧全局键按 `host` 契约保留）；单变量升级 `siyuan` 1.2.9 → 1.3.0 并对齐 `Plugin.i18n` 类型；同步 Wave 4 Stage A0/B 共享 `lv-kit`（42 项 lock：罗盘主区默认「都显示」/可分标签、记事页紧凑胶囊与 × 修复、移动磁贴 CSS 回归修复、`lv-notice-kit` 配置字段）并按 2026.12.62 回填 home-chunks rev。不改用户 Markdown、桌面 1440×900 布局、预算 JSON、tracked `package.zip.sha256` 与 tag。
+> 本版为 2026.12.64 统一发版之管家仓：移动端成员筛选胶囊与置顶徽标按「视觉紧凑 + 透明 ::after 44px 热区」收紧；同步根仓 `30d1624d`（lv-kit 44px）的罗盘/胶囊/触钮与 `lv-ui` 托管资产，并回填 2026.12.64 home-chunks rev。不改用户 Markdown、桌面 1440×900 布局、预算 JSON 与 tracked `package.zip.sha256`。
 
-- **微核 shim 金丝雀与外置 runtime（T-W4-01 / PR #103）**：新增 `src/libs/lv-kit-shim.ts`（`createLvKitShim`：共享/独立模式协商、leader lease/epoch 围栏、legacy host 桥接）、`src/libs/wave4-canary-shim.ts` 与 `public/lv-kit-runtime.js` 外置静态资产；`src/index.ts` 完成启动接入，`scripts/smoke-test.mjs` 校验 runtime/shim 契约；新增 `tests/wave4-canary-shim.test.ts`（245 行）。
-- **工具链升级（T-W4-02）**：`siyuan` 1.2.9 → 1.3.0（单变量）并同步 `pnpm-lock.yaml`，`HomePluginLike.i18n` 对齐 `Record<string, string>`；不升其它构建依赖、不改版本/预算/lv-kit 源码。
-- **Stage A0/B 共享底座（PR #102 / #106）**：`sync-kit --emit-lock` 42 项生成资产与 lock 同步；更新 `lv-storage-layers`、`lv-sync-safe-persist`、`lv-notice-kit`（`compassMainLayout` 默认 `both`）与 `public/lv-kit-compass.js`（300,102 B）、`public/lv-kit-compass-settings.js`（121,535 B）、`public/lv-kit-capture.js`（57,473 B）。
-- **本地构建（2026-12-30，Windows，v2026.12.62 发版准备）**：`dist/index.js` 1918281 B（gzip 603774 B，ratchet 上限 656642 B 余 52868 B，hard 700000 B 余 96226 B）、`dist/index.css` 423202 B、`dist/kernel.js` 44890 B、`dist/plugin.json` 2860 B（version 2026.12.62）、`package.zip` 2081454 B / SHA-256 `955dbade03bce43d37e6c21977341749377ffac4b7867d30481e953b19a96f9c`（本地 Windows 快照留档；tracked `package.zip.sha256` 保持 v2026.12.61 官方 sidecar 等 Linux Release 回写，entries=33）；`scripts/home-chunks.manifest.json` 与 `src/core/home-chunks/chunk-revs.generated.ts` 已回填 2026.12.62 chunk rev；`pnpm check` PASS（tsc 双配置 + svelte-check 0 errors / 193 warnings + i18n 3278 keys aligned + `metadata OK: siyuan-home v2026.12.62` + audit 0）、`pnpm build` PASS、`pnpm check:bundle` PASS（603774 ≤ 656642）、全量 `pnpm test` 360 passed / 1 skipped files、2631 passed / 1 skipped tests、`pnpm test:ecosystem:reliability` 81/81、`node scripts/check-redlines.mjs` exit 0、`pnpm verify:loader`、`pnpm smoke`、`bazaar-release-preflight --tag v2026.12.62`（BAZAAR_PREFLIGHT_OK 2081454 B）与 devkit `bazaar-check --version 2026.12.62`（BAZAAR_GATE_OK，issues=0，entries=33）通过
-- **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm verify:loader`、`pnpm smoke`、`node scripts/check-redlines.mjs` exit 0、`pnpm test:ecosystem:reliability` 81/81 与 bazaar preflight/bazaar-check 结果见 `docs/CURRENT-STATUS.md` 与 `CHANGELOG.md`；发布资产以 `v2026.12.62` tag CI Release 为准。
+- **移动端 44px 调优（PR #110 / topic#203）**：成员筛选等次级胶囊与置顶/成员徽标视觉收紧，借透明 `::after` 保留 44px 触控热区；主按钮/输入保持 ≥44px。
+- **Stage B sync-kit（PR #111，根仓 30d1624d）**：`.lv-kit.lock.json`（generated=42）与 `public/lv-kit-compass{-dock,-settings}.js`、`src/libs/ui/lv-ui.{css,ts}` 同步 lv-kit 44px；compass `d699580c…` / compass-dock `3d175846…` / compass-settings `d6c3e4bc…` / lv-ui.css `c8699879…` / lv-ui.ts `c0dca306…`。
+- **本地构建（2026-12-30，Windows，v2026.12.64 发版准备）**：`dist/index.js` 1918281 B（gzip 603776 B，ratchet 上限 656642 B 余 52866 B，hard 700000 B 余 96224 B）、`dist/index.css` 424400 B、`dist/kernel.js` 44890 B、`dist/plugin.json` 2860 B（version 2026.12.64）、`package.zip` 2082890 B / SHA-256 `5b5566cc477836255415fb0a3d037f57fc9cca7189645b68c45691ff9e49528c`（本地 Windows 快照留档；tracked `package.zip.sha256` 保持 v2026.12.62 官方 sidecar 等 Linux Release 回写，entries=33）；`scripts/home-chunks.manifest.json` 与 `src/core/home-chunks/chunk-revs.generated.ts` 已回填 2026.12.64 chunk rev；`pnpm check` PASS（versions 2026.12.64）、`pnpm build` PASS、`pnpm check:bundle` PASS（603776 ≤ 656642）。
+- **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm verify:loader`、`pnpm smoke`、`node scripts/check-redlines.mjs` exit 0、`pnpm test:ecosystem:reliability` 81/81 与 bazaar preflight/bazaar-check 结果见 `docs/CURRENT-STATUS.md` 与 `CHANGELOG.md`；发布资产以 `v2026.12.64` tag CI Release 为准。
 
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
 
+- **v2026.12.62**：Wave 4——接入共享微核 shim 金丝雀（`lv-kit-shim.ts`/`wave4-canary-shim.ts` + 外置 `lv-kit-runtime.js`）；`siyuan` 1.2.9→1.3.0；同步 Stage A0/B 42 项 lv-kit 并回填 12.62 home-chunks rev；不改用户 Markdown、预算 JSON 与 sidecar。
 - **v2026.12.61**：Wave 3 架构治本——`diary-envelope` 拆为 `types`/`transport`/`outbox`/`reconcile`/`events` 五域门面并停用 rowlog 旁路；统一全域附件限额（10 MB/20 个/车辆照片 5 MB）与 PDF 同源预览安全；同步 Wave 3 Stage B lv-kit 42 项锁与确定性打包、CalVer mtime 不跨年修复。
 - **v2026.12.60**：Wave 2 统一底座（Stage B lv-kit 36 项 lock/6 个新 core 原语）、用户可见错误统一 `sanitizeLvUserError` 可读脱敏、引导建库分步进度与取消、共享 IME/农历/并发原语接入与硬编码色值收敛。
 - **v2026.12.57**：日记坏分片 `DiaryCorruptError` 隔离与设置页导出、AV `setCell` 乐观锁冲突弹窗、3 处 XSS 修复、导入前备份 fail-closed 回读、成员生日本地 `localDateKey`、13 个 `planned` 模块默认折叠、Wave 1b 共享 lv-kit/`check-redlines.mjs`/CI 对齐。

@@ -1,3 +1,14 @@
+## v2026.12.64 - 2026-12-30
+
+### 2026.12.64 管家：移动端 44px 成员胶囊/置顶徽标收紧与 Stage B 共享底座 44px
+
+> 承接 `v2026.12.62`。本版为 v2026.12.64 统一发版之管家仓：移动端成员筛选胶囊与置顶/成员徽标视觉收紧并以透明 `::after` 保留 44px 触控热区；同步根仓 `30d1624d`（lv-kit 44px）的罗盘/胶囊/触钮与 `lv-ui` 托管资产，并回填 2026.12.64 home-chunks rev。不改用户 Markdown、桌面 1440×900 布局、预算 JSON 与 tracked `package.zip.sha256`。
+
+- **移动端 44px 调优（PR #110 / topic#203）**：成员筛选胶囊与置顶/成员徽标视觉收紧，借透明 `::after` 保留 44px 触控热区；主按钮/输入保持 ≥44px。
+- **Stage B sync-kit（PR #111，根仓 30d1624d）**：`.lv-kit.lock.json`（generated=42）与 `public/lv-kit-compass{-dock,-settings}.js`、`src/libs/ui/lv-ui.{css,ts}` 同步 lv-kit 44px；`scripts/home-chunks.manifest.json` 与 `src/core/home-chunks/chunk-revs.generated.ts` 回填 2026.12.64 rev。
+- **本地构建（2026-12-30，Windows，v2026.12.64 发版准备）**：`dist/index.js` 1918281 B（gzip 603776 B，ratchet 上限 656642 B 余 52866 B，hard 700000 B 余 96224 B）、`dist/index.css` 424400 B、`dist/kernel.js` 44890 B、`dist/plugin.json` 2860 B（version 2026.12.64）、`package.zip` 2082890 B / SHA-256 `5b5566cc477836255415fb0a3d037f57fc9cca7189645b68c45691ff9e49528c`（本地 Windows 快照留档；tracked `package.zip.sha256` 保持 v2026.12.62 官方 sidecar 等 Linux Release 回写，entries=33）；`pnpm check` PASS（versions 2026.12.64）、`pnpm build` PASS、`pnpm check:bundle` PASS（603776 ≤ 656642）。
+- **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm verify:loader`、`pnpm smoke`、`node scripts/check-redlines.mjs` exit 0、`pnpm test:ecosystem:reliability` 81/81、`bazaar-release-preflight --tag v2026.12.64` 与 devkit `bazaar-check --version 2026.12.64` 结果见 `docs/CURRENT-STATUS.md`；发布资产以 `v2026.12.64` tag CI Release 为准。
+
 ## v2026.12.62 - 2026-12-30
 
 ### 2026.12.62 管家：Wave 4 微核 shim 金丝雀接入、思源 1.3.0 与 Stage B 共享底座

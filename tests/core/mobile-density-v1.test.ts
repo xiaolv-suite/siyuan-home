@@ -74,9 +74,10 @@ describe("topic#151 移动端密度 v1 · 静态门禁", () => {
     });
 
     it("§3.4 管家清单规则齐全：sec-head/todo/quick-add/pinned/capture-sheet 横滚/单行底栏/热区透明外扩", () => {
-        // 顶栏/副题单行省略、胶囊保持 44 实际高度
+        // 顶栏/副题单行省略、成员胶囊 34px 视觉 + 44px 透明外扩（topic#203 · 孙堃 msg#23143）
         expect(block).toMatch(/\.lv-home \.lv-overview \.lv-home-top p\s*\{[^}]*-webkit-line-clamp:\s*1/);
-        expect(block).toMatch(/\.lv-home \.lv-overview \.lv-m-pill\s*\{[^}]*min-width:\s*44px/);
+        expect(block).toMatch(/\.lv-home \.lv-overview \.lv-m-pill\s*\{[^}]*height:\s*var\(--lv-m-chip, 34px\);[^}]*min-height:\s*var\(--lv-m-chip, 34px\) !important;[^}]*min-width:\s*44px/);
+        expect(block).toMatch(/\.lv-home \.lv-overview \.lv-m-pill::after\s*\{[^}]*height:\s*var\(--lv-m-hit, 44px\)/);
         // 区块头单行 + 34 视觉 / 44 外扩
         expect(block).toMatch(/\.lv-home \.lv-overview \.lv-sec-head__actions\s*\{[^}]*flex-wrap:\s*nowrap/);
         expect(block).toMatch(/\.lv-home \.lv-overview \.lv-sec-head \.lv-btn\s*\{[^}]*height:\s*34px;[^}]*min-height:\s*34px !important/);
@@ -181,6 +182,8 @@ async function pageData(page: import("playwright").Page) {
             secBtnAfter: after(".lv-sec-head .lv-btn"),
             secBtnHit: hit(".lv-sec-head .lv-btn"),
             pill: box(".lv-m-pill"),
+            pillAfter: after(".lv-m-pill"),
+            pillHit: hit(".lv-m-pill"),
             qchip: box(".lv-q-chip"),
             qchipAfter: after(".lv-q-chip"),
             qchipHit: hit(".lv-q-chip"),
@@ -235,7 +238,11 @@ describe("topic#151 移动端密度 v1 · 真实计算门禁（Playwright）", (
             expect(m.secBtnAfter!.pseudoH).toBeGreaterThanOrEqual(44);
             expect(m.secBtnAfter!.pseudoW).toBeGreaterThanOrEqual(44);
             expect(m.secBtnHit!.every(Boolean)).toBe(true);
-            expect(m.pill!.h).toBeGreaterThanOrEqual(44);
+            // topic#203 · 孙堃 msg#23143：成员筛选胶囊视觉收到 34px，::after 保留 44px 透明热区
+            expect(m.pill!.h).toBe(34);
+            expect(m.pillAfter!.pseudoH).toBeGreaterThanOrEqual(44);
+            expect(m.pillAfter!.pseudoW).toBeGreaterThanOrEqual(44);
+            expect(m.pillHit!.every(Boolean)).toBe(true);
             expect(m.qchip!.h).toBe(34);
             expect(m.qchipAfter!.pseudoH).toBeGreaterThanOrEqual(44);
             expect(m.qchipAfter!.pseudoW).toBeGreaterThanOrEqual(44);

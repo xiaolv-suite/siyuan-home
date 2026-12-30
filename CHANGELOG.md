@@ -1,3 +1,15 @@
+## v2026.12.67 - 2026-12-31
+
+### 2026.12.67 管家：微核版本注入与 runtime 去重、设置台 a11y 与 home-chunks rev 回填
+
+> 承接 `v2026.12.66`。本版为 v2026.12.67 统一发版之管家仓：同步根仓 `794fb398`（12.67-A 真实版本注入 Doctor/关于页 + 微核 runtime 注入去重；12.67-B 设置台与 Doctor 区 a11y 修复；experience-gate 44px 伪元素热区静态门禁修复）；Stage B 同步 `public/lv-kit-compass-settings.js`、`public/lv-kit-compass.js`、`.lv-kit.lock.json` 与 vendored 微核 shim/runtime，并回填 2026.12.67 home-chunks rev。不改用户 Markdown、桌面 1440×900 布局、预算 JSON 与 tracked `package.zip.sha256`。
+
+- **Stage B sync-kit（PR #122，根仓 `794fb398`）**：`.lv-kit.lock.json`（generated=42）同步 `public/lv-kit-compass-settings.js`（130,844 B raw / 40,400 B gzip，SHA-256 `de9a25c7683bc06607ab595986280ab8ffdfbedff546396cb7f229bf82b7d28d`，含 12.67-A 版本解析与 12.67-B 设置台/Doctor a11y）与 `public/lv-kit-compass.js`（301,547 B，SHA-256 `de6f3fdcfc1d16c49ad57dce82a85e8abffe2880a3e1cb0d99568c8d7586ba01`），并同步 `tests/ecosystem-reliability.test.cjs`。
+- **微核版本注入与注入去重（12.67-A / root #50）**：更新 vendored `src/libs/lv-kit-shim.ts`（`Symbol.for("xiaolv.kit.version")` 真实版本发布、轻壳可读）与 `src/libs/wave4-canary-shim.ts`（DOM `script#lv-kit-runtime-script` + 宿主 Symbol Promise 单例去重，8 并发仅 1 script）；更新 `public/lv-kit-runtime.js`（11,839 B raw / 3,823 B gzip，SHA-256 `2f1c60c652b220b58bbb096376e09d95926b234968cd523862c787dbc272d7d4`）；`tests/wave4-canary-shim.test.ts` runtime SHA/bytes 常量同步实测。
+- **设置台 a11y 与门禁（root #48/#49/#51）**：设置台与 Doctor 区补齐 ARIA label 与 WCAG AA 语义颜色 token（随 `lv-kit-compass-settings.js` 同步）；根仓 experience-gate 修复 44px 伪元素热区静态误报并接入 root-governance CI（不改插件运行时代码）。
+- **版本与文档**：`package.json`、`plugin.json`、`src/core/ecosystem-integration.ts` / `launchpad-controller.ts` / `vault-adapter.ts` 版本回退常量、`scripts/home-chunks.manifest.json`、`src/core/home-chunks/chunk-revs.generated.ts`、中英文 README、`CHANGELOG.md`、`docs/CURRENT-STATUS.md` 与 `release-notes-draft.md` 同步 `2026.12.67`；README 仅最新 `v2026.12.67` 直显，`v2026.12.66` 及历史移入唯一折叠区。
+- **验证口径**：`pnpm check`（metadata 2026.12.67）、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm verify:loader`、`pnpm smoke` 由 PR CI 复核；制品体积与散列以 `v2026.12.67` tag CI Release 实际资产为准（本轮不改预算 JSON、基线或 sidecar，不预写未发布散列）。
+
 ## v2026.12.66 - 2026-12-30
 
 ### 2026.12.66 管家：axe-core 无障碍门禁、Stage B 罗盘设置 Doctor 反馈闭环与 home-chunks rev 回填

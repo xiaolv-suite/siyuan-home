@@ -8,12 +8,12 @@
 
 家庭私有资料沉淀 · 成员中心视角 · 客观规则衍生提醒 · 闭环业务办理
 
-**当前版本：v2026.12.66** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
+**当前版本：v2026.12.67** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
 
 **MCP 接入**：[小驴生态 7 仓 MCP 统一规范与双语接入指南](https://github.com/xiaolv-suite/xiaolv-ecosystem-workspace/blob/master/docs/MCP-GUIDE.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.66-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.67-blue)](./CHANGELOG.md)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/官网文档-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License: MIT](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -28,16 +28,18 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.66 · axe-core 无障碍门禁、Stage B Doctor 反馈闭环与 home-chunks rev 回填）
+## 🚀 本次更新要点（v2026.12.67 · 微核版本注入与 runtime 去重、设置台 a11y 与 home-chunks rev 回填）
 
-> 本版为 2026.12.66 统一发版之管家仓：接入 `axe-core@^4.14.1` 无障碍门禁（真实挂载 TabPanel 与 Settings，桌面 1440×900 / 移动 390×844 × 浅/深共 16 场景，critical/serious=0）并修复提醒卡隐藏 swipe 操作区 `inert` 与成员卡可访问名称；同步根仓 `88387c20`（PR #45 / T-W4-08）Stage B 的 `public/lv-kit-compass-settings.js`（8 仓 SLA 反馈闭环与 390×844 适配），并回填 2026.12.66 home-chunks rev。不改用户 Markdown、桌面 1440×900 布局、预算 JSON 与 tracked `package.zip.sha256`。
+> 本版为 2026.12.67 统一发版之管家仓：同步根仓 `794fb398`（12.67-A 真实版本注入 Doctor/关于页 + 微核 runtime 注入去重；12.67-B 设置台与 Doctor 区 a11y 修复；experience-gate 44px 伪元素热区静态门禁修复）；Stage B 同步 `public/lv-kit-compass-settings.js`（130,844 B raw / 40,400 B gzip）、`public/lv-kit-compass.js`、`.lv-kit.lock.json` 与 vendored `lv-kit-shim.ts` / `wave4-canary-shim.ts`、`public/lv-kit-runtime.js`（11,839 B raw / 3,823 B gzip），并回填 2026.12.67 home-chunks rev。不改用户 Markdown、桌面 1440×900 布局、预算 JSON 与 tracked `package.zip.sha256`。
 
-- **axe-core 无障碍门禁（PR #118 / W5-A2）**：`package.json` 增 `devDependencies.axe-core: ^4.14.1`；新增 `tests/core/w5-axe-a11y.test.ts` 加载生产样式、真实挂载 TabPanel（首页总览/提醒/成员）与 Settings，桌面 1440×900 与移动 390×844 × 浅/深共 16 场景注入本地 axe-core，critical/serious 必须为 0 且禁止 skip 兜底；修复 `src/panels/screens/reminder-card.svelte` 隐藏 swipe 操作区补 `inert`，`member-card.svelte` 详情按钮移除与可见文本不一致的 `aria-label`（保留 `aria-expanded`）。
-- **Stage B sync-kit（PR #119，根仓 `88387c20`）**：`.lv-kit.lock.json`（generated=42）与 `public/lv-kit-compass-settings.js` 同步 T-W4-08 新 chunk（129,884 B raw / 40,170 B gzip，SHA-256 `1e2f4ff6…`）：8 仓 SLA 映射、4 类 Bug 模板直达、URL 控长 ≤3800、白名单 Fail-Closed、0-Key/0-正文脱敏、390×844 反馈行纵向铺满与 axe 对比度修复；`scripts/home-chunks.manifest.json` 与 `src/core/home-chunks/chunk-revs.generated.ts` 回填 2026.12.66 rev。
-- **验证口径**：`pnpm check`（metadata 2026.12.66）、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm verify:loader`、`pnpm smoke` 由 PR CI 复核；制品体积与散列以 `v2026.12.66` tag CI Release 实际资产为准（本轮不改预算 JSON、基线或 sidecar，不预写未发布散列）。
+- **Stage B sync-kit（PR #122，根仓 `794fb398`）**：`.lv-kit.lock.json`（generated=42）同步 `public/lv-kit-compass-settings.js`（130,844 B raw / 40,400 B gzip，SHA-256 `de9a25c7…`，含 12.67-A 版本解析与 12.67-B 设置台/Doctor a11y）与 `public/lv-kit-compass.js`（301,547 B，SHA-256 `de6f3fdc…`），并同步 `tests/ecosystem-reliability.test.cjs`；`scripts/home-chunks.manifest.json` 与 `src/core/home-chunks/chunk-revs.generated.ts` 回填 2026.12.67 rev。
+- **微核版本注入与注入去重（12.67-A / root #50）**：更新 vendored `src/libs/lv-kit-shim.ts`（`Symbol.for("xiaolv.kit.version")` 真实版本发布、轻壳可读）与 `src/libs/wave4-canary-shim.ts`（DOM `script#lv-kit-runtime-script` + 宿主 Symbol Promise 单例去重，8 并发仅 1 script）；更新 `public/lv-kit-runtime.js`（11,839 B raw / 3,823 B gzip，SHA-256 `2f1c60c6…`）；`tests/wave4-canary-shim.test.ts` runtime SHA/bytes 常量同步实测。
+- **设置台 a11y 与门禁（root #48/#49/#51）**：设置台与 Doctor 区补齐 ARIA label 与 WCAG AA 语义颜色 token（随 `lv-kit-compass-settings.js` 同步）；根仓 experience-gate 修复 44px 伪元素热区静态误报并接入 root-governance CI（不改插件运行时代码）。
+- **验证口径**：`pnpm check`（metadata 2026.12.67）、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm verify:loader`、`pnpm smoke` 由 PR CI 复核；制品体积与散列以 `v2026.12.67` tag CI Release 实际资产为准（本轮不改预算 JSON、基线或 sidecar，不预写未发布散列）。
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
 
+- **v2026.12.66**：axe-core 无障碍门禁、Stage B Doctor 反馈闭环、home-chunks rev 回填与移动端成员胶囊修复（PR #118/#119）。
 - **v2026.12.65**：移动端成员胶囊 32px 残存修复、README MCP 互链与 Stage B compass 动作坞顺序修复（PR #114/#115）。
 - **v2026.12.64**：移动端 44px 成员胶囊/置顶徽标收紧、Stage B lv-kit 44px 同步与 2026.12.64 home-chunks rev 回填（PR #110/#111）。
 - **v2026.12.62**：Wave 4——接入共享微核 shim 金丝雀（`lv-kit-shim.ts`/`wave4-canary-shim.ts` + 外置 `lv-kit-runtime.js`）；`siyuan` 1.2.9→1.3.0；同步 Stage A0/B 42 项 lv-kit 并回填 12.62 home-chunks rev；不改用户 Markdown、预算 JSON 与 sidecar。

@@ -1,6 +1,6 @@
 # v2026.12.68 · 小驴管家：分包导出全局泄漏修复、Doctor 结果卡片对比度与 Stage B sync-kit（发版说明草稿）
 
-> **说明（2026-12-31）**：本节为 v2026.12.68 发版准备记录（未发布）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.67 及更早发布记录保留在下文。
+> **说明（2026-12-31）**：本节为 v2026.12.68 发布记录（已发布 GitHub Release，release id `504530790`，published `2026-12-30T21:18:21Z`）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.67 及更早发布记录保留在下文。
 
 ## 本版摘要
 
@@ -8,7 +8,8 @@
 - **home 懒分包去全局泄漏（PR #125 / W5-B3）**：`scripts/build-home-chunks.mjs` 外层 IIFE 包裹 5 个 home 懒分包，删除导出变量全局泄漏；重生成 `public/home-*.js` 与 manifest/revs。
 - **Doctor 结果卡片对比度（root #53）**：浅色 `--lv-lp-text-sub` #475569、`--lv-lp-warn` #92400e，状态胶囊与摘要/详情/结论行走语义 token。
 - **非全局噪音清理（root #54）**：lv-notice-kit 顶栏哨兵 `__LV_NONE__` → `lv-topbar-display-none`、`__LV_ABSENT__` → `lv-topbar-pinned-absent`。
-- 本地验证与构建由 PR CI 复核，产物与散列以 `v2026.12.68` tag CI Release 为准；tracked `package.zip.sha256` 保持 v2026.12.67 官方 sidecar 等 Linux Release 回写。
+- 发布资产：GitHub Release `v2026.12.68` Linux CI `package.zip` 2109112 B / SHA-256 `1ccea3f73c547d8bcbaaf53282e823da23b9a3299175037bee561f01b5f06045`（本地 Windows 快照 2086287 B / SHA-256 `4f9d11230134c88f326703b3d7ee15ec55c1d42f56dbdd9192d2f65e829e7a63`，字节数差 22825 B、散列不同，以 Release 为准）；`package.zip.sha256` 78 B asset digest `a73250646a8222a4fe21c539f5bc5f9c3094071ed8cb74d630a580c0c7b0bc2f`，已按 Release 实际资产回写；`release-provenance.json` 8268 B / SHA-256 `f86a18f2beaf53e0cb2c3bb3d6b4b23274bde5a74aff1bd5cdf3446e45f5c41e`。
+- 本地验证与构建由 PR CI 复核，发布资产以 `v2026.12.68` tag CI Release 为准。
 
 # v2026.12.67 · 小驴管家：微核版本注入与 runtime 去重、设置台 a11y 与 home-chunks rev 回填（发版说明草稿）
 

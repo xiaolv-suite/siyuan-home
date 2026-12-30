@@ -1,8 +1,9 @@
 # 当前开发状态（唯一短摘要）
 
-> **2026-12-31 发版准备口径（v2026.12.68，未发布）**：12.68 管家仓——同步根仓 `526bf5dc`（W5-B3 P0 8 个 kit 分包外层 IIFE 去全局泄漏 + #53 Doctor 结果卡片对比度 + lv-notice-kit 哨兵改名；Stage B PR #126）；合入 home 懒分包去全局泄漏修复（PR #125：5 个 `public/home-*.js` 外层 IIFE 包裹）；home-chunks rev 回填 2026.12.68。不改用户 Markdown、桌面 1440×900 布局、预算 JSON 与 tracked `package.zip.sha256`（保持 v2026.12.67 官方资产回写值）。
-- 本地构建（2026-12-31，Windows，v2026.12.68 发版准备）：`dist/index.js` 1920098 B（gzip 604379 B，ratchet 656642 B / hard 700000 B）、`dist/index.css` 424436 B、`dist/kernel.js` 44890 B、`dist/plugin.json` 2860 B（version 2026.12.68）、`package.zip` 2086287 B / SHA-256 `4f9d11230134c88f326703b3d7ee15ec55c1d42f56dbdd9192d2f65e829e7a63`（本地 Windows 快照；tracked `package.zip.sha256` 保持 v2026.12.67 官方 sidecar 等 Linux Release 回写）。
-- 版本与验证：`package.json` / `plugin.json` / 源码版本回退常量 / home-chunks manifest+rev / 中英文 README / `release-notes-draft.md` 同步 `2026.12.68`；`pnpm check`（metadata 2026.12.68）、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm verify:loader`、`pnpm smoke` 由 PR CI 复核；制品与散列以 `v2026.12.68` tag CI Release 实际资产为准（本轮不改预算/基线/sidecar，不预写未发布散列）。
+> **2026-12-31 发布口径（v2026.12.68，已发布 GitHub Release id `504530790`）**：12.68 管家仓——同步根仓 `526bf5dc`（W5-B3 P0 8 个 kit 分包外层 IIFE 去全局泄漏 + #53 Doctor 结果卡片对比度 + lv-notice-kit 哨兵改名；Stage B PR #126）；合入 home 懒分包去全局泄漏修复（PR #125：5 个 `public/home-*.js` 外层 IIFE 包裹）；home-chunks rev 回填 2026.12.68。不改用户 Markdown、桌面 1440×900 布局、预算 JSON 与 tracked `package.zip.sha256`（已按 Release 实际资产回写）。
+- Release 实际构建（2026-12-31，GitHub Actions Linux，Release id `504530790`，published `2026-12-30T21:18:21Z`）：`package.zip` **2109112 B** / SHA-256 `1ccea3f73c547d8bcbaaf53282e823da23b9a3299175037bee561f01b5f06045`（`v2026.12.68` tag CI 实测，已回写 `package.zip.sha256`；Release 资产 `package.zip.sha256` 78 B / digest `a73250646a8222a4fe21c539f5bc5f9c3094071ed8cb74d630a580c0c7b0bc2f`；本地 Windows 快照 2086287 B / SHA-256 `4f9d11230134c88f326703b3d7ee15ec55c1d42f56dbdd9192d2f65e829e7a63`，字节数差 22825 B、散列不同，以实际 Release 资产为准）；`release-provenance.json` 8268 B / SHA-256 `f86a18f2beaf53e0cb2c3bb3d6b4b23274bde5a74aff1bd5cdf3446e45f5c41e`。
+- 本地构建（2026-12-31，Windows，v2026.12.68 发版准备）：`dist/index.js` 1920098 B（gzip 604379 B，ratchet 656642 B / hard 700000 B）、`dist/index.css` 424436 B、`dist/kernel.js` 44890 B、`dist/plugin.json` 2860 B（version 2026.12.68）、`package.zip` 2086287 B / SHA-256 `4f9d11230134c88f326703b3d7ee15ec55c1d42f56dbdd9192d2f65e829e7a63`（本地 Windows 快照；`package.zip.sha256` 已按 Release 实际资产回写）。
+- 版本与验证：`package.json` / `plugin.json` / 源码版本回退常量 / home-chunks manifest+rev / 中英文 README / `release-notes-draft.md` 同步 `2026.12.68`；`pnpm check`（metadata 2026.12.68）、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm verify:loader`、`pnpm smoke` 由 PR CI 复核；发布资产以 `v2026.12.68` tag CI Release 实际资产为准。
 
 > **2026-12-31 发布口径（v2026.12.67，已发布 GitHub Release id `504360177`）**：12.67 管家仓——同步根仓 `794fb398`（12.67-A 真实版本注入 + 微核 runtime 注入去重、12.67-B 设置台/Doctor a11y 修复、experience-gate 44px 伪元素热区门禁修复；Stage B PR #122）；home-chunks rev 回填 2026.12.67。不改用户 Markdown、桌面 1440×900 布局、预算 JSON 与 tracked `package.zip.sha256`（已按 Release 实际资产回写）。
 - Release 实际构建（2026-12-31，GitHub Actions Linux，Release id `504360177`，published `2026-12-30T18:35:00Z`）：`package.zip` **2107863 B** / SHA-256 `6aebb1387cf94c0f2a60ec53d2bcff3679ffda7169b08df9039b26e00ec51997`（`v2026.12.67` tag CI 实测，已回写 `package.zip.sha256`；Release 资产 `package.zip.sha256` 78 B / digest `d2274f26d611e4eb47ce7f98673c0e2a1a49786c5c7fff9b9c56080307bc0982`；本地 Windows 快照未单独记录，以实际 Release 资产为准）；`release-provenance.json` 8268 B / SHA-256 `afa6a6cdac8f199f9c5cedfab32e684f8c3b57877025cdbd3b0230336e3c6f4c`。
@@ -62,6 +63,12 @@
 
 - 当前开放待办只在本文件维护；历史 TODO/ROADMAP/backlog 池已移至 [docs/archive/README.md](archive/README.md)，原路径（除特殊说明外）保留短指针。
 - 归档注记：旧 TODO 池（原 966 未勾）与 ROADMAP 历史快照仅作追溯，不重复排期；开放待办只在 docs/CURRENT-STATUS.md 维护。
+
+## 当前发布版本（2026.12.68，已发布 GitHub Release id `504530790`）
+
+- 2026.12.68 管家：同步根仓 `526bf5dc`（W5-B3 P0 8 个 kit 分包外层 IIFE 去全局泄漏 + #53 Doctor 结果卡片对比度 + lv-notice-kit 哨兵改名；Stage B PR #126），合入 home 懒分包去全局泄漏修复（PR #125），home-chunks rev 回填 2026.12.68。
+- Release 实际构建（2026-12-31，GitHub Actions Linux，Release id `504530790`，published `2026-12-30T21:18:21Z`）：`package.zip` **2109112 B** / SHA-256 `1ccea3f73c547d8bcbaaf53282e823da23b9a3299175037bee561f01b5f06045`（`v2026.12.68` tag CI 实测，已回写 `package.zip.sha256`；Release 资产 `package.zip.sha256` 78 B / digest `a73250646a8222a4fe21c539f5bc5f9c3094071ed8cb74d630a580c0c7b0bc2f`；本地 Windows 快照 2086287 B / SHA-256 `4f9d11230134c88f326703b3d7ee15ec55c1d42f56dbdd9192d2f65e829e7a63`，字节数差 22825 B、散列不同，以实际 Release 资产为准）；`release-provenance.json` 8268 B / SHA-256 `f86a18f2beaf53e0cb2c3bb3d6b4b23274bde5a74aff1bd5cdf3446e45f5c41e`。
+- 本地验证（2026-12-31）：`pnpm check`、`pnpm build`、`pnpm check:bundle`、全量 `pnpm test`、`pnpm verify:loader`、`pnpm smoke`、`pnpm test:ecosystem:reliability` 由 PR CI 复核；最终发行资产以 `v2026.12.68` tag CI Release 为准。
 
 ## 当前发布版本（2026.12.67，已发布 GitHub Release id `504360177`）
 

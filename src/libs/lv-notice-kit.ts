@@ -277,6 +277,8 @@ export interface LvQuickWorkspaceConfig {
     quickNoteAttachMode?: "assets" | "local-link";
     diaryZoneDefaultFolded?: boolean;
     diaryZoneHeadingLevel?: 3 | 4;
+    /** 罗盘主区「插件磁贴 / 快捷动作坞」显示方式：both=都显示（默认），tabs=分标签显示 */
+    compassMainLayout?: "both" | "tabs";
 }
 
 export interface LvPluginBackupPayload {
@@ -6213,7 +6215,7 @@ export function createScopedShowMessage(defaultSource: string) {
 
 const QUICK_WORKSPACE_CONF_KEY = "lv_launchpad_quick_workspace_conf";
 const DEFAULT_LIFELOG_CATEGORIES = ["日记", "工作", "家庭", "思考", "记录"];
-let memoryQuickWorkspaceConfig: LvQuickWorkspaceConfig = { lifeLogCategories: DEFAULT_LIFELOG_CATEGORIES };
+let memoryQuickWorkspaceConfig: LvQuickWorkspaceConfig = { lifeLogCategories: DEFAULT_LIFELOG_CATEGORIES, compassMainLayout: "both" };
 
 export function getQuickWorkspaceConfig(): LvQuickWorkspaceConfig {
     const ls = getSafeLocalStorage();
@@ -6234,6 +6236,7 @@ export function getQuickWorkspaceConfig(): LvQuickWorkspaceConfig {
                 quickNoteAttachMode: data.quickNoteAttachMode === "local-link" ? "local-link" : "assets",
                 diaryZoneDefaultFolded: data.diaryZoneDefaultFolded !== undefined ? Boolean(data.diaryZoneDefaultFolded) : undefined,
                 diaryZoneHeadingLevel: data.diaryZoneHeadingLevel === 3 ? 3 : (data.diaryZoneHeadingLevel === 4 ? 4 : undefined),
+                compassMainLayout: data.compassMainLayout === "tabs" ? "tabs" : "both",
             };
         }
     } catch { /* ignore */ }

@@ -1,14 +1,15 @@
 # v2026.12.62 · 小驴管家：Wave 4 微核 shim 金丝雀接入、思源 1.3.0 与 Stage B 共享底座（发版说明草稿）
 
-> **说明（2026-12-30）**：本节为 v2026.12.62 发版准备记录（未发布）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.61 及更早发布记录保留在下文。
+> **说明（2026-12-30）**：本节为 v2026.12.62 发布记录（已发布 GitHub Release，release id `503383966`，published `2026-12-30T03:40:27Z`）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.61 及更早发布记录保留在下文。
 
 ## 本版摘要
 
 - **T-W4-01 微核 shim 金丝雀**：新增 `lv-kit-shim.ts`（共享/独立协商、leader lease/epoch 围栏、legacy host 桥接）、`wave4-canary-shim.ts` 与 `public/lv-kit-runtime.js` 外置运行时静态资产，并接入启动与 smoke 契约。
 - **T-W4-02 工具链升级**：`siyuan` 1.2.9 → 1.3.0 单变量升级、锁文件同步、`HomePluginLike.i18n` 对齐 `Record<string, string>`。
 - **Stage A0/B 共享底座**：`sync-kit --emit-lock` 42 项 lock 同步，罗盘主区默认都显示/可分标签、记事页紧凑胶囊与 × 修复、移动磁贴 CSS 回归修复、通知底座 `compassMainLayout`。
-- 保持 `readme.default=README.md`、单 `<details>` 折叠历史；不改用户 Markdown、桌面 1440×900 布局、预算 JSON、tracked `package.zip.sha256` 与 tag。
-- 本地验证与构建实测见 `docs/CURRENT-STATUS.md` 与 `CHANGELOG.md` 顶部；发布资产以 `v2026.12.62` tag CI Release 为准。
+- 保持 `readme.default=README.md`、单 `<details>` 折叠历史；不改用户 Markdown、桌面 1440×900 布局、预算 JSON 与 lv-kit 托管文件。
+- 发布资产：GitHub Release `v2026.12.62` Linux CI `package.zip` 2103700 B / SHA-256 `e4f145aff4499ad5cbda3f60c2fb3d4307ccba0aa387a725bf4908285133f74e`（本地 Windows 快照 2081454 B / `955dbade…`，以 Release 为准）；`package.zip.sha256` 78 B asset digest `4e7132e5d06399fb54925bc4e8cb8d9e835abc90639bc85db8734476667c20f3`，已按 Release 实际资产回写；`release-provenance.json` 8268 B / SHA-256 `61b49270bbdb3b8886b15b05f8e7c6a15e5af514982ce921ee5fd9cb6fcb2fae`。
+- 本地验证与构建实测见 `docs/CURRENT-STATUS.md` 与 `CHANGELOG.md` 顶部。
 
 # v2026.12.61 · 小驴管家：Wave 3 diary-envelope 五域拆分、附件与 PDF 安全、Stage B 与确定性打包（发版说明草稿）
 

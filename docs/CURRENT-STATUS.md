@@ -1,5 +1,8 @@
 # 当前开发状态（唯一短摘要）
 
+> **2026-12-30 发版准备口径（v2026.12.66，未发布）**：12.66 管家仓——axe-core 无障碍门禁（PR #118：16 场景 1440×900/390×844 浅深，critical/serious=0，修 reminder-card 隐藏 swipe 区 `inert` 与 member-card 可访问名称）；同步根仓 `88387c20`（PR #45 / T-W4-08）Stage B 的 `public/lv-kit-compass-settings.js` 与 lock（PR #119）；home-chunks rev 回填 2026.12.66。不改用户 Markdown、桌面 1440×900 布局、预算 JSON 与 tracked `package.zip.sha256`（保持 v2026.12.65 官方资产回写值）。
+- 版本与验证：`package.json` / `plugin.json` / 源码版本回退常量同步 `2026.12.66`；`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm verify:loader`、`pnpm smoke` 由 PR CI 复核；制品体积与散列以 `v2026.12.66` tag CI Release 实际资产为准（本轮不改预算/基线/sidecar，不预写未发布本地构建散列）。
+
 > **2026-12-30 发布口径（v2026.12.65，已发布 GitHub Release id `503818786`）**：12.65 管家仓——面板弹窗内移动端成员胶囊残存修复（PR #114：视觉 32px + 透明 44px 热区、gap 8 / padding 2+14、无新增 !important 585/585）+ README 中英文 MCP 互链；同步根仓 `11d555b8`（PR #43）Stage B 的 `public/lv-kit-compass.js` 与 lock（PR #115，动作坞恢复到磁贴上方）；home-chunks rev 回填 2026.12.65。不改用户 Markdown、桌面 1440×900 布局、预算 JSON 与 `package.zip.sha256`（已按 Release 实际资产回写）。本地验证/构建实测见 `CHANGELOG.md` 顶部与下文。
 
 - Release 实际构建（2026-12-30，GitHub Actions Linux，Release id `503818786`，published `2026-12-30T11:18:14Z`）：`package.zip` **2104300 B** / SHA-256 `3740f30dd3471060768291f67764518eb7c988463a24aaefbc3e2838525f8002`（`v2026.12.65` tag CI 实测，已回写 `package.zip.sha256`；Release 资产 `package.zip.sha256` 78 B / digest `74c76dca2fe94f9df8e2c5d0af27dedf5bfc669d51727eb498b2f9fd8a9e50b9`；本地 Windows 2026.12.65 快照 2082214 B，字节不同，以实际 Release 资产为准）；`release-provenance.json` 8268 B / SHA-256 `f267961bcdeab5bbb619fc4dc0c690d8f9d016dc70f1ef18d53032933317b045`。

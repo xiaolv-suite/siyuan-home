@@ -1,3 +1,14 @@
+## v2026.12.66 - 2026-12-30
+
+### 2026.12.66 管家：axe-core 无障碍门禁、Stage B 罗盘设置 Doctor 反馈闭环与 home-chunks rev 回填
+
+> 承接 `v2026.12.65`。本版为 v2026.12.66 统一发版之管家仓：接入 `axe-core@^4.14.1` 无障碍门禁（真实挂载 TabPanel 与 Settings，桌面 1440×900 与移动 390×844 × 浅/深共 16 场景，critical/serious=0）并修复提醒卡隐藏 swipe 操作区 `inert` 与成员卡可访问名称；同步根仓 `88387c20`（PR #45 / T-W4-08）Stage B 的 `public/lv-kit-compass-settings.js`（8 仓 SLA 反馈闭环、390×844 移动适配与对比度修复），并回填 2026.12.66 home-chunks rev。不改用户 Markdown、桌面 1440×900 布局、预算 JSON 与 tracked `package.zip.sha256`。
+
+- **axe-core 无障碍门禁（PR #118 / W5-A2）**：`package.json` 增 `devDependencies.axe-core: ^4.14.1`（锁文件同步）；新增 `tests/core/w5-axe-a11y.test.ts` 以 Vite + Svelte 真实挂载 TabPanel（首页总览/提醒/成员）与 Settings，加载生产 `src/index.scss`，覆盖桌面 1440×900 与移动 390×844 × 浅/深共 16 场景，注入本地 axe-core，critical/serious 必须为 0 且禁止 skip 兜底；修复 `reminder-card.svelte` 隐藏 swipe 操作区补 `inert`（避免 aria-hidden 内可聚焦）与 `member-card.svelte` 详情按钮移除与可见文本不一致的 `aria-label`（保留 `aria-expanded`）。
+- **Stage B sync-kit（PR #119，根仓 `88387c20`）**：`.lv-kit.lock.json`（generated=42）与 `public/lv-kit-compass-settings.js` 同步 T-W4-08 新 chunk（129,884 B raw / 40,170 B gzip，SHA-256 `1e2f4ff6f63d303b6d23d59dd1e4b7fad57e3c8a2b3248b0a0d421bc6dfe25dc`）：8 仓 SLA 映射与 Bug 模板直达、URL 控长 ≤3800、白名单 Fail-Closed、0-Key/0-正文脱敏、390×844 反馈行纵向铺满与 axe 对比度修复；`scripts/home-chunks.manifest.json` 与 `src/core/home-chunks/chunk-revs.generated.ts` 回填 2026.12.66 rev。
+- **版本与文档**：`package.json`、`plugin.json`、`src/core/ecosystem-integration.ts` / `launchpad-controller.ts` / `vault-adapter.ts` 版本回退常量、中英文 README、`CHANGELOG.md`、`docs/CURRENT-STATUS.md` 与 `release-notes-draft.md` 同步 `2026.12.66`；README 仅最新 `v2026.12.66` 直显，`v2026.12.65` 及历史移入唯一折叠区。
+- **验证口径**：`pnpm check`（metadata 2026.12.66）、全量 `pnpm test`（含 `tests/core/w5-axe-a11y.test.ts` 16 场景）、`pnpm build`、`pnpm check:bundle`、`pnpm verify:loader`、`pnpm smoke` 由 PR CI 复核；制品体积与散列以 `v2026.12.66` tag CI Release 实际资产为准（本轮不改预算 JSON、基线或 tracked sidecar，不预写未发布散列）。
+
 ## v2026.12.65 - 2026-12-30
 
 ### 2026.12.65 管家：面板弹窗内移动端成员胶囊 32px 紧凑化、README MCP 互链与 Stage B 动作坞顺序修复

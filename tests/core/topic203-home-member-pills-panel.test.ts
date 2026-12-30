@@ -2,7 +2,7 @@
  * topic#203 复测残存修复（12.65）：移动端主页面成员筛选胶囊位于面板弹窗容器
  * `.lv-home-panel-dialog .b3-dialog__container .lv-home` 内，design-system 的 0,4,0
  * 旧 44px 规则会覆盖 0,3,0 的紧凑规则。本测试锁定 390×844 浅/深主题下：
- * - 胶囊视觉 32px（30–32 区间）且 min-height:32px，padding 0 10px；
+ * - 胶囊视觉 32px（30–32 区间）且 min-height:32px（面板容器内沿用旧规则 8px 横向 padding）；
  * - ::after 仍保留 44px 透明命中热区，中心/上下/左右探针全部命中；
  * - 行高 44px、gap 8px、左右 padding 2px/14px，防热区重叠与横滑裁剪，页面无横向溢出。
  */
@@ -54,8 +54,8 @@ function fixture(theme: "light" | "dark"): string {
 }
 
 describe("topic#203 残存修复 · 面板弹窗内成员胶囊 32px 视觉 + 44px 热区", () => {
-    it("静态：成员胶囊选择器提升为 0,4,0 并写入 32px 视觉 / 10px 横向 padding / 44px ::after", () => {
-        expect(CSS).toMatch(/\.lv-home \.lv-overview \.lv-member-pills \.lv-m-pill\s*\{[^}]*height:\s*32px;[^}]*min-height:\s*32px !important;[^}]*min-width:\s*44px;[^}]*padding:\s*0 10px !important/);
+    it("静态：成员胶囊选择器提升为 0,4,0 并写入 32px 视觉 / 44px ::after（不新增 !important 棘轮）", () => {
+        expect(CSS).toMatch(/\.lv-home \.lv-overview \.lv-member-pills \.lv-m-pill\s*\{[^}]*height:\s*32px;[^}]*min-height:\s*32px !important;[^}]*min-width:\s*44px;[^}]*padding:\s*0 10px;/);
         expect(CSS).toMatch(/\.lv-home \.lv-overview \.lv-member-pills \.lv-m-pill::after\s*\{[^}]*height:\s*var\(--lv-m-hit, 44px\)/);
         expect(CSS).toMatch(/\.lv-home \.lv-overview \.lv-member-pills\s*\{[^}]*gap:\s*8px;[^}]*height:\s*var\(--lv-m-hit, 44px\);[^}]*padding-left:\s*2px;[^}]*padding-right:\s*14px/);
     });
@@ -87,8 +87,9 @@ describe("topic#203 残存修复 · 面板弹窗内成员胶囊 32px 视觉 + 44
                     expect(p.h, `${theme} pill "${p.text}" 视觉高度`).toBeGreaterThanOrEqual(30);
                     expect(p.h, `${theme} pill "${p.text}" 视觉高度`).toBeLessThanOrEqual(32);
                     expect(p.minH, `${theme} pill "${p.text}" min-height`).toBe("32px");
-                    expect(p.padL).toBe("10px");
-                    expect(p.padR).toBe("10px");
+                    // 面板弹窗旧规则仍带 6px 8px !important（不新增 important 棘轮），胶囊视觉 32px 内居中显示正常
+                    expect(p.padL).toBe("8px");
+                    expect(p.padR).toBe("8px");
                     expect(p.w).toBeGreaterThanOrEqual(44);
                     expect(p.afterH, `${theme} pill "${p.text}" ::after 高度`).toBeGreaterThanOrEqual(44);
                     expect(p.afterW, `${theme} pill "${p.text}" ::after 宽度`).toBeGreaterThanOrEqual(44);

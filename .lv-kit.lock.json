@@ -11,7 +11,7 @@
     "public/lv-kit-capture.js": "sha256:8e865a27a6f44e5152feabd02f0041518020959e2847f332b36d5e6a5059c9fe",
     "public/lv-kit-compass-dock.js": "sha256:3d17584665607c5090c2ba226218eefd898335eef373eeb9be11cbe65b682c69",
     "public/lv-kit-compass-settings.js": "sha256:d6c3e4bc95ed97c6786d020a6cdae76a53ca931aaaa3e0051438db622f16ed6e",
-    "public/lv-kit-compass.js": "sha256:d699580c9e7e2359257d58c91bc328c365ed93c6a4903536c90797dcec497a4c",
+    "public/lv-kit-compass.js": "sha256:513df13b23f3f502b76d5ce5a630e8ed7fd50369e344737098e70f6820fc528e",
     "public/lv-kit-reconcile.js": "sha256:e72f55ae6ccc8e2142063e077c78dde511911522a008e692985712ef7d09a73c",
     "public/lv-kit-vault.js": "sha256:fcafff52508ecae5f7dffb0ee60f6a3e70cda5561ce5c670e77f673fb1ad8545",
     "public/lv-sponsor-card.png": "sha256:49a7c72e469a34d642823182811d2e6dcca251450e6cc2824d176d48c68e77cf",

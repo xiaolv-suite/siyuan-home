@@ -8,12 +8,12 @@
 
 家庭私有资料沉淀 · 成员中心视角 · 客观规则衍生提醒 · 闭环业务办理
 
-**当前版本：v2026.12.64** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
+**当前版本：v2026.12.65** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
 
 **MCP 接入**：[小驴生态 7 仓 MCP 统一规范与双语接入指南](https://github.com/xiaolv-suite/xiaolv-ecosystem-workspace/blob/master/docs/MCP-GUIDE.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.64-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.65-blue)](./CHANGELOG.md)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/官网文档-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License: MIT](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -28,18 +28,19 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.64 · 移动端 44px 成员胶囊/置顶徽标收紧与 Stage B 共享底座 44px）
+## 🚀 本次更新要点（v2026.12.65 · 移动端成员胶囊 32px 紧凑化、README MCP 互链与 Stage B 动作坞顺序修复）
 
-> 本版为 2026.12.64 统一发版之管家仓：移动端成员筛选胶囊与置顶徽标按「视觉紧凑 + 透明 ::after 44px 热区」收紧；同步根仓 `30d1624d`（lv-kit 44px）的罗盘/胶囊/触钮与 `lv-ui` 托管资产，并回填 2026.12.64 home-chunks rev。不改用户 Markdown、桌面 1440×900 布局、预算 JSON 与 tracked `package.zip.sha256`。
+> 本版为 2026.12.65 统一发版之管家仓：移动端主页面（面板弹窗容器内）成员筛选胶囊视觉收紧到 32px 并以透明 `::after` 保留 44px 触控热区；中英文 README 顶部互链根仓 MCP 指南；同步根仓 `11d555b8`（PR #43）Stage B 的 `public/lv-kit-compass.js`（「都显示」布局下快捷动作坞恢复到插件磁贴上方），并回填 2026.12.65 home-chunks rev。不改用户 Markdown、桌面 1440×900 布局、预算 JSON 与 tracked `package.zip.sha256`。
 
-- **移动端 44px 调优（PR #110 / topic#203）**：成员筛选等次级胶囊与置顶/成员徽标视觉收紧，借透明 `::after` 保留 44px 触控热区；主按钮/输入保持 ≥44px。
-- **Stage B sync-kit（PR #111，根仓 30d1624d）**：`.lv-kit.lock.json`（generated=42）与 `public/lv-kit-compass{-dock,-settings}.js`、`src/libs/ui/lv-ui.{css,ts}` 同步 lv-kit 44px；compass `d699580c…` / compass-dock `3d175846…` / compass-settings `d6c3e4bc…` / lv-ui.css `c8699879…` / lv-ui.ts `c0dca306…`。
-- **本地构建（2026-12-30，Windows，v2026.12.64 发版准备）**：`dist/index.js` 1918281 B（gzip 603776 B，ratchet 上限 656642 B 余 52866 B，hard 700000 B 余 96224 B）、`dist/index.css` 424400 B、`dist/kernel.js` 44890 B、`dist/plugin.json` 2860 B（version 2026.12.64）、`package.zip` 2082890 B / SHA-256 `5b5566cc477836255415fb0a3d037f57fc9cca7189645b68c45691ff9e49528c`（本地 Windows 快照留档；tracked `package.zip.sha256` 保持 v2026.12.62 官方 sidecar 等 Linux Release 回写，entries=33）；`scripts/home-chunks.manifest.json` 与 `src/core/home-chunks/chunk-revs.generated.ts` 已回填 2026.12.64 chunk rev；`pnpm check` PASS（versions 2026.12.64）、`pnpm build` PASS、`pnpm check:bundle` PASS（603776 ≤ 656642）。
-- **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm verify:loader`、`pnpm smoke`、`node scripts/check-redlines.mjs` exit 0、`pnpm test:ecosystem:reliability` 81/81 与 bazaar preflight/bazaar-check 结果见 `docs/CURRENT-STATUS.md` 与 `CHANGELOG.md`；发布资产以 `v2026.12.64` tag CI Release 为准。
-
+- **移动端成员胶囊残存修复（PR #114 / topic#203 复测）**：`.lv-home-panel-dialog .b3-dialog__container .lv-home` 旧 0,4,0 规则把 `.lv-m-pill` 压回 44px；`src/index.scss` 将选择器提升为 `.lv-home .lv-overview .lv-member-pills .lv-m-pill`（0,4,0 且更晚输出），视觉 `32px` 高、保持 `min-width:44px` 并以 `::after` 保留 44px 透明热区；行 `gap:8px`、`padding-left:2px` / `padding-right:14px` 防重叠与裁剪；不新增 `!important`（585/585 保持）；新增 `tests/core/topic203-home-member-pills-panel.test.ts`。
+- **README MCP 互链（PR #114）**：中英文 README 顶部新增根仓 `docs/MCP-GUIDE.md` 统一指南链接。
+- **Stage B sync-kit（PR #115，根仓 `11d555b8`）**：`.lv-kit.lock.json`（generated=42）与 `public/lv-kit-compass.js` 同步新 compass chunk（raw 301239 B / SHA-256 `513df13b…`）：桌面 popover dock 回到磁贴上方、移动 sheet dock 回到 grid 上方；`scripts/home-chunks.manifest.json` 与 `src/core/home-chunks/chunk-revs.generated.ts` 回填 2026.12.65 rev。
+- **本地构建（2026-12-30，Windows，v2026.12.65 发版准备）**：`dist/index.js` 1918281 B（gzip 603775 B，ratchet 上限 656642 B 余 52867 B，hard 700000 B 余 96225 B）、`dist/index.css` 424436 B、`dist/kernel.js` 44890 B、`dist/plugin.json` 2860 B（version 2026.12.65）、`package.zip` 2082214 B / SHA-256 `9b2a789b6185847d8fa15600cda66d5423b5b6063aa695be632ac9366b1699f7`（本地 Windows 快照留档；tracked `package.zip.sha256` 保持 v2026.12.64 官方 sidecar 等 Linux Release 回写，entries=33）；`pnpm check` PASS（metadata 2026.12.65）、`pnpm build` PASS、`pnpm check:bundle` PASS（603775 ≤ 656642）。
+- **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm verify:loader`、`pnpm smoke`、`node scripts/check-redlines.mjs` exit 0、`pnpm test:ecosystem:reliability` 81/81 与 bazaar preflight/bazaar-check 结果见 `docs/CURRENT-STATUS.md` 与 `CHANGELOG.md`；发布资产以 `v2026.12.65` tag CI Release 为准。
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
 
+- **v2026.12.64**：移动端 44px 成员胶囊/置顶徽标收紧、Stage B lv-kit 44px 同步与 2026.12.64 home-chunks rev 回填（PR #110/#111）。
 - **v2026.12.62**：Wave 4——接入共享微核 shim 金丝雀（`lv-kit-shim.ts`/`wave4-canary-shim.ts` + 外置 `lv-kit-runtime.js`）；`siyuan` 1.2.9→1.3.0；同步 Stage A0/B 42 项 lv-kit 并回填 12.62 home-chunks rev；不改用户 Markdown、预算 JSON 与 sidecar。
 - **v2026.12.61**：Wave 3 架构治本——`diary-envelope` 拆为 `types`/`transport`/`outbox`/`reconcile`/`events` 五域门面并停用 rowlog 旁路；统一全域附件限额（10 MB/20 个/车辆照片 5 MB）与 PDF 同源预览安全；同步 Wave 3 Stage B lv-kit 42 项锁与确定性打包、CalVer mtime 不跨年修复。
 - **v2026.12.60**：Wave 2 统一底座（Stage B lv-kit 36 项 lock/6 个新 core 原语）、用户可见错误统一 `sanitizeLvUserError` 可读脱敏、引导建库分步进度与取消、共享 IME/农历/并发原语接入与硬编码色值收敛。

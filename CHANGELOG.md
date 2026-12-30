@@ -1,3 +1,15 @@
+## v2026.12.65 - 2026-12-30
+
+### 2026.12.65 管家：面板弹窗内移动端成员胶囊 32px 紧凑化、README MCP 互链与 Stage B 动作坞顺序修复
+
+> 承接 `v2026.12.64`。本版为 v2026.12.65 统一发版之管家仓：修复移动端主页面（面板弹窗容器内）成员筛选胶囊被旧 0,4,0 规则压回 44px 的残存问题，胶囊视觉收紧到 32px 并以透明 `::after` 保留 44px 触控热区；中英文 README 顶部互链根仓 MCP 指南；同步根仓 `11d555b8`（PR #43）Stage B 的 `public/lv-kit-compass.js`（「都显示」布局下快捷动作坞恢复到插件磁贴上方），并回填 2026.12.65 home-chunks rev。不改用户 Markdown、桌面 1440×900 布局、预算 JSON 与 tracked `package.zip.sha256`。
+
+- **移动端成员胶囊残存修复（PR #114 / topic#203 复测）**：根因是 `.lv-home-panel-dialog .b3-dialog__container .lv-home` 旧规则以 0,4,0 优先级将 `.lv-m-pill` 压回 `min-height:44px !important; padding:6px 8px !important`。`src/index.scss` 将选择器提升为 `.lv-home .lv-overview .lv-member-pills .lv-m-pill`（0,4,0 且输出更晚），视觉 `height:32px; min-height:32px !important; min-width:44px`，`::after` 保持 `height: var(--lv-m-hit, 44px)` 透明热区；行容器 `gap:8px`、`padding-left:2px; padding-right:14px`，避免热区重叠与横滑裁剪；不新增 `!important`（棘轮 585/585 保持）。新增 `tests/core/topic203-home-member-pills-panel.test.ts` 并同步更新 `mobile-density-v1.test.ts` / `q07-overview-member-chips.test.ts`。
+- **README MCP 互链（PR #114 / T-W4-04）**：`README.md` / `README.en.md` 顶部版本行下方新增根仓 `docs/MCP-GUIDE.md` 指南链接，中英文对齐。
+- **Stage B sync-kit（PR #115，根仓 `11d555b8`）**：`.lv-kit.lock.json`（generated=42）与 `public/lv-kit-compass.js` 同步新 compass chunk（SHA-256 `513df13b23f3f502b76d5ce5a630e8ed7fd50369e344737098e70f6820fc528e`，raw 301239 B）：桌面 popover 动作坞恢复到磁贴上方、移动 sheet 动作坞恢复到 grid 上方；`scripts/home-chunks.manifest.json` 与 `src/core/home-chunks/chunk-revs.generated.ts` 回填 2026.12.65 rev；其余 41 项 lock 不变。
+- **本地构建（2026-12-30，Windows，v2026.12.65 发版准备）**：`dist/index.js` 1918281 B（gzip 603775 B，ratchet 上限 656642 B 余 52867 B，hard 700000 B 余 96225 B）、`dist/index.css` 424436 B、`dist/kernel.js` 44890 B、`dist/plugin.json` 2860 B（version 2026.12.65）、`package.zip` 2082214 B / SHA-256 `9b2a789b6185847d8fa15600cda66d5423b5b6063aa695be632ac9366b1699f7`（本地 Windows 快照留档；tracked `package.zip.sha256` 保持 v2026.12.64 官方 sidecar `0324401c…` 等 Linux Release 回写，entries=33）；`pnpm check` PASS（`metadata OK: siyuan-home v2026.12.65`）、`pnpm build` PASS、`pnpm check:bundle` PASS（603775 ≤ 656642）。
+- **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm verify:loader`、`pnpm smoke`、`node scripts/check-redlines.mjs` exit 0、`pnpm test:ecosystem:reliability` 81/81、`bazaar-release-preflight --tag v2026.12.65` 与 devkit `bazaar-check --version 2026.12.65` 结果见 `docs/CURRENT-STATUS.md`；发布资产以 `v2026.12.65` tag CI Release 为准。
+
 ## v2026.12.64 - 2026-12-30
 
 ### 2026.12.64 管家：移动端 44px 成员胶囊/置顶徽标收紧与 Stage B 共享底座 44px

@@ -1,3 +1,15 @@
+# v2026.12.68 · 小驴管家：分包导出全局泄漏修复、Doctor 结果卡片对比度与 Stage B sync-kit（发版说明草稿）
+
+> **说明（2026-12-31）**：本节为 v2026.12.68 发版准备记录（未发布）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.67 及更早发布记录保留在下文。
+
+## 本版摘要
+
+- **Stage B 共享底座（PR #126，根仓 `526bf5dc`）**：`sync-kit --emit-lock` 同步 `.lv-kit.lock.json`（generated=42）与 8 个 `public/lv-kit-*.js`（外层 IIFE 去 `__LV_KIT_CHUNK_EXPORT__` 全局泄漏；含 #53 Doctor 结果卡片对比度 token）与 `src/libs/lv-notice-kit.ts` 投影，并回填 2026.12.68 home-chunks rev。
+- **home 懒分包去全局泄漏（PR #125 / W5-B3）**：`scripts/build-home-chunks.mjs` 外层 IIFE 包裹 5 个 home 懒分包，删除导出变量全局泄漏；重生成 `public/home-*.js` 与 manifest/revs。
+- **Doctor 结果卡片对比度（root #53）**：浅色 `--lv-lp-text-sub` #475569、`--lv-lp-warn` #92400e，状态胶囊与摘要/详情/结论行走语义 token。
+- **非全局噪音清理（root #54）**：lv-notice-kit 顶栏哨兵 `__LV_NONE__` → `lv-topbar-display-none`、`__LV_ABSENT__` → `lv-topbar-pinned-absent`。
+- 本地验证与构建由 PR CI 复核，产物与散列以 `v2026.12.68` tag CI Release 为准；tracked `package.zip.sha256` 保持 v2026.12.67 官方 sidecar 等 Linux Release 回写。
+
 # v2026.12.67 · 小驴管家：微核版本注入与 runtime 去重、设置台 a11y 与 home-chunks rev 回填（发版说明草稿）
 
 > **说明（2026-12-31）**：本节为 v2026.12.67 发布记录（已发布 GitHub Release，release id `504360177`，published `2026-12-30T18:35:00Z`）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.66 及更早发布记录保留在下文。

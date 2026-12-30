@@ -1,14 +1,15 @@
 # v2026.12.67 · 小驴管家：微核版本注入与 runtime 去重、设置台 a11y 与 home-chunks rev 回填（发版说明草稿）
 
-> **说明（2026-12-31）**：本节为 v2026.12.67 发版准备记录（未发布）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.66 及更早发布记录保留在下文。
+> **说明（2026-12-31）**：本节为 v2026.12.67 发布记录（已发布 GitHub Release，release id `504360177`，published `2026-12-30T18:35:00Z`）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.66 及更早发布记录保留在下文。
 
 ## 本版摘要
 
 - **Stage B 共享底座（PR #122，根仓 `794fb398`）**：`sync-kit --emit-lock` 同步 `.lv-kit.lock.json`（generated=42）、`public/lv-kit-compass-settings.js`（130,844 B raw / 40,400 B gzip，SHA-256 `de9a25c7…`，含 12.67-A 版本解析与 12.67-B 设置台/Doctor a11y）、`public/lv-kit-compass.js`（301,547 B，SHA-256 `de6f3fdc…`）与 `tests/ecosystem-reliability.test.cjs`。
 - **微核版本注入与 runtime 去重（12.67-A / root #50）**：更新 vendored `src/libs/lv-kit-shim.ts` / `src/libs/wave4-canary-shim.ts` 与 `public/lv-kit-runtime.js`（11,839 B raw / 3,823 B gzip，SHA-256 `2f1c60c6…`）；金丝雀测试常量同步实测；home-chunks rev 回填 2026.12.67。
 - **生态门禁（root #48/#49/#51）**：设置台/Doctor a11y 随 compass-settings 同步；experience-gate 44px 伪元素热区静态误报修复（仅根仓门禁）。
-- 保持 `readme.default=README.md`、单 `<details>` 折叠历史；不改用户 Markdown、桌面 1440×900 布局、预算 JSON 与 lv-kit 托管以外的内容，tracked `package.zip.sha256` 保持 v2026.12.66 官方 sidecar 等 Linux Release 回写。
-- 本地验证与构建由 PR CI 复核，产物与散列以 `v2026.12.67` tag CI Release 为准。
+- 保持 `readme.default=README.md`、单 `<details>` 折叠历史；不改用户 Markdown、桌面 1440×900 布局、预算 JSON 与 lv-kit 托管文件。
+- 发布资产：GitHub Release `v2026.12.67` Linux CI `package.zip` 2107863 B / SHA-256 `6aebb1387cf94c0f2a60ec53d2bcff3679ffda7169b08df9039b26e00ec51997`（本地 Windows 快照未单独记录，以 Release 为准）；`package.zip.sha256` 78 B asset digest `d2274f26d611e4eb47ce7f98673c0e2a1a49786c5c7fff9b9c56080307bc0982`，已按 Release 实际资产回写；`release-provenance.json` 8268 B / SHA-256 `afa6a6cdac8f199f9c5cedfab32e684f8c3b57877025cdbd3b0230336e3c6f4c`。
+- 本地验证与构建由 PR CI 复核，发布资产以 `v2026.12.67` tag CI Release 为准。
 
 # v2026.12.66 · 小驴管家：axe-core 无障碍门禁、Stage B 罗盘设置 Doctor 反馈闭环与 home-chunks rev 回填（发版说明草稿）
 

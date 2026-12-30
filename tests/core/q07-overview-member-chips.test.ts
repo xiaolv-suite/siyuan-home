@@ -103,7 +103,10 @@ function readLayout() {
     const pillCenters = pills.map(centerY);
     const listRect = rect(list);
     const addRect = rect(add);
-    return {
+        const firstPill = pills[0];
+        const firstAfter = getComputedStyle(firstPill, "::after");
+        const firstHasAfter = firstAfter.content && firstAfter.content !== "none" && firstAfter.content !== "normal";
+        return {
         rowCount: new Set(pillCenters.map((n) => Math.round(n))).size,
         pillSpreadY: Math.max(...pillCenters) - Math.min(...pillCenters),
         firstCenterY: centerY(pills[0]),
@@ -116,7 +119,8 @@ function readLayout() {
         toolsRightInTop: rect(tools).right <= rect(top).right + 1,
         topOverflow: top.scrollWidth - top.clientWidth,
         docOverflow: document.documentElement.scrollWidth - window.innerWidth,
-        pillHeight: pills[0].getBoundingClientRect().height,
+        pillHeight: firstPill.getBoundingClientRect().height,
+        pillHitHeight: Math.max(firstPill.getBoundingClientRect().height, firstHasAfter ? parseFloat(firstAfter.height) || 0 : 0),
         hiddenPills: pills.filter((p) => getComputedStyle(p).display === "none" || p.getBoundingClientRect().width === 0).length,
         pillCount: pills.length,
     };
@@ -176,7 +180,9 @@ describe("管家-07 真实 Chrome：1440 桌面 / 390 移动", () => {
                 const m = await page.evaluate(readLayout);
                 expect(m.rowCount).toBe(1);
                 expect(m.pillSpreadY).toBeLessThanOrEqual(3);
-                expect(m.pillHeight).toBeGreaterThanOrEqual(44);
+                // topic#203 · 孙堃 msg#23143：移动端成员胶囊视觉收到 34px，::after 保留 ≥44px 热区
+                expect(m.pillHeight).toBe(34);
+                expect(m.pillHitHeight).toBeGreaterThanOrEqual(44);
                 expect(Math.abs(m.toolsCenterY - m.firstCenterY)).toBeLessThanOrEqual(2);
                 expect(m.toolsRightInTop).toBe(true);
                 expect(m.topOverflow).toBe(0);

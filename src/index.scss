@@ -2571,7 +2571,7 @@ body.lv-home-sheet-open .lv-mobile-bottom-nav {
         --lv-m-r-ctl: 10px;
     }
 
-    /* 今日 · 顶栏 / 成员胶囊（胶囊保持实际 44px 高：q07 真测 rect） */
+    /* 今日 · 顶栏 / 成员胶囊（topic#203 · 孙堃 msg#23143：视觉收到 34px 紧凑胶囊，保留 44px 透明 ::after 热区；桌面不变） */
     .lv-home .lv-overview { gap: var(--lv-m-section, 8px); }
     .lv-home .lv-overview > .lv-home-top { gap: 6px 8px; align-items: flex-start; }
     .lv-home .lv-overview .lv-home-top h1 { font-size: 18px; line-height: 1.3; }
@@ -2579,8 +2579,30 @@ body.lv-home-sheet-open .lv-mobile-bottom-nav {
         font-size: 12px; line-height: 1.38; margin-top: 1px;
         display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden;
     }
-    .lv-home .lv-overview .lv-member-pills { gap: 4px; }
-    .lv-home .lv-overview .lv-m-pill { padding: 0 10px; min-width: 44px; }
+    .lv-home .lv-overview .lv-member-pills {
+        gap: 6px;
+        height: var(--lv-m-hit, 44px);
+        align-items: center;
+    }
+    .lv-home .lv-overview .lv-m-pill {
+        position: relative;
+        justify-content: center;
+        height: var(--lv-m-chip, 34px);
+        min-height: var(--lv-m-chip, 34px) !important;
+        min-width: 44px;
+        padding: 0 10px;
+        line-height: 1;
+    }
+    .lv-home .lv-overview .lv-m-pill::after {
+        content: "";
+        position: absolute;
+        top: 50%;
+        left: -1px;
+        right: -1px;
+        height: var(--lv-m-hit, 44px);
+        transform: translateY(-50%);
+        border-radius: inherit;
+    }
     .lv-home .lv-overview .lv-tools-popover > .lv-hero-tools-toggle { padding-inline: 8px; }
 
     /* 区块头：单行标题 + 副题省略 + 44px 链接/动作 */
@@ -2635,7 +2657,7 @@ body.lv-home-sheet-open .lv-mobile-bottom-nav {
     }
     .lv-home .lv-overview .lv-quick-inline-row { gap: 6px; }
     .lv-home .lv-overview .lv-quick-add-unified .lv-st-input {
-        min-height: 44px !important; height: 44px; box-sizing: border-box; font-size: 16px;
+        min-height: 44px; height: 44px; box-sizing: border-box; font-size: 16px;
     }
     .lv-home .lv-overview .lv-quick-add-unified .lv-btn.primary { min-height: 44px; height: 44px; }
 
@@ -2649,7 +2671,30 @@ body.lv-home-sheet-open .lv-mobile-bottom-nav {
     .lv-home .lv-overview .lv-pinned-card__open { min-height: 38px; padding-top: 2px; padding-bottom: 2px; gap: 2px; }
     .lv-home .lv-overview .lv-pinned-card__top { gap: 4px; }
     .lv-home .lv-overview .lv-pinned-ic { width: 24px; height: 24px; border-radius: 6px; }
-    .lv-home .lv-overview .lv-pinned-card__top .lv-pill-badge.lv-pinned-card__drill { padding: 0 8px; }
+    /* topic#203 · 孙堃 msg#23143：角标视觉收到 24px 紧凑徽标，按钮自身保留 44px 命中盒（min-height:44px 契约不回退）。 */
+    .lv-home .lv-overview .lv-pinned-card__top .lv-pill-badge.lv-pinned-card__drill {
+        position: relative;
+        z-index: 1;
+        isolation: isolate;
+        padding: 0 8px;
+        background: transparent;
+    }
+    .lv-home .lv-overview .lv-pinned-card__top .lv-pill-badge.lv-pinned-card__drill::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 50%;
+        height: 24px;
+        transform: translateY(-50%);
+        border-radius: 999px;
+        background: var(--lv-surface-2);
+        z-index: -1;
+    }
+    .lv-home .lv-overview .lv-pinned-card__top .lv-pill-badge.lv-pill-badge--warn.lv-pinned-card__drill::before { background: var(--lv-warn-soft); }
+    .lv-home .lv-overview .lv-pinned-card__top .lv-pill-badge.lv-pill-badge--danger.lv-pinned-card__drill::before { background: var(--lv-danger-soft); }
+    .lv-home .lv-overview .lv-pinned-card__top .lv-pill-badge.lv-pill-badge--fresh.lv-pinned-card__drill::before { background: var(--lv-ok-soft); }
+    .lv-home .lv-overview .lv-pinned-card__top .lv-pill-badge.lv-pill-badge--accent.lv-pinned-card__drill::before { background: var(--lv-accent-soft); }
 
     /* 快速记录弹窗（仅 .lv-capture-sheet）：页头 / 模式条 / 子分类 / 字段 / 单行底栏 */
     .lv-home .lv-modal .lv-capture-sheet .lv-sheet-head { padding: 4px 12px; margin-bottom: 4px; gap: 6px; }

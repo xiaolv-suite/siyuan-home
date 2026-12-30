@@ -87,6 +87,19 @@ describe("Wave H0 懒分包加载器", () => {
         }
     });
 
+    it("W5-B3 分包导出不泄漏 window：外层 IIFE 包裹、无 __LV_HOME_CHUNK_EXPORT__/顶层 var", () => {
+        for (const file of Object.values(HOME_CHUNK_FILES)) {
+            const code = fs.readFileSync(path.join(ROOT, "public", file), "utf8");
+            expect(code.startsWith(";(function(){\n"), `${file} must be wrapped in an outer IIFE`).toBe(true);
+            expect(code.trimEnd().endsWith("})();"), `${file} must close the outer IIFE`).toBe(true);
+            expect(code.includes("__LV_HOME_CHUNK_EXPORT__"), `${file} must not contain __LV_HOME_CHUNK_EXPORT__`).toBe(false);
+            expect(/^var\s+[A-Za-z_$][\w$]*\s*=/.test(code), `${file} must not start with a top-level var`).toBe(false);
+            expect(code.includes("__LV_HOME_CHUNKS__"), `${file} must still register __LV_HOME_CHUNKS__`).toBe(true);
+            expect(/\brequire\s*\(/.test(code), `${file} must not contain require()`).toBe(false);
+            expect(/\beval\s*\(|new\s+Function\b/.test(code), `${file} must not contain eval/new Function`).toBe(false);
+        }
+    });
+
     it("宿主注册表不反向导入被拆分模块（防止主包把分包代码又拉回来）", () => {
         const host = fs.readFileSync(path.join(ROOT, "src/core/home-chunks/host.generated.ts"), "utf8");
         for (const mod of ["csv-import-dialog", "offline-manual-exporter", "sharecard-dialog", "settings.svelte", "study.svelte"]) {

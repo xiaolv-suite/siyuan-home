@@ -8,12 +8,12 @@
 
 **Private Family Archive · Member-Centric Perspective · Fact-Derived Expiry Reminders · Closed-Loop Action Workflow**
 
-**Current version: v2026.12.66** ｜ [📖 Official Docs](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [简体中文](./README.md) ｜ [Changelog](./CHANGELOG.md)
+**Current version: v2026.12.67** ｜ [📖 Official Docs](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [简体中文](./README.md) ｜ [Changelog](./CHANGELOG.md)
 
 **MCP Integration**: [Xiaolv SiYuan Suite — Unified 7-Plugin MCP Spec & Integration Guide](https://github.com/xiaolv-suite/xiaolv-ecosystem-workspace/blob/master/docs/MCP-GUIDE.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.66-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.67-blue)](./CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-2%2C622%20passed-brightgreen)](./CHANGELOG.md)
 [![SiYuan](https://img.shields.io/badge/SiYuan-%3E%3D%203.8.4-blue)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
@@ -31,16 +31,18 @@
 
 ---
 
-## 🚀 What's New in v2026.12.66 (axe-core accessibility gate, Stage B Doctor feedback loop & home-chunks rev backfill)
+## 🚀 What's New in v2026.12.67 (microkernel version injection & runtime dedupe, settings a11y and home-chunks rev backfill)
 
-> This 2026.12.66 unified release for Lv Home adds an `axe-core@^4.14.1` accessibility gate across real mounted TabPanel (overview/reminders/members) and Settings scenarios — 16 cases at 1440×900 and 390×844 in light/dark, zero critical/serious — and fixes hidden swipe actions with `inert` plus member-card accessible names; syncs the Stage B `public/lv-kit-compass-settings.js` from root `88387c20` (PR #45 / T-W4-08: 8-repo SLA feedback loop, 390×844 layout and contrast fixes) and backfills 2026.12.66 home-chunks revs. User Markdown, desktop 1440×900 layout, budget JSON and tracked `package.zip.sha256` are unchanged.
+> This 2026.12.67 unified release for Lv Home syncs root `794fb398` (12.67-A real version injection for Doctor/About plus microkernel runtime injection dedupe; 12.67-B settings/Doctor a11y fixes; experience-gate 44px pseudo hit-area static false-positive fix); Stage B syncs `public/lv-kit-compass-settings.js` (130,844 B raw / 40,400 B gzip), `public/lv-kit-compass.js`, `.lv-kit.lock.json` and the vendored `lv-kit-shim.ts` / `wave4-canary-shim.ts` plus `public/lv-kit-runtime.js` (11,839 B raw / 3,823 B gzip), and backfills 2026.12.67 home-chunks revs. User Markdown, desktop 1440×900 layout, budget JSON and tracked `package.zip.sha256` are unchanged.
 
-- **axe-core accessibility gate (PR #118 / W5-A2)**: adds `devDependencies.axe-core: ^4.14.1` and `tests/core/w5-axe-a11y.test.ts`, mounting TabPanel and Settings with production `src/index.scss` across 16 desktop/mobile light/dark scenarios; local axe-core must report 0 critical/serious with no silent skip; adds `inert` to hidden swipe actions in `reminder-card.svelte` and removes mismatched `aria-label` from the member-card details button (keeping `aria-expanded`).
-- **Stage B sync-kit (PR #119, root `88387c20`)**: `.lv-kit.lock.json` (generated=42) and `public/lv-kit-compass-settings.js` move to the T-W4-08 chunk (129,884 B raw / 40,170 B gzip / SHA-256 `1e2f4ff6…`): 8-repo SLA mapping, four bug-template modes, URL cap ≤3800, allow-list fail-closed, 0-key/0-body redaction, 390×844 layout and axe contrast fixes; backfills 2026.12.66 in `scripts/home-chunks.manifest.json` and `chunk-revs.generated.ts`.
-- **Verification**: `pnpm check` (metadata 2026.12.66), full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm verify:loader` and `pnpm smoke` are verified by PR CI; artifact sizes/digests follow the actual `v2026.12.66` tag CI Release (no budget/baseline/sidecar changes in this bump).
+- **Stage B sync-kit (PR #122, root `794fb398`)**: `.lv-kit.lock.json` (generated=42) syncs `public/lv-kit-compass-settings.js` (130,844 B raw / 40,400 B gzip, SHA-256 `de9a25c7…`, including 12.67-A version resolution and 12.67-B settings/Doctor a11y) and `public/lv-kit-compass.js` (301,547 B, SHA-256 `de6f3fdc…`), plus `tests/ecosystem-reliability.test.cjs`; backfills 2026.12.67 in `scripts/home-chunks.manifest.json` and `chunk-revs.generated.ts`.
+- **Microkernel version injection & runtime dedupe (12.67-A / root #50)**: updates vendored `src/libs/lv-kit-shim.ts` (`Symbol.for("xiaolv.kit.version")` real-version publishing, readable in light-shell) and `src/libs/wave4-canary-shim.ts` (DOM `script#lv-kit-runtime-script` + host Symbol Promise singleton dedupe, one script for 8 concurrent injectors); updates `public/lv-kit-runtime.js` (11,839 B raw / 3,823 B gzip, SHA-256 `2f1c60c6…`); updates runtime SHA/bytes constants in `tests/wave4-canary-shim.test.ts`.
+- **Settings a11y & gates (root #48/#49/#51)**: settings and Doctor areas now carry ARIA labels and WCAG AA semantic color tokens (synced via `lv-kit-compass-settings.js`); root experience-gate fixes the 44px pseudo hit-area false positive and wires it into root-governance CI (no plugin runtime code change).
+- **Verification**: `pnpm check` (metadata 2026.12.67), full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm verify:loader` and `pnpm smoke` are verified by PR CI; artifact sizes/digests follow the actual `v2026.12.67` tag CI Release (no budget/baseline/sidecar changes, no unpublished hashes pre-written).
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.66**: axe-core accessibility gate, Stage B Doctor feedback loop, home-chunks rev backfill and mobile member-pill fixes (PR #118/#119).
 - **v2026.12.65**: mobile member pills 32px fix, README MCP interlinks and Stage B compass dock order fix (PR #114/#115).
 - **v2026.12.64**: mobile 44px member pills/pinned badge tuning, Stage B lv-kit 44px sync and 2026.12.64 home-chunks rev backfill (PR #110/#111).
 - **v2026.12.62**: Wave 4 — shared microkernel shim canary (`lv-kit-shim.ts`/`wave4-canary-shim.ts` + external `lv-kit-runtime.js`), `siyuan` 1.2.9→1.3.0, Stage A0/B 42-entry lv-kit sync and 12.62 home-chunks rev backfill; user Markdown, budget JSON and sidecar unchanged.

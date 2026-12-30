@@ -192,7 +192,7 @@
     <div class="lv-person-head">
         <button class="lv-person-toggle" type="button" aria-expanded={expanded}
             aria-controls={expanded ? `member-details-${m.id}` : undefined}
-            aria-label={t("members.toggleDetails").replace("${name}", m.name)}
+            title={t("members.toggleDetails").replace("${name}", m.name)}
             onclick={() => onToggleExpand()}>
             {#if avatarPath}
                 <img class="lv-avatar lg lv-person-avatar-image" src={new URL(avatarPath, location.origin).href}

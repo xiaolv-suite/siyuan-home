@@ -148,6 +148,9 @@ function makeExternalPlugin(chunk, keyToSource, mainModules) {
     };
 }
 
+/** W5-B3：lib IIFE 的导出变量名（仅作 Rollup/footer 内部引用；外层 IIFE 包裹后不落 window）。 */
+const CHUNK_EXPORT_NAME = "__lvHomeChunkExport";
+
 /** 与主包一致的压缩参数，避免分包行为/体积漂移。 */
 const TERSER_OPTIONS = {
     ecma: 2022,
@@ -214,22 +217,33 @@ async function buildChunk(chunk, keyToSource, mainModules) {
             lib: {
                 entry,
                 formats: ["iife"],
-                name: "__LV_HOME_CHUNK_EXPORT__",
+                name: CHUNK_EXPORT_NAME,
                 fileName: () => `${chunk.name}.js`,
             },
             rollupOptions: {
                 output: {
                     // 外置模块 id 本身就是全局名，原样引用。
                     globals: (id) => id,
-                    footer: `;(function(e){if(!e)return;var g=typeof window!=="undefined"?window:(typeof globalThis!=="undefined"?globalThis:null);if(g){g.__LV_HOME_CHUNKS__=g.__LV_HOME_CHUNKS__||{};g.__LV_HOME_CHUNKS__[${JSON.stringify(chunk.name)}]=e;}})(typeof __LV_HOME_CHUNK_EXPORT__!=="undefined"?__LV_HOME_CHUNK_EXPORT__:undefined);`,
+                    footer: `;(function(e){if(!e)return;var g=typeof window!=="undefined"?window:(typeof globalThis!=="undefined"?globalThis:null);if(g){g.__LV_HOME_CHUNKS__=g.__LV_HOME_CHUNKS__||{};g.__LV_HOME_CHUNKS__[${JSON.stringify(chunk.name)}]=e;}})(typeof ${CHUNK_EXPORT_NAME}!=="undefined"?${CHUNK_EXPORT_NAME}:undefined);`,
                 },
             },
         },
     });
 
     const outFile = path.join(outDir, `${chunk.name}.js`);
-    let code = fs.readFileSync(outFile, "utf8").replace(/\r\n/g, "\n");
-    if (!code.endsWith("\n")) code += "\n";
+    const raw = fs.readFileSync(outFile, "utf8").replace(/\r\n/g, "\n").trimEnd();
+    // W5-B3：外层 IIFE 包裹，避免 Rollup IIFE 顶层 var（导出变量，经 terser mangle 后为短名）泄漏到 window；
+    // footer 仍在闭包内，window.__LV_HOME_CHUNKS__[chunk] 注册不变，__LVH_* 仍从全局宿主读取。
+    const code = `;(function(){\n${raw}\n})();\n`;
+    if (!code.startsWith(";(function(){\n") || !code.trimEnd().endsWith("})();")) {
+        throw new Error(`${chunk.file}: chunk must be wrapped in an outer IIFE`);
+    }
+    if (code.includes("__LV_HOME_CHUNK_EXPORT__")) {
+        throw new Error(`${chunk.file}: chunk must not contain __LV_HOME_CHUNK_EXPORT__`);
+    }
+    if (/^var\s+[A-Za-z_$][\w$]*\s*=/.test(code)) {
+        throw new Error(`${chunk.file}: top-level var would leak to window`);
+    }
 
     // 红线检查：分包不得引入 require / eval / new Function。
     if (/\brequire\s*\(/.test(code)) {

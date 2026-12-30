@@ -6,46 +6,46 @@
     {
       "name": "io-tools",
       "file": "home-io-tools.js",
-      "bytes": 65374,
-      "gzipBytes": 24313,
-      "sha256": "8bb058564995d1bb38017e1807f35a7b95dc576251f39641d186f0ae47f42877",
-      "rev": "2026.12.67-8bb058564995",
+      "bytes": 65394,
+      "gzipBytes": 24327,
+      "sha256": "3385c338b4c8b09162ddfe4c3ef2695fcf57719cf1895c4d53e76315368680bc",
+      "rev": "2026.12.67-3385c338b4c8",
       "entry": "src/core/home-chunks/entries/io-tools.ts"
     },
     {
       "name": "vehicle-anniv",
       "file": "home-vehicle-anniv.js",
-      "bytes": 68248,
-      "gzipBytes": 18998,
-      "sha256": "75e71844841d6ffd5af942d4809924291bb430148e31fb1828fbfc22f16ec5f4",
-      "rev": "2026.12.67-75e71844841d",
+      "bytes": 68268,
+      "gzipBytes": 19009,
+      "sha256": "9753f942607d8d110b41374e932ee8e3b7d3b5e7ee937e67d9ba9652975047e2",
+      "rev": "2026.12.67-9753f942607d",
       "entry": "src/core/home-chunks/entries/vehicle-anniv.ts"
     },
     {
       "name": "study",
       "file": "home-study.js",
-      "bytes": 138782,
-      "gzipBytes": 35825,
-      "sha256": "40efd43d390688f77e3f661d4cf28223435f179a9a43584b34a610df85791bf0",
-      "rev": "2026.12.67-40efd43d3906",
+      "bytes": 138802,
+      "gzipBytes": 35837,
+      "sha256": "81fcad4ae02c1d53e1d8a31716b2e4ee837551f9ca0c4d736becfd7c325cbaa9",
+      "rev": "2026.12.67-81fcad4ae02c",
       "entry": "src/core/home-chunks/entries/study.ts"
     },
     {
       "name": "settings-dr",
       "file": "home-settings-dr.js",
-      "bytes": 257020,
-      "gzipBytes": 69092,
-      "sha256": "389e31cc7ce361b37aaa893aab8148632bfa1289c03bdfda1a95ea812fce61c0",
-      "rev": "2026.12.67-389e31cc7ce3",
+      "bytes": 257040,
+      "gzipBytes": 69105,
+      "sha256": "368def65c0f9e99b039e46f560ecd2dd5b2f62bd414e3b00380ba14109cd07c0",
+      "rev": "2026.12.67-368def65c0f9",
       "entry": "src/core/home-chunks/entries/settings-dr.ts"
     },
     {
       "name": "quick-flow",
       "file": "home-quick-flow.js",
-      "bytes": 105252,
-      "gzipBytes": 27244,
-      "sha256": "bec6d1a946d85e17459e6cca36aea948a0da66c29f592ed59176855e57506575",
-      "rev": "2026.12.67-bec6d1a946d8",
+      "bytes": 105272,
+      "gzipBytes": 27257,
+      "sha256": "c3ef7f3fedc74c970f4b0436c3ed1017e7f823a274f2f75c83b5f6331c4da247",
+      "rev": "2026.12.67-c3ef7f3fedc7",
       "entry": "src/core/home-chunks/entries/quick-flow.ts"
     }
   ]

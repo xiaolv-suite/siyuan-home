@@ -121,6 +121,10 @@ for (const chunk of ["home-io-tools.js", "home-vehicle-anniv.js", "home-study.js
     if (/\brequire\s*\(/.test(code)) errors.push(`${chunk} contains require() — IIFE chunks must not require`);
     if (/\beval\s*\(|new\s+Function\b/.test(code)) errors.push(`${chunk} contains eval/new Function`);
     if (!code.includes("__LV_HOME_CHUNKS__")) errors.push(`${chunk} does not register __LV_HOME_CHUNKS__`);
+    // W5-B3：外层 IIFE 包裹，禁止顶层 var/__LV_HOME_CHUNK_EXPORT__ 泄漏到 window
+    if (!code.startsWith(";(function(){\n") || !code.trimEnd().endsWith("})();")) errors.push(`${chunk} is not wrapped in an outer IIFE (window var leak risk)`);
+    if (code.includes("__LV_HOME_CHUNK_EXPORT__")) errors.push(`${chunk} still contains __LV_HOME_CHUNK_EXPORT__`);
+    if (/^var\s+[A-Za-z_$][\w$]*\s*=/.test(code)) errors.push(`${chunk} declares a top-level var (window var leak)`);
 }
 
 // 5c. B3 内核只读 MCP：kernel.js 必备产物 + goja 静态安全扫（含 ES2015 降级断言）

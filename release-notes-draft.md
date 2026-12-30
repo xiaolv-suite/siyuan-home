@@ -1,3 +1,14 @@
+# v2026.12.64 · 小驴管家：移动端 44px 成员胶囊/置顶徽标收紧与 Stage B 共享底座 44px（发版说明草稿）
+
+> **说明（2026-12-30）**：本节为 v2026.12.64 发版准备记录（未发布）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.62 及更早发布记录保留在下文。
+
+## 本版摘要
+
+- **移动端 44px 调优（PR #110 / topic#203）**：成员筛选胶囊与置顶/成员徽标视觉收紧，透明 `::after` 保留 44px 热区；主按钮/输入保持 ≥44px。
+- **Stage B 共享底座（PR #111，根仓 30d1624d）**：`sync-kit --emit-lock` 同步 `.lv-kit.lock.json`（generated=42）、`public/lv-kit-compass{-dock,-settings}.js` 与 `src/libs/ui/lv-ui.{css,ts}` 的 lv-kit 44px 改动；home-chunks rev 回填 2026.12.64。
+- 保持 `readme.default=README.md`、单 `<details>` 折叠历史；不改用户 Markdown、桌面 1440×900 布局、预算 JSON、tracked `package.zip.sha256` 与 tag。
+- 本地验证与构建实测见 `docs/CURRENT-STATUS.md` 与 `CHANGELOG.md` 顶部；发布资产以 `v2026.12.64` tag CI Release 为准。
+
 # v2026.12.62 · 小驴管家：Wave 4 微核 shim 金丝雀接入、思源 1.3.0 与 Stage B 共享底座（发版说明草稿）
 
 > **说明（2026-12-30）**：本节为 v2026.12.62 发布记录（已发布 GitHub Release，release id `503383966`，published `2026-12-30T03:40:27Z`）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.61 及更早发布记录保留在下文。

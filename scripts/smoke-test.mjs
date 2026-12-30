@@ -65,6 +65,7 @@ const required = [
     "README.md", "README.en.md", "LICENSE", "kernel.js",
     "home-io-tools.js", "home-vehicle-anniv.js", "home-study.js", "home-settings-dr.js", "home-quick-flow.js",
     "lv-kit-compass.js", "lv-kit-compass-dock.js", "lv-kit-compass-settings.js",
+    "lv-kit-runtime.js",
     "i18n/zh-CN.json", "i18n/en.json",
 ];
 for (const f of required) {
@@ -104,6 +105,14 @@ if (relativeRequires.length) {
 const chunkFiles = existsSync(path.join(tmp, "chunks"));
 if (chunkFiles) errors.push("package.zip contains chunks/ directory — forbidden (single-file bundle only)");
 
+// 5a. Wave 4 微核外置运行时：静态资产原样入包且保留唯一协议标记（不被 Terser/Vite 改写）
+const runtimeAssetPath = path.join(tmp, "lv-kit-runtime.js");
+if (existsSync(runtimeAssetPath)) {
+    const runtimeCode = readFileSync(runtimeAssetPath, "utf8");
+    if (runtimeCode.length < 10000 || !runtimeCode.includes("xiaolv.runtime.v2") || !runtimeCode.includes("microkernel")) {
+        errors.push("lv-kit-runtime.js missing canonical runtime signature or was rewritten");
+    }
+}
 // 5b. Wave H0 懒分包：必须是 0-require IIFE，且能通过 __LV_HOME_CHUNKS__ 注册
 for (const chunk of ["home-io-tools.js", "home-vehicle-anniv.js", "home-study.js", "home-settings-dr.js", "home-quick-flow.js"]) {
     const file = path.join(tmp, chunk);

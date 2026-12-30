@@ -5457,7 +5457,8 @@ const TOPBAR_CONVERGENCE_SCOPE_ATTR = "data-lv-topbar-converging";
 const TOPBAR_MANAGED_ATTR = "data-lv-convergence-managed";
 const TOPBAR_PREV_DISPLAY_ATTR = "data-lv-conv-prev-display";
 const TOPBAR_PREV_PINNED_ATTR = "data-lv-conv-prev-pinned";
-const TOPBAR_PREV_PINNED_ABSENT = "__LV_ABSENT__";
+const TOPBAR_PREV_PINNED_ABSENT = "lv-topbar-pinned-absent";
+const TOPBAR_PREV_DISPLAY_NONE = "lv-topbar-display-none";
 
 function isConvergencePluginId(id: unknown): boolean {
     const raw = String(id ?? "").trim();
@@ -5526,10 +5527,10 @@ function applyTopBarConvergenceElement(el: HTMLElement, isPinned: boolean): void
     }
     if (!hasTopBarAttr(el, TOPBAR_PREV_DISPLAY_ATTR)) {
         const prev = String(el.style.display ?? "");
-        writeTopBarAttr(el, TOPBAR_PREV_DISPLAY_ATTR, prev === "none" ? "__LV_NONE__" : prev);
+        writeTopBarAttr(el, TOPBAR_PREV_DISPLAY_ATTR, prev === "none" ? TOPBAR_PREV_DISPLAY_NONE : prev);
     }
     const prevRaw = readTopBarAttr(el, TOPBAR_PREV_DISPLAY_ATTR);
-    const originalDisplay = prevRaw === "__LV_NONE__" ? "none" : String(prevRaw ?? "");
+    const originalDisplay = prevRaw === TOPBAR_PREV_DISPLAY_NONE ? "none" : String(prevRaw ?? "");
     const targetDisplay = isPinned ? (originalDisplay === "none" ? "" : originalDisplay) : "none";
     if (el.style.display !== targetDisplay) el.style.display = targetDisplay;
     writeTopBarAttr(el, TOPBAR_MANAGED_ATTR, "true");
@@ -5550,7 +5551,7 @@ function restoreTopBarConvergenceElement(el: HTMLElement): void {
     if (hasPrevDisplay) {
         const prevRaw = readTopBarAttr(el, TOPBAR_PREV_DISPLAY_ATTR);
         if (prevRaw !== null) {
-            const originalDisplay = prevRaw === "__LV_NONE__" ? "none" : prevRaw;
+            const originalDisplay = prevRaw === TOPBAR_PREV_DISPLAY_NONE ? "none" : prevRaw;
             try {
                 if (!originalDisplay && isFn((el.style as any).removeProperty)) (el.style as any).removeProperty("display");
                 else el.style.display = originalDisplay;
@@ -5578,7 +5579,7 @@ export function refreshTopBarConvergenceBaseline(el: HTMLElement | null | undefi
         || hasTopBarAttr(el, TOPBAR_PREV_PINNED_ATTR);
     if (!tracked) return;
     const currentDisplay = String(el.style.display ?? "");
-    writeTopBarAttr(el, TOPBAR_PREV_DISPLAY_ATTR, currentDisplay === "none" ? "__LV_NONE__" : currentDisplay);
+    writeTopBarAttr(el, TOPBAR_PREV_DISPLAY_ATTR, currentDisplay === "none" ? TOPBAR_PREV_DISPLAY_NONE : currentDisplay);
     if (hasTopBarAttr(el, "data-lv-pinned")) {
         writeTopBarAttr(el, TOPBAR_PREV_PINNED_ATTR, String(readTopBarAttr(el, "data-lv-pinned") ?? "true"));
     } else {

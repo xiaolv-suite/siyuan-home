@@ -24,6 +24,6 @@
 [data-lv-ui] .lvx-error--warn{border-color:#d977063d;background:#d977060f}
 [data-lv-ui] .lvx-error--warn .lvx-error__title,[data-lv-ui] .lvx-error--warn .lvx-error__icon{color:var(--lvx-warn)}
 [data-lv-ui] .lvx-pill-btn{display:inline-flex;align-items:center;padding:0 8px;border-radius:10px;font-size:12px;font-weight:600}
-@media (pointer:coarse){[data-lv-ui] .lvx-btn{min-height:44px}[data-lv-ui] .lvx-btn--sm{min-height:44px}[data-lv-ui] .lvx-iconbtn{width:44px;height:44px}[data-lv-ui] .lvx-pill-btn{min-height:44px}}
+@media (pointer:coarse){[data-lv-ui] .lvx-btn{min-height:44px}[data-lv-ui] .lvx-iconbtn{width:44px;height:44px}[data-lv-ui] :is(.lvx-btn--sm,.lvx-pill-btn){position:relative;min-height:30px}[data-lv-ui] :is(.lvx-btn--sm,.lvx-pill-btn)::after{content:"";position:absolute;inset:-8px 0}[data-lv-ui] .lvx-presets{display:flex;flex-wrap:wrap;gap:14px 6px;padding:7px 0}}
 @media (prefers-reduced-motion:reduce){[data-lv-ui] .lvx-skeleton{animation:none;opacity:.55}}
 @media print{#lvLaunchpadDesktopEntry,#lvLaunchpadMobileEntry,#lv-desktop-launchpad-popover,#lv-launchpad-sheet-mask,#lv-launchpad-mobile-ball,#lv-notice-host,#lv-quick-workspace-mask,#lv-block-assistant-portal,#lv-shared-block-capsule,#lv-block-ai-result-card,#lv-block-type-picker-root,#lv-block-action-store-mask,#lv-ai-tier4-confirm-mask,.lv-bam,.lv-bam-mobile-mask,.lv-card-badge-pill,.lv-shared-ba-capsule,.lv-toast,.lv-floating-note,.lv-qw-mask{display:none!important}}

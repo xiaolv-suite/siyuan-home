@@ -13,8 +13,8 @@ import {
 
 const ROOT = process.cwd();
 const RUNTIME_ASSET = path.resolve(ROOT, "public", "lv-kit-runtime.js");
-const RUNTIME_SHA256 = "0f7bf4ab73fb31b9f79380bac1f805dc1b6372f3bf0af4c1ad6dee66700b4b33";
-const RUNTIME_BYTES = 11618;
+const RUNTIME_SHA256 = "2f1c60c652b220b58bbb096376e09d95926b234968cd523862c787dbc272d7d4";
+const RUNTIME_BYTES = 11839;
 const RUNTIME_SYMBOL = Symbol.for("xiaolv.runtime.v2");
 
 function readRuntimeAsset(): string {

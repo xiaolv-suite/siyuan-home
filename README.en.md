@@ -8,10 +8,10 @@
 
 **Private Family Archive · Member-Centric Perspective · Fact-Derived Expiry Reminders · Closed-Loop Action Workflow**
 
-**Current version: v2026.12.61** ｜ [📖 Official Docs](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [简体中文](./README.md) ｜ [Changelog](./CHANGELOG.md)
+**Current version: v2026.12.62** ｜ [📖 Official Docs](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [简体中文](./README.md) ｜ [Changelog](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.61-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.62-blue)](./CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-2%2C622%20passed-brightgreen)](./CHANGELOG.md)
 [![SiYuan](https://img.shields.io/badge/SiYuan-%3E%3D%203.8.4-blue)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
@@ -29,19 +29,20 @@
 
 ---
 
-## 🚀 What's New in v2026.12.61 (Wave 3 Architecture Hardening: diary-envelope 5-domain Split, Attachment/PDF Security & Deterministic Packaging)
+## 🚀 What's New in v2026.12.62 (Wave 4: Microkernel Shim Canary, SiYuan 1.3.0 & Stage B Shared Base)
 
-> This 2026.12.61 unified release for Lv Home folds in all changes since Wave 2: splits the diary-envelope monolith into a five-domain facade, stops the legacy rowlog diary append bypass, unifies attachment limits and PDF preview security, syncs Wave 3 Stage B lv-kit (42 lock entries with 6 new core primitives) and fixes the CalVer deterministic zip mtime so 2026.12.61 entries stay in the release month. User Markdown, desktop 1440×900 layout, budget JSON and lv-kit managed files are unchanged.
+> This 2026.12.62 unified release for Lv Home delivers Wave 4: integrates the shared microkernel shim canary (`lv-kit-shim.ts` / `wave4-canary-shim.ts` with the external `public/lv-kit-runtime.js` static runtime asset while preserving legacy host keys by contract); upgrades `siyuan` from 1.2.9 to 1.3.0 with the aligned `Plugin.i18n` type; and syncs Wave 4 Stage A0/B shared `lv-kit` (42 lock entries: Compass main area defaults to "show all"/tabbed option, compact quick-note capsules and × overlap fix, mobile tile CSS regression fix, `lv-notice-kit` config field) with home-chunks rev backfilled to 2026.12.62. User Markdown, desktop 1440×900 layout, budget JSON, tracked `package.zip.sha256` and tags are unchanged.
 
-- **diary-envelope 5-domain split (T-W3-06)**: the 3,595-line `src/core/diary-envelope.ts` monolith is split into `diary-envelope/{types,transport,outbox,reconcile,events}`; the original file is a compatibility facade, all prior exports stay 100% compatible and domain-private helpers no longer leak; static contract anchors and home-chunks host registry/rev are kept in sync.
-- **Rowlog bypass shutoff & date-key unification**: `setRowLogSyncHook` stops the legacy post-write diary append bypass (eliminating double writes/drift against diary envelopes) and keeps only vehicle SQL doc-section sync; `normalizeValidDate` now uses shared `localDateKey` for local dates.
-- **Attachment limits & PDF preview security (T-W3-06)**: `assets.ts` unifies global attachment limits (10 MB per file, 20 per field, stricter 5 MB vehicle photos), and `validateAttachmentFiles` reports type/size/count rejections wired into the attachment drawer, ledger attachments and quick-capture form; PDF preview only accepts same-origin local `/assets/`, `pdfPreviewHref` disables the built-in toolbar/nav panes (`#toolbar=0&navpanes=0&view=FitH`) with `referrerpolicy=no-referrer`, and unknown types get no preview.
-- **Stage B & deterministic packaging (T-W3-03)**: syncs Wave 3 lv-kit 42 lock entries and 6 new core primitives (`lv-async-scope`, `lv-batch-write`, `lv-boundary-schema`, `lv-bounded-log`, `lv-host-readonly`, `lv-window-bus`), `lv-notice-kit` and slimmed `lv-kit-compass`; switches to deterministic package.zip (`SOURCE_DATE_EPOCH` first, CalVer fallback).
-- **CalVer zip mtime fix**: `vite.config.ts` treats the third CalVer segment as a release sequence and clamps overflow to the release month's last day 12:00Z with monotonic DOS 2-second steps (2026.12.61 → 2026-12-31 12:01Z), no overflow into 2027-01.
-- **Verification**: `pnpm check`, full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm verify:loader`, `pnpm smoke`, `node scripts/check-redlines.mjs` exit 0, `pnpm test:ecosystem:reliability` 81/81 and bazaar preflight/bazaar-check results are recorded in `docs/CURRENT-STATUS.md` and `CHANGELOG.md`; release artifacts follow the actual `v2026.12.61` tag CI Release.
+- **Microkernel shim canary & external runtime (T-W4-01 / PR #103)**: adds `src/libs/lv-kit-shim.ts` (`createLvKitShim`: shared/standalone negotiation, leader lease/epoch fencing, legacy host bridge), `src/libs/wave4-canary-shim.ts` and the external `public/lv-kit-runtime.js` static asset; wires startup in `src/index.ts` and runtime/shim contract checks in `scripts/smoke-test.mjs`; adds `tests/wave4-canary-shim.test.ts` (245 lines).
+- **Toolchain upgrade (T-W4-02)**: `siyuan` 1.2.9 → 1.3.0 (single variable) with `pnpm-lock.yaml` synced and `HomePluginLike.i18n` aligned to `Record<string, string>`; other build dependencies, version/tag/sidecar/budget and lv-kit source remain untouched.
+- **Stage A0/B shared base (PR #102 / #106)**: `sync-kit --emit-lock` syncs 42 generated assets and lock entries; updates `lv-storage-layers`, `lv-sync-safe-persist`, `lv-notice-kit` (`compassMainLayout` default `both`), `public/lv-kit-compass.js` (300,102 B), `public/lv-kit-compass-settings.js` (121,535 B) and `public/lv-kit-capture.js` (57,473 B).
+- **Local build (2026-12-30, Windows, v2026.12.62 release prep)**: `dist/index.js` 1,918,281 B (gzip 603,774 B; ratchet 656,642 B / hard 700,000 B), `dist/index.css` 423,202 B, `dist/kernel.js` 44,890 B, `dist/plugin.json` 2,860 B (version 2026.12.62), `package.zip` 2,081,454 B / SHA-256 `955dbade03bce43d37e6c21977341749377ffac4b7867d30481e953b19a96f9c` (local Windows snapshot; tracked `package.zip.sha256` stays at the v2026.12.61 official sidecar until the Linux Release rewrites it, entries=33); home-chunks manifest and generated revs backfilled to 2026.12.62; `pnpm check`, `pnpm build`, `pnpm check:bundle`, full `pnpm test` (360 passed / 1 skipped files, 2631 passed / 1 skipped tests), ecosystem-reliability 81/81, `check-redlines` exit 0, `verify:loader`, `smoke`, `bazaar-release-preflight --tag v2026.12.62` (BAZAAR_PREFLIGHT_OK) and devkit `bazaar-check --version 2026.12.62` (BAZAAR_GATE_OK, issues=0, entries=33) pass
+- **Verification**: `pnpm check`, full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm verify:loader`, `pnpm smoke`, `node scripts/check-redlines.mjs` exit 0, `pnpm test:ecosystem:reliability` 81/81 and bazaar preflight/bazaar-check results are recorded in `docs/CURRENT-STATUS.md` and `CHANGELOG.md`; release artifacts follow the actual `v2026.12.62` tag CI Release.
+
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.61**: Wave 3 architecture hardening — `diary-envelope` split into five domain modules (`types`/`transport`/`outbox`/`reconcile`/`events`) with the rowlog bypass shut off; unified attachment limits (10 MB / 20 items / 5 MB vehicle photos) and same-origin PDF preview security; Wave 3 Stage B lv-kit 42 lock entries, deterministic packaging and CalVer mtime no-cross-year fix.
 - **v2026.12.60**: Wave 2 unified base (Stage B lv-kit 36 lock entries / 6 new core primitives), readable `sanitizeLvUserError` redaction for user-facing errors, onboarding step progress/cancel, shared IME/lunar/concurrency primitive wiring and hardcoded color convergence.
 - **v2026.12.57**: typed `DiaryCorruptError` quarantine and isolated settings export, AV `setCell` optimistic-lock conflict dialog, three XSS fixes, fail-closed import pre-backup readback, local `localDateKey` member birthdays, 13 `planned` modules collapsed by default, and Wave 1b shared lv-kit/`check-redlines.mjs`/CI alignment.
 - **v2026.12.56**: ICS lone-CR escaping, lunar 2100 tail (`2101-01-01..28`) round-trips, and mobile bottom-nav `role="tablist"` / onboarding progress accessible name.

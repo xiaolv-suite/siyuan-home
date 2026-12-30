@@ -8,10 +8,10 @@
 
 家庭私有资料沉淀 · 成员中心视角 · 客观规则衍生提醒 · 闭环业务办理
 
-**当前版本：v2026.12.61** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
+**当前版本：v2026.12.62** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.61-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.62-blue)](./CHANGELOG.md)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/官网文档-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License: MIT](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -26,19 +26,20 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.61 · Wave 3 架构治本：diary-envelope 五域拆分、附件与 PDF 安全、确定性打包）
+## 🚀 本次更新要点（v2026.12.62 · Wave 4：微核 shim 金丝雀接入、思源 1.3.0 与 Stage B 共享底座）
 
-> 本版为 2026.12.61 统一发版之管家仓：承接 Wave 2 后全部改动，将 diary-envelope 巨石拆为五域门面并停用 rowlog 旧日记追写旁路；统一全域附件限额与 PDF 预览安全 URL；同步 Wave 3 Stage B lv-kit（42 项 lock 与 6 个新 core 原语）；修复 CalVer 确定性 zip mtime，使 2026.12.61 条目留在发版当月而不跨年。不改用户 Markdown、桌面 1440×900 布局、预算 JSON 与 lv-kit 托管文件。
+> 本版为 2026.12.62 统一发版之管家仓（Wave 4）：接入共享微核 shim 金丝雀（`lv-kit-shim.ts` / `wave4-canary-shim.ts` 与 `public/lv-kit-runtime.js` 外置运行时静态资产，旧全局键按 `host` 契约保留）；单变量升级 `siyuan` 1.2.9 → 1.3.0 并对齐 `Plugin.i18n` 类型；同步 Wave 4 Stage A0/B 共享 `lv-kit`（42 项 lock：罗盘主区默认「都显示」/可分标签、记事页紧凑胶囊与 × 修复、移动磁贴 CSS 回归修复、`lv-notice-kit` 配置字段）并按 2026.12.62 回填 home-chunks rev。不改用户 Markdown、桌面 1440×900 布局、预算 JSON、tracked `package.zip.sha256` 与 tag。
 
-- **diary-envelope 五域拆分（T-W3-06）**：`src/core/diary-envelope.ts` 3,595 行巨石拆为 `diary-envelope/` 下 `types` / `transport` / `outbox` / `reconcile` / `events` 五域模块，原文件仅保留兼容门面，原导出 100% 兼容且域内私有助手不外泄；保留静态契约锚点，同步 home-chunks 宿主注册表与 rev。
-- **停用 rowlog 旁路与日期口径统一**：`setRowLogSyncHook` 停用 rowlog 写盘后旧日记追写旁路（消除与日记信封双写/漂移），仅保留车辆台账动态 SQL 文档区块同步；`normalizeValidDate` 改用共享 `localDateKey` 统一本地日期。
-- **附件限额与 PDF 预览安全（T-W3-06）**：`assets.ts` 统一全域附件限额（单文件 10 MB、单字段 20 个、车辆照片维持 5 MB 更严限制），`validateAttachmentFiles` 统一类型/大小/数量拒绝原因并接入附件抽屉、台账附件与快速记录表单；PDF 仅同源本地 `/assets/` 可预览，`pdfPreviewHref` 关闭内置工具栏/导航面（`#toolbar=0&navpanes=0&view=FitH`）并加 `referrerpolicy=no-referrer`，未知类型不提供预览。
-- **Stage B 与确定性打包（T-W3-03）**：同步 Wave 3 lv-kit 42 项 lock 与 6 个新 core 原语（`lv-async-scope` / `lv-batch-write` / `lv-boundary-schema` / `lv-bounded-log` / `lv-host-readonly` / `lv-window-bus`）、`lv-notice-kit` 与 `lv-kit-compass` 瘦身；切换确定性 package.zip（`SOURCE_DATE_EPOCH` 优先，CalVer 兜底）。
-- **CalVer zip mtime 修复**：`vite.config.ts` 将 CalVer 第三段视为发版序号，超出当月天数时锚定当月最后一日 12:00Z 并按 DOS 2 秒精度单调递增（2026.12.61 → 2026-12-31 12:01Z），不再跨年溢出到 2027-01。
-- **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm verify:loader`、`pnpm smoke`、`node scripts/check-redlines.mjs` exit 0、`pnpm test:ecosystem:reliability` 81/81 与 bazaar preflight/bazaar-check 结果见 `docs/CURRENT-STATUS.md` 与 `CHANGELOG.md`；发布资产以 `v2026.12.61` tag CI Release 为准。
+- **微核 shim 金丝雀与外置 runtime（T-W4-01 / PR #103）**：新增 `src/libs/lv-kit-shim.ts`（`createLvKitShim`：共享/独立模式协商、leader lease/epoch 围栏、legacy host 桥接）、`src/libs/wave4-canary-shim.ts` 与 `public/lv-kit-runtime.js` 外置静态资产；`src/index.ts` 完成启动接入，`scripts/smoke-test.mjs` 校验 runtime/shim 契约；新增 `tests/wave4-canary-shim.test.ts`（245 行）。
+- **工具链升级（T-W4-02）**：`siyuan` 1.2.9 → 1.3.0（单变量）并同步 `pnpm-lock.yaml`，`HomePluginLike.i18n` 对齐 `Record<string, string>`；不升其它构建依赖、不改版本/预算/lv-kit 源码。
+- **Stage A0/B 共享底座（PR #102 / #106）**：`sync-kit --emit-lock` 42 项生成资产与 lock 同步；更新 `lv-storage-layers`、`lv-sync-safe-persist`、`lv-notice-kit`（`compassMainLayout` 默认 `both`）与 `public/lv-kit-compass.js`（300,102 B）、`public/lv-kit-compass-settings.js`（121,535 B）、`public/lv-kit-capture.js`（57,473 B）。
+- **本地构建（2026-12-30，Windows，v2026.12.62 发版准备）**：`dist/index.js` 1918281 B（gzip 603774 B，ratchet 上限 656642 B 余 52868 B，hard 700000 B 余 96226 B）、`dist/index.css` 423202 B、`dist/kernel.js` 44890 B、`dist/plugin.json` 2860 B（version 2026.12.62）、`package.zip` 2081454 B / SHA-256 `955dbade03bce43d37e6c21977341749377ffac4b7867d30481e953b19a96f9c`（本地 Windows 快照留档；tracked `package.zip.sha256` 保持 v2026.12.61 官方 sidecar 等 Linux Release 回写，entries=33）；`scripts/home-chunks.manifest.json` 与 `src/core/home-chunks/chunk-revs.generated.ts` 已回填 2026.12.62 chunk rev；`pnpm check` PASS（tsc 双配置 + svelte-check 0 errors / 193 warnings + i18n 3278 keys aligned + `metadata OK: siyuan-home v2026.12.62` + audit 0）、`pnpm build` PASS、`pnpm check:bundle` PASS（603774 ≤ 656642）、全量 `pnpm test` 360 passed / 1 skipped files、2631 passed / 1 skipped tests、`pnpm test:ecosystem:reliability` 81/81、`node scripts/check-redlines.mjs` exit 0、`pnpm verify:loader`、`pnpm smoke`、`bazaar-release-preflight --tag v2026.12.62`（BAZAAR_PREFLIGHT_OK 2081454 B）与 devkit `bazaar-check --version 2026.12.62`（BAZAAR_GATE_OK，issues=0，entries=33）通过
+- **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm verify:loader`、`pnpm smoke`、`node scripts/check-redlines.mjs` exit 0、`pnpm test:ecosystem:reliability` 81/81 与 bazaar preflight/bazaar-check 结果见 `docs/CURRENT-STATUS.md` 与 `CHANGELOG.md`；发布资产以 `v2026.12.62` tag CI Release 为准。
+
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
 
+- **v2026.12.61**：Wave 3 架构治本——`diary-envelope` 拆为 `types`/`transport`/`outbox`/`reconcile`/`events` 五域门面并停用 rowlog 旁路；统一全域附件限额（10 MB/20 个/车辆照片 5 MB）与 PDF 同源预览安全；同步 Wave 3 Stage B lv-kit 42 项锁与确定性打包、CalVer mtime 不跨年修复。
 - **v2026.12.60**：Wave 2 统一底座（Stage B lv-kit 36 项 lock/6 个新 core 原语）、用户可见错误统一 `sanitizeLvUserError` 可读脱敏、引导建库分步进度与取消、共享 IME/农历/并发原语接入与硬编码色值收敛。
 - **v2026.12.57**：日记坏分片 `DiaryCorruptError` 隔离与设置页导出、AV `setCell` 乐观锁冲突弹窗、3 处 XSS 修复、导入前备份 fail-closed 回读、成员生日本地 `localDateKey`、13 个 `planned` 模块默认折叠、Wave 1b 共享 lv-kit/`check-redlines.mjs`/CI 对齐。
 - **v2026.12.56**：ICS 孤立 CR 转义 + 农历 2100 尾部（2101-01-01..28）换算 + 移动底栏 `role="tablist"` / 引导进度条可访问名称。

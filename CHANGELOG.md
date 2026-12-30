@@ -1,3 +1,15 @@
+## v2026.12.62 - 2026-12-30
+
+### 2026.12.62 管家：Wave 4 微核 shim 金丝雀接入、思源 1.3.0 与 Stage B 共享底座
+
+> 承接 `v2026.12.61`。本版为 2026.12.62 统一发版之管家仓（Wave 4）：接入共享微核 shim 金丝雀（`lv-kit-shim.ts` / `wave4-canary-shim.ts` + 外置 `public/lv-kit-runtime.js`）；单变量升级 `siyuan` 1.2.9 → 1.3.0 并对齐 `Plugin.i18n` 类型；同步 Wave 4 Stage A0/B 共享 `lv-kit`（42 项 lock：罗盘主区默认都显示/可分标签、记事页紧凑胶囊与 × 修复、移动磁贴 CSS 回归修复、通知配置 `compassMainLayout`）；回填 2026.12.62 home-chunks rev。不改用户 Markdown、桌面 1440×900 布局、预算 JSON、tracked `package.zip.sha256` 与 tag。
+
+- **微核 shim 金丝雀与外置 runtime（T-W4-01 / PR #103）**：新增 `src/libs/lv-kit-shim.ts`（共享/独立模式协商、leader lease/epoch 围栏、legacy host 桥接）、`src/libs/wave4-canary-shim.ts` 与 `public/lv-kit-runtime.js`；`src/index.ts` 接入启动，`scripts/smoke-test.mjs` 校验 runtime/shim 契约，新增 `tests/wave4-canary-shim.test.ts`。
+- **工具链升级（T-W4-02）**：`siyuan` 1.2.9 → 1.3.0（单变量）、`pnpm-lock.yaml` 同步、`HomePluginLike.i18n` 改为 `Record<string, string>`；不升其它依赖，不改版本/预算/lv-kit 源码。
+- **Stage A0/B 共享底座（PR #102 / #106）**：`sync-kit --emit-lock` 同 42 项生成资产与 lock；`lv-storage-layers` / `lv-sync-safe-persist` / `lv-notice-kit`（`compassMainLayout` 默认 `both`）与 `public/lv-kit-compass.js`（300,102 B）、`public/lv-kit-compass-settings.js`（121,535 B）、`public/lv-kit-capture.js`（57,473 B）更新。
+- **本地构建（2026-12-30，Windows，v2026.12.62 发版准备）**：`dist/index.js` 1918281 B（gzip 603774 B，ratchet 上限 656642 B 余 52868 B，hard 700000 B 余 96226 B）、`dist/index.css` 423202 B、`dist/kernel.js` 44890 B、`dist/plugin.json` 2860 B（version 2026.12.62）、`package.zip` 2081454 B / SHA-256 `955dbade03bce43d37e6c21977341749377ffac4b7867d30481e953b19a96f9c`（本地 Windows 快照留档；tracked `package.zip.sha256` 保持 v2026.12.61 官方 sidecar 等 Linux Release 回写，entries=33）；`scripts/home-chunks.manifest.json` 与 `src/core/home-chunks/chunk-revs.generated.ts` 已回填 2026.12.62 chunk rev；`pnpm check` PASS（tsc 双配置 + svelte-check 0 errors / 193 warnings + i18n 3278 keys aligned + `metadata OK: siyuan-home v2026.12.62` + audit 0）、`pnpm build` PASS、`pnpm check:bundle` PASS（603774 ≤ 656642）、全量 `pnpm test` 360 passed / 1 skipped files、2631 passed / 1 skipped tests、`pnpm test:ecosystem:reliability` 81/81、`node scripts/check-redlines.mjs` exit 0、`pnpm verify:loader`、`pnpm smoke`、`bazaar-release-preflight --tag v2026.12.62`（BAZAAR_PREFLIGHT_OK 2081454 B）与 devkit `bazaar-check --version 2026.12.62`（BAZAAR_GATE_OK，issues=0，entries=33）通过
+- **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm verify:loader`、`pnpm smoke`、`node scripts/check-redlines.mjs` exit 0、`pnpm test:ecosystem:reliability` 81/81、`bazaar-release-preflight --tag v2026.12.62` 与 devkit `bazaar-check --version 2026.12.62` 结果见 `docs/CURRENT-STATUS.md`；发布资产以 `v2026.12.62` tag CI Release 为准。
+
 ## v2026.12.61 - 2026-12-30
 
 ### 2026.12.61 管家：Wave 3 diary-envelope 五域拆分、附件与 PDF 安全、Stage B 与确定性打包

@@ -2,7 +2,7 @@
 
 import { lvChunkRuntime } from "./lv-safe-mode";
 import { getLvSecretHostService } from "./lv-secret-host";
-import { LV_SHARED_SLOTS, peekSharedSlot, readLegacyOrSlot, writeSharedSlot } from "./core/lv-shared-slots";
+import { deleteSharedSlot, LV_SHARED_SLOTS, peekSharedSlot, readLegacyOrSlot, writeSharedSlot } from "./core/lv-shared-slots";
 const K = lvChunkRuntime;
 
 /* ========================================================================= */
@@ -129,8 +129,24 @@ const isArr = (v: any): v is any[] => Array.isArray(v);
 const isFin = (v: any): v is number => Number.isFinite(v);
 const rid = (n = 6): string => Math.random().toString(36).slice(2, n);
 const getGlobal = (): any => typeof globalThis !== "undefined" ? (globalThis as any) : null;
-const { aiConfigRevision: SLOT_AI, launchpadLeaderEpoch: SLOT_LE, launchpadLeaderProxy: SLOT_LP, backupHub: SLOT_BK } = LV_SHARED_SLOTS;
+const { aiConfigRevision: SLOT_AI, launchpadLeaderEpoch: SLOT_LE, launchpadLeaderProxy: SLOT_LP, backupHub: SLOT_BK,
+    topbarConvergenceTimer: SLOT_TOPBAR_TIMER, desktopThemeObserver: SLOT_DESKTOP_THEME_OBS,
+    desktopToolbarObserver: SLOT_DESKTOP_TOOLBAR_OBS, mobileTopbarObserver: SLOT_MOBILE_TOPBAR_OBS,
+    mobileEntryHealTimer: SLOT_MOBILE_ENTRY_HEAL, desktopEntryCreating: SLOT_DESKTOP_ENTRY_CREATING,
+    bedlineTicker: SLOT_BEDLINE_TICKER, bedlineTickerOff: SLOT_BEDLINE_TICKER_OFF,
+    activityTickerOff: SLOT_ACTIVITY_TICKER_OFF, launchpadOnboardingDone: SLOT_ONBOARDING_DONE,
+    mobileTopbarUnfit: SLOT_MOBILE_TOPBAR_UNFIT,
+    muteUntilCache: SLOT_MUTE_UNTIL_CACHE, snoozeUntilCache: SLOT_SNOOZE_UNTIL_CACHE,
+    kitAssetOwnerPlugin: SLOT_ASSET_OWNER, baNativeHosts: SLOT_BA_NATIVE_HOSTS,
+    kitChunkStyles: SLOT_KIT_CHUNK_STYLES, firstRunState: SLOT_FIRST_RUN_STATE,
+    firstRunStateNode: SLOT_FIRST_RUN_STATE_NODE,
+    launchpadCmdRegistered: SLOT_CMD_REG, launchpadCmdOwner: SLOT_CMD_OWNER,
+    launchpadCmdCandidates: SLOT_CMD_CANDS,
+    searchProviders: SLOT_SEARCH_PROV, automationRules: SLOT_AUTO_RULES,
+    mobileEntryOwners: SLOT_MOBILE_OWNERS, mobileEntryReconcilers: SLOT_MOBILE_RECON,
+    desktopEntryOwners: SLOT_DESKTOP_OWNERS, customConfigSections: SLOT_CUSTOM_SECTIONS } = LV_SHARED_SLOTS;
 const LEGACY_AI = "__LV_AI_CONFIG_EPOCH__", LEGACY_LE = "__LV_KIT_LEADER_EPOCH__";
+const LEGACY_AO = "__LV_KIT_ASSET_OWNER_PLUGIN__", LEGACY_STYLES = "__LV_KIT_CHUNK_STYLES__";
 const writeMirrorSlot = (host: any, slot: string, value: any, legacyKey: string, version: number, ownerId = "lv-notice-kit"): void => {
     if (host) writeSharedSlot(host, slot, value, { ownerId, version, legacyKey, mirror: true });
 };
@@ -551,7 +567,7 @@ function ensureStyles(): void {
     el.removeAttribute?.("data-lv-chunks");
     el.textContent = STYLES;
     if (!ex) t.appendChild(el);
-    const bag = getW() ? (getW() as any).__LV_KIT_CHUNK_STYLES__ : null;
+    const bag = getW() ? readLegacyOrSlot<Record<string, string>>(getW(), SLOT_KIT_CHUNK_STYLES, LEGACY_STYLES) : null;
     if (bag && isObj(bag)) for (const [k, v] of Object.entries(bag)) if (isStr(v) && v) injectChunkStyles(k, v, true);
     if (had) {
         const newAt = old.indexOf(CHUNK_STYLE_SPLIT_MARKER);
@@ -791,7 +807,7 @@ function injectChunkStyles(chunkId: string, cssText: string, skipEnsure?: boolea
     const sid = String(chunkId || "").replace(/[^a-zA-Z0-9_-]/g, "-") || "chunk";
     const id = `lv-chunk-style-${sid}`, len = String(cssText.length);
     const w = getW() ? (getW() as any) : null;
-    if (w) (w.__LV_KIT_CHUNK_STYLES__ ||= {})[chunkId] = cssText;
+    if (w) sharedSlotWin<Record<string, string>>(SLOT_KIT_CHUNK_STYLES, LEGACY_STYLES, () => ({}))[chunkId] = cssText;
     const ex = d.getElementById?.(id);
     if (ex) {
         if (ex.isConnected === false) t.appendChild(ex);
@@ -1217,7 +1233,7 @@ async function loadLvKitChunkInner<T = any>(chunkName: string, preferredPluginId
     const addCand = (id?: unknown) => { const v = String(id || "").trim(); if (v && !candidates.includes(v)) candidates.push(v); };
     addCand(preferredPluginId);
     try { for (const k of sortLaunchpadLeaderCandidates(getSharedLaunchpadRegistry())) addCand(k); } catch { /* ignore */ }
-    addCand(w.__LV_KIT_ASSET_OWNER_PLUGIN__);
+    addCand(readLegacyOrSlot<string>(w, SLOT_ASSET_OWNER, LEGACY_AO));
     try {
         const ps = getHostPlugins(w);
         if (isArr(ps)) for (const p of ps) if (p?.name && LV_PLUGIN_ID_RE.test(p.name)) addCand(p.name);
@@ -1371,26 +1387,26 @@ function cleanCategoryKey(category: string): string {
     return (category || "").trim().toLowerCase().replace(/^(?:exam-|siyuan-)/, "").replace(/-reminder[s]?$/, "");
 }
 
-function loadTimedCategoryMap(lsKey: string, winKey: string, mem: Record<string, number>): Record<string, number> {
+function loadTimedCategoryMap(lsKey: string, slot: string, legacyKey: string, mem: Record<string, number>): Record<string, number> {
     const ls = getSafeLocalStorage(), now = Date.now(), active: Record<string, number> = {};
-    const wc = getW() ? (getW() as any)[winKey] || mem : mem;
+    const wc = (getW() ? readSharedSlotValue<Record<string, number>>(slot, legacyKey) : undefined) || mem;
     for (const [k, v] of Object.entries(wc)) if (isNum(v) && isFin(v) && v > now) active[k] = v;
     if (ls) try {
         const p = JSON.parse(ls.getItem(lsKey) || "null");
         if (p && isObj(p) && !isArr(p)) for (const [k, v] of Object.entries(p)) if (isNum(v) && isFin(v) && v > now) active[k] = Math.max(active[k] ?? 0, v);
     } catch { /* ignore */ }
     const copy = { ...active };
-    if (getW()) (getW() as any)[winKey] = copy;
+    if (getW()) writeSharedSlotMirror<Record<string, number>>(slot, legacyKey, copy);
     return active;
 }
-function saveTimedCategoryMap(lsKey: string, winKey: string, map: Record<string, number>): Record<string, number> {
+function saveTimedCategoryMap(lsKey: string, slot: string, legacyKey: string, map: Record<string, number>): Record<string, number> {
     const copy = { ...map };
-    if (getW()) (getW() as any)[winKey] = copy;
+    if (getW()) writeSharedSlotMirror<Record<string, number>>(slot, legacyKey, copy);
     try { getSafeLocalStorage()?.setItem(lsKey, JSON.stringify(map)); } catch { /* ignore */ }
     return copy;
 }
-const loadSnoozeUntilMap = () => (memorySnoozeUntilCache = loadTimedCategoryMap(SNOOZE_UNTIL_STORAGE_KEY, "__LV_SNOOZE_UNTIL_CACHE__", memorySnoozeUntilCache));
-const saveSnoozeUntilMap = (m: Record<string, number>) => { memorySnoozeUntilCache = saveTimedCategoryMap(SNOOZE_UNTIL_STORAGE_KEY, "__LV_SNOOZE_UNTIL_CACHE__", m); };
+const loadSnoozeUntilMap = () => (memorySnoozeUntilCache = loadTimedCategoryMap(SNOOZE_UNTIL_STORAGE_KEY, SLOT_SNOOZE_UNTIL_CACHE, "__LV_SNOOZE_UNTIL_CACHE__", memorySnoozeUntilCache));
+const saveSnoozeUntilMap = (m: Record<string, number>) => { memorySnoozeUntilCache = saveTimedCategoryMap(SNOOZE_UNTIL_STORAGE_KEY, SLOT_SNOOZE_UNTIL_CACHE, "__LV_SNOOZE_UNTIL_CACHE__", m); };
 const snoozeCategoryImpl = (c: string, ms: number) => { if (!c || !isFin(ms) || ms <= 0) return; const m = loadSnoozeUntilMap(); m[c] = Date.now() + ms; saveSnoozeUntilMap(m); };
 function hasActiveCategoryMatch(map: Record<string, number>, category: string): boolean {
     const now = Date.now(), clean = cleanCategoryKey(category);
@@ -1407,7 +1423,7 @@ function clearCategorySnoozeImpl(category: string): void {
 }
 function loadMuteUntilMap(): Record<string, number> {
     if (!getMuteSyncBag().hasSyncedMuteFromDisk && getW()) void syncMuteUntilFromDisk().catch(() => {});
-    return (memoryMuteUntilCache = loadTimedCategoryMap(MUTE_UNTIL_STORAGE_KEY, "__LV_MUTE_UNTIL_CACHE__", memoryMuteUntilCache));
+    return (memoryMuteUntilCache = loadTimedCategoryMap(MUTE_UNTIL_STORAGE_KEY, SLOT_MUTE_UNTIL_CACHE, "__LV_MUTE_UNTIL_CACHE__", memoryMuteUntilCache));
 }
 
 const NOTICE_MUTE_FILE_PATH = "/data/storage/petal/xiaolv-suite/notice-mute.json";
@@ -1443,6 +1459,24 @@ function sharedSlotWin<T>(slot: string, legacyKey: string, init: () => T, ownerI
     return value;
 }
 
+function readSharedSlotValue<T>(slot: string, legacyKey: string): T | undefined {
+    const w = getW();
+    if (!w) return sharedWinMap.get(legacyKey) as T | undefined;
+    return readLegacyOrSlot<T>(w, slot, legacyKey);
+}
+function writeSharedSlotMirror<T>(slot: string, legacyKey: string, value: T): T {
+    const w = getW();
+    if (!w) { sharedWinMap.set(legacyKey, value); return value; }
+    writeMirrorSlot(w, slot, value, legacyKey, 1);
+    return value;
+}
+function clearSharedSlotMirror(slot: string, legacyKey: string): void {
+    const w = getW();
+    if (!w) { sharedWinMap.delete(legacyKey); return; }
+    try { deleteSharedSlot(w, slot, { legacyKey, mirrorDelete: true }); } catch { /* ignore */ }
+    try { delete (w as any)[legacyKey]; } catch { /* ignore */ }
+}
+
 function getMuteSyncBag(): LvMuteSyncBag {
     return sharedSlotWin<LvMuteSyncBag>(LV_SHARED_SLOTS.muteSyncBag, "__LV_MUTE_SYNC_BAG__", (): LvMuteSyncBag => ({
         hasSyncedMuteFromDisk: false, isDiskMuteSyncInFlight: false, diskMuteSyncTimer: null,
@@ -1464,7 +1498,7 @@ function scheduleSaveMuteUntilToDisk(map: Record<string, number>): void {
 
 function saveMuteUntilMap(map: Record<string, number>, persistToDisk = true): void {
     memoryMuteUntilCache = { ...map };
-    if (getW()) (getW() as any).__LV_MUTE_UNTIL_CACHE__ = memoryMuteUntilCache;
+    if (getW()) writeSharedSlotMirror<Record<string, number>>(SLOT_MUTE_UNTIL_CACHE, "__LV_MUTE_UNTIL_CACHE__", memoryMuteUntilCache);
     const ls = getSafeLocalStorage();
     if (ls) {
         try {
@@ -1732,15 +1766,21 @@ interface FirstRunSharedState {
     pending: LvNoticePacket[];
 }
 
+function getLaunchpadCmdCandidates(w: any): any[] {
+    const cur = readLegacyOrSlot<any[]>(w, SLOT_CMD_CANDS, "__LV_LAUNCHPAD_CMD_CANDIDATES__");
+    const arr = isArr(cur) ? cur : [];
+    if (!isArr(cur) || peekSharedSlot(w, SLOT_CMD_CANDS) === undefined) writeMirrorSlot(w, SLOT_CMD_CANDS, arr, "__LV_LAUNCHPAD_CMD_CANDIDATES__", 1);
+    return arr;
+}
+function getFirstRunSlotState(host: any, slot: string, legacyKey: string): FirstRunSharedState {
+    const existing = readLegacyOrSlot<FirstRunSharedState>(host, slot, legacyKey);
+    const value = existing && isObj(existing) ? existing : { active: 0, pending: [] };
+    if (peekSharedSlot(host, slot) === undefined) writeSharedSlot(host, slot, value, { ownerId: "lv-notice-kit", version: 1, legacyKey, mirror: true });
+    return value;
+}
 function getFirstRunShared(): FirstRunSharedState {
-    if (getW()) {
-        const w = getW() as unknown as { __LV_FIRST_RUN_STATE__?: FirstRunSharedState };
-        if (!w.__LV_FIRST_RUN_STATE__) w.__LV_FIRST_RUN_STATE__ = { active: 0, pending: [] };
-        return w.__LV_FIRST_RUN_STATE__;
-    }
-    const g = globalThis as unknown as { __LV_FIRST_RUN_STATE_NODE__?: FirstRunSharedState };
-    if (!g.__LV_FIRST_RUN_STATE_NODE__) g.__LV_FIRST_RUN_STATE_NODE__ = { active: 0, pending: [] };
-    return g.__LV_FIRST_RUN_STATE_NODE__;
+    const w = getW();
+    return getFirstRunSlotState(w || globalThis, w ? SLOT_FIRST_RUN_STATE : SLOT_FIRST_RUN_STATE_NODE, w ? "__LV_FIRST_RUN_STATE__" : "__LV_FIRST_RUN_STATE_NODE__");
 }
 
 function firstRunFingerprint(packet: LvNoticePacket): string {
@@ -3245,13 +3285,12 @@ function getActivityHub(): LvActivityStreamHub {
 
     if (hasWin) {
         try {
-            const wAct = getW() as unknown as { __LV_ACTIVITY_TICKER_OFF__?: (() => void) | null };
-            try { wAct.__LV_ACTIVITY_TICKER_OFF__?.(); } catch { /* ignore */ }
-            wAct.__LV_ACTIVITY_TICKER_OFF__ = lvTicker.onDateCross("lv-activity", (newDay) => {
+            try { readSharedSlotValue<(() => void) | null>(SLOT_ACTIVITY_TICKER_OFF, "__LV_ACTIVITY_TICKER_OFF__")?.(); } catch { /* ignore */ }
+            writeSharedSlotMirror<(() => void) | null>(SLOT_ACTIVITY_TICKER_OFF, "__LV_ACTIVITY_TICKER_OFF__", lvTicker.onDateCross("lv-activity", (newDay) => {
                 lastDateKey = newDay;
                 todayActivities.length = 0;
                 clearPersistedActivities();
-            });
+            }));
         } catch { /* ignore */ }
     }
 
@@ -3855,7 +3894,7 @@ function getLaunchpadLeaderEpoch(w: any = getW()): number {
 }
 
 function getLaunchpadLeaderId(w: any = getW()): string {
-    return String(w?.__LV_KIT_ASSET_OWNER_PLUGIN__ || "");
+    return String((w ? readLegacyOrSlot<string>(w, SLOT_ASSET_OWNER, LEGACY_AO) : "") || "");
 }
 
 /**
@@ -3918,9 +3957,12 @@ function updateLaunchpadLeaderState(reg: Map<string, LvLaunchpadItem>): void {
     if (!w) return;
     const leader = selectLaunchpadLeader(reg);
     const nextId = leader?.id || "";
-    const prevId = String(w.__LV_KIT_ASSET_OWNER_PLUGIN__ || "");
-    if (nextId === prevId) return;
-    w.__LV_KIT_ASSET_OWNER_PLUGIN__ = nextId;
+    const prevId = String(readLegacyOrSlot<string>(w, SLOT_ASSET_OWNER, LEGACY_AO) || "");
+    if (nextId === prevId) {
+        if (prevId && peekSharedSlot(w, SLOT_ASSET_OWNER) === undefined) writeMirrorSlot(w, SLOT_ASSET_OWNER, prevId, LEGACY_AO, 1);
+        return;
+    }
+    writeMirrorSlot(w, SLOT_ASSET_OWNER, nextId, LEGACY_AO, 1);
     const epoch = getLaunchpadLeaderEpoch(w) + 1;
     writeMirrorSlot(w, SLOT_LE, epoch, LEGACY_LE, epoch);
     // 断开缓存代理对旧 Leader 的闭包引用；旧 epoch 代理自此 isCurrent()=false。
@@ -4348,16 +4390,17 @@ export const lvLaunchpad = {
         const regCmd = (th: any, tw: (fg?: boolean) => void) => {
             if (!th?.addCommand || !getW()) return false;
             const w = getW() as any;
-            w.__LV_LAUNCHPAD_CMD_REGISTERED__ = true; w.__LV_LAUNCHPAD_CMD_OWNER__ = th;
+            writeMirrorSlot(w, SLOT_CMD_REG, true, "__LV_LAUNCHPAD_CMD_REGISTERED__", 1);
+            writeMirrorSlot(w, SLOT_CMD_OWNER, th, "__LV_LAUNCHPAD_CMD_OWNER__", 1);
             try { th.addCommand({ langKey: "openLaunchpad", langText: "小驴罗盘：全家桶极速直达与工作台 (Ctrl+Alt+Shift+K 支持最小化呼出)", hotkey: "⌥⇧⌘K", callback: () => tw(false), globalCallback: () => tw(true) }); return true; }
-            catch { w.__LV_LAUNCHPAD_CMD_REGISTERED__ = false; w.__LV_LAUNCHPAD_CMD_OWNER__ = undefined; return false; }
+            catch { writeMirrorSlot(w, SLOT_CMD_REG, false, "__LV_LAUNCHPAD_CMD_REGISTERED__", 1); writeMirrorSlot(w, SLOT_CMD_OWNER, undefined, "__LV_LAUNCHPAD_CMD_OWNER__", 1); return false; }
         };
         let didReg = false;
         if (host?.addCommand && getW()) {
             const w = getW() as any;
-            if (!isArr(w.__LV_LAUNCHPAD_CMD_CANDIDATES__)) w.__LV_LAUNCHPAD_CMD_CANDIDATES__ = [];
-            if (!w.__LV_LAUNCHPAD_CMD_CANDIDATES__.some((c: any) => c.host === host)) w.__LV_LAUNCHPAD_CMD_CANDIDATES__.push({ host, wakeAndOpen });
-            if (!w.__LV_LAUNCHPAD_CMD_REGISTERED__) didReg = regCmd(host, wakeAndOpen);
+            const cands = getLaunchpadCmdCandidates(w);
+            if (!cands.some((c: any) => c.host === host)) cands.push({ host, wakeAndOpen });
+            if (!readSharedSlotValue<boolean>(SLOT_CMD_REG, "__LV_LAUNCHPAD_CMD_REGISTERED__")) didReg = regCmd(host, wakeAndOpen);
         }
         const hostPid = String(host?.name || host?.id || "").trim();
         let autoBaDispose: (() => void) | null = null;
@@ -4376,10 +4419,14 @@ export const lvLaunchpad = {
             cleanM(); cleanD(); urlCleanup?.(); nativeBaDispose(); autoBaDispose?.();
             if (getW()) {
                 const w = getW() as any;
-                if (isArr(w.__LV_LAUNCHPAD_CMD_CANDIDATES__)) w.__LV_LAUNCHPAD_CMD_CANDIDATES__ = w.__LV_LAUNCHPAD_CMD_CANDIDATES__.filter((c: any) => c.host !== host);
-                if ((didReg || w.__LV_LAUNCHPAD_CMD_OWNER__ === host) && w.__LV_LAUNCHPAD_CMD_OWNER__ === host) {
-                    w.__LV_LAUNCHPAD_CMD_REGISTERED__ = false; w.__LV_LAUNCHPAD_CMD_OWNER__ = undefined;
-                    for (const next of (w.__LV_LAUNCHPAD_CMD_CANDIDATES__ || [])) if (regCmd(next.host, next.wakeAndOpen)) break;
+                const curCands = getLaunchpadCmdCandidates(w);
+                const nextCands = curCands.filter((c: any) => c.host !== host);
+                if (nextCands.length !== curCands.length) writeMirrorSlot(w, SLOT_CMD_CANDS, nextCands, "__LV_LAUNCHPAD_CMD_CANDIDATES__", 1);
+                const ownerNow = readSharedSlotValue<any>(SLOT_CMD_OWNER, "__LV_LAUNCHPAD_CMD_OWNER__");
+                if ((didReg || ownerNow === host) && ownerNow === host) {
+                    writeMirrorSlot(w, SLOT_CMD_REG, false, "__LV_LAUNCHPAD_CMD_REGISTERED__", 1);
+                    writeMirrorSlot(w, SLOT_CMD_OWNER, undefined, "__LV_LAUNCHPAD_CMD_OWNER__", 1);
+                    for (const next of nextCands) if (regCmd(next.host, next.wakeAndOpen)) break;
                 }
             }
         };
@@ -4836,7 +4883,7 @@ function wireViewportWatch(): void {
         if (bag.ballResizeTimer !== undefined) { try { getW().clearTimeout(bag.ballResizeTimer); } catch { /* ignore */ } }
         bag.ballResizeTimer = getW().setTimeout(() => {
             bag.ballResizeTimer = undefined;
-            (getW() as any)[TOPBAR_UNFIT] = 0;
+            writeSharedSlotMirror<number>(SLOT_MOBILE_TOPBAR_UNFIT, TOPBAR_UNFIT, 0);
             const ball = getDoc() ? byId(MOBILE_BALL_ID) : null;
             if (ball && bag.ballCurrentPos) applyBallPosition(ball, bag.ballCurrentPos, false);
             selfHealMobileEntryPlacement();
@@ -4870,7 +4917,7 @@ function unwireViewportWatch(): void {
  */
 function resolveMobileEntryTargets(mode = getMobileEntryMode()): { topbar: boolean; ball: boolean } {
     if (mode === "auto") {
-        const unfit = getW() && Boolean((getW() as any)[TOPBAR_UNFIT]);
+        const unfit = getW() && Boolean(readSharedSlotValue<number>(SLOT_MOBILE_TOPBAR_UNFIT, TOPBAR_UNFIT));
         const topbar = Boolean(getDoc() && !unfit && mobileTopBarUsable(document.getElementById(MOBILE_TOPBAR_ID)) && (!document.getElementById(MOBILE_ENTRY_ID) || isMobileTopbarEntryVisible(true)));
         return { topbar, ball: !topbar };
     }
@@ -4883,13 +4930,13 @@ function syncMobileEntryDom(): void {
     const mode = getMobileEntryMode();
     const targets = resolveMobileEntryTargets(mode);
     if (mode === "auto" && targets.ball && byId(MOBILE_ENTRY_ID) && !isMobileTopbarEntryVisible(true)) {
-        (getW() as any)[TOPBAR_UNFIT] = 1;
+        writeSharedSlotMirror<number>(SLOT_MOBILE_TOPBAR_UNFIT, TOPBAR_UNFIT, 1);
     }
     if (targets.topbar) {
         buildMobileEntryButton();
         if (mode === "auto" && !isMobileTopbarEntryVisible(true)) {
             // 顶栏在但入口被主题/弹性布局压窄或裁掉：立刻退化为悬浮球，避免“有按钮却点不到”。
-            if (getW()) (getW() as any)[TOPBAR_UNFIT] = 1;
+            if (getW()) writeSharedSlotMirror<number>(SLOT_MOBILE_TOPBAR_UNFIT, TOPBAR_UNFIT, 1);
             targets.topbar = false; targets.ball = true;
             try { byId(MOBILE_ENTRY_ID)?.remove(); } catch { /* ignore */ }
         }
@@ -4968,7 +5015,7 @@ export function markLaunchpadOnboardingDonePermanently(): void {
     try { ls?.setItem(ONBOARDING_KEY, "1"); } catch { /* ignore */ }
     try { ls?.setItem(DESKTOP_CONVERGENCE_ONBOARDING_KEY, "1"); } catch { /* ignore */ }
     if (getW()) {
-        (getW() as unknown as { __LV_LAUNCHPAD_ONBOARDING_DONE__?: boolean }).__LV_LAUNCHPAD_ONBOARDING_DONE__ = true;
+        writeSharedSlotMirror<boolean>(SLOT_ONBOARDING_DONE, "__LV_LAUNCHPAD_ONBOARDING_DONE__", true);
     }
     try {
         lvNotify.muteDays("launchpad-convergence", 3650);
@@ -4978,7 +5025,7 @@ export function markLaunchpadOnboardingDonePermanently(): void {
 }
 
 export function isLaunchpadOnboardingDone(): boolean {
-    if (getW() && (getW() as unknown as { __LV_LAUNCHPAD_ONBOARDING_DONE__?: boolean }).__LV_LAUNCHPAD_ONBOARDING_DONE__) {
+    if (getW() && readSharedSlotValue<boolean>(SLOT_ONBOARDING_DONE, "__LV_LAUNCHPAD_ONBOARDING_DONE__")) {
         return true;
     }
     const ls = getSafeLocalStorage();
@@ -5026,34 +5073,31 @@ export function checkAndTriggerBedline(now = new Date()): boolean {
 
 function maybeStartBedlineReminder(): void {
     if (!getW()) return;
-    const w = getW() as unknown as { __LV_BEDLINE_TICKER__?: boolean; __LV_BEDLINE_TICKER_OFF__?: (() => void) | null };
-    if (w.__LV_BEDLINE_TICKER__) return;
-    w.__LV_BEDLINE_TICKER__ = true;
-    w.__LV_BEDLINE_TICKER_OFF__ = lvTicker.onMinute("lv-launchpad", (now) => {
+    if (readSharedSlotValue<boolean>(SLOT_BEDLINE_TICKER, "__LV_BEDLINE_TICKER__")) return;
+    writeSharedSlotMirror<boolean>(SLOT_BEDLINE_TICKER, "__LV_BEDLINE_TICKER__", true);
+    writeSharedSlotMirror<(() => void) | null>(SLOT_BEDLINE_TICKER_OFF, "__LV_BEDLINE_TICKER_OFF__", lvTicker.onMinute("lv-launchpad", (now) => {
         if (bedlineDue(now) && !isNotifyFocusActive()) {
             runWithCompassChunk((c) => c.checkAndTriggerBedline?.(now));
         }
-    });
+    }));
 }
 
 function stopBedlineReminder(): void {
     if (!getW()) return;
-    const w = getW() as unknown as { __LV_BEDLINE_TICKER__?: boolean; __LV_BEDLINE_TICKER_OFF__?: (() => void) | null };
-    try { w.__LV_BEDLINE_TICKER_OFF__?.(); } catch { /* ignore */ }
-    w.__LV_BEDLINE_TICKER_OFF__ = null;
-    w.__LV_BEDLINE_TICKER__ = false;
+    try { readSharedSlotValue<(() => void) | null>(SLOT_BEDLINE_TICKER_OFF, "__LV_BEDLINE_TICKER_OFF__")?.(); } catch { /* ignore */ }
+    writeSharedSlotMirror<(() => void) | null>(SLOT_BEDLINE_TICKER_OFF, "__LV_BEDLINE_TICKER_OFF__", null);
+    writeSharedSlotMirror<boolean>(SLOT_BEDLINE_TICKER, "__LV_BEDLINE_TICKER__", false);
 }
 
 function cleanupSharedLaunchpadTickerIfIdle(): void {
     if (!getW()) return;
     if (getSharedDesktopEntryOwners().size > 0 || getSharedMobileEntryOwners().size > 0) return;
     stopBedlineReminder();
-    const w = getW() as unknown as { __LV_ACTIVITY_TICKER_OFF__?: (() => void) | null };
-    try { w.__LV_ACTIVITY_TICKER_OFF__?.(); } catch { /* ignore */ }
-    w.__LV_ACTIVITY_TICKER_OFF__ = null;
+    try { readSharedSlotValue<(() => void) | null>(SLOT_ACTIVITY_TICKER_OFF, "__LV_ACTIVITY_TICKER_OFF__")?.(); } catch { /* ignore */ }
+    writeSharedSlotMirror<(() => void) | null>(SLOT_ACTIVITY_TICKER_OFF, "__LV_ACTIVITY_TICKER_OFF__", null);
 }
 
-const getSharedMobileEntryOwners = (): Set<string> => sharedWinSlot("__LV_MOBILE_ENTRY_OWNERS__", () => new Set<string>());
+const getSharedMobileEntryOwners = (): Set<string> => sharedSlotWin<Set<string>>(SLOT_MOBILE_OWNERS, "__LV_MOBILE_ENTRY_OWNERS__", () => new Set<string>());
 let mobileTopBarObserver: MutationObserver | null = null;
 let mobileTopBarObserverTarget: HTMLElement | null = null;
 
@@ -5068,7 +5112,7 @@ function wireMobileTopBarObserver(): void {
     const target: HTMLElement = topBar || getDoc().body;
     if (!target) return;
     if (mobileTopBarObserver && mobileTopBarObserverTarget === target) return;
-    if (getW() && (getW() as unknown as { __LV_MOBILE_TOPBAR_OBS__?: MutationObserver }).__LV_MOBILE_TOPBAR_OBS__) {
+    if (getW() && readSharedSlotValue<MutationObserver>(SLOT_MOBILE_TOPBAR_OBS, "__LV_MOBILE_TOPBAR_OBS__")) {
         // 共享 window 上已有其他模块实例的观察器：不重复注册，由其统一驱动 DOM 同步。
         if (!mobileTopBarObserver) return;
     }
@@ -5083,7 +5127,7 @@ function wireMobileTopBarObserver(): void {
         bag.mobileTopBarDebounceTimer = getW().setTimeout(() => {
             bag.mobileTopBarDebounceTimer = null;
             if (getSharedMobileEntryOwners().size === 0) return;
-            (getW() as any)[TOPBAR_UNFIT] = 0;
+            writeSharedSlotMirror<number>(SLOT_MOBILE_TOPBAR_UNFIT, TOPBAR_UNFIT, 0);
             if (!byId(MOBILE_ENTRY_ID)) {
                 syncMobileEntryDom();
             } else {
@@ -5100,38 +5144,38 @@ function wireMobileTopBarObserver(): void {
             : { childList: true, attributes: true, attributeFilter: ["class", "style"] });
         mobileTopBarObserver = observer;
         mobileTopBarObserverTarget = observedTarget;
-        if (getW()) (getW() as unknown as { __LV_MOBILE_TOPBAR_OBS__?: MutationObserver }).__LV_MOBILE_TOPBAR_OBS__ = observer;
+        if (getW()) writeSharedSlotMirror<MutationObserver>(SLOT_MOBILE_TOPBAR_OBS, "__LV_MOBILE_TOPBAR_OBS__", observer);
     } catch { /* ignore */ }
 }
 
 /* 移动入口塌陷自愈哨兵：共享 window 单例定时器，8 仓模块实例共用一个 */
-const getMobileEntryReconcilers = (): Set<() => void> => sharedWinSlot(ENTRY_RECONCILERS, () => new Set<() => void>());
+const getMobileEntryReconcilers = (): Set<() => void> => sharedSlotWin<Set<() => void>>(SLOT_MOBILE_RECON, ENTRY_RECONCILERS, () => new Set<() => void>());
 let mobileEntryHealTimer: number | null = null;
 function startMobileEntryHealSentinel(): void {
     if (!getW()) return;
-    const w = getW() as unknown as { __LV_MOBILE_ENTRY_HEAL__?: number };
-    if (w.__LV_MOBILE_ENTRY_HEAL__ || mobileEntryHealTimer) return;
+    if (readSharedSlotValue<number>(SLOT_MOBILE_ENTRY_HEAL, ENTRY_HEAL) || mobileEntryHealTimer) return;
     if (!isFn(getW().setInterval) || !isFn(getW().clearInterval)) return;
     mobileEntryHealTimer = Number(getW().setInterval(() => {
         try {
             if (getDoc() && getDoc().hidden) return; // 页面隐藏失焦时杜绝空转开销
             const reconcile = getMobileEntryReconcilers().values().next().value;
             if (!reconcile) { stopMobileEntryHealSentinel(); return; }
-            (getW() as any)[TOPBAR_UNFIT] = 0;
+            writeSharedSlotMirror<number>(SLOT_MOBILE_TOPBAR_UNFIT, TOPBAR_UNFIT, 0);
             reconcile();
         } catch { /* ignore */ }
     }, 30000));
-    w.__LV_MOBILE_ENTRY_HEAL__ = mobileEntryHealTimer;
+    writeSharedSlotMirror<number>(SLOT_MOBILE_ENTRY_HEAL, ENTRY_HEAL, mobileEntryHealTimer);
 }
-function stopSharedWinTimer(key: string, timer: number | null): null {
+function stopSharedWinTimer(slot: string, key: string, timer: number | null): null {
     if (!getW()) return null;
-    const w = getW() as unknown as Record<string, number | undefined>;
     if (timer) { try { clearInterval(timer); } catch { /* ignore */ } }
-    if (w[key]) { try { getW().clearInterval(w[key]); } catch { /* ignore */ } delete w[key]; }
+    const shared = readSharedSlotValue<number>(slot, key);
+    if (shared) { try { getW().clearInterval(shared); } catch { /* ignore */ } }
+    clearSharedSlotMirror(slot, key);
     return null;
 }
 function stopMobileEntryHealSentinel(): void {
-    mobileEntryHealTimer = stopSharedWinTimer(ENTRY_HEAL, mobileEntryHealTimer);
+    mobileEntryHealTimer = stopSharedWinTimer(SLOT_MOBILE_ENTRY_HEAL, ENTRY_HEAL, mobileEntryHealTimer);
 }
 
 const clrTimerArr = (arr: number[]) => { arr.forEach((t) => { try { clearTimeout(t); } catch { /* ignore */ } }); arr.length = 0; };
@@ -5147,7 +5191,7 @@ function ensureMobileEntry(): MobileEntryCleanup {
     const reconcile = () => { try { selfHealMobileEntryPlacement(); } catch { /* ignore */ } };
     owners.add(owner);
     getMobileEntryReconcilers().add(reconcile);
-    (getW() as any)[TOPBAR_UNFIT] = 0;
+    writeSharedSlotMirror<number>(SLOT_MOBILE_TOPBAR_UNFIT, TOPBAR_UNFIT, 0);
     const firstOwner = owners.size === 1;
     clrTimerArr(mobileEntryRetryTimers);
     syncMobileEntryDom();
@@ -5170,7 +5214,7 @@ function ensureMobileEntry(): MobileEntryCleanup {
         getMobileEntryReconcilers().delete(reconcile);
         clrTimerArr(mobileEntryRetryTimers);
         if (owners.size > 0) {
-            (getW() as any)[TOPBAR_UNFIT] = 0;
+            writeSharedSlotMirror<number>(SLOT_MOBILE_TOPBAR_UNFIT, TOPBAR_UNFIT, 0);
             syncMobileEntryDom();
             return;
         }
@@ -5178,9 +5222,8 @@ function ensureMobileEntry(): MobileEntryCleanup {
         try {
             mobileTopBarObserver?.disconnect();
             if (getW()) {
-                const w = getW() as any;
-                w.__LV_MOBILE_TOPBAR_OBS__?.disconnect();
-                delete w.__LV_MOBILE_TOPBAR_OBS__;
+                readSharedSlotValue<MutationObserver>(SLOT_MOBILE_TOPBAR_OBS, "__LV_MOBILE_TOPBAR_OBS__")?.disconnect?.();
+                clearSharedSlotMirror(SLOT_MOBILE_TOPBAR_OBS, "__LV_MOBILE_TOPBAR_OBS__");
             }
         } catch { /* ignore */ }
         mobileTopBarObserver = null;
@@ -5200,7 +5243,7 @@ function ensureMobileEntry(): MobileEntryCleanup {
 
 /* ===== 桌面端小驴罗盘顶栏收敛入口（Desktop TopBar Entry · Protocol v1.7） ===== */
 function getSharedDesktopEntryOwners(): Set<string> {
-    return sharedWinSlot("__LV_DESKTOP_ENTRY_OWNERS__", () => new Set<string>());
+    return sharedSlotWin<Set<string>>(SLOT_DESKTOP_OWNERS, "__LV_DESKTOP_ENTRY_OWNERS__", () => new Set<string>());
 }
 const desktopEntryRetryTimers: number[] = [];
 
@@ -5288,14 +5331,14 @@ const STARTUP_TOPBAR_COALESCE_MS = 500;
 
 export function scheduleTopBarConvergence(delayMs = 80): void {
     if (!getW() || !getDoc() || isMobileFrontend() || !isFn(getW().setTimeout)) return;
-    const w = getW() as unknown as { __LV_TOPBAR_CONVERGENCE_TIMER__?: number | null };
-    if (w.__LV_TOPBAR_CONVERGENCE_TIMER__ !== undefined && w.__LV_TOPBAR_CONVERGENCE_TIMER__ !== null) {
-        getW().clearTimeout(w.__LV_TOPBAR_CONVERGENCE_TIMER__);
+    const prev = readSharedSlotValue<number | null>(SLOT_TOPBAR_TIMER, "__LV_TOPBAR_CONVERGENCE_TIMER__");
+    if (prev !== undefined && prev !== null) {
+        getW().clearTimeout(prev);
     }
-    w.__LV_TOPBAR_CONVERGENCE_TIMER__ = getW().setTimeout(() => {
-        w.__LV_TOPBAR_CONVERGENCE_TIMER__ = null;
+    writeSharedSlotMirror<number | null>(SLOT_TOPBAR_TIMER, "__LV_TOPBAR_CONVERGENCE_TIMER__", getW().setTimeout(() => {
+        writeSharedSlotMirror<number | null>(SLOT_TOPBAR_TIMER, "__LV_TOPBAR_CONVERGENCE_TIMER__", null);
         syncTopBarConvergence();
-    }, delayMs);
+    }, delayMs));
 }
 
 let mobileEntryDebounceTimer: number | null = null;
@@ -5534,10 +5577,13 @@ export function refreshTopBarConvergenceBaseline(el: HTMLElement | null | undefi
 /** KIT-01：关闭罗盘总入口 / 最后 owner 退出时恢复所有被接管的 8 插件顶栏按钮。 */
 export function restoreTopBarConvergence(): void {
     try {
-        const w = getW() as unknown as { __LV_TOPBAR_CONVERGENCE_TIMER__?: number | null } | null;
-        if (w && w.__LV_TOPBAR_CONVERGENCE_TIMER__ !== undefined && w.__LV_TOPBAR_CONVERGENCE_TIMER__ !== null) {
-            getW()?.clearTimeout?.(w.__LV_TOPBAR_CONVERGENCE_TIMER__);
-            w.__LV_TOPBAR_CONVERGENCE_TIMER__ = null;
+        const w = getW();
+        if (w) {
+            const prev = readSharedSlotValue<number | null>(SLOT_TOPBAR_TIMER, "__LV_TOPBAR_CONVERGENCE_TIMER__");
+            if (prev !== undefined && prev !== null) {
+                w.clearTimeout?.(prev);
+                writeSharedSlotMirror<number | null>(SLOT_TOPBAR_TIMER, "__LV_TOPBAR_CONVERGENCE_TIMER__", null);
+            }
         }
     } catch { /* ignore */ }
     if (getDoc()) {
@@ -5775,10 +5821,10 @@ function buildDesktopEntryButton(forceRebuild = false): boolean {
         return false;
     }
 
-    const w = getW() ? (getW() as unknown as { __LV_DESKTOP_ENTRY_CREATING__?: boolean }) : null;
+    const w = getW();
     if (w) {
-        if (w.__LV_DESKTOP_ENTRY_CREATING__) return true;
-        w.__LV_DESKTOP_ENTRY_CREATING__ = true;
+        if (readSharedSlotValue<boolean>(SLOT_DESKTOP_ENTRY_CREATING, "__LV_DESKTOP_ENTRY_CREATING__")) return true;
+        writeSharedSlotMirror<boolean>(SLOT_DESKTOP_ENTRY_CREATING, "__LV_DESKTOP_ENTRY_CREATING__", true);
     }
 
     try {
@@ -5832,7 +5878,7 @@ function buildDesktopEntryButton(forceRebuild = false): boolean {
         if (initialAllCount >= 2) wireDesktopToolbarObserver();
         return true;
     } finally {
-        if (w) w.__LV_DESKTOP_ENTRY_CREATING__ = false;
+        if (w) writeSharedSlotMirror<boolean>(SLOT_DESKTOP_ENTRY_CREATING, "__LV_DESKTOP_ENTRY_CREATING__", false);
     }
 }
 
@@ -5843,10 +5889,10 @@ function wireDesktopToolbarObserver(): void {
     if (!getDoc() || isMobileFrontend()) return;
     const toolbar = byId("toolbar");
     if (!toolbar || typeof MutationObserver === "undefined") return;
-    const w = getW() ? (getW() as unknown as { __LV_DESKTOP_TOOLBAR_OBS__?: MutationObserver; __LV_DESKTOP_THEME_OBS__?: MutationObserver }) : {};
+    const hasWin = Boolean(getW());
     const bag = getLaunchpadRuntimeBag();
 
-    if (!desktopToolbarObserver && !w.__LV_DESKTOP_TOOLBAR_OBS__) {
+    if (!desktopToolbarObserver && !(hasWin && readSharedSlotValue<MutationObserver>(SLOT_DESKTOP_TOOLBAR_OBS, "__LV_DESKTOP_TOOLBAR_OBS__"))) {
         desktopToolbarObserver = new MutationObserver(() => {
             if (bag.desktopToolbarDebounceTimer !== null || getSharedDesktopEntryOwners().size === 0) return;
             bag.desktopToolbarDebounceTimer = getW().setTimeout(() => {
@@ -5863,11 +5909,11 @@ function wireDesktopToolbarObserver(): void {
         try {
 
             desktopToolbarObserver.observe(toolbar, { childList: true });
-            w.__LV_DESKTOP_TOOLBAR_OBS__ = desktopToolbarObserver;
+            if (hasWin) writeSharedSlotMirror<MutationObserver>(SLOT_DESKTOP_TOOLBAR_OBS, "__LV_DESKTOP_TOOLBAR_OBS__", desktopToolbarObserver);
         } catch { /* ignore */ }
     }
 
-    if (!desktopThemeObserver && !w.__LV_DESKTOP_THEME_OBS__ && getDoc().documentElement) {
+    if (!desktopThemeObserver && !(hasWin && readSharedSlotValue<MutationObserver>(SLOT_DESKTOP_THEME_OBS, "__LV_DESKTOP_THEME_OBS__")) && getDoc().documentElement) {
         desktopThemeObserver = new MutationObserver(() => {
             if (bag.desktopThemeDebounceTimer !== null || getSharedDesktopEntryOwners().size === 0) return;
             bag.desktopThemeDebounceTimer = getW().setTimeout(() => {
@@ -5878,7 +5924,7 @@ function wireDesktopToolbarObserver(): void {
         });
         try {
             desktopThemeObserver.observe(getDoc().documentElement, { attributes: true, attributeFilter: ["class", "data-theme"] });
-            w.__LV_DESKTOP_THEME_OBS__ = desktopThemeObserver;
+            if (hasWin) writeSharedSlotMirror<MutationObserver>(SLOT_DESKTOP_THEME_OBS, "__LV_DESKTOP_THEME_OBS__", desktopThemeObserver);
         } catch { /* ignore */ }
     }
 }
@@ -5911,9 +5957,23 @@ function ensureDesktopEntry(): MobileEntryCleanup {
         clrTimerArr(desktopEntryRetryTimers);
         if (owners.size > 0) return;
         const w = getW() ? (getW() as any) : null;
-        try { desktopToolbarObserver?.disconnect(); w?.__LV_DESKTOP_TOOLBAR_OBS__?.disconnect?.(); if (w) { delete w.__LV_DESKTOP_TOOLBAR_OBS__; clrWinTimer(w.__LV_TOPBAR_CONVERGENCE_TIMER__); w.__LV_TOPBAR_CONVERGENCE_TIMER__ = null; } } catch { /* ignore */ }
+        try {
+            desktopToolbarObserver?.disconnect();
+            if (w) {
+                readSharedSlotValue<MutationObserver>(SLOT_DESKTOP_TOOLBAR_OBS, "__LV_DESKTOP_TOOLBAR_OBS__")?.disconnect?.();
+                clearSharedSlotMirror(SLOT_DESKTOP_TOOLBAR_OBS, "__LV_DESKTOP_TOOLBAR_OBS__");
+                clrWinTimer(readSharedSlotValue<number | null>(SLOT_TOPBAR_TIMER, "__LV_TOPBAR_CONVERGENCE_TIMER__"));
+                writeSharedSlotMirror<number | null>(SLOT_TOPBAR_TIMER, "__LV_TOPBAR_CONVERGENCE_TIMER__", null);
+            }
+        } catch { /* ignore */ }
         desktopToolbarObserver = null;
-        try { desktopThemeObserver?.disconnect(); w?.__LV_DESKTOP_THEME_OBS__?.disconnect?.(); if (w) delete w.__LV_DESKTOP_THEME_OBS__; } catch { /* ignore */ }
+        try {
+            desktopThemeObserver?.disconnect();
+            if (w) {
+                readSharedSlotValue<MutationObserver>(SLOT_DESKTOP_THEME_OBS, "__LV_DESKTOP_THEME_OBS__")?.disconnect?.();
+                clearSharedSlotMirror(SLOT_DESKTOP_THEME_OBS, "__LV_DESKTOP_THEME_OBS__");
+            }
+        } catch { /* ignore */ }
         desktopThemeObserver = null;
         const bag = getLaunchpadRuntimeBag();
         clrWinTimer(bag.desktopToolbarDebounceTimer); bag.desktopToolbarDebounceTimer = null;
@@ -6877,7 +6937,7 @@ function sortOmniResults(results: LvSearchResultItem[], kw: string): LvSearchRes
 }
 
 function getOmnisearchHub(): LvOmnisearchHub {
-    const registry = getSharedRegistry("__LV_SEARCH_PROVIDERS__", searchProviders);
+    const registry = sharedSlotWin<Map<string, LvSearchProvider>>(SLOT_SEARCH_PROV, "__LV_SEARCH_PROVIDERS__", () => searchProviders);
     const runSearchStream = async (
         keyword: string,
         onUpdate: (hits: LvSearchResultItem[], status: LvOmnisearchStreamStatus) => void
@@ -6990,7 +7050,7 @@ let fallbackAutomationHub: LvAutomationHub | null = null;
 
 function getAutomationHub(): LvAutomationHub {
     const hasWin = getW();
-    const registry = getSharedRegistry("__LV_AUTOMATION_RULES__", automationRules);
+    const registry = sharedSlotWin<Map<string, LvAutomationRule>>(SLOT_AUTO_RULES, "__LV_AUTOMATION_RULES__", () => automationRules);
     if (hasWin && getW().__LV_AUTOMATION__ && getW().__LV_AUTOMATION__.version >= PROTOCOL_VERSION && getW().__LV_AUTOMATION__.ownerSafe === true) {
         return getW().__LV_AUTOMATION__;
     }
@@ -7064,12 +7124,7 @@ export interface LvConfigSectionDef {
 }
 
 function getSharedCustomConfigSections(): LvConfigSectionDef[] {
-    if (getW()) {
-        const w = getW() as any;
-        if (!isArr(w.__LV_CUSTOM_CONFIG_SECTIONS_V1__)) w.__LV_CUSTOM_CONFIG_SECTIONS_V1__ = [];
-        return w.__LV_CUSTOM_CONFIG_SECTIONS_V1__;
-    }
-    return sharedWinSlot<LvConfigSectionDef[]>("__LV_CUSTOM_CONFIG_SECTIONS_V1__", (): LvConfigSectionDef[] => []);
+    return sharedSlotWin<LvConfigSectionDef[]>(SLOT_CUSTOM_SECTIONS, "__LV_CUSTOM_CONFIG_SECTIONS_V1__", (): LvConfigSectionDef[] => []);
 }
 
 export function registerQuickWorkspaceSection(section: LvConfigSectionDef): () => void {
@@ -8190,11 +8245,18 @@ function handleBlockAssistantAltBKey(e: KeyboardEvent): void {
     });
 }
 
+function getBaNativeHosts(w: any): any[] {
+    const cur = readLegacyOrSlot<any[]>(w, SLOT_BA_NATIVE_HOSTS, "__LV_BA_NATIVE_HOSTS__");
+    const hosts = isArr(cur) ? cur : [];
+    if (!isArr(cur) || peekSharedSlot(w, SLOT_BA_NATIVE_HOSTS) === undefined) {
+        writeSharedSlot(w, SLOT_BA_NATIVE_HOSTS, hosts, { ownerId: "lv-kit-ba-store", version: 1, legacyKey: "__LV_BA_NATIVE_HOSTS__", mirror: true });
+    }
+    return hosts;
+}
 function registerBaNativeSlotsHost(host: any): () => void {
     if (!getW() || !host || !isObj(host)) return () => {};
     const w = getW() as any;
-    if (!isArr(w.__LV_BA_NATIVE_HOSTS__)) w.__LV_BA_NATIVE_HOSTS__ = [];
-    const hosts: any[] = w.__LV_BA_NATIVE_HOSTS__;
+    const hosts: any[] = getBaNativeHosts(w);
     let disposed = false;
     if (!hosts.includes(host)) hosts.push(host);
     if (readBlockAssistantEnabled()) {

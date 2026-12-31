@@ -13,6 +13,8 @@
  * 本文件同时被 `lv-kit-compass-settings` 懒分包与 Node 单测加载。
  */
 
+import { LV_SHARED_SLOTS, peekSharedSlot, readLegacyOrSlot, writeSharedSlot } from "./lv-shared-slots";
+
 export type LvDoctorStatus = "ok" | "warn" | "fail" | "skipped";
 
 export interface LvDoctorCheckResult {
@@ -150,22 +152,21 @@ export interface LvDoctorCheckSpec {
     run: (snapshot: LvDoctorSnapshot) => LvDoctorCheckResult | undefined | null;
 }
 
-const DOCTOR_CHECKS_SLOT = "__LV_DOCTOR_CHECKS__";
-const DOCTOR_BUDGETS_SLOT = "__LV_DOCTOR_BUDGETS__";
+const DOCTOR_CHECKS_LEGACY = "__LV_DOCTOR_CHECKS__";
+const DOCTOR_BUDGETS_LEGACY = "__LV_DOCTOR_BUDGETS__";
 
-function winSlot<T>(key: string, init: () => T): T {
+function winSlot<T>(slot: string, legacyKey: string, init: () => T): T {
     const g = globalThis as any;
-    if (g && typeof g === "object") {
-        if (!(key in g)) g[key] = init();
-        return g[key] as T;
-    }
-    return init();
+    const existing = readLegacyOrSlot<T>(g, slot, legacyKey);
+    const value = existing !== undefined ? existing : init();
+    if (peekSharedSlot(g, slot) === undefined) writeSharedSlot(g, slot, value, { ownerId: "lv-doctor", version: 1, legacyKey, mirror: true });
+    return value;
 }
 
 /** 8 仓 Wave 1b 注册入口：重复注册按 id 覆盖，保持只读、同步、可测。 */
 export function registerDoctorChecks(specs: LvDoctorCheckSpec[] | null | undefined): void {
     if (!Array.isArray(specs)) return;
-    const registry = winSlot<LvDoctorCheckSpec[]>(DOCTOR_CHECKS_SLOT, () => []);
+    const registry = winSlot<LvDoctorCheckSpec[]>(LV_SHARED_SLOTS.doctorChecks, DOCTOR_CHECKS_LEGACY, () => []);
     for (const spec of specs) {
         if (!spec || typeof spec.id !== "string" || !spec.id.trim() || typeof spec.run !== "function") continue;
         const id = spec.id.trim();
@@ -177,14 +178,14 @@ export function registerDoctorChecks(specs: LvDoctorCheckSpec[] | null | undefin
 }
 
 export function listRegisteredDoctorChecks(): LvDoctorCheckSpec[] {
-    const registry = winSlot<LvDoctorCheckSpec[]>(DOCTOR_CHECKS_SLOT, () => []);
+    const registry = winSlot<LvDoctorCheckSpec[]>(LV_SHARED_SLOTS.doctorChecks, DOCTOR_CHECKS_LEGACY, () => []);
     return [...registry];
 }
 
 /** 8 仓注册预算事实（单位字节）；同名后注册覆盖先注册。 */
 export function registerDoctorBudgetFacts(facts: LvDoctorBudgetSnapshot[] | null | undefined): void {
     if (!Array.isArray(facts)) return;
-    const registry = winSlot<LvDoctorBudgetSnapshot[]>(DOCTOR_BUDGETS_SLOT, () => []);
+    const registry = winSlot<LvDoctorBudgetSnapshot[]>(LV_SHARED_SLOTS.doctorBudgets, DOCTOR_BUDGETS_LEGACY, () => []);
     for (const fact of facts) {
         const name = String(fact?.name || "").trim();
         if (!name) continue;
@@ -201,7 +202,7 @@ export function registerDoctorBudgetFacts(facts: LvDoctorBudgetSnapshot[] | null
 }
 
 export function listRegisteredDoctorBudgets(): LvDoctorBudgetSnapshot[] {
-    return [...winSlot<LvDoctorBudgetSnapshot[]>(DOCTOR_BUDGETS_SLOT, () => [])];
+    return [...winSlot<LvDoctorBudgetSnapshot[]>(LV_SHARED_SLOTS.doctorBudgets, DOCTOR_BUDGETS_LEGACY, () => [])];
 }
 
 /* ---------------- 快捷键归一化与冲突检测 ---------------- */

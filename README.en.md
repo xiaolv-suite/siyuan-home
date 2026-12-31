@@ -8,12 +8,12 @@
 
 **Private Family Archive · Member-Centric Perspective · Fact-Derived Expiry Reminders · Closed-Loop Action Workflow**
 
-**Current version: v2026.12.69** ｜ [📖 Official Docs](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [简体中文](./README.md) ｜ [Changelog](./CHANGELOG.md)
+**Current version: v2026.12.70** ｜ [📖 Official Docs](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [简体中文](./README.md) ｜ [Changelog](./CHANGELOG.md)
 
 **MCP Integration**: [Xiaolv SiYuan Suite — Unified 7-Plugin MCP Spec & Integration Guide](https://github.com/xiaolv-suite/xiaolv-ecosystem-workspace/blob/master/docs/MCP-GUIDE.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.69-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.70-blue)](./CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-2%2C622%20passed-brightgreen)](./CHANGELOG.md)
 [![SiYuan](https://img.shields.io/badge/SiYuan-%3E%3D%203.8.4-blue)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
@@ -31,17 +31,15 @@
 
 ---
 
-## 🚀 What's New in v2026.12.69 (W5-B3 sharedSlots migration and Stage B sync-kit)
+## 🚀 What's New in v2026.12.70 (compass-daily chunk and 12.70 Stage B sync-kit)
 
-> This 2026.12.69 unified release syncs root `d993d1eb` (W5-B3 P1 canonical `sharedSlots` registry with legacy `__LV_*__` dual-write compatibility, P2 three-wave legacy-global migration and #61 projection fix); Stage B syncs `.lv-kit.lock.json` (generated=44), `public/lv-kit-ai-hub.js`, the 7 shared kit sources and new `core/lv-runtime-v2.ts` / `core/lv-shared-slots.ts` projections (PR #130), and backfills 2026.12.69 home-chunks revs (`scripts/home-chunks.manifest.json` / `chunk-revs.generated.ts`). User Markdown, desktop 1440×900 layout, budget JSON and tracked `package.zip.sha256` are unchanged.
+> This 2026.12.70 unified release for Lv Home runs Stage B `sync-kit --emit-lock` from the frozen root master `7bee932a` (PR #133): `.lv-kit.lock.json` (generated=45) adds the `public/lv-kit-compass-daily.js` chunk and syncs the notice-kit #67 host bridge fix, P2 wave-4 six keys moved into sharedSlots and P3-0 dead cleanup, and backfills 2026.12.70 home-chunks revs (`scripts/home-chunks.manifest.json` / `chunk-revs.generated.ts`). User Markdown, desktop 1440×900 layout, budget JSON and tracked `package.zip.sha256` are unchanged.
 
-- **Stage B sync-kit (PR #130, root `d993d1eb`)**: `.lv-kit.lock.json` (generated=44) adds `lv-runtime-v2.ts` and `lv-shared-slots.ts` projections (checkin lands under `src/render/core/`); updates `public/lv-kit-ai-hub.js` (98,118 B, SHA-256 `1a28c65c…`) and the 7 shared kit sources `lv-notice-kit.ts` / `lv-ai-gate.ts` / `lv-ai-router.ts` / `lv-theme.ts` / `lv-ui-prefs.ts` / `lv-secret-host.ts` / `ecosystem-bridge-kit.ts`; `tests/ecosystem-reliability.test.cjs` updated (81 tests); root `check-kit --lock` 4/4 pass.
-- **W5-B3 P1 canonical sharedSlots (root #57)**: a named sharedSlots registry on the canonical `Symbol.for("xiaolv.runtime.v2")` state tree (`runtime.*` / `ecosystem.*` / `plugin.<id>.*` name validation, shared/light-shell sharing, owner ref-counting with idempotent release, version/conflict policy, diagnostics); `lv-shared-slots.ts` exposes get/peek/write/readLegacyOrSlot/delete and registerSharedSlotOwner while legacy `__LV_*__` remains readable/writable through the legacyKey mirror; runtime/shim diagnostics add `sharedSlotCount` / `legacyMirrorWrites` / `legacyFallbackReads`.
-- **W5-B3 P2 three-wave legacy-global migration (root #58/#59/#60)**: `__LV_BACKUP_HUB__` is now write-stopped and converges on canonical `runtime.backup.hub`; `__LV_KIT_LEADER_EPOCH__` / `__LV_LAUNCHPAD_LEADER_PROXY__` / `__LV_AI_CONFIG_EPOCH__` (→ `runtime.ai.config-revision`), `__LV_THEME_SINGLETON_V1__` / `__LV_UI_PREFS_CACHE_V1__` / three bridge globals, and `__LV_SECRET_HOST_DIAGNOSTICS__` / `__LV_SECRET_HOST_WRITE_QUEUE__` / `__LV_AI_ROUTER_PROTOCOL_CONFLICT__` / `__LV_AI_PUBLIC_FREE_EXPECTED_ORIGIN__` move to sharedSlots (legacy mirror on by default, old plugins keep working).
-- **Projection fix (root #61)**: projects `core/lv-runtime-v2.ts`; rewrites cross-directory relative imports per landing directory; emits extensionless TS imports and satisfies strict typing (`parts[0]!`).
-- **Test stability fix**: `tests/core/reminders-view-model.test.ts` hardcoded `dueDate` as `2026-12-31`, which fail the `dueWithin: 0` assertion on that day; it now derives a dynamic future date (+60 days) from the current date (test fixture only).
-- **Local build (2026-12-31, Windows, v2026.12.69 release prep)**: `dist/index.js` 1,927,903 B (gzip 607,023 B; ratchet 656,642 B / hard 700,000 B), `dist/index.css` 424,436 B, `dist/kernel.js` 44,890 B, `dist/plugin.json` 2,860 B (version 2026.12.69), `package.zip` 2,092,215 B / SHA-256 `fe5a806c471b76b2a28a12dc82846f635075c348d0a64a14a964d36acde12c05` (local Windows snapshot; tracked `package.zip.sha256` stays at the v2026.12.68 official sidecar until Linux Release writeback).
-- **Verification**: `pnpm check` (metadata 2026.12.69), full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm verify:loader`, `pnpm smoke` and `pnpm test:ecosystem:reliability` are verified by PR CI; artifact sizes/digests follow the actual `v2026.12.69` tag CI Release (no budget/baseline/sidecar changes, no unpublished hashes pre-written).
+- **Stage B sync-kit (PR #133, root `7bee932a`)**: `.lv-kit.lock.json` generated=45 (adds `public/lv-kit-compass-daily.js`, 47,518 B raw / 17,056 B gzip); syncs `public/lv-kit-ai-hub.js` / `lv-kit-compass.js` / `lv-kit-compass-settings.js` and `src/libs/core/lv-shared-slots.ts` / `lv-focus-trap.ts` / `lv-notice-kit.ts` / `lv-safe-mode.ts`; `plugin.json` `publish.resources` includes daily; `scripts/smoke-test.mjs` required adds daily.
+- **Test fixture adaptation**: `tests/setup.ts` pre-registers daily and clears the daily instance cache before each test; `tests/core/r9-audit-fixes.test.ts` adds a minimal `window`; `tests/ecosystem-reliability.test.cjs` asserts the old dead flags are absent after P3-0 cleanup.
+- **Shared 12.70 base**: syncs P2 wave-4 six keys into sharedSlots, P3-0 dead cleanup and the #67 `buildChunkHostBridge` fix; budget thresholds are unchanged.
+- **Local build (2026-12-31, Windows, v2026.12.70 release prep)**: `dist/index.js` 1,925,872 B (gzip 606,235 B; ratchet 656,642 B / hard 700,000 B), `dist/index.css` 424,436 B, `dist/kernel.js` 44,890 B, `dist/plugin.json` 2,893 B (version 2026.12.70), `package.zip` 2,099,048 B / SHA-256 `1b8340d96979806624364eced725a3e57804ce156ba4ef8d50ad34ed0f570521` (local Windows snapshot; tracked `package.zip.sha256` stays at the v2026.12.69 official sidecar until Linux Release writeback).
+- **Verification**: `pnpm check` (metadata 2026.12.70), full `pnpm test` (363 passed | 1 skipped, 2,643 passed | 1 skipped), `pnpm build`, `pnpm check:bundle`, `pnpm verify:loader`, `pnpm smoke`, `pnpm test:ecosystem:reliability` (81/81) and `node scripts/check-redlines.mjs` are verified by PR CI; artifact sizes/digests follow the actual `v2026.12.70` tag CI Release (no budget/baseline/sidecar changes, no unpublished hashes pre-written).
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>

@@ -1,3 +1,15 @@
+# v2026.12.70 · 小驴管家：compass-daily 分包与 12.70 Stage B sync-kit（发版说明草稿）
+
+> **说明（2026-12-31）**：本节为 v2026.12.70 发版准备记录（未发布）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.69 及更早发布记录保留在下文。
+
+## 本版摘要
+
+- **Stage B 共享底座（PR #133，根仓 `7bee932a`）**：`sync-kit --emit-lock` 同步 `.lv-kit.lock.json`（generated=45）、新增 `public/lv-kit-compass-daily.js` 共享分包（47,518 B raw / 17,056 B gzip），同步 kit 源（含 notice-kit #67 host bridge 修复）并回填 2026.12.70 home-chunks rev。
+- **12.70 公共底座（root #65/#66/#67）**：P2 第四波 6 键迁入 sharedSlots、P3-0 死清理与 host bridge `extractAppendIds` 修复；不改预算阈值。
+- **测试夹具适配**：`tests/setup.ts` 预注册 daily 并逐用例清实例缓存、`r9-audit-fixes` 补最小 window、`scripts/smoke-test.mjs` required 补 daily。
+- **实测体积**：`dist/index.js` 1,925,872 B raw / 606,235 B gzip；`dist/index.css` 424,436 B；`dist/kernel.js` 44,890 B；`package.zip` 2,099,048 B（本地 Windows 快照；tracked `package.zip.sha256` 保持 v2026.12.69 官方 sidecar 等 Linux Release 回写）。
+- 本地验证与构建由 PR CI 复核，产物与散列以 `v2026.12.70` tag CI Release 为准。
+
 # v2026.12.69 · 小驴管家：W5-B3 sharedSlots 迁移与 Stage B sync-kit（发版说明草稿）
 
 > **说明（2026-12-31）**：本节为 v2026.12.69 发布记录（已发布 GitHub Release，release id `504795068`，published `2026-12-31T02:09:21Z`）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.68 及更早发布记录保留在下文。

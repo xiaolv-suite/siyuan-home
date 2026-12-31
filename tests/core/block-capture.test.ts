@@ -9,6 +9,7 @@ import {
     formatAsTaskBlock,
     buildCaptureDraftFromText,
 } from "@/core/block-capture";
+import { parseIalAttrMap, hasConsecutiveIalLines } from "@/libs/core/lv-ial";
 
 describe("core/block-capture 思源块内容与笔记智能速记（301波）", () => {
     describe("inferModuleFromText 模块关键词语义推断", () => {
@@ -193,8 +194,18 @@ describe("core/block-capture 思源块内容与笔记智能速记（301波）", 
                 priority: "medium",
             });
             expect(task).toBe(
-                "- [ ] 购买 15\" \"苹果\" 笔记本 & What's New · 设备清单 {: custom-status=\"todo\" custom-priority=\"medium\" custom-completion-time=\"2026-11-20\" custom-remark=\"(( row-veh-456 '购买 15” ”苹果” 笔记本 & What’s New' ))\" }"
+                "- [ ] 购买 15\" \"苹果\" 笔记本 & What's New · 设备清单 {: custom-status=\"todo\" custom-priority=\"medium\" custom-completion-time=\"2026-11-20\" custom-remark=\"(( row-veh-456 '购买 15” ”苹果” 笔记本 &amp; What’s New' ))\" }"
             );
+        });
+
+        it("IAL 属性值转义 & < > 后可经 lv-ial 往返还原且不产生连续 IAL 行", () => {
+            const task = formatAsTaskBlock("A & <B> C", "2026-11-20", "row-veh-789", {
+                moduleName: "设备清单",
+                priority: "low",
+            });
+            expect(task).toContain('custom-remark="(( row-veh-789 \'A &amp; &lt;B&gt; C\' ))"');
+            expect(parseIalAttrMap(task)["custom-remark"]).toBe("(( row-veh-789 'A & <B> C' ))");
+            expect(hasConsecutiveIalLines(task)).toBe(false);
         });
     });
 

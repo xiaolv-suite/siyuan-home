@@ -11,6 +11,7 @@ import {
 } from "@/libs/lv-notice-kit";
 import type { LvAiDestinationInfo } from "@/libs/lv-ai-gate";
 import { parseQuickAdd, type QuickAddResult } from "./quick-add";
+import { createLinkedTimeoutSignal } from "@/libs/core/lv-http";
 import { localDateKey } from "./hub/rule";
 import { privacySafeReminderTitle } from "./health-privacy";
 import type { Reminder } from "@/types";
@@ -235,18 +236,9 @@ async function requestSseEditorChat(
     options?: { temperature?: number; signal?: AbortSignal; taskType?: string; timeoutMs?: number },
 ): Promise<string | null> {
     const externalSignal = options?.signal;
-    const controller = typeof AbortController === "function" ? new AbortController() : null;
-    const onExternalAbort = () => controller?.abort();
-    if (controller && externalSignal) {
-        if (externalSignal.aborted) controller.abort();
-        else externalSignal.addEventListener("abort", onExternalAbort, {once: true});
-    }
     const timeoutMs = options?.timeoutMs ?? HOME_AI_SSE_TIMEOUT_MS;
-    let timeoutTimer: ReturnType<typeof setTimeout> | undefined;
-    if (controller && timeoutMs > 0) {
-        timeoutTimer = setTimeout(() => controller.abort(), timeoutMs);
-    }
-    const signal = controller?.signal ?? externalSignal;
+    const linked = createLinkedTimeoutSignal(externalSignal, timeoutMs);
+    const signal = linked.signal;
     const toggles = getLvEcosystemToggles();
     try {
         const w = (typeof window !== "undefined" ? window : null) as Record<string, any> | null;
@@ -334,8 +326,7 @@ async function requestSseEditorChat(
         if (isPolicyBlockedError(err)) throw err;
         /* fallback to lvAi.chat / local rule */
     } finally {
-        if (timeoutTimer) clearTimeout(timeoutTimer);
-        if (externalSignal) externalSignal.removeEventListener?.("abort", onExternalAbort);
+        linked.cleanup();
     }
     return null;
 }

@@ -5,6 +5,8 @@
  * 纯函数，无思源/DOM 强依赖，100% 可单元测试。
  */
 
+import { formatIalLine } from "@/libs/core/lv-ial";
+
 export interface ParsedCaptureResult {
     raw: string;
     title: string;
@@ -137,9 +139,13 @@ export function formatAsTaskBlock(
         const mod = options?.moduleName ? ` · ${options.moduleName}` : "";
         const priority = options?.priority ?? "high";
         const status = options?.status ?? "todo";
-        const remarkAttr = blockRefId ? ` custom-remark="(( ${blockRefId} '${safeAttrTitle}' ))"` : "";
-        const dueAttr = dueDate ? ` custom-completion-time="${dueDate}"` : "";
-        return `- [ ] ${cleanTitle}${mod} {: custom-status="${status}" custom-priority="${priority}"${dueAttr}${remarkAttr} }`;
+        const ial = formatIalLine({
+            "custom-status": status,
+            "custom-priority": priority,
+            "custom-completion-time": dueDate || undefined,
+            "custom-remark": blockRefId ? `(( ${blockRefId} '${safeAttrTitle}' ))` : undefined,
+        });
+        return `- [ ] ${cleanTitle}${mod} ${ial}`;
     }
     const titleWithRef = blockRefId ? `((${blockRefId} "${safeAttrTitle}"))` : cleanTitle;
     const dueStr = dueDate ? ` · 到期: ${dueDate}` : "";

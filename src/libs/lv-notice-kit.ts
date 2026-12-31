@@ -2,7 +2,7 @@
 
 import { lvChunkRuntime } from "./lv-safe-mode";
 import { getLvSecretHostService } from "./lv-secret-host";
-import { LV_SHARED_SLOTS, readLegacyOrSlot, writeSharedSlot } from "./core/lv-shared-slots";
+import { LV_SHARED_SLOTS, peekSharedSlot, readLegacyOrSlot, writeSharedSlot } from "./core/lv-shared-slots";
 const K = lvChunkRuntime;
 
 /* ========================================================================= */
@@ -504,7 +504,6 @@ declare global {
         __LV_DOC_LOCKS__?: Map<string, Promise<unknown>>;
         __LV_AI_GATEWAY__?: LvAiGatewayHub;
         __LV_ACTIVITY_STREAM__?: LvActivityStreamHub;
-        __LV_BACKUP_HUB__?: LvBackupHub;
         __LV_LAUNCHPAD__?: LvLaunchpadHub;
         __LV_LAUNCHPAD_REGISTRY__?: Map<string, LvLaunchpadItem>;
         __LV_OMNISEARCH__?: LvOmnisearchHub;
@@ -522,6 +521,8 @@ const LV_STYLE_SCOPE = ":is([data-lv-ui],#lv-notice-host,#lv-launchpad-sheet-mas
 const STYLES = `${LV_STYLE_SCOPE}{--lv-z-float:960;--lv-z-pop:1000;--lv-z-sheet:1080;--lv-z-quick:1095;--lv-z-ai:1120;--lv-z-dock:1140;--lv-z-notice:10;--lv-z-modal:1300;--lv-z-confirm:1350;--lv-brand:var(--b3-theme-primary,#2563eb);--lv-font-mono:var(--b3-font-family-code,monospace);--lv-safe-surface: #ffffff;--lv-safe-surface-sub:#f8fafc;--lv-safe-text:#0f172a;--lv-safe-text-muted:#64748b;--lv-safe-border:#00000014}:is([data-theme-mode=dark],[data-appearance=dark],body.body--dark,body.theme--dark,html.dark,body.dark) ${LV_STYLE_SCOPE},${LV_STYLE_SCOPE}[data-lv-theme=dark]{--lv-safe-surface: #1e222b;--lv-safe-surface-sub:#272c37;--lv-safe-text:#f1f5f9;--lv-safe-text-muted:#94a3b8;--lv-safe-border:#ffffff1a}#lv-notice-host,#lv-launchpad-sheet-mask,#lv-launchpad-mobile-ball,#lvLaunchpadMobileEntry{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;letter-spacing:normal;text-transform:none;-webkit-font-smoothing:antialiased;&,*,*:before,*:after{box-sizing:border-box}button{font-family:inherit;text-transform:none;letter-spacing:normal}}#lvLaunchpadMobileEntry{position:relative}html.lv-entry-topbar-only #lv-launchpad-mobile-ball,html.lv-entry-ball-only #lvLaunchpadMobileEntry{display:none!important}#lv-notice-host{position:fixed;right:max(20px,env(safe-area-inset-right,0px));bottom:max(38px,calc(var(--b3-toolbar-height,0px) + 12px + env(safe-area-inset-bottom,0px)));transition:bottom .16s,right .16s;z-index:var(--lv-z-notice,10)!important;pointer-events:none;display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-height:calc(100dvh - 64px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}#lv-notice-host::-webkit-scrollbar{display:none}.lv-notice-more{pointer-events:auto;align-self:flex-end;border:1px solid #0f172a1a;background:#f1f5f9;color:#475569;font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;cursor:pointer;-webkit-tap-highlight-color:transparent}${LV_DARK_SEL} .lv-notice-more{background:#ffffff14;border-color:#ffffff1f;color:#cbd5e1}.lv-notice-card{--lv-nt-bg:#fffffff7;--lv-nt-border:#0f172a16;--lv-nt-text:#0f172a;--lv-nt-text-sub:#475569;--lv-nt-pill-bg:#f1f5f9;--lv-nt-accent:var(--lv-brand,#2563eb);--lv-nt-on-accent:#fff;pointer-events:auto;width:min(380px,calc(100dvw - 32px));padding:13px 15px;border-radius:14px;background:var(--lv-nt-bg);border:1px solid var(--lv-nt-border);box-shadow:0 10px 28px -6px #0f172a24;backdrop-filter:blur(14px) saturate(180%);-webkit-backdrop-filter:blur(14px) saturate(180%);color:var(--lv-nt-text);font-size:13px;line-height:1.45;transition:transform .25s ease-out,opacity .2s;position:relative;overflow:hidden}${LV_DARK_SEL} .lv-notice-card{--lv-nt-bg:#1c212df5;--lv-nt-border:#ffffff1a;--lv-nt-text:#f8fafc;--lv-nt-text-sub:#cbd5e1;--lv-nt-pill-bg:#ffffff14;box-shadow:0 14px 36px -6px #00000073}.lv-notice-card:before{content:"";position:absolute;top:0;left:0;bottom:0;width:3.5px;background:var(--lv-nt-accent);border-radius:14px 0 0 14px}.lv-notice-card[data-level=error]:before{background:var(--b3-theme-error,#ef4444)}.lv-notice-card[data-level=warn]:before{background:#f59e0b}.lv-notice-card[data-level=success]:before{background:#10b981}.lv-notice-header{display:flex;align-items:center;gap:6px;margin-bottom:6px}.lv-notice-source-badge{font-size:11.5px;font-weight:600;padding:1.5px 7px;border-radius:6px;background:#2563eb1a;color:var(--lv-nt-text-sub);line-height:1.4;white-space:nowrap}.lv-notice-title{font-weight:650;font-size:13px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--lv-nt-text)}.lv-notice-repeat{font-size:10px;font-weight:700;font-variant-numeric:tabular-nums;padding:1px 5px;border-radius:10px;background:var(--lv-nt-accent);color:#fff}.lv-notice-close-btn{background:transparent;border:none;cursor:pointer;min-width:28px;min-height:28px;display:inline-flex;align-items:center;justify-content:center;padding:0;margin:-4px -4px 0 0;color:var(--lv-nt-text-sub);font-size:14px;line-height:1;border-radius:6px;touch-action:manipulation;transition:transform .15s,background .15s,color .15s}.lv-notice-close-btn:hover{background:var(--lv-nt-pill-bg);color:var(--lv-nt-text);transform:scale(1.08)}.lv-notice-close-btn:active{transform:scale(.92)}.lv-notice-body{font-size:12.5px;color:var(--lv-nt-text-sub);margin-bottom:8px;word-break:break-word;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;cursor:default}.lv-notice-body--expanded{-webkit-line-clamp:999;cursor:zoom-out}.lv-notice-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:4px}.lv-notice-btn{border:1px solid var(--lv-nt-border);cursor:pointer;font-size:11.5px;font-weight:600;padding:4px 10px;border-radius:7px;background:var(--lv-nt-pill-bg);color:var(--lv-nt-text);transition:background .15s,transform .1s;white-space:nowrap}.lv-notice-btn:hover{border-color:var(--lv-nt-accent);color:var(--lv-nt-accent)}.lv-notice-btn:active{transform:scale(.97)}.lv-notice-btn--primary{border-color:transparent;background:var(--lv-nt-accent);color:#fff!important}.lv-notice-btn--primary:hover{background:var(--lv-nt-accent)!important;color:#fff!important;filter:brightness(1.08)}.lv-notice-mute-toggle{margin-left:auto;flex-shrink:0}.lv-notice-mute-menu{display:flex;flex-wrap:wrap;align-items:center;gap:5px;width:100%;margin-top:6px;padding-top:6px;border-top:1px dashed var(--lv-nt-border)}.lv-notice-btn--mute{font-size:11px;font-weight:500;padding:3px 8px;border-radius:6px;background:transparent;color:var(--lv-nt-text-sub);border:1px solid var(--lv-nt-border)}.lv-notice-btn--mute:hover{background:var(--lv-nt-pill-bg);color:var(--lv-nt-text);border-color:var(--lv-nt-accent)}.lv-notice-capsule{pointer-events:auto;display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:999px;max-width:min(520px,calc(100vw - 40px));background:#fffffff7;border:1px solid #0f172a17;box-shadow:0 8px 24px -4px #0f172a24;backdrop-filter:blur(14px);font-size:12.5px;font-weight:500;color:#0f172a;animation:lvNoticeFadeIn .25s ease-out}.lv-notice-capsule>:not(.lv-notice-capsule-msg){flex-shrink:0}.lv-notice-capsule-msg{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1 1 auto}${LV_DARK_SEL} .lv-notice-capsule{background:#1c212df5;border-color:#ffffff1a;color:#f8fafc;box-shadow:0 10px 28px -4px #00000073}.lv-notice-capsule-action{background:var(--lv-nt-accent,#3576c7);color:var(--lv-nt-on-accent,#fff);border:none;border-radius:999px;padding:2px 10px;font-size:11px;font-weight:500;cursor:pointer;margin-left:6px;line-height:1.4;transition:transform .15s ease-out,opacity .15s;white-space:nowrap}.lv-notice-capsule-action:hover{filter:brightness(1.1);transform:scale(1.05)}.lv-notice-capsule-action:active{transform:scale(.95)}@keyframes lvInlinePop{0%{transform:scale(1)}40%{transform:scale(1.12)}to{transform:scale(1)}}.lv-inline-feedback-active{animation:lvInlinePop .3s ease-out!important}.lv-inline-feedback--success{color:#10b981!important}.lv-inline-feedback--error{color:#ef4444!important}:is(body.body--mobile,[data-is-mobile=true]) ${LV_HOST_MOB}@media(max-width:640px){${LV_HOST_MOB}.lv-notice-card{width:100%;max-width:380px;padding:10px 12px;box-shadow:0 6px 20px #00000029;touch-action:pan-y}.lv-notice-header{margin-bottom:4px}.lv-notice-body{-webkit-line-clamp:2;margin-bottom:6px}.lv-notice-capsule{max-width:calc(100dvw - 24px);touch-action:pan-y}.lv-notice-close-btn,.lv-notice-btn,.lv-notice-capsule-action{touch-action:manipulation!important;-webkit-tap-highlight-color:transparent!important}.lv-notice-close-btn{min-width:44px!important;min-height:44px!important;padding:8px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important}.lv-notice-btn{min-height:44px!important;padding:4px 10px!important;font-size:12px!important}.lv-notice-capsule-action{min-height:44px!important;padding:4px 12px!important;font-size:12px!important}}@keyframes lvNoticeFadeIn{0%{opacity:0;transform:translateY(8px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}#lv-launchpad-mobile-ball{position:fixed;z-index:var(--lv-z-float,960);width:46px;height:46px;border-radius:999px;display:grid;place-items:center;color:#0f172a;background:#ffffffeb;border:1px solid #0f172a1a;box-shadow:0 6px 20px #0f172a29,inset 0 1px #fffc;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);-webkit-tap-highlight-color:transparent;touch-action:none;cursor:pointer;transition:left .22s ease-out,transform .26s ease-out,opacity .2s,box-shadow .2s}${LV_DARK_SEL} #lv-launchpad-mobile-ball{color:#f8fafc;background:#1e2431e6;border-color:#ffffff1f;box-shadow:0 6px 22px #00000073,inset 0 1px #ffffff14}#lv-launchpad-mobile-ball:active,#lv-launchpad-mobile-ball.lv-ball-pressing{transform:scale(.92);box-shadow:0 4px 16px #2563eb47,0 0 0 3px #2563eb29}#lv-launchpad-mobile-ball.lv-ball-edge-left.lv-ball-idle,#lv-launchpad-mobile-ball.lv-ball-edge-left.lv-ball-immersive{transform:translate(-40%) scale(.9);opacity:.55}#lv-launchpad-mobile-ball.lv-ball-edge-right.lv-ball-idle,#lv-launchpad-mobile-ball.lv-ball-edge-right.lv-ball-immersive{transform:translate(40%) scale(.9);opacity:.55}#lv-launchpad-mobile-ball.lv-ball-dragging{transition:none;transform:scale(1.1);opacity:.96;z-index:calc(var(--lv-z-float,960) + 30)}#lv-launchpad-mobile-ball.lv-ball-suppressed{display:none!important;pointer-events:none!important}@keyframes lvSpin{0%{transform:rotate(0)}to{transform:rotate(360deg)}}#lv-shared-block-capsule.lv-shared-ba-capsule{position:fixed;top:0;left:0;will-change:transform;z-index:var(--lv-z-float,960);pointer-events:auto;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border-radius:var(--b3-border-radius,6px);background:transparent;color:var(--b3-theme-on-surface-light,var(--b3-theme-on-surface,#64748b));border:none;box-shadow:none;opacity:.42;transition:opacity .15s,background-color .15s;user-select:none}#lv-shared-block-capsule.lv-shared-ba-capsule:hover,#lv-shared-block-capsule.lv-shared-ba-capsule:focus-within{opacity:.95;background:var(--b3-list-hover,#8080801a)}#lv-shared-block-capsule .lv-shared-ba-capsule__trigger{width:26px;height:26px;padding:0;border:none;background:transparent;color:inherit;cursor:pointer;border-radius:var(--b3-border-radius,6px);display:inline-flex;align-items:center;justify-content:center}#lv-shared-block-capsule.lv-shared-ba-capsule[data-readonly=true] .lv-shared-ba-capsule__trigger{color:var(--b3-card-warning-color,#d97706)}@media(max-width:640px),(pointer:coarse){.lv-bam{position:fixed!important;left:0!important;right:0!important;bottom:0!important;top:auto!important;width:100%!important;max-width:100vw!important;max-height:75dvh!important;border-radius:16px 16px 0 0!important;padding-bottom:max(12px,env(safe-area-inset-bottom,12px))!important}.lv-bam .lv-bam-item,.lv-bam .lv-bam-store-btn{min-height:44px!important;padding:10px 14px!important;font-size:14px!important}.lv-bam .lv-bam__kbd-num,.lv-bam .lv-bam__footer{display:none!important}#lv-shared-block-capsule{display:none!important}}@media print{#lvLaunchpadDesktopEntry,#lvLaunchpadMobileEntry,#lv-desktop-launchpad-popover,#lv-launchpad-sheet-mask,#lv-launchpad-mobile-ball,#lv-notice-host,#lv-quick-workspace-mask,#lv-block-assistant-portal,#lv-shared-block-capsule,#lv-block-ai-result-card,#lv-block-type-picker-root,#lv-block-action-store-mask,#lv-ai-tier4-confirm-mask,#lv-ai-wait-overlay-mask,.lv-ai-wait-mask,.lv-bam,.lv-bam-mobile-mask,.lv-card-badge-pill,.lv-shared-ba-capsule,.lv-toast,.lv-floating-note,.lv-qw-mask,.lv-desktop-launchpad-popover{display:none!important;visibility:hidden!important}}`;
 
 const STYLES_VERSION = "4.4";
+const CHUNK_STYLE_SPLIT_MARKER = "/*lv-chunk-split*/";
+const LEGACY_CHUNK_STYLE_SPLIT_MARKER = "/*__LV_CHUNK__*/";
 const cmpVer = (a: string | null | undefined, b: string): number => {
     const x = String(a || "").split("."), y = b.split(".");
     for (let i = 0; i < Math.max(x.length, y.length); i++) {
@@ -553,7 +554,11 @@ function ensureStyles(): void {
     const bag = getW() ? (getW() as any).__LV_KIT_CHUNK_STYLES__ : null;
     if (bag && isObj(bag)) for (const [k, v] of Object.entries(bag)) if (isStr(v) && v) injectChunkStyles(k, v, true);
     if (had) {
-        const m = old.indexOf("/*__LV_CHUNK__*/"), nl = m >= 0 ? m + 16 : old.indexOf("\n") + 1;
+        const newAt = old.indexOf(CHUNK_STYLE_SPLIT_MARKER);
+        const legacyAt = newAt >= 0 ? -1 : old.indexOf(LEGACY_CHUNK_STYLE_SPLIT_MARKER);
+        const nl = newAt >= 0 ? newAt + CHUNK_STYLE_SPLIT_MARKER.length
+            : legacyAt >= 0 ? legacyAt + LEGACY_CHUNK_STYLE_SPLIT_MARKER.length
+            : old.indexOf("\n") + 1;
         const leg = nl > 0 ? old.slice(nl).trim() : "";
         if (leg) injectChunkStyles("legacy", leg, true);
     }
@@ -664,7 +669,7 @@ export function resolveLvAiDestinationLabel(ctx: { channel?: string; endpoint?: 
  */
 function getEcosystemToggleCache(): { value: LvEcosystemToggles | null } {
     ensureNoticeCompatRuntime();
-    return sharedWinSlot<{ value: LvEcosystemToggles | null }>("__LV_ECOSYSTEM_TOGGLES_CACHE_V1__", () => ({ value: null }));
+    return sharedSlotWin<{ value: LvEcosystemToggles | null }>(LV_SHARED_SLOTS.ecosystemToggles, "__LV_ECOSYSTEM_TOGGLES_CACHE_V1__", () => ({ value: null }));
 }
 
 export function getLvEcosystemToggles(): LvEcosystemToggles {
@@ -844,7 +849,7 @@ function getChunkInstanceMap(): Map<string, any> {
     return (w.__LV_KIT_CHUNK_INSTANCES__ = map);
 }
 
-const CK_AI = "lv-kit-ai-hub", CK_BA = "lv-kit-ba-store", CK_CMP = "lv-kit-compass", CK_CMP_SET = "lv-kit-compass-settings", CK_DCK = "lv-kit-compass-dock", CK_REC = "lv-kit-reconcile", CK_VLT = "lv-kit-vault", BRIDGE_REV = 215;
+const CK_AI = "lv-kit-ai-hub", CK_BA = "lv-kit-ba-store", CK_CMP = "lv-kit-compass", CK_CMP_SET = "lv-kit-compass-settings", CK_DAILY = "lv-kit-compass-daily", CK_DCK = "lv-kit-compass-dock", CK_REC = "lv-kit-reconcile", CK_VLT = "lv-kit-vault", BRIDGE_REV = 215;
 const PROMISES_KEY = "__LV_KIT_CHUNK_PROMISES__", CHUNKS_KEY = "__LV_KIT_CHUNKS__";
 
 /* ===== LP4：分包故障隔离。重逻辑在 lv-safe-mode.ts，这里只保留薄入口。 ===== */
@@ -932,6 +937,42 @@ export async function assertLvEncryptedWriteTarget(target: LvEncryptedWriteTarge
     }
 }
 
+/**
+ * W5-B3 fix：daily 子分包（lv-kit-compass-daily）经 host.extractAppendIds /
+ * extractAppendIdsList 解析 appendBlock 返回的 doOperations。notice-kit 也可能先于
+ * compass 初始化 daily（如 withDocLock/withDailyNoteLock 先触发），因此 host bridge
+ * 必须与 chunks/lv-kit-compass.ts 的 extractAppendIds / extractAppendIdsList 保持同实现；
+ * 否则 daily 回退空 parser，ensureXiaolvDiaryZone 会抛 appendBlock returned no zoneHeadingId。
+ */
+function extractAppendIds(resData: any): { blockId?: string; docId?: string } {
+    try {
+        const op = Array.isArray(resData) ? resData[0]?.doOperations?.[0] : resData?.doOperations?.[0];
+        if (op && typeof op === "object") {
+            return {
+                blockId: typeof op.id === "string" ? op.id : undefined,
+                docId: typeof op.rootID === "string" ? op.rootID : (typeof op.parentID === "string" ? op.parentID : undefined),
+            };
+        }
+    } catch { /* ignore */ }
+    return {};
+}
+
+function extractAppendIdsList(resData: any): { ids: string[]; docId?: string; blockId?: string } {
+    try {
+        const ops = Array.isArray(resData) ? resData[0]?.doOperations : resData?.doOperations;
+        if (Array.isArray(ops)) {
+            const ids = ops
+                .map((op: any) => (op && typeof op.id === "string" ? op.id : ""))
+                .filter(Boolean) as string[];
+            const rootId = ops.find((op: any) => op && typeof op.rootID === "string")?.rootID;
+            const parentId = ops.find((op: any) => op && typeof op.parentID === "string")?.parentID;
+            const docId = typeof rootId === "string" ? rootId : (typeof parentId === "string" ? parentId : undefined);
+            return { ids, docId, blockId: ids[0] };
+        }
+    } catch { /* ignore */ }
+    return { ids: [] };
+}
+
 function buildChunkHostBridge(): any {
     const w = getW() ? getW() : ({} as any);
     const d = getDoc() ? getDoc() : undefined;
@@ -944,6 +985,7 @@ function buildChunkHostBridge(): any {
         pushDiagError, assertLvEncryptedWriteTarget,
         window: w, document: d, localStorage: getSafeLocalStorage(),
         PROTOCOL_VERSION, ensureStyles, injectChunkStyles, safeRequire, resolveLvAssetBase, safeNodeContains, bumpLvAiConfigEpoch,
+        BroadcastChannel: gOrW("BroadcastChannel"),
         getLvEcosystemToggles, setLvEcosystemToggles, resolveLvAiDestinationLabel,
         getTodayKey, getSafeLocalStorage, escapeHtml, lvSurfaceStack, withDocLock, getNotifyFocusUntil, isNotifyFocusActive, setNotifyFocusUntil, clearNotifyFocus, isSiyuanSyncInProgress,
         lvNotify, persistSecretToSiyuanSlot, getAiHub, getActivityHub, lvActivity, lvBackup, LV_FEEDBACK_QQ_GROUP, LV_FEEDBACK_EMAIL, openJoinQqGroup, lvEcosystem,
@@ -971,6 +1013,7 @@ function buildChunkHostBridge(): any {
         showMessage, DEFAULT_LIFELOG_CATEGORIES, getQuickWorkspaceConfig, saveQuickWorkspaceConfig, lvKernelPost, createSafeAbortController,
         getCurrentOpenDocInfo, listOpenNotebooks, resolveDailyNotebookId, openDocumentById, openBlockById, findOrCreateTodayDailyNoteDocId,
         getDailyNoteBucket, invalidateTodayDailyNoteCache, getXiaolvDiaryZoneConfig, setXiaolvDiaryZoneConfig, escapeKitIalValue, buildXiaolvLifeLogAttrs,
+        extractAppendIds, extractAppendIdsList,
         escapeSql, formatXiaolvLifeLogText, formatXiaolvLifeLogMarkdown, isLaunchpadOnboardingDone, markLaunchpadOnboardingDonePermanently,
         lvOmnisearch, lvAutomation, customConfigSections: getSharedCustomConfigSections(), showDocTreeNativeMenu, sanitizeFileNameSegment, lvBlockAssistant,
         getDoubleClickActionId, setDoubleClickActionId, syncEntryOpenState, openQuickWorkspaceConfig,
@@ -1078,6 +1121,7 @@ const APPROVED_CHUNK_NAMES = new Set([
     CK_BA,
     CK_CMP,
     CK_CMP_SET,
+    CK_DAILY,
     CK_DCK,
     CK_REC,
     CK_VLT,
@@ -1384,8 +1428,23 @@ function sharedWinSlot<T>(key: string, init: () => T): T {
     return sharedWinMap.get(key) as T;
 }
 
+function sharedSlotWin<T>(slot: string, legacyKey: string, init: () => T, ownerId = "lv-notice-kit"): T {
+    const w = getW();
+    if (!w) {
+        if (!sharedWinMap.has(legacyKey)) sharedWinMap.set(legacyKey, init());
+        return sharedWinMap.get(legacyKey) as T;
+    }
+    const host = w as any;
+    const existing = readLegacyOrSlot<T>(host, slot, legacyKey);
+    const value = existing !== undefined ? existing : init();
+    if (peekSharedSlot(host, slot) === undefined) {
+        writeSharedSlot(host, slot, value, { ownerId, version: 1, legacyKey, mirror: true });
+    }
+    return value;
+}
+
 function getMuteSyncBag(): LvMuteSyncBag {
-    return sharedWinSlot<LvMuteSyncBag>("__LV_MUTE_SYNC_BAG__", (): LvMuteSyncBag => ({
+    return sharedSlotWin<LvMuteSyncBag>(LV_SHARED_SLOTS.muteSyncBag, "__LV_MUTE_SYNC_BAG__", (): LvMuteSyncBag => ({
         hasSyncedMuteFromDisk: false, isDiskMuteSyncInFlight: false, diskMuteSyncTimer: null,
         pendingDeletedMuteKeys: new Set<string>(), pendingResyncMap: null,
     }));
@@ -2686,7 +2745,7 @@ export const lvTicker = {
 };
 
 /* ========================================================================= */
-/* 8. 统一思源内核写屏障与可重入跨窗口互斥锁 (Kernel Write Mutex + LAN Lease) */
+/* 8. 统一思源内核写屏障与可重入跨窗口互斥锁（W5-B3 瘦身：锁实现下沉 lv-kit-compass-daily 子分包） */
 /* ========================================================================= */
 
 export interface LvLockOptions {
@@ -2696,144 +2755,23 @@ export interface LvLockOptions {
     leaseTtlMs?: number;
 }
 
-const lockSyncStack: string[] = [];
-let lockSeq = 0;
-let lockAlsInst: { getStore: () => Set<string> | undefined; run: <R>(store: Set<string>, fn: () => R) => R } | null | undefined;
-
-function getLockAls() {
-    if (lockAlsInst !== undefined) return lockAlsInst;
-    try {
-        const mod = safeRequire<any>("async_hooks") || safeRequire<any>("node:async_hooks");
-        lockAlsInst = mod?.AsyncLocalStorage ? new mod.AsyncLocalStorage() : null;
-    } catch {
-        lockAlsInst = null;
-    }
-    return lockAlsInst;
+async function getDailyLockChunk(): Promise<any> {
+    const existing = getInitializedChunkSync(CK_DAILY);
+    if (existing) return existing;
+    return await loadLvKitChunk(CK_DAILY);
 }
 
-const getDocLockMap = (): Map<string, Promise<unknown>> => sharedWinSlot("__LV_DOC_LOCKS__", () => new Map());
-const getLockTokenMap = (): Map<string, Set<string>> => sharedWinSlot("__LV_ACTIVE_LOCK_TOKENS__", () => new Map());
-
-async function runWithCrossWindowMutex<T>(ns: string, key: string, task: (ctx?: { token: string }) => Promise<T>, opts?: number | LvLockOptions, inWinMap?: Map<string, Promise<unknown>>): Promise<T> {
-    if (!key) return task();
-    const o: LvLockOptions = isNum(opts) ? { timeoutMs: opts } : (opts || {});
-    const timeoutMs = o.timeoutMs ?? 20000, fullKey = `${ns}:${key}`;
-    const als = getLockAls(), alsSet = als?.getStore?.(), tokMap = getLockTokenMap(), tokSet = tokMap.get(fullKey);
-    if (alsSet?.has(fullKey) || lockSyncStack.includes(fullKey) || (o.reentrantToken && tokSet?.has(o.reentrantToken))) {
-        return await task({ token: o.reentrantToken || Array.from(tokSet || [])[0] || "" });
-    }
-    const waitErr = () => new Error(`[withDocLock] 等待写锁超时，尚未发送: ${key}`);
-    const map = inWinMap || getDocLockMap(), prev = map.get(key) || Promise.resolve();
-    let release!: () => void;
-    const gate = new Promise<void>((r) => { release = r; });
-    const chained = prev.then(() => gate, () => gate);
-    map.set(key, chained);
-    const fin = () => { release(); void chained.then(() => { if (map.get(key) === chained) map.delete(key); }, () => { if (map.get(key) === chained) map.delete(key); }); };
-    const ac = typeof AbortController === "function" ? new AbortController() : null;
-    let aborted = false, waitTimer: ReturnType<typeof setTimeout> | undefined;
-    const onAbort = () => { aborted = true; try { ac?.abort(); } catch { /* ignore */ } };
-    if (o.signal) { if (o.signal.aborted) { fin(); throw waitErr(); } o.signal.addEventListener?.("abort", onAbort, { once: true }); }
-    const startAt = Date.now();
-    if (timeoutMs > 0) waitTimer = setTimeout(onAbort, timeoutMs);
-    const clrW = () => { if (waitTimer !== undefined) { clearTimeout(waitTimer); waitTimer = undefined; } o.signal?.removeEventListener?.("abort", onAbort); };
-    try {
-        if (timeoutMs > 0 || o.signal) await Promise.race([prev, new Promise<never>((_, rej) => {
-            if (aborted) return rej(waitErr());
-            ac?.signal?.addEventListener?.("abort", () => rej(waitErr()), { once: true });
-            if (!ac && timeoutMs > 0) setTimeout(() => rej(waitErr()), timeoutMs);
-        })]);
-        else await prev;
-    } catch (e) { clrW(); fin(); throw e; }
-
-    const token = `${fullKey}#${++lockSeq}`;
-    (tokMap.get(fullKey) || tokMap.set(fullKey, new Set()).get(fullKey)!).add(token);
-    const execTask = (): Promise<T> => {
-        const run = () => {
-            lockSyncStack.push(fullKey);
-            try {
-                return Promise.resolve(task({ token }));
-            } catch (err) {
-                return Promise.reject(err);
-            } finally {
-                lockSyncStack.pop();
-            }
-        };
-        return als ? als.run(new Set([...(alsSet || []), fullKey]), run) : run();
-    };
-    let cleanupCross: (() => void) | null = null;
-    const relAll = () => { try { cleanupCross?.(); } catch { /* ignore */ } cleanupCross = null; const s = tokMap.get(fullKey); s?.delete(token); if (s?.size === 0) tokMap.delete(fullKey); fin(); };
-    const runLan = async (): Promise<{ tp: Promise<T> }> => {
-        const ls = getSafeLocalStorage(), lKey = `lv_lease_${fullKey}`, ttl = o.leaseTtlMs ?? 25000;
-        let bc: any = null;
-        try { if (typeof BroadcastChannel === "function") bc = new BroadcastChannel("lv-kit-locks"); } catch { /* ignore */ }
-        const tryAcq = () => {
-            if (!ls) return true;
-            try {
-                const now = Date.now(), p = JSON.parse(ls.getItem(lKey) || "null");
-                if (p && p.owner !== token && Number(p.exp) > now) return false;
-                ls.setItem(lKey, JSON.stringify({ owner: token, exp: now + ttl }));
-                return JSON.parse(ls.getItem(lKey) || "{}").owner === token;
-            } catch { return true; }
-        };
-        while (!tryAcq()) {
-            if (aborted || ac?.signal?.aborted) { try { bc?.close?.(); } catch { /* ignore */ } throw waitErr(); }
-            await new Promise<void>((res) => {
-                let d = false;
-                const done = () => { if (d) return; d = true; clearTimeout(pt); try { bc?.removeEventListener?.("message", wake); } catch { /* ignore */ } try { if (getW()) getW().removeEventListener?.("storage", wake); } catch { /* ignore */ } ac?.signal?.removeEventListener?.("abort", done); res(); };
-                const wake = (ev: any) => { if (!(ev?.data?.k || ev?.key) || (ev?.data?.k || ev?.key) === lKey) done(); };
-                const pt = setTimeout(done, 35);
-                try { bc?.addEventListener?.("message", wake); } catch { /* ignore */ }
-                try { if (getW()) getW().addEventListener?.("storage", wake); } catch { /* ignore */ }
-                ac?.signal?.addEventListener?.("abort", done, { once: true });
-            });
-        }
-        clrW();
-        const si = typeof setInterval === "function" ? setInterval : (getW() && isFn(getW().setInterval) ? getW().setInterval.bind(getW()) : null);
-        const ci = typeof clearInterval === "function" ? clearInterval : (getW() && isFn(getW().clearInterval) ? getW().clearInterval.bind(getW()) : null);
-        const renew = ls && si ? si(() => { try { if (JSON.parse(ls.getItem(lKey) || "{}").owner === token) ls.setItem(lKey, JSON.stringify({ owner: token, exp: Date.now() + ttl })); } catch { /* ignore */ } }, Math.max(1000, Math.floor(ttl / 3))) : undefined;
-        cleanupCross = () => {
-            if (renew !== undefined && ci) try { ci(renew); } catch { /* ignore */ }
-            try { if (ls && JSON.parse(ls.getItem(lKey) || "{}").owner === token) ls.removeItem(lKey); } catch { /* ignore */ }
-            try { bc?.postMessage?.({ k: lKey }); bc?.close?.(); } catch { /* ignore */ }
-        };
-        return { tp: execTask() };
-    };
-
-    let tp!: Promise<T>;
-    try {
-        const locks = typeof navigator !== "undefined" ? (navigator as any).locks : null;
-        if (locks?.request) {
-            let acq = false, ok!: () => void, fail!: (e: unknown) => void;
-            const g = new Promise<void>((r, j) => { ok = r; fail = j; });
-            try {
-                void locks.request(`lv-kit:${fullKey}`, ac ? { signal: ac.signal } : {}, async () => {
-                    acq = true; clrW(); tp = execTask(); ok(); await tp.then(() => {}, () => {});
-                }).catch((e: any) => { if (!acq) fail(e); });
-                await g;
-            } catch (err: any) {
-                if (!acq) {
-                    const n = String(err?.name || "");
-                    if (n === "SecurityError" || n === "NotSupportedError") tp = (await runLan()).tp;
-                    else if (n === "AbortError" || aborted) throw waitErr();
-                    else throw err;
-                }
-            }
-        } else tp = (await runLan()).tp;
-    } catch (e) { clrW(); relAll(); throw e; }
-    void tp.then(relAll, relAll);
-    if (timeoutMs <= 0) return await tp;
-    let rt: ReturnType<typeof setTimeout> | undefined;
-    try {
-        return await Promise.race([tp, new Promise<never>((_, rej) => { rt = setTimeout(() => rej(new Error(`[withDocLock] 写入任务超时 (${timeoutMs}ms)，结果待确认，仍保持互斥: ${key}`)), Math.max(1, timeoutMs - (Date.now() - startAt))); })]);
-    } finally { if (rt !== undefined) clearTimeout(rt); }
-}
-
-export async function withDocLock<T>(
+export function withDocLock<T>(
     docId: string,
     task: (ctx?: { token: string }) => Promise<T>,
     timeoutMs: number | LvLockOptions = 20000
 ): Promise<T> {
-    return await runWithCrossWindowMutex("doc", docId, task, timeoutMs, getDocLockMap());
+    const existing: any = getInitializedChunkSync(CK_DAILY);
+    if (existing && typeof existing.withDocLock === "function") return existing.withDocLock(docId, task, timeoutMs);
+    return getDailyLockChunk().then((mod) => {
+        if (!mod || typeof mod.withDocLock !== "function") throw new Error("[withDocLock] lock subsystem unavailable");
+        return mod.withDocLock(docId, task, timeoutMs);
+    });
 }
 
 /* ========================================================================= */
@@ -3490,7 +3428,7 @@ function getBackupHub(): LvBackupHub {
     };
 
     localBackupHub = hub;
-    // @deprecated __LV_BACKUP_HUB__ 已停写（W5-B3 P2）；仅保留 canonical shared slot runtime.backup.hub。
+    // 备份 hub 仅写 canonical shared slot runtime.backup.hub；旧全局写入已停写并退役（W5-B3 P2/P3-0）。
     try { writeSharedSlot(getW(), SLOT_BK, hub, { ownerId: "lv-notice-kit", version: 1 }); } catch { /* ignore */ }
     return hub;
 }
@@ -6595,11 +6533,16 @@ function getSharedDailyNotePromiseLock(): LvDailyNotePromiseLockHub {
         flightMap,
         mutexMap,
         acquireDailyNoteLock: (key = "daily-note") => acquireDailyNoteLockOnMap(mutexMap, key),
-        withDailyNoteLock: async <T>(keyOrTask: string | ((ctx?: { token: string }) => Promise<T>), maybeTask?: (ctx?: { token: string }) => Promise<T>, lockOpts?: LvLockOptions): Promise<T> => {
+        withDailyNoteLock: <T>(keyOrTask: string | ((ctx?: { token: string }) => Promise<T>), maybeTask?: (ctx?: { token: string }) => Promise<T>, lockOpts?: LvLockOptions): Promise<T> => {
             const key = isStr(keyOrTask) ? keyOrTask : "daily-note";
             const task = isFn(keyOrTask) ? keyOrTask : maybeTask;
-            if (!isFn(task)) return undefined as unknown as T;
-            return await runWithCrossWindowMutex("daily", key, task, lockOpts ?? 20000, mutexMap);
+            if (!isFn(task)) return Promise.resolve(undefined as unknown as T);
+            const existing: any = getInitializedChunkSync(CK_DAILY);
+            if (existing && typeof existing.withDailyNoteLockOnMap === "function") return existing.withDailyNoteLockOnMap(mutexMap, key, task, lockOpts ?? 20000);
+            return getDailyLockChunk().then((mod) => {
+                if (!mod || typeof mod.withDailyNoteLockOnMap !== "function") throw new Error("[withDailyNoteLock] lock subsystem unavailable");
+                return mod.withDailyNoteLockOnMap(mutexMap, key, task, lockOpts ?? 20000);
+            });
         },
     };
     if (w) {
@@ -8447,9 +8390,6 @@ export function installLvNoticeRuntime(owner: string): () => void {
                 try {
                     if (Array.isArray(w.__LV_SURFACE_STACK__)) w.__LV_SURFACE_STACK__.length = 0;
                     delete w.__LV_SURFACE_STACK__;
-                    delete w.__LV_TOGGLE_LISTENER_WIRED__;
-                    delete w.__LV_DIAG_CAPTURE__;
-                    delete w.__LV_BA_ALT_B_WIRED__;
                     const hub = w.__LV_NOTICE_HUB__;
                     if (hub && isFn(hub.destroy)) { try { hub.destroy(); } catch { /* ignore */ } }
                     try { delete w.__LV_NOTICE_HUB__; } catch { /* ignore */ }

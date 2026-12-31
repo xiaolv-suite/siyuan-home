@@ -68,6 +68,12 @@ export const LV_SHARED_SLOTS = Object.freeze({
     secretHostWriteQueue: "runtime.secret-host.write-queue",
     aiRouterProtocolConflict: "runtime.ai.router-protocol-conflict",
     aiPublicFreeExpectedOrigin: "runtime.ai.public-free-expected-origin",
+    safeMode: "runtime.safe-mode",
+    safeModeRecovery: "runtime.safe-mode.recovery",
+    focusTrapStack: "runtime.ui.focus-trap-stack",
+    portalClosers: "runtime.ui.portal-closers",
+    ecosystemToggles: "runtime.config.ecosystem-toggles",
+    muteSyncBag: "runtime.ui.mute-sync-bag",
 } as const);
 
 export type SharedSlotHost = Record<string | symbol, any>;

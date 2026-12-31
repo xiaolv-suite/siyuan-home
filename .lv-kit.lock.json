@@ -6,12 +6,13 @@
   "esbuild": "0.28.2",
   "legacyPatches": [],
   "generated": {
-    "public/lv-kit-ai-hub.js": "sha256:1a28c65c8dbe8664dcdffb6c2a13d8e5a824c486b290d14dc0c5e2986452acdb",
+    "public/lv-kit-ai-hub.js": "sha256:61bd785256bafb33359feef493bcf03a1f2eb71a80a2c0a12faa80a41f4b52f2",
     "public/lv-kit-ba-store.js": "sha256:efb4cdad73f8af0c430c7a366b6283db2169a126fc9e088e62d5467ec44f27e0",
     "public/lv-kit-capture.js": "sha256:59e8690830e868a51fcde4b108f103d5aabfd8dfb27fe4e5b430aac1bf48dbdf",
+    "public/lv-kit-compass-daily.js": "sha256:acb126311c171fa908dc04b04b5ae3bfdc715fccbd1e196834a865f1a2ffce39",
     "public/lv-kit-compass-dock.js": "sha256:b226e7a59c0dbbdfcbcd5fe006f245b916ec280281d35ef7131282162490a3df",
-    "public/lv-kit-compass-settings.js": "sha256:411056014acd1a1977d7d0a441a302c02f65f4859ef99d59fa2efb753365b5bd",
-    "public/lv-kit-compass.js": "sha256:daaded0e49fe4e3e0d0831ea8fba3bf59ecc22c00ab640c5f49b9d5938f5aa57",
+    "public/lv-kit-compass-settings.js": "sha256:b23ea66cf023c2e2e8ef56788574999be1fab865f6c943c24e519def1bf02194",
+    "public/lv-kit-compass.js": "sha256:67232a8ec5301bd950587739e1b37ea42b4d73083afe96b367aa7b594698c0df",
     "public/lv-kit-reconcile.js": "sha256:543c57b459c27ccac8f5c230832f79a975f65044554450429813a09d89b9ace3",
     "public/lv-kit-vault.js": "sha256:e7fdd6bb9915eed3d63246d9bd48e98f6909a8e9058d4307c25de29cd2a00350",
     "public/lv-sponsor-card.png": "sha256:49a7c72e469a34d642823182811d2e6dcca251450e6cc2824d176d48c68e77cf",
@@ -28,7 +29,7 @@
     "src/libs/core/lv-lunar.ts": "sha256:239986534246e37d070d9dbf10f959f5502f8b334b533e9cbd943e20e6087f9c",
     "src/libs/core/lv-migration-dr.ts": "sha256:3fdeefabcffdba329b9f2685a83986cfbefec449e2e779681b3b518b53a55942",
     "src/libs/core/lv-runtime-v2.ts": "sha256:5ae6321be18be38ac53b1578f25e1a20fe329abf02392e766da38a22931ec8ca",
-    "src/libs/core/lv-shared-slots.ts": "sha256:939d1c188ccdb15f756b6e477a63a4e66ec68022f8d178892e4a3cd3f43f7853",
+    "src/libs/core/lv-shared-slots.ts": "sha256:406d102e5b8b92a75b0512951cb8278d4ffdae8b35e49059ebc85ca283af9e14",
     "src/libs/core/lv-storage-layers.ts": "sha256:101ce563ad4fdfd78858b4d3575c6aa36434f2ca1dca140a165b1d2b37635140",
     "src/libs/core/lv-sync-safe-persist.ts": "sha256:d6656550f49e33b1b891f7bb76eddbf5a1413dd04e87e0084bb2c6bd277c77a9",
     "src/libs/core/lv-window-bus.ts": "sha256:364e79c728fd47e612068d850e384315bd9c93c812aa3eec66ffefded046964c",
@@ -37,10 +38,10 @@
     "src/libs/lv-ai-router.ts": "sha256:dc3738e6669d2230d377a588f669ab9ecbe56911f1381746910d662d5ad09c1f",
     "src/libs/lv-en-wire.ts": "sha256:ac849e56fd44f1d2fdd4d6dcb49ae0b64eab115418b4f4e33dcfd54b92d8fdc1",
     "src/libs/lv-encrypted-notebook.ts": "sha256:379ae0ccceaa5aa6a14b0cd74673042acf12d335f754abee44c7578ea4943596",
-    "src/libs/lv-focus-trap.ts": "sha256:c1ddb3bab12fc9ec7fb5dec1481c3fd865c026af3899faaf8d2d601408a2b1af",
+    "src/libs/lv-focus-trap.ts": "sha256:56393a72fb512d35c8766541ec06cefd6775de139d647aebbfa613e364820889",
     "src/libs/lv-kernel-mcp.ts": "sha256:a2f85e46f66b3bff34c07050c1c8f36f3724a4e6276245d5052e13610fab76fa",
-    "src/libs/lv-notice-kit.ts": "sha256:0916530c7a971b53cf71f99161fef2e2c470654febc1c602a7dc4daa8eda7803",
-    "src/libs/lv-safe-mode.ts": "sha256:aeb5e5fcda7b865fc04c9999eed05acffd35c125df4b63a1b24f627a7a737d47",
+    "src/libs/lv-notice-kit.ts": "sha256:187fc66fb7b51c9ee1eab3fface4fc3719ee7f47d8d1902904891067022453ce",
+    "src/libs/lv-safe-mode.ts": "sha256:031f9149f676b98962842bda83ae5f49d3e4f44714b4d3851aa394d0fb240ca8",
     "src/libs/lv-secret-host.ts": "sha256:c937e60231e0b96c1cace905f47f8dfa8d9612ec2a7d194d73a0ef0e01fd1157",
     "src/libs/lv-theme.ts": "sha256:68cac9669d6640934b67beebc29108ddf206e0b5a075e1502159bb63fb2e54f3",
     "src/libs/lv-ui-prefs.ts": "sha256:28f989c8d03c9fb4b6d611be2528dd78e7c8befd647c152fa86cff44136a720b",
@@ -49,6 +50,6 @@
     "src/libs/ui/lv-ui.ts": "sha256:c0dca3060dd7757c7c96acb95e34917ec408d5f87e69e49e0331b720dea03bae",
     "src/libs/ui/mascots.ts": "sha256:62455369f06031481b2b67d762e03e33a33901581f150fcf2fa8a72de97c05f8",
     "src/libs/ui/svelte-action.ts": "sha256:b7e47f4fe9d976fccbc935d5519a78d83dcf94248cedf82d3ac73d64a6b94e85",
-    "tests/ecosystem-reliability.test.cjs": "sha256:f5224b2de7584e057f78c66d8da182f545794c64815fa396d4618ca7ad405663"
+    "tests/ecosystem-reliability.test.cjs": "sha256:37e32e5615d53c78bb5626b71fa9868df885fa929fa1b3ef2185abbf8600da19"
   }
 }

@@ -10,6 +10,7 @@
  * 4. 零外部依赖，纯 TypeScript 实现，具备完善的环境探测与测试隔离。
  * 5. 性能守卫：无泄漏断开观察器，严格限定在父容器 childList: false，杜绝全局 body 子树监听与打字卡顿。
  */
+import { LV_SHARED_SLOTS, peekSharedSlot, readLegacyOrSlot, writeSharedSlot } from "./core/lv-shared-slots";
 
 export interface FocusTrapOptions {
   /** 初始聚焦的选择器或元素（默认聚焦首个可聚焦元素） */
@@ -80,15 +81,19 @@ const TRAP_STACK_KEY = "__LV_FOCUS_TRAP_STACK__";
 const fallbackTrapStack: FocusTrapInstance[] = [];
 
 function getTrapStack(): FocusTrapInstance[] {
-  if (typeof window !== "undefined") {
-    const w = window as unknown as Record<string, unknown>;
-    if (!Array.isArray(w[TRAP_STACK_KEY])) w[TRAP_STACK_KEY] = [];
-    return w[TRAP_STACK_KEY] as FocusTrapInstance[];
-  }
-  if (typeof globalThis !== "undefined") {
-    const g = globalThis as unknown as Record<string, unknown>;
-    if (!Array.isArray(g[TRAP_STACK_KEY])) g[TRAP_STACK_KEY] = [];
-    return g[TRAP_STACK_KEY] as FocusTrapInstance[];
+  if (typeof window !== "undefined" || typeof globalThis !== "undefined") {
+    const host = (typeof window !== "undefined" ? window : globalThis) as unknown as Record<string, unknown>;
+    const existing = readLegacyOrSlot<FocusTrapInstance[]>(host, LV_SHARED_SLOTS.focusTrapStack, TRAP_STACK_KEY);
+    const stack = Array.isArray(existing) ? existing : [];
+    if (peekSharedSlot(host, LV_SHARED_SLOTS.focusTrapStack) === undefined) {
+      writeSharedSlot(host, LV_SHARED_SLOTS.focusTrapStack, stack, {
+        ownerId: "lv-focus-trap",
+        version: 1,
+        legacyKey: TRAP_STACK_KEY,
+        mirror: true,
+      });
+    }
+    return stack;
   }
   return fallbackTrapStack;
 }
@@ -400,11 +405,21 @@ const fallbackPortalClosers = new Map<string, () => void>();
 
 function getSharedPortalClosers(): Map<string, () => void> {
   if (typeof window !== 'undefined') {
-    const w = window as unknown as { __LV_PORTAL_CLOSERS__?: Map<string, () => void> };
-    if (!w.__LV_PORTAL_CLOSERS__ || typeof w.__LV_PORTAL_CLOSERS__.get !== 'function') {
-      w.__LV_PORTAL_CLOSERS__ = new Map<string, () => void>();
+    const host = window as unknown as Record<string, unknown>;
+    const legacyKey = "__LV_PORTAL_CLOSERS__";
+    const existing = readLegacyOrSlot<Map<string, () => void>>(host, LV_SHARED_SLOTS.portalClosers, legacyKey);
+    const closers = existing && typeof existing.get === 'function' && typeof existing.set === 'function'
+      ? existing
+      : new Map<string, () => void>();
+    if (peekSharedSlot(host, LV_SHARED_SLOTS.portalClosers) === undefined) {
+      writeSharedSlot(host, LV_SHARED_SLOTS.portalClosers, closers, {
+        ownerId: "lv-focus-trap",
+        version: 1,
+        legacyKey,
+        mirror: true,
+      });
     }
-    return w.__LV_PORTAL_CLOSERS__;
+    return closers;
   }
   return fallbackPortalClosers;
 }

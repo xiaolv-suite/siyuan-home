@@ -34,6 +34,7 @@ import {
     snapshotPendingShardQueuesToOutboxSync,
 } from "@/core/diary-envelope";
 import { saveRuntime, semanticRuntimeFingerprint } from "@/core/hub/runtime-store";
+import { disposeSyncSafeSaves, initSyncSafeSaves } from "@/core/sync-safe-save";
 import { createSingleFlightUntilStable } from "@/core/single-flight";
 import { initPluginBootstrap } from "@/core/hub/plugin-bootstrap";
 import { formatUserKernelError } from "@/core/siyuan-transport";
@@ -186,6 +187,8 @@ export default class LvHomePlugin extends Plugin {
 
     async onload() {
         this.isUnloading = false;
+        /* T-W2-12：早期挂上 eventBus sync-start/sync-end 监听，settings/runtime 主路径走同步友好落盘。 */
+        initSyncSafeSaves(this);
         resumeShardOutboxPersistence();
         configureHomeChunks({ pluginId: this.name });
         // 启动接入不阻塞 onload：有 runtime 共享、缺失/异常静默降级。
@@ -794,6 +797,8 @@ export default class LvHomePlugin extends Plugin {
         this.launchpadScope?.dispose();
         this.launchpadScope = undefined;
         this.disposer.dispose();
+        /* T-W2-12：统一释放同步友好落盘监听与合并定时器（dispose 后不再写盘）。 */
+        disposeSyncSafeSaves(this);
         this.entrypointsController?.dispose();
         this.entrypointsController = undefined;
         this.authGuardController?.dispose();

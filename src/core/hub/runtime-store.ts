@@ -11,6 +11,7 @@ import { writeMemoDedupeBackup } from "./memo-dedupe-backup";
 import { lvWithSyncRetry } from "@/libs/lv-notice-kit";
 import { scheduleHomeVaultBackup } from "../vault-trigger";
 import { beginPluginSelfWrite, endPluginSelfWrite } from "../self-write-guard";
+import { getSyncSafePersist } from "../sync-safe-save";
 
 export const RUNTIME_NAME = "hub-runtime.json";
 
@@ -345,6 +346,9 @@ export async function loadRuntime(plugin: Plugin): Promise<HubRuntime> {
        persistRuntimeSnapshot 会误判“未变化”而跳过落盘，用户退出后合并结果丢失、
        下次启动再次合并并覆盖备份快照。 */
     const preCollapseFingerprint = semanticRuntimeFingerprint(merged);
+    /* T-W2-12：登记读盘基线（合并前快照，与 preCollapseFingerprint 同口径）；
+       collapse 若改写 merged，下一次保存的语义指纹变化仍会正常落盘。 */
+    getSyncSafePersist<HubRuntime>(plugin, RUNTIME_NAME, (value) => writeRuntimePersisted(plugin, value)).markPersisted(cloneRuntime(merged));
     await collapseMemoDuplicatesOnLoad(plugin, merged);
     lastSerializedByPlugin.set(plugin, preCollapseFingerprint);
     return merged;
@@ -618,16 +622,19 @@ async function verifyRuntimeReadback(plugin: Plugin, expectedJson: string): Prom
     return matches();
 }
 
-export async function persistRuntimeSnapshot(plugin: Plugin, snapshot: HubRuntime, fingerprint: string): Promise<void> {
-    // Re-check after an earlier queued write: it may already have stored
-    // this exact semantic state while this call was waiting.
-    if (lastSerializedByPlugin.get(plugin) === fingerprint) return;
-    const expectedJson = JSON.stringify(snapshot);
+/**
+ * T-W2-12：hub-runtime.json 实际写盘实现（供 lvSyncSafePersist 调用）。
+ * 保留原有「lvWithSyncRetry 包裹 saveData + 写后回读（非致命告警）+ 指纹登记 + 备份调度」；
+ * begin/endPluginSelfWrite 包裹放在真正落盘时刻（同步中暂存时不触发自写窗口）。
+ */
+async function writeRuntimePersisted(plugin: Plugin, value: HubRuntime): Promise<void> {
+    const expectedJson = JSON.stringify(value);
+    const fingerprint = semanticRuntimeFingerprint(value);
     beginPluginSelfWrite(plugin);
     let readbackMismatch = false;
     try {
         await lvWithSyncRetry(async () => {
-            await plugin.saveData(RUNTIME_NAME, snapshot);
+            await plugin.saveData(RUNTIME_NAME, value);
             if ((plugin as unknown as { app?: unknown })?.app && typeof plugin.loadData === "function") {
                 const ok = await verifyRuntimeReadback(plugin, expectedJson);
                 // 回读失败绝不能抛错：saveData 已成功时文件通常是新内容，
@@ -643,4 +650,17 @@ export async function persistRuntimeSnapshot(plugin: Plugin, snapshot: HubRuntim
     }
     lastSerializedByPlugin.set(plugin, fingerprint);
     scheduleHomeVaultBackup(plugin);
+}
+
+export async function persistRuntimeSnapshot(plugin: Plugin, snapshot: HubRuntime, fingerprint: string): Promise<void> {
+    // Re-check after an earlier queued write: it may already have stored
+    // this exact semantic state while this call was waiting.
+    if (lastSerializedByPlugin.get(plugin) === fingerprint) return;
+    /* T-W2-12：同步中暂存不写盘（返回 deferredBySync），sync-end 后 2500ms 合并写一次；
+       写前稳定摘要短路；wrote=false（deferred/same-hash）不触发 readback/自写窗口。 */
+    const store = getSyncSafePersist<HubRuntime>(plugin, RUNTIME_NAME, (value) => writeRuntimePersisted(plugin, value));
+    const result = await store.save(snapshot);
+    if (!result.wrote && result.skippedSameHash) {
+        lastSerializedByPlugin.set(plugin, fingerprint);
+    }
 }

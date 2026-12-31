@@ -1,3 +1,18 @@
+## v2026.12.69 - 2026-12-31
+
+### 2026.12.69 管家：W5-B3 sharedSlots 迁移与 Stage B sync-kit
+
+> 承接 `v2026.12.68`。本版为 v2026.12.69 统一发版之管家仓：同步根仓 `d993d1eb`（W5-B3 P1 canonical `sharedSlots` 注册表与旧 `__LV_*__` 双写兼容层 + P2 三波旧全局迁移 + #61 投影修复）；Stage B 同步 `.lv-kit.lock.json`（generated=44）、`public/lv-kit-ai-hub.js`、7 个共享库与新增 `core/lv-runtime-v2.ts` / `core/lv-shared-slots.ts` 投影（PR #130），并回填 2026.12.69 home-chunks rev。不改用户 Markdown、桌面 1440×900 布局、预算 JSON 与 tracked `package.zip.sha256`。
+
+- **Stage B sync-kit（PR #130，根仓 `d993d1eb`）**：`.lv-kit.lock.json`（generated=44）新增 `src/libs/core/lv-runtime-v2.ts` 与 `src/libs/core/lv-shared-slots.ts` 投影；更新 `public/lv-kit-ai-hub.js`（98,118 B，SHA-256 `1a28c65c…`）及 `lv-notice-kit.ts` / `lv-ai-gate.ts` / `lv-ai-router.ts` / `lv-theme.ts` / `lv-ui-prefs.ts` / `lv-secret-host.ts` / `ecosystem-bridge-kit.ts` 7 个共享库；`tests/ecosystem-reliability.test.cjs` 更新（81 项）；`scripts/home-chunks.manifest.json` 与 `src/core/home-chunks/chunk-revs.generated.ts` 回填 2026.12.69 rev（`2026.12.69-3385c338b4c8` 等 5 个）；根仓 `check-kit --lock` 4/4 通过。
+- **W5-B3 P1 canonical sharedSlots（root #57）**：在 `Symbol.for("xiaolv.runtime.v2")` canonical 状态树挂载 sharedSlots 命名注册表（`runtime.*` / `ecosystem.*` / `plugin.<id>.*` 命名校验、shared/light-shell 共享、owner 引用计数与幂等释放、版本/冲突策略、诊断计数）；`lv-shared-slots.ts` 提供 get/peek/write/readLegacyOrSlot/delete 与 registerSharedSlotOwner，旧 `__LV_*__` 仍可读写并通过 legacyKey mirror 默认双写；runtime/shim 诊断新增 `sharedSlotCount` / `legacyMirrorWrites` / `legacyFallbackReads`。
+- **W5-B3 P2 三波旧全局迁移（root #58/#59/#60）**：`__LV_BACKUP_HUB__` 停写并收敛到 canonical `runtime.backup.hub`；`__LV_KIT_LEADER_EPOCH__` / `__LV_LAUNCHPAD_LEADER_PROXY__` / `__LV_AI_CONFIG_EPOCH__`（→ `runtime.ai.config-revision`）、`__LV_THEME_SINGLETON_V1__` / `__LV_UI_PREFS_CACHE_V1__` / 3 个 bridge 全局、`__LV_SECRET_HOST_DIAGNOSTICS__` / `__LV_SECRET_HOST_WRITE_QUEUE__` / `__LV_AI_ROUTER_PROTOCOL_CONFLICT__` / `__LV_AI_PUBLIC_FREE_EXPECTED_ORIGIN__` 迁移到 sharedSlots（默认 legacy mirror 双写，旧插件读写 `__LV_*__` 仍兼容）。
+- **投影修复（root #61）**：补投 `core/lv-runtime-v2.ts`；跨目录相对 import 按落点重写；投影统一输出无扩展名 TS import 并通过严格类型检查（`parts[0]!`）。
+- **附带测试稳定性修复**：`tests/core/reminders-view-model.test.ts` 原用例把 `dueDate` 硬编码为 `2026-12-31`，当天被 `dueWithin: 0` 纳入导致断言失败；改为基于当前日期动态生成未来日期（+60 天），仅测试夹具修复。
+- **本地构建（2026-12-31，Windows，v2026.12.69 发版准备）**：`dist/index.js` 1927903 B（gzip 607023 B，ratchet 656642 B 余 49619 B，hard 700000 B 余 92977 B）、`dist/index.css` 424436 B、`dist/kernel.js` 44890 B、`dist/plugin.json` 2860 B（version 2026.12.69）、`package.zip` 2092215 B / SHA-256 `fe5a806c471b76b2a28a12dc82846f635075c348d0a64a14a964d36acde12c05`（本地 Windows 快照留档；tracked `package.zip.sha256` 保持 v2026.12.68 官方 sidecar 等 Linux Release 回写）。
+- **版本与文档**：`package.json`、`plugin.json`、`src/core/ecosystem-integration.ts` / `launchpad-controller.ts` / `vault-adapter.ts` 版本回退常量、`scripts/home-chunks.manifest.json`、`src/core/home-chunks/chunk-revs.generated.ts`、中英文 README、`CHANGELOG.md`、`docs/CURRENT-STATUS.md` 与 `release-notes-draft.md` 同步 `2026.12.69`；README 仅最新 `v2026.12.69` 直显，`v2026.12.68` 及历史移入唯一折叠区。
+- **验证口径**：`pnpm check`（metadata 2026.12.69）、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm verify:loader`、`pnpm smoke`、`pnpm test:ecosystem:reliability` 由 PR CI 复核；制品体积与散列以 `v2026.12.69` tag CI Release 实际资产为准（本轮不改预算 JSON、基线或 sidecar，不预写未发布散列）。
+
 ## v2026.12.68 - 2026-12-31
 
 ### 2026.12.68 管家：分包导出全局泄漏修复、Doctor 结果卡片对比度与 Stage B sync-kit

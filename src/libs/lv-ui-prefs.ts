@@ -16,6 +16,8 @@
  *    （仿 lv-ai-router 分发模式，由 pnpm suite:sync-kit 投射）。
  */
 
+import { LV_SHARED_SLOTS, peekSharedSlot, readLegacyOrSlot, writeSharedSlot } from "./core/lv-shared-slots";
+
 /* ========================================================================= */
 /* 1. 类型契约定义 (Type Contracts)                                          */
 /* ========================================================================= */
@@ -72,10 +74,18 @@ export const DEFAULT_LV_UI_PREFS: LvUiPrefs = {
  */
 function getUiPrefsCache(): { value: LvUiPrefs | null } {
     const g: any = typeof window !== "undefined" ? window : (typeof globalThis !== "undefined" ? globalThis : {});
-    if (!g.__LV_UI_PREFS_CACHE_V1__ || typeof g.__LV_UI_PREFS_CACHE_V1__ !== "object") {
-        g.__LV_UI_PREFS_CACHE_V1__ = { value: null };
+    const legacyKey = "__LV_UI_PREFS_CACHE_V1__";
+    const existing = readLegacyOrSlot<{ value: LvUiPrefs | null }>(g, LV_SHARED_SLOTS.uiPrefsCache, legacyKey);
+    const cache = existing && typeof existing === "object" ? existing : { value: null };
+    if (peekSharedSlot(g, LV_SHARED_SLOTS.uiPrefsCache) === undefined) {
+        writeSharedSlot(g, LV_SHARED_SLOTS.uiPrefsCache, cache, {
+            ownerId: "lv-ui-prefs",
+            version: 1,
+            legacyKey,
+            mirror: true,
+        });
     }
-    return g.__LV_UI_PREFS_CACHE_V1__ as { value: LvUiPrefs | null };
+    return cache;
 }
 
 function getSafeStorage(): any {

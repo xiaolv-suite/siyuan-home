@@ -15,6 +15,8 @@
  * 4. 零外部 npm 依赖：单个独立 .ts 文件，字节级复制到任何小驴插件内即可使用。
  */
 
+import { LV_SHARED_SLOTS, peekSharedSlot, readLegacyOrSlot, writeSharedSlot } from "./core/lv-shared-slots";
+
 /* ========================================================================= */
 /* 1. 类型契约定义 (Type Contracts)                                          */
 /* ========================================================================= */
@@ -73,15 +75,25 @@ interface LvThemeSingletonState {
  */
 function getThemeState(): LvThemeSingletonState {
     const g: any = typeof window !== "undefined" ? window : (typeof globalThis !== "undefined" ? globalThis : {});
-    if (!g.__LV_THEME_SINGLETON_V1__ || typeof g.__LV_THEME_SINGLETON_V1__ !== "object") {
-        g.__LV_THEME_SINGLETON_V1__ = {
+    const legacyKey = "__LV_THEME_SINGLETON_V1__";
+    const existing = readLegacyOrSlot<LvThemeSingletonState>(g, LV_SHARED_SLOTS.themeSingleton, legacyKey);
+    let state: any = existing;
+    if (!state || typeof state !== "object") {
+        state = {
             subscriptions: new Set<LvThemeSubscription>(),
             observer: null,
             timer: null,
             lastMode: null,
         };
     }
-    const state = g.__LV_THEME_SINGLETON_V1__ as LvThemeSingletonState;
+    if (peekSharedSlot(g, LV_SHARED_SLOTS.themeSingleton) === undefined) {
+        writeSharedSlot(g, LV_SHARED_SLOTS.themeSingleton, state, {
+            ownerId: "lv-theme",
+            version: 1,
+            legacyKey,
+            mirror: true,
+        });
+    }
     if (!(state.subscriptions instanceof Set)) state.subscriptions = new Set<LvThemeSubscription>();
     return state;
 }

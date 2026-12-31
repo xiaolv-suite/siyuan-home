@@ -13,14 +13,19 @@
  * 4. resolveLvAiDestinationLabel(ctx) 输出人类可读的真实目标去向标签。
  */
 
+import { LV_SHARED_SLOTS, readLegacyOrSlot, writeSharedSlot } from "./core/lv-shared-slots";
+
 export const LV_ECOSYSTEM_TOGGLES_KEY = "lv_ecosystem_toggles_v1";
 export const LV_BLOCK_ASSISTANT_MASTER_KEY = "lv_block_assistant_enabled_v1";
 export const LV_AI_CONFIG_CHANGED_EVENT = "lv:ai-config-changed";
 
 export function getLvAiConfigEpoch(): number {
     try {
-        const g: any = globalThis;
-        const raw = (typeof window !== "undefined" ? (window as any) : null)?.__LV_AI_CONFIG_EPOCH__ ?? g.__LV_AI_CONFIG_EPOCH__;
+        const w = typeof window !== "undefined" ? (window as any) : null;
+        const g: any = typeof globalThis !== "undefined" ? globalThis : null;
+        const rawW = w ? readLegacyOrSlot<number>(w, LV_SHARED_SLOTS.aiConfigRevision, "__LV_AI_CONFIG_EPOCH__") : undefined;
+        const rawG = g && g !== w ? readLegacyOrSlot<number>(g, LV_SHARED_SLOTS.aiConfigRevision, "__LV_AI_CONFIG_EPOCH__") : undefined;
+        const raw = rawW ?? rawG;
         return typeof raw === "number" && Number.isFinite(raw) ? raw : 0;
     } catch { return 0; }
 }
@@ -28,15 +33,22 @@ export function getLvAiConfigEpoch(): number {
 export function bumpLvAiConfigEpoch(reason = "config_changed", detail?: Record<string, unknown>): number {
     const next = getLvAiConfigEpoch() + 1;
     try {
-        const g: any = globalThis;
-        g.__LV_AI_CONFIG_EPOCH__ = next;
-        if (typeof window !== "undefined") {
-            const w: any = window;
-            w.__LV_AI_CONFIG_EPOCH__ = next;
-            if (typeof w.dispatchEvent === "function") {
-                const d = { epoch: next, reason, ...(detail || {}) };
-                w.dispatchEvent(typeof CustomEvent === "function" ? new CustomEvent(LV_AI_CONFIG_CHANGED_EVENT, { detail: d }) : { type: LV_AI_CONFIG_CHANGED_EVENT, detail: d });
-            }
+        const w = typeof window !== "undefined" ? (window as any) : null;
+        const g: any = typeof globalThis !== "undefined" ? globalThis : null;
+        const hosts: any[] = [];
+        if (w) hosts.push(w);
+        if (g && g !== w) hosts.push(g);
+        for (const host of hosts) {
+            writeSharedSlot(host, LV_SHARED_SLOTS.aiConfigRevision, next, {
+                ownerId: "lv-ai",
+                version: next,
+                legacyKey: "__LV_AI_CONFIG_EPOCH__",
+                mirror: true,
+            });
+        }
+        if (w && typeof w.dispatchEvent === "function") {
+            const d = { epoch: next, reason, ...(detail || {}) };
+            w.dispatchEvent(typeof CustomEvent === "function" ? new CustomEvent(LV_AI_CONFIG_CHANGED_EVENT, { detail: d }) : { type: LV_AI_CONFIG_CHANGED_EVENT, detail: d });
         }
     } catch { /* ignore */ }
     return next;

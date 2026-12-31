@@ -13,6 +13,7 @@
  */
 
 import { getLvSecretHostService } from "./lv-secret-host";
+import { LV_SHARED_SLOTS, readLegacyOrSlot, writeSharedSlot } from "./core/lv-shared-slots";
 
 /* ========================================================================= */
 /* 1. 类型契约定义 (Type Contracts)                                          */
@@ -2151,7 +2152,9 @@ function getRouterKnownEpoch(): number {
     try {
         const w = typeof window !== "undefined" ? (window as any) : null;
         const g = typeof globalThis !== "undefined" ? (globalThis as any) : null;
-        const raw = w?.__LV_AI_CONFIG_EPOCH__ ?? g?.__LV_AI_CONFIG_EPOCH__;
+        const rawW = w ? readLegacyOrSlot<number>(w, LV_SHARED_SLOTS.aiConfigRevision, "__LV_AI_CONFIG_EPOCH__") : undefined;
+        const rawG = g && g !== w ? readLegacyOrSlot<number>(g, LV_SHARED_SLOTS.aiConfigRevision, "__LV_AI_CONFIG_EPOCH__") : undefined;
+        const raw = rawW ?? rawG;
         return typeof raw === "number" && Number.isFinite(raw) ? raw : 0;
     } catch {
         return 0;
@@ -2161,15 +2164,24 @@ function getRouterKnownEpoch(): number {
 function bumpRouterAiConfigEpoch(reason = "router_config_changed", detail?: Record<string, unknown>): number {
     const next = getRouterKnownEpoch() + 1;
     try {
-        if (typeof globalThis !== "undefined") (globalThis as any).__LV_AI_CONFIG_EPOCH__ = next;
-        if (typeof window !== "undefined") {
-            (window as any).__LV_AI_CONFIG_EPOCH__ = next;
-            if (typeof window.dispatchEvent === "function") {
-                const ev = typeof CustomEvent === "function"
-                    ? new CustomEvent("lv:ai-config-changed", { detail: { epoch: next, reason, ...(detail || {}) } })
-                    : ({ type: "lv:ai-config-changed", detail: { epoch: next, reason, ...(detail || {}) } } as unknown as Event);
-                window.dispatchEvent(ev);
-            }
+        const w = typeof window !== "undefined" ? (window as any) : null;
+        const g: any = typeof globalThis !== "undefined" ? globalThis : null;
+        const hosts: any[] = [];
+        if (w) hosts.push(w);
+        if (g && g !== w) hosts.push(g);
+        for (const host of hosts) {
+            writeSharedSlot(host, LV_SHARED_SLOTS.aiConfigRevision, next, {
+                ownerId: "lv-ai",
+                version: next,
+                legacyKey: "__LV_AI_CONFIG_EPOCH__",
+                mirror: true,
+            });
+        }
+        if (w && typeof w.dispatchEvent === "function") {
+            const ev = typeof CustomEvent === "function"
+                ? new CustomEvent("lv:ai-config-changed", { detail: { epoch: next, reason, ...(detail || {}) } })
+                : ({ type: "lv:ai-config-changed", detail: { epoch: next, reason, ...(detail || {}) } } as unknown as Event);
+            w.dispatchEvent(ev);
         }
     } catch { /* ignore */ }
     return next;
@@ -3391,7 +3403,9 @@ function getSafeStorage(): any {
 function boundFreeOrigin(): string {
     const g: any = globalThis;
     const w: any = typeof window !== "undefined" ? window : g;
-    let raw = w.__LV_AI_PUBLIC_FREE_EXPECTED_ORIGIN__ || g.__LV_AI_PUBLIC_FREE_EXPECTED_ORIGIN__;
+    const legacyKey = "__LV_AI_PUBLIC_FREE_EXPECTED_ORIGIN__";
+    let raw: any = readLegacyOrSlot<string>(w, LV_SHARED_SLOTS.aiPublicFreeExpectedOrigin, legacyKey)
+        || (g && g !== w ? readLegacyOrSlot<string>(g, LV_SHARED_SLOTS.aiPublicFreeExpectedOrigin, legacyKey) : undefined);
     if (!raw) try { raw = getSafeStorage()?.getItem("lv_ai_public_free_expected_origin_v1"); } catch { /* ignore */ }
     try { const u = new URL(raw); return /^https?:$/.test(u.protocol) ? u.origin : ""; } catch { return ""; }
 }
@@ -3681,11 +3695,16 @@ function mountRouterGlobals(mod: any, router: LvAiRouter): void {
     const prev = w.__LV_AI_ROUTER__;
     if (prev && prev !== router) {
         try {
-            w.__LV_AI_ROUTER_PROTOCOL_CONFLICT__ = {
+            writeSharedSlot(w, LV_SHARED_SLOTS.aiRouterProtocolConflict, {
                 previousProtocol: prev?.lvAiRouterProtocol ?? null,
                 expectedProtocol: LV_AI_ROUTER_PROTOCOL_VERSION,
                 at: Date.now(),
-            };
+            }, {
+                ownerId: "lv-ai-router",
+                version: 1,
+                legacyKey: "__LV_AI_ROUTER_PROTOCOL_CONFLICT__",
+                mirror: true,
+            });
         } catch { /* ignore */ }
     }
     const aliases: Array<[string, any]> = [

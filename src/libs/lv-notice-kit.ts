@@ -2,6 +2,7 @@
 
 import { lvChunkRuntime } from "./lv-safe-mode";
 import { getLvSecretHostService } from "./lv-secret-host";
+import { LV_SHARED_SLOTS, readLegacyOrSlot, writeSharedSlot } from "./core/lv-shared-slots";
 const K = lvChunkRuntime;
 
 /* ========================================================================= */
@@ -128,6 +129,11 @@ const isArr = (v: any): v is any[] => Array.isArray(v);
 const isFin = (v: any): v is number => Number.isFinite(v);
 const rid = (n = 6): string => Math.random().toString(36).slice(2, n);
 const getGlobal = (): any => typeof globalThis !== "undefined" ? (globalThis as any) : null;
+const { aiConfigRevision: SLOT_AI, launchpadLeaderEpoch: SLOT_LE, launchpadLeaderProxy: SLOT_LP, backupHub: SLOT_BK } = LV_SHARED_SLOTS;
+const LEGACY_AI = "__LV_AI_CONFIG_EPOCH__", LEGACY_LE = "__LV_KIT_LEADER_EPOCH__";
+const writeMirrorSlot = (host: any, slot: string, value: any, legacyKey: string, version: number, ownerId = "lv-notice-kit"): void => {
+    if (host) writeSharedSlot(host, slot, value, { ownerId, version, legacyKey, mirror: true });
+};
 const getSafeLocation = (): Location | undefined => { const w = getW(); return (w && w.location) ? w.location : (typeof location !== "undefined" ? location : undefined); };
 const getWinTimeout = () => { const w = getW(); return w && isFn(w.setTimeout) ? w.setTimeout : setTimeout; };
 const hasWindowEvents = (): boolean => { const w = getW(); return Boolean(w && isFn(w.addEventListener)); };
@@ -166,18 +172,16 @@ export function bumpLvAiConfigEpoch(reason = "config_changed", detail?: Record<s
     let next = 1;
     try {
         const g = getGlobal();
-        const w = getW() ? (getW() as any) : null;
-        const prev = Number(w?.__LV_AI_CONFIG_EPOCH__ ?? g?.__LV_AI_CONFIG_EPOCH__ ?? 0) || 0;
+        const w = getW();
+        const prev = Number(readLegacyOrSlot(w, SLOT_AI, LEGACY_AI) ?? readLegacyOrSlot(g, SLOT_AI, LEGACY_AI) ?? 0) || 0;
         next = prev + 1;
-        if (g) g.__LV_AI_CONFIG_EPOCH__ = next;
-        if (w) {
-            w.__LV_AI_CONFIG_EPOCH__ = next;
-            if (isFn(w.dispatchEvent)) {
-                const ev = typeof CustomEvent === "function"
-                    ? new CustomEvent("lv:ai-config-changed", { detail: { epoch: next, reason, ...(detail || {}) } })
-                    : ({ type: "lv:ai-config-changed", detail: { epoch: next, reason, ...(detail || {}) } } as unknown as Event);
-                w.dispatchEvent(ev);
-            }
+        writeMirrorSlot(w, SLOT_AI, next, LEGACY_AI, next, "lv-ai");
+        if (g !== w) writeMirrorSlot(g, SLOT_AI, next, LEGACY_AI, next, "lv-ai");
+        if (w && isFn(w.dispatchEvent)) {
+            const ev = typeof CustomEvent === "function"
+                ? new CustomEvent("lv:ai-config-changed", { detail: { epoch: next, reason, ...(detail || {}) } })
+                : ({ type: "lv:ai-config-changed", detail: { epoch: next, reason, ...(detail || {}) } } as unknown as Event);
+            w.dispatchEvent(ev);
         }
     } catch { /* ignore */ }
     return next;
@@ -3486,7 +3490,8 @@ function getBackupHub(): LvBackupHub {
     };
 
     localBackupHub = hub;
-    if (getW()) getW().__LV_BACKUP_HUB__ = hub; // informational legacy slot only; never trusted on read
+    // @deprecated __LV_BACKUP_HUB__ 已停写（W5-B3 P2）；仅保留 canonical shared slot runtime.backup.hub。
+    try { writeSharedSlot(getW(), SLOT_BK, hub, { ownerId: "lv-notice-kit", version: 1 }); } catch { /* ignore */ }
     return hub;
 }
 
@@ -3908,7 +3913,7 @@ function sortLaunchpadLeaderCandidates(reg: Map<string, LvLaunchpadItem>): strin
 }
 
 function getLaunchpadLeaderEpoch(w: any = getW()): number {
-    return Math.max(Number(w?.__LV_KIT_LEADER_EPOCH__) || 0, 0);
+    return Math.max(Number(readLegacyOrSlot(w, SLOT_LE, LEGACY_LE)) || 0, 0);
 }
 
 function getLaunchpadLeaderId(w: any = getW()): string {
@@ -3979,9 +3984,10 @@ function updateLaunchpadLeaderState(reg: Map<string, LvLaunchpadItem>): void {
     if (nextId === prevId) return;
     w.__LV_KIT_ASSET_OWNER_PLUGIN__ = nextId;
     const epoch = getLaunchpadLeaderEpoch(w) + 1;
-    w.__LV_KIT_LEADER_EPOCH__ = epoch;
+    writeMirrorSlot(w, SLOT_LE, epoch, LEGACY_LE, epoch);
     // 断开缓存代理对旧 Leader 的闭包引用；旧 epoch 代理自此 isCurrent()=false。
-    w.__LV_LAUNCHPAD_LEADER_PROXY__ = createLaunchpadLeaderProxy(epoch);
+    const leaderProxy = createLaunchpadLeaderProxy(epoch);
+    writeMirrorSlot(w, SLOT_LP, leaderProxy, "__LV_LAUNCHPAD_LEADER_PROXY__", epoch);
     try {
         if (typeof CustomEvent === "function" && typeof w.dispatchEvent === "function") {
             w.dispatchEvent(new CustomEvent("lv:leader-change", { detail: { leaderId: nextId, previousLeaderId: prevId, epoch } }));

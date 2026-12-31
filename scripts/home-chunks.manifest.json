@@ -7,9 +7,9 @@
       "name": "io-tools",
       "file": "home-io-tools.js",
       "bytes": 65394,
-      "gzipBytes": 24327,
-      "sha256": "3385c338b4c8b09162ddfe4c3ef2695fcf57719cf1895c4d53e76315368680bc",
-      "rev": "2026.12.71-3385c338b4c8",
+      "gzipBytes": 24325,
+      "sha256": "a92eedf67a9b46efadd2bc154a3f0d5d1f8cb5094baabc80f1e30da813132869",
+      "rev": "2026.12.71-a92eedf67a9b",
       "entry": "src/core/home-chunks/entries/io-tools.ts"
     },
     {
@@ -25,9 +25,9 @@
       "name": "study",
       "file": "home-study.js",
       "bytes": 138802,
-      "gzipBytes": 35837,
-      "sha256": "81fcad4ae02c1d53e1d8a31716b2e4ee837551f9ca0c4d736becfd7c325cbaa9",
-      "rev": "2026.12.71-81fcad4ae02c",
+      "gzipBytes": 35833,
+      "sha256": "300fdb6a18885a5cb4e6073e26b6511b6e17b94c3b9ec627e8b31b3b2d69d6b7",
+      "rev": "2026.12.71-300fdb6a1888",
       "entry": "src/core/home-chunks/entries/study.ts"
     },
     {

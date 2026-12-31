@@ -28,7 +28,9 @@ jobs:
       install-cjk-fonts: true
       cjk-evidence-script: scripts/gh5-font-evidence.cjs
       build-command: pnpm build
-      zip-from-dist: true
+      # T-W3-03：vite.config.ts deterministicZipPack 已产出固定 mtime 的 package.zip，
+      # 关闭 Info-ZIP 按 dist 文件 mtime 覆盖（与 cards/common/contacts/exam/glean 同口径）。
+      zip-from-dist: false
       checksum-mode: sidecar
       run-provenance: true
       extra-release-assets: dist/index.js,dist/index.css,plugin.json

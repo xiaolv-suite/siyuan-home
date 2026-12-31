@@ -33,6 +33,7 @@
     "check:svelte": "svelte-check --tsconfig ./tsconfig.json",
     "clean": "node ./scripts/clean.js",
     "build": "run-s clean build:chunks build:app build:kernel",
+    "repro:audit": "node scripts/reproducible-build-audit.cjs",
     "build:chunks": "node scripts/build-home-chunks.mjs",
     "build:app": "cross-env NODE_ENV=production VITE_BUILD_TARGET=app vite build",
     "build:kernel": "cross-env NODE_ENV=production VITE_BUILD_TARGET=kernel vite build",

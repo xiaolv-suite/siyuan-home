@@ -26,6 +26,7 @@ import { stableAvSeed } from "./provision-common";
 import { normalizeLifelogTime } from "./format";
 import { loadRowLogs, setRowLogSyncHook, type LogKind, type RowLog, type RowLogs } from "./rowlog";
 import { localDateKey } from "./hub/rule";
+import { formatIalLine } from "@/libs/core/lv-ial";
 import { withDocLock } from "@/libs/notice";
 import { assertBlockAcceptsWrite } from "./encrypted-notebook";
 import type { FamilyMember } from "@/types";
@@ -118,7 +119,7 @@ export async function upsertDocSection(
     markdownBody: string,
 ): Promise<string> {
     const secId = sectionBlockId(docId, sectionKey);
-    const wrapped = `{{{row\n${markdownBody.trim()}\n}}}\n{: id="${secId}" custom-lvhome-sec="${sectionKey}"}`;
+    const wrapped = `{{{row\n${markdownBody.trim()}\n}}}\n${formatIalLine({ id: secId, "custom-lvhome-sec": sectionKey })}`;
     const isBlockNotFoundError = (err: unknown): boolean => {
         const msg = err instanceof Error ? err.message.toLowerCase() : String(err ?? "").toLowerCase();
         return (
@@ -680,7 +681,7 @@ export function formatDailyJournalMarkdown(input: FormatDailyJournalInput): stri
     const intro = [
         `> 🏠 **小驴管家 · ${DAILY_JOURNAL_TITLE}（LifeLog 标准时间线）**`,
         `> 💡 时间记录采用 \`HH:mm 类型：内容\` LifeLog 标准格式，与台账及成员双向链接；按年/月/日倒序组织，支持标题折叠。`,
-        `{: id="${introId}" custom-lvhome="1"}`,
+        formatIalLine({ id: introId, "custom-lvhome": "1" }),
     ].join("\n");
 
     // 1. 待办备忘区（H2）
@@ -700,8 +701,8 @@ export function formatDailyJournalMarkdown(input: FormatDailyJournalInput): stri
         memoLines.push(`- [ ] **${safeTitle}** · 到期 \`${safeDue}\`${amt}${pri}${cat}${cyc}`);
     }
     const memosSection = memoLines.length > 0
-        ? `## 📌 待办备忘与周期事项（${activeMemos.length} 项）\n{: id="${memosH2Id}" custom-lvhome="1"}\n\n${memoLines.join("\n")}\n{: id="${memosBodyId}" custom-lvhome="1"}`
-        : `## 📌 待办备忘与周期事项\n{: id="${memosH2Id}" custom-lvhome="1"}\n\n暂无待办备忘。\n{: id="${memosBodyId}" custom-lvhome="1"}`;
+        ? `## 📌 待办备忘与周期事项（${activeMemos.length} 项）\n${formatIalLine({ id: memosH2Id, "custom-lvhome": "1" })}\n\n${memoLines.join("\n")}\n${formatIalLine({ id: memosBodyId, "custom-lvhome": "1" })}`
+        : `## 📌 待办备忘与周期事项\n${formatIalLine({ id: memosH2Id, "custom-lvhome": "1" })}\n\n暂无待办备忘。\n${formatIalLine({ id: memosBodyId, "custom-lvhome": "1" })}`;
 
     // 2. 收集全部带时间的 LifeLog 条目（含已办结备忘的完成时刻）
     const allFlows: DailyJournalFlowItem[] = [...flowItems];
@@ -725,7 +726,7 @@ export function formatDailyJournalMarkdown(input: FormatDailyJournalInput): stri
     if (allFlows.length === 0) {
         const emptyH2Id = blockIdFor("h2:empty-flows");
         const emptyPId = blockIdFor("p:empty-flows");
-        return `${intro}\n\n${memosSection}\n\n## ⚡ 日常流水时间线\n{: id="${emptyH2Id}" custom-lvhome="1"}\n\n暂无日常流水记录。\n{: id="${emptyPId}" custom-lvhome="1"}`;
+        return `${intro}\n\n${memosSection}\n\n## ⚡ 日常流水时间线\n${formatIalLine({ id: emptyH2Id, "custom-lvhome": "1" })}\n\n暂无日常流水记录。\n${formatIalLine({ id: emptyPId, "custom-lvhome": "1" })}`;
     }
 
     // 3. 按【年】->【月】->【日期】三级分组并全层级严格倒序排列
@@ -761,14 +762,14 @@ export function formatDailyJournalMarkdown(input: FormatDailyJournalInput): stri
                     let pId = blockIdFor(`ll:${it.idKey}`);
                     if (seenP.has(pId)) pId = blockIdFor(`ll:${it.idKey}:${idx}`);
                     seenP.add(pId);
-                    return `${line}\n{: id="${pId}" custom-lvhome="1"}`;
+                    return `${line}\n${formatIalLine({ id: pId, "custom-lvhome": "1" })}`;
                 });
                 const wk = weekdayOfDate(d);
-                dateBlocks.push(`#### ${d}${wk ? ` ${wk}` : ""}\n{: id="${blockIdFor(`yd:${d}`)}" custom-lvhome="1"}\n\n${pars.join("\n\n")}`);
+                dateBlocks.push(`#### ${d}${wk ? ` ${wk}` : ""}\n${formatIalLine({ id: blockIdFor(`yd:${d}`), "custom-lvhome": "1" })}\n\n${pars.join("\n\n")}`);
             }
-            monthBlocks.push(`### ${m} 月\n{: id="${blockIdFor(`ym:${y}-${m}`)}" custom-lvhome="1"}\n\n${dateBlocks.join("\n\n")}`);
+            monthBlocks.push(`### ${m} 月\n${formatIalLine({ id: blockIdFor(`ym:${y}-${m}`), "custom-lvhome": "1" })}\n\n${dateBlocks.join("\n\n")}`);
         }
-        yearBlocks.push(`## ${y} 年\n{: id="${blockIdFor(`yr:${y}`)}" custom-lvhome="1"}\n\n${monthBlocks.join("\n\n")}`);
+        yearBlocks.push(`## ${y} 年\n${formatIalLine({ id: blockIdFor(`yr:${y}`), "custom-lvhome": "1" })}\n\n${monthBlocks.join("\n\n")}`);
     }
 
     return `${intro}\n\n${memosSection}\n\n${yearBlocks.join("\n\n")}`;
@@ -834,12 +835,12 @@ export function formatActiveMemosMarkdown(
 ): string {
     const blockIdFor = (seedKey: string) => (docId ? stableAvSeed(seedKey, docId) : undefined);
     const introId = blockIdFor("bq:intro");
-    const intro = `> 🏠 **小驴管家 · ${ACTIVE_MEMOS_TITLE}**\n{: ${introId ? `id="${introId}" ` : ""}custom-lvhome="1"}`;
+    const intro = `> 🏠 **小驴管家 · ${ACTIVE_MEMOS_TITLE}**\n${formatIalLine({ id: introId, "custom-lvhome": "1" })}`;
     const active = memos.sort((a, b) => a.dueDate.localeCompare(b.dueDate));
     if (active.length === 0) {
         const h2Id = blockIdFor("h2:pending-memos");
         const pId = blockIdFor("p:empty-memos");
-        return `${intro}\n\n## 📌 活跃待办与周期备忘\n{: ${h2Id ? `id="${h2Id}" ` : ""}custom-lvhome="1"}\n\n暂无待办事项。\n{: ${pId ? `id="${pId}" ` : ""}custom-lvhome="1"}`;
+        return `${intro}\n\n## 📌 活跃待办与周期备忘\n${formatIalLine({ id: h2Id, "custom-lvhome": "1" })}\n\n暂无待办事项。\n${formatIalLine({ id: pId, "custom-lvhome": "1" })}`;
     }
     const lines = active.map((m) => {
         const pri = m.priority === "high" ? " · 🔴 紧急" : m.priority === "low" ? " · ⚪ 次要" : "";
@@ -847,10 +848,10 @@ export function formatActiveMemosMarkdown(
         const cyc = m.cycleDays ? ` · 🔁 每 ${m.cycleDays} 天` : "";
         const amt = typeof m.amount === "number" && m.amount > 0 ? ` · 💰 ¥${m.amount}` : "";
         const memoBlockId = blockIdFor(`memo:${m.id}`);
-        return `- [ ] **${m.title}** · 到期 \`${m.dueDate}\`${amt}${pri}${cat}${cyc} {: ${memoBlockId ? `id="${memoBlockId}" ` : ""}custom-lvhome-memo="${m.id}" }`;
+        return `- [ ] **${m.title}** · 到期 \`${m.dueDate}\`${amt}${pri}${cat}${cyc} ${formatIalLine({ id: memoBlockId, "custom-lvhome-memo": m.id })}`;
     });
     const h2Id = blockIdFor("h2:pending-memos");
-    return `${intro}\n\n## 📌 活跃待办与周期备忘（${active.length} 项）\n{: ${h2Id ? `id="${h2Id}" ` : ""}custom-lvhome="1"}\n\n${lines.join("\n")}`;
+    return `${intro}\n\n## 📌 活跃待办与周期备忘（${active.length} 项）\n${formatIalLine({ id: h2Id, "custom-lvhome": "1" })}\n\n${lines.join("\n")}`;
 }
 
 /**
@@ -1028,8 +1029,7 @@ export async function updateMemoInDailyNote(
         const listMarker = markerMatch?.[1] || "-";
         const isDone = markerMatch ? markerMatch[2].toLowerCase() === "x" : false;
         const checkbox = `${listMarker} [${isDone ? "x" : " "}]`;
-        const memoIdAttr = ` custom-lvhome-memo="${cleanId}"`;
-        const defaultIal = `{: custom-lvhome="1"${memoIdAttr} }`;
+        const defaultIal = formatIalLine({ "custom-lvhome": "1", "custom-lvhome-memo": cleanId });
         const headerLine = `${checkbox} **${title}**${due}${pri}${cat} #备忘`;
 
         const lines = sourceMd.split(/\r?\n/);
@@ -1228,8 +1228,7 @@ export async function appendMemoToDailyNote(
         const due = safeDue ? ` · 到期 \`${safeDue}\`` : "";
         const cat = safeCat ? ` #${safeCat}` : "";
         const pri = memo.priority === "high" ? " · 🔴 紧急" : memo.priority === "low" ? " · ⚪ 次要" : "";
-        const memoIdAttr = safeMemoId ? ` custom-lvhome-memo="${safeMemoId}"` : "";
-        const lineMd = `- [ ] **${title}**${due}${pri}${cat} #备忘\n{: custom-lvhome="1"${memoIdAttr} }`;
+        const lineMd = `- [ ] **${title}**${due}${pri}${cat} #备忘\n${formatIalLine({ "custom-lvhome": "1", "custom-lvhome-memo": safeMemoId || undefined })}`;
 
         const { ensureTodayDailyNoteForMemo } = await import("./hub/actions");
         const ensured = await ensureTodayDailyNoteForMemo(memo.notebook);

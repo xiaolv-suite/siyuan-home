@@ -31,6 +31,7 @@ jobs:
       test-command: pnpm test
       post-test-commands: |-
         pnpm test:ecosystem:reliability
+        pnpm run repro:audit
         pnpm run smoke
         node scripts/verify-loader-semantics.mjs
       artifact-path: package.zip

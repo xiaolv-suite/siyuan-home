@@ -14,6 +14,7 @@ import {
     cleanupLegacyJournalDocs,
 } from "@/core/doc-sync";
 import { setTransport } from "@/core/siyuan";
+import { hasConsecutiveIalLines, parseIalLine } from "@/libs/core/lv-ial";
 import { projectRowLogActivities } from "@/core/activity";
 import { installLvKitEncryptionFixture } from "../helpers/lv-kit-encryption-fixture";
 
@@ -329,6 +330,38 @@ describe("doc-sync (LifeLog 标准语法、年/月/日倒序可折叠大纲与�
         expect(secId1).toBe(secId2);
         expect(calls.filter((c) => c.url === "/api/block/appendBlock")).toHaveLength(1);
         expect(calls.filter((c) => c.url === "/api/block/updateBlock")).toHaveLength(1);
+    });
+
+    it("upsertDocSection 转义 sectionKey 中的引号与换行，IAL 行可往返解析且不注入第二条 IAL", async () => {
+        const calls: Array<{ url: string; body: any }> = [];
+        setTransport(async (url, body: any) => {
+            calls.push({ url, body });
+            if (url === "/api/block/appendBlock") {
+                return { code: 0, msg: "", data: [{ doOperations: [{ id: "20261031150000-sec0001" }] }] };
+            }
+            return { code: 0, msg: "", data: null };
+        });
+        const rawKey = 'rowlogs"\n{: evil="1"}';
+        await upsertDocSection("20261031150000-esc0001", rawKey, "正文");
+
+        const appendCall = calls.find((c) => c.url === "/api/block/appendBlock");
+        const wrapped = String(appendCall?.body?.data ?? "");
+        expect(hasConsecutiveIalLines(wrapped)).toBe(false);
+        const ialLine = wrapped.split("\n").find((l: string) => l.trim().startsWith("{:")) ?? "";
+        expect(parseIalLine(ialLine)["custom-lvhome-sec"]).toBe('rowlogs" {: evil="1"}');
+        expect(wrapped).not.toContain('{: evil="1"}');
+    });
+
+    it("formatActiveMemosMarkdown 转义备忘 id 中的引号换行，不产生连续 IAL 行", () => {
+        const md = formatActiveMemosMarkdown(
+            [{ id: 'm"\n{: evil="1"}', title: "测试备忘", dueDate: "2026-12-01" }],
+            "20261031150000-doc0001",
+        );
+        expect(hasConsecutiveIalLines(md)).toBe(false);
+        expect(md).not.toContain('{: evil="1"}');
+        const memoLine = md.split("\n").find((l) => l.includes("custom-lvhome-memo")) ?? "";
+        expect(memoLine).toContain('custom-lvhome-memo="m&quot; {: evil=&quot;1&quot;}" }');
+        expect(memoLine.endsWith('custom-lvhome-memo="m&quot; {: evil=&quot;1&quot;}" }')).toBe(true);
     });
 
     it("projectRowLogActivities 完整投影家务打卡 (chexecs) 与生理体征 (vitals) 流水", () => {

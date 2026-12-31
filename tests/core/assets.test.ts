@@ -151,6 +151,20 @@ describe("downloadAsset", () => {
         )).rejects.toThrow("HTTP 404");
     });
 
+    it("超时后中止底层 fetch 并抛出 LvFetchTimeoutError", async () => {
+        const fetchImpl = vi.fn((_url: RequestInfo | URL, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener("abort", () => {
+                const err = new Error("aborted");
+                err.name = "AbortError";
+                reject(err);
+            });
+        })) as unknown as typeof fetch;
+        await expect(downloadAsset(
+            { name: "slow.pdf", content: "assets/siyuan-home/slow.pdf" },
+            { origin: "https://notes.example/", fetchImpl, timeoutMs: 5 },
+        )).rejects.toMatchObject({ name: "LvFetchTimeoutError" });
+    });
+
     it("compressImageTo300KB 在文件小于等于 300KB 时原样返回", async () => {
         const smallFile = new File(["dummy content"], "cert.png", { type: "image/png" });
         const res = await compressImageTo300KB(smallFile);

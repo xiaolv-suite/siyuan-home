@@ -136,11 +136,12 @@ function load(name, window = {}, extra = {}) {
     };
     if (!window.localStorage) window.localStorage = defaultStorage;
     if (!window.Event) window.Event = class { constructor(type) { this.type = type; this.isTrusted = true; } };
+    const extraRequire = typeof extra.require === 'function' ? extra.require : null;
+    const { require: _ignoredRequire, ...extraRest } = extra;
     const context = {
         exports: {}, window, console: { warn() {}, error() {}, log() {} },
         fetch: typeof globalThis.fetch === 'function' ? globalThis.fetch.bind(globalThis) : undefined,
         localStorage: defaultStorage,
-        require: (id) => id === './lv-safe-mode' ? {} : (id === './lv-secret-host' ? loadLvSecretHostStub() : require(id)),
         __dirname: path.dirname(file),
         __filename: file,
         URL, URLSearchParams, TextEncoder, TextDecoder,
@@ -148,11 +149,40 @@ function load(name, window = {}, extra = {}) {
         clearTimeout(timer) { timers.delete(timer); clearTimeout(timer); },
         CustomEvent: class { constructor(type, opts) { this.type = type; this.detail = opts?.detail; } },
         Event: window.Event,
-        ...extra,
+        ...extraRest,
     };
     context.module = { exports: context.exports };
     context.globalThis = context;
     vm.createContext(context);
+    const sandboxModuleCache = new Map();
+    const loadSandboxTsModule = (filePath) => {
+        let resolved = filePath;
+        if (!fs.existsSync(resolved) && fs.existsSync(`${resolved}.ts`)) resolved = `${resolved}.ts`;
+        if (sandboxModuleCache.has(resolved)) return sandboxModuleCache.get(resolved).exports;
+        const mod = { exports: {} };
+        sandboxModuleCache.set(resolved, mod);
+        const fn = new Function('module', 'exports', 'require', transpile(fs.readFileSync(resolved, 'utf8')));
+        fn(mod, mod.exports, (id) => {
+            if (id.startsWith('.')) {
+                const base = path.resolve(path.dirname(resolved), id);
+                if (fs.existsSync(base) && fs.statSync(base).isFile()) return loadSandboxTsModule(base);
+                if (fs.existsSync(`${base}.ts`)) return loadSandboxTsModule(`${base}.ts`);
+            }
+            if (id === './lv-safe-mode') return {};
+            if (id === './lv-secret-host') return loadLvSecretHostStub();
+            return require(id);
+        });
+        return mod.exports;
+    };
+    context.require = (id) => {
+        if (id.startsWith('.') && /(?:^|\/)lv-shared-slots(?:\.ts)?$/.test(id)) {
+            return loadSandboxTsModule(path.resolve(path.dirname(file), id));
+        }
+        if (extraRequire) return extraRequire(id);
+        if (id === './lv-safe-mode') return {};
+        if (id === './lv-secret-host') return loadLvSecretHostStub();
+        return require(id);
+    };
     const chunkAssets = (path.basename(file) === 'lv-notice-kit.ts' && !extra.skipChunkAssets) ? readLocalKitChunkAssets() : '';
     const source = fs.readFileSync(file, 'utf8') + chunkAssets + (extra.exposeBackupIssuer ? '\nglobalThis.__testIssueBackupGestureToken = issueLvBackupGestureToken;\n' : '');
     vm.runInContext(transpile(source), context, { filename: file });
@@ -307,7 +337,12 @@ test('LV-V41: forged window backup hub is never trusted for export/restore', asy
     const c = load('lv-notice-kit.ts', w);
     try {
         c.api.lvBackup.register('safe', async () => ({ value: 1 }), async () => true);
-        assert.notEqual(c.window.__LV_BACKUP_HUB__, fakeHub, 'module must replace an untrusted global hub with its private authority');
+        // W5-B3 P2：__LV_BACKUP_HUB__ 已 deprecated 停写，旧全局保持原样（既不被覆盖也不被信任）；私有 hub 仅写 canonical shared slot。
+        assert.equal(c.window.__LV_BACKUP_HUB__, fakeHub, 'module must not write deprecated legacy global hub');
+        const runtimeState = c.window[Symbol.for("xiaolv.runtime.v2")];
+        assert.ok(runtimeState && runtimeState.sharedSlots instanceof Map, 'backup hub must use canonical sharedSlots');
+        const slotHub = runtimeState.sharedSlots.get("runtime.backup.hub")?.value;
+        assert.ok(slotHub && slotHub !== fakeHub && typeof slotHub.exportFull === "function", 'canonical backup slot must hold private hub, not forged global');
         await assert.rejects(c.api.lvBackup.exportFull(), /需要来自罗盘用户手势/);
         await assert.rejects(c.api.lvBackup.restoreFull({ plugins: {} }), /需要来自罗盘用户手势/);
         assert.equal(delegated, 0);

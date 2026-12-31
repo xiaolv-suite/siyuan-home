@@ -52,11 +52,13 @@ describe("reminders-view-model (提醒中枢视图模型与计算引擎)", () =>
         const m = String(now.getMonth() + 1).padStart(2, "0");
         const d = String(now.getDate()).padStart(2, "0");
         const todayStr = `${y}-${m}-${d}`;
+        const future = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 60);
+        const futureStr = `${future.getFullYear()}-${String(future.getMonth() + 1).padStart(2, "0")}-${String(future.getDate()).padStart(2, "0")}`;
 
         const items: Reminder[] = [
             { id: "1", moduleId: "certs", ruleKey: "exp", rowId: "r1", title: "身份证", dueDate: "2026-01-01", daysLeft: -100, level: "overdue", memberId: "m1" },
             { id: "2", moduleId: "medicine", ruleKey: "exp", rowId: "r2", title: "感冒药", dueDate: todayStr, daysLeft: 0, level: "soon", memberId: "m2" },
-            { id: "3", moduleId: "certs", ruleKey: "exp", rowId: "r3", title: "护照", dueDate: "2026-12-31", daysLeft: 60, level: "lead", memberId: "m1" },
+            { id: "3", moduleId: "certs", ruleKey: "exp", rowId: "r3", title: "护照", dueDate: futureStr, daysLeft: 60, level: "lead", memberId: "m1" },
         ];
 
         // 默认全选

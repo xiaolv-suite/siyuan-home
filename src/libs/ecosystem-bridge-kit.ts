@@ -19,6 +19,8 @@
  * - 类型完备：涵盖全生态 8 大业务插件标准公开接口与 Wave 1A/1B 冻结契约
  */
 
+import { LV_SHARED_SLOTS, peekSharedSlot, readLegacyOrSlot, writeSharedSlot } from "./core/lv-shared-slots";
+
 /* ========================================================================= */
 /* 1. 结果包装信封 (ActionResult Envelope)                                    */
 /* ========================================================================= */
@@ -1515,25 +1517,44 @@ function getBridgeGlobalWindow(): any {
     return null;
 }
 
+function ensureBridgeSlot<T>(w: any, slot: string, legacyKey: string, value: T): T {
+    if (peekSharedSlot(w, slot) === undefined) {
+        writeSharedSlot(w, slot, value, { ownerId: "lv-bridge", version: 1, legacyKey, mirror: true });
+    }
+    return value;
+}
+
 /** KIT-13：读取近期桥调用诊断（不含参数/正文/密钥）。 */
 export function getRecentBridgeDiagnostics(): BridgeDiagnosticEntry[] {
     const w = getBridgeGlobalWindow();
-    const arr = w?.__LV_BRIDGE_DIAGNOSTICS__;
-    return Array.isArray(arr) ? arr.slice() : [];
+    if (!w) return [];
+    const arr = readLegacyOrSlot<BridgeDiagnosticEntry[]>(w, LV_SHARED_SLOTS.bridgeDiagnostics, "__LV_BRIDGE_DIAGNOSTICS__");
+    if (!Array.isArray(arr)) return [];
+    ensureBridgeSlot(w, LV_SHARED_SLOTS.bridgeDiagnostics, "__LV_BRIDGE_DIAGNOSTICS__", arr);
+    return arr.slice();
 }
 
 export function clearBridgeDiagnostics(): void {
     const w = getBridgeGlobalWindow();
     if (!w) return;
-    try { w.__LV_BRIDGE_DIAGNOSTICS__ = []; } catch { /* ignore */ }
+    try {
+        const arr = readLegacyOrSlot<BridgeDiagnosticEntry[]>(w, LV_SHARED_SLOTS.bridgeDiagnostics, "__LV_BRIDGE_DIAGNOSTICS__");
+        if (Array.isArray(arr)) {
+            arr.length = 0;
+            ensureBridgeSlot(w, LV_SHARED_SLOTS.bridgeDiagnostics, "__LV_BRIDGE_DIAGNOSTICS__", arr);
+        } else {
+            ensureBridgeSlot(w, LV_SHARED_SLOTS.bridgeDiagnostics, "__LV_BRIDGE_DIAGNOSTICS__", []);
+        }
+    } catch { /* ignore */ }
 }
 
 function pushBridgeDiagnostic(entry: BridgeDiagnosticEntry): void {
     const w = getBridgeGlobalWindow();
     if (!w) return;
     try {
-        if (!Array.isArray(w.__LV_BRIDGE_DIAGNOSTICS__)) w.__LV_BRIDGE_DIAGNOSTICS__ = [];
-        const ring: BridgeDiagnosticEntry[] = w.__LV_BRIDGE_DIAGNOSTICS__;
+        const existing = readLegacyOrSlot<BridgeDiagnosticEntry[]>(w, LV_SHARED_SLOTS.bridgeDiagnostics, "__LV_BRIDGE_DIAGNOSTICS__");
+        const ring = Array.isArray(existing) ? existing : [];
+        ensureBridgeSlot(w, LV_SHARED_SLOTS.bridgeDiagnostics, "__LV_BRIDGE_DIAGNOSTICS__", ring);
         ring.push(entry);
         if (ring.length > BRIDGE_DIAGNOSTIC_LIMIT) ring.splice(0, ring.length - BRIDGE_DIAGNOSTIC_LIMIT);
     } catch { /* ignore */ }
@@ -1549,8 +1570,10 @@ function getBridgeInFlightMap(): Map<string, { at: number; timeoutMs: number }> 
     const w = getBridgeGlobalWindow();
     if (!w) return new Map();
     try {
-        if (!(w.__LV_BRIDGE_INFLIGHT__ instanceof Map)) w.__LV_BRIDGE_INFLIGHT__ = new Map();
-        return w.__LV_BRIDGE_INFLIGHT__ as Map<string, { at: number; timeoutMs: number }>;
+        let map = readLegacyOrSlot<Map<string, { at: number; timeoutMs: number }>>(w, LV_SHARED_SLOTS.bridgeInFlight, "__LV_BRIDGE_INFLIGHT__");
+        if (!(map instanceof Map)) map = new Map();
+        ensureBridgeSlot(w, LV_SHARED_SLOTS.bridgeInFlight, "__LV_BRIDGE_INFLIGHT__", map);
+        return map;
     } catch {
         return new Map();
     }
@@ -1595,8 +1618,9 @@ function getActiveBridgeFrames(): ActiveBridgeCallFrame[] {
     const w = getBridgeGlobalWindow();
     if (!w) return [];
     try {
-        if (!Array.isArray(w.__LV_BRIDGE_ACTIVE_FRAMES__)) w.__LV_BRIDGE_ACTIVE_FRAMES__ = [];
-        const frames = w.__LV_BRIDGE_ACTIVE_FRAMES__ as ActiveBridgeCallFrame[];
+        const existing = readLegacyOrSlot<ActiveBridgeCallFrame[]>(w, LV_SHARED_SLOTS.bridgeActiveFrames, "__LV_BRIDGE_ACTIVE_FRAMES__");
+        const frames = Array.isArray(existing) ? existing : [];
+        ensureBridgeSlot(w, LV_SHARED_SLOTS.bridgeActiveFrames, "__LV_BRIDGE_ACTIVE_FRAMES__", frames);
         const now = Date.now();
         for (let i = frames.length - 1; i >= 0; i--) {
             const frame = frames[i];
@@ -1638,7 +1662,8 @@ function pushActiveBridgeFrame(frame: ActiveBridgeCallFrame): void {
 function removeActiveBridgeFrame(id: string): void {
     try {
         const w = getBridgeGlobalWindow();
-        const frames = w?.__LV_BRIDGE_ACTIVE_FRAMES__;
+        if (!w) return;
+        const frames = readLegacyOrSlot<ActiveBridgeCallFrame[]>(w, LV_SHARED_SLOTS.bridgeActiveFrames, "__LV_BRIDGE_ACTIVE_FRAMES__");
         if (!Array.isArray(frames)) return;
         const idx = frames.findIndex((f: ActiveBridgeCallFrame) => f && f.id === id);
         if (idx >= 0) frames.splice(idx, 1);

@@ -8,6 +8,8 @@
  * - 写失败时明确返回 reason/readOnlyFallback；绝不写回 localStorage/配置 JSON。
  */
 
+import { LV_SHARED_SLOTS, deleteSharedSlot, peekSharedSlot, readLegacyOrSlot, writeSharedSlot } from "./core/lv-shared-slots";
+
 export const LV_SECRET_HOST_PROTOCOL = "lv-secret-host/v1";
 export const LV_SECRET_HOST_SERVICE_KEY = "__LV_SECRET_HOST_SERVICE__";
 export const LV_SECRET_HOST_WRITE_LOCK = "lv-secret-host-write-v1";
@@ -368,12 +370,51 @@ async function postSetSecrets(
     }
 }
 
+function secretDiagnosticsRing(w: any, create: boolean): SecretDiagnosticEntry[] | null {
+    if (!w) return null;
+    const slot = LV_SHARED_SLOTS.secretHostDiagnostics;
+    const legacyKey = "__LV_SECRET_HOST_DIAGNOSTICS__";
+    const existing = readLegacyOrSlot<SecretDiagnosticEntry[]>(w, slot, legacyKey);
+    const ring = Array.isArray(existing) ? existing : (create ? [] : null);
+    if (ring && peekSharedSlot(w, slot) === undefined) {
+        writeSharedSlot(w, slot, ring, { ownerId: "lv-secret-host", version: 1, legacyKey, mirror: true });
+    }
+    return ring;
+}
+
+function readSecretWriteQueue(w: any): Promise<unknown> | undefined {
+    if (!w) return undefined;
+    const q = readLegacyOrSlot<Promise<unknown>>(w, LV_SHARED_SLOTS.secretHostWriteQueue, "__LV_SECRET_HOST_WRITE_QUEUE__");
+    return q && typeof (q as any).then === "function" ? q : undefined;
+}
+
+function setSecretWriteQueue(w: any, q: Promise<unknown>): void {
+    if (!w) return;
+    writeSharedSlot(w, LV_SHARED_SLOTS.secretHostWriteQueue, q, {
+        ownerId: "lv-secret-host",
+        version: 1,
+        legacyKey: "__LV_SECRET_HOST_WRITE_QUEUE__",
+        mirror: true,
+    });
+}
+
+function clearSecretWriteQueue(w: any, q: Promise<unknown>): void {
+    if (!w) return;
+    if (readSecretWriteQueue(w) === q) {
+        deleteSharedSlot(w, LV_SHARED_SLOTS.secretHostWriteQueue, {
+            force: true,
+            legacyKey: "__LV_SECRET_HOST_WRITE_QUEUE__",
+            mirrorDelete: true,
+        });
+    }
+}
+
 function pushDiagnostic(entry: SecretDiagnosticEntry): void {
     try {
         const w = getGlobalWindow();
         if (!w) return;
-        if (!Array.isArray(w.__LV_SECRET_HOST_DIAGNOSTICS__)) w.__LV_SECRET_HOST_DIAGNOSTICS__ = [];
-        const ring: SecretDiagnosticEntry[] = w.__LV_SECRET_HOST_DIAGNOSTICS__;
+        const ring = secretDiagnosticsRing(w, true);
+        if (!ring) return;
         ring.push(entry);
         if (ring.length > LV_SECRET_HOST_DIAGNOSTICS_LIMIT) ring.splice(0, ring.length - LV_SECRET_HOST_DIAGNOSTICS_LIMIT);
         try {
@@ -434,14 +475,16 @@ async function runWithExclusiveLock<T>(
 
     // 无 Web Locks：同源同窗口共享 Promise 队列（跨 bundle 同 window 单例）；跨页面竞态由回读校验兜底。
     const holder = w || {};
-    const prev: Promise<unknown> = (holder.__LV_SECRET_HOST_WRITE_QUEUE__ && typeof holder.__LV_SECRET_HOST_WRITE_QUEUE__.then === "function")
-        ? holder.__LV_SECRET_HOST_WRITE_QUEUE__
-        : Promise.resolve();
+    const prev: Promise<unknown> = (w ? readSecretWriteQueue(w) : undefined)
+        || (holder.__LV_SECRET_HOST_WRITE_QUEUE__ && typeof holder.__LV_SECRET_HOST_WRITE_QUEUE__.then === "function"
+            ? holder.__LV_SECRET_HOST_WRITE_QUEUE__
+            : Promise.resolve());
     let releaseGate!: () => void;
     const gate = new Promise<void>((resolve) => { releaseGate = resolve; });
     const swallowPredecessor = (): undefined => undefined;
     const queued = prev.catch(swallowPredecessor).then(() => gate);
-    try { holder.__LV_SECRET_HOST_WRITE_QUEUE__ = queued; } catch { /* ignore */ }
+    if (w) setSecretWriteQueue(w, queued);
+    else try { holder.__LV_SECRET_HOST_WRITE_QUEUE__ = queued; } catch { /* ignore */ }
 
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
@@ -453,7 +496,8 @@ async function runWithExclusiveLock<T>(
         ]);
     } catch (error) {
         try { releaseGate(); } catch { /* ignore */ }
-        if (holder.__LV_SECRET_HOST_WRITE_QUEUE__ === queued) {
+        if (w) clearSecretWriteQueue(w, queued);
+        else if (holder.__LV_SECRET_HOST_WRITE_QUEUE__ === queued) {
             try { delete holder.__LV_SECRET_HOST_WRITE_QUEUE__; } catch { /* ignore */ }
         }
         if (error instanceof Error && error.message === "locked_timeout") return { timedOut: true };
@@ -466,7 +510,8 @@ async function runWithExclusiveLock<T>(
         return { value: await task() };
     } finally {
         try { releaseGate(); } catch { /* ignore */ }
-        if (holder.__LV_SECRET_HOST_WRITE_QUEUE__ === queued) {
+        if (w) clearSecretWriteQueue(w, queued);
+        else if (holder.__LV_SECRET_HOST_WRITE_QUEUE__ === queued) {
             try { delete holder.__LV_SECRET_HOST_WRITE_QUEUE__; } catch { /* ignore */ }
         }
     }
@@ -664,7 +709,7 @@ function createService(): LvSecretHostService {
         getRecentDiagnostics(): SecretDiagnosticEntry[] {
             try {
                 const w = getGlobalWindow();
-                const arr = w?.__LV_SECRET_HOST_DIAGNOSTICS__;
+                const arr = secretDiagnosticsRing(w, false);
                 return Array.isArray(arr) ? arr.map((e: SecretDiagnosticEntry) => ({ ...e, slots: Array.isArray(e.slots) ? e.slots.slice() : [] })) : [];
             } catch {
                 return [];
@@ -763,7 +808,10 @@ export function getRecentSecretHostDiagnostics(): SecretDiagnosticEntry[] {
 export function clearSecretHostDiagnostics(): void {
     try {
         const w = getGlobalWindow();
-        if (w) w.__LV_SECRET_HOST_DIAGNOSTICS__ = [];
+        if (!w) return;
+        const ring = secretDiagnosticsRing(w, false);
+        if (ring) ring.length = 0;
+        else secretDiagnosticsRing(w, true);
     } catch { /* ignore */ }
 }
 

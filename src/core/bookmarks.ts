@@ -278,7 +278,7 @@ export async function openBookmarksCheckDialog(options: BookmarksCheckDialogOpti
                 testBtn.type = "button";
                 testBtn.className = "b3-button b3-button--text";
                 testBtn.textContent = t("ledger.bookmarksOpenTest");
-                testBtn.onclick = () => window.open(item.url, "_blank");
+                testBtn.onclick = () => window.open(item.url, "_blank", "noopener,noreferrer");
                 right.append(testBtn);
             }
 

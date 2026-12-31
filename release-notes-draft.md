@@ -1,13 +1,14 @@
 # v2026.12.71 · 小驴管家：W5-B3 P3-2a–2g sharedSlots 迁移与 12.71 Stage B sync-kit（发版说明草稿）
 
-> **说明（2026-12-31）**：本节为 v2026.12.71 发版准备草稿（未发布，待 tag CI Release 后回写实际资产）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.70 及更早发布记录保留在下文。
+> **说明（2026-12-31）**：本节为 v2026.12.71 发布记录（已发布 GitHub Release，release id `505421205`，published `2026-12-31T13:52:53Z`）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.70 及更早发布记录保留在下文。
 
 ## 本版摘要
 
 - **共享底座同步（PR #136，根仓 `4dd62d07`）**：`sync-kit --emit-lock` 同步 `.lv-kit.lock.json`（generated=45 / sourceCommit `2397956b`）、`lv-notice-kit.ts` / `core/lv-doctor.ts` / `core/lv-shared-slots.ts` 与 6 个重建 chunk（ai-hub/ba-store/compass/compass-settings/daily/dock）；无新增 public 文件名，`plugin.json` 未改；回填 2026.12.71 home-chunks rev。
 - **12.71 公共底座（root #69/#70/#71/#72/#74/#75）**：W5-B3 P3-2a–2g 累计 55 键迁入 canonical sharedSlots（legacy mirror 保留；P3-0 死清理已含于 12.70）；未改预算阈值。
-- **实测体积**：`dist/index.js` 1,928,929 B raw / 607,374 B gzip；`dist/index.css` 424,436 B；`dist/kernel.js` 44,890 B；`package.zip` 2,110,326 B（本地 Windows 快照；`package.zip.sha256` 保持 v2026.12.70 官方资产回写值等 Linux Release 回写）。
-- 本地验证与构建由 PR CI 复核，发布资产以 `v2026.12.71` tag CI Release 为准（不预写未发布散列）。
+- **实测体积**：`dist/index.js` 1,928,929 B raw / 607,374 B gzip；`dist/index.css` 424,436 B；`dist/kernel.js` 44,890 B；`package.zip` 2,110,326 B（本地 Windows 快照；`package.zip.sha256` 已按 Release 实际资产回写）。
+- 发布资产：GitHub Release `v2026.12.71` Linux CI `package.zip` 2,131,418 B / SHA-256 `8b3172d4d277143e5bd9cd930b5040b2eeba8c3ab73b27ed9b20e26e0c1ebb31`（本地 Windows 快照 2,110,326 B / SHA-256 `a38e730eb9929f2331a8023d9c5b2c0556ac96f3ccfa587d472814dec4cfb7ca`，字节数差 21,092 B、散列不同，以 Release 为准）；`package.zip.sha256` 78 B asset digest `694f8098e79e3061d726d50b2f72adf4570a76808492553d36769cef3d24dc41`，已按 Release 实际资产回写；`release-provenance.json` 8,541 B / SHA-256 `e4f468e87c92c0af646b4baa42a2c98ddf766cf85c5f20e06d9e5d7be297a84c`。
+- 本地验证与构建由 PR CI 复核，发布资产以 `v2026.12.71` tag CI Release 为准。
 
 # v2026.12.70 · 小驴管家：compass-daily 分包与 12.70 Stage B sync-kit（发版说明草稿）
 

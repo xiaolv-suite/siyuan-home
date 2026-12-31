@@ -5,6 +5,7 @@
 
 # >>> WP-06 generated kit files (managed by sync-kit --emit-lock; do not edit) >>>
 .lv-kit.lock.json linguist-generated=true
+public/asset/pinyin-dict.json linguist-generated=true
 public/lv-kit-ai-hub.js linguist-generated=true
 public/lv-kit-ba-store.js linguist-generated=true
 public/lv-kit-capture.js linguist-generated=true
@@ -27,6 +28,7 @@ src/libs/core/lv-ime.ts linguist-generated=true
 src/libs/core/lv-kernel-readonly.ts linguist-generated=true
 src/libs/core/lv-lunar.ts linguist-generated=true
 src/libs/core/lv-migration-dr.ts linguist-generated=true
+src/libs/core/lv-pinyin.ts linguist-generated=true
 src/libs/core/lv-runtime-v2.ts linguist-generated=true
 src/libs/core/lv-shared-slots.ts linguist-generated=true
 src/libs/core/lv-storage-layers.ts linguist-generated=true

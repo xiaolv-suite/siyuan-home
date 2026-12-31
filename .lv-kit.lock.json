@@ -50,6 +50,12 @@
     "src/libs/ui/lv-ui.ts": "sha256:c0dca3060dd7757c7c96acb95e34917ec408d5f87e69e49e0331b720dea03bae",
     "src/libs/ui/mascots.ts": "sha256:62455369f06031481b2b67d762e03e33a33901581f150fcf2fa8a72de97c05f8",
     "src/libs/ui/svelte-action.ts": "sha256:b7e47f4fe9d976fccbc935d5519a78d83dcf94248cedf82d3ac73d64a6b94e85",
-    "tests/ecosystem-reliability.test.cjs": "sha256:37e32e5615d53c78bb5626b71fa9868df885fa929fa1b3ef2185abbf8600da19"
+    "tests/ecosystem-reliability.test.cjs": "sha256:93bc293efa8524a5b062c103a43567ff160d289e00e8f1cc0728e467cb34a517",
+    "tests/ecosystem-reliability/_helpers.cjs": "sha256:5057ecc065329e606991934e1fccfa0f4a660728f95556cbd67933cdd32e0d50",
+    "tests/ecosystem-reliability/ai-theme-ui.cjs": "sha256:1c0d9257ee822e412c3e9c72bd58055ec76d7d91cdfafc1f4edf14b7d0f7f1e2",
+    "tests/ecosystem-reliability/assistant-block-morph.cjs": "sha256:131fa3cfb92247d8ca40b5ce334045587dbd9c543b5d684fed3ad93eab1d85ff",
+    "tests/ecosystem-reliability/core-bridge-backup.cjs": "sha256:a73717b6c88dec97f8cd2c419f3749f471a3e4f9ca4582a7c2a321576169adf8",
+    "tests/ecosystem-reliability/important-days-kit-runtime.cjs": "sha256:2731b3f0efb57c27523373fcb1cf1c75193c458ee5add6500bb496d22497c4ce",
+    "tests/ecosystem-reliability/notice-omnisearch-launchpad.cjs": "sha256:9448eeeb02b7793f5c987dd4663c1d306f5be7c9478bdebb8da91dcb44dca806"
   }
 }

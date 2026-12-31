@@ -50,4 +50,10 @@ src/libs/ui/lv-ui.ts linguist-generated=true
 src/libs/ui/mascots.ts linguist-generated=true
 src/libs/ui/svelte-action.ts linguist-generated=true
 tests/ecosystem-reliability.test.cjs linguist-generated=true
+tests/ecosystem-reliability/_helpers.cjs linguist-generated=true
+tests/ecosystem-reliability/ai-theme-ui.cjs linguist-generated=true
+tests/ecosystem-reliability/assistant-block-morph.cjs linguist-generated=true
+tests/ecosystem-reliability/core-bridge-backup.cjs linguist-generated=true
+tests/ecosystem-reliability/important-days-kit-runtime.cjs linguist-generated=true
+tests/ecosystem-reliability/notice-omnisearch-launchpad.cjs linguist-generated=true
 # <<< WP-06 generated kit files <<<

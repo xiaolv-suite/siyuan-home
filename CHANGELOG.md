@@ -1,3 +1,20 @@
+## v2026.12.72 - 2027-01-01
+
+### 2026.12.72 管家：T-W2-16 超时/外链加固与共享 lv-http/lv-ial、T-W2-12 sync-safe、T-W2-17 共享 lv-pinyin/kernel-readonly、T-W3-03 确定性打包与 WP2 A 类收口
+
+> 承接 `v2026.12.71`。本版为 v2026.12.72 统一发版之管家仓：完成 T-W2-16 fetch 超时/外链安全与共享 `lv-ial`/`lv-http` 投影接入（PR #141/#145）、T-W2-12 settings/runtime 接入 `lvSyncSafePersist`（PR #143）、T-W2-17 拼音迁移共享 `lv-pinyin` 与 `kernel-readonly`/GH6 薄适配收口（PR #144/#147）、T-W3-03 确定性 zip 打包收口（PR #146）、T-W3-11 WP2 A 类白名单清零（PR #142）、T-W2-13 Svelte `{#each}` 显式 key 清零（PR #139）与 T-W4-02 Stage B `ecosystem-reliability` 5 分片 + shim（PR #140）；并回填 2026.12.72 home-chunks rev（`scripts/home-chunks.manifest.json` / `chunk-revs.generated.ts`，分片字节与内容不变，仅版本前缀更新）。本次升版准备 PR 只改版本号与发版文档，不改 lv-kit 托管文件、pins、sidecar、tag、预算阈值、用户 Markdown 与桌面 1440×900 布局。
+
+- **T-W2-16 fetch 超时与外链安全（PR #141）**：AI SSE 请求补超时控制并加固 `window.open` 外链 `noopener`/`noreferrer` 安全属性。
+- **T-W2-16 Phase 2 共享原语（PR #145）**：接入根仓共享 `lv-ial` / `lv-http` 投影，复用统一 IAL 写行与 HTTP 超时原语。
+- **T-W2-12 sync-safe 落盘（PR #143）**：`saveSettings` 与 `persistRuntimeSnapshot` 接入 `lvSyncSafePersist`（新增 `src/core/sync-safe-save.ts`；sync-start 暂存、sync-end 2500ms 合并一次、同内容 0 写盘；保留失败重试/写后回读/指纹/备份与 self-write 窗口，deferred 时跳过 readback；onload 初始化 / onunload dispose）。
+- **T-W2-17 共享拼音与 kernel-readonly（PR #144/#147）**：拼音迁移到根仓共享 `lv-pinyin` 与紧凑字典资产；第二波将 `kernel-readonly` 与 GH6 适配器收敛为共享 lv-kit 之上的薄壳，`isKernel38Host` 统一归位到 `lv-kernel-readonly`。
+- **T-W2-13 / T-W4-02 底座（PR #139/#140）**：补齐 11 处未带 key 的 Svelte `{#each}`（残留 0）；Stage B 同步 `ecosystem-reliability` 5 分片 + helpers + 薄 shim。
+- **T-W3-03 确定性打包（PR #146）**：`.github/workflows/release.yml` 设 `zip-from-dist: false`；`bazaar-release-preflight` 去掉 Info-ZIP 覆盖 `package.zip` 的路径；新增 `repro:audit` 双构建审计与回归守卫，确认同源两次构建字节与 SHA-256 一致。
+- **T-W3-11 WP2 A 类收口（PR #142，根仓白名单 #82）**：管家导出/打印 HTML 字号统一 12px（`ledger-export` / `offline-manual-exporter` / `study-report`），清除 3 条 wp2 白名单项；根仓白名单 18→8（保留 B 类 4 待拍板 + C 类 4）。
+- **本地构建（2027-01-01，Windows，v2026.12.72 发版准备）**：`dist/index.js` 1,940,740 B（gzip 611,237 B，ratchet 656,642 B / hard 700,000 B）、`dist/index.css` 424,436 B、`dist/kernel.js` 48,920 B、`dist/plugin.json` 2,893 B（version 2026.12.72）、`package.zip` 2,082,194 B / SHA-256 `6e13abb2aeb0c138db72706b4a1af7b00e9454db3168b279a180d255448e3dcb`（本地 Windows 快照留档；tracked `package.zip.sha256` 保持 v2026.12.71 官方 sidecar 等 Linux Release 回写）；`pnpm build` PASS。
+- **版本与文档**：`package.json`、`plugin.json`、`src/core/ecosystem-integration.ts` / `launchpad-controller.ts` / `vault-adapter.ts` 版本回退常量、`scripts/home-chunks.manifest.json`、`src/core/home-chunks/chunk-revs.generated.ts`、中英文 README、`CHANGELOG.md`、`docs/CURRENT-STATUS.md`、`release-notes-draft.md` 与新增 `docs/releases/release-notes-2026.12.72.md` / `docs/v2026.12.72-change-log.md` 同步 `2026.12.72`；README 仅最新 `v2026.12.72` 直显，旧版保留在折叠区。
+- **验证口径**：`pnpm check`（metadata 2026.12.72）、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm verify:loader`、`pnpm smoke`、`pnpm test:ecosystem:reliability`、`node scripts/check-redlines.mjs` 与 PR CI 结果见 `docs/CURRENT-STATUS.md`；发布资产以 `v2026.12.72` tag CI Release 实际资产为准。
+
 ## v2026.12.71 - 2026-12-31
 
 ### 2026.12.71 管家：W5-B3 P3-2a–2g sharedSlots 迁移与 12.71 Stage B sync-kit

@@ -11,6 +11,7 @@ import { DEFAULT_AVATAR, normalizeAvatarImage, normalizeAvatarText } from "./ava
 import { scheduleHomeVaultBackup } from "./vault-trigger";
 import { beginPluginSelfWrite, endPluginSelfWrite } from "./self-write-guard";
 import { normalizeAnniversaryStages } from "./anniversary-hub";
+import { getSyncSafePersist } from "./sync-safe-save";
 
 const SETTINGS_NAME = "settings.json";
 /** Settings dialogs and avatar/member editors can save concurrently.  Queue
@@ -412,6 +413,8 @@ export async function loadSettings(plugin: Plugin): Promise<HomeSettings> {
         ...(pinnedLedgers !== undefined ? { pinnedLedgers } : {}),
     };
     lastSerializedSettingsByPlugin.set(plugin, semanticSettingsFingerprint(result));
+    /* T-W2-12：登记已落盘基线，同内容保存 0 写盘；sync 周期由 helper 的 eventBus 监听接管。 */
+    getSyncSafePersist<HomeSettings>(plugin, SETTINGS_NAME, (value) => writeSettingsPersisted(plugin, value)).markPersisted(result);
     return result;
 }
 
@@ -479,6 +482,37 @@ async function verifySavedJsonReadback(plugin: Plugin, name: string, expectedJso
     }
 }
 
+/**
+ * T-W2-12：settings.json 实际写盘实现（供 lvSyncSafePersist 调用）。
+ * 保留原有「失败等待 300ms 重试一次 + 写后回读校验 + 指纹登记 + 备份调度」；
+ * begin/endPluginSelfWrite 包裹放在真正落盘时刻（同步中暂存时不触发自写窗口）。
+ */
+async function writeSettingsPersisted(plugin: Plugin, value: HomeSettings): Promise<void> {
+    const snapshot = JSON.parse(JSON.stringify(value)) as HomeSettings;
+    const json = JSON.stringify(snapshot);
+    const semanticFp = semanticSettingsFingerprint(snapshot);
+    // §15：写入失败重试一次（瞬时内核忙/工作区切换等）；仍失败抛带原始信息的错误，由调用方上报
+    beginPluginSelfWrite(plugin);
+    try {
+        try {
+            await plugin.saveData(SETTINGS_NAME, snapshot);
+            await verifySavedJsonReadback(plugin, SETTINGS_NAME, json);
+        } catch (e1) {
+            await new Promise((r) => setTimeout(r, 300));
+            try {
+                await plugin.saveData(SETTINGS_NAME, snapshot);
+                await verifySavedJsonReadback(plugin, SETTINGS_NAME, json);
+            } catch {
+                throw new Error(`settings save failed after retry: ${errText(e1)}`);
+            }
+        }
+        lastSerializedSettingsByPlugin.set(plugin, semanticFp);
+        scheduleHomeVaultBackup(plugin);
+    } finally {
+        endPluginSelfWrite(plugin);
+    }
+}
+
 export async function saveSettings(plugin: Plugin, settings: HomeSettings): Promise<void> {
     if ((plugin as unknown as { runtime?: { guestModeActive?: boolean } })?.runtime?.guestModeActive) {
         throw new Error("访客只读模式运行中，已拦截写入配置");
@@ -486,34 +520,18 @@ export async function saveSettings(plugin: Plugin, settings: HomeSettings): Prom
     // Capture before queueing: callers often mutate the live settings object
     // immediately after awaiting a panel action.
     const snapshot = JSON.parse(JSON.stringify(settings)) as HomeSettings;
-    const json = JSON.stringify(snapshot);
     const semanticFp = semanticSettingsFingerprint(snapshot);
     if (lastSerializedSettingsByPlugin.get(plugin) === semanticFp) return;
 
     const previous = settingsSaveChains.get(plugin) ?? Promise.resolve();
     const run = previous.then(async () => {
         if (lastSerializedSettingsByPlugin.get(plugin) === semanticFp) return;
-        // §15：写入失败重试一次（瞬时内核忙/工作区切换等）；仍失败抛带原始信息的错误，由调用方上报
-        beginPluginSelfWrite(plugin);
-        try {
-            try {
-                await plugin.saveData(SETTINGS_NAME, snapshot);
-                await verifySavedJsonReadback(plugin, SETTINGS_NAME, json);
-                lastSerializedSettingsByPlugin.set(plugin, semanticFp);
-                scheduleHomeVaultBackup(plugin);
-            } catch (e1) {
-                await new Promise((r) => setTimeout(r, 300));
-                try {
-                    await plugin.saveData(SETTINGS_NAME, snapshot);
-                    await verifySavedJsonReadback(plugin, SETTINGS_NAME, json);
-                    lastSerializedSettingsByPlugin.set(plugin, semanticFp);
-                    scheduleHomeVaultBackup(plugin);
-                } catch {
-                    throw new Error(`settings save failed after retry: ${errText(e1)}`);
-                }
-            }
-        } finally {
-            endPluginSelfWrite(plugin);
+        /* T-W2-12：同步中暂存不写盘（返回 deferredBySync），sync-end 后 2500ms 合并写一次；
+           写前稳定摘要短路；wrote=false（deferred/same-hash）不触发 readback/自写窗口。 */
+        const store = getSyncSafePersist<HomeSettings>(plugin, SETTINGS_NAME, (value) => writeSettingsPersisted(plugin, value));
+        const result = await store.save(snapshot);
+        if (!result.wrote && result.skippedSameHash) {
+            lastSerializedSettingsByPlugin.set(plugin, semanticFp);
         }
     });
     settingsSaveChains.set(plugin, run.catch(() => undefined));

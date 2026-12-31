@@ -669,11 +669,11 @@
                 <span class="lv-frow-label">{fuelingKind === "fuel" ? t("capture.fuelGrade") : t("capture.chargeMode")}</span>
                 <div class="lv-pill-chips">
                     {#if fuelingKind === "fuel"}
-                        {#each [["92", "92#"], ["95", "95#"], ["98", "98#"], ["0", t("fuel.option.0")]] as [val, lbl]}
+                        {#each [["92", "92#"], ["95", "95#"], ["98", "98#"], ["0", t("fuel.option.0")]] as [val, lbl] (val)}
                             <button type="button" class="b3-chip lv-pill-chip" class:b3-chip--primary={fuelGrade === val} class:b3-chip--secondary={fuelGrade !== val} onclick={() => { fuelGrade = val; }} disabled={saving}>{lbl}</button>
                         {/each}
                     {:else}
-                        {#each [["dc", `⚡ ${t("capture.fastDc")}`], ["ac", `🔌 ${t("capture.slowAc")}`], ["home", `🏠 ${t("capture.homeCharge")}`]] as [val, lbl]}
+                        {#each [["dc", `⚡ ${t("capture.fastDc")}`], ["ac", `🔌 ${t("capture.slowAc")}`], ["home", `🏠 ${t("capture.homeCharge")}`]] as [val, lbl] (val)}
                             <button type="button" class="b3-chip lv-pill-chip" class:b3-chip--primary={chargingMode === val} class:b3-chip--secondary={chargingMode !== val} onclick={() => { chargingMode = val; }} disabled={saving}>{lbl}</button>
                         {/each}
                     {/if}
@@ -713,7 +713,7 @@
                         onkeydown={onEnter(submitQuickFueling)}
                     />
                     <div class="lv-dt-quick-bar" style="margin-top: 5px; display: flex; flex-wrap: wrap; gap: 5px; align-items: center;">
-                        {#each currentPresetAmounts as amt}
+                        {#each currentPresetAmounts as amt, i (amt + ":" + i)}
                             <button type="button" class="b3-chip lv-dt-chip" class:b3-chip--primary={fuelingAmount === amt} onclick={() => onAmountInput(amt)} disabled={saving}>¥{amt}</button>
                         {/each}
                         <button type="button" class="b3-button b3-button--text lv-dt-chip-edit" style="font-size: 12px; padding: 2px 6px;" title={t("capture.customPresets")} onclick={openPresetEditor} disabled={saving}>
@@ -787,7 +787,7 @@
                                 {t("capture.lastMileage")}: {currentVehicle.mileage}km
                             </button>
                         {/if}
-                        {#each [50, 100, 200, 500] as delta}
+                        {#each [50, 100, 200, 500] as delta (delta)}
                             <button type="button" class="b3-chip lv-dt-chip" onclick={() => stepMileage(delta)} disabled={saving} title={`+${delta}km`}>
                                 +{delta}km
                             </button>
@@ -810,7 +810,7 @@
         <div class="lv-frow">
             <span class="lv-frow-label">{t("capture.metricType")}</span>
             <div class="lv-segmented-group" role="radiogroup" aria-label={t("capture.metricType")}>
-                {#each [["bp", "💓 " + t("capture.metricBp")], ["glucose", "🩸 " + t("capture.metricGlucose")], ["weight", "⚖️ " + t("capture.metricWeight")], ["temp", "🌡️ " + t("capture.metricTemp")]] as [vt, vl]}
+                {#each [["bp", "💓 " + t("capture.metricBp")], ["glucose", "🩸 " + t("capture.metricGlucose")], ["weight", "⚖️ " + t("capture.metricWeight")], ["temp", "🌡️ " + t("capture.metricTemp")]] as [vt, vl] (vt)}
                     <button type="button" class="lv-seg-btn" class:active={vitalMetricType === vt} onclick={() => { vitalMetricType = vt as any; }} disabled={saving}>{vl}</button>
                 {/each}
             </div>
@@ -916,12 +916,12 @@
                 <input id="lv-shop-name" class="b3-text-field" type="text" placeholder={t("capture.phShopName")} bind:value={quickShopName} disabled={saving} onkeydown={onEnter(submitQuickShopping)} />
                 <div class="lv-dt-quick-bar" style="margin-top: 6px; display: flex; flex-wrap: wrap; gap: 5px; align-items: center;">
                     <span class="lv-caption lv-tx-muted" style="margin-right: 2px;">{t("capture.quickPresetsTitle")}:</span>
-                    {#each GENERAL_SHOPPING_PRESETS as p}
+                    {#each GENERAL_SHOPPING_PRESETS as p (p.name)}
                         <button type="button" class="b3-chip lv-dt-chip" class:b3-chip--primary={quickShopName === p.name} onclick={() => fillShoppingPreset(p)} disabled={saving}>
                             {p.name}
                         </button>
                     {/each}
-                    {#each STAPLE_SHOPPING_PRESETS as name}
+                    {#each STAPLE_SHOPPING_PRESETS as name (name)}
                         <button type="button" class="b3-chip lv-dt-chip" class:b3-chip--primary={quickShopName === name} onclick={() => fillShoppingPreset({ name })} disabled={saving}>
                             {name}
                         </button>
@@ -934,7 +934,7 @@
             <div class="lv-col-stretch" style="width: 100%;">
                 <input bind:this={priceInputEl} id="lv-shop-price" class="b3-text-field" type="number" inputMode="decimal" min="0" step="any" placeholder={`¥ (${t("capture.optional")})`} bind:value={quickShopPrice} disabled={saving} onkeydown={onEnter(submitQuickShopping)} />
                 <div class="lv-dt-quick-bar" style="margin-top: 5px; display: flex; flex-wrap: wrap; gap: 5px;">
-                    {#each [20, 50, 100, 200, 500] as amt}
+                    {#each [20, 50, 100, 200, 500] as amt (amt)}
                         <button type="button" class="b3-chip lv-dt-chip" class:b3-chip--primary={quickShopPrice === amt} onclick={() => { quickShopPrice = amt; }} disabled={saving}>
                             ¥{amt}
                         </button>
@@ -969,7 +969,7 @@
         <div class="lv-frow">
             <span class="lv-frow-label">{t("capture.snippetTag")}</span>
             <div class="lv-pill-chips">
-                {#each SNIPPET_TAG_SUGGESTIONS as tag}
+                {#each SNIPPET_TAG_SUGGESTIONS as tag (tag)}
                     <button
                         type="button"
                         class="b3-chip lv-pill-chip"

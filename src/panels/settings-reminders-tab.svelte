@@ -313,7 +313,7 @@
                     <p class="lv-setcard__hint" role="status">{t("settings.checkinNeedMember")}</p>
                     <button type="button" class="b3-button b3-button--outline lv-setcard__action" onclick={() => onSwitchArea?.("members")}>{t("tabMembers")}</button>
                 {/if}
-                {#each draftBindings as b, i}
+                {#each draftBindings as b, i (b.memberId + ":" + b.itemId)}
                     <div class="fn__flex lv-settings__row lv-gap-6">
                         <select class="b3-select" bind:value={b.memberId} aria-label={t("settings.metricMember")}>
                             {#each draftMembers as m (m.id)}<option value={m.id}>{m.name}</option>{/each}

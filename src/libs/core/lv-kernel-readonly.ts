@@ -2,9 +2,16 @@
 /**
  * 公共只读内核 / MCP 传输层（T-W2-17）
  *
- * 统一沉淀 checkin (`readStorage` / `notebookAccess`) 与 contacts (`storageJson` / `notebooks` /
- * `renderAttributeView` / `attributeViewKeys`) 两套内核只读 MCP 传输实现，供后续 `sync-kit`
- * 投射到各仓 `src/libs/core/lv-kernel-readonly.ts`，由仓内薄适配器复用。
+ * 统一沉淀 5 仓内核只读 MCP 传输实现：checkin (`readStorage` / `storageJson` / `notebookAccess`)、
+ * contacts (`storageJson` / `notebooks` / `renderAttributeView` / `attributeViewKeys`)、
+ * glean (`childBlocks`) 与 home (`renderAttributeViewRaw` 单次透传探针)。供 `sync-kit`
+ * 投射到各仓 `src/libs/core/lv-kernel-readonly.ts`（checkin 为 `src/render/core/lv-kernel-readonly.ts`），
+ * 由仓内薄适配器复用（只投影、不复制实现）。
+ *
+ * 用途：仅作为插件 `kernel.js` 的只读传输层，与 `lv-kernel-mcp.ts` 成对打包进插件内核入口
+ * （`kernel.js` = 仓内 `kernel.ts` 业务 + `lv-kernel-mcp.ts` + 本文件）；主包 UI 不直接依赖。
+ * 本模块只提供只读能力（storage 读取 / SELECT 查询 / 笔记本投影 / 属性视图读取），
+ * 不包含任何写入动作；写能力默认关闭且由 `lv-kernel-mcp.ts`（MCP 写开关）单独守卫。
  *
  * 约束：零 DOM / Node 内置 / Svelte / siyuan 运行时导入；只读 SELECT、单条无注释、不写任何数据。
  * 兼容 goja 内核（仅 ES2015 语法与 Map/Set/Promise/JSON）。
@@ -88,10 +95,17 @@ export interface KernelReadonlyTransport {
     notebookAccess(): Promise<Map<string, KernelReadonlyNotebook>>;
     /** `lsNotebooks` 投影（contacts 兼容命名，与 notebookAccess 等价）。 */
     notebooks(): Promise<Map<string, KernelReadonlyNotebook>>;
+    /** 读取文档/块的直接子块（glean 摘录兼容；只读 `getChildBlocks`）。 */
+    childBlocks(id: string): Promise<Record<string, unknown>[]>;
     /** 属性视图键定义（只读）。 */
     attributeViewKeys(avId: string): Promise<KernelReadonlyAttributeKey[]>;
     /** 属性视图分页读取与校验（只读）。 */
     renderAttributeView(avId: string, dbBlockId: string): Promise<KernelReadonlyAttributeView>;
+    /**
+     * 属性视图原始单次渲染（home 只读探针兼容）：透传 payload 至
+     * `/api/av/renderAttributeView`，不自动分页，返回 `data` 原样。
+     */
+    renderAttributeViewRaw(payload: Record<string, unknown>): Promise<unknown>;
 }
 
 const MAX_AV_PAGE_SIZE = 500;
@@ -249,6 +263,18 @@ export function createKernelReadonlyTransport(api: KernelReadonlyApiLike): Kerne
         return out;
     }
 
+    async function childBlocks(id: string): Promise<Record<string, unknown>[]> {
+        const blockId = String(id ?? "").trim();
+        if (!blockId) throw new Error("块标识不能为空");
+        const data = await post("/api/block/getChildBlocks", { id: blockId });
+        if (!Array.isArray(data)) return [];
+        const rows: Record<string, unknown>[] = [];
+        for (const item of data) {
+            if (isRecord(item)) rows.push(item);
+        }
+        return rows;
+    }
+
     async function attributeViewKeys(avId: string): Promise<KernelReadonlyAttributeKey[]> {
         const id = String(avId ?? "").trim();
         if (!id) throw new Error("avId 不能为空");
@@ -349,14 +375,31 @@ export function createKernelReadonlyTransport(api: KernelReadonlyApiLike): Kerne
         return { columns, rows: Array.from(mergedRows.values()) };
     }
 
+    async function renderAttributeViewRaw(payload: Record<string, unknown>): Promise<unknown> {
+        if (!isRecord(payload)) throw new Error("AV 只读渲染缺少 id");
+        const body = payload;
+        const id = asText(body.id).trim();
+        if (!id) throw new Error("AV 只读渲染缺少 id");
+        const pageSizeRaw = body.pageSize;
+        if (pageSizeRaw !== undefined) {
+            const pageSize = asNumber(pageSizeRaw);
+            if (pageSize === null || !Number.isInteger(pageSize) || pageSize < 1) {
+                throw new Error("AV 只读渲染 pageSize 必须为正整数（不得使用 -1）");
+            }
+        }
+        return post("/api/av/renderAttributeView", body);
+    }
+
     return {
         readStorage,
         storageJson,
         sqlRows,
         notebookAccess,
         notebooks: notebookAccess,
+        childBlocks,
         attributeViewKeys,
         renderAttributeView,
+        renderAttributeViewRaw,
     };
 }
 

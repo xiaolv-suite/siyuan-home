@@ -5,6 +5,7 @@
  */
 import type { AvRow } from "@/core/siyuan";
 import { rowCellString } from "@/core/avcell";
+import { fetchWithTimeout, isAbortError, isLvFetchTimeoutError } from "@/libs/core/lv-http";
 import { bindDialogA11y } from "./dialog-a11y";
 import { uiIcon } from "@/ui/icons";
 
@@ -47,16 +48,16 @@ function cellString(row: AvRow, keyID?: string): string | undefined {
  * 默认浏览器/前端链接探测器（5秒超时，CORS 容错）
  */
 export async function defaultLinkProbe(url: string): Promise<{ ok: boolean; status?: number; error?: string }> {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 5000);
+    const timeoutMs = 5000;
     try {
         // 先尝试 HEAD 请求，减少载荷
         let res: Response;
         try {
-            res = await fetch(url, { method: "HEAD", signal: controller.signal, mode: "no-cors" });
-        } catch {
+            res = await fetchWithTimeout(url, { method: "HEAD", mode: "no-cors" }, { timeoutMs });
+        } catch (err) {
+            if (isLvFetchTimeoutError(err)) throw err;
             // HEAD 不支持或拦截时尝试 GET
-            res = await fetch(url, { method: "GET", signal: controller.signal, mode: "no-cors" });
+            res = await fetchWithTimeout(url, { method: "GET", mode: "no-cors" }, { timeoutMs });
         }
         // mode: "no-cors" 返回 opaque response 时 status 为 0，但未抛网络错误即代表网络连通、服务在线
         if (res.type === "opaque") {
@@ -67,12 +68,10 @@ export async function defaultLinkProbe(url: string): Promise<{ ok: boolean; stat
         }
         return { ok: false, status: res.status, error: `HTTP ${res.status}` };
     } catch (err) {
-        if (err instanceof Error && err.name === "AbortError") {
+        if (isLvFetchTimeoutError(err) || isAbortError(err)) {
             return { ok: false, error: "timeout" };
         }
         return { ok: false, error: err instanceof Error ? err.message : "unreachable" };
-    } finally {
-        clearTimeout(timer);
     }
 }
 

@@ -64,7 +64,7 @@ const required = [
     "index.js", "index.css", "plugin.json", "icon.png", "preview.png",
     "README.md", "README.en.md", "LICENSE", "kernel.js",
     "home-io-tools.js", "home-vehicle-anniv.js", "home-study.js", "home-settings-dr.js", "home-quick-flow.js",
-    "lv-kit-compass.js", "lv-kit-compass-dock.js", "lv-kit-compass-settings.js",
+    "lv-kit-compass.js", "lv-kit-compass-daily.js", "lv-kit-compass-dock.js", "lv-kit-compass-settings.js",
     "lv-kit-runtime.js",
     "i18n/zh-CN.json", "i18n/en.json",
 ];

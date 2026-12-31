@@ -9,7 +9,9 @@
  * - 罗盘展示「已安全停用 · 一键恢复」，安全模式下只读导出仍可用。
  *
  * 状态挂 `window.__LV_SAFE_MODE__`（跨 bundle 真单例），同名 namespace 共享计数。
+ * W5-B3 P2：canonical slot `runtime.safe-mode` 为真源，兼容窗内镜像旧全局键。
  */
+import { LV_SHARED_SLOTS, peekSharedSlot, readLegacyOrSlot, writeSharedSlot } from "./core/lv-shared-slots";
 
 export interface LvSafeModeEntry {
     /** 模块标识，例如 `compass.notice-timer`。 */
@@ -45,8 +47,17 @@ export const LV_SAFE_MODE_DISABLED_LABEL = "已安全停用 · 一键恢复";
 
 function storeOf(): Map<string, LvSafeModeEntry> {
     const g: any = typeof window !== "undefined" ? window : (typeof globalThis !== "undefined" ? globalThis : {});
-    if (!g[STORE_KEY] || typeof g[STORE_KEY].get !== "function") g[STORE_KEY] = new Map<string, LvSafeModeEntry>();
-    return g[STORE_KEY] as Map<string, LvSafeModeEntry>;
+    const existing = readLegacyOrSlot<Map<string, LvSafeModeEntry>>(g, LV_SHARED_SLOTS.safeMode, STORE_KEY);
+    const store = existing && typeof existing.get === "function" ? existing : new Map<string, LvSafeModeEntry>();
+    if (peekSharedSlot(g, LV_SHARED_SLOTS.safeMode) === undefined) {
+        writeSharedSlot(g, LV_SHARED_SLOTS.safeMode, store, {
+            ownerId: "lv-safe-mode",
+            version: 1,
+            legacyKey: STORE_KEY,
+            mirror: true,
+        });
+    }
+    return store;
 }
 
 export function createLvModuleCircuitBreaker(options?: { threshold?: number; namespace?: string }): LvModuleCircuitBreaker {
@@ -135,8 +146,19 @@ const RECOVERY_KEY = "__LV_SAFE_MODE_RECOVER__";
 
 function recoveryMap(): Map<string, (entry: LvSafeModeEntry) => void> {
     const g: any = typeof window !== "undefined" ? window : (typeof globalThis !== "undefined" ? globalThis : {});
-    if (!g[RECOVERY_KEY] || typeof g[RECOVERY_KEY].get !== "function") g[RECOVERY_KEY] = new Map();
-    return g[RECOVERY_KEY] as Map<string, (entry: LvSafeModeEntry) => void>;
+    const existing = readLegacyOrSlot<Map<string, (entry: LvSafeModeEntry) => void>>(g, LV_SHARED_SLOTS.safeModeRecovery, RECOVERY_KEY);
+    const map = existing && typeof existing.get === "function" && typeof existing.set === "function"
+        ? existing
+        : new Map<string, (entry: LvSafeModeEntry) => void>();
+    if (peekSharedSlot(g, LV_SHARED_SLOTS.safeModeRecovery) === undefined) {
+        writeSharedSlot(g, LV_SHARED_SLOTS.safeModeRecovery, map, {
+            ownerId: "lv-safe-mode",
+            version: 1,
+            legacyKey: RECOVERY_KEY,
+            mirror: true,
+        });
+    }
+    return map;
 }
 
 /**

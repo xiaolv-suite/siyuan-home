@@ -1,4 +1,7 @@
 import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { beforeEach } from "vitest";
 
 // 测试全局环境注入：为 lv-notice-kit 等需要 window/CommonJS require 的生态组件提供轻量兼容模拟
 if (typeof (globalThis as any).require !== "function") {
@@ -48,3 +51,29 @@ if (typeof globalThis.window === "undefined") {
 if (typeof (globalThis as any).HTMLElement === "undefined") {
     (globalThis as any).HTMLElement = class HTMLElement {};
 }
+
+// W5-B3 瘦身后日记/诊断/写锁链路下沉到 lv-kit-compass-daily 子分包；单测直接调用
+// notice-kit 的日记 API 时需先登记该分包入口（等价浏览器加载 public/lv-kit-compass-daily.js）。
+{
+    const dailyCode = readFileSync(resolve(import.meta.dirname, "../public/lv-kit-compass-daily.js"), "utf8");
+    const mod = { exports: {} as any };
+    new Function("module", "exports", dailyCode)(mod, mod.exports);
+    const g = globalThis as any;
+    const entry = g.__LV_KIT_CHUNKS__?.["lv-kit-compass-daily"] ?? mod.exports;
+    g.__LV_KIT_CHUNKS__ = { ...(g.__LV_KIT_CHUNKS__ || {}), "lv-kit-compass-daily": entry };
+    if (g.window && g.window !== g) {
+        g.window.__LV_KIT_CHUNKS__ = { ...(g.window.__LV_KIT_CHUNKS__ || {}), "lv-kit-compass-daily": entry };
+    }
+}
+
+// 单测里会使用 fake timers / 替换 window；每个用例前重置 daily 实例缓存，
+// 让分包按当前 Date/window 环境重新初始化（桥接的 Date 在 init 时捕获）。
+beforeEach(() => {
+    const g = globalThis as any;
+    const clear = (host: any) => {
+        const inst = host?.__LV_KIT_CHUNK_INSTANCES__;
+        if (inst && typeof inst.delete === "function") inst.delete("lv-kit-compass-daily");
+    };
+    clear(g);
+    if (g.window && g.window !== g) clear(g.window);
+});

@@ -1413,7 +1413,7 @@ test('ECO-022: diagnostic error ring buffer (merge/cap/persist) and one-click di
 
         // ⑦ 源码契约：owner runtime 显式安装 + 双端诊断按钮 + 独立存储键（KIT-11：监听随最后 owner 摘除）
         const src = readAllKitSource();
-        assert.match(src, /__LV_DIAG_CAPTURE__/, 'legacy window capture flag cleaned by runtime cleanup');
+        assert.doesNotMatch(src, /__LV_DIAG_CAPTURE__|__LV_TOGGLE_LISTENER_WIRED__|__LV_BA_ALT_B_WIRED__/, 'dead legacy capture/toggle flags removed in P3-0 cleanup');
         assert.match(src, /registerListener\("error"/, 'window.error capture required');
         assert.match(src, /registerListener\("unhandledrejection"/, 'unhandledrejection capture required');
         assert.match(src, /lv-inbox-diag-btn/, 'desktop compass inbox diag button required');

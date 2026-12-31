@@ -503,12 +503,12 @@ export async function printLedgerLabels(options: PrintLabelsOptions): Promise<vo
 <style>body{font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;margin:0;padding:20px;color:#1f2328;background:#fff}
 .head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;border-bottom:1px solid #d0d7de;padding-bottom:10px;margin-bottom:16px}
 .head b{font-size:16px;font-weight:600}
-.head .sub{font-size:11px;color:#57606a}
+.head .sub{font-size:12px;color:#57606a}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
 .label{border:1px solid #d0d7de;border-radius:10px;padding:14px 12px;text-align:center;page-break-inside:avoid}
 .label img{width:132px;height:132px}
 .label .nm{font-size:13px;font-weight:600;margin-top:8px;word-break:break-all}
-.label .tip{font-size:10px;color:#57606a;margin-top:3px}
+.label .tip{font-size:12px;color:#57606a;margin-top:3px}
 .printbtn{padding:7px 18px;border:none;border-radius:8px;background:#0969da;color:#fff;font-size:13px;cursor:pointer}
 .printbtn:hover{background:#0860c4}
 @media print{.noprint{display:none}body{padding:0}}</style></head><body>

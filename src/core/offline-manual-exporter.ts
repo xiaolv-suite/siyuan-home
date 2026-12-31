@@ -95,7 +95,7 @@ export function generateOfflineHtmlManual(data: ManualExportData): string {
   th { background: var(--primary-soft); color: var(--text); padding: 8px 10px; font-weight: 600; border-bottom: 1px solid var(--border); }
   td { padding: 9px 10px; border-bottom: 1px solid var(--border); }
   tr:last-child td { border-bottom: none; }
-  .badge { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 11px; font-weight: 600; }
+  .badge { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 12px; font-weight: 600; }
   .badge-accent { background: var(--primary-soft); color: var(--primary); }
   .badge-gray { background: var(--bg); color: var(--muted); border: 1px solid var(--border); }
   .badge-danger { background: var(--danger-soft); color: var(--danger); }

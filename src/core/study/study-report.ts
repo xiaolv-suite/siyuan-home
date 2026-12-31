@@ -372,21 +372,21 @@ export function studyReportHtml(report: StudyReport, t: (key: string) => string)
 body{font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;margin:0;padding:18px;color:#1f2328;background:#fff;font-size:12px;line-height:1.5}
 .head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;border-bottom:1px solid #d0d7de;padding-bottom:8px;margin-bottom:12px}
 .head b{font-size:16px}
-.head .sub{font-size:11px;color:#57606a}
-.meta{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:11px;color:#57606a;margin-bottom:10px}
+.head .sub{font-size:12px;color:#57606a}
+.meta{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12px;color:#57606a;margin-bottom:10px}
 section{margin:0 0 10px;page-break-inside:avoid}
 h2{font-size:13px;margin:0 0 4px}
 table{width:100%;border-collapse:collapse}
 th,td{border:1px solid #d0d7de;padding:5px 6px;text-align:left;vertical-align:top}
-th{background:#f6f8fa;font-weight:600;font-size:11px}
+th{background:#f6f8fa;font-weight:600;font-size:12px}
 td.sub{width:26%}
 td.grade{width:12%;font-weight:600;text-align:center}
 td.note{width:34%}
-.pct{font-size:10px;color:#57606a;font-weight:400}
-.legend{font-size:10px;color:#57606a;margin-top:3px}
-.ib{display:flex;gap:10px;align-items:baseline;font-size:11px}
+.pct{font-size:12px;color:#57606a;font-weight:400}
+.legend{font-size:12px;color:#57606a;margin-top:3px}
+.ib{display:flex;gap:10px;align-items:baseline;font-size:12px}
 .empty{color:#57606a}
-.foot{border-top:1px solid #d0d7de;margin-top:10px;padding-top:6px;font-size:10px;color:#57606a}
+.foot{border-top:1px solid #d0d7de;margin-top:10px;padding-top:6px;font-size:12px;color:#57606a}
 .printbtn{padding:7px 18px;border:none;border-radius:8px;background:#0969da;color:#fff;font-size:13px;cursor:pointer}
 @media print{.noprint{display:none}body{padding:0}}
 </style></head><body>

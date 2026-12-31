@@ -25,6 +25,8 @@
     "src/libs/core/lv-concurrency.ts": "sha256:1464dcefc6ec882e1aa80f0de430cba4095e72c8edd8648b4668cd2bfc31eb12",
     "src/libs/core/lv-doctor.ts": "sha256:6c5cb89316f490899f9df6e085993c4ae871aac96767b20b3eadc9308eaf15d9",
     "src/libs/core/lv-host-readonly.ts": "sha256:a6c9a6750fe38f8ea1ad2eb0125683122a5e4abaa75b8e587e260545c9e99dce",
+    "src/libs/core/lv-http.ts": "sha256:4f833b218c1a4248997d43677e483f26544f7c3e528010af2e0564951917b77a",
+    "src/libs/core/lv-ial.ts": "sha256:068d75db8ce6c1c95f396d8a7edea25da13d0e61009ba97806604904b330cb5d",
     "src/libs/core/lv-ime.ts": "sha256:556bc493c656012eb3af938338431dd6e84c5eb27de3c43726578165430af9e4",
     "src/libs/core/lv-kernel-readonly.ts": "sha256:08aff119692f5f3d72bb8e06403328ba8d24050bb8bd25572e9d8f05d216bdcf",
     "src/libs/core/lv-lunar.ts": "sha256:239986534246e37d070d9dbf10f959f5502f8b334b533e9cbd943e20e6087f9c",

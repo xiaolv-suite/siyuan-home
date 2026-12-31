@@ -8,12 +8,12 @@
 
 **Private Family Archive · Member-Centric Perspective · Fact-Derived Expiry Reminders · Closed-Loop Action Workflow**
 
-**Current version: v2026.12.70** ｜ [📖 Official Docs](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [简体中文](./README.md) ｜ [Changelog](./CHANGELOG.md)
+**Current version: v2026.12.71** ｜ [📖 Official Docs](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [简体中文](./README.md) ｜ [Changelog](./CHANGELOG.md)
 
 **MCP Integration**: [Xiaolv SiYuan Suite — Unified 7-Plugin MCP Spec & Integration Guide](https://github.com/xiaolv-suite/xiaolv-ecosystem-workspace/blob/master/docs/MCP-GUIDE.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.70-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.71-blue)](./CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-2%2C622%20passed-brightgreen)](./CHANGELOG.md)
 [![SiYuan](https://img.shields.io/badge/SiYuan-%3E%3D%203.8.4-blue)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
@@ -31,19 +31,20 @@
 
 ---
 
-## 🚀 What's New in v2026.12.70 (compass-daily chunk and 12.70 Stage B sync-kit)
+## 🚀 What's New in v2026.12.71 (W5-B3 P3-2a–2g sharedSlots migration and 12.71 Stage B sync-kit)
 
-> This 2026.12.70 unified release for Lv Home runs Stage B `sync-kit --emit-lock` from the frozen root master `7bee932a` (PR #133): `.lv-kit.lock.json` (generated=45) adds the `public/lv-kit-compass-daily.js` chunk and syncs the notice-kit #67 host bridge fix, P2 wave-4 six keys moved into sharedSlots and P3-0 dead cleanup, and backfills 2026.12.70 home-chunks revs (`scripts/home-chunks.manifest.json` / `chunk-revs.generated.ts`). User Markdown, desktop 1440×900 layout, budget JSON and tracked `package.zip.sha256` are unchanged.
+> This 2026.12.71 unified release for Lv Home syncs W5-B3 P3-2a–2g, migrating 55 legacy globals into canonical sharedSlots (P3-0 dead cleanup was already included in 12.70), and runs Stage B `sync-kit --emit-lock` from the frozen root master `4dd62d07` (PR #136): `.lv-kit.lock.json` (generated=45) syncs `lv-notice-kit.ts` / `core/lv-doctor.ts` / `core/lv-shared-slots.ts` and six rebuilt chunks (ai-hub/ba-store/compass/compass-settings/daily/dock), with no new public filenames and `plugin.json` unchanged (`publish.resources` stays at 16 entries), and backfills 2026.12.71 home-chunks revs (`scripts/home-chunks.manifest.json` / `chunk-revs.generated.ts`). User Markdown, desktop 1440×900 layout, budget JSON and tracked `package.zip.sha256` are unchanged.
 
-- **Stage B sync-kit (PR #133, root `7bee932a`)**: `.lv-kit.lock.json` generated=45 (adds `public/lv-kit-compass-daily.js`, 47,518 B raw / 17,056 B gzip); syncs `public/lv-kit-ai-hub.js` / `lv-kit-compass.js` / `lv-kit-compass-settings.js` and `src/libs/core/lv-shared-slots.ts` / `lv-focus-trap.ts` / `lv-notice-kit.ts` / `lv-safe-mode.ts`; `plugin.json` `publish.resources` includes daily; `scripts/smoke-test.mjs` required adds daily.
-- **Test fixture adaptation**: `tests/setup.ts` pre-registers daily and clears the daily instance cache before each test; `tests/core/r9-audit-fixes.test.ts` adds a minimal `window`; `tests/ecosystem-reliability.test.cjs` asserts the old dead flags are absent after P3-0 cleanup.
-- **Shared 12.70 base**: syncs P2 wave-4 six keys into sharedSlots, P3-0 dead cleanup and the #67 `buildChunkHostBridge` fix; budget thresholds are unchanged.
-- **Local build (2026-12-31, Windows, v2026.12.70 release prep)**: `dist/index.js` 1,925,872 B (gzip 606,235 B; ratchet 656,642 B / hard 700,000 B), `dist/index.css` 424,436 B, `dist/kernel.js` 44,890 B, `dist/plugin.json` 2,893 B (version 2026.12.70), `package.zip` 2,099,048 B / SHA-256 `1b8340d96979806624364eced725a3e57804ce156ba4ef8d50ad34ed0f570521` (local Windows snapshot; tracked `package.zip.sha256` stays at the v2026.12.69 official sidecar until Linux Release writeback).
-- **Verification**: `pnpm check` (metadata 2026.12.70), full `pnpm test` (363 passed | 1 skipped, 2,643 passed | 1 skipped), `pnpm build`, `pnpm check:bundle`, `pnpm verify:loader`, `pnpm smoke`, `pnpm test:ecosystem:reliability` (81/81) and `node scripts/check-redlines.mjs` are verified by PR CI; artifact sizes/digests follow the actual `v2026.12.70` tag CI Release (no budget/baseline/sidecar changes, no unpublished hashes pre-written).
+- **W5-B3 P3-2a–2g sharedSlots migration (root PR #69/#70/#71/#72/#74/#75)**: migrates 55 keys into canonical sharedSlots across notice-kit / lv-doctor / ai-hub / ba-store / compass / compass-dock / compass-daily / compass-settings (legacy mirror retained so old plugins can still read/write `__LV_*__`); P3-0 dead cleanup was already included in 12.70.
+- **Stage B sync-kit (PR #136, root `4dd62d07`)**: `.lv-kit.lock.json` generated=45 (sourceCommit `2397956b`); updates `public/lv-kit-ai-hub.js` / `lv-kit-ba-store.js` / `lv-kit-compass.js` / `lv-kit-compass-daily.js` / `lv-kit-compass-dock.js` / `lv-kit-compass-settings.js` and `src/libs/lv-notice-kit.ts` / `src/libs/core/lv-doctor.ts` / `src/libs/core/lv-shared-slots.ts`; no new public filenames, `plugin.json` unchanged; capture / reconcile / vault chunk bytes unchanged.
+- **Shared 12.71 base**: measured kit chunks (raw / gzip): `lv-kit-ai-hub.js` 98,589→100,939 (+2,350/+652), `lv-kit-ba-store.js` 213,288→221,067 (+7,779/+2,680), `lv-kit-compass.js` 270,666→272,596 (+1,930/+565), `lv-kit-compass-daily.js` 47,518→54,891 (+7,373/+2,584), `lv-kit-compass-dock.js` 132,075→139,478 (+7,403/+2,686), `lv-kit-compass-settings.js` 136,529→138,593 (+2,064/+571); budget thresholds are unchanged.
+- **Local build (2026-12-31, Windows, v2026.12.71 release prep)**: `dist/index.js` 1,928,929 B (gzip 607,374 B; ratchet 656,642 B / hard 700,000 B), `dist/index.css` 424,436 B, `dist/kernel.js` 44,890 B, `dist/plugin.json` 2,893 B (version 2026.12.71), `package.zip` 2,110,326 B / SHA-256 `a38e730eb9929f2331a8023d9c5b2c0556ac96f3ccfa587d472814dec4cfb7ca` (local Windows snapshot; tracked `package.zip.sha256` stays at the v2026.12.70 official sidecar until Linux Release writeback); dist JS+CSS totals 4,271,628 B raw / 1,221,569 B gzip; `pnpm build` passes.
+- **Verification**: `pnpm check` (metadata 2026.12.71), full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm verify:loader`, `pnpm smoke`, `pnpm test:ecosystem:reliability` and `node scripts/check-redlines.mjs` are verified by PR CI; artifact sizes/digests follow the actual `v2026.12.71` tag CI Release (no budget/baseline/sidecar changes, no unpublished hashes pre-written).
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.70**: compass-daily chunk, P2 wave-4 six keys into sharedSlots, P3-0 dead cleanup and Stage B sync-kit (PR #133); backfilled 2026.12.70 home-chunks revs.
 - **v2026.12.69**: W5-B3 sharedSlots migration (P1 canonical registry + P2 three waves) and Stage B sync-kit (PR #130).
 - **v2026.12.67**: microkernel version injection & runtime dedupe, settings a11y and home-chunks rev backfill (PR #122).
 - **v2026.12.66**: axe-core accessibility gate, Stage B Doctor feedback loop, home-chunks rev backfill and mobile member-pill fixes (PR #118/#119).

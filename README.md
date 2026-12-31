@@ -8,12 +8,12 @@
 
 家庭私有资料沉淀 · 成员中心视角 · 客观规则衍生提醒 · 闭环业务办理
 
-**当前版本：v2026.12.70** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
+**当前版本：v2026.12.71** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
 
 **MCP 接入**：[小驴生态 7 仓 MCP 统一规范与双语接入指南](https://github.com/xiaolv-suite/xiaolv-ecosystem-workspace/blob/master/docs/MCP-GUIDE.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.70-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.71-blue)](./CHANGELOG.md)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/官网文档-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License: MIT](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -28,19 +28,20 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.70 · compass-daily 分包与 12.70 Stage B sync-kit）
+## 🚀 本次更新要点（v2026.12.71 · W5-B3 P3-2a–2g sharedSlots 迁移与 12.71 Stage B sync-kit）
 
-> 本版为 2026.12.70 统一发版：管家仓基于根仓冻结 master `7bee932a` 执行 Stage B `sync-kit --emit-lock`（PR #133），`.lv-kit.lock.json`（generated=45）新增 `public/lv-kit-compass-daily.js` 共享分包；同步 notice-kit #67 host bridge 修复、P2 第四波 6 键迁入 sharedSlots 与 P3-0 死清理，并回填 2026.12.70 home-chunks rev（`scripts/home-chunks.manifest.json` / `chunk-revs.generated.ts`）。不改用户 Markdown、桌面 1440×900 布局、预算 JSON 与 tracked `package.zip.sha256`。
+> 本版为 2026.12.71 统一发版：管家仓同步 W5-B3 P3-2a–2g 将 55 个旧全局键迁入 canonical sharedSlots（P3-0 死清理已含于 12.70）；基于根仓冻结 master `4dd62d07` 执行 Stage B `sync-kit --emit-lock`（PR #136），`.lv-kit.lock.json`（generated=45）同步 `lv-notice-kit.ts` / `core/lv-doctor.ts` / `core/lv-shared-slots.ts` 与 6 个重建 chunk（ai-hub/ba-store/compass/compass-settings/daily/dock），无新增 public 文件名，`plugin.json` 未改（`publish.resources` 保持 16 项），并回填 2026.12.71 home-chunks rev（`scripts/home-chunks.manifest.json` / `chunk-revs.generated.ts`）。不改用户 Markdown、桌面 1440×900 布局、预算 JSON 与 tracked `package.zip.sha256`。
 
-- **Stage B sync-kit（PR #133，根仓 `7bee932a`）**：`.lv-kit.lock.json` generated=45（新增 `public/lv-kit-compass-daily.js` 47,518 B raw / 17,056 B gzip）；同步 `public/lv-kit-ai-hub.js` / `lv-kit-compass.js` / `lv-kit-compass-settings.js` 与 `src/libs/core/lv-shared-slots.ts` / `lv-focus-trap.ts` / `lv-notice-kit.ts` / `lv-safe-mode.ts`；`plugin.json` `publish.resources` 收录 daily；`scripts/smoke-test.mjs` required 补 daily。
-- **测试夹具适配**：`tests/setup.ts` 预注册 daily 并在每个用例前清 daily 实例缓存；`tests/core/r9-audit-fixes.test.ts` 补最小 `window`；`tests/ecosystem-reliability.test.cjs` 按 P3-0 死清理改为断言旧标志不存在。
-- **12.70 公共底座**：随锁同步 P2 第四波 6 键迁入 sharedSlots、P3-0 死清理与 #67 `buildChunkHostBridge` 修复；未改预算阈值。
-- **本地构建（2026-12-31，Windows，v2026.12.70 发版准备）**：`dist/index.js` 1,925,872 B（gzip 606,235 B，ratchet 656,642 B / hard 700,000 B）、`dist/index.css` 424,436 B、`dist/kernel.js` 44,890 B、`dist/plugin.json` 2,893 B（version 2026.12.70）、`package.zip` 2,099,048 B / SHA-256 `1b8340d96979806624364eced725a3e57804ce156ba4ef8d50ad34ed0f570521`（本地 Windows 快照留档；tracked `package.zip.sha256` 保持 v2026.12.69 官方 sidecar 等 Linux Release 回写）。
-- **验证口径**：`pnpm check`（metadata 2026.12.70）、全量 `pnpm test`（363 passed | 1 skipped，2,643 passed | 1 skipped）、`pnpm build`、`pnpm check:bundle`、`pnpm verify:loader`、`pnpm smoke`、`pnpm test:ecosystem:reliability`（81/81）与 `node scripts/check-redlines.mjs` 由 PR CI 复核；制品体积与散列以 `v2026.12.70` tag CI Release 实际资产为准（本轮不改预算 JSON、基线或 sidecar，不预写未发布散列）。
+- **W5-B3 P3-2a–2g sharedSlots 迁移（根仓 PR #69/#70/#71/#72/#74/#75）**：notice-kit / lv-doctor / ai-hub / ba-store / compass / compass-dock / compass-daily / compass-settings 累计 55 键迁入 canonical sharedSlots（legacy mirror 保留，旧插件读写 `__LV_*__` 兼容）；P3-0 死清理已含于 12.70。
+- **Stage B sync-kit（PR #136，根仓 `4dd62d07`）**：`.lv-kit.lock.json` generated=45（sourceCommit `2397956b`）；更新 `public/lv-kit-ai-hub.js` / `lv-kit-ba-store.js` / `lv-kit-compass.js` / `lv-kit-compass-daily.js` / `lv-kit-compass-dock.js` / `lv-kit-compass-settings.js` 与 `src/libs/lv-notice-kit.ts` / `src/libs/core/lv-doctor.ts` / `src/libs/core/lv-shared-slots.ts`；无新增 public 文件名，`plugin.json` 未改；capture / reconcile / vault 分包字节 0 变化。
+- **12.71 公共底座**：kit 分包实测（raw / gzip）：`lv-kit-ai-hub.js` 98,589→100,939（+2,350/+652）、`lv-kit-ba-store.js` 213,288→221,067（+7,779/+2,680）、`lv-kit-compass.js` 270,666→272,596（+1,930/+565）、`lv-kit-compass-daily.js` 47,518→54,891（+7,373/+2,584）、`lv-kit-compass-dock.js` 132,075→139,478（+7,403/+2,686）、`lv-kit-compass-settings.js` 136,529→138,593（+2,064/+571）；未改预算阈值。
+- **本地构建（2026-12-31，Windows，v2026.12.71 发版准备）**：`dist/index.js` 1,928,929 B（gzip 607,374 B，ratchet 656,642 B / hard 700,000 B）、`dist/index.css` 424,436 B、`dist/kernel.js` 44,890 B、`dist/plugin.json` 2,893 B（version 2026.12.71）、`package.zip` 2,110,326 B / SHA-256 `a38e730eb9929f2331a8023d9c5b2c0556ac96f3ccfa587d472814dec4cfb7ca`（本地 Windows 快照留档；tracked `package.zip.sha256` 保持 v2026.12.70 官方 sidecar 等 Linux Release 回写）；dist JS+CSS 合计 4,271,628 B raw / 1,221,569 B gzip；`pnpm build` PASS。
+- **验证口径**：`pnpm check`（metadata 2026.12.71）、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm verify:loader`、`pnpm smoke`、`pnpm test:ecosystem:reliability` 与 `node scripts/check-redlines.mjs` 由 PR CI 复核；制品体积与散列以 `v2026.12.71` tag CI Release 实际资产为准（本轮不改预算 JSON、基线或 sidecar，不预写未发布散列）。
 
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
 
+- **v2026.12.70**：compass-daily 分包、P2 第四波 6 键迁入 sharedSlots、P3-0 死清理与 Stage B sync-kit（PR #133）；回填 2026.12.70 home-chunks rev。
 - **v2026.12.69**：W5-B3 sharedSlots 迁移（P1 canonical 注册表 + P2 三波旧全局）与 Stage B sync-kit（PR #130）。
 - **v2026.12.67**：微核版本注入与 runtime 去重、设置台 a11y 与 home-chunks rev 回填（PR #122）。
 - **v2026.12.66**：axe-core 无障碍门禁、Stage B Doctor 反馈闭环、home-chunks rev 回填与移动端成员胶囊修复（PR #118/#119）。

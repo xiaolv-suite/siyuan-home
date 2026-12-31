@@ -274,13 +274,15 @@
         const raw = smartInputText.trim();
         if (!raw || aiParsing || saving) return;
         aiParsing = true;
+        const controller = typeof AbortController === "function" ? new AbortController() : null;
+        const timeoutTimer = controller ? setTimeout(() => controller.abort(), 60_000) : null;
         try {
             const [{ parseQuickEntryWithAi }, { smartParseNoteContent }] = await Promise.all([
                 import("@/core/ai-nlp"),
                 import("@/core/block-capture"),
             ]);
             const [aiRes, localRes] = await Promise.all([
-                parseQuickEntryWithAi(raw),
+                parseQuickEntryWithAi(raw, controller ? { signal: controller.signal } : undefined),
                 Promise.resolve(smartParseNoteContent(raw)),
             ]);
             const aiCategoryToModule: Record<string, string> = {
@@ -321,6 +323,7 @@
         } catch {
             await applySmartParse();
         } finally {
+            if (timeoutTimer) clearTimeout(timeoutTimer);
             aiParsing = false;
         }
     }

@@ -241,4 +241,31 @@ describe("AI 全面接入与自然语言极速记账 (Epoch 7 Phase 6: ai-nlp)",
         expect(String(fetchSpy.mock.calls[0][0])).toBe("/api/ai/editor/chat");
         expect(res.cleanTitle).toBe("SSE2");
     });
+
+    it("修复回归：SSE chat 默认/显式超时会 abort 底层 fetch 并有界回退", async () => {
+        let aborted = false;
+        let capturedSignal: AbortSignal | undefined;
+        const fetchSpy = vi.fn((_url: string, init?: RequestInit) => {
+            capturedSignal = init?.signal ?? undefined;
+            return new Promise((_resolve, reject) => {
+                init?.signal?.addEventListener("abort", () => {
+                    aborted = true;
+                    reject(Object.assign(new Error("aborted"), { name: "AbortError" }));
+                });
+            });
+        });
+        vi.spyOn(lvAi, "chat").mockResolvedValueOnce({ content: "" } as any);
+        vi.stubGlobal("window", { LvAiRouter: { chat: vi.fn() } });
+        vi.stubGlobal("fetch", fetchSpy);
+        vi.stubGlobal("location", { protocol: "http:" });
+
+        const started = Date.now();
+        const res = await parseQuickEntryWithAi("SSE超时测试", { timeoutMs: 20 });
+        expect(fetchSpy).toHaveBeenCalled();
+        expect(capturedSignal).toBeInstanceOf(AbortSignal);
+        expect(aborted).toBe(true);
+        expect(Date.now() - started).toBeLessThan(1000);
+        expect(res.isAiParsed).toBe(false);
+        expect(res.cleanTitle).toBeTruthy();
+    });
 });

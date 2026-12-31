@@ -228,11 +228,25 @@ export async function ensureHomeSharedAiRouter(
     }
 }
 
+export const HOME_AI_SSE_TIMEOUT_MS = 60_000;
+
 async function requestSseEditorChat(
     messages: Array<{ role: string; content: string }>,
-    options?: { temperature?: number; signal?: AbortSignal; taskType?: string },
+    options?: { temperature?: number; signal?: AbortSignal; taskType?: string; timeoutMs?: number },
 ): Promise<string | null> {
-    const signal = options?.signal;
+    const externalSignal = options?.signal;
+    const controller = typeof AbortController === "function" ? new AbortController() : null;
+    const onExternalAbort = () => controller?.abort();
+    if (controller && externalSignal) {
+        if (externalSignal.aborted) controller.abort();
+        else externalSignal.addEventListener("abort", onExternalAbort, {once: true});
+    }
+    const timeoutMs = options?.timeoutMs ?? HOME_AI_SSE_TIMEOUT_MS;
+    let timeoutTimer: ReturnType<typeof setTimeout> | undefined;
+    if (controller && timeoutMs > 0) {
+        timeoutTimer = setTimeout(() => controller.abort(), timeoutMs);
+    }
+    const signal = controller?.signal ?? externalSignal;
     const toggles = getLvEcosystemToggles();
     try {
         const w = (typeof window !== "undefined" ? window : null) as Record<string, any> | null;
@@ -319,13 +333,16 @@ async function requestSseEditorChat(
     } catch (err) {
         if (isPolicyBlockedError(err)) throw err;
         /* fallback to lvAi.chat / local rule */
+    } finally {
+        if (timeoutTimer) clearTimeout(timeoutTimer);
+        if (externalSignal) externalSignal.removeEventListener?.("abort", onExternalAbort);
     }
     return null;
 }
 
 export async function runUnifiedAiPrompt(
     messages: Array<{ role: "system" | "user" | "assistant"; content: string }>,
-    options?: { temperature?: number; signal?: AbortSignal; taskType?: string },
+    options?: { temperature?: number; signal?: AbortSignal; taskType?: string; timeoutMs?: number },
 ): Promise<{ content: string } | null> {
     const sseText = await requestSseEditorChat(messages, options);
     if (sseText) return { content: sseText };
@@ -380,7 +397,7 @@ export interface LifeHealthAuditResult {
  */
 export async function parseQuickEntryWithAi(
     input: string,
-    options?: { signal?: AbortSignal; now?: Date; throwOnPolicyBlock?: boolean }
+    options?: { signal?: AbortSignal; now?: Date; throwOnPolicyBlock?: boolean; timeoutMs?: number }
 ): Promise<ParsedAiQuickEntry> {
     const raw = String(input ?? "").trim();
     if (!raw) {
@@ -424,7 +441,7 @@ JSON 字段规范：
                 { role: "system", content: systemPrompt },
                 { role: "user", content: raw },
             ],
-            { temperature: 0.2, signal: options?.signal },
+            { temperature: 0.2, signal: options?.signal, timeoutMs: options?.timeoutMs },
         );
 
         const content = response?.content ? response.content.trim() : "";

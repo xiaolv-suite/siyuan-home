@@ -53,7 +53,6 @@ export const REDLINE_BASELINE = {
     },
     "siyuan-home": {
         "naked-sql-query": {
-            "src/api/kernel-readonly.ts": 1,
             "src/core/diary-envelope.ts": 2,
             "src/core/siyuan-transport.ts": 1,
             "src/core/siyuan.ts": 1

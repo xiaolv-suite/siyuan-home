@@ -103,7 +103,7 @@ export default defineConfig(buildTarget === "kernel" ? {
         },
         rollupOptions: {
             plugins: isDev ? [
-                watchExternalFiles(["src/kernel.ts", "src/libs/lv-kernel-mcp.ts", "src/api/kernel-readonly.ts"])
+                watchExternalFiles(["src/kernel.ts", "src/libs/lv-kernel-mcp.ts", "src/api/kernel-readonly.ts", "src/libs/core/lv-kernel-readonly.ts"])
             ] : [
                 cleanupDistFiles({
                     patterns: ["i18n/*.yaml", "i18n/*.md"],

@@ -1,6 +1,6 @@
 # v2026.12.69 · 小驴管家：W5-B3 sharedSlots 迁移与 Stage B sync-kit（发版说明草稿）
 
-> **说明（2026-12-31）**：本节为 v2026.12.69 发版准备记录（未发布）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.68 及更早发布记录保留在下文。
+> **说明（2026-12-31）**：本节为 v2026.12.69 发布记录（已发布 GitHub Release，release id `504795068`，published `2026-12-31T02:09:21Z`）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.68 及更早发布记录保留在下文。
 
 ## 本版摘要
 
@@ -8,7 +8,8 @@
 - **W5-B3 sharedSlots 迁移（root #57/#58/#59/#60）**：canonical `Symbol.for("xiaolv.runtime.v2")` 状态树新增 sharedSlots 命名注册表与 legacy mirror 双写兼容层，旧 `__LV_*__` 全局分三波迁移，旧插件读写保持兼容。
 - **投影修复（root #61）**：补投 `core/lv-runtime-v2.ts`、跨目录相对 import 按落点重写（checkin bridge 落点）、无扩展名 TS import 与严格类型检查。
 - **测试稳定性**：`tests/core/reminders-view-model.test.ts` 改用动态未来日期，消除 2026-12-31 当天日期边界假红。
-- 本地验证与构建由 PR CI 复核，产物与散列以 `v2026.12.69` tag CI Release 为准；tracked `package.zip.sha256` 保持 v2026.12.68 官方 sidecar 等 Linux Release 回写。
+- 发布资产：GitHub Release `v2026.12.69` Linux CI `package.zip` 2113880 B / SHA-256 `689b70f576de9158709dbaec81edbb1736caf77ff42f821e3c5501f6007fec73`（本地 Windows 快照 2092215 B / SHA-256 `fe5a806c471b76b2a28a12dc82846f635075c348d0a64a14a964d36acde12c05`，字节数差 21665 B、散列不同，以 Release 为准）；`package.zip.sha256` 78 B asset digest `32ec16a4172ed11b910908e3843a0d075841a70bfb81df34d4a5fd56a2c60cfc`，已按 Release 实际资产回写；`release-provenance.json` 8268 B / SHA-256 `06361317aa764b33db3d89bdd25917a1658b84756978e70f41fd8ff892176b82`。
+- 本地验证与构建由 PR CI 复核，发布资产以 `v2026.12.69` tag CI Release 为准。
 
 # v2026.12.68 · 小驴管家：分包导出全局泄漏修复、Doctor 结果卡片对比度与 Stage B sync-kit（发版说明草稿）
 

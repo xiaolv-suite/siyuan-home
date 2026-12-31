@@ -1,3 +1,15 @@
+# v2026.12.69 · 小驴管家：W5-B3 sharedSlots 迁移与 Stage B sync-kit（发版说明草稿）
+
+> **说明（2026-12-31）**：本节为 v2026.12.69 发版准备记录（未发布）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.68 及更早发布记录保留在下文。
+
+## 本版摘要
+
+- **Stage B 共享底座（PR #130，根仓 `d993d1eb`）**：`sync-kit --emit-lock` 同步 `.lv-kit.lock.json`（generated=44）、新增 `core/lv-runtime-v2.ts` / `core/lv-shared-slots.ts` 投影、更新 `public/lv-kit-ai-hub.js`（98,118 B）与 7 个共享库，并回填 2026.12.69 home-chunks rev。
+- **W5-B3 sharedSlots 迁移（root #57/#58/#59/#60）**：canonical `Symbol.for("xiaolv.runtime.v2")` 状态树新增 sharedSlots 命名注册表与 legacy mirror 双写兼容层，旧 `__LV_*__` 全局分三波迁移，旧插件读写保持兼容。
+- **投影修复（root #61）**：补投 `core/lv-runtime-v2.ts`、跨目录相对 import 按落点重写（checkin bridge 落点）、无扩展名 TS import 与严格类型检查。
+- **测试稳定性**：`tests/core/reminders-view-model.test.ts` 改用动态未来日期，消除 2026-12-31 当天日期边界假红。
+- 本地验证与构建由 PR CI 复核，产物与散列以 `v2026.12.69` tag CI Release 为准；tracked `package.zip.sha256` 保持 v2026.12.68 官方 sidecar 等 Linux Release 回写。
+
 # v2026.12.68 · 小驴管家：分包导出全局泄漏修复、Doctor 结果卡片对比度与 Stage B sync-kit（发版说明草稿）
 
 > **说明（2026-12-31）**：本节为 v2026.12.68 发布记录（已发布 GitHub Release，release id `504530790`，published `2026-12-30T21:18:21Z`）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.67 及更早发布记录保留在下文。

@@ -9,6 +9,7 @@
  */
 
 import { isHostReadOnly } from "./core/lv-host-readonly";
+import { trimBoundedLogEntries } from "./core/lv-bounded-log";
 import { LV_SHARED_SLOTS, deleteSharedSlot, peekSharedSlot, readLegacyOrSlot, writeSharedSlot } from "./core/lv-shared-slots";
 
 export const LV_SECRET_HOST_PROTOCOL = "lv-secret-host/v1";
@@ -413,7 +414,11 @@ function pushDiagnostic(entry: SecretDiagnosticEntry): void {
         const ring = secretDiagnosticsRing(w, true);
         if (!ring) return;
         ring.push(entry);
-        if (ring.length > LV_SECRET_HOST_DIAGNOSTICS_LIMIT) ring.splice(0, ring.length - LV_SECRET_HOST_DIAGNOSTICS_LIMIT);
+        // 原地回写保持共享 slot 数组引用；按 at 排序保留最新上限条。
+        ring.splice(0, ring.length, ...trimBoundedLogEntries(ring, {
+            maxEntries: LV_SECRET_HOST_DIAGNOSTICS_LIMIT,
+            timestampKeys: ["at"],
+        }));
         try {
             if (typeof w.dispatchEvent === "function") {
                 const Evt = typeof CustomEvent === "function" ? CustomEvent : null;

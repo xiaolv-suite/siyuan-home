@@ -140,7 +140,7 @@ export async function resolveTargetDailyNoteDoc(
 
     // 先查目标日期是否已有思源日记（排除已关闭笔记本，按创建时间升序稳定选择；SQL 失败严格 fail-closed）
     const existingRows = await sqlFn(
-        `SELECT DISTINCT b.id, b.root_id, b.box FROM attributes a JOIN blocks b ON b.id = a.block_id WHERE a.name = 'custom-dailynote-${escapeSqlLiteral(targetYmd)}' AND b.type='d' ORDER BY b.created ASC, b.id ASC`,
+        `SELECT DISTINCT b.id, b.root_id, b.box FROM attributes a JOIN blocks b ON b.id = a.block_id WHERE a.name = 'custom-dailynote-${escapeSqlLiteral(targetYmd)}' AND b.type='d' ORDER BY b.created ASC, b.id ASC LIMIT 64`,
     );
     if (!Array.isArray(existingRows)) {
         throw new Error("查询目标日期日记失败");
@@ -168,7 +168,7 @@ export async function resolveTargetDailyNoteDoc(
 
         const createdDocId = await withDailyNoteLock(`lvhome:history:${openNb.id}:${bizDate}`, async () => {
             const reRows = await sqlFn(
-                `SELECT DISTINCT b.id, b.box FROM attributes a JOIN blocks b ON b.id = a.block_id WHERE a.name = 'custom-dailynote-${escapeSqlLiteral(targetYmd)}' AND b.type='d' AND b.box='${escapeSqlLiteral(openNb.id)}' ORDER BY b.created ASC, b.id ASC`,
+                `SELECT DISTINCT b.id, b.box FROM attributes a JOIN blocks b ON b.id = a.block_id WHERE a.name = 'custom-dailynote-${escapeSqlLiteral(targetYmd)}' AND b.type='d' AND b.box='${escapeSqlLiteral(openNb.id)}' ORDER BY b.created ASC, b.id ASC LIMIT 64`,
             );
             if (!Array.isArray(reRows)) {
                 throw new Error("历史日记回查返回异常结构");
@@ -211,7 +211,7 @@ export async function resolveTargetDailyNoteDoc(
                     return candidateId;
                 }
                 const byAttrRows = await sqlFn(
-                    `SELECT DISTINCT b.id, b.box FROM attributes a JOIN blocks b ON b.id = a.block_id WHERE a.name = 'custom-dailynote-${escapeSqlLiteral(targetYmd)}' AND b.type='d' AND b.box='${escapeSqlLiteral(openNb.id)}' ORDER BY b.created ASC, b.id ASC`,
+                    `SELECT DISTINCT b.id, b.box FROM attributes a JOIN blocks b ON b.id = a.block_id WHERE a.name = 'custom-dailynote-${escapeSqlLiteral(targetYmd)}' AND b.type='d' AND b.box='${escapeSqlLiteral(openNb.id)}' ORDER BY b.created ASC, b.id ASC LIMIT 64`,
                 );
                 if (!Array.isArray(byAttrRows)) {
                     throw new Error("历史日记属性回查失败");

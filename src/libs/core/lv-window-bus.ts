@@ -95,6 +95,7 @@ export function createWindowInvalidationBus(options: LvWindowInvalidationBusOpti
     let bc: LvBroadcastChannelLike | null = null;
     let target: LvWindowEventTargetLike | null = null;
     let storage: LvWindowStorageLike | null = null;
+    let storageListener: ((event: unknown) => void) | null = null;
 
     const accept = (input: unknown): void => {
         if (disposed || !input || typeof input !== "object") return;
@@ -137,7 +138,8 @@ export function createWindowInvalidationBus(options: LvWindowInvalidationBusOpti
         target = resolveEventTarget(options);
         if (storage && target && typeof target.addEventListener === "function") {
             const key = storageKey;
-            target.addEventListener("storage", (event) => {
+            storageListener = (event: unknown) => {
+                if (disposed) return;
                 const ev = event as { key?: string; newValue?: string | null };
                 if (ev?.key !== key || !ev.newValue) return;
                 try {
@@ -145,7 +147,8 @@ export function createWindowInvalidationBus(options: LvWindowInvalidationBusOpti
                 } catch {
                     // 非 JSON 或旧格式写入忽略。
                 }
-            });
+            };
+            target.addEventListener("storage", storageListener);
             mode = "storage";
         }
     }
@@ -184,7 +187,14 @@ export function createWindowInvalidationBus(options: LvWindowInvalidationBusOpti
             }
             bc = null;
         }
-        // storage 监听保留到窗口销毁；dispose 后 accept 直接短路，不再回调业务。
+        if (target && storageListener && typeof target.removeEventListener === "function") {
+            try {
+                target.removeEventListener("storage", storageListener);
+            } catch {
+                // ignore
+            }
+        }
+        storageListener = null;
         target = null;
         storage = null;
     };

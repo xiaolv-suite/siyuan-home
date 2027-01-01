@@ -848,6 +848,38 @@ export interface BridgeCallOptions {
     onOutcome?: (outcome: BridgeCallOutcome<unknown>) => void;
 }
 
+/**
+ * B8：写类调用在结果未确认（unknown）时旧适配器不再静默执行 fallback；
+ * 抛出该错误并携带完整 outcome / operationId / code，调用方或诊断可据此对账。
+ */
+export class LvBridgeCallOutcomeError extends Error {
+    readonly outcome: BridgeCallOutcome<unknown>;
+    readonly state: BridgeCallOutcome<unknown>["state"];
+    readonly code: string;
+    readonly operationId?: string;
+
+    constructor(outcome: BridgeCallOutcome<unknown>) {
+        const code = String(outcome.code || outcome.message || `bridge-${outcome.state}`);
+        super(`[LvBridge] ${outcome.state}: ${code}${outcome.operationId ? ` (operationId=${outcome.operationId})` : ""}`);
+        this.name = "LvBridgeCallOutcomeError";
+        this.outcome = outcome;
+        this.state = outcome.state;
+        this.code = code;
+        this.operationId = outcome.operationId;
+    }
+}
+
+/** 写类桥接辅助工具的通用选项（含显式并发 opt-in 与稳定 operationId）。 */
+export interface BridgeWriteHelperOptions {
+    callerPluginId?: string;
+    callerProof?: BridgeCallerProof;
+    writeAuthToken?: LvBridgeWriteAuthorization;
+    /** 稳定幂等/对账操作标识；透传给 BridgeCallOutcome.operationId。 */
+    operationId?: string;
+    /** 默认 false：写调用串行单飞；仅确有幂等保障时显式传 true 允许并发。 */
+    allowConcurrent?: boolean;
+}
+
 export const BRIDGE_AUTH_POLICY_STORAGE_KEY = "lv_ecosystem_bridge_policy_v1";
 
 export interface LvBridgeAuthPolicy {
@@ -1015,6 +1047,27 @@ const WRITE_BRIDGE_CAPABILITIES = new Set([
     "tasks.status.write",
     "setTaskStatus",
 ]);
+
+/**
+ * 判定一次桥接调用是否属于写类/未声明只读能力（与 authorizeBridgeCall 口径一致）。
+ * 读类与 UI 注册保持兼容并允许并发；未知能力按写类保守处理。
+ */
+function isBridgeWriteInvocation(
+    requiredCapability: string | readonly string[] | undefined,
+    accessMode?: BridgeCallOptions["accessMode"],
+): boolean {
+    const caps = Array.isArray(requiredCapability)
+        ? requiredCapability
+        : (requiredCapability ? [requiredCapability] : []);
+    const isExplicitReadOrUi = accessMode === "read" || accessMode === "ui-register";
+    const hasExplicitWriteCap = caps.some((c) => WRITE_BRIDGE_CAPABILITIES.has(c));
+    const allInReadWhitelist = caps.length > 0 && caps.every((c) => READ_ONLY_BRIDGE_CAPABILITIES.has(c));
+    const allInUiWhitelist = caps.length > 0 && caps.every((c) => UI_REGISTER_BRIDGE_CAPABILITIES.has(c));
+    const allInReadOrUiWhitelist = allInReadWhitelist || allInUiWhitelist;
+    return accessMode === "write"
+        || hasExplicitWriteCap
+        || (caps.length === 0 ? !isExplicitReadOrUi : !allInReadOrUiWhitelist);
+}
 
 const EXPECTED_STRING_PROTOCOLS: Partial<Record<keyof typeof BRIDGE_ALIASES, readonly string[]>> = {
     checkin: ["siyuan-checkin"],
@@ -1355,11 +1408,7 @@ export function authorizeBridgeCall(ctx: BridgeAuthCheckContext): {
 } {
     const caps = Array.isArray(ctx.capability) ? ctx.capability : (ctx.capability ? [ctx.capability] : []);
     const isExplicitReadOrUi = ctx.accessMode === "read" || ctx.accessMode === "ui-register";
-    const hasExplicitWriteCap = caps.some((c) => WRITE_BRIDGE_CAPABILITIES.has(c));
-    const allInReadWhitelist = caps.length > 0 && caps.every((c) => READ_ONLY_BRIDGE_CAPABILITIES.has(c));
-    const allInUiWhitelist = caps.length > 0 && caps.every((c) => UI_REGISTER_BRIDGE_CAPABILITIES.has(c));
-    const allInReadOrUiWhitelist = allInReadWhitelist || allInUiWhitelist;
-    const isWrite = ctx.accessMode === "write" || hasExplicitWriteCap || (caps.length === 0 ? !isExplicitReadOrUi : !allInReadOrUiWhitelist);
+    const isWrite = isBridgeWriteInvocation(ctx.capability, ctx.accessMode);
 
     if (isExplicitReadOrUi && isWrite) {
         return {
@@ -1817,7 +1866,13 @@ export async function callBridgeOutcome<TBridge, TResult>(
     return result;
 }
 
-/** Legacy read/boolean adapter. Write callers needing reconciliation use callBridgeOutcome. */
+/**
+ * Legacy read/boolean adapter.
+ * - 读类/UI 调用保持兼容：非 applied（含 unknown）执行 fallback；
+ * - 写类调用默认串行单飞（不并发），且 unknown（超时/传输异常等结果未确认）绝不静默执行 fallback，
+ *   而是抛出 LvBridgeCallOutcomeError（携带 outcome / operationId / code 与诊断）；
+ *   需要感知六态结果的写调用应直接迁移到 callBridgeOutcome。
+ */
 export async function callBridge<TBridge, TResult>(
     target: keyof typeof BRIDGE_ALIASES,
     requiredCapability: string | readonly string[],
@@ -1826,9 +1881,19 @@ export async function callBridge<TBridge, TResult>(
     timeoutMs = 2500,
     options?: Omit<BridgeCallOptions, "timeoutMs">
 ): Promise<TResult> {
-    // KIT-13：legacy 适配器保持既有并发行为；需要循环防护的新调用应直接用 callBridgeOutcome。
-    const result = await callBridgeOutcome(target, requiredCapability, caller, { ...options, timeoutMs, allowConcurrent: options?.allowConcurrent ?? true });
-    return result.state === "applied" ? result.data as TResult : fallback();
+    const writeInvocation = isBridgeWriteInvocation(requiredCapability, options?.accessMode);
+    // B8：写类默认不并发，读类保持 legacy 并发兼容；显式 allowConcurrent 始终优先。
+    const result = await callBridgeOutcome(target, requiredCapability, caller, {
+        ...options,
+        timeoutMs,
+        allowConcurrent: options?.allowConcurrent ?? !writeInvocation,
+    });
+    if (result.state === "applied") return result.data as TResult;
+    if (writeInvocation && result.state === "unknown") {
+        // B8：写结果未确认时禁止盲目 fallback（可能已落盘/重放），返回可观测错误对账。
+        throw new LvBridgeCallOutcomeError(result as BridgeCallOutcome<unknown>);
+    }
+    return fallback();
 }
 
 /* ========================================================================= */
@@ -1890,8 +1955,8 @@ export async function logCheckinEventOutcome(options: LogCheckinEventOptions): P
             hop: options.hop,
             maxHops: options.maxHops,
             callChain: options.callChain,
-            // 现有调用点会并发写多条不同 externalRef 的事件；凭据由幂等 externalRef/operationId 对账，显式允许并发。
-            allowConcurrent: options.allowConcurrent ?? true,
+            // B8：写调用默认串行单飞；确需并发写入不同 externalRef 的调用方必须显式传 allowConcurrent: true。
+            allowConcurrent: options.allowConcurrent === true,
         }
     );
     if (outcome.state === "applied" && outcome.data !== true) {
@@ -1936,6 +2001,8 @@ export async function createCardSafely(options: {
     callerPluginId?: string;
     callerProof?: BridgeCallerProof;
     writeAuthToken?: LvBridgeWriteAuthorization;
+    /** B8：显式并发 opt-in；默认 false 串行。 */
+    allowConcurrent?: boolean;
 }): Promise<{ ok: boolean; state: BridgeCallOutcome<unknown>["state"]; createdBlockID?: string; createdDocID?: string; message?: string }> {
     if (!options || typeof options.front !== "string" || !options.front.trim()) {
         return { ok: false, state: "rejected", message: "empty-front" };
@@ -1958,7 +2025,7 @@ export async function createCardSafely(options: {
             }
             return { ok: false, message: "createCard-not-supported" };
         },
-        { operationId: options.requestId, callerPluginId: options.callerPluginId, callerProof: options.callerProof, writeAuthToken: options.writeAuthToken, allowConcurrent: true },
+        { operationId: options.requestId, callerPluginId: options.callerPluginId, callerProof: options.callerProof, writeAuthToken: options.writeAuthToken, allowConcurrent: options.allowConcurrent === true },
     );
     if (outcome.state !== "applied") return { ok: false, state: outcome.state, message: outcome.message };
     const res = outcome.data;
@@ -1982,12 +2049,12 @@ export async function pushFlashcardSafely(options: Parameters<typeof createCardS
  * 安全向小驴拾遗（siyuan-glean）收录文章/摘录切片
  */
 export async function ingestClipToGleanSafely(
-    options: GleanIngestOptions & { callerPluginId?: string; callerProof?: BridgeCallerProof; writeAuthToken?: LvBridgeWriteAuthorization },
+    options: GleanIngestOptions & { callerPluginId?: string; callerProof?: BridgeCallerProof; writeAuthToken?: LvBridgeWriteAuthorization; allowConcurrent?: boolean },
 ): Promise<{ ok: boolean; state: BridgeCallOutcome<unknown>["state"]; docId?: string; message?: string }> {
     if (!options || typeof options !== "object" || Array.isArray(options)) {
         return { ok: false, state: "rejected", message: "invalid-ingest-options" };
     }
-    const { callerPluginId, callerProof, writeAuthToken, callerPlugin: _ignoredRawCallerPlugin, ...ingestOptions } = options;
+    const { callerPluginId, callerProof, writeAuthToken, allowConcurrent, callerPlugin: _ignoredRawCallerPlugin, ...ingestOptions } = options;
     const result = await callBridgeOutcome<GleanBridgeApi, { ok: boolean; docId?: string }>(
         "glean",
         "ingestClip",
@@ -2002,7 +2069,7 @@ export async function ingestClipToGleanSafely(
                     : ingestOptions
             );
         },
-        { callerPluginId, callerProof, writeAuthToken, allowConcurrent: true },
+        { callerPluginId, callerProof, writeAuthToken, allowConcurrent: allowConcurrent === true },
     );
     if (result.state !== "applied") {
         return { ok: false, state: result.state, message: result.message };
@@ -2033,6 +2100,7 @@ export async function pushToGleanReadingSafely(options: {
     callerPluginId?: string;
     callerProof?: BridgeCallerProof;
     writeAuthToken?: LvBridgeWriteAuthorization;
+    allowConcurrent?: boolean;
 }): Promise<{ mode: "bridge" | "clipboard"; text: string; state?: BridgeCallOutcome<unknown>["state"]; docId?: string }> {
     const cleanTitle = (options.title || "").replace(/[\r\n]+/g, " ").replace(/'/g, "’");
     const fallbackText = `📖 【渐进阅读切片 · ${cleanTitle}】\n* 来源：小驴管家 · ${options.module}\n${options.docId ? `* 关联文档：((${options.docId} '${cleanTitle}'))\n` : ""}${options.summary ? `* 要点摘要：${options.summary}\n` : ""}* 渐进建议：每日消化 1~2 个条款切片，厘清权益与免责条款。`;
@@ -2053,7 +2121,7 @@ export async function pushToGleanReadingSafely(options: {
                 ...(options.url ? { url: options.url } : {}),
                 ...(verified ? { callerPluginId: verified.pluginId, callerPlugin: verified.plugin } : {}),
             });
-    }, { callerPluginId: options.callerPluginId, callerProof: options.callerProof, writeAuthToken: options.writeAuthToken, allowConcurrent: true });
+    }, { callerPluginId: options.callerPluginId, callerProof: options.callerProof, writeAuthToken: options.writeAuthToken, allowConcurrent: options.allowConcurrent === true });
     if (result.state === "applied" && result.data?.ok === true && result.data.docId) {
         return { mode: "bridge", text: fallbackText, state: "applied", docId: result.data.docId };
     }
@@ -2225,15 +2293,17 @@ export async function fetchTaskHorizonTodayTasks(limit = 8): Promise<TaskHorizon
 }
 
 /**
- * T-2022：通过 Task Horizon 公共接口安全切换任务完成状态
+ * T-2022 / B8：通过 Task Horizon 公共接口安全切换任务完成状态（结构化 outcome；写调用默认串行）。
  */
-export async function setTaskHorizonTaskDoneSafely(
+export async function setTaskHorizonTaskDoneOutcome(
     blockId: string,
     done: boolean,
-    options?: { callerPluginId?: string; callerProof?: BridgeCallerProof; writeAuthToken?: LvBridgeWriteAuthorization }
-): Promise<boolean> {
-    if (!blockId) return false;
-    return await callBridge<TaskHorizonBridgeApi, boolean>(
+    options?: BridgeWriteHelperOptions
+): Promise<BridgeCallOutcome<boolean>> {
+    if (!blockId) {
+        return { state: "rejected", message: "empty-block-id", code: "empty-block-id" };
+    }
+    return await callBridgeOutcome<TaskHorizonBridgeApi, boolean>(
         "taskHorizon",
         "tasks.status.write",
         async (bridge) => {
@@ -2248,10 +2318,28 @@ export async function setTaskHorizonTaskDoneSafely(
             }
             return (await bridge.setTaskStatus(blockId, targetStatus)) === true;
         },
-        () => false,
-        2500,
-        { callerPluginId: options?.callerPluginId, callerProof: options?.callerProof, writeAuthToken: options?.writeAuthToken },
+        {
+            callerPluginId: options?.callerPluginId,
+            callerProof: options?.callerProof,
+            writeAuthToken: options?.writeAuthToken,
+            operationId: options?.operationId,
+            timeoutMs: 2500,
+            accessMode: "write",
+            allowConcurrent: options?.allowConcurrent === true,
+        },
     );
+}
+
+/**
+ * T-2022 / B8：通过 Task Horizon 公共接口安全切换任务完成状态（boolean 兼容包装）。
+ */
+export async function setTaskHorizonTaskDoneSafely(
+    blockId: string,
+    done: boolean,
+    options?: BridgeWriteHelperOptions
+): Promise<boolean> {
+    const outcome = await setTaskHorizonTaskDoneOutcome(blockId, done, options);
+    return outcome.state === "applied" && outcome.data === true;
 }
 
 /**
@@ -2289,25 +2377,44 @@ export async function queryCheckinOccasionsSafely(options?: { category?: string;
 }
 
 /**
- * 安全完成小驴打卡指定事项
+ * B8：安全完成小驴打卡指定事项（结构化 outcome；写调用默认串行，unknown 不静默吞掉）。
  */
-export async function completeCheckinOccasionSafely(
+export async function completeCheckinOccasionOutcome(
     id: string,
     occurrenceDate: string,
     completed = true,
-    options?: { callerPluginId?: string; callerProof?: BridgeCallerProof; writeAuthToken?: LvBridgeWriteAuthorization }
-): Promise<boolean> {
-    return await callBridge<CheckinBridgeApi, boolean>(
+    options?: BridgeWriteHelperOptions
+): Promise<BridgeCallOutcome<boolean>> {
+    return await callBridgeOutcome<CheckinBridgeApi, boolean>(
         "checkin",
         "occasions.complete",
         async (bridge) => {
             if (typeof bridge.completeOccasion !== "function") return false;
             return await bridge.completeOccasion(id, occurrenceDate, completed);
         },
-        () => false,
-        2500,
-        { callerPluginId: options?.callerPluginId, callerProof: options?.callerProof, writeAuthToken: options?.writeAuthToken }
+        {
+            callerPluginId: options?.callerPluginId,
+            callerProof: options?.callerProof,
+            writeAuthToken: options?.writeAuthToken,
+            operationId: options?.operationId,
+            timeoutMs: 2500,
+            accessMode: "write",
+            allowConcurrent: options?.allowConcurrent === true,
+        }
     );
+}
+
+/**
+ * B8：安全完成小驴打卡指定事项（boolean 兼容包装；需要区分 unknown 时改用 completeCheckinOccasionOutcome）。
+ */
+export async function completeCheckinOccasionSafely(
+    id: string,
+    occurrenceDate: string,
+    completed = true,
+    options?: BridgeWriteHelperOptions
+): Promise<boolean> {
+    const outcome = await completeCheckinOccasionOutcome(id, occurrenceDate, completed, options);
+    return outcome.state === "applied" && outcome.data === true;
 }
 
 /* ========================================================================= */
@@ -2328,8 +2435,9 @@ export async function sendExtractToCardsSafely(envelope: {
     callerPluginId?: string;
     callerProof?: BridgeCallerProof;
     writeAuthToken?: LvBridgeWriteAuthorization;
+    allowConcurrent?: boolean;
 }): Promise<{ ok: boolean; message?: string; state?: BridgeCallOutcome<unknown>["state"]; createdBlockID?: string; createdDocID?: string }> {
-    const { callerPluginId, callerProof, writeAuthToken, ...payload } = envelope;
+    const { callerPluginId, callerProof, writeAuthToken, allowConcurrent, ...payload } = envelope;
     const outcome = await callBridgeOutcome<CardsBridgeApi, ActionResult<{ kind?: string; createdBlockID?: string; blockID?: string; enrolled?: boolean; ok?: boolean }>>(
         "cards",
         "receiveExtract",
@@ -2337,7 +2445,7 @@ export async function sendExtractToCardsSafely(envelope: {
             if (typeof bridge.receiveExtract !== "function") return { ok: false, message: "not-supported" };
             return await bridge.receiveExtract(payload);
         },
-        { operationId: envelope.requestId, callerPluginId, callerProof, writeAuthToken, allowConcurrent: true },
+        { operationId: envelope.requestId, callerPluginId, callerProof, writeAuthToken, allowConcurrent: allowConcurrent === true },
     );
     if (outcome.state !== "applied") return { ok: false, state: outcome.state, message: outcome.message || "cards-not-available" };
     const res = outcome.data;
@@ -2415,38 +2523,59 @@ export async function searchPersonSafely(keyword: string): Promise<ContactsPerso
 }
 
 /**
- * 一键安全沉淀联系人至小驴人脉（创建或查找）
+ * B8：一键安全沉淀联系人至小驴人脉（创建或查找；结构化 outcome，写调用默认串行）。
  */
-export async function ensurePersonSafely(
+export async function ensurePersonOutcome(
     name: string,
-    options?: { docId?: string; callerPluginId?: string; callerProof?: BridgeCallerProof; writeAuthToken?: LvBridgeWriteAuthorization }
-): Promise<{ ok: boolean; person?: ContactsPerson; created?: boolean }> {
+    options?: BridgeWriteHelperOptions & { docId?: string }
+): Promise<BridgeCallOutcome<{ ok: boolean; person?: ContactsPerson; created?: boolean }>> {
     const cleanName = (name || "").trim();
-    if (!cleanName) return { ok: false };
+    if (!cleanName) {
+        return { state: "rejected", message: "empty-name", code: "empty-name" };
+    }
     const bridgeOpts = options?.docId !== undefined ? { docId: options.docId } : undefined;
-    return await callBridge<ContactsBridgeApi, { ok: boolean; person?: ContactsPerson; created?: boolean }>(
+    return await callBridgeOutcome<ContactsBridgeApi, { ok: boolean; person?: ContactsPerson; created?: boolean }>(
         "contacts",
         "ensurePerson",
         async (bridge) => {
             const person = await bridge.ensurePerson(cleanName, bridgeOpts);
             return { ok: Boolean(person?.docId), person, created: Boolean(person?.created) };
         },
-        () => ({ ok: false }),
-        2500,
-        { callerPluginId: options?.callerPluginId, callerProof: options?.callerProof, writeAuthToken: options?.writeAuthToken }
+        {
+            callerPluginId: options?.callerPluginId,
+            callerProof: options?.callerProof,
+            writeAuthToken: options?.writeAuthToken,
+            operationId: options?.operationId,
+            timeoutMs: 2500,
+            accessMode: "write",
+            allowConcurrent: options?.allowConcurrent === true,
+        }
     );
 }
 
 /**
- * 安全向小驴人脉联系人主档案追加事实项（appendFact）
+ * 一键安全沉淀联系人至小驴人脉（创建或查找；boolean/对象兼容包装）。
  */
-export async function appendPersonFactSafely(
+export async function ensurePersonSafely(
+    name: string,
+    options?: BridgeWriteHelperOptions & { docId?: string }
+): Promise<{ ok: boolean; person?: ContactsPerson; created?: boolean }> {
+    const outcome = await ensurePersonOutcome(name, options);
+    return outcome.state === "applied" && outcome.data ? outcome.data : { ok: false };
+}
+
+/**
+ * B8：安全向小驴人脉联系人主档案追加事实项（结构化 outcome，写调用默认串行）。
+ */
+export async function appendPersonFactOutcome(
     personDocId: string,
     fact: { text: string; category?: string; sourceRef?: string },
-    options?: { callerPluginId?: string; callerProof?: BridgeCallerProof; writeAuthToken?: LvBridgeWriteAuthorization }
-): Promise<boolean> {
-    if (!personDocId || !fact.text) return false;
-    return await callBridge<ContactsBridgeApi, boolean>(
+    options?: BridgeWriteHelperOptions
+): Promise<BridgeCallOutcome<boolean>> {
+    if (!personDocId || !fact.text) {
+        return { state: "rejected", message: "invalid-fact-arguments", code: "invalid-fact-arguments" };
+    }
+    return await callBridgeOutcome<ContactsBridgeApi, boolean>(
         "contacts",
         "appendFact",
         async (bridge) => {
@@ -2454,14 +2583,85 @@ export async function appendPersonFactSafely(
             await bridge.appendFact(personDocId, fact);
             return true;
         },
-        () => false,
-        2500,
-        { callerPluginId: options?.callerPluginId, callerProof: options?.callerProof, writeAuthToken: options?.writeAuthToken }
+        {
+            callerPluginId: options?.callerPluginId,
+            callerProof: options?.callerProof,
+            writeAuthToken: options?.writeAuthToken,
+            operationId: options?.operationId,
+            timeoutMs: 2500,
+            accessMode: "write",
+            allowConcurrent: options?.allowConcurrent === true,
+        }
     );
 }
 
 /**
- * 一键安全存入金句/常用片段至小驴常用（xiaolv-common）
+ * 安全向小驴人脉联系人主档案追加事实项（boolean 兼容包装）。
+ */
+export async function appendPersonFactSafely(
+    personDocId: string,
+    fact: { text: string; category?: string; sourceRef?: string },
+    options?: BridgeWriteHelperOptions
+): Promise<boolean> {
+    const outcome = await appendPersonFactOutcome(personDocId, fact, options);
+    return outcome.state === "applied" && outcome.data === true;
+}
+
+/**
+ * B8：一键安全存入金句/常用片段至小驴常用（结构化 outcome，写调用默认串行）。
+ */
+export async function captureQuoteToCommonOutcome(input: {
+    quote: string;
+    author?: string;
+    sourceDocId?: string;
+    sourceBlockId?: string;
+    sourceTitle?: string;
+    tags?: string[];
+    category?: string;
+    alias?: string;
+    shortcode?: string;
+    callerPluginId?: string;
+    callerProof?: BridgeCallerProof;
+    writeAuthToken?: LvBridgeWriteAuthorization;
+    operationId?: string;
+    allowConcurrent?: boolean;
+}): Promise<BridgeCallOutcome<{ ok: boolean; itemId?: string }>> {
+    if (!input || typeof input.quote !== "string" || !input.quote.trim()) {
+        return { state: "rejected", message: "empty-quote", code: "empty-quote" };
+    }
+    const {
+        callerPluginId,
+        callerProof,
+        writeAuthToken,
+        operationId,
+        allowConcurrent,
+        ...payload
+    } = input;
+    return await callBridgeOutcome<CommonBridgeApi, { ok: boolean; itemId?: string }>(
+        "common",
+        "captureQuote",
+        async (bridge) => {
+            if (typeof bridge.captureQuote !== "function") return { ok: false };
+            const res = await bridge.captureQuote({
+                ...payload,
+                category: payload.category ?? "拾遗金句",
+            });
+            return { ok: Boolean(res?.ok), itemId: res?.data?.id };
+        },
+        {
+            callerPluginId,
+            callerProof,
+            writeAuthToken,
+            operationId,
+            timeoutMs: 2500,
+            accessMode: "write",
+            allowConcurrent: allowConcurrent === true,
+        }
+    );
+}
+
+/**
+ * 一键安全存入金句/常用片段至小驴常用（对象兼容包装；需要区分 unknown 时改用 captureQuoteToCommonOutcome）。
  */
 export async function captureQuoteToCommonSafely(input: {
     quote: string;
@@ -2476,24 +2676,12 @@ export async function captureQuoteToCommonSafely(input: {
     callerPluginId?: string;
     callerProof?: BridgeCallerProof;
     writeAuthToken?: LvBridgeWriteAuthorization;
+    operationId?: string;
+    allowConcurrent?: boolean;
 }): Promise<{ ok: boolean; itemId?: string }> {
     if (!input || typeof input.quote !== "string" || !input.quote.trim()) return { ok: false };
-    const { callerPluginId, callerProof, writeAuthToken, ...payload } = input;
-    return await callBridge<CommonBridgeApi, { ok: boolean; itemId?: string }>(
-        "common",
-        "captureQuote",
-        async (bridge) => {
-            if (typeof bridge.captureQuote !== "function") return { ok: false };
-            const res = await bridge.captureQuote({
-                ...payload,
-                category: payload.category ?? "拾遗金句",
-            });
-            return { ok: Boolean(res?.ok), itemId: res?.data?.id };
-        },
-        () => ({ ok: false }),
-        2500,
-        { callerPluginId, callerProof, writeAuthToken }
-    );
+    const outcome = await captureQuoteToCommonOutcome(input);
+    return outcome.state === "applied" && outcome.data ? outcome.data : { ok: false };
 }
 
 /**

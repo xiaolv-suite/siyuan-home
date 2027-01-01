@@ -85,11 +85,13 @@ describe("小驴管家 P0/P1 数据安全止血回归测试", () => {
 
         // 模板含未支持语法时 fail-closed，禁止硬编码 /daily note/... 建档
         let createdCount = 0;
-        setTransport(async (url) => {
+        const historySql: string[] = [];
+        setTransport(async (url, body: any) => {
             if (url === "/api/notebook/lsNotebooks") {
                 return { code: 0, msg: "", data: { notebooks: [{ id: "nb-1", name: "日常笔记", closed: false }] } };
             }
             if (url === "/api/query/sql") {
+                historySql.push(String(body?.stmt ?? ""));
                 return { code: 0, msg: "", data: [] };
             }
             if (url === "/api/notebook/getNotebookConf") {
@@ -103,6 +105,8 @@ describe("小驴管家 P0/P1 数据安全止血回归测试", () => {
         });
         await expect(resolveTargetDailyNoteDoc("2025-05-01", { createHistoryDiaryDoc: true })).rejects.toThrow(/dailyNoteSavePath/);
         expect(createdCount).toBe(0);
+        expect(historySql.length).toBeGreaterThan(0);
+        expect(historySql.some((stmt) => stmt.includes("custom-dailynote-20250501") && /LIMIT\s+64\b/.test(stmt))).toBe(true);
 
         // 并发建同日历史日记走 single-flight 仅触发 1 次 createDocWithMd，且未知超时后同本回查恢复
         let hpathCalls = 0;

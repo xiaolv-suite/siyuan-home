@@ -1,3 +1,15 @@
+## v2026.12.74 - 2027-01-01
+
+### 2026.12.74 管家：WP2 Stage B 共享 kit 同步（lv-ui 浅色 muted 对比度加深 + notice-kit 小字号统一 12px）与白名单收口到 4 条
+
+> 承接 `v2026.12.72`。本版为 v2026.12.74 统一发版之管家仓：完成 WP2 Stage B 共享 kit 同步（PR #150，根仓 kit PR #90），同步 `lv-ui` 浅色 muted 对比度加深（`#26262eb0`，深色 `#ececf3a8`）与 `lv-notice-kit` 小字号统一 12px；根仓 `wp2-whitelist` PR #91 清理到剩 4 条已批准例外（`raikiri-font-2xs-badge`、`common-favorite-star-icon`、`cards-topic203-budget-pill`、`cards-topic203-budget-select`）；8 仓 `wp2-gates` 0 failures / 0 unused。本次升版准备 PR 只改版本号与发版文档，不改 lv-kit 托管文件、pins、sidecar、tag、预算阈值、用户 Markdown 与桌面 1440×900 布局。
+
+- **WP2 Stage B 共享 kit 同步（PR #150，根仓 kit PR #90）**：`sync-kit --emit-lock` 同步 `.lv-kit.lock.json`、`src/libs/lv-notice-kit.ts`、`src/libs/ui/lv-ui.css` 与 `src/libs/ui/lv-ui.ts`，并同步 `tests/core/q02-mobile-floor.test.ts` 旧字号断言；`lv-ui` 浅色 muted 文本加深到 `#26262eb0`（深色 `#ececf3a8`），`lv-notice-kit` 的 11/11.5/12.5px 小字号统一为 12px（`.lv-notice-more`、`.lv-notice-source-badge`、`.lv-notice-repeat`、`.lv-notice-btn`、`.lv-notice-btn--mute`、`.lv-notice-capsule-action` 与顶栏入口月亮 `lv-entry-moon`）。
+- **WP2 白名单收口（根仓 PR #91）**：`wp2-whitelist` 清到剩 4 条已批准例外；8 仓 `wp2-gates` 0 failures / 0 unused（管家仓 10 条字号/对比度失败清零），静态投影、样式测试、预算门禁、打卡真 UI 与 8 仓夹具基线对比均为 0 回归。
+- **版本与文档**：`package.json`、`plugin.json`、`src/core/ecosystem-integration.ts` / `launchpad-controller.ts` / `vault-adapter.ts` 版本回退常量、`scripts/home-chunks.manifest.json`、`src/core/home-chunks/chunk-revs.generated.ts`、中英文 README、`CHANGELOG.md`、`docs/CURRENT-STATUS.md`、`release-notes-draft.md` 与新增 `docs/releases/release-notes-2026.12.74.md` / `docs/v2026.12.74-change-log.md` 同步 `2026.12.74`；README 仅最新 `v2026.12.74` 直显，旧版保留在折叠区。
+- **本地构建（2027-01-01，Windows，v2026.12.74 发版准备）**：`dist/index.js` 1,940,736 B（gzip 611,231 B，ratchet 656,642 B / hard 700,000 B）、`dist/index.css` 424,436 B、`dist/kernel.js` 48,920 B、`dist/plugin.json` 2,893 B（version 2026.12.74）、`package.zip` 2,082,019 B / SHA-256 `c30424a658ec6c5b0dc2bbc5a63a9268523c0a9917ce6b7ac5c58d47c57978f3`（本地 Windows 快照留档；tracked `package.zip.sha256` 保持 v2026.12.72 官方 sidecar 等 Linux Release 回写）；`pnpm build` PASS。
+- **验证口径**：`pnpm check`（metadata 2026.12.74）、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm verify:loader`、`pnpm smoke`、`pnpm test:ecosystem:reliability` 与 `node scripts/check-redlines.mjs` 由 PR CI 复核；发布资产以 `v2026.12.74` tag CI Release 实际资产为准（本轮不改预算 JSON、基线或 sidecar，不预写未发布散列）。
+
 ## v2026.12.72 - 2027-01-01
 
 ### 2026.12.72 管家：T-W2-16 超时/外链加固与共享 lv-http/lv-ial、T-W2-12 sync-safe、T-W2-17 共享 lv-pinyin/kernel-readonly、T-W3-03 确定性打包与 WP2 A 类收口

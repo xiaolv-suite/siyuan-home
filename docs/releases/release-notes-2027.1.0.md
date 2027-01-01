@@ -1,6 +1,6 @@
 # 小驴管家 v2027.1.0 发版说明
 
-> 状态：发版准备（PR 待合并 / STOP-BEFORE-MERGE，尚未打 tag 发布）。完整更新日志见 [`CHANGELOG.md`](../../CHANGELOG.md)，跨仓总览见 [`docs/v2027.1.0-change-log.md`](../v2027.1.0-change-log.md)。
+> 状态：已发布 GitHub Release（release id `506657208`，published `2027-01-01T16:21:36Z`）。完整更新日志见 [`CHANGELOG.md`](../../CHANGELOG.md)，跨仓总览见 [`docs/v2027.1.0-change-log.md`](../v2027.1.0-change-log.md)。
 
 ## 本版亮点
 
@@ -25,13 +25,23 @@
 - `scripts/important-baseline.json` 同步根仓 PR #98（全生态 !important 6,697 / position:fixed 138；管家仓维持 585/10）。
 - 本次升版准备 PR 只改版本号与发版文档，不改 lv-kit 托管文件、pins、sidecar、tag 与预算阈值。
 
+## 实际发行资产（2027-01-01，GitHub Release v2027.1.0）
+
+- Release：id `506657208`，published `2027-01-01T16:21:36Z`，tag `v2027.1.0`
+- `package.zip` 2,085,068 B / SHA-256 `9b48920680ff00aec319f98c5bc839c45525a01cb3e1807979194ca8e36eabf8`（已按实际资产回写 tracked `package.zip.sha256`）
+- `package.zip.sha256` 78 B / asset digest `19896a6fdcd65b730779f29e9f95c2f151b871621be48f9032fd57674abdf70e`
+- `release-provenance.json` 8,535 B / SHA-256 `a3a53902884fb817b08a60a9f4777b5cec42f3d00b9fff4b8c1d4157875d23e5`
+- `index.css` 424,436 B / digest `0ec9013f1819744e31cff65a4309d06ff186b8b5043047ab12fe3535593da3c5`
+- `index.js` 1,948,444 B / digest `96ff16a0c9d4c0fc2555e2fab6292e0e46c91b683f5a3235017db8b194ff1729`
+- `plugin.json` 2,891 B / digest `1e358b211422ad0de4739ba535dbc605cb4682e3a6cc414a1cadc96cd37b45df`
+
 ## 本地验证快照（2027-01-01，Windows，非最终发行资产）
 
 - `dist/index.js` 1,948,444 B（gzip 613,424 B；ratchet 上限 656,642 B / hard 700,000 B）
 - `dist/index.css` 424,436 B
 - `dist/kernel.js` 48,920 B
 - `dist/plugin.json` 2,891 B（`version: 2027.1.0`）
-- `package.zip` 2,084,409 B / SHA-256 `fb24e058b2841fa546d8eb4270248396f4a062c95aea1038844b7e49b9be8df9`（本地 Windows 快照，tracked `package.zip.sha256` 保持 v2026.12.75 官方 sidecar 等 Linux Release 回写；实际发行资产以 `v2027.1.0` tag CI Release 为准）
+- `package.zip` 2,084,409 B / SHA-256 `fb24e058b2841fa546d8eb4270248396f4a062c95aea1038844b7e49b9be8df9`（本地 Windows 快照，与 Release 资产字节数差 659 B、散列不同，以 Release 为准；tracked `package.zip.sha256` 已按 Release 实际资产回写）
 - `scripts/home-chunks.manifest.json` / `src/core/home-chunks/chunk-revs.generated.ts` 版本前缀更新为 `2027.1.0`，5 个 `public/home-*.js` 内容与字节不变
 
 ## 验证口径
@@ -42,5 +52,5 @@
 ## 兼容与边界
 
 - 不改用户 Markdown、数据模型、桌面 1440×900 布局、预算阈值、用户配置与既有提醒数据。
-- 本次发版不改 lv-kit 托管文件、根仓 pins、tag 或预算阈值；tracked `package.zip.sha256` 保持 v2026.12.75 官方 sidecar，待 Release 后回写。
+- 本次发版不改 lv-kit 托管文件、根仓 pins、tag 或预算阈值；tracked `package.zip.sha256` 已按 Release 实际资产回写。
 - 升级覆盖安装即可；如遇同步冲突沿用既有安全副本与回滚机制。

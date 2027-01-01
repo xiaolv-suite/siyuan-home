@@ -30,13 +30,13 @@
 
 ## 🚀 本次更新要点（v2027.1.0 · SQL 无 LIMIT 清零、四原语只读守卫与有界日志接入）
 
-> 本版为 2027.1.0 统一发版之管家仓：SQL 无 LIMIT 清零（日记信封历史日记查询补齐 `LIMIT 64`，跟 O6 默认 strict）；同步 2027.1.0 共享 kit 投影（T-W3-13 四原语加固、B8 边界 schema 未知/未来版本 fail-closed、kit #102 host-readonly 收口）；首批接入宿主只读守卫 `isHostReadOnly` 与 `bounded-log` 有界日志（隔离索引 20 条、打卡重试队列 200 条、同步对账诊断 20 条）；同步 !important 棘轮基线（全生态 6,697/138）。本次升版准备不改 lv-kit 托管文件、pins、sidecar、tag、预算阈值、用户 Markdown 与桌面 1440×900 布局；tracked `package.zip.sha256` 保持 v2026.12.75 官方 sidecar 等 Linux Release 回写。
+> 本版为 2027.1.0 统一发版之管家仓：SQL 无 LIMIT 清零（日记信封历史日记查询补齐 `LIMIT 64`，跟 O6 默认 strict）；同步 2027.1.0 共享 kit 投影（T-W3-13 四原语加固、B8 边界 schema 未知/未来版本 fail-closed、kit #102 host-readonly 收口）；首批接入宿主只读守卫 `isHostReadOnly` 与 `bounded-log` 有界日志（隔离索引 20 条、打卡重试队列 200 条、同步对账诊断 20 条）；同步 !important 棘轮基线（全生态 6,697/138）。不改 lv-kit 托管文件、pins、tag、预算阈值、用户 Markdown 与桌面 1440×900 布局；tracked `package.zip.sha256` 已按 Release 实际资产回写。
 
 - **SQL 无 LIMIT 清零（PR #157）**：`src/core/diary-envelope/events.ts` 历史日记属性查询 3 处统一追加 `LIMIT 64`，并补测试断言。
 - **宿主只读守卫（PR #159）**：`siyuan-transport.ts` 新增 `WRITE_ENDPOINTS`、`HostReadOnlyWriteBlockedError`（code -403）与 `assertHostWritable`，写端点入口最前拦截且不触达 transport；`siyuan.ts` / `siyuan-asset-ocr.ts` 写封装统一拦截，读端点与 `plugin.saveData` 不受影响；doc-sync / rowlog / entity-doc-binding / diary-envelope / hub 传播明确 blocked 错误；`study-write-guard.ts` 默认走 `isHostReadOnly()`。
 - **有界日志（PR #159）**：`diary-quarantine.ts` 隔离索引（20 条，newest-first，按 `recordedAt`）、`checkin-retry-queue.ts` 重试队列（200 条，oldest-first，按 `enqueuedAt`/`lastAttemptAt`，保留 `attempts`/`lastError`/`lastAttemptAt`）与 `sync-reconcile-diagnostics.ts` 内存队列（20 条，oldest-first，按 `at`）统一接入 `trimBoundedLogEntries`。
 - **2027.1.0 kit 投影与红线基线（PR #156/#158）**：同步 `lv-boundary-schema.ts` / `lv-bounded-log.ts` / `lv-host-readonly.ts` / `lv-window-bus.ts` / `ecosystem-bridge-kit.ts` 与 kit #102 收口；`scripts/important-baseline.json` 同步全生态 !important 6,697 / position:fixed 138。
-- **本地构建（2027-01-01，Windows，v2027.1.0 发版准备）**：`dist/index.js` 1,948,444 B（gzip 613,424 B，ratchet 656,642 B / hard 700,000 B）、`dist/index.css` 424,436 B、`dist/kernel.js` 48,920 B、`dist/plugin.json` 2,891 B（version 2027.1.0）、`package.zip` 2,084,409 B / SHA-256 `fb24e058b2841fa546d8eb4270248396f4a062c95aea1038844b7e49b9be8df9`（本地 Windows 快照留档；tracked `package.zip.sha256` 保持 v2026.12.75 官方 sidecar 等 Linux Release 回写）；`pnpm build` PASS、`pnpm check:bundle` PASS（613,424 ≤ 656,642）。
+- **本地构建（2027-01-01，Windows，v2027.1.0 发版准备）**：`dist/index.js` 1,948,444 B（gzip 613,424 B，ratchet 656,642 B / hard 700,000 B）、`dist/index.css` 424,436 B、`dist/kernel.js` 48,920 B、`dist/plugin.json` 2,891 B（version 2027.1.0）、`package.zip` 2,084,409 B / SHA-256 `fb24e058b2841fa546d8eb4270248396f4a062c95aea1038844b7e49b9be8df9`（本地 Windows 快照留档；`package.zip.sha256` 已按 Release 实际资产回写；正式资产以 GitHub Release `v2027.1.0` 为准）；`pnpm build` PASS、`pnpm check:bundle` PASS（613,424 ≤ 656,642）。
 - **验证口径**：`pnpm check`（metadata 2027.1.0）、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm verify:loader`、`pnpm smoke`、`pnpm test:ecosystem:reliability`、`node scripts/check-redlines.mjs`、`pnpm repro:audit` 与 PR CI 复核；制品体积与散列以 `v2027.1.0` tag CI Release 实际资产为准。
 
 <details>

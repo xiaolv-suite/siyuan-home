@@ -1,6 +1,6 @@
-# 小驴管家 v2026.12.72 发版说明（升版准备草稿）
+# 小驴管家 v2026.12.72 发版说明
 
-> 状态：STOP-BEFORE-MERGE 升版准备 PR（2027-01-01），尚未发布。发布资产、tag CI 实测体积与散列待 `v2026.12.72` GitHub Release 后回填；完整更新日志见 [`CHANGELOG.md`](../../CHANGELOG.md)，跨仓总览见 [`docs/v2026.12.72-change-log.md`](../v2026.12.72-change-log.md)。
+> 状态：已发布 GitHub Release（release id `505958925`，published `2027-01-01T00:08:17Z`）。完整更新日志见 [`CHANGELOG.md`](../../CHANGELOG.md)，跨仓总览见 [`docs/v2026.12.72-change-log.md`](../v2026.12.72-change-log.md)。
 
 ## 本版亮点
 
@@ -23,13 +23,23 @@
 - 确定性 zip：`.github/workflows/release.yml` 设 `zip-from-dist: false`；`bazaar-release-preflight` 不再让 Info-ZIP 覆盖 `package.zip`；新增 `repro:audit` 双构建审计与回归守卫。
 - WP2 A 类白名单清零：管家导出/打印 HTML 字号统一 12px（`ledger-export` / `offline-manual-exporter` / `study-report`），清 3 条白名单；根仓白名单 18→8（B 类 4 待拍板 + C 类 4 保留）。
 
+## 实际发行资产（2027-01-01，GitHub Release v2026.12.72）
+
+- Release：id `505958925`，published `2027-01-01T00:08:17Z`，tag `v2026.12.72`
+- `package.zip` 2,082,326 B / SHA-256 `fa1a1c74b3ff705db8dbbda65776174c70d63128021ac39cef53062e29f91de6`（已按实际资产回写 tracked `package.zip.sha256`）
+- `package.zip.sha256` 78 B / asset digest `890bf1a3d3b62c9424783fec381cbbef6c683b8f45697a54ab76c1aba03cb786`
+- `release-provenance.json` 8,539 B / SHA-256 `3c4bfd28f678efc0f851c568ef436cdf00be8a36bfa399a9bc20be566daa483f`
+- `index.css` 424,436 B / digest `0ec9013f1819744e31cff65a4309d06ff186b8b5043047ab12fe3535593da3c5`
+- `index.js` 1,940,740 B / digest `97983ff1fbce0d58e4e47c46b3ea79cb8b5fcc4dc9270ea1f907fac1b8f37a99`
+- `plugin.json` 2,893 B / digest `57e2c2a41eeaa8a64c72cc6bc1ace0a86188fe14759952d3b00f1dd2cefd2d7d`
+
 ## 本地验证快照（2027-01-01，Windows，非最终发行资产）
 
 - `dist/index.js` 1,940,740 B（gzip 611,237 B；ratchet 上限 656,642 B / hard 700,000 B）
 - `dist/index.css` 424,436 B
 - `dist/kernel.js` 48,920 B
 - `dist/plugin.json` 2,893 B（`version: 2026.12.72`）
-- `package.zip` 2,082,194 B / SHA-256 `6e13abb2aeb0c138db72706b4a1af7b00e9454db3168b279a180d255448e3dcb`（本地 Windows 快照；tracked `package.zip.sha256` 未改，仍为 v2026.12.71 官方 sidecar，待 Linux Release 回写）
+- `package.zip` 2,082,194 B / SHA-256 `6e13abb2aeb0c138db72706b4a1af7b00e9454db3168b279a180d255448e3dcb`（本地 Windows 快照，与 Release 资产字节数差 132 B、散列不同，以 Release 为准；tracked `package.zip.sha256` 已按 Release 实际资产回写）
 - home-chunks manifest / `chunk-revs.generated.ts` 版本前缀更新为 `2026.12.72`，5 个 `public/home-*.js` 内容与字节不变
 
 ## 验证口径
@@ -40,5 +50,5 @@
 ## 兼容与边界
 
 - 不改用户 Markdown、数据模型、桌面 1440×900 布局、预算阈值、用户配置与既有提醒数据。
-- 本次升版准备 PR 不修改 lv-kit 托管文件、根仓 pins、sidecar、tag 或预算阈值。
+- 本次发版不改 lv-kit 托管文件、根仓 pins、tag 或预算阈值。
 - 升级覆盖安装即可；如遇同步冲突沿用既有安全副本与回滚机制。

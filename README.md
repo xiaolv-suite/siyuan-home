@@ -30,11 +30,11 @@
 
 ## 🚀 本次更新要点（v2026.12.75 · B1 sync-safe 卸载冲刷与共享 kit 投影同步）
 
-> 本版为 2026.12.75 统一发版之管家仓：修复 B1——sync-safe 落盘在 `onunload` 时只释放监听与定时器，会丢弃 sync-start 暂存或待合并写入；现改为卸载前先冲刷未落盘暂存并等待完成。同步共享 kit 投影（`lv-sync-safe-persist` 60s 看门狗与 `disposeAsync`、`lv-batch-write` 摘要复用与文案 fail-closed、`lv-http` 错误体读取同超时窗口）。本次升版准备不改 lv-kit 托管文件、pins、sidecar、tag、预算阈值、用户 Markdown 与桌面 1440×900 布局。
+> 本版为 2026.12.75 统一发版之管家仓：修复 B1——sync-safe 落盘在 `onunload` 时只释放监听与定时器，会丢弃 sync-start 暂存或待合并写入；现改为卸载前先冲刷未落盘暂存并等待完成。同步共享 kit 投影（`lv-sync-safe-persist` 60s 看门狗与 `disposeAsync`、`lv-batch-write` 摘要复用与文案 fail-closed、`lv-http` 错误体读取同超时窗口）。不改 lv-kit 托管文件、pins、tag、预算阈值、用户 Markdown 与桌面 1440×900 布局；tracked `package.zip.sha256` 已按 Release 实际资产回写。
 
 - **B1 sync-safe 卸载冲刷（PR #153）**：`disposeSyncSafeSaves(plugin)` 返回 `Promise<void>`，先解绑 `sync-start`/`sync-end` 监听并拒绝后续写盘，再清 `syncing` 并冲刷各 store 未落盘暂存（含 sync-start 暂存与待合并定时器）；`onunload` 改为 async 并在同步拆卸末尾 `await` 冲刷，`uninstall` 等待 `onunload`；新增卸载冲刷回归测试。
 - **共享 kit 投影同步**：同步 `.lv-kit.lock.json` 与 `lv-sync-safe-persist.ts`（看门狗 / `disposeAsync()` / `{flush:true}`）、`lv-batch-write.ts`（复用 `stableHash`、i18n `labels`、撤销文案 fail-closed 与失败告警）、`lv-http.ts`（错误体读取走同一超时/取消 signal）。
-- **本地构建（2027-01-01，Windows，v2026.12.75 发版准备）**：`dist/index.js` 1,941,675 B（gzip 611,541 B，ratchet 656,642 B / hard 700,000 B）、`dist/index.css` 424,436 B、`dist/kernel.js` 48,920 B、`dist/plugin.json` 2,893 B（version 2026.12.75）、`package.zip` 2,082,265 B / SHA-256 `9328dda42c1a42466f88851a95a3c1c278cff7e259ce7cf8de9c44ab13153f45`（本地 Windows 快照留档；tracked `package.zip.sha256` 保持 v2026.12.74 官方 sidecar 等 Linux Release 回写）；`pnpm build` PASS、`pnpm check:bundle` PASS（611,541 ≤ 656,642）。
+- **本地构建（2027-01-01，Windows，v2026.12.75 发版准备）**：`dist/index.js` 1,941,675 B（gzip 611,541 B，ratchet 656,642 B / hard 700,000 B）、`dist/index.css` 424,436 B、`dist/kernel.js` 48,920 B、`dist/plugin.json` 2,893 B（version 2026.12.75）、`package.zip` 2,082,265 B / SHA-256 `9328dda42c1a42466f88851a95a3c1c278cff7e259ce7cf8de9c44ab13153f45`（本地 Windows 快照留档；`package.zip.sha256` 已按 Release 实际资产回写；正式资产以 GitHub Release `v2026.12.75` 为准）；`pnpm build` PASS、`pnpm check:bundle` PASS（611,541 ≤ 656,642）。
 - **验证口径**：`pnpm check`（metadata 2026.12.75）、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm verify:loader`、`pnpm smoke`、`pnpm test:ecosystem:reliability` 与 `node scripts/check-redlines.mjs` 由 PR CI 复核；制品体积与散列以 `v2026.12.75` tag CI Release 实际资产为准。
 
 <details>

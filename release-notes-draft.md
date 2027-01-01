@@ -1,13 +1,14 @@
 # v2026.12.75 · 小驴管家：B1 sync-safe 卸载前冲刷落盘与共享 kit 投影同步（发版说明草稿）
 
-> **说明（2027-01-01）**：本节为 v2026.12.75 发版准备记录（待合并、待打标发布；发布资产与回执待 tag CI 后回填）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.74 及更早发布记录保留在下文。
+> **说明（2027-01-01）**：本节为 v2026.12.75 发布记录（已发布 GitHub Release，release id `506317875`，published `2027-01-01T09:32:52Z`）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.74 及更早发布记录保留在下文。
 
 ## 本版摘要
 
 - **B1 sync-safe 卸载冲刷（PR #153）**：`disposeSyncSafeSaves(plugin)` 先解绑 `sync-start`/`sync-end` 监听并拒绝后续写盘，再清 `syncing` 并调用各 store `disposeAsync()` 冲刷未落盘暂存（含 sync-start 暂存与待合并定时器），返回 `Promise<void>`；`onunload` 改为 async 并在同步拆卸末尾 `await` 冲刷，`uninstall` 等待 `onunload`；失败也释放资源。
 - **共享 kit 投影同步**：同步 `.lv-kit.lock.json` 与 `lv-sync-safe-persist.ts`（60s sync 看门狗、`disposeAsync()` / `{flush:true}`）、`lv-batch-write.ts`（复用 `stableHash`、i18n `labels`、撤销文案 fail-closed 与失败告警）、`lv-http.ts`（错误体读取走同一超时/取消 signal）。
-- **实测体积（本地 Windows 快照，2027-01-01）**：`dist/index.js` 1,941,675 B raw / 611,541 B gzip（ratchet 656,642 B / hard 700,000 B）；`dist/index.css` 424,436 B；`dist/kernel.js` 48,920 B；`dist/plugin.json` 2,893 B（version 2026.12.75）；`package.zip` 2,082,265 B / SHA-256 `9328dda42c1a42466f88851a95a3c1c278cff7e259ce7cf8de9c44ab13153f45`（本地快照留档，tracked `package.zip.sha256` 保持 v2026.12.74 官方 sidecar 等 Linux Release 回写）。
-- **边界**：不改 lv-kit 托管文件、pins、sidecar、tag、预算阈值、用户 Markdown 与桌面 1440×900 布局；发布资产与验证以 PR CI 及 `v2026.12.75` tag CI Release 为准。
+- **实测体积（本地 Windows 快照，2027-01-01）**：`dist/index.js` 1,941,675 B raw / 611,541 B gzip（ratchet 656,642 B / hard 700,000 B）；`dist/index.css` 424,436 B；`dist/kernel.js` 48,920 B；`dist/plugin.json` 2,893 B（version 2026.12.75）；`package.zip` 2,082,265 B / SHA-256 `9328dda42c1a42466f88851a95a3c1c278cff7e259ce7cf8de9c44ab13153f45`（本地快照留档，`package.zip.sha256` 已按 Release 实际资产回写）。
+- **发布资产**：GitHub Release `v2026.12.75`（release id `506317875`，published `2027-01-01T09:32:52Z`）Linux CI `package.zip` **2,082,629 B** / SHA-256 `b85fb9ca005a78dcb64ba9fb54b6088ed1c29312be52c1aebce954622d29ba13`（本地 Windows 快照 2,082,265 B / SHA-256 `9328dda42c1a42466f88851a95a3c1c278cff7e259ce7cf8de9c44ab13153f45`，字节数差 364 B、散列不同，以 Release 为准）；`package.zip.sha256` 78 B / asset digest `c41eff7ec9fd150541cd80b6f2add8a8478617daf5ecb8a8e4f2d1dca033450a`，已按 Release 实际资产回写；`release-provenance.json` 8,539 B / SHA-256 `3f8c462f4f610ca442aabc2efa33f4334c2024f84962bbc3d2928b8a19f9ebfa`；Release 另附 `index.css` 424,436 B / digest `0ec9013f1819744e31cff65a4309d06ff186b8b5043047ab12fe3535593da3c5`、`index.js` 1,941,675 B / digest `5a08b7e4d873a65a2d3fb32db529ee2c0fd9f0b873d5b7cd6abf1a8d821fc72a`、`plugin.json` 2,893 B / digest `18e9f690c28d5d86e81283b709f9e13c47ebc9b79f3866884da1a9903f2dc0ec`。
+- **边界**：不改 lv-kit 托管文件、pins、tag、预算阈值、用户 Markdown 与桌面 1440×900 布局；发布资产与验证以 PR CI 及 `v2026.12.75` tag CI Release 为准。
 
 # v2026.12.74 · 小驴管家：WP2 共享 kit lv-ui 浅色 muted 对比度加深与 notice-kit 小字号统一 12px（发版说明草稿）
 

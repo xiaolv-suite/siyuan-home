@@ -21,6 +21,7 @@ import {
 } from "@/core/siyuan";
 import { assertSameEncryptionBoundary } from "@/core/entity-doc-binding";
 import { isEncryptedNotebookBlocked } from "@/core/encrypted-notebook";
+import { isHostReadOnly } from "@/libs/core/lv-host-readonly";
 
 export type StudyWriteModuleId = "study-scores" | "study-homework";
 
@@ -52,7 +53,7 @@ export interface StudyWriteGuardDeps {
     assertAvRefBound?: typeof assertAvRefBound;
     assertSameEncryptionBoundary?: typeof assertSameEncryptionBoundary;
     isEncryptedNotebookBlocked?: typeof isEncryptedNotebookBlocked;
-    /** 测试注入；默认读 window.siyuan.isReadOnly / isPublish */
+    /** 测试注入；默认走 kit `isHostReadOnly()`（覆盖只读/发布/非管理员/配置只读等宿主信号） */
     isReadOnly?: () => boolean;
 }
 
@@ -116,11 +117,7 @@ function blocked(code: StudyWriteBlockCode, notebookName?: string): StudyWriteBl
 }
 
 function defaultIsReadOnly(): boolean {
-    if (typeof window === "undefined") return false;
-    const w = window as any;
-    return w?.siyuan?.isReadOnly === true
-        || w?.siyuan?.isPublish === true
-        || w?.siyuan?.config?.readonly === true;
+    return isHostReadOnly();
 }
 
 /**

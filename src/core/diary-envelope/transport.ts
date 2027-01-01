@@ -1,6 +1,7 @@
 // T-W3-06：diary-envelope 五域拆解（transport 域）。所有导出由 ../diary-envelope.ts 统一 re-export。
 import { appendBlockDom, updateBlockDom, deleteBlock, getBlockDOM, getBlockAttrs, setBlockAttrs, sql, getFileText, putFileText } from "../siyuan";
 import { assertBlockAcceptsWrite } from "../encrypted-notebook";
+import { isHostReadOnlyWriteBlocked } from "../siyuan-transport";
 import { mapConcurrent } from "@/libs/core/lv-concurrency";
 import { ensureXiaolvDiaryZone } from "@/libs/lv-notice-kit";
 import { HOME_STORAGE_PREFIX, DiaryReadbackVerificationError, BlockDomResult, AppendTransactionResult, SiyuanDiaryTransport, TwoStepIntentRecord, PendingConfirmItem, escapeSqlLiteral, validateCustomAttrs, buildDiaryListDom, extractListItemIdFromOpData, parseIalAttributes, findLiveBlocksByEventId } from "./types";
@@ -96,6 +97,8 @@ function buildDiaryZonePostFn(transport: SiyuanDiaryTransport) {
             }
             return { code: -1, msg: `unsupported endpoint ${endpoint}` };
         } catch (err) {
+            // 宿主只读拦截必须原样抛出，不能被包装成 code -1 丢失 blocked 语义。
+            if (isHostReadOnlyWriteBlocked(err)) throw err;
             return { code: -1, msg: err instanceof Error ? err.message : String(err) };
         }
     };
@@ -280,6 +283,8 @@ export async function appendDomInDiaryZone(
     try {
         inserted = await transport.insertBlock(zone.anchorBlockId, dom, "dom", docId);
     } catch (err) {
+        // 宿主只读拦截必须原样抛出，避免被包装成回执校验失败而丢失 blocked 语义。
+        if (isHostReadOnlyWriteBlocked(err)) throw err;
         insertErr = err;
     }
 

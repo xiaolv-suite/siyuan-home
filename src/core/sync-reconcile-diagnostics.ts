@@ -7,6 +7,8 @@
  *
  * 不抛出异常，调用方保持原有「软降级不阻断主流程」兜底。
  */
+import { trimBoundedLogEntries } from "@/libs/core/lv-bounded-log";
+
 export interface SyncReconcileFailure {
     stage: string;
     at: string;
@@ -62,8 +64,13 @@ export function recordSyncReconcileFailure(
         ...(Object.keys(cleanContext).length ? { context: cleanContext } : {}),
     };
     syncReconcileFailures.push(record);
-    if (syncReconcileFailures.length > MAX_SYNC_RECONCILE_FAILURES) {
-        syncReconcileFailures.splice(0, syncReconcileFailures.length - MAX_SYNC_RECONCILE_FAILURES);
+    const trimmed = trimBoundedLogEntries(syncReconcileFailures, {
+        maxEntries: MAX_SYNC_RECONCILE_FAILURES,
+        order: "oldest-first",
+        timestampKeys: ["at"],
+    });
+    if (trimmed.length !== syncReconcileFailures.length) {
+        syncReconcileFailures.splice(0, syncReconcileFailures.length, ...trimmed);
     }
     try {
         const ctx = Object.keys(cleanContext).length ? ` ${JSON.stringify(cleanContext)}` : "";

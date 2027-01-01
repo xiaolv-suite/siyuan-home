@@ -76,14 +76,15 @@ import { syncVehicleSummaryToAv as __v289 } from "@/core/vehicle-summary-sync";
 import { assessBloodGlucose as __v290, assessBloodPressure as __v291, assessTemperature as __v292, resolveDefaultVitalMember as __v293 } from "@/core/vitals";
 import { sendWebhook as __v294 } from "@/core/webhook";
 import { getContactsBridge as __v295, openContactPicker as __v296 } from "@/libs/contact-picker";
-import { isImeComposing as __v297 } from "@/libs/core/lv-ime";
-import { confirm as __v298 } from "@/libs/dialog";
-import { readExamMockScores as __v299 } from "@/libs/ecosystem-bridge-kit";
-import { withPreMigrationSnapshot as __v300 } from "@/libs/lv-en-wire";
-import { lvSnapshotVault as __v301, lvSurfaceStack as __v302 } from "@/libs/lv-notice-kit";
-import { homeNotify as __v303, lvBackup as __v304, lvEcosystem as __v305, lvLaunchpad as __v306, lvNotify as __v307, lvSurfaceStack as __v308, lvTicker as __v309, showMessage as __v310 } from "@/libs/notice";
-import { panelSession as __v311 } from "@/panels/panel-session";
-import { SIYUAN_NATIVE_ICON_MAP as __v312, UI_ICON_PATHS as __v313, uiIcon as __v314 } from "@/ui/icons";
+import { isHostReadOnly as __v297 } from "@/libs/core/lv-host-readonly";
+import { isImeComposing as __v298 } from "@/libs/core/lv-ime";
+import { confirm as __v299 } from "@/libs/dialog";
+import { readExamMockScores as __v300 } from "@/libs/ecosystem-bridge-kit";
+import { withPreMigrationSnapshot as __v301 } from "@/libs/lv-en-wire";
+import { lvSnapshotVault as __v302, lvSurfaceStack as __v303 } from "@/libs/lv-notice-kit";
+import { homeNotify as __v304, lvBackup as __v305, lvEcosystem as __v306, lvLaunchpad as __v307, lvNotify as __v308, lvSurfaceStack as __v309, lvTicker as __v310, showMessage as __v311 } from "@/libs/notice";
+import { panelSession as __v312 } from "@/panels/panel-session";
+import { SIYUAN_NATIVE_ICON_MAP as __v313, UI_ICON_PATHS as __v314, uiIcon as __v315 } from "@/ui/icons";
 
 const MODULES: Record<string, Record<string, unknown>> = {
     "__LVH_pkg_siyuan": { "Dialog": __v0 },
@@ -160,14 +161,15 @@ const MODULES: Record<string, Record<string, unknown>> = {
     "__LVH_src_core_vitals": { "assessBloodGlucose": __v290, "assessBloodPressure": __v291, "assessTemperature": __v292, "resolveDefaultVitalMember": __v293 },
     "__LVH_src_core_webhook": { "sendWebhook": __v294 },
     "__LVH_src_libs_contact_picker": { "getContactsBridge": __v295, "openContactPicker": __v296 },
-    "__LVH_src_libs_core_lv_ime": { "isImeComposing": __v297 },
-    "__LVH_src_libs_dialog": { "confirm": __v298 },
-    "__LVH_src_libs_ecosystem_bridge_kit": { "readExamMockScores": __v299 },
-    "__LVH_src_libs_lv_en_wire": { "withPreMigrationSnapshot": __v300 },
-    "__LVH_src_libs_lv_notice_kit": { "lvSnapshotVault": __v301, "lvSurfaceStack": __v302 },
-    "__LVH_src_libs_notice": { "homeNotify": __v303, "lvBackup": __v304, "lvEcosystem": __v305, "lvLaunchpad": __v306, "lvNotify": __v307, "lvSurfaceStack": __v308, "lvTicker": __v309, "showMessage": __v310 },
-    "__LVH_src_panels_panel_session": { "panelSession": __v311 },
-    "__LVH_src_ui_icons": { "SIYUAN_NATIVE_ICON_MAP": __v312, "UI_ICON_PATHS": __v313, "uiIcon": __v314 },
+    "__LVH_src_libs_core_lv_host_readonly": { "isHostReadOnly": __v297 },
+    "__LVH_src_libs_core_lv_ime": { "isImeComposing": __v298 },
+    "__LVH_src_libs_dialog": { "confirm": __v299 },
+    "__LVH_src_libs_ecosystem_bridge_kit": { "readExamMockScores": __v300 },
+    "__LVH_src_libs_lv_en_wire": { "withPreMigrationSnapshot": __v301 },
+    "__LVH_src_libs_lv_notice_kit": { "lvSnapshotVault": __v302, "lvSurfaceStack": __v303 },
+    "__LVH_src_libs_notice": { "homeNotify": __v304, "lvBackup": __v305, "lvEcosystem": __v306, "lvLaunchpad": __v307, "lvNotify": __v308, "lvSurfaceStack": __v309, "lvTicker": __v310, "showMessage": __v311 },
+    "__LVH_src_panels_panel_session": { "panelSession": __v312 },
+    "__LVH_src_ui_icons": { "SIYUAN_NATIVE_ICON_MAP": __v313, "UI_ICON_PATHS": __v314, "uiIcon": __v315 },
 };
 
 export function installHomeChunkHost(target?: unknown): void {

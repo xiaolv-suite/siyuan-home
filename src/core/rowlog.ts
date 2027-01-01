@@ -10,6 +10,7 @@ import { loadDataSafe } from "./settings";
 import { scheduleHomeVaultBackup } from "./vault-trigger";
 import { beginPluginSelfWrite, endPluginSelfWrite } from "./self-write-guard";
 import { getBlockAttrs, getChildBlocks, hasCustomTransport, setBlockAttrs, sqlAll, updateBlock } from "./siyuan";
+import { isHostReadOnlyWriteBlocked } from "./siyuan-transport";
 
 export const ROWLOGS_NAME = "rowlogs.json";
 export const ROWLOGS_RETIREMENT_META_NAME = "rowlogs-retirement-meta.json";
@@ -348,7 +349,8 @@ export async function writeRowLogToEntityDoc(docId: string, log: RowLog): Promis
                 await updateBlock(rowLogBlock.id, wrapped, { retries: 0 });
             }
         }
-    } catch {
+    } catch (err) {
+        if (isHostReadOnlyWriteBlocked(err)) throw err;
         /* soft markdown projection sync */
     }
     return true;

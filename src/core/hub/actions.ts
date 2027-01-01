@@ -10,7 +10,7 @@
 import type { Plugin } from "siyuan";
 import type { Reminder } from "@/types";
 import { listNotebooks, renderLedgerAll, setCellResilient } from "../siyuan";
-import { post } from "../siyuan-transport";
+import { post, assertHostWritable, isHostReadOnlyWriteBlocked } from "../siyuan-transport";
 import { addDays, calculateNextRecurrenceDate, localDateKey, parseDate } from "./rule";
 import { findActiveMemoDuplicate } from "./dedupe";
 import { readMemoDedupeBackup, clearMemoDedupeBackup } from "./memo-dedupe-backup";
@@ -445,6 +445,7 @@ export async function ensureTodayDailyNoteForMemo(
     today = new Date(),
     knownEcosystemNotebookIds?: ReadonlySet<string>,
 ): Promise<{ docId: string; notebookId: string } | null> {
+    assertHostWritable("/api/filetree/createDailyNote");
     const trimmedPref = preferredNotebook?.trim() || "";
     const targetNotebook = trimmedPref || (await resolveOpenNotebookForMemo(undefined, knownEcosystemNotebookIds)) || "";
     if (!targetNotebook) return null;
@@ -456,6 +457,7 @@ export async function ensureTodayDailyNoteForMemo(
             const data = await post(endpoint, payload, { retries: 0 });
             return { code: 0, data };
         } catch (err) {
+            if (isHostReadOnlyWriteBlocked(err)) throw err;
             return {
                 code: err instanceof KernelError ? err.code : -1,
                 msg: err instanceof Error ? err.message : String(err),

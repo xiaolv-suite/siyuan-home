@@ -2,6 +2,7 @@
  * 思源内核 API 底层 HTTP 传输与请求控制引擎
  * 提供：超时控制、失败重试指数退避、幂等请求去重、最新版本获胜机制与鉴权状态广播
  */
+import { hostReadOnlyMessage, isHostReadOnly } from "@/libs/core/lv-host-readonly";
 
 /** fetchSyncPost 的结构化返回（避免测试环境加载 siyuan 包） */
 export interface IRawResponse {
@@ -50,6 +51,40 @@ const READ_RETRY_ENDPOINTS = new Set([
     "/api/asset/getOCRConfig",
     "/api/asset/getImageOCRText",
 ]);
+/**
+ * 宿主只读态下必须拦截的内核写端点（T-W3-13）。
+ * 集中收口在 request() 入口，统一覆盖 siyuan.ts 写封装、doc-sync / rowlog /
+ * entity-doc-binding / diary-envelope 以及各处动态 post；`plugin.saveData` 不经过内核 HTTP，不受影响。
+ */
+export const WRITE_ENDPOINTS: ReadonlySet<string> = new Set([
+    "/api/notebook/createNotebook",
+    "/api/filetree/createDocWithMd",
+    "/api/filetree/createDailyNote",
+    "/api/filetree/renameDoc",
+    "/api/filetree/removeDoc",
+    "/api/filetree/moveDocs",
+    "/api/attr/setBlockAttrs",
+    "/api/attr/batchSetBlockAttrs",
+    "/api/block/deleteBlock",
+    "/api/block/insertBlock",
+    "/api/block/prependBlock",
+    "/api/block/appendBlock",
+    "/api/block/updateBlock",
+    "/api/block/foldBlock",
+    "/api/block/unfoldBlock",
+    "/api/block/moveBlock",
+    "/api/file/putFile",
+    "/api/file/removeFile",
+    "/api/transactions",
+    "/api/av/addAttributeViewKey",
+    "/api/av/appendAttributeViewDetachedBlocksWithValues",
+    "/api/av/addAttributeViewBlocks",
+    "/api/av/removeAttributeViewBlocks",
+    "/api/av/batchReplaceAttributeViewBlocks",
+    "/api/av/setAttributeViewBlockAttr",
+    "/api/asset/upload",
+]);
+
 const MAX_RETRIES = 2;
 const SYNC_LOCK_RETRY_DELAYS_MS = [600, 1400] as const;
 const SYNC_LOCK_MSG_RE = /正在应用同步改动|处理或取消恢复结束后可继续编辑|applying\s*sync|sync\s*(?:lock|in\s*progress)/i;
@@ -292,6 +327,23 @@ export function isPermissionDenied(e: unknown): e is PermissionDeniedError {
     return e instanceof PermissionDeniedError;
 }
 
+/** 宿主处于只读/发布/非管理员态：写请求尚未离开客户端即被明确拦截，不产生未知写入结果。 */
+export class HostReadOnlyWriteBlockedError extends KernelError {
+    constructor(endpoint: string, message = hostReadOnlyMessage()) {
+        super(endpoint, -403, message);
+        this.name = "HostReadOnlyWriteBlockedError";
+    }
+}
+
+export function isHostReadOnlyWriteBlocked(e: unknown): e is HostReadOnlyWriteBlockedError {
+    return e instanceof HostReadOnlyWriteBlockedError;
+}
+
+/** 写入统一守卫：宿主只读态直接抛 HostReadOnlyWriteBlockedError（code -403，非鉴权/权限失败）。 */
+export function assertHostWritable(endpoint: string): void {
+    if (isHostReadOnly()) throw new HostReadOnlyWriteBlockedError(endpoint);
+}
+
 /** A write may have reached the kernel even though its response was lost. */
 export function isWriteResultUnknown(e: unknown): boolean {
     if (e instanceof RequestAbortedError) return e.mayHaveReachedServer;
@@ -376,6 +428,7 @@ function unwrapResponse<T>(endpoint: string, res: IRawResponse): T {
  * 最新请求获胜和鉴权失效通知。创建类写入不自动重放，避免未知结果时重复创建。
  */
 export async function request<T = any>(endpoint: string, payload: object, options: RequestOptions = {}): Promise<T> {
+    if (WRITE_ENDPOINTS.has(endpoint)) assertHostWritable(endpoint);
     const idempotencyKey = options.idempotencyKey?.trim();
     const payloadFingerprint = JSON.stringify(stableValue(payload));
     const canRetry = READ_RETRY_ENDPOINTS.has(endpoint);

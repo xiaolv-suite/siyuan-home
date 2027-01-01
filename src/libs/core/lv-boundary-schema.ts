@@ -5,8 +5,9 @@
  * 面向四类高风险 JSON 边界：跨插件配置（cross-plugin-config）、AI 返回（ai-response）、
  * 本地存储加载（storage-load）与导入文件（import-file）。能力刻意保持轻量：
  * - 声明式 schema 校验（string/number/boolean/array/object/enum/literal/union/unknown）；
- * - 可选顶层 `schemaVersion` 精确匹配；
- * - 解析/校验失败时可调用隔离回调，由调用方把原文转存 quarantine 备份（原件不丢、fail-closed）；
+ * - 可选顶层 `schemaVersion` 精确匹配；提供 `compatVersions` + `migrate(fromVersion, value)`
+ *   时按版本号逐级串行升级到 `expectedSchemaVersion`（未知/未来/无法迁移的版本一律 fail-closed）；
+ * - 解析/校验/迁移失败时可调用隔离回调，由调用方把原文转存 quarantine 备份（原件不丢、fail-closed）；
  * - 纯 TS、零 Node / DOM 依赖，可在插件前端、内核与单测中复用。
  */
 
@@ -102,8 +103,18 @@ export interface LvSchemaValidationResult<T = unknown> {
     issues: LvSchemaIssue[];
 }
 
-export type LvBoundaryFailureCode = "invalid-json" | "schema-mismatch" | "schema-version-mismatch";
+export type LvBoundaryFailureCode =
+    | "invalid-json"
+    | "schema-mismatch"
+    | "schema-version-mismatch"
+    | "schema-migration-failed";
 export type LvBoundaryResultCode = "ok" | "empty" | LvBoundaryFailureCode;
+
+/**
+ * 兼容读迁移函数：把 `fromVersion` 的已解析值升级为 `fromVersion + 1` 并返回新值（必须返回 object）。
+ * 解析器按版本号逐级调用，直到 `expectedSchemaVersion`。
+ */
+export type LvBoundaryMigrator = (fromVersion: number, value: unknown) => unknown;
 
 export interface LvBoundaryQuarantineInput {
     boundary: LvBoundaryKind;
@@ -123,6 +134,14 @@ export interface LvBoundaryParseOptions {
     source?: string;
     expectedSchemaVersion?: number;
     schemaVersionField?: string;
+    /**
+     * 可兼容读取并迁移到 `expectedSchemaVersion` 的旧版本列表（整数）。
+     * 实际版本低于期望版本且命中列表时，要求提供 `migrate` 并逐级串行升级；
+     * 未命中（未知版本）或高于期望（未来版本）一律 fail-closed 并隔离。
+     */
+    compatVersions?: readonly number[];
+    /** 将 `fromVersion` 的值升级为 `fromVersion + 1`；必须返回 object，否则 fail-closed。 */
+    migrate?: LvBoundaryMigrator;
     quarantine?: LvBoundaryQuarantine;
     maxDepth?: number;
 }
@@ -367,20 +386,10 @@ export function parseLvBoundaryJson<T = unknown>(
 
     if (options.expectedSchemaVersion !== undefined) {
         const field = options.schemaVersionField || "schemaVersion";
-        const versionIssue: LvSchemaIssue[] = [];
+        const expectedVersion = options.expectedSchemaVersion;
         if (!isPlainObject(parsed)) {
-            pushIssue(versionIssue, "$", `顶层应为 object 以读取 ${field}=${options.expectedSchemaVersion}`);
-        } else {
-            const actual = parsed[field];
-            if (actual !== options.expectedSchemaVersion) {
-                pushIssue(
-                    versionIssue,
-                    issuePath("$", field),
-                    `schemaVersion 不匹配：期望 ${options.expectedSchemaVersion}，实际 ${JSON.stringify(actual)}`,
-                );
-            }
-        }
-        if (versionIssue.length > 0) {
+            const versionIssue: LvSchemaIssue[] = [];
+            pushIssue(versionIssue, "$", `顶层应为 object 以读取 ${field}=${expectedVersion}`);
             return failure<T>(
                 "schema-version-mismatch",
                 versionIssue.map((item) => `${item.path} ${item.message}`).join("; "),
@@ -391,6 +400,87 @@ export function parseLvBoundaryJson<T = unknown>(
                 options.quarantine,
             );
         }
+        let parsedRecord: Record<string, unknown> = parsed;
+        const actual = parsedRecord[field];
+        if (actual !== expectedVersion) {
+            const mismatchIssue = (message: string): LvBoundaryParseResult<T> => {
+                const versionIssue: LvSchemaIssue[] = [];
+                pushIssue(versionIssue, issuePath("$", field), message);
+                return failure<T>(
+                    "schema-version-mismatch",
+                    versionIssue.map((item) => `${item.path} ${item.message}`).join("; "),
+                    versionIssue,
+                    rawText,
+                    boundary,
+                    source,
+                    options.quarantine,
+                );
+            };
+            const migrationFailure = (message: string): LvBoundaryParseResult<T> => {
+                const migrationIssues: LvSchemaIssue[] = [];
+                pushIssue(migrationIssues, issuePath("$", field), message);
+                return failure<T>(
+                    "schema-migration-failed",
+                    migrationIssues.map((item) => `${item.path} ${item.message}`).join("; "),
+                    migrationIssues,
+                    rawText,
+                    boundary,
+                    source,
+                    options.quarantine,
+                );
+            };
+            if (typeof actual !== "number" || !Number.isInteger(actual)) {
+                return mismatchIssue(`schemaVersion 不合法：期望整数 ${expectedVersion}，实际 ${JSON.stringify(actual)}`);
+            }
+            if (actual > expectedVersion) {
+                return mismatchIssue(
+                    `schemaVersion 高于当前支持版本（未来版本 fail-closed）：期望 ${expectedVersion}，实际 ${JSON.stringify(actual)}`,
+                );
+            }
+            const compatVersions = new Set<number>(
+                Array.isArray(options.compatVersions)
+                    ? options.compatVersions.filter((v): v is number => typeof v === "number" && Number.isInteger(v))
+                    : [],
+            );
+            if (!compatVersions.has(actual)) {
+                return mismatchIssue(
+                    `schemaVersion 不匹配且不在兼容版本列表：期望 ${expectedVersion}，实际 ${JSON.stringify(actual)}`,
+                );
+            }
+            if (typeof options.migrate !== "function") {
+                return migrationFailure(
+                    `schemaVersion ${actual} 在 compatVersions 中，但未提供 migrate(fromVersion, value)，拒绝读取`,
+                );
+            }
+            let currentVersion = actual;
+            let currentValue: unknown = parsedRecord;
+            while (currentVersion < expectedVersion) {
+                if (!compatVersions.has(currentVersion)) {
+                    return mismatchIssue(
+                        `schemaVersion 兼容链在 v${currentVersion} 中断（compatVersions 未覆盖该版本），拒绝读取`,
+                    );
+                }
+                let migrated: unknown;
+                try {
+                    migrated = options.migrate(currentVersion, currentValue);
+                } catch (error) {
+                    return migrationFailure(`schemaVersion v${currentVersion} 迁移失败：${errorMessage(error)}`);
+                }
+                if (!isPlainObject(migrated)) {
+                    return migrationFailure(`schemaVersion v${currentVersion} 迁移结果必须为 object`);
+                }
+                const nextVersion = currentVersion + 1;
+                try {
+                    migrated[field] = nextVersion;
+                } catch (error) {
+                    return migrationFailure(`schemaVersion v${currentVersion} 迁移结果无法写入版本号：${errorMessage(error)}`);
+                }
+                currentValue = migrated;
+                currentVersion = nextVersion;
+            }
+            parsedRecord = currentValue as Record<string, unknown>;
+        }
+        parsed = parsedRecord;
     }
 
     const validation = validateLvSchema<T>(parsed, options.schema, { maxDepth: options.maxDepth });

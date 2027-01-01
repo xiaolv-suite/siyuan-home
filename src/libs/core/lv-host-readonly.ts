@@ -2,9 +2,14 @@
 /**
  * 宿主只读态探测原语（T-W3-13）
  *
- * 统一覆盖思源插件可见的只读信号：`siyuan.isReadOnly` / 顶层 `isReadOnly` /
- * `siyuan.config.readonly` / `siyuan.isPublish`。任一为 true 即判定只读，供插件写按钮
- * 统一降级与提示，避免 8 仓各自拼装不一致的 readOnly 判断。
+ * 统一覆盖思源插件可见的只读信号：
+ * - `siyuan.isReadOnly` / 顶层 `isReadOnly`；
+ * - `siyuan.isPublish` / 顶层 `isPublish`（发布态只读）；
+ * - 顶层 `isAdmin === false` / `siyuan.isAdmin === false` / `siyuan.config.isAdmin === false`（非管理员降级）；
+ * - `siyuan.config.readonly` / `readOnly` / `isReadOnly`。
+ * 任一为 true（或 `isAdmin === false`）即判定只读，供插件写按钮统一降级与提示，
+ * 避免 8 仓各自拼装不一致的 readOnly 判断。注意仅显式 `false` 视为非管理员，
+ * 缺失/字符串等不可信值不会被误判为只读。
  *
  * 纯 TS、无 Node / DOM 依赖。
  */
@@ -12,13 +17,16 @@
 export interface LvHostReadOnlyProbe {
     isReadOnly?: unknown;
     isPublish?: unknown;
+    isAdmin?: unknown;
     siyuan?: {
         isReadOnly?: unknown;
         isPublish?: unknown;
+        isAdmin?: unknown;
         config?: {
             readonly?: unknown;
             readOnly?: unknown;
             isReadOnly?: unknown;
+            isAdmin?: unknown;
         };
     };
 }
@@ -33,11 +41,15 @@ export function isHostReadOnly(source?: unknown): boolean {
         const cfg = sy && typeof sy === "object" ? sy.config : undefined;
         return (
             host?.isReadOnly === true ||
+            host?.isPublish === true ||
+            host?.isAdmin === false ||
             sy?.isReadOnly === true ||
             sy?.isPublish === true ||
+            sy?.isAdmin === false ||
             cfg?.readonly === true ||
             cfg?.readOnly === true ||
-            cfg?.isReadOnly === true
+            cfg?.isReadOnly === true ||
+            cfg?.isAdmin === false
         );
     });
 }

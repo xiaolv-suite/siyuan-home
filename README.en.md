@@ -8,12 +8,12 @@
 
 **Private Family Archive · Member-Centric Perspective · Fact-Derived Expiry Reminders · Closed-Loop Action Workflow**
 
-**Current version: v2026.12.75** ｜ [📖 Official Docs](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [简体中文](./README.md) ｜ [Changelog](./CHANGELOG.md)
+**Current version: v2027.1.0** ｜ [📖 Official Docs](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [简体中文](./README.md) ｜ [Changelog](./CHANGELOG.md)
 
 **MCP Integration**: [Xiaolv SiYuan Suite — Unified 7-Plugin MCP Spec & Integration Guide](https://github.com/xiaolv-suite/xiaolv-ecosystem-workspace/blob/master/docs/MCP-GUIDE.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.75-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2027.1.0-blue)](./CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-2%2C622%20passed-brightgreen)](./CHANGELOG.md)
 [![SiYuan](https://img.shields.io/badge/SiYuan-%3E%3D%203.8.4-blue)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
@@ -31,18 +31,21 @@
 
 ---
 
-## 🚀 What's New in v2026.12.75 (B1 sync-safe unload flush and shared kit projection sync)
+## 🚀 What's New in v2027.1.0 (SQL no-LIMIT zeroing, host read-only guard and bounded-log adoption)
 
-> This 2026.12.75 unified release for Lv Home fixes B1 — sync-safe persistence only detached listeners and timers on `onunload`, dropping sync-start buffered values or pending coalesced writes; it now flushes pending saves before unloading and waits for completion. Shared kit projections are synced (`lv-sync-safe-persist` 60s watchdog and `disposeAsync`, `lv-batch-write` shared digest and fail-closed labels, `lv-http` error-body read under the same timeout window). This release-prep change touches version numbers and release docs only; lv-kit managed files, pins, tag, budget thresholds, user Markdown and desktop 1440×900 layout remain unchanged; tracked `package.zip.sha256` has been written back from the actual Release assets.
+> This 2027.1.0 unified release for Lv Home zeroes out SQL queries without LIMIT (historical daily-note lookups in the diary envelope now carry `LIMIT 64`, matching O6 strict by default), syncs the 2027.1.0 shared kit projections (T-W3-13 primitive hardening, B8 boundary schema fail-closed on unknown/future versions, kit #102 host-readonly close-out), and adopts the host read-only guard `isHostReadOnly` plus `bounded-log` limits (diary quarantine index 20 entries, check-in retry queue 200 entries, sync-reconcile diagnostics 20 entries). The `!important` ratchet baseline is synced (suite-wide 6,697/138). This release-prep change touches version numbers and release docs only; lv-kit managed files, pins, sidecar, tag, budget thresholds, user Markdown and desktop 1440×900 layout remain unchanged; tracked `package.zip.sha256` stays at the v2026.12.75 official sidecar until Linux Release writeback.
 
-- **B1 sync-safe unload flush (PR #153)**: `disposeSyncSafeSaves(plugin)` now returns `Promise<void>`; it detaches `sync-start`/`sync-end` listeners and rejects later writes, clears `syncing`, then flushes every store's pending value (including sync-start buffering and coalesce timers) via `disposeAsync()`. `onunload` is async and awaits the flush at the end of synchronous teardown; `uninstall` awaits `onunload`; regression coverage added in `tests/core/t-w2-12-sync-safe-save.test.ts`.
-- **Shared kit projection sync**: syncs `.lv-kit.lock.json` with `lv-sync-safe-persist.ts` (watchdog / `disposeAsync()` / `{flush:true}`), `lv-batch-write.ts` (reuses `stableHash`, i18n `labels`, fail-closed undo label validation and undo failure warning), and `lv-http.ts` (error-body read shares the timeout/abort signal).
-- **Local build (2027-01-01, Windows, v2026.12.75 release prep)**: `dist/index.js` 1,941,675 B (gzip 611,541 B; ratchet 656,642 B / hard 700,000 B), `dist/index.css` 424,436 B, `dist/kernel.js` 48,920 B, `dist/plugin.json` 2,893 B (version 2026.12.75), `package.zip` 2,082,265 B / SHA-256 `9328dda42c1a42466f88851a95a3c1c278cff7e259ce7cf8de9c44ab13153f45` (local Windows snapshot; `package.zip.sha256` has been written back from the actual Release assets; official assets follow GitHub Release `v2026.12.75`); `pnpm build` and `pnpm check:bundle` pass (611,541 ≤ 656,642).
-- **Verification**: `pnpm check` (metadata 2026.12.75), full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm verify:loader`, `pnpm smoke`, `pnpm test:ecosystem:reliability` and `node scripts/check-redlines.mjs` are verified by PR CI; artifact sizes/digests follow the actual `v2026.12.75` tag CI Release.
+- **SQL no-LIMIT zeroing (PR #157)**: the three historical daily-note attribute queries in `src/core/diary-envelope/events.ts` now append `LIMIT 64`, with regression assertions.
+- **Host read-only guard (PR #159)**: `siyuan-transport.ts` adds `WRITE_ENDPOINTS`, `HostReadOnlyWriteBlockedError` (code -403) and `assertHostWritable`, blocking write endpoints before any transport call; `siyuan.ts` / `siyuan-asset-ocr.ts` write wrappers are guarded while read endpoints and `plugin.saveData` are unaffected; doc-sync / rowlog / entity-doc-binding / diary-envelope / hub propagate an explicit blocked error; `study-write-guard.ts` defaults to `isHostReadOnly()`.
+- **Bounded logs (PR #159)**: `diary-quarantine.ts` index (20 entries, newest-first by `recordedAt`), `checkin-retry-queue.ts` queue (200 entries, oldest-first by `enqueuedAt`/`lastAttemptAt`, preserving `attempts`/`lastError`/`lastAttemptAt`) and `sync-reconcile-diagnostics.ts` in-memory queue (20 entries, oldest-first by `at`) all use `trimBoundedLogEntries`.
+- **2027.1.0 kit projections and redline baseline (PR #156/#158)**: syncs `lv-boundary-schema.ts` / `lv-bounded-log.ts` / `lv-host-readonly.ts` / `lv-window-bus.ts` / `ecosystem-bridge-kit.ts` and kit #102 close-out; `scripts/important-baseline.json` syncs suite-wide !important 6,697 / position:fixed 138.
+- **Local build (2027-01-01, Windows, v2027.1.0 release prep)**: `dist/index.js` 1,948,444 B (gzip 613,424 B; ratchet 656,642 B / hard 700,000 B), `dist/index.css` 424,436 B, `dist/kernel.js` 48,920 B, `dist/plugin.json` 2,891 B (version 2027.1.0), `package.zip` 2,084,409 B / SHA-256 `fb24e058b2841fa546d8eb4270248396f4a062c95aea1038844b7e49b9be8df9` (local Windows snapshot; tracked `package.zip.sha256` stays at the v2026.12.75 official sidecar until Linux Release writeback); `pnpm build` and `pnpm check:bundle` pass (613,424 ≤ 656,642).
+- **Verification**: `pnpm check` (metadata 2027.1.0), full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm verify:loader`, `pnpm smoke`, `pnpm test:ecosystem:reliability`, `node scripts/check-redlines.mjs`, `pnpm repro:audit` and PR CI; artifact sizes/digests follow the actual `v2027.1.0` tag CI Release.
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.75**: B1 sync-safe unload flush and shared kit projection sync (PR #153; `disposeAsync()` / `{flush:true}`, `lv-batch-write`, `lv-http`).
 - **v2026.12.74**: WP2 Stage B shared kit sync (`lv-ui` light muted contrast deepened, `lv-notice-kit` small font sizes unified to 12px) and whitelist close-out (PR #150, root PR #90/#91).
 - **v2026.12.72**: T-W2-16 fetch timeout/link hardening and shared `lv-ial`/`lv-http` (PR #141/#145), T-W2-12 sync-safe (PR #143), T-W2-17 shared `lv-pinyin`/`kernel-readonly` (PR #144/#147), T-W3-03 deterministic packaging (PR #146), T-W3-11 WP2 A-class cleanup (PR #142), T-W2-13 `{#each}` keys (PR #139) and T-W4-02 Stage B (PR #140); backfilled 2026.12.72 home-chunks revs.
 - **v2026.12.71**: W5-B3 P3-2a–2g sharedSlots migration (55 keys) and Stage B sync-kit (PR #136); backfilled 2026.12.71 home-chunks revs.

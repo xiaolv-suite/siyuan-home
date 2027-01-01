@@ -122,10 +122,8 @@ describe("Q-02 静态：小驴管家移动/窄屏字号与触控地板", () => {
     });
 
     it("src 全仓 SCSS/Svelte/TS 源文件不再写死 <12px 字号（含内联样式；TS 仅导出 HTML/共享 kit 白名单豁免）", () => {
-        // 仅以下 TS 类别允许保留既有 <12px（不属本仓写集）：6~8 仓同步的共享 kit（本仓不改 kit）。
-        const tsWhitelist = new Map<string, string>([
-            ["src/libs/lv-notice-kit.ts", "共享 lv-kit（8 仓同步；本仓不改 kit，另行在 kit 源治）"],
-        ]);
+        // 共享 lv-notice-kit.ts 已在 WP2 共享 kit PR #90 统一至 ≥12px，本仓 TS 白名单清空为 0。
+        const tsWhitelist = new Map<string, string>();
         const files: string[] = [];
         const walk = (dir: string) => {
             for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {

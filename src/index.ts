@@ -776,7 +776,7 @@ export default class LvHomePlugin extends Plugin {
         void this.mountSettingsDialog();
     }
 
-    onunload() {
+    async onunload(): Promise<void> {
         this.isUnloading = true;
         try { disposeWave4CanaryShim(); } catch { /* ignore */ }
         disposeHomeChunks();
@@ -797,8 +797,9 @@ export default class LvHomePlugin extends Plugin {
         this.launchpadScope?.dispose();
         this.launchpadScope = undefined;
         this.disposer.dispose();
-        /* T-W2-12：统一释放同步友好落盘监听与合并定时器（dispose 后不再写盘）。 */
-        disposeSyncSafeSaves(this);
+        /* T-W2-12 / B1：统一释放同步友好落盘监听并先冲刷未落盘暂存（await 放到本方法末尾，
+           保证前面的同步拆卸步骤即使宿主不等待 onunload 也先全部执行）。 */
+        const syncSafeDispose = disposeSyncSafeSaves(this);
         this.entrypointsController?.dispose();
         this.entrypointsController = undefined;
         this.authGuardController?.dispose();
@@ -810,10 +811,11 @@ export default class LvHomePlugin extends Plugin {
         disposeStudyExamBridge();
         this.hubListeners.clear();
         this.scanSeq++;
+        await syncSafeDispose;
     }
 
     async uninstall(): Promise<void> {
-        this.onunload();
+        await this.onunload();
         try {
             if (typeof localStorage !== "undefined") {
                 localStorage.removeItem("lv_home_device_id_v1");

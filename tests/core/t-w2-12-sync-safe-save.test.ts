@@ -129,6 +129,24 @@ describe("T-W2-12 小驴管家：settings / runtime 两条主路径接入 lvSync
         expect(writes).toHaveLength(1);
     });
 
+    it("B1 卸载回归：sync-start 期间保存后立即 dispose 先冲刷不丢数据，随后释放监听且不再写盘", async () => {
+        const plugin = makePlugin();
+        initSyncSafeSaves(plugin);
+        plugin.eventBus.emit("sync-start");
+        await saveSettings(plugin, { ...defaultSettings(), notifyHour: 12 });
+        expect(plugin.saveData).not.toHaveBeenCalled();
+
+        await disposeSyncSafeSaves(plugin);
+        expect(plugin.saveData).toHaveBeenCalledTimes(1);
+        expect(plugin.saveData.mock.calls[0][0]).toBe("settings.json");
+        expect(plugin.saveData.mock.calls[0][1].notifyHour).toBe(12);
+        expect(plugin.eventBus.count("sync-start")).toBe(0);
+        expect(plugin.eventBus.count("sync-end")).toBe(0);
+
+        await saveSettings(plugin, { ...defaultSettings(), notifyHour: 13 });
+        expect(plugin.saveData).toHaveBeenCalledTimes(1);
+    });
+
     it("dispose 后清理监听/定时器且不再写盘（含 pending 定时器与后续保存）", async () => {
         vi.useFakeTimers();
         try {
@@ -137,18 +155,28 @@ describe("T-W2-12 小驴管家：settings / runtime 两条主路径接入 lvSync
             plugin.eventBus.emit("sync-start");
             await saveSettings(plugin, { ...defaultSettings(), notifyHour: 10 });
             plugin.eventBus.emit("sync-end");
-            disposeSyncSafeSaves(plugin);
+            await disposeSyncSafeSaves(plugin);
             expect(plugin.eventBus.count("sync-start")).toBe(0);
             expect(plugin.eventBus.count("sync-end")).toBe(0);
+            expect(plugin.saveData).toHaveBeenCalledTimes(1);
+            expect(plugin.saveData.mock.calls[0][1].notifyHour).toBe(10);
 
             await vi.advanceTimersByTimeAsync(5000);
             await drainMicrotasks();
-            expect(plugin.saveData).not.toHaveBeenCalled();
+            expect(plugin.saveData).toHaveBeenCalledTimes(1);
 
             await saveSettings(plugin, { ...defaultSettings(), notifyHour: 11 });
-            expect(plugin.saveData).not.toHaveBeenCalled();
+            expect(plugin.saveData).toHaveBeenCalledTimes(1);
         } finally {
             vi.useRealTimers();
         }
+    });
+
+    it("onunload 生产接线：调用 disposeSyncSafeSaves 并等待冲刷", async () => {
+        const fs = await import("node:fs");
+        const path = await import("node:path");
+        const src = fs.readFileSync(path.resolve(process.cwd(), "src", "index.ts"), "utf8");
+        expect(src).toMatch(/const syncSafeDispose = disposeSyncSafeSaves\(this\);/);
+        expect(src).toMatch(/await syncSafeDispose;\s*\n\s*\}\s*\n\s*async uninstall\(\): Promise<void> \{\s*\n\s*await this\.onunload\(\);/);
     });
 });

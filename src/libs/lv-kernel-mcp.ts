@@ -8,6 +8,8 @@
 // 分发：由 packages/lv-kit 经 suite.mjs KIT_EXTRA_FILES 投射到各仓 src/libs/lv-kernel-mcp.ts，由各仓 kernel.ts 打包进 kernel.js。
 // 详细 API/示例见 packages/lv-kit/docs/lv-kernel-mcp.md。
 
+import { trimBoundedLogEntries } from "./core/lv-bounded-log";
+
 export interface McpEffectFlags {
     localRead?: boolean;
     localWrite?: boolean;
@@ -609,7 +611,11 @@ export function createKernelMcpRuntime(def: McpCapabilityDefinition): KernelMcpR
         if (code) entry.code = code;
         if (dryRun !== undefined) entry.dryRun = dryRun;
         auditLog.push(entry);
-        if (auditLog.length > auditLimit) auditLog.splice(0, auditLog.length - auditLimit);
+        // 原地回写保持数组引用；按 ts 排序保留最新 auditLimit 条（同 ts 稳定保留插入序）。
+        auditLog.splice(0, auditLog.length, ...trimBoundedLogEntries(auditLog, {
+            maxEntries: auditLimit,
+            timestampKeys: ["ts"],
+        }));
         if (typeof def.onAudit === "function") {
             try {
                 def.onAudit({ ...entry });

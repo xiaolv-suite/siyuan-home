@@ -20,6 +20,7 @@
  */
 
 import { LV_SHARED_SLOTS, peekSharedSlot, readLegacyOrSlot, writeSharedSlot } from "./core/lv-shared-slots";
+import { trimBoundedLogEntries } from "./core/lv-bounded-log";
 
 /* ========================================================================= */
 /* 1. 结果包装信封 (ActionResult Envelope)                                    */
@@ -1605,7 +1606,11 @@ function pushBridgeDiagnostic(entry: BridgeDiagnosticEntry): void {
         const ring = Array.isArray(existing) ? existing : [];
         ensureBridgeSlot(w, LV_SHARED_SLOTS.bridgeDiagnostics, "__LV_BRIDGE_DIAGNOSTICS__", ring);
         ring.push(entry);
-        if (ring.length > BRIDGE_DIAGNOSTIC_LIMIT) ring.splice(0, ring.length - BRIDGE_DIAGNOSTIC_LIMIT);
+        // 原地回写保持共享 slot 数组引用；按 at 排序保留最新上限条。
+        ring.splice(0, ring.length, ...trimBoundedLogEntries(ring, {
+            maxEntries: BRIDGE_DIAGNOSTIC_LIMIT,
+            timestampKeys: ["at"],
+        }));
     } catch { /* ignore */ }
     try {
         const EventCtor = typeof CustomEvent === "function" ? CustomEvent : null;

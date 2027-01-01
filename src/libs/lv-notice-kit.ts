@@ -2,6 +2,7 @@
 
 import { lvChunkRuntime } from "./lv-safe-mode";
 import { getLvSecretHostService } from "./lv-secret-host";
+import { isHostReadOnly } from "./core/lv-host-readonly";
 import { deleteSharedSlot, LV_SHARED_SLOTS, peekSharedSlot, readLegacyOrSlot, writeSharedSlot } from "./core/lv-shared-slots";
 const K = lvChunkRuntime;
 
@@ -3045,7 +3046,7 @@ async function persistSecretToSiyuanSlot(val: string): Promise<{ ok: boolean; re
     if (w && isFn(w.saveTier2SecretToHost)) {
         return w.saveTier2SecretToHost(trimmed);
     }
-    if (typeof fetch !== "function" || w?.siyuan?.isReadOnly === true || w?.isReadOnly === true || w?.isAdmin === false) {
+    if (typeof fetch !== "function" || isHostReadOnly(w ?? undefined)) {
         return Promise.resolve({ ok: false, reason: "readonly_or_no_fetch" });
     }
     const task = sharedSecretQueue.catch(() => {}).then(async () => {
@@ -7731,7 +7732,7 @@ export function isBlockOrProtyleReadOnly(blockID?: string, el?: HTMLElement | nu
     const c = getInitializedChunkSync(CK_BA);
     if (c?.isBlockOrProtyleReadOnly) return c.isBlockOrProtyleReadOnly(blockID, el);
     const w = getW() ? (getW() as any) : null;
-    return Boolean(w?.siyuan?.isReadOnly === true || w?.isReadOnly === true || w?.siyuan?.config?.readonly === true || w?.siyuan?.isPublish === true);
+    return isHostReadOnly(w ?? undefined);
 }
 
 export function isFlashcardBlockElement(el: HTMLElement | null | undefined): boolean {

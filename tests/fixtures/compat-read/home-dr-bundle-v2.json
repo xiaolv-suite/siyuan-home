@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 2,
+  "exportedAt": "2026-11-25T00:00:00.000Z",
+  "configuredSecretSlots": [
+    "lv_ai_secret_tier2_apikey"
+  ],
+  "pluginChecksums": {
+    "siyuan-home": "eeb5dd8d26bf595d352bc4d1416ffa5ac0cdbd7f1198dc29e7aaaad09c483d8e"
+  },
+  "refMapDigest": "da4a29cf66ee1d78d4a02a89ceeea6b3e01867b851c48637644aa888ea84d157",
+  "plugins": {
+    "siyuan-home": {
+      "settings": {
+        "enabledModules": [
+          "vehicles"
+        ],
+        "note": "task-list-template / risk-assessment-2025"
+      }
+    }
+  },
+  "bundleSha256": "7b1f41f1011173984ef405005d795c788167fe153f753dadd9fc9dd3216d5daa"
+}

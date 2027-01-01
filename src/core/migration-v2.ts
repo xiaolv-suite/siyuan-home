@@ -33,6 +33,8 @@ import {
 import type { HomeSettings } from "@/types";
 import type { RowLogs } from "./rowlog";
 import type { HubRuntime } from "./hub/runtime-types";
+import type { LvBoundaryQuarantine } from "@/libs/core/lv-boundary-schema";
+import { parseDrBundleCompat, parseMigrationManifestCompat } from "./compat-read-gate";
 
 export const MIGRATION_BATCH_SIZE = 50;
 export const DEFAULT_ROLLBACK_RETENTION_DAYS = 30;
@@ -403,6 +405,13 @@ export class MigrationStorageStore {
         this.cache.set(relPath, parsed);
         return { obj: parsed as T, raw, sha256: sha256Hex(raw) };
     }
+
+    /** 读取原始文本（兼容读门禁使用：不预先 JSON.parse，保留损坏原文以便隔离/报错） */
+    async getRawFresh(relPath: string): Promise<{ raw: string; sha256: string }> {
+        this.cache.delete(relPath);
+        const raw = await this.transport.getFileText(`${this.storagePrefix}/${relPath}`);
+        return { raw, sha256: sha256Hex(raw) };
+    }
 }
 
 async function existsIdempotencyBlock(
@@ -505,11 +514,14 @@ export async function runEightStateMigration(
 
     let manifest: MigrationManifest;
     try {
-        const fresh = await store.getJsonFresh<MigrationManifest>("migration-manifest.json");
-        if (!fresh.obj || typeof fresh.obj !== "object" || Array.isArray(fresh.obj)) {
-            throw new MigrationManifestError("migration-manifest.json is not a valid JSON object");
+        const fresh = await store.getRawFresh("migration-manifest.json");
+        const gated = parseMigrationManifestCompat(fresh.raw, { source: "migration-manifest.json" });
+        if (!gated.ok || !gated.value) {
+            throw new MigrationManifestError(
+                `migration-manifest.json rejected [${gated.code}]: ${gated.error}`,
+            );
         }
-        manifest = fresh.obj;
+        manifest = gated.value;
     } catch (err) {
         if (!isConfirmedFileNotFoundError(err)) {
             throw err instanceof MigrationManifestError
@@ -821,11 +833,14 @@ export async function rollbackFromMigration(
 
     let manifest: MigrationManifest;
     try {
-        const freshManifest = await store.getJsonFresh<MigrationManifest>("migration-manifest.json");
-        if (!freshManifest.obj || typeof freshManifest.obj !== "object" || Array.isArray(freshManifest.obj)) {
-            throw new RollbackFailClosedError("Invalid migration-manifest.json format");
+        const freshRaw = await store.getRawFresh("migration-manifest.json");
+        const gated = parseMigrationManifestCompat(freshRaw.raw, { source: "migration-manifest.json" });
+        if (!gated.ok || !gated.value) {
+            throw new RollbackFailClosedError(
+                `Invalid migration-manifest.json format [${gated.code}]: ${gated.error}`,
+            );
         }
-        manifest = freshManifest.obj;
+        manifest = gated.value;
     } catch (err) {
         if (err instanceof RollbackFailClosedError) throw err;
         throw new RollbackFailClosedError(`Missing or unreadable migration-manifest.json: ${(err as Error).message}`);
@@ -1277,26 +1292,18 @@ export async function exportDrBundleV2(
     return { bundle, bundleJson };
 }
 
-export function verifyDrBundleV2(rawJsonString: string): DrBundleV2 {
-    let parsed: Record<string, unknown>;
-    try {
-        parsed = JSON.parse(rawJsonString) as Record<string, unknown>;
-    } catch (err) {
-        throw new DrFailClosedError(`Invalid DR JSON: ${(err as Error).message}`);
+export function verifyDrBundleV2(
+    rawJsonString: string,
+    options?: { quarantine?: LvBoundaryQuarantine },
+): DrBundleV2 {
+    const gated = parseDrBundleCompat(rawJsonString, {
+        source: "xiaolv-dr-bundle-v2.json",
+        quarantine: options?.quarantine,
+    });
+    if (!gated.ok || !gated.value) {
+        throw new DrFailClosedError(`DR bundle rejected [${gated.code}]: ${gated.error}`);
     }
-    if (!parsed || typeof parsed !== "object" || parsed.schemaVersion !== DR_BUNDLE_SCHEMA_VERSION) {
-        throw new DrFailClosedError("Unsupported or invalid DR bundle v2");
-    }
-    if (
-        typeof parsed.bundleSha256 !== "string" ||
-        !parsed.pluginChecksums ||
-        typeof parsed.pluginChecksums !== "object" ||
-        !parsed.plugins ||
-        typeof parsed.plugins !== "object" ||
-        !Array.isArray(parsed.configuredSecretSlots)
-    ) {
-        throw new DrFailClosedError("Missing required DR bundle v2 fields");
-    }
+    const parsed = gated.value as unknown as Record<string, unknown>;
     const { bundleSha256, ...coreWithoutSha } = parsed;
     const expectedOrderCore = {
         schemaVersion: coreWithoutSha.schemaVersion,

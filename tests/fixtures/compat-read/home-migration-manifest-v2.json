@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 2,
+  "state": "COMMITTED_SCHEMA_V2",
+  "lockOwnerDeviceId": null,
+  "lockOwnerToken": null,
+  "lockLeaseExpiresAt": 0,
+  "cursor": 2,
+  "pendingCursor": null,
+  "migratedBlockIds": {
+    "legacy-d9442a10bf692eca": "20261124160000-c66aaaf",
+    "legacy-a04bb2f73a56eeec": "20261124160000-3ca4503"
+  },
+  "migratedBlockHashes": {
+    "legacy-d9442a10bf692eca": "845dc6bf645819a14688dc86ad1a64c2a47d9e0bc094d8d2ff4dcbf08e8a20b7",
+    "legacy-a04bb2f73a56eeec": "8de5d6c0e1c47ba13e2d51dd293939faba9aec066915f93cf5050c65abc7ab9e"
+  },
+  "checksums": {
+    "rowlogs.json.migrated.bak": "be17e8fa2ada5fa08a8f47c6a9551be92fa1f63500e6d76c563d02761d11e9c1"
+  },
+  "expectedTotals": {
+    "count": 2,
+    "totalAmount": 520
+  },
+  "committedByDeviceId": "devA",
+  "committedAt": "2026-11-25T00:00:00.000Z"
+}

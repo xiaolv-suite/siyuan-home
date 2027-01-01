@@ -12,11 +12,11 @@
   "repos": {
     "siyuan-lv-cards": { "important": 669, "positionFixed": 23, "fixed": 23 },
     "siyuan-exam": { "important": 690, "positionFixed": 32, "fixed": 32 },
-    "siyuan-glean": { "important": 1459, "positionFixed": 17, "fixed": 17 },
+    "siyuan-glean": { "important": 1455, "positionFixed": 17, "fixed": 17 },
     "siyuan-home": { "important": 585, "positionFixed": 10, "fixed": 10 },
     "siyuan-checkin": { "important": 1177, "positionFixed": 10, "fixed": 10 },
     "xiaolv-common": { "important": 805, "positionFixed": 8, "fixed": 8 },
-    "siyuan-contacts": { "important": 696, "positionFixed": 19, "fixed": 19 },
+    "siyuan-contacts": { "important": 664, "positionFixed": 18, "fixed": 18 },
     "siyuan-speed-switch": { "important": 652, "positionFixed": 20, "fixed": 20 }
   }
 }

@@ -3,8 +3,8 @@
   "metric": "node:zlib gzipSync(dist/index.js, { level: 6 }).length",
   "hardMaxBytes": 700000,
   "warnAtBytes": 660000,
-  "ratchetBaselineBytes": 643767,
+  "ratchetBaselineBytes": 613424,
   "ratchetMaxGrowthPercent": 2,
   "policy": "基线只能在发布时由维护者手动下调（node scripts/check-bundle-budget.mjs --update-baseline）；CI 只读，绝不自动抬高。",
-  "updatedAt": "2026-12-13"
+  "updatedAt": "2027-01-02"
 }

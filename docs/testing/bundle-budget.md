@@ -1,9 +1,10 @@
-# 单文件 bundle 体积预算（2026-12-13 修订）
+# 单文件 bundle 体积预算（2026-12-13 制定 / 2027-01-02 基线收紧）
 
 > 决策记录：把 `index.js` gzip 门禁从 **430,080 B（420 KiB）** 调整为
 > **700,000 B 硬失败 / 660,000 B 告警 / 相对发布基线 +2% ratchet**。
 > 执行器：`scripts/check-bundle-budget.mjs`；配置：`bundle-budget.json`。
 > CI（`.github/workflows/ci.yml`）与 release（`.github/workflows/release.yml`）共用同一脚本。
+> 2027-01-02：按 v2027.1.0 实测（613,424 B）将基线由 643,767 B 只降收紧为 613,424 B（2% 有效上限 625,692 B），hard/warn 阈值不变。
 
 ## 1. 为什么改
 
@@ -23,9 +24,9 @@
 |---|---|---|
 | 硬失败 `hardMaxBytes` | 700,000 B | 超即 `exit 1` |
 | 告警 `warnAtBytes` | 660,000 B | 打印 `::warning::`，不失败 |
-| ratchet | 基线 643,767 B × 1.02 = 656,642 B | 超即 `exit 1` |
+| ratchet | 基线 613,424 B × 1.02 = 625,692 B | 超即 `exit 1` |
 
-有效上限 = `min(hardMaxBytes, ratchetLimit)`。当前产物（639,148 B）PASS，距 ratchet 上限余 17,494 B。
+有效上限 = `min(hardMaxBytes, ratchetLimit)`。当前产物（613,455 B）PASS，距 ratchet 上限余 12,237 B。
 
 ## 3. baseline 规则
 

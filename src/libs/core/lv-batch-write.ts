@@ -8,7 +8,10 @@
  * 3. 执行失败直接抛出、不注册撤销；撤销失败走 `onUndoError`，不产生未处理拒绝。
  *
  * 纯 TS、零 Node / DOM 依赖，`notify` 以结构化接口注入，避免 core 反向依赖 lv-notice-kit。
+ * 稳定摘要复用 `lv-sync-safe-persist` 的 `stableHash`，不再维护重复算法。
  */
+
+import { stableHash } from "./lv-sync-safe-persist";
 
 export interface LvBatchWriteItem {
     id: string;
@@ -50,9 +53,19 @@ export interface LvBatchWriteExecution<TResult> extends LvBatchWriteContext {
     result: TResult;
 }
 
+export interface LvBatchWriteLabels {
+    /** 未显式传 actionLabel 时注入的动作文案（由调用方按 i18n 提供；不再硬编码中文默认值）。 */
+    actionLabel?: string;
+    /** 未显式传 undoLabel 时注入的撤销按钮文案（由调用方按 i18n 提供；不再硬编码中文默认值）。 */
+    undoLabel?: string;
+}
+
 export interface LvRunBatchWriteOptions<TResult = void> {
     title: string;
+    /** 动作文案；缺省时取 labels.actionLabel，两者都缺则 fail-closed 抛 TypeError。 */
     actionLabel?: string;
+    /** 可注入的默认文案（i18n）；已显式传入 actionLabel/undoLabel 时以显式值为准。 */
+    labels?: LvBatchWriteLabels;
     items: readonly LvBatchWriteItem[];
     execute: (context: LvBatchWriteContext) => TResult | Promise<TResult>;
     undo?: (context: LvBatchWriteExecution<TResult>) => void | Promise<void>;
@@ -97,27 +110,18 @@ function normalizeItems(items: readonly LvBatchWriteItem[]): LvBatchWritePreview
 }
 
 function stableDigest(input: unknown): string {
-    const text = JSON.stringify(input);
-    let h1 = 0x811c9dc5;
-    let h2 = 0x9747b28c;
-    for (let i = 0; i < text.length; i += 1) {
-        const code = text.charCodeAt(i);
-        h1 ^= code;
-        h1 = Math.imul(h1, 0x01000193) >>> 0;
-        h2 ^= code + ((i * 31) & 0xff);
-        h2 = Math.imul(h2, 0x85ebca6b) >>> 0;
-    }
-    return `${(h1 >>> 0).toString(16).padStart(8, "0")}${(h2 >>> 0).toString(16).padStart(8, "0")}`;
+    return stableHash(input);
 }
 
 export function createLvBatchWritePreview(input: {
     title: string;
     actionLabel?: string;
+    labels?: Pick<LvBatchWriteLabels, "actionLabel">;
     items: readonly LvBatchWriteItem[];
 }): LvBatchWritePreview {
     if (!input || typeof input !== "object") throw new TypeError("lv-batch-write: preview input is required");
     const title = normalizeText(input.title, "title");
-    const actionLabel = input.actionLabel === undefined ? "批量写入" : normalizeText(input.actionLabel, "actionLabel");
+    const actionLabel = normalizeText(input.actionLabel ?? input.labels?.actionLabel, "actionLabel");
     const items = normalizeItems(input.items);
     const head = items.slice(0, 3).map((item) => item.label).join("、");
     const more = items.length > 3 ? ` 等 ${items.length} 项` : "";
@@ -142,16 +146,32 @@ export async function runLvBatchWrite<TResult = void>(
     const preview = createLvBatchWritePreview({
         title: options.title,
         actionLabel: options.actionLabel,
+        labels: options.labels,
         items: options.items,
     });
     const items = preview.items;
+    const undo = options.undo;
+    const notify = options.notify;
+    const willRegisterUndo = typeof undo === "function" && Boolean(notify) && typeof notify?.undo === "function";
+    // 在 execute 之前完成撤销文案校验，避免批写已生效后才因缺少文案失败。
+    const undoLabel = willRegisterUndo
+        ? normalizeText(options.undoLabel ?? options.labels?.undoLabel, "undoLabel")
+        : undefined;
     const result = await options.execute({ preview, items });
 
     let undoNoticeId = "";
     let canUndo = false;
-    const undo = options.undo;
-    const notify = options.notify;
-    if (typeof undo === "function" && notify && typeof notify.undo === "function") {
+    if (willRegisterUndo && undoLabel) {
+        const reportUndoError = (error: unknown) => {
+            if (typeof options.onUndoError === "function") {
+                options.onUndoError(error);
+                return;
+            }
+            try {
+                // 缺省 at least console.warn，不再静默吞掉撤销/通知失败。
+                console.warn("[lv-batch-write] undo failed:", error);
+            } catch { /* ignore */ }
+        };
         const message = options.undoMessage
             ? normalizeText(options.undoMessage, "undoMessage")
             : `${preview.actionLabel}「${preview.title}」已完成 ${preview.count} 项`;
@@ -159,22 +179,22 @@ export async function runLvBatchWrite<TResult = void>(
             ? Math.floor(options.undoDurationMs as number)
             : 6000;
         try {
-            undoNoticeId = notify.undo({
+            undoNoticeId = notify!.undo({
                 ...(options.source ? { source: options.source } : {}),
                 message,
-                undoLabel: options.undoLabel ? normalizeText(options.undoLabel, "undoLabel") : "撤销",
+                undoLabel,
                 duration,
                 onUndo: async () => {
                     try {
                         await undo({ preview, items, result });
                     } catch (error) {
-                        options.onUndoError?.(error);
+                        reportUndoError(error);
                     }
                 },
             });
             canUndo = typeof undoNoticeId === "string" && undoNoticeId.length > 0;
         } catch (error) {
-            options.onUndoError?.(error);
+            reportUndoError(error);
         }
     }
     return { preview, result, undoNoticeId, canUndo };

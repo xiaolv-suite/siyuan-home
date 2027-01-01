@@ -45,11 +45,24 @@ export interface LvSyncSafePersistOptions<T> {
     eventTarget?: LvSyncSafeEventTarget | null;
     /** sync-end 后合并写盘延迟，默认 2500ms（2–3s 窗口） */
     coalesceMs?: number;
+    /**
+     * 可选看门狗：sync-start 后超过该毫秒数仍未收到 sync-end，自动触发 handleSyncEnd() 恢复落盘。
+     * 默认 DEFAULT_MAX_SYNCING_MS（60000ms）；传 0 或 Infinity 关闭。
+     */
+    maxSyncingMs?: number;
     setTimer?: (fn: () => void, ms: number) => unknown;
     clearTimer?: (handle: unknown) => void;
     now?: () => number;
     onWrite?: (value: T, meta: { hash: string; coalesced: boolean }) => void;
     onError?: (error: unknown, value: T) => void;
+}
+
+/** sync 看门狗默认阈值：60s 未收到 sync-end 即自动恢复（避免 sync-end 丢失后写入永久滞留内存）。 */
+export const DEFAULT_MAX_SYNCING_MS = 60_000;
+
+export interface LvSyncSafePersistDisposeOptions {
+    /** true：卸载前先清 syncing 并冲刷未落盘变更，返回 Promise；默认 false 保持旧的直接释放语义。 */
+    flush?: boolean;
 }
 
 export interface LvSyncSafePersist<T> {
@@ -61,7 +74,14 @@ export interface LvSyncSafePersist<T> {
     isSyncing(): boolean;
     hasPending(): boolean;
     lastHash(): string | null;
-    dispose(): void;
+    /**
+     * 释放事件监听与定时器。
+     * - 不传 / {flush:false}：保持旧行为，直接丢弃未落盘暂存；
+     * - {flush:true}：等价于 disposeAsync()，先清 syncing 再冲刷，成败都释放资源。
+     */
+    dispose(options?: LvSyncSafePersistDisposeOptions): void | Promise<LvSyncSafePersistResult>;
+    /** 卸载前异步冲刷：先清 syncing 标记并 flush()，成功或失败都会释放监听/定时器并清空 pending。 */
+    disposeAsync(): Promise<LvSyncSafePersistResult>;
 }
 
 function canonicalize(value: unknown, stack: Set<object>): string {
@@ -124,12 +144,22 @@ function normalizeDelay(raw: unknown, fallback = 2500): number {
     return Math.round(n);
 }
 
+function normalizeMaxSyncingMs(raw: unknown, fallback = DEFAULT_MAX_SYNCING_MS): number {
+    if (raw === undefined) return fallback;
+    if (raw === Infinity) return 0;
+    const n = Number(raw);
+    if (Number.isNaN(n)) return fallback;
+    if (!Number.isFinite(n) || n <= 0) return 0;
+    return Math.round(n);
+}
+
 export function lvSyncSafePersist<T>(options: LvSyncSafePersistOptions<T>): LvSyncSafePersist<T> {
     if (!options || typeof options.write !== "function") {
         throw new TypeError("lvSyncSafePersist: options.write must be a function");
     }
     const write = options.write;
     const coalesceMs = normalizeDelay(options.coalesceMs, 2500);
+    const maxSyncingMs = normalizeMaxSyncingMs(options.maxSyncingMs, DEFAULT_MAX_SYNCING_MS);
     const setTimer = options.setTimer || ((fn: () => void, ms: number) => setTimeout(fn, ms));
     const clearTimer = options.clearTimer || ((handle: unknown) => {
         const clear = clearTimeout as unknown as (h: unknown) => void;
@@ -137,12 +167,15 @@ export function lvSyncSafePersist<T>(options: LvSyncSafePersistOptions<T>): LvSy
     });
 
     let disposed = false;
+    let closing = false;
     let syncing = false;
     let lastPersistedHash: string | null = null;
     let pending: { value: T; hash: string } | null = null;
     let pendingUpdates = 0;
     let coalesceTimer: unknown = null;
+    let watchdogTimer: unknown = null;
     let inFlight: Promise<LvSyncSafePersistResult> | null = null;
+    let closingPromise: Promise<LvSyncSafePersistResult> | null = null;
 
     const makeResult = (
         wrote: boolean,
@@ -157,6 +190,13 @@ export function lvSyncSafePersist<T>(options: LvSyncSafePersistOptions<T>): LvSy
         if (coalesceTimer !== null) {
             try { clearTimer(coalesceTimer); } catch { /* ignore */ }
             coalesceTimer = null;
+        }
+    };
+
+    const clearWatchdogTimer = () => {
+        if (watchdogTimer !== null) {
+            try { clearTimer(watchdogTimer); } catch { /* ignore */ }
+            watchdogTimer = null;
         }
     };
 
@@ -216,7 +256,7 @@ export function lvSyncSafePersist<T>(options: LvSyncSafePersistOptions<T>): LvSy
     };
 
     const save = async (value: T): Promise<LvSyncSafePersistResult> => {
-        if (disposed) return makeResult(false, false, false, false, "", "disposed");
+        if (disposed || closing) return makeResult(false, false, false, false, "", "disposed");
         const hash = stableHash(value);
         if (syncing) {
             if (!pending && lastPersistedHash === hash) {
@@ -242,23 +282,18 @@ export function lvSyncSafePersist<T>(options: LvSyncSafePersistOptions<T>): LvSy
     };
 
     const scheduleCoalescedFlush = () => {
-        if (disposed || syncing || coalesceTimer !== null) return;
+        if (disposed || closing || syncing || coalesceTimer !== null) return;
         if (!pending || pending.hash === lastPersistedHash) return;
         coalesceTimer = setTimer(() => {
             coalesceTimer = null;
-            if (disposed || syncing || !pending) return;
+            if (disposed || closing || syncing || !pending) return;
             void flush().catch(() => { /* error propagates through save/flush call or onError */ });
         }, coalesceMs);
     };
 
-    const handleSyncStart = () => {
-        if (disposed) return;
-        syncing = true;
-        clearCoalesceTimer();
-    };
-
     const handleSyncEnd = () => {
-        if (disposed) return;
+        if (disposed || closing) return;
+        clearWatchdogTimer();
         syncing = false;
         if (pending && pending.hash === lastPersistedHash) {
             pending = null;
@@ -267,6 +302,23 @@ export function lvSyncSafePersist<T>(options: LvSyncSafePersistOptions<T>): LvSy
             return;
         }
         scheduleCoalescedFlush();
+    };
+
+    const armWatchdogTimer = () => {
+        clearWatchdogTimer();
+        if (disposed || closing || !syncing || maxSyncingMs <= 0) return;
+        watchdogTimer = setTimer(() => {
+            watchdogTimer = null;
+            if (disposed || closing || !syncing) return;
+            handleSyncEnd();
+        }, maxSyncingMs);
+    };
+
+    const handleSyncStart = () => {
+        if (disposed || closing) return;
+        syncing = true;
+        clearCoalesceTimer();
+        armWatchdogTimer();
     };
 
     const markPersisted = (value: T) => {
@@ -299,6 +351,54 @@ export function lvSyncSafePersist<T>(options: LvSyncSafePersistOptions<T>): LvSy
         }
     }
 
+    const releaseResources = () => {
+        if (disposed) return;
+        disposed = true;
+        closing = false;
+        syncing = false;
+        clearCoalesceTimer();
+        clearWatchdogTimer();
+        pending = null;
+        pendingUpdates = 0;
+        if (target && typeof target.removeEventListener === "function") {
+            for (const name of startEvents) {
+                try { target.removeEventListener(name, onStart); } catch { /* ignore */ }
+            }
+            for (const name of endEvents) {
+                try { target.removeEventListener(name, onEnd); } catch { /* ignore */ }
+            }
+        }
+    };
+
+    const disposeAsync = (): Promise<LvSyncSafePersistResult> => {
+        if (disposed) {
+            return Promise.resolve(makeResult(false, false, false, false, pending?.hash || lastPersistedHash || "", "disposed"));
+        }
+        if (closingPromise) return closingPromise;
+        closing = true;
+        syncing = false;
+        clearCoalesceTimer();
+        clearWatchdogTimer();
+        const drain = (async (): Promise<LvSyncSafePersistResult> => {
+            try {
+                const result = await flush();
+                releaseResources();
+                return result;
+            } catch (error) {
+                releaseResources();
+                throw error;
+            }
+        })();
+        closingPromise = drain;
+        return drain;
+    };
+
+    const dispose = (disposeOptions?: LvSyncSafePersistDisposeOptions): void | Promise<LvSyncSafePersistResult> => {
+        if (disposeOptions && disposeOptions.flush === true) return disposeAsync();
+        releaseResources();
+        return undefined;
+    };
+
     return {
         save,
         flush,
@@ -308,22 +408,8 @@ export function lvSyncSafePersist<T>(options: LvSyncSafePersistOptions<T>): LvSy
         isSyncing: () => syncing,
         hasPending: () => pending !== null,
         lastHash: () => lastPersistedHash,
-        dispose: () => {
-            if (disposed) return;
-            disposed = true;
-            syncing = false;
-            clearCoalesceTimer();
-            pending = null;
-            pendingUpdates = 0;
-            if (target && typeof target.removeEventListener === "function") {
-                for (const name of startEvents) {
-                    try { target.removeEventListener(name, onStart); } catch { /* ignore */ }
-                }
-                for (const name of endEvents) {
-                    try { target.removeEventListener(name, onEnd); } catch { /* ignore */ }
-                }
-            }
-        },
+        dispose,
+        disposeAsync,
     };
 }
 

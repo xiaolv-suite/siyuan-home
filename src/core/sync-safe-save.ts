@@ -7,7 +7,7 @@
  * - 通过 plugin.eventBus 适配器监听 `sync-start` / `sync-end`（每个 plugin 只订阅一次，
  *   同步开始后新建的 key 也会立即进入同步暂存态）；
  * - 写入前稳定摘要短路（同内容 0 写盘），`sync-end` 后默认 2500ms 合并写一次；
- * - `onunload` 调 `disposeSyncSafeSaves(plugin)` 释放监听与定时器，dispose 后不再写盘。
+ * - `onunload` 调 `disposeSyncSafeSaves(plugin)` 先冲刷未落盘暂存，再释放监听与定时器，dispose 后不再写盘。
  */
 
 import {
@@ -28,6 +28,7 @@ interface SyncSafeBucket {
 
 const buckets = new WeakMap<object, SyncSafeBucket>();
 const disposedPlugins = new WeakSet<object>();
+const disposePromises = new WeakMap<object, Promise<void>>();
 
 function getBucket(plugin: object): SyncSafeBucket {
     let bucket = buckets.get(plugin);
@@ -67,6 +68,7 @@ function getBucket(plugin: object): SyncSafeBucket {
 /** onload 早期调用：立即挂上 eventBus 的 sync-start/sync-end 监听（避免首次写盘前漏事件）。 */
 export function initSyncSafeSaves(plugin: object): void {
     disposedPlugins.delete(plugin);
+    disposePromises.delete(plugin);
     getBucket(plugin);
 }
 
@@ -99,15 +101,31 @@ export function isSyncSafeSaving(plugin: object): boolean {
     return buckets.get(plugin)?.syncing === true;
 }
 
-/** 插件卸载时统一释放：解绑 eventBus 监听、清理合并定时器并丢弃未落盘暂存。 */
-export function disposeSyncSafeSaves(plugin: object): void {
+/**
+ * 插件卸载时统一释放（B1）：先解绑 eventBus 监听并拒绝后续写盘，
+ * 再清 syncing 标记并冲刷各 store 未落盘暂存（含 sync-start 期间暂存与待合并定时器），
+ * 无论写盘成败都释放资源；返回 Promise 供 onunload 在有界拆除预算内等待。
+ */
+export function disposeSyncSafeSaves(plugin: object): Promise<void> {
     disposedPlugins.add(plugin);
+    const pendingDispose = disposePromises.get(plugin);
+    if (pendingDispose) return pendingDispose;
     const bucket = buckets.get(plugin);
-    if (!bucket) return;
+    if (!bucket) return Promise.resolve();
     buckets.delete(plugin);
     bucket.detach?.();
     bucket.detach = null;
-    for (const store of bucket.stores.values()) store.dispose();
-    bucket.stores.clear();
     bucket.syncing = false;
+    const stores = [...bucket.stores.values()];
+    bucket.stores.clear();
+    const promise = Promise.all(stores.map((store) => {
+        try {
+            const task = store.disposeAsync();
+            return task && typeof task.then === "function" ? task.catch(() => undefined) : Promise.resolve();
+        } catch {
+            return Promise.resolve();
+        }
+    })).then(() => undefined);
+    disposePromises.set(plugin, promise);
+    return promise;
 }

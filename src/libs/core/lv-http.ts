@@ -243,8 +243,11 @@ export async function fetchWithTimeout<T>(
         if (options.throwOnHttpError && !response.ok) {
             let body: string | undefined;
             try {
-                body = await response.clone().text();
-            } catch {
+                // 错误体读取与响应读取共用同一超时/外部 signal 窗口：超时/取消必须中断 body 读取，
+                // 不能因响应已返回而绕过 timeoutMs；仅 clone 不可用等同步能力缺失才降级为无 body。
+                body = await raceWithSignal(response.clone().text(), linked.signal);
+            } catch (bodyError) {
+                if (linked.signal.aborted) throw bodyError;
                 /* 某些 mock/宿主 Response 不支持 clone：保留无 body 的错误 */
             }
             throw new LvFetchHttpError(url || response.url || "", response.status, response.statusText, body);

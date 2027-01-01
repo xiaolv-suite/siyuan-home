@@ -8,12 +8,12 @@
 
 **Private Family Archive · Member-Centric Perspective · Fact-Derived Expiry Reminders · Closed-Loop Action Workflow**
 
-**Current version: v2026.12.74** ｜ [📖 Official Docs](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [简体中文](./README.md) ｜ [Changelog](./CHANGELOG.md)
+**Current version: v2026.12.75** ｜ [📖 Official Docs](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [简体中文](./README.md) ｜ [Changelog](./CHANGELOG.md)
 
 **MCP Integration**: [Xiaolv SiYuan Suite — Unified 7-Plugin MCP Spec & Integration Guide](https://github.com/xiaolv-suite/xiaolv-ecosystem-workspace/blob/master/docs/MCP-GUIDE.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.74-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.75-blue)](./CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-2%2C622%20passed-brightgreen)](./CHANGELOG.md)
 [![SiYuan](https://img.shields.io/badge/SiYuan-%3E%3D%203.8.4-blue)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
@@ -31,18 +31,19 @@
 
 ---
 
-## 🚀 What's New in v2026.12.74 (WP2 Stage B shared kit sync and whitelist close-out)
+## 🚀 What's New in v2026.12.75 (B1 sync-safe unload flush and shared kit projection sync)
 
-> This 2026.12.74 unified release for Lv Home completes the WP2 Stage B shared kit sync (PR #150, root kit PR #90) — `lv-ui` light muted contrast is deepened to `#26262eb0` (dark `#ececf3a8`) and `lv-notice-kit` small font sizes are unified to 12px — and the root `wp2-whitelist` PR #91 cleanup down to 4 approved exceptions (`raikiri-font-2xs-badge`, `common-favorite-star-icon`, `cards-topic203-budget-pill`, `cards-topic203-budget-select`), with 0 failures / 0 unused across all 8 repos' `wp2-gates`. This release-prep change touches version numbers and release docs only; lv-kit managed files, pins, sidecar, tag, budget thresholds, user Markdown and desktop 1440×900 layout remain unchanged.
+> This 2026.12.75 unified release for Lv Home fixes B1 — sync-safe persistence only detached listeners and timers on `onunload`, dropping sync-start buffered values or pending coalesced writes; it now flushes pending saves before unloading and waits for completion. Shared kit projections are synced (`lv-sync-safe-persist` 60s watchdog and `disposeAsync`, `lv-batch-write` shared digest and fail-closed labels, `lv-http` error-body read under the same timeout window). This release-prep change touches version numbers and release docs only; lv-kit managed files, pins, sidecar, tag, budget thresholds, user Markdown and desktop 1440×900 layout remain unchanged.
 
-- **WP2 Stage B shared kit sync (PR #150, root kit PR #90)**: syncs `.lv-kit.lock.json`, `src/libs/lv-notice-kit.ts`, `src/libs/ui/lv-ui.css` / `src/libs/ui/lv-ui.ts`; `lv-ui` light muted text is deepened to `#26262eb0` (dark `#ececf3a8`) and all small font sizes in `lv-notice-kit` are unified to 12px (including the top-bar entry moon `lv-entry-moon` and mobile font-floor assertions).
-- **WP2 whitelist close-out (root PR #91)**: whitelist trimmed to 4 approved exceptions; all 8 repos' `wp2-gates` report 0 failures / 0 unused, with zero regressions in static projection, style tests, bundle budget, real-browser checkin UI and 8-repo fixture baselines.
-- **Local build (2027-01-01, Windows, v2026.12.74 release prep)**: `dist/index.js` 1,940,736 B (gzip 611,231 B; ratchet 656,642 B / hard 700,000 B), `dist/index.css` 424,436 B, `dist/kernel.js` 48,920 B, `dist/plugin.json` 2,893 B (version 2026.12.74), `package.zip` 2,082,019 B / SHA-256 `c30424a658ec6c5b0dc2bbc5a63a9268523c0a9917ce6b7ac5c58d47c57978f3` (local Windows snapshot; `package.zip.sha256` has been written back from the actual Release assets; official assets follow GitHub Release `v2026.12.74`); `pnpm build` passes.
-- **Verification**: `pnpm check` (metadata 2026.12.74), full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm verify:loader`, `pnpm smoke`, `pnpm test:ecosystem:reliability` and `node scripts/check-redlines.mjs` are verified by PR CI; artifact sizes/digests follow the actual `v2026.12.74` tag CI Release.
+- **B1 sync-safe unload flush (PR #153)**: `disposeSyncSafeSaves(plugin)` now returns `Promise<void>`; it detaches `sync-start`/`sync-end` listeners and rejects later writes, clears `syncing`, then flushes every store's pending value (including sync-start buffering and coalesce timers) via `disposeAsync()`. `onunload` is async and awaits the flush at the end of synchronous teardown; `uninstall` awaits `onunload`; regression coverage added in `tests/core/t-w2-12-sync-safe-save.test.ts`.
+- **Shared kit projection sync**: syncs `.lv-kit.lock.json` with `lv-sync-safe-persist.ts` (watchdog / `disposeAsync()` / `{flush:true}`), `lv-batch-write.ts` (reuses `stableHash`, i18n `labels`, fail-closed undo label validation and undo failure warning), and `lv-http.ts` (error-body read shares the timeout/abort signal).
+- **Local build (2027-01-01, Windows, v2026.12.75 release prep)**: `dist/index.js` 1,941,675 B (gzip 611,541 B; ratchet 656,642 B / hard 700,000 B), `dist/index.css` 424,436 B, `dist/kernel.js` 48,920 B, `dist/plugin.json` 2,893 B (version 2026.12.75), `package.zip` 2,082,265 B / SHA-256 `9328dda42c1a42466f88851a95a3c1c278cff7e259ce7cf8de9c44ab13153f45` (local Windows snapshot; tracked `package.zip.sha256` stays at the v2026.12.74 official sidecar until Linux Release writeback); `pnpm build` and `pnpm check:bundle` pass (611,541 ≤ 656,642).
+- **Verification**: `pnpm check` (metadata 2026.12.75), full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm verify:loader`, `pnpm smoke`, `pnpm test:ecosystem:reliability` and `node scripts/check-redlines.mjs` are verified by PR CI; artifact sizes/digests follow the actual `v2026.12.75` tag CI Release.
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.74**: WP2 Stage B shared kit sync (`lv-ui` light muted contrast deepened, `lv-notice-kit` small font sizes unified to 12px) and whitelist close-out (PR #150, root PR #90/#91).
 - **v2026.12.72**: T-W2-16 fetch timeout/link hardening and shared `lv-ial`/`lv-http` (PR #141/#145), T-W2-12 sync-safe (PR #143), T-W2-17 shared `lv-pinyin`/`kernel-readonly` (PR #144/#147), T-W3-03 deterministic packaging (PR #146), T-W3-11 WP2 A-class cleanup (PR #142), T-W2-13 `{#each}` keys (PR #139) and T-W4-02 Stage B (PR #140); backfilled 2026.12.72 home-chunks revs.
 - **v2026.12.71**: W5-B3 P3-2a–2g sharedSlots migration (55 keys) and Stage B sync-kit (PR #136); backfilled 2026.12.71 home-chunks revs.
 - **v2026.12.70**: compass-daily chunk, P2 wave-4 six keys into sharedSlots, P3-0 dead cleanup and Stage B sync-kit (PR #133); backfilled 2026.12.70 home-chunks revs.

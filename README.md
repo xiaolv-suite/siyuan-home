@@ -34,8 +34,8 @@
 
 - **WP2 Stage B 共享 kit 同步（PR #150，根仓 kit PR #90）**：同步 `.lv-kit.lock.json`、`src/libs/lv-notice-kit.ts`、`src/libs/ui/lv-ui.css` / `src/libs/ui/lv-ui.ts`；`lv-ui` 浅色 muted 文本加深到 `#26262eb0`（深色 `#ececf3a8`），`lv-notice-kit` 全部小字号统一 12px（含顶栏入口月亮 `lv-entry-moon` 与移动字号断言适配）。
 - **WP2 白名单收口（根仓 PR #91）**：白名单清到剩 4 条已批准例外；8 仓 `wp2-gates` 0 failures / 0 unused，静态投影/样式/预算/打卡真 UI 与 8 仓夹具验证均 0 回归。
-- **本地构建（2027-01-01，Windows，v2026.12.74 发版准备）**：`dist/index.js` 1,940,736 B（gzip 611,231 B，ratchet 656,642 B / hard 700,000 B）、`dist/index.css` 424,436 B、`dist/kernel.js` 48,920 B、`dist/plugin.json` 2,893 B（version 2026.12.74）、`package.zip` 2,082,019 B / SHA-256 `c30424a658ec6c5b0dc2bbc5a63a9268523c0a9917ce6b7ac5c58d47c57978f3`（本地 Windows 快照留档；tracked `package.zip.sha256` 保持 v2026.12.72 官方 sidecar 等 Linux Release 回写）；`pnpm build` PASS。
-- **验证口径**：`pnpm check`（metadata 2026.12.74）、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm verify:loader`、`pnpm smoke`、`pnpm test:ecosystem:reliability` 与 `node scripts/check-redlines.mjs` 由 PR CI 复核；制品体积与散列以 `v2026.12.74` tag CI Release 实际资产为准（本轮不改预算 JSON、基线或 sidecar，不预写未发布散列）。
+- **本地构建（2027-01-01，Windows，v2026.12.74 发版准备）**：`dist/index.js` 1,940,736 B（gzip 611,231 B，ratchet 656,642 B / hard 700,000 B）、`dist/index.css` 424,436 B、`dist/kernel.js` 48,920 B、`dist/plugin.json` 2,893 B（version 2026.12.74）、`package.zip` 2,082,019 B / SHA-256 `c30424a658ec6c5b0dc2bbc5a63a9268523c0a9917ce6b7ac5c58d47c57978f3`（本地 Windows 快照留档；`package.zip.sha256` 已按 Release 实际资产回写；正式资产以 GitHub Release `v2026.12.74` 为准）；`pnpm build` PASS。
+- **验证口径**：`pnpm check`（metadata 2026.12.74）、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm verify:loader`、`pnpm smoke`、`pnpm test:ecosystem:reliability` 与 `node scripts/check-redlines.mjs` 由 PR CI 复核；制品体积与散列以 `v2026.12.74` tag CI Release 实际资产为准。
 
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>

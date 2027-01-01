@@ -1,13 +1,14 @@
 # v2026.12.74 · 小驴管家：WP2 共享 kit lv-ui 浅色 muted 对比度加深与 notice-kit 小字号统一 12px（发版说明草稿）
 
-> **说明（2027-01-01）**：本节为 v2026.12.74 发版准备记录（待合并、待打标发布；发布资产与回执待 tag CI 后回填）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.72 及更早发布记录保留在下文。
+> **说明（2027-01-01）**：本节为 v2026.12.74 发布记录（已发布 GitHub Release，release id `506137876`，published `2027-01-01T04:50:54Z`）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.72 及更早发布记录保留在下文。
 
 ## 本版摘要
 
 - **WP2 Stage B 共享 kit 同步（PR #150，根仓 kit PR #90）**：`sync-kit --emit-lock` 同步 `.lv-kit.lock.json`、`lv-notice-kit.ts`、`ui/lv-ui.css` / `ui/lv-ui.ts`；`lv-ui` 浅色 muted 文本加深到 `#26262eb0`（深色 `#ececf3a8`），`lv-notice-kit` 小字号统一 12px（含顶栏入口月亮 `lv-entry-moon` 与移动字号断言适配）。
 - **WP2 白名单收口（根仓 PR #91）**：`wp2-whitelist` 清到剩 4 条已批准例外（`raikiri-font-2xs-badge`、`common-favorite-star-icon`、`cards-topic203-budget-pill`、`cards-topic203-budget-select`）；8 仓 `wp2-gates` 0 failures / 0 unused；静态投影、样式测试、预算门禁与 8 仓夹具/真 UI 基线对比 0 回归。
-- **实测体积（本地 Windows 快照，2027-01-01）**：`dist/index.js` 1,940,736 B raw / 611,231 B gzip（ratchet 656,642 B / hard 700,000 B）；`dist/index.css` 424,436 B；`dist/kernel.js` 48,920 B；`dist/plugin.json` 2,893 B（version 2026.12.74）；`package.zip` 2,082,019 B / SHA-256 `c30424a658ec6c5b0dc2bbc5a63a9268523c0a9917ce6b7ac5c58d47c57978f3`（本地快照留档，tracked `package.zip.sha256` 保持 v2026.12.72 官方 sidecar 等 Linux Release 回写）。
-- **边界**：不改 lv-kit 托管文件、pins、sidecar、tag、预算阈值、用户 Markdown 与桌面 1440×900 布局；发布资产与验证以 PR CI 及 `v2026.12.74` tag CI Release 为准。
+- **实测体积（本地 Windows 快照，2027-01-01）**：`dist/index.js` 1,940,736 B raw / 611,231 B gzip（ratchet 656,642 B / hard 700,000 B）；`dist/index.css` 424,436 B；`dist/kernel.js` 48,920 B；`dist/plugin.json` 2,893 B（version 2026.12.74）；`package.zip` 2,082,019 B / SHA-256 `c30424a658ec6c5b0dc2bbc5a63a9268523c0a9917ce6b7ac5c58d47c57978f3`（本地快照留档，`package.zip.sha256` 已按 Release 实际资产回写）。
+- **发布资产**：GitHub Release `v2026.12.74`（release id `506137876`，published `2027-01-01T04:50:54Z`）Linux CI `package.zip` **2,082,024 B** / SHA-256 `e3e81e1e62af6acc656ea4662fd0fd4cc6f72a9f7c87e46c18502d8f1826d935`（本地 Windows 快照 2,082,019 B / SHA-256 `c30424a658ec6c5b0dc2bbc5a63a9268523c0a9917ce6b7ac5c58d47c57978f3`，字节数差 5 B、散列不同，以 Release 为准）；`package.zip.sha256` 78 B / asset digest `e094f05815d2a8de47524a9274d59b851aeab265a0f619f4514c22fa3f41f1b5`，已按 Release 实际资产回写；`release-provenance.json` 8,539 B / SHA-256 `a0e415dfe0e6d8cde632dc2cc03d670fcc34cc97300ff4520d766877ea2914af`；Release 另附 `index.css` 424,436 B / digest `0ec9013f1819744e31cff65a4309d06ff186b8b5043047ab12fe3535593da3c5`、`index.js` 1,940,736 B / digest `d3a9e936a0e196dd018c2230ad7611a2853021af095cbc5f4dc8fceb468245af`、`plugin.json` 2,893 B / digest `50fbc0856df58f94d4b22516783e819583568267b8679cf703caac1cdf6ec637`。
+- **边界**：不改 lv-kit 托管文件、pins、tag、预算阈值、用户 Markdown 与桌面 1440×900 布局；发布资产与验证以 PR CI 及 `v2026.12.74` tag CI Release 为准。
 
 # v2026.12.72 · 小驴管家：超时/外链与共享原语、sync-safe、确定性打包与 WP2 A 类收口（发版说明草稿）
 

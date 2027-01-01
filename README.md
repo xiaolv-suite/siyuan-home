@@ -8,12 +8,12 @@
 
 家庭私有资料沉淀 · 成员中心视角 · 客观规则衍生提醒 · 闭环业务办理
 
-**当前版本：v2026.12.74** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
+**当前版本：v2026.12.75** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
 
 **MCP 接入**：[小驴生态 7 仓 MCP 统一规范与双语接入指南](https://github.com/xiaolv-suite/xiaolv-ecosystem-workspace/blob/master/docs/MCP-GUIDE.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2026.12.74-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2026.12.75-blue)](./CHANGELOG.md)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/官网文档-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License: MIT](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -28,18 +28,19 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.74 · WP2 Stage B 共享 kit 同步与白名单收口）
+## 🚀 本次更新要点（v2026.12.75 · B1 sync-safe 卸载冲刷与共享 kit 投影同步）
 
-> 本版为 2026.12.74 统一发版之管家仓：完成 WP2 Stage B 共享 kit 同步（PR #150，根仓 kit PR #90）——`lv-ui` 浅色 muted 对比度加深（`#26262eb0`，深色 `#ececf3a8`），`lv-notice-kit` 小字号统一 12px；根仓 `wp2-whitelist` PR #91 清理到剩 4 条已批准例外（`raikiri-font-2xs-badge`、`common-favorite-star-icon`、`cards-topic203-budget-pill`、`cards-topic203-budget-select`），8 仓 `wp2-gates` 0 failures / 0 unused。本次升版准备不改 lv-kit 托管文件、pins、sidecar、tag、预算阈值、用户 Markdown 与桌面 1440×900 布局。
+> 本版为 2026.12.75 统一发版之管家仓：修复 B1——sync-safe 落盘在 `onunload` 时只释放监听与定时器，会丢弃 sync-start 暂存或待合并写入；现改为卸载前先冲刷未落盘暂存并等待完成。同步共享 kit 投影（`lv-sync-safe-persist` 60s 看门狗与 `disposeAsync`、`lv-batch-write` 摘要复用与文案 fail-closed、`lv-http` 错误体读取同超时窗口）。本次升版准备不改 lv-kit 托管文件、pins、sidecar、tag、预算阈值、用户 Markdown 与桌面 1440×900 布局。
 
-- **WP2 Stage B 共享 kit 同步（PR #150，根仓 kit PR #90）**：同步 `.lv-kit.lock.json`、`src/libs/lv-notice-kit.ts`、`src/libs/ui/lv-ui.css` / `src/libs/ui/lv-ui.ts`；`lv-ui` 浅色 muted 文本加深到 `#26262eb0`（深色 `#ececf3a8`），`lv-notice-kit` 全部小字号统一 12px（含顶栏入口月亮 `lv-entry-moon` 与移动字号断言适配）。
-- **WP2 白名单收口（根仓 PR #91）**：白名单清到剩 4 条已批准例外；8 仓 `wp2-gates` 0 failures / 0 unused，静态投影/样式/预算/打卡真 UI 与 8 仓夹具验证均 0 回归。
-- **本地构建（2027-01-01，Windows，v2026.12.74 发版准备）**：`dist/index.js` 1,940,736 B（gzip 611,231 B，ratchet 656,642 B / hard 700,000 B）、`dist/index.css` 424,436 B、`dist/kernel.js` 48,920 B、`dist/plugin.json` 2,893 B（version 2026.12.74）、`package.zip` 2,082,019 B / SHA-256 `c30424a658ec6c5b0dc2bbc5a63a9268523c0a9917ce6b7ac5c58d47c57978f3`（本地 Windows 快照留档；`package.zip.sha256` 已按 Release 实际资产回写；正式资产以 GitHub Release `v2026.12.74` 为准）；`pnpm build` PASS。
-- **验证口径**：`pnpm check`（metadata 2026.12.74）、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm verify:loader`、`pnpm smoke`、`pnpm test:ecosystem:reliability` 与 `node scripts/check-redlines.mjs` 由 PR CI 复核；制品体积与散列以 `v2026.12.74` tag CI Release 实际资产为准。
+- **B1 sync-safe 卸载冲刷（PR #153）**：`disposeSyncSafeSaves(plugin)` 返回 `Promise<void>`，先解绑 `sync-start`/`sync-end` 监听并拒绝后续写盘，再清 `syncing` 并冲刷各 store 未落盘暂存（含 sync-start 暂存与待合并定时器）；`onunload` 改为 async 并在同步拆卸末尾 `await` 冲刷，`uninstall` 等待 `onunload`；新增卸载冲刷回归测试。
+- **共享 kit 投影同步**：同步 `.lv-kit.lock.json` 与 `lv-sync-safe-persist.ts`（看门狗 / `disposeAsync()` / `{flush:true}`）、`lv-batch-write.ts`（复用 `stableHash`、i18n `labels`、撤销文案 fail-closed 与失败告警）、`lv-http.ts`（错误体读取走同一超时/取消 signal）。
+- **本地构建（2027-01-01，Windows，v2026.12.75 发版准备）**：`dist/index.js` 1,941,675 B（gzip 611,541 B，ratchet 656,642 B / hard 700,000 B）、`dist/index.css` 424,436 B、`dist/kernel.js` 48,920 B、`dist/plugin.json` 2,893 B（version 2026.12.75）、`package.zip` 2,082,265 B / SHA-256 `9328dda42c1a42466f88851a95a3c1c278cff7e259ce7cf8de9c44ab13153f45`（本地 Windows 快照留档；tracked `package.zip.sha256` 保持 v2026.12.74 官方 sidecar 等 Linux Release 回写）；`pnpm build` PASS、`pnpm check:bundle` PASS（611,541 ≤ 656,642）。
+- **验证口径**：`pnpm check`（metadata 2026.12.75）、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm verify:loader`、`pnpm smoke`、`pnpm test:ecosystem:reliability` 与 `node scripts/check-redlines.mjs` 由 PR CI 复核；制品体积与散列以 `v2026.12.75` tag CI Release 实际资产为准。
 
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
 
+- **v2026.12.74**：WP2 Stage B 共享 kit 同步（`lv-ui` 浅色 muted 对比度加深、`lv-notice-kit` 小字号统一 12px）与白名单收口（PR #150、根仓 PR #90/#91）。
 - **v2026.12.72**：T-W2-16 fetch 超时/外链安全与共享 `lv-ial`/`lv-http`（#141/#145）、T-W2-12 sync-safe（#143）、T-W2-17 共享 `lv-pinyin`/`kernel-readonly`（#144/#147）、T-W3-03 确定性打包（#146）、T-W3-11 WP2 A 类收口（#142）、T-W2-13 `{#each}` key（#139）与 T-W4-02 Stage B（#140）；回填 2026.12.72 home-chunks rev。
 - **v2026.12.71**：W5-B3 P3-2a–2g sharedSlots 迁移（55 键）与 Stage B sync-kit（PR #136）；回填 2026.12.71 home-chunks rev。
 - **v2026.12.70**：compass-daily 分包、P2 第四波 6 键迁入 sharedSlots、P3-0 死清理与 Stage B sync-kit（PR #133）；回填 2026.12.70 home-chunks rev。

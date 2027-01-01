@@ -1,3 +1,15 @@
+## v2026.12.75 - 2027-01-01
+
+### 2026.12.75 管家：B1 sync-safe 卸载前冲刷落盘 + 共享 kit 投影同步
+
+> 承接 `v2026.12.74`。本版为 v2026.12.75 统一发版之管家仓：修复 B1——sync-safe 落盘在 `onunload` 时只释放监听与定时器，会丢弃 sync-start 期间暂存或待合并写入；现改为先解绑监听并拒绝后续写盘，再冲刷未落盘暂存并等待完成。同步共享 kit 投影（`lv-sync-safe-persist` 增加 sync 看门狗、`disposeAsync()` / `{flush:true}`；`lv-batch-write` 复用 `stableHash`、i18n 文案注入与撤销文案 fail-closed；`lv-http` 错误体读取纳入同一超时/取消窗口）。本次升版准备 PR 只改版本号与发版文档，不改 lv-kit 托管文件、pins、sidecar、tag、预算阈值、用户 Markdown 与桌面 1440×900 布局。
+
+- **B1 sync-safe 卸载冲刷（PR #153）**：`src/core/sync-safe-save.ts` 的 `disposeSyncSafeSaves(plugin)` 改为返回 `Promise<void>`，先标记 disposed、detach `sync-start`/`sync-end` 监听并清 `syncing`，再对每个 store 调 `disposeAsync()` 冲刷未落盘暂存（含 sync-start 暂存与待合并定时器）；无论写盘成败都释放资源，重复 dispose 复用同一 Promise；`src/index.ts` 的 `onunload` 改为 async 并在同步拆卸步骤末尾 `await` 冲刷，`uninstall` 等待 `onunload`；`tests/core/t-w2-12-sync-safe-save.test.ts` 增加卸载冲刷回归。
+- **共享 kit 投影同步**：同步 `.lv-kit.lock.json` 与 `src/libs/core/lv-sync-safe-persist.ts`（`DEFAULT_MAX_SYNCING_MS=60s` 看门狗、`disposeAsync()` / `{flush:true}`、`closing` 期间拒写）、`lv-batch-write.ts`（复用 `stableHash`、`labels` i18n 注入、执行前校验撤销文案、撤销失败缺省 `console.warn`）、`lv-http.ts`（`throwOnHttpError` 错误体读取走同一超时/取消 signal）。
+- **版本与文档**：`package.json`、`plugin.json`、`src/core/ecosystem-integration.ts` / `launchpad-controller.ts` / `vault-adapter.ts` 版本回退常量、`scripts/home-chunks.manifest.json`、`src/core/home-chunks/chunk-revs.generated.ts`、中英文 README、`CHANGELOG.md`、`docs/CURRENT-STATUS.md`、`release-notes-draft.md` 与新增 `docs/releases/release-notes-2026.12.75.md` / `docs/v2026.12.75-change-log.md` 同步 `2026.12.75`；README 仅最新 `v2026.12.75` 直显，旧版保留在折叠区。
+- **本地构建（2027-01-01，Windows，v2026.12.75 发版准备）**：`dist/index.js` 1,941,675 B（gzip 611,541 B，ratchet 656,642 B / hard 700,000 B）、`dist/index.css` 424,436 B、`dist/kernel.js` 48,920 B、`dist/plugin.json` 2,893 B（version 2026.12.75）、`package.zip` 2,082,265 B / SHA-256 `9328dda42c1a42466f88851a95a3c1c278cff7e259ce7cf8de9c44ab13153f45`（本地 Windows 快照留档；tracked `package.zip.sha256` 保持 v2026.12.74 官方 sidecar 等 Linux Release 回写）；`pnpm build` PASS、`pnpm check:bundle` PASS（611,541 ≤ 656,642）。
+- **验证口径**：`pnpm check`（metadata 2026.12.75）、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm verify:loader`、`pnpm smoke`、`pnpm test:ecosystem:reliability` 与 `node scripts/check-redlines.mjs` 由 PR CI 复核；发布资产以 `v2026.12.75` tag CI Release 实际资产为准（不改预算 JSON 或基线；tracked `package.zip.sha256` 等 Linux Release 回写）。
+
 ## v2026.12.74 - 2027-01-01
 
 ### 2026.12.74 管家：WP2 Stage B 共享 kit 同步（lv-ui 浅色 muted 对比度加深 + notice-kit 小字号统一 12px）与白名单收口到 4 条

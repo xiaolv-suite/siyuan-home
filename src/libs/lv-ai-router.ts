@@ -13,6 +13,7 @@
  */
 
 import { getLvSecretHostService } from "./lv-secret-host";
+import { isHostReadOnly } from "./core/lv-host-readonly";
 import { LV_SHARED_SLOTS, readLegacyOrSlot, writeSharedSlot } from "./core/lv-shared-slots";
 
 /* ========================================================================= */
@@ -1585,11 +1586,7 @@ export async function saveTier2SecretToHost(
 ): Promise<{ ok: boolean; reason?: string; readOnlyFallback?: boolean }> {
     const trimmed = typeof value === "string" ? value.trim() : "";
     const w = typeof window !== "undefined" ? (window as any) : (typeof globalThis !== "undefined" ? (globalThis as any) : null);
-    const isReadOnly =
-        w?.siyuan?.isReadOnly === true ||
-        w?.isReadOnly === true ||
-        w?.isAdmin === false;
-    if (isReadOnly) {
+    if (isHostReadOnly(w ?? undefined)) {
         return { ok: false, readOnlyFallback: true, reason: "readonly_or_non_admin" };
     }
     const fetchImpl = getSafeFetch(fetchFunc);

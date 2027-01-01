@@ -8,6 +8,7 @@
  * - 写失败时明确返回 reason/readOnlyFallback；绝不写回 localStorage/配置 JSON。
  */
 
+import { isHostReadOnly } from "./core/lv-host-readonly";
 import { LV_SHARED_SLOTS, deleteSharedSlot, peekSharedSlot, readLegacyOrSlot, writeSharedSlot } from "./core/lv-shared-slots";
 
 export const LV_SECRET_HOST_PROTOCOL = "lv-secret-host/v1";
@@ -166,11 +167,7 @@ function resolveFetch(options?: { fetch?: typeof fetch }): typeof fetch | null {
 
 function detectHostReadOnly(): boolean {
     try {
-        const w = getGlobalWindow();
-        const sy = w?.siyuan;
-        if (!sy) return false;
-        if (sy.isReadOnly === true) return true;
-        if (sy.config && (sy.config.isAdmin === false || sy.config.readonly === true || sy.config.isReadOnly === true)) return true;
+        return isHostReadOnly(getGlobalWindow() ?? undefined);
     } catch { /* ignore */ }
     return false;
 }

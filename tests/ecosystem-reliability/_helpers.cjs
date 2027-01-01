@@ -178,7 +178,7 @@ function load(name, window = {}, extra = {}) {
         return mod.exports;
     };
     context.require = (id) => {
-        if (id.startsWith('.') && /(?:^|\/)lv-shared-slots(?:\.ts)?$/.test(id)) {
+        if (id.startsWith('.') && /(?:^|\/)lv-(?:shared-slots|host-readonly)(?:\.ts)?$/.test(id)) {
             return loadSandboxTsModule(path.resolve(path.dirname(file), id));
         }
         if (extraRequire) return extraRequire(id);

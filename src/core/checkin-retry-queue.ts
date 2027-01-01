@@ -6,6 +6,7 @@
  * 并支持显式 flush / 成功联动时顺带重放 / 指数退避定时重试。
  */
 import { loadDataSafe } from "./settings";
+import { trimBoundedLogEntries } from "@/libs/core/lv-bounded-log";
 
 export const CHECKIN_RETRY_QUEUE_NAME = "checkin-event-retry-queue.json";
 
@@ -37,8 +38,18 @@ export interface CheckinRetryFlushResult {
 }
 
 const MAX_QUEUE_EVENTS = 200;
+const QUEUE_TIMESTAMP_KEYS = ["enqueuedAt", "lastAttemptAt"] as const;
 const RETRY_INITIAL_DELAY_MS = 4000;
 const RETRY_MAX_DELAY_MS = 60000;
+
+/** 统一按入队时间保留最新 MAX_QUEUE_EVENTS 条（旧→新），不改变事件字段与重试恢复依据。 */
+function trimCheckinRetryQueue(events: readonly QueuedCheckinEvent[]): QueuedCheckinEvent[] {
+    return trimBoundedLogEntries(events, {
+        maxEntries: MAX_QUEUE_EVENTS,
+        order: "oldest-first",
+        timestampKeys: QUEUE_TIMESTAMP_KEYS,
+    });
+}
 
 function queueKeyOf(event: Pick<CheckinEventPayload, "itemId" | "externalRef">): string {
     return `${event.itemId}\u0000${event.externalRef}`;
@@ -83,7 +94,7 @@ export async function loadCheckinRetryQueue(plugin: any): Promise<QueuedCheckinE
             seen.add(key);
             events.push(event);
         }
-        return events;
+        return trimCheckinRetryQueue(events);
     } catch {
         return [];
     }
@@ -91,7 +102,7 @@ export async function loadCheckinRetryQueue(plugin: any): Promise<QueuedCheckinE
 
 async function saveCheckinRetryQueue(plugin: any, events: QueuedCheckinEvent[]): Promise<boolean> {
     if (typeof plugin?.saveData !== "function") return false;
-    const payload: StoredQueue = { version: 1, events };
+    const payload: StoredQueue = { version: 1, events: trimCheckinRetryQueue(events) };
     try {
         await plugin.saveData(CHECKIN_RETRY_QUEUE_NAME, payload);
         return true;
@@ -146,9 +157,7 @@ export async function enqueueCheckinEvent(plugin: any, event: CheckinEventPayloa
         const events = await loadCheckinRetryQueue(plugin);
         const key = queueKeyOf(normalized);
         if (events.some((e) => queueKeyOf(e) === key)) return true;
-        events.push(normalized);
-        while (events.length > MAX_QUEUE_EVENTS) events.shift();
-        return await saveCheckinRetryQueue(plugin, events);
+        return await saveCheckinRetryQueue(plugin, trimCheckinRetryQueue([...events, normalized]));
     });
 }
 
@@ -233,8 +242,9 @@ export function flushCheckinRetryQueue(plugin: any): Promise<CheckinRetryFlushRe
                     next.push(item); // 并发新入队 / 非本次快照项：原样保留
                 }
             }
-            const saved = await saveCheckinRetryQueue(plugin, next);
-            return { next, saved };
+            const trimmedNext = trimCheckinRetryQueue(next);
+            const saved = await saveCheckinRetryQueue(plugin, trimmedNext);
+            return { next: trimmedNext, saved };
         });
         if (merged.next.length === 0 && merged.saved) clearRetryTimer(plugin);
         else if (merged.next.length > 0 && !retryTimers.has(plugin)) scheduleRetryFlush(plugin);

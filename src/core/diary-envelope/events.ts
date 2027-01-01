@@ -1,5 +1,5 @@
 // T-W3-06：diary-envelope 五域拆解（events 域）。所有导出由 ../diary-envelope.ts 统一 re-export。
-import { setBlockAttrs, sql, newSiYuanId, listNotebooks, createDocWithMd, post, hasCustomTransport, getTransportScope, isWriteResultUnknown, KernelError, type NotebookInfo } from "../siyuan";
+import { setBlockAttrs, sql, newSiYuanId, listNotebooks, createDocWithMd, post, hasCustomTransport, getTransportScope, isWriteResultUnknown, KernelError, assertHostWritable, type NotebookInfo } from "../siyuan";
 import { findTodayDailyNoteProbe, findOrCreateTodayDailyNoteDocId, withDailyNoteLock } from "@/libs/lv-notice-kit";
 import { isRegisteredEcosystemNotebook } from "../ecosystem-notebooks";
 import { recordSyncReconcileFailure } from "../sync-reconcile-diagnostics";
@@ -360,6 +360,7 @@ export async function recordHighFrequencyDiaryEvent(
     recordedAt: string;
 }> {
     const transport = input.transport ?? createSiyuanDiaryTransport(plugin);
+    assertHostWritable("/api/block/insertBlock");
     const recordedAt = input.recordedAt || new Date().toISOString();
     const bizDate = input.bizDate || localDateKey();
     const eventId = input.eventId || `evt-${newSiYuanId()}`;
@@ -483,6 +484,7 @@ export async function deleteDiaryEventWithTombstone(
     },
 ): Promise<{ deleted: boolean; protectedByUserEdit: boolean }> {
     const transport = params.transport ?? createSiyuanDiaryTransport(plugin);
+    assertHostWritable("/api/block/deleteBlock");
     const deviceId = getOrCreateDeviceId();
     const nowIso = new Date().toISOString();
     const liveDom = await transport.getBlockDOM(params.blockId).catch(() => null);

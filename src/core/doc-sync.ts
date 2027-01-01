@@ -10,7 +10,7 @@
  *    年、月、日及当日时刻全部严格按**倒序**排列；同步更新时自动检测并保留用户已折叠的年/月/日标题折叠态。
  */
 
-import { formatUserKernelError } from "@/core/siyuan-transport";
+import { assertHostWritable, formatUserKernelError, isHostReadOnlyWriteBlocked } from "@/core/siyuan-transport";
 import {
     appendBlock,
     foldBlock,
@@ -279,7 +279,8 @@ export async function replaceJournalDocPreservingFolds(
                     if (!finalMd.includes(`id="${blockId}"`)) continue;
                     try {
                         await foldBlock(blockId, { retries: 0 });
-                    } catch {
+                    } catch (err) {
+                        if (isHostReadOnlyWriteBlocked(err)) throw err;
                         /* ignore single fold failure */
                     }
                 }
@@ -813,7 +814,8 @@ export async function syncModuleDocSection(
         if (moduleId === "vehicles") {
             await upsertDocSection(ref.docId, "vehicle-diary-sql", buildVehicleDiarySqlSectionMarkdown());
         }
-    } catch {
+    } catch (err) {
+        if (isHostReadOnlyWriteBlocked(err)) throw err;
         /* 思源文档辅助区块同步失败不阻断主业务事务 */
     }
 }
@@ -963,7 +965,7 @@ export async function appendRecentRowLogToDailyNote(
 export async function markMemoDoneInDailyNote(
     plugin?: any,
     memoOrReminder?: any,
-): Promise<{ ok: boolean; line?: string; docId?: string }> {
+): Promise<{ ok: boolean; line?: string; docId?: string; error?: string }> {
     try {
         const rawId = String(memoOrReminder?.id || memoOrReminder?.content || "").trim();
         const cleanId = rawId.replace(/^adhoc::/, "");
@@ -989,7 +991,8 @@ export async function markMemoDoneInDailyNote(
             }
         }
         return appendDoneMemoToDailyNote(plugin, memoOrReminder);
-    } catch {
+    } catch (err) {
+        if (isHostReadOnlyWriteBlocked(err)) return { ok: false, error: formatUserKernelError(err) };
         return appendDoneMemoToDailyNote(plugin, memoOrReminder);
     }
 }
@@ -1047,7 +1050,8 @@ export async function updateMemoInDailyNote(
         }
         await updateBlock(block.id, nextMd);
         return true;
-    } catch {
+    } catch (err) {
+        if (isHostReadOnlyWriteBlocked(err)) throw err;
         return false;
     }
 }
@@ -1066,11 +1070,15 @@ export async function deleteMemoFromDailyNote(_plugin: any, memoId: string): Pro
         ).catch(() => []);
         const blockId = Array.isArray(rows) && rows[0]?.id ? rows[0].id : null;
         if (blockId) {
-            await deleteBlockSafe(blockId).catch(() => undefined);
+            await deleteBlockSafe(blockId).catch((err) => {
+                if (isHostReadOnlyWriteBlocked(err)) throw err;
+                return undefined;
+            });
             return true;
         }
         return false;
-    } catch {
+    } catch (err) {
+        if (isHostReadOnlyWriteBlocked(err)) throw err;
         return false;
     }
 }
@@ -1121,8 +1129,9 @@ export async function autoHealMemosFromDailyNote(plugin: any): Promise<number> {
 export async function appendDoneMemoToDailyNote(
     _plugin?: any,
     memoOrReminder?: any,
-): Promise<{ ok: boolean; line?: string; docId?: string }> {
+): Promise<{ ok: boolean; line?: string; docId?: string; error?: string }> {
     try {
+        assertHostWritable("/api/block/appendBlock");
         const title = String(memoOrReminder.title || memoOrReminder.content || "生活备忘").trim();
         const now = new Date();
         const pad = (v: number) => String(v).padStart(2, "0");
@@ -1141,8 +1150,8 @@ export async function appendDoneMemoToDailyNote(
             extraAttrs: { "custom-lvhome": "1" },
         });
         return { ok: res.ok, line: lineText, docId: res.docId };
-    } catch {
-        return { ok: false };
+    } catch (err) {
+        return { ok: false, ...(isHostReadOnlyWriteBlocked(err) ? { error: formatUserKernelError(err) } : {}) };
     }
 }
 
@@ -1219,8 +1228,9 @@ export async function syncRowLogsToSiYuanDocs(plugin: any, logs?: RowLogs): Prom
 export async function appendMemoToDailyNote(
     _plugin: any,
     memo: { title: string; dueDate: string; priority?: string; category?: string; id?: string; notebook?: string },
-): Promise<{ ok: boolean; line?: string; docId?: string; blockId?: string }> {
+): Promise<{ ok: boolean; line?: string; docId?: string; blockId?: string; error?: string }> {
     try {
+        assertHostWritable("/api/block/insertBlock");
         const title = escapeMemoMarkdownText(memo.title || "生活备忘") || "生活备忘";
         const safeDue = sanitizeMemoDueDate(memo.dueDate);
         const safeCat = sanitizeMemoTag(memo.category);
@@ -1264,6 +1274,7 @@ export async function appendMemoToDailyNote(
                     const data = await post(endpoint, payload, { retries: 0 });
                     return { code: 0, data };
                 } catch (err) {
+                    if (isHostReadOnlyWriteBlocked(err)) throw err;
                     return { code: -1, msg: err instanceof Error ? err.message : String(err) };
                 }
             };
@@ -1299,6 +1310,7 @@ export async function appendMemoToDailyNote(
                     data: lineMd,
                 }, { retries: 0 });
             } catch (err) {
+                if (isHostReadOnlyWriteBlocked(err)) throw err;
                 insertErr = err;
             }
 
@@ -1336,7 +1348,8 @@ export async function appendMemoToDailyNote(
 
             return { ok: false, line: lineMd, docId: ensured.docId };
         });
-    } catch {
+    } catch (err) {
+        if (isHostReadOnlyWriteBlocked(err)) return { ok: false, error: formatUserKernelError(err) };
         return { ok: false };
     }
 }

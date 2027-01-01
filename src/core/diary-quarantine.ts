@@ -6,6 +6,7 @@
  */
 import { HOME_STORAGE_PREFIX } from "./diary-envelope";
 import type { SyncReconcileFailure } from "./sync-reconcile-diagnostics";
+import { trimBoundedLogEntries } from "@/libs/core/lv-bounded-log";
 
 export const DIARY_QUARANTINE_STORAGE_KEY = "diary-quarantine-index.json";
 export const DIARY_QUARANTINE_STORE_VERSION = 1;
@@ -73,10 +74,13 @@ export function normalizeDiaryQuarantineStore(raw: unknown): DiaryQuarantineStor
         seen.add(key);
         entries.push(entry);
     }
-    entries.sort((a, b) => b.recordedAt.localeCompare(a.recordedAt));
     return {
         schemaVersion: DIARY_QUARANTINE_STORE_VERSION,
-        entries: entries.slice(0, DIARY_QUARANTINE_LIMIT),
+        entries: trimBoundedLogEntries(entries, {
+            maxEntries: DIARY_QUARANTINE_LIMIT,
+            order: "newest-first",
+            timestampKeys: ["recordedAt"],
+        }),
     };
 }
 
@@ -115,7 +119,11 @@ export function quarantineEntriesFromSyncFailures(
             recordedAt: typeof failure?.at === "string" && failure.at ? failure.at.slice(0, 40) : new Date().toISOString(),
         });
     }
-    return out;
+    return trimBoundedLogEntries(out, {
+        maxEntries: DIARY_QUARANTINE_LIMIT,
+        order: "newest-first",
+        timestampKeys: ["recordedAt"],
+    });
 }
 
 export async function listDiaryQuarantineEntries(plugin: any): Promise<DiaryQuarantineEntry[]> {

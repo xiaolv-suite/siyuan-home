@@ -30,6 +30,7 @@ import {
     type RequestOptions,
 } from "./siyuan";
 import { cellContentText, extractPrimaryBlockBinding, selectCellContent } from "./avcell";
+import { isHostReadOnlyWriteBlocked } from "./siyuan-transport";
 import { BUILT_IN_MODULES } from "./modules";
 import { SCHEMA_CATALOG } from "./schema-catalog";
 import { getModuleCategoryFolder, MODULE_TITLE_ALIASES } from "./provision-common";
@@ -795,7 +796,8 @@ export async function syncEntityDocSummary(options: {
             return true;
         }
         return false;
-    } catch {
+    } catch (err) {
+        if (isHostReadOnlyWriteBlocked(err)) throw err;
         return false;
     }
 }

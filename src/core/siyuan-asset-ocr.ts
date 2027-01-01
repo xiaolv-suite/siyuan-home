@@ -10,6 +10,7 @@ import {
     KernelError,
     AuthExpiredError,
     RequestAbortedError,
+    assertHostWritable,
     isWriteResultUnknown,
     withTimeout,
     waitForRetryBackoff,
@@ -47,6 +48,8 @@ async function defaultUploadTransport(formData: FormData, options?: TransportOpt
  * 端点 /api/asset/upload 与响应 succMap 形态以 3.8.x 实例为准。
  */
 export async function uploadAsset(file: File, assetsPath = "/assets/siyuan-home/", options?: RequestOptions): Promise<{ name: string; path: string }> {
+    // T-W3-13：上传走独立 multipart fetch 通道，入口显式执行宿主只读守卫。
+    assertHostWritable("/api/asset/upload");
     // 全域附件限额统一入口：类型仅图片/PDF、单文件 ≤10MB（压缩后再校验）。
     const checked = validateAttachmentFiles([file], {maxCount: 1});
     if (checked.rejected.length > 0) {

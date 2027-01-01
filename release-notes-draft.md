@@ -1,6 +1,6 @@
 # v2026.12.72 · 小驴管家：超时/外链与共享原语、sync-safe、确定性打包与 WP2 A 类收口（发版说明草稿）
 
-> **说明（2027-01-01）**：本节为 v2026.12.72 升版准备草稿（PR STOP-BEFORE-MERGE，尚未发布）；正式资产与发布回执待 `v2026.12.72` tag Release 后回填；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.71 及更早发布记录保留在下文。
+> **说明（2027-01-01）**：本节为 v2026.12.72 发布记录（已发布 GitHub Release，release id `505958925`，published `2027-01-01T00:08:17Z`）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.71 及更早发布记录保留在下文。
 
 ## 本版摘要
 
@@ -10,8 +10,9 @@
 - **T-W3-03 确定性打包（PR #146）**：`release.yml` 设 `zip-from-dist: false`，preflight 去 Info-ZIP 覆盖，`repro:audit` 双构建审计验证同源两次构建字节+SHA 一致。
 - **T-W3-11 WP2 A 类（PR #142）**：管家导出/打印 HTML 字号统一 12px，清 3 条 wp2 白名单（根仓白名单 18→8）。
 - **其他底座**：T-W2-13 补齐 11 处 `{#each}` key（残留 0，PR #139）；T-W4-02 Stage B `ecosystem-reliability` 5 分片 + shim（PR #140）。
-- **实测体积（本地 Windows 快照，2027-01-01）**：`dist/index.js` 1,940,740 B raw / 611,237 B gzip（ratchet 656,642 B / hard 700,000 B）；`dist/index.css` 424,436 B；`dist/kernel.js` 48,920 B；`dist/plugin.json` 2,893 B（version 2026.12.72）；`package.zip` 2,082,194 B / SHA-256 `6e13abb2aeb0c138db72706b4a1af7b00e9454db3168b279a180d255448e3dcb`（本地快照留档，tracked `package.zip.sha256` 保持 v2026.12.71 官方 sidecar 等 Linux Release 回写）。
-- **边界**：本次升版准备 PR 不改 lv-kit 托管文件、pins、sidecar、tag、预算阈值、用户 Markdown 与桌面 1440×900 布局；发布资产与验证以 PR CI 及 `v2026.12.72` tag CI Release 为准。
+- **实测体积（本地 Windows 快照，2027-01-01）**：`dist/index.js` 1,940,740 B raw / 611,237 B gzip（ratchet 656,642 B / hard 700,000 B）；`dist/index.css` 424,436 B；`dist/kernel.js` 48,920 B；`dist/plugin.json` 2,893 B（version 2026.12.72）；`package.zip` 2,082,194 B / SHA-256 `6e13abb2aeb0c138db72706b4a1af7b00e9454db3168b279a180d255448e3dcb`（本地快照留档，`package.zip.sha256` 已按 Release 实际资产回写）。
+- **发布资产**：GitHub Release `v2026.12.72`（release id `505958925`，published `2027-01-01T00:08:17Z`）Linux CI `package.zip` **2,082,326 B** / SHA-256 `fa1a1c74b3ff705db8dbbda65776174c70d63128021ac39cef53062e29f91de6`（本地 Windows 快照 2,082,194 B / SHA-256 `6e13abb2aeb0c138db72706b4a1af7b00e9454db3168b279a180d255448e3dcb`，字节数差 132 B、散列不同，以 Release 为准）；`package.zip.sha256` 78 B / asset digest `890bf1a3d3b62c9424783fec381cbbef6c683b8f45697a54ab76c1aba03cb786`，已按 Release 实际资产回写；`release-provenance.json` 8,539 B / SHA-256 `3c4bfd28f678efc0f851c568ef436cdf00be8a36bfa399a9bc20be566daa483f`；Release 另附 `index.css` 424,436 B / digest `0ec9013f1819744e31cff65a4309d06ff186b8b5043047ab12fe3535593da3c5`、`index.js` 1,940,740 B / digest `97983ff1fbce0d58e4e47c46b3ea79cb8b5fcc4dc9270ea1f907fac1b8f37a99`、`plugin.json` 2,893 B / digest `57e2c2a41eeaa8a64c72cc6bc1ace0a86188fe14759952d3b00f1dd2cefd2d7d`。
+- **边界**：不改 lv-kit 托管文件、pins、tag、预算阈值、用户 Markdown 与桌面 1440×900 布局；发布资产与验证以 PR CI 及 `v2026.12.72` tag CI Release 为准。
 
 # v2026.12.71 · 小驴管家：W5-B3 P3-2a–2g sharedSlots 迁移与 12.71 Stage B sync-kit（发版说明草稿）
 

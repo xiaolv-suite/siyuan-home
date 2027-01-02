@@ -34,7 +34,7 @@
     "src/libs/core/lv-lunar.ts": "sha256:239986534246e37d070d9dbf10f959f5502f8b334b533e9cbd943e20e6087f9c",
     "src/libs/core/lv-migration-dr.ts": "sha256:3fdeefabcffdba329b9f2685a83986cfbefec449e2e779681b3b518b53a55942",
     "src/libs/core/lv-pinyin.ts": "sha256:a06b0f9e94e6e103fe4e77d2637b781ed06435025170ba1c9785cf9386acf82c",
-    "src/libs/core/lv-privacy-shield.ts": "sha256:92c3faa6fe7ffecac3fe95f3d0cac41e35a47d167e2d37491ab37ef1c37346ab",
+    "src/libs/core/lv-privacy-shield.ts": "sha256:73eff4199d728baa92980a00b664caad374a7351a28a63e06acca7ad9e33e93a",
     "src/libs/core/lv-runtime-v2.ts": "sha256:5ae6321be18be38ac53b1578f25e1a20fe329abf02392e766da38a22931ec8ca",
     "src/libs/core/lv-settings-search.ts": "sha256:d6abd05584b5c450b64a8ae02af1943a33dfdd6630bdc20ac9e42d593f0bb041",
     "src/libs/core/lv-shared-slots.ts": "sha256:4dda562f438d215b5f8346f837eca1d8ab165327f73d452ff28cdc96903b2660",

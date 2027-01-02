@@ -60,10 +60,10 @@
     {
       "name": "diary-footprint",
       "file": "home-diary-footprint.js",
-      "bytes": 50202,
-      "gzipBytes": 16171,
-      "sha256": "516977e48c55af02ce5dfdfd6513b36317269d2659646f433b64692d5ac5c679",
-      "rev": "2027.1.1-516977e48c55",
+      "bytes": 50223,
+      "gzipBytes": 16175,
+      "sha256": "c173abdb81abc23747bb63c253186addfbbfe67592b1b3cbf769133faf822961",
+      "rev": "2027.1.1-c173abdb81ab",
       "entry": "src/core/home-chunks/entries/diary-footprint.ts"
     }
   ]

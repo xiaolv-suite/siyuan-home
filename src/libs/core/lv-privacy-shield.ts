@@ -126,6 +126,7 @@ function getState(): LvPrivacyShieldState {
         });
     } catch {
         /* 极端宿主降级：仍返回本次内存状态 */
+        return state;
     }
     return state;
 }
@@ -338,5 +339,6 @@ export function resetLvPrivacyShieldForTests(): void {
         });
     } catch {
         /* ignore */
+        return;
     }
 }

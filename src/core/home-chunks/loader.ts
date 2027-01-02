@@ -6,7 +6,7 @@
  */
 import { HOME_CHUNK_REVS } from "./chunk-revs.generated";
 
-export type HomeChunkName = "io-tools" | "vehicle-anniv" | "study" | "settings-dr" | "quick-flow" | "sandbox";
+export type HomeChunkName = "io-tools" | "vehicle-anniv" | "study" | "settings-dr" | "quick-flow" | "sandbox" | "diary-footprint";
 
 export const HOME_CHUNK_FILES: Record<HomeChunkName, string> = {
     "io-tools": "home-io-tools.js",
@@ -15,6 +15,7 @@ export const HOME_CHUNK_FILES: Record<HomeChunkName, string> = {
     "settings-dr": "home-settings-dr.js",
     "quick-flow": "home-quick-flow.js",
     sandbox: "home-sandbox.js",
+    "diary-footprint": "home-diary-footprint.js",
 };
 
 export class HomeChunkLoadError extends Error {

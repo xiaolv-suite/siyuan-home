@@ -2,11 +2,12 @@
 
 ### 2027.1.1 管家：收尾版纯版本升版（并入自 v2027.1.0 后的契约门禁、kit 投影与预算收紧）
 
-> 承接 `v2027.1.0`。本版为 2027.1.1 收尾版之管家仓：纯版本升版（版本号与发版文档同步到 `2027.1.1`），不引入功能改动；不改 lv-kit 托管文件、pins、tag、预算阈值、用户 Markdown 与桌面 1440×900 布局；tracked `package.zip.sha256` 保持 v2027.1.0 官方 sidecar，待 `v2027.1.1` Release 后回写。
+> 承接 `v2027.1.0`。本版为 2027.1.1 收尾版之管家仓：纯版本升版（版本号与发版文档同步到 `2027.1.1`），不引入功能改动；不改 lv-kit 托管文件、pins、tag、预算阈值、用户 Markdown 与桌面 1440×900 布局；tracked `package.zip.sha256` 已按 Release 实际资产回写。
 
 - **版本与文档**：`package.json`、`plugin.json`、`src/core/ecosystem-integration.ts` / `launchpad-controller.ts` / `vault-adapter.ts` 版本回退常量、`scripts/home-chunks.manifest.json`、`src/core/home-chunks/chunk-revs.generated.ts` → `2027.1.1`（5 个 `public/home-*.js` 内容与字节不变）；中英文 README、`CHANGELOG.md`、`docs/CURRENT-STATUS.md`、`release-notes-draft.md` 与新增 `docs/releases/release-notes-2027.1.1.md` / `docs/v2027.1.1-change-log.md` 同步；README 仅最新 `v2027.1.1` 直显，旧版保留在折叠区。
 - **自 v2027.1.0 后 main 已合入改动**：T-W4-07 PR4 共享内核端点契约与 4.0 差异门禁（PR #162）；四原语第二批兼容读门禁（migration-manifest v1→v2 真快照 + DR v2 边界，PR #163）；T-W3-13 PR2 kit 投影同步（PR #165）；bundle ratchet 基线按 v2027.1.0 实测收紧 `643,767 → 613,424 B`（PR #164）；v2027.1.0 sidecar 与发布说明回写（PR #161）；Dependabot 开发依赖升级（PR #99）。
-- **验证口径**：`pnpm check`（metadata 2027.1.1）、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm verify:loader`、`pnpm smoke`、`pnpm test:ecosystem:reliability`、`node scripts/check-redlines.mjs`、`pnpm repro:audit` 与 PR CI 复核；发布资产以 `v2027.1.1` tag CI Release 实际资产为准（不改预算 JSON 或其他基线；tracked `package.zip.sha256` 保持 v2027.1.0 官方 sidecar，待 Release 后回写）。
+- **发行**：v2027.1.1（GitHub Release id `507093469`，published `2027-01-02T01:04:07Z`）Linux CI `package.zip` **2087479 B** / SHA-256 `da9f01fc8c0a09aa5811fd741c0cf7944693e5ee607ffedd23b27e48c23db7f2`；`package.zip.sha256` 78 B / asset digest `a783ab2f18af39e01e2c9758fa48011704ca0500521a544077fcaa0cc97c4355`，已按 Release 实际资产回写；`release-provenance.json` 8535 B / SHA-256 `dc218e219ed3432ed378216aa32c9b6d361557d89643dd6398e28173cc99c7dd`；Release 另附 `index.css` 424,436 B / digest `0ec9013f1819744e31cff65a4309d06ff186b8b5043047ab12fe3535593da3c5`、`index.js` 1,948,382 B / digest `873e501d31b68f5b856f9164197142e3cb03760ad434d139ce9925b6b4c18e9c`、`plugin.json` 2,891 B / digest `1cefc65a73a0b9f3ee13c11189c74b31d93bf89dc536d2239ae8d845ad3ed3fc`。
+- **验证口径**：`pnpm check`（metadata 2027.1.1）、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm verify:loader`、`pnpm smoke`、`pnpm test:ecosystem:reliability`、`node scripts/check-redlines.mjs`、`pnpm repro:audit` 与 PR CI 复核；发布资产以 `v2027.1.1` tag CI Release 实际资产为准（不改预算 JSON 或其他基线；tracked `package.zip.sha256` 已按 Release 实际资产回写）。
 
 ## v2027.1.0 - 2027-01-01
 

@@ -36,6 +36,9 @@ const MAX_NAME_LEN = 120;
 const MAX_BLOCK_IDS = 500;
 const MAX_BLOCK_CHUNK = 100;
 const MAX_AV_MODULES = 64;
+const MAX_COLLECTION_SCOPE_VIEWS = 200;
+const MAX_COLLECTION_SCOPES_PER_VIEW = 100;
+const MAX_COLLECTION_SCOPE_IDS = 500;
 const MAX_REMINDERS = 5000;
 const MAX_MEMOS = 5000;
 const MAX_MEMBERS = 2000;
@@ -975,6 +978,84 @@ async function buildAllowedAvIds(settings: SettingsLite, guest: boolean, getAcce
 
 /* ============================ 只读 action ============================ */
 
+function cleanScopeIdList(value: unknown): string[] {
+    if (!Array.isArray(value)) return [];
+    const out: string[] = [];
+    for (const item of value) {
+        if (typeof item !== "string") continue;
+        const id = item.trim();
+        if (!id || id.length > 64 || !/^[A-Za-z0-9_-]+$/.test(id)) continue;
+        if (out.indexOf(id) === -1) out.push(id);
+        if (out.length >= MAX_COLLECTION_SCOPE_IDS) break;
+    }
+    return out;
+}
+
+function normalizeCollectionScope(raw: unknown): Record<string, unknown> | null {
+    if (!isRecord(raw)) return null;
+    const out: Record<string, unknown> = {};
+    const notebookIDs = cleanScopeIdList(raw.notebookIDs);
+    const documentIDs = cleanScopeIdList(raw.documentIDs);
+    if (notebookIDs.length) out.notebookIDs = notebookIDs;
+    if (documentIDs.length) out.documentIDs = documentIDs;
+    const depth = asNumber(raw.documentDepth);
+    if (depth !== null && Number.isFinite(depth) && depth >= 0) out.documentDepth = Math.floor(depth);
+    if (typeof raw.includeSelectedDocuments === "boolean") out.includeSelectedDocuments = raw.includeSelectedDocuments;
+    return out;
+}
+
+async function actionGetAvCollectionScopes(input: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const encryptedNotebook = readOptionalString(input, "encryptedNotebook", 64);
+    if (encryptedNotebook !== null && !/^[A-Za-z0-9_-]{10,64}$/.test(encryptedNotebook)) {
+        throw new McpToolError("INVALID_ARGUMENT", "参数 encryptedNotebook 格式非法");
+    }
+    const runtimeLoad = await loadJsonObjectFile(RUNTIME_FILE);
+    const runtime = parseRuntime(runtimeLoad.value);
+    const guest = runtimeLoad.error ? true : runtime.guestModeActive;
+    if (guest) {
+        throw new McpToolError("INVALID_ARGUMENT", "访客模式下不可查询数据库收集范围");
+    }
+    let raw: unknown;
+    try {
+        raw = await transport.getAttributeViewCollectionScopes(encryptedNotebook || undefined);
+    } catch {
+        throw new McpToolError(
+            "AV_COLLECTION_SCOPES_UNAVAILABLE",
+            "数据库收集范围查询失败（可能包含未解锁加密本或内核版本不支持）",
+        );
+    }
+    if (!Array.isArray(raw)) {
+        throw new McpToolError("AV_COLLECTION_SCOPES_UNAVAILABLE", "数据库收集范围响应格式异常");
+    }
+    let partial = false;
+    if (raw.length > MAX_COLLECTION_SCOPE_VIEWS) partial = true;
+    const views: Array<{ avID: string; scopes: Array<Record<string, unknown> | null> }> = [];
+    for (const item of raw.slice(0, MAX_COLLECTION_SCOPE_VIEWS)) {
+        if (!isRecord(item)) {
+            partial = true;
+            continue;
+        }
+        const avID = asText(item.avID).trim();
+        if (!avID || avID.length > 64 || !/^[A-Za-z0-9_-]+$/.test(avID)) {
+            partial = true;
+            continue;
+        }
+        const rawScopes = Array.isArray(item.scopes) ? item.scopes : [];
+        if (rawScopes.length > MAX_COLLECTION_SCOPES_PER_VIEW) partial = true;
+        // 上游 scopes 中的 null 表示“无法判断/应排除”，必须保留为 null，不能当成空范围放行。
+        const scopes = rawScopes
+            .slice(0, MAX_COLLECTION_SCOPES_PER_VIEW)
+            .map((scope) => (scope === null ? null : normalizeCollectionScope(scope)));
+        views.push({ avID, scopes });
+    }
+    return {
+        scopeKind: encryptedNotebook ? "encrypted" : "normal",
+        count: views.length,
+        views,
+        ...(partial ? { dataPartial: true } : {}),
+    };
+}
+
 async function actionStats(input: Record<string, unknown>): Promise<Record<string, unknown>> {
     void input;
     const settingsLoad = await loadJsonObjectFile(SETTINGS_FILE);
@@ -1515,10 +1596,16 @@ const BUSINESS_PROPERTIES: Record<string, McpSchema> = {
         enum: SOFTWARE_BILLINGS,
         description: "list_software 的收费与授权过滤：free_oss / free_closed / buyout / subscription。",
     },
+    encryptedNotebook: {
+        type: "string",
+        minLength: 10,
+        maxLength: 64,
+        description: "get_av_collection_scopes 的已解锁加密笔记本 ID（省略时查询普通笔记本边界；未解锁/非法返回不可用）。",
+    },
 };
 
 const DESCRIPTION = [
-    "[read] 小驴管家（Lv Home）只读查询工具：读取插件本地 settings.json / hub-runtime.json / rowlogs.json，并通过 dbRefs[moduleId] 只读分页调用 AV 接口核对实时台账行数 / 读取软件库（software）条目。",
+    "[read] 小驴管家（Lv Home）只读查询工具：读取插件本地 settings.json / hub-runtime.json / rowlogs.json，并通过 dbRefs[moduleId] 只读分页调用 AV 接口核对实时台账行数 / 读取软件库（software）条目 / 查询数据库块收集范围。",
     "全部 action 均为只读：不改写任何数据、不修改思源文档、不输出推送地址 / 头像图片 / 令牌 / 凭据 / 原始 base64 数据、不输出医疗明细或原始文档正文；自由文本统一脱敏并截断至 200 字以内。",
     "安全约束：尊重 trash[] 回收站与 guestModeActive 访客模式；健康/育儿模块提醒标题固定使用隐私占位文案；reminders 仅保留 dbRef.notebook 与实时 blocks.box 均属于可访问笔记本（未关闭/未加密/未锁定）的条目，任何校验失败按 fail-closed 隐藏。",
 ].join(" ");
@@ -1553,6 +1640,11 @@ const CAPABILITY_DEFINITION: McpCapabilityDefinition = {
             description: "列出软件库（[read]）：只读分页读取 software 台账，按关键词/分类/平台/使用状态/收费过滤；访客模式返回空列表，自由文本脱敏截断",
             effects: { localRead: true },
             run: (input) => actionListSoftware(input),
+        },
+        get_av_collection_scopes: {
+            description: "查询数据库块收集范围（[read]）：调用 3.9.2 原生 /api/av/getAttributeViewCollectionScopes，普通本与已解锁加密本边界隔离；仅返回 avID 与收集范围（notebookIDs/documentIDs/documentDepth/includeSelectedDocuments），不返回规则名/标签/动作，写零数据；访客模式拒绝",
+            effects: { localRead: true },
+            run: (input) => actionGetAvCollectionScopes(input),
         },
     },
 };

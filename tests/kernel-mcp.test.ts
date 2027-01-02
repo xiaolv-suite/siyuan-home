@@ -135,7 +135,7 @@ function makeFixture(options: { guest?: boolean; runtimeOverride?: Record<string
     return { settings, runtime, rowlogs, files };
 }
 
-function makeMock(options: { files?: Record<string, unknown>; notebooks?: any[]; blockBoxes?: Record<string, string>; avRows?: Record<string, number | Error | Record<string, unknown>>; notebooksError?: boolean; sqlError?: boolean } = {}) {
+function makeMock(options: { files?: Record<string, unknown>; notebooks?: any[]; blockBoxes?: Record<string, string>; avRows?: Record<string, number | Error | Record<string, unknown>>; notebooksError?: boolean; sqlError?: boolean; scopeRows?: unknown; scopesError?: boolean } = {}) {
     const files = { ...(options.files || {}) };
     const registered: any[] = [];
     const unregistered: string[] = [];
@@ -165,6 +165,25 @@ function makeMock(options: { files?: Record<string, unknown>; notebooks?: any[];
         ...(options.blockBoxes || {}),
     };
     const avRows = options.avRows || { "av-med": 4, "av-health": 7, "av-assets": 3 };
+    const scopeRows = options.scopeRows !== undefined
+        ? options.scopeRows
+        : [
+            {
+                avID: "av-med",
+                scopes: [
+                    {
+                        notebookIDs: ["nb-open"],
+                        documentIDs: [MED_AV_DOC],
+                        documentDepth: 0,
+                        includeSelectedDocuments: false,
+                        secretRuleName: "SECRET_SCOPE_RULE_NAME",
+                        tags: ["SECRET_SCOPE_TAG"],
+                        actions: [{ type: "collect" }],
+                    },
+                ],
+            },
+            { avID: "av-health", scopes: [null] },
+        ];
     const respond = (payload: unknown) => ({ ok: true, status: 200, text: async () => JSON.stringify(payload) });
     const defaultBlocksSql = (stmt: string) => {
         const match = stmt.match(/WHERE id IN \(([\s\S]*?)\) LIMIT/i);
@@ -210,6 +229,10 @@ function makeMock(options: { files?: Record<string, unknown>; notebooks?: any[];
                         return respond({ code: 0, data: { view: { rowCount: row, rows: [{}], columns: [] } } });
                     }
                     return respond({ code: 0, data: { view: row } });
+                }
+                if (endpoint === "/api/av/getAttributeViewCollectionScopes") {
+                    if (options.scopesError) return respond({ code: -1, data: null, msg: "SECRET_UPSTREAM_SCOPE_MARKER" });
+                    return respond({ code: 0, data: scopeRows });
                 }
                 return respond({ code: 0, data: null });
             },
@@ -262,7 +285,7 @@ function expectNoSecrets(...payloads: unknown[]) {
 }
 
 describe("lv_home kernel MCP", () => {
-    it("注册/注销与 schema 声明（5 个只读 action，effects localRead）", async () => {
+    it("注册/注销与 schema 声明（6 个只读 action，effects localRead）", async () => {
         const { registered, unregistered, infoLogs, reg, siyuan } = await boot({ files: {} });
         expect(registered).toHaveLength(1);
         expect(reg.name).toBe("lv_home");
@@ -272,12 +295,14 @@ describe("lv_home kernel MCP", () => {
         expect(String(reg.config.description)).not.toContain("avatarImage");
         expect(reg.config.inputSchema.required).toEqual(["action"]);
         expect(reg.config.inputSchema.additionalProperties).toBe(false);
-        expect(reg.config.inputSchema.properties.action.enum).toEqual(["stats", "list_reminders", "list_members", "list_memos", "list_software"]);
+        expect(reg.config.inputSchema.properties.action.enum).toEqual(["stats", "list_reminders", "list_members", "list_memos", "list_software", "get_av_collection_scopes"]);
+        expect(reg.config.inputSchema.properties.encryptedNotebook.minLength).toBe(10);
+        expect(reg.config.inputSchema.properties.encryptedNotebook.maxLength).toBe(64);
         expect(reg.config.inputSchema.properties.limit.maximum).toBe(50);
         expect(reg.config.inputSchema.properties.level.enum).toEqual(["overdue", "soon", "lead", "later"]);
         expect(reg.config.inputSchema.properties.platform.enum).toEqual(["win", "macos", "linux", "android", "ios", "web", "siyuan_plugin", "extension"]);
         expect(reg.config.effects).toEqual({ localRead: true });
-        for (const action of ["stats", "list_reminders", "list_members", "list_memos", "list_software"]) {
+        for (const action of ["stats", "list_reminders", "list_members", "list_memos", "list_software", "get_av_collection_scopes"]) {
             expect(reg.config.actionEffects[action]).toEqual({ localRead: true });
         }
         expect(infoLogs.some((line) => line.includes("registered capability lv_home"))).toBe(true);
@@ -306,6 +331,18 @@ describe("lv_home kernel MCP", () => {
         await expect(transport.renderAttributeView({ id: "av", pageSize: -1 })).rejects.toThrow();
         await expect(transport.renderAttributeView({ id: "av", pageSize: 0 })).rejects.toThrow();
         await expect(transport.renderAttributeView({ id: "av", pageSize: 1 })).resolves.toEqual([{ id: "x" }]);
+        await expect(transport.getAttributeViewCollectionScopes()).resolves.toEqual([{ id: "x" }]);
+        expect(calls[calls.length - 1]).toEqual({ endpoint: "/api/av/getAttributeViewCollectionScopes", payload: {} });
+        await expect(transport.getAttributeViewCollectionScopes("20261230000000-encnb01")).resolves.toEqual([{ id: "x" }]);
+        expect(calls[calls.length - 1]).toEqual({
+            endpoint: "/api/av/getAttributeViewCollectionScopes",
+            payload: { encryptedNotebook: "20261230000000-encnb01" },
+        });
+        const callsBeforeBad = calls.length;
+        for (const bad of ["../storage", "x", "20261230000000-enc nb", "20261230000000-encnb01/../x"]) {
+            await expect(transport.getAttributeViewCollectionScopes(bad)).rejects.toThrow();
+        }
+        expect(calls.length).toBe(callsBeforeBad);
         const missingTransport = createKernelReadonlyTransport({
             storage: { get: async () => { throw new Error("no such file"); } },
             client: { fetch: async () => { throw new Error("unexpected"); } },
@@ -975,6 +1012,94 @@ describe("lv_home kernel MCP", () => {
         expect(disabledRes.ok).toBe(true);
         expect(disabledRes.data.total).toBe(0);
         expect(disabledBoot.fetchCalls.some((c) => c.endpoint === "/api/av/renderAttributeView" && c.payload.id === "av-software")).toBe(false);
+    });
+
+    it("get_av_collection_scopes：3.9.2 原生收集范围只读查询、字段白名单与边界 fail-closed", async () => {
+        const { files } = makeFixture();
+        const booted = await boot({ files });
+        const res = await call(booted.reg, { action: "get_av_collection_scopes" });
+        expect(res.ok).toBe(true);
+        expect(res.data.scopeKind).toBe("normal");
+        expect(res.data.count).toBe(2);
+        expect(res.data.views).toEqual([
+            {
+                avID: "av-med",
+                scopes: [{
+                    notebookIDs: ["nb-open"],
+                    documentIDs: [MED_AV_DOC],
+                    documentDepth: 0,
+                    includeSelectedDocuments: false,
+                }],
+            },
+            { avID: "av-health", scopes: [null] },
+        ]);
+        expect(res.data.dataPartial).toBeUndefined();
+        const raw = JSON.stringify(res);
+        for (const secret of ["SECRET_SCOPE_RULE_NAME", "SECRET_SCOPE_TAG", "secretRuleName", "actions"]) {
+            expect(raw.includes(secret), `leaked ${secret}`).toBe(false);
+        }
+        const scopeCalls = booted.fetchCalls.filter((c) => c.endpoint === "/api/av/getAttributeViewCollectionScopes");
+        expect(scopeCalls).toHaveLength(1);
+        expect(scopeCalls[0].payload).toEqual({});
+
+        const encrypted = await call(booted.reg, { action: "get_av_collection_scopes", encryptedNotebook: "20261230000000-encnb01" });
+        expect(encrypted.ok).toBe(true);
+        expect(encrypted.data.scopeKind).toBe("encrypted");
+        const encryptedCall = booted.fetchCalls.filter((c) => c.endpoint === "/api/av/getAttributeViewCollectionScopes").pop();
+        expect(encryptedCall!.payload).toEqual({ encryptedNotebook: "20261230000000-encnb01" });
+
+        for (const bad of ["../storage", "short", "20261230000000-enc nb"]) {
+            const badRes = await call(booted.reg, { action: "get_av_collection_scopes", encryptedNotebook: bad });
+            expect(badRes.ok).toBe(false);
+            expect(badRes.error.code).toBe("INVALID_ARGUMENT");
+        }
+        expect(booted.fetchCalls.filter((c) => c.endpoint === "/api/av/getAttributeViewCollectionScopes")).toHaveLength(2);
+
+        // 访客模式拒绝且零网络调用；上游失败/响应非数组 fail-closed 且不泄露上游错误原文
+        const guestBoot = await boot({ files: makeFixture({ guest: true }).files });
+        const guestRes = await call(guestBoot.reg, { action: "get_av_collection_scopes" });
+        expect(guestRes.ok).toBe(false);
+        expect(guestRes.error.code).toBe("INVALID_ARGUMENT");
+        expect(guestBoot.fetchCalls.filter((c) => c.endpoint === "/api/av/getAttributeViewCollectionScopes")).toHaveLength(0);
+
+        const errorBoot = await boot({ files, scopesError: true });
+        const errorRes = await call(errorBoot.reg, { action: "get_av_collection_scopes" });
+        expect(errorRes.ok).toBe(false);
+        expect(errorRes.error.code).toBe("AV_COLLECTION_SCOPES_UNAVAILABLE");
+        expect(JSON.stringify(errorRes).includes("SECRET_UPSTREAM_SCOPE_MARKER")).toBe(false);
+
+        const badShape = await boot({ files, scopeRows: null });
+        const badShapeRes = await call(badShape.reg, { action: "get_av_collection_scopes" });
+        expect(badShapeRes.ok).toBe(false);
+        expect(badShapeRes.error.code).toBe("AV_COLLECTION_SCOPES_UNAVAILABLE");
+
+        // 畸形条目/非法 ID/非数组 scopes：白名单净化、null 保留、partial 标记
+        const weird = await boot({
+            files,
+            scopeRows: [
+                {
+                    avID: "av-1",
+                    scopes: [{
+                        notebookIDs: ["nb-a", "nb-a", "bad id", "../x"],
+                        documentIDs: [],
+                        documentDepth: -1,
+                        includeSelectedDocuments: "yes",
+                        secret: "x",
+                    }],
+                },
+                { avID: "../bad", scopes: [] },
+                null,
+                { avID: "av-2", scopes: "not-array" },
+            ],
+        });
+        const weirdRes = await call(weird.reg, { action: "get_av_collection_scopes" });
+        expect(weirdRes.ok).toBe(true);
+        expect(weirdRes.data.count).toBe(2);
+        expect(weirdRes.data.views).toEqual([
+            { avID: "av-1", scopes: [{ notebookIDs: ["nb-a"] }] },
+            { avID: "av-2", scopes: [] },
+        ]);
+        expect(weirdRes.data.dataPartial).toBe(true);
     });
 
     it("dist/kernel.js：goja 静态扫（含 ES2015 降级）与无 DOM 沙箱 vm 冒烟", async () => {

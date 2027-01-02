@@ -70,6 +70,17 @@ export const HOME_CHUNKS = [
             "src/core/home-chunks/entries/quick-flow.ts",
         ],
     },
+    {
+        name: "sandbox",
+        file: "home-sandbox.js",
+        entry: "src/core/home-chunks/entries/sandbox.ts",
+        ownFiles: [
+            "src/panels/SandboxExperience.svelte",
+            "src/panels/SandboxLauncher.svelte",
+            "src/core/sandbox-mode.ts",
+            "src/core/home-chunks/entries/sandbox.ts",
+        ],
+    },
 ];
 
 export const HOME_CHUNK_NAMES = HOME_CHUNKS.map((c) => c.name);

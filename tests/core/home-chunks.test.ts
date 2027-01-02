@@ -36,6 +36,7 @@ describe("Wave H0 懒分包加载器", () => {
             study: "home-study.js",
             "settings-dr": "home-settings-dr.js",
             "quick-flow": "home-quick-flow.js",
+            "sandbox": "home-sandbox.js",
         });
         if (fs.existsSync(MANIFEST)) {
             const manifest = JSON.parse(fs.readFileSync(MANIFEST, "utf8"));

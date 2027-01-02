@@ -8,12 +8,12 @@
 
 家庭私有资料沉淀 · 成员中心视角 · 客观规则衍生提醒 · 闭环业务办理
 
-**当前版本：v2027.1.0** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
+**当前版本：v2027.1.1** ｜ [📖 官网文档](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇) ｜ [English Documentation](./README.en.md) ｜ [更新日志](./CHANGELOG.md)
 
 **MCP 接入**：[小驴生态 7 仓 MCP 统一规范与双语接入指南](https://github.com/xiaolv-suite/xiaolv-ecosystem-workspace/blob/master/docs/MCP-GUIDE.md)
 
 [![CI](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-home/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v2027.1.0-blue)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v2027.1.1-blue)](./CHANGELOG.md)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
 [![Docs](https://img.shields.io/badge/官网文档-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/31-管家/31.1-管家-介绍篇)
 [![License: MIT](https://img.shields.io/github/license/xiaolv-suite/siyuan-home)](./LICENSE)
@@ -28,20 +28,18 @@
 
 ---
 
-## 🚀 本次更新要点（v2027.1.0 · SQL 无 LIMIT 清零、四原语只读守卫与有界日志接入）
+## 🚀 本次更新要点（v2027.1.1 · 收尾版：纯版本升版与发版文档同步）
 
-> 本版为 2027.1.0 统一发版之管家仓：SQL 无 LIMIT 清零（日记信封历史日记查询补齐 `LIMIT 64`，跟 O6 默认 strict）；同步 2027.1.0 共享 kit 投影（T-W3-13 四原语加固、B8 边界 schema 未知/未来版本 fail-closed、kit #102 host-readonly 收口）；首批接入宿主只读守卫 `isHostReadOnly` 与 `bounded-log` 有界日志（隔离索引 20 条、打卡重试队列 200 条、同步对账诊断 20 条）；同步 !important 棘轮基线（全生态 6,697/138）。不改 lv-kit 托管文件、pins、tag、预算阈值、用户 Markdown 与桌面 1440×900 布局；tracked `package.zip.sha256` 已按 Release 实际资产回写。
+> 本版为 2027.1.1 收尾版之管家仓：纯版本升版（版本号与发版文档同步到 `2027.1.1`），不引入功能改动；不改 lv-kit 托管文件、pins、tag、预算阈值、用户 Markdown 与桌面 1440×900 布局；tracked `package.zip.sha256` 保持 v2027.1.0 官方 sidecar，待 `v2027.1.1` Release 后回写。
 
-- **SQL 无 LIMIT 清零（PR #157）**：`src/core/diary-envelope/events.ts` 历史日记属性查询 3 处统一追加 `LIMIT 64`，并补测试断言。
-- **宿主只读守卫（PR #159）**：`siyuan-transport.ts` 新增 `WRITE_ENDPOINTS`、`HostReadOnlyWriteBlockedError`（code -403）与 `assertHostWritable`，写端点入口最前拦截且不触达 transport；`siyuan.ts` / `siyuan-asset-ocr.ts` 写封装统一拦截，读端点与 `plugin.saveData` 不受影响；doc-sync / rowlog / entity-doc-binding / diary-envelope / hub 传播明确 blocked 错误；`study-write-guard.ts` 默认走 `isHostReadOnly()`。
-- **有界日志（PR #159）**：`diary-quarantine.ts` 隔离索引（20 条，newest-first，按 `recordedAt`）、`checkin-retry-queue.ts` 重试队列（200 条，oldest-first，按 `enqueuedAt`/`lastAttemptAt`，保留 `attempts`/`lastError`/`lastAttemptAt`）与 `sync-reconcile-diagnostics.ts` 内存队列（20 条，oldest-first，按 `at`）统一接入 `trimBoundedLogEntries`。
-- **2027.1.0 kit 投影与红线基线（PR #156/#158）**：同步 `lv-boundary-schema.ts` / `lv-bounded-log.ts` / `lv-host-readonly.ts` / `lv-window-bus.ts` / `ecosystem-bridge-kit.ts` 与 kit #102 收口；`scripts/important-baseline.json` 同步全生态 !important 6,697 / position:fixed 138。
-- **本地构建（2027-01-01，Windows，v2027.1.0 发版准备）**：`dist/index.js` 1,948,444 B（gzip 613,424 B，ratchet 656,642 B / hard 700,000 B）、`dist/index.css` 424,436 B、`dist/kernel.js` 48,920 B、`dist/plugin.json` 2,891 B（version 2027.1.0）、`package.zip` 2,084,409 B / SHA-256 `fb24e058b2841fa546d8eb4270248396f4a062c95aea1038844b7e49b9be8df9`（本地 Windows 快照留档；`package.zip.sha256` 已按 Release 实际资产回写；正式资产以 GitHub Release `v2027.1.0` 为准）；`pnpm build` PASS、`pnpm check:bundle` PASS（613,424 ≤ 656,642）。
-- **验证口径**：`pnpm check`（metadata 2027.1.0）、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm verify:loader`、`pnpm smoke`、`pnpm test:ecosystem:reliability`、`node scripts/check-redlines.mjs`、`pnpm repro:audit` 与 PR CI 复核；制品体积与散列以 `v2027.1.0` tag CI Release 实际资产为准。
+- **版本与契约同步**：`package.json`、`plugin.json`、`src/core/ecosystem-integration.ts` / `launchpad-controller.ts` / `vault-adapter.ts` 版本回退常量、`scripts/home-chunks.manifest.json` 与 `src/core/home-chunks/chunk-revs.generated.ts` 版本前缀 → `2027.1.1`（5 个 `public/home-*.js` 内容与字节不变）；中英文 README、`CHANGELOG.md`、`docs/CURRENT-STATUS.md`、`release-notes-draft.md` 与新增 `docs/releases/release-notes-2027.1.1.md` / `docs/v2027.1.1-change-log.md` 同步。
+- **并入本版的自 v2027.1.0 tag 后 main 改动**：T-W4-07 PR4 共享内核端点契约与 4.0 差异门禁（PR #162）、四原语第二批兼容读门禁（migration-manifest v1→v2 真快照 + DR v2 边界，PR #163）、T-W3-13 PR2 kit 投影同步（PR #165）、bundle ratchet 基线按 v2027.1.0 实测收紧 `643,767 → 613,424 B`（PR #164）、v2027.1.0 sidecar 回写（PR #161）与 Dependabot 开发依赖升级（PR #99）。
+- **验证口径**：`pnpm check`（metadata 2027.1.1）、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm verify:loader`、`pnpm smoke`、`pnpm test:ecosystem:reliability`、`node scripts/check-redlines.mjs`、`pnpm repro:audit` 与 PR CI 复核；制品体积与散列以 `v2027.1.1` tag CI Release 实际资产为准。
 
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
 
+- **v2027.1.0**：SQL 无 LIMIT 清零（PR #157）、宿主只读守卫与有界日志首批接入（PR #159）、2027.1.0 kit 投影与红线基线同步（PR #156/#158）。
 - **v2026.12.75**：B1 sync-safe 卸载前冲刷落盘与共享 kit 投影同步（PR #153；`disposeAsync()` / `{flush:true}`、`lv-batch-write`、`lv-http`）。
 - **v2026.12.74**：WP2 Stage B 共享 kit 同步（`lv-ui` 浅色 muted 对比度加深、`lv-notice-kit` 小字号统一 12px）与白名单收口（PR #150、根仓 PR #90/#91）。
 - **v2026.12.72**：T-W2-16 fetch 超时/外链安全与共享 `lv-ial`/`lv-http`（#141/#145）、T-W2-12 sync-safe（#143）、T-W2-17 共享 `lv-pinyin`/`kernel-readonly`（#144/#147）、T-W3-03 确定性打包（#146）、T-W3-11 WP2 A 类收口（#142）、T-W2-13 `{#each}` key（#139）与 T-W4-02 Stage B（#140）；回填 2026.12.72 home-chunks rev。

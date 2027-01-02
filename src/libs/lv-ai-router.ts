@@ -15,6 +15,26 @@
 import { getLvSecretHostService } from "./lv-secret-host";
 import { isHostReadOnly } from "./core/lv-host-readonly";
 import { LV_SHARED_SLOTS, readLegacyOrSlot, writeSharedSlot } from "./core/lv-shared-slots";
+import {
+    buildAiRedactedPreview,
+    buildAiSourceAttrs,
+    buildAiSourceProvenance,
+    createAiRunCheckpoint,
+    digestAiText,
+    estimateAiRun,
+    markAiCheckpointItemDone,
+    markAiCheckpointItemFailed,
+    markAiCheckpointRateLimited,
+    parseAiRetryAfterMs,
+    parseAiRunCheckpoint,
+    resumeAiRunCheckpoint,
+    type AiPreviewPolicy,
+    type AiRedactedPreview,
+    type AiRunCheckpoint,
+    type AiRunEstimate,
+    type AiRunMessageLike,
+    type AiSourceProvenance,
+} from "./core/lv-ai-run-guard";
 
 /* ========================================================================= */
 /* 1. 类型契约定义 (Type Contracts)                                          */
@@ -51,6 +71,8 @@ export interface AiChatPayload {
     messages: AiChatMessage[];
     temperature?: number;
     maxTokens?: number;
+    /** T-P2-04：跑前预估可显式指定模型名（缺省按当前路由首跳模型） */
+    model?: string;
     stream?: boolean;
     onChunk?: (chunk: string) => void;
     timeoutMs?: number;
@@ -75,6 +97,16 @@ export interface AiChatPayload {
     requiresBatchConfirm?: boolean;
     batchMutation?: Tier4BatchMutationPlan;
     batchAuth?: Tier4BatchAuthorization;
+    /** T-P2-04：原块溯源（只写结果元数据，绝不改写来源块） */
+    sourceBlockId?: string;
+    sourceDocId?: string;
+    sourceTitle?: string;
+    /** T-P2-04：脱敏预览文本；缺省使用 messages 拼接 */
+    previewText?: string;
+    previewMaxChars?: number;
+    /** T-P2-04：跑前预估可选价格（每 1k token，调用方币种） */
+    inputPricePer1k?: number;
+    outputPricePer1k?: number;
 }
 
 export interface AiChatResult {
@@ -89,7 +121,58 @@ export interface AiChatResult {
     /** KIT-06：隐私/共享 Key 闸门拒绝时的稳定错误码 */
     policyCode?: string;
     /** 是否经历了降级重试及详细链路日志 */
-    fallbackHistory?: Array<{ provider: AiProviderType; error: string; latencyMs: number; policyCode?: string }>;
+    fallbackHistory?: Array<{ provider: AiProviderType; error: string; latencyMs: number; policyCode?: string; httpStatus?: number; rateLimited?: boolean; retryAfterMs?: number }>;
+    /** T-P2-04：HTTP 状态 / 429 断点信息 / 跑前预估 / 脱敏预览 / 原块溯源 */
+    httpStatus?: number;
+    rateLimited?: boolean;
+    retryAfterMs?: number;
+    estimate?: AiRunEstimate;
+    preview?: AiRedactedPreview;
+    sourceProvenance?: AiSourceProvenance;
+    sourceAttrs?: Record<string, string>;
+}
+
+export interface AiRouterEstimatePayload {
+    messages?: readonly AiRunMessageLike[];
+    text?: string;
+    model?: string;
+    maxTokens?: number;
+    requestCount?: number;
+    routeCount?: number;
+    inputPricePer1k?: number;
+    outputPricePer1k?: number;
+    latencyPerHopMs?: number;
+    preferredProvider?: AiProviderType;
+    preferredTier?: string;
+    allowPublicFree?: boolean;
+    source?: string;
+    expectedOrigin?: string;
+    context?: any;
+    piiPolicy?: string;
+}
+
+export interface AiBatchRunItemResult {
+    id: string;
+    card?: any;
+}
+
+export interface AiBatchRunResult {
+    ok: boolean;
+    reason: "completed" | "rate_limited" | "wait" | "failed" | "aborted" | "invalid" | "empty";
+    checkpoint: AiRunCheckpoint | null;
+    pendingIds: string[];
+    results: AiBatchRunItemResult[];
+    rateLimited?: boolean;
+    retryAfterMs?: number;
+}
+
+export interface AiBatchRunOptions {
+    batchId?: string;
+    checkpoint?: unknown;
+    validator?: (raw: string) => any;
+    signal?: AbortSignal;
+    now?: () => number;
+    forceResume?: boolean;
 }
 
 export interface UserCustomConfig {
@@ -1045,6 +1128,43 @@ function statusText(status: number): string {
         : status >= 400 ? "请求错误" : "异常响应";
 }
 
+/** T-P2-04：提取 HTTP 429 / Retry-After，供断点续跑判断冷却时间。 */
+function responseRateLimitInfo(resp: any): {httpStatus?: number; rateLimited?: boolean; retryAfterMs?: number} {
+    const status = typeof resp?.status === "number" && Number.isFinite(resp.status) ? resp.status : undefined;
+    let retryAfterMs: number | undefined;
+    try {
+        const raw = resp?.headers && typeof resp.headers.get === "function"
+            ? (resp.headers.get("Retry-After") ?? resp.headers.get("retry-after"))
+            : undefined;
+        retryAfterMs = parseAiRetryAfterMs(raw);
+    } catch { /* ignore */ }
+    return {
+        ...(status !== undefined ? {httpStatus: status} : {}),
+        ...(status === 429 ? {rateLimited: true} : {}),
+        ...(retryAfterMs !== undefined ? {retryAfterMs} : {}),
+    };
+}
+
+function detectRateLimitDetails(
+    history: AiChatResult["fallbackHistory"] | undefined,
+    direct?: {rateLimited?: boolean; httpStatus?: number; retryAfterMs?: number; error?: string},
+): {rateLimited: boolean; retryAfterMs?: number} {
+    let rateLimited = direct?.rateLimited === true || direct?.httpStatus === 429;
+    let retryAfterMs = typeof direct?.retryAfterMs === "number" ? direct.retryAfterMs : undefined;
+    if (Array.isArray(history)) {
+        for (const entry of history) {
+            if (entry?.rateLimited === true || entry?.httpStatus === 429) {
+                rateLimited = true;
+                if (typeof entry.retryAfterMs === "number") retryAfterMs = entry.retryAfterMs;
+            }
+        }
+    }
+    if (!rateLimited && /(?:^|[^0-9])429(?:[^0-9]|$)|rate[_ -]?limit|请求过于频繁/i.test(String(direct?.error || ""))) {
+        rateLimited = true;
+    }
+    return {rateLimited, ...(retryAfterMs !== undefined ? {retryAfterMs} : {})};
+}
+
 function resolveUserCustomChatEndpoint(baseUrl?: string): string {
     const base = String(baseUrl || "https://api.siliconflow.cn/v1").replace(/\/+$/, "");
     return base.endsWith("/chat/completions") ? base : `${base}/chat/completions`;
@@ -1286,7 +1406,15 @@ export class SiyuanAiProvider {
                 throw new Error("思源 AI 接口无响应");
             }
             if (!resp.ok) {
-                throw new Error(`思源 AI 接口 HTTP 响应异常: ${resp.status}`);
+                return {
+                    ok: false,
+                    content: "",
+                    provider: "siyuan",
+                    model: "siyuan-kernel-agent",
+                    latencyMs: Date.now() - start,
+                    error: `思源 AI 接口 HTTP 响应异常: ${resp.status}`,
+                    ...responseRateLimitInfo(resp),
+                };
             }
 
             const contentType = resp.headers?.get?.("Content-Type") || "";
@@ -1704,7 +1832,15 @@ export class UserCustomAiProvider {
             });
 
             if (!resp.ok) {
-                throw new Error(`用户自配 API ${statusText(resp.status)} [HTTP ${resp.status}]`);
+                return {
+                    ok: false,
+                    content: "",
+                    provider: "user_custom",
+                    model,
+                    latencyMs: Date.now() - start,
+                    error: `用户自配 API ${statusText(resp.status)} [HTTP ${resp.status}]`,
+                    ...responseRateLimitInfo(resp),
+                };
             }
 
             const data = await resp.json();
@@ -1852,7 +1988,15 @@ export class OllamaAiProvider {
             });
 
             if (!resp.ok) {
-                throw new Error(`Ollama ${statusText(resp.status)} [HTTP ${resp.status}]`);
+                return {
+                    ok: false,
+                    content: "",
+                    provider: "ollama",
+                    model: targetModel,
+                    latencyMs: Date.now() - start,
+                    error: `Ollama ${statusText(resp.status)} [HTTP ${resp.status}]`,
+                    ...responseRateLimitInfo(resp),
+                };
             }
 
             const data = await resp.json();
@@ -1919,6 +2063,7 @@ export class PublicFreeAiProvider {
         const safeMessages = sanitizeMessages(payload.messages);
 
         let lastError = "";
+        let lastRateLimit: {httpStatus?: number; rateLimited?: boolean; retryAfterMs?: number} = {};
 
         for (const endpoint of this.endpoints) {
             if (payload.signal?.aborted) {
@@ -1931,6 +2076,7 @@ export class PublicFreeAiProvider {
                     error: "aborted",
                 };
             }
+            lastRateLimit = {};
             const { controller, cleanup } = createLinkedAbortController(timeoutMs, payload.signal);
 
             try {
@@ -1952,6 +2098,7 @@ export class PublicFreeAiProvider {
                 });
 
                 if (!resp.ok) {
+                    lastRateLimit = responseRateLimitInfo(resp);
                     throw new Error(`公用免费通道 HTTP 响应异常: ${resp.status}`);
                 }
 
@@ -1996,6 +2143,7 @@ export class PublicFreeAiProvider {
             model: "pollinations-public-tier",
             latencyMs: Date.now() - start,
             error: lastError || "所有公用免费端点均无响应",
+            ...lastRateLimit,
         };
     }
 }
@@ -2397,6 +2545,8 @@ export class LvAiRouter {
                         offlineDegraded: !isRealSuccess,
                         savedToDisk: false,
                         errorReason: isRealSuccess ? undefined : (chatRes.error || "offline_or_unconfigured"),
+                        ...(chatRes.rateLimited ? {rateLimited: true, httpStatus: 429} : {}),
+                        ...(chatRes.retryAfterMs !== undefined ? {retryAfterMs: chatRes.retryAfterMs} : {}),
                     },
                     parsed,
                 };
@@ -2445,13 +2595,133 @@ export class LvAiRouter {
         return api;
     }
 
+    /** T-P2-04：纯本地跑前预估（不发网络请求，不读密钥）。 */
+    estimateRun(payload: AiRouterEstimatePayload = {}): AiRunEstimate {
+        const source = payload && typeof payload === "object" ? payload : {};
+        const route = describeAiRoute(this.config, {
+            preferredProvider: source.preferredProvider,
+            preferredTier: source.preferredTier,
+            allowPublicFree: source.allowPublicFree,
+            source: source.source,
+        });
+        const firstHop = route.hops.find((hop) => hop.provider !== "rule_fallback") || route.hops[0];
+        const contextText = source.context ? buildHubContextInput(source.context, source.piiPolicy || "standard", 12000) : "";
+        return estimateAiRun({
+            text: typeof source.text === "string" ? source.text : (contextText || undefined),
+            messages: source.messages,
+            model: source.model || firstHop?.model || "unknown",
+            maxTokens: source.maxTokens,
+            requestCount: source.requestCount,
+            routeCount: source.routeCount ?? Math.max(1, route.hops.length),
+            inputPricePer1k: source.inputPricePer1k,
+            outputPricePer1k: source.outputPricePer1k,
+            latencyPerHopMs: source.latencyPerHopMs,
+        });
+    }
+
+    /** T-P2-04：统一脱敏原文预览入口（strict/standard/none + 有界截断）。 */
+    previewRun(payload: {text?: string; messages?: readonly AiRunMessageLike[]; piiPolicy?: AiPreviewPolicy; maxChars?: number} = {}): AiRedactedPreview {
+        return buildAiRedactedPreview({
+            text: payload.text,
+            messages: payload.messages,
+            policy: payload.piiPolicy === "strict" || payload.piiPolicy === "none" ? payload.piiPolicy : "standard",
+            maxChars: payload.maxChars,
+        });
+    }
+
+    private attachChatRunGuards(result: AiChatResult, payload: AiChatPayload): AiChatResult {
+        const out: AiChatResult = {...result};
+        const previewText = typeof payload.previewText === "string" ? payload.previewText : undefined;
+        out.estimate = this.estimateRun(payload);
+        out.preview = this.previewRun({
+            text: previewText,
+            messages: previewText === undefined ? payload.messages : undefined,
+            piiPolicy: payload.piiPolicy,
+            maxChars: payload.previewMaxChars,
+        });
+        const provenance = buildAiSourceProvenance({
+            sourceBlockId: payload.sourceBlockId,
+            sourceDocId: payload.sourceDocId,
+            sourceTitle: payload.sourceTitle,
+            content: previewText ?? payload.messages.map((m) => m.content).join("\n"),
+        });
+        if (provenance) {
+            out.sourceProvenance = provenance;
+            out.sourceAttrs = buildAiSourceAttrs(provenance);
+        }
+        if (!result.ok) {
+            const rate = detectRateLimitDetails(result.fallbackHistory, {
+                rateLimited: result.rateLimited,
+                httpStatus: result.httpStatus,
+                retryAfterMs: result.retryAfterMs,
+                error: result.error,
+            });
+            if (rate.rateLimited) {
+                out.rateLimited = true;
+                out.httpStatus = 429;
+                if (rate.retryAfterMs !== undefined) out.retryAfterMs = rate.retryAfterMs;
+            }
+        }
+        return out;
+    }
+
+    private attachTaskRunGuards(card: any, hubPayload: any): any {
+        if (!card || typeof card !== "object") return card;
+        const piiPolicy: AiPreviewPolicy = hubPayload?.piiPolicy === "strict" || hubPayload?.piiPolicy === "none" ? hubPayload.piiPolicy : "standard";
+        const context = hubPayload?.context && typeof hubPayload.context === "object" ? hubPayload.context : {};
+        const rawPreviewText = typeof hubPayload?.previewText === "string"
+            ? hubPayload.previewText
+            : String(context.focusBlockContent || "");
+        const guardText = rawPreviewText || buildHubContextInput(context, piiPolicy, 12000);
+        const preview = buildAiRedactedPreview({ text: guardText, policy: piiPolicy, maxChars: hubPayload?.previewMaxChars });
+        const estimate = this.estimateRun({
+            text: guardText,
+            maxTokens: hubPayload?.maxTokens,
+            preferredProvider: mapPreferredTierToProvider(hubPayload?.preferredTier),
+            preferredTier: hubPayload?.preferredTier,
+            allowPublicFree: hubPayload?.allowFreePool === true,
+            source: hubPayload?.sourcePlugin,
+            expectedOrigin: hubPayload?.expectedOrigin,
+            inputPricePer1k: hubPayload?.inputPricePer1k,
+            outputPricePer1k: hubPayload?.outputPricePer1k,
+        });
+        const docAttrs = context.docAttributes && typeof context.docAttributes === "object" ? context.docAttributes : {};
+        const provenance = buildAiSourceProvenance({
+            sourceBlockId: hubPayload?.sourceBlockId ?? context.sourceBlockId ?? context.focusBlockId ?? context.blockId ?? docAttrs.blockId,
+            sourceDocId: hubPayload?.sourceDocId ?? context.sourceDocId ?? context.docId ?? docAttrs.docId ?? docAttrs.rootID,
+            sourceTitle: hubPayload?.sourceTitle ?? context.sourceTitle ?? context.title,
+            content: rawPreviewText || guardText,
+        });
+        const meta: Record<string, any> = {...(card.meta && typeof card.meta === "object" ? card.meta : {})};
+        if (!meta.estimate) meta.estimate = estimate;
+        if (!meta.preview) meta.preview = preview;
+        if (provenance) {
+            meta.sourceProvenance = provenance;
+            meta.sourceAttrs = buildAiSourceAttrs(provenance);
+        }
+        const errorText = String(meta.errorReason || card.error || "");
+        const rate = detectRateLimitDetails(undefined, {
+            rateLimited: meta.rateLimited === true,
+            httpStatus: meta.httpStatus === 429 ? 429 : undefined,
+            retryAfterMs: typeof meta.retryAfterMs === "number" ? meta.retryAfterMs : undefined,
+            error: errorText,
+        });
+        if (rate.rateLimited) {
+            meta.rateLimited = true;
+            meta.httpStatus = 429;
+            if (rate.retryAfterMs !== undefined) meta.retryAfterMs = rate.retryAfterMs;
+        }
+        return {...card, meta};
+    }
+
     async runTask(hubPayload: any, validator?: (raw: string) => any): Promise<any> {
         if (isTier4BatchRequired(hubPayload || {})) {
             assertTier4BatchAuthorized(hubPayload?.batchMutation, hubPayload?.batchAuth);
         }
         const hub = this.getHubDelegate();
         if (hub && typeof hub.runTask === "function") {
-            return hub.runTask(hubPayload, validator);
+            const card = await hub.runTask(hubPayload, validator);
+            return this.attachTaskRunGuards(card, hubPayload);
         }
         const piiPolicy = hubPayload?.piiPolicy || "standard";
         const safeText = buildHubContextInput(hubPayload?.context, piiPolicy, 12000);
@@ -2476,7 +2746,7 @@ export class LvAiRouter {
             batchMutation: hubPayload?.batchMutation,
             batchAuth: hubPayload?.batchAuth,
         });
-        return {
+        const card: any = {
             templateId: resolveTemplateForTask(taskType),
             headline: (chatRes.content || "").slice(0, 40),
             state: chatRes.ok ? "done" : "failedFallback",
@@ -2494,8 +2764,160 @@ export class LvAiRouter {
                 aiSourceAttr: "editor",
                 capability: hubPayload?.capability || "L3",
                 docAttributes: hubPayload?.context?.docAttributes || hubPayload?.docAttributes || {},
+                ...(chatRes.rateLimited ? {rateLimited: true, httpStatus: 429} : {}),
+                ...(chatRes.retryAfterMs !== undefined ? {retryAfterMs: chatRes.retryAfterMs} : {}),
             },
             parsed: validator && chatRes.content ? validator(chatRes.content) : undefined,
+        };
+        return this.attachTaskRunGuards(card, hubPayload);
+    }
+
+    /**
+     * T-P2-04：批任务 429 断点续跑。检查点只存条目身份/进度/重试时间，不存原文；
+     * 429 时保存进度并停在该条，冷却后仅续跑未完成项，绝不重放已完成项。
+     */
+    async runTaskBatch(hubPayloads: any[], options: AiBatchRunOptions = {}): Promise<AiBatchRunResult> {
+        const payloads = Array.isArray(hubPayloads) ? hubPayloads : [];
+        const now = typeof options.now === "function" ? options.now : () => Date.now();
+        if (payloads.length === 0 || payloads.length > 200) {
+            return { ok: false, reason: "empty", checkpoint: null, pendingIds: [], results: [] };
+        }
+        const ids: string[] = [];
+        const byId = new Map<string, any>();
+        for (let i = 0; i < payloads.length; i++) {
+            const payload = payloads[i];
+            const id = String(payload?.itemId ?? payload?.requestId ?? `item-${i + 1}`);
+            if (!id || byId.has(id)) {
+                return { ok: false, reason: "invalid", checkpoint: null, pendingIds: [], results: [] };
+            }
+            ids.push(id);
+            byId.set(id, payload);
+        }
+        let checkpoint: AiRunCheckpoint;
+        if (options.checkpoint !== undefined) {
+            const parsed = parseAiRunCheckpoint(options.checkpoint);
+            if (!parsed || parsed.items.length !== ids.length || parsed.items.some((item, i) => item.id !== ids[i])) {
+                return { ok: false, reason: "invalid", checkpoint: null, pendingIds: [], results: [] };
+            }
+            const resumed = resumeAiRunCheckpoint(parsed, { now: now(), force: options.forceResume === true });
+            if (!resumed.ok) {
+                if (resumed.reason === "wait") {
+                    return {
+                        ok: false,
+                        reason: "wait",
+                        checkpoint: parsed,
+                        pendingIds: resumed.pendingIds,
+                        results: [],
+                        rateLimited: true,
+                        ...(resumed.retryAfterMs !== undefined ? { retryAfterMs: resumed.retryAfterMs } : {}),
+                    };
+                }
+                return {
+                    ok: resumed.reason === "completed",
+                    reason: resumed.reason === "completed" ? "completed" : "invalid",
+                    checkpoint: resumed.checkpoint || parsed,
+                    pendingIds: [],
+                    results: [],
+                };
+            }
+            checkpoint = resumed.checkpoint!;
+        } else {
+            try {
+                checkpoint = createAiRunCheckpoint({
+                    id: options.batchId || `batch-${now()}`,
+                    itemIds: ids,
+                    taskType: typeof payloads[0]?.taskType === "string" ? payloads[0].taskType : undefined,
+                    sourceBlockId: payloads[0]?.sourceBlockId || payloads[0]?.context?.sourceBlockId,
+                    now: now(),
+                });
+            } catch {
+                return { ok: false, reason: "invalid", checkpoint: null, pendingIds: [], results: [] };
+            }
+        }
+        const results: AiBatchRunItemResult[] = [];
+        let pendingIds = checkpoint.items.filter((item) => !item.done).map((item) => item.id);
+        for (const itemId of [...pendingIds]) {
+            if (options.signal?.aborted) {
+                return {
+                    ok: false,
+                    reason: "aborted",
+                    checkpoint,
+                    pendingIds: checkpoint.items.filter((item) => !item.done).map((item) => item.id),
+                    results,
+                };
+            }
+            let card: any;
+            try {
+                card = await this.runTask(byId.get(itemId), options.validator);
+            } catch (err) {
+                checkpoint = markAiCheckpointItemFailed(checkpoint, itemId, {
+                    now: now(),
+                    error: err instanceof Error ? err.message : String(err),
+                    retryable: true,
+                });
+                return {
+                    ok: false,
+                    reason: "failed",
+                    checkpoint,
+                    pendingIds: checkpoint.items.filter((item) => !item.done).map((item) => item.id),
+                    results,
+                };
+            }
+            results.push({ id: itemId, card });
+            const meta = card?.meta && typeof card.meta === "object" ? card.meta : {};
+            if (meta.rateLimited === true || meta.httpStatus === 429) {
+                const markNow = now();
+                checkpoint = markAiCheckpointRateLimited(checkpoint, {
+                    now: markNow,
+                    retryAfterMs: typeof meta.retryAfterMs === "number" ? meta.retryAfterMs : undefined,
+                    error: String(meta.errorReason || "rate_limited_429"),
+                });
+                return {
+                    ok: false,
+                    reason: "rate_limited",
+                    checkpoint,
+                    pendingIds: checkpoint.items.filter((item) => !item.done).map((item) => item.id),
+                    results,
+                    rateLimited: true,
+                    ...(checkpoint.nextRetryAt !== undefined ? { retryAfterMs: Math.max(0, checkpoint.nextRetryAt - now()) } : {}),
+                };
+            }
+            if (card?.outcome?.cancelReason || options.signal?.aborted) {
+                return {
+                    ok: false,
+                    reason: "aborted",
+                    checkpoint,
+                    pendingIds: checkpoint.items.filter((item) => !item.done).map((item) => item.id),
+                    results,
+                };
+            }
+            const text = Array.isArray(card?.blocks)
+                ? card.blocks.map((b: any) => String(b?.text || "")).join("\n")
+                : String(card?.headline || "");
+            if (card?.state === "done" && meta.offlineDegraded !== true) {
+                checkpoint = markAiCheckpointItemDone(checkpoint, itemId, { now: now(), digest: digestAiText(text) });
+                continue;
+            }
+            checkpoint = markAiCheckpointItemFailed(checkpoint, itemId, {
+                now: now(),
+                error: String(meta.errorReason || card?.headline || "failed"),
+                retryable: true,
+            });
+            return {
+                ok: false,
+                reason: "failed",
+                checkpoint,
+                pendingIds: checkpoint.items.filter((item) => !item.done).map((item) => item.id),
+                results,
+            };
+        }
+        pendingIds = checkpoint.items.filter((item) => !item.done).map((item) => item.id);
+        return {
+            ok: checkpoint.status === "completed" && pendingIds.length === 0,
+            reason: checkpoint.status === "completed" ? "completed" : "aborted",
+            checkpoint,
+            pendingIds,
+            results,
         };
     }
 
@@ -2805,8 +3227,13 @@ export class LvAiRouter {
     }
 
     async chat(payload: AiChatPayload): Promise<AiChatResult> {
+        const result = await this.chatCore(payload);
+        return this.attachChatRunGuards(result, payload);
+    }
+
+    private async chatCore(payload: AiChatPayload): Promise<AiChatResult> {
         const start = Date.now();
-        const fallbackHistory: Array<{ provider: AiProviderType; error: string; latencyMs: number; policyCode?: string }> = [];
+        const fallbackHistory: Array<{ provider: AiProviderType; error: string; latencyMs: number; policyCode?: string; httpStatus?: number; rateLimited?: boolean; retryAfterMs?: number }> = [];
         const singleTimeout = payload.timeoutMs || this.config.defaultTimeoutMs || 12000;
         const maxTotalTime = this.config.maxTotalTimeoutMs || 25000;
         const effectivePreferred = payload.preferredProvider || this.config.preferredProvider;
@@ -2959,6 +3386,9 @@ export class LvAiRouter {
                         error: res.error || "指定通道调用失败",
                         latencyMs: res.latencyMs,
                         ...(res.policyCode ? { policyCode: res.policyCode } : {}),
+                        ...(res.httpStatus !== undefined ? { httpStatus: res.httpStatus } : {}),
+                        ...(res.rateLimited ? { rateLimited: true } : {}),
+                        ...(res.retryAfterMs !== undefined ? { retryAfterMs: res.retryAfterMs } : {}),
                     });
                 }
             }
@@ -3067,6 +3497,9 @@ export class LvAiRouter {
                 error: res.error || "未知异常",
                 latencyMs: res.latencyMs,
                 ...(res.policyCode ? { policyCode: res.policyCode } : {}),
+                ...(res.httpStatus !== undefined ? { httpStatus: res.httpStatus } : {}),
+                ...(res.rateLimited ? { rateLimited: true } : {}),
+                ...(res.retryAfterMs !== undefined ? { retryAfterMs: res.retryAfterMs } : {}),
             });
         }
 
@@ -3116,7 +3549,7 @@ export class LvAiRouter {
     private buildOfflineDraft(
         payload: AiChatPayload,
         reason: string,
-        fallbackHistory: Array<{ provider: AiProviderType; error: string; latencyMs: number; policyCode?: string }>,
+        fallbackHistory: Array<{ provider: AiProviderType; error: string; latencyMs: number; policyCode?: string; httpStatus?: number; rateLimited?: boolean; retryAfterMs?: number }>,
         start: number
     ): AiChatResult {
         let content: string;
@@ -3911,3 +4344,20 @@ export function ensureSharedAiHubMounted(): any {
     } catch { /* 路由未就绪时保留降级桩，等待下次升级 */ }
     return stub;
 }
+
+/* T-P2-04 B：从 router 入口再导出运行护栏原语（投影后随 core/lv-ai-run-guard.ts 分发）。 */
+export {
+    buildAiRedactedPreview,
+    buildAiSourceAttrs,
+    buildAiSourceProvenance,
+    createAiRunCheckpoint,
+    digestAiText,
+    estimateAiRun,
+    markAiCheckpointItemDone,
+    markAiCheckpointItemFailed,
+    markAiCheckpointRateLimited,
+    parseAiRetryAfterMs,
+    parseAiRunCheckpoint,
+    resumeAiRunCheckpoint,
+};
+export type { AiPreviewPolicy, AiRedactedPreview, AiRunCheckpoint, AiRunEstimate, AiRunMessageLike, AiSourceProvenance };

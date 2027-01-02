@@ -1,6 +1,6 @@
 import { mountLvHomeBridge } from "@/bridge/external-bridge";
 import { registerRaikiriModuleSafely } from "@/libs/ecosystem-bridge-kit";
-import { getCardsSessionResultReadonly, queryCardsReadonly, subscribeCardsSessionEnded } from "@/core/cardsReadonlyBridge";
+import { onCardsSessionEnded, readCards } from "@/core/cardsReadonlyBridge";
 import type { IDisposable } from "./disposer";
 import { findAnniversaryReminderByExternalRef } from "./anniversary-hub";
 import { privacySafeReminderTitle } from "./health-privacy";
@@ -167,7 +167,7 @@ export function initEcosystemIntegration(options: EcosystemIntegrationOptions): 
                     { label: t("hub.groupSoon"), value: String(soon), command: "siyuan-home::openButler" },
                 ],
                 updatedAt: Date.now(),
-                ...(lastCardsSessionSummary ? { cardsLastSession: lastCardsSessionSummary } : {}),
+                cardsLastSession: lastCardsSessionSummary,
                 sourceHealth: stale ? "stale" : "fresh",
                 emptyHint: rems.length === 0 ? t("dash.allClear") : undefined,
             };
@@ -329,18 +329,14 @@ export function initEcosystemIntegration(options: EcosystemIntegrationOptions): 
         window.addEventListener("lv-cards:reviewed", cardsReviewedHandler);
 
         // T-P2-01 / T-NC-02：消费闪卡统一 session-ended（只读补齐计数，不写闪卡/人脉）
-        cardsSessionDisposer = subscribeCardsSessionEnded((detail) => {
+        cardsSessionDisposer = onCardsSessionEnded((detail) => {
             if (isInactive()) return;
-            lastCardsSessionSummary = { ...detail };
-            const sessionID = String(detail?.sessionID ?? "").trim();
-            if (typeof detail?.reviewed !== "number" && sessionID) {
-                void getCardsSessionResultReadonly(sessionID).then((summary) => {
-                    if (!summary || isInactive()) return;
-                    lastCardsSessionSummary = { ...lastCardsSessionSummary, ...summary };
-                    emitHubChanged();
-                });
-            }
-            void queryCardsReadonly({ status: "new", pageSize: 1 }).catch(() => null);
+            lastCardsSessionSummary = detail;
+            const id = String(detail?.sessionID ?? "").trim();
+            if (id) void readCards("getSessionResult", id).then((summary) => {
+                if (summary && !isInactive()) lastCardsSessionSummary = { ...detail, ...summary };
+            });
+            void readCards("queryCards", { status: "new", pageSize: 1 });
             emitHubChanged();
         });
 

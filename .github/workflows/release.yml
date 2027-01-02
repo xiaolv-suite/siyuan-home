@@ -41,11 +41,12 @@ jobs:
       post-verify-commands: |-
         node scripts/verify-loader-semantics.mjs
         pnpm run smoke
-      # src/core/pinyin.ts:32 loads asset/pinyin-dict.json at runtime (copied by vite.config.ts:86),
-      # so template's reject-^asset/ check must be disabled here; bazaar-release-preflight.mjs
-      # still unconditionally enforces non-empty package.zip, root README.md/plugin.json/index.js,
-      # and rejects dot-prefixed entries.
-      verify-archive-layout: false
+      # src/core/pinyin.ts:32 loads asset/pinyin-dict.json at runtime (copied by vite.config.ts:86);
+      # template verify-archive-layout allows the top-level asset/ directory via allow-asset-dir: true (O1 plan A),
+      # while still rejecting dot-prefixed entries; bazaar-release-preflight.mjs still unconditionally
+      # enforces non-empty package.zip and root README.md/plugin.json/index.js.
+      verify-archive-layout: true
+      allow-asset-dir: true
       release-notes-mode: generated
       timeout-minutes: 25
       # Manual workflow_dispatch runs always execute as dry-run (cannot cut a Release from main);

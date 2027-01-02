@@ -8,7 +8,7 @@ const designSource = readFileSync(resolve(root, "src/styles/design-system.scss")
 
 describe("topic#75 第一批：管家手机端尺度", () => {
     it("移动宿主定义第一批 token，不污染桌面", () => {
-        expect(indexSource).toMatch(/\.lv-mobile-host,\s*\.b3-dialog--lvmobile\s*\{[^}]*--lv-m-text-body:\s*14\.5px;[^}]*--lv-m-text-title:\s*17px;[^}]*--lv-m-control:\s*44px;/s);
+        expect(indexSource).toMatch(/\.lv-mobile-host,\s*\.b3-dialog--lvmobile\s*\{[^}]*--lv-m-text-body:\s*calc\(var\(--lvf\)\s*\*\s*\.90625\);[^}]*--lv-m-text-title:\s*calc\(var\(--lvf\)\s*\*\s*1\.0625\);[^}]*--lv-m-control:\s*44px;/s);
     });
 
     it("底栏单项 49→44，容器去掉上下多余内边距但保留 safe-area", () => {

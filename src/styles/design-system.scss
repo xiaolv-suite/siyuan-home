@@ -14,9 +14,9 @@
 @mixin light-surfaces {
   --lv-space-1: 4px; --lv-space-2: 8px; --lv-space-3: 12px; --lv-space-4: 16px;
   --lv-space-5: 20px; --lv-space-6: 24px; --lv-space-7: 32px; --lv-space-8: 40px;
-  --lv-font-xs: 12px; --lv-font-sm: 12px; --lv-font-md: 13px;
-  --lv-font-body: 14px; --lv-font-title: 16px; --lv-font-lg: 18px; --lv-font-display: 24px;
-  --lv-font-num-hero: 34px;
+  --lv-font-xs: calc(var(--lvf) * .75); --lv-font-sm: calc(var(--lvf) * .75); --lv-font-md: calc(var(--lvf) * .8125);
+  --lv-font-body: calc(var(--lvf) * .875); --lv-font-title: calc(var(--lvf) * 1); --lv-font-lg: calc(var(--lvf) * 1.125); --lv-font-display: calc(var(--lvf) * 1.5);
+  --lv-font-num-hero: calc(var(--lvf) * 2.125);
   --lv-leading-tight: 1.25; --lv-leading-body: 1.6; --lv-leading-relaxed: 1.7;
   --lv-weight-regular: 400; --lv-weight-medium: 500; --lv-weight-semibold: 600;
   --lv-control-sm: 32px; --lv-control-md: 36px; --lv-control-lg: 40px;
@@ -84,9 +84,9 @@
 @mixin dark-surfaces {
   --lv-space-1: 4px; --lv-space-2: 8px; --lv-space-3: 12px; --lv-space-4: 16px;
   --lv-space-5: 20px; --lv-space-6: 24px; --lv-space-7: 32px; --lv-space-8: 40px;
-  --lv-font-xs: 12px; --lv-font-sm: 12px; --lv-font-md: 13px;
-  --lv-font-body: 14px; --lv-font-title: 16px; --lv-font-lg: 18px; --lv-font-display: 24px;
-  --lv-font-num-hero: 34px;
+  --lv-font-xs: calc(var(--lvf) * .75); --lv-font-sm: calc(var(--lvf) * .75); --lv-font-md: calc(var(--lvf) * .8125);
+  --lv-font-body: calc(var(--lvf) * .875); --lv-font-title: calc(var(--lvf) * 1); --lv-font-lg: calc(var(--lvf) * 1.125); --lv-font-display: calc(var(--lvf) * 1.5);
+  --lv-font-num-hero: calc(var(--lvf) * 2.125);
   --lv-leading-tight: 1.25; --lv-leading-body: 1.6; --lv-leading-relaxed: 1.7;
   --lv-weight-regular: 400; --lv-weight-medium: 500; --lv-weight-semibold: 600;
   --lv-control-sm: 32px; --lv-control-md: 36px; --lv-control-lg: 40px;
@@ -158,6 +158,7 @@
   container: lv-home / inline-size;
   scroll-padding-block: 72px;
   @include light-surfaces;
+  --lvf: var(--b3-font-size, 16px);
 
   --lv-ease-out: cubic-bezier(.16, 1, .3, 1);
   --lv-ease-in: cubic-bezier(.2, 0, 0, 1);
@@ -4535,7 +4536,6 @@
 
 // 思源会实时更新 html 的 data-theme-mode，切换主题时无需重开插件。
 :root[data-theme-mode="light"] .lv-home {
-  @include light-surfaces;
   color-scheme: light;
 
   // 卡面保持纯白，状态用色轨/徽标表达；hover 仅强化描边。
@@ -5290,7 +5290,7 @@ body.theme--dark .lv-home {
   .lv-lib-mod-cap { font-size: 12px; color: var(--lv-tx-3); line-height: 1.3; }
   .lv-kbd-help-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
   .lv-kbd-help-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 10px; border-radius: var(--lv-r-2, 8px); background: var(--lv-surface-2); border: 1px solid var(--lv-line); font-size: 12.5px; color: var(--lv-tx-2); }
-  .lv-kbd-help-key { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--lv-line-strong); background: var(--lv-surface); color: var(--lv-tx); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; font-weight: 600; white-space: nowrap; flex-shrink: 0; }
+  .lv-kbd-help-key { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--lv-line-strong); background: var(--lv-surface); color: var(--lv-tx); font-family: var(--b3-font-family-code, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace); font-size: 12px; font-weight: 600; white-space: nowrap; flex-shrink: 0; }
   .lv-lib-mod-text { min-width: 0;
     b { display: block; font-size: 13px; font-weight: 600; color: var(--lv-tx); }
     small {
@@ -5510,7 +5510,6 @@ body.theme--dark .lv-home {
 // 2) 面板与弹窗作用域内把 --b3-* 别名到管家自有色板，
 //    b3 原生控件与 .lv-* 组件渲染同一套颜色，且不再受宿主换主题污染。
 .lv-home-dialog {
-  @include light-surfaces;
   color-scheme: light;
 }
 

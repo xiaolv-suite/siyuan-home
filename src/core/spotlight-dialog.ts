@@ -3,6 +3,7 @@
  * 跨所有已启用模块实时并发检索家庭数据，支持键盘上下导航、回车直达或点击直达对应台账。
  * 独立模块，按需延迟加载。
  */
+import { safeCopyText } from "@/libs/core/lv-window-bus";
 import { isImeComposing } from "@/libs/core/lv-ime";
 import { searchSpotlight, searchSpotlightCommands, type SpotlightCommandItem, type SpotlightItem } from "./spotlight";
 import { showMessage } from "@/libs/notice";
@@ -287,7 +288,7 @@ export async function openSpotlightDialog(options: SpotlightDialogOptions): Prom
                 const safeTitle = (item.title || "").replace(/[\r\n]+/g, " ").replace(/"/g, "”");
                 const blockRefText = `((${item.rowId} "${safeTitle}"))`;
                 try {
-                    await navigator.clipboard.writeText(blockRefText);
+                    if (!(await safeCopyText(blockRefText))) throw new Error("clipboard unavailable");
                     showMessage(t("spotlight.refCopied"), 2500, "info");
                 } catch (err) {
                     showMessage(t("ledger.copyAsImageFail") + ` (${err instanceof Error ? err.message : String(err)})`, 4000, "error");

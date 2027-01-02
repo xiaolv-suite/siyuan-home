@@ -35,7 +35,7 @@ describe("快速记录字段契约", () => {
 
     it("新字段只允许快速表单已实现的真实控件类型", () => {
         expect([...CAPTURE_INPUT_TYPES]).toEqual([
-            "text", "number", "date", "select", "relation", "url", "checkbox",
+            "text", "number", "date", "select", "mSelect", "relation", "url", "checkbox",
         ]);
     });
 

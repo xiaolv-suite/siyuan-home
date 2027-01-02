@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { safeCopyText } from "@/libs/core/lv-window-bus";
     import { isImeComposing } from "@/libs/core/lv-ime";
     import { formatUserKernelError } from "@/core/siyuan-transport";
     // 原生日历视图（路线图"下一阶段"，230 波；233 波周视图 + 当日快捷新增）：
@@ -165,7 +166,7 @@
             return formatAsTaskBlock(privacySafeReminderTitle(r, t), r.dueDate, r.rowId || r.id, { moduleName: modTitle });
         }).join("\n");
         try {
-            await navigator.clipboard.writeText(text);
+            if (!(await safeCopyText(text))) throw new Error("clipboard unavailable");
             if (e?.currentTarget) {
                 homeInline(e.currentTarget as HTMLElement, t("hub.batchTasksCopied").replace("${n}", String(dayItems.length)));
             } else {
@@ -180,7 +181,7 @@
         const modTitle = t(`module.${r.moduleId}`) !== `module.${r.moduleId}` ? t(`module.${r.moduleId}`) : r.moduleId;
         const text = formatAsTaskBlock(privacySafeReminderTitle(r, t), r.dueDate, r.rowId || r.id, { moduleName: modTitle });
         try {
-            await navigator.clipboard.writeText(text);
+            if (!(await safeCopyText(text))) throw new Error("clipboard unavailable");
             if (e?.currentTarget) {
                 homeInline(e.currentTarget as HTMLElement, t("hub.taskBlockCopied"));
             } else {

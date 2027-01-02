@@ -3,6 +3,7 @@
  * 涵盖：配置导入/导出、回滚恢复、深度体检、重复检测、成员回填、示例数据管理与诊断包预览
  */
 
+import { safeCopyText } from "@/libs/core/lv-window-bus";
 import { formatUserKernelError } from "@/core/siyuan-transport";
 import { confirm } from "@/libs/dialog";
 import { bindDialogA11y } from "./dialog-a11y";
@@ -136,7 +137,7 @@ export async function openDiagnosticsPreviewDialog(
         copyEl.onclick = async () => {
             try {
                 const summaryText = `【小驴管家健康诊断摘要】\n- 版本：v${payload.plugin}\n- 启用模块：${payload.enabledModules?.join("、")}\n- 台账就绪：${provisionedCount}/${totalCount}\n- 扫描异常：${errorCount}\n- 生成时间：${payload.generatedAt}`;
-                await navigator.clipboard.writeText(summaryText);
+                if (!(await safeCopyText(summaryText))) throw new Error("clipboard unavailable");
                 showMessageFn(tr(t, "copied", "已复制"), 2000, "info");
             } catch {
                 showMessageFn(t("ledger.copyAsImageFail"), 3000, "error");

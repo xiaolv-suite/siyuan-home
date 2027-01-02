@@ -4,6 +4,7 @@
  * 各档位用量拆分、预估费用账单、下一阶梯剩余余量与高能耗加价预警。
  * 纯函数，无思源/DOM 强依赖，100% 可单元测试。
  */
+import { safeCopyText } from "@/libs/core/lv-window-bus";
 import type { MeterEntry, RowLogs } from "./rowlog";
 import type { AvRow } from "./siyuan";
 import type { AvCellLike } from "./avcell";
@@ -368,7 +369,7 @@ export function openUtilityTiersDialog(options: UtilityTiersDialogOptions): void
         copyBtn.onclick = async () => {
             const text = formatUtilityReportText(report);
             try {
-                await navigator.clipboard.writeText(text);
+                if (!(await safeCopyText(text))) throw new Error("clipboard unavailable");
                 showMessageFn(t("ledger.utilityCopied"), 2500, "info");
             } catch {
                 showMessageFn(t("ledger.copyAsImageFail"), 4000, "error");

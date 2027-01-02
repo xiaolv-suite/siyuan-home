@@ -5,11 +5,11 @@ import type { ColumnDef, ModuleSchema } from "@/core/schema";
 export type CaptureInputError = "required" | "number" | "min" | "max" | "step" | "date" | "url" | "option";
 
 export const CAPTURE_INPUT_TYPES = new Set([
-    "text", "number", "date", "select", "relation", "url", "checkbox",
+    "text", "number", "date", "select", "mSelect", "relation", "url", "checkbox",
 ]);
 
-/** 完整新建记录表单的控件类型：比快速记录多 mSelect（标签编辑器只在完整表单提供）。 */
-const FORM_INPUT_TYPES = new Set([...CAPTURE_INPUT_TYPES, "mSelect"]);
+/** 完整新建记录表单的控件类型：与快速记录一致，完整覆盖 schema 可编辑标量类型。 */
+const FORM_INPUT_TYPES = new Set([...CAPTURE_INPUT_TYPES]);
 
 export function getCaptureFields(schema?: Pick<ModuleSchema, "columns" | "capture">): ColumnDef[] {
     if (!schema?.capture?.length) return [];

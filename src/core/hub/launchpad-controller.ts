@@ -3,6 +3,7 @@
  * 从 index.ts 上帝类中剥离的罗盘动作、全局万物检索、数据灾备快照与向导初始化逻辑。
  */
 
+import { safeCopyText } from "@/libs/core/lv-window-bus";
 import { Dialog } from "siyuan";
 import { lvLaunchpad, mountLvAiThinkingCard, type LvAiThinkingCardHandle, type LvSearchResultItem } from "@/libs/lv-notice-kit";
 import { bindDialogA11y } from "@/core/dialog-a11y";
@@ -181,8 +182,7 @@ export class LaunchpadController {
                     copyBtn.disabled = false;
                     copyBtn.onclick = async () => {
                         try {
-                            if (!navigator.clipboard?.writeText) throw new Error("clipboard unavailable");
-                            await navigator.clipboard.writeText(audit.reportText);
+                            if (!(await safeCopyText(audit.reportText))) throw new Error("clipboard unavailable");
                             homeNotify(this.plugin.i18nText("overview.aiAuditCopyOk"), 2500, "info");
                         } catch (err) {
                             console.warn("[siyuan-home] audit copy failed", err);

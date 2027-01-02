@@ -84,6 +84,33 @@ describe("T-P0-04 模块默认值与示例数据", () => {
         const healthCategory = cellCalls.find((o: any) => o.moduleId === "health" && o.colKey === "category");
         expect(healthCategory?.value?.type).toBe("select");
     });
+
+    it("software 模块附演示示例：启用后生成 1 行示例软件（含多选平台/网址/评分）", async () => {
+        const { generateDemoData } = await import("@/core/demo");
+        const mod = BUILT_IN_MODULES.find((m) => m.id === "software")!;
+        expect(mod).toMatchObject({ devStatus: "ready", group: "assets" });
+        const cols = (SCHEMA_CATALOG as any).software.columns;
+        const dbRefs: Record<string, any> = {};
+        for (const id of ["certs", "health", "assets-real", "medicine", "memberships", "software"]) {
+            dbRefs[id] = { avId: `av-${id}`, columns: Object.fromEntries(cols.map((c: any) => [c.key, `k-${id}-${c.key}`])) };
+        }
+        const settings: any = { enabledModules: ["software"], members: [], dbRefs, demoRows: {}, demoMemberIds: [] };
+        const plugin: any = { settings };
+        const res = await generateDemoData(plugin, settings, SCHEMA_CATALOG as any);
+        expect(res.errors).toEqual([]);
+        expect(Object.keys(settings.demoRows)).toEqual(["software"]);
+        const cellCalls = mocks.setCellResilient.mock.calls.map((c: any[]) => c[0]).filter((o: any) => o.moduleId === "software");
+        const platform = cellCalls.find((o: any) => o.colKey === "platform");
+        expect(platform?.value).toEqual({ type: "mSelect", mSelect: [{ content: "siyuan_plugin" }, { content: "extension" }] });
+        const url = cellCalls.find((o: any) => o.colKey === "url");
+        expect(url?.value).toEqual({ type: "url", url: { content: "https://github.com/siyuan-note/siyuan" } });
+        const rating = cellCalls.find((o: any) => o.colKey === "rating");
+        expect(rating?.value).toEqual({ type: "number", number: { content: 5, isNotEmpty: true } });
+        const billing = cellCalls.find((o: any) => o.colKey === "billing");
+        expect(billing?.value?.mSelect?.[0]?.content).toBe("free_oss");
+        const name = cellCalls.find((o: any) => o.colKey === "name");
+        expect(name?.value).toEqual({ type: "text", text: { content: "【示例】小驴管家" } });
+    });
 });
 
 describe("T-P0-04 首启引导（R-管家-06）", () => {

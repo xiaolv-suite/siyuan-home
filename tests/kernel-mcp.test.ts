@@ -262,7 +262,7 @@ function expectNoSecrets(...payloads: unknown[]) {
 }
 
 describe("lv_home kernel MCP", () => {
-    it("注册/注销与 schema 声明（4 个只读 action，effects localRead）", async () => {
+    it("注册/注销与 schema 声明（5 个只读 action，effects localRead）", async () => {
         const { registered, unregistered, infoLogs, reg, siyuan } = await boot({ files: {} });
         expect(registered).toHaveLength(1);
         expect(reg.name).toBe("lv_home");
@@ -272,11 +272,12 @@ describe("lv_home kernel MCP", () => {
         expect(String(reg.config.description)).not.toContain("avatarImage");
         expect(reg.config.inputSchema.required).toEqual(["action"]);
         expect(reg.config.inputSchema.additionalProperties).toBe(false);
-        expect(reg.config.inputSchema.properties.action.enum).toEqual(["stats", "list_reminders", "list_members", "list_memos"]);
+        expect(reg.config.inputSchema.properties.action.enum).toEqual(["stats", "list_reminders", "list_members", "list_memos", "list_software"]);
         expect(reg.config.inputSchema.properties.limit.maximum).toBe(50);
         expect(reg.config.inputSchema.properties.level.enum).toEqual(["overdue", "soon", "lead", "later"]);
+        expect(reg.config.inputSchema.properties.platform.enum).toEqual(["win", "macos", "linux", "android", "ios", "web", "siyuan_plugin", "extension"]);
         expect(reg.config.effects).toEqual({ localRead: true });
-        for (const action of ["stats", "list_reminders", "list_members", "list_memos"]) {
+        for (const action of ["stats", "list_reminders", "list_members", "list_memos", "list_software"]) {
             expect(reg.config.actionEffects[action]).toEqual({ localRead: true });
         }
         expect(infoLogs.some((line) => line.includes("registered capability lv_home"))).toBe(true);
@@ -843,6 +844,137 @@ describe("lv_home kernel MCP", () => {
         const sMemos = await call(sb.reg, { action: "list_memos" });
         expect(sMemos.data.memos.some((m: any) => m.id === "__proto__")).toBe(false);
         expect(({} as any).polluted).toBeUndefined();
+    });
+
+    it("list_software：只读分页读软件台账、筛选/脱敏/回收站/访客 fail-closed", async () => {
+        const SOFTWARE_AV_BLOCK = "20261228000200-softblk";
+        const SOFTWARE_AV_DOC = "20261228000201-sftdoc1";
+        const makeSoftwareFiles = (options: { guest?: boolean } = {}) => {
+            const fixture = makeFixture();
+            const settings = fixture.files["settings.json"] as any;
+            settings.enabledModules = [...settings.enabledModules, "software"];
+            settings.dbRefs = {
+                ...settings.dbRefs,
+                software: { notebook: "nb-open", avId: "av-software", avBlockId: SOFTWARE_AV_BLOCK, docId: SOFTWARE_AV_DOC },
+            };
+            const runtime = fixture.files["hub-runtime.json"] as any;
+            runtime.guestModeActive = Boolean(options.guest);
+            runtime.trash.push({ id: "s-row-trashed", moduleId: "software", title: "SECRET_SOFTWARE_TRASHED", deletedAt: "2026-12-27T00:00:00.000Z", rowSnapshot: {} });
+            return fixture.files;
+        };
+        const longDesc = `软件长描述 联系 13800138000 ${"长".repeat(220)} SECRET_SOFTWARE_DESC_TAIL`;
+        const columns = [
+            { id: "c-name", name: "name", type: "text" },
+            { id: "c-platform", name: "platform", type: "mSelect" },
+            { id: "c-category", name: "category", type: "select" },
+            { id: "c-url", name: "url", type: "url" },
+            { id: "c-summary", name: "summary", type: "text" },
+            { id: "c-description", name: "description", type: "text" },
+            { id: "c-usage", name: "usage_status", type: "select" },
+            { id: "c-billing", name: "billing", type: "select" },
+            { id: "c-rating", name: "rating", type: "number" },
+            { id: "c-tags", name: "tags", type: "mSelect" },
+            { id: "c-license", name: "license", type: "text" },
+            { id: "c-github", name: "github_repo", type: "text" },
+        ];
+        const cell = (id: string, value: unknown) => ({ id, value });
+        const view = {
+            rowCount: 3,
+            columns,
+            rows: [
+                {
+                    id: "s-row-1",
+                    cells: [
+                        cell("c-name", { type: "text", text: { content: "截图工具 联系 13800138000" } }),
+                        cell("c-platform", { type: "mSelect", mSelect: [{ content: "win" }, { content: "macos" }] }),
+                        cell("c-category", { type: "select", select: { content: "efficiency" }, mSelect: [{ content: "efficiency" }] }),
+                        cell("c-url", { type: "url", url: { content: "https://github.com/acme/shot" } }),
+                        cell("c-summary", { type: "text", text: { content: "截图与 OCR 识别" } }),
+                        cell("c-description", { type: "text", text: { content: longDesc } }),
+                        cell("c-usage", { type: "select", select: { content: "primary" } }),
+                        cell("c-billing", { type: "select", select: { content: "free_oss" } }),
+                        cell("c-rating", { type: "number", number: { content: 5, isNotEmpty: true } }),
+                        cell("c-tags", { type: "mSelect", mSelect: [{ content: "截图" }, { content: "OCR" }] }),
+                        cell("c-license", { type: "text", text: { content: "MIT" } }),
+                        cell("c-github", { type: "text", text: { content: "acme/shot" } }),
+                    ],
+                },
+                {
+                    id: "s-row-2",
+                    cells: [
+                        cell("c-name", { type: "text", text: { content: "音乐播放器" } }),
+                        cell("c-platform", { type: "mSelect", mSelect: [{ content: "web" }] }),
+                        cell("c-category", { type: "select", select: { content: "media" } }),
+                        cell("c-summary", { type: "text", text: { content: "在线听歌" } }),
+                        cell("c-usage", { type: "select", select: { content: "backup" } }),
+                        cell("c-billing", { type: "select", select: { content: "subscription" } }),
+                        cell("c-rating", { type: "number", number: { content: 3, isNotEmpty: true } }),
+                    ],
+                },
+                {
+                    id: "s-row-trashed",
+                    cells: [cell("c-name", { type: "text", text: { content: "SECRET_SOFTWARE_TRASHED" } })],
+                },
+            ],
+        };
+        const { reg, fetchCalls } = await boot({
+            files: makeSoftwareFiles(),
+            blockBoxes: { [SOFTWARE_AV_BLOCK]: "nb-open", [SOFTWARE_AV_DOC]: "nb-open" },
+            avRows: { "av-software": view },
+        });
+        const res = await call(reg, { action: "list_software" });
+        expect(res.ok).toBe(true);
+        expect(res.data.total).toBe(2);
+        expect(res.data.software.map((s: any) => s.name)).toEqual(["截图工具 联系 138****8000", "音乐播放器"]);
+        const first = res.data.software[0];
+        expect(first.platforms).toEqual(["win", "macos"]);
+        expect(first.category).toBe("efficiency");
+        expect(first.url).toBe("https://github.com/acme/shot");
+        expect(first.rating).toBe(5);
+        expect(first.tags).toEqual(["截图", "OCR"]);
+        expect(first.license).toBe("MIT");
+        expect(first.githubRepo).toBe("acme/shot");
+        expect(first.description.length).toBeLessThanOrEqual(200);
+        expect(first.description.endsWith("…")).toBe(true);
+        const raw = JSON.stringify(res);
+        expect(raw.includes("SECRET_SOFTWARE_TRASHED")).toBe(false);
+        expect(raw.includes("SECRET_SOFTWARE_DESC_TAIL")).toBe(false);
+        expect(raw.includes("13800138000")).toBe(false);
+        const avCalls = fetchCalls.filter((c) => c.endpoint === "/api/av/renderAttributeView");
+        expect(avCalls.length).toBeGreaterThan(0);
+        expect(avCalls.every((c) => c.payload.id === "av-software" && c.payload.pageSize === 500)).toBe(true);
+        expect(avCalls.every((c) => c.payload.blockID === SOFTWARE_AV_BLOCK)).toBe(true);
+
+        expect((await call(reg, { action: "list_software", platform: "web" })).data.software.map((s: any) => s.name)).toEqual(["音乐播放器"]);
+        expect((await call(reg, { action: "list_software", category: "media" })).data.total).toBe(1);
+        expect((await call(reg, { action: "list_software", usageStatus: "primary" })).data.total).toBe(1);
+        expect((await call(reg, { action: "list_software", billing: "subscription" })).data.total).toBe(1);
+        expect((await call(reg, { action: "list_software", query: "ocr" })).data.total).toBe(1);
+        expect((await call(reg, { action: "list_software", query: "不存在的关键词" })).data.total).toBe(0);
+        expect((await call(reg, { action: "list_software", limit: 1 })).data.nextCursor).toBe("1");
+        const badCategory = await call(reg, { action: "list_software", category: "__proto__" });
+        expect(badCategory.ok).toBe(false);
+        const badPlatform = await call(reg, { action: "list_software", platform: "plan9" });
+        expect(badPlatform.ok).toBe(false);
+
+        // 访客模式 fail-closed：不暴露任何软件条目
+        const guestBoot = await boot({
+            files: makeSoftwareFiles({ guest: true }),
+            blockBoxes: { [SOFTWARE_AV_BLOCK]: "nb-open", [SOFTWARE_AV_DOC]: "nb-open" },
+            avRows: { "av-software": view },
+        });
+        const guestRes = await call(guestBoot.reg, { action: "list_software" });
+        expect(guestRes.ok).toBe(true);
+        expect(guestRes.data.total).toBe(0);
+        expect(guestRes.data.software).toEqual([]);
+        expect(guestRes.data.guestModeActive).toBe(true);
+
+        // 未启用 software 模块时不读取任何 AV
+        const disabledBoot = await boot({ files: makeFixture().files });
+        const disabledRes = await call(disabledBoot.reg, { action: "list_software" });
+        expect(disabledRes.ok).toBe(true);
+        expect(disabledRes.data.total).toBe(0);
+        expect(disabledBoot.fetchCalls.some((c) => c.endpoint === "/api/av/renderAttributeView" && c.payload.id === "av-software")).toBe(false);
     });
 
     it("dist/kernel.js：goja 静态扫（含 ES2015 降级）与无 DOM 沙箱 vm 冒烟", async () => {

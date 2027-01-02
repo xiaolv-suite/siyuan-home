@@ -34,6 +34,14 @@
     import { setHomeSheetLayer } from "@/core/sheet-layer";
     import { getContactsBridge, openContactPicker } from "@/libs/contact-picker";
     import { resolveExpiryPreset, stepExpiryDateKey } from "@/core/dateparse";
+    import { tagEditor } from "@/core/tag-editor";
+    import {
+        fetchGithubRepoInfo,
+        findSoftwareDuplicates,
+        parseGithubRepo,
+        createSoftwareDetailDoc,
+        linkSoftwareToMembership,
+    } from "@/core/software";
 
     let {
         plugin,
@@ -336,6 +344,8 @@
         draftModuleId = active;
         validationAttempted = false;
         saveError = "";
+        softwareNotice = "";
+        softwareNoticeKind = "info";
         if (initialForm) form = { ...initialForm };
         open = true;
         focusRecordModalStart();
@@ -525,6 +535,26 @@
                 return;
             }
         }
+        // 软件库：按规范化 URL / GitHub owner/repo 查重（大小写、协议、www、尾斜杠、.git 视为同一软件）
+        const dupUrl = String(form.url ?? "").trim();
+        const urlKey = effectiveRef.columns?.url;
+        if (active === "software" && dupUrl && !pendingItemID && !rowIdentity?.submitted && urlKey) {
+            const existing = rows.map((r) => ({
+                name: String(r.cells?.[nameKey]?.block?.content ?? r.cells?.[nameKey]?.text?.content ?? "").trim(),
+                url: String(r.cells?.[urlKey]?.url?.content ?? r.cells?.[urlKey]?.text?.content ?? "").trim(),
+            }));
+            const dup = findSoftwareDuplicates(existing, dupUrl);
+            if (dup.length > 0 && dup[0].name !== dupName) {
+                duplicateConfirmPending = true;
+                confirm(
+                    t("software.dupTitle"),
+                    t("software.dupBody").replace("${name}", dup[0].name || dupUrl),
+                    () => { duplicateConfirmPending = false; void doCreateRow(); },
+                    () => { duplicateConfirmPending = false; },
+                );
+                return;
+            }
+        }
         await doCreateRow();
     }
 
@@ -608,6 +638,105 @@
             showMessage(saveError, 6000, "error");
         } finally {
             saving = false;
+        }
+    }
+
+    let softwareBusy = $state<"" | "github" | "doc" | "membership">("");
+    let softwareNotice = $state("");
+    let softwareNoticeKind = $state<"info" | "error">("info");
+
+    function setSoftwareNotice(message: string, kind: "info" | "error" = "info") {
+        softwareNotice = message;
+        softwareNoticeKind = kind;
+    }
+
+    async function handleSoftwareGithubFetch() {
+        if (softwareBusy) return;
+        const raw = String(form.url ?? "").trim();
+        if (!parseGithubRepo(raw)) {
+            setSoftwareNotice(t("software.fetchGithubUnsupported"), "error");
+            return;
+        }
+        softwareBusy = "github";
+        setSoftwareNotice("");
+        try {
+            const res = await fetchGithubRepoInfo(raw);
+            if ("error" in res) {
+                const key = `software.fetchReason.${res.error}`;
+                const reason = t(key) !== key ? t(key) : res.error;
+                setSoftwareNotice(t("software.fetchGithubFail").replace("${reason}", reason), "error");
+                return;
+            }
+            if (!/^https?:\/\//i.test(String(form.url ?? "").trim())) form.url = res.data.htmlUrl;
+            form.github_repo = res.data.fullName;
+            form.license = res.data.license;
+            form.github_summary = res.data.summary;
+            if (!String(form.summary ?? "").trim()) form.summary = res.data.summary;
+            setSoftwareNotice(t("software.fetchGithubOk"), "info");
+            showMessage(t("software.fetchGithubOk"), 2500, "info");
+        } finally {
+            softwareBusy = "";
+        }
+    }
+
+    async function handleSoftwareCreateDetailDoc() {
+        if (softwareBusy) return;
+        const effectiveRef = ref?.avId ? ref : plugin.settings?.dbRefs?.[active];
+        if (!effectiveRef?.avId) return;
+        softwareBusy = "doc";
+        setSoftwareNotice("");
+        try {
+            const res = await createSoftwareDetailDoc({ plugin, ref: effectiveRef, fields: { ...form }, t });
+            form.detail_doc = res.docId;
+            // 行已存在时立即回写；新建草稿场景在保存时随表单一并写入
+            if (pendingItemID && effectiveRef.columns?.detail_doc) {
+                const { setCellResilient } = await import("@/core/siyuan");
+                await setCellResilient({
+                    avID: effectiveRef.avId,
+                    keyID: effectiveRef.columns.detail_doc,
+                    itemID: pendingItemID,
+                    value: { type: "text", text: { content: res.docId } },
+                    plugin,
+                    moduleId: "software",
+                    colKey: "detail_doc",
+                    ref: effectiveRef as any,
+                    requestOptions: { idempotencyKey: `software-detail-doc:${pendingItemID}:${res.docId}` },
+                });
+                if (onRecordSaved) await onRecordSaved({ docId: ref?.docId, name: String(form.name ?? ""), module: active, partial: true });
+            }
+            const msg = `${t("software.createDetailDocOk")} · ${t("software.detailDocCreated").replace("${id}", res.docId)}`;
+            setSoftwareNotice(msg, "info");
+            showMessage(msg, 3000, "info");
+        } catch (e) {
+            const msg = t("software.createDetailDocFailed").replace("${msg}", formatUserKernelError(e));
+            setSoftwareNotice(msg, "error");
+            showMessage(msg, 5000, "error");
+        } finally {
+            softwareBusy = "";
+        }
+    }
+
+    async function handleSoftwareLinkMembership() {
+        if (softwareBusy) return;
+        softwareBusy = "membership";
+        setSoftwareNotice("");
+        try {
+            const res = await linkSoftwareToMembership({ plugin, fields: { ...form }, t });
+            if ("error" in res) {
+                setSoftwareNotice(res.error, "error");
+                showMessage(res.error, 5000, "error");
+                return;
+            }
+            form.membership_ref = res.membershipId;
+            const msg = t("software.linkMembershipOk").replace("${name}", res.name);
+            setSoftwareNotice(msg, "info");
+            showMessage(msg, 3500, "info");
+        } catch (e) {
+            const msg = t("software.linkMembershipFailed").replace("${msg}", formatUserKernelError(e));
+            setSoftwareNotice(msg, "error");
+            showMessage(msg, 5000, "error");
+        } finally {
+            softwareBusy = "";
         }
     }
 
@@ -759,11 +888,34 @@
                                 <input id="lv-new-{e.key}" class="b3-text-field" type="number" inputMode={numberInputMode(e)} min={e.min} max={e.max} step={e.step ?? "any"} placeholder={fieldMetaPlaceholder(e)} bind:value={form[e.key]} disabled={saving || identityPending} aria-invalid={!!formFieldError(e)} aria-describedby={formFieldError(e) ? `lv-new-${e.key}-error` : undefined} onkeydown={handleFieldEnter} />
                             {:else if e.type === "url"}
                                 <input id="lv-new-{e.key}" class="b3-text-field" type="url" placeholder={fieldMetaPlaceholder(e)} bind:value={form[e.key]} disabled={saving || identityPending} aria-invalid={!!formFieldError(e)} aria-describedby={formFieldError(e) ? `lv-new-${e.key}-error` : undefined} onkeydown={handleFieldEnter} />
+                                {#if active === "software" && e.key === "url"}
+                                    <div class="lv-preset-tags" style="align-items:center;margin-top:4px;">
+                                        <button type="button" class="b3-button b3-button--outline lv-btn-text-sm" disabled={saving || identityPending || softwareBusy !== ""} onclick={handleSoftwareGithubFetch}>
+                                            <UiIcon name="sparkle" size={12} /> {softwareBusy === "github" ? t("software.fetching") : t("software.fetchGithub")}
+                                        </button>
+                                        <small class="lv-caption">{t("software.fetchGithubTip")}</small>
+                                    </div>
+                                {/if}
+                            {:else if e.type === "mSelect"}
+                                <div id="lv-new-{e.key}" class="lv-mselect-editor fn__flex-1" use:tagEditor={{ colKey: e.key, t, value: form[e.key], disabled: saving || identityPending, placeholder: t("capture.mSelectPlaceholder"), onChange: (v) => { form[e.key] = v; } }}></div>
+                                {#if (e.options ?? []).length > 0}
+                                    <div class="lv-preset-tags" role="group" aria-label={fieldLabel(e.key)}>
+                                        {#each e.options ?? [] as opt (opt)}
+                                            <button type="button" class="lv-preset-tag" class:active={(Array.isArray(form[e.key]) ? form[e.key] : []).includes(opt)}
+                                                aria-pressed={(Array.isArray(form[e.key]) ? form[e.key] : []).includes(opt)}
+                                                disabled={saving || identityPending}
+                                                onclick={() => {
+                                                    const cur: string[] = Array.isArray(form[e.key]) ? form[e.key] : [];
+                                                    form[e.key] = cur.includes(opt) ? cur.filter((v) => v !== opt) : [...cur, opt];
+                                                }}>{optionLabel(e.key, opt)}</button>
+                                        {/each}
+                                    </div>
+                                {/if}
                             {:else if e.type === "checkbox"}
                                 <label class="lv-record-check"><input id="lv-new-{e.key}" type="checkbox" class="b3-switch" bind:checked={form[e.key]} disabled={saving || identityPending} aria-invalid={!!formFieldError(e)} aria-describedby={formFieldError(e) ? `lv-new-${e.key}-error` : undefined} />{fieldLabel(e.key)}{e.required ? " *" : ""}</label>
                             {:else if e.key === "name"}
                                 <input bind:this={nameInput} id="lv-new-{e.key}" class="b3-text-field" type="text" placeholder={fieldMetaPlaceholder(e)} bind:value={form[e.key]} disabled={saving || identityPending} aria-invalid={!!formFieldError(e)} aria-describedby={formFieldError(e) ? `lv-new-${e.key}-error` : undefined} onblur={handleNewRecordNameBlur} onkeydown={handleFieldEnter} />
-                            {:else if ["note", "violations", "diagnosis"].includes(e.key)}
+                            {:else if ["note", "violations", "diagnosis", "description", "github_summary", "alternatives"].includes(e.key)}
                                 <textarea id="lv-new-{e.key}" class="b3-text-field lv-record-textarea" rows="3" placeholder={fieldMetaPlaceholder(e)} bind:value={form[e.key]} disabled={saving || identityPending} aria-invalid={!!formFieldError(e)} aria-describedby={formFieldError(e) ? `lv-new-${e.key}-error` : undefined}></textarea>
                             {:else}
                                 <input id="lv-new-{e.key}" class="b3-text-field" type="text" list={columnSuggestions[e.key] ? `lv-datalist-${e.key}` : undefined} placeholder={fieldMetaPlaceholder(e)} bind:value={form[e.key]} disabled={saving || identityPending} aria-invalid={!!formFieldError(e)} aria-describedby={formFieldError(e) ? `lv-new-${e.key}-error` : undefined} onkeydown={handleFieldEnter} />
@@ -797,6 +949,21 @@
                         </div>
                     {/each}
                 </div>
+                {#if active === "software"}
+                    <div class="lv-preset-tags" style="align-items:center;margin-top:6px;">
+                        <button type="button" class="b3-button b3-button--outline lv-btn-text-sm" disabled={saving || identityPending || softwareBusy !== ""} onclick={handleSoftwareCreateDetailDoc} title={t("software.createDetailDocTip")}>
+                            <UiIcon name="note" size={12} /> {softwareBusy === "doc" ? t("software.fetching") : t("software.createDetailDoc")}
+                        </button>
+                        {#if String(form.billing ?? "") === "subscription" || String(form.membership_ref ?? "").trim()}
+                            <button type="button" class="b3-button b3-button--outline lv-btn-text-sm" disabled={saving || identityPending || softwareBusy !== ""} onclick={handleSoftwareLinkMembership}>
+                                <UiIcon name="repeat" size={12} /> {String(form.membership_ref ?? "").trim() ? t("software.linkMembershipLinked") : t("software.linkMembership")}
+                            </button>
+                        {/if}
+                    </div>
+                    {#if softwareNotice}
+                        <div class="lv-capture-field-{softwareNoticeKind === "error" ? "error" : "hint"}" role={softwareNoticeKind === "error" ? "alert" : "status"}>{softwareNotice}</div>
+                    {/if}
+                {/if}
             </section>
 
             <LedgerRecordMore

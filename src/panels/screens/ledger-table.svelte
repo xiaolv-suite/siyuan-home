@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { safeCopyText } from "@/libs/core/lv-window-bus";
     import UiIcon from "@/ui/icon.svelte";
     import LedgerCards from "./ledger-cards.svelte";
     import { onDestroy } from "svelte";
@@ -302,7 +303,7 @@
                     const rawName = cellText(r.cells?.[ref?.columns?.name], "name") || cellText(r.cells?.[ref?.columns?.title], "title") || t("ledger.detail");
                     const rowName = rawName.replace(/[\r\n]+/g, " ").replace(/'/g, "’");
                     try {
-                        await navigator.clipboard.writeText(`((${r.itemID} '${rowName}'))`);
+                        if (!(await safeCopyText(`((${r.itemID} '${rowName}'))`))) throw new Error("clipboard unavailable");
                         showMessage(t("spotlight.refCopied"), 2500, "info");
                     } catch (err) {
                         showMessage(t("ledger.copyAsImageFail") + ` (${err instanceof Error ? err.message : String(err)})`, 4000, "error");

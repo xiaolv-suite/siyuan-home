@@ -3,6 +3,7 @@
  * 解耦自 reminder-dialogs.ts，封装周报摘要 Markdown 生成、差值记录、日历 ICS 导出与隐私二次确认
  */
 
+import { safeCopyText } from "@/libs/core/lv-window-bus";
 import { formatUserKernelError } from "@/core/siyuan-transport";
 import { localDateKey } from "./hub/rule";
 import type { Reminder } from "@/types";
@@ -56,7 +57,7 @@ export async function openReminderDigestDialog(options: OpenReminderDigestDialog
         if (copyBtn) {
             copyBtn.onclick = () => void shell.runBusy("copy", async () => {
                 try {
-                    await navigator.clipboard.writeText(markdown);
+                    if (!(await safeCopyText(markdown))) throw new Error("clipboard unavailable");
                     showMessageFn(t("overview.lifeIndexCopied"), 2500, "info");
                 } catch {
                     showMessageFn(t("hub.digestCopyFailed"), 4000, "error");

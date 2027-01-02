@@ -9,6 +9,7 @@
  * 6. 家庭成员社保退休测算（Social Member Retirement Milestone）
  */
 
+import { safeCopyText } from "@/libs/core/lv-window-bus";
 import { uiIcon } from "@/ui/icons";
 import { bindDialogA11y } from "./dialog-a11y";
 import { navigateToTargetRow, resolveViewTargetLabel, type DrawerShowMessageFn } from "./drawer-conversions";
@@ -165,7 +166,7 @@ export async function renderFoodDietarySection(options: RenderFoodDietarySection
             copyIngBtn.onclick = async () => {
                 const text = formatShoppingIngredientsText(foodName, check.parsedIngredients);
                 try {
-                    await navigator.clipboard.writeText(text);
+                    if (!(await safeCopyText(text))) throw new Error("clipboard unavailable");
                     showMessageFn(t("ledger.foodIngredientsCopied"), 2500, "info");
                 } catch {
                     showMessageFn(t("ledger.copyAsImageFail"), 4000, "error");

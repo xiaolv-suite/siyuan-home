@@ -3,6 +3,7 @@
  * 包含：行内详情字段展示、敏感脱敏、自定义列、各业务扩展板块、文档模板生成、编辑与删除
  */
 
+import { safeCopyText } from "@/libs/core/lv-window-bus";
 import { formatUserKernelError } from "@/core/siyuan-transport";
 import { createVehicleActionQueue, type VehicleQuickAction } from "./vehicle";
 import type { ActivityTarget } from "./activity";
@@ -478,7 +479,7 @@ export async function openLedgerDetailDrawer(options: OpenLedgerDetailDrawerOpti
                         copy.textContent = t("ledger.idNumberCopy");
                         copy.onclick = async () => {
                             try {
-                                await navigator.clipboard.writeText(full);
+                                if (!(await safeCopyText(full))) throw new Error("clipboard unavailable");
                                 showMessageFn(t("ledger.idNumberCopied"), 2500, "info");
                             } catch {
                                 showMessageFn(t("ledger.copyAsImageFail"), 4000, "error");

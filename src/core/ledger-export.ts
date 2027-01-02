@@ -596,9 +596,43 @@ export interface LedgerExportContext {
     rowLogs?: Record<string, any>;
 }
 
+/** 导出《我的装机必备软件清单.md》（纯 Markdown，按分类分组、评分降序，10 年可读） */
+export async function exportSoftwareMarkdownFile(ctx: LedgerExportContext): Promise<void> {
+    if (typeof document === "undefined") return;
+    const { sourceRef, searchText, t, showMessageFn, renderLedgerAllFn, cellTextFn, rowMatchesSearchFn } = ctx;
+    if (!sourceRef?.columns || !sourceRef.avId) return;
+    try {
+        const all = await renderLedgerAllFn(sourceRef.avId);
+        if (!all.complete) {
+            showMessageFn(t("ledger.loadIncomplete"), 5000, "error");
+            return;
+        }
+        const q = String(searchText ?? "").trim();
+        const rows = q ? all.rows.filter((row) => rowMatchesSearchFn(row, q, sourceRef.columns)) : all.rows;
+        const { buildSoftwareListMarkdown, softwareItemFromRowWithFallback, SOFTWARE_EXPORT_FILENAME } = await import("./software");
+        const items = rows
+            .map((row) => softwareItemFromRowWithFallback(row, sourceRef.columns, cellTextFn))
+            .filter((item) => item.name);
+        if (items.length === 0) {
+            showMessageFn(t("software.exportMdEmpty"), 4000, "info");
+            return;
+        }
+        const md = buildSoftwareListMarkdown(items, { t, generatedAt: localDateKey(new Date()) });
+        const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = SOFTWARE_EXPORT_FILENAME;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 0);
+        showMessageFn(t("software.exportMdDone").replace("${n}", String(items.length)), 3500, "info");
+    } catch (e) {
+        showMessageFn(t("ledger.readFailed").replace("${msg}", formatUserKernelError(e)), 5000, "error");
+    }
+}
+
 /** 统一分发台账导出、归档清单生成与实物标签打印动作 */
 export async function executeLedgerExportAction(
-    action: "csv" | "archive" | "print" | "ics",
+    action: "csv" | "archive" | "print" | "ics" | "software-md",
     ctx: LedgerExportContext
 ): Promise<void> {
     switch (action) {
@@ -606,6 +640,7 @@ export async function executeLedgerExportAction(
         case "archive": return exportArchiveManifestFile(ctx);
         case "print": return printLedgerLabels(ctx);
         case "ics": return exportLedgerIcsFile(ctx);
+        case "software-md": return exportSoftwareMarkdownFile(ctx);
     }
 }
 

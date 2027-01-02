@@ -2,6 +2,7 @@
  * 提醒中枢视图模型与纯计算引擎（reminders-view-model）：
  * 负责提醒列表多维过滤、已办条目关联筛选、分组与置顶排序、规则与段位徽章推算、任务块格式化及快速计划排程。
  */
+import { safeCopyText } from "@/libs/core/lv-window-bus";
 import { formatUserKernelError } from "@/core/siyuan-transport";
 import type { Reminder, ReminderKind } from "@/types";
 import type { HandledEntry } from "@/core/hub/runtime";
@@ -152,7 +153,7 @@ export async function copyReminderAsTaskBlock(
 ): Promise<void> {
     const text = formatReminderTaskBlock(r, t);
     try {
-        await navigator.clipboard.writeText(text);
+        if (!(await safeCopyText(text))) throw new Error("clipboard unavailable");
         if (targetEl) homeInline(targetEl, t("hub.taskBlockCopied"));
         else showMessage(t("hub.taskBlockCopied"), 3000, "info");
     } catch {
@@ -198,7 +199,7 @@ export async function copyReminderFamilyNotice(
         t,
     });
     try {
-        await navigator.clipboard.writeText(text);
+        if (!(await safeCopyText(text))) throw new Error("clipboard unavailable");
         if (options?.targetEl) homeInline(options.targetEl, t("hub.familyNoticeCopied"));
         else showMessage(t("hub.familyNoticeCopied"), 2500, "info");
     } catch {

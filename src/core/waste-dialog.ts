@@ -5,6 +5,7 @@
  * 独立模块，按需延迟加载以减轻主包负担。
  */
 
+import { safeCopyText } from "@/libs/core/lv-window-bus";
 import { nextWastePickups, formatWasteScheduleText, DEFAULT_WASTE_RULES, type WasteRule } from "./waste-schedule";
 import { uiIcon } from "@/ui/icons";
 import { escapeHtml, openModalShell } from "./modal-shell";
@@ -59,7 +60,7 @@ export function openWasteScheduleDialog(opts: WasteDialogOptions): void {
     if (copyBtn) {
         copyBtn.onclick = () => void shell.runBusy("copy", async () => {
             try {
-                await navigator.clipboard.writeText(reportText);
+                if (!(await safeCopyText(reportText))) throw new Error("clipboard unavailable");
                 showMessageFn(t("overview.lifeIndexCopied"), 2500, "info");
             } catch {
                 showMessageFn(t("ledger.copyAsImageFail"), 4000, "error");

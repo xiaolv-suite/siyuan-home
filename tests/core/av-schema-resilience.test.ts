@@ -1,6 +1,6 @@
 /**
  * AV 数据库字段完整性、真实列类型漂移非破坏性核验、全仓 setCellResilient 自愈写入矩阵、
- * select 枚举归一化与默认值兜底、以及 33 模块字段能力矩阵与 mSelect 编辑专项回归测试。
+ * select 枚举归一化与默认值兜底、以及 34 模块字段能力矩阵与 mSelect 编辑专项回归测试。
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
 import * as fs from "node:fs";
@@ -156,14 +156,14 @@ function makeMockDomEnv() {
     };
 }
 
-describe("AV Schema Hardening & Resilience (33 ledgers)", () => {
+describe("AV Schema Hardening & Resilience (34 ledgers)", () => {
     afterEach(() => {
         setTransport(null);
         vi.restoreAllMocks();
     });
 
-    describe("Task 1: 33/33 schema 完整性与真实列类型漂移非破坏性核验 (reconcileLiveColumns)", () => {
-        it("33/33 模块字段能力矩阵全覆盖，无遗漏模块且显式标注 generic-form / specialized / native-only", () => {
+    describe("Task 1: 34/34 schema 完整性与真实列类型漂移非破坏性核验 (reconcileLiveColumns)", () => {
+        it("34/34 模块字段能力矩阵全覆盖，无遗漏模块且显式标注 generic-form / specialized / native-only", () => {
             const matrix = buildModuleFieldCapabilityMatrix(SCHEMA_CATALOG);
             const builtInIds = BUILT_IN_MODULES.map((m) => m.id).sort();
             expect(Object.keys(matrix).sort()).toEqual(builtInIds);
@@ -173,7 +173,7 @@ describe("AV Schema Hardening & Resilience (33 ledgers)", () => {
                 const summary = matrix[moduleId];
                 expect(summary.totalFields).toBe(schema.columns.length);
                 expect(summary.genericFormCount + summary.specializedCount + summary.nativeOnlyCount).toBe(summary.totalFields);
-                // 33 个模块所有字段均有明确的编辑或专用面板归属，无黑洞字段
+                // 34 个模块所有字段均有明确的编辑或专用面板归属，无黑洞字段
                 expect(summary.nativeOnlyCount).toBe(0);
 
                 // relation & mAsset 明确标为 specialized

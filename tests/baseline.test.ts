@@ -4,13 +4,14 @@ import path from "node:path";
 import { SCHEMA_CATALOG } from "@/core/schema-catalog";
 
 describe("S0 基准测试防线固化 (Baseline Invariants)", () => {
-    it("1. 33 个生活台账模块元模型完整存在于 SCHEMA_CATALOG", () => {
+    it("1. 34 个生活台账模块元模型完整存在于 SCHEMA_CATALOG", () => {
         const moduleIds = Object.keys(SCHEMA_CATALOG);
-        expect(moduleIds.length).toBe(33);
+        expect(moduleIds.length).toBe(34);
         expect(moduleIds).toContain("certs");
         expect(moduleIds).toContain("medicine");
         expect(moduleIds).toContain("vehicles");
         expect(moduleIds).toContain("memberships");
+        expect(moduleIds).toContain("software");
     });
 
     it("2. vite.config.ts 严格锁定 codeSplitting: false 防崩溃红线", () => {

@@ -4,6 +4,7 @@
  * 自动测算预计可用天数、断药耗尽日，并判定效期倒挂（吃完前已过期），构建用药供给预警。
  * 纯函数，无思源/DOM 强依赖，100% 可单元测试。
  */
+import { safeCopyText } from "@/libs/core/lv-window-bus";
 import type { AvRow } from "./siyuan";
 import type { AvCellLike } from "./avcell";
 import { bindDialogA11y } from "./dialog-a11y";
@@ -448,7 +449,7 @@ export function openMedicineSupplyDialog(options: MedicineSupplyDialogOptions): 
     copyBtn.onclick = async () => {
         const text = formatMedicineSupplyReportText(report);
         try {
-            await navigator.clipboard.writeText(text);
+            if (!(await safeCopyText(text))) throw new Error("clipboard unavailable");
             showMessageFn(t("ledger.medicineSupplyCopied"), 2500, "info");
         } catch {
             showMessageFn(t("ledger.copyAsImageFail"), 4000, "error");

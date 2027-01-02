@@ -1212,6 +1212,233 @@ async function actionListMemos(input: Record<string, unknown>): Promise<Record<s
     };
 }
 
+/* ============================ 软件库只读查询（list_software） ============================ */
+
+const SOFTWARE_PLATFORMS = ["win", "macos", "linux", "android", "ios", "web", "siyuan_plugin", "extension"];
+const SOFTWARE_USAGES = ["primary", "backup", "trial", "retired"];
+const SOFTWARE_BILLINGS = ["free_oss", "free_closed", "buyout", "subscription"];
+const SOFTWARE_AV_PAGE_SIZE = 500;
+const SOFTWARE_AV_MAX_PAGES = 20;
+const SOFTWARE_MAX_ROWS = 5000;
+const SOFTWARE_ITEM_FIELDS = [
+    "name", "platform", "category", "url", "summary", "description", "usage_status",
+    "billing", "rating", "alternatives", "tags", "license", "github_repo", "github_summary",
+    "detail_doc", "membership_ref",
+];
+
+function softwareCellValueText(value: unknown): string {
+    if (!isRecord(value)) return "";
+    const block = isRecord(value.block) ? value.block : null;
+    const text = isRecord(value.text) ? value.text : null;
+    const url = isRecord(value.url) ? value.url : null;
+    const sel = isRecord(value.select) ? value.select : null;
+    if (text && typeof text.content === "string") return text.content;
+    if (block && typeof block.content === "string") return block.content;
+    if (url && typeof url.content === "string") return url.content;
+    if (sel && typeof sel.content === "string") return sel.content;
+    return "";
+}
+
+function softwareCellValueList(value: unknown): string[] {
+    if (!isRecord(value)) return [];
+    const list: string[] = [];
+    if (Array.isArray(value.mSelect)) {
+        for (const entry of value.mSelect) {
+            if (isRecord(entry) && typeof entry.content === "string" && entry.content.trim()) list.push(entry.content.trim());
+        }
+    }
+    const single = softwareCellValueText(value).trim();
+    if (single && !list.includes(single)) list.push(single);
+    return list.slice(0, 24);
+}
+
+function softwareCellValueNumber(value: unknown): number | null {
+    if (!isRecord(value)) return null;
+    const num = isRecord(value.number) ? value.number : null;
+    if (!num || num.isNotEmpty === false) return null;
+    return asNumber(num.content);
+}
+
+async function actionListSoftware(input: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const queryFilter = readOptionalString(input, "query", 120);
+    const categoryFilter = readSafeKey(input, "category", MAX_CATEGORY_LEN);
+    const platformFilter = readOptionalEnum(input, "platform", SOFTWARE_PLATFORMS);
+    const usageFilter = readOptionalEnum(input, "usageStatus", SOFTWARE_USAGES);
+    const billingFilter = readOptionalEnum(input, "billing", SOFTWARE_BILLINGS);
+    const { limit, offset } = readPaging(input);
+    const settingsLoad = await loadJsonObjectFile(SETTINGS_FILE);
+    const runtimeLoad = await loadJsonObjectFile(RUNTIME_FILE);
+    const settings = parseSettings(settingsLoad.value);
+    const runtime = parseRuntime(runtimeLoad.value);
+    const settingsMissingWithCache = settingsLoad.missing && runtime.reminders.length > 0;
+    let partial = Boolean(settingsLoad.error || runtimeLoad.error || settingsMissingWithCache);
+    const guest = runtimeLoad.error ? true : runtime.guestModeActive;
+    const empty = (): Record<string, unknown> => ({
+        total: 0,
+        limit,
+        offset,
+        nextCursor: null,
+        software: [],
+        guestModeActive: guest,
+        ...(partial ? { dataPartial: true } : {}),
+    });
+    // 访客模式按 fail-closed 处理：软件库不属于访客允许模块，不暴露任何条目
+    if (guest) return empty();
+    const enabled = effectiveEnabledModuleIds(settings);
+    if (!enabled.includes("software")) return empty();
+    const ref = settings.dbRefs.get("software");
+    if (!ref || !ref.avId || !ref.notebook) return empty();
+    const blockId = asText(ref.avBlockId || ref.docId).trim();
+    if (!isValidBlockId(blockId)) return { ...empty(), dataPartial: true };
+    const access = await makeAccessGetter()();
+    if (access.failed || !access.map) return { ...empty(), dataPartial: true };
+    if (isBlockedNotebook(access.map.get(ref.notebook))) return empty();
+    const lookup = await resolveBlockBoxes([blockId]);
+    if (lookup.failed) return { ...empty(), dataPartial: true };
+    const box = lookup.boxes.get(blockId);
+    if (!box) return { ...empty(), dataPartial: true };
+    if (isBlockedNotebook(access.map.get(box))) return empty();
+
+    const rawRows: Record<string, unknown>[] = [];
+    let rawColumns: Record<string, unknown>[] = [];
+    let declared: number | null = null;
+    const seenIds = new Set<string>();
+    let complete = false;
+    try {
+        for (let page = 1; page <= SOFTWARE_AV_MAX_PAGES; page++) {
+            const data = await transport.renderAttributeView({
+                id: ref.avId,
+                blockID: blockId,
+                page,
+                pageSize: SOFTWARE_AV_PAGE_SIZE,
+                createIfNotExist: false,
+            });
+            const view = isRecord(data) && isRecord(data.view) ? data.view : null;
+            if (!view) throw new Error("software view missing");
+            if (page === 1) {
+                rawColumns = Array.isArray(view.columns) ? view.columns.filter(isRecord) : [];
+                const count = asNumber(view.rowCount);
+                if (count !== null && count >= 0) declared = Math.floor(count);
+            }
+            const pageRows = Array.isArray(view.rows) ? view.rows.filter(isRecord) : [];
+            if (pageRows.length === 0) {
+                complete = true;
+                break;
+            }
+            let added = 0;
+            for (const rawRow of pageRows) {
+                const rowId = asText(rawRow.id).trim();
+                if (!rowId || seenIds.has(rowId)) continue;
+                if (rawRows.length >= SOFTWARE_MAX_ROWS) {
+                    partial = true;
+                    break;
+                }
+                if (isTrashed(runtime.trash, "software", rowId)) continue;
+                seenIds.add(rowId);
+                rawRows.push(rawRow);
+                added += 1;
+            }
+            if (declared !== null && rawRows.length >= declared) {
+                complete = true;
+                break;
+            }
+            if (added === 0) {
+                complete = true;
+                break;
+            }
+            if (pageRows.length < SOFTWARE_AV_PAGE_SIZE) {
+                complete = true;
+                break;
+            }
+        }
+    } catch {
+        return { ...empty(), dataPartial: true };
+    }
+    if (!complete) partial = true;
+
+    const colIdByKey: Record<string, string> = {};
+    for (const rawCol of rawColumns) {
+        const colId = asText(rawCol.id).trim();
+        if (!colId) continue;
+        const colName = asText(rawCol.name, asText(rawCol.key)).trim().toLowerCase();
+        if (colName && SOFTWARE_ITEM_FIELDS.includes(colName)) colIdByKey[colName] = colId;
+    }
+    const readCell = (row: Record<string, unknown>, key: string): unknown => {
+        const colId = colIdByKey[key];
+        if (!colId || !Array.isArray(row.cells)) return undefined;
+        const idx = rawColumns.findIndex((c) => asText(c.id) === colId);
+        for (let i = 0; i < row.cells.length; i++) {
+            const cell = row.cells[i];
+            if (!isRecord(cell)) continue;
+            const cellId = asText(cell.id);
+            if ((cellId && cellId === colId) || (!cellId && idx >= 0 && i === idx)) {
+                return isRecord(cell.value) ? cell.value : cell;
+            }
+        }
+        return undefined;
+    };
+
+    const q = queryFilter ? queryFilter.toLowerCase() : "";
+    const items: Array<Record<string, unknown>> = [];
+    for (const row of rawRows) {
+        const name = sanitizeFreeText(softwareCellValueText(readCell(row, "name")), MAX_NAME_LEN);
+        if (!name) continue;
+        const platforms = softwareCellValueList(readCell(row, "platform")).map((v) => truncateText(sanitizeFreeText(v, 40), 40)).filter((v) => SOFTWARE_PLATFORMS.includes(v));
+        const category = truncateText(sanitizeFreeText(softwareCellValueText(readCell(row, "category")), 60), 60);
+        const usageStatus = truncateText(softwareCellValueText(readCell(row, "usage_status")).trim(), 24);
+        const billing = truncateText(softwareCellValueText(readCell(row, "billing")).trim(), 24);
+        const url = truncateText(sanitizeFreeText(softwareCellValueText(readCell(row, "url")), 300), 300);
+        const summary = truncateText(sanitizeFreeText(softwareCellValueText(readCell(row, "summary")), MAX_TEXT_LEN), MAX_TEXT_LEN);
+        const description = truncateText(sanitizeFreeText(softwareCellValueText(readCell(row, "description")), MAX_TEXT_LEN), MAX_TEXT_LEN);
+        const alternatives = truncateText(sanitizeFreeText(softwareCellValueText(readCell(row, "alternatives")), MAX_TEXT_LEN), MAX_TEXT_LEN);
+        const license = truncateText(sanitizeFreeText(softwareCellValueText(readCell(row, "license")), 80), 80);
+        const githubRepo = truncateText(sanitizeFreeText(softwareCellValueText(readCell(row, "github_repo")), 160), 160);
+        const githubSummary = truncateText(sanitizeFreeText(softwareCellValueText(readCell(row, "github_summary")), MAX_TEXT_LEN), MAX_TEXT_LEN);
+        const tags = softwareCellValueList(readCell(row, "tags")).map((v) => truncateText(sanitizeFreeText(v, 40), 40));
+        const ratingRaw = softwareCellValueNumber(readCell(row, "rating"));
+        const rating = ratingRaw !== null && ratingRaw >= 1 && ratingRaw <= 5 ? Math.round(ratingRaw) : null;
+        if (categoryFilter && category !== categoryFilter) continue;
+        if (platformFilter && !platforms.includes(platformFilter)) continue;
+        if (usageFilter && usageStatus !== usageFilter) continue;
+        if (billingFilter && billing !== billingFilter) continue;
+        if (q) {
+            const hay = [name, category, summary, description, alternatives, tags.join(" "), githubRepo, githubSummary, license, platforms.join(" ")].join("\n").toLowerCase();
+            if (!hay.includes(q)) continue;
+        }
+        const item: Record<string, unknown> = { id: asText(row.id).trim(), name };
+        if (platforms.length) item.platforms = platforms;
+        if (category) item.category = category;
+        if (url) item.url = url;
+        if (summary) item.summary = summary;
+        if (description) item.description = description;
+        if (usageStatus) item.usageStatus = usageStatus;
+        if (billing) item.billing = billing;
+        if (rating !== null) item.rating = rating;
+        if (alternatives) item.alternatives = alternatives;
+        if (tags.length) item.tags = tags;
+        if (license) item.license = license;
+        if (githubRepo) item.githubRepo = githubRepo;
+        if (githubSummary) item.githubSummary = githubSummary;
+        items.push(item);
+    }
+    items.sort((a, b) => {
+        const ra = typeof a.rating === "number" ? a.rating : 0;
+        const rb = typeof b.rating === "number" ? b.rating : 0;
+        return (rb - ra) || compareText(String(a.name), String(b.name));
+    });
+    const page = items.slice(offset, offset + limit);
+    const next = offset + page.length;
+    return {
+        total: items.length,
+        limit,
+        offset,
+        nextCursor: next < items.length ? String(next) : null,
+        software: page,
+        guestModeActive: false,
+        ...(partial ? { dataPartial: true } : {}),
+    };
+}
+
 /* ============================ MCP 能力定义与生命周期 ============================ */
 
 const BUSINESS_PROPERTIES: Record<string, McpSchema> = {
@@ -1266,12 +1493,32 @@ const BUSINESS_PROPERTIES: Record<string, McpSchema> = {
     category: {
         type: "string",
         maxLength: MAX_CATEGORY_LEN,
-        description: "list_memos 的分类精确过滤（不允许原型保留键）。",
+        description: "list_memos 的分类精确过滤 / list_software 的软件分类精确过滤（不允许原型保留键）。",
+    },
+    query: {
+        type: "string",
+        maxLength: 120,
+        description: "list_software 的关键词过滤（匹配名称、简介、标签、仓库与协议）。",
+    },
+    platform: {
+        type: "string",
+        enum: SOFTWARE_PLATFORMS,
+        description: "list_software 的适用平台过滤：win / macos / linux / android / ios / web / siyuan_plugin / extension。",
+    },
+    usageStatus: {
+        type: "string",
+        enum: SOFTWARE_USAGES,
+        description: "list_software 的使用状态过滤：primary / backup / trial / retired。",
+    },
+    billing: {
+        type: "string",
+        enum: SOFTWARE_BILLINGS,
+        description: "list_software 的收费与授权过滤：free_oss / free_closed / buyout / subscription。",
     },
 };
 
 const DESCRIPTION = [
-    "[read] 小驴管家（Lv Home）只读查询工具：读取插件本地 settings.json / hub-runtime.json / rowlogs.json，并通过 dbRefs[moduleId] 只读分页调用 AV 接口核对实时台账行数。",
+    "[read] 小驴管家（Lv Home）只读查询工具：读取插件本地 settings.json / hub-runtime.json / rowlogs.json，并通过 dbRefs[moduleId] 只读分页调用 AV 接口核对实时台账行数 / 读取软件库（software）条目。",
     "全部 action 均为只读：不改写任何数据、不修改思源文档、不输出推送地址 / 头像图片 / 令牌 / 凭据 / 原始 base64 数据、不输出医疗明细或原始文档正文；自由文本统一脱敏并截断至 200 字以内。",
     "安全约束：尊重 trash[] 回收站与 guestModeActive 访客模式；健康/育儿模块提醒标题固定使用隐私占位文案；reminders 仅保留 dbRef.notebook 与实时 blocks.box 均属于可访问笔记本（未关闭/未加密/未锁定）的条目，任何校验失败按 fail-closed 隐藏。",
 ].join(" ");
@@ -1301,6 +1548,11 @@ const CAPABILITY_DEFINITION: McpCapabilityDefinition = {
             description: "列出快速备忘（[read]）：过滤回收站与已完成项（可选 includeDone），标题脱敏截断，访客态额外遮蔽联系方式/证件号",
             effects: { localRead: true },
             run: (input) => actionListMemos(input),
+        },
+        list_software: {
+            description: "列出软件库（[read]）：只读分页读取 software 台账，按关键词/分类/平台/使用状态/收费过滤；访客模式返回空列表，自由文本脱敏截断",
+            effects: { localRead: true },
+            run: (input) => actionListSoftware(input),
         },
     },
 };

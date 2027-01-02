@@ -3,6 +3,7 @@
  * 统计指定年度或全量的书影音消费数量、完结率、在看/在读项目、平均评分、
  * 六大分类分布（电影/剧集/综艺/书籍/动漫/小说）与高分代表作榜单。
  */
+import { safeCopyText } from "@/libs/core/lv-window-bus";
 import type { AvRow } from "@/core/siyuan";
 import { rowCellString } from "@/core/avcell";
 import { uiIcon } from "@/ui/icons";
@@ -364,7 +365,7 @@ export function openMediaReportDialog(options: MediaReportDialogOptions): void {
             const currentReport = calculateMediaReport(rows, columns, selectedYear);
             const text = formatMediaReportText(currentReport, (cat) => t(`field.category.opt.${cat}`) !== `field.category.opt.${cat}` ? t(`field.category.opt.${cat}`) : cat);
             try {
-                await navigator.clipboard.writeText(text);
+                if (!(await safeCopyText(text))) throw new Error("clipboard unavailable");
                 showMessageFn(t("ledger.mediaCopied"), 2500, "info");
             } catch {
                 showMessageFn(t("ledger.copyAsImageFail"), 4000, "error");

@@ -4,6 +4,7 @@
  * 计算家庭生活综合指数（0-100分），识别优势亮点与关键建议，生成年度生活管理报告。
  * 纯函数，无思源/DOM 强依赖，100% 可单元测试。
  */
+import { safeCopyText } from "@/libs/core/lv-window-bus";
 import { formatAmount } from "./format";
 import type { Reminder, DbRef } from "@/types";
 import { selectCellContent } from "./avcell";
@@ -402,7 +403,7 @@ export function openLifeIndexDialog(
         copyBtn.onclick = () => void shell.runBusy("copy", async () => {
             const text = formatLifeIndexReportText(report);
             try {
-                await navigator.clipboard.writeText(text);
+                if (!(await safeCopyText(text))) throw new Error("clipboard unavailable");
                 homeInline(copyBtn, t("overview.lifeIndexCopied"));
             } catch {
                 showMessageFn(t("ledger.copyAsImageFail"), 4000, "error");

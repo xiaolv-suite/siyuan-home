@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+import { safeCopyText } from '@/libs/core/lv-window-bus';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
@@ -73,5 +74,50 @@ describe('Clipboard Error-Handling Coverage Contracts (R28)', () => {
       }
     }
     expect(offenders).toEqual([]);
+  });
+
+  it('T-P0-02：业务代码不再直接调用 navigator.clipboard.writeText（统一经 safeCopyText）', () => {
+    const offenders: string[] = [];
+    for (const file of walk(path.join(root, 'src'))) {
+      const rel = path.relative(root, file).replace(/\\/g, '/');
+      if (rel === 'src/libs/core/lv-window-bus.ts') continue;
+      const src = fs.readFileSync(file, 'utf8');
+      if (/navigator\.clipboard\.writeText\s*\(/.test(src)) offenders.push(rel);
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  it('safeCopyText：安全上下文直接写入；不可用/被拒时降级 execCommand(copy)；均失败返回 false', async () => {
+    const writeText = vi.fn(async () => undefined);
+    const okDoc: any = { defaultView: { navigator: { clipboard: { writeText } } }, createElement: vi.fn(), execCommand: vi.fn() };
+    await expect(safeCopyText('hello', okDoc)).resolves.toBe(true);
+    expect(writeText).toHaveBeenCalledWith('hello');
+
+    // 非安全上下文/权限拒绝：clipboard.writeText 抛错后回退 textarea + execCommand
+    const area = { value: '', style: { cssText: '' }, setAttribute: vi.fn(), focus: vi.fn(), select: vi.fn(), setSelectionRange: vi.fn(), parentNode: { removeChild: vi.fn() } };
+    const appendChild = vi.fn();
+    const execCommand = vi.fn(() => true);
+    const fallbackDoc: any = {
+      defaultView: { navigator: { clipboard: { writeText: vi.fn(async () => { throw new Error('denied'); }) } } },
+      body: { appendChild },
+      createElement: vi.fn(() => area),
+      execCommand,
+    };
+    await expect(safeCopyText('fallback text', fallbackDoc)).resolves.toBe(true);
+    expect(area.value).toBe('fallback text');
+    expect(appendChild).toHaveBeenCalledWith(area);
+    expect(execCommand).toHaveBeenCalledWith('copy');
+    expect(area.parentNode.removeChild).toHaveBeenCalledWith(area);
+
+    // 无 clipboard 且 execCommand 返回 false → false（调用方据此抛错）
+    const failDoc: any = {
+      defaultView: { navigator: {} },
+      body: { appendChild },
+      createElement: vi.fn(() => ({ ...area, parentNode: { removeChild: vi.fn() } })),
+      execCommand: vi.fn(() => false),
+    };
+    await expect(safeCopyText('x', failDoc)).resolves.toBe(false);
+    // 无 document 能力 → false，不抛错
+    await expect(safeCopyText('x', null)).resolves.toBe(false);
   });
 });

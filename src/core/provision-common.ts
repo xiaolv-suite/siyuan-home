@@ -278,7 +278,7 @@ function isConflictDocRow(r: { hpath?: string; content?: string }): boolean {
     return /[（(]冲突/.test(String(r.hpath ?? "")) || /[（(]冲突/.test(String(r.content ?? ""));
 }
 
-const CONFLICT_SQL_FILTER = "AND hpath NOT LIKE '%冲突%' AND (content IS NULL OR content NOT LIKE '%冲突%')";
+const CONFLICT_SQL_FILTER = "AND hpath NOT LIKE '%(冲突%' AND hpath NOT LIKE '%（冲突%' AND (content IS NULL OR (content NOT LIKE '%(冲突%' AND content NOT LIKE '%（冲突%'))";
 
 function normalizeExactHPath(rawPath: string): string {
     const trimmed = String(rawPath ?? "").trim();

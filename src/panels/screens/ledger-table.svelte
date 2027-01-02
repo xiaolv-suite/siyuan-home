@@ -413,11 +413,9 @@
 
     const virtualRange = $derived.by(() => {
         /* 根仓 lv-kit/core/lv-virtual-list.ts 固定行高算法投影（零 CSS/依赖）。 */
-        void [ledgerScrollTop, ledgerViewportHeight];
         const n = visibleRows.length, h = virtualRowHeight, total = n * h;
         const vh = isMobileCardView ? 1e9 : ledgerViewportHeight;
-        if (!n || !vh) return { start: 0, end: 0, offsetTop: 0, paddingBottom: total };
-        const start = Math.max(0, ~~(Math.max(0, ledgerScrollTop - cachedTableTop) / h) - 8);
+        const start = Math.max(0, ~~((ledgerScrollTop - cachedTableTop) / h) - 8);
         const end = Math.min(n, start + Math.ceil(vh / h) + 16);
         return { start, end, offsetTop: start * h, paddingBottom: total - end * h };
     });

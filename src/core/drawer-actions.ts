@@ -17,6 +17,7 @@ import { optLabel } from "./format";
 import { canonicalSelectValue, liveSelectOptions, mergeSelectOptions } from "./select-options";
 import { formatUserKernelError } from "./siyuan-transport";
 import { loadHomeChunk } from "./home-chunks/loader";
+import { sanitizeEmbedSqlParam } from "./text-guard";
 
 const errMsg = (e: unknown) => formatUserKernelError(e);
 
@@ -211,7 +212,7 @@ export function bindDrawerMoreActions(options: BindDrawerMoreActionsOptions): vo
                 showMessageFn(t("ledger.blockEmbedInvalid"), 3500, "error");
                 return;
             }
-            const blockEmbedText = `{{select * from blocks where id='${row.itemID}'}}`;
+            const blockEmbedText = `{{select * from blocks where id='${sanitizeEmbedSqlParam(String(row.itemID ?? ""))}'}}`;
             try {
                 if (!(await safeCopyText(blockEmbedText))) throw new Error("clipboard unavailable");
                 showMessageFn(t("ledger.blockEmbedCopied"), 2500, "info");

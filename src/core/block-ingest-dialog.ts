@@ -12,6 +12,15 @@ import { bindDialogA11y } from "./dialog-a11y";
 import { setCellResilient } from "./siyuan";
 import { uiIcon } from "@/ui/icons";
 
+function escapeHtml(str: string): string {
+    return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+}
+
 export interface BlockIngestDialogOptions {
     t: (k: string) => string;
     currentModule?: string;
@@ -32,15 +41,6 @@ export interface BlockIngestDialogOptions {
     onSuccessCallback?: () => Promise<void> | void;
 }
 
-function escapeHtml(str: string): string {
-    return str
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#039;");
-}
-
 export function openBlockIngestDialog(opts: BlockIngestDialogOptions): void {
     const { t, currentModule, plugin, DialogCls, showMessageFn, addDetachedRowFn, setCellFn, onSuccessCallback } = opts;
 
@@ -50,7 +50,7 @@ export function openBlockIngestDialog(opts: BlockIngestDialogOptions): void {
     let moduleOptionsHtml = "";
     for (const m of enabled) {
         const isSel = m === currentModule ? "selected" : "";
-        moduleOptionsHtml += `<option value="${m}" ${isSel}>${modLabel(m)}</option>`;
+        moduleOptionsHtml += `<option value="${escapeHtml(m)}" ${isSel}>${escapeHtml(modLabel(m))}</option>`;
     }
 
     const dlg = new DialogCls({
@@ -113,7 +113,7 @@ export function openBlockIngestDialog(opts: BlockIngestDialogOptions): void {
             </div>
             <div class="lv-caption" style="display:flex;gap:8px;flex-wrap:wrap">
                 ${safeDate ? `<span>${uiIcon("calendar", "", 12)} ${safeDate}</span>` : ""}
-                ${res.rowPayload.amount !== undefined ? `<span>${uiIcon("money", "", 12)} ¥${res.rowPayload.amount}</span>` : ""}
+                ${res.rowPayload.amount !== undefined ? `<span>${uiIcon("money", "", 12)} ¥${escapeHtml(String(res.rowPayload.amount ?? ""))}</span>` : ""}
                 <span>${uiIcon("link", "", 12)} ${safeBlockId}</span>
             </div>
         `;

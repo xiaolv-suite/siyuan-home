@@ -13,6 +13,7 @@ import { sanitizeHomeSettingsForBackup } from "./vault-adapter";
 import { uiIcon } from "@/ui/icons";
 import type { HomeSettings } from "@/types";
 import { loadHomeChunk } from "./home-chunks/loader";
+import { assertImportJsonWithinLimits } from "./import-sanitize";
 
 const loadDemoChunk = () => loadHomeChunk("io-tools");
 
@@ -677,7 +678,9 @@ export async function executeImportSettings(
         return;
     }
     try {
-        const data = JSON.parse(await file.text());
+        const rawBackup = await file.text();
+        assertImportJsonWithinLimits(rawBackup, "设置备份");
+        const data = JSON.parse(rawBackup);
         if (!Array.isArray(data?.enabledModules) || !Array.isArray(data?.members) || !data?.dbRefs || typeof data.dbRefs !== "object") {
             throw new Error("invalid settings shape");
         }

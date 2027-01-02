@@ -6,10 +6,10 @@
     {
       "name": "io-tools",
       "file": "home-io-tools.js",
-      "bytes": 66362,
-      "gzipBytes": 24753,
-      "sha256": "6273be06e74e2b9389403893e5db4a22a82d987acab41c6b8305d1e4127c31d1",
-      "rev": "2027.1.1-6273be06e74e",
+      "bytes": 66678,
+      "gzipBytes": 24888,
+      "sha256": "25f244537aa7dd1ee76c496bbb3b71da07e78a740910e030eb520032c5b6c85d",
+      "rev": "2027.1.1-25f244537aa7",
       "entry": "src/core/home-chunks/entries/io-tools.ts"
     },
     {
@@ -33,10 +33,10 @@
     {
       "name": "settings-dr",
       "file": "home-settings-dr.js",
-      "bytes": 265877,
-      "gzipBytes": 72059,
-      "sha256": "3c0225350d9c8cc9888f770e9ab69ecf1fda67f540db8e110cf4a434e1d88006",
-      "rev": "2027.1.1-3c0225350d9c",
+      "bytes": 266529,
+      "gzipBytes": 72385,
+      "sha256": "8a0d4df0e89fa5abb90d434d3a86d16d25dfe9a81d5af01ffe05ec7a5642ceb3",
+      "rev": "2027.1.1-8a0d4df0e89f",
       "entry": "src/core/home-chunks/entries/settings-dr.ts"
     },
     {

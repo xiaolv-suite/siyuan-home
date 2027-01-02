@@ -25,6 +25,7 @@ import { optLabel } from "./format";
 import { confirm } from "@/libs/dialog";
 import { localDateKey } from "./hub/rule";
 import { isWriteResultUnknown } from "./siyuan-transport";
+import { assertImportSizeWithinLimit, escapeHtml } from "./import-sanitize";
 
 /**
  * 字段的本地化标签：优先用 schema 列的 labelKey（例如成绩台账的 `grade`
@@ -510,6 +511,7 @@ export function openCsvImportDialog(options: CsvImportDialogOptions): void {
             } else {
                 rawText = await file.text();
             }
+            assertImportSizeWithinLimit(rawText, "CSV 文件");
             table = parseCsv(rawText);
         } catch (e) {
             showMessageFn(t("ledger.importBadCsv") + ` (${formatUserKernelError(e)})`, 5000, "error");
@@ -675,7 +677,7 @@ export function openCsvImportDialog(options: CsvImportDialogOptions): void {
         const dlg = new DialogCls({
             title: t("ledger.importCsv"),
             content: `<div class="b3-dialog__content lv-dialog-scroll-body" id="lv-csvimp-body">
-<p class="lv-caption ft__on-surface">${t("ledger.importMapHint").replace("${file}", file.name).replace("${n}", String(table.length - 1))}</p>
+<p class="lv-caption ft__on-surface">${escapeHtml(t("ledger.importMapHint").replace("${file}", file.name).replace("${n}", String(table.length - 1)))}</p>
 <div id="lv-csvimp-member"></div>
 <div id="lv-csvimp-map"></div></div>
 <div class="b3-dialog__action"><span class="lv-caption fn__flex-1" id="lv-csvimp-stat"></span><button class="b3-button b3-button--cancel" id="lv-csvimp-close">${t("cancel")}</button><button class="b3-button" id="lv-csvimp-start">${t("ledger.importStart")}</button></div>`,

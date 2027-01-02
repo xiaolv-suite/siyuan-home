@@ -227,12 +227,12 @@ export async function renderSchoolingStageSection(options: RenderSchoolingStageS
 
             contentWrap.innerHTML = `
                 <div class="lv-row-split">
-                  <span><b>${stage.currentGradeLabel}</b> · ${stage.transitionEventLabel}</span>
-                  <span class="lv-badge ${badgeCls}">${badgeText}</span>
+                  <span><b>${esc(stage.currentGradeLabel)}</b> · ${esc(stage.transitionEventLabel)}</span>
+                  <span class="lv-badge ${badgeCls}">${esc(badgeText)}</span>
                 </div>
                 <div class="lv-row-split lv-caption">
-                  <span>${t("ledger.schoolingGraduationDate")}: ${stage.graduationDate} (${stage.stageTotalYears} 年制)</span>
-                  <span>${t("ledger.schoolingProgress")}: ${stage.stageProgressPercent}%</span>
+                  <span>${t("ledger.schoolingGraduationDate")}: ${esc(String(stage.graduationDate))} (${Number(stage.stageTotalYears)} 年制)</span>
+                  <span>${t("ledger.schoolingProgress")}: ${Number(stage.stageProgressPercent)}%</span>
                 </div>
                 <div class="lv-meter">
                   <div style="height:100%;background:var(--lv-data-accent);width:${stage.stageProgressPercent}%;border-radius:999px"></div>

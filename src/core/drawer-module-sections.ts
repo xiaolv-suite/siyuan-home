@@ -116,7 +116,7 @@ export async function renderModuleSpecificSections(options: RenderModuleSpecific
                 depCard.innerHTML = `
                     <div class="lv-asset-card-head">
                         <b class="lv-asset-card-title">${uiIcon("money", "", 14)} <span>资产折旧与法定残值测算</span></b>
-                        <span class="lv-badge">${dep.statusLabel}</span>
+                        <span class="lv-badge">${esc(dep.statusLabel)}</span>
                     </div>
                     <div class="lv-asset-metric-grid">
                         <div class="lv-asset-metric">
@@ -136,7 +136,7 @@ export async function renderModuleSpecificSections(options: RenderModuleSpecific
                             <b class="lv-asset-metric-value lv-tx-danger">¥${formatAmount(dep.accumulatedDepreciation)}</b>
                         </div>
                     </div>
-                    <div class="lv-asset-card-note">${uiIcon("sparkle", "", 12)} <span>${dep.suggestion}</span></div>
+                    <div class="lv-asset-card-note">${uiIcon("sparkle", "", 12)} <span>${esc(dep.suggestion)}</span></div>
                 `;
                 body.appendChild(depCard);
             }
@@ -159,7 +159,7 @@ export async function renderModuleSpecificSections(options: RenderModuleSpecific
                 return true;
             },
             remove: async (e) => { await rl.updateRowLogs(plugin, (current) => rl.removeValuation(current, ref.avId!, row.itemID, e.date)); },
-            format: (e) => `${esc(e.date)} · ${e.value}`,
+            format: (e) => `${e.date ?? ""} · ${e.value ?? ""}`,
         });
         await addRowLogSection({
             body: recordsGrid, card: true, icon: "mapPin",
@@ -176,7 +176,7 @@ export async function renderModuleSpecificSections(options: RenderModuleSpecific
                 return true;
             },
             remove: async (e) => { await rl.updateRowLogs(plugin, (current) => rl.removeEntry(current, ref.avId!, row.itemID, "moves", e)); },
-            format: (e) => `${esc(e.date)} · ${esc(e.from)} ${uiIcon("forward", "", 12)} ${esc(e.to)}`,
+            format: (e) => `${e.date ?? ""} · ${e.from ?? ""} → ${e.to ?? ""}`,
         });
         const { renderAssetHierarchySection } = await import("./asset-hierarchy-section");
         await renderAssetHierarchySection({
@@ -230,7 +230,7 @@ export async function renderModuleSpecificSections(options: RenderModuleSpecific
                 return true;
             },
             remove: async (e) => { await rl.updateRowLogs(plugin, (current) => rl.removeEntry(current, ref.avId!, row.itemID, "deposits", e)); },
-            format: (e) => `${esc(e.date)} · +${e.amount}`,
+            format: (e) => `${e.date ?? ""} · +${e.amount ?? ""}`,
         });
         await addRowLogSection({
             title: t("ledger.prices"), emptyText: t("ledger.noPrices"), addLabel: t("ledger.valAdd"), kind: "prices",
@@ -246,7 +246,7 @@ export async function renderModuleSpecificSections(options: RenderModuleSpecific
                 return true;
             },
             remove: async (e) => { await rl.updateRowLogs(plugin, (current) => rl.removeEntry(current, ref.avId!, row.itemID, "prices", e)); },
-            format: (e) => `${esc(e.date)} · ${formatAmount(Number(e.price))}${e.channel ? ` · ${esc(e.channel)}` : ""}`,
+            format: (e) => `${e.date ?? ""} · ${formatAmount(Number(e.price))}${e.channel ? ` · ${e.channel}` : ""}`,
         });
     } else if (active === "chores") {
         const { addChoreRotationSectionImpl } = await import("./chore-dialog");
@@ -269,7 +269,7 @@ export async function renderModuleSpecificSections(options: RenderModuleSpecific
                 return true;
             },
             remove: async (e) => { await rl.updateRowLogs(plugin, (current) => rl.removeEntry(current, ref.avId!, row.itemID, "transfers", e)); },
-            format: (e) => `${esc(e.date)} · ${esc(e.from)} ${uiIcon("forward", "", 12)} ${esc(e.to)}`,
+            format: (e) => `${e.date ?? ""} · ${e.from ?? ""} → ${e.to ?? ""}`,
         });
         await renderSchoolingStageSection({ body, row, ref, t, cellTextFn });
     } else if (active === "house") {
@@ -286,7 +286,7 @@ export async function renderModuleSpecificSections(options: RenderModuleSpecific
                 return true;
             },
             remove: async (e) => { await rl.updateRowLogs(plugin, (current) => rl.removeMeterReading(current, ref.avId!, row.itemID, e.date)); },
-            format: (e: any) => `${esc(e.date)} · ${e.reading}${typeof e.usage === "number" ? ` (${e.usage})` : ""}`,
+            format: (e: any) => `${e.date ?? ""} · ${e.reading ?? ""}${typeof e.usage === "number" ? ` (${e.usage})` : ""}`,
         });
         await renderHouseWarrantySection({ body, row, ref, plugin, t, renderLedgerAllFn, dlg: options.dlg });
     } else if (active === "food") {
@@ -307,7 +307,7 @@ export async function renderModuleSpecificSections(options: RenderModuleSpecific
                 return true;
             },
             remove: async (e) => { await rl.updateRowLogs(plugin, (current) => rl.removeEntry(current, ref.avId!, row.itemID, "checks", e)); },
-            format: (e) => `${esc(e.date)} · ${esc(e.result)}`,
+            format: (e) => `${e.date ?? ""} · ${e.result ?? ""}`,
         });
     } else if (active === "media") {
         await addRowLogSection({
@@ -328,15 +328,15 @@ export async function renderModuleSpecificSections(options: RenderModuleSpecific
                 const todayStr = localDateKey(new Date());
                 let statusText = t("ledger.loanOut");
                 if (e.returned || e.isReturned) {
-                    statusText = `${esc(e.back || "")} ${t("ledger.loanReturned")}`;
+                    statusText = `${e.back || ""} ${t("ledger.loanReturned")}`;
                 } else if (e.back) {
                     if (e.back < todayStr) {
-                        statusText = `<span style="color:var(--b3-theme-error,#ef4444); font-weight:600;">逾期未还 (应还 ${esc(e.back)})</span>`;
+                        statusText = `逾期未还 (应还 ${e.back})`;
                     } else {
-                        statusText = `在借 (预计 ${esc(e.back)} 归还)`;
+                        statusText = `在借 (预计 ${e.back} 归还)`;
                     }
                 }
-                return `${esc(e.date)} · ${t("ledger.loanTo")} ${esc(e.to)} · ${statusText}`;
+                return `${e.date ?? ""} · ${t("ledger.loanTo")} ${e.to ?? ""} · ${statusText}`;
             },
         });
     } else if (active === "parenting") {

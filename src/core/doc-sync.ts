@@ -29,6 +29,7 @@ import { localDateKey } from "./hub/rule";
 import { formatIalLine } from "@/libs/core/lv-ial";
 import { withDocLock } from "@/libs/notice";
 import { assertBlockAcceptsWrite } from "./encrypted-notebook";
+import { guardText as sanitizeImportedText, sanitizeEmbedSqlParam } from "./text-guard";
 import type { FamilyMember } from "@/types";
 
 export const DAILY_JOURNAL_TITLE = "日常流水与备忘";
@@ -79,10 +80,10 @@ function enqueueSectionWrite<T>(key: string, task: () => Promise<T>): Promise<T>
 }
 
 export const cleanLifelogType = (raw: string): string =>
-    String(raw || "日常记录").replace(/[\r\n\s]+/g, " ").replace(/[：:]/g, "-").trim() || "日常记录";
+    sanitizeImportedText(String(raw || "日常记录").replace(/[\r\n\s]+/g, " ").replace(/[：:]/g, "-").trim() || "日常记录");
 
 export const cleanLifelogBody = (raw: string): string =>
-    String(raw || "").replace(/[\r\n\s]+/g, " ").trim() || "已记录";
+    sanitizeImportedText(String(raw || "").replace(/[\r\n\s]+/g, " ").trim() || "已记录");
 
 /**
  * 构建单行标准 LifeLog 段落文本：`HH:mm 类型：内容`
@@ -139,7 +140,7 @@ export async function upsertDocSection(
             if (!exists) {
                 try {
                     const rows = await sql<{ id: string }>(
-                        `SELECT id FROM blocks WHERE id='${secId.replace(/'/g, "''")}' LIMIT 1`,
+                        `SELECT id FROM blocks WHERE id='${sanitizeEmbedSqlParam(secId)}' LIMIT 1`,
                         { retries: 0 },
                     );
                     if (Array.isArray(rows) && rows.length > 0) {
@@ -653,10 +654,12 @@ export interface FormatDailyJournalInput {
  * - 每条流水均为独立标准 LifeLog 段落：`HH:mm 类型：内容 #标签 ((docId "台账 · 模块"))` + 稳定块 ID
  */
 function escapeMemoMarkdownText(raw: unknown): string {
-    return String(raw ?? "")
-        .replace(/[\r\n]+/g, " ")
-        .trim()
-        .replace(/([\\*_`\[\]{}])/g, "\\$1");
+    return sanitizeImportedText(
+        String(raw ?? "")
+            .replace(/[\r\n]+/g, " ")
+            .trim()
+            .replace(/([\\*_`\[\]{}])/g, "\\$1"),
+    );
 }
 
 function sanitizeMemoTag(raw: unknown): string {
@@ -712,7 +715,7 @@ export function formatDailyJournalMarkdown(input: FormatDailyJournalInput): stri
         const doneDate = normalizeValidDate(undefined, m.doneAt);
         const doneTime = normalizeLifelogTime(undefined, m.doneAt);
         const tags = ["#备忘"];
-        if (m.category) tags.push(`#${m.category.replace(/\s+/g, "_")}`);
+        if (m.category) tags.push(`#${sanitizeMemoTag(m.category)}`);
         allFlows.push({
             idKey: `memo-done:${m.id}:${m.doneAt}`,
             date: doneDate,
@@ -758,7 +761,7 @@ export function formatDailyJournalMarkdown(input: FormatDailyJournalInput): stri
                 const seenP = new Set<string>();
                 const pars = itemsDesc.map((it, idx) => {
                     const tag = it.tags?.length ? ` ${it.tags.join(" ")}` : "";
-                    const ref = it.docId ? ` ((${it.docId} "${(it.moduleTitle || "查看台账").replace(/"/g, "'")}"))` : "";
+                    const ref = it.docId ? ` ((${it.docId} "${sanitizeImportedText((it.moduleTitle || "查看台账").replace(/"/g, "'"))}"))` : "";
                     const line = buildLifelogLine(it.time, it.lifelogType, `${it.detailText}${tag}${ref}`);
                     let pId = blockIdFor(`ll:${it.idKey}`);
                     if (seenP.has(pId)) pId = blockIdFor(`ll:${it.idKey}:${idx}`);
@@ -845,12 +848,15 @@ export function formatActiveMemosMarkdown(
         return `${intro}\n\n## 📌 活跃待办与周期备忘\n${formatIalLine({ id: h2Id, "custom-lvhome": "1" })}\n\n暂无待办事项。\n${formatIalLine({ id: pId, "custom-lvhome": "1" })}`;
     }
     const lines = active.map((m) => {
+        const safeTitle = escapeMemoMarkdownText(m.title) || "生活备忘";
+        const safeDue = sanitizeMemoDueDate(m.dueDate);
+        const safeCat = sanitizeMemoTag(m.category);
         const pri = m.priority === "high" ? " · 🔴 紧急" : m.priority === "low" ? " · ⚪ 次要" : "";
-        const cat = m.category ? ` · #${m.category.replace(/\s+/g, "_")}` : "";
-        const cyc = m.cycleDays ? ` · 🔁 每 ${m.cycleDays} 天` : "";
-        const amt = typeof m.amount === "number" && m.amount > 0 ? ` · 💰 ¥${m.amount}` : "";
+        const cat = safeCat ? ` · #${safeCat}` : "";
+        const cyc = m.cycleDays ? ` · 🔁 每 ${Number(m.cycleDays)} 天` : "";
+        const amt = typeof m.amount === "number" && m.amount > 0 ? ` · 💰 ¥${Number(m.amount)}` : "";
         const memoBlockId = blockIdFor(`memo:${m.id}`);
-        return `- [ ] **${m.title}** · 到期 \`${m.dueDate}\`${amt}${pri}${cat}${cyc} ${formatIalLine({ id: memoBlockId, "custom-lvhome-memo": m.id })}`;
+        return `- [ ] **${safeTitle}** · 到期 \`${safeDue}\`${amt}${pri}${cat}${cyc} ${formatIalLine({ id: memoBlockId, "custom-lvhome-memo": String(m.id ?? "").replace(/\{\{/g, "{\u200B{") })}`;
     });
     const h2Id = blockIdFor("h2:pending-memos");
     return `${intro}\n\n## 📌 活跃待办与周期备忘（${active.length} 项）\n${formatIalLine({ id: h2Id, "custom-lvhome": "1" })}\n\n${lines.join("\n")}`;
@@ -967,11 +973,11 @@ export async function markMemoDoneInDailyNote(
     memoOrReminder?: any,
 ): Promise<{ ok: boolean; line?: string; docId?: string; error?: string }> {
     try {
-        const rawId = String(memoOrReminder?.id || memoOrReminder?.content || "").trim();
+        const rawId = sanitizeIalAttrValue(String(memoOrReminder?.id || memoOrReminder?.content || "").trim());
         const cleanId = rawId.replace(/^adhoc::/, "");
         if (cleanId) {
             const { sql, updateBlock, getBlockKramdown } = await import("@/core/siyuan");
-            const safeMemoId = cleanId.replace(/'/g, "''");
+            const safeMemoId = sanitizeEmbedSqlParam(cleanId);
             const rows = await sql<Array<{ id: string; content?: string; markdown?: string; ial?: string; root_id?: string }>>(
                 `SELECT id, content, markdown, ial, root_id FROM blocks WHERE instr(ial, 'custom-lvhome-memo="${safeMemoId}"') > 0 LIMIT 1`
             ).catch(() => []);
@@ -1010,7 +1016,7 @@ export async function updateMemoInDailyNote(
         const cleanId = sanitizeIalAttrValue(String(memoId || "").replace(/^adhoc::/, ""));
         if (!cleanId) return false;
         const { sql, updateBlock, getBlockKramdown } = await import("@/core/siyuan");
-        const safeMemoId = cleanId.replace(/'/g, "''");
+        const safeMemoId = sanitizeEmbedSqlParam(cleanId);
         const rows = await sql<{ id: string; content?: string; markdown?: string; ial?: string; root_id?: string }>(
             `SELECT id, content, markdown, ial, root_id FROM blocks WHERE instr(ial, 'custom-lvhome-memo="${safeMemoId}"') > 0 LIMIT 1`
         );
@@ -1061,10 +1067,10 @@ export async function updateMemoInDailyNote(
  */
 export async function deleteMemoFromDailyNote(_plugin: any, memoId: string): Promise<boolean> {
     try {
-        const cleanId = String(memoId || "").replace(/^adhoc::/, "").trim();
+        const cleanId = sanitizeIalAttrValue(String(memoId || "").replace(/^adhoc::/, "").trim());
         if (!cleanId) return false;
         const { sql, deleteBlock: deleteBlockSafe } = await import("@/core/siyuan");
-        const safeMemoId = cleanId.replace(/'/g, "''");
+        const safeMemoId = sanitizeEmbedSqlParam(cleanId);
         const rows = await sql<Array<{ id: string; root_id?: string }>>(
             `SELECT id, root_id FROM blocks WHERE instr(ial, 'custom-lvhome-memo="${safeMemoId}"') > 0 LIMIT 1`
         ).catch(() => []);
@@ -1132,11 +1138,11 @@ export async function appendDoneMemoToDailyNote(
 ): Promise<{ ok: boolean; line?: string; docId?: string; error?: string }> {
     try {
         assertHostWritable("/api/block/appendBlock");
-        const title = String(memoOrReminder.title || memoOrReminder.content || "生活备忘").trim();
+        const title = sanitizeImportedText(String(memoOrReminder.title || memoOrReminder.content || "生活备忘"));
         const now = new Date();
         const pad = (v: number) => String(v).padStart(2, "0");
         const timeStr = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
-        const cat = memoOrReminder.category ? ` #${String(memoOrReminder.category).replace(/\s+/g, "_")}` : "";
+        const cat = memoOrReminder.category ? ` #${sanitizeMemoTag(memoOrReminder.category)}` : "";
         const lineText = buildLifelogLine(timeStr, "备忘办结", `${title}${cat} #备忘`);
 
         const { appendXiaolvLifeLogToDailyNote } = await import("@/libs/lv-notice-kit");

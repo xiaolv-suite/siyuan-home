@@ -18,6 +18,10 @@
     import { numberInputMode } from "@/core/ledger-record-view-model";
     import { getContactsBridge, openContactPicker } from "@/libs/contact-picker";
     import { resolveExpiryPreset, stepExpiryDateKey } from "@/core/dateparse";
+    import { uploadAsset } from "@/core/siyuan";
+    import { post } from "@/core/siyuan-transport";
+    import { confirm } from "@/libs/dialog";
+    import { canOcrAutofill, mergeOcrAutofillValues, parseOcrAutofill } from "@/core/ocr-autofill";
 
     let {
         moduleId,
@@ -208,6 +212,106 @@
         return !window.matchMedia?.("(pointer: coarse)")?.matches && (window.innerWidth || 1024) > 680;
     });
 
+    let ocrBusy = $state(false);
+    let ocrMessage = $state("");
+
+    const ocrText = (key: string, fallback: string) => {
+        const value = t(key);
+        return value && value !== key ? value : fallback;
+    };
+
+    async function authorizeOcr(): Promise<boolean> {
+        // 通过已由其他分包注册进宿主的 post 直连 OCR 端点，避免为主包新增宿主桥导出（主包余量仅 8B）
+        const config = await post<any>("/api/asset/getOCRConfig", {});
+        const provider = config?.config?.provider;
+        const providerState = config?.providers?.find((item: any) => item.id === provider);
+        if (!provider || !providerState?.available) {
+            ocrMessage = ocrText("capture.ocrNotConfigured", "未配置可用 OCR 引擎，可先手动填写");
+            return false;
+        }
+        if (provider === "ai") {
+            const model = config.config.aiModelId
+                ? config.aiModels?.find((item: any) => item.id === config.config.aiModelId)
+                : undefined;
+            if (!model) {
+                ocrMessage = ocrText("capture.ocrNotConfigured", "未配置可用 OCR 引擎，可先手动填写");
+                return false;
+            }
+            const confirmed = await new Promise<boolean>((resolve) => {
+                confirm(
+                    ocrText("ledger.ocrAIConfirmTitle", "AI OCR 识别确认"),
+                    ocrText("ledger.ocrAIConfirmBody", "将使用 ${provider} / ${model} 识别图片：${engine}")
+                        .replace("${provider}", provider || "AI")
+                        .replace("${model}", model.name || model.id || provider || "AI")
+                        .replace("${engine}", model.name || provider || "AI"),
+                    () => resolve(true),
+                    () => resolve(false),
+                );
+            });
+            if (!confirmed) {
+                ocrMessage = ocrText("capture.ocrCancelled", "已取消 OCR 识别");
+                return false;
+            }
+        } else if (provider !== "tesseract" && provider !== "paddleocr") {
+            ocrMessage = ocrText("capture.ocrNotConfigured", "未配置可用 OCR 引擎，可先手动填写");
+            return false;
+        }
+        return true;
+    }
+
+    async function runOcrAutofill(file: File, targetKey?: string) {
+        if (!canOcrAutofill(moduleId) || ocrBusy || !file || !file.type?.startsWith("image/")) return;
+        ocrBusy = true;
+        ocrMessage = ocrText("capture.ocrReading", "正在识别图片并自动填表…");
+        try {
+            if (!(await authorizeOcr())) return;
+            const uploaded = await uploadAsset(file, "/assets/siyuan-home/", { retries: 1 });
+            // 发票图片最终要作为资产附件保存：提前上传后替换原 File，避免保存时二次上传 / 产生孤儿重复文件
+            if (moduleId === "assets-real" && targetKey) {
+                const current = Array.isArray(values[targetKey]) ? values[targetKey] : [];
+                values[targetKey] = current.map((item: any) => item === file
+                    ? { name: uploaded.name, content: uploaded.path, type: file.type, size: file.size, lastModified: file.lastModified }
+                    : item);
+            }
+            const recognized = await post<{ text?: string }>("/api/asset/ocr", { path: uploaded.path }, { timeoutMs: 60_000 });
+            const parsed = parseOcrAutofill(moduleId, recognized?.text ?? "");
+            const allowedKeys = captureFields.map((field) => field.key);
+            const merged = mergeOcrAutofillValues(values, parsed.fields, allowedKeys);
+            for (const [key, value] of Object.entries(merged.applied)) {
+                values[key] = value;
+                onClearFieldError(key);
+            }
+            const count = Object.keys(merged.applied).length;
+            if (count > 0) {
+                ocrMessage = ocrText("capture.ocrFilled", "OCR 已填入 ${n} 项，请核对后保存").replace("${n}", String(count));
+                showMessage(ocrMessage, 2800, "info");
+            } else {
+                ocrMessage = ocrText("capture.ocrNothing", "OCR 未识别到可自动填入的字段，请手动补充");
+                showMessage(ocrMessage, 3200, "info");
+            }
+        } catch (error) {
+            const msg = error instanceof Error ? error.message : String(error);
+            ocrMessage = ocrText("capture.ocrFailed", "OCR 识别失败：${msg}").replace("${msg}", msg);
+            showMessage(ocrMessage, 5000, "error");
+        } finally {
+            ocrBusy = false;
+        }
+    }
+
+    function triggerOcrCamera() {
+        const inputEl = document.getElementById("lv-cap-ocr-file") as HTMLInputElement | null;
+        void capturePhotoFromDevice({
+            DialogCls: Dialog,
+            t,
+            showMessageFn: showMessage,
+            fallbackFileInput: () => inputEl?.click(),
+            onFileCaptured: async (file) => {
+                const prepared = await preparePhotoFile(file);
+                void runOcrAutofill(prepared);
+            },
+        });
+    }
+
     function addAssetFiles(key: string, incoming: File[]) {
         if (!incoming.length) return;
         const current: File[] = Array.isArray(values[key]) ? values[key] : [];
@@ -233,6 +337,10 @@
         }
         values[key] = next;
         onClearFieldError(key);
+        if (moduleId === "assets-real" && key === "attachments") {
+            const firstImage = checked.accepted.find((file) => file.type?.startsWith("image/"));
+            if (firstImage) void runOcrAutofill(firstImage, key);
+        }
     }
 
     function removeAssetFile(key: string, idx: number) {
@@ -294,6 +402,27 @@
             : t("capture.noTarget").replace("${module}", modLabel(moduleId))}
     </span>
 </div>
+{#if moduleId === "medicine"}
+    <div class="lv-frow">
+        <label for="lv-cap-ocr-file">{t("capture.ocrMedicineLabel")}</label>
+        <div class="lv-col-stretch" style="width:100%;">
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <button type="button" class="b3-button b3-button--outline" disabled={saving || ocrBusy} onclick={triggerOcrCamera}>
+                    <UiIcon name="camera" size={13} /> <span>{ocrBusy ? t("capture.ocrReading") : t("capture.ocrMedicineBtn")}</span>
+                </button>
+                <input id="lv-cap-ocr-file" type="file" accept="image/*" capture="environment" aria-label={t("capture.ocrMedicineBtn")} style="display:none;" disabled={saving || ocrBusy} onchange={async (event) => {
+                    const input = event.currentTarget as HTMLInputElement;
+                    const raw = Array.from(input.files ?? []);
+                    input.value = "";
+                    if (!raw.length) return;
+                    const prepared = await preparePhotoFile(raw[0]);
+                    void runOcrAutofill(prepared);
+                }} />
+                <small class="lv-caption">{t("capture.ocrMedicineHint")}</small>
+            </div>
+        </div>
+    </div>
+{/if}
 {#each captureFields as f (f.key)}
     <div class="lv-frow">
         {#if f.key === "name"}
@@ -467,6 +596,9 @@
         </div>
     </div>
 {/each}
+{#if ocrBusy || ocrMessage}
+    <div class="lv-caption" role="status" aria-live="polite" data-testid="quick-capture-ocr-status" style="align-self:flex-start;">{ocrBusy ? t("capture.ocrReading") : ocrMessage}</div>
+{/if}
 {#if saving}<span class="lv-caption lv-capture-saving" role="status" aria-live="polite">{t("ledger.saving")}</span>{/if}
 {#if saveError}
     <span class="lv-caption lv-capture-error-summary" role="alert" aria-live="assertive"><UiIcon name="alert" size={13} /> {saveError}</span>

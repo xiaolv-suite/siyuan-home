@@ -641,6 +641,15 @@
     // Tab 挂载即注册刷新回调（扫描完成 → version 递增驱动各屏 $derived 重算，H02：
     // 动作/扫描后留在当前页即时更新，不靠切页重挂载；多实例安全）
     let version = $state(0);
+
+    // T-P1-09 30 秒可逆体验沙盒：顶栏入口与弹窗在懒分包内，纯内存零持久化；主包仅按需加载入口。
+    type SandboxLauncherProps = { t: (key: string) => string; oncleared?: () => void };
+    let SandboxLauncherView = $state<Component<SandboxLauncherProps> | null>(null);
+    onMount(() => {
+        void loadHomeChunk("sandbox")
+            .then((module) => { SandboxLauncherView = module.SandboxLauncher as unknown as Component<SandboxLauncherProps>; })
+            .catch(() => { /* 分包缺失时不打扰前台；点击继续走既有主流程 */ });
+    });
     let initialScanError = $state("");
 
     /** 学业二级页入口：先写目标（孩子预选），再切 study；同屏重复点击时用 version 唤醒消费。 */
@@ -737,6 +746,9 @@
                     <!-- 搜索/快速记录/设置在宽屏由左侧导航栏承担，顶栏同名按钮只在窄屏（无侧栏）出现 -->
                     <button type="button" class="lv-iconbtn lv-rail-dup" aria-label={t("spotlight.title")} title={onMobileClose ? t("spotlight.title") : `${t("spotlight.title")} (Ctrl+K)`} onclick={openSpotlight}><UiIcon name="search" size={16} /></button>
                     <button type="button" class="lv-iconbtn" class:orange={isGuestMode} aria-label={t("guest.modeToggle")} title={onMobileClose ? t("guest.modeToggle") : `${t("guest.modeToggle")} (G)`} onclick={toggleGuestMode}><UiIcon name="shield" size={16} /></button>
+                    {#if SandboxLauncherView}
+                        <SandboxLauncherView {t} oncleared={() => showMessage(t("sandbox.cleared"), 2400, "info")} />
+                    {/if}
                     <button type="button" class="lv-iconbtn lv-rail-dup lv-rail-dup--capture" aria-label={t("capture.title")} title={onMobileClose ? t("capture.title") : `${t("capture.title")} (N)`} onclick={(event) => openCapture(undefined, event)}><UiIcon name="bolt" size={16} /></button>
                     <button type="button" class="lv-iconbtn lv-rail-dup" aria-label={t("tab.settings")} title={t("tab.settings")} onclick={() => plugin.openSetting()}><UiIcon name="settings" size={16} /></button>
                     {#if onMobileClose}

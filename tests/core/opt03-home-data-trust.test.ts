@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderModuleSpecificSections } from "@/core/drawer-module-sections";
 import { openMediaReportDialog } from "@/core/media";
-import { openSubscriptionStatsDialog } from "@/core/subscriptions";
+import { openSubscriptionStatsDialog } from "@/core/subscription-stats-dialog";
 import { BLOCK_ID_RE } from "@/core/drawer-actions";
 import { readShardFresh } from "@/core/diary-envelope";
 import { ensurePinyin, pinyinIndex, setPinyinDict } from "@/core/pinyin";
@@ -152,7 +152,9 @@ describe("OPT-03 存储型 XSS：AV 分类值必须转义", () => {
         });
         const html = allHtml();
         expect(html).not.toContain("<img");
-        expect(html).toContain("&lt;img");
+        // T-P2-08：统计弹窗改走懒分包并全部用 textContent 构建，恶意类别名只作为纯文本出现
+        const text = created.map((el: any) => el.textContent).join("\n");
+        expect(text).toContain("<img src=x onerror=\"alert(1)\">");
     });
 });
 

@@ -204,7 +204,7 @@ describe('Design System A11y & High-Contrast Contracts (Epoch 5)', () => {
       '../../src/core/bind-dialog.ts',
       '../../src/core/batch-dialog.ts',
       '../../src/core/waste-dialog.ts',
-      '../../src/core/subscriptions.ts',
+      '../../src/core/subscription-stats-dialog.ts',
       '../../src/core/utility-tiers.ts',
       '../../src/core/valuation.ts',
       '../../src/core/store-dialog.ts',

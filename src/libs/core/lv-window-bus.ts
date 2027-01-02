@@ -239,7 +239,7 @@ export async function safeCopyText(text: string, doc?: Document | null): Promise
         area = ownerDoc.createElement("textarea");
         area.value = value;
         area.setAttribute("readonly", "");
-        area.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0";
+        area.style.cssText = "position:absolute;left:-9999px;top:0;opacity:0";
         host.appendChild(area);
         area.focus?.();
         area.select?.();

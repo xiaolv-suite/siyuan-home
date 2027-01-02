@@ -36,7 +36,7 @@
     "src/libs/core/lv-shared-slots.ts": "sha256:4dda562f438d215b5f8346f837eca1d8ab165327f73d452ff28cdc96903b2660",
     "src/libs/core/lv-storage-layers.ts": "sha256:101ce563ad4fdfd78858b4d3575c6aa36434f2ca1dca140a165b1d2b37635140",
     "src/libs/core/lv-sync-safe-persist.ts": "sha256:9d69ea29cf024dbc077923d112c7e7be8029e7c7e5a4a1d779724f0e3e1265c5",
-    "src/libs/core/lv-window-bus.ts": "sha256:fc3c3f3716698fb3fd879a5c04acc54791c52f0e2b7e44ea86dc2b4d89b7216b",
+    "src/libs/core/lv-window-bus.ts": "sha256:9308ba813587b04cdc9bf12bdf18c40473e702899293b7f80a917d250dfc9d46",
     "src/libs/ecosystem-bridge-kit.ts": "sha256:6d989d41109b86d8461e6c52c1b3b7294db506c7c68ad1c85f1046038cd46af4",
     "src/libs/lv-ai-gate.ts": "sha256:05dfcd16f719feb7f8792de244ee0c8320606fe695a8a09c1394893c60d62281",
     "src/libs/lv-ai-router.ts": "sha256:e89a893ac327cb8a23fcba5d53fbc51e637ecc425ec9e1ab651a6a31fd55151d",

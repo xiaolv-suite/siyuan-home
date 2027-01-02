@@ -96,9 +96,10 @@ export function formatSqlEmbedLimitNotice(totalRelatedCount?: number): string {
 export function buildEntitySqlEmbedMarkdown(itemID: string, docId?: string): string {
     const safeItem = String(itemID || "").replace(/'/g, "''");
     const safeDoc = docId ? String(docId).replace(/'/g, "''") : "";
+    const attrMatch = `id IN (SELECT block_id FROM attributes WHERE name IN ('custom-lv-target','custom-lv-entity-id') AND value='${safeItem}')`;
     const whereClause = safeDoc
-        ? `(ial LIKE '%custom-lv-target="${safeItem}"%' OR ial LIKE '%custom-lv-entity-id="${safeItem}"%' OR markdown LIKE '%((${safeDoc}%')`
-        : `(ial LIKE '%custom-lv-target="${safeItem}"%' OR ial LIKE '%custom-lv-entity-id="${safeItem}"%')`;
+        ? `(${attrMatch} OR markdown LIKE '%((${safeDoc}%')`
+        : attrMatch;
     return [
         "## 🔗 关联日记与历史记录",
         "",

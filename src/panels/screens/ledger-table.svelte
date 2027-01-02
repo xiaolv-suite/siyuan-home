@@ -74,7 +74,6 @@
     const VIRTUAL_ROW_HEIGHT_COMFORTABLE = 48;
     const VIRTUAL_ROW_HEIGHT_COMPACT = 34;
     let virtualRowHeight = $derived(tableDensity === "compact" ? VIRTUAL_ROW_HEIGHT_COMPACT : VIRTUAL_ROW_HEIGHT_COMFORTABLE);
-    const VIRTUAL_OVERSCAN = 8;
     let ledgerScrollTop = $state(0);
     let ledgerViewportHeight = $state(640);
     let tableWrapEl = $state<HTMLElement | undefined>(undefined);
@@ -413,17 +412,12 @@
     let cachedTableTop = $state(0);
 
     const virtualRange = $derived.by(() => {
-        void ledgerScrollTop;
-        void ledgerViewportHeight;
-        const total = visibleRows.length;
-        if (total <= 80 || isMobileCardView) return { start: 0, end: total };
-        const tableTop = Math.round(cachedTableTop);
-        const scrollTop = Math.round(ledgerScrollTop);
-        const first = Math.max(0, Math.floor((scrollTop - tableTop) / virtualRowHeight) - VIRTUAL_OVERSCAN);
-        const count = Math.ceil(Math.round(ledgerViewportHeight) / virtualRowHeight) + VIRTUAL_OVERSCAN * 2;
-        const start = Math.max(0, Math.min(first, Math.max(0, total - count)));
-        const end = Math.min(total, start + count);
-        return { start, end };
+        /* 根仓 lv-kit/core/lv-virtual-list.ts 固定行高算法投影（零 CSS/依赖）。 */
+        const n = visibleRows.length, h = virtualRowHeight, total = n * h;
+        const vh = isMobileCardView ? 1e9 : ledgerViewportHeight;
+        const start = Math.max(0, ~~((ledgerScrollTop - cachedTableTop) / h) - 8);
+        const end = Math.min(n, start + Math.ceil(vh / h) + 16);
+        return { start, end, offsetTop: start * h, paddingBottom: total - end * h };
     });
     const virtualRows = $derived(visibleRows.slice(virtualRange.start, virtualRange.end));
 
@@ -573,7 +567,7 @@
         </tr></thead>
         <tbody>
             {#if virtualRange.start > 0}
-                <tr class="lv-virtual-spacer" aria-hidden="true"><td colspan={tableKeys.length + 2} style={`height:${Math.round(virtualRange.start * virtualRowHeight)}px`}></td></tr>
+                <tr class="lv-virtual-spacer" aria-hidden="true"><td colspan={tableKeys.length + 2} style={`height:${Math.round(virtualRange.offsetTop)}px`}></td></tr>
             {/if}
             {#each virtualRows as r (r.itemID)}
                 {@const tone = ledgerTone(r)}
@@ -627,7 +621,7 @@
                 </tr>
             {/each}
             {#if virtualRange.end < visibleRows.length}
-                <tr class="lv-virtual-spacer" aria-hidden="true"><td colspan={tableKeys.length + 2} style={`height:${Math.round((visibleRows.length - virtualRange.end) * virtualRowHeight)}px`}></td></tr>
+                <tr class="lv-virtual-spacer" aria-hidden="true"><td colspan={tableKeys.length + 2} style={`height:${Math.round(virtualRange.paddingBottom)}px`}></td></tr>
             {/if}
             {#if filteredRows.length > visibleRows.length}
                 <!-- Progressive rendering load-more row. -->

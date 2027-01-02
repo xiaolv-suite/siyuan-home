@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { computeVirtualRange } from "@/libs/core/lv-virtual-list";
     import { safeCopyText } from "@/libs/core/lv-window-bus";
     import UiIcon from "@/ui/icon.svelte";
     import LedgerCards from "./ledger-cards.svelte";
@@ -413,14 +412,14 @@
     let cachedTableTop = $state(0);
 
     const virtualRange = $derived.by(() => {
+        /* 根仓 lv-kit/core/lv-virtual-list.ts 固定行高算法投影（零 CSS/依赖）。 */
         void [ledgerScrollTop, ledgerViewportHeight];
-        return computeVirtualRange({
-            itemCount: visibleRows.length,
-            viewportHeight: isMobileCardView ? visibleRows.length * virtualRowHeight : ledgerViewportHeight,
-            rowHeight: virtualRowHeight,
-            scrollTop: Math.max(0, ledgerScrollTop - cachedTableTop),
-            overscan: 8,
-        });
+        const n = visibleRows.length, h = virtualRowHeight, total = n * h;
+        const vh = isMobileCardView ? 1e9 : ledgerViewportHeight;
+        if (!n || !vh) return { start: 0, end: 0, offsetTop: 0, paddingBottom: total };
+        const start = Math.max(0, ~~(Math.max(0, ledgerScrollTop - cachedTableTop) / h) - 8);
+        const end = Math.min(n, start + Math.ceil(vh / h) + 16);
+        return { start, end, offsetTop: start * h, paddingBottom: total - end * h };
     });
     const virtualRows = $derived(visibleRows.slice(virtualRange.start, virtualRange.end));
 

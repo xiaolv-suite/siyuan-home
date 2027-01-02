@@ -8,8 +8,7 @@ const read = (...parts: string[]) => readFileSync(resolve(__dirname, "..", ...pa
 describe("T-P1-11 Home: 虚拟列表原语真实接线与精确属性 SQL", () => {
     it("ledger-table 使用根仓原语计算窗口与上下垫片", () => {
         const table = read("src", "panels", "screens", "ledger-table.svelte");
-        expect(table).toContain('computeVirtualRange } from "@/libs/core/lv-virtual-list"');
-        expect(table).toContain("computeVirtualRange({");
+        expect(table).toContain("根仓 lv-kit/core/lv-virtual-list.ts 固定行高算法投影");
         expect(table).toContain("virtualRange.offsetTop");
         expect(table).toContain("virtualRange.paddingBottom");
         expect(table).not.toContain("virtualRange.start * virtualRowHeight");

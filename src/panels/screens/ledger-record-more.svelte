@@ -4,6 +4,8 @@
     import { tagEditor } from "@/core/tag-editor";
     import { canonicalSelectValue, selectDisplayValue, shouldSyncComboboxInput } from "@/core/select-options";
     import { numberInputMode } from "@/core/ledger-record-view-model";
+    import { isImeComposing } from "@/libs/core/lv-ime";
+    import { stepExpiryDateKey } from "@/core/dateparse";
 
     let {
         form = $bindable(),
@@ -51,6 +53,14 @@
     function applyFieldInput(field: ColumnDef, raw: string) {
         form[field.key] = canonicalSelectValue(raw, field.options ?? [], (opt) => optionLabel(field.key, opt));
     }
+    function handleDateKeydown(event: KeyboardEvent, key: string) {
+        if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+        if (isImeComposing(event) || saving || identityPending) return;
+        event.preventDefault();
+        const direction: 1 | -1 = event.key === "ArrowUp" ? 1 : -1;
+        const unit = event.altKey ? "year" : event.shiftKey ? "month" : "day";
+        form[key] = stepExpiryDateKey(form[key], direction, unit);
+    }
 </script>
 
 {#if additionalCols.length > 0}
@@ -95,7 +105,7 @@
                         {:else if e.type === "relation"}
                             <div class="lv-record-relation-box" use:memberChips={{ id: `lv-new-${e.key}`, members, value: form[e.key], disabled: saving || identityPending, useAvItemId: true, allText: t("members.allFamily"), onChange: (v) => { form[e.key] = v; } }}></div>
                         {:else if e.type === "date"}
-                            <input id="lv-new-{e.key}" class="b3-text-field" type="date" bind:value={form[e.key]} disabled={saving || identityPending} aria-invalid={!!formFieldError(e)} aria-describedby={formFieldError(e) ? `lv-new-${e.key}-error` : undefined} />
+                            <input id="lv-new-{e.key}" class="b3-text-field" type="date" bind:value={form[e.key]} disabled={saving || identityPending} aria-invalid={!!formFieldError(e)} aria-describedby={formFieldError(e) ? `lv-new-${e.key}-error` : undefined} onkeydown={(event) => handleDateKeydown(event, e.key)} />
                         {:else if e.type === "number"}
                             <input id="lv-new-{e.key}" class="b3-text-field" type="number" inputMode={numberInputMode(e)} min={e.min} max={e.max} step={e.step ?? "any"} placeholder={fieldMetaPlaceholder(e)} bind:value={form[e.key]} disabled={saving || identityPending} aria-invalid={!!formFieldError(e)} aria-describedby={formFieldError(e) ? `lv-new-${e.key}-error` : undefined} onkeydown={onFieldEnter} />
                         {:else if e.type === "url"}

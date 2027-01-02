@@ -31,6 +31,7 @@
         onToggleSort,
         onOpenDetail,
         onAdjustQty,
+        adjustingQty = {},
         onDuplicateRow,
         onDeleteRow,
         onCopyRowMarkdown,
@@ -55,6 +56,7 @@
         onToggleSort: (k: string) => void;
         onOpenDetail: (r: any) => void;
         onAdjustQty: (r: any, k: string, delta: number) => void;
+        adjustingQty?: Record<string, boolean>;
         onDuplicateRow?: (r: any) => void;
         onDeleteRow?: (r: any) => void;
         onCopyRowMarkdown?: (r: any) => void;
@@ -523,6 +525,7 @@
             onToggleRowSelect={toggleRowSelect}
             {onOpenDetail}
             {onAdjustQty}
+            {adjustingQty}
             onRowContextMenu={handleRowContextMenu}
             {onLoadMore}
         />
@@ -607,12 +610,13 @@
                             class:lv-tx-danger={(k === "expiry" || k === "due") && tone === "danger"} class:lv-tx-warn={(k === "expiry" || k === "due") && tone === "warn"}
                             style={colWidth ? `width:${colWidth}px;min-width:${colWidth}px;max-width:${colWidth}px;overflow:hidden;text-overflow:ellipsis` : undefined}>
                             {#if k === "qty" || k === "stock_qty"}
-                                <div class="lv-qty-stepper">
+                                {@const qtyBusy = !!adjustingQty[`${r.itemID}:${k}`]}
+                                <div class="lv-qty-stepper" aria-busy={qtyBusy}>
                                     <button type="button" class="lv-qty-btn"
-                                        title={t("ledger.quickDec")} aria-label={t("ledger.quickDec")} onclick={(e) => { e.stopPropagation(); onAdjustQty(r, k, -1); }}><UiIcon name="minus" size={10} /></button>
+                                        disabled={qtyBusy} title={t("ledger.quickDec")} aria-label={t("ledger.quickDec")} onclick={(e) => { e.stopPropagation(); onAdjustQty(r, k, -1); }}><UiIcon name="minus" size={10} /></button>
                                     <span class="lv-cell-center-min">{cellVal}</span>
                                     <button type="button" class="lv-qty-btn"
-                                        title={t("ledger.quickInc")} aria-label={t("ledger.quickInc")} onclick={(e) => { e.stopPropagation(); onAdjustQty(r, k, 1); }}><UiIcon name="add" size={10} /></button>
+                                        disabled={qtyBusy} title={t("ledger.quickInc")} aria-label={t("ledger.quickInc")} onclick={(e) => { e.stopPropagation(); onAdjustQty(r, k, 1); }}><UiIcon name="add" size={10} /></button>
                                 </div>
                             {:else}
                                 {displayVal}

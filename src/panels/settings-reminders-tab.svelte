@@ -1,6 +1,6 @@
 <script lang="ts">
     import { showMessage } from "@/libs/notice";
-    import { confirm } from "@/libs/dialog";
+    import { notifyUndo } from "@/core/undo-action";
     import UiIcon from "@/ui/icon.svelte";
     import { STANDARD_BUDGET_CATEGORIES } from "@/core/household-finance";
     import type { HomeSettings, FamilyMember, CheckinBinding } from "@/types";
@@ -151,11 +151,16 @@
     function removeBinding(i: number) {
         const binding = draftBindings[i];
         if (!binding) return;
-        confirm(
-            t("settings.bindingRemoveTitle"),
-            t("settings.bindingRemoveBody").replace("${item}", binding.itemName).replace("${member}", draftMembers.find((m) => m.id === binding.memberId)?.name?.trim() || t("members.name")),
-            () => { draftBindings = draftBindings.filter((_, idx) => idx !== i); },
-        );
+        draftBindings = draftBindings.filter((_, idx) => idx !== i);
+        notifyUndo({
+            t,
+            message: t("settings.bindingRemoved").replace("${item}", binding.itemName),
+            onUndo: () => {
+                const next = [...draftBindings];
+                next.splice(Math.min(i, next.length), 0, binding);
+                draftBindings = next;
+            },
+        });
     }
 
     function syncBindingItem(b: CheckinBinding) {

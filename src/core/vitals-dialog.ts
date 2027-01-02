@@ -6,7 +6,7 @@
 import * as rl from "./rowlog";
 import { summarizeVitals, type VitalReading, type VitalType } from "./vitals";
 import { localDateKey } from "./hub/rule";
-import { confirm } from "../libs/dialog";
+import { notifyUndo } from "./undo-action";
 
 const mk = (t: string, c = "", s = "") => {
     const el = document.createElement(t);
@@ -109,23 +109,29 @@ export async function addVitalsSectionImpl(opts: VitalsSectionOptions): Promise<
                 del.disabled = true;
                 del.title = t("guest.writeBlocked");
             }
-            del.onclick = () => {
+            del.onclick = async () => {
                 if (plugin?.runtime?.guestModeActive) {
                     showMessageFn(t("guest.writeBlocked"), 3500, "info");
                     return;
                 }
-                const title = t("delete");
-                const detailText = `${r.date} · ${valStr}`;
-                confirm(title, detailText, async () => {
-                    del.disabled = true;
-                    try {
-                        logs = await rl.updateRowLogs(plugin as never, (cur) => rl.removeEntry(cur, avId, rowId, "vitals", r as unknown as Record<string, unknown>));
-                        render();
-                    } catch (err) {
-                        del.disabled = false;
-                        showMessageFn(t("ledger.logDeleteFailed").replace("${msg}", err instanceof Error ? err.message : String(err)), 5000, "error");
-                    }
-                });
+                if (del.disabled) return;
+                const saved = { ...r } as unknown as Record<string, unknown>;
+                del.disabled = true;
+                try {
+                    logs = await rl.updateRowLogs(plugin as never, (cur) => rl.removeEntry(cur, avId, rowId, "vitals", saved));
+                    render();
+                    notifyUndo({
+                        t,
+                        message: t("ledger.delDone"),
+                        onUndo: async () => {
+                            logs = await rl.updateRowLogs(plugin as never, (cur) => rl.appendEntry(cur, avId, rowId, "vitals", saved));
+                            render();
+                        },
+                    });
+                } catch (err) {
+                    del.disabled = false;
+                    showMessageFn(t("ledger.logDeleteFailed").replace("${msg}", err instanceof Error ? err.message : String(err)), 5000, "error");
+                }
             };
             line.append(mk("span", "", `${r.date} · ${valStr}`), del);
             list.appendChild(line);

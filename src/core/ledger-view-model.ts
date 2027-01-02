@@ -9,6 +9,7 @@ import { selectCellContent, selectCellValue, cellContentText, relationCellBlockI
 import { localDateKey, parseDate } from "./hub/rule";
 import { searchMatch } from "./pinyin";
 import { redactFieldForGuest, redactTextForGuest } from "./guest-redaction";
+import { isNeverDate } from "./dateparse";
 
 export const DEFAULT_LOCATIONS = ["主卧抽屉", "客厅药箱", "玄关柜", "书房书架", "储藏室", "冰箱冷藏", "厨房吊柜"];
 
@@ -110,7 +111,10 @@ export function formatLedgerCellText(
             const num = Number(raw);
             if (!isNaN(num) && (num === 0 || num <= -60000000000000)) return "—";
             const d = !isNaN(num) && num > 100000000 ? new Date(num) : new Date(String(raw));
-            return isNaN(d.getTime()) || d.getFullYear() < 1900 ? "—" : localDateKey(d);
+            if (isNaN(d.getTime()) || d.getFullYear() < 1900) return "—";
+            // 效期「永不」哨兵：避免界面把 9999-12-31 当普通到期日展示
+            if (isNeverDate(localDateKey(d))) return t("capture.presetNever") !== "capture.presetNever" ? t("capture.presetNever") : "永不";
+            return localDateKey(d);
         }
         case "select": {
             const s = selectCellContent(v) ?? "—";
@@ -157,6 +161,7 @@ export function calculateLedgerTone(r: any, columns?: Record<string, string>, wa
     const v = r.cells?.[col];
     const s = v?.type === "date" && v.date?.isNotEmpty && v.date.content ? localDateKey(new Date(v.date.content)) : "";
     if (!s) return "none";
+    if (isNeverDate(s)) return "ok";
     const today = localDateKey(new Date());
     if (s < today) return "danger";
     const end = localDateKey(new Date(Date.now() + warnDays * 86400000));

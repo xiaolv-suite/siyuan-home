@@ -1,6 +1,6 @@
 <script lang="ts">
     import { showMessage } from "@/libs/notice";
-    import { confirm } from "@/libs/dialog";
+    import { notifyUndo } from "@/core/undo-action";
     import { MODULE_GROUPS, modulesByGroup, BUILT_IN_MODULES } from "@/core/modules";
     import UiIcon from "@/ui/icon.svelte";
     import type { FamilyMember, ModuleGroupId } from "@/types";
@@ -38,19 +38,20 @@
             return;
         }
         if (enabledIds.has(id)) {
-            // HM-UX-05：先保持草稿不变，取消确认时把开关视觉恢复为已启用；
-            // 下一次点击仍会再次进入停用确认。
-            if (input) input.checked = true;
-            confirm(
-                t("settings.disableTitle"),
-                t("settings.disableBody").replace("${name}", t(`module.${id}`)),
-                () => {
-                    draftEnabled = draftEnabled.filter((x) => x !== id);
-                },
-                () => {
+            const index = draftEnabled.indexOf(id);
+            if (index < 0) return;
+            draftEnabled = draftEnabled.filter((x) => x !== id);
+            if (input) input.checked = false;
+            notifyUndo({
+                t,
+                message: t("settings.moduleDisabled").replace("${name}", t(`module.${id}`)),
+                onUndo: () => {
+                    const next = [...draftEnabled];
+                    next.splice(Math.min(index, next.length), 0, id);
+                    draftEnabled = next;
                     if (input) input.checked = true;
                 },
-            );
+            });
         } else {
             draftEnabled = [...draftEnabled, id];
             if (input) input.checked = true;

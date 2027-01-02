@@ -4,6 +4,7 @@
     import { RowIdentityPendingError } from "@/core/siyuan";
     import { showMessage, lvSurfaceStack } from "@/libs/notice";
     import { confirm } from "@/libs/dialog";
+    import { notifyUndo } from "@/core/undo-action";
     import { localDateKey } from "@/core/hub/rule";
     import type { HomePluginLike } from "@/types/plugin";
     import { parseIdNumber } from "@/core/idcard";
@@ -32,6 +33,7 @@
     import { hasBlockingDialogAbove, isLvHomeMobileViewport } from "@/core/dialog-a11y";
     import { setHomeSheetLayer } from "@/core/sheet-layer";
     import { getContactsBridge, openContactPicker } from "@/libs/contact-picker";
+    import { resolveExpiryPreset, stepExpiryDateKey } from "@/core/dateparse";
 
     let {
         plugin,
@@ -281,6 +283,25 @@
         form[key] = localDateKey(d);
     }
 
+    function applyExpiryPreset(key: string, preset: "1y" | "6m" | "never") {
+        form[key] = resolveExpiryPreset(preset);
+    }
+
+    /** 日期框方向键步进：↑/↓ 日，Shift+↑/↓ 月，Alt+↑/↓ 年。 */
+    function handleDateKeydown(event: KeyboardEvent, key: string) {
+        if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+        if (isImeComposing(event)) return;
+        event.preventDefault();
+        const direction: 1 | -1 = event.key === "ArrowUp" ? 1 : -1;
+        const unit = event.altKey ? "year" : event.shiftKey ? "month" : "day";
+        form[key] = stepExpiryDateKey(form[key], direction, unit);
+    }
+
+    const EXPIRY_DATE_KEYS = new Set(["expiry", "due", "next_pay", "vaccine_due", "deworm_due", "pay_day", "next_service", "warranty_expiry"]);
+    function isExpiryDateField(field: ColumnDef): boolean {
+        return EXPIRY_DATE_KEYS.has(field.key);
+    }
+
     function focusCaptureField(key: string) {
         const control = document.getElementById(`lv-new-${key}`);
         const collapsed = control?.closest("details");
@@ -354,7 +375,37 @@
             resetForm();
             return;
         }
-        confirm(t("ledger.clearDraft"), t("ledger.clearDraftConfirm"), () => resetForm());
+        const snapshot = {
+            form: { ...form },
+            draftModuleId,
+            lastCertificateCategory,
+            certificateFiles: { ...certificateFiles },
+            uploadedCertificateFiles: { ...uploadedCertificateFiles },
+            saveError,
+            validationAttempted,
+            identityPending,
+            pendingItemID,
+            recordOperationKey,
+            rowIdentity,
+        };
+        resetForm();
+        notifyUndo({
+            t,
+            message: t("ledger.draftCleared"),
+            onUndo: () => {
+                form = snapshot.form;
+                draftModuleId = snapshot.draftModuleId;
+                lastCertificateCategory = snapshot.lastCertificateCategory;
+                certificateFiles = snapshot.certificateFiles;
+                uploadedCertificateFiles = snapshot.uploadedCertificateFiles;
+                saveError = snapshot.saveError;
+                validationAttempted = snapshot.validationAttempted;
+                identityPending = snapshot.identityPending;
+                pendingItemID = snapshot.pendingItemID;
+                recordOperationKey = snapshot.recordOperationKey;
+                rowIdentity = snapshot.rowIdentity;
+            },
+        });
     }
 
     async function discardPartialRecord() {
@@ -692,11 +743,17 @@
                             {:else if e.type === "relation"}
                                 <div class="lv-record-relation-box" use:memberChips={{ id: `lv-new-${e.key}`, members: plugin.settings?.members, value: form[e.key], disabled: saving || identityPending, useAvItemId: true, allText: t("members.allFamily"), onChange: (v) => { form[e.key] = v; } }}></div>
                             {:else if e.type === "date"}
-                                <input id="lv-new-{e.key}" class="b3-text-field" type="date" bind:value={form[e.key]} disabled={saving || identityPending} aria-invalid={!!formFieldError(e)} aria-describedby={formFieldError(e) ? `lv-new-${e.key}-error` : undefined} />
+                                <input id="lv-new-{e.key}" class="b3-text-field" type="date" bind:value={form[e.key]} disabled={saving || identityPending} aria-invalid={!!formFieldError(e)} aria-describedby={formFieldError(e) ? `lv-new-${e.key}-error` : undefined} onkeydown={(event) => handleDateKeydown(event, e.key)} />
                                 <div class="lv-preset-tags">
-                                    <button type="button" class="lv-preset-tag" onclick={() => applyDatePreset(e.key, 0)}>{t("capture.presetToday")}</button>
-                                    <button type="button" class="lv-preset-tag" onclick={() => applyDatePreset(e.key, 1)}>{t("capture.presetTomorrow")}</button>
-                                    <button type="button" class="lv-preset-tag" onclick={() => applyDatePreset(e.key, 7)}>{t("capture.presetNextWeek")}</button>
+                                    {#if isExpiryDateField(e)}
+                                        <button type="button" class="lv-preset-tag lv-preset-tag--expiry" onclick={() => applyExpiryPreset(e.key, "1y")} disabled={saving || identityPending}>{t("capture.presetExpiry1y")}</button>
+                                        <button type="button" class="lv-preset-tag lv-preset-tag--expiry" onclick={() => applyExpiryPreset(e.key, "6m")} disabled={saving || identityPending}>{t("capture.presetExpiry6m")}</button>
+                                        <button type="button" class="lv-preset-tag lv-preset-tag--expiry" onclick={() => applyExpiryPreset(e.key, "never")} disabled={saving || identityPending}>{t("capture.presetNever")}</button>
+                                    {:else}
+                                        <button type="button" class="lv-preset-tag" onclick={() => applyDatePreset(e.key, 0)} disabled={saving || identityPending}>{t("capture.presetToday")}</button>
+                                        <button type="button" class="lv-preset-tag" onclick={() => applyDatePreset(e.key, 1)} disabled={saving || identityPending}>{t("capture.presetTomorrow")}</button>
+                                        <button type="button" class="lv-preset-tag" onclick={() => applyDatePreset(e.key, 7)} disabled={saving || identityPending}>{t("capture.presetNextWeek")}</button>
+                                    {/if}
                                 </div>
                             {:else if e.type === "number"}
                                 <input id="lv-new-{e.key}" class="b3-text-field" type="number" inputMode={numberInputMode(e)} min={e.min} max={e.max} step={e.step ?? "any"} placeholder={fieldMetaPlaceholder(e)} bind:value={form[e.key]} disabled={saving || identityPending} aria-invalid={!!formFieldError(e)} aria-describedby={formFieldError(e) ? `lv-new-${e.key}-error` : undefined} onkeydown={handleFieldEnter} />
@@ -745,7 +802,7 @@
             <LedgerRecordMore
                 bind:form
                 additionalCols={active === "certs" ? [...(certificateScalarCols as ColumnDef[]).filter((c) => !captureKeys.has(c.key)), ...additionalCols] : additionalCols}
-                defaultOpen={active === "certs" && certificateScalarCols.length > 0}
+                defaultOpen={false}
                 members={plugin.settings.members}
                 {columnSuggestions}
                 {saving}

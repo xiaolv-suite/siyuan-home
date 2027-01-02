@@ -6,7 +6,7 @@
 import * as rl from "./rowlog";
 import { nextAssignee, buildChoreHistory } from "./chores";
 import { localDateKey } from "./hub/rule";
-import { confirm } from "../libs/dialog";
+import { notifyUndo } from "./undo-action";
 import type { AvCellLike } from "./avcell";
 
 const mk = (t: string, c = "", s = "") => {
@@ -121,23 +121,31 @@ export async function addChoreRotationSectionImpl(opts: ChoreSectionOptions): Pr
                 del.disabled = true;
                 del.title = t("guest.writeBlocked");
             }
-            del.onclick = () => {
+            del.onclick = async () => {
                 if (plugin?.runtime?.guestModeActive) {
                     showMessageFn(t("guest.writeBlocked"), 3500, "info");
                     return;
                 }
-                const title = t("delete");
-                const detailText = `${e.date} · ${e.memberName || ""}${e.note ? ` —— ${e.note}` : ""}`;
-                confirm(title, detailText, async () => {
-                    del.disabled = true;
-                    try {
-                        logs = await rl.updateRowLogs(plugin as never, (cur) => rl.removeEntry(cur, avId, rowId, "chexecs", e as unknown as Record<string, unknown>));
-                        render();
-                    } catch (err) {
-                        del.disabled = false;
-                        showMessageFn(t("ledger.logDeleteFailed").replace("${msg}", err instanceof Error ? err.message : String(err)), 5000, "error");
-                    }
-                });
+                if (del.disabled) return;
+                const rawEntry = { ...e } as Record<string, unknown>;
+                delete rawEntry.memberName;
+                delete rawEntry.dayIndex;
+                del.disabled = true;
+                try {
+                    logs = await rl.updateRowLogs(plugin as never, (cur) => rl.removeEntry(cur, avId, rowId, "chexecs", rawEntry));
+                    render();
+                    notifyUndo({
+                        t,
+                        message: t("ledger.delDone"),
+                        onUndo: async () => {
+                            logs = await rl.updateRowLogs(plugin as never, (cur) => rl.appendEntry(cur, avId, rowId, "chexecs", rawEntry));
+                            render();
+                        },
+                    });
+                } catch (err) {
+                    del.disabled = false;
+                    showMessageFn(t("ledger.logDeleteFailed").replace("${msg}", err instanceof Error ? err.message : String(err)), 5000, "error");
+                }
             };
             line.append(txt, del);
             list.appendChild(line);

@@ -152,11 +152,11 @@ describe("2026.12.38 体验首包（topic#170）管家 U1/U2 改善回归", () =
         expect(settingsSrc).toContain("revertDraft(false)");
     });
 
-    it("HM-UX-05①: 模块停用确认取消后开关视觉回写为开启（不卡在关闭态）", () => {
+    it("HM-UX-05①: 模块停用直做并给出 5s 撤销胶囊，撤销后开关视觉回写为开启", () => {
         const modulesSrc = read("src/panels/settings-modules-tab.svelte");
         expect(modulesSrc).toContain("if (input) input.checked = true;");
         expect(modulesSrc).toMatch(/onchange=\{\(e\) => toggleModule\(mod\.id, mod\.alwaysOn, e\.currentTarget as HTMLInputElement\)\}/);
-        expect(modulesSrc).toMatch(/confirm\([\s\S]*?draftEnabled = draftEnabled\.filter[\s\S]*?\(\) => \{\s*if \(input\) input\.checked = true;/);
+        expect(modulesSrc).toMatch(/draftEnabled = draftEnabled\.filter[\s\S]*?notifyUndo\([\s\S]*?next\.splice[\s\S]*?draftEnabled = next;[\s\S]*?if \(input\) input\.checked = true;/);
     });
 
     it("HM-UX-05②: 成员草稿共用 validateMemberDraft，空名/重名与设置页内联错误聚焦一致", () => {

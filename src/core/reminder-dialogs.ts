@@ -18,7 +18,7 @@ import {
     removeNamedView,
     type ReminderNamedView,
 } from "./hub/runtime";
-import { confirm } from "@/libs/dialog";
+import { notifyUndo } from "./undo-action";
 import { homeNotify } from "@/libs/notice";
 import { isWriteResultUnknown } from "./siyuan-transport";
 import { privacySafeReminderTitle } from "./health-privacy";
@@ -219,21 +219,33 @@ export interface OpenNamedViewDeleteConfirmOptions {
 }
 
 export function openNamedViewDeleteConfirm(options: OpenNamedViewDeleteConfirmOptions): void {
-    const { v, plugin, t, showMessageFn, onViewDeleted } = options;
+    const { v, plugin, t, showMessageFn, onViewDeleted, activeNamedViewId } = options;
     if (plugin?.runtime?.guestModeActive) {
         showMessageFn(t("guest.writeBlocked"), 3500, "info");
         return;
     }
-    confirm(t("hub.deleteViewTitle"), t("hub.deleteViewBody").replace("${name}", v.name), async () => {
-        removeNamedView(plugin.runtime, v.id);
+    const previousActive = activeNamedViewId ?? plugin.runtime?.activeNamedViewId;
+    const savedView: ReminderNamedView = { ...v };
+    removeNamedView(plugin.runtime, v.id);
+    void (async () => {
         try {
             await saveRuntime(plugin, plugin.runtime);
             showMessageFn(t("hub.namedViewDeleted"), 2500, "info");
             if (onViewDeleted) await onViewDeleted(v.id);
+            notifyUndo({
+                t,
+                message: t("hub.namedViewDeleted"),
+                onUndo: async () => {
+                    saveNamedView(plugin.runtime, savedView);
+                    plugin.runtime.activeNamedViewId = previousActive === v.id ? v.id : previousActive;
+                    await saveRuntime(plugin, plugin.runtime);
+                    if (onViewDeleted) await onViewDeleted(v.id);
+                },
+            });
         } catch (e) {
             showMessageFn(t("hub.filterSaveFailed").replace("${msg}", errMsg(e)), 5000, "error");
         }
-    });
+    })();
 }
 
 export interface OpenReminderRenewDialogOptions {

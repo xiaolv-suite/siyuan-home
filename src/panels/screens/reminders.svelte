@@ -1,14 +1,14 @@
 <script lang="ts">
     import { Dialog, Menu } from "siyuan";
     import { homeNotify as showMessage } from "@/libs/notice";
-    import { confirm } from "@/libs/dialog";
+    import { notifyUndo } from "@/core/undo-action";
     import type { HomePluginLike } from "@/types/plugin";
     import {
         applyNamedView, type ReminderNamedView,
         getReminderPlanStatus, type ReminderPlanStatus,
     } from "@/core/hub/runtime";
     import { localDateKey } from "@/core/hub/rule";
-    import { toggleReminderPin, withRuntime } from "@/core/hub/actions";
+    import { captureMemoSnapshot, restoreRemovedMemo, toggleReminderPin, withRuntime } from "@/core/hub/actions";
     import { isReminderPinned } from "@/core/hub/runtime";
     import { createDefaultGuestConfig, filterGuestReminders } from "@/core/guest-mode";
     import Calendar from "@/panels/screens/calendar.svelte";
@@ -40,7 +40,6 @@
         toggleReminderQuickPlanToday,
     } from "@/core/reminders-view-model";
     import type { Reminder } from "@/types";
-    import { privacySafeReminderTitle } from "@/core/health-privacy";
     import { formatUserKernelError } from "@/core/siyuan-transport";
 
     let { plugin, t, version }: { plugin: HomePluginLike; t: (k: string) => string; version?: number } = $props();
@@ -146,7 +145,8 @@
             t,
             showMessageFn: showMessage,
             onViewDeleted: async (id) => {
-                if (activeNamedViewId === id) activeNamedViewId = undefined;
+                void id;
+                activeNamedViewId = plugin.runtime.activeNamedViewId;
             },
         });
     };
@@ -223,14 +223,30 @@
         }, id);
     }
 
-    function confirmDeleteHandledMemo(id: string, title: string) {
+    async function undoRemovedMemo(snapshot: ReturnType<typeof captureMemoSnapshot>) {
+        await restoreRemovedMemo(plugin as any, snapshot);
+        try {
+            const { appendMemoToDailyNote } = await import("@/core/doc-sync");
+            if (snapshot.memo) await appendMemoToDailyNote(plugin, snapshot.memo);
+        } catch {
+            /* 日记联动失败不阻断运行态恢复 */
+        }
+        if (plugin.notifyHubChanged) await plugin.notifyHubChanged();
+        else await plugin.emitHubChanged?.();
+    }
+
+    function confirmDeleteHandledMemo(id: string) {
         if (guardGuestWrite()) return;
-        confirm(t("delete"), t("hub.memoDeleteBody").replace("${title}", title), async () => {
-            await runReminderAction(async () => {
-                await plugin.removeMemo(id);
-                showMessage(t("hub.memoDeleted"), 2500, "info");
-            }, id);
-        });
+        const snapshot = captureMemoSnapshot(plugin as any, id);
+        void runReminderAction(async () => {
+            await plugin.removeMemo(id);
+            showMessage(t("hub.memoDeleted"), 2500, "info");
+            notifyUndo({
+                t,
+                message: t("hub.memoDeleted"),
+                onUndo: () => undoRemovedMemo(snapshot),
+            });
+        }, id);
     }
 
     let reminderBusy = $state<Set<string>>(new Set());
@@ -257,15 +273,19 @@
         await runReminderActionResult(action, key);
     }
 
-    // H03：未处理备忘的显式删除（确认后物理删除；这是备忘唯一的物理删除路径）
+    // H03：未处理备忘的显式删除（这是备忘唯一的物理删除路径；直做并保留 5 秒撤销）
     function confirmDeleteMemo(r: Reminder) {
         if (guardGuestWrite()) return;
-        confirm(t("delete"), t("hub.memoDeleteBody").replace("${title}", privacySafeReminderTitle(r, t)), async () => {
-            await runReminderAction(async () => {
-                await plugin.removeMemo(r.id);
-                showMessage(t("hub.memoDeleted"), 2500, "info");
-            }, r.id);
-        });
+        const snapshot = captureMemoSnapshot(plugin as any, r.id);
+        void runReminderAction(async () => {
+            await plugin.removeMemo(r.id);
+            showMessage(t("hub.memoDeleted"), 2500, "info");
+            notifyUndo({
+                t,
+                message: t("hub.memoDeleted"),
+                onUndo: () => undoRemovedMemo(snapshot),
+            });
+        }, r.id);
     }
 
     // 17 组：批量操作——选择模式下逐条勾选，批量完成/延后 7 天/忽略（H01 串行队列逐条落盘）

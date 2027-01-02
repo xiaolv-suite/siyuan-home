@@ -8,7 +8,7 @@
 <script lang="ts">
     import { Dialog } from "siyuan";
     import { showMessage } from "@/libs/notice";
-    import { confirm } from "@/libs/dialog";
+    import { notifyUndo } from "@/core/undo-action";
     import { setCellResilient } from "@/core/siyuan";
     import { assetHref, isImageAsset, validateAttachmentFiles, attachmentRejectMessageKey, VEHICLE_PHOTO_MAX_BYTES, ATTACHMENT_MAX_COUNT } from "@/core/assets";
     import { capturePhotoFromDevice, preparePhotoFile } from "@/core/camera-capture";
@@ -84,50 +84,66 @@
         certificateFiles = { ...certificateFiles, [key]: [...previous, ...unique] };
     }
 
-    export async function removeCertificateFile(key: string, source: "local" | "uploaded", index: number, confirmed = false) {
-        if (source === "uploaded" && !confirmed) {
-            confirm(t("ledger.removeAttachment"), t("ledger.removeAttachmentConfirm"), () => {
-                void removeCertificateFile(key, source, index, true);
+    async function writeUploadedCertificateFiles(key: string, files: { name: string; content: string }[]) {
+        if (!(pendingItemID && ref?.avId && ref.columns?.[key])) return;
+        const signature = JSON.stringify(files.map(({ name, content }) => ({ name, content })));
+        const slot = `${pendingItemID}:${key}`;
+        await withAttachmentLock(slot, async () => {
+            let operation = attachmentWriteKeys.get(slot);
+            if (!operation || operation.signature !== signature) {
+                operation = { signature, key: newOperationKey(`ledger:${pendingItemID}:attachment:${key}`) };
+                attachmentWriteKeys.set(slot, operation);
+            }
+            await setCellResilient({
+                avID: ref.avId,
+                keyID: ref.columns[key],
+                itemID: pendingItemID,
+                value: {
+                    type: "mAsset",
+                    mAsset: files.map(({ name, content }) => ({ name, content })),
+                },
+                moduleId: active,
+                colKey: key,
+                ref: ref as any,
+                schemaCol: { key, type: "mAsset" },
+                requestOptions: { idempotencyKey: operation.key, retries: 1 },
+            });
+            attachmentWriteKeys.delete(slot);
+        });
+    }
+
+    export async function removeCertificateFile(key: string, source: "local" | "uploaded", index: number, _confirmed = false) {
+        if (source === "local") {
+            const previous = certificateFiles[key] ?? [];
+            if (index < 0 || index >= previous.length) return;
+            certificateFiles = { ...certificateFiles, [key]: previous.filter((_, i) => i !== index) };
+            notifyUndo({
+                t,
+                message: t("ledger.attachmentRemoved"),
+                onUndo: () => {
+                    certificateFiles = { ...certificateFiles, [key]: previous };
+                },
             });
             return;
         }
-        if (source === "local") {
-            certificateFiles = { ...certificateFiles, [key]: (certificateFiles[key] ?? []).filter((_, i) => i !== index) };
-        } else {
-            const next = (uploadedCertificateFiles[key] ?? []).filter((_, i) => i !== index);
-            if (pendingItemID && ref?.avId && ref.columns?.[key]) {
-                try {
-                    const signature = JSON.stringify(next.map(({ name, content }) => ({ name, content })));
-                    const slot = `${pendingItemID}:${key}`;
-                    await withAttachmentLock(slot, async () => {
-                        let operation = attachmentWriteKeys.get(slot);
-                        if (!operation || operation.signature !== signature) {
-                            operation = { signature, key: newOperationKey(`ledger:${pendingItemID}:attachment:${key}`) };
-                            attachmentWriteKeys.set(slot, operation);
-                        }
-                        await setCellResilient({
-                            avID: ref.avId,
-                            keyID: ref.columns[key],
-                            itemID: pendingItemID,
-                            value: {
-                                type: "mAsset",
-                                mAsset: next.map(({ name, content }) => ({ name, content })),
-                            },
-                            moduleId: active,
-                            colKey: key,
-                            ref: ref as any,
-                            schemaCol: { key, type: "mAsset" },
-                            requestOptions: { idempotencyKey: operation.key, retries: 1 },
-                        });
-                        attachmentWriteKeys.delete(slot);
-                    });
-                } catch (e) {
-                    showMessage(t("ledger.attachmentRemoveFailed").replace("${msg}", formatUserKernelError(e)), 5000, "error");
-                    return;
-                }
-            }
-            uploadedCertificateFiles = { ...uploadedCertificateFiles, [key]: next };
+        const previous = uploadedCertificateFiles[key] ?? [];
+        if (index < 0 || index >= previous.length) return;
+        const next = previous.filter((_, i) => i !== index);
+        try {
+            await writeUploadedCertificateFiles(key, next);
+        } catch (e) {
+            showMessage(t("ledger.attachmentRemoveFailed").replace("${msg}", formatUserKernelError(e)), 5000, "error");
+            return;
         }
+        uploadedCertificateFiles = { ...uploadedCertificateFiles, [key]: next };
+        notifyUndo({
+            t,
+            message: t("ledger.attachmentRemoved"),
+            onUndo: async () => {
+                await writeUploadedCertificateFiles(key, previous);
+                uploadedCertificateFiles = { ...uploadedCertificateFiles, [key]: previous };
+            },
+        });
     }
 
     function previewThumb(node: HTMLImageElement, file: File) {

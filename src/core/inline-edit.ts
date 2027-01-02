@@ -9,6 +9,7 @@ import { cellValue, extractPrimaryBlockBinding, normalizeSelectValue } from "./a
 import { optLabel } from "./format";
 import { buildSelectEditor, mergeSelectOptions, type SelectEditor } from "./select-options";
 import { renderTagEditor, type TagEditorHandle } from "./tag-editor";
+import { notifyUndo } from "./undo-action";
 
 export interface InlineEditOptions {
     col: any;
@@ -287,6 +288,7 @@ export interface QuickAdjustRowQtyOptions {
     ref?: { avId?: string; columns?: Record<string, string> };
     active: string;
     plugin: any;
+    t?: (k: string) => string;
     showMessageFn: (msg: string, timeout?: number, type?: string) => void;
 }
 
@@ -330,6 +332,35 @@ export async function quickAdjustRowQty(options: QuickAdjustRowQtyOptions): Prom
         if (!row.cells[res.keyID]) row.cells[res.keyID] = { type: "number", number: {} };
         row.cells[res.keyID].number = { content: next, isNotEmpty: true };
         showMessageFn(`${delta > 0 ? "+1" : "-1"} (${next})`, 1500, "info");
+        if (next !== cur) {
+            notifyUndo({
+                t: options.t,
+                message: `${delta > 0 ? "+1" : "-1"} (${next})`,
+                onUndo: async () => {
+                    if (adjustingRowKeys.has(lockKey)) return;
+                    adjustingRowKeys.add(lockKey);
+                    try {
+                        const undoRes = await setCellResilient({
+                            avID: ref.avId!,
+                            keyID: colId,
+                            itemID: row.itemID,
+                            value: { type: "number", number: { content: cur, isNotEmpty: true } },
+                            expectedValue: row.cells?.[res.keyID],
+                            plugin,
+                            moduleId: active,
+                            colKey: fieldKey,
+                            ref,
+                            schemaCol: { key: fieldKey, type: "number" },
+                        });
+                        if (!row.cells[undoRes.keyID]) row.cells[undoRes.keyID] = { type: "number", number: {} };
+                        row.cells[undoRes.keyID].number = { content: cur, isNotEmpty: true };
+                        void plugin.refreshHub?.(active);
+                    } finally {
+                        adjustingRowKeys.delete(lockKey);
+                    }
+                },
+            });
+        }
         // 库存变动后轻量触发单模块重扫，自动更新/解除到期与低库存提醒
         void plugin.refreshHub?.(active);
         return next;

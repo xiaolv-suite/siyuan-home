@@ -21,6 +21,7 @@
         onToggleRowSelect,
         onOpenDetail,
         onAdjustQty,
+        adjustingQty = {},
         onRowContextMenu,
         onLoadMore,
     }: {
@@ -39,6 +40,7 @@
         onToggleRowSelect: (id: string, rowIndex: number, e?: MouseEvent) => void;
         onOpenDetail: (r: any) => void;
         onAdjustQty: (r: any, k: string, delta: number) => void;
+        adjustingQty?: Record<string, boolean>;
         onRowContextMenu?: (e: MouseEvent, r: any) => void;
         onLoadMore?: () => void;
     } = $props();
@@ -123,12 +125,14 @@
                         {@const mappedUnknownOption = rawOption !== "" && rawOption !== "—" && isUnknownOptValue(t, k, rawOption)}
                         {@const displayVal = rawOption !== "" && rawOption !== "—" ? displayOptLabel(t, k, rawOption) : cellVal}
                         {#if k === "qty" || k === "stock_qty"}
+                            {@const qtyBusy = !!adjustingQty[`${r.itemID}:${k}`]}
                             <div class="lv-ledger-card__kv lv-ledger-card__kv--stepper" data-col={k}>
                                 <span class="lv-ledger-card__k">{resolveFieldLabel(k)}</span>
-                                <div class="lv-qty-stepper">
+                                <div class="lv-qty-stepper" aria-busy={qtyBusy}>
                                     <button
                                         type="button"
                                         class="lv-qty-btn"
+                                        disabled={qtyBusy}
                                         title={t("ledger.quickDec")}
                                         aria-label={t("ledger.quickDec")}
                                         onclick={(e) => { e.stopPropagation(); onAdjustQty(r, k, -1); }}
@@ -137,6 +141,7 @@
                                     <button
                                         type="button"
                                         class="lv-qty-btn"
+                                        disabled={qtyBusy}
                                         title={t("ledger.quickInc")}
                                         aria-label={t("ledger.quickInc")}
                                         onclick={(e) => { e.stopPropagation(); onAdjustQty(r, k, 1); }}

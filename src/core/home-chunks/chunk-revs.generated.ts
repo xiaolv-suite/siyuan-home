@@ -3,8 +3,8 @@
 
 export const HOME_CHUNK_REVS: Record<string, string> = {
     "io-tools": "2027.1.1-afb401c8fe25",
-    "vehicle-anniv": "2027.1.1-9753f942607d",
+    "vehicle-anniv": "2027.1.1-7d3183939980",
     "study": "2027.1.1-02f4393b95b6",
-    "settings-dr": "2027.1.1-e90c30e04190",
-    "quick-flow": "2027.1.1-23adf464ecd6"
+    "settings-dr": "2027.1.1-34e93d11aec4",
+    "quick-flow": "2027.1.1-db2479cc6a85"
 };

@@ -4,6 +4,7 @@
 
 import { formatAsTaskBlock } from "./block-capture";
 import { confirm } from "@/libs/dialog";
+import { notifyUndo } from "./undo-action";
 import { buildDuplicateRowValues } from "./ledger-view-model";
 import { localDateKey } from "./hub/rule";
 import { homeInline } from "@/libs/notice";
@@ -589,17 +590,19 @@ export function renderDrawerDocTemplates(options: RenderDrawerDocTemplatesOption
                 const vars: Record<string, string> = { name: String(cellTextFn(row.cells[ref.columns!.name])), date: localDateKey(new Date()) };
                 for (const c of schemaCols) vars[c.key] = cellTextFn(row.cells[ref.columns![c.key]]);
                 const title = sanitizeDocTitle(`${vars.name} · ${label} · ${vars.date}`);
-                confirm(t("ledger.genDoc"), t("ledger.genDocConfirm").replace("${title}", title), async () => {
-                    try {
-                        const rawRoot = String(plugin.settings?.rootPath || "/02-小驴管家").trim().replace(/\/+$/, "");
-                        const targetHPath = rawRoot ? `${rawRoot}/05-成长与其它/生成文书/${title}` : `/${title}`;
-                        const docId = await createDocWithMd(notebook, targetHPath, renderTemplate(file, vars));
-                        showMessageFn(t("ledger.genDocDone").replace("${title}", title), 3000, "info");
-                        dlg.destroy();
-                        plugin.showTabDocs?.(docId);
-                    } catch (e) {
-                        showMessageFn(t("ledger.genDocFailed").replace("${msg}", errMsg(e)), 6000, "error");
-                    }
+                const rawRoot = String(plugin.settings?.rootPath || "/02-小驴管家").trim().replace(/\/+$/, "");
+                const targetHPath = rawRoot ? `${rawRoot}/05-成长与其它/生成文书/${title}` : `/${title}`;
+                const docId = await createDocWithMd(notebook, targetHPath, renderTemplate(file, vars));
+                showMessageFn(t("ledger.genDocDone").replace("${title}", title), 3000, "info");
+                dlg.destroy();
+                plugin.showTabDocs?.(docId);
+                notifyUndo({
+                    t,
+                    message: t("ledger.genDocDone").replace("${title}", title),
+                    onUndo: async () => {
+                        const { removeDoc } = await import("./siyuan");
+                        await removeDoc(notebook, targetHPath);
+                    },
                 });
             } catch (e) {
                 showMessageFn(t("ledger.genDocFailed").replace("${msg}", errMsg(e)), 6000, "error");
@@ -662,47 +665,61 @@ export function bindDrawerRowOperations(options: BindDrawerRowOperationsOptions)
             delBtn.disabled = true;
             delBtn.title = t("guest.writeBlocked");
         }
-        delBtn.onclick = () => {
+        delBtn.onclick = async () => {
             if (more) more.open = false;
             if (plugin.runtime?.guestModeActive) {
                 showMessageFn(t("guest.writeBlocked"), 4000, "info");
                 return;
             }
-            confirm(t("ledger.delTitle"), t("ledger.delBody").replace("${name}", (ref.columns?.name && cellTextFn(row.cells?.[ref.columns.name])) || t("ledger.detail")), async () => {
-                const deletedTitle = (ref.columns?.name && cellTextFn(row.cells?.[ref.columns.name])) || t("ledger.detail");
-                let followupErrors: string[] = [];
-                try {
-                    const { snapshotAndDeleteLedgerRows } = await import("./trash");
-                    const delRes = await snapshotAndDeleteLedgerRows({
-                        plugin,
-                        moduleId: active,
-                        ref: {
-                            avId: ref.avId!,
-                            docId: ref.docId,
-                            notebook: (ref as any).notebook,
-                            columns: ref.columns,
-                        },
-                        entries: [{ row, title: deletedTitle }],
-                        idempotencyKey: `ledger:delete:${ref.avId!}:${row.itemID}:${Date.now()}`,
-                        confirmReferenced: (summary) => new Promise<boolean>((resolve) => {
-                            confirm(t("ledger.deleteRefTitle"), t("ledger.deleteRefBody").replace("${refs}", summary), () => resolve(true), () => resolve(false));
-                        }),
-                    });
-                    if (delRes.cancelled) return;
-                    followupErrors = delRes.followupErrors;
-                } catch (e) {
-                    showMessageFn(t("ledger.delFailed").replace("${msg}", errMsg(e)), 6000, "error");
-                    return;
-                }
-                showMessageFn(t("ledger.delDone"), 2500, "info");
-                dlg.destroy();
-                try {
+            const deletedTitle = (ref.columns?.name && cellTextFn(row.cells?.[ref.columns.name])) || t("ledger.detail");
+            let followupErrors: string[] = [];
+            let snapshots: Array<{ id: string; title?: string }> = [];
+            try {
+                const { snapshotAndDeleteLedgerRows } = await import("./trash");
+                const delRes = await snapshotAndDeleteLedgerRows({
+                    plugin,
+                    moduleId: active,
+                    ref: {
+                        avId: ref.avId!,
+                        docId: ref.docId,
+                        notebook: (ref as any).notebook,
+                        columns: ref.columns,
+                    },
+                    entries: [{ row, title: deletedTitle }],
+                    idempotencyKey: `ledger:delete:${ref.avId!}:${row.itemID}:${Date.now()}`,
+                    confirmReferenced: (summary) => new Promise<boolean>((resolve) => {
+                        confirm(t("ledger.deleteRefTitle"), t("ledger.deleteRefBody").replace("${refs}", summary), () => resolve(true), () => resolve(false));
+                    }),
+                });
+                if (delRes.cancelled) return;
+                followupErrors = delRes.followupErrors;
+                snapshots = delRes.snapshots ?? [];
+            } catch (e) {
+                showMessageFn(t("ledger.delFailed").replace("${msg}", errMsg(e)), 6000, "error");
+                return;
+            }
+            dlg.destroy();
+            try {
+                await onReload();
+                await plugin.refreshHub?.([active]);
+            } catch (e) {
+                followupErrors.push(errMsg(e));
+            }
+            if (followupErrors.length) showMessageFn(t("ledger.delFollowupFailed").replace("${msg}", followupErrors.join("; ")), 6000, "error");
+            notifyUndo({
+                t,
+                message: t("ledger.delDone"),
+                onUndo: async () => {
+                    const { restoreTrashItem } = await import("./trash");
+                    const undoErrors: string[] = [];
+                    for (const snap of snapshots) {
+                        const result = await restoreTrashItem(plugin, snap.id);
+                        if (!result?.success) undoErrors.push(result?.error || snap.title || snap.id);
+                    }
                     await onReload();
                     await plugin.refreshHub?.([active]);
-                } catch (e) {
-                    followupErrors.push(errMsg(e));
-                }
-                if (followupErrors.length) showMessageFn(t("ledger.delFollowupFailed").replace("${msg}", followupErrors.join("; ")), 6000, "error");
+                    if (undoErrors.length) throw new Error(undoErrors.join("; "));
+                },
             });
         };
     }

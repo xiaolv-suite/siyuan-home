@@ -237,13 +237,15 @@
                 ocrMessage = ocrText("capture.ocrNotConfigured", "未配置可用 OCR 引擎，可先手动填写");
                 return false;
             }
+            const confirmTitle = ocrText("ledger.ocrAIConfirmTitle", "AI OCR 识别确认");
+            const confirmBody = ocrText("ledger.ocrAIConfirmBody", "将使用 ${provider} / ${model} 识别图片：${engine}")
+                .replace("${provider}", provider || "AI")
+                .replace("${model}", model.name || model.id || provider || "AI")
+                .replace("${engine}", model.name || provider || "AI");
             const confirmed = await new Promise<boolean>((resolve) => {
                 confirm(
-                    ocrText("ledger.ocrAIConfirmTitle", "AI OCR 识别确认"),
-                    ocrText("ledger.ocrAIConfirmBody", "将使用 ${provider} / ${model} 识别图片：${engine}")
-                        .replace("${provider}", provider || "AI")
-                        .replace("${model}", model.name || model.id || provider || "AI")
-                        .replace("${engine}", model.name || provider || "AI"),
+                    confirmTitle,
+                    confirmBody,
                     () => resolve(true),
                     () => resolve(false),
                 );

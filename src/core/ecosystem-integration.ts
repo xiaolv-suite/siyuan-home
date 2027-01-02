@@ -323,6 +323,7 @@ export function initEcosystemIntegration(options: EcosystemIntegrationOptions): 
             emitHubChanged();
         };
         window.addEventListener("lv-cards:reviewed", cardsReviewedHandler);
+        window.addEventListener("lv-cards:session-ended", cardsReviewedHandler);
 
         // EC09/EC10：打卡集成事件（checkin:*）
         checkinEventHandler = () => {
@@ -392,7 +393,10 @@ export function initEcosystemIntegration(options: EcosystemIntegrationOptions): 
             checkinPullTimers.length = 0;
             if (typeof window !== "undefined") {
                 if (examStatsHandler) window.removeEventListener("lv-exam:stats", examStatsHandler);
-                if (cardsReviewedHandler) window.removeEventListener("lv-cards:reviewed", cardsReviewedHandler);
+                if (cardsReviewedHandler) {
+                    window.removeEventListener("lv-cards:reviewed", cardsReviewedHandler);
+                    window.removeEventListener("lv-cards:session-ended", cardsReviewedHandler);
+                }
                 if (checkinEventHandler) {
                     for (const evt of ["checkin:event-recorded", "checkin:event-deleted", "checkin:item-updated"]) {
                         window.removeEventListener(evt, checkinEventHandler);

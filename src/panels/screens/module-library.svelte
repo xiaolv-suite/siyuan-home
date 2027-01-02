@@ -1,5 +1,6 @@
 <script lang="ts">
     import { BUILT_IN_MODULES, getModule } from "@/core/modules";
+    import { fetchSyncPost } from "siyuan";
     import { isReadyEntityModule } from "@/core/entity-doc-binding";
     import {
         computeExperimentalModules,
@@ -109,6 +110,32 @@
         });
     });
 
+    // T-P2-05：snippets 退场后的只读轻入口（仅直读历史 AV，不写设置/数据）
+    let legacyArchiveText = $state("");
+    const legacySnippetRef = $derived((plugin.settings as any)?.dbRefs?.snippets);
+    async function loadLegacyArchive() {
+        const avId = legacySnippetRef?.avId;
+        if (!avId || legacyArchiveText) return;
+        try {
+            const res = await fetchSyncPost("/api/av/renderAttributeView", { id: avId, page: 1, pageSize: 200 });
+            const view = (res as any)?.data?.view;
+            const cols: any[] = view.columns ?? [];
+            const rows: any[] = view.rows ?? [];
+            const ref = legacySnippetRef.columns ?? {};
+            const read = (row: any, key: string) => {
+                const i = cols.findIndex((c: any) => c?.id === (ref[key] || key));
+                const v = row?.cells?.[i]?.value ?? row?.cells?.[i] ?? {};
+                return (v?.text?.content ?? v?.block?.content ?? "") + "";
+            };
+            legacyArchiveText = rows.map((row: any) => {
+                const name = read(row, "name");
+                const content = read(row, "content");
+                return name || content ? `${name || t("lib.legacySnippetsUntitled")}：${content || "—"}` : "";
+            }).join("\n") || t("lib.legacySnippetsEmpty");
+        } catch {
+            legacyArchiveText = t("lib.legacySnippetsError");
+        }
+    }
     function toggleGroup(gid: ModuleGroupId) {
         expandedGroups = { ...expandedGroups, [gid]: !expandedGroups[gid] };
     }
@@ -264,6 +291,12 @@
     </div>
 </section>
 
+{#if legacySnippetRef?.avId}
+    <details data-legacy-snippets="readonly" ontoggle={(e) => { if (e.currentTarget.open) void loadLegacyArchive(); }}>
+        <summary>{t("lib.legacySnippetsTitle")}</summary>
+        <pre style="white-space:pre-wrap;">{legacyArchiveText}</pre>
+    </details>
+{/if}
 <div class="lv-lib-toolbar">
     <label class="lv-search-field">
         <UiIcon name="search" size={14} />

@@ -236,7 +236,7 @@ describe("v4.0 小驴管家缓存合并、死代码清理、移动端卡片与�
 
         // 实验台账折叠区包含全部 13 个未开启 planned 模块；若用户已开启其中之一，则升回主分组
         const expDefault = computeExperimentalModules({ enabledModules: ["members", "certs"], t });
-        expect(expDefault).toHaveLength(13);
+        expect(expDefault).toHaveLength(12); // T-P2-05：snippets 退场至只读归档，不再进实验台账开关
 
         const coreWithSocial = computeLibraryGroups({
             enabledModules: ["members", "certs", "social"],
@@ -244,7 +244,7 @@ describe("v4.0 小驴管家缓存合并、死代码清理、移动端卡片与�
             t,
         });
         expect(coreWithSocial.flatMap((g) => g.modules.map((m) => m.id))).toContain("social");
-        expect(computeExperimentalModules({ enabledModules: ["members", "certs", "social"], t })).toHaveLength(12);
+        expect(computeExperimentalModules({ enabledModules: ["members", "certs", "social"], t })).toHaveLength(11);
 
         const ledgerCardsSrc = fs.readFileSync(path.join(ROOT, "src/panels/screens/ledger-cards.svelte"), "utf8");
         const ledgerTableSrc = fs.readFileSync(path.join(ROOT, "src/panels/screens/ledger-table.svelte"), "utf8");

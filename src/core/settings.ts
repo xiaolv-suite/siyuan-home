@@ -6,7 +6,7 @@
 import { formatUserKernelError } from "@/core/siyuan-transport";
 import type { Plugin } from "siyuan";
 import type { HomeSettings, FamilyMember, MemberRole, CheckinBinding, FamilyAnniversary } from "@/types";
-import { BUILT_IN_MODULES } from "./modules";
+import { BUILT_IN_MODULES, isModuleRetired } from "./modules";
 import { DEFAULT_AVATAR, normalizeAvatarImage, normalizeAvatarText } from "./avatar";
 import { scheduleHomeVaultBackup } from "./vault-trigger";
 import { beginPluginSelfWrite, endPluginSelfWrite } from "./self-write-guard";
@@ -319,7 +319,7 @@ export async function loadSettings(plugin: Plugin): Promise<HomeSettings> {
     // 新增模块的默认启用只走版本化迁移（33.1），运行时不强制回填。
     const known = new Set(BUILT_IN_MODULES.map((m) => m.id));
     const enabled = Array.isArray(data.enabledModules)
-        ? data.enabledModules.filter((id: unknown): id is string => typeof id === "string" && known.has(id))
+        ? data.enabledModules.filter((id: unknown): id is string => typeof id === "string" && known.has(id) && !isModuleRetired(id))
         : defaults.enabledModules;
     const members = Array.isArray(data.members)
         ? data.members.map(normalizeMember).filter((member): member is FamilyMember => !!member)
@@ -556,7 +556,7 @@ export function normalizeImportedSettings(input: unknown): NormalizedImport {
     const defaults = defaultSettings();
     const known = new Set(BUILT_IN_MODULES.map((m) => m.id));
     const rawEnabled: string[] = Array.isArray(data.enabledModules) ? data.enabledModules.filter((x: any) => typeof x === "string") : [];
-    const enabled = rawEnabled.filter((id) => known.has(id));
+    const enabled = rawEnabled.filter((id) => known.has(id) && !isModuleRetired(id));
     const droppedModules = [...new Set(rawEnabled.filter((id) => !known.has(id)))];
 
     let repairedMembers = 0;

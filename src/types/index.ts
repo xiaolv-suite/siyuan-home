@@ -86,6 +86,8 @@ export interface HomeModule {
     defaultEnabled: boolean;
     /** 始终开启，不可关闭（如家庭成员） */
     alwaysOn?: boolean;
+    /** 已退场：不再允许启用/写入，仅保留历史数据与只读轻入口（T-P2-05） */
+    retired?: boolean;
     /** 建议存在的成员角色：开启前给出引导 */
     suggestRoles?: MemberRole[];
     devStatus: DevStatus;

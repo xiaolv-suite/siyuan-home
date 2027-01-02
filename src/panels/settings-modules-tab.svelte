@@ -22,13 +22,13 @@
     const enabledIds = $derived(new Set(draftEnabled));
     const currentModules = $derived(
         moduleSearch.trim()
-            ? BUILT_IN_MODULES.filter((m) => (t(`module.${m.id}`) + m.id).toLowerCase().includes(moduleSearch.trim().toLowerCase()))
-            : modulesByGroup(moduleGroup).filter((m) => m.devStatus !== "planned" || enabledIds.has(m.id))
+            ? BUILT_IN_MODULES.filter((m) => !m.retired && (t(`module.${m.id}`) + m.id).toLowerCase().includes(moduleSearch.trim().toLowerCase()))
+            : modulesByGroup(moduleGroup).filter((m) => !m.retired && (m.devStatus !== "planned" || enabledIds.has(m.id)))
     );
     const experimentalModules = $derived(
         moduleSearch.trim()
             ? []
-            : modulesByGroup(moduleGroup).filter((m) => m.devStatus === "planned" && !enabledIds.has(m.id))
+            : modulesByGroup(moduleGroup).filter((m) => !m.retired && m.devStatus === "planned" && !enabledIds.has(m.id))
     );
 
     function toggleModule(id: string, alwaysOn?: boolean, input?: HTMLInputElement) {

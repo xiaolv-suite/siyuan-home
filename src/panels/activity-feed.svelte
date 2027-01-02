@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { safeCopyText } from "@/libs/core/lv-window-bus";
     import { formatUserKernelError } from "@/core/siyuan-transport";
     import { Dialog } from "siyuan";
     import { homeNotify as showMessage, homeInline } from "@/libs/notice";
@@ -167,7 +168,7 @@
             const copyInsightBtn = dlg.element.querySelector("#lv-insight-copy") as HTMLButtonElement;
             copyInsightBtn.onclick = async () => {
                 try {
-                    await navigator.clipboard.writeText(text);
+                    if (!(await safeCopyText(text))) throw new Error("clipboard unavailable");
                     homeInline(copyInsightBtn, t("activity.insightCopy") || "已复制洞察");
                 } catch {
                     showMessage(t("activity.insightCopyFailed"), 4000, "error");

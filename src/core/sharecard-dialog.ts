@@ -5,6 +5,7 @@
  * 独立模块，按需延迟加载以保持主包轻量。
  */
 
+import { safeCopyText } from "@/libs/core/lv-window-bus";
 import {
     buildFamilyYearlyCardData,
     formatYearlyCardText,
@@ -146,7 +147,7 @@ export async function openYearlyShareCardDialog(opts: ShareCardDialogOptions): P
 
     copyTextBtn.onclick = async () => {
         try {
-            await navigator.clipboard.writeText(plainText);
+            if (!(await safeCopyText(plainText))) throw new Error("clipboard unavailable");
             // 2026-11-21 走查修复：复制对象是年度回顾文字简报，改专属文案
             showMessageFn(t("overview.annualReviewCopied"), 2500, "info");
         } catch {

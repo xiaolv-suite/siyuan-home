@@ -144,9 +144,9 @@ describe("12.15 study schema 冻结契约", () => {
 });
 
 describe("12.15 study 模块注册与 i18n 契约", () => {
-    it("SCHEMA_CATALOG 与 BUILT_IN_MODULES 均为 33，且 id 集一致", () => {
-        expect(Object.keys(SCHEMA_CATALOG)).toHaveLength(33);
-        expect(BUILT_IN_MODULES).toHaveLength(33);
+    it("SCHEMA_CATALOG 与 BUILT_IN_MODULES 均为 34，且 id 集一致", () => {
+        expect(Object.keys(SCHEMA_CATALOG)).toHaveLength(34);
+        expect(BUILT_IN_MODULES).toHaveLength(34);
         expect(Object.keys(SCHEMA_CATALOG).sort()).toEqual(BUILT_IN_MODULES.map((m) => m.id).sort());
     });
 

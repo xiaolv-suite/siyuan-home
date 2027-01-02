@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { safeCopyText } from "@/libs/core/lv-window-bus";
     import { renderLedgerAll, addDetachedRow, setCell } from "@/core/siyuan";
     import { selectCellContent } from "@/core/avcell";
     import { Dialog } from "siyuan";
@@ -411,7 +412,7 @@
         }
     }
 
-    async function runExport(action: "csv" | "archive" | "print" | "ics") {
+    async function runExport(action: "csv" | "archive" | "print" | "ics" | "software-md") {
         if (!ref?.columns || exporting || printing) return;
         if (action === "print") {
             if (!ref.avId || !ref.docId) return;
@@ -719,7 +720,7 @@
         const values = cols.map((c: any) => cellText(r.cells?.[ref?.columns?.[c.key]], c.key));
         const md = `| ${headers.join(" | ")} |\n| ${headers.map(() => "---").join(" | ")} |\n| ${values.join(" | ")} |`;
         try {
-            await navigator.clipboard.writeText(md);
+            if (!(await safeCopyText(md))) throw new Error("clipboard unavailable");
             showMessage(t("ledger.copyMarkdownOk"), 2500, "info");
         } catch {
             showMessage(t("ledger.copyAsImageFail"), 4000, "error");
@@ -854,6 +855,7 @@
     onExportIcs={() => runExport("ics")}
     onExportArchiveManifest={() => runExport("archive")}
     onPrintLabels={() => runExport("print")}
+    onExportSoftwareMd={() => runExport("software-md")}
     onOpenModal={handleToolbarModal}
 />
 {#if rebuildIssue && ref?.avId}

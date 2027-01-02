@@ -4,6 +4,7 @@
  * 判定各证件与合同的效期、履约状态与剩余天数，构建统一的时间轴节点与资产档案。
  * 纯函数，无思源/DOM 强依赖，100% 可单元测试。
  */
+import { safeCopyText } from "@/libs/core/lv-window-bus";
 import { createReadTracker, escapeHtml, modalWarningHtml } from "./modal-shell";
 import type { AvRow } from "./siyuan";
 import type { AvCellLike } from "./avcell";
@@ -518,7 +519,7 @@ export async function openMemberTimelineFlow(
     copyBtn.onclick = async () => {
         const text = formatMemberTimelineReportText(report);
         try {
-            await navigator.clipboard.writeText(text);
+            if (!(await safeCopyText(text))) throw new Error("clipboard unavailable");
             showMessageFn(t("members.timelineCopied"), 2500, "info");
         } catch {
             showMessageFn(t("ledger.copyAsImageFail"), 4000, "error");

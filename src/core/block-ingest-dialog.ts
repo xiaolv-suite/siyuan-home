@@ -5,6 +5,7 @@
  * 独立模块，按需延迟加载以降低主包负担。
  */
 
+import { safeCopyText } from "@/libs/core/lv-window-bus";
 import { formatUserKernelError } from "@/core/siyuan-transport";
 import { extractBlockId, parseBlockToLedgerRow, formatBlockIngestSnippet } from "./block-ingest";
 import { bindDialogA11y } from "./dialog-a11y";
@@ -203,7 +204,7 @@ export function openBlockIngestDialog(opts: BlockIngestDialogOptions): void {
             // 复制反向收录标注
             const snippet = formatBlockIngestSnippet(modLabel(targetMod), res.rowPayload.name);
             try {
-                await navigator.clipboard.writeText(snippet);
+                if (!(await safeCopyText(snippet))) throw new Error("clipboard unavailable");
                 showMessageFn(t("capture.ingestSuccessWithSnippet"), 4500, "info");
             } catch {
                 showMessageFn(t("capture.ingestSuccess"), 3500, "info");

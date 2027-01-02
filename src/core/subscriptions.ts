@@ -3,6 +3,7 @@
  * 统计有效会员、订阅与预付费服务的周期金额，将不同周期（日/周/月/季/年）
  * 统一年化与月化折算，提供月均开销、年化总支出、自动续费占比及按金额排序清单。
  */
+import { safeCopyText } from "@/libs/core/lv-window-bus";
 import type { AvRow } from "@/core/siyuan";
 import { rowCellString } from "@/core/avcell";
 import { formatAmount } from "./format";
@@ -289,7 +290,7 @@ export function openSubscriptionStatsDialog(options: SubscriptionStatsDialogOpti
                 .replace("${monthly}", formatAmount(it.monthlyCost)));
         }
         try {
-            await navigator.clipboard.writeText(lines.join("\n"));
+            if (!(await safeCopyText(lines.join("\n")))) throw new Error("clipboard unavailable");
             showMessageFn(t("ledger.subscriptionCopied"), 2500, "info");
         } catch {
             showMessageFn(t("ledger.copyAsImageFail"), 4000, "error");

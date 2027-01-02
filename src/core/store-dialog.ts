@@ -4,6 +4,7 @@
  * 页面（ledger.svelte）只负责传入数据读取函数与 Dialog 类，本模块承担全部 DOM 构建，
  * 以降低 Svelte 页面的体积压力（页内大段 DOM 代码对 gzip 极不友好）。
  */
+import { safeCopyText } from "@/libs/core/lv-window-bus";
 import { formatUserKernelError } from "@/core/siyuan-transport";
 import { groupShoppingByCategory, storeModeProgress, toggleStoreItem, formatStoreModeText } from "./shopping";
 import type { AvCellLike } from "./avcell";
@@ -101,7 +102,7 @@ export async function openStoreModeDialog(opts: StoreModeDialogOptions): Promise
     (dlg.element.querySelector("#lv-store-copy") as HTMLButtonElement).onclick = async () => {
         const text = formatStoreModeText(groups, checked, catLabel);
         try {
-            await navigator.clipboard.writeText(text);
+            if (!(await safeCopyText(text))) throw new Error("clipboard unavailable");
             showMessageFn(t("ledger.shopCopied"), 2500, "info");
         } catch {
             showMessageFn(t("ledger.shopCopyFailed"), 4000, "error");

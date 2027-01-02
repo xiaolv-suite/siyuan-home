@@ -3,6 +3,7 @@
  * 周期性或手动探测书签 URL 有效性，识别失效链接（404/500/格式错误/超时/网络不可达），
  * 并提供汇总报告与结构化文本导出。
  */
+import { safeCopyText } from "@/libs/core/lv-window-bus";
 import type { AvRow } from "@/core/siyuan";
 import { rowCellString } from "@/core/avcell";
 import { fetchWithTimeout, isAbortError, isLvFetchTimeoutError } from "@/libs/core/lv-http";
@@ -293,7 +294,7 @@ export async function openBookmarksCheckDialog(options: BookmarksCheckDialogOpti
         copyBtn.onclick = async () => {
             const text = formatBookmarkHealthReportText(report);
             try {
-                await navigator.clipboard.writeText(text);
+                if (!(await safeCopyText(text))) throw new Error("clipboard unavailable");
                 showMessageFn(t("ledger.bookmarksReportCopied"), 2500, "info");
             } catch {
                 showMessageFn(t("ledger.copyAsImageFail"), 4000, "error");

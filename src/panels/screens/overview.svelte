@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { safeCopyText } from "@/libs/core/lv-window-bus";
     import { isImeComposing } from "@/libs/core/lv-ime";
     import { onDestroy } from "svelte";
     import type { Reminder } from "@/types";
@@ -788,7 +789,7 @@
                 label: (mid) => (t(`module.${mid}`) !== `module.${mid}` ? t(`module.${mid}`) : mid),
                 t,
             });
-            await navigator.clipboard.writeText(md);
+            if (!(await safeCopyText(md))) throw new Error("clipboard unavailable");
             if (e?.currentTarget) homeInline(e.currentTarget as HTMLElement, t("overview.copyDailyBoardDone"));
             else showMessage(t("overview.copyDailyBoardDone"), 3000, "info");
         } catch {

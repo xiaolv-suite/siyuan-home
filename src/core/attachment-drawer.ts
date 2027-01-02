@@ -2,6 +2,7 @@
  * 台账详情抽屉附件预览、下载、思源OCR识别与文件上传引擎（解耦抽取自 ledger.svelte，促进大文件瘦身）
  */
 
+import { safeCopyText } from "@/libs/core/lv-window-bus";
 import { formatUserKernelError } from "@/core/siyuan-transport";
 const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 import { assetHref, downloadAsset, isImageAsset, isPdfAsset, pdfPreviewHref, isEncryptedNotebookAsset, compressImageTo300KB, validateAttachmentFiles, attachmentRejectMessageKey, VEHICLE_PHOTO_MAX_BYTES } from "./assets";
@@ -75,7 +76,7 @@ export function renderAttachmentDrawerSection(options: AttachmentDrawerSectionOp
         bindDialogA11y({ dlg: result });
         result.element.querySelector("#lv-ocr-copy")?.addEventListener("click", async () => {
             try {
-                await navigator.clipboard.writeText(text);
+                if (!(await safeCopyText(text))) throw new Error("clipboard unavailable");
                 showMessageFn(t("ledger.ocrCopyDone"), 2500, "info");
             } catch {
                 showMessageFn(t("ledger.ocrCopyFailed"), 4000, "error");

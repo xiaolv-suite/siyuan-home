@@ -6,6 +6,7 @@
  * 纯函数，100% 可单元测试。
  */
 
+import { safeCopyText } from "@/libs/core/lv-window-bus";
 import { formatUserKernelError } from "@/core/siyuan-transport";
 import { getTemplate } from "./templates";
 import { bindDialogA11y } from "./dialog-a11y";
@@ -271,7 +272,7 @@ export function openEmergencyKitDialog(options: EmergencyKitDialogOptions): void
     copyBtn.onclick = async () => {
         const text = formatEmergencyKitReportText(items, existingNames);
         try {
-            await navigator.clipboard.writeText(text);
+            if (!(await safeCopyText(text))) throw new Error("clipboard unavailable");
             showMessageFn(t("overview.lifeIndexCopied"), 2500, "info");
         } catch {
             showMessageFn(t("ledger.copyAsImageFail"), 4000, "error");

@@ -28,7 +28,7 @@ export const DEFAULT_NOTEBOOK_NAME = "🏠 小驴管家";
 export const DEFAULT_HUB_ROOT_PATH = "/02-小驴管家";
 export const DOC_TITLE_PREFIX = "台账 · ";
 
-/** 33 个模块在「一树八脉」统一小驴空间下的 5 大领域分类目录映射 */
+/** 34 个模块在「一树八脉」统一小驴空间下的 5 大领域分类目录映射 */
 export const MODULE_CATEGORY_FOLDER: Record<string, string> = {
     members: "01-家庭与健康",
     certs: "01-家庭与健康",
@@ -41,6 +41,7 @@ export const MODULE_CATEGORY_FOLDER: Record<string, string> = {
     "assets-virtual": "02-财务与保障",
     contracts: "02-财务与保障",
     memberships: "02-财务与保障",
+    software: "02-财务与保障",
     shopping: "02-财务与保障",
     allowance: "02-财务与保障",
     stock: "03-空间与物品",
@@ -107,6 +108,7 @@ export const MODULE_TITLE_ALIASES: Record<string, string[]> = {
     "travel-packing": ["行前清单", "行李打包"],
     "travel-log": ["旅行足迹", "旅行随记"],
     media: ["影音书库", "书影音"],
+    software: ["软件库", "装机软件", "软件清单"],
 };
 
 /** 思源 ID 形态（yyyyMMddHHmmss-xxxxxxx） */

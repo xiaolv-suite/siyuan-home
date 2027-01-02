@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { safeCopyText } from "@/libs/core/lv-window-bus";
     import { Dialog } from "siyuan";
     import { homeNotify as showMessage, homeInline } from "@/libs/notice";
     import { confirm } from "@/libs/dialog";
@@ -167,7 +168,7 @@
         });
         const text = refs.join("\n");
         try {
-            await navigator.clipboard.writeText(text);
+            if (!(await safeCopyText(text))) throw new Error("clipboard unavailable");
             if (e?.currentTarget) {
                 homeInline(e.currentTarget as HTMLElement, t("spotlight.refCopied"));
             } else {

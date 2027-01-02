@@ -69,6 +69,7 @@ export const MODULE_UI_ICONS: Record<string, UiIconName> = {
     members: "users", certs: "idCard", health: "heartPulse", insurance: "shield", exams: "note", pets: "paw", social: "users",
     "assets-real": "homeAlt", "assets-virtual": "bank", shopping: "cart", memberships: "repeat", contracts: "note",
     medicine: "medicine", stock: "box", favors: "gift", chores: "wrench", food: "homeHouse", address: "mapPin",
+    software: "sparkle",
     snippets: "paperclip", house: "homeHouse", parenting: "child", schooling: "backpack", allowance: "money", bookmarks: "bookmark",
     vehicles: "car", transit: "bus", "travel-plan": "plane", "travel-booking": "ticket", "travel-packing": "luggage", "travel-log": "camera", media: "film",
     adhoc: "note",

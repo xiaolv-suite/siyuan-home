@@ -82,8 +82,10 @@ async function demoRow(
         if (typeof v === "number") await write(key, { type: "number", number: { content: v, isNotEmpty: true } });
         else if (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v)) await write(key, { type: "date", date: { content: localMs(daysFromToday(v)), isNotEmpty: true, isNotTime: true } });
         else if (typeof v === "string" && (schemaCol?.type === "select" || schemaCol?.type === "mSelect")) await write(key, selectCellValue(v, schemaCol));
+        else if (typeof v === "string" && schemaCol?.type === "url") await write(key, { type: "url", url: { content: v } });
         else if (typeof v === "string") await write(key, { type: "text", text: { content: v } });
         else if (typeof v === "boolean") await write(key, { type: "checkbox", checkbox: { checked: v } });
+        else if (Array.isArray(v) && schemaCol?.type === "mSelect") await write(key, { type: "mSelect", mSelect: v.map((x: unknown) => ({ content: String(x) })) });
     }
     // 默认状态（schema 显式声明优先，否则枚举首值；D11）与快速表单一致
     const statusCol = (schemaCatalog[moduleId]?.columns ?? []).find((c) => c.key === "status");
@@ -130,7 +132,7 @@ export async function generateDemoData(
     }
 
     // 示例行：补齐默认开启的 5 本台账（certs/health/assets-real/medicine/memberships；members 已由示例成员覆盖），
-    // 另保留可选开启的 stock 示例；证件 20 天后到期 → 提醒中枢立即可见。
+    // 另保留可选开启的 stock / software 示例；证件 20 天后到期 → 提醒中枢立即可见。
     const plan: [string, Record<string, unknown>][] = [
         ["certs", { name: "护照", expiry: dateStr(20), note: "示例：到期前 20 天应出现在提醒中枢" }],
         ["health", { name: "年度体检", category: "checkup", date: dateStr(-20), followup_date: dateStr(10), hospital: "社区医院", checkup_item: "常规体检" }],
@@ -138,6 +140,7 @@ export async function generateDemoData(
         ["medicine", { name: "布洛芬", expiry: dateStr(90), stock_qty: 2, low_stock_at: 5, location: "家庭药箱" }],
         ["memberships", { name: "视频会员", category: "subscription", cycle: "month", amount: 25, next_pay: dateStr(10), auto_renew: true }],
         ["stock", { name: "抽纸", expiry: dateStr(300), qty: 1, low_stock_at: 3 }],
+        ["software", { name: "小驴管家", platform: ["siyuan_plugin", "extension"], category: "efficiency", url: "https://github.com/siyuan-note/siyuan", summary: "示例：一体化个人与家庭生活台账", usage_status: "primary", billing: "free_oss", rating: 5 }],
     ];
     for (const [moduleId, fields] of plan) {
         if (!settings.enabledModules.includes(moduleId)) continue;

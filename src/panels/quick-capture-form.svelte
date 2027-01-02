@@ -10,6 +10,8 @@
     import { capturePhotoFromDevice, preparePhotoFile } from "@/core/camera-capture";
     import { validateAttachmentFiles, attachmentRejectMessageKey, VEHICLE_PHOTO_MAX_BYTES } from "@/core/assets";
     import { smartExtractFieldsFromTitle } from "@/core/block-capture";
+    import { tagEditor } from "@/core/tag-editor";
+    import { fetchGithubRepoInfo, parseGithubRepo } from "@/core/software";
     import UiIcon from "@/ui/icon.svelte";
     import { memberChips } from "@/core/members";
     import { DEFAULT_LOCATIONS } from "@/core/ledger-view-model";
@@ -114,6 +116,46 @@
     function applyLocationPreset(key: string, loc: string) {
         values[key] = loc;
         onClearFieldError(key);
+    }
+
+    function toggleMultiSelect(key: string, opt: string) {
+        const current: string[] = Array.isArray(values[key]) ? values[key] : [];
+        values[key] = current.includes(opt) ? current.filter((v) => v !== opt) : [...current, opt];
+        onClearFieldError(key);
+    }
+
+    let githubFetching = $state(false);
+    let githubFetchMessage = $state("");
+
+    async function handleGithubFetch(key: string) {
+        if (githubFetching) return;
+        const raw = String(values[key] ?? "").trim();
+        if (!parseGithubRepo(raw)) {
+            githubFetchMessage = t("software.fetchGithubUnsupported");
+            return;
+        }
+        githubFetching = true;
+        githubFetchMessage = "";
+        try {
+            const res = await fetchGithubRepoInfo(raw);
+            if ("error" in res) {
+                const reason = t(`software.fetchReason.${res.error}`) !== `software.fetchReason.${res.error}`
+                    ? t(`software.fetchReason.${res.error}`)
+                    : res.error;
+                githubFetchMessage = t("software.fetchGithubFail").replace("${reason}", reason);
+                return;
+            }
+            if (!/^https?:\/\//i.test(String(values[key] ?? "").trim())) values[key] = res.data.htmlUrl;
+            values.github_repo = res.data.fullName;
+            values.license = res.data.license;
+            values.github_summary = res.data.summary;
+            if (!String(values.summary ?? "").trim()) values.summary = res.data.summary;
+            onClearFieldError(key);
+            if (values.summary !== undefined) onClearFieldError("summary");
+            showMessage(t("software.fetchGithubOk"), 2800, "info");
+        } finally {
+            githubFetching = false;
+        }
     }
 
     const locationPresets = $derived.by(() => {
@@ -290,6 +332,17 @@
             {/if}
         {:else if f.key !== "name" && f.type === "relation"}
             <div id="lv-cap-chips-{f.key}" use:memberChips={{ id: `lv-cap-${f.key}`, members: plugin.settings?.members, value: values[f.key], disabled: saving, useAvItemId: true, allText: t("members.allFamily"), onChange: (v) => { values[f.key] = v; onClearFieldError(f.key); } }}></div>
+        {:else if f.key !== "name" && f.type === "mSelect"}
+            <div id="lv-cap-{f.key}" class="lv-mselect-editor fn__flex-1" use:tagEditor={{ colKey: f.key, t, value: values[f.key], disabled: saving, placeholder: t("capture.mSelectPlaceholder"), onChange: (v) => { values[f.key] = v; onClearFieldError(f.key); } }}></div>
+            {#if (f.options ?? []).length > 0}
+                <div class="lv-preset-tags" role="group" aria-label={fieldLabel(f)}>
+                    {#each f.options ?? [] as opt (opt)}
+                        <button type="button" class="lv-preset-tag" class:active={(Array.isArray(values[f.key]) ? values[f.key] : []).includes(opt)}
+                            aria-pressed={(Array.isArray(values[f.key]) ? values[f.key] : []).includes(opt)}
+                            disabled={saving} onclick={() => toggleMultiSelect(f.key, opt)}>{optionLabel(f.key, opt)}</button>
+                    {/each}
+                </div>
+            {/if}
         {:else if f.key !== "name" && f.type === "date"}
             <input id="lv-cap-{f.key}" class="b3-text-field" type="date" bind:value={values[f.key]} disabled={saving} required={fieldRequired(f)} aria-invalid={fieldErrors[f.key] ? "true" : undefined} aria-describedby={fieldDescriptionIds(f)} oninput={() => onClearFieldError(f.key)} onkeydown={(event) => handleDateKeydown(event, f.key)} />
             <div class="lv-preset-tags">
@@ -355,6 +408,15 @@
                         <button type="button" class="lv-preset-tag" onclick={() => applyLocationPreset(f.key, loc)}>{loc}</button>
                     {/each}
                 </div>
+            {/if}
+            {#if moduleId === "software" && f.key === "url"}
+                <div class="lv-preset-tags" style="align-items:center;">
+                    <button type="button" class="b3-button b3-button--outline lv-btn-text-sm" disabled={saving || githubFetching} onclick={() => handleGithubFetch(f.key)}>
+                        <UiIcon name="sparkle" size={12} /> {githubFetching ? t("software.fetching") : t("software.fetchGithub")}
+                    </button>
+                    <small class="lv-caption">{t("software.fetchGithubTip")}</small>
+                </div>
+                {#if githubFetchMessage}<small class="lv-capture-field-error" role="alert">{githubFetchMessage}</small>{/if}
             {/if}
         {/if}
         {#if f.key !== "name" && (fieldDetail(f.helpKey) || fieldDetail(f.unitKey))}

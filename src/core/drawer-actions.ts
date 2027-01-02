@@ -2,6 +2,7 @@
  * 台账详情抽屉更多操作菜单与快捷键动作绑定器（解耦抽取自 ledger.svelte，促进大文件瘦身）
  */
 
+import { safeCopyText } from "@/libs/core/lv-window-bus";
 import { formatAsTaskBlock } from "./block-capture";
 import { confirm } from "@/libs/dialog";
 import { notifyUndo } from "./undo-action";
@@ -116,7 +117,7 @@ export function bindDrawerMoreActions(options: BindDrawerMoreActionsOptions): vo
             const safeTitle = redactTextForGuest(cardTitle, isGuest);
             const text = safeRows.map((r) => `${r.label}: ${r.value}`).join("\n");
             try {
-                await navigator.clipboard.writeText(`${safeTitle}\n${text}`);
+                if (!(await safeCopyText(`${safeTitle}\n${text}`))) throw new Error("clipboard unavailable");
                 homeInline(copyTextBtn, t("ledger.copyAsTextOk"));
             } catch (e) {
                 showMessageFn(t("ledger.copyAsImageFail") + ` (${errMsg(e)})`, 5000, "error");
@@ -132,7 +133,7 @@ export function bindDrawerMoreActions(options: BindDrawerMoreActionsOptions): vo
             const { formatMaskedRecordText } = await import("./format");
             const text = formatMaskedRecordText(cardTitle, cardRows);
             try {
-                await navigator.clipboard.writeText(text);
+                if (!(await safeCopyText(text))) throw new Error("clipboard unavailable");
                 homeInline(copyMaskedBtn, t("ledger.copyAsMaskedTextOk"));
             } catch (e) {
                 showMessageFn(t("ledger.copyAsImageFail") + ` (${errMsg(e)})`, 5000, "error");
@@ -147,7 +148,7 @@ export function bindDrawerMoreActions(options: BindDrawerMoreActionsOptions): vo
             closeMore();
             const blockRefText = `((${row.itemID} "${cardTitle}"))`;
             try {
-                await navigator.clipboard.writeText(blockRefText);
+                if (!(await safeCopyText(blockRefText))) throw new Error("clipboard unavailable");
                 homeInline(copyRefBtn, t("ledger.blockRefCopied"));
             } catch (e) {
                 showMessageFn(formatUserKernelError(e), 5000, "error");
@@ -162,7 +163,7 @@ export function bindDrawerMoreActions(options: BindDrawerMoreActionsOptions): vo
             closeMore();
             const taskText = formatAsTaskBlock(cardTitle, undefined, row.itemID);
             try {
-                await navigator.clipboard.writeText(taskText);
+                if (!(await safeCopyText(taskText))) throw new Error("clipboard unavailable");
                 homeInline(copyTaskBtn, t("ledger.taskBlockCopied"));
             } catch (e) {
                 showMessageFn(formatUserKernelError(e), 5000, "error");
@@ -191,7 +192,7 @@ export function bindDrawerMoreActions(options: BindDrawerMoreActionsOptions): vo
                 } else if (res.state === "unknown") {
                     showMessageFn(t("ledger.pushToGleanUnknown"), 5000, "error");
                 } else {
-                    await navigator.clipboard.writeText(res.text);
+                    if (!(await safeCopyText(res.text))) throw new Error("clipboard unavailable");
                     showMessageFn(t("ledger.pushToGleanFallback"), 3500, "info");
                 }
             } catch (e) {
@@ -212,7 +213,7 @@ export function bindDrawerMoreActions(options: BindDrawerMoreActionsOptions): vo
             }
             const blockEmbedText = `{{select * from blocks where id='${row.itemID}'}}`;
             try {
-                await navigator.clipboard.writeText(blockEmbedText);
+                if (!(await safeCopyText(blockEmbedText))) throw new Error("clipboard unavailable");
                 showMessageFn(t("ledger.blockEmbedCopied"), 2500, "info");
             } catch (e) {
                 showMessageFn(formatUserKernelError(e), 5000, "error");

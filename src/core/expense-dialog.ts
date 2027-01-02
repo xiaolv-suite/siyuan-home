@@ -4,6 +4,7 @@
  * 集中展示进度条、超支预警与预算配置入口。
  */
 
+import { safeCopyText } from "@/libs/core/lv-window-bus";
 import { calculateExpenseTrend, formatExpenseTrendReport, calculateFixedVsVariable, type ExpenseEntry } from "./expense-trend";
 import { evaluateBudgetUsage, formatBudgetLimitReport, type BudgetEvaluationResult } from "./budget-limit";
 import { collectHouseholdFinanceReport, type HouseholdReconciliationReport } from "./household-finance";
@@ -124,7 +125,7 @@ export function openExpenseTrendDialog(opts: ExpenseDialogOptions): void {
     if (copyBtn) {
         copyBtn.onclick = () => void shell.runBusy("copy", async () => {
             try {
-                await navigator.clipboard.writeText(activeText);
+                if (!(await safeCopyText(activeText))) throw new Error("clipboard unavailable");
                 showMessageFn(t("overview.lifeIndexCopied"), 2500, "info");
             } catch {
                 showMessageFn(t("ledger.copyAsImageFail"), 4000, "error");
@@ -273,7 +274,7 @@ ${favorsCard}`;
     if (copyBtn) {
         copyBtn.onclick = () => void shell.runBusy("copy", async () => {
             try {
-                await navigator.clipboard.writeText(activeText);
+                if (!(await safeCopyText(activeText))) throw new Error("clipboard unavailable");
                 showMessageFn(t("overview.lifeIndexCopied"), 2500, "info");
             } catch {
                 showMessageFn(t("ledger.copyAsImageFail"), 4000, "error");

@@ -4,6 +4,7 @@
  * 按位置归集，提供实时关键词搜索、点击直达原文文档、一键复制文本。
  * 独立于页面存在，避免页面膨胀。
  */
+import { safeCopyText } from "@/libs/core/lv-window-bus";
 import { formatUserKernelError } from "@/core/siyuan-transport";
 import { modalWarningHtml } from "./modal-shell";
 import {
@@ -192,7 +193,7 @@ export async function openLocationIndexDialog(opts: LocationDialogOptions): Prom
             const tree = buildLocationTree(inputs);
             const text = formatLocationTreeText(tree, modLabel);
             try {
-                await navigator.clipboard.writeText(text);
+                if (!(await safeCopyText(text))) throw new Error("clipboard unavailable");
                 showMessageFn(t("ledger.locTreeCopied"), 2500, "info");
             } catch {
                 showMessageFn(t("ledger.shopCopyFailed"), 4000, "error");
@@ -203,7 +204,7 @@ export async function openLocationIndexDialog(opts: LocationDialogOptions): Prom
     (dlg.element.querySelector("#lv-loc-copy") as HTMLButtonElement).onclick = async () => {
         const text = formatLocationIndexText(index, modLabel);
         try {
-            await navigator.clipboard.writeText(text);
+            if (!(await safeCopyText(text))) throw new Error("clipboard unavailable");
             showMessageFn(t("ledger.shopCopied"), 2500, "info");
         } catch {
             showMessageFn(t("ledger.shopCopyFailed"), 4000, "error");

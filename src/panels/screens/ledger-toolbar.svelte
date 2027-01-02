@@ -44,6 +44,7 @@
         onExportIcs,
         onExportArchiveManifest,
         onPrintLabels,
+        onExportSoftwareMd,
         onOpenModal,
     }: {
         plugin: HomePluginLike;
@@ -83,6 +84,7 @@
         onExportIcs?: () => void;
         onExportArchiveManifest?: () => void;
         onPrintLabels?: () => void;
+        onExportSoftwareMd?: () => void;
         onOpenModal?: (actionName: string) => void;
     } = $props();
 
@@ -331,6 +333,10 @@
                     disabled={filteredRowsEmpty || exporting || printing} aria-busy={exporting} onclick={onExportArchiveManifest}>{exporting ? t("ledger.saving") : t("ledger.exportArchive")}</button>
                 <button type="button" role="menuitem" class="b3-button b3-button--outline" title={t("ledger.printLabels")}
                     disabled={filteredRowsEmpty || printing || exporting} aria-busy={printing} onclick={onPrintLabels}>{printing ? t("ledger.saving") : t("ledger.printLabels")}</button>
+                {#if active === "software"}
+                    <button type="button" role="menuitem" class="b3-button b3-button--outline" title={t("software.exportMdTip")}
+                        disabled={filteredRowsEmpty || exporting || printing} aria-busy={exporting} onclick={onExportSoftwareMd}>{exporting ? t("ledger.saving") : t("software.exportMd")}</button>
+                {/if}
                 <button type="button" role="menuitem" class="b3-button b3-button--outline" disabled={!ref?.docId || Boolean(plugin.runtime?.guestModeActive)}
                     onclick={() => plugin.showTabDocs(ref?.docId)}><span>{t("ledger.openDoc")}</span> <UiIcon name="forward" size={12} /></button>
             </div>

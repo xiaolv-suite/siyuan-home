@@ -20,6 +20,7 @@ export const BUILT_IN_MODULES: HomeModule[] = [
     { id: "assets-virtual", group: "assets", defaultEnabled: false, devStatus: "planned" },
     { id: "shopping",     group: "assets", defaultEnabled: false, devStatus: "skeleton" },
     { id: "memberships",  group: "assets", defaultEnabled: true,  devStatus: "ready" },
+    { id: "software",     group: "assets", defaultEnabled: false, devStatus: "ready" },
     { id: "contracts",    group: "assets", defaultEnabled: false, devStatus: "skeleton" },
     // ── 生活服务 ──
     { id: "medicine",     group: "living", defaultEnabled: true,  devStatus: "ready" },
@@ -58,7 +59,7 @@ export const modulesByGroup = (group: ModuleGroupId): HomeModule[] =>
 /** B2（94 波走查）：模块图标——总览/提醒行共用；新模块记得补一行，moduleIcon 覆盖测试钉住 */
 export const MODULE_ICONS: Record<string, string> = {
     members: "👪", certs: "🪪", health: "🩺", insurance: "🛡️", exams: "📝", pets: "🐾", social: "👥",
-    "assets-real": "🏠", "assets-virtual": "🏦", shopping: "🛒", memberships: "🔁", contracts: "📄",
+    "assets-real": "🏠", "assets-virtual": "🏦", shopping: "🛒", memberships: "🔁", software: "🧩", contracts: "📄",
     medicine: "💊", stock: "📦", favors: "🧧", chores: "🧹", food: "🍚", address: "📍",
     snippets: "📎", house: "🏡", parenting: "🧸", schooling: "🎒", allowance: "💰", bookmarks: "🔖",
     "study-scores": "📊", "study-homework": "📚",
@@ -73,7 +74,7 @@ export const moduleIcon = (mid: string): string => MODULE_ICONS[mid] ?? "🗂";
 const MODULE_TONES: Record<string, string> = {
     members: "t-rose", certs: "t-blue", health: "t-green", insurance: "t-blue", exams: "t-amber",
     pets: "t-green", social: "t-rose", "assets-real": "t-amber", "assets-virtual": "t-blue",
-    shopping: "t-rose", memberships: "t-blue", contracts: "t-blue", medicine: "t-rose",
+    shopping: "t-rose", memberships: "t-blue", software: "t-blue", contracts: "t-blue", medicine: "t-rose",
     stock: "t-green", favors: "t-rose", chores: "t-green", food: "t-amber", address: "t-blue",
     snippets: "t-amber", house: "t-green", parenting: "t-amber", schooling: "t-blue",
     "study-scores": "t-blue", "study-homework": "t-green",

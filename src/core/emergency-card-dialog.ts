@@ -5,6 +5,7 @@
  * 独立模块，按需延迟加载以减轻主包负担。
  */
 
+import { safeCopyText } from "@/libs/core/lv-window-bus";
 import { buildFamilyEmergencyCard, formatEmergencyCardText, generateEmergencyCards, formatEmergencyCardsMarkdown, type HealthRowLike, type CertRowLike, type StockRowLike } from "./emergency-card";
 import type { AvRow } from "./siyuan";
 import type { AvCellLike } from "./avcell";
@@ -184,7 +185,7 @@ export async function openEmergencyCardDialog(opts: EmergencyCardDialogOptions):
         }
         const md = formatEmergencyCardsMarkdown(cards);
         try {
-            await navigator.clipboard.writeText(md);
+            if (!(await safeCopyText(md))) throw new Error("clipboard unavailable");
             showMessageFn(t("overview.flashcardsCopied").replace("${n}", String(cards.length)), 3500, "info");
         } catch {
             showMessageFn(t("ledger.copyAsImageFail"), 4000, "error");
@@ -193,7 +194,7 @@ export async function openEmergencyCardDialog(opts: EmergencyCardDialogOptions):
 
     (dlg.element.querySelector("#lv-ecard-copy") as HTMLButtonElement).onclick = async () => {
         try {
-            await navigator.clipboard.writeText(cardText);
+            if (!(await safeCopyText(cardText))) throw new Error("clipboard unavailable");
             // 2026-11-21 走查修复：复制对象是急救卡文字简报，原复用生活指数文案造成提示张冠李戴
             showMessageFn(t("overview.emergencyCopied"), 2500, "info");
         } catch {

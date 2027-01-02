@@ -5,6 +5,7 @@
  * 独立模块，按需延迟加载以减轻主包负担。
  */
 
+import { safeCopyText } from "@/libs/core/lv-window-bus";
 import { formatUserKernelError } from "@/core/siyuan-transport";
 import * as rl from "./rowlog";
 import {
@@ -133,7 +134,7 @@ export async function openRewardsDialog(opts: RewardsDialogOptions): Promise<voi
     (dlg.element.querySelector("#lv-rewards-copy") as HTMLButtonElement).onclick = async () => {
         const text = formatRewardsSummaryText(report, memberNameOf);
         try {
-            await navigator.clipboard.writeText(text);
+            if (!(await safeCopyText(text))) throw new Error("clipboard unavailable");
             showMessageFn(t("overview.lifeIndexCopied"), 2500, "info");
         } catch {
             showMessageFn(t("ledger.copyAsImageFail"), 4000, "error");

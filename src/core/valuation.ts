@@ -3,6 +3,7 @@
  * 统计实物资产（assets-real）的初始购入成本、最新估值快照、资产净值增减及品类分布；
  * 提供购物记录向实物资产建档的纯函数字段映射。
  */
+import { safeCopyText } from "@/libs/core/lv-window-bus";
 import type { AvRow } from "@/core/siyuan";
 import { rowCellString } from "@/core/avcell";
 import type { RowLogs, ValuationEntry } from "@/core/rowlog";
@@ -406,7 +407,7 @@ export function openAssetValuationDialog(options: AssetValuationDialogOptions): 
                 ...report.topValuedItems.map((it) => `· ${it.name}：当前估值 ¥${formatAmountStr(it.currentValue)} (初始 ¥${formatAmountStr(it.purchaseAmount)}${it.valueDelta !== 0 ? `，变动 ${it.valueDelta >= 0 ? "+" : "-"}¥${formatAmountStr(Math.abs(it.valueDelta))}` : ""})`),
             ];
             try {
-                await navigator.clipboard.writeText(lines.join("\n"));
+                if (!(await safeCopyText(lines.join("\n")))) throw new Error("clipboard unavailable");
                 showMessageFn(t("ledger.assetValuationCopied"), 2500, "info");
             } catch {
                 showMessageFn(t("ledger.copyAsImageFail"), 4000, "error");

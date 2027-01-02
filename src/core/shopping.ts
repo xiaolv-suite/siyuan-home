@@ -3,6 +3,7 @@
  * 纯逻辑，无思源依赖，可单测。评估口径与 H15 数值阈值规则一致：
  * qty 与阈值均有值且 qty ≤ 阈值才入清单（缺列/缺值不评估，不误报）。
  */
+import { safeCopyText } from "@/libs/core/lv-window-bus";
 import { formatUserKernelError } from "@/core/siyuan-transport";
 import type { AvRow } from "./siyuan";
 import { bindDialogA11y } from "./dialog-a11y";
@@ -219,7 +220,7 @@ export function openLowStockShoppingDialog(options: LowStockShoppingDialogOption
                 .join("\n");
             const text = `${t("ledger.shoppingList")} · ${localDateKey()}\n${lines}`;
             try {
-                await navigator.clipboard.writeText(text);
+                if (!(await safeCopyText(text))) throw new Error("clipboard unavailable");
                 showMessageFn(t("ledger.shopCopied"), 2500, "info");
             } catch {
                 showMessageFn(t("ledger.shopCopyFailed"), 4000, "error");

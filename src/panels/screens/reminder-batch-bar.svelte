@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { safeCopyText } from "@/libs/core/lv-window-bus";
     import { formatUserKernelError } from "@/core/siyuan-transport";
     import { homeNotify as showMessage, homeInline } from "@/libs/notice";
     import { formatReminderTaskBlock, formatReminderBlockRef } from "@/core/reminders-view-model";
@@ -84,7 +85,7 @@
             .map((r) => formatReminderTaskBlock(r, t))
             .join("\n");
         try {
-            await navigator.clipboard.writeText(text);
+            if (!(await safeCopyText(text))) throw new Error("clipboard unavailable");
             if (e?.currentTarget) {
                 homeInline(e.currentTarget as HTMLElement, t("hub.batchTasksCopied").replace("${n}", String(selectedList.length)));
             } else {
@@ -106,7 +107,7 @@
             .map((r) => formatReminderBlockRef(r, t))
             .join("\n");
         try {
-            await navigator.clipboard.writeText(refsText);
+            if (!(await safeCopyText(refsText))) throw new Error("clipboard unavailable");
             if (e?.currentTarget) {
                 homeInline(e.currentTarget as HTMLElement, t("hub.batchRefsCopied").replace("${n}", String(selectedList.length)));
             } else {
@@ -140,7 +141,7 @@
                 label: (mid) => (t(`module.${mid}`) !== `module.${mid}` ? t(`module.${mid}`) : mid),
                 t,
             });
-            await navigator.clipboard.writeText(md);
+            if (!(await safeCopyText(md))) throw new Error("clipboard unavailable");
             if (e?.currentTarget) {
                 homeInline(e.currentTarget as HTMLElement, t("hub.dailyBoardCopied"));
             } else {

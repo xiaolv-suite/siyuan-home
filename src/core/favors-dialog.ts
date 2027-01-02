@@ -2,6 +2,7 @@
  * 人情往来分析与收送统计对话框（抽离自 ledger.svelte 317波减负）：
  * 按年份或全量汇总收礼/送礼总额、净人情差额、TOP 往来亲友与事件类别分布。
  */
+import { safeCopyText } from "@/libs/core/lv-window-bus";
 import { formatUserKernelError } from "@/core/siyuan-transport";
 import { buildFavorsReport, formatFavorsReportText } from "./favors";
 import { formatAmount } from "./format";
@@ -139,7 +140,7 @@ export async function openFavorsReportDialog(opts: FavorsDialogOptions): Promise
         const report = buildFavorsReport(all.rows, ref.columns!, selectedYear);
         const text = formatFavorsReportText(report, (cat) => t(`field.category.opt.${cat}`) !== `field.category.opt.${cat}` ? t(`field.category.opt.${cat}`) : cat);
         try {
-            await navigator.clipboard.writeText(text);
+            if (!(await safeCopyText(text))) throw new Error("clipboard unavailable");
             showMessageFn(t("ledger.favorsCopyDone"), 2500, "info");
         } catch {
             showMessageFn(t("ledger.copyAsImageFail"), 4000, "error");

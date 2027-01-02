@@ -1,5 +1,5 @@
 /**
- * 小驴管家 33 个标准家庭生活模块的声明式数据库 Schema 与字段定义目录
+ * 小驴管家 34 个标准家庭生活模块的声明式数据库 Schema 与字段定义目录
  * 解耦自 schema.ts，保持模型层精炼与契约验证专注性
  */
 
@@ -705,12 +705,43 @@ export const ASSETS_VIRTUAL_SCHEMA: ModuleSchema = {
 };
 
 
-/** 33 模块 schema 单源目录（193 波：index.ts 两份手工清单收口于此——12 波"清单漂移"教训的同类结构；
+export const SOFTWARE_SCHEMA: ModuleSchema = {
+    columns: [
+        ...d("name"),
+        // 首屏快填：适用平台（多选）、软件分类、官方网址 & GitHub 地址、一句话核心功能
+        { key: "platform", type: "mSelect", labelKey: "field.software_platform",
+          options: ["win", "macos", "linux", "android", "ios", "web", "siyuan_plugin", "extension"] },
+        cat(["efficiency", "dev", "media", "reading", "security", "system", "ai", "other"]),
+        { key: "url", type: "url", labelKey: "field.software_url" },
+        txt("summary"),
+        // 折叠详情：详细介绍（可建详情思源文档）、使用状态、收费与授权、评分、竞品/标签、截图/安装包附件
+        txt("description"),
+        sel("usage_status", ["primary", "backup", "trial", "retired"], "primary"),
+        sel("billing", ["free_oss", "free_closed", "buyout", "subscription"]),
+        num("rating", { min: 1, max: 5, step: 1 }),
+        txt("alternatives"),
+        ...d("tags", "attachments"),
+        // 显式点击 GitHub 拉取 / 关联派生列（默认零自动请求）
+        txt("license"),
+        txt("github_repo"),
+        txt("github_summary"),
+        txt("detail_doc"),
+        txt("membership_ref"),
+    ],
+    capture: ["name", "platform", "category", "url", "summary"],
+    views: [
+        grp("by_category", "category"),
+        grp("by_usage", "usage_status"),
+        srt("top_rated", "rating"),
+    ],
+};
+
+/** 34 模块 schema 单源目录（193 波：index.ts 两份手工清单收口于此——12 波"清单漂移"教训的同类结构；
  * 消费方：schemaCatalog、ensureCoreLedgers 契约门禁、活体 IT-12 列类型矩阵） */
 export const SCHEMA_CATALOG: Record<string, ModuleSchema> = {
     members: MEMBERS_SCHEMA, certs: CERTS_SCHEMA,
     "assets-real": ASSETS_REAL_SCHEMA, health: HEALTH_SCHEMA,
-    medicine: MEDICINE_SCHEMA, memberships: MEMBERSHIPS_SCHEMA, insurance: INSURANCE_SCHEMA,
+    medicine: MEDICINE_SCHEMA, memberships: MEMBERSHIPS_SCHEMA, software: SOFTWARE_SCHEMA, insurance: INSURANCE_SCHEMA,
     shopping: SHOPPING_SCHEMA, contracts: CONTRACTS_SCHEMA, exams: EXAMS_SCHEMA,
     allowance: ALLOWANCE_SCHEMA, favors: FAVORS_SCHEMA, stock: STOCK_SCHEMA,
     chores: CHORES_SCHEMA, house: HOUSE_SCHEMA,

@@ -81,6 +81,16 @@ export const HOME_CHUNKS = [
             "src/core/home-chunks/entries/sandbox.ts",
         ],
     },
+    {
+        name: "diary-footprint",
+        file: "home-diary-footprint.js",
+        entry: "src/core/home-chunks/entries/diary-footprint.ts",
+        ownFiles: [
+            "src/core/diary-footprint-service.ts",
+            "src/libs/core/lv-diary-callout.ts",
+            "src/core/home-chunks/entries/diary-footprint.ts",
+        ],
+    },
 ];
 
 export const HOME_CHUNK_NAMES = HOME_CHUNKS.map((c) => c.name);

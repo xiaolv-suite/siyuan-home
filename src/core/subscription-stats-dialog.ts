@@ -1,6 +1,7 @@
 /**
  * T-P2-08：会员/订阅统计弹窗（懒分包 settings-dr 内）。
  * 从 subscriptions.ts 主包移出渲染逻辑以释放主包预算，并新增未来 12 个月现金流热力条。
+ * 注意：本文件为新文件，按仓库静态守卫要求全部使用 DOM + textContent 构建，禁止 innerHTML 拼接。
  */
 import { safeCopyText } from "@/libs/core/lv-window-bus";
 import type { AvRow } from "@/core/siyuan";
@@ -8,7 +9,6 @@ import { calculateSubscriptionStats } from "./subscriptions";
 import { projectSubscriptionCashflow } from "./subscription-cashflow";
 import { formatAmount } from "./format";
 import { bindDialogA11y } from "./dialog-a11y";
-import { escapeHtml as esc } from "./modal-shell";
 
 export interface SubscriptionStatsDialogOptions {
     rows: AvRow[];
@@ -18,6 +18,23 @@ export interface SubscriptionStatsDialogOptions {
     showMessageFn: (message: string, timeout?: number, type?: "info" | "error") => void;
     /** 可注入参考日期（测试用）；默认当前本地日期 */
     now?: Date | string;
+}
+
+function makeEl<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text?: string): HTMLElementTagNameMap[K] {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+}
+
+function metricCard(label: string, value: string, note: string, valueClass: string): HTMLElement {
+    const card = makeEl("div", "lv-metric-item");
+    card.append(
+        makeEl("span", "lv-caption", label),
+        makeEl("b", `lv-num lv-metric-val ${valueClass}`.trim(), value),
+        makeEl("span", "lv-caption", note),
+    );
+    return card;
 }
 
 export function openSubscriptionStatsDialog(options: SubscriptionStatsDialogOptions): void {
@@ -39,68 +56,125 @@ export function openSubscriptionStatsDialog(options: SubscriptionStatsDialogOpti
     bindDialogA11y({ dlg });
 
     if (stats.activeCount === 0) {
-        const empty = document.createElement("div");
-        empty.className = "lv-caption lv-dialog-empty";
-        empty.textContent = t("ledger.subscriptionEmpty");
+        const empty = makeEl("div", "lv-caption lv-dialog-empty", t("ledger.subscriptionEmpty"));
         body.appendChild(empty);
         copyBtn.disabled = true;
         return;
     }
 
-    const metrics = document.createElement("div");
-    metrics.className = "lv-metric-grid-3";
-
-    const mCard = document.createElement("div");
-    mCard.className = "lv-metric-item";
-    mCard.innerHTML = `<span class="lv-caption">${t("ledger.subscriptionMonthly")}</span><b class="lv-num lv-metric-val lv-tx-accent">¥${formatAmount(stats.totalMonthlyCost)}</b><span class="lv-caption">${t("ledger.subscriptionActiveCount").replace("${n}", String(stats.activeCount))}</span>`;
-
-    const aCard = document.createElement("div");
-    aCard.className = "lv-metric-item";
-    aCard.innerHTML = `<span class="lv-caption">${t("ledger.subscriptionAnnual")}</span><b class="lv-num lv-metric-val lv-tx-warn">¥${formatAmount(stats.totalAnnualCost)}</b><span class="lv-caption">${t("ledger.subscriptionAnnualNote")}</span>`;
-
-    const rCard = document.createElement("div");
-    rCard.className = "lv-metric-item";
-    rCard.innerHTML = `<span class="lv-caption">${t("ledger.subscriptionAutoRenew")}</span><b class="lv-num lv-metric-val">${stats.autoRenewRate}%</b><span class="lv-caption">${t("ledger.subscriptionAutoRenewCount").replace("${n}", String(stats.autoRenewCount))}</span>`;
-
-    metrics.append(mCard, aCard, rCard);
+    const metrics = makeEl("div", "lv-metric-grid-3");
+    metrics.append(
+        metricCard(
+            t("ledger.subscriptionMonthly"),
+            `¥${formatAmount(stats.totalMonthlyCost)}`,
+            t("ledger.subscriptionActiveCount").replace("${n}", String(stats.activeCount)),
+            "lv-tx-accent",
+        ),
+        metricCard(
+            t("ledger.subscriptionAnnual"),
+            `¥${formatAmount(stats.totalAnnualCost)}`,
+            t("ledger.subscriptionAnnualNote"),
+            "lv-tx-warn",
+        ),
+        metricCard(
+            t("ledger.subscriptionAutoRenew"),
+            `${stats.autoRenewRate}%`,
+            t("ledger.subscriptionAutoRenewCount").replace("${n}", String(stats.autoRenewCount)),
+            "",
+        ),
+    );
     body.appendChild(metrics);
 
     // T-P2-08：未来 12 个月现金流热力条（按 next_pay 展开续费；纯只读投影）
-    const heatSec = document.createElement("section");
-    heatSec.className = "lv-sub-cashflow-heat";
+    const heatSec = makeEl("section", "lv-sub-cashflow-heat");
     heatSec.setAttribute("data-testid", "subscription-cashflow-heat");
-    const cellHtml = heat.cells.map((cell) => {
+
+    const heatHead = makeEl("div");
+    heatHead.style.display = "flex";
+    heatHead.style.alignItems = "center";
+    heatHead.style.justifyContent = "space-between";
+    heatHead.style.gap = "8px";
+    heatHead.style.marginBottom = "8px";
+    heatHead.style.flexWrap = "wrap";
+    const heatTitle = makeEl("span", "ft__on-surface lv-section-title", t("ledger.subscriptionHeatTitle"));
+    heatTitle.style.margin = "0";
+    const heatTotal = makeEl("span", "lv-caption");
+    heatTotal.append(makeEl("b", "lv-num", t("ledger.subscriptionHeatTotal").replace("${amount}", formatAmount(heat.total))));
+    heatHead.append(heatTitle, heatTotal);
+
+    const strip = makeEl("div");
+    strip.setAttribute("role", "list");
+    strip.setAttribute("aria-label", t("ledger.subscriptionHeatTitle"));
+    strip.style.display = "grid";
+    strip.style.gridTemplateColumns = "repeat(12,minmax(0,1fr))";
+    strip.style.gap = "4px";
+    strip.style.alignItems = "end";
+
+    for (const cell of heat.cells) {
+        const cellEl = makeEl("div");
+        cellEl.setAttribute("role", "listitem");
+        const amountText = cell.amount > 0 ? `¥${formatAmount(cell.amount)}` : "—";
+        const title = `${cell.month} · ¥${formatAmount(cell.amount)} · ${cell.count}${t("ledger.subscriptionItemUnit")}`;
+        cellEl.title = title;
+        cellEl.setAttribute("aria-label", title);
+        cellEl.setAttribute("data-month", cell.month);
+        cellEl.setAttribute("data-level", String(cell.intensity));
+        cellEl.style.display = "flex";
+        cellEl.style.flexDirection = "column";
+        cellEl.style.alignItems = "center";
+        cellEl.style.gap = "3px";
+        cellEl.style.minWidth = "0";
+
+        const bar = makeEl("span");
         const alpha = cell.intensity === 0 ? 0 : 0.14 + cell.intensity * 0.19;
-        const barBg = cell.intensity === 0 ? "var(--b3-theme-background)" : `rgba(239, 68, 68, ${alpha.toFixed(2)})`;
-        const barHeight = 10 + cell.intensity * 9;
-        const amountText = cell.amount > 0 ? `¥${esc(formatAmount(cell.amount))}` : "—";
-        const title = `${esc(cell.month)} · ¥${esc(formatAmount(cell.amount))} · ${cell.count}${esc(t("ledger.subscriptionItemUnit"))}`;
-        return `<div role="listitem" title="${title}" aria-label="${title}" data-month="${esc(cell.month)}" data-level="${cell.intensity}" style="display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;">
-<span style="display:block;width:100%;max-width:28px;height:${barHeight}px;border-radius:4px;background:${barBg};"></span>
-<span class="lv-caption" style="font-size:10px;line-height:1;">${cell.monthNumber}</span>
-<span class="lv-caption" style="font-size:9px;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${amountText}</span>
-</div>`;
-    }).join("");
-    heatSec.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
-<span class="ft__on-surface lv-section-title" style="margin:0;">${esc(t("ledger.subscriptionHeatTitle"))}</span>
-<span class="lv-caption"><b class="lv-num">${esc(t("ledger.subscriptionHeatTotal").replace("${amount}", formatAmount(heat.total)))}</b></span>
-</div>
-<div role="list" aria-label="${esc(t("ledger.subscriptionHeatTitle"))}" style="display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;align-items:end;">${cellHtml}</div>
-<div class="lv-caption" style="margin-top:6px;font-size:11px;">${esc(t("ledger.subscriptionHeatHint"))}</div>`;
+        bar.style.display = "block";
+        bar.style.width = "100%";
+        bar.style.maxWidth = "28px";
+        bar.style.height = `${10 + cell.intensity * 9}px`;
+        bar.style.borderRadius = "4px";
+        bar.style.background = cell.intensity === 0 ? "var(--b3-theme-background)" : `rgba(239, 68, 68, ${alpha.toFixed(2)})`;
+
+        const monthLabel = makeEl("span", "lv-caption", String(cell.monthNumber));
+        monthLabel.style.fontSize = "10px";
+        monthLabel.style.lineHeight = "1";
+        const amountLabel = makeEl("span", "lv-caption", amountText);
+        amountLabel.style.fontSize = "9px";
+        amountLabel.style.lineHeight = "1.2";
+        amountLabel.style.maxWidth = "100%";
+        amountLabel.style.overflow = "hidden";
+        amountLabel.style.textOverflow = "ellipsis";
+        amountLabel.style.whiteSpace = "nowrap";
+
+        cellEl.append(bar, monthLabel, amountLabel);
+        strip.appendChild(cellEl);
+    }
+
+    const heatHint = makeEl("div", "lv-caption", t("ledger.subscriptionHeatHint"));
+    heatHint.style.marginTop = "6px";
+    heatHint.style.fontSize = "11px";
+    heatSec.append(heatHead, strip, heatHint);
     body.appendChild(heatSec);
 
     if (stats.categoryBreakdown.length > 0) {
-        const sec = document.createElement("div");
-        sec.innerHTML = `<div class="ft__on-surface lv-section-title">${t("ledger.subscriptionCount").replace("${n}", String(stats.activeCount))}</div>`;
+        const sec = makeEl("div");
+        sec.append(makeEl("div", "ft__on-surface lv-section-title", t("ledger.subscriptionCount").replace("${n}", String(stats.activeCount))));
 
-        const list = document.createElement("div");
-        list.className = "fn__flex-column";
-
+        const list = makeEl("div", "fn__flex-column");
         for (const c of stats.categoryBreakdown) {
-            const item = document.createElement("div");
-            item.className = "lv-favor-person-row";
+            const item = makeEl("div", "lv-favor-person-row");
             const catLabel = t(`field.category.opt.${c.category}`) !== `field.category.opt.${c.category}` ? t(`field.category.opt.${c.category}`) : c.category;
-            item.innerHTML = `<span style="font-weight:500">${esc(catLabel)} <span class="lv-caption">(${c.count}${t("ledger.subscriptionItemUnit")})</span></span><span><b class="lv-num">¥${formatAmount(c.monthlyCost)}</b><span class="lv-caption">${t("ledger.subscriptionPerMonthShort")} (${t("ledger.subscriptionAnnualInline").replace("${amount}", formatAmount(c.annualCost))})</span></span>`;
+            const left = makeEl("span");
+            left.style.fontWeight = "500";
+            left.append(
+                makeEl("span", "", `${catLabel} `),
+                makeEl("span", "lv-caption", `(${c.count}${t("ledger.subscriptionItemUnit")})`),
+            );
+            const right = makeEl("span");
+            right.append(
+                makeEl("b", "lv-num", `¥${formatAmount(c.monthlyCost)}`),
+                makeEl("span", "lv-caption", `${t("ledger.subscriptionPerMonthShort")} (${t("ledger.subscriptionAnnualInline").replace("${amount}", formatAmount(c.annualCost))})`),
+            );
+            item.append(left, right);
             list.appendChild(item);
         }
         sec.appendChild(list);

@@ -33,10 +33,10 @@
     {
       "name": "settings-dr",
       "file": "home-settings-dr.js",
-      "bytes": 275874,
-      "gzipBytes": 75472,
-      "sha256": "3ee595a6f56390ac20f7fc1a136afe3392a8c74df0086f3f77edc11a6645a06e",
-      "rev": "2027.1.1-3ee595a6f563",
+      "bytes": 275603,
+      "gzipBytes": 75645,
+      "sha256": "ee06eab2296e1eb95221f71d5965a657c1db0636b6a9b3e15351d4011786cf95",
+      "rev": "2027.1.1-ee06eab2296e",
       "entry": "src/core/home-chunks/entries/settings-dr.ts"
     },
     {

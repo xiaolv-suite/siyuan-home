@@ -1,5 +1,8 @@
 <script lang="ts">
     import { formatUserKernelError } from "@/core/siyuan-transport";
+    import { Dialog } from "siyuan";
+    import { BUILT_IN_MODULES } from "@/core/modules";
+    import { showMessage } from "@/libs/notice";
     import type { HomePluginLike } from "@/types/plugin";
     import UiIcon from "@/ui/icon.svelte";
     let { plugin, t, onGoto, onCapture }: {
@@ -36,10 +39,17 @@
         kin: "users",
     };
 
-    // 推荐模块（C7b：按家庭构成预选）
-    const recommended = $derived<string[]>(
-        picked.flatMap((r) => (r === "child" && children > 0 ? ["parenting", "schooling", "allowance"] : r === "elder" ? ["social"] : [])),
-    );
+    // 推荐模块（T-P0-04 / R-管家-06）：严格只推 devStatus === "ready" 且角色匹配的模块；
+    // 有娃推 study-scores/study-homework；elder 当前无 ready 匹配则不推（绝不推骨架/规划模块）。
+    const recommended = $derived.by((): string[] => {
+        const wantsChild = picked.includes("child") && children > 0;
+        const wantsElder = picked.includes("elder");
+        return BUILT_IN_MODULES.filter((m) => {
+            if (m.devStatus !== "ready") return false;
+            const roles = m.suggestRoles ?? [];
+            return roles.some((role) => (role === "child" && wantsChild) || (role === "elder" && wantsElder));
+        }).map((m) => m.id);
+    });
 
     function toggle(role: string) {
         const nextPicked = picked.includes(role) ? picked.filter((r) => r !== role) : [...picked, role];
@@ -101,6 +111,41 @@
     // 保持 busy 锁直到建库流程实际结束，避免超时后再次点击并发建库。
     async function finishAndCapture() {
         await runOnboarding(Array.from(new Set(["self", ...picked])), recommended, true);
+    }
+    // R-管家-06：第二步 CSV 导入分流——先建好当前默认/推荐台账，再直达该台账的 CSV 映射导入弹窗。
+    async function finishAndImportCsv() {
+        await runOnboarding(Array.from(new Set(["self", ...picked])), recommended, false);
+        if (provisionError) return;
+        const enabled = plugin.settings.enabledModules ?? [];
+        const preferred = ["certs", "health", "assets-real", "medicine", "memberships", "vehicles", "house"];
+        const target = [...preferred, ...enabled]
+            .filter((id, idx, arr) => arr.indexOf(id) === idx)
+            .find((id) => enabled.includes(id) && !!plugin.settings.dbRefs?.[id]?.avId && !!plugin.schemaCatalog?.[id]?.columns?.length);
+        if (!target) {
+            showMessage(t("wiz.csvNoTarget"), 4000, "info");
+            return;
+        }
+        try {
+            const { dispatchLedgerModal } = await import("@/core/ledger-modals");
+            dispatchLedgerModal("csv-import", {
+                active: target,
+                ref: plugin.settings.dbRefs?.[target],
+                plugin,
+                t,
+                DialogCls: Dialog,
+                showMessageFn: (msg, timeout, type) =>
+                    showMessage(msg, timeout ?? 3000, type === "error" ? "error" : "info"),
+                renderLedgerAllFn: async () => ({ complete: true, rows: [] }),
+                cellTextFn: () => "",
+                onReload: async () => {
+                    try { await plugin.refreshHub?.([target], true); } catch { /* soft */ }
+                },
+            });
+            plugin.setActiveLedger(target);
+            onGoto?.("ledger");
+        } catch (e) {
+            showMessage(t("wiz.csvOpenFailed").replace("${msg}", formatUserKernelError(e)), 5000, "error");
+        }
     }
     function goToStep(next: number) {
         step = next;
@@ -190,11 +235,15 @@
                 <!-- N3（重估后方案 A）：向导不建成员实体，性别只读不写不问——完成页引导去成员页补（D23 生长带依赖） -->
                 <p class="lv-caption lv-wiz__note" role="note"><UiIcon name="info" size={13} /> {t("wiz.sexHint")}</p>
             {/if}
+            <p class="lv-caption lv-wiz__note" role="note"><UiIcon name="info" size={13} /> {t("wiz.importCsvHint")}</p>
             <div class="lv-wiz__actions lv-wiz__actions--split">
                 <button type="button" class="lv-btn" disabled={provisioning} onclick={() => goToStep(1)}><UiIcon name="back" size={12} /> <span>{t("wiz.back")}</span></button>
                 {#if provisionError}
                     <span class="lv-caption lv-wiz__error" role="alert"><UiIcon name="alert" size={13} /> {skipFailed ? `${t("wiz.skipFailed")}: ${provisionError}` : provisionError}</span>
                 {/if}
+                <button type="button" class="lv-btn" disabled={provisioning} onclick={finishAndImportCsv}>
+                    {t("wiz.importCsv")}
+                </button>
                 <button type="button" class="lv-btn primary" disabled={provisioning}
                     title={t("wiz.finishCta")} onclick={finishAndCapture}>
                     {provisioning ? t("wiz.provisioningShort") : t("wiz.finishAndCapture")}

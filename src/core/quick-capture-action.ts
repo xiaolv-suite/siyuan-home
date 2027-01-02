@@ -4,10 +4,28 @@ import { addDetachedRow, newSiYuanId, setCellResilient, RowIdentityPendingError 
 
 export interface ExecuteCaptureToOptions {
     plugin: any;
-    moduleId: "bookmarks" | "address" | "snippets";
+    /** 目标台账模块 ID（不再限定旧书签/地址/摘录三选一） */
+    moduleId: string;
     text: string;
     captureDedupe: Map<string, number>;
     t: (k: string) => string;
+}
+
+/** legacy 摘录类模块的固定落点列；其他模块按 schema 自动选择首个 url/文本列 */
+const LEGACY_TARGET_COLUMNS: Record<string, { key: string; type: "url" | "text" }> = {
+    bookmarks: { key: "url", type: "url" },
+    address: { key: "address_full", type: "text" },
+    snippets: { key: "content", type: "text" },
+};
+
+function resolveCaptureTarget(plugin: any, moduleId: string): { key: string; type: "url" | "text" } {
+    const legacy = LEGACY_TARGET_COLUMNS[moduleId];
+    if (legacy) return legacy;
+    const cols: any[] = plugin?.schemaCatalog?.[moduleId]?.columns ?? [];
+    const col = cols.find((c) => c?.type === "url")
+        ?? cols.find((c) => c?.type === "text" && c?.key !== "name")
+        ?? cols.find((c) => c?.type === "text");
+    return { key: col?.key ?? "content", type: col?.type === "url" ? "url" : "text" };
 }
 
 /**
@@ -44,9 +62,8 @@ export async function executeCaptureTo(options: ExecuteCaptureToOptions): Promis
         await plugin.ensureCoreLedgers();
         const ref = plugin.settings.dbRefs[moduleId];
         if (!ref?.avId || !ref.columns) throw new Error("ledger not provisioned");
-        const targetColKey = moduleId === "bookmarks" ? "url"
-            : moduleId === "address" ? "address_full"
-            : "content";
+        const target = resolveCaptureTarget(plugin, moduleId);
+        const targetColKey = target.key;
         const targetCol = ref.columns[targetColKey];
         // 目标列缺失时必须在建行前失败，避免留下无法写入正文的空行并误报成功。
         if (!targetCol) throw new Error(`target column unavailable: ${moduleId}`);
@@ -61,7 +78,7 @@ export async function executeCaptureTo(options: ExecuteCaptureToOptions): Promis
             avID: ref.avId,
             keyID: targetCol,
             itemID,
-            value: moduleId === "bookmarks"
+            value: target.type === "url"
                 ? { type: "url", url: { content: normalizedText } }
                 : { type: "text", text: { content: normalizedText } },
             plugin,

@@ -99,7 +99,7 @@ export async function openLocationIndexDialog(opts: LocationDialogOptions): Prom
         title: t("ledger.locTitle"),
         content: `<div class="b3-dialog__content lv-dialog-scroll-body" id="lv-loc-body">${modalWarningHtml(readWarning ? [readWarning] : [])}
   <div>
-    <input class="b3-text-field fn__block" id="lv-loc-search" placeholder="${t("ledger.locSearchPlaceholder")}" />
+    <input class="b3-text-field fn__block" id="lv-loc-search" aria-label="${t("ledger.locSearchPlaceholder")}" placeholder="${t("ledger.locSearchPlaceholder")}" />
   </div>
   <div id="lv-loc-results" class="lv-ecard-list"></div>
 </div>

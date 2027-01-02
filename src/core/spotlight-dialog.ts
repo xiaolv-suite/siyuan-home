@@ -97,6 +97,7 @@ export async function openSpotlightDialog(options: SpotlightDialogOptions): Prom
                 <div class="lv-spotlight-input-wrap">
                     <span class="lv-spotlight-icon">${uiIcon("search", "", 16)}</span>
                     <input class="b3-text-field lv-spotlight-input" id="lv-spotlight-input"
+                        aria-label="${t("spotlight.placeholder") || "输入生活记录、物品、证件、存放位置或备注..."}"
                         placeholder="${t("spotlight.placeholder") || "输入生活记录、物品、证件、存放位置或备注..."}" />
                     <button type="button" class="lv-iconbtn lv-spotlight-close-btn" id="lv-spotlight-close" aria-label="${t("close") || "关闭"}" title="${t("close") || "关闭"}">✕</button>
                 </div>

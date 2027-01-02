@@ -3276,5 +3276,11 @@
   "wiz.provisionProgress": "Setting up (${done}/${total})",
   "wiz.provisionCancel": "Cancel setup",
   "wiz.provisionCancelled": "Setup cancelled — you can try again.",
-  "ledger.importPartialSummary": "Batch import partially succeeded: ${ok} complete, ${partial} partial, ${pending} pending, ${failed} failed, ${skip} skipped"
+  "ledger.importPartialSummary": "Batch import partially succeeded: ${ok} complete, ${partial} partial, ${pending} pending, ${failed} failed, ${skip} skipped",
+  "capture.memoSaved": "Saved to your reminder inbox. You can move it to a ledger anytime.",
+  "capture.triageAction": "Move to ledger",
+  "wiz.importCsv": "Import existing data from CSV",
+  "wiz.importCsvHint": "Already have a spreadsheet or backup? Create the default ledgers first and import your CSV directly, or finish setup and import later from a ledger page.",
+  "wiz.csvNoTarget": "No ledger is ready for CSV import yet. Please finish setup and try again.",
+  "wiz.csvOpenFailed": "Failed to open CSV import: ${msg}"
 }

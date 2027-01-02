@@ -19,7 +19,7 @@ export const BUILT_IN_MODULES: HomeModule[] = [
     { id: "assets-real",  group: "assets", defaultEnabled: true,  devStatus: "ready" },
     { id: "assets-virtual", group: "assets", defaultEnabled: false, devStatus: "planned" },
     { id: "shopping",     group: "assets", defaultEnabled: false, devStatus: "skeleton" },
-    { id: "memberships",  group: "assets", defaultEnabled: false, devStatus: "ready" },
+    { id: "memberships",  group: "assets", defaultEnabled: true,  devStatus: "ready" },
     { id: "contracts",    group: "assets", defaultEnabled: false, devStatus: "skeleton" },
     // ── 生活服务 ──
     { id: "medicine",     group: "living", defaultEnabled: true,  devStatus: "ready" },

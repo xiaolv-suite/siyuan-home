@@ -21,7 +21,7 @@ const mk = (tag: string, cls = "", text = "") => {
     return el;
 };
 
-const esc = (s: string) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+import { escapeHtml as esc } from "./modal-shell";
 
 export interface RenderHouseWarrantySectionOptions {
     body: HTMLElement;

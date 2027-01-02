@@ -161,7 +161,7 @@ describe("T-P0-12 home 实体文档 / 迁移写出链路", () => {
         });
         expect(out).not.toContain("<img");
         expect(out).not.toContain("{{//!js");
-        expect(out).toContain("`//!js fetch");
+        expect(out).not.toContain("{{");
         expect(out).toContain("> 2027-01-02 ");
     });
 });

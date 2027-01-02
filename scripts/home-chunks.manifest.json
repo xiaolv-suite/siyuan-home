@@ -47,6 +47,24 @@
       "sha256": "71010133b9666bcf3875d6ef0b4a70f79bdb4e0e8ca3f545e76f6f219e2e8ece",
       "rev": "2027.1.1-71010133b966",
       "entry": "src/core/home-chunks/entries/quick-flow.ts"
+    },
+    {
+      "name": "sandbox",
+      "file": "home-sandbox.js",
+      "bytes": 16141,
+      "gzipBytes": 5298,
+      "sha256": "0d21d317b4cda22083974522094f668741789c86c3734c65c4b02752cf1231c3",
+      "rev": "2027.1.1-0d21d317b4cd",
+      "entry": "src/core/home-chunks/entries/sandbox.ts"
+    },
+    {
+      "name": "diary-footprint",
+      "file": "home-diary-footprint.js",
+      "bytes": 13304,
+      "gzipBytes": 4869,
+      "sha256": "5ccb0d72d23f0ff704983b17d324589caa4a3a3dd65648108ccec36aa1e2f97d",
+      "rev": "2027.1.1-5ccb0d72d23f",
+      "entry": "src/core/home-chunks/entries/diary-footprint.ts"
     }
   ]
 }

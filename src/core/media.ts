@@ -8,8 +8,7 @@ import type { AvRow } from "@/core/siyuan";
 import { rowCellString } from "@/core/avcell";
 import { uiIcon } from "@/ui/icons";
 import { bindDialogA11y } from "./dialog-a11y";
-
-const esc = (s: string) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+import { escapeHtml as esc } from "./modal-shell";
 
 export type MediaCategory = "movie" | "tv" | "variety" | "book" | "comic" | "novel";
 export type MediaStatus = "wishlist" | "consuming" | "done" | "dropped";

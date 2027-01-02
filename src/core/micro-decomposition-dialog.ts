@@ -15,6 +15,7 @@ import {
 } from "./micro-decomposition";
 import { resolveHomeAiDestinationInfo } from "./ai-nlp";
 import { privacySafeReminderTitle } from "./health-privacy";
+import { escapeHtml as esc } from "./modal-shell";
 
 function tr(t: ((k: string) => string) | undefined, key: string, fallback: string): string {
     try {
@@ -33,8 +34,6 @@ export interface OpenMicroDecompositionDialogOptions {
     showMessageFn?: (msg: string, time?: number, type?: string) => void;
     onSuccess?: () => void;
 }
-
-const esc = (s: string) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 export function openMicroDecompositionDialog(options: OpenMicroDecompositionDialogOptions): any {
     const { plugin, reminder, t, DialogCls = Dialog, showMessageFn = (msg, time, type) => plugin.showMessage?.(msg, time, type), onSuccess } = options;

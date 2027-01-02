@@ -44,7 +44,7 @@ import { clearHomeBridgeCallerProof, initHomeBridgeCallerProof } from "@/core/br
 import { isWithinSelfWriteWindow } from "@/core/self-write-guard";
 import { registerHomeEnwire } from "@/core/encrypted-notebook";
 import { disposeStudyExamBridge } from "@/core/study/study-exam-bridge";
-import { configureHomeChunks, disposeHomeChunks, tryLoadHomeChunk } from "@/core/home-chunks/loader";
+import { configureHomeChunks, loadHomeChunk, disposeHomeChunks, tryLoadHomeChunk } from "@/core/home-chunks/loader";
 import { disposeWave4CanaryShim, initWave4CanaryShim } from "@/libs/wave4-canary-shim";
 
 /**
@@ -191,6 +191,7 @@ export default class LvHomePlugin extends Plugin {
         initSyncSafeSaves(this);
         resumeShardOutboxPersistence();
         configureHomeChunks({ pluginId: this.name });
+        if (typeof document !== "undefined") void loadHomeChunk("diary-footprint").catch(() => {});
         // 启动接入不阻塞 onload：有 runtime 共享、缺失/异常静默降级。
         const pluginVersion = typeof __PLUGIN_VERSION__ !== "undefined" ? __PLUGIN_VERSION__ : undefined;
         void initWave4CanaryShim({

@@ -96,6 +96,8 @@
       "home-study.js",
       "home-settings-dr.js",
       "home-quick-flow.js",
+      "home-sandbox.js",
+      "home-diary-footprint.js",
       "lv-kit-ai-hub.js",
       "lv-kit-ba-store.js",
       "lv-kit-compass.js",

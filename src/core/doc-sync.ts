@@ -664,7 +664,7 @@ function escapeMemoMarkdownText(raw: unknown): string {
 
 function sanitizeMemoTag(raw: unknown): string {
     return String(raw ?? "")
-        .replace(/[\r\n\\*{}\[\]`]/g, "")
+        .replace(/[\r\n\\*{}<>\[\]`]/g, "")
         .trim()
         .replace(/\s+/g, "_");
 }
@@ -856,7 +856,7 @@ export function formatActiveMemosMarkdown(
         const cyc = m.cycleDays ? ` · 🔁 每 ${Number(m.cycleDays)} 天` : "";
         const amt = typeof m.amount === "number" && m.amount > 0 ? ` · 💰 ¥${Number(m.amount)}` : "";
         const memoBlockId = blockIdFor(`memo:${m.id}`);
-        return `- [ ] **${safeTitle}** · 到期 \`${safeDue}\`${amt}${pri}${cat}${cyc} ${formatIalLine({ id: memoBlockId, "custom-lvhome-memo": String(m.id ?? "").replace(/\{\{/g, "{\u200B{") })}`;
+        return `- [ ] **${safeTitle}** · 到期 \`${safeDue}\`${amt}${pri}${cat}${cyc} ${formatIalLine({ id: memoBlockId, "custom-lvhome-memo": String(m.id ?? "").split("{{").join("{\u200B{") })}`;
     });
     const h2Id = blockIdFor("h2:pending-memos");
     return `${intro}\n\n## 📌 活跃待办与周期备忘（${active.length} 项）\n${formatIalLine({ id: h2Id, "custom-lvhome": "1" })}\n\n${lines.join("\n")}`;

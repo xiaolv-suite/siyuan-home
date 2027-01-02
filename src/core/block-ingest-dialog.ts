@@ -11,15 +11,7 @@ import { extractBlockId, parseBlockToLedgerRow, formatBlockIngestSnippet } from 
 import { bindDialogA11y } from "./dialog-a11y";
 import { setCellResilient } from "./siyuan";
 import { uiIcon } from "@/ui/icons";
-
-function escapeHtml(str: string): string {
-    return str
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#039;");
-}
+import { escapeHtml } from "./modal-shell";
 
 export interface BlockIngestDialogOptions {
     t: (k: string) => string;

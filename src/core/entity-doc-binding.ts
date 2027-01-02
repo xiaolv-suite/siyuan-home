@@ -36,7 +36,7 @@ import { SCHEMA_CATALOG } from "./schema-catalog";
 import { getModuleCategoryFolder, MODULE_TITLE_ALIASES } from "./provision-common";
 import { AMOUNT_KEYS, formatAmount, optLabel } from "./format";
 import { redactSummaryFieldsForGuest, redactTextForGuest } from "./guest-redaction";
-import { guardText as sanitizeImportedText, sanitizeEmbedSqlParam } from "./text-guard";
+import { guardText, guardMarkdown, sanitizeEmbedSqlParam } from "./text-guard";
 import type { DbRef } from "@/types";
 import type { LogKind, RowLog } from "./rowlog";
 
@@ -327,28 +327,24 @@ export function buildEntitySummarySectionMarkdown(options: {
     const modLabel = modRaw && modRaw !== `module.${moduleId}`
         ? modRaw
         : (MODULE_TITLE_ALIASES[moduleId]?.[0] ?? moduleId);
-        const safeTitle = sanitizeImportedText(redactTextForGuest(title, guestModeActive));
-    const lines: string[] = [
-        SUMMARY_START,
-        `> 🏠 **${sanitizeImportedText(modLabel)}档案 · ${safeTitle}**（受控摘要区 · 随台账更新自动同步，请勿手工修改本区块）`,
+    const safeTitle = redactTextForGuest(title, guestModeActive);
+    const body: string[] = [
+        `> 🏠 **${modLabel}档案 · ${safeTitle}**（受控摘要区 · 随台账更新自动同步，请勿手工修改本区块）`,
         "",
     ];
     const entries = row
         ? formatSummaryEntriesFromRow({ moduleId, row, columns, t, members, guestModeActive })
         : [];
     if (entries.length > 0) {
-        lines.push("| 字段 | 内容 |");
-        lines.push("| --- | --- |");
+        body.push("| 字段 | 内容 |");
+        body.push("| --- | --- |");
         for (const e of entries) {
-            const safeLabel = sanitizeImportedText(e.label).replace(/\|/g, "\\|");
-            const safeValue = sanitizeImportedText(e.value).replace(/\|/g, "\\|");
-            lines.push(`| ${safeLabel} | ${safeValue} |`);
+            body.push(`| ${e.label.replace(/\|/g, "\\|")} | ${e.value.replace(/\|/g, "\\|")} |`);
         }
     } else {
-        lines.push(`- 名称：${safeTitle}`);
+        body.push(`- 名称：${safeTitle}`);
     }
-    lines.push(SUMMARY_END);
-    return lines.join("\n");
+    return [SUMMARY_START, guardMarkdown(body.join("\n")), SUMMARY_END].join("\n");
 }
 
 function formatRowLogEntryLine(kind: LogKind, entry: Record<string, unknown>, guestModeActive = false): string {
@@ -360,14 +356,13 @@ function formatRowLogEntryLine(kind: LogKind, entry: Record<string, unknown>, gu
         const valStr = guestModeActive && (k === "amount" || k === "totalCost" || k === "value" || k === "price" || k === "unitPrice")
             ? "***"
             : redactTextForGuest(String(v), guestModeActive);
-        summaryParts.push(`${sanitizeImportedText(k)}: ${sanitizeImportedText(valStr)}`);
+        summaryParts.push(`${k}: ${valStr}`);
     }
-    return `- \`${sanitizeImportedText(date)}\` [${sanitizeImportedText(kind)}] ${summaryParts.join(" · ") || "已记录"}`;
+    return `- \`${date}\` [${kind}] ${summaryParts.join(" · ") || "已记录"}`;
 }
 
 export function buildEntityRowLogsSectionMarkdown(log?: RowLog | null, guestModeActive = false): string {
     const lines: string[] = [
-        ROWLOGS_START,
         "## 📋 变更与流水记录",
         "",
     ];
@@ -390,8 +385,7 @@ export function buildEntityRowLogsSectionMarkdown(log?: RowLog | null, guestMode
     } else {
         lines.push(...entries);
     }
-    lines.push(ROWLOGS_END);
-    return lines.join("\n");
+    return [ROWLOGS_START, guardMarkdown(lines.join("\n")), ROWLOGS_END].join("\n");
 }
 
 export function buildEntityDocMarkdown(options: {
@@ -420,7 +414,7 @@ export function buildEntityDocMarkdown(options: {
         members,
         guestModeActive = false,
     } = options;
-    const safeTitle = sanitizeImportedText(redactTextForGuest(title, guestModeActive)) || "未命名档案";
+    const safeTitle = guardText(redactTextForGuest(title, guestModeActive)) || "未命名档案";
     const summaryBody = buildEntitySummarySectionMarkdown({
         moduleId,
         title: safeTitle,

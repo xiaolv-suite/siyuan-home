@@ -82,14 +82,15 @@ import { sendWebhook as __v302 } from "@/core/webhook";
 import { getContactsBridge as __v303, openContactPicker as __v304 } from "@/libs/contact-picker";
 import { isHostReadOnly as __v305 } from "@/libs/core/lv-host-readonly";
 import { isImeComposing as __v306 } from "@/libs/core/lv-ime";
-import { safeCopyText as __v307 } from "@/libs/core/lv-window-bus";
-import { confirm as __v308 } from "@/libs/dialog";
-import { readExamMockScores as __v309 } from "@/libs/ecosystem-bridge-kit";
-import { withPreMigrationSnapshot as __v310 } from "@/libs/lv-en-wire";
-import { findTodayDailyNoteProbe as __v311, lvSnapshotVault as __v312, lvSurfaceStack as __v313 } from "@/libs/lv-notice-kit";
-import { homeNotify as __v314, lvBackup as __v315, lvEcosystem as __v316, lvLaunchpad as __v317, lvNotify as __v318, lvSurfaceStack as __v319, lvTicker as __v320, showMessage as __v321 } from "@/libs/notice";
-import { panelSession as __v322 } from "@/panels/panel-session";
-import { SIYUAN_NATIVE_ICON_MAP as __v323, UI_ICON_PATHS as __v324, uiIcon as __v325 } from "@/ui/icons";
+import { peekSharedSlot as __v307, readLegacyOrSlot as __v308, writeSharedSlot as __v309 } from "@/libs/core/lv-shared-slots";
+import { safeCopyText as __v310 } from "@/libs/core/lv-window-bus";
+import { confirm as __v311 } from "@/libs/dialog";
+import { readExamMockScores as __v312 } from "@/libs/ecosystem-bridge-kit";
+import { withPreMigrationSnapshot as __v313 } from "@/libs/lv-en-wire";
+import { findTodayDailyNoteProbe as __v314, lvSnapshotVault as __v315, lvSurfaceStack as __v316 } from "@/libs/lv-notice-kit";
+import { homeNotify as __v317, lvBackup as __v318, lvEcosystem as __v319, lvLaunchpad as __v320, lvNotify as __v321, lvSurfaceStack as __v322, lvTicker as __v323, showMessage as __v324 } from "@/libs/notice";
+import { panelSession as __v325 } from "@/panels/panel-session";
+import { SIYUAN_NATIVE_ICON_MAP as __v326, UI_ICON_PATHS as __v327, uiIcon as __v328 } from "@/ui/icons";
 
 const MODULES: Record<string, Record<string, unknown>> = {
     "__LVH_pkg_siyuan": { "Dialog": __v0, "fetchSyncPost": __v1 },
@@ -172,14 +173,15 @@ const MODULES: Record<string, Record<string, unknown>> = {
     "__LVH_src_libs_contact_picker": { "getContactsBridge": __v303, "openContactPicker": __v304 },
     "__LVH_src_libs_core_lv_host_readonly": { "isHostReadOnly": __v305 },
     "__LVH_src_libs_core_lv_ime": { "isImeComposing": __v306 },
-    "__LVH_src_libs_core_lv_window_bus": { "safeCopyText": __v307 },
-    "__LVH_src_libs_dialog": { "confirm": __v308 },
-    "__LVH_src_libs_ecosystem_bridge_kit": { "readExamMockScores": __v309 },
-    "__LVH_src_libs_lv_en_wire": { "withPreMigrationSnapshot": __v310 },
-    "__LVH_src_libs_lv_notice_kit": { "findTodayDailyNoteProbe": __v311, "lvSnapshotVault": __v312, "lvSurfaceStack": __v313 },
-    "__LVH_src_libs_notice": { "homeNotify": __v314, "lvBackup": __v315, "lvEcosystem": __v316, "lvLaunchpad": __v317, "lvNotify": __v318, "lvSurfaceStack": __v319, "lvTicker": __v320, "showMessage": __v321 },
-    "__LVH_src_panels_panel_session": { "panelSession": __v322 },
-    "__LVH_src_ui_icons": { "SIYUAN_NATIVE_ICON_MAP": __v323, "UI_ICON_PATHS": __v324, "uiIcon": __v325 },
+    "__LVH_src_libs_core_lv_shared_slots": { "peekSharedSlot": __v307, "readLegacyOrSlot": __v308, "writeSharedSlot": __v309 },
+    "__LVH_src_libs_core_lv_window_bus": { "safeCopyText": __v310 },
+    "__LVH_src_libs_dialog": { "confirm": __v311 },
+    "__LVH_src_libs_ecosystem_bridge_kit": { "readExamMockScores": __v312 },
+    "__LVH_src_libs_lv_en_wire": { "withPreMigrationSnapshot": __v313 },
+    "__LVH_src_libs_lv_notice_kit": { "findTodayDailyNoteProbe": __v314, "lvSnapshotVault": __v315, "lvSurfaceStack": __v316 },
+    "__LVH_src_libs_notice": { "homeNotify": __v317, "lvBackup": __v318, "lvEcosystem": __v319, "lvLaunchpad": __v320, "lvNotify": __v321, "lvSurfaceStack": __v322, "lvTicker": __v323, "showMessage": __v324 },
+    "__LVH_src_panels_panel_session": { "panelSession": __v325 },
+    "__LVH_src_ui_icons": { "SIYUAN_NATIVE_ICON_MAP": __v326, "UI_ICON_PATHS": __v327, "uiIcon": __v328 },
 };
 
 export function installHomeChunkHost(target?: unknown): void {

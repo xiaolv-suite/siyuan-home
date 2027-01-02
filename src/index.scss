@@ -10,6 +10,7 @@
 .b3-dialog--lvmobile,
 .lv-energy-dialog {
     @include design-system.light-surfaces;
+    --lvf: var(--b3-font-size, 16px);
     --b3-theme-background: var(--lv-canvas);
     --b3-theme-surface: var(--lv-surface);
     --b3-theme-surface-light: var(--lv-surface-2);
@@ -935,8 +936,7 @@
 }
 
 :root[data-theme-mode="light"] :is(.lv-home-dialog, .lv-home-detail-dialog, .b3-dialog--lvmobile) {
-    @include design-system.light-surfaces;
-    // 原生 Dialog 和内联统计块仍消费 b3 表面变量；别名限定在当前插件弹窗。
+    // 原生 Dialog 和内联统计块仍消费 b3 表面变量；token 由上方全局组提供。
     --b3-theme-background: var(--lv-surface);
     --b3-theme-background-light: var(--lv-surface);
     --b3-theme-surface: var(--lv-surface);
@@ -1851,9 +1851,10 @@ body.lv-home-sheet-open .lv-mobile-bottom-nav {
 /* topic#75 第一批：手机端尺度 token（仅移动宿主作用域）。 */
 .lv-mobile-host,
 .b3-dialog--lvmobile {
-    --lv-m-text-body: 14.5px;
-    --lv-m-text-meta: 12.5px;
-    --lv-m-text-title: 17px;
+    --lvf: var(--b3-font-size, 16px);
+    --lv-m-text-body: calc(var(--lvf) * .90625);
+    --lv-m-text-meta: calc(var(--lvf) * .78125);
+    --lv-m-text-title: calc(var(--lvf) * 1.0625);
     --lv-m-control: 44px;
 }
 

@@ -7,6 +7,7 @@
  * （`supported=false`、`notify()` 返回 false），绝不抛错阻塞调用方。
  *
  * 纯 TS、可注入通道/存储/事件目标用于单测。
+ * T-P0-01 同步承载 DOM 安全原语：safeCopyText(text, doc?) 与 resolvePortalRoot(anchorEl)。
  */
 
 export interface LvBroadcastChannelLike {
@@ -211,6 +212,53 @@ export function createWindowInvalidationBus(options: LvWindowInvalidationBusOpti
         notify,
         dispose,
     };
+}
+
+/* ===== T-P0-01 DOM 安全原语：safeCopyText（≤40 行）与 resolvePortalRoot ===== */
+
+/**
+ * 全生态统一剪贴板复制原语：优先 navigator.clipboard（HTTPS/安全上下文）；
+ * 非 HTTPS 局域网/NAS 不可用或权限拒绝时优雅降级 textarea + document.execCommand("copy")。
+ */
+export async function safeCopyText(text: string, doc?: Document | null): Promise<boolean> {
+    const value = String(text ?? "");
+    const ownerDoc = doc !== undefined ? doc : (typeof document !== "undefined" ? document : null);
+    const nav = ownerDoc?.defaultView?.navigator ?? (typeof navigator !== "undefined" ? navigator : null);
+    const clipboard = nav?.clipboard;
+    if (clipboard && typeof clipboard.writeText === "function") {
+        try {
+            await clipboard.writeText(value);
+            return true;
+        } catch { /* 非安全上下文 / 权限拒绝 → 降级 */ }
+    }
+    if (!ownerDoc || typeof ownerDoc.createElement !== "function" || typeof ownerDoc.execCommand !== "function") return false;
+    const host = ownerDoc.body ?? ownerDoc.documentElement;
+    if (!host || typeof host.appendChild !== "function") return false;
+    let area: HTMLTextAreaElement | null = null;
+    try {
+        area = ownerDoc.createElement("textarea");
+        area.value = value;
+        area.setAttribute("readonly", "");
+        area.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0";
+        host.appendChild(area);
+        area.focus?.();
+        area.select?.();
+        area.setSelectionRange?.(0, value.length);
+        return ownerDoc.execCommand("copy") === true;
+    } catch {
+        return false;
+    } finally {
+        try { area?.parentNode?.removeChild(area); } catch { /* ignore */ }
+    }
+}
+
+export interface LvPortalAnchorLike {
+    ownerDocument?: { body?: HTMLElement | null } | null;
+}
+
+/** 副窗 Portal 挂载根：严格返回 anchorEl?.ownerDocument?.body ?? document.body（缺省回退主窗）。 */
+export function resolvePortalRoot(anchorEl?: LvPortalAnchorLike | null): HTMLElement {
+    return (anchorEl?.ownerDocument?.body ?? document.body) as HTMLElement;
 }
 
 export const createLvWindowInvalidationBus = createWindowInvalidationBus;

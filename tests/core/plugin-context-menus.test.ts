@@ -85,13 +85,14 @@ describe("plugin-context-menus (思源右键菜单与原生事件桥接器)", ()
         const [entry] = added;
         expect(entry.type).toBe("submenu");
         expect(entry.label).toBe("🏠 小驴管家");
-        expect(entry.submenu).toHaveLength(3);
-        expect(entry.submenu.map((c: any) => c.label)).toEqual(["存为摘录", "存为地址", "存为书签"]);
+        // T-P2-05：snippets 已退场并归属小驴常用，右键菜单不再暴露便签写入入口
+        expect(entry.submenu).toHaveLength(2);
+        expect(entry.submenu.map((c: any) => c.label)).toEqual(["存为地址", "存为书签"]);
         for (const child of entry.submenu) {
             expect(child.submenu).toBeUndefined();
         }
         entry.submenu[0].click();
-        expect(captureTo).toHaveBeenCalledWith("snippets", "本块正文");
+        expect(captureTo).toHaveBeenCalledWith("address", "本块正文");
     });
 
     it("siyuan URL scheme 事件分发与屏幕跳转路由", () => {

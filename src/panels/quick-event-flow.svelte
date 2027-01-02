@@ -21,7 +21,6 @@
         saveQuickVitalRecord,
         saveQuickChoreRecord,
         saveQuickShoppingRecord,
-        saveQuickSnippetRecord,
     } from "@/core/quick-event-saver";
     import UiIcon from "@/ui/icon.svelte";
     import { memberChips } from "@/core/members";
@@ -44,21 +43,20 @@
         onSwitchToLedger?: (moduleId: string, returnSubAction?: string) => void;
     } = $props();
 
-    type EventSubAction = "fuel" | "vital" | "chore" | "shopping" | "snippet";
-    const subActions: EventSubAction[] = ["fuel", "vital", "chore", "shopping", "snippet"];
+    type EventSubAction = "fuel" | "vital" | "chore" | "shopping";
+    // T-P2-05：snippets 已退场（唯一归属小驴常用），快速事件流不再提供便签写入入口
+    const subActions: EventSubAction[] = ["fuel", "vital", "chore", "shopping"];
     const subActionLabel: Record<EventSubAction, string> = {
         fuel: "capture.actFuel",
         vital: "capture.actVital",
         chore: "capture.actChore",
         shopping: "capture.actShopping",
-        snippet: "capture.actSnippet",
     };
     const subTargetModule: Record<EventSubAction, string> = {
         fuel: "vehicles",
         vital: "health",
         chore: "chores",
         shopping: "shopping",
-        snippet: "snippets",
     };
     let eventSub = $state<EventSubAction>("fuel");
 
@@ -257,23 +255,9 @@
     let draftShoppingMemberId = $state("");
     let prefilledMemberName = $state("");
 
-    // 常用流水：随手便签（可选关联车辆台账对象）
-    let quickSnippetText = $state("");
-    let quickSnippetTag = $state(qDefs.snippetTag || "#备忘");
-    let quickSnippetTarget = $state("");
-
-    const SNIPPET_TAG_SUGGESTIONS = ["#备忘", "#待办", "#灵感", "#记账", "#家庭", "#日常"];
-
     const onEnter = (fn: () => void) => (e: KeyboardEvent) => {
         if (e.key === "Enter" && !isImeComposing(e)) void fn();
     };
-
-    function appendSnippetTag(tag: string) {
-        quickSnippetTag = tag;
-        if (!quickSnippetText.includes(tag)) {
-            quickSnippetText = quickSnippetText.trim() ? `${quickSnippetText.trim()} ${tag}` : tag;
-        }
-    }
 
     const onSaveErr = (e: unknown) => { saveError = formatUserKernelError(e); saving = false; };
     function onEventSaved(mod: string, nextLogs: any, clearFn: () => void, continueAfter = false) {
@@ -424,40 +408,6 @@
         }
     }
 
-    async function submitQuickSnippet(continueAfter = false) {
-        if (saving) return;
-        const text = quickSnippetText.trim();
-        if (!text) {
-            saveError = t("form.required");
-            return;
-        }
-        saving = true;
-        saveError = "";
-        try {
-            const targetVehicle = quickSnippetTarget
-                ? vehiclesList.find((v) => v.itemID === quickSnippetTarget)
-                : undefined;
-            const targetVehicleLabel = targetVehicle
-                ? `${targetVehicle.name}${targetVehicle.plate ? ` (${targetVehicle.plate})` : ""}`
-                : undefined;
-            const nextLogs = await saveQuickSnippetRecord({
-                plugin,
-                date: eventDate,
-                time: eventTime,
-                text,
-                tag: quickSnippetTag,
-                linkedVehicleId: targetVehicle?.itemID,
-                linkedVehicleName: targetVehicleLabel,
-            });
-            onEventSaved(targetVehicle ? "vehicles" : "snippets", nextLogs, () => {
-                quickSnippetText = "";
-                quickSnippetTarget = "";
-            }, continueAfter);
-        } catch (e) {
-            onSaveErr(e);
-        }
-    }
-
     async function loadQuickEventContext() {
         const vRef = plugin.settings.dbRefs?.vehicles;
         if (vRef?.avId && vRef.columns?.name) {
@@ -513,7 +463,6 @@
         else if (eventSub === "vital") void submitQuickVital(continueAfter);
         else if (eventSub === "chore") void submitQuickChore(continueAfter);
         else if (eventSub === "shopping") void submitQuickShopping(continueAfter);
-        else if (eventSub === "snippet") void submitQuickSnippet(continueAfter);
     }
 
     export function selectSubAction(sub: string) {
@@ -537,8 +486,6 @@
             if (draft.title) quickShopName = draft.title;
             if (validAmt !== undefined) quickShopPrice = validAmt;
             draftShoppingMemberId = draft.memberId || "";
-        } else if (eventSub === "snippet") {
-            if (draft.title) quickSnippetText = draft.title;
         }
         // HM-UX-07：首页成员筛选带入草稿时，健康体征/家务/购物记录自动归属该成员并提示
         if (draft.memberId) {
@@ -961,41 +908,6 @@
                 <option value="other_sh">{t("field.category.opt.other_sh")}</option>
             </select>
         </div>
-    {:else if eventSub === "snippet"}
-        <div class="lv-frow lv-col-stretch">
-            <label for="lv-snip-text">{t("capture.actSnippet")} *</label>
-            <textarea id="lv-snip-text" class="b3-text-field" rows="3" placeholder={t("capture.phSnippet")} bind:value={quickSnippetText} disabled={saving} onkeydown={(e: KeyboardEvent) => { if (isImeComposing(e)) return; if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void submitQuickSnippet(); } }}></textarea>
-        </div>
-        <div class="lv-frow">
-            <span class="lv-frow-label">{t("capture.snippetTag")}</span>
-            <div class="lv-pill-chips">
-                {#each SNIPPET_TAG_SUGGESTIONS as tag (tag)}
-                    <button
-                        type="button"
-                        class="b3-chip lv-pill-chip"
-                        class:b3-chip--primary={quickSnippetTag === tag}
-                        class:b3-chip--secondary={quickSnippetTag !== tag}
-                        onclick={() => appendSnippetTag(tag)}
-                        disabled={saving}
-                    >
-                        {tag}
-                    </button>
-                {/each}
-            </div>
-        </div>
-        {#if vehiclesList.length > 0}
-            <div class="lv-frow">
-                <label for="lv-snip-target">{t("capture.linkLedgerTarget")}</label>
-                <select id="lv-snip-target" class="b3-select" bind:value={quickSnippetTarget} disabled={saving}>
-                    <option value="">{t("capture.linkTargetNone")}</option>
-                    <optgroup label={t("module.vehicles")}>
-                        {#each vehiclesList as v (v.itemID)}
-                            <option value={v.itemID}>{v.name}{v.plate ? ` (${v.plate})` : ""}</option>
-                        {/each}
-                    </optgroup>
-                </select>
-            </div>
-        {/if}
     {/if}
 
     <div class="lv-frow lv-frow--datetime">

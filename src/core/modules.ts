@@ -30,7 +30,7 @@ export const BUILT_IN_MODULES: HomeModule[] = [
     { id: "food",         group: "living", defaultEnabled: false, devStatus: "skeleton" },
     { id: "address",      group: "living", defaultEnabled: false, devStatus: "planned" },
     { id: "bookmarks",    group: "living", defaultEnabled: false, devStatus: "planned" },
-    { id: "snippets",     group: "living", defaultEnabled: false, devStatus: "planned" },
+    { id: "snippets",     group: "living", defaultEnabled: false, devStatus: "planned", retired: true },
     { id: "house",        group: "living", defaultEnabled: false, devStatus: "ready" },
     // ── 育儿上学 ──
     { id: "parenting",    group: "kids",   defaultEnabled: false, suggestRoles: ["child"], devStatus: "skeleton" },
@@ -52,6 +52,9 @@ export const BUILT_IN_MODULES: HomeModule[] = [
 const moduleMap = new Map(BUILT_IN_MODULES.map((m) => [m.id, m]));
 
 export const getModule = (id: string): HomeModule | undefined => moduleMap.get(id);
+
+/** T-P2-05：模块是否已退场（snippets 唯一归属小驴常用；管家仅保留历史数据只读轻入口） */
+export const isModuleRetired = (id: string): boolean => moduleMap.get(id)?.retired === true;
 
 export const modulesByGroup = (group: ModuleGroupId): HomeModule[] =>
     BUILT_IN_MODULES.filter((m) => m.group === group);

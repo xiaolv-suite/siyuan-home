@@ -324,10 +324,11 @@ describe("老板 msg#3880：汽车台账与快速记录方案 A + 方案 C 联�
         expect(logs["av-veh|veh-suv-1"]?.quickflows).toHaveLength(1);
         expect(logs["av-veh|veh-suv-1"].quickflows[0].detail).toBe("右前轮胎压偏低，周末补气");
 
-        // UI 选择器默认未选，零增加日常摩擦
+        // T-P2-05：snippets 退场，快速事件流不再提供便签/关联车辆选择器写入入口
         const svelteSrc = fs.readFileSync(path.join(ROOT, "src/panels/quick-event-flow.svelte"), "utf8");
-        expect(svelteSrc).toContain('id="lv-snip-target"');
-        expect(svelteSrc).toContain('let quickSnippetTarget = $state("")');
+        expect(svelteSrc).not.toContain('id="lv-snip-target"');
+        expect(svelteSrc).not.toContain('eventSub === "snippet"');
+        expect(svelteSrc).not.toContain("saveQuickSnippetRecord");
     });
 
     it("方案 C-汽车文档动态 SQL 嵌入块：生成原生 {{SELECT ...}} 且多次 syncModuleDocSection 幂等不重复追加", async () => {

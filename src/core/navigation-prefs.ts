@@ -107,6 +107,8 @@ export function toggleModuleEnabled(
     const mod = getModule(moduleId);
     if (!mod) return { enabled: false, changed: false };
     if (mod.alwaysOn) return { enabled: true, changed: false };
+    // T-P2-05：退场模块不可再启用（旧启用位在设置归一化时清理，dbRefs/AV 原样保留）
+    if (mod.retired) return { enabled: false, changed: false };
 
     const current = Array.isArray(settings.enabledModules) ? [...settings.enabledModules] : [];
     const currentlyEnabled = current.includes(moduleId);
@@ -149,7 +151,7 @@ export function computeLibraryGroups(options: {
 
     const groups: LibrarySceneGroup[] = [];
     for (const gid of MODULE_GROUPS) {
-        const allInGroup = BUILT_IN_MODULES.filter((m) => m.group === gid);
+        const allInGroup = BUILT_IN_MODULES.filter((m) => m.group === gid && !m.retired);
         const visibleInGroup = excludeDisabledPlanned
             ? allInGroup.filter((m) => enabledSet.has(m.id) || !isExperimentalModule(m))
             : allInGroup;
@@ -193,6 +195,7 @@ export function computeExperimentalModules(options: {
     if (filter === "enabled") return [];
     return BUILT_IN_MODULES.filter((m) => {
         if (!isExperimentalModule(m)) return false;
+        if (m.retired) return false;
         if (enabledSet.has(m.id)) return false;
         if (query) {
             const name = options.t(`module.${m.id}`).toLowerCase();

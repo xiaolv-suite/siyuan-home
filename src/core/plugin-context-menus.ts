@@ -1,3 +1,4 @@
+import { isModuleRetired } from "./modules";
 import { getCleanBlockText } from "../libs/lv-notice-kit";
 
 const SELF_STORAGE_PATH_RE = /(?:^|[\\/])(?:data[\\/])?storage[\\/]petal[\\/]siyuan-home(?:[\\/]|$)|(?:^|[\\/])siyuan-home[\\/](?:hub-runtime|settings|rowlogs|backup[^\\/]*)\.json(?:$|[?#\s])|(?:^|[\\/])hub-runtime\.json(?:$|[?#\s])|^petal[\\/]siyuan-home(?:[\\/]|$)|^hub-runtime\.json$/i;
@@ -87,7 +88,7 @@ export function registerPluginContextMenus(options: PluginContextMenusOptions): 
                 submenu: ([
                     { id: "bookmarks", labelKey: "capture.toBookmarks" },
                     { id: "address", labelKey: "capture.toAddress" },
-                ] as const).map((it) => ({
+                ] as const).filter((it) => !isModuleRetired(it.id)).map((it) => ({
                     label: plugin.settings.enabledModules.includes(it.id)
                         ? t(it.labelKey)
                         : `${t(it.labelKey)}（${t(`module.${it.id}`)}${t("capture.off")}）`,
@@ -122,7 +123,7 @@ export function registerPluginContextMenus(options: PluginContextMenusOptions): 
                 { id: "snippets", labelKey: "capture.toSnippets", icon: "iconPaperclip" },
                 { id: "address", labelKey: "capture.toAddress", icon: "iconLocation" },
                 { id: "bookmarks", labelKey: "capture.toBookmarks", icon: "iconBookmark" },
-            ] as const).map((it) => ({
+            ] as const).filter((it) => !isModuleRetired(it.id)).map((it) => ({
                 icon: it.icon,
                 label: plugin.settings.enabledModules.includes(it.id)
                     ? t(it.labelKey)

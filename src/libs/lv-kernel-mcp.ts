@@ -17,6 +17,21 @@ export interface McpEffectFlags {
     externalCost?: boolean;
 }
 
+/**
+ * R15 远端/云端 MCP 输出脱敏策略。
+ * - 所有 capability 成功返回值（只读 data、写 preview/result/backup/readback、回滚 result）都会先经内置脱敏；
+ * - 内置强制敏感字段（证件号/银行卡/病历/诊断/联系方式/私密备注）不可通过 allowKeys 豁免；
+ * - allowKeys 只能把“软敏感”字段（例如计数型 amount、业务 note）声明为可透出，文本模式脱敏仍生效。
+ */
+export interface McpRedactionPolicy {
+    /** 额外强制整体遮蔽的字段名（大小写/下划线/连字符/空格不敏感） */
+    maskKeys?: string[];
+    /** 可安全透出的软敏感字段白名单（不能豁免强制敏感字段） */
+    allowKeys?: string[];
+    /** 是否对自由文本做手机号/邮箱/证件号/银行卡/密钥模式脱敏，默认 true */
+    redactText?: boolean;
+}
+
 export interface McpStorageObjectLike {
     text(): Promise<string>;
 }
@@ -79,7 +94,7 @@ export interface McpActionDefinition {
     effects?: McpEffectFlags;
     /** 该 action 自身必填的业务参数名（在全局 required 之外按 action 校验） */
     required?: string[];
-    /** 写 action 的 dryRun 预览；未提供时返回参数摘要（仅回给已授权调用方，不落日志） */
+    /** 写 action 的 dryRun 预览（R15 必填：写 action 必须提供 preview）；仅回给已授权调用方并先经输出脱敏 */
     preview?: (input: Record<string, unknown>, ctx: McpActionContext) => unknown | Promise<unknown>;
     run: (input: Record<string, unknown>, ctx: McpActionContext) => unknown | Promise<unknown>;
     /** 写前备份/快照（可选）；抛错则中止写入 */
@@ -90,7 +105,7 @@ export interface McpActionDefinition {
         result: unknown,
         ctx: McpActionContext,
     ) => unknown | Promise<unknown>;
-    /** 回滚实现（可选）；定义后默认自动提供 rollback_write action */
+    /** 回滚实现（R15 写 action 必填）；定义后默认自动提供 rollback_write action */
     rollback?: (
         input: Record<string, unknown>,
         ctx: McpActionContext,
@@ -107,6 +122,8 @@ export interface McpCapabilityDefinition {
     /** 面向模型/用户的自然语言说明，建议标注 [read]/[write] */
     description: string;
     actions: Record<string, McpActionDefinition>;
+    /** 远端/云端 MCP 输出脱敏策略（R15）；未提供时仍启用内置默认脱敏 */
+    redaction?: McpRedactionPolicy;
     /** 除 action 外的业务入参 JSON Schema 属性表；默认 additionalProperties:false */
     properties?: Record<string, McpSchema>;
     /** 全局必填业务参数（action 始终必填） */
@@ -240,6 +257,170 @@ export function redactSensitiveText(input: unknown, maxLen = 400): string {
     s = s.replace(/\b[a-f0-9]{32,}\b/gi, "[REDACTED]");
     s = s.replace(/\s+/g, " ").trim();
     return summarizeText(s, maxLen);
+}
+
+/* ============================ R15 远端输出脱敏 ============================ */
+
+function hasOwnKey(record: Record<string, boolean>, key: string): boolean {
+    return Object.prototype.hasOwnProperty.call(record, key);
+}
+
+function normalizeSensitiveKey(key: string): string {
+    return String(key ?? "").toLowerCase().replace(/[\s_\-.:/]+/g, "");
+}
+
+function stars(count: number): string {
+    return new Array(Math.max(1, count) + 1).join("*");
+}
+
+const MANDATORY_SENSITIVE_KEYS: string[] = [
+    "idcard", "idcardno", "idnumber", "identitycard", "identityno", "identitynumber",
+    "passport", "passportno", "passportnumber",
+    "bankcard", "bankcardno", "bankaccount", "accountno", "accountnumber", "iban",
+    "medicalrecord", "medicalrecordno", "healthrecord", "recordno",
+    "diagnosis", "disease", "prescription", "medication", "drugs",
+    "phone", "mobile", "tel", "telephone", "cellphone",
+    "email", "mail", "wechat", "wechatid", "wxid", "qq",
+    "address", "homeaddress", "contactaddress",
+    "notes", "privatenote", "secretnote", "sensitivenote",
+    "身份证", "身份证号", "证件号", "护照", "银行卡", "银行账号",
+    "病历", "病历号", "诊断", "处方", "手机号", "电话", "邮箱", "微信", "住址", "地址", "备注", "私密备注",
+];
+const SOFT_SENSITIVE_KEYS: string[] = [
+    "note", "detail", "amount", "price", "cost", "money", "expense", "balance",
+    "salary", "income", "birthday", "sex", "gender", "patient", "health", "fee", "totalamount",
+];
+
+function buildKeySet(keys: string[]): Record<string, boolean> {
+    const out: Record<string, boolean> = {};
+    for (let i = 0; i < keys.length; i++) {
+        const normalized = normalizeSensitiveKey(keys[i]);
+        if (normalized) out[normalized] = true;
+    }
+    return out;
+}
+
+const MANDATORY_SENSITIVE_KEY_SET = buildKeySet(MANDATORY_SENSITIVE_KEYS);
+const SOFT_SENSITIVE_KEY_SET = buildKeySet(SOFT_SENSITIVE_KEYS);
+
+/**
+ * R15 自由文本脱敏：手机号/邮箱/18 位身份证/银行卡/密钥/data URI；
+ * 与 redactSensitiveText 不同，保留原文空白与长度，不做截断。
+ */
+export function redactSensitiveFieldText(input: unknown): string {
+    let s = String(input ?? "");
+    if (!s) return s;
+    s = s.replace(/\bdata:image\/[A-Za-z0-9.+-]+(?:;[A-Za-z0-9=._-]+)*;base64,[A-Za-z0-9+/=_-]+/gi, "[REDACTED]");
+    s = s.replace(/(Authorization\s*[:=：]\s*)(Token|Bearer)\s+[A-Za-z0-9._~+/=-]+/gi, "$1$2 [REDACTED]");
+    s = s.replace(/\b(Token|Bearer)(\s*[:：=]\s*|\s+)([A-Za-z0-9._~+/=-]+)/gi, "$1$2[REDACTED]");
+    s = s.replace(
+        /((?:api[_-]?key|accessAuthCode|authorization|password|passwd|secret|token)["']?\s*[:=：]\s*)("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[^\s,;"'{}]+)/gi,
+        (_match: string, prefix: string, value: string) =>
+            `${prefix}${value[0] === '"' || value[0] === "'" ? value[0] + "[REDACTED]" + value[0] : "[REDACTED]"}`,
+    );
+    s = s.replace(/\bsk-[A-Za-z0-9_-]{8,}\b/g, "[REDACTED]");
+    s = s.replace(/\b(?:gh[pousr]|github_pat)_[0-9A-Za-z_]{4,}(?![0-9A-Za-z_])/g, "[REDACTED]");
+    s = s.replace(/\bAIza[0-9A-Za-z_-]{8,}(?![0-9A-Za-z_-])/g, "[REDACTED]");
+    s = s.replace(/\b(?:xox[baprcs]-|xapp-)[0-9A-Za-z_.-]{4,}(?![0-9A-Za-z_.-])/g, "[REDACTED]");
+    s = s.replace(/\b[a-f0-9]{32,}\b/gi, "[REDACTED]");
+    s = s.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, (match: string) => {
+        const at = match.indexOf("@");
+        return `***${at >= 0 ? match.slice(at) : ""}`;
+    });
+    s = s.replace(
+        /(^|[^\dA-Za-z])([1-9]\d{5}(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])\d{3}[\dXx])(?![\dA-Za-z])/g,
+        (_match: string, lead: string, id: string) => `${lead}${id.slice(0, 3)}${stars(11)}${id.slice(-4)}`,
+    );
+    s = s.replace(
+        /(^|[^\d])((?:\+?86[-\s]?)?1[3-9](?:[-\s]?\d){9})(?!\d)/g,
+        (_match: string, lead: string, raw: string) => {
+            const digits = raw.replace(/[^\d]/g, "");
+            const mobile = digits.length > 11 ? digits.slice(digits.length - 11) : digits;
+            const prefix = raw.charAt(0) === "+" ? "+86" : digits.length > 11 ? "86" : "";
+            return `${lead}${prefix}${mobile.slice(0, 3)}${stars(4)}${mobile.slice(-4)}`;
+        },
+    );
+    s = s.replace(/(^|[^\d])(\d{16,19})(?!\d)/g, (_match: string, lead: string, digits: string) =>
+        `${lead}${digits.slice(0, 4)}${stars(digits.length - 8)}${digits.slice(-4)}`,
+    );
+    return s;
+}
+
+interface OutputSanitizeOptions {
+    allow: Record<string, boolean>;
+    mask: Record<string, boolean>;
+    redactText: boolean;
+    stack: unknown[];
+    depth: number;
+}
+
+function sanitizeOutputNode(value: unknown, opts: OutputSanitizeOptions): unknown {
+    if (value === null || value === undefined) return value;
+    const valueType = typeof value;
+    if (valueType === "string") return opts.redactText ? redactSensitiveFieldText(value) : value;
+    if (valueType === "number" || valueType === "boolean") return value;
+    if (valueType !== "object") return value;
+    if (opts.depth > 24) return "[TRUNCATED]";
+    if (opts.stack.indexOf(value) !== -1) return "[Circular]";
+    if (value instanceof Date) return isNaN(value.getTime()) ? "" : value.toISOString();
+    const nextStack = opts.stack.concat([value]);
+    const nextOpts: OutputSanitizeOptions = {
+        allow: opts.allow,
+        mask: opts.mask,
+        redactText: opts.redactText,
+        stack: nextStack,
+        depth: opts.depth + 1,
+    };
+    if (Array.isArray(value)) {
+        const arr: unknown[] = [];
+        for (let i = 0; i < value.length; i++) arr.push(sanitizeOutputNode(value[i], nextOpts));
+        return arr;
+    }
+    const src = value as Record<string, unknown>;
+    const out: Record<string, unknown> = {};
+    const keys = Object.keys(src);
+    for (let i = 0; i < keys.length; i++) {
+        const key = keys[i];
+        const normalized = normalizeSensitiveKey(key);
+        const valueAtKey = src[key];
+        let masked = false;
+        if (hasOwnKey(opts.mask, normalized)) masked = true;
+        else if (hasOwnKey(MANDATORY_SENSITIVE_KEY_SET, normalized)) masked = true;
+        else if (hasOwnKey(SOFT_SENSITIVE_KEY_SET, normalized) && !hasOwnKey(opts.allow, normalized)) masked = true;
+        const nextValue = masked
+            ? valueAtKey === null || valueAtKey === undefined || valueAtKey === ""
+                ? valueAtKey
+                : "[REDACTED]"
+            : sanitizeOutputNode(valueAtKey, nextOpts);
+        Object.defineProperty(out, key, { value: nextValue, enumerable: true, configurable: true, writable: true });
+    }
+    return out;
+}
+
+/**
+ * R15 远端/云端 MCP 默认输出脱敏：深拷贝并遮蔽敏感字段 + 自由文本模式脱敏；不修改入参。
+ * 未传 policy 时也执行内置默认策略（fail-safe）。
+ */
+export function sanitizeMcpOutput(value: unknown, policy: McpRedactionPolicy = {}): unknown {
+    const allow: Record<string, boolean> = {};
+    const mask: Record<string, boolean> = {};
+    const allowList = Array.isArray(policy.allowKeys) ? policy.allowKeys : [];
+    const maskList = Array.isArray(policy.maskKeys) ? policy.maskKeys : [];
+    for (let i = 0; i < allowList.length; i++) {
+        const key = normalizeSensitiveKey(allowList[i]);
+        if (key) allow[key] = true;
+    }
+    for (let i = 0; i < maskList.length; i++) {
+        const key = normalizeSensitiveKey(maskList[i]);
+        if (key) mask[key] = true;
+    }
+    return sanitizeOutputNode(value, {
+        allow,
+        mask,
+        redactText: policy.redactText !== false,
+        stack: [],
+        depth: 0,
+    });
 }
 
 /** 稳定序列化：对象键排序、跳过 undefined 对象属性、数组 null 化 undefined；纯 JS 可移植。 */
@@ -459,6 +640,15 @@ function assertCapabilityDefinition(def: McpCapabilityDefinition): void {
         if (!action || typeof action !== "object" || typeof action.run !== "function") {
             throw new Error(`action ${key} requires a run handler`);
         }
+        const isWriteAction = action.write === true || action.effects?.localWrite === true;
+        if (isWriteAction) {
+            if (typeof action.preview !== "function") {
+                throw new Error(`write action ${key} requires a preview hook (R15)`);
+            }
+            if (typeof action.rollback !== "function") {
+                throw new Error(`write action ${key} requires a rollback hook (R15)`);
+            }
+        }
     }
     if (def.properties) {
         if (!isPlainRecord(def.properties)) throw new Error("properties must be an object");
@@ -489,6 +679,11 @@ export function createKernelMcpRuntime(def: McpCapabilityDefinition): KernelMcpR
     const maxRollbacks = typeof def.maxRollbackRecords === "number" && def.maxRollbackRecords > 0 ? def.maxRollbackRecords : DEFAULT_MAX_ROLLBACKS;
     const auditLimit = typeof def.auditLimit === "number" && def.auditLimit > 0 ? def.auditLimit : DEFAULT_AUDIT_LIMIT;
     const rollbackActionName = def.rollbackActionName || "rollback_write";
+    const redactionPolicy: McpRedactionPolicy = isPlainRecord(def.redaction) ? def.redaction : {};
+
+    function safeOutput(value: unknown): unknown {
+        return sanitizeMcpOutput(value, redactionPolicy);
+    }
 
     const actions = new Map<string, ActionEntry>();
     for (const name of Object.keys(def.actions)) {
@@ -727,7 +922,7 @@ export function createKernelMcpRuntime(def: McpCapabilityDefinition): KernelMcpR
                 pushAudit("dryRun", action, true, undefined, true, startedAt);
                 return okEnvelope(action, {
                     dryRun: true,
-                    preview,
+                    preview: safeOutput(preview),
                     confirmToken: issued.token,
                     expiresAt: issued.expiresAt,
                     ttlMs: confirmTtlMs,
@@ -791,9 +986,9 @@ export function createKernelMcpRuntime(def: McpCapabilityDefinition): KernelMcpR
         }
         pushAudit("confirm", action, true, undefined, false, startedAt);
         return okEnvelope(action, {
-            result,
-            backup,
-            readback,
+            result: safeOutput(result),
+            backup: safeOutput(backup),
+            readback: safeOutput(readback),
             ...(rollbackToken ? { rollbackToken } : {}),
         });
     }
@@ -835,7 +1030,7 @@ export function createKernelMcpRuntime(def: McpCapabilityDefinition): KernelMcpR
             const rollbackResult = await targetEntry.def.rollback(record.originalInput, ctx, publicRecord);
             record.rolledBack = true;
             pushAudit("rollback", record.action, true, undefined, false, startedAt);
-            return okEnvelope(action, { rolledBack: true, action: record.action, result: rollbackResult });
+            return okEnvelope(action, { rolledBack: true, action: record.action, result: safeOutput(rollbackResult) });
         } catch (error) {
             return mapError(action, "rollback", false, error, startedAt);
         }
@@ -889,7 +1084,7 @@ export function createKernelMcpRuntime(def: McpCapabilityDefinition): KernelMcpR
         try {
             const data = await entry.def.run(argsOnly(raw), createCtx(action, "read", false));
             pushAudit("read", action, true, undefined, undefined, startedAt);
-            return okEnvelope(action, data);
+            return okEnvelope(action, safeOutput(data));
         } catch (error) {
             return mapError(action, "read", false, error, startedAt);
         }

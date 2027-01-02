@@ -18,9 +18,11 @@ export function getTemplate(file: string): string | undefined {
     return TEMPLATE_FILES[file];
 }
 
+import { guardText } from "./text-guard";
+
 /** {{key}} 替换；未提供的变量 → 空串（模板先行于数据，不给用户看占位符残渣） */
 export function renderTemplate(tpl: string, vars: Record<string, string>): string {
-    return tpl.replace(/\{\{([a-zA-Z0-9_]+)\}\}/g, (_, key: string) => vars[key] ?? "");
+    return tpl.replace(/\{\{([a-zA-Z0-9_]+)\}\}/g, (_, key: string) => guardText(vars[key] ?? ""));
 }
 
 /** G3（UG03 威胁建模）：文档标题跨平台消毒——彻底清除 Windows 9 大非法字符 <>:"/\|?* 与控制字符，

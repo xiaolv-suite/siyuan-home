@@ -11,13 +11,9 @@ import { notifyUndo } from "./undo-action";
 import { bindDialogA11y } from "./dialog-a11y";
 import { uiIcon } from "@/ui/icons";
 import { assetTierOf, validateAssetAssignment, type AssetTier } from "./asset-hierarchy";
+import { escapeHtml } from "./modal-shell";
 
 const errMsg = (e: unknown) => (formatUserKernelError(e));
-const escapeHtml = (value: unknown) => String(value ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
 
 export type DrawerShowMessageFn = (
     msg: string,

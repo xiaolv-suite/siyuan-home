@@ -1,6 +1,6 @@
 import { isImeComposing } from "@/libs/core/lv-ime";
 import { formatUserKernelError } from "@/core/siyuan-transport";
-const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+import { escapeHtml as esc } from "./modal-shell";
 /**
  * 台账详情抽屉专属扩展区块（解耦抽取自 ledger.svelte，促进大文件瘦身）
  * 包含：证件换证链 (Certs Renew Chain)、人情转人脉 (Favors to Contacts)、购物转资产 (Shopping to Asset)
@@ -427,7 +427,7 @@ export async function renderRowLogSection(options: RenderRowLogSectionOptions): 
                 if (line.dataset.lvActivityId === activityTarget?.activityId) markActivityLine(line);
             }
             const text = document.createElement("span");
-            text.innerHTML = format(e);
+            text.textContent = format(e);
             const del = document.createElement("button");
             del.type = "button";
             del.className = "b3-button b3-button--text lv-btn-text-sm";

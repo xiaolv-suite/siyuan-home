@@ -8,8 +8,7 @@ import type { AvRow } from "@/core/siyuan";
 import { rowCellString } from "@/core/avcell";
 import { formatAmount } from "./format";
 import { bindDialogA11y } from "./dialog-a11y";
-
-const esc = (s: unknown) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+import { escapeHtml as esc } from "./modal-shell";
 
 export type SubscriptionCycle = "day" | "week" | "month" | "quarter" | "half_year" | "year";
 

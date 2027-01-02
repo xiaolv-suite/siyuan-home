@@ -36,6 +36,7 @@ import { SCHEMA_CATALOG } from "./schema-catalog";
 import { getModuleCategoryFolder, MODULE_TITLE_ALIASES } from "./provision-common";
 import { AMOUNT_KEYS, formatAmount, optLabel } from "./format";
 import { redactSummaryFieldsForGuest, redactTextForGuest } from "./guest-redaction";
+import { guardText, guardMarkdown, sanitizeEmbedSqlParam } from "./text-guard";
 import type { DbRef } from "@/types";
 import type { LogKind, RowLog } from "./rowlog";
 
@@ -94,8 +95,8 @@ export function formatSqlEmbedLimitNotice(totalRelatedCount?: number): string {
 }
 
 export function buildEntitySqlEmbedMarkdown(itemID: string, docId?: string): string {
-    const safeItem = String(itemID || "").replace(/'/g, "''");
-    const safeDoc = docId ? String(docId).replace(/'/g, "''") : "";
+    const safeItem = sanitizeEmbedSqlParam(itemID);
+    const safeDoc = docId ? sanitizeEmbedSqlParam(docId) : "";
     const attrMatch = `id IN (SELECT block_id FROM attributes WHERE name IN ('custom-lv-target','custom-lv-entity-id') AND value='${safeItem}')`;
     const whereClause = safeDoc
         ? `(${attrMatch} OR markdown LIKE '%((${safeDoc}%')`
@@ -147,7 +148,7 @@ export async function assertSameEncryptionBoundary(params: {
     let avBox = String(dbRef.notebook ?? "").trim();
 
     if (!avBox && (dbRef.docId || dbRef.avBlockId)) {
-        const probeId = (dbRef.docId || dbRef.avBlockId || "").replace(/'/g, "''");
+        const probeId = sanitizeEmbedSqlParam(dbRef.docId || dbRef.avBlockId || "");
         try {
             const rows = await sql<{ box: string }>(
                 `SELECT box FROM blocks WHERE id='${probeId}' LIMIT 1`,
@@ -165,7 +166,7 @@ export async function assertSameEncryptionBoundary(params: {
 
     let docBox = String(targetNotebookId ?? "").trim();
     if (targetDocId) {
-        const escapedDocId = targetDocId.replace(/'/g, "''");
+        const escapedDocId = sanitizeEmbedSqlParam(targetDocId);
         let queriedBox = "";
         try {
             const rows = await sql<{ box: string }>(
@@ -328,8 +329,7 @@ export function buildEntitySummarySectionMarkdown(options: {
         ? modRaw
         : (MODULE_TITLE_ALIASES[moduleId]?.[0] ?? moduleId);
     const safeTitle = redactTextForGuest(title, guestModeActive);
-    const lines: string[] = [
-        SUMMARY_START,
+    const body: string[] = [
         `> 🏠 **${modLabel}档案 · ${safeTitle}**（受控摘要区 · 随台账更新自动同步，请勿手工修改本区块）`,
         "",
     ];
@@ -337,16 +337,15 @@ export function buildEntitySummarySectionMarkdown(options: {
         ? formatSummaryEntriesFromRow({ moduleId, row, columns, t, members, guestModeActive })
         : [];
     if (entries.length > 0) {
-        lines.push("| 字段 | 内容 |");
-        lines.push("| --- | --- |");
+        body.push("| 字段 | 内容 |");
+        body.push("| --- | --- |");
         for (const e of entries) {
-            lines.push(`| ${e.label} | ${e.value.replace(/\|/g, "\\|").replace(/[\r\n]+/g, " ")} |`);
+            body.push(`| ${e.label.replace(/\|/g, "\\|")} | ${e.value.replace(/\|/g, "\\|")} |`);
         }
     } else {
-        lines.push(`- 名称：${safeTitle}`);
+        body.push(`- 名称：${safeTitle}`);
     }
-    lines.push(SUMMARY_END);
-    return lines.join("\n");
+    return [SUMMARY_START, guardMarkdown(body.join("\n")), SUMMARY_END].join("\n");
 }
 
 function formatRowLogEntryLine(kind: LogKind, entry: Record<string, unknown>, guestModeActive = false): string {
@@ -365,7 +364,6 @@ function formatRowLogEntryLine(kind: LogKind, entry: Record<string, unknown>, gu
 
 export function buildEntityRowLogsSectionMarkdown(log?: RowLog | null, guestModeActive = false): string {
     const lines: string[] = [
-        ROWLOGS_START,
         "## 📋 变更与流水记录",
         "",
     ];
@@ -388,8 +386,7 @@ export function buildEntityRowLogsSectionMarkdown(log?: RowLog | null, guestMode
     } else {
         lines.push(...entries);
     }
-    lines.push(ROWLOGS_END);
-    return lines.join("\n");
+    return [ROWLOGS_START, guardMarkdown(lines.join("\n")), ROWLOGS_END].join("\n");
 }
 
 export function buildEntityDocMarkdown(options: {
@@ -418,7 +415,7 @@ export function buildEntityDocMarkdown(options: {
         members,
         guestModeActive = false,
     } = options;
-    const safeTitle = redactTextForGuest(title, guestModeActive) || "未命名档案";
+    const safeTitle = guardText(redactTextForGuest(title, guestModeActive)) || "未命名档案";
     const summaryBody = buildEntitySummarySectionMarkdown({
         moduleId,
         title: safeTitle,
@@ -518,8 +515,8 @@ export async function buildUniqueEntityHPath(
     const cleanParent = parentHPath.trim().replace(/\/+$/, "") || "";
     const leaf = sanitizeEntityFileSegment(title);
     const baseHPath = `${cleanParent}/${leaf}`;
-    const escapedBox = notebookId.replace(/'/g, "''");
-    const escapedPath = baseHPath.replace(/'/g, "''");
+    const escapedBox = sanitizeEmbedSqlParam(notebookId);
+    const escapedPath = sanitizeEmbedSqlParam(baseHPath);
     try {
         const existing = await sql<{ id: string }>(
             `SELECT id FROM blocks WHERE type='d' AND box='${escapedBox}' AND hpath='${escapedPath}' LIMIT 1`,
@@ -710,7 +707,7 @@ export async function findBoundEntityDocByEntityId(
 ): Promise<string | null> {
     if (!itemID) return null;
     try {
-        const safeId = itemID.replace(/'/g, "''");
+        const safeId = sanitizeEmbedSqlParam(itemID);
         const rows = await sql<{ id: string }>(
             `SELECT id FROM blocks WHERE type='d' AND instr(ial, '${ENTITY_DOC_ATTR_ENTITY_ID}="${safeId}"') > 0 LIMIT 1`,
             requestOptions,
@@ -827,7 +824,7 @@ export async function captureEntityDocSnapshot(
             getBlockKramdown(docId, { retries: 0 }),
             getBlockAttrs(docId, { retries: 0 }),
             getHPathByID(docId, { retries: 0 }).catch(() => ""),
-            sql<{ box: string }>(`SELECT box FROM blocks WHERE id='${docId.replace(/'/g, "''")}' LIMIT 1`, { retries: 0 }).catch(() => []),
+            sql<{ box: string }>(`SELECT box FROM blocks WHERE id='${sanitizeEmbedSqlParam(docId)}' LIMIT 1`, { retries: 0 }).catch(() => []),
         ]);
         if (!kdRes || typeof kdRes.kramdown !== "string" || !attrsRes || typeof attrsRes !== "object") {
             return null;
@@ -857,7 +854,7 @@ async function safeRemoveEntityDoc(notebook: string, docId: string): Promise<{ r
     let attemptedPath = `/${docId}.sy`;
     try {
         const pRows = await sql<{ parent_id?: string; path?: string }>(
-            `SELECT parent_id, path FROM blocks WHERE id='${docId.replace(/'/g, "''")}' LIMIT 1`,
+            `SELECT parent_id, path FROM blocks WHERE id='${sanitizeEmbedSqlParam(docId)}' LIMIT 1`,
             { retries: 0 },
         ).catch(() => []);
         const docPath = pRows?.[0]?.path;

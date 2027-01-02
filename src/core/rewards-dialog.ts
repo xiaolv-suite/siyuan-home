@@ -17,6 +17,7 @@ import {
 import { uiIcon } from "@/ui/icons";
 import { bindDialogA11y } from "./dialog-a11y";
 import { localDateKey } from "./hub/rule";
+import { escapeHtml as esc } from "./modal-shell";
 
 export interface RewardsDialogOptions {
     t: (k: string) => string;
@@ -121,7 +122,6 @@ export async function openRewardsDialog(opts: RewardsDialogOptions): Promise<voi
     (dlg.element.querySelector("#lv-rewards-close") as HTMLButtonElement).onclick = () => dlg.destroy();
     bindDialogA11y({ dlg });
 
-    const esc = (s: string) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     if (report.members.length === 0 || report.totalPointsAll === 0) {
         listEl.innerHTML = `<div class="ft__on-surface fn__text-center">${t("ledger.rewardsEmpty")}</div>`;
     } else {

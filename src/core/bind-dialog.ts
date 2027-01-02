@@ -1,6 +1,6 @@
 import { isImeComposing } from "@/libs/core/lv-ime";
 import { formatUserKernelError } from "@/core/siyuan-transport";
-const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+import { escapeHtml as esc } from "./modal-shell";
 /**
  * 绑定已有思源文档为台账向导弹窗（解耦抽取自 ledger.svelte，促进大文件瘦身）
  */

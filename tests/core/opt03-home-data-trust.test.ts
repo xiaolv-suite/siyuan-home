@@ -67,7 +67,7 @@ afterEach(() => {
 describe("OPT-03 存储型 XSS：AV 分类值必须转义", () => {
     beforeEach(() => installFakeDom());
 
-    it("借出记录 format：to/back/date 均转义", async () => {
+    it("借出记录 format 返回纯文本，由渲染层以 textContent 输出", async () => {
         const sections: any[] = [];
         await renderModuleSpecificSections({
             body: {} as any,
@@ -90,10 +90,11 @@ describe("OPT-03 存储型 XSS：AV 分类值必须转义", () => {
             back: `<svg onload=alert(3)>`,
             returned: true,
         });
-        expect(html).not.toContain("<img");
-        expect(html).not.toContain("<script");
-        expect(html).not.toContain("<svg");
-        expect(html).toContain("&lt;script&gt;");
+        // T-P0-12：流水行渲染改为 textContent 纯文本输出，format 不再拼接 HTML 字符串
+        expect(html).toContain("<img src=x onerror=alert(1)>");
+        expect(html).toContain("<script>alert(2)</script>");
+        expect(html).toContain("<svg onload=alert(3)>");
+        expect(html).not.toContain("&lt;");
     });
 
     it("书影音报告：类别名与作品名都不进标签", () => {

@@ -21,6 +21,13 @@ export async function readCards(name: "queryCards" | "getSessionResult", arg: un
     return r?.ok ? r.data : null;
   } catch { return null; }
 }
+export function mountCardsReadonlyBridge(): () => void {
+  return onCardsSessionEnded((detail) => {
+    const id = String(detail?.sessionID ?? "").trim();
+    if (id) void readCards("getSessionResult", id);
+    void readCards("queryCards", { status: "new", pageSize: 1 });
+  });
+}
 export function onCardsSessionEnded(listener: (detail: Record<string, any>) => void): () => void {
   const cb = (d: unknown) => { try { listener(d as Record<string, any>); } catch { /* 隔离 */ } };
   if (cardsCap("subscribe")) {

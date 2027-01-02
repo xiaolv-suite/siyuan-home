@@ -1,6 +1,5 @@
 import { mountLvHomeBridge } from "@/bridge/external-bridge";
 import { registerRaikiriModuleSafely } from "@/libs/ecosystem-bridge-kit";
-import { onCardsSessionEnded, readCards } from "@/core/cardsReadonlyBridge";
 import type { IDisposable } from "./disposer";
 import { findAnniversaryReminderByExternalRef } from "./anniversary-hub";
 import { privacySafeReminderTitle } from "./health-privacy";
@@ -63,8 +62,6 @@ export function initEcosystemIntegration(options: EcosystemIntegrationOptions): 
     let disposeLvHomeBridge: (() => void) | undefined;
     let examStatsHandler: ((e: Event) => void) | undefined;
     let cardsReviewedHandler: ((e: Event) => void) | undefined;
-    let cardsSessionDisposer: (() => void) | undefined;
-    let lastCardsSessionSummary: Record<string, any> | null = null;
     let checkinEventHandler: (() => void) | undefined;
     let checkinOccasionCompletedHandler: ((e: Event) => void) | undefined;
     let taskHorizonCompletedHandler: ((e: Event) => void) | undefined;
@@ -167,7 +164,6 @@ export function initEcosystemIntegration(options: EcosystemIntegrationOptions): 
                     { label: t("hub.groupSoon"), value: String(soon), command: "siyuan-home::openButler" },
                 ],
                 updatedAt: Date.now(),
-                cardsLastSession: lastCardsSessionSummary,
                 sourceHealth: stale ? "stale" : "fresh",
                 emptyHint: rems.length === 0 ? t("dash.allClear") : undefined,
             };
@@ -327,18 +323,7 @@ export function initEcosystemIntegration(options: EcosystemIntegrationOptions): 
             emitHubChanged();
         };
         window.addEventListener("lv-cards:reviewed", cardsReviewedHandler);
-
-        // T-P2-01 / T-NC-02：消费闪卡统一 session-ended（只读补齐计数，不写闪卡/人脉）
-        cardsSessionDisposer = onCardsSessionEnded((detail) => {
-            if (isInactive()) return;
-            lastCardsSessionSummary = detail;
-            const id = String(detail?.sessionID ?? "").trim();
-            if (id) void readCards("getSessionResult", id).then((summary) => {
-                if (summary && !isInactive()) lastCardsSessionSummary = { ...detail, ...summary };
-            });
-            void readCards("queryCards", { status: "new", pageSize: 1 });
-            emitHubChanged();
-        });
+        window.addEventListener("lv-cards:session-ended", cardsReviewedHandler);
 
         // EC09/EC10：打卡集成事件（checkin:*）
         checkinEventHandler = () => {
@@ -408,10 +393,9 @@ export function initEcosystemIntegration(options: EcosystemIntegrationOptions): 
             checkinPullTimers.length = 0;
             if (typeof window !== "undefined") {
                 if (examStatsHandler) window.removeEventListener("lv-exam:stats", examStatsHandler);
-                if (cardsReviewedHandler) window.removeEventListener("lv-cards:reviewed", cardsReviewedHandler);
-                if (cardsSessionDisposer) {
-                    try { cardsSessionDisposer(); } catch { /* ignore */ }
-                    cardsSessionDisposer = undefined;
+                if (cardsReviewedHandler) {
+                    window.removeEventListener("lv-cards:reviewed", cardsReviewedHandler);
+                    window.removeEventListener("lv-cards:session-ended", cardsReviewedHandler);
                 }
                 if (checkinEventHandler) {
                     for (const evt of ["checkin:event-recorded", "checkin:event-deleted", "checkin:item-updated"]) {

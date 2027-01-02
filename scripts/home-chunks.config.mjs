@@ -87,6 +87,7 @@ export const HOME_CHUNKS = [
         entry: "src/core/home-chunks/entries/diary-footprint.ts",
         ownFiles: [
             "src/core/diary-footprint-service.ts",
+            "src/core/cardsReadonlyBridge.ts",
             "src/libs/core/lv-diary-callout.ts",
             "src/core/home-chunks/entries/diary-footprint.ts",
         ],

@@ -8,5 +8,5 @@ export const HOME_CHUNK_REVS: Record<string, string> = {
     "settings-dr": "2027.1.1-3c0225350d9c",
     "quick-flow": "2027.1.1-71010133b966",
     "sandbox": "2027.1.1-0d21d317b4cd",
-    "diary-footprint": "2027.1.1-5ccb0d72d23f"
+    "diary-footprint": "2027.1.1-2a1299d540f3"
 };

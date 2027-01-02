@@ -56,6 +56,8 @@ export const HOME_CHUNKS = [
             "src/core/settings-maintenance.ts",
             "src/core/migration-v2.ts",
             "src/core/entity-migration.ts",
+            "src/core/subscription-cashflow.ts",
+            "src/core/subscription-stats-dialog.ts",
             "src/panels/entity-migration-wizard.svelte",
             "src/core/home-chunks/entries/settings-dr.ts",
         ],

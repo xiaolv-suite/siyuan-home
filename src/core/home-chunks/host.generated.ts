@@ -71,26 +71,27 @@ import { formatUserKernelError as __v280, isWriteResultUnknown as __v281, post a
 import { fetchGithubRepoInfo as __v283, parseGithubRepo as __v284 } from "@/core/software";
 import { childLabel as __v285, listStudyChildren as __v286, resolveStudyChild as __v287 } from "@/core/study/study-context";
 import { consumeStudyTarget as __v288 } from "@/core/study/study-target";
-import { tagEditor as __v289 } from "@/core/tag-editor";
-import { restoreTrashItem as __v290 } from "@/core/trash";
-import { notifyUndo as __v291 } from "@/core/undo-action";
-import { sanitizeHomeSettingsForBackup as __v292 } from "@/core/vault-adapter";
-import { calculateMaintenanceStats as __v293, calculateVehicleCostSummary as __v294, computeNextMaintenancePlan as __v295 } from "@/core/vehicle";
-import { syncVehicleSummaryToAv as __v296 } from "@/core/vehicle-summary-sync";
-import { assessBloodGlucose as __v297, assessBloodPressure as __v298, assessTemperature as __v299, resolveDefaultVitalMember as __v300 } from "@/core/vitals";
-import { sendWebhook as __v301 } from "@/core/webhook";
-import { getContactsBridge as __v302, openContactPicker as __v303 } from "@/libs/contact-picker";
-import { isHostReadOnly as __v304 } from "@/libs/core/lv-host-readonly";
-import { isImeComposing as __v305 } from "@/libs/core/lv-ime";
-import { peekSharedSlot as __v306, readLegacyOrSlot as __v307, writeSharedSlot as __v308 } from "@/libs/core/lv-shared-slots";
-import { safeCopyText as __v309 } from "@/libs/core/lv-window-bus";
-import { confirm as __v310 } from "@/libs/dialog";
-import { readExamMockScores as __v311 } from "@/libs/ecosystem-bridge-kit";
-import { withPreMigrationSnapshot as __v312 } from "@/libs/lv-en-wire";
-import { findTodayDailyNoteProbe as __v313, lvSnapshotVault as __v314, lvSurfaceStack as __v315 } from "@/libs/lv-notice-kit";
-import { homeNotify as __v316, lvBackup as __v317, lvEcosystem as __v318, lvLaunchpad as __v319, lvNotify as __v320, lvSurfaceStack as __v321, lvTicker as __v322, showMessage as __v323 } from "@/libs/notice";
-import { panelSession as __v324 } from "@/panels/panel-session";
-import { SIYUAN_NATIVE_ICON_MAP as __v325, UI_ICON_PATHS as __v326, uiIcon as __v327 } from "@/ui/icons";
+import { calculateSubscriptionStats as __v289 } from "@/core/subscriptions";
+import { tagEditor as __v290 } from "@/core/tag-editor";
+import { restoreTrashItem as __v291 } from "@/core/trash";
+import { notifyUndo as __v292 } from "@/core/undo-action";
+import { sanitizeHomeSettingsForBackup as __v293 } from "@/core/vault-adapter";
+import { calculateMaintenanceStats as __v294, calculateVehicleCostSummary as __v295, computeNextMaintenancePlan as __v296 } from "@/core/vehicle";
+import { syncVehicleSummaryToAv as __v297 } from "@/core/vehicle-summary-sync";
+import { assessBloodGlucose as __v298, assessBloodPressure as __v299, assessTemperature as __v300, resolveDefaultVitalMember as __v301 } from "@/core/vitals";
+import { sendWebhook as __v302 } from "@/core/webhook";
+import { getContactsBridge as __v303, openContactPicker as __v304 } from "@/libs/contact-picker";
+import { isHostReadOnly as __v305 } from "@/libs/core/lv-host-readonly";
+import { isImeComposing as __v306 } from "@/libs/core/lv-ime";
+import { peekSharedSlot as __v307, readLegacyOrSlot as __v308, writeSharedSlot as __v309 } from "@/libs/core/lv-shared-slots";
+import { safeCopyText as __v310 } from "@/libs/core/lv-window-bus";
+import { confirm as __v311 } from "@/libs/dialog";
+import { readExamMockScores as __v312 } from "@/libs/ecosystem-bridge-kit";
+import { withPreMigrationSnapshot as __v313 } from "@/libs/lv-en-wire";
+import { findTodayDailyNoteProbe as __v314, lvSnapshotVault as __v315, lvSurfaceStack as __v316 } from "@/libs/lv-notice-kit";
+import { homeNotify as __v317, lvBackup as __v318, lvEcosystem as __v319, lvLaunchpad as __v320, lvNotify as __v321, lvSurfaceStack as __v322, lvTicker as __v323, showMessage as __v324 } from "@/libs/notice";
+import { panelSession as __v325 } from "@/panels/panel-session";
+import { SIYUAN_NATIVE_ICON_MAP as __v326, UI_ICON_PATHS as __v327, uiIcon as __v328 } from "@/ui/icons";
 
 const MODULES: Record<string, Record<string, unknown>> = {
     "__LVH_pkg_siyuan": { "Dialog": __v0, "fetchSyncPost": __v1 },
@@ -162,26 +163,27 @@ const MODULES: Record<string, Record<string, unknown>> = {
     "__LVH_src_core_software": { "fetchGithubRepoInfo": __v283, "parseGithubRepo": __v284 },
     "__LVH_src_core_study_study_context": { "childLabel": __v285, "listStudyChildren": __v286, "resolveStudyChild": __v287 },
     "__LVH_src_core_study_study_target": { "consumeStudyTarget": __v288 },
-    "__LVH_src_core_tag_editor": { "tagEditor": __v289 },
-    "__LVH_src_core_trash": { "restoreTrashItem": __v290 },
-    "__LVH_src_core_undo_action": { "notifyUndo": __v291 },
-    "__LVH_src_core_vault_adapter": { "sanitizeHomeSettingsForBackup": __v292 },
-    "__LVH_src_core_vehicle": { "calculateMaintenanceStats": __v293, "calculateVehicleCostSummary": __v294, "computeNextMaintenancePlan": __v295 },
-    "__LVH_src_core_vehicle_summary_sync": { "syncVehicleSummaryToAv": __v296 },
-    "__LVH_src_core_vitals": { "assessBloodGlucose": __v297, "assessBloodPressure": __v298, "assessTemperature": __v299, "resolveDefaultVitalMember": __v300 },
-    "__LVH_src_core_webhook": { "sendWebhook": __v301 },
-    "__LVH_src_libs_contact_picker": { "getContactsBridge": __v302, "openContactPicker": __v303 },
-    "__LVH_src_libs_core_lv_host_readonly": { "isHostReadOnly": __v304 },
-    "__LVH_src_libs_core_lv_ime": { "isImeComposing": __v305 },
-    "__LVH_src_libs_core_lv_shared_slots": { "peekSharedSlot": __v306, "readLegacyOrSlot": __v307, "writeSharedSlot": __v308 },
-    "__LVH_src_libs_core_lv_window_bus": { "safeCopyText": __v309 },
-    "__LVH_src_libs_dialog": { "confirm": __v310 },
-    "__LVH_src_libs_ecosystem_bridge_kit": { "readExamMockScores": __v311 },
-    "__LVH_src_libs_lv_en_wire": { "withPreMigrationSnapshot": __v312 },
-    "__LVH_src_libs_lv_notice_kit": { "findTodayDailyNoteProbe": __v313, "lvSnapshotVault": __v314, "lvSurfaceStack": __v315 },
-    "__LVH_src_libs_notice": { "homeNotify": __v316, "lvBackup": __v317, "lvEcosystem": __v318, "lvLaunchpad": __v319, "lvNotify": __v320, "lvSurfaceStack": __v321, "lvTicker": __v322, "showMessage": __v323 },
-    "__LVH_src_panels_panel_session": { "panelSession": __v324 },
-    "__LVH_src_ui_icons": { "SIYUAN_NATIVE_ICON_MAP": __v325, "UI_ICON_PATHS": __v326, "uiIcon": __v327 },
+    "__LVH_src_core_subscriptions": { "calculateSubscriptionStats": __v289 },
+    "__LVH_src_core_tag_editor": { "tagEditor": __v290 },
+    "__LVH_src_core_trash": { "restoreTrashItem": __v291 },
+    "__LVH_src_core_undo_action": { "notifyUndo": __v292 },
+    "__LVH_src_core_vault_adapter": { "sanitizeHomeSettingsForBackup": __v293 },
+    "__LVH_src_core_vehicle": { "calculateMaintenanceStats": __v294, "calculateVehicleCostSummary": __v295, "computeNextMaintenancePlan": __v296 },
+    "__LVH_src_core_vehicle_summary_sync": { "syncVehicleSummaryToAv": __v297 },
+    "__LVH_src_core_vitals": { "assessBloodGlucose": __v298, "assessBloodPressure": __v299, "assessTemperature": __v300, "resolveDefaultVitalMember": __v301 },
+    "__LVH_src_core_webhook": { "sendWebhook": __v302 },
+    "__LVH_src_libs_contact_picker": { "getContactsBridge": __v303, "openContactPicker": __v304 },
+    "__LVH_src_libs_core_lv_host_readonly": { "isHostReadOnly": __v305 },
+    "__LVH_src_libs_core_lv_ime": { "isImeComposing": __v306 },
+    "__LVH_src_libs_core_lv_shared_slots": { "peekSharedSlot": __v307, "readLegacyOrSlot": __v308, "writeSharedSlot": __v309 },
+    "__LVH_src_libs_core_lv_window_bus": { "safeCopyText": __v310 },
+    "__LVH_src_libs_dialog": { "confirm": __v311 },
+    "__LVH_src_libs_ecosystem_bridge_kit": { "readExamMockScores": __v312 },
+    "__LVH_src_libs_lv_en_wire": { "withPreMigrationSnapshot": __v313 },
+    "__LVH_src_libs_lv_notice_kit": { "findTodayDailyNoteProbe": __v314, "lvSnapshotVault": __v315, "lvSurfaceStack": __v316 },
+    "__LVH_src_libs_notice": { "homeNotify": __v317, "lvBackup": __v318, "lvEcosystem": __v319, "lvLaunchpad": __v320, "lvNotify": __v321, "lvSurfaceStack": __v322, "lvTicker": __v323, "showMessage": __v324 },
+    "__LVH_src_panels_panel_session": { "panelSession": __v325 },
+    "__LVH_src_ui_icons": { "SIYUAN_NATIVE_ICON_MAP": __v326, "UI_ICON_PATHS": __v327, "uiIcon": __v328 },
 };
 
 export function installHomeChunkHost(target?: unknown): void {

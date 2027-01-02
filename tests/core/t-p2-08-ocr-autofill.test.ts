@@ -94,6 +94,11 @@ describe("T-P2-08 · 拍发票 / 药盒 OCR 自动填表（纯解析 + 安全合
         expect(src).toContain("moduleId === \"medicine\"");
         expect(src).toContain("capture.ocrMedicineBtn");
         expect(src).toContain("data-testid=\"quick-capture-ocr-status\"");
+        // 取消/失败时清理 OCR 临时上传孤儿资产；发票成功才回填已上传对象；药盒识别后即清理临时资产
+        expect(src).toContain('post("/api/asset/deleteAsset"');
+        expect(src).toContain("keepUploadedAsset = replaced");
+        expect(src).toContain("ocrUploaded: true");
+        expect(src).toContain("if (uploadedPath && !keepUploadedAsset) await cleanupOcrAsset(uploadedPath)");
         const cfg = fs.readFileSync(path.join(ROOT, "scripts/home-chunks.config.mjs"), "utf8");
         expect(cfg).toContain('"src/panels/quick-capture.svelte"');
     });

@@ -259,20 +259,26 @@
         return true;
     }
 
+    async function cleanupOcrAsset(path: string) {
+        if (!path) return;
+        try {
+            await post("/api/asset/deleteAsset", { path }, { timeoutMs: 15_000 });
+        } catch (err) {
+            // 清理失败不影响表单主流程，仅记录告警（孤儿资产可由思源「未使用资源」清理兜底）
+            console.warn("[LvHome] OCR temporary asset cleanup failed:", err);
+        }
+    }
+
     async function runOcrAutofill(file: File, targetKey?: string) {
         if (!canOcrAutofill(moduleId) || ocrBusy || !file || !file.type?.startsWith("image/")) return;
         ocrBusy = true;
         ocrMessage = ocrText("capture.ocrReading", "正在识别图片并自动填表…");
+        let uploadedPath = "";
+        let keepUploadedAsset = false;
         try {
             if (!(await authorizeOcr())) return;
             const uploaded = await uploadAsset(file, "/assets/siyuan-home/", { retries: 1 });
-            // 发票图片最终要作为资产附件保存：提前上传后替换原 File，避免保存时二次上传 / 产生孤儿重复文件
-            if (moduleId === "assets-real" && targetKey) {
-                const current = Array.isArray(values[targetKey]) ? values[targetKey] : [];
-                values[targetKey] = current.map((item: any) => item === file
-                    ? { name: uploaded.name, content: uploaded.path, type: file.type, size: file.size, lastModified: file.lastModified }
-                    : item);
-            }
+            uploadedPath = uploaded.path;
             const recognized = await post<{ text?: string }>("/api/asset/ocr", { path: uploaded.path }, { timeoutMs: 60_000 });
             const parsed = parseOcrAutofill(moduleId, recognized?.text ?? "");
             const allowedKeys = captureFields.map((field) => field.key);
@@ -280,6 +286,18 @@
             for (const [key, value] of Object.entries(merged.applied)) {
                 values[key] = value;
                 onClearFieldError(key);
+            }
+            // 发票图片最终要作为资产附件保存：OCR 成功后才把已上传路径回填进附件列表，避免保存时二次上传；
+            // 若识别失败则保留原 File 供用户保存时正常上传，并清理本次临时上传。
+            if (moduleId === "assets-real" && targetKey) {
+                const current = Array.isArray(values[targetKey]) ? values[targetKey] : [];
+                let replaced = false;
+                values[targetKey] = current.map((item: any) => {
+                    if (item !== file) return item;
+                    replaced = true;
+                    return { name: uploaded.name, content: uploaded.path, type: file.type, size: file.size, lastModified: file.lastModified, ocrUploaded: true };
+                });
+                keepUploadedAsset = replaced;
             }
             const count = Object.keys(merged.applied).length;
             if (count > 0) {
@@ -294,6 +312,7 @@
             ocrMessage = ocrText("capture.ocrFailed", "OCR 识别失败：${msg}").replace("${msg}", msg);
             showMessage(ocrMessage, 5000, "error");
         } finally {
+            if (uploadedPath && !keepUploadedAsset) await cleanupOcrAsset(uploadedPath);
             ocrBusy = false;
         }
     }
@@ -345,7 +364,9 @@
 
     function removeAssetFile(key: string, idx: number) {
         const current: File[] = Array.isArray(values[key]) ? values[key] : [];
+        const removed: any = current[idx];
         values[key] = current.filter((_, i) => i !== idx);
+        if (removed?.ocrUploaded && typeof removed.content === "string") void cleanupOcrAsset(removed.content);
     }
 
     function triggerQuickCaptureCamera(key: string) {

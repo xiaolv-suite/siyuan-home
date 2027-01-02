@@ -3,12 +3,8 @@
  * 统计有效会员、订阅与预付费服务的周期金额，将不同周期（日/周/月/季/年）
  * 统一年化与月化折算，提供月均开销、年化总支出、自动续费占比及按金额排序清单。
  */
-import { safeCopyText } from "@/libs/core/lv-window-bus";
 import type { AvRow } from "@/core/siyuan";
 import { rowCellString } from "@/core/avcell";
-import { formatAmount } from "./format";
-import { bindDialogA11y } from "./dialog-a11y";
-import { escapeHtml as esc } from "./modal-shell";
 
 export type SubscriptionCycle = "day" | "week" | "month" | "quarter" | "half_year" | "year";
 
@@ -197,102 +193,5 @@ export function calculateSubscriptionStats(
         autoRenewRate,
         items,
         categoryBreakdown,
-    };
-}
-
-export interface SubscriptionStatsDialogOptions {
-    rows: AvRow[];
-    columns: Record<string, string>;
-    t: (k: string) => string;
-    DialogCls: new (options: { title: string; content: string; width?: string }) => { element: HTMLElement; destroy: () => void };
-    showMessageFn: (message: string, timeout?: number, type?: "info" | "error") => void;
-}
-
-export function openSubscriptionStatsDialog(options: SubscriptionStatsDialogOptions): void {
-    const { rows, columns, t, DialogCls, showMessageFn } = options;
-
-    const stats = calculateSubscriptionStats(rows, columns, t);
-
-    const dlg = new DialogCls({
-        title: t("ledger.subscriptionStats"),
-        content: `<div class="b3-dialog__content lv-dialog-scroll-body" id="lv-sub-stats-body"></div>
-<div class="b3-dialog__action"><button class="b3-button b3-button--cancel" id="lv-sub-stats-close">${t("close")}</button><button class="b3-button" id="lv-sub-stats-copy">${t("ledger.subscriptionCopy")}</button></div>`,
-        width: "min(560px, 94vw)",
-    });
-
-    const body = dlg.element.querySelector("#lv-sub-stats-body") as HTMLElement;
-    const copyBtn = dlg.element.querySelector("#lv-sub-stats-copy") as HTMLButtonElement;
-    (dlg.element.querySelector("#lv-sub-stats-close") as HTMLButtonElement).onclick = () => dlg.destroy();
-    bindDialogA11y({ dlg });
-
-    if (stats.activeCount === 0) {
-        const empty = document.createElement("div");
-        empty.className = "lv-caption lv-dialog-empty";
-        empty.textContent = t("ledger.subscriptionEmpty");
-        body.appendChild(empty);
-        copyBtn.disabled = true;
-        return;
-    }
-
-    const metrics = document.createElement("div");
-    metrics.className = "lv-metric-grid-3";
-
-    const mCard = document.createElement("div");
-    mCard.className = "lv-metric-item";
-    mCard.innerHTML = `<span class="lv-caption">${t("ledger.subscriptionMonthly")}</span><b class="lv-num lv-metric-val lv-tx-accent">¥${formatAmount(stats.totalMonthlyCost)}</b><span class="lv-caption">${t("ledger.subscriptionActiveCount").replace("${n}", String(stats.activeCount))}</span>`;
-
-    const aCard = document.createElement("div");
-    aCard.className = "lv-metric-item";
-    aCard.innerHTML = `<span class="lv-caption">${t("ledger.subscriptionAnnual")}</span><b class="lv-num lv-metric-val lv-tx-warn">¥${formatAmount(stats.totalAnnualCost)}</b><span class="lv-caption">${t("ledger.subscriptionAnnualNote")}</span>`;
-
-    const rCard = document.createElement("div");
-    rCard.className = "lv-metric-item";
-    rCard.innerHTML = `<span class="lv-caption">${t("ledger.subscriptionAutoRenew")}</span><b class="lv-num lv-metric-val">${stats.autoRenewRate}%</b><span class="lv-caption">${t("ledger.subscriptionAutoRenewCount").replace("${n}", String(stats.autoRenewCount))}</span>`;
-
-    metrics.append(mCard, aCard, rCard);
-    body.appendChild(metrics);
-
-    if (stats.categoryBreakdown.length > 0) {
-        const sec = document.createElement("div");
-        sec.innerHTML = `<div class="ft__on-surface lv-section-title">${t("ledger.subscriptionCount").replace("${n}", String(stats.activeCount))}</div>`;
-
-        const list = document.createElement("div");
-        list.className = "fn__flex-column";
-
-        for (const c of stats.categoryBreakdown) {
-            const item = document.createElement("div");
-            item.className = "lv-favor-person-row";
-            const catLabel = t(`field.category.opt.${c.category}`) !== `field.category.opt.${c.category}` ? t(`field.category.opt.${c.category}`) : c.category;
-            item.innerHTML = `<span style="font-weight:500">${esc(catLabel)} <span class="lv-caption">(${c.count}${t("ledger.subscriptionItemUnit")})</span></span><span><b class="lv-num">¥${formatAmount(c.monthlyCost)}</b><span class="lv-caption">${t("ledger.subscriptionPerMonthShort")} (${t("ledger.subscriptionAnnualInline").replace("${amount}", formatAmount(c.annualCost))})</span></span>`;
-            list.appendChild(item);
-        }
-        sec.appendChild(list);
-        body.appendChild(sec);
-    }
-
-    copyBtn.onclick = async () => {
-        const lines = [
-            t("ledger.subscriptionCopyTitle"),
-            t("ledger.subscriptionCopySummary")
-                .replace("${monthly}", formatAmount(stats.totalMonthlyCost))
-                .replace("${annual}", formatAmount(stats.totalAnnualCost)),
-            t("ledger.subscriptionCopyCounts")
-                .replace("${count}", String(stats.activeCount))
-                .replace("${renew}", String(stats.autoRenewCount))
-                .replace("${rate}", String(stats.autoRenewRate)),
-        ];
-        for (const it of stats.items) {
-            lines.push(t("ledger.subscriptionCopyItem")
-                .replace("${name}", it.name)
-                .replace("${amount}", String(it.rawAmount))
-                .replace("${cycle}", it.cycle)
-                .replace("${monthly}", formatAmount(it.monthlyCost)));
-        }
-        try {
-            if (!(await safeCopyText(lines.join("\n")))) throw new Error("clipboard unavailable");
-            showMessageFn(t("ledger.subscriptionCopied"), 2500, "info");
-        } catch {
-            showMessageFn(t("ledger.copyAsImageFail"), 4000, "error");
-        }
     };
 }

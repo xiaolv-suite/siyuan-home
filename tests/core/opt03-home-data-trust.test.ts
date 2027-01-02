@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderModuleSpecificSections } from "@/core/drawer-module-sections";
 import { openMediaReportDialog } from "@/core/media";
-import { openSubscriptionStatsDialog } from "@/core/subscriptions";
+import { openSubscriptionStatsDialog } from "@/core/subscription-stats-dialog";
 import { BLOCK_ID_RE } from "@/core/drawer-actions";
 import { readShardFresh } from "@/core/diary-envelope";
 import { ensurePinyin, pinyinIndex, setPinyinDict } from "@/core/pinyin";

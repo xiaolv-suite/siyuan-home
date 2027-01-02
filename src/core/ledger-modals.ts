@@ -190,8 +190,9 @@ export async function openSubscriptionStatsModal(ctx: LedgerModalContext): Promi
             showMessageFn(t("ledger.loadIncomplete"), 5000, "error");
             return;
         }
-        const { openSubscriptionStatsDialog } = await import("@/core/subscriptions");
-        openSubscriptionStatsDialog({
+        // T-P2-08：统计弹窗（含现金流热力条）迁至懒分包 settings-dr，避免主包体积增长
+        const settingsChunk = await loadHomeChunk("settings-dr");
+        settingsChunk.openSubscriptionStatsDialog({
             rows: all.rows,
             columns: ref.columns,
             t,

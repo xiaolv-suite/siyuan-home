@@ -3,3 +3,4 @@
  */
 export { default as SettingsPanel } from "@/panels/settings.svelte";
 export { default } from "@/panels/settings.svelte";
+export { openSubscriptionStatsDialog } from "@/core/subscription-stats-dialog";

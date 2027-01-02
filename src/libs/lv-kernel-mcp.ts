@@ -293,8 +293,8 @@ const SOFT_SENSITIVE_KEYS: string[] = [
 
 function buildKeySet(keys: string[]): Record<string, boolean> {
     const out: Record<string, boolean> = {};
-    for (let i = 0; i < keys.length; i++) {
-        const normalized = normalizeSensitiveKey(keys[i]);
+    for (const rawKey of keys) {
+        const normalized = normalizeSensitiveKey(rawKey);
         if (normalized) out[normalized] = true;
     }
     return out;
@@ -379,8 +379,7 @@ function sanitizeOutputNode(value: unknown, opts: OutputSanitizeOptions): unknow
     const src = value as Record<string, unknown>;
     const out: Record<string, unknown> = {};
     const keys = Object.keys(src);
-    for (let i = 0; i < keys.length; i++) {
-        const key = keys[i];
+    for (const key of keys) {
         const normalized = normalizeSensitiveKey(key);
         const valueAtKey = src[key];
         let masked = false;
@@ -406,12 +405,12 @@ export function sanitizeMcpOutput(value: unknown, policy: McpRedactionPolicy = {
     const mask: Record<string, boolean> = {};
     const allowList = Array.isArray(policy.allowKeys) ? policy.allowKeys : [];
     const maskList = Array.isArray(policy.maskKeys) ? policy.maskKeys : [];
-    for (let i = 0; i < allowList.length; i++) {
-        const key = normalizeSensitiveKey(allowList[i]);
+    for (const rawKey of allowList) {
+        const key = normalizeSensitiveKey(rawKey);
         if (key) allow[key] = true;
     }
-    for (let i = 0; i < maskList.length; i++) {
-        const key = normalizeSensitiveKey(maskList[i]);
+    for (const rawKey of maskList) {
+        const key = normalizeSensitiveKey(rawKey);
         if (key) mask[key] = true;
     }
     return sanitizeOutputNode(value, {

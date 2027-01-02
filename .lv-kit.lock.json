@@ -49,7 +49,7 @@
     "src/libs/lv-en-wire.ts": "sha256:ac849e56fd44f1d2fdd4d6dcb49ae0b64eab115418b4f4e33dcfd54b92d8fdc1",
     "src/libs/lv-encrypted-notebook.ts": "sha256:379ae0ccceaa5aa6a14b0cd74673042acf12d335f754abee44c7578ea4943596",
     "src/libs/lv-focus-trap.ts": "sha256:56393a72fb512d35c8766541ec06cefd6775de139d647aebbfa613e364820889",
-    "src/libs/lv-kernel-mcp.ts": "sha256:16f97825c0cdd577de566040b0d31d2b3a88f67a4fbb58bd7de9ec01d27d9fff",
+    "src/libs/lv-kernel-mcp.ts": "sha256:ea82b30d0bd8e1943cfc1897fc98a131b6da31290e4bf1cb5922d2e8dd024d3e",
     "src/libs/lv-notice-kit.ts": "sha256:b27daca9062e2ab7c2395e5c8ce2c0dc995d745d994c76a6c7bac12ac8162031",
     "src/libs/lv-safe-mode.ts": "sha256:031f9149f676b98962842bda83ae5f49d3e4f44714b4d3851aa394d0fb240ca8",
     "src/libs/lv-secret-host.ts": "sha256:c20e92da61b9c9c978541ef532232a7a0d86ae5221091f15ce0111b16f6880e5",

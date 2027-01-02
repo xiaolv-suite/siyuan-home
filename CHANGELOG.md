@@ -1,3 +1,13 @@
+## v2027.1.1 - 2027-01-02
+
+### 2027.1.1 管家：收尾版纯版本升版（并入自 v2027.1.0 后的契约门禁、kit 投影与预算收紧）
+
+> 承接 `v2027.1.0`。本版为 2027.1.1 收尾版之管家仓：纯版本升版（版本号与发版文档同步到 `2027.1.1`），不引入功能改动；不改 lv-kit 托管文件、pins、tag、预算阈值、用户 Markdown 与桌面 1440×900 布局；tracked `package.zip.sha256` 保持 v2027.1.0 官方 sidecar，待 `v2027.1.1` Release 后回写。
+
+- **版本与文档**：`package.json`、`plugin.json`、`src/core/ecosystem-integration.ts` / `launchpad-controller.ts` / `vault-adapter.ts` 版本回退常量、`scripts/home-chunks.manifest.json`、`src/core/home-chunks/chunk-revs.generated.ts` → `2027.1.1`（5 个 `public/home-*.js` 内容与字节不变）；中英文 README、`CHANGELOG.md`、`docs/CURRENT-STATUS.md`、`release-notes-draft.md` 与新增 `docs/releases/release-notes-2027.1.1.md` / `docs/v2027.1.1-change-log.md` 同步；README 仅最新 `v2027.1.1` 直显，旧版保留在折叠区。
+- **自 v2027.1.0 后 main 已合入改动**：T-W4-07 PR4 共享内核端点契约与 4.0 差异门禁（PR #162）；四原语第二批兼容读门禁（migration-manifest v1→v2 真快照 + DR v2 边界，PR #163）；T-W3-13 PR2 kit 投影同步（PR #165）；bundle ratchet 基线按 v2027.1.0 实测收紧 `643,767 → 613,424 B`（PR #164）；v2027.1.0 sidecar 与发布说明回写（PR #161）；Dependabot 开发依赖升级（PR #99）。
+- **验证口径**：`pnpm check`（metadata 2027.1.1）、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm verify:loader`、`pnpm smoke`、`pnpm test:ecosystem:reliability`、`node scripts/check-redlines.mjs`、`pnpm repro:audit` 与 PR CI 复核；发布资产以 `v2027.1.1` tag CI Release 实际资产为准（不改预算 JSON 或其他基线；tracked `package.zip.sha256` 保持 v2027.1.0 官方 sidecar，待 Release 后回写）。
+
 ## v2027.1.0 - 2027-01-01
 
 ### 2027.1.0 管家：SQL 无 LIMIT 清零、四原语首批接入（宿主只读守卫 + 有界日志）与 2027.1.0 kit 投影同步

@@ -1,3 +1,13 @@
+# v2027.1.1 · 小驴管家：收尾版纯版本升版与发版文档同步（发版说明草稿）
+
+> **说明（2027-01-02）**：本节为 v2027.1.1 发版准备记录（PR 待复核合并 / STOP-BEFORE-MERGE，尚未打 tag 发布）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2027.1.0 及更早发布记录保留在下文。
+
+## 本版摘要
+
+- **纯版本升版**：`package.json`、`plugin.json`、`src/core/ecosystem-integration.ts` / `launchpad-controller.ts` / `vault-adapter.ts` 版本回退常量、`scripts/home-chunks.manifest.json`、`src/core/home-chunks/chunk-revs.generated.ts` → `2027.1.1`（5 个 `public/home-*.js` 内容与字节不变）；中英文 README、`CHANGELOG.md`、`docs/CURRENT-STATUS.md`、`release-notes-draft.md` 与新增 `docs/releases/release-notes-2027.1.1.md` / `docs/v2027.1.1-change-log.md` 同步。本 PR 不引入功能改动。
+- **自 v2027.1.0 后 main 已合入改动**：T-W4-07 PR4 共享内核端点契约与 4.0 差异门禁（PR #162）；四原语第二批兼容读门禁（migration-manifest v1→v2 真快照 + DR v2 边界，PR #163）；T-W3-13 PR2 kit 投影同步（PR #165）；bundle ratchet 基线按 v2027.1.0 实测收紧 `643,767 → 613,424 B`（PR #164）；v2027.1.0 sidecar 与发布说明回写（PR #161）；Dependabot 开发依赖升级（PR #99）。
+- **边界**：不改 lv-kit 托管文件、pins、tag、预算阈值、用户 Markdown 与桌面 1440×900 布局；tracked `package.zip.sha256` 保持 v2027.1.0 官方 sidecar，待 `v2027.1.1` Release 后回写；发布资产与验证以 PR CI 及 `v2027.1.1` tag CI Release 为准。
+
 # v2027.1.0 · 小驴管家：SQL 无 LIMIT 清零、四原语只读守卫与有界日志接入（发版说明草稿）
 
 > **说明（2027-01-01）**：本节为 v2027.1.0 发布记录（已发布 GitHub Release，release id `506657208`，published `2027-01-01T16:21:36Z`）；完整更新日志以 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`README.md`](./README.md) 为准。v2026.12.75 及更早发布记录保留在下文。

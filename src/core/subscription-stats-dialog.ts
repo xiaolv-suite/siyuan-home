@@ -135,10 +135,10 @@ export function openSubscriptionStatsDialog(options: SubscriptionStatsDialogOpti
         bar.style.background = cell.intensity === 0 ? "var(--b3-theme-background)" : `rgba(239, 68, 68, ${alpha.toFixed(2)})`;
 
         const monthLabel = makeEl("span", "lv-caption", String(cell.monthNumber));
-        monthLabel.style.fontSize = "10px";
+        monthLabel.style.fontSize = "12px";
         monthLabel.style.lineHeight = "1";
         const amountLabel = makeEl("span", "lv-caption", amountText);
-        amountLabel.style.fontSize = "9px";
+        amountLabel.style.fontSize = "12px";
         amountLabel.style.lineHeight = "1.2";
         amountLabel.style.maxWidth = "100%";
         amountLabel.style.overflow = "hidden";
@@ -151,7 +151,7 @@ export function openSubscriptionStatsDialog(options: SubscriptionStatsDialogOpti
 
     const heatHint = makeEl("div", "lv-caption", t("ledger.subscriptionHeatHint"));
     heatHint.style.marginTop = "6px";
-    heatHint.style.fontSize = "11px";
+    heatHint.style.fontSize = "12px";
     heatSec.append(heatHead, strip, heatHint);
     body.appendChild(heatSec);
 

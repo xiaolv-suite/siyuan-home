@@ -167,7 +167,7 @@ export function openNamedViewSaveDialog(options: OpenNamedViewSaveDialogOptions)
         title: t("hub.saveViewTitle"),
         content: `<div class="b3-dialog__content lv-dialog-col">
             <p class="lv-caption">${t("hub.saveViewIntro")}</p>
-            <input class="b3-text-field fn__block" id="lv-named-view-input" placeholder="${t("hub.saveViewPlaceholder")}" />
+            <input class="b3-text-field fn__block" id="lv-named-view-input" aria-label="${t("hub.saveViewTitle")}" placeholder="${t("hub.saveViewPlaceholder")}" />
         </div>
         <div class="b3-dialog__action">
             <button class="b3-button b3-button--cancel" id="lv-named-view-cancel">${t("cancel")}</button>
@@ -251,7 +251,7 @@ export function openReminderRenewDialog(options: OpenReminderRenewDialogOptions)
     if (plugin?.runtime?.guestModeActive) return;
     const dlg = new DialogCls({
         title: t("act.renew"),
-        content: `<div class="b3-dialog__content"><div class="b3-dialog__content" id="lv-renew-sub" style="margin-bottom:8px"></div><input class="b3-text-field fn__block" id="lv-renew-date" type="date"><div class="lv-caption" id="lv-renew-err" role="alert" style="color:var(--b3-card-error-color);display:none"></div></div>
+        content: `<div class="b3-dialog__content"><div class="b3-dialog__content" id="lv-renew-sub" style="margin-bottom:8px"></div><input class="b3-text-field fn__block" id="lv-renew-date" type="date" aria-label="${t("triage.due")}"><div class="lv-caption" id="lv-renew-err" role="alert" style="color:var(--b3-card-error-color);display:none"></div></div>
 <div class="b3-dialog__action"><button class="b3-button b3-button--cancel" id="lv-renew-cancel">${t("cancel")}</button><button class="b3-button" id="lv-renew-ok">${t("save")}</button></div>`,
         width: "min(380px, 94vw)",
     });

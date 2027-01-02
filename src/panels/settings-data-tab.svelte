@@ -279,6 +279,7 @@
         <div class="lv-setcard__hint">{t("settings.targetNotebookHint")}</div>
         <div class="lv-mt-10">
             <select class="b3-select lv-select-wide"
+                aria-label={t("settings.targetNotebook")}
                 disabled={isGuestMode || saving}
                 value={plugin.settings?.targetNotebookId ?? ""}
                 onchange={async (e) => {

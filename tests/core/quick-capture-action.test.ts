@@ -78,6 +78,34 @@ describe("quick-capture-action (划选文字快速收录动作执行器)", () =>
         expect(noticeMod.showMessage).toHaveBeenCalledWith("capture.saved", 3000, "info");
     });
 
+    it("清除旧三选一类型限制：任意已启用台账按 schema 选择文本列落盘", async () => {
+        mockPlugin.settings.enabledModules = ["certs"];
+        mockPlugin.settings.dbRefs.certs = { avId: "av-certs", columns: { name: "col-name", note: "col-note" } };
+        mockPlugin.schemaCatalog = {
+            certs: { columns: [{ key: "name", type: "text" }, { key: "note", type: "text" }] },
+        };
+        await executeCaptureTo({
+            plugin: mockPlugin,
+            moduleId: "certs",
+            text: "续签提醒：港澳通行证",
+            captureDedupe,
+            t,
+        });
+
+        expect(siyuan.addDetachedRow).toHaveBeenCalledWith(
+            "av-certs",
+            "续签提醒：港澳通行证",
+            expect.objectContaining({ idempotencyKey: expect.stringContaining("capture:certs") })
+        );
+        expect(siyuan.setCell).toHaveBeenCalledWith(
+            "av-certs",
+            "col-note",
+            "row-123",
+            { type: "text", text: { content: "续签提醒：港澳通行证" } },
+            expect.objectContaining({ idempotencyKey: expect.stringContaining("capture:certs") })
+        );
+    });
+
     it("短时间内重复触发去重防重入", async () => {
         const text = "https://example.com/unique";
         await executeCaptureTo({

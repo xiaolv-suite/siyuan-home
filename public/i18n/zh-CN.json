@@ -3276,5 +3276,11 @@
   "wiz.provisionProgress": "正在初始化（${done}/${total}）",
   "wiz.provisionCancel": "取消建库",
   "wiz.provisionCancelled": "已取消建库，可稍后重试。",
-  "ledger.importPartialSummary": "批量导入部分成功：完全成功 ${ok} 行，部分成功 ${partial} 行，待确认 ${pending} 行，失败 ${failed} 行，跳过 ${skip} 行"
+  "ledger.importPartialSummary": "批量导入部分成功：完全成功 ${ok} 行，部分成功 ${partial} 行，待确认 ${pending} 行，失败 ${failed} 行，跳过 ${skip} 行",
+  "capture.memoSaved": "已存入提醒收件箱，可随时转为台账",
+  "capture.triageAction": "转为台账",
+  "wiz.importCsv": "从 CSV 导入已有数据",
+  "wiz.importCsvHint": "已有表格或备份？可先建好默认台账，再直接导入 CSV 文件；也可以先完成引导，之后在台账页导入。",
+  "wiz.csvNoTarget": "暂时没有可导入 CSV 的台账，请先完成引导后再试。",
+  "wiz.csvOpenFailed": "打开 CSV 导入失败：${msg}"
 }

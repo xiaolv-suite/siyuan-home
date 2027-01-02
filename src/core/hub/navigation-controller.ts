@@ -3,9 +3,10 @@
  * 从 index.ts 上帝类中剥离的页签开闭、多端分流定位与快捷文本收集逻辑。
  */
 
-import { openTab, openMobileFileById, getFrontend, type TProtyleAction } from "siyuan";
+import { openTab, openMobileFileById, getFrontend, Dialog, type TProtyleAction } from "siyuan";
 import { lvLaunchpad } from "@/libs/lv-notice-kit";
-import { homeNotify } from "@/libs/notice";
+import { homeNotify, showMessage } from "@/libs/notice";
+import { formatUserKernelError } from "@/core/siyuan-transport";
 import { TAB_TYPE } from "@/core/plugin-entrypoints";
 
 function tr(plugin: any, key: string, fallback: string): string {
@@ -33,12 +34,78 @@ export class NavigationController {
         return Boolean(typeof lvLaunchpad?.isMobileFrontend === "function" && lvLaunchpad.isMobileFrontend());
     }
 
+    /**
+     * 快速捕获（T-P0-04）：默认零配置安全落盘到提醒收件箱（adhoc 备忘），
+     * 不再依赖默认未启用的 snippets 台账，也不静默丢弃网址；
+     * 成功胶囊提供「转为台账」直达 triage-to-ledger（仅列已启用模块）。
+     */
     async quickCapture(text: string): Promise<void> {
-        if (/^https?:\/\/\S+$/i.test(text)) return;
-        await this.captureTo("snippets", text);
+        const t = (key: string, fallback = key) => tr(this.plugin, key, fallback);
+        const normalized = String(text ?? "").trim();
+        if (!normalized) {
+            showMessage(t("capture.empty", "没有可存入的内容。"), 3000, "info");
+            return;
+        }
+        if (this.plugin?.runtime?.guestModeActive) {
+            showMessage(t("guest.writeBlocked", "当前处于访客只读模式，已拦截写入操作"), 3500, "info");
+            return;
+        }
+        const dedupeKey = `memo\u0000${normalized}`;
+        const now = Date.now();
+        for (const [key, at] of this.captureDedupe) {
+            if (now - at > 2_000) this.captureDedupe.delete(key);
+        }
+        if (this.captureDedupe.has(dedupeKey)) return;
+        this.captureDedupe.set(dedupeKey, now);
+        try {
+            const [{ addMemoWithMeta }, { localDateKey }] = await Promise.all([
+                import("@/core/hub/actions"),
+                import("@/core/hub/rule"),
+            ]);
+            const dueDate = localDateKey(new Date());
+            const res = await addMemoWithMeta(this.plugin, normalized, dueDate);
+            await this.plugin?.notifyHubChanged?.();
+            const memoId = res.memoId ?? "";
+            showMessage(t("capture.memoSaved", "已存入提醒收件箱，可随时转为台账"), 5000, "info", {
+                action: {
+                    label: t("capture.triageAction", "转为台账"),
+                    onClick: () => {
+                        void import("@/core/triage-to-ledger").then(({ openTriageToLedgerDialog }) => {
+                            openTriageToLedgerDialog({
+                                r: {
+                                    id: `adhoc::${memoId}`,
+                                    moduleId: "adhoc",
+                                    ruleKey: "memo",
+                                    rowId: memoId,
+                                    title: normalized,
+                                    dueDate,
+                                    daysLeft: 0,
+                                    level: "lead",
+                                    kind: "oneoff",
+                                },
+                                plugin: this.plugin,
+                                DialogCls: Dialog,
+                                t: (k: string) => t(k),
+                                showMessageFn: (m, timeout, type) =>
+                                    showMessage(m, timeout ?? 3000, type === "error" ? "error" : "info"),
+                            });
+                        });
+                    },
+                },
+            });
+        } catch (e) {
+            this.captureDedupe.delete(dedupeKey);
+            const { coalescedNotify } = await import("@/libs/notify-queue");
+            coalescedNotify("capture-failed", () =>
+                showMessage(
+                    t("capture.failed", "存入失败：${msg}").replace("${msg}", formatUserKernelError(e)),
+                    5000,
+                    "error",
+                ));
+        }
     }
 
-    async captureTo(moduleId: "bookmarks" | "address" | "snippets", text: string): Promise<void> {
+    async captureTo(moduleId: string, text: string): Promise<void> {
         const { executeCaptureTo } = await import("@/core/quick-capture-action");
         await executeCaptureTo({
             plugin: this.plugin,

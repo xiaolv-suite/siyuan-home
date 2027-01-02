@@ -45,7 +45,7 @@ export interface PluginContextMenusOptions {
     t: (k: string) => string;
     i18n: Record<string, any>;
     quickCapture: (text: string) => Promise<void>;
-    captureTo: (moduleId: "bookmarks" | "address" | "snippets", text: string) => Promise<void>;
+    captureTo: (moduleId: string, text: string) => Promise<void>;
     showTab: () => void;
     openRemindersScreen: () => void;
     setActiveLedger: (mod: string) => void;

@@ -652,7 +652,7 @@ export default class LvHomePlugin extends Plugin {
     }
 
     quickCapture(text: string) { return this.navigationController.quickCapture(text); }
-    captureTo(moduleId: "bookmarks" | "address" | "snippets", text: string) { return this.navigationController.captureTo(moduleId, text); }
+    captureTo(moduleId: string, text: string) { return this.navigationController.captureTo(moduleId, text); }
     isMobileView(): boolean { return this.navigationController.isMobileView(); }
     showTab() { this.navigationController.showTab(); }
     ensureLedgerColumns() { return this.scannerOrchestrator.ensureColumnMappings(); }

@@ -235,7 +235,7 @@ export function openBatchLocationDialog(options: BatchLocationDialogOptions): vo
         content: `
             <div class="b3-dialog__content lv-dialog-col" id="lv-batch-loc-dialog">
                 <label class="lv-caption">${escapeHtml(t("ledger.batchLocationTitle"))}：</label>
-                <input class="b3-text-field fn__block" id="lv-batch-loc-input" placeholder="${escapeHtml(t("capture.presetLocations"))}" />
+                <input class="b3-text-field fn__block" id="lv-batch-loc-input" aria-label="${escapeHtml(t("ledger.batchLocationTitle"))}" placeholder="${escapeHtml(t("capture.presetLocations"))}" />
                 <div class="lv-chips-wrap">
                     ${locOptions.map((loc) => `<button type="button" class="lv-preset-tag lv-batch-loc-tag" data-loc="${escapeHtml(loc)}">${escapeHtml(loc)}</button>`).join("")}
                 </div>

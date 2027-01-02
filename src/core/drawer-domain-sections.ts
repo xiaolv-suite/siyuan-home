@@ -427,7 +427,7 @@ export async function renderParentingFeedingSection(options: RenderParentingFeed
                     title: t("ledger.recordAllergyTitle"),
                     content: `<div class="b3-dialog__content lv-dialog-col">
                         <p class="lv-caption" style="margin:0">${t("ledger.recordAllergyIntro").replace("${food}", esc(foodName))}</p>
-                        <input class="b3-text-field" id="lv-allergy-reaction" placeholder="${t("ledger.recordAllergyReactionPlaceholder")}" style="width:100%" />
+                        <input class="b3-text-field" id="lv-allergy-reaction" aria-label="${esc(t("ledger.recordAllergyReactionPlaceholder"))}" placeholder="${t("ledger.recordAllergyReactionPlaceholder")}" style="width:100%" />
                     </div>
                     <div class="b3-dialog__action">
                         <button class="b3-button b3-button--cancel" id="lv-allergy-cancel">${t("cancel")}</button>

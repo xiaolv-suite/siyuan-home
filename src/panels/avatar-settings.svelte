@@ -1,6 +1,6 @@
 <script lang="ts">
     import { onDestroy, onMount, tick } from "svelte";
-    import { confirm } from "@/libs/dialog";
+    import { notifyUndo } from "@/core/undo-action";
     import { saveSettings } from "@/core/settings";
 import { SETTINGS_REPLACED_EVENT } from "@/core/settings-events";
     import { AVATAR_IMAGE_LIMIT, AVATAR_PRESETS, DEFAULT_AVATAR, normalizeAvatarImage, normalizeAvatarText } from "@/core/avatar";
@@ -255,15 +255,30 @@ import { SETTINGS_REPLACED_EVENT } from "@/core/settings-events";
 
     async function clearPhoto() {
         if (!avatarImage || saving) return;
-        confirm(t("avatar.clearPhoto"), t("avatar.clearPhotoConfirm"), () => {
-            void persist(normalizeAvatarText(plugin.settings.avatar));
+        const prevAvatar = plugin.settings.avatar;
+        const prevImage = plugin.settings.avatarImage;
+        if (!(await persist(normalizeAvatarText(plugin.settings.avatar)))) return;
+        notifyUndo({
+            t,
+            message: t("avatar.photoCleared"),
+            onUndo: async () => {
+                await persist(prevAvatar ?? "", prevImage);
+            },
         });
     }
 
     async function resetAvatar() {
         if (saving) return;
-        confirm(t("avatar.reset"), t("avatar.resetConfirm"), () => {
-            void persist(DEFAULT_AVATAR).then((saved) => { if (saved) status = t("avatar.saved"); });
+        const prevAvatar = plugin.settings.avatar;
+        const prevImage = plugin.settings.avatarImage;
+        if (!(await persist(DEFAULT_AVATAR))) return;
+        status = t("avatar.saved");
+        notifyUndo({
+            t,
+            message: t("avatar.resetDone"),
+            onUndo: async () => {
+                await persist(prevAvatar ?? "", prevImage);
+            },
         });
     }
 

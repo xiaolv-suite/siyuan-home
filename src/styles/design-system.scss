@@ -5892,3 +5892,75 @@ body.theme--dark .lv-home-dialog {
   @include overview-touch-targets-44;
 }
 
+/* ══════════ T-P1-01：上次做过胶囊 / 效期速记 / 390×844 吸顶操作栏 ══════════ */
+.lv-last-done-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 10px;
+}
+.lv-last-done-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 24px;
+  padding: 2px 9px;
+  border: 1px solid var(--lv-line);
+  border-radius: 999px;
+  background: var(--lv-surface-2);
+  color: var(--lv-tx-2);
+  font-size: 12px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.lv-last-done-badge b { color: var(--lv-tx); font-weight: 600; }
+.lv-last-done-days { color: var(--lv-tx-3); }
+.lv-preset-tag--expiry { font-variant-numeric: tabular-nums; }
+.lv-qty-btn:disabled { opacity: .45; cursor: progress; }
+
+@media (max-width: 480px) {
+  :is(.lv-home, .lv-home-dialog, .lv-home-detail-dialog, .lv-energy-dialog) {
+    .lv-record-field,
+    .lv-form-group,
+    .lv-detail-section,
+    .lv-dialog-row {
+      scroll-margin-top: 90px;
+      scroll-margin-bottom: 90px;
+    }
+  }
+  :is(.lv-home-detail-dialog, .lv-energy-dialog, .lv-home-dialog) {
+    .b3-dialog__header {
+      position: sticky;
+      top: 0;
+      z-index: 6;
+      background: var(--lv-surface);
+    }
+    .b3-dialog__action {
+      position: sticky;
+      bottom: 0;
+      z-index: 6;
+      background: var(--lv-surface);
+    }
+    .b3-dialog__content,
+    .lv-dialog-scroll-body {
+      scroll-padding-top: 90px;
+      scroll-padding-bottom: 90px;
+    }
+  }
+  .lv-home .lv-record-modal {
+    .lv-sheet-head {
+      position: sticky;
+      top: 0;
+      z-index: 6;
+      background: var(--lv-surface);
+    }
+    .lv-record-body { scroll-padding-top: 90px; }
+    .lv-sheet-foot {
+      position: sticky;
+      bottom: 0;
+      z-index: 6;
+      background: var(--lv-surface);
+    }
+  }
+}
+

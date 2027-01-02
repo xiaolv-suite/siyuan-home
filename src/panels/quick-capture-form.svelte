@@ -15,6 +15,7 @@
     import { DEFAULT_LOCATIONS } from "@/core/ledger-view-model";
     import { numberInputMode } from "@/core/ledger-record-view-model";
     import { getContactsBridge, openContactPicker } from "@/libs/contact-picker";
+    import { resolveExpiryPreset, stepExpiryDateKey } from "@/core/dateparse";
 
     let {
         moduleId,
@@ -87,6 +88,27 @@
         d.setDate(d.getDate() + daysAhead);
         values[key] = localDateKey(d);
         onClearFieldError(key);
+    }
+
+    function applyExpiryPreset(key: string, preset: "1y" | "6m" | "never") {
+        values[key] = resolveExpiryPreset(preset);
+        onClearFieldError(key);
+    }
+
+    /** 日期框方向键步进：↑/↓ 日，Shift+↑/↓ 月，Alt+↑/↓ 年。 */
+    function handleDateKeydown(event: KeyboardEvent, key: string) {
+        if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+        if (isImeComposing(event)) return;
+        event.preventDefault();
+        const direction: 1 | -1 = event.key === "ArrowUp" ? 1 : -1;
+        const unit = event.altKey ? "year" : event.shiftKey ? "month" : "day";
+        values[key] = stepExpiryDateKey(values[key], direction, unit);
+        onClearFieldError(key);
+    }
+
+    const EXPIRY_DATE_KEYS = new Set(["expiry", "due", "next_pay", "vaccine_due", "deworm_due", "pay_day", "next_service", "warranty_expiry"]);
+    function isExpiryDateField(field: ColumnDef): boolean {
+        return EXPIRY_DATE_KEYS.has(field.key);
     }
 
     function applyLocationPreset(key: string, loc: string) {
@@ -233,7 +255,7 @@
 {#each captureFields as f (f.key)}
     <div class="lv-frow">
         {#if f.key === "name"}
-            <label for="lv-cap-name">{fieldLabel(f)} <small class="lv-capture-required">{t("capture.required")}</small></label>
+            <label for="lv-cap-name">{fieldLabel(f)} <span class="lv-capture-required" aria-hidden="true">*</span><span class="lv-sr-only">{t("capture.required")}</span></label>
             <input bind:this={nameEl} id="lv-cap-name" class="b3-text-field" type="text"
                 placeholder={fieldPlaceholder(f)} bind:value={values.name} disabled={saving} required={fieldRequired(f)}
                 aria-invalid={fieldErrors.name ? "true" : undefined}
@@ -242,7 +264,7 @@
                 onblur={handleNameBlur}
                 onkeydown={handleEnterSave} />
         {:else}
-            <label for="lv-cap-{f.key}">{fieldLabel(f)}{#if fieldRequired(f)} <small class="lv-capture-required">{t("capture.required")}</small>{/if}</label>
+            <label for="lv-cap-{f.key}">{fieldLabel(f)}{#if fieldRequired(f)} <span class="lv-capture-required" aria-hidden="true">*</span><span class="lv-sr-only">{t("capture.required")}</span>{/if}</label>
         {/if}
         {#if f.key !== "name" && f.type === "select"}
             {#if f.allowCustom}
@@ -269,11 +291,17 @@
         {:else if f.key !== "name" && f.type === "relation"}
             <div id="lv-cap-chips-{f.key}" use:memberChips={{ id: `lv-cap-${f.key}`, members: plugin.settings?.members, value: values[f.key], disabled: saving, useAvItemId: true, allText: t("members.allFamily"), onChange: (v) => { values[f.key] = v; onClearFieldError(f.key); } }}></div>
         {:else if f.key !== "name" && f.type === "date"}
-            <input id="lv-cap-{f.key}" class="b3-text-field" type="date" bind:value={values[f.key]} disabled={saving} required={fieldRequired(f)} aria-invalid={fieldErrors[f.key] ? "true" : undefined} aria-describedby={fieldDescriptionIds(f)} oninput={() => onClearFieldError(f.key)} />
+            <input id="lv-cap-{f.key}" class="b3-text-field" type="date" bind:value={values[f.key]} disabled={saving} required={fieldRequired(f)} aria-invalid={fieldErrors[f.key] ? "true" : undefined} aria-describedby={fieldDescriptionIds(f)} oninput={() => onClearFieldError(f.key)} onkeydown={(event) => handleDateKeydown(event, f.key)} />
             <div class="lv-preset-tags">
-                <button type="button" class="lv-preset-tag" onclick={() => applyDatePreset(f.key, 0)}>{t("capture.presetToday")}</button>
-                <button type="button" class="lv-preset-tag" onclick={() => applyDatePreset(f.key, 1)}>{t("capture.presetTomorrow")}</button>
-                <button type="button" class="lv-preset-tag" onclick={() => applyDatePreset(f.key, 7)}>{t("capture.presetNextWeek")}</button>
+                {#if isExpiryDateField(f)}
+                    <button type="button" class="lv-preset-tag lv-preset-tag--expiry" onclick={() => applyExpiryPreset(f.key, "1y")}>{t("capture.presetExpiry1y")}</button>
+                    <button type="button" class="lv-preset-tag lv-preset-tag--expiry" onclick={() => applyExpiryPreset(f.key, "6m")}>{t("capture.presetExpiry6m")}</button>
+                    <button type="button" class="lv-preset-tag lv-preset-tag--expiry" onclick={() => applyExpiryPreset(f.key, "never")}>{t("capture.presetNever")}</button>
+                {:else}
+                    <button type="button" class="lv-preset-tag" onclick={() => applyDatePreset(f.key, 0)}>{t("capture.presetToday")}</button>
+                    <button type="button" class="lv-preset-tag" onclick={() => applyDatePreset(f.key, 1)}>{t("capture.presetTomorrow")}</button>
+                    <button type="button" class="lv-preset-tag" onclick={() => applyDatePreset(f.key, 7)}>{t("capture.presetNextWeek")}</button>
+                {/if}
             </div>
         {:else if f.key !== "name" && f.type === "number"}
             <input id="lv-cap-{f.key}" class="b3-text-field" type="number" inputMode={numberInputMode(f)} min={f.min} max={f.max} step={f.step ?? "any"} placeholder={fieldPlaceholder(f)} bind:value={values[f.key]} disabled={saving} required={fieldRequired(f)} aria-invalid={fieldErrors[f.key] ? "true" : undefined} aria-describedby={fieldDescriptionIds(f)} oninput={() => onClearFieldError(f.key)} onkeydown={handleEnterSave} />

@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { HomePluginLike } from "@/types/plugin";
     import type { FamilyAnniversary, HomeSettings } from "@/types";
-    import { confirm } from "@/libs/dialog";
+    import { notifyUndo } from "@/core/undo-action";
     import { showMessage } from "@/libs/notice";
     import { saveSettings } from "@/core/settings";
     import { loadAnniversaryEntries, type ContactsAnniversaryStatus } from "@/core/anniversary-source";
@@ -281,22 +281,25 @@
     }
 
     function removeFamily(entry: AnniversaryEntry): void {
-        if (!entry.familyId) return;
-        confirm(
-            t("anniv.deleteTitle"),
-            t("anniv.deleteBody").replace("${name}", entry.name),
-            () => {
-                void persist({
-                    ...plugin.settings,
-                    familyAnniversaries: (plugin.settings.familyAnniversaries ?? []).filter((item) => item.id !== entry.familyId),
-                }).then((ok) => {
-                    if (ok) {
-                        closeDetail();
-                        showMessage(t("anniv.deleted"), 2500, "info");
-                    }
-                });
-            },
-        );
+        if (!entry.familyId || saving) return;
+        const previousList = [...(plugin.settings.familyAnniversaries ?? [])];
+        const previousDetailId = detailId;
+        void persist({
+            ...plugin.settings,
+            familyAnniversaries: previousList.filter((item) => item.id !== entry.familyId),
+        }).then((ok) => {
+            if (!ok) return;
+            closeDetail();
+            showMessage(t("anniv.deleted"), 2500, "info");
+            notifyUndo({
+                t,
+                message: t("anniv.deleted"),
+                onUndo: async () => {
+                    const restored = await persist({ ...plugin.settings, familyAnniversaries: previousList });
+                    if (restored) detailId = previousDetailId;
+                },
+            });
+        });
     }
 </script>
 

@@ -3,7 +3,14 @@
  * 剥离与空白收敛/已过日期进明年/非法日期拒绝。TODAY 锚定 2026-10-05（周一）。
  */
 import { describe, it, expect } from "vitest";
-import { parseNaturalDate } from "@/core/dateparse";
+import {
+    parseNaturalDate,
+    NEVER_DATE,
+    isNeverDate,
+    resolveExpiryPreset,
+    stepExpiryDateKey,
+    addExpiryOffset,
+} from "@/core/dateparse";
 
 const TODAY = new Date(2026, 9, 5); // 2026-10-05 周一
 const parse = (text: string) => parseNaturalDate(text, TODAY);
@@ -56,5 +63,52 @@ describe("parseNaturalDate（214 波）", () => {
 
     it("剥离后 rest 为空 → 调用方回退原标题（此处只验证 rest）", () => {
         expect(parse("明天")?.rest).toBe("");
+    });
+
+    it("T-P1-01 效期速记：+1y / +6m / +30d 与边界（TODAY=2026-10-05）", () => {
+        expect(parse("+1y")?.date).toBe("2027-10-05");
+        expect(parse("+6m")?.date).toBe("2027-04-05");
+        expect(parse("+30d")?.date).toBe("2026-11-04");
+        expect(parse("护照 +1y 到期")?.date).toBe("2027-10-05");
+        expect(parse("护照 +1y 到期")?.rest).toBe("护照 到期");
+        // 非边界不误吞（型号 / 单词）
+        expect(parse("Model +1y").rest).not.toContain("+1y");
+        expect(parse("A+1yB")).toBeNull();
+    });
+
+    it("T-P1-01 月末钳制：1/31 +1m → 2/28，闰年 +1y → 2/28", () => {
+        const jan31 = new Date(2027, 0, 31);
+        expect(addExpiryOffset(jan31, 1, "m").getMonth()).toBe(1);
+        expect(addExpiryOffset(jan31, 1, "m").getDate()).toBe(28);
+        const leap = new Date(2028, 1, 29);
+        const next = addExpiryOffset(leap, 1, "y");
+        expect(next.getFullYear()).toBe(2029);
+        expect(next.getMonth()).toBe(1);
+        expect(next.getDate()).toBe(28);
+    });
+
+    it("T-P1-01 永不：x / X → NEVER_DATE + never 标记，不误判普通含 x 文本", () => {
+        const r = parse("x");
+        expect(r?.date).toBe(NEVER_DATE);
+        expect(r?.never).toBe(true);
+        expect(isNeverDate(NEVER_DATE)).toBe(true);
+        expect(parse("X 长期有效")?.never).toBe(true);
+        expect(parse("买苹果 x 3")).toBeNull();
+        expect(parse("长期有效")?.never).toBeUndefined();
+    });
+
+    it("T-P1-01 resolveExpiryPreset / stepExpiryDateKey 方向键步进", () => {
+        expect(resolveExpiryPreset("1y", TODAY)).toBe("2027-10-05");
+        expect(resolveExpiryPreset("6m", TODAY)).toBe("2027-04-05");
+        expect(resolveExpiryPreset("30d", TODAY)).toBe("2026-11-04");
+        expect(resolveExpiryPreset("never", TODAY)).toBe(NEVER_DATE);
+        expect(stepExpiryDateKey("2026-10-05", 1, "day", TODAY)).toBe("2026-10-06");
+        expect(stepExpiryDateKey("2026-10-05", -1, "day", TODAY)).toBe("2026-10-04");
+        expect(stepExpiryDateKey("2026-10-05", 1, "month", TODAY)).toBe("2026-11-05");
+        expect(stepExpiryDateKey("2026-10-05", -1, "month", TODAY)).toBe("2026-09-05");
+        expect(stepExpiryDateKey("2026-10-05", 1, "year", TODAY)).toBe("2027-10-05");
+        // 「永不」按方向键回到有限日期（从今天起步进），避免锁死
+        expect(stepExpiryDateKey(NEVER_DATE, 1, "day", TODAY)).toBe("2026-10-06");
+        expect(stepExpiryDateKey("", -1, "day", TODAY)).toBe("2026-10-04");
     });
 });

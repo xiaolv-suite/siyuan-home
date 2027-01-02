@@ -7,7 +7,7 @@
  */
 
 import { formatUserKernelError } from "@/core/siyuan-transport";
-import { confirm } from "@/libs/dialog";
+import { notifyUndo } from "./undo-action";
 import { bindDialogA11y } from "./dialog-a11y";
 import { uiIcon } from "@/ui/icons";
 import { assetTierOf, validateAssetAssignment, type AssetTier } from "./asset-hierarchy";
@@ -88,69 +88,78 @@ export function renderRxToMedicineButton(options: RxToMedicineButtonOptions): vo
     let pendingMedicineID: string | null = null;
     let medicineOperationKey: string | null = null;
 
-    btn.onclick = () => {
+    btn.onclick = async () => {
         if (plugin?.runtime?.guestModeActive) {
             showMessageFn(t("guest.writeBlocked"), 3500, "info");
             return;
         }
         if (btn.disabled) return;
-        confirm(t("ledger.rxToMedicine"), t("ledger.rxToMedicineBody").replace("${name}", name), async () => {
-            btn.disabled = true;
-            try {
-                const { addDetachedRow, newSiYuanId, setCellResilient } = await import("./siyuan");
-                const { selectCellValue } = await import("./avcell");
-                if (!medicineOperationKey) medicineOperationKey = `ledger:rx-to-medicine:${row.itemID}:${Date.now()}`;
-                const itemID = pendingMedicineID ?? await addDetachedRow(medRef.avId!, name, {
-                    idempotencyKey: `${medicineOperationKey}:row`,
+        btn.disabled = true;
+        try {
+            const { addDetachedRow, newSiYuanId, setCellResilient } = await import("./siyuan");
+            const { selectCellValue } = await import("./avcell");
+            if (!medicineOperationKey) medicineOperationKey = `ledger:rx-to-medicine:${row.itemID}:${Date.now()}`;
+            const itemID = pendingMedicineID ?? await addDetachedRow(medRef.avId!, name, {
+                idempotencyKey: `${medicineOperationKey}:row`,
+                retries: 1,
+                rowIdentity: { avID: medRef.avId!, desiredItemID: newSiYuanId(), before: [], submitted: false },
+            });
+            pendingMedicineID = itemID;
+            await setCellResilient({
+                avID: medRef.avId!,
+                keyID: medRef.columns?.category,
+                itemID,
+                value: selectCellValue("rx"),
+                plugin,
+                moduleId: "medicine",
+                colKey: "category",
+                ref: medRef,
+                requestOptions: {
+                    idempotencyKey: `${medicineOperationKey}:category`,
                     retries: 1,
-                    rowIdentity: { avID: medRef.avId!, desiredItemID: newSiYuanId(), before: [], submitted: false },
-                });
-                pendingMedicineID = itemID;
+                },
+            });
+            const relBlock = row.cells?.[ref.columns!.member]?.relation?.blockIDs?.[0];
+            if (relBlock) {
                 await setCellResilient({
                     avID: medRef.avId!,
-                    keyID: medRef.columns?.category,
+                    keyID: medRef.columns?.member,
                     itemID,
-                    value: selectCellValue("rx"),
+                    value: { type: "relation", relation: { blockIDs: [relBlock], contents: null } },
                     plugin,
                     moduleId: "medicine",
-                    colKey: "category",
+                    colKey: "member",
                     ref: medRef,
                     requestOptions: {
-                        idempotencyKey: `${medicineOperationKey}:category`,
+                        idempotencyKey: `${medicineOperationKey}:member`,
                         retries: 1,
                     },
                 });
-                const relBlock = row.cells?.[ref.columns!.member]?.relation?.blockIDs?.[0];
-                if (relBlock) {
-                    await setCellResilient({
-                        avID: medRef.avId!,
-                        keyID: medRef.columns?.member,
-                        itemID,
-                        value: { type: "relation", relation: { blockIDs: [relBlock], contents: null } },
-                        plugin,
-                        moduleId: "medicine",
-                        colKey: "member",
-                        ref: medRef,
-                        requestOptions: {
-                            idempotencyKey: `${medicineOperationKey}:member`,
-                            retries: 1,
-                        },
-                    });
-                }
-                showMessageFn(t("ledger.rxToMedicineDone").replace("${name}", name), 3000, "info");
-                pendingMedicineID = null;
-                medicineOperationKey = null;
-            } catch (e) {
-                const { RowIdentityPendingError } = await import("./siyuan");
-                if (e instanceof RowIdentityPendingError) {
-                    // 行可能已创建：保持按钮禁用，提示先核对，避免重复建行。
-                    showMessageFn(t("common.identityPending"), 6000, "info");
-                    return;
-                }
-                showMessageFn(t("ledger.rxToMedicineFailed").replace("${msg}", errMsg(e)), 6000, "error");
-                btn.disabled = false;
             }
-        });
+            showMessageFn(t("ledger.rxToMedicineDone").replace("${name}", name), 3000, "info");
+            pendingMedicineID = null;
+            medicineOperationKey = null;
+            notifyUndo({
+                t,
+                message: t("ledger.rxToMedicineDone").replace("${name}", name),
+                onUndo: async () => {
+                    const { removeLedgerRows } = await import("./siyuan");
+                    await removeLedgerRows(medRef.avId!, [itemID], { idempotencyKey: `ledger:rx-to-medicine:undo:${itemID}` });
+                    pendingMedicineID = null;
+                    medicineOperationKey = null;
+                    btn.disabled = false;
+                },
+            });
+        } catch (e) {
+            const { RowIdentityPendingError } = await import("./siyuan");
+            if (e instanceof RowIdentityPendingError) {
+                // 行可能已创建：保持按钮禁用，提示先核对，避免重复建行。
+                showMessageFn(t("common.identityPending"), 6000, "info");
+                return;
+            }
+            showMessageFn(t("ledger.rxToMedicineFailed").replace("${msg}", errMsg(e)), 6000, "error");
+            btn.disabled = false;
+        }
     };
     body.appendChild(btn);
 }

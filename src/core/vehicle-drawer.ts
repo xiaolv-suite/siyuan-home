@@ -21,7 +21,7 @@ import {
 import { rowLogActivityId, type ActivityTarget } from "./activity";
 import { formatAmount } from "./format";
 import { localDateKey } from "./hub/rule";
-import { confirm } from "@/libs/dialog";
+import { notifyUndo } from "./undo-action";
 
 const mk = (t: string, c = "", s = "") => {
     const el = document.createElement(t);
@@ -425,13 +425,14 @@ export async function renderVehicleDetailSections(options: VehicleDetailDrawerOp
                     del.title = t("guest.writeBlocked");
                 }
                 edit.onclick = () => openForm(entry);
-                del.onclick = () => {
+                del.onclick = async () => {
                     if (plugin?.runtime?.guestModeActive) {
                         showMessageFn(t("guest.writeBlocked"), 3500, "info");
                         return;
                     }
-                    confirm(t("vehicle.maintenance.delete"), t("vehicle.maintenance.deleteConfirm"), async () => {
+                    if (del.disabled) return;
                     del.disabled = true;
+                    const savedEntry = { ...(entry as unknown as Record<string, unknown>) };
                     try {
                         const rawRec = entry as unknown as Record<string, any>;
                         if (rawRec.diaryBlockId) {
@@ -444,15 +445,24 @@ export async function renderVehicleDetailSections(options: VehicleDetailDrawerOp
                                 bizDate: entry.date,
                             });
                         }
-                        const next = await updateRowLogs(plugin, (latest) => removeEntry(latest, ref.avId!, row.itemID, "maintenance", entry as unknown as Record<string, unknown>));
+                        const next = await updateRowLogs(plugin, (latest) => removeEntry(latest, ref.avId!, row.itemID, "maintenance", savedEntry));
                         records = getEntries<MaintenanceRecord>(next, ref.avId!, row.itemID, "maintenance");
                         render();
                         await handleLogsUpdated(next);
+                        notifyUndo({
+                            t,
+                            message: t("ledger.delDone"),
+                            onUndo: async () => {
+                                const restored = await updateRowLogs(plugin, (latest) => appendEntry(latest, ref.avId!, row.itemID, "maintenance", savedEntry));
+                                records = getEntries<MaintenanceRecord>(restored, ref.avId!, row.itemID, "maintenance");
+                                render();
+                                await handleLogsUpdated(restored);
+                            },
+                        });
                     } catch (error) {
                         del.disabled = false;
                         showMessageFn(t("ledger.logDeleteFailed").replace("${msg}", error instanceof Error ? error.message : String(error)), 5000, "error");
                     }
-                });
                 };
                 line.append(desc, edit, del);
                 wrap.appendChild(line);

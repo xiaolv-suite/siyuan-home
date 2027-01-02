@@ -4,6 +4,7 @@
     import { Dialog } from "siyuan";
     import { homeNotify as showMessage } from "@/libs/notice";
     import { confirm } from "@/libs/dialog";
+    import { notifyUndo } from "@/core/undo-action";
     import type { HomePluginLike } from "@/types/plugin";
     import { saveSettings } from "@/core/settings";
     import { ensurePinyin, pinyinReady } from "@/core/pinyin";
@@ -264,8 +265,19 @@
         }
     }
 
-    const adjustRowQty = (row: any, fieldKey: string, delta: number) =>
-        quickAdjustRowQty({ row, fieldKey, delta, ref, active, plugin, showMessageFn: showMessage });
+    let adjustingQty = $state<Record<string, boolean>>({});
+    const adjustRowQty = async (row: any, fieldKey: string, delta: number) => {
+        const lockKey = `${row?.itemID}:${fieldKey}`;
+        if (adjustingQty[lockKey]) return;
+        adjustingQty = { ...adjustingQty, [lockKey]: true };
+        try {
+            return await quickAdjustRowQty({ row, fieldKey, delta, ref, active, plugin, t, showMessageFn: showMessage });
+        } finally {
+            const next = { ...adjustingQty };
+            delete next[lockKey];
+            adjustingQty = next;
+        }
+    };
 
     const filteredRows = $derived.by(() => {
         const q = searchText.trim().toLowerCase();
@@ -721,7 +733,7 @@
         }
         const nameCol = ref?.columns?.name;
         const rowTitle = (nameCol && cellText(r.cells?.[nameCol])) || t("ledger.detail");
-        confirm(t("ledger.delTitle"), t("ledger.delBody").replace("${name}", rowTitle), async () => {
+        void (async () => {
             try {
                 const { snapshotAndDeleteLedgerRows } = await import("@/core/trash");
                 const delRes = await snapshotAndDeleteLedgerRows({
@@ -740,13 +752,27 @@
                     }),
                 });
                 if (delRes.cancelled) return;
-                showMessage(t("ledger.delDone"), 2500, "info");
                 await load();
                 try { await plugin.refreshHub?.([active]); } catch { /* ignore */ }
+                notifyUndo({
+                    t,
+                    message: t("ledger.delDone"),
+                    onUndo: async () => {
+                        const { restoreTrashItem } = await import("@/core/trash");
+                        const undoErrors: string[] = [];
+                        for (const snap of delRes.snapshots ?? []) {
+                            const result = await restoreTrashItem(plugin as any, snap.id);
+                            if (!result?.success) undoErrors.push(result?.error || snap.title || snap.id);
+                        }
+                        await load();
+                        try { await plugin.refreshHub?.([active]); } catch { /* ignore */ }
+                        if (undoErrors.length) throw new Error(undoErrors.join("; "));
+                    },
+                });
             } catch (e) {
                 showMessage(t("ledger.delFailed").replace("${msg}", formatUserKernelError(e)), 5000, "error");
             }
-        });
+        })();
     }
 
     const isGuestMode = $derived.by(() => {
@@ -961,6 +987,7 @@
         onToggleSort={toggleSort}
         onOpenDetail={openDetail}
         onAdjustQty={adjustRowQty}
+        {adjustingQty}
         onDuplicateRow={handleDuplicateRow}
         onDeleteRow={handleDeleteRow}
         onCopyRowMarkdown={handleCopyRowMarkdown}

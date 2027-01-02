@@ -554,6 +554,74 @@ export function removeMemo(plugin: Plugin, reminderId: string) {
     });
 }
 
+export interface RemovedMemoSnapshot {
+    reminderId: string;
+    memoId: string;
+    fullId: string;
+    memo?: HubRuntime["memos"][number];
+    memoIndex: number;
+    muted?: boolean;
+    snoozed?: string;
+    snoozeCount?: number;
+    planDate?: string;
+    handled?: HandledRecord;
+    pinnedMemo: boolean;
+    pinnedReminder: boolean;
+}
+
+/** 捕获备忘删除前的完整记录与运行态，供 5 秒撤销原子恢复。 */
+export function captureMemoSnapshot(plugin: Plugin, reminderId: string): RemovedMemoSnapshot {
+    const rt = (plugin as unknown as { runtime?: HubRuntime }).runtime;
+    const memoId = reminderId.startsWith("adhoc::") ? reminderId.slice("adhoc::".length) : reminderId;
+    const fullId = `adhoc::${memoId}`;
+    const memos = rt?.memos ?? [];
+    const memoIndex = memos.findIndex((m) => m.id === memoId);
+    const memo = memoIndex >= 0 ? (JSON.parse(JSON.stringify(memos[memoIndex])) as HubRuntime["memos"][number]) : undefined;
+    return {
+        reminderId,
+        memoId,
+        fullId,
+        ...(memo ? { memo } : {}),
+        memoIndex,
+        ...(rt?.muted && fullId in rt.muted ? { muted: rt.muted[fullId] } : {}),
+        ...(rt?.snoozed && fullId in rt.snoozed ? { snoozed: rt.snoozed[fullId] } : {}),
+        ...(rt?.snoozeCounts && fullId in rt.snoozeCounts ? { snoozeCount: rt.snoozeCounts[fullId] } : {}),
+        ...(rt?.planDates && fullId in rt.planDates ? { planDate: rt.planDates[fullId] } : {}),
+        ...(rt?.handled && fullId in rt.handled ? { handled: JSON.parse(JSON.stringify(rt.handled[fullId])) as HandledRecord } : {}),
+        pinnedMemo: Boolean(rt?.pinnedMemoIds?.some((id) => id === memoId || id === fullId)),
+        pinnedReminder: Boolean(rt?.pinnedReminderIds?.some((id) => id === fullId || id === memoId)),
+    };
+}
+
+/** 撤销备忘删除：按原位置回插备忘并恢复被清理的运行态。 */
+export function restoreRemovedMemo(plugin: Plugin, snapshot: RemovedMemoSnapshot) {
+    return withRuntime(plugin, (rt) => {
+        if (snapshot.memo && !rt.memos.some((m) => m.id === snapshot.memoId)) {
+            const insertAt = Math.min(Math.max(snapshot.memoIndex, 0), rt.memos.length);
+            rt.memos.splice(insertAt, 0, JSON.parse(JSON.stringify(snapshot.memo)));
+        }
+        if (snapshot.muted !== undefined) rt.muted[snapshot.fullId] = snapshot.muted;
+        if (snapshot.snoozed !== undefined) rt.snoozed[snapshot.fullId] = snapshot.snoozed;
+        if (snapshot.snoozeCount !== undefined) {
+            rt.snoozeCounts = rt.snoozeCounts ?? {};
+            rt.snoozeCounts[snapshot.fullId] = snapshot.snoozeCount;
+        }
+        if (snapshot.planDate !== undefined) {
+            rt.planDates = rt.planDates ?? {};
+            rt.planDates[snapshot.fullId] = snapshot.planDate;
+        }
+        if (snapshot.handled !== undefined) rt.handled[snapshot.fullId] = JSON.parse(JSON.stringify(snapshot.handled)) as HandledRecord;
+        if (snapshot.pinnedMemo) {
+            rt.pinnedMemoIds = rt.pinnedMemoIds ?? [];
+            if (!rt.pinnedMemoIds.includes(snapshot.memoId)) rt.pinnedMemoIds.push(snapshot.memoId);
+        }
+        if (snapshot.pinnedReminder) {
+            rt.pinnedReminderIds = rt.pinnedReminderIds ?? [];
+            if (!rt.pinnedReminderIds.includes(snapshot.fullId)) rt.pinnedReminderIds.push(snapshot.fullId);
+        }
+    });
+}
+
 /** 编辑备忘（246 波，收件箱深化）：标题/到期日/优先级/分类/周期修正；完成后仍可改（历史留痕不变） */
 export function updateMemo(
     plugin: Plugin,

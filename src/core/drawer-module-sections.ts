@@ -10,6 +10,7 @@ import { formatAmount } from "./format";
 import { localDateKey } from "./hub/rule";
 import * as rl from "./rowlog";
 import type { LogKind } from "./rowlog";
+import { deriveLastDoneItems, renderLastDoneBadges } from "./last-done";
 import { uiIcon, type UiIconName } from "@/ui/icons";
 import {
     renderHouseWarrantySection,
@@ -70,6 +71,22 @@ export async function renderModuleSpecificSections(options: RenderModuleSpecific
 
     const fresh = () => rl.loadRowLogs(plugin);
     const at = () => new Date().toISOString();
+
+    // R-管家-07：「上次做过」胶囊扩面（车辆/宠物/房屋/资产）
+    try {
+        const logs = await fresh();
+        const items = deriveLastDoneItems({
+            moduleId: active,
+            row,
+            columns: ref.columns,
+            logs,
+            avId: ref.avId,
+            rowId: row?.itemID,
+        });
+        renderLastDoneBadges(body, items, t);
+    } catch {
+        /* 上次胶囊为增强信息，读取失败不阻塞详情 */
+    }
 
     if (active === "assets-real") {
         const { assetTierOf, isNetValueAssetTier } = await import("./asset-hierarchy");

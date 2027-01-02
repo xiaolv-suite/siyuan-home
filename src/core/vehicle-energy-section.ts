@@ -12,7 +12,7 @@ import { pointsToSmoothBezierPath, pointsToAreaBezierPath } from "./chart";
 import { rowLogActivityId, markActivityLine, type ActivityTarget } from "./activity";
 import { formatAmount } from "./format";
 import { localDateKey } from "./hub/rule";
-import { confirm } from "@/libs/dialog";
+import { notifyUndo } from "./undo-action";
 import type { VehicleQuickAction } from "./vehicle";
 
 export interface VehicleEnergySectionOptions {
@@ -456,13 +456,15 @@ export async function renderVehicleEnergySection(options: VehicleEnergySectionOp
                     del.title = t("guest.writeBlocked");
                 }
                 edit.onclick = () => openEnergyForm(kind, entry);
-                del.onclick = () => {
+                del.onclick = async () => {
                     if (plugin?.runtime?.guestModeActive) {
                         showMessageFn(t("guest.writeBlocked"), 3500, "info");
                         return;
                     }
-                    confirm(t("fuel.deleteEntry"), t("fuel.deleteEntryConfirm"), async () => {
+                    if (del.disabled) return;
                     del.disabled = true;
+                    const kindKey = kind === "fuel" ? "fuelings" : "chargings";
+                    const savedEntry = { ...(entry as unknown as Record<string, unknown>) };
                     try {
                         const rawRec = entry as unknown as Record<string, any>;
                         if (rawRec.diaryBlockId) {
@@ -475,7 +477,7 @@ export async function renderVehicleEnergySection(options: VehicleEnergySectionOp
                                 bizDate: entry.date,
                             });
                         }
-                        const next = await updateRowLogs(plugin, (latest) => removeEntry(latest, ref.avId!, row.itemID, kind === "fuel" ? "fuelings" : "chargings", entry as unknown as Record<string, unknown>));
+                        const next = await updateRowLogs(plugin, (latest) => removeEntry(latest, ref.avId!, row.itemID, kindKey, savedEntry));
                         logs = next;
                         await syncVehicleSummaryToAv(plugin, row.itemID, next, {
                             energyType: vehicleEnergyType,
@@ -483,11 +485,24 @@ export async function renderVehicleEnergySection(options: VehicleEnergySectionOp
                         }).catch(() => undefined);
                         renderEnergy();
                         if (onLogUpdated) await onLogUpdated(next);
+                        notifyUndo({
+                            t,
+                            message: t("ledger.delDone"),
+                            onUndo: async () => {
+                                const restored = await updateRowLogs(plugin, (latest) => appendEntry(latest, ref.avId!, row.itemID, kindKey, savedEntry));
+                                logs = restored;
+                                await syncVehicleSummaryToAv(plugin, row.itemID, restored, {
+                                    energyType: vehicleEnergyType,
+                                    vRef: ref,
+                                }).catch(() => undefined);
+                                renderEnergy();
+                                if (onLogUpdated) await onLogUpdated(restored);
+                            },
+                        });
                     } catch (error) {
                         del.disabled = false;
                         showMessageFn(t("ledger.logDeleteFailed").replace("${msg}", error instanceof Error ? error.message : String(error)), 5000, "error");
                     }
-                });
                 };
                 line.append(desc, edit, del);
                 section.appendChild(line);
